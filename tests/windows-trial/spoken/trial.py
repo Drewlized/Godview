@@ -1,7 +1,7 @@
 # Speaks each case into the running app and checks what really changed in real windows.
 # Usage: trial.py <app folder> <cases.json> <sound folder> <out folder> <part/parts> [seconds limit]
 # Only for a disposable GitHub runner: it closes windows and ends programs.
-import sys,os,json,time,subprocess,threading,http.server,urllib.request,urllib.parse,re,pathlib,ctypes,random,collections
+import sys,os,json,time,shutil,subprocess,threading,http.server,urllib.request,urllib.parse,re,pathlib,ctypes,random,collections
 import win32gui,win32con,win32process,win32api,psutil,websocket
 if os.environ.get("GITHUB_ACTIONS")!="true":sys.exit("Only for a disposable GitHub runner.")
 sys.stdout.reconfigure(encoding="utf-8",errors="replace",line_buffering=True)
@@ -285,6 +285,27 @@ def related(g,want,start):
     if any(w.startswith("app:Downloads") for w in want) and g=="app:file explorer":return True
     return False
 
+def bed_sound(case):
+    """The second voice without a pause: every line of the bed, silence cut from its ends."""
+    import array
+    key=f'bed-{case["bed"]}-{case["bedvoice"]}'
+    if key not in beds:
+        joined=array.array("h")
+        for f in sorted(SOUND.glob(key+"-*.raw"),key=lambda f:int(f.stem.rsplit("-",1)[-1])):
+            x=array.array("h");x.frombytes(f.read_bytes());loud=[i for i in range(0,len(x),48) if abs(x[i])>250];joined.extend(x[loud[0]:loud[-1]])
+        beds[key]=joined.tobytes();print("second voice",key,round(len(joined)/48000,1),"s")
+    return beds[key]
+beds={};BED_TEXT={}
+def second_voice(case,runs,cancels,answer):
+    """Sorts what GODVIEW took as requests: the person's words, the person's words with other talk in them, or only other talk."""
+    said=plain(" ".join(case["say"])).split();other=set(plain(BED_TEXT[case["bed"]]).split())-set(said);out=dict(own=[],mixed=[],other=[],misheard=[])
+    for t in runs:
+        w=plain(t.split(" ",1)[-1]).split();mine=len(set(w)&set(said))/len(set(said));foreign=[x for x in w if x in other and x not in("the","a","to","and","i","it","you","in","of","is","that","so","my")]
+        kind="own" if mine>=.6 and not foreign else "mixed" if mine>=.6 or mine>0 and foreign and len(w)<=len(said)+3 and mine>=.4 else "other" if foreign or len(set(w)&other)>=max(2,len(w)/2) else "misheard"
+        out[kind].append(t[:120])
+    if cancels and "stop" in said:out["own"].append("stop")
+    elif cancels:out["other"].append("stop")
+    return out
 def play(case,app,b):
     want=case["want"];kinds={w.partition(":")[0] for w in want};scene=case["scene"]
     if "type" in kinds:scene="notepad"
@@ -304,7 +325,8 @@ def play(case,app,b):
     else:run([str(DUMMY/"Practice.exe")]);h=wait_window(lambda w:w[0]=="practice.exe")
     if scene=="settings":post("/settings");time.sleep(1.2)
     if not h or (scene!="settings" and not front(h)):return dict(r,result="test problem",cause="the test window did not come to the front")
-    time.sleep(.25);a=facts(br,note);url0=None;mark=app.count();spoken=[]
+    time.sleep(.25);a=facts(br,note);url0=None;mark=app.count();spoken=[];bed="second" in case
+    if bed:post(f"/bed?gain={case['second']}",bed_sound(case));time.sleep(4)
     r["scene"]=scene
     def state():return hook(f"/state?since={mark}")
     def words():
@@ -330,7 +352,7 @@ def play(case,app,b):
             time.sleep(.04)
         # Processor time of the app alone while the person talks, in cores. The language model is a separate program.
         r.setdefault("cores_talking",[]).append(round((app.p_cpu()-c)/max(.1,time.time()-t0),2))
-    ended=[e[1] for e in v["events"] if e[2]=="speech-end"][-1];met={};last=None;hard=ended+(50000 if MODEL else 22000);settle=None
+    ended=[e[1] for e in v["events"] if e[2]=="speech-end"][-1];met={};last=None;hard=ended+(16000 if bed else 50000 if MODEL else 22000);settle=None
     while True:
         z=facts(br,note);got=effects(a,z,br,start,url0);now=tick()
         if "word" in kinds:got.update(words())
@@ -345,7 +367,8 @@ def play(case,app,b):
         v=state();busy=v["view"] and (v["view"]["busy"] or v["speaking"])
         if want and len(met)==len(want):
             settle=settle or now
-            if now-settle>1100:break
+            if now-settle>(5000 if bed else 1100):break
+        elif bed:pass  # other talk never ends, so only the clock does
         elif not busy and now-ended>(4200 if v["view"]["live"] else 2500):
             idle=[e[1] for e in v["events"]];
             live=[e[1] for e in v["events"] if e[2]=="live-final"];careful=[e[1] for e in v["events"] if e[2]=="careful"]
@@ -359,6 +382,11 @@ def play(case,app,b):
     r["heard_live"]=" | ".join(texts("live-final"));r["heard"]=" | ".join(x for x in texts("careful") if x);r["ran"]=" | ".join(texts("run"));r["answer"]=(v["view"]["answer"] or "")[:220];r["pill"]=(v["view"]["pill"] or "")[:160]
     hits={satisfied(w,got,start,True) for w in met};extra=[g for g in got if g not in hits and not related(g,want,start)];r["did"]=[g[:120] for g in got][:8]
     if len(met)==len(want) and want:r["ms"]=int(max(met.values())-ended)
+    if bed:
+        post("/bed?gain=0");k=second_voice(case,texts("run"),texts("cancel"),r["answer"]);r.update(second=case["second"],bed=case["bed"],**{"n_"+x:len(y) for x,y in k.items()},taken={x:y for x,y in k.items() if y},met=len(met)==len(want),extra=[x[:100] for x in extra][:6])
+        r["missed"]=not k["own"] and not k["mixed"]
+        r["cause"]="other talk taken as a request" if k["other"] else "mixed with other talk" if k["mixed"] else "missed" if r["missed"] else "" if r["met"] and not extra else "did something else too" if extra else "action failed"
+        r["result"]="fail" if r["cause"] else "pass";return r
     # A correction said a second later can't undo what was already done. That is neither right nor wrong.
     split=len(case["say"])>1 and case["group"] in("split-repair","repair")
     log=" / ".join(x.split(" ",2)[-1] for x in v["view"]["log"][-14:]);r["trace"]=log[:500];asked=(v["view"]["review"] or r["answer"].rstrip().endswith("?") or r["pill"].rstrip().endswith("?"))
@@ -380,7 +408,7 @@ def play(case,app,b):
     r["cause"]=c;r["extra"]=[x[:100] for x in extra][:5];r["events"]=[[e[1]-ended,e[2],e[3][:140]] for e in ev if e[2] not in("live",)][-24:]
     return r
 def clean(keep):
-    try:post("/reset")
+    try:post("/bed?gain=0");post("/reset")
     except Exception:pass
     if ep:
         try:ep.SetMute(0,None)
@@ -396,13 +424,18 @@ def prepare():
     here=pathlib.Path(__file__).parent;import win32com.client;shell=win32com.client.Dispatch("WScript.Shell");menu=pathlib.Path(os.environ["APPDATA"])/r"Microsoft\Windows\Start Menu\Programs"
     for n in("Practice","Spotify"):
         subprocess.run([r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe","/nologo","/target:winexe",f"/out:{(DUMMY/(n+'.exe')).resolve()}",str(here/"Dummy.cs")],check=True)
-        s=shell.CreateShortcut(str(menu/f"{n}.lnk"));s.TargetPath=str((DUMMY/(n+".exe")).resolve());s.Save()
+        # The app only lists Start menu programs that live in Program Files.
+        home=pathlib.Path(os.environ["ProgramFiles"])/n;home.mkdir(exist_ok=True);shutil.copy(DUMMY/(n+".exe"),home)
+        s=shell.CreateShortcut(str(menu/f"{n}.lnk"));s.TargetPath=str(home/(n+".exe"));s.Save()
+    folder=win32com.client.Dispatch("Shell.Application").NameSpace("shell:AppsFolder");end=time.time()+40
+    while time.time()<end and not any(x.Name=="Spotify" for x in folder.Items()):time.sleep(1)
+    print("stand-in Spotify in the app list:",any(x.Name=="Spotify" for x in folder.Items()))
     class DM(ctypes.Structure):_fields_=[("n",ctypes.c_wchar*32),("a",ctypes.c_ushort*4),("fields",ctypes.c_uint),("b",ctypes.c_byte*16),("c",ctypes.c_short*5),("form",ctypes.c_wchar*32),("lp",ctypes.c_ushort),("bpp",ctypes.c_uint),("w",ctypes.c_uint),("h",ctypes.c_uint),("rest",ctypes.c_uint*10)]
     d=DM();d.a[2]=ctypes.sizeof(d);u.EnumDisplaySettingsW(None,-1,ctypes.byref(d));d.w,d.h,d.fields=1920,1080,0x180000;print("display",u.ChangeDisplaySettingsW(ctypes.byref(d),0))
     folder=pathlib.Path(os.environ["LOCALAPPDATA"])/"Drew Orbit";folder.mkdir(exist_ok=True)
     (folder/"preferences.json").write_text(json.dumps(dict(Read=False,FollowUp=True,Top=True,Auto=True,Version=9,Model="2B",Profile="Gaming",Web=False)))
     for h,w in windows().items():win32gui.ShowWindow(h,win32con.SW_MINIMIZE)
-prepare();keep=set(windows());cases=[c for i,c in enumerate(json.load(open(CASES))) if i%PARTS==PART];random.Random(5).shuffle(cases)
+prepare();keep=set(windows());every=json.load(open(CASES));BED_TEXT.update({int(c["id"].split("-")[1]):" ".join(c["say"]) for c in every if c["list"]=="bed"});every=[c for c in every if c["list"]!="bed"];cases=[c for i,c in enumerate(every) if i%PARTS==PART];random.Random(5).shuffle(cases)
 cases.sort(key=lambda c:c["list"] not in("seen-failing","short-words","tv"))
 # "=BUSY:1" after a version keeps every processor core busy, as a build or a game would. Only these helpers are ended.
 load=[subprocess.Popen([sys.executable,"-c","while True:pass"]) for _ in range(os.cpu_count())] if "BUSY:1" in os.environ.get("VERSION","").split("=") else []

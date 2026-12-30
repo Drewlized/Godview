@@ -64,7 +64,13 @@ internal static class TrialHook
         int? first,last;
     }
     static readonly ConcurrentQueue<Clip> clips=new();
+    // A second voice that never pauses. It goes round and round under everything else.
+    static short[] bed=[];static int bedAt;static double bedGain;
     internal static short NextSample(){
+        var b=bed;int under=b.Length==0?0:(int)(b[bedAt=(bedAt+1)%b.Length]*bedGain);
+        return (short)Math.Clamp(under+NextWord(),short.MinValue,short.MaxValue);
+    }
+    static short NextWord(){
         if(!clips.TryPeek(out var clip))return 0;
         if(clip.At==clip.First)Add("speech-start",clip.Id);
         if(clip.At==clip.Last)Add("speech-end",clip.Id);
@@ -125,6 +131,9 @@ internal static class TrialHook
                 // 48 kHz mono 16-bit samples without a header.
                 var pcm=new short[body.Length/2];Buffer.BlockCopy(body,0,pcm,0,pcm.Length*2);
                 clips.Enqueue(new(q["id"]??"",pcm));return new{ok=true,at=Environment.TickCount64};
+            case "/bed":
+                bedGain=double.Parse(q["gain"]??"0",System.Globalization.CultureInfo.InvariantCulture);bedAt=0;
+                var under=new short[bedGain>0?body.Length/2:0];Buffer.BlockCopy(body,0,under,0,under.Length*2);bed=under;return new{ok=true};
             case "/listen":OnUi(p=>{p.TrialListen();return 0;});return new{ok=true};
             case "/reset":clips.Clear();OnUi(p=>{p.TrialReset();return 0;});return new{ok=true};
             case "/type":OnUi(p=>{p.TrialType(System.Text.Encoding.UTF8.GetString(body));return 0;});return new{ok=true};

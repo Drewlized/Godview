@@ -1,0 +1,37 @@
+# One person asks while a second voice talks without a pause. The second voice is mixed in at 18%, 6% and 3% of the person's level.
+35001	everyday	Open Notepad.	app:Notepad
+35002	everyday	Scroll down.	scroll:down
+35003	everyday	Scroll down a little bit.	scroll:down
+35004	everyday	Come on, scroll down a little bit.	scroll:down
+35005	everyday	Scroll up.	scroll:up
+35006	everyday	Okay, scroll down please.	scroll:down
+35007	everyday	New tab.	tab:new
+35008	everyday	Open a new tab.	tab:new
+35009	everyday	Close this tab.	tab:close
+35010	everyday	Go to the next tab.	tab:next
+35011	everyday	Go to the previous tab.	tab:previous
+35012	everyday	Go back.	page:back
+35013	everyday	Back.	page:back
+35014	everyday	Turn the volume up.	volume:up
+35015	everyday	Turn the volume down.	volume:down
+35016	everyday	Mute.	volume:mute
+35017	everyday	Minimize Chrome.	window:minimize:Chrome
+35018	everyday	Minimize this window.	window:minimize:Chrome
+35019	everyday	Open Paint.	app:Paint
+35020	everyday	Can you open the calculator for me please?	app:Calculator
+35021	everyday	Open Calculator.	app:Calculator
+35022	everyday	Okay, open File Explorer.	app:File Explorer
+35023	everyday	Hey, can you open my downloads?	app:Downloads
+35024	everyday	Godview, open Notepad.	app:Notepad
+35025	everyday	Godview, scroll down.	scroll:down
+35026	everyday	Open Microsoft Edge.	app:Microsoft Edge
+35027	everyday	Stop.	word:stop
+35028	everyday	Pause.	word:pause
+35029	everyday	Godview, stop.	word:stop
+35030	everyday	Could you scroll down a bit?	scroll:down
+35031	everyday	Set the volume to thirty percent.	volume:30
+35032	everyday	Open settings.	app:Settings
+35033	everyday	Go to the first tab.	tab:first
+35034	everyday	Go to the last tab.	tab:last
+35035	everyday	Please open Notepad.	app:Notepad
+35036	everyday	Scroll up a little.	scroll:up
