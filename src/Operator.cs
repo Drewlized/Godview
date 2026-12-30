@@ -88,6 +88,12 @@ internal static class Operator
         var first=image.GetPixel(image.Width/2,image.Height/2);
         for(int i=1;i<=12;i++)for(int j=1;j<=10;j++)
             if(image.GetPixel(i*image.Width/13,j*image.Height/11)!=first)return false;
+        // A window that drew nothing comes out black. A light page with few words is not
+        // empty: its words can fall between those points, so look closer.
+        if((first.R|first.G|first.B)==0)return true;
+        int marks=0;
+        for(int y=2;y<image.Height;y+=4)for(int x=2;x<image.Width;x+=4)
+            if(image.GetPixel(x,y)!=first && ++marks>20)return false;
         return true;
     }
     // Leave out the invisible resize borders. The screen shows other windows there.
