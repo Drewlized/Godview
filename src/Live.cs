@@ -618,7 +618,10 @@ public partial class Popup
         heard="";spokenPoint=null;DropDraft();predictions.Reset();
     }
     async Task OtherLanguage(Task prior,float[] samples,CancellationToken token,int epoch,
-        CancellationTokenSource? owner,string language,bool verify,Desktop.Pointing? point){
+        CancellationTokenSource? owner,string language,bool verify,Desktop.Pointing? point,
+        Func<float[],CancellationToken,Task<string>> decode){
+        // OnWords re-enters with text only. Keep the question from before either queue wait.
+        var questionAtArrival=heardOpen;
         long start=Now;
         bool sleeping=standby;
         bool Valid()=>StillOwned(owner,epoch,token) && voice.Language==language && standby==sleeping;
@@ -631,12 +634,13 @@ public partial class Popup
             }
             if(!Valid())return;
             bool sound=OtherSoundDuring(samples);
-            var text=await Refine(samples,token);
+            var text=await decode(samples,token);
             if(!Valid())return;
             Flow(phrase,$"local decode {language} {Now-start}ms");
             if(string.IsNullOrWhiteSpace(text)){Caption(NoSpeech);return;}
             if(IsEcho(text))return;
             string normalized=TaskLanguage.Normalize(text,language);
+            if(StaleApproval(questionAtArrival,normalized)){Flow(phrase,"stale multilingual confirmation");return;}
             // "Stop" may be read only after the task it was meant for has begun. It still stops that task.
             var previousPoint=spokenPoint;
             spokenPoint=point;earlierSound=sound;
@@ -662,7 +666,7 @@ public partial class Popup
                 if(speakerPending>=MostReading){Caption("I’m behind on what you said, so I left out the last part.");return;}
                 if(session==null)Caption("Transcribing · "+voice.Language);
                 speakerPending++;
-                speakerTail=OtherLanguage(speakerTail,samples,token,speechEpoch,mode==2?session:null,voice.Language,SpeakerFilter.Enabled,standby?null:Desktop.PointNow());
+                speakerTail=OtherLanguage(speakerTail,samples,token,speechEpoch,mode==2?session:null,voice.Language,SpeakerFilter.Enabled,standby?null:Desktop.PointNow(),Refine);
             }
             return;
         }
