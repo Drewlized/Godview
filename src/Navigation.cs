@@ -122,7 +122,7 @@ public static partial class Desktop {
         }
         if(Bounds(h)!=bounds || Val(page)!=original || target.Current.BoundingRectangle!=rect || target.Current.IsOffscreen || target.Current.Name!=name || expected!=null && Val(target)!=expected.OriginalString)throw Error("The target changed before the click.");
         ct.ThrowIfCancellationRequested();
-        if(!fixture){RequireFocus(h);if(!Receives(target,pt) || TopAt(pt)!=h)throw Error("The browser target moved or is covered.");AnnounceIndependent(pt,ct);}
+        if(!fixture){RequireFocus(h);if(!Receives(target,pt) || TopAt(pt)!=h)throw Error("The browser target moved or is covered.");AnnounceIndependent(pt,ct,area:rect);}
         log?.Invoke($"dispatch {pt} host={expected?.Host??"back"}");
         if(!fixture){
             RequireFocus(h);
