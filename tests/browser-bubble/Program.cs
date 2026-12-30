@@ -37,7 +37,7 @@ public static partial class Desktop{
     internal static Win[] Z=[];internal static bool Blocked,IsBrowser=true;
     internal static nint Top(Point p)=>Z.FirstOrDefault(w=>w.R.Contains(p))?.H??0;
     static Win W(nint h)=>Z.First(w=>w.H==h);
-    static nint WindowFromPoint(Point p)=>Top(p);
+    static nint TopAt(Point p)=>Top(p);
     static nint GetAncestor(nint h,uint kind)=>h!=0&&kind==3?W(h).Owner:h;
     static bool IsWindowVisible(nint h)=>true;static int NativeStyle(nint h,int i)=>i==-20?W(h).Ex:W(h).Style;
     static uint GetWindowThreadProcessId(nint h,out uint pid){pid=W(h).Pid;return 1;}

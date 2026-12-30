@@ -12,7 +12,7 @@ namespace DrewOrbit;
 public static partial class Desktop{
     const int BubbleGap=3;
     internal static Point BesideBubble(IntPtr h,AutomationElement control,Point point){
-        var top=GetAncestor(WindowFromPoint(point),2);
+        var top=TopAt(point);
         if(top==h || top==IntPtr.Zero || !Browser(h) || !PopupOf(h,top) || (NativeStyle(top,-20)&0x20)==0)return point;
         var name=new StringBuilder(80);
         GetClassName(top,name,name.Capacity);
@@ -21,7 +21,7 @@ public static partial class Desktop{
         if(box.IsEmpty)return point;
         var area=Rectangle.FromLTRB((int)Math.Ceiling(box.Left),(int)Math.Ceiling(box.Top),(int)Math.Floor(box.Right),(int)Math.Floor(box.Bottom));
         foreach(var free in FreeParts(area,Bounds(top)))
-            if(GetAncestor(WindowFromPoint(free),2)==h && Receives(control,free))return free;
+            if(TopAt(free)==h && Receives(control,free))return free;
         return point; // Fully covered, so the usual check refuses it.
     }
     // The middle of each part left over around the bubble, largest first.
