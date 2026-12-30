@@ -37,7 +37,9 @@ public partial class Popup
     }
     partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;}
     bool WindowsQuestionOpen=>windowsOpen!=nothingOpen && Now<windowsOpenUntil;
-    void Ask(WindowsOpen open,int seconds){windowsOpen=open;windowsAskedAt=Now;windowsOpenUntil=Now+seconds*1000;}
+    // The request behind the open question, so "yeah, close it" can be told apart from a new request.
+    string windowsRequest="",askedAbout="";
+    void Ask(WindowsOpen open,int seconds){windowsOpen=open;askedAbout=windowsRequest;windowsAskedAt=Now;windowsOpenUntil=Now+seconds*1000;}
     WindowsOpen TakeWindowsTurn()
     {
         var open=Now<windowsOpenUntil?windowsOpen:nothingOpen;
@@ -47,9 +49,17 @@ public partial class Popup
     // "Stop" and "cancel" drop an open question and close the list.
     void ForgetWindowsTurn(){DropWindowsQuestion();windowsFix=null;}
 
+    // "Yeah, close it" after "Close Spotify?" is a yes to that question, never a request to close the window in front.
+    string ReplyTo(WindowsOpen open,string cmd)=>
+        open.Named is {} n?HeardRequest.Agrees(cmd,n.Question)?"yes":cmd:
+        open.Ask is {} plan?HeardRequest.Agrees(cmd,askedAbout,plan.Controls.Length+(plan.Page==null?0:1)==1?plan.Summary:"")?"yes":cmd:
+        open.Each!=null && HeardRequest.Agrees(cmd,askedAbout)?"yes":cmd;
+
     async Task<string?> WindowsTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token)
     {
-        string cmd=Actions.CommandText(q);
+        string cmd=ReplyTo(open,Actions.CommandText(q));
+        // "Okay" only repeats the question. It is still about the same request.
+        windowsRequest=open!=nothingOpen && WindowsControl.Unclear(cmd)?askedAbout:q;
         // The one click rule. It runs before any question reads its answer, so a new
         // kind of question is covered without doing anything.
         if(open.Click && ClickFirst(open,cmd) is var (what,button)){

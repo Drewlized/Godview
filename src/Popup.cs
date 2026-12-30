@@ -349,7 +349,7 @@ public partial class Popup : Window
         var text=Input.Text.Trim();
         // The small bar's own button never sends text and never only mutes.
         bool box=boxOpen && s!=PillMic;
-        if(text.Length>0 && (!mini || box)){Input.Clear();if(!SteerTyped(text)){ShowBox(false);Run(text);}}
+        if(text.Length>0 && (!mini || box)){Input.Clear();if(session!=null && TakenBack(text,text,text,-(++typedId)))_=FinishTyping();else if(!SteerTyped(text)){ShowBox(false);Run(text);}}
         else if(MicSwitch(box))return;
         else if(Live || mini && mode is 2 or 3)Cancel(s,e);
         else if(mode==1)voice.Finish();else Run(null);
