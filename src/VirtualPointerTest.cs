@@ -19,7 +19,7 @@ internal static class VirtualPointerTest
     static void WpfTarget()
     {
         var panel=new Controls.Canvas { Width=400, Height=150 };
-        var window=new Wpf.Window { Title="Orbit WPF pointer test", Content=panel, Topmost=true,
+        var window=new Wpf.Window { Title="Godview WPF pointer test", Content=panel, Topmost=true,
             WindowStartupLocation=Wpf.WindowStartupLocation.CenterScreen, SizeToContent=Wpf.SizeToContent.WidthAndHeight };
         var button=new Controls.Button { Content="Activate test", Width=180, Height=45 };
         var decoy=new Controls.Button { Content="Other action", Width=180, Height=45, Visibility=Wpf.Visibility.Hidden };
@@ -64,7 +64,7 @@ internal static class VirtualPointerTest
     {
         if(WpfFixture){WpfTarget();return;}
 
-        using var form = new Forms.Form { Text = "Orbit pointer test target", StartPosition = Forms.FormStartPosition.CenterScreen, ClientSize = new Size(400, 150), TopMost = true };
+        using var form = new Forms.Form { Text = "Godview pointer test target", StartPosition = Forms.FormStartPosition.CenterScreen, ClientSize = new Size(400, 150), TopMost = true };
         var button = new Forms.Button { Text = "Activate test", Location = new Point(30, 30), Size = new Size(180, 45) };
         button.Click += (_, _) => File.AppendAllText(Path.GetFullPath("virtual-pointer-clicked.txt"), "clicked");
         form.Controls.Add(button);
