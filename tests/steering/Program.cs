@@ -44,6 +44,7 @@ public partial class Popup{
         var ending=session;session=null;ending?.Cancel();
         pausedTask?.TrySetCanceled();pausedTask=null;consent=null;reviewCode=0;mode=0;
     }
+    void CutReply(){}
     void Cancel(object? sender,object args){cancels++;var mic=live;live=null;micMuted=false;ResetTurns();mic?.Cancel();EndTurn();}
     // The same first lines as the real Run. A typed follow-up keeps the rest of the queue.
     void Run(string? words,bool fromMic=false,Desktop.Pointing? point=null,int turn=0){

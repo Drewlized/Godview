@@ -35,16 +35,16 @@ public static partial class Desktop
         if(value=="")return false;
         try{return ResolveItem(h,value,0,0) is {} item && Is(choice,item);}catch(InvalidOperationException){return false;}
     }
-    static bool Is(Decision choice,Item item)=>item.Kind==choice.Kind && Shown(item)==choice.Name && Pixels(item.Rect) is var r &&
+    static bool Is(Decision choice,Item item)=>item.Kind==choice.Kind && Shown(item)==choice.Name && WholePixels(item.Rect) is var r &&
         Math.Abs(r.X-choice.Box.X)<=3 && Math.Abs(r.Y-choice.Box.Y)<=3 && Math.Abs(r.Width-choice.Box.Width)<=3 && Math.Abs(r.Height-choice.Box.Height)<=3;
-    static Rectangle Pixels(System.Windows.Rect r)=>r.IsEmpty?Rectangle.Empty:new((int)r.Left,(int)r.Top,(int)r.Width,(int)r.Height);
+    static Rectangle WholePixels(System.Windows.Rect r)=>r.IsEmpty?Rectangle.Empty:new((int)r.Left,(int)r.Top,(int)r.Width,(int)r.Height);
 
     /// <summary>What was clicked last helps with the next "click Edit".</summary>
     internal static void NoteUsed(IntPtr h,string value)
     {
         var view=current;
         if(view?.Window!=h || !int.TryParse(value,out int id) || id<1 || id>view.Items.Count)return;
-        lock(usedLock)lastUsed=(h,Pixels(view.Items[id-1].Rect),Environment.TickCount64);
+        lock(usedLock)lastUsed=(h,WholePixels(view.Items[id-1].Rect),Environment.TickCount64);
     }
     static ChoiceClues Clues(IntPtr h,string goal,double dpi)
     {
@@ -64,7 +64,7 @@ public static partial class Desktop
         }
         matches=matches.Take(24).ToArray();
         var places=Places(view,matches);
-        var things=matches.Select((i,n)=>new Candidate(Shown(i),i.Kind,Pixels(i.Rect),near,Guarded(i),
+        var things=matches.Select((i,n)=>new Candidate(Shown(i),i.Kind,WholePixels(i.Rect),near,Guarded(i),
             Leads(i),places[n].Group,places[n].Row,places[n].Front,i.Element.Cached.HasKeyboardFocus)).ToArray();
         var clues=Clues(view.Window,goal,view.Dpi);
         var picked=BestChoice.Pick(things,clues);
@@ -139,7 +139,7 @@ public static partial class Desktop
         links=links.Where(l=>Words(l.Title).Length>1).Take(24).ToArray();
         if(links.Length==0)return null;
         var clues=Clues(h,"open "+request.Title,GetDpiForWindow(h));
-        var things=links.Select(l=>new Candidate(l.Title,"Hyperlink",Pixels(l.Box),
+        var things=links.Select(l=>new Candidate(l.Title,"Hyperlink",WholePixels(l.Box),
             request.Title==""?3:Words(l.Title)==request.Title?4:Words(l.Title).StartsWith(request.Title+" ",StringComparison.Ordinal)?3:2,LastingEffect(l.Title),l.Url)).ToArray();
         var picked=BestChoice.Pick(things,clues);
         if(picked.Sure)return links[picked.Order[0]];
