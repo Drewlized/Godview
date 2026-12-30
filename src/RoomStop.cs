@@ -18,6 +18,9 @@ internal sealed class RoomStop : IDisposable
     /// <summary>The person said stop. Called from any thread.</summary>
     internal static Action? Said;
     internal static Action<string>? Log;
+    int count;
+    /// <summary>How many stops came out of here. A sentence that holds one must not stop once more when it ends.</summary>
+    internal int Heard=>Volatile.Read(ref count);
     const int Block=NearVoice.Block,Kept=48000,Before=4000,Longest=50,Quiet=8,Loud=3;
     // Hush makes the person about this much softer. Never count more than what was there.
     const double Lift=3.5;
@@ -77,7 +80,7 @@ internal sealed class RoomStop : IDisposable
                     if(ct.IsCancellationRequested || Wanted?.Invoke()!=true)return;
                     string words=read(heard,ct);
                     if(!Is(words))continue;
-                    Log?.Invoke("room stop heard");Said?.Invoke();return;
+                    Log?.Invoke("room stop heard");Interlocked.Increment(ref count);Said?.Invoke();return;
                 }
             }
             catch(OperationCanceledException){}

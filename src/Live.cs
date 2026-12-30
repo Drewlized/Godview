@@ -386,8 +386,8 @@ public partial class Popup
                 await Task.Run(async ()=>{
                     try{
                         await Streaming.Listen(engineLoad,voice,(words,final,samples)=>{
-                            var stamp=StampDelivery();int waited=Streaming.Late;bool half=Streaming.Half;long began=Streaming.Began;
-                            if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt())DeliverWords(stamp,words,final,samples,token,waited,half,began);});
+                            var stamp=StampDelivery();int waited=Streaming.Late;bool half=Streaming.Half,stopped=Streaming.Stopped;long began=Streaming.Began;
+                            if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(!CurrentAttempt())return;if(stopped)roomStopped=Now;DeliverWords(stamp,words,final,samples,token,waited,half,began);});
                         },v=>{
                             if(v>=LivePictures.Audible)Interlocked.Exchange(ref soundAt,Now);
                             if(CurrentAttempt() && mode!=3)Orb.Input=SmallOrb.Input=v;
@@ -659,7 +659,8 @@ public partial class Popup
         }finally{speakerPending--;}
     }
     long roomStopped=long.MinValue/2;
-    bool JustStopped=>Now-roomStopped<2500;
+    // Music or a TV can keep that sentence open for many seconds, so its end counts too. A new task can always be stopped.
+    bool JustStopped=>session==null && Now-roomStopped<2500;
     // A stop that was heard over a TV or another voice. It ends the task or the spoken answer and the requests
     // that wait behind it. Listening, timers and reminders go on, in case it was the TV after all.
     void StopOverRoom()

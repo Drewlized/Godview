@@ -212,17 +212,18 @@ internal sealed class Streaming : IDisposable
             int keep=quiet<3200 && pendingText=="" && voiced>0?Math.Min(16000,recorded.Count):voiced==0 || !speech && pendingText=="" && quiet==0?Math.Min(4800,recorded.Count):0;
             recorded.RemoveRange(0,recorded.Count-keep);
             if(keep<=4800)near.End(speech && said.Length>0);
-            speech=false;checkedAt=0;heard.Clear();pendingText="";probability=null;decoder.Reset(stream);last="";pending=false;quiet=0;endpoint=-1;voiced=keep>4800?Math.Min(voiced,keep):0;
+            speech=false;checkedAt=0;heard.Clear();stops=owner.OverRoom?.Heard??0;pendingText="";probability=null;decoder.Reset(stream);last="";pending=false;quiet=0;endpoint=-1;voiced=keep>4800?Math.Min(voiced,keep):0;
 
         }
         // Sound was left out, so what comes now may be the end of a sentence whose "don't" is gone. Until somebody
         // pauses, it is only good for a stop. A pause inside a sentence is shorter than this.
         const int Rest=12800;
         bool half;int calm;
+        int stops; // Stops heard over the room before this sentence.
         long pushed;
         void Tell(string words,bool final,float[] samples){
-            Half=half;Began=pushed-Late-(recorded.Count-(samples.Length>0 && final?near.CutBefore:0))/16;
-            try{update(words,final,samples);}finally{Half=false;}
+            Half=half;Stopped=final && (owner.OverRoom?.Heard??0)!=stops;Began=pushed-Late-(recorded.Count-(samples.Length>0 && final?near.CutBefore:0))/16;
+            try{update(words,final,samples);}finally{Half=Stopped=false;}
         }
         /// <summary>Sound is missing from here. The unfinished sentence goes, so two halves never become one.</summary>
         internal void Restart()
@@ -230,7 +231,7 @@ internal sealed class Streaming : IDisposable
             pause?.Invoke(null);owner.Exact.End();owner.OverRoom?.Forget();recorded.Clear();
             // A new stream, because the old one still holds sound from before the gap.
             stream.Dispose();stream=decoder.CreateStream();half=true;calm=0;
-            speech=false;checkedAt=0;heard.Clear();pendingText="";probability=null;last="";pending=false;quiet=0;endpoint=-1;voiced=0;near.End(false);
+            speech=false;checkedAt=0;heard.Clear();stops=owner.OverRoom?.Heard??0;pendingText="";probability=null;last="";pending=false;quiet=0;endpoint=-1;voiced=0;near.End(false);
         }
         public void Dispose(){stream.Dispose();gate.Dispose();}
     }
@@ -244,6 +245,8 @@ internal sealed class Streaming : IDisposable
     internal static long Began;
     // The words now given out follow a gap in the sound and may be half a sentence. They may only stop something.
     internal static volatile bool Half;
+    // The sentence now given out holds the stop that was already heard over the room.
+    internal static volatile bool Stopped;
     internal static async Task Listen(Task<Streaming> load,Voice voice,Action<string,bool,float[]> callback,Action<float> meter,CancellationToken token,Action<float[]?>? pause=null,Action? ready=null)
     {
         var route=voice.CaptureRoute();
