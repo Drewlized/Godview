@@ -26,7 +26,7 @@ public static partial class Desktop{
             var a=m.Bounds;
             return await DetailReader.ReadDisplay(a.Size,g=>{
                 if(draw!=null)draw(g,a);
-                else g.CopyFromScreen(a.Location,Point.Empty,a.Size);
+                else{HiddenCover.Settle();g.CopyFromScreen(a.Location,Point.Empty,a.Size);}
             },label,ct,prior).ConfigureAwait(false);
         },ct);
         var results=await Task.WhenAll(selected.Select(m=>Scan(m)));
@@ -70,7 +70,7 @@ public static partial class Desktop{
         source.Offset(bounds.Location);
         using var fresh=new Bitmap(hit.Crop.Width,hit.Crop.Height,PixelFormat.Format24bppRgb);
         using(var g=Graphics.FromImage(fresh)){
-            if(draw==null)g.CopyFromScreen(source,Point.Empty,fresh.Size);
+            if(draw==null){HiddenCover.Settle();g.CopyFromScreen(source,Point.Empty,fresh.Size);}
             else{
                 g.TranslateTransform(-hit.Crop.Left,-hit.Crop.Top);
                 draw(g,bounds);
