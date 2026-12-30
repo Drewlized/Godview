@@ -7,7 +7,8 @@ Turn the volume up. | sound
 Okay, open Chrome. | open:
 Can you open the calculator for me please? | open:Calculator
 Click the next button. | plan
-Search Google for the weather in Miami. | open:
+# The imitation window has no address bar, so this shows only that GODVIEW went for it (Ctrl and L).
+Search Google for the weather in Miami. | did:keys 17+76
 Can you hear me? |
 Hey, can you open my downloads? | Downloads
 Close this tab. | asks

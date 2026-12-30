@@ -78,7 +78,7 @@ public partial class Popup{
         }
         await Case("words said right after the first press are kept",()=>Run(null),3200);
         Settings(null,new());await Task.Delay(200);Expect(Options.IsVisible,"settings are open");
-        await Case("the microphone works while settings are open",()=>Run(null),6400);
+        await Case("the microphone works while settings are open",()=>Run(null),3200);
         Settings(null,new());await Task.Delay(200);
         await Case("a typed request works while settings are open",()=>Run("open notepad"),0);
         Expect(!Options.IsVisible && mini,"settings closed and the small bar is back");
@@ -97,6 +97,15 @@ public partial class Popup{
             WavMic.Play([..new float[silence],..Recording(1)]);Question.Text="";
             Run(null);await Until(()=>Acts()!="",7000);
             Expect(Acts()=="open:Notepad",$"open Notepad {silence/16} ms after the press",$"[{Acts()}] heard «{Question.Text}»");
+            await Until(()=>session==null);StopSession();WavMic.Play([]);await Task.Delay(500);
+        }
+        foreach(int silence in new[]{3200,4800,6400,6400,8000,12800}){
+            lock(Feature.Effects)Feature.Effects.Clear();lock(turnLog)turnLog.Clear();
+            Settings(null,new());await Task.Delay(200);
+            WavMic.Play([..new float[silence],..Recording(1)]);Question.Text="";
+            Run(null);await Until(()=>Acts()!="",7000);
+            Expect(Acts()=="open:Notepad",$"with settings open, {silence/16} ms after the press",$"[{Acts()}] heard «{Question.Text}» gain={voice.Gain}");
+            lock(turnLog)foreach(var line in turnLog.Where(x=>x.Contains("endpoint") || x.Contains("decode")))Note("    "+line);
             await Until(()=>session==null);StopSession();WavMic.Play([]);await Task.Delay(500);
         }
     }
@@ -126,6 +135,7 @@ public partial class Popup{
             for(long end=Now+sound.Length/16+4200;Now<end;await Task.Delay(15)){
                 string c=PillText.Text;if(captions.Count==0 || captions[^1]!=c)captions.Add(c);
                 if(first==0 && Acts()!="" && WavMic.Ended!=0)first=Now-WavMic.Ended;
+                if(heardOpen!=null){Feature.Act("asks");heardOpen=null;ClearCard();}
                 if(mode==4){Feature.Act("asks");captions.Add("[ASKS] "+c);EndTurn();State(1,"Listening");}
             }
             if(!Live)Feature.Act("mic off");

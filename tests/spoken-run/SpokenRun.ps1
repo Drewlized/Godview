@@ -58,6 +58,8 @@ try{
     Set-Once 'Actions.cs' '[DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();' 'private static IntPtr GetForegroundWindow()=>FakeWindow.Handle;'
     Set-Once 'Desktop.cs' '[DllImport("user32.dll")] static extern uint SendInput(uint count,Input[] inputs,int size);' 'static uint SendInput(uint count,Input[] inputs,int size){if(inputs.Any(x=>x.Type!=1))Feature.Act("mouse");else FakeWindow.Keys(inputs.Select(x=>((int)x.Vk,x.KeyFlags)));return count;}'
     Set-Once 'Desktop.cs' '[DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);' 'static short GetAsyncKeyState(int key)=>0;'
+    # A private desktop has no readable mouse. This one rests in the corner.
+    Set-Once 'Desktop.cs' '[DllImport("user32.dll")] static extern bool GetCursorPos(out Point p);' 'static bool GetCursorPos(out Point p){p=new(5,5);return true;}'
     Set-Stub 'Desktop.cs' 'public static IntPtr RequestedTarget(string q,IntPtr fallback)' 'return fallback;'
     Set-Stub 'Presence.cs' 'internal static Activity Measure()' 'return new(Feature.Input,new Point(5,5),FakeWindow.Handle);'
     Set-Once 'QuietInput.cs' 'internal static bool InputHeld()=>' 'internal static bool InputHeld()=>!Feature.On && '
