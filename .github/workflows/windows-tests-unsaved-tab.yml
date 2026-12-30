@@ -1,0 +1,43 @@
+name: Unsaved text and a second close
+on:
+  push:
+    branches: [windows-tests/unsaved-tab]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-unsaved-tab
+  cancel-in-progress: true
+jobs:
+  tab:
+    name: ${{ matrix.browser }}
+    runs-on: windows-2025
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, edge]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          $exe = if ('${{ matrix.browser }}' -eq 'chrome') { 'C:\Program Files\Google\Chrome\Application\chrome.exe' } else { 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe' }
+          git worktree add -q --detach before HEAD~2
+          foreach ($v in @(@('with the patch', '.'), @('without the patch', 'before'))) {
+            # Every window here is an administrator window. Only that one check is off in this test build.
+            foreach ($c in @(@('Desktop.cs', 'out int elevated,4,out _) && elevated==0', 'out int elevated,4,out _) && elevated>=0'), @('WindowReason.cs', 'elevated!=0?Refusal.Administrator', 'elevated<0?Refusal.Administrator'))) {
+              $p = Join-Path (Resolve-Path $v[1]) "src/$($c[0])"; $s = [IO.File]::ReadAllText($p); if (!$s.Contains($c[1])) { throw "Update: $($c[0])" }; [IO.File]::WriteAllText($p, $s.Replace($c[1], $c[2]))
+            }
+            $out = "app-$($v[1] -replace '\.', 'new')"
+            dotnet publish "$($v[1])/src/DrewOrbit.csproj" -c Release -r win-x64 --self-contained false -v q -o $out
+            if ($LASTEXITCODE) { throw 'Build failed' }
+            "== $($v[0])"
+            dotnet run -c Release --project tests/unsaved-tab -- (Resolve-Path $out).Path $exe 2>&1; $code = $LASTEXITCODE; "exit $code"
+            if ($v[1] -eq '.') { $result = $code }
+          }
+          exit $result
