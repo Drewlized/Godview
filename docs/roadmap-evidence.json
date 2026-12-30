@@ -329,5 +329,18 @@
     "result": "Nine synthetic microphone timing cases and 225 Windows offline checks passed.",
     "limitations": "Callback gaps are an estimate, not proof of lost samples. Physical endpoint and speech accuracy trials remain open.",
     "evidence": "docs/verification/microphone-packet-gaps.md"
+  },
+  "P0-03": {
+    "status": "in-progress",
+    "revision": "65f7bdf0ebec85952f9a67d03d7113310169e7be",
+    "scope": "fixture",
+    "checks": [
+      "dotnet run --project tests/echo-correlation -c Release",
+      "pwsh -NoProfile -File tests/Offline.ps1",
+      "dotnet build src/DrewOrbit.csproj -c Release --no-restore"
+    ],
+    "result": "18 synthetic correlation cases and 227 Windows offline checks passed. An isolated search measured 0.33 ms versus 0.51 ms for the exact scan on one machine.",
+    "limitations": "Physical echo, double-talk and recognition quality and end-to-end CPU remain unverified.",
+    "evidence": "docs/verification/echo-correlation.md"
   }
 }
