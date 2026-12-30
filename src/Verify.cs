@@ -188,6 +188,30 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 && Desktop.DirectionalIndex([new(0,0,0,1)],"left")==-1,"Use control centers and reject empty targets");
             var guideChoices=new[]{new Desktop.Choice(1,"Settings",new(-600,30,80,25)),new Desktop.Choice(2,"More settings",new(800,70,70,25))};
             Assert(Desktop.MatchGuide(guideChoices,"settings")?.Id==1 && Desktop.MatchGuide(guideChoices.Append(new Desktop.Choice(3,"Settings",new(90,70,60,24))).ToArray(),"settings")==null,"Arrow uses a unique control and respects negative coordinates");
+            var tiedGuides=guideChoices.Append(new Desktop.Choice(3,"Settings",new(90,70,60,24))).ToArray();
+            Assert(Desktop.MatchGuide(tiedGuides,"settings",()=>throw new InvalidOperationException("History read on tie"))==null,
+                "A visible tie cannot be resolved by learned history");
+            Assert(Desktop.MatchGuide(guideChoices,"preferences",()=>"More settings")?.Id==2 &&
+                Desktop.MatchGuide(tiedGuides,"preferences",()=>"Settings")==null,
+                "Learned guide labels need exactly one visible occurrence");
+            {
+                var reviewed=new { Window=7, Title="Editor" };
+                InspectionGuard.RequireSame(reviewed,reviewed);
+                bool rejected=false;
+                try{InspectionGuard.RequireSame(reviewed,new { Window=7, Title="Editor" });}
+                catch(InvalidOperationException){rejected=true;}
+                Assert(rejected,"Matching metadata cannot substitute for a reviewed inspection");
+                int commands=0,observations=0;
+                ControlTransition.Select(()=>++observations==2,()=>{},()=>commands++,()=>{},CancellationToken.None);
+                Assert(commands==1 && observations==2,"Selection confirmation repeats observation only");
+                var currentState=System.Windows.Automation.ToggleState.Off;
+                commands=0;
+                ControlTransition.Toggle(()=>currentState,()=>{},()=>{
+                    commands++;
+                    currentState=System.Windows.Automation.ToggleState.Indeterminate;
+                },()=>{},CancellationToken.None);
+                Assert(commands==1,"A three-state toggle requires just one command");
+            }
             using(var arrow=new System.Drawing.Bitmap(450,200)){
                 using(var g=System.Drawing.Graphics.FromImage(arrow)){g.Clear(System.Drawing.Color.FromArgb(19,23,35));GuideOverlay.Draw(g,new(250,157),"Settings");}
                 arrow.Save("guide-arrow.png",System.Drawing.Imaging.ImageFormat.Png);
