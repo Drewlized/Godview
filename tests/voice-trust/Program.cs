@@ -169,6 +169,10 @@ internal sealed class Plans{internal void Reset(){}}
                 Hear(room);p=Open();p.Ask(ask(p),45);await p.Say("no");
                 Is(p.Done.Count==0 && !p.Card,what+" refused: "+at);
             }
+            // Saying the request back is a yes, with the same need for a click.
+            Hear(room);p=Open();await p.Say("turn off wi-fi");Hear(room);await p.Say("yeah, turn it off");
+            Is(p.Done.Contains("wifi off")!=blocked && p.Card==blocked,"request said back: "+at);
+            if(blocked){p.Click();await p.Settle();Is(p.Done.Contains("wifi off"),"request said back, by click: "+at);}
             // A suggestion only repeats words, so it needs no card.
             Hear(room);p=Open();p.Ask(new(null,0,null,false,Each:new("The closest thing is “mute”.",_=>Task.FromResult("I only suggested it."),OnlyWords:true)),45);await p.Say("yes");
             Is(!p.Card && p.answer.StartsWith("I only"),"a suggestion has no card: "+at);
