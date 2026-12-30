@@ -51,7 +51,7 @@ public partial class Popup
     }
     void Park(bool value){
         ResetTurns();Desktop.DropPanels();HideGuide();floatingWords?.Hide();
-        EndTurn();ClearNumbers();standby=value;heard=earlyDone="";phrase++;DropDraft();predictions.Reset();
+        EndTurn();ClearNumbers();standby=value;earlyDone="";phrase++;
         liveCapture.Invalidate();moments.Clear();frameTarget=0;spokenPoint=null;ClearVideo();liveControls=null;
         CaptureLabel.Text=value?"Mic only":"";
         State(1,value?"Standby":"Listening");

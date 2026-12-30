@@ -685,6 +685,32 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 using var invalid=System.Text.Json.JsonDocument.Parse("""{"timings":{"predicted_n":"20","predicted_ms":0}}""");
                 Assert(Brain.ReadDecodeTiming(invalid.RootElement)==null,"Malformed decode timings remain unavailable");
             }
+            // An older empty endpoint must not erase a later partial during verification.
+            foreach(string revision in new[]{"select three","do not select two","stop","reset"}){
+                var gate=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                int beforePending=speakerPending;
+                var beforeIssued=issuedAt;
+                var beforeQueue=pendingTurns.Count;
+                speakerPending++;
+                var queuedCheck=CheckSpeaker(gate.Task,"",[],default,speechEpoch,null,null,
+                    matching,false,null,null,holdRevision);
+                var newer=new CancellationTokenSource();
+                var newerToken=newer.Token;
+                heard="select two";
+                draft=new SpeechDraft(heard,Task.FromResult(heard),newer);
+                if(revision=="reset")ResetTurns();
+                gate.SetResult();
+                await queuedCheck.WaitAsync(TimeSpan.FromSeconds(3));
+                if(revision!="reset"){
+                    Assert(heard=="select two" && draft?.Matches(heard)==true,
+                        "Queued check preserves next partial before "+revision);
+                    OnWords(revision,false,[],default);
+                }
+                Assert(newerToken.IsCancellationRequested && draft==null && speakerPending==beforePending &&
+                    issuedAt==beforeIssued && pendingTurns.Count==beforeQueue,
+                    "Queued correction retires draft without dispatch: "+revision);
+                ResetTurns();
+            }
             // Drive the real live finalizer with a controllable decoder task.
             foreach(bool cancelToken in new[]{true,false}){
                 using var micLifetime=new CancellationTokenSource();

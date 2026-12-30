@@ -15,12 +15,6 @@ internal sealed class SpeechDraft(string key,Task<string> text,CancellationToken
         return current;
     }
 
-    internal static void Restore(ref SpeechDraft? slot,SpeechDraft? next,bool sameSession){
-        Take(ref slot)?.Dispose();
-        if(sameSession)slot=next;
-        else next?.Dispose();
-    }
-
     // A consumed preview may have started a matching local intent forecast.
     // Releasing its decoder must not revoke that forecast.
     internal void Release()=>source.Dispose();
@@ -28,5 +22,16 @@ internal sealed class SpeechDraft(string key,Task<string> text,CancellationToken
     public void Dispose(){
         try{source.Cancel();}
         finally{source.Dispose();}
+    }
+}
+
+// HandleWords temporarily owns the shared fields while it starts an older final.
+internal readonly record struct SpeechPartial(string Words,SpeechDraft? Draft){
+    internal void Restore(ref string heard,ref SpeechDraft? slot,bool sameSession){
+        SpeechDraft.Take(ref slot)?.Dispose();
+        if(sameSession){
+            heard=Words;
+            slot=Draft;
+        }else Draft?.Dispose();
     }
 }

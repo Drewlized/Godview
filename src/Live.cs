@@ -272,7 +272,6 @@ public partial class Popup
     {
         ResetTurns();Desktop.DropPanels();HideGuide();floatingWords?.Dispose();floatingWords=null;
         var prior=live;live=null;prior?.Cancel();ClearVideo();liveControls=null;standby=false;ClearNumbers();
-        predictions.Reset();DropDraft();
         CaptureLabel.Text="";See.ToolTip="Read the active window on your next question";
         heard=earlyDone=lastLive="";phrase++;
         liveCapture.Invalidate();moments.Clear();spokenPoint=null;frameTarget=0;echo="";echoEnd=0;quietUntil=0;
@@ -488,7 +487,10 @@ public partial class Popup
         lock(turnLog){while(turnLog.Count>=256)turnLog.Dequeue();turnLog.Enqueue($"{Environment.TickCount64}ms {id} {stage}");}
     }
     
-    void ResetTurns(){ReleaseStopHold();speechEpoch++;pendingTurns.Clear();}
+    void ResetTurns(){
+        ReleaseStopHold();speechEpoch++;pendingTurns.Clear();
+        heard="";spokenPoint=null;DropDraft();predictions.Reset();
+    }
     readonly Queue<(string words,Desktop.Pointing? point,long at,int id)> pendingTurns=new();
     async Task FinishWithSpeech(CancellationTokenSource owner){
         if(session!=owner)return;
@@ -594,6 +596,8 @@ public partial class Popup
                 DropDraft();spokenPoint=null;heard="";
                 if(StrongHold){AbortUnresolved(possibleStop!,"overflow");return;} ReleaseStopHold();Caption("Voice queue full. Please repeat that request.");return;
             }
+            // A partial arriving during verification belongs to the next endpoint.
+            heard="";
             var prepared=SpeechDraft.Take(ref draft);
             var point=spokenPoint??Desktop.PointNow();spokenPoint=null;
             var held=StrongHold?possibleStop:null;
@@ -625,8 +629,7 @@ public partial class Popup
             bool ok=!verifySpeaker || await Task.Run(()=>SpeakerFilter.Allow(samples),token);
             if(!StillOwned(owner,epoch,token))return;
             Flow(ticket,ok?"speaker accepted":"speaker rejected");
-            if(ticket==matching)heard="";
-            if(!ok){if(!standby && session==null && ticket==matching)Caption("Listening for your voice");return;}
+            if(!ok){if(!standby && session==null && ticket==matching && heard.Length==0)Caption("Listening for your voice");return;}
             if(held!=null){
                 if(revision!=holdRevision || possibleStop!=held || session!=owner || owner==null || owner.IsCancellationRequested)return;
                 if(IsEcho(words) || samples.Length<4800)return;
@@ -655,13 +658,13 @@ public partial class Popup
             }
             if(!standby && mode==3 && session!=null && !IsEcho(words))EndTurn();
             Task completion=Task.CompletedTask;
-            var nextDraft=draft;var nextPoint=spokenPoint;
+            var nextPartial=new SpeechPartial(heard,draft);var nextPoint=spokenPoint;
             draft=SpeechDraft.Take(ref prepared);spokenPoint=point;
             try{
                 HandleWords(words,true,samples,token,t=>completion=t,owner);
             }finally{
                 bool sameSession=!token.IsCancellationRequested && epoch==speechEpoch;
-                SpeechDraft.Restore(ref draft,nextDraft,sameSession);
+                nextPartial.Restore(ref heard,ref draft,sameSession);
                 if(sameSession)spokenPoint=nextPoint;
             }
             await completion;
@@ -710,7 +713,7 @@ public partial class Popup
         }
         bool pauseRequest=Regex.IsMatch(cmd,@"^(?:(?:no|actually)[, ]+)?(?:wait|hold on|stop talking|quiet|be quiet|pause|that's wrong|wrong one)$");
         if(pauseRequest && (cmd!="pause" || mode==3 && !Desktop.Name(previous).Contains("YouTube",StringComparison.OrdinalIgnoreCase)) && final){
-            ResetTurns();predictions.Reset();EndTurn();State(1,"Listening");heard="";earlyDone="";phrase++;DropDraft();Caption("Listening…");return;
+            ResetTurns();EndTurn();State(1,"Listening");earlyDone="";phrase++;Caption("Listening…");return;
         }
         if(IsEcho(words) && !Intent.MicCheck(words) && !StopWords(words) && !Regex.IsMatch(words,@"(?i)^(?:hey )?(?:drew )?orbit\b")){if(final){Flow(phrase,"echo skipped");heard="";phrase++;predictions.Reset();DropDraft();}return;}
         if(!final && mode==3 && Regex.IsMatch(cmd,@"^(?:stop|quiet|wait|hold on)$")){
