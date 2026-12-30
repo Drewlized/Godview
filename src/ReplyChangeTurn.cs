@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using F=System.Windows.Forms;
 
 namespace DrewOrbit;
@@ -13,12 +14,27 @@ namespace DrewOrbit;
 public partial class Popup{
     (string Text,long At,Rectangle? Work)? lastFloat;
     bool replyActed;
+    // The words of an answer are kept for a short while after they have gone, for "make
+    // it bigger". An older answer never comes back.
+    const long KeepsWords=30000;
+    int forgetting;
+    void Remember(string words,Rectangle work){lastFloat=(words,Now,work);_=Forget(++forgetting);}
+    async Task Forget(int mine){
+        while(mine==forgetting && lastFloat is {} last){
+            if(floating?.Visible==true)lastFloat=last with{At=Now};
+            else if(Now-last.At>=KeepsWords){lastFloat=null;return;}
+            await Task.Delay(1000);
+        }
+    }
+    (string Text,long At,Rectangle? Work)? Recent=>lastFloat is {} l && (floating?.Visible==true || Now-l.At<KeepsWords)?l:null;
     long askedColor;
 
     // Null: not about the answer. Empty: done and visible.
     string? ReplyChangeTurn(string q){
-        bool showing=floating?.Visible==true || lastFloat is {} l && Now-l.At<30000;
-        ReplyChange.Change? change=ReplyChange.Read(q,showing,replyActed);
+        bool visible=floating?.Visible==true;
+        ReplyChange.Change? change=ReplyChange.Read(q,visible || Recent!=null,replyActed);
+        // When the answer has gone, "move it" and "remove it" mean something else on the screen.
+        if(!visible && change?.Kind is ReplyChange.Kind.Move or ReplyChange.Kind.Clear)change=ReplyChange.Read(q,visible,replyActed);
         if(change==null && Now<askedColor && ReplyChange.Color(q) is {} named)change=new(ReplyChange.Kind.Color,named);
         askedColor=0;
         if(change==null)return null;
@@ -44,7 +60,7 @@ public partial class Popup{
                 if(change.Value=="there"){
                     var p=F.Cursor.Position;screen=F.Screen.FromPoint(p).DeviceName;spot=_=>p;
                 }else if(change.Value.StartsWith("display:",StringComparison.Ordinal))
-                    screen=Desktop.NamedScreen(change.Value[8..],lastFloat is {Work:{} w}?F.Screen.FromRectangle(w).DeviceName:Here())?.Device;
+                    screen=Desktop.NamedScreen(change.Value[8..],Recent is {Work:{} w}?F.Screen.FromRectangle(w).DeviceName:Here())?.Device;
             }catch(InvalidOperationException ex){return ex.Message;}
         }
         else if(next!=replyChoice && !SaveReply(next))note="I couldn’t save that, so it lasts until Godview closes.";
@@ -61,9 +77,9 @@ public partial class Popup{
         catch(Exception e) when(e is InvalidOperationException or Win32Exception or ExternalException){Thread(q,note);}
     }
     string Restyle(ReplyChange.Change change,Func<Size,Point>? spot,string? screen,bool move,string note){
-        string again=floating?.Visible==true?floating.Text:lastFloat?.Text??"";
+        string again=floating?.Visible==true?floating.Text:Recent?.Text??"";
         if(again.Length==0)return note!=""?note:"This is how answers look now.";
-        var place=screen!=null?Desktop.ReplyScreens().FirstOrDefault(s=>s.Device==screen):lastFloat is {Work:{} work}?Desktop.ReplyScreens().FirstOrDefault(s=>s.Work==work):null;
+        var place=screen!=null?Desktop.ReplyScreens().FirstOrDefault(s=>s.Device==screen):Recent is {Work:{} work}?Desktop.ReplyScreens().FirstOrDefault(s=>s.Work==work):null;
         if(move && change.Value!="there" && screen==null && place!=null){
             var (x,y)=ReplyChange.Corners(change.Value);spot=ReplyPlace.At(place.Work,place.Scale,x,y);
         }
@@ -76,7 +92,7 @@ public partial class Popup{
         double? size=change.Kind is ReplyChange.Kind.Faster or ReplyChange.Kind.Slower or ReplyChange.Kind.NormalSpeed?null:floating.Change(replyChoice.Style,replyChoice.Size,scene,move);
         if(size==null){floating.TextSize=replyChoice.Size;if(!floating.Show(again,scene,true))return note!=""?note:"That doesn’t fit on this screen.";}
         else if(size<replyChoice.Size){SaveReply(replyChoice with{Size=size.Value});note="That’s the biggest that fits here.";}
-        lastFloat=(again,Now,scene.Work);
+        Remember(again,scene.Work);
         return note;
     }
 }

@@ -13,7 +13,7 @@ internal sealed class ReplyMotion{
     internal readonly record struct Frame(RectangleF Plate,PointF Circle,double Radius,double Wiped,double Neck,double Core);
     readonly ReplyText.Row[] rows;
     readonly double[] starts,lengths;
-    readonly int[] letters;
+    readonly int[] letters,before;
     readonly double em,radius,pad,top,row,widest;
     readonly int settled;
     internal readonly ReplyLook Look;
@@ -24,9 +24,10 @@ internal sealed class ReplyMotion{
     // settled: letters that were already there before the reply grew.
     internal ReplyMotion(ReplyText.Row[] rows,double scale,ReplyLook look,double speed,bool still=false,int settled=0){
         this.rows=rows;this.settled=settled;Still=still;Look=look;
-        em=ReplyStyle.Font*scale;radius=look.Circle*em/2;pad=look.Side*em;top=look.Top*em;row=ReplyStyle.Row*em;
+        em=ReplyStyle.Font*scale;radius=look.Circle*em/2;pad=Math.Round(look.Side*em);top=Math.Round(look.Top*em);row=ReplyStyle.RowHeight(em);
         widest=rows.Max(r=>r.Width);
         letters=rows.Select(r=>ReplyText.Letters(r.Text)).ToArray();
+        before=letters.Select((_,i)=>letters.Take(i).Sum()).ToArray();
         starts=new double[rows.Length];lengths=new double[rows.Length];
         double at=still?0:look.Appear;
         for(int i=0;i<rows.Length;i++){
@@ -62,8 +63,13 @@ internal sealed class ReplyMotion{
     // 0 is not there yet, 1 is fully there. part runs from 0 to 1 along the line.
     internal double Ink(int line,double part,double t){
         if(Still)return t<Leaves?1:0;
-        if(letters.Take(line).Sum()+part*letters[line]<settled)return 1;
+        if(before[line]+part*letters[line]<settled)return 1;
         return Out((t-starts[line]-part*lengths[line])/Look.Fade);
+    }
+    // The first line that is still being written, or the number of lines.
+    internal int Unwritten(double t){
+        int i=0;while(i<rows.Length && Ink(i,1,t)>=.996)i++;
+        return i;
     }
     internal static double Ease(double x){x=Math.Clamp(x,0,1);return x<.5?4*x*x*x:1-Math.Pow(2-2*x,3)/2;}
     internal static double Out(double x){x=1-Math.Clamp(x,0,1);return 1-x*x;}

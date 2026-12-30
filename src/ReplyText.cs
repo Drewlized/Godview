@@ -20,7 +20,8 @@ internal static class ReplyText{
     internal static bool Whole(string text)=>text.Any(c=>c is >='\u0590' and <='\u08FF' or >='\uFB1D' and <='\uFDFF' or >='\uFE70' and <='\uFEFF');
     internal static int Letters(string text)=>new StringInfo(text).LengthInTextElements;
 
-    internal static Row[][] Pages(string text,double widest,Func<string,double> measure){
+    // lines is set while a streamed reply grows: rows that are already written stay on their page.
+    internal static Row[][] Pages(string text,double widest,Func<string,double> measure,int lines=0){
         var rows=new List<Row>();
         foreach(string paragraph in text.Split('\n')){
             string line="";
@@ -41,8 +42,13 @@ internal static class ReplyText{
             }
             if(line.Length>0)rows.Add(new(line,measure(line)));
         }
-        var pages=rows.Chunk(ReplyStyle.Lines).Take(ReplyStyle.Pages).ToArray();
-        if(rows.Count>ReplyStyle.Lines*ReplyStyle.Pages){
+        bool growing=lines>0;
+        // One more line is better than waiting for a page with a few words on it.
+        if(!growing)lines=rows.Count==ReplyStyle.Lines+1?rows.Count:ReplyStyle.Lines;
+        var pages=rows.Chunk(lines).Take(ReplyStyle.Pages).ToArray();
+        if(!growing && pages.Length>1 && pages[^1].Length==1 && rows.Count<=lines*ReplyStyle.Pages)
+            (pages[^2],pages[^1])=(pages[^2][..^1],[pages[^2][^1],..pages[^1]]);
+        if(rows.Count>lines*ReplyStyle.Pages){
             var last=pages[^1][^1];string cut=last.Text;
             while(cut.Length>1 && measure(cut+"…")>widest)cut=cut[..^1];
             pages[^1][^1]=new(cut.TrimEnd()+"…",measure(cut.TrimEnd()+"…"));

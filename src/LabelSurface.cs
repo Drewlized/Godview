@@ -7,7 +7,10 @@ using System.Runtime.InteropServices;
 using F=System.Windows.Forms;
 namespace DrewOrbit;
 
-internal class LabelSurface:F.Form {
+internal unsafe class LabelSurface:F.Form {
+    [StructLayout(LayoutKind.Sequential)] struct Edges{public int Left,Top,Right,Bottom;}
+    [StructLayout(LayoutKind.Sequential)] struct Layer{public int Size;public nint Target,Position,Extent,Source,Origin;public uint Key;public nint Blend;public uint Flags;public nint Dirty;}
+    [DllImport("user32.dll",SetLastError=true)]static extern bool UpdateLayeredWindowIndirect(nint h,ref Layer layer);
     [StructLayout(LayoutKind.Sequential,Pack=1)]
     struct Blend {public byte Op,Flags,Alpha,Format;}
     [DllImport("user32.dll",SetLastError=true)]static extern bool UpdateLayeredWindow(nint h,nint dest,ref Point position,ref Size size,nint source,ref Point origin,uint key,ref Blend blend,uint flags);
@@ -59,7 +62,14 @@ internal class LabelSurface:F.Form {
             g.FillEllipse(dot,pad+6,h/2f-4,8,8);
         }
         using var brush=new SolidBrush(ink);
-        g.DrawString(text,font,brush,new RectangleF(6+pad+side,6,w-12-2*pad-side,h-12-(underline?6:0)),fmt);
+        // Lines are taller below the letters than above them. Seen from the letters,
+        // the space above and below is equal.
+        using var capital=new GraphicsPath();
+        capital.AddString("H",font.FontFamily,(int)font.Style,font.Size,PointF.Empty,StringFormat.GenericTypographic);
+        var cap=capital.GetBounds();fmt.LineAlignment=StringAlignment.Near;
+        float all=g.MeasureString(text,font,new SizeF(inner,9999),fmt,out _,out int lines).Height,one=g.MeasureString("H",font,new SizeF(inner,9999),fmt).Height;
+        float middle=(h-(underline?6:0))/2f,start=middle-(all-one+cap.Height)/2-cap.Top;
+        g.DrawString(text,font,brush,new RectangleF(6+pad+side,(float)Math.Round(start),w-12-2*pad-side,h-12-(underline?6:0)),fmt);
         if(underline){using var line=new Pen(Color.Gold,3){StartCap=LineCap.Round,EndCap=LineCap.Round};g.DrawLine(line,6+pad,h-16,w-6-pad,h-16);}
         return image;
     }
@@ -147,6 +157,22 @@ internal class LabelSurface:F.Form {
             if(!UpdateLayeredWindow(Handle,0,ref where,ref extent,dc,ref origin,0,ref blend,2)){
                 Hide();Free();return false;
             }
+        }
+        return true;
+    }
+    bool Send(nint picture,Size size,Point where,Rectangle? dirty,byte alpha){
+        var origin=Point.Empty;var blend=new Blend{Alpha=alpha,Format=1};var part=dirty??default;
+        var changed=new Edges{Left=part.Left,Top=part.Top,Right=part.Right,Bottom=part.Bottom};
+        var layer=new Layer{Size=sizeof(Layer),Position=(nint)(&where),Extent=(nint)(&size),Source=picture,Origin=(nint)(&origin),
+            Blend=(nint)(&blend),Flags=2,Dirty=part.IsEmpty?0:(nint)(&changed)};
+        return UpdateLayeredWindowIndirect(Handle,ref layer);
+    }
+    // A picture that Windows reads directly. Only the part in dirty is new.
+    protected bool ShowPicture(nint picture,Size size,Point where,Rectangle? dirty,byte alpha){
+        if(!Send(picture,size,where,Visible?dirty:null,alpha) && !Send(picture,size,where,null,alpha)){Hide();return false;}
+        if(!Visible){
+            SetWindowDisplayAffinity(Handle,17);Show();
+            if(!Send(picture,size,where,null,alpha)){Hide();return false;}
         }
         return true;
     }

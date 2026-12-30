@@ -102,7 +102,7 @@ public partial class Popup{
             if(!floating.Show(words,scene,sample))return false;
             if(scene.Ring!=null && replyPoint is {} point && ringWatch!=point)_=WatchRing(point);
             floatingWords?.Hide();
-            if(!sample)lastFloat=(words,Now,scene.Work);
+            if(!sample)Remember(words,scene.Work);
             return true;
         }catch(Exception e) when(e is InvalidOperationException or Win32Exception or ExternalException or ArgumentException){
             Trace.WriteLine("Floating reply unavailable: "+e.GetType().Name);
@@ -114,6 +114,16 @@ public partial class Popup{
         return new(()=>mode!=2);
     }
     static Point Middle(Rectangle r)=>new(r.Left+r.Width/2,r.Top+r.Height/2);
+    List<Rectangle> SeenBar(){
+        var seen=new List<Rectangle>();
+        if(!mini || !Pill.IsVisible)return seen;
+        foreach(var part in Pill.Children.OfType<System.Windows.FrameworkElement>()){
+            if(!part.IsVisible || part.ActualWidth<1 || part.ActualHeight<1)continue;
+            var a=part.PointToScreen(new(0,0));var z=part.PointToScreen(new(part.ActualWidth,part.ActualHeight));
+            seen.Add(Rectangle.FromLTRB((int)a.X,(int)a.Y,(int)Math.Ceiling(z.X),(int)Math.Ceiling(z.Y)));
+        }
+        return seen;
+    }
     FloatingReply.Scene? Scene(string? on=null){
         var screens=Desktop.ReplyScreens();
         Desktop.ReplyScreen? Named(string? device)=>screens.FirstOrDefault(s=>s.Device==device);
@@ -128,7 +138,8 @@ public partial class Popup{
         var clear=new List<Rectangle>();
         nint own=new WindowInteropHelper(this).Handle;
         Rectangle? bar=own!=0 && IsVisible?Desktop.ReplyBoxOf(own):null;
-        if(bar is {} b)clear.Add(b);
+        // The small bar's window is mostly see-through. Only what is seen counts.
+        if(bar is {} b){var seen=SeenBar();if(seen.Count>0)clear.AddRange(seen);else clear.Add(b);}
         if(guideArrow is {IsDisposed:false} guide)clear.Add(guide.Bounds);
         // A drawing over most of the display leaves no "beside".
         if(about is {} r && (long)r.Width*r.Height>(long)place.Work.Width*place.Work.Height*2/5)about=null;

@@ -15,6 +15,11 @@ string Long=string.Join(" ",Enumerable.Range(1,70).Select(i=>"word"+i));
     Check(ReplyText.Clean("2 * 3 = 6, file_name")=="2 * 3 = 6, file_name","a multiplication sign stays");
     var pages=ReplyText.Pages(Long,Wid,Wide);
     Check(pages.All(p=>p.Length<=S.Lines) && pages.SelectMany(p=>p).All(r=>r.Width<=Wid) && string.Join(" ",pages.SelectMany(p=>p).Select(r=>r.Text))==Long,"nothing is lost across lines and plates");
+    for(int n=1;n<=S.Lines*S.Pages;n++){
+        string words=string.Join("\n",Enumerable.Range(1,n).Select(i=>"Row "+i));var some=ReplyText.Pages(words,Wid,Wide);
+        Check(string.Join("\n",some.SelectMany(p=>p).Select(r=>r.Text))==words && (n==1 || some[^1].Length>1) && some.All(p=>p.Length<=S.Lines+1) && some.Length==(n==S.Lines+1?1:(n+S.Lines-1)/S.Lines),$"no page with one line left over: {n}");
+    }
+    Check(ReplyText.Pages("a\nb\nc\nd\ne\nf\ng",Wid,Wide,S.Lines+1) is [{Length:6},{Length:1}],"rows that are written stay on their page while the reply grows");
     var address=ReplyText.Pages("https://example.com/"+new string('a',200),Wid,Wide);
     Check(address.SelectMany(p=>p).All(r=>r.Width<=Wid) && string.Concat(address.SelectMany(p=>p).Select(r=>r.Text)).Length==220,"a long address is broken");
     var face="👩‍👩‍👧";Check(string.Concat(ReplyText.Pages(string.Concat(Enumerable.Repeat(face,80)),Wid,Wide).SelectMany(p=>p).Select(r=>r.Text)).Length==80*face.Length &&
@@ -39,7 +44,8 @@ foreach(double scale in new[]{1,1.25,1.5,2,3})foreach(var look in new[]{S.Trail,
     var rows=ReplyText.Pages(Short,Wid*scale,t=>Wide(t)*scale)[0];
     var m=new ReplyMotion(rows,scale,look,ReplyText.Speed(Short.Length,look));
     double em=S.Font*scale;
-    Check(Math.Abs(m.Size.Height-em*(S.Row+2*look.Top))<.01 && Math.Abs(m.Size.Width-rows[0].Width-2*look.Side*em)<.01,"the background is only as big as the words need, "+at);
+    Check(S.Crisp(scale)*S.Font%2<.001 && Math.Abs(S.Crisp(scale)/scale-1)<.06 && (S.RowHeight(em)-S.Baseline(em))*2==S.RowHeight(em)-(int)Math.Round(S.Capital*em),"even text size, and capitals in the middle of a line, "+at);
+    Check(Math.Abs(m.Size.Height-em*(S.Row+2*look.Top))<=2 && Math.Abs(m.Size.Width-rows[0].Width-2*look.Side*em)<=1,"the background is only as big as the words need, "+at);
     Check(m.At(0).Radius==0 && m.At(look.Appear).Radius>m.Radius*.99,"the circle grows, "+at);
     Check(Math.Abs(m.Written-look.Appear-Short.Length*1000/look.Letters)<1,"writing speed, "+at);
     double last=-1;bool ahead=true,forward=true,inside=true;
@@ -157,6 +163,11 @@ foreach(var (rest,question) in new[]{("show me what this is","What is on display
     Check(ReplyPlace.Choose(one,new(330,80),1,new(200,200,60,60),[],[],busy.Level) is {} near && near.Left<700,"but stays near what it explains");
     var chosen=ReplyPlace.Choose(one,new(330,80),1,null,[],[],null,ReplyPlace.At(one,1,0,0))!.Value;
     Check(chosen.Location==new Point(18,18),"a chosen place comes first");
+    foreach(var (x,y) in new[]{(0d,0d),(1d,0d),(0d,1d),(1d,1d),(.5,0d)})foreach(var bar in new Rectangle[]{new(0,0,424,552),new(1496,0,424,552),new(748,0,424,190),new(0,860,238,190)}){
+        Size big=new(700,190);var wish=new Rectangle(ReplyPlace.At(one,1,x,y)(big),big);
+        var got=ReplyPlace.Choose(one,big,1,null,[bar],[],_=>10,ReplyPlace.At(one,1,x,y))!.Value;
+        Check(!got.IntersectsWith(bar) && (wish.IntersectsWith(bar)?got.X==wish.X || got.Y==wish.Y:got==wish) && Math.Abs(got.X-wish.X)+Math.Abs(got.Y-wish.Y)<600,$"at the named place, or right beside the bar: {x},{y} {bar} {got}");
+    }
     Check(ReplyPlace.Choose(one,new(330,80),1,null,[],[new(new(0,0,500,300),true)],null,ReplyPlace.At(one,1,0,0)) is {} other && !other.IntersectsWith(new(0,0,500,300)),"but never over a private window");
 }
 // Changing it by voice or typing
