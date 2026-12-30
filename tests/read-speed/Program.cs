@@ -105,7 +105,7 @@ static class Program
                     {
                         var p = new Place { X = (int)(r.Left + r.Width / 2), Y = (int)(r.Top + r.Height / 2) };
                         int hr = AccessibleObjectFromPoint(p, out var part, out object child);
-                        at = part == null ? "hr " + hr : Try(() => $"\"{part.get_accName(child)}\" role {part.get_accRole(child)} state {part.get_accState(child)} child {child} under {Kind(WindowFromPoint(p))}");
+                        child ??= 0; at = part == null ? "hr " + hr : "hr " + hr + " " + Try(() => $"\"{part.get_accName(child)}\" role {part.get_accRole(child)} state {part.get_accState(child)} child {child} under {Kind(WindowFromPoint(p))}");
                     }
                     Console.WriteLine($"  pressed {when}: {a.Current.ControlType.ProgrammaticName} \"{a.Current.Name}\" off={a.Current.IsOffscreen} {r} at point: {at}; patterns {string.Join(",", a.GetSupportedPatterns().Select(x => x.ProgrammaticName))}");
                 }
