@@ -27,7 +27,7 @@ using var screen=new Screen(new(at[0],at[1],at[2],at[3]),args[1]);
 using var speakers=new Speakers(args[2]);
 using var hearing=new LiveHearing(Opt("speech")!);
 var clock=System.Diagnostics.Stopwatch.StartNew();
-var loop=new LiveLoop(plan,screen,speakers,hearing,screen,_=>false,s=>Console.WriteLine($"{clock.ElapsedMilliseconds,7} {s}"));
+var loop=new LiveLoop(plan,screen,speakers,hearing,screen,Desktop.LiveRisk,s=>Console.WriteLine($"{clock.ElapsedMilliseconds,7} {s}"),keys:screen);
 var end=await loop.Run(CancellationToken.None);
 Console.WriteLine($"{end.Text} looks {loop.Looks}, {loop.Looks*1000/Math.Max(1,clock.ElapsedMilliseconds)} a second, presses {loop.Presses}");
 return 0;

@@ -2,35 +2,37 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace DrewOrbit;
 
 /// <summary>Why live mode ended, in words for the person.</summary>
-internal sealed record LiveEnd(string Text,bool Done);
+internal sealed record LiveEnd(string Text,bool Done,InputTakeoverException? Takeover=null);
 
 /// <summary>
 /// Watches, listens and acts in one window. The picture sets the pace. Sound and the list of controls arrive beside it.
 /// Every click goes through the mouse work's button holder, and the person's own hand always wins.
 /// </summary>
-internal sealed class LiveLoop
+internal sealed partial class LiveLoop
 {
     const int Pace=15;                    // About 60 looks a second at most.
     const long Longest=30*60_000;         // Then it asks again instead of going on forever.
     const long Idle=60_000;               // Nothing of the job seen for a minute: it is over.
     readonly ILiveEyes eyes;readonly ILiveEars ears;readonly LiveHearing? hearing;readonly IMouseWire mouse;readonly LivePlan plan;
-    readonly Func<string,bool> risky;readonly Action<string>? note;readonly Func<bool>? hold;
+    readonly Func<string,bool> risky;readonly Action<string>? note;readonly Func<bool>? hold;readonly Func<uint>? lastInput;
     readonly LiveFrame frame=new();
     readonly object gate=new();readonly Queue<LiveWords> words=new();
     volatile Listed listed=new([],-1);volatile bool deaf;
-    nint front;Point pointer;long started,useful;int presses;
+    nint front;Point pointer;long started,useful,actedAt;uint inputAt;int presses,unanswered;
     sealed record Listed(IReadOnlyList<LiveControl> Items,long At);
 
     /// <param name="risky">Whether a control's name means something that needs a question of its own. Such a control is never pressed here.</param>
     /// <param name="hold">True while GODVIEW checks whether the person just said stop. It keeps looking and listening then, but presses nothing.</param>
-    internal LiveLoop(LivePlan plan,ILiveEyes eyes,ILiveEars ears,LiveHearing? hearing,IMouseWire mouse,Func<string,bool> risky,Action<string>? note=null,Func<bool>? hold=null){
-        this.plan=plan;this.eyes=eyes;this.ears=ears;this.hearing=hearing;this.mouse=mouse;this.risky=risky;this.note=note;this.hold=hold;
+    /// <param name="lastInput">When Windows last got any input. It also notices the scroll wheel and a key that was only tapped.</param>
+    internal LiveLoop(LivePlan plan,ILiveEyes eyes,ILiveEars ears,LiveHearing? hearing,IMouseWire mouse,Func<string,bool> risky,Action<string>? note=null,Func<bool>? hold=null,ILiveKeys? keys=null,Func<uint>? lastInput=null){
+        this.plan=plan;this.eyes=eyes;this.ears=ears;this.hearing=hearing;this.mouse=mouse;this.risky=risky;this.note=note;this.hold=hold;this.keys=keys;this.lastInput=lastInput;
     }
     internal int Presses=>presses;
     internal long Looks {get;private set;}
@@ -41,21 +43,31 @@ internal sealed class LiveLoop
             if(risky(name))return new($"“{name}” is something I ask about every time, so I can’t press it in live mode.",false);
         using var life=CancellationTokenSource.CreateLinkedTokenSource(token);
         front=mouse.Front();pointer=mouse.Where()??throw new InputTakeoverException("I couldn’t check for a takeover. I stopped.");
-        started=useful=Now;
+        started=useful=actedAt=Now;inputAt=lastInput?.Invoke()??0;
         var side=new List<Task>{Task.Run(()=>ReadControls(life.Token),CancellationToken.None)};
         if(hearing!=null)side.Add(Task.Run(()=>Listen(life.Token),CancellationToken.None));
         try{return await Task.Run(()=>Work(life.Token),CancellationToken.None);}
-        catch(InputTakeoverException e){return new(e.Message,false);}
+        catch(InputTakeoverException e){return new(e.Message,false,e);}
         catch(OperationCanceledException){return new("Stopped.",false);}
-        finally{life.Cancel();try{await Task.WhenAll(side);}catch{}}
+        finally{
+            life.Cancel();
+            // A window that hangs can keep the list of controls waiting for long. Nothing is pressed any more, so don't wait for that.
+            await Task.WhenAny(side[0],Task.Delay(1000));
+            if(side.Count>1)try{await side[1];}catch{}
+        }
     }
     LiveEnd Work(CancellationToken token){
+        if(plan is {Do:"beat",Keys:true} && keys==null)return new("I can’t press keys here.",false);
         if(plan.Start!=""){
-            var first=Await(()=>Named(plan.Start),15000,token);
-            if(first==null)return new($"I don’t see “{plan.Start}” in this window.",false);
-            Click(first,token);
+            bool begun=false;
+            for(long end=Now+15000;!begun && Now<end;mouse.Wait(30)){
+                Guard(token);
+                if(!eyes.Look(frame))throw new InputTakeoverException("I can’t see the window any more, so I stopped.",StopReason.NotInFront);
+                if(Named(plan.Start) is {} first)begun=Click(first,token);
+            }
+            if(!begun)return new($"I don’t see “{plan.Start}” in this window.",false);
         }
-        LiveSkill skill=plan.Do switch{"repeat"=>new RepeatSkill(this),"recall"=>new RecallSkill(this),_=>new FollowSkill(this)};
+        LiveSkill skill=plan.Do switch{"repeat"=>new RepeatSkill(this),"recall"=>new RecallSkill(this),"match"=>new MatchSkill(this),"beat"=>new BeatSkill(this),_=>new FollowSkill(this)};
         while(true){
             long began=Now;
             Guard(token);
@@ -80,11 +92,18 @@ internal sealed class LiveLoop
         if(!MouseGesture.Near(mouse.Where(),pointer))throw new InputTakeoverException("You moved the mouse, so I stopped.",StopReason.YourInput);
         if(deaf)throw new InputTakeoverException("I can’t hear the window any more, so I stopped.");
         if(mouse.Others(null))throw new InputTakeoverException("You pressed a key or button, so I stopped.",StopReason.HeldKey);
+        if(lastInput==null || lastInput() is var input && input==inputAt)return;
+        // A mouse on a table trembles a little. Input that leaves it exactly in place is the wheel or a tapped key.
+        // Its time tells whether it was GODVIEW's own click. Windows' clock moves in steps of 16 ms.
+        if((int)(input-(uint)actedAt)>16 && mouse.Where()==pointer)throw new InputTakeoverException("You used the scroll wheel or a key, so I stopped.",StopReason.UnknownInput);
+        inputAt=input;pointer=mouse.Where()??pointer;
     }
+    /// <summary>What GODVIEW just sent itself isn't the person.</summary>
+    void Acted(){actedAt=Now;inputAt=lastInput?.Invoke()??0;}
     void ReadControls(CancellationToken token){
         while(!token.IsCancellationRequested){
             long at=Now;
-            try{listed=new(eyes.Controls(),at);}catch(Exception e) when(e is not OutOfMemoryException){note?.Invoke("controls: "+e.GetType().Name);}
+            try{if(eyes.Controls() is {} read)listed=new(read,at);}catch(Exception e) when(e is not OutOfMemoryException){note?.Invoke("controls: "+e.GetType().Name);}
             token.WaitHandle.WaitOne((int)Math.Clamp(Now-at,40,400)); // Never more than half of the time.
         }
     }
@@ -92,52 +111,69 @@ internal sealed class LiveLoop
         var block=new float[1600];
         while(!token.IsCancellationRequested){
             int n;long at;
-            try{n=ears.Hear(block,out at);}catch(InvalidOperationException){deaf=true;return;}
-            if(n==0){token.WaitHandle.WaitOne(10);continue;}
-            foreach(var w in hearing!.Push(block[..n],at))Tell(w);
+            // Without hearing it could miss the order to stop, so any failure ends it.
+            try{
+                n=ears.Hear(block,out at);
+                if(n==0){token.WaitHandle.WaitOne(10);continue;}
+                foreach(var w in hearing!.Push(block[..n],at))Tell(w);
+            }catch(Exception e) when(e is not OutOfMemoryException){note?.Invoke("hearing: "+e.GetType().Name);deaf=true;return;}
         }
     }
     /// <summary>Words that were heard. Also the way in for tests.</summary>
     internal void Tell(LiveWords said){lock(gate)words.Enqueue(said);}
-    LiveControl? Await(Func<LiveControl?> what,int ms,CancellationToken token){
-        for(long end=Now+ms;Now<end;mouse.Wait(30)){Guard(token);if(what() is {} found)return found;}
-        return null;
-    }
+    // A button may also show its key, such as "Next (N)". Any other word more makes it another button.
+    static readonly Regex Shortcut=new(@"^(?:enter|return|space|spacebar|esc|tab|f\d+|\d|\p{L})$");
     /// <summary>The one control with this name. Null when there is none, or more than one that fits equally well.</summary>
     LiveControl? Named(string name){
         string want=SpokenOrder.Plain(name);
         var fits=listed.Items.Where(c=>c.Pressable && c.Name!="").Select(c=>(c,Name:SpokenOrder.Plain(c.Name))).ToList();
-        foreach(var same in new Func<string,bool>[]{n=>n==want,n=>n.StartsWith(want+" ",StringComparison.Ordinal)}){
+        foreach(var same in new Func<string,bool>[]{n=>n==want,n=>n.StartsWith(want+" ",StringComparison.Ordinal) && Shortcut.IsMatch(n[(want.Length+1)..])}){
             var hit=fits.Where(f=>same(f.Name)).ToList();
             if(hit.Count==1)return hit[0].c;
             if(hit.Count>1)return null;
         }
         return null;
     }
-    void Click(LiveControl control,CancellationToken token)=>Click(control.Place,control.Name,token);
-    void Click(Rectangle place,string name,CancellationToken token){
+    bool Click(LiveControl control,CancellationToken token)=>Click(control.Place,control.Name,token);
+    /// <summary>Clicks if the place still shows what was meant. False when nothing was pressed. Then the job looks again and decides anew.</summary>
+    bool Click(Rectangle place,string name,CancellationToken token){
         if(name!="" && risky(name))throw new InputTakeoverException($"“{name}” needs your answer first, so I stopped.",StopReason.Other);
-        if(frame.Width==0)eyes.Look(frame);
-        var at=new Point(frame.Origin.X+place.X+place.Width/2,frame.Origin.Y+place.Y+place.Height/2);
-        while(true){
-            Guard(token);
-            if(hold?.Invoke()==true){mouse.Wait(Pace);continue;}
-            try{MouseGesture.Click(mouse,at,1,false,Ready,token);break;}
-            catch(HeldBackException){}
+        Guard(token);
+        if(hold?.Invoke()==true)return false;
+        Point origin=frame.Origin;var size=new Size(frame.Width,frame.Height);
+        var at=new Point(origin.X+place.X+place.Width/2,origin.Y+place.Y+place.Height/2);
+        try{MouseGesture.Click(mouse,at,1,false,Ready,token);}
+        catch(HeldBackException e){
+            Acted();note?.Invoke("not clicked: "+e.Message);
+            if(e.Silent && ++unanswered>=3)throw new InputTakeoverException("The window doesn’t say what is under the mouse, so I stopped.",StopReason.TargetChanged);
+            return false;
         }
-        // The mouse goes back to where the person left it. Look where it really is, in case it could not.
+        Acted();presses++;useful=Now;unanswered=0;
+        // The mouse is back where the person left it. If it isn't, the person moved it in that very moment.
+        if(!MouseGesture.Near(mouse.Where(),pointer))throw new InputTakeoverException("You moved the mouse, so I stopped.",StopReason.YourInput);
         pointer=mouse.Where()??pointer;
-        presses++;useful=Now;
         note?.Invoke($"clicked {(name==""?"a picture":name)} at {place.X+place.Width/2},{place.Y+place.Height/2}");
+        return true;
         // The last look, with the mouse already there.
         void Ready(){
             if(mouse.Front()!=front)throw new InputTakeoverException("Another window came to the front, so I stopped.",StopReason.NotInFront);
             if(!eyes.Look(frame))throw new InputTakeoverException("I can’t see the window any more, so I stopped.",StopReason.NotInFront);
             if(!eyes.Reaches(at))throw new InputTakeoverException("Something covers the place I wanted to click, so I stopped.",StopReason.Covered);
-            if(hold?.Invoke()==true)throw new HeldBackException();
+            if(frame.Origin!=origin || frame.Width!=size.Width || frame.Height!=size.Height)throw new HeldBackException("the window moved");
+            var there=eyes.Under(at)??throw new HeldBackException("no answer",true);
+            if(name!="" && !Meant(there)){
+                if(there.Any(c=>c.Pressable))throw new HeldBackException("another control is there now");
+                // Some windows name no control for a spot, only in their list.
+                there=[..there,..(eyes.Controls()??throw new HeldBackException("no answer",true)).Where(c=>Rectangle.Inflate(c.Place,1,1).Contains(at.X-origin.X,at.Y-origin.Y))];
+                if(!Meant(there))throw new HeldBackException("something else is there now");
+            }
+            if(there.Any(c=>c.Kind=="Password") || there.FirstOrDefault(c=>c.Pressable && c.Name!="" && risky(c.Name)) is {} asks && asks!=null)
+                throw new InputTakeoverException("What is there now needs your answer first, so I stopped.",StopReason.Other);
+            if(hold?.Invoke()==true)throw new HeldBackException("a possible stop is checked");
         }
+        bool Meant(IReadOnlyList<LiveControl> there)=>there.Any(c=>c.Pressable && c.Enabled && c.Name.Trim()==name.Trim());
     }
-    sealed class HeldBackException():Exception("Held back.");
+    sealed class HeldBackException(string why,bool silent=false):Exception(why){internal bool Silent=>silent;}
 
     abstract class LiveSkill(LiveLoop loop)
     {
@@ -150,7 +186,7 @@ internal sealed class LiveLoop
     sealed class RepeatSkill(LiveLoop loop):LiveSkill(loop)
     {
         const int Settle=180;  // A "don't" or "never mind" can still follow.
-        long pressedAt=-1,orderAt=-1;bool ordered,wasOff;string about="";
+        long pressedAt=-1,orderAt=-1,goneAt=-1;bool ordered,wasOff;string about="";
         internal override void Heard(LiveWords words){
             bool order=SpokenOrder.IsFor(words.Text,Loop.plan.Order,Loop.plan.Me,Loop.plan.Press);
             if(order && orderAt<0 && about!="done "+words.Began){orderAt=Loop.Now;about=words.Began.ToString();}
@@ -162,17 +198,19 @@ internal sealed class LiveLoop
             var press=Loop.Named(Loop.plan.Press);
             if(press!=null)Loop.useful=Loop.Now;
             var then=Loop.plan.Then==""?null:Loop.Named(Loop.plan.Then);
-            if(press==null || then is {Enabled:false})wasOff=true;
+            // Gone for a moment can be a page that draws itself anew. Only gone for longer means that the whole thing ended.
+            if(press!=null && then is not {Enabled:false})goneAt=-1;else if(goneAt<0)goneAt=Loop.Now;
+            if(goneAt>=0 && Loop.Now-goneAt>=400)wasOff=true;
             if(orderAt>=0 && Loop.Now-orderAt>=Settle){
+                if(then is {Enabled:true} && !Loop.Click(then,token))return; // It tries again at the next look.
                 Loop.note?.Invoke("that order is for me");
-                ordered=true;wasOff=false;orderAt=-1;about="done "+about;
-                if(then is {Enabled:true}){Loop.Click(then,token);pressedAt=Loop.Now;}
+                ordered=true;wasOff=false;goneAt=-1;orderAt=-1;about="done "+about;pressedAt=Loop.Now;
                 return;
             }
             // After the order it waits until the whole thing starts again.
             if(ordered){if(wasOff && press is {Enabled:true} && then is not {Enabled:false}){ordered=false;}else return;}
             if(orderAt>=0 || press is not {Enabled:true})return;
-            Loop.Click(press,token);pressedAt=Loop.Now;
+            if(Loop.Click(press,token))pressedAt=Loop.Now;
         }
     }
 
@@ -209,7 +247,7 @@ internal sealed class LiveLoop
             if(area.IsEmpty){Forget(grid);return;}
             int hit=PictureMatch.Find(memory.All[target].View,area,frame,choices.Select(c=>c.Place).ToList(),out var far);
             Loop.note?.Invoke($"area {area}, distances {string.Join(" ",far.Select(f=>f.ToString("0")))}");
-            if(hit>=0)Loop.Click(choices[hit],token);
+            if(hit>=0 && !Loop.Click(choices[hit],token))return; // It tries again at the next look.
             Forget(grid);
         }
         void Forget(int grid){memory.Forget(grid+1);wish=null;wanted=-1;choseAt=Loop.Now;}
@@ -236,8 +274,8 @@ internal sealed class LiveLoop
             if(!cue)return;
             if(tracker.Target is not {} spot){if(lost!=tracker.MovedAt){lost=tracker.MovedAt;Loop.note?.Invoke("I don’t know where it is, so I don’t choose");}return;}
             if(!tracker.InPlace)return;
-            changes=tracker.Changes;int b=SmallView.Block;
-            Loop.Click(new Rectangle(spot.X*b,spot.Y*b,spot.Width*b,spot.Height*b),"",token);chose=Loop.Now;
+            int b=SmallView.Block;
+            if(Loop.Click(new Rectangle(spot.X*b,spot.Y*b,spot.Width*b,spot.Height*b),"",token)){changes=tracker.Changes;chose=Loop.Now;}
         }
     }
 }

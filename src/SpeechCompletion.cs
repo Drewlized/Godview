@@ -108,6 +108,8 @@ public partial class Popup{
     void SubmitSpeech(string words,Desktop.Pointing? point,int id){
         string transcript=words;
         if(session!=null && Steering.EndsTask(words)){Cancel(this,new());return;}
+        // While live mode runs, the microphone also hears the PC's own voices. Only stopping gets through.
+        if(liveModeRuns && id>=0){if(StopWords(words))Cancel(this,new());else Flow(id,"not used while live mode runs");return;}
         // Typed requests have negative ids. They also wait behind a step review,
         // and never answer it.
         bool active=session!=null && (mode==2 || id<0 && mode==4);

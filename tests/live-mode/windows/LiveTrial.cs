@@ -142,7 +142,7 @@ static class LiveTrial
         // The window's round corners can show a few points of what is behind it.
         Check(strange<200,"The window behind it is not in the picture, apart from the round corners",$"{strange} points");
 
-        var time=Stopwatch.StartNew();var list=eyes.Controls();long read=time.ElapsedMilliseconds;
+        var time=Stopwatch.StartNew();var list=eyes.Controls()??[];long read=time.ElapsedMilliseconds;
         foreach(string n in new[]{"Alpha","Leave","Beta","Some words"}){
             var c=list.Where(i=>i.Name==n).ToList();
             if(c.Count!=1){Check(false,$"The window lists “{n}” once",$"{c.Count} times of {list.Count}");continue;}
@@ -152,6 +152,10 @@ static class LiveTrial
         }
         Point Center(string n)=>new(places[n].X+places[n].Width/2,places[n].Y+places[n].Height/2);
         Check(eyes.Reaches(Center("Alpha")),"A click on a free place would reach the window");
+        foreach(var (n,on) in new[]{("Alpha",true),("Beta",false)}){
+            time.Restart();var under=eyes.Under(Center(n));
+            Check(under!=null && under.Any(c=>c.Kind=="Button" && c.Name==n && c.Enabled==on),$"It names “{n}” for the spot under the mouse",$"{(under==null?"no answer":string.Join(" in ",under.Select(c=>$"{c.Kind} “{c.Name}”")))}, {time.ElapsedMilliseconds} ms");
+        }
 
         var blue=places["Blue"];
         using(var cover=new Other("--window","Cover",(blue.X+30).ToString(),(blue.Y-60).ToString(),"300","260","Magenta","quiet")){
@@ -170,7 +174,7 @@ static class LiveTrial
             for(int i=0;i<120;i++){long t=Stopwatch.GetTimestamp();all&=eyes.Look(frame);each.Add(Stopwatch.GetElapsedTime(t).TotalMilliseconds);}
             each.Sort();Check(all,$"120 looks at {frame.Width} x {frame.Height}",$"middle {each[60]:0.0} ms, 95% within {each[114]:0.0} ms, longest {each[^1]:0.0} ms");
             Colors($"{frame.Width} x {frame.Height}");
-            time.Restart();list=eyes.Controls();Log($"NOTE reading {list.Count} controls took {time.ElapsedMilliseconds} ms");
+            time.Restart();list=eyes.Controls()??[];Log($"NOTE reading {list.Count} controls took {time.ElapsedMilliseconds} ms");
         }
     }
 
@@ -186,7 +190,7 @@ static class LiveTrial
         async Task<(LiveEnd End,long Took,int Before,int After,int Leave)> Run(Action act,int delay){
             Front(main);SetCursorPos(760,560);Thread.Sleep(120);while(main.Lines.TryDequeue(out _)){}
             using var eyes=new Desktop.LiveWindowEyes(main.Window);using var source=new CancellationTokenSource(15000);stop=source;
-            var loop=new LiveLoop(plan,eyes,new Quiet(),null,Desktop.LiveMouse(),Desktop.LastingEffect);current=loop;
+            var loop=new LiveLoop(plan,eyes,new Quiet(),null,Desktop.LiveMouse(),Desktop.LiveRisk,lastInput:Desktop.LastInputAt);current=loop;
             var run=loop.Run(source.Token);
             await Until2(()=>main.Clicks("Alpha")>=2 || run.IsCompleted,6000);await Task.Delay(delay);
             int before=main.Clicks("Alpha");long at=Stopwatch.GetTimestamp();act();
@@ -198,10 +202,12 @@ static class LiveTrial
         static async Task Until2(Func<bool> done,int ms){for(long end=Environment.TickCount64+ms;Environment.TickCount64<end && !done();)await Task.Delay(5);}
         var random=new Random(3);
         var ways=new (string Name,Action Act,string[] Says)[]{
-            ("Esc",()=>{keybd_event(27,1,0,0);Thread.Sleep(30);keybd_event(27,1,2,0);},["Stopped.","key or button"]),
+            ("Esc",()=>{keybd_event(27,1,0,0);Thread.Sleep(30);keybd_event(27,1,2,0);},["Stopped.","key or button","wheel or a key"]),
             ("The mouse",()=>mouse_event(1,60,-45,0,0),["moved the mouse"]),
             ("Another window in front",()=>{SetForegroundWindow(other.Window);if(GetForegroundWindow()!=other.Window)other.Say("front");},["Another window","can’t see","Something covers"]),
-            ("A key",()=>{keybd_event(0x87,0,0,0);Thread.Sleep(40);keybd_event(0x87,0,2,0);},["key or button"]),
+            ("A key",()=>{keybd_event(0x87,0,0,0);Thread.Sleep(40);keybd_event(0x87,0,2,0);},["key or button","wheel or a key"]),
+            // A turn during one of GODVIEW's own clicks can't be told from the click, so a wheel is turned a few notches, as people do.
+            ("The scroll wheel",()=>{for(int i=0;i<5;i++){mouse_event(0x800,0,0,-120,0);Thread.Sleep(35);}},["wheel or a key"]),
         };
         foreach(var way in ways){
             var took=new List<long>();var odd=new List<string>();int more=0,few=0;keys=0;
@@ -223,7 +229,7 @@ static class LiveTrial
         }
         {
             Front(main);using var eyes=new Desktop.LiveWindowEyes(main.Window);
-            var end=await new LiveLoop(plan,eyes,new Quiet(),null,Desktop.LiveMouse(),n=>n=="Leave").Run(default);
+            var end=await new LiveLoop(plan,eyes,new Quiet(),null,Desktop.LiveMouse(),n=>n=="Leave",lastInput:Desktop.LastInputAt).Run(default);
             Check(end.Text.Contains("Leave") && Up(),"A control that needs a question is refused before it starts",end.Text);
         }
         PostThreadMessage(thread,0x12,0,0);

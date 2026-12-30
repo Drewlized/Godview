@@ -30,10 +30,13 @@ internal interface ILiveEyes
 {
     /// <summary>Takes a picture of the chosen window only. False when it can't be seen.</summary>
     bool Look(LiveFrame into);
-    /// <summary>What the window lists now. May take a while, so it runs beside the loop.</summary>
-    IReadOnlyList<LiveControl> Controls();
+    /// <summary>What the window lists now, or null when that couldn't be read. May take a while, so it runs beside the loop.</summary>
+    IReadOnlyList<LiveControl>? Controls();
     /// <summary>Whether a click on this spot of the screen would reach the chosen window and nothing on top of it.</summary>
     bool Reaches(Point at);
+    /// <summary>The control on this spot of the screen and those it lies in, read this very moment. Null when the window doesn't answer.
+    /// A password field has the kind "Password".</summary>
+    IReadOnlyList<LiveControl>? Under(Point at);
 }
 internal interface ILiveEars
 {

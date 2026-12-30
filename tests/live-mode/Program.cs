@@ -97,11 +97,102 @@ for(int trial=0;trial<40;trial++){
 }
 Check(right>=38,$"followed the right one: {right} of 40, wrong {wrong}, not sure {unsure}");
 
+// ---- What belongs to whom. A hotel: which guest has which key.
+LiveControl Text(string name,int x,int y,int w=80,int h=20)=>new("Text",name,new(x-w/2,y,w,h));
+LiveControl[] Board(params (string Who,string What)[] pairs)=>[Text("Guests tonight",320,10,200,30),Text("Look closely",320,44,120,18),..pairs.SelectMany((p,i)=>new[]{Text(p.Who,100+i*130,100),Text(p.What,100+i*130,170)})];
+LiveControl[] Keys(params string[] names)=>[..names.Select((n,i)=>new LiveControl("Button",n,new(40+i*90,300,80,60)))];
+LiveControl[] Ask(string who,params string[] keys)=>[Text("Whose turn?",320,10,200,30),Text("1 / 3",320,44,60,18),Text(who,320,120),..Keys(keys),..keys.Select((k,i)=>Text(k,80+i*90,320,40))];
+string[] keys=["Lion","Anchor","Moon","Rocket","Violin"];
+PairMemory Hotel(){var m=new PairMemory();m.Look(Board(("Ada","Lion"),("Ben","Anchor"),("Cleo","Moon")),100);return m;}
+string Key(PairMemory m,string who)=>m.Choose(Ask(who,keys))?.Button.Name??"none";
+void Say(PairMemory m,string text,long began,string shown=""){
+    m.Look([Text("Busy",320,10),..shown==""?[]:new[]{Text(shown,320,60,200)},..Keys("●","▲")],began-20);m.Look([Text("Busy",320,10),..shown==""?[]:new[]{Text(shown,320,60,200)}],began+900);
+    m.Heard(new(text,true,began,began+1500));
+}
+{
+    var m=Hotel();Check(Key(m,"Ada")=="Lion" && Key(m,"Ben")=="Anchor" && Key(m,"Cleo")=="Moon" && m.Count==3,"remembers who has what");
+    Check(Key(m,"Dora")=="none","somebody it never saw");
+    Say(m,"i would like the rocket now",1000,"Ben  ◖ ))");Check(Key(m,"Ben")=="Rocket" && Key(m,"Ada")=="Lion","a change for the one on screen");
+    Say(m,"please exchange their keys",4000,"Ben ↔ Cleo");Check(Key(m,"Ben")=="Moon" && Key(m,"Cleo")=="Rocket","two change places");
+    Say(m,"put it back please as it was before",7000,"Cleo");Check(Key(m,"Cleo")=="Moon","back to the first one");
+    Say(m,"what a lovely evening",10000,"Ada");Check(Key(m,"Ada")=="Lion","a remark changes nothing");
+    Say(m,"don't give me the violin",13000,"Ada");Check(Key(m,"Ada")=="Lion","a don't changes nothing");
+    Say(m,"not the moon the violins",16000,"Ada");Check(Key(m,"Ada")=="Violin","the last thing named counts");
+    Say(m,"make it the anker",19000,"Ada");Check(Key(m,"Ada")=="Violin","a short word is not guessed");
+    Say(m,"ada takes the anchor",22000);Check(Key(m,"Ada")=="Anchor","a name in the sentence");
+    Say(m,"i take the lion",25000);Check(Key(m,"Ada")=="Anchor" && Key(m,"Ben")=="Moon","nobody was named");
+    m.Heard(new("ben takes the lion",false,30000,30500));Check(Key(m,"Ben")=="Moon","half a sentence changes nothing");
+    m.Look(Board(("Ada","Rocket"),("Ben","Lion")),40000);Check(Key(m,"Ada")=="Rocket" && Key(m,"Ben")=="Lion","a new board replaces the old one");
+    Check(m.Choose([Text("Ada",100,120),Text("Ben",300,120),..Keys(keys)])==null,"two names at once: it doesn't guess");
+}
+{
+    var m=new PairMemory();
+    Check(m.Choose([Text("▲",320,100),..Keys("●","▲","★")])?.Button.Name=="▲","the button with the same sign");
+    Check(m.Choose([Text("♥",320,100),..Keys("●","▲","★")])==null,"a sign that is on no button");
+    Check(m.Choose([Text("▲",320,100),new("Button","▲",new(100,300,80,60),false),..Keys("●","★")])==null,"the right button is greyed out");
+    Check(m.Choose([Text("▲",320,100),..Keys("▲","▲","★")])==null,"two buttons alike: it doesn't guess");
+    Check(m.Choose([Text("▲",320,100),Text("★",420,100),..Keys("●","▲","★")])==null,"two signs at once: it doesn't guess");
+}
+string hotel="Click Open. Memorize which guest has which key, listen for swaps, then press the right key for each guest.";
+Check(LivePlan.Read("""{"do":"match","start":"Open"}""",hotel) is {Do:"match",Start:"Open",Listens:true} mp && !mp.Question("x").Contains("null"),"a matching plan");
+Check(LivePlan.Read("""{"do":"match","start":""}""","Press Deal and Leave.")==null,"matching has to be in the request");
+Check(LivePlan.Read("""{"do":"match","start":""}""","Match each name to its row and type the price into the cell.")==null,"matching that also needs typing");
+Check(LivePlan.Read("""{"do":"match","start":""}""","Remember the pairs and drag each card to its partner.")==null,"matching that also needs dragging");
+
+// ---- Playing along. The page is made up: its own colors, sizes, letters and speeds.
+Check(LivePlan.Read("""{"do":"beat","start":"Go"}""","Hit Go. When a tile lands on a key, press its letter") is {Do:"beat",Start:"Go",Keys:true},"play along with keys");
+Check(LivePlan.Read("""{"do":"beat","start":""}""","Click each square when the marker reaches it") is {Do:"beat",Keys:false},"play along with the mouse");
+Check(LivePlan.Read("""{"do":"beat","start":""}""","Write a poem")==null,"nothing to play along with");
+Check(LivePlan.Read("""{"do":"beat","start":""}""","Tap the space bar on every beat of the song")==null && LivePlan.Read("""{"do":"beat","start":""}""","Press the arrow keys when the arrows reach the top")==null,"a rhythm it can't see coming from above");
+Check(!LivePlan.Likely("play some music") && LivePlan.Likely("press each letter when its note reaches the bottom"),"only such requests ask for a plan");
+LiveControl Cap(char c,int x,int y)=>new("Text",c.ToString(),new(x-6,y-9,12,18));
+Check(KeyLabels.Find([Cap('Q',100,300),Cap('W',160,300),Cap('E',220,300),Cap('7',600,40)]).Select(k=>k.Key).SequenceEqual("QWE"),"a lone digit elsewhere is not a key");
+Check(KeyLabels.Find([Cap('Q',100,300),Cap('W',160,300),Cap('Q',220,300),Cap('E',280,300)]).Count==0,"the same letter twice: it doesn't guess");
+Check(KeyLabels.Find([Cap('?',100,300),Cap('✕',160,300),Cap('@',220,300)]).Count==0,"signs that aren't single keys");
+foreach(char bad in "\r\n\t\b \u001b\u007f*#!")Check(!KeyLabels.Allowed(bad),"key never pressed: "+(int)bad);
+for(int trial=0;trial<12;trial++){
+    var r=new Random(trial);int n=4+trial%5,fps=trial%3==0?33:60,keyTop=270+r.Next(20);string letters="QWERTYUI"[..n];
+    var mine=new[]{Color.FromArgb(90,230,120),Color.FromArgb(120,200,255),Color.FromArgb(240,120,200)}[trial%3];var theirs=new[]{Color.FromArgb(255,150,40),Color.FromArgb(250,80,60)}[trial%2];
+    int[] xs=Enumerable.Range(0,n).Select(i=>90+i*(460/(n-1))).ToArray();
+    // Five phrases: mine, theirs, theirs again from memory, mine at another pace, theirs and memory once more.
+    var notes=new List<(double At,int Lane,char Kind)>();double beat=2500;double v=.13;var tempo=new List<(double From,double V)>{(0,v)};
+    var phrase=new List<int>();
+    foreach(char kind in trial%2==1?"temte":"mtemte"){
+        if(kind=='m' && notes.Count>0){v=trial%4<2?.2:.1;tempo.Add((beat-60,v));}
+        if(kind!='e')phrase=Enumerable.Range(0,7).Select(_=>r.Next(n)).ToList();
+        for(int i=0;i<7;i++){notes.Add((beat,phrase[i],kind));beat+=(i%3==1?.5:1)*55/v;}
+        beat+=60/v;
+    }
+    double Pos(double t){double y=0;for(int i=0;i<tempo.Count;i++){double a=tempo[i].From,b=i+1<tempo.Count?tempo[i+1].From:1e9;if(t>a)y+=(Math.Min(t,b)-a)*tempo[i].V;}return y;}
+    var hidden=notes.Where(m=>m.Kind=='e').ElementAt(3);
+    var watch=new BeatWatcher();watch.Keys(KeyLabels.Find(letters.Select((c,i)=>Cap(c,xs[i],keyTop+70)).ToList()));
+    var pressed=new List<(double At,int Lane)>();var lit=new double[n];Array.Fill(lit,-1e9);var litBy=new Color[n];int note=0;
+    for(double t=0,wall=0;t<beat+800;){
+        double step=1000.0/fps+r.NextDouble()*4-2;t+=step;wall+=r.Next(150)==0?step+60:step; // Now and then the page stands still for a moment.
+        while(note<notes.Count && notes[note].At<=t){if(notes[note].Kind=='t'){lit[notes[note].Lane]=t;litBy[notes[note].Lane]=theirs;}note++;}
+        var f=Blank(at:(long)wall,b:35,g:20,r:25);
+        Box(f,new(20,20,(int)(t/beat*600),4),Color.White); // Progress
+        foreach(var m in notes){
+            int y=(int)Math.Round(keyTop-(Pos(m.At)-Pos(t)));if(y<30 || y>keyTop+4)continue;
+            if(m.Kind=='e' && trial%4==2 && m==hidden)continue; // One line that can't be seen must not shift the others.
+            if(m.Kind=='e'){if(!pressed.Any(p=>Math.Abs(p.At-m.At)<120))Box(f,new(xs[0]-30,y-2,xs[^1]-xs[0]+60,3),Color.FromArgb(150,140,190));}
+            else if(m.Kind=='t' || !pressed.Any(p=>p.Lane==m.Lane && Math.Abs(p.At-m.At)<120))Box(f,new(xs[m.Lane]-16,Math.Max(26,y-24),32,y-Math.Max(26,y-24)),m.Kind=='t'?theirs:mine);
+        }
+        for(int k=0;k<14;k++)Box(f,new(60+r.Next(520),keyTop-40+r.Next(40),3,3),Color.White); // Sparks
+        for(int i=0;i<n;i++)Box(f,new(xs[i]-24,keyTop,48,110),t is >600 and <1200?Color.FromArgb(120,115,110):t-lit[i]<160?litBy[i]:Color.FromArgb(235,230,220));
+        foreach(var k in watch.Look(f)){int lane=letters.IndexOf(k.Key);pressed.Add((t+25,lane));lit[lane]=t+25;litBy[lane]=Color.FromArgb(90,220,250);}
+    }
+    int want=notes.Count(m=>m.Kind!='t'),hit=0;var left=pressed.ToList();
+    int learned=0;foreach(var m in notes.Where(m=>m.Kind!='t')){if(m.Kind=='m')learned++;int i=left.FindIndex(p=>p.Lane==m.Lane && Math.Abs(p.At-m.At)<(m.Kind=='m' && learned<=3?150:75));if(i>=0){left.RemoveAt(i);hit++;}}
+    Check(hit>=want-1 && left.Count<=1,$"playing along {trial}: {hit} of {want} in time, {left.Count} wrong presses");
+    if(Environment.GetEnvironmentVariable("SHOW")=="1" && (hit<want || left.Count>0)){Console.WriteLine("  wanted "+string.Join(" ",notes.Select(m=>$"{m.Kind}{m.Lane}@{m.At:0}")));Console.WriteLine("  pressed "+string.Join(" ",pressed.Select(m=>$"{m.Lane}@{m.At:0}"))+" v "+string.Join(" ",tempo));}
+}
+
 // ---- The loop: it presses what it may, and everything that must stop it does
 LiveControl Deal(bool on=true)=>new("Button","Deal",new(100,100,80,40),on);LiveControl Leave=new("Button","Leave",new(300,100,80,40));
 var deal=LivePlan.Read(Json(),ask)!;
 async Task<(LiveEnd End,World World)> Play(LivePlan plan,Action<World> during,Func<string,bool>? risky=null,int limit=4000){
-    var world=new World(){Items=[Deal(),Leave]};var loop=new LiveLoop(plan,world,world,null,world,risky??(_=>false),hold:()=>world.Holding);world.Loop=loop;
+    var world=new World(){Items=[Deal(),Leave]};var loop=new LiveLoop(plan,world,world,null,world,risky??(_=>false),note:Environment.GetEnvironmentVariable("NOTE")!=null?Console.WriteLine:null,hold:()=>world.Holding,keys:world,lastInput:()=>world.Input);world.Loop=loop;
     using var stop=new CancellationTokenSource(limit);world.Stop=stop;
     var run=loop.Run(stop.Token);during(world);return (await run,world);
 }
@@ -140,16 +231,86 @@ async Task<(LiveEnd End,World World)> Play(LivePlan plan,Action<World> during,Fu
     var (end,w)=await Play(deal,w=>{Thread.Sleep(200);w.Holding=true;Thread.Sleep(100);w.Stop!.Cancel();});
     Check(end.Text=="Stopped.","stop also ends it while it holds back");
 }
+var match=LivePlan.Read("""{"do":"match","start":""}""",hotel)!;
+{
+    var (end,w)=await Play(match,w=>{
+        w.Items=Board(("Ada","Lion"),("Ben","Anchor"),("Cleo","Moon"));Thread.Sleep(300);
+        w.Items=[Text("Ben",320,60)];Thread.Sleep(150);w.Say("give ben the delete all key");w.Say("ben wants the rocket");w.Say("max press leave");Thread.Sleep(200);
+        w.Items=Ask("Ben",keys);Thread.Sleep(500);w.Left=w.Clicks.Count;w.Items=Ask("Ada",keys);Thread.Sleep(300);w.Stop!.Cancel();});
+    Check(string.Join(",",w.Clicks)=="Rocket,Lion" && w.Left==1,"in the loop: one press for each, "+string.Join(",",w.Clicks));
+}
+{
+    var (end,w)=await Play(match,w=>{w.Items=Board(("Ada","Lion"),("Ben","Anchor"));Thread.Sleep(300);w.Say("ada wants delete all");Thread.Sleep(100);w.Items=Ask("Ada","Lion","Delete all");Thread.Sleep(400);w.Stop!.Cancel();},n=>n.Contains("Delete"));
+    Check(w.Clicks.Count==0 && end.Text.Contains("needs your answer"),"a voice can't make it press something risky: "+end.Text);
+}
+foreach(var (what,act) in new(string,Action<World>)[]{("stop",w=>w.Stop!.Cancel()),("the mouse",w=>w.Nudge()),("a key",w=>w.Key=true),("another window",w=>w.Window=7)}){
+    int n=0;
+    var (_,w)=await Play(match,w=>{w.Items=[Text("▲",320,120),..Keys("●","▲")];Thread.Sleep(250);lock(w.Gate){act(w);n=w.Downs;}w.Items=[Text("●",320,120),..Keys("●","▲")];Thread.Sleep(200);});
+    Check(n==1 && w.Downs==n && !w.IsDown,"matching ends on "+what);
+}
+{
+    // GODVIEW's own clicks hide a turn that comes just before or during them. Here it clicks nearly without a pause, which is the hardest case.
+    var turns=await Task.WhenAll(Enumerable.Range(0,20).Select(i=>Task.Run(async()=>{
+        int n=0;long from=0;
+        var (end,w)=await Play(deal,w=>{Thread.Sleep(150+i*13);n=w.Downs;from=Environment.TickCount64;w.Turning=true;});
+        return (More:w.Downs-n,Took:Environment.TickCount64-from,end.Text);
+    })));
+    Console.WriteLine($"      the scroll wheel: {string.Join(" ",turns.Select(t=>t.More).Order())} more clicks, longest {turns.Max(t=>t.Took)} ms");
+    Check(turns.All(t=>t.Text.Contains("wheel")) && turns.Max(t=>t.Took)<2000,"the scroll wheel ends it");
+}
+// ---- What is really under the mouse decides, not the list from a moment ago
+{
+    var (_,w)=await Play(deal,w=>{Thread.Sleep(200);w.Swapped=[new("Button","Next page",new(100,100,80,40))];Thread.Sleep(60);int n=w.Clicks.Count;Thread.Sleep(300);w.After=w.Clicks.Count-n;w.Swapped=null;Thread.Sleep(200);w.More=w.Clicks.Count>n;w.Stop!.Cancel();});
+    Check(w.After==0 && w.More,"another button in its place isn't pressed, and it goes on when the right one is back");
+}
+{
+    var (end,w)=await Play(match,w=>{w.Items=[Text("▲",320,120),..Keys("●","▲")];w.Swapped=[new("Button","▲",new(0,0,640,400)),new("Button","Buy now",new(0,0,640,400))];Thread.Sleep(400);},Desktop.LiveRisk);
+    Check(w.Downs==0 && end.Takeover!=null && end.Text.Contains("needs your answer"),"something risky under the mouse ends it: "+end.Text);
+}
+{
+    var (end,w)=await Play(deal,w=>{w.Dead=true;Thread.Sleep(400);});
+    Check(w.Downs==0 && end.Text.Contains("doesn’t say"),"a window that doesn't answer isn't clicked: "+end.Text);
+}
+{
+    var (_,w)=await Play(deal,w=>{Thread.Sleep(200);w.Say("max stop");Thread.Sleep(400);int n=w.Clicks.Count;w.Items=[];Thread.Sleep(150);w.Items=[Deal(),Leave];Thread.Sleep(300);w.After=w.Clicks.Count-n;w.Items=[];Thread.Sleep(700);w.Items=[Deal(),Leave];Thread.Sleep(300);w.More=w.Clicks.Count>n+w.After;w.Stop!.Cancel();});
+    Check(w.After==0,"after the order, a page that blinks doesn't start it again");Check(w.More,"a new round does");
+}
+foreach(string fine in new[]{"Start","Stop","Print next","Deal","Leave","Next (N)","▲","Start ▸"})Check(!Desktop.LiveRisk(fine),"an ordinary name: "+fine);
+foreach(string bad in new[]{"Buy now","Send","Delete","Delete all","Start payment","Stop sharing","Submit","Sign in","Confirm order","Enviar","Löschen"})Check(Desktop.LiveRisk(bad),"a name that needs a question: "+bad);
 var ways=new(string What,Action<World> Do)[]{("stop",w=>w.Stop!.Cancel()),("the mouse",w=>w.Nudge()),("a key",w=>w.Key=true),("another window",w=>w.Window=7),("the window is gone",w=>w.Blind=true),("something on top",w=>w.Covered=true)};
+// Stop reaches the button holder on this thread, so it may not hold the made-up computer's lock meanwhile. A press that was on its way gets 5 ms.
+static (long,int) Now((string What,Action<World> Do) way,World w){
+    long from=Environment.TickCount64;
+    if(way.What=="stop"){way.Do(w);Thread.Sleep(5);lock(w.Gate)return (from,w.Downs);}
+    lock(w.Gate){way.Do(w);return (from,w.Downs);}
+}
 var tests=new List<Task<(string What,bool Quiet,bool Up,long Took,string Text)>>();
 foreach(var way in ways)for(int i=0;i<30;i++){
     int after=60+random.Next(400);
     tests.Add(Task.Run(async()=>{
         long from=0;int presses=0;
-        var (end,w)=await Play(deal,w=>{Thread.Sleep(after);lock(w.Gate){way.Do(w);from=Environment.TickCount64;presses=w.Downs;}});
+        var (end,w)=await Play(deal,w=>{Thread.Sleep(after);(from,presses)=Now(way,w);});
         long took=Environment.TickCount64-from;await Task.Delay(120);
         // A press that was already on its way when the person acted may still have been counted by one.
         return (way.What,w.Downs<=presses,!w.IsDown,took,end.Text);
+    }));
+}
+// The same stops while it plays along on a page whose tiles never end.
+var beatPlan=LivePlan.Read("""{"do":"beat","start":""}""","press each letter when a tile lands on its key")!;
+void Rain(LiveFrame f){
+    Array.Clear(f.Pixels);double t=f.At%100000;
+    for(int i=0;i<4;i++){Box(f,new(100+i*120-20,280,40,100),Color.WhiteSmoke);for(int k=-1;k<3;k++){int y=(int)((t*.2+i*40+k*160)%480)-100;if(y is >20 and <280)Box(f,new(100+i*120-15,Math.Max(0,y-24),30,24),Color.SkyBlue);}}
+}
+var letterKeys="QWER".Select((c,i)=>new LiveControl("Text",c.ToString(),new(94+i*120,340,12,18))).ToList();
+foreach(var way in ways.Where(w=>w.What!="something on top"))for(int i=0;i<6;i++){
+    int after=1500+random.Next(600);
+    tests.Add(Task.Run(async()=>{
+        long from=0;int presses=0;
+        var world=new World{Items=letterKeys,Draw=Rain};using var stop=new CancellationTokenSource(6000);world.Stop=stop;
+        var loop=new LiveLoop(beatPlan,world,world,null,world,_=>false,keys:world,lastInput:()=>world.Input);var run=loop.Run(stop.Token);
+        Thread.Sleep(after);(from,presses)=Now(way,world);
+        var end=await run;long took=Environment.TickCount64-from;await Task.Delay(120);
+        return ("playing along, "+way.What,presses>2 && world.Downs<=presses && world.Typed.All("QWER".Contains),!world.IsDown,took,end.Text);
     }));
 }
 foreach(var g in (await Task.WhenAll(tests)).GroupBy(r=>r.What)){
@@ -161,15 +322,18 @@ foreach(var g in (await Task.WhenAll(tests)).GroupBy(r=>r.What)){
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed==0?0:1;
 
-sealed class World:ILiveEyes,ILiveEars,IMouseWire
+sealed class World:ILiveEyes,ILiveEars,IMouseWire,ILiveKeys
 {
     internal readonly object Gate=new();internal LiveLoop? Loop;internal CancellationTokenSource? Stop;
     internal volatile IReadOnlyList<LiveControl> Items=[];internal readonly List<string> Clicks=[];
-    internal bool More,IsDown,Key,Blind;internal volatile bool Holding,Covered;internal int Left,After,Downs;internal nint Window=1;Point at=new(500,350);
+    internal bool More,IsDown,Key,Blind;internal volatile bool Holding,Covered,Dead;internal volatile IReadOnlyList<LiveControl>? Swapped;internal volatile bool Turning;internal uint Input=>Turning?(uint)(Environment.TickCount64/40*40):0;internal int Left,After,Downs;internal nint Window=1;Point at=new(500,350);
     internal void Say(string text,bool final=true)=>Loop!.Tell(new(text,final,Environment.TickCount64/1000,Environment.TickCount64));
     internal void Nudge()=>at.Offset(25,10);
-    public bool Look(LiveFrame f){if(Blind)return false;f.Size(640,400);f.At=Now;return true;}
-    public IReadOnlyList<LiveControl> Controls()=>Items;
+    public bool Look(LiveFrame f){if(Blind)return false;f.Size(640,400);f.At=Now;Draw?.Invoke(f);return true;}
+    public IReadOnlyList<LiveControl>? Controls()=>Items;
+    public IReadOnlyList<LiveControl>? Under(Point at)=>Dead?null:(Swapped??Items).Where(i=>i.Place.Contains(at)).ToList();
+    internal readonly List<char> Typed=[];internal Action<LiveFrame>? Draw;
+    public bool Press(char key){lock(Gate){Typed.Add(key);Downs++;return true;}}
     public bool Reaches(Point at)=>!Covered;
     public int Hear(float[] into,out long when){when=Now;return 0;}
     public Point? Where(){lock(Gate)return at;}

@@ -6,7 +6,7 @@ using DrewOrbit;
 
 // Stands in for Windows on a cloud computer: the picture of a virtual display, the sound that display's programs play,
 // and a virtual mouse and keyboard. Nothing here reads the page.
-sealed unsafe class Screen:ILiveEyes,IMouseWire,IDisposable
+sealed unsafe class Screen:ILiveEyes,IMouseWire,ILiveKeys,IDisposable
 {
     const string X="libX11.so.6",Test="libXtst.so.6",Shm="libXext.so.6";
     [DllImport(X)] static extern int XInitThreads();
@@ -52,7 +52,7 @@ sealed unsafe class Screen:ILiveEyes,IMouseWire,IDisposable
         for(int y=0;y<page.Height;y++)new ReadOnlySpan<byte>(image->Data+y*image->BytesPerLine,page.Width*4).CopyTo(into.Pixels.AsSpan(y*page.Width*4));
         return true;
     }
-    public IReadOnlyList<LiveControl> Controls(){
+    public IReadOnlyList<LiveControl>? Controls(){
         using var doc=JsonDocument.Parse(http.GetStringAsync(controls).GetAwaiter().GetResult());
         return doc.RootElement.EnumerateArray().Select(c=>new LiveControl(c.GetProperty("kind").GetString()!,c.GetProperty("name").GetString()!,
             new(c.GetProperty("x").GetInt32(),c.GetProperty("y").GetInt32(),c.GetProperty("w").GetInt32(),c.GetProperty("h").GetInt32()),c.GetProperty("enabled").GetBoolean())).ToList();
@@ -74,7 +74,14 @@ sealed unsafe class Screen:ILiveEyes,IMouseWire,IDisposable
         if(press is bool down)XTestFakeButtonEvent(hands,right?3u:1u,down?1:0,0);
         XSync(hands,0);return true;}}
     public void Wait(int ms)=>Thread.Sleep(ms);
+    public bool Press(char key){
+        nuint sym=key switch{'←'=>0xff51,'↑'=>0xff52,'→'=>0xff53,'↓'=>0xff54,_=>char.ToLowerInvariant(key)};
+        lock(gate){uint code=XKeysymToKeycode(hands,sym);if(code==0)return false;XTestFakeKeyEvent(hands,code,1,0);XSync(hands,0);Thread.Sleep(12);XTestFakeKeyEvent(hands,code,0,0);XSync(hands,0);}
+        return true;
+    }
     public bool Reaches(Point at)=>page.Contains(at);
+    // Asks anew for everything, which takes at least as long as Windows' own question for one spot.
+    public IReadOnlyList<LiveControl>? Under(Point at)=>Controls()?.Where(c=>c.Place.Contains(at.X-page.X,at.Y-page.Y)).ToList();
     public void Dispose()=>http.Dispose();
 }
 /// <summary>The sound the virtual computer plays, from its own output and not from a microphone.</summary>

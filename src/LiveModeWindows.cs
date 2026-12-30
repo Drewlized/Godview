@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Automation;
 
 namespace DrewOrbit;
@@ -23,14 +24,15 @@ public static partial class Desktop
         [DllImport("gdi32.dll")] static extern nint CreateDIBSection(nint dc,DibHeader* header,uint use,out byte* bits,nint section,uint offset);
         [StructLayout(LayoutKind.Sequential)] struct DibHeader{public int Size,Width,Height;public short Planes,Bits;public int Compression,ImageSize,X,Y,Used,Important;}
 
-        readonly nint window,screen,memory;readonly uint pid;readonly IDisposable own;
+        readonly PageMark? page;readonly nint window,screen,memory;readonly uint pid;readonly IDisposable own;
         nint picture,before;byte* bits;Size size;
-        long checkedAt=long.MinValue/2;Rectangle seen;Rectangle[] covers=[];
+        long checkedAt=long.MinValue/2;Rectangle seen;Rectangle[] covers=[];string title="";
         readonly AutomationElement root;readonly CacheRequest cache=new();readonly Condition wanted;
 
         internal LiveWindowEyes(nint window){
             this.window=window;pid=Check(window);
-            root=AutomationElement.FromHandle(window);
+            root=AutomationElement.FromHandle(window);page=ShownPage(window);
+            if(Operator.ShowsThrough(window))throw new InvalidOperationException("That window is see-through, so I can’t watch it safely.");
             // Covers all displays. Unlike GetDC, it may be given back on another thread than the one that asked for it.
             screen=CreateDC("DISPLAY",null,null,0);memory=CreateCompatibleDC(screen);
             foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty,AutomationElement.IsEnabledProperty})cache.Add(p);
@@ -43,10 +45,11 @@ public static partial class Desktop
         }
         public bool Look(LiveFrame into){
             long now=Environment.TickCount64;
-            if(GetForegroundWindow()!=window || Area() is not {} area)return false;
+            if(OnOtherPage || GetForegroundWindow()!=window || Area() is not {} area)return false;
             if(area.Width<16 || area.Height<16 || (long)area.Width*area.Height>48_000_000)return false;
             // Whether the window became a private one, and what lies on top, is checked ten times a second.
-            if(area!=seen || now-checkedAt>100){
+            string name=Name(window);
+            if(area!=seen || name!=title || now-checkedAt>100){title=name;
                 try{if(Check(window)!=pid)return false;}catch(Exception e) when(e is InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception){return false;}
                 // Unknown for a moment when another window closes during the check.
                 var above=Operator.Covers(window,area)??Operator.Covers(window,area)??Operator.Covers(window,area);
@@ -79,8 +82,9 @@ public static partial class Desktop
             before=SelectObject(memory,picture);size=to;return true;
         }
         void Drop(){if(picture==0)return;SelectObject(memory,before);DeleteObject(picture);picture=0;size=default;}
-        public IReadOnlyList<LiveControl> Controls(){
-            if(Area() is not {} area)return [];
+        public IReadOnlyList<LiveControl>? Controls(){
+            if(Area() is not {} area)return null;
+            SamePage();
             var list=new List<LiveControl>();
             using(cache.Activate())
                 foreach(AutomationElement e in root.FindAll(TreeScope.Descendants,wanted)){
@@ -93,13 +97,77 @@ public static partial class Desktop
                     if(list.Count>=1500)break;
                 }
             // The window moved during the read, so the places are wrong. The next read has the right ones.
-            return Area()==area?list:[];
+            return Area()==area?list:null;
         }
         public bool Reaches(Point at)=>TopAt(at)==window;
+        public IReadOnlyList<LiveControl>? Under(Point at){
+            // A window that hangs may never answer. The question then ends on its own.
+            var ask=Task.Run<IReadOnlyList<LiveControl>?>(()=>{
+                try{
+                    var list=new List<LiveControl>();
+                    var e=AutomationElement.FromPoint(new(at.X,at.Y));
+                    for(int i=0;i<14 && e!=null;i++,e=TreeWalker.ControlViewWalker.GetParent(e)){
+                        var c=e.Current;
+                        if(c.ProcessId!=0 && i==0 && c.NativeWindowHandle!=0 && GetAncestor(c.NativeWindowHandle,2)!=window)return null;
+                        if(c.ControlType==ControlType.Document || c.ControlType==ControlType.Window)break;
+                        list.Add(new(c.IsPassword?"Password":c.ControlType.ProgrammaticName.Replace("ControlType.",""),c.Name??"",default,c.IsEnabled));
+                    }
+                    return list;
+                }catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or COMException or TimeoutException){return null;}
+            });
+            try{return ask.Wait(400)?ask.Result:null;}catch(AggregateException){return null;}
+        }
+        /// <summary>The person agreed to one page. Another tab in the same window is another place.</summary>
+        void SamePage(){
+            // Once in a while is enough, because it takes as long as reading a part of the list.
+            if(page==null || OnOtherPage || Environment.TickCount64-pageAt<400)return;
+            pageAt=Environment.TickCount64;
+            var now=CurrentPage(window);
+            if(now!=null && now.Document!=page.Document)OnOtherPage=true;
+        }
+        long pageAt;
+        internal volatile bool OnOtherPage;
         public void Dispose(){own.Dispose();Drop();DeleteDC(memory);DeleteDC(screen);}
     }
+    /// <summary>Single keys for live mode: letters, digits, signs and arrows that need no Shift. Nothing else can be pressed through this.</summary>
+    internal static ILiveKeys LiveKeys()=>new WindowsKeys();
+    sealed class WindowsKeys:ILiveKeys
+    {
+        [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern short VkKeyScanExW(char key,nint layout);
+        [DllImport("user32.dll")] static extern uint MapVirtualKeyEx(uint code,uint kind,nint layout);
+        [DllImport("user32.dll")] static extern nint GetKeyboardLayout(uint thread);
+        public bool Press(char key){
+            if(!KeyLabels.Allowed(key))return false;
+            nint layout=GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(),out _));
+            int vk=key switch{'←'=>37,'↑'=>38,'→'=>39,'↓'=>40,_=>VkKeyScanExW(char.ToLowerInvariant(key),layout)};
+            if(vk is <=0 or >255)return false; // Not on this keyboard, or only with Shift or Alt.
+            ushort scan=(ushort)MapVirtualKeyEx((uint)vk,0,layout);int more=vk is >=37 and <=40?1:0;
+            Send(Key(vk,more,scan));
+            try{Thread.Sleep(12);}finally{
+                Send(Key(vk,more|2,scan));
+                // Windows notices the release a moment later. Until then it would look like the person's own key.
+                for(int i=0;i<20 && GetAsyncKeyState(vk)<0;i++)Thread.Sleep(2);
+            }
+            return true;
+        }
+    }
+    internal static Rectangle LiveArea(nint window)=>Bounds(window);
+    /// <summary>Which page a browser shows. Null for other programs.</summary>
+    internal static string? LivePage(nint window)=>ShownPage(window)?.Document;
+    // A browser prepares its list only when somebody asks for it the first time. Give it a moment.
+    static PageMark? ShownPage(nint window){
+        if(!Browser(window))return null;
+        for(long end=Environment.TickCount64+2500;;Thread.Sleep(120))
+            {var page=CurrentPage(window);if(page!=null || Environment.TickCount64>end)return page;}
+    }
     internal static IMouseWire LiveMouse()=>new WindowsMouse(null);
-    internal static uint ProcessNumber(nint window){GetWindowThreadProcessId(window,out uint pid);return pid;}
+    /// <summary>The program that plays the window's sound. Store apps live inside a frame of Windows' own.</summary>
+    internal static uint ProcessNumber(nint window){
+        GetWindowThreadProcessId(window,out uint pid);
+        for(nint child=0;(child=FindWindowEx(window,child,"Windows.UI.Core.CoreWindow",null))!=0;)
+            if(GetWindowThreadProcessId(child,out uint inner)!=0 && inner!=pid)return inner;
+        return pid;
+    }
 }
 
 /// <summary>
