@@ -508,7 +508,8 @@ public static partial class Desktop
                (PlaybackLabel(item.Label)!=media || view.Items.Count(i=>i.Kind=="Button" && PlaybackLabel(i.Label)==media)!=1))return false;
             if(item.Kind is "ListItem" or "TreeItem" && !item.Element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out _))return false;
             bool toggle=item.Element.TryGetCurrentPattern(TogglePattern.Pattern,out _);
-            if(!(bounded && ClosedMenu(item,goal)) && !(bounded && !pointed && item.Kind=="CheckBox" && PlainTick(Named(item),goal)) &&
+            if(!(bounded && !pointed && NamedPress.Reversible(item.Kind,Named(item),goal,toggle,ProcessName(view.Pid),Browser(h) || PageApp(h))) &&
+               !(bounded && ClosedMenu(item,goal)) && !(bounded && !pointed && item.Kind=="CheckBox" && PlainTick(Named(item),goal)) &&
                !OrdinaryClick(item.Kind,Shown(item),goal,pointed,toggle) &&
                !(bounded && OrdinaryClick(item.Kind,Shown(item),"click "+Shown(item),false,toggle)))return false;
             if(pointed)
@@ -1031,7 +1032,7 @@ public static partial class Desktop
             if(whole.Length>0 && whole==Words(clicked))return true;
             if(clicked.Length>70 && clicked.EndsWith('…') && whole.StartsWith(Words(clicked)+" ",StringComparison.Ordinal))return true;
             var plain=Regex.Replace(label,@" (?:menu|(?:(?:text|edit|entry|input|tick) )?(?:field|box|input|toggle|switch))$","");
-            if(plain!=label && LabelScore(plain,clicked)==4 || Places(label).Any(p=>LabelScore(p.Name,clicked)==4))return true;
+            if(plain!=label && LabelScore(plain,clicked)==4 || NamedPress.ToolNamed(label,ControlName(clicked)) || Places(label).Any(p=>LabelScore(p.Name,clicked)==4))return true;
         }
         return label.Length>0 && match.Success && (LabelScore(label,match.Groups[1].Value)>0 ||
             PlaybackRequest(goal)==label && PlaybackLabel(match.Groups[1].Value)==label);
@@ -1116,6 +1117,11 @@ public static partial class Desktop
             if(high<4 && Regex.Match(label,@"^(.{2,}) (?:box|tick ?box|toggle|switch)$") is {Success:true} ticked && !view.Items.Any(i=>Field(i) && LabelScore(ticked.Groups[1].Value,Named(i))==4)){
                 var boxes=view.Items.Where(i=>i.Kind=="CheckBox" && LabelScore(ticked.Groups[1].Value,Named(i))==4).ToArray();
                 if(boxes.Length>0){ranked=boxes.Select(i=>(i,score:4)).ToArray();high=4;}
+            }
+            // "The eraser tool" is the button Eraser.
+            if(high<4 && label.EndsWith(" tool",StringComparison.Ordinal)){
+                var tools=view.Items.Where(i=>i.Kind is "Button" or "RadioButton" or "CheckBox" or "MenuItem" or "TabItem" or "ListItem" && NamedPress.ToolNamed(label,ControlName(Named(i)))).ToArray();
+                if(tools.Length>0){ranked=tools.Select(i=>(i,score:4)).ToArray();high=4;}
             }
             var exact=ranked.Where(p=>p.score==4).Select(p=>p.i).ToArray();
             if(direction.Length==0 && exact.All(Field) && FieldTarget(view,goal,label,exact,out var field,out clarification))return field;

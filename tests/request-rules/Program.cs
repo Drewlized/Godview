@@ -287,6 +287,44 @@ Check(AppPart("OnThisPage", "search this page for sugar") is true && AppPart("On
     Record(At(10, 4), At(20, 4), true); Check(!Own(10, 4, At(20, 4)), "A held key is the person's");
     Record(At(10, 4), At(20, 60), false); Check(!Own(10, 4, At(20, 60)), "A moved pointer is the person's");
 }
+// A request that is only the name of a visible control.
+var press = app.GetType("DrewOrbit.NamedPress", true)!;
+string[] rows = ["Button|Start Recording", "Button|Start Streaming", "Button|Studio Mode", "Button|Settings", "ListItem|Scene", "MenuItem|Playlist", "MenuItem|Media Alt+M", "Button|Eraser", "Button|Fill with color", "Button|Text", "Button|Loop", "Button|Yes", "Button|Add", "ListItem|Cats", "CheckBox|Match case", "Button|Insert Table", "TabItem|Extensions", "Button|Zoom In", "Button|Delete"];
+string Press(string q, bool browser = false, string[]? on = null)
+{
+    if (press.GetMethod("Read", Any)!.Invoke(null, [q]) is not { } ask) return "";
+    var seen = (on ?? rows).Select(r => (r.Split('|')[0], r.Split('|')[1])).ToArray();
+    var hits = (int[])press.GetMethod("Find", Any)!.Invoke(null, [ask, seen, browser])!;
+    return string.Join("+", hits.Select(i => seen[i].Item2)) + (hits.Length > 0 && press.GetProperty("On")!.GetValue(ask) is bool b ? b ? " on" : " off" : "");
+}
+foreach (var (q, want) in new[] { ("start recording", "Start Recording"), ("Please start recording.", "Start Recording"), ("can you start recording for me", "Start Recording"), ("turn on studio mode", "Studio Mode on"), ("turn studio mode off", "Studio Mode off"), ("disable studio mode", "Studio Mode off"),
+    ("open the playlist", "Playlist"), ("show media", "Media Alt+M"), ("use the eraser", "Eraser"), ("grab the eraser tool", "Eraser"), ("use the fill tool", "Fill with color"), ("switch to the text tool", "Text"), ("loop this song", "Loop"), ("loop it", "Loop"), ("add", "Add"), ("match case", "Match case"),
+    ("insert a table", "Insert Table"), ("go to extensions", "Extensions"), ("zoom in", "Zoom In"), ("go to scene", "Scene"),
+    // Talk, questions, refusals, searches and longer jobs keep their own route.
+    ("yes", ""), ("okay", ""), ("stop", ""), ("don't start recording", ""), ("how do I start recording", ""), ("start recording?", ""), ("did you start recording", ""), ("never start recording", ""), ("start recording and open chrome", ""), ("start recording my screen", ""), ("I love studio mode", ""),
+    ("what is studio mode", ""), ("studio mode is nice", ""), ("cats", ""), ("open cats", ""), ("search for cats", ""), ("play cats", ""), ("add milk to my list", ""), ("turn it on", ""), ("turn on the lights", ""), ("start", ""), ("record", ""), ("text mom", ""), ("eraser history", ""), ("repeat that", ""), ("my settings", ""), ("open the password", ""), ("type start recording", "") })
+    Check(Press(q) == want, $"“{q}” gives “{Press(q)}”, not “{want}”");
+Check(Press("settings", true) == "" && Press("open the playlist", true) == "" && Press("turn on studio mode", true) == "Studio Mode on", "On a website only a switch is matched");
+Check(Press("add", false, ["Button|Add", "Button|Add"]) == "Add+Add", "Two controls with the name are both seen, so it is asked");
+bool Back(string kind, string label, string? goal = null, bool toggle = false, string process = "obs64", bool web = false) => Equals(press.GetMethod("Reversible", Any)!.Invoke(null, [kind, label, goal ?? "click " + label, toggle, process, web]), true);
+foreach (string label in new[] { "Start Recording", "Stop Recording", "Pause Recording", "Add", "Add...", "Loop", "Eraser", "Paintbrush", "Fill with color" }) Check(Back("Button", label), $"“{label}” is pressed when it is the whole request");
+Check(Back("Button", "Studio Mode", null, true) && !Back("Button", "Studio Mode"), "A switch that shows its state is pressed, an unknown button is asked");
+Check(Back("Button", "Text", "click text tool") && Back("Button", "Move", "choose the move tool") && !Back("Button", "Text") && !Back("Button", "Move"), "“Move” counts as a tool only when the word is there");
+foreach (string label in new[] { "Start Streaming", "Stop Streaming", "Start Virtual Camera", "Go live", "Record", "Mute", "Delete", "Send", "Save", "Print", "Buy", "Add to cart", "Add and pay", "Close", "Yes", "Allow", "Extract", "Export", "Install", "Reset", "Start", "Stop", "Delete Recording", "Start Recording and share" })
+    Check(!Back("Button", label), $"“{label}” is never pressed without a question");
+foreach (string label in new[] { "Wi-Fi", "Bluetooth", "VPN", "Location", "Real-time protection", "Like", "Auto-save", "Start Streaming", "Allow remote control", "Camera" }) Check(!Back("Button", label, null, true), $"The switch “{label}” keeps its question");
+foreach (string process in new[] { "ms-teams", "zoom", "discord", "slack", "webexmta" }) Check(!Back("Button", "Start Recording", null, false, process) && !Back("Button", "Add", null, false, process), $"In {process} other people are there");
+Check(!Back("Button", "Start Recording", null, false, "chrome", true) && !Back("Button", "Add", null, false, "chrome", true), "A website is never trusted with this");
+Check(!Back("Button", "Start Recording", "don't click start recording") && !Back("Button", "Start Recording", "click recording") && !Back("Button", "Add", "click add account") && !Back("ListItem", "Add"), "Only the whole name counts, and never a refusal");
+bool Asks(string label) => Equals(press.GetMethod("Askable", Any)!.Invoke(null, ["Button", label]), true);
+Check(new[] { "Print", "Start Streaming", "Mute", "Start Recording", "Start Virtual Camera", "Extract" }.All(Asks) && !new[] { "Delete", "Send", "Pay now", "Sign in", "Install", "Allow", "Submit" }.Any(Asks), "Unlisted names are asked. Paying, sending and deleting stay with the stricter route");
+Check(Equals(Call("Desktop", "ClickComplete", "choose the eraser tool", "Click Button “Eraser” in Untitled - Paint"), true) && Equals(Call("Desktop", "ClickComplete", "choose the eraser tool", "Click Button “Pencil” in Untitled - Paint"), false), "The eraser tool is the button Eraser");
+{
+    var second = app.GetType("DrewOrbit.SecondCheck", true)!; var step = app.GetType("DrewOrbit.SecondCheck+Step", true)!;
+    string Look(string q, string label) { var f = second.GetMethod("Examine", Any)!.Invoke(null, [q, Activator.CreateInstance(step, "click", label, "Button", "obs64", "OBS"), null, "", false])!; return f.GetType().GetProperty("Look")!.GetValue(f)!.ToString()!; }
+    foreach (var (q, label) in new[] { ("start recording", "Start Recording"), ("stop recording", "Stop Recording"), ("turn on studio mode", "Studio Mode"), ("turn off studio mode", "Studio Mode"), ("loop this song", "Loop"), ("use the eraser tool", "Eraser"), ("add", "Add") })
+        Check(Look(q, label) == "Fine", $"The second look agrees with “{q}”: {Look(q, label)}");
+}
 Console.WriteLine(failed == 0 ? "All request rule checks passed." : failed + " failed.");
 return failed;
 

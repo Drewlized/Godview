@@ -1121,6 +1121,11 @@ public partial class Popup : Window
                     answer=await LocalResult(local,target,token);read=!auto;
                 }
             }
+            // The last fixed route: the whole request is the name of something visible in this program.
+            else if(request==0 && direct && await PressNamed(q,target,token,traceId) is string pressedName)
+            {
+                answer=pressedName;
+            }
             else
             {
                 Thread(q,brain.Ready?"Thinking…":"Loading local AI…");
@@ -1215,7 +1220,7 @@ public partial class Popup : Window
         TraceStep(outcome.Step!=null?"verified page":pageRequest.Copies?"copy response":"link response");
         return answer;
     }
-    async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null)
+    async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null,Desktop.NamedControl? agreed=null)
     {
         if(intended?.StartsWith("visible-link:",StringComparison.Ordinal)==true){
             string title=Desktop.SupportedTitle(goal,intended["visible-link:".Length..]);
@@ -1313,6 +1318,10 @@ public partial class Popup : Window
             token.ThrowIfCancellationRequested();
             if(plan.Image!=null && Navigate.IsChecked!=true)MarkTarget(plan.Image,x,y);
             idle.RequireUnchanged();
+            // The person just said yes to this one control. Anything else keeps its own check.
+            bool answered=agreed!=null && i==0 && act=="click" && await Task.Run(()=>Desktop.SameNamed(h,value,purpose,agreed),token);
+            if(agreed!=null && i==0 && !answered)return "That control changed after my question, so I didn’t press it.";
+            auto|=answered;
             if(!auto){
                 if(Navigate.IsChecked==true && act=="click" && !Desktop.LastingEffect(desc) && Desktop.DirectLabel(goal) is {Length:>0} label)
                 {
@@ -1325,7 +1334,7 @@ public partial class Popup : Window
                 idle=Desktop.Measure();
             }
             else {Thread(step,desc);await Task.Delay(Desktop.AtPointer(goal)?10:70,token);}
-            if(auto){
+            if(auto && !answered){
                 var (objection,asked)=await SecondLook(goal,h,act,value,pressed,token,traceId);
                 if(objection!=null)return objection;
                 if(asked)idle=Desktop.Measure();
