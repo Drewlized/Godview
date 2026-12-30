@@ -16,16 +16,21 @@ internal sealed class LiveControlReader : IDisposable
             FullMode=BoundedChannelFullMode.DropOldest
         },dropped=>dropped.Result.TrySetResult(""));
 
-    internal LiveControlReader(){
+    readonly Func<IntPtr,string> readLabels;
+    internal LiveControlReader(Func<IntPtr,string>? read=null){
+        readLabels=read??Desktop.VisibleLabels;
         var worker=new Thread(Read){IsBackground=true,Name="Godview visible controls"};
         worker.SetApartmentState(ApartmentState.MTA);
         worker.Start();
     }
 
-    internal Task<string> Observe(Desktop.Snapshot frame,CancellationToken session){
+    internal async Task<string> Observe(Desktop.Snapshot frame,CancellationToken session){
+        if(session.IsCancellationRequested)return "";
         var done=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // Native UIA can outlive this view. Release speech waiters immediately.
+        using var retirement=session.Register(static state=>((TaskCompletionSource<string>)state!).TrySetResult(""),done);
         if(!pending.Writer.TryWrite(new(frame,session,done)))done.TrySetResult("");
-        return done.Task;
+        return await done.Task.ConfigureAwait(false);
     }
 
     void Read(){
@@ -36,7 +41,7 @@ internal sealed class LiveControlReader : IDisposable
             string labels="";
             try{
                 if(Current()){
-                    var value=Desktop.VisibleLabels(job.Frame.Window);
+                    var value=readLabels(job.Frame.Window);
                     if(Current())labels=value;
                 }
             }catch(Exception){ /* An inaccessible provider leaves this observation unknown. */ }

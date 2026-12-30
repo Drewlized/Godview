@@ -724,6 +724,33 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                             for(int i=0;i<100 && fixture.MainWindowHandle==0;i++){await Task.Delay(50);fixture.Refresh();}
                             var window=fixture.MainWindowHandle;
                             Assert(window!=0 && Desktop.Name(window)=="Orbit pointer test target","Private capture target is ready");
+                            using(var releaseProvider=new ManualResetEventSlim())
+                            using(var retired=new CancellationTokenSource()){
+                                var entered=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                                int reads=0;
+                                using var reader=new LiveControlReader(_=>{
+                                    if(Interlocked.Increment(ref reads)!=1)return "fresh";
+                                    entered.TrySetResult();
+                                    releaseProvider.Wait(TimeSpan.FromSeconds(5));
+                                    return "obsolete";
+                                });
+                                var view=await Task.Run(()=>Desktop.CaptureMoment(window));
+                                var blocked=reader.Observe(view,retired.Token);
+                                try{
+                                    await entered.Task.WaitAsync(TimeSpan.FromSeconds(2));
+                                    var waiting=reader.Observe(view,default);
+                                    var newest=reader.Observe(view,default);
+                                    Assert(await waiting.WaitAsync(TimeSpan.FromSeconds(1))=="","Only the newest pending UIA view survives");
+                                    var startCancel=Stopwatch.GetTimestamp();
+                                    retired.Cancel();
+                                    Assert(await blocked.WaitAsync(TimeSpan.FromSeconds(1))=="" && !newest.IsCompleted,
+                                        "Revoked UIA view releases the caller while the provider is still blocked");
+                                    Log($"UIA retirement ms={Stopwatch.GetElapsedTime(startCancel).TotalMilliseconds:F3}");
+                                    releaseProvider.Set();
+                                    Assert(await newest.WaitAsync(TimeSpan.FromSeconds(2))=="fresh" && reads==2 && blocked.Result=="",
+                                        "Late UIA labels stay discarded and the next read recovers");
+                                }finally{releaseProvider.Set();}
+                            }
                             var times=new double[32];
                             for(int i=0;i<times.Length;i++){
                                 frameAt=0;moments.Clear();
