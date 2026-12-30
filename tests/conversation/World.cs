@@ -14,7 +14,7 @@ internal sealed class World
 {
     internal sealed class Win(nint h,string app,string process,int screen,bool browser=false){
         internal readonly nint H=h;internal readonly string App=app,Process=process;internal readonly bool Browser=browser;
-        internal int Screen=screen;internal bool Min,Max;internal string Page=browser?"Example Domain":"Notes";
+        internal int Screen=screen;internal bool Min,Max;internal Rectangle Area=new((screen-1)*1920+100+(int)(h%4)*330,120+(int)(h%3)*160,300,240);internal string Page=browser?"Example Domain":"Notes";
     }
     internal static World Now=new();
     internal static long Shift;
@@ -37,7 +37,7 @@ internal sealed class World
     internal void Raise(Win w){w.Min=false;All.Remove(w);All.Insert(0,w);}
     internal void Lower(Win w){All.Remove(w);All.Add(w);}
 #if CONVERSATION
-    internal Desktop.WindowFact? Fact(nint h)=>At(h) is {} w?new(w.H,(uint)w.H,w.Process,w.Process,w.App,w.Browser,w.Min,w.Max,w.Screen,Screens):null;
+    internal Desktop.WindowFact? Fact(nint h)=>At(h) is {} w?new(w.H,(uint)w.H,w.Process,w.Process,w.App,w.Browser,w.Min,w.Max,w.Screen,Screens,w.Area):null;
 #endif
     internal (Desktop.FoundWindow?,string?)? Find(Desktop.NamedWindow request){
         var hits=All.Where(w=>Called(w,request.App) || AppWindows.NamesWindow(request.App,w.Process,Title(w.H),"x",w.Browser)).ToList();
@@ -47,7 +47,7 @@ internal sealed class World
         if(hits.Count>0)return (new(hits[0].H,(uint)hits[0].H,"x",hits[0].App,hits.Count,hits[0].Browser),null);
         return Apps.Has(request.App)?(null,Apps.CanonicalName(request.App)+" isn’t open."):null;
     }
-    Desktop.WindowOutcome Do(string kind,Win w,int screen=0){
+    Desktop.WindowOutcome Do(string kind,Win w,int screen=0,Point spot=default){
         string reply;Desktop.WindowMemory? last=null;
         switch(kind){
             case "close":All.Remove(w);reply="Closed "+w.App+".";break;
@@ -55,12 +55,21 @@ internal sealed class World
             case "maximize":if(w.Max && !w.Min)return new("Already maximized.");w.Max=true;Raise(w);reply="Maximized "+w.App+".";break;
             case "restore":if(w.Min)Raise(w);else if(w.Max)w.Max=false;else return new("The window is already at its normal size.");reply="Restored "+w.App+".";break;
             case "show":Raise(w);reply="Brought "+w.App+" to the front.";break;
+#if POINTING
+            case "put":
+                bool stays=(spot.X/1920+1)==w.Screen;w.Area.Offset(spot.X-w.Area.X-w.Area.Width/2,spot.Y-w.Area.Y-w.Area.Height/2);
+                if(!stays)return new(Move(w.H,spot.X/1920+1,false));
+                reply="Moved it there.";SpokenProbe.Act("put:"+w.App+":"+spot.X+","+spot.Y);return new(reply);
+#endif
             default:return new(Move(w.H,screen));
         }
         SpokenProbe.Act(kind+":"+w.App);
         return new(reply,last);
     }
     internal Desktop.WindowOutcome Apply(Desktop.NamedWindow request,Desktop.FoundWindow found)=>At(found.Handle) is {} w?
+#if POINTING
+        request.At is {} spot?Do("put",w,0,spot):
+#endif
         Do(request.Kind,w,request.Kind=="move"?Screen("move it to the "+request.Display,w.H):0):throw new InvalidOperationException("That window changed. I left it alone.");
     internal string Window(Popup popup,Desktop.WindowRequest request,nint target){
         var last=popup.LastMinimized;
@@ -78,11 +87,11 @@ internal sealed class World
         return Do("close",w).Reply;
     }
     internal Desktop.FoundWindow? AsksToClose(nint h)=>At(h) is not {} w || CloseRequest.Known(w.Process)?null:new(w.H,(uint)w.H,"x",w.App,1,false);
-    internal string Move(nint h,int screen){
+    internal string Move(nint h,int screen,bool shift=true){
         if(At(h) is not {} w)return "I could not verify a visible window to move.";
         if(screen==0)return "Which display should I use?";
         if(w.Screen==screen)return "Already on display "+screen+".";
-        w.Screen=screen;w.Min=false;SpokenProbe.Act("move:"+w.App+":"+screen);return "Moved to display "+screen+".";
+        if(shift)w.Area.X+=(screen-w.Screen)*1920;w.Screen=screen;w.Min=false;SpokenProbe.Act("move:"+w.App+":"+screen);return "Moved to display "+screen+".";
     }
     // What a recorded action does to the windows.
     internal void After(string effect){
@@ -110,7 +119,7 @@ public partial class Popup
         using var log=new StreamWriter("verification.txt"){AutoFlush=true};
         try{
             // The person takes about this long before the next request. The longer pause is past the time for corrections.
-            foreach(string file in new[]{"conversations","fresh"})foreach(int pause in new[]{6,20}){
+            foreach(string file in new[]{"conversations","fresh","pointing"})foreach(int pause in new[]{6,20}){
                 if(!File.Exists("../"+file+".txt"))continue;
                 string group="";int n=0;
                 foreach(string line in File.ReadLines("../"+file+".txt")){
@@ -141,6 +150,9 @@ public partial class Popup
                     case "screens":World.Now.Screens=int.Parse(x[1]);foreach(var each in World.Now.All)each.Screen=Math.Min(each.Screen,World.Now.Screens);break;
                     case "radios":foreach(bool wifi in new[]{true,false})((SpokenWindows)windows).Power[wifi]=[x[1]=="off"?RadioPower.Off:RadioPower.On];break;
                     case "automatic":Navigate.IsChecked=x[1]=="on";break;
+#if POINTING
+                    case "mouse":mouse=x[1];break;
+#endif
                     case "sound":SpokenProbe.Sound=x[1]=="on";break;
                     case "wait":World.Shift+=int.Parse(x[1])*1000L;break;
                     default:throw new InvalidDataException(turn);
@@ -151,6 +163,9 @@ public partial class Popup
             World.Shift+=pause*1000L;
             SpokenProbe.Effects.Clear();SpokenProbe.Models.Clear();Answer.Text="";
             if(live==null){live=mic;}
+#if POINTING
+            Gesture(part[0]);
+#endif
             DeliverWords(StampDelivery(),part[0],true,[],mic.Token);
             await Idle(mic);
             var effects=SpokenProbe.Effects.Select(World.OneSpelling).ToArray();
@@ -167,6 +182,29 @@ public partial class Popup
         live=null;mic.Cancel();
         return (bad,string.Join(" | ",seen),judged,right,acted);
     }
+#if POINTING
+    // "!mouse Word 3000,500": the next sentence is said with the mouse on Word at first and at that spot from "over" on.
+    string? mouse;WordTime[]? said;
+    partial void HeardWords(float[] samples,ref WordTime[]? words)=>words=said;
+    void Gesture(string text){
+        trail.Clear();said=null;
+        if(mouse is not {} way)return;
+        mouse=null;
+        var words=text.Split(' ');long start=World.Ticks-words.Length*300-500;
+        said=[..words.Select((w,i)=>new WordTime(w,start+i*300,start+i*300+260,PointedWords.Known))];
+        Point Spot(string s)=>World.Now.All.FirstOrDefault(w=>w.App==s) is {} w?new(w.Area.X+w.Area.Width/2,w.Area.Y+w.Area.Height/2):new(int.Parse(s.Split(',')[0]),int.Parse(s.Split(',')[1]));
+        var stops=way.Split(' ').Select(Spot).ToArray();
+        // The last "there" is one word before the end when "please" follows.
+        int first=Array.FindIndex(words,w=>w is "this" or "that" or "it" or "the"),last=Array.FindLastIndex(words,w=>w.StartsWith("there") || w.StartsWith("here") || w is "that" or "this");
+        double from=start+first*300+300,to=start+last*300-40;
+        for(long t=start-800;t<World.Ticks;t+=30){
+            double f=Math.Clamp((t-from)/Math.Max(60,to-from),0,1)*(stops.Length-1);int k=Math.Min((int)f,stops.Length-1);f-=k;
+            // The mouse rests, then moves quickly.
+            f=k+1<stops.Length?Math.Clamp((f-.45)/.5,0,1):0;Point a=stops[k],b=stops[Math.Min(k+1,stops.Length-1)],p=new((int)(a.X+(b.X-a.X)*f),(int)(a.Y+(b.Y-a.Y)*f));
+            trail.Add(t,p,()=>World.Now.All.FirstOrDefault(w=>!w.Min && w.Area.Contains(p)) is {} w?new Desktop.Pointing(w.H,p,w.Area,t,(uint)w.H,w.Page):null);
+        }
+    }
+#endif
     void DropReview(){EndTurn();State(1,"Listening");}
 #if !CONVERSATION
     void FreshConversation(){}
