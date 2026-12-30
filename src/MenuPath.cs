@@ -107,6 +107,7 @@ public static partial class Desktop
     }
     static string MenuTitle(string root)=>root.Length>0?char.ToUpperInvariant(root[0])+root[1..]:root;
 
+    internal static Action<string>? MenuTrace{set=>MenuTrip.Trace=value;}
     sealed class MenuTrip:IDisposable
     {
         sealed record Part(AutomationElement Element,string Kind,string Name,System.Windows.Rect Rect,bool Enabled,string Id,nint Window);
@@ -135,13 +136,13 @@ public static partial class Desktop
             if(wire.Taken()!=null || hand is {} at && !MouseGesture.Near(wire.Where(),at))throw new InputTakeoverException("You moved the mouse, so I stopped.",StopReason.YourInput);
             if(wire.Others(null))throw new InputTakeoverException("You pressed a key or button, so I stopped.",StopReason.HeldKey);
             nint front=GetForegroundWindow();
-            if(front==h)return;
             // A menu can be the window in front while it is open.
-            GetWindowThreadProcessId(front,out uint owner);
-            if(owner!=pid || !Popups().Contains(front))throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);
+            if(!Ours(front))throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);
         }
         // Everything this program put on the screen since the start.
-        nint[] Popups()=>WindowsOfProcess(pid).Where(w=>w!=h && !before.Contains(w)).ToArray();
+        nint[] Popups()=>WindowsOfProcess(pid).Where(w=>w!=h && (!before.Contains(w) || MenuOf(h,w))).ToArray();
+        bool Ours(nint w)=>w==h || w!=0 && GetWindowThreadProcessId(w,out uint owner)!=0 && owner==pid && (Popups().Contains(w) || MenuOf(h,w));
+        internal static Action<string>? Trace; // Only a test listens.
 
         static readonly ControlType[] pressable=[ControlType.MenuItem,ControlType.Button,ControlType.SplitButton,ControlType.TabItem,ControlType.ListItem,ControlType.CheckBox,ControlType.RadioButton,ControlType.ComboBox,ControlType.Hyperlink];
         static readonly ControlType[] words=[ControlType.Text,ControlType.Group,ControlType.Custom];
@@ -159,6 +160,8 @@ public static partial class Desktop
                         var c=a.Cached;
                         if(c.BoundingRectangle.IsEmpty || c.BoundingRectangle.Width<2 || c.IsPassword)continue;
                         string id=a.GetCachedPropertyValue(AutomationElement.RuntimeIdProperty) is int[] ids?string.Join(".",ids):"";
+                        // Older programs give no number, so the place and name have to do.
+                        if(id=="")id=$"{window} {c.ControlType.Id} {c.Name} {c.BoundingRectangle}";
                         list.Add(new(a,KindOf(c.ControlType),Clean(c.Name??"",200),c.BoundingRectangle,c.IsEnabled,id,window));
                     }
             }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or ArgumentException or COMException){}
@@ -237,7 +240,14 @@ public static partial class Desktop
 
         internal MenuAnswer? Run()
         {
-            Focus(h);
+            Focus(h);Listen();
+            // A menu that is still open would hide the button of this one.
+            for(int i=0;i<4 && WindowsOfProcess(pid).Any(w=>MenuOf(h,w));i++)Escape();
+            try{return Go();}
+            catch(Exception e)when(e is InvalidOperationException or ElementNotAvailableException or COMException && e is not InputTakeoverException){Trace?.Invoke("menu error "+e.Message);Close();throw;}
+        }
+        MenuAnswer? Go()
+        {
             if(ask.Anywhere)return Search();
             first=Read(h,Kinds);
             known=first.Select(p=>p.Id).ToHashSet();
@@ -246,20 +256,44 @@ public static partial class Desktop
                 if(!RightClick(out string why)){return new(why);}
             }else{
                 root=Root(out string problem);
+                // A page builds its names a moment after the first look.
+                for(int i=0;root==null && page && ask.Sure && i<5;i++){
+                    if(ct.WaitHandle.WaitOne(250))ct.ThrowIfCancellationRequested();
+                    first=Read(h,Kinds);root=Root(out problem);
+                }
+                if(root==null && !page && ask.Sure && !ask.Tab)root=InRibbon();
+                known=first.Select(p=>p.Id).ToHashSet();
                 if(root==null)return problem!="" && ask.Sure?new(problem):null;
                 if(!root.Enabled)return new($"“{Shown(root)}” is turned off right now.");
-                if(LastingEffect(root.Name) && root.Kind is not ("MenuItem" or "TabItem" or "ComboBox") && Opens(root)==null)return null;
+                if(LastingEffect(root.Name) && !Regex.IsMatch(root.Name,@"(?i)^(?:my )?(?:account|profile|user|settings|security|privacy|billing|payments?|orders?|share)$") && root.Kind is not ("MenuItem" or "TabItem" or "ComboBox") && Opens(root)==null)return null;
                 Open(root,ask.Steps[1]);
                 step=1;
             }
             return Follow(step);
         }
+        // The button is on another tab of the ribbon. The tab that was open comes back when it isn't.
+        Part? InRibbon()
+        {
+            var tabs=first.Where(p=>p.Kind=="TabItem" && Regex.IsMatch(ParentName(p.Element),"(?i)ribbon")).ToArray();
+            var was=tabs.FirstOrDefault(p=>IsOn(p.Element,"RadioButton")==true);
+            if(was==null)return null;
+            foreach(var tab in tabs.Where(p=>p!=was).Append(was)){
+                Ready();
+                if(!tab.Element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var s) || !Calm(((SelectionItemPattern)s).Select))continue;
+                if(ct.WaitHandle.WaitOne(250))ct.ThrowIfCancellationRequested();
+                first=Read(h,Kinds);
+                if(tab!=was && Root(out _) is {} found)return found;
+            }
+            return null;
+        }
+        static string ParentName(AutomationElement a){try{return TreeWalker.ControlViewWalker.GetParent(a)?.Current.Name??"";}catch(Exception e)when(e is ElementNotAvailableException or COMException){return "";}}
         MenuAnswer Follow(int step)
         {
             string inside=ask.Point!=null?"menu":$"{Title()} menu";
             for(;;step++){
                 string said=ask.Steps[step];bool last=step==ask.Steps.Length-1;
                 var part=Find(said,last,out var seen,out bool several);
+                Trace?.Invoke($"menu step {step} “{said}”: {(part==null?"-":part.Kind+" “"+part.Name+"”")} · windows {string.Join(",",Popups().Select(w=>AutomationClass(w)))} · {string.Join(", ",seen.Take(40).Select(p=>p.Kind+" "+p.Name))}");
                 // Windows 11 keeps most entries of the right-click menu behind one more.
                 if(part==null && ask.Point!=null && !several && seen.FirstOrDefault(p=>MenuRequest.Label(p.Name)=="show more options") is {} longer){
                     Open(longer,said);part=Find(said,last,out seen,out several);
@@ -274,6 +308,11 @@ public static partial class Desktop
                 }
                 if(!part.Enabled){Close();return new($"“{Shown(part)}” is turned off right now.");}
                 if(!last){Open(part,ask.Steps[step+1]);continue;}
+                // "Find" can be inside "Find and edit".
+                if(MenuRequest.Fits(said,part.Name)<2 && Opens(part)!=null){
+                    Open(part,said);
+                    if(Find(said,true,out _,out _) is {Enabled:true} inner)part=inner;
+                }
                 if(ask.On is bool on){
                     bool? now=IsOn(part.Element,part.Kind);
                     if(now==on){Close();return new($"“{Shown(part)}” is already {(on?"on":"off")}.");}
@@ -401,7 +440,7 @@ public static partial class Desktop
         {
             var to=place??Middle(p);Ready();Listen();
             nint top=TopAt(to);
-            if(top!=h && !Popups().Contains(top))throw Error(Covering(h,to));
+            if(!Ours(top))throw Error(Covering(h,to));
             if(place==null && !Settled(()=>ReceivesNow(p.Element,to),ct))throw Error(Covering(h,to));
             if(!wire.Send(to,null,false))throw Error("Windows blocked that action.");
             hand=to;wire.Wait(30);Ready();
@@ -413,7 +452,9 @@ public static partial class Desktop
             Ready();
             string name=Shown(p);bool done=false;
             var a=p.Element;
-            if(p.Kind is "TabItem" or "ListItem" or "RadioButton" && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var s))done=Calm(((SelectionItemPattern)s).Select);
+            // A Qt program would not answer anybody until the window that this opens is closed again. A click has no such wait.
+            if(AutomationClass(h).Contains("QWindow",StringComparison.Ordinal)){Press(p,false);done=true;}
+            else if(p.Kind is "TabItem" or "ListItem" or "RadioButton" && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var s))done=Calm(((SelectionItemPattern)s).Select);
             else if(Opens(p)!=null && !a.TryGetCurrentPattern(InvokePattern.Pattern,out _)){Open(p,"");return Told($"Opened “{name}”.");}
             else if(a.TryGetCurrentPattern(InvokePattern.Pattern,out var i))done=Calm(((InvokePattern)i).Invoke);
             else if(a.TryGetCurrentPattern(TogglePattern.Pattern,out var t))done=Calm(((TogglePattern)t).Toggle);
@@ -481,7 +522,7 @@ public static partial class Desktop
                 }
                 var focus=AutomationElement.FocusedElement;
                 if(focus!=null && InWindow(h,focus) && focus.Current.IsPassword){why="That’s a password box. I leave those to you.";return false;}
-                if(focus!=null && InWindow(h,focus) && focus.Current.ControlType is var type && (type==ControlType.Edit || type==ControlType.Document)){
+                if(focus!=null && InWindow(h,focus) && focus.Current.ControlType is var type && (type==ControlType.Edit || type==ControlType.Document || type==ControlType.Custom || type==ControlType.Pane || type==ControlType.Text || type==ControlType.Window)){
                     // The menu key opens the menu where the cursor is and keeps the marked words.
                     Ready();RequireFocus(h);Send(Key(0x5D,1),Key(0x5D,3));
                     return true;
@@ -508,7 +549,14 @@ public static partial class Desktop
                 if(hits.Length==0)continue;
                 hits=hits.GroupBy(Kind).OrderBy(g=>g.Key).First().OrderBy(p=>p.Rect.Width*p.Rect.Height).ToArray();
                 if(hits.Skip(1).Any(p=>!p.Rect.Contains(hits[0].Rect))){why=$"I see more than one “{name}” here.";return false;}
-                Press(hits[0],true,Grab(hits[0]));return true;
+                var grab=Grab(hits[0]);
+                if(!Settled(()=>ReceivesNow(hits[0].Element,grab),ct)){why=$"“{Clean(hits[0].Name,60)}” is covered or out of view.";return false;}
+                Press(hits[0],true,grab);
+                // Beside its name, a row can answer with the menu of the whole folder.
+                if(hits[0].Element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var chosen) && hits[0].Kind is "ListItem" or "DataItem" or "TreeItem" && !Settled(()=>((SelectionItemPattern)chosen).Current.IsSelected,ct)){
+                    Close();why=$"I couldn’t get the menu of “{Clean(hits[0].Name,60)}”, so I chose nothing.";return false;
+                }
+                return true;
             }
             if(Regex.IsMatch(ask.Point!,@"(?i)^(?:drawing|canvas|picture|image|photo|video|slide|sheet|map|window)$")){
                 var big=all.Where(p=>p.Kind is "Image" or "Document" or "Custom" or "Pane").OrderByDescending(p=>p.Rect.Width*p.Rect.Height).FirstOrDefault();
@@ -516,8 +564,21 @@ public static partial class Desktop
             }
             opened=false;why=$"I can’t see “{ask.Point}” here.";return false;
         }
-        // A row is often much wider than its name.
-        static Point Grab(Part p)=>new((int)(p.Rect.Left+Math.Min(p.Rect.Width/2,p.Kind is "ListItem" or "DataItem" or "TreeItem" && p.Rect.Width>p.Rect.Height*4?70:p.Rect.Width/2)),(int)(p.Rect.Top+p.Rect.Height/2));
+        // A row is often much wider than its name, so aim at the first picture or word in it.
+        static Point Grab(Part p)
+        {
+            var r=p.Rect;
+            if(p.Kind is "ListItem" or "DataItem" or "TreeItem" && r.Width>r.Height*3)
+                try{
+                    var part=TreeWalker.ControlViewWalker.GetFirstChild(p.Element);
+                    for(int i=0;i<8 && part!=null;i++,part=TreeWalker.ControlViewWalker.GetNextSibling(part)){
+                        var c=part.Current;var b=c.BoundingRectangle;
+                        if(c.ControlType!=ControlType.Text && c.ControlType!=ControlType.Edit && c.ControlType!=ControlType.Image || c.IsOffscreen || b.IsEmpty || b.Width<4 || !r.Contains(b))continue;
+                        return new((int)(b.Left+Math.Min(b.Width/2,12)),(int)(b.Top+b.Height/2));
+                    }
+                }catch(Exception e)when(e is ElementNotAvailableException or COMException){}
+            return new((int)(r.Left+(p.Kind is "ListItem" or "DataItem" or "TreeItem" && r.Width>r.Height*4?Math.Min(r.Width/2,40):r.Width/2)),(int)(r.Top+r.Height/2));
+        }
 
         public void Dispose()
         {

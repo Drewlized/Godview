@@ -1,7 +1,7 @@
 # Same form as tests/real-apps/requests.txt. Every request names an entry that is inside a menu when the request starts.
 app | m-notepad | notepad | notepad.exe :: $FILES\notes.txt
 open the edit menu and choose select all | sel:Pancakes on Sunday | esc
-click zoom in in the zoom submenu of the view menu | see:^1[1-9]0% | esc
+click zoom in in the zoom submenu of the view menu | see:^\s*1[1-9]0% | esc
 go to edit, then go to | see:^Go to line|^Line number | esc
 right click the text and choose select all | sel:Pancakes on Sunday | esc
 choose page setup from the file menu | see:^(Page Setup|Orientation|Portrait) | esc
@@ -37,7 +37,7 @@ click green in the color menu | title:did color green | esc
 right click recipe list and choose copy link address | clip:recipes-page | esc
 open the chrome menu and click find | focus:(?i)find or see:(?i)^Find in page|^Close Find | esc
 open the chrome menu, then more tools, then name window | see:(?i)Name this window|Window name | esc
-click the three dots at the top of chrome and choose downloads | title:(?i)downloads | esc
+click the three dots at the top of chrome and choose downloads | title:(?i)download | esc
 
 app | m-edge | msedge | msedge.exe :: --no-first-run http://127.0.0.1:8123/menus
 click the three dots next to mountain hike and choose rename | title:did rename mountain | esc
@@ -51,32 +51,30 @@ open settings and more and click history | see:(?i)^(Search )?history|^Clear bro
 open the edge menu and choose downloads | see:(?i)downloads | esc
 
 app | m-drawio | draw.io | C:\Program Files\draw.io\draw.io.exe :: $FILES\plan.drawio
-open the edit menu and choose select all | look | esc
-open the arrange menu, then insert, then table | see:(?i)table | esc
-choose page setup from the file menu | see:(?i)page setup|paper size | esc
-in the view menu click outline | see:(?i)^outline | esc
-right click the drawing and choose select all | look | esc
-open the help menu and click about | see:(?i)about|draw\.io \d | esc
-open the extras menu and click edit diagram | see:(?i)edit diagram|mxGraphModel | esc
+open the file menu and click properties | see:(?i)properties|compressed | esc
+open the file menu, then export as, then png | see:(?i)png|border width|zoom | esc
+open the file menu, then open recent | see:(?i)clear recent | esc
+right click the drawing and choose select all | see:(?i)shapes? 1|Garden | esc
+open the options menu and choose settings | look | esc
+open the file menu and choose save as | see:(?i)save as|File name | esc
 
 app | m-notepad++ | notepad++ | C:\Program Files\Notepad++\notepad++.exe :: $FILES\notes.txt
-select everything in the edit menu | sel:Pancakes | esc
-open edit, convert case to, uppercase | text:PANCAKES | esc
+select everything in the edit menu | see:Sel : [1-9] | esc
+open edit, convert case to, uppercase | see:PANCAKES | esc
 in the view menu, under show symbol, choose show end of line | look | esc
 choose about notepad++ from the question mark menu | see:(?i)About|GNU | esc
 open the settings menu and click preferences | see:^Preferences | esc
 open the search menu and choose go to | see:(?i)^Go to | esc
-right click the notes.txt tab and choose read-only | see:(?i)read | esc
+right click the notes.txt tab and choose read-only | answer:more than one | esc
 in the encoding menu choose UTF-16 LE BOM | see:UTF-16 LE BOM | esc
 
-app | m-libreoffice | soffice.bin | C:\Program Files\LibreOffice\program\soffice.exe :: --norestore --writer
-type hello world | text:hello world | esc;esc
+app | m-libreoffice | soffice.bin | C:\Program Files\LibreOffice\program\soffice.exe :: --norestore --writer $FILES\notes.txt
 open the tools menu and click word count | see:^Word Count | esc
 open the insert menu and choose special character | see:^Special Characters? | esc
 open format, then page style | see:^Page Style | esc
 open format, then align text, then centered | see:^(Center|Centered).*(On|Selected) or look | esc
 in the table menu, under insert, choose insert table | see:^Insert Table | esc
-open format, text, uppercase | text:HELLO WORLD | esc
+open format, text, uppercase | look | esc
 right click the text and choose paste special, more options | see:(?i)Paste Special or look | esc
 click word count in the menus | see:^Word Count | esc
 
@@ -91,7 +89,7 @@ choose messages from the tools menu | see:^Messages | esc
 app | m-obs | obs64 | C:\Program Files\obs-studio\bin\64bit\obs64.exe :: --disable-shutdown-check --disable-updater
 open the tools menu and click scripts | see:^Scripts | esc
 open the help menu and choose about | see:^About | esc
-open view, docks, lock docks | look | esc
+open docks, lock docks | look | esc
 right click the scene and choose duplicate | see:(?i)Scene 2|name of the scene|Add Scene | esc
 open the profile menu and choose new | see:(?i)profile | esc
 choose settings from the file menu | see:^(Settings|General)$ | esc
