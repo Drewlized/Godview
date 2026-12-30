@@ -195,11 +195,9 @@ internal sealed class Brain : IDisposable
     // The large model is a choice of its own, never something Balanced loads by itself.
     internal string Available(string wanted,Func<string,bool> present)=>
         Profile=="Balanced" && wanted=="27B" && !present("27B") && present("4B")?"4B":wanted;
-    // It fills most of a 16 GB graphics card. Off until its memory use is proven safe.
-    internal static bool LargeInBalanced=>false;
     internal string SelectSize(string request,bool route,bool image,bool multi){
         if(Profile!="Balanced")return Model;
-        if(route || !LargeInBalanced)return "4B";
+        if(route || !LocalModelSetup.LargeInBalanced)return "4B";
         if(multi && image)return "27B";
         request=UserWords(request,image);
         bool detailed=request.Length>420 || System.Text.RegularExpressions.Regex.IsMatch(request,
