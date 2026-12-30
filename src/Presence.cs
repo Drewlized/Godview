@@ -93,7 +93,8 @@ public static partial class Desktop
     {
         var sample=new LastInput{Size=(uint)Marshal.SizeOf<LastInput>()};
         if(!GetLastInputInfo(ref sample)||!GetCursorPos(out var pt))throw new InputTakeoverException("I couldn’t check for a takeover. I stopped.");
-        return new(sample.Time,pt,GetForegroundWindow());
+        var (at,x,y)=Typing.Cover(sample.Time,pt.X,pt.Y);
+        return new(at,new(x,y),GetForegroundWindow());
     }
     // Target selection already checked availability. Re-read the identity after
     // dispatcher handoff without repeating the full process access checks.
