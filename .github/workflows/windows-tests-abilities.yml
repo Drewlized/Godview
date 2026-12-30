@@ -1,0 +1,34 @@
+name: Abilities on real windows
+on:
+  push:
+    branches: ["windows-tests/abilities"]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-abilities
+  cancel-in-progress: true
+jobs:
+  displays:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: ./tests/many-displays/Build.ps1 -Out many
+        shell: pwsh
+      # As an ordinary user, because the app rightly refuses to control administrator windows.
+      - run: |
+          $bad = 0
+          foreach ($percent in 100, 125, 150, 175) {
+            "=== $percent%"
+            ./many/DrewOrbit.exe --arrange $percent
+            if ($LASTEXITCODE) { "Windows did not take $percent%"; continue }
+            pwsh -NoProfile -File ./tests/windows-trial/AsUser.ps1 tests/many-displays/Run.ps1 -Minutes 4
+            if ($LASTEXITCODE) { $bad++ }
+          }
+          exit $bad
+        shell: pwsh
