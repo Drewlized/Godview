@@ -818,6 +818,8 @@ public partial class Popup : Window
             if(!conversationOnly && !discussingName && request!=1)HistoryBegin(traceId,originalRequest);
             State(2,"Thinking");
             BeginTurnRecord(q,target);recalling=!check && !conversationOnly && !discussingName && request!=1;
+            // A part of a longer sentence already shows which one it is.
+            if(!check && !fieldMode && !mine)_=SlowLineFor(current,q,traceId);
             var toolbar=!check && !discussingName && !conversationOnly && request!=1 && Navigate.IsChecked==true
                 ?Desktop.ToolbarIntent(q):null;
             if(picked!=null){
@@ -1327,7 +1329,7 @@ public partial class Popup : Window
             }
             else if(read && Speak.IsChecked==true && pendingTurns.Count==0 && speakerPending==0 && heard=="")
             {
-                try{await ReadAloud(answer,token);}
+                try{await ReadAloud(answer,token,StillToSay(answer));}
                 catch(Exception) when(!token.IsCancellationRequested){Question.Text="Playback unavailable · check audio settings";return;}
             }
         }
