@@ -26,7 +26,9 @@ internal sealed record DirectRequest(FileJob[] Files)
     {
         // "Sort by date and then select the first three". Every part has to be clear, or none is taken.
         foreach(var parts in Splits(cmd)){
-            if(parts.Select(p=>ExplorerRequest.Read(p,front,now)).ToArray() is {} files && files.All(f=>f!=null))return new DirectRequest(files!){Parts=parts}.Doubted(cmd);
+            // After "make a folder in Downloads" the next parts are about files too, whatever is in front.
+            bool made=false;
+            if(parts.Select(p=>{var job=ExplorerRequest.Read(p,made?FrontApp.Explorer:front,now);made|=job is {Verb:FileVerb.Create,Sure:true};return job;}).ToArray() is {} files && files.All(f=>f!=null))return new DirectRequest(files!){Parts=parts}.Doubted(cmd);
         }
         return null;
     }
