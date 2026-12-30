@@ -17,6 +17,29 @@ internal static class LayerRule{
     internal static bool Allow(Facts f)=>f.OrdinaryLink && !f.DialogOpen && f.WordsShown &&
         (f.SameAddress || f.PlainLayer && !f.Followed && (!NeedsSpots(f.PageShare) || f.SpotsOnLayer==SpotCount));
 
+    // An empty box without a name is usually left out of what the browser describes. It then answers
+    // with whatever contains the box, most often the page itself, so the box can't be looked at. What
+    // happens at other places on the page tells the two cases apart.
+    /// <param name="Blocked">Other buttons and links that also answer with that container.</param>
+    /// <param name="Reached">Other buttons and links that can be reached as usual.</param>
+    /// <param name="Beside">Those of them in the same part of the page as the link.</param>
+    /// <param name="Other">Places where something else answered.</param>
+    /// <param name="OpenInside">Something in the covered part can be reached, so it lies above the layer.</param>
+    /// <param name="Neighbours">What comes right before and right after the link in the page can both be reached.</param>
+    internal readonly record struct Around(int Blocked,int Reached,int Beside,int Other,double BlockedShare,bool OpenInside,bool Neighbours);
+    // Over the whole page: nothing may stand out above the layer. A pop-up always leaves something to reach.
+    internal static bool WholePage(Around a)=>a.Reached==0 && a.Other==0;
+    // Over one link or card. A page-wide layer also covers what stands before or after the link. Or most of
+    // the same list is reachable, only a small part is covered, and nothing sits on top of that part.
+    internal static bool OneCard(Around a)=>a.Neighbours ||
+        a.Reached>=3 && a.Beside>=2 && a.Blocked<=4 && a.BlockedShare<=.25 && !a.OpenInside;
+    // The first and last ones are where pop-ups are added. The nearest ones show how far the layer goes.
+    internal static int[] Sample(IReadOnlyList<Rectangle> items,Point p){
+        long Far(int i){long x=items[i].Left+items[i].Width/2-p.X,y=items[i].Top+items[i].Height/2-p.Y;return x*x+y*y;}
+        var all=Enumerable.Range(0,items.Count).ToArray();
+        return all.TakeLast(6).Concat(all.Take(2)).Concat(all.OrderBy(Far).Take(6)).Concat(all.Where(i=>i%Math.Max(1,items.Count/4)==0).Take(4)).Distinct().ToArray();
+    }
+
     // A link that opens another page and does nothing else.
     internal static bool OrdinaryAddress(string url,string page){
         if(!Uri.TryCreate(url,UriKind.Absolute,out var to) || !Uri.TryCreate(page,UriKind.Absolute,out var from) ||
@@ -40,7 +63,10 @@ internal static class LayerRule{
             if(i<0)continue;
             left.RemoveAt(i);found++;
         }
-        return found*4>=wanted.Length*3;
+        // Video links often add the channel, length and date, which stand somewhere else. What is
+        // shown must then be almost only words of this link.
+        int shown=Split(seen).Count(w=>w.Length>2);
+        return found*4>=wanted.Length*3 || found>=3 && found*5>=wanted.Length*2 && found*10>=shown*9;
     }
     // One misread, missing or extra letter.
     static bool OneApart(string a,string b){
