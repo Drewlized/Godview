@@ -51,12 +51,19 @@ Check(cadence.Rate(15999)==null,"new session needs a full window");
 
 var timings=new PanelTimings();
 Check(timings.P95()==null,"no capture duration yet");
-for(int i=0;i<100;i++)timings.Record(i);
+foreach(int delay in new[]{374,375,400,450,451,-1}){
+    bool accepted=timings.TryPublish(1000,1000+delay,999);
+    Check(accepted==(delay==374),"publish age "+delay+" ms");
+}
+Check(!timings.TryPublish(1000,1001,1000) && !timings.TryPublish(999,1001,1000),"duplicate and older captures rejected");
+Check(timings.Published==1 && timings.Skipped==7 && timings.P95()==374,"expired frames excluded from delivery statistics");
+timings.Reset();
+for(int i=0;i<100;i++)timings.TryPublish(1000+i,1000+2*i,999+i);
 Check(timings.P95()==96,"capture p95 uses only the latest 60 sets");
 timings.SkipBusy();timings.SkipExpired();timings.Fail();
 Check(timings.Busy==1 && timings.Expired==1 && timings.Failures==1,"separate capture loss reasons");
 timings.Reset();
-Check(timings.P95()==null && timings.Busy==0 && timings.Expired==0 && timings.Failures==0,"capture timing reset");
+Check(timings.Published==0 && timings.Skipped==0 && timings.P95()==null && timings.Busy==0 && timings.Expired==0 && timings.Failures==0,"capture timing reset");
 var image=new Size(320,180);
 Check(DisplayPatch.Crop(new(-2.5f,170.4f,13.7f,20),image,new(4,176))==new Rectangle(0,170,12,10),"outward rounding and clipping");
 Check(DisplayPatch.Crop(new(310,20,5,10),image,new(306,25)).IsEmpty,"center outside crop");
