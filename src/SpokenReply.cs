@@ -114,7 +114,7 @@ public partial class Popup{
         State(3,"Speaking");FollowWords(text);
         echo=text;echoEnd=Now+1300;
         var reply=StartReply(text,true);bool done=false;
-        try{await voice.SpeakAsync(text,v=>{if(!token.IsCancellationRequested)Orb.Input=SmallOrb.Input=v;},token,told:reply);done=true;}
-        finally{reply.Over(done,Now);if(echo==text)echoEnd=Now+1200;}
+        try{done=await SayAloud(text,v=>{if(!token.IsCancellationRequested)Orb.Input=SmallOrb.Input=v;},token,told:reply);}
+        finally{reply.Over(done,Now);if(echo==text)echoEnd=Quiet?0:Now+1200;}
     }
 }
