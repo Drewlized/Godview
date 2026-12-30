@@ -100,7 +100,7 @@ public partial class Popup
         var intent=request==1 || visual || (Live && VisualMemory.AskAboutPoint(q) && !Intent.IsDiscussion(q)) || Desktop.DisplayQuestion(q)?new Intent("see"):
             !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved??await RouteSpoken(q,target,token);
         token.ThrowIfCancellationRequested();
-        Flow(traceId,"intent "+intent.Kind+" / "+brain.ActiveModel);
+        Flow(traceId,"intent "+intent.Kind+" / "+brain.ActiveModel);understood=intent;
         if(await SecondLook(q,intent,token,traceId) is {} objection)return objection;
         // Automatic control never shows a review, so ask in words. The same words
         // said as a search then run straight away. Real details still stop below.

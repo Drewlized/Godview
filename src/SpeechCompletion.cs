@@ -96,6 +96,9 @@ public partial class Popup{
     bool replacementExpected,micMuted;
     partial void DropWindowsQuestion();
     partial void SettleEarly(string? finished);
+    /// <summary>True when the last two minutes say what these words are about. See Conversation.</summary>
+    partial void Remembered(string words,ref bool known);
+    static bool NewScreen(string words,string prior){const string screen=@"(?i)\b(?:screen|monitor|display)\b";return Regex.IsMatch(words,screen) && !Regex.IsMatch(prior,screen);}
     partial void DropLateWindowsAnswer(long spokenAt);
     partial void AnswerWindowsTurn(string words,ref string prior);
     // Stop everything pending, but remember what a bare target would replace.
@@ -119,6 +122,10 @@ public partial class Popup{
         bool answering=false;Answering(ref answering);
         var turn=SpokenRepair.Resolve(answering?words:PlainSpeech.Restart(words,PlainName),prior,active,replacementExpected);
         replacementExpected=false;
+        // "No, the second monitor" is clear when it is known what was just opened.
+        // After "open Notepad" it is about the window. "Open the second monitor" is never meant.
+        bool known=false;Remembered(words,ref known);
+        if(known && !active && (turn.Kind==SpokenRepair.Kind.Unclear || turn.Kind==SpokenRepair.Kind.Replace && NewScreen(words,prior)))turn=new(SpokenRepair.Kind.Same,words);
         switch(turn.Kind){
             // A retraction without a replacement must never become a new request.
             case SpokenRepair.Kind.Withdrawn:
@@ -145,9 +152,9 @@ public partial class Popup{
             words=turn.Text;
             Flow(id,turn.Kind==SpokenRepair.Kind.Replace?"earlier request replaced":"self-repair applied");
         }
-        // What was said around the request goes. A second and third request wait for the first.
+        // What was said around the request goes. "Bring it back" keeps its words when it is known what "it" is. A second and third request wait for the first.
         string[] next=[];
-        if(!answering && PlainSpeech.Read(words,PlainName) is {Length:>0} plain){words=plain[0];next=plain[1..];Flow(id,"request found in the sentence");}
+        if(!answering && !known && PlainSpeech.Read(words,PlainName) is {Length:>0} plain){words=plain[0];next=plain[1..];Flow(id,"request found in the sentence");}
         priorSpeech=next.Length>0?next[^1]:words;priorAt=Now;
         TakeBackOpened(words,turn.Kind==SpokenRepair.Kind.Replace);
         NoteOpening(next.Length>0?"":words);

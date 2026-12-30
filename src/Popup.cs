@@ -558,7 +558,7 @@ public partial class Popup : Window
         void TraceStep(string step)=>Flow(traceId,step);
         void RecordStop(Exception error){var cause=StopReasons.Of(error);TraceStep(StopReasons.Line(cause,Desktop.Program(cause,target),DateTime.Now));}
         TraceStep(fromMic?"speech dispatched":"request");
-        bool spoken=text==null;
+        bool spoken=text==null,recalling=false;
         var speechTurn=new SpeechTurn(this,token);
 
         try
@@ -591,6 +591,14 @@ public partial class Popup : Window
             // Any words close the question about the best guess, so a later "yes" can't mean it.
             var picked=check || conversationOnly || discussingName || request!=0?null:TakePick(q,windowsAsked.Click);
             if(picked==null)pick=null;
+            // Half a sentence, "it" or "again" becomes the whole request first. Everything below sees only that.
+            var follow=picked!=null || check || conversationOnly || discussingName || request==1?null:await FollowTurn(q,target,windowsAsked,token);
+            token.ThrowIfCancellationRequested();
+            if(follow?.Reply is string recalled){
+                predictions.Reset();TraceStep("from the conversation");
+                Thread(q,recalled);if(Live)Caption(recalled);return;
+            }
+            if(follow!=null){TraceStep("follow-up");q=originalRequest=follow.Request;}
             if(discussingName)predictions.Reset();
             if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && WatchTurn(q) is string watchReply){
                 predictions.Reset();TraceStep("screen watch");
@@ -644,6 +652,7 @@ public partial class Popup : Window
             bool read=true;
             if(!conversationOnly && !discussingName && request!=1)HistoryBegin(traceId,originalRequest);
             State(2,"Thinking");
+            BeginTurnRecord(q,target);recalling=!check && !conversationOnly && !discussingName && request!=1;
             var toolbar=!check && !discussingName && !conversationOnly && request!=1 && Navigate.IsChecked==true
                 ?Desktop.ToolbarIntent(q):null;
             if(picked!=null){
@@ -651,8 +660,12 @@ public partial class Popup : Window
                 answer=await picked(token,traceId);
             }
             else if(!check && !conversationOnly && !discussingName && request!=1 && Navigate.IsChecked==true &&
-               Desktop.ContinueOnTab(q) is {} steps && Desktop.Browser(target)){
+               follow?.Windows==null && Desktop.ContinueOnTab(q) is {} steps && Desktop.Browser(target)){
                 answer=await FollowInTab(steps,target,token,traceId);
+            }
+            else if(follow?.Windows is {} aimed){
+                answer=await FollowWindows(q,aimed,token);
+                recentPage=priorPage;restoredLinks=contextLinks;
             }
             else if(!check && !conversationOnly && !discussingName && request!=1 && Navigate.IsChecked==true &&
                 (!recover || recentMinimized?.Fresh(Environment.TickCount64)==true) && Desktop.WindowGoal(q) is {} windowGoal){
@@ -1084,6 +1097,7 @@ public partial class Popup : Window
             token.ThrowIfCancellationRequested();
             if(answer.StartsWith("Stopped · ",StringComparison.Ordinal) && request==0 && !conversationOnly)answer=Suggest(q,target,answer)??answer;
             TraceStep("response");Thread(q,answer);HistoryEnded(traceId);
+            if(recalling){recalling=false;RememberTurn(q,follow,windowsAsked,target,answer);}
             if(!onlySuggested && Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate)recent=q[..Math.Min(q.Length,300)]+" → "+answer[..Math.Min(260,answer.Length)];
             Attach(0);
             if(speechTurn.Active)
@@ -1120,6 +1134,7 @@ public partial class Popup : Window
         finally
         {
             HistoryEnded(traceId);
+            if(recalling)conversation.Lost(Now); // It stopped part way.
             if(session==current)
             {
                 TraceStep("end");await FinishWithSpeech(current);

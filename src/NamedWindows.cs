@@ -9,7 +9,7 @@ namespace DrewOrbit;
 /// <summary>Move, minimize, maximize, restore, show or close an open app by its name, even when another app is in front.</summary>
 public static partial class Desktop
 {
-    internal sealed record NamedWindow(string Kind,string App,string? Display=null);
+    internal sealed record NamedWindow(string Kind,string App,string? Display=null,nint Window=0);
     internal static NamedWindow? NamedWindowGoal(string q)
     {
         if(q.Length>120 || Intent.IsDiscussion(q) || q.IndexOfAny(['"','“','”'])>=0)return null;
@@ -36,6 +36,7 @@ public static partial class Desktop
     // Null when the words do not name an app at all, so other routes can try.
     internal static (FoundWindow? Window,string? Missing)? FindNamed(NamedWindow request)
     {
+        if(Exactly(request) is {} exact)return (exact,null);
         var hits=new List<(nint H,uint Pid,string Type,bool Browser)>();
         // EnumWindows lists the front window first.
         foreach(var h in Windows())
@@ -129,6 +130,11 @@ public partial class Popup
             return "Opened a new tab.";
         }
         if(WindowsControl.OnlyAsks(q) || Desktop.NamedWindowGoal(q) is not {} request)return null;
+        return await NamedWindowStep(q,request,target,token,click);
+    }
+    // Target is the window in front, which has its own close route. 0 when the request already says which window it means.
+    async Task<string?> NamedWindowStep(string q,Desktop.NamedWindow request,IntPtr target,CancellationToken token,bool click=false)
+    {
         var found=await Task.Run(()=>Desktop.FindNamed(request),token).WaitAsync(TimeSpan.FromSeconds(4),token);
         if(found is not {} result)return null;
         if(result.Window is not {} window)return result.Missing;
@@ -136,7 +142,7 @@ public partial class Popup
         if(request.Kind=="close" && window.Handle==target && Desktop.CloseGoal(Actions.CommandText(q).ToLowerInvariant())!=null)return null;
         string question=request.Kind=="close"?Desktop.CloseQuestion(window.Name,window.Count,window.Browser):"";
         if(Navigate.IsChecked!=true)
-            await Review(q,question!=""?question:char.ToUpperInvariant(request.Kind[0])+request.Kind[1..]+" "+window.Name+"?","Continue",token);
+            await Review(q,question!=""?question:char.ToUpperInvariant(request.Kind[0])+request.Kind[1..]+" "+window.Name+(request.Display==null?"":" to "+Conversation.Place(request.Display))+"?","Continue",token);
         else if(question!=""){
             Ask(new(null,0,null,false,new(request,window,question)),45);
             return question;
@@ -148,7 +154,7 @@ public partial class Popup
     async Task<string> RunNamedWindow(NamedAsk ask,CancellationToken token)
     {
         await TaskCheckpoint(token);
-        State(2,"Adjusting window");
+        State(2,"Adjusting window");Notice(ask.Window.Handle);
         var result=await Task.Run(()=>Desktop.ApplyNamed(ask.Request,ask.Window,token,RequireReadyToDispatch),token);
         if(result.Last!=null)recentMinimized=result.Last;
         return result.Reply;
