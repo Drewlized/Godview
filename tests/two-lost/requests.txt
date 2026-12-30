@@ -1,0 +1,65 @@
+app | libreoffice | soffice.bin | %ProgramFiles%\LibreOffice\program\swriter.exe :: --norestore
+open libreoffice writer | front:soffice.bin | none
+type Dear neighbor, the party is on Friday | text:Dear neighbor or answer:^Typed
+make this bold | see:(?i)^Bold.*On
+save this as party letter | file:(?i)party letter or title:(?i)party letter or see:(?i)File name | esc
+export it as a PDF | answer:export window is open | esc
+export it as a PDF | answer:export window is open | esc
+export it as a PDF | answer:export window is open | esc
+export it as a PDF | answer:export window is open | esc
+export it as a PDF | answer:export window is open | esc
+export it as a PDF | answer:export window is open | esc
+export it as a PDF | answer:export window is open | esc
+export it as a PDF | answer:export window is open | esc
+export it as a PDF | answer:export window is open | esc
+export it as a PDF | answer:export window is open | esc
+export it as a PDF | answer:export window is open | esc
+export it as a PDF | answer:export window is open | esc
+make this bold | answer:pressed the button | esc
+make this bold | answer:pressed the button | esc
+make this bold | answer:pressed the button | esc
+make this bold | answer:pressed the button | esc
+
+app | obs | obs64 | %ProgramFiles%\obs-studio\bin\64bit\obs64.exe :: --disable-updater --multi
+open OBS | front:obs64 | none;shut soffice.bin
+click settings | see:(?i)^(Output|Stream|Hotkeys|Video) | esc
+turn on studio mode | look | esc
+open the tools menu | answer:^Clicked | esc
+click scripts | title:(?i)Scripts | none
+cancel | look | esc
+turn on studio mode | look | esc
+open the tools menu | answer:^Clicked | esc
+click scripts | title:(?i)Scripts | none
+cancel | look | esc
+turn on studio mode | look | esc
+open the tools menu | answer:^Clicked | esc
+click scripts | title:(?i)Scripts | none
+cancel | look | esc
+turn on studio mode | look | esc
+open the tools menu | answer:^Clicked | esc
+click scripts | title:(?i)Scripts | none
+cancel | look | esc
+turn on studio mode | look | esc
+open the tools menu | answer:^Clicked | esc
+click scripts | title:(?i)Scripts | none
+cancel | look | esc
+turn on studio mode | look | esc
+open the tools menu | answer:^Clicked | esc
+click scripts | title:(?i)Scripts | none
+cancel | look | esc
+turn on studio mode | look | esc
+open the tools menu | answer:^Clicked | esc
+click scripts | title:(?i)Scripts | none
+cancel | look | esc
+turn on studio mode | look | esc
+open the tools menu | answer:^Clicked | esc
+click scripts | title:(?i)Scripts | none
+cancel | look | esc
+turn on studio mode | look | esc
+open the tools menu | answer:^Clicked | esc
+click scripts | title:(?i)Scripts | none
+cancel | look | esc
+turn on studio mode | look | esc
+open the tools menu | answer:^Clicked | esc
+click scripts | title:(?i)Scripts | none
+cancel | look | esc

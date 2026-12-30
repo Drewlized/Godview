@@ -1,0 +1,36 @@
+name: two-lost
+on:
+  push:
+    branches: [windows-tests/two-lost]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-two-lost
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [libreoffice, obs]
+        busy: ['0','1']
+        before: ['0','1']
+        exclude:
+          - {app: obs, before: '1'}
+          - {app: libreoffice, before: '1', busy: '0'}
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      REAL_MODEL: none
+      REAL_DIAG: '1'
+      REAL_LIST: tests/two-lost/requests.txt
+      REAL_BUSY: ${{ matrix.busy }}
+      REAL_BEFORE: ${{ matrix.before }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: pwsh -NoProfile -File tests/real-apps/RealTrial.ps1 -DisposableSession -Apps '${{ matrix.app }}'

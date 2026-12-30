@@ -39,13 +39,21 @@ Set-ItemProperty $fox OverrideFirstRunPage '';Set-ItemProperty $fox OverridePost
 $lo="$env:APPDATA/LibreOffice/4/user";$null=New-Item -ItemType Directory -Force $lo
 Set-Content "$lo/registrymodifications.xcu" '<?xml version="1.0" encoding="UTF-8"?><oor:items xmlns:oor="http://openoffice.org/2001/registry"><item oor:path="/org.openoffice.Office.Common/Misc"><prop oor:name="FirstRun" oor:op="fuse"><value>false</value></prop></item><item oor:path="/org.openoffice.Office.Common/Misc"><prop oor:name="ShowTipOfTheDay" oor:op="fuse"><value>false</value></prop></item><item oor:path="/org.openoffice.Setup/Product"><prop oor:name="ooSetupLastVersion" oor:op="fuse"><value>26.8</value></prop></item></oor:items>'
 $out=(New-Item -ItemType Directory -Force "$root/artifacts/real-apps").FullName
-$env:REAL_FILES=$files;$env:REAL_APPS=$Apps;$env:REAL_REQUESTS="$PSScriptRoot/requests.txt"
+$env:REAL_FILES=$files;$env:REAL_APPS=$Apps;$env:REAL_REQUESTS=$env:REAL_LIST ? "$root/$env:REAL_LIST" : "$PSScriptRoot/requests.txt"
 # Everything on a hosted computer runs as administrator, which GODVIEW refuses. Only that check is
 # switched off, in this throwaway copy.
 $work="$env:RUNNER_TEMP/real-build";Copy-Item "$root/src" $work -Recurse;Copy-Item "$PSScriptRoot/RealTrial.cs" $work
 $desktop=Get-Content -Raw "$work/Desktop.cs";$same='static bool StandardUser(uint pid)'
 if(($desktop -split [regex]::Escape($same)).Count -ne 2){throw 'The administrator check has moved.'}
 $desktop.Replace($same,"static bool StandardUser(uint pid)=>true;`n    static bool RealStandardUser(uint pid)")|Set-Content -NoNewline "$work/Desktop.cs"
+if($env:REAL_DIAG -eq "1"){
+  # Extra lines in the record, only in this throwaway copy.
+  Copy-Item "$root/tests/two-lost/Lost.cs" $work
+  foreach($r in @("Desktop.cs","throw Error(Covering(hwnd,point))","throw Error(Trial(hwnd,item,point)+Covering(hwnd,point))",2),@("Desktop.cs","Covering(hwnd,p):","Trial(hwnd,item,p)+Covering(hwnd,p):",1),@("ControlExposure.cs",":Covering(h,point)",":Trial(h,item,point)+Covering(h,point)",1)){
+    $t=Get-Content -Raw "$work/$($r[0])";if(($t -split [regex]::Escape($r[1])).Count -ne $r[3]+1){throw "Moved: $($r[1])"}
+    $t.Replace($r[1],$r[2])|Set-Content -NoNewline "$work/$($r[0])"}
+  if($env:REAL_BEFORE -eq "1"){$t=Get-Content -Raw "$work/ProgramWork.cs";$t.Replace("found.Length==0 && view.Cut","false")|Set-Content -NoNewline "$work/ProgramWork.cs"}
+}
 dotnet publish "$work/DrewOrbit.csproj" -c Release -r win-x64 --self-contained false -p:StartupObject=DrewOrbit.RealTrial -o "$work/app" | Select-String 'error|DrewOrbit ->'
 if($LASTEXITCODE){throw 'Build failed'}
 $page=Start-Process pwsh -ArgumentList '-NoProfile','-File',"$PSScriptRoot/page.ps1" -PassThru -WindowStyle Hidden
