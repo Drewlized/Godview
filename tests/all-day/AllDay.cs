@@ -115,6 +115,8 @@ public partial class Popup{
     static readonly string[] who=["foxes","owls","rivers","trains","painters","bridges","bakers","sailors","mountains","violins","gardeners","robots","beavers","candles"],
         what=["winter","music","the sea","long walks","fresh bread","old maps","quiet mornings","warm rain","tall trees","slow boats","clear nights","good stories"];
     string DayQuestion(bool detail=false)=>$"why do {who[dayRandom.Next(who.Length)]} like {string.Join(" and ",what.OrderBy(_=>dayRandom.Next()).Take(2))}{(detail?" explain in detail":"")}";
+    // Not the last words again. Godview takes the same sentence twice in a row for an echo.
+    string DayOther(params string[] all){var other=all.Where(x=>x!=dayAsked).ToArray();return other[dayRandom.Next(other.Length)];}
     bool DayAnswered()=>Answer.Text.StartsWith("Here is") || Answer.Text.StartsWith("Sentence 1 ");
 
     // An empty kind is done but not counted.
@@ -182,7 +184,7 @@ public partial class Popup{
         }
         if(!workPart)yield break;
         yield return ("read the window",8,()=>{previous=Day.WindowHandle;return DayTyped("read the window","what do you see",DayAnswered);});
-        yield return ("read while live",3,()=>{previous=Day.WindowHandle;return DaySpoken("read while live","what do you see",DayAnswered);});
+        yield return ("read while live",3,()=>{previous=Day.WindowHandle;return DaySpoken("read while live",DayOther("what do you see","what can you see"),DayAnswered);});
         yield return ("click a control",8,()=>{
             previous=Day.WindowHandle;int before=Volatile.Read(ref Day.Clicks);
             return DayTyped("click a control","click the "+new[]{"blue","green","orange"}[dayRandom.Next(3)]+" button",()=>Volatile.Read(ref Day.Clicks)!=before);
@@ -241,7 +243,7 @@ public partial class Popup{
     }
     Task DayActs(string kind,bool spoken){
         int before=Volatile.Read(ref Day.Acts);
-        string text=dayRandom.Next(2)==0?"open "+new[]{"calculator","notepad"}[dayRandom.Next(2)]:"set the volume to "+(20+dayRandom.Next(8)*5)+" percent";
+        string text=DayOther(["open calculator","open notepad",..Enumerable.Range(4,8).Select(i=>$"set the volume to {i*5} percent")]);
         bool Acted()=>Volatile.Read(ref Day.Acts)!=before;
         return spoken?DaySpoken(kind,text,Acted):DayTyped(kind,text,Acted);
     }
