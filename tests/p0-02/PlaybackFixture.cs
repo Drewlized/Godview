@@ -24,6 +24,12 @@ class PlaybackFixture
             internal void Add(ReadOnlySpan<short> pcm){}
         }
     }
+    // How far a reply was heard has its own test, spoken-reply.
+    public class SpokenReply
+    {
+        internal void Format(int second){} internal void Part(string text){} internal void PartDone(){}
+        internal void Added(int bytes){} internal long Total()=>0; internal void Played(long bytes){}
+    }
     Action? beforeAppend;
     Action<byte[],int>? late;
     string backend="";
