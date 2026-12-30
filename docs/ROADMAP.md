@@ -9,7 +9,7 @@ Check this page before work. Update the evidence record after verification and r
 - [ ] **P0-01 · Trace silent failures** — Open
 - [ ] **P0-02 · Microphone and English recognition** — Open
 - [ ] **P0-03 · Noise, echo and speaker filtering** — Open
-- [ ] **P0-04 · Turn boundaries and concurrent tasks** — Open
+- [ ] **P0-04 · Turn boundaries and concurrent tasks** — In progress · [Evidence](../docs/verification/visual-context-and-timing.md)
 - [ ] **P0-05 · Conversational intent** — Open
 - [ ] **P0-06 · Screen freshness and coverage** — Open
 - [ ] **P0-07 · Accurate targeting** — Open
@@ -21,10 +21,10 @@ Check this page before work. Update the evidence record after verification and r
 - [ ] **P0-13 · Independent pointer** — Open
 - [ ] **P0-14 · Takeover and recovery** — Open
 - [ ] **P0-15 · Windows actions** — Open
-- [ ] **P0-16 · Load and response time** — Open
+- [ ] **P0-16 · Load and response time** — In progress · [Evidence](../docs/verification/visual-context-and-timing.md)
 - [ ] **P0-17 · Permissions and task continuation** — Open
 - [ ] **P0-18 · Voice and appearance settings** — Open
-- [ ] **P0-20 · General visual understanding** — Open
+- [ ] **P0-20 · General visual understanding** — In progress · [Evidence](../docs/verification/visual-context-and-timing.md)
 
 ## P1
 

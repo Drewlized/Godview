@@ -21,6 +21,7 @@
 *.zip
 *.bundle
 *.json
+!docs/roadmap-evidence.json
 *.key
 *.pfx
 *.dpapi
