@@ -208,6 +208,7 @@ public static class Actions
 
     private static void Open(string path)
     {
+        if (Intent.OpenSite?.Invoke(path, "") == true) return;
         using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
     }
 

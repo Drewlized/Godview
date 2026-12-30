@@ -61,6 +61,7 @@ internal static class Abilities
         new("set a timer for five minutes",Place.Anywhere,Waits,"timers?|alarms?|countdown|stopwatch","set|start|make|wake|put|give|run|create|add"),
         new("take a screenshot",Place.Anywhere,q=>Desktop.WantsShot(Plain(q)),"screenshots?|snapshots?|screen|display","take|grab|capture|snap|record|snip|photograph"),
         new("remind me in ten minutes to stretch",Place.Anywhere,Waits,"reminders?|me|calendar","remind|set|nudge|ping|create|make|add|schedule"),
+        new("what do you remember?",Place.Anywhere,q=>PersonalMemory.Parse(q)!=null,"memory|facts?|rules?|preferences?|habits?","remember|memori[sz]e|learn|know|keep|forget|show"),
         new("open Notepad",Place.Anywhere,Command,"apps?|programs?|applications?|software","open|launch|start|boot|fire"),
         new("minimize this window",Place.Anywhere,q=>Desktop.WindowGoal(q)!=null,"windows?|apps?|programs?","minimi[sz]e|hide|shrink|tuck",Auto:true),
         new("search the web for chocolate cake",Place.Anywhere,Command,"web|internet|online|google","search|look|research|browse"),

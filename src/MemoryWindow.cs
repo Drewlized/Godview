@@ -15,8 +15,12 @@ sealed class MemoryWindow : Window
     System.Collections.Generic.IReadOnlyList<MemoryItem> displayed = Array.Empty<MemoryItem>();
     readonly ListBox list = new();
     readonly TextBox input = new();
-    readonly ComboBox purpose = new() { ItemsSource = ReplyMemory.Choices, SelectedIndex = 0, Height = 30, Margin = new Thickness(0,8,0,0) };
-    bool ForChat => purpose.SelectedIndex > 0;
+    readonly ComboBox purpose = new() { ItemsSource = Purposes, SelectedIndex = 0, Height = 30, Margin = new Thickness(0,8,0,0) };
+    static readonly string[] Purposes = [.. ReplyMemory.Choices, "Fact Godview can use", "Rule Godview follows"];
+    bool ForChat => purpose.SelectedIndex > 0 && purpose.SelectedIndex < ReplyMemory.Choices.Length;
+    string Kind => (purpose.SelectedIndex - ReplyMemory.Choices.Length) switch { 0 => PersonalMemory.Fact, 1 => PersonalMemory.Rule, _ => "" };
+    // The same limits as for spoken requests.
+    string Checked() => PersonalMemory.Problem(Entry, Kind) is string why ? throw new ArgumentException(why) : Entry;
     string Entry => ForChat ? ReplyMemory.Choices[purpose.SelectedIndex] : input.Text;
     void ResetEditor()
     {
@@ -31,7 +35,7 @@ sealed class MemoryWindow : Window
     public MemoryWindow(string path)
     {
         store = new MemoryStore(path, true);
-        Title = "Local memory"; Width = 660; Height = 560; MinWidth = 540; MinHeight = 450;
+        Title = "Memory and rules"; Width = 660; Height = 560; MinWidth = 540; MinHeight = 450;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var grid = new Grid { Margin = new Thickness(16) };
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -39,21 +43,22 @@ sealed class MemoryWindow : Window
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var info = new TextBlock { Text = "Private notes stay on this PC. Choose a preference below to use it in local chat. Conflicting preferences are skipped. Delete an entry to stop using it.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,0,0,8) };
+        var info = new TextBlock { Text = "Everything here stays on this PC, encrypted for your Windows account. Facts and rules help Godview understand you. They never approve an action. Preferences are used in local chat, and conflicting ones are skipped. Private notes are only kept here.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,0,0,8) };
         grid.Children.Add(info);
         Grid.SetRow(list, 1); grid.Children.Add(list);
         input.AcceptsReturn = true; input.TextWrapping = TextWrapping.Wrap; input.MaxLength = 500; input.Height = 80; input.Margin = new Thickness(0,8,0,8);
         var editor = new StackPanel();
         Grid.SetRow(editor, 2);
         grid.Children.Add(editor);
-        System.Windows.Automation.AutomationProperties.SetName(purpose,"Private note or local chat preference");
+        System.Windows.Automation.AutomationProperties.SetName(purpose,"Fact, rule, preference or private note");
         editor.Children.Add(purpose);
         editor.Children.Add(input);
         purpose.SelectionChanged += (_, _) => input.Visibility = ForChat ? Visibility.Collapsed : Visibility.Visible;
         list.SelectionChanged += (_, _) => {
             if (list.SelectedItem is ListBoxItem item && item.Tag is MemoryItem value)
             {
-                purpose.SelectedIndex = value.LocalReply ? Math.Max(0, Array.IndexOf(ReplyMemory.Choices,value.Text)) : 0;
+                purpose.SelectedIndex = value.LocalReply ? Math.Max(0, Array.IndexOf(ReplyMemory.Choices,value.Text)) :
+                    value.Kind == PersonalMemory.Fact ? ReplyMemory.Choices.Length : value.Kind == PersonalMemory.Rule ? ReplyMemory.Choices.Length + 1 : 0;
                 input.Text = ForChat ? "" : value.Text;
             }
         };
@@ -67,12 +72,12 @@ sealed class MemoryWindow : Window
         reload.Click += (_, _) => Reload();
         AddButton(buttons, "New", () => { ResetEditor(); status.Text = ""; });
         AddButton(buttons, "Save new", () => Run(() => {
-            store.Add(Entry,ForChat);
+            store.Add(Checked(),ForChat,Kind);
             Reload("Entry saved.", true);
         }));
         AddButton(buttons, "Update selected", () => Run(() => {
             var item = Selected();
-            if (!store.Replace(item.Id, Entry, ForChat, item)) throw new InvalidOperationException("This entry changed or was deleted. Reload entries before updating it.");
+            if (!store.Replace(item.Id, Checked(), ForChat, item, Kind)) throw new InvalidOperationException("This entry changed or was deleted. Reload entries before updating it.");
             Reload("Entry updated.");
         }));
         AddButton(buttons, "Delete selected", () => Run(DeleteSelected));
@@ -135,7 +140,7 @@ sealed class MemoryWindow : Window
         displayed = values;
         foreach (var value in values)
         {
-            var label = new TextBlock { Text = (value.LocalReply && Array.IndexOf(ReplyMemory.Choices,value.Text)>0 ? "Local chat   ·   " : "Private   ·   ") + value.Text, TextWrapping = TextWrapping.Wrap };
+            var label = new TextBlock { Text = (value.LocalReply && Array.IndexOf(ReplyMemory.Choices,value.Text)>0 ? "Local chat   ·   " : value.Kind == PersonalMemory.Fact ? "Fact   ·   " : value.Kind == PersonalMemory.Rule ? "Rule   ·   " : "Private   ·   ") + value.Text, TextWrapping = TextWrapping.Wrap };
             list.Items.Add(new ListBoxItem { Content = label, Tag = value, ToolTip = "User-saved " + value.UpdatedAt.LocalDateTime.ToString("g") });
         }
         status.Text = values.Count == 1 ? "1 saved entry" : values.Count + " saved entries";
@@ -143,13 +148,13 @@ sealed class MemoryWindow : Window
     void DeleteSelected()
     {
         var item = Selected();
-        if (MessageBox.Show(this, "Delete the selected entry?", "Local memory", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(this, "Delete the selected entry?", "Memory and rules", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         if (!store.Delete(item.Id, item)) throw new InvalidOperationException("This entry changed or was deleted. Reload entries before deleting it.");
         Reload("Entry deleted.", true);
     }
     void ClearAll()
     {
-        if (MessageBox.Show(this, "Clear all saved entries? Filesystem copies may remain.", "Local memory", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(this, "Clear all saved entries? Filesystem copies may remain.", "Memory and rules", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         store.Clear(displayed);
         Reload("All entries cleared.", true);
     }
