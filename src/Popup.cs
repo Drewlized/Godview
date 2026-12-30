@@ -196,9 +196,10 @@ public partial class Popup : Window
         Closed+=(_,_)=>ModelDownloads.Installed-=OnInstalled;
         RefreshSpeechStatus();
         SetMini(true);
-        SetupDock();
+        SetupDock();if(!check && !fieldMode)SetupPanel();
         if(!trayStartup)Opacity=1;
-        if(speechSetupNeeded&&!trayStartup)Caption("Select ! to set up voice. Typing is available.");
+        if(shortcutNotice!=null&&!trayStartup)Caption(shortcutNotice);
+        else if(speechSetupNeeded&&!trayStartup)Caption("Select ! to set up voice. Typing is available.");
         if(trayStartup){
             hidden=DateTime.UtcNow;
             Hide();
@@ -223,6 +224,7 @@ public partial class Popup : Window
         if(message==0x312 && !modal)
         {
             handled=true;
+            if(PanelOpen && panel!.WaitsForKeys){panel.StopKeys();return IntPtr.Zero;} // The keys it already has.
             if(Live || w==2 || (session!=null && mode is 2 or 4)) Cancel(this,new());
             else if(mode==1) voice.Finish();
             else Reveal(true);
@@ -645,6 +647,10 @@ public partial class Popup : Window
                     return;
                 }
                 NewReplyTurn();
+            }
+            if(!check && !fieldMode && !conversationOnly && request!=1 && PanelTurn(text!,q) is string panelReply){
+                predictions.Reset();TraceStep("settings panel");
+                Thread(q,panelReply);if(Live)Caption(panelReply);return;
             }
             if(!check && !fieldMode && !conversationOnly && request!=1 && TextEdit.On){
                 // Only right after a change of GODVIEW's own. Otherwise "what changed?" is about something else.

@@ -25,6 +25,7 @@
     <Compile Include="*.cs" />
     <Content Include="catalog.tsv;symbols.dat;mdi-license.txt;apache-2.txt" CopyToOutputDirectory="PreserveNewest"/>
     <Page Include="Popup.xaml"/>
+    <Page Include="SettingsPanel.xaml"/>
     <EmbeddedResource Include="free-models.txt" LogicalName="free-models.txt"/>
     <EmbeddedResource Include="settings.tsv" LogicalName="settings.tsv"/>
     <EmbeddedResource Include="windows-problems.json" LogicalName="windows-problems.json"/>
