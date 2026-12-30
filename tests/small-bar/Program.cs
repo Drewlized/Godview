@@ -78,6 +78,10 @@ Check(pill.Descendants().Count(e=>(string?)e.Attribute("Click")=="TogglePanel" &
 Check(!Regex.IsMatch(code["SettingsPanelTurn.cs"],@"modal\s*=|ShowDialog|IsEnabled\s*=") && !code["SettingsPanel.xaml.cs"].Contains("ShowDialog"),"voice and typing keep working while the small panel is open");
 Check(code["Live.cs"].Contains("if(action==\"--settings\")ShowPanel();"),"Settings from the taskbar opens the small panel");
 Check((int)double.Parse((string)Named("SmallCard").Attribute("Width")!)<424,"the card fits the window");
+var turn=code["ReplyTurn.cs"];
+Check(!turn.Contains("FloatAllowed=>mini") && !code["FollowCaption.cs"].Contains("CaptionsAllowed=>mini"),"answers float beside the open window too");
+Check(Body(code["FollowCaption.cs"],"void ShowWords(").Contains("if(!mini)return;"),"the open window gets no second line of heard words");
+Check(Body(popup,"void SetMini(bool").Contains("MakeWay();") && !Body(popup,"void SetMini(bool").Contains("EndReply"),"opening the window ends an answer only when it covers it");
 Console.WriteLine($"PASS {passed} small bar checks");
 static string Here([CallerFilePath] string path="")=>path;
 namespace DrewOrbit{static class LabelSurface{internal static double ScaleAt(System.Drawing.Rectangle area)=>1;}}

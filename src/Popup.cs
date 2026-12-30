@@ -273,12 +273,13 @@ public partial class Popup : Window
     {
         if(mini==on)return;
         ShowBox(false);
-        mini=on;if(!on){floatingWords?.Hide();EndReply();}
+        mini=on;if(!on)floatingWords?.Hide();
         PlaceReview(on);
         Height=on?SmallHeight:552;if(on)VisualOptions();
         if(!check && !fieldMode)PollDock();
+        MakeWay();
         if(on){PanelRoot.Background=null;PanelRoot.BorderBrush=null;PanelRoot.BorderThickness=new(0);}
-        else{PanelRoot.Background=Brush("#080D15");PanelRoot.BorderThickness=new(1.4);SetLook();}
+        else{PanelRoot.Background=Brush("#000000");PanelRoot.BorderThickness=new(1.4);SetLook();}
         BottomRow.Height=new(on?0:134);
         Header.Visibility=MainPane.Visibility=Controls.Visibility=VisibleIf(!on);
         Pill.Visibility=VisibleIf(on);
@@ -377,8 +378,8 @@ public partial class Popup : Window
     }
     static void Mark(Button b,bool selected)
     {
-        b.Background=selected?Brush("#17364B"):Brush("#00000000");
-        b.Foreground=Brush(selected?"#83F6FF":"#A4B8CD");
+        b.Background=selected?Brush("#1B2123"):Brush("#00000000");
+        b.Foreground=Brush(selected?"#83F6FF":"#A4ADB1");
     }
     void Cancel(object? s,RoutedEventArgs e){string? far=PartsStopped();StopSession();ShowBox(false);ClearCard();Home();if(far!=null)Caption(far);}
     void StopSession()

@@ -11,7 +11,7 @@ using Vortice.DXGI;
 using Vortice.Mathematics;
 namespace DrewOrbit;
 
-sealed class Gpu : IDisposable {
+sealed partial class Gpu : IDisposable {
     [DllImport("d3dcompiler_47.dll",CharSet=CharSet.Ansi)]
     static extern int D3DCompile(byte[] code,nuint len,string? source,IntPtr macros,IntPtr includes,string entry,string target,uint flags,uint fx,out IntPtr blob,out IntPtr errors);
     static unsafe byte[] ReadBlob(IntPtr b) {
@@ -24,17 +24,18 @@ sealed class Gpu : IDisposable {
             return output;
         }finally{Marshal.Release(b);}
     }
-    static readonly Dictionary<string,byte[]> programs=new();
-    static byte[] Shader(string name,string target){
-        if(programs.TryGetValue(name,out var program))return program;
-        using var s=typeof(Gpu).Assembly.GetManifestResourceStream("Field.hlsl")!;
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string,Lazy<byte[]>> programs=new();
+    static byte[] Shader(string name,string target,string file="Field.hlsl")=>
+        programs.GetOrAdd(file+" "+name,_=>new(()=>Compile(name,target,file))).Value;
+    static byte[] Compile(string name,string target,string file){
+        using var s=typeof(Gpu).Assembly.GetManifestResourceStream(file)!;
         using var reader=new StreamReader(s);
         var source=Encoding.ASCII.GetBytes(reader.ReadToEnd());
         int result=D3DCompile(source,(nuint)source.Length,null,0,0,name,target,32768,0,out var data,out var errors);
         var message=Encoding.ASCII.GetString(ReadBlob(errors));
         var output=ReadBlob(data);
         if(result<0)throw new Exception(message);
-        return programs[name]=output;
+        return output;
     }
     readonly Stack<IDisposable> all=new();
     T Keep<T>(T item) where T:IDisposable {all.Push(item);return item;}
@@ -55,7 +56,7 @@ sealed class Gpu : IDisposable {
             w=(uint)width;h=(uint)height;ss=(uint)(soft?1:(w<=370?4:2));
             device=Keep(D3D11.D3D11CreateDevice(soft?DriverType.Warp:DriverType.Hardware,DeviceCreationFlags.BgraSupport,new[]{FeatureLevel.Level_11_0}));
             ctx=Keep(device.ImmediateContext);
-            constants=Keep(device.CreateBuffer(64,BindFlags.ConstantBuffer));
+            constants=Keep(device.CreateBuffer(80,BindFlags.ConstantBuffer));
             strands=Keep(device.CreateVertexShader(Shader("strands","vs_5_0")));
             plane=Keep(device.CreateVertexShader(Shader("plane","vs_5_0")));
             shine=Keep(device.CreatePixelShader(Shader("shine","ps_5_0")));
@@ -75,7 +76,11 @@ sealed class Gpu : IDisposable {
     }
     public unsafe void Render(WriteableBitmap target,Span<float> values){
         values[8]=w;values[9]=h;values[11]=ss==4?2:ss==2?1:0;
-        fixed(float* p=values)ctx.UpdateSubresource(constants,0,null,(IntPtr)p,0,0);
+        // The last four are for the newer orbs. Older callers leave them out.
+        Span<float> all=stackalloc float[20];all.Clear();values.CopyTo(all);
+        fixed(float* p=all)ctx.UpdateSubresource(constants,0,null,(IntPtr)p,0,0);
+        int design=(int)(values[6]/16);
+        if(OrbLooks.Own(design)){DrawOwn(design);Copy(target);return;}
         ctx.OMSetRenderTargets(sceneTarget,null);ctx.OMSetBlendState(add);
         ctx.ClearRenderTargetView(sceneTarget,new Color4(0,0,0,0));
         ctx.RSSetViewport(0,0,w*ss,h*ss);
@@ -86,6 +91,9 @@ sealed class Gpu : IDisposable {
         ctx.RSSetViewport(0,0,w,h);
         ctx.VSSetShader(plane);ctx.PSSetShader(composite);ctx.Draw(3,0);
         ctx.PSSetShaderResource(0,null!);
+        Copy(target);
+    }
+    void Copy(WriteableBitmap target){
         ctx.CopyResource(staging,output);
         var mapped=ctx.Map(staging,0,MapMode.Read,Vortice.Direct3D11.MapFlags.None);
         try{

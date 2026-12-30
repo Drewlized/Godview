@@ -8,20 +8,16 @@ namespace DrewOrbit;
 /// <summary>Changes the settings from words, through the same rows as the settings panel. Null means "not mine, carry on".</summary>
 public partial class Popup
 {
-    /// <summary>A question about a setting. Only: it needs the click, a spoken "yes" isn't enough.</summary>
-    internal sealed record OwnQuestion(string Text,string Button,bool Only,Func<string> Run);
     const string AudioTrouble="The audio settings could not be changed. Open Speakers and calibration to see why.";
     const string WhatICanChange="Everything on my settings, in your own words. For example:\n“Talk quieter” or “use another voice”\n“Make the answers bigger”\n“Show me the next orb”\n“Turn on editing text”\n“Put it back” undoes the last change. “Open your settings” shows them all.";
     // The newest change, and the request it was made in.
     (int Turn,long At,Func<Task<string>> Back)? lastSetting;
     int ownTurns;
 
-    /// <summary>The orbs that Godview has now. A new set of orbs replaces this line.</summary>
-    void SetupLooks(){
-        LookChoices.Orb??=new("Orb","orbs?(?: design| style)?",()=>new[]{OriginalStyle,HaloStyle,KnotStyle,GyroStyle,Shape4,Shape5,Shape6,Shape7,Shape8,Shape9,Shape10,Shape11}
-                .Select((b,i)=>new LookPick(i.ToString(),(string)b.Content,"",()=>new OrbitField{Width=132,Height=74,Design=i,Theme=theme,Halo=false,Still=true,Tile=true})).ToArray(),
-            ()=>design.ToString(),v=>{design=int.Parse(v);SetLook();Keep();}){Move=(o,on)=>{if(o is OrbitField orb){orb.Showcase=on;orb.Still=!on;}}};
-    }
+    /// <summary>The orbs come from their own table.</summary>
+    void SetupLooks()=>LookChoices.Orb??=new("Orb","orbs?(?: design| style)?",
+        ()=>OrbLooks.All.Select(o=>new LookPick(o.Id,o.Name,o.Sentence,()=>OrbLooks.Picture(o.Design),o.Words,o.Accent,o.Accent2)).ToArray(),
+        ()=>design.ToString(),v=>{design=int.Parse(v);SetLook();Keep();}){Move=OrbLooks.Move};
 
     // "Put it back" is about the settings only right after a change there, or when it names them.
     // It comes before the floating answer, which moves itself back with the same words.
@@ -34,11 +30,11 @@ public partial class Popup
     async Task<string?> OwnTurn(string q,WindowsOpen asked){
         string cmd=Actions.CommandText(q);
         if(asked.Own is {} own){
-            if(WindowsControl.Unclear(cmd)){AskOwn(own);return own.Text;}
-            bool? yes=StopRequest.Enough(cmd)?false:HeardRequest.Agrees(cmd,askedAbout)?true:WindowsControl.YesNo(cmd);
-            if(yes==true && (own.Only || asked.Click)){AskOwn(own);return "That needs a click. Press “"+own.Button+"” on the card.";}
+            var reply=own.Read(cmd,askedAbout,asked.Click);
+            if(reply==OwnQuestion.Reply.Again){AskOwn(own);return own.Text;}
+            if(reply==OwnQuestion.Reply.Click){AskOwn(own);return "That needs a click. Press “"+own.Button+"” on the card.";}
             ClearCard();
-            if(yes is bool answer)return answer?own.Run():"Okay. Nothing was changed.";
+            if(reply!=OwnQuestion.Reply.Other)return reply==OwnQuestion.Reply.Yes?own.Run():"Okay. Nothing was changed.";
         }
         if(Intent.IsDiscussion(q))return null;
         var said=ChangeByVoice.Read(q);
