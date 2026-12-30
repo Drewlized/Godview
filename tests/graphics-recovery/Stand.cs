@@ -17,6 +17,22 @@ static class GraphicsGuard{
     internal static string AskAgain=>Notice+" Please ask again.";
     internal static void EngineLost()=>Pause.Report(GraphicsSign.EngineLost);
 }
+static class CardWatch{
+    internal static readonly CardRoom Room=new(GraphicsGuard.Clock);
+    internal static int Placings,Closings;
+    internal static bool Aside=>Room.Aside;
+    internal const string Notice="Another program needs the graphics card.";
+    internal static event Action<CardNeed>? Changed;
+    internal static int? Before=16000;
+    internal static int? Free(string card)=>Before;
+    internal static void Placed(string card,long bytes,int? free){Placings++;Room.Placed(bytes,free);}
+    internal static void Closed()=>Closings++;
+    internal static void Leave()=>Room.Leave();
+    internal static void Look(int? free){
+        var need=Room.Look(free);bool back=Room.Return(free);
+        if(need!=CardNeed.None || back)Changed?.Invoke(need);
+    }
+}
 static class AdapterBudget{
     internal static int? Free=16000;
     internal static int? HeadroomMiB(string _)=>Free;
@@ -85,6 +101,8 @@ static class Engine{
             if(path.EndsWith("completions")){
                 if(How()=="die")Environment.Exit(134);
                 if(How()=="hang"){open.Add(c);continue;}
+                if(How()=="slow")Thread.Sleep(900);
+                if(How()=="stall"){c.GetStream().Write(Encoding.UTF8.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\ndata: {\"choices\":[{\"delta\":{\"content\":\"Hello there, this is long.\"}}]}\n\n"));open.Add(c);continue;}
                 if(How()=="refuse"){status=400;}
                 if(How()=="compute error"){status=500;reply="{\"error\":{\"code\":500,\"message\":\"Compute error.\"}}";}
                 else if(How()=="late compute error")reply="data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}\n\ndata: {\"error\":{\"message\":\"Compute error.\"}}\n\n";
