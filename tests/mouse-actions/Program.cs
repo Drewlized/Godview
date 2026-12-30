@@ -65,6 +65,9 @@ foreach (var (name, act) in kinds) {
     Check(Try(() => new HeldButton(m, new Hand(from), false, from, 1000, default)) != null && !m.IsDown, "A refused press leaves nothing held");
     m = new Fake(home) { At = from }; using var c = new CancellationTokenSource(); using (var b = new HeldButton(m, new Hand(from), false, from, 9000, c.Token)) { Task.Run(c.Cancel).Wait(); Check(!m.IsDown, "Stop from another thread lets go at once, not at the next step"); }
 }
+{
+    var m = new Fake(home) { At = from }; using (var b = new HeldButton(m, new Hand(from), false, from, 9000, default)) { m.Locked = true; b.Abort(); Check(m.IsDown, "While the PC is locked, Windows takes no release"); m.Locked = false; for (int i = 0; i < 100 && m.IsDown; i++) Thread.Sleep(10); Check(!m.IsDown, "It is let go as soon as the PC is unlocked"); }
+}
 // 5. Drawing.
 {
     var line = Enumerable.Range(0, 60).Select(i => new Point(300 + i * 5, 300 + (int)(40 * Math.Sin(i / 5d)))).ToArray();
@@ -114,7 +117,7 @@ return failed == 0 ? 0 : 1;
 sealed class Fake(Point home) : IMouseWire
 {
     readonly object gate = new();
-    internal Point At = home; internal bool IsDown, Right, Key, Person, RefuseMoves, RefusePress, RealTime; internal nint Window = 1;
+    internal Point At = home; internal bool IsDown, Right, Key, Person, RefuseMoves, RefusePress, RealTime, Locked; internal nint Window = 1;
     internal int Presses, Releases, Sends, Calls, StuckReleases; internal long Clock; internal Point? PressedAt, ReleasedAt;
     internal List<Point> Trail = []; readonly List<Point> releases = []; internal Action<int>? Before;
     void Tick() { int n; lock (gate) n = ++Calls; Before?.Invoke(n); }
@@ -127,6 +130,7 @@ sealed class Fake(Point home) : IMouseWire
         Tick();
         lock (gate) {
             Sends++;
+            if (Locked) return false;
             if (RefuseMoves && press == null) return false;
             if (press == true && RefusePress) return false;
             if (to is { } p) { At = p; if (IsDown) Trail.Add(p); }

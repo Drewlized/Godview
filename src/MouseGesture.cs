@@ -42,6 +42,7 @@ internal sealed class HeldButton:IDisposable
     readonly CancellationTokenRegistration stop;
     readonly Timer watchdog;
     readonly EventHandler closing;
+    readonly UnhandledExceptionEventHandler crashing;
     readonly Hand hand;
     bool held;
 
@@ -50,8 +51,10 @@ internal sealed class HeldButton:IDisposable
     internal HeldButton(IMouseWire wire,Hand hand,bool right,Point? safe,int longestMs,CancellationToken token){
         this.wire=wire;this.hand=hand;this.right=right;this.safe=safe;
         closing=(_,_)=>Abort();
+        crashing=(_,_)=>Abort();
         watchdog=new(_=>Abort(),null,Timeout.Infinite,Timeout.Infinite);
         AppDomain.CurrentDomain.ProcessExit+=closing;
+        AppDomain.CurrentDomain.UnhandledException+=crashing;
         try{
             lock(gate){
                 token.ThrowIfCancellationRequested();
@@ -107,12 +110,17 @@ internal sealed class HeldButton:IDisposable
                 wire.Wait(5);
             }
         }
+        // A locked PC or an administrator question takes no input. Let go as soon as Windows allows it again.
+        _=Task.Run(()=>{
+            for(int i=0;i<600 && wire.Down(right);i++){wire.Send(null,false,right);wire.Wait(100);}
+        });
     }
     public void Dispose(){
         Abort();
         watchdog.Dispose();
         stop.Dispose();
         AppDomain.CurrentDomain.ProcessExit-=closing;
+        AppDomain.CurrentDomain.UnhandledException-=crashing;
     }
 }
 
