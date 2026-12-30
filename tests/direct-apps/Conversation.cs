@@ -176,6 +176,17 @@ static class Conversation
             Letter(false);p.Refuse=true;await p.Say("Replace every cat with dog.");check(p.Buttons.Count==1 && doc.Text==first,"automatic actions off: the button comes first");
             Letter();word.Absent="Word isn’t installed on this PC.";await p.Say("Replace every cat with dog.");check(p.Said==word.Absent,"says when Word isn't there: "+p.Said);
             Desktop.App="winword";check(Popup.Text("add a paragraph at the end saying we start in ten minutes") && !Popup.Text("save the document in ten minutes"),"also in Word");
+            // "Bold and bigger" in one sentence, and back again.
+            Letter();await p.Say("Make the heading Budget bold and bigger.");check(doc.Body[0] is {Bold:true,Size:14},"bold and bigger: "+p.Said);await p.Say("Undo that.");check(doc.Body[0] is {Bold:false,Size:11},"and back: "+p.Said);
+            // "With these three points", and then the points.
+            FakePowerPoint show=null!;
+            void Deck(){Fresh(true,"powerpnt");show=new();show.Decks.Add(new());show.Put("Welcome","Hello");show.D.Current=show.S(1).Id;p.Use(_=>new SlideJobs(show,7));}
+            foreach(string points in new[]{"Open a shop, hire two people and sell.","The points are cats, dogs and birds"}){
+                Deck();await p.Say("Add a slide with these three points.");check(p.Asking && show.D.Slides.Count==1,"asks for the points: "+p.Said);await p.Say(points);
+                check(show.D.Slides.Count==2 && show.S(2).Pieces[1].Text.Split('\r').Length==3,"the answer is the list: "+p.Said);await p.Say("Undo that.");check(show.D.Slides.Count==1,"undo takes the slide away: "+p.Said);
+            }
+            Deck();await p.Say("Add a slide with these three points.");await p.Say("Never mind.");check(show.D.Slides.Count==1,"never mind adds nothing: "+p.Said);
+            Deck();await p.Say("Add a slide with these three points.");await p.Say("Go to slide 1.");check(show.D.Slides.Count==1,"another request is no point: "+p.Said);
         }finally{Office.On=false;DirectTurns.Finished-=reports.Add;if(root!="" && Directory.Exists(root))Directory.Delete(root,true);}
     }
 }
