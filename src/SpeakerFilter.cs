@@ -37,6 +37,8 @@ internal static class SpeakerFilter
         var p=profile;if(p==null)return true;
         try{return Score(p,Extract(samples))>=.52f;}catch{return false;}
     }
+    // Unlike Allow, this is false when no voice was trained.
+    internal static bool Matches(float[] samples)=>profile is {Length:>0} && Allow(samples);
     public static float[] Train(float[] data){
         if(data.Count(x=>Math.Abs(x)>.01f)<7000)throw new InvalidDataException("Too quiet. Speak for the full ten seconds.");
         int mid=data.Length/2;
