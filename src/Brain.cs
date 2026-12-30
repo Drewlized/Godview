@@ -122,6 +122,8 @@ internal sealed class Brain : IDisposable
     internal Func<bool>? Listening;
     /// <summary>One line for the person: the model made room for another program.</summary>
     internal event Action? SteppedAside;
+    /// <summary>After every answer of the local model, for "why was that slow?".</summary>
+    internal Action<ModelStep>? Stepped;
     // Counts the engines that were closed to move the model, not because of a fault.
     int moves;
     int moving;
@@ -671,7 +673,9 @@ internal sealed class Brain : IDisposable
         if(send && (picture!=null || planner!=null || localFrame) && !OnlineVision)
             throw new IOException("Use a local model or enable vision and desktop context for this provider.");
         int requestGeneration=0;
+        var loading=new Stopwatch();
         if(!send){
+            loading.Start();
             await Replace(token);
             Task ready;
             lock(lifecycle){
@@ -719,6 +723,7 @@ internal sealed class Brain : IDisposable
                 CloudNotice=started || e is IncompleteReplyException?"Interrupted":"Unavailable";throw;
             }
         }
+        loading.Stop();
         HttpClient http;
         Process? measured;
         bool onCard;
@@ -750,6 +755,7 @@ internal sealed class Brain : IDisposable
             long? cpuMs=cpuBefore is TimeSpan beforeCpu && cpuAfter is TimeSpan afterCpu?Math.Max(0,(long)(afterCpu-beforeCpu).TotalMilliseconds):null;
             var sample=new BrainInferenceTiming(wanted,payloadBuildMs,timing.TimeToFirstContentMs,timing.StreamMs,timing.TotalMs,timing.ContentChunks,timing.OutputCharacters,timing.Outcome,cpuMs,workingSetBefore,workingSetAfter,timing.Decode);
             Volatile.Write(ref latestInference,sample);
+            Stepped?.Invoke(new(loading.Elapsed.TotalMilliseconds,timing.TimeToFirstContentMs??timing.TotalMs,timing.TotalMs,!onCard,cpuMs));
             if(sample.Outcome=="complete")completedRequests.GetOrAdd(wanted,_=>new BrainTimingWindow()).Add(sample.TotalMs);
         },timeout:Patience??(onCard?wanted=="27B"?TimeSpan.FromSeconds(180):null:SlowPatience),requestContext:()=>RequestContext(requestGeneration,measured),partial:planner==null || screen!=null);
         }catch(OperationCanceledException e)when(!token.IsCancellationRequested && CurrentRequest()){
