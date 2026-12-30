@@ -334,6 +334,15 @@ public static partial class Desktop
         var dest=new Uri(chosen.Url);
         bool anchored=point.HasValue && chosen.Box.Contains(point.Value.X,point.Value.Y) && request.Index==0 && request.Title=="";
         var p=anchored?point!.Value:ActionPoint(a);
+        // The very same link, pushed a little by the page. Validate still checks its new place.
+        bool Followed(){
+            if(anchored || request.Point || request.Copies)return false;
+            CheckPage();
+            var box=a.Current.BoundingRectangle;
+            if(!SmallMove(chosen.Box,box) || a.Current.Name!=chosen.Title || Val(a)!=chosen.Url)return false;
+            chosen=chosen with{Box=box};p=ActionPoint(a);
+            return true;
+        }
         void Validate(){
             CheckPage();
             if(anchored || request.Point)anchor!.CheckClick(h);
@@ -429,7 +438,10 @@ public static partial class Desktop
         if(request.Copies){checkpoint?.Invoke();Validate();if(replyTo!=null)CheckChoices(PageCandidates(page,ct));}
         if(request.Operation=="label")return string.IsNullOrWhiteSpace(name)?new("The link has no readable label."):new("Copied the link text.",name);
         if(request.Operation=="address")return new("Copied the link address.",chosen.Url);
-        AnnounceIndependent(p,ct,independent?()=>GuardLinkInput(start,bounds,true,false):null);
+        Action? resting=independent?()=>GuardLinkInput(start,bounds,true,false):null;
+        if(Followed())Validate();
+        AnnounceIndependent(p,ct,resting);
+        if(Followed()){Validate();AnnounceIndependent(p,ct,resting);}
         activationPixels=DispatchPixels();
         VerifySelection();
         checkpoint?.Invoke();

@@ -452,8 +452,9 @@ public static partial class Desktop
             }
             if(action!="click" || string.IsNullOrEmpty(value))return false;
             var item=ResolveItem(h,value,0,0);
-            if(item==null || !Unchanged(item))return false;
             bool pointed=AtPointer(goal);
+            if(item!=null && !pointed)item=Follow(view,item)??item;
+            if(item==null || !Unchanged(item))return false;
             if(pointed && PointedTarget(h).Value!=value)return false;
             bool bounded=view.Named==item && view.NamedGoal==goal;
             if(item.Caption.Length>0 && LastingEffect(Named(item)))return false; // The app's own name still counts.
@@ -799,6 +800,32 @@ public static partial class Desktop
         }
         token.ThrowIfCancellationRequested();
         return unchanged(selected);
+    }
+    // An ad or a new message can push a control a little. Same size, nearby.
+    internal static bool Nudged(double x,double y,double width,double height)=>
+        (x!=0 || y!=0 || width!=0 || height!=0) && Math.Abs(x)<=300 && Math.Abs(y)<=300 && Math.Abs(width)<=1 && Math.Abs(height)<=1;
+    static bool SmallMove(System.Windows.Rect from,System.Windows.Rect to)=>!from.IsEmpty && !to.IsEmpty &&
+        Nudged(to.Left-from.Left,to.Top-from.Top,to.Width-from.Width,to.Height-from.Height);
+    // Only before anything is sent, and only the very same control. Everything else about
+    // it must match, and the caller still checks the new place before the click. A choice
+    // made by position, nearby words or the pointer is never followed.
+    static Item? Follow(View view,Item item){
+        if(view.PointedAt!=null || view.Reference!=null || view.RankedPeers.Length>0 || view.TwinItems.Length>0 ||
+           item.Kind is "Image" or "Document" || item.Cell || item.Caption.Length>0)return null;
+        try{
+            var rect=item.Element.Current.BoundingRectangle;
+            if(!SmallMove(item.Rect,rect) || !view.Bounds.Contains((int)(rect.Left+rect.Width/2),(int)(rect.Top+rect.Height/2)))return null;
+            // A recycled row can keep its name and lead somewhere else.
+            bool bound=view.BoundLink is {} link && ReferenceEquals(link.Link,item);
+            if(item.Kind=="Hyperlink" && (!bound || Val(item.Element)!=view.BoundLink!.Value.Url))return null;
+            int at=view.Items.FindIndex(i=>ReferenceEquals(i,item));
+            var moved=item with{Rect=rect};
+            if(at<0 || !Unchanged(moved))return null;
+            view.Items[at]=moved;
+            if(ReferenceEquals(view.Named,item))view.Named=moved;
+            if(bound)view.BoundLink=(moved,view.BoundLink!.Value.Url);
+            return moved;
+        }catch(ElementNotAvailableException){return null;}
     }
     static bool Unchanged(Item item)
     {
@@ -1157,6 +1184,7 @@ public static partial class Desktop
             if(item!=null)
             {
                 var a=item.Element;
+                item=Follow(view,item)??item;
                 if(!ReferenceStable(view,item) || !Unchanged(item))throw Error("That control or its nearby label changed. Inspect again.");
                 // Bind the action owner before any pointer announcement or focus change.
                 var owner=item.Kind=="Image"?TreeWalker.ControlViewWalker.GetParent(a):null;
@@ -1198,6 +1226,8 @@ public static partial class Desktop
                     }
                     Validate();
                     AnnounceIndependent(p,token);
+                    // It may have moved while the pointer was on its way. One new look, then no more.
+                    if(Follow(view,item) is {} moved){item=moved;p=ActionPoint(a);Validate();AnnounceIndependent(p,token);}
                     void CommitCheck(){
                         CheckLink(); checkInput?.Invoke(false);
                         if(peers.Length>0 && !Ranked())throw Error("A matching control moved. Inspect again.");
@@ -1247,6 +1277,11 @@ public static partial class Desktop
                     var point=view.PointedAt??ActionPoint(a);
                     if(!OwnsPoint(hwnd,item,point))throw Error(Covering(hwnd,point));
                     AnnounceIndependent(point,token);
+                    if(Follow(view,item) is {} moved){
+                        item=moved;point=ActionPoint(a);
+                        if(!OwnsPoint(hwnd,item,point) || !Receives(a,point))throw Error("The control is covered. Bring the app forward and try again.");
+                        AnnounceIndependent(point,token);
+                    }
                     announced=point;
                     token.ThrowIfCancellationRequested();
                     RequireFocus(hwnd);
