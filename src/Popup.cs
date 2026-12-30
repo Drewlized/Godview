@@ -263,7 +263,7 @@ public partial class Popup : Window
     void SetMini(bool on)
     {
         if(mini==on)return;
-        mini=on;if(!on)floatingWords?.Hide();
+        mini=on;if(!on){floatingWords?.Hide();EndReply();}
         PlaceReview(on);
         Height=on?SmallHeight:552;if(on)VisualOptions();
         if(!check && !fieldMode)PollDock();
@@ -317,6 +317,7 @@ public partial class Popup : Window
             if(ListeningCue.Enabled)_=ListeningCue.Play(voice,lastListening);
         }
         if(next==4)liveCapture.Invalidate();
+        if(next==2){floating?.HideCross();if(label=="Acting")replyActed=true;}
         mode=Orb.Mode=SmallOrb.Mode=next;
         SyncEdges();
         SmallOrb.Acting=Orb.Acting=next==2 && label=="Acting";
@@ -432,7 +433,7 @@ public partial class Popup : Window
             };
             throw new InvalidOperationException(reason);
         }
-        State(4,"Review");floatingWords?.Hide();
+        State(4,"Review");floatingWords?.Hide();CutReply();
         Thread(question,text);
         reviewCode=Live?++nextReview:0;
         expires=Now+45000;
@@ -570,6 +571,14 @@ public partial class Popup : Window
                 predictions.Reset();TraceStep("task history");
                 Thread(q,historyReply);if(Live)Caption(historyReply);return;
             }
+            if(!check && !fieldMode){
+                if(!conversationOnly && request!=1 && ReplyChangeTurn(q) is string changed){
+                    predictions.Reset();TraceStep("floating answer changed");
+                    if(changed!="")SayBeside(q,changed);
+                    return;
+                }
+                NewReplyTurn();
+            }
             string originalRequest=q;
             bool discussingName=AssistantAddress.Discussion(q);
             if(discussingName)predictions.Reset();
@@ -580,6 +589,10 @@ public partial class Popup : Window
             if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && PaceTurn(q) is string paceReply){
                 predictions.Reset();TraceStep("pointer speed");
                 Thread(q,paceReply);if(Live)Caption(paceReply);return;
+            }
+            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && ReplyPlaceTurn(ref q) is string placeReply){
+                predictions.Reset();TraceStep("reply display");
+                Thread(q,placeReply);if(Live)Caption(placeReply);return;
             }
             bool appearanceAllowed=!discussingName && request!=1 && !conversationOnly;
             bool? glowRequest=appearanceAllowed?GlowRequest(q):null;
@@ -706,6 +719,7 @@ public partial class Popup : Window
             var shellIcon=point!=null && Desktop.AtPointer(q) && Desktop.IconHost(point.Window);
             if(Desktop.AtPointer(q) && point!=null)target=point.Window;
             else if(VisualMemory.AskAboutPoint(q))target=point?.Window??Desktop.AtCursor(target);
+            PointReply(q,point??(VisualMemory.AskAboutPoint(q)?Desktop.PointNow():null));
             bool fullView=guideLabel==null && !conversationOnly && Desktop.FullQuestion(q) && !Desktop.AskingDisplay(q);
             string localCmd=Desktop.RemoveDisplay(cmd);
             var placeRequest=Desktop.DisplayMove(cmd);

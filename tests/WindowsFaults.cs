@@ -242,7 +242,7 @@ internal static class WindowsFaults{
 
         using var caption=new FollowCaption();using var guide=GuideOverlay.Create(new Rectangle(400,300,40,20),"Save")!;
         using var numbers=new NumberBoard(Board(),0);using var pointer=new OrbitPointer();using var glow=new ListeningGlow();
-        void Show(){caption.Present("Listening",1);pointer.Track(new Point(300,300),true);glow.Sync(true,false);}
+        void Show(){caption.Present("Listening",1,0);pointer.Track(new Point(300,300),true);glow.Sync(true,false);}
         nint[] Glow()=>System.Windows.Application.Current.Windows.Cast<System.Windows.Window>().Select(w=>new System.Windows.Interop.WindowInteropHelper(w).Handle).Where(h=>h!=0).ToArray();
         guide.Show();numbers.Show();Show();Pump(60);
         int bands=ListeningGlow.Panels().Length*4;

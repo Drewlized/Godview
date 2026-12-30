@@ -32,6 +32,24 @@ internal sealed class GuideOverlay:Forms.Form{
         tip=new(p.X-Left,p.Y-Top);title=label;
         timer.Tick+=(_,_)=>Close();timer.Start();
     }
+    // Close as soon as the page scrolls or the window moves, so the arrow never
+    // points at something else. A slow app cannot hold it past the timer.
+    protected override void OnShown(EventArgs e){base.OnShown(e);_=Follow(PointToScreen(tip));}
+    async Task Follow(Point target){
+        try{
+            var watch=await Task.Run(()=>GuideWatch.Begin(target));
+            int moved=0;
+            while(watch!=null && !IsDisposed){
+                await Task.Delay(moved>0?100:300);
+                if(IsDisposed)return;
+                // One odd answer can be a redraw. Two in a row mean it moved.
+                moved=await Task.Run(watch.Moved)?moved+1:0;
+                if(moved<2)continue;
+                if(!IsDisposed)Close();
+                return;
+            }
+        }catch(Exception ex){System.Diagnostics.Trace.WriteLine("Guide arrow watch ended: "+ex.GetType().Name);}
+    }
     protected override void Dispose(bool disposing){if(disposing)timer.Dispose();base.Dispose(disposing);}
     internal static void Draw(Graphics g,Point tip,string title,Size? size=null){
         g.SmoothingMode=SmoothingMode.AntiAlias;
@@ -87,7 +105,7 @@ public partial class Popup{
         if(!fresh || !Desktop.BoardValid(board))return Desktop.BoardValid(board)?Desktop.Covering(h,new Point(match.Bounds.Left+match.Bounds.Width/2,match.Bounds.Top+match.Bounds.Height/2)):"The window changed. Ask again.";
         guideArrow=GuideOverlay.Create(match.Bounds,match.Label);
         if(guideArrow==null)return "I found "+match.Label+" but couldn’t fit an arrow on that display.";
-        guideArrow.Show();
+        guideArrow.Show();replyAbout=match.Bounds;
         return "I marked "+match.Label+" with an arrow.";
     }
 }
