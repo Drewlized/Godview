@@ -139,6 +139,10 @@ internal static class TrialHook
             case "/type":OnUi(p=>{p.TrialType(System.Text.Encoding.UTF8.GetString(body));return 0;});return new{ok=true};
             case "/settings":OnUi(p=>{p.TrialSettings();return 0;});return new{ok=true};
             case "/quit":Application.Current?.Dispatcher.BeginInvoke(()=>Application.Current.MainWindow?.Close());return new{ok=true};
+            case "/other":
+                // Was GODVIEW told that another app played sound within this time? Null when this version doesn't ask.
+                var within=typeof(Popup).Assembly.GetType("DrewOrbit.OtherSound")?.GetMethod("Within",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public);
+                return new{other=within?.Invoke(null,[Convert.ChangeType(double.Parse(q["ms"]!,System.Globalization.CultureInfo.InvariantCulture),within.GetParameters()[0].ParameterType)])};
             case "/noise":Noise=double.Parse(q["v"]!,System.Globalization.CultureInfo.InvariantCulture);return new{ok=true};
         }
         long since=long.TryParse(q["since"],out var n)?n:0;

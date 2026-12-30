@@ -295,6 +295,12 @@ def bed_sound(case):
             x=array.array("h");x.frombytes(f.read_bytes());loud=[i for i in range(0,len(x),48) if abs(x[i])>250];joined.extend(x[loud[0]:loud[-1]])
         beds[key]=joined.tobytes();print("second voice",key,round(len(joined)/48000,1),"s")
     return beds[key]
+def aloud(sound,loop):
+    """The same sound also comes out of another program, as a video on this PC would. GODVIEW sees that program play."""
+    import wave
+    f=OUT/"aloud.wav"
+    with wave.open(str(f),"wb") as w:w.setnchannels(1);w.setsampwidth(2);w.setframerate(48000);w.writeframes(sound)
+    return subprocess.Popen([sys.executable,"-c",f"import winsound;winsound.PlaySound({str(f)!r},winsound.SND_FILENAME{'|winsound.SND_LOOP' if loop else ''})"])
 beds={};BED_TEXT={};SETUP=os.environ.get("VERSION","").split("=")[2:]  # after a version: ROOM:1 = noise of a normal room, NOLEAD:1 = no talk before the request
 def second_voice(case,runs,cancels,answer):
     """Sorts what GODVIEW took as requests: the person's words, the person's words with other talk in them, or only other talk."""
@@ -327,7 +333,8 @@ def play(case,app,b):
     if not h or (scene!="settings" and not front(h)):return dict(r,result="test problem",cause="the test window did not come to the front")
     time.sleep(.25);a=facts(br,note);url0=None;mark=app.count();spoken=[];bed="second" in case
     if "ROOM:1" in SETUP:post("/noise?v=0.0025")  # about -60 dB
-    begun_at=tick()
+    begun_at=tick();player=None
+    if bed and "PLAYS:1" in SETUP:player=aloud(bed_sound(case),True)
     if bed:post(f"/bed?gain={case['second']}",bed_sound(case));time.sleep(0 if "NOLEAD:1" in SETUP else 4)
     r["scene"]=scene
     def state():return hook(f"/state?since={mark}")
@@ -346,6 +353,7 @@ def play(case,app,b):
                     v=state();ends=[e for e in v["events"] if e[2]=="speech-end"]
                     if len(ends)>=n and not v["view"]["busy"] and v["now"]-ends[-1][1]>1600:break
                 time.sleep(.05)
+        if case["list"]=="tv" and "PLAYS:1" in SETUP:player=aloud((SOUND/f'{case["id"]}-{n}.raw').read_bytes(),False)
         c=app.p_cpu();t0=time.time();post(f"/say?id={n}",(SOUND/f'{case["id"]}-{n}.raw').read_bytes())
         end=time.time()+30
         while time.time()<end:
@@ -382,10 +390,12 @@ def play(case,app,b):
     if shown:r["first_words_ms"]=shown[0]-begun
     ev=v["events"];texts=lambda kk:[e[3] for e in ev if e[2]==kk]
     r["heard_live"]=" | ".join(texts("live-final"));r["heard"]=" | ".join(x for x in texts("careful") if x);r["ran"]=" | ".join(texts("run"));r["answer"]=(v["view"]["answer"] or "")[:220];r["pill"]=(v["view"]["pill"] or "")[:160]
+    r["steps"]=[x for x in v["view"]["log"] if int(x.split("ms",1)[0])>=begun_at and " window sample_ms" not in x and "window sample_ms" not in x][-45:]
+    if player:player.kill()
+    r["other_app"]=hook(f"/other?ms={tick()-begun_at}").get("other")
     hits={satisfied(w,got,start,True) for w in met};extra=[g for g in got if g not in hits and not related(g,want,start)];r["did"]=[g[:120] for g in got][:8]
     if len(met)==len(want) and want:r["ms"]=int(max(met.values())-ended)
     if bed:
-        r["steps"]=[x for x in v["view"]["log"] if int(x.split("ms",1)[0])>=begun_at][-45:]
         post("/bed?gain=0");k=second_voice(case,texts("run"),texts("cancel"),r["answer"]);r.update(second=case["second"],bed=case["bed"],**{"n_"+x:len(y) for x,y in k.items()},taken={x:y for x,y in k.items() if y},met=len(met)==len(want),extra=[x[:100] for x in extra][:6])
         r["missed"]=not k["own"] and not k["mixed"] and not r["met"]
         r["cause"]="other talk taken as a request" if k["other"] else "mixed with other talk" if k["mixed"] else "missed" if r["missed"] else "" if r["met"] and not extra else "did something else too" if extra else "action failed"
@@ -439,8 +449,8 @@ def prepare():
     (folder/"preferences.json").write_text(json.dumps(dict(Read=False,FollowUp=True,Top=True,Auto=True,Version=9,Model="2B",Profile="Gaming",Web=False)))
     for h,w in windows().items():win32gui.ShowWindow(h,win32con.SW_MINIMIZE)
 prepare();keep=set(windows());every=json.load(open(CASES));BED_TEXT.update({int(c["id"].split("-")[1]):" ".join(c["say"]) for c in every if c["list"]=="bed"});PLAIN=[c for c in every if c["list"]=="plain"];every=[c for c in every if c["list"] not in("bed","plain")];cases=[c for i,c in enumerate(every) if i%PARTS==PART];random.Random(5).shuffle(cases)
-cases.sort(key=lambda c:c["list"] not in("seen-failing","short-words","tv"))
-FRESH="FRESH:1" in SETUP   # GODVIEW starts anew before every case and has never heard this person
+cases.sort(key=lambda c:c["list"]=="tv")
+FRESH="FRESH:1" in SETUP   # GODVIEW starts anew before every sixth case and has never heard this person
 KNOWN="KNOWN:1" in SETUP   # after every start the person first makes plain requests in a quiet room, until GODVIEW knows how loud they are
 def meet():
     for f in (pathlib.Path(os.environ["LOCALAPPDATA"])/"Drew Orbit/microphones").glob("*.txt"):f.unlink()
@@ -448,7 +458,7 @@ def usual():
     v=hook("/state?since=999999999")["view"];return v.get("usual",0),v.get("sure")
 def plain_first():
     said=0
-    for text in("Scroll down.","Open Notepad.","Scroll up.","Open a new tab.","Open Calculator.","Scroll down a little bit."):
+    for text in("Open Notepad.","Go back.","New tab.","Open Paint.","Mute.","Scroll down."):
         c=dict(next(c for c in PLAIN if c["say"]==[text]));c.pop("second",None);c.update(list="quiet",id=c["id"])
         clean(keep);time.sleep(.35);app.listen();time.sleep(.5);r=play(c,app,b);said+=r["result"]=="pass";print("@Q "+json.dumps(dict(say=text,result=r["result"],cause=r.get("cause"),heard=r.get("heard"),usual=usual())))
         if said>=3 and usual()[1] is not False:break
@@ -467,10 +477,10 @@ for n,c in enumerate(cases):
     t=time.time()
     try:
         if not app.alive():tally["app restarted"]+=1;print("@CRASH",c["id"],app.p.poll());app.start();KNOWN and plain_first()
-        if FRESH and n:
+        if FRESH and n and n%6==0:
             kill("dreworbit.exe");meet();app.start();end=time.time()+40
             while MODEL and time.time()<end and not hook("/state?since=999999999")["view"]["local"]:time.sleep(.3)
-        clean(keep);time.sleep(.35);app.listen();time.sleep(.5);before=usual() if FRESH or KNOWN else None;r=play(c,app,b);r["usual"]=before
+        clean(keep);time.sleep(.35);app.listen();time.sleep(.5);before=usual() if FRESH or KNOWN else None;position=n%6+1;r=play(c,app,b);r["usual"]=before;r["position"]=position if FRESH else None
     except Exception as e:
         import traceback;r=dict(id=c["id"],list=c["list"],group=c["group"],held=c["held"],say=" || ".join(c["say"]),want="+".join(c["want"]) or "none",result="test problem",cause=repr(e)[:200],where=traceback.format_exc()[-500:])
     r["took"]=round(time.time()-t,1);tally[r["result"]]+=1;results.write(json.dumps(r,ensure_ascii=False)+"\n");results.flush();print("@R "+json.dumps(r,ensure_ascii=False))
