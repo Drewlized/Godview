@@ -10,6 +10,7 @@
     <Compile Include="../../src/SpeechCompletion.cs" />
     <Compile Include="../../src/SpokenRepair.cs" />
     <Compile Include="../../src/SpokenDictation.cs" />
+    <Compile Include="../../src/StopRequest.cs" />
     <Compile Include="../../src/Pointing.cs" />
     <Compile Include="../../src/QueuedControl.cs" />
   </ItemGroup>
