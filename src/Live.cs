@@ -905,6 +905,7 @@ public partial class Popup
         Flow(id,"read once");
         if(!ForMe(text,samples)){Flow(id,"not meant for me");return;}
         SubmitOnce(text,point,id);
+        LearnLevel(text,samples);
     }
     internal static bool StraySpeech(string live,string decoded){
         string a=VideoGoal.Clean(live),b=VideoGoal.Clean(decoded);
@@ -922,13 +923,13 @@ public partial class Popup
         string said=VideoGoal.Clean(text);bool request=ShortRequest(said);
         // One or two words that ask for nothing are most often a voice from somewhere else.
         if(FarVoice(samples) || !request && said.Split(' ').Length<=2)return false;
-        return request && KnowsVoice && !OtherSoundDuring(samples) || await Witness(samples,text,token);
+        return request && KnowsVoice && (!OtherSoundDuring(samples) || NearVoice.StoodOut(samples)) || await Witness(samples,text,token);
     }
     // The live reader often misspells a short request ("Mewe" for "Mute"), and changes its mind with every small
     // shift in timing. A clear request in the full reading then counts, in the person's usual loudness.
     async Task<bool> StrayCounts(string live,string full,float[] samples,CancellationToken token){
         if(FarVoice(samples) || !ShortRequest(VideoGoal.Clean(full)))return false;
-        if(KnowsVoice && !OtherSoundDuring(samples))return true;
+        if(KnowsVoice && (!OtherSoundDuring(samples) || NearVoice.StoodOut(samples)))return true;
         return !NeedsCompleteSpeech(full) && await Witness(samples,full,token);
     }
     static bool ShortRequest(string text)=>Regex.IsMatch(text,@"^(?:(?:un)?mute|pause|resume|continue|play|stop|cancel|back|next|previous|forward|skip|undo|redo|copy|paste|cut|save|refresh|reload|screenshot|scroll|enter|escape|(?:open|launch|start|close|quit|minimi[sz]e|maximi[sz]e|restore|scroll|click|press|type|search|find|show|hide|play|pause|resume|skip|switch|next|previous|zoom|volume|select|copy|paste|save|read|delete|remove|snap|lock|undo|redo|refresh|reload|mute|unmute|exit) [a-z0-9]{2,}|(?:go|move|turn|scroll) (?:back|home|forward|up|down|left|right|on|off)|new (?:tab|window|folder|note|file|document)|take (?:a )?screenshot)$",
@@ -1144,7 +1145,7 @@ public partial class Popup
             }
             words=AppKnowledge.SpeechName(words);
             SubmitSpeech(words,reference,id);
-            LearnLevel(samples);
+            LearnLevel(words,samples);
             if(!StrongHold)ReleaseStopHold();
         }catch(Exception)when(token.IsCancellationRequested){}
         catch{if(id==phrase && StillOwned(owner,epoch,token)){predictions.Reset();NotHeard(HearReason.NoWords,words);}}

@@ -80,8 +80,11 @@ public partial class Popup
         if(OtherSoundDuring(samples) || FarVoice(samples)){Flow(phrase,"half heard, not shown");return;}
         NotHeard(why,words);
     }
-    void LearnLevel(float[] samples){
+    // Learns only from a short, clear request, and never from a voice that may come from another app. A TV that is
+    // louder than the person must not become the person's loudness.
+    void LearnLevel(string words,float[] samples){
+        if(!ShortRequest(VideoGoal.Clean(words)))return;
         if(voice.RecentOutput || recognizer is not {IsCompletedSuccessfully:true} loaded || loaded.Result.Level is not {} level)return;
-        level.Understood(samples);_=Task.Run(level.Save);
+        level.Understood(samples,!OtherSoundDuring(samples) || NearVoice.StoodOut(samples));Flow(phrase,FormattableString.Invariant($"loudness request={level.Loudness(samples):F4} usual={level.Usual:F4} sure={level.Sure}"));_=Task.Run(level.Save);
     }
 }
