@@ -32,6 +32,18 @@ public partial class Popup
         return load;
     }
     Task<Streaming> StartRecognizer()=>StartRecognizer(ref recognizer,static ()=>new Streaming{Completion=Completion});
+    // Loads the speech models shortly after the window is there, so the first press of the
+    // microphone can hear at once. Nothing listens yet. They stay loaded after the first use
+    // anyway, so this only brings that memory forward, and only when plenty is free.
+    async void GetReadyToHear(){
+        try{
+            await Task.Delay(1500);
+            bool Free(int megabytes)=>EngineRest.FreeMemoryMiB() is int free && free>=megabytes;
+            if(Dispatcher.HasShutdownStarted || Edition.MicrophoneTaken || speechSetupNeeded || !Free(4096))return;
+            await StartRecognizer();
+            if(Free(4096))await Task.Run(voice.LoadCommandModel);
+        }catch(Exception){} // The microphone button reports a real problem.
+    }
     readonly SemaphoreSlim streamLock=new(1);
     long captureAttempt;
     readonly SemaphoreSlim decodeLock=new(1);
@@ -329,6 +341,7 @@ public partial class Popup
             var engine=await engineLoad.WaitAsync(token);
             token.ThrowIfCancellationRequested();
             RefreshPill();CheckNumbers();
+            _=Task.Run(voice.LoadCommandModel);
             if(check)CaptureLive();
             await streamLock.WaitAsync(token);
             try
