@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -116,7 +117,7 @@ public static partial class Desktop
     }
     internal static bool RequiresQueuePoint(string words){
         string cmd=Actions.CommandText(words).TrimEnd('.','?','!').ToLowerInvariant();
-        if(AtPointer(cmd) || PageIntent(words)?.Point==true || CopyText.ScreenSource(cmd)=="point")return true;
+        if(AtPointer(cmd) || PageIntent(words)?.Point==true || CopyText.ScreenSource(cmd)=="point" || MouseWords.Read(cmd) is {} mouse && (mouse.Pointed || mouse.Drops.Any(d=>d.From=="")))return true;
         // Keep generic playback continuations such as "play it" context based.
         return Regex.IsMatch(cmd,@"\b(?:this|that|pointing|cursor|here|there)\b") &&
             VideoGoal.Read(words,true)?.Mode=="pointed";
