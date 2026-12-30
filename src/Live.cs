@@ -268,7 +268,7 @@ public partial class Popup
             Dot.Fill=Brush("#65FAD1");
         }else if(mode==0)Status.Text="Mic off";
         if(!Live)Status.ToolTip="Tap the microphone to talk. Reading and acting do not turn it on.";
-        CaptionPill.Visibility=VisibleIf(mini && (!Live || floatingWords==null || mode==4) && (heard!="" || mode!=0 || Now<quietUntil));
+        CaptionPill.Visibility=VisibleIf(mini && (!Live || floatingWords==null || mode==4) && floating?.Visible!=true && (heard!="" || mode!=0 || Now<quietUntil));
         SyncCard();
     }
     void Caption(string text)
@@ -295,7 +295,7 @@ public partial class Popup
     }
     void EndLive()
     {
-        ResetTurns();Desktop.DropPanels();HideGuide();floatingWords?.Dispose();floatingWords=null;
+        ResetTurns();Desktop.DropPanels();HideGuide();CutReply();DropReplyAsk();floatingWords?.Dispose();floatingWords=null;
         var prior=live;live=null;prior?.Cancel();ClearVideo();liveControls=null;standby=false;ClearNumbers();
         CaptureLabel.Text="";See.ToolTip="Read the active window on your next question";
         heard=earlyDone=lastLive="";phrase++;
@@ -510,7 +510,7 @@ public partial class Popup
         lastInterruption=Now;
         bool accepted=await Task.Run(()=>SpeakerFilter.Allow(audio));
         if(!ct.IsCancellationRequested && accepted && mode==3 && session==previousTurn && !IsEcho(text)){
-            EndTurn();State(1,"Listening");Caption("Listening…");
+            CutReply();EndTurn();State(1,"Listening");Caption("Listening…");
         }
     }
     TaskCompletionSource? pausedTask;
@@ -822,7 +822,7 @@ public partial class Popup
         }
         if((final?IsMine(words,samples):IsEcho(words)) && !Intent.MicCheck(words) && !StopWords(words) && !Regex.IsMatch(words,@"(?i)^(?:hey )?(?:drew )?orbit\b")){if(final){Flow(phrase,"echo skipped");EchoNote(words,phrase);heard="";phrase++;predictions.Reset();DropDraft();}return;}
         if(!final && mode==3 && Regex.IsMatch(cmd,@"^(?:stop|quiet|wait|hold on)$")){
-            EndTurn();State(1,"Listening");Caption("Listening…");return;
+            CutReply();DropReplyAsk();EndTurn();State(1,"Listening");Caption("Listening…");return;
         }
         if(final && StopWords(cmd)){StopSaid(cmd);return;}
         if(mode==4){
