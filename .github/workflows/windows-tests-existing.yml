@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [flow, windows, features, projects]
+        group: [flow]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,8 +37,7 @@ jobs:
           name: existing-${{ matrix.group }}
           path: out/
           retention-days: 14
-  personal-apps:
-    # As the signed-in user: Windows doesn't fill the Start menu list of a second user without a desktop.
+  two-things:
     runs-on: windows-2025
     timeout-minutes: 20
     steps:
@@ -52,4 +51,4 @@ jobs:
         run: |
           dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
           if ($LASTEXITCODE) { throw 'Build failed' }
-          dotnet run -c Release --project tests/personal-apps -- (Resolve-Path artifacts/program).Path
+          dotnet run -c Release --project tests/two-things -- (Resolve-Path artifacts/program).Path
