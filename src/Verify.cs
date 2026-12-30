@@ -994,11 +994,11 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 pendingTurns.Enqueue(("synthetic follow-up",null,Now,phrase));
                 int pendingBeforeOverflow=speakerPending;
                 try{
-                    speakerPending=4;
+                    speakerPending=MostReading;
                     OnWords("no wait",false,[],default);
                     QueueSpeakerFinal("no wait",[],default,false,SpokenRepair.Interrupts("no wait"));
                     Assert(overloadOwner.IsCancellationRequested && session==null && pendingTurns.Count==0 &&
-                        possibleStop==null && speakerPending==4,
+                        possibleStop==null && speakerPending==MostReading,
                         "A full speaker queue cannot drop a correction and continue the old action");
                 }finally{speakerPending=pendingBeforeOverflow;}
             }
