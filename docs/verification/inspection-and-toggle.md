@@ -49,3 +49,15 @@ Next on Windows, replace a link around an unchanged image during pointer feedbac
 ## Recent activity
 
 At 26d5fe0f4ca67f33d6df077ac165dff2a11387ad, RecentActivity uses ActivitySummary.Describe to explain site timeouts and distinguish input return from verified arrival. `dotnet run --project tests/site-launch` passed the existing host and trace fixtures plus five distinct timeout descriptions, verified versus unconfirmed clicks, an unexpected event with a private URL and a legacy request stage. Check wrapping and event order in the actual Windows panel with a failed destination.
+
+## P0-07 • 8ce4a41fe3c386366ae2b3cd77339ca01e2455cd
+
+Windows x64 Release cross-build on Linux passed with zero warnings and errors. Desktop.Execute.RecheckPoint checks announced focus, coverage and hit after callbacks. InspectionGuard.RequirePointer passed stationary, unavailable and two movement cases. All 14 guide/inspection and 19 control cases passed.
+
+On Windows move the cursor, cover the point and change the bound URL during validation. Count dispatches against an unchanged control.
+
+## P1-02 • dacf343176e3b38dbee635e6c026830b20798691
+
+Windows x64 Release cross-build on Linux passed with zero warnings and errors. GuideLayout.Frame and Plate adapt the guide to the monitor. Popup.FindOnDisplays hides old guides before OCR. Passed 36 layout positions, taskbar, missing display and undersized area plus 14 guide/inspection cases.
+
+120 by 160 minimum is a layout choice. On mixed-DPI Windows displays check actual pixels, taskbar visibility, long labels, click-through and stale labels during repeated OCR.
