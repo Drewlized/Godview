@@ -155,9 +155,14 @@ public partial class Popup
     // Opening Settings ends listening, so start it again behind the open page, as a person with Settings open does.
     internal void TrialSettings(){TaskAction("--settings");if(!Live)BeginLive();}
     internal void TrialType(string text)=>Run(text);
+    // How loud GODVIEW thinks the person is, and whether it is sure. Versions without this say nothing.
+    object? Known(string what){
+        const System.Reflection.BindingFlags any=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public;
+        var level=typeof(Popup).GetProperty("Loudness",any)?.GetValue(this);return level?.GetType().GetProperty(what,any)?.GetValue(level);
+    }
     internal object TrialState(){
         string[] log;lock(turnLog)log=turnLog.TakeLast(60).ToArray();
         return new{live=Live,mode,busy=session!=null,standby,pill=PillText.Text,question=Question.Text,answer=Answer.Text,
-            review=ConfirmRow.IsVisible,options=Options.IsVisible,modal,local=brain.Ready,failed=brain.Failed,log};
+            review=ConfirmRow.IsVisible,options=Options.IsVisible,modal,local=brain.Ready,failed=brain.Failed,log,usual=Known("Usual") is float f?f:0f,sure=Known("Sure") as bool?};
     }
 }

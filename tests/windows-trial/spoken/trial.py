@@ -327,6 +327,7 @@ def play(case,app,b):
     if not h or (scene!="settings" and not front(h)):return dict(r,result="test problem",cause="the test window did not come to the front")
     time.sleep(.25);a=facts(br,note);url0=None;mark=app.count();spoken=[];bed="second" in case
     if "ROOM:1" in SETUP:post("/noise?v=0.0025")  # about -60 dB
+    begun_at=tick()
     if bed:post(f"/bed?gain={case['second']}",bed_sound(case));time.sleep(0 if "NOLEAD:1" in SETUP else 4)
     r["scene"]=scene
     def state():return hook(f"/state?since={mark}")
@@ -384,6 +385,7 @@ def play(case,app,b):
     hits={satisfied(w,got,start,True) for w in met};extra=[g for g in got if g not in hits and not related(g,want,start)];r["did"]=[g[:120] for g in got][:8]
     if len(met)==len(want) and want:r["ms"]=int(max(met.values())-ended)
     if bed:
+        r["steps"]=[x for x in v["view"]["log"] if int(x.split("ms",1)[0])>=begun_at][-45:]
         post("/bed?gain=0");k=second_voice(case,texts("run"),texts("cancel"),r["answer"]);r.update(second=case["second"],bed=case["bed"],**{"n_"+x:len(y) for x,y in k.items()},taken={x:y for x,y in k.items() if y},met=len(met)==len(want),extra=[x[:100] for x in extra][:6])
         r["missed"]=not k["own"] and not k["mixed"] and not r["met"]
         r["cause"]="other talk taken as a request" if k["other"] else "mixed with other talk" if k["mixed"] else "missed" if r["missed"] else "" if r["met"] and not extra else "did something else too" if extra else "action failed"
@@ -438,20 +440,39 @@ def prepare():
     for h,w in windows().items():win32gui.ShowWindow(h,win32con.SW_MINIMIZE)
 prepare();keep=set(windows());every=json.load(open(CASES));BED_TEXT.update({int(c["id"].split("-")[1]):" ".join(c["say"]) for c in every if c["list"]=="bed"});every=[c for c in every if c["list"]!="bed"];cases=[c for i,c in enumerate(every) if i%PARTS==PART];random.Random(5).shuffle(cases)
 cases.sort(key=lambda c:c["list"] not in("seen-failing","short-words","tv"))
+levels=json.loads(os.environ.get("PLAN") or "{}").get("levels")
+if levels:cases=[c for c in every if c.get("second") in levels];cases=[c for i,c in enumerate(cases) if i%PARTS==PART];random.Random(5).shuffle(cases);cases.sort(key=lambda c:len(" ".join(c["say"]).split())>2)
+FRESH="FRESH:1" in SETUP   # GODVIEW starts anew before every case and has never heard this person
+KNOWN="KNOWN:1" in SETUP   # after every start the person first makes plain requests in a quiet room, until GODVIEW knows how loud they are
+def meet():
+    for f in (pathlib.Path(os.environ["LOCALAPPDATA"])/"Drew Orbit/microphones").glob("*.txt"):f.unlink()
+def usual():
+    v=hook("/state?since=999999999")["view"];return v.get("usual",0),v.get("sure")
+def plain_first():
+    said=0
+    for text in("Scroll down.","Open Notepad.","Scroll up.","Open a new tab.","Open Calculator.","Scroll down a little bit."):
+        c=dict(next(c for c in every if c["say"]==[text] and c.get("second")));c.pop("second");c.update(list="quiet",id=c["id"])
+        clean(keep);time.sleep(.35);app.listen();time.sleep(.5);r=play(c,app,b);said+=r["result"]=="pass";print("@Q "+json.dumps(dict(say=text,result=r["result"],cause=r.get("cause"),heard=r.get("heard"),usual=usual())))
+        if said>=3 and usual()[1] is not False:break
 # "=BUSY:1" after a version keeps every processor core busy, as a build or a game would. Only these helpers are ended.
 load=[subprocess.Popen([sys.executable,"-c","while True:pass"]) for _ in range(os.cpu_count())] if "BUSY:1" in os.environ.get("VERSION","").split("=") else []
 import atexit;atexit.register(lambda:[p.kill() for p in load])
+if FRESH or KNOWN:meet()
 app=App();b=Browser();began=time.time();tally=collections.Counter();results=open(OUT/"results.jsonl","w",encoding="utf-8")
 if MODEL:
     end=time.time()+240
     while time.time()<end and not hook("/state?since=999999999")["view"]["local"]:time.sleep(1)
     print("AI model ready:",hook("/state?since=999999999")["view"]["local"],f"after {time.time()-began:.0f} s")
+if KNOWN:plain_first()
 for n,c in enumerate(cases):
     if time.time()-began>LIMIT:print("time is up,",len(cases)-n,"cases not run");tally["not run"]+=len(cases)-n;break
     t=time.time()
     try:
-        if not app.alive():tally["app restarted"]+=1;print("@CRASH",c["id"],app.p.poll());app.start()
-        clean(keep);time.sleep(.35);app.listen();time.sleep(.5);r=play(c,app,b)
+        if not app.alive():tally["app restarted"]+=1;print("@CRASH",c["id"],app.p.poll());app.start();KNOWN and plain_first()
+        if FRESH and n:
+            kill("dreworbit.exe");meet();app.start();end=time.time()+40
+            while time.time()<end and not hook("/state?since=999999999")["view"]["local"]:time.sleep(.3)
+        clean(keep);time.sleep(.35);app.listen();time.sleep(.5);before=usual() if FRESH or KNOWN else None;r=play(c,app,b);r["usual"]=before
     except Exception as e:
         import traceback;r=dict(id=c["id"],list=c["list"],group=c["group"],held=c["held"],say=" || ".join(c["say"]),want="+".join(c["want"]) or "none",result="test problem",cause=repr(e)[:200],where=traceback.format_exc()[-500:])
     r["took"]=round(time.time()-t,1);tally[r["result"]]+=1;results.write(json.dumps(r,ensure_ascii=False)+"\n");results.flush();print("@R "+json.dumps(r,ensure_ascii=False))

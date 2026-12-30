@@ -1,1 +1,1 @@
-{"versions":["drews-next=windows-tests/drews-next","main=windows-tests/main-3b6ded4"],"parts":[0,1,2,3,4,5,6,7],"of":"8","lists":"second-voice","model":"2B","limit":"2400"}
+{"versions":["near-fresh=windows-tests/near-voice=FRESH:1","near-known=windows-tests/near-voice=KNOWN:1"],"parts":[0,1,2,3,4],"of":"5","lists":"second-voice","model":"2B","limit":"2700","levels":[0.06,0.18]}
