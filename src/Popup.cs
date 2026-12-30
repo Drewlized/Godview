@@ -539,14 +539,14 @@ public partial class Popup : Window
         }
         if(!fromMic && turn==0)ResetTurns();
         if(!loaded)return;
-        if(modal){Flow(turn,"ignored: a settings window is open");Caption("Close the open GODVIEW window first.");return;}
+        if(modal){Flow(turn,"ignored: a settings window is open");NotHeard(HearReason.WindowWaits,text);return;}
         // Settings never swallow a request. They close, and any running setup carries on.
         if(Options.IsVisible){
             // A television must not close them, and a key that is being typed or checked is never lost.
             if(network!=null || CloudKey.Password.Trim() is {Length:>0} typed && (brain.Online as Remote)?.Secret!=typed){Flow(turn,"ignored: a key is being entered");Caption("Finish with the key in Settings first.");return;}
             if(fromMic && text!=null && !KnownAction(text) && !AsksForSomething(text,windowsAsked.Click)){Flow(turn,"ignored: settings are open");Caption("Close Settings to ask me that.");return;}
             CloseOptions();
-            if(Options.IsVisible){Flow(turn,"ignored: settings could not be saved");return;}
+            if(Options.IsVisible){Flow(turn,"ignored: settings could not be saved");NotHeard(HearReason.SettingsOpen,text);return;}
             if(!check && !fieldMode)SetMini(true);
             Flow(turn,"settings closed for a request");
         }
@@ -569,30 +569,31 @@ public partial class Popup : Window
         void TraceStep(string step)=>Flow(traceId,step);
         void RecordStop(Exception error){var cause=StopReasons.Of(error);TraceStep(StopReasons.Line(cause,Desktop.Program(cause,target),DateTime.Now));}
         TraceStep(fromMic?"speech dispatched":"request");
-        bool spoken=text==null;
+        bool spoken=text==null,noWords=false,needsAi=false,installedOpen=false;string? unclear=null;
         var speechTurn=new SpeechTurn(this,token);
 
         try
         {
             if(spoken)
             {
-                if(Edition.MicrophoneTaken){Home("Microphone in use",Edition.MicrophoneHelp);return;}
+                if(Edition.MicrophoneTaken){Home("Microphone in use",Edition.MicrophoneHelp);installedOpen=true;return;}
                 _=brain.WakeIfResting();
                 Home("Listening…","Pause to send or tap the orb");
                 State(1,"Mic on");OpenSpokenTurn();
-                text=await voice.ListenAsync(v=>{if(!token.IsCancellationRequested)Orb.Input=SmallOrb.Input=v;},token);
+                text=await voice.ListenAsync(v=>{if(!token.IsCancellationRequested)hearMeter.Offer(Orb.Input=SmallOrb.Input=v);},token);
                 token.ThrowIfCancellationRequested();
                 windowsAsked=windowsAsked with{Click=SpokenTurnNeedsClick};
-                if(string.IsNullOrWhiteSpace(text)){Home("I didn’t catch that","Try again, or type below");return;}
+                if(string.IsNullOrWhiteSpace(text)){Home("I couldn’t make out any words","Nothing was changed");noWords=true;return;}
                 var said=SpokenRepair.Resolve(text);
                 if(said.Kind==SpokenRepair.Kind.Withdrawn){Home("Request cleared","Nothing was changed");return;}
-                if(said.Kind is SpokenRepair.Kind.Unclear or SpokenRepair.Kind.Unfinished){Home("I’m not sure what you meant","Please say the whole request");return;}
+                if(said.Kind is SpokenRepair.Kind.Unclear or SpokenRepair.Kind.Unfinished){Home("I couldn’t tell what to change","Nothing was changed");unclear=text;return;}
                 text=said.Text;
             }
             ReferenceLink.Visibility=Visibility.Collapsed;ReferenceLink.Tag=null;
             string q=AssistantAddress.Body(text!.Trim());
             if(q.Length==0)return;
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
+            BarBegins(q);
             if(!check && !fieldMode && !conversationOnly && request!=1 && HistoryTurn(ref q) is string historyReply){
                 predictions.Reset();TraceStep("task history");
                 Thread(q,historyReply);if(Live)Caption(historyReply);return;
@@ -1079,13 +1080,13 @@ public partial class Popup : Window
             }
             else
             {
-                Thread(q,brain.Ready?"Thinking…":"Loading local AI…");
+                waitsForAi=true;Thread(q,brain.Ready?"Thinking…":"Loading local AI…");
                 answer=await Understand(q,target,request,speechTurn,token,point,traceId);
             }
             }
             token.ThrowIfCancellationRequested();
             if(answer.StartsWith("Stopped · ",StringComparison.Ordinal) && request==0 && !conversationOnly)answer=Suggest(q,target,answer)??answer;
-            TraceStep("response");Thread(q,answer);HistoryEnded(traceId);
+            TraceStep("response");bool proven=false;BarProof(answer,ref proven);Thread(q,answer);HistoryEnded(traceId);BarAnswers(answer,proven);
             if(!onlySuggested && Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate)recent=q[..Math.Min(q.Length,300)]+" → "+answer[..Math.Min(260,answer.Length)];
             Attach(0);
             if(speechTurn.Active)
@@ -1118,6 +1119,8 @@ public partial class Popup : Window
             TraceStep("error "+ex.GetType().Name);HistoryEnded(traceId,TaskOutcome.Failed);
             if(ex is InvalidOperationException)RecordStop(ex);
             Thread(text??"Voice input",ex is TimeoutException or OperationCanceledException?"That took too long. Please try again.":ex is JsonException?NoSafeStep(text,target):ex.Message);
+            needsAi=AiMissing && ex.GetBaseException() is FileNotFoundException;
+            if(!needsAi)BarAnswers(ex is TimeoutException or OperationCanceledException?"That took too long":"Stopped · "+ex.Message);
         }
         finally
         {
@@ -1125,6 +1128,13 @@ public partial class Popup : Window
             if(session==current)
             {
                 TraceStep("end");await FinishWithSpeech(current);
+            }
+            if(session==null){
+                BarEnds();
+                if(noWords)NotHeard(HearReason.NoWords);
+                else if(unclear!=null)NotHeard(HearReason.Unclear,unclear);
+                else if(installedOpen){NotHeard(HearReason.InstalledCopyOpen);NoteCard(Edition.MicrophoneHelp);}
+                else if(needsAi)AskForAi();
             }
         }
     }

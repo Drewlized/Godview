@@ -270,6 +270,7 @@ public partial class Popup
         if(!Live)Status.ToolTip="Tap the microphone to talk. Reading and acting do not turn it on.";
         CaptionPill.Visibility=VisibleIf(mini && (!Live || floatingWords==null || mode==4) && (heard!="" || mode!=0 || Now<quietUntil));
         SyncCard();
+        TellBar();
     }
     void Caption(string text)
     {
@@ -304,8 +305,8 @@ public partial class Popup
     async void BeginLive(bool keepTask=false)
     {
         if(Live)return;
-        if(Edition.MicrophoneTaken){Home("Microphone in use",Edition.MicrophoneHelp);return;}
-        _=Prepare();
+        if(Edition.MicrophoneTaken){Home("Microphone in use",Edition.MicrophoneHelp);NotHeard(HearReason.InstalledCopyOpen);NoteCard(Edition.MicrophoneHelp);return;}
+        _=Prepare();TellAboutAi();
         keepTask&=session!=null;
         if(!keepTask){int selection=attach;StopSession();Attach(selection);}
         using var mic=new CancellationTokenSource();
@@ -361,7 +362,7 @@ public partial class Popup
                             if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt())DeliverWords(stamp,words,final,samples,token,waited);});
                         },v=>{
                             if(v>=LivePictures.Audible)Interlocked.Exchange(ref soundAt,Now);
-                            if(CurrentAttempt() && mode!=3)Orb.Input=SmallOrb.Input=v;
+                            if(CurrentAttempt() && mode!=3)hearMeter.Offer(Orb.Input=SmallOrb.Input=v);
                         },token,samples=>{
                             var stamp=StampDelivery();
                             if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt() && AcceptDelivery(stamp,token))EarlyDecode(samples,token);});
@@ -390,6 +391,7 @@ public partial class Popup
             StopSession();
             Thread("Voice unavailable",ex.Message+" Check the microphone in Settings → Audio devices.");
             Notice("Voice unavailable",ex.Message,"Audio settings",()=>ShowAudio(false));
+            MicrophoneTrouble(ex);
         }
         finally{if(live==mic)StopSession();}
     }
@@ -609,14 +611,14 @@ public partial class Popup
         }catch(OperationCanceledException)when(token.IsCancellationRequested){}
         catch(Exception ex){
             Flow(phrase,"language check "+ex.GetType().Name);
-            if(Valid())Caption("I couldn’t read that sentence, so I did nothing with it.");
+            if(Valid())NotHeard(HearReason.CheckFailed);
         }finally{speakerPending--;}
     }
     void OnWords(string words,bool final,float[] samples,CancellationToken token)
     {
         if(token.IsCancellationRequested)return;
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
-        Hearing(words,final);
+        Hearing(words,final);if(!ExactOn)BarHears(Tidy(words));
         if(draft!=null && !draft.Matches(LivePlanner.Key(words))){
             DropDraft();
             Flow(phrase,"revised transcript discarded provisional decode");
@@ -664,7 +666,7 @@ public partial class Popup
                 if(mode==3 && words.Split(' ').Length>=2)_=HearOverSpeech(words,samples,token);
                 if(standby || mode==4 || session!=null)return;
                 if(heard.Length==0)spokenPoint=SpokenPoint();
-                heard=words;Caption("Checking voice…");return;
+                heard=words;if(!BarShowsWords)Caption("Checking voice…");return;
             }
             QueueSpeakerFinal(words,samples,token,verifySpeaker,repairing);
             return;
@@ -685,7 +687,7 @@ public partial class Popup
                 if(Live)State(1,"Listening");
                 Caption("Task stopped. I was too far behind to read the correction.");return;
             }
-            ReleaseStopHold();Caption("I’m behind on what you said, so I left out the last part.");return;
+            ReleaseStopHold();NotHeard(HearReason.ComputerBusy,words);return;
         }
         // A partial arriving during verification belongs to the next endpoint.
         heard="";
@@ -773,7 +775,7 @@ public partial class Popup
         }catch(OperationCanceledException)when(token.IsCancellationRequested){}
         catch(Exception ex){
             Flow(ticket,"speaker pipeline "+ex.GetType().Name);
-            if(StillOwned(owner,epoch,token))Caption(words.Trim()==""?"I couldn’t read that sentence, so I did nothing with it.":"I couldn’t check “"+words.Trim()+"”, so I did nothing with it.");
+            if(StillOwned(owner,epoch,token))NotHeard(HearReason.CheckFailed,words);
         }finally{
             if(held!=null && possibleStop==held && revision==holdRevision)AbortUnresolved(held,"unverified final");
             speakerPending--;
@@ -844,9 +846,9 @@ public partial class Popup
         if(!check && heard.Length==0 && !final)ObserveControls(Desktop.Target(previous));
         heard=words;seenAt=Now;
         var screen=ScreenWords(AppKnowledge.SpeechName(words),final);
-        if(session==null && screen!=null)
+        if(session==null && screen!=null && !BarHides(words))
         {
-            Caption(screen);
+            if(!BarShowsWords)Caption(screen);
             if(!mini)
             {
                 if(ThreadPane.Visibility!=Visibility.Visible)Thread("Listening live",screen);
@@ -1049,7 +1051,10 @@ public partial class Popup
                     if(!StillOwned(owner,epoch,token))return;
                     Flow(id,"unconfirmed speech skipped");predictions.Reset();
                     // Say what was heard, so nobody has to wonder whether it listened.
-                    if(id==phrase && heard=="" && session==null && VideoGoal.Clean(refined).Length>3)Caption("I heard “"+refined.Trim()+"”, but I wasn’t sure.");
+                    if(id==phrase && heard=="" && session==null && VideoGoal.Clean(refined).Length>3){
+                        // A film or a call is not a request. Its words stay off the bar.
+                        if(OtherSoundDuring(samples))NotHeard(HearReason.NotSpeech);else NotHeard(HearReason.Unsure,refined);
+                    }
                     return;
                 }
                 if(!StillOwned(owner,epoch,token))return;

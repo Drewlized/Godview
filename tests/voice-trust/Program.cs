@@ -25,6 +25,10 @@ partial class Popup{
     async Task<string> Refine(float[] s,CancellationToken t){await Task.Delay(5,t);return decoded;}
     void Flow(int id,string stage){}
     void Caption(string t)=>caption=t;
+    void NotHeard(HearReason why,string? words=null)=>caption=BarStory.Text(why);
+    bool BarShowsWords=>false;static bool BarHides(string words)=>false;void BarHears(string words,bool careful=false,bool whole=false){}
+    static string Tidy(string quick)=>quick;
+    static bool ExactOn=>false;
     void Home(string? a=null,string? b=null)=>caption=a??"";
     void State(int next,string? label=null)=>mode=next;
     void EndTurn(){var ending=session;session=null;ending?.Cancel();pausedTask=null;mode=0;}
@@ -71,7 +75,6 @@ partial class Popup{
     Action? cardYes;
     void Notice(string text,string more,string button,Action yes)=>cardYes=yes;
     void ClearCard()=>cardYes=null;
-    readonly VoiceOnset onset=new();
     static void ConsiderEarly(string words,CancellationToken token){}
     // The place the last request points at, and the Settings page around the code from Run.
     int? pointedAt;
