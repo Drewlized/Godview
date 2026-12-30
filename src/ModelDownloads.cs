@@ -19,6 +19,7 @@ internal static class ModelDownloads
         new("tiny.en","Whisper Tiny · English",true),
         new("zipformer-en","Zipformer · live captions",true),
         new("parakeet","Parakeet · English dictation",true),
+        new(ModelInstaller.Cohere,"Cohere Nano · most accurate words",false),
         new("kokoro-int8","Kokoro · local voices",false),
         new("small.en","Whisper Small · English",false),
         new("large-v3-turbo","Whisper Turbo · multilingual",false)

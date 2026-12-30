@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/CohereReader.cs"/>
+    <Compile Include="../../src/CohereReader.cs;../../src/FinalWords.cs"/>
     <!-- The same versions as the app. Sherpa brings the native ONNX Runtime. -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" Version="1.28.0"/>
     <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.8"/>
