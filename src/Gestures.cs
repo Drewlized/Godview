@@ -124,7 +124,27 @@ public sealed class Gestures : Window
     readonly HandView display = new(){Height=210};
     readonly CheckBox flipX=new(){Content="Reverse X",Foreground=White,IsChecked=false,Margin=new Thickness(0,5,16,2)}, flipY=new(){Content="Reverse Y",Foreground=White,IsChecked=false,Margin=new Thickness(0,5,16,2)},drag=new(){Content="Pinch to drag",Foreground=White,Margin=new Thickness(0,5,0,2)};
     readonly ComboBox monitor=new(){Width=245,Height=30};
+    GestureDisplay[] panels=[];
+    string? selectedDisplay;
+    bool updatingDisplays;
+    long nextLayoutCheck;
     static readonly string DirectionFile=Path.Combine(AppPaths.LocalDataRoot,"Drew Orbit","hand-direction.json");
+    static GestureDisplay[] ReadDisplays()=>GestureDisplayLayout.Order(System.Windows.Forms.Screen.AllScreens
+        .Select(s=>new GestureDisplay(s.DeviceName,s.Bounds,s.Primary)).ToArray());
+    void RefreshDisplays()
+    {
+        updatingDisplays=true;
+        try{
+            panels=ReadDisplays();
+            if(selectedDisplay==null)selectedDisplay=panels.FirstOrDefault(p=>p.Primary)?.Device;
+            monitor.ItemsSource=panels.Select(s=>s.Device.Split('\\').Last()+"   "+s.Bounds.Width+" × "+s.Bounds.Height+(s.Primary?"   Main":"")).ToArray();
+            monitor.SelectedIndex=GestureDisplayLayout.Find(panels,selectedDisplay);
+        }finally{updatingDisplays=false;}
+    }
+    void SaveDirections()
+    {
+        try{File.WriteAllText(DirectionFile,JsonSerializer.Serialize(new GesturePreferences(flipX.IsChecked==true,flipY.IsChecked==true,selectedDisplay)));}catch{}
+    }
     bool heldDown;
     Point? pinchOrigin,dragOffset;
     Point? eased;
@@ -190,15 +210,29 @@ public sealed class Gestures : Window
         Row(Label("Hand travel   ·   small to large",13,Soft),reach,6);
         reach.ToolTip="The dotted rectangle maps to the selected display. Move left for less hand travel.";
         var axes=new StackPanel{Orientation=Orientation.Horizontal};axes.Children.Add(flipX);axes.Children.Add(flipY);axes.Children.Add(drag);stack.Children.Add(axes);
-        var panels=System.Windows.Forms.Screen.AllScreens.OrderBy(s=>s.Bounds.Left).ToArray();
-        monitor.ItemsSource=panels.Select(s=>s.DeviceName.Split('\\').Last()+"   "+s.Bounds.Width+" × "+s.Bounds.Height+(s.Primary?"   Main":"")).ToArray();
-        monitor.SelectedIndex=Math.Max(0,Array.FindIndex(panels,s=>s.Primary));
-        try{var a=JsonSerializer.Deserialize<int[]>(File.ReadAllText(DirectionFile));if(a?.Length==3){flipX.IsChecked=a[0]==1;flipY.IsChecked=a[1]==1;if(a[2]>=0 && a[2]<panels.Length)monitor.SelectedIndex=a[2];}}catch{}
+        bool migrated=false;
+        try{
+            string json=File.ReadAllText(DirectionFile);
+            using var document=JsonDocument.Parse(json);
+            if(document.RootElement.ValueKind==JsonValueKind.Array){
+                var a=JsonSerializer.Deserialize<int[]>(json);
+                var legacy=System.Windows.Forms.Screen.AllScreens.OrderBy(s=>s.Bounds.Left).ToArray();
+                if(a?.Length==3){flipX.IsChecked=a[0]==1;flipY.IsChecked=a[1]==1;if(a[2]>=0 && a[2]<legacy.Length){selectedDisplay=legacy[a[2]].DeviceName;migrated=true;}}
+            }else if(JsonSerializer.Deserialize<GesturePreferences>(json) is {} p){
+                flipX.IsChecked=p.FlipX;flipY.IsChecked=p.FlipY;selectedDisplay=p.Display;
+            }
+        }catch{}
+        RefreshDisplays();
+        if(migrated)SaveDirections();
         void Adjust(){
             DropDrag();filter.Reset();sent=null;
-            try{File.WriteAllText(DirectionFile,JsonSerializer.Serialize(new[]{flipX.IsChecked==true?1:0,flipY.IsChecked==true?1:0,monitor.SelectedIndex}));}catch{}
+            if(active)SetControl(false);
+            SaveDirections();
         }
-        monitor.SelectionChanged+=(_,_)=>Adjust();foreach(var option in new[]{flipX,flipY,drag})option.Click+=(_,_)=>Adjust();
+        monitor.SelectionChanged+=(_,_)=>{
+            if(updatingDisplays || monitor.SelectedIndex<0 || monitor.SelectedIndex>=panels.Length)return;
+            selectedDisplay=panels[monitor.SelectedIndex].Device;Adjust();
+        };foreach(var option in new[]{flipX,flipY,drag})option.Click+=(_,_)=>Adjust();
         Row(Label("Display",13,Soft),monitor,6);
         var help=Label("Point with one finger. Pinch briefly to click. In drag mode, hold the pinch to move and release to drop. Use two fingers to scroll. Toggle X or Y if motion is reversed.",13,Soft);
         help.Margin=new Thickness(0,11,0,0); stack.Children.Add(help);
@@ -232,12 +266,17 @@ public sealed class Gestures : Window
 
     void SetControl(bool enabled)
     {
+        bool displayChanged=false;
+        if(enabled && (!GestureDisplayLayout.Same(panels,ReadDisplays()) || GestureDisplayLayout.Find(panels,selectedDisplay)<0)){
+            RefreshDisplays();enabled=false;displayChanged=true;
+        }
         DropDrag();active=enabled && registered && worker!=null && lastFrame>0;
         sent=null; filter.Reset(); pending=null;
         arm.Content=active?"Pause control":"Start control";
         indicator.Text=active?"CONTROL ON":"PREVIEW";
         indicator.Foreground=active?Amber:Aqua;
         hint.Text=active?"Selected display active. Minimize this window to work. Ctrl + Alt + K turns off the camera.":"Preview only. Place your fingertip inside the dotted area and adjust hand travel.";
+        if(displayChanged)hint.Text="Choose an available display before starting control.";
     }
 
     void Start()
@@ -307,6 +346,15 @@ public sealed class Gestures : Window
     {
         var frame=Interlocked.Exchange(ref pending,null);
         long now=Environment.TickCount64;
+        if(active || now>=nextLayoutCheck){
+            nextLayoutCheck=now+500;
+            if(!GestureDisplayLayout.Same(panels,ReadDisplays())){
+                SetControl(false);RefreshDisplays();
+                status.Text="Display layout changed";
+                hint.Text="Control paused. Review the display selection before starting again.";
+                return;
+            }
+        }
         if(frame==null || frame.Time<started || now-frame.Time>230)
         {
             if(lastFrame!=0 && now-lastFrame>250) { DropDrag();filter.Reset();sent=null;display.Frame=null;display.InvalidateVisual();status.Text="Waiting for camera"; }
@@ -320,9 +368,9 @@ public sealed class Gestures : Window
         status.Text=motion.State; display.Frame=frame;display.Hold=motion.Hold;display.InvalidateVisual();
         if(!active || frame.Points.Length==0){DropDrag();sent=null;return;}
         if(new[]{1,2,4,16,17,18,91,92}.Any(k=>(k!=1||!heldDown)&&GetAsyncKeyState(k)<0)){DropDrag();sent=null;filter.Reset();return;}
-        var displays=System.Windows.Forms.Screen.AllScreens.OrderBy(s=>s.Bounds.Left).ToArray();
-        if(monitor.SelectedIndex<0 || monitor.SelectedIndex>=displays.Length){SetControl(false);return;}
-        var bounds=displays[monitor.SelectedIndex].Bounds;
+        int displayIndex=GestureDisplayLayout.Find(panels,selectedDisplay);
+        if(displayIndex<0){SetControl(false);return;}
+        var bounds=panels[displayIndex].Bounds;
         if(heldDown && pinchOrigin is Point start && dragOffset is Point origin){
             var pts=frame.Points;
             double D(int a,int b)=>new Vector((pts[a].X-pts[b].X)*frame.Aspect,pts[a].Y-pts[b].Y).Length;
