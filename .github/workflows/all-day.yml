@@ -8,13 +8,29 @@ concurrency:
   group: windows-tests-all-day
   cancel-in-progress: true
 jobs:
+  parts:
+    name: parts
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Card memory and processor load
+        run: dotnet run -c Release --project tests/windows-parts
+      - name: The microphone on a busy computer
+        if: always()
+        run: dotnet run -c Release --project tests/audio-first
   day:
     name: ${{ matrix.name }}
     runs-on: windows-2025
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 1
       matrix:
         include:
           - {name: voice, args: "-Part 1 -Seed 1"}
