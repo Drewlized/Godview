@@ -13,6 +13,13 @@ internal sealed class PanelTimings{
     internal long Busy {get;private set;}
     internal long Expired {get;private set;}
     internal long Failures {get;private set;}
+    // Called under frameGate. A retired worker must not affect a new session.
+    internal bool CanCopy(long ageMs,int version,int epoch,bool cancelled){
+        if(cancelled || version!=epoch)return false;
+        if(Desktop.FreshPanel(ageMs))return true;
+        SkipExpired();
+        return false;
+    }
     internal bool TryPublish(long started,long completed,long previous){
         long elapsed=completed-started;
         if(started<=previous || !Desktop.FreshPanel(elapsed)){

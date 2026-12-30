@@ -50,6 +50,15 @@ cadence.Record(11000);
 Check(cadence.Rate(15999)==null,"new session needs a full window");
 
 var timings=new PanelTimings();
+Check(!timings.CanCopy(500,1,2,false) && !timings.CanCopy(500,2,2,true) && timings.Skipped==0,"retired captures leave session counters untouched");
+int copies=0;
+foreach(int age in new[]{0,210,375,500}){
+    if(!timings.CanCopy(age,2,2,false))break;
+    copies++;
+}
+Check(copies==2 && timings.Expired==1 && timings.Published==0,"slow set stops before third monitor");
+Check(timings.CanCopy(0,2,2,false),"fresh capture admitted after expiration");
+timings.Reset();
 Check(timings.P95()==null,"no capture duration yet");
 foreach(int delay in new[]{374,375,400,450,451,-1}){
     bool accepted=timings.TryPublish(1000,1000+delay,999);

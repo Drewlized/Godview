@@ -36,6 +36,7 @@ public static partial class Desktop{
         lock(frameGate){epoch++;ClearFrames();timings.Reset();}
     }
     internal static void SamplePanels(CancellationToken ct){
+        if(ct.IsCancellationRequested)return;
         if(Interlocked.Exchange(ref sampling,1)!=0){lock(frameGate){timings.SkipBusy();}return;}
         long started=Environment.TickCount64;
         int version=Volatile.Read(ref epoch);
@@ -48,9 +49,16 @@ public static partial class Desktop{
                     var a=display.Bounds;
                     if(fresh.ContainsKey(a))continue;
                     Bitmap b;
-                    lock(frameGate){b=spare.Remove(a,out var cached)?cached:new Bitmap(a.Width,a.Height,PixelFormat.Format32bppRgb);}
+                    lock(frameGate){
+                        if(!timings.CanCopy(Environment.TickCount64-started,version,epoch,ct.IsCancellationRequested))return;
+                        b=spare.Remove(a,out var cached)?cached:new Bitmap(a.Width,a.Height,PixelFormat.Format32bppRgb);
+                    }
                     fresh[a]=b;
                     using var g=Graphics.FromImage(b);
+                    // Allocation and graphics setup can outlast the remaining budget.
+                    lock(frameGate){
+                        if(!timings.CanCopy(Environment.TickCount64-started,version,epoch,ct.IsCancellationRequested))return;
+                    }
                     g.CopyFromScreen(a.Location,Point.Empty,a.Size);
                 }
                 bool sameLayout=layout.SequenceEqual(Monitors());
