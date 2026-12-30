@@ -22,6 +22,7 @@ public static partial class Desktop{
         // The file can be opened, synced or shared later, so it follows the same rule as
         // a picture that Godview reads.
         var before=SettledAreas();Rectangle[] parts;
+        HiddenCover.Settle();
         ct.ThrowIfCancellationRequested();
         using(var g=Graphics.FromImage(b)){
             g.CopyFromScreen(a.Location,Point.Empty,a.Size);
@@ -122,6 +123,7 @@ public static partial class Desktop{
             var area=Bounds(h);area.Inflate(-14,-14);
             if(area.Width<100||area.Height<100)continue;
             using var image=new Bitmap(area.Width,area.Height);
+            HiddenCover.Settle();
             using(var screen=Graphics.FromImage(image))screen.CopyFromScreen(area.Location,Point.Empty,area.Size);
             ct.ThrowIfCancellationRequested();if(GetForegroundWindow()!=h||Bounds(h).Width!=area.Width+28)continue;
             if(BlueDrawing(image,shape=="circle",Math.Max(128,image.Height/6))){trace?.Invoke("paint title and blue pixels verified");return $"Opened {shape} in Paint on {DisplayLabel(h)}. Saved to "+file;}
