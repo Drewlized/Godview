@@ -213,6 +213,10 @@ foreach(string q in new[]{"open Edge and search for pizza","open Spotify and sea
     // "This" is the window in front now. After closing something, nobody knows what comes forward.
     "open Chrome and close this window","open Notepad and close this tab","open Word and minimize this","open Word and copy this","open Word and save this","minimize Word and close it","close Notepad and type hello","close Chrome and undo that","close Word and press enter","show the desktop and close this window","close Word, mute the sound and type hello"})Whole(q);
 
+// "Mute" alone would silence the PC.
+foreach(string q in new[]{"pause the video and mute the mic my boss is calling","open Word and mute the microphone my mom is here","play that song um play the game and mute the world i think it was called"})Whole(q);
+Splits("pause the music and mute the sound my boss is calling", "pause the music", "mute the sound");
+
 // After a tab closes, the one next to it is in front.
 foreach(string q in new[]{"close this tab and type hello","close this tab and undo that","close this tab and save it","close this tab and close it","close this tab, mute the sound and press enter"})Whole(q);
 Splits("close this tab and mute the sound", "close this tab", "mute the sound");Splits("close this tab and open Notepad and type hello", "close this tab", "open Notepad", "type hello");
