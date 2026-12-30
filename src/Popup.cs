@@ -441,7 +441,7 @@ public partial class Popup : Window
                 "Search" or "Continue" when Sensitive(question)=>"I left private details out of the search.",
                 _=>"I couldn’t verify this action for automatic execution. Nothing else was changed."
             };
-            throw new InvalidOperationException(reason);
+            if(!secondLook)throw new InvalidOperationException(reason);
         }
         State(4,"Review");floatingWords?.Hide();clickOnly=click;
         Thread(question,text);
@@ -1176,6 +1176,7 @@ public partial class Popup : Window
         cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
         HistoryTrace(traceId);
         var steps=new List<string>();bool routineApproved=false;
+        var pressed=new List<string>();
         var evidence=DraftEvidence.IsDraft(goal)?new DraftEvidence():null;
         int verifiedDraftFields=0;
         var idle=await Desktop.ReadyForRequest(token);
@@ -1233,6 +1234,11 @@ public partial class Popup : Window
                 idle=Desktop.Measure();
             }
             else {Thread(step,desc);await Task.Delay(Desktop.AtPointer(goal)?10:70,token);}
+            if(auto){
+                var (objection,asked)=await SecondLook(goal,h,act,value,pressed,token,traceId);
+                if(objection!=null)return objection;
+                if(asked)idle=Desktop.Measure();
+            }
             token.ThrowIfCancellationRequested();
             idle.RequireUnchanged();
             await TaskCheckpoint(token);
