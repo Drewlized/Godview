@@ -253,7 +253,7 @@ Prepare a draft only. Match each proposed value to the relevant source field. Le
 If a required value is missing, ask for it. Do not guess. Never save, submit, send or publish.
 """;
         var prompt=JsonSerializer.Serialize(new{userGoal=goal,currentView=tree,screenText,priorEvidence,installedApps=apps,attemptedActions=steps});
-        var result=await brain.Plan(Rules+"\n"+policy+"\n"+(priorEvidence!=null?draftPolicy:"")+"\nOptional hints supported by the current controls: "+Guide(goal,tree),prompt,image,token,goal);
+        var result=await brain.Plan(Rules+"\n"+policy+"\n"+(priorEvidence!=null?draftPolicy:"")+"\nOptional hints supported by the current controls: "+Guide(goal,tree)+SkillHint.Text,prompt,image,token,goal);
         token.ThrowIfCancellationRequested();
         if(priorEvidence!=null){
             using var plan=JsonDocument.Parse(result);

@@ -99,6 +99,14 @@ namespace DrewOrbit
             p.Online = false; check(p.Name("open my tool") == "open Secret Project Nine", "the local model may see it");
             p.Say("forget everything", voice: false); Click("Forget all");
 
+            // The switch in the settings panel.
+            p.Say("remember my editor is Notepad", voice: false); p.Say("always use Chrome", voice: false); p.Off = true;
+            check(p.Say("remember my desk is brown", voice: false)!.StartsWith("Memory is off") && Saved() == 2, "turned off, nothing is saved");
+            check(p.Name("open my editor") == "open my editor" && p.Say("what's my editor", voice: false) == null && !Brain.Memories!("what is my editor", false).Contains("Notepad"), "and nothing is used");
+            check(p.Say("what do you remember", voice: false)!.Contains("Notepad") && p.Say("forget my editor", voice: false)!.StartsWith("I forgot"), "the list and forgetting still work");
+            p.Off = false; check(p.Say("what do you remember", voice: false)!.Contains("Chrome"), "the lines are still there");
+            p.Say("forget everything", voice: false); Click("Forget all");
+
             string folder = Path.Combine(p.Root, "Work"); Directory.CreateDirectory(folder);
             p.Say("remember my work folder is " + folder, voice: false);
             p.Navigate.IsChecked = false; p.Decline = true;
@@ -120,6 +128,7 @@ namespace DrewOrbit
         long negativeUntil; CancellationTokenSource? negativeSession, live = new(), session;
         readonly Brain brain = new(); internal bool Online { set => brain.Online = value ? "provider" : null; }
         string shown = ""; internal string Shown => shown;
+        internal bool Off { set => memoryOff = value; }
         internal bool WindowsPrivate => windowsPrivate;
         internal CheckBox Navigate = new() { IsChecked = true };
         internal bool Decline; internal int Reviews;
@@ -148,7 +157,7 @@ namespace DrewOrbit
     }
     class WindowsFix { } static class WindowsSettings { internal class Page { } }
     // Kinds of question that patches in waiting add.
-    class WindowsPlan { } class NamedAsk { } class EverydayAsk { } class DirectAsk { } class JobOpen { }
+    class WindowsPlan { } class NamedAsk { } class EverydayAsk { } class DirectAsk { }
     class FileList { internal enum Reply { None } internal (Reply Kind, int File) Choose(string s) => default; }
     static class SpeakerFilter { internal static bool Enabled; }
     class Brain { internal static Func<string, bool, string>? Memories; internal object? Online; }

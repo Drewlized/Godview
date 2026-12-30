@@ -15,7 +15,7 @@ public partial class Popup
     bool cardNote,cardReview,cardReady,boxPlaced;
     Action? cardAction;
     bool CardOpen=>mini && (cardNote || cardReview || boxOpen);
-    double SmallHeight=>(miniStyle==2?135:miniStyle==0?249:259)+(CardOpen?CardRoom+(boxOpen?64:0):0);
+    double SmallHeight=>(BarLook.Plain?BarLook.Tall:miniStyle==2?135:miniStyle==0?249:259)+(CardOpen?CardRoom+(boxOpen?64:0):0);
 
     void CardFor(string question,string answer){
         cardAction=null;
@@ -107,7 +107,7 @@ public partial class Popup
             bool activate=ShowActivated;
             try{ShowActivated=false;Show();}finally{ShowActivated=activate;}
         }
-        if(!Live && session==null)Caption("Right-click for the menu and settings.");
+        if(!Live && session==null)Caption("Right-click for settings.");
     }
     void AskForVoiceSetup(){
         if(mode==4){Caption("Answer the question first.");return;}

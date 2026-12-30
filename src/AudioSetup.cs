@@ -814,7 +814,7 @@ public sealed partial class AudioSetup : Window
             string stage=state.Stage+(state.Active&&state.Fraction>=0?$" {state.Fraction:P0}":"");
             string data=installed||state.Stage is "Not installed" or "Verifying" or "Extracting" or "Installing"?Size(total):
                 $"{Size(state.Bytes)} of {Size(total)} · {Size(Math.Max(0,total-state.Bytes))} left";
-            string rate=state.Speed>0?$" · {state.Speed/1048576d:0.00} MiB/s":"";
+            string rate=state.Speed>0?$" · {state.Speed/1048576d:0.0} MiB/s · {TransferMeter.Left(Math.Max(0,total-state.Bytes)/state.Speed)}":"";
             row.Detail.Text=stage+" · "+data+rate+(state.Error==null?"":"\n"+state.Error);
         }
         if(lastAvailability!=availability)

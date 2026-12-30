@@ -57,6 +57,8 @@ public sealed class Remote{
 }
 
 // This program, started under the name of the engine. What it should do is in a file.
+// The one number of the fast planner that Brain needs. Nothing calls that planner here.
+static class FastPlanning{internal const int ModelTokens=1;}
 static class Engine{
     internal static string Dir="";
     static string Log=>Path.Combine(Dir,"log");

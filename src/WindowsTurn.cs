@@ -20,7 +20,7 @@ public partial class Popup
     // that turn says, so a later "yes" to something else can never approve it.
     // Click: the reply came while another app played sound, so it can't approve by itself.
     // Card shows (true) or closes (false) a question that only its own button can answer.
-    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null,FileList? Files=null,EverydayAsk? Each=null,bool CloseWhat=false,bool Click=false,DirectAsk? Direct=null,Action<bool>? Card=null,JobOpen? Job=null);
+    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null,FileList? Files=null,EverydayAsk? Each=null,bool CloseWhat=false,bool Click=false,DirectAsk? Direct=null,Action<bool>? Card=null);
     static readonly WindowsOpen nothingOpen=new(null,0,null,false);
     WindowsOpen windowsOpen=nothingOpen;
     long windowsAskedAt,windowsOpenUntil,windowsFixUntil;
@@ -55,16 +55,16 @@ public partial class Popup
     string ReplyTo(WindowsOpen open,string cmd)=>
         open.Named is {} n?HeardRequest.Agrees(cmd,n.Question)?"yes":cmd:
         open.Ask is {} plan?HeardRequest.Agrees(cmd,askedAbout,plan.Controls.Length+(plan.Page==null?0:1)==1?plan.Summary:"")?"yes":cmd:
-        // Only against the request. The question can name files, and those are other people's words.
-        open.Direct is {YesNo:true} && HeardRequest.Agrees(cmd,askedAbout)?"yes":
+        // Stricter, because one of the files can be named in the reply. The question itself holds other people's words.
+        open.Direct is {YesNo:true} direct?DirectYes.Agrees(cmd,askedAbout,direct.Button)?"yes":cmd:
         open.Window==undoQuestion.Window && HeardRequest.Agrees(cmd,"undo my last job")?"yes":
         open.Each!=null && HeardRequest.Agrees(cmd,askedAbout)?"yes":cmd;
 
     async Task<string?> WindowsTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token)
     {
         string cmd=ReplyTo(open,Actions.CommandText(q));
-        // "Okay" only repeats the question. It is still about the same request.
-        windowsRequest=open!=nothingOpen && WindowsControl.Unclear(cmd)?askedAbout:q;
+        // "Okay" only repeats the question, and a yes can lead to a second one. It is still about the same request.
+        windowsRequest=open!=nothingOpen && (WindowsControl.Unclear(cmd) || open.Direct!=null && WindowsControl.YesNo(cmd)==true)?askedAbout:q;
         // "That's enough" ends an open question. It is no remark for the AI model.
         if(open!=nothingOpen && StopRequest.Enough(cmd)){windowsFix=null;return "Okay. Nothing was changed.";}
         // The one click rule. It runs before any question reads its answer, so a new
@@ -73,7 +73,6 @@ public partial class Popup
             await Review(q,what,button,token,true);
             open=open with{Click=false};
         }
-        if(jobTurn && await JobAnswer(q,open.Job,token) is string job)return job;
         if(open.Ask is {} pending){
             // "Okay" or "sure" may only mean that the question was heard. Ask it again.
             if(WindowsControl.Unclear(cmd)){Ask(open,45);return pending.Warning;}

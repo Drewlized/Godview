@@ -440,7 +440,7 @@
    </Border>
    <Grid x:Name="Pill" Grid.RowSpan="3" Visibility="Collapsed" VerticalAlignment="Top" Margin="0,0,0,0">
     <Grid.RowDefinitions><RowDefinition Height="153"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-    <Grid x:Name="MiniArt" Width="238" Height="153" Cursor="Hand" MouseLeftButtonDown="OrbDown" MouseLeftButtonUp="OrbUp" MouseMove="OrbMove" ToolTip="Click to talk · Drag to move · Right-click for options">
+    <Grid x:Name="MiniArt" Width="238" Height="153" Cursor="Hand" MouseLeftButtonDown="OrbDown" MouseLeftButtonUp="OrbUp" MouseMove="OrbMove" ToolTip="Click to talk · Drag to move · Right-click for settings">
      <local:OrbitField x:Name="SmallOrb" Width="238" Height="153" />
     </Grid>
     <Border x:Name="MiniBar" Grid.Row="1" CornerRadius="18" Background="#F10C1422" BorderThickness="1" BorderBrush="#5053697E" Padding="6,0,3,0" Height="36" Margin="0,-8,0,0" HorizontalAlignment="Center">
@@ -449,7 +449,7 @@
       <TextBlock x:Name="PillTitle" MaxWidth="155" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Text="Godview" FontSize="13" Foreground="#ECF6FF" FontWeight="SemiBold" Margin="0,0,5,0"/>
       <Button Name="GlowMini" Click="ToggleGlow" FontSize="11" Height="24" Width="63" Padding="2,0" Margin="0,0,4,0"/>
       <TextBlock x:Name="CaptureLabel" MaxWidth="96" TextTrimming="CharacterEllipsis" Visibility="Collapsed" Margin="1,0,8,0" Foreground="#8BCCE1" FontSize="12" VerticalAlignment="Center"/><Button x:Name="PillMic" Content="&#xE720;" Style="{StaticResource Symbol}" FontSize="14" Background="#79EDF6" Foreground="#082334" Width="25" Height="25" Padding="0" Click="TalkClick" ToolTip="Start live voice"/>
-      <Button Style="{StaticResource Symbol}" Content="&#xE70D;" FontSize="11" Width="23" Height="26" Padding="0" ToolTip="Open menu" AutomationProperties.Name="Open menu" Click="Mini"/>
+      <Button x:Name="BarSettings" Style="{StaticResource Symbol}" Content="&#xE713;" FontSize="13" Width="26" Height="26" Padding="0" ToolTip="Settings" AutomationProperties.Name="Settings" Click="TogglePanel"/>
      </StackPanel>
     </Border>
     <Border Grid.Row="2" CornerRadius="14" Margin="0,5,0,0" Padding="13,6" HorizontalAlignment="Center" Background="#ED101A29" x:Name="CaptionPill" Visibility="Collapsed">

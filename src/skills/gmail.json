@@ -1,0 +1,572 @@
+{
+  "format": 1,
+  "apps": [
+    "gmail"
+  ],
+  "version": "Gmail on a computer, 2026",
+  "language": "en-US",
+  "sources": {
+    "schedule": {
+      "url": "https://support.google.com/mail/answer/9214606",
+      "read": "2026-12-12"
+    },
+    "reader": {
+      "url": "https://support.google.com/mail/answer/90559",
+      "read": "2026-10-05"
+    },
+    "toolbar": {
+      "url": "https://support.google.com/mail/answer/2473038",
+      "read": "2026-11-28"
+    },
+    "away": {
+      "url": "https://support.google.com/mail/answer/25922",
+      "read": "2026-12-14"
+    },
+    "signature": {
+      "url": "https://support.google.com/mail/answer/8395",
+      "read": "2026-12-21"
+    },
+    "labels": {
+      "url": "https://support.google.com/mail/answer/118708",
+      "read": "2026-11-21"
+    },
+    "search": {
+      "url": "https://support.google.com/mail/answer/7190",
+      "read": "2026-12-16"
+    }
+  },
+  "skills": [
+    {
+      "id": "gmail.compose",
+      "do": "Start a new email",
+      "say": [
+        "(write|compose|start|create|make|draft|open) [me] (a|an|a new|new|a blank|an empty) (email|mail|message|e mail)",
+        "(new|compose|write|draft) (email|mail|message)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Compose"], "role": "Button", "then": {"see": ["New Message", "Message Body"]}}
+      ],
+      "how": "Choose Compose at the top left.",
+      "source": "schedule",
+      "checked": "page"
+    },
+    {
+      "id": "gmail.schedule",
+      "do": "Send this email later",
+      "say": [
+        "(schedule|delay) [this|the|my|sending this|sending the] (email|mail|message|send)",
+        "send (this|it|the email|this email) (later|tomorrow|at a later time|at another time|on monday|in the morning)",
+        "schedule send"
+      ],
+      "steps": [
+        {"do": "press", "name": ["More send options"], "role": "Button", "then": {"see": ["Schedule send"]}},
+        {"do": "press", "name": ["Schedule send"], "role": "MenuItem", "then": {"see": ["Pick date & time"]}},
+        {"do": "yours", "text": "Choose the day and time. Gmail sends it then."}
+      ],
+      "how": "In the email, choose the arrow next to Send, then Schedule send, and pick a time.",
+      "source": "schedule",
+      "checked": "page",
+      "needs": "an email you are writing",
+      "undo": "Open Scheduled at the left and cancel it.",
+      "asks": "You pick the time, and that is what sends it."
+    },
+    {
+      "id": "gmail.archive",
+      "do": "Archive this email",
+      "say": [
+        "archive (this|the|it|that|this one|the open) [email|mail|message|conversation|thread]",
+        "(put|move) (this|it) [email|mail] (in|into|to) [the] archive",
+        "(take|get) (this|it) [email] out of [the|my] inbox"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Archive"], "role": "Button", "then": {"see": ["Undo"]}}
+      ],
+      "how": "Choose Archive above the email. It stays in All Mail.",
+      "source": "toolbar",
+      "checked": "page",
+      "needs": "an open email",
+      "undo": "Undo at the bottom left"
+    },
+    {
+      "id": "gmail.unread",
+      "do": "Mark this email as unread",
+      "say": [
+        "(mark|set|make|flag) (this|the|it|that) [email|mail|message] [as] unread"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Mark as unread"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Mark as unread above the email.",
+      "source": "toolbar",
+      "checked": "page",
+      "needs": "an open email",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "gmail.snooze",
+      "do": "Bring this email back later",
+      "say": [
+        "snooze (this|the|it|that) [email|mail|message]",
+        "(remind me about|show me) this email (later|tomorrow|again later)",
+        "(put|move) this [email] (away|aside) (for later|until later|until tomorrow|for tomorrow)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Snooze"], "role": "Button", "then": {"see": ["Pick date & time", "Later today", "Tomorrow"]}},
+        {"do": "yours", "text": "Choose when it should come back."}
+      ],
+      "how": "Choose Snooze above the email, or More, Snooze, then pick a time.",
+      "source": "toolbar",
+      "checked": "part",
+      "needs": "an open email"
+    },
+    {
+      "id": "gmail.mute",
+      "do": "Mute this conversation",
+      "say": [
+        "mute (this|the|it|that) [email|mail|conversation|thread|message]",
+        "(stop|don't) (getting|show me) [new] replies (to|from) this [email|thread|conversation]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["More email options", "More"], "role": "Button", "then": {"see": ["Mute"]}},
+        {"do": "press", "name": ["Mute"], "role": "MenuItem", "then": {"see": ["Undo"]}}
+      ],
+      "how": "Choose More above the email, then Mute. New replies skip the inbox.",
+      "source": "toolbar",
+      "checked": "page",
+      "needs": "an open email",
+      "undo": "Undo at the bottom left",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "gmail.label",
+      "do": "Put a label on this email",
+      "say": [
+        "(add|put|apply|set|give) [a|this|the] (label|labels|tag) [on|to] [this|the|it] [email|mail|message]",
+        "(label|tag) (this|the|it) [email|mail|message]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Labels", "Label as"], "role": "Button", "then": {"see": ["Create new"]}},
+        {"do": "yours", "text": "Check the labels you want, then Apply."}
+      ],
+      "how": "Choose the Labels button above the email and check a label.",
+      "source": "labels",
+      "checked": "part",
+      "needs": "an open email"
+    },
+    {
+      "id": "gmail.move",
+      "do": "Move this email to a folder",
+      "say": [
+        "(move|file|put) (this|the|it) [email|mail|message] (to|in|into) (a folder|another folder|a label|another label|a different folder)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Move to"], "role": "Button", "then": {"see": ["Search", "Create new"]}},
+        {"do": "yours", "text": "Choose where it goes."}
+      ],
+      "how": "Choose Move to above the email and pick a label.",
+      "source": "toolbar",
+      "checked": "page",
+      "needs": "an open email",
+      "undo": "Undo at the bottom left",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "gmail.filter-like",
+      "do": "Make a filter from this email",
+      "say": [
+        "(make|create|set up|add) [a|an] (filter|rule) (from|for|like|based on) (this|this email|emails like this|messages like this|this sender)",
+        "filter (messages|emails|mail) like (this|these)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["More email options", "More"], "role": "Button", "then": {"see": ["Filter messages like these"]}},
+        {"do": "press", "name": ["Filter messages like these"], "role": "MenuItem", "then": {"see": ["Create filter"]}},
+        {"do": "yours", "text": "Check who it is for, then choose Create filter."}
+      ],
+      "how": "Choose More above the email, then Filter messages like these.",
+      "source": "toolbar",
+      "checked": "page",
+      "needs": "an open email",
+      "asks": "A filter keeps working on new mail, so you create it yourself."
+    },
+    {
+      "id": "gmail.event",
+      "do": "Make a calendar event from this email",
+      "say": [
+        "(make|create|add) [a|an] (calendar event|event|appointment|meeting) (from|out of|for) (this|the) [email|mail|message]",
+        "(add|put) this [email] (to|on|in) my calendar"
+      ],
+      "steps": [
+        {"do": "press", "name": ["More email options", "More"], "role": "Button", "then": {"see": ["Create event"]}},
+        {"do": "press", "name": ["Create event"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose More above the email, then Create event.",
+      "source": "toolbar",
+      "checked": "page",
+      "needs": "an open email",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "gmail.task",
+      "do": "Make a task from this email",
+      "say": [
+        "(make|create|add) [a|an] (task|to do|todo) (from|out of|for) (this|the) [email|mail|message]",
+        "add this [email] to [my|google] tasks"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Add to Tasks", "Add to tasks"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Add to Tasks above the email, or More, Add to Tasks.",
+      "source": "toolbar",
+      "checked": "part",
+      "needs": "an open email"
+    },
+    {
+      "id": "gmail.attach",
+      "do": "Attach a file",
+      "say": [
+        "(attach|add|include) [a|the|some|my] (file|files|document|photo|picture|attachment|pdf) [to this email|to the email|to it|here]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Attach files"], "role": "Button", "then": {"see": ["File name:"]}},
+        {"do": "yours", "text": "Choose the file."}
+      ],
+      "how": "In the email, choose Attach files at the bottom.",
+      "source": "reader",
+      "checked": "page",
+      "needs": "an email you are writing",
+      "wrong": "A file over 25 MB goes to Google Drive as a link."
+    },
+    {
+      "id": "gmail.confidential",
+      "do": "Send this email in confidential mode",
+      "say": [
+        "+on((confidential mode))",
+        "(send|make) (this|the) [email|mail|message] [in|as|with] (confidential|confidential mode|an expiration date|a passcode)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Toggle confidential mode"], "role": "Button", "then": {"see": ["Confidential mode"]}},
+        {"do": "yours", "text": "Set when it expires, then Save."}
+      ],
+      "how": "In the email, choose Toggle confidential mode, set when it ends, then Save.",
+      "source": "reader",
+      "checked": "page",
+      "needs": "an email you are writing"
+    },
+    {
+      "id": "gmail.signature",
+      "do": "Change your signature",
+      "say": [
+        "(change|set|edit|update|add|make|create|write) [the|my|a|an] [new] [email] signature",
+        "+open((signature settings))"
+      ],
+      "steps": [],
+      "how": "Choose the gear, See all settings, then find Signature in General. Choose Save Changes at the bottom.",
+      "source": "signature",
+      "checked": "page",
+      "go": "https://mail.google.com/mail/u/0/#settings/general",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one.",
+      "asks": "You choose Save Changes yourself."
+    },
+    {
+      "id": "gmail.away",
+      "do": "Set up an away message",
+      "say": [
+        "(set|turn on|make|create|write|set up|enable|activate|add) [the|my|a|an] (vacation responder|out of office|out of office reply|out of office message|away message|auto reply|automatic reply|vacation message|vacation reply)",
+        "(tell people|let people know) (i'm|i am) (away|on vacation|out of office)"
+      ],
+      "steps": [],
+      "how": "Choose the gear, See all settings, then find Vacation responder in General. Write the message and choose Save Changes.",
+      "source": "away",
+      "checked": "page",
+      "go": "https://mail.google.com/mail/u/0/#settings/general",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one.",
+      "asks": "It answers people for you, so you choose Save Changes yourself."
+    },
+    {
+      "id": "gmail.away-off",
+      "do": "Turn the away message off",
+      "say": [
+        "(turn off|stop|end|disable|remove|switch off) [the|my] (vacation responder|out of office|out of office reply|away message|auto reply|automatic reply|vacation message|vacation reply)",
+        "(i'm|i am) back from vacation"
+      ],
+      "steps": [],
+      "how": "Choose End now in the bar at the top of Gmail, or Vacation responder off in the settings.",
+      "source": "away",
+      "checked": "page",
+      "go": "https://mail.google.com/mail/u/0/#settings/general",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    },
+    {
+      "id": "gmail.labels",
+      "do": "Manage your labels",
+      "say": [
+        "(manage|edit|make|create|delete|organize) [a|the|my] [new] (label|labels|folder|folders)",
+        "add (a new|new) (label|labels|folder|folders)",
+        "+open((label settings))"
+      ],
+      "steps": [],
+      "how": "Choose the gear, See all settings, then Labels.",
+      "source": "labels",
+      "checked": "part",
+      "go": "https://mail.google.com/mail/u/0/#settings/labels",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    },
+    {
+      "id": "gmail.filters",
+      "do": "See your filters and blocked addresses",
+      "say": [
+        "(manage|edit|make|create|add|delete|see|show) [me] [a|the|my] [new] [email] (filter|filters|rule|rules)",
+        "+open((filter settings|blocked senders|blocked addresses|blocked list))"
+      ],
+      "steps": [],
+      "how": "Choose the gear, See all settings, then Filters and Blocked Addresses.",
+      "source": "reader",
+      "checked": "part",
+      "go": "https://mail.google.com/mail/u/0/#settings/filters",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    },
+    {
+      "id": "gmail.forwarding",
+      "do": "Open the forwarding settings",
+      "say": [
+        "+open((forwarding settings|forwarding|imap settings|pop settings))",
+        "(set up|turn on|turn off|stop|change) [email|mail|automatic] forwarding"
+      ],
+      "steps": [],
+      "how": "Choose the gear, See all settings, then Forwarding and POP/IMAP.",
+      "source": "reader",
+      "checked": "part",
+      "go": "https://mail.google.com/mail/u/0/#settings/fwdandpop",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one.",
+      "asks": "Forwarding sends your mail to another address, so you set it yourself."
+    },
+    {
+      "id": "gmail.inbox",
+      "do": "Open the inbox",
+      "say": [
+        "+open((inbox|emails|mail|messages))"
+      ],
+      "steps": [],
+      "how": "Choose Inbox at the left. More shows the folders that are hidden.",
+      "source": "search",
+      "checked": "part",
+      "go": "https://mail.google.com/mail/u/0/#inbox",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    },
+    {
+      "id": "gmail.sent",
+      "do": "Open the sent mail",
+      "say": [
+        "+open((what i sent|sent mail|sent emails|sent messages|emails i sent|sent folder))"
+      ],
+      "steps": [],
+      "how": "Choose Sent mail at the left. More shows the folders that are hidden.",
+      "source": "search",
+      "checked": "part",
+      "go": "https://mail.google.com/mail/u/0/#sent",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    },
+    {
+      "id": "gmail.drafts",
+      "do": "Open the drafts",
+      "say": [
+        "+open((drafts|draft emails|unfinished emails))"
+      ],
+      "steps": [],
+      "how": "Choose Drafts at the left. More shows the folders that are hidden.",
+      "source": "search",
+      "checked": "part",
+      "go": "https://mail.google.com/mail/u/0/#drafts",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    },
+    {
+      "id": "gmail.starred",
+      "do": "Open the starred mail",
+      "say": [
+        "+open((starred|starred emails|starred mail|emails i starred))"
+      ],
+      "steps": [],
+      "how": "Choose Starred mail at the left. More shows the folders that are hidden.",
+      "source": "search",
+      "checked": "part",
+      "go": "https://mail.google.com/mail/u/0/#starred",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    },
+    {
+      "id": "gmail.scheduled",
+      "do": "Open the scheduled mail",
+      "say": [
+        "+open((scheduled|scheduled emails|scheduled mail|emails i scheduled))"
+      ],
+      "steps": [],
+      "how": "Choose Scheduled mail at the left. More shows the folders that are hidden.",
+      "source": "search",
+      "checked": "part",
+      "go": "https://mail.google.com/mail/u/0/#scheduled",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    },
+    {
+      "id": "gmail.snoozed",
+      "do": "Open the snoozed mail",
+      "say": [
+        "+open((snoozed|snoozed emails|snoozed mail))"
+      ],
+      "steps": [],
+      "how": "Choose Snoozed mail at the left. More shows the folders that are hidden.",
+      "source": "search",
+      "checked": "part",
+      "go": "https://mail.google.com/mail/u/0/#snoozed",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    },
+    {
+      "id": "gmail.spam",
+      "do": "Open the spam folder",
+      "say": [
+        "+open((spam|spam folder|junk|junk mail|junk folder))"
+      ],
+      "steps": [],
+      "how": "Choose Spam folder at the left. More shows the folders that are hidden.",
+      "source": "search",
+      "checked": "part",
+      "go": "https://mail.google.com/mail/u/0/#spam",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    },
+    {
+      "id": "gmail.trash",
+      "do": "Open the trash",
+      "say": [
+        "+open((trash|deleted emails|deleted mail|trash folder|bin))"
+      ],
+      "steps": [],
+      "how": "Choose Trash at the left. More shows the folders that are hidden.",
+      "source": "search",
+      "checked": "part",
+      "go": "https://mail.google.com/mail/u/0/#trash",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    },
+    {
+      "id": "gmail.all",
+      "do": "Open all mail",
+      "say": [
+        "+open((all mail|archive|archived emails|archived mail|all my mail))"
+      ],
+      "steps": [],
+      "how": "Choose All Mail at the left. More shows the folders that are hidden.",
+      "source": "search",
+      "checked": "part",
+      "go": "https://mail.google.com/mail/u/0/#all",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    },
+    {
+      "id": "gmail.find-from",
+      "do": "Find emails from someone",
+      "say": [
+        "(find|show|search for|search|look for|get|see|pull up) [me] [all|the|all the|my|every] (emails|email|mail|messages|mails) from {who}",
+        "(find|show me|search for|see) (everything|anything|all) from {who}",
+        "(what|did) (emails did i get|i get any emails|i get mail|i get an email) from {who}"
+      ],
+      "steps": [],
+      "how": "Type from: and the name in the search box.",
+      "source": "search",
+      "checked": "page",
+      "go": "https://mail.google.com/mail/u/0/#search/from%3A{who}",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    },
+    {
+      "id": "gmail.find-to",
+      "do": "Find emails you sent to someone",
+      "say": [
+        "(find|show|search for|look for|get|see) [me] [all|the|all the|my|every] (emails|email|mail|messages) [i sent|that i sent|sent] to {who}"
+      ],
+      "steps": [],
+      "how": "Type to: and the name in the search box.",
+      "source": "search",
+      "checked": "page",
+      "go": "https://mail.google.com/mail/u/0/#search/to%3A{who}",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    },
+    {
+      "id": "gmail.find-attachments-from",
+      "do": "Find attachments from someone",
+      "say": [
+        "(find|show|search for|look for|get|see) [me] [all|the|all the|my|every] (attachments|files|emails with attachments|attachment|file|documents) from {who}"
+      ],
+      "steps": [],
+      "how": "Type has:attachment from: and the name in the search box.",
+      "source": "search",
+      "checked": "page",
+      "go": "https://mail.google.com/mail/u/0/#search/has%3Aattachment%20from%3A{who}",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    },
+    {
+      "id": "gmail.find-about",
+      "do": "Find emails about something",
+      "say": [
+        "(find|show|search for|look for|get|see) [me] [all|the|all the|my|every] (emails|email|mail|messages) (about|with|mentioning|containing|on) {what}",
+        "search [my] (email|emails|mail|gmail|inbox) for {what}"
+      ],
+      "steps": [],
+      "how": "Type the words in the search box.",
+      "source": "search",
+      "checked": "page",
+      "go": "https://mail.google.com/mail/u/0/#search/{what}",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    },
+    {
+      "id": "gmail.find-subject",
+      "do": "Find emails by subject",
+      "say": [
+        "(find|show|search for|look for) [me] [all|the|all the|my|every] (emails|email|mail|messages) with [the] (subject|title|subject line) {what}"
+      ],
+      "steps": [],
+      "how": "Type subject: and the words in the search box.",
+      "source": "search",
+      "checked": "page",
+      "go": "https://mail.google.com/mail/u/0/#search/subject%3A({what})",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    },
+    {
+      "id": "gmail.unread-list",
+      "do": "See only unread emails",
+      "say": [
+        "(show|find|see|open|list|filter) [me] [only] [all|the|all the|my|just] unread [emails|email|mail|messages|ones]",
+        "(what|which) emails (haven't i|did i not|have i not) read"
+      ],
+      "steps": [],
+      "how": "Type is:unread in the search box.",
+      "source": "search",
+      "checked": "page",
+      "go": "https://mail.google.com/mail/u/0/#search/is%3Aunread",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    },
+    {
+      "id": "gmail.with-attachments",
+      "do": "See emails with attachments",
+      "say": [
+        "(emails|messages) with (attachments|an attachment|files)",
+        "(show|find|see|list) [me] [only] [all|the|all the|my|just] (emails|email|mail|messages) (with|that have) [an] (attachments|attachment|files)",
+        "(show|find|see|list) [me] [all|the|my|all my] attachments"
+      ],
+      "steps": [],
+      "how": "Type has:attachment in the search box.",
+      "source": "search",
+      "checked": "page",
+      "go": "https://mail.google.com/mail/u/0/#search/has%3Aattachment",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    },
+    {
+      "id": "gmail.large",
+      "do": "Find big emails",
+      "say": [
+        "(show|find|see|list) [me] [only] [all|the|all the|my|just] (big|large|huge|biggest|largest) (emails|email|mail|messages|attachments)",
+        "(what|which emails) (takes up|take up|is taking up) [the most|my|so much] (space|storage) [in gmail|in my inbox]"
+      ],
+      "steps": [],
+      "how": "Type larger:10M in the search box. It finds emails over 10 MB.",
+      "source": "search",
+      "checked": "page",
+      "go": "https://mail.google.com/mail/u/0/#search/larger%3A10M",
+      "wrong": "This opens the first Google account. Switch with your picture at the top right when you use more than one."
+    }
+  ]
+}

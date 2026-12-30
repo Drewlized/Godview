@@ -462,6 +462,10 @@ internal sealed class Brain : IDisposable
     internal Task<string> LocalCards(string instructions,string prompt,string picture,CancellationToken token)
         => Generate(prompt,picture,_=>{},token,instructions,goal:prompt,offlineOnly:true);
 
+    // Only for the engine on this PC: other providers don't read llama.cpp grammars.
+    internal Task<string> FastPick(string instructions,string prompt,string grammar,CancellationToken token)
+        => Generate(prompt,null,_=>{},token,instructions,goal:prompt,offlineOnly:true,grammar:grammar);
+
     // Constrain the small models at generation time. In particular, chat and
     // screen questions must end immediately without inventing argument text.
     static readonly object RouteFormat = new {
@@ -481,7 +485,7 @@ internal sealed class Brain : IDisposable
     public Task<string> RouteWindows(string instructions, string prompt, CancellationToken token)
         => Generate(prompt,null,_=>{},token,instructions,true,windows:true);
 
-    async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false,bool windows=false)
+    async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false,bool windows=false,string grammar="")
     {
         bool adaptive=Online==null && Profile=="Balanced";
         if(adaptive)await switching.WaitAsync(token);
@@ -491,9 +495,11 @@ internal sealed class Brain : IDisposable
             if(Online==null)await GraphicsGuard.Started.WaitAsync(token);
             string wanted=Available(SelectSize(request,route,picture!=null,localFrame),size=>ModelSafety.Required(ModelSafety.Suffix(size)).All(ModelSafety.Present));
             if(Online==null)wanted=Suited(wanted);
+            // Tried on 2026-12-30: 4B says yes to any name that shares a word. See fast-planner.md.
+            if(grammar.Length>0 && wanted is ("2B" or "4B"))throw new IOException("This choice needs the 8B model or a larger one.");
             string about=route?prompt.LastIndexOf(Utterance,StringComparison.Ordinal) is >=0 and var at?prompt[(at+Utterance.Length)..]:"":planner==null?UserWords(prompt,picture!=null):goal;
             string saved=Online==null && !localFrame && !offlineOnly && about.Length>0?Memories?.Invoke(about,planner!=null)??"":"";
-            return await GenerateCore(prompt,picture,stream,token,planner,route,localFrame,wanted,offlineOnly,saved,windows);
+            return await GenerateCore(prompt,picture,stream,token,planner,route,localFrame,wanted,offlineOnly,saved,windows,grammar);
         }finally{if(adaptive)switching.Release();}
     }
 
@@ -559,13 +565,13 @@ internal sealed class Brain : IDisposable
         int at=prompt.LastIndexOf(Utterance,StringComparison.Ordinal);
         return at<0?prompt+"\n"+saved:prompt[..at]+"\n"+saved+prompt[at..];
     }
-    async Task<string> GenerateCore(string prompt,string? picture,Action<string> stream,CancellationToken token,string? planner,bool route,bool localFrame,string wanted,bool offlineOnly=false,string saved="",bool windows=false)
+    async Task<string> GenerateCore(string prompt,string? picture,Action<string> stream,CancellationToken token,string? planner,bool route,bool localFrame,string wanted,bool offlineOnly=false,string saved="",bool windows=false,string grammar="")
     {
         var remote=Online;
         if(offlineOnly && remote!=null)throw new OperationCanceledException("Local vision is no longer selected.");
         var context=SynchronizationContext.Current;
         bool send=remote!=null;
-        string preferences=Preferences==null?"":await Preferences.Read(send,planner!=null,localFrame||picture!=null,token);
+        string preferences=Preferences==null || grammar.Length>0?"":await Preferences.Read(send,planner!=null,localFrame||picture!=null,token);
         token.ThrowIfCancellationRequested();
         if(!ReferenceEquals(remote,Online))throw new OperationCanceledException("Provider changed.");
         if(send && (picture!=null || planner!=null || localFrame) && !OnlineVision)
@@ -635,6 +641,8 @@ internal sealed class Brain : IDisposable
         // parsing off the render thread, and coalesce bursts of decoded tokens.
         byte[] Serialize(){
             messages.Add(BuildUserMessage(prompt,preferences,picture));
+            // Never together with response_format, which would replace the grammar.
+            if(grammar.Length>0)return JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=EngineSlots.For(wanted,true,false,false),temperature=0.0,max_tokens=FastPlanning.ModelTokens,stream=true,grammar});
             return planner==null ? JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=EngineSlots.Chat,repeat_penalty=1.12,repeat_last_n=160,temperature=0.35,max_tokens=480,stream=true}) :
                 JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=EngineSlots.For(wanted,true,route,windows),temperature=0.0,max_tokens=210,stream=true,response_format=route?RouteFormat:new {type="json_object"}});
         }

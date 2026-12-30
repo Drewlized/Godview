@@ -51,7 +51,7 @@ Check(Judge(Ask,"Albums")==FastWhy.None && Judge("Click “Save as…” please"
 Check(Judge(Ask,"Settings")==FastWhy.NotAsked && Judge("open the artist","Art")==FastWhy.NotAsked,"a control that the person did not name, or part of a word, is not");
 foreach(var request in new[]{"click Albums but not Recent","don’t click Recent","never open Recent","click Recent unless it is empty","click Albums if you see it, then Recent",
     "why did you click Recent","what does Recent do","is Recent broken","he said click Recent","the page says click Recent","stop clicking Recent","close Recent","click Recent tomorrow","click Albums later, then Recent","click Recent, no","click Recent, no, Albums","click Recent, tomorrow",
-    "nunca pulses Recent","solo abre Albums, sin tocar Recent","click Albums, sin tocar Recent","Recent","Recent?","click Recent?","I like Recent","don’t you dare click Recent","click Recent twice","click Recent mañana","click Recent, mañana","click Recent or Albums","click Recent when it is ready","click Albums then play Recent","click the thing under Recent","I clicked Recent","open Albums, wait for me, then Recent"})
+    "nunca pulses Recent","solo abre Albums, sin tocar Recent","click Albums, sin tocar Recent","Recent","Recent?","click Recent?","I like Recent","don’t you dare click Recent","click Recent twice","click Recent and scratch that","click Recent then nevermind","click everything besides Library, Recent","click Recent then hang on","click Recent mañana","click Recent, mañana","click Recent or Albums","click Recent when it is ready","click Albums then play Recent","click the thing under Recent","I clicked Recent","open Albums, wait for me, then Recent"})
     Check(Judge(request,"Recent")==FastWhy.NotAsked,"a limit or condition goes back: "+request);
 foreach(var (request,want) in new[]{("Can you click Library, then Albums?","library|albums"),("okay, please open my Library and then go to Recent for me","library|recent"),("press the Library button. Then the Recent tab, thanks","library|recent"),
     ("click on the button called Next then next","next|next"),("click Import and export, then Library","import and export|library"),("open Library, Albums and Recent","library|albums|recent"),("hit Select all and then something new","select all|something new"),("click Version 2.0 then Library","version 2 0|library")})
@@ -196,7 +196,7 @@ for(int at=0;at<=1500;at+=20){
 Check(true,"“stop” at 76 different moments: ends at once, and nothing is pressed after it");
 for(int at=0;at<=1500;at+=20){
     var desk=Library();int after=-1;
-    desk.Clock.At(at,()=>{desk.Person=true;after=desk.Pressed.Count;});
+    desk.Clock.At(at,()=>{desk.Person_=true;after=desk.Pressed.Count;});
     var e=Thrown(()=>Go(desk,Three()));
     if(!(e is InputTakeoverException && desk.Pressed.Count==after && desk.Listening==0))throw new Exception("FAIL takeover at "+at);
 }
@@ -269,6 +269,120 @@ Check(true,"mouse or keyboard use at 76 different moments: ends as a takeover, a
     Check(model.Asked==1,"and once about a screen that stays the same");
 }
 
+// Known steps: a skill, or any job whose controls are known beforehand
+FastResult Carry(Desk desk,string json,FastNotes? notes=null,CancellationToken token=default,IFastModel? model=null){
+    var steps=KnownSteps.Read("["+json+"]");
+    if(KnownSteps.Problems(steps) is {Count:>0} p)throw new Exception("FAIL the test's own steps: "+string.Join(" ",p));
+    return Play(desk,()=>new FastLoop(desk,model,Lasting,desk.Clock).Carry(steps,true,notes??new(),token));
+}
+static string Press(string name,string more="",string role="Button")=>$$"""{"do":"press","name":["{{name}}"],"role":"{{role}}"{{(more==""?"":","+more)}}}""";
+Desk Sheet(){
+    var desk=new Desk();desk.Show("Insert","TabItem",R(10,10,80,20));
+    desk.On["Insert"]=()=>desk.Clock.At(desk.Clock.Now+200,()=>desk.Show("PivotTable",R(10,50,80,20)));
+    desk.On["PivotTable"]=()=>desk.Clock.At(desk.Clock.Now+400,()=>{desk.Show("Create PivotTable","Text",R(300,10,200,20));desk.Show("OK",R(300,90,80,20));});
+    desk.On["OK"]=()=>{desk.Hide("Create PivotTable");desk.Hide("OK");desk.Show("PivotTable Fields","Text",R(600,10,200,20));};
+    return desk;
+}
+const string pivot="""{"do":"press","name":["Insert"],"role":"TabItem"},{"do":"press","name":["PivotTable"],"role":"Button","then":{"see":["Create PivotTable"]}},{"do":"press","name":["OK"],"role":"Button","then":{"see":["PivotTable Fields"]}}""";
+{
+    var desk=Sheet();var notes=new FastNotes();
+    var r=Carry(desk,pivot,notes);
+    Check(r==new FastResult(FastWhy.None,3,false,true) && desk.Pressed.SequenceEqual(["Insert","PivotTable","OK"]) && desk.Questions.Count==0 && desk.Listening==0,"a skill of three steps, each checked, where today's rules need no question");
+    desk=Sheet();desk.Rule=s=>s.Name![0]=="Insert"?FastMay.Go:FastMay.Ask;
+    r=Carry(desk,pivot);
+    Check(r.Confirmed && desk.Questions.SequenceEqual(["Press “PivotTable”?","Press “OK”?"]) ,"a button that needs a question gets it at the start, and OK only when it is on the screen: "+string.Join(" ",desk.Questions));
+    Check(desk.PressedAt[2]>=desk.PressedAt[1]+2400,"OK is not pressed before the answer");
+    foreach(int no in new[]{0,1}){
+        desk=Sheet();desk.Rule=s=>s.Name![0]=="Insert"?FastMay.Go:FastMay.Ask;
+        if(no==0)desk.Says=false;else desk.On["PivotTable"]+=()=>desk.Says=false;
+        Check(Thrown(()=>Carry(desk,pivot)) is OperationCanceledException && !desk.Pressed.Contains("OK") && (no==1 || desk.Pressed.Count==0) && desk.Listening==0,"“no” ends it there, question "+(no+1));
+    }
+    desk=Sheet();desk.Rule=s=>s.Name![0]=="OK"?FastMay.Person:FastMay.Go;
+    desk.On["PivotTable"]+=()=>desk.Clock.At(desk.Clock.Now+9000,()=>{desk.Person_=true;desk.On["OK"]();});
+    r=Carry(desk,pivot);
+    Check(r is {Why:FastWhy.None,Done:3} && desk.Pressed.SequenceEqual(["Insert","PivotTable"]) && desk.Questions.Single().StartsWith("Press “OK” yourself"),"what only the person may press, they press, and the job sees the result");
+    desk=Sheet();desk.Rule=s=>s.Name![0]=="OK"?FastMay.Person:FastMay.Go;
+    r=Carry(desk,pivot);
+    Check(r is {Why:FastWhy.Person,Done:2,Sent:false} && desk.Clock.Now<33_000,"if they don't, it ends after 30 seconds");
+    desk=Sheet();desk.On["PivotTable"]=()=>desk.Change();
+    r=Carry(desk,pivot);
+    Check(r==new FastResult(FastWhy.NotConfirmed,1,true,false) && desk.Pressed.Count(p=>p=="PivotTable")==1,"a step without its result ends the job, and is not repeated");
+}
+{
+    var desk=new Desk();desk.Show("Unmute",R(10,10,80,20));
+    string mute=Press("Mute","\"unless\":{\"see\":[\"Unmute\"]},\"then\":{\"see\":[\"Unmute\"]}");
+    var notes=new FastNotes();
+    Check(Carry(desk,mute,notes) is {Why:FastWhy.None,Done:1} && desk.Pressed.Count==0 && notes.Read().Single().What==FastEvent.Skipped,"“unless”: what is already so is not done again");
+    desk=new Desk();desk.Show("Mute",R(10,10,80,20));desk.On["Mute"]=()=>{desk.Hide("Mute");desk.Show("Unmute",R(10,10,80,20));};
+    Check(Carry(desk,mute).Confirmed && desk.Pressed.SequenceEqual(["Mute"]),"and otherwise it is");
+}
+{
+    var desk=new Desk();desk.Show("OK",R(10,10,80,20));desk.Rule=_=>FastMay.Ask;desk.On["OK"]=()=>desk.Show("Saved",R(10,60,80,20));
+    Check(Carry(desk,"""{"do":"press","name":["OK"],"role":"Button","then":{"see":["Saved"]},"wait":1500}""").Confirmed && desk.Questions.Count==1,"thinking about a question for two seconds takes nothing from the step's own 1.5 seconds");
+    desk=new Desk();desk.Show("Submit",R(10,10,80,20));desk.Rule=_=>FastMay.Person;
+    var r=Carry(desk,"""{"do":"press","name":["Submit"],"role":"Button","then":{"unsure":true}}""");
+    Check(r==new FastResult(FastWhy.Approval,0,false,false) && desk.Pressed.Count==0 && desk.Questions.Count==0,"what only the person may press, with no visible result, is left at once");
+    desk=new Desk();
+    Check(Carry(desk,"""{"do":"press","name":["Got it"],"role":"Button","maybe":true,"then":{"gone":["Got it"]},"wait":600},{"do":"key","key":"F5","then":{"unsure":true}}""").Finished && desk.Pressed.SequenceEqual(["F5"]),"a tip that never shows is no failure, also before a key");
+}
+{
+    string tip=Press("Got it","\"maybe\":true")+","+Press("Next","\"then\":{\"see\":[\"Page 2\"]}");
+    foreach(bool there in new[]{true,false}){
+        var desk=new Desk();desk.Show("Next",R(10,90,80,20));desk.On["Next"]=()=>desk.Show("Page 2",R(300,90,80,20));
+        if(there){desk.Show("Got it",R(10,10,80,20));desk.On["Got it"]=()=>desk.Hide("Got it");}
+        var r=Carry(desk,tip);
+        Check(r.Finished && desk.Pressed.SequenceEqual(there?["Got it","Next"]:["Next"]) && desk.Clock.Now<1500,there?"a tip that shows is closed":"a tip that doesn't show costs under "+desk.Clock.Now+" ms");
+    }
+}
+{
+    const string dark="""{"do":"set","name":["Dark mode"],"role":"CheckBox","on":true}""";
+    foreach(var (was,deaf) in new[]{(true,false),(false,false),(false,true)}){
+        var desk=new Desk{Deaf=deaf};desk.Show("Dark mode","CheckBox",R(10,10,80,20));desk.States["Dark mode"]=was;
+        var r=Carry(desk,dark);
+        Check(desk.Pressed.Count==(was?0:1) && r==(deaf?new FastResult(FastWhy.NotConfirmed,0,true,false):new FastResult(FastWhy.None,1,false,true)),was?"a switch that is on already is left alone":deaf?"a switch that doesn't change is reported":"a switch is set and read back");
+    }
+    var none=new Desk();none.Show("Dark mode","CheckBox",R(10,10,80,20));
+    Check(Carry(none,dark).Why==FastWhy.Refused && none.Pressed.Count==0,"a switch whose state can't be read is not touched");
+    const string fill="""{"do":"fill","name":["Search"],"role":"Edit","text":"red lamps"}""";
+    foreach(string had in new[]{"","my own words","red lamps"}){
+        var desk=new Desk();desk.Show("Search","Edit",R(10,10,80,20));desk.Texts["Search"]=had;
+        Check(Carry(desk,fill).Confirmed && desk.Texts["Search"]=="red lamps" && desk.Questions.Count==(had=="my own words"?1:0) && desk.Pressed.Count==(had=="red lamps"?0:1),had switch{""=>"an empty field is filled and read back","red lamps"=>"the same words are not written twice",_=>"words that are there are replaced only after a yes"});
+    }
+    var no=new Desk{Says=false};no.Show("Search","Edit",R(10,10,80,20));no.Texts["Search"]="my own words";
+    Check(Thrown(()=>Carry(no,fill)) is OperationCanceledException && no.Texts["Search"]=="my own words","and after a no they stay");
+}
+{
+    var desk=new Desk{Title="Chats"};desk.Show("Anna, see you at 8","ListItem",R(10,10,80,20));desk.Show("Annabel, thanks","ListItem",R(10,50,80,20));desk.On["Anna, see you at 8"]=()=>{desk.Title="Anna - Chats";desk.Change();};
+    var chat=KnownSteps.Fill(KnownSteps.Read("""[{"do":"press","name":["{who}"],"role":"ListItem","match":"starts","then":{"title":["{who}"]}}]"""),new Dictionary<string,string>{["who"]="Anna"})!;
+    var r=Play(desk,()=>new FastLoop(desk,null,Lasting,desk.Clock).Carry(chat,true,new(),default));
+    Check(r.Confirmed && desk.Pressed.SequenceEqual(["Anna, see you at 8"]),"the chat that begins with the name, not Annabel, checked by the window title");
+    desk=new Desk();desk.Show("Anna, see you at 8","ListItem",R(10,10,80,20));desk.Show("Anna Berg, hi","ListItem",R(10,50,80,20));
+    r=Play(desk,()=>new FastLoop(desk,null,Lasting,desk.Clock).Carry(chat,true,new(),default));
+    Check(r.Why==FastWhy.Ambiguous && desk.Pressed.Count==0,"two chats that begin with it: nothing pressed");
+    desk=new Desk();desk.Show("Export","TabItem",R(10,10,80,20));desk.Show("Export","Button",R(10,50,80,20));desk.On["Export"]=()=>desk.Show("Ready",R(300,10,80,20));
+    r=Carry(desk,Press("Export","\"then\":{\"see\":[\"Ready\"]}"));
+    Check(r.Confirmed && desk.Boxes[0].Y==50,"the role tells two with one name apart");
+    desk=new Desk();
+    r=Carry(desk,"""{"do":"key","key":"Ctrl+Shift+B","then":{"unsure":true}}""");
+    Check(r==new FastResult(FastWhy.None,1,false,false) && desk.Pressed.SequenceEqual(["Ctrl+Shift+B"]),"an “unsure” key goes out once, and is never called checked");
+    desk=new Desk();desk.On["F5"]=()=>{desk.Title="Slide Show";desk.Change();};
+    Check(Carry(desk,"""{"do":"key","key":"F5","then":{"title":["Slide show"]}}""").Confirmed,"a key can be checked by the window title");
+    desk=new Desk();desk.Clock.At(3000,()=>desk.Show("Preview",R(10,10,80,20)));
+    Check(Carry(desk,"""{"do":"yours","text":"Choose a file."},{"do":"wait","then":{"see":["Preview"]},"wait":9000}""") is {Why:FastWhy.Person},"a step for the person needs a result to wait for");
+    desk=new Desk();desk.Clock.At(3000,()=>{desk.Person_=true;desk.Show("Preview",R(10,10,80,20));});
+    Check(Carry(desk,"""{"do":"yours","text":"Choose a file.","then":{"see":["Preview"]}}""").Finished && desk.Questions.Single()=="Choose a file.","the person's own step is waited for, and their mouse is no takeover then");
+}
+for(int at=0;at<=1400;at+=20){
+    var desk=Sheet();using var stop=new CancellationTokenSource();int after=-1;
+    desk.Clock.At(at,()=>{stop.Cancel();after=desk.Pressed.Count;});
+    var e=Thrown(()=>Carry(desk,pivot,token:stop.Token));
+    if(!(e is OperationCanceledException && desk.Pressed.Count==after && desk.Listening==0 || e==null && after==-1))throw new Exception("FAIL stop in a skill at "+at);
+    desk=Sheet();after=-1;desk.Clock.At(at,()=>{desk.Person_=true;after=desk.Pressed.Count;});
+    e=Thrown(()=>Carry(desk,pivot));
+    if(!(e is InputTakeoverException && desk.Pressed.Count==after && desk.Listening==0 || e==null && after==-1))throw new Exception("FAIL takeover in a skill at "+at);
+}
+Check(true,"“stop” and the person's own mouse at 71 moments of a skill: nothing is pressed after either");
+
 // With the slower planner
 FastResult Task_(Desk desk,Planner planner,FastNotes notes,CancellationToken token=default,string request=Ask)=>
     Play(desk,()=>FastTask.Run(request,planner,new FastLoop(desk,null,Lasting,desk.Clock),notes,token));
@@ -326,120 +440,3 @@ FastResult Task_(Desk desk,Planner planner,FastNotes notes,CancellationToken tok
     Check(e is InvalidOperationException {Message:"One plan at a time."},"two plans can't run at once");
 }
 Console.WriteLine($"{passed} checks passed.");
-
-// A window with named controls, on the real screen index.
-sealed class Desk:IFastWorld{
-    internal readonly Clock Clock=new();
-    readonly SceneIndex index=new(s=>[FastScope.Words(s)]);
-    readonly List<(string Name,string Kind,Rectangle Box)> controls=[];
-    readonly List<Action<FastChange>> ears=[];
-    internal readonly Dictionary<string,Action> On=[];
-    internal readonly List<string> Pressed=[];
-    internal readonly List<long> PressedAt=[];
-    internal readonly List<Rectangle> Boxes=[];
-    internal bool Person,Front=true,AutoRead=true;
-    internal bool? Allowed=true;
-    internal int Looks,Listens,Refuse,Attempts;
-    internal int Listening=>ears.Count;
-    internal Func<Task> OnHold=()=>Task.CompletedTask;
-    public Rectangle Area=>new(0,0,1000,800);
-    internal Desk(){index.Changed([Area],0);Read();}
-    internal void Read(){long v=index.Version;index.PublishControls(Area,v,controls);index.PublishText(Area,v,[]);}
-    void Tell(Rectangle box,FastSignal kind=FastSignal.Screen){
-        index.Changed([box],Clock.Now);if(AutoRead)Read();
-        foreach(var ear in ears.ToArray())ear(new(kind,box));
-    }
-    internal void Show(string name,Rectangle box){controls.Add((name,"Button",box));Tell(box);}
-    internal void Hide(string name){var c=controls.First(c=>c.Name==name);controls.Remove(c);Tell(c.Box);}
-    internal void Move(string name,Rectangle box){Hide(name);Show(name,box);}
-    internal void Change()=>Tell(new(600,600,10,10));
-    internal void Open()=>Tell(new(600,600,10,10),FastSignal.Opened);
-    public IDisposable Listen(Action<FastChange> changed){Listens++;ears.Add(changed);return new End(()=>ears.Remove(changed));}
-    public bool SameWindow(){if(Person)throw new InputTakeoverException("The person is using the computer.");return Front;}
-    public Task Hold(CancellationToken token)=>OnHold().WaitAsync(token);
-    public Task<SceneFind> Find(string label,CancellationToken token){Looks++;return Task.FromResult(index.Find(FastScope.Words(label),Area,_=>true));}
-    public Task<bool?> Automatic(string label,Rectangle box,CancellationToken token)=>Task.FromResult(Allowed);
-    public Task<bool> Press(string label,Rectangle box,CancellationToken token){
-        token.ThrowIfCancellationRequested();Attempts++;
-        if(Refuse-->0)return Task.FromResult(false);
-        // What is really there, whatever the loop believes.
-        Pressed.Add(controls.First(c=>c.Box.Contains(SceneIndex.Middle(box))).Name);PressedAt.Add(Clock.Now);Boxes.Add(box);
-        if(On.TryGetValue(label,out var then))then();
-        return Task.FromResult(true);
-    }
-    sealed class End(Action end):IDisposable{public void Dispose()=>end();}
-}
-sealed class Model(Func<FastQuestion,FastAnswer> answer,Clock? clock=null,int ms=0):IFastModel{
-    internal int Asked;
-    public async Task<FastAnswer> Look(FastQuestion question,CancellationToken token){
-        Asked++;var said=answer(question);
-        if(clock!=null)await Task.Delay(TimeSpan.FromMilliseconds(ms),clock,token);
-        return said;
-    }
-}
-sealed class Planner(Clock clock,int ms,params FastPlan[] plans):IFastPlanner{
-    internal readonly List<FastNote[]> Seen=[];
-    internal bool Deaf;
-    public async Task<FastPlan?> Next(string request,FastNote[] notes,CancellationToken token){
-        Seen.Add(notes);
-        await Task.Delay(TimeSpan.FromMilliseconds(ms),clock,Deaf?default:token);
-        return Seen.Count<=plans.Length?plans[Seen.Count-1]:null;
-    }
-}
-// One thread, and time that passes only when nothing else is left to do.
-sealed class Clock:TimeProvider{
-    sealed class Pump:SynchronizationContext{
-        internal readonly System.Collections.Concurrent.ConcurrentQueue<Action> Work=new();
-        public override void Post(SendOrPostCallback d,object? state)=>Work.Enqueue(()=>d(state));
-    }
-    sealed class Alarm(Clock clock,TimerCallback call,object? state):ITimer{
-        internal long Due,Order;
-        internal void Ring()=>call(state);
-        public bool Change(TimeSpan due,TimeSpan period){
-            clock.alarms.Remove(this);
-            if(due!=Timeout.InfiniteTimeSpan){Due=clock.Now+(long)Math.Ceiling(due.TotalMilliseconds);Order=clock.order++;clock.alarms.Add(this);}
-            return true;
-        }
-        public void Dispose()=>clock.alarms.Remove(this);
-        public ValueTask DisposeAsync(){Dispose();return default;}
-    }
-    readonly List<Alarm> alarms=[];
-    readonly List<(long At,long Order,Action Do)> planned=[];
-    long order;
-    internal long Now;
-    internal int Made;
-    internal int Timers=>alarms.Count;
-    public override long TimestampFrequency=>1000;
-    public override long GetTimestamp()=>Now;
-    public override ITimer CreateTimer(TimerCallback call,object? state,TimeSpan due,TimeSpan period){Made++;var a=new Alarm(this,call,state);a.Change(due,period);return a;}
-    internal void At(long at,Action act)=>planned.Add((at,order++,act));
-    bool Step(long limit){
-        var alarm=alarms.OrderBy(a=>a.Due).ThenBy(a=>a.Order).FirstOrDefault();
-        var plan=planned.OrderBy(p=>p.At).ThenBy(p=>p.Order).FirstOrDefault();
-        bool first=plan.Do!=null && (alarm==null || plan.At<=alarm.Due);
-        if(plan.Do==null && alarm==null)return false;
-        long next=first?plan.At:alarm!.Due;
-        if(next>limit)return false;
-        Now=Math.Max(Now,next);
-        if(first){planned.Remove(plan);plan.Do!();}else{alarms.Remove(alarm!);alarm!.Ring();}
-        return true;
-    }
-    internal T Run<T>(Func<Task<T>> work){
-        var old=SynchronizationContext.Current;var pump=new Pump();SynchronizationContext.SetSynchronizationContext(pump);
-        try{
-            var task=work();
-            while(!task.IsCompleted){
-                if(pump.Work.TryDequeue(out var next)){next();continue;}
-                // Some continuations pass through the thread pool before they come back here.
-                if(Busy()){Thread.Yield();continue;}
-                if(pump.Work.IsEmpty && !task.IsCompleted && !Step(long.MaxValue))throw new Exception("The loop waits for something that never comes.");
-            }
-            return task.GetAwaiter().GetResult();
-        }finally{SynchronizationContext.SetSynchronizationContext(old);}
-    }
-    static bool Busy(){
-        ThreadPool.GetMaxThreads(out int most,out _);ThreadPool.GetAvailableThreads(out int free,out _);
-        return ThreadPool.PendingWorkItemCount>0 || free<most;
-    }
-    internal void Pass(long ms){long end=Now+ms;while(Step(end)){}Now=end;}
-}

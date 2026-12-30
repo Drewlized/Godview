@@ -286,8 +286,8 @@ internal static class ModelInstaller
             // Never infer verified contents from nonempty files or a marker alone.
             // A legacy installation stays available until a verified replacement is staged.
             if(await InstalledMatches(target,asset,extracts,report,ct).ConfigureAwait(false))return;
-            await Download(asset,cache,report,ct).ConfigureAwait(false);
             Directory.CreateDirectory(stage);
+            await Download(asset,cache,report,ct).ConfigureAwait(false);
             // Hold the exact verified bytes through extraction. A concurrent cache
             // replacement between download and open cannot change what we install.
             using(var source=new FileStream(cache,FileMode.Open,FileAccess.Read,FileShare.Read,128*1024,FileOptions.SequentialScan))
@@ -501,6 +501,7 @@ internal static class ModelInstaller
             Directory.CreateDirectory(Path.GetDirectoryName(key)!);
             using var lease=await Lease(key+".download.lock",asset,report,ct).ConfigureAwait(false);
             if(await Verified(key,asset,report,ct).ConfigureAwait(false))return;
+            if(await Reuse(key,asset,report,ct).ConfigureAwait(false))return;
             string part=key+".partial";
             if(File.Exists(part)&&(File.GetAttributes(part)&FileAttributes.ReparsePoint)!=0)
                 throw new IOException("A model download cannot write through a linked partial file.");
@@ -513,7 +514,15 @@ internal static class ModelInstaller
             }
             if(asset.Bytes>0&&offset>=asset.Bytes){File.Delete(part);offset=0;}
             RequireSpace(key,asset.Bytes-offset);
-            await Transfer(asset,part,offset,report,ct).ConfigureAwait(false);
+            bool fetched=false;
+            if(asset.Bytes-offset>=FastTransfer.Smallest)
+            {
+                report?.Invoke(new(asset.Id,offset,asset.Bytes,"Connecting"));
+                fetched=await new FastTransfer(Http,asset.Url,asset.File,asset.Bytes).Run(part,offset,(done,waiting)=>
+                    report?.Invoke(new(asset.Id,done,asset.Bytes,waiting?"Reconnecting":"Downloading")),ct).ConfigureAwait(false);
+                if(!fetched)offset=File.Exists(part)?new FileInfo(part).Length:0;
+            }
+            if(!fetched)await Transfer(asset,part,offset,report,ct).ConfigureAwait(false);
             if(!await Verified(part,asset,report,ct).ConfigureAwait(false))
             {
                 File.Delete(part);
@@ -527,6 +536,36 @@ internal static class ModelInstaller
         finally{gate.Release();}
     }
 
+    // Another copy of Godview, LM Studio or a Hugging Face download may have this file already.
+    static async Task<bool> Reuse(string key,Asset asset,Action<Progress>? report,CancellationToken ct)
+    {
+        foreach(string found in ModelsElsewhere.Files(key,asset.Url,asset.Bytes,asset.Sha256))
+        {
+            string trial=key+".reuse-"+Guid.NewGuid().ToString("N");
+            try
+            {
+                report?.Invoke(new(asset.Id,0,asset.Bytes,"Checking a copy on this PC"));
+                await Borrow(found,trial,ct).ConfigureAwait(false);
+                // Our own name for the file is checked, so nothing can be swapped in between.
+                if(!await Verified(trial,asset,report,ct).ConfigureAwait(false))continue;
+                ct.ThrowIfCancellationRequested();
+                File.Move(trial,key,true);
+                try{File.Delete(key+".partial");}catch(IOException){}catch(UnauthorizedAccessException){}
+                return true;
+            }
+            catch(Exception e) when(e is IOException or UnauthorizedAccessException){} // Download it instead.
+            finally{try{File.Delete(trial);}catch(IOException){}catch(UnauthorizedAccessException){}}
+        }
+        return false;
+    }
+    static async Task Borrow(string from,string to,CancellationToken ct)
+    {
+        if(ModelsElsewhere.Link(from,to))return;
+        using var source=new FileStream(from,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete,1,FileOptions.Asynchronous|FileOptions.SequentialScan);
+        RequireSpace(to,source.Length);
+        using var target=new FileStream(to,FileMode.CreateNew,FileAccess.Write,FileShare.None,1,FileOptions.Asynchronous|FileOptions.SequentialScan);
+        await source.CopyToAsync(target,1024*1024,ct).ConfigureAwait(false);
+    }
     static async Task Transfer(Asset asset,string part,long offset,Action<Progress>? report,CancellationToken ct)
     {
         report?.Invoke(new(asset.Id,offset,asset.Bytes,"Connecting"));

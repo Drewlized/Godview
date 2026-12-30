@@ -172,7 +172,6 @@ public partial class Popup : Window
             tray.ContextMenuStrip.Items.Add("Talk",null,(_,_)=>Reveal(true));
             tray.ContextMenuStrip.Items.Add("Stop",null,(_,_)=>TaskAction("--stop"));
             tray.ContextMenuStrip.Items.Add("Stop and hide",null,(_,_)=>TaskAction("--hide"));
-            tray.ContextMenuStrip.Items.Add("My jobs",null,(_,_)=>OpenJobs());
             tray.ContextMenuStrip.Items.Add("Settings",null,(_,_)=>TaskAction("--settings"));
             tray.ContextMenuStrip.Items.Add("Quit",null,(_,_)=>Close());
         }
@@ -193,9 +192,10 @@ public partial class Popup : Window
         Closed+=(_,_)=>ModelDownloads.Installed-=OnInstalled;
         RefreshSpeechStatus();
         SetMini(true);
-        SetupDock();
+        SetupDock();if(!check && !fieldMode)SetupPanel();
         if(!trayStartup)Opacity=1;
-        if(speechSetupNeeded&&!trayStartup)Caption("Select ! to set up voice. Typing is available.");
+        if(shortcutNotice!=null&&!trayStartup)Caption(shortcutNotice);
+        else if(speechSetupNeeded&&!trayStartup)Caption("Select ! to set up voice. Typing is available.");
         if(trayStartup){
             hidden=DateTime.UtcNow;
             Hide();
@@ -220,6 +220,8 @@ public partial class Popup : Window
         if(message==0x312 && !modal)
         {
             handled=true;
+            // The keys it already has. Id 2 is Esc while something runs: that always stops it too.
+            if(PanelOpen && panel!.WaitsForKeys){panel.StopKeys();if(w!=2)return IntPtr.Zero;}
             if(Live || w==2 || (session!=null && mode is 2 or 4)) Cancel(this,new());
             else if(mode==1) voice.Finish();
             else Reveal(true);
@@ -380,7 +382,7 @@ public partial class Popup : Window
     {
         pendingChoice=null;
         SettleEarly(null);
-        ForgetWindowsTurn();ForgetJobs();
+        ForgetWindowsTurn();
         lastSpoken=null;
         EndLive();
         EndTurn();
@@ -583,15 +585,9 @@ public partial class Popup : Window
             string q=AssistantAddress.Body(text!.Trim());
             if(q.Length==0)return;
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
-            // First, so an answer to a job's question or the words said while it watches never become a memory.
-            if(!check && !fieldMode && !conversationOnly && request!=1 && await JobTurn(q,target,windowsAsked,token) is string jobReply){
-                predictions.Reset();TraceStep("shown job");lastMemory=null;
-                await SayJob(q,jobReply,token);return;
-            }
-            windowsAsked=windowsAsked with{Job=null};
             // Before task history, so a resumed request can never be taken as "remember that".
             if(!check && !fieldMode && !conversationOnly && request!=1 && MemoryTurn(ref q,spoken || fromMic,ref windowsAsked) is string memoryReply){
-                predictions.Reset();TraceStep("memory");
+                predictions.Reset();TraceStep("memory");panel?.Refresh();
                 Thread(q,memoryReply);if(Live)Caption(memoryReply);return;
             }
             if(!check && !fieldMode && !conversationOnly && request!=1 && HistoryTurn(ref q) is string historyReply){
@@ -605,6 +601,10 @@ public partial class Popup : Window
                     return;
                 }
                 NewReplyTurn();
+            }
+            if(!check && !fieldMode && !conversationOnly && request!=1 && PanelTurn(text!,q) is string panelReply){
+                predictions.Reset();TraceStep("settings panel");
+                Thread(q,panelReply);if(Live)Caption(panelReply);return;
             }
             if(!check && !fieldMode && !conversationOnly && request!=1 && await UndoTurn(q,token) is string undoReply){
                 predictions.Reset();TraceStep("undo job");
@@ -1079,6 +1079,12 @@ public partial class Popup : Window
                 answer=await Playback(video,q,target,point,token);
             else if(request==0 && !Intent.IsDiscussion(q) && DrewOrbit.Art.Prompt(q) is string prompt)
                 answer=await MakeImage(q,prompt,token);
+            // "Click Library, then Photos", when both are plain presses in this window. No model is needed to understand it.
+            else if(request!=1 && !conversationOnly && await KnownPresses(q,target,token)){
+                Attach(2);
+                answer=await Operate(q,target,token,traceId);read=true;
+            }
+            else if(!check && !conversationOnly && request==0 && await SkillTurn(q,target,token,traceId) is string skillAnswer)answer=skillAnswer;
             else if(request==2 || request==0 && (Desktop.AtPointer(q) || Desktop.DirectLabel(q).Length>0) && !Intent.IsDiscussion(q))
             {
                 Attach(2);
@@ -1208,6 +1214,7 @@ public partial class Popup : Window
     }
     async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null)
     {
+        if(intended==null && !SkillHint.Has)SkillHint.Near(await NearSkills(goal,h,token));
         if(intended?.StartsWith("visible-link:",StringComparison.Ordinal)==true){
             string title=Desktop.SupportedTitle(goal,intended["visible-link:".Length..]);
             if(check || Navigate.IsChecked!=true || title=="" || !Desktop.Browser(h))
@@ -1228,6 +1235,11 @@ public partial class Popup : Window
         int verifiedDraftFields=0;
         var finish=new HonestFinish(goal);
         var idle=await Desktop.ReadyForRequest(token);
+        var job=new LongTask(); // Counts only the known steps below.
+        if(intended==null && await KnownPart(goal,h,idle,steps,pressed,job,token,traceId) is var known){
+            if(known.Answer!=null)return known.Answer;
+            idle=known.Idle;h=known.Window;
+        }
         for(int i=0;i<=8;i++)
         {
             token.ThrowIfCancellationRequested();

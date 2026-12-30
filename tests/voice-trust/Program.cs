@@ -40,12 +40,6 @@ internal sealed class Plans{internal void Reset(){}}
     }
     Task last=Task.CompletedTask;string answer="";
     // Questions from everyday requests, in place of the windows and files they would touch.
-    sealed record JobOpen(string Question);
-    bool jobTurn=>true;bool JobListening=>false;
-    Task<string?> JobAnswer(string q,JobOpen? open,CancellationToken token){
-        if(open==null || WindowsControl.YesNo(Actions.CommandText(q)) is not bool yes)return Task.FromResult<string?>(null);
-        if(yes)Did("job step");return Task.FromResult<string?>(yes?"Done.":"Stopped.");
-    }
     sealed record NamedAsk(string Question);
     Task<string> RunNamedWindow(NamedAsk ask,CancellationToken token){Did("closed");return Task.FromResult("Closed.");}
     // The files stand-in records what would open.
@@ -65,11 +59,13 @@ internal sealed class Plans{internal void Reset(){}}
     }
     static Task<string?> CloseTurn(string q,IntPtr target,CancellationToken token)=>Task.FromResult<string?>(null);
     // A question about files or cells. The real ones are tried in tests/direct-apps.
-    sealed record DirectAsk(string Question,bool YesNo=true);
+    sealed record DirectAsk(string Question,bool YesNo=true,string Button="Move to Recycle Bin");
     static WindowsOpen undoQuestion=>nothingOpen with{Window=-1};
     static (string What,string Button)? DirectClick(DirectAsk ask,string cmd)=>WindowsControl.YesNo(cmd)==true?(ask.Question,"Continue"):null;
     Task<string?> DirectTurn(string q,string cmd,IntPtr target,WindowsOpen open,CancellationToken token){
-        if(q=="delete these files"){Ask(new(null,0,null,false,Direct:new("Move “close word” to the Recycle Bin?")),45);return Task.FromResult<string?>("Move “close word” to the Recycle Bin?");}
+        if(q.StartsWith("delete these files") || q.StartsWith("delete everything except") || q.StartsWith("make a folder called")){Ask(new(null,0,null,false,Direct:new("Move “close word” to the Recycle Bin?")),45);return Task.FromResult<string?>("Move “close word” to the Recycle Bin?");}
+        // A second question, as after a name that is already there.
+        if(open.Direct is {Button:"Twice"} && WindowsControl.YesNo(cmd)==true){Ask(new(null,0,null,false,Direct:new("Keep both?",Button:"Keep both")),45);return Task.FromResult<string?>("Keep both?");}
         if(open.Direct==null || WindowsControl.YesNo(cmd)!=true)return Task.FromResult<string?>(null);
         Did("recycled");return Task.FromResult<string?>("Moved.");
     }
@@ -180,7 +176,6 @@ internal sealed class Plans{internal void Reset(){}}
             if(blocked){Is(p.CodeHint.Text==ClickHint,"approve hint: "+at);p.Click();await p.Settle();Is(step.IsCompletedSuccessfully,"approve by click: "+at);}
             // Every other question that a yes can answer.
             foreach(var (what,say,ask) in new (string,string,Func<Popup,WindowsOpen>)[]{
-                ("a step of a shown job","yes",_=>new(null,0,null,false,Job:new("Send?"))),
                 ("closing an app","yes",_=>new(null,0,null,false,new NamedAsk("Close Word?"))),
                 ("an everyday step","yes",x=>new(null,0,null,false,Each:new("Press Enter?",_=>{x.Did("pressed");return Task.FromResult("Pressed.");}))),
                 ("opening a found file","the first one",_=>new(null,0,null,false,Files:TwoFiles())),
@@ -201,6 +196,17 @@ internal sealed class Plans{internal void Reset(){}}
             Hear(room);p=Open();await p.Say("delete these files");Hear(room);await p.Say("yes, delete them");
             Is(p.Done.Contains("recycled")!=blocked && p.Card==blocked,"yes, delete them: "+at);
             if(blocked){p.Click();await p.Settle();Is(p.Done.Contains("recycled"),"yes, delete them, by click: "+at);}
+            // A reply that names something, or another step, is no yes to the whole question.
+            foreach(var (request,reply) in new[]{("delete everything except report.pdf","yes, delete report.pdf"),("delete these files","delete it"),("delete these files","delete them"),("make a folder called Taxes tomorrow","yes, make it tomorrow"),
+                ("delete these files","yes, move them"),("delete these files","yes, but not the first one"),("delete these files","sure, what time is it"),("make a folder called delete","yes, delete it")}){
+                Hear(room);p=Open();await p.Say(request);Hear(room);await p.Say(reply);
+                Is(!p.Done.Contains("recycled"),$"{reply} after {request}: {at}");
+            }
+            foreach(string reply in new[]{"yes, keep both","yes, delete them"}){
+                Hear(room);p=Open();await p.Say("delete these files");p.Ask(new(null,0,null,false,Direct:new("Move?",Button:"Twice")),45);
+                Hear(Room.Quiet);await p.Say("yes");Hear(room);await p.Say(reply);
+                Is(p.Done.Contains("recycled")!=blocked && p.Card==blocked,"after a second question, "+reply+": "+at);
+            }
             // The words of a file name are no answer.
             Hear(room);p=Open();await p.Say("delete these files");Hear(room);await p.Say("close word");
             Is(!p.Done.Contains("recycled"),"a file name can't be said back as a yes: "+at);
@@ -222,7 +228,7 @@ internal sealed class Plans{internal void Reset(){}}
         }
         SpeakerFilter.Enabled=false;
         // A new kind of question fails here until its answer is tried above.
-        string[] tried=["Ask","Window","Pages","Fix","Named","Files","Each","CloseWhat","Click","Direct","Card","Job"];
+        string[] tried=["Ask","Window","Pages","Fix","Named","Files","Each","CloseWhat","Click","Direct","Card"];
         var kinds=typeof(WindowsOpen).GetProperties().Select(p=>p.Name).Where(n=>n!="EqualityContract").ToArray();
         foreach(var kind in kinds.Except(tried))Is(false,"a new kind of question, "+kind+", needs a line in the click checks");
         // Until then it needs a click for any answer but no. IntPtr 7 stands for a question no rule knows.

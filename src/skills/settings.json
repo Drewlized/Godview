@@ -1,0 +1,874 @@
+{
+  "format": 1,
+  "apps": [
+    "settings"
+  ],
+  "version": "Windows 11",
+  "language": "en-US",
+  "sources": {
+    "pages": {
+      "url": "https://learn.microsoft.com/en-us/windows/apps/develop/launch/launch-settings-app",
+      "read": "2026-12-14"
+    }
+  },
+  "skills": [
+    {
+      "id": "settings.text-bigger",
+      "do": "Make text bigger or smaller everywhere",
+      "say": [
+        "make (the text|text|words|letters|fonts|the font|everything|all text) (bigger|larger|smaller) (everywhere|on my computer|on my pc|on my screen|on the screen|in windows)",
+        "(change|increase|decrease|set) [the] (windows|system) (text size|font size)",
+        "(i can't read|it's hard to read|it is hard to read) [the] (small|tiny|little) text",
+        "the (text|font|letters) (is|are) too (small|big|tiny)"
+      ],
+      "steps": [],
+      "how": "In Settings: Accessibility, Text size. Move the slider, then Apply.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:easeofaccess-display",
+      "anywhere": true
+    },
+    {
+      "id": "settings.scale",
+      "do": "Make everything bigger on the screen",
+      "say": [
+        "(everything|icons|the icons|windows|everything on my screen|my screen) (is|are|looks|look) too (small|big|tiny|large)",
+        "(change|set|increase|decrease) [the|my] (scale|scaling|display scale|screen scale|display scaling|screen scaling)"
+      ],
+      "steps": [],
+      "how": "In Settings: System, Display. Choose a percentage next to Scale.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:display",
+      "anywhere": true
+    },
+    {
+      "id": "settings.refresh-rate",
+      "do": "Change the refresh rate of the screen",
+      "say": [
+        "(change|set|check|increase|raise) [the|my] [screen|monitor|display] (refresh rate|hertz|hz|refresh rate of my monitor|refresh rate of my screen)",
+        "(set|run|put) my (monitor|screen|display) (to|at) (144|120|165|240|60) (hertz|hz)",
+        "what (refresh rate|hertz) is my (monitor|screen|display)"
+      ],
+      "steps": [],
+      "how": "In Settings: System, Display, Advanced display. Choose a refresh rate.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:display-advanced",
+      "anywhere": true
+    },
+    {
+      "id": "settings.night-light",
+      "do": "Make the screen warmer in the evening",
+      "say": [
+        "(my|the) screen is too (blue|yellow|orange|warm)",
+        "(set|schedule|automate) [the] night light",
+        "(make|turn) [my|the] screen (warmer|less blue|yellow|orange) [at night|in the evening]",
+        "reduce [the] blue light"
+      ],
+      "steps": [],
+      "how": "In Settings: System, Display, Night light. Set how strong it is and when it comes on.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:nightlight",
+      "anywhere": true
+    },
+    {
+      "id": "settings.hdr",
+      "do": "Open the settings for HDR",
+      "say": [
+        "+on((hdr|high dynamic range))",
+        "+off((hdr|high dynamic range))",
+        "+open((hdr settings))"
+      ],
+      "steps": [],
+      "how": "In Settings: System, Display. HDR is under Brightness and color when your screen can do it.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:display",
+      "anywhere": true
+    },
+    {
+      "id": "settings.gpu-app",
+      "do": "Choose the graphics card for an app",
+      "say": [
+        "(choose|set|pick|change|select) [which|what|the] (gpu|graphics card|video card) (for|an app uses|a game uses|for an app|for a game) [an app|a game|this game]",
+        "(make|force) (a game|an app|my game) [to] use [the|my] (good|dedicated|fast|nvidia|amd|right) (gpu|graphics card)"
+      ],
+      "steps": [],
+      "how": "In Settings: System, Display, Graphics. Choose the app, then Options.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:display-advancedgraphics",
+      "anywhere": true
+    },
+    {
+      "id": "settings.speakers",
+      "do": "Choose where the sound comes out",
+      "say": [
+        "(change|switch|choose|set|pick|select) [the|my|which] (sound|audio|speakers|speaker|headphones|output|headset) (output|device|to my headphones|to my speakers|to headphones|to speakers|comes out of|to use|to the tv)",
+        "(the sound|sound|audio) (comes out of|comes from|is coming from|goes to|is coming out of) the wrong (speaker|speakers|device|place|headphones)",
+        "i (can't hear|don't hear) (anything|any sound|sound|my computer)",
+        "(there's|there is) no (sound|audio)"
+      ],
+      "steps": [],
+      "how": "In Settings: System, Sound. Choose the speaker or headphones under Output.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:sound",
+      "anywhere": true
+    },
+    {
+      "id": "settings.mic-choose",
+      "do": "Choose and test the microphone",
+      "say": [
+        "(change|switch|choose|set|pick|select) [the|my|which] (microphone|mic|input device)",
+        "(test|check) (my|the) (microphone|mic)",
+        "(nobody|no one|people|they) (can hear|can't hear|cannot hear) me",
+        "my (microphone|mic) (isn't|is not|doesn't|is too|does not) (working|work|quiet|loud)"
+      ],
+      "steps": [],
+      "how": "In Settings: System, Sound. Choose the microphone under Input, then start the test.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:sound-defaultinputproperties",
+      "anywhere": true
+    },
+    {
+      "id": "settings.mixer",
+      "do": "Set the volume for each app",
+      "say": [
+        "(change|set|lower|raise|adjust) [the] volume (of|for) (one app|each app|a single app|different apps|one program)",
+        "(make|turn) one app (quieter|louder|down|up)",
+        "+open((volume mixer|sound mixer))"
+      ],
+      "steps": [],
+      "how": "In Settings: System, Sound, Volume mixer. Every app that plays has its own slider.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:apps-volume",
+      "anywhere": true
+    },
+    {
+      "id": "settings.stop-notifications",
+      "do": "Choose which apps may send notifications",
+      "say": [
+        "(stop|turn off|disable|block|silence|manage|change) [the|my|all|all the|these|those] [annoying|stupid] (notifications|pop ups|popups|notification sounds|windows notifications|app notifications)",
+        "(too many|i get too many|i hate these) notifications"
+      ],
+      "steps": [],
+      "how": "In Settings: System, Notifications. Turn them off for one app or for all.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:notifications",
+      "anywhere": true
+    },
+    {
+      "id": "settings.focus",
+      "do": "Set up Focus",
+      "say": [
+        "(set up|change|schedule) [the|a|my] (focus|focus session|focus sessions|focus time|focus mode)",
+        "start a focus session"
+      ],
+      "steps": [],
+      "how": "In Settings: System, Focus. Choose how long and start it.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:quiethours",
+      "anywhere": true
+    },
+    {
+      "id": "settings.screen-off",
+      "do": "Choose when the screen turns off",
+      "say": [
+        "(change|set|choose|pick) when [the|my] (screen|computer|pc|laptop|monitor) (turns off|goes to sleep|sleeps|goes off)",
+        "(stop|keep|prevent) [the|my] (screen|computer|pc|laptop|monitor) from (turning off|going to sleep|sleeping|going off)",
+        "keep [the|my] (screen|computer|pc|laptop) (on|awake)",
+        "[the|my] (screen|computer|pc|laptop) (keeps falling asleep|keeps going to sleep|keeps turning off|turns off too fast|goes to sleep too fast)"
+      ],
+      "steps": [],
+      "how": "In Settings: System, Power. Set the times under Screen, sleep and hibernate timeouts.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:powersleep",
+      "anywhere": true
+    },
+    {
+      "id": "settings.battery-saving",
+      "do": "Make the battery last longer",
+      "say": [
+        "make [the|my] battery last longer",
+        "(save|preserve) [the|my|some] battery",
+        "+on((battery saver|energy saver))",
+        "(what|which app) (uses|is using|drains|is draining) [up] [the|my] battery"
+      ],
+      "steps": [],
+      "how": "In Settings: System, Power. Energy saver and the use per app are there.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:batterysaver",
+      "anywhere": true
+    },
+    {
+      "id": "settings.free-space",
+      "do": "Free up disk space",
+      "say": [
+        "(free|clear|make|get) [up] [some|more] (space|disk space|storage|room) [on my|on the] [computer|pc|drive|disk|c drive|laptop]",
+        "(my|the) (disk|drive|computer|storage|c drive|pc) is [almost|nearly] full",
+        "(what|what is|what's) (takes up|taking up|using) [all] [my|the|so much] (space|disk space|storage)"
+      ],
+      "steps": [],
+      "how": "In Settings: System, Storage. Open Temporary files or Cleanup recommendations.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:storagesense",
+      "asks": "Nothing is deleted by opening the page.",
+      "anywhere": true
+    },
+    {
+      "id": "settings.storage-sense",
+      "do": "Clean up temporary files automatically",
+      "say": [
+        "(clean up|delete|remove|empty) [my|the|old] (temporary files|temp files|recycle bin|junk files) automatically",
+        "+on((storage sense|automatic cleanup))",
+        "+off((storage sense|automatic cleanup))"
+      ],
+      "steps": [],
+      "how": "In Settings: System, Storage, Storage Sense. Turn it on and choose how often.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:storagepolicies",
+      "anywhere": true
+    },
+    {
+      "id": "settings.snap",
+      "do": "Change how windows snap",
+      "say": [
+        "(stop|prevent) [my] windows from (snapping|resizing|moving) [by themselves|when i drag them]",
+        "+on((snap windows|window snapping|snapping|snap assist))",
+        "+off((snap windows|window snapping|snapping|snap assist))"
+      ],
+      "steps": [],
+      "how": "In Settings: System, Multitasking, Snap windows.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:multitasking",
+      "anywhere": true
+    },
+    {
+      "id": "settings.clipboard-history",
+      "do": "Keep more than one copied thing",
+      "say": [
+        "+on((clipboard history))",
+        "+off((clipboard history))",
+        "(keep|remember|save) (everything i copy|more than one copied thing|what i copy|what i copied)"
+      ],
+      "steps": [],
+      "how": "In Settings: System, Clipboard. Turn on Clipboard history, then use Windows+V.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:clipboard",
+      "anywhere": true
+    },
+    {
+      "id": "settings.pc-name",
+      "do": "Rename this PC",
+      "say": [
+        "(change|edit|set) [the] name of (my|this) (computer|pc|laptop)",
+        "(rename|give a new name to) (my|this) (computer|pc|laptop)",
+        "(what|what's|what is) (my|this) (computer|pc|computer's|pc's) (called|name)"
+      ],
+      "steps": [],
+      "how": "In Settings: System, About, Rename this PC. It needs a restart.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:about",
+      "anywhere": true
+    },
+    {
+      "id": "settings.specs",
+      "do": "See what is in this PC",
+      "say": [
+        "(how much|what) (ram|memory|processor|cpu|graphics card) (do i have|does my computer have|does my pc have|is in my pc|does this pc have)",
+        "(what|which) (version|build) of windows (do i have|is this|am i on|am i running)",
+        "(show|see) [me] [the|my] [pc|computer] (specs|specifications|hardware)"
+      ],
+      "steps": [],
+      "how": "In Settings: System, About.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:about",
+      "anywhere": true
+    },
+    {
+      "id": "settings.update",
+      "do": "Check for Windows updates",
+      "say": [
+        "(is|check if) [my] windows (up to date|updated)",
+        "(check|look) for [new|windows] updates",
+        "(install|get) [the] [latest|newest] (windows updates|updates)"
+      ],
+      "steps": [],
+      "how": "In Settings: Windows Update, Check for updates.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:windowsupdate",
+      "anywhere": true
+    },
+    {
+      "id": "settings.pause-updates",
+      "do": "Pause Windows updates",
+      "say": [
+        "(pause|stop|delay|postpone) [the|my|windows] (updates|updating|update)",
+        "(stop|prevent) windows from (updating|restarting|restarting for updates)"
+      ],
+      "steps": [],
+      "how": "In Settings: Windows Update, Pause updates. Security fixes wait too.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:windowsupdate",
+      "anywhere": true
+    },
+    {
+      "id": "settings.remove-update",
+      "do": "Remove a Windows update",
+      "say": [
+        "(remove|uninstall|undo|roll back) [the|a|an|the last|the latest|that] [windows] update"
+      ],
+      "steps": [],
+      "how": "In Settings: Windows Update, Update history, Uninstall updates.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:windowsupdate-history",
+      "anywhere": true
+    },
+    {
+      "id": "settings.active-hours",
+      "do": "Choose when Windows may not restart",
+      "say": [
+        "(change|set|choose) [the|my] active hours",
+        "(stop|don't let|keep) [my] (pc|computer|windows) (restarting|restart|from restarting) (while|when) (i'm|i am) (working|gaming|using it)"
+      ],
+      "steps": [],
+      "how": "In Settings: Windows Update, Advanced options, Active hours.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:windowsupdate-activehours",
+      "anywhere": true
+    },
+    {
+      "id": "settings.pair",
+      "do": "Connect a Bluetooth device",
+      "say": [
+        "(pair|connect|add|hook up) [a|my|the|some|new] [new|wireless|bluetooth] (headphones|headset|earbuds|airpods|speaker|mouse|keyboard|controller|gamepad|bluetooth device)",
+        "my (headphones|earbuds|airpods|headset|controller) (won't|don't|doesn't|will not) (connect|pair)"
+      ],
+      "steps": [],
+      "how": "In Settings: Bluetooth & devices, Add device. Put the device in pairing mode first.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:bluetooth",
+      "anywhere": true
+    },
+    {
+      "id": "settings.add-printer",
+      "do": "Add a printer",
+      "say": [
+        "(add|install|connect|set up|hook up|find) [a|my|the|new] [new|wireless] (printer|scanner)",
+        "my printer (isn't|is not|doesn't|won't) (working|work|print|printing|showing up)"
+      ],
+      "steps": [],
+      "how": "In Settings: Bluetooth & devices, Printers & scanners, Add device.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:printers",
+      "anywhere": true
+    },
+    {
+      "id": "settings.mouse-speed",
+      "do": "Change how fast the mouse moves",
+      "say": [
+        "(my|the) (mouse|cursor|pointer) is [way|much|a bit] too (fast|slow|sensitive)",
+        "make [the|my] (mouse|cursor|pointer) (faster|slower|move faster|move slower|less sensitive|more sensitive)",
+        "(change|set|adjust|increase|decrease) [the|my] (mouse|pointer|cursor) (speed|sensitivity)",
+        "(swap|switch) [the|my] mouse buttons"
+      ],
+      "steps": [],
+      "how": "In Settings: Bluetooth & devices, Mouse. Move the Mouse pointer speed slider.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:mousetouchpad",
+      "anywhere": true
+    },
+    {
+      "id": "settings.touchpad-scroll",
+      "do": "Change how the touchpad works",
+      "say": [
+        "(my|the) touchpad (scrolls|is|moves) (the wrong way|backwards|too fast|too slow|too sensitive|upside down)",
+        "(reverse|change|flip) [the|my] (scrolling|touchpad scrolling|scroll direction|touchpad gestures)",
+        "+on((touchpad))",
+        "+off((touchpad))"
+      ],
+      "steps": [],
+      "how": "In Settings: Bluetooth & devices, Touchpad.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:devices-touchpad",
+      "anywhere": true
+    },
+    {
+      "id": "settings.forget-wifi",
+      "do": "Forget a Wi-Fi network",
+      "say": [
+        "(forget|remove|delete) (a|this|the|my|that|old) [old|saved] (wi fi|wifi|network|wi fi network|wifi network|wireless network|networks)",
+        "(see|show) [me] [the|my] saved (wi fi|wifi) [networks]"
+      ],
+      "steps": [],
+      "how": "In Settings: Network & internet, Wi-Fi, Manage known networks. Choose Forget next to it.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:network-wifisettings",
+      "anywhere": true
+    },
+    {
+      "id": "settings.hotspot",
+      "do": "Share the internet with your phone",
+      "say": [
+        "(share|use) my (internet|wi fi|wifi|connection) (with|on|to) (my phone|another device|other devices|my tablet)",
+        "(turn|make) my (pc|laptop|computer) into a hotspot",
+        "(set up|start|turn on|turn off) [a|the|my] [mobile] hotspot"
+      ],
+      "steps": [],
+      "how": "In Settings: Network & internet, Mobile hotspot.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:network-mobilehotspot",
+      "anywhere": true
+    },
+    {
+      "id": "settings.network-reset",
+      "do": "Reset the network",
+      "say": [
+        "reset [the|my] (network|internet|network settings|network adapter|connection)",
+        "my (internet|wi fi|wifi) (keeps dropping|keeps disconnecting|is broken|stopped working)"
+      ],
+      "steps": [],
+      "how": "In Settings: Network & internet, Advanced network settings, Network reset. Try a restart first.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:network-advancedsettings",
+      "asks": "A reset removes saved networks, so you choose it yourself.",
+      "anywhere": true
+    },
+    {
+      "id": "settings.wallpaper",
+      "do": "Change the desktop picture",
+      "say": [
+        "(change|set|pick|choose|update) [the|my|a new|a] (wallpaper|desktop picture|desktop background|background picture|background image|background)",
+        "(put|use) a (picture|photo) (as|on) my (background|desktop|wallpaper)"
+      ],
+      "steps": [],
+      "how": "In Settings: Personalization, Background. Choose a picture.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:personalization-background",
+      "anywhere": true
+    },
+    {
+      "id": "settings.dark-windows",
+      "do": "Switch Windows to dark or light",
+      "say": [
+        "(make|turn) windows (dark|light|dark mode|light mode)",
+        "(use|switch to|turn on|turn off|enable|disable) (dark mode|light mode|the dark theme|the light theme) (in|for|on) (windows|my pc|my computer|everything|all apps)",
+        "(change|set|pick) [the|my] [windows] accent color"
+      ],
+      "steps": [],
+      "how": "In Settings: Personalization, Colors. Choose Dark or Light under Choose your mode.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:personalization-colors",
+      "anywhere": true
+    },
+    {
+      "id": "settings.lock-picture",
+      "do": "Change the picture on the lock screen",
+      "say": [
+        "(change|set|pick|choose) [the|my|a|a new] [picture|photo|image] [on|for|of] [the|my] (lock screen|lock screen picture|lock screen photo|lock screen image|lock screen background)"
+      ],
+      "steps": [],
+      "how": "In Settings: Personalization, Lock screen.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:lockscreen",
+      "anywhere": true
+    },
+    {
+      "id": "settings.taskbar-left",
+      "do": "Move the Start button to the left",
+      "say": [
+        "(move|put) [the] (start button|start menu|taskbar icons|taskbar|taskbar buttons) [back] (to|on|in) the (left|middle|center)",
+        "(center|centre) [the|my] taskbar [icons]"
+      ],
+      "steps": [],
+      "how": "In Settings: Personalization, Taskbar, Taskbar behaviors. Choose the Taskbar alignment.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:taskbar",
+      "anywhere": true
+    },
+    {
+      "id": "settings.taskbar-hide",
+      "do": "Hide the taskbar when it is not used",
+      "say": [
+        "(automatically hide|auto hide|autohide) [the|my] taskbar",
+        "hide [the|my] taskbar [automatically|when i don't use it|when not in use]",
+        "(my|the) taskbar (keeps hiding|disappeared|is gone|disappears)"
+      ],
+      "steps": [],
+      "how": "In Settings: Personalization, Taskbar, Taskbar behaviors. Check or clear Automatically hide the taskbar.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:taskbar",
+      "anywhere": true
+    },
+    {
+      "id": "settings.start-menu",
+      "do": "Change what Start shows",
+      "say": [
+        "(change|customize|clean up|edit) [the|my] start menu",
+        "(remove|hide|stop) [the] (recommended|recommendations|ads|suggestions) (from|in) [the|my] start [menu]"
+      ],
+      "steps": [],
+      "how": "In Settings: Personalization, Start.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:personalization-start",
+      "anywhere": true
+    },
+    {
+      "id": "settings.uninstall",
+      "do": "Remove an app from this PC",
+      "say": [
+        "(uninstall|remove|delete|get rid of) (an app|a program|apps|programs|an application|a game|software|some apps)",
+        "(see|show|list) [me] [all] [the|my] installed (apps|programs|software)"
+      ],
+      "steps": [],
+      "how": "In Settings: Apps, Installed apps. Choose the three dots next to the app, then Uninstall.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:appsfeatures",
+      "asks": "You choose Uninstall yourself.",
+      "anywhere": true
+    },
+    {
+      "id": "settings.default-browser",
+      "do": "Change the default browser",
+      "say": [
+        "(change|set|pick|choose|make) [the|my|a|a new] default (browser|web browser|app|apps|program|programs|pdf reader|mail app|email app|music player|video player)",
+        "make (chrome|edge|firefox|brave) [the|my] default [browser]",
+        "(links|pdfs|files|photos) (open|are opening|keep opening) in the wrong (app|program|browser)"
+      ],
+      "steps": [],
+      "how": "In Settings: Apps, Default apps. Choose the app, then Set default.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:defaultapps",
+      "anywhere": true
+    },
+    {
+      "id": "settings.startup",
+      "do": "Choose which apps start with Windows",
+      "say": [
+        "(stop|prevent|keep) (apps|programs|an app|things|a program|all apps) from (starting|opening|launching|running) (at startup|when i turn on my pc|when windows starts|automatically|on startup|by themselves|with windows)",
+        "[why] is my (computer|pc|laptop) so slow to (start|boot|start up)",
+        "(my|the) (computer|pc|laptop) (starts|boots|is starting|takes too long to start) [too|so] [slow|slowly|slow]",
+        "(choose|change|see|manage) [which|what|the] (apps start|programs start|apps open|startup apps) [with windows|at startup|when i turn on my pc]"
+      ],
+      "steps": [],
+      "how": "In Settings: Apps, Startup. Switch off what you don’t need at once.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:startupapps",
+      "anywhere": true
+    },
+    {
+      "id": "settings.pin-code",
+      "do": "Change the PIN or face sign-in",
+      "say": [
+        "(change|set|set up|add|reset|make) [the|my|a|a new] [windows] (pin|sign in pin|login pin|fingerprint|face id|face sign in|face login)",
+        "(stop|don't) (asking|ask) [me] for [a|my|the] (pin|password) [when it wakes up|after sleep|every time]"
+      ],
+      "steps": [],
+      "how": "In Settings: Accounts, Sign-in options.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:signinoptions",
+      "asks": "You type the PIN yourself. GODVIEW never does.",
+      "anywhere": true
+    },
+    {
+      "id": "settings.new-user",
+      "do": "Add another person to this PC",
+      "say": [
+        "(add|create|make) [a|an|another|a new] (user|account|person|windows account|guest account|child account|user account) [to|on|for] [this|my] [pc|computer]"
+      ],
+      "steps": [],
+      "how": "In Settings: Accounts, Other users, Add account.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:otherusers",
+      "anywhere": true
+    },
+    {
+      "id": "settings.clock",
+      "do": "Set the clock and time zone",
+      "say": [
+        "(my|the) (clock|time|computer clock|time zone|date) is [wrong|off|incorrect]",
+        "(change|set|fix|correct|update) [the|my] (time|clock|time zone|timezone|date|date and time|computer clock)"
+      ],
+      "steps": [],
+      "how": "In Settings: Time & language, Date & time. Turn on Set time automatically, or choose the time zone.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:dateandtime",
+      "anywhere": true
+    },
+    {
+      "id": "settings.keyboard-language",
+      "do": "Add or switch the keyboard language",
+      "say": [
+        "(add|install|change|switch|remove) [a|the|my|another] [new] (language|keyboard layout|keyboard language|input language|typing language|display language|windows language)",
+        "(my|the) keyboard types the wrong (letters|characters|symbols)"
+      ],
+      "steps": [],
+      "how": "In Settings: Time & language, Language & region. Choose the three dots next to the language, then Language options.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:regionlanguage",
+      "anywhere": true
+    },
+    {
+      "id": "settings.game-mode",
+      "do": "Turn Game Mode on or off",
+      "say": [
+        "+on((game mode|gaming mode))",
+        "+off((game mode|gaming mode))",
+        "(make|get) (games|my games) (run|to run) (better|faster|smoother)"
+      ],
+      "steps": [],
+      "how": "In Settings: Gaming, Game Mode.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:gaming-gamemode",
+      "anywhere": true
+    },
+    {
+      "id": "settings.pointer-size",
+      "do": "Make the mouse pointer bigger",
+      "say": [
+        "make [the|my] (mouse pointer|cursor|pointer|mouse cursor|mouse arrow) (bigger|larger|smaller|easier to see|a different color|another color)",
+        "i (can't|can never|cannot) (find|see) [the|my] (mouse|cursor|pointer|mouse pointer)",
+        "i (lose|keep losing) [the|my] (cursor|mouse|pointer)"
+      ],
+      "steps": [],
+      "how": "In Settings: Accessibility, Mouse pointer and touch. Choose the size and color.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:easeofaccess-mousepointer",
+      "anywhere": true
+    },
+    {
+      "id": "settings.animations",
+      "do": "Turn animations off",
+      "say": [
+        "(turn off|disable|stop|reduce|remove|turn on) [the|all|windows|all the] (animations|animation|animation effects|window animations|motion)",
+        "(always show|keep) [the] scroll (bars|bar) [visible]"
+      ],
+      "steps": [],
+      "how": "In Settings: Accessibility, Visual effects. Switch Animation effects.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:easeofaccess-visualeffects",
+      "anywhere": true
+    },
+    {
+      "id": "settings.color-blind",
+      "do": "Turn on a color filter",
+      "say": [
+        "(i'm|i am) color blind",
+        "(turn on|turn off|use|add|set) [a|the] (color filter|color filters|colour filter|color blind filter|grayscale|black and white mode)",
+        "(make|turn) (my|the) screen (gray|grey|black and white)"
+      ],
+      "steps": [],
+      "how": "In Settings: Accessibility, Color filters.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:easeofaccess-colorfilter",
+      "anywhere": true
+    },
+    {
+      "id": "settings.contrast",
+      "do": "Use strong contrast",
+      "say": [
+        "(turn on|turn off|use) [a|the] (contrast theme|high contrast|high contrast mode|contrast themes)",
+        "(make|give) [the|my] (screen|text|windows) (more|higher) contrast"
+      ],
+      "steps": [],
+      "how": "In Settings: Accessibility, Contrast themes.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:easeofaccess-highcontrast",
+      "anywhere": true
+    },
+    {
+      "id": "settings.mono",
+      "do": "Hear both sides in one ear",
+      "say": [
+        "(turn on|turn off|use) mono (audio|sound)",
+        "(i only hear|i can only hear) [out of|with|in|from] one (ear|side|earbud)",
+        "(make|play) [the] (left and right|both sides) (the same|in one ear)"
+      ],
+      "steps": [],
+      "how": "In Settings: Accessibility, Audio, Mono audio.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:easeofaccess-audio",
+      "anywhere": true
+    },
+    {
+      "id": "settings.caption-style",
+      "do": "Change how captions look",
+      "say": [
+        "(change|set|make) [the|how] (caption style|captions look|caption size|caption color|live captions style|captions bigger)"
+      ],
+      "steps": [],
+      "how": "In Settings: Accessibility, Captions, Caption style.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:easeofaccess-closedcaptioning",
+      "anywhere": true
+    },
+    {
+      "id": "settings.sticky-keys",
+      "do": "Turn Sticky Keys on or off",
+      "say": [
+        "(turn off|disable|stop|turn on|use|get rid of) [the] (sticky keys|filter keys|toggle keys|sticky keys popup|sticky keys pop up)",
+        "(it|windows|my computer) beeps when i press shift"
+      ],
+      "steps": [],
+      "how": "In Settings: Accessibility, Keyboard. Open Sticky keys to switch off its shortcut too.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:easeofaccess-keyboard",
+      "anywhere": true
+    },
+    {
+      "id": "settings.mic-privacy",
+      "do": "Choose which apps may use the microphone",
+      "say": [
+        "(which|what) apps (can|may|are allowed to) (use|access|hear) my (microphone|mic)",
+        "(let|allow|stop|block) (an app|apps|discord|zoom|teams|chrome|a program) [from] (use|using|access|accessing) my (microphone|mic)"
+      ],
+      "steps": [],
+      "how": "In Settings: Privacy & security, Microphone.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:privacy-microphone",
+      "asks": "You change these switches yourself.",
+      "anywhere": true
+    },
+    {
+      "id": "settings.camera-privacy",
+      "do": "Choose which apps may use the camera",
+      "say": [
+        "(which|what) apps (can|may|are allowed to) (use|access|see) my (camera|webcam)",
+        "(let|allow|stop|block) (an app|apps|discord|zoom|teams|chrome|a program) [from] (use|using|access|accessing) my (camera|webcam)",
+        "my (camera|webcam) (isn't|is not|doesn't|won't) (working|work|turn on)"
+      ],
+      "steps": [],
+      "how": "In Settings: Privacy & security, Camera.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:privacy-webcam",
+      "asks": "You change these switches yourself.",
+      "anywhere": true
+    },
+    {
+      "id": "settings.location",
+      "do": "Turn location on or off",
+      "say": [
+        "+on((location|location services|location tracking))",
+        "+off((location|location services|location tracking))",
+        "(stop|which apps|what apps) (windows from tracking me|know where i am|can see my location|use my location)"
+      ],
+      "steps": [],
+      "how": "In Settings: Privacy & security, Location.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:privacy-location",
+      "asks": "You change these switches yourself.",
+      "anywhere": true
+    },
+    {
+      "id": "settings.virus",
+      "do": "Check for viruses",
+      "say": [
+        "(check|scan|look) [my|this|the] [pc|computer|laptop] for (viruses|malware|a virus|virus)",
+        "(is|am) (my computer|my pc|i) (infected|protected|safe|safe from viruses)",
+        "(do i have|is there) a virus [on my pc|on my computer]",
+        "(run|start) a (virus scan|malware scan|virus check)"
+      ],
+      "steps": [],
+      "how": "In Settings: Privacy & security, Windows Security, Virus & threat protection, then Quick scan.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:windowsdefender",
+      "anywhere": true
+    },
+    {
+      "id": "settings.lost-laptop",
+      "do": "Find a lost laptop",
+      "say": [
+        "(find|locate|where is) my (lost|stolen|missing) (laptop|pc|computer)",
+        "i lost my laptop",
+        "(turn on|set up) find my device"
+      ],
+      "steps": [],
+      "how": "In Settings: Privacy & security, Find my device. On another device, go to account.microsoft.com/devices.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:findmydevice",
+      "anywhere": true
+    },
+    {
+      "id": "settings.troubleshooters",
+      "do": "Let Windows look for a problem",
+      "say": [
+        "(run|start|open|use) [a|the|windows] (troubleshooter|troubleshooters|problem solver)",
+        "(let|have) windows (fix|find|look for) (the|a|this|my) problem"
+      ],
+      "steps": [],
+      "how": "In Settings: System, Troubleshoot, Other troubleshooters.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:troubleshoot",
+      "anywhere": true
+    },
+    {
+      "id": "settings.reset-pc",
+      "do": "See the ways to reset this PC",
+      "say": [
+        "(factory reset|wipe|reinstall windows on) (my|this|the) (pc|computer|laptop)",
+        "(reinstall|reset) windows",
+        "(start|boot) (into|in) safe mode"
+      ],
+      "steps": [],
+      "how": "In Settings: System, Recovery. Read what each choice removes before you start one.",
+      "source": "pages",
+      "checked": "part",
+      "go": "ms-settings:recovery",
+      "asks": "Only the page opens. You start a reset yourself.",
+      "anywhere": true
+    }
+  ]
+}
