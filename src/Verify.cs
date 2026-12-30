@@ -829,6 +829,10 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 "The question names what was heard");
             Assert(HeardRequest.Negative("please don't close it") && HeardRequest.Negative("Do not delete this") && !HeardRequest.Negative("close it without saving"),
                 "Only a real refusal counts as one");
+            Assert(Asks("close tab one two","close tab 12") && Asks("remove -2","remove 2") &&
+                Asks("delete file 1.2","delete file 12") && Asks("delete red box","delete redbox") &&
+                Asks("delete a","delete") && Asks("delete my notes","delete notes"),
+                "Different numeric, named and possessive targets cannot silently agree");
             var beforeShortAction=(issuedAt,lastLive,pendingTurns.Count);
             await FinalizeWords("close this tab",new float[4799],phrase,default,null,speechEpoch);
             Assert(beforeShortAction==(issuedAt,lastLive,pendingTurns.Count) && heardOpen?.Words=="close this tab","An unsure close asks and does nothing yet");
@@ -839,6 +843,36 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 await FinalizeWords("yes",new float[4799],phrase,default,null,speechEpoch);
                 Assert(!pendingTurns.Any(t=>t.Item1.Contains("close")),"A yes without a question closes nothing");
                 ResetTurns();
+                foreach(var (initial,confirmed) in new[]{("no","yes"),("yes","no"),("open Paint","yes")}){
+                    AskHeard("close this tab",null,phrase);
+                    draft=new SpeechDraft(initial,Task.FromResult(confirmed),new CancellationTokenSource());
+                    await FinalizeWords(initial,new float[4800],phrase,default,null,speechEpoch,busy);
+                    Assert(heardOpen==null && pendingTurns.Count==0 && session==busy,
+                        "Conflicting answer cannot accept a pending close: "+initial+" / "+confirmed);
+                }
+                {
+                    AskHeard("close this tab",null,phrase);
+                    var waitingAnswer=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    draft=new SpeechDraft("yes",waitingAnswer.Task,new CancellationTokenSource());
+                    var answering=FinalizeWords("yes",new float[4800],phrase,default,null,speechEpoch,busy);
+                    AskHeard("delete the note",null,phrase);
+                    var replacement=heardOpen;
+                    waitingAnswer.SetResult("yes");
+                    await answering.WaitAsync(TimeSpan.FromSeconds(3));
+                    Assert(replacement!=null && ReferenceEquals(replacement,heardOpen) && pendingTurns.Count==0,
+                        "A delayed yes cannot approve a replacement question");
+                    var waitForVoice=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    speakerPending++;
+                    var queuedAnswer=CheckSpeaker(waitForVoice.Task,"yes",[],default,speechEpoch,null,null,
+                        matching,false,busy,null,holdRevision);
+                    AskHeard("delete the note",null,phrase);
+                    var reissued=heardOpen;
+                    waitForVoice.SetResult();
+                    await queuedAnswer.WaitAsync(TimeSpan.FromSeconds(3));
+                    Assert(!ReferenceEquals(replacement,reissued) && ReferenceEquals(heardOpen,reissued) && pendingTurns.Count==0,
+                        "Queued consent cannot transfer to an identical reissued question");
+                    AnswerHeard("no",phrase);
+                }
                 foreach(var (reply,runs) in new[]{("yes",true),("close this tab",true),("open Paint",false)}){
                     await FinalizeWords("close this tab",new float[4799],phrase,default,null,speechEpoch);
                     Assert(pendingTurns.Count==0 && heardOpen!=null,"Asked while busy: "+reply);
