@@ -258,6 +258,54 @@ internal sealed class SlideApp:ISlide
         throw new InvalidOperationException("That text box is no longer there.");
     });
 
+    // ---- Looks
+    // Yes and no are -1 and 0, and -2 is mixed. PowerPoint counts blue first. A theme color is kept as -(1000+its number).
+    static bool? Sort(int v)=>v==-2?null:v!=0;
+    static long? Color(object of)
+    {
+        dynamic/*ColorFormat*/ c=(dynamic/*ColorFormat*/)of;int type=(int)c.Type;
+        // 1 is a plain color and 2 one from the theme. A lighter or darker one can't be put back exactly.
+        if(type==1){int v=(int)c.RGB;return ((v&0xFF)<<16)|(v&0xFF00)|((v>>16)&0xFF);}
+        return type==2 && (float)c.TintAndShade==0 && (float)c.Brightness==0 && (int)c.ObjectThemeColor>0?-(1000+(int)c.ObjectThemeColor):null;
+    }
+    static dynamic/*TextRange*/ Part(string deck,int id,string piece,int start,int length)
+    {
+        dynamic/*TextRange*/ all=Sure(deck,id,piece);
+        return start==0 && length==Said((object)all).Length?all:all.Characters(start+1,length);
+    }
+    public TextLook Letters(string deck,int id,string piece,int start,int length)=>Do(()=>{
+        dynamic/*TextRange*/ part=Part(deck,id,piece,start,length);dynamic/*Font*/ f=part.Font;
+        float size=(float)f.Size;string? font=(string?)f.Name;int align=(int)part.ParagraphFormat.Alignment;
+        return new TextLook(Sort((int)f.Bold),Sort((int)f.Italic),Sort((int)f.Underline),size>0?size:null,Color((object)f.Color),string.IsNullOrEmpty(font)?null:font,align switch{1=>0,2=>1,3=>2,4=>3,_=>null});
+    });
+    public void Dress(string deck,int id,string piece,int start,int length,TextLook look)
+    {
+        bool changed=false;
+        void Set(bool wanted,Action<dynamic/*TextRange*/> act)
+        {
+            if(!wanted)return;
+            if(changed)Com.Then("Part of the look changed.",()=>{act(Part(deck,id,piece,start,length));return 0;});else Do(()=>{act(Part(deck,id,piece,start,length));});
+            changed=true;
+        }
+        Set(look.Font!=null,r=>r.Font.Name=look.Font!);Set(look.Size!=null,r=>r.Font.Size=(float)look.Size!.Value);
+        Set(look.Bold!=null,r=>r.Font.Bold=(dynamic/*MsoTriState*/)(look.Bold==true?Yes:No));Set(look.Italic!=null,r=>r.Font.Italic=(dynamic/*MsoTriState*/)(look.Italic==true?Yes:No));
+        Set(look.Underline!=null,r=>r.Font.Underline=(dynamic/*MsoTriState*/)(look.Underline==true?Yes:No));
+        Set(look.Color!=null,r=>{
+            long c=look.Color!.Value;
+            if(c<=-1000)r.Font.Color.ObjectThemeColor=(dynamic/*MsoThemeColorIndex*/)(int)(-c-1000);
+            else r.Font.Color.RGB=(int)(((c&0xFF)<<16)|(c&0xFF00)|((c>>16)&0xFF));
+        });
+        Set(look.Align!=null,r=>r.ParagraphFormat.Alignment=(dynamic/*PpParagraphAlignment*/)(look.Align!.Value+1));
+    }
+    public bool? Numbered(string deck,int id)=>Do<bool?>(()=>{
+        dynamic/*Slide*/ slide=Slide(deck,id);
+        // 13 is the place for the number. Without it in the layout, PowerPoint refuses.
+        bool place=false;
+        foreach(dynamic/*Shape*/ shape in slide.CustomLayout.Shapes)if(Kind((object)shape)==13)place=true;
+        return Try<bool?>(()=>(int)slide.HeadersFooters.SlideNumber.Visible!=No,null) is {} on && (place || on)?on:null;
+    });
+    public void Number(string deck,int id,bool on)=>Do(()=>{Slide(deck,id).HeadersFooters.SlideNumber.Visible=(dynamic/*MsoTriState*/)(on?Yes:No);});
+
     // ---- Showing
     static dynamic/*SlideShowWindow*/? ShowOf(string deck)
     {
