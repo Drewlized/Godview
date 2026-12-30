@@ -119,6 +119,18 @@ Check(!read,"the outputs are not read when only a recorder listens");
     hang.Set();p.Close();
 }
 
+// A voice that keeps failing rests alone, and answers come in text meanwhile.
+{
+    OtherSound.Read=_=>[];var p=new Popup();p.voice.Broken=true;
+    async Task<bool> Reply(string words){try{return await p.End("q",words,default);}catch(IOException){return true;}}
+    for(int i=0;i<3;i++)await Reply("Answer "+i+".");
+    Check(p.Restarts==1 && p.voice.Started==3,"the third failure restarts the voice, once");
+    int before=p.voice.Started;Check(!await Reply("In text.") && p.voice.Started==before,"while it rests, nothing tries to speak");
+    Check(p.Screen.Contains("In text.") && !p.Screen.Any(s=>s.Contains("in a call")),"the answer is shown, without blaming a call");
+    await Task.Delay(1100);p.voice.Broken=false;var speaking=Reply("Aloud.");await Task.Delay(500);
+    Check(p.voice.Started==before+1,"after its rest it speaks again");p.Close();
+}
+
 // Asking for sound anyway.
 foreach(string s in new[]{"read it aloud","say it out loud","What's the weather? Say it out loud please.","summarize this page and read it aloud","can you read this out loud","Please tell me the answer out loud","GODVIEW, read that aloud"})
     Check(CallRule.Aloud(s),"“"+s+"” is spoken");

@@ -23,7 +23,8 @@ public partial class Popup
     (string Question,string Answer,bool Spoken)? shown;
 
     /// <summary>A spoken reply is held back now.</summary>
-    bool Quiet=>quietCalls && !aloud && !check && !fieldMode && calls.In(Now);
+    bool Quiet=>CallQuiet || voicePart.Resting && !check && !fieldMode;
+    bool CallQuiet=>quietCalls && !aloud && !check && !fieldMode && calls.In(Now);
 
     void WatchCalls(){
         QuietCalls.Click+=(_,_)=>quietCalls=QuietCalls.IsChecked==true;
@@ -58,7 +59,7 @@ public partial class Popup
         // A reply that is still being written is shown when it is complete.
         if(shown is {Spoken:true} last && !SmallBar.Progress(last.Answer))Thread(last.Question,WithCallLine(last.Answer));
     }
-    string WithCallLine(string text)=>SmallBar.Progress(text) || !calls.Tell()?text:text.TrimEnd()+"\n"+CallLine;
+    string WithCallLine(string text)=>SmallBar.Progress(text) || !CallQuiet || !calls.Tell()?text:text.TrimEnd()+"\n"+CallLine;
     /// <summary>The reply as shown. Says once in each call why it isn't spoken.</summary>
     string ForCall(string text,bool read)=>read && Speak.IsChecked==true && Quiet?WithCallLine(text):text;
 
@@ -75,10 +76,11 @@ public partial class Popup
         using var sound=CancellationTokenSource.CreateLinkedTokenSource(token);
         speaking=sound;
         try{
-            if(!Quiet){await voice.SpeakAsync(text,level,sound.Token,more,told);return true;}
+            if(!Quiet){await voice.SpeakAsync(text,level,sound.Token,more,told);voicePart.Worked();return true;}
             ShowUnspoken();
         }
         catch(OperationCanceledException) when(sound.IsCancellationRequested && !token.IsCancellationRequested){}
+        catch(Exception e) when(e is not OperationCanceledException && !token.IsCancellationRequested){VoiceFailed();ShowUnspoken();throw;}
         finally{if(speaking==sound)speaking=null;}
         // Nothing is spoken now, so new words don't have to interrupt anything.
         if(!token.IsCancellationRequested && mode==3)State(2,"Answering in text");

@@ -134,6 +134,9 @@ internal sealed class Brain : IDisposable
     int moving;
     // Another program needs the card, or it has room again. The model moves between two answers.
     // Only when the card is nearly full does it leave in the middle of one, which then starts again.
+    internal static TimeSpan? Patience=null; // The tests don't wait that long.
+    // On the processor a question about a picture can take minutes.
+    static readonly TimeSpan SlowPatience=TimeSpan.FromMinutes(5);
     internal static int PoliteMs=60_000,HurriedMs=1_500;
     CardNeed urgent;
     async void RoomChanged(CardNeed need){
@@ -168,6 +171,18 @@ internal sealed class Brain : IDisposable
         finally{Done();}
         // Loading again below can take a while. The next change must not wait for that.
         void Done(){if(!waiting)return;waiting=false;lock(lifecycle)urgent=CardNeed.None;Volatile.Write(ref moving,0);}
+    }
+    // An engine that keeps failing would be loaded again for every question.
+    internal readonly PartHealth Health=new(Clock,3,20,60,300,900);
+    internal static TimeProvider Clock=TimeProvider.System;
+    string Rest=>$"The AI model keeps failing, so I’ll start it again at {Health.Until.ToLocalTime():T}. Simple commands still work.";
+    bool Broke(Exception e)=>e is not (FileNotFoundException or InvalidDataException or UnauthorizedAccessException or CardBusyException or IncompleteReplyException or OperationCanceledException) &&
+        (e is EngineFaultException || e is HttpRequestException || !Ready);
+    async Task ComeBack(){
+        try{
+            await Task.Delay(Health.Until-Clock.GetUtcNow()+TimeSpan.FromMilliseconds(50),Clock).ConfigureAwait(false);
+            if(Online==null && Listening?.Invoke()==true)await Prepare().ConfigureAwait(false);
+        }catch(Exception e)when(e is not OutOfMemoryException){Debug.WriteLine(e);}
     }
     void Move(){Interlocked.Increment(ref moves);Release("model moved");}
     static string Suited(string model)=>OffCard?
@@ -468,7 +483,7 @@ internal sealed class Brain : IDisposable
             try{worker.PriorityClass=ProcessPriorityClass.BelowNormal;}catch(System.ComponentModel.Win32Exception){}
             http = client = new HttpClient(new HttpClientHandler { UseProxy=false,AllowAutoRedirect=false })
             {
-                BaseAddress=new Uri($"http://127.0.0.1:{port}/"), Timeout=TimeSpan.FromSeconds(model=="27B"?180:90)
+                BaseAddress=new Uri($"http://127.0.0.1:{port}/"), Timeout=device=="none"?SlowPatience+TimeSpan.FromSeconds(10):TimeSpan.FromSeconds(model=="27B"?180:90)
             };
         }}catch{trace.EngineReadyMs=engineReady.Elapsed.TotalMilliseconds;throw;}
         http.DefaultRequestHeaders.Authorization = new("Bearer",key);
@@ -562,18 +577,37 @@ internal sealed class Brain : IDisposable
             string request=planner==null && !localFrame?prompt:goal;
             if(Online==null)await GraphicsGuard.Started.WaitAsync(token);
             string wanted=Available(SelectSize(request,route,picture!=null,localFrame),size=>ModelSafety.Required(ModelSafety.Suffix(size)).All(ModelSafety.Present));
+            if(Online==null && Health.Resting)throw new IOException(Rest);
             string chosen=wanted;
-            bool begun=false;
+            bool begun=false,twice=false,paused=GraphicsGuard.Paused;
             for(int again=0;;again++){
                 if(Online==null)wanted=Suited(chosen);
                 // Tried on 2026-12-30: 4B says yes to any name that shares a word.
                 if(pick && wanted is ("2B" or "4B"))throw new IOException("This choice needs the 8B model or a larger one.");
                 int seen=Volatile.Read(ref moves);
-                try{return await GenerateCore(prompt,picture,words=>{begun=true;stream(words);},token,planner,route,localFrame,wanted,offlineOnly,windows,shape);}
+                try{
+                    var answer=await GenerateCore(prompt,picture,words=>{begun=true;stream(words);},token,planner,route,localFrame,wanted,offlineOnly,windows,shape);
+                    if(Online==null)Health.Worked();
+                    return answer;
+                }
                 // The model had to move while it answered. Words that are already out can't be taken back.
                 catch(Exception e)when(Online==null && !token.IsCancellationRequested && Volatile.Read(ref moves)!=seen){
                     if(begun)throw new IOException("Another program needed the graphics card, so I had to stop that answer.",e);
                     if(again>=2)throw;
+                }
+                // A driver problem has its own pause. Then the model runs on the processor, and this counts there.
+                catch(Exception e)when(Online==null && !token.IsCancellationRequested && GraphicsGuard.Paused==paused && Broke(e)){
+                    if(!Health.Failed()){
+                        // Nobody has to ask again for a fault of the engine. A second long wait would help nobody.
+                        // It has to go first: a dying engine can look ready for a moment, and the next question would fail on it too.
+                        lock(lifecycle)if(running==0)Release("the engine stopped");
+                        if(begun || twice || e.InnerException is OperationCanceledException)throw;
+                        twice=true;
+                        continue;
+                    }
+                    lock(lifecycle)if(running==0)Release("resting after repeated failures");
+                    _=ComeBack();
+                    throw new IOException(Rest,e);
                 }
             }
         }finally{if(adaptive)switching.Release();}
@@ -737,7 +771,11 @@ internal sealed class Brain : IDisposable
             var sample=new BrainInferenceTiming(wanted,payloadBuildMs,timing.TimeToFirstContentMs,timing.StreamMs,timing.TotalMs,timing.ContentChunks,timing.OutputCharacters,timing.Outcome,cpuMs,workingSetBefore,workingSetAfter,timing.Decode);
             Volatile.Write(ref latestInference,sample);
             if(sample.Outcome=="complete")completedRequests.GetOrAdd(wanted,_=>new BrainTimingWindow()).Add(sample.TotalMs);
-        },timeout:wanted=="27B"?TimeSpan.FromSeconds(180):null,requestContext:()=>RequestContext(requestGeneration,measured),partial:planner==null || shape!=null);
+        },timeout:Patience??(onCard?wanted=="27B"?TimeSpan.FromSeconds(180):null:SlowPatience),requestContext:()=>RequestContext(requestGeneration,measured),partial:planner==null || shape!=null);
+        }catch(OperationCanceledException e)when(!token.IsCancellationRequested && CurrentRequest()){
+            // Silent until the limit. It would keep the next question waiting just as long.
+            lock(lifecycle)if(CurrentRequest())Release("no answer in time");
+            throw new EngineFaultException("The AI model didn’t answer in time, so I’m restarting it.",e);
         }catch(Exception e)when(onCard && !token.IsCancellationRequested){
             // An engine that lost the card fails every later request, so it has to go.
             if(CurrentRequest() && (e is EngineFaultException || await Ended(measured)) && CurrentRequest())GraphicsGuard.EngineLost();
@@ -781,7 +819,7 @@ internal sealed class Brain : IDisposable
 
     // A reply that ended for any reason other than the model finishing it.
     // The local engine itself failed, not the request.
-    internal sealed class EngineFaultException(string message):IOException(message);
+    internal sealed class EngineFaultException(string message,Exception? inner=null):IOException(message,inner);
     internal sealed class IncompleteReplyException(string message):IOException(message);
     const string CutOff=" … This reply was cut off ";
     internal static string WithoutNotice(string reply)=>reply.LastIndexOf(CutOff,StringComparison.Ordinal) is var i && i>0?reply[..i]:reply;
