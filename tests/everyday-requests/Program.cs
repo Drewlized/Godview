@@ -83,7 +83,7 @@ foreach(var (q,want) in new[]{
     ("press enter","Enter"),("hit the enter key","Enter"),("press the delete key","Delete"),("press tab","Tab"),("press the down arrow five times","Down 5 times"),("press the home key","Home"),("press f2","F2"),("dismiss this","Escape"),("dismiss the popup","Escape"),
     ("press alt f4","unsupported"),("press control w","unsupported"),("press control enter","unsupported"),("press windows r","unsupported")})
     Check(Pressed(q)==want,$"“{q}” is {want}, got “{Pressed(q)}”");
-foreach(string q in new[]{"don't paste that","how do I undo","should I press enter","what does escape do","paste the link into Word and send it","press the delete button","press play","press home","press send","enter","return","delete","delete that","home","press enter twice","press backspace fifty times",
+foreach(string q in new[]{"don't paste that","how do I undo","should I press enter","what does escape do","paste the link into Word and send it","press the delete button","press play","press home","press send","enter","return","delete","delete that","home","press enter twice","use control centers","press control panel","press backspace fifty times",
     "type hello and press enter","undo the last commit on github","save this for later","save the date","she said press enter","\"press enter\"","cut the music","select all my photos and delete them","press enter?","tab","open a new tab","go back","dismiss the meeting","search for paste recipes","space"})
     Check(Pressed(q)=="",$"“{q}” presses nothing, got “{Pressed(q)}”");
 string? Asks(string q,string app2="Word",bool field=true,bool selection=false,bool explorer=false,string button="")
@@ -147,6 +147,12 @@ foreach(var (p,t) in new[]{("windowsterminal","Terminal"),("someapp","Windows Po
     Check(Guarded(p,t),$"“{t}” in {p} stays protected");
 string desk=File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"../../../../../src/Desktop.cs"));
 foreach(string p in new[]{"cmd","powershell","pwsh","windowsterminal","conhost","taskmgr","regedit","ConsoleWindowClass","CASCADIA_HOSTING_WINDOW_CLASS"})Check(desk.Contains('"'+p+'"'),$"{p} is still refused by program or window class");
+
+// The desktop.
+string Desk(string q)=>Call("DesktopRequest","Read",Spoken(q)) switch{true=>"show",false=>"back",string s=>s,_=>""};
+foreach(string q in new[]{"show desktop","show me the desktop","minimize everything","minimize all windows","can you minimize all my windows please","hide all windows","go to the desktop"})Check(Desk(q)=="show",$"“{q}” shows the desktop, got {Desk(q)}");
+foreach(string q in new[]{"restore all windows","bring everything back","bring all my windows back","put everything back"})Check(Desk(q)=="back",$"“{q}” brings windows back, got {Desk(q)}");
+foreach(string q in new[]{"open desktop","open the desktop folder","clear the desktop","minimize Word","minimize everything except Word","don't minimize everything","how do I show the desktop","show everything","close all windows","close everything","show the desktop?","put it back"})Check(Desk(q)=="",$"“{q}” is something else, got {Desk(q)}");
 
 Console.WriteLine($"Everyday request checks: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

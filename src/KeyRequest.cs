@@ -39,8 +39,8 @@ internal sealed record KeyRequest(string Name,int Key,bool Ctrl=false,bool Shift
         if(edit!=null)return times>5?null:(edit with{Times=times},null);
         if(Regex.IsMatch(q,"^dismiss(?: (?:it|this|that|(?:the|this|that) (?:pop ?up|dialog|dialogue|menu|box|message)))?$"))return (new("Escape",27),null);
 
-        var press=Regex.Match(q,"^(?:(?:press|hit|push|tap|use) (?:the )?)?(?<key>.+?)(?<word> (?:key|button|bar))?$");
-        bool verb=Regex.IsMatch(q,"^(?:press|hit|push|tap|use) "),said=press.Groups["word"].Value is " key" or " bar";
+        var press=Regex.Match(q,"^(?:(?:press|hit|push|tap) (?:the )?)?(?<key>.+?)(?<word> (?:key|button|bar))?$");
+        bool verb=Regex.IsMatch(q,"^(?:press|hit|push|tap) "),said=press.Groups["word"].Value is " key" or " bar";
         string key=press.Groups["key"].Value;
         if(press.Groups["word"].Value==" button")return null;
         var chord=Regex.Match(key,"^(?:ctrl|control|command) (?:plus |and )?(?<letter>[a-z])$");
@@ -48,7 +48,7 @@ internal sealed record KeyRequest(string Name,int Key,bool Ctrl=false,bool Shift
             char c=char.ToUpperInvariant(chord.Groups["letter"].Value[0]);
             return "ACVXZYSFBIU".Contains(c)?(new("Ctrl+"+c,c,true,Times:times),null):(null,Unsupported);
         }
-        if(verb && Regex.IsMatch(key,"^(?:ctrl|control|alt|shift|windows|win|command) (?!tab$)\\S"))return (null,Unsupported);
+        if(verb && Regex.IsMatch(key,"^(?:(?:ctrl|control|alt|shift|windows|win|command) (?:plus |and )?)+(?:[a-z]|f ?\\d+|enter|return|delete|backspace|tab|escape|space|home|end|up|down|left|right)$"))return (null,Unsupported);
         KeyRequest? named=key switch{
             "escape" or "esc"=>new("Escape",27),
             "space" or "spacebar" or "space bar"=>new("Space",32),
