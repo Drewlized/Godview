@@ -45,13 +45,13 @@ static class UnsavedTab
                 string html = path == "/unsaved" ? """
                     <!doctype html><title>Unsaved letter</title><textarea autofocus style="width:90vw;height:80vh"></textarea>
                     <script>setInterval(()=>fetch('/beat'+Date.now()),150);onbeforeunload=e=>{e.preventDefault();e.returnValue='x'}</script>
-                    """ : "<!doctype html><title>Plain page</title><h1>Plain page</h1>";
+                    """ : path == "/permission" ? "<!doctype html><title>Wants permission</title><h1>Wants permission</h1><script>navigator.geolocation.getCurrentPosition(()=>{},()=>{});Notification.requestPermission()</script>" : "<!doctype html><title>Plain page</title><h1>Plain page</h1>";
                 byte[] b = Encoding.UTF8.GetBytes(html); c.Response.ContentType = "text/html"; c.Response.Close(b, false);
             }
         });
         string profile = Path.Combine(Path.GetTempPath(), "unsaved-tab-" + Guid.NewGuid().ToString("N"));
         var start = new ProcessStartInfo(args[1]) { UseShellExecute = false };
-        foreach (string a in new[] { "--user-data-dir=" + profile, "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--window-position=10,10", "--window-size=900,650", root + "one", root + "two", root + "unsaved" }) start.ArgumentList.Add(a);
+        foreach (string a in new[] { "--user-data-dir=" + profile, "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--window-position=10,10", "--window-size=900,650", root + "one", root + "permission", root + "two", root + "unsaved" }) start.ArgumentList.Add(a);
         using var browser = Process.Start(start)!;
         try
         {
@@ -76,6 +76,11 @@ static class UnsavedTab
             string plain = Ask();
             Check(plain == "Requested tab close.", "an ordinary tab closes without a question: " + plain); Thread.Sleep(600);
             Check(!browser.HasExited, "the browser stays open");
+            // People close exactly these pages. The browser's question about a permission must not stop that.
+            Check(SpinWait.SpinUntil(() => Title().Contains("Wants permission"), 4000), "the page that wants a permission is in front"); Thread.Sleep(2000);
+            Show("the page wants a permission");
+            string wants = Ask();
+            Check(wants == "Requested tab close." && SpinWait.SpinUntil(() => !Title().Contains("Wants permission"), 2000), "a page that wants a permission closes at once: " + wants);
             // The page with text is the last tab.
             keybd_event(17, 0, 0, 0); Press(0x39); keybd_event(17, 0, 2, 0); Thread.Sleep(700);
             Check(Title().Contains("Unsaved letter") && Alive(), "the page with text is in front");
