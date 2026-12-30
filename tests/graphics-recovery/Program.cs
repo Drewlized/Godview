@@ -67,7 +67,11 @@ string gatePath=Path.Combine(dir,"turn");
 
 // The real Brain.cs with a stand-in engine.
 Environment.SetEnvironmentVariable("STAND_DIR",dir);ModelStore.EngineRuntimeDirectory=dir;
-File.CreateSymbolicLink(Path.Combine(dir,"llama-server.exe"),Environment.ProcessPath!);
+// On Windows a program finds its own files beside it, also through a link, so they come along.
+if(OperatingSystem.IsWindows()){
+    foreach(string file in Directory.GetFiles(AppContext.BaseDirectory))File.Copy(file,Path.Combine(dir,Path.GetFileName(file)));
+    File.Copy(Environment.ProcessPath!,Path.Combine(dir,"llama-server.exe"));
+}else File.CreateSymbolicLink(Path.Combine(dir,"llama-server.exe"),Environment.ProcessPath!);
 Brain.ReturnAfterMs=Brain.RestAfterMs=300;
 Engine.Behave("ok");
 using var brain=new Brain{Model="4B"};
