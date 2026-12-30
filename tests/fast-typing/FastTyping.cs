@@ -41,6 +41,7 @@ static class FastTyping {
     static void Way(string name,nint h,string text){
         if(name=="at once"){Send(Keys(text).ToArray());return;}
         if(name=="message"){Put(Focused(h),0xC2,1,text,2,2000,out _);return;}
+        if(name.StartsWith("pieces of ")){int n=int.Parse(name.Split(' ')[2].TrimEnd(','));for(int i=0;i<text.Length;i+=n){Send(Keys(text.Substring(i,Math.Min(n,text.Length-i))).ToArray());Thread.Sleep(15);}return;}
         int gap=int.Parse(name.Split(' ')[^2]);
         foreach(char c in text){Send(Keys(c.ToString()).ToArray());Thread.Sleep(gap);}
     }
@@ -81,6 +82,25 @@ static class FastTyping {
             Console.WriteLine($"RESULT {name} | {length} letters | {way} | exact {exact} of {done} | {(done>0?ms/done:0)} ms{sample}");
         }
     }
+    [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW")] static extern nint Ask(nint h,uint m,nint w,nint l,uint how,uint wait,out nuint result);
+    static void Empty(nint h){
+        for(int i=0;i<5;i++){Ask(Focused(h),0xB1,0,-1,2,2000,out _);Put(Focused(h),0xC2,1,"",2,2000,out _);for(int k=0;k<20;k++){if(Text()=="")return;Thread.Sleep(25);}}
+        throw new Exception("box did not clear, it holds "+Text().Length+" letters");
+    }
+    static void Note(int length,string way,int runs){
+        string note=Path.GetFullPath($"Typing {length} {way.Replace(",","")}.txt");File.WriteAllText(note,"");Process? p=null;nint h=0;
+        try{
+            p=Process.Start(new ProcessStartInfo("notepad.exe","\""+note+"\""){UseShellExecute=false});h=Wait(p,Path.GetFileNameWithoutExtension(note));if(h==0){Console.WriteLine($"SKIP {length} {way}: no window");return;}
+            Thread.Sleep(1200);if(!Front(h)){Console.WriteLine($"SKIP {length} {way}: not in front");return;}
+            string box=Class(Focused(h)),sample="";int exact=0,done=0;long ms=0;
+            for(int i=0;i<runs;i++)try{
+                Empty(h);string want=Make(length,i*31+length);var t=Stopwatch.StartNew();Way(way,h,want);ms+=t.ElapsedMilliseconds;string got=Read(want);done++;
+                if(got==want)exact++;else if(sample==""){int at=0;while(at<got.Length&&at<want.Length&&got[at]==want[at])at++;sample=$" first fault at {at}, arrived {got.Length} of {want.Length}: \"{want.Substring(at,Math.Min(18,want.Length-at))}\" became \"{got.Substring(at,Math.Min(18,got.Length-at))}\"";}
+            }catch(Exception e){sample+=" "+e.Message;}
+            Console.WriteLine($"RESULT Notepad {box} | {length} letters | {way} | exact {exact} of {done} | sent in {(done>0?ms/done:0)} ms{sample}");
+        }catch(Exception e){Console.WriteLine($"SKIP {length} {way}: {e.GetType().Name} {e.Message}");}
+        finally{try{p?.Kill(true);}catch{}foreach(var q in Process.GetProcessesByName("notepad"))try{q.Kill();}catch{}Thread.Sleep(500);}
+    }
     static nint Wait(Process? p,string title){
         for(var t=Stopwatch.StartNew();t.ElapsedMilliseconds<25000;Thread.Sleep(200))
             foreach(AutomationElement w in AutomationElement.RootElement.FindAll(TreeScope.Children,Condition.TrueCondition)){
@@ -93,6 +113,11 @@ static class FastTyping {
         if(a.Length>0 && a[0]=="--forms"){var f=new Forms.Form{Text="Typing fixture forms",Width=700,Height=400};f.Controls.Add(new Forms.TextBox{Multiline=true,Dock=Forms.DockStyle.Fill,MaxLength=0});Forms.Application.Run(f);return 0;}
         if(a.Length>0 && a[0]=="--rich"){var f=new Forms.Form{Text="Typing fixture rich",Width=700,Height=400};f.Controls.Add(new Forms.RichTextBox{Dock=Forms.DockStyle.Fill});Forms.Application.Run(f);return 0;}
         if(a.Length>0 && a[0]=="--wpf"){var b=new System.Windows.Controls.TextBox{TextWrapping=System.Windows.TextWrapping.Wrap};var w=new System.Windows.Window{Title="Typing fixture wpf",Width=700,Height=400,Content=b};w.Loaded+=(_,_)=>b.Focus();new System.Windows.Application().Run(w);return 0;}
+        if(a.Length>0 && a[0]=="--notepad"){
+            foreach(var way in new[]{"message","at once","pieces of 5, 15 ms","pieces of 20, 15 ms","one letter, 15 ms","one letter, 30 ms"})foreach(int n in new[]{8,20,200,800})
+                if(!(n==800 && way.StartsWith("one letter")))Note(n,way,n==800?5:n==200 && way.StartsWith("one letter")?5:10);
+            Console.WriteLine("END notepad");return 0;
+        }
         string page=Path.GetFullPath("typing.html");File.WriteAllText(page,"<!doctype html><meta charset=utf-8><title>Typing fixture web</title><textarea autofocus style='width:95vw;height:80vh'></textarea><script>setInterval(()=>document.querySelector('textarea').focus(),200)</script>");
         string pf=Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),px=Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
         string? Find(params string[] c)=>c.FirstOrDefault(File.Exists);

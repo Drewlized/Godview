@@ -32,4 +32,4 @@ jobs:
           Get-Process WWAHost,UserOOBEBroker,CloudExperienceHostBroker -ErrorAction SilentlyContinue | ForEach-Object { "INFO closing $($_.Name)"; $_ | Stop-Process -Force }
           Start-Sleep 3
           Set-Location typing-out
-          ./FastTyping.exe
+          ./FastTyping.exe --notepad
