@@ -223,7 +223,7 @@ public partial class Popup
             waiting.Remove(asked);WaitingChanged();return $"Okay. I won’t do “{asked.Title}”.";
         }
         var now=DateTimeOffset.UtcNow;
-        if(DelayCommand.Read(q) is {} command)return CommandWaiting(command,now);
+        if(DelayCommand.Read(q) is {} command)return CommandWaiting(command,now,q);
         var (wanted,problem)=DelayRequest.Read(q,now,TimeZoneInfo.Local);
         if(wanted==null)return problem;
         string when=Clock(wanted.Due);
@@ -245,12 +245,12 @@ public partial class Popup
             (wanted.Due-now>TimeSpan.FromHours(2)?" Godview has to be running then, and the PC awake.":"");
         string Many()=>$"{WaitingList.Most} things are already waiting. Cancel one first.";
     }
-    string? CommandWaiting(DelayCommand command,DateTimeOffset now)
+    string? CommandWaiting(DelayCommand command,DateTimeOffset now,string q)
     {
         if(command.Action is "keep" or "forget")return KeepAfterRestart(command.Action=="keep");
         if(command.Action=="list")return waiting.Text(now,TimeZoneInfo.Local,CultureInfo.CurrentCulture);
         // Without anything waiting, "stop the timer" can be about the page in front.
-        if(!waiting.Any)return null;
+        if(!waiting.Any)return Regex.IsMatch(q,@"(?i)\b(?:alarms?|reminders?)\b")?"Nothing is waiting, so there is nothing to cancel.":null;
         var found=waiting.Named(command);
         if(found.Length==0)return "I have nothing like that waiting.\n"+waiting.Text(now,TimeZoneInfo.Local,CultureInfo.CurrentCulture);
         if(command.Action=="cancel" && found.Length>1)
