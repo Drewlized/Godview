@@ -188,13 +188,23 @@ public partial class Popup
         public bool Active=>playback!=null;
         internal static int Boundary(string text)
         {
-            var m=Regex.Match(text,@"(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bMrs\.)(?<!\be\.g\.)(?<=[.!?])\s+");
-            if(m.Success)return m.Index+m.Length;
+            var m=Voice.SentenceBreaks.Match(text);
+            int stop=m.Success?m.Index+m.Length:0;
+            if(stop is >0 and <=140)return stop;
             if(text.Length>=68){
-                var pause=Regex.Match(text,@"^.{28,78}?[,;:]\s+");
+                var pause=Regex.Match(text,@"^.{28,90}?(?:[,;:]\s+|[，；：、،])");
                 if(pause.Success)return pause.Length;
             }
-            return 0;
+            // A long reply without punctuation need not wait for its last word.
+            if(text.Length>=140){
+                int space=text.LastIndexOf(' ',129,70);
+                if(space>=0)return space+1;
+                for(int i=128;i>=60;i--)
+                    if(text[i] is >= '\u4e00' and <= '\u9fff' or >= '\u3040' and <= '\u30ff' &&
+                       char.GetUnicodeCategory(text[i+1]) is not (System.Globalization.UnicodeCategory.NonSpacingMark or System.Globalization.UnicodeCategory.SpacingCombiningMark))
+                        return i+1;
+            }
+            return stop;
         }
         public void Push(string text)
         {

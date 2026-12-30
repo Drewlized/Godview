@@ -406,6 +406,31 @@ internal sealed class Brain : IDisposable
         }finally{if(adaptive)switching.Release();}
     }
 
+    // Keep the latest exchange even when it alone is over the budget. Each half
+    // may use what the other leaves, at least a share, and keeps both its ends.
+    internal static void Remember(List<(string q,string a)> turns,string question,string answer){
+        const int budget=5500,share=budget/2;
+        if(question.Length+answer.Length>budget){
+            question=Shorten(question,Math.Max(share,budget-answer.Length));
+            answer=Shorten(answer,budget-question.Length);
+        }
+        turns.Add((question,answer));
+        int length=0;
+        for(int i=turns.Count-1;i>=0;--i)
+        {
+            length+=turns[i].q.Length+turns[i].a.Length;
+            if(length>budget || turns.Count-i>6) {turns.RemoveRange(0,i+1);break;}
+        }
+    }
+    static string Shorten(string text,int limit){
+        const string omission="\n[Middle omitted]\n";
+        if(text.Length<=limit)return text;
+        int left=(limit-omission.Length)/2,right=text.Length-(limit-omission.Length-left);
+        if(char.IsHighSurrogate(text[left-1]))left--;
+        if(char.IsLowSurrogate(text[right]))right++;
+        return text[..left]+omission+text[right..];
+    }
+
     internal static Task AwaitStartup(Task startup,CancellationToken token)=>startup.WaitAsync(token);
 
     internal static object BuildUserMessage(string prompt,string preferences,string? picture){
@@ -527,13 +552,7 @@ internal sealed class Brain : IDisposable
         token.ThrowIfCancellationRequested();
         if(planner!=null)return response;
         stream(response);
-        if(!localFrame)history.Add((userWords,WithoutNotice(response)));
-        int length=0;
-        for(int i=history.Count-1;i>=0;--i)
-        {
-            length+=history[i].q.Length+history[i].a.Length;
-            if(length>5500 || history.Count-i>6) {history.RemoveRange(0,i+1);break;}
-        }
+        if(!localFrame)Remember(history,userWords,WithoutNotice(response));
         return response;
 
         void Report(string text)=>progress.Report(text);

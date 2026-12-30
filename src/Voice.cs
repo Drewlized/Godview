@@ -738,10 +738,14 @@ public sealed class Voice : IDisposable
 
     // Start synthesis at the first short sentence or natural clause. Keep following
     // phrases together for prosody. Avoid separating common titles from names.
+    // Streaming and synthesis share these breaks. Closing quotes stay with their sentence.
+    internal static readonly Regex SentenceBreaks=new(
+        @"(?<!\b(?:Dr|Mr|Ms|Mrs|Prof|vs|e\.g|i\.e)\.)(?<=[.?!])\s+|(?<=[。！？।؟][」』”’）]*)(?![。！？।؟」』”’）])\s*",
+        RegexOptions.CultureInvariant);
     internal static IEnumerable<string> SpeechParts(string text)
     {
         bool first=true;
-        foreach(string sentence in Regex.Split(text,@"(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bMrs\.)(?<!\be\.g\.)(?<!\bi\.e\.)(?<=[.?!])\s+"))
+        foreach(string sentence in SentenceBreaks.Split(text))
         {
             string rest=sentence.Trim();
             while(rest.Length>0)

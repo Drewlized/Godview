@@ -957,6 +957,29 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             Assert(SelectionConflict("play the three minute clip","play the 3:00 clip")==null && SelectionConflict("play the three minute clip","play the 3:10 clip")!=null &&
                 SelectionConflict("play the fifteen second clip","play the fifty second clip")!=null && SelectionConflict("play the second video","play the second video now")==null,
                 "Spoken lengths and time labels must agree");
+            Assert(SpeechTurn.Boundary("Ask Prof. Smith about it, i.e. the first page")==0 && SpeechTurn.Boundary("Ask Prof. Smith. Then")==17 &&
+                Voice.SpeechParts("Ask Prof. Smith vs. Dr. Lee. Then go").SequenceEqual(new[]{"Ask Prof. Smith vs. Dr. Lee.","Then go"}),"Titles do not end a spoken sentence");
+            Assert(SpeechTurn.Boundary("完成。下一步")==3 && SpeechTurn.Boundary("「完成。」下一步")==5 && SpeechTurn.Boundary("本当？！次")==4 &&
+                Voice.SpeechParts("完成。下一步！").SequenceEqual(new[]{"完成。","下一步！"}),"Chinese and Japanese sentences start speech early");
+            string unpunctuated=string.Join(" ",Enumerable.Repeat("word",80)),unbroken=new string('文',400);
+            Assert(SpeechTurn.Boundary(unpunctuated) is >=60 and <=130 and var cut && unpunctuated[cut-1]==' ' && SpeechTurn.Boundary(unbroken)==129 &&
+                SpeechTurn.Boundary(unpunctuated[..120])==0 && SpeechTurn.Boundary("Version 3.5 is out")==0,"Unpunctuated replies start speech before they finish");
+            Assert(string.Concat(Voice.SpeechParts(unbroken))==unbroken,"Long unbroken replies are spoken once in full");
+            var turns=new System.Collections.Generic.List<(string q,string a)>();
+            Brain.Remember(turns,"What is in the report?","A budget");
+            Brain.Remember(turns,"start"+new string('x',6000)+"end","short answer");
+            Assert(turns.Count==1 && turns[0].q.StartsWith("start") && turns[0].q.EndsWith("end") && turns[0].q.Contains("[Middle omitted]") &&
+                turns[0].a=="short answer" && turns[0].q.Length+turns[0].a.Length<=5500,"A very long question keeps bounded follow-up context");
+            Brain.Remember(turns,"explain it","begin"+new string('y',6000)+"done");
+            Assert(turns.Count==1 && turns[0].q=="explain it" && turns[0].a.StartsWith("begin") && turns[0].a.EndsWith("done"),"A very long answer keeps its question");
+            turns.Clear();
+            Brain.Remember(turns,new string('q',9000),new string('a',9000));
+            Assert(turns.Count==1 && turns[0].q.Length>2000 && turns[0].a.Length>2000 && turns[0].q.Length+turns[0].a.Length<=5500,"Both long halves are kept in part");
+            turns.Clear();
+            for(int i=0;i<9;i++)Brain.Remember(turns,"q"+i,"a"+i);
+            Assert(turns.Count==6 && turns[0].q=="q3","Six ordinary exchanges are kept");
+            Brain.Remember(turns,"long",string.Concat(Enumerable.Repeat("😀",4000)));
+            Assert(turns.Count==1 && System.Text.Encoding.UTF8.GetString(System.Text.Encoding.UTF8.GetBytes(turns[0].a))==turns[0].a,"Shortened text never splits a character");
             var free=new Remote(Remote.Router,Remote.Auto,true,false,"placeholder");
             Assert(free.Valid && !new Remote(Remote.Router,"paid",true,false,"placeholder").Valid && Remote.Bundled().All(x=>new Remote(Remote.Router,x.Id,x.Vision,false,"x").Valid),"Only free OpenRouter routes");
             Assert(System.Text.Encoding.UTF8.GetString(free.Payload(new(),false)).Contains("max_price"),"Zero-price provider filter");
