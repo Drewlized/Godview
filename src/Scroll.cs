@@ -121,7 +121,7 @@ public static partial class Desktop
         // Keep the existing native center route. In a browser a center hit is
         // insufficient: UIA can return one of two independent panes at a gutter.
         if(!browser && centerOwner!=null)return(centerOwner,center);
-        var root=browser?WebPage(h):AutomationElement.FromHandle(h);
+        var root=browser?FirstPage(h,token,ReadingPage):AutomationElement.FromHandle(h);
         var filter=new AndCondition(new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty,true),
             new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
             new PropertyCondition(AutomationElement.IsEnabledProperty,true));
@@ -181,8 +181,9 @@ public static partial class Desktop
         using(cache.Activate())matches=root.FindAll(TreeScope.Descendants,filter);
         RequireScrollLease(token);
         var visible=matches.Cast<AutomationElement>().Where(x=>!x.Cached.IsOffscreen).ToArray();
-        var page=visible.FirstOrDefault(x=>x.Cached.ControlType==ControlType.Document &&
-            Uri.TryCreate(Val(x),UriKind.Absolute,out var uri) && uri.Scheme is "http" or "https");
+        var documents=visible.Where(x=>x.Cached.ControlType==ControlType.Document).ToArray();
+        var page=documents.FirstOrDefault(x=>Uri.TryCreate(Val(x),UriKind.Absolute,out var uri) && uri.Scheme is "http" or "https")
+            ??documents.FirstOrDefault(x=>ReadablePage(Val(x)));
         if(page==null || page.Current.IsOffscreen)throw Error("The scroll page is no longer visible.");
         var selected=StripTabs(visible.Where(x=>x.Cached.ControlType==ControlType.TabItem),
             BoxOf,BoxOf(page));
@@ -192,8 +193,7 @@ public static partial class Desktop
         var tab=string.Join(".",selected[0].GetRuntimeId());
         var document=string.Join(".",page.GetRuntimeId());
         var url=Val(page);
-        if(tab.Length==0 || document.Length==0 || !Uri.TryCreate(url,UriKind.Absolute,out var active) ||
-           active.Scheme is not ("http" or "https"))throw Error("I couldn't verify the active scroll page.");
+        if(tab.Length==0 || document.Length==0 || !ReadablePage(url))throw Error("I couldn't verify the active scroll page.");
         RequireScrollLease(token);
         return new(url,document,tab);
     }

@@ -194,6 +194,7 @@
       <CheckBox x:Name="Follow" Content="Live voice and all displays"/>
       <CheckBox x:Name="Pin" Content="Keep Godview on top"/>
       <CheckBox x:Name="Navigate" Content="Automatic desktop navigation" ToolTip="Execute verified actions without prompts. Stop if the target is uncertain or the action is sensitive."/>
+      <CheckBox x:Name="KeepWaiting" Content="Keep timers and reminders after a restart" ToolTip="Off: they end when Godview closes. On: they are saved encrypted on this PC."/>
       <CheckBox x:Name="OnlineReference" IsEnabled="False" Content="Saved references only" ToolTip="Local build. No automatic online lookup."/>
       <Button x:Name="SpeechSetupLink" Click="OpenSpeechSetup" Height="36" Margin="0,8,0,0" Foreground="#9DEFFF" AutomationProperties.LiveSetting="Polite" Content="Set up speech models"/>
       <Button Content="Microphone, speakers and calibration" BorderBrush="#2B435A" HorizontalContentAlignment="Left" Click="Devices" Foreground="#94EFFF" Margin="0,9,0,8" Height="38" AutomationProperties.Name="Open microphone and speaker device settings" ToolTip="Select persistent audio endpoints, check microphone signal, test speakers and configure recognition."/>
@@ -357,7 +358,7 @@
      <DockPanel Grid.Row="1" x:Name="Looks" Visibility="Collapsed">
       <Border DockPanel.Dock="Top" Margin="0,6,0,5" CornerRadius="14" BorderBrush="#263D54" BorderThickness="1" Height="80">
        <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0.8"><GradientStop Color="#0D1D30" Offset="0"/><GradientStop Color="#111225" Offset="1"/></LinearGradientBrush></Border.Background>
-       <Grid><local:OrbitField x:Name="PreviewCore" Height="78" Width="122" Margin="8,0,0,0" HorizontalAlignment="Left"/>
+       <Grid><local:OrbitField x:Name="PreviewCore" Showcase="True" Height="78" Width="122" Margin="8,0,0,0" HorizontalAlignment="Left"/>
         <StackPanel VerticalAlignment="Center" Margin="145,0,0,0">
          <TextBlock x:Name="DesignTitle" FontSize="18" FontWeight="SemiBold" Foreground="#EEF9FF"/>
          <TextBlock x:Name="ThemeName" FontSize="12" Margin="0,3,0,0" Foreground="#80DCEC"/>

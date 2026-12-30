@@ -35,16 +35,16 @@ public static partial class Desktop
         if(value=="")return false;
         try{return ResolveItem(h,value,0,0) is {} item && Is(choice,item);}catch(InvalidOperationException){return false;}
     }
-    static bool Is(Decision choice,Item item)=>item.Kind==choice.Kind && Shown(item)==choice.Name && Pixels(item.Rect) is var r &&
+    static bool Is(Decision choice,Item item)=>item.Kind==choice.Kind && Shown(item)==choice.Name && PixelBox(item.Rect) is var r &&
         Math.Abs(r.X-choice.Box.X)<=3 && Math.Abs(r.Y-choice.Box.Y)<=3 && Math.Abs(r.Width-choice.Box.Width)<=3 && Math.Abs(r.Height-choice.Box.Height)<=3;
-    static Rectangle Pixels(System.Windows.Rect r)=>r.IsEmpty?Rectangle.Empty:new((int)r.Left,(int)r.Top,(int)r.Width,(int)r.Height);
+    static Rectangle PixelBox(System.Windows.Rect r)=>r.IsEmpty?Rectangle.Empty:new((int)r.Left,(int)r.Top,(int)r.Width,(int)r.Height);
 
     /// <summary>What was clicked last helps with the next "click Edit".</summary>
     internal static void NoteUsed(IntPtr h,string value)
     {
         var view=current;
         if(view?.Window!=h || !int.TryParse(value,out int id) || id<1 || id>view.Items.Count)return;
-        lock(usedLock)lastUsed=(h,Pixels(view.Items[id-1].Rect),Environment.TickCount64);
+        lock(usedLock)lastUsed=(h,PixelBox(view.Items[id-1].Rect),Environment.TickCount64);
     }
     static ChoiceClues Clues(IntPtr h,string goal,double dpi)
     {
@@ -64,7 +64,7 @@ public static partial class Desktop
         }
         matches=matches.Take(24).ToArray();
         var places=Places(view,matches);
-        var things=matches.Select((i,n)=>new Candidate(Shown(i),i.Kind,Pixels(i.Rect),near,Guarded(i),
+        var things=matches.Select((i,n)=>new Candidate(Shown(i),i.Kind,PixelBox(i.Rect),near,Guarded(i),
             Leads(i),places[n].Group,places[n].Row,places[n].Front,i.Element.Cached.HasKeyboardFocus)).ToArray();
         var clues=Clues(view.Window,goal,view.Dpi);
         var picked=BestChoice.Pick(things,clues);
@@ -139,7 +139,7 @@ public static partial class Desktop
         links=links.Where(l=>Words(l.Title).Length>1).Take(24).ToArray();
         if(links.Length==0)return null;
         var clues=Clues(h,"open "+request.Title,GetDpiForWindow(h));
-        var things=links.Select(l=>new Candidate(l.Title,"Hyperlink",Pixels(l.Box),
+        var things=links.Select(l=>new Candidate(l.Title,"Hyperlink",PixelBox(l.Box),
             request.Title==""?3:Words(l.Title)==request.Title?4:Words(l.Title).StartsWith(request.Title+" ",StringComparison.Ordinal)?3:2,LastingEffect(l.Title),l.Url)).ToArray();
         var picked=BestChoice.Pick(things,clues);
         if(picked.Sure)return links[picked.Order[0]];
@@ -189,6 +189,12 @@ public partial class Popup
 {
     sealed record OpenPick(Candidate[] Things,int[] Order,int At,ChoiceClues Clues,Func<int,CancellationToken,int,Task<string>> Do,long Asked,long Until);
     OpenPick? pick;
+    // "No, the other one" answers the question, so it isn't a correction of the request before it.
+    partial void AnswerPick(string words,ref string prior){
+        if(PickOpen && ReadPick(pick!,words)!=(BestChoice.Reply.None,null))prior="";
+    }
+    // Words spoken before the question was asked can't be its answer.
+    partial void DropPick(long spokenAt){if(spokenAt<=pick?.Asked)pick=null;}
     bool PickOpen=>pick!=null && Now<pick.Until;
 
     string AskPick(Candidate[] things,int[] order,int at,ChoiceClues clues,Func<int,CancellationToken,int,Task<string>> run)
@@ -204,26 +210,31 @@ public partial class Popup
     }
     static (BestChoice.Reply Reply,int? Named) ReadPick(OpenPick open,string words)=>BestChoice.Read(words,open.Order,open.At,open.Things,open.Clues);
     /// <summary>The answer to an open question, or null when these words are a request of their own. The question is over either way.</summary>
-    Func<CancellationToken,int,Task<string>>? TakePick(string words)
+    Func<CancellationToken,int,Task<string>>? TakePick(string words,bool click=false)
     {
         var open=PickOpen?pick:null;pick=null;
         if(open==null)return null;
         HideGuide();
         var (reply,named)=ReadPick(open,words);
         int left=open.Order.Length-open.At;
-        if(reply==BestChoice.Reply.Yes)return (token,trace)=>open.Do(open.Order[open.At],token,trace);
+        if(reply==BestChoice.Reply.Yes)return Take(open.Order[open.At]);
         // With two, "the other one" can only mean one thing.
-        if(reply==BestChoice.Reply.Other && left==2)return (token,trace)=>open.Do(open.Order[open.At+1],token,trace);
+        if(reply==BestChoice.Reply.Other && left==2)return Take(open.Order[open.At+1]);
         if(reply is BestChoice.Reply.No or BestChoice.Reply.Other){
             string text=left>1 && open.At<3?AskPick(open.Things,open.Order,open.At+1,open.Clues,open.Do):"Okay, I left it alone. Point at the one you want and say “click this”.";
             return (_,_)=>Task.FromResult(text);
         }
-        if(named is int chosen)return (token,trace)=>open.Do(chosen,token,trace);
+        if(named is int chosen)return Take(chosen);
         return null;
+        // Over another app's sound a spoken yes may not be the person's. The button is.
+        Func<CancellationToken,int,Task<string>> Take(int n)=>async(token,trace)=>{
+            if(click)await Review(words,BestChoice.Question(n,open.Order,open.Things,open.Clues),"Yes",token,true);
+            return await open.Do(n,token,trace);
+        };
     }
     // Yes only says which one. Everything that asks before it acts still asks.
     // Steps: what this task has already done.
-    async Task<string> AskDoubt(Desktop.Doubt found,List<string> steps,CancellationToken now,int id)
+    async Task<string> AskDoubt(Desktop.Doubt found,List<string> steps,List<string> pressed,CancellationToken now,int id)
     {
         // Save, delete and the like go through the usual approval below, which never presses them by itself. A question first would only be a second one.
         if(found.Things.All(t=>Desktop.LastingEffect(t.Name)))return await Use(found.Order[0],now,id);
@@ -232,7 +243,7 @@ public partial class Popup
             var thing=found.Things[n];
             if(!Desktop.Viewable(found.Window))return "That window isn’t available anymore.";
             Desktop.Decide(new(found.Window,found.Goal,thing.Kind,thing.Name,thing.Box,thing.Kind==""?new Point(thing.Box.Left+thing.Box.Width/2,thing.Box.Top+thing.Box.Height/2):null));
-            try{Attach(2);return await Operate(found.Goal,found.Window,token,trace,done:steps);}
+            try{Attach(2);return await Operate(found.Goal,found.Window,token,trace,done:steps,before:pressed);}
             finally{Desktop.Decide(null);}
         }
     }
