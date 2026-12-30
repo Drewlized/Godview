@@ -51,4 +51,4 @@ The executable is written to `artifacts/program/DrewOrbit.exe`. Speech and infer
 
 For the documentation map, open [Start here](START-HERE.md) or [Documentation map](docs/). The application retains the DrewOrbit assembly name and Drew Orbit data folder for compatibility with existing settings.
 
-[Static banner](docs/assets/vortex-banner.png)
+[Static banner](docs/assets/vortex-banner.png) · [GODVIEW mark](docs/assets/godview-mark.png)
