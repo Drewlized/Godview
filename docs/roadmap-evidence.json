@@ -427,5 +427,17 @@
     "result": "243 Windows offline checks passed. The published WPF settings test passed checkbox persistence and restart.",
     "limitations": "Live Windows animation-setting changes and physical rendering remain unverified.",
     "evidence": "docs/verification/windows-motion.md"
+  },
+  "P0-12": {
+    "status": "in-progress",
+    "revision": "6280a14803fbc282302b8caedfbe62f4ca7a0302",
+    "scope": "fixture",
+    "checks": [
+      "dotnet build src/DrewOrbit.csproj -c Release --no-restore",
+      "dotnet run --project tests/window-placement/WindowPlacement.csproj -c Release -- <production DrewOrbit.dll>"
+    ],
+    "result": "Release build succeeded with zero warnings. Twelve placement checks passed, including six new relative-position and work-area cases.",
+    "limitations": "Physical multi-display movement, DPI transitions, application minimum sizes and maximized windows remain unverified.",
+    "evidence": "docs/verification/window-placement.md"
   }
 }
