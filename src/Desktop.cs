@@ -275,16 +275,18 @@ public static partial class Desktop
         GetClassName(h,b,b.Capacity);
         if(!reading && ProcessName(pid) is ("code" or "cursor" or "devenv" or "codex"))
             throw Error("I can read that app, but can't operate development tools.");
-        if(ProcessName(pid) is "cmd" or "powershell" or "powershell_ise" or "pwsh" or "windowsterminal"
+        if(ProtectedApp(ProcessName(pid),b.ToString(),Name(h)))
+            throw Error("Godview cannot control terminals, system prompts or protected apps.",StopReason.Protected);
+        return pid;
+    }
+    static bool ProtectedApp(string process,string kind,string title)=>
+        process is "cmd" or "powershell" or "powershell_ise" or "pwsh" or "windowsterminal"
             or "openconsole" or "conhost" or "mintty" or "wezterm-gui" or "alacritty" or "wsl" or "bash"
             or "regedit" or "mmc" or "taskmgr" or "consent" or "credentialuibroker" or "useraccountcontrolsettings"
             or "runas" or "wt" or "logonui" or "mshta" or "cscript" or "wscript" or "rundll32"
             or "putty" or "keepass" or "1password" or "bitwarden"
-            || b.ToString() is "ConsoleWindowClass" or "CASCADIA_HOSTING_WINDOW_CLASS" or "VirtualConsoleClass"
-            || TitleGuard.Protected(ProcessName(pid),Name(h)))
-            throw Error("Godview cannot control terminals, system prompts or protected apps.",StopReason.Protected);
-        return pid;
-    }
+            || kind is "ConsoleWindowClass" or "CASCADIA_HOSTING_WINDOW_CLASS" or "VirtualConsoleClass"
+            || TitleGuard.Protected(process,title);
 
     static Rectangle Bounds(IntPtr h)
     {
