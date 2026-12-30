@@ -18,8 +18,16 @@ namespace DrewOrbit;
 internal sealed record BrainStartupTiming(string Model,string EngineVersion,string Outcome,double DiscoveryMs,double? VerificationMs,double? HardwareDiscoveryMs,double? EngineReadyMs,long? ReadyWorkingSetBytes);
 internal sealed record BrainInferenceTiming(string Model,double PayloadBuildMs,double? TimeToFirstContentMs,double StreamMs,double TotalMs,int ContentChunks,int OutputCharacters,string Outcome,long? CpuMs,long? WorkingSetBeforeBytes,long? WorkingSetAfterBytes,Brain.DecodeTiming? Decode=null);
 
-// One local server, two independent slots: planning and conversation keep
-// separate prompt caches while sharing the same weights and total context.
+// One local server. Each kind of request keeps its own slot, so the engine reads
+// that kind's long instructions once and later only what is new. The slots share
+// the same weights and the same total context, so more of them take no more memory.
+internal static class EngineSlots{
+    internal const int Planner=0,Chat=1,Router=2,WindowsRouter=3;
+    // The other models may keep extra state for each slot, and that would take memory.
+    internal static int Count(string model)=>model is "2B" or "4B" or "8B"?4:2;
+    internal static int For(string model,bool planner,bool route,bool windows)=>
+        !planner?Chat:!route || Count(model)==2?Planner:windows?WindowsRouter:Router;
+}
 internal sealed class BrainTimingWindow
 {
     internal readonly record struct Summary(int Count,double MedianMs,double? P95Ms,double? P99Ms);
@@ -376,7 +384,7 @@ internal sealed class Brain : IDisposable
         int port = ((IPEndPoint)probe.LocalEndpoint).Port;
         probe.Stop();
         var info = new ProcessStartInfo(Path.Combine(runtime,"llama-server.exe"),
-            $"--host 127.0.0.1 --port {port} -m \"{modelFile}\" --mmproj \"{visionFile}\" -c 12288 -np 2 -kvu --kv-unified-per-slot 11264 --no-cache-idle-slots --offline --no-slots -t {(gaming?4:6)} {placement} -dev {device} --no-webui --log-disable --sleep-idle-seconds 180 --cache-ram 0")
+            $"--host 127.0.0.1 --port {port} -m \"{modelFile}\" --mmproj \"{visionFile}\" -c 12288 -np {EngineSlots.Count(model)} -kvu --kv-unified-per-slot 11264 --no-cache-idle-slots --offline --no-slots -t {(gaming?4:6)} {placement} -dev {device} --no-webui --log-disable --sleep-idle-seconds 180 --cache-ram 0")
         {
             WorkingDirectory=runtime, CreateNoWindow=true, UseShellExecute=false
         };
@@ -468,8 +476,10 @@ internal sealed class Brain : IDisposable
     };
     public Task<string> Route(string instructions, string prompt, CancellationToken token)
         => Generate(prompt,null,_=>{},token,instructions,true);
+    public Task<string> RouteWindows(string instructions, string prompt, CancellationToken token)
+        => Generate(prompt,null,_=>{},token,instructions,true,windows:true);
 
-    async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false)
+    async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false,bool windows=false)
     {
         bool adaptive=Online==null && Profile=="Balanced";
         if(adaptive)await switching.WaitAsync(token);
@@ -479,7 +489,7 @@ internal sealed class Brain : IDisposable
             if(Online==null)await GraphicsGuard.Started.WaitAsync(token);
             string wanted=Available(SelectSize(request,route,picture!=null,localFrame),size=>ModelSafety.Required(ModelSafety.Suffix(size)).All(ModelSafety.Present));
             if(Online==null)wanted=Suited(wanted);
-            return await GenerateCore(prompt,picture,stream,token,planner,route,localFrame,wanted,offlineOnly);
+            return await GenerateCore(prompt,picture,stream,token,planner,route,localFrame,wanted,offlineOnly,windows);
         }finally{if(adaptive)switching.Release();}
     }
 
@@ -539,7 +549,7 @@ internal sealed class Brain : IDisposable
             writer.WriteStringValueSegment(remaining,true);
         }
     }
-    async Task<string> GenerateCore(string prompt,string? picture,Action<string> stream,CancellationToken token,string? planner,bool route,bool localFrame,string wanted,bool offlineOnly=false)
+    async Task<string> GenerateCore(string prompt,string? picture,Action<string> stream,CancellationToken token,string? planner,bool route,bool localFrame,string wanted,bool offlineOnly=false,bool windows=false)
     {
         var remote=Online;
         if(offlineOnly && remote!=null)throw new OperationCanceledException("Local vision is no longer selected.");
@@ -611,8 +621,8 @@ internal sealed class Brain : IDisposable
         // parsing off the render thread, and coalesce bursts of decoded tokens.
         byte[] Serialize(){
             messages.Add(BuildUserMessage(prompt,preferences,picture));
-            return planner==null ? JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=1,repeat_penalty=1.12,repeat_last_n=160,temperature=0.35,max_tokens=480,stream=true}) :
-                JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=0,temperature=0.0,max_tokens=210,stream=true,response_format=route?RouteFormat:new {type="json_object"}});
+            return planner==null ? JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=EngineSlots.Chat,repeat_penalty=1.12,repeat_last_n=160,temperature=0.35,max_tokens=480,stream=true}) :
+                JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages,id_slot=EngineSlots.For(wanted,true,route,windows),temperature=0.0,max_tokens=210,stream=true,response_format=route?RouteFormat:new {type="json_object"}});
         }
         var payloadBuild=Stopwatch.StartNew();
         var payload=picture==null?Serialize():await Task.Run(Serialize,token);
