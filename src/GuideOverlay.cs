@@ -69,9 +69,9 @@ public partial class Popup{
     async Task<string> PointGuide(string label,IntPtr h,CancellationToken ct){
         HideGuide();
         if(label.Length<2)return await Numbers("show numbers",h,ct);
-        var board=await Task.Run(()=>Desktop.NumberControls(h),ct).WaitAsync(TimeSpan.FromSeconds(5),ct);
-
+        var board=await Desktop.ReadNumbers(h,ct);
         ct.ThrowIfCancellationRequested();
+        if(board==null)return "I couldn’t list the controls in time. Please try again.";
         if(!Desktop.BoardValid(board))return "The window changed. Ask again.";
         var match=Desktop.MatchGuide(board.Items,label,
             check ? null : ()=>Lessons.Mine.Suggest(label,board.Items.Select(c=>c.Label).ToArray()));

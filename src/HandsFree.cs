@@ -89,8 +89,9 @@ public partial class Popup
     async Task<string> Numbers(string cmd,IntPtr target,CancellationToken token){
         if(NumberRequest(cmd)){
             ClearNumbers();
-            var board=await Task.Run(()=>Desktop.NumberControls(target),token).WaitAsync(TimeSpan.FromSeconds(5),token);
+            var board=await Desktop.ReadNumbers(target,token);
             token.ThrowIfCancellationRequested();
+            if(board==null)return "I couldn’t list the controls in time. Please try again.";
             if(!Desktop.BoardValid(board))return "The window changed. Ask again.";
             liveCapture.Invalidate();
             numberBoard=board;

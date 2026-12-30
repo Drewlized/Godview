@@ -17,8 +17,12 @@ public static partial class Desktop
         internal int Pages=>(Items.Length+23)/24;
         internal Choice[] Page(int page)=>Items.Skip(page*24).Take(24).ToArray();
     }
-    internal static Board NumberControls(IntPtr h){
-        Inspect(h);
+    static readonly BoundedReader boards=new();
+    // One deadline covers the wait and the worker. Null means the app did not answer.
+    internal static Task<Board?> ReadNumbers(IntPtr h,CancellationToken token)=>
+        boards.TryRead(stop=>NumberControls(h,stop),TimeSpan.FromSeconds(5),token);
+    internal static Board NumberControls(IntPtr h,CancellationToken ct=default){
+        Inspect(h,ct);
         var view=RequireView(h);
         var items=new List<Choice>();
         for(int i=0;i<view.Items.Count;i++){

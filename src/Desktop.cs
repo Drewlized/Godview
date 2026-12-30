@@ -549,10 +549,11 @@ public static partial class Desktop
             current=view;
         }
     }
-    public static string Inspect(IntPtr hwnd)=>InspectCore(hwnd,false,"",out _);
+    public static string Inspect(IntPtr hwnd,CancellationToken ct=default)=>InspectCore(hwnd,false,"",out _,ct);
     internal static string VisibleLabels(IntPtr hwnd)=>InspectCore(hwnd,true,"",out _);
-    static string InspectCore(IntPtr hwnd,bool preview,string goal,out SeenControls seen)
+    static string InspectCore(IntPtr hwnd,bool preview,string goal,out SeenControls seen,CancellationToken ct=default)
     {
+        ct.ThrowIfCancellationRequested();
         seen=SeenControls.None;
         long request=0;
         if(!preview)lock(viewLock){request=++generation;current=null;}
@@ -584,7 +585,9 @@ public static partial class Desktop
                             new OrCondition(roles.Append(new PropertyCondition(AutomationElement.IsDialogProperty,true)).ToArray()));
                         var area=doc.Cached.BoundingRectangle;
                         var items=new List<Item>();
+                        ct.ThrowIfCancellationRequested();
                         foreach(AutomationElement a in doc.FindAll(TreeScope.Descendants,filter)){
+                            ct.ThrowIfCancellationRequested();
                             var c=a.Cached;var rect=c.BoundingRectangle;
                             if(c.IsPassword||!c.IsEnabled||rect.IsEmpty||rect.Width<3||rect.Height<3||!area.Contains(rect.Left+rect.Width/2,rect.Top+rect.Height/2))continue;
                             if(a.GetCachedPropertyValue(AutomationElement.IsDialogProperty,true) is true){
@@ -622,6 +625,7 @@ public static partial class Desktop
                 var parent=pending.Dequeue();
                 for(var a=walker.GetFirstChild(parent,cache);a!=null;a=walker.GetNextSibling(a,cache))
                 {
+                    ct.ThrowIfCancellationRequested();
                     if(++visited>1200 || timer.ElapsedMilliseconds>=(preview?550:1600)) break;
                     var c=a.Cached;
                     if(c.IsPassword || c.IsOffscreen) continue;
@@ -656,6 +660,8 @@ public static partial class Desktop
         }
         lock(viewLock)
         {
+            // A read that outlived its request must not become the current view.
+            ct.ThrowIfCancellationRequested();
             if(request!=generation) throw new OperationCanceledException();
             current=view;
             seen=Seen(view);
