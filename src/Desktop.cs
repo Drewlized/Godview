@@ -26,6 +26,7 @@ public static partial class Desktop
         public List<Item> Captions=new();
         public PageMark? Page; // The website the controls came from.
         public bool DialogVisible;
+        public HashSet<System.Windows.Rect> Nameless=new(); // Buttons the app gives no name.
         public int DialogProbes;
         public Item? Reference;
         public (Item Link,string Url)? BoundLink;
@@ -613,18 +614,20 @@ public static partial class Desktop
                 cache.Add(property);
             var walker=TreeWalker.ControlViewWalker;
             var root=AutomationElement.FromHandle(hwnd);
-            if(ProcessName(pid) is "chrome" or "msedge" or "firefox" or "brave" or "vivaldi" or "opera"){
+            bool browser=ProcessName(pid) is "chrome" or "msedge" or "firefox" or "brave" or "vivaldi" or "opera";
+            if(browser || PageApp(hwnd)){
                 using(cache.Activate()){
-                    AutomationElement? Visible()=>root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document)).Cast<AutomationElement>().FirstOrDefault(d=>!d.Cached.IsOffscreen);
-                    var doc=preview?Visible():FirstRead(Visible,d=>d!=null,QuietWait(ct));
-                    if(doc!=null){
-                        view.Page=MarkPage(doc);
-                        var types=new[]{ControlType.Button,ControlType.Hyperlink,ControlType.ComboBox,ControlType.Edit,ControlType.CheckBox,ControlType.RadioButton,ControlType.Image,ControlType.TabItem,ControlType.MenuItem,ControlType.TreeItem,ControlType.ListItem,ControlType.Slider,ControlType.Text,ControlType.SplitButton};
-                        var roles=types.Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t));
-                        var filter=new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
-                            new OrCondition(roles.Append(new PropertyCondition(AutomationElement.IsDialogProperty,true)).ToArray()));
+                    var types=new[]{ControlType.Button,ControlType.Hyperlink,ControlType.ComboBox,ControlType.Edit,ControlType.CheckBox,ControlType.RadioButton,ControlType.Image,ControlType.TabItem,ControlType.MenuItem,ControlType.TreeItem,ControlType.ListItem,ControlType.Slider,ControlType.Text,ControlType.SplitButton};
+                    var roles=types.Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t));
+                    var filter=new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
+                        new OrCondition(roles.Append(new PropertyCondition(AutomationElement.IsDialogProperty,true)).ToArray()));
+                    // An app's page can exist before anything on it does.
+                    var docs=preview?ShownPages(root,browser):FirstRead(()=>ShownPages(root,browser),
+                        found=>browser?found.Length>0:found.Any(d=>d.FindFirst(TreeScope.Descendants,filter)!=null),QuietWait(ct));
+                    view.Page=MarkPages(docs);
+                    var items=new List<Item>();
+                    foreach(var doc in docs){
                         var area=doc.Cached.BoundingRectangle;
-                        var items=new List<Item>();
                         ct.ThrowIfCancellationRequested();
                         foreach(AutomationElement a in doc.FindAll(TreeScope.Descendants,filter)){
                             ct.ThrowIfCancellationRequested();
@@ -647,15 +650,23 @@ public static partial class Desktop
                             }
                             if(kind=="ListItem" && rect.Height>area.Height*.45)continue;
                             string label=Clean(c.Name??"",72);
-                            if(label.Length==0 && kind is not ("Edit" or "ComboBox" or "Image"))continue;
-                            items.Add(new(a,kind,label,rect){Full=label.EndsWith('…')?Clean(c.Name??"",300):""});
+                            if(label.Length==0 && kind is not ("Edit" or "ComboBox" or "Image")){if(Clickable(kind))view.Nameless.Add(rect);continue;}
+                            items.Add(new(a,kind,label,rect){Full=label.EndsWith('…')?Clean(c.Name??"",300):"",
+                                Cell=!browser && a.GetCachedPropertyValue(AutomationElement.IsGridItemPatternAvailableProperty,true) is true,
+                                Selectable=!browser && a.GetCachedPropertyValue(AutomationElement.IsSelectionItemPatternAvailableProperty,true) is true});
                         }
-                        var rows=items.GroupBy(i=>((int)i.Rect.Left,(int)i.Rect.Top,(int)i.Rect.Width,(int)i.Rect.Height,i.Kind,i.Label)).Select(g=>g.First()).OrderBy(i=>i.Rect.Top).ThenBy(i=>i.Rect.Left);
-                        view.Items.AddRange(rows);
-                        foreach(var row in view.Items.Select((item,i)=>(item,i))){
-                            if(row.item.Element.Cached.HasKeyboardFocus)states[row.i+1]=" [focused]";
-                        }
-
+                    }
+                    var rows=items.GroupBy(i=>((int)i.Rect.Left,(int)i.Rect.Top,(int)i.Rect.Width,(int)i.Rect.Height,i.Kind,i.Label)).Select(g=>g.First()).OrderBy(i=>i.Rect.Top).ThenBy(i=>i.Rect.Left);
+                    view.Items.AddRange(rows);
+                    // A page inside a page is read with both.
+                    var said=new HashSet<(string,System.Windows.Rect)>();
+                    view.Captions.RemoveAll(c=>!said.Add((c.Label,c.Rect)));
+                    foreach(var row in view.Items.Select((item,i)=>(item,i))){
+                        var element=row.item.Element;
+                        string stateText=element.Cached.HasKeyboardFocus?" [focused]":"";
+                        if(!browser && element.GetCachedPropertyValue(TogglePattern.ToggleStateProperty,true) is ToggleState state)stateText+=" ["+state+"]";
+                        if(!browser && element.GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty,true) is true)stateText+=" [selected]";
+                        if(stateText.Length>0)states[row.i+1]=stateText;
                     }
                 }
             }
@@ -685,7 +696,7 @@ public static partial class Desktop
                     bool cell=a.GetCachedPropertyValue(AutomationElement.IsGridItemPatternAvailableProperty,true) is true;
                     if(kind=="Text") { if(label.Length>0){notes.Add(Clean(c.Name??"",300));view.Captions.Add(new(a,kind,Clean(c.Name??"",300),rect){Cell=cell});} continue; }
                     if(kind is "Group" or "Pane" or "TitleBar" or "Separator" or "Image" or "ToolBar" or "MenuBar") continue;
-                    if(label.Length==0 && kind is not ("Edit" or "Document" or "ComboBox")) continue;
+                    if(label.Length==0 && kind is not ("Edit" or "Document" or "ComboBox")){if(Clickable(kind))view.Nameless.Add(rect);continue;}
                     view.Items.Add(new(a,kind,label,rect){Full=label.EndsWith('…')?Clean(c.Name??"",300):"",Cell=cell,
                         Selectable=a.GetCachedPropertyValue(AutomationElement.IsSelectionItemPatternAvailableProperty,true) is true});
                     string stateText=c.HasKeyboardFocus?" [focused]":"";
@@ -727,7 +738,7 @@ public static partial class Desktop
         }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return null;}
     }
     static PageMark? CurrentPage(IntPtr h){
-        try{return Browser(h)?MarkPage(WebPage(h)):null;}
+        try{return Browser(h)?MarkPage(WebPage(h)):PageApp(h)?MarkPages(ShownPages(AutomationElement.FromHandle(h),false)):null;}
         catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return null;}
     }
 
