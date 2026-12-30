@@ -274,7 +274,7 @@ public static partial class Desktop
             or "runas" or "wt" or "logonui" or "mshta" or "cscript" or "wscript" or "rundll32"
             or "putty" or "keepass" or "1password" or "bitwarden"
             || b.ToString() is "ConsoleWindowClass" or "CASCADIA_HOSTING_WINDOW_CLASS" or "VirtualConsoleClass"
-            || Regex.IsMatch(Name(h),@"(?i)^Run$|^Windows Security$|^Administrator:|\b(PowerShell|command prompt|terminal|devtools|user account control|regedit|registry editor|task manager)\b"))
+            || TitleGuard.Protected(ProcessName(pid),Name(h)))
             throw Error("Godview cannot control terminals, system prompts or protected apps.");
         return pid;
     }
