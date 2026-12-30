@@ -10,7 +10,7 @@ Check this page before work. Update the evidence record after verification and r
 - [ ] **P0-02 · Microphone and English recognition** — Open
 - [ ] **P0-03 · Noise, echo and speaker filtering** — Open
 - [ ] **P0-04 · Turn boundaries and concurrent tasks** — In progress · [Evidence](../docs/verification/visual-context-and-timing.md)
-- [ ] **P0-05 · Conversational intent** — Open
+- [ ] **P0-05 · Conversational intent** — In progress · [Evidence](../docs/verification/negative-commands.md)
 - [ ] **P0-06 · Screen freshness and coverage** — Open
 - [ ] **P0-07 · Accurate targeting** — In progress · [Evidence](../docs/verification/site-and-guide.md)
 - [ ] **P0-08 · Video and content cards** — Open

@@ -16,6 +16,12 @@
     "scope": "fixture",
     "evidence": "docs/verification/visual-context-and-timing.md"
   },
+  "P0-05": {
+    "status": "in-progress",
+    "revision": "d9500a3a7ac4486a90e64c483c2394e8a06b4c82",
+    "scope": "fixture",
+    "evidence": "docs/verification/negative-commands.md"
+  },
   "P0-07": {
     "status": "in-progress",
     "revision": "24200011bbca1e7ee8e81259c6fdffcae7250380",
