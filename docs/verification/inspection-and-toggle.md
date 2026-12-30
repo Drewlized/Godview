@@ -1,0 +1,21 @@
+# Control identity and visible results
+
+## P0-07 • a2bbc3a79ec0c2edb99765112f6b1271abf780ea
+
+After a review delay, the same window can have a different inspection with a different item at the same index. Popup.Numbers now sends the reviewed Board.State to Desktop.Execute. Desktop.Choose and ResolveItem check inspection identity before looking up an ID. Popup.PointGuide asks Desktop.GuideStillValid to check the live label, kind, bounds, enabled state and visibility off the UI thread before drawing. It abandons a stale match instead of restoring an old inspection.
+
+`dotnet run --project tests/guide-match` passed six prior ranking decisions and four InspectionGuard.RequireSame cases including distinct instances with equal metadata and a cleared inspection. These isolated tests do not exercise Windows, UI Automation or the overlay. The two-second guide wait bounds the caller, not a hung UI Automation provider. A control can still move after the last observation.
+
+On Windows, force an inspection during approval with a different control at the same index. Verify no click is sent, then repeat without replacement and expect one click. Move or disable a matched control before the arrow appears and verify abstention.
+
+## P0-01 • 3909de8c5e91ff14489c10e7d20bf1ebc0f8ea20
+
+Both TogglePattern routes in Desktop.Execute use ControlTransition.Toggle. Read the current state again after validation, send one toggle, and poll for a different state. Allow 25 waits of 40 ms each, plus provider call time. A timeout reports uncertainty. There is no retry. This checks a transition, not a particular desired end state or the cause of the change. See [Microsoft's toggle pattern](https://learn.microsoft.com/en-us/dotnet/framework/ui-automation/implementing-the-ui-automation-toggle-control-pattern).
+
+`dotnet run --project tests/control-transition` passed seven synthetic cases. Delayed and mixed states succeeded. A pre-dispatch change and cancellation sent no input. Cancellation after dispatch, a missing provider and an unchanged state each sent exactly one command. Provider exceptions propagate. Windows provider timing remains unmeasured.
+
+Next, use a disposable Windows checkbox that ignores Toggle, then one with a delayed change. Exercise typed and live requests. Compare dispatch counts, visible state and turn logs, and check that a failed click stops the next step. Continue the [site and arrow trials](site-and-guide.md).
+
+## Combined build
+
+At 3909de8c5e91ff14489c10e7d20bf1ebc0f8ea20 the Linux cross-build passed with zero warnings and errors using .NET 10.0.405 and `dotnet build src/DrewOrbit.csproj --no-restore -c Release -p:EnableWindowsTargeting=true -p:RunAnalyzers=false` after restore. Analyzers were disabled for this combined build. Offline.ps1 and physical Windows acceptance remain pending.
