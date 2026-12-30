@@ -8,7 +8,7 @@ internal static class Edition
 {
 #if GODVIEW_LOCAL
     internal static bool Test=>true;
-    internal const string Name="Godview Test",Pictures="Drew Orbit Test";
+    internal const string Name="Godview Test",Pictures="Godview Test";
     // Function keys, so the installed copy always keeps Ctrl+Alt+O, J, H, Y and K.
     internal static readonly (uint Code,string Label)[] OpenKeys=[(0x75,"Ctrl + Alt + F6"),(0x78,"Ctrl + Alt + F9")];
     internal static readonly (int Code,string Label)[] HoldKeys=[(0x76,"F7"),(0x79,"F10")];
@@ -16,7 +16,7 @@ internal static class Edition
     internal const string CameraLabel="Ctrl + Alt + F8";
 #else
     internal static bool Test=>false;
-    internal const string Name="Godview",Pictures="Drew Orbit";
+    internal const string Name="Godview",Pictures="Godview";
     internal static readonly (uint Code,string Label)[] OpenKeys=[(0x4F,"Ctrl + Alt + O"),(0x4A,"Ctrl + Alt + J")];
     internal static readonly (int Code,string Label)[] HoldKeys=[(0x48,"H"),(0x59,"Y")];
     internal const uint CameraKey=0x4B;
