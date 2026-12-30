@@ -110,6 +110,33 @@ internal static class TabStepFixture {
 
         Tabs(1,"Notes","Journal - Memory usage - 45 MB","Ledger");
         Expect("browser status after the title is ignored",1,"click","Click Button “Archive”");
+        Slow();
+    }
+    // The strip answers at once and changes later, as an app does while a page loads.
+    static void Slow(){
+        Tabs(0,"Notes","Journal","Ledger");
+        Later("select:1",700);
+        Expect("a slowly activated tab leads to its control",1,"click","Click Button “Archive”");
+
+        Tabs(0,"Notes","Journal","Ledger");
+        Later("rename:1:Other",300);
+        Expect("a tab replaced while waiting is not accepted",1,"stop","lost sight");
+
+        Tabs(0,"Notes","Journal","Ledger");
+        var clock=Stopwatch.StartNew();
+        Expect("a tab that never activates still stops",1,"stop","hasn't become active");
+        Check(clock.ElapsedMilliseconds<4000,"the wait is bounded, ms="+clock.ElapsedMilliseconds);
+
+        using var stop=new System.Threading.CancellationTokenSource(250);
+        clock.Restart();
+        bool cancelled=false;
+        try{Operator.Next(null!,Goal,window,["Click TabItem “Journal” in fixture"],stop.Token).GetAwaiter().GetResult();}
+        catch(OperationCanceledException){cancelled=true;}
+        Check(cancelled && clock.ElapsedMilliseconds<1000,"stop ends the wait, ms="+clock.ElapsedMilliseconds);
+    }
+    static void Later(string change,int ms){
+        fixture.StandardInput.WriteLine("later|"+ms+"|"+change);
+        if(fixture.StandardOutput.ReadLine()!="ok")throw new Exception("Fixture did not schedule");
     }
     static void CheckStale(Proposal stale){
         Log("     ID "+stale.Value+" now names "+Desktop.Describe(window,"click",stale.Value,0,0));
@@ -138,6 +165,17 @@ internal static class TabStepFixture {
             Console.WriteLine(new System.Windows.Interop.WindowInteropHelper(form).Handle);
             new System.Threading.Thread(()=>{
                 while(Console.ReadLine() is {} line){
+                    if(line.StartsWith("later|",StringComparison.Ordinal)){
+                        var later=line.Split('|');
+                        var change=later[2].Split(':');
+                        _=System.Threading.Tasks.Task.Delay(int.Parse(later[1])).ContinueWith(_=>form.Dispatcher.Invoke(()=>{
+                            int index=int.Parse(change[1]);
+                            if(change[0]=="select")strip.SelectedIndex=index;
+                            else ((Wpf.TabItem)strip.Items[index]).Header=change[2];
+                        }));
+                        Console.WriteLine("ok");
+                        continue;
+                    }
                     form.Dispatcher.Invoke(()=>Build(line));
                     // Let layout and automation peers settle before the parent reads them.
                     form.Dispatcher.Invoke(()=>{},System.Windows.Threading.DispatcherPriority.ContextIdle);

@@ -20,5 +20,13 @@ On Windows x64 with .NET SDK 10.0.405:
 Chrome was not used. Real tab names, tabs inside web pages and the full
 switch and click journey still need a disposable browser. No tab click was
 dispatched. WinForms tabs did not appear in inspection in a trial fixture.
-Planner clicks are not bound to a view. A tab that activates more slowly than
-the fixed 240 ms wait would stop with "hasn't become active".
+Planner clicks are not bound to a view.
+
+## Slow activation
+
+Operator.Next inspected once, 240 ms after the click. A tab that took longer
+to become active stopped the task. It now reads again for up to two seconds.
+Each read replaces the view and its control IDs. TabStep.ps1 passes 21 checks,
+including a 700 ms activation, a tab renamed during the wait, a tab that never
+activates and a stop during the wait. The slow, renamed and stop cases failed
+before the change. Real page load times in Chrome were not measured.

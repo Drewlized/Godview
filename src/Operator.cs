@@ -137,6 +137,7 @@ Use x=0,y=0 except for coordinate clicks. The picture is the selected app window
 """;
     internal static bool Sequence(string goal)=>!Intent.IsDiscussion(goal) &&
         Regex.IsMatch(goal,@"(?i)\b(?:click|go|switch|select|open|visit|bring|show|find|search|navigate|head|abre|busca|ve|cambia)\b.+?\b(?:and(?: then)?|then|after that|next|y luego|después|luego)\s+(?:please\s+)?(?:click|go|switch|select|open|visit|return|find|search|type|scroll|choose|show|look|navigate|head|abre|busca|ve|cambia)\b");
+    const string TabInactive="The requested tab hasn't become active.";
     // Use the current inspected controls for explicit tab + named control requests.
     // A tab match is required again after switching; IDs never carry across views.
     internal static Proposal? TabStep(string goal,SeenControl[] controls,int count){
@@ -152,7 +153,7 @@ Use x=0,y=0 except for coordinate clicks. The picture is the selected app window
         if(tabs.Length>1)return Stop("Which matching tab should I use?");
         if(tabs.Length==0)return count==0?null:Stop("I lost sight of the requested tab.");
         if(!tabs[0].Selected)
-            return count==0?new("click",tabs[0].Id.ToString(),0,0):Stop("The requested tab hasn't become active.");
+            return count==0?new("click",tabs[0].Id.ToString(),0,0):Stop(TabInactive);
         var targets=controls.Where(c=>c.Kind is "Hyperlink" or "Button" or "MenuItem"&&Same(c.Name,target)).ToArray();
         if(targets.Length!=1)return Stop(targets.Length==0?"I can't see that control in the selected tab yet.":"Which of the matching controls do you mean?");
         return new("click",targets[0].Id.ToString(),0,0);
@@ -222,6 +223,14 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
                     }
                     if(target!="")direct=new Proposal("click",target,0,0);
                     else if(!string.IsNullOrEmpty(clarify))direct=new Proposal("stop",clarify,0,0);
+                }
+                // A page can take longer than the pause after a click to become the active
+                // tab. Read again for a moment. Each read replaces the view and its IDs.
+                var waited=Stopwatch.StartNew();
+                while(steps.Count==1 && waited.ElapsedMilliseconds<2000 && steps[0].StartsWith("Click TabItem ",StringComparison.OrdinalIgnoreCase) &&
+                    TabStep(goal,seen.Items,1) is {Action:"stop",Value:TabInactive}){
+                    if(token.WaitHandle.WaitOne(200))token.ThrowIfCancellationRequested();
+                    tree=Desktop.InspectFor(h,goal,out seen);
                 }
                 if(direct==null)
                     try { image=Capture(h); } catch(InvalidOperationException e) { unseen=e.Message; }
