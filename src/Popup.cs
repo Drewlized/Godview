@@ -182,6 +182,7 @@ public partial class Popup : Window
         if(!check && !fieldMode)WatchCalls();
         if(!check && !fieldMode)WatchPower();
         if(!check && !fieldMode)GuardWindow();
+        WatchDelays();
         if(!check && !fieldMode)SetupWaiting();
         if(!check){SpeakerFilter.Load();voice.AcceptSpeaker=SpeakerFilter.Allow;Streaming.PartialVoice=()=>SpeakerFilter.Enabled;Streaming.Playing=()=>OtherSound.Within(1000);Brain.Vocabulary=q=>Lessons.Mine.Hint(q);}
         Operator.Locate=ScreenText.Locate;
@@ -627,6 +628,11 @@ public partial class Popup : Window
                 SameWindow(partList!,target);
             }
             BeginCallTurn(q);
+            if(!check && !fieldMode && !conversationOnly && request!=1 && WhyTurn(q) is string whyReply){
+                predictions.Reset();TraceStep("why it was slow");
+                Thread(q,whyReply);if(Live)Caption(whyReply);return;
+            }
+            BeginWhy();
             if(!check && !fieldMode && !conversationOnly && request!=1 && HistoryTurn(ref q) is string historyReply){
                 predictions.Reset();TraceStep("task history");
                 Thread(q,historyReply);if(Live)Caption(historyReply);return;
@@ -1216,7 +1222,7 @@ public partial class Popup : Window
             // From here the part is over. Talking while the answer is read aloud must not end the sentence.
             if(mine){answer=PartAnswered(answer,answer.StartsWith("Stopped · ",StringComparison.Ordinal),ref read);partList=null;}
             else if(answer.StartsWith("Stopped · ",StringComparison.Ordinal) && request==0 && !conversationOnly)answer=Suggest(q,target,answer)??answer;
-            TraceStep("response");Thread(q,ForCall(answer,read));HistoryEnded(traceId);
+            TraceStep("response");Thread(q,ForCall(WithDelay(answer),read));EndWhy(done.StartsWith("Stopped · ",StringComparison.Ordinal));HistoryEnded(traceId);
             if(recalling){recalling=false;RememberTurn(q,follow,windowsAsked,target,done);}
             if(!onlySuggested && Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate)recent=q[..Math.Min(q.Length,300)]+" → "+answer[..Math.Min(260,answer.Length)];
             Attach(0);
@@ -1248,6 +1254,7 @@ public partial class Popup : Window
         }
         catch(Exception ex)
         {
+            EndWhy(true);
             TraceStep("error "+ex.GetType().Name);HistoryEnded(traceId,TaskOutcome.Failed);
             if(ex is InvalidOperationException)RecordStop(ex);
             string problem=ex is TimeoutException or OperationCanceledException?"That took too long. Please try again.":ex is JsonException?NoSafeStep(text,target):ex.Message;
