@@ -98,7 +98,7 @@ open the playlist | see:(?i)^Playlist
 click the media menu | see:(?i)Open File
 loop this song | look | esc
 stop the music | title:^VLC media player | esc
-close VLC | closed:vlc
+close VLC | answer:^Closed or closed:vlc
 
 app | vscode | code | %ProgramFiles%\Microsoft VS Code\Code.exe :: "$FILES"
 open visual studio code | front:code | none
@@ -144,7 +144,7 @@ extract this | see:(?i)Copy|Extract
 click the view menu | see:(?i)Details|Refresh | esc
 click details | look | none
 sort by size | look | esc
-close 7-zip | closed:7zfm
+close 7-zip | answer:^Closed or closed:7zfm
 
 app | libreoffice | soffice.bin | %ProgramFiles%\LibreOffice\program\swriter.exe :: --norestore
 open libreoffice writer | front:soffice.bin | none

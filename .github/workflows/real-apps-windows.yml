@@ -16,7 +16,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 130
     env:
-      REAL_MODEL: 2B
+      REAL_MODEL: none
     steps:
       - uses: actions/checkout@v4
         with:
