@@ -249,6 +249,17 @@
       {
         "revision": "73c073bd73a8f835d69f5e96c3f8cb66036712e3",
         "evidence": "docs/verification/ocr-guide-handoff.md"
+      },
+      {
+        "revision": "a2ad3887cd1cfc384cda5424daac65daacd772ea",
+        "scope": "Windows offline changing crops and generated mixed-scale geometry",
+        "evidence": "docs/verification/changing-video-and-scaling.md",
+        "checks": [
+          "https://github.com/Drewlized/Godview/actions/runs/52746644791/job/163252916612",
+          "https://github.com/Drewlized/Godview/actions/runs/52747171009/job/163254701580"
+        ],
+        "result": "96/96 exact decisions across 24 distinct synthetic frames replayed in four blocks. Serial medians 150.913/141.004 ms and paired medians 79.693/78.679 ms. Four synthetic mixed-scale layouts passed. At a422a62e9c40d42227a6780917e2e9f921866855 the changing progress qualifier produced accept, abstain, accept.",
+        "limitations": "Offline jobs only. Early scaled Chrome fixture failed separately. Real mixed-DPI hardware and natural footage remain open."
       }
     ]
   },
@@ -268,6 +279,17 @@
         ],
         "result": "Two-card OCR and selection 60/60 exact. Cleared median 202.903 ms, p95 218.469 ms. Repeated median 13.238 ms, p95 44.580 ms.",
         "limitations": "Single hosted display, synthetic page and text. Physical mixed DPI, changing workloads and live speech latency pending."
+      },
+      {
+        "revision": "a2ad3887cd1cfc384cda5424daac65daacd772ea",
+        "scope": "Windows offline changing crops and generated mixed-scale geometry",
+        "evidence": "docs/verification/changing-video-and-scaling.md",
+        "checks": [
+          "https://github.com/Drewlized/Godview/actions/runs/52746644791/job/163252916612",
+          "https://github.com/Drewlized/Godview/actions/runs/52747171009/job/163254701580"
+        ],
+        "result": "96/96 exact decisions across 24 distinct synthetic frames replayed in four blocks. Serial medians 150.913/141.004 ms and paired medians 79.693/78.679 ms. Four synthetic mixed-scale layouts passed. At a422a62e9c40d42227a6780917e2e9f921866855 the changing progress qualifier produced accept, abstain, accept.",
+        "limitations": "Offline jobs only. Early scaled Chrome fixture failed separately. Real mixed-DPI hardware and natural footage remain open."
       }
     ]
   },
