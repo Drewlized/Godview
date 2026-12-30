@@ -50,7 +50,7 @@ internal static partial class Spot{
                 // Where the two names didn't fit, the spot was wrong 35 of 40 times in the tests. A question about it would only waste a moment.
                 var (shows,fits)=await Fits(brain,full,at,named,limit.Token);
                 if(!fits){if(unsure=="")unsure=Unsure(named,shows);continue;}
-                found=at;sure=!Costly(named) && !Costly(shows);
+                found=at;sure=!Costly(named) && !Costly(shows) && !Desktop.LastingEffect(shows) && !Desktop.LastingEffect(Bare(shows)) && SameDetail(named,shows);
                 if(!sure)break;
                 // The same picture with that one painted over.
                 if(await Look(brain,await Task.Run(()=>Without(full,part,shown,at),limit.Token),named,limit.Token) is {} other){

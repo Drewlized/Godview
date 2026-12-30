@@ -4,12 +4,12 @@ $ErrorActionPreference='Stop'
 if($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Only for a throwaway hosted computer.'}
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $work=(New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP ('icons-'+[guid]::NewGuid().ToString('N')))).FullName
-$env:ICON_PRESS_OUT=(New-Item -ItemType Directory "$work/out").FullName
 Copy-Item "$root/src" "$work/src" -Recurse
-Copy-Item "$PSScriptRoot/IconPress.cs" "$work/src"
+Copy-Item "$PSScriptRoot/*.cs" "$work/src"
 # Two parts are switched off, in this throwaway copy only: everything on a hosted computer runs as administrator,
 # which GODVIEW refuses, and there is no AI model there.
 function Swap($file,$from,$to){$t=Get-Content -Raw $file;if(($t -split [regex]::Escape($from)).Count -ne 2){throw "Not found once: $from"};$t.Replace($from,$to)|Set-Content -NoNewline $file}
+Swap "$work/src/Popup.cs" 'await TypedPaint();' 'await IconRequests();'
 Swap "$work/src/Desktop.cs" 'static bool StandardUser(uint pid)' "static bool StandardUser(uint pid)=>true;`n    static bool RealStandardUser(uint pid)"
 Swap "$work/src/Brain.cs" '=> Generate(question,picture,_=>{},token,rules,offlineOnly:true,shape:new(tokens,grammar));' '=> MadeUpModel.Answer(question,picture,grammar);'
 # A hosted computer has no display wider than 1920. Smaller parts make its window count as a wide one.
@@ -17,5 +17,10 @@ if($env:ICON_PRESS_WIDE -eq '1'){Swap "$work/src/SpotParts.cs" 'MostPixels=2_400
 dotnet publish "$work/src/DrewOrbit.csproj" -c Release -r win-x64 --self-contained false -p:StartupObject=DrewOrbit.IconPress -p:OutputType=Exe -v q -o "$work/app"
 if($LASTEXITCODE){throw 'Build failed'}
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
-Push-Location $work;try{& "$work/app/DrewOrbit.exe";$code=$LASTEXITCODE}finally{Pop-Location}
-if($code){Get-Content "$env:ICON_PRESS_OUT/heard.txt" -Tail 30 -ErrorAction SilentlyContinue;throw 'Icon press failed'}
+Push-Location $work
+try{foreach($way in @('','--verify-typed-paint')){
+    $env:ICON_PRESS_OUT=(New-Item -ItemType Directory "$work/out$way").FullName
+    if($way){& "$work/app/DrewOrbit.exe" $way}else{& "$work/app/DrewOrbit.exe"}
+    if($LASTEXITCODE){$failed=$true;Get-Content "$env:ICON_PRESS_OUT/heard.txt" -Tail 30 -ErrorAction SilentlyContinue}
+}}finally{Pop-Location}
+if($failed){throw 'Icon press failed'}

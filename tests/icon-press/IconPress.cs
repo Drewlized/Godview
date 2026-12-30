@@ -24,11 +24,11 @@ static class IconPress{
     static string Heard=>Path.Combine(Out,"heard.txt");
     static readonly bool Wide=Environment.GetEnvironmentVariable("ICON_PRESS_WIDE")=="1";
     static int failed;
-    static void Check(bool ok,string what,string seen=""){if(!ok)failed++;Console.WriteLine((ok?"PASS ":"FAIL ")+what+(seen==""?"":" · "+seen));}
+    internal static void Check(bool ok,string what,string seen=""){if(!ok)failed++;Console.WriteLine((ok?"PASS ":"FAIL ")+what+(seen==""?"":" · "+seen));}
     static string[] Lines(string file){try{return File.ReadAllLines(file);}catch(IOException){return [];}}
     static bool Until(Func<bool> done,int limit){for(var t=Stopwatch.StartNew();t.ElapsedMilliseconds<limit;Thread.Sleep(20))if(done())return true;return done();}
-    static void Order(string what){int n=Lines(Heard).Count(l=>l=="did "+what);File.AppendAllText(Orders,what+"\n");if(!Until(()=>Lines(Heard).Count(l=>l=="did "+what)>n,4000))throw new Exception("The made-up window didn't "+what);Thread.Sleep(150);}
-    static string[] Pressed()=>Lines(Heard).Where(l=>l.StartsWith("press ")).Select(l=>l[6..]).ToArray();
+    internal static void Order(string what){int n=Lines(Heard).Count(l=>l=="did "+what);File.AppendAllText(Orders,what+"\n");if(!Until(()=>Lines(Heard).Count(l=>l=="did "+what)>n,4000))throw new Exception("The made-up window didn't "+what);Thread.Sleep(150);}
+    internal static string[] Pressed()=>Lines(Heard).Where(l=>l.StartsWith("press ")).Select(l=>l[6..]).ToArray();
 
     [STAThread]
     static int Main(string[] args){
@@ -36,6 +36,7 @@ static class IconPress{
         try{
             AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("ONLY-FIXTURE"));
             SystemParametersInfo(0x2001,0,0,0); // Lets this test bring its window forward.
+            if(args.Contains("--verify-typed-paint")){Popup.RunIconRequests();Console.WriteLine(failed==0?"PASS icon requests":"FAIL "+failed+" checks");return failed==0?0:1;}
             using var app=Process.Start(new ProcessStartInfo(Environment.ProcessPath!,"window"){UseShellExecute=false})!;
             try{Task.Run(()=>Run(app)).GetAwaiter().GetResult();}finally{app.Kill();}
         }catch(Exception e){failed++;Console.WriteLine("FAIL "+e);}
@@ -119,10 +120,11 @@ static class IconPress{
     }
 }
 static class MadeUpModel{
+    internal static string? Says; // What it calls every icon, when a test sets it.
     static Color? Ink(string text)=>IconPress.Inks.Where(i=>text.Contains(i.Name,StringComparison.OrdinalIgnoreCase)).Select(i=>(Color?)i.Ink).FirstOrDefault();
     static bool Near(Color a,Color b)=>Math.Abs(a.R-b.R)+Math.Abs(a.G-b.G)+Math.Abs(a.B-b.B)<48;
     internal static Task<string> Answer(string question,string? picture,string grammar){
-        if(picture==null)return Task.FromResult(grammar==Spot.YesNo?(IconPress.Inks.Any(i=>Regex.Matches(question,Regex.Escape(i.Name)).Count>1)?"yes":"no"):"none");
+        if(picture==null)return Task.FromResult(grammar==Spot.YesNo?(Says!=null || IconPress.Inks.Any(i=>Regex.Matches(question,Regex.Escape(i.Name)).Count>1)?"yes":"no"):"none");
         using var bytes=new MemoryStream(Convert.FromBase64String(picture));using var all=new Bitmap(bytes);
         if(grammar.Contains("point_2d")){
             if(Ink(question) is not {} ink)return Task.FromResult("none");
@@ -136,6 +138,7 @@ static class MadeUpModel{
             if(blob.Count<60)return Task.FromResult("none");
             return Task.FromResult($"{{\"point_2d\": [{(int)Math.Round(blob.Average(p=>p.X)*1000/(all.Width-1))}, {(int)Math.Round(blob.Average(p=>p.Y)*1000/(all.Height-1))}]}}");
         }
+        if(Says!=null)return Task.FromResult(Says);
         var most=IconPress.Inks.Select(i=>{int n=0;for(int y=0;y<all.Height;y+=3)for(int x=0;x<all.Width;x+=3)if(Near(all.GetPixel(x,y),i.Ink))n++;return (i.Name,n);}).MaxBy(i=>i.n);
         return Task.FromResult(most.n>20?most.Name+" icon":"Blank");
     }
