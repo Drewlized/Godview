@@ -16,7 +16,9 @@ public static partial class Desktop
 {
     sealed record Item(AutomationElement Element, string Kind, string Label, System.Windows.Rect Rect)
     {
-        public string Full {get;init;}=""; // The whole name when Label is cut short.
+        public string Full {get;init;}=""; // Longer display excerpt when Label is cut short.
+        // Keep the UIA value local. A display excerpt cannot identify a control at dispatch.
+        public string? ObservedName {get;init;}
         public bool Cell {get;init;}
         public bool Selectable {get;init;}
         public string Caption {get;set;}=""; // Visible text used when the element's own name is not it.
@@ -301,7 +303,7 @@ public static partial class Desktop
 
     // Vowel signs in scripts such as Devanagari are marks. Without them different
     // words look equal. Emoji variation selectors are marks too, but carry no text.
-    static string Words(string s)=>Regex.Replace(Composed(s).ToLowerInvariant(),@"(?:[^\p{L}\p{Mn}\p{Mc}\p{N}]|[\uFE00-\uFE0F])+"," ").Trim();
+    internal static string Words(string s)=>Regex.Replace(Composed(s).ToLowerInvariant(),@"(?:[^\p{L}\p{Mn}\p{Mc}\p{N}]|[\uFE00-\uFE0F])+"," ").Trim();
     static bool Mentions(string goal,string name)
     {
         string phrase=Words(name);
@@ -646,9 +648,9 @@ public static partial class Desktop
                                 continue;
                             }
                             if(kind=="ListItem" && rect.Height>area.Height*.45)continue;
-                            string label=Clean(c.Name??"",72);
+                            string observedName=c.Name??"", label=Clean(observedName,72);
                             if(label.Length==0 && kind is not ("Edit" or "ComboBox" or "Image"))continue;
-                            items.Add(new(a,kind,label,rect){Full=label.EndsWith('…')?Clean(c.Name??"",300):""});
+                            items.Add(new(a,kind,label,rect){ObservedName=observedName,Full=label.EndsWith('…')?Clean(observedName,300):""});
                         }
                         var rows=items.GroupBy(i=>((int)i.Rect.Left,(int)i.Rect.Top,(int)i.Rect.Width,(int)i.Rect.Height,i.Kind,i.Label)).Select(g=>g.First()).OrderBy(i=>i.Rect.Top).ThenBy(i=>i.Rect.Left);
                         view.Items.AddRange(rows);
@@ -681,12 +683,12 @@ public static partial class Desktop
                         NoteDialog(view,a,rect);
                         continue;
                     }
-                    string label=Clean(c.Name??"",72);
+                    string observedName=c.Name??"", label=Clean(observedName,72);
                     bool cell=a.GetCachedPropertyValue(AutomationElement.IsGridItemPatternAvailableProperty,true) is true;
                     if(kind=="Text") { if(label.Length>0){notes.Add(Clean(c.Name??"",300));view.Captions.Add(new(a,kind,Clean(c.Name??"",300),rect){Cell=cell});} continue; }
                     if(kind is "Group" or "Pane" or "TitleBar" or "Separator" or "Image" or "ToolBar" or "MenuBar") continue;
                     if(label.Length==0 && kind is not ("Edit" or "Document" or "ComboBox")) continue;
-                    view.Items.Add(new(a,kind,label,rect){Full=label.EndsWith('…')?Clean(c.Name??"",300):"",Cell=cell,
+                    view.Items.Add(new(a,kind,label,rect){ObservedName=observedName,Full=label.EndsWith('…')?Clean(observedName,300):"",Cell=cell,
                         Selectable=a.GetCachedPropertyValue(AutomationElement.IsSelectionItemPatternAvailableProperty,true) is true});
                     string stateText=c.HasKeyboardFocus?" [focused]":"";
                     if(a.GetCachedPropertyValue(TogglePattern.ToggleStateProperty,true) is ToggleState state)stateText+=" ["+state+"]";
@@ -843,7 +845,8 @@ public static partial class Desktop
         try{
             var c=item.Element.Current;
             return !c.IsPassword && c.IsEnabled && !c.IsOffscreen && c.BoundingRectangle==item.Rect &&
-                Clean(c.Name??"",72)==item.Label && (item.Full.Length==0 || Clean(c.Name??"",300)==item.Full) &&
+                (item.ObservedName is {} original ? (c.Name??"")==original :
+                    Clean(c.Name??"",72)==item.Label && (item.Full.Length==0 || Clean(c.Name??"",300)==item.Full)) &&
                 c.ControlType.ProgrammaticName=="ControlType."+item.Kind;
         }catch(ElementNotAvailableException){return false;} // Removed, or scrolled out of a virtual list.
     }
@@ -870,7 +873,8 @@ public static partial class Desktop
                 if(type is "Edit" or "Hyperlink" or "Button" or "TabItem" or "MenuItem" or "ComboBox" or "ListItem" or "TreeItem"){
                     if(c.IsPassword || !c.IsEnabled || c.IsOffscreen || !c.BoundingRectangle.Contains(hit) ||
                        !InWindow(view.Window,element) || view.Items.Count>8192)return "";
-                    view.Items.Add(new(element,type,Clean(c.Name??"",72),c.BoundingRectangle));
+                    string observedName=c.Name??"";
+                    view.Items.Add(new(element,type,Clean(observedName,72),c.BoundingRectangle){ObservedName=observedName});
                     return view.Items.Count.ToString();
                 }
             element=TreeWalker.RawViewWalker.GetParent(element);
@@ -1032,7 +1036,9 @@ public static partial class Desktop
             var images=RequireView(h).Items.Where(i=>i.Kind=="Image").OrderByDescending(i=>i.Rect.Width*i.Rect.Height).ToArray();
             if(images.Length==0){clarification="I couldn’t find an accessible image on this part of the page.";return "";}
             if(images.Length>1 && images[0].Rect.Width*images[0].Rect.Height<images[1].Rect.Width*images[1].Rect.Height*2){
-                clarification="There are multiple pictures. Say show numbers to choose one.";return "";
+                var biggest=images.Where(i=>i.Rect.Width*i.Rect.Height*2>=images[0].Rect.Width*images[0].Rect.Height).ToArray();
+                if(Settle(RequireView(h),goal,biggest,out clarification) is not {} chosen)return "";
+                images[0]=chosen;
             }
             var v=RequireView(h);v.Named=images[0];v.NamedGoal=goal;
             return (v.Items.IndexOf(images[0])+1).ToString();
@@ -1042,7 +1048,8 @@ public static partial class Desktop
         var namedLink=NamedLink(goal);
         if(namedLink.Length>0){
             var links=view.Items.Where(i=>i.Kind=="Hyperlink" && Words(i.Label)==namedLink).ToArray();
-            if(links.Length!=1){clarification=links.Length==0?"I could not verify a visible link with that title.":"Multiple links have that title. Which one?";return "";}
+            if(links.Length==0){clarification="I could not verify a visible link with that title.";return "";}
+            if(links.Length>1){if(Settle(view,goal,links,out clarification) is not {} chosen)return "";links=[chosen];}
             if(!Unchanged(links[0])){clarification="The link changed. Please choose again.";return "";}
             view.Named=links[0];view.NamedGoal=goal;
             return (view.Items.IndexOf(links[0])+1).ToString();
@@ -1079,8 +1086,8 @@ public static partial class Desktop
             }
             var signed=ranked.Where(p=>SameMarks(goal,Named(p.i))).ToArray();
             if(ranked.Length>0 && signed.Length==0){
-                clarification="I see a similar control, but its symbol is different. Which one do you want?";
-                return "";
+                if(Settle(view,goal,ranked.OrderByDescending(p=>p.score).Select(p=>p.i).ToArray(),out clarification,3,ask:true) is not {} chosen)return "";
+                signed=ranked.Where(p=>ReferenceEquals(p.i,chosen)).ToArray();
             }
             ranked=signed;
             if(ranked.Length>0)high=ranked.Max(p=>p.score);
@@ -1091,8 +1098,8 @@ public static partial class Desktop
         else if(media.Length==0){
             var fitting=matches.Where(i=>RoleFits(i,goal,label)).ToArray();
             if(fitting.Length==0){
-                clarification="I see something with that name, but it is a different kind of control. Should I use it?";
-                return "";
+                if(Settle(view,goal,matches,out clarification,high,ask:true) is not {} chosen)return "";
+                fitting=[chosen];
             }
             matches=fitting;
         }
@@ -1102,9 +1109,8 @@ public static partial class Desktop
         int index=spatial?DirectionalIndex(matches.Select(i=>i.Rect).ToArray(),direction):
             direction switch{"second"=>1,"third"=>2,"fourth"=>3,"last"=>ordered.Length-1,_=>0};
         if(index<0 || index>=matches.Length || matches.Length>1 && (direction.Length==0 || high<4 && matches.Select(i=>ControlName(i.Label)).Distinct().Count()>1)){
-            var options=matches.Select(i=>i.Label).Distinct().Take(3).ToArray();
-            clarification=options.Length>1?"Which control? "+string.Join(" or ",options)+"? Say “show numbers” to choose.":"I see "+matches.Length+" matches. Say “show numbers” to choose.";
-            return "";
+            if(Settle(view,goal,matches,out clarification,high) is not {} chosen)return "";
+            matches=ordered=[chosen];index=0;
         }
         var item=ordered[index];
         if(!Unchanged(item)){clarification="That control changed before I could use it.";return "";}
@@ -1393,14 +1399,14 @@ public static partial class Desktop
                 if(!ReferenceEquals(view,RequireView(hwnd)) || focus.Current.Name!=label || !focus.TryGetCurrentPattern(ValuePattern.Pattern,out var pattern) ||
                    ((ValuePattern)pattern).Current.Value!="")throw Error("Draft field changed before writing.");
                 token.ThrowIfCancellationRequested();
-                BeforeInput();if(!PutInto(focus,value))Send(keys);
+                BeforeInput();if(!PutInto(hwnd,focus,value))Send(keys);
                 DraftEvidence.ReadBack(()=>{
                     RequireFocus(hwnd);
                     var current=AutomationElement.FocusedElement;
                     if(current==null||!Automation.Compare(current,focus)||current.Current.IsPassword||current.Current.Name!=label)return null;
                     return ((ValuePattern)pattern).Current.Value;
                 },value,token);
-            }else {BeforeInput();if(!PutInto(focus,value))Send(keys);}
+            }else {BeforeInput();if(!PutInto(hwnd,focus,value))Send(keys);}
             return;
         }
         var (vk,modifier)=value.ToLowerInvariant() switch

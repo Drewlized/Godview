@@ -123,7 +123,7 @@ public static partial class Desktop {
         if(Bounds(h)!=bounds || Val(page)!=original || target.Current.BoundingRectangle!=rect || target.Current.IsOffscreen || target.Current.Name!=name || expected!=null && Val(target)!=expected.OriginalString)throw Error("The target changed before the click.");
         ct.ThrowIfCancellationRequested();
         if(!fixture){RequireFocus(h);if(!Receives(target,pt) || TopAt(pt)!=h)throw Error("The browser target moved or is covered.");AnnounceIndependent(pt,ct);}
-        log?.Invoke(expected==null?"dispatch back":"dispatch link");
+        log?.Invoke($"dispatch {pt} host={expected?.Host??"back"}");
         if(!fixture){
             RequireFocus(h);
             if(!StillCurrent() || Bounds(h)!=bounds || Val(Here())!=original ||
@@ -170,7 +170,7 @@ public static partial class Desktop {
                     record?.Invoke(recovery with{Before=original,After=url,Time=Environment.TickCount64});
                 if(expected!=null && tabKey!="" && CurrentTabKey(h,after)==tabKey)
                     record?.Invoke(new PageStep(h,Check(h),tabKey,original,url,Environment.TickCount64));
-                log?.Invoke("verified site");
+                log?.Invoke("verified "+u.Host);
                 return "Showing "+ShortTitle(after.Current.Name)+".";
             }catch(ElementNotAvailableException){}catch(InvalidOperationException){}
         }

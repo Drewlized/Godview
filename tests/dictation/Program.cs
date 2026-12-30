@@ -140,8 +140,17 @@ foreach(var (q,rest,once) in new (string,string?,bool)[]{
 }
 {var b=new Fake("");var t=new DictationTypist(b);b.Auto=s=>s.Replace("teh","the");t.Update("teh cat");t.Update("teh cat sat");Is(b.All,"the cat sat","an app that corrects words itself");}
 {var b=new Fake("",false);var t=new DictationTypist(b);t.Update("one two");t.Update("one too");Is(b.All,"one too","an app that doesn't tell its text");b.Person("X");t.Update("one too many");Is(b.All,"one tooX many","and nothing is taken back after a key");}
+// A browser on a very busy PC shows typed letters seconds later. Nothing gets locked or doubled because of that.
+{var b=new Slow(1500);var t=new DictationTypist(b);t.Update("The office. Bring a towel");t.Update("The office.");t.Update("The office. Bring your laptop.");Is(b.Now(),"The office. Bring your laptop.","an app that is late");Is(t.Locks+"","0","late letters lock nothing");}
 Console.WriteLine($"{passed} passed, {failed} failed");
 if(failed>0)Environment.Exit(1);
+sealed class Slow(int late):IDictationBox{
+    readonly List<(long At,string Text)> shown=[(0,"")];
+    public string? Before(int most){string s=shown.Last(x=>x.At<=Environment.TickCount64).Text;return s[Math.Max(0,s.Length-most)..];}
+    public bool Touched()=>false;internal string Now()=>shown[^1].Text;
+    // The letters come in one by one.
+    public void Write(string gone,string words){string s=shown[^1].Text;long at=Environment.TickCount64+late/3;var steps=new List<string>();for(int i=0;i<gone.Length;i++)steps.Add(s=s[..^1]);foreach(char c in words)steps.Add(s+=c);for(int i=0;i<steps.Count;i++)shown.Add((at+late*(i+1)/steps.Count,steps[i]));}
+}
 sealed class Fake(string text,bool tells=true):IDictationBox{
     string left=text,right="";bool touched;internal Func<string,string>? Auto;internal string All=>left+right;
     public string? Before(int most)=>tells?left[Math.Max(0,left.Length-most)..]:null;

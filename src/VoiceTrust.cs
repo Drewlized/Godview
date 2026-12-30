@@ -48,13 +48,13 @@ public partial class Popup
     const string Filler=@"(?:please|thanks|thank you|oh|um+|uh+|well|actually|sorry|okay|ok|hey|just|godview|at all|for now|now|and|then|yet)";
     static string Said(string words)=>Regex.Replace(words.ToLowerInvariant().Replace('\u2019','\''),@"[^\p{L}\d']+"," ").Trim();
     /// <summary>The words only refuse, so nothing is left to do.</summary>
-    internal static bool OnlyRefuses(string words)=>
+    internal static bool OnlyRefuses(string words)=>StopRequest.Enough(words) ||
         Regex.IsMatch(Said(words),"^(?:"+Filler+" )*"+No+"(?: (?:"+No+"|"+Filler+"))*$");
     /// <summary>A refusal with other words around it, as when a video talks at the same time.</summary>
     internal static bool Refuses(string words)
     {
         string said=Said(words);
-        return Regex.IsMatch(said,"^(?:"+Filler+" )*"+No+@"(?!\S)|(?<!\S)"+No+"(?: "+Filler+")*$") ||
+        return StopRequest.Enough(words) || Regex.IsMatch(said,"^(?:"+Filler+" )*"+No+@"(?!\S)|(?<!\S)"+No+"(?: "+Filler+")*$") ||
             said.Split(' ').Length<=8 && Regex.IsMatch(said,@"(?<!\S)(?:"+No+@"|not)(?!\S)");
     }
     void Refused(){EndTurn();State(1,"Listening");Caption("Skipped");}

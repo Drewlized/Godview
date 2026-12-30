@@ -37,13 +37,17 @@ if($OnlyNotepad){
 }
 Push-Location $work
 try{
-    dotnet publish DrewOrbit.csproj -c Release -r win-x64 --self-contained false -p:EnableWindowsTargeting=true -o app
+    dotnet publish DrewOrbit.csproj -c Release -r win-x64 --self-contained $($OnlyNotepad.ToString().ToLower()) -p:EnableWindowsTargeting=true -o app
     if($LASTEXITCODE){throw 'Build failed'}
     if($BuildOnly){Write-Output 'Built only';return}
     $out=(New-Item -ItemType Directory "$work/result").FullName
     if($OnlyNotepad){
         New-Item -ItemType File "$out/only-notepad" | Out-Null
+        # The name notepad.exe can still open the old one there.
+        $own=Get-AppxPackage Microsoft.WindowsNotepad;if(!$own){throw 'No new Notepad here'}
+        Write-Output "Notepad $($own.Version)"
         (New-Object -ComObject Shell.Application).MinimizeAll();Start-Sleep 1
+        Start-Process "shell:AppsFolder\$($own.PackageFamilyName)!App";Start-Sleep 8
         $p=Start-Process "$work/app/DrewOrbit.exe" '--verify-typed-paint' -WorkingDirectory $out -PassThru
         if(!$p.WaitForExit(480000)){$p.Kill($true);Write-Warning 'The trial timed out'}
         $lines=Get-Content "$out/verification.txt" | ForEach-Object { $_.Replace($id,'TEST-USER') };$lines

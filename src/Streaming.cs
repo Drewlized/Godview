@@ -24,6 +24,8 @@ internal sealed class Streaming : IDisposable
     internal Action<HearReason,string>? Lost;
     internal int CaptureRate {get;private set;}
     internal static Func<bool>? PartialVoice;
+    // Another app plays sound right now.
+    internal static Func<bool>? Playing;
     readonly OnlineRecognizer decoder;
     internal Func<float[],Task<float>>? Completion;
     public Streaming()
@@ -103,7 +105,7 @@ internal sealed class Streaming : IDisposable
         }
         public Feed(Streaming engine,Action<string,bool,float[]> callback, Action<float[]?>? pause=null)
         {
-            near.Usual=()=>engine.Level is {Sure:true} level?level.Usual:0;
+            near.Playing=Playing;near.Usual=()=>engine.Level is {Sure:true} level?level.Usual:0;
             completion=engine.Completion;owner=engine;this.pause=pause;
             decoder=engine.decoder;stream=decoder.CreateStream();update=callback;
         }
@@ -120,6 +122,27 @@ internal sealed class Streaming : IDisposable
             checkedAt=recorded.Count;
             return speech=gate.ContainsSpeech(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(recorded));
         }
+        // What the live reader had by when, in samples of this sentence.
+        readonly System.Collections.Generic.List<(int At,string Words)> heard=new();
+        // The live words without those from before the person began. They belong to the softer voice.
+        string After(int start,string words){
+            string before=heard.LastOrDefault(h=>h.At<=start+3200).Words??"";
+            // The last word may have changed since. The reader writes a word only after hearing it.
+            int same=0;while(same<before.Length && same<words.Length && before[same]==words[same])same++;
+            if(same<words.Length && words[same]!=' ' && same>0)same=words.LastIndexOf(' ',Math.Max(0,same-1))+1;
+            return words[same..].Trim();
+        }
+        // One short, loud "stop" over another voice. The careful reader often misses a single word there, and a
+        // needless stop does less harm than a missed one. A "stop" that only the softer voice says is never this.
+        bool LoudStop(){
+            if(near.Loud is 0 or >16)return false; // Half a second. "Don't stop" and "stop the music" are read as usual.
+            const string stop=@"(?i)(?<!\b(?:don'?t|do not|not|never|non|won'?t|can'?t|didn'?t) )\bstop";
+            int at=heard.FindIndex(h=>h.At>=near.CutBefore+3200 && h.At<=near.CutAfter+8000 &&
+                System.Text.RegularExpressions.Regex.IsMatch(h.Words,stop+"$"));
+            // "Stop the music": the person's own next words came before their loud part was over.
+            return at>=0 && !heard.Skip(at+1).Any(h=>h.At<=near.CutAfter &&
+                System.Text.RegularExpressions.Regex.IsMatch(h.Words,stop+@" (?!(?:it|now|please|that|this)\b)"));
+        }
         public void Push(float[] buffer)
         {
             recorded.AddRange(buffer);
@@ -127,7 +150,7 @@ internal sealed class Streaming : IDisposable
             if(half)calm=quiet==0?0:calm+buffer.Length;
             // The person goes on, so an end that was seen in the softer voice before them doesn't count.
             if(mine && near.Behind && quiet==0)endpoint=-1;
-            if(recorded.Count>16000*28)recorded.RemoveRange(0,16000);
+            if(recorded.Count>16000*28){recorded.RemoveRange(0,16000);for(int i=0;i<heard.Count;i++)heard[i]=(heard[i].At-16000,heard[i].Words);}
             stream.AcceptWaveform(16000,near.Quieted(buffer,mine));
             while(decoder.IsReady(stream))
             {
@@ -135,7 +158,7 @@ internal sealed class Streaming : IDisposable
                 string words=decoder.GetResult(stream).Text.Trim();
                 if(words!="")pendingText=words;
                 if(words!="" && last!=words && Speech(false)){
-                    last=words;endpoint=-1;Tell(words,false,recorded.Count>=14400 && PartialVoice?.Invoke()==true?recorded.TakeLast(32000).ToArray():Array.Empty<float>());
+                    last=words;endpoint=-1;heard.Add((recorded.Count,words));Tell(words,false,recorded.Count>=14400 && PartialVoice?.Invoke()==true?recorded.TakeLast(32000).ToArray():Array.Empty<float>());
                 }
                 if(decoder.IsEndpoint(stream) && endpoint<0)endpoint=recorded.Count;
             }
@@ -163,6 +186,8 @@ internal sealed class Streaming : IDisposable
             bool noiseTimeout=recorded.Count-endpoint>=(unread?32000:16000);
             if(!silent && !noiseTimeout && !rested && recorded.Count<24*16000)return;
             var said=near.Mine(recorded.ToArray());
+            if(LoudStop())pendingText="STOP";
+            else if(near.CutBefore>=8000)pendingText=After(near.CutBefore,pendingText);
             if(said.Length==0){Suppressed++;pause?.Invoke(null);Ignored?.Invoke("feed softer voice only");}
             else if(!Speech(true)){
                 Suppressed++;pause?.Invoke(null);
@@ -187,7 +212,7 @@ internal sealed class Streaming : IDisposable
             int keep=quiet<3200 && pendingText=="" && voiced>0?Math.Min(16000,recorded.Count):voiced==0 || !speech && pendingText=="" && quiet==0?Math.Min(4800,recorded.Count):0;
             recorded.RemoveRange(0,recorded.Count-keep);
             if(keep<=4800)near.End(speech && said.Length>0);
-            speech=false;checkedAt=0;pendingText="";probability=null;decoder.Reset(stream);last="";pending=false;quiet=0;endpoint=-1;voiced=keep>4800?Math.Min(voiced,keep):0;
+            speech=false;checkedAt=0;heard.Clear();pendingText="";probability=null;decoder.Reset(stream);last="";pending=false;quiet=0;endpoint=-1;voiced=keep>4800?Math.Min(voiced,keep):0;
 
         }
         // Sound was left out, so what comes now may be the end of a sentence whose "don't" is gone. Until somebody
@@ -204,7 +229,7 @@ internal sealed class Streaming : IDisposable
             pause?.Invoke(null);owner.Exact.End();recorded.Clear();
             // A new stream, because the old one still holds sound from before the gap.
             stream.Dispose();stream=decoder.CreateStream();half=true;calm=0;
-            speech=false;checkedAt=0;pendingText="";probability=null;last="";pending=false;quiet=0;endpoint=-1;voiced=0;near.End(false);
+            speech=false;checkedAt=0;heard.Clear();pendingText="";probability=null;last="";pending=false;quiet=0;endpoint=-1;voiced=0;near.End(false);
         }
         public void Dispose(){stream.Dispose();gate.Dispose();}
     }

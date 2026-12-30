@@ -99,7 +99,7 @@ public static partial class Desktop
         }catch(Exception ex)when(ex is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){return null;}
     }
 
-    internal sealed record LinkOutcome(string Message,string? Clipboard=null, PageStep? Step=null,PageChoice? Choices=null);
+    internal sealed record LinkOutcome(string Message,string? Clipboard=null, PageStep? Step=null,PageChoice? Choices=null,Desktop.Doubt? Several=null);
     internal sealed record WebLink(AutomationElement Node,string Title,string Url,System.Windows.Rect Box,string Id)
     {
         internal bool Video=>Regex.IsMatch(Url,@"(?i)/(?:watch|videos?|shorts|live|clips?|embed|reels?)(?:[/?#]|$)|\.(?:mp4|webm|mov)(?:[?#]|$)|^https?://(?:www\.)?(?:youtu\.be|vimeo\.com)/") ||
@@ -299,6 +299,7 @@ public static partial class Desktop
         // whatever happens to be under the user's pointer a moment later.
         var point=replyTo==null && anchor?.Window==h?anchor.Cursor:(System.Drawing.Point?)null;
         string[]? choices=null;
+        WebLink[]? several=null;Doubt? unsure=null;
         List<WebLink> CurrentLinks(){
             var current=PageCandidates(page,ct);
             return request.Detail==null?current:FilterMedia(page,current,request.Detail,ct);
@@ -318,13 +319,14 @@ public static partial class Desktop
             if(attempt>0){if(ct.WaitHandle.WaitOne(130))ct.ThrowIfCancellationRequested();CheckPage();}
             links=CurrentLinks();
             CheckChoices(links);
-            chosen=ChoosePageLink(links,request,point,out why,items=>choices=ChoiceKeys(items));
+            chosen=ChoosePageLink(links,request,point,out why,items=>{choices=ChoiceKeys(items);several=items;});
+            if(chosen==null && several!=null && BestLink(h,request,several,out unsure) is {} best){chosen=best;why="";}
             if(chosen!=null || why.Contains("several"))break;
         }
         if(chosen==null){
             CheckPage();
             if(request.Detail!=null && choices==null)why="I couldn't verify those details on any visible video.";
-            return new(why,Choices:choices is {Length:>1 and <=100} && tab!="" && !request.Point
+            return new(why,Several:unsure,Choices:choices is {Length:>1 and <=100} && tab!="" && !request.Point
                 ?new PageChoice(h,tab,origin,page.GetRuntimeId(),request,choices,Environment.TickCount64):null);
         }
         var a=chosen.Node;
@@ -397,6 +399,7 @@ public static partial class Desktop
             ct.ThrowIfCancellationRequested();
             const int side=17;
             using var image=new System.Drawing.Bitmap(side,side);
+            HiddenCover.Settle();
             using(var graphics=System.Drawing.Graphics.FromImage(image))
                 graphics.CopyFromScreen(p.X-side/2,p.Y-side/2,0,0,image.Size);
             var pixels=new int[side*side];

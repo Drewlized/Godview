@@ -8,19 +8,27 @@ namespace DrewOrbit;
 internal sealed class NearVoice
 {
     internal const int Block=512; // 32 ms at 16 kHz.
-    // Softer than half the person's voice may be somebody else. Softer than Still is no talk at all.
-    const double Soft=.5,Still=.02,Least=.15,Most=.45;
+    // Softer than half the person's voice may be somebody else. Softer than Silent is no talk at all.
+    const double Soft=.5,Silent=.007,Least=.15,Most=.45;
     readonly float[] recent=new float[160],sorted=new float[160];int count; // The last five seconds.
     // The soft start and end of the person's own words lie within a quarter second of a loud part of them.
     const int Own=8;readonly bool[] own=new bool[160];
     readonly float[] top=new float[6];int blocks;
-    double before;int hold;bool behind;
+    double before,rested=1;int hold;bool behind,alone,along;int started;double peak;
     /// <summary>The person's usual loudness, or 0 while it isn't known.</summary>
     internal Func<float>? Usual;
+    // While another app plays sound, a softer voice after a pause may be its video. Once the person's loudness is known,
+    // that alone keeps the video out, and one loud sentence over music doesn't cost the next request.
+    double Kept=>Playing?.Invoke()==true && !Known?1:rested;
+    bool Known=>(Usual?.Invoke()??0)>0;
+    // One person talks in a room that was still before them. A voice far below the known loudness is somebody else.
+    bool Alone=>alone && !(Known && blocks>=top.Length && top[^1]<Usual!()*.35);
+    /// <summary>Another app plays sound, so a softer voice after a pause may be the video that goes on.</summary>
+    internal Func<bool>? Playing;
     /// <summary>Somebody else talks behind the person right now.</summary>
     internal bool Behind=>behind;
     /// <summary>How loud the person is, as far as this sentence, the last minute and earlier requests show.</summary>
-    internal double Voice=>Math.Max(blocks>=top.Length?top[^1]:0,Math.Max(before,(Usual?.Invoke()??0)*.8));
+    internal double Voice=>Math.Max(blocks>=top.Length?top[^1]:0,Math.Max(before*Kept,(Usual?.Invoke()??0)*.8));
     // Just above the loudest moments of the softer voice, and never close to the person's own.
     double other;
     double Limit=>Math.Clamp(other*1.5,Voice*Least,Voice*Most);
@@ -30,6 +38,10 @@ internal sealed class NearVoice
         recent[count++%recent.Length]=(float)rms;blocks++;
         for(int i=0;i<top.Length;i++)if(rms>top[i]){Array.Copy(top,i,top,i+1,top.Length-1-i);top[i]=(float)rms;break;}
         before*=1-.011*block.Length/16000; // Halves in a minute.
+        // After a loud scene or a shout and a pause, the person's normal voice isn't somebody behind them. So while
+        // nobody talks, what was loud before soon counts for half. Not for less: a video that goes on after a pause
+        // is softer still.
+        if(Still(rms))rested=Math.Max(.5,rested*(1-.35*block.Length/16000));
         // Between a person's words a room is still. Behind another voice it isn't.
         double voice=Voice;int soft=0,talk=0,n=Math.Min(count,recent.Length),oldest=count>recent.Length?count%recent.Length:0;
         // Only sound away from the person's own words can show another voice. Alone in a quiet room, the soft
@@ -38,7 +50,7 @@ internal sealed class NearVoice
         for(int j=0;j<n;j++){since=recent[(oldest+j)%recent.Length]>=loud?0:since+1;own[j]=since<=Own;}
         since=Own+1;
         for(int j=n-1;j>=0;j--){since=recent[(oldest+j)%recent.Length]>=loud?0:since+1;if(since<=Own)own[j]=true;}
-        for(int j=0;j<n;j++){float r=recent[(oldest+j)%recent.Length];if(r<voice*Soft && !own[j]){sorted[soft++]=r;if(r>Math.Max(.0009,voice*Still))talk++;}}
+        for(int j=0;j<n;j++){float r=recent[(oldest+j)%recent.Length];if(r<voice*Soft && !own[j]){sorted[soft++]=r;if(r>Math.Max(.0009,voice*Silent))talk++;}}
         // While the person talks on without a pause there is nothing new to go by, and what was true stays true.
         if(soft>=16)behind=talk>=soft*(behind?.45:.6);
         if(behind && soft>=16){
@@ -46,7 +58,29 @@ internal sealed class NearVoice
             Array.Sort(sorted,0,soft);other=sorted[soft*9/10];
             behind=sorted[soft*6/10]>sorted[soft*15/100]*1.4;
         }
+        // The room was still just before the first word, so what gets softer or louder now is the same person. Looked at
+        // again when somebody much louder comes in: over a video it wasn't still before them.
+        if(rms>=Math.Max(.003,voice*.06)){
+            if(started==0 || rms>peak*3 && blocks-started>8){
+                int still=0,seen=0;float low=float.MaxValue,high=0;if(started==0)started=blocks;
+                for(int j=n-1-Own;j>=0 && seen<32;j--,seen++){float r=recent[(oldest+j)%recent.Length];low=Math.Min(low,r);high=Math.Max(high,r);if(r<=Math.Max(.0015,voice*.02))still++;}
+                // Silence, or a fan or a hum, which stays the same. Talk rises and falls.
+                alone=seen>=8 && (still>=seen*.85 || high<=low*2 && high<rms*.35);
+                along=Playing?.Invoke()==true;if(along && !Known)alone=false;peak=rms;
+            }else if(blocks-started<=8)peak=Math.Max(peak,rms);
+        }
+        // A video on this PC that starts in the middle of the sentence is somebody else.
+        if(alone && !along && Playing?.Invoke()==true)alone=false;
+        if(Alone)behind=false;
         return !behind || rms>=Limit;
+    }
+    // Nobody talks: silence, or a fan or a hum, which stays the same for half a second. Talk rises and falls.
+    bool Still(double rms){
+        if(rms<Math.Max(.0015,before*.02))return true;
+        if(rms>before*.3 || count<16)return false;
+        float low=float.MaxValue,high=0;
+        for(int i=1;i<=16;i++){float r=recent[(count-i)%recent.Length];low=Math.Min(low,r);high=Math.Max(high,r);}
+        return high<=low*2;
     }
     /// <summary>The same block for the live reader, with the softer voice turned down.</summary>
     internal float[] Quieted(float[] block,bool mine){
@@ -57,29 +91,63 @@ internal sealed class NearVoice
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<float[],object> cut=new();
     /// <summary>This sound stood out clearly from another voice behind it.</summary>
     internal static bool StoodOut(float[] sound)=>cut.TryGetValue(sound,out _);
+    // How loud another voice gets in a sentence, away from the person's own words. Null when there is none.
+    static double? Softer(double[] level,double voice){
+        int n=level.Length;var near=new bool[n];
+        for(int i=0;i<n;i++)if(level[i]>=voice*Soft)for(int k=Math.Max(0,i-Own);k<=Math.Min(n-1,i+Own);k++)near[k]=true;
+        var rest=level.Where((_,i)=>!near[i]).Order().ToArray();
+        if(rest.Length<16 || rest.Count(l=>l>Math.Max(.0009,voice*Silent))<rest.Length*.6)return null;
+        double most=rest[rest.Length*9/10];
+        // A person who gets quieter is no second voice, so the gap must be wide.
+        return most<voice*.3 && rest[rest.Length*6/10]>rest[rest.Length*15/100]*1.4?most:null;
+    }
+    /// <summary>How much of the last sentence came before the person's first word, in samples.</summary>
+    internal int CutBefore{get;private set;}
+    /// <summary>Where the person's last word ends, in samples, and how many blocks of theirs there are. 0 when nothing was cut.</summary>
+    internal int CutAfter{get;private set;}
+    internal int Loud{get;private set;}
     /// <summary>The sentence without what only the softer voice said. Empty when the person said nothing.</summary>
     internal float[] Mine(float[] sound){
-        if(!behind)return sound;
+        CutBefore=CutAfter=Loud=0;if(Alone)return sound;
         int n=sound.Length/Block;if(n<4)return sound;
         var level=new double[n];
         for(int i=0;i<n;i++){double s=0;for(int j=i*Block;j<(i+1)*Block;j++)s+=sound[j]*sound[j];level[i]=Math.Sqrt(s/Block);}
-        double limit=Limit;
+        double limit=Limit,voice=Voice,softer=other;
+        if(!behind){
+            // Before the person spoke, the softer voice looked like the only one. The whole sentence shows both.
+            if(n<32 || Softer(level,voice) is not {} most)return sound;
+            softer=most;limit=Math.Clamp(most*1.5,voice*Least,voice*Most);
+        }
         // A sentence of the person's own has at least 0.13 s near their usual loudness.
-        if(level.Count(l=>l>=Math.Max(limit,Voice*.5))<4)return [];
+        if(level.Count(l=>l>=Math.Max(limit,voice*.5))<4)return [];
+        // Loud moments of the softer voice can reach over the limit. A stretch without anything near the person's
+        // loudness is theirs, unless it touches the person's own words.
+        // The other voice's loudest moments are up to two and a half times as loud as most of it.
+        double clear=Math.Clamp(softer*2.6,voice*.35,voice*.55);
+        var mine=new bool[n];
+        // The end of a long sentence is often half as loud as its beginning. It follows the clear part closely.
+        void Grow(double least,int gap){
+            for(int step=-1;step<=1;step+=2)for(int i=step>0?0:n-1,still=gap;i>=0 && i<n;i+=step){
+                if(mine[i] || still<gap && level[i]>=least){mine[i]=true;still=0;}else still++;
+            }
+        }
+        for(int i=0;i<n;i++)mine[i]=level[i]>=clear;
+        Grow(Math.Max(limit,clear*.65),12);Grow(limit,4);
         // Soft beginnings and endings of a word sit within 0.16 s of its loud part. The farther ones are turned down a little.
         const int Near=5,Whole=2;
         var open=new bool[n];var gains=new float[n];Array.Fill(gains,.03f);
-        for(int i=0;i<n;i++)if(level[i]>=limit)for(int k=Math.Max(0,i-Near);k<=Math.Min(n-1,i+Near);k++){open[k]=true;gains[k]=Math.Max(gains[k],Math.Abs(k-i)<=Whole?1:.4f);}
+        for(int i=0;i<n;i++)if(mine[i])for(int k=Math.Max(0,i-Near);k<=Math.Min(n-1,i+Near);k++){open[k]=true;gains[k]=Math.Max(gains[k],Math.Abs(k-i)<=Whole?1:.4f);}
         int first=Array.IndexOf(open,true),last=Array.LastIndexOf(open,true);
         int from=Math.Max(0,first-5)*Block,to=Math.Min(sound.Length,(last+8)*Block);
         var kept=new float[to-from];double gain=0;
         for(int i=from;i<to;i++){double want=i/Block<n?gains[i/Block]:.03;gain+=(want-gain)*.01;kept[i-from]=(float)(sound[i]*gain);}
+        CutBefore=from;CutAfter=to;Loud=mine.Count(m=>m);
         cut.Add(kept,this);
         return kept;
     }
     /// <summary>The sentence is over.</summary>
     internal void End(bool said){
-        if(said && blocks>=top.Length)before=Math.Max(before,top[^1]);
-        Array.Clear(top);blocks=0;
+        if(said && blocks>=top.Length && top[^1]>before*Kept){before=top[^1];rested=1;}
+        Array.Clear(top);blocks=0;alone=false;started=0;peak=0;
     }
 }

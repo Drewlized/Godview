@@ -72,15 +72,18 @@ internal sealed class DictationTypist(IDictationBox box)
         string? there=box.Before(60);
         return there==null?!touched:Same(there,shown);
     }
+    // An app that never shows the text as it was typed is not worth waiting for each time.
+    int patience=75;
     bool Settled(){
         // A busy app shows the letters late. As long as the text still changes, they are on their way.
         string? was=null;int still=0;
-        for(int i=0;i<250 && still<30;i++){
+        for(int i=0;i<250 && still<patience;i++){
             string? there=box.Before(60);
-            if(there==null || Same(there,shown)){box.Touched();return true;}
+            if(there==null || Same(there,shown)){if(i>0 && there!=null)patience=75;box.Touched();return true;}
             if(there==was)still++;else{still=0;was=there;}
             System.Threading.Thread.Sleep(20);
         }
+        patience=15;
         return false;
     }
     internal static bool Same(string there,string typed){

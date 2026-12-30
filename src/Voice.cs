@@ -448,6 +448,8 @@ public sealed class Voice : IDisposable
     {
         lock(accurate)return accurate.Value;
     }
+    /// <summary>Loads the careful reader, if it isn't loaded yet. A broken one is reported when it is first used.</summary>
+    internal static void LoadReader(){try{_=Recognizer();}catch{}}
     internal static string FinalSpeech(float[] data,CancellationToken token)
     {
         var decoder=Recognizer();
@@ -731,6 +733,11 @@ public sealed class Voice : IDisposable
         return new OfflineTts(config);
     }
 
+    // The English command model loads when the first command ends, unless it is ready before.
+    internal void LoadCommandModel(){
+        if(Language!="en" || WhisperModel!="default" || !ModelInstaller.ComponentPresent("parakeet"))return;
+        try{_=Recognizer();}catch(Exception){} // The first command reports a real problem.
+    }
     public Task WarmupAsync() => Task.Run(() =>
     {
         try{_=Recognizer();}catch{}

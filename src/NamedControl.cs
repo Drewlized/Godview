@@ -115,8 +115,8 @@ public static partial class Desktop {
         var beside=wanted.Length==0?[]:fields.Select(f=>(Field:f,Caption:CaptionOf(view,f,captions)))
             .Where(p=>p.Caption!=null && wanted.Contains(p.Caption)).ToArray();
         if(beside.Length>1 && named.Length!=1){
-            why="More than one field goes with that label. Say “show numbers” to choose.";
-            return true;
+            if(Settle(view,goal,beside.Select(b=>b.Field).ToArray(),out why) is {} chosen)beside=beside.Where(b=>ReferenceEquals(b.Field,chosen)).ToArray();
+            else return true;
         }
         if(beside.Length==1){
             var (field,caption)=beside[0];
@@ -124,8 +124,12 @@ public static partial class Desktop {
             // caption only when the other field visibly has a different one.
             var other=named.Where(n=>!ReferenceEquals(n,field)).ToArray();
             if(other.Length>0 && !(other.Length==1 && CaptionOf(view,other[0],captions) is {} seen && Words(seen.Label)!=name)){
-                why="More than one field has that name. Say “show numbers” to choose.";
-                return true;
+                if(Settle(view,goal,[field,..other],out why) is not {} chosen)return true;
+                if(!ReferenceEquals(chosen,field)){
+                    id=Unchanged(chosen)?Choose(view,goal,chosen,null):"";
+                    if(id=="")why="That field changed before I could use it.";
+                    return true;
+                }
             }
             if(field.Label.Length==0 || !ExactName(name,field.Label))field.Caption=caption!.Label;
             id=Choose(view,goal,field,caption);
@@ -135,8 +139,9 @@ public static partial class Desktop {
         if(!asked)return false;
         if(named.Length==0)named=fields.Where(f=>LabelScore(name,Named(f))>0).ToArray();
         if(named.Length==0)return false;
-        if(named.Length>1)why="More than one field has that name. Say “show numbers” to choose.";
-        else if(!Unchanged(named[0]))why="That field changed before I could use it.";
+        if(named.Length>1 && Settle(view,goal,named,out why) is {} best)named=[best];
+        if(named.Length>1)return true;
+        if(!Unchanged(named[0]))why="That field changed before I could use it.";
         else id=Choose(view,goal,named[0],null);
         return true;
     }
@@ -176,7 +181,10 @@ public static partial class Desktop {
             var found=named.Select(i=>(Item:i,Place:row?RowLabel(view,i,place):Container(view,i,place)??RowLabel(view,i,place)))
                 .Where(p=>p.Place!=null).ToArray();
             if(found.Length==0)continue;
-            if(found.Length>1){why="More than one control there has that name. Say “show numbers” to choose.";return true;}
+            if(found.Length>1){
+                if(Settle(view,goal,found.Select(f=>f.Item).ToArray(),out why) is not {} chosen)return true;
+                found=found.Where(f=>ReferenceEquals(f.Item,chosen)).ToArray();
+            }
             id=Choose(view,goal,found[0].Item,found[0].Place);
             if(!ReferenceStable(view,found[0].Item) || !Unchanged(found[0].Item)){id="";why="That part of the window changed. Please try again.";}
             return true;
@@ -206,8 +214,9 @@ public static partial class Desktop {
             found.Add(owner);
         }
         if(found.Count==0)return false;
-        if(found.Count>1)why="I see "+found.Count+" cells with that text. Name the row too.";
-        else if(!found[0].Selectable)why="I found that cell, but the app gives me no way to select it.";
+        if(found.Count>1 && Settle(view,goal,found.ToArray(),out why) is {} best)found=[best];
+        if(found.Count>1)return true;
+        if(!found[0].Selectable)why="I found that cell, but the app gives me no way to select it.";
         else if(!Unchanged(found[0]))why="That cell changed before I could use it.";
         else id=Choose(view,goal,found[0],null);
         return true;
