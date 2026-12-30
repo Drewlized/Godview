@@ -7,6 +7,33 @@ namespace DrewOrbit;
 
 // Owned by the dispatcher. A timeout ends the wait, not the native capture.
 internal sealed class LiveCapture(TaskScheduler? scheduler=null){
+    // One dispatcher loop for panel and foreground sampling. Slow ticks skip time
+    // instead of creating a queue of catch-up captures.
+    internal static int DelayMs(int fps,long tickMs){
+        int interval=1000/Math.Clamp(fps,5,10);
+        return tickMs>=0 && tickMs<interval ? interval-(int)tickMs : interval;
+    }
+
+    internal sealed class WindowStats{
+        long? start;
+        int attempts,busy,published;
+        long maxAge;
+        internal void Reset(){start=null;attempts=busy=published=0;maxAge=0;}
+        internal void Published(long age){published++;maxAge=Math.Max(maxAge,age);}
+        internal string? Tick(long now,bool occupied){
+            start??=now;
+            long elapsed=now-start.Value;
+            string? report=null;
+            if(elapsed>=5000){
+                report=$"window sample_ms={elapsed} attempts={attempts} busy={busy} frames={published} max_age_ms={maxAge}";
+                Reset();start=now;
+            }
+            attempts++;
+            if(occupied)busy++;
+            return report;
+        }
+    }
+
     CancellationTokenSource? pending;
     Task? worker;
     bool awaiting;

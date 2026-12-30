@@ -501,6 +501,24 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             Assert(Desktop.SearchFocus("click on the search bar") && Desktop.PageQuery("search for rainy days")=="rainy days","In-page field recognition");
             Assert(Desktop.RemoveDisplay("show numbers on my main screen")=="show numbers" && Desktop.RemoveDisplay("open paint on the laptop")=="open paint","Separate display and action");
             Assert(GestureFilter.Direction(new(.18,.42),true,true).X>.81 && GestureFilter.Direction(new(.18,.42),true,true).Y>.57 && GestureFilter.Direction(new(.18,.42),false,false)==new Point(.18,.42),"Both camera direction corrections and unmodified mapping");
+            {
+                int Starts(int fps){
+                    int count=0;
+                    for(int t=0;t<5000;t+=12+LiveCapture.DelayMs(fps,12))count++;
+                    return count;
+                }
+                Assert(Starts(5)==25 && Starts(10)==50 && Starts(1)==25 && Starts(20)==50,
+                    "Window schedule follows 5 and 10 fps settings with 12 ms setup");
+                Assert(LiveCapture.DelayMs(10,130)==100 && LiveCapture.DelayMs(5,200)==200,
+                    "Overruns do not enqueue catch-up window captures");
+                var stats=new LiveCapture.WindowStats();
+                stats.Tick(100,false);stats.Published(42);
+                stats.Tick(300,true);stats.Tick(500,false);stats.Published(31);
+                Assert(stats.Tick(5100,false)=="window sample_ms=5000 attempts=3 busy=1 frames=2 max_age_ms=42",
+                    "Window telemetry separates delivered frames from busy skips");
+                stats.Reset();
+                Assert(stats.Tick(15100,false)==null,"A new capture session cannot inherit stale telemetry");
+            }
             var memory=new VisualMemory();
             var bounds=new System.Drawing.Rectangle(-1920,12,1480,800);
             var pin=new Desktop.Pointing(1,new(-1000,500),bounds,1080,5,"Window");
