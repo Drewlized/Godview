@@ -3,7 +3,7 @@ namespace DrewOrbit;
 partial class Popup{
     static bool SoundWithin(float[] audio,int late=0)=>false;
     const int MostReading=12;
-    static readonly bool Other=Environment.GetEnvironmentVariable("OTHER")=="1"; // Another app plays sound.
+    static bool Other=Environment.GetEnvironmentVariable("OTHER")=="1"; // Another app plays sound.
     static bool OtherSoundDuring(float[] audio)=>Other;
     static bool TrustsVoice(float[] audio,bool matched)=>true;
     static void StampTurn(int id,float[] audio){}

@@ -47,7 +47,7 @@ if (args.Contains("--half"))
                 while (arrived < 125) queue.Add(all.AsSpan(arrived++ * Packet, Packet).ToArray(), 0);
                 while (queue.Waiting > 0)
                 {
-                    var (pcm, _) = queue.Next(default)!.Value; read++; queue.Pace(now);
+                    var (pcm, _, _) = queue.Next(default)!.Value; read++; queue.Pace(now);
                     int gone = queue.TakeDropped();
                     if (gone > 0) { read += gone; begins = read * Packet; feed.Restart(); }
                     else feed.Push(pcm);
