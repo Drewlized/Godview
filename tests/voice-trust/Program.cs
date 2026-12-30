@@ -54,6 +54,12 @@ internal sealed class Plans{internal void Reset(){}}
         Did("closed");return "Closed.";
     }
     static Task<string?> CloseTurn(string q,IntPtr target,CancellationToken token)=>Task.FromResult<string?>(null);
+    // The answer to "undo my last job?". The real one also needs the undo log.
+    Task<string?> UndoReply(string q,string cmd,WindowsOpen open,CancellationToken token){
+        if(open.Window!=-1 || WindowsControl.YesNo(cmd)!=true)return Task.FromResult<string?>(null);
+        Did("undone");return Task.FromResult<string?>("Undone.");
+    }
+    static WindowsOpen undoQuestion=>nothingOpen with{Window=-1};
     // A question about files or cells. The real ones are tried in tests/direct-apps.
     sealed record DirectAsk(string Question,bool YesNo=true,string Button="Move to Recycle Bin",bool Sends=false,string Asked="");
     static (string What,string Button)? DirectClick(DirectAsk ask,string cmd)=>WindowsControl.YesNo(cmd)==true?(ask.Question,"Continue"):null;
@@ -67,7 +73,6 @@ internal sealed class Plans{internal void Reset(){}}
     }
     internal static Action? Closing;
     static Task<string?> EverydayTurn(string q,IntPtr target,CancellationToken token)=>Task.FromResult<string?>(null);
-    static Task<string?> UndoReply(string q,string cmd,WindowsOpen open,CancellationToken token)=>Task.FromResult<string?>(null);
     static Task<string> FilesTurn(string q,FileRequest wanted,CancellationToken token)=>throw new NotSupportedException();
     static Task<bool?> NamesSomethingElse(string q,string cmd,CancellationToken token)=>Task.FromResult<bool?>(false);
     static Task<string> Playback(VideoGoal goal,string q,IntPtr target,Desktop.Pointing? point,CancellationToken token)=>throw new NotSupportedException();
@@ -236,6 +241,11 @@ internal sealed class Plans{internal void Reset(){}}
                 Hear(Room.Quiet);await p.Say("yes");Hear(room);await p.Say(reply);
                 Is(p.Done.Contains("recycled")!=blocked && p.Card==blocked,"after a second question, "+reply+": "+at);
             }
+            foreach(var (reply,yes) in new[]{("yes",true),("yeah, undo it",true),("undo it",true),("yes please",true),("no",false),("yeah, no",false),("yes, delete a.pdf",false),("close word",false),("okay",false)}){
+                Hear(room);p=Open();p.Ask(new(null,-1,null,false),45);await p.Say(reply);
+                Is(p.Done.Contains("undone")==(yes && !blocked) && p.Card==(yes && blocked),"undo, "+reply+": "+at);
+                if(p.Card){p.Click();await p.Settle();Is(p.Done.Contains("undone"),"undo, "+reply+", by click: "+at);}
+            }
             // The words of a file name are no answer.
             Hear(room);p=Open();await p.Say("delete these files");Hear(room);await p.Say("close word");
             Is(!p.Done.Contains("recycled"),"a file name can't be said back as a yes: "+at);
@@ -298,10 +308,6 @@ internal sealed class Plans{internal void Reset(){}}
             Is(rest==left && task.IsCancellationRequested!=runs && p.ran.Count==0,$"“{said}” during “{working}” with “{waiting}” waiting: left “{rest}”, task {(task.IsCancellationRequested?"stopped":"goes on")}");
         }
 
-        // Undo in File Explorer would take back something older.
-        Hear(Room.Quiet);var made=Open();await made.Say("hello");DirectTurns.Log.Add(new("",[],[new("move","a","b")],false,"Moved “a” to “Documents”."));await made.Say("undo that");
-        Is(made.answer.StartsWith("I can’t undo my own changes") && made.answer.EndsWith("Moved “a” to “Documents”."),"undo right after a job: "+made.answer);await made.Say("undo that");Is(made.answer=="","only right after it");
-        Desktop.Folder=true;await made.Say("undo that");Is(made.answer.StartsWith("I can’t undo my own changes"),"or whenever a folder is in front");Desktop.Folder=false;
         // Push to talk. Readings stop while the words are decoded.
         foreach(var room in Enum.GetValues<Room>())foreach(bool trained in Both)foreach(int decoding in new[]{0,50,250,600,3000}){
             string at=$"{room}{(trained?", trained voice":", no profile")}, {decoding} ms";bool blocked=room!=Room.Quiet && !trained;
@@ -420,7 +426,7 @@ public static partial class Desktop{
     internal static bool LastingEffect(string t)=>false;
     internal static bool RecoveryRequest(string q)=>false;
     internal static bool UpdateCheck(string q)=>false;
-    internal static bool Folder;internal static bool FolderWindow(IntPtr h)=>Folder;
+    
     internal static bool InSettings(IntPtr h)=>false;
     internal static bool Browser(IntPtr h)=>false;
     internal static bool AtPointer(string q)=>false;
