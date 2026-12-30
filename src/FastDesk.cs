@@ -91,6 +91,7 @@ public static partial class Desktop{
             idle=measure();
         }
 
+        public bool Web=>Browser(active);
         // The last look, when it was at everything in the window.
         (nint Window,Seen Seen)? last;
         public FastSeen Also(FastTarget target)=>last is {} l && l.Window==active && !target.Starts && target.Role.Length==0 && target.In.Length==0?Sought(l.Seen,target):new(SceneMatch.Stale);

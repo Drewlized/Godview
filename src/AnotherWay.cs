@@ -231,11 +231,13 @@ internal sealed partial class FastLoop{
     // The app itself does not allow this step now, so no other path can do it either.
     internal bool AppRefuses{get;private set;}
     internal int Solved{get;private set;}
+    // Every way that was tried, for tests.
+    internal IReadOnlyCollection<string> Went{get;private set;}=[];
 
     async Task<((FastWhy Why,long Before,bool Already,FastSeen At) Reached,KnownStep Step)> Another(KnownStep step,FastTarget? next,Proof proof,FastNotes notes,int left){
         long start=Active;
         var trail=new WayTrail(Label(step));
-        var tried=new HashSet<string>();
+        var tried=new HashSet<string>();Went=tried;
         var open=new List<(WayControl At,HashSet<string> Before)>();
         WayControl? home=null;
         int tries=0,changes=0,blind=0;

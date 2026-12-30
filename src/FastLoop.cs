@@ -45,6 +45,8 @@ internal interface IFastWorld{
     Task<FastSeen> Find(FastTarget target,CancellationToken token);
     // The same for another name, out of the look that was just taken. Stale when that look can't tell.
     FastSeen Also(FastTarget target)=>new(SceneMatch.Stale);
+    // A page can bring up buttons by itself while it loads.
+    bool Web=>false;
     // By name and kind alone, before anything is on the screen. Never the last word.
     FastMay Expected(KnownStep step);
     // Everything the app knows about this control or key now.
@@ -301,7 +303,8 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
                 continue;
             }
             token.ThrowIfCancellationRequested();
-            fresh=!proof.Any && step.Do==KnownDo.Press && next!=null && target!=null && world.Also(next).Match==SceneMatch.Missing;
+            // On a page that is still changing by itself, a new button may have nothing to do with the press.
+            fresh=!proof.Any && (!world.Web || inbox.QuietMs>=StillMs) && step.Do==KnownDo.Press && next!=null && target!=null && world.Also(next).Match==SceneMatch.Missing;
             long before=inbox.Version;
             if(await world.Act(step,at,token)){
                 notes.Add(FastEvent.Pressed,calls??(at.Label is {Length:>0}?at.Label:Label(step)));
@@ -334,7 +337,7 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
             if(!await Ready())return FastWhy.WindowChanged;
             long spent=Active-start,seen=inbox.Version;
             if(!proof.Any){
-                if(coming!=null && (seen!=before || spent>=LookMs) && await world.Find(coming,token) is {Match:SceneMatch.Unique} there){
+                if(coming!=null && (seen!=before || spent>=LookMs && !world.Web) && await world.Find(coming,token) is {Match:SceneMatch.Unique} there){
                     ahead=(coming,there,inbox.Now);
                     return FastWhy.None;
                 }

@@ -66,6 +66,7 @@ public partial class Popup{
     // there. Before every press the loop looks for itself.
     const int GlimpseMs=2000;
     sealed record Glimpse(string Goal,IntPtr Window,long At,FastScreen Screen);
+    // Kept only until the list is done, or is found to be none, and never longer than that: it holds words from the screen.
     Glimpse? glimpse;
     FastPlanner WordPlanner(Desktop.FastDesk desk,string goal,IntPtr h){
         bool first=true;
@@ -75,7 +76,8 @@ public partial class Popup{
             first=false;glimpse=null;
             long at=Environment.TickCount64;
             if(await desk.Screen(token) is not {} screen)return null;
-            glimpse=new(goal,h,at,screen);
+            var mine=glimpse=new(goal,h,at,screen);
+            _=Task.Delay(GlimpseMs,CancellationToken.None).ContinueWith(_=>Interlocked.CompareExchange(ref glimpse,null,mine),TaskScheduler.Default);
             return screen;
         },null,Desktop.LastingEffect,TimeProvider.System,desk.Ways!=null);
     }
@@ -88,7 +90,9 @@ public partial class Popup{
         var idle=await Desktop.ReadyForRequest(token);
         if(idle.Window!=h || DeskFor(h,idle,null) is not {} desk)return false;
         var planner=WordPlanner(desk,goal,h);
-        return Several(planner,await Task.Run(()=>planner.Next(goal,[],token),token));
+        bool list=false;
+        try{return list=Several(planner,await Task.Run(()=>planner.Next(goal,[],token),token));}
+        finally{if(!list)glimpse=null;}
     }
 
     // The part of a job whose controls are known from the person's own words. It asks nothing: a step
@@ -109,7 +113,10 @@ public partial class Popup{
         if(desk==null)return new(null,idle,h);
         // One look decides whether this is such a request at all.
         var planner=WordPlanner(desk,goal,h);
-        if(!Several(planner,await Task.Run(()=>planner.Next(goal,[],token),token)))return new(null,idle,h);
+        bool list=false;
+        try{list=Several(planner,await Task.Run(()=>planner.Next(goal,[],token),token));}
+        finally{if(!list)glimpse=null;}
+        if(!list)return new(null,idle,h);
         Flow(traceId,"known presses");State(2,"Acting");
         int before=pressed.Count;
         FastResult result;

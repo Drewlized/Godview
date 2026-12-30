@@ -10,7 +10,7 @@ $apps=foreach($which in 'before','first','after'){
     Get-ChildItem (Join-Path $root 'src') -File | Copy-Item -Destination $work
     Copy-Item "$PSScriptRoot/PressSpeedTrial.cs" $work
     # Everything on GitHub's computers runs as administrator. Only this throwaway copy leaves that check out.
-    & "$PSScriptRoot/LeaveOutAdminCheck.ps1" $work
+    & "$PSScriptRoot/LeaveOutAdminCheck.ps1" $work | Out-Host
     if($which -eq 'before'){
         # The old loop let the button settle first and began the app's checks after that.
         $old='(step.Do!=KnownDo.Press || inbox.Opened!=opened)';$s=[IO.File]::ReadAllText("$work/FastLoop.cs")
@@ -27,6 +27,8 @@ $apps=foreach($which in 'before','first','after'){
     if($LASTEXITCODE){throw 'Build failed'}
     [pscustomobject]@{Which=$which;Work=$work}
 }
+$apps=@($apps | Where-Object { $_.Which })
+if($apps.Count -ne 3){throw "Expected three builds, not $($apps.Count)"}
 $bad=$false
 # Twice each, in turns, so that a slower minute of the computer does not decide.
 foreach($round in 1,2){foreach($app in $apps){

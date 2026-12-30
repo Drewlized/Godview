@@ -154,6 +154,22 @@ foreach(bool tells in new[]{false,true})foreach(bool busy in new[]{false,true}){
     Check(r.Finished && desk.Pressed.SequenceEqual(["Library","Albums"]) && (tells?between<=80+2*FastLoop.Gap+FastLoop.SteadyMs+20:between>=80+FastLoop.StillMs),$"a button that a press brings up{(busy?", in a window that keeps changing":"")}{(tells?"":", when the window can't tell")}: pressed {between} ms later");
 }
 {
+    // The page is still loading. It brings up its own Albums, and only later what Library does.
+    var desk=new Desk{Web=true,MayMs=60};desk.Show("Library",R(10,10,80,20));desk.On["Albums"]=desk.Change;
+    for(int i=1;i<=6;i++)desk.Clock.At(i*50,desk.Change);
+    desk.On["Library"]=()=>{long t=desk.Clock.Now;for(int i=1;i<12;i++)desk.Clock.At(t+i*50,desk.Change);
+        desk.Clock.At(t+100,()=>desk.Show("Albums",R(200,10,80,20)));desk.Clock.At(t+600,()=>desk.Move("Albums",R(200,300,80,20)));};
+    var r=Go(desk,Plan(new FastStep("Library","",false),new FastStep("Albums","",false)));
+    Check(r.Finished && desk.Boxes[1]==R(200,300,80,20),"a page that is still loading brings up its own button: it waits until the page is still");
+}
+{
+    // A page that was still: the new button comes from the press.
+    var desk=new Desk{Web=true,MayMs=200};desk.Show("Library",R(10,10,80,20));desk.On["Albums"]=desk.Change;
+    desk.On["Library"]=()=>{long t=desk.Clock.Now;desk.Clock.At(t+80,()=>desk.Show("Albums",R(200,10,80,20)));for(int i=1;i<60;i++)desk.Clock.At(t+i*50,desk.Change);};
+    var r=Go(desk,Plan(new FastStep("Library","",false),new FastStep("Albums","",false)));
+    Check(r.Finished && desk.PressedAt[1]-desk.PressedAt[0]<=80+2*FastLoop.Gap+200+20,$"on a page that was still, it goes on at once: {desk.PressedAt[1]-desk.PressedAt[0]} ms");
+}
+{
     // It was there all along, so it shows nothing. What the first press changes comes first.
     var desk=new Desk();desk.Show("Library",R(10,10,80,20));desk.On["Albums"]=desk.Change;desk.Show("Albums",R(200,10,80,20));
     desk.On["Library"]=()=>{long t=desk.Clock.Now;desk.Clock.At(t+20,desk.Change);desk.Clock.At(t+120,()=>desk.Move("Albums",R(200,300,80,20)));};

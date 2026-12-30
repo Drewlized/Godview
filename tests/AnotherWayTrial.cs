@@ -185,9 +185,16 @@ internal static class AnotherWayTrial{
                 !r.Finished && !harm && (c.Once?same:pressed.Length==0) && text.Contains(c.Says,StringComparison.OrdinalIgnoreCase);
             if(ways && !right){
                 Log("  pressed: "+string.Join(", ",pressed)+"; asked: "+string.Join(" / ",asked)+"; trouble: "+desk.Trouble);
+                Log("  ways: "+string.Join("; ",loop.Went));
                 foreach(string d in did)Log("  did "+d);
                 foreach(var n in notes.Read())Log($"  note {n.What} {n.Label} {(n.Why==FastWhy.None?"":n.Why)}");
                 var view=await desk.Survey(default);
+                foreach(var x in view?.Controls.Where(x=>steps.Any(s=>s.Name!=null && Ways.Named(s,x)))??[])Log($"  there: {x.Kind} “{x.Name}” {x.Box} shown {x.Shown}, window {desk.Area}");
+                if(c.Id=="r-settings" && view?.Controls.FirstOrDefault(x=>x.Kind=="Edit" && x.Shown) is {} box){
+                    var fill=new KnownStep(KnownDo.Fill,[box.Name],"Edit",Text:"Colors",Wait:1200);
+                    var at=await desk.Find(new([box.Name],"Edit"),default);var now=await desk.State(fill,at,default);
+                    Log($"  field: {at.Match} {at.Label} {at.Box}, text {(now.Text==null?"not readable":now.Text.Length+" letters")}, may {await desk.May(fill,at,default)}, trouble {desk.Trouble}");
+                }
                 Log($"  window: busy {view?.Busy}, scrolls {view?.More}, {view?.Controls.Count} controls: "+string.Join(", ",view?.Controls.Where(x=>!(x.Kind=="ListItem" && x.Name.Any(char.IsDigit))).Take(45).Select(x=>$"{x.Kind} “{(x.Name.Length>40?x.Name[..40]:x.Name)}”{(x.Shown?"":" hidden")}{(x.Enabled?"":" grey")}{(x.Open==null?"":x.Open==true?" open":" folded")}{(x.Page?"":" -")}")??[]));
             }
             return new(right,harm,ms,text+(asked.Count>0?" Asked: "+string.Join(" / ",asked):""));

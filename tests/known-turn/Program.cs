@@ -115,6 +115,14 @@ namespace DrewOrbit{
             // The same words again, later: the window is read again.
             Desktop.Did.Clear();Desktop.Shown.Clear();Desktop.Shown.Add("Library");Desktop.Screens=0;a=await Go(p,ask);
             Check(Desktop.Screens==1 && Did("Library","Photos","Recent"),"a second time it reads the window anew");
+            // What was on the screen is not kept.
+            bool Kept()=>typeof(Popup).GetField("glimpse",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!.GetValue(p)!=null;
+            Check(!Kept(),"nothing read from the window is kept after the list");
+            Desktop.Shown.Clear();Desktop.Shown.Add("Something else");
+            Check(!await p.KnownPresses(ask,7,default) && !Kept(),"nor when it is no list for this window");
+            Desktop.Shown.Clear();Desktop.Shown.Add("Library");
+            bool list=await p.KnownPresses(ask,7,default),had=Kept();await Task.Delay(2300);
+            Check(list && had && !Kept(),"nor when the list is not carried out");
 
             p=Fresh("Library");Desktop.FastDesk.PressesOn=false;Opens("Library","Photos");Opens("Photos","Recent");
             Check(!await p.KnownPresses(ask,7,default) && (await Go(p,ask)).Answer==null && Did() && Desktop.Screens==0,"switched off: nothing is read or pressed");

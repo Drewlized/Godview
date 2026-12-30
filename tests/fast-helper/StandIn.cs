@@ -47,6 +47,7 @@ sealed class Desk:IFastWorld{
     }
     // Off: this window can't tell from an earlier look. Then it goes as before.
     internal bool Tells=true;
+    public bool Web{get;set;}
     public FastSeen Also(FastTarget t){if(!Tells)return new(SceneMatch.Stale);Looks--;return Find(t,default).Result;}
     public string Title{get;set;}="";
     internal readonly Dictionary<Point,string> In=[];
