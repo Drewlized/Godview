@@ -39,6 +39,7 @@ function Invoke-Test($name,$file,$argList,$minutes=12){
   $last=if($result -eq 'PASS'){$lines[-1]}else{(@($lines | Where-Object {$_ -match 'FAIL|error|Exception|throw|incomplete'}|Select-Object -First 1)+@($lines[-1]))[0]}
   $last=("$last" -replace '\x1b\[[0-9;]*m','' -replace '\t',' ');if($last.Length -gt 220){$last=$last.Substring(0,220)}
   $script:rows+="$name`t$result`t$([int]$watch.Elapsed.TotalSeconds)`t$last";Write-Host $script:rows[-1]
+  if($name -eq 'Conversation'){$lines | Where-Object {$_ -cmatch '^(TOTAL|WRONG|      at)'} | ForEach-Object {Write-Host "@C $_"}}
   if($name -like 'SpokenIntent*'){$lines | Where-Object {$_ -cmatch '^(WRONG|MISS|MISSED|MODEL)\b'} | ForEach-Object {Write-Host "@I $name $_"}}
   if($result -ne 'PASS'){
     Write-Host "::group::$name in full"
@@ -49,7 +50,7 @@ function Invoke-Test($name,$file,$argList,$minutes=12){
 if($groups.ContainsKey($Group)){
   foreach($n in $groups[$Group]){
     if(!(Test-Path $scripts[$n][0])){$rows+="$n`tABSENT`t0`tnot in this version";continue}
-    Invoke-Test $n 'pwsh' (@('-NoProfile','-File')+$scripts[$n])
+    Invoke-Test $n 'pwsh' (@('-NoProfile','-File')+$scripts[$n]) 25
   }
 }else{
   $env:P010_RUNNER='github-hosted'

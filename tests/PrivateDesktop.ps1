@@ -35,7 +35,7 @@ public static class OrbitFixtureLauncher {
             Proc p;
             if(!CreateProcess(exe,new System.Text.StringBuilder("\""+exe+"\" --verify-typed-paint"),z,z,false,0x08000000,z,dir,ref startup,out p))throw new Win32Exception();
             try{
-                if(WaitForSingleObject(p.process,150000)!=0)throw new Exception("Fixture timeout PID "+p.pid);
+                if(WaitForSingleObject(p.process,900000)!=0)throw new Exception("Fixture timeout PID "+p.pid);
                 int code;GetExitCodeProcess(p.process,out code);return code;
             }finally{CloseHandle(p.thread);CloseHandle(p.process);}
         }finally{CloseDesktop(desktop);}

@@ -1,6 +1,7 @@
 # Typed conversations with the real app and real windows on a disposable GitHub computer. Usage: conversation_real.py <program folder>
 # The scratch build only adds a local hook for typing into GODVIEW, and leaves out its check for administrator windows.
-import sys,os,json,time,subprocess,urllib.request,pathlib,ctypes,win32gui,win32con,win32process,win32api,psutil
+import sys;sys.stdout.reconfigure(encoding="utf-8",errors="replace")
+import os,json,time,subprocess,urllib.request,pathlib,ctypes,win32gui,win32con,win32process,win32api,psutil
 APP=pathlib.Path(sys.argv[1]);PORT=8931;OUT=pathlib.Path("out").resolve();OUT.mkdir(exist_ok=True)
 def hook(p,d=None):return json.load(urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{PORT}{p}",data=d),timeout=6))
 def windows():
@@ -61,9 +62,9 @@ try:
             front(h);dirty();time.sleep(.5);print("  title",win32gui.GetWindowText(h));ask("close it")
             alive=win32gui.IsWindow(h);dialogs=[t for w,t in windows().values() if w==n];check(alive,"the window with unsaved work is still open");check(len(dialogs)>1 or not alive and False,"the app's own save question is open: "+" / ".join(dialogs))
             if n=="notepad.exe" and alive:
-                edit=win32gui.FindWindowEx(h,0,"Edit",None);print("  text kept:",repr(win32gui.GetWindowText(edit)) if edit else "no plain text field")
-                if edit:
-                    b=ctypes.create_unicode_buffer(64);ctypes.windll.user32.SendMessageW(edit,win32con.WM_GETTEXT,64,b);check("KEEPME" in b.value.upper(),"the typed word is still there")
+                # Cancel the question as a person would, then copy the text out.
+                keys(win32con.VK_ESCAPE);time.sleep(.5);front(h);keys(win32con.VK_CONTROL,ord("A"));keys(win32con.VK_CONTROL,ord("C"));time.sleep(.4)
+                got=subprocess.run(["powershell","-NoProfile","-Command","Get-Clipboard"],capture_output=True,text=True).stdout.strip();check("KEEPME" in got.upper(),"the typed word is still there: "+got[:40])
     section("said at once");ask("Open Notepad",0);ask("make it bigger");w=of("notepad.exe");print("  Notepad maximized:",[big(h) for h in w])
     section("minimize and undo")
     ask("Open Calculator",4);c=[h for h,(n,t) in windows().items() if t=="Calculator"];check(bool(c),"Open Calculator opens a window")
