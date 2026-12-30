@@ -42,7 +42,7 @@ foreach(var (description,text,repeatable) in new[]{
 foreach(var (said,kept) in new[]{
     ("open notepad and type marmalade sandwich","open notepad and type …"),("Type hello","Type …"),
     ("open mail then send lunch is at noon to Sam","open mail then send …"),("open chrome, message Sam that I am late","open chrome, message …"),
-    ("rename the folder to Taxes","rename …"),("open the page called Family plan","open the page called …"),
+    ("rename the folder to Taxes","rename …"),("open the page called Family plan","open …"),
     ("search for “my own words” on this page","search for …"),("open \"half quoted","open “…”"),
     ("copy the second link","copy …"),
     ("open paint and switch to photos","open paint and switch to photos"),("open the text editor","open the text editor"),
@@ -52,8 +52,10 @@ foreach(var (said,kept) in new[]{
     ("open chrome and google herons","open chrome and google …"),("look up herons","look up …"),("look herons up","look …"),
     ("could you maybe search herons","could you maybe search …"),("do a google search for herons","do a google search for …"),
     ("open youtube and find herons","open youtube and find …"),("play herons on youtube","play …"),
-    ("show me pictures of herons","show me …"),("open a page about herons","open a page about …"),
-    ("open google","open google"),("open chrome, I want you to google herons","open chrome, I want you to google …"),("open google chrome","open google chrome"),("click the search box","click the search box")}){
+    ("show me pictures of herons","show …"),("open a page about herons","open …"),
+    ("open google","open google"),("open chrome, I want you to google herons","open chrome, I want you to google …"),("open google chrome","open google chrome"),("click the search box","click …"),("select Anna Miller","select …"),
+    ("open my trip plans","open my …"),("open Anna Miller.docx","open …"),("open Anna notes","open …"),("open notes and scroll down","open notes and scroll down"),("open the letter from Anna and scroll down","open …"),("download the Miller contract","download …"),
+    ("open file explorer","open file explorer"),("open notepad and switch to paint","open notepad and switch to paint")}){
     var once=TaskHistoryRules.Keep(said);
     Check(once==(kept,said==kept),"kept: "+said+" → "+once);
     Check(TaskHistoryRules.Keep(once.Text).Text==once.Text,"applying the rules again changes nothing: "+said);
@@ -126,7 +128,7 @@ try{
     Open().Prune();
     var older2=System.Text.Json.JsonSerializer.Deserialize<PastTasks>(Flip(File.ReadAllBytes(path)))!.Items.Single();
     Check(older2.Request=="search for …" && !older2.Whole && older2.Steps.SequenceEqual(["Clicked a Button","Clicked Button “Next”","Scrolled"]),"entries from an earlier version lose their private words");
-    Check(TaskHistoryRules.Resume(TaskHistoryRules.Unfinished(store.List()),now) is {Request:null} words && words.Reply.Contains("don’t save the words you search for"),"a search asks for its words again");
+    Check(TaskHistoryRules.Resume(TaskHistoryRules.Unfinished(store.List()),now) is {Request:null} words && words.Reply.Contains("don’t save the words you search for, choose"),"a search asks for its words again");
 
     var late=store.Begin("open paint")!.Value;
     store.TurnOff();
