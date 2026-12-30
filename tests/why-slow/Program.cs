@@ -11,6 +11,8 @@ Check(After(calm with{CardTaken=true},14000,false,Slow(9000,12000))=="That took 
 Check(!After(calm with{CardTaken=true},9000,false,Card(0,3000,8000)).Contains("graphics card"),"the card is not blamed when the model was on it");
 Check(!After(calm with{CardTaken=true},9000,false).Contains("graphics card"),"nor when no model was asked");
 Check(After(calm with{DriverPause=true},9000,false,Slow(3000,8000)).Contains("driver had a problem"),"a driver pause");
+Check(!After(calm with{DriverPause=true},9000,false).Contains("driver"),"the driver is not blamed when no model was asked");
+Check(!After(calm with{LowPower=true},20000,false,Card(0,2000,5000)).Contains("battery"),"battery is not blamed when the model was a small part");
 Check(After(calm,7000,false,Card(5000,300,1000)).EndsWith("The AI model had to load first, which took 5 seconds."),"loading");
 Check(!After(calm,60000,false,Card(3000,300,1000)).Contains("load first"),"a short load in a long task is not the reason");
 Check(After(calm with{Processor=97},7000,false,Card(0,2000,4000)).Contains("keeping the processor busy"),"a busy processor");
