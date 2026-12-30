@@ -46,6 +46,7 @@ jobs:
             $start.PasswordInClearText = $password
             $start.WorkingDirectory = $out.FullName
             $start.ArgumentList.Add('--verify-virtual-pointer')
+            $start.ArgumentList.Add('--measure-window-capture')
             foreach ($kind in 'WinForms','WPF') {
               Write-Host "POINTER_TARGET $kind"
               if ($kind -eq 'WPF') { $start.ArgumentList.Add('--wpf-fixture') }
@@ -54,7 +55,7 @@ jobs:
               if (!$p.WaitForExit(90000)) { $p.Kill($true); throw 'Pointer fixture timed out' }
               $result = Get-Content -Raw "$out/virtual-pointer-test.txt"
               Write-Host $result
-              if ($p.ExitCode -ne 0 -or $result -notmatch '^PASS ') { throw 'Pointer trial failed' }
+              if ($p.ExitCode -ne 0 -or $result -notmatch '^PASS ' -or $result -notmatch 'CAPTURE target=10 ') { throw 'Pointer trial failed' }
             }
           } finally {
             Remove-LocalUser -SID $account.SID
