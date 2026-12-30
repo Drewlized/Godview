@@ -125,6 +125,9 @@ internal static class Operator
         }
         bool empty=!captured || Blank(b);
         bool partial=!empty && BlackAreas.Suspect(w,ht,(x,y)=>{var c=b.GetPixel(x,y);return (c.R|c.G|c.B)==0;}) && !ShowsThrough(h);
+        // A see-through window can be blank because it drew nothing. The screen would
+        // then show whatever is behind it, so there is no picture to give.
+        if(empty && ShowsThrough(h))throw new InvalidOperationException("That window is see-through or empty, so I can't read it.");
         using var screen=partial?new Bitmap(w,ht,PixelFormat.Format24bppRgb):null;
         if(empty || partial)try{
             var target=screen??b;
