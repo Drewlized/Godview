@@ -626,6 +626,11 @@ public partial class Popup : Window
                 NewReplyTurn();
             }
             if(!check && !fieldMode && !conversationOnly && request!=1 && TextEdit.On){
+                // Only right after a change of GODVIEW's own. Otherwise "what changed?" is about something else.
+                if(BeforeAfter.On && BeforeAfter.Asks(Actions.CommandText(q)) && UndoLog.LastChange() is {} lately && UndoLog.IsLatest(lately) && UndoLog.Clock()-lately.At<TimeSpan.FromMinutes(10) && BeforeAfter.Tell(lately) is string compared){
+                    windowsPrivate=true;predictions.Reset();TraceStep("before and after");
+                    Thread(q,compared);if(Live)Caption(compared);return;
+                }
                 if(await UndoTurn(q,token) is string undoReply){
                     predictions.Reset();TraceStep("undo text edit");
                     Thread(q,undoReply);if(Live)Caption(undoReply);return;
