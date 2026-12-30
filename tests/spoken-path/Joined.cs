@@ -2,7 +2,9 @@ namespace DrewOrbit;
 // Stands in for parts of the app that this test has no window, speakers or running task for.
 partial class Popup{
     static bool SoundWithin(float[] audio,int late=0)=>false;
-    static bool OtherSoundDuring(float[] audio)=>false;
+    const int MostReading=12;
+    static readonly bool Other=Environment.GetEnvironmentVariable("OTHER")=="1"; // Another app plays sound.
+    static bool OtherSoundDuring(float[] audio)=>Other;
     static bool TrustsVoice(float[] audio,bool matched)=>true;
     static void StampTurn(int id,float[] audio){}
     readonly HashSet<int> clickTurns=new();
