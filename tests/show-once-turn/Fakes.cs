@@ -99,7 +99,7 @@ namespace DrewOrbit{
         internal void TakeOver(){routineTakeover=true;Answer.Text="You moved the mouse, so I stopped.";session=null;}
         internal void Say(string answer){windowsOpen=nothingOpen;Answer.Text=answer;}
         internal bool Going=>routine!=null;internal bool Quiet=>RoutineQuiet;
-        internal async Task<string> End(){for(int i=0;i<800 && (routine!=null || session!=null);i++)await Task.Delay(10);return Threads.Count>0?Threads[^1]:"";}
+        internal async Task<string> End(){for(int i=0,quiet=0;i<800 && quiet<5;i++){quiet=routine!=null || session!=null?0:quiet+1;await Task.Delay(10);}return Threads.Count>0?Threads[^1]:"";}
         internal static string Folder="";
         internal Box Navigate=new(),Speak=new();internal Shelf explorer=new();internal Label Question=new();internal Ball Orb=new(),SmallOrb=new();internal Speaker voice=new();internal Queue Dispatcher=new();
         internal bool Live,cancelKey;internal IntPtr handle,previous;internal List<int> pendingTurns=new();internal int speakerPending;internal string heard="",echo="";internal long echoEnd;

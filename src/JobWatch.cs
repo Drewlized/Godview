@@ -99,6 +99,7 @@ internal sealed class JobWatch:IDisposable{
     void Read(){
         (Event Down,IntPtr Window,(string,string) App,SeenPress? Seen,Func<bool?>? On)? down=null;
         (Point At,long Time) last=(default,long.MinValue/2);
+        (IntPtr Window,SeenPress Row)? once=null; // The row that was pressed last.
         long polled=0;
         while(!stop.IsCancellationRequested){
             bell.WaitOne(60);
@@ -120,6 +121,8 @@ internal sealed class JobWatch:IDisposable{
                         try{(seen,on)=Desktop.JobPress(h,e.At,app);}catch(Exception ex) when(Desktop.JobGone(ex)){}
                         // A press can close a menu before it is read. What was under the resting pointer just before is better then.
                         if((seen==null || Environment.TickCount64-e.Time>150) && hover is {} h0 && h0.Window==h && Near(h0.At,e.At) && h0.Seen!=null)(seen,on)=(h0.Seen,h0.On);
+                        // The first press of a double click can already have opened it, or be read late. Both are on the same row.
+                        if(e.Kind=="down" && once is {} row1 && row1.Window==h && e.Time-last.Time<=GetDoubleClickTime() && Near(e.At,last.At))(seen,on)=(row1.Row,null);
                         down=(e,h,app,seen,on);
                         // A file that is dragged away has to be known before it leaves.
                         if(app.App=="explorer" && seen is {Role:"ListItem" or "DataItem"})filed=0;
@@ -131,6 +134,7 @@ internal sealed class JobWatch:IDisposable{
                         d.Down.Time-last.Time<=GetDoubleClickTime() && Near(d.Down.At,last.At)?PressKind.Double:PressKind.Left;
                     last=kind==PressKind.Left?(d.Down.At,d.Down.Time):(default,long.MinValue/2);
                     var press=d.Seen;
+                    once=kind==PressKind.Left && press is {Role:"ListItem" or "DataItem" or "TreeItem"}?(d.Window,press):null;
                     if(press is {Role:"CheckBox" or "Button"} && d.On!=null){stop.Token.WaitHandle.WaitOne(200);press=press with{On=d.On()};}
                     Tell(e.Turn,r=>r.Press(press,kind,d.Down.Time));changed();
                     if(d.App.Item1=="explorer"){

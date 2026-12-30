@@ -104,10 +104,10 @@ static class TrialPerson{
         var found=a.Length<5?Find(a[1],a[2],a[3],ms):Find(a[1],"Group",a[4],ms)?.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,a[3]));
         return found??throw new Exception($"no {a[2]} “{a[3]}” in “{a[1]}”");
     }
-    static void Point(AutomationElement e){
+    static void Point(AutomationElement e,int most=70){
         var r=e.Current.BoundingRectangle;
         // A long row is pressed near its start, where its name is.
-        int x=(int)(r.X+Math.Min(r.Width/2,70)),y=(int)(r.Y+r.Height/2);
+        int x=(int)(r.X+Math.Min(r.Width/2,most)),y=(int)(r.Y+r.Height/2);
         Move(x,y);Thread.Sleep(420); // A person looks before pressing.
         var under=AutomationElement.FromPoint(new System.Windows.Point(x,y));
         for(var n=under;n!=null;n=TreeWalker.RawViewWalker.GetParent(n))if(Automation.Compare(n,e))return;
@@ -137,8 +137,10 @@ static class TrialPerson{
             // One more file with the Ctrl key held, and a file dropped on a folder.
             case "also":Point(Need(a));Send(Stroke(17,0,0));Thread.Sleep(60);Click();Send(Stroke(17,0,2));Thread.Sleep(650);return "";
             case "drag":{
-                var to=Need([a[0],a[1],a[4],a[5]]).Current.BoundingRectangle;Point(Need(a[..4]));
-                Send(Button(2));Thread.Sleep(300);Move((int)(to.X+Math.Min(to.Width/2,70)),(int)(to.Y+to.Height/2));Thread.Sleep(500);Send(Button(4));Thread.Sleep(1200);return "";}
+                var to=Need([a[0],a[1],a[4],a[5]]).Current.BoundingRectangle;
+                // Beside a short name a drag only draws a frame.
+                Point(Need(a[..4]),42);
+                Send(Button(2));Thread.Sleep(300);Move((int)(to.X+Math.Min(to.Width/2,42)),(int)(to.Y+to.Height/2));Thread.Sleep(500);Send(Button(4));Thread.Sleep(1200);return "";}
             case "double":Point(Need(a));Click(false,2);Thread.Sleep(900);return "";
             case "right":Point(Need(a));Click(true);Thread.Sleep(650);return "";
             case "wiggle":{GetCursorPos(out var p);for(int i=0;i<int.Parse(a[1]);i++){Send(new Input{Data=new(){Mouse=new(){X=i%2==0?9:-9,Y=4,Flags=1}}});Thread.Sleep(20);}return "";}
