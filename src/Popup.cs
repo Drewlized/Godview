@@ -996,8 +996,8 @@ public partial class Popup : Window
             else if(!check && Navigate.IsChecked==true && Desktop.AtPointer(cmd) && await Uncovered(target,token,()=>Desktop.AccessibleClick(target,point,token))){
                 answer="Requested the control action.";read=false;
             }
-            else if(!check && Navigate.IsChecked==true && Desktop.Dictated(q) is string literal && await Task.Run(()=>Desktop.InsertFocused(target,literal,token),token)){
-                answer="Typed.";read=false;
+            else if(!check && Navigate.IsChecked==true && Desktop.Dictated(q) is string literal && await Desktop.InsertChecked(target,literal,token) is string typed){
+                answer=typed;read=false;
             }
             else if(Navigate.IsChecked==true && Desktop.CloseGoal(cmd) is string closeGoal){
                 State(2,"Acting");
@@ -1088,7 +1088,7 @@ public partial class Popup : Window
                         await Object(q,new(SecondCheck.Look.Ask,"Replace the selected text?","Replace","selection"),true,token,traceId);
                     token.ThrowIfCancellationRequested();
                     local.Confirm();
-                    answer=auto?(local.Button=="Copy"?"Copied.":local.Button=="Insert"?"Inserted.":local.Button=="Show running app"?"Showing G-Helper.":local.Button=="Search"?"Searching Google.":local.Text.TrimEnd('?').Replace("Open ","Opening ")+"."):"Done.";read=!auto;
+                    answer=await LocalResult(local,target,token);read=!auto;
                 }
             }
             else
@@ -1099,7 +1099,7 @@ public partial class Popup : Window
             }
             token.ThrowIfCancellationRequested();
             if(answer.StartsWith("Stopped · ",StringComparison.Ordinal) && request==0 && !conversationOnly)answer=Suggest(q,target,answer)??answer;
-            TraceStep("response");Thread(q,answer);HistoryEnded(traceId);
+            TraceStep("response");Thread(q,WithNote(answer));HistoryEnded(traceId);
             if(!onlySuggested && Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate)recent=q[..Math.Min(q.Length,300)]+" → "+answer[..Math.Min(260,answer.Length)];
             Attach(0);
             if(speechTurn.Active)
@@ -1205,6 +1205,7 @@ public partial class Popup : Window
         var pressed=new List<string>();
         var evidence=DraftEvidence.IsDraft(goal)?new DraftEvidence():null;
         int verifiedDraftFields=0;
+        var finish=new HonestFinish(goal);
         var idle=await Desktop.ReadyForRequest(token);
         for(int i=0;i<=8;i++)
         {
@@ -1226,12 +1227,14 @@ public partial class Popup : Window
             idle.RequireUnchanged();
             token.ThrowIfCancellationRequested();
             var (act,value,x,y)=plan;
+            finish.Look(Desktop.LastSight(h));
             if(act=="click")Flow(traceId,"click proposed");
-            if(act=="done" && (evidence==null || verifiedDraftFields>0))HistoryComplete(traceId);
+            if(act=="done" && evidence==null)return await FinishTask(finish,value,traceId,token);
+            if(act=="done" && verifiedDraftFields>0)HistoryComplete(traceId);
             if(evidence!=null && act=="done")
                 return verifiedDraftFields==0?"I haven't verified any field changes. Which field should I fill?":
                     $"I verified {verifiedDraftFields} field {(verifiedDraftFields==1?"entry":"entries")}. Please review the draft. I didn't submit it.";
-            if(act is "done" or "stop")return (act=="done"?"":"Stopped · ")+value;
+            if(act=="stop")return "Stopped · "+value;
             if(i==8)return "Stopped at eight steps. Review the result before continuing.";
             string desc=act=="open"?"Open "+value+(value=="G-Helper"?" (may apply saved hardware settings)":""):Desktop.Describe(h,act,value,x,y);
             if(steps.LastOrDefault()==desc && act!="scroll")return "I stopped before repeating the last action.";
@@ -1271,7 +1274,7 @@ public partial class Popup : Window
             idle.RequireUnchanged();
             State(2,"Acting");
             HistoryStep(traceId,desc);
-            bool independentDispatch=false;
+            bool independentDispatch=false;Desktop.FieldProof? field=null;
             if(act=="open"){
                 new Intent("app",value).Launch();
                 await Desktop.PositionLaunch(value,goal,token,RequireReadyToDispatch);
@@ -1288,6 +1291,7 @@ public partial class Popup : Window
                         idle.RequireUnchanged();
                         if(auto && Desktop.AtPointer(goal))anchor?.CheckClick(h);
                         if(act=="click")Flow(traceId,"click validating");
+                        if(act=="type" && evidence==null)field=Desktop.FieldProof.Start();
                         Desktop.Execute(h,act,value,x,y,token,true,evidence,dispatched=>{
                             if(act=="click")Flow(traceId,dispatched?"click input returned":"click before input");
                             if(!dispatched){idle.RequireUnchanged();RequireReadyToDispatch();}
@@ -1312,7 +1316,9 @@ public partial class Popup : Window
             }
 
             if(act=="click" && !Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.ClickComplete(purpose,desc))){HistoryComplete(traceId);return Desktop.AtPointer(goal)?"Clicked where you pointed.":"Clicked "+Desktop.DirectLabel(purpose)+".";}
+            var typing=field?.Settle(value,240,token);
             await Task.Delay(act=="open"?110:240,token);
+            finish.Did(act,value,desc,typing==null?Proof.Unknown:await typing);
             if(act is "open" or "switch")
             {
                 var next=Desktop.Target(0);
