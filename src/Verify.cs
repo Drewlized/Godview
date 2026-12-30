@@ -609,6 +609,10 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             var cardA=new Desktop.WebLink(null!,"Preview","https://example.org/videos/a",new(-500,150,260,130),"thumbnail");
             var textA=cardA with{Title="Lake view",Box=new(-458,314,190,26),Id=""};
             var enriched=cardA with{Title="Lake View · 12K views"};
+            bool HasCaption(string suffix)=>Desktop.CardCaptions([cardA with{Title="Lake view, "+suffix}],[textA]).Length==1;
+            Assert(new[]{"1 view","12,345 views","1.2M views","7:12","1:07:12"}.All(HasCaption) &&
+                new[]{"12K views — Sponsored","12,,345 views","7:12.5","1:70:30","7:12 or 8:35","0:00"}.All(x=>!HasCaption(x)),
+                "Only a complete view count or valid duration can corroborate a caption");
             var headings=Desktop.CardCaptions([enriched],[enriched,textA]);
             var enrichedKey=Desktop.CardTitleKey(enriched.Title);
             Assert(Desktop.ResolveCardTitle([enrichedKey],lakeChoice,headings)==0 &&
