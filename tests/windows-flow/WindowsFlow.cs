@@ -168,6 +168,12 @@ public partial class Popup
             await Turn("Yes.");Is(Effects=="open:budget insurance.pdf","yes opens that file");
             Files("insurance policy.pdf");Navigate.IsChecked=false;Say("Open the PDF I downloaded yesterday about insurance.");await Until(()=>mode==4);Is(mode==4 && Effects=="","automatic actions off waits for the button");
             Accept(this,new());await Idle(mic);Is(Effects=="open:insurance policy.pdf","the button opens it");
+            // Editing keys.
+            foreach(var (words,want) in new[]{("Paste that.","key:Ctrl+V"),("Undo that.","key:Ctrl+Z"),("Press escape.","key:Escape"),("Dismiss this.","key:Escape")}){Fresh();await Turn(words);Is(Effects==want,words+" presses one key");}
+            Fresh();await Turn("Press enter.");Is(Effects=="" && Answer.Text.Contains("It can send"),"Enter asks first");
+            await Turn("Okay.");Is(Effects=="","okay does not press Enter");await Turn("Yes.");Is(Effects=="key:Enter","yes presses Enter once");
+            await Turn("Yes.");Is(Effects=="key:Enter","a second yes presses nothing");
+            Fresh();await Turn("Press enter.");await Turn("What time is it?");await Turn("Yes.");Is(Effects=="","a later yes does not press Enter");
             log.WriteLine(failed==0?"END OF FLOW":"FAIL "+failed+" checks");
         }catch(Exception e){log.WriteLine("FAIL harness "+e);Environment.ExitCode=1;}
     }
