@@ -9,7 +9,7 @@
     <Godview Condition="'$(Godview)'==''">../..</Godview>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="$(Godview)/src/StepLog.cs"/><Compile Include="Program.cs"/>
+    <Compile Include="$(Godview)/src/StepLog.cs"/><Compile Include="$(Godview)/src/NotHeard.cs"/><Compile Include="$(Godview)/src/HeardOnce.cs"/><Compile Include="$(Godview)/src/CloseName.cs"/><Compile Include="Program.cs"/>
     <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
     <Compile Include="$(IntermediateOutputPath)VoiceTrust.cs"/>
     <Compile Include="$(Godview)/src/AssistantAddress.cs"/>
@@ -61,6 +61,7 @@
           "bool IsEcho(string words)",
           "static bool StopWords(string text)",
           "static bool StopsSound(",
+          "static bool ShortRequest(string text)","internal static bool StraySpeech(","static bool SameSound(",
           "static bool KnownAction(string text)",
           "void DropDraft()",
           "string NoSpeech=>",

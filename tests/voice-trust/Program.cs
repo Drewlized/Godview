@@ -3,13 +3,18 @@ namespace DrewOrbit;
 // Answers GODVIEW's questions through the app's own turn-taking code. Fixed texts
 // stand in for the two recognizers. No window, microphone, model or input.
 partial class Popup{
-    internal sealed class Ears{internal string Language="en",WhisperModel="default";internal bool RecentOutput;internal Task<string> Whisper(float[] pcm,CancellationToken t)=>Task.FromResult("");}
+    internal sealed class Ears{internal string Language="en",WhisperModel="default";internal sealed class Output{internal long LastSound=long.MinValue/2;}internal readonly Output OutputReference=new();internal Task<string> FirstReading(float[] pcm,CancellationToken t)=>Task.FromResult("");internal bool RecentOutput;internal Task<string> Whisper(float[] pcm,CancellationToken t)=>Task.FromResult("");}
     internal sealed class Plans{internal void Reset(){}}
     readonly Ears voice=new();readonly Plans predictions=new();
     static readonly bool check=false;
     static long Now=>Clock.Now;
     CancellationTokenSource? session,live,holdOwner;
+    readonly SemaphoreSlim decodeLock=new(1,1);
+    sealed class Level{internal void Understood(float[] s){}internal void Save(){}}
+    sealed class Reader{internal Level? Level;}
+    Task<Reader>? recognizer=null;
     bool standby,decodeFailed;
+    const int MostReading=12;
     int mode,phrase,matching,speakerPending,speechEpoch,reviewCode;
     string heard="",echo="",earlyDone="",lastLive="",stopPrefix="",caption="",decoded="";
     long echoEnd,issuedAt,holdStarted;
@@ -78,7 +83,6 @@ partial class Popup{
     readonly IntPtr previous=0;readonly bool mini=true;long seenAt;object? numberBoard;
     readonly dynamic ThreadPane=null!,Question=null!,Answer=null!;
     internal enum Visibility{Visible,Collapsed}
-    static bool StraySpeech(string live,string decoded)=>false;
     static string? SelectionConflict(string live,string decoded)=>null;
     static bool SuppressRepeat(string a,string b,long c,string d,string e,bool f,bool g)=>false;
     static bool NumberRequest(string q)=>false;
@@ -89,7 +93,7 @@ partial class Popup{
     static void ObserveControls(IntPtr window){}
     static void Park(bool sleep)=>throw new NotSupportedException();
     static Task HearOverSpeech(string words,float[] pcm,CancellationToken t)=>throw new NotSupportedException();
-    static Task RecoverMissed(Task<string> decode,int id,CancellationToken t)=>throw new NotSupportedException();
+    static Task RecoverMissed(Task<string> decode,int id,CancellationToken t,float[]? samples=null,Desktop.Pointing? point=null)=>throw new NotSupportedException();
     static Task CheckWake(Task<string> decode,int id,CancellationToken t)=>throw new NotSupportedException();
 
     static int passed,failed;
@@ -118,7 +122,35 @@ partial class Popup{
     bool Card=>mode==4 && consent is {Task.IsCompleted:false};
     void Click(){reviewCode=0;consent!.TrySetResult();}
 
+    // Words that were on their way while a task ended or began.
+    static async Task WordsDuringAChange(){
+        foreach(var (words,begins,runs,stops) in new[]{
+            ("open notepad",false,true,false),("scroll down",true,true,false),("stop",true,false,true),("come on, stop",true,false,true),
+            ("don't open notepad",false,false,false),("don't open notepad",true,false,false),("yes",false,false,false),("yes, close it",true,false,false),
+            ("no",true,false,false),("the second one",false,false,false),("actually open notepad",false,false,false)}){
+            Hear(Room.Quiet);
+            var p=new Popup{live=new()};
+            if(!begins){p.session=new();p.mode=2;}
+            var stamp=p.StampDelivery();
+            if(begins){p.session=new();p.mode=2;}else p.EndTurn();
+            var task=p.session;var token=p.live!.Token;p.decoded=words;
+            p.DeliverWords(stamp,words,true,new float[16000],token);
+            await p.Settle(20);
+            bool kept=p.ran.Count>0 || p.pendingTurns.Count>0;
+            Is(kept==runs && (task==null || task.IsCancellationRequested==stops),$"late “{words}” begins={begins}: kept={kept}, stopped={task?.IsCancellationRequested}");
+        }
+        // After a stop, nothing older counts. A question is never answered by older words.
+        foreach(bool question in new[]{false,true}){
+            Hear(Room.Quiet);
+            var p=new Popup{live=new()};var stamp=p.StampDelivery();
+            if(question){p.session=new();p.mode=4;}else p.ResetTurns();
+            p.decoded="open notepad";
+            p.DeliverWords(stamp,"open notepad",true,new float[16000],p.live!.Token);await p.Settle(20);
+            Is(p.ran.Count==0 && p.pendingTurns.Count==0,"older words are dropped, question="+question);
+        }
+    }
     static async Task Main(){
+        await WordsDuringAChange();
         // The question asked before Wi-Fi goes off.
         foreach(var room in Enum.GetValues<Room>())foreach(bool trained in Both){
             string at=room+(trained?", trained voice":", no profile");bool blocked=room!=Room.Quiet && !trained;
@@ -289,7 +321,7 @@ static class SpeakerFilter{internal static bool Enabled,Same=true;internal const
 static class Clock{static long skip;internal static long Now=>Environment.TickCount64+Interlocked.Read(ref skip);internal static void Skip(long ms)=>Interlocked.Add(ref skip,ms);}
 static class TaskLanguage{internal static string Normalize(string q,string language)=>q;}
 static partial class Actions{internal static int? SpokenNumber(string q)=>null;}
-static class Apps{internal static object? AppRequest(string q)=>null;}
+static class Apps{internal static object? AppRequest(string q)=>null;internal static IReadOnlyCollection<string> SpokenNames()=>["Chrome","Notepad","Word","Spotify"];}
 interface IWindowsHardware{void OpenPage(string uri);string Sound();void Unmute();}
 sealed class WindowsHardware:IWindowsHardware{
     internal readonly List<string> Done=new();bool muted=true;
