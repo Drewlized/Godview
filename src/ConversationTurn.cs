@@ -104,7 +104,10 @@ public partial class Popup
             if(said!=null){conversation.Answered(said==true && !Failed(answer),now,target,after);_=FadeConversation();return;}
         }
         var step=ReadStep(q,follow,target,answer,waits?waiting:nothingOpen,now);
-        if(step!=null)foreach(var s in step)conversation.Add(s,target,after);
+        // After a long answer to a question, "make it bigger" is about that answer.
+        replyTold=step==null && !replyActed && answer.Length>=80 && !Failed(answer) && Regex.IsMatch(q,@"(?i)^\W*(?:(?:okay|ok|so|and|hey|now|well)\W+)*(?:what|why|how|who|when|where|which|is|are|does|do|did|explain|tell me|describe|summari[sz]e|read)\b");
+        // Opening an app is a step too, also when the word "Acting" was never shown.
+        if(step!=null){replyActed=true;foreach(var s in step)conversation.Add(s,target,after);}
         else if(understood?.Kind is "chat" or "see" || understood==null && (Intent.IsDiscussion(q) || Regex.IsMatch(answer,@"^(?:It’s|Today is) ")))return;
         else conversation.Lost(now);
         _=FadeConversation();

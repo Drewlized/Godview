@@ -108,7 +108,7 @@ public static partial class Desktop
     }
     // "Letter - Word" is Word. The page or document name itself stays out of the question.
     internal static string AppLabel(string process,string title)=>
-        process switch{"chrome"=>"Chrome","msedge"=>"Edge","firefox"=>"Firefox","brave"=>"Brave","winword"=>"Word","excel"=>"Excel","powerpnt"=>"PowerPoint","notepad"=>"Notepad",
+        process switch{"chrome"=>"Chrome","msedge"=>"Edge","firefox"=>"Firefox","brave"=>"Brave","winword"=>"Word","excel"=>"Excel","powerpnt"=>"PowerPoint","notepad"=>"Notepad","mspaint"=>"Paint","calculatorapp" or "calculator" or "win32calc"=>"Calculator",
             "wordpad"=>"WordPad","olk"=>"Outlook","microsoft.photos"=>"Photos","acrord32" or "acrobat"=>"Acrobat",
             // Store apps share one host program. Their own name ends the title.
             "applicationframehost"=>Regex.Split(title,@"\s[-–—]\s")[^1] is {Length:>0} name?Clean(name,40):"this app",
