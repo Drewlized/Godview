@@ -78,6 +78,7 @@ public partial class Popup{
     readonly Queue<(string words,Desktop.Pointing? point,long at,int id)> pendingTurns=new();
     const int TypedLifetimeMs=10*60*1000;
     void ClearQueuedSpeech(){
+        priorSpeech="";replacementExpected=false;
         // The last accepted follow-up may now be retried with fresh audio.
         if(pendingTurns.Count==0)return;
         pendingTurns.Clear();
@@ -196,6 +197,7 @@ public partial class Popup{
             return;
         }
         if(pendingTurns.Count>=MostQueued){
+            priorSpeech="";replacementExpected=false;
             Flow(id,"follow-up declined at capacity");
             NotHeard(HearReason.QueueFull,words);
             return;
