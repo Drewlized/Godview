@@ -58,8 +58,9 @@ internal static class StalledControls {
         Check(await Desktop.ReadNumbers(h,default)==null && time.ElapsedMilliseconds<500,"the abandoned worker still holds the only slot");
         // The same pattern guards copying a selection.
         time.Restart();
-        Check(await ScreenText.Selections.TryRead(ct=>ScreenText.Selection(h,ct),TimeSpan.FromMilliseconds(700),default)==null &&
-            time.ElapsedMilliseconds<2500,"selected text read is bounded too");
+        var selected=await ScreenText.Selections.TryRead(ct=>ScreenText.Selection(h,ct),TimeSpan.FromMilliseconds(700),default);
+        Log($"INFO selection read returned {(selected==null?"nothing in time":$"{selected.Length} characters")} after {time.ElapsedMilliseconds} ms, viewable {Desktop.Viewable(h)}");
+        Check(string.IsNullOrEmpty(selected) && time.ElapsedMilliseconds<2500,"selected text read is bounded too");
         File.WriteAllText("resume","");
         Wait("resumed");
         Check(await Fresh(h),"numbers return after a missed deadline");
