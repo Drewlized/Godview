@@ -9,7 +9,7 @@ $root=(Resolve-Path "$PSScriptRoot/../..").Path;$out=Join-Path $root 'artifacts/
 & "$root/tests/many-displays/Build.ps1" -Out "$out/many" | Out-Null
 dotnet publish "$root/tests/real-session/RealSession.csproj" -c Release -v q -o "$out/session" | Out-Null
 if($LASTEXITCODE){throw 'Build failed'}
-'== displays';& "$out/many/DrewOrbit.exe" --hidden;if($LASTEXITCODE){$bad++}
+'== displays';& "$out/many/Godview.exe" --hidden;if($LASTEXITCODE){$bad++}
 "== kept in the last $Minutes minutes";& "$out/session/RealSession.exe" --scan $Minutes;if($LASTEXITCODE){$bad++}
 if($bad){'NOT ALL GOOD, please send back everything above.'}else{'ALL GOOD'}
 exit $bad
