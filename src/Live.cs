@@ -373,22 +373,16 @@ public partial class Popup
             }
         }
     }
-    CancellationTokenSource? draftCancel;
-    Task<string>? draft;
-    string? draftHypothesis;
-    void DropDraft(){
-        var c=draftCancel;draftCancel=null;draft=null;draftHypothesis=null;
-        if(c!=null){c.Cancel();c.Dispose();}
-    }
+    SpeechDraft? draft;
+    void DropDraft()=>SpeechDraft.Take(ref draft)?.Dispose();
     void EarlyDecode(float[]? samples,CancellationToken token)
     {
         if(token.IsCancellationRequested)return;
         DropDraft();
         if(voice.Language!="en" || SpeakerFilter.Enabled || standby || mode==4 || samples==null || heard=="" || earlyDone!="" || (session!=null && mode!=2) || IsEcho(heard))return;
-        draftCancel=CancellationTokenSource.CreateLinkedTokenSource(token);
-        draftHypothesis=LivePlanner.Key(heard);
-        draft=Refine(samples,draftCancel.Token);
-        if(session==null)_=PreviewTranscript(draft,phrase,draftCancel.Token);
+        var source=CancellationTokenSource.CreateLinkedTokenSource(token);
+        draft=new SpeechDraft(LivePlanner.Key(heard),Refine(samples,source.Token),source);
+        if(session==null)_=PreviewTranscript(draft,phrase,source.Token);
     }
     async Task<string> Refine(float[] samples,CancellationToken token)
     {
@@ -554,7 +548,7 @@ public partial class Popup
     {
         if(token.IsCancellationRequested)return;
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; Flow(phrase+1,final?"endpoint samples="+samples.Length:"interim characters="+words.Length);
-        if(draft!=null && draftHypothesis!=null && draftHypothesis!=LivePlanner.Key(words)){
+        if(draft!=null && !draft.Matches(LivePlanner.Key(words))){
             DropDraft();
             Flow(phrase,"revised transcript discarded provisional decode");
         }
@@ -600,13 +594,12 @@ public partial class Popup
                 DropDraft();spokenPoint=null;heard="";
                 if(StrongHold){AbortUnresolved(possibleStop!,"overflow");return;} ReleaseStopHold();Caption("Voice queue full. Please repeat that request.");return;
             }
-            var prepared=draft;var source=draftCancel;
-            draft=null;draftCancel=null;
+            var prepared=SpeechDraft.Take(ref draft);
             var point=spokenPoint??Desktop.PointNow();spokenPoint=null;
             var held=StrongHold?possibleStop:null;
             speakerPending++;
             var currentTask=mode==2?session:null;
-            speakerTail=CheckSpeaker(speakerTail,words,samples,token,speechEpoch,prepared,source,point,++matching,verifySpeaker,currentTask,held,holdRevision);
+            speakerTail=CheckSpeaker(speakerTail,words,samples,token,speechEpoch,prepared,point,++matching,verifySpeaker,currentTask,held,holdRevision);
             if(currentTask!=null && currentTask==session && !standby && string.IsNullOrWhiteSpace(words) && samples.Length is >=4800 and <=64000)
                 checkingBlank=speakerTail;
             return;
@@ -625,7 +618,7 @@ public partial class Popup
     Task speakerTail=Task.CompletedTask;
     int speakerPending;
     async Task CheckSpeaker(Task prior,string words,float[] samples,CancellationToken token,int epoch,
-        Task<string>? prepared,CancellationTokenSource? source,Desktop.Pointing? point,int ticket,bool verifySpeaker,CancellationTokenSource? owner,TaskCompletionSource? held,long revision){
+        SpeechDraft? prepared,Desktop.Pointing? point,int ticket,bool verifySpeaker,CancellationTokenSource? owner,TaskCompletionSource? held,long revision){
         try{
             await prior; // A canceled follower must not report the queue drained ahead of its predecessor.
             if(!StillOwned(owner,epoch,token))return;
@@ -637,7 +630,7 @@ public partial class Popup
             if(held!=null){
                 if(revision!=holdRevision || possibleStop!=held || session!=owner || owner==null || owner.IsCancellationRequested)return;
                 if(IsEcho(words) || samples.Length<4800)return;
-                string result=await (prepared??Refine(samples,token)).WaitAsync(token);
+                string result=await (prepared?.Text??Refine(samples,token)).WaitAsync(token);
                 if(token.IsCancellationRequested || epoch!=speechEpoch || session!=owner ||
                    owner.IsCancellationRequested || possibleStop!=held || revision!=holdRevision)return;
                 if(Now-holdStarted>=StopDeadlineMs || string.IsNullOrWhiteSpace(result) || IsEcho(result))return;
@@ -655,22 +648,21 @@ public partial class Popup
             // Only accept a complete local stop/cancel, never infer a new action here.
             if(owner!=null && mode==2 && !standby && string.IsNullOrWhiteSpace(words)){
                 if(samples.Length is <4800 or >64000 || possibleStop!=null)return;
-                var recovered=await (prepared??Refine(samples,token)).WaitAsync(TimeSpan.FromSeconds(2),token);
+                var recovered=await (prepared?.Text??Refine(samples,token)).WaitAsync(TimeSpan.FromSeconds(2),token);
                 if(StillOwned(owner,epoch,token) && mode==2 && session==owner && possibleStop==null &&
                    !IsEcho(recovered) && LivePlanner.Key(recovered) is "stop" or "cancel")Cancel(this,new());
                 return;
             }
             if(!standby && mode==3 && session!=null && !IsEcho(words))EndTurn();
             Task completion=Task.CompletedTask;
-            var nextDraft=draft;var nextSource=draftCancel;var nextPoint=spokenPoint;
-            draft=prepared;draftCancel=source;source=null;spokenPoint=point;
+            var nextDraft=draft;var nextPoint=spokenPoint;
+            draft=SpeechDraft.Take(ref prepared);spokenPoint=point;
             try{
                 HandleWords(words,true,samples,token,t=>completion=t,owner);
             }finally{
-                DropDraft();
-                if(token.IsCancellationRequested || epoch!=speechEpoch){
-                    nextSource?.Cancel();nextSource?.Dispose();
-                }else{draft=nextDraft;draftCancel=nextSource;spokenPoint=nextPoint;}
+                bool sameSession=!token.IsCancellationRequested && epoch==speechEpoch;
+                SpeechDraft.Restore(ref draft,nextDraft,sameSession);
+                if(sameSession)spokenPoint=nextPoint;
             }
             await completion;
         }catch(OperationCanceledException)when(token.IsCancellationRequested){}
@@ -680,7 +672,7 @@ public partial class Popup
         }finally{
             if(held!=null && possibleStop==held && revision==holdRevision)AbortUnresolved(held,"unverified final");
             speakerPending--;
-            source?.Cancel();source?.Dispose();
+            prepared?.Dispose();
         }
     }
     void HandleWords(string words,bool final,float[] samples,CancellationToken token,Action<Task>? track=null,CancellationTokenSource? owner=null)
@@ -862,12 +854,10 @@ public partial class Popup
             string streaming=words,decoded="";
             if(samples.Length>=4800)
             {
-                var source=draftCancel;
-                var precomputed=draft;
-                draftCancel=null;draft=null;
+                var precomputed=SpeechDraft.Take(ref draft);
                 string refined;
-                try{refined=await ConfirmTranscript(precomputed,()=>Refine(samples,token),token);}
-                finally{source?.Dispose();}
+                try{refined=await ConfirmTranscript(precomputed?.Text,()=>Refine(samples,token),token);}
+                finally{precomputed?.Release();}
                 if(!StillOwned(owner,epoch,token))return;
                 decoded=refined;
                 if(string.IsNullOrWhiteSpace(refined) && owner==null){

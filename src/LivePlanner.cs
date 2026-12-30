@@ -150,9 +150,9 @@ public partial class Popup
         }
         return await Intent.Resolve(brain,text,recent,Live?Desktop.Name(window):"",token);
     }
-    async Task PreviewTranscript(Task<string> work,int id,CancellationToken token)
+    async Task PreviewTranscript(SpeechDraft work,int id,CancellationToken token)
     {
-        string refined=await work;
+        string refined=await work.Text;
         if(token.IsCancellationRequested || id!=phrase || !ReferenceEquals(work,draft) ||
            string.IsNullOrWhiteSpace(refined) || IsEcho(refined) || session!=null || earlyDone!="")return;
         if(Intent.IsDiscussion(heard) && !Intent.IsDiscussion(refined))return;

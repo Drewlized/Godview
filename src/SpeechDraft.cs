@@ -1,0 +1,32 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace DrewOrbit;
+
+// Dispatcher-owned. A queued final must carry the key that produced its decode.
+internal sealed class SpeechDraft(string key,Task<string> text,CancellationTokenSource source):IDisposable{
+    internal Task<string> Text=>text;
+    internal bool Matches(string revisedKey)=>key==revisedKey;
+
+    internal static SpeechDraft? Take(ref SpeechDraft? slot){
+        var current=slot;
+        slot=null;
+        return current;
+    }
+
+    internal static void Restore(ref SpeechDraft? slot,SpeechDraft? next,bool sameSession){
+        Take(ref slot)?.Dispose();
+        if(sameSession)slot=next;
+        else next?.Dispose();
+    }
+
+    // A consumed preview may have started a matching local intent forecast.
+    // Releasing its decoder must not revoke that forecast.
+    internal void Release()=>source.Dispose();
+
+    public void Dispose(){
+        try{source.Cancel();}
+        finally{source.Dispose();}
+    }
+}

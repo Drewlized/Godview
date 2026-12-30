@@ -692,7 +692,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 var priorIssued=issuedAt;
                 var priorLive=lastLive;
                 var priorQueue=pendingTurns.Count;
-                draft=delayedText.Task;
+                draft=new SpeechDraft("open paint",delayedText.Task,new CancellationTokenSource());
                 var finishing=FinalizeWords("open Paint",new float[4800],phrase,micLifetime.Token,null,speechEpoch);
                 Assert(!finishing.IsCompleted && draft==null,"Live finalizer is awaiting the pending decoder");
                 if(cancelToken){
@@ -709,7 +709,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 session=retiredTalk;State(2,"Acting");
                 var priorSpeech=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 speakerPending++;
-                var delayedStop=CheckSpeaker(priorSpeech.Task,"stop",[],default,speechEpoch,null,null,null,
+                var delayedStop=CheckSpeaker(priorSpeech.Task,"stop",[],default,speechEpoch,null,null,
                     matching,false,retiredTalk,null,holdRevision);
                 session=activeTalk;
                 priorSpeech.SetResult();
