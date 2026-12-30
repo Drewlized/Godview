@@ -715,7 +715,7 @@ public partial class Popup : Window
             var launchName=!isBrowserLaunch && paint==null && namedSite==null && !(pageRequest!=null && Desktop.Browser(target)) && !check && !conversationOnly && request!=1 && (cmd!=localCmd || !Intent.IsDiscussion(q))
                 ?await Task.Run(()=>Apps.AppRequest(localCmd),token).WaitAsync(TimeSpan.FromSeconds(3),token):null;
             token.ThrowIfCancellationRequested();
-            var builtin=localCmd switch{"open windows settings" or "open settings"=>"Settings","open file explorer" or "show file explorer"=>"File Explorer","open chrome" or "open google chrome"=>"Google Chrome",_=>null};
+            var builtin=localCmd switch{"open windows settings" or "open settings"=>"Settings","open file explorer" or "show file explorer"=>"File Explorer","open chrome" or "open google chrome"=>"Google Chrome",_=>cmd!=localCmd && launchName==null && namedSite==null?Intent.OnDisplay(localCmd):null};
             var orbitMark=conversationOnly||request==1?null:Desktop.ReadMark(q,anchor:point?.Cursor);
             if(orbitMark?.Shape.Length>0 && point!=null && Now-point.At>5000)throw new InvalidOperationException("That pointer location expired. Please point again.");
             bool shot=Desktop.WantsShot(cmd);
