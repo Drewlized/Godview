@@ -15,6 +15,11 @@ internal sealed class Streaming : IDisposable
     internal Action<float[]>? Observe;
     internal int Dropped;
     internal volatile MicHealth? Health;
+    /// <summary>The microphone is set so high that the tops of the sound are cut off. At most once in ten minutes.</summary>
+    internal Action? TooLoud;
+    internal AutoLevel? Level;
+    /// <summary>Says why a sound was dropped before it became a request, with any words read from it. Runs on the reading thread.</summary>
+    internal Action<HearReason,string>? Lost;
     internal int CaptureRate {get;private set;}
     internal static Func<bool>? PartialVoice;
     readonly OnlineRecognizer decoder;
@@ -86,7 +91,7 @@ internal sealed class Streaming : IDisposable
         }
         public Feed(Streaming engine,Action<string,bool,float[]> callback, Action<float[]?>? pause=null)
         {
-            completion=engine.Completion;this.pause=pause;
+            completion=engine.Completion;owner=engine;this.pause=pause;
             decoder=engine.decoder;stream=decoder.CreateStream();update=callback;
         }
                 readonly Voice.Endpoint gate=new();
@@ -95,6 +100,7 @@ internal sealed class Streaming : IDisposable
         internal int Suppressed;
         // Tells the step log about sound that never became a sentence.
         internal static Action<string>? Ignored;
+        readonly Streaming owner; // Who listens for the reasons can change while it runs.
         bool Speech(bool final){
             if(speech)return true;
             if(recorded.Count<2048 || (!final && recorded.Count-checkedAt<2560))return false;
@@ -117,25 +123,38 @@ internal sealed class Streaming : IDisposable
                 }
                 if(decoder.IsEndpoint(stream) && endpoint<0)endpoint=recorded.Count;
             }
+            // Nothing was read live, but somebody spoke. Let the careful reader have it after a normal pause.
+            if(endpoint<0 && pendingText=="" && voiced>=3072 && quiet>=12800 && recorded.Count>=8000)endpoint=recorded.Count;
             if(endpoint<0)return;
-            int gap=Gap(last);
+            // The live reader also calls an end after a stretch without words. One that comes just before or inside
+            // a short word must not close it early: without live words, wait as long as the careful reader needs.
+            bool unread=pendingText=="" && voiced>=1536;
+            int gap=unread?8000:Gap(last);
             if(probability is {IsCompletedSuccessfully:true} && probability.Result<.5f &&
                last.Split(' ').Length>1 && !Regex.IsMatch(last,@"(?i)^(stop|cancel|quiet|wait|hold on)\b"))
                 gap=Math.Max(gap,probability.Result<.25f ? 19200 : 14560);
             bool silent=quiet>=gap;
-            bool noiseTimeout=recorded.Count-endpoint>=16000;
+            bool noiseTimeout=recorded.Count-endpoint>=(unread?32000:16000);
             if(!silent && !noiseTimeout && recorded.Count<24*16000)return;
             if(!Speech(true)){
                 Suppressed++;pause?.Invoke(null);
                 if(voiced>=3072)Ignored?.Invoke($"feed not speech voiced={voiced/16}ms "+StepLog.Level(recorded.ToArray()));
+                // Words that only one reader found in a sound that isn't speech. Single ones are common in noise.
+                if(pendingText.Contains(' '))owner.Lost?.Invoke(HearReason.NotSpeech,pendingText);
             }
             else if(pendingText!="")update(pendingText,true,recorded.ToArray());
             else if(voiced>=3072 && recorded.Count>=8000 && quiet>=Missed){
                 // A missed short utterance gets a second chance via offline ASR.
                 update("",true,recorded.ToArray());
             }
-            else Ignored?.Invoke($"feed too short voiced={voiced/16}ms quiet={quiet/16}ms length={recorded.Count/16}ms "+StepLog.Level(recorded.ToArray()));
-            speech=false;checkedAt=0;pendingText="";probability=null;decoder.Reset(stream);last="";recorded.Clear();pending=false;quiet=0;endpoint=-1;voiced=0;
+            else{
+                if(voiced>=1536)owner.Lost?.Invoke(HearReason.TooShort,"");
+                Ignored?.Invoke($"feed too short voiced={voiced/16}ms quiet={quiet/16}ms length={recorded.Count/16}ms "+StepLog.Level(recorded.ToArray()));
+            }
+            // Nobody spoke yet, but a soft first sound may already be in here. Keep the last 0.3 s for the next sentence.
+            int keep=voiced==0 || !speech && pendingText=="" && quiet==0?Math.Min(4800,recorded.Count):0;
+            recorded.RemoveRange(0,recorded.Count-keep);
+            speech=false;checkedAt=0;pendingText="";probability=null;decoder.Reset(stream);last="";pending=false;quiet=0;endpoint=-1;voiced=0;
 
         }
         public void Dispose(){stream.Dispose();gate.Dispose();}
@@ -180,6 +199,7 @@ internal sealed class Streaming : IDisposable
             // A missing packet invalidates this utterance; never concatenate audio across a gap.
             var queue=Channel.CreateBounded<(float[] pcm,long at)>(new BoundedChannelOptions(Waiting){SingleReader=true,FullMode=BoundedChannelFullMode.Wait});
             var clean=new MicrophoneFilter(voice.OutputReference);
+            var loudness=engine?.Level is {} known && known.Device==deviceName?known:AutoLevel.For(deviceName);
             var stopped=new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
             var callbacks=new object();
             bool retired=false,started=false;
@@ -212,6 +232,7 @@ internal sealed class Streaming : IDisposable
                             throw new IOException("Invalid microphone packet.");
                         if(count==0)return;
                         Interlocked.Exchange(ref lastPacket,Environment.TickCount64);
+                        if(health.TooLoud(e.Buffer.AsSpan(0,count),Environment.TickCount64))Volatile.Read(ref engine)?.TooLoud?.Invoke();
                         float gain=Math.Clamp(voice.Gain,.25f,4f);
                         float[] block=converter?.Convert(e.Buffer.AsSpan(0,count),gain)??new float[count/2];
                         if(converter==null)
@@ -264,13 +285,14 @@ internal sealed class Streaming : IDisposable
                     RequireCurrent();
                     pause(samples);
                 });
-                reader.Health=health;reader.CaptureRate=mic.WaveFormat.SampleRate;
+                reader.Level=loudness;reader.Health=health;reader.CaptureRate=mic.WaveFormat.SampleRate;
                 ready?.Invoke();
                 await foreach(var chunk in queue.Reader.ReadAllAsync(ct).ConfigureAwait(false))
                 {
                     RequireCurrent();
                     long now=Environment.TickCount64;
                     if(now>=nextCheck){CheckDevice();nextCheck=now+250;}
+                    loudness.Apply(chunk.pcm,chunk.at!=0);
                     var rms=clean.Process(chunk.pcm,chunk.at);
                     meter(Math.Clamp(MathF.Sqrt(MathF.Max(0,rms-.001f)*4.5f),0,1));
                     RequireCurrent();

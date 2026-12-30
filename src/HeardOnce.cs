@@ -1,0 +1,71 @@
+using System;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+namespace DrewOrbit;
+
+// What happens to words that only one of the two speech readers caught, and to words that
+// resemble GODVIEW's own voice. Nothing here ends without either the request or a reason.
+public partial class Popup
+{
+    /// <summary>Sounds that a reader turns into words when nobody asked anything.</summary>
+    internal static bool SmallTalk(string text)=>Regex.IsMatch(HeardWords(text),
+        @"^(?:(?:uh|um|erm|hmm|mm|mhm|ah|oh|huh|ha|hey|the|a|and|i|you|to|it|so|with|of|like|okay|ok|yeah|yes|yep|no|nope|right|well|bye|hi|hello|wow|thank you|thanks|alright|all right)(?: |$))*$");
+    static string HeardWords(string text)=>Regex.Replace(text.ToLowerInvariant().Replace("'","").Replace("’",""),@"[^\p{L}\p{N}]+"," ").Trim();
+
+    void SubmitOnce(string text,Desktop.Pointing? point,int id){
+        if(TakenBack(text,"","",id) || AnswerHeard(text,id))return;
+        if(HeardRequest.Refuses(text)){HoldNegatedSpeech(text,true);Flow(id,"negative instruction held");Caption("No action taken.");return;}
+        if(NeedsCompleteSpeech(text)){
+            if(HeardRequest.Negative(text)){HoldNegatedSpeech(text,true);Flow(id,"negative instruction held");Caption("No action taken.");return;}
+            AskHeard(text,point,id);return; // Closing and deleting need two readings or a yes.
+        }
+        SubmitSpeech(AppKnowledge.SpeechName(text),point,id);
+    }
+    async Task<string> FirstReading(float[] samples,CancellationToken token){
+        try{
+            await decodeLock.WaitAsync(token);
+            try{return await voice.FirstReading(samples,token);}finally{decodeLock.Release();}
+        }catch(Exception)when(token.IsCancellationRequested){return "";}
+        catch(Exception e){Flow(phrase,"first reading "+e.GetType().Name);return "";}
+    }
+    /// <summary>The small Whisper reader hears the same words. It shares nothing with the other two, so its mistakes differ.</summary>
+    async Task<bool> Witness(float[] samples,string words,CancellationToken token){
+        if(voice.Language!="en" || samples.Length>96000)return false;
+        using var limit=CancellationTokenSource.CreateLinkedTokenSource(token);limit.CancelAfter(1500);
+        try{
+            bool same=HeardRequest.Same(words,await voice.Whisper(samples,limit.Token).WaitAsync(limit.Token));
+            Flow(phrase,same?"third reader agrees":"third reader differs");return same;
+        }catch(OperationCanceledException){return false;}
+        catch(Exception e){Flow(phrase,"third reader "+e.GetType().Name);return false;}
+    }
+    /// <summary>How many samples are clearly louder than the quiet parts of the same sound.</summary>
+    internal static int Voiced(float[] samples){
+        int loud=0;double least=double.MaxValue;
+        var levels=new double[samples.Length/512];
+        for(int i=0;i<levels.Length;i++){double s=0;for(int j=i*512;j<(i+1)*512;j++)s+=samples[j]*samples[j];levels[i]=Math.Sqrt(s/512);least=Math.Min(least,Math.Max(levels[i],.0003));}
+        foreach(double l in levels)if(l>Math.Max(.0015,least*3))loud+=512;
+        return loud;
+    }
+    // Words that GODVIEW just said are its own echo only if the sound began while it was still speaking.
+    // Somebody who answers "Chrome or Edge?" with "Chrome" starts after it.
+    bool IsMine(string words,float[]? samples)=>IsEcho(words) && !StartedAfterSpeech(samples);
+    bool StartedAfterSpeech(float[]? samples){
+        if(samples==null || samples.Length<4800 || mode==3 || voice.RecentOutput)return false;
+        long end=voice.OutputReference.LastSound;
+        int first=0;double least=double.MaxValue;
+        for(int i=0;i+512<=samples.Length;i+=512){double s=0;for(int j=i;j<i+512;j++)s+=samples[j]*samples[j];least=Math.Min(least,Math.Max(Math.Sqrt(s/512),.0003));}
+        for(int i=0;i+512<=samples.Length;i+=512){double s=0;for(int j=i;j<i+512;j++)s+=samples[j]*samples[j];if(Math.Sqrt(s/512)>Math.Max(.0015,least*3)){first=i;break;}}
+        // The last sound also has to leave the speakers and the room.
+        return Now-(samples.Length-first)/16>end+450;
+    }
+    // Hearing itself while it talks is normal and needs no message.
+    void EchoNote(string words,int id){
+        if(mode==3 || voice.RecentOutput || session!=null || !words.Trim().Contains(' '))return;
+        NotHeard(HearReason.SoundedLikeMe,words);
+    }
+    void LearnLevel(float[] samples){
+        if(voice.RecentOutput || recognizer is not {IsCompletedSuccessfully:true} loaded || loaded.Result.Level is not {} level)return;
+        level.Understood(samples);_=Task.Run(level.Save);
+    }
+}
