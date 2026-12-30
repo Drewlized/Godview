@@ -12,6 +12,7 @@ internal sealed class Plans{internal void Reset(){}}
     static long Now=>Clock.Now;
     CancellationTokenSource? session,live,holdOwner;
     bool standby,decodeFailed;
+    static class readerPart{internal const bool Resting=false;}
     // The second check has its own test.
     readonly bool secondLook=false;bool AnswersSecondLook(string words,float[] samples,CancellationToken t)=>false;
     int mode,phrase,matching,speakerPending,speechEpoch,reviewCode;
