@@ -801,7 +801,7 @@ public partial class Popup : Window
                 else{
                     State(2,"Checking previous page");
                     Desktop.PageStep? restored=null;
-                    answer=await Uncovered(target,token,()=>Desktop.FollowResult(target,"back",token,TraceStep,recovery:priorPage,record:s=>restored=s));
+                    answer=await Uncovered(target,token,()=>Desktop.FollowResult(target,"back",token,TraceStep,recovery:priorPage,record:s=>restored=s,plainBack:!Desktop.RecoveryRequest(q)));
                     if(!token.IsCancellationRequested && session==current)restoredLinks=restored;
                 }
             }
@@ -848,7 +848,7 @@ public partial class Popup : Window
                 TraceStep("browser selected "+Desktop.DisplayLabel(target));State(2,"Acting");Thread(q,"Checking the browser target…");
                 Desktop.PageStep? verified=null;
                 var back=dest=="back"?priorPage:null;
-                answer=await Uncovered(target,token,()=>Desktop.FollowResult(target,dest,token,TraceStep,recovery:back,record:step=>verified=step));
+                answer=await Uncovered(target,token,()=>Desktop.FollowResult(target,dest,token,TraceStep,recovery:back,record:step=>verified=step,plainBack:!Desktop.RecoveryRequest(q)));
                 if(!token.IsCancellationRequested && session==current){
                     if(back!=null)restoredLinks=verified;else recentPage=verified;
                 }

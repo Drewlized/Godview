@@ -30,7 +30,7 @@ public static partial class Desktop {
         }
         RequireFocus(h);log?.Invoke("focus verified");
     }
-    internal static string FollowResult(IntPtr h,string goal,CancellationToken ct,Action<string>? log=null,bool fixture=false,PageStep? recovery=null,Action<PageStep>? record=null){
+    internal static string FollowResult(IntPtr h,string goal,CancellationToken ct,Action<string>? log=null,bool fixture=false,PageStep? recovery=null,Action<PageStep>? record=null,bool plainBack=false){
         ct.ThrowIfCancellationRequested();
         var initial=WebPage(h);string original=Val(initial);
         if(!fixture)BrowserFocus(h,ct,log);
@@ -38,6 +38,8 @@ public static partial class Desktop {
         var currentUrl=new Uri(original);
         var tabKey=fixture || (record==null && recovery==null)?"":CurrentTabKey(h,initial);
         bool StillCurrent()=>recovery==null || goal=="back" && !fixture && recovery.Matches(h,Check(h),CurrentTabKey(h,WebPage(h)),Val(WebPage(h)),Environment.TickCount64);
+        // "Go back" still means the browser's Back after the saved step expires. "Undo that" does not.
+        if(plainBack && !StillCurrent())recovery=null;
         if(!StillCurrent())throw Error("The page or tab changed. I left it alone.");
         var page=initial;
         AutomationElement? target=null;
