@@ -1061,6 +1061,8 @@ public partial class Popup : Window
                 {
                     bool auto=Navigate.IsChecked==true && (local.Button is "Copy" or "Insert" or "Minimize" or "Maximize" or "Restore" || local.Button=="Show running app" || local.Button=="Search" && !Sensitive(q) || local.Button=="Open site" || local.Button=="Open" && !local.Text.Contains("G-Helper"));
                     if(!auto)await Review(q,local.Text,local.Button??"Confirm",token);
+                    else if(local.Button=="Insert" && await Task.Run(()=>Desktop.TextSelected(target),token))
+                        await Object(q,new(SecondCheck.Look.Ask,"Replace the selected text?","Replace","selection"),true,token,traceId);
                     token.ThrowIfCancellationRequested();
                     local.Confirm();
                     answer=auto?(local.Button=="Copy"?"Copied.":local.Button=="Insert"?"Inserted.":local.Button=="Show running app"?"Showing G-Helper.":local.Button=="Search"?"Searching Google.":local.Text.TrimEnd('?').Replace("Open ","Opening ")+"."):"Done.";read=!auto;

@@ -15,6 +15,7 @@ namespace DrewOrbit
     static class Apps { internal static bool NeedsReview(string s) => s == "G-Helper"; internal static bool NamedLaunch(string s, string q) => false; }
     static class Actions { internal static string CommandText(string s) => Regex.Replace(s.Trim(), "[.!?]+$", ""); internal static int? SpokenNumber(string s) => null; }
     static class WindowsSettings { internal static string Words(string s) => Regex.Replace(s.ToLowerInvariant(), "[^a-z0-9]+", " ").Trim(); internal static string RequestWords(string s) => Words(s); }
+    static class PhraseGuard { internal static bool Lasting(string s) => s.StartsWith("exit"); }
     static class SpeakerFilter { internal static bool Enabled = false; }
     public static partial class Desktop
     {
@@ -41,6 +42,9 @@ namespace DrewOrbit
         TaskCompletionSource? consent; CancellationTokenSource session = new();
         bool TrustsVoice(float[] a, bool matched) => matched || Trusted;
         static bool Sensitive(string s) => false; static void ClearTarget() { }
+        internal int questionsDropped; void DropWindowsQuestion() => questionsDropped++;
+        string priorSpeech = ""; readonly Queue<(string words, int id)> pendingTurns = new();
+        void ResetTurns() { pendingTurns.Clear(); priorSpeech = ""; DropWindowsQuestion(); }
         void DropDraft() { } void Flow(int id, string s) { } void Caption(string s) => caption = s; void Thread(string q, string t) => shown = t;
         void State(int m, string s = "") => mode = m;
         bool StillOwned(object? o, int epoch, CancellationToken t) => owned;
@@ -83,6 +87,18 @@ namespace DrewOrbit
             refused = false; try { await p.Review("a", "b", "Allow step", default); } catch (InvalidOperationException) { refused = true; }
             r.Add((refused, "The fixed rules still refuse after an approved question"));
 
+            p = new(); t = Route(p, "tell me about France", "app", "Notepad");
+            r.Add((p.questionsDropped == 1, "An older open question ends, so “yes” can only mean this one")); p.EndTurn();
+
+            // "Don't close it" while the close runs, waits behind another task, or is only asked about.
+            foreach (var (running, waiting, said, stops) in new[] { ("close this tab", "", "don't close it", true), ("close this tab", "", "no, don't close this tab", true), ("open paint", "delete the note", "don't delete the note", true),
+                ("exit this window", "", "don't close it", true), ("summarize my tabs", "", "never close this window", false), ("", "", "don't close it", false) })
+            {
+                p = new() { priorSpeech = running, mode = running == "" ? 0 : 2 }; var task = p.session; if (running == "") p.session = null!;
+                if (waiting != "") p.pendingTurns.Enqueue((waiting, 1));
+                bool stopped = p.StopRefused(said);
+                r.Add((stopped == stops && task.IsCancellationRequested == stops && p.pendingTurns.Count == 0 && p.questionsDropped > 0, $"“{said}” {(stops ? "stops" : "does not stop")} “{running}{(waiting == "" ? "" : ", then " + waiting)}”"));
+            }
             Desktop.Control = new("Button", "Settings"); Desktop.Process = "discord";
             p = new(); var pressed = new List<string>(); var s = Step(p, "click settings in discord", pressed);
             r.Add((await Ended(s) && s.Result == (null, false) && pressed.Single() == "Settings", "The named button in the named app goes on"));
