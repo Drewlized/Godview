@@ -277,6 +277,10 @@ internal sealed class Streaming : IDisposable
             var order=new PacketOrder(mic.NumberOfBuffers);
             var clean=new MicrophoneFilter(voice.OutputReference);
             var loudness=engine?.Level is {} known && known.Device==deviceName?known:AutoLevel.For(deviceName);
+            // Everything this PC plays is known here, so it can be taken out of the microphone.
+            bool removes=voice.RemovePcSound;
+            var room=removes?new RoomSound():null;using var speakers=room==null?null:new Loudspeakers(room);
+            var echo=room==null?null:new EchoGuard(voice.OutputReference,room,()=>speakers!.Working,()=>speakers!.Turns);
             var stopped=new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
             var callbacks=new object();
             bool retired=false,started=false;
@@ -328,7 +332,7 @@ internal sealed class Streaming : IDisposable
                     throw new IOException("Microphone audio was interrupted.");
                 var current=Volatile.Read(ref engine);
                 current?.Observe?.Invoke(block);
-                queue.Add(block,voice.OutputReference.Position);
+                queue.Add(block,voice.OutputReference.Position,removes?RoomSound.Moment:0);
             }
             mic.RecordingStopped+=(_,e)=>{
                 lock(callbacks)
@@ -353,8 +357,10 @@ internal sealed class Streaming : IDisposable
                 CheckDevice();
                 var reader=await load.WaitAsync(ct).ConfigureAwait(false);
                 Volatile.Write(ref engine,reader);
+                using var ear=echo==null?null:new StopEar(reader.decoder);var once=new StopEar.Once();
                 using var feed=new Feed(reader,(words,final,samples)=>{
                     RequireCurrent();
+                    if(ear!=null && !once.Main(words,final,Environment.TickCount64))return;
                     if(final)CheckDevice();
                     callback(words,final,samples);
                 },pause==null?null:samples=>{
@@ -378,13 +384,18 @@ internal sealed class Streaming : IDisposable
                     if(!behind && waiting>3000){behind=true;reader.Lag?.Invoke(waiting,0);}
                     else if(behind && waiting<1000){behind=false;reader.Lag?.Invoke(waiting,0);}
                     if(now>=nextCheck){CheckDevice();nextCheck=now+250;}
-                    loudness.Apply(pcm,at!=0);
-                    var rms=clean.Process(pcm,at);
+                    // Before anything looks at the loudness. Without it, the filter removes echo by itself.
+                    bool removed=echo?.Process(pcm,new(at,queue.Time))==true;
+                    loudness.Apply(pcm,at!=0 || echo?.Playing==true);
+                    var rms=clean.Process(pcm,removed?0:at);
                     meter(Math.Clamp(MathF.Sqrt(MathF.Max(0,rms-.001f)*4.5f),0,1));
                     RequireCurrent();
                     Late=queue.Waiting*SpeechBacklog.PacketMs;
                     feed.Behind=queue.Behind;
                     feed.Push(pcm);
+                    // A second listener knows only "stop", from sound in which nothing was turned down.
+                    if(ear!=null && !queue.Behind && ear.Push(echo!.Open,echo.Played,echo.Playing) is {} stop && once.Ear(Environment.TickCount64))
+                        callback(stop.Words,true,stop.Sound);
                 },ct).ConfigureAwait(false);
                 RequireCurrent();
                 throw new IOException("Microphone disconnected. Check Audio devices.");
