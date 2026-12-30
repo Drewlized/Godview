@@ -17,7 +17,8 @@ internal sealed class ReplyStage:IDisposable{
     internal static readonly Seen Nothing=new(false,"",null,null);
     volatile Seen state=Nothing;
     internal Seen State=>state;
-    void Tell(){
+    // After every change, also one asked for from outside.
+    internal void Tell(){
         var now=stage==Stage.Off?Nothing:new Seen(true,next?.Text??text,Corner,paint==null?null:Body);
         if(now!=state)state=now;
     }
