@@ -1104,7 +1104,8 @@ public sealed class Voice : IDisposable
 // Generated text and not-yet-played samples are intentionally excluded.
 internal sealed class PlaybackReference
 {
-    readonly float[] ring=new float[32768];
+    // Longer than SpeechBacklog, so sound that waits can still be compared with what was played.
+    readonly float[] ring=new float[1<<20];
     readonly object gate=new();
     long written, lastSound=long.MinValue/2;
     internal bool Recent=>Environment.TickCount64-Interlocked.Read(ref lastSound)<550;
