@@ -326,6 +326,7 @@ public partial class Popup : Window
         SyncEdges();
         SmallOrb.Acting=Orb.Acting=next==2 && label=="Acting";
         Orb.Input=SmallOrb.Input=0;
+        Orb.Parked=SmallOrb.Parked=standby;
         Stop.Visibility=VisibleIf(mode is 1 or 2 or 3 || Live);
         if(mode==0)UpdateIdle();else Status.Text=label??"Working";
         Dot.Fill=Brush(mode==1?"#66FFCF":mode==3?"#AB95FF":"#FFBC73");

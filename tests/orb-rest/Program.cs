@@ -1,0 +1,77 @@
+using DrewOrbit;
+
+static void Check(bool ok,string name){
+    if(!ok)throw new Exception(name);
+    Console.WriteLine("PASS "+name);
+}
+
+Check(OrbRest.Moving(1,false,false,false) && OrbRest.Moving(2,false,false,false) && OrbRest.Moving(3,false,false,false),"moves while listening, working and speaking");
+Check(!OrbRest.Moving(0,false,false,false) && !OrbRest.Moving(4,false,false,false),"rests when idle and while a review waits");
+Check(!OrbRest.Moving(1,false,false,true),"rests in standby");
+Check(OrbRest.Moving(0,true,false,false) && OrbRest.Moving(1,true,false,true),"moves while dragged");
+Check(OrbRest.Moving(0,false,true,false),"a design preview keeps moving");
+
+foreach(int hz in new[]{24,60,144}){
+    var rest=new OrbRest();
+    float dt=1f/hz,before=rest.Drive,step=0;
+    int frames=0;
+    while(!rest.Advance(dt,false,[0,0])){
+        step=Math.Max(step,before-rest.Drive);
+        Check2(rest.Drive<=before,"slowing never speeds up");
+        before=rest.Drive;
+        if(++frames>hz*5)throw new Exception("never rests");
+    }
+    double seconds=frames/(double)hz;
+    Check(seconds is >1.5 and <3 && step<.1f && before<.011f,$"{hz} Hz coasts to a stop in {seconds:F1} s without a jump");
+    Check(rest.Drive==0,$"{hz} Hz stops completely");
+    rest.Advance(dt,true,[0]);
+    float first=rest.Drive;
+    for(int i=0;i<hz;i++)Check2(!rest.Advance(dt,true,[0]),"never rests while moving");
+    Check(first is >0 and <.3f && rest.Drive>.99f,$"{hz} Hz starts smoothly");
+}
+var glowing=new OrbRest();
+for(int i=0;i<600;i++)Check2(!glowing.Advance(1/60f,false,[0,.2f]),"waits for a fading part");
+Check(glowing.Advance(1/60f,false,[0,.001f]),"rests only when every part has faded");
+Check(!new OrbRest().Advance(10,false,[float.NaN]),"an invalid value never counts as settled");
+
+// The gate, on a pretend window thread.
+var queue=new Queue<Action>();
+int joined=0,left=0;
+var gate=new RenderGate(queue.Enqueue,()=>joined++,()=>left++);
+void Pump(){while(queue.TryDequeue(out var next))next();}
+gate.Wake();Pump();
+Check(!gate.Running && joined==0,"a hidden orb stays off");
+gate.Show(true);
+Check(gate.Running && joined==1,"showing starts drawing");
+gate.Show(true);gate.Wake();
+Check(joined==1 && queue.Count==0,"never subscribes twice, and a running orb posts nothing");
+gate.Begin();gate.Rest();
+Check(!gate.Running && left==1,"rests when nothing changed");
+gate.Wake();gate.Wake();gate.Wake();
+Check(queue.Count==1,"many changes post once");
+Pump();
+Check(gate.Running && joined==2,"a change wakes it");
+gate.Begin();gate.Wake();gate.Rest();
+Check(gate.Running && joined==3 && left==2,"a change during the last picture draws again");
+gate.Begin();gate.Rest();gate.Wake();gate.Show(false);Pump();
+Check(!gate.Running && joined==left,"a change posted before hiding does not draw while hidden");
+gate.Show(true);gate.Begin();gate.Rest();gate.Wake();Pump();
+Check(gate.Running,"works again after being shown");
+gate.Fail();gate.Wake();Pump();gate.Show(false);gate.Show(true);
+Check(!gate.Running && joined==left,"a failed renderer stays off");
+
+// Sound levels come from another thread. The last one must always be drawn.
+for(int round=0;round<3000;round++){
+    var posts=new System.Collections.Concurrent.ConcurrentQueue<Action>();
+    var shared=new RenderGate(posts.Enqueue,()=>{},()=>{});
+    int value=0,drawn=0;
+    shared.Show(true);
+    var writer=Task.Run(()=>{Volatile.Write(ref value,1);shared.Wake();});
+    void Draw(){if(!shared.Running)return;shared.Begin();drawn=Volatile.Read(ref value);shared.Rest();}
+    while(!writer.IsCompleted){Draw();while(posts.TryDequeue(out var next))next();}
+    for(int i=0;i<4;i++){while(posts.TryDequeue(out var next))next();Draw();}
+    if(drawn!=1 || shared.Running)throw new Exception("lost change in round "+round);
+}
+Console.WriteLine("PASS no change from another thread is lost in 3000 rounds");
+
+static void Check2(bool ok,string name){if(!ok)throw new Exception(name);}
