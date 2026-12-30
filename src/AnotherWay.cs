@@ -52,7 +52,7 @@ internal static class Ways{
     internal static string Plain(string name)=>W(Regex.Replace(Regex.Replace(name.Split('\t')[0].Replace("&",""),@"\((?:[A-Z]|\d+|(?:Ctrl|Alt|Shift|F\d)[^()]*)\)\s*$",""),@"(?:\s|^)(?:Ctrl|Alt|Shift)\+\S+$",""));
     static readonly string[][] same=[["settings","preferences","options"],["find","search"],["photos","pictures","images"],["sign in","log in","login"],["trash","bin","recycle bin"],
         ["bookmarks","favorites","favourites"],["full screen","fullscreen","enter full screen"],["dark mode","dark theme"],["about","about this app"],["home","home page","start page"],
-        ["more","more options","more actions","see more"],["next","next page"],["previous","back","previous page"],["contacts","people"],["movies","films"],["tv shows","series"],["zoom in","enlarge"],["zoom out","reduce"]];
+        ["more","more options","more actions","see more"],["next","next page"],["previous","previous page"],["contacts","people"],["movies","films"],["tv shows","series"],["zoom in","enlarge"],["zoom out","reduce"]];
     internal static bool OtherWord(string a,string b)=>a!=b && same.Any(g=>g.Contains(a) && g.Contains(b));
     internal static string Called(string kind)=>kind switch{"Hyperlink"=>"a link","TabItem"=>"a tab","MenuItem"=>"in a menu","ListItem" or "TreeItem"=>"in a list","CheckBox"=>"a check box","RadioButton"=>"a choice",_=>"a button"};
     static readonly string[] pressable=["Button","SplitButton","MenuItem","TabItem","Hyperlink","ListItem","TreeItem","RadioButton","CheckBox"];
@@ -74,7 +74,7 @@ internal static class Ways{
         ("history",new(@"recent|closed|visited")),
         ("library",new(@"playlist|album|song|artist|download|saved|liked|photo|recent"))
     ];
-    static readonly Regex openers=new(@"^(?:more|more .*|see more|show more|menu|main menu|app menu|open menu|navigation|open navigation|navigation menu|show menu|overflow|other|others|all apps|tools and settings|settings and more|customize and control .*|toolbar options|show hidden .*)$");
+    static readonly Regex openers=new(@"^(?:more|more (?:options|actions|tools|commands|settings|items|menu)|see more|show more|menu|main menu|app menu|open menu|navigation|open navigation|navigation menu|show menu|overflow|all apps|tools and settings|settings and more|customize and control .*|toolbar options|show hidden (?:icons|items|controls|buttons))$");
     internal static bool Opener(string name)=>openers.IsMatch(W(name)) || name.Trim() is "…" or "..." or "⋯" or "⋮" or "☰" or "»" or ">>" or "≡";
     // 0 is the first place to look. 3: nothing points to it.
     static int Rank(WayControl c,string what){
@@ -84,12 +84,12 @@ internal static class Ways{
         return 2;
     }
 
-    // Only shortcuts that mean the same in all of these programs, and only move, look or open.
+    // Only shortcuts that mean the same in all of these programs, and only move, look or open. In a browser
+    // only names that can't mean something of the page.
     static readonly (string What,string Key,string Where)[] shortcuts=[
-        ("find","Ctrl+F",""),("find on page","Ctrl+F","browser"),("zoom in","Ctrl+Plus","browser notepad code"),("zoom out","Ctrl+Minus","browser notepad code"),
-        ("reset zoom","Ctrl+0","browser"),("full screen","F11","browser explorer"),("refresh","F5","browser explorer"),("reload","F5","browser"),("new tab","Ctrl+T","browser explorer"),
-        ("address bar","Ctrl+L","browser explorer"),("bookmarks bar","Ctrl+Shift+B","browser"),("bold","Ctrl+B","winword wordpad outlook onenote"),("italic","Ctrl+I","winword wordpad outlook onenote"),("underline","Ctrl+U","winword wordpad outlook onenote"),
-        ("history","Ctrl+H","browser"),("downloads","Ctrl+J","browser")];
+        ("find","Ctrl+F","app"),("find on page","Ctrl+F","browser"),("zoom in","Ctrl+Plus","notepad code"),("zoom out","Ctrl+Minus","notepad code"),
+        ("full screen","F11","explorer"),("refresh","F5","explorer"),("new tab","Ctrl+T","browser explorer"),
+        ("address bar","Ctrl+L","browser explorer"),("bookmarks bar","Ctrl+Shift+B","browser"),("bold","Ctrl+B","winword wordpad outlook onenote"),("italic","Ctrl+I","winword wordpad outlook onenote"),("underline","Ctrl+U","winword wordpad outlook onenote")];
     static string Shortcut(WayView v,KnownStep s,IEnumerable<WayControl> mine){
         if(s.Do!=KnownDo.Press)return "";
         // The app's own word for it comes first.
@@ -97,10 +97,23 @@ internal static class Ways{
         if(own.Length>0)return own;
         foreach(string n in s.Name!.Select(Plain))
             foreach(var (what,key,where) in shortcuts)
-                if(n==what && (where=="" || v.Browser && where.StartsWith("browser",StringComparison.Ordinal) || where.Split(' ').Contains(v.Program.ToLowerInvariant())))return key;
+                if(n==what && (where=="app" && !v.Browser || v.Browser && where.StartsWith("browser",StringComparison.Ordinal) || where.Split(' ').Contains(v.Program.ToLowerInvariant())))return key;
         return "";
     }
-    static readonly Regex search=new(@"^(?:search box )?(?:find a setting|search (?:settings|options|preferences|commands|menus?|tools|features|actions|all .*)|tell me.*|type to (?:search|filter).*|filter(?: .*)?|search|find)$");
+    static readonly Regex search=new(@"^(?:search box )?(?:find a setting|(?:search|find|filter)(?: (?:in|all|for))? (?:a )?(?:settings?|options?|preferences?|commands?|menus?|tools|features|actions)|tell me what you want to do.*)$");
+    // A plain "Search" looks for songs, people or files in most programs. Only in Settings it looks for commands.
+    static bool Commands(WayView v,string name)=>search.IsMatch(name) || v.Program.Equals("SystemSettings",StringComparison.OrdinalIgnoreCase) && name is "search" or "find";
+    // Each tab of these holds a document, a folder or a chat. Another one is somewhere else, not another part of the same thing.
+    static readonly HashSet<string> documents=new(StringComparer.OrdinalIgnoreCase){"explorer","notepad","notepad++","code","cursor","devenv","rider64","idea64","sublime_text","windowsterminal","wt","openconsole","slack","teams","ms-teams","discord","whatsapp","telegram","signal","acrobat","acrord32","sumatrapdf","foxitpdfreader","photoshop","illustrator","figma","obsidian","notion","putty","mstsc"};
+    static readonly HashSet<string> office=new(StringComparer.OrdinalIgnoreCase){"winword","excel","powerpnt","outlook","onenote","msaccess","mspub","visio","winproj"};
+    static readonly HashSet<string> ribbon=["home","insert","draw","design","layout","page layout","references","mailings","review","view","help","formulas","data","transitions","animations","slide show","record","developer","table design","picture format","shape format","format"];
+    internal static bool Turnable(WayView v,WayControl tab){
+        if(documents.Contains(v.Program) || v.Browser && !tab.Page)return false;
+        if(office.Contains(v.Program))return ribbon.Contains(Plain(tab.Name));
+        // A tab that can be closed or added, or has the name of a file, holds a document too.
+        return !v.Controls.Any(c=>c.Page==tab.Page && (c.Kind=="TabItem" && Regex.IsMatch(c.Name,@"(?i)\.[a-z][a-z0-9]{1,4}\*?$|^\*|^untitled|^sheet ?\d+$|^new tab$") ||
+            c.Kind is "Button" or "SplitButton" && Regex.IsMatch(W(c.Name),@"^(?:(?:close|new|add|open)(?: a)?(?: new)? (?:tab|sheet|document)s?|close tab .*)$")));
+    }
 
     // Near: a name like it is on the screen, so whoever planned this decides. In: only what this menu brought.
     internal static Way? Next(WayView v,KnownStep s,HashSet<string> tried,HashSet<string>? before,int depth,int changes,bool questions,out WayEnd end){
@@ -126,7 +139,8 @@ internal static class Ways{
         }
         foreach(var c in mine)if(Once(new(WayDo.Show,c)) is {} show)return show;
         var inside=before==null?v.Controls:v.Controls.Where(c=>!before.Contains(c.Kind+"|"+c.Name)).ToArray();
-        var usable=inside.Where(c=>c.Shown && c.Enabled && c.Name.Length>0).ToArray();
+        // In a browser everything else is looked for in the page. "Previous" of a form is not the browser's own Back.
+        var usable=inside.Where(c=>c.Shown && c.Enabled && c.Name.Length>0 && (!v.Browser || c.Page)).ToArray();
         string what=Plain(s.Name![0]);
         // The same thing under a usual other name. One of them, and nothing more in its name.
         if(s.Match=="" && s.In=="" && s.Do is KnownDo.Press or KnownDo.Set or KnownDo.Fill){
@@ -140,9 +154,7 @@ internal static class Ways{
                 if(kind.Length==0 && near.Length==1 && Once(new(WayDo.Name,near[0],Sure:false)) is {} perhaps)return perhaps;
             }
         }
-        // A browser's own menus and tabs have nothing to do with the page, unless the command points there.
-        bool May(WayControl c)=>!v.Browser || c.Page || Rank(c,what)==0 && c.Kind!="TabItem";
-        var places=usable.Where(c=>depth<Deep && (c.Open==false || c.Open==null && Opener(c.Name) && c.Kind is "Button" or "MenuItem" or "SplitButton" && Opener(c.Name)) && May(c) &&
+        var places=usable.Where(c=>depth<Deep && (c.Open==false || c.Open==null && Opener(c.Name) && c.Kind is "Button" or "MenuItem" or "SplitButton" && Opener(c.Name)) &&
                 (c.Kind!="ComboBox" || s.Role is "ListItem" or "") && !FastScope.Answer(c.Name))
             .GroupBy(c=>(c.Kind,c.Name)).SelectMany(g=>g.Select((c,n)=>c with{Nth=n}))
             .Select((c,i)=>(c,i)).OrderBy(x=>Rank(x.c,what)).ThenBy(x=>x.c.Kind=="MenuItem"?0:1).ThenBy(x=>x.i).Select(x=>x.c).ToArray();
@@ -150,7 +162,7 @@ internal static class Ways{
         if(before!=null)return Place(3);
         if(Shortcut(v,s,mine) is {Length:>0} key && Once(new(WayDo.Key,Key:key)) is {} press)return press;
         if(Place(0) is {} likely)return likely;
-        Way? Turn(int rank)=>usable.Where(c=>c.Kind=="TabItem" && !c.Picked && May(c) && Rank(c,what)<=rank).Select(c=>Once(new(WayDo.Tab,c))).FirstOrDefault(w=>w!=null);
+        Way? Turn(int rank)=>usable.Where(c=>c.Kind=="TabItem" && !c.Picked && Turnable(v,c) && Rank(c,what)<=rank).Select(c=>Once(new(WayDo.Tab,c))).FirstOrDefault(w=>w!=null);
         if(Turn(0) is {} tab)return tab;
         Way? Further(){for(int i=0;i<Math.Min(2,v.More);i++)if(Once(new(WayDo.Page,Part:i)) is {} page)return page;return null;}
         if((s.Role is "ListItem" or "TreeItem" or "DataItem" || v.Browser) && Further() is {} list)return list;
@@ -159,7 +171,7 @@ internal static class Ways{
         if(Place(3) is {} any)return any;
         if(Further() is {} far)return far;
         // The app's own search, for its own commands. Never a search on the web.
-        if(!v.Browser && s.Do==KnownDo.Press && usable.FirstOrDefault(c=>c.Kind=="Edit" && search.IsMatch(W(c.Name))) is {} field && Once(new(WayDo.Search,field)) is {} find)return find;
+        if(!v.Browser && s.Do==KnownDo.Press && usable.FirstOrDefault(c=>c.Kind=="Edit" && Commands(v,W(c.Name))) is {} field && Once(new(WayDo.Search,field)) is {} find)return find;
         return null;
     }
     internal static HashSet<string> Names(WayView v)=>v.Controls.Where(c=>c.Shown).Select(c=>c.Kind+"|"+c.Name).ToHashSet();

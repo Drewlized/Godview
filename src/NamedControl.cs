@@ -33,35 +33,10 @@ public static partial class Desktop {
     }
     // One CJK character can be a whole word. One Latin letter is too little to act on.
     static bool TooShort(string name)=>name.Length==0 || name.Length==1 && name[0]<'\u2E80';
-    static bool Spelled(string requested,string label)=>requested==ControlName(label) || requested==Words(label) || Aliases(label).Contains(requested);
-    static bool ExactName(string requested,string label)=>Spelled(requested,label) || SameJoined(requested,label);
-    // Speech writes "login", "check out" and "whats new" where the screen says "Log in", "Checkout" and "What's new".
-    // One missing or extra space, or an apostrophe, is the same name. Five letters or more, so "a b" is never "ab",
-    // and "we at her" is never "Weather".
-    static bool SameJoined(string requested,string label){
-        // "PayNow" hides its risky word from the rules that read the label, so it must be found the careful way.
-        if(LastingEffect(requested) && !LastingEffect(label))return false;
-        string shown=ControlName(label.Replace("'","").Replace("\u2019",""));
-        var (longer,shorter)=requested.Length>=shown.Length?(requested,shown):(shown,requested);
-        if(shorter.Length<5 || longer.Length>shorter.Length+1)return false;
-        if(longer==shorter)return true;
-        for(int i=0;i<longer.Length;i++)if(longer[i]==' ' && longer.Remove(i,1)==shorter)return true;
-        return false;
-    }
-    // The request names this control in the words speech uses for it: "okay", "login", "privacy and security".
-    // A risky word in the spoken name must be readable on the control too. "PayNow" and "De&lete" hide theirs,
-    // so they are not named this way and keep their question. Words after the name are not part of it.
-    static bool SaidName(string goal,string label){
-        string asked=DirectLabel(goal);
-        if(asked.Length==0)asked=LiteralName(goal);
-        return asked.Length>0 && ExactName(asked,label) && (!LastingEffect(asked) || LastingEffect(label));
-    }
+    static bool ExactName(string requested,string label)=>requested==ControlName(label) || requested==Words(label) || Aliases(label).Contains(requested);
     static IEnumerable<string> Aliases(string label){
         if(Marks(label).Length>0)yield return Words(mark.Replace(Signs(label),m=>m.Value switch{"+"=>" plus ","-"=>" minus ",_=>m.Value}));
         if(label.Contains('&'))yield return Words(label.Replace("&","")); // An access key left in the name.
-        if(label.Contains('&'))yield return ControlName(label.Replace("&"," and ")); // Speech says "and" for "&".
-        // Speech writes the word out. Only the whole name counts, so "Okay, got it" is still found by its first word.
-        if(Words(label) is "ok" or "okay")yield return Words(label)=="ok"?"okay":"ok";
         // East Asian menus print the access key after the name.
         var bare=Regex.Replace(label,@"(?<=[\u2E80-\uD7FF\uF900-\uFAFF])\s*\(&?[A-Za-z0-9]\)","");
         if(bare!=label)yield return Words(bare);
@@ -79,18 +54,17 @@ public static partial class Desktop {
         return true;
     }
 
-    // A request that is nothing but one visible name, such as "Terms and conditions" or "Not interested".
-    // The words that normally mark a second step or a refusal are allowed only as the whole name of one control.
+    // A request that is nothing but one visible name, such as "Terms and conditions".
+    // The words that normally mark a second step are allowed only as part of it.
     static string LiteralName(string goal){
         var m=Regex.Match(Words(Actions.CommandText(goal)),@"^(?:click|press|tap|hit|select|choose|pick)(?: on)? (?:the )?(.+?)(?: button| link| tab)?$");
-        return m.Success && Regex.IsMatch(m.Groups[1].Value,@"\b(?:and|or|before|after|then|except|not|don t|without|instead)\b")?m.Groups[1].Value:"";
+        return m.Success && Regex.IsMatch(m.Groups[1].Value,@"\b(?:and|or|before|after)\b") &&
+            !Regex.IsMatch(m.Groups[1].Value,@"\b(?:then|except|not|never|don t|without|instead)\b")?m.Groups[1].Value:"";
     }
     static string LiteralTarget(View view,string goal){
         string name=LiteralName(goal);
         if(name.Length==0)return "";
-        var found=view.Items.Where(i=>Clickable(i.Kind) && ExactName(name,Named(i)) && SameMarks(goal,Named(i))).Take(4).ToArray();
-        // "Log in or sign up" beside "Login or sign up": take the one written the way the request was heard.
-        if(found.Length>1 && found.Where(i=>Spelled(name,Named(i))).ToArray() is {Length:>0} spelled)found=spelled;
+        var found=view.Items.Where(i=>Clickable(i.Kind) && Words(Named(i))==name && SameMarks(goal,Named(i))).Take(2).ToArray();
         return found.Length==1 && Unchanged(found[0])?Choose(view,goal,found[0],null):"";
     }
     static string Choose(View view,string goal,Item item,Item? reference){

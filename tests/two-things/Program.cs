@@ -145,6 +145,11 @@ Whole("open Word Blorbo and Excel");Whole("open Word Excel notes and mute the so
 
 // One request, or one that another route already does as a whole.
 foreach (string q in new[] { "open Command and Conquer", "google cats and dogs", "play salt and pepper", "play open your eyes", "go to YouTube and search for piano music", "turn off wifi and bluetooth", "search for how to close Word and open Excel", "type hello and open Word", "type go to the shop and open Word", "remind me in ten minutes to stretch and mute the sound", "open the report and the summary", "copy hello and goodbye" }) Whole(q);
+// "This" is the window in front now. After closing something, nobody knows what comes forward.
+foreach (string q in new[] { "open Chrome and close this window", "open Chrome and close this tab", "open Notepad and close this tab", "open Word and minimize this", "open Word and copy this", "open Word and save this", "minimize Word and close it", "close Notepad and type hello", "close Chrome and undo that", "close Word and press enter", "show the desktop and close this window", "close Word, mute the sound and type hello" }) Whole(q);
+Splits("close Word and open Notepad and type hello", "close Word", "open Notepad", "type hello");
+Splits("minimize Word and close Excel", "minimize Word", "close Excel");
+Splits("close this window and open Word", "close this window", "open Word");
 // A condition, a choice, a correction, a later time or a negation.
 foreach (string q in new[] { "open Word and don't save", "open Word and never close Excel", "open Word or Excel", "open Word if Excel is closed", "open Word, actually open Excel", "open Word and close it tomorrow", "mute the sound until I open Word", "open Word, wait, open Excel", "open Word unless Excel is open", "close Word but open Excel", "mute and minimize everything in ten minutes", "open Word in ten minutes and mute the sound", "open Word instead and mute the sound", "open Word before you close Excel" }) Whole(q);
 // A part that isn't known by itself. Doing only the rest would be a guess.
@@ -176,7 +181,7 @@ foreach (var (kind, answer) in new[] {
 Check(!Failed("Named", "Word isn’t open.", "close Word"), "Closing an app that is not open is done");
 Check(Failed("Named", "Word isn’t open.", "maximize Word"), "Maximizing an app that is not open is not done");
 foreach (var (kind, answer) in new[] {
-    ("App", "I couldn't find Word installed on this PC."), ("File", "I found nothing with that name."), ("Named", "I asked Word to close. It may be waiting for you."), ("Named", "Okay. I left it open."), ("Named", "Windows declined to close Word."), ("Type", "Click where you want it first, then ask again."),
+    ("App", "I couldn't find Word installed on this PC."), ("App", "The window hasn’t appeared."), ("Named", "Word wants to know what to do with the unsaved file."), ("File", "I found nothing with that name."), ("Named", "I asked Word to close. It may be waiting for you."), ("Named", "Okay. I left it open."), ("Named", "Windows declined to close Word."), ("Type", "Click where you want it first, then ask again."),
     ("Key", "The cursor moved, so I pressed nothing. Ask me again."), ("Browse", "The tab did not switch."), ("Browse", "Which tab? I see more than two."), ("Browse", "I need one selected tab."), ("Video", "YouTube is still opening. I won’t open another tab."), ("Control", "This PC has no built-in screen that accepts brightness changes."),
     ("Control", "No music app is offering controls right now."), ("Front", "That window changed. I left it alone."), ("Scroll", "No visible scrollable area in this window."), ("Video", "Which visible video should I click?"), ("Sound", ""), ("Copy", "The clipboard is empty.") })
     Check(Failed(kind, answer), $"“{answer}” stops the rest");

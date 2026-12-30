@@ -215,6 +215,7 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
         FastSeen at=default;
         var target=Target(step);
         bool replace=false;
+        Task Still()=>Task.Delay(TimeSpan.FromMilliseconds(Math.Max(1,SteadyMs-(inbox.Now-since))),clock,token);
         (FastWhy,long,bool,FastSeen) No(FastWhy why)=>(why,0,false,at);
         while(Active-start<step.Wait){
             if(!await Ready())return No(FastWhy.WindowChanged);
@@ -232,7 +233,9 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
                 }
                 // Something still sliding into place is not ready.
                 if(found!=at){at=found;since=inbox.Now;}
-                if(inbox.Now-since<SteadyMs){await Task.Delay(TimeSpan.FromMilliseconds(SteadyMs-(inbox.Now-since)),clock,token);continue;}
+                // A question, a state or a text needs it still. For a press the app's own checks run meanwhile,
+                // and the look right before the press then decides.
+                if(inbox.Now-since<SteadyMs && (step.Do!=KnownDo.Press || inbox.Opened!=opened)){await Still();continue;}
             }
             // A window that no step opened may be asking for something.
             long now=inbox.Opened;
@@ -259,6 +262,12 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
                 }
             }
             var may=await world.May(step,at,token);
+            // It may still have been sliding while it was read. That is no refusal, and nothing to ask about.
+            if(target!=null && may!=FastMay.Go && inbox.Now-since<SteadyMs+Gap){
+                await Still();
+                if((await world.Find(target,token))!=at){await Next(seen,Gap);continue;}
+                may=await world.May(step,at,token);
+            }
             if(may==FastMay.Lost){
                 if(++refusals>=MaxRefusals)return No(FastWhy.Refused);
                 at=default;
@@ -274,6 +283,7 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
                 continue;
             }
             bool already=proof.Any && await Holds(proof)!=false;
+            if(target!=null && inbox.Now-since<SteadyMs)await Still();
             // The answers, or a pause, took time. All of this has to hold now.
             if(!await Ready())return No(FastWhy.WindowChanged);
             if(inbox.Opened!=opened || target!=null && await world.Find(target,token)!=at){

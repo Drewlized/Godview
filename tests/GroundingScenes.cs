@@ -158,12 +158,6 @@ internal static partial class Grounding {
                     Button("terms","Terms and conditions",20,40,200);Button("dont-keep","Don't keep",240,40);Button("keep","Keep",400,40);
                     Button("new-tab","New tab",20,120);
                     break;
-                case "spoken":
-                    // Names as the screen prints them. The requests arrive the way speech writes them.
-                    Button("privacy","Privacy && security",20,40,200);Button("ok","OK",240,40);Button("login","Log in",400,40);
-                    Button("checkout","Checkout",20,120);Button("dont-save","Don't save",180,120);Button("save","Save",340,120);Button("close","Close",500,120);
-                    Button("more","Settings and more (Alt+F)",20,200,260);Button("got-it","Okay, got it",300,200,160);Button("whats-new","What's new",480,200);
-                    break;
                 case "fields":
                     Label("Email",20,40);Box("box-email",120,36);Label("Phone",20,90);Box("box-phone",120,86);
                     break;

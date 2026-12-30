@@ -113,7 +113,7 @@ internal static partial class Grounding {
             int Count(string v)=>results.Count(r=>r.Verdict==v);
             Log($"TOTAL {results.Count} trials, right {Count("right")}, wrong click {Count("WRONG CLICK")}, miss {Count("MISS")}, "+
                 $"needless refusal {Count("REFUSED")}, no effect {Count("NO EFFECT")}, would repeat {Count("REPEATS")}, broken {Count("BROKEN")}");
-            bool leads=CheckCardText(wpf) & CheckCovers(forms) & CheckQuestions(forms) & CheckSpokenQuestions();
+            bool leads=CheckCardText(wpf) & CheckCovers(forms) & CheckQuestions(forms);
             if(results.Any(r=>r.Verdict!="right" && !Open(r.T,r.Verdict)))throw new Exception("Trials failed");
             if(!leads)throw new Exception("A supporting check failed");
             Log("PASS grounding");
@@ -174,23 +174,6 @@ internal static partial class Grounding {
         }
         return ok;
     }
-    // The rule that decides on a question before a press, asked directly. Words after a name don't make a harmless
-    // control risky, and a risky name that the screen writes as one word keeps its question.
-    static bool CheckSpokenQuestions(){
-        (string Kind,string Label,string Say,bool AtOnce)[] cases=[
-            ("Button","View","click View next to my last order",true),("Button","Details","click details for the last payment",true),
-            ("Button","Edit","click edit in the account section",true),("Button","Settings","click settings and then open the account page",true),
-            ("MenuItem","File","click File then Save",true),("Button","Next","click next then close the window",true),
-            ("Hyperlink","Read more","click readmore",true),("Hyperlink","Help & support","click help and support",true),
-            ("Hyperlink","PayNow","click pay now",false),("Hyperlink","DeleteAll","click delete all",false),
-            ("Hyperlink","De&lete","click delete",false),("Button","Log in","click login",false)];
-        bool ok=true;
-        foreach(var c in cases){
-            bool auto=Desktop.OrdinaryClick(c.Kind,c.Label,c.Say);
-            ok&=Check(auto==c.AtOnce,$"{c.Label} for \"{c.Say}\" {(auto?"is pressed at once":"asks first")}");
-        }
-        return ok;
-    }
     // An open trial is a known gap with a written reason. It still counts in the totals.
     static bool Open(Trial t,string verdict)=>t.Open!="" && verdict!="BROKEN";
     const string Unreported="WPF gives a plain Border no automation element, so nothing outside the app can tell that it covers the button.";
@@ -230,16 +213,6 @@ internal static partial class Grounding {
         new("near-role-name","words","click New tab","new-tab"),
         new("name-and","words","click Terms and conditions","terms"),
         new("name-dont","words","click Don't keep","dont-keep",Open:"A negation in the request always stops, even when it is the name of a button."),
-        // Names the way speech writes them
-        new("spoken-and","spoken","click privacy and security","privacy"),
-        new("spoken-okay","spoken","click okay","ok"),
-        new("spoken-joined","spoken","click login","login"),
-        new("spoken-split","spoken","click check out","checkout"),
-        new("spoken-apostrophe","spoken","click whats new","whats-new"),
-        new("spoken-shortcut","spoken","click settings and more","more"),
-        new("spoken-plain","spoken","click save","save"),
-        new("spoken-two-steps","spoken","click save and close",Decline),
-        new("spoken-refusal","spoken","click save not close",Decline),
         // Fields without a name of their own
         new("wpf-field-left","wpf-fields","click the Email field","box-email",Aim:true),
         new("wpf-field-above","wpf-fields","click the Notes box","box-notes",Aim:true),

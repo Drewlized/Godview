@@ -64,8 +64,8 @@ internal sealed class FloatingReply:IDisposable{
     void Tell(Action<ReplyStage> what){
         if(gone)return;
         door.BeginInvoke(()=>{
-            try{what(stage!);}
-            catch(Exception e){Trace.WriteLine("Floating reply: "+e.GetType().Name);try{stage!.Drop();}catch(Exception x) when(x is InvalidOperationException or System.Runtime.InteropServices.ExternalException){}}
+            try{what(stage!);stage!.Tell();}
+            catch(Exception e){Trace.WriteLine("Floating reply: "+e.GetType().Name);try{stage!.Drop();stage.Tell();}catch(Exception x) when(x is InvalidOperationException or System.Runtime.InteropServices.ExternalException){}}
         });
     }
     T Ask<T>(Func<ReplyStage,T> what){

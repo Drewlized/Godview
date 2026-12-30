@@ -727,11 +727,7 @@ public partial class Popup : Window
             }
             else if(!check && !conversationOnly && request==0 && await WindowsTurn(q,target,windowsAsked,token) is string windowsAnswer){
                 answer=windowsAnswer;TraceStep("windows request");
-            }
-            else if(!check && !conversationOnly && request==0 && await ScreenAnswer(q,target,point,speechTurn,token,traceId) is string seen){
-                answer=seen;read=true;TraceStep("screen answer");
             }else{
-            screenTopic=null;
             var explicitControl=Regex.Match(q,@"^(?:orbit[ ,]+)?(?:control (?:the )?(?:desktop|computer)|desktop control)[, :]+(.+)",RegexOptions.IgnoreCase);
             if(explicitControl.Success){request=2;q=explicitControl.Groups[1].Value;}
             if(Desktop.AtPointer(Actions.CommandText(q)))q=Actions.CommandText(q);
@@ -1258,14 +1254,15 @@ public partial class Popup : Window
         if(done!=null)steps=done;
         if(before!=null)pressed=before; // The second check still knows what was pressed.
         var idle=await Desktop.ReadyForRequest(token);
-        string lookedFor="";
+        string lookedFor="";int from=steps.Count;
         // After a question the task goes on in the ordinary way.
         if(intended==null && done==null && await KnownPart(goal,h,idle,steps,pressed,new(null,true),token,traceId) is var direct){
             if(direct.Answer!=null)return direct.Answer;
             idle=direct.Idle;h=direct.Window;lookedFor=direct.Tried;
+            // What was only looked at doesn’t use up the last step.
+            from=direct.Looked?Math.Min(steps.Count,7):steps.Count;
         }
-        // What was only looked at doesn't use up the last step.
-        for(int i=Math.Min(steps.Count,7);i<=8;i++)
+        for(int i=from;i<=8;i++)
         {
             token.ThrowIfCancellationRequested();
             string step=$"Control   /   {i+1} of 8";

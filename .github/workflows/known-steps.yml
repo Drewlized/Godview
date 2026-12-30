@@ -10,7 +10,7 @@ concurrency:
 jobs:
   own-windows:
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,6 +24,13 @@ jobs:
         with:
           name: fast-helper
           path: artifacts/fast-helper-*/run-*/verification.txt
+      - run: pwsh -NoProfile -File tests/PressSpeed.ps1 -DisposableSession
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: press-speed
+          path: artifacts/press-speed-*/round-*/verification.txt
       - run: pwsh -NoProfile -File tests/AnotherWay.ps1 -DisposableSession
         if: ${{ !cancelled() }}
         env:
@@ -35,7 +42,7 @@ jobs:
           path: artifacts/another-way/verification.txt
   real-programs:
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:

@@ -56,13 +56,29 @@ internal static class KnownWords{
 public partial class Popup{
     // Without an answer the ordinary way goes on, in this window and from this measurement.
     // Tried: what was done to find a control, for the end of the job if today’s way can't find it either.
-    readonly record struct KnownAnswer(string? Answer,Desktop.Activity Idle,IntPtr Window,string Tried="");
+    readonly record struct KnownAnswer(string? Answer,Desktop.Activity Idle,IntPtr Window,string Tried="",bool Looked=false);
 
     // Only a list of at least two presses. One press has its own quick way already.
     bool WordPlan(string goal,IntPtr h)=>Desktop.FastDesk.PressesOn && !check && h!=0 && Navigate.IsChecked==true && FastAsked.Possible(goal) &&
         !Desktop.AtPointer(goal) && !DraftEvidence.IsDraft(goal) && !Intent.IsDiscussion(goal) &&
         !System.Text.RegularExpressions.Regex.IsMatch(goal,@"(?i)\b(?:double|triple|right|middle|left)[- ]?click|\b(?:drag|drop)\b");
-    static FastPlanner WordPlanner(Desktop.FastDesk desk)=>new(desk.Screen,null,Desktop.LastingEffect,TimeProvider.System,desk.Ways!=null);
+    // One reading of the window serves the whole way from the words to the plan. It only says which names are
+    // there. Before every press the loop looks for itself.
+    const int GlimpseMs=2000;
+    sealed record Glimpse(string Goal,IntPtr Window,long At,FastScreen Screen);
+    Glimpse? glimpse;
+    FastPlanner WordPlanner(Desktop.FastDesk desk,string goal,IntPtr h){
+        bool first=true;
+        return new(async token=>{
+            // A second plan is made because the window was not as expected, so that one needs a new reading.
+            if(first && glimpse is {} had && had.Goal==goal && had.Window==h && Environment.TickCount64-had.At<GlimpseMs){first=false;return had.Screen;}
+            first=false;glimpse=null;
+            long at=Environment.TickCount64;
+            if(await desk.Screen(token) is not {} screen)return null;
+            glimpse=new(goal,h,at,screen);
+            return screen;
+        },null,Desktop.LastingEffect,TimeProvider.System,desk.Ways!=null);
+    }
     // One press is enough when its button has to be looked for.
     static bool Several(FastPlanner planner,FastPlan? plan)=>plan is {Steps.Count:>1} || plan!=null && planner.Hidden;
 
@@ -71,7 +87,7 @@ public partial class Popup{
         if(!WordPlan(goal,h))return false;
         var idle=await Desktop.ReadyForRequest(token);
         if(idle.Window!=h || DeskFor(h,idle,null) is not {} desk)return false;
-        var planner=WordPlanner(desk);
+        var planner=WordPlanner(desk,goal,h);
         return Several(planner,await Task.Run(()=>planner.Next(goal,[],token),token));
     }
 
@@ -92,15 +108,16 @@ public partial class Popup{
             Did:(act,label,desc)=>{job.Did(act,desc);if(act!="look")pressed.Add(label);}));
         if(desk==null)return new(null,idle,h);
         // One look decides whether this is such a request at all.
-        var planner=WordPlanner(desk);
+        var planner=WordPlanner(desk,goal,h);
         if(!Several(planner,await Task.Run(()=>planner.Next(goal,[],token),token)))return new(null,idle,h);
         Flow(traceId,"known presses");State(2,"Acting");
         int before=pressed.Count;
         FastResult result;
         var loop=new FastLoop(desk,null,Desktop.LastingEffect,TimeProvider.System,desk.Ways);
         try{
-            result=await Task.Run(()=>FastTask.Run(goal,WordPlanner(desk),loop,new(),token),token);
+            result=await Task.Run(()=>FastTask.Run(goal,WordPlanner(desk,goal,h),loop,new(),token),token);
         }catch(Desktop.FastStop limit){return new(limit.Message,desk.Idle,desk.Active);}
+        finally{glimpse=null;}
         token.ThrowIfCancellationRequested();
         Flow(traceId,"known presses "+result.Why+" "+result.Done);
         if(result.Finished)HistoryComplete(traceId);
@@ -108,7 +125,7 @@ public partial class Popup{
         if(loop.Solved>0)Flow(traceId,"another way "+loop.Solved);
         // Greyed out is the app's own no, so today's way can't do it either.
         if(!result.Finished && !result.Sent && loop.AppRefuses)return new(loop.Tried+KnownWords.So(done),desk.Idle,desk.Active);
-        return done.Length==0 && !desk.Looked?new(null,idle,h,loop.Tried):new(done.Length==0?null:KnownWords.Presses(result,done),desk.Idle,desk.Active,loop.Tried);
+        return done.Length==0 && !desk.Looked?new(null,idle,h,loop.Tried):new(done.Length==0?null:KnownWords.Presses(result,done),desk.Idle,desk.Active,loop.Tried,desk.Looked);
     }
 
     // Carries out steps that were written down beforehand, in a window that is open and in front.
