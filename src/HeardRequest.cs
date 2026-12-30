@@ -53,7 +53,12 @@ public partial class Popup
         if(heardOpen is not {} open)return false;
         bool current=Now-open.Asked<=HeardMs;
         if(current && WindowsControl.Heard(Actions.CommandText(words)) && WindowsControl.YesNo(words)==null){Caption(HeardRequest.Question(open.Words));return true;}
-        if(current && (WindowsControl.YesNo(words)==true || HeardRequest.Same(words,open.Words))){
+        // Over another app's sound a spoken yes can't close anything. The question stays, and its button works.
+        // The whole request said again is a new request. It is checked like any other below.
+        if(current && clickTurns.Contains(id) && WindowsControl.YesNo(words)==true){
+            Caption(ClickHint);Flow(id,"heard request needs a click");return true;
+        }
+        if(current && (WindowsControl.YesNo(words)==true || HeardRequest.Same(words,open.Words) && !clickTurns.Contains(id))){
             Flow(id,"heard request confirmed");AcceptHeard();return true;
         }
         heardOpen=null;ClearCard();
