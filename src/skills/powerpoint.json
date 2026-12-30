@@ -1,0 +1,900 @@
+{
+  "format": 1,
+  "apps": [
+    "powerpoint"
+  ],
+  "version": "Microsoft 365 for Windows",
+  "language": "en-US",
+  "sources": {
+    "create": {
+      "url": "https://support.microsoft.com/en-us/office/ebb3d20e-dcd4-444f-a38e-bb5c5ed180f4",
+      "read": "2026-12-30"
+    },
+    "deliver": {
+      "url": "https://support.microsoft.com/en-us/topic/use-keyboard-shortcuts-to-deliver-powerpoint-presentations-1524ffce-bd2a-45f4-9a7f-f18b992b93a0",
+      "read": "2026-12-30"
+    },
+    "views": {
+      "url": "https://support.microsoft.com/en-us/accessibility/powerpoint/basic-tasks-to-create-a-presentation-in-powerpoint-with-a-screen-reader",
+      "read": "2026-12-29"
+    },
+    "record": {
+      "url": "https://support.microsoft.com/en-us/powerpoint/training/record-a-slide-show-with-narration-and-slide-timings",
+      "read": "2026-12-29"
+    },
+    "numbers": {
+      "url": "https://support.microsoft.com/en-gb/powerpoint/training/add-slide-numbers-page-numbers-or-the-date-and-time",
+      "read": "2026-11-01"
+    },
+    "trans": {
+      "url": "https://support.microsoft.com/en-us/powerpoint/training/add-change-or-remove-transitions-between-slides",
+      "read": "2026-12-29"
+    },
+    "pdf": {
+      "url": "https://support.microsoft.com/en-us/powerpoint/training/save-powerpoint-presentations-as-pdf-files",
+      "read": "2026-12-30"
+    },
+    "tasks": {
+      "url": "https://support.microsoft.com/en-us/powerpoint/basic-tasks-for-creating-a-powerpoint-presentation",
+      "read": "2026-12-30"
+    },
+    "subs": {
+      "url": "https://support.microsoft.com/en-us/powerpoint/present-with-real-time-automatic-captions-or-subtitles-in-powerpoint",
+      "read": "2026-12-30"
+    },
+    "designer": {
+      "url": "https://support.microsoft.com/en-us/office/get-design-ideas-for-slides-with-powerpoint-designer-6f0ec776-cc58-4d0c-baab-051ba837b7a0",
+      "read": "2026-12-30"
+    },
+    "animate": {
+      "url": "https://support.microsoft.com/en-us/powerpoint/training/animate-text-or-objects",
+      "read": "2026-12-30"
+    },
+    "align": {
+      "url": "https://support.microsoft.com/en-gb/office/align-and-arrange-objects-on-a-slide-5f961535-a2ae-4914-a24a-94c669903ae3",
+      "read": "2026-12-30"
+    }
+  },
+  "skills": [
+    {
+      "id": "powerpoint.start",
+      "do": "Start the slide show from the beginning",
+      "say": [
+        "(start|begin|run|play|launch|give|present) [the|my|this|a] (slideshow|slide show|presentation|show) [from the (beginning|start|first slide)|from slide one|from the top]",
+        "present (this|my slides|the slides|the deck|from the beginning|from the start)",
+        "(go|put it) into (presentation|slideshow|presenting) mode",
+        "show time [from the (top|start|beginning)]",
+        "(roll|kick off|fire up) [the|my] (show|slideshow|slides|presentation|deck)"
+      ],
+      "steps": [
+        {"do": "key", "key": "F5", "then": {"unsure": true}}
+      ],
+      "how": "Press F5.",
+      "source": "deliver",
+      "checked": "page",
+      "undo": "Esc"
+    },
+    {
+      "id": "powerpoint.start-here",
+      "do": "Start the slide show from this slide",
+      "say": [
+        "(start|begin|run|play|present|continue) [the|my|this] [slideshow|slide show|presentation|show] (from here|from where i am|from this slide|from the current slide|at this slide)",
+        "(pick up|resume|continue) [the|my] (show|slideshow|slide show|presentation) from (here|where i am|this slide|where i was)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+F5", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+F5.",
+      "source": "deliver",
+      "checked": "page",
+      "undo": "Esc"
+    },
+    {
+      "id": "powerpoint.presenter",
+      "do": "Start in Presenter View",
+      "say": [
+        "+open((presenter view|speaker view))",
+        "(start|present|begin|run|use) [the|my|a] [presentation|slideshow|slide show] [in|with|using] (presenter view|my notes|speaker notes)",
+        "(see|show|read) [me] my notes (while|when) (i talk|i present|i am presenting|presenting|i speak)",
+        "i want to see my notes (while|when) (i talk|i present|presenting|i speak)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+F5", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+F5. You see your notes and the next slide.",
+      "source": "deliver",
+      "checked": "page",
+      "undo": "Esc"
+    },
+    {
+      "id": "powerpoint.end",
+      "do": "End the slide show",
+      "say": [
+        "(end|stop|exit|leave|quit|close|finish) [the|my|this] (slideshow|slide show|presentation|show)",
+        "(get|go) out of (the|this) (slideshow|slide show|presentation|show)",
+        "(get|take) me out of [the|this|my] (slideshow|slide show|presentation|show)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Esc", "then": {"unsure": true}}
+      ],
+      "how": "Press Esc.",
+      "source": "deliver",
+      "checked": "page",
+      "needs": "a running slide show"
+    },
+    {
+      "id": "powerpoint.next",
+      "do": "Go to the next slide",
+      "say": [
+        "[go|move|skip|advance|switch] [on] [to] [the] next slide",
+        "(advance|move) [the] slide [forward]",
+        "slide forward"
+      ],
+      "steps": [
+        {"do": "key", "key": "PageDown", "then": {"unsure": true}}
+      ],
+      "how": "Press Page Down.",
+      "source": "deliver",
+      "checked": "page"
+    },
+    {
+      "id": "powerpoint.previous",
+      "do": "Go back one slide",
+      "say": [
+        "[go|move|switch] [back] [to] [the] previous slide",
+        "(go|move) back (a|one) slide",
+        "slide back",
+        "[go|jump] one [slide] back",
+        "one slide back"
+      ],
+      "steps": [
+        {"do": "key", "key": "PageUp", "then": {"unsure": true}}
+      ],
+      "how": "Press Page Up.",
+      "source": "deliver",
+      "checked": "page"
+    },
+    {
+      "id": "powerpoint.black",
+      "do": "Make the screen black during the show",
+      "say": [
+        "(make|turn|go|blank) [the] screen (black|dark|blank)",
+        "(black|blank) [out] the screen",
+        "(pause|hide) [the|my] (slideshow|slide show|presentation|slides) [for a moment|for a minute]",
+        "(show|bring back) the slide after black",
+        "(black|blank) out [the] screen [for a (sec|second|moment|minute|bit)]"
+      ],
+      "steps": [
+        {"do": "key", "key": "B", "then": {"unsure": true}}
+      ],
+      "how": "Press B. Press it again to bring the slide back.",
+      "source": "deliver",
+      "checked": "page",
+      "needs": "a running slide show",
+      "undo": "B"
+    },
+    {
+      "id": "powerpoint.white",
+      "do": "Make the screen white during the show",
+      "say": [
+        "(make|turn) [the] screen white",
+        "white [out] [the] screen"
+      ],
+      "steps": [
+        {"do": "key", "key": "W", "then": {"unsure": true}}
+      ],
+      "how": "Press W. Press it again to bring the slide back.",
+      "source": "deliver",
+      "checked": "page",
+      "needs": "a running slide show",
+      "undo": "W"
+    },
+    {
+      "id": "powerpoint.laser",
+      "do": "Point with a laser",
+      "say": [
+        "+on((laser pointer|laser))",
+        "(use|show|give me) [the|a] laser [pointer]",
+        "[give me|show|use] [the|a|that] red (dot|light) [pointer] [thing|thingy]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+L", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+L and move the mouse. Ctrl+A brings the arrow back.",
+      "source": "deliver",
+      "checked": "page",
+      "needs": "a running slide show",
+      "undo": "Ctrl+A"
+    },
+    {
+      "id": "powerpoint.eraser",
+      "do": "Rub out what was drawn on the slide",
+      "say": [
+        "(erase|clear|remove|delete|wipe) [the|all|my|all the] (drawings|drawing|ink|annotations|pen marks|markings) [on|from] [the|this] [slide|screen]"
+      ],
+      "steps": [
+        {"do": "key", "key": "E", "then": {"unsure": true}}
+      ],
+      "how": "Press E. It clears every line on this slide.",
+      "source": "deliver",
+      "checked": "page",
+      "needs": "a running slide show"
+    },
+    {
+      "id": "powerpoint.all-slides",
+      "do": "Pick a slide during the show",
+      "say": [
+        "(show|see|open) [me] [the] (list of slides|slide list|all slides window)",
+        "(pick|choose) a slide [during the show]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+S", "then": {"see": ["All Slides"]}}
+      ],
+      "how": "Press Ctrl+S during the show and choose a slide.",
+      "source": "deliver",
+      "checked": "page",
+      "needs": "a running slide show"
+    },
+    {
+      "id": "powerpoint.new-slide",
+      "do": "Add a slide",
+      "say": [
+        "(add|insert|create|make|new) [me] [a|an|another|one more] [new|blank|empty] slide [here|after this one|after this]",
+        "(another|one more|a new|a fresh) slide"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+M", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+M.",
+      "source": "create",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "powerpoint.duplicate",
+      "do": "Duplicate the slide or object",
+      "say": [
+        "(duplicate|clone|copy) (this|the|the current|the selected|that) (slide|shape|picture|object|image|text box|box)",
+        "(make|create) a (copy|duplicate) of (this|the) (slide|shape|picture|object|image|text box)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+D", "then": {"unsure": true}}
+      ],
+      "how": "Select it and press Ctrl+D.",
+      "source": "create",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "powerpoint.group",
+      "do": "Group the objects",
+      "say": [
+        "group (these|the|the selected|them|all|those) [objects|shapes|pictures|items|things] [together]",
+        "(put|join|combine) (these|the) (objects|shapes|pictures) (together|in a group|into a group)",
+        "(stick|glue|lock|tie) (these|the|those) (objects|shapes|pictures|things) together"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+G", "then": {"unsure": true}}
+      ],
+      "how": "Select the objects and press Ctrl+G.",
+      "source": "create",
+      "checked": "page",
+      "needs": "the objects selected",
+      "undo": "Ctrl+Shift+G"
+    },
+    {
+      "id": "powerpoint.ungroup",
+      "do": "Ungroup the objects",
+      "say": [
+        "ungroup (these|the|the selected|them|this|it|those) [objects|shapes|pictures|items|group]",
+        "(split|break|separate) [up] (this|the) group"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+G", "then": {"unsure": true}}
+      ],
+      "how": "Select the group and press Ctrl+Shift+G.",
+      "source": "create",
+      "checked": "page",
+      "needs": "the group selected",
+      "undo": "Ctrl+G"
+    },
+    {
+      "id": "powerpoint.selection-pane",
+      "do": "List everything on the slide",
+      "say": [
+        "+open((selection pane|list of objects|objects list|layers|layers panel))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+F10", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+F10. You can select, hide and reorder objects there.",
+      "source": "create",
+      "checked": "page"
+    },
+    {
+      "id": "powerpoint.guides",
+      "do": "Show or hide the guides",
+      "say": [
+        "(show|hide|toggle|turn on|turn off|display) [the|my] (guides|drawing guides|guide lines|guidelines)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+F9", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+F9. It works both ways.",
+      "source": "create",
+      "checked": "page"
+    },
+    {
+      "id": "powerpoint.grid",
+      "do": "Show or hide the grid",
+      "say": [
+        "(show|hide|toggle|turn on|turn off|display) [the|my] (grid|gridlines|grid lines)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+F9", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+F9. It works both ways.",
+      "source": "create",
+      "checked": "page"
+    },
+    {
+      "id": "powerpoint.slide-numbers",
+      "do": "Add slide numbers",
+      "say": [
+        "(add|insert|put|show|include|turn on) [the|in] (slide|page) (numbers|number|numbering)",
+        "number [the|my|all] [the] slides",
+        "put [a|the] [slide|page] number on (each|every|all the|the) [slide|slides]",
+        "(slap|stick|stamp|throw) [the|some] [slide|page] numbers on [the|my|these|all the|every] (slides|slide)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert"], "role": "TabItem"},
+        {"do": "press", "name": ["Header & Footer"], "role": "Button", "then": {"see": ["Slide number"]}},
+        {"do": "set", "name": ["Slide number"], "role": "CheckBox", "on": true},
+        {"do": "yours", "text": "Choose Apply to All, or Apply for this slide only."}
+      ],
+      "how": "On the Insert tab, choose Header & Footer, check Slide number, then Apply to All.",
+      "source": "numbers",
+      "checked": "page"
+    },
+    {
+      "id": "powerpoint.slide-date",
+      "do": "Add the date to the slides",
+      "say": [
+        "(add|insert|put|show) [the|a|today's] date [on|to|in] [the|all|my|every] [the] (slides|slide|footer|presentation)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert"], "role": "TabItem"},
+        {"do": "press", "name": ["Header & Footer"], "role": "Button", "then": {"see": ["Date and time"]}},
+        {"do": "set", "name": ["Date and time"], "role": "CheckBox", "on": true},
+        {"do": "yours", "text": "Choose how the date looks, then Apply to All."}
+      ],
+      "how": "On the Insert tab, choose Header & Footer, check Date and time, then Apply to All.",
+      "source": "numbers",
+      "checked": "page"
+    },
+    {
+      "id": "powerpoint.footer",
+      "do": "Add a footer",
+      "say": [
+        "(add|insert|put|change|edit|write|set) [a|the|in a|my] footer [to|on] [the|all|my] [the] [slides|slide|presentation]",
+        "+open((header and footer|header and footer window))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert"], "role": "TabItem"},
+        {"do": "press", "name": ["Header & Footer"], "role": "Button", "then": {"see": ["Footer"]}},
+        {"do": "yours", "text": "Check Footer, type the text, then Apply to All."}
+      ],
+      "how": "On the Insert tab, choose Header & Footer, check Footer, type the text, then Apply to All.",
+      "source": "numbers",
+      "checked": "page"
+    },
+    {
+      "id": "powerpoint.transition",
+      "do": "Choose a transition",
+      "say": [
+        "(add|insert|put|choose|change|pick|use|set) [a|the|an] (transition|transitions|slide transition|slide transitions) [to|for|on|between] [this|the|my|these] [slide|slides]",
+        "+open((transitions|transitions tab|slide transitions))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Transitions"], "role": "TabItem", "then": {"see": ["Effect Options"]}},
+        {"do": "yours", "text": "Choose the transition you like. Apply To All uses it for every slide."}
+      ],
+      "how": "Select the slide, open the Transitions tab and choose one.",
+      "source": "trans",
+      "checked": "page"
+    },
+    {
+      "id": "powerpoint.transition-all",
+      "do": "Use this transition for every slide",
+      "say": [
+        "(use|apply|put|set|copy) (this|the|the same|that) transition (to|on|for) (all|every|all the|all of the) (slides|slide)",
+        "make all [the] transitions the same",
+        "[the|use the] same transition (everywhere|on every slide|for every slide|on all slides|all the way through)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Transitions"], "role": "TabItem"},
+        {"do": "press", "name": ["Apply To All"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "On the Transitions tab, choose Apply To All.",
+      "source": "trans",
+      "checked": "page",
+      "undo": "Ctrl+Z",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "powerpoint.transition-preview",
+      "do": "Preview the transition",
+      "say": [
+        "(preview|play|show|test) [me] [the|this] transition"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Transitions"], "role": "TabItem"},
+        {"do": "press", "name": ["Preview"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "On the Transitions tab, choose Preview.",
+      "source": "trans",
+      "checked": "page"
+    },
+    {
+      "id": "powerpoint.sorter",
+      "do": "See all slides at once",
+      "say": [
+        "+open((slide sorter|slide sorter view|slide overview))",
+        "(show|see|view) [me] all [the|my|of the|of my] slides [at once|together|in a grid]",
+        "[a|give me a|show me a] (birds eye|bird's eye) view [of] [my|the|all my|all the] [slides|deck|presentation]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "TabItem"},
+        {"do": "press", "name": ["Slide Sorter"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "On the View tab, choose Slide Sorter. Choose Normal to go back.",
+      "source": "views",
+      "checked": "page"
+    },
+    {
+      "id": "powerpoint.normal",
+      "do": "Go back to the normal view",
+      "say": [
+        "+open((normal view|the normal view|editing view))",
+        "(go|switch|change) back to (normal|normal view|editing)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "TabItem"},
+        {"do": "press", "name": ["Normal"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "On the View tab, choose Normal.",
+      "source": "views",
+      "checked": "page"
+    },
+    {
+      "id": "powerpoint.master",
+      "do": "Change all slides at once with the master",
+      "say": [
+        "+open((slide master|master slide|slide master view|master view))",
+        "edit [the] (master|master slide|slide master)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "TabItem"},
+        {"do": "press", "name": ["Slide Master"], "role": "Button", "then": {"see": ["Close Master View"]}}
+      ],
+      "how": "On the View tab, choose Slide Master. Choose Close Master View when done.",
+      "source": "views",
+      "checked": "page"
+    },
+    {
+      "id": "powerpoint.reading",
+      "do": "Play the show in a window",
+      "say": [
+        "+open((reading view))",
+        "(play|show|run|watch) (it|this|the|the show in|the slideshow in|the presentation in) [show|slideshow|presentation] [in] a window"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "TabItem"},
+        {"do": "press", "name": ["Reading View"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "On the View tab, choose Reading View. Press Esc to leave it.",
+      "source": "views",
+      "checked": "page",
+      "undo": "Esc"
+    },
+    {
+      "id": "powerpoint.record",
+      "do": "Record the slide show",
+      "say": [
+        "record [the|my|this|a|me giving the|me giving this] (slideshow|slide show|presentation|narration|voice over|voiceover)",
+        "(record|add) (my voice|narration|a voice over) [to|over|for] [the|this|my] [slides|slide|presentation]",
+        "+open((recording studio|record tab))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Record"], "role": "TabItem", "then": {"unsure": true}}
+      ],
+      "how": "Open the Record tab and choose where to start. Then choose Start recording.",
+      "source": "record",
+      "checked": "page",
+      "asks": "You start the recording yourself."
+    },
+    {
+      "id": "powerpoint.hide-ribbon",
+      "do": "Show or hide the ribbon",
+      "say": [
+        "(hide|show|collapse|expand|minimize|toggle|pin) [the|my] (ribbon|toolbar|tool bar|menu ribbon)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+F1", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+F1. It works both ways.",
+      "source": "create",
+      "checked": "page"
+    },
+    {
+      "id": "powerpoint.superscript",
+      "do": "Make the text superscript",
+      "say": [
+        "(make|turn|put|set) [this|the|my|it|that|selected] [text|paragraph|line|lines|heading|title|selection|paragraphs] [in|into|as] superscript",
+        "+on(superscript)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+Plus", "then": {"unsure": true}}
+      ],
+      "how": "Select the text and press Ctrl+Shift+Plus.",
+      "source": "create",
+      "checked": "page",
+      "needs": "the text selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "powerpoint.font-bigger",
+      "do": "Make the text bigger",
+      "say": [
+        "(make|set) [this|the|my|selected] (text|title|heading|font|letters) [a bit|a little] (bigger|larger)",
+        "(increase|raise|enlarge) [the] (font size|font|text size|text)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+Period", "then": {"unsure": true}}
+      ],
+      "how": "Select the text and press Ctrl+Shift+>.",
+      "source": "create",
+      "checked": "page",
+      "needs": "the text selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "powerpoint.font-smaller",
+      "do": "Make the text smaller",
+      "say": [
+        "(make|set) [this|the|my|selected] (text|title|heading|font|letters) [a bit|a little] smaller",
+        "(decrease|reduce|shrink|lower) [the] (font size|font|text size|text)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+Comma", "then": {"unsure": true}}
+      ],
+      "how": "Select the text and press Ctrl+Shift+<.",
+      "source": "create",
+      "checked": "page",
+      "needs": "the text selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "powerpoint.change-case",
+      "do": "Change capitals and small letters",
+      "say": [
+        "(change|switch|cycle|toggle) [the|between] (case|upper and lower case|uppercase and lowercase|letter case|capitalization) [of this|of the text]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+F3", "then": {"unsure": true}}
+      ],
+      "how": "Select the text and press Shift+F3 until it looks right.",
+      "source": "create",
+      "checked": "page",
+      "needs": "the text selected",
+      "undo": "Shift+F3"
+    },
+    {
+      "id": "powerpoint.replace",
+      "do": "Find and replace words",
+      "say": [
+        "(find and replace|search and replace|replace [some] (words|text|a word))",
+        "+open((find and replace|replace|replace window))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+H", "then": {"see": ["Find what:"]}}
+      ],
+      "how": "Press Ctrl+H, fill in both words, then Replace or Replace All.",
+      "source": "create",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "powerpoint.link",
+      "do": "Add a link",
+      "say": [
+        "(add|insert|put|make|create) [a|an] (link|hyperlink) [here|to this|to this text|to this picture]",
+        "(link|hyperlink) (this|this text|this picture|this shape|the selection)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+K", "then": {"see": ["Insert Hyperlink", "Address:"]}}
+      ],
+      "how": "Select the text or picture and press Ctrl+K.",
+      "source": "create",
+      "checked": "page"
+    },
+    {
+      "id": "powerpoint.copy-look",
+      "do": "Copy the look of this object",
+      "say": [
+        "(copy|pick up) [the|this] (formatting|format|style|look) [of this|from this] [object|shape|text]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+C", "then": {"unsure": true}}
+      ],
+      "how": "Select the object and press Ctrl+Shift+C. Then select another one and press Ctrl+Shift+V.",
+      "source": "create",
+      "checked": "page",
+      "needs": "the object selected"
+    },
+    {
+      "id": "powerpoint.paste-look",
+      "do": "Give this object the copied look",
+      "say": [
+        "(paste|apply|use) [the|that] [copied|same] (formatting|format|style|look) [here|to this|on this] [object|shape|text]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+V", "then": {"unsure": true}}
+      ],
+      "how": "Select the object and press Ctrl+Shift+V.",
+      "source": "create",
+      "checked": "page",
+      "needs": "a copied look",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "powerpoint.text-center",
+      "do": "Center the text in its box",
+      "say": [
+        "(center|centre) (this|these|the|my|it|that|selected) [selected] (text|paragraph|paragraphs|line|lines|heading|title|bullets|words)",
+        "(make|set) (this|these|the|my|it|that|selected) [selected] (text|paragraph|paragraphs|line|lines|heading|title|bullets|words) centered",
+        "(align|put|move|push|line up) (this|these|the|my|it|that|selected) [selected] (text|paragraph|paragraphs|line|lines|heading|title|bullets|words) [to|on|in] [the] (center|centre|middle)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+E", "then": {"unsure": true}}
+      ],
+      "how": "Click in the text and press Ctrl+E. It moves the text inside its box, not the box.",
+      "source": "create",
+      "checked": "page",
+      "needs": "the text selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "powerpoint.text-left",
+      "do": "Align the text to the left",
+      "say": [
+        "left align (this|these|the|my|it|that|selected) [selected] (text|paragraph|paragraphs|line|lines|heading|title|bullets|words)",
+        "(align|put|move|push|line up) (this|these|the|my|it|that|selected) [selected] (text|paragraph|paragraphs|line|lines|heading|title|bullets|words) [to|on|in] [the] (left|left side)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+L", "then": {"unsure": true}}
+      ],
+      "how": "Click in the text and press Ctrl+L. It moves the text inside its box, not the box.",
+      "source": "create",
+      "checked": "page",
+      "needs": "the text selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "powerpoint.text-right",
+      "do": "Align the text to the right",
+      "say": [
+        "right align (this|these|the|my|it|that|selected) [selected] (text|paragraph|paragraphs|line|lines|heading|title|bullets|words)",
+        "(align|put|move|push|line up) (this|these|the|my|it|that|selected) [selected] (text|paragraph|paragraphs|line|lines|heading|title|bullets|words) [to|on|in] [the] (right|right side)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+R", "then": {"unsure": true}}
+      ],
+      "how": "Click in the text and press Ctrl+R. It moves the text inside its box, not the box.",
+      "source": "create",
+      "checked": "page",
+      "needs": "the text selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "powerpoint.text-justify",
+      "do": "Make both edges of the text straight",
+      "say": [
+        "justify (this|these|the|my|it|that|selected) [selected] (text|paragraph|paragraphs|line|lines|heading|title|bullets|words)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+J", "then": {"unsure": true}}
+      ],
+      "how": "Click in the text and press Ctrl+J.",
+      "source": "create",
+      "checked": "page",
+      "needs": "the text selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "powerpoint.find",
+      "do": "Find a word in the slides",
+      "say": [
+        "+open((find|find window|find box))",
+        "(find|search for|look for) (a word|some text|a phrase|text) [in] [the|my|these] [slides|presentation]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+F", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+F and type what you look for.",
+      "source": "create",
+      "checked": "page"
+    },
+    {
+      "id": "powerpoint.picture",
+      "do": "Insert a picture from this computer",
+      "say": [
+        "(add|insert|put|place|bring in) [a|an|my|some] (picture|image|photo|pictures|images|photos) [from my computer|from this computer|from my files|from a file] [on|in|to|into] [this|the] [slide|here]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert"], "role": "TabItem"},
+        {"do": "press", "name": ["Pictures"], "role": "MenuItem"},
+        {"do": "press", "name": ["This Device...", "This Device"], "role": "MenuItem", "then": {"see": ["File name:"]}},
+        {"do": "yours", "text": "Choose the picture, then Insert."}
+      ],
+      "how": "On the Insert tab, choose Pictures, then This Device. Pick the picture and choose Insert.",
+      "source": "tasks",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "powerpoint.stock-picture",
+      "do": "Look for a stock picture",
+      "say": [
+        "(add|insert|find|get|show|look for|browse) [me] [a|some|the] (stock image|stock images|stock photo|stock photos|stock picture|stock pictures)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert"], "role": "TabItem"},
+        {"do": "press", "name": ["Pictures"], "role": "MenuItem"},
+        {"do": "press", "name": ["Stock Images...", "Stock Images"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "On the Insert tab, choose Pictures, then Stock Images. Pick one and choose Insert.",
+      "source": "tasks",
+      "checked": "page"
+    },
+    {
+      "id": "powerpoint.pdf",
+      "do": "Save the slides as a PDF",
+      "say": [
+        "(save|export|convert|turn|make) [this|it|the|my|these] [presentation|slides|deck|file|powerpoint] [as|to|into|in] [a] pdf [file]",
+        "(make|create|get|give) [me] a pdf [of|from|out of] [this|the|my|these] [presentation|slides|deck]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File Tab", "File"], "role": "Button"},
+        {"do": "press", "name": ["Export"], "role": "ListItem"},
+        {"do": "press", "name": ["Create PDF/XPS"], "role": "Button", "then": {"see": ["File name:"]}},
+        {"do": "yours", "text": "Choose a place and a name, then Publish."}
+      ],
+      "how": "Choose File, Export, Create PDF/XPS Document, then Create PDF/XPS. Pick a place and choose Publish.",
+      "source": "pdf",
+      "checked": "page"
+    },
+    {
+      "id": "powerpoint.subtitles-on",
+      "do": "Show subtitles of what you say in every show",
+      "say": [
+        "+on((subtitles|captions|live captions|live subtitles|closed captions))",
+        "(present|speak|talk) with (subtitles|captions|live captions|live subtitles|closed captions)",
+        "(show|put|add|use) (subtitles|captions|live captions|live subtitles|closed captions) (while|when) (i talk|i present|i speak|presenting)",
+        "always (use|show) (subtitles|captions|live captions|live subtitles|closed captions)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Slide Show"], "role": "TabItem"},
+        {"do": "set", "name": ["Always Use Subtitles"], "role": "CheckBox", "on": true}
+      ],
+      "how": "On the Slide Show tab, check Always Use Subtitles. Subtitle Settings has the languages.",
+      "source": "subs",
+      "checked": "page",
+      "wrong": "It listens to your microphone while you present, and Microsoft turns the speech into text online.",
+      "undo": "Clear Always Use Subtitles."
+    },
+    {
+      "id": "powerpoint.subtitles-off",
+      "do": "Stop the subtitles of what you say",
+      "say": [
+        "+off((subtitles|captions|live captions|live subtitles|closed captions))",
+        "(never|stop) (using|showing) (subtitles|captions|live captions|live subtitles|closed captions)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Slide Show"], "role": "TabItem"},
+        {"do": "set", "name": ["Always Use Subtitles"], "role": "CheckBox", "on": false}
+      ],
+      "how": "On the Slide Show tab, clear Always Use Subtitles.",
+      "source": "subs",
+      "checked": "page"
+    },
+    {
+      "id": "powerpoint.subtitle-settings",
+      "do": "Choose the language of the subtitles",
+      "say": [
+        "+open((subtitle settings|caption settings|subtitles settings))",
+        "(change|choose|set|pick) [the|my] (subtitle|subtitles|caption|captions) (language|position|settings)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Slide Show"], "role": "TabItem"},
+        {"do": "press", "name": ["Subtitle Settings"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "On the Slide Show tab, choose Subtitle Settings, then the language or the place.",
+      "source": "subs",
+      "checked": "page"
+    },
+    {
+      "id": "powerpoint.designer",
+      "do": "Show design ideas for this slide",
+      "say": [
+        "+open((designer|design ideas|design suggestions|powerpoint designer|designer pane))",
+        "(give|show|get) [me] [some] (design ideas|design suggestions|layout ideas|ideas for this slide|ideas for the design)",
+        "make (this|the|my) slide (look better|look nicer|prettier|look good|look professional|nicer)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Design"], "role": "TabItem"},
+        {"do": "set", "name": ["Design Suggestions", "Designer", "Design Ideas"], "role": "Button", "on": true}
+      ],
+      "how": "On the Design tab, choose Designer. With Copilot it is called Design Suggestions. Pick an idea in the pane.",
+      "source": "designer",
+      "checked": "part",
+      "wrong": "It needs the internet and a Microsoft 365 subscription."
+    },
+    {
+      "id": "powerpoint.animate",
+      "do": "Add an animation",
+      "say": [
+        "(add|insert|put|choose|pick|use) [a|an|some|another|one more] (animation|animations) [to|on|for] [this|the|these|my] [text|picture|shape|object|title|slide|bullets]",
+        "animate (this|the|these|my) [text|picture|shape|object|title|bullets]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Animations"], "role": "TabItem"},
+        {"do": "press", "name": ["Add Animation"], "role": "MenuItem", "then": {"see": ["More Entrance Effects...", "More Entrance Effects"]}},
+        {"do": "yours", "text": "Choose the animation you like."}
+      ],
+      "how": "Select the text or object. On the Animations tab, choose Add Animation and pick one.",
+      "source": "animate",
+      "checked": "page",
+      "needs": "the text or object selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "powerpoint.align-center",
+      "do": "Center the shape or picture",
+      "say": [
+        "(center|centre) (this|these|the|my|the selected|those) (picture|pictures|image|images|photo|shape|shapes|object|objects|box|boxes|text box|text boxes) [on the slide]",
+        "(align|put|move|line up) (this|these|the|my|the selected|those) (picture|pictures|image|images|photo|shape|shapes|object|objects|box|boxes|text box|text boxes) (in|to|on) the (center|centre|middle) [of the slide]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Shape Format", "Picture Format"], "role": "TabItem"},
+        {"do": "press", "name": ["Align"], "role": "MenuItem"},
+        {"do": "press", "name": ["Align Center"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Select the object. On the Shape Format or Picture Format tab, choose Align, then Align Center.",
+      "source": "align",
+      "checked": "part",
+      "needs": "the shape or picture selected",
+      "wrong": "With several selected it lines them up with each other. Choose Align to Slide first for the slide itself.",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "powerpoint.align-left",
+      "do": "Line the shapes up on the left",
+      "say": [
+        "(align|line up) (this|these|the|my|the selected|those) (picture|pictures|image|images|photo|shape|shapes|object|objects|box|boxes|text box|text boxes) [to|on|at] [the] (left|left side|left edge)",
+        "left align (this|these|the|my|the selected|those) (picture|pictures|image|images|photo|shape|shapes|object|objects|box|boxes|text box|text boxes)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Shape Format", "Picture Format"], "role": "TabItem"},
+        {"do": "press", "name": ["Align"], "role": "MenuItem"},
+        {"do": "press", "name": ["Align Left"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Select the object. On the Shape Format or Picture Format tab, choose Align, then Align Left.",
+      "source": "align",
+      "checked": "part",
+      "needs": "the shape or picture selected",
+      "wrong": "With several selected it lines them up with each other. Choose Align to Slide first for the slide itself.",
+      "undo": "Ctrl+Z"
+    }
+  ]
+}
