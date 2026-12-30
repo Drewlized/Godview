@@ -472,7 +472,7 @@ public partial class Popup
         if(tokens.Length==1 && tokens[0] is "pause" or "resume" or "play" or "next" or "back")return false;
         return tokens.Count(t=>spoken.Contains(t))>tokens.Length*.72;
     }
-    static bool StopWords(string text)=>Regex.IsMatch(Actions.CommandText(text),@"(?i)^(?:stop(?: it| listening| talking| now| that)?|stob|stopper|cancel(?: that)?|never mind|nevermind|end (?:conversation|voice|session)|go to sleep|quiet|be quiet)$");
+    static bool StopWords(string text)=>StopRequest.Is(text) || Regex.IsMatch(Actions.CommandText(text),@"(?i)^(?:stop(?: it| listening| talking| now| that)?|stob|stopper|cancel(?: that)?|never mind|nevermind|end (?:conversation|voice|session)|go to sleep|quiet|be quiet)$");
     static bool KnownAction(string text)
     {
         string cmd=Actions.CommandText(text);
