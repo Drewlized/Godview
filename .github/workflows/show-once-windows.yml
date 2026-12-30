@@ -1,0 +1,34 @@
+name: Show me once on real windows
+on:
+  push:
+    branches: [windows-tests/show-once]
+permissions:
+  contents: read
+jobs:
+  trial:
+    strategy:
+      fail-fast: false
+      matrix:
+        # An account of its own is closest to a normal PC. The other one still gives an answer when it can't sign in.
+        how: [OwnSession, ThisAccount]
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
+          $how=@{ '${{ matrix.how }}'=$true }
+          ./tests/show-once-windows/Trial.ps1 -Out "$env:PUBLIC\show-once" @how
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: show-once-${{ matrix.how }}
+          path: C:\Users\Public\show-once\result\*.txt
