@@ -26,6 +26,11 @@ static class Direct{
         fresh();UndoLog.Begin("x");made.Clear();File.Copy(P("a.txt"),P("a2.txt"));Did("copy",P("a.txt"),P("a2.txt"));File.AppendAllText(P("a2.txt"),"mine");File.Copy(P("b.txt"),P("b2.txt"));made.Add(new("copy",P("b.txt"),P("b2.txt")));
         DirectTurns.Raise(new("x",[],made.ToArray(),false,""));r=await undo();
         check(r.Done.Count==0 && File.Exists(P("a2.txt")) && File.Exists(P("b2.txt")),"a copy edited during the job stays, and so does one without a stamp");
+        // A folder moved to another drive: the copy is the only one outside the Recycle Bin.
+        fresh();UndoLog.Begin("x");Directory.CreateDirectory(P("Trip"));DirectTurns.Raise(new("x",[],[new("move-drive",P("Gone","Trip"),P("Trip")),new("sort","Budget.xlsx","S!A2:B9",was,now)],false,""));DirectTurns.Answer=null;
+        var steps=UndoLog.Newest().Job!.Steps;r=await undo();
+        check(Directory.Exists(P("Trip")) && r.Done.Count==1 && UndoRequest.Cannot(steps).Contains("the original is in the Recycle Bin"),"a folder moved to another drive stays: "+UndoRequest.Cannot(steps));
+        check(UndoRequest.Report(r,"").Contains("not the cell colors"),"undoing a sort says what it leaves: "+UndoRequest.Report(r,""));
         return 0;
     }
 }
