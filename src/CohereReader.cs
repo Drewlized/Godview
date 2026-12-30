@@ -136,7 +136,8 @@ internal sealed class CohereReader : ISpeechReader
                     var scores=after[0].GetTensorDataAsSpan<float>()[^tokens.Length..];
                     int best=0;
                     for(int i=1;i<scores.Length;i++)if(scores[i]>scores[best])best=i;
-                    if(best==End || said.Count>=most)break;
+                    if(best==End)break;
+                    if(said.Count>=most)return ""; // Cut off, so not what was said. The usual reader takes it.
                     said.Add(best);offset+=next.Length;next=[best];
                 }
                 return Text(said);

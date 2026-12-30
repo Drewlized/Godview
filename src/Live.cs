@@ -748,7 +748,7 @@ public partial class Popup
                 if(samples.Length is <4800 or >64000 || possibleStop!=null)return;
                 var recovered=await (prepared?.Text??Refine(samples,token)).WaitAsync(TimeSpan.FromSeconds(8),token); // A busy PC reads slowly, and a late stop still helps.
                 if(StillOwned(owner,epoch,token) && mode==2 && session==owner && possibleStop==null &&
-                   !IsEcho(recovered) && LivePlanner.Key(recovered) is "stop" or "cancel" or "stop it" or "cancel that")Cancel(this,new());
+                   !IsEcho(recovered) && StopRequest.Is(recovered))Cancel(this,new());
                 else if(StillOwned(owner,epoch,token) && mode==2 && session==owner && possibleStop==null && !IsMine(recovered,samples) &&
                    recovered.Contains(' ') && !SmallTalk(recovered)){Flow(ticket,"read once");SubmitOnce(recovered,point,ticket);}
                 return;

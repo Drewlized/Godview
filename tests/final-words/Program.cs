@@ -54,6 +54,25 @@ Check(Near("Stub.","error")=="Stub.","A second look that fails changes nothing")
 Check(Near("Stop.","Stub.")=="Stop." && looks==0,"\"Stop.\" needs no second look");
 Check(Near("Go back.","Stop.")=="Go back." && Near("Scroll down now","Stop.")=="Scroll down now" && Near("Stub.","Stop.",48000)=="Stub." && looks==0,"No second look for other words, three words or a longer sound");
 
+foreach(var (heard,want) in new[]{("Um, stop.","Stop."),("Uh... mute.","Mute."),("Um, uh, close.","Close."),("Hmm, go back.","Go back."),("Umbrella shops near me.","Umbrella shops near me."),("Error message.","Error message."),("Open um the browser.","Open um the browser."),("er, stop","Stop")}){
+    says=heard;Check(odd.Read(sound,default)==want,$"\"{heard}\" is \"{want}\"");
+}
+says="Um.";Check(odd.Read(sound,default)=="usual","Only an \"um\": the usual reader has a look");
+
+int turn=0;
+var tired=Make(()=>true,()=>new Fake(_=>++turn%50==0?throw new Exception("once"):"best"));await tired.Prepare();
+for(int i=0;i<1000;i++)tired.Read(sound,default);
+Check(tired.Ready,"Single failures between good readings never switch it off");
+
+// Several callers while the third failure closes the reader. Nobody may use it after that.
+int late=0,wrong=0;
+for(int round=0;round<300;round++){
+    var frail=new Frail(()=>Interlocked.Increment(ref late));
+    var shared=Make(()=>true,()=>frail);await shared.Prepare();
+    Parallel.For(0,40,new ParallelOptions{MaxDegreeOfParallelism=8},_=>{if(shared.Read(sound,default) is not ("best" or "usual"))Interlocked.Increment(ref wrong);});
+}
+Check(late==0 && wrong==0,"A closed reader is never used, and every request gets its words");
+
 using var stop=new CancellationTokenSource();
 var busy=new Fake(ct=>{ct.WaitHandle.WaitOne(3000);ct.ThrowIfCancellationRequested();return "late";});
 var cancels=Make(()=>true,()=>busy);await cancels.Prepare();
@@ -70,4 +89,9 @@ sealed class Fake(Func<CancellationToken,string> read):ISpeechReader{
     internal int Reads;internal bool Gone;
     public string Read(float[] pcm,CancellationToken ct){Reads++;return read(ct);}
     public void Dispose()=>Gone=true;
+}
+sealed class Frail(Action late):ISpeechReader{
+    volatile bool gone;
+    public string Read(float[] pcm,CancellationToken ct){if(gone)late();if(Random.Shared.Next(3)==0)throw new Exception("memory");Thread.SpinWait(200);if(gone)late();return "best";}
+    public void Dispose()=>gone=true;
 }

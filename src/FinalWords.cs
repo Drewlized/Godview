@@ -1,4 +1,5 @@
 using System;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -17,6 +18,13 @@ internal sealed class FinalWords(Func<bool> installed,Func<ISpeechReader> load,F
     // at a short sound that was read as one or two words with an S. Only its "stop" counts.
     const int Short=16000*5/2;
     bool NearStop(float[] pcm,string words)=>pcm.Length<=Short && words[0] is ('S' or 's') && words.Split(' ').Length<=2 && !stops(words);
+    // This model writes the "um" down and the usual one doesn't. "Um, stop." has to be a plain "stop".
+    static readonly Regex um=new(@"^(?:\W*\b(?:u+m+|u+h+m*|erm*|h+m+|m+h*m+)\b[\s,.\u2026-]*)+",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    internal static string WithoutUm(string text){
+        text=text.Trim();
+        string rest=um.Replace(text,"");
+        return rest.Length==text.Length || rest.Length==0?rest:char.ToUpperInvariant(rest[0])+rest[1..];
+    }
     readonly object gate=new(),reading=new();
     ISpeechReader? reader;
     Task? loading;
@@ -44,9 +52,15 @@ internal sealed class FinalWords(Func<bool> installed,Func<ISpeechReader> load,F
         if(best==null){_=Prepare();return usual(pcm,ct);}
         try{
             string words;
-            lock(reading){ct.ThrowIfCancellationRequested();words=best.Read(pcm,ct).Trim();}
+            lock(reading){
+                ct.ThrowIfCancellationRequested();
+                // Another request may just have given up on this reader and closed it.
+                bool open;lock(gate)open=reader==best;
+                words=open?WithoutUm(best.Read(pcm,ct)):"";
+            }
             ct.ThrowIfCancellationRequested();
             if(words.Length!=0 && !suspicious(words)){
+                lock(gate)failures=0;
                 if(!NearStop(pcm,words))return words;
                 string second="";
                 try{second=usual(pcm,ct);}

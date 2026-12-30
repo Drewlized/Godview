@@ -493,6 +493,9 @@ public sealed class Voice : IDisposable
             if(string.IsNullOrWhiteSpace(full))return "";
             // A verifier can veto a primary hypothesis but cannot supply a new
             // command. Include the observed clothes -> Close this substitution.
+            // "Mute, mute." needs the same second look as "Mute.".
+            string once=Regex.Replace(full,@"(?i)^\W*(\w+)(?:\W+\1\b)+\W*$","$1.");
+            if(once!=full && (AudioControlAgreement.IsCandidate(once) || BareClose(once)))full=once;
             bool volume=AudioControlAgreement.IsCandidate(full);
             if(volume || BareClose(full) || Regex.IsMatch(full,@"(?i)^close (?:this|it)[.,!]*$"))
             {
