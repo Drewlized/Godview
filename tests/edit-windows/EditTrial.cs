@@ -15,13 +15,17 @@ using Forms=System.Windows.Forms;
 namespace DrewOrbit;
 
 // Copied into a test build by EditTrial.ps1. All texts are made up. Every result is read again without the code under test.
+sealed class EnterBox:Forms.TextBox
+{
+    protected override Forms.CreateParams CreateParams{get{var c=base.CreateParams;c.Style|=0x1000;return c;}} // It says that it wants the Enter key.
+}
 static class EditTarget
 {
     internal static void Run(){
         Forms.Application.EnableVisualStyles();
         using var form=new Forms.Form{Text="Edit trial",ClientSize=new(760,520),StartPosition=Forms.FormStartPosition.Manual,Location=new(60,40)};
         var rich=new Forms.RichTextBox{Bounds=new(10,10,740,300),Name="Body",AccessibleName="Letter",HideSelection=false,DetectUrls=false,Font=new("Segoe UI",11)};
-        var plain=new Forms.TextBox{Bounds=new(10,320,740,120),Multiline=true,AcceptsReturn=true,Name="Notes",AccessibleName="Notes",ScrollBars=Forms.ScrollBars.Vertical};
+        var plain=new EnterBox{Bounds=new(10,320,740,120),Multiline=true,AcceptsReturn=true,Name="Notes",AccessibleName="Notes",ScrollBars=Forms.ScrollBars.Vertical};
         var secret=new Forms.TextBox{Bounds=new(10,450,340,26),UseSystemPasswordChar=true,Name="Pass",AccessibleName="Password"};
         var code=new Forms.TextBox{Bounds=new(370,450,340,26),Name="CardNumber",AccessibleName="Card number"};
         // The shortcuts of an ordinary editor.
@@ -154,10 +158,10 @@ public partial class Popup
                 string b0=(await Ask("bold")).Split(' ')[^1],said=await Say("make the title bold",window),b1=(await Ask("bold")).Split(' ')[^1];
                 int title="Our trip to the coast".Length;
                 Check(!b0.Contains('1') && b1==new string('1',title)+new string('0',b1.Length-title) && await Get("getrich")==Letter,"Rich text: make the title bold",said+" "+b1[..Math.Min(40,b1.Length)]);
-                Check((await Say("make the title bold",window)).Contains("already"),"Rich text: already bold");
                 string undone=await Undo(),b2=(await Ask("bold")).Split(' ')[^1];
-                // "Already bold" changed nothing, so the last job is still the first one.
                 Check(b2==b0 && undone.StartsWith("I undid"),"Rich text: undo that, after bold",undone);
+                await Say("make the title bold",window);
+                Check((await Say("make the title bold",window)).Contains("already"),"Rich text: already bold");
                 await Ask("chooserich","towel");said=await Say("make it italic",window);Check(said.StartsWith("I made") && said.Contains("italic"),"Rich text: make it italic, with a word selected",said);
                 await Ask("setrich",Letter);await Ask("mix");Bring(window);said=await Say("move the second paragraph to the top",window);
                 Check(said.Contains("mixed formatting") && await Get("getrich")==Letter,"Rich text: mixed formatting is not lost",said);

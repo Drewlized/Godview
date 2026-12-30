@@ -85,7 +85,7 @@ public static partial class Desktop
                 p.MoveEndpointByRange(TextPatternRangeEndpoint.End,p,TextPatternRangeEndpoint.Start);
                 off=at-Before(pattern,p);
                 if(off==0)return AfterLineEnd(p);
-                EditTrace?.Invoke($"place {at}: step {i}, {off} left");
+                if(i>1)EditTrace?.Invoke($"place {at}: step {i}, {off} left");
             }
             return null;
         }
@@ -99,8 +99,16 @@ public static partial class Desktop
         }
         if(Point(start) is not {} range || Point(start+length) is not {} end)return null;
         range.MoveEndpointByRange(TextPatternRangeEndpoint.End,end,TextPatternRangeEndpoint.Start);
-        string got=TextEdit.Flat(range.GetText(-1));
-        if(got==text.Substring(start,length))return range;
+        string wanted=text.Substring(start,length),got=TextEdit.Flat(range.GetText(-1));
+        if(got==wanted)return range;
+        // Next to an empty line some pages measure one line end too few or too many. Leave the extra ones out.
+        for(int i=0;i<3 && got.Length>length && wanted!="";i++){
+            if(got[0]=='\n' && got.AsSpan(1).StartsWith(wanted.TrimEnd('\n')))range.MoveEndpointByUnit(TextPatternRangeEndpoint.Start,TextUnit.Character,1);
+            else if(got[^1]=='\n' && got.StartsWith(wanted))range.MoveEndpointByUnit(TextPatternRangeEndpoint.End,TextUnit.Character,-1);
+            else break;
+            got=TextEdit.Flat(range.GetText(-1));
+            if(got==wanted)return range;
+        }
         EditTrace?.Invoke($"part {start}+{length}: got “{got}”");
         return null;
     }
@@ -132,7 +140,7 @@ public static partial class Desktop
         RequireSpot(spot,ready,token);
         range.Select();
         // Typing goes to whatever is selected, so exactly this must be.
-        if(!Wait(()=>pattern.GetSelection() is [var now] && Before(pattern,now)==start && TextEdit.Flat(now.GetText(-1))==text.Substring(start,length),600))
+        if(!Wait(()=>pattern.GetSelection() is [var now] && (Before(pattern,now)==start || now.CompareEndpoints(TextPatternRangeEndpoint.Start,range,TextPatternRangeEndpoint.Start)==0) && TextEdit.Flat(now.GetText(-1))==text.Substring(start,length),600))
             throw Error("This app didn’t select the right part, so I changed nothing.");
         try{range.ScrollIntoView(true);}catch(Exception e)when(TextGone(e)){}
         return range;
@@ -222,21 +230,36 @@ public static partial class Desktop
         }catch(InputTakeoverException){return "you were using the PC";}
         catch(Exception e)when(TextGone(e)){return "that text is no longer open";}
     })});
+    // One undo can reach the text in two parts. Only a text that stays the same is the whole answer.
+    static string Calm(TextSpot spot,string now){
+        for(int i=0;i<20;i++){
+            Thread.Sleep(30);string next=AllText(spot);
+            if(next==now)return now;
+            now=next;
+        }
+        return now;
+    }
     /// <summary>Null when the old text is back. The app's own undo comes first, because it also brings back bold words and pictures.</summary>
     static string? Restore(TextSpot spot,string before,string after,string now){
         if(SameText(now,before))return null;
         if(TextEdit.PutBack(before,after,now) is not {} want)return "the text changed since";
         void Still(){RequireSpot(spot,()=>{},default);}
         if(now==after){
+            var seen=new HashSet<string>{now};
             for(int i=0;i<40 && !SameText(now,want);i++){
                 Still();Press('Z',true);
                 string was=now;
                 if(!Wait(()=>(now=AllText(spot))!=was,400))break;
-                if(now.Length>before.Length+after.Length)break;
+                now=Calm(spot,now);
+                EditTrace?.Invoke($"undo {i}: {now.Length} characters");
+                // An app with only one step of undo brings the change back with the next one.
+                if(!SameText(now,want) && !seen.Add(now) || now.Length>before.Length+after.Length)break;
             }
             if(SameText(now,want))return null;
         }
+        now=Calm(spot,now);
         var left=TextEdit.Difference(now,want);
+        EditTrace?.Invoke($"back by typing: {left.Start}+{left.Length} becomes “{left.New}”");
         Choose(spot,now,left.Start,left.Length,()=>{},default);Still();TypeOver(spot,left.New);
         return Wait(()=>SameText(AllText(spot),want),1500+left.New.Length*4)?null:"the app didn’t take the old text";
     }
