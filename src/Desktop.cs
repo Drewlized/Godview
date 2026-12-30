@@ -743,6 +743,11 @@ public static partial class Desktop
 
                 }
             }
+            foreach(var a in ClassicMenuItems(hwnd,cache)){
+                ct.ThrowIfCancellationRequested();
+                string label=Clean(a.Cached.Name??"",72);var rect=a.Cached.BoundingRectangle;
+                if(label.Length>0 && !view.Items.Any(i=>i.Kind=="MenuItem" && i.Label==label && i.Rect==rect))view.Items.Add(new(a,"MenuItem",label,rect));
+            }
         }
         catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException)
         { sb.AppendLine("Some controls unavailable. Use the image."); }

@@ -130,6 +130,8 @@ public static partial class Desktop
             using(cache.Activate())
                 all=AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
                     new PropertyCondition(AutomationElement.IsEnabledProperty,true),new OrCondition(kinds))).Cast<AutomationElement>().ToArray();
+            if(ask.Fits("MenuItem",browser) && ClassicMenuItems(h,cache) is {Count:>0} open)
+                all=[..all.Where(a=>!open.Any(o=>Automation.Compare(a,o))),..open];
             token.ThrowIfCancellationRequested();
             var hits=NamedPress.Find(ask,all.Select(a=>(KindOf(a.Cached.ControlType),Clean(a.Cached.Name??"",300))).ToArray(),browser);
             if(hits.Length==0)return null;

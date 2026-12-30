@@ -122,10 +122,12 @@ make a new tab | title:(?i)new 2
 close this tab | title:(?i)new 1
 click the search menu | see:(?i)^Find
 find milk | see:(?i)^Find( what|$) | esc
+find eggs | see:(?i)^Find( what|$) | none
 select all the text | look | esc
 save it | see:(?i)File name or file:new 1 | esc
 turn on word wrap | look | esc
 open the settings menu | see:(?i)Preferences | esc
+click preferences | title:(?i)Preferences | none
 make the text bigger | look | esc
 close notepad plus plus | closed:notepad++ or see:(?i)Save | esc
 
@@ -140,6 +142,7 @@ go up one folder | title:(?i)Trial
 open pictures.zip | title:(?i)pictures\.zip
 extract this | see:(?i)Copy|Extract
 click the view menu | see:(?i)Details|Refresh | esc
+click details | look | none
 sort by size | look | esc
 close 7-zip | closed:7zfm
 
@@ -170,6 +173,7 @@ click scene | look | esc
 mute the microphone | look | esc
 turn on studio mode | see:(?i)Studio Mode.*On|^Transition | esc
 open the tools menu | see:(?i)Scripts|Auto-Configuration | esc
+click scripts | title:(?i)Scripts | none
 close OBS | closed:obs64 | esc
 
 app | gimp | gimp-3 | %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png"

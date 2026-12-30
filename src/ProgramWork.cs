@@ -246,11 +246,12 @@ public static partial class Desktop
             if(a==null || GetForegroundWindow()!=front || !InWindow(front,a) || a.Current.IsPassword || a.Current.ControlType!=ControlType.Edit && a.Current.ControlType!=ControlType.ComboBox)return false;
             // The document itself also takes words. Only a box that is called find, or sits in something called find, counts.
             // The cursor has to move there. A note in a window whose title begins with "Find" is not a search box.
-            if(was!=null && Automation.Compare(was,a))return false;
+            // A search box that was open already keeps the cursor. It counts when it sits in something called find.
+            bool same=was!=null && front==way.Handle && Automation.Compare(was,a);
             var node=a;
             for(int i=0;i<4 && node!=null;i++,node=TreeWalker.ControlViewWalker.GetParent(node)){
                 if(front==way.Handle && (node.Current.ControlType==ControlType.Window || node.Current.NativeWindowHandle==(int)way.Handle))return false;
-                if(Regex.IsMatch(node.Current.Name??"",@"(?i)^(?:find|search)\b") && (node.Current.ControlType!=ControlType.Document)){box=a;place=front;return true;}
+                if(!(same && i==0) && Regex.IsMatch(node.Current.Name??"",@"(?i)^(?:find|search)\b") && (node.Current.ControlType!=ControlType.Document)){box=a;place=front;return true;}
                 if(node.Current.ControlType==ControlType.Document)return false;
             }
             return false;
