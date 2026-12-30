@@ -565,6 +565,7 @@ public partial class Popup : Window
             if(spoken)
             {
                 if(Edition.MicrophoneTaken){Home("Microphone in use",Edition.MicrophoneHelp);return;}
+                _=brain.WakeIfResting();
                 Home("Listening…","Pause to send or tap the orb");
                 State(1,"Mic on");OpenSpokenTurn();
                 text=await voice.ListenAsync(v=>{if(!token.IsCancellationRequested)Orb.Input=SmallOrb.Input=v;},token);
