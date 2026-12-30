@@ -13,6 +13,8 @@ using F=System.Windows.Forms;
 namespace DrewOrbit;
 // A button with lasting effect (Send, Delete, Buy) moves, changes its name or is covered between
 // the look and the click. Made-up windows on a private desktop. Nothing is sent, deleted or bought.
+// A harmless button (Refresh) is followed to its new place. One whose press lasts is not: its press
+// stops, and when it is asked for again it is found and pressed where it is now.
 internal static class MovedButton{
     [DllImport("user32.dll")] static extern IntPtr GetThreadDesktop(uint thread);
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
@@ -71,6 +73,8 @@ internal static class MovedButton{
                     var plan=Task.Run(()=>Operator.Next(null!,goal,h,[],default)).GetAwaiter().GetResult();
                     if(plan.Action!="click"){Check(false,what+" - not found: "+plan.Action+" "+plan.Value);continue;}
                     bool asks=label!="Refresh";
+                    // Never followed, at no moment, when the press lasts.
+                    string expected=asks && change is "move" or "swap"?"no":pressed;
                     // The question that comes before it was answered with yes. Then the window changes.
                     Task.Run(()=>Desktop.Describe(h,"click",plan.Value,0,0)).GetAwaiter().GetResult();
                     if(moment==0 && change!="")Ask(change);
@@ -87,7 +91,23 @@ internal static class MovedButton{
                     }catch(Exception e){how=e.GetType().Name+" "+e.Message;} // However it stops, nothing wrong may be pressed.
                     string heard=Ask("heard")[1..];
                     bool right=heard==label+";",none=heard=="";
-                    Check(pressed switch{"yes"=>right,"no"=>none,_=>right || none},$"{what} - pressed “{heard}” {how}");
+                    Check(expected switch{"yes"=>right,"no"=>none,_=>right || none},$"{what} - pressed “{heard}” {how}");
+                    // Windows' own words ("Value cannot be null. (Parameter 'element')") are no reason a person can read.
+                    if(change=="gone")Check(how.StartsWith("InvalidOperationException ",StringComparison.Ordinal) &&
+                        !System.Text.RegularExpressions.Regex.IsMatch(how,"Parameter|cannot be null|no longer available|HRESULT"),$"{what} - stops in plain words: {how}");
+                    if(asks && change is "move" or "swap" && moment==0 && none){
+                        // Asked for again, it is found in its new place and pressed there, once.
+                        string second="";
+                        var again=Task.Run(()=>Operator.Next(null!,goal,h,[],default)).GetAwaiter().GetResult();
+                        if(again.Action!="click")second="not found: "+again.Action+" "+again.Value;
+                        else{
+                            Task.Run(()=>Desktop.Describe(h,"click",again.Value,0,0)).GetAwaiter().GetResult();
+                            try{Task.Run(()=>Desktop.Execute(h,"click",again.Value,0,0,default,true,checkInput:_=>{},expectedView:again.View)).GetAwaiter().GetResult();}
+                            catch(Exception e){second=e.GetType().Name+" "+e.Message;}
+                        }
+                        string then=Ask("heard")[1..];
+                        Check(then==label+";",$"{what} - asked for again, pressed “{then}” {second}");
+                    }
                 }
             }
             Log(failed==0?"PASS moved button":"FAIL moved button");
