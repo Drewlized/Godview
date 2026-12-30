@@ -97,7 +97,9 @@ public static class Apps
         string key = Key(name);
         return Installed.FirstOrDefault(app => app.Names.Any(alias => Key(alias) == key))
             // "Paramount" for "Paramount+", but never "Notepad" for "Notepad++".
-            ?? (key.Contains('+') ? null : Installed.Where(app => app.Names.Any(alias => Key(alias) == key + "+")).Take(2).ToArray() is [var one] ? one : null);
+            ?? (key.Contains('+') ? null : Installed.Where(app => app.Names.Any(alias => Key(alias) == key + "+")).Take(2).ToArray() is [var one] ? one : null)
+            // "GIMP" for "GIMP 3.2.8" and "7-Zip" for "7-Zip File Manager", when only one app is called that.
+            ?? (Installed.Where(app => AppNames.SameProgram(name, app.Name)).Take(2).ToArray() is [var only] ? only : null);
     }
 
     internal static bool SameExecutable(string expected,string? observed)=>

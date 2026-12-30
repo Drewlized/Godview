@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -39,6 +40,20 @@ internal sealed record MenuWalk(string Keys,string Menu,string Entry)
     internal static bool Media(ProgramAct act)=>act is ProgramAct.Pause or ProgramAct.Play or ProgramAct.StopPlaying or ProgramAct.NextItem or ProgramAct.PreviousItem or
         ProgramAct.FullScreen or ProgramAct.LeaveFullScreen or ProgramAct.Playlist or ProgramAct.Repeat;
     internal static bool Picture(ProgramAct act)=>act is ProgramAct.BlackAndWhite or ProgramAct.FlipAcross or ProgramAct.FlipDown or ProgramAct.Tool or ProgramAct.Menu;
+    /// <summary>
+    /// Whether GIMP's menus are English, decided the way GIMP itself does: its own setting first, then these variables, then the language of Windows.
+    /// Its entries can't be read, and in another language the same letter can be another entry. In doubt this says no.
+    /// </summary>
+    internal static bool GimpEnglish(IEnumerable<string> settings,IEnumerable<string?> variables,int windows)
+    {
+        static bool English(string language)=>Regex.IsMatch(language,"(?i)^(?:en(?:[_.@-].*)?|c(?:\\..*)?|posix)$");
+        var own=settings.Select(text=>Regex.Matches(text,@"(?m)^\s*\(language\s+""([^""]*)""\s*\)").LastOrDefault()?.Groups[1].Value??"").ToArray();
+        if(own.Any(l=>l!="" && !English(l)))return false;
+        if(own.Length>0 && own.All(l=>l!=""))return true;
+        var set=variables.Where(v=>!string.IsNullOrEmpty(v)).ToArray();
+        // LANGUAGE can list several, and the first one counts.
+        return set.Length>0?set.All(v=>English(v!.Split(':')[0])):(windows&0x3FF)==9;
+    }
     /// <summary>"Pause Space", "Media Alt+M" and "Playlist Ctrl+L" carry the key behind the name.</summary>
     internal static string Label(string name)=>ProgramCommand.Label(Regex.Replace(name,@"\s+(?:(?:Ctrl|Alt|Shift)\+\S.*|F\d{1,2}|Space|Esc|[A-Z])$",""));
 }
@@ -71,22 +86,36 @@ public static partial class Desktop
         return (WalkStyle(h,-16)&0xC00000)!=0xC00000 && WalkRect(h,out var r) && WalkInfo(WalkMonitor(h,2),ref info) && r.Left<=info.Whole.Left && r.Top<=info.Whole.Top && r.Right>=info.Whole.Right && r.Bottom>=info.Whole.Bottom;
     }
     static bool FillsAny(uint process)=>WindowsOfProcess(process).Any(FillsScreen);
+    // A menu opened with the keyboard can become the window in front. It still belongs to the program.
+    static bool MenuInFront(ProgramWay way)=>GetForegroundWindow() is var front && (front==way.Handle || OpenMenus(way.Process).Contains(front));
+    static void RequireMenu(ProgramWay way){if(!MenuInFront(way))RequireFocus(way.Handle);}
     // Only while a menu is open. Without one, Escape means something else.
     static void CloseMenus(ProgramWay way,nint[] before)
     {
-        for(int i=0;i<5 && GetForegroundWindow()==way.Handle && OpenMenus(way.Process).Except(before).Any();i++){Send(Key(27),Key(27,2));Thread.Sleep(120);}
+        for(int i=0;i<5 && MenuInFront(way) && OpenMenus(way.Process).Except(before).Any();i++){Send(Key(27),Key(27,2));Thread.Sleep(120);}
     }
     static void MenuKey(ProgramWay way,char key,CancellationToken ct,Action guard)
     {
-        guard();ct.ThrowIfCancellationRequested();RequireFocus(way.Handle);
+        guard();ct.ThrowIfCancellationRequested();RequireMenu(way);
         Send(Key(key),Key(key,2));
     }
 
     /// <summary>Programs whose buttons have no names. Null when this program or request is not one of them.</summary>
     static ProgramWay? PlanMenuWalk(ProgramWay way,string process)=>process switch{
         "vlc" when MenuWalk.Media(way.Command.Act)=>way,
-        "gimp-3" when MenuWalk.Gimp(way.Command)!=null=>way,
+        "gimp-3" when MenuWalk.Gimp(way.Command)!=null && EnglishGimp()=>way,
         _=>null};
+    [DllImport("kernel32.dll")] static extern ushort GetUserDefaultUILanguage();
+    static bool EnglishGimp()
+    {
+        // Its settings are somewhere else then.
+        if(!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GIMP3_DIRECTORY")))return false;
+        try{
+            string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"GIMP");
+            var files=Directory.Exists(folder)?Directory.GetDirectories(folder,"3.*").Select(d=>Path.Combine(d,"gimprc")).Where(File.Exists).Select(File.ReadAllText).ToArray():[];
+            return MenuWalk.GimpEnglish(files,new[]{"LANGUAGE","LC_ALL","LC_MESSAGES","LANG"}.Select(Environment.GetEnvironmentVariable),GetUserDefaultUILanguage());
+        }catch(Exception e)when(e is IOException or UnauthorizedAccessException){return false;}
+    }
 
     static string WalkMenus(ProgramWay way,CancellationToken ct,Action guard)=>way.Program=="vlc"?WalkVlc(way,ct,guard):WalkGimp(way,MenuWalk.Gimp(way.Command)!,ct,guard);
 
@@ -157,6 +186,8 @@ public static partial class Desktop
             },1800,ct);
             try{
                 if(items.Length==0){answer=$"I asked VLC for its {walk.Menu} menu, but couldn’t read it.";continue;}
+                // The entry for a video can also be chosen while a song plays. Then nothing would happen.
+                if(walk.Entry=="fullscreen" && !items.Any(i=>MenuWalk.Label(i.Current.Name??"")=="video track" && i.Current.IsEnabled))continue;
                 var found=items.Where(i=>MenuWalk.Label(i.Current.Name??"")==walk.Entry).ToArray();
                 if(found.Length==0){
                     string other=act==ProgramAct.Pause?"play":act==ProgramAct.Play?"pause":"";
@@ -166,7 +197,7 @@ public static partial class Desktop
                 if(found.Length>1)continue;
                 if(!found[0].Current.IsEnabled){answer=act==ProgramAct.StopPlaying?"Nothing is playing in VLC.":$"“{walk.Entry}” is turned off in VLC right now.";continue;}
                 if(!found[0].TryGetCurrentPattern(InvokePattern.Pattern,out var press)){answer=$"VLC doesn’t let me choose “{walk.Entry}” in its {walk.Menu} menu.";continue;}
-                guard();ct.ThrowIfCancellationRequested();RequireFocus(way.Handle);
+                guard();ct.ThrowIfCancellationRequested();RequireMenu(way);
                 ((InvokePattern)press).Invoke();
             }finally{Until(()=>!OpenMenus(way.Process).Except(before).Any(),400,default);CloseMenus(way,before);}
             string chose=$"I chose “{walk.Entry}” in VLC’s {walk.Menu} menu";

@@ -319,6 +319,10 @@ foreach (var (q, typed) in new[] { ("insert a table", ""), ("insert a picture", 
 foreach (var (kind, title, takes) in new[] { ("Scintilla", "new 1 - Notepad++", true), ("SALFRAME", "Untitled 1 — LibreOffice Writer", true), ("SALFRAME", "Untitled 1 — LibreOffice Calc", false), ("KiTTY", "Prompt", false) })
     Check(Equals(Call("PictureProof", "EditorWindow", kind, title), takes), $"“{title}” takes typed text without a text box: {takes}");
 // Menus of programs whose buttons have no names.
+foreach (var (own, variable, windows, english) in new[] { ("", "", 1033, true), ("", "", 2057, true), ("", "", 1031, false), ("(language \"de\")", "", 1033, false), ("(theme \"x\")\n(language \"en_US\")\n", "", 1031, true), ("(language \"\")", "", 3082, false),
+    ("", "de_DE.UTF-8", 1033, false), ("", "en_GB.UTF-8", 1031, true), ("", "C", 1031, true), ("# (language \"de\")", "", 1033, true), ("(language \"enm\")", "", 1033, false) })
+    Check(Equals(Call("MenuWalk", "GimpEnglish", new[] { own }, new[] { variable }, windows), english), $"GIMP with “{own}”, “{variable}” and Windows {windows} is English: {english}");
+Check(Equals(Call("MenuWalk", "GimpEnglish", new[] { "(language \"en\")", "(language \"fr\")" }, new[] { "" }, 1033), false), "Two GIMP settings that differ are no proof");
 foreach (var (name, label) in new[] { ("Media Alt+M", "media"), ("Pause", "pause"), ("Play", "play"), ("Playlist Ctrl+L", "playlist"), ("Fullscreen Interface F11", "fullscreen interface"), ("&Stop", "stop"), ("Next N", "next"), ("Open File... Ctrl+O", "open file") })
     Check(Call("MenuWalk", "Label", name) is string got && got == label, $"The entry “{name}” is called “{Call("MenuWalk", "Label", name)}”, not “{label}”");
 // Everyday commands in programs without a route of their own.

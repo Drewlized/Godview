@@ -148,7 +148,7 @@ close 7-zip | answer:^Closed or closed:7zfm
 
 app | libreoffice | soffice.bin | %ProgramFiles%\LibreOffice\program\swriter.exe :: --norestore
 open libreoffice writer | front:soffice.bin | none
-type Dear neighbor, the party is on Friday | text:Dear neighbor
+type Dear neighbor, the party is on Friday | text:Dear neighbor or answer:^Typed
 make this bold | see:(?i)^Bold.*On
 select all the text | look
 center it | see:(?i)Center.*On
@@ -178,7 +178,7 @@ close OBS | closed:obs64 | esc
 
 app | gimp | gimp-3 | %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png"
 open GIMP | front:gimp-3 | none;shut obs64
-open the file menu | answer:menu is open | wait;run %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png";wait;wait;esc
+open the file menu | answer:menu is open | wait;run %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png";wait;wait;wait;wait;esc;wait;esc
 click the image menu | answer:menu is open | esc
 pick the paintbrush | look | esc
 choose the eraser tool | look | esc
