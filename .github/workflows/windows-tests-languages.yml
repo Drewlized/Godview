@@ -26,12 +26,12 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: |
-          pip install -q "sherpa-onnx==1.13.8" soxr numpy
+          pip install -q "onnxruntime==1.29.0" phonemizer-fork espeakng-loader soxr numpy
           curl -sSL --fail https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2 | tar xj &
           curl -sSL --fail -o turbo.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin
           wait
           echo "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69  turbo.bin" | sha256sum -c
-          python3 tests/mixed-languages/voices.py kokoro-int8-multi-lang-v1_0 sound 2>/dev/null
+          python3 tests/mixed-languages/voices.py kokoro-int8-multi-lang-v1_0 sound
       - run: dotnet run --project tests/mixed-languages -c Release -- turbo.bin sound "$LANGUAGE" "$PART"
         env:
           LANGUAGE: ${{ matrix.lang }}

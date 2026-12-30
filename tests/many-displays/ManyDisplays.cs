@@ -16,6 +16,7 @@ namespace DrewOrbit;
 //   --arrange n only on a throwaway computer: sets the display to 1920x1080 with n% scaling
 //   --window    the made-up program that is used as the target
 //   --look      changes nothing and shows nothing: reads the displays of this PC, for a PC that is in use
+//   --hidden    for a PC that is in use: reads the displays, then moves and presses made-up windows on a desktop nobody sees
 //   (nothing)   everything
 internal static class ManyDisplays{
     static int passed,failed;
@@ -175,8 +176,25 @@ internal static class ManyDisplays{
         }
     }
 
+    // ---- a desktop of its own, so that nothing shows and the keyboard and mouse stay with the person
+    [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] struct Startup{public int Size;public string? A,Desktop,Title;public int X,Y,W,H,Cols,Rows,Fill,Flags;public short Show,Bytes;public nint Extra,In,Out,Err;}
+    [StructLayout(LayoutKind.Sequential)] struct Started{public nint Process,Thread;public int Pid,Tid;}
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern nint CreateDesktopW(string name,nint device,nint mode,uint flags,uint access,nint security);
+    [DllImport("user32.dll")] static extern bool CloseDesktop(nint h);
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern bool CreateProcessW(string exe,StringBuilder line,nint a,nint b,bool inherit,uint flags,nint env,string? dir,ref Startup s,out Started p);
+    static bool unseen;
+    static int Hidden(){
+        string log=Path.Combine(Path.GetTempPath(),"many-displays-"+Guid.NewGuid().ToString("N")+".txt"),name="ManyDisplays"+Guid.NewGuid().ToString("N");
+        nint desk=CreateDesktopW(name,0,0,0,0x1ff,0);if(desk==0){Say("Windows gave no hidden desktop.");return 1;}
+        try{
+            var s=new Startup{Size=Marshal.SizeOf<Startup>(),Desktop=name};string exe=Environment.ProcessPath!;
+            if(!CreateProcessW(exe,new StringBuilder($"\"{exe}\" --unseen \"{log}\""),0,0,false,0x08000000,0,null,ref s,out var p)){Say("The hidden part did not start.");return 1;}
+            using var run=Process.GetProcessById(p.Pid);if(!run.WaitForExit(240000)){run.Kill(true);Say("The hidden part took too long and was ended.");}
+            string text=File.Exists(log)?File.ReadAllText(log):"";Say(text);return text.Contains("\nPASS ") && !text.Contains("\nFAIL")?0:1;
+        }finally{CloseDesktop(desk);try{File.Delete(log);}catch(IOException){}}
+    }
     static void All(){
-        Look();
+        if(!unseen)Look();
         using var child=new Child();var screens=Desktop.ReplyScreens();
         string Of(Desktop.ReplyScreen s)=>$"{s.Scale*100:0}% at {s.Bounds.X},{s.Bounds.Y}";
         nint Show(string kind,Rectangle r){nint h=nint.Parse(child.Ask($"show {kind} {r.X} {r.Y} {r.Width} {r.Height}"));Rest(350);return h;}
@@ -187,8 +205,7 @@ internal static class ManyDisplays{
                 nint h=Show(kind,Spot(s));var client=Client(h);float unit=client.Width/(float)Math.Max(1,(Edges(h).Width/(float)s.Scale));
                 unit=(float)s.Scale;
                 Check(s.Bounds.Contains(client),$"{at}: the window is there ({client})");
-                var (image,_)=Wait(Desktop.FullView("read display "+s.Number,h,default));
-                using(var b=Picture(image)){string gone=Missing(b,new(client.X-s.Bounds.X,client.Y-s.Bounds.Y,client.Width,client.Height),unit);Check(gone=="",$"{at}: seen at the right place in the picture of the display {(gone==""?"":"- not "+gone)}");}
+                if(!unseen)using(var b=Picture(Wait(Desktop.FullView("read display "+s.Number,h,default)).image)){string gone=Missing(b,new(client.X-s.Bounds.X,client.Y-s.Bounds.Y,client.Width,client.Height),unit);Check(gone=="",$"{at}: seen at the right place in the picture of the display {(gone==""?"":"- not "+gone)}");}
                 using(var b=Picture(Off(()=>Operator.Capture(h)))){
                     var edges=Edges(h);float f=b.Width/(float)edges.Width;
                     string gone=Missing(b,new((client.X-edges.X)*f,(client.Y-edges.Y)*f,client.Width*f,client.Height*f),unit*f);
@@ -200,13 +217,14 @@ internal static class ManyDisplays{
                     var plan=Operator.Next(null!,"click weekly report",h,[],default).GetAwaiter().GetResult();if(plan.Action!="click")return plan.Action+" "+plan.Value;
                     Desktop.Describe(h,"click",plan.Value,0,0);Desktop.Execute(h,"click",plan.Value,0,0,default,true,expectedView:plan.View);return "";});
                 Rest(250);string heard=child.Ask("heard "+kind);Check(how=="" && heard==".button;",$"{at}: “click weekly report” presses it once {(heard==".button;" && how==""?"":"- "+how+" "+heard)}");
+                if(unseen)continue;
                 // A place in a picture, as the vision model gives it: thousandths of the window. Three spots on the button.
                 child.Ask($"show {kind} {Spot(s).X} {Spot(s).Y} {Spot(s).Width} {Spot(s).Height}");Rest(250);client=Client(h);
                 foreach(var (x,y) in new[]{(76,76),(145,90),(214,104)}){
                     var e=Edges(h);int px=(int)Math.Round((client.X-e.X+x*s.Scale)*1000/e.Width),py=(int)Math.Round((client.Y-e.Y+y*s.Scale)*1000/e.Height);string before=child.Ask("heard "+kind);
-                    how=Off(()=>{Desktop.Inspect(h);Desktop.Describe(h,"click","",px,py);Desktop.Execute(h,"click","",px,py);return "";});
+                    how=Off(()=>{Desktop.Inspect(h);string id=Desktop.GroundPoint(h,px,py,"click weekly report");if(id=="")return "no control there";Desktop.Execute(h,"click",id,0,0,default,true);return "";});
                     Rest(250);heard=child.Ask("heard "+kind)[before.Length..];
-                    Check(heard=="button;",$"{at}: a click at {px},{py} of the picture presses the button there {(heard=="button;"?"":"- "+heard)}");
+                    Check(heard=="button;",$"{at}: a click at {px},{py} of the picture presses the button there {(heard=="button;"?"":"- "+how+" "+heard)}");
                 }
             }catch(Exception e){Check(false,$"{at}: {e.GetType().Name} {e.Message}");}
         }
@@ -228,6 +246,7 @@ internal static class ManyDisplays{
         }
         child.Ask("hide aware");child.Ask("hide unaware");
 
+        if(unseen)return;
         // Godview's own drawings: the arrow, a label, the marking arrow, the caption and the floating answer.
         using var arrow=new OrbitPointer();
         foreach(var s in screens){
@@ -255,6 +274,8 @@ internal static class ManyDisplays{
     }
     [STAThread] static int Main(string[] args){
         if(args.Contains("--window")){Window();return 0;}
+        if(args.Contains("--hidden")){F.Application.EnableVisualStyles();Desktop.Pace=PointerPace.Fast;AppPaths.UseIsolatedLocalDataRoot(Path.Combine(Path.GetTempPath(),"many-displays-none"));Look();int seen=failed;Say($"{passed} checks of the displays, {failed} failed. Now the hidden part.");return Hidden()+seen;}
+        if(args.Contains("--unseen")){unseen=true;Console.SetOut(new StreamWriter(args[^1]){AutoFlush=true});}
         if(args.Contains("--arrange"))return Arrange(int.Parse(args[^1]));
         F.Application.EnableVisualStyles();SynchronizationContext.SetSynchronizationContext(null);
         AppPaths.UseIsolatedLocalDataRoot(Path.Combine(Path.GetTempPath(),"many-displays-"+Guid.NewGuid().ToString("N")));

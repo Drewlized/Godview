@@ -29,6 +29,11 @@ jobs:
             if ($LASTEXITCODE) { "Windows did not take $percent%"; $bad++; continue }
             pwsh -NoProfile -File ./tests/windows-trial/AsUser.ps1 tests/many-displays/Run.ps1 -Minutes 4
             if ($LASTEXITCODE) { $bad++ }
+            if ($percent -eq 150) {
+              '=== 150%, hidden'
+              pwsh -NoProfile -File ./tests/windows-trial/AsUser.ps1 tests/many-displays/Run.ps1 -ScriptArgs --hidden -Minutes 4
+              if ($LASTEXITCODE) { $bad++ }
+            }
           }
           exit $bad
         shell: pwsh
