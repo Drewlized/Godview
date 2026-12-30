@@ -86,7 +86,7 @@ namespace DrewOrbit{
         static void Opens(string button,string next)=>Desktop.On[button]=()=>Desktop.Shown.Add(next);
         static bool Did(params string[] what)=>Desktop.Did.SequenceEqual(what);
         internal static async Task Trials(Action<bool,string> Check){
-            const string ask="click Library, then Photos and then Recent";
+            const string ask="click Library, then click Photos and then open Recent";
             List<string> steps=[],pressed=[];LongTask job=new();
             Task<KnownAnswer> Go(Popup p,string q,CancellationToken t=default){steps=[];pressed=[];job=new();return p.KnownPart(q,7,new(1,7),steps,pressed,job,t,1);}
             static KnownStep Press(string name,string? see=null)=>new(KnownDo.Press,[name],"Button",Then:see==null?null:new(See:[see]),Wait:800);
@@ -99,7 +99,7 @@ namespace DrewOrbit{
 
             p=Fresh("Library");Desktop.FastDesk.PressesOn=false;Opens("Library","Photos");Opens("Photos","Recent");
             Check(!await p.KnownPresses(ask,7,default) && (await Go(p,ask)).Answer==null && Did() && Desktop.Screens==0,"switched off: nothing is read or pressed");
-            foreach(string q in new[]{"click Library","click Library here then Photos","how do I click Library then Photos","click Library then Photos please thanks","double-click Library then Photos","draft Library then Photos","play Library then Photos","don't click Library then Photos","click Library and then delete it"}){
+            foreach(string q in new[]{"click Library","click Library here then Photos","how do I click Library then Photos","click Library then Photos please thanks","double-click Library then Photos","draft Library then Photos","play Library then Photos","don't click Library then Photos","click Library and then delete it","click Library then scrap that"}){
                 p=Fresh("Library","Photos");Check(!await p.KnownPresses(q,7,default) && (await Go(p,q)).Answer==null && Did(),"stays on today's way: "+q);
             }
             p=Fresh("Library");p.Navigate.IsChecked=false;Check(!await p.KnownPresses(ask,7,default) && (await Go(p,ask)).Answer==null && Did(),"with automatic actions off, today's questions come");
@@ -107,20 +107,20 @@ namespace DrewOrbit{
             p=Fresh("Library");Desktop.Front=8;Check(!await p.KnownPresses(ask,7,default) && Did(),"another window in front: nothing");
 
             p=Fresh("Library");Opens("Library","Photos");Desktop.Asks.Add("Photos");
-            a=await Go(p,"click Library then Photos");
+            a=await Go(p,"click Library then click Photos");
             Check(a.Answer==null && Did("Library") && p.asked.Count==0 && steps.Count==1 && job.Count==1 && pressed.SequenceEqual(["Library"]) && a.Idle.At==2,"a step that needs a question goes on the ordinary way, which knows what was pressed");
             Check(p.complete==0,"a job that is not finished is not called complete");
             p=Fresh("Library");Desktop.On["Library"]=()=>Desktop.Front=9;
-            a=await Go(p,"click Library then Photos");
+            a=await Go(p,"click Library then click Photos");
             Check(a.Answer?.Contains("another window")==true && Did("Library"),"another window came in front: stops and says so. "+a.Answer);
             p=Fresh("Library","Other");Desktop.On["Library"]=()=>{Desktop.Shown.Add("Photos");};Desktop.On["Photos"]=()=>Desktop.Front=9;
-            a=await Go(p,"click Library then Photos then Recent");
+            a=await Go(p,"click Library then click Photos then click Recent");
             Check(a.Answer!=null && Did("Library","Photos") && p.complete==0,"the window changed after a later press: it doesn’t go on there. "+a.Answer);
             Check(KnownWords.Presses(new(FastWhy.WindowChanged,1,false,false),["Library"])=="Another window came in front, so I stopped. Before that I clicked “Library”.","a window that came in front between two presses ends it too");
             p=Fresh("Library","Photos");
             // Two looks alike in a row, and the job's own limits.
             job=new();steps=[];pressed=[];for(int i=0;i<LongTask.Most;i++){job.Saw("v"+i);job.Did("click","x"+i);}
-            a=await p.KnownPart("click Library then Photos",7,new(1,7),steps,pressed,job,default,1);
+            a=await p.KnownPart("click Library then click Photos",7,new(1,7),steps,pressed,job,default,1);
             Check(a.Answer?.Contains("the most I do for one job")==true && Did(),"the limit of the whole job counts here too");
             p=Fresh("Library");using(var stop=new CancellationTokenSource()){Desktop.On["Library"]=stop.Cancel;bool ended=false;
                 try{await Go(p,ask,stop.Token);}catch(OperationCanceledException){ended=true;}

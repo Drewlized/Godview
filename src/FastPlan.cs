@@ -64,11 +64,14 @@ internal static class FastAsked{
     static readonly Regex Ends=new("^"+Tail+"(?:$|(?="+Join+" ))",Plain);
     static readonly Regex Object=new("^(.+? )"+Tail+"(?:$|(?="+Join+" ))",Plain);
     // Only for a part that is not the name of a known control.
-    static readonly Regex Doubt=new(@"\b(?:don|dont|not|never|without|except|unless|if|avoid|instead|rather|but|skip|no|nope|only|until|till|when|once|before|after|later|tomorrow|tonight|today|again|twice|times|or|maybe|wait|stop|cancel|forget|leave|scratch|nevermind|undo|ignore|besides|everything|anything|nothing|kidding|joking|oops|hold on|hang on|actually|sorry|mean|said|says|told|let me|ask me|with me|(?:my|your) mind)\b|^(?:play|pause|type|write|enter|search|find|look|scroll|close|quit|exit|delete|remove|clear|turn|set|make|mute|unmute|go|tell|show|read|send|say|drag|move|copy|paste|rename|save|start|run|do|put|add|buy|call|check|see|i|you|it|he|she|they|we|that|this)\b",Plain);
+    static readonly Regex Doubt=new(@"\b(?:don|dont|not|never|without|except|unless|if|avoid|instead|rather|but|skip|no|nope|only|until|till|when|once|before|after|later|tomorrow|tonight|today|again|twice|times|or|maybe|wait|stop|cancel|forget|leave|scratch|nevermind|undo|ignore|besides|everything|anything|nothing|kidding|joking|oops|hold on|hang on|actually|sorry|mean|said|says|told|let me|ask me|with me|(?:my|your) mind|it|that|this|one|ones|them|these|those)\b|^(?:play|pause|type|write|enter|search|find|look|scroll|close|quit|exit|delete|remove|clear|turn|set|make|mute|unmute|go|tell|show|read|send|say|drag|move|copy|paste|rename|save|start|run|do|put|add|buy|call|check|see|i|you|it|he|she|they|we|that|this)\b",Plain);
 
     // The names in the order they were asked for. A control's own name may hold "and" or a comma,
     // so names that are known are read first.
-    internal static string[]? Read(string request,IEnumerable<string> labels){
+    internal static string[]? Read(string request,IEnumerable<string> labels)=>Read(request,labels,out _);
+    // Said: whether that part had its own "click", "open" or the like.
+    internal static string[]? Read(string request,IEnumerable<string> labels,out bool[] said){
+        var verbs=new List<bool>();said=[];
         string rest;
         try{rest=request.Normalize(NormalizationForm.FormKC).ToLowerInvariant();}catch(ArgumentException){return null;}
         if(rest.Length>400)return null;
@@ -93,11 +96,12 @@ internal static class FastAsked{
                 if(!verb && !word || Object.Match(rest) is not {Success:true} found)return null;
                 name=found.Groups[1].Value.Trim();
                 if(name.Contains(',') || name.Count(c=>c==' ')>3 || Doubt.IsMatch(name))return null;
-                parts.Add(name);rest=rest[found.Length..];
+                parts.Add(name);verbs.Add(verb);rest=rest[found.Length..];
                 continue;
             }
-            parts.Add(name);rest=rest[Ends.Match(rest).Length..];
+            parts.Add(name);verbs.Add(verb);rest=rest[Ends.Match(rest).Length..];
         }
+        said=verbs.ToArray();
         return parts.Count==0?null:parts.ToArray();
     }
     // A quick look at the first words, before anything is read from the screen.

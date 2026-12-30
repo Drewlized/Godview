@@ -66,11 +66,14 @@ internal static class FastPlanning{
     internal static FastNo Check(string request,FastScreen screen,IReadOnlyList<string> labels,IReadOnlyList<string> pressed,Func<string,bool> lasting){
         var why=FastScope.Judge(request,new FastPlan(labels.Select(l=>new FastStep(l)).ToArray()),lasting,pressed);
         if(why!=FastWhy.None)return why==FastWhy.Approval?FastNo.Approval:FastNo.NotOnlyPresses;
-        var parts=FastAsked.Read(request,[..screen.Controls.Select(c=>c.Name),..pressed]);
+        var parts=FastAsked.Read(request,[..screen.Controls.Select(c=>c.Name),..pressed],out var said);
         if(parts==null || parts.Length<pressed.Count+labels.Count)return FastNo.NotOnlyPresses;
         for(int i=0;i<labels.Count;i++){
             string part=parts[pressed.Count+i],name=FastScope.Words(labels[i]);
             var fits=screen.Controls.Where(c=>FastScope.Words(c.Name)==part).ToArray();
+            // "Then photos" could be a button that is still to come, and "then nah" is none. Without a "click"
+            // of its own, such a part sends the whole request back before the first press.
+            if(fits.Length==0 && name==part && !said[pressed.Count+i])return FastNo.NotOnlyPresses;
             // A longer name is good only when it is the single one, and nothing has the exact name.
             if(fits.Length==0 && name!=part)fits=screen.Controls.Where(c=>Nearly(part,c)).ToArray();
             if(fits.Length>1 || name!=part && (fits.Length==0 || fits[0].Name!=labels[i]))return FastNo.Unclear;
