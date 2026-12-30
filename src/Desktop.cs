@@ -169,6 +169,12 @@ public static partial class Desktop
     }
 
     static InvalidOperationException Error(string reason) => new(reason);
+    static InvalidOperationException Error(string reason,StopReason cause) => StopReasons.Mark(new(reason),cause);
+    internal static string Program(StopReason cause,IntPtr target){
+        var h=cause is StopReason.NotInFront or StopReason.WindowsRefused?GetForegroundWindow():target;
+        try{return GetWindowThreadProcessId(h,out uint pid)!=0?ProcessName(pid):"unknown";}
+        catch(Exception e)when(e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){return "unknown";}
+    }
     static string Clean(string text, int max=90)
     {
         text=Regex.Replace(text,@"[\p{C}\s]+"," ").Trim();
@@ -262,9 +268,9 @@ public static partial class Desktop
     }
     static uint Check(IntPtr h,bool reading=false)
     {
-        if(!Candidate(h) || !IsWindowEnabled(h) || IsHungAppWindow(h)) throw Error(WhyRefused(h));
+        if(!Candidate(h) || !IsWindowEnabled(h) || IsHungAppWindow(h)) throw Refused(h);
         GetWindowThreadProcessId(h,out uint pid);
-        if(!StandardUser(pid)) throw Error(WhyRefused(h));
+        if(!StandardUser(pid)) throw Refused(h);
         var b=new StringBuilder(200);
         GetClassName(h,b,b.Capacity);
         if(!reading && ProcessName(pid) is ("code" or "cursor" or "devenv" or "codex"))
@@ -276,7 +282,7 @@ public static partial class Desktop
             or "putty" or "keepass" or "1password" or "bitwarden"
             || b.ToString() is "ConsoleWindowClass" or "CASCADIA_HOSTING_WINDOW_CLASS" or "VirtualConsoleClass"
             || TitleGuard.Protected(ProcessName(pid),Name(h)))
-            throw Error("Godview cannot control terminals, system prompts or protected apps.");
+            throw Error("Godview cannot control terminals, system prompts or protected apps.",StopReason.Protected);
         return pid;
     }
 
@@ -486,7 +492,7 @@ public static partial class Desktop
         token.ThrowIfCancellationRequested();
     }
     internal static void RequirePointerIdle(bool held){
-        if(held)throw new InputTakeoverException("You took over the controls. I stopped.");
+        if(held)throw new InputTakeoverException("You used a mouse button, so I stopped.",StopReason.YourInput);
     }
     static readonly object pointerLock=new();
     static Point? lastPointer;
@@ -563,7 +569,7 @@ public static partial class Desktop
         if(IsIconic(hwnd)) ShowWindowAsync(hwnd,9);
         if(GetForegroundWindow()!=hwnd) SetForegroundWindow(hwnd);
         if(!SpinWait.SpinUntil(()=>GetForegroundWindow()==hwnd && !IsIconic(hwnd),500))
-            throw Error("Select the target app and try again. Orbit couldn’t focus it.");
+            throw Error("Windows kept another app in front. Click the app you want once, then ask again.",StopReason.WindowsRefused);
     }
 
     internal static void InspectPointer(IntPtr hwnd)
@@ -728,7 +734,9 @@ public static partial class Desktop
         var view=current;
         if(view==null || view.Window!=hwnd || view.Pid!=Check(hwnd) || !SameView(view.Title,Name(hwnd),view.Page,()=>CurrentPage(hwnd)) || Bounds(hwnd)!=view.Bounds ||
             GetDpiForWindow(hwnd)!=view.Dpi || !view.Layout.SequenceEqual(Monitors()))
-            throw Error("The window changed since inspection. Try again.");
+            throw view!=null && view.Window==hwnd && view.Title!=Name(hwnd) && Bounds(hwnd)==view.Bounds?Error(TitleChanged,StopReason.TitleChanged):
+                view!=null && view.Window==hwnd && Bounds(hwnd)!=view.Bounds?Error("That window moved or changed size while I was working. Please ask again.",StopReason.TargetChanged):
+                Error("The window changed since inspection. Try again.");
         return view;
     }
 
@@ -1147,9 +1155,9 @@ public static partial class Desktop
 
     static void RequireFocus(IntPtr hwnd)
     {
-        if(GetForegroundWindow()!=hwnd || IsIconic(hwnd)) throw new InputTakeoverException("The active window changed. Action stopped.");
+        if(GetForegroundWindow()!=hwnd || IsIconic(hwnd)) throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);
         foreach(int k in new[]{16,17,18,91,92})
-            if(GetAsyncKeyState(k)<0) throw new InputTakeoverException("Release modifier keys first.");
+            if(GetAsyncKeyState(k)<0) throw new InputTakeoverException(StopReasons.Held(k),StopReason.HeldKey);
     }
 
     public static void Execute(IntPtr hwnd,string action,string value,int x,int y,CancellationToken token=default,bool showPointer=false,object? draftOwner=null,Action<bool>? checkInput=null,object? expectedView=null)
@@ -1273,7 +1281,7 @@ public static partial class Desktop
                 if(showPointer)
                 {
                     if(view.PointedAt is Point old && (!GetCursorPos(out var now) || Math.Abs(now.X-old.X)>5 || Math.Abs(now.Y-old.Y)>5))
-                        throw new InputTakeoverException("You moved the pointer. I stopped.");
+                        throw new InputTakeoverException("The mouse moved, so I stopped.",StopReason.YourInput);
                     Focus(hwnd);
                     var point=view.PointedAt??ActionPoint(a);
                     if(!OwnsPoint(hwnd,item,point))throw Error(Covering(hwnd,point));
