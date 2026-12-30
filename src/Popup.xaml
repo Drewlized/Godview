@@ -247,7 +247,7 @@
      <ScrollViewer Grid.Row="1" x:Name="ModelsPane" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
       <UniformGrid Columns="3" Margin="0,6,0,2" Name="ProfileGrid">
        <Button Content="Gaming" Tag="Gaming" Click="ChooseProfile" ToolTip="2B on CPU • keeps GPU space available for games" Padding="3,6"/>
-       <Button Content="Balanced" Tag="Balanced" Click="ChooseProfile" ToolTip="4B for everyday use • 27B for detailed analysis" Margin="3,0" Padding="3,6"/>
+       <Button Content="Balanced" Tag="Balanced" Click="ChooseProfile" ToolTip="4B for everyday use • 27B only if you allow it" Margin="3,0" Padding="3,6"/>
        <Button Content="Maximum" Tag="Maximum" Click="ChooseProfile" ToolTip="Use Qwen3.8 27B for every AI request" Padding="3,6"/>
       </UniformGrid>
       <TextBlock Name="ProfileHint" Foreground="#ACCFDB" FontSize="12" TextWrapping="Wrap" Margin="3,3"/>

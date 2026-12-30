@@ -184,6 +184,9 @@ public sealed class Voice : IDisposable
     }
     public float Gain { get; set; } = 1f;
     public double Speed { get; set; } = 1.0;
+    int loudness=100;
+    /// <summary>In percent, for its own voice only. It also changes a sentence that is being spoken.</summary>
+    internal int Loudness{get=>Volatile.Read(ref loudness);set=>Volatile.Write(ref loudness,Math.Clamp(value,10,100));}
     public bool SystemVoice { get => Selected == Voices[^1]; set => Selected = value ? Voices[^1] : DefaultVoice; }
     public event Action? Transcribing;
     public void Finish() => manual?.TrySetResult();
@@ -347,6 +350,7 @@ public sealed class Voice : IDisposable
                     Interlocked.Exchange(ref lastPacket,Environment.TickCount64);
                     var pcm = MemoryMarshal.Cast<byte, short>(e.Buffer.AsSpan(0, e.BytesRecorded));
                     float gain = Math.Clamp(Gain, .25f, 4f);
+                    MicLevel.Mine.Offer(e.Buffer,e.BytesRecorded,gain);
                     if(converter!=null)
                     {
                         if(e.BytesRecorded%4!=0)throw new IOException("Incomplete stereo frame.");
@@ -667,7 +671,7 @@ public sealed class Voice : IDisposable
         return Math.Clamp(MathF.Sqrt(Math.Max(0, rms - .001f) * 4.5f), 0, 1);
     }
 
-    sealed class Metered(BufferedWaveProvider buffer, Action<float> level, PlaybackReference reference, Func<bool> current,Action? consumed=null) : IWaveProvider
+    sealed class Metered(BufferedWaveProvider buffer, Action<float> level, PlaybackReference reference, Func<bool> current,Action? consumed=null,Func<int>? loudness=null) : IWaveProvider
     {
         public WaveFormat WaveFormat => buffer.WaveFormat;
         // Keep a fractional source index across WaveOut callbacks. Align all
@@ -680,6 +684,8 @@ public sealed class Voice : IDisposable
             consumed?.Invoke();
             if(!current())return 0;
             var pcm=MemoryMarshal.Cast<byte, short>(bytes.AsSpan(offset,n));
+            // Before the reference, so that echo removal compares with what the speakers play.
+            if(loudness?.Invoke() is int percent and <100)for(int i=0;i<pcm.Length;i++)pcm[i]=(short)(pcm[i]*percent/100);
             output.Add(pcm);
             level(Meter(pcm));
             return n;
@@ -852,7 +858,7 @@ public sealed class Voice : IDisposable
                     if(Volatile.Read(ref waiting)!=0)
                         lock(space)Monitor.PulseAll(space);
                 }
-                var provider=new Metered(buffer,level,OutputReference,Current,SignalSpace);
+                var provider=new Metered(buffer,level,OutputReference,Current,SignalSpace,()=>Loudness);
                 WaveOutEvent OpenPlayer(int number)
                 {
                     var output = new WaveOutEvent { DeviceNumber = number, DesiredLatency = 90, NumberOfBuffers = 3 };

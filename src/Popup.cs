@@ -195,7 +195,7 @@ public partial class Popup : Window
         SetupDock();if(!check && !fieldMode)SetupPanel();
         if(!trayStartup)Opacity=1;
         if(shortcutNotice!=null&&!trayStartup)Caption(shortcutNotice);
-        else if(speechSetupNeeded&&!trayStartup)Caption("Select ! to set up voice. Typing is available.");
+        BeginFirstStart();
         if(trayStartup){
             hidden=DateTime.UtcNow;
             Hide();
@@ -595,6 +595,10 @@ public partial class Popup : Window
             if(!check && !fieldMode && !conversationOnly && request!=1 && HistoryTurn(ref q) is string historyReply){
                 predictions.Reset();TraceStep("task history");
                 Thread(q,historyReply);if(Live)Caption(historyReply);return;
+            }
+            if(!check && !fieldMode && !conversationOnly && request!=1 && await ChangeTurn(q) is string changeReply){
+                predictions.Reset();TraceStep("own setting");
+                Thread(q,changeReply);if(Live)Caption(changeReply);return;
             }
             if(!check && !fieldMode && !conversationOnly && request!=1 && PanelTurn(text!,q) is string panelReply){
                 predictions.Reset();TraceStep("settings panel");

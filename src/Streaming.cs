@@ -196,6 +196,7 @@ internal sealed class Streaming : IDisposable
                         if(count==0)return;
                         Interlocked.Exchange(ref lastPacket,Environment.TickCount64);
                         float gain=Math.Clamp(voice.Gain,.25f,4f);
+                        MicLevel.Mine.Offer(e.Buffer,count,gain);
                         float[] block=converter?.Convert(e.Buffer.AsSpan(0,count),gain)??new float[count/2];
                         if(converter==null)
                         {

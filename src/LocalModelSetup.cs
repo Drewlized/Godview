@@ -5,8 +5,8 @@ using System.Threading.Tasks;
 
 namespace DrewOrbit;
 
-// Snapshot the selection before the first await. A Balanced request can use
-// either model, so a complete setup must cover both sides of Brain.SelectSize.
+// Snapshot the selection before the first await. Balanced works with the everyday
+// model alone. The very large one is optional and only comes when it is chosen itself.
 internal sealed class LocalModelSetup
 {
     internal enum Scope { Profile, Runtime, Model }
@@ -28,7 +28,7 @@ internal sealed class LocalModelSetup
             Scope.Model=>[Vision(model)],
             Scope.Profile=>profile switch{
                 "Gaming" when model=="2B"=>[runtime,Vision("2B")],
-                "Balanced" when model=="4B"=>[runtime,Vision("4B"),Vision("27B")],
+                "Balanced" when model=="4B"=>[runtime,Vision("4B")],
                 "Maximum" when model=="27B"=>[runtime,Vision("27B")],
                 "Manual"=>[runtime,Vision(model)],
                 _=>throw new ArgumentException("Select a supported local profile.")
@@ -36,6 +36,10 @@ internal sealed class LocalModelSetup
             _=>throw new ArgumentOutOfRangeException(nameof(scope))
         };
     }
+
+    static bool Here(Step step)=>step.Suffix==null?ModelInstaller.EngineRuntimePresent():ModelSafety.Required(step.Suffix).All(ModelSafety.Present);
+    internal long MissingBytes()=>steps.Where(s=>!Here(s)).Sum(s=>s.Bytes);
+    internal bool NothingHere=>!steps.Any(s=>s.Suffix!=null && Here(s));
 
     internal Task Install(Action<string> status,CancellationToken token)=>
         Run(async (step,report,ct)=>{

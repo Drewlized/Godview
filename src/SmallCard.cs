@@ -111,7 +111,8 @@ public partial class Popup
         if(mode==4){Caption("Answer the question first.");return;}
         if(!mini && IsVisible){ShowAudio(true);return;} // Pressed inside the open menu.
         ShowBar();
-        Notice("Voice","Voice isn’t set up yet. It needs the speech models.","Set up voice",()=>ShowAudio(true));
+        if(startFilesOn){setupHidden=false;NoteCard("My speech files are still coming. You can type to me now.");return;}
+        Notice("Voice","Voice isn’t set up yet. It needs the speech models.","Set up voice",GetFiles);
     }
     // Going back to another app folds the menu away. Unsent text and open
     // settings stay where they are.
