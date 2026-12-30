@@ -191,7 +191,7 @@ public partial class Popup
     OpenPick? pick;
     // "No, the other one" answers the question, so it isn't a correction of the request before it.
     partial void AnswerPick(string words,ref string prior){
-        if(PickOpen && (BestChoice.Answer(words)!=BestChoice.Reply.None || BestChoice.Named(words,pick!.Order,pick.Things)!=null))prior="";
+        if(PickOpen && ReadPick(pick!,words)!=(BestChoice.Reply.None,null))prior="";
     }
     // Words spoken before the question was asked can't be its answer.
     partial void DropPick(long spokenAt){if(spokenAt<=pick?.Asked)pick=null;}
@@ -208,32 +208,43 @@ public partial class Popup
         }catch(System.ComponentModel.Win32Exception){guideArrow=null;}
         return BestChoice.Question(order[at],order[at..],things,clues);
     }
+    static (BestChoice.Reply Reply,int? Named) ReadPick(OpenPick open,string words)=>BestChoice.Read(words,open.Order,open.At,open.Things,open.Clues);
     /// <summary>The answer to an open question, or null when these words are a request of their own. The question is over either way.</summary>
-    Func<CancellationToken,int,Task<string>>? TakePick(string words)
+    Func<CancellationToken,int,Task<string>>? TakePick(string words,bool click=false)
     {
         var open=PickOpen?pick:null;pick=null;
         if(open==null)return null;
-        var reply=BestChoice.Answer(words);
+        HideGuide();
+        var (reply,named)=ReadPick(open,words);
         int left=open.Order.Length-open.At;
-        if(reply==BestChoice.Reply.Yes)return (token,trace)=>open.Do(open.Order[open.At],token,trace);
+        if(reply==BestChoice.Reply.Yes)return Take(open.Order[open.At]);
         // With two, "the other one" can only mean one thing.
-        if(reply==BestChoice.Reply.Other && left==2)return (token,trace)=>open.Do(open.Order[open.At+1],token,trace);
+        if(reply==BestChoice.Reply.Other && left==2)return Take(open.Order[open.At+1]);
         if(reply is BestChoice.Reply.No or BestChoice.Reply.Other){
             string text=left>1 && open.At<3?AskPick(open.Things,open.Order,open.At+1,open.Clues,open.Do):"Okay, I left it alone. Point at the one you want and say “click this”.";
             return (_,_)=>Task.FromResult(text);
         }
-        if(BestChoice.Named(words,open.Order,open.Things) is int named)return (token,trace)=>open.Do(named,token,trace);
+        if(named is int chosen)return Take(chosen);
         return null;
+        // Over another app's sound a spoken yes may not be the person's. The button is.
+        Func<CancellationToken,int,Task<string>> Take(int n)=>async(token,trace)=>{
+            if(click)await Review(words,BestChoice.Question(n,open.Order,open.Things,open.Clues),"Yes",token,true);
+            return await open.Do(n,token,trace);
+        };
     }
     // Yes only says which one. Everything that asks before it acts still asks.
-    string AskDoubt(Desktop.Doubt found)
+    // Steps: what this task has already done.
+    async Task<string> AskDoubt(Desktop.Doubt found,List<string> steps,List<string> pressed,CancellationToken now,int id)
     {
-        return AskPick(found.Things,found.Order,0,found.Clues,async(n,token,trace)=>{
+        // Save, delete and the like go through the usual approval below, which never presses them by itself. A question first would only be a second one.
+        if(found.Things.All(t=>Desktop.LastingEffect(t.Name)))return await Use(found.Order[0],now,id);
+        return AskPick(found.Things,found.Order,0,found.Clues,Use);
+        async Task<string> Use(int n,CancellationToken token,int trace){
             var thing=found.Things[n];
             if(!Desktop.Viewable(found.Window))return "That window isn’t available anymore.";
             Desktop.Decide(new(found.Window,found.Goal,thing.Kind,thing.Name,thing.Box,thing.Kind==""?new Point(thing.Box.Left+thing.Box.Width/2,thing.Box.Top+thing.Box.Height/2):null));
-            try{Attach(2);return await Operate(found.Goal,found.Window,token,trace);}
+            try{Attach(2);return await Operate(found.Goal,found.Window,token,trace,done:steps,before:pressed);}
             finally{Desktop.Decide(null);}
-        });
+        }
     }
 }

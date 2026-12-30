@@ -131,9 +131,17 @@ internal static class BestChoice
     internal static bool Harmless(string label)=>undone.IsMatch(Regex.Replace(label.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim());
 
     internal enum Reply{None,Yes,No,Other}
-    static readonly Regex yes=new(@"^(?:yes|yeah|yep|yup|ya|sure|correct|right|exactly|perfect|okay|ok|that one|that s (?:it|the one|right)|this one|do it|go ahead|click it|that)(?! click)(?: (?:yes|yeah|please|that one|that s it|that s the one|do it|go ahead|click it|click that|the one|one|right|thanks|exactly))*$",RegexOptions.CultureInvariant);
+    static readonly Regex yes=new(@"^(?:yes|yeah|yep|yup|ya|sure|correct|right|exactly|perfect|okay|ok|that one|that s (?:it|the one|right)|this one|do it|go ahead|click it)(?! click)(?: (?:yes|yeah|please|that one|that s it|that s the one|do it|go ahead|click it|click that|the one|one|right|thanks|exactly))*$",RegexOptions.CultureInvariant);
     static readonly Regex other=new(@"^(?:(?:no|nope|nah) )?(?:the |try the |i (?:mean|meant|want) the |click the |not that one the )?other(?: one)?(?: please)?$",RegexOptions.CultureInvariant);
-    static readonly Regex no=new(@"^(?:no|nope|nah|wrong|not that|next|next one|another one|wrong one)(?: (?:no|not that|not that one|that one|one|wrong|the wrong one|next|next one))*$",RegexOptions.CultureInvariant);
+    static readonly Regex no=new(@"^(?:no|nope|nah|wrong|not that|next one|another one|wrong one)(?: (?:no|not that|not that one|that one|one|wrong|the wrong one|next|next one))*$",RegexOptions.CultureInvariant);
+    /// <summary>The answer to the open question: yes, no, the other one, or one named by its place.</summary>
+    internal static (Reply Reply,int? Named) Read(string words,int[] order,int at,Candidate[] all,ChoiceClues clues)
+    {
+        var reply=Answer(words);var named=Named(words,order,all);
+        // "The Save on the left?" and "right": the side is meant, not a yes. "Yes, right" is still a yes.
+        bool side=Regex.IsMatch(Question(order[at],order[at..],all,clues),@" on the (?:left|right)\?$") && !Regex.IsMatch(words,@"(?i)^\W*(?:yes|yeah|yep|yup)\W+right\W*$");
+        return named!=null && (side || reply==Reply.None)?(Reply.None,named):(reply,null);
+    }
     /// <summary>A short answer to the question. Anything longer is a request of its own.</summary>
     internal static Reply Answer(string words)
     {
@@ -144,18 +152,23 @@ internal static class BestChoice
     /// <summary>"The top one", "the one in the toolbar", "the left one": names one of the others.</summary>
     internal static int? Named(string words,int[] order,IReadOnlyList<Candidate> all)
     {
-        string said=" "+Regex.Replace(words.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim()+" ";
+        string said=Regex.Replace(words.ToLowerInvariant().Replace("’"," ").Replace("'"," "),@"[^\p{L}\p{N}]+"," ").Trim();
         if(said.Length>70 || order.Length<2)return null;
-        if(!Regex.IsMatch(said,@"^ (?:no |nope |yes |the |i (?:mean|meant|want) |it s |click |open |not that one )*(?:one |top|bottom|left|right|upper|lower|first|last|in the|next to)") && !said.Contains(" one "))return null;
+        // Only these words may stand around a place. "Don't click the left one" or "delete the left one" is a request of its own.
+        said=Regex.Replace(said,@"^(?:(?:no|nope|yes|yeah|um+|uh+|i mean|i meant|i want|it s|not that one|click|open) )*(?:the )?","");
+        said=Regex.Replace(said,@" (?:please|thanks)$","");
         int? Only(Func<Rectangle,int> edge){
             var ranked=order.OrderBy(i=>edge(all[i].Box)).ToArray();
             return Math.Abs(edge(all[ranked[0]].Box)-edge(all[ranked[1]].Box))>10?ranked[0]:null;
         }
-        var match=Regex.Match(said,@" (top|upper|first|bottom|lower|last|left|right) (?:(?:one|button|link|side) |$)");
-        if(match.Success && !Regex.IsMatch(said,@" (?:that s|is|all) right "))
+        var match=Regex.Match(said,@"^(?:(?:one|button|link) )?(?:(?:on|at) the )?(top|upper|first|bottom|lower|last|left|right)(?: (?:one|button|link|side))?$");
+        if(match.Success)
             return match.Groups[1].Value switch{"top" or "upper" or "first"=>Only(r=>r.Top),"bottom" or "lower" or "last"=>Only(r=>-r.Bottom),"left"=>Only(r=>r.Left),_=>Only(r=>-r.Right)};
-        string Plain(string s)=>" "+Regex.Replace(s.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim()+" ";
-        var hits=order.Where(i=>new[]{all[i].Group,all[i].Row}.Any(t=>t.Trim().Length>2 && said.Contains(Plain(t)))).ToArray();
+        string Plain(string s)=>Regex.Replace(s.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
+        match=Regex.Match(said,@"^(?:one |button |link )?(?:in|next to|beside|from|for) (?:the )?(?<at>.+?)(?: one)?$|^(?<at>.+) one$");
+        if(!match.Success || match.Groups["at"].Value is not {Length:>2} at)return null;
+        // The whole name of the place, or its first words.
+        var hits=order.Where(i=>new[]{all[i].Group,all[i].Row}.Any(t=>(Plain(t)+" ").StartsWith(at+" ",StringComparison.Ordinal))).ToArray();
         return hits.Length==1?hits[0]:null;
     }
 }

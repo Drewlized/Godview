@@ -156,6 +156,12 @@ public partial class Popup
             await Turn("Yes.");Is(Effects=="picked:0","yes takes it");await Turn("Yes.");Is(Effects=="picked:0","a second yes does nothing");
             Guess();await Turn("No.");Is(Effects=="" && Answer.Text=="The “Save” in “Profile”?","no names the next one");await Turn("Yeah.");Is(Effects=="picked:1","and yes takes that one");
             Guess();await Turn("The one in notes.");Is(Effects=="picked:2","its place names it");
+            Guess();await Turn("Don't click the left one.");await Turn("Yes.");Is(!Effects.Contains("picked"),"“don’t” is never a pick, and a later yes isn’t either");
+            // While another app plays sound, only the button counts as a yes.
+            Guess();earlierSound=true;Say("Yes.");earlierSound=false;await Until(()=>mode==4);
+            Is(mode==4 && Effects=="" && ConfirmRow.Visibility==System.Windows.Visibility.Visible,"a yes over other sound waits for the button");
+            Accept(this,new());await Idle(mic);Is(Effects=="picked:0","and the button takes the guess");
+            Guess();earlierSound=true;Say("The one in notes.");earlierSound=false;await Until(()=>mode==4);Is(mode==4 && Effects=="","so does a named one");
             Guess();await Turn("What time is it?");await Turn("Yes.");Is(!Effects.Contains("picked"),"a later yes is not its answer");
             Guess();Say("Stop.");await Idle(mic);live=mic=new();await Turn("Yes.");Is(!Effects.Contains("picked"),"stop ends the question");
             // Files.
