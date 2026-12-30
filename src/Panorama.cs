@@ -12,18 +12,18 @@ public static partial class Desktop{
     static Dictionary<Rectangle,Bitmap> spare=new();
     static Monitor[] sampledLayout=[];
     static long sampled;
-    static int sampling,epoch,skipped,frames;
+    static int sampling,epoch;
     internal static int FrameRate=6;
     static readonly PanelCadence cadence=new();
     static readonly PanelTimings timings=new();
     internal static string FrameStatus{
         get{
-            long last=Volatile.Read(ref sampled),now=Environment.TickCount64;
-            string rate=cadence.Rate(now) is double hz?$"{hz:F1} Hz over 5 s":"measuring";
-            string age=last==0?"no frame":$"age {now-last} ms";
             lock(frameGate){
+                long last=sampled,now=Environment.TickCount64;
+                string rate=cadence.Rate(now) is double hz?$"{hz:F1} Hz over 5 s":"measuring";
+                string age=last==0?"no frame":$"age {now-last} ms";
                 string duration=timings.P95() is long p95?$"capture p95 {p95} ms":"no capture timing";
-                return $"Displays · {FrameRate} Hz target · {rate} · {frames} sets · {skipped} skipped · {age} · {duration} · busy {timings.Busy} · expired {timings.Expired} · failures {timings.Failures}";
+                return $"Displays · {FrameRate} Hz target · {rate} · {timings.Published} sets · {timings.Skipped} skipped · {age} · {duration} · busy {timings.Busy} · expired {timings.Expired} · failures {timings.Failures}";
             }
         }
     }
@@ -36,7 +36,8 @@ public static partial class Desktop{
         lock(frameGate){epoch++;ClearFrames();timings.Reset();}
     }
     internal static void SamplePanels(CancellationToken ct){
-        if(Interlocked.Exchange(ref sampling,1)!=0){lock(frameGate){skipped++;timings.SkipBusy();}return;}
+        if(ct.IsCancellationRequested)return;
+        if(Interlocked.Exchange(ref sampling,1)!=0){lock(frameGate){timings.SkipBusy();}return;}
         long started=Environment.TickCount64;
         int version=Volatile.Read(ref epoch);
         _=Task.Run(()=>{
@@ -48,24 +49,31 @@ public static partial class Desktop{
                     var a=display.Bounds;
                     if(fresh.ContainsKey(a))continue;
                     Bitmap b;
-                    lock(frameGate){b=spare.Remove(a,out var cached)?cached:new Bitmap(a.Width,a.Height,PixelFormat.Format32bppRgb);}
+                    lock(frameGate){
+                        if(!timings.CanCopy(Environment.TickCount64-started,version,epoch,ct.IsCancellationRequested))return;
+                        b=spare.Remove(a,out var cached)?cached:new Bitmap(a.Width,a.Height,PixelFormat.Format32bppRgb);
+                    }
                     fresh[a]=b;
                     using var g=Graphics.FromImage(b);
+                    // Allocation and graphics setup can outlast the remaining budget.
+                    lock(frameGate){
+                        if(!timings.CanCopy(Environment.TickCount64-started,version,epoch,ct.IsCancellationRequested))return;
+                    }
                     g.CopyFromScreen(a.Location,Point.Empty,a.Size);
                 }
                 bool sameLayout=layout.SequenceEqual(Monitors());
                 lock(frameGate){
                     if(ct.IsCancellationRequested || version!=epoch)return;
                     if(!sameLayout){
-                        skipped++;timings.SkipExpired();
+                        timings.SkipExpired();
                         ClearFrames();
                         return;
                     }
-                    long elapsed=Environment.TickCount64-started;
-                    if(fresh.Count==0 || elapsed>450 || started<=sampled){skipped++;timings.SkipExpired();return;}
-                    (spare,panels,fresh)=(panels,fresh,spare);sampledLayout=layout;sampled=started;frames++;
-                    timings.Record(elapsed);
-                    cadence.Record(Environment.TickCount64);
+                    if(fresh.Count==0){timings.SkipExpired();return;}
+                    long completed=Environment.TickCount64;
+                    if(!timings.TryPublish(started,completed,sampled))return;
+                    (spare,panels,fresh)=(panels,fresh,spare);sampledLayout=layout;sampled=started;
+                    cadence.Record(completed);
                 }
             }catch(Exception){lock(frameGate){if(version==epoch){epoch++;ClearFrames();timings.Fail();}}}
             finally{foreach(var b in fresh.Values)b.Dispose();Volatile.Write(ref sampling,0);}

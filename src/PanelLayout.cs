@@ -24,6 +24,7 @@ public static partial class Desktop{
 
     // Two devices can occupy the same rectangle across a display change.
     // Bind a cached frame to the entire numbered layout used for its captions.
+    internal static bool FreshPanel(long ageMs)=>ageMs is >=0 and <375;
     internal static bool CanReusePanels(Monitor[] captured,Monitor[] requested,long ageMs)=>
-        ageMs is >=0 and <375 && captured.Length>0 && captured.SequenceEqual(requested);
+        FreshPanel(ageMs) && captured.Length>0 && captured.SequenceEqual(requested);
 }

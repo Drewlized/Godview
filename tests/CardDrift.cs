@@ -188,7 +188,6 @@ internal static class CardDrift
         bool requireMultiple=args.Contains("--require-multiple");
         if(requireMultiple && screens.Length<2)throw new Exception("At least two active extended displays are required");
         var modes=new[]{"stable","move","late-move","rename","swap","peer","symbol","duplicate","caption-stable","caption-move"};
-        foreach (var screen in screens)
         // Device scale is confined to the disposable browser. This exercises
         // CSS-to-physical UIA mapping, not a change to Windows monitor settings.
         int[] scales=Environment.GetEnvironmentVariable("CARD_DISPLAY_GROUP") switch {
@@ -197,6 +196,7 @@ internal static class CardDrift
             null=>[200,175,150,125,100],
             _=>throw new Exception("Unknown display group")
         };
+        foreach (var screen in screens)
         foreach (int scalePercent in scales)
         foreach (string mode in (scalePercent==100?modes:new[]{"stable","peer"}))
         {

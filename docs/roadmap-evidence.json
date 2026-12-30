@@ -154,6 +154,10 @@
       {
         "revision": "73c073bd73a8f835d69f5e96c3f8cb66036712e3",
         "evidence": "docs/verification/ocr-guide-handoff.md"
+      },
+      {
+        "revision": "6a822815a4c16d9b40a3dfe9e427772f73479533",
+        "evidence": "docs/verification/display-publication.md"
       }
     ]
   },
