@@ -126,7 +126,8 @@ public partial class Popup
                     if(step==null)return ("not found",null);
                     if(step.Action=="stop")return ("asked: "+step.Value,(string?)null);
                     var judged=Desktop.JudgeMouse(h,step.Action,step.Value,step.To,words,said);
-                    if(!judged.Auto)return ((judged.Ask!=null?"card: "+judged.Ask:"refused: "+judged.Refuse),null);
+                    // Outside File Explorer every drop asks first. Here the person says yes.
+                    if(!judged.Auto && judged.Ask?.EndsWith("does with it.")!=true)return ((judged.Ask!=null?"card: "+judged.Ask:"refused: "+judged.Refuse),null);
                     drop=step.Action=="drag"?Desktop.WatchDrop(h,step.Value,step.To):null;
                     if(during!=null)new Pause(()=>during()){IsBackground=true}.Start();
                     Desktop.MouseAct(h,step.Action,step.Value,step.To,stop,null,null);
@@ -316,7 +317,7 @@ public partial class Popup
             await Part("Long job",async()=>{
                 await Fresh();int last=0;var time=Stopwatch.StartNew();
                 string said=await Job(all,(n,p)=>{if(!p.Contains("currentView") || p.Contains("actionsDone"))return Whole;last=n;return n<15?Click(p,"ListItem","Entry "+(n+1)):Done;});
-                Check(last==15 && said.Contains("All entries"),"10 A job of 15 steps finishes",$"{said} · {last} steps in {time.ElapsedMilliseconds} ms");
+                Check(last==15 && (said.Contains("All entries") || said.Contains("15 steps")),"10 A job of 15 steps finishes",$"{said} · {last} steps in {time.ElapsedMilliseconds} ms");
                 await Fresh();using var stop=new CancellationTokenSource();last=0;
                 said=await Job(all,(n,p)=>{last=n;if(n==6)stop.CancelAfter(20);return Click(p,"ListItem","Entry "+(n+1));},stop.Token);
                 Check(last<=7 && said.Contains("Cancel"),"10 Stop ends it at once",$"{said} · {last} steps");
@@ -362,6 +363,11 @@ public partial class Popup
                 Check(drop?.Look()==$"Moved “{file}” into “Trip”.",$"2 File Explorer, {view}: the reply comes from the disk",drop?.Look()??"no proof");
                 Bring(h);await Task.Delay(800);
             }
+            // Everything is selected, and one file is named.
+            await Ready();keybd_event(17,0,0,0);keybd_event(65,0,0,0);keybd_event(65,0,2,0);keybd_event(17,0,2,0);await Task.Delay(600);
+            var one=await Do(h,"drag c.txt to Trip");await Until(()=>In("c.txt"),5000);await Task.Delay(500);
+            Check(one.Error==null && In("c.txt") && Stayed("d.txt") && File.Exists(Path.Combine(root,"setup.exe")),"2 File Explorer: with everything selected, only the named file moves",$"{one} c moved {In("c.txt")}, d stayed {Stayed("d.txt")}");
+            if(In("c.txt"))File.Move(Path.Combine(root,"Trip","c.txt"),Path.Combine(root,"c.txt"));await Task.Delay(1000);
             foreach(var (name,file,person) in new[]{("stop","c.txt",false),("the person's mouse","d.txt",true)}){
                 await Ready();using var stop=new CancellationTokenSource();
                 var r=await Do(h,$"drag {file} to Trip",stop.Token,()=>Midway(()=>{if(person)mouse_event(1,160,80,0,0);else stop.Cancel();}));

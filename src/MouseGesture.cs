@@ -28,6 +28,21 @@ internal interface IMouseWire
     void Cancel(nint window);
     /// <summary>Where the person has the mouse, once they used it since Listen. Otherwise null.</summary>
     Point? Taken();
+    /// <summary>Whether the person pressed or let go of a button of their own mouse since Listen.</summary>
+    bool Pressed();
+}
+
+/// <summary>There is one mouse. Whoever moves it for GODVIEW holds this until they are done.</summary>
+internal static class OneMouse
+{
+    static readonly object gate=new();static object? user;
+    internal static IDisposable Take(){
+        lock(gate){
+            if(user!=null)throw new InvalidOperationException("I’m already using the mouse for something else.");
+            var turn=new Turn();user=turn;return turn;
+        }
+    }
+    sealed class Turn:IDisposable{public void Dispose(){lock(gate)if(user==this)user=null;}}
 }
 
 /// <summary>
@@ -38,15 +53,17 @@ internal sealed class MouseTally(Point at)
 {
     internal const int Enough=8;
     readonly object gate=new();
-    Point last=at;long x,y;Point? taken;
+    Point last=at;long x,y;Point? taken;bool pressed;
     internal void Own(Point p){lock(gate)last=p;}
     internal void Theirs(int dx,int dy,bool button){
         lock(gate){
+            pressed|=button;
             x+=dx;y+=dy;last=new(last.X+dx,last.Y+dy);
             if(taken!=null || button || Math.Abs(x)>Enough || Math.Abs(y)>Enough)taken=last;
         }
     }
     internal Point? Taken{get{lock(gate)return taken;}}
+    internal bool Pressed{get{lock(gate)return pressed;}}
 }
 
 /// <summary>Where GODVIEW left the pointer, and whether the person has taken it since.</summary>
@@ -72,7 +89,8 @@ internal sealed class HeldButton:IDisposable
     readonly UnhandledExceptionEventHandler crashing;
     readonly Hand hand;
     readonly nint began;
-    bool held;
+    static object? debt; // The release that Windows hasn't taken yet. A newer press ends an older debt.
+    bool held,dragging;
 
     /// <param name="safe">Where an unfinished drag is let go: back where it began, so nothing lands on the way.
     /// Null for drawing, where the line just ends.</param>
@@ -87,8 +105,10 @@ internal sealed class HeldButton:IDisposable
         try{
             lock(gate){
                 token.ThrowIfCancellationRequested();
-                held=true; // Before the press, so a refused or half-sent press is let go too.
+                Volatile.Write(ref debt,null);
+                // A refused press never went down, so nothing is owed. A release then could only end a press of the person's own.
                 if(!wire.Send(null,true,right))throw new InvalidOperationException("Windows blocked that action.");
+                held=true;
             }
             watchdog.Change(longestMs,Timeout.Infinite);
             stop=token.Register(Abort);
@@ -100,6 +120,8 @@ internal sealed class HeldButton:IDisposable
             RequireMine();
             if(!wire.Send(to,null,right))throw new InvalidOperationException("Windows blocked that action.");
             hand.At=to;
+            // Lists start a drag after a few pixels. Before that there is nothing to cancel, and Esc could close a dialog.
+            if(safe is {} start && (Math.Abs(to.X-start.X)>4 || Math.Abs(to.Y-start.Y)>4))dragging=true;
         }
     }
     internal void Check(){lock(gate)RequireMine();}
@@ -115,9 +137,20 @@ internal sealed class HeldButton:IDisposable
     /// <summary>The intended end: let go right here, if everything is still as it should be.</summary>
     internal void Finish(){
         // The place and the release are one call. A nudge of the mouse in between can't move the drop.
-        lock(gate){RequireMine();held=false;Up(hand.At);}
+        lock(gate){
+            RequireMine();held=false;
+            var at=hand.At;nint place=dragging?wire.Under(at):0;
+            for(int i=0;i<4 && (!dragging || wire.Under(at)==place);i++)if(Up(()=>at,1))return;
+            // Not taken, for example because the PC was just locked. Nobody knows what lies there later, so nothing is dropped.
+            Undrag();
+            if(!Up(()=>null,3))Owe();
+            throw new InvalidOperationException("Windows didn’t let me finish that with the mouse, so I stopped.");
+        }
     }
-    /// <summary>Any other end. The move back and the release are one call, so no app sees a release on the way.</summary>
+    /// <summary>
+    /// Any other end. A drag is always ended with Esc first, so the release drops nothing, whatever lies there by now. The release
+    /// still goes back to the start when that is free, for a program that drags in its own way and doesn't listen to Esc.
+    /// </summary>
     internal void Abort(){
         lock(gate){
             if(!held)return;
@@ -127,36 +160,52 @@ internal sealed class HeldButton:IDisposable
             bool took=wire.Taken()!=null;
             // A step of ours can have covered their movement. Then this is where it was going.
             if(took && (now==null || MouseGesture.Near(now,at)))now=wire.Taken();
-            var let=safe;
-            if(safe is {} begin && (began==0 || wire.Under(begin)!=began)){
-                // Something else lies over the start now, and it must not get the item. End the drag itself first.
-                if(began!=0){wire.Cancel(began);wire.Wait(60);}
-                if(wire.Under(begin) is not 0 and var other && other!=began)let=null;
-            }
-            Up(let);
-            if(let is {} back)hand.At=back;
+            Undrag();
+            bool back=false;
+            // Looked at again before every try, because a try can come after something else has moved there.
+            Point? Back(){back=safe is {} begin && (began==0 && !dragging || began!=0 && wire.Under(begin)==began);return back?safe:null;}
+            if(!Up(Back,4)){Owe();return;}
+            if(back)hand.At=safe!.Value;
             // The person moved it. Give it back where they have it, not where the drag began.
             if(now is {} theirs && (took || !MouseGesture.Near(theirs,at))){
                 hand.Theirs=true;
-                if(safe!=null || took)wire.Send(theirs,null,right);
+                if(back || took)wire.Send(theirs,null,right);
             }
         }
     }
-    void Up(Point? to){
-        // A locked PC says that no button is down, so only a release that Windows really took counts.
-        bool Sent()=>wire.Send(to,false,right) && wire.Where()!=null;
-        // One release. Another only when Windows refused it or still sees the button as down.
-        for(int i=0;i<4;i++){
-            bool sent=Sent();
-            for(int look=0;look<10 && sent;look++){
-                if(!wire.Down(right))return;
+    void Undrag(){
+        if(!dragging)return;
+        wire.Cancel(began);
+        wire.Wait(60);
+    }
+    // True when the button is up. A locked PC says that no button is down, so only a release that Windows really took counts.
+    bool Up(Func<Point?> to,int tries){
+        for(int i=0;i<tries;i++){
+            if(!wire.Send(to(),false,right) || wire.Where()==null)continue;
+            // Windows can take a few ms to show it. Another release is only right when this one had no effect.
+            for(int look=0;look<10;look++){
+                if(!wire.Down(right) || wire.Pressed())return true;
                 wire.Wait(5);
             }
         }
-        // A locked PC or an administrator question takes no input. The release is still owed, however long that lasts.
+        return false;
+    }
+    // A locked PC or an administrator question takes no input. The release is still owed, however long that lasts.
+    // It names no place, so it never pulls the pointer away, and a drag has had its Esc before.
+    void Owe(){
+        var mine=new object();Volatile.Write(ref debt,mine);
         _=Task.Run(()=>{
-            for(int tries=0;;){
-                if(Sent() && (!wire.Down(right) || ++tries>=100))return;
+            using var listening=wire.Listen(hand.At);
+            for(int sent=0;sent<3 && Volatile.Read(ref debt)==mine;){
+                // Their own click has already ended what GODVIEW held.
+                if(wire.Pressed())return;
+                if(wire.Send(null,false,right) && wire.Where()!=null){
+                    sent++;
+                    for(int look=0;look<10;look++){
+                        if(!wire.Down(right))return;
+                        wire.Wait(5);
+                    }
+                }
                 wire.Wait(100);
             }
         });
@@ -243,6 +292,7 @@ internal static class MouseGesture
     static void Borrow(IMouseWire wire,Point start,Action check,CancellationToken token,Action<nint,Hand> work){
         token.ThrowIfCancellationRequested();
         if(wire.Others(null))throw new InputTakeoverException("A key or mouse button is held down, so I didn’t start.",StopReason.HeldKey);
+        using var turn=OneMouse.Take();
         var front=wire.Front();
         var home=wire.Where()??throw new InputTakeoverException("I couldn’t check for a takeover. I stopped.");
         var hand=new Hand(start);

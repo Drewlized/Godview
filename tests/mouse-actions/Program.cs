@@ -135,7 +135,7 @@ foreach (string no in new[] { "don't double-click report", "never right-click Sa
     Check(R(no) == null, $"Leaves “{no}” alone");
 Check(MouseWords.OnlyShows("report.pdf") == true && MouseWords.OnlyShows("setup.exe") == false && MouseWords.OnlyShows("run.bat") == false && MouseWords.OnlyShows("photo.jpg.lnk") == false && MouseWords.OnlyShows("macro.docm") == false && MouseWords.OnlyShows("invoice.pdf.exe") == false && MouseWords.OnlyShows("Trip") == null, "Only files that just show something open without a question");
 Check(MouseWords.NamesPlace("put all the cat photos into trip", "trip") && !MouseWords.NamesPlace("put the photos in pictures into trip", "pictures") && !MouseWords.NamesPlace("sort my photos in pictures", "pictures") && MouseWords.NamesPlace("move every report to the folder archive", "archive") && !MouseWords.NamesPlace("clean up my desktop", "recycle bin") && !MouseWords.NamesPlace("move it to trips", "trip"), "Only a place that was named counts");
-Check(MouseWords.Several("drag all photos to Trip") && !MouseWords.Several("drag report to Trip"), "One yes covers more items only when more were asked for");
+Check(MouseWords.Several("drag all photos to Trip") && !MouseWords.Several("drag report to Trip") && !MouseWords.Several("drag invoice 12 to Trip") && MouseWords.Several("drag the three photos to Trip") && MouseWords.Several("drag the first 3 to Trip"), "One yes covers more items only when more were asked for");
 string[] onDisk = ["a.txt", "b.txt", "b.jpg", "Trip", "invoice.pdf.exe", "setup.exe", "notes.txt"];
 Check(MouseWords.RealName("a", onDisk) == "a.txt" && MouseWords.RealName("Trip", onDisk) == "Trip" && MouseWords.RealName("notes.txt", onDisk) == "notes.txt", "A name without its ending leads to the one file behind it");
 Check(MouseWords.RealName("b", onDisk) == null && MouseWords.RealName("c", onDisk) == null && MouseWords.RealName("", onDisk) == null, "Two files with the same name, or none, prove nothing");
@@ -147,19 +147,46 @@ Check(MouseWords.OnlyShows(MouseWords.RealName("invoice.pdf", onDisk)!) == false
     try { MouseGesture.Drag(m, begin, end, () => { }, () => Task.FromResult(true), default); } catch (Exception) { }
     Thread.Sleep(150); int early = m.Releases; Interlocked.Add(ref m.Clock, 900_000); m.Before = null; m.Locked = false;
     for (int i = 0; i < 200 && m.IsDown; i++) Thread.Sleep(5);
-    Check(early == 0 && !m.IsDown && m.Releases == 1 && m.ReleasedAt == begin, "After a lock of any length the button still goes up, once, back where it began");
+    Check(early == 0 && !m.IsDown && m.Releases == 1 && m.Cancelled == 1 && m.CancelledBefore == 0, "After a lock of any length the button still goes up, once, and the drag was cancelled long before");
     m = new(rest); m.Before = n => { if (n == 200) { m.Window = 2; m.CoverAt = begin; } };
     try { MouseGesture.Drag(m, begin, end, () => { }, () => Task.FromResult(true), default); } catch (Exception) { }
     Check(!m.IsDown && m.Releases == 1 && m.ReleasedAt != begin && m.Cancelled == 1 && m.CancelledBefore == 0, "Another window over the start never gets the item: the drag is cancelled first");
     m = new(rest); m.Before = n => { if (n == 200) m.Window = 2; };
     try { MouseGesture.Drag(m, begin, end, () => { }, () => Task.FromResult(true), default); } catch (Exception) { }
-    Check(m.ReleasedAt == begin && m.Cancelled == 0, "When the start is still free it goes back there");
+    Check(m.ReleasedAt == begin && m.Cancelled == 1 && m.CancelledBefore == 0, "Also when the start looks free the drag is cancelled first, because its list can have scrolled");
+    // Locked at every moment, and another window lies over the start afterwards.
+    int all = new Func<int>(() => { var plain = new Fake(rest); MouseGesture.Drag(plain, begin, end, () => { }, Yes, default); return plain.Calls; })(), stuck = 0, carried = 0, pulled = 0, twice = 0, tries = 0;
+    for (int at = 1; at <= all; at += 9) {
+        m = new(rest); bool shut = false; m.Before = n => { if (n == at && !shut) { shut = true; m.Locked = true; } };
+        var e = Try(() => MouseGesture.Drag(m, begin, end, () => { }, Yes, default)); m.Before = null; if (!shut || m.Presses == 0) continue;
+        tries++; int ups = m.Releases; m.CoverAt = begin; m.At = new(1500, 200); m.Locked = false;
+        for (int i = 0; i < 100 && m.IsDown; i++) Thread.Sleep(5);
+        if (m.IsDown) stuck++; if (e == null && ups == 0) carried++; if (m.At != new Point(1500, 200)) pulled++; if (m.Releases - ups > 1) twice++;
+        if (m.Trail.Count > 3 && m.Cancelled == 0 && e != null) carried++;
+    }
+    Check(tries > 40 && stuck == 0 && carried == 0 && pulled == 0 && twice == 0, $"Locked at any of {tries} moments: the drag is cancelled at once, and after unlocking one release comes that doesn't move the pointer");
+    // Windows takes no input, and meanwhile the person presses their own button.
+    m = new(rest); m.Before = n => { if (n == 200) m.Locked = true; }; Try(() => MouseGesture.Drag(m, begin, end, () => { }, Yes, default)); m.Before = null;
+    Thread.Sleep(30); m.Press(new(1400, 500)); int before = m.Releases; m.Locked = false; Thread.Sleep(250);
+    Check(m.IsDown && m.Releases == before && m.At == new Point(1400, 500), "A late release never ends a press of the person's own");
+    m = new(rest) { RefusePress = true }; Try(() => MouseGesture.Drag(m, begin, end, () => { }, Yes, default)); Thread.Sleep(150);
+    Check(m.Releases == 0 && m.Presses == 0, "After a press that Windows refused nothing is let go, because nothing was held");
+    // Esc could close a dialog while no drag has begun.
+    int early2 = 0; for (int at = 1; at < 60; at++) { m = new(rest); bool shut = false; m.Before = n => { if (n == at && !shut) { shut = true; m.Window = 2; } }; Try(() => MouseGesture.Drag(m, begin, end, () => { }, Yes, default)); if (m.Cancelled != 0 && m.Trail.All(p => Math.Abs(p.X - begin.X) < 5 && Math.Abs(p.Y - begin.Y) < 5)) early2++; }
+    Check(early2 == 0, "Before the item has really moved, no Esc is sent");
 }
-foreach (string said in new[] { "drag all the photos except beach to trip", "drag every photo to trip but not beach", "move all photos into trip but leave beach", "don't drag beach to trip", "all but beach" }) Check(MouseWords.LeavesOut(said), "Leaves something out: " + said);
+foreach (string said in new[] { "drag all the photos except beach to trip", "drag every photo to trip but not beach", "move all photos into trip but leave beach", "don't drag beach to trip", "all but beach", "drag all the photos but beach to trip", "drag all the photos with the exception of beach to trip", "drag all the photos to trip, exclude beach", "drag all photos to trip minus beach", "drag all the photos to trip, beach stays here", "drag everything to trip save beach" }) Check(MouseWords.LeavesOut(said), "Leaves something out: " + said);
 foreach (string said in new[] { "drag beach to trip", "drag all the photos to trip", "drag notes to trip" }) Check(!MouseWords.LeavesOut(said), "Leaves nothing out: " + said);
-foreach (string place in new[] { "onedrive", "google drive", "printer", "family group", "startup" }) Check(MouseWords.SendsAway(place), "May send it away: " + place);
+foreach (string place in new[] { "onedrive", "google drive", "printer", "family group", "startup", "my drive", "nextcloud", "dropbox personal" }) Check(MouseWords.SendsAway(place), "May send it away: " + place);
 Check(!MouseWords.SendsAway("trip") && !MouseWords.SendsAway("photos"), "An ordinary folder sends nothing");
 
+{
+    using var one = new HeldMouse(new Fake(home), default, watching: false);
+    Check(Try(() => new HeldMouse(new Fake(home), default, watching: false)) is InvalidOperationException && Try(() => MouseGesture.Click(new Fake(home), from, 2, false, () => { }, default)) is InvalidOperationException, "Only one part of GODVIEW uses the mouse at a time");
+    one.Dispose(); Check(Try(() => new HeldMouse(new Fake(home), default, watching: false).Dispose()) == null, "And the next one can, once it is done");
+    var m = new Fake(home); using var drop = new HeldMouse(m, default, watching: false); drop.Press(from, () => { }, back: true); drop.To(to, 80);
+    Check(Try(() => drop.Release()) is InvalidOperationException && m.ReleasedAt == from && m.Cancelled == 1, "Something that can be dropped is never let go without a look at the place");
+}
 // Live mode: a click, a quick drag, and holding the button while following something.
 string Why(Action a) { try { a(); return ""; } catch (Exception e) { return e.GetType().Name + ": " + e.Message; } }
 {
@@ -252,4 +279,7 @@ sealed class Fake(Point home) : IMouseWire
     internal void Hand(Point p, bool button = false) { tally?.Theirs(p.X - At.X, p.Y - At.Y, button); At = p; }
     public IDisposable? Listen(Point at) { tally = Deaf ? null : new(at); return null; }
     public Point? Taken() => tally?.Taken;
+    public bool Pressed() => tally?.Pressed == true;
+    // The person presses their own button. Windows shows one state for both.
+    internal void Press(Point p) { Hand(p, true); IsDown = true; }
 }

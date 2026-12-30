@@ -1429,6 +1429,8 @@ public partial class Popup : Window
             await Desktop.FastWatch.Settle(watch,act=="open"?110:240,token);
             finish.Did(act,value,desc,typing==null?Proof.Unknown:await typing);
             if(plan.Mouse){
+                if(act=="drag" && drop==null && await Task.Run(()=>Desktop.InExplorer(h),token))
+                    return "Stopped · I dropped it there, but I can’t confirm that it moved. Please check the folder.";
                 if(drop!=null){
                     string? moved=null;
                     for(int wait=0;wait<25 && (moved=await Task.Run(drop.Look,token))==null && Desktop.Target(h)==h;wait++)await Task.Delay(100,token);

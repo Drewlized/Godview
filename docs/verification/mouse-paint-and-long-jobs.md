@@ -21,13 +21,16 @@ If that stays in doubt, it says so. Approvals are the same as before.
 `src/MouseActions.cs`, `src/MouseGesture.cs`). These borrow the real mouse and put it back. One guard
 owns the button. It lets go at the end, on stop, when the person moves the mouse or presses anything,
 when another window comes forward, when a program hangs, and when Godview closes or fails.
-An unfinished drag is let go where it began.
+An unfinished drag is always ended with Esc, sent to the program it began in, before the button goes up, so nothing is
+dropped wherever the mouse is. If Windows takes no release, for example on a locked PC, one follows as soon as it does.
+It names no place, and none is sent once the person has pressed their own button. When several files are selected and one
+is named, only that one is dragged. Everything here is off unless `ORBIT_LONGER_JOBS` is 1.
 
 | Step | Runs at once | Asks for a click | Never |
 | --- | --- | --- | --- |
 | Double-click | A named folder, or a file that only shows something | Anything that may start a program, or whose kind isn't clear | A button |
 | Right-click | A named item, or the one pointed at | An item that wasn't named | |
-| Drag | Both names are clear | The place is a bin, sent, shared or similar, two places have that name, or the item wasn't named | A place that the person didn't name |
+| Drag | In File Explorer, onto a real folder, when both names are clear | Every other program. A bin, a shared or cloud folder, a program or file as the place, a name that is already there, two places with that name, an item that wasn't named, or "all but" and similar | A place that the person didn't name |
 
 **Paint.** "Draw a red star in Paint" (`src/PaintSketch.cs`, `src/PaintDraw.cs`). 27 shapes are built in.
 The local model plans anything else, and every number is checked. It draws on a new canvas. The open
@@ -45,7 +48,14 @@ that `PaintGoal` knows keep their own way.
 
 None of these touch a real mouse, a real window or Paint.
 
-## Still to run on Windows
+## Checked on Windows
+
+`tests/mouse-windows` ran on a hosted Windows Server 2025 computer with one display: the details view and large icons,
+stop, a key and another window during a drag, 24 movements of a made-up person, swapped buttons, menus, a job of 15
+steps, and Paint. It can't show a real lock of the PC, a second display or another scale, Windows 11's own Paint, or a
+real mouse. For those, the list below is still to do.
+
+## Still to run on a real PC
 
 Use a test folder. For each stop check, look at the mouse button afterwards: moving the mouse must not
 drag or select anything.

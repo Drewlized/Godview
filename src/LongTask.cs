@@ -56,9 +56,9 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
         // Only the window itself. Titles of other windows change on their own.
         var own=tree.Split('\n').Select(l=>l.TrimEnd('\r')).Where(l=>Regex.IsMatch(l,@"^(?:\d+ |Text\b|Target: |A dialog )"));
         string text=Regex.Replace(string.Join("\n",own),@"\b\d{1,2}:\d{2}(?::\d{2})?\b","t");
-        // An unreadable window proves nothing, so it never counts as progress.
+        // An unreadable window proves nothing, neither progress nor that nothing happened.
         if(tree.Contains("\nSome controls unavailable."))return Unread;
-        string still=Regex.Replace(text,@" \[(?:focused|selected)\]","");
+        string still=Regex.Replace(text,@" \[(?:focused|selected)\]|(?:\s*\|?\s*)\b\d+ items? selected[^|\n]*","");
         // A drawing or a game lists almost no controls, so there the picture counts.
         if(picture!=null && Regex.Matches(text,@"(?m)^\d+ ").Count<3){text+="\n"+picture;still+="\n"+picture;}
         static string Short(string s)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(s)));
@@ -70,7 +70,7 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
     /// <summary>A new look at the window. It judges the step before it.</summary>
     internal void Saw(string mark){
         view=mark;
-        if(steps.LastOrDefault() is {Changed:null} last)last.Changed=mark!=Unread && last.Before!=Unread && Part(last.Before,last.Act)!=Part(mark,last.Act);
+        if(steps.LastOrDefault() is {Changed:null} last)last.Changed=mark==Unread || last.Before==Unread?null:Part(last.Before,last.Act)!=Part(mark,last.Act);
     }
     internal void Did(string act,string text)=>steps.Add(new(text,act,view));
 
@@ -88,7 +88,7 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
         var judged=steps.Where(s=>s.Act!="type" && s.Changed!=null).ToArray();
         if(judged.Length>=Still && judged[^Still..].All(s=>s.Changed==false))
             return $"The last {Still} steps changed nothing I could see. Please check the window.";
-        if(act!="scroll" && steps.Any(s=>s.Text==text && s.Before==view && view!=""))
+        if(act!="scroll" && steps.Any(s=>s.Text==text && s.Before==view && view is not ("" or Unread)))
             return "I was back at the same screen, about to do the same thing again.";
         if(steps.Count>=Short && judged.TakeLast(Short).Count(s=>s.Changed==true)<Short/2)
             return "Too few of those steps changed anything, so I didn’t go on.";

@@ -17,17 +17,20 @@ internal sealed class HeldMouse:IDisposable
     readonly object gate=new();
     readonly nint front;readonly Point home;readonly Hand hand;
     readonly IDisposable? listening;readonly Timer? watch;
-    HeldButton? button;long until;bool moved,ended;Exception? fault;
+    HeldButton? button;long until;bool moved,ended,drops;readonly IDisposable turn;Exception? fault;
 
     /// <param name="watching">Off only in a test, which calls Look itself.</param>
     internal HeldMouse(IMouseWire wire,CancellationToken token,int longestMs=Longest,bool watching=true){
         this.wire=wire;this.token=token;longest=Math.Clamp(longestMs,50,Longest);
         token.ThrowIfCancellationRequested();
         if(wire.Others(null))throw new InputTakeoverException("A key or mouse button is held down, so I didn’t start.",StopReason.HeldKey);
-        front=wire.Front();
-        home=wire.Where()??throw new InputTakeoverException("I couldn’t check for a takeover. I stopped.");
-        hand=new(home);
-        listening=wire.Listen(home);
+        turn=OneMouse.Take();
+        try{
+            front=wire.Front();
+            home=wire.Where()??throw new InputTakeoverException("I couldn’t check for a takeover. I stopped.");
+            hand=new(home);
+            listening=wire.Listen(home);
+        }catch{turn.Dispose();throw;}
         if(watching)watch=new(_=>Look(),null,Beat,Beat);
     }
     internal bool Holding{get{lock(gate)return button!=null;}}
@@ -47,6 +50,7 @@ internal sealed class HeldMouse:IDisposable
         lock(gate){
             Require();
             try{
+                drops=back;
                 button=new(wire,hand,right,back?at:null,longest,token);
                 until=wire.Now+longest;
                 for(int i=0;i<12 && !wire.Down(right);i++)wire.Wait(5);
@@ -71,6 +75,7 @@ internal sealed class HeldMouse:IDisposable
     }
     /// <summary>Lets go right here. <paramref name="check"/> is for a drop: when it throws, nothing is dropped here.</summary>
     internal void Release(Action? check=null){
+        if(check==null)lock(gate)if(drops && button!=null)throw End(new InvalidOperationException("I need to look at the place before I drop something there."));
         if(check!=null)try{lock(gate)Require();check();}catch(Exception e){lock(gate)throw End(e);}
         lock(gate){
             Require();
@@ -122,6 +127,6 @@ internal sealed class HeldMouse:IDisposable
                 else if(MouseGesture.Near(wire.Where(),hand.At) && !wire.Others(null))wire.Send(home,null,false);
             }
         }
-        listening?.Dispose();
+        listening?.Dispose();turn.Dispose();
     }
 }

@@ -79,9 +79,10 @@ internal sealed record MouseWords(string Act,string Name,string Rest)
         return fit.Length==1?fit[0]:null;
     }
     /// <summary>"All the photos except beach", "but leave beach". Which one is meant is easily read wrong.</summary>
-    internal static bool LeavesOut(string goal)=>Regex.IsMatch(goal,@"\b(?:except|excluding|besides|without|apart from|other than|rather than|instead of|not|never|leave|leaving|keep|skip|ignore)\b|n['’]t\b|\b(?:dont|wont)\b|\b(?:all|every\w*|any\w*) but\b",Options);
+    internal static bool LeavesOut(string goal)=>Regex.IsMatch(goal,@"\b(?:except\w*|exclud\w*|besides|without|apart from|aside from|other than|rather than|instead of|minus|not|never|leav(?:e|es|ing)|keep|skip|ignore|omit|spare|but|stays?|remains?)\b|\b(?:everything|all|every\w*)\b.*\bsave\b|n['’]t\b|\b(?:dont|wont)\b",Options);
     /// <summary>A name that stands for people, another computer, paper or the internet. Already plain words.</summary>
-    internal static bool SendsAway(string place)=>Regex.IsMatch(place,@"\b(?:one ?drive|drop ?box|google drive|icloud|cloud|printer|fax|everyone|drafts?|group|family|team|chat|channel|contacts?|usb|startup|send to)\b",Options);
+    internal static bool SendsAway(string place)=>Regex.IsMatch(place,@"\b(?:one ?drive|drop ?box|google drive|my drive|proton drive|\w*cloud|sync(?:thing)?|shared|printer|fax|everyone|drafts?|group|family|team|chat|channel|contacts?|usb|startup|send to)\b",Options);
     /// <summary>More than one item was asked for, so one yes may cover the rest of them.</summary>
-    internal static bool Several(string goal)=>Regex.IsMatch(goal,@"\b(?:all|every|each|both|two|three|four|five|six|seven|eight|nine|ten|twelve|\d+|files|photos|pictures|images|songs|items|folders|documents)\b",Options);
+    internal static bool Several(string goal)=>Regex.IsMatch(goal,@"\b(?:all|every|each|both|files|photos|pictures|images|songs|items|folders|documents|videos|pdfs|"+
+        @"(?:two|three|four|five|six|seven|eight|nine|ten|twelve|\d+) (?:\w+ ){0,2}(?:files|photos|pictures|images|songs|items|folders|documents|videos|pdfs|of them)|(?:the )?(?:first|last|next) (?:two|three|four|five|six|seven|eight|nine|ten|\d+))\b",Options);
 }

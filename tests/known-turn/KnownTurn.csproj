@@ -21,7 +21,7 @@
     <Task><Using Namespace="System.IO"/><Code Type="Fragment" Language="cs"><![CDATA[
       string desk=File.ReadAllText(Path.Combine(Src,"FastDesk.cs")).Replace("\r\n","\n"),popup=File.ReadAllText(Path.Combine(Src,"Popup.cs")).Replace("\r\n","\n");
       int At(string text,string what,int from){int i=text.IndexOf(what,from,StringComparison.Ordinal);if(i<0)throw new Exception("No longer connected: "+what);return i;}
-      int operate=At(popup,"async Task<string> Operate(",0),part=At(popup,"await KnownPart(goal,h,idle,steps,pressed,job,token,traceId) is var known",operate);
+      int operate=At(popup,"async Task<string> Operate(",0),part=At(popup,"await KnownPart(goal,h,idle,steps,pressed,LongerJobs.On?job:new LongTask(longer:true),token,traceId) is var known",operate);
       At(popup,"if(known.Answer!=null)return known.Answer;",part);
       At(popup,"await Operator.Next(brain,",part);
       if(popup.IndexOf("await Operator.Next(brain,",operate,StringComparison.Ordinal)<part)throw new Exception("The model is asked before the known part.");

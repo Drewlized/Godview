@@ -49,6 +49,7 @@ public static partial class Desktop
         MouseEar? ear;
         public IDisposable? Listen(Point at)=>ear=MouseEar.Start(at);
         public Point? Taken()=>ear?.Tally.Taken;
+        public bool Pressed()=>ear?.Tally.Pressed==true;
         [DllImport("user32.dll",EntryPoint="PostMessageW")] static extern bool Post(nint h,uint message,nint a,nint b);
         nint source; // The exact part that was pressed. Its own thread runs the drag.
         public nint Under(Point p){
@@ -59,6 +60,7 @@ public static partial class Desktop
         // Windows' own drag looks for this message itself, wherever the keyboard is.
         public void Cancel(nint window){
             var to=source!=0?source:window;
+            if(to==0)return;
             Post(to,0x100,27,0x00010001);Post(to,0x101,27,unchecked((nint)0xC0010001));
         }
     }
@@ -271,11 +273,13 @@ public static partial class Desktop
         if(folder){
             if(StartsAlone(into!))warn=" What is in there starts together with Windows.";
             else if(CloudOf(into!) is {} cloud && (file==null || CloudOf(file)!=cloud))warn=" That folder is copied to the internet.";
+            else if(MouseWords.SendsAway(Words(Path.GetFileName(into!))))warn=" That folder may be shared or copied to the internet.";
             else if(file!=null && Path.Exists(Path.Combine(into!,Path.GetFileName(file))))return new(false,Ask:$"Drag “{label}” onto “{place}”? Something with that name is already there.");
         }
         else if(explorer && warn=="")warn=" I can’t tell where that leads.";
-        else if(warn=="" && (Shares.IsMatch(ProcessName(view.Pid)) || MouseWords.SendsAway(Words(Named(target)))))warn=" It may send or share it right away.";
-        if(warn!="" || !named)return new(false,Ask:$"Drag “{label}” onto “{place}”?{warn}{(named?"":" You didn’t name that item.")}",Place:warn==""?spot:"");
+        // Another program does what it likes with a drop, and nothing on the disk or on the screen says so before.
+        else if(warn=="")warn=Shares.IsMatch(ProcessName(view.Pid)) || MouseWords.SendsAway(Words(Named(target)))?" It may send or share it right away.":" I can’t tell what this program does with it.";
+        if(warn!="" || !named)return new(false,Ask:$"Drag “{label}” onto “{place}”?{warn}{(named?"":" You didn’t name that item.")}",Place:warn=="" || warn.EndsWith("does with it.")?spot:"");
         return new(true,Place:spot);
     }
     // Dropping something on a row of these can send it to a person or to a site.
@@ -286,18 +290,44 @@ public static partial class Desktop
         .Concat(new[]{"OneDrive","Dropbox","Google Drive","iCloudDrive"}.Select(n=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),n))).FirstOrDefault(p=>Within(path,p));
 
     /// <summary>A file on its way into a folder in File Explorer. The disk says whether it arrived, not the look of the window.</summary>
-    internal sealed record DropWatch(string File,string Folder)
+    internal sealed record DropWatch(string File,string Folder,DropWatch.Stamp? Before=null)
     {
+        internal readonly record struct Stamp(DateTime Written,DateTime Created,long Size);
+        internal static Stamp? Read(string path){var f=new FileInfo(path);return f.Exists?new(f.LastWriteTimeUtc,f.CreationTimeUtc,f.Length):null;}
         internal string Name=>Path.GetFileName(File);
         string Arrival=>Path.Combine(Folder,Name);
-        /// <summary>One sentence with what really happened, or null when it can't be confirmed.</summary>
-        internal string? Look()=>!Path.Exists(Arrival)?null:Path.Exists(File)?$"Copied “{Name}” into “{Path.GetFileName(Folder)}”.":$"Moved “{Name}” into “{Path.GetFileName(Folder)}”.";
+        string To=>$" into “{Path.GetFileName(Folder)}”.";
+        /// <summary>One sentence with what really happened, or null when it can't be confirmed, or not yet.</summary>
+        internal string? Look(){
+            if(!Path.Exists(Arrival))return null;
+            if(!Path.Exists(File))return $"Moved “{Name}”"+To;
+            // Both are there. That is a finished copy only when it is new and nobody is writing it any more.
+            if(Directory.Exists(Arrival))return Before==null?$"Copied “{Name}”"+To:null;
+            if(Before is {} old && Read(Arrival) is {} now && now==old)return null;
+            try{using var whole=new FileStream(Arrival,FileMode.Open,FileAccess.Read,FileShare.Read);}
+            catch(Exception e)when(e is IOException or UnauthorizedAccessException){return null;}
+            return Read(File)?.Size==Read(Arrival)?.Size?$"Copied “{Name}”"+To:null;
+        }
     }
-    /// <summary>Null when this isn't a file and a folder in File Explorer, or when that name is already there, so the disk could prove nothing.</summary>
+    /// <summary>Null when this isn't a file and a folder in File Explorer. A name that is already there is remembered, so it isn't taken for the new one.</summary>
     internal static DropWatch? WatchDrop(IntPtr h,string value,string to){
         var view=RequireView(h);
         if(ProcessName(view.Pid)!="explorer" || ResolveItem(h,value,0,0) is not {} item || ResolveItem(h,to,0,0) is not {} target)return null;
-        return ExplorerEntry(view,item) is {} file && ExplorerEntry(view,target) is {} folder && Directory.Exists(folder) && !Path.Exists(Path.Combine(folder,Path.GetFileName(file)))?new(file,folder):null;
+        if(ExplorerEntry(view,item) is not {} file || ExplorerEntry(view,target) is not {} folder || !Directory.Exists(folder))return null;
+        string there=Path.Combine(folder,Path.GetFileName(file));
+        return new(file,folder,!Path.Exists(there)?null:DropWatch.Read(there)??default(DropWatch.Stamp));
+    }
+    internal static bool InExplorer(IntPtr h)=>ProcessName(RequireView(h).Pid)=="explorer";
+    // A press on one of several selected items takes all of them along. The person named one.
+    static void OnlyThis(Item item){
+        static bool Alone(SelectionItemPattern.SelectionItemPatternInformation now)=>
+            !now.IsSelected || now.SelectionContainer is not {} list || !list.TryGetCurrentPattern(SelectionPattern.Pattern,out var all) || ((SelectionPattern)all).Current.GetSelection().Length<2;
+        if(!item.Element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var found))return;
+        var pick=(SelectionItemPattern)found;
+        if(Alone(pick.Current))return;
+        pick.Select();
+        for(int i=0;i<20;i++){if(pick.Current.IsSelected && Alone(pick.Current))return;Thread.Sleep(15);}
+        throw Error("Several items are selected, and all of them would move. Select only that one, or none, and ask again.");
     }
 
     // Explorer hides file endings by default, so the name alone can't tell a folder from a program.
@@ -347,6 +377,7 @@ public static partial class Desktop
         void Require(Item i,Point p){
             if(!Settled(()=>Still(i,p),token))throw Error(Unchanged(i)?Covering(h,p):"That item moved or changed, so I stopped.");
         }
+        if(act=="drag")OnlyThis(item);
         var from=GrabPoint(view,item);
         var end=target==null?from:GrabPoint(view,target);
         Require(item,from);
@@ -374,12 +405,14 @@ public static partial class Desktop
 
     /// <summary>The mouse for live mode, for the window that is in front now. Dispose it after each piece of work.</summary>
     internal static HeldMouse HoldMouse(IntPtr h,CancellationToken token,Action? ready=null,int longestMs=HeldMouse.Longest){
+        if(!LongerJobs.On)throw Error("Using your mouse is switched off.");
         RequireFocus(h);
         return new(new WindowsMouse(ready),token,longestMs);
     }
 
     // The menu after a right-click is a small window of its own. Not every app lists it under the window it belongs to.
     static IntPtr[] OpenMenus(IntPtr h){
+        if(!LongerJobs.On)return [];
         var found=new List<IntPtr>();
         EnumWindows((w,_)=>{
             if(MenuOf(h,w))found.Add(w);
@@ -406,5 +439,5 @@ public static partial class Desktop
         return pid==owner && (thread==other || GetForegroundWindow()==h);
     }
     /// <summary>The menu that a right-click opened is in front. Bringing the window itself forward would close it.</summary>
-    internal static bool FrontIsMenuOf(IntPtr h)=>MenuOf(h,GetForegroundWindow());
+    internal static bool FrontIsMenuOf(IntPtr h)=>LongerJobs.On && MenuOf(h,GetForegroundWindow());
 }

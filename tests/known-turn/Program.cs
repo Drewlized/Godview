@@ -119,7 +119,7 @@ namespace DrewOrbit{
             Check(KnownWords.Presses(new(FastWhy.WindowChanged,1,false,false),["Library"])=="Another window came in front, so I stopped. Before that I clicked “Library”.","a window that came in front between two presses ends it too");
             p=Fresh("Library","Photos");
             // Two looks alike in a row, and the job's own limits.
-            job=new();steps=[];pressed=[];for(int i=0;i<LongTask.Most;i++){job.Saw("v"+i);job.Did("click","x"+i);}
+            job=new(longer:true);steps=[];pressed=[];for(int i=0;i<LongTask.Most;i++){job.Saw("v"+i);job.Did("click","x"+i);}
             a=await p.KnownPart("click Library then Photos",7,new(1,7),steps,pressed,job,default,1);
             Check(a.Answer?.Contains("the most I do for one job")==true && Did(),"the limit of the whole job counts here too");
             p=Fresh("Library");using(var stop=new CancellationTokenSource()){Desktop.On["Library"]=stop.Cancel;bool ended=false;
