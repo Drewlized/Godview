@@ -59,10 +59,8 @@ public partial class Popup
             }
             else if(ask.Step.Named is {} named){
                 if(WindowsControl.YesNo(cmd)==false)return "Okay. Nothing was changed.";
-                // "Call it" and quotes leave no doubt. Without them, another request is not a name.
-                bool said=Regex.IsMatch(cmd,"^(?:call it|name it|the name is) .|^[\"“].+[\"”]$",RegexOptions.IgnoreCase);
-                if(!said && Undecided(cmd) is bool wait)return wait?DirectQuestion(ask with{Before=""}):"Okay. Nothing was changed.";
-                if(cmd.Length<=80 && (said || DirectRequest.Read(cmd,DirectFront(target),DateTime.Now)==null && !Command.IsMatch(WindowsSettings.Words(cmd))))
+                if(!SaidAsName(cmd) && Undecided(cmd) is bool wait)return wait?DirectQuestion(ask with{Before=""}):"Okay. Nothing was changed.";
+                if(IsName(ask,cmd))
                     return await DirectRun(q,ask with{Before=""},()=>named(Regex.Replace(cmd,"^(?:call it|name it|it['’]s|just|the name is) ","",RegexOptions.IgnoreCase).Trim().Trim('"','“','”','.')),token);
             }
             else{
@@ -98,9 +96,14 @@ public partial class Popup
     static (string What,string Button)? DirectClick(DirectAsk ask,string cmd)
     {
         if(ask.Step.Choices is {} choices)return DirectStep.Pick(cmd,choices.Select(c=>c.Label).ToArray()) is int at?("Use "+ExcelJobs.Quote(choices[at].Label)+"?","Continue"):null;
-        if(ask.Step.Named!=null)return ("Is this the name? "+ExcelJobs.Quote(cmd),"Continue");
+        // "No" and another request are no name, so there is nothing to confirm.
+        if(ask.Step.Named!=null)return !IsName(ask,cmd)?null:("Is this the name? "+ExcelJobs.Quote(cmd),"Continue");
         return WindowsControl.YesNo(cmd)==true && !WindowsControl.Unclear(cmd)?(ask.Step.Question!,ask.Step.Button):null;
     }
+    // "Call it" and quotes leave no doubt. Without them, another request is not a name.
+    static bool SaidAsName(string cmd)=>Regex.IsMatch(cmd,"^(?:call it|name it|the name is) .|^[\"“].+[\"”]$",RegexOptions.IgnoreCase);
+    static bool IsName(DirectAsk ask,string cmd)=>cmd.Length<=80 && WindowsControl.YesNo(cmd)==null &&
+        (SaidAsName(cmd) || Undecided(cmd)==null && DirectRequest.Read(cmd,ask.Files!=null?FrontApp.Explorer:FrontApp.Excel,DateTime.Now)==null && !Command.IsMatch(WindowsSettings.Words(cmd)));
     // The second group needs an object after it, because "Show photos" and "Set lists" are good names.
     static readonly Regex Command=new(@"^(?:(?:please|now|just|and|then|okay|ok|hey|godview) )*(?:(?:open|close|quit|play|pause|resume|stop|cancel|what|whats|how|why|who|where|search|google|go|turn|scroll|press|hit|type|click|tap|minimi[sz]e|maximi[sz]e|mute|unmute|paste|undo|redo|delete|remove|rename|deselect|refresh|reload|zoom|dim|launch|remind|can you|could you|would you|will you|i want you)\b|(?:volume|brightness) (?:up|down|to)\b|(?:next|previous|new|last|close) (?:tab|page|song|track|window|video)$|(?:show|set|run|check|read|start|write|send|find|save|take|move|make|create|switch|put|copy|cut|select|sort|tell|give|drag|add|restore|lock|skip|restart|shut|share|print) (?:me|it|this|that|these|those|them|the|my|a|an|all|up|down|to|by|everything|back|over|out|off)\b)");
     /// <summary>A reply that is no name: true for "hold on", false for "nothing", null for anything else.</summary>
@@ -152,6 +155,8 @@ public partial class Popup
         try{return await DirectTurns.Sta(look).WaitAsync(TimeSpan.FromSeconds(15),token);}
         catch(TimeoutException){return DirectStep.Say("That took too long to look at, so I changed nothing.");}
         catch(Exception e)when(e is System.Runtime.InteropServices.COMException or InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or System.IO.IOException or UnauthorizedAccessException){return DirectStep.Say("Windows didn’t let me look at that, so I changed nothing.");}
+        // These are the jobs' own plain words. As an answer, they come after what was already done.
+        catch(InvalidOperationException e)when(e is not ObjectDisposedException){string why=e.Message.TrimEnd('.');return DirectStep.Say(char.ToUpper(why[0])+why[1..]+".");}
     }
     async Task<JobReport> DirectWork(DirectStep step,CancellationToken token)
     {
