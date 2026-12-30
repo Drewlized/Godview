@@ -11,7 +11,7 @@ using Forms=System.Windows.Forms;
 using Wpf=System.Windows.Controls;
 
 namespace DrewOrbit;
-internal static class Obstruction {
+internal static partial class Obstruction {
     [DllImport("user32.dll")] static extern IntPtr GetThreadDesktop(uint thread);
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(nint h,out uint pid);
@@ -33,8 +33,15 @@ internal static class Obstruction {
             AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("ONLY-FIXTURE"));
             if(args.Contains("--fixture")){Target();return;}
             if(args.Contains("--dialog")){Dialog();return;}
+            if(args.Contains("--partial")){Partial();return;}
+            if(args.Contains("--notice")){Notice();return;}
+            if(args.Contains("--wpf-partial")){WpfPartial();return;}
             WithTarget("--fixture","ready",CheckCover);
             WithTarget("--dialog","dialog",CheckDialog);
+            WithTarget("--partial","partial",CheckPartial);
+            WithTarget("--wpf-partial","wpf-partial",CheckWpfPartial);
+            File.Delete("partial");
+            WithTarget("--partial","partial",CheckUnpictured);
             Log("PASS obstruction");
         }catch(Exception e){Log("FAIL "+e);Environment.ExitCode=1;}
     }

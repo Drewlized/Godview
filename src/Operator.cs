@@ -198,6 +198,7 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
             string tree;
             var seen=SeenControls.None;
             string? image=null;
+            string unseen="";
             Proposal? direct=null;
             try
             {
@@ -223,10 +224,10 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
                     else if(!string.IsNullOrEmpty(clarify))direct=new Proposal("stop",clarify,0,0);
                 }
                 if(direct==null)
-                    try { image=Capture(h); } catch(InvalidOperationException) { }
+                    try { image=Capture(h); } catch(InvalidOperationException e) { unseen=e.Message; }
             }
             catch(InvalidOperationException) when(steps.Count==0 && !pointer) { tree="No controllable window. Only open, switch, stop available. "+Desktop.WindowList(); }
-            return (tree,seen,image,apps:direct==null?Apps.Catalog(goal):"",direct);
+            return (tree,seen,image,unseen,apps:direct==null?Apps.Catalog(goal):"",direct);
         },token).WaitAsync(TimeSpan.FromSeconds(7),token);
         token.ThrowIfCancellationRequested();
         observedCallback?.Invoke();
@@ -249,7 +250,9 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
             catch(Exception)when(!token.IsCancellationRequested){}
         }
         token.ThrowIfCancellationRequested();
-        var json=await PlanStep(brain,goal,observed.apps,observed.tree,observed.image,steps,token,
+        // Without this the planner cannot tell a failed capture from a complete view.
+        var known=observed.unseen==""?observed.tree:observed.tree+"\nNo picture of this window is available. "+observed.unseen+" Only the listed controls and text are known.";
+        var json=await PlanStep(brain,goal,observed.apps,known,observed.image,steps,token,
             prior is {Length:>4000}?prior[^4000..]:prior,screenText);
         token.ThrowIfCancellationRequested();
         using var doc=JsonDocument.Parse(json);
@@ -277,7 +280,7 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
             throw new InvalidOperationException("No valid next step. Try naming the control.");
         if(action=="click" && string.IsNullOrWhiteSpace(value))
         {
-            if(observed.image==null) throw new InvalidOperationException("No image is available to review the click.");
+            if(observed.image==null) throw new InvalidOperationException(("No image is available to review the click. "+observed.unseen).TrimEnd());
             var id=await Task.Run(()=>Desktop.GroundPoint(h,Num("x"),Num("y"),goal),token).WaitAsync(TimeSpan.FromSeconds(2),token);
             if(id.Length>0)return new Proposal("click",id,0,0);
             return new Proposal(action,"",Num("x"),Num("y")){Image=observed.image};

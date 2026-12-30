@@ -52,9 +52,36 @@ fresh resolution after removal, and a WPF dialog containing an accessible
 Details button. It used fixed input, no model and no personal desktop.
 
 The CardDrift Release test entry point compiled with zero warnings or errors.
-The new hosted Chrome obstruction case still needs its actual Windows run.
-Require an acknowledged DOM overlay, no click, a blocked Forecast proposal
-and an exposed Radar control. Test other browsers, nonsemantic canvas ads,
-mixed display scaling and external notifications separately. A center hit
-can miss a partial overlay. UIA providers can omit dialog roles or return
+The hosted [standard Chrome job](https://github.com/Drewlized/Godview/actions/runs/52756393817) passed at
+2d97ca7c219de640b669972f1c1b82f1621ccc6c. Its list includes the obstruction case, which requires an
+acknowledged DOM overlay, no click, a blocked Forecast proposal and an
+exposed Radar control. The separate layout job failed in that run. Test other browsers, nonsemantic canvas ads,
+mixed display scaling and external notifications separately. The guide arrow
+still tests its center only. UIA providers can omit dialog roles or return
 stale hit information. No automatic ad dismissal or consent action was added.
+
+## Partial covers and missing pictures
+
+Follow-up on `2d97ca7c219de640b669972f1c1b82f1621ccc6c`, same machine and SDK.
+
+Partial covers were expected to cause needless refusals. They did not.
+`ActionPoint` prefers the UIA clickable point, which was an exposed point
+in each case below. No production change was made for them.
+
+| Cover over Forecast | Result | Clicks received |
+|---|---|---|
+| Small WinForms label over the center | Accepted | Forecast 1, label 0 |
+| Small topmost window from another process | Accepted | Forecast 1, notice 0 |
+| That window grown over the whole button after planning | Refused in both pointer modes | None added |
+| Small WPF label over the center | Accepted | Forecast 1, label 0 |
+
+A failed capture was a real defect. `Operator.Next` discarded the reason,
+so the planner received a control list with no sign that the picture was
+missing. A coordinate reply then stopped with only "No image is available
+to review the click." The planner view and that stop now carry the reason
+from `Operator.Capture`. Capture, privacy and click checks are unchanged.
+
+`tests/Obstruction.ps1` now passes 30 checks. The planner cases use an
+in-memory HTTP stub and no model. PrintWindow returns no usable frame on a
+private desktop, so a successful picture, a covered hardware-composited
+window and a real model's use of the reason remain unverified.
