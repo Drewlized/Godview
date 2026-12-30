@@ -31,5 +31,11 @@ Check(Level(mine)>.02,"the person's part keeps its level ("+Level(mine).ToString
 var alone=Play(tv,.06f);Check(alone.N.Mine(tv).Length==0,"the softer voice alone gives nothing");
 Check(alone.Mine<40,"and never holds a sentence open ("+alone.Mine+" of 260 blocks)");
 var stranger=Play(tv);Check(stranger.N.Mine(tv).Length>200*512,"with no known voice, the only voice is heard");
+// The person speaks up for the first time over a softer voice that goes on all the time. Loudness isn't known yet.
+var late=Add(Talk(150,.02f,5),Room(125).Concat(Talk(12,.15f,6)).Concat(Room(13)).ToArray());var first=Play(late);var word=first.N.Mine(late);
+Check(word.Length<45*512 && first.N.CutBefore>100*512,"one loud word at the end: what the softer voice said before it is cut ("+word.Length/512+" blocks stay)");
+Check(first.N.Loud is >4 and <=16 && first.N.CutAfter>=137*512,"and it counts as one short word ("+first.N.Loud+" blocks)");
+var fading=Room(20).Concat(Talk(60,.1f,3,5)).Concat(Talk(60,.05f,4,5)).Concat(Room(20)).ToArray();var fade=Play(fading);
+Check(fade.N.Mine(fading).Length==fading.Length && fade.N.Loud==0,"one person who gets quieter stays whole");
 var block=tv[..512];Check(Level(alone.N.Quieted(block,false))<Level(block)*.05,"the live reader gets it turned down");
 Console.WriteLine(bad==0?"ALL PASSED":bad+" FAILED");return bad;
