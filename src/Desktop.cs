@@ -1051,7 +1051,7 @@ public static partial class Desktop
         if(NamedLink(goal) is {Length:>0} named)return named;
         if(PlaybackRequest(goal) is {Length:>0} playback)return playback;
         var m=Regex.Match(Words(goal),@"^(?:(?:hey |drew )?orbit |please |actually |okay |so |now |just |go ahead and |i (?:need|want) you to |i d like you to |(?:could|can|would|will) you )*(?:(?:click|press|tap|hit|select|choose|pick)(?: on)? |(?:switch to|take me to|bring up|go to|open) (?=.+ (?:tab|button|link|menu|panel|option)\b))(?:the )?(.+?)(?: please| for me| real quick| right now)?$");
-        if(!m.Success || Regex.IsMatch(m.Groups[1].Value,@"\b(?:then|after|and|before|or|except|not|don t|without|instead of)\b"))return "";
+        if(!m.Success || Regex.IsMatch(m.Groups[1].Value,@"\b(?:then|after|and|before|or|except|not|don t|without|instead of)\b"))return QuotedName(goal);
         var target=m.Groups[1].Value;
         var position=PositionIn(goal);
         if(position.Length>0){
@@ -1125,7 +1125,8 @@ public static partial class Desktop
         clarification="";
         string label=DirectLabel(goal);
         if(Intent.IsDiscussion(goal))return "";
-        if(label.Length==0)return LiteralName(goal).Length==0?"":LiteralTarget(RequireView(h),goal);
+        // A quoted name that holds "and", "not" or "don't" is found like a spoken one: as the whole name of one control.
+        if(label.Length==0 || label==QuotedName(goal) && LiteralName(goal).Length>0)return LiteralName(goal).Length==0?"":LiteralTarget(RequireView(h),goal);
         if(Regex.IsMatch(label,@"^(?:image|photo|picture|thumbnail)$")){
             var images=RequireView(h).Items.Where(i=>i.Kind=="Image").OrderByDescending(i=>i.Rect.Width*i.Rect.Height).ToArray();
             if(images.Length==0){clarification="I couldn’t find an accessible image on this part of the page.";return "";}
