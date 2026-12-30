@@ -30,7 +30,7 @@ with TemporaryDirectory() as directory:
     (root / "PlaybackFixture.cs").write_text(playback.replace("// PLAYBACK", "\n".join([
         section(voice, "static readonly string[] SpeakerNames", "public double Speed"),
         section(voice, "sealed class Metered", "static OfflineTts LoadKokoro"),
-        section(voice, "internal static IEnumerable<string> SpeechParts(", "internal static string PrepareSpeech("),
+        section(voice, "internal static readonly Regex SentenceBreaks=", "internal static string PrepareSpeech("),
         section(voice, "internal static IEnumerable<string> WindowsParts(", "// Send only plain text")
     ])), encoding="utf-8")
     streaming = (src / "Streaming.cs").read_text(encoding="utf-8")

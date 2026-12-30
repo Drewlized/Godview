@@ -792,10 +792,13 @@ public sealed class Voice : IDisposable
 
     // Start synthesis at the first short sentence or natural clause. Keep following
     // phrases together for prosody. Avoid separating common titles from names.
+    internal static readonly Regex SentenceBreaks=new(
+        @"(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bMrs\.)(?<!\be\.g\.)(?<!\bi\.e\.)(?<!\bProf\.)(?<!\bvs\.)(?<=[.?!])\s+|(?<=[。！？।؟])\s*",
+        RegexOptions.CultureInvariant);
     internal static IEnumerable<string> SpeechParts(string text)
     {
         bool first=true;
-        foreach(string sentence in Regex.Split(text,@"(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bMrs\.)(?<!\be\.g\.)(?<!\bi\.e\.)(?<=[.?!])\s+"))
+        foreach(string sentence in SentenceBreaks.Split(text))
         {
             string rest=sentence.Trim();
             while(rest.Length>0)
@@ -979,6 +982,7 @@ public sealed class Voice : IDisposable
                     using var windows=system?OpenWindowsSpeaker(speed,rate):null;
                     do
                     {
+                    ct.ThrowIfCancellationRequested();
                     if (!system)
                     {
                         try
@@ -1062,7 +1066,10 @@ public sealed class Voice : IDisposable
         int carry=0,total=0;
         while(true)
         {
+            ct.ThrowIfCancellationRequested();
             int n=await input.ReadAsync(data.AsMemory(carry),ct).ConfigureAwait(false);
+            // A pipe read can complete normally after the speaker was interrupted.
+            ct.ThrowIfCancellationRequested();
             if(n==0)break;
             total=checked(total+n);
             int count=carry+n,aligned=count&~1;

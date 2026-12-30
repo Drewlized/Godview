@@ -154,6 +154,13 @@ class PlaybackFixture
         public override ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken cancellationToken=default)
             =>base.ReadAsync(buffer[..Math.Min(3,buffer.Length)],cancellationToken);
     }
+    sealed class InterruptedPipe(CancellationTokenSource stop):MemoryStream
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken cancellationToken=default){
+            stop.Cancel();
+            return ValueTask.FromResult(2);
+        }
+    }
     static async Task Measure(Action<bool,string> check)
     {
         foreach(int rate in new[]{22050,24000})
@@ -172,6 +179,14 @@ class PlaybackFixture
             Console.WriteLine($"production buffer rate={rate} baselineCapacity={buffer.BufferLength} candidateCapacity={bounded.BufferLength} baselineFirstAppend={allocated} candidateFirstAppend={candidate}");
             check(bounded.BufferLength==rate*24 && bounded.BufferedBytes==block.Length &&
                 candidate<allocated/10,"production buffer reduces allocation "+rate);
+        }
+        using(var stop=new CancellationTokenSource())
+        using(var interrupted=new InterruptedPipe(stop)){
+            int bytes=0;
+            try{
+                await StreamPcm16(interrupted,(_,count)=>bytes+=count,stop.Token,()=>{});
+                check(false,"interrupted pipe should cancel");
+            }catch(OperationCanceledException){check(bytes==0,"late PCM after interruption discarded");}
         }
         var pcm=new byte[]{1,2,3,4,5,6,7,8};
         var observed=new List<byte>();

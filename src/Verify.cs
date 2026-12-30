@@ -597,6 +597,10 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             Assert(reduced.StartsWith("Export invoice") && reduced.Length<=320 &&
                 Intent.DirectRoute("can you hear me")?.Kind=="chat","Relevant controls survive compression and mic checks skip inference");
             Log($"Live controls chars {crowded.Length} to {reduced.Length}");
+            Assert(SpeechTurn.Boundary("Ask Prof. Smith about it, i.e. the first page")==0 &&
+                SpeechTurn.Boundary("完成。下一步")==3 && SpeechTurn.Boundary(new string('文',160))==129 &&
+                Voice.SpeechParts("完成。下一步！").SequenceEqual(new[]{"完成。","下一步！"}),
+                "Streamed and rendered sentences agree across abbreviations and CJK");
             var history=new VisualMemory();
             var beginning=history.Push(new(1,5,"Window",bounds,1000,"first",96));
             var midpoint=history.Push(beginning with {At=1500,Image="middle"});

@@ -232,9 +232,8 @@ public partial class Popup
         public bool Active=>playback!=null;
         internal static int Boundary(string text)
         {
-            var m=Regex.Match(text,@"(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bMrs\.)(?<!\be\.g\.)(?<=[.!?])\s+");
-            int end=text.IndexOfAny(['。','！','？','।','؟']);
-            int stop=end>=0 && (!m.Success || end<m.Index)?end+1:m.Success?m.Index+m.Length:0;
+            var m=Voice.SentenceBreaks.Match(text);
+            int stop=m.Success?m.Index+m.Length:0;
             if(stop is >0 and <=140)return stop;
             if(text.Length>=68){
                 var pause=Regex.Match(text,@"^.{28,90}?(?:[,;:]\s+|[，；、،])");
@@ -243,6 +242,12 @@ public partial class Popup
             if(text.Length>=140){
                 int space=text.LastIndexOf(' ',129,70);
                 if(space>=0)return space+1;
+                // Long unpunctuated CJK answers need not wait for the entire reply.
+                for(int i=128;i>=60;i--){
+                    if(text[i] is >= '\u4e00' and <= '\u9fff' or >= '\u3040' and <= '\u30ff' &&
+                       char.GetUnicodeCategory(text[i+1]) is not (System.Globalization.UnicodeCategory.NonSpacingMark or System.Globalization.UnicodeCategory.SpacingCombiningMark))
+                        return i+1;
+                }
             }
             return stop;
         }
@@ -270,7 +275,8 @@ public partial class Popup
             if(playback==null)return;
             Push(text);
             popup.echo=text;
-            if(sent<text.Length)chunks.Writer.TryWrite(text[sent..].Trim());
+            if(!token.IsCancellationRequested && popup.Speak.IsChecked==true && sent<text.Length)
+                chunks.Writer.TryWrite(text[sent..].Trim());
             chunks.Writer.TryComplete();
             try{await playback;}finally{if(popup.echo==text)popup.echoEnd=Now+1200;}
         }
