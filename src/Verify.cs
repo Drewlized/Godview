@@ -685,6 +685,32 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 using var invalid=System.Text.Json.JsonDocument.Parse("""{"timings":{"predicted_n":"20","predicted_ms":0}}""");
                 Assert(Brain.ReadDecodeTiming(invalid.RootElement)==null,"Malformed decode timings remain unavailable");
             }
+            // An older empty endpoint must not erase a later partial during verification.
+            foreach(string revision in new[]{"select three","do not select two","stop","reset"}){
+                var gate=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                int beforePending=speakerPending;
+                var beforeIssued=issuedAt;
+                var beforeQueue=pendingTurns.Count;
+                speakerPending++;
+                var queuedCheck=CheckSpeaker(gate.Task,"",[],default,speechEpoch,null,null,
+                    matching,false,null,null,holdRevision);
+                var newer=new CancellationTokenSource();
+                var newerToken=newer.Token;
+                heard="select two";
+                draft=new SpeechDraft(heard,Task.FromResult(heard),newer);
+                if(revision=="reset")ResetTurns();
+                gate.SetResult();
+                await queuedCheck.WaitAsync(TimeSpan.FromSeconds(3));
+                if(revision!="reset"){
+                    Assert(heard=="select two" && draft?.Matches(heard)==true,
+                        "Queued check preserves next partial before "+revision);
+                    OnWords(revision,false,[],default);
+                }
+                Assert(newerToken.IsCancellationRequested && draft==null && speakerPending==beforePending &&
+                    issuedAt==beforeIssued && pendingTurns.Count==beforeQueue,
+                    "Queued correction retires draft without dispatch: "+revision);
+                ResetTurns();
+            }
             // Drive the real live finalizer with a controllable decoder task.
             foreach(bool cancelToken in new[]{true,false}){
                 using var micLifetime=new CancellationTokenSource();
@@ -823,6 +849,16 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(pendingTurns.Count==1 && !working.IsCancellationRequested,"Follow-up queues while acting");
                 HandleWords("stop",true,[],default);
                 Assert(working.IsCancellationRequested && pendingTurns.Count==0,"Stop clears pending input and cancels work");
+            }
+            using(var pausedOwner=new CancellationTokenSource()){
+                session=pausedOwner;State(2,"Acting");
+                HandleWords("pause task",true,[],default);
+                var finishingPaused=FinishWithSpeech(pausedOwner);
+                Assert(!finishingPaused.IsCompleted && session==pausedOwner && pausedTask!=null,
+                    "Task completion preserves spoken pause");
+                HandleWords("resume task",true,[],default);
+                await finishingPaused.WaitAsync(TimeSpan.FromSeconds(3));
+                Assert(session==null && pausedTask==null,"Resume releases paused completion");
             }
             if(visualOnly){Log("VISUAL CHECK COMPLETE");return;}
             Navigate.IsChecked=false;
@@ -995,8 +1031,20 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             OnWords("pause listening",true,[],simulated.Token);
             OnWords("open notepad",true,[],simulated.Token);
             Assert(standby && Live && session==null && heard=="","Standby suppresses new requests");
+            var delayedWake=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var waking=CheckWake(delayedWake.Task,phrase,simulated.Token);
+            ResetTurns();
+            delayedWake.SetResult("wake up");
+            await waking.WaitAsync(TimeSpan.FromSeconds(3));
+            Assert(standby,"A late wake result cannot cross a turn reset");
             OnWords("Orbit, wake up.",true,[],simulated.Token);
             Assert(!standby && Live,"Resume hands-free from standby");
+            var missedStop=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var recovering=RecoverMissed(missedStop.Task,phrase,simulated.Token);
+            ResetTurns();
+            missedStop.SetResult("stop");
+            await recovering.WaitAsync(TimeSpan.FromSeconds(3));
+            Assert(Live,"A recovered stop cannot cross a turn reset");
             bool autoStopped=false;
             try{await Review("Unknown target","Unverified control","Allow step",default).WaitAsync(TimeSpan.FromMilliseconds(300));}
             catch(InvalidOperationException){autoStopped=true;}
@@ -1009,7 +1057,13 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 OnWords("confirm "+(expectedCode+1),true,[],simulated.Token);
                 Assert(!approval.IsCompleted,"Wrong code cannot grant review");
                 Assert(MatchesReview("approve this step",expectedCode) && !MatchesReview("yes",expectedCode),"Optional manual mode uses plain speech review");
-                ReviewWords("approve this step",true,true);
+                var delayedReview=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var reviewing=CheckReview("approve this step",delayedReview.Task,expectedCode,simulated.Token);
+                ResetTurns();
+                delayedReview.SetResult("approve this step");
+                await reviewing.WaitAsync(TimeSpan.FromSeconds(3));
+                Assert(!approval.IsCompleted && reviewCode==expectedCode,"Late speech cannot grant review after reset");
+                await CheckReview("approve this step",Task.FromResult("approve this step"),expectedCode,simulated.Token);
                 await approval.WaitAsync(TimeSpan.FromSeconds(3));
                 Assert(reviewCode==0 && consent==null,"Voice review consumed once");
                 EndTurn();State(1,"Listening");

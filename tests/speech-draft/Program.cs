@@ -19,7 +19,9 @@ foreach(bool consumed in new[]{false,true}){
     var next=slot;
     slot=SpeechDraft.Take(ref queued);
     var finalizer=consumed?SpeechDraft.Take(ref slot):null;
-    SpeechDraft.Restore(ref slot,next,!reset);
+    string heard=reset?"replacement session":"";
+    new SpeechPartial("select two",next).Restore(ref heard,ref slot,!reset);
+    Check(heard==(reset?"replacement session":"select two"),"partial words "+mode);
     Check(queued==null && oldToken.IsCancellationRequested!=consumed,"prior ownership "+mode);
     Check(nextToken.IsCancellationRequested==reset && (reset?slot==null:slot==next),"session ownership "+mode);
     delayed.SetResult("open paint");

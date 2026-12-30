@@ -272,7 +272,6 @@ public partial class Popup
     {
         ResetTurns();Desktop.DropPanels();HideGuide();floatingWords?.Dispose();floatingWords=null;
         var prior=live;live=null;prior?.Cancel();ClearVideo();liveControls=null;standby=false;ClearNumbers();
-        predictions.Reset();DropDraft();
         CaptureLabel.Text="";See.ToolTip="Read the active window on your next question";
         heard=earlyDone=lastLive="";phrase++;
         liveCapture.Invalidate();moments.Clear();spokenPoint=null;frameTarget=0;echo="";echoEnd=0;quietUntil=0;
@@ -488,29 +487,9 @@ public partial class Popup
         lock(turnLog){while(turnLog.Count>=256)turnLog.Dequeue();turnLog.Enqueue($"{Environment.TickCount64}ms {id} {stage}");}
     }
     
-    void ResetTurns(){ReleaseStopHold();speechEpoch++;pendingTurns.Clear();}
-    readonly Queue<(string words,Desktop.Pointing? point,long at,int id)> pendingTurns=new();
-    async Task FinishWithSpeech(CancellationTokenSource owner){
-        if(session!=owner)return;
-        // Preserve ownership only for finals already being verified. Partial speech
-        // never holds completion. Explicit cancellation still revokes ownership.
-        long deadline=Now+(voice.Language=="en"?3000:8000);
-        while(session==owner && !owner.IsCancellationRequested && mode==2 && !speakerTail.IsCompleted){
-            var tail=speakerTail;
-            try{await tail.WaitAsync(TimeSpan.FromMilliseconds(Math.Max(1,deadline-Now)),owner.Token);}
-            catch(OperationCanceledException){break;}
-            catch(TimeoutException){if(session==owner){pendingTurns.Clear();Caption("Voice check timed out. Please repeat.");}break;}
-            catch(Exception ex){Flow(phrase,"voice completion "+ex.GetType().Name);break;}
-            if(tail==speakerTail)break;
-        }
-        if(session!=owner)return;
-        EndTurn();ContinueSpeech();
-    }
-    void ContinueSpeech(){
-        if(StrongHold && session==null){AbortUnresolved(possibleStop!,"task ended");return;}
-        if(!Live || standby || session!=null || !pendingTurns.TryDequeue(out var next))return;
-        if(Now-next.at>15000){pendingTurns.Clear();Caption("That request expired. Please repeat.");return;}
-        Run(next.words,fromMic:true,point:next.point,turn:next.id);
+    void ResetTurns(){
+        ReleaseStopHold();speechEpoch++;pendingTurns.Clear();
+        heard="";spokenPoint=null;DropDraft();predictions.Reset();
     }
     async Task OtherLanguage(Task prior,float[] samples,CancellationToken token,int epoch,
         CancellationTokenSource? owner,string language,bool verify,Desktop.Pointing? point){
@@ -594,6 +573,8 @@ public partial class Popup
                 DropDraft();spokenPoint=null;heard="";
                 if(StrongHold){AbortUnresolved(possibleStop!,"overflow");return;} ReleaseStopHold();Caption("Voice queue full. Please repeat that request.");return;
             }
+            // A partial arriving during verification belongs to the next endpoint.
+            heard="";
             var prepared=SpeechDraft.Take(ref draft);
             var point=spokenPoint??Desktop.PointNow();spokenPoint=null;
             var held=StrongHold?possibleStop:null;
@@ -625,8 +606,7 @@ public partial class Popup
             bool ok=!verifySpeaker || await Task.Run(()=>SpeakerFilter.Allow(samples),token);
             if(!StillOwned(owner,epoch,token))return;
             Flow(ticket,ok?"speaker accepted":"speaker rejected");
-            if(ticket==matching)heard="";
-            if(!ok){if(!standby && session==null && ticket==matching)Caption("Listening for your voice");return;}
+            if(!ok){if(!standby && session==null && ticket==matching && heard.Length==0)Caption("Listening for your voice");return;}
             if(held!=null){
                 if(revision!=holdRevision || possibleStop!=held || session!=owner || owner==null || owner.IsCancellationRequested)return;
                 if(IsEcho(words) || samples.Length<4800)return;
@@ -655,13 +635,13 @@ public partial class Popup
             }
             if(!standby && mode==3 && session!=null && !IsEcho(words))EndTurn();
             Task completion=Task.CompletedTask;
-            var nextDraft=draft;var nextPoint=spokenPoint;
+            var nextPartial=new SpeechPartial(heard,draft);var nextPoint=spokenPoint;
             draft=SpeechDraft.Take(ref prepared);spokenPoint=point;
             try{
                 HandleWords(words,true,samples,token,t=>completion=t,owner);
             }finally{
                 bool sameSession=!token.IsCancellationRequested && epoch==speechEpoch;
-                SpeechDraft.Restore(ref draft,nextDraft,sameSession);
+                nextPartial.Restore(ref heard,ref draft,sameSession);
                 if(sameSession)spokenPoint=nextPoint;
             }
             await completion;
@@ -685,17 +665,17 @@ public partial class Popup
             var sleeping=Actions.CommandText(words).ToLowerInvariant();
             if(StopWords(sleeping)){Cancel(this,new());return;}
             if(Wake(sleeping))Park(false);
-            else if(samples.Length>4800 && session==null)_=CheckWake(samples,++phrase,token);
+            else if(samples.Length>4800 && session==null)_=CheckWake(Refine(samples,token),++phrase,token);
             return;
         }
         if(mode==4 && final && reviewCode!=0 && samples.Length>=4800 &&
            Regex.IsMatch(words,@"(?i)^(?:please )?(?:confirm|approve)\b")){
-            _=CheckReview(words,samples,reviewCode,token);return;
+            _=CheckReview(words,Refine(samples,token),reviewCode,token);return;
         }
         if(ReviewWords(words,final))return;
         if(final && SleepMic(Actions.CommandText(words).ToLowerInvariant())){Park(true);return;}
         if(final && string.IsNullOrWhiteSpace(words)){
-            if(samples.Length>0 && mode!=3 && session==null && heard=="")_=RecoverMissed(samples,++phrase,token);
+            if(samples.Length>0 && mode!=3 && session==null && heard=="")_=RecoverMissed(Refine(samples,token),++phrase,token);
             return;
         }
         string cmd=Actions.CommandText(words).ToLowerInvariant();
@@ -710,7 +690,7 @@ public partial class Popup
         }
         bool pauseRequest=Regex.IsMatch(cmd,@"^(?:(?:no|actually)[, ]+)?(?:wait|hold on|stop talking|quiet|be quiet|pause|that's wrong|wrong one)$");
         if(pauseRequest && (cmd!="pause" || mode==3 && !Desktop.Name(previous).Contains("YouTube",StringComparison.OrdinalIgnoreCase)) && final){
-            ResetTurns();predictions.Reset();EndTurn();State(1,"Listening");heard="";earlyDone="";phrase++;DropDraft();Caption("Listening…");return;
+            ResetTurns();EndTurn();State(1,"Listening");earlyDone="";phrase++;Caption("Listening…");return;
         }
         if(IsEcho(words) && !Intent.MicCheck(words) && !StopWords(words) && !Regex.IsMatch(words,@"(?i)^(?:hey )?(?:drew )?orbit\b")){if(final){Flow(phrase,"echo skipped");heard="";phrase++;predictions.Reset();DropDraft();}return;}
         if(!final && mode==3 && Regex.IsMatch(cmd,@"^(?:stop|quiet|wait|hold on)$")){
@@ -753,10 +733,11 @@ public partial class Popup
         var reference=spokenPoint;spokenPoint=null;
         var completion=FinalizeWords(words,samples,id,token,reference,speechEpoch,owner);track?.Invoke(completion);
     }
-    async Task RecoverMissed(float[] samples,int id,CancellationToken token)
+    async Task RecoverMissed(Task<string> decode,int id,CancellationToken token)
     {
-        string text=await Refine(samples,token);
-        if(token.IsCancellationRequested || id!=phrase || heard!="" || session!=null || IsEcho(text))return;
+        int epoch=speechEpoch;
+        string text=await decode;
+        if(!StillOwned(null,epoch,token) || id!=phrase || heard!="" || session!=null || IsEcho(text))return;
         if(StopWords(text)){Cancel(this,new());return;}
         if(Intent.MicCheck(text)){Run(text,conversationOnly:true,fromMic:true);return;}
         Flow(id,"uncorroborated recovery ignored");
