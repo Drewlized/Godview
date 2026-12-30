@@ -133,6 +133,24 @@ foreach (var (said, want) in new (string, int?)[] { ("open the first link", null
     Check(got == want, $"with two Edit buttons \"{said}\" names {got?.ToString() ?? "nothing"}, should be {want?.ToString() ?? "nothing"}");
 }
 
+// Two equal buttons. Windows puts the keyboard focus on one of them by itself, so that says nothing about what is meant.
+foreach (int focus in new[] { -1, 0, 1 })
+{
+    Thing[] twins = [new("Details", "Button", new(700, 200, 80, 32), "", "", "Budget", false, focus == 0), new("Details", "Button", new(700, 420, 80, 32), "", "", "Travel", false, focus == 1)];
+    var (order, sure, question) = Choose("click details", twins, null, null);
+    Check(!sure && order[0] == Math.Max(0, focus) && question == $"The “Details” next to “{(focus == 1 ? "Travel" : "Budget")}”?", $"two equal buttons, focus on {focus}: asks about the likelier one. {question}");
+    (order, sure, _) = Choose("click details", twins, new Point(740, 436), null);
+    Check(sure && order[0] == 1, $"two equal buttons, focus on {focus}, the pointer rests on the lower one");
+    (order, sure, _) = Choose("click details", twins, null, new Rectangle(100, 420, 80, 32));
+    Check(sure && order[0] == 1, $"two equal buttons, focus on {focus}, something in the lower row was just used");
+    (_, sure, question) = Choose("click details", [.. twins.Select(t => t with { Row = "" })], null, null);
+    Check(!sure && question == (focus == 1 ? "The “Details” at the bottom?" : "The “Details” at the top?"), $"two equal buttons without a name near them: {question}");
+}
+Thing[] three = [new("Details", "Button", new(700, 200, 80, 32), "", "", "", false, true), new("Details", "Hyperlink", new(700, 420, 80, 32), "https://a", "", "", false, false), new("Details", "CheckBox", new(700, 640, 80, 32), "", "", "", false, false)];
+Thing[] inside = [new("Details", "Button", new(700, 200, 80, 32), "", "Report", "", true, true), new("Details", "Button", new(700, 420, 80, 32), "", "Report", "", true, false), new("Details", "Button", new(100, 900, 80, 32), "", "", "", false, false)];
+Check(!Choose("click details", inside, null, null).Sure, "two equal buttons in one dialog, the focus on one of them");
+Check(!Choose("click details", three, null, null).Sure, "the focus together with a slightly better kind still asks");
+
 // When the question names a side, "right" is that side.
 Thing[] sides = [new("Save", "Button", new(100, 500, 70, 32), "", "", "", false, false), new("Save", "Button", new(900, 500, 70, 32), "", "", "", false, false)];
 var sideAsk = Choose("click save", sides, null, null);

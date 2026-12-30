@@ -101,10 +101,10 @@ SeenFile F(string n,long s)=>new(n,s,"7");
     string turn=File.ReadAllText(Path.Combine(src,"WatchForTurn.cs")),eyes=File.ReadAllText(Path.Combine(src,"WatchForEyes.cs"));
     Check(!System.Text.RegularExpressions.Regex.IsMatch(turn+eyes,@"\b(?:Thread|Flow|TraceStep|File\.Write\w*|File\.Append\w*|Debug|brain|pastTasks)\b\s*[.(]"),"no log, no file, no model");
 }
-foreach(string f in failed)Console.WriteLine("FAIL "+f);
 { // "…, open the folder" was thought about as several requests first, which hides the list.
     NewParts.Watch=true;var p=Popup.Make();WatchEyes.Last.Files=[F("a.crdownload",5)];p.mode=2;
     string? said=await p.Say("when the download is done, open the folder");Check(said?.StartsWith("I’m watching")==true && p.Watching==1,"it watches after a sentence with a comma: "+said);
 }
+foreach(string f in failed)Console.WriteLine("FAIL "+f);
 Console.WriteLine($"{(failed.Count==0?"PASS":"FAILED")} {passed} watch-for turn checks, {failed.Count} failed");
 return failed.Count==0?0:1;

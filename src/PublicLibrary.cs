@@ -14,7 +14,7 @@ public static class PublicLibrary{
     public sealed record Query(string Topic,bool Github,bool Explicit,bool Refresh);
     public sealed record Entry(string Name,string Text,string Link,DateTime Retrieved);
     static readonly HttpClient client=new(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){Timeout=TimeSpan.FromSeconds(6),MaxResponseContentBufferSize=1024*1024};
-    static PublicLibrary(){client.DefaultRequestHeaders.UserAgent.ParseAdd("DrewOrbit/1.0 (personal desktop reference lookup)");}
+    static PublicLibrary(){client.DefaultRequestHeaders.UserAgent.ParseAdd("Godview/1.0 (personal desktop reference lookup)");}
     static string Folder=>Path.Combine(AppPaths.LocalDataRoot,"Drew Orbit","References");
     public static Query? Parse(string q){
         q=q.Trim().TrimEnd('?','!','.');
