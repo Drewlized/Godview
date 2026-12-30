@@ -59,9 +59,22 @@ foreach(var (q,want) in new[]{("cancel all alarms for tomorrow","cancel-all||tom
 }
 // Mute that ends by itself.
 {
-    var sound=new WaitingItem(Guid.NewGuid(),DelayKind.Action,"unmute",now.AddHours(-2),now.AddHours(-1));
+    var sound=new WaitingItem(Guid.NewGuid(),DelayKind.SoundBack,"unmute",now.AddHours(-2),now.AddHours(-1));
     Check(WaitingList.Next(sound,now,true)==WaitingStep.Run && WaitingList.Next(sound,now,false)==WaitingStep.None,"the sound comes back late rather than never");
     Check(WaitingList.Next(new(Guid.NewGuid(),DelayKind.Action,"open Chrome",now.AddHours(-2),now.AddHours(-1)),now,true)==WaitingStep.Missed,"other actions are not done an hour late");
+    Check(WaitingList.Next(new(Guid.NewGuid(),DelayKind.Action,"unmute",now.AddHours(-2),now.AddHours(-1)),now,true)==WaitingStep.Missed,"nor is “unmute at five”, asked for by itself");
+    WaitingList Muted(int ago,bool more=true){var l=new WaitingList();var made=now.AddMinutes(-ago);
+        if(more)foreach(string q in new[]{"pause the music in an hour","unmute in an hour"})l.Add(DelayRequest.Read(q,now.AddMinutes(-20),zone).Request!,now.AddMinutes(-20));
+        l.Add(new(DelayKind.SoundBack,"unmute",made.AddHours(1)),made);return l;}
+    string Kinds(WaitingList l)=>string.Join(" ",l.Items.Select(i=>i.Kind).Order());
+    var later=Muted(10);Check(later.DropSoundBack() && Kinds(later)=="Action Action" && !later.DropSoundBack(),"a later “mute” drops the sound that was to come back, and nothing else");
+    var stopped=Muted(10);Check(stopped.Stop(true,now).Length==2 && Kinds(stopped)=="SoundBack","a later “stop” leaves the sound to come back");
+    foreach(bool stop in new[]{true,false}){
+        var alone=Muted(10,false);Check(alone.Stop(stop,now).Length==0 && Kinds(alone)=="SoundBack","also when nothing else waits, and for “cancel that”");
+        var fresh=Muted(1,false);Check(fresh.Stop(stop,now).Length==1 && !fresh.Any,"within two minutes it goes");
+    }
+    foreach(string q in new[]{"cancel the unmute","cancel unmute","don't unmute","do not unmute it"}){
+        var byName=DelayCommand.Read(q);Check(byName is {Action:"cancel"} && Muted(10,false).Named(byName,now,zone).Length==1,$"“{q}” finds it by name");}
 }
 foreach(var (q,want) in new[]{("mute for 1 hour","30 15:30"),("Go silent for a day.","31 14:30"),("please mute the sound for ten minutes","30 14:40"),("mute until 5","30 17:00"),("mute the computer until tomorrow","-"),("mute","-"),("mute the video for a minute","-"),("mute for real","-"),("don't mute for an hour","-"),("mute for 30 days","-")}){
     string got=DelayRequest.MuteUntil(q,now,zone) is {} due?TimeZoneInfo.ConvertTime(due,zone).ToString("dd HH:mm"):"-";Check(got==want,$"“{q}” → {want}, got {got}");}
@@ -70,7 +83,7 @@ foreach(var (q,want) in new[]{("what are you waiting for?","list"),("Show me my 
     ("cancel all my timers","cancel-all Timer"),("cancel everything that's waiting","cancel-all"),("delete all reminders","cancel-all Reminder"),("cancel all waiting requests","cancel-all"),
     ("cancel the timer","cancel [] Timer"),("stop the timer please","cancel [] Timer"),("cancel the pasta timer","cancel [pasta] Timer"),("cancel the reminder to call Sam","cancel [call sam] Reminder"),("cancel my last reminder","cancel [] Reminder"),
     ("keep my timers after a restart","keep"),("don't keep reminders after a restart","forget"),("forget my reminders after a restart","forget"),
-    ("cancel","none"),("stop","none"),("cancel the meeting","none"),("what is on my screen","none"),("stop watching the screen","none"),("cancel the download","none"),("delete the file","none")}){
+    ("cancel","none"),("stop","none"),("unmute","none"),("don't mute","none"),("don't unmute until five","none"),("cancel the meeting","none"),("what is on my screen","none"),("stop watching the screen","none"),("cancel the download","none"),("delete the file","none")}){
     var c=DelayCommand.Read(q);string got=c==null?"none":(c.Action+(c.Action=="cancel"?$" [{c.Name}]":"")+(c.Kind!=null?" "+c.Kind:""));Check(got==want,$"“{q}” → {want}, got {got}");}
 
 // Stopping.

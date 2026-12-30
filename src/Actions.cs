@@ -353,11 +353,16 @@ public static class Actions
                 throw new InvalidOperationException("I couldn’t confirm the new volume. Check the speaker level.");
         }
 
+        /// <summary>How often Godview has muted or unmuted. The end of "mute for an hour" gives way to a later one.</summary>
+        internal static int Switches;
         public static void Apply(string? mode, int percent) => WithEndpoint(endpoint =>
         {
             if (mode is "mute" or "unmute")
+            {
                 ApplyMute(mode == "mute", value => endpoint.SetMute(value ? 1 : 0, IntPtr.Zero),
                     () => { endpoint.GetMute(out int muted); return muted != 0; });
+                System.Threading.Interlocked.Increment(ref Switches);
+            }
             else
             {
                 endpoint.GetMasterVolumeLevelScalar(out float level);

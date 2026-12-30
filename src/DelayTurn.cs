@@ -28,6 +28,7 @@ public partial class Popup
     Forms.ToolStripMenuItem? waitMenu;
     (string Text,DelayedAct Act)? dueAct;
     bool startingWait;
+    int soundSwitches;
 
     void SetupWaiting()
     {
@@ -102,7 +103,8 @@ public partial class Popup
     }
     void WaitTick()
     {
-        var now=DateTimeOffset.UtcNow;bool changed=false;
+        var now=DateTimeOffset.UtcNow;
+        bool changed=soundSwitches!=Actions.Volume.Switches && waiting.DropSoundBack();soundSwitches=Actions.Volume.Switches;
         foreach(var item in waiting.Items){
             var step=WaitingList.Next(item,now,FreeForWaiting);
             if(step==WaitingStep.Ring){
@@ -228,8 +230,8 @@ public partial class Popup
             if(waiting.Full)return Many();
             await TaskCheckpoint(token);RequireReadyToDispatch();mute();
             // A new length replaces the old one.
-            foreach(var old in waiting.Items.Where(i=>i.Kind==DelayKind.Action && i.Text=="unmute").ToArray())waiting.Remove(old);
-            waiting.Add(new(DelayKind.Action,"unmute",back),now);WaitingChanged();
+            waiting.DropSoundBack();soundSwitches=Actions.Volume.Switches;
+            waiting.Add(new(DelayKind.SoundBack,"unmute",back),now);WaitingChanged();
             return $"Muted. The sound comes back {Clock(back)}, or say “unmute”.";
         }
         var (wanted,problem)=DelayRequest.Read(q,now,TimeZoneInfo.Local);
