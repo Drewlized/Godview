@@ -71,7 +71,9 @@ public partial class Popup
                 Set(next);Remember(()=>ReplyStyle.Text==next,()=>Set(was));
                 return (c.Name switch{"short"=>"I’ll keep my answers short.","long"=>"I’ll answer in more detail.",_=>"I’ll answer the normal way."})+(was.Trim()!=""?" This replaces what you wrote under Answers.":"");
             }
-            case Part.Model:return Page("You choose the AI model there.",()=>FullMenu(3));
+            case Part.MicrophoneLevel:return MicrophoneLevel(c);
+            case Part.Model:return ChooseAi(c.Name);
+            case Part.LargeModel:return c.On?await Switch("Very large AI for hard questions",true):NoLargeAi()??await Switch("Very large AI for hard questions",false);
             case Part.Open:return c.Name switch{
                 "online"=>Page("An online AI sends your words to another company, so you choose it there with a click.",()=>FullMenu(3)),
                 "key"=>Page("Keys are never set by voice. Type it there yourself.",()=>FullMenu(4)),
@@ -81,7 +83,7 @@ public partial class Popup
         }
         return null;
     }
-    string Page(string text,Action open){Later(open);return text==""?"Here it is.":text;}
+    string Page(string text,Action open){Later(()=>{panel?.Leave(true);open();});return text==""?"Here it is.":text;}
     // A window that opens now would stand in front of the answer. The request ends first.
     async void Later(Action run){
         try{for(int i=0;i<100 && session!=null;i++)await Task.Delay(50);}catch(Exception){return;}
@@ -91,6 +93,7 @@ public partial class Popup
         Ask(new(null,0,null,false,Own:own),45);
         Later(()=>{
             if(windowsOpen.Own!=own)return;
+            panel?.Leave(true); // It would stand over the card.
             SetMini(true); // The button is on the small bar. Behind the open menu nobody would find it.
             Notice("",own.Text,own.Button,()=>{if(windowsOpen.Own!=own)return;DropWindowsQuestion();Caption(own.Run());});
         });
@@ -157,7 +160,7 @@ public partial class Popup
                 Set(next);Remember(()=>w.Get()==next,()=>Set(was));
                 return Done(next==""?$"“{w.Name}” is empty now.":$"I’ll answer like this now: {next}");
             }
-            case ButtonRow b:Later(()=>{b.Run();panel?.Refresh();});return "";
+            case ButtonRow b:Later(()=>{if(b.Leaves)panel?.Leave(true);b.Run();panel?.Refresh();});return "";
         }
         return null;
     }
