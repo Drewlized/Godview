@@ -57,13 +57,15 @@ partial class Popup{
     static Streaming engine=null!;static TurnSense sense=null!;
     internal readonly List<(long At,bool Final,string Words)> Seen=new();
     internal readonly List<(long At,string Words)> Screen=new();internal static bool Exactly;
+    // SESSION=1: what was learned about the loudness stays from one recording to the next, as after one start.
+    static readonly bool Session=Environment.GetEnvironmentVariable("SESSION")=="1";
     internal static int Lead=24000;internal static float Noise=.0006f;internal static float MicGain=1;
     // Plays one take through the microphone path. Returns when 3 s of quiet have passed.
     internal static Popup Hear(float[] pcm,float level,int seed){
         var p=new Popup();var mic=new CancellationTokenSource();p.live=mic;var token=mic.Token;
         var clean=new MicrophoneFilter(voice.OutputReference);var random=new Random(seed);
 #if FIXED
-        var auto=new AutoLevel(Known);engine.Level=auto;
+        var auto=Session && engine.Level is {} kept?kept:new AutoLevel(Known);engine.Level=auto;
         if(Exactly){ExactWords.Wanted=null;ExactWords.Clock=()=>Clock.Now;engine.Exact.Shown=w=>p.Screen.Add((Clock.Now,w));}else engine.Exact.Shown=null;
         engine.Lost=(why,words)=>desk.Post(_=>{if(p.session==null && p.heard=="")p.NotHeard(why,words);},null);
 #endif
