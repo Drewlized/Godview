@@ -1,18 +1,18 @@
-name: fast-typing
+name: fast-typing-11
 on:
   push:
-    branches: [windows-tests/fast-typing]
+    branches: [windows-tests/fast-typing-11]
 permissions:
   contents: read
 concurrency:
-  group: windows-tests-fast-typing
+  group: windows-tests-fast-typing-11
   cancel-in-progress: true
 jobs:
   measure:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-11-arm, windows-2025]
+        os: [windows-11-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
