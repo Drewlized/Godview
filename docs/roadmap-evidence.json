@@ -316,6 +316,10 @@
         "result": "253 offline checks passed. A second, smaller preview pointing to the selected video prevented dispatch. Six verified destinations and 14 abstentions across 20 Chrome cases.",
         "limitations": "Distinct previews may trigger conservative rejection even if durations agree. Measure multiline caption false abstentions and physical DPI transitions.",
         "evidence": "docs/verification/changing-video-and-scaling.md#multiple-previews-for-one-destination"
+      },
+      {
+        "revision": "464867c74a1e61cfb52f374bc9071af12466725d",
+        "evidence": "docs/verification/queued-control-identity.md"
       }
     ]
   },
