@@ -32,6 +32,8 @@ internal sealed record WordNote(int Index,string Author,string Text,string On,in
 /// <summary>Everything the Word jobs need from Word. Tests replace it. Errors are InvalidOperationException in plain words.</summary>
 internal interface IWord
 {
+    /// <summary>The name that people know the program by.</summary>
+    string Program=>"Word";
     /// <summary>Why there is nothing to work with, or null: not installed, or not open.</summary>
     string? Missing();
     WordView[] Open();
@@ -90,7 +92,8 @@ internal interface IWord
 internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
 {
     internal const int Most=2000;
-    const string CtrlZ="use Undo in Word",Moved="The document changed after I looked, so I changed nothing.";
+    string CtrlZ=>"use Undo in "+app.Program;
+    const string Moved="The document changed after I looked, so I changed nothing.";
     static string Quote(string s,int most=60)=>ExcelJobs.Quote(s.Replace(WordText.Blank,' '),most);
     static string Count(int n,string one,string? many=null)=>n==1?"1 "+one:n.ToString("N0",System.Globalization.CultureInfo.InvariantCulture)+" "+(many??one+"s");
 
@@ -100,14 +103,14 @@ internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
         string? missing=app.Missing();
         if(job.Verb==WordVerb.New){
             if(missing!=null && missing.Contains("installed"))return DirectStep.Say(missing);
-            return new(){Summary="Start a new Word document?",Button="Create",Run=gate=>Office.Simple("make a new document",gate,"document",()=>{
+            return new(){Summary=$"Start a new {app.Program} document?",Button="Create",Run=gate=>Office.Simple("make a new document",gate,"document",()=>{
                 string name=app.New();
-                return ($"{Quote(name)} is open and empty. It isn’t saved yet.",Office.Change(name,"",new("made a new Word document",Why:"close it without saving if you don’t want it")));})};
+                return ($"{Quote(name)} is open and empty. It isn’t saved yet.",Office.Change(name,"",new($"made a new {app.Program} document",Why:"close it without saving if you don’t want it")));})};
         }
         if(missing!=null)return DirectStep.Say(missing);
         var views=app.Open();
         if(views.FirstOrDefault(v=>v.Window==front) is {} here)return On(job,here);
-        if(views.Length==0)return DirectStep.Say("I can’t reach a document in Word. Open it first, then ask again.");
+        if(views.Length==0)return DirectStep.Say($"I can’t reach a document in {app.Program}. Open it first, then ask again.");
         if(views.Length==1)return On(job,views[0]);
         // Two windows on one document are still one document.
         var usable=views.Where(v=>v.Closed=="").DistinctBy(v=>v.Key,StringComparer.OrdinalIgnoreCase).ToArray();
@@ -129,7 +132,7 @@ internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
             WordVerb.Track=>Track(job,view),WordVerb.Changes=>Changes(view),WordVerb.Accept or WordVerb.Reject=>Settle(job,view),
             WordVerb.Save=>Save(view),WordVerb.Pdf=>Pdf(view),WordVerb.DropSection or WordVerb.DropParagraph=>Drop(job,view),WordVerb.Look=>Look(job,view),WordVerb.PageNumbers=>PageNumbers(job,view),_=>DirectStep.Other};
     }
-    static string? Locked(WordView view)=>view.Limited?$"{Quote(view.Name)} is protected with editing restrictions, so I left it alone.":view.Final?$"{Quote(view.Name)} is marked as final. Choose Edit Anyway in Word first.":
+    string? Locked(WordView view)=>view.Limited?$"{Quote(view.Name)} is protected with editing restrictions, so I left it alone.":view.Final?$"{Quote(view.Name)} is marked as final. Choose Edit Anyway in {app.Program} first.":
         view.ReadOnly?$"{Quote(view.Name)} is open as read-only, so I left it alone. Save a copy first, then ask again.":null;
 
     // ---- Looking again
@@ -168,7 +171,7 @@ internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
     Func<string?> Back(string key,string then,(int Start,int End)[] ranges,string name,Func<WordView,(int Start,int End)[],string,string?> act,bool beside=false)=>()=>{
         if(Known(key) is not {} view)return Gone;
         if(Locked(view)!=null)return "the document can’t be changed now";
-        if(view.Tracking)return "Track Changes was turned on since, so use Undo in Word";
+        if(view.Tracking)return $"Track Changes was turned on since, so use Undo in {app.Program}";
         string now=app.Look(view).Text;
         // Words typed right beside something new may belong to it, such as text in the first cell of a table.
         int more=beside?1:0;
@@ -316,7 +319,7 @@ internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
         for(int i=0;i<ranges.Length;i++){want.Append(now,at,ranges[i].Start-at).Append(old[i]);at=ranges[i].End;}
         want.Append(now,at,now.Length-at);
         try{for(int i=ranges.Length-1;i>=0;i--){app.Put(view,ranges[i].Start,ranges[i].End,now[ranges[i].Start..ranges[i].End],old[i]);left--;}}
-        catch(InvalidOperationException e){return left==ranges.Length?e.Message.TrimEnd('.'):$"I put back {ranges.Length-left:N0} of {ranges.Length:N0}, and then Word stopped me. {e.Message.TrimEnd('.')}";}
+        catch(InvalidOperationException e){return left==ranges.Length?e.Message.TrimEnd('.'):$"I put back {ranges.Length-left:N0} of {ranges.Length:N0}, and then {app.Program} stopped me. {e.Message.TrimEnd('.')}";}
         return app.Look(view).Text==want.ToString()?null:"I put the old text back, but the document isn’t quite as it was. Please check it";
     }
 
@@ -388,13 +391,13 @@ internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
             if(app.Numbered(now))throw new InvalidOperationException("The document has page numbers now, so I changed nothing.");
             Together(now,"page numbers",()=>{app.Number(now,job.On,job.Level);return 0;});
             const string did="added page numbers";
-            if(!After("Page numbers were added, but I couldn’t check them.",()=>app.Numbered(now)))throw new InvalidOperationException("Word didn’t add the page numbers.");
+            if(!After("Page numbers were added, but I couldn’t check them.",()=>app.Numbered(now)))throw new InvalidOperationException($"{app.Program} didn’t add the page numbers.");
             return ($"{Quote(now.Name)} has page numbers {where}.",Office.Change(now.Key,"page numbers",new(did,()=>{
                 if(Known(now.Key) is not {} open)return Gone;
                 if(Locked(open)!=null)return "the document can’t be changed now";
                 if(!app.Numbered(open))return "they are gone already";
                 Together(open,"undo page numbers",()=>{app.Unnumber(open);return 0;});
-                return app.Numbered(open)?"Word didn’t take them all away":null;
+                return app.Numbered(open)?$"{app.Program} didn’t take them all away":null;
             })));
         })};
     }
@@ -438,7 +441,7 @@ internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
         if(job.Rows>pages)return DirectStep.Say($"The document has only {Count(pages,"page")}.");
         return new(){Summary=$"Go to page {job.Rows}?",Run=gate=>Office.Simple($"go to page {job.Rows}",gate,$"page {job.Rows}",()=>{
             var now=Again(view,false);app.GoPage(now,job.Rows);int at=app.Page(now);
-            return at==job.Rows?($"The cursor is on page {job.Rows}.",null):throw new InvalidOperationException($"Word went to page {at} instead.");})};
+            return at==job.Rows?($"The cursor is on page {job.Rows}.",null):throw new InvalidOperationException($"{app.Program} went to page {at} instead.");})};
     }
 
     // ---- Adding
@@ -533,7 +536,7 @@ internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
                 if(added!="")app.Insert(now,gap.At,added);
                 After(half,()=>app.Fresh(now,first,end,style,list));
                 if(table){
-                    After("I made room for the table, but Word didn’t add it.",()=>app.Table(now,first,job.Rows,job.Cols));
+                    After($"I made room for the table, but {app.Program} didn’t add it.",()=>app.Table(now,first,job.Rows,job.Cols));
                     string cells=new('\a',job.Rows*(job.Cols+1));
                     added=gap.Tail?added+cells:cells+added;
                 }
@@ -597,7 +600,7 @@ internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
                     if(same[0].Replies>0)return "someone replied to it";
                     int n=app.Notes(v).Length;
                     app.DropNote(v,same[0]);
-                    return app.Notes(v).Length==n-1?null:"Word didn’t remove the comment";
+                    return app.Notes(v).Length==n-1?null:$"{app.Program} didn’t remove the comment";
                 })));
             })};
         }
@@ -614,14 +617,14 @@ internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
             var now=Again(view);
             if(!Alike(app.Notes(now),all))throw new InvalidOperationException(NotesMoved);
             Together(now,"delete comments",()=>{app.DropNotes(now);return 0;});
-            if(After("I deleted comments, but couldn’t check it.",()=>app.Notes(now)).Length>0)throw new ChangedAnyway("Word deleted some comments, but not all of them.");
+            if(After("I deleted comments, but couldn’t check it.",()=>app.Notes(now)).Length>0)throw new ChangedAnyway($"{app.Program} deleted some comments, but not all of them.");
             return ($"Deleted {Count(all.Length,"comment")}.",Office.Change(now.Key,"comments",new($"deleted {Count(all.Length,"comment")}",Why:CtrlZ)));
         })};
         return Note(job.At,all,note=>new(){Question=$"Delete the comment by {Say(note)}?",Summary="Delete this comment?",Button="Delete",Run=gate=>Office.Simple("delete a comment",gate,"comment",()=>{
             var now=Again(view);
             if(!Alike(app.Notes(now),all))throw new InvalidOperationException(NotesMoved);
             Together(now,"delete comment",()=>{app.DropNote(now,note);return 0;});
-            if(After("I deleted the comment, but couldn’t check it.",()=>app.Notes(now)).Length!=all.Length-1)throw new ChangedAnyway("Word didn’t remove exactly one comment. Please check them.");
+            if(After("I deleted the comment, but couldn’t check it.",()=>app.Notes(now)).Length!=all.Length-1)throw new ChangedAnyway($"{app.Program} didn’t remove exactly one comment. Please check them.");
             return ($"Deleted the comment {Quote(note.Text)}.",Office.Change(now.Key,"comment",new("deleted a comment",Why:CtrlZ)));
         })});
     }
@@ -666,12 +669,12 @@ internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
         if(view.Tracking==job.On)return DirectStep.Answer($"Track Changes is already {on}.");
         return new(){Summary=$"Turn Track Changes {on}?",Button="Turn "+on,Run=gate=>Office.Simple("turn Track Changes "+on,gate,"Track Changes",()=>{
             var now=Again(view);app.Track(now,job.On);string key=now.Key;
-            if(After("I changed it, but couldn’t check it.",()=>Again(view)).Tracking!=job.On)throw new InvalidOperationException($"Word didn’t turn Track Changes {on}.");
+            if(After("I changed it, but couldn’t check it.",()=>Again(view)).Tracking!=job.On)throw new InvalidOperationException($"{app.Program} didn’t turn Track Changes {on}.");
             return ($"Track Changes is {on}.",Office.Change(key,"Track Changes",new("turned Track Changes "+on,()=>{
                 if(Known(key) is not {} v)return Gone;
                 if(v.Tracking!=job.On)return "it was changed since";
                 app.Track(v,!job.On);
-                return Known(key)?.Tracking==!job.On?null:"Word didn’t change it";
+                return Known(key)?.Tracking==!job.On?null:$"{app.Program} didn’t change it";
             })));
         })};
     }
@@ -686,8 +689,8 @@ internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
                 var now=Again(view,seen);
                 if(app.Changes(now)!=n)throw new InvalidOperationException(Moved);
                 Together(now,verb+" all changes",()=>{app.Settle(now,accept);return 0;});
-                int left=After($"Word {did} the changes, but I couldn’t check it.",()=>app.Changes(now));
-                if(left>0)throw new ChangedAnyway($"Word {did} changes, but {Count(left,"is","are")} left.");
+                int left=After($"{app.Program} {did} the changes, but I couldn’t check it.",()=>app.Changes(now));
+                if(left>0)throw new ChangedAnyway($"{app.Program} {did} changes, but {Count(left,"is","are")} left.");
                 return ($"{verb}ed {Count(n,"tracked change")}.",Office.Change(now.Key,"tracked changes",new($"{did} {Count(n,"tracked change")}",Why:CtrlZ)));
             })};
     }
@@ -695,14 +698,14 @@ internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
     // ---- Files
     DirectStep Save(WordView view)
     {
-        if(view.Path=="")return DirectStep.Say($"{Quote(view.Name)} has never been saved. Press Ctrl+S in Word and choose where to keep it.");
+        if(view.Path=="")return DirectStep.Say($"{Quote(view.Name)} has never been saved. Press Ctrl+S in {app.Program} and choose where to keep it.");
         if(view.ReadOnly)return DirectStep.Say($"{Quote(view.Name)} is open as read-only, so it can’t be saved under its own name.");
         return new(){Summary=$"Save {Quote(view.Name)}?",Button="Save",Run=gate=>Office.Simple("save "+Quote(view.Name),gate,Quote(view.Name),()=>{app.Save(Again(view,false));return ($"Saved {Quote(view.Name)}.",null);})};
     }
     DirectStep Pdf(WordView view)
     {
         if(view.Path=="")return DirectStep.Say($"{Quote(view.Name)} has never been saved, so it has no folder yet. Save it first, then ask again.");
-        if(view.Path.Contains("://"))return DirectStep.Say("This document is stored online, so I can’t put a PDF beside it. Use Export in Word’s File menu and choose a folder.");
+        if(view.Path.Contains("://"))return DirectStep.Say($"This document is stored online, so I can’t put a PDF beside it. Use Export in {app.Program}’s File menu and choose a folder.");
         int dot=view.Path.LastIndexOf('.'),cut=view.Path.LastIndexOfAny(['\\','/']);
         string path=(dot>cut?view.Path[..dot]:view.Path)+".pdf",name=path[(cut+1)..];
         string? there=app.Stamp(path);
@@ -712,7 +715,7 @@ internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
                 if(app.Stamp(path)!=there)throw new InvalidOperationException($"The file {Quote(name)} changed after I looked, so I left it alone.");
                 app.Pdf(now,path);
                 string? made=After("I couldn’t check the PDF.",()=>app.Stamp(path));
-                if(made==null || made==there)throw new InvalidOperationException("Word didn’t write the PDF. If the old one is open in another program, close it first.");
+                if(made==null || made==there)throw new InvalidOperationException($"{app.Program} didn’t write the PDF. If the old one is open in another program, close it first.");
                 return ($"Saved {Quote(name)} beside the document.",Office.Change(now.Key,path,new("saved the PDF "+Quote(name),Why:there==null?"delete it yourself if you don’t want it":"the old file was replaced")));
             })};
     }
@@ -747,8 +750,8 @@ internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
                 var now=Again(view,seen);
                 Together(now,"delete",()=>{app.Remove(now,p.Start,p.End);return 0;});
                 string text=After($"I deleted {what}, but couldn’t check it.",()=>app.Look(now).Text),want=seen.Text.Remove(p.Start,p.End-p.Start);
-                if(!Alike(text,want,now.Tracking))throw new ChangedAnyway($"I deleted {what}, but the document isn’t quite what I expected. Please check it, or press Ctrl+Z in Word.");
-                return ($"Deleted {what}. Ctrl+Z in Word brings it back."+(now.Tracking?Tracked:""),Office.Change(now.Key,what,new("deleted "+what,Why:CtrlZ)));
+                if(!Alike(text,want,now.Tracking))throw new ChangedAnyway($"I deleted {what}, but the document isn’t quite what I expected. Please check it, or press Ctrl+Z in {app.Program}.");
+                return ($"Deleted {what}. Ctrl+Z in {app.Program} brings it back."+(now.Tracking?Tracked:""),Office.Change(now.Key,what,new("deleted "+what,Why:CtrlZ)));
             })};
         }
     }

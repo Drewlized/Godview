@@ -30,7 +30,7 @@ internal sealed class SlideApp:ISlide
     public bool Ours(nint window)=>window!=0 && Desktop.WindowsOf("powerpnt").Contains(window);
     public string? Missing()
     {
-        if(!Installed)return "PowerPoint isn’t installed on this PC, so I can’t do that directly. I can only work this way with the PowerPoint desktop app.";
+        if(!Installed)return "PowerPoint isn’t installed on this PC, so I can’t do that directly. I can only work this way with the PowerPoint desktop app or LibreOffice Impress.";
         if(Desktop.WindowsOf("powerpnt").Length==0)return "PowerPoint isn’t open. Open the presentation first, then ask again.";
         return Do(Running)==null?"PowerPoint is open, but it doesn’t let me in. If it runs as administrator, close it and start it the usual way.":null;
     }

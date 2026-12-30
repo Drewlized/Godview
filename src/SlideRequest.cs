@@ -290,11 +290,18 @@ internal static class SlideRequest
     /// <summary>Where on a slide: title, body, all, titles (of every slide) or text (these words).</summary>
     static SlideJob? Looked(string q)
     {
-        if(LookRequest.Read(q) is not {} look)return null;
-        string x=look.What;SlideSpot? at=new("this");
+        SlideSpot? at=new("this");bool every=false;
+        // "Make the title bold on slide 3" and "on every slide". The place can also stand beside the title.
+        var end=M(q,"^(?<q>.+) (?:on|in) (?:(?<at>"+Exact+")|(?<all>(?:all|every|each)(?: (?:the|my|of|these))* slides?))$");
+        var look=end.Success?LookRequest.Read(end.Groups["q"].Value):null;
+        if(look!=null){every=end.Groups["all"].Success;at=every?null:At(end.Groups["at"].Value);if(!every && at==null)return null;}
+        else if((look=LookRequest.Read(q))==null)return null;
+        string x=look.What;bool said=end.Success && (every || at!.Kind!="this");
         var m=M(x,"^(?<x>.+?) (?:of|on|in|from) (?<at>"+Exact+")$");
         if(!m.Success)m=M(x,"^(?<at>slide (?:number )?"+N+"|the (?:"+Ordinal+") slide|this slide)['’]s (?<x>.+)$");
-        if(m.Success){at=At(m.Groups["at"].Value);x=m.Groups["x"].Value;if(at==null)return null;}
+        if(m.Success){at=At(m.Groups["at"].Value);x=m.Groups["x"].Value;if(at==null || said)return null;}
+        // Of everything on all slides, only the titles are one thing.
+        if(every)return Is(x,"^(?:(?:the|my|its) )?(?:slide )?titles?$")?new(SlideVerb.Look){Kind="titles",Look=look}:null;
         SlideJob With(string kind,string text="")=>new(SlideVerb.Look){At=kind=="titles"?null:at,Kind=kind,Text=text,Look=look};
         if(Is(x,"^(?:(?:the|my|this|its) )?(?:slide )?title$"))return With("title");
         if(Is(x,"^(?:all(?: of)?(?: the| my)?|every|each|the) (?:slide )?titles?(?: (?:of|on|in) (?:(?:all|every|each|the|my|of|these) )*(?:slides?|presentation|deck))?$") && !m.Success)return With("titles");

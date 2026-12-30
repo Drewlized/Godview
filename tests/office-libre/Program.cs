@@ -1,0 +1,51 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using DrewOrbit;
+Office.On=true;
+
+// The same jobs as in Word and PowerPoint, in a real LibreOffice with documents of its own.
+// On Linux it starts LibreOffice without windows and talks to it through bridge.py. On Windows it uses the Automation bridge.
+// It closes every document of the LibreOffice it works in, so it never starts beside one that somebody is using.
+if(OperatingSystem.IsWindows() && (Process.GetProcessesByName("soffice.bin").Length>0 || Process.GetProcessesByName("soffice").Length>0)){Console.WriteLine("LibreOffice is open. Close it first: this test closes all its documents.");return 2;}
+int failed=0,passed=0;Wire? wire=null;Process? office=null;string root=Path.Combine(AppContext.BaseDirectory,"libre-"+Guid.NewGuid().ToString("N"));
+void Check(bool ok,string name){if(ok)passed++;else{failed++;Console.WriteLine("FAIL "+name+(wire?.Last is {Length:>0} l?"\n   last error inside: "+l:""));}}
+void Same(string? got,string want,string name)=>Check(got==want,$"{name}\n   got  {got}\n   want {want}");
+void Run()
+{
+    Directory.CreateDirectory(root);
+    if(!OperatingSystem.IsWindows()){
+        const int port=2017;
+        office=Process.Start(new ProcessStartInfo("soffice"){ArgumentList={"--headless","--norestore","--nologo","--nofirststartwizard",$"--accept=socket,host=127.0.0.1,port={port};urp;","-env:UserInstallation="+new Uri(Path.Combine(root,"profile")).AbsoluteUri},RedirectStandardOutput=true,RedirectStandardError=true})!;
+        wire=new(Path.Combine(AppContext.BaseDirectory,"bridge.py"),port);
+        LibreOffice.Entry=()=>new Far(wire,0);
+    }
+    // Without windows on the screen, every document gets a window of its own here.
+    var numbers=new Dictionary<string,nint>();
+    LibreOffice.Shown=()=>{
+        var titles=new List<(nint,string)>();
+        foreach(object one in LibreOffice.Each((object)LibreOffice.Desk().getComponents())){
+            string title=(string)((dynamic)one).getCurrentController().getFrame().getTitle();
+            if(!numbers.TryGetValue(title,out var n))numbers[title]=n=100+numbers.Count;
+            titles.Add((n,title));
+        }
+        return titles.ToArray();
+    };
+    try{
+        if(!args.Contains("impress"))WriterChecks.Run(Check,Same,root);
+        if(!args.Contains("writer"))ImpressChecks.Run(Check,Same,root);
+        if(wire!=null)Console.WriteLine($"{wire.Calls} calls");
+    }
+    finally{
+        try{foreach(object one in LibreOffice.Each((object)LibreOffice.Desk().getComponents()).ToArray())((dynamic)one).close(true);LibreOffice.Desk().terminate();}catch(COMException){}
+        wire?.End();
+        if(office!=null && !office.WaitForExit(10000))office.Kill(true);
+        Directory.Delete(root,true);
+    }
+}
+var thread=new Thread(()=>{try{Run();}catch(Exception e){failed++;Console.WriteLine("FAIL stopped: "+e+"\n"+wire?.Last);}});
+if(OperatingSystem.IsWindows())thread.SetApartmentState(ApartmentState.STA);
+thread.Start();thread.Join();
+Console.WriteLine($"{passed} checks passed, {failed} failed.");
+return failed==0?0:1;
+
+namespace DrewOrbit{static class DirectTurns{internal static Func<string,string?>? StampOf=null;}public static partial class Desktop{internal static nint[] WindowsOf(string app)=>[];internal static string Name(nint h)=>"";static nint PartOf(nint a,nint b,string c,string? d)=>0;[DllImport("oleacc.dll")] static extern int AccessibleObjectFromWindow(IntPtr h,uint what,ref Guid kind,[MarshalAs(UnmanagedType.IUnknown)] out object? found);}}
