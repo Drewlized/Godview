@@ -1,0 +1,42 @@
+name: The new name on real Windows
+on:
+  push:
+    branches: [windows-tests/old-name-4]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-old-name
+  cancel-in-progress: true
+jobs:
+  update:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Carrying over, and shortcuts
+        shell: pwsh
+        run: dotnet run --project tests/old-name -c Release
+      - name: Build the version before and this one
+        if: always()
+        shell: pwsh
+        run: |
+          pip install -q psutil uiautomation comtypes
+          git worktree add ../before 130489b
+          dotnet publish ../before/src -c Release --self-contained -r win-x64 -o out/old
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          dotnet publish src -c Release --self-contained -r win-x64 -o out/new
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          foreach($x in @('../before/src','out/old-test'),@('src','out/new-test')){dotnet publish $x[0] -c Release -p:GodviewLocal=true --self-contained -r win-x64 -o $x[1]; if ($LASTEXITCODE) { throw 'Build failed' }}
+          Get-Item out/*/*.exe | Select-Object Name, @{n='Product';e={$_.VersionInfo.ProductName}}, @{n='Description';e={$_.VersionInfo.FileDescription}} | Format-Table
+      - name: Update, go back, and forward again
+        if: always()
+        shell: pwsh
+        env:
+          PYTHONUTF8: 1
+        run: ./tests/windows-trial/AsUser.ps1 -Script tests/old-name/windows/Trial.ps1 -Minutes 14
