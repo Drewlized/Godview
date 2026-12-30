@@ -187,6 +187,8 @@ class App:
         raise RuntimeError("the microphone did not start: "+json.dumps(v["view"])[:300])
     def count(s):
         v=hook("/state?since=0");return len(v["events"])
+    def p_cpu(s):
+        c=psutil.Process(s.p.pid).cpu_times();return c.user+c.system
     def alive(s):
         try:return s.p.poll() is None and hook("/state?since=999999999")["ready"]
         except Exception:return False
@@ -320,12 +322,14 @@ def play(case,app,b):
                     v=state();ends=[e for e in v["events"] if e[2]=="speech-end"]
                     if len(ends)>=n and not v["view"]["busy"] and v["now"]-ends[-1][1]>1600:break
                 time.sleep(.05)
-        post(f"/say?id={n}",(SOUND/f'{case["id"]}-{n}.raw').read_bytes())
+        c=app.p_cpu();t0=time.time();post(f"/say?id={n}",(SOUND/f'{case["id"]}-{n}.raw').read_bytes())
         end=time.time()+30
         while time.time()<end:
             v=state()
             if sum(e[2]=="speech-end" for e in v["events"])>n:break
             time.sleep(.04)
+        # Processor time of the app alone while the person talks, in cores. The language model is a separate program.
+        r.setdefault("cores_talking",[]).append(round((app.p_cpu()-c)/max(.1,time.time()-t0),2))
     ended=[e[1] for e in v["events"] if e[2]=="speech-end"][-1];met={};last=None;hard=ended+(50000 if MODEL else 22000);settle=None
     while True:
         z=facts(br,note);got=effects(a,z,br,start,url0);now=tick()
