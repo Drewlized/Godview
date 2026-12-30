@@ -194,6 +194,7 @@
       <CheckBox x:Name="Follow" Content="Live voice and all displays"/>
       <CheckBox x:Name="Pin" Content="Keep Godview on top"/>
       <CheckBox x:Name="Navigate" Content="Automatic desktop navigation" ToolTip="Execute verified actions without prompts. Stop if the target is uncertain or the action is sensitive."/>
+      <CheckBox x:Name="KeepWaiting" Content="Keep timers and reminders after a restart" ToolTip="Off: they end when Godview closes. On: they are saved encrypted on this PC."/>
       <CheckBox x:Name="OnlineReference" IsEnabled="False" Content="Saved references only" ToolTip="Local build. No automatic online lookup."/>
       <Button x:Name="SpeechSetupLink" Click="OpenSpeechSetup" Height="36" Margin="0,8,0,0" Foreground="#9DEFFF" AutomationProperties.LiveSetting="Polite" Content="Set up speech models"/>
       <Button Content="Microphone, speakers and calibration" BorderBrush="#2B435A" HorizontalContentAlignment="Left" Click="Devices" Foreground="#94EFFF" Margin="0,9,0,8" Height="38" AutomationProperties.Name="Open microphone and speaker device settings" ToolTip="Select persistent audio endpoints, check microphone signal, test speakers and configure recognition."/>
