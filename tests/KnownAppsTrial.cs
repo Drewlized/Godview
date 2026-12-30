@@ -144,7 +144,7 @@ internal static class KnownAppsTrial{
                  {"do":"key","key":"Esc","then":{"gone":["Find what:"]}}]
                 """);
             App.Front(h);App.Leave();
-            await Says("click View, then Zoom, then Zoom In",h,3);
+            await Says("click View, then click Zoom, then click Zoom In",h,3);
             App.Front(h);App.Leave();
             await Run("undo needs a yes",h,(desk,notes,t)=>new FastLoop(desk,null,Desktop.LastingEffect,TimeProvider.System).Carry(
                 KnownSteps.Read("""[{"do":"key","key":"Ctrl+Z","then":{"unsure":true}}]"""),true,notes,t),(r,did)=>(r is {Finished:true,Confirmed:false} && did.Count==1 && asked.Count==1,"sent once, not called checked,"));
@@ -166,7 +166,7 @@ internal static class KnownAppsTrial{
         });
         foreach(string browser in new[]{"msedge.exe","chrome.exe"})
             await With(browser,()=>new(browser,"--no-first-run --no-default-browser-check --force-renderer-accessibility --user-data-dir=\""+Path.GetFullPath("profile-"+browser)+"\" --app=\"file:///"+page.Replace('\\','/')+"\"","Practice page"),async h=>{
-                await Says("click Library, then Photos and then Recent",h,3);
+                await Says("click Library, then click Photos and then open Recent",h,3);
                 await Skill("a check box and a field on a page",h,"""
                     [{"do":"set","name":["Shuffle songs"],"role":"CheckBox","on":true},
                      {"do":"fill","name":["Playlist name"],"role":"Edit","text":"Sunday walk"},
