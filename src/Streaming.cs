@@ -50,7 +50,7 @@ internal sealed class Streaming : IDisposable
     public sealed class Feed : IDisposable
     {
         readonly OnlineRecognizer decoder;
-        readonly OnlineStream stream;
+        OnlineStream stream;
         readonly Action<string,bool,float[]> update;
         readonly System.Collections.Generic.List<float> recorded=new();
         string last="";
@@ -89,7 +89,7 @@ internal sealed class Streaming : IDisposable
                 if(pending){pending=false;probability=null;pause?.Invoke(null);}
             }else{
                 quiet+=block.Length;
-                if((pause!=null || completion!=null) && !pending && !Behind && quiet>=2240 && last!="" && recorded.Count>=6400){
+                if(!half && (pause!=null || completion!=null) && !pending && !Behind && quiet>=2240 && last!="" && recorded.Count>=6400){
                     pending=true;
                     var buffer=near.Mine(recorded.ToArray());
                     if(buffer.Length>=6400){probability=completion?.Invoke(buffer);pause?.Invoke(buffer);}
@@ -121,6 +121,7 @@ internal sealed class Streaming : IDisposable
         {
             recorded.AddRange(buffer);
             bool mine=WatchPause(buffer);
+            if(half)calm=quiet==0?0:calm+buffer.Length;
             // The person goes on, so an end that was seen in the softer voice before them doesn't count.
             if(mine && near.Behind && quiet==0)endpoint=-1;
             if(recorded.Count>16000*28)recorded.RemoveRange(0,16000);
@@ -131,15 +132,18 @@ internal sealed class Streaming : IDisposable
                 string words=decoder.GetResult(stream).Text.Trim();
                 if(words!="")pendingText=words;
                 if(words!="" && last!=words && Speech(false)){
-                    last=words;endpoint=-1;update(words,false,recorded.Count>=14400 && PartialVoice?.Invoke()==true?recorded.TakeLast(32000).ToArray():Array.Empty<float>());
+                    last=words;endpoint=-1;Tell(words,false,recorded.Count>=14400 && PartialVoice?.Invoke()==true?recorded.TakeLast(32000).ToArray():Array.Empty<float>());
                 }
                 if(decoder.IsEndpoint(stream) && endpoint<0)endpoint=recorded.Count;
             }
-            if(owner.Exact.Shown!=null && voiced>=2400 && Speech(false))owner.Exact.Hear(recorded,quiet==0,near.Mine);
+            if(!half && owner.Exact.Shown!=null && voiced>=2400 && Speech(false))owner.Exact.Hear(recorded,quiet==0,near.Mine);
             // Nothing was read live, but somebody spoke. Let the careful reader have it after a normal pause.
             if(endpoint<0 && pendingText=="" && voiced>=3072 && quiet>=12800 && recorded.Count>=8000)endpoint=recorded.Count;
             // Behind the person somebody talks on, so the live reader never hears the end.
             if(endpoint<0 && near.Behind && last!="" && quiet>=8000)endpoint=recorded.Count;
+            // The half sentence is over, and what comes next is whole again.
+            bool rested=half && calm>=Rest;
+            if(rested && endpoint<0)endpoint=recorded.Count;
             if(endpoint<0)return;
             // The live reader also calls an end after a stretch without words. One that comes just before or inside
             // a short word must not close it early: without live words, wait as long as the careful reader needs.
@@ -152,25 +156,27 @@ internal sealed class Streaming : IDisposable
             if(near.Behind)gap+=2400;
             bool silent=quiet>=gap;
             bool noiseTimeout=recorded.Count-endpoint>=(unread?32000:16000);
-            if(!silent && !noiseTimeout && recorded.Count<24*16000)return;
+            if(!silent && !noiseTimeout && !rested && recorded.Count<24*16000)return;
             var said=near.Mine(recorded.ToArray());
             if(said.Length==0){Suppressed++;pause?.Invoke(null);Ignored?.Invoke("feed softer voice only");}
             else if(!Speech(true)){
                 Suppressed++;pause?.Invoke(null);
                 if(voiced>=3072)Ignored?.Invoke($"feed not speech voiced={voiced/16}ms "+StepLog.Level(recorded.ToArray()));
                 // Words that only one reader found in a sound that isn't speech. Single ones are common in noise.
-                if(pendingText.Contains(' '))owner.Lost?.Invoke(HearReason.NotSpeech,pendingText);
+                if(!half && pendingText.Contains(' '))owner.Lost?.Invoke(HearReason.NotSpeech,pendingText);
             }
-            else if(pendingText!="")update(pendingText,true,said);
+            else if(pendingText!="")Tell(pendingText,true,said);
             else if(voiced>=3072 && recorded.Count>=8000 && quiet>=Missed){
                 // A missed short utterance gets a second chance via offline ASR.
-                update("",true,said);
+                Tell("",true,said);
             }
             else{
-                if(voiced>=1536)owner.Lost?.Invoke(HearReason.TooShort,"");
+                if(!half && voiced>=1536)owner.Lost?.Invoke(HearReason.TooShort,"");
                 Ignored?.Invoke($"feed too short voiced={voiced/16}ms quiet={quiet/16}ms length={recorded.Count/16}ms "+StepLog.Level(recorded.ToArray()));
             }
             owner.Exact.End();
+            // In a noisy room it never gets quiet, but a second or more without a new word is a pause as well.
+            if(rested || noiseTimeout)half=false;
             // Nobody spoke yet, but a soft first sound may already be in here. Keep the last 0.3 s for the next sentence.
             // Without live words the wait can also run out in the middle of a word. That word starts the next sentence.
             int keep=quiet<3200 && pendingText=="" && voiced>0?Math.Min(16000,recorded.Count):voiced==0 || !speech && pendingText=="" && quiet==0?Math.Min(4800,recorded.Count):0;
@@ -179,10 +185,20 @@ internal sealed class Streaming : IDisposable
             speech=false;checkedAt=0;pendingText="";probability=null;decoder.Reset(stream);last="";pending=false;quiet=0;endpoint=-1;voiced=keep>4800?Math.Min(voiced,keep):0;
 
         }
+        // Sound was left out, so what comes now may be the end of a sentence whose "don't" is gone. Until somebody
+        // pauses, it is only good for a stop. A pause inside a sentence is shorter than this.
+        const int Rest=12800;
+        bool half;int calm;
+        void Tell(string words,bool final,float[] samples){
+            Half=half;
+            try{update(words,final,samples);}finally{Half=false;}
+        }
         /// <summary>Sound is missing from here. The unfinished sentence goes, so two halves never become one.</summary>
         internal void Restart()
         {
-            pause?.Invoke(null);owner.Exact.End();recorded.Clear();decoder.Reset(stream);
+            pause?.Invoke(null);owner.Exact.End();recorded.Clear();
+            // A new stream, because the old one still holds sound from before the gap.
+            stream.Dispose();stream=decoder.CreateStream();half=true;calm=0;
             speech=false;checkedAt=0;pendingText="";probability=null;last="";pending=false;quiet=0;endpoint=-1;voiced=0;near.End(false);
         }
         public void Dispose(){stream.Dispose();gate.Dispose();}
@@ -193,6 +209,8 @@ internal sealed class Streaming : IDisposable
     // in the queue and is read as soon as the model is ready.
     // How long the sound now being read has waited, in milliseconds.
     internal static volatile int Late;
+    // The words now given out follow a gap in the sound and may be half a sentence. They may only stop something.
+    internal static volatile bool Half;
     internal static async Task Listen(Task<Streaming> load,Voice voice,Action<string,bool,float[]> callback,Action<float> meter,CancellationToken token,Action<float[]?>? pause=null,Action? ready=null)
     {
         var route=voice.CaptureRoute();

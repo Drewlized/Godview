@@ -6,6 +6,7 @@ using NAudio.Wave;
 
 // Usage: dotnet run -c Release -- <live speech model folder> <folder with clips.json and clip0.f32 ...>
 // Speaks requests in real time while the PC is busy, and counts what is lost.
+// --start: the first minute after a start. --half: a sentence whose beginning was left out.
 // Compare with another copy of the app: add -p:App=<path from this folder>.
 ModelStore.Root = args[0];
 string link = Path.Combine(Path.GetTempPath(), "busy-listening-" + Environment.ProcessId); Directory.CreateDirectory(link);
@@ -21,6 +22,50 @@ WaveInEvent.Sound = at => at < sound.Length ? (short)(sound[at] * 32000) : (shor
 string Key(string s) => Regex.Replace(s.ToLowerInvariant().Replace("'", ""), "[^a-z]+", " ").Trim();
 
 using var engine = new Streaming();
+if (args.Contains("--half"))
+{
+    // "Don't! Close this tab." while reading is behind, from 40 start times. The oldest sound goes, and the cut can fall
+    // right after "Don't". What is left must not count as a request. The next one must, and a "stop" always.
+    float[] Part(string name) { var raw = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "half", name + ".s16")); return Enumerable.Range(0, raw.Length / 2).Select(i => BitConverter.ToInt16(raw, i * 2) / 32768f).ToArray(); }
+    static float[] Still(double seconds) => new float[(int)(seconds * 16000)];
+    int wrong = 0; var noise = new Random(3);
+    foreach (var (second, pause) in new[] { ("close", .2), ("close", .35), ("stop", .28) })
+        {
+            int cut = 0, half = 0, ran = 0, next = 0, stopped = 0;
+            for (int start = 0; start < 40; start++)
+            {
+                float[] first = [.. Still(.6 + start * .04), .. Part("dont")], close = [.. Still(pause), .. Part(second)];
+                float[] all = [.. first, .. close, .. Still(1.1), .. Part("open"), .. Still(1.8)];
+                for (int i = 0; i < all.Length; i++) all[i] += (float)(noise.NextDouble() - .5) * .0008f;
+                var queue = new SpeechBacklog(); long now = 0; int arrived = 0, read = 0, begins = -1; const int Packet = 512;
+                var heard = new List<(string Words, bool Half)>(); bool stop = false;
+                using var feed = new Streaming.Feed(engine, (words, final, samples) => {
+                    if (Streaming.Half && Key(words) == "stop") stop = true;
+                    if (final) heard.Add((Key(words), Streaming.Half));
+                });
+                // Four seconds wait, and each packet takes as long to read as it lasts.
+                while (arrived < 125) queue.Add(all.AsSpan(arrived++ * Packet, Packet).ToArray(), 0);
+                while (queue.Waiting > 0)
+                {
+                    var (pcm, _) = queue.Next(default)!.Value; read++; queue.Pace(now);
+                    int gone = queue.TakeDropped();
+                    if (gone > 0) { read += gone; begins = read * Packet; feed.Restart(); }
+                    else feed.Push(pcm);
+                    now += 32; if ((arrived + 1) * Packet <= all.Length) queue.Add(all.AsSpan(arrived++ * Packet, Packet).ToArray(), 0);
+                }
+                if (args.Contains("--list")) Console.WriteLine($"   {start} cut {begins - first.Length}: " + string.Join(" / ", heard.Select(h => (h.Half ? "half " : "") + h.Words)));
+                if (begins > first.Length - 3000 && begins < first.Length + close.Length) cut++;
+                if (heard.Any(h => h.Half)) half++;
+                if (heard.Any(h => !h.Half && h.Words.Contains("clos") && !h.Words.Contains("don"))) { ran++; wrong++; }
+                if (heard.Any(h => !h.Half && h.Words.Contains("calculator"))) next++;
+                if (stop) stopped++;
+            }
+            Console.WriteLine($"Don't, {pause:0.00} s, {second}: cut inside the sentence {cut} of 40, kept back {half}, \"close this tab\" taken as a request {ran}, the request after it heard {next} of 40{(second == "stop" ? $", stop in what was kept back {stopped}" : "")}");
+            if (next < 40) wrong++;
+        }
+    Console.WriteLine(wrong == 0 ? "PASS half sentences" : "FAILED half sentences");
+    Directory.Delete(link, true); Environment.Exit(wrong == 0 ? 0 : 1);
+}
 if (args.Contains("--start"))
 {
     // The first minute after a start on a busy PC. The speech model takes long to load, and reading is slow at first.

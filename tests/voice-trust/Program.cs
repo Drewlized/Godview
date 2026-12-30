@@ -151,6 +151,21 @@ partial class Popup{
             bool kept=p.ran.Count>0 || p.pendingTurns.Count>0;
             Is(kept==runs && (task==null || task.IsCancellationRequested==stops),$"late “{words}” begins={begins}: kept={kept}, stopped={task?.IsCancellationRequested}");
         }
+        // Sound was left out on a busy PC, and maybe a "don't" with it. The rest is no request, no answer and no change to
+        // a task. Only a whole "stop" counts, and a whole "no" to a question. decoded is what the careful reader says.
+        foreach(var (words,decoded,mode,stops) in new[]{
+            ("close this tab","Close this tab.",1,false),("close this tab","Close this tab.",2,false),("","Close this tab.",1,false),("open notepad","Open Notepad.",1,false),
+            ("yes","Yes.",4,false),("no","No.",4,true),("close this tab","Close this tab.",4,false),
+            ("stop","Stop.",2,true),("","Stop.",2,true),("top","Stop.",2,true),("don't","Don't.",4,true),("stop the music","Stop the music.",2,false)}){
+            Hear(Room.Quiet);
+            var p=new Popup{live=new(),mode=mode};if(mode!=1)p.session=new();if(mode==4)p.consent=new(TaskCreationOptions.RunContinuationsAsynchronously);
+            var task=p.session;var asked=p.consent;var token=p.live!.Token;p.decoded=decoded;
+            foreach(bool final in Both)p.DeliverWords(p.StampDelivery(),words,final,final?new float[16000]:Array.Empty<float>(),token,2500,true);
+            await p.Settle(20);
+            bool ended=task?.IsCancellationRequested==true || asked is {Task.IsCanceled:true};
+            Is(p.ran.Count==0 && p.pendingTurns.Count==0 && p.heard=="" && asked is not {Task.IsCompletedSuccessfully:true} && ended==stops,
+                $"half a sentence “{words}”/“{decoded}” mode={mode}: ran={p.ran.Count}, waiting={p.pendingTurns.Count}, shown=“{p.heard}”, ended={ended}");
+        }
         // After a stop, nothing older counts. A question is never answered by older words.
         foreach(bool question in new[]{false,true}){
             Hear(Room.Quiet);
