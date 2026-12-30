@@ -24,6 +24,7 @@ public partial class Popup{
     void Caption(string text)=>caption=text;
     void Flow(int id,string stage){}
     void ResetTurns()=>ClearQueuedSpeech();
+    void CutReply(){}
     void State(int value,string label)=>mode=value;
     void EndTurn(){
         ends++;
