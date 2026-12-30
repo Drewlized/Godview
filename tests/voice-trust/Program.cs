@@ -496,6 +496,12 @@ partial class Popup{
             }
         }
         SpeakerFilter.Enabled=false;
+        // Two displays heard for one scroll: the full reading counts, and nothing is asked.
+        async Task<Popup> TwoDisplays(string first,string final){
+            Hear(Room.Quiet);var p=Open();p.decoded=final;p.OnWords(first,true,new float[16000],p.live!.Token);await p.Settle();Hear(Room.Quiet);return p;
+        }
+        var pair=await TwoDisplays("scroll down on display two","scroll down on display three");
+        Is(pair.ran.Count==1 && pair.ran.Contains("scroll down on display three") && pair.heardOpen==null,"the display of the full reading: "+string.Join("|",pair.ran)+" "+pair.caption);
 
         // A clear yes that the careful reader took for one other word. Nothing runs on one reading, and the question
         // stays, so the next yes still answers it. Nobody has to say the whole request again.

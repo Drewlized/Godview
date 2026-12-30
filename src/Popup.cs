@@ -1074,6 +1074,8 @@ public partial class Popup : Window
                 target=Desktop.RequestedTarget(q,target);
                 Desktop.DisplayTarget.Value=Desktop.NameTarget(q,target);
             }
+            // A display was named but another rule chose the window. Never scroll or switch tabs there instead.
+            bool otherDisplay=Desktop.NamesDisplay(q) && Desktop.DisplayTarget.Value==null;
             if(!fullView && cmd!=localCmd && (NumberRequest(localCmd) || Desktop.TabPosition(localCmd)!=0 || Desktop.LinkNumber(localCmd)!=0 || Desktop.SearchFocus(localCmd)))cmd=localCmd;
             if(!check && (NumberRequest(cmd) || Desktop.LinkNumber(cmd)!=0 || Desktop.SearchFocus(cmd) || Desktop.DirectLabel(cmd)=="image") && localCmd==Actions.CommandText(q).ToLowerInvariant()){
                 var pointed=Desktop.AtCursor(target);
@@ -1149,7 +1151,7 @@ public partial class Popup : Window
             else if(!check && request!=1 && !conversationOnly && target!=0 && Desktop.VideoWindow(target) && namedSite==null && builtin==null && launchName==null &&
                     ((target==videoWindow && Now<videoTitleUntil?Desktop.ListedVideo(q,videoQueue):null)??VideoGoal.Read(q,true)) is {Mode:"index" or "listed" or "play" or "search"} directVideo)
                 answer=await Playback(directVideo,q,target,point,token);
-            else if(!check && request!=1 && !conversationOnly && Navigate.IsChecked==true && Desktop.RelativeTab(q) is int delta && delta!=0 && Desktop.Browser(target)){
+            else if(!check && request!=1 && !conversationOnly && Navigate.IsChecked==true && !otherDisplay && Desktop.RelativeTab(q) is int delta && delta!=0 && Desktop.Browser(target)){
                 State(2,"Switching tabs");
                 await TaskCheckpoint(token);
                 answer=await Uncovered(target,token,()=>Desktop.SwitchTab(target,delta,Desktop.WayToTab(q),token,before:RequireReadyToDispatch));
@@ -1195,7 +1197,7 @@ public partial class Popup : Window
                 State(2,"Capturing");
                 answer=await Uncovered(target,token,()=>Desktop.Shot(cmd,target,token));read=false;
             }
-            else if(!check && !conversationOnly && request!=1 && Navigate.IsChecked==true && Desktop.ScrollRequest(q) is string direction){
+            else if(!check && !conversationOnly && request!=1 && Navigate.IsChecked==true && !otherDisplay && Desktop.ScrollRequest(q) is string direction){
                 State(2,"Scrolling");TraceStep("independent scroll");
                 await TaskCheckpoint(token);
                 answer=await Uncovered(target,token,()=>Desktop.NavigateScroll(target,direction,token,RequireReadyToDispatch));

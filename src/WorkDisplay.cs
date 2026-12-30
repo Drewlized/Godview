@@ -11,12 +11,24 @@ public static partial class Desktop{
     [DllImport("user32.dll")]static extern bool IsZoomed(IntPtr h);
     internal static string RemoveDisplay(string cmd){
         // Only remove an explicit destination suffix understood by the monitor resolver.
-        var suffix=Regex.Match(cmd,@"(?ix)\s+(?:on|to|over\s+(?:on|to)|in)\s+(?:my\s+|the\s+)?
-          (?:(?:left|right|middle|center|centre|main|primary|secondary|other|laptop|(?:portrait|vertical)(?:[ -]+(?:4\s*k|four\s+k))?)\s+(?:screen|monitor|display)
-          |(?:display|screen|monitor)\s+(?:(?:number\s+|\#\s*)?(?:one|two|three|four|five|six|seven|eight|[1-9]\d?)|(?:over\s+)?on\s+(?:the\s+|my\s+)?(?:left|right|middle|center|centre))
-          |laptop)[.!?]?\s*$");
+        var suffix=Regex.Match(cmd,@"(?i)\s+(?:on|to|over\s+(?:on|to)|in)\s+"+DisplayName+@"[.!?]?\s*$");
         return suffix.Success && RequestedMonitor(suffix.Value)!=null ? cmd[..suffix.Index].Trim() : cmd.Trim();
     }
+    // Every way to name one display that RequestedMonitor understands. An action and a click share it.
+    const string DisplayName=@"(?:(?:my|the)\s+)?(?:(?:left(?:most)?|right(?:most)?|middle|center|centre|main|primary|secondary|other|first|second|third|fourth|top|upper|lower|bottom|laptop|(?:portrait|vertical)(?:[ -]+(?:4\s*k|four\s+k))?)(?:[ -]hand)?\s+(?:screen|monitor|display)"+
+        @"|(?:display|screen|monitor)\s+(?:(?:number\s+|\#\s*)?(?:one|two|three|four|five|six|seven|eight|[1-9]\d?)|(?:over\s+)?on\s+(?:the\s+|my\s+)?(?:left|right|middle|center|centre))"+
+        @"|laptop)";
+    // "Scroll down on display 2" names a window and an action. The window comes from the whole request.
+    // This leaves the action, so a "right" in the display's name is never read as a direction.
+    // "To display 2" moves something there, so it stays.
+    internal static string WithoutDisplay(string text){
+        var words=Regex.Replace(text.Trim(),@"(?i)[\s,]+(?:please|for me)[.!?]*$","");
+        var lead=Regex.Match(words,@"(?i)^on\s+"+DisplayName+@"\s*,?\s+(?=\S)");
+        if(lead.Success && RequestedMonitor(lead.Value)!=null)return words[lead.Length..];
+        var action=RemoveDisplay(words);
+        return action.Length==words.Length || Regex.IsMatch(words[action.Length..],@"(?i)^\s+(?:over\s+)?to\b")?text:action;
+    }
+    internal static bool NamesDisplay(string text)=>RequestedMonitor(text)!=null;
     internal static string? DisplayMove(string cmd){
         if(Intent.IsDiscussion(cmd))return null;
         cmd=Words(Actions.CommandText(cmd));

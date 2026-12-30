@@ -1175,8 +1175,8 @@ public static partial class Desktop
         goal=FluentAction(goal);
         if(AtPointer(goal))return "";
         if(RequestedMonitor(goal)!=null){
-            const string display=@"(?:(?:the |my )?(?:(?:left|right|main|middle|center|centre|primary|portrait|vertical|laptop)(?: hand)? (?:monitor|display|screen)|laptop|(?:monitor|screen|display) (?:number )?(?:one|two|three|\d+)))";
-            goal=Regex.Replace(Words(goal),@"^on "+display+@" | on "+display+@"$","");
+            // "Click second monitor" can also mean a control with that name.
+            goal=Regex.Replace(Words(goal),@"^on "+DisplayName+@" |(?<!^(?:click|press|tap|hit|select|choose|pick)) on "+DisplayName+@"(?= please$| for me$|$)","");
         }
         if(NamedLink(goal) is {Length:>0} named)return named;
         if(PlaybackRequest(goal) is {Length:>0} playback)return playback;
