@@ -36,7 +36,10 @@ internal static class DirectTurns
 public partial class Popup
 {
     /// <summary>A question about files or cells. It waits in WindowsOpen like every other question.</summary>
-    sealed record DirectAsk(DirectStep Step,DirectRequest Request,int At,ExplorerJobs? Files,ExcelJobs? Sheets,string Before);
+    sealed record DirectAsk(DirectStep Step,DirectRequest Request,int At,ExplorerJobs? Files,ExcelJobs? Sheets,string Before)
+    {
+        internal bool YesNo=>Step.Choices==null && Step.Named==null;
+    }
     IExplorer explorer=new ExplorerShell();
     ISheets sheets=new ExcelApp();
 

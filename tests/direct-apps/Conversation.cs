@@ -54,6 +54,7 @@ public partial class Popup
         catch(OperationCanceledException){return Said="(stopped)";}
     }
     internal string? Click(string reply)=>waiting.Direct is {} ask?DirectClick(ask,reply)?.What:null;
+    internal bool? YesNo=>waiting.Direct?.YesNo;
     internal bool Asking=>waiting.Direct!=null;
 }
 static class Conversation
@@ -78,6 +79,7 @@ static class Conversation
             Fresh();await p.Say("Delete these files.");check(p.Asking && File.Exists(Down("a.pdf")),"deleting waits");
             check(p.Click("yes")==p.Said && p.Click("okay")==null && p.Click("what time is it")==null,"over other sound only the yes needs a click");
             await p.Say("Okay.");check(p.Asking && File.Exists(Down("a.pdf")),"okay asks again");await p.Say("Yes.");check(!File.Exists(Down("a.pdf")) && !p.Asking && p.Said.StartsWith("Moved"),"yes deletes: "+p.Said);
+            Fresh();await p.Say("Delete these files.");check(p.YesNo==true,"a yes or no question");await p.Say("Make a new folder.");check(p.YesNo==false,"a name is no yes or no");
             Fresh();await p.Say("Delete these files.");await p.Say("No.");await p.Say("Yes.");check(File.Exists(Down("a.pdf")),"no, then yes: nothing");
             Fresh();await p.Say("Delete these files.");await p.Say("What time is it?");await p.Say("Yes.");check(File.Exists(Down("a.pdf")),"yes counts only for the next turn");
             Fresh();await p.Say("Delete these files.");await p.Say("Sort by name.");check(pc.Did.SequenceEqual(["sort:name:up"]) && File.Exists(Down("a.pdf")),"another request replaces the question");
