@@ -10,6 +10,7 @@
     <Compile Include="../../src/PanelCadence.cs" />
     <Compile Include="../../src/PanelTimings.cs" />
     <Compile Include="../../src/PanelLayout.cs" />
+    <Compile Include="../../src/ScreenLookup.cs" />
     <Compile Include="../../src/DisplayPatch.cs" />
     <Compile Include="../../src/OcrSlots.cs" />
   </ItemGroup>

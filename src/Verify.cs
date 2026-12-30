@@ -397,6 +397,16 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             var rangeProvider=(System.Windows.Automation.Provider.IRangeValueProvider)testPeer.GetPattern(System.Windows.Automation.Peers.PatternInterface.RangeValue)!;
             rangeProvider.SetValue(Desktop.SliderValue(rangeProvider.Minimum,rangeProvider.Maximum,40,rangeProvider.SmallChange));
             Assert(testSlider.Value==30,"Windows slider automation provider set to 40 percent of nonzero range");
+            Assert(Desktop.PageQuery("find invoice on monitor 2")==null &&
+                Desktop.PageQuery("look for invoice on the left screen")==null &&
+                Desktop.PageQuery("search this site for monitor 2")=="monitor 2",
+                "Explicit display searches stay local and literal website queries stay intact");
+            Assert(Desktop.SearchLayout(screens,"monitor two").Single()==screens[1] &&
+                Desktop.SearchLayout(screens,"left display").Single()==screens[1] &&
+                Desktop.SearchLayout(screens,null).Length==3,"Scope physical OCR before capture");
+            bool unavailableScreen=false;
+            try{Desktop.SearchLayout(screens,"monitor 9");}catch(InvalidOperationException){unavailableScreen=true;}
+            Assert(unavailableScreen,"Missing display must not expand the search");
             var edgeMatch=await Desktop.LocateScreen("pluto",default,screens,(dc,r)=>{
                 dc.Clear(System.Drawing.Color.Black);using var f=new System.Drawing.Font("Arial",60,System.Drawing.GraphicsUnit.Pixel);
                 if(r.Left>0)dc.DrawString("PLUTO",f,System.Drawing.Brushes.White,r.Width-254,r.Height-96);
@@ -405,12 +415,14 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             Assert(edgeMatch.area.X>3700 && edgeMatch.area.Y>1900 && Desktop.ScreenTerm("find pluto across all three screens")=="pluto","Full resolution corner search across three displays with negative offsets");
             int displayPaints=0;
             var vanishedLabel=await Desktop.LocateScreen("pluto",default,
-                [new Desktop.Monitor(2,"LEFT",new(-800,0,800,400),false)],(dc,r)=>{
+                [new Desktop.Monitor(1,"MAIN",new(0,0,800,400),true),
+                 new Desktop.Monitor(2,"LEFT",new(-800,0,800,400),false)],(dc,r)=>{
+                    if(r.Left!=-800)throw new InvalidOperationException("Captured an unrequested display");
                     dc.Clear(System.Drawing.Color.Black);
                     if(Interlocked.Increment(ref displayPaints)!=1)return;
                     using var f=new System.Drawing.Font("Arial",60,System.Drawing.GraphicsUnit.Pixel);
                     dc.DrawString("PLUTO",f,System.Drawing.Brushes.White,200,120);
-                });
+                },scope:"monitor 2");
             Assert(displayPaints==2 && vanishedLabel.area.IsEmpty && vanishedLabel.text.Contains("changed"),
                 "A disappearing OCR label must not get a guide after the last monitor completes");
             const string tabGoal="Could you switch to the Journal tab and then click Archive?";
