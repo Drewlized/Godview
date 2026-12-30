@@ -96,6 +96,10 @@ public partial class Popup
         if(!Options.IsVisible)Settings(this,new());
         if(Options.IsVisible)Switch(page);
     }
+    // Every phrase of whats-new.json. One whose ability is off says so, and works as soon as it is on.
+    static SettingRow[] ThingsToTry()=>WhatsNew.All().Select(t=>(SettingRow)new SayRow("“"+t.Say+"”",t.Does,
+        ()=>t.Ability==null || NewAbilities.All.Any(a=>a.Name==t.Ability && a.Get())?"":"First turn on “"+t.Ability+"”.")).ToArray();
+    partial void NewsPage(ref Action? open)=>open=()=>ShowPanel("Things to try");
     SettingsPage[] PanelPages(){
         LookPicks answers=new("Answer style","answer styles?|style of (?:your |the )?answers|floating answers?",AnswerLooks.All,()=>replyChoice.Look,v=>{SaveReply(replyChoice with{Look=v});SampleSoon();}){Move=AnswerLooks.Move};
         var looks=LookChoices.All.ToArray();
@@ -134,7 +138,9 @@ public partial class Popup
                 new SwitchRow("Follow the Windows animation setting",()=>FollowWindowsMotion.IsChecked==true,v=>FollowWindowsMotion.IsChecked=v){Words="following (?:the )?windows animations?(?: setting)?"},
                 new ButtonRow("Colors and bar shape",()=>"Open",()=>FullMenu(2),Leaves:true){Words="colors?(?: and bar shape)?|bar shapes?"}]),
             ..looks.Select(kind=>new SettingsPage(kind.Name,()=>Chosen(kind),[new PicksRow(kind),..kind.More],"Look")),
-            new("New abilities",NewAbilities.Now,NewAbilities.Rows()),
+            new("New abilities",NewAbilities.Now,[..NewAbilities.Rows(),
+                new PageRow("Things to try",()=>""){Show=()=>WhatsNew.All().Count>0,Words="(?:new )?things (?:i can |to )(?:say|try)|new phrases"}]),
+            new("Things to try",()=>"",ThingsToTry(),"New abilities"),
             new("More",()=>"",[
                 new SwitchRow("Keep the bar on top",()=>Pin.IsChecked==true,v=>{Pin.IsChecked=Topmost=v;Keep();}){Words="keeping the bar on top|bar on top"},
                 new KeysRow("Shortcut to talk",()=>hot?combo:"Not set",ChooseShortcut,()=>panelTrouble="Those keys never reached me, so another program probably uses them. "+StillOpens+" Try others.","Works from any app"),

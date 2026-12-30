@@ -44,6 +44,7 @@ internal static class OwnWords
                 // Names such as "Hide Godview" are already what people say.
                 if(Regex.IsMatch(b.Name,"^(?:Hear|Test|Hide|Quit) ") && Is(q,Regex.Escape(Plain(b.Name)).Replace(@"\ "," "),out m))return new(row);
                 return Is(q,$"(?:open|show|show me|start|run|play|check|check for|let me hear|hear|look for|take me to) {name}",out m)?new(row):null;
+            case PageRow when row.Words!="":return Is(q,$"(?:open|show|show me|go to|take me to) {name}",out m)?new(row):null;
             case ChoiceRow c:{
                 string options="(?<v>"+string.Join("|",c.Options.Select(o=>Regex.Escape(Plain(o))))+")";
                 if(!Is(q,$"(?:set|change|switch|make|put|turn) {name}(?: to)? {options}|use {options} {name}",out m))return null;
