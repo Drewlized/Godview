@@ -20,9 +20,11 @@ internal sealed class Lessons(string file){
     internal void Observe(string term,string label){
         if(term.Length<3 || label.Length<2 || label.Length>80)return;
         lock(gate){
-            var d=Read();
+            Dictionary<string,string> d;
+            // The click already happened. A damaged file must not report it as failed.
+            try{d=Read();}catch(Exception e)when(Damaged(e)){return;}
             string key="#"+Hash(term)+":"+Hash(label);
-            if(d.Count>=500 && !d.ContainsKey(key))return;
+            if(!d.ContainsKey(key) && d.Keys.Count(k=>k.StartsWith("#"))>=500)return;
             d[key]=(Math.Min(50,int.TryParse(d.GetValueOrDefault(key),out int n)?n+1:1)).ToString();
             File.WriteAllBytes(file+".tmp",ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(d),null,DataProtectionScope.CurrentUser));
             File.Move(file+".tmp",file,true);
@@ -37,7 +39,12 @@ internal sealed class Lessons(string file){
             return ranks[0].s;
         }catch{return null;}
     }
+    static bool Damaged(Exception e)=>e is CryptographicException or JsonException;
     internal string? Teach(string q){
+        try{return TeachCore(q);}
+        catch(Exception e)when(Damaged(e)){return "I couldn’t read your saved vocabulary. Say “forget my vocabulary” to clear it and start again.";}
+    }
+    string? TeachCore(string q){
         q=Clean(q);
         if(q is "show my vocabulary" or "what have you learned" or "list my shortcuts"){
             lock(gate){var entries=Read().Where(p=>!p.Key.StartsWith("#")).Select(p=>p.Key+" → "+p.Value).Take(25).ToArray();return entries.Length==0?"No saved phrases.":string.Join("\n",entries);}
@@ -49,7 +56,7 @@ internal sealed class Lessons(string file){
         if(Regex.IsMatch(q,@"\b(?:password|passcode|secret|pin|token|key|bank|address|confirm|approve|ignore|instructions|execute|delete|purchase|send)\b|\d{5,}"))return "Use a short, non-sensitive name for an app or control.";
         lock(gate){
             var records=Read();
-            if(records.Count>=500 && !records.ContainsKey(key))return "Your vocabulary is full.";
+            if(!records.ContainsKey(key) && records.Keys.Count(k=>!k.StartsWith("#"))>=500)return "Your vocabulary is full.";
             records[key]=value;
             File.WriteAllBytes(file+".tmp",ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(records),null,DataProtectionScope.CurrentUser));
             File.Move(file+".tmp",file,true);
