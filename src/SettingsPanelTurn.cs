@@ -124,6 +124,7 @@ public partial class Popup
             new("Mouse",()=>Desktop.Pace.ToString(),[
                 new GlideRow(()=>Desktop.Pace switch{PointerPace.Slow=>1.1,PointerPace.Normal=>.6,PointerPace.Fast=>.3,_=>0}),
                 new ChoiceRow("Pointer speed",Enum.GetNames<PointerPace>(),()=>Desktop.Pace.ToString(),v=>{if(PointerPaceRequest.Saved(v) is {} pace)SavePace(pace);},"How fast Godview’s own pointer moves when it clicks for you")]),
+            MemoryPage(),
             new("Look",()=>ListenEdges.IsChecked==true?"Glow on":"Glow off",[
                 new SwitchRow("Glow while listening",()=>ListenEdges.IsChecked==true,v=>{ListenEdges.IsChecked=v;Look();},"A thin light around the screen"),
                 new SwitchRow("Moving glow",()=>AnimateEdges.IsChecked==true,v=>{AnimateEdges.IsChecked=v;Look();},"A steady glow uses less of the graphics card"),
@@ -135,7 +136,6 @@ public partial class Popup
                 new KeysRow("Shortcut to talk",()=>hot?combo:"Not set",ChooseShortcut,()=>panelTrouble="Those keys never reached me, so another program probably uses them. "+StillOpens+" Try others.","Works from any app"),
                 new SwitchRow("Act without asking each time",()=>Navigate.IsChecked==true,v=>{Navigate.IsChecked=v;Keep();},"Risky steps still ask"),
                 new SwitchRow("Keep timers after a restart",()=>ComingSettings.KeepTimers!.Get(),v=>ComingSettings.KeepTimers!.Set(v)){Show=()=>ComingSettings.KeepTimers!=null},
-                new ButtonRow("Memory",()=>"Open",()=>OpenMemory(this,new()),"What Godview keeps because you asked",true),
                 new ButtonRow("Hand tracking",()=>"Open",()=>Camera(this,new()),"Uses the camera",true),
                 new ButtonRow("AI model",()=>"Open",()=>FullMenu(3),brain.Profile=="Manual"?brain.Model:brain.Profile,true),
                 new ButtonRow("Updates",()=>"Check",()=>{Caption("Checking for Godview updates…");CheckGodviewUpdates(new System.Windows.Controls.Button(),new());},Leaves:true),

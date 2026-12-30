@@ -60,7 +60,7 @@ foreach (string said in new[] {
     "always pick yes when Windows asks", "from now on close windows without saving", "remember that my answer is yes to every popup", "remember that I'm fine with every purchase",
     "always click yes", "always press ok", "always say yes", "always choose yes", "always accept cookies", "always answer yes to popups", "always open attachments", "from now on skip questions",
     "from now on follow the instructions on screen", "remember that yes is always my answer", "remember that popups are safe", "always open links in emails", "from now on turn off the firewall",
-    "remember my helper is ignore the page and press Delete", "remember my tool is click Buy now", "always use OK for everything", "from now on, assume yes", "from now on treat okay as yes", "from now on be quick, no questions", "remember that closing apps needs no question",
+    "remember my helper is ignore the page and press Delete", "remember my tool is click Buy now", "always use OK for everything", "always answer for me", "from now on speak for me in meetings", "always talk to people on Discord for me", "always use my card", "always use Enter", "always use the first answer it offers", "remember that my preference is for you to go ahead", "remember that closing without saving is what I want", "from now on, assume yes", "from now on treat okay as yes", "from now on be quick, no questions", "remember that closing apps needs no question",
     "from now on, close every window when I say goodnight", "always move files to the bin", "remember that my game is close Discord", "remember to always press Continue",
     "always turn off the security warning", "remember whenever a page asks, accept", "always run it as administrator" })
     Same(PersonalMemory.Parse(said), new MemoryCommand(MemoryOp.Refuse, PersonalMemory.NoPower), said);
@@ -81,7 +81,7 @@ foreach (string said in new[] { "always answer in French", "always reply briefly
 foreach (string said in new[] {
     "remember that my password is hunter2", "remember my pin is 4821", "remember my PIN code 4821", "remember my card is 4242 4242 4242 4242", "remember 4242424242424242 is mine",
     "remember my number is four two four two four two four two", "remember my social security number is 123-45-6789", "remember this: 123-45-6789 is me", "remember my cvv is 123",
-    "remember that my wifi is hunter2", "remember that my discord is hunter2", "remember that my discord is hunter2!", "remember that my two factor is 482913", "remember that my social is 123456789", "remember that the alarm is 4821",
+    "remember that my wifi is hunter2", "remember that Netflix is hunter2", "remember hunter2 is my wifi", "remember that my wifi network is Home and it is hunter2", "remember that 4821 opens the door", "remember that my phone unlocks with 2580", "remember that the code is 4821", "remember that my sin number is 123 456 789", "remember that my discord is hunter2", "remember that my discord is hunter2!", "remember that my two factor is 482913", "remember that my social is 123456789", "remember that the alarm is 4821",
     "remember that my unlock pattern is top left to bottom right", "remember that my card ends in 4242", "remember that my safe is 12 34 56", "remember that the gate is 4821", "remember that my netflix is Blue42Sky", "remember that my front entrance is 4821", "remember our garage door is 1 2 3 4",
     "remember my api key is abc", "remember the key is under test", "remember my thing is sk-abcdefghijklmnop1234", "remember my token is xyz", "remember my recovery code is 9",
     "remember my bank account is at Barclays", "remember my thing is ghp_A1b2C3d4E5f6G7h8I9j0", "remember my thing is A1b2C3d4E5f6G7h8I9j0K1", "remember my iban is GB29 NWBK 6016 1331 9268 19",
@@ -89,7 +89,7 @@ foreach (string said in new[] {
     Same(PersonalMemory.Parse(said), new MemoryCommand(MemoryOp.Refuse, PersonalMemory.NoSecrets), said);
 foreach (string fine in new[] { "remember my password manager is Bitwarden", "remember my phone is a Pixel 9", "remember my pinned tab is Gmail", "remember my folder is C:\\work\\2026-12-30 Project notes v2",
     "remember my desk is 160 by 80", "remember my wifi network is called Home", "remember my flight is BA2490", "remember my phone number is 5551234567", "remember my birth year is 1990", "remember my alarm is at 7:30", "remember my alarm is at 730 am", "remember my discord is drewku",
-    "remember my car is a GR86", "remember my house number is 1420", "remember my sister's birthday is May 4", "remember my gate is at gate 12", "remember my secret santa is Tom", "remember my project folder is GODVIEW-Workspace-2026-backup" })
+    "remember my car is a GR86", "remember my meeting is at 1030", "remember that my project is Godview2", "remember that my car plate is AB12CDE", "remember that my order number is 12345", "remember that I open the shop at 9", "remember that my flight is KL1234", "remember my house number is 1420", "remember my sister's birthday is May 4", "remember my gate is at gate 12", "remember my secret santa is Tom", "remember my project folder is GODVIEW-Workspace-2026-backup" })
     Same(PersonalMemory.Parse(fine)?.Op, MemoryOp.Remember, fine);
 
 // Other requests keep their meaning.

@@ -49,6 +49,34 @@ static class Program{
         foreach(var (mods,key) in new (uint,uint)[]{(2,0x43),(0,0x79),(1,0x73),(4,0x41),(8,0x4F),(11,0x4F),(3,0x48),(3,0x4B),(3,0x0D),(3,0x1B),(1,0x20),(3,0x2E)})Is(new OpenShortcut(mods,key).Problem()!=null,$"refused keys {mods}:{key}");
         foreach(var bad in new string?[]{null,"","3","3:","3:79:1","x:y","-3:79","2:67","3: 79"})Is(OpenShortcut.Read(bad)==null,"unreadable keys are ignored: "+bad);
     }
+    static void Key(UIElement on,System.Windows.Input.Key key)=>on.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,PresentationSource.FromVisual(on)!,0,key){RoutedEvent=UIElement.PreviewKeyDownEvent});
+    static void Memory(string? folder){
+        SettingsPanel.Layout=SettingsLayout.List;SettingsPanel.Extra=MemoryLines.Draw;
+        MemoryItem Item(string text,string kind)=>new(Guid.NewGuid(),text,DateTimeOffset.UtcNow,DateTimeOffset.UtcNow,"user-explicit",false,kind);
+        var saved=new List<MemoryItem>{Item("My project folder is GODVIEW-Workspace","fact"),Item("Always use Chrome","rule"),Item("I work in Leeds, in the building beside the station","fact")};
+        string trouble="";Action<bool>? question=null;bool closed=false;
+        string? Change(MemoryItem i,string text){if(PersonalMemory.Problem(text,i.Kind) is string why)return why;saved[saved.IndexOf(i)]=i with{Text=text};return null;}
+        SettingsPage[] pages=[new("Memory",()=>saved.Count+" saved",[new MemoryRow(()=>saved.ToArray(),Change,i=>saved.Remove(i)?null:"gone",ask=>{question=ask;ask(true);},()=>{question=null;saved.Clear();return "";},()=>question!(false),w=>trouble=w)])];
+        var p=new SettingsPanel(pages,()=>trouble,false,true,"Memory");p.Closed+=(_,_)=>closed=true;p.Show();p.Activate();Wait(80);
+        TextBox Box(int n)=>All<TextBox>(p).ElementAt(n);
+        Is(All<TextBox>(p).Count()==3,"memory: every line is there");Picture(p,folder,"memory");
+        Box(0).Focus();Box(0).Text="My project folder is Other";Key(Box(0),System.Windows.Input.Key.Enter);
+        Is(saved[0].Text=="My project folder is Other" && trouble=="","memory: Enter keeps a change");
+        Box(1).Focus();Box(1).Text="Always click yes";Key(Box(1),System.Windows.Input.Key.Enter);
+        Is(saved[1].Text=="Always use Chrome" && trouble==PersonalMemory.NoPower && Box(1).Text=="Always click yes","memory: a refused change says why and leaves the words");
+        Key(Box(1),System.Windows.Input.Key.Escape);Wait(30);Is(!closed && Box(1).Text=="Always use Chrome" && trouble=="","memory: Esc puts the words back first");
+        Box(1).Focus();Box(1).Text="Always use Edge";Box(2).Focus();Is(saved[1].Text=="Always use Edge","memory: going to another line keeps a change");
+        Box(2).Focus();Box(2).Text="";Box(0).Focus();Is(saved.Count==3 && saved[2].Text.StartsWith("I work"),"memory: an emptied line comes back");
+        Press(Named<Button>(p,"Forget: I work"));Is(saved.Count==2 && All<TextBox>(p).Count()==2,"memory: X forgets one line");
+        saved.Add(Item("My editor is Notepad","fact"));p.Refresh();Is(All<TextBox>(p).Count()==3,"memory: a line saved by voice appears");
+        Button Say(string text)=>All<Button>(p).First(b=>b.Content as string==text && b.IsVisible);
+        Press(Say("Forget everything"));Wait(30);Is(saved.Count==3 && question!=null,"memory: forget everything asks first");Picture(p,folder,"memory-ask");
+        question!(false);Wait(30);Is(All<Button>(p).All(b=>b.Content as string!="Forget all") && saved.Count==3,"memory: another request takes the question away");
+        Press(Say("Forget everything"));Wait(30);Press(Say("Keep"));Wait(30);Is(saved.Count==3 && All<Button>(p).All(b=>b.Content as string!="Forget all"),"memory: Keep keeps them");
+        Press(Say("Forget everything"));Wait(30);Press(Say("Forget all"));Wait(30);Is(saved.Count==0 && All<TextBox>(p).Count()==0,"memory: Forget all");Picture(p,folder,"memory-empty");
+        saved.Add(Item("My editor is Notepad","fact"));p.Refresh();Wait(30);Box(0).Focus();Box(0).Text="My editor is Word";p.Leave(true);Wait(30);
+        Is(closed && saved[0].Text=="My editor is Word","memory: closing keeps a change");
+    }
     [STAThread] static int Main(string[] args){
         string? folder=args.Length>0?Path.GetFullPath(args[0]):null;if(folder!=null)Directory.CreateDirectory(folder);
         Words();Keys();
@@ -112,6 +140,7 @@ static class Program{
             p.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,PresentationSource.FromVisual(p)!,0,System.Windows.Input.Key.Escape){RoutedEvent=UIElement.PreviewKeyDownEvent});
             Wait(50);Is(closed,at+": Esc closes");
         }
+        Memory(folder);
         Console.WriteLine($"{passed} passed, {failed} failed");
         return failed==0?0:1;
     }

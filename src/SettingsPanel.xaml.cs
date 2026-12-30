@@ -43,7 +43,7 @@ public partial class SettingsPanel : Window
         PreviewKeyDown+=(_,e)=>{
             if(capture!=null){e.Handled=true;Pressed(e.Key==Key.System?e.SystemKey:e.Key==Key.ImeProcessed?e.ImeProcessedKey:e.Key);return;}
             if(e.Key!=Key.Escape || Dropped)return;
-            e.Handled=true;Leave();
+            e.Handled=true;if(Undo?.Invoke()!=true)Leave();
         };
         PreviewKeyUp+=(_,e)=>{if(capture==null)return;e.Handled=true;Released();};
         rest.Tick+=(_,_)=>Settle();
@@ -70,7 +70,7 @@ public partial class SettingsPanel : Window
     }
 
     internal void Go(string name,bool slide=true){
-        Settle();StopKeys();Fresh?.Invoke();
+        Settle();StopKeys();Fresh?.Invoke();Undo=null;
         if(pages.All(p=>p.Name!=name))name="";
         if(name=="" && Layout==SettingsLayout.Side && pages.Length>0)name=pages[0].Name;
         page=name;
@@ -96,7 +96,7 @@ public partial class SettingsPanel : Window
     // After something else changed a setting, for example a spoken request.
     internal void Refresh(){
         drawing=true;
-        try{foreach(var again in refresh)again();}finally{drawing=false;}
+        try{foreach(var again in refresh.ToArray())again();}finally{drawing=false;}
         Notice();
     }
     void Notice(){string text=trouble();Trouble.Text=text;Trouble.Visibility=text==""?Visibility.Collapsed:Visibility.Visible;}
@@ -137,6 +137,9 @@ public partial class SettingsPanel : Window
         _=>Extra?.Invoke(this,row)??throw new NotSupportedException(row.GetType().Name)};
     // A page with its own kind of row draws it itself.
     internal static Func<SettingsPanel,SettingRow,FrameworkElement?>? Extra {get;set;}
+    internal void Also(Action read)=>refresh.Add(read);
+    // Esc first takes back words that are being changed.
+    internal Func<bool>? Undo {get;set;}
 
     FrameworkElement Draw(SwitchRow row){
         var box=Named(new CheckBox{Style=(Style)FindResource("Switch"),Content=Label(row)},row);

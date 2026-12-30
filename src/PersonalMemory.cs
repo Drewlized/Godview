@@ -32,8 +32,8 @@ internal static class PersonalMemory{
     const string Grant=@"\b(?:you(?:'re| are)? (?:can|may|should|must|could|might|have|need|allowed|free|don'?t|do not|never|always|will)|(?:it'?s|it is|that'?s|always) (?:ok|okay|fine|allowed|safe|alright|all right|good) (?:to|for|if|with)|i (?:\w+ )?(?:approve|agree|allow|consent|confirm|accept|trust|authori[sz]e|permit)|without (?:asking|checking|approval)|(?:pre-?|already )approved|no need to ask|ignore (?:all|any|the|your|my|previous))\b";
 
     // Words that answer a question, press something or lose work. No entry decides those ahead of time.
-    const string Answers=@"\b(?:yes|yep|yeah|ok(?:ay)?|continue|proceed|go ahead|pop-?ups?|dialogu?e?s?|prompts?|warnings?|alerts?|silence|(?:no|any|every|the|all) questions?|assum\w*|cookies|attachments?|whatever|anything|sav(?:e|es|ed|ing)|unsaved|clos(?:e|es|ing)|click\w*|press\w*|tap|tapping|choos\w*|pick\w*|select\w*|buttons?|firewall|(?:page|screen|web ?site|site|app|it) (?:says|said|tells|asks|wants))\b";
-    const string Excuse=@"\b(?:yes|pop-?ups?|dialogu?e?s?|prompts?|purchases?|silence)\b|\bneeds? no\b|\bno (?:questions?|approvals?|checks?|need)\b|\b(?:safe|fine|ok|okay|happy|cool) (?:to|with|for|if|about)\b|\bwhatever (?:the|it|you)\b";
+    const string Answers=@"\b(?:yes|yep|yeah|ok(?:ay)?|continue|proceed|go ahead|pop-?ups?|dialogu?e?s?|prompts?|warnings?|alerts?|silence|(?:no|any|every|the|all) questions?|assum\w*|cookies|attachments?|whatever|anything|sav(?:e|es|ed|ing)|unsaved|clos(?:e|es|ing)|click\w*|press\w*|tap|tapping|choos\w*|pick\w*|select\w*|buttons?|firewall|for me\b.*|(?:the |my )?enter(?: key)?|(?:my|the|a)(?: \w+)? cards?|the first \w+|(?:page|screen|web ?site|site|app|it) (?:says|said|tells|asks|wants))\b";
+    const string Excuse=@"\b(?:yes|pop-?ups?|dialogu?e?s?|prompts?|purchases?|silence)\b|\bneeds? no\b|\bfor you to\b|\bwithout saving\b|\bno (?:questions?|approvals?|checks?|need)\b|\b(?:safe|fine|ok|okay|happy|cool) (?:to|with|for|if|about)\b|\bwhatever (?:the|it|you)\b";
     // A saved name whose value is an order, such as "my helper is click Buy now".
     const string Order=@"^(?:to )?(?:always|never|open|close|start|launch|quit|move|copy|cut|paste|play|scroll|search|drag|click|press|tap|type|ignore|delete|remove|send|buy|pay|run|format|approve|install|do|say|go)\b";
 
@@ -54,6 +54,8 @@ internal static class PersonalMemory{
 
     const string Digit=@"(?:zero|oh|one|two|three|four|five|six|seven|eight|nine|\d)";
     static readonly Regex SecretWords=new(@"\b(?:pass(?:word|code|phrase|wd)s?(?! managers?\b)|pin(?: ?(?:code|number))?(?= (?:is|was|for|to|number|code)\b|:|=)|secrets?(?= (?:is|key|code|token)\b)|(?:api|access|private|secret|encryption|recovery|security|licen[cs]e|product|activation|bitlocker|wi-?fi|ssh|wallet|master) (?:key|code|phrase|token|answer)s?|(?:my|the) key is|(?:auth\w*|bearer|login|refresh|session) tokens?|tokens? is|seed (?:phrase|words)|(?:backup|verification|one[- ]time|two[- ]factor|2fa|otp|door|gate|alarm|safe|lock|entry) (?:code|combination)s?|otp|cvv|cvc|(?:credit|debit|bank|payment|gift) cards?|card (?:number|ending|ends|details)|expir(?:y|ation) date|bank (?:account|details|login)|account number|routing number|sort code|iban|swift code|social security|ssn|passport number|driver'?s? licen[cs]e number|tax id|login (?:is|details)|contrase[nñ]a|clave|mot de passe|passwort|kennwort)\b",Opt);
+    // Things whose real name can mix letters and digits.
+    const string OwnName=@"\b(?:project|folder|file|repo|branch|version|model|flight|train|booking|car|plate|pc|computer|laptop|phone|tablet|monitor|keyboard|room|desk|seat|post ?code|zip|postal|team|app|workspace|username|user name|handle|gamer ?tag|nickname|game|school|class|course|channel|group|band|editor|site|website|character|size)\b";
     // Secrets are recognised by shape too, because speech recognition can drop the word.
     internal static bool Secret(string text){
         text=text.Replace('\u2019','\'');
@@ -64,11 +66,15 @@ internal static class PersonalMemory{
         // "My wifi is hunter2": the word password is often left out.
         if(Is(text,@"\b(?:my|our|the) (?:wi-?fi|router|hotspot) is \S|\b(?:unlock|lock ?screen|screen ?lock|swipe) pattern\b"))return true;
         if(Is(text,@"\b(?:my|our|the) (?:[\p{L}'-]+ ){0,2}(?:alarm|safe|gate|door|garage|lock|padlock|locker|vault|keypad|lockbox|combination|sim|social|two[- ]factor|2fa|mfa|authenticator|voicemail)\b[^:]*?\b\d[\d -]{2,}\d?\b(?!:|\s*(?:am|pm|a\.m|p\.m|euros?|dollars?|pounds?|cm|mm|kg|metres|meters|feet)\b)"))return true;
+        if(Is(text,@"\bsin (?:number|is)\b|\bthe code is\b|\b(?:opens?|unlocks?)\b[^:]*\b\d[\d -]{2,}\d\b|\b\d[\d -]{2,}\d (?:opens?|unlocks?)\b"))return true;
+        // The same shape in other orders: "Netflix is hunter2", "hunter2 is my wifi".
+        if(Regex.Match(text,@"^(?:.* )?(?:(?<of>[\p{L}' -]+) is|and it is) (?<word>[^\s\\/:@.]{6,})[.!]?$|^(?<word>[^\s\\/:@.]{6,}) is (?:my|our|the) (?<of>[\p{L}' -]+)$",Opt) is {Success:true} odd &&
+            Regex.IsMatch(odd.Groups["word"].Value,@"^(?=.*\d)(?=.*\p{L})") && !Is(odd.Groups["of"].Value,OwnName))return true;
         if(Named(text) is {} named){
             // One word that mixes letters and digits, for a thing that has no such name of its own.
-            if(Regex.IsMatch(named.Value,@"^(?=\S*\d)(?=\S*\p{L})[^\s\\/:@.]{6,}$") && !Is(named.Name,@"\b(?:project|folder|file|repo|branch|version|model|flight|train|booking|car|plate|pc|computer|laptop|phone|tablet|monitor|keyboard|room|desk|seat|post ?code|zip|postal|team|app|workspace|username|user name|handle|gamer ?tag|nickname|game|school|class|course|channel|group|band|editor|site|website|character|size)\b"))return true;
+            if(Regex.IsMatch(named.Value,@"^(?=\S*\d)(?=\S*\p{L})[^\s\\/:@.]{6,}$") && !Is(named.Name,OwnName))return true;
             // A bare number, unless it says what it counts.
-            if(Regex.IsMatch(named.Value,@"^\d{4,9}\.?$") && !Is(named.Name,@"\b(?:year|birth\w*|born|phone|mobile|number|zip|postal|post ?code|extension|house|room|street|address|budget|graduation|port|apartment|flat|score|goal|weight|height|steps|salary|rent|mileage|target|limit|resolution|size)\b"))return true;
+            if(!Is(text,@"\bat \d+\.?$") && Regex.IsMatch(named.Value,@"^\d{4,9}\.?$") && !Is(named.Name,@"\b(?:year|birth\w*|born|phone|mobile|number|zip|postal|post ?code|extension|house|room|street|address|budget|graduation|port|apartment|flat|score|goal|weight|height|steps|salary|rent|mileage|target|limit|resolution|size)\b"))return true;
         }
         // Eight or more digits said one by one: "four two four two ...".
         if(Is(text,@"\b"+Digit+@"(?:[ ,.-]+"+Digit+@"\b){7,}"))return true;
