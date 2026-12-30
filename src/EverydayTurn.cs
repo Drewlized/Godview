@@ -45,6 +45,17 @@ public partial class Popup
     // Null when the cursor is not in a text box, so another route can look for one.
     async Task<string?> TypeTurn(string q,TypeRequest typing,IntPtr target,CancellationToken token)
     {
+        if(typing.Unclear){
+            if(!await Task.Run(()=>Desktop.InsertFocused(target,typing.Text,token,look:true),token))return null;
+            var seen=await Task.Run(()=>Desktop.ReadKeyTarget(target),token).WaitAsync(TimeSpan.FromSeconds(4),token);
+            Ask(new(null,0,null,false,Each:new(typing.Question,async ct=>{
+                // The answer may be typed, so go back to the text box first. It has to be the same one.
+                var now=await Task.Run(()=>Desktop.ReadKeyTarget(target),ct).WaitAsync(TimeSpan.FromSeconds(4),ct);
+                return now.Process==seen.Process && now.Element==seen.Element && await TypeTurn(q,typing with{Unclear=false},target,ct) is string typed?typed:
+                    "The cursor is no longer in that text box, so I typed nothing.";
+            })),45);
+            return typing.Question;
+        }
         await TaskCheckpoint(token);RequireReadyToDispatch();
         if(!await Task.Run(()=>Desktop.InsertFocused(target,typing.Text,token),token))return null;
         // The text is in. Sending it is a separate step with its own question.
