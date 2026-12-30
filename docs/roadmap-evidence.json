@@ -85,6 +85,26 @@
         "result": "A detected takeover stops the task and clears queued requests. The end-to-end case failed at 2d97ca7 and passes here.",
         "limitations": "Private desktop with simulated input. No physical mouse, keyboard, microphone or live application run.",
         "evidence": "docs/verification/input-takeover.md"
+      },
+      {
+        "revision": "0f7d49f1df1428e066597697394471db02a50cbf",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "Windows 228 passed 401 offline checks including missing, changed and negated action wording and split negative requests.",
+        "limitations": "Synthetic speech inputs. Shared decoding errors and multilingual behavior need separate trials.",
+        "evidence": "docs/verification/endpoint-and-pointer.md"
+      },
+      {
+        "revision": "11593a358dc1fd621e7fd478c69ace74af6f74c5",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "Windows 232 passed 409 checks including a delayed withdrawal after the next partial and a full speaker queue. Both startup jobs passed.",
+        "limitations": "Synthetic queue, owner and interruptions. No real microphone or measured physical stop latency.",
+        "evidence": "docs/verification/endpoint-and-pointer.md"
       }
     ]
   },
@@ -424,6 +444,26 @@
         "result": "In 100 named-control trials 96 are right, 2 are wrong clicks, 1 is missed and 1 is refused. Before the fix 59 were right and 8 were wrong clicks.",
         "limitations": "Developed against these trials, so this is not a held-out score. Private desktop without a real pointer, browser or picture. A plain WPF cover with no automation element still causes both wrong clicks.",
         "evidence": "docs/verification/named-controls.md"
+      },
+      {
+        "revision": "641fbadbe0cef02f9db015f0413b3d2911e11063",
+        "scope": "fixture",
+        "checks": [
+          "Independent Windows pointer workflow 52796681987 on windows-2025 with --verify-virtual-pointer"
+        ],
+        "result": "The real WinForms button was refused after movement and under a covering decoy. Zero decoy clicks. One stable button and one checkbox activation with unchanged OS cursor. Cancellation suppressed input.",
+        "limitations": "One hosted standard account, two target mutations. No WPF, multi-display hardware, drag or release testing.",
+        "evidence": "docs/verification/endpoint-and-pointer.md"
+      },
+      {
+        "revision": "0571d8236da1e5f1a4df286962cac0b6fcc74512",
+        "scope": "fixture",
+        "checks": [
+          "Independent Windows pointer workflow 52797150864 with --verify-virtual-pointer and --wpf-fixture"
+        ],
+        "result": "WinForms and WPF each blocked cancellation, movement and coverage. Both recorded zero decoy hits, one stable button, one stable checkbox and unchanged system cursor.",
+        "limitations": "One disposable hosted session. No real multi-display takeover, drag or release or pixel comparison.",
+        "evidence": "docs/verification/endpoint-and-pointer.md"
       }
     ]
   },
@@ -475,6 +515,27 @@
         "result": "Six destinations and 13 abstentions in 19 Chrome cases. Zero clicks after a competing clock became partial. Five changing badge decisions passed. 96 exact changing-frame decisions, paired medians 107.076 and 88.608 ms vs sequential 113.549 and 108.216 ms.",
         "limitations": "Synthetic dynamic text and disposable Chrome at 96 Windows DPI. Missing qualifiers and physical mixed-DPI transitions remain unverified.",
         "evidence": "docs/verification/changing-video-and-scaling.md"
+      },
+      {
+        "revision": "eaaaa980726e380bd58a6e7224f02d72706c8289",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/interrupt-replay/Run.ps1"
+        ],
+        "result": "4 logical CPUs, 5/2/5 threads. Successful warm endpoint p95 was 623.3/378.0/587.8 ms. All passes canceled 12/12 interruptions and 0/24 controls.",
+        "limitations": "Temporary test builds on one hosted Windows VM. No microphone, device quiescence, long dictation or GPU model measurements.",
+        "evidence": "docs/verification/endpoint-and-pointer.md"
+      },
+      {
+        "revision": "1ede185544a0b84628ae91b4de45bffc2e3b52c3",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/interrupt-replay/Run.ps1",
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "409 offline checks. Production selected two threads on four logical CPUs. 12/12 stops, 0/24 false stops, 691.5 ms warm success p95 on this host.",
+        "limitations": "The earlier same-host CPU benefit needs replication. Synthetic English, one voice. This is not a cue-to-quiescence measurement.",
+        "evidence": "docs/verification/endpoint-and-pointer.md"
       }
     ]
   },
@@ -615,6 +676,16 @@
         "result": "A failed speech load is retried on the next request, and mute clips up to 2.5 seconds are checked.",
         "limitations": "Stub loader and synthetic samples. No microphone or real speech pack.",
         "evidence": "docs/verification/recovered-voice-fixes.md"
+      },
+      {
+        "revision": "7e83992df2983157098987c93eaffec477b8a875",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/interrupt-replay/Run.ps1"
+        ],
+        "result": "Windows replay 1 canceled 12/12 and 0/24 controls. Warm endpoint-to-return p95 was 608.4 ms.",
+        "limitations": "One synthesized voice at three rates with blank streaming text and no enrolled speaker. Capture, endpointing and device quiescence excluded.",
+        "evidence": "docs/verification/endpoint-and-pointer.md"
       }
     ]
   },
@@ -877,6 +948,39 @@
         "result": "68 conversations and 681 rule checks pass with stand-in hardware.",
         "limitations": "No real radio, screen, player or Settings page was changed.",
         "evidence": "docs/verification/windows-help.md"
+      }
+    ]
+  },
+  "P0-13": {
+    "status": "in-progress",
+    "revision": "11593a358dc1fd621e7fd478c69ace74af6f74c5",
+    "scope": "fixture",
+    "checks": [
+      "pwsh -NoProfile -File tests/Offline.ps1"
+    ],
+    "result": "501 pending samples produced one synthetic draw. Cancellation and close suppressed pending draws. A 100 ms sample was eligible and a 101 ms sample was discarded.",
+    "limitations": "Simulated dispatcher clock. Physical multi-display hotspot, visual comparison, drag and release remain open.",
+    "evidence": "docs/verification/endpoint-and-pointer.md",
+    "additionalEvidence": [
+      {
+        "revision": "641fbadbe0cef02f9db015f0413b3d2911e11063",
+        "scope": "fixture",
+        "checks": [
+          "Independent Windows pointer workflow 52796681987 on windows-2025 with --verify-virtual-pointer"
+        ],
+        "result": "The real WinForms button was refused after movement and under a covering decoy. Zero decoy clicks. One stable button and one checkbox activation with unchanged OS cursor. Cancellation suppressed input.",
+        "limitations": "One hosted standard account, two target mutations. No WPF, multi-display hardware, drag or release testing.",
+        "evidence": "docs/verification/endpoint-and-pointer.md"
+      },
+      {
+        "revision": "0571d8236da1e5f1a4df286962cac0b6fcc74512",
+        "scope": "fixture",
+        "checks": [
+          "Independent Windows pointer workflow 52797150864 with --verify-virtual-pointer and --wpf-fixture"
+        ],
+        "result": "WinForms and WPF each blocked cancellation, movement and coverage. Both recorded zero decoy hits, one stable button, one stable checkbox and unchanged system cursor.",
+        "limitations": "One disposable hosted session. No real multi-display takeover, drag or release or pixel comparison.",
+        "evidence": "docs/verification/endpoint-and-pointer.md"
       }
     ]
   }
