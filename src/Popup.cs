@@ -1316,6 +1316,7 @@ public partial class Popup : Window
         if(done!=null)steps=done;
         if(before!=null)pressed=before; // The second check still knows what was pressed.
         var job=going??new LongTask(); // After a question the same count goes on.
+        foreach(string note in job.Notes)evidence?.Observe(note);
         var gesture=LongerJobs.On?MouseWords.Read(Actions.CommandText(goal)):null;
         // "Open Notepad, write a list and save it": the ordinary steps in between get one yes.
         bool whole=LongerJobs.On && Navigate.IsChecked==true && intended==null && WholeJob.Several(goal);
@@ -1357,7 +1358,7 @@ public partial class Popup : Window
             if(act=="stop" || act=="done" && !(whole && saving!=null && !job.Saved))return (act=="done"?"":"Stopped · ")+value;
             // Saving is one checked step. The model often presses the menu instead, or calls the job done before it is saved.
             if(whole && saving!=null && !job.Saved && Desktop.Saves(h) && steps.Count>0 && (act is "save" or "done" ||
-                act=="click" && Regex.IsMatch(await Task.Run(()=>Desktop.Describe(h,act,value,x,y),token),"^Click \\w+ “save(?: as)?\\b",RegexOptions.IgnoreCase))){
+                act=="click" && Regex.IsMatch(await Task.Run(()=>Desktop.Describe(h,act,value,x,y),token),"^Click \\w+ “(?:save(?: as)?\\b"+(steps.Any(s=>s.StartsWith("Type “"))?"|file”":"")+")",RegexOptions.IgnoreCase))){
                 bool last=act=="done" || saving.Last;
                 var kept=await SaveStep(goal,saving,h,step,token);
                 if(!kept.Saved)return "Stopped · "+kept.Text;

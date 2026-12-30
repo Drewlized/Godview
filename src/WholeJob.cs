@@ -97,6 +97,18 @@ internal static class WholeJob
         return parts.All(p=>EditRequest.Read(Regex.Replace(p,"^"+Polite,"",Loose)) is {Act:not EditAct.Select,Selection:false})?parts:null;
     }
 
+    /// <summary>"Open Settings, go to System, then Clipboard and …": the page at the end of the path.</summary>
+    internal static string? SettingsPath(string text){
+        var parts=Parts(text);
+        if(parts.Length<2 || !Regex.IsMatch(parts[0],"^"+Polite+@"(?:open|go to|launch|start)(?: up)?(?: the| my)?(?: windows)? settings$",Loose))return null;
+        var path=Regex.Match(parts[1],@"^(?:go|head|switch) (?:in)?to (?<path>.+)$|^(?:open|click|select|choose) (?<path>.+)$",Loose);
+        return path.Success?Regex.Split(path.Groups["path"].Value,@"\s*(?:,|>|\bthen\b|\band\b)\s*",Loose).LastOrDefault(p=>p.Trim().Length>0)?.Trim():null;
+    }
+    /// <summary>"Find Maria's number on this page, then open Notepad …": the first part is only reading what is in front. Gives the part that opens something.</summary>
+    internal static string? OpensAfterReading(string text)=>Parts(text) is {Length:>2} parts &&
+        Regex.IsMatch(parts[0],"^"+Polite+@"(?:find|look (?:at|for|up)|read|check|get|note|see)\b.*(?:\b(?:on|in|from) (?:this|the|that) (?:page|window|site|website|web ?page|document|screen|file|list|table)|\bhere)$",Loose) &&
+        Regex.IsMatch(parts[1],@"^(?:open(?: up)?|launch|start)\s",Loose)?parts[1]:null;
+
     static bool Asks(string text)=>!WindowsControl.OnlyAsks(text) && !SpokenRepair.IsConversation(text) && !Intent.IsDiscussion(text);
 
     /// <summary>One answer for the whole sentence is not enough.</summary>

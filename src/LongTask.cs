@@ -121,15 +121,33 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
     internal bool Saved{get;set;}
     readonly List<(IntPtr Window,string Title,string Text)> windows=new();
     /// <summary>What a window of this job showed last, so that a name found there can be used in the next one. Buttons and IDs are left out.</summary>
-    internal void Read(IntPtr window,string title,string tree,Func<string,string>? clean=null){
+    internal void Read(IntPtr window,string title,string tree,Func<string,string>? clean=null,string goal=""){
         var lines=tree.Split('\n').Select(l=>Regex.Replace(l.TrimEnd('\r'),@"^\d+ (?=[A-Z])","")).Where(l=>Regex.IsMatch(l,@"^(?:Text|Document|Edit|DataItem|ListItem|Hyperlink|Header\w*|Custom|Group)\b") && l.Length>7);
         string text=string.Join("\n",lines.Distinct());
         if(clean!=null)text=clean(text); // Orders inside a page are no facts.
-        if(text.Length>1800)text=text[..1800];
+        numbers+=" "+Digits(text);if(numbers.Length>20000)numbers=numbers[^20000..];
+        if(text.Length>1800){
+            // The lines near a word of the request first, so that a long page doesn't hide the one line that counts.
+            var words=Regex.Matches(goal,@"\p{L}[\p{L}\p{N}]{3,}").Select(m=>m.Value).Where(w=>!Regex.IsMatch(w,"^(?:this|that|then|page|open|find|write|look|with|from|there|notepad|save|name|number)$",RegexOptions.IgnoreCase)).ToArray();
+            var all=text.Split('\n');var near=new SortedSet<int>();
+            for(int i=0;i<all.Length;i++)if(words.Any(w=>all[i].Contains(w,StringComparison.OrdinalIgnoreCase)))for(int j=Math.Max(0,i-2);j<=Math.Min(all.Length-1,i+4);j++)near.Add(j);
+            string kept=string.Join("\n",near.Select(i=>all[i]));
+            text=(kept.Length>0?kept+"\n":"")+text;text=text[..Math.Min(text.Length,1800)];
+        }
         windows.RemoveAll(w=>w.Window==window);
         if(text.Length>0)windows.Add((window,title,text));
         if(windows.Count>4)windows.RemoveAt(0);
     }
+    string numbers="";
+    // "555 0142" and "555-0142" are the same number.
+    static string Digits(string text)=>Regex.Replace(text,@"(?<=\d)[ .,\-\u00a0\u202f](?=\d)","");
+    /// <summary>A number of three digits or more that no window of this job showed and nobody said. A small model makes them up.</summary>
+    internal string? Unseen(string value,string goal){
+        string known=numbers+" "+Digits(goal);
+        return Regex.Matches(value,@"\d(?:[ .,\-\u00a0\u202f]?\d)+").Select(m=>m.Value).FirstOrDefault(n=>Digits(n) is {Length:>2} d && !known.Contains(d,StringComparison.Ordinal));
+    }
+    /// <summary>Text of a window that the person named, read before the job begins.</summary>
+    internal List<string> Notes{get;}=new();
     /// <summary>The other windows of this job, the newest last. Null when there is none.</summary>
     internal string? Earlier(IntPtr window){
         var other=windows.Where(w=>w.Window!=window).TakeLast(2).Select(w=>$"[{w.Title}]\n{w.Text}").ToArray();

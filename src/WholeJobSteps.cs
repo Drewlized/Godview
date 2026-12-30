@@ -60,6 +60,28 @@ public static partial class Desktop
         TypeOver(spot,TextEdit.Flat(value));
     }
 
+    /// <summary>The text of the other editor windows, when the request names a note or a document.</summary>
+    internal static (IntPtr Window,string Title,string Text)[] NamedNotes(string goal,IntPtr front){
+        var asks=Regex.Match(goal,@"\b(?:from|in|with|using|of) (?:my|the|this|that) (?:(?:\w+ ){0,2}?)(?<what>notes?|note ?pad|document|word)\b|\b(?:from|in) (?<what>notepad|word)\b",RegexOptions.IgnoreCase);
+        if(!asks.Success)return [];
+        bool word=Regex.IsMatch(asks.Groups["what"].Value,"^(?:document|word)$",RegexOptions.IgnoreCase);
+        var found=new List<(IntPtr,string,string)>();
+        foreach(var h in Windows()){
+            if(h!=front && found.Count<2 && PageWords(h,word) is {Length:>0} text)found.Add((h,Name(h),text));
+        }
+        return found.ToArray();
+    }
+    /// <summary>What is written in an editor window. The control list only names the text box. Null in every other app.</summary>
+    internal static string? PageWords(IntPtr h,bool word=true){
+        try{
+            string process=ProcessName(Check(h,true));
+            if(!(process=="notepad" || word && Editors.IsMatch(process)))return null;
+            var page=AutomationElement.FromHandle(h).FindFirst(TreeScope.Descendants,new OrCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit)));
+            if(page==null || page.Current.IsPassword || !page.TryGetCurrentPattern(TextPattern.Pattern,out var words))return null;
+            return TextEdit.Flat(((TextPattern)words).DocumentRange.GetText(4000)).Trim();
+        }catch(Exception e)when(TextGone(e)){return null;}
+    }
+
     static readonly Regex Runs=new(@"\.(?:exe|com|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|scr|pif|reg|lnk|url|msi|msix|dll|cpl|jar|inf)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     /// <summary>A name that Windows accepts and that can't be run or lead to another folder.</summary>
     internal static bool GoodFileName(string name)=>name.Length is >0 and <=100 && name.Trim()==name && !name.EndsWith('.') && !Regex.IsMatch(name,@"[\\/:*?""<>|\p{Cc}\p{Cf}]") && !Runs.IsMatch(name) &&

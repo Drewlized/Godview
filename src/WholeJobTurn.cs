@@ -31,6 +31,7 @@ public partial class Popup
             if(found.Look==SecondCheck.Look.Ask && found.Why is not ("untraced" or "inferred") && !(found.Why=="app" && act=="click"))answer=Desktop.JobStep.Ask;
             if(act=="click")pressed.Add(facts.Target);
         }
+        if(act=="type" && job.Unseen(value,goal) is {} number){desc=$"I haven’t seen “{number}” in any window of this job. Type it anyway";answer=Desktop.JobStep.Ask;}
         token.ThrowIfCancellationRequested();
         long asked=job.Now;
         if(answer==Desktop.JobStep.Ask){await AskInJob(goal,step+"\n\n"+desc+"?","Allow step",token);job.Waited(asked);}
@@ -68,6 +69,32 @@ public partial class Popup
         State(2,"Acting");Thread(step,saving.Name==""?"Saving…":$"Saving it as “{saving.Name}”…");
         using var view=await ClearView.Begin(this,h,token);
         return await Task.Run(()=>Desktop.SaveNow(h,saving.Name,saving.Place,RequireReadyToDispatch,token),token);
+    }
+    /// <summary>Does what needs no planning first: the Settings page, the app to open, and reading what the request points at.</summary>
+    async Task<string> WholeTurn(string q,IntPtr target,CancellationToken token,int traceId){
+        var job=new LongTask();
+        // "With the details from my note in Notepad": the window that was named is read, and stays where it is.
+        foreach(var (window,title,text) in await Task.Run(()=>Desktop.NamedNotes(q,target),token)){
+            string lines=string.Join("\n",text.Split('\n').Select(l=>l.Trim()).Where(l=>l!="").Select(l=>"Text: "+l));
+            job.Read(window,title,lines,DraftEvidence.Filter,q);job.Notes.Add(lines);
+        }
+        if(WholeJob.SettingsPath(q) is {} path && WindowsSettings.Find(path) is {} page){
+            await TaskCheckpoint(token);RequireReadyToDispatch();State(2,"Acting");Thread(q,"Opening "+page.Title+" in Settings…");
+            windows.OpenPage(page.Uri);
+            var front=target;
+            for(int i=0;i<80 && !(front!=0 && Desktop.InSettings(front));i++){await Task.Delay(100,token);front=Desktop.Target(0);}
+            if(front==0 || !Desktop.InSettings(front))return "Settings didn’t open in front, so I stopped.";
+            await Task.Delay(900,token); // The page fills in a moment after the window.
+            string did=$"Open the “{page.Title}” page in Settings";job.Did("open",did);previous=front;
+            return await Operate(q,front,token,traceId,done:[did],going:job);
+        }
+        if(WholeJob.OpensAfterReading(q) is {} next && target!=0 && PartApp(next) is {} app){
+            Thread(q,"Reading "+Desktop.DisplayLabel(target)+"…");
+            string tree=await Task.Run(()=>Desktop.Inspect(target,token),token);
+            job.Read(target,Desktop.Name(target),tree,DraftEvidence.Filter,q);
+            return await Operate(q,target,token,traceId,going:job,first:new("open",app,0,0));
+        }
+        return await Operate(q,target,token,traceId,going:job,first:FirstStep(q));
     }
     // "Open Paint, draw a red house with a yellow sun and save it as My House". Every drawing goes on the same new canvas.
     async Task<string> PaintingTurn(PaintSketch[] sketches,string q,IntPtr target,CancellationToken token,Action<string> trace){

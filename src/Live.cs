@@ -168,7 +168,7 @@ public partial class Popup
             case "control":
                 if(!Live && !auto)await Review(q,"Inspect the active window locally and plan the next step?","Use Control",token);
                 Attach(2);
-                return await Operate(q,target,token,traceId,first:LongerJobs.On && !check?FirstStep(q):null);
+                return LongerJobs.On && !check && WholeJob.Several(q)?await WholeTurn(q,target,token,traceId):await Operate(q,target,token,traceId);
         }
         if(intent.Kind=="chat" && request==0 && Suggest(q,target,null) is string near)return near;
         string? picture=null;

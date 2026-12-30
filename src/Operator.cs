@@ -368,11 +368,13 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
                     catch(System.ComponentModel.Win32Exception) { unseen="Windows did not allow a picture of this window."; }
             }
             catch(InvalidOperationException) when(steps.Count==0 && !pointer) { tree="No controllable window. Only open, switch, stop available. "+Desktop.WindowList(); }
+            // Without this a model can't tell from the list that its text is there already.
+            if(LongerJobs.On && WholeJob.Several(goal) && Desktop.PageWords(h) is {} written)tree+="\nWritten in this document so far: "+(written==""?"nothing":written[..Math.Min(written.Length,1200)].Replace("\n"," / "));
             return (tree,seen,image,unseen,apps:direct==null?Apps.Catalog(goal):"",direct);
         },token).WaitAsync(TimeSpan.FromSeconds(7),token);
         token.ThrowIfCancellationRequested();
         observedCallback?.Invoke();
-        job?.Saw(LongTask.Mark(observed.tree,observed.image));if(LongerJobs.On)job?.Read(h,Desktop.Name(h),observed.tree,DraftEvidence.Filter);
+        job?.Saw(LongTask.Mark(observed.tree,observed.image));if(LongerJobs.On)job?.Read(h,Desktop.Name(h),observed.tree,DraftEvidence.Filter,goal);
         if(mouse is {Whole:true} && steps.Count==1 && job!=null && Regex.Match(steps[0],@"^(Double-click|Right-click|Drag) \w+ (“.*”(?: onto \w+ “.*”)?) in ",RegexOptions.Singleline) is {Success:true} did){
             string what=(did.Groups[1].Value=="Drag"?"Dragged ":did.Groups[1].Value+"ed ")+Regex.Replace(did.Groups[2].Value,@"” onto \w+ “","” onto “");
             // Several items were asked for, so one is not the end.
