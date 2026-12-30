@@ -15,7 +15,7 @@ namespace DrewOrbit;
 // is shown and approved on its own, then checked again right before one ordinary click.
 public static partial class Desktop
 {
-    internal sealed record Spot(object View,int X,int Y,string Image,byte[] Patch,string Label,string? Problem=null);
+    internal sealed record Spot(object View,int X,int Y,string Image,byte[] Patch,string Label,string? Problem=null,bool Plain=false);
     const string RiskySpot="That could change, send or pay for something, or it asks for something private. Please click it yourself.";
     const string SpotChanged="That spot looks different now. I didn’t click. Please ask again.";
     static Spot Refused(string why)=>new("",0,0,"",[],"",why);
@@ -57,7 +57,22 @@ public static partial class Desktop
         var seen=words.Select(w=>(w.Text,new RectangleF(w.Bounds.X/2,w.Bounds.Y/2,w.Bounds.Width/2,w.Bounds.Height/2))).ToArray();
         string label=Clean(PictureSpot.Label(seen,middle),72);
         if(Risky(label) || PictureSpot.Phrases(seen,middle).Any(Risky) || Protected.IsMatch(string.Join(" ",seen.Select(w=>w.Text))))return Refused(RiskySpot);
-        return new(view,x,y,image,patch,label);
+        // Clear and harmless words that were asked for by name need no question. The whole window is read
+        // once more for that, at its own size, so one misread word can't decide it.
+        bool plain=false;
+        string wanted=DirectLabel(goal);
+        if(wanted.Length>0 && PictureSpot.Named(label,wanted)){
+            var all=new List<DetailReader.Word>();
+            try{
+                using var bytes=new MemoryStream(Convert.FromBase64String(image));
+                using var picture=new Bitmap(bytes);
+                using var limit=CancellationTokenSource.CreateLinkedTokenSource(token);
+                limit.CancelAfter(3000);
+                await DetailReader.Read(picture,"",limit.Token,false,all).ConfigureAwait(false);
+                plain=!Intent.IsDiscussion(goal) && PictureSpot.Plain(label,wanted,all.Select(w=>(w.Text,w.Bounds)).ToArray(),PicturePoint(picture,x,y));
+            }catch(Exception)when(!token.IsCancellationRequested){} // Then the question stays.
+        }
+        return new(view,x,y,image,patch,label,Plain:plain);
     }
     static bool Risky(string text)=>text.Length>0 && (LastingEffect(text) || Protected.IsMatch(text));
 
