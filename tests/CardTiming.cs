@@ -31,6 +31,27 @@ internal static class CardTiming
         try{
             var initial=await Read();
             log("CARD first="+string.Join(",",initial));
+            if(initial.Length==0){
+                foreach(bool light in new[]{false,true})
+                foreach(int size in new[]{32,26})
+                foreach(string label in new[]{"7:12","8:35","3:15","7:42"}){
+                    using var probe=new Bitmap(240,100);
+                    using(var canvas=Graphics.FromImage(probe))
+                    using(var face=new Font("Arial",size,FontStyle.Bold,GraphicsUnit.Pixel)){
+                        canvas.Clear(light?Color.White:Color.Black);
+                        canvas.DrawString(label,face,light?Brushes.Black:Brushes.White,65,28);
+                    }
+                    using var scaled=new Bitmap(720,300);
+                    using(var canvas=Graphics.FromImage(scaled)){
+                        canvas.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                        canvas.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                        canvas.DrawImage(probe,new Rectangle(0,0,720,300),new Rectangle(0,0,240,100),GraphicsUnit.Pixel);
+                    }
+                    var raw=await PanelReader.Read(scaled,default);
+                    log($"CARD probe light={light} size={size} label={label} text=[{raw}] parsed={CardDurationEvidence.Read(raw)}");
+                }
+                throw new Exception("Initial duration decision failed");
+            }
             int wrong=0, correct=0;
             foreach(bool cached in new[]{false,true}){
                 var times=new double[30];
