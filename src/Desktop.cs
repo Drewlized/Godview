@@ -312,6 +312,20 @@ public static partial class Desktop
         return phrase.Length>=2 && (said.Contains(" "+phrase+" ",StringComparison.Ordinal) ||
             name.Contains('&') && said.Contains(" "+Words(name.Replace("&"," and "))+" ",StringComparison.Ordinal));
     }
+    // A page chooses its own labels and titles. One that is made only of words like "the", "this" or
+    // "open" stands in almost every request, so it names nothing unless the person calls it by name.
+    static readonly HashSet<string> joining=new(("a an the this that these those it its he she they them his her their i me my mine you your yours we us our and or but so if then than as at by for from in into of off on onto out over to up down with about here there "+
+        "is are was were be been am do does did done can could will would should shall may might must have has had not no yes please just now also too very really all right okay ok hey well lets let get got go going come click press tap hit select choose pick open show give take make put tell say want need like thing one what which who whose where when why how "+
+        "el la los las un una unos unas de del al y o en con por para que es se me mi tu su lo abre haz der die das ein eine einen dem den des und oder im am zu zum zur mit von auf ist es le les du et ou au aux dans avec pour ce cette il elle gli uno di da e che per nel").Split(' '),StringComparer.Ordinal);
+    internal static bool Named(string goal,string name){
+        if(!Mentions(goal,name))return false;
+        string phrase=Words(name);
+        return phrase.Split(' ').Any(w=>!joining.Contains(w)) ||
+            Regex.IsMatch(Words(goal),@"(?:^| )(?:the|my|called|named|labell?ed|says|saying) "+Regex.Escape(phrase)+@" (?:tab|button|link|menu|option|panel|page|window|app|field|box)(?: |$)");
+    }
+    /// <summary>The label and the request have no telling word in common.</summary>
+    internal static bool Unrelated(string goal,string label)=>!SaidName(goal,label) &&
+        !Words(label).Split(' ').Intersect(Words(goal).Split(' ')).Any(w=>w.Length>0 && !joining.Contains(w));
     internal static bool AtPointer(string q)=>Regex.IsMatch(Words(q),@"^(?:(?:would|could|can|will) you |please |let s |just |okay |so )*(?:bring (?:this|that)(?: one)? up|(?:take|have) a look at (?:this|that)(?: one)?|pull (?:this|that) up|show me (?:this|that) one)(?: for me| please)?$") || Regex.IsMatch(Words(q),
         @"^(?:(?:hey |drew )?orbit |so |okay |please |just |go ahead and |i want you to |(?:could|can|would|will) you )*(?:click|tap|press|select|open|launch|start|hit|choose)(?: on)? (?:right )?(?:here|there|this|that|this one|that one|(?:this|that) (?:app|program|icon|application)|this button|that button|this link|that link|where i (?:am|m) (?:pointing|hovering)|(?:the (?:app|program|icon|application|button|one|link) )?under (?:the |my )?(?:mouse|cursor|pointer)|where (?:my|the) (?:mouse|cursor|pointer) is)(?: please| for me| right there| right here)?$");
     internal static bool Sensitive(string text)=>Regex.IsMatch(text,
@@ -354,11 +368,11 @@ public static partial class Desktop
         if(FormatsDisk(kind,label))return false;
         if(label.Length>70 || LastingEffect(label) || UnclearCommand(kind,label))return false;
         string name=ControlName(label);
-        bool named=DirectLabel(goal)==name || Mentions(goal,name) || SaidName(goal,label);
+        bool named=DirectLabel(goal)==name || Named(goal,name) || SaidName(goal,label);
         if(toggle || kind=="CheckBox")return (pointed || named) && Regex.IsMatch(name,@"^(?:show |hide )?(?:captions|subtitles|sidebar|toolbar|tool bar|bookmarks bar|status bar|navigation pane|details pane|preview pane|ruler|line numbers|grid|gridlines|grid lines|word wrap|full screen|dark mode|light mode|theater mode|theatre mode)$");
         if(label.Contains('…') && !Regex.IsMatch(name,@"^(?:settings|options|preferences|find|search|more|filters)$"))return false;
         if(kind is "Edit" or "Document")
-            return pointed || Mentions(goal,label) || Regex.IsMatch(Words(goal),@"\b(?:find|search|enter|type|write|fill|put|edit|select|field|text box|note)\b");
+            return pointed || Named(goal,label) || Regex.IsMatch(Words(goal),@"\b(?:find|search|enter|type|write|fill|put|edit|select|field|text box|note)\b");
         if(kind is not ("Button" or "MenuItem" or "TabItem" or "Hyperlink" or "ListItem" or "TreeItem" or "ComboBox"))return false;
         if(name.Length<2)return false;
         // A user-chosen location or numbered target is stronger evidence than
@@ -366,7 +380,7 @@ public static partial class Desktop
         if(pointed && kind is ("Button" or "MenuItem") &&
            !Regex.IsMatch(name,@"\b(?:erase|drop|dispatch|mail|invite|add|create|new message|checkout|purchase|place|submit|book|reserve|buy|pay|charge|revoke|wipe|sign|enroll|checkout|complete|agree|dismiss|update|renew|sync|copy|paste|pin|leave|like|subscribe|withdraw|trash|report|upload|grant|reboot|power|sleep|terminate|install|change|edit profile|send|reset|reply|lock|approve|delete|remove|retry|try again|confirm|execute|redeem|commit|eject)\b"))
             return true;
-        bool called=pointed || named || Mentions(goal,label);
+        bool called=pointed || named || Named(goal,label);
         if(named && name is "zoom to fit" or "fit to window" or "fit to page" or "show transcript" or "hide transcript" or "show chat" or "hide chat" or "open sidebar" or "show navigation pane" or "show all" or "expand menu" or "minimize" or "maximize" or "restore down" or "watch trailer" or "watch video" or "play now" or "continue watching" or "show more" or "show less" or "read more" or "browse" or "open menu" or "more actions" or "previous video" or "next video" or "watch later playlist" or "skip ad" or "skip ads" or "skip intro" or "skip recap" or "skip credits" or "replay" or "expand all" or "collapse all" or "hide sidebar" or "show sidebar")return true;
         // For a grounded plan the next step may be an intermediate view the
         // speaker never named. Only reversible, unambiguous view buttons qualify.
@@ -435,7 +449,7 @@ public static partial class Desktop
         try
         {
             if(action=="open")return OrdinaryOpen(value,goal);
-            if(action=="switch")return value.Length>=3 && Mentions(goal,value);
+            if(action=="switch")return value.Length>=3 && Named(goal,value);
             var view=RequireView(h);
             if(Target(h)!=h && !FrontIsMenuOf(h) && ((!AtPointer(goal) && RequestedMonitor(goal)==null) || RequestedTarget(goal,Target(h))!=h))return false;
             if(action=="scroll")return value is "up" or "down";
@@ -935,7 +949,7 @@ public static partial class Desktop
         var p=ImagePoint(view.Bounds,x,y);
         if(TopAt(p)!=h)return "";
         var id=ItemAt(view,p);
-        if(id=="" || ResolveItem(h,id,0,0) is not Item item || !(Mentions(goal,item.Label) || DirectLabel(goal)==ControlName(item.Label) || item.Kind=="Button" && PlaybackRequest(goal) is {Length:>0} media && PlaybackLabel(item.Label)==media))return "";
+        if(id=="" || ResolveItem(h,id,0,0) is not Item item || !(Named(goal,item.Label) || DirectLabel(goal)==ControlName(item.Label) || item.Kind=="Button" && PlaybackRequest(goal) is {Length:>0} media && PlaybackLabel(item.Label)==media))return "";
         return id;
     }
     static string ControlName(string text)
