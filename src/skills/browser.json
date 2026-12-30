@@ -9,7 +9,11 @@
   "sources": {
     "chrome": {
       "url": "https://support.google.com/chrome/answer/157179",
-      "read": "2026-12-18"
+      "read": "2026-12-30"
+    },
+    "edge": {
+      "url": "https://support.microsoft.com/en-us/help/4531783/microsoft-edge-keyboard-shortcuts",
+      "read": "2026-12-30"
     }
   },
   "skills": [
@@ -20,7 +24,7 @@
         "(open|make|create|add|start|give) [me] [a|an|another] [new|blank|empty|fresh] tab"
       ],
       "steps": [
-        {"do": "key", "key": "Ctrl+T", "then": {"unsure": true}}
+        {"do": "key", "key": "Ctrl+T", "then": {"title": ["New tab"]}}
       ],
       "how": "Press Ctrl+T.",
       "source": "chrome",
@@ -33,7 +37,8 @@
         "(reopen|restore|bring back|recover|undo close|get back|unclose|open) [the|my|that|a] [last|recently|accidentally|just] [closed] (tab|page) [i [just] closed|that i closed|again|back]",
         "(i|oops i) [accidentally] closed (a|the|my) tab",
         "bring it back [i closed it|i closed a tab]",
-        "i closed (a|the|my) tab [by accident|by mistake|accidentally] (bring it back|get it back|open it again|reopen it|undo that)"
+        "i closed (a|the|my) tab [by accident|by mistake|accidentally] (bring it back|get it back|open it again|reopen it|undo that)",
+        "[oops|whoops] i (didn't mean|did not mean) to close (that|this|the|my) tab"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+Shift+T", "then": {"unsure": true}}
@@ -266,7 +271,7 @@
         "(bookmark|save|favorite) (all|every) [of] [the|my] [open] (tabs|tab|pages) [as bookmarks|to bookmarks|to favorites|in a folder]"
       ],
       "steps": [
-        {"do": "key", "key": "Ctrl+Shift+D", "then": {"see": ["Bookmark all tabs", "Add all tabs to favorites", "Folder name"]}}
+        {"do": "key", "key": "Ctrl+Shift+D", "then": {"unsure": true}}
       ],
       "how": "Press Ctrl+Shift+D and name the folder.",
       "source": "chrome",
@@ -293,7 +298,7 @@
         "(open|show|see|view|manage|organize|edit|list|go to) [me] [the|my|all my] (bookmarks|bookmark manager|bookmarks manager|favorites|favourites|saved pages)"
       ],
       "steps": [
-        {"do": "key", "key": "Ctrl+Shift+O", "then": {"unsure": true}}
+        {"do": "key", "key": "Ctrl+Shift+O", "then": {"see": ["Search bookmarks", "Favorites bar"]}}
       ],
       "how": "Press Ctrl+Shift+O.",
       "source": "chrome",
@@ -320,7 +325,7 @@
       "say": [
         "(open|show|see|view|check|go to|pull up|bring up) [me] [the|my] (downloads|downloads page|download list|download history|downloaded files|recent downloads)",
         "where (is|did) my download [go]",
-        "what did i download [today|yesterday|recently]"
+        "what did i [just] download [today|yesterday|recently]"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+J", "then": {"unsure": true}}
@@ -337,7 +342,7 @@
         "(search|find) [something|a word|text] (on|in) this page"
       ],
       "steps": [
-        {"do": "key", "key": "Ctrl+F", "then": {"unsure": true}}
+        {"do": "key", "key": "Ctrl+F", "then": {"see": ["Find", "Find on page"]}}
       ],
       "how": "Press Ctrl+F and type the word. Enter goes to the next one.",
       "source": "chrome",
@@ -391,7 +396,9 @@
       "do": "Make the page bigger",
       "say": [
         "zoom in [on|here] [a bit|a little|more|on this page|on the page]",
-        "make (this|the|everything|everything on this|text on this|text on the) [page|site|website|text] [a bit|a little|look] (bigger|larger)"
+        "make (this|the|everything|everything on this|text on this|text on the) [page|site|website|text] [a bit|a little|look] (bigger|larger)",
+        "[the] (letters|words|text|writing|font) (on|in) this (page|site|website) (is|are) [too|so|way too] (tiny|small|little)",
+        "i can't read this tiny text"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+Plus", "then": {"unsure": true}}
@@ -406,7 +413,8 @@
       "do": "Make the page smaller",
       "say": [
         "zoom out [on|here] [a bit|a little|more|on this page|on the page]",
-        "make (this|the|everything|everything on this|text on this|text on the) [page|site|website|text] [a bit|a little|look] smaller"
+        "make (this|the|everything|everything on this|text on this|text on the) [page|site|website|text] [a bit|a little|look] smaller",
+        "[the] (letters|words|text|writing|font) (on|in) this (page|site|website) (is|are) (too|so|way too) (big|large|huge)"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+Minus", "then": {"unsure": true}}
@@ -545,10 +553,10 @@
         "open [a|my|this] (file|pdf|local file|pdf file) (in|with) [the|my|this] browser"
       ],
       "steps": [
-        {"do": "key", "key": "Ctrl+O", "then": {"see": ["File name:"]}}
+        {"do": "key", "key": "Ctrl+O", "then": {"unsure": true}}
       ],
       "how": "Press Ctrl+O and choose the file.",
-      "source": "chrome",
+      "source": "edge",
       "checked": "page"
     },
     {
@@ -588,7 +596,7 @@
       "steps": [
         {"do": "key", "key": "F7", "then": {"unsure": true}}
       ],
-      "how": "Press F7. It works both ways.",
+      "how": "Press F7. The first time, the browser asks. It works both ways.",
       "source": "chrome",
       "checked": "page"
     },
