@@ -183,7 +183,7 @@ public partial class Popup{
             var p=Working();p.QueueSpeech("open Paint",null,5);p.SubmitSpeech(word,null,6);
             Check(p.cancels==1 && p.session==null && p.runs.Count==0,"spoken stop: "+word);
         }
-        foreach(string other in new[]{"stop the music","pause the music","end the call","quit Chrome","cancel my order","cancel my subscription","stop the video","stop the timer","cancel the meeting","end the recording","stop sharing my screen","don't stop the task",
+        foreach(string other in new[]{"stop the music","stop moving the mouse so fast","pause the music","end the call","quit Chrome","cancel my order","cancel my subscription","stop the video","stop the timer","cancel the meeting","end the recording","stop sharing my screen","don't stop the task",
             "don't stop","open the stop page","how do I stop the task in Task Manager","what does abort mean","stop at the second tab","end of the page","quit Photoshop","halt the download","cancel the print job for the report","enough about that, open Paint","stop playing"})
             Check(!Steering.EndsTask(other),"not a stop for the task: "+other);
         foreach(string both in new[]{"stop that and open Notepad","stop, open Notepad","cancel that. Open Notepad","stop the task and then open Notepad","abort, then open Notepad"}){
