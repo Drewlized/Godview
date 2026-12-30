@@ -44,10 +44,13 @@ public static partial class Desktop{
             Thread.Sleep(100);b=Bounds(h);
         }
         try{
-        var width=Math.Min(work.Width,b.Width);var height=Math.Min(work.Height,b.Height);
+        var sourceWork=System.Windows.Forms.Screen.FromRectangle(b).WorkingArea;
+        var fitted=FitOnDisplay(b,sourceWork,work);
+        if(fitted.IsEmpty)return "The display has no usable work area.";
         ct.ThrowIfCancellationRequested();
         if(!screens.SequenceEqual(Monitors()))return "The display layout changed. Please choose the display again.";
-        if(ProcessName(Check(h))!=proc || !SetWindowPos(h,0,work.Left+(work.Width-width)/2,work.Top+(work.Height-height)/2,width,height,0x14))return "Windows didn’t move that window.";
+        if(System.Windows.Forms.Screen.FromRectangle(selected.Bounds).WorkingArea!=work)return "The display work area changed. Please choose the display again.";
+        if(ProcessName(Check(h))!=proc || !SetWindowPos(h,0,fitted.X,fitted.Y,fitted.Width,fitted.Height,0x14))return "Windows didn’t move that window.";
         }finally{if(zoom)ShowWindowAsync(h,3);}
         if(zoom && !SpinWait.SpinUntil(()=>IsZoomed(h),700))return "Windows did not restore maximized view.";
         ct.ThrowIfCancellationRequested();Thread.Sleep(120);

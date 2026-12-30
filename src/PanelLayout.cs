@@ -1,3 +1,4 @@
+using System;
 using System.Drawing;
 using System.Linq;
 
@@ -7,6 +8,21 @@ public static partial class Desktop{
     // pointer positions and monitor rectangles therefore share physical pixels,
     // including negative virtual-desktop origins. Never scale these by WPF DPI.
     internal sealed record Monitor(int Number,string Device,Rectangle Bounds,bool Primary);
+
+    // Preserve the window's relative position within the usable desktop area.
+    // Work areas exclude taskbars and can have negative virtual-screen origins.
+    internal static Rectangle FitOnDisplay(Rectangle window,Rectangle sourceWork,Rectangle destinationWork){
+        if(window.Width<=0 || window.Height<=0 || destinationWork.Width<=0 || destinationWork.Height<=0)
+            return Rectangle.Empty;
+        int width=Math.Min(window.Width,destinationWork.Width),height=Math.Min(window.Height,destinationWork.Height);
+        static int Position(int position,int sourceStart,int sourceSize,int windowSize,int destinationStart,int destinationSize,int fittedSize){
+            double available=(double)sourceSize-windowSize;
+            double fraction=available>0?Math.Clamp(((double)position-sourceStart)/available,0,1):0.5;
+            return destinationStart+(int)Math.Round(fraction*(destinationSize-fittedSize),MidpointRounding.AwayFromZero);
+        }
+        return new Rectangle(Position(window.Left,sourceWork.Left,sourceWork.Width,window.Width,destinationWork.Left,destinationWork.Width,width),
+            Position(window.Top,sourceWork.Top,sourceWork.Height,window.Height,destinationWork.Top,destinationWork.Height,height),width,height);
+    }
 
     // Compare twice the physical center to retain half-pixel differences.
     // A vertical stack has no unique horizontal middle.
