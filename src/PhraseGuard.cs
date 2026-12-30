@@ -8,13 +8,13 @@ namespace DrewOrbit;
 // Guards for fixed phrases, which run without a model and so without the second check.
 internal static class PhraseGuard
 {
-    static readonly Regex Words=new(@"\b(?:exit|dismiss|shut|history|forget)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    static readonly Regex Words=new(@"\b(?:exit|dismiss|shut|history|forget|timers|reminders|alarms|countdowns|waiting)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     /// <summary>True for a request that closes a window or erases saved data without saying "close" or "delete".</summary>
     internal static bool Lasting(string text)
     {
         if(!Words.IsMatch(text))return false;
         string cmd=Actions.CommandText(text).TrimEnd('.','?','!').ToLowerInvariant();
-        return Desktop.CloseGoal(cmd)!=null || TaskHistoryRules.Command(cmd) is "off" or "clear" || cmd is "forget my vocabulary" or "forget saved references";
+        return Desktop.CloseGoal(cmd)!=null || TaskHistoryRules.Command(cmd) is "off" or "clear" || DelayCommand.Read(text)?.Action is "cancel-all" or "forget" || cmd is "forget my vocabulary" or "forget saved references";
     }
     // These name a place for ordinary text too, such as a chat box called "Prompt". Typing never presses Enter.
     static readonly string[] ordinary=["address and search","url","prompt","run","execute","script","shell","console","registry"];
