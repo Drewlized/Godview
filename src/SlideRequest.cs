@@ -7,7 +7,7 @@ namespace DrewOrbit;
 
 /// <summary>Which slide: this, it, number, next, previous, first, last, about, numbers or selected.</summary>
 internal sealed record SlideSpot(string Kind,int N=0,string Text=""){internal int[] Numbers{get;init;}=[];}
-internal enum SlideVerb{Add,Title,Bullet,NotesSet,NotesAdd,NotesRead,Box,Go,Which,Count,Titles,Find,Read,Replace,Duplicate,Move,Hide,Unhide,Delete,ShowStart,ShowEnd,Save,Pdf,New,Look,Numbers}
+internal enum SlideVerb{Add,Title,Bullet,NotesSet,NotesAdd,NotesRead,Box,Go,Which,Count,Titles,Find,Read,Replace,Duplicate,Move,Hide,Unhide,Delete,ShowStart,ShowEnd,Save,Pdf,New,Look,Numbers,Place}
 internal sealed record SlideJob(SlideVerb Verb):OfficeJob
 {
     internal SlideSpot? At{get;init;}
@@ -20,6 +20,11 @@ internal sealed record SlideJob(SlideVerb Verb):OfficeJob
     internal LookRequest? Look{get;init;}
     internal bool On{get;init;}=true;
     internal bool Asks{get;init;}            // points were promised, but not said
+    /// <summary>What goes on the slide as a table, or a picture.</summary>
+    internal Sheetful? Cells{get;init;}
+    internal Drawing? Image{get;init;}
+    /// <summary>The folder for a PDF. Empty is beside the presentation. Text is then its name, when one was said.</summary>
+    internal string Folder{get;init;}="";
     internal override FrontApp App=>FrontApp.PowerPoint;
     internal override bool OnlyReads=>Verb is SlideVerb.Which or SlideVerb.Count or SlideVerb.Titles or SlideVerb.Find or SlideVerb.Read or SlideVerb.NotesRead;
     internal override bool EndsInText=>Verb is SlideVerb.Add or SlideVerb.Title or SlideVerb.Bullet or SlideVerb.NotesSet or SlideVerb.NotesAdd or SlideVerb.Box && (Text!="" || Points.Length>0);
@@ -41,7 +46,7 @@ internal static class SlideRequest
     const string Deck=@"(?:(?:the|this|my|these|all|all the|all my|all of the|all of my|all these|the whole|this whole|the entire) )?(?:powerpoint )?(?:slides|presentation|deck|slide ?show|slide deck)";
     const string Say=@"(?:saying|that says|which says|that reads|with the text|with the words|containing|called|:)";
 
-    static SlideSpot? At(string s)
+    internal static SlideSpot? At(string s)
     {
         s=s.Trim();
         if(Is(s,"^it$"))return new("it");

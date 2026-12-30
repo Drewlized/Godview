@@ -224,6 +224,42 @@ internal sealed class ImpressApp:ISlide
         throw new InvalidOperationException("That text box is no longer there.");
     });
 
+    (object Page,int Wide,int High) Room(string deck,int id){dynamic page=Page(deck,id);return ((object)page,Whole((object?)Get(page,"Width")),Whole((object?)Get(page,"Height")));}
+    string LastKey(string deck,int id){dynamic page=Page(deck,id);return ((int)Whole((object?)page.getCount())-1).ToString();}
+    public string AddTable(string deck,int id,string[][] cells,bool titled)
+    {
+        int rows=cells.Length,cols=cells[0].Length;
+        object made=Calls.Do(()=>{
+            var (on,wide,high)=Room(deck,id);dynamic table=Deck(deck).createInstance("com.sun.star.drawing.TableShape");
+            table.setPosition(Point(wide*8/100,high*24/100));table.setSize(Size(wide*84/100,Math.Min(high*68/100,rows*high*7/100)));
+            ((dynamic)on).add(table);
+            return (object)table;
+        });
+        return Calls.Then("The table is on the slide, but not everything is in it.",()=>{
+            dynamic model=Get((dynamic)made,"Model")!;
+            if(rows>1)model.getRows().insertByIndex(1,rows-1);
+            if(cols>1)model.getColumns().insertByIndex(1,cols-1);
+            for(int r=0;r<rows;r++)for(int c=0;c<cols;c++){
+                dynamic cell=model.getCellByPosition(c,r);cell.setString(cells[r][c]);
+                cell.setPropertyValue("CharHeight",rows<=6?18f:rows<=10?14f:11f);
+                if(titled && r==0)cell.setPropertyValue("CharWeight",150f);
+            }
+            return LastKey(deck,id);
+        });
+    }
+    public string AddPicture(string deck,int id,string path,string alt)
+    {
+        Calls.Do(()=>{
+            var (graphic,across,down)=LibreOffice.Picture(path);var (on,wide,high)=Room(deck,id);
+            double fit=Math.Min(wide*0.84/across,high*0.68/down);int w=(int)(across*fit),h=(int)(down*fit);
+            dynamic picture=Deck(deck).createInstance("com.sun.star.drawing.GraphicObjectShape");
+            picture.setPosition(Point((wide-w)/2,high*24/100+(high*68/100-h)/2));picture.setSize(Size(w,h));
+            picture.setPropertyValue("Graphic",graphic);picture.setPropertyValue("Description",alt);
+            ((dynamic)on).add(picture);
+        });
+        return Calls.Then("The picture is on the slide.",()=>LastKey(deck,id));
+    }
+
     // ---- Looks
     public TextLook Letters(string deck,int id,string piece,int start,int length)=>Calls.Do(()=>{
         object of=Sure(deck,id,piece);string all=Said(of);TextLook? look=null;

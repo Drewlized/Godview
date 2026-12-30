@@ -55,6 +55,10 @@ internal interface ISlide
     /// <summary>Adds an empty text box and returns its key.</summary>
     string AddBox(string deck,int slide);
     void DeleteBox(string deck,int slide,string piece);
+    /// <summary>Adds a table below the title and returns its key, which DeleteBox takes too. Titled means that the first row names the columns.</summary>
+    string AddTable(string deck,int slide,string[][] cells,bool titled)=>throw new InvalidOperationException("I can’t add a table here.");
+    /// <summary>Adds a picture below the title, as large as fits, and returns its key.</summary>
+    string AddPicture(string deck,int slide,string path,string alt)=>throw new InvalidOperationException("I can’t add a picture here.");
     /// <summary>The look of some letters of one text.</summary>
     TextLook Letters(string deck,int slide,string piece,int start,int length);
     /// <summary>Sets only what the look names.</summary>
@@ -86,6 +90,8 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
     static string Count(int n,string what="slide")=>n==1?"1 "+what:$"{n} {what}s";
     static DirectStep Say(string text)=>DirectStep.Say(text);
 
+    public (string Why,bool New)? Missing()=>app.Missing() is {} why?(why,app.Installed && !why.Contains("doesn’t let me in")):null;
+    public nint WindowOf(string name)=>app.Open().FirstOrDefault(d=>d.Name==name)?.Window??0;
     public DirectStep Prepare(OfficeJob asked)
     {
         if(asked is not SlideJob job)return DirectStep.Other;
@@ -108,7 +114,7 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
     }
     DirectStep On(SlideJob job,DeckView d)
     {
-        if(d.Final && job.Verb is SlideVerb.Add or SlideVerb.Title or SlideVerb.Bullet or SlideVerb.NotesSet or SlideVerb.NotesAdd or SlideVerb.Box or SlideVerb.Replace or SlideVerb.Duplicate or SlideVerb.Move or SlideVerb.Hide or SlideVerb.Unhide or SlideVerb.Delete or SlideVerb.Look or SlideVerb.Numbers)
+        if(d.Final && job.Verb is SlideVerb.Add or SlideVerb.Title or SlideVerb.Bullet or SlideVerb.NotesSet or SlideVerb.NotesAdd or SlideVerb.Box or SlideVerb.Replace or SlideVerb.Duplicate or SlideVerb.Move or SlideVerb.Hide or SlideVerb.Unhide or SlideVerb.Delete or SlideVerb.Look or SlideVerb.Numbers or SlideVerb.Place)
             return Say($"{Quote(d.Name)} is marked as final, so I left it alone. Choose Edit Anyway in {app.Program} first.");
         switch(job.Verb){
             case SlideVerb.Add:return Add(job,d);
@@ -129,7 +135,8 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
             case SlideVerb.Look:return job.At==null?Dress(job,d,d.Slides):Where(job.At,d,s=>Dress(job,d,[s]));
             case SlideVerb.Numbers:return Numbers(job,d);
             case SlideVerb.Save:return Save(d);
-            case SlideVerb.Pdf:return Pdf(d);
+            case SlideVerb.Pdf:return Pdf(job,d);
+            case SlideVerb.Place:return Where(job.At!,d,s=>Place(job,d,s));
             default:return Where(job.At??new("this"),d,s=>job.Verb switch{
                 SlideVerb.Title=>Title(job,d,s),SlideVerb.Bullet=>Bullet(job,d,s),SlideVerb.Box=>Box(job,d,s),
                 SlideVerb.NotesRead=>app.Text(d.Key,s.Id,"notes") is {} n && n.Trim()!=""?DirectStep.Answer($"The notes of slide {s.Number} say {Quote(n,600)}."):DirectStep.Answer($"Slide {s.Number} has no speaker notes."),
@@ -308,6 +315,30 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
         catch(InvalidOperationException e){throw new InvalidOperationException($"The text box is on slide {s.Number}, but it is empty. {e.Message}");}
         if(!Same(app.Text(d.Key,s.Id,box),job.Text))throw new InvalidOperationException($"The text box is on slide {s.Number}, but its text isn’t what you said. Please check it.");
         return $"Slide {s.Number} has a new text box with {Quote(job.Text)}. Drag it to where you want it."+Note(d);
+    })};
+
+    /// <summary>Puts a table or a picture on a slide and gives its key.</summary>
+    string Lay(SlideJob job,DeckView d,int id)=>job.Cells is {} cells?app.AddTable(d.Key,id,cells.Cells,cells.Titled):job.Image!.Use(file=>app.AddPicture(d.Key,id,file,job.Image.Alt));
+    static string What(SlideJob job)=>job.Cells?.What??job.Image?.What??"";
+    /// <summary>What came on the slide is really there: every cell, or one more thing.</summary>
+    void Sure(SlideJob job,DeckView d,int id,string key)
+    {
+        if(job.Cells is not {} cells)return;
+        var now=app.Look(d.Key,id).Pieces.Where(p=>p.Key.StartsWith(key+":")).Select(p=>p.Text).ToArray();
+        if(!now.SequenceEqual(cells.Cells.SelectMany(r=>r)))throw new InvalidOperationException("The table is there, but not everything is in it. Please check it.");
+    }
+    DirectStep Place(SlideJob job,DeckView d,SlideInfo s)=>new(){Summary=$"Put {What(job)} on slide {s.Number}?",Button="Add",Run=gate=>One($"put {What(job)} on slide {s.Number}",gate,"slide "+s.Number,keep=>{
+        string? key=null,mark=null;
+        void Keep()=>keep(Change(d,"slide "+s.Number,$"put {What(job)} on slide {s.Number}",now=>{
+            if(Gone(now,s.Id) is {} gone)return gone;
+            if(mark==null || app.Mark(d.Key,s.Id)!=mark)return "that slide was changed since";
+            app.DeleteBox(d.Key,s.Id,key!);
+            return null;
+        }));
+        key=Lay(job,d,s.Id);Keep();
+        mark=app.Mark(d.Key,s.Id);Keep();
+        Sure(job,d,s.Id,key);Look(d,s.Id);
+        return $"{char.ToUpperInvariant(What(job)[0])}{What(job)[1..]} is on slide {s.Number}. Drag it to where you want it."+Note(d);
     })};
 
     static Regex Finder(string x,bool whole)
@@ -502,7 +533,7 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
     {
         if(Layout(job.Kind,app.Layouts(d.Key,near?.Id??0)) is not int layout)return Say($"This presentation has no layout for {job.Kind switch{"blank"=>"a blank slide","titleonly"=>"a slide with only a title","section"=>"a section header","title"=>"a title slide",_=>"a slide with a title and content$"}}}}. Choose one under New Slide in {app.Program}.");
         string kind=job.Kind switch{"blank"=>"a blank slide","section"=>"a section slide","title"=>"a title slide",_=>"a slide"};
-        string with=(job.Text==""?"":" called "+Quote(job.Text))+(job.Points.Length>0?" with "+Count(job.Points.Length,"point"):"");
+        string with=(job.Text==""?"":" called "+Quote(job.Text))+(job.Points.Length>0?" with "+Count(job.Points.Length,"point"):What(job)!=""?" with "+What(job):"");
         string where=near==null?"":at==d.Slides.Length?" at the end":$" before slide {d.Slides[at].Number}";
         return new(){Summary=$"Add {kind}{with}{where}?",Button="Add",Run=gate=>One("add a slide",gate,"new slide",keep=>{
             Again(d);
@@ -514,6 +545,7 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
                 var pieces=job.Text=="" && job.Points.Length==0?[]:app.Look(d.Key,id).Pieces;
                 if(job.Text!="")Fill("title",job.Text);
                 if(job.Points.Length>0)Fill("body",string.Join("\r",job.Points));
+                if(What(job)!="")Sure(job,d,id,Lay(job,d,id));
                 void Fill(string part,string text)
                 {
                     if(pieces.FirstOrDefault(p=>p.Kind==part) is not {} place)throw new InvalidOperationException($"It has no place for {(part=="title"?"a title":"points")}.");
@@ -664,9 +696,11 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
         if(d.ReadOnly || d.Final)return Say($"{Quote(d.Name)} is {(d.Final?"marked as final":"open as read-only")}, so I can’t save over it. Use Save As in {app.Program}.");
         return new(){Summary=$"Save {Quote(d.Name)}?",Button="Save",Run=gate=>One("save "+Quote(d.Name),gate,Quote(d.Name),_=>{app.Save(d.Key);return $"Saved {Quote(d.Name)}.";})};
     }
-    DirectStep Pdf(DeckView d)
+    DirectStep Pdf(SlideJob job,DeckView d)
     {
-        if(d.Path=="")return Say($"{Quote(d.Name)} has never been saved, so I don’t know where the PDF should go. Save it first.");
+        if((job.Folder!="" || job.Text!="" && d.Path!="" && !Web(d.Path)) && d.Slides.Length>0)
+            return Office.PdfTo(job.Folder!=""?job.Folder:d.Path[..d.Path.LastIndexOfAny(['\\','/'])],job.Text!=""?job.Text:d.Name,d.Key,app.Program,app.FileMark,(path,replace)=>app.Pdf(d.Key,path,replace));
+        if(d.Path=="")return Say($"{Quote(d.Name)} has never been saved, so I don’t know where the PDF should go. Save it first, or say where, such as “on my desktop”.");
         if(Web(d.Path))return Say($"{Quote(d.Name)} is saved online, so there is no folder on this PC to put the PDF in. Use Export in {app.Program}.");
         if(d.Slides.Length==0)return Say("This presentation has no slides, so there is nothing to put in a PDF.");
         int slash=d.Path.LastIndexOfAny(['\\','/']),dot=d.Path.LastIndexOf('.');
@@ -675,7 +709,7 @@ internal sealed class SlideJobs(ISlide app,nint front):IOfficeJobs
         return new(){Question=old==null?null:$"{Quote(name)} is already in that folder. Replace it with a new PDF? The old one can’t be brought back.",Summary=$"Save a PDF called {Quote(name)} beside the presentation?",Button=old==null?"Save":"Replace",Run=gate=>One("save a PDF",gate,Quote(name),keep=>{
             if(app.FileMark(path)!=old)throw new InvalidOperationException($"{Quote(name)} changed after I looked, so I left it alone.");
             app.Pdf(d.Key,path,old!=null);
-            keep(Office.Change(d.Key,path,new((old==null?"made ":"replaced ")+Quote(name),Why:old==null?"delete the PDF yourself if you don’t want it":"the old PDF is gone")));
+            keep(Office.Written(d.Key,path,old!=null));
             if(app.FileMark(path) is null)throw new InvalidOperationException($"{app.Program} finished, but the PDF isn’t there.");
             return $"Saved {Quote(name)} beside the presentation.";
         })};

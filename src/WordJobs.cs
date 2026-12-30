@@ -52,6 +52,10 @@ internal interface IWord
     /// <summary>Gives new paragraphs a style without the formatting of their neighbour, and makes them a list: "", "bullets" or "numbers".</summary>
     void Fresh(WordView view,int start,int end,int style,string list);
     void Table(WordView view,int at,int rows,int cols);
+    /// <summary>Fills the new table that begins at this place. Titled means that its first row names the columns.</summary>
+    void Fill(WordView view,int at,string[][] cells,bool titled)=>throw new InvalidOperationException("I can’t fill a table here.");
+    /// <summary>Puts a picture in the line at this place, no wider than the page.</summary>
+    void Picture(WordView view,int at,string path,string alt)=>throw new InvalidOperationException("I can’t put a picture in here.");
     void Break(WordView view,int at);
     void Remove(WordView view,int start,int end);
     /// <summary>The first paragraph with Word's Title style.</summary>
@@ -97,6 +101,8 @@ internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
     static string Quote(string s,int most=60)=>ExcelJobs.Quote(s.Replace(WordText.Blank,' '),most);
     static string Count(int n,string one,string? many=null)=>n==1?"1 "+one:n.ToString("N0",System.Globalization.CultureInfo.InvariantCulture)+" "+(many??one+"s");
 
+    public (string Why,bool New)? Missing()=>app.Missing() is {} why?(why,!why.Contains("installed")):null;
+    public nint WindowOf(string name)=>app.Open().FirstOrDefault(v=>v.Name==name)?.Window??0;
     public DirectStep Prepare(OfficeJob any)
     {
         if(any is not WordJob job)return DirectStep.Other;
@@ -127,10 +133,10 @@ internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
         if(job.Verb is not (WordVerb.Find or WordVerb.Go or WordVerb.GoPage or WordVerb.Size or WordVerb.Headings or WordVerb.Notes or WordVerb.Changes or WordVerb.Save or WordVerb.Pdf) && Locked(view) is {} why)return DirectStep.Say(why);
         return job.Verb switch{
             WordVerb.Replace=>Replace(job,view),WordVerb.Find=>Find(job,view),WordVerb.Style=>Style(job,view),WordVerb.Go=>Go(job,view),WordVerb.GoPage=>GoPage(job,view),
-            WordVerb.Paragraph or WordVerb.Heading or WordVerb.Bullets or WordVerb.Numbers or WordVerb.Table or WordVerb.Break=>Insert(job,view),
+            WordVerb.Paragraph or WordVerb.Heading or WordVerb.Bullets or WordVerb.Numbers or WordVerb.Table or WordVerb.Picture or WordVerb.Break=>Insert(job,view),
             WordVerb.Size=>Size(view),WordVerb.Headings=>Headings(view),WordVerb.Notes=>Notes(view),WordVerb.AddNote=>AddNote(job,view),WordVerb.DropNotes=>DropNotes(job,view),WordVerb.Resolve=>Resolve(job,view),
             WordVerb.Track=>Track(job,view),WordVerb.Changes=>Changes(view),WordVerb.Accept or WordVerb.Reject=>Settle(job,view),
-            WordVerb.Save=>Save(view),WordVerb.Pdf=>Pdf(view),WordVerb.DropSection or WordVerb.DropParagraph=>Drop(job,view),WordVerb.Look=>Look(job,view),WordVerb.PageNumbers=>PageNumbers(job,view),_=>DirectStep.Other};
+            WordVerb.Save=>Save(view),WordVerb.Pdf=>Pdf(job,view),WordVerb.DropSection or WordVerb.DropParagraph=>Drop(job,view),WordVerb.Look=>Look(job,view),WordVerb.PageNumbers=>PageNumbers(job,view),_=>DirectStep.Other};
     }
     string? Locked(WordView view)=>view.Limited?$"{Quote(view.Name)} is protected with editing restrictions, so I left it alone.":view.Final?$"{Quote(view.Name)} is marked as final. Choose Edit Anyway in {app.Program} first.":
         view.ReadOnly?$"{Quote(view.Name)} is open as read-only, so I left it alone. Save a copy first, then ask again.":null;
@@ -514,10 +520,10 @@ internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
         },true));
     DirectStep Lay(WordJob job,WordView view,WordText seen,Gap gap)
     {
-        bool table=job.Verb==WordVerb.Table;
+        bool table=job.Verb==WordVerb.Table,picture=job.Verb==WordVerb.Picture;
         int level=job.Level>0?job.Level:Math.Min(gap.Level+1,9);
-        string[] lines=table?[""]:job.Items.Length>0?job.Items:[job.Text];
-        string what=job.Verb switch{WordVerb.Heading=>$"the heading {Quote(job.Text)}",WordVerb.Table=>$"a table of {Count(job.Rows,"row")} and {Count(job.Cols,"column")}",WordVerb.Bullets=>$"a bullet list of {Count(lines.Length,"item")}",WordVerb.Numbers=>$"a numbered list of {Count(lines.Length,"item")}",_=>$"the paragraph {Quote(job.Text)}"};
+        string[] lines=table || picture?[""]:job.Items.Length>0?job.Items:[job.Text];
+        string what=job.Cells?.What??job.Image?.What??job.Verb switch{WordVerb.Heading=>$"the heading {Quote(job.Text)}",WordVerb.Table=>$"a table of {Count(job.Rows,"row")} and {Count(job.Cols,"column")}",WordVerb.Bullets=>$"a bullet list of {Count(lines.Length,"item")}",WordVerb.Numbers=>$"a numbered list of {Count(lines.Length,"item")}",_=>$"the paragraph {Quote(job.Text)}"};
         int style=job.Verb==WordVerb.Heading?-1-level:-1;string list=job.Verb switch{WordVerb.Bullets=>"bullets",WordVerb.Numbers=>"numbers",_=>""};
         // An empty last paragraph is used as it is.
         int above=0;bool empty=false;Above? keep=null;
@@ -538,13 +544,21 @@ internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
                 if(table){
                     After($"I made room for the table, but {app.Program} didn’t add it.",()=>app.Table(now,first,job.Rows,job.Cols));
                     string cells=new('\a',job.Rows*(job.Cols+1));
+                    if(job.Cells is {} with){
+                        After($"I put an empty table in, but {app.Program} didn’t take what goes in it.",()=>app.Fill(now,first,with.Cells,with.Titled));
+                        cells=string.Concat(with.Cells.Select(r=>string.Concat(r.Select(c=>c+"\a"))+"\a"));
+                    }
                     added=gap.Tail?added+cells:cells+added;
                 }
-                return After($"I put {what} in, but couldn’t check it.",()=>app.Look(now).Text);
+                if(picture)After($"I made room for {what}, but {app.Program} didn’t take the picture.",()=>job.Image!.Use(file=>{app.Picture(now,first,file,job.Image.Alt);return 0;}));
+                string seenNow=After($"I put {what} in, but couldn’t check it.",()=>app.Look(now).Text);
+                // The programs have a sign of their own for a picture in the line.
+                if(picture && first<seenNow.Length)added=added.Insert(first-gap.At,seenNow[first].ToString());
+                return seenNow;
             });
             if(!Alike(text,seen.Text.Insert(gap.At,added),now.Tracking))throw new ChangedAnyway($"I put {what} in, but the document isn’t quite what I expected. Please check it.");
             string did="added "+what;
-            return ($"{char.ToUpperInvariant(what[0])}{what[1..]} is {gap.Said}."+(now.Tracking?Tracked:""),Office.Change(now.Key,gap.Said,Undo(did,now,text,(gap.At,gap.At+added.Length),keep)));
+            return ($"{char.ToUpperInvariant(what[0])}{what[1..]} is {(job.Cells!=null || picture?"in "+Quote(now.Name)+" ":"")}{gap.Said}."+(now.Tracking?Tracked:""),Office.Change(now.Key,gap.Said,Undo(did,now,text,(gap.At,gap.At+added.Length),keep)));
         })};
     }
 
@@ -702,11 +716,13 @@ internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
         if(view.ReadOnly)return DirectStep.Say($"{Quote(view.Name)} is open as read-only, so it can’t be saved under its own name.");
         return new(){Summary=$"Save {Quote(view.Name)}?",Button="Save",Run=gate=>Office.Simple("save "+Quote(view.Name),gate,Quote(view.Name),()=>{app.Save(Again(view,false));return ($"Saved {Quote(view.Name)}.",null);})};
     }
-    DirectStep Pdf(WordView view)
+    DirectStep Pdf(WordJob job,WordView view)
     {
-        if(view.Path=="")return DirectStep.Say($"{Quote(view.Name)} has never been saved, so it has no folder yet. Save it first, then ask again.");
+        if(job.Folder!="")return Office.PdfTo(job.Folder,job.Text!=""?job.Text:view.Name,view.Key,app.Program,app.Stamp,(path,_)=>app.Pdf(Again(view,false),path));
+        if(view.Path=="")return DirectStep.Say($"{Quote(view.Name)} has never been saved, so it has no folder yet. Save it first, or say where the PDF should go, such as “on my desktop”.");
         if(view.Path.Contains("://"))return DirectStep.Say($"This document is stored online, so I can’t put a PDF beside it. Use Export in {app.Program}’s File menu and choose a folder.");
         int dot=view.Path.LastIndexOf('.'),cut=view.Path.LastIndexOfAny(['\\','/']);
+        if(job.Text!="")return Office.PdfTo(view.Path[..cut],job.Text,view.Key,app.Program,app.Stamp,(path,_)=>app.Pdf(Again(view,false),path));
         string path=(dot>cut?view.Path[..dot]:view.Path)+".pdf",name=path[(cut+1)..];
         string? there=app.Stamp(path);
         return new(){Question=there==null?null:$"There is already a file called {Quote(name)} beside the document. Replace it with a new PDF? The old one can’t be brought back.",Summary=$"Save a PDF called {Quote(name)} beside the document?",Button=there==null?"Save":"Replace",
@@ -716,7 +732,7 @@ internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
                 app.Pdf(now,path);
                 string? made=After("I couldn’t check the PDF.",()=>app.Stamp(path));
                 if(made==null || made==there)throw new InvalidOperationException($"{app.Program} didn’t write the PDF. If the old one is open in another program, close it first.");
-                return ($"Saved {Quote(name)} beside the document.",Office.Change(now.Key,path,new("saved the PDF "+Quote(name),Why:there==null?"delete it yourself if you don’t want it":"the old file was replaced")));
+                return ($"Saved {Quote(name)} beside the document.",Office.Written(now.Key,path,there!=null));
             })};
     }
 

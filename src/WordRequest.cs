@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
 
-internal enum WordVerb{Replace,Find,Style,Go,GoPage,Paragraph,Heading,Bullets,Numbers,Table,Break,Size,Headings,Notes,AddNote,DropNotes,Resolve,Track,Changes,Accept,Reject,Save,Pdf,New,DropSection,DropParagraph,Look,PageNumbers}
+internal enum WordVerb{Replace,Find,Style,Go,GoPage,Paragraph,Heading,Bullets,Numbers,Table,Break,Size,Headings,Notes,AddNote,DropNotes,Resolve,Track,Changes,Accept,Reject,Save,Pdf,New,DropSection,DropParagraph,Look,PageNumbers,Picture}
 /// <summary>
 /// Which text is meant. Kind is text (these exact words), starts (the paragraph that begins so), heading (its title),
 /// line (a whole paragraph), title, headings, all, or number.
@@ -35,6 +35,11 @@ internal sealed record WordJob(WordVerb Verb):OfficeJob
     internal bool Open{get;init;}
     /// <summary>Text that could hide a later time, such as "dog tomorrow".</summary>
     internal string Named{get;init;}="";
+    /// <summary>What a new table holds, or the picture to put in.</summary>
+    internal Sheetful? Cells{get;init;}
+    internal Drawing? Image{get;init;}
+    /// <summary>The folder for a PDF. Empty is beside the document. Text is then its name, when one was said.</summary>
+    internal string Folder{get;init;}="";
 }
 
 /// <summary>
@@ -249,6 +254,7 @@ internal static class WordRequest
     }
 
     const string Where=@"(?:(?:at|to) (?:the )?(?:very )?(?<w>start|beginning|top|end|bottom)(?: of "+Doc+@")?(?! of\b)|(?:at|to) the (?:end|bottom) of the (?:section (?:called |named |about )?(?<sec>"+Quoted+@"|.{1,80}?)|(?<sec>"+Quoted+@"|.{1,80}?) section)|(?:right |directly |just )?(?:under|below|beneath|underneath) (?:the )?(?:heading |section )?(?:called |named )?(?<u>"+Quoted+@"|.{1,80}?)(?: heading| section)?)";
+    internal static WordPlace? PlaceIn(string s)=>M(s,"^"+Where+"$") is {Success:true} m?Place(m):null;
     static WordPlace? Place(Match m)
     {
         if(m.Groups["w"].Success)return new(Ends(m.Groups["w"].Value));

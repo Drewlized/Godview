@@ -258,6 +258,37 @@ internal sealed class SlideApp:ISlide
         throw new InvalidOperationException("That text box is no longer there.");
     });
 
+    public string AddTable(string deck,int id,string[][] cells,bool titled)
+    {
+        int rows=cells.Length,cols=cells[0].Length;
+        object made=Do(()=>{
+            float wide=(float)Deck(deck).PageSetup.SlideWidth,high=(float)Deck(deck).PageSetup.SlideHeight;
+            return (object)Slide(deck,id).Shapes.AddTable(rows,cols,wide*0.08f,high*0.24f,wide*0.84f,Math.Min(high*0.68f,rows*high*0.07f));
+        });
+        return Com.Then("The table is on the slide, but not everything is in it.",()=>{
+            dynamic/*Shape*/ shape=(dynamic/*Shape*/)made;dynamic/*Table*/ table=shape.Table;
+            table.FirstRow=titled;
+            for(int r=0;r<rows;r++)for(int c=0;c<cols;c++){
+                dynamic/*TextRange*/ text=table.Cell(r+1,c+1).Shape.TextFrame.TextRange;
+                text.Text=cells[r][c];text.Font.Size=rows<=6?18f:rows<=10?14f:11f;
+            }
+            return ((int)shape.Id).ToString();
+        });
+    }
+    public string AddPicture(string deck,int id,string path,string alt)
+    {
+        object made=Do(()=>(object)Slide(deck,id).Shapes.AddPicture(path,(dynamic/*MsoTriState*/)No,(dynamic/*MsoTriState*/)Yes,0f,0f,-1f,-1f));
+        return Com.Then("The picture is on the slide, but it may be in the wrong place.",()=>{
+            dynamic/*Shape*/ shape=(dynamic/*Shape*/)made;
+            float wide=(float)Deck(deck).PageSetup.SlideWidth,high=(float)Deck(deck).PageSetup.SlideHeight,fit=Math.Min(wide*0.84f/(float)shape.Width,high*0.68f/(float)shape.Height);
+            shape.LockAspectRatio=(dynamic/*MsoTriState*/)Yes;
+            shape.Width=(float)shape.Width*fit;
+            shape.Left=(wide-(float)shape.Width)/2;shape.Top=high*0.24f+(high*0.68f-(float)shape.Height)/2;
+            shape.AlternativeText=alt;
+            return ((int)shape.Id).ToString();
+        });
+    }
+
     // ---- Looks
     // Yes and no are -1 and 0, and -2 is mixed. PowerPoint counts blue first. A theme color is kept as -(1000+its number).
     static bool? Sort(int v)=>v==-2?null:v!=0;

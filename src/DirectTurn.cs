@@ -41,7 +41,7 @@ internal static class DirectTurns
 public partial class Popup
 {
     /// <summary>A question about files or cells. It waits in WindowsOpen like every other question.</summary>
-    sealed record DirectAsk(DirectStep Step,DirectRequest Request,int At,ExplorerJobs? Files,ExcelJobs? Sheets,IOfficeJobs? Office,string Before)
+    sealed record DirectAsk(DirectStep Step,DirectRequest Request,int At,ExplorerJobs? Files,ExcelJobs? Sheets,IOfficeJobs? Office,string Before,UndoJob? Undo=null)
     {
         internal bool YesNo=>Step.Choices==null && Step.Named==null;
         internal string Button=>Step.Button;
@@ -91,7 +91,7 @@ public partial class Popup
         windowsPrivate=true;
         nint front=target;
         ExplorerJobs? files=request.Files.Length>0?new(explorer,front):null;ExcelJobs? cells=request.Sheets.Length>0?new(sheets,front):null;
-        IOfficeJobs? program=request.Office.Length>0?office(request.Office[0].App,front):null;
+        IOfficeJobs? program=request.Office.Length==0?null:request.Office[0] is AcrossJob?new AcrossJobs(explorer,sheets,office,DirectFront(target),front):office(request.Office[0].App,front);
         var job=new DirectAsk(DirectStep.Other,request,0,files,cells,program,"");
         if(request.Doubt is {} name)return DirectQuestion(job with{Step=new(){Question=$"Is {ExcelJobs.Quote(name)} the whole name? I would do it now, not later.",
             Yes=()=>files!=null?files.Prepare(request.Files[0]):cells!=null?cells.Prepare(request.Sheets[0]):program!.Prepare(request.Office[0])}});
@@ -99,8 +99,10 @@ public partial class Popup
     }
     /// <summary>The request ends in the person's own text, such as a message.</summary>
     static bool EndsInText(string cmd,IntPtr target)=>DirectRequest.Read(cmd,DirectFront(target),DateTime.Now)?.Office.Any(o=>o.EndsInText)==true;
+    /// <summary>One request through several programs. It stays whole, because its later parts mean what the earlier ones made.</summary>
+    static bool AcrossTakes(string q,IntPtr target)=>DrewOrbit.Office.On && AcrossRequest.Read(Actions.CommandText(q),DirectFront(target),DateTime.Now)!=null;
     /// <summary>Word or PowerPoint is in front and does this itself, so the text on the screen isn't read for it.</summary>
-    static bool OfficeTakes(string q,IntPtr target)=>DirectFront(target) is FrontApp.Word or FrontApp.PowerPoint && DirectRequest.Read(Actions.CommandText(q),DirectFront(target),DateTime.Now) is {Office.Length:>0};
+    static bool OfficeTakes(string q,IntPtr target)=>AcrossTakes(q,target) || DirectFront(target) is FrontApp.Word or FrontApp.PowerPoint && DirectRequest.Read(Actions.CommandText(q),DirectFront(target),DateTime.Now) is {Office.Length:>0};
     static FrontApp DirectFront(IntPtr target)=>Desktop.Browser(target)?FrontApp.Browser:Desktop.AppOf(target) switch{
         "explorer" when Desktop.FolderWindow(target)=>FrontApp.Explorer,"excel"=>FrontApp.Excel,"winword"=>FrontApp.Word,"powerpnt"=>FrontApp.PowerPoint,
         "soffice.bin" or "soffice"=>Desktop.Name(target) is var title && LibreOffice.Writer(title)?FrontApp.Word:LibreOffice.Impress(title)?FrontApp.PowerPoint:FrontApp.Other,_=>FrontApp.Other};
@@ -135,7 +137,7 @@ public partial class Popup
     }
     string DirectQuestion(DirectAsk ask)
     {
-        Ask(new(null,0,null,false,Direct:ask),60);
+        Ask(new(null,0,null,false,Direct:ask with{Undo=ask.Undo??UndoLog.Current}),60);
         return ask.Before+ask.Step.Question;
     }
     /// <summary>Looks first, asks when it has to, and carries on with the later steps only when a step is complete.</summary>
@@ -143,6 +145,8 @@ public partial class Popup
     {
         // Everything from here can come from a file or a cell, so it stays out of the next model request.
         windowsPrivate=true;
+        // An answer goes on with the job that asked, so "undo that" takes back what came before the question too.
+        UndoLog.Resume(job.Undo);
         string said=job.Before;
         for(int i=job.At;i<job.Request.Count;i++){
             State(2,"Looking");
