@@ -12,7 +12,7 @@ python -m pip install -q onnx==1.24.0 protobuf==7.37.1
 python "$repo/tools/join-hush.py" $hush "$repo/src/hush-voice.onnx"
 if($LASTEXITCODE){throw 'Joining the model failed.'}
 "The joined model: $((Get-FileHash "$repo/src/hush-voice.onnx").Hash)"
-foreach($test in 'final-words','main-voice','voice-onset','speech-turns','close-name'){
+foreach($test in 'final-words','main-voice','room-stop','voice-onset','speech-turns','close-name'){
     $out=dotnet run --project "$repo/tests/$test" 2>&1
     if($LASTEXITCODE){$failed+=$test;$out|Select-Object -Last 15}
     if($test -eq 'main-voice'){$out|Select-String 'block of'}
