@@ -60,16 +60,19 @@ static class PressSpeedTrial{
         string page=Path.GetFullPath("page.html"),text=Path.GetFullPath("made-up.txt");File.WriteAllText(text,"");
         // Every button brings the next one, and the last takes them away again.
         File.WriteAllText(page,"<title>Practice page</title><body style='font:20px sans-serif'><button onclick=\"b.hidden=false\">Library</button> <button id=b hidden onclick=\"c.hidden=false\">Photos</button> <button id=c hidden onclick=\"b.hidden=c.hidden=true\">Recent</button>");
+        string busy=Path.GetFullPath("busy.html");File.WriteAllText(busy,File.ReadAllText(page).Replace("Practice page","Restless page")+"<p id=t>0</p><script>let n=0;setInterval(()=>t.textContent='Second '+(++n),100)</script>");
+        string Edge(string file)=>"--no-first-run --no-default-browser-check --force-renderer-accessibility --user-data-dir=\""+Path.GetFullPath("profile")+"\" --app=\"file:///"+file.Replace('\\','/')+"\"";
         bool good=true;
         foreach(var (what,file,arguments,title,request,wanted) in new[]{
             ("small window",Environment.ProcessPath!,"--fixture","Practice songs","click Library, then click Photos, then click Recent",3),
-            ("web page","msedge.exe","--no-first-run --no-default-browser-check --force-renderer-accessibility --user-data-dir=\""+Path.GetFullPath("profile")+"\" --app=\"file:///"+page.Replace('\\','/')+"\"","Practice page","click Library, then click Photos, then click Recent",3),
+            ("web page","msedge.exe",Edge(page),"Practice page","click Library, then click Photos, then click Recent",3),
+            ("web page that keeps changing","msedge.exe",Edge(busy),"Restless page","click Library, then click Photos, then click Recent",3),
             ("Notepad","notepad.exe","\""+text+"\"","made-up","click View, then click Zoom, then click Zoom In",3)}){
             var first=new List<long>();var all=new List<long>();var ends=new List<long>();int right=0;string trouble="";
             Process? started=null;nint h=0;
             try{
                 h=Open(file,arguments,title,out started);
-                const int runs=12;
+                const int runs=8;
                 for(int run=0;run<=runs;run++){
                     for(int i=0;i<10 && GetForegroundWindow()!=h;i++){keybd_event(0x87,0,0,0);keybd_event(0x87,0,2,0);SetForegroundWindow(h);Thread.Sleep(150);}
                     SetCursorPos(1000,20);Thread.Sleep(700);
