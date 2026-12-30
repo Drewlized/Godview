@@ -1,6 +1,6 @@
 [
   {"update":"5","things":[
-   {"say":"Next orb","does":"Changes the moving circle. There are five new ones.","scene":"answer","shows":"Orb: Jellyfish.","best":true},
+   {"say":"Use the jellyfish orb","does":"Changes the moving circle. There are five new ones.","scene":"answer","shows":"Orb: Jellyfish.","best":true},
    {"say":"Play the opening","does":"Shows the picture that starts Godview. There are nine.","scene":"answer","shows":"Playing the threads.","best":true},
    {"say":"Next menu style","does":"Changes how the window opens and closes.","scene":"answer","shows":"Menu style: Liquid.","best":true},
    {"say":"Click Export and then Save","does":"Shows where it goes and what it presses.","scene":"click","shows":"Export"},

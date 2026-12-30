@@ -121,7 +121,11 @@ internal static class OpeningRequest
         string q=Regex.Replace(words.Replace('’','\'').Trim().TrimEnd('.','?','!',' '),@"[,\s]+"," ");
         q=polite.Replace(q,"").Trim();
         if(!Regex.IsMatch(q,@"\b(?:openings?|intros?|menus?|start(?:ing|up)? (?:animation|film))\b",Plainly))return null;
-        return Sounds(q) ?? Lists(q) ?? One(q,Menu,false) ?? One(q,Start,true);
+        // "Skip the intro" is said to a film, and "change the opening to a question" to a letter. Those need a word that means Godview's own.
+        bool own=Regex.IsMatch(words,@"\b(?:god ?view|your|animation|from now on|any ?more|start(?:ing|up))\b",Plainly);
+        if(!own && Is(q,@"(?:skip|stop|play|replay|start|run|watch|show(?: me)?|mute|silence|remove|disable|turn off|don't (?:play|show)|no|without(?: an?)?) (?:the |my |an? )?intro(?: again| once more)?|(?:skip|stop|start|mute|silence|remove) (?:the |my )?opening|(?:stop|turn off|mute|no) (?:the )?(?:music|sounds?|audio) (?:in|of|on|for) the intro"))return null;
+        var ask=Sounds(q) ?? Lists(q) ?? One(q,Menu,false) ?? One(q,Start,true);
+        return !own && ask is {Kind:Kind.UnknownStart} && !Is(q,@"\w+ (?:the |my )?opening")?null:ask;
     }
     static bool Is(string q,string pattern)=>Regex.IsMatch(q,"^(?:"+pattern+")$",Plainly);
     static Ask? Sounds(string q){
