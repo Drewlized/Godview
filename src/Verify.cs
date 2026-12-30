@@ -512,6 +512,12 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             Assert(activity.Same(activity with{Cursor=new(23,41)}) && !activity.Same(activity with{At=303,Cursor=new(23,41)}) && !activity.Same(activity with{At=304,Cursor=new(25,41)}),"Small pointer jitter tolerated without accepting continued drift");
             Assert(activity.Same(activity) && !activity.Same(activity with{At=301}) && !activity.Same(activity with{Window=9}) && !activity.Same(activity with{Cursor=new(120,45)}),"Typing, focus and pointer takeover invalidate pending actions");
             Assert(VisualMemory.AskAboutPoint("What does this do?") && VisualMemory.AskAboutPoint("Which button am I pointing to?") && !VisualMemory.AskAboutPoint("Click this button"),"Visual question stays separate from click intent");
+            Assert(Desktop.RequiresQueuePoint("Could you click on that button?") &&
+                Desktop.RequiresQueuePoint("copy the label under my cursor") &&
+                Desktop.RequiresQueuePoint("play this video") &&
+                !Desktop.RequiresQueuePoint("open calculator") &&
+                !Desktop.RequiresQueuePoint("type click that") &&
+                !Desktop.RequiresQueuePoint("play it"),"Only explicit queued pointer actions require the original pointer");
             Assert(Desktop.AtPointer("Open here") && Desktop.AtPointer("Could you click on that button?") && !Desktop.AtPointer("Don't click here"),"Direct pointer phrases");
             Assert(Desktop.OrdinaryClick("Button","Watch trailer","open this",true) && !Desktop.OrdinaryClick("Button","Delete","click here",true) && !Desktop.OrdinaryClick("Button","Subscribe","click here",true),"Explicit harmless pointer targets and protected actions");
             Assert(NumberRequest("show numbers") && ChoiceIndex("select number twelve")==11 && ChoiceIndex("24")==23 && ChoiceIndex("25")==null && ChoiceIndex("I have 3")==null,"Numbered voice selection");

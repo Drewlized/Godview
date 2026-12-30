@@ -104,6 +104,15 @@ public partial class Popup{
     void ContinueSpeech(){
         if(StrongHold && session==null){AbortUnresolved(possibleStop!,"task ended");return;}
         if(!Live || standby || session!=null || ExpireQueuedSpeech(Now) || !pendingTurns.TryDequeue(out var next))return;
+        // Do not let Run acquire a new pointer for an old spoken reference.
+        if(Desktop.RequiresQueuePoint(next.words) && next.point?.Matches(Desktop.PointNow())!=true){
+            ClearQueuedSpeech();
+            lastLive="";
+            issuedAt=0;
+            Flow(next.id,"queued pointer unavailable or changed");
+            Caption("The pointer or window changed. Please point again and repeat the request.");
+            return;
+        }
         Run(next.words,fromMic:true,point:next.point,turn:next.id);
     }
 }

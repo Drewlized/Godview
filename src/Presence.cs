@@ -81,6 +81,13 @@ public static partial class Desktop
                 throw Error("The window or pointer changed. I stopped before clicking.");
         }
     }
+    internal static bool RequiresQueuePoint(string words){
+        string cmd=Actions.CommandText(words).TrimEnd('.','?','!').ToLowerInvariant();
+        if(AtPointer(cmd) || PageIntent(words)?.Point==true || CopyText.ScreenSource(cmd)=="point")return true;
+        // Keep generic playback continuations such as "play it" context based.
+        return Regex.IsMatch(cmd,@"\b(?:this|that|pointing|cursor|here|there)\b") &&
+            VideoGoal.Read(words,true)?.Mode=="pointed";
+    }
     internal static Pointing? PointNow()
     {
         if(!GetCursorPos(out var p))return null;
