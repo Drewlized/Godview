@@ -109,6 +109,24 @@ public partial class Popup{
             await Until(()=>session==null);StopSession();WavMic.Play([]);await Task.Delay(500);
         }
     }
+    // An action for later waits while somebody uses the PC, runs once when the PC is free, and not again.
+    async Task Delayed(){
+        Follow.IsChecked=true;await StartRecognizer();
+        bool busy=true;using var hands=new System.Threading.Timer(_=>{if(busy)Feature.Input=unchecked((uint)Environment.TickCount);},null,0,50);
+        lock(Feature.Effects)Feature.Effects.Clear();
+        long asked=Now;WavMic.Play(Recording(0));Run(null);
+        bool kept=await Until(()=>waiting.Any,9000);
+        Expect(kept && Acts()=="","an action for later is kept and not run at once",$"[{Acts()}] heard «{Question.Text}» answer «{Answer.Text}»");
+        await Until(()=>session==null);StopSession();WavMic.Play([]);
+        if(!kept)return;
+        await Task.Delay((int)Math.Max(0,asked+80000-Now));
+        Expect(Acts()=="" && waiting.Any,"it waits while the mouse or keyboard is in use",$"[{Acts()}] {(Now-asked)/1000} s after the request");
+        long free=Now;busy=false;
+        bool ran=await Until(()=>Acts()!="",12000);
+        Expect(ran && Acts()=="open:Notepad","it runs when the PC is free",$"[{Acts()}] {Now-free} ms after the last input");
+        await Task.Delay(8000);
+        Expect(Acts()=="open:Notepad" && !waiting.Any,"it runs once",$"[{Acts()}]");
+    }
     bool SelectsEveryday(){brain.SetProfile("Balanced","8B");return brain.SelectSize("compare these in detail",false,true,true)=="4B";}
     async Task SpokenPhase(){
         var set=File.ReadAllText("../../settings.txt").Split(' ').Select(x=>float.Parse(x,CultureInfo.InvariantCulture)).ToArray();
@@ -119,6 +137,7 @@ public partial class Popup{
         SetMini(true);FakeWindow.Start();
         if(from==0 && lines[0].StartsWith("Open Notepad."))await StartCases();
         if(lines[0].StartsWith("Leads.")){await Leads();FakeWindow.Stop();return;}
+        if(lines[0].StartsWith("In one minute")){await Delayed();FakeWindow.Stop();return;}
         long start=Now;BeginLive();
         bool ready=await Until(()=>recognizer is {IsCompletedSuccessfully:true} r && r.Result.Health!=null,40000);
         Note($"listening after {Now-start} ms ready={ready}");
