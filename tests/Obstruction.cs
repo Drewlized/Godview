@@ -42,6 +42,8 @@ internal static partial class Obstruction {
             WithTarget("--wpf-partial","wpf-partial",CheckWpfPartial);
             File.Delete("partial");
             WithTarget("--partial","partial",CheckUnpictured);
+            File.Delete("partial");
+            WithTarget("--partial","partial",CheckModal);
             Log("PASS obstruction");
         }catch(Exception e){Log("FAIL "+e);Environment.ExitCode=1;}
     }

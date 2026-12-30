@@ -58,6 +58,30 @@ internal static partial class Obstruction {
             Received("Forecast,Forecast","foreign cover adds no click");
         });
     }
+    // A modal dialog disables its owner but can sit beside the control. The
+    // control keeps its own enabled flag, bounds and exposed point.
+    static void CheckModal(nint h){
+        File.Delete("clicks");
+        Desktop.Inspect(h);
+        string id=Desktop.DirectClick(h,"click Forecast",out var why);
+        Check(id!="","control before a modal dialog: "+why);
+        Command("modal");
+        foreach(bool pointer in new[]{true,false}){
+            string stopped="";
+            try{Desktop.Execute(h,"click",id,0,0,default,pointer);}
+            catch(InvalidOperationException e){stopped=e.Message;}
+            Received("","late modal dialog adds no click, pointer="+pointer);
+            Check(stopped!="","late modal dialog refused, pointer="+pointer+": "+stopped);
+        }
+        string after="";
+        try{Desktop.Inspect(h);after=Desktop.DirectClick(h,"click Forecast",out why);}
+        catch(InvalidOperationException e){why=e.Message;}
+        Check(after=="","fresh request behind a modal dialog refused: "+why);
+        Command("modal-close");
+        Desktop.Inspect(h);
+        Desktop.Execute(h,"click",Desktop.DirectClick(h,"click Forecast",out _),0,0,default,true);
+        Received("Forecast","control works again after the dialog closes");
+    }
     static void CheckWpfPartial(nint h){
         File.Delete("clicks");
         Desktop.Inspect(h);
@@ -130,8 +154,15 @@ internal static partial class Obstruction {
         form.Controls.AddRange([button,badge]);
         badge.BringToFront();
         form.Shown+=(_,_)=>Ready("partial",form.Handle);
+        Forms.Form? modal=null;
         using var events=new Forms.Timer{Interval=25};
         events.Tick+=(_,_)=>{
+            if(modal==null && Commanded("modal")){
+                modal=new Forms.Form{Text="Save changes",Bounds=new(420,260,220,140),StartPosition=Forms.FormStartPosition.Manual,ShowInTaskbar=false};
+                modal.Shown+=(_,_)=>File.WriteAllText("did-modal","");
+                form.BeginInvoke(()=>{modal.ShowDialog(form);File.WriteAllText("did-modal-close","");});
+            }
+            if(modal!=null && Commanded("modal-close"))modal.Close();
             void On(string name,bool visible){if(Commanded(name)){badge.Visible=visible;form.Refresh();File.WriteAllText("did-"+name,"");}}
             On("badge",true);
             On("clear",false);

@@ -295,7 +295,8 @@ internal static partial class Chrome
                         () => IsIconic(window) && GetForegroundWindow() != window, 3000), "Fixture did not lose focus");
                     minimized = true;
                 });
-            } catch (InvalidOperationException e) when (minimized &&
+            // The harness loads the app by reflection, so it names the takeover type.
+            } catch (Exception e) when (minimized && e.GetType().Name is "InputTakeoverException" or nameof(InvalidOperationException) &&
                 (e.Message.Contains("active window changed") || e.Message.Contains("tab changed"))) {
                 refused = true;
             }
