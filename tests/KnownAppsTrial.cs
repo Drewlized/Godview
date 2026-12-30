@@ -165,7 +165,7 @@ internal static class KnownAppsTrial{
                     """);
                 await Run("a button that deletes",h,(desk,notes,t)=>new FastLoop(desk,null,Desktop.LastingEffect,TimeProvider.System).Carry(
                     KnownSteps.Read("""[{"do":"press","name":["Delete playlist"],"role":"Button","then":{"see":["Deleted"]},"wait":3000}]"""),false,notes,t),
-                    (r,did)=>(!r.Finished && did.Count==0,"left alone, "+r.Why+","));
+                    (r,did)=>(r.Why is FastWhy.Person or FastWhy.Approval && did.Count==0,"found and left alone, "+r.Why+","));
                 using var stop=new CancellationTokenSource(700);
                 await Run("“stop” while a page is slow",h,async (desk,notes,t)=>{
                     try{await new FastLoop(desk,null,Desktop.LastingEffect,TimeProvider.System).Carry(KnownSteps.Read("""[{"do":"wait","then":{"see":["Never there"]},"wait":20000}]"""),true,notes,stop.Token);return false;}
