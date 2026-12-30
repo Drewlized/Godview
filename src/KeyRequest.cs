@@ -35,6 +35,8 @@ internal sealed record KeyRequest(string Name,int Key,bool Ctrl=false,bool Shift
             _ when Regex.IsMatch(q,"^cut (?:it|that|this|the selection|(?:the|this|that) (?:selected )?text)$")=>new("Ctrl+X",'X',true),
             _ when Regex.IsMatch(q,"^(?:select|highlight) (?:all(?: of (?:it|this|that|the text))?|everything|all the text|the whole (?:thing|page|document))$")=>new("Ctrl+A",'A',true),
             _ when Regex.IsMatch(q,"^save(?: (?:it|this|my work|my changes|the changes|(?:this|the|my) (?:file|document|doc|spreadsheet|presentation)))?$")=>new("Ctrl+S",'S',true),
+            _ when Regex.Match(q,"^(?:scroll|go) (?:all the way )?(?:back )?(?:up |down )?to the (?:very )?(?<end>top|bottom|end)(?: of (?:the|this) (?:page|document|site|website))?$|^scroll all the way (?<end>up|down)$|^scroll (?<end>up|down) all the way$") is {Success:true} far=>
+                far.Groups["end"].Value is "top" or "up"?new("Ctrl+Home",36,true):new("Ctrl+End",35,true),
             _=>null};
         if(edit!=null)return times>5?null:(edit with{Times=times},null);
         if(Regex.IsMatch(q,"^dismiss(?: (?:it|this|that|(?:the|this|that) (?:pop ?up|dialog|dialogue|menu|box|message)))?$"))return (new("Escape",27),null);
