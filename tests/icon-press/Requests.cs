@@ -10,6 +10,7 @@ namespace DrewOrbit;
 
 // Copied into the same test build. The app's own window takes the request through Popup.Operate, from the first look to the press.
 public partial class Popup{
+    static readonly bool Wide=Environment.GetEnvironmentVariable("ICON_PRESS_WIDE")=="1";
     internal static void RunIconRequests(){fieldMode=true;new Application{ShutdownMode=ShutdownMode.OnMainWindowClose}.Run(new Popup());}
     async Task IconRequests(){
         Operator.Locate=ScreenText.Locate; // The app sets this when it starts; its test mode returns before that line.
@@ -45,6 +46,14 @@ public partial class Popup{
                 var r=await Request($"click the {name} icon");Is(r.Pressed==name && r.Asked=="" && r.Answer.Contains(name+" icon”, and the window changed"),$"“Click the {name} icon” presses it once without a question",r);}
             var one=await Request("click the star icon");Is(one.Pressed=="star" && one.Asked.Contains("star"),"Two stars: asks, and a yes presses one",one);
             one=await Request("click the star icon",yes:false);Is(one.Pressed=="" && one.Asked!="","Two stars: without a yes nothing is pressed",one);
+            Is(one.Asked.Contains("more than one"),"The question says that there are several",one);
+            if(!Wide){
+                foreach(string row in new[]{"Report","Letter","Invoice"}){
+                    one=await Request("click the star icon next to "+row);Is(one.Pressed=="star" && one.Asked=="" && IconPress.Where.Y==(row=="Report"?420:row=="Letter"?460:500),$"“The star next to {row}”: that one, without a question",one);}
+                one=await Request("click the star icon to the left of Letter");Is(one.Pressed=="" && one.Asked=="","On that side there is none: nothing pressed",one);
+                one=await Request("click the star icon next to Budget");Is(one.Pressed=="" && one.Asked=="" && one.Answer.Contains("Budget"),"Words that aren't there: says so",one);
+                one=await Request("click the bug icon next to Letter");Is(one.Pressed=="" && one.Asked=="","Another icon beside those words: nothing pressed",one);
+            }
             one=await Request("click the left moon icon",yes:false);Is(one.Pressed=="" && one.Asked!="","A direction that isn't seen in the icon: asks",one);
             foreach(string says in new[]{"Accept icon","Install icon","Block"}){
                 MadeUpModel.Says=says;one=await Request("click the gear icon",yes:false);MadeUpModel.Says=null;

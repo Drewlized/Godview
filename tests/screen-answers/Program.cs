@@ -167,5 +167,43 @@ foreach(var (t,rings) in new[]{("ooo",true),("OO",true),("o O o",true),("",false
 Is(Spot.Bare("An Accept Icon.")=="Accept" && Spot.Bare("Download symbol icon")=="Download" && Spot.Bare("Moon")=="Moon","the word without icon");
 Is(Spot.Unsure("bug icon","A beetle.")=="I can’t find the bug icon for sure, so I didn’t click. The nearest one looks like “beetle”." && Spot.Unsure("bug icon","")=="I can’t find the bug icon for sure, so I didn’t click.","an unsure spot is explained, not asked about");
 Is(Spot.Around(new(200,100),(900,900),part) is {X:0,Y:0,Width:200,Height:100},"a small window is seen whole");
+// The same icon a second time. A little window is drawn point by point: a ring with a dot, on several grounds.
+{
+    const int wide=400,high=300;var data=new byte[wide*high*3];
+    void Dot(int x,int y,(int R,int G,int B) c){int i=(y*wide+x)*3;data[i]=(byte)c.B;data[i+1]=(byte)c.G;data[i+2]=(byte)c.R;}
+    void Fill(int x,int y,int w,int h,(int,int,int) c){for(int v=0;v<h;v++)for(int u=0;u<w;u++)Dot(x+u,y+v,c);}
+    void Ring(int x,int y,(int,int,int) c,bool plus=false){for(int v=0;v<16;v++)for(int u=0;u<16;u++){double d=Math.Sqrt((u-7.5)*(u-7.5)+(v-7.5)*(v-7.5));if(d is <8 and >5.5 || d<2 || plus && u>9 && v>9)Dot(x+u,y+v,c);}}
+    Fill(0,0,wide,high,(40,40,44));Ring(20,20,(220,220,220));
+    var p=new Spot.Pixels(data,wide,high);
+    var icon=Spot.Drawn(p,new(30,25));
+    Is(icon==new Rectangle(20,20,16,16),"the icon's own edges "+icon);
+    Is(Spot.Copies(p,icon).Count==0,"alone there is no second one");
+    Fill(60,80,16,16,(220,220,220));Is(!Spot.Copies(p,icon).Any(c=>c.Same>=Spot.Alike),"a plain square is no copy");
+    Ring(200,20,(220,220,220));Is(Spot.Copies(p,icon) is [{Same:>=Spot.Alike,Box:var b}] && b.Contains(208,28),"a copy is found where it is");
+    Fill(180,110,60,30,(60,90,190));Ring(200,117,(235,235,235));Is(Spot.Copies(p,icon).Count(c=>c.Same>=Spot.Alike)==2,"also on a selected row");
+    Fill(180,160,60,30,(240,240,240));Ring(200,167,(40,40,40));Is(Spot.Copies(p,icon).Count(c=>c.Same>=Spot.Alike)==3,"also dark on light");
+    Ring(300,20,(220,60,50));Is(Spot.Copies(p,icon).Count(c=>c.Same>=Spot.Alike)==3 && Spot.Copies(p,icon).Count==4,"in another colour it is only close");
+    Is(Spot.Drawn(p,new(120,250)).IsEmpty && Spot.Copies(p,default).Count==0,"nothing drawn, nothing found");
+    Ring(wide-17,high-17,(220,220,220));Is(Spot.Copies(p,icon).Count(c=>c.Same>=Spot.Alike)==4,"up to the edge of the window");
+}
+// Beside which words
+foreach(var (said,what,where,words) in new[]{("click the star next to Report","star","next to","Report"),("Click the eye icon to the left of “Mountains”.","eye icon","to the left of","Mountains"),
+    ("press the lock icon left of Boat please","lock icon","to the left of","Boat"),("click on the gear below the text Audio Mixer","gear","below","Audio Mixer")})
+    Is(Spot.Placed(said)==new Spot.Place(what,where,words),"beside words: "+said+" "+Spot.Placed(said));
+foreach(var said in new[]{"click the star","click the star next to Report and then Save","don't click the star next to Report","what is next to Report?","click the star, next to Report"})
+    Is(Spot.Placed(said)==null,"no place: "+said);
+{
+    (string,RectangleF) At(string t,float x,float y,float w=50)=>(t,new(x,y,w,14));
+    var words=new[]{At("Audio",100,40),At("Mixer",155,40),At("Report",100,80),At("Audio",100,120),At("Report:",400,200),At("City",100,160,30),At("at",135,160,12),At("night",152,160,40)};
+    Is(Spot.Anchors(words,"audio mixer") is [{X:100,Y:40,Width:105}],"words one after another");
+    Is(Spot.Anchors(words,"Report").Count==2 && Spot.Anchors(words,"Letter").Count==0 && Spot.Anchors(words,"City at night").Count==1,"every place with the words");
+    var row=new RectangleF(500,300,60,14);var size=new Size(1920,1080);
+    Is(Spot.Strip(size,row,"next to") is {Height:36} s && s.Left<200 && s.Right>860,"a strip as high as a row");
+    Is(Spot.Strip(size,row,"to the left of").Right==500 && Spot.Strip(size,row,"to the right of").Left==560 && Spot.Strip(size,row,"below").Top==314 && Spot.Strip(size,row,"above").Bottom==300,"on the side that was said");
+    Is(new Rectangle(0,0,1920,1080).Contains(Spot.Strip(size,new(5,3,40,14),"next to")),"the strip stays inside the window");
+    Is(Spot.Nearest(row,[new(700,300,16,16),new(590,300,16,16)]) is {Clear:true,Box:{X:590}},"the nearest one");
+    Is(Spot.Nearest(row,[new(476,300,16,16),new(570,300,16,16)]) is {Clear:false},"one on each side isn't clear");
+}
+Is(Spot.Question("star icon",false,true)=="There is more than one star icon here. Do you mean the one with the ring?","the question when several fit");
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed==0?0:1;
