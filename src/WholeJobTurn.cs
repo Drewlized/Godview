@@ -41,6 +41,28 @@ public partial class Popup
         else{Thread(step,desc);await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);}
         return null;
     }
+    // "Change the title to Summer plan, add a last line that says Saturday, and save it". Each change is checked before the next one.
+    async Task<string?> EditingTurn(string q,IntPtr target,CancellationToken token){
+        if(!LongerJobs.On || Intent.IsDiscussion(q) || WholeJob.Editing(q) is not {} parts)return null;
+        cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
+        async Task<string?> Text(){
+            try{return (await Task.Run(()=>Desktop.ReadTextSpot(target),token).WaitAsync(TimeSpan.FromSeconds(4),token))?.Text;}
+            catch(Exception e)when(e is TimeoutException or System.Windows.Automation.ElementNotAvailableException or System.Runtime.InteropServices.COMException or InvalidOperationException && e is not OperationCanceledException){return null;}
+        }
+        if(target==0 || await Text() is not {} text)return null;
+        string said="";
+        for(int i=0;i<parts.Length;i++){
+            await TaskCheckpoint(token);
+            string? done=await EditTurn(parts[i],false,target,token);
+            string? now=await Text();
+            if(done==null || now==null || now==text)return (said+(done??$"I can’t tell how to do this part: “{parts[i]}”.")+(i+1<parts.Length || WholeJob.Save(q)!=null?" I stopped there.":"")).Trim();
+            said+=done+" ";text=now;
+        }
+        if(WholeJob.Save(q) is not {} saving)return said.Trim();
+        if(Navigate.IsChecked!=true)await Review(q,saving.Name==""?"Save it?":$"Save it as “{saving.Name}”?","Save",token);
+        var kept=await SaveStep(q,saving,target,"Saving",token);
+        return said+(kept.Saved?kept.Text:"It isn’t saved. "+kept.Text);
+    }
     async Task<(bool Saved,string Text)> SaveStep(string goal,WholeJob.Saving saving,IntPtr h,string step,CancellationToken token){
         await TaskCheckpoint(token);RequireReadyToDispatch();
         State(2,"Acting");Thread(step,saving.Name==""?"Saving…":$"Saving it as “{saving.Name}”…");

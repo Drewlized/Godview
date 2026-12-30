@@ -91,6 +91,14 @@ foreach(var (q,want) in new[]{
     ("Open Paint, draw a cat, but don't save it","none"),
     ("Open Word, write a letter and save it as Letter","none"),
 }){string got=Paint(q);Check(got==want,$"Painting: {q} gave {got}");}
+// Changes in the text that is open, one after the other.
+string Edits(string q)=>Call("WholeJob","Editing",q) is string[] e?string.Join(" + ",e):"none";
+foreach(var (q,want) in new[]{
+    ("Change the title to Summer plan, add a last line that says Saturday 14 June, and save it","Change the title to Summer plan + add a last line that says Saturday 14 June"),
+    ("Replace Monday with Tuesday and delete the last sentence","Replace Monday with Tuesday + delete the last sentence"),
+    ("Change the title to Summer plan and email it to Sam","none"),("Open Notepad, change the title to Hello and save it","none"),
+    ("Change the title to Summer plan, but don't save it","none"),("Change the title to Summer plan","none"),
+}){string got=Edits(q);Check(got==want,$"Editing: {q} gave {got}");}
 bool Name(string n)=>(bool)Call("Desktop","GoodFileName",n)!;
 foreach(string n in new[]{"My House","Packing list","notes.txt","Año 2026","v1.2"})Check(Name(n),"A good file name: "+n);
 foreach(string n in new[]{"","a/b","..\\x","C:x","run.bat","a.exe","x.lnk","con","nul.txt","end.","what?"," x"})Check(!Name(n),"Not a file name: "+n);

@@ -612,7 +612,7 @@ public partial class Popup : Window
             }
             // Before the floating answer, but only for text that is selected or named: "make it bold", "delete the last sentence".
             if(!check && !fieldMode && !conversationOnly && request!=1 && TextEdit.On){
-                if(await EditTurn(q,fromMic || spoken,target,token) is string editReply){
+                if((await EditingTurn(q,target,token)??await EditTurn(q,fromMic || spoken,target,token)) is string editReply){
                     if(session!=null && session!=current)return; // They asked for something else meanwhile.
                     predictions.Reset();TraceStep("text edit");
                     Thread(q,editReply);if(Live)Caption(editReply);return;

@@ -89,6 +89,14 @@ internal static class WholeJob
         return all.Count is >0 and <=6 && (saves || all.Count>1)?[..all]:null;
     }
 
+    /// <summary>"Change the title to Summer plan, add a last line that says Saturday, and save it". Null when anything else is asked for too.</summary>
+    internal static string[]? Editing(string text){
+        var parts=Parts(text);
+        if(parts.Length<2 || Limited(text))return null;
+        if(Save(text) is {Last:true})parts=parts[..^1];
+        return parts.All(p=>EditRequest.Read(Regex.Replace(p,"^"+Polite,"",Loose)) is {Act:not EditAct.Select,Selection:false})?parts:null;
+    }
+
     static bool Asks(string text)=>!WindowsControl.OnlyAsks(text) && !SpokenRepair.IsConversation(text) && !Intent.IsDiscussion(text);
 
     /// <summary>One answer for the whole sentence is not enough.</summary>
