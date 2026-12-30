@@ -1,0 +1,59 @@
+name: Existing Windows tests
+on:
+  push:
+    branches: ["windows-tests/**", "!windows-tests/probe", "!windows-tests/voice**"]
+permissions:
+  contents: read
+concurrency:
+  group: existing-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    name: ${{ matrix.group }}
+    runs-on: windows-2025
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [grounding, flow, projects]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build the app
+        shell: pwsh
+        run: |
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+      - name: Run
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/Existing.ps1 -ScriptArgs "-Group ${{ matrix.group }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: existing-${{ matrix.group }}
+          path: out/
+          retention-days: 14
+  grounding-without:
+    # The second small update without clicking by name, for comparison. Only the tools come from this branch.
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          git rm -rq src tests
+          git checkout -q origin/windows-tests/second-update -- src tests
+          git checkout -q HEAD -- tests/windows-trial
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/Existing.ps1 -ScriptArgs "-Group grounding"
