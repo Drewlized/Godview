@@ -474,7 +474,7 @@ public static partial class Desktop
         catch{return false;}
     }
     internal static volatile PointerPace Pace=PointerPace.Normal;
-    internal static Action<Point,bool>? PointerFeedback;
+    internal static Action<Point,bool,CancellationToken>? PointerFeedback;
     // A caller with its own rule about the person's input passes it as ownCheck. It then replaces the general one.
     internal static void AnnounceIndependent(Point target,CancellationToken token,Action? ownCheck=null){
         token.ThrowIfCancellationRequested();
@@ -519,7 +519,7 @@ public static partial class Desktop
             bool done=elapsed>=glide.Duration;
             var point=glide.At(elapsed);
             if(done?!arrived:point!=previous){
-                PointerFeedback?.Invoke(point,done);
+                PointerFeedback?.Invoke(point,done,token);
                 lock(pointerLock){lastPointer=point;lastPointerTime=Environment.TickCount64;}
             }
             token.ThrowIfCancellationRequested();

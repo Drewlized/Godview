@@ -4,12 +4,12 @@ using System.Text.RegularExpressions;
 using SherpaOnnx;
 
 // Compare live speech models with the settings used by src/Streaming.cs.
-// This measures the live caption model only. The final pass, endpointing and
-// echo filter are not involved.
+// Score live captions separately from the optional paired full-utterance pass.
+// Neither path measures endpointing, speaker checks or actual action dispatch.
 if(args is ["--self-test"]){SelfTest();return;}
 var inputs=JsonSerializer.Deserialize<Input[]>(File.ReadAllText(Path.Combine(args[0],"inputs.json")),new JsonSerializerOptions{PropertyNameCaseInsensitive=true})!;
 var results=new Dictionary<string,List<Result>>();
-foreach(string folder in args[1..]){
+foreach(string folder in args[1..].TakeWhile(x=>x!="--final")){
     string At(string start)=>Directory.GetFiles(folder,start+"*.onnx").OrderBy(x=>x.Contains("int8")?0:1).First();
     var cfg=new OnlineRecognizerConfig();
     cfg.ModelConfig.Transducer.Encoder=At("encoder");
@@ -52,6 +52,39 @@ foreach(var (name,list) in results)foreach(var group in list.GroupBy(x=>x.Kind))
     Console.WriteLine($"RESULT {name} {group.Key}: clips={rows.Length} word_errors={errors}/{words} ({100.0*errors/words:0.00}%) "+
         $"exact={rows.Count(x=>Joined(x.Expected)==Joined(x.Heard))} empty={rows.Count(x=>x.Heard=="")} lost_negation={lost}/{negative} "+
         $"cpu_per_audio_second={rows.Sum(x=>x.Compute)/rows.Sum(x=>x.Audio+1):0.000} last_word_ms_after_speech_p50={Percentile(rows.Select(x=>x.Lag),.5):0} p95={Percentile(rows.Select(x=>x.Lag),.95):0} slowest_block_ms_p95={Percentile(rows.Select(x=>x.Slowest),.95):0}");
+}
+if(Array.IndexOf(args,"--final") is int flag && flag>=0){
+    string Model(string name)=>Path.Combine(args[flag+1],name);
+    var options=new OfflineRecognizerConfig();
+    options.ModelConfig.Transducer.Encoder=Model("encoder.int8.onnx");
+    options.ModelConfig.Transducer.Decoder=Model("decoder.int8.onnx");
+    options.ModelConfig.Transducer.Joiner=Model("joiner.int8.onnx");
+    options.ModelConfig.ModelType="nemo_transducer";
+    options.ModelConfig.Tokens=Model("tokens.txt");
+    options.ModelConfig.NumThreads=5;
+    options.ModelConfig.Provider="cpu";
+    using var finalDecoder=new OfflineRecognizer(options);
+    // Reuse each independent final for both live models. Pair by corpus index,
+    // since identical prompts occur for different speakers and noise conditions.
+    var negatives=Enumerable.Range(0,inputs.Length).Where(i=>Negative(inputs[i].Text)).ToArray();
+    if(negatives.Length==0 || results.Count==0)throw new InvalidDataException("No paired negatives");
+    var finals=new Dictionary<int,string>();
+    foreach(int i in negatives){
+        using var finalStream=finalDecoder.CreateStream();
+        finalStream.AcceptWaveform(16000,Wave(Path.Combine(args[0],inputs[i].File)));
+        finalDecoder.Decode(finalStream);
+        finals.Add(i,finalStream.Result.Text.Trim());
+    }
+    foreach(var (model,live) in results)
+    foreach(var group in negatives.GroupBy(i=>inputs[i].Kind)){
+        var indices=group.ToArray();
+        var lost=indices.Where(i=>!Negative(live[i].Heard)).ToArray();
+        int recovered=lost.Count(i=>Negative(finals[i]));
+        int lostOnlyFinal=indices.Count(i=>Negative(live[i].Heard) && !Negative(finals[i]));
+        Console.WriteLine($"PAIRED {model} {group.Key} negatives={indices.Length} live_lost={lost.Length} recovered={recovered} "+
+            $"recovered_exact={lost.Count(i=>Words(inputs[i].Text).SequenceEqual(Words(finals[i])))} both_lost={lost.Length-recovered} "+
+            $"final_only_lost={lostOnlyFinal} final_empty={indices.Count(i=>string.IsNullOrWhiteSpace(finals[i]))}");
+    }
 }
 File.WriteAllText("stream-compare.json",JsonSerializer.Serialize(results,new JsonSerializerOptions{WriteIndented=true}));
 foreach(var (name,list) in results)foreach(var x in list.Where(x=>x.Kind!="human" && Joined(x.Expected)!=Joined(x.Heard)))
