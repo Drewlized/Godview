@@ -210,7 +210,8 @@
       ],
       "how": "View > Extra large icons.",
       "source": "keys",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "explorer.view-large",
@@ -274,7 +275,8 @@
       ],
       "how": "View > List.",
       "source": "keys",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "explorer.view-details-view",
@@ -306,7 +308,8 @@
       ],
       "how": "View > Tiles.",
       "source": "keys",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "explorer.view-content",
@@ -335,7 +338,8 @@
       ],
       "how": "Press Ctrl+T.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "explorer.new-window",
@@ -362,7 +366,8 @@
       ],
       "how": "Press Alt+Up.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "explorer.back",
@@ -422,7 +427,8 @@
       "source": "keys",
       "checked": "page",
       "needs": "the file selected",
-      "undo": "Ctrl+Z"
+      "undo": "Ctrl+Z",
+      "tested": "github"
     },
     {
       "id": "explorer.refresh",
@@ -448,7 +454,8 @@
       ],
       "how": "Press Alt+D. The path is selected, so you can copy or type.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "explorer.search",
@@ -462,7 +469,8 @@
       ],
       "how": "Press Ctrl+F and type a part of the name.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "explorer.expand",
