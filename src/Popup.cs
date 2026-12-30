@@ -322,7 +322,7 @@ public partial class Popup : Window
             if(ListeningCue.Enabled)_=ListeningCue.Play(voice,lastListening);
         }
         if(next==4)liveCapture.Invalidate();
-        if(next==2)floating?.HideCross();
+        if(next==2){floating?.HideCross();if(label=="Acting")replyActed=true;}
         mode=Orb.Mode=SmallOrb.Mode=next;stage=label??"";
         SyncEdges();
         SmallOrb.Acting=Orb.Acting=next==2 && label=="Acting";
@@ -587,7 +587,14 @@ public partial class Popup : Window
                 predictions.Reset();TraceStep("task history");
                 Thread(q,historyReply);if(Live)Caption(historyReply);return;
             }
-            if(!check && !fieldMode)NewReplyTurn();
+            if(!check && !fieldMode){
+                if(!conversationOnly && request!=1 && ReplyChangeTurn(q) is string changed){
+                    predictions.Reset();TraceStep("floating answer changed");
+                    if(changed!="")SayBeside(q,changed);
+                    return;
+                }
+                NewReplyTurn();
+            }
             string originalRequest=q;
             bool discussingName=AssistantAddress.Discussion(q);
             if(discussingName)predictions.Reset();
