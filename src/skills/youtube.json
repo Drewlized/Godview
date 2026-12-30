@@ -154,7 +154,8 @@
       "checked": "page",
       "needs": "an open video",
       "wrong": "Click the video once first, so that the key reaches the player.",
-      "undo": "I"
+      "undo": "I",
+      "tested": "github"
     },
     {
       "id": "youtube.next",
@@ -645,7 +646,8 @@
       "how": "Press the slash key and type what you want.",
       "source": "keys",
       "checked": "part",
-      "go": "https://www.youtube.com/results?search_query={what}"
+      "go": "https://www.youtube.com/results?search_query={what}",
+      "tested": "github"
     },
     {
       "id": "youtube.volume-up",
@@ -724,7 +726,8 @@
       ],
       "how": "Press the slash key.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "youtube.theater",
