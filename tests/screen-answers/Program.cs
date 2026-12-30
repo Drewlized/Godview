@@ -93,6 +93,25 @@ Is(ScreenFacts.For(shop,"which is cheaper?").Contains("lowest is Fern"),"the che
 Is(ScreenFacts.For(Notes(C("Text","Brook",50,100),C("Text","Fern",300,100)),"which is cheaper?").Contains("no prices"),"says when there are no prices");
 Is(shop.Place("The Fern is cheaper at $29.50.") is {Label:"Fern"},"points at the name that was said");Is(shop.Place("Nothing of the kind")==null,"points at nothing otherwise");
 
+var trains=Notes(C("Text","Train",20,100),C("Text","Arrives",300,100),C("Text","Slow 12",20,140),C("Text","09:20",300,140),C("Text","Fast 7",20,180),C("Text","08:45",300,180),C("Text","Fast 9",20,220),C("Text","09:35",300,220));
+Is(ScreenFacts.For(trains,"which train gets there before nine?").Contains("Arrives before 09:00: only Fast 7 (08:45)."),"a time limit is worked out");
+Is(ScreenFacts.For(trains,"which train arrives after 9:30?").Contains("after 09:30: only Fast 9"),"and the other way round");
+Is(ScreenFacts.For(trains,"which arrives before 8?").Contains("before 08:00: none"),"and says when nothing fits");
+Is(!ScreenFacts.For(trains,"which one is under $20?").Contains("under"),"money is no limit for a time");
+var evening=Notes(C("Text","Show",20,100),C("Text","Starts",300,100),C("Text","Owls",20,140),C("Text","19:30",300,140),C("Text","Bears",20,180),C("Text","21:15",300,180));
+Is(ScreenFacts.For(evening,"which starts before nine?").Contains("before 21:00: only Owls"),"nine in the evening when the window is about the evening");
+Is(ScreenFacts.For(shop,"which is under $30?").Contains("under $30: only Fern"),"a price limit");
+var stars=Notes(C("Text","Olive",50,100),C("Text","Lentil",300,100),C("Text","4.2 stars",50,150),C("Text","4.7 stars",300,150),C("Text","1,180 reviews",50,200),C("Text","312 reviews",300,200));
+Is(ScreenFacts.For(stars,"which has better reviews?") is var best && best.Contains("highest is Lentil") && !best.Contains("1,180"),"better reviews are more stars");
+Is(ScreenFacts.For(stars,"which has more reviews?").Contains("highest is Olive"),"more reviews are more reviews");
+// A list of places down the left side, whose rows don't match the mails beside it.
+var mail=Notes(C("Hyperlink","Inbox",10,100,80,20),C("Hyperlink","Sent",10,140,80,20),C("Hyperlink","Junk",10,180,80,20),C("Text","Priya",240,110),C("Text","The cake is ready.",240,142),C("Text","Tomas",240,172),C("Text","I left the key.",240,192));
+Is(mail.Text().Contains("Priya\nThe cake is ready.\nTomas\nI left the key.") && mail.Text().IndexOf("Junk")<mail.Text().IndexOf("Priya"),"a list at the side stays out of the rows");
+var files=Notes(C("ListItem","a.txt",10,100,80,20),C("ListItem","b.txt",10,140,80,20),C("ListItem","c.txt",10,180,80,20),C("Text","4 KB",240,100),C("Text","9 KB",240,140),C("Text","7 KB",240,180));
+Is(files.Text().Contains("a.txt | 4 KB"),"the first column of a table does not");
+var chat=Notes(C("Text","You",240,100),C("Text","14:03",300,100),C("Text","Can you bring the drill?",240,130));
+Is(ScreenQuestion.First(chat,"what did Dana reply?",null) is ScreenQuestion.Ask{Prompt:var chatting} && chatting.Contains("None is from Dana."),"own messages in a chat are called that");
+Is(ScreenQuestion.First(shop,"what does this cost?",null) is ScreenQuestion.Ask{Prompt:var other} && !other.Contains("The messages here"),"and nowhere else");
 Is(ScreenQuestion.Read("ans")==null,"nothing is shown before the first word is complete");
 Is(ScreenQuestion.Read("answer|It is full") is {End:ScreenQuestion.End.Answer,Text:"It is full",Unseen:false},"an answer");
 Is(ScreenQuestion.Read("none|I can’t see a price") is {Unseen:true},"can't be seen");Is(ScreenQuestion.Read("look|") is {End:ScreenQuestion.End.Look},"needs a picture");
