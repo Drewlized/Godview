@@ -57,6 +57,20 @@ foreach(var (q,want) in new[]{("cancel all alarms for tomorrow","cancel-all||tom
     foreach(var (q,want) in new[]{("cancel all alarms for tomorrow","3106"),("cancel the alarm for six am","3106"),("remove the alarm set for four hundred am","0104"),("delete my alarm for Friday","0104"),("cancel the alarm for 9 am",""),("cancel the 6 minute timer","3014")})
         Check(Picked(q)==want,$"“{q}” picks {want}, got {Picked(q)}");
 }
+// More of other people's words.
+foreach(var (q,want) in new[]{("set an alarm at 10:00AM tomorrow and label it as meeting","Timer [meeting] 31 10:00:00"),("set an alarm for 7 am called gym","Timer [gym] 31 07:00:00"),("wake me up at six and call it train","Timer [train] 30 18:00:00"),
+    ("don't forget to tell me to call my mother","when"),("Don't forget to remind me at five to call my mother","Reminder [call my mother] 30 17:00:00"),("don't let me forget to water the plants in ten minutes","Reminder [water the plants] 30 14:40:00"),
+    ("make sure to remind me tomorrow at nine about the rent","Reminder [the rent] 31 09:00:00"),("don't forget to lock the door","none"),("don't remind me","none"),("don't tell me to call my mother at five","none"),("make sure you tell me the truth","none")})Check(Show(q)==want,$"“{q}” → {want}, got {Show(q)}");
+foreach(string q in new[]{"PLEASE SET ALARM FOR ALL DAYS","set an alarm for 7 am everyday"})Check(DelayRequest.Read(q,now,zone).Problem==DelayRequest.Once,$"“{q}” says that it rings once");
+{
+    var l=With(("set an alarm for 6 am",5),("set an alarm for 6 pm",2),("set an alarm for friday at 4 am",9),("set a timer for 6 minutes",0));
+    string Picked(string q)=>DelayCommand.Read(q) is {Action:"cancel" or "cancel-all"} c?string.Join(" ",l.Named(c,now,zone).Select(i=>TimeZoneInfo.ConvertTime(i.Due,zone).ToString("ddHH")).Order()):"none";
+    foreach(var (q,want) in new[]{("Get rid of my wake up alarm set for Friday.","0104"),("get rid of the alarm for 6 pm","3018"),("disable all alarms for tomorrow","3106"),("cancel my wake up alarm for tomorrow","3106"),
+        ("get rid of this","none"),("disable the alarm sound","none"),("kill the timer app","none"),("delete the alarm app","none"),("turn off the alarm clock","none")})
+        Check(Picked(q)==want,$"“{q}” picks {want}, got {Picked(q)}");
+    foreach(var (q,made) in new[]{("delete the alarm i just set",0),("cancel the timer I just started",0)})
+        Check(DelayCommand.Read(q) is {Newest:true} c && l.Named(c,now,zone) is [var one] && one.Made==now.AddMinutes(-made),$"“{q}” is the newest one");
+}
 // Mute that ends by itself.
 {
     var sound=new WaitingItem(Guid.NewGuid(),DelayKind.SoundBack,"unmute",now.AddHours(-2),now.AddHours(-1));

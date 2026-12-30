@@ -161,7 +161,7 @@ internal static class PlainSpeech{
         if(Try("(?:open|go to|show me|take me to|get me to) (?:the |my )?settings?").Success)return "open settings";
         if(Try("(?:mute|silence|quiet) "+speakers+"|(?:turn|set|change|put|switch) "+speakers+" (?:(?:to|on|onto) )?(?:mute|silent|silence)").Success)return "mute the computer";
         // The music that is playing: "start the next song", "skip to next podcast", "resume audiobook".
-        const string piece=@"(?:song|track|tune|podcast|episode)",of=@"(?: (?:of|in|on) (?:the |this |my )?(?:podcast|playlist|album|show|series))?";
+        const string piece=@"(?:song|track|tune|podcast(?: episode)?|episode)",of=@"(?: (?:of|in|on) (?:the |this |my )?(?:podcast|playlist|album|show|series))?";
         if(Try(@"(?:(?:(?:go|move|skip|jump|switch|change|continue|advance)(?: ahead| on| over| forward)?(?: (?:to|onto))?|play|start|put on|hit|give me|let me hear|get) )?(?:(?:the|my) )?next "+piece+@"(?: on (?:the )?(?:track|list))?"+of+"|skip (?:this |the |that )?"+piece+"|(?:go|move|skip) (?:forward|ahead) (?:one|a) "+piece).Success)return "next song";
         if(Try(@"(?:(?:go|move|skip|jump|switch)(?: back)?(?: (?:to|onto))?|play|put on|hit|give me) (?:(?:the|my) )?(?:previous|last) "+piece+of+"|(?:repeat )?(?:the )?previous "+piece+of+"|(?:go|skip) back (?:one|a) "+piece).Success)return "previous song";
         if(Try(@"(?:pause|stop) (?:(?:the|my|this|that) )?(?:audio ?book|podcast|episode|playback|playlist|album)").Success)return "pause the music";
@@ -222,7 +222,8 @@ internal static class PlainSpeech{
         }
         var g=Regex.Match(s,@"^(?:google|goggle)(?:,? (?:google|goggle))*,? (?<x>.+)$",Opt);
         if(!g.Success || Is(g.Groups["x"].Value,@"^(?:chrome|maps|docs|drive|photos|play|calendar|earth|translate|crom\w*)\b"))return null;
-        string words=Payload(g.Groups["x"].Value);
+        // "Google find the new address". "Find My Device" is a name.
+        string words=Payload(Swap(g.Groups["x"].Value,@"^(?:find(?: me)?|look up|look for|search(?: for)?) (?!my\b)(?=\S+ \S)",""));
         return words.Length<2?null:"google "+words;
     }
     static string Payload(string x){
@@ -339,7 +340,7 @@ internal static class PlainSpeech{
     // ---- A request with a reason or a remark to someone else ------------------------------------------
     const string Told=@"\b(?:said|says|say|saying|told|tells|tell (?:him|them|you)|asked|asks|typed|types|wrote|reads|called|means?|word|words|phrase|command|example|lyrics?|video|if|when|whenever|after|before|until|till|once|unless|tomorrow|yesterday|later|tonight|next week|remember|remind|forget|imagine|suppose|pretend|should|would|might|maybe|wonder|how|why|joke|joking|kidding|goes|went|yells?|yelled|yelling|shouts?|shouted|shouting|screams?|screamed|screaming|sang|sings?|singing|the line|(?:he|she|they|people|everyone) go|keeps?|kept|repeats?|repeating|telling|label(?:l?ed)?|labels|instructions?|steps?|rules?|quot(?:e|es|ing))\b|\b(?:is|are|was|were|he's|she's|it's|they're|all|i'm) like\b";
     const string TakesBack=@"^(?:no|nope|nah|don't|do not|never ?mind|wait|stop|cancel|not (?:yet|now|that|this|it|really)|actually|my (?:bad|mistake)|oops|whoops|rather|or|and|but|then|also|instead|except|unless|if|when|after|before|i mean|i meant|sorry|scratch|forget|undo)\b(?!,? i was (?:talking|speaking))|\b(?:changed my mind|never ?mind|forget (?:it|that|about)|(?:it's|that's|we're|i'm) (?:fine|good|okay|ok|enough|wrong)\b|don't (?:do|need (?:you|it to))|(?:don't|do not) think so|(?:guess|hope|think|believe) not\b|hope you|you wish|take (?:that|it) back|still (?:need|want|using|reading|have)|not (?:done|finished|ready|sure|what)|bad idea|stupid|dumb|a mistake|too early|joking|quoting|got you|oh no|hold on|hang on|my ass|be the day|that's (?:the|my|what)\b|crazy|yeah,? right|as if|no way|in your dreams|but (?:keep|leave|don't|not|do not)|(?:didn't|don't|did not|do not) (?:want|mean|say|ask)|i'd rather|not yet|just kidding|i said)";
-    const string Doing=@"^(?:open|close|type|write|click|press|play|pause|scroll|go|turn|set|put|make|search|find|google|move|copy|paste|send|call|read|show|delete|save|select|drag|reply|email|create|add|remove|start|resume|mute|unmute|minimi[sz]e|maximi[sz]e|download|install|book|buy|order|switch|change|use|try|do|keep|leave)\b";
+    const string Doing=@"^(?:compose|draft|tweet|post|schedule|upload|attach|record|translate|open|close|type|write|click|press|play|pause|scroll|go|turn|set|put|make|search|find|google|move|copy|paste|send|call|read|show|delete|save|select|drag|reply|email|create|add|remove|start|resume|mute|unmute|minimi[sz]e|maximi[sz]e|download|install|book|buy|order|switch|change|use|try|do|keep|leave)\b";
     static string? Around(string text,Func<string,string?> name){
         // Whole sentences: one request, and the rest is for someone else.
         var lines=Regex.Split(text,@"(?<=[.!?])\s+").Select(x=>x.Trim()).Where(x=>x.Length>0).ToArray();
