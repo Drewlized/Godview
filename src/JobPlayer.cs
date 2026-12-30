@@ -55,6 +55,7 @@ internal sealed class ShownRun(ShownJob job,string[]? files=null,string item="")
     internal string Item=>item;
     // The same job for the next one. A stop, a "no" or a question that nobody answers ends all of them.
     internal ShownRun? Then{get;set;}
+    internal HashSet<(string Field,string Text)> Typed{get;set;}=new();
     internal int Number{get;set;}=1;internal int Total{get;set;}=1;
     internal ShownJob Job=>job;
     internal int At{get;private set;}
@@ -216,8 +217,10 @@ internal sealed class ShownRun(ShownJob job,string[]? files=null,string item="")
         if(found.Sight!=JobSight.One)return Missing(step,found);
         if(found.Text==text)return null;
         if(found.Elsewhere!=null && Ask("Type in "+Field(step)+Moved(step,found)) is {} ask)return ask;
-        if(found.Text is {Length:>0} && !replace)return new(JobStop.Replace,Where+Field(step)+" already has words in it. Should I replace them?");
+        // What the one before in this same request left there was typed by Godview itself.
+        if(found.Text is {Length:>0} && !replace && !Typed.Contains((Field(step),found.Text)))return new(JobStop.Replace,Where+Field(step)+" already has words in it. Should I replace them?");
         await Do(world,step,found,text,token);
+        Typed.Add((Field(step),text));
         if(await Until(world,step,f=>f.Text==text,token))return null;
         return new(JobStop.Stuck,Where+"I typed in "+Field(step)+", but I can’t see the words there. Check it, then say “continue”.");
     }

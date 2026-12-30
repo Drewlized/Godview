@@ -14,6 +14,7 @@ namespace DrewOrbit;
 public static partial class Desktop{
     internal static List<IntPtr> JobWindows(string app)=>Windows().Where(h=>GetWindow4(h)==IntPtr.Zero && JobApp(h)?.App==app).ToList();
     [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="GetWindow")] static extern IntPtr GetWindowRaw(IntPtr h,uint relation);
+    internal static bool JobDialog(IntPtr h)=>!Browser(h) && GetWindow4(h)!=IntPtr.Zero;
     static IntPtr GetWindow4(IntPtr h)=>GetWindowRaw(h,4); // The owner. A dialog has one.
     internal static IntPtr JobFront()=>GetForegroundWindow();
     internal static string JobProgram(IntPtr h){GetWindowThreadProcessId(h,out uint pid);return BrowserImage(pid);}
@@ -218,7 +219,8 @@ internal sealed class JobHands:IJobWorld{
         catch(InvalidOperationException){return new JobFound(JobSight.None);} // Changed while it was read. It is read again.
     },token);
     public uint Clip=>Desktop.GetClipboardSequenceNumber();
-    public bool Asks(JobStep step,string label)=>Desktop.JobAsks(step.Role,label);
+    // "Cancel" in a small window that belongs to the app only closes it again. In a page it can end an order.
+    public bool Asks(JobStep step,string label)=>Desktop.JobAsks(step.Role,label) && !(step.Role=="Button" && JobRules.Plain(label)=="cancel" && Desktop.JobDialog(window));
 
     readonly WindowsFiles sight=new();
     public string? FileId(string path)=>sight.Id(path);

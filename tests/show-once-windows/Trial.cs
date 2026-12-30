@@ -173,9 +173,9 @@ public partial class Popup{
                 // The field still holds what was looked for last.
                 await Person("click","June.txt","MenuItem","Edit");await Person("click","June.txt","MenuItem","Find...*");await Person("key","Ctrl+A");await Person("type","pear");
                 await Person("click","June.txt","Button","Find Next");await Person("click","June.txt","Button","Cancel");
-                Check(await Person("selected","June.txt","Edit|Document","")=="pear","the person found something else in between");
+                string other=await Person("selected","June.txt","Edit|Document","");Check(other=="pear","the person found something else in between",other);
                 Finished(await Do("find apple",("already has words in it","yes")));
-                Check(await Person("selected","June.txt","Edit|Document","")=="apple","“apple” is found");
+                other=await Person("selected","June.txt","Edit|Document","");Check(other=="apple","“apple” is found",other);
             });
             await Part("4 Taking over in the middle",async()=>{
                 await Notepad();

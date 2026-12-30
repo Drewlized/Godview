@@ -104,7 +104,8 @@ internal sealed class JobFiles(IFileSight sight,DateTime started){
 }
 
 internal sealed class WindowsFiles:IFileSight{
-    [StructLayout(LayoutKind.Sequential)] struct Info{public uint Attributes;public long Created,Used,Written;public uint Volume,SizeHigh,SizeLow,Links,High,Low;}
+    // The three times are pairs of 4 bytes, so nothing is left empty before them.
+    [StructLayout(LayoutKind.Sequential,Pack=4)] struct Info{public uint Attributes;public long Created,Used,Written;public uint Volume,SizeHigh,SizeLow,Links,High,Low;}
     [StructLayout(LayoutKind.Sequential)] struct Wanted{public uint Size,Kind;public long Id,More;}
     [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern SafeFileHandle CreateFileW(string path,uint access,uint share,IntPtr security,uint how,uint flags,IntPtr template);
     [DllImport("kernel32.dll",SetLastError=true)] static extern bool GetFileInformationByHandle(SafeFileHandle file,out Info info);

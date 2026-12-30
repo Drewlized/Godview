@@ -120,7 +120,7 @@ async Task<Popup> Taught(params JobStep[] steps){
 { // The same job for other names
     var p=await Taught(Fill("Customer"),Press("Show Miller"));await p.Turn("ask me");
     Has(await p.Turn("do that with Smith"),"for “Smith”","one name");Is(string.Join("|",JobHands.Did),"Fill Customer=Smith|Press Show Miller","typed");
-    JobHands.Fields.Clear();JobHands.Did.Clear();Has(await p.Turn("do my report job for Smith, Jones and Lee"),"Customer” already has words","asks before it replaces words");Has(await p.Turn("yes"),"3 of 3","each time");Has(await p.Turn("yes"),"for all 3: “Smith”, “Jones”, “Lee”","three");Is(JobHands.Did.Count(d=>d.StartsWith("Fill")),3,"three times");
+    JobHands.Fields.Clear();JobHands.Did.Clear();JobHands.Fields["Customer"]="Mine";Has(await p.Turn("do my report job for Smith, Jones and Lee"),"Customer” already has words","asks before it replaces words");Has(await p.Turn("yes"),"for all 3: “Smith”, “Jones”, “Lee”","three");Is(JobHands.Did.Count(d=>d.StartsWith("Fill")),3,"three times");
     Has(await p.Turn("do that with Smith and Sons"),"one or two","a doubt stops it");Has(await p.Turn("do that with the Smith file"),"doesn’t use a file","no file in it");
     p=await Taught(Press("Refresh"));Has(await p.Turn("do that with Smith"),"Nothing in “report” changes","nothing to change");
     await p.Turn("stop");Is(await p.Turn("do that with Smith"),null,"after stop");

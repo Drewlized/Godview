@@ -316,7 +316,7 @@ public partial class Popup{
             token.ThrowIfCancellationRequested();
             Flow(0,"job "+reply.Why);
             if(reply.Why==JobStop.Finished && run.Then is {} next){
-                next.Before=[..run.Before,(run.Item,run.Whole)];
+                next.Before=[..run.Before,(run.Item,run.Whole)];next.Typed=run.Typed;
                 jobWaiting=run=next;continue;
             }
             if(reply.Why==JobStop.Finished){jobWaiting=null;return run.Total>1?run.All(reply.Text):reply.Text;}
