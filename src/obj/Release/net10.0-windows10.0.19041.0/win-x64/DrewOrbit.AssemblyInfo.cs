@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyDescriptionAttribute("Godview")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("0.36.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("0.36.0-preview.1+b1733daf9fb7affb36e6b6d7f56ef57ae698c475")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("0.36.0-preview.1+a35eaed8713b19e1eada5bb31f1330fc632722ac")]
 [assembly: System.Reflection.AssemblyProductAttribute("Godview")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Godview")]
 [assembly: System.Reflection.AssemblyVersionAttribute("0.36.0.0")]
