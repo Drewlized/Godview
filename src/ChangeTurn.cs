@@ -6,11 +6,14 @@ using System.Windows;
 
 namespace DrewOrbit;
 
+/// <summary>What going back did, in words. Done is false when nothing went back, or when it still needs a click.</summary>
+internal readonly record struct Told(string Say,bool Done=true);
+
 /// <summary>Changes Godview itself from a request in words. Null means "not mine, carry on".</summary>
 public partial class Popup
 {
     // The newest change made in words. Back gives the reply. It asks for a click where the change itself would.
-    (UndoJob Job,Func<string> Back)? lastChange;
+    (UndoJob Job,Func<Told> Back)? lastChange;
 
     async Task<string?> ChangeTurn(string q,bool byVoice)
     {
@@ -24,8 +27,9 @@ public partial class Popup
             // "Undo that" or "change it back" about a page or an app in front, when something else was asked in between.
             if((undo==UndoAsk.That || ask?.Part==Part.Back && !q.Contains("setting",StringComparison.OrdinalIgnoreCase)) && UndoLog.Newest() is not (_,true) && last.Job.Steps.Any(s=>s.CanGoBack) && UndoLog.Clock()-last.Job.At>TimeSpan.FromMinutes(2))return null;
             saveFailed=false;
-            string undone=Saved(last.Back());
-            ShowOnBar(undone);
+            var told=last.Back();
+            string undone=Saved(told.Say);
+            ShowOnBar(undone,told.Done?BarKind.Done:BarKind.Problem);
             return undone;
         }
         var pace=chosenPace;
@@ -41,16 +45,16 @@ public partial class Popup
         saveFailed=false;
         string? reply=await Change(ask);
         if(reply!=null){reply=Saved(reply);SettingsTouched();}
-        if(reply!=null && lastChange!=before)ShowOnBar(reply);
+        if(reply!=null && lastChange!=before && ask.Part is not (Part.Model or Part.LargeModel))ShowOnBar(reply); // A new AI says so itself, once it has changed.
         return reply;
     }
     string Saved(string reply)=>saveFailed?reply+" I couldn’t save it, so it only lasts until I close.":reply;
     // The bar says it too, because the reply can be next to the pointer or only spoken.
-    void ShowOnBar(string reply){
+    void ShowOnBar(string reply,BarKind kind=BarKind.Done){
         int end=reply.IndexOf(". ",StringComparison.Ordinal);
         string first=(end<0?reply:reply[..end]).TrimEnd('.');
-        if(first.Length>48)first="Changed. “Put it back” undoes it";
-        AfterThis(()=>{story.Say(first.StartsWith("That needs",StringComparison.Ordinal)?BarKind.Problem:BarKind.Done,first,Now,5000);RefreshPill();});
+        if(first.Length>48)first=kind==BarKind.Done?"Changed. “Put it back” undoes it":"I left it as it is";
+        AfterThis(()=>{story.Say(kind,first,Now,5000);RefreshPill();});
     }
     void SettingsTouched()=>panel?.Refresh();
 
@@ -59,25 +63,33 @@ public partial class Popup
     void Changed<T>(string what,T was,Func<T> read,Action<T> set,string done){
         T mine=read();
         Restorable(what,()=>{
-            if(!Equals(read(),mine))return "That was changed again since, so I left it alone.";
+            if(!Equals(read(),mine))return new("That was changed again since, so I left it alone.",false);
             panelTrouble="";set(was);
-            return panelTrouble!=""?panelTrouble:Equals(read(),was)?done:"I couldn’t put that back.";
+            return panelTrouble!=""?new(panelTrouble,false):Equals(read(),was)?new(done):new("I couldn’t put that back.",false);
         });
     }
-    void Restorable(string what,Func<string> back){
+    // The click is for a change that itself needs one from a voice that isn't known.
+    void Restorable(string what,Func<Told> back,(string Title,string Text)? click=null){
         UndoStep step=null!;
-        string Back(){
-            lastChange=null;
-            UndoLog.LastChange()?.Remove(step);
-            string done=back();SettingsTouched();
-            return done;
+        Told Back(){
+            if(click is {} c && strangerAsked)return new(Guarded(false,"",c.Title,c.Text,"Put it back",()=>GoBack().Say),false);
+            return GoBack();
         }
-        step=new UndoStep("own setting",what){Back=_=>{Dispatcher.Invoke(Back);return Task.FromResult<string?>(null);}};
+        Told GoBack(){
+            var told=back();SettingsTouched();
+            // Refused by Windows, for example. Then it can be asked again.
+            if(told.Done){UndoLog.LastChange()?.Remove(step);lastChange=null;}
+            return told;
+        }
+        // Undoing a whole job reports what this says. Null means it went back.
+        step=new UndoStep("own setting",what){Back=_=>Task.FromResult(Dispatcher.Invoke(Back) is {Done:false} no?Reason(no.Say):null)};
         Remember(step,Back);
     }
     // Going back would take a guard away, so only a click does it.
-    void ChangedOneWay(string what,Func<string> ask)=>Remember(new UndoStep("none",what,Why:"that needs a click"),ask);
-    void Remember(UndoStep step,Func<string> back){
+    void ChangedOneWay(string what,Func<string> ask)=>Remember(new UndoStep("none",what,Why:"that needs a click"),()=>new(ask(),false));
+    // It stands between brackets in a longer sentence.
+    static string Reason(string say)=>say.TrimEnd('.').Replace(". ","; ");
+    void Remember(UndoStep step,Func<Told> back){
         UndoLog.Begin(step.Say);UndoLog.Add(step);
         if(UndoLog.LastChange() is {} job)lastChange=(job,back);
     }
@@ -88,25 +100,40 @@ public partial class Popup
         if(!Dispatcher.HasShutdownStarted)run();
     }
     // A new AI stops everything that runs, so it waits until nothing runs, waits or asks.
+    string? nextAi; // Chosen, and waiting for a quiet moment.
     void SwitchAi(string profile,string size){
-        AiChosen();
+        AiChosen();nextAi=profile;
         int mine=aiChoice;
         WhenFree(()=>{
+            nextAi=null;
             if(brain.Profile==profile && brain.Model==size)return; // Put back before it even changed.
             MarkPreferenceRecoveryAuthorized();
             bool listening=Live;
             StopSession();brain.Release();ApplyProfile(profile,size);Save();ModelInfo();SettingsTouched();
+            story.Say(BarKind.Done,profile switch{"Gaming"=>"I use the small AI now","Balanced"=>"I use the everyday AI now",_=>"I use the AI from before"},Now,5000);RefreshPill();
             if(listening)BeginLive();else _=Prepare();
             CheckStart(true);
-        },overNote:true,still:()=>mine==aiChoice);
+        },overNote:true,still:()=>mine==aiChoice,quiet:true);
+    }
+    // Looks at names and sizes only, so it takes no time.
+    static long ModelBytesMissing(string profile,string size)=>ModelSafety.Required(ModelSafety.Suffix(profile switch{"Gaming"=>"2B","Balanced"=>"4B","Maximum"=>"27B",_=>size})).Where(f=>!ModelSafety.Present(f)).Sum(ModelSafety.PinnedBytes);
+    // The AI in use keeps answering until the other one is here. Null means that it is here.
+    string? AiNotHere(string profile,string name){
+        string size=profile=="Gaming"?"2B":"4B";
+        long bytes=ModelBytesMissing(profile,size);
+        if(bytes==0)return null;
+        string text=$"The {name} AI isn’t on this PC yet. It’s a download of {bytes/1e9:F1} GB. Until it’s here, I keep the AI I have.";
+        WhenFree(()=>Notice("",text,"Get it",()=>FetchAi(profile,size)),overNote:true);
+        return text;
     }
     static bool Big(string model)=>model is "27B" or ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu;
     // Going back to a very large one costs memory, so only a click does it.
     void ChangedAi(string profile,string size,string next){
-        if(Big(size))ChangedOneWay("using a smaller AI",()=>{lastChange=null;return Guarded(false,"","Use the large AI again?","It needs a lot of memory and answers slower.","Use it",()=>{SwitchAi(profile,size);return "I’m going back to the large AI.";});});
+        if(Big(size))ChangedOneWay("using a smaller AI",()=>{lastChange=null;return Guarded(false,"","Use the large AI again?","It needs a lot of memory and answers slower.","Use it",()=>{if(ModelBytesMissing(profile,size)>0)return "The large AI isn’t on this PC anymore, so I kept this one.";SwitchAi(profile,size);return "I’m going back to the large AI.";});});
         else Restorable("which AI I use",()=>{
-            if(brain.Online!=null || brain.Profile!=next && brain.Profile!=profile)return "The AI was changed again since, so I left it alone.";
-            SwitchAi(profile,size);return "I’m going back to the AI from before.";
+            if(brain.Online!=null || brain.Profile!=next && brain.Profile!=profile)return new("The AI was changed again since, so I left it alone.",false);
+            if(ModelBytesMissing(profile,size)>0)return new("The AI from before isn’t on this PC anymore, so I kept this one.",false);
+            SwitchAi(profile,size);return new("I’m going back to the AI from before.");
         });
     }
 
@@ -198,7 +225,12 @@ public partial class Popup
             case Part.Model:{
                 if(brain.Online!=null)return ByClick("AI model","You use an online AI now. Going back to one on this PC needs a click.","Open AI models",()=>FullMenu(3));
                 string now=brain.Profile,model=brain.Model;
-                if(now==c.Name)return c.Name=="Gaming"?"I already use the small AI.":"I already use the everyday AI.";
+                if(nextAi is {} next && next!=c.Name && now==c.Name){
+                    AiChosen();lastChange=null; // Taken back before it happened.
+                    return c.Name=="Gaming"?"I’ll stay with the small AI.":"I’ll stay with the everyday AI.";
+                }
+                if(now==c.Name || nextAi==c.Name)return c.Name=="Gaming"?"I already use the small AI.":"I already use the everyday AI.";
+                if(AiNotHere(c.Name,c.Name=="Gaming"?"small":"everyday") is string wait)return wait;
                 SwitchAi(c.Name,model);ChangedAi(now,model,c.Name);
                 return c.Name=="Gaming"?"I’m switching to the small AI. It leaves the graphics card to your games.":"I’m switching to the everyday AI.";
             }
@@ -207,6 +239,7 @@ public partial class Popup
                 if(!c.On){
                     // Chosen as the only AI, it would go on answering.
                     if(brain is {Online:null,Profile:not "Balanced",Model:"27B"}){
+                        if(AiNotHere("Balanced","everyday") is string wait)return wait;
                         string was=brain.Profile;
                         Set(false);SwitchAi("Balanced","4B");ChangedAi(was,"27B","Balanced");
                         return "I’m switching to the everyday AI. I won’t use the very large one.";
@@ -271,7 +304,7 @@ public partial class Popup
         Changed("which microphone I use",now,()=>AudioSetup.SavedMicrophone,id=>{if(!Listens(id))panelTrouble=AudioTrouble;},"I listen with the microphone from before.");
         // The new one may hear nothing, so going back also has a button.
         var mine=lastChange;
-        WhenFree(()=>Notice("Microphone","I listen with "+pick.Name+" now. It was "+before+".","Put it back",()=>{if(lastChange==mine)Caption(mine!.Value.Back());}),overNote:true,still:()=>mine!=null && lastChange==mine);
+        WhenFree(()=>Notice("Microphone","I listen with "+pick.Name+" now. It was "+before+".","Put it back",()=>{if(lastChange==mine)Caption(mine!.Value.Back().Say);}),overNote:true,still:()=>mine!=null && lastChange==mine);
         return "I listen with "+pick.Name+" now.";
     }
     // Listening goes on with the new microphone. It never stops without a word.
@@ -282,11 +315,11 @@ public partial class Popup
         return true;
     }
 
-    string MicrophoneLevel(SettingChange c,bool clicked=false){
+    string MicrophoneLevel(SettingChange c,bool clicked=false,bool inWindows=false){
         string id=AudioSetup.SavedMicrophone;
         float gain=voice.Gain;
-        // Godview's own gain comes on top of the level in Windows. Take that away first.
-        if(c.Step<0 && gain>1){
+        // Godview's own gain comes on top of the level in Windows. Take that away first, unless the sound was already broken before it.
+        if(c.Step<0 && gain>1 && !inWindows){
             float less=Math.Max(1,MicLevel.LessGain(gain));
             if(!AudioSetup.ChooseGain(voice,less))return AudioTrouble;
             MicLevel.Mine.Reset();
@@ -305,14 +338,14 @@ public partial class Popup
             float set=WindowsMicrophone.Exact(id)??next/100f;
             MicLevel.Mine.Reset();
             Restorable("the microphone level in Windows",()=>{
-                if(WindowsMicrophone.Exact(id) is not float level)return "I can’t reach that microphone now, so I couldn’t put its level back.";
+                if(WindowsMicrophone.Exact(id) is not float level)return new("I can’t reach that microphone now, so I couldn’t put its level back.",false);
                 // Somebody moved it since. That choice is newer.
-                if(!WindowsMicrophone.Near(level,set))return $"The level was changed since, to {WindowsMicrophone.Percent(level)}%. I left it alone.";
-                return WindowsMicrophone.Write(id,exact)?$"Your microphone is back at {now}%.":"Windows didn’t let me put the level back.";
-            });
+                if(!WindowsMicrophone.Near(level,set))return new($"The level was changed since, to {WindowsMicrophone.Percent(level)}%. I left it alone.",false);
+                return WindowsMicrophone.Write(id,exact)?new($"Your microphone is back at {now}%."):new("Windows didn’t let me put the level back.",false);
+            },next<now?($"Set your microphone back to {now}%?","Other apps hear the change too."):null);
             return $"I changed your microphone from {now}% to {next}% in Windows. Other apps hear the change too.";
         }
-        // Other apps use this level too, so a voice that isn't known needs the click.
-        return !clicked && strangerAsked?Guarded(false,"",$"Set your microphone to {next}%?",$"It is at {now}% in Windows. Other apps hear the change too.","Set it",Do):Do();
+        // Other apps use this level too, so a voice that isn't known needs the click to make it louder. Quieter is harmless.
+        return !clicked && strangerAsked && next>now?Guarded(false,"",$"Set your microphone to {next}%?",$"It is at {now}% in Windows. Other apps hear the change too.","Set it",Do):Do();
     }
 }

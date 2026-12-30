@@ -35,6 +35,9 @@ jobs:
           $p = Start-Process cable/VBCABLE_Setup_x64.exe '-i','-h' -PassThru
           if (!$p.WaitForExit(60000)) { $p.Kill(); 'The installer did not end by itself' }
           Start-Service Audiosrv -ErrorAction SilentlyContinue; Start-Sleep 3
+          $at='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone'
+          "Microphones for apps before: $((Get-ItemProperty $at -ErrorAction SilentlyContinue).Value)"
+          New-Item -Force $at | Out-Null; Set-ItemProperty $at Value Allow
           Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
       - name: The app's own code, down and back
         shell: pwsh

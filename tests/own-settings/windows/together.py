@@ -1,7 +1,7 @@
 # The first start, the settings panel and spoken settings in one run: real downloads, a pretend microphone and real clicks.
 # Usage: together.py <app folder built with GodviewLocal=true> <folder with the spoken wav files>. Only for a disposable GitHub runner.
-import json,pathlib,queue,sys,threading,time,wave
-import numpy as np,sounddevice as sd,uiautomation as ui
+import json,pathlib,subprocess,sys,threading,time,wave
+import numpy as np,psutil,sounddevice as sd,uiautomation as ui
 import level,app as gv
 from app import check,near,windows,find,words,dump,prefs,saved,stop,launch,say
 VOICE=pathlib.Path(sys.argv[2]);RATE=48000
@@ -41,6 +41,10 @@ def until(test,seconds,step=1):
         if test():return True
         time.sleep(step)
     return bool(test())
+def alive(when):
+    if not psutil.pid_exists(gv.pid):
+        check(False,"the app is still running "+when);print(subprocess.run(["powershell","-NoProfile","-Command","Get-WinEvent -FilterHashtable @{LogName='Application';Level=2} -MaxEvents 4 | ForEach-Object {$_.ProviderName;$_.Message}"],capture_output=True,text=True).stdout[:5000]);return False
+    return True
 first=level.read();room=Room();models=gv.app/"LocalProfile"/"Drew Orbit"/"Models"
 def files():return sorted((p.name,p.stat().st_size) for p in models.rglob("*") if p.is_file() and p.stat().st_size>20_000_000)
 def ask():
@@ -65,6 +69,7 @@ try:
 
     print("== talking");say("stop reading things out loud");check(saved("Read")==False,"reading aloud is off");ask()
     click(find("PillMic"),"the microphone",10);print("bar",bar(),"|",words("PillText"))
+    if "unavailable" in words("Answer") or "waveIn" in words("CardText") or "microphone" in words("CardText"):print("in Windows:",subprocess.run(["reg","query",r"HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone","/s"],capture_output=True,text=True).stdout[:1500])
     speak("quieter");check(saved("VoiceLoudness")==80,"spoken: talk quieter")
     speak("back");check(saved("VoiceLoudness")==100,"spoken: put it back")
 
@@ -81,9 +86,9 @@ try:
     click(named("Back","ButtonControl"),"Back");click(named("More",part=True,kind="ButtonControl"),"More")
     big=named("Very large AI for hard questions","CheckBoxControl");click(big,"very large AI");check(saved("LargeAi")==True,"clicked: the very large AI is allowed")
     click(big,"it again");check(saved("LargeAi")==False and not any("27B" in n for n,_ in files()),"and not any more, and nothing was downloaded")
-    if gv.bad:dump()
-    ui.SendKeys("{Esc}");time.sleep(1);check(not panel(),"Esc closes the panel");check("Listening" in bar(),"and it still listens: "+bar())
+    print("in front:",ui.GetForegroundControl().Name);ui.SendKeys("{Esc}");time.sleep(1);alive("after Esc");check(not panel(),"Esc closes the panel");check("Listening" in bar(),"and it still listens: "+bar())
 
+    if "Listening" not in bar():dump();sys.exit("Without a working microphone the rest says nothing.")
     print("== questions that need a click")
     speak("micloud");check(near(level.read(),first,.5) and bool(named("Set it","ButtonControl",2)),"an unknown voice gets a question about the microphone level")
     speak("yes",4);check(near(level.read(),first,.5),"a spoken yes changes nothing")

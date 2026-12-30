@@ -316,7 +316,10 @@ public partial class Popup
             button==InstallEngineRuntime?LocalModelSetup.Scope.Runtime:LocalModelSetup.Scope.Model;
         bool complete=scope==LocalModelSetup.Scope.Profile;
         if(complete && brain.Online!=null)return;
-        string profile=brain.Profile,model=brain.Model;
+        // Another AI than the one in use, asked for in words. The one in use stays until this one is here.
+        var other=complete?fetchAi:null;fetchAi=null;
+        int choice=aiChoice;
+        string profile=other?.Profile??brain.Profile,model=other?.Model??brain.Model;
         var plan=new LocalModelSetup(profile,model,scope);
         var status=complete?LocalProgress:button==InstallEngineRuntime?EngineRuntimeStatus:ModelInstallStatus;
         ++modelScan;
@@ -360,10 +363,15 @@ public partial class Popup
             button.Content=original;
             SetInstallationControls(null);
             UpdateModelStatus();
-            if(complete)SetupEnds(installed,canceled,status.Text);
+            if(complete)SetupEnds(installed,canceled,status.Text,(profile,model),other!=null);
         }
         if(!installed)return;
         ModelInfo();
+        // Unless another one was chosen in the meantime.
+        if(other!=null && !check && brain.Online==null && choice==aiChoice){
+            string was=brain.Profile,size=brain.Model;
+            SwitchAi(profile,size);ChangedAi(was,size,profile);return;
+        }
         // Never replace an active task, a new selection or an online provider.
         if(!complete || check || brain.Online!=null || brain.Model!=model || brain.Profile!=profile ||
            Live || session!=null || brain.Ready)return;

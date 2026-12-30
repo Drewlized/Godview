@@ -121,7 +121,7 @@ only show your answers	Aloud off
 text only	-
 only show answers	-
 turn off speech	-
-turn off the voice	-
+turn off the voice	Aloud off
 turn on your voice	Aloud on
 remove the circle	-
 hide your circle	Orb off
@@ -144,3 +144,11 @@ switch the microphone to headset	Microphone headset
 use passive voice	-
 use my own voice	-
 use google voice	-
+use gaming mode	Model Gaming
+turn the voice off	Aloud off
+turn the voice back on	Aloud on
+read replies out loud	Aloud on
+read all replies aloud	Aloud on
+always read everything out loud	Aloud on
+read everything out loud from now on	Aloud on
+turn off gaming mode	-
