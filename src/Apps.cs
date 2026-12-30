@@ -100,7 +100,7 @@ public static class Apps
     internal static bool SameExecutable(string expected,string? observed)=>
         !string.IsNullOrEmpty(observed) && Path.IsPathFullyQualified(expected) &&
         expected.EndsWith(".exe",StringComparison.OrdinalIgnoreCase) &&
-        expected.Equals(observed,StringComparison.OrdinalIgnoreCase);
+        (expected.Equals(observed,StringComparison.OrdinalIgnoreCase) || PersonalApps.SameApp(expected,observed));
     [DllImport("kernel32.dll")]
     private static extern Microsoft.Win32.SafeHandles.SafeProcessHandle OpenProcess(uint access,bool inherit,int pid);
     [DllImport("kernel32.dll",ExactSpelling=true,CharSet=CharSet.Unicode)]
@@ -208,6 +208,7 @@ public static class Apps
     {
         var app = Installed.FirstOrDefault(x => string.Equals(x.Name, exactName, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException("That app isn’t in Orbit’s local app list.");
+        if (app != Helper && !app.Packaged) app = app with { Target = PersonalApps.Current(app.Target) };
         if (app.Packaged)
         {
             // Windows activates an existing package instance if that app supports it.
@@ -258,6 +259,8 @@ public static class Apps
         using (var verified = VerifyHelper()) if (verified != null) result.Add(Helper);
         var roots = new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.LocalApplicationData }
             .Select(x => Environment.GetFolderPath(x)).Where(Path.IsPathFullyQualified).ToArray();
+        string[]? registered = null;
+        string[] homes = [Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)];
         dynamic? shell = null, folder = null, entries = null;
         try
         {
@@ -281,13 +284,18 @@ public static class Apps
                     {
                         // Additional Start menu apps are user-reviewed. Never accept a raw model path or shortcut arguments.
                         if(title.Length is <2 or >65 || !Regex.IsMatch(title,@"^[\p{L}\p{N} .()_+&'-]+$") ||
-                           Regex.IsMatch(title+" "+id,@"(?i)cmd\b|powershell|shellhost|terminal|console|script|prompt|regedit|wsl\b|python|admin|command|uninstall|remove|cleanup|setup|installer|reset|update|elevat|system32|management|repair|diagnostic|services|task manager|registry|control panel|runas|mshta|rundll|bash|developer|debug|scripting|server|activation|security|environment|automation|visual studio|code\b|system tools|driver|firmware|g-?helper|drew.?orbit"))continue;
+                           Regex.IsMatch(title+" "+PersonalApps.Plain(id,homes),@"(?i)cmd\b|powershell|shellhost|terminal|console|script|prompt|regedit|wsl\b|python|admin|command|uninstall|remove|cleanup|setup|installer|reset|update|elevat|system32|management|repair|diagnostic|services|task manager|registry|control panel|runas|mshta|rundll|bash|developer|debug|scripting|server|activation|security|environment|automation|visual studio|code\b|system tools|driver|firmware|g-?helper|drew.?orbit"))continue;
                         if(Regex.IsMatch(id,@"^[a-zA-Z0-9._-]+_[a-z0-9]{13}![a-zA-Z0-9._-]+$"))result.Add(new(title,id));
                         else if(item.ExtendedProperty("System.Link.TargetParsingPath") is string real && real.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)
                             && roots.Take(2).Any(root=>real.StartsWith(root+@"\",StringComparison.OrdinalIgnoreCase))
                             && !Regex.IsMatch(real,@"(?i)install|unins|setup|update|reset|powershell|terminal|cmd\.exe|bash|admin|helper|remove|repair|regedit|script|compiler|console|debug|system32")
                             && File.Exists(real) && string.IsNullOrWhiteSpace(item.ExtendedProperty("System.Link.Arguments") as string))
                             result.Add(new(title,real));
+                        // Most apps that install without an administrator are in AppData. The name of a Windows app stays with that app.
+                        else if(Known.FirstOrDefault(x=>x.Name.Equals(title,StringComparison.OrdinalIgnoreCase)) is var known && known?.Target.StartsWith("Microsoft",StringComparison.OrdinalIgnoreCase)!=true &&
+                            PersonalApps.Program(title,item.ExtendedProperty("System.Link.TargetParsingPath") as string,item.ExtendedProperty("System.Link.Arguments") as string,
+                                homes,registered??=PersonalApps.Registered(),PersonalApps.Newest) is string installed && File.Exists(installed))
+                            result.Add(known==null?new(title,installed):known with{Target=installed});
                         continue;
                     }
                     if (item.ExtendedProperty("System.Link.TargetParsingPath") is not string path) continue;
