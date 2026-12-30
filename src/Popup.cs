@@ -18,6 +18,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Forms=System.Windows.Forms;
 
+using Moment=DrewOrbit.OpeningScore.MenuMoment;
 namespace DrewOrbit;
 public partial class Popup : Window
 {
@@ -84,6 +85,7 @@ public partial class Popup : Window
         if(!check){carryTrouble=AppPaths.Home.CarryOver();OldShortcuts.Replace();}
         Directory.CreateDirectory(Folder);
         var app=new Application { ShutdownMode=ShutdownMode.OnMainWindowClose };
+        if(!check && operation=="show" && !args.Contains("--tray"))MayOpenWithOpening();
         var window=new Popup();
         if(carryTrouble!=null)window.Flow(0,"still in the old folder · "+carryTrouble.GetType().Name);
         if(!check && operation=="show" && args.Contains("--tray")){
@@ -182,6 +184,7 @@ public partial class Popup : Window
         else hot=true;
         SetupHoldToTalk();SetupSteering();
         if(!check)WatchOtherSound();
+        if(!check){OpeningSound.Speaker=()=>voice.ResolveDevice?.Invoke(false,voice.OutputDevice)??voice.OutputDevice;OpeningSound.Reference=voice.OutputReference;}
         if(!check && !fieldMode)SetupWaiting();
         if(!check){SpeakerFilter.Load();voice.AcceptSpeaker=SpeakerFilter.Allow;Streaming.PartialVoice=()=>SpeakerFilter.Enabled;Streaming.Playing=()=>OtherSound.Within(1000);Brain.Vocabulary=q=>Lessons.Mine.Hint(q);}
         Operator.Locate=ScreenText.Locate;
@@ -196,7 +199,7 @@ public partial class Popup : Window
         Closed+=(_,_)=>ModelDownloads.Installed-=OnInstalled;
         RefreshSpeechStatus();
         SetMini(true);
-        SetupDock();if(!check && !fieldMode)SetupPanel();SetupLooks();
+        SetupDock();if(!check && !fieldMode)SetupPanel();SetupLooks();SetupOpenings();
         if(!trayStartup)Opacity=1;
         if(shortcutNotice!=null&&!trayStartup)Caption(shortcutNotice);
         else if(speechSetupNeeded&&!trayStartup)Caption("Select ! to set up voice. Typing is available.");
@@ -212,7 +215,9 @@ public partial class Popup : Window
             return;
         }
         clock.Start();
+        PrepareMenuLight();
         GetReadyToHear();
+        PlayOpeningSoon();
     }
     async Task Prepare(){try{await brain.Prepare();}catch{}}
     IntPtr Message(IntPtr hwnd,int message,IntPtr w,IntPtr l,ref bool handled)
@@ -234,19 +239,22 @@ public partial class Popup : Window
     void Reveal(bool talk)
     {
         if(modal) return;
+        EndOpening();
         previous=Desktop.Target(previous);
         if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
         // Take the final size first, so the menu never flashes up before the bar.
         SetMini(talk);
-        if(!IsVisible) {Show(); Fade(PanelRoot);}
+        if(!IsVisible) {Show(); if(!MenuArrives(talk?Moment.Show:Moment.Open,talk,!talk))Fade(PanelRoot);}
         Activate();
         if(talk) {CloseOptions();if(!Live)Run(null);}
         else Input.Focus();
     }
     void Dismiss(object? s,RoutedEventArgs e)
     {
+        var before=SeeBefore();bool small=mini;
         StopSession();CloseOptions();Home();Input.Clear();
         ClearCard();hidden=DateTime.UtcNow;Hide();SetMini(true);
+        MenuLeaves(before,small?Moment.Hide:Moment.Close,!small);
     }
     void Drag(object s,MouseButtonEventArgs e)
     {
@@ -272,6 +280,9 @@ public partial class Popup : Window
     void SetMini(bool on)
     {
         if(mini==on)return;
+        menuLight?.Stop(); // Whatever is still opening or closing is whole before the size changes.
+        var before=on?SeeBefore():null;
+        if(!on)SeeSpots();
         ShowBox(false);
         mini=on;if(!on)floatingWords?.Hide();
         PlaceReview(on);
@@ -286,7 +297,7 @@ public partial class Popup : Window
         Compact.Content=on?"\uE740":"\uE73F";
         Compact.ToolTip=on?"Open menu":"Switch to the small bar";
         RefreshPill();
-        Fade(on?Pill:Art);
+        if(!IsVisible || !(on?MenuLeaves(before,Moment.Close):MenuArrives(Moment.Open)))Fade(on?Pill:Art);
     }
     void Fade(FrameworkElement element)
     {
@@ -567,6 +578,7 @@ public partial class Popup : Window
             if(!check && !fieldMode)SetMini(true);
             Flow(turn,"settings closed for a request");
         }
+        EndOpening();
         // A click on the microphone must not drop or change a question that is waiting for an answer.
         if(text==null && mode==4 && !Live && !check && !fieldMode){Caption("Answer the question first, or press Cancel.");return;}
         if(text==null && !check && !fieldMode && MissingSpeech())
@@ -660,6 +672,11 @@ public partial class Popup : Window
                 Thread(q,restoredSetting);if(Live)Caption(restoredSetting);return;
             }
             if(!check && !fieldMode){
+                if(!conversationOnly && request!=1 && OpeningTurn(q) is string opened){
+                    predictions.Reset();TraceStep("opening or menu style");
+                    if(opened!="")SayBeside(q,opened);
+                    return;
+                }
                 if(!conversationOnly && request!=1 && ReplyChangeTurn(q,turn) is string changed){
                     predictions.Reset();TraceStep("floating answer changed");
                     if(changed!="")SayBeside(q,changed);
