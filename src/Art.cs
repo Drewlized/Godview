@@ -160,7 +160,7 @@ internal static class Art
             }
             string pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures, Environment.SpecialFolderOption.DoNotVerify);
             if (string.IsNullOrWhiteSpace(pictures)) pictures = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Pictures");
-            string folder = Directory.CreateDirectory(Path.Combine(pictures, "Drew Orbit")).FullName;
+            string folder = Directory.CreateDirectory(Path.Combine(pictures, Edition.Pictures)).FullName;
             string result = Path.Combine(folder, name);
             token.ThrowIfCancellationRequested();
             File.Move(raw, result);

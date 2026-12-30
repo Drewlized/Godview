@@ -19,13 +19,14 @@ public partial class Popup{
     void SetupHoldToTalk(){
         if(check || fieldMode)return;
         // MOD_NOREPEAT keeps one press from arriving as many.
-        foreach(int key in new[]{0x48,0x59})
-            if(RegisterHotKey(handle,HoldKeyId,0x4003,(uint)key)){holdKey=key;break;}
+        string label="";
+        foreach(var key in Edition.HoldKeys)
+            if(RegisterHotKey(handle,HoldKeyId,0x4003,(uint)key.Code)){holdKey=key.Code;label=key.Label;break;}
         if(holdKey==0)return;
         HwndSource.FromHwnd(handle)?.AddHook(HoldMessage);
         holdTimer.Tick+=(_,_)=>PollHold();
         Closed+=(_,_)=>{holdTimer.Stop();voice.Held=false;UnregisterHotKey(handle,HoldKeyId);};
-        tray?.ContextMenuStrip?.Items.Insert(0,new System.Windows.Forms.ToolStripMenuItem($"Hold Ctrl + Alt + {(char)holdKey} to talk"){Enabled=false});
+        tray?.ContextMenuStrip?.Items.Insert(0,new System.Windows.Forms.ToolStripMenuItem($"Hold Ctrl + Alt + {label} to talk"){Enabled=false});
     }
 
     IntPtr HoldMessage(IntPtr hwnd,int message,IntPtr w,IntPtr l,ref bool handled){

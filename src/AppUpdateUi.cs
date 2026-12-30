@@ -13,6 +13,7 @@ public partial class Popup
     async void CheckGodviewUpdates(object sender,RoutedEventArgs e)
     {
         if(check || fieldMode || appUpdateCheck!=null || sender is not Button button)return;
+        if(Edition.Test){MessageBox.Show(this,"This is a separate test copy. It never updates itself or your installed Godview.",Edition.Name,MessageBoxButton.OK,MessageBoxImage.Information);return;}
         using var request=new CancellationTokenSource();
         appUpdateCheck=request;
         EventHandler closed=(_,_)=>request.Cancel();

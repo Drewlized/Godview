@@ -9,7 +9,7 @@ using System.Threading;
 namespace DrewOrbit;
 public static partial class Desktop{
     static string PictureFile(string prefix){
-        var dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),"Drew Orbit");
+        var dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),Edition.Pictures);
         Directory.CreateDirectory(dir);
         return Path.Combine(dir,prefix+" "+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".png");
     }

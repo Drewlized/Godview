@@ -26,7 +26,7 @@ public partial class Popup : Window
         Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
             System.Text.Encoding.UTF8.GetBytes(AppContext.BaseDirectory.ToUpperInvariant())))[..16];
 #else
-    const string Unique=@"Local\DrewOrbit.Main.2026";
+    const string Unique=Edition.Installed;
 #endif
     static readonly string Folder=Path.Combine(AppPaths.LocalDataRoot,"Drew Orbit");
     static readonly string PrefFile=Path.Combine(Folder,"preferences.json");
@@ -163,12 +163,12 @@ public partial class Popup : Window
         HwndSource.FromHwnd(handle)?.AddHook(Message);
         if(!check)
         {
-            hot=RegisterHotKey(handle,1,0x4003,0x4F);
-            if(!hot) {hot=RegisterHotKey(handle,1,0x4003,0x4A);combo="Ctrl + Alt + J";}
+            foreach(var key in Edition.OpenKeys){combo=key.Label;if(hot=RegisterHotKey(handle,1,0x4003,key.Code))break;}
+            Title=Edition.Name;
             var icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)??System.Drawing.SystemIcons.Application;
-            tray=new Forms.NotifyIcon{Icon=icon,Text="Godview",Visible=true,ContextMenuStrip=new Forms.ContextMenuStrip()};
+            tray=new Forms.NotifyIcon{Icon=icon,Text=Edition.Name,Visible=true,ContextMenuStrip=new Forms.ContextMenuStrip()};
             tray.MouseClick+=(_,e)=>{if(e.Button==Forms.MouseButtons.Left)Reveal(false);};
-            tray.ContextMenuStrip.Items.Add("Show Godview",null,(_,_)=>Reveal(false));
+            tray.ContextMenuStrip.Items.Add("Show "+Edition.Name,null,(_,_)=>Reveal(false));
             tray.ContextMenuStrip.Items.Add("Talk",null,(_,_)=>Reveal(true));
             tray.ContextMenuStrip.Items.Add("Stop",null,(_,_)=>TaskAction("--stop"));
             tray.ContextMenuStrip.Items.Add("Stop and hide",null,(_,_)=>TaskAction("--hide"));

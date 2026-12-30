@@ -275,7 +275,7 @@ public sealed class Gestures : Window
         arm.Content=active?"Pause control":"Start control";
         indicator.Text=active?"CONTROL ON":"PREVIEW";
         indicator.Foreground=active?Amber:Aqua;
-        hint.Text=active?"Selected display active. Minimize this window to work. Ctrl + Alt + K turns off the camera.":"Preview only. Place your fingertip inside the dotted area and adjust hand travel.";
+        hint.Text=active?"Selected display active. Minimize this window to work. "+Edition.CameraLabel+" turns off the camera.":"Preview only. Place your fingertip inside the dotted area and adjust hand travel.";
         if(displayChanged)hint.Text="Choose an available display before starting control.";
     }
 
@@ -284,8 +284,8 @@ public sealed class Gestures : Window
         try
         {
             if (devices.SelectedIndex < 0) return;
-            registered=RegisterHotKey(hwnd,Hotkey,0x4003,0x4B);
-            if(!registered) { Stop("Shortcut unavailable","Ctrl + Alt + K is in use. Free it before enabling the camera."); return; }
+            registered=RegisterHotKey(hwnd,Hotkey,0x4003,Edition.CameraKey);
+            if(!registered) { Stop("Shortcut unavailable",Edition.CameraLabel+" is in use. Free it before enabling the camera."); return; }
             string dir=Path.Combine(AppContext.BaseDirectory,"camera");
             var info=new ProcessStartInfo(Path.Combine(dir,@"runtime\python.exe"))
             {
