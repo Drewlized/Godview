@@ -13,8 +13,9 @@ namespace DrewOrbit;
 /// </summary>
 internal static class WindowsProblems
 {
-    internal sealed record Step(string Do,string Risk,string? Warn,string? How,string? Page,string? Act){
-        internal bool AsksFirst=>Risk!="reversible";
+    internal sealed record Step(string Do,string Risk,bool Ask,string? Warn,string? How,string? Page,string? Act){
+        // Anything GODVIEW would change itself asks, whatever the list says.
+        internal bool AsksFirst=>Ask || Act!=null || Risk!="reversible";
     }
     internal sealed record Problem(string Id,string Title,Regex[] Match,string[] Read,string Done,Step[] Steps);
 
@@ -36,9 +37,10 @@ internal static class WindowsProblems
             p.GetProperty("read").EnumerateArray().Select(r=>r.GetString()!).ToArray(),Need(p,"done"),
             p.GetProperty("steps").EnumerateArray().Select(s=>{
                 string risk=Need(s,"risk");
-                if(risk is not("reversible" or "interrupts" or "destructive"))throw new FormatException("Unknown risk "+risk);
-                if(risk!="reversible" && Text(s,"warn")==null)throw new FormatException("A risky step needs a warning.");
-                return new Step(Need(s,"do"),risk,Text(s,"warn"),Text(s,"how"),Text(s,"page"),Text(s,"act"));
+                if(risk is not("reversible" or "interrupts" or "destructive" or "system" or "access"))throw new FormatException("Unknown risk "+risk);
+                bool ask=s.GetProperty("ask").GetBoolean();
+                if((ask || risk!="reversible") && Text(s,"warn")==null)throw new FormatException("A step that asks needs a warning.");
+                return new Step(Need(s,"do"),risk,ask,Text(s,"warn"),Text(s,"how"),Text(s,"page"),Text(s,"act"));
             }).ToArray())).ToArray();
     }
 
@@ -52,7 +54,9 @@ internal static class WindowsProblems
         q=Regex.Replace(q,@"^why (is|are) (?:my |the )?(\w+(?: monitor)?) (.+)$","$2 $1 $3");
         if(Regex.IsMatch(q,@"^(?:search|google|play|watch|type|write|send|email|message|text|tell|say|copy|open|draw|translate|remember)\b") ||
            Regex.IsMatch(q,@"\b(?:explain|how does|what does|what is a|who|article|video|song|story|movie|lyrics|if|unless|example|used to|yesterday|last (?:week|year|month)|was|were|wasnt|fixed|would|should|his|her|their|friend|friends|dont (?:fix|help)|never mind)\b"))return null;
-        return All.Value.FirstOrDefault(p=>p.Match.Any(m=>m.IsMatch(q)));
+        if(Regex.IsMatch(q,@"\b(?:food|pizza|chicken|meat|fish|lake|river|pipes?|water|ground|shoulder|account|funds|assets|wages|prices?)\b.*\bfrozen\b"))return null;
+        try{return All.Value.FirstOrDefault(p=>p.Match.Any(m=>m.IsMatch(q)));}
+        catch(RegexMatchTimeoutException){return null;}
     }
 
     internal enum Answer{None,Yes,No,Next,Fixed,Done,Repeat,Close}
@@ -65,6 +69,7 @@ internal static class WindowsProblems
         if(Regex.IsMatch(q,@"^(?:its |it is |all )?(?:fixed|solved|working|good)(?: now)?$|^(?:yes )?(?:it|that|this) (?:works|worked|helped|did|fixed it|did it)(?: now)?$|^(?:yes|yeah|yep) (?:its|it is) (?:fixed|working)(?: now)?$"))return Answer.Fixed;
         if(Regex.IsMatch(q,@"^(?:(?:go to |whats )?(?:the )?next(?: step| one| fix)?|skip(?: it| this| that)?|(?:no )?(?:it |that )?(?:still )?(?:didnt|doesnt|did not|does not) (?:help|work|fix it)|(?:no )?(?:its )?(?:still )?not (?:working|fixed)|still (?:broken|nothing|the same|no sound|down|slow|frozen|stuck)|what else|keep going|continue(?: the fix)?|no luck)$"))return Answer.Next;
         if(asking)return Answer.None;
+        if(WindowsControl.Heard(cmd))return Answer.Done;
         return WindowsControl.YesNo(cmd) switch{
             // "Okay" only says the step was heard. A plain yes follows "does it work now?".
             true=>Regex.IsMatch(q,@"^(?:yes|yeah|yep|yup)$")?Answer.Fixed:Answer.Done,
@@ -100,14 +105,17 @@ internal sealed class WindowsFix(WindowsProblems.Problem problem)
     {
         var step=problem.Steps[index];
         string place=$"Step {index+1} of {problem.Steps.Length}. ";
-        asking=step.AsksFirst;
-        if(asking)return new(place+step.Do+" "+step.Warn+" Do you want to try this one?");
-        return new(place+step.Do+(index==0 || problem.Steps[index-1].AsksFirst?" Say “next” if that doesn’t help.":""),step);
+        // Reporting a problem isn’t a request to open a window, so the first page asks too.
+        asking=step.AsksFirst || index==0 && step.Page!=null;
+        if(asking)return new(place+step.Do+(step.Warn==null?"":" "+step.Warn)+" Do you want to try this one?");
+        return new(place+step.Do+(index==0 || problem.Steps[index-1].AsksFirst && !step.AsksFirst?" Say “next” if that doesn’t help.":""),step);
     }
     /// <summary>Null means the words were not about this list.</summary>
     internal FixTurn? Reply(string cmd)
     {
         if(index>=problem.Steps.Length)return null;
+        // "Okay" can only mean that the question was heard. Ask it again.
+        if(asking && WindowsControl.Heard(cmd))return Show();
         switch(WindowsProblems.Read(cmd,asking)){
             case WindowsProblems.Answer.Yes:
                 asking=false;

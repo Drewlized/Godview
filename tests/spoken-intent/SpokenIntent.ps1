@@ -7,6 +7,7 @@ param(
     [string]$Source,       # another revision's src folder, to compare before and after
     [int]$MaxWrong=-1,     # fail when more wrong actions than this are seen
     [int]$MinPass=-1,
+    [string]$Flow,         # a C# file with its own Flow() to run in place of the phrase list
     [switch]$Trace
 )
 $ErrorActionPreference='Stop'
@@ -37,14 +38,20 @@ function Set-Stub($file,$signature,$body){
     if($s.Substring($at,$open-$at) -match '=>|;'){throw "Not a block body: $signature"}
     $code[$file]=$s.Substring(0,$open+1)+' if(SpokenProbe.Window!=0){'+$body+'} '+$s.Substring($open+1)
 }
+if($Flow){Copy-Item -LiteralPath $Flow "$work/Flow.cs"}
 try{
-    Set-Once 'Popup.cs' 'await TypedPaint();' 'await SpokenIntent();'
+    Set-Once 'Popup.cs' 'await TypedPaint();' $($Flow ? 'await Flow();' : 'await SpokenIntent();')
+    # Radios, screens, players, sound and Settings pages. Revisions from before these requests have none.
+    if(Test-Path "$work/WindowsHardware.cs"){
+        Copy-Item "$PSScriptRoot/WindowsStub.cs" $work
+        Set-Once 'WindowsTurn.cs' 'IWindowsHardware windows=new WindowsHardware();' 'IWindowsHardware windows=new SpokenWindows();'
+    }
     # One ordinary browser window, with no page, pointer or video.
     Set-Stub 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'return SpokenProbe.Window;'
-    Set-Stub 'Desktop.cs' 'public static string Name(IntPtr hwnd)' 'return "Example Domain - Google Chrome";'
+    Set-Stub 'Desktop.cs' 'public static string Name(IntPtr hwnd)' 'return SpokenProbe.Browsing?"Example Domain - Google Chrome":"Notes - Notepad";'
     Set-Stub 'Desktop.cs' 'public static bool Viewable(IntPtr h)' 'return true;'
     Set-Stub 'Desktop.cs' 'public static IntPtr RequestedTarget(string q,IntPtr fallback)' 'return fallback;'
-    Set-Stub 'BrowserOps.cs' 'internal static bool Browser(IntPtr h)' 'return true;'
+    Set-Stub 'BrowserOps.cs' 'internal static bool Browser(IntPtr h)' 'return SpokenProbe.Browsing;'
     Set-Stub 'OrdinalTabs.cs' 'internal static IntPtr BrowserTarget(IntPtr old)' 'return old;'
     Set-Stub 'YouTube.cs' 'internal static bool VideoWindow(IntPtr h)' 'return false;'
     Set-Stub 'PageLinks.cs' 'internal static PageRequest? MatchPageTitle(nint h,string title,CancellationToken ct)' 'return null;'
@@ -95,7 +102,7 @@ try{
     Set-Once 'Brain.cs' 'public Task Prepare()=>' 'public Task Prepare()=>SpokenProbe.Window!=0?Task.CompletedTask:'
     foreach($file in Get-ChildItem $work -File -Filter '*.cs'){
         $s=Get-Code $file.Name
-        if($file.Name -ne 'Harness.cs'){
+        if($file.Name -notin 'Harness.cs','WindowsStub.cs','Flow.cs'){
             $s=$s.Replace('Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)','System.IO.Path.GetFullPath("ONLY-FIXTURE")')
             $s=[regex]::Replace($s,'(?<![\w.])(?:System\.Diagnostics\.)?Process\.Start\(','SpokenProbe.NoStart(')
         }
@@ -108,6 +115,12 @@ try{
         powershell.exe -NoProfile -File ./PrivateDesktop.ps1 | Out-Null
         if($LASTEXITCODE){Get-Content ./run-*/verification.txt -Tail 5 | Out-Host;throw 'Private test desktop failed'}
         $log=@(Get-Content ./run-*/verification.txt)
+        if($Flow){
+            $log | Write-Output
+            if($Trace){Get-Content ./run-*/trace.txt -ErrorAction Ignore}
+            if($log[-1] -ne 'END OF FLOW' -or $log -match '^FAIL'){throw 'Flow failed'}
+            return
+        }
         if($log[-1] -ne 'END OF SPOKEN INTENT'){$log[-1] | Out-Host;throw 'Run incomplete'}
         $rows=$log | Select-Object -SkipLast 1
         $rows | Where-Object {$_ -notmatch '^PASS'} | Sort-Object {('WRONG','MISS','MODEL').IndexOf(($_ -split "`t")[0])} -Stable | Write-Output

@@ -11,35 +11,47 @@
   "read": [
    "bluetooth"
   ],
-  "done": "The device should show Connected in the Bluetooth list.",
+  "done": "The device should show Connected in the Bluetooth list. Headphones should also be the sound output.",
   "steps": [
    {
     "risk": "interrupts",
-    "do": "Turn Bluetooth off and on again.",
-    "warn": "Every Bluetooth device disconnects for a moment, including a headset or mouse you are using.",
+    "ask": true,
+    "do": "Turn Bluetooth off and on again. If Airplane mode is on, turn that off first.",
+    "warn": "Every Bluetooth device disconnects, including a keyboard, mouse or headset. Keep a wired or built-in way to turn it back on.",
     "act": "bluetooth-restart"
    },
    {
     "risk": "reversible",
+    "ask": false,
     "do": "Charge the device, turn it off and on, and keep it near the PC."
    },
    {
     "risk": "reversible",
+    "ask": false,
     "do": "On this page, set Bluetooth devices discovery to Advanced if the device is missing from the list.",
     "page": "ms-settings:connecteddevices"
    },
    {
     "risk": "destructive",
+    "ask": true,
     "do": "Remove the device from Windows and pair it again.",
-    "warn": "Its pairing is deleted, so it must go back into pairing mode to connect.",
+    "warn": "The saved pairing is deleted, so the device must go back into pairing mode.",
     "how": "Open the three dots beside the device, choose Remove device, then Add device.",
     "page": "ms-settings:bluetooth"
    },
    {
-    "risk": "interrupts",
+    "risk": "system",
+    "ask": true,
+    "do": "Run the Bluetooth troubleshooter.",
+    "warn": "It asks before it runs diagnostics, and it can change settings by itself.",
+    "how": "Press Start, open Get Help, and type “Bluetooth troubleshooter”."
+   },
+   {
+    "risk": "system",
+    "ask": true,
     "do": "Reinstall the Bluetooth adapter.",
-    "warn": "Bluetooth keyboards and mice stop working during this, and the PC has to shut down. Save your work and have a wired mouse ready.",
-    "how": "Windows doesn’t let me click in that window, so this part is yours. Right-click Start, open Device Manager, expand Bluetooth, right-click the adapter and choose Uninstall device. Then shut down and start again."
+    "warn": "The PC shuts down. Bluetooth keyboards and mice stop working until the adapter is back. Save your work and have a wired mouse ready.",
+    "how": "Windows doesn’t let me click in that window, so this part is yours. Right-click Start and open Device Manager. Expand Bluetooth, right-click the adapter and choose Uninstall device. Then shut down and start again."
    }
   ]
  },
@@ -59,29 +71,43 @@
   "steps": [
    {
     "risk": "reversible",
-    "do": "I checked the default device for mute. Turn its volume up if it reads low, and check the volume inside the app too.",
+    "ask": true,
+    "do": "Unmute the default sound device.",
+    "warn": "Sound can return suddenly, so take headphones off first.",
+    "how": "Raise the volume slowly, first for the PC and then inside the app.",
     "act": "unmute"
    },
    {
     "risk": "reversible",
+    "ask": false,
     "do": "Under Output on this page, choose the speakers or headphones you are using.",
     "page": "ms-settings:sound"
    },
    {
     "risk": "reversible",
-    "do": "On this page, set Audio enhancements to Off for that device.",
+    "ask": false,
+    "do": "On this page, set Audio enhancements to Off for that device. You can set it back later.",
     "page": "ms-settings:sound-defaultoutputproperties"
    },
    {
-    "risk": "interrupts",
-    "do": "Restart the Windows audio services.",
-    "warn": "Sound stops in every app for a moment.",
-    "how": "Windows doesn’t let me click in that window, so this part is yours. Press Start, type Services and open it as administrator. Right-click Windows Audio Endpoint Builder and choose Restart. Accept restarting Windows Audio with it."
+    "risk": "system",
+    "ask": true,
+    "do": "Run the audio troubleshooter.",
+    "warn": "It asks before it runs diagnostics, and it can change settings by itself.",
+    "how": "Press Start, open Get Help, and type “audio troubleshooter”."
    },
    {
     "risk": "interrupts",
-    "do": "Reinstall or roll back the audio driver.",
-    "warn": "Sound can drop out and the PC may need a restart. Save your work first.",
+    "ask": true,
+    "do": "Restart the Windows audio services.",
+    "warn": "Sound in every app stops for a moment.",
+    "how": "Windows doesn’t let me click in that window, so this part is yours. Press Start, type Services and open it as administrator. Right-click Windows Audio Endpoint Builder and choose Restart. Accept restarting Windows Audio with it."
+   },
+   {
+    "risk": "system",
+    "ask": true,
+    "do": "Update or roll back the audio driver.",
+    "warn": "Sound may drop out and a restart may be needed. Windows doesn’t offer Roll Back for every driver.",
     "how": "Windows doesn’t let me click in that window, so this part is yours. Right-click Start and open Device Manager. Expand Sound, video and game controllers, open your device, and use the Driver tab."
    }
   ]
@@ -95,31 +121,38 @@
    "\\b(?:mic|microphone) (?:\\w+ ){0,2}?{bad}"
   ],
   "read": [],
-  "done": "The input level on the sound page should move while you talk.",
+  "done": "The input level on the sound page should move while you talk, and the calling app should show the same device.",
   "steps": [
    {
     "risk": "reversible",
+    "ask": false,
     "do": "Check the headset’s own mute switch."
    },
    {
-    "risk": "reversible",
-    "do": "On this page, turn on Microphone access and Let desktop apps access your microphone. This lets apps use the microphone.",
+    "risk": "access",
+    "ask": true,
+    "do": "Turn on microphone access for apps.",
+    "warn": "This gives apps access to the microphone. Desktop apps can’t be switched off one by one.",
+    "how": "On this page, turn on Microphone access, Let apps access your microphone, and Let desktop apps access your microphone.",
     "page": "ms-settings:privacy-microphone"
    },
    {
     "risk": "reversible",
+    "ask": false,
     "do": "On this page, check that this is the microphone you use, then choose Start test and talk.",
     "page": "ms-settings:sound-defaultinputproperties"
    },
    {
     "risk": "reversible",
+    "ask": false,
     "do": "In the app you are calling with, choose the same microphone. It can differ from the Windows default."
    },
    {
-    "risk": "interrupts",
-    "do": "Reinstall the audio device.",
-    "warn": "The PC restarts. Save your work first.",
-    "how": "Windows doesn’t let me click in that window, so this part is yours. Right-click Start, open Device Manager, expand Audio inputs and outputs, right-click the microphone and choose Uninstall device. Then restart."
+    "risk": "system",
+    "ask": true,
+    "do": "If Windows doesn’t list the microphone at all, reinstall the audio device.",
+    "warn": "Sound stops until the PC restarts, and the maker’s driver may need to be installed again. Save your work first.",
+    "how": "Windows doesn’t let me click in that window, so this part is yours. Right-click Start and open Device Manager. Expand Sound, video and game controllers, right-click the audio device and choose Uninstall device. Then restart."
    }
   ]
  },
@@ -140,38 +173,46 @@
   "steps": [
    {
     "risk": "interrupts",
+    "ask": true,
     "do": "Turn Wi-Fi off and on again.",
-    "warn": "The connection drops for a few seconds.",
+    "warn": "Calls, downloads and remote sessions stop.",
     "act": "wifi-restart"
    },
    {
     "risk": "reversible",
-    "do": "On this page, turn off a manual proxy you don’t recognize. A work network may need its proxy, so ask first if this is a work PC.",
+    "ask": true,
+    "do": "Turn off a manual proxy you don’t recognize.",
+    "warn": "A work, school or filtering service may need its proxy. Write down the address first.",
+    "how": "On this page, look under Manual proxy setup.",
     "page": "ms-settings:network-proxy"
    },
    {
     "risk": "destructive",
+    "ask": true,
     "do": "Forget the Wi-Fi network and join it again.",
-    "warn": "Windows deletes the saved password, so have the Wi-Fi password ready.",
+    "warn": "Windows deletes the saved password, so have it ready.",
     "how": "Choose your network in this list, select Forget, then join it again from the taskbar.",
     "page": "ms-settings:network-wifisettings"
    },
    {
     "risk": "interrupts",
+    "ask": true,
     "do": "Restart the modem and router.",
     "warn": "Everyone on this network goes offline for a few minutes.",
     "how": "Unplug the modem and the router, wait a minute, plug in the modem, wait for its lights, then plug in the router."
    },
    {
-    "risk": "interrupts",
-    "do": "Reset the Windows network stack with five commands.",
+    "risk": "destructive",
+    "ask": true,
+    "do": "Reset the Windows network settings with commands.",
     "warn": "The connection drops. If you typed in your own IP address, you have to enter it again.",
-    "how": "Windows doesn’t let me click in that window, so this part is yours. Right-click Start and open Terminal (Admin). Run these one at a time:\nnetsh winsock reset\nnetsh int ip reset\nipconfig /release\nipconfig /renew\nipconfig /flushdns\nThen restart the PC."
+    "how": "Windows doesn’t let me click in that window, so this part is yours. Right-click Start and open Terminal (Admin). Run these one at a time:\nipconfig /all\nnetsh winsock reset\nnetsh int ip reset\nipconfig /release\nipconfig /renew\nipconfig /flushdns\nWrite down the addresses the first one shows. Restart the PC at the end."
    },
    {
     "risk": "destructive",
-    "do": "Use Network reset.",
-    "warn": "It removes every network adapter and its settings. VPN software may need to be set up again, and the PC restarts.",
+    "ask": true,
+    "do": "Use Network reset. This is the last resort.",
+    "warn": "It removes every network adapter and its settings, and the PC restarts. VPN software and virtual switches may need to be set up again, and known networks may become public.",
     "how": "On this page, choose Network reset, then Reset now.",
     "page": "ms-settings:network-advancedsettings"
    }
@@ -191,34 +232,33 @@
   "done": "Print one page and check that paper comes out.",
   "steps": [
    {
-    "risk": "reversible",
-    "do": "On this page, open your printer and check that it isn’t shown as offline.",
-    "page": "ms-settings:printers"
-   },
-   {
     "risk": "destructive",
+    "ask": true,
     "do": "Cancel the print jobs that are stuck.",
-    "warn": "Those documents have to be printed again.",
+    "warn": "Those documents have to be printed again. Cancel only the ones you recognize.",
     "how": "Open your printer on this page, choose Open print queue, and cancel the stuck jobs.",
     "page": "ms-settings:printers"
    },
    {
     "risk": "interrupts",
-    "do": "Turn the printer off for a minute, then restart the PC.",
-    "warn": "The PC restarts. Save your work first.",
-    "how": "Turn the printer off, wait 60 seconds, turn it on, then restart the PC."
-   },
-   {
-    "risk": "interrupts",
+    "ask": true,
     "do": "Restart the print service.",
-    "warn": "Other print jobs pause.",
+    "warn": "Printing stops for a moment.",
     "how": "Windows doesn’t let me click in that window, so this part is yours. Press Start, type Services and open it as administrator. Right-click Print Spooler and choose Restart."
    },
    {
     "risk": "destructive",
+    "ask": true,
     "do": "Clear the whole print queue by hand.",
     "warn": "Every waiting print job is deleted.",
-    "how": "Windows doesn’t let me click in that window, so this part is yours. In Services, stop Print Spooler. In File Explorer open C:\\Windows\\System32\\spool\\PRINTERS and delete only the files inside it. Then start Print Spooler again."
+    "how": "Windows doesn’t let me click in that window, so this part is yours. In Services, stop Print Spooler. In File Explorer open C:\\Windows\\System32\\spool\\PRINTERS and delete only the files inside it, not the folder. Then start Print Spooler again."
+   },
+   {
+    "risk": "interrupts",
+    "ask": true,
+    "do": "Turn the printer off for a minute, then restart the PC.",
+    "warn": "The PC restarts. Save your work first.",
+    "how": "Turn the printer off, wait 60 seconds, turn it on, then restart the PC."
    }
   ]
  },
@@ -238,29 +278,45 @@
   "steps": [
    {
     "risk": "interrupts",
+    "ask": true,
     "do": "Restart the PC, then check for updates again.",
     "warn": "The PC restarts. Save your work first.",
     "how": "Restart from the Start menu. Then open this page and choose Check for updates.",
     "page": "ms-settings:windowsupdate"
    },
    {
-    "risk": "reversible",
-    "do": "On this page, find the Windows Update troubleshooter under Other troubleshooters and run it.",
-    "page": "ms-settings:troubleshoot"
-   },
-   {
-    "risk": "reversible",
-    "do": "Make sure there is room. Microsoft suggests at least 20 GB free. This page shows what is using space.",
-    "page": "ms-settings:storagesense"
-   },
-   {
-    "risk": "reversible",
-    "do": "Unplug storage drives and docks you don’t need, then try the update again."
+    "risk": "system",
+    "ask": true,
+    "do": "Run the Windows Update troubleshooter.",
+    "warn": "It asks before it runs diagnostics, and it can change settings by itself.",
+    "how": "Press Start, open Get Help, and type “Windows Update troubleshooter”."
    },
    {
     "risk": "destructive",
+    "ask": true,
+    "do": "Free up space. A Windows upgrade needs at least 20 GB free.",
+    "warn": "Deleted files may not come back. Each item needs its own decision from you.",
+    "how": "Say “my disk is full” and I’ll go through it with you."
+   },
+   {
+    "risk": "interrupts",
+    "ask": true,
+    "do": "Unplug storage drives and docks you don’t need, then try the update again.",
+    "warn": "Eject drives first. A dock may also carry the screen, keyboard and network.",
+    "how": "Eject each drive from the icon near the clock before you unplug it."
+   },
+   {
+    "risk": "system",
+    "ask": true,
+    "do": "Repair damaged Windows files.",
+    "warn": "It changes Windows system files.",
+    "how": "Say “repair windows” and I’ll go through it with you."
+   },
+   {
+    "risk": "destructive",
+    "ask": true,
     "do": "Clear the downloaded update files.",
-    "warn": "The downloaded updates are deleted and have to download again.",
+    "warn": "The downloaded updates are deleted and have to download again, and the update history may be emptied. Back up personal files first.",
     "how": "Windows doesn’t let me click in that window, so this part is yours. In Services, stop Windows Update. In File Explorer open C:\\Windows\\SoftwareDistribution and delete what is inside. Then start Windows Update again."
    }
   ]
@@ -279,6 +335,7 @@
   "steps": [
    {
     "risk": "destructive",
+    "ask": true,
     "do": "Review what Windows suggests deleting.",
     "warn": "Deleted files may not come back. You choose each item, and I won’t delete anything.",
     "how": "Open each section on this page, look at the names and sizes, and pick only what you don’t need.",
@@ -286,6 +343,7 @@
    },
    {
     "risk": "destructive",
+    "ask": true,
     "do": "Uninstall apps you no longer use.",
     "warn": "An app’s data can be lost with it.",
     "how": "Sort this list by size, then uninstall only the apps you recognize and don’t need.",
@@ -293,14 +351,25 @@
    },
    {
     "risk": "reversible",
-    "do": "Move large personal files to another drive. This page shows which kinds take the most space.",
-    "page": "ms-settings:storagesense"
+    "ask": true,
+    "do": "Move large personal files to another drive.",
+    "warn": "Apps and shortcuts that expect the old place won’t find them.",
+    "how": "Copy the files, check that the copies open, and only then remove the originals."
    },
    {
     "risk": "destructive",
+    "ask": true,
     "do": "Empty the Recycle Bin.",
-    "warn": "This is permanent.",
+    "warn": "Everything in it is deleted for good.",
     "how": "Open the Recycle Bin on the desktop, check what is inside, then choose Empty Recycle Bin."
+   },
+   {
+    "risk": "destructive",
+    "ask": true,
+    "do": "Remove the previous Windows version.",
+    "warn": "After this you can’t go back to the earlier version of Windows.",
+    "how": "On this page, open Temporary files, select only Previous Windows installation(s), then choose Remove files.",
+    "page": "ms-settings:storagesense"
    }
   ]
  },
@@ -320,30 +389,44 @@
   "steps": [
    {
     "risk": "interrupts",
+    "ask": true,
     "do": "Close the app using the most memory.",
     "warn": "Unsaved work in it can be lost, so save first.",
-    "how": "Save your work in that app, then close it normally. You can say “close” and its name."
+    "how": "Save your work in that app, then close it normally."
    },
    {
     "risk": "reversible",
-    "do": "On this page, turn off startup apps you don’t need. You can turn them back on the same way.",
+    "ask": false,
+    "do": "On this page, turn off startup apps you don’t need. Leave security, backup and driver software on. You can turn them back on the same way.",
     "page": "ms-settings:startupapps"
    },
    {
     "risk": "reversible",
-    "do": "On this page, set Power mode to Best performance. A laptop battery drains faster.",
+    "ask": false,
+    "do": "On this page, set Power mode to Best performance. It uses the battery faster and the PC may run warmer.",
     "page": "ms-settings:powersleep"
    },
    {
-    "risk": "interrupts",
+    "risk": "destructive",
+    "ask": true,
+    "do": "Free up space if the Windows drive is nearly full.",
+    "warn": "Deleted files may not come back. Each item needs its own decision from you.",
+    "how": "Say “my disk is full” and I’ll go through it with you."
+   },
+   {
+    "risk": "system",
+    "ask": true,
     "do": "Install waiting Windows updates and restart.",
     "warn": "The PC restarts. Save your work first.",
     "how": "Install what this page lists, then restart.",
     "page": "ms-settings:windowsupdate"
    },
    {
-    "risk": "reversible",
-    "do": "On this page, open Virus & threat protection and run a quick scan.",
+    "risk": "interrupts",
+    "ask": true,
+    "do": "Run a quick scan in Windows Security.",
+    "warn": "The PC may restart if the scan needs it. Save your work first.",
+    "how": "On this page, open Virus & threat protection and choose Quick scan.",
     "page": "ms-settings:windowsdefender"
    }
   ]
@@ -357,24 +440,28 @@
    "\\bfroze(?: up)?$"
   ],
   "read": [],
-  "done": "The window should react to a click.",
+  "done": "The window should react to a click, or the app should reopen with your document.",
   "steps": [
    {
     "risk": "reversible",
+    "ask": false,
     "do": "Look behind the window for a question it is waiting on. Alt+Tab shows every window."
    },
    {
     "risk": "reversible",
+    "ask": false,
     "do": "Give it a minute. Windows says “not responding” after a few seconds, even when an app is only busy."
    },
    {
     "risk": "interrupts",
+    "ask": true,
     "do": "Close the app normally.",
     "warn": "Unsaved work in it can be lost.",
-    "how": "Use the X in its corner, or say “close” and its name. If it asks about saving, choose Save."
+    "how": "Use the X in its corner. If it asks about saving, answer that yourself."
    },
    {
     "risk": "destructive",
+    "ask": true,
     "do": "End the app in Task Manager.",
     "warn": "Unsaved work in that app is lost.",
     "how": "Windows doesn’t let me click in that window, so this part is yours. Press Ctrl+Shift+Esc, select the app and choose End task. Don’t end anything named Windows or System."
@@ -393,24 +480,39 @@
   "steps": [
    {
     "risk": "interrupts",
+    "ask": true,
     "do": "Close the app completely and open it again.",
     "warn": "Unsaved work in it can be lost.",
     "how": "Close it, check the arrow near the clock in case it still runs there, then open it again."
    },
    {
-    "risk": "reversible",
-    "do": "Update the app, from the Microsoft Store or from its own menu."
+    "risk": "system",
+    "ask": true,
+    "do": "Update the app.",
+    "warn": "The app closes, and going back to the old version may not be possible.",
+    "how": "Use the Microsoft Store or the app’s own update menu."
    },
    {
-    "risk": "reversible",
-    "do": "On this page, open the three dots beside the app, choose Advanced options, then Repair. Not every app offers it.",
+    "risk": "system",
+    "ask": true,
+    "do": "Repair the app. Not every app offers it.",
+    "warn": "The app closes. Microsoft doesn’t say whether its data is kept, so back up anything important.",
+    "how": "On this page, open the three dots beside the app, choose Advanced options, then Repair.",
     "page": "ms-settings:appsfeatures"
    },
    {
+    "risk": "system",
+    "ask": true,
+    "do": "For an older desktop program, use its own repair option.",
+    "warn": "The program’s own installer runs. Read what it offers before choosing.",
+    "how": "Press Start, open Control Panel, then Programs and Features. Select the program and choose Repair or Change."
+   },
+   {
     "risk": "destructive",
+    "ask": true,
     "do": "Reset the app.",
     "warn": "Treat this as deleting the app’s data and sign-in.",
-    "how": "On the same Advanced options page, choose Reset.",
+    "how": "On this page, open the three dots beside the app, choose Advanced options, then Reset.",
     "page": "ms-settings:appsfeatures"
    }
   ]
@@ -426,20 +528,25 @@
   "done": "Try the rename or delete again.",
   "steps": [
    {
-    "risk": "reversible",
-    "do": "Close the file in the program that has it open. A preview in File Explorer counts too."
+    "risk": "interrupts",
+    "ask": true,
+    "do": "Close the file in the program that has it open. A preview in File Explorer counts too.",
+    "warn": "Save your changes first.",
+    "how": "Save the file there, then close it."
    },
    {
     "risk": "interrupts",
+    "ask": true,
     "do": "Close the program that has the file open.",
     "warn": "Unsaved work in it can be lost.",
     "how": "Save your work there, then close it normally."
    },
    {
-    "risk": "interrupts",
-    "do": "Restart the PC, which releases the file.",
-    "warn": "Everything closes. Save your work first.",
-    "how": "Restart from the Start menu, then try the file before opening other apps."
+    "risk": "destructive",
+    "ask": true,
+    "do": "End that program in Task Manager.",
+    "warn": "Unsaved work in it is lost.",
+    "how": "Windows doesn’t let me click in that window, so this part is yours. Press Ctrl+Shift+Esc, select the program and choose End task. Never end anything named Windows or System."
    }
   ]
  },
@@ -456,34 +563,34 @@
   "steps": [
    {
     "risk": "reversible",
+    "ask": false,
     "do": "Press Windows+P and choose Extend."
    },
    {
     "risk": "reversible",
+    "ask": false,
     "do": "Check the cable at both ends, then try another cable or port, and the right input in the monitor’s menu."
    },
    {
-    "risk": "reversible",
-    "do": "On this page, open Multiple displays and choose Detect.",
-    "page": "ms-settings:display"
-   },
-   {
     "risk": "interrupts",
+    "ask": true,
     "do": "Restart the graphics driver.",
-    "warn": "The screens flicker, and a game or video editor may close. Save your work first.",
+    "warn": "The screen goes black for a moment, and a game or video editor may close. Save your work first.",
     "how": "Press Windows+Ctrl+Shift+B."
    },
    {
     "risk": "interrupts",
+    "ask": true,
     "do": "Disconnect docks and adapters and test one monitor alone.",
-    "warn": "Your windows move to the remaining screen.",
+    "warn": "Anything connected through the dock stops, such as network, keyboard and drives. Eject drives first.",
     "how": "Plug one monitor straight into the PC, check it, then add the others one at a time."
    },
    {
-    "risk": "interrupts",
-    "do": "Reinstall or roll back the display driver.",
-    "warn": "The screen can go black for a moment and the PC may restart. Save your work first.",
-    "how": "Windows doesn’t let me click in that window, so this part is yours. Right-click Start, open Device Manager, expand Display adapters, open your graphics card, and use the Driver tab."
+    "risk": "system",
+    "ask": true,
+    "do": "Roll back or reinstall the display driver.",
+    "warn": "The screen may go black for a moment and the PC may restart. Save your work first.",
+    "how": "Windows doesn’t let me click in that window, so this part is yours. Right-click Start and open Device Manager. Expand Display adapters, open your graphics card, and use the Driver tab."
    }
   ]
  },
@@ -499,28 +606,44 @@
   "steps": [
    {
     "risk": "reversible",
+    "ask": false,
     "do": "Open the camera’s cover, or press its key on the keyboard."
    },
    {
-    "risk": "reversible",
-    "do": "On this page, turn on Camera access and Let desktop apps access your camera. This lets apps use the camera.",
+    "risk": "access",
+    "ask": true,
+    "do": "Turn on camera access for apps.",
+    "warn": "This gives apps access to the camera. Desktop apps can’t be switched off one by one.",
+    "how": "On this page, turn on Camera access and Let desktop apps access your camera.",
     "page": "ms-settings:privacy-webcam"
    },
    {
     "risk": "interrupts",
+    "ask": true,
     "do": "Close other apps that use the camera.",
     "warn": "A call or recording in them ends.",
     "how": "Close video call, streaming and recording apps, then try again."
    },
    {
-    "risk": "reversible",
-    "do": "Open the Camera app. If you see a picture there, choose the same camera inside the other app."
+    "risk": "access",
+    "ask": true,
+    "do": "Test the camera in the Camera app.",
+    "warn": "The camera turns on.",
+    "how": "Open the Camera app yourself. If you see a picture there, choose the same camera inside the other app, then close Camera."
    },
    {
-    "risk": "interrupts",
-    "do": "Reinstall or roll back the camera driver.",
-    "warn": "The PC may need a restart. Save your work first.",
-    "how": "Windows doesn’t let me click in that window, so this part is yours. Right-click Start, open Device Manager, expand Cameras, open your camera, and use the Driver tab."
+    "risk": "system",
+    "ask": true,
+    "do": "Run the camera troubleshooter.",
+    "warn": "It asks before it runs diagnostics, and it can change settings by itself.",
+    "how": "Press Start, open Get Help, and type “camera troubleshooter”."
+   },
+   {
+    "risk": "system",
+    "ask": true,
+    "do": "Roll back or reinstall the camera driver.",
+    "warn": "The PC may restart. Windows Hello face sign-in may stop until the maker’s driver is back. Save your work first.",
+    "how": "Windows doesn’t let me click in that window, so this part is yours. Right-click Start and open Device Manager. Expand Cameras, open your camera, and use the Driver tab."
    }
   ]
  },
@@ -535,22 +658,57 @@
   "done": "The scan should say it found no problems, or that it repaired them.",
   "steps": [
    {
-    "risk": "interrupts",
+    "risk": "system",
+    "ask": true,
     "do": "Repair the Windows image.",
-    "warn": "It takes several minutes, needs an internet connection, and changes damaged Windows files.",
+    "warn": "It changes Windows files, downloads them through Windows Update, and can take several minutes.",
     "how": "Windows doesn’t let me click in that window, so this part is yours. Right-click Start and open Terminal (Admin). Run:\nDISM.exe /Online /Cleanup-image /Restorehealth\nWait until it finishes."
    },
    {
-    "risk": "interrupts",
+    "risk": "system",
+    "ask": true,
     "do": "Check every system file.",
-    "warn": "It takes a while. Keep the window open until it reaches 100%.",
+    "warn": "It replaces damaged system files. Keep the window open until it reaches 100%.",
     "how": "Windows doesn’t let me click in that window, so this part is yours. In the same Terminal, run:\nsfc /scannow"
    },
    {
     "risk": "interrupts",
+    "ask": true,
     "do": "Restart the PC and try the original problem again.",
     "warn": "The PC restarts. Save your work first.",
     "how": "Restart from the Start menu."
+   }
+  ]
+ },
+ {
+  "id": "python-opens-store",
+  "title": "Python",
+  "match": [
+   "\\bpython (?:\\w+ ){0,2}?(?:opens?|opened|opening) (?:up )?(?:the |a )?(?:microsoft |windows |app )?(?:store|installer)\\b",
+   "^python (?:is|keeps|started) (?:\\w+ )?installing\\b",
+   "\\bpython install manager (?:just )?(?:opened|opens|started|appeared|popped up|keeps opening)\\b"
+  ],
+  "read": [],
+  "done": "The full path should start the version you expected.",
+  "steps": [
+   {
+    "risk": "reversible",
+    "ask": false,
+    "do": "Start the Python you already have by its full path. Typing only “python” is what opens the Store."
+   },
+   {
+    "risk": "reversible",
+    "ask": true,
+    "do": "Turn off the Windows shortcuts for Python.",
+    "warn": "Other tools that use the short command stop finding it.",
+    "how": "Press Start and search for Manage app execution aliases. Set the App Installer entries for python.exe and python3.exe to Off."
+   },
+   {
+    "risk": "system",
+    "ask": true,
+    "do": "Install Python, if you want it.",
+    "warn": "Check the publisher and version before you install anything.",
+    "how": "Get it from python.org or the Microsoft Store, from the Python Software Foundation."
    }
   ]
  }

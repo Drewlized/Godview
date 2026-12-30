@@ -90,13 +90,13 @@ public partial class Popup{
     string priorSpeech="";
     long priorAt;
     bool replacementExpected;
-    partial void TakeBackWindowsTurn();
+    partial void DropWindowsQuestion();
+    partial void DropLateWindowsAnswer(long spokenAt);
     partial void AnswerWindowsTurn(string words,ref string prior);
     // Stop everything pending, but remember what a bare target would replace.
     void TakeBackSpeech(){
         string prior=priorSpeech;
         ResetTurns();
-        TakeBackWindowsTurn();
         EndTurn();
         priorSpeech=prior;priorAt=Now;replacementExpected=prior.Length>0;
     }
@@ -120,6 +120,7 @@ public partial class Popup{
                     "I’m not sure what to change, so I stopped. Please say the whole request.");
                 return;
             case SpokenRepair.Kind.Unfinished:
+                DropWindowsQuestion();
                 priorSpeech=turn.Text;priorAt=Now;
                 Flow(id,"waiting for the rest of the request");
                 Caption(turn.Text+"… go on");
@@ -178,6 +179,7 @@ public partial class Popup{
             Caption("The pointer or window changed. Please point again and repeat the request.");
             return;
         }
+        DropLateWindowsAnswer(next.at);
         Run(next.words,fromMic:true,point:next.point,turn:next.id);
     }
 }

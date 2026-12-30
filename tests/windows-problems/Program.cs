@@ -7,7 +7,7 @@ void Check(bool ok,string name){
     Console.WriteLine("PASS "+name);passed++;
 }
 var all=WindowsProblems.All.Value;
-Check(all.Length==14 && all.Select(p=>p.Id).Distinct().Count()==14,"14 problems");
+Check(all.Length==15 && all.Select(p=>p.Id).Distinct().Count()==15,"15 problems");
 var known=WindowsSettings.Pages.Value.Select(p=>p.Uri).ToHashSet();
 string[] acts=["unmute","wifi-restart","bluetooth-restart"];
 Check(all.SelectMany(p=>p.Steps).All(s=>s.Page==null || known.Contains(s.Page)),"every page is in the Settings list");
@@ -57,7 +57,8 @@ foreach(var problem in all){
 }
 var wifi=new WindowsFix(all.First(p=>p.Id=="wifi"));wifi.Start();
 Check(wifi.Resume() is {Run:null} && wifi.Asking,"coming back asks again");
-Check(wifi.Reply("okay")!.Run?.Act=="wifi-restart" && wifi.Reply("okay") is {Run:null,Ended:false},"okay approves a question once, then only acknowledges");
+Check(wifi.Reply("okay") is {Run:null} && wifi.Asking,"okay doesn’t approve a question");
+Check(wifi.Reply("yes")!.Run?.Act=="wifi-restart" && wifi.Reply("okay") is {Run:null,Ended:false},"yes approves once, then okay only acknowledges");
 Check(wifi.Reply("yes")!.Ended,"yes after the check means fixed");
 var sound=new WindowsFix(all.First(p=>p.Id=="no-sound"));sound.Start();
 Check(sound.Reply("open notepad")==null && sound.Reply("that worked")!.Ended,"other requests pass through, and a fix closes the list");

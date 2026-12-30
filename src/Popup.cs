@@ -510,6 +510,7 @@ public partial class Popup : Window
     }
     async void Run(string? text,bool conversationOnly=false,bool fromMic=false,Desktop.Pointing? point=null,int turn=0)
     {
+        var windowsAsked=TakeWindowsTurn();
         if(fromMic && text!=null && !conversationOnly && attach!=1){
             var single=SingleBrowserTurn(text,pendingChoice is {Expired:false});
             if(single==null || single!=text && IsEcho(single)){
@@ -526,7 +527,6 @@ public partial class Popup : Window
             return;
         }
         if(text==null && Follow.IsChecked==true){BeginLive();return;}
-        var windowsOpen=TakeWindowsTurn();
         var target=previous=Desktop.Target(previous);
         int request=attach;
         EndTurn();Attach(request);
@@ -630,7 +630,7 @@ public partial class Popup : Window
                 recentPage=priorPage;restoredLinks=contextLinks;
                 TraceStep("local appearance");
             }
-            else if(!check && !conversationOnly && request==0 && await WindowsTurn(q,target,windowsOpen,token) is string windowsAnswer){
+            else if(!check && !conversationOnly && request==0 && await WindowsTurn(q,target,windowsAsked,token) is string windowsAnswer){
                 answer=windowsAnswer;TraceStep("windows request");
             }else{
             var explicitControl=Regex.Match(q,@"^(?:orbit[ ,]+)?(?:control (?:the )?(?:desktop|computer)|desktop control)[, :]+(.+)",RegexOptions.IgnoreCase);
@@ -1024,7 +1024,7 @@ public partial class Popup : Window
             }
             token.ThrowIfCancellationRequested();
             TraceStep("response");Thread(q,answer);
-            if(Diagnostic(cmd)==null && !cmd.StartsWith("copy "))recent=q[..Math.Min(q.Length,300)]+" → "+answer[..Math.Min(260,answer.Length)];
+            if(Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate)recent=q[..Math.Min(q.Length,300)]+" → "+answer[..Math.Min(260,answer.Length)];
             Attach(0);
             if(speechTurn.Active)
             {

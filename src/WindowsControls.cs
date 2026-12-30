@@ -18,7 +18,7 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
     const string Screen=@"(?:the |my |this )?(?:(?<scope>all|every|both|laptop|external|screen|display|monitor|computer|pc)(?: (?:the |my |of my )?(?:screens?|displays?|monitors?))? )?(?:screen )?brightness";
     const string Bright=@"(?:the |my |this )?(?:(?<scope>all|every|both|laptop|external) )?(?:(?:the |my |of my )?(?:screens?|displays?|monitors?|laptop))";
     const string Song=@"(?:(?:the|my|this|that|current) )?(?:music|song|track|tune|tunes|playback|podcast|playlist|album)";
-    const string Player=@"(?<app>spotify|vlc|apple music|itunes|tidal|deezer|amazon music|media player)";
+    const string Player=@"(?<app>spotify|vlc|apple music|itunes|tidal|deezer|amazon music|media player|chrome|edge|firefox|brave)";
 
     /// <param name="cmd">The person's own words after Actions.CommandText. Never model output or screen text.</param>
     /// <param name="number">Reads a spoken number, such as Actions.SpokenNumber.</param>
@@ -79,7 +79,7 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
         const string piece=@"(?:song|track)";
         m=Regex.Match(q,@"^(?:(?:(?:play|go to|skip to|skip) )?(?:the )?next "+piece+"|skip (?:this |the |that )?"+piece+")(?: (?:on|in) "+Player+")?$");
         if(m.Success)return new("media","next",0,app(m)!);
-        m=Regex.Match(q,@"^(?:(?:play|go to|go back to|go back) )?(?:the )?(?:previous|last) "+piece+"(?: (?:on|in) "+Player+")?$");
+        m=Regex.Match(q,@"^(?:(?:(?:play|go to|go back to) )?(?:the )?previous|(?:play|go back to) the last) "+piece+"(?: (?:on|in) "+Player+")?$");
         if(m.Success)return new("media","previous",0,app(m)!);
         m=Regex.Match(q,@"^(?:(?:what|which) (?:song|track|music) is (?:this|that|playing|on)|(?:whats|what is) (?:this|that|the current) (?:song|track)|(?:whats|what is) playing|who sings this(?: song)?|(?:whats|what is) (?:the )?name of (?:this|that) song)(?: on "+Player+")?$");
         return m.Success?new("media","read",0,app(m)!):null;
@@ -97,10 +97,14 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
         "brightness"=>Action=="set"?$"Set brightness to {Amount}%?":$"Change brightness by {Amount:+0;-0}%?",
         _=>Action switch{"next"=>"Skip to the next track?","previous"=>"Go to the previous track?","play"=>"Resume the music?",_=>"Pause the music?"}};
 
+    /// <summary>"Okay" is not clear enough to cut someone off.</summary>
+    internal static bool Heard(string cmd)=>WindowsSettings.Words(cmd) is "ok" or "okay" or "alright" or "all right";
+    /// <summary>A question mark without "can you" or "please" asks about the state.</summary>
+    internal static bool OnlyAsks(string q)=>q.Contains('?') && !Regex.IsMatch(q,@"(?i)\b(?:(?:can|could|would|will) (?:you|we)|please|mind)\b");
     /// <summary>Reads the reply to a question. A null answer means the person moved on.</summary>
     internal static bool? YesNo(string cmd)=>WindowsSettings.Words(cmd) switch{
         "yes" or "yeah" or "yep" or "yup" or "sure" or "yes please" or "yes do it" or "yes do that" or "do it" or "do that" or "go ahead" or "yes go ahead" or
-        "ok" or "okay" or "ok do it" or "confirm" or "approve" or "i do" or "yes i do"=>true,
+        "ok do it" or "okay do it" or "confirm" or "approve" or "i do" or "yes i do"=>true,
         "no" or "nope" or "nah" or "no thanks" or "no thank you" or "not now" or "leave it" or "skip" or "skip it" or "skip this" or "skip that"=>false,
         _=>null};
 }

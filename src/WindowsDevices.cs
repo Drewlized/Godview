@@ -1,191 +1,188 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Management;
-using System.Runtime.InteropServices;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using Windows.Devices.Radios;
-using Windows.Media.Control;
-using PlaybackStatus=Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus;
 
 namespace DrewOrbit;
 
-/// <summary>Direct Windows controls. Every reply reports what Windows says afterwards, not what was sent.</summary>
-internal static class WindowsDevices
+/// <summary>Decides what to change and reports what Windows says afterwards, not what was sent.</summary>
+internal sealed class WindowsDevices(IWindowsHardware hardware)
 {
-    // Call from the UI thread: Windows can show a permission question for radio access.
-    internal static async Task<string> SetRadio(bool wifi,bool on,CancellationToken token)
-    {
-        string name=wifi?"Wi-Fi":"Bluetooth",state=on?"on":"off";
-        if(await Radio.RequestAccessAsync().AsTask(token)!=RadioAccessStatus.Allowed)
-            return "Windows didn’t allow me to control "+name+". You can allow it in Settings under Privacy & security, Radios.";
-        var radios=await Find(wifi,token);
-        if(radios.Length==0)return "Windows doesn’t report a "+name+" radio on this PC.";
-        if(radios.Length>1)return $"This PC has {radios.Length} {name} radios, so I left them alone. Open {name} settings to choose one.";
-        var radio=radios[0];
-        if(radio.State==RadioState.Disabled)return name+" is disabled by a hardware switch, its driver or a policy.";
-        var wanted=on?RadioState.On:RadioState.Off;
-        if(radio.State==wanted)return name+" is already "+state+".";
-        token.ThrowIfCancellationRequested();
-        // Once sent, always wait for the result. A cancelled wait would hide a real change.
-        var access=await radio.SetStateAsync(wanted);
-        if(access!=RadioAccessStatus.Allowed)return "Windows refused to turn "+name+" "+state+".";
-        for(int i=0;i<30 && radio.State!=wanted;i++)await Task.Delay(100);
-        return radio.State==wanted?name+" is "+state+".":"I asked Windows to turn "+name+" "+state+", but it still reports "+Say(radio.State)+".";
-    }
-    internal static async Task<string> RestartRadio(bool wifi,CancellationToken token)
-    {
-        string name=wifi?"Wi-Fi":"Bluetooth";
-        string off=await SetRadio(wifi,false,token);
-        if(off!=name+" is off." && off!=name+" is already off.")return off;
-        // Never leave the radio off because the person started talking.
-        await Task.Delay(1500);
-        string on=await SetRadio(wifi,true,CancellationToken.None);
-        return on==name+" is on."?"I turned "+name+" off and on. It is on again.":on;
-    }
-    internal static async Task<string> ReadRadio(bool wifi,CancellationToken token)
-    {
-        string name=wifi?"Wi-Fi":"Bluetooth";
-        var radios=await Find(wifi,token);
-        return radios.Length==0?"Windows doesn’t report a "+name+" radio on this PC.":name+" is "+string.Join(" and ",radios.Select(r=>Say(r.State)))+".";
-    }
-    static async Task<Radio[]> Find(bool wifi,CancellationToken token)=>
-        (await Radio.GetRadiosAsync().AsTask(token)).Where(r=>r.Kind==(wifi?RadioKind.WiFi:RadioKind.Bluetooth)).ToArray();
-    static string Say(RadioState state)=>state switch{RadioState.On=>"on",RadioState.Off=>"off",RadioState.Disabled=>"disabled",_=>"in an unknown state"};
+    internal int Tick=100; // Milliseconds between readings. Tests shorten it.
+    // One radio change at a time, so a restart can't turn a radio back on after a newer request.
+    static readonly SemaphoreSlim radioTurn=new(1,1);
 
-    /// <summary>
-    /// "" uses the display that holds the window, and the built-in panel when that display cannot be controlled.
-    /// Runs off the UI thread because monitors answer slowly.
-    /// </summary>
-    internal static string Brightness(WindowsControl request,IntPtr window,CancellationToken token)
+    static string Name(bool wifi)=>wifi?"Wi-Fi":"Bluetooth";
+    static string Say(RadioPower state)=>state switch{RadioPower.On=>"on",RadioPower.Off=>"off",RadioPower.Disabled=>"disabled",_=>"in an unknown state"};
+
+    /// <summary>A reason to stop, or null when exactly one usable radio was found.</summary>
+    async Task<(string? Stop,RadioPower State)> Ready(bool wifi,CancellationToken token)
     {
-        int Target(int now)=>request.Action=="set"?request.Amount:Math.Clamp(now+request.Amount,request.Amount<0?Math.Min(now,10):0,100);
-        bool read=request.Action=="read";
-        var results=new List<int>();
-        if(request.Scope!="laptop"){
-            var handles=new List<IntPtr>();
-            if(request.Scope is "all" or "external")EnumDisplayMonitors(0,0,(IntPtr m,IntPtr _,IntPtr _,IntPtr _)=>{handles.Add(m);return true;},0);
-            else handles.Add(MonitorFromWindow(window,2));
-            foreach(var handle in handles){token.ThrowIfCancellationRequested();External(handle,read?null:Target,results,token);}
-        }
-        int external=results.Count;
-        if(request.Scope is "all" or "laptop" || request.Scope=="" && external==0)Panel(read?null:Target,results,token);
-        if(results.Count==0)return request.Scope=="laptop"?"This PC has no built-in screen that accepts brightness changes.":
-            "I couldn’t reach a brightness control. On an external monitor, turn on DDC/CI in the monitor’s own menu, or use its buttons.";
-        string levels=string.Join(", ",results.Distinct().Select(x=>x+"%"));
-        return read?"Brightness is "+levels+".":results.Count==1?"Brightness now reads "+levels+".":$"Brightness on {results.Count} screens now reads {levels}.";
+        string name=Name(wifi);
+        if(!await hardware.AllowRadios(token))
+            return("Windows didn’t allow me to control "+name+". You can allow it in Settings under Privacy & security, Radios.",default);
+        var radios=await hardware.Radios(wifi,token);
+        if(radios.Length==0)return("Windows doesn’t report a "+name+" radio on this PC.",default);
+        if(radios.Length>1)return($"This PC has {radios.Length} {name} radios, so I left them alone. Open {name} settings to choose one.",default);
+        if(radios[0]==RadioPower.Disabled)return(name+" is disabled by a hardware switch, its driver or a policy.",default);
+        return(null,radios[0]);
     }
-    static void Panel(Func<int,int>? target,List<int> results,CancellationToken token)
+    async Task<RadioPower> State(bool wifi)
     {
+        try{return await hardware.Radios(wifi,CancellationToken.None).ConfigureAwait(false) is [var only]?only:RadioPower.Unknown;}
+        catch(Exception){return RadioPower.Unknown;}
+    }
+    /// <summary>Sends once and waits for the result. A cancelled wait would hide a real change.</summary>
+    async Task<(bool Accepted,RadioPower State)> Send(bool wifi,bool on)
+    {
+        bool accepted;
+        // An error after sending doesn't prove that nothing changed, so read the radio either way.
+        try{accepted=await hardware.SetRadio(wifi,on).ConfigureAwait(false);}catch(Exception){accepted=false;}
+        var wanted=on?RadioPower.On:RadioPower.Off;
+        var now=await State(wifi).ConfigureAwait(false);
+        for(int i=0;i<(accepted?30:5) && now!=wanted;i++){await Task.Delay(Tick).ConfigureAwait(false);now=await State(wifi).ConfigureAwait(false);}
+        return(accepted,now);
+    }
+    internal async Task<string> SetRadio(bool wifi,bool on,CancellationToken token)
+    {
+        await radioTurn.WaitAsync(token);
         try{
-            int? now=Read();
-            if(now==null)return;
-            if(target!=null){
-                token.ThrowIfCancellationRequested();
-                using var methods=new ManagementObjectSearcher(@"root\wmi","SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE");
-                using var found=methods.Get();
-                foreach(ManagementObject panel in found)using(panel)panel.InvokeMethod("WmiSetBrightness",new object[]{1u,(byte)target(now.Value)});
-                Thread.Sleep(120);
-                now=Read()??now;
-            }
-            results.Add(now.Value);
-        }catch(Exception ex) when(ex is ManagementException or COMException or UnauthorizedAccessException){}
-        static int? Read(){
-            using var search=new ManagementObjectSearcher(@"root\wmi","SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active=TRUE");
-            using var found=search.Get();
-            foreach(ManagementObject panel in found)using(panel)return Convert.ToInt32(panel["CurrentBrightness"]);
-            return null;
-        }
+            string name=Name(wifi),state=on?"on":"off";
+            var (stop,before)=await Ready(wifi,token);
+            if(stop!=null)return stop;
+            if(before==(on?RadioPower.On:RadioPower.Off))return name+" is already "+state+".";
+            token.ThrowIfCancellationRequested();
+            var (accepted,now)=await Send(wifi,on);
+            return now==(on?RadioPower.On:RadioPower.Off)?name+" is "+state+".":
+                (accepted?"I asked Windows to turn "+name+" "+state+", but it still reports "+Say(now)+".":"Windows didn’t turn "+name+" "+state+". It reports "+Say(now)+".");
+        }finally{radioTurn.Release();}
     }
-    static void External(IntPtr monitor,Func<int,int>? target,List<int> results,CancellationToken token)
+    internal async Task<string> RestartRadio(bool wifi,CancellationToken token)
     {
-        if(monitor==0 || !GetNumberOfPhysicalMonitorsFromHMONITOR(monitor,out uint count) || count==0)return;
-        var screens=new PhysicalMonitor[count];
-        if(!GetPhysicalMonitorsFromHMONITOR(monitor,count,screens))return;
+        await radioTurn.WaitAsync(token);
+        try{
+            var (stop,before)=await Ready(wifi,token);
+            if(stop!=null)return stop;
+            token.ThrowIfCancellationRequested();
+            // From here on nothing may stop it: a new request, Stop, or closing Godview. A foreground
+            // thread keeps the program running until the radio is back.
+            var done=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            new Thread(()=>{
+                try{done.SetResult(Restart(wifi,before).GetAwaiter().GetResult());}
+                catch(Exception ex){done.SetException(ex);}
+            }){IsBackground=false,Name="Radio restart"}.Start();
+            return await done.Task;
+        }finally{radioTurn.Release();}
+    }
+    async Task<string> Restart(bool wifi,RadioPower before)
+    {
+        string name=Name(wifi);
+        bool wentOff=before==RadioPower.Off;
+        if(!wentOff){
+            wentOff=(await Send(wifi,false).ConfigureAwait(false)).State==RadioPower.Off;
+            await Task.Delay(Tick*15).ConfigureAwait(false);
+        }
+        // Turning on is safe to repeat. A late "off" can still arrive, so it must stay on for a moment.
+        var now=RadioPower.Unknown;
+        for(int attempt=0;attempt<5;attempt++){
+            now=(await Send(wifi,true).ConfigureAwait(false)).State;
+            if(now==RadioPower.On){
+                await Task.Delay(Tick*(wentOff?5:20)).ConfigureAwait(false);
+                now=await State(wifi).ConfigureAwait(false);
+                if(now==RadioPower.On)break;
+            }
+            await Task.Delay(Tick*10).ConfigureAwait(false);
+        }
+        return now!=RadioPower.On?name+" reports "+Say(now)+", and I couldn’t turn it back on. Press Windows+A and select "+name+" to turn it on.":
+            wentOff?"I turned "+name+" off and on. It is on again.":name+" never reported that it was off, so it may not have restarted. It is on now.";
+    }
+    internal async Task<string> ReadRadio(bool wifi,CancellationToken token)
+    {
+        var radios=await hardware.Radios(wifi,token);
+        return radios.Length==0?"Windows doesn’t report a "+Name(wifi)+" radio on this PC.":Name(wifi)+" is "+string.Join(" and ",radios.Select(Say))+".";
+    }
+
+    internal string Brightness(WindowsControl request,IntPtr window,CancellationToken token)
+    {
+        bool read=request.Action=="read";
+        var levels=new List<int>();var problems=new List<string>();
+        var screens=hardware.Screens(request.Scope,window,token);
         try{
             foreach(var screen in screens){
-                if(!GetMonitorBrightness(screen.Handle,out uint min,out uint now,out uint max) || max<=min)continue;
-                int Percent(uint value)=>(int)Math.Round((value-(double)min)*100/(max-min));
-                if(target!=null){
-                    token.ThrowIfCancellationRequested();
-                    if(!SetMonitorBrightness(screen.Handle,min+(uint)Math.Round((max-min)*target(Percent(now))/100.0)))continue;
-                    Thread.Sleep(80); // Monitors apply a DDC/CI change after they acknowledge it.
-                    if(!GetMonitorBrightness(screen.Handle,out _,out now,out _))continue;
+                token.ThrowIfCancellationRequested();
+                if(screen.Read() is not int now)continue;
+                if(read){levels.Add(now);continue;}
+                // A step never makes the screen too dark to read. Only a named level can, and that asks first.
+                int wanted=request.Action=="set"?request.Amount:Math.Clamp(now+request.Amount,request.Amount<0?Math.Min(now,10):0,100);
+                bool sent;
+                try{sent=screen.Write(wanted);}catch(Exception ex) when(ex is not OperationCanceledException){sent=false;}
+                // Monitors apply a change after they acknowledge it.
+                int? after=null;
+                for(int i=0;i<5;i++){
+                    Thread.Sleep(Tick);
+                    after=screen.Read()??after;
+                    if(after is int level && Math.Abs(level-wanted)<=5)break;
                 }
-                results.Add(Percent(now));
+                if(after==null)problems.Add($"I asked for {wanted}%, but couldn’t read the brightness afterwards.");
+                else if(Math.Abs(after.Value-wanted)>5)problems.Add((sent?$"I asked for {wanted}%, but ":"The change wasn’t accepted, and ")+$"a screen still reads {after}%.");
+                else levels.Add(after.Value);
             }
-        }finally{DestroyPhysicalMonitors(count,screens);}
+        }finally{foreach(var screen in screens)screen.Dispose();}
+        if(levels.Count==0 && problems.Count==0)return request.Scope=="laptop"?"This PC has no built-in screen that accepts brightness changes.":
+            "I couldn’t reach a brightness control for that screen. On an external monitor, turn on DDC/CI in the monitor’s own menu, or use its buttons.";
+        string all=string.Join(", ",levels.Distinct().Select(x=>x+"%"));
+        string said=levels.Count==0?"":read?"Brightness is "+all+".":levels.Count==1?"Brightness now reads "+all+".":$"Brightness on {levels.Count} screens now reads {all}.";
+        return string.Join(" ",problems.Prepend(said).Where(x=>x!=""));
     }
 
     /// <summary>Null means no app offers a media session for this request, so the existing button route can try.</summary>
-    internal static async Task<string?> Media(WindowsControl request,CancellationToken token)
+    internal async Task<string?> Media(WindowsControl request,CancellationToken token)
     {
-        var manager=await GlobalSystemMediaTransportControlsSessionManager.RequestAsync().AsTask(token);
-        var sessions=manager.GetSessions().Where(s=>request.Scope=="" || App(s).Contains(request.Scope,StringComparison.OrdinalIgnoreCase)).ToArray();
-        if(sessions.Length==0)return null;
-        PlaybackStatus Status(GlobalSystemMediaTransportControlsSession s)=>s.GetPlaybackInfo().PlaybackStatus;
-        var playing=sessions.Where(s=>Status(s)==PlaybackStatus.Playing).ToArray();
-        if(playing.Length>1 && request.Action is ("pause" or "next" or "previous"))
-            return "More than one app is playing: "+string.Join(" and ",playing.Select(App).Distinct())+". Say which one, for example “pause "+App(playing[0])+"”.";
-        var current=manager.GetCurrentSession();
-        var session=playing.FirstOrDefault()??sessions.FirstOrDefault(s=>s.SourceAppUserModelId==current?.SourceAppUserModelId)??sessions[0];
-        if(request.Action=="read"){
-            string title=await Title(session,token);
-            return title==""?App(session)+" doesn’t say what is playing.":title+(Status(session)==PlaybackStatus.Playing?" is playing in ":" is paused in ")+App(session)+".";
-        }
-        if(request.Action is "pause" or "play"){
-            var wanted=request.Action=="play"?PlaybackStatus.Playing:PlaybackStatus.Paused;
-            if(Status(session)==wanted)return App(session)+" is already "+(request.Action=="play"?"playing.":"paused.");
-            if(request.Action=="pause" && playing.Length==0)return "Nothing is playing.";
-            bool sent=request.Action=="play"?await session.TryPlayAsync():await session.TryPauseAsync();
-            for(int i=0;sent && i<30;i++){
-                if(Status(session)==wanted)return (request.Action=="play"?"Playing in ":"Paused ")+App(session)+".";
-                await Task.Delay(50);
+        string action=request.Action;
+        var players=(await hardware.Players(token)).Where(p=>request.Scope=="" || p.App.Equals(request.Scope,StringComparison.OrdinalIgnoreCase))
+            .Select(p=>(Player:p,p.State)).ToArray();
+        if(players.Length==0)return null;
+        var playing=players.Where(p=>p.State==PlayerState.Playing).Select(p=>p.Player).ToArray();
+        if(action=="read"){
+            var lines=new List<string>();
+            foreach(var p in playing.Length>0?playing:players.Take(1).Select(x=>x.Player)){
+                string title=await p.Title(token);
+                lines.Add(title==""?p.App+" doesn’t say what is playing.":title+(playing.Length>0?" is playing in ":" is paused in ")+p.App+".");
             }
-            return App(session)+" didn’t confirm that it "+(request.Action=="play"?"started.":"paused.");
+            return string.Join(" ",lines);
         }
-        string before=await Title(session,token);
-        if(!(request.Action=="next"?await session.TrySkipNextAsync():await session.TrySkipPreviousAsync()))
-            return App(session)+" didn’t accept a track change.";
+        if(action=="play" && playing.Length>0)return playing[0].App+" is already playing.";
+        if(action=="pause" && playing.Length==0)return "Nothing is playing"+(request.Scope==""?".":" in "+players[0].Player.App+".");
+        var choices=playing.Length>0?playing:players.Select(p=>p.Player).ToArray();
+        if(choices.Length>1)return Which(action,choices,playing.Length>0);
+        var player=choices[0];string app=player.App;
+        if(!player.Can(action))return app+" doesn’t offer that right now.";
+        string before=action is "next" or "previous"?await player.Title(token):"";
+        token.ThrowIfCancellationRequested();
+        // Send once. If the result is unknown, say so and let the person look before trying again.
+        bool? sent;
+        try{sent=await player.Send(action);}catch(Exception){sent=null;}
+        if(sent==false)return app+" didn’t accept that. I didn’t try again.";
         for(int i=0;i<20;i++){
-            await Task.Delay(100,token);
-            string after=await Title(session,token);
-            if(after!="" && after!=before)return "Now "+after+".";
+            try{
+                if(action is "pause" or "play"){
+                    var now=player.State;
+                    if(action=="play"?now==PlayerState.Playing:now is PlayerState.Paused or PlayerState.Stopped)return (action=="play"?"Playing in ":"Paused ")+app+".";
+                }else if(before!="" && await player.Title(CancellationToken.None) is {Length:>0} after && after!=before)return "Now "+after+".";
+            }catch(Exception){} // The player can close while it changes.
+            await Task.Delay(Tick);
         }
-        return "I asked "+App(session)+" for the "+request.Action+" track. The title hasn’t changed yet.";
+        return action is "pause" or "play"?app+" didn’t confirm that it "+(action=="play"?"started":"paused")+". I asked once. Please check it before asking again.":
+            "I asked "+app+" for the "+action+" track once, but couldn’t confirm that it changed. Please check it before asking again.";
     }
-    static async Task<string> Title(GlobalSystemMediaTransportControlsSession session,CancellationToken token)
+    static string Which(string action,IWindowsPlayer[] choices,bool playing)
     {
-        var media=await session.TryGetMediaPropertiesAsync().AsTask(token);
-        string title=Plain(media?.Title),artist=Plain(media?.Artist);
-        return title==""?"":artist==""?title:title+" by "+artist;
+        string say=playing?" playing":" paused";
+        var apps=choices.Select(p=>p.App).Distinct().ToArray();
+        if(apps.Length==1)return $"{apps[0]} has {choices.Length} players{say}. Please choose the one you mean in its own window.";
+        string example=apps.Select(a=>action switch{"pause"=>"pause "+a,"play"=>"resume "+a,_=>action+" song on "+a})
+            .FirstOrDefault(x=>WindowsControl.Parse(x,_=>null)!=null)??"";
+        return "More than one app is"+say+": "+string.Join(" and ",apps)+"."+(example==""?" Please choose the one you mean in its own window.":" Say which one, for example “"+example+"”.");
     }
-    // Titles come from web pages and files. Show them as short, plain text only.
-    internal static string Plain(string? text)
-    {
-        text=Regex.Replace(Regex.Replace(text??"",@"[\p{Cc}\p{Cf}]"," "),@"\s+"," ").Trim();
-        return text.Length>80?text[..79]+"…":text;
-    }
-    static string App(GlobalSystemMediaTransportControlsSession session)=>AppName(session.SourceAppUserModelId);
-    internal static string AppName(string id)
-    {
-        foreach(var (part,name) in new[]{("spotify","Spotify"),("chrome","Chrome"),("msedge","Edge"),("firefox","Firefox"),("brave","Brave"),("vlc","VLC"),
-            ("zunemusic","Media Player"),("applemusic","Apple Music"),("itunes","iTunes"),("tidal","Tidal"),("deezer","Deezer"),("amazonmusic","Amazon Music")})
-            if(id.Replace(" ","").Contains(part,StringComparison.OrdinalIgnoreCase))return name;
-        string last=Plain(Regex.Replace(id.Split('!')[0].Split('\\')[^1],@"(?i)\.exe$|_[a-z0-9]{13}$",""));
-        return last==""?"The player":last;
-    }
-
-    [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]
-    struct PhysicalMonitor{public IntPtr Handle;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=128)] public string Description;}
-    delegate bool MonitorProc(IntPtr monitor,IntPtr dc,IntPtr area,IntPtr data);
-    [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr dc,IntPtr clip,MonitorProc each,IntPtr data);
-    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr window,uint flags);
-    [DllImport("dxva2.dll",SetLastError=true)] static extern bool GetNumberOfPhysicalMonitorsFromHMONITOR(IntPtr monitor,out uint count);
-    [DllImport("dxva2.dll",SetLastError=true)] static extern bool GetPhysicalMonitorsFromHMONITOR(IntPtr monitor,uint count,[Out] PhysicalMonitor[] monitors);
-    [DllImport("dxva2.dll",SetLastError=true)] static extern bool DestroyPhysicalMonitors(uint count,PhysicalMonitor[] monitors);
-    [DllImport("dxva2.dll",SetLastError=true)] static extern bool GetMonitorBrightness(IntPtr monitor,out uint min,out uint now,out uint max);
-    [DllImport("dxva2.dll",SetLastError=true)] static extern bool SetMonitorBrightness(IntPtr monitor,uint value);
 }
