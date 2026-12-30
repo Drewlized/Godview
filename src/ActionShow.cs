@@ -46,13 +46,9 @@ internal sealed class ActionShow:IDisposable{
     // False when something else already stands there, such as an answer.
     internal Func<Rectangle,bool> Free{get;set;}=_=>true;
     internal bool Lit=>glow!=null;
-<<<<<<< HEAD
     internal bool Running=>timer.Enabled;
     internal static System.Collections.Generic.List<double> Costs=[];
-    internal int Dots=>dots.Count(d=>d.Visible);
-=======
     internal int Dots=>dots.Count(d=>d.Seen);
->>>>>>> 1356225 (fixup! Show what Godview does: dots behind its pointer, a light around the target, the step in words)
     internal ActionShow()=>timer.Tick+=(_,_)=>Guarded(Tick);
 
     void Guarded(Action draw){
