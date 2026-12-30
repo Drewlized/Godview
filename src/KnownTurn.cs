@@ -107,7 +107,7 @@ public partial class Popup{
         if(loop.Solved>0)Flow(traceId,"another way "+loop.Solved);
         // Greyed out is the app's own no, so today's way can't do it either.
         if(!result.Finished && !result.Sent && loop.AppRefuses)return new(loop.Tried+KnownWords.So(done),desk.Idle,desk.Active);
-        return done.Length==0 && !desk.Looked?new(null,idle,h):new(done.Length==0?null:KnownWords.Presses(result,done),desk.Idle,desk.Active,loop.Tried);
+        return done.Length==0 && !desk.Looked?new(null,idle,h,loop.Tried):new(done.Length==0?null:KnownWords.Presses(result,done),desk.Idle,desk.Active,loop.Tried);
     }
 
     // Carries out steps that were written down beforehand, in a window that is open and in front.

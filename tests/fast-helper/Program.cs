@@ -439,4 +439,22 @@ FastResult Task_(Desk desk,Planner planner,FastNotes notes,CancellationToken tok
     }));
     Check(e is InvalidOperationException {Message:"One plan at a time."},"two plans can't run at once");
 }
+// What the review of the known steps found
+{
+    FastResult Known(Desk desk,out FastLoop loop,params KnownStep[] steps){var l=loop=new FastLoop(desk,null,Lasting,desk.Clock);return Play(desk,()=>l.Carry(steps,true,new(),default));}
+    var desk=new Desk();desk.Show("Publish",R(10,10,60,20));
+    var r=Known(desk,out var loop,new(KnownDo.Yours,Text:"Check the names in the list.",Then:new(See:["Publish"])),new(KnownDo.Press,["Publish"],"Button",Then:new(See:["Published"])));
+    Check(r is {Why:FastWhy.Person,Done:0} && desk.Pressed.Count==0 && loop.Tried=="The rest is yours: Check the names in the list.","a part of the person whose sign was there before is never taken as done");
+    desk=new Desk();desk.Rule=_=>FastMay.Person;desk.Show("Delete",R(10,10,60,20));desk.Show("Trash",R(10,60,60,20));
+    r=Known(desk,out _,new KnownStep(KnownDo.Press,["Delete"],"Button",Then:new(See:["Trash"])));
+    Check(r.Why==FastWhy.Person && desk.Pressed.Count==0,"nor a button that only the person presses");
+    desk=new Desk();desk.Rule=s=>FastMay.Ask;desk.Show("Save",R(10,10,60,20));desk.On["Save"]=()=>desk.Show("Name",R(10,60,60,20));desk.On["Enter"]=()=>desk.Show("Ready",R(90,60,60,20));
+    r=Known(desk,out _,new KnownStep(KnownDo.Press,["Save"],"Button",Then:new(See:["Name"])),new KnownStep(KnownDo.Key,Key:"Enter",Then:new(See:["Ready"])));
+    Check(r.Finished && desk.Questions.Count==2 && !desk.Questions[0].Contains("Enter") && desk.Questions[1].Contains("Enter"),"Enter is asked about when its dialog is there: "+string.Join(" / ",desk.Questions));
+    desk=new Desk();desk.Rule=s=>FastMay.Ask;desk.Show("Read / Unread",R(10,10,60,20));desk.On["Read / Unread"]=()=>desk.Show("Ready",R(90,60,60,20));
+    r=Known(desk,out _,new KnownStep(KnownDo.Press,["Mark as read","Read / Unread"],"Button",Then:new(See:["Ready"])));
+    Check(r.Finished && desk.Questions.Count==2 && desk.Questions[1].Contains("Read / Unread"),"a yes for one name is none for another: "+string.Join(" / ",desk.Questions));
+    (string Kind,Rectangle Box)[] apart=[("Button",R(0,0,50,20)),("SplitButton",R(200,0,50,20))],one=[("SplitButton",R(0,0,50,20)),("Button",R(0,0,30,20))];
+    Check(KnownSteps.Meant("Button",apart,c=>c.Kind,c=>c.Box).Length==2 && KnownSteps.Meant("Button",one,c=>c.Kind,c=>c.Box).Length==1 && KnownSteps.Meant("Button",apart,c=>c.Kind).Length==1,"two kinds of button with one name are unclear, one inside the other is not, and a group decides");
+}
 Console.WriteLine($"{passed} checks passed.");

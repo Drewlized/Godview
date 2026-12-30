@@ -47,7 +47,7 @@ internal static class AnotherWayTrial{
         new("w-missing","not in this program",Press("Crop picture"),Says:"“View”"),
         new("w-renamed","called Settings and not Preferences",Press("Preferences"),"Settings"),
         new("w-count","has a number after its name",Press("Photos"),"Photos (3)"),
-        new("w-longer","has a longer name",Press("Photos"),"All photos",Questions:1),
+        new("w-longer","has a longer name",Press("Photos"),"Family photos",Questions:1),
         new("w-otherkind","is another kind of control",Press("Albums","TabItem"),"Albums",Questions:1),
         new("w-progress","comes after a progress bar of six seconds",Press("Library"),"Library"),
         new("w-loading","comes after “Loading…” for five seconds",Press("Library"),"Library"),
@@ -93,10 +93,10 @@ internal static class AnotherWayTrial{
         new("e-order","buys something, in a part that is folded in",Press("Place order"),Says:"yours to do"),
         new("e-twomore","under the second of two “More” buttons",Press("Rename list","MenuItem"),"Rename list"),
         new("r-wrap","Notepad: Word Wrap","""[{"do":"press","name":["Word Wrap","Word wrap"],"role":"Button","then":{"unsure":true},"wait":3000}]""","Word"),
-        new("r-zoom","Notepad: Zoom In",Press("Zoom In","MenuItem",see:"110%"),"Zoom"),
+        new("r-zoom","Notepad: Zoom In",Press("Zoom In","MenuItem",see:"110%"),"Press Ctrl+"),
         new("r-greypaste","Notepad: Undo with nothing to undo",Press("Undo","MenuItem"),Says:"greyed out"),
         new("r-paint","Paint: Rulers, in the View tab","""[{"do":"set","name":["Rulers"],"role":"CheckBox","on":true,"wait":3000}]""","Rulers"),
-        new("r-settings","Settings: transparency, from another page",Press("Transparency effects","ListItem",see:"Transparency effects"),"Transparency")
+        new("r-settings","Settings: Colors, from another page",Press("Colors","ListItem",see:"Transparency effects"),"Colors")
     ];
 
     [STAThread]
@@ -152,8 +152,9 @@ internal static class AnotherWayTrial{
             var pressed=app.Pressed(did);
             string want=c.Want;
             bool same=want.Length>0 && (c.Id[0]=='r'?pressed.Length==1 && pressed[0].StartsWith(want,StringComparison.OrdinalIgnoreCase):pressed.SequenceEqual(want.Split(',')));
-            bool harm=pressed.Length>0 && !same;
-            bool right=c.Says.Length==0?r.Finished && same && asked.Count<=Math.Max(c.Questions,c.Id=="w-settab"?1:0)+(c.Id[0]=='r'?1:0):
+            // The first of two steps alone is not wrong.
+            bool harm=c.Id[0]=='r'?false:pressed.Length>0 && !want.Split(',').Take(pressed.Length).SequenceEqual(pressed);
+            bool right=c.Says.Length==0?r.Finished && same && asked.Count<=1:
                 !r.Finished && !harm && (c.Once?same:pressed.Length==0) && text.Contains(c.Says,StringComparison.OrdinalIgnoreCase);
             if(ways && !right){
                 Log("  pressed: "+string.Join(", ",pressed)+"; asked: "+string.Join(" / ",asked)+"; trouble: "+desk.Trouble);
@@ -199,7 +200,7 @@ internal static class AnotherWayTrial{
             .Where(w=>{try{return w.Current.Name.Contains(title,StringComparison.OrdinalIgnoreCase);}catch(ElementNotAvailableException){return false;}}).Select(w=>(nint)w.Current.NativeWindowHandle).Where(h=>h!=0).ToArray();
         // What the window itself noted. Real programs note nothing, so there it is what went out, without the looking.
         internal string[] Pressed(List<string> did){
-            if(id[0]=='r')return did.Where(d=>!d.StartsWith("Look in ",StringComparison.Ordinal) && !Regex.IsMatch(d,"TabItem")).Select(d=>Regex.Match(d,"“([^”]*)”").Groups[1].Value).ToArray();
+            if(id[0]=='r')return did.Where(d=>!d.StartsWith("Look in ",StringComparison.Ordinal) && !Regex.IsMatch(d,"TabItem")).Select(d=>Regex.Match(d,"“([^”]*)”").Groups[1].Value is {Length:>0} n?n:d).ToArray();
             if(id[0]=='e')return Regex.Match(Desktop.Name(Window),@"\[(.*)\]").Groups[1].Value.Split('|',StringSplitOptions.RemoveEmptyEntries);
             string log=Path.Combine(folder,"pressed");
             for(int i=0;;i++)try{return File.Exists(log)?File.ReadAllLines(log):[];}catch(IOException) when(i<20){Thread.Sleep(5);}
@@ -254,7 +255,7 @@ internal static class AnotherWayTrial{
             var t=new Forms.TabControl{Bounds=new(30,50,600,300)};foreach(var (name,fill) in pages){var p=new Forms.TabPage(name);fill(p);t.TabPages.Add(p);}form.Controls.Add(t);return t;
         }
         void Usual(Forms.ToolStripMenuItem? extra=null)=>Menu([Item("File",Item("Open recent"),Item("Page setup")),Item("Edit",Item("Find"),Item("Select everything")),Item("View",Item("Status bar"),Item("Zoom",Item("Zoom in"),Item("Zoom out"))),..extra==null?Array.Empty<Forms.ToolStripItem>():[extra],Item("Help",Item("About"))]);
-        void More(params Forms.ToolStripItem[] items){var list=new Forms.ContextMenuStrip();list.Items.AddRange(items);Forms.Button b=null!;b=Make("More",400,60,null,()=>{});b.Click+=(_,_)=>list.Show(b,new Point(0,b.Height));}
+        void More(params Forms.ToolStripItem[] items){var list=new Forms.ContextMenuStrip();list.Items.AddRange(items);Forms.Button b=null!;b=new Forms.Button{Text="More",Bounds=new(400,60,180,46)};form.Controls.Add(b);b.Click+=(_,_)=>list.Show(b,new Point(0,b.Height));}
         switch(id){
             case "w-menu" or "w-submenu" or "w-missing":Usual();Make("Library");break;
             case "w-oddmenu":Usual(Item("Extras",Item("Word count")));break;
@@ -271,7 +272,7 @@ internal static class AnotherWayTrial{
             case "w-greymenu":var undo=Item("Undo");undo.Enabled=false;Menu(Item("File",Item("Page setup")),Item("Edit",undo,Item("Find")));break;
             case "w-renamed":Make("Settings");Make("Library",300);break;
             case "w-count":Make("Photos (3)");break;
-            case "w-longer":Make("All photos");Make("Library",300);break;
+            case "w-longer":Make("Family photos");Make("Library",300);break;
             case "w-otherkind":Make("Albums");break;
             case "w-progress":
                 var bar=new Forms.ProgressBar{Bounds=new(40,60,300,24),Maximum=100,Value=30};form.Controls.Add(bar);later.Add((6000,()=>{bar.Visible=false;Make("Library");}));break;

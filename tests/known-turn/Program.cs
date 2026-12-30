@@ -65,6 +65,18 @@ namespace DrewOrbit{
             sealed class End(Action end):IDisposable{public void Dispose()=>end();}
         }
     }
+    // Menus that hold buttons, and buttons that are greyed out.
+    sealed class Folded(Dictionary<string,string[]> inside,string[] grey):IFastWays{
+        readonly HashSet<string> open=[];
+        public Task<WayView?> Survey(CancellationToken t){lock(Desktop.Shown)return Task.FromResult<WayView?>(new("music",false,false,0,[..Desktop.Shown.Select(n=>new WayControl(n,"Button",Open:inside.ContainsKey(n)?open.Contains(n):null)),..grey.Select(n=>new WayControl(n,"Button",Enabled:false))]));}
+        public Task<bool> Show(WayControl c,CancellationToken t)=>Task.FromResult(false);
+        public Task<bool> Page(int part,bool first,string name,CancellationToken t)=>Task.FromResult(false);
+        public Task Return(int part,CancellationToken t)=>Task.CompletedTask;
+        public Task<bool> Open(WayControl c,CancellationToken t){open.Add(c.Name);lock(Desktop.Shown)Desktop.Shown.AddRange(inside[c.Name]);return Task.FromResult(true);}
+        public Task<bool> Close(WayControl c,CancellationToken t){open.Remove(c.Name);lock(Desktop.Shown)foreach(string n in inside[c.Name])Desktop.Shown.Remove(n);return Task.FromResult(true);}
+        public Task Clear(KnownStep f,CancellationToken t)=>Task.CompletedTask;
+        public Task<string?> Front(WayControl c,CancellationToken t)=>Task.FromResult<string?>("");
+    }
     public partial class Popup{
         sealed class Part{internal bool? IsChecked=true;}
         readonly Part Navigate=new();bool check=false,Live=false,askedOverSound=false;string recent="";
@@ -157,6 +169,23 @@ namespace DrewOrbit{
             r=await p.RunKnown("add a table",7,[Press("Insert","Table"),Press("Other","Grid")],default,1,_=>looks++==0);
             Check(r is {Why:FastWhy.Refused,Done:1,Sent:false} && Did("Insert"),"steps that belong to one site stop when the site changes, and say at which step");
             p=Fresh("Insert");r=await Skill(p,"open settings");Check(r is {Finished:true,Checked:false,Text:""} && Did(),"a skill without steps claims nothing");
+
+            // The other ways, when a button is not on the screen.
+            p=Fresh("View","Library");Check(!await p.KnownPresses("click status bar",7,default),"without the switch, one press of a missing button is for today's way");
+            Desktop.FastDesk.Other=new Folded(new(){["View"]=["Status bar"]},[]);Opens("Status bar","Bar");
+            Check(await p.KnownPresses("click status bar",7,default) && Did(),"with it, that button is looked for, and asking presses nothing");
+            Check(!await p.KnownPresses("open spotify",7,default) && !await p.KnownPresses("click library",7,default),"not for “open spotify”, and not for a button that is there");
+            a=await Go(p,"click status bar");
+            Check(a.Answer=="Clicked “Status bar”." && Did("Status bar") && p.complete==1,"found in a menu and pressed: "+a.Answer);
+            Desktop.FastDesk.Other=new Folded(new(){["View"]=["Status bar"]},[]);p=Fresh("View","Library");a=await Go(p,"click crop picture");
+            Check(a.Answer==null && a.Tried.StartsWith("I couldn’t find “crop picture”. I looked in “View”") && Did(),"nowhere: today's way goes on, and knows what was tried. "+a.Tried);
+            Desktop.FastDesk.Other=new Folded(new(),["Rotate"]);p=Fresh("Library");Opens("Library","x");a=await Go(p,"click library, then click rotate");
+            Check(a.Answer?.StartsWith("“rotate” is greyed out")==true && a.Answer.EndsWith("Before that I clicked “Library”.") && Did("Library"),"greyed out ends it with the reason: "+a.Answer);
+            Desktop.FastDesk.Other=new Folded(new(){["View"]=["Status bar"]},[]);p=Fresh("View");r=await Skill(p,"crop it",Press("Crop","Cropped"));
+            Check(r is {Why:FastWhy.NotFound,Sent:false} && r.Text=="I couldn’t find “Crop”. I looked in “View”, and it isn’t there. Nothing was changed.","a skill says what was tried: "+r.Text);
+            Desktop.FastDesk.Other=null;
+            p=Fresh("Insert");r=await Skill(p,"tidy up",new KnownStep(KnownDo.Yours,Text:"Check the names."));
+            Check(r is {Why:FastWhy.Person,Sent:false} && r.Text.StartsWith("The rest is yours: Check the names."),"a job that ends with a part for the person says what is left: "+r.Text);
         }
     }
 }

@@ -140,7 +140,7 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
         // Nothing was pressed before the first step, so nothing is on its way that would bring its control.
         int wait=ways!=null && first && !step.Maybe?Math.Min(step.Wait,FirstMs):step.Wait;
         var (why,before,already,at)=await Reach(wait==step.Wait?step:Same(step,step with{Wait=wait}),next,proof,notes);
-        if(why==FastWhy.NotFound && ways!=null && !step.Maybe && Target(step)!=null)
+        if(why is FastWhy.NotFound or FastWhy.Refused && ways!=null && !step.Maybe && Target(step)!=null)
             ((why,before,already,at),step)=await Another(step,next,proof,notes,step.Wait-wait);
         string label=at.Label is {Length:>0}?at.Label:Label(step);
         switch(why){

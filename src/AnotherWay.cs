@@ -11,7 +11,7 @@ namespace DrewOrbit;
 // A control as Windows describes it, also when it can't be used now. Shown: on the screen, not scrolled
 // away or folded in. Open: null when it holds nothing, else whether it is unfolded. Picked: the chosen tab.
 // Keys: the shortcut that the app itself names. Page: inside a web page. Id: its place in this reading.
-internal sealed record WayControl(string Name,string Kind,Rectangle Box=default,bool Enabled=true,bool Shown=true,bool? Open=null,bool Picked=false,string Keys="",bool Page=false,int Id=0);
+internal sealed record WayControl(string Name,string Kind,Rectangle Box=default,bool Enabled=true,bool Shown=true,bool? Open=null,bool Picked=false,string Keys="",bool Page=false,int Id=0,int Nth=0);
 // Busy: the window says that it is loading. More: parts of the window that can be scrolled.
 internal sealed record WayView(string Program,bool Browser,bool Busy,int More,IReadOnlyList<WayControl> Controls);
 
@@ -21,7 +21,7 @@ internal interface IFastWays{
     // Scrolls it into view. No click and no key.
     Task<bool> Show(WayControl c,CancellationToken token);
     // One page further in this part of the window. First: from its top. False at the end.
-    Task<bool> Page(int part,bool first,CancellationToken token);
+    Task<bool> Page(int part,bool first,string name,CancellationToken token);
     // Where it was before.
     Task Return(int part,CancellationToken token);
     // Unfolds a menu or chooses a tab, only to see what is in it. False when today's rules would ask
@@ -31,20 +31,20 @@ internal interface IFastWays{
     Task<bool> Close(WayControl c,CancellationToken token);
     // Empties the search field that was filled here.
     Task Clear(KnownStep filled,CancellationToken token);
-    // What lies on top of it. Empty when that has no name.
-    Task<string> Front(WayControl c,CancellationToken token);
+    // What lies on top of it. Empty when that has no name, null when nothing does.
+    Task<string?> Front(WayControl c,CancellationToken token);
 }
 
 internal enum WayDo{There,Wait,Show,Name,Key,Open,Tab,Page,Search}
 // Sure: the same thing under a usual other name. If not, the person is asked.
 internal sealed record Way(WayDo Do,WayControl? At=null,string Key="",int Ms=0,int Part=0,bool Sure=true){
-    internal string Mark=>Do+"|"+At?.Kind+"|"+At?.Name+"|"+Key+"|"+Part;
+    internal string Mark=>Do+"|"+At?.Kind+"|"+At?.Name+"|"+At?.Nth+"|"+Key+"|"+Part;
 }
 internal enum WayEnd{Missing,Grey,Covered,Stuck,Time,Near}
 
 // Decides why a control can't be used and what to try next. It only reads what it is given.
 internal static class Ways{
-    internal const int Most=12,MostJob=30,StepMs=30_000,JobMs=90_000,Pages=12,Deep=2;
+    internal const int Most=12,MostJob=30,StepMs=30_000,JobMs=90_000,Pages=40,Deep=2;
     internal const int BusyMs=15_000,GreyMs=4000,CoveredMs=2000,ThereMs=1200;
 
     static string W(string s)=>FastScope.Words(s);
@@ -54,6 +54,7 @@ internal static class Ways{
         ["bookmarks","favorites","favourites"],["full screen","fullscreen","enter full screen"],["dark mode","dark theme"],["about","about this app"],["home","home page","start page"],
         ["more","more options","more actions","see more"],["next","next page"],["previous","back","previous page"],["contacts","people"],["movies","films"],["tv shows","series"],["zoom in","enlarge"],["zoom out","reduce"]];
     internal static bool OtherWord(string a,string b)=>a!=b && same.Any(g=>g.Contains(a) && g.Contains(b));
+    internal static string Called(string kind)=>kind switch{"Hyperlink"=>"a link","TabItem"=>"a tab","MenuItem"=>"in a menu","ListItem" or "TreeItem"=>"in a list","CheckBox"=>"a check box","RadioButton"=>"a choice",_=>"a button"};
     static readonly string[] pressable=["Button","SplitButton","MenuItem","TabItem","Hyperlink","ListItem","TreeItem","RadioButton","CheckBox"];
     static bool Kind(string role,string kind)=>role==""?kind!="Text" && kind!="ProgressBar" && kind!="Group":KnownSteps.Kinds(role).Contains(kind);
     internal static bool Named(KnownStep s,WayControl c)=>s.Name!.Any(n=>s.Match=="starts"?(W(c.Name)+" ").StartsWith(W(n)+" ",StringComparison.Ordinal):W(c.Name)==W(n) || Plain(c.Name)==Plain(n));
@@ -141,8 +142,9 @@ internal static class Ways{
         }
         // A browser's own menus and tabs have nothing to do with the page, unless the command points there.
         bool May(WayControl c)=>!v.Browser || c.Page || Rank(c,what)==0 && c.Kind!="TabItem";
-        var places=usable.Where(c=>depth<Deep && c.Kind!="Group" && (c.Open==false || c.Open==null && Opener(c.Name) && c.Kind is "Button" or "MenuItem" or "SplitButton" && Opener(c.Name)) && May(c) &&
+        var places=usable.Where(c=>depth<Deep && (c.Open==false || c.Open==null && Opener(c.Name) && c.Kind is "Button" or "MenuItem" or "SplitButton" && Opener(c.Name)) && May(c) &&
                 (c.Kind!="ComboBox" || s.Role is "ListItem" or "") && !FastScope.Answer(c.Name))
+            .GroupBy(c=>(c.Kind,c.Name)).SelectMany(g=>g.Select((c,n)=>c with{Nth=n}))
             .Select((c,i)=>(c,i)).OrderBy(x=>Rank(x.c,what)).ThenBy(x=>x.c.Kind=="MenuItem"?0:1).ThenBy(x=>x.i).Select(x=>x.c).ToArray();
         Way? Place(int rank)=>places.Where(c=>Rank(c,what)<=rank).Select(c=>Once(new(WayDo.Open,c))).FirstOrDefault(w=>w!=null);
         if(before!=null)return Place(3);
@@ -170,7 +172,8 @@ internal static class Ways{
 internal sealed class WayTrail(string name){
     internal readonly List<string> Opened=[],Tabs=[];
     internal bool Waited,Scrolled,Searched;
-    internal string Key="",Front="",Stuck="";
+    internal string Key="",Stuck="";
+    internal string? Front="";
     internal WayEnd End;
     static string List(List<string> names){
         var few=names.Distinct().Select(n=>"“"+Short(n)+"”").ToList();
@@ -189,7 +192,8 @@ internal sealed class WayTrail(string name){
     internal string Say(){
         string it="“"+Short(name)+"”";
         if(End==WayEnd.Grey)return it+" is greyed out, so the app doesn’t allow it now. I waited, and left it alone."+Usually(name);
-        if(End==WayEnd.Covered)return it+" is there, but "+(Front.Length>0?"“"+Short(Front)+"”":"something")+" is on top of it. Close that, and I can go on.";
+        if(End==WayEnd.Covered && Front==null)return it+" is there, but I couldn’t use it safely, so I left it alone.";
+        if(End==WayEnd.Covered)return it+" is there, but "+(Front!.Length>0?"“"+Short(Front)+"”":"something")+" is on top of it. Close that, and I can go on.";
         var did=new List<string>();
         if(Waited)did.Add("waited for the page");
         if(Key.Length>0)did.Add("tried "+Key);
@@ -260,7 +264,10 @@ internal sealed partial class FastLoop{
                         await Next(inbox.Version,StillMs);
                         break;
                     case WayDo.Name:
-                        if(!way.Sure)await Consent($"I don’t see “{Label(step)}”. Use “{way.At!.Name}” instead?","Use it");
+                        // The same name on another kind of control needs no second yes.
+                        bool renamed=!Ways.Named(step,way.At!);
+                        if(!way.Sure && (renamed || !agreed.ContainsKey(step)))
+                            await Consent(renamed?$"I don’t see “{Label(step)}”. Use “{way.At!.Name}” instead?":$"“{way.At!.Name}” is {Ways.Called(way.At.Kind)} here. Press it?",renamed?"Use it":"Press");
                         use=step with{Name=[way.At!.Name],Role=step.Role==""?"":way.At.Kind};
                         if(!way.Sure)agreed[use]=way.At!.Name;
                         break;
@@ -289,7 +296,7 @@ internal sealed partial class FastLoop{
                         bool found=false;
                         for(int i=0;i<Ways.Pages && Active-start<Ways.StepMs;i++){
                             if(!await Ready())return End(FastWhy.WindowChanged);
-                            if(!await ways.Page(way.Part,i==0,token))break;
+                            if(!await ways.Page(way.Part,i==0,step.Name![0],token))break;
                             await Next(inbox.Version,StillMs);
                             if(found=(await world.Find(Target(step)!,token)).There)break;
                         }
@@ -324,8 +331,8 @@ internal sealed partial class FastLoop{
                 return (r,use);
             }
             // Nothing was found. Leave the window as it was.
-            for(int i=open.Count-1;i>=0;i--)if(!await ways.Close(open[i].At,token)){trail.Stuck=open[i].At.Name;break;}
-            if(home!=null && trail.Tabs.Count>0)await ways.Open(home,token);
+            for(int i=open.Count-1;i>=0;i--)if(!await ways!.Close(open[i].At,token)){trail.Stuck=open[i].At.Name;break;}
+            if(home!=null && trail.Tabs.Count>0)await ways!.Open(home,token);
             // The rest of the time that this step has anyway.
             if(trail.End==WayEnd.Missing && left-(Active-start) is > 200 and var rest){
                 var r=await Again(step,(int)rest);
