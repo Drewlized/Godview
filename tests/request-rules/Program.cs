@@ -14,6 +14,25 @@ object? Call(string type, string name, params object?[] a)
 }
 string Command(string q) => ((string)Call("Actions", "CommandText", q)!).TrimEnd('.', '?', '!').ToLowerInvariant();
 
+object Page(string address, string document) => Activator.CreateInstance(app.GetType("DrewOrbit.Desktop+PageMark", true)!, Any | BindingFlags.Instance, null, new object[] { address, document }, null)!;
+bool SameView(string before, string now, object? page, object? live)
+{
+    var method = Method("Desktop", "SameView")!;
+    var read = typeof(Same<>).MakeGenericType(app.GetType("DrewOrbit.Desktop+PageMark", true)!).GetMethod("Reader")!.Invoke(null, new[] { live });
+    return (bool)method.Invoke(null, new[] { before, now, page, read })!;
+}
+if (Method("Desktop", "SameView") == null) Check(false, "A page may change its own title");
+else
+{
+    var mail = Page("https://mail.example/inbox", "42.7");
+    Check(SameView("Inbox (3)", "Inbox (4)", mail, Page("https://mail.example/inbox", "42.7")), "A new unread count is still the same page");
+    Check(!SameView("Inbox (3)", "Inbox (4)", mail, Page("https://mail.example/message", "42.7")), "Another address is another page");
+    Check(!SameView("Inbox (3)", "Inbox (4)", mail, Page("https://mail.example/inbox", "42.9")), "The same address in another tab, or reloaded, is another page");
+    Check(!SameView("Inbox (3)", "Inbox (4)", mail, null), "A page that cannot be read is not trusted");
+    Check(!SameView("Notes", "Other notes", null, null), "Other programs still need the same title");
+    Check(SameView("Notes", "Notes", null, null), "An unchanged title needs no page read");
+}
+
 foreach (var (q, browser, app2) in new[] { ("close it", true, false), ("close this", true, false), ("close that please", true, false), ("close this tab", true, true), ("close the window", false, false), ("close this window", false, false) })
 {
     var goal = Call("Desktop", "CloseGoal", Command(q));
@@ -143,4 +162,4 @@ Check(!Pressed("CheckBox", "Calendar"), "A check box named Calendar still asks")
 Console.WriteLine(failed == 0 ? "All request rule checks passed." : failed + " failed.");
 return failed;
 
-static class Same<T> { public static T Value(T x) => x; }
+static class Same<T> { public static T Value(T x) => x; public static Func<T> Reader(T x) => () => x; }
