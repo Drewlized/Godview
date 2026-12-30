@@ -8,6 +8,7 @@ param(
     [int]$MaxWrong=-1,     # fail when more wrong actions than this are seen
     [int]$MinPass=-1,
     [string]$Flow,         # a C# file with its own Flow() to run in place of the phrase list
+    [string]$World,        # a script that changes the imitation PC further, after the replacements below
     [switch]$Trace
 )
 $ErrorActionPreference='Stop'
@@ -142,6 +143,7 @@ try{
     Set-Stub 'Brain.cs' 'async Task<string> Generate(' 'await Task.CompletedTask;token.ThrowIfCancellationRequested();if(route)return SpokenProbe.Model("route:"+(prompt.Contains("Newest user utterance: ")?prompt[(prompt.LastIndexOf("Newest user utterance: ",StringComparison.Ordinal)+23)..]:"windows "+prompt),SpokenProbe.Proposal);return planner!=null?SpokenProbe.Model("plan","{}"):"Answer.";'
     if((Get-Code 'Brain.cs').Contains('public Task Prepare()=>')){Set-Once 'Brain.cs' 'public Task Prepare()=>' 'public Task Prepare()=>SpokenProbe.Window!=0?Task.CompletedTask:'}
     else{Set-Stub 'Brain.cs' 'public Task Prepare()' 'return Task.CompletedTask;'}
+    if($World){. $World}
     foreach($file in Get-ChildItem $work -File -Filter '*.cs'){
         $s=Get-Code $file.Name
         if($file.Name -notin 'Harness.cs','WindowsStub.cs','FilesStub.cs','Flow.cs'){
