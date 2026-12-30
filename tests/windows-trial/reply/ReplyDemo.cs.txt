@@ -6,7 +6,7 @@ internal static class ReplyDemo{
     [DllImport("user32.dll")]static extern bool SystemParametersInfoW(uint action,uint a,nint b,uint c);
     internal static string? Out=>Environment.GetEnvironmentVariable("REPLYDEMO");
     // The app hides the reply from every screen copy. "seen" switches that off, only to record it.
-    internal static bool Seen=>Environment.GetEnvironmentVariable("REPLYDEMO_MODE") is "Trail" or "Ink";
+    internal static bool Seen=>Environment.GetEnvironmentVariable("REPLYDEMO_MODE") is "Trail" or "Ink" or "extra";
     internal static uint Affinity=>Seen?0u:17u;
     internal static bool Backdrop(string[] args){
         if(!args.Contains("--reply-backdrop"))return false;
@@ -27,6 +27,11 @@ internal static class ReplyDemo{
         };
         F.Application.Run(form);return true;
     }
+    [DllImport("user32.dll")]static extern void mouse_event(uint flags,int x,int y,int data,nint extra);
+    [DllImport("user32.dll")]internal static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")]internal static extern bool SetForegroundWindow(nint h);
+    [DllImport("user32.dll")]internal static extern bool ShowWindow(nint h,int how);
+    internal static async Task Click(System.Drawing.Point p){F.Cursor.Position=p;await Task.Delay(150);mouse_event(2,0,0,0,0);await Task.Delay(60);mouse_event(4,0,0,0,0);}
     internal static void Motion(){SystemParametersInfoW(0x1043,0,1,0);}
 }
 public partial class Popup{
@@ -53,7 +58,8 @@ public partial class Popup{
             await Task.Delay(4000);SetMini(true);await Task.Delay(1200);
             log.WriteLine($"mode {Environment.GetEnvironmentVariable("REPLYDEMO_MODE")} reduced {LabelSurface.Reduced} allowed {FloatAllowed} screen {F.Screen.PrimaryScreen!.Bounds}");
             LabelSurface.Reduced=false;
-            if(!ReplyDemo.Seen){
+            if(mode=="extra")await ReplyDemoExtra(Say,s=>log.WriteLine(s),Clean,Written,Short);
+            else if(!ReplyDemo.Seen){
                 // The app as it is: a copy of the screen must not hold the reply.
                 foreach(string look in new[]{"Trail","Ink"}){
                     replyChoice=replyChoice with{Look=look};
@@ -84,5 +90,68 @@ public partial class Popup{
             log.WriteLine($"processor after the reply is gone: {(p.TotalProcessorTime-used).TotalMilliseconds/40:F1}% of one core");
         }catch(Exception e){bad=true;log.WriteLine("FAIL "+e);}
         log.WriteLine(bad?"FAILED reply demo":"PASS reply demo");Environment.Exit(0);
+    }
+    // Three things nobody had seen on Windows: the X, a private window over an answer, and a very long answer to its end.
+    async Task ReplyDemoExtra(Action<bool,string> Say,Action<string> note,Func<Task> Clean,Func<int,Task> Written,string words){
+        var rest=new System.Drawing.Point(5,400);
+        async Task Part(string name,Func<Task> run){note("== "+name);F.Cursor.Position=rest;try{await run();}catch(Exception e){Say(false,name+": "+e);}await Clean();}
+        await Part("the X",async()=>{
+            Say(FloatReply(words),"an answer shows");await Written(20000);await Task.Delay(300);
+            Say(floating?.CrossAt==null,"no X while the pointer is elsewhere");
+            if(floating?.Where is not {} box){Say(false,"the answer has no place");return;}
+            nint front=ReplyDemo.GetForegroundWindow();
+            F.Cursor.Position=new(box.X+box.Width/2,box.Y+box.Height/2);
+            for(int i=0;i<40 && floating?.CrossAt==null;i++)await Task.Delay(50);
+            if(floating?.CrossAt is not {} x){Say(false,"the X appears under the pointer");return;}
+            Say(true,"the X appears under the pointer at "+x);await Task.Delay(700);
+            long began=Now;await ReplyDemo.Click(new(x.X+x.Width/2,x.Y+x.Height/2));
+            while(Now-began<3000 && floating?.Visible==true)await Task.Delay(15);
+            Say(floating?.Visible!=true,$"a click on the X takes the answer away, {Now-began} ms with the click");
+            Say(ReplyDemo.GetForegroundWindow()==front,"the X does not take the focus");
+            foreach(string ask in new[]{"make it bigger","make the answer bigger"}){string? said=ReplyChangeTurn(ask);await Task.Delay(1200);Say(floating?.Visible!=true,$"“{ask}” does not bring it back · {said ?? "not about the reply"}");}
+        });
+        await Part("without the X, for comparison",async()=>{
+            FloatReply(words);await Written(20000);for(int i=0;i<300 && floating?.Visible==true;i++)await Task.Delay(50);
+            Say(floating?.Visible!=true,"the answer goes by itself");string? said=ReplyChangeTurn("make the answer bigger");await Task.Delay(400);
+            Say(floating?.Visible==true,"“make the answer bigger” brings it back when nobody closed it · "+said);
+        });
+        replyChoice=new ReplyChoice("Trail");
+        string[] parts=["The camp lies on the north side of the lake.","You reach it by the small road behind the mill.","There is a shop that sells bread and milk.","Bring a warm coat, because the nights are cold.","The boat leaves twice a day from the old pier.","Children can swim where the water is shallow."];
+        string full="";for(int n=1;full.Length<1450;n++)full+=$"Point {n}. {parts[(n-1)%parts.Length]} ";full+="This is the very last sentence.";
+        await Part("a very long answer",async()=>{
+            long began=Now;Say(FloatReply(full),$"an answer of {full.Length} letters shows");
+            var seen=new SortedDictionary<int,string>();int of=0;bool pictured=false;
+            while(Now-began<150000 && floating is {} f && f.PageNow is var p && p.Of>0){
+                of=p.Of;if(seen.TryAdd(p.Page,p.Words))note($"page {p.Page} of {p.Of} after {(Now-began)/1000.0:F1} s: {p.Words}");
+                if(p.Page==p.Of && !f.Writing && !pictured){pictured=true;await Task.Delay(600);var a=F.Screen.PrimaryScreen!.Bounds;using var b=new Bitmap(a.Width,a.Height);using(var g=Graphics.FromImage(b))g.CopyFromScreen(a.Location,System.Drawing.Point.Empty,a.Size);b.Save(Path.Combine(ReplyDemo.Out!,"last-page.png"));}
+                await Task.Delay(40);
+            }
+            Say(of>1 && seen.Count==of,$"all {of} pages came, {seen.Count} seen");
+            static string Plain(string t)=>string.Join(" ",t.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries));
+            Say(Plain(string.Join(" ",seen.Values))==Plain(full),"the pages together are the whole answer, word for word");
+            Say(pictured,"the last page is written to its end");Say(floating?.Visible!=true && Now-began<150000,$"it goes by itself after {(Now-began)/1000.0:F1} s");
+        });
+        string page=Path.Combine(ReplyDemo.Out!,"page.html");File.WriteAllText(page,"<title>Lake camp</title><h1>Lake camp</h1><p>A made-up page.</p>");
+        string edge=@"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",chrome=@"C:\Program Files\Google\Chrome\Application\chrome.exe";int turn=0;
+        foreach(var (name,exe,flag,hidden) in new[]{("a normal Edge window",edge,"",false),("an InPrivate Edge window",edge,"--inprivate",true),("a normal Chrome window",chrome,"",false),("an Incognito Chrome window",chrome,"--incognito",true)})
+            await Part(name+" comes in front of an answer",async()=>{
+                if(!File.Exists(exe)){Say(false,exe+" is missing");return;}
+                string kind=Path.GetFileNameWithoutExtension(exe);var before=Process.GetProcessesByName(kind).Select(p=>p.Id).ToHashSet();
+                Process? Mine()=>Process.GetProcessesByName(kind).FirstOrDefault(p=>!before.Contains(p.Id) && p.MainWindowHandle!=0);
+                Say(FloatReply(full),"a long answer shows");await Task.Delay(1500);
+                var info=new ProcessStartInfo(exe){UseShellExecute=false};foreach(string a in new[]{"--no-first-run","--no-default-browser-check","--start-maximized","--user-data-dir="+Path.Combine(ReplyDemo.Out!,"browser"+ ++turn),flag,new Uri(page).AbsoluteUri})if(a!="")info.ArgumentList.Add(a);
+                using var start=Process.Start(info);long began=Now;Process? window=null;
+                while(Now-began<20000 && (window=Mine())==null)await Task.Delay(30);
+                if(window==null){Say(false,"the browser opened no window");return;}
+                nint h=window.MainWindowHandle;ReplyDemo.ShowWindow(h,3);ReplyDemo.SetForegroundWindow(h);began=Now;long gone=-1;
+                while(Now-began<9000){if(floating?.Visible!=true){gone=Now-began;break;}await Task.Delay(20);}
+                window.Refresh();note($"window title “{window.MainWindowTitle}”, in front {ReplyDemo.GetForegroundWindow()==h}, seen as private {Desktop.ReplyPrivate(h)}");
+                if(hidden)Say(gone>=0 && gone<=3000,gone<0?"the answer stayed over the private window for 9 seconds":$"the answer went after {gone} ms");
+                else Say(gone<0,gone<0?"the answer stays over a normal window":$"the answer went after {gone} ms, though the window is not private");
+                // A new answer while the window is in front.
+                if(hidden){await Clean();bool shown=FloatReply(words);await Task.Delay(900);Say(!shown || floating?.Visible!=true,"a new answer does not float over it · "+(shown?"it was shown":"shown another way"));}
+                foreach(var p in Process.GetProcessesByName(kind).Where(p=>!before.Contains(p.Id)))try{p.Kill();}catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
+                await Task.Delay(1200);
+            });
     }
 }
