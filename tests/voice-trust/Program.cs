@@ -22,6 +22,8 @@ internal sealed class Plans{internal void Reset(){}}
     readonly List<string> ran=new();
     async Task<string> Refine(float[] s,CancellationToken t){await Task.Delay(5,t);return decoded;}
     void Flow(int id,string stage){}
+    void CutReply(){}object? windowPick;
+    void DropReplyAsk(){}
     void Caption(string t)=>caption=t;
     void Home(string? a=null,string? b=null)=>caption=a??"";
     void State(int next,string? label=null)=>mode=next;
