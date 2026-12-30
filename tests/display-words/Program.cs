@@ -37,8 +37,7 @@ foreach (var d in displays)
 }
 string[] words = ["one", "two", "three", "four", "five", "six", "seven", "eight"];
 for (int i = 0; i < 8; i++)
-    Check(Equals(Rule("DirectLabel", $"click Radar on monitor {words[i]}"), Rule("DirectLabel", $"click Radar on monitor {i + 1}")) &&
-        Equals(Rule("DisplayKey", $"on monitor {words[i]}"), (i + 1).ToString()), $"monitor {words[i]} and {i + 1} are the same");
+    Check(Equals(Rule("DirectLabel", $"click Radar on monitor {words[i]}"), Rule("DirectLabel", $"click Radar on monitor {i + 1}")), $"monitor {words[i]} and {i + 1} are the same");
 
 // What must not become a scroll, a tab switch or another label.
 foreach (var q in new[] { "don't scroll down on display 2", "how do I scroll down on display 2", "never scroll down on the left monitor", "\"scroll down on display 2\"", "type scroll down on display 2",

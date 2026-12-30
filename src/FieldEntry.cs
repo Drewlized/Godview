@@ -37,12 +37,12 @@ public static partial class Desktop
         for(int i=0;i<3 && id=="";i++){
             // A page can publish its controls a moment after the first look.
             if(i>0 && token.WaitHandle.WaitOne(200))token.ThrowIfCancellationRequested();
-            InspectFor(h,goal,out _);
+            InspectFor(h,goal,out _,token);
             id=DirectClick(h,goal,out why);
             if(id=="" && why!="")return why;
         }
         if(id=="" && ShowField(h,entry.Field,token)){
-            InspectFor(h,goal,out _);id=DirectClick(h,goal,out why);
+            InspectFor(h,goal,out _,token);id=DirectClick(h,goal,out why);
             if(id=="" && why!="")return why;
         }
         if(id=="")return null;

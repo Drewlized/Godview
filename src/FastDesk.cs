@@ -400,7 +400,7 @@ public static partial class Desktop{
             string purpose="click "+at.Label;nint target=active;
             try{
                 return await Task.Run(()=>{
-                    string tree=InspectFor(target,purpose,out var seen);
+                    string tree=InspectFor(target,purpose,out var seen,token);
                     host.Saw?.Invoke(tree);
                     token.ThrowIfCancellationRequested();
                     if(key){
