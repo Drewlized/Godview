@@ -145,9 +145,43 @@ Both(F.Refused,"Your verification code\n482913","482913","only the text says wha
 Both(F.Refused,"Order 77\n482913","Order 77\n\nRoom 4\nYour code\n482913","also beside another number",CarryKind.Number);
 Both(F.Refused,"https://example.com/r/8f7a","Reset your password\nhttps://example.com/r/8f7a","a link",CarryKind.Link);
 
+// An email also shows when it was sent, and often the list of messages.
+var today=new DateTime(2026,12,30);
+CarriedValue.Outcome Mail(CarryKind kind,string text,string label="",string side="")=>CarriedValue.Agree(new(kind,label),text,text+(side==""?"":"\n"+side),new(true,side,true,today));
+void MailOne(string text,string value,string label="",string side="",CarryKind kind=CarryKind.Date){var o=Mail(kind,text,label,side);Check(o.Value?.Text==value,"mail “"+text.Replace("\n"," / ")+"”: "+Show(o)+", expected "+value);}
+const string body="Your visit is on January 12, 2027.";
+foreach(string stamp in new[]{"Wed 12/30/2026 4:20 PM","Dec 30, 2026, 4:20 PM (2 hours ago)","Wednesday, December 30, 2026 at 4:20 PM","Mon 12/28","12/21/2026","Yesterday","Monday","30 December 2026 16:20"})MailOne("Your visit\n"+stamp+"\nTo: Drew\n"+body,"January 12, 2027");
+Check(Mail(CarryKind.Date,"Wed 12/30/2026 4:20 PM\n"+body).Note.Contains("left out") && Mail(CarryKind.Date,body).Note=="","says that dates were left out, only when they were");
+MailOne("Inbox\nAnna\nLunch\nMon 12/28\nBank\n12/21/2026\nWed 12/30/2026 4:20 PM\n"+body,"January 12, 2027");
+MailOne("Wed 12/30/2026 4:20 PM\nHello","12/30/2026");
+Check(Mail(CarryKind.Date,"Your visit:\nJanuary 12, 2027 3:00 PM\nPlease cancel before January 10.").Kind==F.Several,"a date ahead that stands alone is not left out");
+Check(Mail(CarryKind.Date,"January 12\nPlease cancel before January 10.").Kind==F.Several,"nor one without a year that lies ahead");
+Check(CarriedValue.Agree(new(CarryKind.Date),"12/21/2026\n"+body,"12/21/2026\n"+body,new(false,"",true,today)).Kind==F.Several,"only in email");
+MailOne("Wed 12/30/2026 4:20 PM\nYour visit is at 3:00 PM.","3:00 PM",kind:CarryKind.Time);
+MailOne(body,"January 12, 2027",side:"Anna\nParty on January 5");
+Check(CarriedValue.Agree(new(CarryKind.Date),body,body+"\nParty on January 5").Kind==F.Unclear,"without the list it still asks");
+// The way this PC writes dates.
+CarriedValue.Outcome Pc(string text,bool? first)=>CarriedValue.Agree(new(CarryKind.Date),text,text,new(false,"",first,today));
+Check(Pc("Due 1/12/2027",true).Value is {Key:"01-12/2027",Note:"January 12"} && Pc("Due 1/12/2027",false).Value is {Key:"12-01/2027",Note:"December 1"},"read as this PC writes it, and says so");
+Check(Pc("Due 1/12/2027",null).Kind==F.Unclear && Pc("Due 1/12/2027\nSent 25/01/2027",true).Values.Any(v=>v.Doubt.Contains("two different")),"open when the PC or the text says otherwise");
+Check(Pc("Due 5/5/2027",true).Value is {Note:""} && Pc("Due 1/12/2027, January 12",true).Kind==F.One,"no note where none is needed");
+// A value belongs to the words before it.
+One(CarryKind.Amount,"Subtotal\n$90\nTax\n$10\nTotal\n$100","$100",label:"total");
+One(CarryKind.Amount,"Total\n$100\nShipping\n$9","$9",label:"shipping");
+One(CarryKind.Date,"Invoice date\n01/25/2027\nDue date\n01/30/2027","01/30/2027",label:"due");
+One(CarryKind.Amount,"Total (incl. tax): $100","$100",label:"total");
+One(CarryKind.Amount,"Rent: a late fee of $50 applies\nRent: $1,200","$1,200",label:"rent");
+Is(F.Unclear,CarryKind.Amount,"Item\n$100\nShipping\nFree","shipping",reason:"above the words");
+Is(F.Unclear,CarryKind.Amount,"Subtotal\n$90\nTax included","tax",reason:"above the words");
+Is(F.Unclear,CarryKind.Amount,"Rent reminder: a late fee of $50 applies.\nMonthly amount\n$1,200","rent",reason:"fee");
+Is(F.Unclear,CarryKind.Amount,"Total savings today: $5\nOrder\n$42.10","total",reason:"savings");
+Is(F.Unclear,CarryKind.Date,"Offsite: January 12, 2027\nTeam meeting\nTBD","meeting",reason:"above the words");
+Is(F.Unclear,CarryKind.Date,"Offsite: January 12, 2027\nLunch is at noon\nTeam meeting\nTBD","meeting",reason:"Nothing there");
+Check(CarriedValue.Agree(new(CarryKind.Date),"","January 12").Note.Contains("only from a picture"),"a value from the picture alone says so");
+
 Check(Find(CarryKind.Date,string.Concat(Enumerable.Repeat("a1 ",200000))).Kind==F.None,"long text ends");
 var clock=System.Diagnostics.Stopwatch.StartNew();
-foreach(CarryKind kind in Enum.GetValues<CarryKind>()){Find(kind,new string('1',2000)+"\n"+string.Concat(Enumerable.Repeat("1 ",1000))+"\n"+string.Concat(Enumerable.Repeat("a.",1000))+"@","name");}
+foreach(CarryKind kind in Enum.GetValues<CarryKind>()){var one=System.Diagnostics.Stopwatch.StartNew();try{Find(kind,new string('1',2000)+"\n"+string.Concat(Enumerable.Repeat("1 ",1000))+"\n"+string.Concat(Enumerable.Repeat("a.",1000))+"@","name");}finally{if(Environment.GetEnvironmentVariable("SLOW")!=null)Console.WriteLine(kind+" "+one.ElapsedMilliseconds);}}
 Check(clock.ElapsedMilliseconds<3000,"no slow patterns "+clock.ElapsedMilliseconds);
 Console.WriteLine($"{(failed==0?"PASS":"FAILED "+failed+", passed")} {passed} value checks");
 return failed==0?0:1;

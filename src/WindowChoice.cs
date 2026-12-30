@@ -47,6 +47,7 @@ internal static class WindowChoice
         return parts.Any(p=>Regex.IsMatch(p,"^(?:"+pattern+")$",Options));
     }
     static bool File(WindowCard card,string kinds)=>Parts(card).Any(p=>Regex.IsMatch(p,@"\S\.(?:"+kinds+@")\*?(?: [(\[][^)\]]*[)\]])?$",Options));
+    internal static bool IsMail(WindowCard card)=>Is(card,"email");
     static string[] Words(string text)=>Regex.Matches(text.Normalize(),@"[\p{L}\p{M}\p{N}]+").Select(m=>m.Value).ToArray();
     static string[] Meaningful(string hint)=>Words(hint).Where(w=>!filler.Contains(w)).ToArray();
     // An app, a kind of window, or the word "window". Without one of these,
