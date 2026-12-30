@@ -52,7 +52,9 @@ internal static class WindowChoice
     static string[] Meaningful(string hint)=>Words(hint).Where(w=>!filler.Contains(w)).ToArray();
     // An app, a kind of window, or the word "window". Without one of these,
     // "in Spain" would be looked up as a title.
-    internal static bool Names(string hint)=>Words(hint).Any(w=>apps.Contains(w) || Kind(w)!="" || w.Equals("window",StringComparison.OrdinalIgnoreCase));
+    internal static bool Names(string hint)=>Words(hint).Any(w=>apps.Contains(w) || Kind(w)!="" || w.Equals("window",StringComparison.OrdinalIgnoreCase)) || Papers(hint);
+    // "The invoice" may be any window, so nothing is claimed when none fits.
+    internal static bool Papers(string hint)=>Regex.IsMatch(hint.Trim(),@"^(?:the|my|this|that) (?:[\p{L}\p{N}]+ ){0,2}(?:invoice|receipt|bill|contract|itinerary|bank statement)$",Options);
     internal static bool PointsAtFront(string hint)=>Regex.IsMatch(hint.Trim(),@"^(?:this|the (?:current|active|front))\b",Options);
 
     internal static Result Find(string hint,IReadOnlyList<WindowCard> cards,int? display=null,nint front=0){
@@ -98,20 +100,33 @@ internal static class WindowChoice
         string.Concat(cards.Take(Most).Select((c,i)=>$"\n{i+1}. {c.Label}"));
 
     static readonly string[] numbers=["one","two","three","four","five","six"],ordinals=["first","second","third","fourth","fifth","sixth"];
-    // Null means the words are a new request, not an answer. -1 means none of them.
+    internal const int Everything=-2;
+    // "Two", "number 2", "the second one". A short "to" or "too" is a misheard two.
+    internal static bool Number(string q,int count,out int? place){
+        place=null;
+        if(q is "to" or "too"){place=count>1?1:null;return true;}
+        if(q is "won"){place=0;return true;}
+        var m=Regex.Match(q,@"^(?:(?:use|read|pick|choose|select|go with|i mean|i meant|it s|switch to) )?(?:the )?(?:(?:number|option|window) )?(?<n>[1-9]|one|two|three|four|five|six|first|second|third|fourth|fifth|sixth|last|top|bottom)(?: (?:one|window))?(?: please)?$");
+        if(!m.Success)return false;
+        string n=m.Groups["n"].Value;
+        int i=n is "last" or "bottom"?count-1:n=="top"?0:int.TryParse(n,out int digit)?digit-1:Math.Max(Array.IndexOf(numbers,n),Array.IndexOf(ordinals,n));
+        place=i>=0 && i<count?i:null;
+        return true;
+    }
+    // Null means the words are a new request, not an answer. -1 means none of them,
+    // and Everything means more than one.
     internal static int? Answer(string text,IReadOnlyList<WindowCard> cards,int? display=null){
         string q=string.Join(" ",Words(text)).ToLowerInvariant();
         int count=Math.Min(cards.Count,Most);
         if(Regex.IsMatch(q,@"^(?:none|neither|no|none of (?:them|those|these))$"))return -1;
+        if(Regex.IsMatch(q,@"^(?:cancel|never mind|nevermind|forget it|skip it)$"))return -1;
+        if(Regex.IsMatch(q,@"^(?:both|all|all of them|both of them|either|any|any of them)$"))return count==1?0:Everything;
         if(count==1 && Regex.IsMatch(q,@"^(?:yes|yeah|yep|yes please|that one|this one|correct|right)$"))return 0;
-        var m=Regex.Match(q,@"^(?:(?:use|read|pick|choose|select|go with|i mean|i meant|it s|switch to) )?(?:the )?(?:(?:number|option|window) )?(?<n>[1-9]|one|two|three|four|five|six|first|second|third|fourth|fifth|sixth|last)(?: (?:one|window))?(?: please)?$");
-        if(m.Success){
-            string n=m.Groups["n"].Value;
-            int i=n=="last"?count-1:int.TryParse(n,out int digit)?digit-1:Math.Max(Array.IndexOf(numbers,n),Array.IndexOf(ordinals,n));
-            return i>=0 && i<count?i:null;
-        }
+        if(Number(q,count,out int? place))return place;
+        var side=Regex.Match(q,@"^(?:(?:i mean|i meant|it s|use|read) )?the (?<side>left|right|middle) (?:one|window)$").Groups["side"].Value;
+        if(side!="")return cards.Take(count).Select((c,i)=>(c,i)).Where(x=>Words(x.c.Place).Contains(side,StringComparer.OrdinalIgnoreCase)).ToArray() is [var only]?only.i:null;
         // "The Chrome one" or "the one on display 2". Anything else is a new request.
-        if(q.Split(' ').Length>10 || !Regex.IsMatch(q,@"^(?:(?:i mean|i meant|it s|use|read) )?(?:the|my)\b.*\b(?:one|window)\b"))return null;
+        if(q.Split(' ').Length>10 || !Regex.IsMatch(q,@"^(?:(?:i mean|i meant|it s|use|read) )?(?:the|my)\b.*(?:\b(?:one|window)\b|\b(?:e ?mail|message|page|document|sheet|pdf|file)$)"))return null;
         q=Regex.Replace(q,@"^(?:i mean|i meant|it s|use|read) ","");
         if(display!=null)q=Regex.Replace(q,@"\bon (?:the |my )?(?:\w+ (?:display|screen|monitor)|(?:display|screen|monitor) \w+)$","").Trim();
         var shown=cards.Take(count).ToArray();

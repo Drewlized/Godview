@@ -8,7 +8,7 @@ namespace DrewOrbit;
 // or drops it, so an old list can never catch a later "two".
 public partial class Popup
 {
-    internal sealed record WindowPick(WindowCard[] Cards,Func<WindowCard,CancellationToken,Task<string>> Then,long Until);
+    internal sealed record WindowPick(WindowCard[] Cards,Func<WindowCard,CancellationToken,Task<string>> Then,long Until,SourceReader.Reply? Values=null);
     WindowPick? windowPick;
     WindowPick? TakeWindowPick(){
         var pick=windowPick;windowPick=null;
@@ -23,12 +23,19 @@ public partial class Popup
         if(failure is WindowChoice.NeededException needed)AskWindow(needed.Cards,(card,token)=>SwitchTo(request,card,token));
     }
     async Task<string?> WindowPicked(string words,WindowPick pick,IntPtr near,CancellationToken token){
+        if(pick.Values is {} values){
+            if(SourceReader.Chosen(Actions.CommandText(words),values.Open) is not int one)return null;
+            if(one==WindowChoice.Everything){windowPick=pick with{Until=Now+45000};return "I can only take one. Say its number.";}
+            return one<0?"Okay. None of those.":SourceReader.Picked(values,one);
+        }
         int? display=null;
         try{display=Desktop.ChosenDisplay(words,near);}catch(InvalidOperationException){}
         if(WindowChoice.Answer(Actions.CommandText(words),pick.Cards,display) is not int index)return null;
+        if(index==WindowChoice.Everything){AskWindow(pick.Cards,pick.Then);return "I can only take one. Say its number.";}
         if(index<0)return "Okay. I left those windows alone.";
         var card=pick.Cards[index];
         var now=await Task.Run(()=>Desktop.WindowCardOf(card.Handle),token).WaitAsync(TimeSpan.FromSeconds(3),token);
+        if(now is {Readable:false})return "I can’t use "+now.App+" now. "+now.Why;
         if(!card.Unchanged(now))return "That window changed or closed. Please ask again.";
         return await pick.Then(now!,token);
     }
