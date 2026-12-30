@@ -19,4 +19,4 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet run --project tests/visible-actions
-      - run: pwsh -NoProfile -File tests/ActionPictures.ps1
+      - run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/ActionPictures.ps1 -Minutes 18

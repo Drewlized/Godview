@@ -15,7 +15,9 @@ public partial class Popup{
    var button=new F.Button{Text="Export",Bounds=new(620,300,120,36)};back.Controls.Add(button);
    var other=new F.TextBox{Text="A field",Bounds=new(80,60,240,30)};back.Controls.Add(other);
    var half=new F.Panel{BackColor=Color.FromArgb(24,26,32),Bounds=new(400,0,460,200)};var late=new F.Button{Text="Play",ForeColor=Color.White,Bounds=new(300,80,90,40)};half.Controls.Add(late);back.Controls.Add(half);
-   phase="alone";await Task.Delay(500);phase="form";back.Show();back.Activate();await Task.Delay(800);phase="ways";await Task.Delay(500);nint own=back.Handle;
+   phase="alone";await Task.Delay(500);phase="form";LabelSurface.Reduced=false;Say("windows shows movement: "+System.Windows.SystemParameters.ClientAreaAnimation);
+   using var wall=new F.Form{FormBorderStyle=F.FormBorderStyle.None,StartPosition=F.FormStartPosition.Manual,Bounds=F.Screen.PrimaryScreen!.Bounds,TopMost=true,BackColor=Color.FromArgb(214,222,230),ShowInTaskbar=false,Text="Wall"};wall.Show();
+   back.Show();back.Activate();Topmost=false;Topmost=true;await Task.Delay(800);phase="ways";await Task.Delay(500);nint own=back.Handle;
    Rectangle On(F.Control c)=>c.RectangleToScreen(c.ClientRectangle);Point Mid(Rectangle r)=>new(r.X+r.Width/2,r.Y+r.Height/2);
    Bitmap Grab(){var b=new Bitmap(area.Width,area.Height,PixelFormat.Format32bppRgb);using var g=Graphics.FromImage(b);g.CopyFromScreen(area.Location,Point.Empty,area.Size);return b;}
    static int Diff(Bitmap a,Bitmap b,Rectangle? only=null){int n=0;var r=only??new(0,0,a.Width,a.Height);var da=a.LockBits(r,ImageLockMode.ReadOnly,PixelFormat.Format32bppRgb);var db=b.LockBits(r,ImageLockMode.ReadOnly,PixelFormat.Format32bppRgb);
@@ -32,7 +34,7 @@ public partial class Popup{
      if(go.IsCompleted && end==long.MaxValue)end=Environment.TickCount64+500;
      using var now=await Task.Run(Grab);worst=Math.Max(worst,await Task.Run(()=>Diff(plain,now)));shots++;most=Math.Max(most,actions?.Dots??0);if(actions?.Lit==true)lit++;
      foreach(var p in new[]{Mid(to),new Point(to.X-5,to.Y+10),new Point(to.X+20,to.Y-5)})through&=DemoRoot(DemoAt(p),2)==own;
-     kept&=DemoFront()==front;await Task.Delay(10);
+     if(DemoFront()!=front){if(kept)Say("front changed from "+(front==own?"demo":front==new System.Windows.Interop.WindowInteropHelper(this).Handle?"bar":"other")+" to "+(DemoFront()==own?"demo":DemoFront()==0?"none":Desktop.Name(DemoFront())));kept=false;}await Task.Delay(10);
     }
    }
    Say($"pictures {shots}, most dots {most}, with light {lit}, changed pixels {worst}");
@@ -82,13 +84,14 @@ public partial class Popup{
     foreach(var (act,value,desc) in new[]{("click","1","Click Button “Export” in Demo"),("type","private words","Type “private words” in Demo"),("scroll","down","Scroll down in Demo")}){
      ShowStep(act,value,desc);
      for(int i=0;i<4;i++){await Task.Delay(i==0?250:330);using var b=new Bitmap(wide.Width,wide.Height,PixelFormat.Format32bppRgb);using(var g=Graphics.FromImage(b))g.CopyFromScreen(wide.Location,Point.Empty,wide.Size);b.Save(Path.Combine(dir,$"word{word++:000}-{look}-{act}.png"));}
+     if(stepWords?.Visible!=true)Say($"allowed {FloatAllowed} mini {mini} standby {standby} mode {mode} modal {modal} review {cardReview} avoid {Desktop.ReplyCovers().Count(c=>c.Avoid)}");
      Check(stepWords?.Visible==true && stepWords.Where is {} place && !place.IntersectsWith(bar) && !stepWords.Text.Contains("private"),$"{look} {stepWords?.Text}: beside the bar at {stepWords?.Where}");
     }
     await Task.Delay(4500);Check(stepWords?.Visible==false,"the words fade by themselves");
    }
    ShowStep("click","1","Click Button “Export” in Demo");await Task.Delay(900);
    if(stepWords?.Where is {} at){Desktop.ShowAction!(new(ActionKind.Glide,Mid(at),at));await Task.Delay(500);Check(stepWords.Visible==false,"words leave when the target is under them");}
-   LabelSurface.Hide17=hide;back.Hide();
+   LabelSurface.Hide17=hide;back.Hide();wall.Hide();
    // Real presses in another program.
    if(Environment.GetEnvironmentVariable("WINEPREFIX")==null){
     string marker=Path.Combine(dir,"virtual-pointer-clicked.txt");
