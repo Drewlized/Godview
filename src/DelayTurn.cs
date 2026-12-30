@@ -224,6 +224,14 @@ public partial class Popup
         }
         var now=DateTimeOffset.UtcNow;
         if(DelayCommand.Read(q) is {} command)return CommandWaiting(command,now,q);
+        if(DelayRequest.MuteUntil(q,now,TimeZoneInfo.Local) is {} back && Navigate.IsChecked==true && Actions.Plan("mute",target,out var mute)!=null && mute!=null){
+            if(waiting.Full)return Many();
+            await TaskCheckpoint(token);RequireReadyToDispatch();mute();
+            // A new length replaces the old one.
+            foreach(var old in waiting.Items.Where(i=>i.Kind==DelayKind.Action && i.Text=="unmute").ToArray())waiting.Remove(old);
+            waiting.Add(new(DelayKind.Action,"unmute",back),now);WaitingChanged();
+            return $"Muted. The sound comes back {Clock(back)}, or say “unmute”.";
+        }
         var (wanted,problem)=DelayRequest.Read(q,now,TimeZoneInfo.Local);
         if(wanted==null)return problem;
         string when=Clock(wanted.Due);
@@ -248,10 +256,11 @@ public partial class Popup
     string? CommandWaiting(DelayCommand command,DateTimeOffset now,string q)
     {
         if(command.Action is "keep" or "forget")return KeepAfterRestart(command.Action=="keep");
+        if(command.Action=="list" && !waiting.Any)return "Nothing is waiting. Say “wake me up at seven” or “set a timer for ten minutes”.";
         if(command.Action=="list")return waiting.Text(now,TimeZoneInfo.Local,CultureInfo.CurrentCulture);
         // Without anything waiting, "stop the timer" can be about the page in front.
         if(!waiting.Any)return Regex.IsMatch(q,@"(?i)\b(?:alarms?|reminders?)\b")?"Nothing is waiting, so there is nothing to cancel.":null;
-        var found=waiting.Named(command);
+        var found=waiting.Named(command,now,TimeZoneInfo.Local);
         if(found.Length==0)return "I have nothing like that waiting.\n"+waiting.Text(now,TimeZoneInfo.Local,CultureInfo.CurrentCulture);
         if(command.Action=="cancel" && found.Length>1)
             return "Which one? "+string.Join(", ",found.Select(i=>$"“{i.Title}” in {WaitingList.Left(i.Due-now)}"))+". You can also say “cancel all timers”, or press the cross beside it.";

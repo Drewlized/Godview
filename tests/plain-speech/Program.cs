@@ -29,6 +29,8 @@ Finds("turn the volume down and then open Spotify","turn the volume down + open 
 Finds("open Notepad. What did you say, babe?","open Notepad");
 Finds("turn it down. Sorry, I was talking to my computer.","turn the volume down");
 Finds("okay, pause the music, please","pause the music");
+foreach(var (q,want) in new[]{("I want to resume where I last left off in my audio book","resume the music"),("resume the last played audiobook","resume the music"),("Start audiobook again.","resume the music"),("may i suggest we go to the next song","next song"),("Repeat previous song.","previous song")})Finds(q,want);
+foreach(var q in new[]{"I want to resume where I left off in my essay","may I suggest a song","start the audiobook app","I suggest we go"})Leaves(q);
 Finds("close this tap","close this tab");
 Finds("open crome","open Google Chrome");
 Finds("search on YouTube for how to play chess","search YouTube for how to play chess");

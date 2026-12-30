@@ -128,6 +128,8 @@ internal static class PlainSpeech{
         if(text.TrimEnd().EndsWith('?') && !Is(text,@"\b(?:can|could|would|will) (?:you|we|u)\b|\bplease\b"))return null;
         if(Find(raw) is {} find)return find;
         if(Lookup(s))return null;
+        // "May I suggest we go to the next song".
+        s=Regex.Replace(s,"^(?:(?:may|can) i suggest|i suggest|how about)(?: that)? (?:we|you) (?=go to|play|skip|pause|resume)","",Opt);
         Match m;
         Match Try(string p)=>m=Regex.Match(s,"^(?:"+p+")$",Opt);
         if(Try(@"(?:go|switch|jump|move|skip|change|get|take me|bring me)(?: (?:back|over))? (?:to|too) (?:the )?(?<n>"+Ordinal+@") (?:tab|tap|top|tabs)").Success)return "go to the "+m.Groups["n"].Value.Replace("forth","fourth")+" tab";
@@ -161,9 +163,9 @@ internal static class PlainSpeech{
         // The music that is playing: "start the next song", "skip to next podcast", "resume audiobook".
         const string piece=@"(?:song|track|tune|podcast|episode)",of=@"(?: (?:of|in|on) (?:the |this |my )?(?:podcast|playlist|album|show|series))?";
         if(Try(@"(?:(?:(?:go|move|skip|jump|switch|change|continue|advance)(?: ahead| on| over| forward)?(?: (?:to|onto))?|play|start|put on|hit|give me|let me hear|get) )?(?:(?:the|my) )?next "+piece+@"(?: on (?:the )?(?:track|list))?"+of+"|skip (?:this |the |that )?"+piece+"|(?:go|move|skip) (?:forward|ahead) (?:one|a) "+piece).Success)return "next song";
-        if(Try(@"(?:(?:go|move|skip|jump|switch)(?: back)?(?: (?:to|onto))?|play|put on|hit|give me) (?:(?:the|my) )?(?:previous|last) "+piece+of+"|previous "+piece+of+"|(?:go|skip) back (?:one|a) "+piece).Success)return "previous song";
+        if(Try(@"(?:(?:go|move|skip|jump|switch)(?: back)?(?: (?:to|onto))?|play|put on|hit|give me) (?:(?:the|my) )?(?:previous|last) "+piece+of+"|(?:repeat )?(?:the )?previous "+piece+of+"|(?:go|skip) back (?:one|a) "+piece).Success)return "previous song";
         if(Try(@"(?:pause|stop) (?:(?:the|my|this|that) )?(?:audio ?book|podcast|episode|playback|playlist|album)").Success)return "pause the music";
-        if(Try(@"(?:resume|continue|unpause|keep playing|continue playing)(?: playing)? (?:(?:the|my|this|that) )?(?:music|song|track|podcast|audio ?book|playback|story|playlist|album)(?: (?:playback|in (?:the |my )?audio ?book))?").Success)return "resume the music";
+        if(Try(@"(?:resume|continue|unpause|keep playing|continue playing)(?: playing)? (?:(?:the|my|this|that) )?(?:last (?:played )?)?(?:music|song|track|podcast|audio ?book|playback|story|playlist|album)(?: (?:playback|in (?:the |my )?audio ?book))?|start (?:(?:the|my) )?audio ?book(?: again)?|(?:i (?:want|would like) to )?(?:resume|continue|pick up)(?: from)? where (?:i|we) (?:last )?left off (?:in|on|with) (?:the |my )?(?:music|song|podcast|audio ?book|playlist|album)").Success)return "resume the music";
         // "Play old fashioned Christmas music". "Play my playlist", "play it" and "play the next one" mean something that is there.
         const string play=@"(?:play|put on|start playing|let me hear|(?:i (?:want to|wanna) )?(?:hear|listen(?: to)?))(?: (?:me|us|for me|for us))?";
         if(Try(play+@" (?:music|some (?:music|songs|tunes))").Success)return "resume the music";
