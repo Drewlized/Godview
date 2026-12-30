@@ -25,6 +25,17 @@
         ],
         "result": "Activity explanations and host checks passed.",
         "limitations": "Windows panel layout pending."
+      },
+      {
+        "scope": "fixture",
+        "revision": "8d0a6ce3e181767658a07136b6e22ae3e15889cb",
+        "checks": [
+          "pwsh -NoProfile -File tests/StalledControls.ps1",
+          "dotnet run -c Release --project tests/selection/Checks.csproj"
+        ],
+        "result": "Selected-text and numbered-control reads have one deadline, run one at a time and discard late results.",
+        "limitations": "Private desktop with a stalled test window. While one app is hung, numbers are refused for others.",
+        "evidence": "docs/verification/recovered-voice-fixes.md"
       }
     ]
   },
@@ -81,7 +92,20 @@
     "status": "in-progress",
     "revision": "d9500a3a7ac4486a90e64c483c2394e8a06b4c82",
     "scope": "fixture",
-    "evidence": "docs/verification/negative-commands.md"
+    "evidence": "docs/verification/negative-commands.md",
+    "additionalEvidence": [
+      {
+        "scope": "fixture",
+        "revision": "8d0a6ce3e181767658a07136b6e22ae3e15889cb",
+        "checks": [
+          "pwsh -NoProfile -File tests/spoken-intent/SpokenIntent.ps1 -Set All",
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "90 of 102 written spoken requests reach the intended final action, 3 a wrong one and 9 are left to the model. Before the fix 22 passed and 23 were wrong. Of 34 held-out phrases 27 passed at first scoring.",
+        "limitations": "Text only. No speech recognition or model run. The same author wrote both parts.",
+        "evidence": "docs/verification/spoken-corrections.md"
+      }
+    ]
   },
   "P0-06": {
     "status": "in-progress",
@@ -515,6 +539,16 @@
         "result": "Two-line linked titles are accepted in hosted Chrome. All layout, standard and scaled cases pass.",
         "limitations": "Generated local pages in Chrome on one display. No real video site.",
         "evidence": "docs/verification/visual-card-identity.md"
+      },
+      {
+        "scope": "fixture",
+        "revision": "8d0a6ce3e181767658a07136b6e22ae3e15889cb",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "A spoken length such as three minute fifteen second matches the time on the card. Unclear lengths get a question.",
+        "limitations": "Synthetic cards. No live video page.",
+        "evidence": "docs/verification/recovered-voice-fixes.md"
       }
     ],
     "checks": [
@@ -546,7 +580,20 @@
     ],
     "result": "Nine synthetic microphone timing cases and 225 Windows offline checks passed.",
     "limitations": "Callback gaps are an estimate, not proof of lost samples. Physical endpoint and speech accuracy trials remain open.",
-    "evidence": "docs/verification/microphone-packet-gaps.md"
+    "evidence": "docs/verification/microphone-packet-gaps.md",
+    "additionalEvidence": [
+      {
+        "scope": "fixture",
+        "revision": "8d0a6ce3e181767658a07136b6e22ae3e15889cb",
+        "checks": [
+          "python -B tests/p0-02/check.py",
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "A failed speech load is retried on the next request, and mute clips up to 2.5 seconds are checked.",
+        "limitations": "Stub loader and synthetic samples. No microphone or real speech pack.",
+        "evidence": "docs/verification/recovered-voice-fixes.md"
+      }
+    ]
   },
   "P0-03": {
     "status": "in-progress",
