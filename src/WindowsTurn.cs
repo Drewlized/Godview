@@ -18,7 +18,7 @@ public partial class Popup
 
     // One open question at a time. Run takes it at the start of every turn, whatever
     // that turn says, so a later "yes" to something else can never approve it.
-    sealed record WindowsOpen(WindowsControl? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix);
+    sealed record WindowsOpen(WindowsControl? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,EverydayAsk? Each=null);
     static readonly WindowsOpen nothingOpen=new(null,0,null,false);
     WindowsOpen windowsOpen=nothingOpen;
     long windowsAskedAt,windowsOpenUntil,windowsFixUntil;
@@ -57,6 +57,8 @@ public partial class Popup
             // "Okay" can only mean that the question was heard. Ask it again.
             if(WindowsControl.Heard(cmd)){Ask(open,45);return pending.Warning;}
         }
+        if(await EverydayReply(cmd,open,token) is string everyday)return everyday;
+        if(await UndoReply(q,cmd,open,token) is string undone)return undone;
         if(open.Pages is {} pages && WindowsSettings.Choose(cmd,pages) is {} chosen){
             await AllowWindowsStep(q,"Open "+chosen.Title+" in Settings?","Open",token);
             windows.OpenPage(chosen.Uri);
