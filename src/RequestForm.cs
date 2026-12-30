@@ -10,41 +10,7 @@ public partial class Popup{
         var lines=rows.Select(line=>{
             var pieces=line.Split(' ',3);
             if(pieces.Length!=3 || !long.TryParse(pieces[0].Replace("ms",""),out long at))return "";
-            string description=pieces[2] switch{
-                "request"=>"Request started",
-                "speech dispatched"=>"Voice request reached task handler",
-                "speaker rejected"=>"Voice did not match the speaker filter",
-                "echo skipped"=>"Audio resembled my own reply",
-                "route"=>"Choosing what to do",
-                "verified page"=>"Verified the browser destination",
-                "toolbar reload"=>"Checking the current tab for a refresh",
-                "toolbar forward"=>"Checking forward navigation",
-                "toolbar invoked"=>"Activated the browser toolbar control",
-                "toolbar shortcut"=>"Sent the browser shortcut",
-                "toolbar verified"=>"Verified navigation in the same tab",
-                "tab selection"=>"Switching to the requested tab",
-                "tab verified"=>"Matched the selected tab and its page",
-                "page follow-up"=>"Checking your reply against the visible choices",
-                "thumbnail observation"=>"Read the current video links and thumbnails",
-                "matched visible duration"=>"Matched one video by its accessible duration",
-                "matched printed duration"=>"Read the duration from one visible video card",
-                "uncertain repetition"=>"Held a repeated phrase with an unclear ending",
-                "collapsed repeats"=>"Recognized one repeated browser request",
-                "copy response"=>"Finished the copy request",
-                "link response"=>"Finished checking the link",
-                "dictated copy"=>"Copying dictated words",
-                var s when s.StartsWith("page ")=>"Reading the active page",
-                "response"=>"Reply produced",
-                "launch dispatch"=>"Asking Windows to open the target",
-                "launch returned"=>"Windows call returned",
-                "cancelled"=>"Interrupted",
-                "negative instruction held"=>"Held a possible negative instruction",
-                "end"=>"Turn ended",
-                var s when s.StartsWith("endpoint samples=")=>"Speech segment received",
-                var s when s.StartsWith("refined characters=")=>"Transcript ready",
-                var s when s.StartsWith("intent ")||s.StartsWith("error ")||s.StartsWith("local decode ")=>s,
-                _=>""
-            };
+            string description=ActivitySummary.Describe(pieces[2]);
             return description==""?"":$"{Math.Max(0,Environment.TickCount64-at)/1000}s ago   {description}";
         }).Where(x=>x!="").TakeLast(16).Reverse().ToArray();
         CloseOptions();

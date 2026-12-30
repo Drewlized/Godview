@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/SiteLaunch.cs" />
+    <Compile Include="../../src/ActivitySummary.cs" />
   </ItemGroup>
 </Project>

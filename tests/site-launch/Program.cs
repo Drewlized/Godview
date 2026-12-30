@@ -24,3 +24,11 @@ Check(log.SequenceEqual(new[]{"site timeout Waiting","site observed Browser","si
 Check(!Desktop.LaunchHost(expected+"help",expected+"helper"));
 Check(Desktop.LaunchHost(expected+"help",expected+"help/topic"));
 Console.WriteLine("PASS site launch diagnostics, bounded trace and destination checks");
+var timeouts=log.Where(s=>s.StartsWith("site timeout ")).Select(ActivitySummary.Describe).ToArray();
+Check(timeouts.All(s=>s.Length>0) && timeouts.Distinct().Count()==5);
+Check(ActivitySummary.Describe("click destination verified")=="Verified the linked page");
+Check(ActivitySummary.Describe("click destination unconfirmed").Contains("Couldn’t confirm"));
+Check(ActivitySummary.Describe("click input returned").Contains("unverified"));
+Check(ActivitySummary.Describe("site timeout Address https://private.invalid")=="");
+Check(ActivitySummary.Describe("request")=="Request started");
+Console.WriteLine("PASS five timeout explanations, sent versus verified, unmatched and existing events");
