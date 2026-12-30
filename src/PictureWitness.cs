@@ -63,7 +63,9 @@ public static partial class Desktop
     }
     static bool InHiddenBox(IntPtr h,AutomationElement a){
         var c=a.Current;
-        bool? readOnly=a.TryGetCurrentPattern(ValuePattern.Pattern,out var v)?((ValuePattern)v).Current.IsReadOnly:null;
+        bool? readOnly=a.TryGetCurrentPattern(ValuePattern.Pattern,out var v)?((ValuePattern)v).Current.IsReadOnly:
+            // A page part without a role offers no value, but its text says whether it can be edited.
+            a.TryGetCurrentPattern(TextPattern.Pattern,out var own) && ((TextPattern)own).DocumentRange.GetAttributeValue(TextPattern.IsReadOnlyAttribute) is bool fixedText?fixedText:null;
         var box=c.BoundingRectangle;
         return InWindow(h,a) && !PrivateBox(c.Name+" "+c.HelpText+" "+c.AutomationId) &&
             PictureProof.HiddenBox(c.ControlType.ProgrammaticName.Replace("ControlType.",""),c.IsOffscreen,box.IsEmpty?0:box.Width,box.IsEmpty?0:box.Height,c.IsPassword,c.IsEnabled,readOnly) &&
