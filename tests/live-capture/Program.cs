@@ -110,6 +110,14 @@ await Task.WhenAll(pair).WaitAsync(limit);
 Desktop.Monitor left=new(1,"DISPLAY1",new(-1920,0,1920,1080),false);
 Desktop.Monitor mainPanel=new(2,"DISPLAY2",new(0,0,1920,1080),true);
 Desktop.Monitor[] displays=[left,mainPanel];
+var rightPanel=mainPanel with {Number=3,Device="DISPLAY3",Primary=false,Bounds=new(1920,0,1200,1920)};
+var stacked=rightPanel with {Bounds=new(0,-1080,1920,1080)};
+Check(Desktop.MiddleMonitor([rightPanel,left,mainPanel])==mainPanel,"unique horizontal middle regardless of numbering");
+Check(Desktop.MiddleMonitor([left,mainPanel,stacked])==null,"two displays tied at middle");
+Check(Desktop.MiddleMonitor(displays)==null,"no middle in even layout");
+Check(Desktop.MiddleMonitor([mainPanel])==mainPanel,"single monitor retained");
+foreach(var alias in new[]{"middle","center","centre"})
+    Check(ScreenLookup.Parse($"find total on the {alias} screen")==new ScreenLookup("total",alias+" screen"),"OCR scope "+alias);
 var matchSnapshot=new Desktop.SearchSnapshot(displays,10000);
 Check(matchSnapshot.IsCurrent([left with {},mainPanel],10374),"fresh OCR guide after dispatcher handoff");
 Check(!matchSnapshot.IsCurrent(displays,10375),"queued OCR guide expired");

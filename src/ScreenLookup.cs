@@ -11,7 +11,7 @@ internal sealed record ScreenLookup(string Label,string? Scope){
     const string Device=@"(?:monitor|display|screen)";
     const string Number=@"(?:[0-9]+|one|two|three|four|five|six|seven|eight)";
     static readonly Regex Local=new(LocalVerb+@"(?<label>.+?) (?:anywhere )?(?:on|in|across) (?:the |my )?(?<scope>(?:"+Device+@"\s*(?:number\s*|#\s*)?"+Number+
-        @"|(?:first|second|third|fourth|primary|main|left|right|leftmost|rightmost|portrait|vertical|top|bottom) "+Device+@"))$",
+        @"|(?:first|second|third|fourth|primary|main|middle|center|centre|left|right|leftmost|rightmost|portrait|vertical|top|bottom) "+Device+@"))$",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     static readonly Regex All=new(Verb+@"(?<label>.+?) (?:anywhere )?(?:on|across|in) (?:all |all of )?(?:my |the )?(?:three |3 )?(?:screens?|monitors?|displays?|desktop)$",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);

@@ -101,7 +101,7 @@ public static partial class Desktop
             "five"=>5,"six"=>6,"seven"=>7,"eight"=>8,_=>int.TryParse(name,out var n)?n:0
         };
         var chosen=name switch {
-            "middle" or "center" or "centre"=>screens.Length%2==1?screens.OrderBy(s=>s.Bounds.Left+s.Bounds.Width/2).ElementAt(screens.Length/2):null,
+            "middle" or "center" or "centre"=>MiddleMonitor(screens),
             "laptop"=>screens.Length==1?primary:Edge(s=>s.Bounds.Left),
             "portrait" or "vertical"=>screens.Count(s=>s.Bounds.Height>s.Bounds.Width)==1?screens.First(s=>s.Bounds.Height>s.Bounds.Width):null,
             "primary" or "main"=>primary,"other"=>Other(currentScreen),"secondary"=>Other(primary),
