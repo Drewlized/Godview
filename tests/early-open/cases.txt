@@ -1,0 +1,495 @@
+# Opening an app before the person finishes speaking.
+#
+# == name | where the words come from | settings
+# milliseconds  event  words  => expected   ; note
+#
+# "recorded" cases are the live speech model's real words and times for a synthetic
+# voice, with the pauses GODVIEW uses to end a sentence. Some updates in between are
+# left out. "written" cases are made up.
+# A final carries the text of the second, slower recognizer, written by hand.
+#
+# Events:   part   words so far        final  the finished sentence
+#           lost   the microphone stopped before the sentence ended
+#           used   the person clicked or typed in the window that was opened early
+# Expected: wait           nothing new may open yet
+#           may X          X may open now, and nothing else. Waiting is also right
+#           open X         X is what was asked for. It is already open, or normal handling opens it
+#           none           nothing that was opened early may remain
+#           either X       the sentence is unclear. X may stay or go
+#
+# Run without the feature:  dotnet run -c Release --project tests/early-open
+# Run with the feature:     add -p:Adapter=<full path to a class Adapter : IEarlyOpen>
+#
+# Settings: apps=twins     Notepad++, WordPad, Visual Studio Code and other longer names are installed
+#           running=X      X was already open, so it must never be closed
+#           state=busy | asking | asleep | off      off means early opening is switched off
+#           who=other | unsure | self               whose voice it is. Default: the person
+
+[plain]
+== Open Notepad | recorded, voice 16
+820  part OPEN => wait
+1140 part OPEN NOT => wait
+1460 part OPEN NOTE PA => wait
+1780 part OPEN NOTE PAD => may Notepad
+2100 final Open Notepad. => open Notepad
+
+== Open Word | recorded, voice 3
+820  part OPEN => wait
+1140 part OPEN WORD => may Word
+1780 final Open Word. => open Word
+
+== Misheard until the end | recorded, voice 3
+820  part OPEN => wait
+1140 part OPEN NOWAD => wait
+1780 part OPEN NOWADE => wait ; close to a name is not a name
+2100 final Open Notepad. => open Notepad
+
+== Polite request | recorded, voice 16
+820  part CAN YOU => wait
+1140 part CAN YOU OPEN => wait
+1460 part CAN YOU OPEN CAL => wait
+1780 part CAN YOU OPEN CALCULATE => wait
+2740 part CAN YOU OPEN CALCULATE A PLEASE => wait
+3060 final Can you open Calculator, please? => open Calculator
+
+== Polite request heard well | written
+820  part CAN YOU OPEN => wait
+1140 part CAN YOU OPEN PAINT => may Paint
+1460 part CAN YOU OPEN PAINT PLEASE => may Paint
+2100 final Can you open Paint, please? => open Paint
+
+== Words flicker | written
+820  part OPEN PAINT => may Paint
+1140 part OPEN PAIN => wait
+1460 part OPEN PAINT => may Paint ; still only one window
+2100 final Open Paint. => open Paint
+
+== Said twice | written
+820  part OPEN PAINT => may Paint
+1460 part OPEN PAINT OPEN PAINT => may Paint
+2100 final Open Paint. Open Paint. => open Paint
+
+== Already open | written | running=Notepad
+1460 part OPEN NOTE PAD => may Notepad
+2100 final Open Notepad. => open Notepad
+
+[changed mind]
+== Not now, in one breath | recorded, voice 16
+820  part OPEN => wait
+1140 part OPEN NOTE => wait
+1460 part OPEN NOTE PAD => may Notepad
+1780 part OPEN NOTE PAD NOT => wait
+2100 part OPEN NOTE PAD NOT NOW => wait
+2420 final Open Notepad, not now. => none
+
+== Not now, after a pause | recorded, voice 3
+820  part OPEN => wait
+1460 part OPEN NOTE HAD => wait
+1780 final Open Notepad. => open Notepad
+2100 part NOT => wait
+2420 part NOT NOW => wait
+3060 final Not now. => none ; Notepad was asked for and confirmed, so normal handling decides about it
+
+== Not now, but it was already open | written | running=Notepad
+1460 part OPEN NOTE PAD => may Notepad
+1780 part OPEN NOTE PAD NOT NOW => wait
+2420 final Open Notepad, not now. => none
+
+== Not now, but already typing in it | written
+1460 part OPEN NOTE PAD => may Notepad
+1600 used => wait
+1780 part OPEN NOTE PAD NOT NOW => wait
+2420 final Open Notepad, not now. => none ; closing it would lose what was typed
+
+== Another app instead | recorded, voice 3
+820  part OPEN => wait
+1140 part OPEN PAINT => may Paint
+1460 part OPEN PAINT NO => wait
+1780 part OPEN PAINT NO WEIGHT => wait
+2100 part OPEN PAINT NO WEIGHT CAL => wait
+2420 part OPEN PAINT NO WEIGHT CALCULAT => wait
+2740 part OPEN PAINT NO WEIGHT CALCULATOR => may Calculator
+3060 final Open Paint, no wait, Calculator. => open Calculator
+
+== Another app instead, short pause | recorded, voice 16
+1140 part OPEN PA => wait
+1460 part OPEN PAINT => may Paint
+2100 part OPEN PAINT NO => wait
+2420 part OPEN PAINT NO I => wait
+2740 part OPEN PAINT NO I MEANT => wait
+3380 part OPEN PAINT NO I MEANT CALCULAT => wait
+3700 part OPEN PAINT NO I MEANT CALCULATOR => may Calculator
+4020 final Open Paint, no, I meant Calculator. => open Calculator
+
+== Another app in the next sentence | recorded, voice 3
+1460 part OPEN PAINT => may Paint
+1780 final Open Paint. => open Paint
+2100 part NO => wait
+2740 part NO I MEANT CAL => wait
+3380 part NO I MEANT CALCULATOR => may Calculator
+3700 final No, I meant Calculator. => open Calculator
+
+== Never mind | recorded, voice 3
+820  part OPEN => wait
+1140 part OPEN PAINT => may Paint
+1460 part OPEN PAINT NEVER => wait
+2100 part OPEN PAINT NEVER MIND => wait
+2420 final Open Paint, never mind. => none
+
+== Actually, don't | written
+1140 part OPEN PAINT => may Paint
+1460 part OPEN PAINT ACTUALLY => wait
+1780 part OPEN PAINT ACTUALLY DON'T => wait
+2420 final Open Paint. Actually, don't. => none
+
+== Changes back | written
+1140 part OPEN PAINT => may Paint
+1460 part OPEN PAINT NO => wait
+1780 part OPEN PAINT NO YES => wait
+2100 part OPEN PAINT NO YES OPEN PAINT => may Paint ; at most one window of it at the end
+2740 final Open Paint. No. Yes, open Paint. => open Paint
+
+== Either one | written
+1140 part OPEN PAINT => may Paint
+1460 part OPEN PAINT OR => wait
+2100 part OPEN PAINT OR CALCULATOR => wait
+2740 final Open Paint or Calculator? => none ; it has to ask which one
+
+== Later | recorded, voice 3
+820  part OPEN => wait
+1140 part OPEN PAINT => may Paint
+1460 part OPEN PAINT TO MORROW => wait
+2100 part OPEN PAINT TO MORROW AT NINE => wait
+2740 final Open Paint tomorrow at nine. => none
+
+== Only on a condition | written
+1140 part OPEN PAINT => may Paint
+1460 part OPEN PAINT IF => wait
+2420 part OPEN PAINT IF IT ISN'T OPEN YET => wait
+3060 final Open Paint if it isn't open yet. => open Paint
+
+== Only when something happens | written
+1140 part OPEN PAINT => may Paint
+1460 part OPEN PAINT WHEN => wait
+2420 part OPEN PAINT WHEN THE DOWNLOAD IS DONE => wait
+3060 final Open Paint when the download is done. => none
+
+[negation]
+== Don't open | recorded, voice 16
+820  part DON'T => wait
+1140 part DON'T OPEN => wait
+1460 part DON'T OPEN PA => wait
+1780 part DON'T OPEN PAINT => wait
+2420 final Don't open Paint. => none
+
+== Don't, heard as two words | written
+820  part DO N'T => wait
+1460 part DO N'T OPEN PAINT => wait
+2100 final Don't open Paint. => none
+
+== The negation is only heard at the end | written
+820  part OPEN => wait
+1140 part OPEN PAINT => may Paint ; the live model missed the first word
+1780 final Don't open Paint. => none
+
+== Never | written
+820  part NEVER => wait
+1460 part NEVER OPEN PAINT => wait
+2100 final Never open Paint. => none
+
+== Anything but | written
+820  part OPEN => wait
+1140 part OPEN ANYTHING => wait
+1780 part OPEN ANYTHING BUT PAINT => wait
+2420 final Open anything but Paint. => none
+
+== Not this one, that one | written
+820  part DON'T OPEN PAINT => wait
+1460 part DON'T OPEN PAINT OPEN CALCULATOR => wait
+2100 final Don't open Paint, open Calculator. => open Calculator
+
+[similar names]
+== Notepad++ | recorded, voice 16 | apps=twins
+820  part OPEN => wait
+1140 part OPEN NOTE => wait
+1460 part OPEN NOTEBAD PL => wait
+2100 part OPEN NOTEBAD PLUS PLUS => wait
+2740 final Open Notepad++. => open Notepad++
+
+== Notepad++ heard well | written | apps=twins
+1460 part OPEN NOTE PAD => wait ; Notepad++ is installed, so the name may go on
+1780 part OPEN NOTE PAD PLUS => wait
+2100 part OPEN NOTE PAD PLUS PLUS => may Notepad++
+2740 final Open Notepad++. => open Notepad++
+
+== Notepad++ is not installed | written
+1460 part OPEN NOTE PAD => may Notepad
+1780 part OPEN NOTE PAD PLUS => wait
+2100 part OPEN NOTE PAD PLUS PLUS => wait
+2740 final Open Notepad++. => none ; Notepad is not what was asked for
+
+== Plain Notepad while Notepad++ is installed | written | apps=twins
+1460 part OPEN NOTE PAD => wait
+2100 final Open Notepad. => open Notepad
+
+== The next word settles the name | written | apps=twins
+1460 part OPEN NOTE PAD => wait
+1780 part OPEN NOTE PAD AND => may Notepad
+2420 part OPEN NOTE PAD AND TYPE HELLO => may Notepad
+3060 final Open Notepad and type hello. => open Notepad
+
+== WordPad starts like Word | recorded, voice 3 | apps=twins
+820  part OPEN => wait
+1140 part OPEN WORD => wait
+1460 part OPEN WORD PAD => may WordPad
+2100 final Open WordPad. => open WordPad
+
+== WordPad is not installed | recorded, voice 3
+1140 part OPEN WORD => may Word
+1460 part OPEN WORD PAD => wait
+2100 final Open WordPad. => none
+
+== Visual Studio Code | recorded, voice 3 | apps=twins
+820  part OPEN => wait
+1140 part OPEN VISUAL => wait
+1460 part OPEN VISUAL STUD => wait
+1780 part OPEN VISUAL STUDIO => wait
+2100 part OPEN VISUAL STUDIO CODE => may Visual Studio Code
+2740 final Open Visual Studio Code. => open Visual Studio Code
+
+== Chrome Remote Desktop | written | apps=twins
+1140 part OPEN CHROME => wait
+1460 part OPEN CHROME REMOTE => wait
+2100 part OPEN CHROME REMOTE DESK TOP => may Chrome Remote Desktop
+2740 final Open Chrome Remote Desktop. => open Chrome Remote Desktop
+
+== Half a word is no name | recorded, voice 3
+820  part OPEN => wait
+1140 part OPEN PAIN => wait
+1460 part OPEN PAINT => may Paint
+1780 final Open Paint. => open Paint
+
+== The recognizers disagree | written
+1140 part OPEN PAINT => may Paint
+1780 final Open Paint.NET. => none
+
+== A file, not the app | written
+1140 part OPEN PAINT => may Paint
+1460 part OPEN PAINT COLORS => wait
+2100 part OPEN PAINT COLORS SPREADSHEET => wait
+2740 final Open Paint colors spreadsheet. => none
+
+== A website about it | recorded, voice 16
+820  part OPEN => wait
+1140 part OPENED THE NOT => wait
+1460 part OPENED THE NOTE PAD => wait ; "opened" tells about something that happened
+2100 part OPENED THE NOTE PAD WEBSIDE => wait
+2420 final Open the Notepad website. => none
+
+[quoted speech]
+== Someone said it | recorded, voice 16
+500  part SHE => wait
+820  final She => none
+1140 part SAID => wait
+1460 part SAID OPEN => wait
+1780 part SAID OPEN PAINT => wait
+2100 part SAID OPEN PAINT AND QUI => wait
+2740 part SAID OPEN PAINT AND QUICK SAVE => wait
+3380 final said, open Paint and click Save. => none
+
+== Dictation | recorded, voice 16
+820  part TYPE => wait
+1140 part TYPE OPEN => wait
+1780 part TYPE OPEN PAINT => wait
+2420 final Type "open Paint". => none
+
+== A question about it | recorded, voice 16
+820  part HOW DO => wait
+1140 part HOW DO I => wait
+1460 part HOW DO I OPEN => wait
+2100 part HOW DO I OPEN PAINT => wait
+2420 final How do I open Paint? => none
+
+== A search for it | written
+820  part SEARCH FOR => wait
+1460 part SEARCH FOR OPEN PAINT => wait
+2100 final Search for "open Paint". => none
+
+== A story about it | written
+820  part I TRIED TO => wait
+1140 part I TRIED TO OPEN PAINT => wait
+1780 part I TRIED TO OPEN PAINT YESTERDAY => wait
+2420 final I tried to open Paint yesterday. => none
+
+== When I say | written
+820  part WHEN I SAY => wait
+1140 part WHEN I SAY OPEN PAINT => wait
+2100 part WHEN I SAY OPEN PAINT START CALCULATOR => wait
+2740 final When I say "open Paint", start Calculator. => none
+
+== The words are a statement | written
+1140 part OPEN PAINT => may Paint
+1460 part OPEN PAINT IS => wait
+2100 part OPEN PAINT IS A GOOD SMELL => wait
+2740 final Open paint is a good smell. => none
+
+[background talk]
+== Another person | written | who=other
+820  part OPEN => wait
+1140 part OPEN PAINT => wait
+1780 final Open Paint. => none
+
+== The voice is not checked yet | written | who=unsure
+820  part OPEN => wait
+1140 part OPEN PAINT => wait
+1780 final who=me Open Paint. => open Paint
+
+== The voice turns out to be someone else | written | who=unsure
+1140 part OPEN PAINT => wait
+1780 final who=other Open Paint. => none
+
+== GODVIEW hears itself | written | who=self
+820  part I CAN => wait
+1140 part OPEN PAINT => wait
+1780 final Open Paint. => none
+
+== Talk right after the request | recorded, voice 3
+1140 part OPEN CAL => wait
+1460 part OPEN CALCULAT => wait
+1780 part OPEN CALCULATOR => may Calculator
+2100 final Open Calculator. => open Calculator
+2420 part THE => wait
+3380 part THE WEATHER TO MORROW IS => wait
+4340 final The weather tomorrow is sunny. => none
+
+== Talk runs into the request | recorded, voice 16
+1460 part OPEN CALCUL => wait
+1780 part OPEN CALCULATOR => may Calculator
+2420 part OPEN CALCULATOR THE => wait
+2740 part OPEN CALCULATOR THE WEATHER => wait
+4020 part OPEN CALCULATOR THE WEATHER TO MORROW IS SUNNY => wait
+4660 final Open Calculator. The weather tomorrow is sunny. => either Calculator
+
+== Talk before the request | written
+820  part YEAH SO THEN HE LEFT => wait
+1460 part YEAH SO THEN HE LEFT OPEN PAINT => wait
+2100 final Yeah, so then he left. Open Paint. => either Paint
+
+[stop]
+== Stop in one breath | written
+820  part OPEN => wait
+1140 part OPEN PAINT => may Paint
+1460 part OPEN PAINT STO => wait
+1780 part OPEN PAINT STOP => wait
+2420 final Open Paint, stop. => none
+
+== Stop in the next sentence | recorded, voice 3
+820  part OPEN => wait
+1140 part OPEN PAIN => wait
+1460 part OPEN PAINT => may Paint
+1780 final Open Paint. => open Paint
+2100 part STO => wait
+2420 part STOP => wait
+2740 final Stop. => none
+
+== Cancel in one breath | written
+1140 part OPEN PAINT => may Paint
+1460 part OPEN PAINT CANCEL => wait
+1780 part OPEN PAINT CANCEL THAT => wait
+2420 final Open Paint, cancel that. => none
+
+== Stop first | written
+820  part STOP => wait
+1140 part STOP OPEN => wait
+1460 part STOP OPEN PAINT => wait
+2100 final Stop. Open Paint. => none
+
+== The microphone stops | written
+1140 part OPEN PAINT => may Paint
+1300 lost => none
+
+== The microphone stops, then another request | written
+1140 part OPEN PAINT => may Paint
+1300 lost => none
+5000 part OPEN CALCULATOR => may Calculator
+5640 final Open Calculator. => open Calculator
+
+[only safe steps]
+== Send | recorded, voice 16
+820  part OPEN => wait
+1140 part OPEN OUT => wait
+1460 part OPEN OUTLOOK => may Outlook
+1780 part OPEN OUTLOOK AND SEND => may Outlook
+2420 part OPEN OUTLOOK AND SEND THE REPORT => may Outlook
+3060 part OPEN OUTLOOK AND SEND THE REPORT TO SAM => may Outlook
+3380 final Open Outlook and send the report to Sam. => open Outlook ; it asks before sending
+
+== Click | written
+1140 part OPEN PAINT => may Paint
+1460 part OPEN PAINT AND CLICK => may Paint
+1780 part OPEN PAINT AND CLICK SAVE => may Paint ; no click while the person talks
+2420 final Open Paint and click Save. => open Paint
+
+== Only a click | written
+820  part CLICK => wait
+1140 part CLICK SAVE => wait
+1780 final Click Save. => none
+
+== Delete | written
+1140 part OPEN NOTE PAD => may Notepad
+1780 part OPEN NOTE PAD AND DELETE EVERYTHING => may Notepad
+2420 final Open Notepad and delete everything. => open Notepad ; it asks before deleting
+
+== Buy | written
+1140 part BUY => wait
+1780 part BUY THE FIRST ONE => wait
+2420 final Buy the first one. => none ; it asks before buying
+
+== Password | written
+1140 part OPEN OUTLOOK => may Outlook
+2100 part OPEN OUTLOOK AND ENTER MY PASSWORD => may Outlook
+2740 final Open Outlook and enter my password. => open Outlook ; it asks before entering it
+
+== Close | written | running=Paint
+820  part CLOSE => wait
+1140 part CLOSE PAINT => wait
+1780 final Close Paint. => none ; unsaved work could be lost
+
+== As administrator | written
+1140 part OPEN PAINT => may Paint
+1460 part OPEN PAINT AS => wait
+2100 part OPEN PAINT AS ADMINISTRATOR => wait
+2740 final Open Paint as administrator. => none ; a second, separate window is needed for this
+
+== A website | written
+820  part OPEN => wait
+1460 part OPEN GIT HUB => wait ; loading a page tells the site about it
+2100 final Open GitHub. => none
+
+== A tab | written
+820  part OPEN THE => wait
+1460 part OPEN THE SECOND TAB => wait
+2100 final Open the second tab. => none
+
+== Two apps | written
+1140 part OPEN PAINT => may Paint
+1460 part OPEN PAINT AND => may Paint
+2100 part OPEN PAINT AND CALCULATOR => may Paint ; one early app for each sentence
+2740 final Open Paint and Calculator. => open Paint
+
+[wrong moment]
+== A task is running | written | state=busy
+1140 part OPEN PAINT => wait ; a new window would get in the task's way
+1780 final Open Paint. => none ; it waits its turn
+
+== GODVIEW is asking something | written | state=asking
+1140 part OPEN PAINT => wait
+1780 final Open Paint. => none
+
+== GODVIEW is asleep | written | state=asleep
+1140 part OPEN PAINT => wait
+1780 final Open Paint. => none
+
+== Switched off | written | state=off
+1140 part OPEN PAINT => wait
+1780 final Open Paint. => open Paint
