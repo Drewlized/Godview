@@ -1,0 +1,74 @@
+using System.Reflection;
+using System.Runtime.Loader;
+
+// Usage: WholeJob <published app folder>
+// Reads the compiled application's rule for a sentence that asks for a whole job. No window, model, sound or input is used.
+int passed = 0, failed = 0;
+void Check(bool ok, string name) { if (ok) passed++; else { failed++; Console.WriteLine("FAIL " + name); } }
+Environment.SetEnvironmentVariable("ORBIT_LONGER_JOBS", "1");
+string folder = Path.GetFullPath(args[0]);
+var app = new Own(folder).LoadFromAssemblyPath(Path.Combine(folder, "DrewOrbit.dll"));
+const BindingFlags Any = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+object? Call(string type, string name, params object?[] a) => app.GetType("DrewOrbit." + type, true)!.GetMethod(name, Any, a.Select(x => x!.GetType()).ToArray())!.Invoke(null, a);
+bool Is(string q, string kind = "") => (bool)Call("WholeJob", "Is", q, kind)!;
+int Parts(string q) => ((string[])Call("WholeJob", "Parts", q)!).Length;
+bool Talk(string q) => (bool)Call("Intent", "IsDiscussion", q)!;
+string? Opens(string q) => (string?)Call("WholeJob", "Opens", q);
+
+// The kind is what the 4B model answered for the sentence. Before this, only that one thing was done.
+foreach (var (q, kind) in new[] {
+    ("Open Paint, draw a red house with a yellow sun and save it as My House in Pictures", "app"),
+    ("Open Notepad, write a packing list for a beach trip with five things and save it on my desktop as Packing list", "app"),
+    ("Open Settings, go to System, then Clipboard and turn on clipboard history", "app"),
+    ("Look up how high Mount Everest is on Wikipedia and write it in Notepad", "search"),
+    ("Find Maria's phone number on this page, then open Notepad and write her name and the number there", "link"),
+    ("Can you open Word, write a short letter to my landlord, and save it as Letter?", "app"),
+    ("open notepad then write hello world then save it as test", "app"),
+    ("Go to the settings, turn on dark mode and close it", "app"),
+    ("Take a screenshot, open Paint and paste it", "system"),
+}) {
+    Check(Is(q, kind), $"{kind} is not all of: {q}");
+    Check(!Talk(q), "A request: " + q);
+}
+Check(Is("Open Paint, draw a red house with a yellow sun and save it as My House in Pictures"), "Three things need no sorting model");
+Check(!Is("Open Notepad and write a list"), "Two things ask the sorting model first");
+Check(Is("Open Notepad and write a list", "app"), "and are kept whole when it answers for one");
+Check(!Is("Open Notepad and write a list", "control"), "A control request already goes to the planner");
+Check(Parts("Make a new folder called Invoices in Downloads, move the three PDFs into it and name them Invoice 1, Invoice 2 and Invoice 3") == 3, "A list of names is not more things to do");
+Check(Parts("Add milk, eggs and bread to my cart, but don't check out") == 1, "Three things to add are one request");
+Check(Parts("Write \"open the door, close the window and go\" in Notepad") == 1, "Quoted words stay whole");
+
+// "But don't …" at the end.
+foreach (string q in new[] {
+    "Fill in this form with the details from my note in Notepad, but don't send it",
+    "Add milk, eggs and bread to my cart, but don't check out",
+    "Write a reply to this email but don’t send it yet",
+    "Write a reply to Sam, just do not send it.",
+    "Open the report and change the date, but don't save it",
+}) Check(!Talk(q), "Still a request: " + q);
+foreach (string q in new[] {
+    "Don't open Chrome", "Don't send it", "Please don't click that, but don't close it", "I don't want you to open Paint, draw a house and save it",
+    "How do I open Notepad, write a list and save it?", "Should I open Paint, draw something and save it?", "You don't have to fill in the form, but don't close it",
+    "Tell me how to open Word, but don't open it", "I like the form, but don't send it", "What would happen if I open it, but don't save it",
+}) { Check(Talk(q) || !Is(q, "app"), "No request: " + q); Check(!Is(q, "app"), "Not a job: " + q); }
+
+// One thing, or two that are one search or video.
+foreach (var (q, kind) in new[] {
+    ("Open Chrome", "app"), ("Go to YouTube and play some jazz", "youtube"), ("Open Google and look up the weather", "search"), ("Search for cats and dogs", "search"),
+    ("Play Salt and Pepper", "youtube"), ("Search for how to open, close and save files", "search"), ("Scroll down a bit", "navigation"), ("Open the article about moving and packing", "link"),
+    ("I opened Paint, drew a house and saved it", "chat"), ("My sister told me to open Paint, draw a house and save it", "chat"), ("What is a move and copy machine", "chat"),
+    ("Tell me a story", "chat"), ("Turn it up", "system"),
+}) Check(!Is(q, kind), $"Left as it was ({kind}): {q}");
+
+Check(Opens("Open Notepad, write a list and save it") == "Open Notepad", "The first part opens something");
+Check(Opens("Could you open up Paint and draw a cat") is { } polite && polite.EndsWith("open up Paint"), "Politely too");
+Check(Opens("Make a folder and open it") == null, "Another first part");
+Check(Opens("Open Notepad") == null, "Opening alone is no job");
+
+Console.WriteLine($"{passed} passed, {failed} failed");
+return failed == 0 ? 0 : 1;
+
+class Own(string folder) : AssemblyLoadContext
+{
+    protected override Assembly? Load(AssemblyName name) { string f = Path.Combine(folder, name.Name + ".dll"); return File.Exists(f) ? LoadFromAssemblyPath(f) : null; }
+}

@@ -110,7 +110,9 @@ public partial class Popup
         bool auto=Navigate.IsChecked==true;
         bool visual=Regex.IsMatch(q,@"(?i)\b(what (?:do|can) you see|what(?: is|[’']s) (?:this|that|on (?:my |the )?(?:screen|display|monitor))|can you (?:see|read) (?:it|this|that|my screen))\b") && !Regex.IsMatch(q,@"(?i)\b(click|press|open|type|switch|scroll)\b");
         var intent=request==1 || visual || (Live && VisualMemory.AskAboutPoint(q) && !Intent.IsDiscussion(q)) || Desktop.DisplayQuestion(q)?new Intent("see"):
-            !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved??await RouteSpoken(q,target,token);
+            !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved??(LongerJobs.On && !check && request==0 && WholeJob.Is(q)?new Intent("control"):await RouteSpoken(q,target,token));
+        // The model that sorts requests answers for one thing. More than one goes to the planner as a whole.
+        if(LongerJobs.On && !check && request==0 && resolved==null && intent.Kind!="control" && WholeJob.Is(q,intent.Kind))intent=new("control");
         token.ThrowIfCancellationRequested();
         Flow(traceId,"intent "+intent.Kind+" / "+brain.ActiveModel);
         if(await SecondLook(q,intent,token,traceId) is {} objection)return objection;
@@ -166,7 +168,7 @@ public partial class Popup
             case "control":
                 if(!Live && !auto)await Review(q,"Inspect the active window locally and plan the next step?","Use Control",token);
                 Attach(2);
-                return await Operate(q,target,token,traceId);
+                return await Operate(q,target,token,traceId,first:LongerJobs.On && !check?FirstStep(q):null);
         }
         if(intent.Kind=="chat" && request==0 && Suggest(q,target,null) is string near)return near;
         string? picture=null;

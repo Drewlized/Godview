@@ -1275,6 +1275,8 @@ public partial class Popup : Window
         await Desktop.ReadyForRequest(token);
         return await Task.Run(()=>Desktop.DrawInPaint(paint,sketch,drawings,point?.Cursor,RequireReadyToDispatch,trace,token),token);
     }
+    // "Open Notepad, write a list and save it" starts by opening Notepad. The step passes the same checks as one from the model.
+    static Proposal? FirstStep(string q)=>WholeJob.Opens(q) is {} opens && PartApp(opens) is {} app?new("open",app,0,0):null;
     // "Double-click report", "right-click this" or "drag photo to Trip", in the window in front.
     async Task<string> MouseTurn(MouseWords gesture,string q,IntPtr target,Desktop.Pointing? point,CancellationToken token,int traceId){
         if(!gesture.Pointed && !gesture.Drops.Any(d=>d.From==""))return target==0?"Bring the app forward first.":await Operate(q,target,token,traceId);
@@ -1287,7 +1289,7 @@ public partial class Popup : Window
         }
         return await Operate(q,point.Window,token,traceId,anchor:point);
     }
-    async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null,List<string>? done=null,List<string>? before=null,LongTask? going=null)
+    async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null,List<string>? done=null,List<string>? before=null,LongTask? going=null,Proposal? first=null)
     {
         if(intended?.StartsWith("visible-link:",StringComparison.Ordinal)==true){
             string title=Desktop.SupportedTitle(goal,intended["visible-link:".Length..]);
@@ -1328,7 +1330,7 @@ public partial class Popup : Window
             await TaskCheckpoint(token);
             Proposal plan;
             using(var view=await ClearView.Begin(this,h,token))
-                try{plan=await Operator.Next(brain,purpose,h,steps,token,evidence,()=>{view.Dispose();Thinking(true);},job);}
+                try{plan=i==0 && first!=null?first:await Operator.Next(brain,purpose,h,steps,token,evidence,()=>{view.Dispose();Thinking(true);},job);}
                 // A slow app can fail after the person takes over. The takeover
                 // decides what happens next, so queued requests stay cleared.
                 catch(Exception) when(!token.IsCancellationRequested){await TaskCheckpoint(token);idle.RequireUnchanged();throw;}
