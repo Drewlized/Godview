@@ -200,7 +200,7 @@ public partial class Popup
         if(plan!=null){
             if(plan.Question!=null || !plan.Changes)return null;
             return new(plan.Warning,async(said,target,ct)=>{
-                if(plan.Page==null && plan.Controls is [{Kind:"media",Scope:""} song] && VideoContext(target))
+                if(plan.Page==null && plan.Controls is [{Kind:"media",Scope:"",Action:not "replay"} song] && VideoContext(target))
                     return await Playback(new VideoGoal(song.Action=="play"?"resume":song.Action),said,target,null,ct);
                 return await RunWindowsPlan(plan,target,ct)??"No music app is offering controls right now. Nothing was changed.";
             });

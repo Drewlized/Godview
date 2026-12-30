@@ -75,6 +75,7 @@ internal sealed class WaitingList
         var today=TimeZoneInfo.ConvertTime(now,zone ?? TimeZoneInfo.Local).Date;
         var kind=items.Where(i=>(command.Kind==null || i.Kind==command.Kind) && (command.Day switch{""=>true,"today" or "tonight"=>Due(i).Date==today,"tomorrow"=>Due(i).Date==today.AddDays(1),
             var d=>Due(i).DayOfWeek.ToString().Equals(d,StringComparison.OrdinalIgnoreCase)})).ToArray();
+        if(command.Newest)return kind.OrderByDescending(i=>i.Made).Take(1).ToArray();
         string[] words=Words(command.Name);
         if(words.Length==0)return kind;
         var named=kind.Where(i=>{var own=Words(i.Text+" "+(i.Due-i.Made).TotalMinutes.ToString("0",CultureInfo.InvariantCulture)+" "+(i.Due-i.Made).TotalHours.ToString("0",CultureInfo.InvariantCulture));return words.All(own.Contains);}).ToArray();
