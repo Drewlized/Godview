@@ -27,6 +27,10 @@ internal sealed class PartList(SentencePart[] parts,bool fromMic,int turn,bool c
     /// <summary>What the last opening part should have brought to the front, and what was there before.</summary>
     internal SentencePart? Opener;
     internal (nint Window,string Title) Before;
+    /// <summary>The window that the last part used. The next one that types or scrolls must find it in front.</summary>
+    internal nint Window;
+    /// <summary>The question that this part asked. Only its answer lets the later parts go on.</summary>
+    internal object? Asked;
     int end=parts.Length;
     bool cut;
 
@@ -45,7 +49,7 @@ internal sealed class PartList(SentencePart[] parts,bool fromMic,int turn,bool c
         answer=answer.Trim();say=true;Waiting=false;
         bool more=At+1<end;
         if(question){
-            Waiting=more;
+            Waiting=true;
             return Done()+answer+(more?" After that comes "+SeveralThings.List(Rest)+".":"");
         }
         if(Declined || stopped || SeveralThings.Failed(Now,answer))return Broken(answer);
@@ -59,10 +63,18 @@ internal sealed class PartList(SentencePart[] parts,bool fromMic,int turn,bool c
         Ready=Waiting=false;
         string text=answer.Trim();
         if(text.Length>0 && !".!?…".Contains(text[^1]))text+=".";
-        if(At>0)text+=" I did "+SeveralThings.List(parts.Take(At).Select(p=>p.Text))+".";
-        return Rest.Any()?text+" I didn’t do "+SeveralThings.List(Rest)+".":text;
+        return text+Far(At,At+1);
     }
-    internal string Stopped()=>"Stopped."+(At>0?" I did "+SeveralThings.List(parts.Take(At).Select(p=>p.Text))+".":"")+(Rest.Any()?" I didn’t do "+SeveralThings.List(Rest)+".":"");
+    internal string Stopped()=>"Stopped."+SoFar();
+    /// <summary>A finished part counts as done. One that waits for its answer does not.</summary>
+    internal string SoFar()=>Far(Ready?At+1:At,Waiting || Declined?At:At+1);
+    /// <summary>The part that was stopped in the middle. Nobody knows how much of it was done.</summary>
+    internal string UnderWay=>Ready || Waiting || Declined?"":" “"+Now.Text+"” was under way.";
+    string Far(int done,int left)
+    {
+        var rest=parts.Take(end).Skip(left).Select(p=>p.Text).ToArray();
+        return (done>0?" I did "+SeveralThings.List(parts.Take(done).Select(p=>p.Text))+".":"")+(rest.Length>0?" I didn’t do "+SeveralThings.List(rest)+".":"");
+    }
     // "Opening Word. Verified on display 1." The first sentence is enough in a longer answer. A file name may have dots.
     static string First(string answer)=>Regex.Match(answer,@"^(?:“[^”]*”|[^“])*?[.!](?=\s|$)") is {Success:true} m?m.Value:answer;
 }
@@ -78,8 +90,13 @@ public partial class Popup
     {
         if(parts is not {} list)return false;
         if(list.Starting){list.Starting=false;return true;}
+        // "Read only" and "next task" take the words another way, so they are no answer.
+        if(attach!=0){parts=null;return false;}
+        if(list.Waiting && StopWords(text)){list.Waiting=false;list.Declined=true;return true;}
+        // An expired question may have made room for another one, such as from the waiting list. Its yes means nothing here.
+        open=open with{Click=false};
         // "The Save in the toolbar?" A no names the next one. When none is left, the rest isn't done either.
-        if(list.Waiting && PickOpen && pick is {} guess){
+        if(list.Waiting && PickOpen && pick is {} guess && ReferenceEquals(guess,list.Asked)){
             var (reply,named)=ReadPick(guess,text);
             if(reply!=BestChoice.Reply.None || named!=null){
                 list.Waiting=false;
@@ -87,7 +104,7 @@ public partial class Popup
                 return true;
             }
         }
-        if(list.Waiting && open!=nothingOpen){
+        if(list.Waiting && open.Equals(list.Asked)){
             string cmd=ReplyTo(open,Actions.CommandText(text));
             bool? yes=WindowsControl.YesNo(cmd);
             bool enough=StopRequest.Enough(cmd);
@@ -104,9 +121,12 @@ public partial class Popup
     {
         if(!SeveralThings.Maybe(q) || Sensitive(q))return null;
         SentencePart[]? found;
+        // From here on "stop" and other words must meet a task that is under way.
+        State(2,"Thinking");
         try{found=await Task.Run(()=>SeveralThings.Read(q,PartApp),token).WaitAsync(TimeSpan.FromSeconds(3),token);}
         catch(TimeoutException){return null;}
-        if(found==null || token.IsCancellationRequested)return null;
+        token.ThrowIfCancellationRequested();
+        if(found==null)return null;
         parts=new(found,fromMic,turn,click);
         StartPart(parts);
         return found[0].Text;
@@ -132,11 +152,17 @@ public partial class Popup
             if(!right)seen=0;
             else if(front!=seen){seen=front;since=Now;}
             // It has to stay for a moment. A start picture or a message box often comes first.
-            else if(Now-since>=450)break;
+            // A window that was already there may only be the old one, with the new one still on its way.
+            else if(Now-since>=(Desktop.FrontTitle()==list.Before?2000:450))break;
             if(Now>until)throw new InvalidOperationException($"The window from “{opener.Text}” didn’t come to the front, so I didn’t do “{list.Now.Text}”.");
             await Task.Delay(120,token);
         }
-        list.Opener=null;previous=seen;
+        list.Opener=null;list.Window=previous=seen;
+    }
+    // The person may have gone to another window since the last look.
+    static void SameWindow(PartList list,nint front)
+    {
+        if(list.Now.NeedsFront && list.Window!=0 && front!=list.Window)throw new InvalidOperationException($"Another window came to the front, so I didn’t do “{list.Now.Text}”.");
     }
     /// <summary>Called once with the answer of a part. It returns the words to show.</summary>
     string PartAnswered(string answer,bool stopped,ref bool read)
@@ -148,7 +174,10 @@ public partial class Popup
         list.Private|=windowsPrivate;windowsPrivate=list.Private;
         var part=list.Now;
         string text=list.After(answer,question,stopped || other,out bool say);
+        if(list.Waiting)list.Asked=PickOpen?pick:windowsOpen with{Click=false};
         if(list.Ready && part.Opens)list.Opener=part;
+        // These leave the same window in front. After any other part it can rightly be another one.
+        if(part.Kind is not (PartKind.Scroll or PartKind.Browse or PartKind.Video or PartKind.Copy or PartKind.Type or PartKind.Sound or PartKind.Control or PartKind.Pointer or PartKind.Picture or PartKind.Wait))list.Window=0;
         if(!list.Ready && !list.Waiting)parts=null;
         read=say && (read || list.At>0);
         return text;
@@ -161,6 +190,11 @@ public partial class Popup
         parts=null;
         if(list.Rest.Any())Caption("I didn’t do "+SeveralThings.List(list.Rest)+".");
     }
+    /// <summary>What to say when the person ends the sentence, or null when none is under way.</summary>
+    string? PartsStopped()=>parts is {} list && (session!=null || PickOpen || WindowsQuestionOpen)?list.Stopped()+list.UnderWay:null;
+    partial void PartsDeclined(ref string message){if(parts is {Waiting:true} list)message="Okay. I won’t do that."+list.SoFar();}
+    // The next part can't start any more.
+    partial void PartsCutOff(ref string message){if(parts is {Ready:true} list){parts=null;message+=list.SoFar();}}
     partial void DropParts()=>parts=null;
     // The question is closed, so a part that waited for its answer can't go on.
     partial void DropWaitingParts(){if(parts?.Waiting==true)parts=null;}
@@ -168,14 +202,19 @@ public partial class Popup
     partial void StartNextPart(ref bool started)
     {
         if(parts is not {Ready:true} list || session!=null)return;
-        if(standby || list.FromMic && !Live && !micMuted){parts=null;return;}
+        // The next part may have been taken back after this one was done. Typed requests also work in standby.
+        if(!list.Rest.Any() || list.FromMic && (standby || !Live && !micMuted)){parts=null;return;}
         list.Advance();StartPart(list);started=true;
         Run(list.Now.Text,fromMic:list.FromMic,turn:list.Turn);
     }
     /// <summary>"Don't close Word" while an earlier part runs. That part and what follows it are taken off. The earlier part goes on.</summary>
     partial void TakePartBack(string said,int id,ref bool removed)
     {
-        if(parts is not {} list || session!=null && HeardRequest.RefusesNamed(said,workingText) || !list.Refuse(part=>HeardRequest.RefusesNamed(said,part)))return;
+        if(parts is not {} list)return;
+        // "Open Chrome, mute the sound and close Chrome": "don't close Chrome" means the last part, not the first.
+        bool now=HeardRequest.RefusesNamed(said,list.Now.Text);
+        if(now && (list.Waiting || NeedsCompleteSpeech(list.Now.Text)))return;
+        if(!list.Refuse(part=>NeedsCompleteSpeech(part) && HeardRequest.RefusesNamed(said,part)) && (now || !list.Refuse(part=>HeardRequest.RefusesNamed(said,part))))return;
         removed=true;
         ReleaseStopHold();predictions.Reset();
         Flow(id,"negative instruction removed a later part");

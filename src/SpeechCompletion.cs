@@ -63,8 +63,9 @@ public partial class Popup{
             ClearQueuedSpeech();
             Flow(phrase,"voice completion "+ex.GetType().Name);
             EndTurn();
-            if(ex is not OperationCanceledException)
-                Caption(ex is TimeoutException?"Voice check timed out. Please repeat.":"Voice check failed. Please repeat.");
+            string said=ex is OperationCanceledException?"":ex is TimeoutException?"Voice check timed out. Please repeat.":"Voice check failed. Please repeat.";
+            PartsCutOff(ref said);
+            if(said.Length>0)Caption(said.TrimStart());
             return;
         }
         if(session!=owner)return;
@@ -96,6 +97,7 @@ public partial class Popup{
     bool replacementExpected,micMuted;
     partial void DropWindowsQuestion();
     partial void StartNextPart(ref bool started);
+    partial void PartsCutOff(ref string message);
     partial void SettleEarly(string? finished);
     partial void DropLateWindowsAnswer(long spokenAt);
     partial void AnswerWindowsTurn(string words,ref string prior);

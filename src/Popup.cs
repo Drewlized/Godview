@@ -374,7 +374,7 @@ public partial class Popup : Window
         b.Background=selected?Brush("#17364B"):Brush("#00000000");
         b.Foreground=Brush(selected?"#83F6FF":"#A4B8CD");
     }
-    void Cancel(object? s,RoutedEventArgs e){StopSession();ShowBox(false);ClearCard();Home();}
+    void Cancel(object? s,RoutedEventArgs e){string? far=PartsStopped();StopSession();ShowBox(false);ClearCard();Home();if(far!=null)Caption(far);}
     void StopSession()
     {
         pendingChoice=null;pick=null;
@@ -532,6 +532,9 @@ public partial class Popup : Window
         var windowsAsked=TakeWindowsTurn() with{Click=fromMic && clickTurns.Remove(turn)};
         if(partStart)windowsAsked=windowsAsked with{Click=parts!.Click};
         bool mine=text!=null && ContinuesParts(text,windowsAsked);
+        // The sentence came over another app's sound, so a spoken yes to any of its parts needs the click too.
+        if(mine && fromMic && parts!.Click)windowsAsked=windowsAsked with{Click=true};
+        OpenPick? guess=null;
         if(fromMic && text!=null && !conversationOnly && attach!=1){
             var single=SingleBrowserTurn(text,pendingChoice is {Expired:false});
             if(single==null || single!=text && IsEcho(single)){
@@ -540,7 +543,10 @@ public partial class Popup : Window
             }
             if(single!=text){Flow(turn,"collapsed repeats");text=single;}
         }
-        if(!fromMic && turn==0 && !partStart){var kept=mine || text==null?parts:null;ResetTurns();parts=kept;}
+        if(!fromMic && turn==0 && !partStart){
+            var kept=mine || text==null && parts?.Waiting==true?parts:null;guess=PickOpen?pick:null;
+            ResetTurns();parts=kept;
+        }
         if(!loaded || modal || Options.IsVisible)return;
         // A click on the microphone must not drop or change a question that is waiting for an answer.
         if(text==null && mode==4 && !Live && !check && !fieldMode){Caption("Answer the question first, or press Cancel.");return;}
@@ -581,7 +587,8 @@ public partial class Popup : Window
                 if(said.Kind==SpokenRepair.Kind.Withdrawn){Home("Request cleared","Nothing was changed");return;}
                 if(said.Kind is SpokenRepair.Kind.Unclear or SpokenRepair.Kind.Unfinished){Home("I’m not sure what you meant","Please say the whole request");return;}
                 text=said.Text;
-                mine=ContinuesParts(text,windowsAsked);
+                pick=guess;mine=ContinuesParts(text,windowsAsked);pick=null;
+                if(mine && parts!.Click)windowsAsked=windowsAsked with{Click=true};
             }
             if(mine)partList=parts;
             ReferenceLink.Visibility=Visibility.Collapsed;ReferenceLink.Tag=null;
@@ -596,6 +603,7 @@ public partial class Popup : Window
             if(mine && partStart){
                 await OpenedInFront(partList!,token);
                 target=previous=Desktop.Target(previous);
+                SameWindow(partList!,target);
             }
             if(!check && !fieldMode && !conversationOnly && request!=1 && HistoryTurn(ref q) is string historyReply){
                 predictions.Reset();TraceStep("task history");
@@ -603,6 +611,8 @@ public partial class Popup : Window
             }
             string originalRequest=q;
             bool discussingName=AssistantAddress.Discussion(q);
+            // A typed answer to "The Save in the toolbar?" is read like a spoken one.
+            pick=guess??pick;
             // Any words close the question about the best guess, so a later "yes" can't mean it.
             var picked=check || conversationOnly || discussingName || request!=0?null:TakePick(q,windowsAsked.Click);
             if(picked==null)pick=null;
@@ -644,7 +654,7 @@ public partial class Popup : Window
             bool recover=Desktop.RecoveryRequest(q) || (priorPage!=null && priorPage.Window==target &&
                 Desktop.NavigationGoal(Actions.CommandText(q).TrimEnd('.','?','!').ToLowerInvariant(),"")=="back");
             if(!discussingName && fromMic && !check && !conversationOnly && request!=1 && !recover)q=Desktop.FluentAction(q);
-            TraceStep("route");askedOverSound=windowsAsked.Click;
+            TraceStep("route");askedOverSound=windowsAsked.Click || partList?.Click==true;
             if(!discussingName && !conversationOnly && request!=1 && !Actions.CommandText(q).StartsWith("copy ",StringComparison.OrdinalIgnoreCase))q=SpokenSites.Normalize(q);
             string cmd=Actions.CommandText(q).TrimEnd('.','?','!').ToLowerInvariant();
             if(StopWords(cmd)){StopSaid(cmd,stopTaken);return;}
@@ -1099,7 +1109,8 @@ public partial class Popup : Window
             }
             }
             token.ThrowIfCancellationRequested();
-            if(mine)answer=PartAnswered(answer,answer.StartsWith("Stopped · ",StringComparison.Ordinal),ref read);
+            // From here the part is over. Talking while the answer is read aloud must not end the sentence.
+            if(mine){answer=PartAnswered(answer,answer.StartsWith("Stopped · ",StringComparison.Ordinal),ref read);partList=null;}
             else if(answer.StartsWith("Stopped · ",StringComparison.Ordinal) && request==0 && !conversationOnly)answer=Suggest(q,target,answer)??answer;
             TraceStep("response");Thread(q,answer);HistoryEnded(traceId);
             if(!onlySuggested && Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate)recent=q[..Math.Min(q.Length,300)]+" → "+answer[..Math.Min(260,answer.Length)];
@@ -1121,7 +1132,7 @@ public partial class Popup : Window
         catch(Exception) when(token.IsCancellationRequested){
             TraceStep("cancelled");HistoryEnded(traceId,TaskOutcome.Stopped);
             // Nothing else has started. Say how far the sentence got.
-            if(partList!=null && session==null){if(ReferenceEquals(parts,partList))parts=null;Caption(partList.Stopped());}
+            if(partList!=null && session==null){if(ReferenceEquals(parts,partList))parts=null;Caption(partList.Stopped()+partList.UnderWay);}
         }
         catch(InputTakeoverException ex)
         {

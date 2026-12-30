@@ -17,7 +17,8 @@ var installed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
 {
     ["word"] = "Word", ["excel"] = "Excel", ["chrome"] = "Google Chrome", ["google chrome"] = "Google Chrome", ["edge"] = "Microsoft Edge", ["spotify"] = "Spotify",
     ["notepad"] = "Notepad", ["paint"] = "Paint", ["calculator"] = "Calculator", ["discord"] = "Discord", ["steam"] = "Steam", ["photos"] = "Photos",
-    ["obs studio"] = "OBS Studio", ["command and conquer"] = "Command and Conquer", ["outlook"] = "Outlook", ["file explorer"] = "File Explorer"
+    ["obs studio"] = "OBS Studio", ["command and conquer"] = "Command and Conquer", ["outlook"] = "Outlook", ["file explorer"] = "File Explorer",
+    ["just dance"] = "Just Dance"
 };
 string? Name(string request)
 {
@@ -78,6 +79,70 @@ Splits("Can you open Word and Excel please?", "open Word", "open Excel");
 Splits("open my last download and close it", "open my last download", "close it");
 Splits("save it and then close Word", "save it", "close Word");
 
+// ---- The way people speak ----
+Splits("um okay so can you open Chrome and uh go to YouTube and like make it louder", "open Chrome", "go to YouTube", "make it louder");
+Splits("can you open Word and also could you mute the sound", "open Word", "mute the sound");
+Splits("I want you to open Word and after you did that open Excel", "open Word", "open Excel");
+Splits("I want you to open Word and to mute the sound", "open Word", "mute the sound");
+Splits("I'd like you to pause the music and I also want you to open Word", "pause the music", "open Word");
+Splits("once you're done with that open Word and then, when that's done, mute the sound", "open Word", "mute the sound");
+Splits("okay so first open Word then uh Excel and finally, um, mute the sound", "open Word", "open Excel", "mute the sound");
+Splits("come on, open Word and close Excel, come on", "open Word", "close Excel");
+Splits("open open Word and mute the sound", "open Word", "mute the sound");
+Splits("open Chrome and and go to go to YouTube", "open Chrome", "go to YouTube");
+Splits("open Word open Word and mute the sound", "open Word", "mute the sound");
+Splits("open um Word and turn the volume uh down", "open Word", "turn the volume down");
+Splits("open both Word and Excel", "open Word", "open Excel");
+Splits("open Word and Excel both", "open Word", "open Excel");
+Splits("can you close both Word and Excel please", "close Word", "close Excel");
+Splits("open Word as well as Excel", "open Word", "open Excel");
+Splits("open Word and Excel too and mute the sound as well", "open Word", "open Excel", "mute the sound");
+Splits("open Chrome please go to YouTube and make it please louder", "open Chrome", "go to YouTube", "make it louder");
+Splits("open Chrome um go to YouTube um make it louder", "open Chrome", "go to YouTube", "make it louder");
+Splits("open Word and, you know, Excel", "open Word", "open Excel");
+Splits("open Word, uh, Excel and Paint", "open Word", "open Excel", "open Paint");
+Splits("open Word first and then Excel", "open Word", "open Excel");
+Splits("go to YouTube first and then open Word", "go to YouTube", "open Word");
+Splits("Can you open Word? And can you mute the sound?", "open Word", "mute the sound");
+Splits("take a screenshot, please, and then open Paint, okay", "take a screenshot", "open Paint");
+Splits("set a timer for um ten minutes please and open Spotify too", "set a timer for ten minutes", "open Spotify");
+Splits("open Command and Conquer and um mute the sound please", "open Command and Conquer", "mute the sound");
+Splits("open Spotify and Just Dance", "open Spotify", "open Just Dance");
+Splits("open Spotify and just Word", "open Spotify", "open Word");
+Splits("open Chrome go to gmail take a screenshot", "open Chrome", "go to gmail", "take a screenshot");
+Splits("google cats and dogs and could you open Word", "google cats and dogs", "open Word");
+// Text to type, to search for or to remember stays exactly as it was said.
+Splits("open Notepad and um type um hello you know please", "open Notepad", "type um hello you know please");
+Splits("open Notepad and type see you now", "open Notepad", "type see you now");
+Splits("open Notepad and type I would like to close Word, thanks", "open Notepad", "type I would like to close Word, thanks");
+Splits("open Notepad and please type open open Word too", "open Notepad", "type open open Word too");
+Splits("google cats and uh dogs and then open Word", "google cats and uh dogs", "open Word");
+Splits("mute the sound and remind me in ten minutes to um stretch, you know", "mute the sound", "remind me in ten minutes to um stretch, you know");
+foreach (string q in new[] {
+    // A correction, or it may be one.
+    "open Word, uh, Excel", "open Word uh Excel", "scroll up uh down and open Word", "make it louder, um, quieter and open Word", "make it louder um make it quieter and open Word", "set the volume to twenty uh thirty and open Word", "open Word um no close Excel", "open Word uh I mean Excel and mute the sound",
+    // It may only be wanted later.
+    "set a timer for ten minutes and after that open Spotify", "set a timer for ten minutes and when you're done open Spotify", "play the second video and after that open Word", "open Word after you close Excel", "after you open Word close Excel", "open Word when Excel is done and mute the sound", "mute the sound and open Word first",
+    "um can you open Word and like don't close Excel", "can you maybe open Word and close Excel", "I don't want you to open Word and close Excel", "can you open Word and please never close Excel", "okay so open Word or uh Excel", "open Word and um close it uh tomorrow", "open Word and if you can close Excel",
+    // "Both" goes with two names.
+    "open both Word, Excel and Paint", "open both of them and mute the sound", "close both and open Word", "open both Word and mute the sound", "both open Word and close Excel or Paint",
+    // Where the title or the search ends is not certain.
+    "mute the sound and google cats and um open Word", "search for who can you trust and can you open Word", "google how to open Word and can you close Excel", "play come on Eileen and mute the sound", "um play please please me and mute the sound",
+    // A word that belongs to nothing.
+    "open Word and make it louder Excel", "close Excel and make it a bit louder for grandma", "make it louder both and open Word", "open Word and play the second video and buy milk", "open Word and go to YouTube first",
+    "go to YouTube and like the second video", "go to YouTube and like this video", "open Word and tell me um a joke", "open Word and you know what I mean", "can you open Word and can you help me", "open Word and I want Excel to be bigger", "do you want me to open Word and close Excel", "I think you should open Word and close Excel", "I just opened Word and closed Excel",
+    "open Google Play and mute the sound", "um okay so open Command and Conquer", "like open Word", "please um open open Word", "remind me in ten minutes to um stretch and please open Word", "type um hello and could you open Word", "um", "um and uh", "okay so like", "can you and could you", "both and both", "open both", "please please please" }) Whole(q);
+
+// "And also" ends a search. Names may come without commas, when they can be cut in only one way.
+Splits("mute the sound and google cats and also open Word", "mute the sound", "google cats", "open Word");
+Splits("open Word Excel and Outlook please", "open Word", "open Excel", "open Outlook");
+Splits("close Steam Discord and Spotify", "close Steam", "close Discord", "close Spotify");
+Splits("open Outlook Word Excel and Chrome and then mute the sound", "open Outlook", "open Word", "open Excel", "open Chrome", "mute the sound");
+Splits("open Google Chrome Excel and Paint", "open Google Chrome", "open Excel", "open Paint");
+Splits("alright computer save this and close Word", "save this", "close Word");
+Splits("save this close Excel show the desktop and then lower the volume", "save this", "close Excel", "show the desktop", "lower the volume");
+Whole("open Word Blorbo and Excel");Whole("open Word Excel notes and mute the sound");Whole("open Word document Excel");Whole("close Word Excel Discord Steam Spotify");Whole("open the word Excel");
+
 // One request, or one that another route already does as a whole.
 foreach (string q in new[] { "open Command and Conquer", "google cats and dogs", "play salt and pepper", "play open your eyes", "go to YouTube and search for piano music", "turn off wifi and bluetooth", "search for how to close Word and open Excel", "type hello and open Word", "type go to the shop and open Word", "remind me in ten minutes to stretch and mute the sound", "open the report and the summary", "copy hello and goodbye" }) Whole(q);
 // A condition, a choice, a correction, a later time or a negation.
@@ -90,6 +155,13 @@ Whole("open Word, Excel, Spotify, Discord, Steam and Paint");
 Whole("open \"Word\" and close Excel");
 Whole("");Whole("and");Whole("and then");Whole(", , ,");Whole("open and close and open");
 Whole(string.Concat(Enumerable.Repeat("open Word and ", 60)));
+
+// Speech is cleaned before it is split. What a later part types or remembers stays as it was said.
+var repair=app.GetType("DrewOrbit.SpokenRepair")!.GetMethods(Any).First(m=>m.Name=="Resolve" && m.GetParameters().Skip(1).All(p=>p.HasDefaultValue));
+string Clean(string q){var a=new object?[repair.GetParameters().Length];a[0]=q;for(int i=1;i<a.Length;i++)a[i]=repair.GetParameters()[i].DefaultValue;return (string)Get(repair.Invoke(null,a)!,"Text")!;}
+foreach(var (said,want) in new[]{("open Notepad and um type um hello","open Notepad and type um hello"),("open Notepad and type open open Word too","open Notepad and type open open Word too"),("mute the sound and remind me in ten minutes to um stretch you know","mute the sound and remind me in ten minutes to um stretch you know"),
+    ("um open open Word and uh close Excel","open Word and close Excel")})
+    Check(Clean(said)==want,$"“{said}” is cleaned to “{Clean(said)}”, should be “{want}”");
 
 // ---- What was done ----
 var kinds = app.GetType("DrewOrbit.PartKind")!;
