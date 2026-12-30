@@ -1337,7 +1337,11 @@ public static partial class Desktop
                 }
                 if(item.Kind=="TabItem")
                 {
-                    if(!a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object tab)) throw Error("This tab cannot be selected.");
+                    if(!a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object tab)){
+                        // Ribbons of Windows' own older programs offer only the plain accessible action.
+                        if(AccessibleActivation(hwnd,item,37,ValidateClick,token,checkInput))return;
+                        throw Error("This tab cannot be selected.");
+                    }
                     token.ThrowIfCancellationRequested();
                     SelectOnce((SelectionItemPattern)tab,ValidateClick);
                     return;
