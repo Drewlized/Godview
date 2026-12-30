@@ -109,7 +109,7 @@ public static partial class Desktop
     static Bitmap Screen(Rectangle area){
         using var own=OwnOverlay.LeaveOut();
         var picture=new Bitmap(area.Width,area.Height,System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-        try{using var g=Graphics.FromImage(picture);g.CopyFromScreen(area.Location,Point.Empty,area.Size);return picture;}
+        try{using var g=Graphics.FromImage(picture);HiddenCover.Settle();g.CopyFromScreen(area.Location,Point.Empty,area.Size);return picture;}
         catch{picture.Dispose();throw;}
     }
     // GetPixel takes seconds for a whole window. This copies the picture once.
