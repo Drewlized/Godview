@@ -763,7 +763,11 @@ public static partial class Desktop
     internal static Point ActionPoint(AutomationElement node){
         var r=node.Current.BoundingRectangle;
         if(!node.Current.IsEnabled || node.Current.IsOffscreen || r.IsEmpty || r.Width<2 || r.Height<2)throw Error("The control is unavailable.");
-        return PhysicalActionPoint(r,node.TryGetClickablePoint(out var cp)?cp:null);
+        System.Windows.Point? hint=null;
+        try{if(node.TryGetClickablePoint(out var cp))hint=cp;}
+        // Something of an administrator lies over it. Take the middle; the checks right before the press say whether it is covered.
+        catch(System.ComponentModel.Win32Exception){}
+        return PhysicalActionPoint(r,hint);
     }
     internal static Point PhysicalActionPoint(System.Windows.Rect r,System.Windows.Point? hint)
     {

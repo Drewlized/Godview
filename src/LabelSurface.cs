@@ -29,7 +29,10 @@ internal unsafe class LabelSurface:F.Form {
         if(m.Msg==0x21){m.Result=3;return;}
         base.WndProc(ref m);
     }
-    internal static bool Reduced;internal static uint Hide17=17;
+    internal static bool Reduced;
+    /// <summary>Displays with a full-screen game or film. Captions stay off them.</summary>
+    internal static Rectangle[] Quiet=[];
+    internal static uint Hide17=17;
     readonly F.Timer pulse=new(){Interval=15};
     nint dc,bits,prior;
     Point location;
