@@ -122,6 +122,11 @@ internal static class RealTrial
         }
         return all.ToString();
     },5000)??"";
+    static string Marked(nint h)=>Quick(()=>{
+        foreach(AutomationElement a in AutomationElement.FromHandle(h).FindAll(TreeScope.Subtree,new OrCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document))))
+            if(a.TryGetCurrentPattern(TextPattern.Pattern,out var t) && string.Concat(((TextPattern)t).GetSelection().Select(r=>r.GetText(3000))) is {Length:>0} text)return text;
+        return "";
+    },5000)??"";
     internal static string Focus()=>Quick(()=>{var a=AutomationElement.FocusedElement;return a==null?"nothing":a.Current.ControlType.ProgrammaticName.Replace("ControlType.","")+" “"+Cut(a.Current.Name??"",50)+"”";},1500)??"unknown";
     internal static string Cut(string s,int n)=>s.Length>n?s[..n]+"…":s;
 
@@ -141,6 +146,7 @@ internal static class RealTrial
             case "file":return Directory.EnumerateFileSystemEntries(Files,"*",SearchOption.AllDirectories).Any(f=>Is(Path.GetRelativePath(Files,f)));
             case "nofile":return !Directory.EnumerateFileSystemEntries(Files,"*",SearchOption.AllDirectories).Any(f=>Is(Path.GetRelativePath(Files,f)));
             case "focus":return Is(Focus());
+            case "sel":return WindowsOf(who).Any(h=>Is(Marked(h)));
             case "clip":return Is(clip);
             case "answer":return Is(answer);
             // VLC says in its menu whether it plays: the entry is called Pause while it does.
