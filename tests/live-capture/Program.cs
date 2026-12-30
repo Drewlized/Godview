@@ -46,3 +46,12 @@ Check(cadence.Rate(10000)==0,"stall clears all deliveries");
 cadence.Reset();
 cadence.Record(11000);
 Check(cadence.Rate(15999)==null,"new session needs a full window");
+
+var timings=new PanelTimings();
+Check(timings.P95()==null,"no capture duration yet");
+for(int i=0;i<100;i++)timings.Record(i);
+Check(timings.P95()==96,"capture p95 uses only the latest 60 sets");
+timings.SkipBusy();timings.SkipExpired();timings.Fail();
+Check(timings.Busy==1 && timings.Expired==1 && timings.Failures==1,"separate capture loss reasons");
+timings.Reset();
+Check(timings.P95()==null && timings.Busy==0 && timings.Expired==0 && timings.Failures==0,"capture timing reset");
