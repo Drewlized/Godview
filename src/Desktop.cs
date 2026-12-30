@@ -819,12 +819,17 @@ public static partial class Desktop
         (x!=0 || y!=0 || width!=0 || height!=0) && Math.Abs(x)<=300 && Math.Abs(y)<=300 && Math.Abs(width)<=1 && Math.Abs(height)<=1;
     static bool SmallMove(System.Windows.Rect from,System.Windows.Rect to)=>!from.IsEmpty && !to.IsEmpty &&
         Nudged(to.Left-from.Left,to.Top-from.Top,to.Width-from.Width,to.Height-from.Height);
+    // A press that lasts, by the control's own name: Send, Delete, Buy or a password, a command
+    // that adds, books, prints or changes something, and a control without a name.
+    internal static bool PressLasts(string kind,string label)=>label.Length==0 || LastingEffect(label) || FormatsDisk(kind,label) || UnclearCommand(kind,label) ||
+        Regex.IsMatch(ControlName(label),@"\b(?:add|create|schedule|finish|complete|decline|leave|like|update|sync|import|export|print|sign|enroll|book|reserve|place|renew|change|retry|lock|pin|rename|move|archive|merge)\b",Meaning);
     // Only before anything is sent, and only the very same control. Everything else about
     // it must match, and the caller still checks the new place before the click. A choice
-    // made by position, nearby words or the pointer is never followed.
+    // made by position, nearby words or the pointer is never followed. Neither is a control
+    // whose press lasts: its press stops, so the next look finds it in its new place.
     static Item? Follow(View view,Item item){
         if(view.PointedAt!=null || view.Reference!=null || view.RankedPeers.Length>0 || view.TwinItems.Length>0 ||
-           item.Kind is "Image" or "Document" || item.Cell || item.Caption.Length>0)return null;
+           item.Kind is "Image" or "Document" || item.Cell || item.Caption.Length>0 || PressLasts(item.Kind,Named(item)))return null;
         try{
             var rect=item.Element.Current.BoundingRectangle;
             if(!SmallMove(item.Rect,rect) || !view.Bounds.Contains((int)(rect.Left+rect.Width/2),(int)(rect.Top+rect.Height/2)))return null;
