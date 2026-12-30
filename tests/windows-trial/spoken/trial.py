@@ -117,7 +117,7 @@ class Browser:
             s.h=next((h for h,w in windows().items() if w[0]=="chrome.exe" and h not in before),0);time.sleep(.05)
         s.ids=ids;end=time.time()+4
         while time.time()<end:
-            with lock:ys=[int(q["v"]) for _,q in seen if q.get("g")==s.g and q["k"]=="y" and q["p"]==f"/t/{start}"]
+            with lock:ys=[int(q["v"]) for _,q in seen if q.get("g")==s.g and q["k"]=="y" and q["p"]==("/h/2" if history else f"/t/{start}")]
             if ys and ys[-1]>=2400:break
             time.sleep(.05)
         time.sleep(.2);return s.h
@@ -231,12 +231,13 @@ def effects(a,z,b,start,url0):
         if z["vol"][1]!=a["vol"][1]:out["volume:mute" if z["vol"][1] else "volume:unmute"]=None
         if z["vol"][0]!=a["vol"][0]:out[f"volume:{z['vol'][0]}"]=None;out["volume:up" if z["vol"][0]>a["vol"][0] else "volume:down"]=None
     if b:
-        base=len(a["page"]);last=2500;visible=None
+        base=len(a["page"]);last={p:int(v) for _,p,key,v in a["page"] if key=="y"};visible=None
         for t,p,key,v in z["page"][base:]:
             if key=="y":
+                # Each page against its own last place. A page's first report says where it is, not that it moved.
                 y=int(v)
-                if abs(y-last)>30:out.setdefault("scroll:down" if y>last else "scroll:up",t)
-                last=y
+                if p in last and abs(y-last[p])>30:out.setdefault("scroll:down" if y>last[p] else "scroll:up",t)
+                last[p]=y
             if key=="vis" and v=="visible":
                 m=re.match(r"/t/(\d)",p)
                 if m and int(m[1])!=start:out[f"tab:{m[1]}"]=t;visible=int(m[1])
