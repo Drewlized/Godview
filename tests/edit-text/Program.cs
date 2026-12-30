@@ -26,7 +26,7 @@ foreach (var (words, want) in new[] {
 Same("select this sentence", Letter, "It is very fast!", Letter.IndexOf("very"));
 Same("select this paragraph", Letter, "Our trip to the coast", 4);
 Same("select the second line", Notes, "milk"); Same("select the ninth paragraph", Letter, "NO: There are only 3 paragraphs here.");
-Same("select the word Monday", Letter, "NO: “Monday” is in this text 2 times. Put the cursor on the one you mean, then say it again.");
+Same("select the word Monday", Letter, "NO: “Monday” is in this text 2 times. Click on the one you mean.");
 Same("select the word Monday", Letter, "Monday", Letter.LastIndexOf("Monday") + 2);
 Same("select the last sentence", "", "NO: There is no text here yet.");
 
@@ -37,6 +37,16 @@ Same("remove the second paragraph", Letter, Letter.Replace("The hotel is close t
 Same("delete the last paragraph", Letter, Letter.Replace("\n\nWe come back on Monday evening. Call me if anything changes.", ""));
 Same("delete the word very", Letter, Letter.Replace("very fast", "fast")); Same("delete the third line", Notes, "Shopping\nmilk\ntwo eggs"); Same("delete the last line", Notes, "Shopping\nmilk\nbread");
 Same("delete the word blue", "red, blue, green", "red,, green");
+// Where to look, how it should become, and what is no text to type.
+Same("replace Monday with Friday in the last paragraph", Letter, Letter.Replace("Monday evening", "Friday evening")); Same("replace every Monday with Friday in this paragraph", Letter, Letter.Replace("Monday morning", "Friday morning"), 40);
+Same("replace towel with hat in the last paragraph", Letter, "NO: I can’t find “towel” in the last paragraph."); Same("can you replace towel with hat?", Letter, Letter.Replace("towel", "hat")); Same("replace very with nothing", Letter, Letter.Replace("very fast", "fast"));
+Same("change the title to uppercase", Letter, Letter.Replace("Our trip to the coast", "OUR TRIP TO THE COAST")); Same("make the title title case", Letter, Letter.Replace("Our trip to the coast", "Our Trip To The Coast")); Same("make this paragraph lowercase", Notes, Notes.Replace("Shopping", "shopping"), 2);
+Same("change the last sentence to bold", Letter, "Call me if anything changes."); Same("change the title to Our week", Letter, Letter.Replace("Our trip to the coast", "Our week")); Same("change the last sentence to \"Bye.\"", Letter, Letter.Replace("Call me if anything changes.", "Bye."));
+foreach (var no in new[] { "replace Monday with Friday and send it", "replace Monday with Friday and towel with hat", "change the last paragraph to Spanish", "change the last sentence to something friendlier", "replace the last paragraph with a shorter version", "change this to a bullet list", "change it to red", "change that to 50 percent" }) Same(no, Letter, "NOT AN EDIT", 0, 3);
+foreach (var elsewhere in new[] { "change the alarm to 7", "change my meeting to Tuesday", "change the song to Thriller" }) Same(elsewhere, Letter, "NOT HERE");
+Same("replace can with could", "I can't, but you can.", "I can't, but you could."); Same("replace Sam with Tom", "Sam's car", "Tom's car"); Same("replace cat with dog", "my_cat.txt", "NO: I can’t find “cat” in this text."); Same("replace US with them", "Tell US now", "Tell them now");
+Same("delete the last sentence", "i went home. it was late. then i slept.", "i went home. it was late."); Same("delete the last sentence", "The answer is no. He left.", "The answer is no."); Same("delete the last sentence", "I bought bread etc. Then I left.", "I bought bread etc."); Same("delete the last sentence", "Take vitamin C. It helps.", "Take vitamin C.");
+Same("delete the first sentence", "The U.S. Army came. It left.", "It left."); Same("delete the last sentence", "See No. 5. Dr. Lee and St. Peter came.", "See No. 5."); Same("delete the last sentence", "今日は雨です。明日は晴れです。", "今日は雨です。"); Same("delete the last word", "अच्छा हिन्दी", "अच्छा");
 Same("delete everything", Letter, "ASK: That deletes all the text here. Should I?");
 Same("replace towel with swimsuit", Letter, Letter.Replace("towel", "swimsuit")); Same("replace the word breakfast with lunch", Letter, Letter.Replace("Breakfast", "Lunch"));
 Same("replace Monday with Tuesday", Letter, "ASK: “Monday” is there 2 times. Should I replace all of them?"); Same("replace every monday with tuesday", Letter, Letter.Replace("Monday", "Tuesday"));
@@ -73,6 +83,7 @@ const string Bad = "I will recieve teh package. Becuase Drewku said so.\nI defia
 Check(Run("fix the spelling", Bad, 0, 0, Dictionary) == "I will receive the package. Because Drewku said so.\nI definitely like zxqv.", "Every clear mistake is fixed, and names stay");
 Check(Run("fix the spelling here", Bad, 5, 0, Dictionary) == "I will receive the package. Because Drewku said so.\nI defiantely like zxqv.", "Here is the paragraph with the cursor");
 Check(Run("fix the typos in the last paragraph", Bad, 0, 0, Dictionary) == Bad.Replace("defiantely", "definitely") && Run("fix my spelling", "All good.", 0, 0, Dictionary) == "NO: I found no spelling mistakes there." && Run("fix my spelling", "All good.", 0, 0, _ => null).StartsWith("NO: Windows has no"), "Other places, no mistakes, no dictionary");
+Check(TextEdit.Better("Karin", ["Karen"], true) == "" && TextEdit.Better("Teh", ["the"], true) == "The", "A name at the start of a sentence is left alone");
 Check(TextEdit.Better("fo", ["of", "for"], false) == "" && TextEdit.Better("NASAA", ["NASA"], true) == "" && TextEdit.Better("wrold", ["world"], false) == "world" && TextEdit.Better("abcdefg", ["zebra"], false) == "", "An unclear word is left alone");
 
 // 6. Putting it back touches only our own change.

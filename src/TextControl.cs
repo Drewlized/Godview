@@ -135,7 +135,40 @@ public static partial class Desktop
     static void RequireSpot(TextSpot spot,Action ready,CancellationToken token){
         token.ThrowIfCancellationRequested();ready();RequireFocus(spot.Window);
         var now=AutomationElement.FocusedElement;
-        if(now==null || !Automation.Compare(now,spot.Field) || spot.Field.Current.IsPassword)throw Error("The cursor moved to something else, so I stopped. Click in the text and say it again.");
+        if(now==null || !Automation.Compare(now,spot.Field) || spot.Field.Current.IsPassword)throw Error("The cursor moved to something else, so I stopped.");
+    }
+    /// <summary>
+    /// Knows whether the person used the keyboard or the mouse since GODVIEW's own last keys. Asked right before every key,
+    /// so that nothing lands where they just clicked, and nothing of theirs is taken for a mistake of the app.
+    /// </summary>
+    sealed class Hands
+    {
+        Activity last;bool typed;
+        // The end of their own request, such as letting go of a key, is not an interruption.
+        internal Hands(CancellationToken token){
+            last=Measure();
+            for(int i=0;i<12;i++){
+                Thread.Sleep(60);token.ThrowIfCancellationRequested();
+                var next=Measure();bool same=next.At==last.At && !InputHeld();last=next;
+                if(same)return;
+            }
+        }
+        internal bool Theirs=>Measure().At!=last.At;
+        internal void Check(){last.RequireInput(Measure(),typed);}
+        internal void Sent(){typed=true;Thread.Sleep(15);last=Measure();}
+    }
+    /// <summary>After a click on GODVIEW's own card, the text comes back to the front. Any other window there is the person's choice.</summary>
+    static void Return(TextSpot spot){
+        var front=GetForegroundWindow();
+        if(front==spot.Window || front==0)return;
+        GetWindowThreadProcessId(front,out uint pid);
+        if(pid!=Environment.ProcessId)return;
+        Focus(spot.Window);Refocus(spot);
+    }
+    static bool Refocus(TextSpot spot){
+        bool There()=>AutomationElement.FocusedElement is {} f && Automation.Compare(f,spot.Field);
+        if(Wait(There,250))return true;
+        spot.Field.SetFocus();return Wait(There,600);
     }
     static bool Wait(Func<bool> done,int ms){
         for(long end=Environment.TickCount64+ms;;Thread.Sleep(15)){
@@ -154,6 +187,13 @@ public static partial class Desktop
         try{range.ScrollIntoView(true);}catch(Exception e)when(TextGone(e)){}
         return range;
     }
+    // The last look before the keys: the same box, exactly this part selected, and no hand of the person's in between.
+    static void Last(TextSpot spot,string text,int start,int length,Hands hands,Action ready,CancellationToken token){
+        RequireSpot(spot,ready,token);
+        var pattern=Texts(spot);
+        if(pattern.GetSelection() is not [var now] || TextEdit.Flat(now.GetText(-1))!=text.Substring(start,length) || length==0 && Before(pattern,now)!=start)throw Error("The selection changed, so I stopped.");
+        hands.Check();
+    }
     static void Press(int key,bool ctrl=false,bool shift=false){
         int extended=key==46?1:0;var keys=new List<Input>();
         if(ctrl)keys.Add(Key(17));if(shift)keys.Add(Key(16));
@@ -163,10 +203,10 @@ public static partial class Desktop
     }
     static void TypeOver(TextSpot spot,string words){
         if(words==""){Press(46);return;}
-        bool web=WebPages.IsMatch(spot.Process);var keys=new List<Input>();
+        // On a page or in a chat, Enter alone can send a message.
+        bool web=!Editors.IsMatch(spot.Process) && !TakesEnter(spot);var keys=new List<Input>();
         foreach(char ch in words){
             if(ch!='\n'){keys.Add(Key(0,4,ch));keys.Add(Key(0,6,ch));continue;}
-            // Enter alone can send a message on a page.
             if(web)keys.Add(Key(16));
             keys.Add(Key(13));keys.Add(Key(13,2));
             if(web)keys.Add(Key(16,2));
@@ -174,71 +214,120 @@ public static partial class Desktop
         Send(keys.ToArray()); // One call, so nothing of the person's can land in between.
     }
 
-    /// <summary>Makes the planned changes, the last one in the text first. Everything else must stay the same, or it is put back.</summary>
+    internal const string TextMoved="The text changed, so I left it alone.";
+    static bool TakesLines(TextSpot spot)=>Editors.IsMatch(spot.Process) || WebPages.IsMatch(spot.Process) || IsRich(spot.Field.Current.ClassName) || TakesEnter(spot);
+    /// <summary>One change that was made. Look is how the old words looked, when they all looked the same.</summary>
+    sealed record TextStep(int Start,string Old,string New,string? Look);
+
+    /// <summary>
+    /// Makes the planned changes and reads all of the text after each one. A part that moves is added first and taken away after that,
+    /// so nothing is ever only half there and gone. Whatever the person types meanwhile stays.
+    /// </summary>
     internal static string EditText(TextSpot spot,EditPlan plan,CancellationToken token,Action ready){
+        Return(spot);
+        var hands=new Hands(token);
         RequireSpot(spot,ready,token);
-        if(AllText(spot)!=plan.Before)return "The text changed, so I left it alone. Say it again.";
+        if(AllText(spot)!=plan.Before)return TextMoved;
         if(plan.Changes.Length==0){Choose(spot,plan.Before,plan.Start,plan.Length,ready,token);return plan.Done;}
-        var order=plan.Changes.OrderByDescending(c=>c.Start).ToArray();
-        if(order.Any(c=>c.New.Contains('\n')) && !(plan.Before.Contains('\n') && (Editors.IsMatch(spot.Process) || WebPages.IsMatch(spot.Process) || IsRich(spot.Field.Current.ClassName) || TakesEnter(spot))))
+        var put=plan.Changes.FirstOrDefault(c=>c.Length==0);
+        var order=put==null?plan.Changes.OrderByDescending(c=>c.Start).ToArray():
+            [put,..plan.Changes.Where(c=>c!=put).Select(c=>c.Start>=put.Start?c with{Start=c.Start+put.New.Length}:c)];
+        if(order.Any(c=>c.New.Contains('\n')) && !(plan.Before.Contains('\n') && TakesLines(spot)))
             return "I can’t add a line in this app safely, so I changed nothing.";
         // New words take the look of what they replace, or of the part that moves. That only works when it has one look.
         var pattern=Texts(spot);
-        var moved=order.FirstOrDefault(c=>c.Length==0);
         string? look="";
-        foreach(var c in moved!=null?[new(plan.Start,plan.Length,"")]:order.Where(c=>c.New!="" && c.Length>0)){
+        foreach(var c in put!=null?[new(plan.Start,plan.Length,"")]:order.Where(c=>c.New!="" && c.Length>0)){
             var part=RangeAt(pattern,plan.Before,c.Start,c.Length);
             if(part==null)return "I couldn’t find the exact place in this app, so I changed nothing.";
             look=LookOf(part);
             if(look==null)return "That part has mixed formatting that I could lose, so I left it alone.";
         }
-        string text=plan.Before;int done=0;bool typed=false;
+        string text=plan.Before,ours=text;var did=new List<TextStep>();bool plain=true,typed=false;
         try{
             foreach(var c in order){
-                string want=text[..c.Start]+c.New+text[(c.Start+c.Length)..];
-                Choose(spot,text,c.Start,c.Length,ready,token);
-                RequireSpot(spot,ready,token);
-                typed=true;TypeOver(spot,c.New);
+                string old=text.Substring(c.Start,c.Length),want=text[..c.Start]+c.New+text[(c.Start+c.Length)..];
+                var chosen=Choose(spot,text,c.Start,c.Length,ready,token);
+                string? was=c.Length==0?"":c.New==""?LookOf(chosen):look;
+                Last(spot,text,c.Start,c.Length,hands,ready,token);
+                typed=true;TypeOver(spot,c.New);hands.Sent();
                 string seen=text;
                 if(!Wait(()=>SameText(seen=AllText(spot),want),1500+c.New.Length*4)){
-                    if(seen==text)return done==0?"This app didn’t take the change. The text is as it was.":Partly(spot,plan,text,done);
-                    // Something else changed too, such as a word that the app corrected by itself.
-                    string? left=Restore(spot,plan.Before,seen,seen);
+                    if(seen==text)return did.Count==0?"This app didn’t take the change. The text is as it was.":Partly(spot,plan,ours,did,plain);
+                    did.Add(new(c.Start,old,c.New,was));ours=want;
+                    // The change is there exactly, and something else is new: that is the person's own.
+                    if(hands.Theirs || TextEdit.PutBack(text,want,seen)!=null){
+                        Remember(spot,plan.Before,ours,did,plain);
+                        return "You were typing there too, so I stopped. “Undo that” takes back only my part.";
+                    }
+                    // Otherwise the app changed something by itself, such as a word that it corrected.
+                    string? left=PressBack(spot,plan.Before,seen,hands,ready,token);
                     return left==null?"This app changed more than I wanted, so I put it back.":"This app changed more than I wanted, and I couldn’t put all of it back. Press Ctrl+Z in it.";
                 }
-                text=seen;done++;
+                text=seen;ours=seen;did.Add(new(c.Start,old,c.New,was));
+                if(c==put){
+                    string bare=c.New.Trim('\n',' ');
+                    var now=RangeAt(pattern,text,c.Start+c.New.IndexOf(bare,StringComparison.Ordinal),bare.Length);
+                    if(now==null || LookOf(now)!=look)
+                        return PressBack(spot,plan.Before,text,hands,ready,token)==null?"It would have lost its formatting there, so I left it where it was.":"I couldn’t move it without changing its formatting. Press Ctrl+Z to undo it.";
+                }
+                // Typing the old words back is only the same when the place gives them the same look.
+                else if(c.New=="" && plain){
+                    int beside=c.Start>0 && text[c.Start-1]!='\n'?c.Start-1:c.Start<text.Length && text[c.Start]!='\n'?c.Start:-1;
+                    plain=was!=null && beside>=0 && RangeAt(pattern,text,beside,1) is {} next && LookOf(next)==was && (!old.Contains('\n') || TakesLines(spot));
+                }
             }
         }
-        catch when(typed){
+        catch(Exception e)when(typed){
             // Whatever went wrong, "undo that" must still know what was typed.
-            try{text=AllText(spot);}catch(Exception e)when(TextGone(e)){}
-            if(text!=plan.Before)Remember(spot,plan.Before,text);
-            throw;
+            if(did.Count>0)Remember(spot,plan.Before,ours,did,plain);
+            if(!TextGone(e) || e is OperationCanceledException or InputTakeoverException || did.Count==0)throw;
+            return put!=null?"I stopped halfway, so that part is there twice now. Say “undo that” to take it back.":$"I made {did.Count} of {plan.Changes.Length} changes and then had to stop. Say “undo that” to put them back.";
         }
-        if(moved!=null){
-            int at=moved.Start+order.Where(c=>c.Start<moved.Start).Sum(c=>c.New.Length-c.Length)+(moved.New.Length-moved.New.TrimStart('\n',' ').Length);
-            var now=RangeAt(pattern,text,at,moved.New.Trim('\n',' ').Length);
-            if(now==null || LookOf(now)!=look)
-                return Restore(spot,plan.Before,text,text)==null?"It would have lost its formatting there, so I put it back.":"It moved, but its formatting changed. Press Ctrl+Z to undo it.";
-        }
-        Remember(spot,plan.Before,text);
+        Remember(spot,plan.Before,text,did,plain);
         return plan.Done;
     }
-    static string Partly(TextSpot spot,EditPlan plan,string text,int done){
-        Remember(spot,plan.Before,text);
-        return $"I made {done} of {plan.Changes.Length} changes. Then this app stopped taking them. Say “undo that” to put them back.";
+    static string Partly(TextSpot spot,EditPlan plan,string text,List<TextStep> did,bool plain){
+        Remember(spot,plan.Before,text,did,plain);
+        return $"I made {did.Count} of {plan.Changes.Length} changes. Then this app stopped taking them. Say “undo that” to put them back.";
     }
-    static void Remember(TextSpot spot,string before,string after)=>UndoLog.Add(new("text","the change to your text",Before:before,After:after){Back=_=>Task.Run(()=>{
-        try{
-            Check(spot.Window);Focus(spot.Window);
-            if(AutomationElement.FocusedElement is not {} now || !Automation.Compare(now,spot.Field)){
-                spot.Field.SetFocus();
-                if(!Wait(()=>AutomationElement.FocusedElement is {} f && Automation.Compare(f,spot.Field),600))return "I couldn’t get back to that text";
-            }
-            return Restore(spot,before,after,AllText(spot));
-        }catch(InputTakeoverException){return "you were using the PC";}
-        catch(Exception e)when(TextGone(e)){return "that text is no longer open";}
-    })});
+    // Unsaved marks and counts of new messages come and go.
+    static string TitleOf(IntPtr h)=>Regex.Replace(Name(h),@"^(?:[*●•]\s*|\(\d+\+?\)\s*)+","").Trim();
+    static void Remember(TextSpot spot,string before,string after,List<TextStep> did,bool plain){
+        string title=TitleOf(spot.Window);
+        UndoLog.Add(new("text","the change to your text",Before:before,After:after){Back=ct=>Task.Run(()=>{
+            try{
+                Check(spot.Window);Focus(spot.Window);
+                if(!Refocus(spot))return "I couldn’t get back to that text";
+                var hands=new Hands(ct);
+                string now=AllText(spot);
+                if(SameText(now,before))return null;
+                // The same box can show another document or another chat by now.
+                if(TitleOf(spot.Window)!=title && !(now==after && after.Length>=40))return "another text is open there now";
+                if(TextEdit.Shift(before,after,now) is not {} shift)return "the text changed since";
+                if(!plain && now==after && PressBack(spot,before,now,hands,()=>{},ct) is var pressed){
+                    if(pressed==null)return null;
+                    now=AllText(spot);if(now!=after)return pressed;
+                }
+                if(did.Any(d=>d.Old.Contains('\n')) && !TakesLines(spot))return "the app didn’t take the old text";
+                // Each change is taken back on its own, so everything between them keeps its look, and later words stay.
+                int todo=did.Count;
+                foreach(var step in Enumerable.Reverse(did)){
+                    todo--;string was=now;
+                    int at=step.Start+shift;string want=now[..at]+step.Old+now[(at+step.New.Length)..];
+                    Choose(spot,now,at,step.New.Length,()=>{},ct);Last(spot,now,at,step.New.Length,hands,()=>{},ct);
+                    TypeOver(spot,step.Old);hands.Sent();
+                    if(!Wait(()=>SameText(now=AllText(spot),want),1500+step.Old.Length*4)){
+                        // It is back, and they typed somewhere else meanwhile.
+                        if(TextEdit.PutBack(was,want,now)==null)return "the app didn’t take the old text";
+                        if(todo>0)return "you were typing there too, so only a part is back";
+                    }
+                }
+                return null;
+            }catch(InputTakeoverException){return "you were using the PC";}
+            catch(Exception e)when(TextGone(e)){return "that text is no longer open";}
+        },ct)});
+    }
     // One undo can reach the text in two parts. Only a text that stays the same is the whole answer.
     static string Calm(TextSpot spot,string now){
         for(int i=0;i<20;i++){
@@ -248,28 +337,40 @@ public static partial class Desktop
         }
         return now;
     }
-    /// <summary>Null when the old text is back. The app's own undo comes first, because it also brings back bold words and pictures.</summary>
-    static string? Restore(TextSpot spot,string before,string after,string now){
+    /// <summary>
+    /// The app's own undo, because it also brings back bold words and pictures. Null when the old text is back. It never goes
+    /// further than GODVIEW's own change, and an undo that took back something else is redone.
+    /// </summary>
+    static string? PressBack(TextSpot spot,string before,string now,Hands hands,Action ready,CancellationToken token){
         if(SameText(now,before))return null;
-        if(TextEdit.PutBack(before,after,now) is not {} want)return "the text changed since";
-        void Still(){RequireSpot(spot,()=>{},default);}
-        if(now==after){
-            var seen=new HashSet<string>{now};
-            for(int i=0;i<40 && !SameText(now,want);i++){
-                Still();Press('Z',true);
-                string was=now;
-                if(!Wait(()=>(now=AllText(spot))!=was,400))break;
-                now=Calm(spot,now);
-                // An app with only one step of undo brings the change back with the next one.
-                if(!SameText(now,want) && !seen.Add(now) || now.Length>before.Length+after.Length)break;
+        var change=TextEdit.Difference(before,now);
+        string head=before[..change.Start],tail=before[(change.Start+change.Length)..];
+        void Key(char key){RequireSpot(spot,ready,token);hands.Check();Press(key,true);hands.Sent();}
+        var seen=new HashSet<string>{now};
+        for(int i=0;i<40 && !SameText(now,before);i++){
+            string was=now;Key('Z');
+            if(!Wait(()=>(now=AllText(spot))!=was,400)){
+                // It took back something that isn't text, such as a word that the person made bold.
+                Key('Y');now=Calm(spot,AllText(spot));
+                if(now!=was){Key('Z');now=Calm(spot,AllText(spot));}
+                break;
             }
-            if(SameText(now,want))return null;
+            now=Calm(spot,now);
+            if(SameText(now,before))return null;
+            // An app with only one step of undo brings the change back with the next one.
+            if(!seen.Add(now))break;
+            if(now.Length<head.Length+tail.Length || !now.StartsWith(head,StringComparison.Ordinal) || !now.TrimEnd('\n').EndsWith(tail.TrimEnd('\n'),StringComparison.Ordinal)){
+                Key('Y');now=Calm(spot,AllText(spot));break;
+            }
         }
-        now=Calm(spot,now);
-        var left=TextEdit.Difference(now,want);
+        if(SameText(now,before))return null;
+        var left=TextEdit.Difference(now,before);
+        if(left.New.Contains('\n') && !TakesLines(spot))return "the app didn’t take the old text";
         EditTrace?.Invoke($"back by typing: {left.Start}+{left.Length} becomes “{left.New}”");
-        Choose(spot,now,left.Start,left.Length,()=>{},default);Still();TypeOver(spot,left.New);
-        return Wait(()=>SameText(AllText(spot),want),1500+left.New.Length*4)?null:"the app didn’t take the old text";
+        var part=Choose(spot,now,left.Start,left.Length,ready,token);
+        if(left.Length>0 && LookOf(part)==null)return "it has mixed formatting that I could lose";
+        Last(spot,now,left.Start,left.Length,hands,ready,token);TypeOver(spot,left.New);hands.Sent();
+        return Wait(()=>SameText(AllText(spot),before),1500+left.New.Length*4)?null:"the app didn’t take the old text";
     }
 
     // True or false when all of it is that way, otherwise null.
@@ -281,8 +382,10 @@ public static partial class Desktop
     internal static string StyleText(TextSpot spot,EditPlan plan,EditRequest ask,CancellationToken token,Action ready){
         string word=ask.Style=="underline"?"underlined":ask.Style;
         if(!Styled.IsMatch(spot.Process) && !IsRich(spot.Field.Current.ClassName))return $"This app has no {word} text.";
+        Return(spot);
+        var hands=new Hands(token);
         RequireSpot(spot,ready,token);
-        if(AllText(spot)!=plan.Before)return "The text changed, so I left it alone. Say it again.";
+        if(AllText(spot)!=plan.Before)return TextMoved;
         var pattern=Texts(spot);
         var range=Choose(spot,plan.Before,plan.Start,plan.Length,ready,token);
         var unknown=range.GetAttributeValue(ask.Style=="bold"?TextPattern.FontWeightAttribute:ask.Style=="italic"?TextPattern.IsItalicAttribute:TextPattern.UnderlineStyleAttribute);
@@ -297,28 +400,39 @@ public static partial class Desktop
         bool good=false;int pressed=0;
         // With mixed text the first press can turn it off everywhere, so there may be a second one.
         for(;pressed<2 && !good;){
-            RequireSpot(spot,ready,token);Press(key,true);pressed++;
+            Last(spot,plan.Before,plan.Start,plan.Length,hands,ready,token);Press(key,true);hands.Sent();pressed++;
             good=Wait(()=>Now()==want,700);
             if(!good && was!=null && Now()==was)break;
         }
+        if(hands.Theirs)return "You were typing there too, so I stopped. Please check the text.";
         if(AllText(spot)!=plan.Before || good && !Around().SequenceEqual(around)){
-            for(int i=0;i<pressed;i++){RequireSpot(spot,()=>{},default);Press('Z',true);Thread.Sleep(120);}
+            for(int i=0;i<pressed;i++){RequireSpot(spot,ready,token);hands.Check();Press('Z',true);hands.Sent();Thread.Sleep(120);}
             return "This app changed more than I wanted, so I pressed undo in it. Please check the text.";
         }
         if(!good)return $"This app didn’t make it {(want?"":"not ")}{word}. The text is as it was.";
-        UndoLog.Add(new("text",$"the {word} text"){Back=_=>Task.Run(()=>{
+        UndoLog.Add(new("text",$"the {word} text"){Back=ct=>Task.Run(()=>{
             try{
                 Check(spot.Window);Focus(spot.Window);
-                if(AutomationElement.FocusedElement is not {} f || !Automation.Compare(f,spot.Field))spot.Field.SetFocus();
+                if(!Refocus(spot))return "I couldn’t get back to that text";
+                var mine=new Hands(ct);
                 if(AllText(spot)!=plan.Before)return "the text changed since";
-                for(int i=0;i<pressed && Now()!=was;i++){RequireSpot(spot,()=>{},default);Press('Z',true);Wait(()=>Now()==was,500);}
                 if(Now()==was)return null;
-                if(was==null)return "the app didn’t bring the old look back";
-                Choose(spot,plan.Before,plan.Start,plan.Length,()=>{},default);Press(key,true);
-                return Wait(()=>Now()==was,700)?null:"the app didn’t bring the old look back";
+                void Key(int k){RequireSpot(spot,()=>{},ct);mine.Check();Press(k,true);mine.Sent();}
+                if(was!=null){
+                    // The same shortcut on the same part, so later formatting somewhere else stays.
+                    Choose(spot,plan.Before,plan.Start,plan.Length,()=>{},ct);Last(spot,plan.Before,plan.Start,plan.Length,mine,()=>{},ct);
+                    Press(key,true);mine.Sent();
+                    return Wait(()=>Now()==was,700)?null:"the app didn’t bring the old look back";
+                }
+                // It was partly so before. Only the app's own undo knows where.
+                int back=0;
+                while(back<pressed && Now()!=was){Key('Z');back++;Wait(()=>Now()==was,500);}
+                if(Now()==was)return null;
+                for(;back>0;back--)Key('Y');
+                return "the app didn’t bring the old look back";
             }catch(InputTakeoverException){return "you were using the PC";}
             catch(Exception e)when(TextGone(e)){return "that text is no longer open";}
-        })});
+        },ct)});
         return plan.Done;
     }
 }

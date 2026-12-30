@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
@@ -13,7 +14,8 @@ internal sealed record EditPart(string Unit,int Nth=0,string Words="",EditPart? 
 /// "Select the second paragraph", "make the title bold", "replace Monday with Tuesday". Pure code that only reads the person's words.
 /// Null means they are not about editing text.
 /// </summary>
-internal sealed record EditRequest(EditAct Act,EditPart Part,string From="",string To="",bool Every=false,string Style="",bool Off=false,bool Top=false)
+internal sealed record EditRequest(EditAct Act,EditPart Part,string From="",string To="",bool Every=false,string Style="",bool Off=false,bool Top=false,
+    EditPart? Within=null,bool Exact=false,bool Sure=true)
 {
     const RegexOptions Options=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
     static readonly string[] Counted=["first","second","third","fourth","fifth","sixth","seventh","eighth","ninth","tenth","eleventh","twelfth"];
@@ -25,6 +27,7 @@ internal sealed record EditRequest(EditAct Act,EditPart Part,string From="",stri
     internal static EditRequest? Read(string cmd){
         if(cmd.Length is 0 or >600 || cmd.IndexOfAny(['\n','\r'])>=0)return null;
         string q=Regex.Replace(cmd.Trim().Replace('’','\''),@"\s+"," ");
+        bool polite=Regex.IsMatch(q,@"^(?:please |and |now |okay |ok )?(?:can|could|would|will) you\b",Options);
         q=Regex.Replace(q,@"^(?:(?:please|now|then|and|okay|ok|just|actually|go ahead and|(?:can|could|would|will) you(?: please)?|i want you to|i need you to)[, ]+)+","",Options);
         q=Regex.Replace(q,@"(?:[, ]+(?:please|for me|now|thanks|thank you))+[.!?]*$","",Options);
         // The words of "replace … with …" may say anything. In every other request these words mean something else is wanted.
@@ -42,29 +45,60 @@ internal sealed record EditRequest(EditAct Act,EditPart Part,string From="",stri
         }
 
         // Replace. Quotes make both sides exact.
-        var change=Regex.Match(q,@"^(?<verb>replace|change|swap|correct)(?<every> (?:every|each|all(?: of)?(?: the)?))? (?:the (?:word|words|phrase|name) )?(?<from>[""“][^""“”]+[""”]|.+?)(?<every> everywhere)? (?<by>with|by|to|for|into) (?:the (?:word|words|phrase|name) )?(?<to>[""“][^""“”]+[""”]|.+?)(?<every>,? (?:everywhere|every time|throughout|in the whole (?:text|document|page)))?(?<here>,? (?:in (?:the |this |my )?(?:text|document|note|message|paragraph|sentence|email|letter)|here))?$",Options);
+        var change=Regex.Match(q,@"^(?<verb>replace|change|swap|correct)(?<every> (?:every|each|all(?: of)?(?: the)?))? (?:the (?:word|words|phrase|name) )?(?<from>[""“][^""“”]+[""”]|.+?)(?<every> everywhere)? (?<by>with|by|to|for|into) (?:the (?:word|words|phrase|name) )?(?<to>[""“][^""“”]+[""”]|.+?)(?<every>,? (?:everywhere|every time|throughout|in the whole (?:text|document|page)))?(?<here>,? (?:in (?:the |this |my )?(?:text|document|note|message|email|letter)|here))?$",Options);
         if(change.Success){
-            string verb=change.Groups["verb"].Value.ToLowerInvariant(),by=change.Groups["by"].Value.ToLowerInvariant();
-            bool quoted=change.Groups["from"].Value[0] is '"' or '“';
-            string from=Unquote(change.Groups["from"].Value),to=Unquote(change.Groups["to"].Value);
-            if(!(change.Groups["to"].Value[0] is '"' or '“'))to=Regex.Replace(to,@"(?<=\p{L})\.$","");
+            string verb=change.Groups["verb"].Value.ToLowerInvariant(),by=change.Groups["by"].Value.ToLowerInvariant(),raw=change.Groups["to"].Value;
+            bool quoted=change.Groups["from"].Value[0] is '"' or '“',exact=raw[0] is '"' or '“' && raw[^1] is '"' or '”';
+            string from=Unquote(change.Groups["from"].Value);
+            // "… in the last paragraph" is where to look, not a part of the new words.
+            EditPart? within=null;
+            var place=Regex.Match(raw,@"^(?<to>[""“][^""“”]+[""”]|.+?),? (?:in|of|from|on) (?<place>(?:the|this|that|my|line|paragraph|sentence)\b.+?)$",Options);
+            if(!(raw[0] is '"' or '“' && exact && raw.IndexOfAny(['"','”'],1)==raw.Length-1) && place.Success && ReadPart(place.Groups["place"].Value.TrimEnd('.','!','?')) is {Unit:not ("words" or "all")} area){
+                within=area;raw=place.Groups["to"].Value;exact=raw[0] is '"' or '“';
+            }
+            string to=Unquote(raw);
+            if(!exact){
+                to=Regex.Replace(to,polite?@"[?.]+$":@"(?<=\p{L})\.$","");
+                // More than one request in a sentence. A half that is typed as text would be worse than none.
+                if(Regex.IsMatch(to,@",? (?:and|then|and then) (?:(?:also|please) )?(?:send|save|close|print|delete|remove|erase|make|replace|change|move|put|select|copy|open|undo|read|fix|say|type|press|click)\b|,? and .+ (?:with|by|to) ",Options))return null;
+                if(Regex.IsMatch(to,@"^(?:nothing|an? empty (?:space|string|word)|blank)$",Options))to="";
+            }
             // "Change the volume to 30" and "swap to the other window" are not about text, unless the words are quoted.
-            bool sure=quoted || verb=="replace" && by is "with" or "by" || change.Groups["here"].Success;
+            bool sure=quoted || exact || verb=="replace" && by is "with" or "by" || change.Groups["here"].Success || within!=null;
             if(!sure && !(verb is "change" or "correct" && by=="to"))return null;
-            if(from.Length is 0 or >200 || to.Length is 0 or >400)return null;
-            if(!quoted && Regex.IsMatch(from,@"^(?:it|this|that|these|those|them)$",Options))return new(EditAct.Replace,new("this"),"",to);
-            if(!quoted && ReadPart(from) is {} whole)return whole.Unit=="all"?null:new(EditAct.Replace,whole,"",to);
+            if(from.Length is 0 or >200 || to.Length>400)return null;
+            var whole=quoted?null:ReadPart(from);
+            if(whole!=null){
+                if(whole.Unit=="all" || within!=null && whole.In!=null)return null;
+                if(within!=null)whole=whole with{In=within};
+                if(!exact){
+                    if(verb=="change" || verb=="correct"){
+                        var look=Regex.Match(to,@"^(?:be )?(?:in )?(?<style>bold|italics?|underlined?)(?: (?:text|letters))?$",Options);
+                        if(look.Success)return new(EditAct.Style,whole,Style:StyleName(look.Groups["style"].Value));
+                        if(CaseName(to) is {} letters)return new(EditAct.Replace,whole,Style:letters);
+                    }
+                    var literal=Regex.Match(to,@"^(?:say|read) (?<words>.+)$",Options);
+                    if(literal.Success)to=Unquote(literal.Groups["words"].Value);
+                    // "To a shorter version", "to Spanish": how it should become, not the words to type.
+                    else if(Describes(to) || verb!="replace" && whole.Unit is not ("title" or "word" or "words"))return null;
+                    if(to=="")return new(EditAct.Delete,whole);
+                }
+                return new(EditAct.Replace,whole,"",to,Exact:exact);
+            }
             if(!quoted && Regex.IsMatch(from,@"\b(?:volume|brightness|wallpaper|background|theme|settings?|monitor|display|screen|window|tab|speed|colou?r|font|size|style|mode|microphone|speaker|language|password|file|folder|icon)\b",Options))return null;
-            bool every=change.Groups["every"].Success;
-            return new(EditAct.Replace,new("words",0,from),from,to,every);
+            if(!exact && !quoted && verb!="replace" && Describes(to))return null;
+            return new(EditAct.Replace,new("words",0,from),from,to,change.Groups["every"].Success,Within:within,Exact:exact,Sure:sure);
         }
+
+        // "Make the title uppercase".
+        var cases=Regex.Match(bare,@"^(?:make|put|turn|write|set) (?<part>.+?) (?:in |into |to |all )?(?<case>(?:upper ?case|lower ?case|all caps|capitals?|capital letters|caps|small letters|title case)(?: letters)?)$|^(?<case>capitali[sz]e|uppercase|lowercase) (?<part>.+)$",Options);
+        if(cases.Success && ReadPart(cases.Groups["part"].Value) is {Unit:not "all"} lettered && CaseName(cases.Groups["case"].Value) is {} which)return new(EditAct.Replace,lettered,Style:which);
 
         // Bold, italic, underline.
         const string looks=@"(?<style>bold|italics?|underlined?)";
         var style=Regex.Match(bare,$@"^(?:make|set|turn|put) (?<part>.+?) (?<off>not |no longer |un-?)?(?:in |into |to )?{looks}$|^(?<style>bold|italici[sz]e|underline) (?<part>.+)$|^(?<off>un-?)(?<style>bold|italici[sz]e|underline) (?<part>.+)$|^(?:remove|take off|turn off) (?:the )?(?<style>bold|italics?|underline|underlining) (?:from|on|in) (?<part>.+)$",Options);
         if(style.Success && ReadPart(style.Groups["part"].Value) is {} styled){
-            string s=style.Groups["style"].Value.ToLowerInvariant();
-            return new(EditAct.Style,styled,Style:s.StartsWith("bold")?"bold":s.StartsWith("ital")?"italic":"underline",
+            return new(EditAct.Style,styled,Style:StyleName(style.Groups["style"].Value),
                 Off:style.Groups["off"].Success || Regex.IsMatch(bare,@"^(?:remove|take off|turn off)\b",Options));
         }
 
@@ -81,6 +115,15 @@ internal sealed record EditRequest(EditAct Act,EditPart Part,string From="",stri
         }
         return null;
     }
+    static string StyleName(string said)=>said.ToLowerInvariant() is var s && s.StartsWith("bold")?"bold":s.StartsWith("ital")?"italic":"underline";
+    static string? CaseName(string said)=>
+        Regex.IsMatch(said,@"^(?:all )?(?:upper ?case|caps|capitals|capital letters)(?: letters)?$",Options)?"upper":
+        Regex.IsMatch(said,@"^(?:all )?(?:lower ?case|small letters)(?: letters)?$",Options)?"lower":
+        Regex.IsMatch(said,@"^(?:title case|capitali[sz]e|capital)$",Options)?"title":null;
+    // What something should become, in words that nobody wants to see typed.
+    static bool Describes(string to)=>Regex.IsMatch(to,@"^(?:be )?(?:(?:an?|the|some|one|its|more|less|much|something|sounding|a bit|a little) )*(?:(?:\w+(?:er|al|ly|ed)|short|long|better|nice|simple|friendly|polite|funny|new|different|good|clear|plain|bullet|numbered|past|present|future|passive|active|first|third) )*(?:version|summary|list|table|tense|voice|person|tone|style|format|form|language|words|picture|photo|image|image of .+|picture of .+|photo of .+|poem|joke|rhyme|sentence|paragraph|question|shorter|longer|better|simpler|nicer|clearer|friendlier|funnier|formal|informal|casual|polite|professional|bullets?|bullet points?|different|else|dark mode|light mode|trail|ink)(?: (?:of|that|which|for|about) .+)?$|"+
+        @"^(?:in(?:to)? )?(?:english|spanish|german|french|italian|dutch|portuguese|russian|chinese|japanese|korean|arabic|hindi|turkish|polish|swedish|greek|latin|ukrainian|czech|danish|norwegian|finnish|hebrew|vietnamese|thai|indonesian)$|"+
+        @"^(?:(?:dark|light|bright|pale) )?(?:red|blue|green|yellow|orange|purple|pink|white|black|gr[ae]y|brown|cyan|teal|gold|silver)$",Options);
     static string Unquote(string text)=>Regex.Replace(text.Trim(),@"^[""“]|[""”]$","").Trim();
 
     internal static EditPart? ReadPart(string words){
@@ -119,8 +162,8 @@ internal sealed record EditRequest(EditAct Act,EditPart Part,string From="",stri
 
 /// <summary>One change: these characters become that text. Places count in the text as it was before all changes.</summary>
 internal sealed record TextChange(int Start,int Length,string New);
-/// <summary>What will happen. Refuse is a reply that changes nothing. Question waits for a yes.</summary>
-internal sealed record EditPlan(string Before,TextChange[] Changes,int Start=0,int Length=0,string Done="",string Say="",string? Question=null,string? Refuse=null)
+/// <summary>What will happen. Refuse is a reply that changes nothing. Question waits for a yes. Point: a click in the text can still answer it.</summary>
+internal sealed record EditPlan(string Before,TextChange[] Changes,int Start=0,int Length=0,string Done="",string Say="",string? Question=null,string? Refuse=null,bool Point=false)
 {
     internal string After{get{
         string text=Before;
@@ -140,7 +183,25 @@ internal static class TextEdit
     internal static string Flat(string text)=>text.Replace("\r\n","\n").Replace('\r','\n').Replace('\v','\n').Replace('\u00A0',' ');
 
     internal readonly record struct Piece(int Start,int Length){internal int End=>Start+Length;}
-    static readonly HashSet<string> Short=new("mr mrs ms dr prof sr jr st no vs etc e.g i.e approx dept est fig inc ltd co corp jan feb mar apr jun jul aug sep sept oct nov dec".Split(' '),StringComparer.OrdinalIgnoreCase);
+    // Never the end of a sentence.
+    static readonly HashSet<string> Leads=new("mr mrs ms dr prof vs e.g i.e".Split(' '),StringComparer.OrdinalIgnoreCase);
+    // Only with a number after it: "No. 5", "Jan. 3".
+    static readonly HashSet<string> Counts=new("no nr fig est approx dept sec p pp vol ch jan feb mar apr jun jul aug sep sept oct nov dec".Split(' '),StringComparer.OrdinalIgnoreCase);
+    static bool Starts(string text,int at)=>Regex.IsMatch(text.Substring(at,Math.Min(12,text.Length-at)),@"^(?:The|It|He|She|They|We|You|I|This|That|These|Those|There|But|And|So|In|On|A|An|If|My|Our|His|Her|Their|Then|When|What|However)\b");
+    // Whether a full stop after this word may still be inside the sentence that goes on at next.
+    static bool Shortened(string text,string word,int before,int next){
+        if(Leads.Contains(word))return true;
+        if(char.IsDigit(text[next]))return Counts.Contains(word);
+        if(word.Equals("st",StringComparison.OrdinalIgnoreCase)){
+            // "St. Peter", but "5 Main St. She left."
+            int w=before;while(w>0 && text[w-1]==' ')w--;int from=w;while(from>0 && !char.IsWhiteSpace(text[from-1]))from--;
+            return !(from<w && char.IsUpper(text[from]) && Starts(text,next));
+        }
+        // An initial, or letters such as U.S.
+        return Regex.IsMatch(word,@"^(?:\p{Lu}\.)*\p{Lu}$") && !(word!="I" && Starts(text,next)) && word!="I";
+    }
+    // "iPhones" starts a sentence as it is.
+    static bool Small(string text,int at)=>char.IsLower(text[at]) && !(at+1<text.Length && char.IsUpper(text[at+1]));
 
     internal static List<Piece> Lines(string text){
         var found=new List<Piece>();
@@ -183,19 +244,25 @@ internal static class TextEdit
     }
     internal static List<Piece> Sentences(string text,Piece within){
         var found=new List<Piece>();int from=within.Start;
+        // Someone who writes everything small still ends a sentence with a full stop.
+        bool quiet=!Regex.IsMatch(text.Substring(within.Start,within.Length),@"(?:^|[.!?]\s+|\n)[\W\d_]*\p{Lu}");
         for(int i=within.Start;i<within.End;i++){
             char c=text[i];
             bool cut=c=='\n';
+            if(c is '。' or '！' or '？'){
+                int stop=i+1;while(stop<within.End && text[stop] is '。' or '！' or '？' or '」' or '』' or '”' or '）')stop++;
+                if(Trim(text,from,stop) is {Length:>0} s)found.Add(s);from=stop;i=stop-1;continue;
+            }
             if(c is '.' or '!' or '?' or '…'){
                 int end=i+1;
                 while(end<within.End && text[end] is '.' or '!' or '?' or '…' or '"' or '”' or '’' or '\'' or ')')end++;
                 bool gap=end>=within.End || char.IsWhiteSpace(text[end]);
                 int next=end;while(next<within.End && char.IsWhiteSpace(text[next]))next++;
-                bool small=next<within.End && char.IsLower(text[next]) && !text[end..next].Contains('\n');
+                bool small=next<within.End && !quiet && Small(text,next) && !text[end..next].Contains('\n');
                 if(gap && c=='.' && end==i+1){
                     int w=i;while(w>from && !char.IsWhiteSpace(text[w-1]))w--;
                     string word=text[w..i].TrimStart('(','"','“');
-                    if(next<within.End && (Short.Contains(word) || word.Length==1 && char.IsUpper(word[0])))gap=false;
+                    if(next<within.End && word!="" && Shortened(text,word,w,next))gap=false;
                 }
                 if(gap && !small){if(Trim(text,from,end) is {Length:>0} s)found.Add(s);from=end;i=end-1;continue;}
                 i=end-1;continue;
@@ -211,12 +278,12 @@ internal static class TextEdit
         return found;
     }
     internal static List<Piece> Words(string text,Piece within)=>
-        Regex.Matches(text.Substring(within.Start,within.Length),@"[\p{L}\p{N}]+(?:['’\-.,:@/][\p{L}\p{N}]+)*").Select(m=>new Piece(within.Start+m.Index,m.Length)).ToList();
+        Regex.Matches(text.Substring(within.Start,within.Length),@"[\p{L}\p{N}][\p{L}\p{M}\p{N}\u200C\u200D]*(?:['’\-.,:@/_][\p{L}\p{N}][\p{L}\p{M}\p{N}\u200C\u200D]*)*").Select(m=>new Piece(within.Start+m.Index,m.Length)).ToList();
 
-    /// <summary>Every place where exactly these words stand, not inside a longer word.</summary>
-    internal static List<Piece> Find(string text,string words)=>Regex.Matches(text,(char.IsLetterOrDigit(words[0])?@"(?<![\p{L}\p{N}])":"")+
+    /// <summary>Every place where exactly these words stand, not inside a longer word. "Can" is not in "can’t", but "Sam" is in "Sam’s".</summary>
+    internal static List<Piece> Find(string text,string words)=>Regex.Matches(text,(char.IsLetterOrDigit(words[0])?@"(?<![\p{L}\p{M}\p{N}_]|\p{L}['’])":"")+
         string.Join(@"\s+",words.Split(' ',StringSplitOptions.RemoveEmptyEntries).Select(w=>Regex.Replace(Regex.Escape(w),"['’]","['’]")))+
-        (char.IsLetterOrDigit(words[^1])?@"(?![\p{L}\p{N}])":""),RegexOptions.IgnoreCase|RegexOptions.CultureInvariant).Select(m=>new Piece(m.Index,m.Length)).ToList();
+        (char.IsLetterOrDigit(words[^1])?@"(?![\p{L}\p{M}\p{N}_]|['’](?!s\b)\p{L})":""),RegexOptions.IgnoreCase|RegexOptions.CultureInvariant).Select(m=>new Piece(m.Index,m.Length)).ToList();
 
     static string Name(EditPart p)=>p.Unit switch{
         "title"=>"the title","all"=>"the whole text","this"=>"the selected text","words"=>$"“{Clip(p.Words)}”",
@@ -233,17 +300,23 @@ internal static class TextEdit
 
     /// <summary>The one place that is meant, or why there is none.</summary>
     internal static (Piece? At,string? Why) Locate(string text,EditPart part,int cursor,int selected){
+        if(part is {Unit:"words",In:{} area}){
+            var (place,why)=Locate(text,area,cursor,selected);
+            if(place is not {} inside)return (null,why);
+            var there=Find(text,part.Words).Where(f=>f.Start>=inside.Start && f.End<=inside.End).ToArray();
+            return there.Length==1?(there[0],null):(null,there.Length==0?$"I can’t find “{Clip(part.Words)}” in {Name(area)}.":$"“{Clip(part.Words)}” is there {there.Length} times. Click on the one you mean.");
+        }
         var whole=Trim(text,0,text.Length);
         if(part.Unit=="this")return selected>0?(new Piece(cursor,selected),null):(null,"Select the text first, or say which sentence or paragraph.");
         if(whole.Length==0)return (null,"There is no text here yet.");
         if(part.Unit=="all")return (whole,null);
-        if(part.Unit=="title")return Title(text) is {} title?(title,null):Lines(text) is {Count:>1} lines && lines[0].Length<=90?(lines[0],null):(null,"I can’t tell which line is the title. Select it and say it again.");
+        if(part.Unit=="title")return Title(text) is {} title?(title,null):Lines(text) is {Count:>1} lines && lines[0].Length<=90?(lines[0],null):(null,"I can’t tell which line is the title. Click on it.");
         if(part.Unit=="words"){
             var found=Find(text,part.Words);
             if(found.Count==0)return (null,$"I can’t find “{Clip(part.Words)}” in this text.");
             if(found.Count==1)return (found[0],null);
             var near=found.Where(f=>selected>0?f.Start>=cursor && f.End<=cursor+selected:cursor>=f.Start && cursor<=f.End).ToArray();
-            return near.Length==1?(near[0],null):(null,$"“{Clip(part.Words)}” is in this text {found.Count} times. Put the cursor on the one you mean, then say it again.");
+            return near.Length==1?(near[0],null):(null,$"“{Clip(part.Words)}” is in this text {found.Count} times. Click on the one you mean.");
         }
         var within=whole;
         if(part.In is {} outer){
@@ -291,7 +364,10 @@ internal static class TextEdit
     }
     static string LikeOld(string old,string said){
         if(!old.Any(char.IsLetter) || said.Length==0)return said;
-        if(old.Length>1 && old.Where(char.IsLetter).All(char.IsUpper) && old.Count(char.IsLetter)>1)return said.ToUpperInvariant();
+        // A short one, such as US, can be a name instead of loud writing.
+        if(old.Count(char.IsLetter)>3 && old.Where(char.IsLetter).All(char.IsUpper))return said.ToUpperInvariant();
+        if(old.Count(char.IsLetter)>1 && old.Where(char.IsLetter).All(char.IsUpper))return said;
+        if(old=="I")return said;
         return char.IsUpper(old[0]) && char.IsLower(said[0])?char.ToUpperInvariant(said[0])+said[1..]:said;
     }
 
@@ -299,14 +375,30 @@ internal static class TextEdit
     /// The whole change, worked out before anything is touched. Null when the words don't fit what is there, so another meaning can be tried.
     /// </summary>
     internal static EditPlan? Plan(EditRequest ask,string text,int cursor,int selected,Func<string,IReadOnlyList<Misspelling>?>? spelling=null){
-        EditPlan No(string why)=>new(text,[],Refuse:why);
+        EditPlan No(string why)=>new(text,[],Refuse:why,Point:why.EndsWith("Click on the one you mean.") || why.EndsWith("Click on it.") || why.StartsWith("The cursor isn’t in"));
         if(ask.Act==EditAct.Replace && ask.Part.Unit=="words"){
             var found=Find(text,ask.From);
+            // "Change the alarm to 7" may be about something else on the PC.
+            if(found.Count==0 && !ask.Sure)return null;
+            if(ask.Within is {} area){
+                var (at,why)=Locate(text,area,cursor,selected);
+                if(at is not {} place)return No(why!);
+                found=found.Where(f=>f.Start>=place.Start && f.End<=place.End).ToList();
+                if(found.Count==0)return No($"I can’t find “{Clip(ask.From)}” in {Name(area)}.");
+            }
             if(selected>0 && found.Where(f=>f.Start>=cursor && f.End<=cursor+selected).ToList() is {Count:>0} chosen && !ask.Every)found=chosen;
             if(found.Count==0)return No($"I can’t find “{Clip(ask.From)}” in this text.");
-            var changes=found.Select(f=>new TextChange(f.Start,f.Length,LikeOld(text.Substring(f.Start,f.Length),ask.To))).ToArray();
+            if(ask.Exact && found.Where(f=>text.Substring(f.Start,f.Length)==ask.From).ToList() is {Count:>0} same)found=same;
+            var changes=found.Select(f=>{
+                if(ask.To=="" && Cut(text,f) is var gone)return new TextChange(gone.Start,gone.Length,"");
+                return new TextChange(f.Start,f.Length,ask.Exact?ask.To:LikeOld(text.Substring(f.Start,f.Length),ask.To));
+            }).ToArray();
+            if(ask.To=="" && changes.Zip(changes.Skip(1)).Any(c=>c.First.Start+c.First.Length>c.Second.Start))return No("Those stand too close together for me to take out safely.");
             if(changes.All(c=>text.Substring(c.Start,c.Length)==c.New))return No($"It already says “{Clip(ask.To)}”.");
-            string done=$"“{Clip(ask.From)}” with “{Clip(ask.To)}”"+(found.Count>1?$" in {found.Count} places":"");
+            string many=found.Count>1?$" in {found.Count} places":"";
+            if(ask.To=="")return new(text,changes,found[0].Start,found[0].Length,$"I deleted “{Clip(ask.From)}”{many}.",$"Delete “{Clip(ask.From)}”{many}?",
+                found.Count>1 && !ask.Every?$"“{Clip(ask.From)}” is there {found.Count} times. Should I delete all of them?":null);
+            string done=$"“{Clip(ask.From)}” with “{Clip(ask.To)}”"+many;
             return new(text,changes,found[0].Start,found[0].Length,$"I replaced {done}.",$"Replace {done}?",
                 found.Count>1 && !ask.Every?$"“{Clip(ask.From)}” is there {found.Count} times. Should I replace all of them?":null);
         }
@@ -335,6 +427,12 @@ internal static class TextEdit
             case EditAct.Select:return new(text,[],p.Start,p.Length,$"I selected {name}{shown}.");
             case EditAct.Style:
                 return new(text,[],p.Start,p.Length,$"I made {name} {(ask.Off?"not ":"")}{(ask.Style=="underline"?"underlined":ask.Style)}.",$"Make {name} {(ask.Off?"not ":"")}{(ask.Style=="underline"?"underlined":ask.Style)}?");
+            case EditAct.Replace when ask.Style!="":{
+                string made=ask.Style=="upper"?words.ToUpper(CultureInfo.CurrentCulture):ask.Style=="lower"?words.ToLower(CultureInfo.CurrentCulture):
+                    Regex.Replace(words,@"(?<![\p{L}\p{M}\p{N}'’])\p{Ll}",m=>m.Value.ToUpper(CultureInfo.CurrentCulture));
+                string how=ask.Style switch{"upper"=>"uppercase","lower"=>"lowercase",_=>"title case"};
+                return made==words?No($"It’s already {how}."):new(text,[new(p.Start,p.Length,made)],p.Start,p.Length,$"I made {name} {how}.",$"Make {name} {how}?");
+            }
             case EditAct.Replace:
                 return words==ask.To?No("It already says that."):new(text,[new(p.Start,p.Length,ask.To)],p.Start,p.Length,$"I replaced {name} with “{Clip(ask.To)}”.",$"Replace {name} with “{Clip(ask.To)}”?");
             case EditAct.Delete:{
@@ -357,17 +455,23 @@ internal static class TextEdit
         }
     }
 
-    /// <summary>
-    /// The text with only our own change taken back. Null when it can't be told apart from what came later.
-    /// </summary>
+    /// <summary>The text with only our own change taken back. Null when it can't be told apart from what came later.</summary>
     internal static string? PutBack(string before,string after,string now){
-        if(now==after)return before;
-        int same=0;while(same<before.Length && same<after.Length && before[same]==after[same])same++;
-        int tail=0;while(tail<before.Length-same && tail<after.Length-same && before[^(tail+1)]==after[^(tail+1)])tail++;
-        // Later words may have been added on one side of the change, never inside it.
-        string head=after[..(after.Length-tail)],end=after[same..];
-        if(tail>0 && now.StartsWith(head,StringComparison.Ordinal) && now.Length>head.Length)return before[..(before.Length-tail)]+now[head.Length..];
-        if(same>0 && now.EndsWith(end,StringComparison.Ordinal))return now[..^end.Length]+before[same..];
+        if(Shift(before,after,now) is not {} shift)return null;
+        var ours=Difference(before,after);int at=ours.Start+shift;
+        return now[..at]+before.Substring(ours.Start,ours.Length)+now[(at+ours.New.Length)..];
+    }
+    /// <summary>
+    /// How far our change has moved since, because words were added before it. Null when it isn't surely the same text: the words
+    /// around the change must still be there, since the same box can show another document by now.
+    /// </summary>
+    internal static int? Shift(string before,string after,string now){
+        if(now==after)return 0;
+        const int Near=20,Enough=10;
+        var ours=Difference(before,after);
+        string left=after[..ours.Start],right=after[(ours.Start+ours.New.Length)..];
+        if(left.Trim().Length+Math.Min(Near,right.Trim().Length)>=Enough && now.StartsWith(left+ours.New+right[..Math.Min(Near,right.Length)],StringComparison.Ordinal))return 0;
+        if(right.Trim().Length+Math.Min(Near,left.Trim().Length)>=Enough && now.EndsWith(left[^Math.Min(Near,left.Length)..]+ours.New+right,StringComparison.Ordinal))return now.Length-after.Length;
         return null;
     }
     /// <summary>The smallest single change between two texts.</summary>
@@ -384,6 +488,8 @@ internal static class TextEdit
         if(close.Length==0)return "";
         int most=word.Length<=4?1:2;
         var first=close[0];
+        // At the start of a sentence every word has a capital. The dictionary, asked in small letters, still answers with one for a name.
+        if(char.IsUpper(word[0]) && char.IsUpper(first.Text[0]))return "";
         // "Teh" has exactly the letters of "the".
         bool Turned(string s)=>s.ToLowerInvariant().Order().SequenceEqual(word.ToLowerInvariant().Order());
         // Two equally close words, such as "form" and "from", are a choice for the person. The dictionary's order decides only when it is clearly nearer.

@@ -94,7 +94,7 @@ public partial class Popup
 
         async Task<string> Say(string words,nint h,CancellationToken stop=default){
             windowsOpen=nothingOpen;
-            try{return await EditTurn(words,h,stop) ?? "NOT MINE";}catch(Exception e){return e.GetType().Name+": "+e.Message;}
+            try{return await EditTurn(words,false,h,stop) ?? "NOT MINE";}catch(Exception e){return e.GetType().Name+": "+e.Message;}
         }
         async Task<string> Yes(){
             if(windowsOpen.Each is not {} each)return "nothing was asked";
@@ -123,6 +123,9 @@ public partial class Popup
             if(choose!=null)await One("replace this with a big hat",Letter.Replace("a towel","a big hat"),null,"a towel");
             await One("fix the spelling here","I will receive the package tomorrow. Because Drewku said so.\nThe secnd line is definately wrong.",Bad);
             await One("fix the spelling","I will receive the package tomorrow. Because Drewku said so.\nThe second line is definitely wrong.",Bad);
+            await One("replace Monday with Tuesday in the last paragraph",Letter.Replace("Monday evening","Tuesday evening"));
+            await One("make the last sentence uppercase",Letter.Replace("Call me soon.","CALL ME SOON."));
+            await One("replace very with nothing",Letter.Replace("very ",""));
             await One("replace cat with dog",Letter);
             // A question first, and only a yes changes something.
             await set(Letter);Bring(h);await Task.Delay(120);string asked=await Say("replace Monday with Tuesday",h);string still=await get();

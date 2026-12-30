@@ -37,7 +37,7 @@ internal static class Spelling
                 if("@/\\_#.".Contains(before) || "@/\\_".Contains(after) || after=='.' && start+length+1<text.Length && char.IsLetterOrDigit(text[start+length+1]))continue;
                 string lead=text[..start].TrimEnd();
                 bool begins=lead=="" || ".!?…\"“(".Contains(lead[^1]) || text[..start].TrimEnd(' ','\t').EndsWith('\n');
-                found.Add(new(start,length,TextEdit.Better(word,kind==2 && replacement!=""?[replacement]:Strings(checker.Suggest(word)),begins)));
+                found.Add(new(start,length,TextEdit.Better(word,kind==2 && replacement!=""?[replacement]:Strings(checker.Suggest(begins?char.ToLower(word[0])+word[1..]:word)),begins)));
             }
             return found;
         }
