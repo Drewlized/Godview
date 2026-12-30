@@ -910,7 +910,7 @@ public partial class Popup
         }
         StampTurn(id,samples);
         // A question waits for an answer. "No" always counts, a yes only from the person's own place in the room.
-        if(AnswerExpected && WindowsControl.YesNo(text) is {} answer && (!answer || !FarVoice(samples) && !OtherSoundDuring(samples))){SubmitOnce(text,point,id);return;}
+        if(AnswerExpected && WindowsControl.YesNo(text) is {} answer && (!answer || KnowsVoice && !FarVoice(samples) && !OtherSoundDuring(samples))){SubmitOnce(text,point,id);return;}
         if(SmallTalk(text)){Flow(id,"noise ignored");return;}
         if(!await ReadOnceCounts(text,samples,token)){
             if(StillOwned(null,epoch,token) && id==phrase && heard=="" && session==null)HalfHeard(HearReason.NoWords,text,samples);

@@ -37,5 +37,14 @@ Check(word.Length<45*512 && first.N.CutBefore>100*512,"one loud word at the end:
 Check(first.N.Loud is >4 and <=16 && first.N.CutAfter>=137*512,"and it counts as one short word ("+first.N.Loud+" blocks)");
 var fading=Room(20).Concat(Talk(60,.1f,3,5)).Concat(Talk(60,.05f,4,5)).Concat(Room(20)).ToArray();var fade=Play(fading);
 Check(fade.N.Mine(fading).Length==fading.Length && fade.N.Loud==0,"one person who gets quieter stays whole");
+// A loud scene, five seconds of quiet, and then a long request at the person's normal loudness.
+(int Kept,int All) After(float[] pause,bool playing,float usual=0){
+    var n=new NearVoice{Usual=()=>usual,Playing=()=>playing};var loud=Talk(100,.12f,3,5);var ask=Talk(120,.03f,4,7);
+    foreach(var part in new[]{loud,pause,ask}){if(part==ask)n.End(false);for(int i=0;i+512<=part.Length;i+=512){var b=part[i..(i+512)];n.Hear(b,Level(b));}if(part==loud)n.End(true);}
+    return (n.Mine(ask).Length,ask.Length);
+}
+var paused=After(Room(156),false);Check(paused.Kept==paused.All,"a loud scene and a pause: the next long request stays whole");
+var hum=After(fan[..(156*512)],false);Check(hum.Kept==hum.All,"the same with a fan");
+Check(After(Room(156),true).Kept==0,"while another app still plays sound, the softer voice after a pause counts as behind the person");
 var block=tv[..512];Check(Level(alone.N.Quieted(block,false))<Level(block)*.05,"the live reader gets it turned down");
 Console.WriteLine(bad==0?"ALL PASSED":bad+" FAILED");return bad;

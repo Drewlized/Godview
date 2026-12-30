@@ -24,6 +24,8 @@ internal sealed class Streaming : IDisposable
     internal Action<HearReason,string>? Lost;
     internal int CaptureRate {get;private set;}
     internal static Func<bool>? PartialVoice;
+    // Another app plays sound right now.
+    internal static Func<bool>? Playing;
     readonly OnlineRecognizer decoder;
     internal Func<float[],Task<float>>? Completion;
     public Streaming()
@@ -100,7 +102,7 @@ internal sealed class Streaming : IDisposable
         }
         public Feed(Streaming engine,Action<string,bool,float[]> callback, Action<float[]?>? pause=null)
         {
-            near.Usual=()=>engine.Level is {Sure:true} level?level.Usual:0;
+            near.Playing=Playing;near.Usual=()=>engine.Level is {Sure:true} level?level.Usual:0;
             completion=engine.Completion;owner=engine;this.pause=pause;
             decoder=engine.decoder;stream=decoder.CreateStream();update=callback;
         }
@@ -131,8 +133,12 @@ internal sealed class Streaming : IDisposable
         // needless stop does less harm than a missed one. A "stop" that only the softer voice says is never this.
         bool LoudStop(){
             if(near.Loud is 0 or >16)return false; // Half a second. "Don't stop" and "stop the music" are read as usual.
-            return heard.Any(h=>h.At>=near.CutBefore+3200 && h.At<=near.CutAfter+8000 &&
-                System.Text.RegularExpressions.Regex.IsMatch(h.Words,@"(?i)(?<!\b(?:don'?t|do not|not|never|non|won'?t|can'?t|didn'?t) )\bstop$"));
+            const string stop=@"(?i)(?<!\b(?:don'?t|do not|not|never|non|won'?t|can'?t|didn'?t) )\bstop";
+            int at=heard.FindIndex(h=>h.At>=near.CutBefore+3200 && h.At<=near.CutAfter+8000 &&
+                System.Text.RegularExpressions.Regex.IsMatch(h.Words,stop+"$"));
+            // "Stop the music": the person's own next words came before their loud part was over.
+            return at>=0 && !heard.Skip(at+1).Any(h=>h.At<=near.CutAfter &&
+                System.Text.RegularExpressions.Regex.IsMatch(h.Words,stop+@" (?!(?:it|now|please|that|this)\b)"));
         }
         public void Push(float[] buffer)
         {

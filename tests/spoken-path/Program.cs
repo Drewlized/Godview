@@ -174,6 +174,7 @@ partial class Popup{
         // The loudness of the person's voice, when it is already known.
         Known=float.Parse(Environment.GetEnvironmentVariable("VOICE")??"0",System.Globalization.CultureInfo.InvariantCulture);
 #endif
+        Streaming.Playing=()=>Environment.GetEnvironmentVariable("OTHER")=="1";
         engine=new Streaming();recognizer=Task.FromResult(engine);sense=new TurnSense();engine.Completion=x=>Task.FromResult((float)sense.Score(x));
         SynchronizationContext.SetSynchronizationContext(desk);
         if(args.Length>1 && args[1]=="words"){Dictate(args[2],args[3]);Environment.Exit(0);}
