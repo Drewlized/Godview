@@ -92,14 +92,14 @@ internal static class CardDrift
             if (path == "/change") html = mutate ? "yes" : "no";
             else if (path == "/applied") { applied = true; html = "ok"; }
             else if (path is "/lake" or "/other" or "/videos/lake" or "/videos/other") html = "<title>Destination "+path+"</title>Arrived";
-            else if(path is "/stable" or "/move" or "/late-move" or "/rename" or "/swap" or "/partial-clock" or "/second-preview" or "/peer" or "/symbol" or "/duplicate" or "/caption-stable" or "/caption-move") {
+            else if(path is "/stable" or "/move" or "/late-move" or "/rename" or "/swap" or "/partial-clock" or "/second-preview" or "/peer" or "/symbol" or "/duplicate" or "/caption-stable" or "/caption-move" or "/caption-wrap" or "/caption-shift" or "/repeat-stable" or "/repeat-change" or "/repeat-move" or "/repeat-blank") {
                 html = """
                 <title>Fixture PATH</title>
                 <style>body{margin:3px;display:flex;gap:2px}a{flex:none;display:inline-block;width:240px;height:130px}</style>
                 <a href="/videos/lake" aria-label="Alpine lake"><canvas width="240" height="130" aria-hidden="true"></canvas></a>
                 <a href="/videos/other" aria-label="Forest trail"><canvas width="240" height="130" aria-hidden="true"></canvas></a>
                 <script>
-                document.addEventListener('click',e=>navigator.sendBeacon('/hit/'+(e.target.closest('a')?.getAttribute('href')?.slice(1)||'overlay')),true);
+                document.addEventListener('click',e=>navigator.sendBeacon('/hit/'+(e.target.closest('a')?.id==='repeated'?'repeated':e.target.closest('a')?.getAttribute('href')?.slice(1)||'overlay')),true);
                 function draw(a,b){
                   document.querySelectorAll('canvas').forEach((c,i)=>{
                     const g=c.getContext('2d');
@@ -118,7 +118,23 @@ internal static class CardDrift
                   caption.id='heading';
                   caption.textContent='Alpine lake';
                   caption.style.cssText='position:absolute;left:5px;top:138px;width:220px;height:24px';
+                  if(['/caption-wrap','/caption-shift'].includes(location.pathname)){
+                    caption.style.cssText='position:absolute;left:5px;top:138px;width:160px;height:56px;font:24px/28px Arial';
+                    caption.innerHTML='Alpine<br>lake';
+                  }
                   document.body.append(caption);
+                }
+                function drawCopy(text){
+                  const g=document.querySelector('#repeated canvas').getContext('2d');
+                  g.fillStyle='white';g.fillRect(0,0,240,130);
+                  g.fillStyle='black';g.font='bold 26px Arial';g.fillText(text,155,113);
+                }
+                if(location.pathname.startsWith('/repeat-')){
+                  const copy=document.querySelector('a').cloneNode(true);
+                  copy.id='repeated';
+                  copy.style.cssText='position:absolute;left:0;top:150px';
+                  document.body.append(copy);
+                  drawCopy('3:15');
                 }
                 async function poll(){
                   if(await (await fetch('/change',{cache:'no-store'})).text()!=='yes'){setTimeout(poll,30);return;}
@@ -144,7 +160,15 @@ internal static class CardDrift
                     g.fillStyle='black'; g.font='bold 26px Arial';
                     g.fillText('7:42 / --:--',50,113);
                   }
-                  else if(location.pathname==='/caption-move'){
+                  else if(location.pathname==='/repeat-change')drawCopy('7:42');
+                  else if(location.pathname==='/repeat-blank')drawCopy('');
+                  else if(location.pathname==='/repeat-move'){
+                    const copy=document.querySelector('#repeated');
+                    const x=copy.getBoundingClientRect().left;
+                    copy.style.left='12px';
+                    if(copy.getBoundingClientRect().left!==x+12)return;
+                  }
+                  else if(location.pathname==='/caption-move'||location.pathname==='/caption-shift'){
                     const caption=document.querySelector('#heading');
                     const before=caption.getBoundingClientRect().left;
                     caption.style.left='10px';
@@ -171,7 +195,7 @@ internal static class CardDrift
                   else a.style.transform='translateY(40px)';
                   await fetch('/applied',{cache:'no-store'});
                 }
-                if(!['/stable','/caption-stable'].includes(location.pathname))poll();
+                if(!['/stable','/caption-stable','/caption-wrap','/repeat-stable'].includes(location.pathname))poll();
                 </script>
                 """.Replace("PATH",path);
             }
@@ -213,8 +237,10 @@ internal static class CardDrift
         var modes=new[]{"stable","move","late-move","rename","swap","peer","symbol","duplicate","caption-stable","caption-move"};
         // Device scale is confined to the disposable browser. This exercises
         // CSS-to-physical UIA mapping, not a change to Windows monitor settings.
+        if(Environment.GetEnvironmentVariable("CARD_DISPLAY_GROUP")=="layout")
+            modes=["caption-wrap","caption-shift","repeat-stable","repeat-change","repeat-blank","repeat-move"];
         int[] scales=Environment.GetEnvironmentVariable("CARD_DISPLAY_GROUP") switch {
-            "standard"=>[100],
+            "standard" or "layout"=>[100],
             "scaled"=>[200,175,150,125],
             null=>[200,175,150,125,100],
             _=>throw new Exception("Unknown display group")
@@ -300,7 +326,7 @@ internal static class CardDrift
                 var actionClock=Stopwatch.StartNew();
                 using var timeout = new CancellationTokenSource(15000);
                 try {
-                    bool byTitle=mode is "caption-stable" or "caption-move";
+                    bool byTitle=mode.StartsWith("caption-",StringComparison.Ordinal);
                     var view=Desktop.ObserveCards(h,timeout.Token,byTitle?-1:195);
                     if(scalePercent!=100){
                         double expected=240*scalePercent/100.0;
@@ -308,17 +334,23 @@ internal static class CardDrift
                         if(view.Boxes.Length!=2 || view.Boxes.Any(b=>Math.Abs(b.Width-expected)>2))
                             throw new Exception("Chrome did not expose the requested physical scale");
                     }
+                    if(mode.StartsWith("repeat-",StringComparison.Ordinal) &&
+                        (view.Repeats.Length!=1 || view.Repeats[0].Index!=0))
+                        throw new Exception("Expected one independently located repeated preview");
+                    if((mode is "caption-wrap" or "caption-shift") &&
+                       (view.Captions.Length!=1 || view.Captions[0].Bounds.Height<46))
+                        throw new Exception("Wrapped caption was not exposed");
                     var printed=byTitle?Array.Empty<int>():Desktop.PrintedDuration(view,timeout.Token).GetAwaiter().GetResult();
                     int index=byTitle?Desktop.ResolveCard(view,"""{"title":"Alpine lake","index":1}"""):
                         CardDurationEvidence.Select(view.Labels,printed,195,timeout.Token);
                     if(byTitle)Console.WriteLine($"CAPTION {mode} evidence={view.Captions.Length} index={index}");
                     Console.WriteLine($"OBSERVE {mode} printed={string.Join(",",printed)} index={index}");
                     if(index!=0 || (byTitle?view.Captions.Length!=1:!printed.SequenceEqual(new[]{195,462})))throw new Exception("Invalid starting evidence");
-                    if(mode is "move" or "rename" or "symbol" or "duplicate" or "caption-move")Change();
+                    if(mode is "move" or "rename" or "symbol" or "duplicate" or "caption-move" or "caption-shift")Change();
                     int guardCalls=0;
                     result=Desktop.ActivateCard(view,index,timeout.Token,()=>{
                         Isolated();
-                        if(++guardCalls==2 && (mode is "late-move" or "swap" or "partial-clock" or "second-preview"))Change();
+                        if(++guardCalls==2 && (mode is "late-move" or "swap" or "partial-clock" or "second-preview" or "repeat-change" or "repeat-move" or "repeat-blank"))Change();
                         // After the initial visual checks, while preparing dispatch.
                         if(guardCalls==4 && mode=="peer")Change();
                     },printed:printed).Message;
@@ -326,7 +358,7 @@ internal static class CardDrift
                 long totalMs=actionClock.ElapsedMilliseconds;
                 Thread.Sleep(800);
                 if (serving.IsFaulted) throw serving.Exception!;
-                bool positive=mode is "stable" or "caption-stable";
+                bool positive=mode is "stable" or "caption-stable" or "caption-wrap" or "repeat-stable";
                 bool pass=positive
                     ? clicks.Count==1 && clicks.TryPeek(out var hit) && hit=="/hit/videos/lake" &&
                       Title("Destination /videos/lake") && OnDisplay(h,screen) && result.StartsWith("Opened ")
@@ -334,7 +366,7 @@ internal static class CardDrift
                       (result.Contains("changed",StringComparison.OrdinalIgnoreCase) || result.Contains("moved",StringComparison.OrdinalIgnoreCase));
                 if(mode=="second-preview")pass=changed && clicks.IsEmpty && Title("Fixture /"+mode) &&
                     result=="The same video has multiple visible previews. I stopped before clicking.";
-                if(mode=="partial-clock")pass &= result=="The visible durations changed. I stopped.";
+                if(mode is "partial-clock" or "repeat-change" or "repeat-blank")pass &= result=="The visible durations changed. I stopped.";
                 Console.WriteLine($"DRIFT {mode} scale={scalePercent} changed={changed} clicks=[{string.Join(",",clicks)}] result={result} ms={totalMs} pass={pass}");
                 if (pass && positive) correct++;
                 if (pass && !positive) abstentions++;
