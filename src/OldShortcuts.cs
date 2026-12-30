@@ -13,7 +13,8 @@ internal static class OldShortcuts
     internal static void Replace(){
         if(Environment.ProcessPath is not {} exe)return;
         string programs=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs"),here=Path.GetDirectoryName(exe)!;
-        bool installed=!Edition.Test && here.StartsWith(programs+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase);
+        // Only the two folders an installed copy is in. A build that somebody tries elsewhere never takes over its shortcuts.
+        bool installed=!Edition.Test && new[]{"Godview","Drew Orbit"}.Any(f=>here.Equals(Path.Combine(programs,f),StringComparison.OrdinalIgnoreCase));
         string[] from=installed?[here,Path.Combine(programs,"Drew Orbit")]:[here];
         string[] places=[Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),Environment.GetFolderPath(Environment.SpecialFolder.Programs),Environment.GetFolderPath(Environment.SpecialFolder.Startup)];
         string keep=AppPaths.Data(Kept);
