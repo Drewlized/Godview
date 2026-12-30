@@ -311,7 +311,7 @@ static class Intent{internal static bool IsDiscussion(string q)=>false;internal 
 static class RequestForm{internal static string Normalize(string q)=>q;}
 static class ScreenLookup{internal static object? Parse(string q)=>null;}
 static class VisualMemory{internal static bool Reference(string q)=>false;}
-sealed record VideoGoal(string Mode){internal static object? Read(string q,bool open)=>null;}
+sealed record VideoGoal(string Mode){internal static object? Read(string q,bool open)=>null;internal static string Clean(string q)=>System.Text.RegularExpressions.Regex.Replace(q.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();}
 static class AppKnowledge{internal static string SpeechName(string q)=>q;}
 public static partial class Desktop{
     internal static string CloseRequested(IntPtr h,string what,CancellationToken t){Popup.Closing?.Invoke();return "Closed.";}
