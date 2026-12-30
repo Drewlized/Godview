@@ -681,6 +681,17 @@
         "result": "Six stuttered or restarted go back requests count as one reversal and eight other phrases do not.",
         "limitations": "Text only. No speech recognition or browser run, and phrases split across two requests are untested.",
         "evidence": "docs/verification/input-takeover.md"
+      },
+      {
+        "scope": "fixture",
+        "revision": "d13d47a52a9d1cbfa4a3916abfc225d24ed29c19",
+        "checks": [
+          "pwsh -NoProfile -File tests/TakeoverTrial.ps1 -Person",
+          "pwsh -NoProfile -File tests/TakeoverTrial.ps1"
+        ],
+        "result": "With real mouse and keyboard input, 16 of 16 takeovers during a task stopped it and cleared the queued request. 4 of 4 hands-off trials completed.",
+        "limitations": "One person, one PC and one test window. 3 of 4 trials with input already under way were unclear and need repeating. No physical click was interrupted.",
+        "evidence": "docs/verification/input-takeover.md"
       }
     ]
   },
@@ -728,6 +739,16 @@
         ],
         "result": "Local setup planning, size, failure and cancellation cases pass with substituted transfers (44 checks).",
         "limitations": "No weights downloaded and no inference run.",
+        "evidence": "docs/verification/local-model-setup.md"
+      },
+      {
+        "scope": "fixture",
+        "revision": "aa1a7682b63f90950dd53bd326c78b5dbc1aaa95",
+        "checks": [
+          "pwsh -NoProfile -File tests/setup-reliability/Run.ps1"
+        ],
+        "result": "25 setup and start checks pass on synthetic files. 10 failed before, covering overwritten partial downloads, two copies installing at once and a taken engine port.",
+        "limitations": "Loopback server and a stand-in engine. No real weights, hosts or GPU start.",
         "evidence": "docs/verification/local-model-setup.md"
       }
     ]
