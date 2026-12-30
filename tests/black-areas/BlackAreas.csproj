@@ -8,8 +8,12 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/BlackAreas.cs" />
+<<<<<<< ours
     <Compile Include="../../src/VisibleCapture.cs" />
     <Compile Include="../../src/HiddenCover.cs" />
+=======
+    <Compile Include="../../src/VisibleCapture.cs;../../src/HiddenCover.cs" />
+>>>>>>> theirs
   </ItemGroup>
   <!-- Compiles the real Operator.Capture against the scripted desktop in StandIn.cs. -->
   <Target Name="ExtractCapture" BeforeTargets="CoreCompile">
