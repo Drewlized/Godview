@@ -172,6 +172,7 @@ public partial class Popup : Window
             tray.ContextMenuStrip.Items.Add("Talk",null,(_,_)=>Reveal(true));
             tray.ContextMenuStrip.Items.Add("Stop",null,(_,_)=>TaskAction("--stop"));
             tray.ContextMenuStrip.Items.Add("Stop and hide",null,(_,_)=>TaskAction("--hide"));
+            tray.ContextMenuStrip.Items.Add("My jobs",null,(_,_)=>OpenJobs());
             tray.ContextMenuStrip.Items.Add("Settings",null,(_,_)=>TaskAction("--settings"));
             tray.ContextMenuStrip.Items.Add("Quit",null,(_,_)=>Close());
         }
@@ -379,7 +380,7 @@ public partial class Popup : Window
     {
         pendingChoice=null;
         SettleEarly(null);
-        ForgetWindowsTurn();
+        ForgetWindowsTurn();ForgetJobs();
         lastSpoken=null;
         EndLive();
         EndTurn();
@@ -582,6 +583,12 @@ public partial class Popup : Window
             string q=AssistantAddress.Body(text!.Trim());
             if(q.Length==0)return;
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
+            // First, so an answer to a job's question or the words said while it watches never become a memory.
+            if(!check && !fieldMode && !conversationOnly && request!=1 && await JobTurn(q,target,windowsAsked,token) is string jobReply){
+                predictions.Reset();TraceStep("shown job");lastMemory=null;
+                await SayJob(q,jobReply,token);return;
+            }
+            windowsAsked=windowsAsked with{Job=null};
             // Before task history, so a resumed request can never be taken as "remember that".
             if(!check && !fieldMode && !conversationOnly && request!=1 && MemoryTurn(ref q,spoken || fromMic,ref windowsAsked) is string memoryReply){
                 predictions.Reset();TraceStep("memory");

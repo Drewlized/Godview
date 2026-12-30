@@ -20,7 +20,7 @@ public partial class Popup
     // that turn says, so a later "yes" to something else can never approve it.
     // Click: the reply came while another app played sound, so it can't approve by itself.
     // Card shows (true) or closes (false) a question that only its own button can answer.
-    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null,FileList? Files=null,EverydayAsk? Each=null,bool CloseWhat=false,bool Click=false,DirectAsk? Direct=null,Action<bool>? Card=null);
+    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null,FileList? Files=null,EverydayAsk? Each=null,bool CloseWhat=false,bool Click=false,DirectAsk? Direct=null,Action<bool>? Card=null,JobOpen? Job=null);
     static readonly WindowsOpen nothingOpen=new(null,0,null,false);
     WindowsOpen windowsOpen=nothingOpen;
     long windowsAskedAt,windowsOpenUntil,windowsFixUntil;
@@ -58,6 +58,7 @@ public partial class Popup
             await Review(q,what,button,token,true);
             open=open with{Click=false};
         }
+        if(jobTurn && await JobAnswer(q,open.Job,token) is string job)return job;
         if(open.Ask is {} pending){
             // "Okay" or "sure" may only mean that the question was heard. Ask it again.
             if(WindowsControl.Unclear(cmd)){Ask(open,45);return pending.Warning;}
