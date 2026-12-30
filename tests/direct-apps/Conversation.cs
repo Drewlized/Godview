@@ -18,9 +18,10 @@ sealed class ExcelApp:ISheets
 }
 static class Desktop
 {
-    internal static string App="explorer";
+    internal static string App="explorer",Title="";internal static string Name(nint h)=>Title;
     internal static bool Browser(nint h)=>App=="chrome";internal static string AppOf(nint h)=>App;internal static bool FolderWindow(nint h)=>App=="explorer";internal static nint Target(nint h)=>h;
 }
+static class LibreOffice{internal static bool Writer(string t)=>t.EndsWith("LibreOffice Writer");internal static bool Impress(string t)=>t.EndsWith("LibreOffice Impress");}
 static class Actions{internal static string CommandText(string q)=>q.TrimEnd('.','?');}
 static class Intent{internal static bool IsDiscussion(string q)=>q.StartsWith("how do I",StringComparison.OrdinalIgnoreCase);}
 sealed class Switch{internal bool? IsChecked=true;}
@@ -176,6 +177,11 @@ static class Conversation
             Letter(false);p.Refuse=true;await p.Say("Replace every cat with dog.");check(p.Buttons.Count==1 && doc.Text==first,"automatic actions off: the button comes first");
             Letter();word.Absent="Word isn’t installed on this PC.";await p.Say("Replace every cat with dog.");check(p.Said==word.Absent,"says when Word isn't there: "+p.Said);
             Desktop.App="winword";check(Popup.Text("add a paragraph at the end saying we start in ten minutes") && !Popup.Text("save the document in ten minutes"),"also in Word");
+            // LibreOffice has one program for all, so its title tells what is open.
+            foreach(var (title,mine) in new[]{("Letter.odt — LibreOffice Writer",true),("Prices.ods — LibreOffice Calc",false),("LibreOffice",false)}){
+                Letter();Desktop.App="soffice.bin";Desktop.Title=title;await p.Say("Replace every cat with dog.");check(doc.Text.Contains("The dog sat.")==mine,"in "+title+": "+p.Said);
+            }
+            Desktop.Title="";
             // "Bold and bigger" in one sentence, and back again.
             Letter();await p.Say("Make the heading Budget bold and bigger.");check(doc.Body[0] is {Bold:true,Size:14},"bold and bigger: "+p.Said);await p.Say("Undo that.");check(doc.Body[0] is {Bold:false,Size:11},"and back: "+p.Said);
             // "With these three points", and then the points.
