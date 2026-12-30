@@ -905,6 +905,44 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(starts==2 && ReferenceEquals(retrying,StartRecognizer(ref loading,Load)),
                     "Repaired speech starts without restarting and keeps one resident recognizer");
             }
+            foreach(var passing in new[]{"click the mute button","mute the second tab","the mute key is broken","the video says mute","mute this conversation",
+                "Mute button.","Unmute?","The mute.","And mute.","Stay mute.","Quote unmute.","say mute","I said unmute","Do not unmute","Undo mute","mute my microphone",
+                "mute and then unmute","mute the speakers if I ask","Turn on the sound?","Don't turn off the audio","Turn off the sound and open mail",
+                "Turn off the sound in Chrome","turn off the computer","mute that","mute this","mute the video","unmute the song"}){
+                Actions.Plan(passing,0,out var proposed);
+                Assert(proposed==null && SoundRequest.Resolve(passing)==null && !Intent.SupportsAudio(passing,"mute") && !Intent.SupportsAudio(passing,"unmute"),
+                    "No system audio change for "+passing);
+            }
+            foreach(var (words,wanted) in new[]{("mute","mute"),("Unmute.","unmute"),("Can you mute?","mute"),("mute everything","mute"),("unmute everything","unmute"),
+                ("mute the speakers","mute"),("Could you unmute my computer?","unmute"),("mute it","mute"),("silence the audio","mute"),("mute all sound on my computer","mute"),
+                ("Turn the sound off","mute"),("Please turn the sound back on.","unmute"),("turn on the audio","unmute"),("turn off my sound","mute"),
+                ("turn the audio off for a minute","mute"),("um, mute the sound please","mute")})
+                Assert(Intent.SupportsAudio(words,wanted) && !Intent.SupportsAudio(words,wanted=="mute"?"unmute":"mute") &&
+                    (SoundRequest.Resolve(words)==wanted || words.StartsWith("um")),"System "+wanted+" from "+words);
+            Assert(new[]{"mute that","Can you mute this?","unmute the song","mute the video for a minute"}.All(q=>Intent.UnclearMute(q)!=null) &&
+                new[]{"mute","mute everything","mute it","don't mute that","why mute that","mute the second tab","unmute that?"}.All(q=>Intent.UnclearMute(q)==null),
+                "One player or the whole PC is asked, never guessed");
+            Assert(SelectionConflict("volume 15","set volume to fifty percent")!=null && SelectionConflict("set the volume to fifteen","volume up")!=null &&
+                SelectionConflict("volume 35","set volume to thirty five percent")==null && SelectionConflict("volume 35","stop")==null &&
+                SelectionConflict("said volume to fifty","set volume to fifty")==null,"Volume readings agree on quantity or are repeated");
+            foreach(bool wantedMute in new[]{true,false}){
+                bool mutedNow=!wantedMute,refused=false;
+                int writes=0;
+                Actions.Volume.ApplyMute(wantedMute,v=>{writes++;mutedNow=v;},()=>mutedNow);
+                Assert(mutedNow==wantedMute && writes==1,"Mute state read back after one write: "+wantedMute);
+                try{Actions.Volume.ApplyMute(wantedMute,_=>writes++,()=>!wantedMute);}catch(InvalidOperationException){refused=true;}
+                Assert(refused && writes==2,"Unconfirmed mute state is reported and never retried: "+wantedMute);
+            }
+            float speaker=0;
+            int levelWrites=0;
+            Actions.Volume.ApplyLevel(1.04f,v=>{speaker=v;levelWrites++;},()=>speaker);
+            Assert(speaker==1 && levelWrites==1,"Speaker level clamps and is read back once");
+            foreach(float observed in new[]{.2f,float.NaN,-1f}){
+                bool refused=false;
+                int before=levelWrites;
+                try{Actions.Volume.ApplyLevel(.4f,_=>levelWrites++,()=>observed);}catch(InvalidOperationException){refused=true;}
+                Assert(refused && levelWrites==before+1,"Unconfirmed level is reported and never retried: "+observed);
+            }
             var free=new Remote(Remote.Router,Remote.Auto,true,false,"placeholder");
             Assert(free.Valid && !new Remote(Remote.Router,"paid",true,false,"placeholder").Valid && Remote.Bundled().All(x=>new Remote(Remote.Router,x.Id,x.Vision,false,"x").Valid),"Only free OpenRouter routes");
             Assert(System.Text.Encoding.UTF8.GetString(free.Payload(new(),false)).Contains("max_price"),"Zero-price provider filter");

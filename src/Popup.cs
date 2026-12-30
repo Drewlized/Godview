@@ -902,10 +902,11 @@ public partial class Popup : Window
             else if(!check && Navigate.IsChecked==true && Desktop.SliderGoal(cmd) is {} slider){
                 State(2,"Acting");answer=await Uncovered(target,token,()=>Desktop.SetSlider(target,slider.label,slider.percent,token));
             }
+            else if(direct && Intent.UnclearMute(q) is string whichMute)answer=whichMute;
             else if(!check && Navigate.IsChecked==true && SoundRequest.Resolve(q) is string soundGoal){
                 var adjustment=Actions.Plan(soundGoal,target,out var execute);
-                if(execute!=null){token.ThrowIfCancellationRequested();execute();answer=Actions.Volume.Read().Text;read=false;}
-                else answer="I couldn’t safely apply that volume level.";
+                if(execute!=null){await TaskCheckpoint(token);execute();answer=Actions.Volume.Read().Text;read=false;}
+                else answer=adjustment is {Confirm:null}?adjustment.Text:"I couldn’t safely apply that volume level.";
             }
             else if(!check && Navigate.IsChecked==true && cmd is ("copy this" or "copy that" or "copy it" or "copy the selection" or "copy what i selected")){
                 answer=await ReadVisible("copy selected text",target,token);read=false;

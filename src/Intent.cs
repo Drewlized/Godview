@@ -26,6 +26,31 @@ internal sealed record Intent(string Kind,string Value="")
         q=Regex.Replace(q,@"^(?:(?:hello|hey|hi|orbit|um|uh|like|so|okay|ok|well|yo|now) )+","");
         return Regex.IsMatch(q,@"^(?:(?:(?:can|could|do|did|would|will) you |you )?(?:(?:actually|even|still|really|clearly) )?(?:hear|understand|catch|get) (?:me|my voice|what i (?:said|m saying|am saying))|(?:are you |you )(?:listening|hearing me|getting this|picking (?:me|my voice) up|there)|(?:am i |i m )coming (?:through|in)|(?:is )?(?:my |the )?(?:mic|microphone|audio|voice) (?:on|working|coming through|clear|being picked up)|(?:mic|microphone|sound|audio) (?:test|check)|testing(?: one two(?: three)?)?)(?: (?:now|at all|this time|okay|ok|alright|all right|fine|well|better|clearly|loud and clear|properly|still|or not|orbit|right now|today|yet))*$");
     }
+    // Muting silences the whole PC, so the entire request must ask for that.
+    // Mentioning a button, a tab or the word itself is not a request.
+    internal static string? MuteRequest(string text)
+    {
+        if(text.Length is 0 or >512 || text.IndexOfAny(['\r','\n','\0','"','“','”'])>=0 ||
+           !Regex.IsMatch(text,@"(?i)\b(?:unmute|mute|silence|turn)\b"))return null;
+        // "Unmute?" asks about the state. "Can you mute the sound?" is a request.
+        if(text.Contains('?') && !Regex.IsMatch(text,@"(?i)\b(?:(?:can|could|would|will) (?:you|we)|please|mind)\b"))return null;
+        string q=Regex.Replace(Actions.CommandText(text).ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
+        q=Regex.Replace(q,@"^(?:(?:um+|uh+|oh) )+| (?:again|for now|for a (?:second|sec|moment|minute|bit|while))$","");
+        const string sound=@"(?:(?:the|my|all|all the|all my) )?(?:(?:system|computer|pc|windows|laptop) )?(?:audio|sounds?)";
+        var m=Regex.Match(q,@"\A(?:(?<verb>mute|unmute|silence)(?: (?:"+sound+@"|(?:(?:the|my) )?(?:(?:system|computer|pc|windows|laptop) )?(?:volume|speakers?)|(?:(?:the|my|this) )?(?:computer|pc|laptop|system)|(?:(?:the|my) )?(?:music|headphones?)|it|everything))?|turn (?:"+sound+@" (?<way>off|on|back on)|(?<way>off|on|back on) "+sound+@"))\z");
+        if(!m.Success || q=="silence")return null;
+        return m.Groups["verb"].Value=="unmute" || m.Groups["way"].Value is "on" or "back on"?"unmute":"mute";
+    }
+    // "Mute that" and "mute the video" can mean one player. Ask before silencing the PC.
+    internal static string? UnclearMute(string text)
+    {
+        if(MicCheck(text) || IsDiscussion(text) || text.Contains('?') && !Regex.IsMatch(text,@"(?i)\b(?:can|could|would|will) (?:you|we)\b"))return null;
+        string q=Regex.Replace(Actions.CommandText(text).ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
+        var m=Regex.Match(q,@"\A(mute|unmute|silence) (?:(?:this|that)(?: one)?|(?:(?:the|this|that|my) )?(?:video|movie|clip|song|track|player|stream))(?: again| for now| for a (?:second|sec|moment|minute|bit|while))?\z");
+        if(!m.Success)return null;
+        string verb=m.Groups[1].Value=="unmute"?"unmute":"mute";
+        return $"Do you mean the whole PC? Say “{verb} the computer” for all sound. For just this player, use its own {verb} button.";
+    }
     internal static bool SupportsAudio(string text,string operation)
     {
         if(operation is "time" or "date")return true;
@@ -40,11 +65,11 @@ internal sealed record Intent(string Kind,string Value="")
         bool audio=Has("volume|audio|sound|music|song|speakers?|headphones?|video|movie|playback");
         bool up=Has("louder|louden|too quiet|too soft") || audio && Has("up|raise|increase|boost|higher|more") || Has("turn (?:it|this|that) up|crank it up");
         bool down=Has("quieter|softer|too loud") || audio && Has("down|lower|decrease|reduce|less|quieten") || Has("turn (?:it|this|that) down|keep it down");
-        bool mute=Has("mute|silence (?:it|the audio)|turn (?:the )?(?:sound|audio) off");
-        bool unmute=Has("unmute|turn (?:the )?(?:sound|audio) (?:back )?on");
+        bool mute=Has("mute|silence|turn (?:(?:the|my|all) )*(?:sound|audio) off|turn off (?:(?:the|my|all) )*(?:sound|audio)");
+        bool unmute=Has("unmute|turn (?:(?:the|my|all) )*(?:sound|audio) (?:back )?on|turn (?:back )?on (?:(?:the|my|all) )*(?:sound|audio)");
         // One model-selected adjustment must explain the whole request.
         if((up?1:0)+(down?1:0)+(mute?1:0)+(unmute?1:0)!=1)return null;
-        return up?"volume up":down?"volume down":mute?"mute":"unmute";
+        return up?"volume up":down?"volume down":MuteRequest(text);
     }
     static readonly string[] Adjustments=["volume up","volume down","mute","unmute","time","date"];
     static readonly string[] Keys=["scroll up","scroll down","page up","page down","next tab","previous tab","new tab","find","zoom in","zoom out","back","forward"];

@@ -42,6 +42,13 @@ public static partial class Desktop{
     }
 }
 internal static class SoundRequest{
+    // "Fifteen" and "fifty" sound alike. When both recognizers heard an exact
+    // level or a direction, they must agree. One missing reading is no conflict.
+    internal static bool Disagree(string streaming,string decoded){
+        static string? Meaning(string words)=>
+            Actions.Volume.DirectLevel(Actions.CommandText(words).ToLowerInvariant()) is int n?"set volume to "+n+"%":Resolve(words);
+        return Meaning(streaming) is {} first && Meaning(decoded) is {} last && first!=last;
+    }
     internal static string? Resolve(string text){
         string cmd=Actions.CommandText(text).ToLowerInvariant();
         if(Intent.MicCheck(text)||Intent.IsDiscussion(text)||Regex.IsMatch(cmd,@"\b(?:never|not|no|don.t|without|why|what|how|if|but|then|instead|mic|microphone|brightness|speed|zoom|youtube|browser|video|tab|spotify|slider|game|screen|search|type|write|copy|play|music|song|read|pause|settings|open)\b"))return null;
