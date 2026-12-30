@@ -1,0 +1,6 @@
+# Short words, each spoken 20 times in other voices, speeds and levels. "word:" means that the word reached
+# the place where GODVIEW acts on it. Nothing was running, so "stop" and "pause" have no other visible result.
+32001	everyday	Stop.	word:stop
+32002	everyday	Pause.	word:pause
+32003	everyday	Back.	page:back
+32004	everyday	Go back.	page:back

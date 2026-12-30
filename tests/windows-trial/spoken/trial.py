@@ -257,7 +257,7 @@ def satisfied(want,got,start,uri_ok):
         for x in("app:","front:"):
             if x+rest.lower() in got:return x+rest.lower()
         return None
-    if kind in("scroll","page","volume"):return want if want in got else None
+    if kind in("scroll","page","volume","word"):return want if want in got else None
     if kind=="window":return want.lower() if want.lower() in got else None
     if kind=="path":return next((g for g in got if g in("app:settings","front:settings")),None) if uri_ok else None
     if kind=="site":return next((g for g in got if g.startswith(("url:","title:")) and rest.lower() in g.lower()),None)
@@ -266,7 +266,7 @@ def satisfied(want,got,start,uri_ok):
     if kind=="type":return next((g for g in got if g.startswith("type:") and squash(g[5:])==squash(rest)),None)
 def related(g,want,start):
     """Side effects that belong to a wanted effect and are not an extra action."""
-    if g.startswith("front:"):return True
+    if g.startswith(("front:","word:")):return True
     kinds={w.partition(":")[0] for w in want}
     if "volume" in kinds and g.startswith("volume:"):return True
     if kinds&{"site","search"} and (g.startswith(("url:","title:","tab:new")) or g in("app:google chrome","app:microsoft edge")):return True
@@ -298,6 +298,12 @@ def play(case,app,b):
     time.sleep(.25);a=facts(br,note);url0=None;mark=app.count();spoken=[]
     r["scene"]=scene
     def state():return hook(f"/state?since={mark}")
+    def words():
+        out={}
+        for e in state()["events"]:
+            if e[2]=="cancel":out.setdefault("word:stop",e[1])
+            if e[2]=="run":out.setdefault("word:"+plain(e[3].split(" ",1)[-1]),e[1])
+        return out
     fast=case["group"] in("split-repair","repair","pause")
     for n,text in enumerate(case["say"]):
         if n:
@@ -316,6 +322,7 @@ def play(case,app,b):
     ended=[e[1] for e in v["events"] if e[2]=="speech-end"][-1];met={};last=None;hard=ended+(75000 if MODEL else 22000);settle=None
     while True:
         z=facts(br,note);got=effects(a,z,br,start,url0);now=tick()
+        if "word" in kinds:got.update(words())
         for w in want:
             if w not in met:
                 ok=True
@@ -380,7 +387,7 @@ def prepare():
     (folder/"preferences.json").write_text(json.dumps(dict(Read=False,FollowUp=True,Top=True,Auto=True,Version=9,Model="2B",Profile="Gaming",Web=False)))
     for h,w in windows().items():win32gui.ShowWindow(h,win32con.SW_MINIMIZE)
 prepare();keep=set(windows());cases=[c for i,c in enumerate(json.load(open(CASES))) if i%PARTS==PART];random.Random(5).shuffle(cases)
-cases.sort(key=lambda c:c["list"]!="seen-failing")
+cases.sort(key=lambda c:c["list"] not in("seen-failing","short-words"))
 app=App();b=Browser();began=time.time();tally=collections.Counter();results=open(OUT/"results.jsonl","w",encoding="utf-8")
 if MODEL:
     end=time.time()+240

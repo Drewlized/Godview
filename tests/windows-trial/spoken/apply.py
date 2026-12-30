@@ -16,6 +16,7 @@ once("Streaming.cs","mic=new WaveInEvent{","mic=new TrialMic{")
 enter("Live.cs","void OnWords(string words,bool final,float[] samples,CancellationToken token)",'TrialHook.Add(final?"live-final":"live",words);')
 enter("Live.cs","void Caption(string text)",'TrialHook.Add("caption",text);')
 enter("Popup.cs","void Thread(string question,string answer)",'TrialHook.Add("card",question+" => "+answer);')
+enter("Popup.cs","void Cancel(object? s,RoutedEventArgs e)",'TrialHook.Add("cancel","");')
 enter("Popup.cs","async void Run(string? text,",'TrialHook.Add("run",(fromMic?"mic ":"typed ")+text);')
 once("Voice.cs","internal async Task<string> Decode(float[] data, CancellationToken ct)",'''internal async Task<string> Decode(float[] data, CancellationToken ct){
         try{var text=await DecodeCore(data,ct);TrialHook.Add("careful",text);return text;}catch(Exception e){TrialHook.Add("careful-failed",e.GetType().Name);throw;}
