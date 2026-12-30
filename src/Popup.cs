@@ -1192,6 +1192,7 @@ public partial class Popup : Window
             if(Desktop.AtPointer(goal))anchor?.CheckClick(h);
             await TaskCheckpoint(token);
             Proposal plan;
+            var indexed=i==0?Desktop.AskScene(h,purpose):null;
             using(var view=await ClearView.Begin(this,h,token))
                 try{plan=await Operator.Next(brain,purpose,h,steps,token,evidence,()=>{view.Dispose();Thinking(true);});}
                 // A slow app can fail after the person takes over. The takeover
@@ -1202,6 +1203,7 @@ public partial class Popup : Window
             idle.RequireUnchanged();
             token.ThrowIfCancellationRequested();
             var (act,value,x,y)=plan;
+            Desktop.CompareScene(indexed,h,plan);
             if(act=="click")Flow(traceId,"click proposed");
             if(act=="done" && (evidence==null || verifiedDraftFields>0))HistoryComplete(traceId);
             if(evidence!=null && act=="done")

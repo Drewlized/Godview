@@ -341,7 +341,10 @@ public partial class Popup
                             var stamp=StampDelivery();
                             if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt())DeliverWords(stamp,words,final,samples,token);});
                         },v=>{
-                            if(v>=LivePictures.Audible)Interlocked.Exchange(ref soundAt,Now);
+                            if(v>=LivePictures.Audible){
+                                Interlocked.Exchange(ref soundAt,Now);
+                                if(!standby && CurrentAttempt())Desktop.SceneHeard(()=>!standby,token);
+                            }
                             if(CurrentAttempt() && mode!=3)Orb.Input=SmallOrb.Input=v;
                         },token,samples=>{
                             var stamp=StampDelivery();
