@@ -14,5 +14,6 @@
     <Compile Include="../../src/ReplyHome.cs" />
     <Compile Include="../../src/ReplyTrip.cs" />
     <Compile Include="../../src/ReplyChoice.cs" />
+    <Compile Include="../../src/ReplyChange.cs" />
   </ItemGroup>
 </Project>

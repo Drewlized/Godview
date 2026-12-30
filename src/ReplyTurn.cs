@@ -102,6 +102,7 @@ public partial class Popup{
             if(!floating.Show(words,scene,sample))return false;
             if(scene.Ring!=null && replyPoint is {} point && ringWatch!=point)_=WatchRing(point);
             floatingWords?.Hide();
+            if(!sample)lastFloat=(words,Now,scene.Work);
             return true;
         }catch(Exception e) when(e is InvalidOperationException or Win32Exception or ExternalException or ArgumentException){
             Trace.WriteLine("Floating reply unavailable: "+e.GetType().Name);
@@ -154,9 +155,9 @@ public partial class Popup{
     // Stop, an interruption or a new turn: the writing ends at once and is wiped away.
     void CutReply(){floating?.Stop();ringWatch=null;}
     // Stop also takes back an open question about the reply.
-    void DropReplyAsk(){replyHome.Forget();}
+    void DropReplyAsk(){replyHome.Forget();askedColor=0;lastFloat=null;}
     void EndReply(){var old=floating;floating=null;ringWatch=null;old?.Dispose();}
-    void NewReplyTurn(){replyHome.NewTurn();replyAbout=null;replyPoint=null;ringWatch=null;floating?.Clear();}
+    void NewReplyTurn(){replyActed=false;replyHome.NewTurn();replyAbout=null;replyPoint=null;ringWatch=null;floating?.Clear();}
     void PointReply(string q,Desktop.Pointing? point){
         if(!VisualMemory.AskAboutPoint(q) || point==null || Now-point.At>10000)return;
         replyPoint=point;

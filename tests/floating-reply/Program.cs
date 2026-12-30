@@ -159,6 +159,27 @@ foreach(var (rest,question) in new[]{("show me what this is","What is on display
     Check(chosen.Location==new Point(18,18),"a chosen place comes first");
     Check(ReplyPlace.Choose(one,new(330,80),1,null,[],[new(new(0,0,500,300),true)],null,ReplyPlace.At(one,1,0,0)) is {} other && !other.IntersectsWith(new(0,0,500,300)),"but never over a private window");
 }
+// Changing it by voice or typing
+{
+    void Says(string q,ReplyChange.Kind? kind,string value="",bool showing=true,bool acted=false){var c=ReplyChange.Read(q,showing,acted);Check(kind==null?c==null:c!=null && c.Kind==kind && c.Value==value,$"“{q}” is {c}");}
+    foreach(string q in new[]{"make it bigger","Can you make the text bigger?","make that a little bit larger","bigger","make the font bigger please","increase the font size","even bigger","expand it","make it a lot bigger"})Says(q,ReplyChange.Kind.Bigger);
+    foreach(string q in new[]{"make it smaller","smaller","make your text smaller","shrink it"})Says(q,ReplyChange.Kind.Smaller);
+    Says("make it normal size",ReplyChange.Kind.NormalSize);
+    Says("change the style",ReplyChange.Kind.Style);Says("use another style",ReplyChange.Kind.Style);Says("use ink",ReplyChange.Kind.Style,"Ink",false);Says("switch to the trail style",ReplyChange.Kind.Style,"Trail",false);Says("change the style to ink",ReplyChange.Kind.Style,"Ink",false);
+    Says("make it red",ReplyChange.Kind.Color,"red");Says("change the color of the text to blue",ReplyChange.Kind.Color,"blue");Says("change color of the fonts",null);Says("change the color of the fonts",ReplyChange.Kind.AskColor);
+    Says("change the color",ReplyChange.Kind.AskColor);Says("turn it grey",ReplyChange.Kind.Color,"gray");Says("make your text green",ReplyChange.Kind.Color,"green",false);Says("normal color",ReplyChange.Kind.NormalColor);
+    Says("move it there",ReplyChange.Kind.Move,"there");Says("put it over here",ReplyChange.Kind.Move,"there");Says("move it to the top left",ReplyChange.Kind.Move,"top left");Says("put it in the bottom right corner",ReplyChange.Kind.Move,"bottom right");
+    Says("move the answer to the other screen",ReplyChange.Kind.Move,"display:other display");Says("move it to monitor 2",ReplyChange.Kind.Move,"display:display 2");Says("put it in the middle",ReplyChange.Kind.Move,"middle");Says("move it to the left screen",ReplyChange.Kind.Move,"display:left display");
+    Says("make the text faster",ReplyChange.Kind.Faster);Says("write slower",ReplyChange.Kind.Slower,"",false);
+    Says("take it away",ReplyChange.Kind.Clear);Says("hide the text",ReplyChange.Kind.Clear);
+    foreach(string q in new[]{"make it bigger","make the text bigger","make it red","move it to the other screen","move it there","change the style","change the color","hide it","bigger"})Says(q,null,"",false);
+    foreach(string q in new[]{"make it bigger","move it to the other screen","hide it","make it red"})Says(q,null,"",true,true);
+    Says("make the text bigger",ReplyChange.Kind.Bigger,"",true,true);
+    foreach(string q in new[]{"move this window to the left","move the window to monitor 2","open ink","what is ink","delete it","close it","make it a pdf","make the window bigger","don't make it bigger","how do I make it bigger","move it to the trash","put it in my calendar","send it to Anna","make the volume louder",
+        "make the pointer faster","faster","slower","make it slower","write hello","write in the box","change the wallpaper","show it to me","turn it up","turn it off","left","top","take a screenshot"})Says(q,null);
+    Check(ReplyChange.Color("red please")=="red" && ReplyChange.Color("make it grey")=="gray" && ReplyChange.Color("Notepad")==null,"the answer to which color");
+    Check(ReplyChange.Corners("top left")==(0,0) && ReplyChange.Corners("bottom right")==(1,1) && ReplyChange.Corners("middle")==(.5,.5) && ReplyChange.Corners("top")==(.5,0) && ReplyChange.Corners("right")==(1,.5),"corners");
+}
 // The saved choice
 {
     Check(ReplyChoice.Checked(null)==new ReplyChoice() && ReplyChoice.Checked(new("Card",double.NaN,5,"plaid"))==new ReplyChoice() && ReplyChoice.Checked(new("ink",9,1.3,"red"))==new ReplyChoice("Ink",2,1.3,"red"),"broken values fall back");

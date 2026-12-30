@@ -22,6 +22,7 @@ internal static class ActivitySummary{
         "site timeout FocusLost"=>"Lost browser focus before confirming placement",
         "launch placement verified"=>"Verified window placement",
         "screen watch"=>"Changed or listed screen watches",
+        "floating answer changed"=>"Changed how or where the answer is shown",
         "task history"=>"Answered from saved task history",
         "task history unavailable"=>"Couldn’t save this task to history",
         "request"=>"Request started",
