@@ -16,7 +16,8 @@ jobs:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
       - shell: pwsh
-        run: pip install --only-binary=:all: uiautomation pywin32 pillow comtypes psutil 2>&1 | Select-Object -Last 2
+        run: |
+          pip install uiautomation pywin32 pillow comtypes psutil
       - shell: pwsh
         run: python tests/windows-trial/probe.py
       - uses: actions/upload-artifact@v4
