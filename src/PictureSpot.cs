@@ -36,6 +36,21 @@ internal static class PictureSpot
     internal static string Nearby(IReadOnlyList<(string Text,RectangleF Box)> words,PointF spot)=>
         string.Join(" ",words.Where(w=>RectangleF.Inflate(w.Box,70,34).Contains(spot)).Select(w=>w.Text.Trim()));
 
+    // Every run of up to five words on each line near the spot, and all of them together. "Merge" is
+    // risky, and stays so when the text read is "Files Merge".
+    internal static IReadOnlyList<string> Phrases(IReadOnlyList<(string Text,RectangleF Box)> words,PointF spot){
+        var near=words.Where(w=>w.Text.Trim().Length>0 && RectangleF.Inflate(w.Box,70,34).Contains(spot)).ToList();
+        // The rest of a line can finish what a near word starts, such as "Bid" and "now".
+        var lines=words.Where(w=>w.Text.Trim().Length>0 && near.Any(n=>w.Box.Top<n.Box.Bottom && w.Box.Bottom>n.Box.Top)).OrderBy(w=>w.Box.Left).ToList();
+        var found=new HashSet<string>{Label(words,spot),Nearby(words,spot)};
+        foreach(var first in lines){
+            var line=lines.Where(w=>w.Box.Left>=first.Box.Left && w.Box.Top<first.Box.Bottom && w.Box.Bottom>first.Box.Top).Take(5).ToArray();
+            for(int n=1;n<=line.Length;n++)
+                if(line.Take(n).Any(near.Contains))found.Add(string.Join(" ",line.Take(n).Select(w=>w.Text.Trim())));
+        }
+        found.Remove("");
+        return found.ToArray();
+    }
     // Windows turns this back into a pixel by rounding down.
     internal static int Absolute(int pixel,int origin,int size)=>(int)(((long)(pixel-origin)*65536+size-1)/size);
 }
