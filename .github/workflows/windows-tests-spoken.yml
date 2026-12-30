@@ -29,19 +29,30 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      # The same cases always give the same sound, so a second round reuses it.
+      - id: c
+        run: |
+          python3 tests/windows-trial/spoken/cases.py . /tmp/cases.json "$LISTS"
+          echo "key=$(cat /tmp/cases.json tests/windows-trial/spoken/voices.py | sha256sum | cut -c1-20)" >> "$GITHUB_OUTPUT"
+        env:
+          LISTS: ${{ fromJSON(needs.plan.outputs.plan).lists }}
+      - id: sound
+        uses: actions/cache@v4
+        with:
+          path: /tmp/sound
+          key: sound-${{ steps.c.outputs.key }}-${{ matrix.part }}
       - uses: actions/cache@v4
+        if: steps.sound.outputs.cache-hit != 'true'
         with:
           path: ~/tts
           key: made-up-voices-1
-      - run: |
+      - if: steps.sound.outputs.cache-hit != 'true'
+        run: |
           pip install -q "sherpa-onnx==1.13.8" soxr numpy
           mkdir -p ~/tts; cd ~/tts
           for f in vits-piper-en_US-libritts_r-medium kokoro-int8-multi-lang-v1_0; do [ -d $f ] || curl -sSL --fail https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$f.tar.bz2 | tar xj; done
           cd "$GITHUB_WORKSPACE/tests/windows-trial/spoken"
-          python3 cases.py "$GITHUB_WORKSPACE" /tmp/cases.json "$LISTS"
           python3 voices.py /tmp/cases.json ~/tts /tmp/sound ${{ matrix.part }}/3 2>/dev/null
-        env:
-          LISTS: ${{ fromJSON(needs.plan.outputs.plan).lists }}
       - uses: actions/upload-artifact@v4
         with:
           name: sound-${{ matrix.part }}
@@ -151,7 +162,7 @@ jobs:
           function Get-Sums { Get-ChildItem "$home2/Models" -Recurse -File | Sort-Object FullName | ForEach-Object { "$((Get-FileHash $_).Hash) $($_.FullName.Substring($home2.Length))" } }
           if (Test-Path $list) {
             # From the cache: every file must be the one the app's own installer had checked.
-            if (Compare-Object (Get-Content $list) @(Get-Sums)) { 'The cached files changed, so they are fetched again'; Remove-Item "$home2/Models",$list -Recurse -Force } else { 'Speech files and model from the cache, checksums right'; exit 0 }
+            if (Compare-Object (Get-Content $list) @(Get-Sums)) { 'The cached files changed, so they are fetched again'; Remove-Item "$home2/Models",$list -Recurse -Force } else { 'Speech files and model from the cache, checksums right' }
           }
           $env:GODVIEW_TRIAL_INSTALL = '1'
           $p = Start-Process program/DrewOrbit.exe -PassThru -Wait -NoNewWindow
