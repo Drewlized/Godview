@@ -6,7 +6,8 @@
 # its own, GodviewTest-..., in Documents, and removes that folder afterwards. Three of its own small test files and
 # one test folder stay in the Recycle Bin. No microphone, model, page or saved setting is used.
 # What it changes in the test build: the requests come as text, the window in front is always the test folder's,
-# undo is switched on for this mode, and nothing can start another program.
+# undo is switched on for this mode, and nothing can start another program. There is no recording, so both readings of a
+# sentence are the same text, and the trial itself says whether another app is playing sound.
 param([switch]$OnThisScreen)
 $ErrorActionPreference='Stop'
 if(!$OnThisScreen){throw 'This opens File Explorer on this screen. Add -OnThisScreen to run it.'}
@@ -25,6 +26,8 @@ function Set-Once($file,$old,$new){
 }
 Set-Once 'Popup.cs' 'await TypedPaint();' 'await ExplorerFlow();'
 Set-Once 'Popup.cs' '!check && !fieldMode && !conversationOnly && request!=1 && await UndoTurn' '!conversationOnly && request!=1 && await UndoTurn'
+Set-Once 'Live.cs' 'string streaming=words,decoded="";' 'string streaming=words,decoded=words;'
+Set-Once 'VoiceTrust.cs' 'static bool SoundWithin(float[] audio)=>' 'static bool SoundWithin(float[] audio)=>ExplorerProbe.Sound;static bool RealSoundWithin(float[] audio)=>'
 Set-Once 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'public static IntPtr Target(IntPtr previous)=>ExplorerProbe.Window; static IntPtr RealTarget(IntPtr previous)'
 Set-Once 'Brain.cs' 'public Task Prepare()=>' 'public Task Prepare()=>Task.CompletedTask;Task RealPrepare()=>'
 foreach($file in Get-ChildItem $work -File -Filter '*.cs'){
