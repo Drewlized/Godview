@@ -44,6 +44,16 @@
       {
         "revision": "61bf56d4ed7d1febc0de47d1644bd2423afe69ed",
         "evidence": "docs/verification/speech-and-direction.md"
+      },
+      {
+        "revision": "276a3f94a57bb6f72f145bce2eee6a04de4ba91f",
+        "scope": "source inspection and regex simulation",
+        "checks": [
+          "Extract UnsupportedClock into JavaScript RegExp and compare nine ambiguous and seven ordinary labels",
+          "Inspect CardBoxes reuse, normalized title and box comparisons, final callback, label comparison and cancellation/activity guard"
+        ],
+        "result": "16 pattern cases and six source checks passed. CardDurationEvidence.Read and NeedsClarification changed in 83b1848e4e6df854edbd2a5b98c9f89fdf53a60c. Offline assertions added in 07e0352cfeaa608437f603e78d862c279e184c19. Desktop.ActivateCard now compares thumbnail geometry and titles in Recheck.",
+        "limitations": "No .NET or Windows execution. Run pwsh -NoProfile -File tests/Offline.ps1 then move a thumbnail or rename a card between observation and dispatch in disposable Chrome. Check zero dispatch on changes and one verified navigation for stable controls."
       }
     ]
   },
