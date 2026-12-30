@@ -9,7 +9,7 @@
     <Godview Condition="'$(Godview)'==''">../..</Godview>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs"/>
+    <Compile Include="$(Godview)/src/StepLog.cs"/><Compile Include="Program.cs"/>
     <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
     <Compile Include="$(IntermediateOutputPath)VoiceTrust.cs"/>
     <Compile Include="$(Godview)/src/AssistantAddress.cs"/>
