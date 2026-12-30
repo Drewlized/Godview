@@ -2,7 +2,8 @@
 #pragma warning disable CS0649,CS0169,CS0414,CS1998
 using DrewOrbit;
 namespace System.Windows.Threading{
-    public sealed class DispatcherTimer{public TimeSpan Interval;public event EventHandler? Tick;public bool On;public void Start()=>On=true;public void Stop()=>On=false;}
+    public enum DispatcherPriority{Normal}
+    public sealed class DispatcherTimer{public DispatcherTimer(DispatcherPriority p){}public TimeSpan Interval;public event EventHandler? Tick;public bool On;public void Start()=>On=true;public void Stop()=>On=false;}
 }
 namespace System.Media{static class SystemSounds{internal static class Asterisk{internal static int Played;internal static void Play()=>Played++;}}}
 namespace DrewOrbit{
@@ -18,13 +19,13 @@ namespace DrewOrbit{
     // One made-up computer.
     sealed class WatchEyes:IWatchEyes{
         internal static WatchEyes Last=null!;
-        internal List<SeenFile>? Files=[];internal WindowSight Sight=new(true,true,"Practice chat",[new(1),new(2)]);internal string Problem="";internal int Looks;internal string? New;internal bool Gone;
+        internal List<SeenFile>? Files=[];internal WindowSight Sight=new(true,true,"Practice chat",[new(1),new(2)]);internal string Problem="";internal int Looks;internal string? New;internal bool Gone;internal ManualResetEventSlim? Stuck;
         internal readonly List<string> Did=[];
         public WatchEyes()=>Last=this;
         public IReadOnlyList<SeenFile>? Downloads(ISet<string>? known){Looks++;return Files?.ToArray();}
         public string? Where(string id)=>null;
         public (WatchPlace?,WindowSight?,string) Find(WatchAsk ask,IntPtr front,CancellationToken t)=>Problem!=""?(null,null,Problem):(new(front,1,"practice"),Sight,"");
-        public WindowSight Look(WatchPlace p,WatchAsk a,CancellationToken t){Looks++;return Sight;}
+        public WindowSight Look(WatchPlace p,WatchAsk a,CancellationToken t){Looks++;Stuck?.Wait(20000);return Sight;}
         public bool Show(WatchPlace p){Did.Add("show");return !Gone;}
         public string DownloadsFolder=>"/made-up/Downloads";
         public string? Newest(DateTime since,CancellationToken t)=>New;
@@ -55,6 +56,7 @@ namespace DrewOrbit{
         async Task<DelayedAct?> ReadDelayed(string s,CancellationToken t)=>s=="open Spotify"?new(null,null):s=="open Risky"?new("Sure?",null):null;
         internal async Task<string?> Say(string q,bool sound=false,WindowsOpen? asked=null){try{return await WatchForTurn(q,5,(asked??nothingOpen) with{Click=sound},CancellationToken.None);}catch(OperationCanceledException){return null;}}
         internal async Task Pass(int seconds){for(int i=0;i<seconds;i++){Clock+=1000;At+=TimeSpan.FromSeconds(1);await WatchForTick();}}
+        internal void Tick(int ms){Clock+=ms;At+=TimeSpan.FromMilliseconds(ms);_=WatchForTick();}
         internal static DateTimeOffset At=new(2030,1,1,9,0,0,TimeSpan.Zero);
         internal int Watching=>watchFor.Count;internal bool ClockRuns=>watchForClock?.On==true;
         internal static Popup Make(){WatchClock=()=>At;Desktop.Still=60000;return new();}

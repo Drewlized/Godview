@@ -75,13 +75,15 @@ public partial class Popup{
         }
         // Starts a watch. The sign and the keyboard are looked at every time.
         async Task Watch(string words){
+            // A window that was just closed or opened may still be handing the keyboard on.
             string front=await Person("front");
+            for(int i=0,same=0;i<30 && same<5;i++){await Task.Delay(200);string next=await Person("front");same=next==front?same+1:0;front=next;}
             string reply=await Say(words);
             Check(reply.StartsWith("I’m watching for ") && watchFor.Count==1,"it watches",reply);
             Check(await Until(()=>WatchSignInSight,3000),"the sign is in sight");
             Check(await Person("has","Godview waiting requests","Text",watchFor.FirstOrDefault()?.Row.Title??"?","4000")=="yes","the sign says what is watched",watchFor.FirstOrDefault()?.Row.Title??"");
             string now=await Person("front");
-            Check(front==now,"the sign leaves the keyboard alone",front==now?"":now);
+            Check(front==now,"the sign leaves the keyboard alone",front==now?"":front+" before, "+now+" after");
             told.Clear();
         }
         // What the app says by itself, and how long after the event.
@@ -105,11 +107,16 @@ public partial class Popup{
         async Task Part(string name,Func<Task> run){
             if(only.Length>0 && !only.Contains(name.Split(' ')[0]))return;
             part=name;Log("== "+name);told.Clear();
+            long count=Now;var wall=DateTimeOffset.UtcNow;int before=failed;
             try{await run();}
             catch(Exception e){
                 Check(false,"it can be tried",e.GetType()==typeof(Exception) || e is InvalidOperationException?e.Message:e.ToString());
                 try{Log("  screen: "+await Person("titles"));Log("  told: "+string.Join(" | ",told));}catch{}
-            }finally{StopWatchFor();Cancel(this,new());DropWindowsQuestion();try{await Person("shut");}catch{}await Task.Delay(300);}
+            }finally{
+                double moved=(DateTimeOffset.UtcNow-wall).TotalMilliseconds-(Now-count);
+                if(Math.Abs(moved)>500)Log($"  the time of day moved by {moved:0} ms against the computer’s own count");
+                if(failed>before)try{Log($"  after a failure: watches {watchFor.Count}, clock {watchForClock?.IsEnabled}, looking {watchForBusy}, free {FreeForWaiting}, hands still {WatchHandsStill}, sign {WatchSignInSight}, told “{string.Join(" | ",told)}”, answer “{Answer.Text}”, screen {await Person("titles")}");}catch(Exception e){Log("  "+e.Message);}
+                StopWatchFor();Cancel(this,new());DropWindowsQuestion();try{await Person("shut");}catch{}await Task.Delay(300);}
         }
         try{
             Speak.IsChecked=false;Navigate.IsChecked=true;
@@ -180,7 +187,7 @@ public partial class Popup{
                 await Person("file",Path.Combine(videos,"practice-render.mp4"),"9000");
                 await Person("bar","100");
                 await Tells("^The render is done\\.$");
-                Check(await Front("Videos",15000),"the folder with the new video opens",await Person("front"));
+                Check(await Front("Videos",15000),"the folder with the new video opens",await Person("front")+" · "+Answer.Text);
                 await Person("close","Videos");await Person("delete",Path.Combine(videos,"practice-render.mp4"));
             });
             await Part("7 A bar that is gone before its end",async()=>{

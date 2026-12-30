@@ -75,8 +75,17 @@ public static partial class Desktop{
         if(JobApp(h)==null)return "I can’t find that window.";
         if(!JobAllowed(h))return "I don’t watch that app. It is protected, runs as administrator, or isn’t answering.";
         if(JobPrivateWindow(h,token)==true)return "That is a private browser window, or I can’t tell. I don’t watch those.";
-        if(Browser(h) && JobAddress(h) is var address && (address.Length==0 || JobRules.PrivatePage(JobRules.Address(address)) || JobRules.PrivatePage(address)))return "I don’t watch sign-in and payment pages, or a page whose address I can’t read.";
+        if(Browser(h) && WatchAddress(h,token) is var address && (address.Length==0 || JobRules.PrivatePage(JobRules.Address(address)) || JobRules.PrivatePage(address)))return "I don’t watch sign-in and payment pages, or a page whose address I can’t read.";
         return null;
+    }
+    // A browser that nobody asked anything yet gives no address at the first question. It stays unread when none comes.
+    static string WatchAddress(IntPtr h,CancellationToken token){
+        string address=JobAddress(h);
+        for(int i=0;i<5 && address.Length==0;i++){
+            if(token.WaitHandle.WaitOne(350))token.ThrowIfCancellationRequested();
+            address=JobAddress(h);
+        }
+        return address;
     }
     internal static (WatchPlace?,WindowSight?,string) WatchFind(IWatchEyes eyes,WatchAsk ask,IntPtr front,CancellationToken token){
         var tries=new List<IntPtr>();

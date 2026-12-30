@@ -19,7 +19,7 @@ public partial class Popup{
         internal Func<CancellationToken,WatchNews?> Look=_=>null;
         internal volatile WatchNews? Seen; // Kept here, so a look that took too long is not lost.
         internal WatchNews? News;  // It happened. Showing or opening waits until the person's hands are still.
-        internal long Next;
+        internal long Next,End;    // On the computer’s own count, which nobody can set back.
     }
     internal static Func<DateTimeOffset> WatchClock=()=>DateTimeOffset.UtcNow; // The tests have their own.
     const int WatchForMost=5;
@@ -83,7 +83,7 @@ public partial class Popup{
         }
         token.ThrowIfCancellationRequested();
         if(same!=null)watchFor.Remove(same);
-        run.Next=Now+WatchStillMs;watchFor.Add(run);
+        run.Next=Now+WatchStillMs;run.End=Now+(long)ask.For.TotalMilliseconds;watchFor.Add(run);
         // No sign, no watch.
         try{ShowWaiting();}catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
         if(!WatchSignInSight){
@@ -91,7 +91,7 @@ public partial class Popup{
             return "I can’t show the sign that says I’m watching, so I’m not watching.";
         }
         if(watchForClock==null){
-            watchForClock=new(){Interval=TimeSpan.FromSeconds(1)};
+            watchForClock=new(DispatcherPriority.Normal){Interval=TimeSpan.FromSeconds(1)};
             watchForClock.Tick+=async(_,_)=>await WatchForTick();
             Closed+=(_,_)=>StopWatchFor();
         }
@@ -132,22 +132,28 @@ public partial class Popup{
         return true;
     }
 
+    // By the time of day, and by the computer's own count: a clock that is set back makes no watch longer.
+    bool WatchOver(WatchRun run)=>WatchClock()>=run.Row.Due || Now>=run.End;
+    // The end doesn't wait for a look that takes long.
+    void EndOverdueWatches(){
+        foreach(var run in watchFor.Where(WatchOver).ToArray())
+            WatchForEnd(run,run.News==null?$"I stopped watching for {run.Ask.Thing} after {WatchAsk.Long(run.Ask.For)}. I didn’t see it happen.":
+                run.Ask.Then==WatchThen.Show?"You were busy, so I didn’t show it.":"You were busy, so I opened nothing.");
+    }
     async Task WatchForTick(){
+        EndOverdueWatches();
         if(watchForBusy)return;
         watchForBusy=true;
         try{
             ShowWaiting();
             foreach(var run in watchFor.ToArray()){
                 if(!watchFor.Contains(run))continue;
-                bool over=WatchClock()>=run.Row.Due;
                 if(run.News is {} due){
-                    if(over){WatchForEnd(run,run.Ask.Then==WatchThen.Show?"You were busy, so I didn’t show it.":"You were busy, so I opened nothing.");continue;}
                     if(!WatchHandsStill)continue;
                     watchFor.Remove(run);WatchForChanged();
                     await WatchForDo(run,due);
                     return; // One thing at a time.
                 }
-                if(over){WatchForEnd(run,$"I stopped watching for {run.Ask.Thing} after {WatchAsk.Long(run.Ask.For)}. I didn’t see it happen.");continue;}
                 // Not a look without the sign in sight. A running task hides it for a moment.
                 if(Now<run.Next || !WatchSignInSight)continue;
                 long from=Now;
@@ -159,7 +165,7 @@ public partial class Popup{
                 if(!news.Sure || run.Ask.Then==WatchThen.Tell){WatchForEnd(run,news.Text+(news.Sure || run.Ask.Then==WatchThen.Tell?"":run.Ask.Then==WatchThen.Show?" So I didn’t show it.":" So I opened nothing."));continue;}
                 TellWaiting(news.Text);
                 var now=WatchClock();
-                run.News=news;run.Row=WatchRow(run.Ask.Then==WatchThen.Show?"Showing it when you pause":"Opening it when you pause",now,now+WatchForPatience);
+                run.News=news;run.End=Now+(long)WatchForPatience.TotalMilliseconds;run.Row=WatchRow(run.Ask.Then==WatchThen.Show?"Showing it when you pause":"Opening it when you pause",now,now+WatchForPatience);
                 ShowWaiting();
             }
         }finally{watchForBusy=false;}
