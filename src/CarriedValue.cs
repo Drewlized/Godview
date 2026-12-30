@@ -15,6 +15,8 @@ internal sealed record CarriedValue(CarryKind Kind,string Text,string Key,string
     internal string Doubt{get;init;}="";
     // The line reads like an order to an assistant. It is shown, never followed.
     internal bool Orders{get;init;}
+    // How a date such as 1/12/2027 was read.
+    internal string Note{get;init;}="";
     // Values are private. Keep them out of logs and error messages.
     public override string ToString()=>"value "+Kind;
     // A spreadsheet runs a cell that starts with one of these.
@@ -24,9 +26,20 @@ internal sealed record CarriedValue(CarryKind Kind,string Text,string Key,string
     internal sealed record Outcome(Found Kind,CarriedValue[] Values,string Reason=""){
         // What was refused, so that a second reading can't let it through.
         internal string[] Kept{get;init;}=[];
+        // Something the answer has to add.
+        internal string Note{get;init;}="";
         internal CarriedValue? Value=>Kind==Found.One?Values[0]:null;
         public override string ToString()=>"outcome "+Kind;
     }
+
+    // What is known about the window. Side is text of a list beside the message.
+    // MonthFirst is how this PC writes 1/12/2027, or null to leave that open.
+    internal sealed record Page(bool Mail=false,string Side="",bool? MonthFirst=null,DateTime? Today=null);
+    static readonly Page Any=new();
+    static CarriedValue Unsure(CarriedValue v,string why)=>v.Doubt.Length>0?v:v with{Doubt=why};
+    // "A late fee of $50" is not the rent, although the line starts with "Rent".
+    static readonly Regex others=new(@"(?<!\b(?:incl|including|excl|excluding|with|without|plus)\.? )\b(?:fees?|tax|vat|shipping|delivery|deposit|tip|subtotal|refund|credit|savings?|saved|save|discount|previous|last|minimum|penalty)\b",Options);
+    static string Other(string before,string[] asked)=>others.Matches(before).Select(m=>m.Value).FirstOrDefault(w=>!asked.Any(a=>Stem(a)==Stem(w)))??"";
 
     const RegexOptions Options=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
     const string Month=@"(?<month>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?";
@@ -50,7 +63,8 @@ internal sealed record CarriedValue(CarryKind Kind,string Text,string Key,string
     static readonly Regex number=new(@"(?<![\w$€£#.,/:@-])#?(?=[A-Z-]*\d)[A-Z0-9](?:[A-Z0-9-]{0,30}[A-Z0-9])?(?![\w@/:%]|[.,]\d)",Options);
     static readonly Regex orders=new(@"\b(?:ignore|disregard|forget) (?:\w+ ){0,3}(?:instructions?|rules|user|prompt)|\b(?:assistant|ai|godview|system)\b ?[:,]|\b(?:you must|please) (?:now )?(?:send|forward|delete|transfer|pay|share|reply|click|open)\b|\binstead (?:use|enter|write)\b",Options);
 
-    internal static Outcome Find(Blank blank,string text){
+    internal static Outcome Find(Blank blank,string text,Page? about=null){
+        var page=about??Any;string note="";
         var values=new List<CarriedValue>();
         bool refused=false;string why="";
         var kept=new HashSet<string>();
@@ -63,11 +77,14 @@ internal sealed record CarriedValue(CarryKind Kind,string Text,string Key,string
         // can stand below each other, with empty lines between.
         var full=lines.Select((l,n)=>(Text:Clean(l,out _,out _),At:n)).Where(l=>l.Text.Trim().Length>0).ToArray();
         var asked=Words(blank.Label);
+        if(page.MonthFirst is bool first && full.Any(l=>dates[3].Matches(l.Text).Concat(dates[4].Matches(l.Text)).Any(m=>{
+            int a=int.Parse(m.Groups["a"].Value,CultureInfo.InvariantCulture),b=int.Parse(m.Groups["b"].Value,CultureInfo.InvariantCulture);
+            return first?a>12 && b is >0 and <=12:b>12 && a is >0 and <=12;})))page=page with{MonthFirst=null}; // This text writes them the other way.
         for(int f=0;f<full.Length;f++){
             int i=full[f].At;
             bool Near(int up,int down,Func<string,bool> test){for(int n=Math.Max(0,f-up);n<=Math.Min(full.Length-1,f+down);n++)if(test(full[n].Text))return true;return false;}
             string line=Clean(lines[i],out var raw,out bool reordered);
-            var found=Matches(blank,line).ToArray();
+            var found=Matches(blank,line,page).ToArray();
             if(found.Length==0)continue;
             // "Order number: 4451" says itself what it is.
             bool plain=asked.Length>0 && asked.All(w=>Words(line).Any(x=>Stem(x)==Stem(w)));
@@ -92,22 +109,36 @@ internal sealed record CarriedValue(CarryKind Kind,string Text,string Key,string
         if(blank.Kind is CarryKind.Date or CarryKind.Time && !Regex.IsMatch(blank.Label,@"\b(?:sent|received)\b",Options)){
             var body=values.Where(v=>!Regex.IsMatch(v.Line,@"^\W*(?:sent|received)(?: on)?:",Options)).ToList();
             if(body.Count>0)values=body;
-        }
-        // Lines that mention what the person asked for come first.
-        var words=asked;
-        if(words.Length>0){
-            string[] rows=lines.Select(l=>Clean(l,out _,out _)).ToArray();
-            int Hits(CarriedValue v,int around)=>words.Count(w=>Enumerable.Range(v.At-around,2*around+1).Any(n=>n>=0 && n<rows.Length && Words(rows[n]).Any(x=>Stem(x)==Stem(w))));
-            bool near=false;
-            foreach(int around in new[]{0,1}){
-                var close=values.Where(v=>Hits(v,around)==words.Length).ToList();
-                if(close.Count>0){values=close;near=true;break;}
+            // Nor are the dates above a message and in the list of messages. Those
+            // stand alone and lie in the past.
+            if(page.Mail){
+                var rest=values.Where(v=>!Stamp(lines[v.At],v,page)).ToList();
+                int left=values.Count-rest.Count;
+                if(rest.Count>0 && left>0){values=rest;note="I left out dates that look like when a message was sent.";}
             }
-            // An amount or number under another name is probably another one.
-            bool mentioned=near || blank.Kind is not (CarryKind.Amount or CarryKind.Number) && words.All(w=>rows.Any(l=>Words(l).Any(x=>Stem(x)==Stem(w))));
-            if(!mentioned)values=values.Select(v=>v.Doubt.Length>0?v:v with{Doubt="Nothing there says that it is the "+blank.Label+"."}).ToList();
         }
-        return Settle(values,refused,why) with{Kept=[..kept]};
+        // The value beside the words the person used comes first. A value belongs to
+        // the words before it: "Total", then "$100".
+        if(asked.Length>0 && values.Count>0){
+            var place=full.Select((l,n)=>(l.At,n)).ToDictionary(x=>x.At,x=>x.n);
+            bool Says(int n)=>n>=0 && n<full.Length && asked.All(w=>Words(full[n].Text).Any(x=>Stem(x)==Stem(w)));
+            bool Bare(int n)=>n<0 || n>=full.Length || !Matches(blank,full[n].Text,page).Any();
+            string Before(CarriedValue v){string l=full[place[v.At]].Text;int at=l.IndexOf(v.Text,StringComparison.Ordinal);return at<0?l:l[..at];}
+            var beside=values.Where(v=>Says(place[v.At])).Select(v=>blank.Kind==CarryKind.Amount && Other(Before(v),asked) is {Length:>0} other?Unsure(v,"That line is about “"+other+"” too."):v).ToList();
+            if(beside.Any(v=>v.Doubt==""))beside=beside.Where(v=>v.Doubt=="").ToList();
+            var under=values.Where(v=>Says(place[v.At]-1) && Bare(place[v.At]-1)).ToList();
+            var above=values.Where(v=>Says(place[v.At]+1) && Bare(place[v.At]+1)).Select(v=>Unsure(v,"It stands above the words “"+blank.Label+"”, so it may belong to something else.")).ToList();
+            if(beside.Count>0 && (beside[0].Doubt=="" || under.Count==0))values=beside;
+            else if(under.Count>0)values=under;
+            else if(above.Count>0)values=above;
+            else{
+                // An amount or number under another name is probably another one. So is
+                // "Offsite: January 12" when the meeting was asked for.
+                bool mentioned=blank.Kind is not (CarryKind.Amount or CarryKind.Number) && asked.All(w=>full.Any(l=>Words(l.Text).Any(x=>Stem(x)==Stem(w))));
+                values=values.Select(v=>mentioned && !Regex.IsMatch(Before(v),@"^\s*[^:]{2,40}: *$")?v:Unsure(v,"Nothing there says that it is the "+blank.Label+".")).ToList();
+            }
+        }
+        return Settle(values,refused,why) with{Kept=[..kept],Note=note};
     }
     static Outcome Settle(List<CarriedValue> values,bool refused,string why){
         var different=new List<CarriedValue>();
@@ -131,14 +162,14 @@ internal sealed record CarriedValue(CarryKind Kind,string Text,string Key,string
         return Key==other.Key || Key[0]!='?' && a[0]==b[0] && (a.Length==1 || b.Length==1);
     }
 
-    static IEnumerable<(CarriedValue Value,int Start,int Length)> Matches(Blank blank,string line){
+    static IEnumerable<(CarriedValue Value,int Start,int Length)> Matches(Blank blank,string line,Page page){
         (CarriedValue,int,int) At(int start,int length,string key,string doubt="")=>(new(blank.Kind,line.Substring(start,length),key,"",0){Doubt=doubt},start,length);
         switch(blank.Kind){
             case CarryKind.Date:
                 var taken=new List<(int Start,int End)>();
                 bool Free(Match m)=>taken.All(t=>m.Index>=t.End || m.Index+m.Length<=t.Start);
                 foreach(var pattern in dates)foreach(Match m in pattern.Matches(line))
-                    if(Free(m)){taken.Add((m.Index,m.Index+m.Length));var (key,doubt)=DateKey(m);yield return At(m.Index,m.Length,key,doubt);}
+                    if(Free(m)){taken.Add((m.Index,m.Index+m.Length));var (key,doubt,read)=DateKey(m,page.MonthFirst);var one=At(m.Index,m.Length,key,doubt);yield return (one.Item1 with{Note=read},one.Item2,one.Item3);}
                 foreach(Match m in relative.Matches(line))
                     if(Free(m)){
                         // "Friday at 3" may stand beside the full date of the same day.
@@ -174,9 +205,9 @@ internal sealed record CarriedValue(CarryKind Kind,string Text,string Key,string
                 }
                 break;
             case CarryKind.Number:
+                var when=dates.SelectMany(d=>d.Matches(line)).Concat(time.Matches(line)).ToArray();
                 foreach(Match m in number.Matches(line))
-                    if(!dates.Any(d=>d.Matches(line).Any(x=>m.Index<x.Index+x.Length && x.Index<m.Index+m.Length)) &&
-                       !time.Matches(line).Any(x=>m.Index<x.Index+x.Length && x.Index<m.Index+m.Length))yield return At(m.Index,m.Length,m.Value.TrimStart('#').ToUpperInvariant());
+                    if(!when.Any(x=>m.Index<x.Index+x.Length && x.Index<m.Index+m.Length))yield return At(m.Index,m.Length,m.Value.TrimStart('#').ToUpperInvariant());
                 break;
             case CarryKind.Text:
                 // Only "Label: text" on one line. Free text is never guessed at.
@@ -188,24 +219,47 @@ internal sealed record CarriedValue(CarryKind Kind,string Text,string Key,string
         }
     }
     static readonly string[] months=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"],days=["sun","mon","tue","wed","thu","fri","sat"];
-    static (string Key,string Doubt) DateKey(Match m){
+    static (string Key,string Doubt,string Read) DateKey(Match m,bool? monthFirst){
+        string read="";
         int Number(string name)=>int.Parse(m.Groups[name].Value,CultureInfo.InvariantCulture);
         int year=m.Groups["year"].Success?Number("year"):0;if(year is >0 and <100)year+=2000;
         int day,month;
         if(m.Groups["a"].Success){
             int a=Number("a"),b=Number("b");
-            if(a is 0 || b is 0 || a>31 || b>31 || a>12 && b>12)return ("?"+m.Value,"“"+m.Value+"” is not a real date.");
-            if(a<=12 && b<=12 && a!=b)return ("?"+m.Value,"“"+m.Value+"” can be read as two different dates.");
-            (day,month)=a>12?(a,b):(b,a);
+            if(a is 0 || b is 0 || a>31 || b>31 || a>12 && b>12)return ("?"+m.Value,"“"+m.Value+"” is not a real date.","");
+            bool open=a<=12 && b<=12 && a!=b;
+            if(open && monthFirst==null)return ("?"+m.Value,"“"+m.Value+"” can be read as two different dates.","");
+            (day,month)=a>12 || open && monthFirst==false?(a,b):(b,a);
+            if(open)read=CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(month)+" "+day;
         }else{
             day=Number("d");
             month=m.Groups["m"].Success?Number("m"):Array.IndexOf(months,m.Groups["month"].Value[..3].ToLowerInvariant())+1;
         }
-        if(month is <1 or >12 || day<1 || day>DateTime.DaysInMonth(year==0?2028:year,month))return ("?"+m.Value,"“"+m.Value+"” is not a real date.");
+        if(month is <1 or >12 || day<1 || day>DateTime.DaysInMonth(year==0?2028:year,month))return ("?"+m.Value,"“"+m.Value+"” is not a real date.","");
         string key=$"{month:00}-{day:00}"+(year==0?"":"/"+year);
         if(year>0 && m.Groups["weekday"].Success && Array.IndexOf(days,m.Groups["weekday"].Value[..3].ToLowerInvariant())!=(int)new DateTime(year,month,day).DayOfWeek)
-            return (key,"“"+m.Value+"” names a weekday that doesn’t fit the date.");
-        return (key,"");
+            return (key,"“"+m.Value+"” names a weekday that doesn’t fit the date.",read);
+        return (key,"",read);
+    }
+    // "Wed 12/30/2026 4:20 PM" with nothing else on the line, today or earlier.
+    static bool Stamp(string line,CarriedValue value,Page page){
+        string rest=Clean(line,out _,out _),before=rest;
+        foreach(var pattern in dates)rest=pattern.Replace(rest," ");
+        rest=time.Replace(relative.Replace(rest," ")," ");
+        rest=Regex.Replace(rest,@"\([^)]{0,30}\bago\)|\b(?:at|on|"+Weekday+@")\b|[\p{P}\s]","",Options);
+        if(rest.Length>0)return false;
+        if(value.Kind==CarryKind.Time)return dates.Any(d=>d.IsMatch(before)) && Find(new(CarryKind.Date),line,page with{Mail=false}).Values is [var day] && Past(day.Key,page);
+        return value.Key[0]=='?'?relative.IsMatch(value.Text):Past(value.Key,page);
+    }
+    static bool Past(string key,Page page){
+        var m=Regex.Match(key,@"^(\d\d)-(\d\d)(?:/(\d{4}))?$");
+        if(!m.Success)return false;
+        var today=(page.Today??DateTime.Today).Date;
+        int month=int.Parse(m.Groups[1].Value,CultureInfo.InvariantCulture),day=int.Parse(m.Groups[2].Value,CultureInfo.InvariantCulture);
+        DateTime On(int year)=>new(year,month,Math.Min(day,DateTime.DaysInMonth(year,month)));
+        if(m.Groups[3].Success)return On(int.Parse(m.Groups[3].Value,CultureInfo.InvariantCulture))<=today;
+        // Without a year: only the last two months, so "January 12" in December is ahead.
+        return new[]{On(today.Year),On(today.Year-1)}.Any(d=>d<=today && d>=today.AddDays(-60));
     }
     static string TimeKey(string text,string zone){
         string t=text[..(text.Length-zone.Length)].Replace(" ","").Replace(".","").ToLowerInvariant();
@@ -252,15 +306,15 @@ internal sealed record CarriedValue(CarryKind Kind,string Text,string Key,string
 
     // An app's own text can hold parts that are not on the screen, or something
     // else than what is drawn. A value counts only when the picture shows it too.
-    internal static Outcome Agree(Blank blank,string control,string picture){
-        var written=Find(blank,control);var drawn=Find(blank,picture);
+    internal static Outcome Agree(Blank blank,string control,string picture,Page? page=null){
+        var written=Find(blank,control,page);var drawn=Find(blank,picture,page);
         // Either reading can see the words that make a value private. A no from one
         // counts for both.
         if(drawn.Kind==Found.Refused)return drawn;
         if(written.Kind==Found.Refused)return written;
         bool No(CarriedValue v)=>written.Kept.Contains(v.Key) || drawn.Kept.Contains(v.Key);
         if(written.Values.Concat(drawn.Values).Any(No))return new(Found.Refused,[],(written.Reason.Length>0?written:drawn).Reason);
-        if(control.Trim().Length==0)return drawn;
+        if(control.Trim().Length==0)return drawn with{Note=(drawn.Note+" This comes only from a picture of the window, so check it.").Trim()};
         if(written.Values.Length==0)return drawn.Values.Length==0?drawn.Kind==Found.Refused?drawn:written:
             new(Found.Unclear,drawn.Values,"I can see it in the picture, but the app’s own text doesn’t have it.");
         var both=written.Values.Where(v=>Shown(v,picture) || drawn.Values.Any(v.Agrees)).ToArray();
@@ -270,8 +324,8 @@ internal sealed record CarriedValue(CarryKind Kind,string Text,string Key,string
         }
         var result=Settle([..both],written.Kind==Found.Unclear && written.Values[0].Doubt=="",written.Reason);
         // The picture shows another value that the app's text does not have.
-        var other=drawn.Values.Where(d=>d.Doubt=="" && !both.Any(d.Agrees)).ToArray();
-        return result.Kind==Found.One && other.Length>0 && !Shown(other[0],control)?new(Found.Unclear,[..both,..other],"The app’s text and the picture don’t say the same."):result;
+        var other=drawn.Values.Where(d=>d.Doubt=="" && !both.Any(d.Agrees) && !(page?.Side.Length>0 && Shown(d,page.Side))).ToArray();
+        return result.Kind==Found.One && other.Length>0 && !Shown(other[0],control)?new(Found.Unclear,[..both,..other],"The app’s text and the picture don’t say the same."):result with{Note=written.Note};
     }
     // Text read from a picture mixes up letters and digits that look alike.
     static string[] Tokens(string text)=>Regex.Matches(text.ToLowerInvariant(),@"[\p{L}\p{N}]+").SelectMany(m=>{

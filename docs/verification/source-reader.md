@@ -15,6 +15,8 @@ it is and the focus does not move.
 - **What it won't guess.** Two dates, 03/04, or text that differs from the picture
   bring up a question with the lines. A line written like an instruction to an assistant
   comes with a warning.
+- **Email.** The list of messages beside an open email is left out, when the app shows
+  it as a list where one message can be selected. This is untested on Windows.
 
 **Protected apps** follow today's rule, `Check(h,true)`: password managers,
 terminals, system prompts and apps that run as administrator are refused. Password
@@ -33,7 +35,7 @@ drafting patch.
 
 ## Checks
 
-- `dotnet run --project tests/source-reader`: 62 checks with stand-in windows,
+- `dotnet run --project tests/source-reader`: 66 checks with stand-in windows,
   including test cases L1, L7, L11 and L12 of the design.
 - `dotnet build src/DrewOrbit.csproj -c Release -p:EnableWindowsTargeting=true`
 
