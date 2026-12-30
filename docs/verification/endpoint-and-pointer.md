@@ -8,7 +8,7 @@ At [0f7d49f1df1428e066597697394471db02a50cbf](https://github.com/Drewlized/Godvi
 
 [Windows 228](https://github.com/Drewlized/Godview/actions/runs/52793310580) passed 401 offline checks, including a 4,799-sample endpoint, split negation, missing and changed action wording and four stamped interruptions. The checks use supplied words and synthetic buffers. Matching recognition errors, other verbs, languages and paraphrases remain risks. Exact wording can decline legitimate requests.
 
-This wording rule was later replaced. `HeardRequest.Same` ignores politeness, articles, punctuation, spacing and number words, so a clearly heard close or delete runs as before with its existing review. When the readings still differ, one question such as “Close Chrome?” takes a yes, a no or a click. A refusal such as “don’t close this” heard in either reading still does nothing. The offline checks above now cover this rule.
+The later `HeardRequest.Same` comparison at 59e125f allowed politeness, articles, punctuation, spacing and number words. See [control labels and spoken confirmations](#control-labels-and-spoken-confirmations) for the subsequent restrictions. When the readings still differ, one question such as “Close Chrome?” takes a yes, a no or a click. A refusal such as “don’t close this” heard in either reading still does nothing. The offline checks above now cover this rule.
 
 ## Pointer feedback
 
@@ -73,6 +73,91 @@ From [run 1](https://github.com/Drewlized/Godview/actions/runs/52770756189/job/1
 | Nemotron 160 ms | Clean | 0/6 | 3/6 | 6/6 |
 | Nemotron 160 ms | Babble | 0/6 | 2/6 | 5/6 |
 
+### Negation in paired recordings
+
+[Comparison 2](https://github.com/Drewlized/Godview/actions/runs/52793108337/job/163419564450) at [591d63d](https://github.com/Drewlized/Godview/commit/591d63dc83117aa876854dcf2c2b31c410a113cb) paired each streaming reading by clip index with a raw Parakeet pass. The final decoder ran once per clip. “Recovered” means a marker returned. “Exact” additionally requires the normalized word sequence to match the reference.
+
+| Stream | Set | Marked references | Stream lost | Recovered | Exact | Both lost | Only final lost |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Zipformer | LibriSpeech | 26 | 0 | 0 | 0 | 0 | 0 |
+| Zipformer | Clean | 30 | 8 | 3 | 3 | 5 | 1 |
+| Zipformer | Babble | 30 | 11 | 8 | 6 | 3 | 1 |
+| Nemotron | LibriSpeech | 26 | 0 | 0 | 0 | 0 | 0 |
+| Nemotron | Clean | 30 | 9 | 3 | 3 | 6 | 0 |
+| Nemotron | Babble | 30 | 12 | 8 | 6 | 4 | 0 |
+
+For Zipformer, Parakeet restored a marker in 11 of 19 synthetic misses. Only nine matched the full normalized reference. The eight shared losses include an unknown mix of requests and corrections. The metric counts “no”, “not” and “never” after normalization, including “no the blue button”. Shared loss does not establish agreement on a positive command. No command was dispatched in this comparison. Next replay the paired clips through actual routing with a recording executor and classify refusal, clarification, correct action and wrong action separately.
+
+### Repeated endpoint CPU comparison
+
+[Replay 4](https://github.com/Drewlized/Godview/actions/runs/52797364214/job/163425828870) at [e3930ce](https://github.com/Drewlized/Godview/commit/e3930cea94d98c31ed4597e3c6c5ea626f6fb3e2) ran the same 36 files in five fresh processes on one AMD EPYC 9V74 VM reporting two cores and four logical processors. Each pass canceled all 12 requests and none of 24 controls.
+
+| Threads | Warm success p95 (ms) | Batch wall (ms) | Process CPU (ms) | Peak working set (MiB) |
+|---:|---:|---:|---:|---:|
+| 5 | 855.6 | 29,276 | 112,688 | 914.4 |
+| 2 (production) | 536.9 | 16,078 | 61,016 | 913.6 |
+| 1 | 628.7 | 19,480 | 69,297 | 911.6 |
+| 2 (production) | 590.6 | 18,778 | 61,891 | 910.9 |
+| 5 | 1,097.7 | 28,498 | 110,703 | 911.4 |
+
+Both production passes used less process CPU and had lower p95 than either five-thread reference in this run. Neither reached 500 ms. This times a synthetic blank streaming endpoint through return, excluding audio capture and physical input quiescence. The sample size and host variation preclude a general latency claim.
+
+### Foreground capture and pointer history
+
+[0134477](https://github.com/Drewlized/Godview/commit/0134477abdc61e3f8de8822481b6f72249a75c25) moved window sampling from the 240 ms UI clock onto the selected 5–10 fps loop. LiveCapture.DelayMs accounts for setup and skips catch-up after overruns. WindowStats reports attempts, busy ticks, published frames and maximum age. [75b9204](https://github.com/Drewlized/Godview/commit/75b92043d8d96075619d327b4c15c766e26f10b6) changed VisualMemory.Push to thin dense intervals within twelve frames. [Windows 244](https://github.com/Drewlized/Godview/actions/runs/52798723328) passed 425 checks including five-second pointer coverage and title changes at each integer rate from 5 through 10.
+
+The [Windows capture trial](https://github.com/Drewlized/Godview/actions/runs/52838354315/job/163565330304) at [d02a7f3](https://github.com/Drewlized/Godview/commit/d02a7f3f1f401ced77a7e8506d88393059a54a1e) ran VirtualPointerTest.MeasureWindow on small real windows. Both rejected pre-move frames and recovered. At targets of 5 and 10 fps, WinForms delivered 4.96 and 9.65 fps with p95 ages of 78 and 63 ms. WPF delivered 4.96 and 9.78 fps with p95 ages of 47 and 62 ms. These were separate three-second serial capture loops. Test concurrent listening, full-size windows and changing display layouts before asserting live performance.
+
+## Control labels and spoken confirmations
+
+At [6e9fedc470d6d765933284bc57438bd7fe38bc14](https://github.com/Drewlized/Godview/commit/6e9fedc470d6d765933284bc57438bd7fe38bc14), Popup passes the original unmarked snapshot to Symbols.Describe. MatchingCrop requires the same window, process, title, rectangle, image dimensions and pixels in the mapped control region. It rechecks the hit, accessible element, label and bounds. A two-second timeout omits the optional hint. A static semaphore prevents stalled providers from accumulating more simultaneous label reads. Exact comparison can omit a useful hint on hover, animation or JPEG changes. Identical pixels cannot establish identity across time, and an already running native call may outlive the wait.
+
+At [d627ef968048e46003889dd454ef21e4e1812c3f](https://github.com/Drewlized/Godview/commit/d627ef968048e46003889dd454ef21e4e1812c3f), HeardRequest.Key preserves word boundaries, signs, possessives and internal punctuation. It still normalizes number words, common politeness and explicit split names such as Chat GPT. CheckSpeaker and FinalizeWords bind approvals to a specific question and decline conflicting readings. Two identical texts can belong to different questions. Existing short replies still use one reading when there is insufficient audio for the full pass.
+
+[Independent Windows pointer 8](https://github.com/Drewlized/Godview/actions/runs/52844949364/job/163587739195) exercised both UI frameworks under a standard account. VirtualPointerTest changed the button caption without moving the button or changing the window title. Each framework supplied the stable name, omitted the replacement when paired with the original image, then returned the replacement against a fresh capture. Moved, covered and canceled clicks still abstained, there were zero decoy hits and each stable control activated once. The [Windows validation job](https://github.com/Drewlized/Godview/actions/runs/52844949375/job/163587739088) passed 439 offline checks. This fixture tests the optional hint before model input. It does not measure the final model answer.
+
+At [f4da706bf07a57252c37c9fa8ea0b3a14f9d38f0](https://github.com/Drewlized/Godview/commit/f4da706bf07a57252c37c9fa8ea0b3a14f9d38f0), EarlyDecode skips preparation while a hearing question is open. OnWords retires a matching preview created before that question. An endpoint with sufficient audio requires a full reading. A short answer below 4,800 samples can still use the existing short-reply path.
+
+Reproduce with `pwsh -NoProfile -File tests/Offline.ps1`. The visual fixture runs the Independent Windows pointer workflow in an isolated hosted account with `--measure-window-capture` and both test frameworks.
+
+At [7a1ad9664969e3ed5c53f640865a2db9cf5e8a5e](https://github.com/Drewlized/Godview/commit/7a1ad9664969e3ed5c53f640865a2db9cf5e8a5e), OtherLanguage captures the question before awaiting earlier audio or local decoding. A normalized approval for a replacement question is dropped before the text re-enters OnWords. The production callback remains Refine. The regression supplies controlled text through a decoder callback so it can replace the question while the prior task is pending.
+
+[Windows 248](https://github.com/Drewlized/Godview/actions/runs/52845244063) and [targeting 76](https://github.com/Drewlized/Godview/actions/runs/52845243946) passed 445 offline checks at d627ef9. [Windows 249](https://github.com/Drewlized/Godview/actions/runs/52846715352) and [targeting 77](https://github.com/Drewlized/Godview/actions/runs/52846715537) passed 446 at f4da706, including the matching preview case. Both revisions passed startup and restart. Each targeting run reported 2 correct and 9 abstentions in standard Chrome, 4 and 6 in scaled Chrome, and 2 and 4 under layout changes. Zero wrong or unverified clicks and zero failures were recorded in those fixtures.
+
+[Windows 250](https://github.com/Drewlized/Godview/actions/runs/52847956892) passed startup, restart, integrated audio regression and 448 offline checks at 7a1ad96. The log confirms that a queued approval did not transfer and a current refusal dismissed the question. The two new cases enter OtherLanguage directly with the current language setting, supplied English answers and no speaker filter. This verifies queue ownership and delivery only. It does not measure multilingual recognition or a physical endpoint. [Targeting 78](https://github.com/Drewlized/Godview/actions/runs/52847957368) independently passed 448 checks and repeated the same three Chrome counts as 76 and 77.
+
+### Exact speech matches and paired replay data
+
+The [second comparison](https://github.com/Drewlized/Godview/actions/runs/52793108337) at 591d63d saved both live models but only aggregate final results. Its exact counter concatenated words, so “do not clicks end” matched “do not click send”. Rescoring the [saved JSON](https://github.com/Drewlized/Godview/actions/runs/52793108337/artifacts/18262175566) with Node and an independent Python pass found 16 such matches in 1,280 readings of 640 clips. The table shows the old count followed by the corrected count. Word error rate and marker statistics use separate calculations.
+
+| Model | LibriSpeech (160) | Clean (240) | Babble (240) |
+|---|---:|---:|---:|
+| Zipformer | 116 → 112 | 128 → 126 | 80 → 75 |
+| Nemotron | 113 → 108 | 134 → 134 | 114 → 114 |
+
+[20430f8e177ba372a30af7c0fe601ff47d177290](https://github.com/Drewlized/Godview/commit/20430f8e177ba372a30af7c0fe601ff47d177290) compares normalized word sequences for both exact and miss reporting. Pair saves the zero-based clip index, final text, both loss flags and final exactness in the Paired field on each marked row. A missing pair differs from an observed empty string. These are raw recognizer outputs. An omitted marker alone cannot establish that GODVIEW dispatched an action.
+
+Run `node tools/paired-speech.cjs --self-test` and `node tools/paired-speech.cjs stream-compare.json --legacy` on the extracted second comparison. Without the flag the tool rejects this older file because the independent readings are unavailable. For [comparison 3](https://github.com/Drewlized/Godview/actions/runs/52848258440), omit the flag. Check model alignment, pair consistency and the shared synthetic losses by reference intent before attempting a routing replay. Clip indices are local to a run. Do not assume the same eight losses recur.
+
+### Tray startup and idle samples
+
+The startup-evidence.json artifacts report three starts per job. Each job used a disposable Windows x64 runner with four logical processors, no microphone and no external inference model. The table gives medians for tray readiness, normalized process CPU during a roughly three-second idle sample, working set, private bytes and exit time. The baseline was [a20618e17af29a633843891186ec13dbfaa568f2](https://github.com/Drewlized/Godview/commit/a20618e17af29a633843891186ec13dbfaa568f2).
+
+| Windows run and revision | Tray (ms) | Idle CPU (%) | Working set (MiB) | Private (MiB) | Exit (ms) |
+|---|---:|---:|---:|---:|---:|
+| [247 · a20618e](https://github.com/Drewlized/Godview/actions/runs/52844949375/artifacts/18280717775) | 1072.11 | 2.98 | 127.0 | 46.63 | 166.35 |
+| [247 · 6e9fedc](https://github.com/Drewlized/Godview/actions/runs/52844949375/artifacts/18280167057) | 1107.92 | 3.12 | 130.8 | 48.04 | 192.66 |
+| [248 · a20618e](https://github.com/Drewlized/Godview/actions/runs/52845244063/artifacts/18281216463) | 1147.44 | 3.37 | 126.6 | 46.42 | 171.81 |
+| [248 · d627ef9](https://github.com/Drewlized/Godview/actions/runs/52845244063/artifacts/18280073095) | 746.12 | 0.26 | 132.24 | 48.08 | 138.06 |
+| [249 · a20618e](https://github.com/Drewlized/Godview/actions/runs/52846715352/artifacts/18281436342) | 935.39 | 0.0 | 122.71 | 43.65 | 164.72 |
+| [249 · f4da706](https://github.com/Drewlized/Godview/actions/runs/52846715352/artifacts/18280983297) | 1062.84 | 2.72 | 130.93 | 47.72 | 207.32 |
+| [250 · a20618e](https://github.com/Drewlized/Godview/actions/runs/52847956892/artifacts/18281626036) | 979.36 | 0.52 | 125.17 | 45.86 | 150.83 |
+| [250 · 7a1ad96](https://github.com/Drewlized/Godview/actions/runs/52847956892/artifacts/18280019770) | 951.0 | 0.78 | 132.16 | 48.25 | 175.88 |
+
+All 24 starts exited cleanly. The four candidates had higher median working sets than their respective baselines. Tray timing varied even for the same baseline across runners. These are separate hosts with short sampling intervals. Repeat alternating versions on one machine before attributing a regression or improvement. Tray readiness does not measure time to first action.
+
 ## Next evidence
 
-Read the PAIRED lines from comparison run 2 when complete and report shared losses separately from exact wording recovery. Compare the repeated CPU policy on a single host in [replay 4](https://github.com/Drewlized/Godview/actions/runs/52797364214) at [e3930cea94d98c31ed4597e3c6c5ea626f6fb3e2](https://github.com/Drewlized/Godview/commit/e3930cea94d98c31ed4597e3c6c5ea626f6fb3e2). Then exercise a real selected microphone and VB-Cable separately with competing audio, stop, correction, task replacement and queue pressure. Record cue to last input, recognition misses, false stops and stale dispatches. Repeat pointer movement under mixed DPI with physical takeover, drag and release. No scorecard dimension meets the integrated trial threshold here.
+Inspect the comparison 3 artifact with `node tools/paired-speech.cjs stream-compare.json` and replay its shared Zipformer and Parakeet synthetic marker losses through the application’s speech routing with a recording executor. Compare the intended outcome against actual refusal, clarification, correct dispatch or wrong dispatch. Include positive controls and separate corrections from prohibitions.
+
+On an interactive Windows machine, test a selected physical microphone and VB-Cable separately under competing audio, stop, correction, task replacement and queue pressure. Measure speech cue to last input, misses, false stops and stale dispatches. Repeat pointer movement under mixed DPI with physical takeover, drag and release. No scorecard dimension meets the integrated trial threshold here.
