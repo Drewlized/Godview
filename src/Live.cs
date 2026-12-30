@@ -658,7 +658,11 @@ public partial class Popup
         if(StrongHold && session==null){AbortUnresolved(possibleStop!,"task ended");return;}
         if(!Live || standby || session!=null || !pendingTurns.TryDequeue(out var next))return;
         if(Now-next.at>15000){pendingTurns.Clear();Caption("That request expired. Please repeat.");return;}
-        bool bound=WindowFollowUp(next.words);
+        if(ChangedChoice(next.words,next.target)){
+            pendingTurns.Clear();predictions.Reset();
+            Caption("The numbers changed. Please repeat the choice.");return;
+        }
+        bool bound=WindowFollowUp(next.words) || NumberedChoice(next.words);
         if(bound && !SameFollowUpTarget(next.target,Desktop.ForegroundIdentity())){
             pendingTurns.Clear();predictions.Reset();
             Caption("The active window changed. Please repeat the request in the intended window.");
@@ -984,6 +988,8 @@ public partial class Popup
     // numbers. In particular, 1.4M and "one point four million" must agree.
     internal static string? SelectionConflict(string streaming,string decoded){
         if(LivePlanner.Key(streaming)==LivePlanner.Key(decoded) || StopWords(decoded))return null;
+        if(ChoiceIndex(streaming) is int heardIndex && ChoiceIndex(decoded) is int decodedIndex && heardIndex!=decodedIndex)
+            return "I heard two different numbers. Please repeat the number you want.";
         if(Desktop.ScrollRequest(streaming) is {} direction && Desktop.ScrollRequest(decoded) is {} otherDirection &&
            direction!=otherDirection)return "I heard two directions. Should I scroll up or down?";
         if(!Regex.IsMatch(decoded,@"(?i)\b(video|clip|one|thumbnail|link|article|result)s?\b"))return null;
@@ -1107,7 +1113,10 @@ public partial class Popup
                 Flow(id,"repeat suppressed");return;
             }
             words=AppKnowledge.SpeechName(words);
-            bool bound=WindowFollowUp(words);
+            if(ChangedChoice(words,arrivalTarget)){
+                predictions.Reset();Caption("The numbers changed. Please repeat the choice.");return;
+            }
+            bool bound=WindowFollowUp(words) || NumberedChoice(words);
             if(bound && !SameFollowUpTarget(arrivalTarget,Desktop.ForegroundIdentity())){
                 predictions.Reset();
                 Caption("The active window changed. Please repeat the request in the intended window.");

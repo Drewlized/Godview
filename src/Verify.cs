@@ -631,6 +631,12 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             motionHistory.Push(beginning with {At=1500});
             motionHistory.Push(ending);
             Assert(motionHistory.Middle(beginning,ending)==useful,"Skip duplicate motion midpoint in favor of an informative frame");
+            Assert(ChoiceStillVisible(beginning,999,1) && !ChoiceStillVisible(beginning,1000,1) &&
+                !ChoiceStillVisible(beginning,1001,null) && !ChoiceStillVisible(beginning,999,2) &&
+                !ChoiceStillVisible(null,999,1),"Speech cannot select a replacement, retired or wrong-window number board");
+            Assert(SelectionConflict("select number twelve","select number two")!=null &&
+                SelectionConflict("choose three","select number 3")==null &&
+                SelectionConflict("choose three","stop")==null,"Conflicting spoken numbers require clarification and stop remains available");
             var timed=new VisualMemory();
             var oldView=timed.Push(beginning);
             var midView=timed.Push(midpoint with {At=1750});

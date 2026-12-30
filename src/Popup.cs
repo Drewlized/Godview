@@ -526,6 +526,8 @@ public partial class Popup : Window
         TraceStep(fromMic?"speech dispatched":"request");
         bool spoken=text==null;
         var speechTurn=new SpeechTurn(this,token);
+        var boardAtStart=numberBoard;
+        int pageAtStart=numberPage;
 
         try
         {
@@ -703,8 +705,17 @@ public partial class Popup : Window
             if(direct && pageRequest==null && point!=null && Desktop.AtPointer(q) && Desktop.Browser(target) &&
                 await Task.Run(()=>Desktop.PageAnchor(target,point,token),token))
                 pageRequest=new("open","link","",0,true);
+            if((boardAtStart!=null || numberBoard!=null) && ChoiceIndex(cmd)!=null &&
+                (!ReferenceEquals(numberBoard,boardAtStart) || numberPage!=pageAtStart))
+                throw new InvalidOperationException("The numbers changed. Please repeat the choice.");
             if(numberBoard!=null && ChoiceIndex(cmd)==null && cmd is not ("more numbers" or "next numbers" or "previous numbers" or "previous page" or "next page" or "hide numbers" or "clear numbers" or "remove numbers" or "dismiss numbers"))ClearNumbers();
-            if(Live && fromMic && !conversationOnly && !check && request==0 && VisualMemory.AskAboutPoint(q) && !Desktop.DisplayQuestion(q) && !Desktop.AllViews(q)){
+            if(!conversationOnly && request==0 && numberBoard is {} visibleBoard){
+                // A visible number or page belongs to this overlay, not a browser result.
+                if(!ReferenceEquals(visibleBoard,boardAtStart) || numberPage!=pageAtStart)
+                    throw new InvalidOperationException("The numbers changed. Please repeat the choice.");
+                answer=await Numbers(cmd,visibleBoard.Window,token);read=false;
+            }
+            else if(Live && fromMic && !conversationOnly && !check && request==0 && VisualMemory.AskAboutPoint(q) && !Desktop.DisplayQuestion(q) && !Desktop.AllViews(q)){
                 answer=await AskAtPoint(q,target,point,speechTurn,token);
             }
             else if(request==1 && !conversationOnly){answer=await Understand(q,target,1,speechTurn,token,point,traceId);}
@@ -826,6 +837,8 @@ public partial class Popup : Window
             }
 
             else if(!conversationOnly && (NumberRequest(cmd) || numberBoard!=null || cmd is "hide numbers" or "clear numbers")){
+                if(ChoiceIndex(cmd)!=null && (!ReferenceEquals(numberBoard,boardAtStart) || numberPage!=pageAtStart))
+                    throw new InvalidOperationException("The numbers changed. Please repeat the choice.");
                 answer=await Numbers(cmd,target,token);read=false;
             }
             else if(Intent.MicCheck(q)){

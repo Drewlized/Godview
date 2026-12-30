@@ -59,15 +59,16 @@ public partial class Popup
         var note=value?"Mic on · screen paused · say “Godview, wake up”":"Listening again";
         Caption(note);if(!mini)Thread(value?"Standby":"Live voice",note);
     }
-    long shownAt;
+    long shownAt,numbersChangedAt;
     void ClearNumbers(){
+        if(numberBoard!=null)numbersChangedAt=Now;
         teachTarget=null;numberBoard=null;overlay?.Dispose();overlay=null;numberPage=0;
     }
     void DrawNumbers(){
         if(numberBoard==null)return;
         overlay?.Dispose();
         overlay=new NumberBoard(numberBoard,numberPage);
-        overlay.Show();shownAt=Now;
+        overlay.Show();numbersChangedAt=shownAt=Now;
     }
     void CheckNumbers(){
         if(mode==4 && reviewCode!=0 && Now>=expires){
@@ -77,6 +78,14 @@ public partial class Popup
             ClearNumbers();Caption("Numbers closed · ask to show them again");
         }
     }
+    internal static bool ChoiceStillVisible(Desktop.Snapshot? arrival,long changedAt,IntPtr? boardWindow){
+        if(arrival==null)return boardWindow==null;
+        return arrival.At>changedAt && (boardWindow==null || boardWindow==arrival.Window);
+    }
+    bool NumberedChoice(string words)=>numberBoard!=null && ChoiceIndex(words)!=null;
+    bool ChangedChoice(string words,Desktop.Snapshot? arrival)=>
+        (numberBoard!=null || arrival!=null && arrival.At<=numbersChangedAt) &&
+        ChoiceIndex(words)!=null && !ChoiceStillVisible(arrival,numbersChangedAt,numberBoard?.Window);
     internal static int? ChoiceIndex(string words){
         string q=Actions.CommandText(words).ToLowerInvariant();
         q=Regex.Replace(q,@"^(?:(?:click|select|tap|choose|pick|press|go to|use|open)(?: on)? )?(?:(?:the )?(?:number|option|button) |#)?","");
