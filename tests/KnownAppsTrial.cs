@@ -133,7 +133,7 @@ internal static class KnownAppsTrial{
             await Skill("open the Font window and close it",h,"""
                 [{"do":"press","name":["Format"],"role":"MenuItem","then":{"see":["Font..."]}},
                  {"do":"press","name":["Font..."],"role":"MenuItem","then":{"see":["Font style:"]}},
-                 {"do":"press","name":["Cancel"],"role":"Button","then":{"gone":["Font style:"]}}]
+                 {"do":"key","key":"Esc","then":{"gone":["Font style:"]}}]
                 """);
             App.Front(h);App.Leave();
             await Skill("write a line and read it back",h,"""[{"do":"fill","name":["Text Editor","Text editor"],"role":"Document","text":"Milk, bread and 12 eggs"}]""");
@@ -141,7 +141,7 @@ internal static class KnownAppsTrial{
             await Skill("a key opens Find, and the field is filled",h,"""
                 [{"do":"key","key":"Ctrl+F","then":{"see":["Find what:"]}},
                  {"do":"fill","name":["Find what:"],"role":"Edit","text":"bread"},
-                 {"do":"press","name":["Cancel"],"role":"Button","then":{"gone":["Find what:"]}}]
+                 {"do":"key","key":"Esc","then":{"gone":["Find what:"]}}]
                 """);
             App.Front(h);App.Leave();
             await Says("click View, then Zoom, then Zoom In",h,3);
@@ -150,6 +150,8 @@ internal static class KnownAppsTrial{
                 KnownSteps.Read("""[{"do":"key","key":"Ctrl+Z","then":{"unsure":true}}]"""),true,notes,t),(r,did)=>(r is {Finished:true,Confirmed:false} && did.Count==1 && asked.Count==1,"sent once, not called checked,"));
         });
         await With("Paint",()=>new("mspaint.exe","","Paint"),async h=>{
+            foreach(AutomationElement tab in AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.TabItem)))
+                Log("  tab "+tab.Current.Name+": "+string.Join(", ",tab.GetSupportedPatterns().Select(p=>p.ProgrammaticName))+", "+tab.Current.FrameworkId+", "+tab.Current.ClassName);
             await Skill("the View tab and the rulers",h,"""
                 [{"do":"press","name":["View"],"role":"TabItem","then":{"see":["Rulers"]}},
                  {"do":"set","name":["Rulers"],"role":"CheckBox","on":true},

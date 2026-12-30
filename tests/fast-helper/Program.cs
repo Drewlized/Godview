@@ -317,6 +317,15 @@ const string pivot="""{"do":"press","name":["Insert"],"role":"TabItem"},{"do":"p
     Check(Carry(desk,mute).Confirmed && desk.Pressed.SequenceEqual(["Mute"]),"and otherwise it is");
 }
 {
+    var desk=new Desk();desk.Show("OK",R(10,10,80,20));desk.Rule=_=>FastMay.Ask;desk.On["OK"]=()=>desk.Show("Saved",R(10,60,80,20));
+    Check(Carry(desk,"""{"do":"press","name":["OK"],"role":"Button","then":{"see":["Saved"]},"wait":1500}""").Confirmed && desk.Questions.Count==1,"thinking about a question for two seconds takes nothing from the step's own 1.5 seconds");
+    desk=new Desk();desk.Show("Submit",R(10,10,80,20));desk.Rule=_=>FastMay.Person;
+    var r=Carry(desk,"""{"do":"press","name":["Submit"],"role":"Button","then":{"unsure":true}}""");
+    Check(r==new FastResult(FastWhy.Approval,0,false,false) && desk.Pressed.Count==0 && desk.Questions.Count==0,"what only the person may press, with no visible result, is left at once");
+    desk=new Desk();
+    Check(Carry(desk,"""{"do":"press","name":["Got it"],"role":"Button","maybe":true,"then":{"gone":["Got it"]},"wait":600},{"do":"key","key":"F5","then":{"unsure":true}}""").Finished && desk.Pressed.SequenceEqual(["F5"]),"a tip that never shows is no failure, also before a key");
+}
+{
     string tip=Press("Got it","\"maybe\":true")+","+Press("Next","\"then\":{\"see\":[\"Page 2\"]}");
     foreach(bool there in new[]{true,false}){
         var desk=new Desk();desk.Show("Next",R(10,90,80,20));desk.On["Next"]=()=>desk.Show("Page 2",R(300,90,80,20));
