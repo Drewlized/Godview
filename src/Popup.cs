@@ -648,7 +648,9 @@ public partial class Popup : Window
                     windowsPrivate=true;predictions.Reset();TraceStep("before and after");
                     Thread(q,compared);if(Live)Caption(compared);return;
                 }
-                if(await UndoTurn(q,token) is string undoReply){
+                // Right after a job with files or cells, "undo that" never takes back an older text edit. WindowsTurn answers it.
+                bool aboutJob=DirectYes.TakeBack(Actions.CommandText(q)) && DirectTurns.Log.At>(UndoLog.LastChange()?.At??default);
+                if(!aboutJob && await UndoTurn(q,token) is string undoReply){
                     predictions.Reset();TraceStep("undo text edit");
                     Thread(q,undoReply);if(Live)Caption(undoReply);return;
                 }
