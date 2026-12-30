@@ -60,7 +60,8 @@ public partial class Popup
     async Task<Conversation.Follow?> FollowTurn(string q,nint target,WindowsOpen asked,CancellationToken token)
     {
         bool screen=false;ScreenOwns(q,ref screen);
-        if(screen || asked!=nothingOpen || WindowsQuestionOpen || heardOpen!=null || numberBoard!=null || !conversation.Worth(q) && !conversation.Asks(q))return null;
+        // Other sound only means that a "yes" needs a click. The words still belong to the conversation.
+        if(screen || asked with{Click=false}!=nothingOpen || WindowsQuestionOpen || heardOpen!=null || numberBoard!=null || !conversation.Worth(q) && !conversation.Asks(q))return null;
         // "The first one" can be a link that was just offered.
         if((pendingChoice is {Expired:false} || restoredLinks!=null) && Regex.IsMatch(q,@"(?i)\bones?\b"))return null;
         return await Task.Run(()=>conversation.Resolve(q,LookAround(target)),token).WaitAsync(TimeSpan.FromSeconds(4),token);
@@ -94,6 +95,7 @@ public partial class Popup
         if(follow?.Reply!=null)return;
         long now=Now;nint after=Desktop.Target(previous);
         var waiting=windowsOpen;bool waits=WindowsQuestionOpen;
+        asked=asked with{Click=false};
         if(asked!=nothingOpen && !(waits && waiting!=asked)){
             if(waits)return; // The same question again.
             bool? said=WindowsControl.YesNo(ReplyTo(asked,Actions.CommandText(q)));

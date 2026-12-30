@@ -149,7 +149,7 @@ public partial class Popup
             return question;
         }
         // Nothing else asks before this one closes, and the name came as an answer over another app's sound.
-        else if(click)await Review(q,"Close "+window.Name+"?","Close",token,true);
+        else if(click && request.Kind=="close")await Review(q,"Close "+window.Name+"?","Close",token,true);
         return await RunNamedWindow(new(request,window,question),token);
     }
     async Task<string> RunNamedWindow(NamedAsk ask,CancellationToken token)

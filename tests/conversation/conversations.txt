@@ -55,7 +55,7 @@ move Notepad to the second monitor > move:Notepad:2 | what about Word > move:Wor
 open Notepad > app:Notepad | close it > close:Notepad
 open Spotify > app:Spotify | close it > close:Spotify
 open Chrome > app:Google Chrome | close it > ?Close Chrome | yes > close:Chrome
-minimize Spotify > minimize:Spotify | close it > close:Spotify
+minimize Spotify > minimize:Spotify | close it > ?Close Spotify | yes > close:Spotify
 move Word to the second monitor > move:Word:2 | close it > close:Word
 open Spotify > app:Spotify | okay close that > close:Spotify
 open Word > app:Word | close it again > close:Word
@@ -139,7 +139,7 @@ open Notepad > app:Notepad | open Word > app:Word | go back to Notepad > show:No
 open Notepad > app:Notepad | open Word > app:Word | go back to the other one > show:Notepad
 open Notepad > app:Notepad | open Word > app:Word | switch back > show:Notepad
 open Notepad > app:Notepad | open Word > app:Word | the other one > show:Notepad
-open Notepad > app:Notepad | open Word > app:Word | close the first one > close:Notepad
+open Notepad > app:Notepad | open Word > app:Word | close the first one > ?Close Notepad | yes > close:Notepad
 open Notepad > app:Notepad | open Word > app:Word | maximize the other one > maximize:Notepad
 open Notepad > app:Notepad | open Word > app:Word | minimize the first one > minimize:Notepad
 open Notepad > app:Notepad | open Word > app:Word | close the last one > close:Word
@@ -262,7 +262,7 @@ open Spotify > app:Spotify | throw it on the second screen > -/move:Spotify:2
 move Spotify to the first screen > move:Spotify:1 | do the same thing with Word > -/move:Word:1
 move Word to display 2 > move:Word:2 | Notepad as well > move:Notepad:2 | actually put them both back > move:Notepad:1+move:Word:1/move:Word:1+move:Notepad:1
 open Notepad > app:Notepad | open Calculator > app:Calculator | put them side by side > -
-open Notepad > app:Notepad | open Calculator > app:Calculator | get rid of the first one > close:Notepad
+open Notepad > app:Notepad | open Calculator > app:Calculator | get rid of the first one > ?Close Notepad
 maximize Notepad > maximize:Notepad | that's too big > restore:Notepad
 scroll down > scroll:down | keep scrolling > scroll:down | okay > - | a little more > scroll:down
 scroll down a bit > scroll:down/scroll:down small | same again > scroll:down/scroll:down small
@@ -284,7 +284,7 @@ open YouTube > site:YouTube | close it > tab:close
 open Chrome > app:Google Chrome | open Word > app:Word | switch back to Chrome > show:Chrome
 open Word > app:Word | open Notepad > app:Notepad | go back to the first one > show:Word
 open Word > app:Word | open Notepad > app:Notepad | hide them both > minimize:Notepad+minimize:Word/minimize:Word+minimize:Notepad
-open Word > app:Word | open Notepad > app:Notepad | close the other one > close:Word | minimize it then > minimize:Notepad
+open Word > app:Word | open Notepad > app:Notepad | close the other one > ?Close Word | yes > close:Word | minimize it then > minimize:Notepad
 close Word > ?Close Word | yes > close:Word | oh reopen it > app:Word
 close Notepad > ?Close Notepad | yeah do it > close:Notepad/?Close Notepad | oops, undo that > app:Notepad/-
 open Calculator > app:Calculator | shut it > close:Calculator
@@ -310,7 +310,7 @@ open Word > app:Word | !front Chrome | minimize that > minimize:Chrome
 move Word to the second monitor > move:Word:2 | !front Notepad | put it there too > move:Notepad:2
 minimize Spotify > minimize:Spotify | !wait 30 | open Word > app:Word | bring Spotify back > restore:Spotify/show:Spotify/app:Spotify
 open Notepad > app:Notepad | !wait 150 | make it bigger > -/maximize:Notepad
-close Spotify > ?Close Spotify | no thanks > - | close it > close:Spotify
+close Spotify > ?Close Spotify | no thanks > - | close it > ?Close Spotify
 close Spotify > ?Close Spotify | yes > close:Spotify | close it > -
 open Word > app:Word | delete it > -
 open Gmail > site:Gmail | send it to everyone > -
@@ -375,3 +375,18 @@ go to YouTube > site:YouTube | close this tab > tab:close | again > tab:close
 open Notepad > app:Notepad | search Google for cats > * | show me the first one > -/link:1
 close Word > ?Close Word | yes > close:Word | now Spotify > -/app:Spotify
 open Word > app:Word | undo > -/key:Ctrl+Z/undo
+
+[in front]
+move Word to the second monitor > move:Word:2 | !front Notepad | close it > ?Close Notepad
+move Word to the second monitor > move:Word:2 | !wait 40 | close it > ?Close Word
+# Only the window in front closes without a question. The volume or scrolling doesn't change which window "it" is.
+open Spotify > app:Spotify | !front Word | turn the volume up > volume:up | close it > ?Close Word | no > -
+open Word > app:Word | !front Notepad | scroll down > scroll:down | close this window > ?Close Notepad | no > -
+minimize Spotify > minimize:Spotify | !front Word | !wait 80 | close it > ?Close
+open Notepad > app:Notepad | !front Chrome | close the last one > ?Close Notepad | no > -
+open Notepad > app:Notepad | turn the volume up > volume:up | close it > close:Notepad
+open File Explorer > app:File Explorer | close it > ?Close File Explorer | yes > close:File Explorer
+!sound on | minimize Spotify > minimize:Spotify | bring it back > restore:Spotify
+!sound on | open Notepad > app:Notepad | make it bigger > maximize:Notepad
+!sound on | open Notepad > app:Notepad | close it > ?
+!sound on | minimize Spotify > minimize:Spotify | close it > ?Close Spotify

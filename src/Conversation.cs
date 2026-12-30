@@ -34,12 +34,13 @@ internal sealed class Conversation
     readonly System.Threading.Lock gate=new();
     readonly List<Thing> things=[];  // Last one first.
     readonly List<Step> steps=[];    // Last one first.
-    nint frontBefore,frontAfter;     // The window in front around the last step. 0 is not known yet.
+    nint frontBefore,frontAfter;     // The window in front around the last step that was about a window. 0 is not known yet.
+    nint page;                       // The window in front after the last step of any kind.
     string choosing="";string[] offered=[];long choosingUntil; // "Notepad or Word?" was asked for this change.
 
     /// <summary>After "stop" no question is open.</summary>
     internal void DropChoice(){lock(gate)choosing="";}
-    internal void Clear(){lock(gate){things.Clear();steps.Clear();frontBefore=frontAfter=0;choosing="";}}
+    internal void Clear(){lock(gate){things.Clear();steps.Clear();frontBefore=frontAfter=page=0;choosing="";}}
     /// <summary>How much a name was part of the last two minutes: 1 for the last thing, 0 for something not mentioned.</summary>
     internal double Weight(string name)=>Weight(name,Environment.TickCount64);
     internal double Weight(string name,long now)
@@ -59,8 +60,10 @@ internal sealed class Conversation
     void Put(Step step,nint before,nint after)
     {
         steps.Insert(0,step);if(steps.Count>12)steps.RemoveAt(12);
-        frontBefore=before;frontAfter=after;choosing="";
+        page=after;choosing="";
         if(step.Thing is not {} t)return;
+        // Scrolling or the volume says nothing about which window "it" is.
+        frontBefore=before;frontAfter=after;
         things.RemoveAll(x=>ReferenceEquals(x,t) || t.Window!=0 && x.Window==t.Window || t.Window==0 && x.Window==0 && Same(x.Name,t.Name));
         t.Time=step.Time;
         if(!(step.Kind=="close" && step.Done))things.Insert(0,t);
@@ -215,17 +218,19 @@ internal sealed class Conversation
         return found;
     }
 
-    // Closing asks nothing when the window is clearly the one from the last requests and nothing can be lost.
-    Desktop.NamedWindow Aim(string kind,Desktop.WindowFact f,string? display=null)=>new(kind,f.App,display,f.Handle,
-        kind=="close" && CloseRequest.Safe(f.Program) && things.Any(t=>t.Is(f)));
+    // Closing asks nothing when the window is from the last requests, is in front right now, and nothing can be lost.
+    Desktop.NamedWindow Aim(string kind,Desktop.WindowFact f,Pc pc,string? display=null)=>new(kind,f.App,display,f.Handle,
+        kind=="close" && pc.Front?.Handle==f.Handle && !f.Min && CloseRequest.Safe(f.Program) && things.Any(t=>t.Is(f)));
     internal static string Place(string display)=>display.StartsWith("display ")?display:"the "+display;
     static string Say(Desktop.NamedWindow w)=>w.Kind=="move"?"move "+w.App+" to "+Place(w.Display!):w.Kind=="show"?"bring "+w.App+" to the front":w.Kind+" "+w.App;
-    Follow Change(string kind,Desktop.WindowFact f,string? display=null){var w=Aim(kind,f,display);return new(Say(w),[w]);}
+    Follow Change(string kind,Desktop.WindowFact f,Pc pc,string? display=null){var w=Aim(kind,f,pc,display);return new(Say(w),[w]);}
     static Follow Unsure(Follow f)=>f with{Windows=[..f.Windows!.Select(w=>w with{Sure=false})]};
     Follow Named(string kind,string app,Pc pc,string? display=null,bool said=false)
     {
         if(things.FirstOrDefault(t=>Same(t.Name,app) && t.Window!=0) is {} t && pc.Read(t.Window) is {} f && t.Is(f)){
-            var known=Change(kind,f,display);return said?known:Unsure(known);
+            var known=Change(kind,f,pc,display);
+            // The name was the answer to "Which one?", so it isn't asked again.
+            return said?known with{Windows=[known.Windows![0] with{Sure=kind=="close" && CloseRequest.Safe(f.Program)}]}:Unsure(known);
         }
         var w=new Desktop.NamedWindow(kind,app.ToLowerInvariant(),display);return new(Say(w with{App=app}),[w]);
     }
@@ -274,7 +279,7 @@ internal sealed class Conversation
         bool again=Is(s,@"again|(?:do|repeat) (?:it|that|this|the same|the same thing)(?: once| one time)?(?: more| again)?|do it one more time|repeat|(?:one|once) more(?: time)?|another(?: one)?|same again|same thing again");
         bool more=amount && Is(s,@"more|"+@"(?:some|even|a (?:little|bit|little bit)|a little|much|lots?|way) (?:more|further|farther)|keep going|keep (?:on )?(?:scrolling|zooming)|go on|further|farther|carry on|bit more|little more");
         // Scrolling, zooming and tabs belong to the page that was in front.
-        bool here=pc.Front==null || pc.Front.Handle==frontAfter || frontAfter==0;
+        bool here=pc.Front==null || pc.Front.Handle==page || page==0;
         if(last.Kind is "scroll" or "zoom" or "tab" or "back" or "newtab" or "closetab" or "find" or "key" && !here)return again || more?new(s,Reply:"Another window is in front now. Please say the whole request."):null;
         if(last.Kind=="tab" && Regex.Match(s,"^(?:the |go )?(?<w>next|previous|back)(?: one)?$") is {Success:true} near)return new(Turn("tab",near.Groups["w"].Value=="next"?"next":"previous"));
         if(again || more){
@@ -292,7 +297,7 @@ internal sealed class Conversation
             if((way is "in" or "out")!=(last.Kind=="zoom"))return last.Kind=="zoom"?new(Turn("zoom",Against(last.Way))):null;
             return new(Turn(last.Kind,way));
         }
-        if(last is {Kind:"maximize",Done:true,Thing:{} large} && Is(s,"(?:that s |it s )?(?:way |much |a (?:bit|little) )?too (?:big|large|much)") && pc.Read(large.Window) is {Max:true} wide && large.Is(wide))return Change("restore",wide);
+        if(last is {Kind:"maximize",Done:true,Thing:{} large} && Is(s,"(?:that s |it s )?(?:way |much |a (?:bit|little) )?too (?:big|large|much)") && pc.Read(large.Window) is {Max:true} wide && large.Is(wide))return Change("restore",wide,pc);
         if(amount && last.Way=="" && Regex.Match(s,"^(?:that s |it s )?(?:way |much |a (?:bit|little) )?too (loud|high|bright|quiet|low|dark)$") is {Success:true} strong)
             return new(Turn(last.Kind,strong.Groups[1].Value is "loud" or "high" or "bright"?"down":"up"));
         if(amount){
@@ -328,17 +333,17 @@ internal sealed class Conversation
         if(Regex.Match(s,"^(?:bring|get|put) (?:back (?<x>.+)|(?<x>.+) back)(?: up| again)?$") is {Success:true} named && pc.App(named.Groups["x"].Value) is {} app)return Back(app,pc);
         if(last==null || !(undo || back || s=="go back" && last.Kind=="tab"))return null;
         // "Show it again" after a minimize in between still means that window.
-        if(back && last.Kind is not ("minimize" or "maximize" or "move" or "close") && Subject(pc) is {Thing:not null,Now:{Min:true} low})return Change("restore",low);
+        if(back && last.Kind is not ("minimize" or "maximize" or "move" or "close") && Subject(pc) is {Thing:not null,Now:{Min:true} low})return Change("restore",low,pc);
         if(!last.Done || last.Kind is "other" or "key" or "type" or "search" or "find" or "site" or "newtab" or "closetab" or "back" || undo && pc.Now-last.Time>=UndoLasts)return null;
         if(last.Kind=="close")return last.Thing!.Site!=null?null:new("open "+last.Thing.Name);
-        if(last.Kind=="open")return s!="undo" && undo && Subject(pc) is {Thing:not null} opened?Unsure(Change("close",opened.Now)):back && Is(s,@"open .+")?new("open "+last.Thing!.Name):null;
+        if(last.Kind=="open")return s!="undo" && undo && Subject(pc) is {Thing:not null} opened?Unsure(Change("close",opened.Now,pc)):back && Is(s,@"open .+")?new("open "+last.Thing!.Name):null;
         if(last.Kind is "maximize" or "minimize" or "restore" or "move" or "show"){
             var t=last.Thing!;
             if(pc.Read(t.Window) is not {} f || !t.Is(f))return new(s,Reply:t.Name+" isn’t open anymore.");
             return last.Kind switch{
-                "minimize"=>Change("restore",f),"maximize"=>last.WasMin?Change("minimize",f):Change("restore",f),
-                "restore"=>Change(last.WasMin?"minimize":"maximize",f),
-                "move"=>last.From>0 && last.From<=pc.Screens?Change("move",f,"display "+last.From):new(s,Reply:"The screen it was on isn’t connected now."),
+                "minimize"=>Change("restore",f,pc),"maximize"=>last.WasMin?Change("minimize",f,pc):Change("restore",f,pc),
+                "restore"=>Change(last.WasMin?"minimize":"maximize",f,pc),
+                "move"=>last.From>0 && last.From<=pc.Screens?Change("move",f,pc,"display "+last.From):new(s,Reply:"The screen it was on isn’t connected now."),
                 _=>null};
         }
         if(back && !Regex.IsMatch(s,"^(?:put|turn) "))return null;
@@ -353,8 +358,8 @@ internal sealed class Conversation
         var step=steps.FirstOrDefault(x=>x.Done && x.Thing!=null && Same(x.Thing.Name,app) && x.Kind is "minimize" or "close" or "move");
         if(step?.Kind=="close")return new("open "+app);
         if(step==null || pc.Read(step.Thing!.Window) is not {} f || !step.Thing.Is(f))return null;
-        if(f.Min)return Change("restore",f);
-        return step.Kind=="move" && step.From>0 && step.From<=pc.Screens?Change("move",f,"display "+step.From):null;
+        if(f.Min)return Change("restore",f,pc);
+        return step.Kind=="move" && step.From>0 && step.From<=pc.Screens?Change("move",f,pc,"display "+step.From):null;
     }
     // The last two steps were the same kind of change to two windows. Take back exactly those.
     Follow? BothBack(string s,Pc pc)
@@ -365,7 +370,7 @@ internal sealed class Conversation
         foreach(var x in two){
             if(pc.Read(x.Thing!.Window) is not {} f || !x.Thing.Is(f))return new(s,Reply:x.Thing.Name+" isn’t open anymore.");
             if(x.Kind=="move" && (x.From<1 || x.From>pc.Screens))return new(s,Reply:"The screen it was on isn’t connected now.");
-            windows.Add(Aim(x.Kind=="move"?"move":"restore",f,x.Kind=="move"?"display "+x.From:null));
+            windows.Add(Aim(x.Kind=="move"?"move":"restore",f,pc,x.Kind=="move"?"display "+x.From:null));
         }
         return new(string.Join(" and ",windows.Select(Say)),[..windows]);
     }
@@ -402,13 +407,16 @@ internal sealed class Conversation
             // A page is one tab. The window with every other tab stays.
             if(kind=="close" && front && it.Now.Browser && (it.Thing==null || it.Thing.Site!=null))return new("close it");
             if(kind=="show" && it.Now.Min)kind="restore";
-            var change=Change(kind,it.Now,display==""?null:display);
+            var change=Change(kind,it.Now,pc,display==""?null:display);
+            // Just moved to the other screen, and still the last thing that was done: "it" is clear without being in front.
+            if(kind=="close" && last is {Kind:"move",Done:true} && ReferenceEquals(last.Thing,it.Thing) && pc.Now-last.Time<30_000 && !it.Now.Min && CloseRequest.Safe(it.Now.Program))
+                return change with{Windows=[change.Windows![0] with{Sure=true}]};
             // Another window came to the front since. It may be the one, so its name is asked.
             return it.Thing==null?Unsure(change):change;
         }
         if(Pick(word,kind,pc) is not {} pick)return null;
         if(pick.Reply!=null)return new(s,Reply:pick.Reply);
-        var windows=pick.Windows.Select(f=>Aim(kind=="show" && f.Min?"restore":kind,f,display==""?null:display)).ToArray();
+        var windows=pick.Windows.Select(f=>Aim(kind=="show" && f.Min?"restore":kind,f,pc,display==""?null:display)).ToArray();
         return new(string.Join(" and ",windows.Select(Say)),windows);
     }
     Follow? There(string word,string app,Pc pc)
@@ -418,7 +426,7 @@ internal sealed class Conversation
         if(to>pc.Screens)return new("there",Reply:"That screen isn’t connected now.");
         if(app!="")return pc.App(app) is {} name?Named("move",name,pc,"display "+to):null;
         if(Pick(word,"move",pc) is not {} pick)return null;
-        return pick.Reply!=null?new("there",Reply:pick.Reply):Change("move",pick.Windows[0],"display "+to);
+        return pick.Reply!=null?new("there",Reply:pick.Reply):Change("move",pick.Windows[0],pc,"display "+to);
     }
     // "No, the second monitor" and "on the other screen" move the thing the last request was about.
     Follow? Screen(string s,bool linked,Step? last,Pc pc)
@@ -428,7 +436,7 @@ internal sealed class Conversation
         if(!other && !(m.Success && pc.Screen(m.Groups["at"].Value)) || last==null || things.Count==0)return null;
         if(last.Kind is not ("open" or "site" or "search" or "show" or "move" or "maximize" or "restore" or "minimize"))return null;
         if(Subject(pc) is not {} it)return new(s,Reply:Gone(things[0]));
-        return Change("move",it.Now,other?"other display":m.Groups["at"].Value);
+        return Change("move",it.Now,pc,other?"other display":m.Groups["at"].Value);
     }
     // "Go back to Notepad", "back to YouTube".
     Follow? Return(string s,Pc pc)
@@ -444,7 +452,7 @@ internal sealed class Conversation
     Follow? Bring(Pc pc,string kind="show")
     {
         if(Pick("the other one",kind,pc) is not {} pick)return null;
-        return pick.Reply!=null?new("the other one",Reply:pick.Reply):Unsure(Change(kind=="show" && pick.Windows[0].Min?"restore":kind,pick.Windows[0]));
+        return pick.Reply!=null?new("the other one",Reply:pick.Reply):Unsure(Change(kind=="show" && pick.Windows[0].Min?"restore":kind,pick.Windows[0],pc));
     }
 
     static string? Engine(string? site)=>site?.Replace(" ","").ToLowerInvariant() switch{"youtube"=>"YouTube","google"=>"Google",_=>null};
@@ -469,7 +477,7 @@ internal sealed class Conversation
         if(Is(s,@"(?:open|launch|start|run) (?:it|that|that one)(?: again| back up)?|(?:go|take me) (?:there|to it) again")){
             bool again=s.EndsWith("again") || s.EndsWith("up");
             if(last.Kind=="close" && last.Done && last.Thing!.Site==null)return new("open "+last.Thing.Name);
-            if(last.Kind=="minimize" && pc.Read(last.Thing!.Window) is {} f && last.Thing.Is(f))return Change("restore",f);
+            if(last.Kind=="minimize" && pc.Read(last.Thing!.Window) is {} f && last.Thing.Is(f))return Change("restore",f,pc);
             if(again && last.Kind is "site" or "open")return new(last.Request);
             if(again && last.Kind=="closetab" && last.Where!="")return new("go to "+last.Where);
             return null;

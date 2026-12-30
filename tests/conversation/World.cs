@@ -126,7 +126,7 @@ public partial class Popup
     }
     async Task<(string Bad,string Seen,int Judged,int Right,int Acted)> Converse(string line,int pause){
         StopSession();EndTurn();ResetTurns();ClearQueuedSpeech();
-        World.Now=new();SpokenProbe.After=e=>World.Now.After(World.OneSpelling(e));recentMinimized=null;SpokenProbe.Fresh?.Invoke(this);
+        SpokenProbe.Sound=false;World.Now=new();SpokenProbe.After=e=>World.Now.After(World.OneSpelling(e));recentMinimized=null;SpokenProbe.Fresh?.Invoke(this);
         using var mic=new CancellationTokenSource();live=mic;previous=World.Now.Front;
         recent=lastLive=earlyDone=echo=priorSpeech="";issuedAt=echoEnd=0;negativeUntil=0;recentPage=null;restoredLinks=null;pendingChoice=null;lastSpoken=null;standby=false;
         FreshConversation();Navigate.IsChecked=true;
@@ -141,6 +141,7 @@ public partial class Popup
                     case "screens":World.Now.Screens=int.Parse(x[1]);foreach(var each in World.Now.All)each.Screen=Math.Min(each.Screen,World.Now.Screens);break;
                     case "radios":foreach(bool wifi in new[]{true,false})((SpokenWindows)windows).Power[wifi]=[x[1]=="off"?RadioPower.Off:RadioPower.On];break;
                     case "automatic":Navigate.IsChecked=x[1]=="on";break;
+                    case "sound":SpokenProbe.Sound=x[1]=="on";break;
                     case "wait":World.Shift+=int.Parse(x[1])*1000L;break;
                     default:throw new InvalidDataException(turn);
                 }

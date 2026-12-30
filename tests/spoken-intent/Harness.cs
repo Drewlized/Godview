@@ -22,6 +22,7 @@ internal static class SpokenProbe{
     internal static TaskCompletionSource Reached=new();
     internal static Action<Popup>? Fresh;
     internal static Action<string>? After; // A richer imitation PC follows what was done.
+    internal static bool Sound;           // Another app plays while the person talks.
     internal static void Act(string name){lock(Effects)Effects.Add(name);After?.Invoke(name);}
     internal static T Act<T>(string name,T result){Act(name);return result;}
     internal static T Model<T>(string name,T result){lock(Effects)Models.Add(name);return result;}
