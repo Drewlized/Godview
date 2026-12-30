@@ -19,13 +19,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 4
+          fetch-depth: 0
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
       - shell: pwsh
         run: |
-          if('${{ matrix.version }}' -eq 'before'){ git checkout HEAD~2 -- src/InFront.cs }
+          if('${{ matrix.version }}' -eq 'before'){ git checkout 9fadf7f0aad00c2a33636c3ed1cc6f57ff186a23 -- src/InFront.cs src/Desktop.cs src/ControlExposure.cs }
           pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/Obstruction.ps1 -Minutes 10
           $code=$LASTEXITCODE
           exit $code
