@@ -850,6 +850,16 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 HandleWords("stop",true,[],default);
                 Assert(working.IsCancellationRequested && pendingTurns.Count==0,"Stop clears pending input and cancels work");
             }
+            using(var pausedOwner=new CancellationTokenSource()){
+                session=pausedOwner;State(2,"Acting");
+                HandleWords("pause task",true,[],default);
+                var finishingPaused=FinishWithSpeech(pausedOwner);
+                Assert(!finishingPaused.IsCompleted && session==pausedOwner && pausedTask!=null,
+                    "Task completion preserves spoken pause");
+                HandleWords("resume task",true,[],default);
+                await finishingPaused.WaitAsync(TimeSpan.FromSeconds(3));
+                Assert(session==null && pausedTask==null,"Resume releases paused completion");
+            }
             if(visualOnly){Log("VISUAL CHECK COMPLETE");return;}
             Navigate.IsChecked=false;
             Run("open YouTube");

@@ -491,29 +491,6 @@ public partial class Popup
         ReleaseStopHold();speechEpoch++;pendingTurns.Clear();
         heard="";spokenPoint=null;DropDraft();predictions.Reset();
     }
-    readonly Queue<(string words,Desktop.Pointing? point,long at,int id)> pendingTurns=new();
-    async Task FinishWithSpeech(CancellationTokenSource owner){
-        if(session!=owner)return;
-        // Preserve ownership only for finals already being verified. Partial speech
-        // never holds completion. Explicit cancellation still revokes ownership.
-        long deadline=Now+(voice.Language=="en"?3000:8000);
-        while(session==owner && !owner.IsCancellationRequested && mode==2 && !speakerTail.IsCompleted){
-            var tail=speakerTail;
-            try{await tail.WaitAsync(TimeSpan.FromMilliseconds(Math.Max(1,deadline-Now)),owner.Token);}
-            catch(OperationCanceledException){break;}
-            catch(TimeoutException){if(session==owner){pendingTurns.Clear();Caption("Voice check timed out. Please repeat.");}break;}
-            catch(Exception ex){Flow(phrase,"voice completion "+ex.GetType().Name);break;}
-            if(tail==speakerTail)break;
-        }
-        if(session!=owner)return;
-        EndTurn();ContinueSpeech();
-    }
-    void ContinueSpeech(){
-        if(StrongHold && session==null){AbortUnresolved(possibleStop!,"task ended");return;}
-        if(!Live || standby || session!=null || !pendingTurns.TryDequeue(out var next))return;
-        if(Now-next.at>15000){pendingTurns.Clear();Caption("That request expired. Please repeat.");return;}
-        Run(next.words,fromMic:true,point:next.point,turn:next.id);
-    }
     async Task OtherLanguage(Task prior,float[] samples,CancellationToken token,int epoch,
         CancellationTokenSource? owner,string language,bool verify,Desktop.Pointing? point){
         long start=Now;
