@@ -1,7 +1,7 @@
 name: Existing Windows tests
 on:
   push:
-    branches: ["windows-tests/**", "!windows-tests/probe", "!windows-tests/voice**"]
+    branches: ["windows-tests/**", "!windows-tests/probe", "!windows-tests/voice**", "!windows-tests/series-2-reply"]
 permissions:
   contents: read
 concurrency:
