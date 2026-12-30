@@ -987,9 +987,10 @@ public partial class Popup
                     if(WindowsControl.YesNo(refined)==false){
                         AnswerHeard("no",id);return;
                     }
-                    if(Approves(pending,streaming)!=Approves(pending,refined)){
-                        heardOpen=null;ClearCard();predictions.Reset();
-                        Caption("I couldn’t confirm that. Please repeat the full request.");
+                    // The quick reading was another request. The question stays, and is shown again. Any other
+                    // difference is only a word that the quick reader missed, and the careful reading decides.
+                    if(Approves(pending,refined) && !Approves(pending,streaming) && KnownAction(streaming)){
+                        predictions.Reset();Caption(HeardRequest.Question(pending.Words));
                         Flow(id,"confirmation disagreement");return;
                     }
                 }

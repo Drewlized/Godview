@@ -10,14 +10,15 @@ namespace DrewOrbit;
 internal static class HeardRequest
 {
     static readonly Dictionary<string,string> numbers="one two three four five six seven eight nine ten".Split(' ').Select((w,i)=>(w,i)).ToDictionary(p=>p.w,p=>(p.i+1).ToString());
+    static readonly HashSet<string> filler=[..("please the a an um uh er okay ok hey godview orbit just can could would will you now for me"+" ").Split(' ')];
+    // Punctuation, politeness, articles and number words never matter, and neither does where a name is split:
+    // one reading writes "PowerPoint", the other "power point". Each number stays by itself, with its sign and its point.
+    // “Tab 1 2” is not “tab 12”, and “-2” is not “2”.
     static string Key(string text){
-        string key=Regex.Replace(text.Trim().TrimEnd('.','!',',','?').ToLowerInvariant().Replace('’','\''),@"[\s,]+"," ").Trim();
-        key=Regex.Replace(key,@"^(?:(?:please|hey|godview|orbit|um|uh|er|okay|ok|just|(?:can|could|would|will) you) )+","");
-        key=Regex.Replace(key,@"(?: (?:please|for me))+$","");
-        key=Regex.Replace(key,@"^(close|delete|remove|erase|discard|uninstall|empty) (?:the|a|an) (?=\S)","$1 ");
-        // Keep word boundaries, signs and internal punctuation. “Tab 1 2” is not “tab 12”.
-        key=Regex.Replace(key,@"\b(chat gpt|you tube|note pad)\b",m=>m.Value.Replace(" ",""));
-        return string.Join(" ",key.Split(' ',StringSplitOptions.RemoveEmptyEntries).Select(w=>numbers.GetValueOrDefault(w,w)));
+        var words=Regex.Matches(text.ToLowerInvariant().Replace("'","").Replace("’",""),@"(?<!\S)-\d+(?:[.,]\d+)*|\d+(?:[.,]\d+)*|[^\W\d_]+").Select(m=>m.Value).ToList();
+        // "Delete a" names something. "Delete a file" doesn't mean "a".
+        string last=words.Count>1 && words[^1]=="a"?" a":"";
+        return string.Concat(words.Where(w=>!filler.Contains(w)).Select(w=>numbers.GetValueOrDefault(w,w)).Select(w=>char.IsDigit(w[^1])?" "+w+" ":w))+last;
     }
     internal static bool Same(string first,string final)=>Key(first) is {Length:>0} key && key==Key(final);
     internal static bool Negative(string text)=>Regex.IsMatch(text,
