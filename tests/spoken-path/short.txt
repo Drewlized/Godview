@@ -1,0 +1,41 @@
+New tab
+Next tab
+Close tab
+Go back
+Refresh
+Reload
+Mute
+Unmute
+Pause
+Play
+Next
+Next video
+Skip
+Volume up
+Volume down
+Louder
+Scroll up
+Scroll down
+Page down
+Go to the top
+Open YouTube
+Open Chrome
+Open Gmail
+Open Notepad
+Open Discord
+Open Steam
+Settings
+Screenshot
+Minimize
+Maximize
+Zoom in
+Zoom out
+Full screen
+Copy that
+Paste
+Undo
+Enter
+What time is it
+Help
+Stop | STOP
+Cancel | STOP
