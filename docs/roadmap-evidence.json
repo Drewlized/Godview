@@ -137,6 +137,23 @@
         "result": "DetailReader.ReadDisplay acquires one of two OcrSlots before allocating a full display bitmap. Other DetailReader calls share the same capacity. Four new assertions simulated eight requests, two admitted captures, six cancellations before entry, a stalled decoder, a fresh request and fault recovery. All 29 live-capture checks passed. The card-consensus suite also passed 625 synthetic combinations plus eight crop and three cancellation cases.",
         "limitations": "The limit applies to full display search buffers, not all application memory. No measured RAM or latency gain. Next measure peak private bytes and frame age on three physical displays with cancellation and hotplug.",
         "evidence": "docs/verification/live-capture.md"
+      },
+      {
+        "status": "in-progress",
+        "scope": "fixture",
+        "revision": "c25bc37f8992771ba57333f5ade4182c102b139b",
+        "checks": [
+          "dotnet build src/DrewOrbit.csproj -c Release -p:EnableWindowsTargeting=true --no-restore",
+          "dotnet run --project tests/live-capture --no-restore",
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "Desktop.SamplePanels, Latest and FullView now bind cached frames to the complete numbered monitor layout. A change during sampling clears buffered frames. CanReusePanels accepts a matching layout at 374 ms and rejects 375 ms, negative ages and changed device, number, primary flag, position or dimensions. The eight layout assertions passed among 37 capture checks. [Windows validation](https://github.com/Drewlized/Godview/actions/runs/52745982972/job/163250712396) passed 225 offline checks.",
+        "limitations": "A device swap invisible to Windows display metadata cannot be detected. Reconnect, rotate and renumber real displays during continuous capture.",
+        "evidence": "docs/verification/display-search-routing.md"
+      },
+      {
+        "revision": "73c073bd73a8f835d69f5e96c3f8cb66036712e3",
+        "evidence": "docs/verification/ocr-guide-handoff.md"
       }
     ]
   },
@@ -224,6 +241,10 @@
       {
         "revision": "8dc8eab91539e7d1d9e791aeafa6ac63441d1b4f",
         "evidence": "docs/verification/control-read-budget.md"
+      },
+      {
+        "revision": "73c073bd73a8f835d69f5e96c3f8cb66036712e3",
+        "evidence": "docs/verification/ocr-guide-handoff.md"
       }
     ]
   },
@@ -342,5 +363,31 @@
     "result": "18 synthetic correlation cases and 227 Windows offline checks passed. An isolated search measured 0.33 ms versus 0.51 ms for the exact scan on one machine.",
     "limitations": "Physical echo, double-talk and recognition quality and end-to-end CPU remain unverified.",
     "evidence": "docs/verification/echo-correlation.md"
+  },
+  "P0-09": {
+    "status": "in-progress",
+    "scope": "fixture",
+    "revision": "432c9a9f9ce97ebad4d04c4f075abef3bc88cc60",
+    "checks": [
+      "dotnet build src/DrewOrbit.csproj -c Release -p:EnableWindowsTargeting=true --no-restore",
+      "dotnet run --project tests/live-capture --no-restore",
+      "pwsh -NoProfile -File tests/Offline.ps1"
+    ],
+    "result": "ScreenLookup.Parse separates the label from the requested display. Popup.Run prioritizes explicit local text searches over browser submission. Desktop.PageQuery rejects display lookups. Desktop.SearchLayout narrows LocateScreen before any pixel capture. 50 live-capture checks passed, including 13 parser cases. [Hosted Windows offline](https://github.com/Drewlized/Godview/actions/runs/52746608252/job/163252796294) passed 230 checks, including an injected capture that throws if the unrequested display is touched.",
+    "limitations": "The route covers explicit English display suffixes. Test typed and spoken requests with Chrome focused, a disposable site logging submissions and an unavailable monitor. Require zero website submissions for local requests. Check explicit site searches and Wikipedia separately.",
+    "evidence": "docs/verification/display-search-routing.md",
+    "additionalEvidence": [
+      {
+        "status": "in-progress",
+        "scope": "fixture",
+        "revision": "5d8de7f5705dd49d54c405dae7ee32cf16ff2497",
+        "checks": [
+          "dotnet build src/DrewOrbit.csproj -c Release -p:EnableWindowsTargeting=true --no-restore"
+        ],
+        "result": "Actions.CommandText keeps “on my desktop” when it scopes a local lookup. A before/after probe showed that “find invoice on my desktop” and “please look for print queue on my desktop, thanks!” previously produced page queries. Both now preserve local scope. Launch and dictation controls retained their expected text.",
+        "limitations": "The Linux probe extracted CommandText and PageQuery with a passthrough RequestForm. The full Windows checks are in [the push workflow](https://github.com/Drewlized/Godview/actions/runs/52746912605). Verify end-to-end recognition and dispatch independently.",
+        "evidence": "docs/verification/display-search-routing.md"
+      }
+    ]
   }
 }

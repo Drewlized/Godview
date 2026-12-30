@@ -85,7 +85,11 @@ public static partial class Desktop
                 if(title.Length<3 || !full.StartsWith(title,StringComparison.Ordinal))continue;
                 // Require a separate label and a recognizable metadata suffix.
                 // Never treat a title continuation such as "Part 2" as metadata.
-                if(!Regex.IsMatch(full[title.Length..],@"^(?:\s+[·|—-]\s+|,\s+)(?:[0-9][0-9.,]*[kmb]? views?\b|(?:\d{1,2}:)?\d{1,2}:[0-5]\d\b)"))continue;
+                var suffix=Regex.Match(full[title.Length..],@"^(?:\s+[·|—-]\s+|,\s+)(?<value>.+)$");
+                if(!suffix.Success)continue;
+                string value=suffix.Groups["value"].Value;
+                bool views=Regex.IsMatch(value,@"^(?:[0-9]{1,12}|[0-9]{1,3}(?:,[0-9]{3}){1,3}|[0-9]{1,3}(?:\.[0-9]{1,2})?[kmb]) views?$");
+                if(!views && !(Regex.IsMatch(value,@"^(?:[0-9]{1,2}:)?[0-9]{1,2}:[0-5][0-9]$") && ClipLength(value)>0))continue;
                 result.Add(new(i,title,link.Box));
             }
         }

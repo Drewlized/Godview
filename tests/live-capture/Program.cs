@@ -110,6 +110,19 @@ await Task.WhenAll(pair).WaitAsync(limit);
 Desktop.Monitor left=new(1,"DISPLAY1",new(-1920,0,1920,1080),false);
 Desktop.Monitor mainPanel=new(2,"DISPLAY2",new(0,0,1920,1080),true);
 Desktop.Monitor[] displays=[left,mainPanel];
+var rightPanel=mainPanel with {Number=3,Device="DISPLAY3",Primary=false,Bounds=new(1920,0,1200,1920)};
+var stacked=rightPanel with {Bounds=new(0,-1080,1920,1080)};
+Check(Desktop.MiddleMonitor([rightPanel,left,mainPanel])==mainPanel,"unique horizontal middle regardless of numbering");
+Check(Desktop.MiddleMonitor([left,mainPanel,stacked])==null,"two displays tied at middle");
+Check(Desktop.MiddleMonitor(displays)==null,"no middle in even layout");
+Check(Desktop.MiddleMonitor([mainPanel])==mainPanel,"single monitor retained");
+foreach(var alias in new[]{"middle","center","centre"})
+    Check(ScreenLookup.Parse($"find total on the {alias} screen")==new ScreenLookup("total",alias+" screen"),"OCR scope "+alias);
+var matchSnapshot=new Desktop.SearchSnapshot(displays,10000);
+Check(matchSnapshot.IsCurrent([left with {},mainPanel],10374),"fresh OCR guide after dispatcher handoff");
+Check(!matchSnapshot.IsCurrent(displays,10375),"queued OCR guide expired");
+Check(!matchSnapshot.IsCurrent([left with {Bounds=new(-1080,0,1080,1920)},mainPanel],10001),"rotation after OCR");
+Check(!matchSnapshot.IsCurrent([left,mainPanel with {Device="DISPLAY4"}],10001),"replacement after OCR");
 Check(Desktop.CanReusePanels(displays,[left with {},mainPanel with {}],374),"equivalent offset display layout");
 Check(!Desktop.CanReusePanels(displays,[left with {Device="DISPLAY3"},mainPanel],0),"same bounds different device");
 Check(!Desktop.CanReusePanels(displays,[left,mainPanel with {Primary=false}],0),"primary changed");
@@ -132,3 +145,16 @@ Check(ScreenLookup.Parse("do not find invoice on display 2")==null,"negation unt
 Check(ScreenLookup.Parse("show me numbers on monitor 2")==null,"numbered controls untouched");
 Check(ScreenLookup.Parse("show me what is on display 2")==null,"display description untouched");
 Check(ScreenLookup.Parse("highlight the text Export on the second display")==new ScreenLookup("Export","second display"),"explicit highlight");
+
+string[] ScopeOf(string command){
+    var scope=ScreenLookup.Parse(command)?.Scope??throw new Exception(command);
+    return ScreenLookup.Targets(scope);
+}
+Check(ScopeOf("find invoice on monitors 1 and 3").SequenceEqual(new[]{"display 1","display 3"}),"nonadjacent subset");
+Check(ScopeOf("look for code 82 across my displays 1, 2, and 4").Length==3,"serial comma");
+Check(ScopeOf("find text on monitor two and screen #4").SequenceEqual(new[]{"display two","display 4"}),"repeated display noun");
+Check(ScopeOf("locate report in screens 2,3").Length==2,"compact list");
+Check(ScopeOf("find notes on screen 2 or 3").Length==0,"alternative requires clarification");
+Check(ScopeOf("find notes on screen 1 and 99").Last()=="display 99","missing peer not silently dropped");
+Check(ScopeOf("find notes on the primary screen").Single()=="primary screen","direction remains scoped");
+Check(ScreenLookup.Parse("search this page for monitors 1 and 2")==null,"explicit page literal");

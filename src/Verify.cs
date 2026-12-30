@@ -414,6 +414,16 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             bool unavailableScreen=false;
             try{Desktop.SearchLayout(screens,"monitor 9");}catch(InvalidOperationException){unavailableScreen=true;}
             Assert(unavailableScreen,"Missing display must not expand the search");
+            Assert(Desktop.PageQuery("find invoice on monitors 1 and 3")==null &&
+                Desktop.SearchLayout(screens,"monitors 1, one and 3").SequenceEqual(new[]{screens[0],screens[2]}),
+                "Named monitor lists stay local and duplicate aliases are scanned once");
+            foreach(string badScope in new[]{"displays 1 and 9","screen 1 or 2"}){
+                int draws=0;
+                try{
+                    await Desktop.LocateScreen("invoice",default,screens,(_,_)=>Interlocked.Increment(ref draws),scope:badScope);
+                    throw new Exception("Accepted an unavailable or ambiguous monitor list");
+                }catch(InvalidOperationException){Assert(draws==0,"Invalid monitor list stopped before capture");}
+            }
             var edgeMatch=await Desktop.LocateScreen("pluto",default,screens,(dc,r)=>{
                 dc.Clear(System.Drawing.Color.Black);using var f=new System.Drawing.Font("Arial",60,System.Drawing.GraphicsUnit.Pixel);
                 if(r.Left>0)dc.DrawString("PLUTO",f,System.Drawing.Brushes.White,r.Width-254,r.Height-96);
@@ -614,6 +624,10 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             var cardA=new Desktop.WebLink(null!,"Preview","https://example.org/videos/a",new(-500,150,260,130),"thumbnail");
             var textA=cardA with{Title="Lake view",Box=new(-458,314,190,26),Id=""};
             var enriched=cardA with{Title="Lake View · 12K views"};
+            bool HasCaption(string suffix)=>Desktop.CardCaptions([cardA with{Title="Lake view, "+suffix}],[textA]).Length==1;
+            Assert(new[]{"1 view","12,345 views","1.2M views","7:12","1:07:12"}.All(HasCaption) &&
+                new[]{"12K views — Sponsored","12,,345 views","7:12.5","1:70:30","7:12 or 8:35","0:00"}.All(x=>!HasCaption(x)),
+                "Only a complete view count or valid duration can corroborate a caption");
             var headings=Desktop.CardCaptions([enriched],[enriched,textA]);
             var enrichedKey=Desktop.CardTitleKey(enriched.Title);
             Assert(Desktop.ResolveCardTitle([enrichedKey],lakeChoice,headings)==0 &&

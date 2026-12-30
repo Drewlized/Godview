@@ -9,14 +9,17 @@ public static partial class Desktop{
     internal static string? ScreenTerm(string cmd)=>
         ScreenLookup.Parse(cmd) is {} search ? VideoGoal.Clean(search.Label) : null;
 
+    internal static bool CurrentSearch(SearchSnapshot snapshot)=>snapshot.IsCurrent(Monitors(),Environment.TickCount64);
+
     internal static Monitor[] SearchLayout(Monitor[] layout,string? scope){
         if(scope==null)return layout;
-        var selected=SelectMonitor(scope,layout,null);
-        if(selected==null)throw Error("Which display should I search?");
-        return [selected];
+        var targets=ScreenLookup.Targets(scope);
+        if(targets.Length==0)throw Error("Which display should I search?");
+        return targets.Select(name=>SelectMonitor(name,layout,null) ??
+            throw Error("Which display should I search?")).Distinct().ToArray();
     }
 
-    internal static async Task<(Rectangle area,string text)> LocateScreen(string label,CancellationToken ct,Monitor[]? fixture=null,Action<Graphics,Rectangle>? draw=null,string? scope=null){
+    internal static async Task<(Rectangle area,string text)> LocateScreen(string label,CancellationToken ct,Monitor[]? fixture=null,Action<Graphics,Rectangle>? draw=null,string? scope=null,Action<SearchSnapshot>? onMatch=null){
         var layout=fixture??Monitors();
         var selected=SearchLayout(layout,scope);
         var results=await Task.WhenAll(selected.Select(m=>Task.Run(async()=>{
@@ -30,8 +33,11 @@ public static partial class Desktop{
         ct.ThrowIfCancellationRequested();
         if(fixture==null && !layout.SequenceEqual(Monitors()))throw Error("Display layout changed. Ask again.");
         var matches=results.Where(s=>s.x!=-1).ToArray();
-        if(matches.Length==0)return (Rectangle.Empty,scope==null?"I couldn’t read that label on any display.":
-            $"I couldn’t read that label on display {selected[0].Number}.");
+        if(matches.Length==0){
+            string where=scope==null?"any display":selected.Length==1?$"display {selected[0].Number}":
+                "displays "+string.Join(", ",selected.Select(m=>m.Number));
+            return (Rectangle.Empty,$"I couldn’t read that label on {where}.");
+        }
         if(matches.Length>1 || matches[0].x==-2)return (Rectangle.Empty,"More than one match on display "+string.Join(", ",matches.Select(s=>s.m.Number))+".");
         var hit=matches[0];var bounds=hit.m.Bounds;
         // Another monitor may finish much later. Recheck the actual phrase,
@@ -41,6 +47,7 @@ public static partial class Desktop{
         var source=hit.crop.Location;
         source.Offset(bounds.Location);
         using var fresh=new Bitmap(hit.crop.Width,hit.crop.Height,PixelFormat.Format24bppRgb);
+        long recapturedAt=Environment.TickCount64;
         using(var g=Graphics.FromImage(fresh)){
             if(draw==null)g.CopyFromScreen(source,Point.Empty,fresh.Size);
             else{
@@ -51,6 +58,7 @@ public static partial class Desktop{
         var currentPixels=DetailReader.ReadDisplayPatch(fresh,new Rectangle(Point.Empty,fresh.Size));
         ct.ThrowIfCancellationRequested();
         if(!hit.pixels.AsSpan().SequenceEqual(currentPixels))return (Rectangle.Empty,changed);
+        onMatch?.Invoke(new SearchSnapshot(layout,recapturedAt));
         int x=bounds.Left+hit.x,y=bounds.Top+hit.y;
         return (new Rectangle(x-4,y-4,8,8),$"I found {label} on display {hit.m.Number}.");
     }
@@ -106,12 +114,21 @@ public partial class Popup{
         if(term.Length<2)return "Which words should I find on the display?";
         HideGuide();
         floatingWords?.Hide();
+        Desktop.SearchSnapshot? snapshot=null;
         var result=await RunDisplaySearch(async ct=>{
             await Task.Delay(80,ct);
-            return await Task.Run(()=>Desktop.LocateScreen(term,ct,scope:lookup.Scope),ct);
+            return await Task.Run(()=>Desktop.LocateScreen(term,ct,scope:lookup.Scope,onMatch:match=>snapshot=match),ct);
         },token);
         token.ThrowIfCancellationRequested();
-        if(!result.area.IsEmpty){HideGuide();guideArrow=GuideOverlay.Create(result.area,term);guideArrow?.Show();}
+        if(!result.area.IsEmpty){
+            // Dispatcher backlog or a display change can invalidate the worker's crop.
+            if(snapshot==null || !Desktop.CurrentSearch(snapshot))
+                return "The display changed or the search result expired. Please ask again.";
+            HideGuide();
+            guideArrow=GuideOverlay.Create(result.area,term);
+            if(guideArrow==null)return "I found the text but couldn’t place the guide on screen.";
+            guideArrow.Show();
+        }
         return result.text;
     }
 }
