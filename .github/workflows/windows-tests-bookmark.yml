@@ -1,0 +1,35 @@
+name: Bookmark a page
+on:
+  push:
+    branches: [windows-tests/bookmark-page]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-bookmark-page
+  cancel-in-progress: true
+jobs:
+  page:
+    name: ${{ matrix.browser }}
+    runs-on: windows-2025
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, edge]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          $exe = if ('${{ matrix.browser }}' -eq 'chrome') { 'C:\Program Files\Google\Chrome\Application\chrome.exe' } else { 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe' }
+          # Every window here is an administrator window. Only that one check is off in this test build.
+          foreach ($c in @(@('Desktop.cs', 'out int elevated,4,out _) && elevated==0', 'out int elevated,4,out _) && elevated>=0'), @('WindowReason.cs', 'elevated!=0?Refusal.Administrator', 'elevated<0?Refusal.Administrator'))) {
+            $p = "$PWD/src/$($c[0])"; $s = [IO.File]::ReadAllText($p); if (!$s.Contains($c[1])) { throw "Update: $($c[0])" }; [IO.File]::WriteAllText($p, $s.Replace($c[1], $c[2]))
+          }
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -v q -o app
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          dotnet run -c Release --project tests/bookmark-page -- (Resolve-Path app).Path $exe 2>&1; exit $LASTEXITCODE
