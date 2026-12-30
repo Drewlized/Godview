@@ -107,6 +107,7 @@ public partial class Popup{
     }
     void SubmitSpeech(string words,Desktop.Pointing? point,int id){
         string transcript=words;
+        KeepOpened();
         if(session!=null && Steering.EndsTask(words)){Cancel(this,new());return;}
         // Typed requests have negative ids. They also wait behind a step review,
         // and never answer it.
@@ -163,6 +164,7 @@ public partial class Popup{
     }
     partial void Answering(ref bool answering);
     partial void NoteOpening(string words);
+    partial void KeepOpened();
     partial void TakeBackOpened(string corrected,bool replaced);
     static partial void KnownName(string said,ref string? name);
     static string? PlainName(string said){string? name=null;KnownName(said,ref name);return name;}

@@ -55,6 +55,16 @@ foreach(var s in new[]{"hey Sam, come look at this","turn off the oven, please",
 foreach(var s in new[]{"open Chrome","close the window","turn off the light","it's too loud","I can't hear anything","the mouse is so slow","the text is so small","yes","okay","go back","go to the last page","search for door handles","I need somewhere to jot this down",
     "open the door game","I want to watch something","hey Godview, open Chrome","can you hear me","look at this","give me the weather"})Check(!PlainSpeech.Remark(s),"not a remark: "+s);
 
+// Found in review: words that take the request back, someone else's words, and titles.
+foreach(var s in new[]{"close this tab, I guess not","close this tab, I don't think so","close this tab, I'm joking","close this tab, I still need it","close this tab, I'm not done with it","close this tab, I take that back","Close this tab. Not.",
+    "press enter, I'm not sure","select all, I'm not sure","press enter, it's too early","close this tab because that would be stupid","Close this tab. That's what she wants.","Close this tab. Ha, got you.",
+    "she's like, close this tab","the guy on TV goes, open Chrome","my mom always yells, turn it down","He shouted. Close this tab.","The guy goes. Mute it.","the next step is, press enter","I can't, close this tab","I refuse to, close this tab","The instructions are simple. Press enter.",
+    "google how to say please","search YouTube for some nights","search Google for thank you","search Google for like a virgin"})Leaves(s);
+Finds("search YouTube for some lofi beats","search YouTube for lofi beats");
+Finds("close this tab, I'm done with it","close this tab");
+Finds("search Google for pasta please","search Google for pasta");
+foreach(var s in new[]{"I might, no, stop","not now, stop","I hate that, no, stop","this was so weird, never mind","you already opened it, no, cancel","open the door, no wait, stop","Chrome is so slow, forget it","not now, no, stop it"})Check(!PlainSpeech.Remark(s),"a stop inside a remark: "+s);
+
 HashSet<nint> before=[1,2,3];
 Check(JustOpened.Added(before,[4],true)==4,"the one new window");
 Check(JustOpened.Added(before,[2,4],false)==4,"a second Notepad window");

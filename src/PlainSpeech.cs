@@ -37,7 +37,8 @@ internal static class PlainSpeech{
         @"(?:no[, ]+)*i(?:'m not| wasn't| was not| am not| was| am|'m) (?:talking|speaking) (?:to|with)\b.*$|not now\b.*$|(?:thank you|thanks|perfect|great)[,. ]+that's (?:all|it|everything)$|"+
         @"the (?:volume|sound|brightness|screen) is (?:perfect|fine|good|great|okay|ok|just right)\b.*$|(?!(?:the |my )?(?:mouse|pointer|cursor|video|text|screen|sound|volume)\b)(?:my |the )?\w+ is (?:so|really|pretty|super) (?:slow|fast|annoying|cool|good|nice|weird|funny|crazy)(?: (?:today|lately|now|right now))?$|"+
         @"the (?:word|phrase|line) (?:is|was)\b.*$|(?=\S+[,. ]+\S)(?:(?:uh[- ]huh|mm[- ]?hmm|yeah|yep|yes|okay|ok|right|sure|haha+|cool|nice)[,. ]*)+$)",Opt);
-    internal static bool Remark(string text)=>text.Length<300 && text.IndexOfAny(['"','\u201c'])<0 && Remarks.IsMatch(Ends(text.Replace('\u2019','\'')));
+    // A stop inside a remark is still a stop: "I hate that, no, stop".
+    internal static bool Remark(string text)=>text.Length<300 && !Is(text,@"\b(?:stop|cancel|never ?mind|forget (?:it|that)|hold on|hang on|scratch that|no,? wait|wait,? no|quit it|abort)\b") && text.IndexOfAny(['"','\u201c'])<0 && Remarks.IsMatch(Ends(text.Replace('\u2019','\'')));
 
     static string[]? Changed(string? found,string said,string text="")=>found!=null?
         Ends(found).Equals(Ends(said),StringComparison.OrdinalIgnoreCase)?null:[found]:null;
@@ -55,12 +56,13 @@ internal static class PlainSpeech{
             if(next==s)break;s=next;
         }
         for(int i=0;i<6;i++){
-            string next=Ends(Swap(s,@"(?<=\S)[\s,]+"+Tail+"$",""));
+            // "Google how to say please" and "search for thank you" end with what is looked for.
+            string next=Ends(Swap(s,@"(?<=\S)(?<!\b(?:for|say|says|saying|mean|means|spell|called|word|about))[\s,]+"+Tail+"$",""));
             if(next==s || next.Length==0)break;s=next;
         }
         // Hesitations inside the request.
         s=Swap(s,@"(?<=\w)\s*,?\s+(?:um+|uh+|erm+|hmm+)\b[,.]?(?=\s)","");
-        s=Swap(s,@"(?<=\b(?:to|at|for|a|the|on|from|in)),? like,?(?= )","");
+        s=Swap(s,@"(?<=\b(?:to|at|for|a|the|on|from|in)),? like,?(?= )(?! an? \w+$)","");
         return Swap(s,@"\s+"," ");
     }
 
@@ -145,7 +147,8 @@ internal static class PlainSpeech{
         x=Ends(x);
         // The reason for a search is not part of it. "Why ... because" is a question about one.
         if(!Is(x,@"^(?:why|what|is|does)\b"))x=Swap(x,@"^(?<x>\S+ \S.*?),? (?:because|cause|'cause|so (?:that )?(?:i|we)) (?:i|we|my|it|he|she|they|the)\b.*$","${x}");
-        for(int i=0;i<3;i++)x=Ends(Swap(Swap(x,@"^(?:some|something like|like|for|um+|uh+)[ ,]+(?=\S)",""),@",? (?:please|real quick|for me|thank you|thanks)$",""));
+        // "Some nights" and "like a virgin" are titles. Of "some lofi beats" two words are left.
+        for(int i=0;i<3;i++)x=Ends(Swap(Swap(x,@"^(?:(?:some|something like|like(?! an?\b)|for)[ ,]+(?=\S+ \S)|(?:um+|uh+)[ ,]+(?=\S))",""),@"(?<=\S)(?<!\b(?:for|say|says|saying|mean|means|spell|called|word|about|please)),? (?:please|real quick|for me|thank you|thanks)$",""));
         return x;
     }
 
@@ -246,8 +249,8 @@ internal static class PlainSpeech{
     }
 
     // ---- A request with a reason or a remark to someone else ------------------------------------------
-    const string Told=@"\b(?:said|says|say|saying|told|tells|tell (?:him|them|you)|asked|asks|typed|types|wrote|reads|called|means?|word|words|phrase|command|example|lyrics?|video|if|when|whenever|after|before|until|till|once|unless|tomorrow|yesterday|later|tonight|next week|remember|remind|forget|imagine|suppose|pretend|should|would|might|maybe|wonder|how|why|joke|kidding)\b";
-    const string TakesBack=@"^(?:no|nope|nah|don't|do not|never ?mind|wait|stop|cancel|not (?:yet|now|that|this|it|really)|actually|my (?:bad|mistake)|oops|whoops|rather|or|and|but|then|also|instead|except|unless|if|when|after|before|i mean|i meant|sorry|scratch|forget|undo)\b(?!,? i was (?:talking|speaking))|\b(?:changed my mind|never ?mind|forget (?:it|that|about)|(?:it's|that's|we're|i'm) (?:fine|good|okay|ok|enough|wrong)\b|don't (?:do|need (?:you|it to))|(?:didn't|don't|did not|do not) (?:want|mean|say|ask)|i'd rather|not yet|just kidding|i said)";
+    const string Told=@"\b(?:said|says|say|saying|told|tells|tell (?:him|them|you)|asked|asks|typed|types|wrote|reads|called|means?|word|words|phrase|command|example|lyrics?|video|if|when|whenever|after|before|until|till|once|unless|tomorrow|yesterday|later|tonight|next week|remember|remind|forget|imagine|suppose|pretend|should|would|might|maybe|wonder|how|why|joke|joking|kidding|goes|went|yells?|yelled|yelling|shouts?|shouted|shouting|screams?|screamed|keeps?|kept|repeats?|repeating|telling|label(?:l?ed)?|labels|instructions?|steps?|rules?|quot(?:e|es|ing))\b|\b(?:is|are|was|were|he's|she's|it's|they're|all|i'm) like\b";
+    const string TakesBack=@"^(?:no|nope|nah|don't|do not|never ?mind|wait|stop|cancel|not (?:yet|now|that|this|it|really)|actually|my (?:bad|mistake)|oops|whoops|rather|or|and|but|then|also|instead|except|unless|if|when|after|before|i mean|i meant|sorry|scratch|forget|undo)\b(?!,? i was (?:talking|speaking))|\b(?:changed my mind|never ?mind|forget (?:it|that|about)|(?:it's|that's|we're|i'm) (?:fine|good|okay|ok|enough|wrong)\b|don't (?:do|need (?:you|it to))|(?:don't|do not) think so|(?:guess|hope|think|believe) not\b|hope you|you wish|take (?:that|it) back|still (?:need|want|using|reading|have)|not (?:done|finished|ready|sure|what)|bad idea|stupid|dumb|a mistake|too early|joking|quoting|got you|oh no|hold on|hang on|(?:didn't|don't|did not|do not) (?:want|mean|say|ask)|i'd rather|not yet|just kidding|i said)";
     const string Doing=@"^(?:open|close|type|write|click|press|play|pause|scroll|go|turn|set|put|make|search|find|google|move|copy|paste|send|call|read|show|delete|save|select|drag|reply|email|create|add|remove|start|resume|mute|unmute|minimi[sz]e|maximi[sz]e|download|install|book|buy|order|switch|change|use|try|do|keep|leave)\b";
     static string? Around(string text,Func<string,string?> name){
         // Whole sentences: one request, and the rest is for someone else.
@@ -260,36 +263,48 @@ internal static class PlainSpeech{
                 if(only!=null)return null;
                 only=found;at=i;
             }
-            if(only==null)return null;
+            if(only==null || Careful.IsMatch(only) && lines.Where((_,i)=>i!=at).Any(l=>!Harmless(l)))return null;
             for(int i=0;i<lines.Length;i++){
                 if(i==at)continue;
                 string other=Core(lines[i]);
                 if(Is(other,Doing) || Dictates(other) && !Is(other,"^tell (?:her|him|them|mom|dad)\\b"))return null;
                 if(i>at && Is(other,TakesBack))return null;
-                if(i<at && (Is(other,@"\b(?:said|says|say|like|told me|typed|reads|wrote|step is|word is)$") || Is(lines[i],@"^(?:if|when|before|after|unless|don't|do not|never|remember|remind)\b")))return null;
+                if(i<at && (Is(other,@"\b(?:said|says|say|like|told me|typed|reads|wrote|step is|word is|goes|went|yells?|yelled|yelling|shouted|shouting|screamed|telling me)$") || Is(lines[i],@"^(?:if|when|before|after|unless|don't|do not|never|remember|remind)\b")))return null;
             }
             return only;
         }
         return lines.Length==1?Clause(text,name):null;
     }
+    // Closing, keys, undo and select can lose work. Around those only politeness or a clear reason may be left out.
+    static readonly Regex Careful=new(@"^(?:close|press|undo|redo|select)\b",Opt);
+    static bool Harmless(string rest)=>Core(rest) is var s && (s.Length==0 || Is(s,"^(?:"+Filler+"|"+Tail+")$") ||
+        !Is(s,TakesBack) && !Is(s,Told) && Is(s,@"^(?:(?:i|we) (?:already|don't need (?:it|this|that)(?: anymore| any more)?$)|(?:i|we)(?:'m| am|'re| are|'ve| have) (?:already |all )?(?:done|finished|through|read|seen|bored)\b|(?:since|because) (?:i|we)(?:'m| am|'re| are) (?:done|finished)\b|(?:yeah|yes|no|okay|ok)?,? ?i'll be (?:right )?(?:there|back)\b)"));
     static string? Clause(string text,Func<string,string?> name){
+        string? found=Inside(text,name,out string around);
+        return found!=null && Careful.IsMatch(found) && !Harmless(around)?null:found;
+    }
+    static string? Inside(string text,Func<string,string?> name,out string around){
+        around="";
         // "Scroll down because I want to read the rest".
         var m=Regex.Match(text,@"^(?<do>.+?),? (?:because|cause|'cause|since|so (?:that )?(?=(?:i|we|he|she|they|it|my|the)\b))\b(?<why>.+)$",Opt);
-        if(m.Success && Whole(m.Groups["do"].Value,name) is {} reasoned && !Is(m.Groups["why"].Value,@"\b(?:never ?mind|forget it|changed my mind)\b"))return reasoned;
+        if(m.Success && Whole(m.Groups["do"].Value,name) is {} reasoned && !Is(m.Groups["why"].Value,@"\b(?:never ?mind|forget it|changed my mind|stupid|dumb|crazy|bad)\b"))return reasoned;
         // "My eyes hurt so set the brightness to twenty", "I'm bored, so open YouTube".
         foreach(Match so in Regex.Matches(text,@",?\s+(?:and |but )?(?:so|anyway|anyways)\b,?\s+",Opt).Reverse())
             if(Whole(text[(so.Index+so.Length)..],name) is {} after)return Lead(text[..so.Index])?after:null;
         for(int comma=text.LastIndexOf(", ",StringComparison.Ordinal);comma>0;comma=text.LastIndexOf(", ",comma-1,StringComparison.Ordinal)){
             string before=text[..comma],after=text[(comma+2)..];
-            if(Whole(after,name) is {} last)return Lead(before)?last:null;
+            if(Whole(after,name) is {} last){around=before;return Lead(before)?last:null;}
             // "You can close this tab, I already read it".
-            if(Whole(before,name) is {} first)
+            if(Whole(before,name) is {} first){
+                around=after;
                 return Is(after,@"^(?:i|i'm|i've|you|it|it's|she|she's|he|he's|we|we're|they|they're|my|this|that|that's|there|there's)\b") && !Is(after,TakesBack) && !Is(after,Told)?first:null;
+            }
         }
         return null;
     }
     // A statement or a call for attention. It may not limit, report or question the request.
     // "I need to write something down" gives a reason. It is not a request to write.
     static bool Lead(string before)=>(Is(before,@"^(?:"+Filler+@"[\s,]+)*i(?:'m| am)? (?:need to|have to|gotta|want to|wanna|gonna|going to)\b")?Swap(before,"^(?:"+Filler+@"[\s,]+)*",""):Core(before)) is var said && !Is(said,Told) && !Is(said,Doing) && !Dictates(said) && !Is(before,@"\?|\b(?:don't|do not|never) (?!know|like|have|see|feel|understand)\w+|^(?:no|wait|not)\b") &&
+        !Is(said,@"\b(?:to|like|can't|cannot|won't|refuse|if|that|is|let me)$") &&
         Is(said,@"^(?:i|i'm|i've|i'll|my|it|it's|the|this|that|that's|we|we're|he|she|they|there|there's|since|watch|hold|one|give me|mom|dad|look|check|see|"+Filler+@")\b");
 }

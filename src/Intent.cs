@@ -208,7 +208,11 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
         {
             if(Value=="Paint" && Apps.Has("Paint")){Apps.Open("Paint");return "Opening Paint.";}
             if(Apps.TakeEarly(Value))return "Opening "+Value+".";
-            if(DirectApp(Value))return Actions.Match("open "+Value,0)?.Text??"I couldn't open that app.";
+            if(DirectApp(Value)){
+                string? done=Actions.Match("open "+Value,0)?.Text;
+                if(done?.StartsWith("Opening",StringComparison.Ordinal)==true)Apps.Note(Value);
+                return done??"I couldn't open that app.";
+            }
             Apps.Open(Value);
             return $"Opening {Value}.";
         }

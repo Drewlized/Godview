@@ -378,6 +378,7 @@ public partial class Popup : Window
     void StopSession()
     {
         pendingChoice=null;
+        KeepOpened();
         SettleEarly(null);
         ForgetWindowsTurn();
         lastSpoken=null;
