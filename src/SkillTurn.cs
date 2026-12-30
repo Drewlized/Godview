@@ -46,7 +46,9 @@ public partial class Popup
     async Task<string?> CarrySkill(string goal,IntPtr window,string app,KnownStep[] steps,CancellationToken token,int traceId)
     {
         var r=await RunKnown(goal,window,steps,token,traceId,h=>Desktop.SkillPlace(h).Contains(app));
-        return !r.Sent && r.Why is (FastWhy.NotFound or FastWhy.Ambiguous)?null:r.Text;
+        // A button such as "Start Recording" is never pressed by known steps. The planner may, after the question that it asks today.
+        bool own=steps[^1].Do==KnownDo.Yours;
+        return !r.Sent && (r.Why is FastWhy.NotFound or FastWhy.Ambiguous || r.Why==FastWhy.Person && !own)?null:r.Text;
     }
 
     async Task<string?> SkillTurn(string q,IntPtr target,CancellationToken token,int traceId)

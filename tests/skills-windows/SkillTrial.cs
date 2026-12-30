@@ -69,25 +69,43 @@ internal static class SkillTrial{
         EnumWindows((h,_)=>{if(IsWindowVisible(h) && Desktop.Name(h) is {Length:>0} n && Process_(h)==process && Regex.IsMatch(n,title))found.Add(h);return true;},0);
         return found.ToArray();
     }
+    // Windows has kinds that .NET does not know.
+    static string Kind(ControlType? t)=>t?.ProgrammaticName.Replace("ControlType.","")??"Unknown";
+    // The first levels of the tree as GODVIEW walks it, to see where its reading ends.
+    static void Tree(AutomationElement e,int depth,ref int left){
+        for(var a=TreeWalker.ControlViewWalker.GetFirstChild(e);a!=null && left-->0;a=TreeWalker.ControlViewWalker.GetNextSibling(a))try{
+            var c=a.Current;var r=c.BoundingRectangle;
+            Log($"  tree {new string('.',depth*2)}{Kind(c.ControlType)} “{Cut(c.Name??"",40)}” {c.ClassName} off={c.IsOffscreen} {(r.IsEmpty?"empty":$"{r.Left:0},{r.Top:0},{r.Width:0}x{r.Height:0}")}");
+            if(depth<9)Tree(a,depth+1,ref left);
+        }catch(ElementNotAvailableException){}
+    }
     sealed record Item(string Kind,string Name,string State,string Id);
     static Item[] Items(nint h){
         var read=Task.Run(()=>{
             // Found before the cache is on. What comes from inside it can only be read, not searched.
             var root=AutomationElement.FromHandle(h);
             var want=new CacheRequest{TreeScope=TreeScope.Element,AutomationElementMode=AutomationElementMode.Full};
-            foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.IsOffscreenProperty,AutomationElement.AutomationIdProperty,AutomationElement.IsPasswordProperty,ValuePattern.ValueProperty,TogglePattern.ToggleStateProperty,SelectionItemPattern.IsSelectedProperty})want.Add(p);
-            using(want.Activate())return root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.IsOffscreenProperty,false)).Cast<AutomationElement>().Select(a=>{
-                string s="";
-                if(a.GetCachedPropertyValue(TogglePattern.ToggleStateProperty,true) is ToggleState t)s+="["+t+"]";
-                if(a.GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty,true) is true)s+="[Selected]";
-                if(!a.Cached.IsPassword && a.GetCachedPropertyValue(ValuePattern.ValueProperty,true) is string {Length:>0} v)s+="="+Cut(v,80);
-                return new Item(a.Cached.ControlType.ProgrammaticName.Replace("ControlType.",""),a.Cached.Name??"",s,a.Cached.AutomationId??"");
+            foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.AutomationIdProperty,AutomationElement.IsPasswordProperty})want.Add(p);
+            AutomationElementCollection all;
+            using(want.Activate())all=root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.IsOffscreenProperty,false));
+            int read=0;var clock=Stopwatch.StartNew();
+            return all.Cast<AutomationElement>().Select(a=>{
+                string s="",kind=Kind(a.Cached.ControlType);
+                if(!a.Cached.IsPassword && kind is "CheckBox" or "RadioButton" or "Button" or "MenuItem" or "TabItem" or "ListItem" or "ComboBox" or "Edit" or "Slider" or "Spinner" && read<250 && clock.ElapsedMilliseconds<5000)try{
+                    read++;
+                    if(a.TryGetCurrentPattern(TogglePattern.Pattern,out var t))s+="["+((TogglePattern)t).Current.ToggleState+"]";
+                    if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var i) && ((SelectionItemPattern)i).Current.IsSelected)s+="[Selected]";
+                    if(a.TryGetCurrentPattern(ValuePattern.Pattern,out var v) && ((ValuePattern)v).Current.Value is {Length:>0} text)s+="="+Cut(text,80);
+                    if(kind=="ComboBox" && a.TryGetCurrentPattern(SelectionPattern.Pattern,out var c) && ((SelectionPattern)c).Current.GetSelection() is {Length:1} chosen)s+="="+chosen[0].Current.Name;
+                    if(a.TryGetCurrentPattern(RangeValuePattern.Pattern,out var r))s+="="+((RangeValuePattern)r).Current.Value;
+                }catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or COMException){}
+                return new Item(kind,a.Cached.Name??"",s,a.Cached.AutomationId??"");
             }).ToArray();
         });
         try{return read.Wait(8000)?read.Result:[];}catch(AggregateException e){Log("  not read: "+e.InnerException?.GetType().Name+" "+Cut(e.InnerException?.Message??"",120));return [];}
     }
     static string Focus(){
-        var read=Task.Run(()=>{var a=AutomationElement.FocusedElement;return a==null?"":a.Current.ControlType.ProgrammaticName.Replace("ControlType.","")+" “"+a.Current.Name+"”";});
+        var read=Task.Run(()=>{var a=AutomationElement.FocusedElement;return a==null?"":Kind(a.Current.ControlType)+" “"+a.Current.Name+"”";});
         try{return read.Wait(3000)?read.Result:"";}catch(AggregateException){return "";}
     }
     sealed record Scene(nint Front,string Title,string Focus,Box Place,Item[] Items,int Count);
@@ -141,7 +159,7 @@ internal static class SkillTrial{
         if(process!="explorer")foreach(var p in Process.GetProcessesByName(process))using(p)try{p.Kill();}catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
         Thread.Sleep(300);
     }
-    static int profile;
+    static int profile;static bool drawn;
     static string Url(string page)=>"file:///"+Path.Combine(Files,page).Replace('\\','/');
     static readonly Dictionary<string,string> process=new(){["chrome"]="chrome",["edge"]="msedge",["explorer"]="explorer",["settings"]="systemsettings",["obs"]="obs64",["youtube"]="chrome"};
 
@@ -156,6 +174,12 @@ internal static class SkillTrial{
             using(Process.Start(new ProcessStartInfo(name+".exe","--no-first-run --no-default-browser-check --disable-features=msEdgeSidebarV2 --force-renderer-accessibility --window-position=0,0 --window-size=1000,700 --user-data-dir=\""+data+"\" "+string.Join(" ",pages)){UseShellExecute=true})){}
             h=Wait(name,"Page one",[]);
             Thread.Sleep(1800);
+        }else if(row.App=="youtube"){
+            CloseAll(name);
+            string data=Path.GetFullPath($"youtube-{++profile}"),page=first=="home"?"https://www.youtube.com/":"https://www.youtube.com/watch?v=aqz-KE-bpKQ";
+            using(Process.Start(new ProcessStartInfo("chrome.exe","--no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --mute-audio --force-renderer-accessibility --window-position=0,0 --window-size=1020,740 --user-data-dir=\""+data+"\" "+page){UseShellExecute=true})){}
+            h=Wait(name,"YouTube",[]);
+            Thread.Sleep(first=="home"?4000:7000);
         }else if(row.App=="explorer"){
             CloseAll(name);
             using(Process.Start(new ProcessStartInfo("explorer.exe","\""+Path.Combine(Files,"Made-up folder","Inner")+"\""){UseShellExecute=true})){}
@@ -173,6 +197,7 @@ internal static class SkillTrial{
             }
         }
         Front(h);
+        if(row.App=="explorer" && !drawn){drawn=true;int left=130;Tree(AutomationElement.FromHandle(h),0,ref left);}
         foreach(string key in row.Setup.Split(' ').Skip(1)){if(key[0]=='"')Type(key.Trim('"').Replace('_',' '));else if(key[0]=='~')Thread.Sleep(int.Parse(key[1..]));else Press(key);}
         Thread.Sleep(500);
         return GetForegroundWindow();
@@ -227,7 +252,8 @@ internal static class SkillTrial{
         }
         // Leaves menus and dialogs, whatever happened.
         for(int i=0;i<2;i++)Press("Esc");
-        bool carried=found.Skill.Steps.Length==0 || ran.StartsWith("finished");
+        // A last step that is the person's own ends there, and that is right.
+        bool carried=found.Skill.Steps.Length==0 || ran.StartsWith("finished") || ran.StartsWith("Person") && found.Skill.Steps[^1].Do==KnownDo.Yours;
         return good?(carried?"PROVEN":"WRONG"):row.Expect.Length==0?(carried?"OPEN":"WRONG"):"WRONG";
     }
 }

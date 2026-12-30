@@ -17,7 +17,7 @@ static class More
             check(hit==null || SkillFinder.Possible(c[1]),"the quick look keeps “"+c[1]+"”");
             check(good,$"[{c[0]}] “{c[1]}” gave {hit?.Skill.Id??"none"} {hit?.Mode}, wanted {c[2]}");
             // The same words with another app in front never reach this skill, unless they name the app or Windows.
-            if(c[2]!="none" && !skills.First(s=>s.Id==c[2]).Anywhere && c[0]!="" && !Regex.IsMatch(c[1],"(?i)excel|word,|outlook|discord|explorer|zoom"))
+            if(c[2]!="none" && !skills.First(s=>s.Id==c[2]).Anywhere && c[0]!="" && !Regex.IsMatch(c[1],"(?i)excel|word,|outlook|discord|explorer|zoom|gmail|obs"))
                 check(SkillFinder.Find(c[1],["notepad"]) is null or {Skill.Anywhere:true},$"“{c[1]}” stays in its app");
         }
         Console.WriteLine($"requests as people say them: {right} of {asked}");
