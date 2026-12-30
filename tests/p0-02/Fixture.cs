@@ -188,8 +188,8 @@ class Voice
         var right=new DrewOrbit.Input48().Convert(Stereo(0,12000),1);
         Check(left.SequenceEqual(right) && Math.Abs(left[^1]-6000f/32768)<0.00001f,
             "single channel contributes half amplitude");
-        Check(new DrewOrbit.Input48().Convert(Stereo(12000,-12000),1).All(x=>x==0),
-            "opposite channels cancel in current downmix");
+        Check(Math.Abs(new DrewOrbit.Input48().Convert(Stereo(12000,-12000),1)[^1]-12000f/32768)<0.00001f,
+            "opposite channels do not cancel");
         var loud=new DrewOrbit.Input48().Convert(data,4);
         Check(loud.All(x=>Math.Abs(x)<=1) && loud[^1]==1,"gain is bounded");
         var health=new DrewOrbit.MicHealth("fixture",48000,7);

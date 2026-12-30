@@ -972,19 +972,23 @@ public sealed partial class AudioSetup : Window
         {
             if(mic.Index<0 && mic.Id.Length!=0) { Notice("Saved microphone unavailable. Reconnect it or explicitly select another input.",true); return; }
             int index=RequireDevice(true,mic.Id);
-            var source=capture=new WaveInEvent{DeviceNumber=index,WaveFormat=new WaveFormat(16000,16,1),
-                NumberOfBuffers=4,BufferMilliseconds=32};
             learning=enrollVoice;
             testing=compareSpeech;
+            // Accept every microphone the recognizers accept.
+            MicFormat.Open(stereo=>{
+            var refused=capture;capture=null;refused?.Dispose();
+            var converter=stereo?new Input48():null;
+            var source=capture=new WaveInEvent{DeviceNumber=index,WaveFormat=MicFormat.Wave(stereo),
+                NumberOfBuffers=4,BufferMilliseconds=32};
             source.DataAvailable+=(_,e)=>{
                 if(e.BytesRecorded==0)return;
                 long elapsed=captureTime.ElapsedMilliseconds;
                 int peak=0;
-                foreach(short sample in MemoryMarshal.Cast<byte,short>(e.Buffer.AsSpan(0,e.BytesRecorded)))
-                    peak=Math.Max(peak,Math.Abs((int)sample));
+                short[] pcm=MicFormat.Samples(e.Buffer.AsSpan(0,e.BytesRecorded),converter);
+                foreach(short sample in pcm)peak=Math.Max(peak,Math.Abs((int)sample));
                 if(enrollVoice || compareSpeech)lock(training){
                     if(capture!=source)return;
-                    foreach(short v in MemoryMarshal.Cast<byte,short>(e.Buffer.AsSpan(0,e.BytesRecorded))){
+                    foreach(short v in pcm){
                         if(training.Count>=16000*(compareSpeech?5:10))break;
                         training.Add(v/32768f);
                     }
@@ -997,6 +1001,8 @@ public sealed partial class AudioSetup : Window
             });
             captureTime.Restart();
             source.StartRecording();
+            return source;
+            });
             if(RequireDevice(true,mic.Id)!=index)throw new IOException("Microphone changed.");
             clock.Start();State();
             if(testing){comparison.Text="Listening · "+Reference;return;}
