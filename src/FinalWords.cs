@@ -60,7 +60,7 @@ internal sealed class FinalWords(Func<bool> installed,Func<ISpeechReader> load,F
             }
             ct.ThrowIfCancellationRequested();
             if(words.Length!=0 && !suspicious(words)){
-                lock(gate)failures=0;
+                lock(gate)if(reader==best)failures=0; // A reader that was given up stays given up.
                 if(!NearStop(pcm,words))return words;
                 string second="";
                 try{second=usual(pcm,ct);}
