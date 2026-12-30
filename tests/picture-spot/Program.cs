@@ -3,11 +3,11 @@ using DrewOrbit;
 
 int failed = 0, count = 0;
 void Check(bool ok, string name) { count++; if (!ok) { failed++; Console.WriteLine("FAIL " + name); } }
-byte[] Icon(Func<int, int, bool> ink, int noise = 0, int shiftX = 0)
+byte[] Icon(Func<int, int, bool> ink, int noise = 0, int shiftX = 0, (int R, int G, int B)? color = null)
 {
-    var r = new Random(4); var p = new byte[PictureSpot.Across * PictureSpot.Down];
-    for (int y = 0; y < PictureSpot.Down; y++) for (int x = 0; x < PictureSpot.Across; x++)
-        p[y * PictureSpot.Across + x] = (byte)Math.Clamp((ink(x - shiftX, y) ? 220 : 40) + r.Next(-noise, noise + 1), 0, 255);
+    var r = new Random(4); var p = new byte[PictureSpot.Size]; var c = color ?? (220, 220, 220);
+    for (int y = 0; y < PictureSpot.Down; y++) for (int x = 0; x < PictureSpot.Across; x++) for (int i = 0; i < 3; i++)
+        p[3 * (y * PictureSpot.Across + x) + i] = (byte)Math.Clamp((ink(x - shiftX, y) ? i == 0 ? c.R : i == 1 ? c.G : c.B : 40) + r.Next(-noise, noise + 1), 0, 255);
     return p;
 }
 bool Play(int x, int y) => x >= 13 && x <= 19 && y >= 4 && y <= 12 && x - 13 <= 8 - Math.Abs(y - 8) * 2;
@@ -16,6 +16,8 @@ Check(PictureSpot.Same(Icon(Play), Icon(Play, 5)), "picture noise is ignored");
 Check(!PictureSpot.Same(Icon(Play), Icon(Pause)), "play turning into pause is noticed");
 Check(!PictureSpot.Same(Icon(Play), Icon(Play, 0, 2)), "a button that moved is noticed");
 Check(!PictureSpot.Same(Icon(Play), Icon((_, _) => false)), "a button that went away is noticed");
+Check(!PictureSpot.Same(Icon(Play, color: (200, 30, 30)), Icon(Play, color: (120, 70, 20))), "an icon that only changed its color is noticed");
+Check(PictureSpot.Empty(Enumerable.Range(0, PictureSpot.Size).Select(i => (byte)(i % 3 == 0 ? 200 : 30)).ToArray()), "a plain colored area is empty");
 Check(!PictureSpot.Same([], []) && !PictureSpot.Same(Icon(Play), new byte[3]), "a missing picture never matches");
 Check(PictureSpot.Empty(Icon((_, _) => false, 3)) && !PictureSpot.Empty(Icon(Play)), "an empty place is recognised");
 

@@ -118,7 +118,7 @@ static class IconPress{
 }
 static class MadeUpModel{
     static Color? Ink(string text)=>IconPress.Inks.Where(i=>text.Contains(i.Name,StringComparison.OrdinalIgnoreCase)).Select(i=>(Color?)i.Ink).FirstOrDefault();
-    static bool Near(Color a,Color b)=>Math.Abs(a.R-b.R)+Math.Abs(a.G-b.G)+Math.Abs(a.B-b.B)<70;
+    static bool Near(Color a,Color b)=>Math.Abs(a.R-b.R)+Math.Abs(a.G-b.G)+Math.Abs(a.B-b.B)<48;
     internal static Task<string> Answer(string question,string? picture,string grammar){
         if(picture==null)return Task.FromResult(grammar==Spot.YesNo?(IconPress.Inks.Any(i=>Regex.Matches(question,Regex.Escape(i.Name)).Count>1)?"yes":"no"):"none");
         using var bytes=new MemoryStream(Convert.FromBase64String(picture));using var all=new Bitmap(bytes);
@@ -128,7 +128,10 @@ static class MadeUpModel{
             var points=new List<Point>();
             for(int y=0;y<all.Height;y++)for(int x=0;x<all.Width;x++)if(Near(all.GetPixel(x,y),ink))points.Add(new(x,y));
             if(points.Count<20)return Task.FromResult("none");
-            var first=points[0];double reach=Math.Max(26,all.Width/30d);var blob=points.Where(p=>Math.Abs(p.X-first.X)<reach && p.Y-first.Y<reach).ToList();
+            // Single stray pixels of that colour, such as the edge of another icon, don't count.
+            double reach=Math.Max(26,all.Width/30d);List<Point> blob=[];
+            foreach(var first in points){blob=points.Where(p=>Math.Abs(p.X-first.X)<reach && p.Y-first.Y>=0 && p.Y-first.Y<reach).ToList();if(blob.Count>=60)break;}
+            if(blob.Count<60)return Task.FromResult("none");
             return Task.FromResult($"{{\"point_2d\": [{(int)Math.Round(blob.Average(p=>p.X)*1000/(all.Width-1))}, {(int)Math.Round(blob.Average(p=>p.Y)*1000/(all.Height-1))}]}}");
         }
         var most=IconPress.Inks.Select(i=>{int n=0;for(int y=0;y<all.Height;y+=3)for(int x=0;x<all.Width;x+=3)if(Near(all.GetPixel(x,y),i.Ink))n++;return (i.Name,n);}).MaxBy(i=>i.n);
