@@ -234,6 +234,8 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
                 }
                 if(direct==null)
                     try { image=Capture(h); } catch(InvalidOperationException e) { unseen=e.Message; }
+                    // Windows refuses to copy a locked or protected desktop.
+                    catch(System.ComponentModel.Win32Exception) { unseen="Windows did not allow a picture of this window."; }
             }
             catch(InvalidOperationException) when(steps.Count==0 && !pointer) { tree="No controllable window. Only open, switch, stop available. "+Desktop.WindowList(); }
             return (tree,seen,image,unseen,apps:direct==null?Apps.Catalog(goal):"",direct);

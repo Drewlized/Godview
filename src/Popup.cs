@@ -1125,7 +1125,10 @@ public partial class Popup : Window
             await TaskCheckpoint(token);
             Proposal plan;
             using(var view=await ClearView.Begin(this,h,token))
-                plan=await Operator.Next(brain,purpose,h,steps,token,evidence,view.Dispose);
+                try{plan=await Operator.Next(brain,purpose,h,steps,token,evidence,view.Dispose);}
+                // A slow app can fail after the person takes over. The takeover
+                // decides what happens next, so queued requests stay cleared.
+                catch(Exception) when(!token.IsCancellationRequested){idle.RequireUnchanged();throw;}
             idle.RequireUnchanged();
             token.ThrowIfCancellationRequested();
             var (act,value,x,y)=plan;
