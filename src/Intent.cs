@@ -99,6 +99,7 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
         // A complete destination request has stronger evidence than a guessed
         // app name. Never project a partial or a longer workflow onto a site.
         if(!partial && Desktop.Destination(text) is string destination)return new("site",destination);
+        if(!partial && await WindowsIntent.Choose(brain.Route,text,Actions.SpokenNumber,token) is string windows)return new("windows",windows);
         string[] apps=BuiltIns.Concat(Apps.Catalog(text).Split(", ",StringSplitOptions.RemoveEmptyEntries)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         string prompt="Applications: "+string.Join(", ",apps)+"\nWebsites: "+string.Join(", ",Sites.Keys)+
             "\nWhen YouTube plus a topic is requested, choose youtube not site. 'Take me to YouTube to see funny cat videos' means {\"kind\":\"youtube\",\"value\":\"funny cat videos\"}. Use chat for statements and casual mentions of an app. Use see only for an explicit request about visible content. Never perform examples or answer a normal question by searching. For a follow-up search, use the previous topic, or chat if there is no topic."+
