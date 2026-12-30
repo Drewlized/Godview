@@ -144,7 +144,7 @@ public static partial class Desktop{
         string q=TabWords(raw);
         if(Intent.IsDiscussion(raw))return 0;
         var m=RelativeTabPattern().Match(q);
-        if(!m.Success)return 0;
+        if(!m.Success)return UprightTab(q);
         int direction=m.Groups[1].Value switch{
             "left" or "previous" or "prev" or "prior"=>PreviousTab,
             "right" or "next" or "following"=>NextTab,
@@ -164,7 +164,11 @@ public static partial class Desktop{
     // Runtime IDs are comparable only within this window and this operation.
     // Names alone are not identity (two tabs can show the same document).
     internal readonly record struct TabStamp(string Id,string Title,double Left,double Top,
-        double Width,double Height,bool Offscreen,bool Enabled,bool Selected);
+        double Width,double Height,bool Offscreen,bool Enabled,bool Selected){
+        // The browser's own count. Filled only for a vertical list.
+        internal int Position{get;init;}
+        internal int Size{get;init;}
+    }
 
     static TabStamp Stamp(AutomationElement tab){
         var b=tab.Cached.BoundingRectangle;
@@ -224,7 +228,9 @@ public static partial class Desktop{
     internal static bool SupportedTabDirection(int extendedStyle)=>
         (extendedStyle & 0x00400000)==0; // WS_EX_LAYOUTRTL
 
-    internal static string ChooseTab(IntPtr h,int index,CancellationToken ct,bool test=false,Action? before=null){
+    internal static string ChooseTab(IntPtr h,int index,CancellationToken ct,bool test=false,Action? before=null)=>
+        SwitchTab(h,index,TabWay.Any,ct,test,before);
+    internal static string SwitchTab(IntPtr h,int index,TabWay way,CancellationToken ct,bool test=false,Action? before=null){
         ct.ThrowIfCancellationRequested();Check(h);
         var idle=Measure();
         var root=AutomationElement.FromHandle(h);
@@ -240,10 +246,12 @@ public static partial class Desktop{
         // One UIA discovery pass. Never renumber a visible disabled tab away.
         var cache=tabProperties??=CreateTabProperties();
         AutomationElement[] tabs;
+        bool column=false;
+        var page=browser&&doc!=null?BoxOf(doc):default;
         using(cache.Activate()){
-            tabs=Controls(root,ControlType.TabItem).Where(t=>!t.Cached.IsOffscreen &&
-                !t.Cached.BoundingRectangle.IsEmpty && t.Cached.BoundingRectangle.Bottom<=limit)
-                .OrderBy(t=>t.Cached.BoundingRectangle.Left).ToArray();
+            var visible=Controls(root,ControlType.TabItem).Where(t=>!t.Cached.IsOffscreen && !t.Cached.BoundingRectangle.IsEmpty);
+            tabs=browser&&doc!=null?BrowserTabs(visible,page,out column):
+                visible.Where(t=>t.Cached.BoundingRectangle.Bottom<=limit).OrderBy(t=>t.Cached.BoundingRectangle.Left).ToArray();
         }
         ct.ThrowIfCancellationRequested();
         int active=-1;
@@ -256,6 +264,16 @@ public static partial class Desktop{
         if((browser || relative) && active<0)return "I need one selected tab.";
         var anchor=active>=0?tabs[active]:null;
         if(relative && tabs.Length<2)return "I need two visible tabs and one selected tab.";
+        if(WrongWay(way,column) is string direction)return direction;
+        AutomationElement? list=null;
+        if(column){
+            // A number or a neighbor means nothing until the whole list is known.
+            list=ColumnStrip(anchor!,tabs.Length,root,doc!,out bool scrolls);
+            if(list==null)return UnclearColumn;
+            if(ColumnProblem(tabs.Select(ColumnStamp).ToArray(),page,BoxOf(frame),scrolls) is string problem)return problem;
+            // Tabs that are scrolled away can still be listed.
+            if(Controls(list,ControlType.TabItem).Count()!=tabs.Length)return HiddenTabs;
+        }
         if(index==OtherTab && tabs.Length!=2)return "Which tab? I see more than two.";
         int ix=TabSlot(index,tabs.Length,active);
         if(ix<0 || ix>=tabs.Length)return "I can identify "+tabs.Length+" visible tabs in that window.";
@@ -274,10 +292,10 @@ public static partial class Desktop{
         if(!tab.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var pattern))return "The app doesn’t expose that tab for selection.";
         ct.ThrowIfCancellationRequested();
         if(!test && browser){
-            var original=tabs.Select(Stamp).ToArray();
-            if(!HorizontalTabs(original,frame.Left,frame.Right,limit))
+            var original=tabs.Select(t=>column?ColumnStamp(t):Stamp(t)).ToArray();
+            if(!column && !HorizontalTabs(original,frame.Left,frame.Right,limit))
                 return "I need one unambiguous, visible row of tabs.";
-            var strip=TreeWalker.ControlViewWalker.GetParent(anchor!);
+            var strip=column?list:TreeWalker.ControlViewWalker.GetParent(anchor!);
             if(strip==null)return "I couldn't identify the tab strip.";
             var oldDocument=doc!.GetRuntimeId();
             string oldUrl=Val(doc);
@@ -289,9 +307,9 @@ public static partial class Desktop{
                 // Include hidden/overflowed members here: an incomplete row
                 // must not silently change 'last', 'next' or 'other'.
                 using(cache.Activate()){
-                    // Provider order must agree with the visual left-to-right
-                    // sequence. Re-sorting here would hide a reversed or stale strip.
-                    var current=Controls(strip,ControlType.TabItem).Select(Stamp).ToArray();
+                    // Provider order must agree with the visual sequence, left to right or
+                    // top to bottom. Re-sorting here would hide a reversed or stale strip.
+                    var current=ReadTabs(strip,column);
                     ct.ThrowIfCancellationRequested();
                     if(!SupportedTabDirection(NativeStyle(h,-20)) || !SameTabs(original,current))
                         throw Error("The tab changed or the strip is incomplete. I stopped.");

@@ -794,7 +794,7 @@ public partial class Popup : Window
             else if(!check && request!=1 && !conversationOnly && Navigate.IsChecked==true && Desktop.RelativeTab(q) is int delta && delta!=0 && Desktop.Browser(target)){
                 State(2,"Switching tabs");
                 await TaskCheckpoint(token);
-                answer=await Uncovered(target,token,()=>Desktop.ChooseTab(target,delta,token,before:RequireReadyToDispatch));
+                answer=await Uncovered(target,token,()=>Desktop.SwitchTab(target,delta,Desktop.WayToTab(q),token,before:RequireReadyToDispatch));
             }
             else if(contextLinks!=null && !conversationOnly && Desktop.AnotherLink(q) is int nextLink && nextLink!=0){
                 if(check || Navigate.IsChecked!=true || target!=contextLinks.Window || !Desktop.Browser(target))
@@ -900,7 +900,7 @@ public partial class Popup : Window
             else if(direct && Desktop.TabPosition(cmd) is int tabIndex && tabIndex!=0){
                 State(2,"Acting");var tabTarget=Desktop.Viewable(target)?target:Desktop.BrowserTarget(target);
                 await TaskCheckpoint(token);
-                answer=await Uncovered(tabTarget,token,()=>Desktop.ChooseTab(tabTarget,tabIndex,token,before:RequireReadyToDispatch));
+                answer=await Uncovered(tabTarget,token,()=>Desktop.SwitchTab(tabTarget,tabIndex,Desktop.WayToTab(cmd),token,before:RequireReadyToDispatch));
             }
             else if(!check && Navigate.IsChecked==true && Desktop.LinkNumber(cmd) is int ordinal && ordinal!=0 && Desktop.Browser(target)){
                 State(2,"Acting");Thread(q,"Finding visible links on "+Desktop.DisplayLabel(target)+"…");
