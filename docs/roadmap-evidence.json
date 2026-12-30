@@ -82,6 +82,16 @@
         "result": "Windows Release cross-build passed. 19 control and 10 guide/inspection cases passed. Desktop.Execute rechecks fallback controls and image link ownership.",
         "limitations": "Live UIA replacement, stale URLs and physical clicks pending",
         "evidence": "docs/verification/inspection-and-toggle.md"
+      },
+      {
+        "revision": "d6c1f8e0bbe303106485e0079a05833dcbc8d6d5",
+        "scope": "source and translated expression only",
+        "checks": [
+          "Translate Desktop.FitsCardFrame to JavaScript replacing double.IsFinite with Number.isFinite. Test a negative origin, exact and clipped edges, width and height limits, NaN and infinity.",
+          "Inspect tests/Offline.ps1 cutoff and Desktop.ActivateCard.Recheck"
+        ],
+        "result": "Ten translated bounds cases passed. SameCardLayout and CardView.LinkBoxes added in b94a3b44a1de395825c5581293b2c6bbda91abe8. Offline checks in bad234c2d212d88b3545a235a6a411e3788952e5 and 9e72f4096a8007476636673d5a0efe18f12b71d6 cover layout and PrintedDuration early exits.",
+        "limitations": "No Windows run returned for workflow 3280596ce34e65636af140d7b85eb797cf705cb4 or subsequent production change. Run tests/Offline.ps1 on Windows, then compare stable and moved captions in isolated Chrome. Measure OCR calls and latency before claiming savings."
       }
     ]
   },
