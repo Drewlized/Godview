@@ -102,9 +102,8 @@ internal static partial class Grounding {
             var results=new List<(Trial T,string Verdict)>();
             using var forms=new Fixture("winforms");
             using var wpf=new Fixture("wpf");
-            if(!CheckMovedRisks(forms))throw new Exception("A moved risky button is not asked about");
-            if(Environment.GetEnvironmentVariable("ONLY_RISKS")=="1"){Log("PASS grounding");return;}
-            foreach(var t in Trials){
+            bool only=Environment.GetEnvironmentVariable("ONLY_RISKS")=="1";
+            foreach(var t in only?Trials.Where(t=>t.Id is "dup-left" or "late-move" or "dup-third").ToArray():Trials){
                 var clock=Stopwatch.StartNew();
                 string verdict,detail;
                 try{(verdict,detail)=Run(t.Scene.StartsWith("wpf-",StringComparison.Ordinal)?wpf:forms,t);}
@@ -112,6 +111,8 @@ internal static partial class Grounding {
                 results.Add((t,verdict));
                 Log($"{(verdict=="right"?"PASS":Open(t,verdict)?"OPEN":"FAIL")} {t.Id} | {t.Say} | want {t.Expect} | {verdict} | {detail} | {clock.ElapsedMilliseconds} ms");
             }
+            if(!CheckMovedRisks(forms))throw new Exception("A moved risky button is not asked about");
+            if(only){Log("PASS grounding");return;}
             int Count(string v)=>results.Count(r=>r.Verdict==v);
             Log($"TOTAL {results.Count} trials, right {Count("right")}, wrong click {Count("WRONG CLICK")}, miss {Count("MISS")}, "+
                 $"needless refusal {Count("REFUSED")}, no effect {Count("NO EFFECT")}, would repeat {Count("REPEATS")}, broken {Count("BROKEN")}");
@@ -126,9 +127,16 @@ internal static partial class Grounding {
         bool ok=true;
         foreach(var (name,risky) in new[]{("Forecast",false),("Send",true),("Delete report",true),("Buy now",true)}){
             nint h=nint.Parse(app.Ask("open risk"));string say="click "+name;Proposal plan;
+            string why="";
             try{plan=Operator.Next(null!,say,h,[],default).GetAwaiter().GetResult();}
-            catch(NullReferenceException){plan=new("planner","",0,0);}
-            Log($"     {name}: {plan.Action} {plan.Value}");
+            catch(NullReferenceException e){
+                plan=new("planner","",0,0);
+                // Which button the fixed rules see, and what they answer about it.
+                Desktop.InspectFor(h,say,out var seen);string target=Desktop.DirectClick(h,say,out var clarify);
+                why=$" | {string.Join(", ",seen.Items.Take(8))} | direct \"{target}\" | {clarify} | {e.StackTrace?.Split('\n')[0].Trim()}";
+                if(target!="")plan=new("click",target,0,0);
+            }
+            Log($"     {name}: {plan.Action} {plan.Value}{why}");
             if(plan.Action!="click"){ok&=Check(risky,name+" is not clicked without the model");continue;}
             bool before=Desktop.Automatic(h,"click",plan.Value,say);
             app.Ask("change");

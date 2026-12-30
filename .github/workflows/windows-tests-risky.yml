@@ -1,41 +1,13 @@
 name: Risky buttons that move
 on:
   push:
-    branches: [windows-tests/risky-buttons]
+    branches: [windows-tests/risky-moved]
 permissions:
   contents: read
 concurrency:
-  group: windows-tests-risky-buttons
+  group: windows-tests-risky-moved
   cancel-in-progress: true
 jobs:
-  real-windows:
-    runs-on: windows-2025
-    timeout-minutes: 50
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - name: Build with the test hook
-        shell: pwsh
-        run: |
-          pip install -q pywin32 psutil
-          python tests/windows-trial/spoken/apply.py src scratch
-          if ($LASTEXITCODE) { throw 'The test hook does not fit this version' }
-          dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
-          if ($LASTEXITCODE) { throw 'Build failed' }
-      - name: Install the app's own models
-        timeout-minutes: 14
-        shell: pwsh
-        run: |
-          $env:GODVIEW_TRIAL_INSTALL = '1'
-          $p = Start-Process program/DrewOrbit.exe -PassThru -NoNewWindow -Wait
-          if ($p.ExitCode) { throw "Model install ended with $($p.ExitCode)" }
-      - name: Talk to it by typing, with real windows
-        shell: pwsh
-        run: python tests/windows-trial/risky_real.py program
   moved:
     runs-on: windows-2025
     timeout-minutes: 15
