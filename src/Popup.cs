@@ -645,6 +645,13 @@ public partial class Popup : Window
             }
             if(mine)partList=parts;
             ReferenceLink.Visibility=Visibility.Collapsed;ReferenceLink.Tag=null;
+            // "Don't save" is also the name of a button. While exactly one control in the window has that name, the words mean it.
+            if(!check && !fieldMode && !conversationOnly && request!=1 && Desktop.NameLikeTalk(text!,out bool alone).Length>0 && (!alone || SaidCalmly(text!,turn))){
+                string said=text!;
+                string named=await Task.Run(()=>Desktop.NamedOnScreen(target,said,token),token);
+                if(session!=current)return;
+                if(named.Length>0){TraceStep("the words are the name of a control");text=named;}
+            }
             string q=AssistantAddress.Body(text!.Trim());
             if(q.Length==0)return;
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");

@@ -673,6 +673,7 @@ public partial class Popup
     }
     void OnWords(string words,bool final,float[] samples,CancellationToken token)
     {
+        HearCalm(final,samples);
         if(token.IsCancellationRequested)return;
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
         Hearing(words,final);WordDuringOpening(words);if(!ExactOn)BarHears(Tidy(words));
@@ -843,6 +844,7 @@ public partial class Popup
     void HandleWords(string words,bool final,float[] samples,CancellationToken token,Action<Task>? track=null,CancellationTokenSource? owner=null)
     {
         if(token.IsCancellationRequested)return;
+        if(final)BindCalm(samples);
         // A prefix can still become a noun or discussion. Only mute speech on barge-in.
         if(!final && StopWords(words) && mode!=3)return;
         if(standby){
