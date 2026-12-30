@@ -189,6 +189,9 @@ internal static class DictationText
             if(clock.IsMatch(prev) && Regex.Match(b,@"^(\d{1,2})\.([0-5]\d)$") is {Success:true} t && int.Parse(t.Groups[1].Value) is >0 and <25 && Next(1) is not ("percent" or "dollars" or "euros" or "miles" or "kilometers" or "meters" or "million" or "billion")){
                 w[i]=w[i] with{Text=t.Groups[1].Value+":"+t.Groups[2].Value+Tail(w[i])};b=w[i].Bare;
             }
+            // "At 715." at the end of a sentence is a time too.
+            if(prev=="at" && Regex.Match(b,@"^([1-9]|1[0-2])([0-5][1-9]|[1-5]0)$") is {Success:true} bare && (i+1==w.Count || Tail(w[i])!="")){Put(bare.Groups[1].Value+":"+bare.Groups[2].Value,1);continue;}
+            if(b is "to-night" or "to-day" or "to-morrow"){Put(w[i].Bare.Length>0 && char.IsUpper(w[i].Text[0])?char.ToUpperInvariant(b[0])+b[1..].Replace("-",""):b.Replace("-",""),1);continue;}
             // March third, March twenty third.
             if(o.Count>0 && months.Contains(prev) && char.IsUpper(o[^1].Text[0]) && Tail(o[^1])==""){
                 if(Tens(b) is (20 or 30) and var ten && Array.IndexOf(ordinals,Next(1)) is >=0 and <9 and var unit){Put(Th(ten+unit+1),2);continue;}

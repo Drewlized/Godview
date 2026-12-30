@@ -21,7 +21,7 @@ public static partial class Desktop
         const string Moved="You left the box, so I stopped writing.";
         static readonly Regex editors=new(@"^(?:notepad|winword|wordpad|soffice(?:\.bin)?)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
         readonly IntPtr window;readonly string process;AutomationElement box;TextPattern? texts;
-        readonly bool lines,plainEnter;uint input;
+        readonly bool lines,plainEnter;readonly nint native;uint input;
         internal bool TakesLines=>lines;
         DictationField(IntPtr window,string process,AutomationElement box){
             this.window=window;this.process=process;this.box=box;Texts();
@@ -30,6 +30,7 @@ public static partial class Desktop
             // Only a box that says it holds several lines gets one. In a single line, Enter would send the form.
             lines=editor || native && (Style(c.NativeWindowHandle,-16)&4)==4 || WebLines();
             plainEnter=editor;
+            if(native && !editor)this.native=c.NativeWindowHandle;
         }
         /// <summary>Null when no text box has the cursor. Refuse says why this one is left alone.</summary>
         internal static DictationField? Find(out string? refuse){
@@ -107,6 +108,7 @@ public static partial class Desktop
             for(int i=0;i<80 && new[]{16,17,18,91,92}.Any(k=>GetAsyncKeyState(k)<0);i++)Thread.Sleep(25);
             Require();RequireFocus(window);
             try{place=box.Current.BoundingRectangle;name=box.Current.Name??"";}catch(Exception e)when(Gone(e)){}
+            if(native!=0 && lines && words.Contains('\n')){WriteLines(back,words);return;}
             var keys=new List<Input>();
             // Typing over selected text would delete it.
             if(back==0 && Selected()){keys.Add(Key(39,1));keys.Add(Key(39,3));}
@@ -124,6 +126,42 @@ public static partial class Desktop
             Send(keys.ToArray()); // One call, so nothing of the person's can land in between.
             input=Measure().At;
         }
+        // In one of Windows' own boxes, Enter or Shift+Enter can press the Send button of the form. So the line end
+        // goes in as text, without a key, once the letters before it have arrived.
+        void WriteLines(int back,string words){
+            int at=Caret();
+            void Wait(Func<int,bool> there){
+                int was=-1;
+                for(int i=0;i<100;i++){int now=Caret();if(there(now) && now==was)return;was=now;Thread.Sleep(15);}
+                throw new DictationLeft("I couldn’t go on writing there.");
+            }
+            void Put(string part,int less=0){
+                if(part=="" && less==0)return;
+                var keys=new List<Input>();
+                for(int i=0;i<less;i++){keys.Add(Key(8));keys.Add(Key(8,2));}
+                foreach(char ch in part){keys.Add(Key(0,4,ch));keys.Add(Key(0,6,ch));}
+                if(GetForegroundWindow()!=window)throw new DictationLeft("You went to another window, so I stopped writing.");
+                Send(keys.ToArray());
+            }
+            Typing?.Invoke();
+            if(back==0 && Selected()){Send(Key(39,1),Key(39,3));Wait(_=>true);at=Caret();}
+            if(back>0){int most=at-back;Put("",back);Wait(c=>c<=most);at=Caret();}
+            var parts=words.Split('\n');
+            for(int i=0;i<parts.Length;i++){
+                if(i>0){
+                    if(SendMessageTimeout(native,0xC2,1,"\r\n",2,1500,out _)==0)throw new DictationLeft("I couldn’t go on writing there.");
+                    at=Caret();
+                }
+                int want=at+parts[i].Length;Put(parts[i]);Wait(c=>c==want);at=want;
+            }
+            input=Measure().At;
+        }
+        int Caret(){
+            int from=0,to=0;
+            return SendMessageTimeout(native,0xB0,ref from,ref to,2,1500,out _)==0?throw new DictationLeft("I couldn’t go on writing there."):to;
+        }
+        [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="SendMessageTimeoutW")] static extern nint SendMessageTimeout(nint h,uint message,nint undo,string text,uint how,uint wait,out nint result);
+        [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW")] static extern nint SendMessageTimeout(nint h,uint message,ref int from,ref int to,uint how,uint wait,out nint result);
         bool Selected(){
             try{return texts!=null && texts.GetSelection().Any(r=>r.GetText(1).Length>0);}catch(Exception e)when(Gone(e)){return false;}
         }

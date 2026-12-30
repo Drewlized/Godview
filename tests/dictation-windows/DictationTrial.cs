@@ -49,6 +49,7 @@ static class DictationTarget
 public partial class Popup
 {
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(nint h,StringBuilder b,int most);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h,out Sides r);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags,int x,int y,int data,nuint extra);
@@ -134,7 +135,7 @@ public partial class Popup
                     return await Task.Run(()=>lines.TryTake(out var l,5000)?l:"");
                 }
                 async Task<string> Get(string box)=>Encoding.UTF8.GetString(Convert.FromBase64String((await Ask("get",box)).Split(' ')[^1]));
-                foreach(string box in new[]{"rich","plain","line"})await Box(box=="rich"?"Rich box":box=="plain"?"Notes box":"One-line box",window,t=>Ask("set",box,t),()=>Get(box),box!="line");
+                foreach(string box in new[]{"rich","plain","line"}){await Box(box=="rich"?"Rich box":box=="plain"?"Notes box":"One-line box",window,t=>Ask("set",box,t),()=>Get(box),box!="line");Log($"NOTE sent after {box}: {await Ask("sent","plain")}");}
                 Check((await Ask("sent","plain")).EndsWith(" 0"),"Nothing was sent, though Enter would press Send");
                 Shot("form",window);
                 foreach(var (box,name,word) in new[]{("secret","password","password"),("code","card number","private")}){
@@ -200,14 +201,15 @@ public partial class Popup
                     """;
                 File.WriteAllText(page,"<!doctype html><meta charset=utf-8><title>dictation-trial</title><body style='font:16px sans-serif'><form><textarea id=area aria-label='Message' style='width:90%;height:150px;font:16px sans-serif'></textarea><p><input id=line aria-label='Subject' style='width:90%;font:16px sans-serif'><p><input id=pass type=password aria-label='Word'><button>Send</button></form><div id=chat contenteditable=true role=textbox aria-multiline=true aria-label='Write a message' style='white-space:pre-wrap;border:1px solid;width:90%;height:120px'></div><script>"+script+"</script>");
                 string url="file:///"+page.Replace('\\','/');
+                if(browser=="Firefox")File.WriteAllLines(Path.Combine(dir,"user.js"),new[]{"termsofuse.bypassNotification","datareporting.policy.dataSubmissionPolicyBypassNotification"}.Select(p=>$"user_pref(\"{p}\", true);").Concat(new[]{"browser.aboutwelcome.enabled","browser.shell.checkDefaultBrowser","browser.preonboarding.enabled"}.Select(p=>$"user_pref(\"{p}\", false);")));
                 string args=browser=="Firefox"?$"-no-remote -profile \"{dir}\" -width 900 -height 640 \"{url}\"":$"--user-data-dir=\"{dir}\" --no-first-run --no-default-browser-check --disable-sync --window-position=20,20 --window-size=900,640 --app=\"{url}\"";
                 using var web=Process.Start(new ProcessStartInfo(file,args){UseShellExecute=false});
                 nint h=0;await Until(()=>(h=Desktop.TrialWindow("dictation-trial"))!=0,40000);await Task.Delay(4000);
                 if(h==0 || !Bring(h)){skipped++;Log("SKIP "+browser+": "+(h==0?"no window":"not in front"));}
                 else{
-                    (string Text,int Sent) Page(){var m=Regex.Match(Desktop.Name(h),@"dictation-trial \d+ (\d+) (\S*) end");return m.Success?(Encoding.UTF8.GetString(Convert.FromBase64String(m.Groups[2].Value.PadRight((m.Groups[2].Value.Length+3)/4*4,'='))),int.Parse(m.Groups[1].Value)):("title: "+Desktop.Name(h),-1);}
+                    (string Text,int Sent) Page(){var title=new StringBuilder(4000);GetWindowText(h,title,4000);var m=Regex.Match(title.ToString(),@"dictation-trial \d+ (\d+) (\S*) end");return m.Success?(Encoding.UTF8.GetString(Convert.FromBase64String(m.Groups[2].Value.PadRight((m.Groups[2].Value.Length+3)/4*4,'='))),int.Parse(m.Groups[1].Value)):("title: "+title,-1);}
                     foreach(var (box,empty,anna) in new[]{("text box",0x75,0x71),("chat box",0x76,0x73),("one-line box",0x77,0x79)}){
-                        async Task Set(string t){Bring(h);string was=Desktop.Name(h);Tap((byte)(t==""?empty:anna));await Until(()=>Desktop.Name(h)!=was,3000);await Task.Delay(350);}
+                        async Task Set(string t){Bring(h);string was=Desktop.Name(h);Tap((byte)(t==""?empty:anna));await Until(()=>Desktop.Name(h)!=was && Page().Text==t,5000);await Task.Delay(350);}
                         await Set("");Log($"NOTE {browser} {box} says: {Desktop.DictationField.AriaOfFocus()}");
                         bool lineable=box!="one-line box" && (field=Desktop.DictationField.Find(out var no))?.TakesLines==true;
                         if(box!="one-line box")Check(lineable,browser+" "+box+": is known to hold several lines",field==null?"no box":"");

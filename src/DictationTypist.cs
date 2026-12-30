@@ -59,8 +59,10 @@ internal sealed class DictationTypist(IDictationBox box)
     }
     string Fit(string add){
         string? there=box.Before(1);
-        if(there==null)return add;
-        if(there.Length==0 || char.IsWhiteSpace(there[^1]))return add.TrimStart(' ');
+        // Something stands in front of the cursor, because it was typed there. A web page may say so a moment later.
+        if(there==""){System.Threading.Thread.Sleep(60);there=box.Before(1);}
+        if(there is null or "")return add;
+        if(char.IsWhiteSpace(there[^1]))return add.TrimStart(' ');
         return char.IsWhiteSpace(add[0]) || char.IsPunctuation(add[0])?add:" "+add;
     }
     // Whether the end of what was typed still stands right in front of the cursor.

@@ -119,7 +119,7 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
         return ended?DictationEnd.Stop:DictationEnd.None;
     }
     // The quiet around a sentence, down to a breath. Long pauses make the reader end sentences that go on.
-    internal static int Breath=2400;
+    internal static int Breath=1600;
     static float[] Trim(float[] s){
         const int n=320;int blocks=s.Length/n;if(blocks<10)return s;
         var e=new double[blocks];for(int i=0;i<blocks;i++){double x=0;for(int k=i*n;k<(i+1)*n;k++)x+=s[k]*s[k];e[i]=Math.Sqrt(x/n);}
