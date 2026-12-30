@@ -24,7 +24,7 @@ public static partial class Desktop
            area.Width<2 || area.Height<2 || rect.Width<2 || rect.Height<2 || rect.Bottom>area.Top ||
            !Browser(h) || !InWindow(h,page) || !OwnedElement(h,e,true))return false;
         var p=ActionPoint(e);
-        return GetAncestor(WindowFromPoint(p),2)==h && Receives(e,p) && (!focused || ExactFocus(e));
+        return TopAt(p)==h && Receives(e,p) && (!focused || ExactFocus(e));
     }
     static AutomationElement? TubeField(AutomationElement page){
         var fields=Controls(page,ControlType.Edit,ControlType.ComboBox).Where(e=>UsableText(e) &&

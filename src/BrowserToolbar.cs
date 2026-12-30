@@ -90,7 +90,7 @@ public static partial class Desktop
                 CheckTab();
                 if(!button.Current.IsEnabled || button.Current.IsOffscreen || button.Current.Name!=name ||
                    ToolbarActionName(name)!=verb || button.Current.BoundingRectangle!=rect || rect.Bottom>before.Current.BoundingRectangle.Top ||
-                   GetAncestor(WindowFromPoint(p),2)!=h || !Receives(button,p))throw Error("The browser control moved or is covered. I stopped.");
+                   TopAt(p)!=h || !Receives(button,p))throw Error("The browser control moved or is covered. I stopped.");
                 idle.RequireUnchanged();guard();ct.ThrowIfCancellationRequested();
             }
             Commit();

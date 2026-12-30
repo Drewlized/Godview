@@ -33,10 +33,13 @@ internal static partial class Obstruction {
             AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("ONLY-FIXTURE"));
             if(args.Contains("--fixture")){Target();return;}
             if(args.Contains("--dialog")){Dialog();return;}
+            if(args.Contains("--ghost")){Ghost();return;}
             if(args.Contains("--partial")){Partial();return;}
             if(args.Contains("--notice")){Notice();return;}
             if(args.Contains("--wpf-partial")){WpfPartial();return;}
             WithTarget("--fixture","ready",CheckCover);
+            File.Delete("ready");File.Delete("cover");File.Delete("covered");File.Delete("uncover");File.Delete("uncovered");
+            WithTarget("--fixture","ready",CheckInFront);
             WithTarget("--dialog","dialog",CheckDialog);
             WithTarget("--partial","partial",CheckPartial);
             WithTarget("--wpf-partial","wpf-partial",CheckWpfPartial);

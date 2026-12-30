@@ -79,13 +79,13 @@ public static partial class Desktop{
         if(!pick.Current.IsSelected){
             var p=ActionPoint(tab);
             if(!tab.Current.IsEnabled || tab.Current.IsOffscreen || TabName(tab.Current.Name)!=name ||
-               Inside(tab) || GetAncestor(WindowFromPoint(p),2)!=h || !Receives(tab,p))
+               Inside(tab) || TopAt(p)!=h || !Receives(tab,p))
                 return "The tab is covered or moved. I stopped.";
             AnnounceIndependent(p,ct);
             void Stable(){
                 Guard();CheckRow(selected);
                 if(Val(old)!=originalUrl || !tab.Current.IsEnabled || tab.Current.IsOffscreen || TabName(tab.Current.Name)!=name ||
-                    Inside(tab) || GetAncestor(WindowFromPoint(p),2)!=h ||
+                    Inside(tab) || TopAt(p)!=h ||
                     !Receives(tab,p) || !Automation.Compare(old,WebPage(h)))throw Error("The tab changed. I stopped.");
             }
             SelectBrowserTab(h,tab,pick,Stable,ct);

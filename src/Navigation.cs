@@ -87,18 +87,18 @@ public static partial class Desktop {
         Point pt=new((int)(rect.Left+rect.Width/2),(int)(rect.Top+rect.Height/2));
         if(!fixture){
             RequireFocus(h);pt=ActionPoint(target);
-            if(GetAncestor(WindowFromPoint(pt),2)!=h)throw Error("The result is covered.");
+            if(TopAt(pt)!=h)throw Error(Covering(h,pt,"That result"));
             RequireFocus(h);
         }
         if(Bounds(h)!=bounds || Val(page)!=original || target.Current.BoundingRectangle!=rect || target.Current.IsOffscreen || target.Current.Name!=name || expected!=null && Val(target)!=expected.OriginalString)throw Error("The target changed before the click.");
         ct.ThrowIfCancellationRequested();
-        if(!fixture){RequireFocus(h);if(!Receives(target,pt) || GetAncestor(WindowFromPoint(pt),2)!=h)throw Error("The browser target moved or is covered.");AnnounceIndependent(pt,ct);}
+        if(!fixture){RequireFocus(h);if(!Receives(target,pt) || TopAt(pt)!=h)throw Error("The browser target moved or is covered.");AnnounceIndependent(pt,ct);}
         log?.Invoke($"dispatch {pt} host={expected?.Host??"back"}");
         if(!fixture){
             RequireFocus(h);
             if(!StillCurrent() || Bounds(h)!=bounds || Val(WebPage(h))!=original ||
                !target.Current.IsEnabled || target.Current.Name!=name || target.Current.BoundingRectangle!=rect ||
-               expected!=null && Val(target)!=expected.OriginalString || !Receives(target,pt) || GetAncestor(WindowFromPoint(pt),2)!=h)
+               expected!=null && Val(target)!=expected.OriginalString || !Receives(target,pt) || TopAt(pt)!=h)
                 throw Error("The browser target changed. I stopped.");
             RequireFocus(h);
         }
@@ -107,7 +107,7 @@ public static partial class Desktop {
             ct.ThrowIfCancellationRequested();
             if(!fixture)RequireFocus(h);
             if(!StillCurrent() || !target.Current.IsEnabled || target.Current.Name!=name || target.Current.BoundingRectangle!=rect ||
-               Val(WebPage(h))!=original || !Receives(target,pt) || GetAncestor(WindowFromPoint(pt),2)!=h)
+               Val(WebPage(h))!=original || !Receives(target,pt) || TopAt(pt)!=h)
                 throw Error("Back is no longer available on this page.");
         }
         if(goal!="back" || !AccessibleButton(h,new Item(target,"Button",name,rect),CheckBack,ct,null))Press(target);

@@ -154,7 +154,7 @@ public partial class Popup : Window
     bool trayStartup;
     async void Start(object sender,RoutedEventArgs args)
     {
-        handle=new WindowInteropHelper(this).Handle;
+        handle=new WindowInteropHelper(this).Handle;OwnBar.Set(this);
         if(fieldMode){
             loaded=true;ShowInTaskbar=false;Opacity=0;Navigate.IsChecked=true;Speak.IsChecked=false;
             using var source=new CancellationTokenSource();live=source;

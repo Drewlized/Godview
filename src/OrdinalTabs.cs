@@ -322,11 +322,11 @@ public static partial class Desktop{
         }
         if(!test){
             Recheck();
-            Focus(h);if(GetAncestor(WindowFromPoint(p),2)!=h)throw Error("The tab is covered.");
-            RequireFocus(h);if(!Receives(tab,p))return "The tab is covered.";
+            Focus(h);if(TopAt(p)!=h)throw Error(Covering(h,p,"That tab"));
+            RequireFocus(h);if(!Receives(tab,p))return Covering(h,p,"That tab");
             AnnounceIndependent(p,ct);
             Recheck();RequireFocus(h);
-            if(GetAncestor(WindowFromPoint(p),2)!=h || !Receives(tab,p))return "The tab is covered.";
+            if(TopAt(p)!=h || !Receives(tab,p))return Covering(h,p,"That tab");
         }
         ct.ThrowIfCancellationRequested();
         if(TabName(tab.Current.Name)!=name || tab.Current.BoundingRectangle!=b)return "The tab moved.";
@@ -343,7 +343,7 @@ public static partial class Desktop{
             ct.ThrowIfCancellationRequested();RequireFocus(h);idle.RequireUnchanged();before?.Invoke();
             ct.ThrowIfCancellationRequested();RequireFocus(h);
             if(box!=tab.Current.BoundingRectangle || title!=TabName(tab.Current.Name) || tab.Current.IsOffscreen ||
-               !tab.Current.IsEnabled || GetAncestor(WindowFromPoint(p),2)!=h || !Receives(tab,p))
+               !tab.Current.IsEnabled || TopAt(p)!=h || !Receives(tab,p))
                 throw Error("The tab moved or is covered. I stopped.");
         }
         void Guard(){

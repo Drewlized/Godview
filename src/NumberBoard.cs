@@ -47,8 +47,8 @@ public static partial class Desktop
             var item=ResolveItem(board.Window,choice.Id.ToString(),0,0,board.State);
             if(item==null || !Unchanged(item) || !board.Items.Contains(choice))return false;
             var center=new Point(choice.Bounds.Left+choice.Bounds.Width/2,choice.Bounds.Top+choice.Bounds.Height/2);
-            return GetAncestor(WindowFromPoint(center),2)==board.Window &&
-                Receives(item.Element,center) && Unchanged(item) && BoardValid(board);
+            return Settled(()=>TopAt(center)==board.Window &&
+                Receives(item.Element,center) && Unchanged(item) && BoardValid(board));
         }catch(InvalidOperationException){return false;}
         catch(System.Windows.Automation.ElementNotAvailableException){return false;}
         catch(System.Runtime.InteropServices.COMException){return false;}

@@ -251,7 +251,7 @@ public static partial class Desktop {
     }
     // Receives still has to confirm that the point reaches this exact control.
     static bool OwnsPoint(IntPtr h,Item item,Point point){
-        var top=GetAncestor(WindowFromPoint(point),2);
+        var top=TopAt(point);
         return top==h || item.Kind=="MenuItem" && PopupOf(h,top);
     }
 

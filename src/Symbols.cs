@@ -64,5 +64,5 @@ internal static class Symbols{
     }
 }
 public static partial class Desktop{
-    internal static bool HitWindow(IntPtr h,Point p)=>h!=0 && GetAncestor(WindowFromPoint(p),2)==h;
+    internal static bool HitWindow(IntPtr h,Point p)=>h!=0 && TopAt(p)==h;
 }

@@ -734,14 +734,32 @@ public static partial class Desktop
         }
         return new((int)Math.Floor(r.Left+r.Width/2),(int)Math.Floor(r.Top+r.Height/2));
     }
+    // Browsers can guess their first answer and correct it on a later read.
+    // Reading again clicks nothing, and something really in front is still refused.
     internal static bool Receives(AutomationElement node,Point p){
+        for(int i=0;;i++){
+            if(ReceivesNow(node,p))return true;
+            if(i==2)return false;
+            Thread.Sleep(40);
+        }
+    }
+    internal static bool ReceivesNow(AutomationElement node,Point p){
         if(!node.Current.IsEnabled || node.Current.IsOffscreen || !node.Current.BoundingRectangle.Contains(p.X,p.Y))return false;
+        TopAt(p);
         var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
         for(int i=0;hit!=null && i<12;++i){
             if(Automation.Compare(node,hit))return true;
-            if(hit.Current.ControlType==ControlType.Button || hit.Current.ControlType==ControlType.Hyperlink)return false;
+            if(hit.Current.ControlType==ControlType.Button || hit.Current.ControlType==ControlType.Hyperlink)
+                // Words or a picture inside a link: the browser may answer with the link itself.
+                return (node.Current.ControlType==ControlType.Text || node.Current.ControlType==ControlType.Image) && Inside(node,hit);
             hit=TreeWalker.RawViewWalker.GetParent(hit);
         }
+        return false;
+    }
+    static bool Inside(AutomationElement node,AutomationElement owner){
+        var up=TreeWalker.RawViewWalker.GetParent(node);
+        for(int i=0;up!=null && i<8;i++,up=TreeWalker.RawViewWalker.GetParent(up))
+            if(Automation.Compare(up,owner))return true;
         return false;
     }
     internal static bool RankingStable<T>(T[] peers,T selected,Func<T,bool> unchanged,CancellationToken token)
@@ -795,7 +813,7 @@ public static partial class Desktop
     internal static (string Value,int X,int Y) PointedTarget(IntPtr h)
     {
         var view=RequireView(h);
-        if(!GetCursorPos(out var p) || !view.Bounds.Contains(p) || GetAncestor(WindowFromPoint(p),2)!=h)
+        if(!GetCursorPos(out var p) || !view.Bounds.Contains(p) || TopAt(p)!=h)
             throw Error("Point inside the chosen app, then say “click here”.");
         var id=ItemAt(view,p);
         var (x,y)=Normalize(view.Bounds,p);
@@ -807,7 +825,7 @@ public static partial class Desktop
     {
         var view=RequireView(h);
         var p=ImagePoint(view.Bounds,x,y);
-        if(GetAncestor(WindowFromPoint(p),2)!=h)return "";
+        if(TopAt(p)!=h)return "";
         var id=ItemAt(view,p);
         if(id=="" || ResolveItem(h,id,0,0) is not Item item || !(Mentions(goal,item.Label) || DirectLabel(goal)==ControlName(item.Label) || item.Kind=="Button" && PlaybackRequest(goal) is {Length:>0} media && PlaybackLabel(item.Label)==media))return "";
         return id;
@@ -1124,8 +1142,8 @@ public static partial class Desktop
                 void RecheckPoint(){
                     var point=announced??view.PointedAt??ActionPoint(a);
                     if(announced.HasValue)RequireFocus(hwnd);
-                    if(!OwnsPoint(hwnd,item,point) || !Receives(a,point))
-                        throw Error("The control is covered. I stopped.");
+                    if(!Settled(()=>Unchanged(item) && OwnsPoint(hwnd,item,point) && Receives(a,point),token))
+                        throw Error(Covering(hwnd,point));
                     if(view.PointedAt!=null)
                         InspectionGuard.RequirePointer(point,GetCursorPos(out var actual)?actual:null);
                 }
@@ -1144,9 +1162,9 @@ public static partial class Desktop
                     void Validate()
                     {
                         token.ThrowIfCancellationRequested();
-                        if(!ReferenceEquals(view,RequireView(hwnd)) || !ReferenceStable(view,item) || !Unchanged(item) ||
-                           GetAncestor(WindowFromPoint(p),2)!=hwnd || !Receives(a,p))
-                            throw Error("The target changed or is covered. I stopped.");
+                        if(!Settled(()=>ReferenceEquals(view,RequireView(hwnd)) && ReferenceStable(view,item) && Unchanged(item) &&
+                           TopAt(p)==hwnd && Receives(a,p),token))
+                            throw Error(Unchanged(item)?Covering(hwnd,p):"The target changed or is covered. I stopped.");
                         token.ThrowIfCancellationRequested();
                     }
                     Validate();
@@ -1198,7 +1216,7 @@ public static partial class Desktop
                         throw new InputTakeoverException("You moved the pointer. I stopped.");
                     Focus(hwnd);
                     var point=view.PointedAt??ActionPoint(a);
-                    if(!OwnsPoint(hwnd,item,point))throw Error("The control is covered. Bring the app forward and try again.");
+                    if(!OwnsPoint(hwnd,item,point))throw Error(Covering(hwnd,point));
                     AnnounceIndependent(point,token);
                     announced=point;
                     token.ThrowIfCancellationRequested();
@@ -1271,7 +1289,7 @@ public static partial class Desktop
             var b=Bounds(hwnd);
             Point p=ImagePoint(b,x,y);
             if(!view.Layout.Any(s=>s.Bounds.Contains(p)))throw Error("The requested location is outside the visible displays.");
-            if(GetAncestor(WindowFromPoint(p),2)!=hwnd) throw Error("Click location is covered. Move the overlay and retry.");
+            if(TopAt(p)!=hwnd) throw Error(Covering(hwnd,p,"That spot"));
             token.ThrowIfCancellationRequested();
             if(action=="scroll"){IndependentScroll(hwnd,p,value=="up",token,checkInput);return;}
             throw Error("I need an accessible control here. I left your pointer alone.");

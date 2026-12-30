@@ -76,7 +76,7 @@ public static partial class Desktop {
     }
 
     internal static AutomationElement? ActionUnder(IntPtr h,Point point){
-        if(GetAncestor(WindowFromPoint(point),2)!=h)return null;
+        if(TopAt(point)!=h)return null;
         var hit=AutomationElement.FromPoint(new System.Windows.Point(point.X,point.Y));
         return ActionAncestor(h,point,hit);
     }

@@ -341,6 +341,7 @@ public static partial class Desktop
                 throw Error("That spot is a separate control. Point at the video or its title.");
             // Hover previews and address-bar popups briefly invalidate Chromium's hit-test cache.
             // A read may be repeated. An invocation must not be.
+            TopAt(p);
             bool hit=Receives(a,p);
             for(int retry=0;!hit && retry<3;retry++){
                 if(ct.WaitHandle.WaitOne(65))ct.ThrowIfCancellationRequested();
@@ -350,8 +351,8 @@ public static partial class Desktop
             }
             if(!a.Current.IsEnabled || a.Current.IsOffscreen || a.Current.IsPassword || a.Current.Name!=chosen.Title ||
                 a.Current.BoundingRectangle!=chosen.Box || Val(a)!=chosen.Url ||
-                !page.Current.BoundingRectangle.Contains(p.X,p.Y) || GetAncestor(WindowFromPoint(p),2)!=h ||
-                !hit)throw Error("The link moved, changed or is covered. I stopped.");
+                !page.Current.BoundingRectangle.Contains(p.X,p.Y) || TopAt(p)!=h ||
+                !hit)throw Error(!hit && a.Current.BoundingRectangle==chosen.Box?Covering(h,p,"That link"):"The link moved, changed or is covered. I stopped.");
             if(chosen.Title=="" && sibling!=null && (sibling.Node.Current.Name!=name || sibling.Node.Current.IsOffscreen ||
                 Val(sibling.Node)!=sibling.Url))throw Error("The video title changed. I stopped.");
             ct.ThrowIfCancellationRequested();

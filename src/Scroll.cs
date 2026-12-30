@@ -84,7 +84,7 @@ public static partial class Desktop
 
     static AutomationElement? ScrollOwner(Point point,nint h,CancellationToken token,bool horizontal=false){
         RequireScrollLease(token);
-        if(GetAncestor(WindowFromPoint(point),2)!=h)return null;
+        if(TopAt(point)!=h)return null;
         var node=AutomationElement.FromPoint(new System.Windows.Point(point.X,point.Y));
         for(int depth=0;node!=null && depth<32;depth++,node=TreeWalker.ControlViewWalker.GetParent(node)){
             RequireScrollLease(token);
@@ -115,7 +115,7 @@ public static partial class Desktop
 
     static (AutomationElement Owner,Point Point) VisibleScroll(nint h,Rectangle bounds,CancellationToken token,bool horizontal=false){
         var center=new Point(bounds.Left+bounds.Width/2,bounds.Top+bounds.Height/2);
-        if(GetAncestor(WindowFromPoint(center),2)!=h)throw Error("The window is covered.");
+        if(TopAt(center)!=h)throw Error(Covering(h,center,"The middle of that window"));
         var centerOwner=ScrollOwner(center,h,token,horizontal);
         bool browser=Browser(h);
         // Keep the existing native center route. In a browser a center hit is

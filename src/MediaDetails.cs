@@ -130,7 +130,7 @@ public static partial class Desktop
         AnnounceIndependent(p,ct);
         checkpoint?.Invoke();check();
         var now=Find();
-        if(now==null || !Automation.Compare(now,button) || !Receives(now,p) || GetAncestor(WindowFromPoint(p),2)!=h)
+        if(now==null || !Automation.Compare(now,button) || !Receives(now,p) || TopAt(p)!=h)
             return new("The options button moved or is covered.");
         guard?.Invoke();check();ct.ThrowIfCancellationRequested();
         ((InvokePattern)action).Invoke();

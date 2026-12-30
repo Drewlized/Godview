@@ -10,7 +10,7 @@ public static partial class Desktop {
         if(view.DialogVisible || view.DialogProbes++>=4)return;
         try{
             var p=PhysicalActionPoint(rect,null);
-            if(!view.Bounds.Contains(p) || GetAncestor(WindowFromPoint(p),2)!=view.Window)return;
+            if(!view.Bounds.Contains(p) || TopAt(p)!=view.Window)return;
             var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
             for(int depth=0;hit!=null && depth<16;depth++){
                 if(Automation.Compare(hit,dialog)){view.DialogVisible=true;return;}
@@ -28,14 +28,10 @@ public static partial class Desktop {
             var item=ResolveItem(h,id,0,0,view);
             if(item==null || !Unchanged(item))return "";
             var point=ActionPoint(item.Element);
-            if(!OwnsPoint(h,item,point)){
-                reason="I can’t confirm that control is visible. Bring the app to the front and try again.";
-                return "";
-            }
-            if(!Receives(item.Element,point)){
+            if(!Settled(()=>Unchanged(item) && OwnsPoint(h,item,point) && Receives(item.Element,point))){
                 reason=view.DialogVisible
                     ?"A dialog is open and the requested control is blocked. Which option in the dialog do you want?"
-                    :"That control may be covered by a pop-up. Uncover it or name a visible control.";
+                    :Covering(h,point);
                 return "";
             }
             if(!Unchanged(item) || !ReferenceEquals(view,RequireView(h)))return "";

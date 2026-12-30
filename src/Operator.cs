@@ -44,10 +44,15 @@ internal static class Operator
             if(DwmGetWindowAttribute(p,14,out int cloaked,4)==0 && cloaked!=0)continue; // Visible by flag, but not drawn.
             if(!GetWindowRect(p,out var r))return null;
             var part=Rectangle.Intersect(region,Rectangle.FromLTRB(r.L,r.T,r.R,r.B));
-            if(part.Width>0 && part.Height>0 && !OwnOverlay.SeeThrough(p))covers.Add(part);
+            if(part.Width>0 && part.Height>0 && !OwnOverlay.SeeThrough(p) && !Invisible(p))covers.Add(part);
         }
         return covers.ToArray();
     }
+    [DllImport("user32.dll",EntryPoint="GetWindowLongW")] static extern int WindowStyle(IntPtr h,int index);
+    [DllImport("user32.dll")] static extern bool GetLayeredWindowAttributes(IntPtr h,out uint key,out byte alpha,out uint flags);
+    // Fully transparent and click-through: other programs keep such overlays open with nothing on them.
+    static bool Invisible(IntPtr h)=>(WindowStyle(h,-20)&0x80020)==0x80020 &&
+        GetLayeredWindowAttributes(h,out _,out byte alpha,out uint flags) && (flags&2)!=0 && alpha==0;
     // A taskbar edge or a notice should not cost the whole picture. Overlapping
     // covers count twice, which only makes this stricter.
     internal static bool MostlyVisible(Rectangle region,Rectangle[] covers)=>
@@ -93,7 +98,7 @@ internal static class Operator
             bool OwnsPoints(){
                 for(int i=1;i<6;i++)for(int j=1;j<5;j++){
                     var point=new Point(region.Left+i*region.Width/6,region.Top+j*region.Height/5);
-                    if(GetAncestor(WindowFromPoint(point),2)!=h && !covers!.Any(c=>c.Contains(point)))return false;
+                    if(Desktop.TopAt(point)!=h && !covers!.Any(c=>c.Contains(point)))return false;
                 }
                 return true;
             }
