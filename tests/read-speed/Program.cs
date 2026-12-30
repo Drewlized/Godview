@@ -19,6 +19,7 @@ static class Program
 
     static int Main(string[] a)
     {
+        if (a[0] == "boxes") { Boxes(); return 0; }
         string mode = a[0], process = a[1]; nint found = 0;
         for (int i = 0; i < 80 && found == 0; i++)
         {
@@ -65,6 +66,22 @@ static class Program
             return (all.Count, named);
         }
     }
+    // A window of plain Windows text boxes. Only the private ones may be told apart by what the reader says.
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern nint CreateWindowExW(uint ex, string kind, string text, uint style, int x, int y, int w, int h, nint owner, nint menu, nint module, nint extra);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern nint LoadLibraryW(string file);
+    [StructLayout(LayoutKind.Sequential)] struct Msg { public nint h; public uint m; public nint w, l; public uint t; public int x, y; }
+    [DllImport("user32.dll")] static extern int GetMessageW(out Msg m, nint h, uint a, uint b);
+    [DllImport("user32.dll")] static extern bool TranslateMessage(ref Msg m);
+    [DllImport("user32.dll")] static extern nint DispatchMessageW(ref Msg m);
+    static void Boxes()
+    {
+        LoadLibraryW("msftedit.dll");
+        nint top = CreateWindowExW(0, "STATIC", "Text boxes", 0x10CF0000, 50, 50, 500, 400, 0, 0, 0, 0); int y = 10;
+        foreach (var (kind, text, style) in new[] { ("EDIT", "plain", 0u), ("EDIT", "private", 0x20u), ("EDIT", "readonly", 0x800u), ("RICHEDIT50W", "richplain", 0u), ("RICHEDIT50W", "richprivate", 0x20u) })
+        { CreateWindowExW(0, "STATIC", text + " label", 0x50000000, 10, y, 200, 20, top, 0, 0, 0); CreateWindowExW(0, kind, text, 0x50810000 | style, 220, y, 200, 24, top, 0, 0, 0); y += 40; }
+        while (GetMessageW(out var m, 0, 0, 0) > 0) { TranslateMessage(ref m); DispatchMessageW(ref m); }
+    }
+    static string Try(Func<string> read) { try { return read(); } catch (Exception e) { return e.GetType().Name; } }
     static bool switched;
     static Translate? keep;
     [return: MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_UNKNOWN)]
@@ -81,6 +98,7 @@ static class Program
         using (want.Activate())
         {
             var all = Old.AutomationElement.FromHandle(h).FindAll(Old.TreeScope.Subtree, Old.Condition.TrueCondition).Cast<Old.AutomationElement>().ToArray();
+            if (Kind(h) == "Static") foreach (var x in all) Console.WriteLine($"  box {mode}: {x.Current.ClassName} {x.Current.ControlType.ProgrammaticName} \"{x.Current.Name}\" private={x.Current.IsPassword} value={(x.TryGetCurrentPattern(Old.ValuePattern.Pattern, out var v) ? Try(() => ((Old.ValuePattern)v).Current.Value + " readonly=" + ((Old.ValuePattern)v).Current.IsReadOnly) : "none")} text={(x.TryGetCurrentPattern(Old.TextPattern.Pattern, out var t) ? Try(() => ((Old.TextPattern)t).DocumentRange.GetText(50)) : "none")}");
             Console.WriteLine($"  can {mode}: " + string.Join(" ", can.Select(x => x.ProgrammaticName.Split('.')[1].Replace("Is", "").Replace("PatternAvailableProperty", "") + "=" + all.Count(e => e.GetCachedPropertyValue(x) is true))));
             Console.WriteLine($"  kinds {mode}: " + string.Join(" ", all.GroupBy(e => e.Cached.ControlType?.ProgrammaticName.Split('.')[1] ?? "none").OrderBy(g => g.Key).Select(g => $"{g.Key}={g.Count()}/{g.Count(e => !string.IsNullOrWhiteSpace(e.Cached.Name))}")));
         }
