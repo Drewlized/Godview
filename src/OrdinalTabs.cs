@@ -236,9 +236,9 @@ public static partial class Desktop{
         var root=AutomationElement.FromHandle(h);
         var frame=root.Current.BoundingRectangle;
         ct.ThrowIfCancellationRequested();
-        var doc=MainDocument(root);
-        ct.ThrowIfCancellationRequested();
         bool browser=Browser(h);
+        var doc=browser && !test?FirstRead(()=>MainDocument(root),x=>x!=null && Val(x).Length>0,QuietWait(ct)):MainDocument(root);
+        ct.ThrowIfCancellationRequested();
         if(browser && !test && !SupportedTabDirection(NativeStyle(h,-20)))
             return "I can't confirm tab order in this mirrored window.";
         if(browser && doc==null && !test)return "I couldn't separate the browser tabs from the page yet.";

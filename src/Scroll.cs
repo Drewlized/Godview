@@ -121,7 +121,7 @@ public static partial class Desktop
         // Keep the existing native center route. In a browser a center hit is
         // insufficient: UIA can return one of two independent panes at a gutter.
         if(!browser && centerOwner!=null)return(centerOwner,center);
-        var root=browser?ReadingPage(h):AutomationElement.FromHandle(h);
+        var root=browser?FirstPage(h,token,ReadingPage):AutomationElement.FromHandle(h);
         var filter=new AndCondition(new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty,true),
             new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
             new PropertyCondition(AutomationElement.IsEnabledProperty,true));
