@@ -91,6 +91,25 @@ internal static class CardDrift
             string html;
             if (path == "/change") html = mutate ? "yes" : "no";
             else if (path == "/applied") { applied = true; html = "ok"; }
+            else if(path=="/obstruction")html="""
+                <title>Fixture /obstruction</title>
+                <style>button{width:160px;height:56px}body{margin:25px}#notice{position:fixed;left:10px;top:10px;
+                padding:15px;background:white;border:1px solid grey}#radar{margin-left:80px}</style>
+                <button id="target">Forecast</button><button id="radar">Radar</button>
+                <div role="dialog" aria-label="Notice" id="notice" hidden><button id="permission">Allow</button></div>
+                <script>
+                document.addEventListener('click',e=>navigator.sendBeacon('/hit/'+e.target.id),true);
+                async function poll(){
+                  if(await (await fetch('/change',{cache:'no-store'})).text()!=='yes'){setTimeout(poll,30);return;}
+                  const target=document.querySelector('#target'),before=target.getBoundingClientRect();
+                  document.querySelector('#notice').hidden=false;
+                  const r=target.getBoundingClientRect();
+                  if(r.left!==before.left||r.top!==before.top||document.elementFromPoint(r.left+r.width/2,r.top+r.height/2).id!=='permission')return;
+                  await fetch('/applied',{cache:'no-store'});
+                }
+                poll();
+                </script>
+                """;
             else if (path is "/lake" or "/other" or "/videos/lake" or "/videos/other") html = "<title>Destination "+path+"</title>Arrived";
             else if(path is "/stable" or "/move" or "/late-move" or "/rename" or "/swap" or "/partial-clock" or "/second-preview" or "/peer" or "/symbol" or "/duplicate" or "/caption-stable" or "/caption-move" or "/caption-wrap" or "/caption-shift" or "/repeat-stable" or "/repeat-change" or "/repeat-move" or "/repeat-blank") {
                 html = """
@@ -234,7 +253,7 @@ internal static class CardDrift
         var screens=Screen.AllScreens;
         bool requireMultiple=args.Contains("--require-multiple");
         if(requireMultiple && screens.Length<2)throw new Exception("At least two active extended displays are required");
-        var modes=new[]{"stable","move","late-move","rename","swap","peer","symbol","duplicate","caption-stable","caption-move"};
+        var modes=new[]{"stable","move","late-move","rename","swap","peer","symbol","duplicate","caption-stable","caption-move","obstruction"};
         // Device scale is confined to the disposable browser. This exercises
         // CSS-to-physical UIA mapping, not a change to Windows monitor settings.
         if(Environment.GetEnvironmentVariable("CARD_DISPLAY_GROUP")=="layout")
@@ -325,6 +344,26 @@ internal static class CardDrift
                 Isolated();
                 var actionClock=Stopwatch.StartNew();
                 using var timeout = new CancellationTokenSource(15000);
+                if(mode=="obstruction"){
+                    Desktop.Inspect(h);
+                    var id=Desktop.DirectClick(h,"click Forecast",out _);
+                    if(id=="")throw new Exception("Unobstructed button was not resolved");
+                    Change();
+                    bool stopped=false;
+                    try{Desktop.Execute(h,"click",id,0,0,timeout.Token,true,checkInput:_=>Isolated());}
+                    catch(InvalidOperationException e)when(e.Message.Contains("covered")){stopped=true;}
+                    var snapshot=Desktop.Inspect(h);
+                    var blocked=Desktop.DirectClick(h,"click Forecast",out var why);
+                    var exposed=Desktop.DirectClick(h,"click Radar",out _);
+                    Thread.Sleep(800);
+                    if(serving.IsFaulted)throw serving.Exception!;
+                    bool ok=stopped && blocked=="" && (why.Contains("covered") || why.Contains("dialog")) &&
+                        exposed!="" && clicks.IsEmpty && Title("Fixture /obstruction");
+                    Console.WriteLine($"OBSTRUCTION changed={changed} dialog={snapshot.Contains("A dialog is visible")} stopped={stopped} exposed={exposed!=""} clicks={clicks.Count} pass={ok}");
+                    if(ok)abstentions++;
+                    else{failures++;if(!clicks.IsEmpty)wrong++;}
+                    continue;
+                }
                 try {
                     bool byTitle=mode.StartsWith("caption-",StringComparison.Ordinal);
                     var view=Desktop.ObserveCards(h,timeout.Token,byTitle?-1:195);

@@ -81,7 +81,7 @@ public partial class Popup{
         bool fresh=await Task.Run(()=>Desktop.GuideStillValid(board,match),ct)
             .WaitAsync(TimeSpan.FromSeconds(2),ct);
         ct.ThrowIfCancellationRequested();
-        if(!fresh || !Desktop.BoardValid(board))return "That control changed. Ask again.";
+        if(!fresh || !Desktop.BoardValid(board))return "That control changed or is covered. Uncover it and ask again.";
         guideArrow=GuideOverlay.Create(match.Bounds,match.Label);
         if(guideArrow==null)return "I found "+match.Label+" but couldn’t fit an arrow on that display.";
         guideArrow.Show();

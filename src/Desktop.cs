@@ -18,6 +18,8 @@ public static partial class Desktop
     sealed record View(IntPtr Window, uint Pid, string Title, Rectangle Bounds, uint Dpi, Monitor[] Layout, List<Item> Items)
     {
         public List<Item> Captions=new();
+        public bool DialogVisible;
+        public int DialogProbes;
         public Item? Reference;
         public (Item Link,string Url)? BoundLink;
         public Point? PointedAt;
@@ -568,7 +570,7 @@ public static partial class Desktop
             foreach(var property in new[]{AutomationElement.NameProperty, AutomationElement.IsOffscreenProperty,
                 AutomationElement.IsEnabledProperty, AutomationElement.IsPasswordProperty, AutomationElement.BoundingRectangleProperty,
                 AutomationElement.ControlTypeProperty, AutomationElement.HasKeyboardFocusProperty, TogglePattern.ToggleStateProperty,
-                SelectionItemPattern.IsSelectedProperty})
+                SelectionItemPattern.IsSelectedProperty,AutomationElement.IsDialogProperty})
                 cache.Add(property);
             var walker=TreeWalker.ControlViewWalker;
             var root=AutomationElement.FromHandle(hwnd);
@@ -577,12 +579,18 @@ public static partial class Desktop
                     var doc=root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document)).Cast<AutomationElement>().FirstOrDefault(d=>!d.Cached.IsOffscreen);
                     if(doc!=null){
                         var types=new[]{ControlType.Button,ControlType.Hyperlink,ControlType.ComboBox,ControlType.Edit,ControlType.CheckBox,ControlType.RadioButton,ControlType.Image,ControlType.TabItem,ControlType.MenuItem,ControlType.TreeItem,ControlType.ListItem,ControlType.Slider,ControlType.Text,ControlType.SplitButton};
-                        var filter=new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),new OrCondition(types.Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t)).ToArray()));
+                        var roles=types.Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t));
+                        var filter=new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
+                            new OrCondition(roles.Append(new PropertyCondition(AutomationElement.IsDialogProperty,true)).ToArray()));
                         var area=doc.Cached.BoundingRectangle;
                         var items=new List<Item>();
                         foreach(AutomationElement a in doc.FindAll(TreeScope.Descendants,filter)){
                             var c=a.Cached;var rect=c.BoundingRectangle;
                             if(c.IsPassword||!c.IsEnabled||rect.IsEmpty||rect.Width<3||rect.Height<3||!area.Contains(rect.Left+rect.Width/2,rect.Top+rect.Height/2))continue;
+                            if(a.GetCachedPropertyValue(AutomationElement.IsDialogProperty,true) is true){
+                                NoteDialog(view,a,rect);
+                                continue;
+                            }
                             string kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");
                             if(kind=="Image" && (rect.Width<42 || rect.Height<35) && string.IsNullOrWhiteSpace(c.Name))continue;
                             if(kind=="Text"){
@@ -621,6 +629,10 @@ public static partial class Desktop
                     if(kind is not ("Text" or "Image" or "Separator") && !(kind=="Document" && view.Items.Count>0)) pending.Enqueue(a);
                     var rect=c.BoundingRectangle;
                     if(!c.IsEnabled || rect.IsEmpty || rect.Width<2 || rect.Height<2) continue;
+                    if(a.GetCachedPropertyValue(AutomationElement.IsDialogProperty,true) is true){
+                        NoteDialog(view,a,rect);
+                        continue;
+                    }
                     string label=Clean(c.Name??"",72);
                     if(kind=="Text") { if(label.Length>0){notes.Add(Clean(c.Name??"",300));view.Captions.Add(new(a,kind,Clean(c.Name??"",300),rect));} continue; }
                     if(kind is "Group" or "Pane" or "TitleBar" or "Separator" or "Image" or "ToolBar" or "MenuBar") continue;
@@ -875,6 +887,17 @@ public static partial class Desktop
     internal static string DirectClick(IntPtr h,string goal)=>DirectClick(h,goal,out _);
     internal static string DirectClick(IntPtr h,string goal,out string clarification)
     {
+        var view=current;
+        var id=ResolveDirectClick(h,goal,out clarification);
+        if(id==""){
+            if(clarification=="" && view?.Window==h && view.DialogVisible && DirectLabel(goal)!="" && !Intent.IsDiscussion(goal))
+                clarification="A dialog is open. I couldn’t find that control. Which option in the dialog do you want?";
+            return "";
+        }
+        return ConfirmDirectClick(h,view,id,out clarification);
+    }
+    static string ResolveDirectClick(IntPtr h,string goal,out string clarification)
+    {
         clarification="";
         string label=DirectLabel(goal);
         if(label.Length==0 || Intent.IsDiscussion(goal))return "";
@@ -1016,10 +1039,10 @@ public static partial class Desktop
                 var peers=ReferenceEquals(view.Named,item)?view.RankedPeers:Array.Empty<Item>();
                 Point? announced=null;
                 void RecheckPoint(){
-                    if(announced is not Point point)return;
-                    RequireFocus(hwnd);
+                    var point=announced??view.PointedAt??ActionPoint(a);
+                    if(announced.HasValue)RequireFocus(hwnd);
                     if(GetAncestor(WindowFromPoint(point),2)!=hwnd || !Receives(a,point))
-                        throw Error("The announced control is covered. I stopped.");
+                        throw Error("The control is covered. I stopped.");
                     if(view.PointedAt!=null)
                         InspectionGuard.RequirePointer(point,GetCursorPos(out var actual)?actual:null);
                 }
