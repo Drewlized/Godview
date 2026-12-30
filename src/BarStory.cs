@@ -96,6 +96,8 @@ internal sealed class BarStory
     }
     static string[] Bare(string text)=>Regex.Replace(text.ToLowerInvariant().Replace('’','\''),@"[^\p{L}\p{N}' ]+"," ").Split(' ',StringSplitOptions.RemoveEmptyEntries);
     /// <summary>Private words never show. The level still moves, so it is clear that it listens.</summary>
+    /// <summary>Something was understood, also when the words don't show.</summary>
+    internal void Understood(long now)=>spokeAt=now;
     internal void HearPrivate(){words=heard=candidate="";reasonUntil=outcomeUntil=0;}
     internal void Begin(string request,bool hidden){
         doing=hidden?"Doing it":"Doing it: "+Lower(request.Trim().TrimEnd('.','!'));

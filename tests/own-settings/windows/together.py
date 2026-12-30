@@ -75,7 +75,7 @@ try:
 
     print("== the panel, while it listens");speak("settings");check(bool(panel()),"spoken: open your settings")
     was=saved("Design");speak("orb");check(saved("Design")!=was,f"spoken while the panel is open: show me the next orb, {was} to {saved('Design')}");orb=saved("Design")
-    if not panel():print("      the panel closed");click(find("BarSettings"),"the settings button")
+    if not panel():print("      the panel closed");click(named("Settings","ButtonControl"),"the settings button")
     r=panel() and panel().BoundingRectangle;print("panel at",r)
     click(named("Voice",part=True,kind="ButtonControl"),"Voice");click(named("Read replies aloud","CheckBoxControl"),"Read replies aloud");check(saved("Read")==True,"clicked: read replies aloud")
     click(named("Read replies aloud","CheckBoxControl"),"it again");check(saved("Read")==False,"and off again")
@@ -105,10 +105,10 @@ try:
         speak("back");check(near(level.read(),first,.2),f"and back again: {level.read():.1f}%")
 
     print("== Esc with the microphone off")
-    click(find("PillMic"),"the microphone",3);print("bar",bar());click(find("BarSettings"),"the settings button",2);check(bool(panel()),"the panel opens")
+    click(find("PillMic"),"the microphone",3);print("bar",bar());click(named("Settings","ButtonControl"),"the settings button",2);check(bool(panel()),"the panel opens")
     ui.SendKeys("{Esc}");time.sleep(1.5);check(not panel() and alive("after Esc") and bar()!="","Esc closes only the panel: "+bar())
     print("== another app, and the list of voices")
-    other=subprocess.Popen(["notepad.exe"]);time.sleep(4);click(find("BarSettings"),"the settings button",2);click(named("Voice",part=True,kind="ButtonControl"),"Voice")
+    other=subprocess.Popen(["notepad.exe"]);time.sleep(4);click(named("Settings","ButtonControl"),"the settings button",2);click(named("Voice",part=True,kind="ButtonControl"),"Voice")
     box=named("Voice","ComboBoxControl");click(box,"the list of voices",1.5);items=[c for w in ui.GetRootControl().GetChildren() if w.ProcessId==gv.pid for c,_ in ui.WalkControl(w,maxDepth=14) if c.ControlTypeName=="ListItemControl" and c.BoundingRectangle.width()>0]
     check(len(items)>1 and bool(panel()),f"the list opens with {len(items)} voices and the panel stays")
     if len(items)>1:click(items[1],"the second voice",1.5);check(bool(panel()),"choosing keeps the panel open")

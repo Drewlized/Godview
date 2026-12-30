@@ -35,6 +35,7 @@ public partial class Popup
             return;
         }
         if(IsEcho(words))return;
+        story.Understood(Now);
         (lastHeard,lastCareful,lastWhole)=(words,careful,whole);
         // Where the keyboard is decides first. That takes a moment, and never on this thread.
         if(Now-secretAt>=300)LookForSecretField();
