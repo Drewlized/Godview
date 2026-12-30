@@ -24,7 +24,14 @@ public partial class Popup
         }catch{return 1;}
         finally{scoring.Release();}
     }
-    readonly Lazy<Task<Streaming>> recognizer=new(()=>Task.Run(()=>new Streaming{Completion=Completion}));
+    // Only the dispatcher starts a load. A failed load is replaced on the next
+    // request, and a caller that stops waiting never cancels the shared one.
+    Task<Streaming>? recognizer;
+    static Task<Streaming> StartRecognizer(ref Task<Streaming>? load,Func<Streaming> create){
+        if(load==null || load.IsFaulted || load.IsCanceled)load=Task.Run(create);
+        return load;
+    }
+    Task<Streaming> StartRecognizer()=>StartRecognizer(ref recognizer,static ()=>new Streaming{Completion=Completion});
     readonly SemaphoreSlim streamLock=new(1);
     long captureAttempt;
     readonly SemaphoreSlim decodeLock=new(1);
@@ -229,7 +236,7 @@ public partial class Popup
         if(standby){PillTitle.Text="Standby";Status.Text="Mic on · screen paused";PillDot.Fill=Brush("#F9BB71");}
         else if(Live){
             Status.Text=pausedTask!=null?"Mic on · Paused":mode switch{2=>Orb.Acting?"Mic on · Acting":"Mic on · Thinking",3=>"Mic on · Speaking",4=>"Mic on · Review",_=>"Listening · "+voice.Language.ToUpperInvariant()};
-            var engine=recognizer.IsValueCreated && recognizer.Value.IsCompletedSuccessfully?recognizer.Value.Result:null;
+            var engine=recognizer is {IsCompletedSuccessfully:true} loaded?loaded.Result:null;
             var health=engine?.Health;
             string state=health?.State(Now)??"Starting mic";
             string detail=health?.Details(engine!.Dropped)??"Waiting for the first microphone packet";
@@ -291,7 +298,7 @@ public partial class Popup
         Caption("Live mic and all displays  ·  Esc stops");
         try
         {
-            var engine=await recognizer.Value.WaitAsync(token);
+            var engine=await StartRecognizer().WaitAsync(token);
             CaptureLive();
             if(!check)_=ObservePanels(token);
             await streamLock.WaitAsync(token);

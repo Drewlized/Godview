@@ -882,6 +882,29 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(Reached(begun,"speech dispatched") && ranNext!=takeover,
                     takeover?"A takeover never starts the queued follow-up ("+shown+")":"An ordinary failure still runs the queued follow-up");
             }
+            using(var resumeLoad=new ManualResetEventSlim(false)){
+                Task<Streaming>? loading=null;
+                int starts=0;
+                Streaming Load(){
+                    if(Interlocked.Increment(ref starts)==1)throw new FileNotFoundException("fixture speech pack absent");
+                    if(!resumeLoad.Wait(TimeSpan.FromSeconds(5)))throw new TimeoutException("Recognizer fixture stalled");
+                    return null!; // No speech pack here. Only the shared load is under test.
+                }
+                var absent=StartRecognizer(ref loading,Load);
+                try{await absent;Assert(false,"First missing speech pack ignored");}
+                catch(FileNotFoundException){Assert(starts==1,"Live startup reports a missing speech pack");}
+                var retrying=StartRecognizer(ref loading,Load);
+                Assert(!ReferenceEquals(absent,retrying),"A failed speech load is retried on the next request");
+                Assert(ReferenceEquals(retrying,StartRecognizer(ref loading,Load)),"Overlapping listeners share the retry");
+                try{
+                    await retrying.WaitAsync(new CancellationToken(true));
+                    Assert(false,"Cancelled speech startup continued");
+                }catch(OperationCanceledException){Assert(!retrying.IsCompleted,"Cancelling a waiter does not abort shared speech startup");}
+                finally{resumeLoad.Set();}
+                await retrying;
+                Assert(starts==2 && ReferenceEquals(retrying,StartRecognizer(ref loading,Load)),
+                    "Repaired speech starts without restarting and keeps one resident recognizer");
+            }
             var free=new Remote(Remote.Router,Remote.Auto,true,false,"placeholder");
             Assert(free.Valid && !new Remote(Remote.Router,"paid",true,false,"placeholder").Valid && Remote.Bundled().All(x=>new Remote(Remote.Router,x.Id,x.Vision,false,"x").Valid),"Only free OpenRouter routes");
             Assert(System.Text.Encoding.UTF8.GetString(free.Payload(new(),false)).Contains("max_price"),"Zero-price provider filter");
@@ -1129,7 +1152,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             string clean=await Task.Run(()=>Voice.FinalSpeech(audio[..length],default));
             Assert(clean.Contains("chrome",StringComparison.OrdinalIgnoreCase),"Parakeet   "+clean+"   "+rec.ElapsedMilliseconds+" ms");
             int ticks=0,first=0,end=0;
-            var online=await recognizer.Value;
+            var online=await StartRecognizer();
             string spoken="";
             int earlyAt=0;
             bool consumed=false;
