@@ -577,6 +577,16 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 !await ModelSafety.Verify("-unknown"),"Qwen4 split model and projector trust list");
             var cardRequest=Desktop.PageIntent("Play that video.");
             Assert(cardRequest is {Kind:"video",Point:true,Operation:"open"},"Play that video uses the pointed page card");
+            int PickTitle(string json,params string[] visible)=>Desktop.ResolveCardTitle(visible.Select(Desktop.CardTitleKey).ToArray(),json);
+            const string lakeChoice="""{"title":"Lake View","index":1}""";
+            Assert(PickTitle(lakeChoice,"Lake   View","Forest")==0 && PickTitle(lakeChoice,"Lake View Part 2")==-1
+                && PickTitle(lakeChoice,"Forest","Lake View")==-1 && PickTitle(lakeChoice,"Lake View","LAKE VIEW")==-1,
+                "Card title and index must agree on a unique complete label");
+            Assert(PickTitle("""{"title":"C++ Basics","index":1}""","C# Basics")==-1
+                && PickTitle("""{"title":"C++ Basics","index":1}""","C++ Basics","C# Basics")==0
+                && PickTitle("""{"title":"Lake View","index":1,"index":2}""","Lake View")==-1
+                && PickTitle("""{"title":"\uD800","index":1}""","Lake View")==-1,
+                "Preserve title operators and abstain on ambiguous or malformed model JSON");
             var cardA=new Desktop.WebLink(null!,"Preview","https://example.org/videos/a",new(-500,150,260,130),"thumbnail");
             var textA=cardA with{Title="Lake view",Box=new(-458,314,190,26),Id=""};
             var cropFrame=new System.Drawing.Rectangle(-500,150,520,260);
