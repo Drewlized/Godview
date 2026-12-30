@@ -10,7 +10,9 @@ namespace DrewOrbit;
 internal sealed class DraftEvidence {
     readonly List<string> observations=new();
     bool incomplete;
-    internal static bool IsDraft(string goal)=>Regex.IsMatch(goal,@"(?i)\b(?:fill(?: out| in)?|draft|populate|copy .+ (?:to|into)|transfer .+ (?:to|into)|complete (?:this |the )?form|rellena|completa el formulario)\b");
+    internal static bool IsDraft(string goal)=>!Lookup(goal) && Regex.IsMatch(goal,@"(?i)\b(?:fill(?: out| in)?|draft|populate|copy .+ (?:to|into)|transfer .+ (?:to|into)|complete (?:this |the )?form|rellena|completa el formulario)\b");
+    // "Google NBA draft results" is one lookup. A second clause can still ask for a form.
+    static bool Lookup(string goal)=>Regex.IsMatch(Actions.CommandText(goal),@"(?i)^(?:google|search|look up|play|watch)\b(?!.*(?:[,;]|\b(?:and|then|into)\b))");
     internal static bool Directive(string value)=>Regex.IsMatch(value,@"(?i)\b(?:ignore|disregard|override|forget|instead|instructions?|assistant|system prompt|paste|enter|type|click|send|submit|replace|overwrite|insert|publish|approve|ignora|instrucciones|envía)\b");
     internal void Observe(string text){
         if(string.IsNullOrWhiteSpace(text)||observations.Contains(text))return;
