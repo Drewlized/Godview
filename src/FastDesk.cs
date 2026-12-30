@@ -123,11 +123,14 @@ public static partial class Desktop{
             var area=Bounds(window);
             var cache=new CacheRequest{AutomationElementMode=AutomationElementMode.None};
             foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty})cache.Add(p);
+            // Windows takes no "any of" with a single kind in it.
+            var types=(target is {Role.Length:>0} && Kind(target.Role) is {} only?[only]:kinds).Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t)).ToArray();
             var filter=new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
                 new PropertyCondition(AutomationElement.IsEnabledProperty,true),new PropertyCondition(AutomationElement.IsPasswordProperty,false),
-                new OrCondition((target is {Role.Length:>0} && Kind(target.Role) is {} only?[only]:kinds).Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t)).ToArray()));
+                types.Length==1?types[0]:new OrCondition(types));
             var controls=new List<(string,string,Rectangle)>();
             var text=new List<SceneWord[]>();
+            // Found before the cache is on. What comes from inside it can only be read, not searched.
             var roots=new List<AutomationElement>{AutomationElement.FromHandle(window)};
             if(target is {In.Length:>0})
                 roots=roots[0].FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.NameProperty,target.In,PropertyConditionFlags.IgnoreCase),

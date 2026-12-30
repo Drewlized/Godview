@@ -21,9 +21,9 @@ internal static class FastHelperTrial{
     const string Ask="click Library then Photos then Recent";
     static readonly object gate=new();
     static uint input=1;
-    static int passed;
+    static int passed,failed;
     static void Log(string text){lock(gate)File.AppendAllText("verification.txt",text+"\n");}
-    static void Check(bool ok,string what){if(!ok)throw new Exception(what);passed++;Log("PASS "+what);}
+    static void Check(bool ok,string what){if(ok)passed++;else failed++;Log((ok?"PASS ":"FAIL ")+what);}
 
     [STAThread]
     static void Main(string[] args){
@@ -35,8 +35,8 @@ internal static class FastHelperTrial{
             if(args.Length==2 && args[0]=="--fixture"){Fixture(args[1]);return;}
             Check(Desktop.FastWatch.On,"the switch is on for this test only");
             Task.Run(Trials).GetAwaiter().GetResult();
-            Log($"{passed} checks");
-            Log("PASS fast helper");
+            Log($"{passed} passed, {failed} failed");
+            Log(failed==0?"PASS fast helper":"FAIL fast helper");if(failed>0)Environment.ExitCode=1;
         }catch(Exception e){Log("FAIL "+e);Environment.ExitCode=1;}
     }
 
@@ -101,7 +101,7 @@ internal static class FastHelperTrial{
             var world=World(app.Window);var time=Stopwatch.StartNew();
             var r=await Go(world,Three);
             Log($"TIME three steps {time.ElapsedMilliseconds} ms, of which the test window waits 900. {world.Looks} looks, reading {world.ReadMs} ms in all, longest {world.Longest}. {world.Signals} signals.");
-            Check(r is {Finished:true,Confirmed:true} && app.Pressed.SequenceEqual(["Library","Photos","Recent"]),"three steps, each pressed once and confirmed");
+            Check(r is {Finished:true,Confirmed:true} && app.Pressed.SequenceEqual(["Library","Photos","Recent"]),$"three steps, each pressed once and confirmed. {r.Why}, {r.Done} done, pressed {string.Join(",",app.Pressed)}");
             Check(world.Signals>0,"Windows sent change signals");
             Check(await Ended(),"no listening thread is left");
             int before=world.Signals,looks=world.Looks;app.Tell("blink");await Task.Delay(1500);

@@ -12,12 +12,9 @@ $out=New-Item -ItemType Directory -Force -Path (Join-Path $root 'artifacts/known
 $work=New-Item -ItemType Directory -Path (Join-Path $root ('artifacts/known-build-'+[guid]::NewGuid().ToString('N').Substring(0,10)))
 Get-ChildItem (Join-Path $root 'src') -File | Copy-Item -Destination $work
 Copy-Item "$PSScriptRoot/KnownAppsTrial.cs" $work
-# Every program on these computers runs as administrator, and GODVIEW rightly refuses those.
-# Only this throwaway copy leaves that one check out. The source is not changed.
-$file=Join-Path $work 'WindowReason.cs';$text=Get-Content -Raw $file
-$check='elevated!=0?Refusal.Administrator:null'
-if(($text.Split($check).Count-1) -ne 1){throw 'The administrator check has moved'}
-Set-Content -NoNewline -Encoding utf8 $file $text.Replace($check,'null')
+# Every program on GitHub's computers runs as administrator, and GODVIEW rightly refuses those.
+# Only this throwaway copy leaves that check out, and only there. The source is not changed.
+& "$PSScriptRoot/LeaveOutAdminCheck.ps1" $work
 dotnet publish "$work/DrewOrbit.csproj" -c Release -r win-x64 --self-contained false -p:StartupObject=DrewOrbit.KnownAppsTrial -p:OutputType=Exe -o "$work/app"
 if($LASTEXITCODE){throw 'Build failed'}
 Push-Location $out
