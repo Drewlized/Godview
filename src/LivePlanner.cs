@@ -133,7 +133,7 @@ public partial class Popup
             predictions.Reset();return;
         }
         var target=check?IntPtr.Zero:Desktop.Target(previous);
-        var history=recent;
+        var history=LastFor(words);
         string key=ContextKey(target),young=ContextKey(target,plannedOn,false);
         if(key!=young && predictions.Holds(words,target,young)){
             // Only the clock ran out. Keep the answer that is on its way and read the
@@ -174,7 +174,7 @@ public partial class Popup
             if(observed!=null && !Current() && (key!=young || !await Unchanged()))observed=null;
             if(observed==null){
                 if(fresh==null){ObserveControls(window);fresh=await Context(window,token);}
-                observed=await Intent.Resolve(brain,text,recent,fresh,token);
+                observed=await Intent.Resolve(brain,text,LastFor(text),fresh,token);
             }
             token.ThrowIfCancellationRequested();
             if(NeedsFreshTarget(observed.Kind,window,Desktop.Target(previous)))
@@ -183,7 +183,7 @@ public partial class Popup
         }catch(OperationCanceledException) when(owner.IsCancellationRequested && !running.IsCancellationRequested){
             // Only the microphone was switched off. The request still stands.
         }
-        return await Intent.Resolve(brain,text,recent,running!=token || Live?Desktop.Name(window):"",running);
+        return await Intent.Resolve(brain,text,LastFor(text),running!=token || Live?Desktop.Name(window):"",running);
     }
     async Task PreviewTranscript(SpeechDraft work,int id,CancellationToken token)
     {
