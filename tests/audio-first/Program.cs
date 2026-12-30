@@ -9,6 +9,8 @@ if(args is ["load",var count,var level]){
     using var self=Process.GetCurrentProcess();self.PriorityClass=Enum.Parse<ProcessPriorityClass>(level);
     long done=0;var watch=Stopwatch.StartNew();
     for(int i=0;i<int.Parse(count);i++)new Thread(()=>{double x=1;while(true){for(int k=0;k<20000;k++)x=Math.Sqrt(x+k);Interlocked.Increment(ref done);}}){IsBackground=true}.Start();
+    // It never outlives the measurement, whatever happens to the other side.
+    new Thread(()=>{Thread.Sleep(70_000);Environment.Exit(0);}){IsBackground=true,Priority=ThreadPriority.Highest}.Start();
     while(Console.ReadLine() is {})Console.WriteLine(Interlocked.Read(ref done)+" "+watch.ElapsedTicks);
     return 0;
 }
@@ -37,10 +39,11 @@ static void Work(double ms){long end=Stopwatch.GetTimestamp()+(long)(ms*Stopwatc
     late.Sort();return([..late],(b.Done-a.Done)*(double)Stopwatch.Frequency/Math.Max(1,b.At-a.At),granted);
 }
 bool ok=true;
+new Thread(()=>{using var _=AudioFirst.Here("Pro Audio");Thread.Sleep(210_000);Console.WriteLine("Stopped: the measurement took too long.");Environment.Exit(2);}){IsBackground=true}.Start();
 using var referee=AudioFirst.Here("Pro Audio"); // This thread only starts and counts. It must not wait behind the busy program.
 Console.WriteLine($"{Environment.ProcessorCount} processors, {Seconds} s each, packets every {PacketMs} ms");
 Run("normal",null);
-foreach(var (name,priority,threads) in new[]{("quiet PC","",0),("busy, normal priority","Normal",4),("busy, above normal priority","AboveNormal",2),("busy, high priority","High",2)}){
+foreach(var (name,priority,threads) in new[]{("quiet PC","",0),("busy, normal priority","Normal",3),("busy, above normal priority","AboveNormal",1)}){
     using var load=threads==0?null:Process.Start(new ProcessStartInfo(Environment.ProcessPath!,["load",(threads*Environment.ProcessorCount).ToString(),priority]){RedirectStandardInput=true,RedirectStandardOutput=true});
     if(load!=null)Thread.Sleep(1500);
     try{

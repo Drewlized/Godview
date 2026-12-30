@@ -70,6 +70,17 @@ internal static class ReplyStyle{
     internal const string Face="Segoe UI Semibold";
     internal const float Font=18;           // Text size in pixels on a display at 100%.
     internal const double Row=1.32;         // Height of a line.
+    internal const double Capital=.7;       // Height of a capital letter in this face.
+    // Text sizes of an even number of pixels. Then small letters are exactly half as
+    // high, and their tops and bottoms fall between two pixels. They stay sharp.
+    internal static double Crisp(double scale)=>Math.Max(4,Math.Round(Font*scale/2,MidpointRounding.AwayFromZero))*2/Font;
+    // Whole pixels, with as much space above a capital as below the line it stands on.
+    internal static int RowHeight(double em){
+        int row=(int)Math.Round(Row*em);
+        return (row+(int)Math.Round(Capital*em))%2==0?row:Row*em>row?row+1:row-1;
+    }
+    // From the top of a line to where its letters stand.
+    internal static int Baseline(double em)=>(RowHeight(em)+(int)Math.Round(Capital*em))/2;
     internal const double Ahead=.5;         // The circle runs this far ahead of the letters.
     internal const double Gap=.45;          // It rests this far from the plate it slid out of,
     internal const double Overshoot=.14;    // after swinging past that place by this part of the way.
@@ -86,7 +97,7 @@ internal static class ReplyStyle{
     internal const double HoldLeast=2600,HoldMost=26000;
     // Place. Pixels on a display at 100%.
     internal const double Widest=18.5;      // Widest reply, as a multiple of the text size.
-    internal const int Lines=5,Pages=6;     // Longer replies continue in the same place.
+    internal const int Lines=5,Pages=80;    // Longer replies continue in the same place, to their end.
     internal const double Margin=18,Bottom=96,Away=30;
     internal const double Target=30;        // Half the size of the ring around a pointed-at thing.
 }

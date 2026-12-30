@@ -92,7 +92,7 @@ public partial class Popup{
         var owner=CancellationTokenSource.CreateLinkedTokenSource(token);
         Task<(Rectangle area,string text)>? work=null;
         var previousSearch=displaySearch;
-        if(previousSearch==null)displayOpacity=numberChoice==null?Opacity:numberOpacity;
+        if(previousSearch==null)displayOpacity=Opacity;
         displaySearch=owner;
         try{
             previousSearch?.Cancel();
@@ -114,7 +114,7 @@ public partial class Popup{
             else _=RetireDisplaySearch(work,owner);
             if(ReferenceEquals(displaySearch,owner)){
                 displaySearch=null;
-                if(numberChoice==null)Opacity=displayOpacity;
+                Opacity=displayOpacity;
             }
         }
     }

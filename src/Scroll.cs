@@ -147,14 +147,14 @@ public static partial class Desktop
             if(box.IsEmpty || box.Width<48 || box.Height<48)continue;
             if(browser){
                 if(deepest==null || ScrollAncestor(deepest,node,token))deepest=node;
-                else if(!ScrollAncestor(node,deepest,token))throw Error("I see two scrollable areas. Which panel do you mean?");
+                // Two separate panels: the one under the mouse, otherwise the larger one.
+                else if(!ScrollAncestor(node,deepest,token)){if(PreferPanel(node.Cached.BoundingRectangle,deepest.Current.BoundingRectangle))deepest=node;else continue;}
                 if(centerOwner!=null)continue;
             }
             var p=new Point((int)(box.X+box.Width*.5),(int)(box.Y+box.Height*.5));
             if(!OwnsScroll(node,p,h,token,horizontal))continue;
             if(choice!=null){
-                if(!browser)throw Error("I see two scrollable areas. Which panel do you mean?");
-                if(!ScrollAncestor(choice.Value.Owner,node,token))continue;
+                if(!ScrollAncestor(choice.Value.Owner,node,token) && !PreferPanel(box,choice.Value.Owner.Current.BoundingRectangle))continue;
             }
             choice=(node,p);
         }

@@ -23,33 +23,6 @@ internal static class ScreenMask{
         }
         return hidden.ToArray();
     }
-    // Windows shows a small live copy of other windows in these system windows: the
-    // taskbar preview, Alt + Tab, Task View and Snap.
-    internal static bool Previews(string process,string kind)=>process=="explorer" &&
-        kind is "XamlExplorerHostIslandWindow" or "MultitaskingViewFrame" or "TaskListThumbnailWnd" or "Xaml_WindowedPopupClass" or "TaskSwitcherWnd";
-    // A browser or document title is written by the page or the person, so a word
-    // in it says nothing about the program.
-    internal static bool TitleNamesProgram(string process)=>process is not ("chrome" or "msedge" or "firefox" or "brave" or "opera" or "vivaldi" or "arc" or "zen" or "librewolf"
-        or "winword" or "excel" or "powerpnt" or "onenote" or "outlook" or "olk" or "acrobat" or "acrord32");
-
-    // A closing or minimized window fades out after Windows stops listing it. Keep
-    // its last place hidden for a moment. Not thread safe.
-    internal sealed class Fading{
-        internal const int Fade=500,Settle=300,Gap=1000;
-        readonly Dictionary<IntPtr,(Rectangle Area,long Seen)> last=new();
-        long since,checkedAt=long.MinValue;
-        // Shown holds the protected windows on screen now. Returns places they just left.
-        internal Rectangle[] Update(IReadOnlyDictionary<IntPtr,Rectangle> shown,long now){
-            if(checkedAt==long.MinValue || now-checkedAt>Gap)since=now;
-            checkedAt=now;
-            foreach(var (window,area) in shown)last[window]=(area,now);
-            foreach(var old in last.Where(x=>now-x.Value.Seen>Fade).Select(x=>x.Key).ToArray())last.Remove(old);
-            return last.Where(x=>!shown.ContainsKey(x.Key)).Select(x=>x.Value.Area).ToArray();
-        }
-        // A window that closed before the first look can still be fading. How long to
-        // wait before a picture is safe.
-        internal int Wait(long now)=>checkedAt==long.MinValue || now-checkedAt>Gap?Settle:(int)Math.Clamp(Settle-(now-since),0,Settle);
-    }
     // A window's frame without its rounded corners.
     internal static Rectangle[] Rounded(Rectangle frame,int corner=12)=>
         [Rectangle.FromLTRB(frame.Left+corner,frame.Top+1,frame.Right-corner,frame.Bottom-1),

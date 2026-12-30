@@ -27,7 +27,8 @@ public partial class Popup{
         SaveReply(replyChoice with{Look=(string)((Button)sender).Tag});SampleSoon();
     }
     void FloatSpeedChanged(object sender,RoutedEventArgs e){
-        if(FloatSpeed==null || FloatSpeedLabel==null || restoringReply)return;
+        // The window sets the slider while it is being built. Only a change by the person counts.
+        if(!loaded || restoringReply)return;
         // The sample and the file wait until the slider rests.
         replyChoice=ReplyChoice.Checked(replyChoice with{Speed=Math.Round(FloatSpeed.Value,2)});
         FloatSpeedLabel.Text="Writing speed   "+replyChoice.Speed.ToString("0.00")+"×";

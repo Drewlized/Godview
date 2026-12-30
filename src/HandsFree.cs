@@ -90,10 +90,6 @@ public partial class Popup
         return n is >=1 and <=24?n-1:null;
     }
     internal static bool NumberRequest(string q)=>Regex.IsMatch(q,@"^(?:(?:show|display|put up|give me|show me|turn on|bring up) (?:the |some |all )?)?(?:numbers|number labels|numbered controls|numbered buttons)(?: on (?:the |my )?screen)?$|^number (?:the |all |these )?(?:buttons|controls|options|links|everything|screen)$");
-    // Dispatcher-owned, like displaySearch. Whoever hides the window last puts back
-    // the opacity from before either of them.
-    object? numberChoice;
-    double numberOpacity;
     async Task<string> Numbers(string cmd,IntPtr target,CancellationToken token){
         if(NumberRequest(cmd)){
             ClearNumbers();
@@ -103,6 +99,9 @@ public partial class Popup
             if(!Desktop.BoardValid(board))return "The window changed. Ask again.";
             liveCapture.Invalidate();
             numberBoard=board;
+            // Numbers asked for right after a name wasn't found: the choice teaches that name.
+            if(missedName!=null && Now-missedAt<60000)teachTarget=missedName;
+            missedName=null;
         }else if(cmd is "hide numbers" or "clear numbers" or "remove numbers" or "dismiss numbers"){
             ClearNumbers();return "Numbers hidden.";
         }else if(numberBoard!=null && cmd is ("next numbers" or "more numbers" or "previous numbers" or "next page" or "previous page")){
@@ -123,9 +122,6 @@ public partial class Popup
             }
             else {Thread(cmd,desc);idle.RequireUnchanged();}
             token.ThrowIfCancellationRequested();
-            var choice=new object();
-            if(numberChoice==null)numberOpacity=displaySearch==null?Opacity:displayOpacity;
-            numberChoice=choice;
             try{
                 Opacity=0;
                 await Task.Delay(65,token);
@@ -137,13 +133,7 @@ public partial class Popup
                         else idle.RequireUnchanged();
                     });
                 },token);
-            }finally{
-                if(ReferenceEquals(numberChoice,choice)){
-                    numberChoice=null;
-                    // A display search that began meanwhile still needs the window hidden.
-                    if(displaySearch==null)Opacity=numberOpacity;
-                }
-            }
+            }finally{Opacity=1;}
             if(!check && ordinary && learnFrom!=null)try{Lessons.Mine.Observe(learnFrom,item.Label);}catch(System.IO.IOException){}catch(UnauthorizedAccessException){}
             return "Selected "+(index+1)+".";
         }else{

@@ -31,29 +31,22 @@ public static partial class Desktop {
         GetWindowThreadProcessId(h,out uint host);
         int child=element.Current.ProcessId;
         if(host==0 || child<=0)return false;
-        bool page=false,inside=false;
         if(child!=host){
             if(!StandardUser((uint)child))return false;
             string outer=ProcessName(host),inner=ProcessName((uint)child);
-            page=!toolbar && document==null && inner==WebHost;
-            if(page){
-                // Decided below, once the walk has shown whose window the control is in.
-                if(outer==WebHost)return false;
-            }else if(!(outer=="applicationframehost" && inner=="systemsettings") &&
+            if(!(outer=="applicationframehost" && inner=="systemsettings") &&
                 !Renderer(host,(uint)child,outer,inner))return false;
         }
         var root=AutomationElement.FromHandle(h);
         var node=element;
-        for(int i=0;i<(page?192:96) && node!=null;i++,node=TreeWalker.RawViewWalker.GetParent(node)){
-            if(Automation.Compare(root,node))return document==null && root.Current.ProcessId==host &&
-                (!page || AppPage(ProcessName(host),WebHost,inside,!inside && StartedBy(host,(uint)child)));
+        for(int i=0;i<96 && node!=null;i++,node=TreeWalker.RawViewWalker.GetParent(node)){
+            if(Automation.Compare(root,node))return document==null && root.Current.ProcessId==host;
             if((toolbar || document!=null) && node.Current.ControlType==ControlType.Document){
                 if(toolbar || document==null || !Automation.Compare(document,node))return false;
                 document=null;
             }
             int native=node.Current.NativeWindowHandle;
             if(native!=0 && GetAncestor((IntPtr)native,2)!=h)return false;
-            if(page && native!=0){GetWindowThreadProcessId((IntPtr)native,out uint owner);inside|=owner==child;}
         }
         return false;
     }

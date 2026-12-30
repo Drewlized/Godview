@@ -32,8 +32,7 @@ public static partial class Desktop
         // Chrome may expose both a container and the editable child.
         var edits=fields.Where(e=>e.Current.ControlType==ControlType.Edit).ToArray();
         if(edits.Length>0)fields=edits;
-        if(fields.Length>1)throw Error("There are multiple search fields. Which one do you mean?");
-        return fields.SingleOrDefault();
+        return fields.Length==0?null:BestField(fields);
     }
     static AutomationElement? SubmitNear(AutomationElement page,AutomationElement field){
         var r=field.Current.BoundingRectangle;

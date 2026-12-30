@@ -37,7 +37,7 @@ internal static class Abilities
 
         new("scroll down",Place.Browser,q=>Desktop.ScrollRequest(q)!=null,"pages?|down|up|bottom|top","scroll|move|go|swipe|slide",Auto:true,Sure:false),
         new("open a new tab",Place.Browser,q=>Desktop.NewTabGoal(q),"tabs?","open|new|add|create|make|start",Auto:true),
-        new("show numbers",Place.Browser,q=>Popup.NumberRequest(q),"buttons?|links?|icons?|menus?|options?|checkbox|box","click|press|tap|hit|select|choose|push|check|tick",Auto:true),
+        new("show numbers",Place.Browser,q=>Popup.NumberRequest(q),"buttons?|links?|icons?|menus?|options?|checkbox|box","numbers?|numbered",Sure:false),
         new("open the second link",Place.Browser,q=>Desktop.LinkNumber(q)!=0,"links?|results?","open|follow|visit|click|go",Auto:true),
         new("go back",Place.Browser,q=>Desktop.NavigationGoal(Plain(q),"")!=null,"back|previous|last|page","go|return|take|back",Auto:true,Sure:false),
         new("zoom in",Place.Browser,q=>Desktop.ZoomGoal(q)!=null,"page|text|letters|font|print","zoom|enlarge|magnify|increase|bigger|blow",Auto:true,Sure:false),

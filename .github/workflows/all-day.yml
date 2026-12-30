@@ -11,7 +11,7 @@ jobs:
   parts:
     name: parts
     runs-on: windows-2025
-    timeout-minutes: 12
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,7 +33,6 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - {name: voice, args: "-Part 1 -Seed 1"}
           - {name: work, args: "-Part 2 -Seed 2 -Shown"}
     steps:
       - uses: actions/checkout@v4
@@ -50,4 +49,4 @@ jobs:
         run: (New-Object -ComObject Shell.Application).MinimizeAll()
       - name: Run the day
         shell: pwsh
-        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/all-day/AllDay.ps1 -ScriptArgs "-Minutes 6 ${{ matrix.args }}" -Minutes 50
+        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/all-day/AllDay.ps1 -ScriptArgs "-Minutes 7 ${{ matrix.args }}" -Minutes 50

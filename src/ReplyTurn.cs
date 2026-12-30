@@ -102,33 +102,62 @@ public partial class Popup{
             if(!floating.Show(words,scene,sample))return false;
             if(scene.Ring!=null && replyPoint is {} point && ringWatch!=point)_=WatchRing(point);
             floatingWords?.Hide();
-            if(!sample)lastFloat=(words,Now,scene.Work);
+            if(!guarding)_=KeepOffPrivate();
+            if(!sample)Remember(words,scene.Work);
             return true;
         }catch(Exception e) when(e is InvalidOperationException or Win32Exception or ExternalException or ArgumentException){
             Trace.WriteLine("Floating reply unavailable: "+e.GetType().Name);
             EndReply();return false;
         }
     }
+    // A private window or a game that comes to the front later must not stay covered.
+    bool guarding;
+    async Task KeepOffPrivate(){
+        guarding=true;nint front=0;
+        try{
+            while(floating is {Visible:true} reply){
+                await Task.Delay(400);
+                var covers=await Task.Run(()=>{
+                    nint now=Desktop.Target(0);
+                    if(now!=front){front=now;Desktop.CheckPrivate();}
+                    return Desktop.ReplyCovers();
+                });
+                if(floating==reply && reply.Where is {} box && ReplyPlace.Blocked(box,covers))reply.Drop();
+            }
+        }catch(Exception e) when(e is InvalidOperationException or Win32Exception or ExternalException or ArgumentException){Trace.WriteLine("Reply guard ended: "+e.GetType().Name);}
+        finally{guarding=false;}
+    }
     FloatingReply NewFloating(){
         if(!replyReady){replyReady=true;Closed+=(_,_)=>EndReply();}
         return new(()=>mode!=2);
+    }
+    static Point Middle(Rectangle r)=>new(r.Left+r.Width/2,r.Top+r.Height/2);
+    List<Rectangle> SeenBar(){
+        var seen=new List<Rectangle>();
+        if(!mini || !Pill.IsVisible)return seen;
+        foreach(var part in Pill.Children.OfType<System.Windows.FrameworkElement>()){
+            if(!part.IsVisible || part.ActualWidth<1 || part.ActualHeight<1)continue;
+            var a=part.PointToScreen(new(0,0));var z=part.PointToScreen(new(part.ActualWidth,part.ActualHeight));
+            seen.Add(Rectangle.FromLTRB((int)a.X,(int)a.Y,(int)Math.Ceiling(z.X),(int)Math.Ceiling(z.Y)));
+        }
+        return seen;
     }
     FloatingReply.Scene? Scene(string? on=null){
         var screens=Desktop.ReplyScreens();
         Desktop.ReplyScreen? Named(string? device)=>screens.FirstOrDefault(s=>s.Device==device);
         // Words about a drawing that has gone point at nothing.
         if(replyPoint is {} p && !Desktop.StillThere(p)){replyPoint=null;replyAbout=null;}
-        Rectangle? about=drawing!=null && drawn.Length>0?drawn.Select(s=>s.Area).Aggregate(Rectangle.Union):replyAbout;
+        Rectangle? about=replyAbout;
         var asked=Named(on)??Named(replyHome.Once)??Named(replyHome.Home);
-        var place=asked??(about is {} a?screens.FirstOrDefault(s=>s.Bounds.Contains(TeachLayout.Center(a))):null)??
+        var place=asked??(about is {} a?screens.FirstOrDefault(s=>s.Bounds.Contains(Middle(a))):null)??
             Named(Desktop.ReplyScreenOf(Desktop.Target(previous))?.Device)??screens.FirstOrDefault(s=>s.Bounds==F.Screen.PrimaryScreen?.Bounds);
         if(place==null)return null;
         var covers=Desktop.ReplyCovers();
         var clear=new List<Rectangle>();
         nint own=new WindowInteropHelper(this).Handle;
         Rectangle? bar=own!=0 && IsVisible?Desktop.ReplyBoxOf(own):null;
-        if(bar is {} b)clear.Add(b);
-        if(drawing!=null)foreach(var shape in drawn){clear.Add(shape.Area);if(!shape.Plate.IsEmpty)clear.Add(shape.Plate);}
+        // The small bar's window is mostly see-through. Only what is seen counts.
+        if(bar is {} b){var seen=SeenBar();if(seen.Count>0)clear.AddRange(seen);else clear.Add(b);}
         if(guideArrow is {IsDisposed:false} guide)clear.Add(guide.Bounds);
         // A drawing over most of the display leaves no "beside".
         if(about is {} r && (long)r.Width*r.Height>(long)place.Work.Width*place.Work.Height*2/5)about=null;
@@ -137,8 +166,8 @@ public partial class Popup{
             var beside=about is {} t && t.IntersectsWith(s.Work)?about:null;
             var probe=new Size((int)(220*s.Scale*replyChoice.Size),(int)(34*s.Scale*replyChoice.Size));
             if(ReplyPlace.Choose(s.Work,probe,s.Scale,beside,clear,covers)==null)continue;
-            return new(s.Work,s.Scale,beside,[..clear],covers,bar is {} from?TeachLayout.Center(from):null,
-                drawing==null && replyPoint!=null?replyAbout:null,Busy(s.Work,covers));
+            return new(s.Work,s.Scale,beside,[..clear],covers,bar is {} from?Middle(from):null,
+                replyPoint!=null?replyAbout:null,Busy(s.Work,covers));
         }
         return null;
     }
@@ -186,6 +215,6 @@ public partial class Popup{
 
     // "Go to monitor 1", also with something to do there.
     string? ReplyPlaceTurn(ref string q)=>replyHome.Turn(ref q,()=>Desktop.ReplyScreens().Select(s=>new ReplyHome.Screen(s.Number,s.Device,s.Bounds)).ToArray(),
-        words=>Desktop.NamedScreen(words,Here())?.Device,Desktop.DisplayQuestion,Now);
+        words=>Desktop.NamedScreen(words,Here())?.Device,Desktop.DisplayQuestion,Now,()=>F.Screen.FromPoint(F.Cursor.Position).DeviceName);
     string? Here()=>replyHome.Home??Desktop.ReplyScreenOf(Desktop.Target(previous))?.Device;
 }

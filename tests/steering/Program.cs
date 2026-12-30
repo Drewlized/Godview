@@ -31,6 +31,7 @@ public partial class Popup{
     readonly List<(string Words,bool Mic,int Turn)> runs=[];
     static bool StopWords(string words)=>words.Trim().TrimEnd('.','!').ToLowerInvariant() is "stop" or "cancel" or "never mind" or "stop listening";
     void AbortUnresolved(TaskCompletionSource waiting,string reason)=>pendingTurns.Clear();
+    void CutReply(){}
     void Caption(string text)=>caption=text;
     void Flow(int id,string stage){}
     void State(int value,string label)=>mode=value;
@@ -40,7 +41,6 @@ public partial class Popup{
     Task FinishTyping(){finished++;return Task.CompletedTask;}
     void BeginLive(bool keep){if(!keep)throw new Exception("the task was not kept");live=new();KeepTaskWithMic();}
     void ResetTurns(){speechEpoch++;ClearQueuedSpeech();priorSpeech="";replacementExpected=false;}
-    void CutReply(){}
     void EndTurn(){
         var ending=session;session=null;ending?.Cancel();
         pausedTask?.TrySetCanceled();pausedTask=null;consent=null;reviewCode=0;mode=0;

@@ -176,6 +176,6 @@ public partial class Popup
         if(area.IsEmpty || check)return;
         area.Inflate(4,4);
         // The writing goes beside it, with a ring around it that leaves when the page moves.
-        if(Desktop.PointAt(window,TeachLayout.Center(area)) is {} place){replyAbout=area;replyPoint=place;}
+        if(Desktop.PointAt(window,new Point(area.Left+area.Width/2,area.Top+area.Height/2)) is {} place){replyAbout=area;replyPoint=place;}
     }
 }
