@@ -56,6 +56,7 @@ internal static class CardTiming
             foreach(bool cached in new[]{false,true}){
                 var times=new double[30];
                 int hits=PanelReader.Hits, ok=0;
+                int beforeBitmaps=PanelReader.BitmapAllocations;
                 for(int i=0;i<times.Length;i++){
                     if(!cached)PanelReader.Clear();
                     long start=Stopwatch.GetTimestamp();
@@ -65,6 +66,10 @@ internal static class CardTiming
                     if(selected==0 && values.SequenceEqual(new[]{432,515}))ok++;
                     else if(selected>=0)wrong++;
                 }
+                int bitmaps=PanelReader.BitmapAllocations-beforeBitmaps;
+                if(!cached && bitmaps==0)throw new Exception("No OCR bitmap allocations observed");
+                if(cached && PanelReader.Hits==hits)throw new Exception("Cache was never exercised");
+                log($"CARD native_bitmaps={bitmaps} cached={cached}");
                 correct+=ok;
                 Array.Sort(times);
                 log(FormattableString.Invariant($"CARD cached={cached} n=30 exact={ok} hits={PanelReader.Hits-hits} median_ms={(times[14]+times[15])/2:F3} p95_ms={times[28]:F3} max_ms={times[29]:F3}"));

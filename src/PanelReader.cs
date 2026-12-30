@@ -21,18 +21,19 @@ internal static class PanelReader {
     }
     internal static void Clear(){lock(sync){epoch++;recent.Clear();expire.Change(Timeout.Infinite,Timeout.Infinite);}}
     internal static int Hits;
+    internal static int BitmapAllocations;
     static readonly SemaphoreSlim lanes=new(2);
     internal static async Task<string> Read(Bitmap input,CancellationToken token){
         if(Math.Max(input.Width,input.Height)>OcrEngine.MaxImageDimension)
             return (await DetailReader.Read(input,"",token).ConfigureAwait(false)).Text;
         long turn;lock(sync)turn=epoch;
+        SoftwareBitmap? bitmap=null;
         await lanes.WaitAsync(token).ConfigureAwait(false);
         try{
             token.ThrowIfCancellationRequested();
             int w=input.Width,h=input.Height;
             var engine=OcrEngine.TryCreateFromUserProfileLanguages()??throw new InvalidOperationException("Missing OCR language.");
             int pad=Math.Max(w,h)+32<=OcrEngine.MaxImageDimension?16:0;
-            using var bitmap=new SoftwareBitmap(BitmapPixelFormat.Bgra8,w+2*pad,h+2*pad,BitmapAlphaMode.Ignore);
             string key;
             int size=checked(w*h*4);
             byte[] bytes=ArrayPool<byte>.Shared.Rent(size);
@@ -51,6 +52,10 @@ internal static class PanelReader {
                     }
 
                 }finally{input.UnlockBits(bits);}
+                // A cache hit needs only the source pixels and language key.
+                token.ThrowIfCancellationRequested();
+                bitmap=new SoftwareBitmap(BitmapPixelFormat.Bgra8,w+2*pad,h+2*pad,BitmapAlphaMode.Ignore);
+                Interlocked.Increment(ref BitmapAllocations);
                 // Give edge text breathing room for OCR only. Input coordinates are unchanged.
                 if(pad==0)bitmap.CopyFromBuffer(bytes.AsBuffer(0,size));
                 else{
@@ -81,7 +86,10 @@ internal static class PanelReader {
                 }
             }
             return result.Text;
-        }finally{lanes.Release();}
+        }finally{
+            try{bitmap?.Dispose();}
+            finally{lanes.Release();}
+        }
     }
 }
 
