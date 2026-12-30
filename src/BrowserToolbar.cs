@@ -60,7 +60,7 @@ public static partial class Desktop
         if(verb is not ("reload" or "forward") || !Browser(h))throw Error("Bring the browser tab you want to the front.");
         BrowserFocus(h,ct);
         var idle=Measure();
-        var before=ReadingPage(h);
+        var before=FirstPage(h,ct,ReadingPage);
         var original=Val(before);
         var bounds=Bounds(h);
         string tab=CurrentTabKey(h,before);
