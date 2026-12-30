@@ -1226,7 +1226,7 @@ public static partial class Desktop
                 }
                 void CheckIndependentTarget(Action<Action>? activate=null)
                 {
-                    var p=ActionPoint(a);
+                    var p=BesideBubble(hwnd,a,ActionPoint(a));
                     void Validate()
                     {
                         token.ThrowIfCancellationRequested();
@@ -1239,7 +1239,7 @@ public static partial class Desktop
                     Validate();
                     AnnounceIndependent(p,token);
                     // It may have moved while the pointer was on its way. One new look, then no more.
-                    if(Follow(view,item) is {} moved){item=moved;p=ActionPoint(a);Validate();AnnounceIndependent(p,token);}
+                    if(Follow(view,item) is {} moved){item=moved;p=BesideBubble(hwnd,a,ActionPoint(a));Validate();AnnounceIndependent(p,token);}
                     void CommitCheck(){
                         CheckLink(); checkInput?.Invoke(false);
                         if(peers.Length>0 && !Ranked())throw Error("A matching control moved. Inspect again.");
