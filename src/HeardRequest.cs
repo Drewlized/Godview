@@ -17,6 +17,14 @@ internal static class HeardRequest
     internal static bool Same(string first,string final)=>Key(first) is {Length:>0} key && key==Key(final);
     internal static bool Negative(string text)=>Regex.IsMatch(text,
         @"^(?:\W*(?:hey|orbit|godview|please|um|uh|no|actually|just|okay)\b)*\W*(?:i\s+)?(?:do\s+not|don\s*['’]?\s*t|do\s+n['’]?t|never|not)\b",RegexOptions.IgnoreCase);
+    // "No no, don't close it", "I said do not delete that". A question ("why don't you close it") and a
+    // reminder ("don't forget to close it") ask for the opposite.
+    static readonly Regex refusal=new(@"^\W*(?:(?:no+|nope|wait|hold on|hang on|stop|hey|oh|whoa|well|but|um+|uh+|please|just|actually|sorry|okay|ok|now|come on|i said|i told you|i (?:want|need) you to|orbit|godview)\b\W*)*(?:i\s+|you\s+)?"+
+        @"(?:do\s+not|don\s*['’]?\s*t|do\s+n['’]?t|never|not)(?:\s+(?!forget\b)[\p{L}'’]+){0,4}?\s+(?:to\s+)?(?:clos(?:e|ed|ing)|delet(?:e|ed|ing)|remov(?:e|ed|ing)|eras(?:e|ed|ing)|discard(?:ed|ing)?|uninstall(?:ed|ing)?|empty(?:ing)?)\b",
+        RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    internal static bool Refuses(string text)=>refusal.IsMatch(text);
+    // Nothing is named, so it means whatever is happening now.
+    internal static bool RefusesThis(string text)=>Regex.IsMatch(text,@"\b(?:it|this|that|them|anything|everything)\b|\b(?:close|delete|remove|erase|discard|uninstall|empty)\W*$",RegexOptions.IgnoreCase);
     internal static string Question(string text){
         string cmd=Regex.Replace(Actions.CommandText(text).Trim(),@"^(?:(?:please|just|okay|(?:can|could|would|will) you)[\s,]+)+","",RegexOptions.IgnoreCase);
         cmd=Regex.Replace(cmd.TrimEnd('.','!','?',',',' '),@"[\s,]+please$","",RegexOptions.IgnoreCase);
@@ -28,6 +36,23 @@ internal static class HeardRequest
 
 public partial class Popup
 {
+    // "Don't close it" in either reading ends an open question and a close that is still under way. It never starts anything.
+    bool TakenBack(string words,string streaming,string decoded,int id){
+        string? said=new[]{words,decoded,streaming}.FirstOrDefault(HeardRequest.Refuses);
+        if(said==null)return false;
+        bool asked=heardOpen!=null || WindowsQuestionOpen;
+        // Another task goes on when a different app or file was named.
+        bool running=session!=null && (mode==2 || mode==4) && (priorSpeech.Length==0 || NeedsCompleteSpeech(priorSpeech) || HeardRequest.RefusesThis(said));
+        if(!asked && !running)return false; // Nothing to end. The rules below keep it from starting anything.
+        if(heardOpen!=null)ClearCard();
+        DropWindowsQuestion();
+        if(running){TakeBackSpeech();if(Live)State(1,"Listening");}
+        else ReleaseStopHold();
+        HoldNegatedSpeech(said,true);
+        predictions.Reset();Flow(id,running?"negative instruction stopped the task":"question declined");
+        Caption(running?"Stopped. I won’t do that.":"Okay. Nothing was changed.");
+        return true;
+    }
     sealed record HeardOpen(string Words,Desktop.Pointing? Point,long Asked,int Turn);
     const int HeardMs=45000;
     HeardOpen? heardOpen;
