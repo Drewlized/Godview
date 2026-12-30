@@ -34,6 +34,10 @@ static class MouseTarget
         foreach(string entry in new[]{"Open","Properties","Delete"})menu.Items.Add(entry,null,(_,_)=>Out("menu "+entry));
         list.ContextMenuStrip=menu;
         var native=new Forms.TextBox{Bounds=new(10,330,520,30),Text="Right-click here for a menu of Windows itself",AccessibleName="Plain text"};
+        // Live mode follows things here.
+        var field=new Forms.Panel{Bounds=new(10,400,800,210),BackColor=Color.WhiteSmoke};int went=0;
+        field.MouseDown+=(_,e)=>{went=0;Out($"press {e.X},{e.Y}");};field.MouseMove+=(_,e)=>{if(e.Button!=0)went++;};field.MouseUp+=(_,e)=>Out($"let go {e.X},{e.Y} after {went}");
+        form.Controls.Add(field);
         form.Controls.Add(list);form.Controls.Add(many);form.Controls.AddRange(dead);form.Controls.Add(native);
         list.MouseDown+=(_,e)=>Out($"down {e.Button} {list.HitTest(e.Location).Item?.Text}");
         list.MouseDoubleClick+=(_,e)=>Out($"double {list.HitTest(e.Location).Item?.Text}");
@@ -112,6 +116,7 @@ public partial class Popup
             return GetForegroundWindow()==h;
         }
         // The whole way from the words to the mouse. Only Operate's loop is left out.
+        Desktop.DropWatch? drop=null;
         async Task<(string Verdict,string? Error)> Do(nint h,string words,CancellationToken stop=default,Action? during=null){
             try{
                 return await Task.Run(()=>{
@@ -122,6 +127,7 @@ public partial class Popup
                     if(step.Action=="stop")return ("asked: "+step.Value,(string?)null);
                     var judged=Desktop.JudgeMouse(h,step.Action,step.Value,step.To,words,said);
                     if(!judged.Auto)return ((judged.Ask!=null?"card: "+judged.Ask:"refused: "+judged.Refuse),null);
+                    drop=step.Action=="drag"?Desktop.WatchDrop(h,step.Value,step.To):null;
                     if(during!=null)new Pause(()=>during()){IsBackground=true}.Start();
                     Desktop.MouseAct(h,step.Action,step.Value,step.To,stop,null,null);
                     return ("ran",null);
@@ -140,6 +146,7 @@ public partial class Popup
             act();
         }
 
+        LongerJobs.On=true; // Off in the app until someone switches it on.
         SystemParametersInfo(0x2001,0,0,0); // Lets this test bring windows forward.
         Speak.IsChecked=false;ListenEdges.IsChecked=false;Navigate.IsChecked=true;
         Log($"SETUP {Environment.OSVersion.VersionString} · displays {string.Join(" ",Forms.Screen.AllScreens.Select(s=>s.Bounds))}");
@@ -179,6 +186,19 @@ public partial class Popup
                     else if(name.Contains("Stop"))Check(Mouse()==home,"3 After stop the mouse is back",$"{Mouse()}");
                 });
             }
+            await Part("A window over the start",async()=>{
+                await Fresh();GetWindowRect(window,out var w);string got="";Forms.Form? cover=null;
+                var r=await Do(window,"drag a.txt to Photos",default,()=>Midway(()=>{
+                    new Pause(()=>{
+                        cover=new Forms.Form{Text="Chat for the trial",StartPosition=Forms.FormStartPosition.Manual,Bounds=new(w.L+4,w.T+34,560,280),TopMost=true,AllowDrop=true};
+                        cover.DragOver+=(_,e)=>e.Effect=Forms.DragDropEffects.Move;cover.DragDrop+=(_,e)=>got+="drop "+e.Data!.GetData(typeof(string));
+                        cover.Shown+=(_,_)=>SetForegroundWindow(cover.Handle);Forms.Application.Run(cover);
+                    }){IsBackground=true}.Also(t=>{t.SetApartmentState(System.Threading.ApartmentState.STA);t.Start();});
+                }));
+                await Until(()=>Seen().Contains("dragged"),1500);await Task.Delay(200);
+                Check(r.Error!=null && got=="" && !Seen().Contains("drop ") && Up(),"A window that opens over the start doesn't get the item",$"{r} [{Seen()}] the new window: [{got}]");
+                if(cover!=null)try{cover.Invoke(cover.Close);}catch(Exception){}
+            });
             // A movement can come just before one of GODVIEW's own steps, so once is not enough.
             await Part("Many takeovers",async()=>{
                 int dropped=0,unseen=0,lost=0;var random=new Random(7);
@@ -196,6 +216,39 @@ public partial class Popup
                     if(Mouse()==new Point(700,560))lost++;
                 }
                 Check(dropped==0 && unseen==0 && lost==0 && Up(),"4 Twenty-four times, quick or slow: your mouse always wins",$"dropped {dropped}, not noticed {unseen}, mouse taken away {lost}");
+            });
+            await Part("Live mouse",async()=>{
+                await Fresh();GetWindowRect(window,out var w);
+                Point Place(int x,int y)=>new(w.L+18+x,w.T+431+y); // The frame and the title are 8 and 31 pixels.
+                async Task<(string Error,long Took)> Hold(Action<HeldMouse> work,CancellationToken stop=default){
+                    return await Task.Run(()=>{var time=Stopwatch.StartNew();try{using(var mouse=Desktop.HoldMouse(window,stop))work(mouse);return ("",time.ElapsedMilliseconds);}catch(Exception e){return (e.Message,time.ElapsedMilliseconds);}});
+                }
+                var start=Mouse();var click=await Hold(m=>m.Click(Place(100,60),()=>{}));await Until(()=>Seen().Contains("let go"),500);
+                Check(click.Error=="" && Seen().Contains("press ") && Seen().Contains("let go ") && Up() && Mouse()==start,"Live: a click",$"{click} [{Seen()}] mouse {Mouse()} was {start}");
+                await Fresh();click=await Hold(m=>{for(int i=0;i<5;i++)m.Click(Place(100+i*80,60),()=>{});});await Task.Delay(100);
+                Check(click.Error=="" && Seen().Split("press ").Length==6 && click.Took<700,"Live: five clicks in five places",$"{click}");
+                await Fresh();click=await Hold(m=>{m.Press(Place(50,50),()=>{});m.To(Place(600,150),250);m.Release();});await Until(()=>Seen().Contains("let go"),500);
+                Check(click.Error=="" && Seen().Contains("let go") && click.Took<800 && Up(),"Live: a quick drag",$"{click} [{Seen()}]");
+                await Fresh();int sent=0;long worst=0;
+                click=await Hold(m=>{
+                    m.Press(Place(100,100),()=>{});
+                    for(var all=Stopwatch.StartNew();all.ElapsedMilliseconds<3000;){
+                        double t=all.ElapsedMilliseconds/300d;long before=Stopwatch.GetTimestamp();
+                        m.To(Place(400+(int)(300*Math.Sin(t)),100+(int)(70*Math.Cos(t))));worst=Math.Max(worst,(long)Stopwatch.GetElapsedTime(before).TotalMilliseconds);sent++;Pause.Sleep(20);
+                    }
+                    m.Release();
+                });await Until(()=>Seen().Contains("let go"),500);
+                Check(click.Error=="" && sent>70 && Up() && Seen().Split("press ").Length==2,"Live: hold and follow for three seconds",$"{click} {sent} places, slowest {worst} ms [{Seen()}]");
+                foreach(bool person in new[]{true,false}){
+                    await Fresh();long up=-1;using var stop=new CancellationTokenSource();
+                    click=await Hold(m=>{
+                        m.Press(Place(100,100),()=>{});m.To(Place(200,100));
+                        long at=Stopwatch.GetTimestamp();if(person)mouse_event(1,40,20,0,0);else stop.Cancel();
+                        while(!Up() && Stopwatch.GetElapsedTime(at).TotalSeconds<2)Pause.Sleep(1);
+                        up=(long)Stopwatch.GetElapsedTime(at).TotalMilliseconds;m.To(Place(300,100));
+                    },stop.Token);
+                    Check(click.Error!="" && Up() && up<120,person?"Live: your mouse lets go while it waits":"Live: stop lets go while it waits",$"{click.Error} after {up} ms");
+                }
             });
             await Part("Archive",async()=>{
                 await Fresh();var r=await Do(window,"drag a.txt to Archive");
@@ -306,6 +359,7 @@ public partial class Popup
                 var home=Mouse();var time=Stopwatch.StartNew();
                 var r=await Do(h,$"drag {file} to Trip");await Until(()=>In(file),5000);
                 Check(r.Error==null && In(file) && Up() && Mouse()==home,$"2 File Explorer, {view}: the file moves",$"{r} moved {In(file)} {time.ElapsedMilliseconds} ms");
+                Check(drop?.Look()==$"Moved “{file}” into “Trip”.",$"2 File Explorer, {view}: the reply comes from the disk",drop?.Look()??"no proof");
                 Bring(h);await Task.Delay(800);
             }
             foreach(var (name,file,person) in new[]{("stop","c.txt",false),("the person's mouse","d.txt",true)}){
@@ -314,6 +368,10 @@ public partial class Popup
                 await Task.Delay(1200);Check(r.Error!=null && Stayed(file) && Up(),$"3 File Explorer: {name} leaves the file where it was",$"{r} stayed {Stayed(file)}");
             }
             await Ready();var asked=await Do(h,"double-click setup.exe");Check(asked.Verdict.StartsWith("card"),"6 File Explorer: a program asks first",asked.Verdict);
+            foreach(var (words,why) in new[]{("drag c.txt to setup.exe","not a folder"),("drag c.txt to setup","not a folder"),("drag b.txt to Trip","already there")}){
+                if(why=="already there"){Put();File.WriteAllText(Path.Combine(root,"Trip","b.txt"),"other");await Task.Delay(1200);}
+                await Ready();asked=await Do(h,words);Check(asked.Verdict.StartsWith("card") && asked.Verdict.Contains(why),"5 File Explorer asks first: "+words,asked.Verdict);
+            }
             await Ready();asked=await Do(h,"double-click invoice.pdf");Check(asked.Verdict.StartsWith("card") && asked.Verdict.Contains(".exe"),"6 File Explorer: a program that looks like a PDF asks first",asked.Verdict);
             await Ready();var menu=await Do(h,"right-click c.txt");await Task.Delay(1200);Shot("explorer-menu",h);
             foreach(string line in Desktop.TrialWindows(h))Log("part window "+line);
@@ -396,3 +454,4 @@ public static partial class Desktop
     }
     internal static void TrialClose(nint h)=>PostMessage(h,16,0,0);
 }
+static class TrialMore{internal static void Also<T>(this T it,System.Action<T> work)=>work(it);}

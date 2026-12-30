@@ -22,6 +22,10 @@ internal interface IMouseWire
     long Now {get;}
     /// <summary>Starts to listen for the person's own mouse. Every one of their movements counts, also one that GODVIEW's next step would cover.</summary>
     IDisposable? Listen(Point at);
+    /// <summary>The window at that place, or 0 when Windows doesn't say, for example while the PC is locked.</summary>
+    nint Under(Point p);
+    /// <summary>Tells the program behind this window to end its drag without a drop. No key is pressed, so no other window gets it.</summary>
+    void Cancel(nint window);
     /// <summary>Where the person has the mouse, once they used it since Listen. Otherwise null.</summary>
     Point? Taken();
 }
@@ -67,12 +71,14 @@ internal sealed class HeldButton:IDisposable
     readonly EventHandler closing;
     readonly UnhandledExceptionEventHandler crashing;
     readonly Hand hand;
+    readonly nint began;
     bool held;
 
     /// <param name="safe">Where an unfinished drag is let go: back where it began, so nothing lands on the way.
     /// Null for drawing, where the line just ends.</param>
     internal HeldButton(IMouseWire wire,Hand hand,bool right,Point? safe,int longestMs,CancellationToken token){
         this.wire=wire;this.hand=hand;this.right=right;this.safe=safe;
+        if(safe is {} start)began=wire.Under(start);
         closing=(_,_)=>Abort();
         crashing=(_,_)=>Abort();
         watchdog=new(_=>Abort(),null,Timeout.Infinite,Timeout.Infinite);
@@ -121,8 +127,14 @@ internal sealed class HeldButton:IDisposable
             bool took=wire.Taken()!=null;
             // A step of ours can have covered their movement. Then this is where it was going.
             if(took && (now==null || MouseGesture.Near(now,at)))now=wire.Taken();
-            Up(safe);
-            if(safe is {} back)hand.At=back;
+            var let=safe;
+            if(safe is {} begin && (began==0 || wire.Under(begin)!=began)){
+                // Something else lies over the start now, and it must not get the item. End the drag itself first.
+                if(began!=0){wire.Cancel(began);wire.Wait(60);}
+                if(wire.Under(begin) is not 0 and var other && other!=began)let=null;
+            }
+            Up(let);
+            if(let is {} back)hand.At=back;
             // The person moved it. Give it back where they have it, not where the drag began.
             if(now is {} theirs && (took || !MouseGesture.Near(theirs,at))){
                 hand.Theirs=true;
@@ -131,17 +143,22 @@ internal sealed class HeldButton:IDisposable
         }
     }
     void Up(Point? to){
+        // A locked PC says that no button is down, so only a release that Windows really took counts.
+        bool Sent()=>wire.Send(to,false,right) && wire.Where()!=null;
         // One release. Another only when Windows refused it or still sees the button as down.
         for(int i=0;i<4;i++){
-            bool sent=wire.Send(to,false,right);
+            bool sent=Sent();
             for(int look=0;look<10 && sent;look++){
                 if(!wire.Down(right))return;
                 wire.Wait(5);
             }
         }
-        // A locked PC or an administrator question takes no input. Let go as soon as Windows allows it again.
+        // A locked PC or an administrator question takes no input. The release is still owed, however long that lasts.
         _=Task.Run(()=>{
-            for(int i=0;i<600 && wire.Down(right);i++){wire.Send(null,false,right);wire.Wait(100);}
+            for(int tries=0;;){
+                if(Sent() && (!wire.Down(right) || ++tries>=100))return;
+                wire.Wait(100);
+            }
         });
     }
     public void Dispose(){

@@ -78,6 +78,10 @@ internal sealed record MouseWords(string Act,string Name,string Rest)
             e.LastIndexOf('.') is >0 and var dot && e[..dot].Equals(name,StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
         return fit.Length==1?fit[0]:null;
     }
+    /// <summary>"All the photos except beach", "but leave beach". Which one is meant is easily read wrong.</summary>
+    internal static bool LeavesOut(string goal)=>Regex.IsMatch(goal,@"\b(?:except|excluding|besides|without|apart from|other than|rather than|instead of|not|never|leave|leaving|keep|skip|ignore)\b|n['’]t\b|\b(?:dont|wont)\b|\b(?:all|every\w*|any\w*) but\b",Options);
+    /// <summary>A name that stands for people, another computer, paper or the internet. Already plain words.</summary>
+    internal static bool SendsAway(string place)=>Regex.IsMatch(place,@"\b(?:one ?drive|drop ?box|google drive|icloud|cloud|printer|fax|everyone|drafts?|group|family|team|chat|channel|contacts?|usb|startup|send to)\b",Options);
     /// <summary>More than one item was asked for, so one yes may cover the rest of them.</summary>
     internal static bool Several(string goal)=>Regex.IsMatch(goal,@"\b(?:all|every|each|both|two|three|four|five|six|seven|eight|nine|ten|twelve|\d+|files|photos|pictures|images|songs|items|folders|documents)\b",Options);
 }

@@ -49,6 +49,18 @@ public static partial class Desktop
         MouseEar? ear;
         public IDisposable? Listen(Point at)=>ear=MouseEar.Start(at);
         public Point? Taken()=>ear?.Tally.Taken;
+        [DllImport("user32.dll",EntryPoint="PostMessageW")] static extern bool Post(nint h,uint message,nint a,nint b);
+        nint source; // The exact part that was pressed. Its own thread runs the drag.
+        public nint Under(Point p){
+            var top=TopAt(p);
+            if(source==0)source=WindowFromPoint(p);
+            return top;
+        }
+        // Windows' own drag looks for this message itself, wherever the keyboard is.
+        public void Cancel(nint window){
+            var to=source!=0?source:window;
+            Post(to,0x100,27,0x00010001);Post(to,0x101,27,unchecked((nint)0xC0010001));
+        }
     }
 
     /// <summary>
@@ -60,6 +72,7 @@ public static partial class Desktop
         internal readonly MouseTally Tally;
         readonly Thread thread;readonly ManualResetEventSlim ready=new();
         uint id;volatile bool heard;
+        static readonly object one=new();static MouseEar? newest;
         MouseEar(Point at){
             Tally=new(at);
             thread=new(Run){IsBackground=true,Priority=ThreadPriority.AboveNormal,Name="Mouse takeover"};
@@ -75,13 +88,20 @@ public static partial class Desktop
             var window=new Window(this);
             try{
                 window.CreateHandle(new(){Caption="Godview mouse takeover",Parent=-3}); // Never on the screen.
-                heard=RegisterRawInputDevices([new(){Page=1,Usage=2,Flags=0x100,Target=window.Handle}],1,Marshal.SizeOf<RawDevice>());
+                lock(one){
+                    heard=RegisterRawInputDevices([new(){Page=1,Usage=2,Flags=0x100,Target=window.Handle}],1,Marshal.SizeOf<RawDevice>());
+                    if(heard)newest=this;
+                }
                 ready.Set();
                 while(heard && GetMessage(out var m,0,0,0)>0)DispatchMessage(ref m);
-            }finally{
+            }
+            // Without this, a fault here would end all of GODVIEW. The position is still checked at every step.
+            catch(Exception e){System.Diagnostics.Debug.WriteLine(e);heard=false;}
+            finally{
                 ready.Set();
-                RegisterRawInputDevices([new(){Page=1,Usage=2,Flags=1}],1,Marshal.SizeOf<RawDevice>());
-                window.DestroyHandle();
+                // A listener that ends late must not switch off the one after it.
+                lock(one)if(newest==this){newest=null;RegisterRawInputDevices([new(){Page=1,Usage=2,Flags=1}],1,Marshal.SizeOf<RawDevice>());}
+                try{window.DestroyHandle();}catch(Exception e){System.Diagnostics.Debug.WriteLine(e);}
             }
         }
         // What GODVIEW sends has no device and names a place. The person's mouse has a device, or says how far it went.
@@ -232,7 +252,10 @@ public static partial class Desktop
         }
         if(!int.TryParse(to,out _) || ResolveItem(h,to,0,0) is not {} target || ReferenceEquals(target,item))return No("Which place should I drop it on? Say its name.");
         if(!DropKind(target))return No("I can’t drop anything there.");
-        string place=Clean(Shown(target),60),spot=target.Kind+" "+place;
+        string? into=explorer?ExplorerEntry(view,target):null;
+        bool folder=into!=null && Directory.Exists(into);
+        // One yes covers only this very place.
+        string place=Clean(Shown(target),60),spot=target.Kind+" "+place+" "+(into??target.Rect.ToString());
         // Only the person decides where something is dropped, never the planner.
         var spoken=words is {Act:"drag"}?words.Drops.Select(d=>d.To).Where(t=>t!="").ToArray():[];
         bool there=spoken.Length>0?spoken.Any(t=>Called(view,t,DropKind).Any(i=>ReferenceEquals(i,target))):
@@ -242,9 +265,41 @@ public static partial class Desktop
             return new(false,Ask:$"Drag “{label}” onto “{place}”? I see more than one “{place}” and chose the {target.Kind} one.",Place:spot);
         string warn=LastingEffect(Named(target)) || Regex.IsMatch(Words(Named(target)),@"\b(?:bin|trash|junk|spam|archive|outbox|sent|shared|public|upload|uploads)\b")?" That could have a lasting effect.":"";
         if(target.Kind is "Edit" or "Document" or "Button" or "Hyperlink" && warn=="")warn=" It may do something with it right away.";
+        // "All of them except beach": which ones stay is the person's to say.
+        if(MouseWords.LeavesOut(goal))return new(false,Ask:$"Drag “{label}” onto “{place}”? You said that something should stay.");
+        if(explorer && into!=null && !folder)return new(false,Ask:$"Drop “{label}” on “{Clean(Path.GetFileName(into),60)}”? That is not a folder. It could open or start something.");
+        if(folder){
+            if(StartsAlone(into!))warn=" What is in there starts together with Windows.";
+            else if(CloudOf(into!) is {} cloud && (file==null || CloudOf(file)!=cloud))warn=" That folder is copied to the internet.";
+            else if(file!=null && Path.Exists(Path.Combine(into!,Path.GetFileName(file))))return new(false,Ask:$"Drag “{label}” onto “{place}”? Something with that name is already there.");
+        }
+        else if(explorer && warn=="")warn=" I can’t tell where that leads.";
+        else if(warn=="" && (Shares.IsMatch(ProcessName(view.Pid)) || MouseWords.SendsAway(Words(Named(target)))))warn=" It may send or share it right away.";
         if(warn!="" || !named)return new(false,Ask:$"Drag “{label}” onto “{place}”?{warn}{(named?"":" You didn’t name that item.")}",Place:warn==""?spot:"");
         return new(true,Place:spot);
     }
+    // Dropping something on a row of these can send it to a person or to a site.
+    static readonly Regex Shares=new(@"^(?:whatsapp.*|telegram|discord|slack|ms-?teams|teams|signal|messenger|skype|zoom|outlook|olk|hxoutlook|thunderbird|chrome|msedge|brave|opera|vivaldi|firefox)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    static bool Within(string path,string? parent)=>!string.IsNullOrEmpty(parent) && (path.TrimEnd('\\')+"\\").StartsWith(parent.TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase);
+    static bool StartsAlone(string path)=>Within(path,Environment.GetFolderPath(Environment.SpecialFolder.Startup)) || Within(path,Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup));
+    static string? CloudOf(string path)=>new[]{"OneDrive","OneDriveConsumer","OneDriveCommercial"}.Select(Environment.GetEnvironmentVariable)
+        .Concat(new[]{"OneDrive","Dropbox","Google Drive","iCloudDrive"}.Select(n=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),n))).FirstOrDefault(p=>Within(path,p));
+
+    /// <summary>A file on its way into a folder in File Explorer. The disk says whether it arrived, not the look of the window.</summary>
+    internal sealed record DropWatch(string File,string Folder)
+    {
+        internal string Name=>Path.GetFileName(File);
+        string Arrival=>Path.Combine(Folder,Name);
+        /// <summary>One sentence with what really happened, or null when it can't be confirmed.</summary>
+        internal string? Look()=>!Path.Exists(Arrival)?null:Path.Exists(File)?$"Copied “{Name}” into “{Path.GetFileName(Folder)}”.":$"Moved “{Name}” into “{Path.GetFileName(Folder)}”.";
+    }
+    /// <summary>Null when this isn't a file and a folder in File Explorer, or when that name is already there, so the disk could prove nothing.</summary>
+    internal static DropWatch? WatchDrop(IntPtr h,string value,string to){
+        var view=RequireView(h);
+        if(ProcessName(view.Pid)!="explorer" || ResolveItem(h,value,0,0) is not {} item || ResolveItem(h,to,0,0) is not {} target)return null;
+        return ExplorerEntry(view,item) is {} file && ExplorerEntry(view,target) is {} folder && Directory.Exists(folder) && !Path.Exists(Path.Combine(folder,Path.GetFileName(file)))?new(file,folder):null;
+    }
+
     // Explorer hides file endings by default, so the name alone can't tell a folder from a program.
     static bool IsFolder(Item item){
         try{
@@ -270,7 +325,10 @@ public static partial class Desktop
                 for(int i=0;i<8 && part!=null;i++,part=TreeWalker.ControlViewWalker.GetNextSibling(part)){
                     var c=part.Current;var b=c.BoundingRectangle;
                     if(c.ControlType!=ControlType.Text && c.ControlType!=ControlType.Edit && c.ControlType!=ControlType.Image || c.IsOffscreen || b.IsEmpty || b.Width<4 || b.Height<4 || !r.Contains(b))continue;
-                    return new((int)(b.Left+Math.Min(b.Width/2,16*Math.Max(96,view.Dpi)/96d)),(int)(b.Top+b.Height/2));
+                    // A name can be one letter wide while its box is much wider, so aim at the picture before it or at the first letter.
+                    double scale=Math.Max(96,view.Dpi)/96d;
+                    bool picture=c.ControlType!=ControlType.Image && item.Element.Current.ClassName=="UIItem" && b.Left-r.Left>=18*scale;
+                    return new((int)(picture?b.Left-10*scale:b.Left+Math.Min(b.Width/2,(c.ControlType==ControlType.Image?16:5)*scale)),(int)(b.Top+b.Height/2));
                 }
             }catch(ElementNotAvailableException){}
         return ActionPoint(item.Element);
@@ -312,6 +370,12 @@ public static partial class Desktop
             }
             catch(Exception e)when(e is InvalidOperationException or ElementNotAvailableException or COMException){return false;}
         }),token);
+    }
+
+    /// <summary>The mouse for live mode, for the window that is in front now. Dispose it after each piece of work.</summary>
+    internal static HeldMouse HoldMouse(IntPtr h,CancellationToken token,Action? ready=null,int longestMs=HeldMouse.Longest){
+        RequireFocus(h);
+        return new(new WindowsMouse(ready),token,longestMs);
     }
 
     // The menu after a right-click is a small window of its own. Not every app lists it under the window it belongs to.

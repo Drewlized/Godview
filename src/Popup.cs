@@ -652,10 +652,10 @@ public partial class Popup : Window
                 answer=await RunWindowGoal(windowGoal,target,token,traceId);
                 if(windowGoal.Kind!="reopen"){recentPage=priorPage;restoredLinks=contextLinks;}
             }
-            else if(!check && !conversationOnly && !discussingName && request!=1 && MouseWords.Read(cmd) is {} gesture && !Intent.IsDiscussion(q)){
+            else if(!check && !conversationOnly && !discussingName && request!=1 && LongerJobs.On && MouseWords.Read(cmd) is {} gesture && !Intent.IsDiscussion(q)){
                 answer=await MouseTurn(gesture,q,target,point,token,traceId);
             }
-            else if(!check && !conversationOnly && !discussingName && request!=1 && Desktop.PaintGoal(cmd)==null &&
+            else if(!check && !conversationOnly && !discussingName && request!=1 && LongerJobs.On && Desktop.PaintGoal(cmd)==null &&
                 PaintSketch.Read(cmd,Desktop.IsPaint(target)) is {} sketch && !Intent.IsDiscussion(q)){
                 answer=await SketchTurn(sketch,q,target,point,token,TraceStep);read=false;
             }
@@ -1225,7 +1225,7 @@ public partial class Popup : Window
         var evidence=DraftEvidence.IsDraft(goal)?new DraftEvidence():null;
         int verifiedDraftFields=0;
         var job=new LongTask();
-        var gesture=MouseWords.Read(Actions.CommandText(goal));
+        var gesture=LongerJobs.On?MouseWords.Read(Actions.CommandText(goal)):null;
         string dropsAllowed=""; // One yes for "drag all photos to Trip" covers the same place for the rest of this job.
         // "Double-click this" is bound to where the person pointed, like "click this".
         bool atPoint=Desktop.AtPointer(goal) || gesture is {Pointed:true};
@@ -1303,6 +1303,7 @@ public partial class Popup : Window
             idle.RequireUnchanged();
             State(2,"Acting");
             HistoryStep(traceId,desc);
+            var drop=act=="drag"?await Task.Run(()=>Desktop.WatchDrop(h,value,plan.To),token):null;
             bool independentDispatch=false;string titleBefore=Desktop.Name(h);
             if(act=="open"){
                 new Intent("app",value).Launch();
@@ -1321,8 +1322,9 @@ public partial class Popup : Window
                         if(auto && Desktop.AtPointer(goal))anchor?.CheckClick(h);
                         if(act=="click")Flow(traceId,"click validating");
                         if(plan.Mouse){
-                            // The real mouse moves here, so the step after it starts from a new measurement.
+                            // The real mouse moves here, so the rest is compared with the moment it was given back.
                             Desktop.MouseAct(h,act,value,plan.To,token,_=>{idle.RequireUnchanged();RequireReadyToDispatch();},plan.View,RequireReadyToDispatch);
+                            idle=Desktop.Measure();
                             return;
                         }
                         Desktop.Execute(h,act,value,x,y,token,true,evidence,dispatched=>{
@@ -1337,7 +1339,7 @@ public partial class Popup : Window
                 finally {exposed?.Dispose();}
             }
             var afterDispatch=Desktop.Measure();
-            if(independentDispatch)idle.RequireInput(afterDispatch,true);
+            if(independentDispatch || plan.Mouse)idle.RequireInput(afterDispatch,true);
             idle=afterDispatch;
             steps.Add(desc);job.Did(act,desc);
             if(destination!=null){
@@ -1351,17 +1353,25 @@ public partial class Popup : Window
             if(act=="click" && !Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.ClickComplete(purpose,desc))){HistoryComplete(traceId);return Desktop.AtPointer(goal)?"Clicked where you pointed.":"Clicked "+Desktop.DirectLabel(purpose)+".";}
             await Task.Delay(act=="open"?110:240,token);
             if(plan.Mouse){
+                if(drop!=null){
+                    string? moved=null;
+                    for(int wait=0;wait<25 && (moved=await Task.Run(drop.Look,token))==null && Desktop.Target(h)==h;wait++)await Task.Delay(100,token);
+                    if(moved==null)return $"Stopped · I dropped “{drop.Name}” there, but I can’t confirm that it moved."+(Desktop.Target(h)!=h?" Windows is asking something. That answer is yours.":" Please check the folder.");
+                    if(gesture is {Whole:true} && !MouseWords.Several(goal)){HistoryComplete(traceId);return moved;}
+                }
                 // Double-click often opens another window, and a menu can take the front for a moment.
                 for(int wait=0;act=="double" && wait<12 && Desktop.Target(h)==h && Desktop.Name(h)==titleBefore;wait++)await Task.Delay(100,token);
                 var front=Desktop.Target(h);
                 if(front!=h && !Desktop.FrontIsMenuOf(h)){
                     string item=System.Text.RegularExpressions.Regex.Match(desc,"“(.*?)”").Groups[1].Value,opened=Desktop.Name(front);
-                    if(gesture is {Whole:true}){HistoryComplete(traceId);return $"Opened “{item}”.";}
+                    if(gesture is {Whole:true} && act=="double"){HistoryComplete(traceId);return $"Opened “{item}”.";}
                     string stem=MouseWords.Extension(item) is {Length:>0} ext?item[..^(ext.Length+1)]:item;
                     if(act!="double" || stem.Length<2 || !opened.Contains(stem,StringComparison.OrdinalIgnoreCase))
                         return "Another window opened, so I stopped there. Tell me what to do in it.";
                     h=previous=front;
                 }
+                // Also a key or a click of the person during that wait.
+                idle.RequireInput(Desktop.Measure(),true);
                 idle=Desktop.Measure();
             }
             if(act is "open" or "switch")

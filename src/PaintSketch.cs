@@ -132,11 +132,16 @@ Use 3 to 10 shapes and whole numbers. Large recognizable parts first. No words o
     /// <summary>The largest empty white part of the window. Everything is drawn inside it, so nothing that is there is drawn over.</summary>
     internal static Rectangle Blank(int width,int height,Func<int,int,bool> white,int step=4){
         int columns=width/step,rows=height/step;
+        // Every pixel, because a line can be one pixel thin.
+        bool All(int left,int top){
+            for(int y=top;y<top+step;y++)for(int x=left;x<left+step;x++)if(!white(x,y))return false;
+            return true;
+        }
         var tall=new int[columns+1];
         var best=Rectangle.Empty;long area=0;
         var stack=new Stack<int>();
         for(int y=0;y<rows;y++){
-            for(int x=0;x<columns;x++)tall[x]=white(x*step+step/2,y*step+step/2)?tall[x]+1:0;
+            for(int x=0;x<columns;x++)tall[x]=All(x*step,y*step)?tall[x]+1:0;
             stack.Clear();
             for(int x=0;x<=columns;x++){
                 while(stack.Count>0 && tall[stack.Peek()]>=tall[x]){

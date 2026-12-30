@@ -259,7 +259,9 @@ Prepare a draft only. Match each proposed value to the relevant source field. Le
 If a required value is missing, ask for it. Do not guess. Never save, submit, send or publish.
 """;
         var prompt=JsonSerializer.Serialize(new{userGoal=goal,currentView=tree,screenText,priorEvidence,installedApps=apps,attemptedActions=steps});
-        var result=await brain.Plan(Rules+"\n"+policy+"\n"+(priorEvidence!=null?draftPolicy:"")+"\nOptional hints supported by the current controls: "+Guide(goal,tree),prompt,image,token,goal);
+        // The mouse gestures are not offered while they are switched off.
+        string rules=LongerJobs.On?Rules:Regex.Replace(Rules,@"(?m)^(?:double|right|drag): .*\r?\n","");
+        var result=await brain.Plan(rules+"\n"+policy+"\n"+(priorEvidence!=null?draftPolicy:"")+"\nOptional hints supported by the current controls: "+Guide(goal,tree),prompt,image,token,goal);
         token.ThrowIfCancellationRequested();
         if(priorEvidence!=null){
             using var plan=JsonDocument.Parse(result);
@@ -308,7 +310,7 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         token.ThrowIfCancellationRequested();
         bool sequence=Sequence(goal);
         bool pointer=!sequence && Desktop.AtPointer(goal);
-        var mouse=MouseWords.Read(Actions.CommandText(goal));
+        var mouse=LongerJobs.On?MouseWords.Read(Actions.CommandText(goal)):null;
         if(pointer && steps.Count!=0)return new Proposal("done","I clicked where you pointed.",0,0);
         if(!sequence && steps.Count==1 && Desktop.ClickComplete(goal,steps[0]))
             return new Proposal("done","Clicked "+Desktop.DirectLabel(goal)+".",0,0);
@@ -424,7 +426,7 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
             if(edits.Count==1 && !edits[0].Value.Contains("[focused]"))
                 return new Proposal("click",edits[0].Groups[1].Value,0,0);
         }
-        if(action is not ("click" or "double" or "right" or "drag" or "type" or "key" or "scroll" or "switch" or "open" or "done" or "stop") || value.Length>800)
+        if(!LongerJobs.On && action is ("double" or "right" or "drag") || action is not ("click" or "double" or "right" or "drag" or "type" or "key" or "scroll" or "switch" or "open" or "done" or "stop") || value.Length>800)
             throw new InvalidOperationException("No valid next step. Try naming the control.");
         if(action=="click" && string.IsNullOrWhiteSpace(value))
         {

@@ -128,7 +128,8 @@ using(var file=File.OpenRead(dll))using(var pe=new PEReader(file)){
     // A2. The limit is written in the reply that the person sees.
     var texts=new List<string>();
     for(var h=MetadataTokens.UserStringHandle(0);;){h=data.GetNextHandle(h);if(h.IsNil)break;texts.Add(data.GetUserString(h));}
-    Check("A2",!texts.Any(t=>t.StartsWith("Stopped at eight steps")),"a task ends at eight steps again");
+    // Eight steps is still the end while longer jobs are switched off.
+    Check("A2",texts.Any(t=>t.StartsWith("That is the most I do for one job")),"a task always ends at eight steps again");
 }
 // A1. What the general planner can choose.
 var rules=(string)Of("Operator").GetField("Rules",Any)!.GetRawConstantValue()!;
