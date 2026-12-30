@@ -1,3 +1,4 @@
+param([switch]$CompareThreads)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $work=Join-Path ([IO.Path]::GetTempPath()) ('gv-blank-'+[guid]::NewGuid().ToString('N'))
@@ -9,9 +10,9 @@ try {
     foreach($file in Get-ChildItem -Filter '*.cs'){
         $s=Get-Content -Raw -LiteralPath $file
         $s=$s.Replace('Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)','System.IO.Path.GetFullPath("ONLY-FIXTURE")')
-        if($file.Name -eq 'Voice.cs'){
-            # Test copy only. Use the unmodified production setting in both surrounding passes.
-            $setting='cfg.ModelConfig.NumThreads=5;'
+        if($CompareThreads -and $file.Name -eq 'Voice.cs'){
+            # Test copy only. Surround the two-thread trial with five-thread reference passes.
+            $setting='cfg.ModelConfig.NumThreads=FinalDecoderThreads(Environment.ProcessorCount);'
             if(!$s.Contains($setting)){throw 'Revisit the production thread baseline'}
             $s=$s.Replace($setting,'cfg.ModelConfig.NumThreads=Environment.GetEnvironmentVariable("GV_REPLAY_TWO")=="1"?2:5;')
         }
@@ -34,7 +35,8 @@ try {
     if($LASTEXITCODE){throw 'Model extraction'}
     $prior=$env:GV_REPLAY_TWO
     try {
-        foreach($threads in 5,2,5){
+        $passes=if($CompareThreads){5,2,5}else{'production'}
+        foreach($threads in $passes){
             Write-Host "REPLAY_THREADS $threads"
             $env:GV_REPLAY_TWO=if($threads -eq 2){'1'}else{'0'}
             powershell.exe -NoProfile -File ./PrivateDesktop.ps1 | Tee-Object -Variable replayOutput

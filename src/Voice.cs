@@ -425,6 +425,9 @@ public sealed class Voice : IDisposable
         return detector.Finish();
     }
 
+    // Leave capacity for capture and the UI on small machines. See tests/interrupt-replay.
+    internal static int FinalDecoderThreads(int logical)=>logical<=4?Math.Clamp(logical,1,2):5;
+
     static readonly Lazy<OfflineRecognizer> accurate=new(()=>{
         var cfg=new OfflineRecognizerConfig();
         string F(string file)=>AssetPath(Path.Combine("parakeet",file));
@@ -435,7 +438,7 @@ public sealed class Voice : IDisposable
         cfg.ModelConfig.Transducer.Joiner=F("joiner.int8.onnx");
         cfg.ModelConfig.ModelType="nemo_transducer";
         cfg.ModelConfig.Tokens=F("tokens.txt");
-        cfg.ModelConfig.NumThreads=5;
+        cfg.ModelConfig.NumThreads=FinalDecoderThreads(Environment.ProcessorCount);
         cfg.ModelConfig.Provider="cpu";
         return new OfflineRecognizer(cfg);
     },LazyThreadSafetyMode.PublicationOnly);
