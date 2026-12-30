@@ -1,0 +1,77 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+namespace DrewOrbit;
+
+// Brings a quiet microphone up to the level that the speech readers expect. Turning the Windows
+// slider down makes the voice and the room equally quiet, so the quietest moments show how much
+// is missing. Once a request was understood, the level of that voice decides instead. A TV or a
+// call across the room therefore stays as far below the person's voice as it really is.
+internal sealed class AutoLevel
+{
+    // Loudness is the RMS of one 32 ms packet, on a scale where 1 is full.
+    internal const float Room=.0006f,Voice=.045f,Most=40;
+    const int Window=16; // About half a second.
+    readonly Queue<float> quietest=new(),usual=new();
+    float low=float.MaxValue,loudest,gain=1;
+    int count;
+    internal float Gain=>gain;
+    // Off until it's shown that a TV or a call across the room never gets loud enough to count.
+    internal static bool On;
+    /// <summary>The level of the person's own voice before any change, or 0 while it isn't known.</summary>
+    internal float Usual{get;private set;}
+    internal readonly string Device;
+    internal AutoLevel(float known=0,string device=""){Device=device;if(known is >.00002f and <1)Usual=known;}
+
+    /// <param name="own">GODVIEW is playing sound, so this packet says nothing about the room.</param>
+    internal void Apply(float[] block,bool own=false){
+        if(!On || block.Length==0)return;
+        double sum=0;float peak=0;
+        foreach(float v in block){sum+=v*v;peak=Math.Max(peak,Math.Abs(v));}
+        float rms=(float)Math.Sqrt(sum/block.Length);
+        // Exact silence is a muted or starting microphone and says nothing about the room.
+        if(!own){
+        if(rms>.000005f)low=Math.Min(low,rms);
+        loudest=Math.Max(loudest*.9999f,rms); // Halves in about four minutes.
+        if(++count>=(quietest.Count<2?4:Window)){
+            count=0;
+            if(low<float.MaxValue){quietest.Enqueue(low);if(quietest.Count>20)quietest.Dequeue();}
+            low=float.MaxValue;
+        }
+        }
+        float before=gain,want=Wanted();
+        // Rise in the pauses, so a word never swells. Fall at once when the sound would be too loud.
+        if(want<gain)gain+=(want-gain)*.25f;
+        else if(!own && quietest.Count>0 && rms<=quietest.Max()*2.5f)gain+=(want-gain)*(quietest.Count<4?.5f:.12f);
+        gain=Math.Clamp(gain,1,Most);
+        if(peak*gain>.9f)gain=Math.Max(1,.9f/peak);
+        if(before==1 && gain==1)return;
+        for(int i=0;i<block.Length;i++)block[i]*=before+(gain-before)*(i+1)/block.Length;
+        for(int i=0;i<block.Length;i++)block[i]=Math.Clamp(block[i],-1f,1f);
+    }
+    float Wanted(){
+        if(Usual>0)return Math.Clamp(Voice/Usual,1,Most);
+        if(quietest.Count==0)return 1;
+        float room=quietest.Order().ElementAt(quietest.Count/2);
+        return Math.Clamp(Math.Min(Room/room,Voice/Math.Max(loudest,1e-6f)),1,Most);
+    }
+    /// <summary>Call with the sound of a request that was understood. Other sounds must never set the level.</summary>
+    internal void Understood(float[] heard){
+        if(heard.Length<4800)return;
+        var levels=new List<float>();
+        for(int i=0;i+512<=heard.Length;i+=512){double s=0;for(int j=i;j<i+512;j++)s+=heard[j]*heard[j];levels.Add((float)Math.Sqrt(s/512));}
+        float level=levels.Order().ElementAt(levels.Count*9/10)/gain;
+        if(level<=.00002f)return;
+        usual.Enqueue(level);if(usual.Count>9)usual.Dequeue();
+        // The louder requests are the person at the desk. One quiet sentence, or a voice from the TV, changes little.
+        float now=usual.Order().ElementAt(usual.Count*3/4);
+        Usual=Usual==0?now:Usual+(now-Usual)*.3f;
+    }
+    static string FileFor(string device)=>Path.Combine(AppPaths.LocalDataRoot,"Drew Orbit","microphones",
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(device)))[..16]+".txt");
+    internal static AutoLevel For(string device)=>new(Load(FileFor(device)),device);
+    internal void Save()=>Save(FileFor(Device));
+    static float Load(string file){try{return File.Exists(file) && float.TryParse(File.ReadAllText(file),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float v)?v:0;}catch(Exception e)when(e is IOException or UnauthorizedAccessException){return 0;}}
+    void Save(string file){try{if(Usual>0){Directory.CreateDirectory(Path.GetDirectoryName(file)!);File.WriteAllText(file,Usual.ToString("R",System.Globalization.CultureInfo.InvariantCulture));}}catch(Exception e)when(e is IOException or UnauthorizedAccessException){}}
+}
