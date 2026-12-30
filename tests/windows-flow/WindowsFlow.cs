@@ -182,6 +182,10 @@ public partial class Popup
             await Turn("Yes.");Is(Effects=="" && Answer.Text.Contains("What should I close?"),"yes is not an answer to that");
             await Turn("This window.");Is(Effects=="close:window","this window closes it");
             Fresh();await Turn("Shut down the computer.");Is(Effects=="" && Answer.Text.Contains("Start, then Power"),"Windows is never shut down");
+            // Typing never sends by itself.
+            Fresh();await Turn("Type hello there and send.");Is(Effects=="type:hello there" && Answer.Text.Contains("Press Enter"),"type and send types, then asks");
+            await Turn("No.");Is(Effects=="type:hello there","no leaves it unsent");
+            Fresh();await Turn("Type hello there and press enter.");await Turn("Yes.");Is(Effects=="type:hello there key:Enter","yes presses Enter once");
             log.WriteLine(failed==0?"END OF FLOW":"FAIL "+failed+" checks");
         }catch(Exception e){log.WriteLine("FAIL harness "+e);Environment.ExitCode=1;}
     }

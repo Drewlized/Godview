@@ -12,7 +12,7 @@ public static partial class Desktop {
     }
     static void ValidateName(string name){
         if(name.Length is <1 or >100 || name!=name.Trim() || name.EndsWith('.') || name.IndexOfAny(Path.GetInvalidFileNameChars())>=0 ||
-            Regex.IsMatch(name,@"(?i)^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)|\b(?:and then|then|instead|never mind|cancel|don t|do not)\b|[\u202a-\u202e\u2066-\u2069]"))
+            Regex.IsMatch(name,@"(?i)^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)|\b(?:and then (?=\w)|never mind|don'?t|do not)\b|\bthen (?:open|close|move|delete|copy|go|show|click|rename)\b|\b(?:instead|cancel)$|^cancel (?:it|that|this)\b|[\u202a-\u202e\u2066-\u2069]"))
             throw Error("Give me a single valid folder name.");
     }
     internal static string MoveFolder(string path,string name){
