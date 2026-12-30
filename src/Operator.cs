@@ -209,7 +209,7 @@ click: value is the numbered ID as a string from the current controls (preferred
 type: value is literal single-line user-requested text. Click the target edit field first unless focused or just clicked. Never retype if already typed. Do not add quotes.
 key: value is Enter, Tab, Shift+Tab, Space, Home, End, PageUp, PageDown, Left, Right, Up, Down, Ctrl+A, Ctrl+F or Backspace.
 scroll: value is up or down.
-switch: value is an exact window title from Open windows, excluding any [Display N] prefix.
+switch: value is an exact window title from Open windows, excluding any [Display N] prefix and any (app: name) ending.
 open: value is an exact installed app name from the list.
 done: value is a short factual report when goal is observed complete. Verify previous steps before doing more. Don't repeat a step already successful.
 stop: value explains why no safe action can complete the task.

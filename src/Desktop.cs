@@ -236,16 +236,32 @@ public static partial class Desktop
             try{return "["+Label(layout,Bounds(h))+"] ";}
             catch(InvalidOperationException){return "";}
         }
-        return "Open windows: "+string.Join(" | ",Windows().Take(12).Select(h=>Tag(h)+Clean(Name(h),60)));
+        return "Open windows: "+string.Join(" | ",Windows().Take(12).Select(h=>Tag(h)+Clean(Name(h),60)+Behind(h)));
+    }
+    // Spotify shows only the song in its title, so the list also names the program.
+    static string Behind(IntPtr h){
+        try{
+            GetWindowThreadProcessId(h,out uint pid);
+            return AppNames.Behind(Name(h),ProcessName(pid)) is {Length:>0} app?" (app: "+app+")":"";
+        }catch(Exception e)when(e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){return "";}
+    }
+    // True when this window belongs to the app that was asked for, whatever its title says.
+    internal static bool BelongsTo(IntPtr h,string app){
+        try{
+            if(h==0 || string.IsNullOrWhiteSpace(app))return false;
+            GetWindowThreadProcessId(h,out uint pid);
+            return AppWindows.NamesWindow(Words(app),ProcessName(pid),Name(h),AutomationClass(h),Browser(h)) || Apps.MatchesProcess(app,(int)pid);
+        }catch(Exception e)when(e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){return false;}
     }
 
     static IntPtr Resolve(string text)
     {
-        text=text.Trim();
+        text=AppNames.WithoutTag(text.Trim());
         if(text.Length<2) throw Error("Use a specific window title.");
         var all=Windows();
         var exact=all.Where(h=>Name(h).Equals(text,StringComparison.OrdinalIgnoreCase)).ToArray();
         var possible=exact.Length>0 ? exact : all.Where(h=>Name(h).Contains(text,StringComparison.OrdinalIgnoreCase)).ToArray();
+        if(possible.Length==0)possible=all.Where(h=>BelongsTo(h,text)).ToArray();
         return possible.Length==1 ? possible[0] : throw Error("Choose a single open window by title.");
     }
 

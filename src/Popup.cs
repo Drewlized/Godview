@@ -1312,13 +1312,16 @@ public partial class Popup : Window
             if(act is "open" or "switch")
             {
                 var next=Desktop.Target(0);
-                bool Matches(IntPtr w)=>w!=0 && !string.IsNullOrWhiteSpace(value) && Desktop.Name(w).Contains(value.Replace("Google ",""),StringComparison.OrdinalIgnoreCase);
+                string named=AppNames.WithoutTag(value).Replace("Google ","");
+                // Some apps never say their own name in the title. Spotify shows the song.
+                bool Matches(IntPtr w)=>w!=0 && !string.IsNullOrWhiteSpace(named) &&
+                    (Desktop.Name(w).Contains(named,StringComparison.OrdinalIgnoreCase) || Desktop.BelongsTo(w,named));
                 for(int retry=0;retry<20 && !Matches(next) && (next==0 || next==h || retry<4);retry++){
                     await Task.Delay(100,token);
                     next=Desktop.Target(0);
                 }
                 if(next==0 || next==h && !Matches(next))return "Check the opened app. I couldn’t verify the active window.";
-                if(act=="open" && !Desktop.Name(next).Contains(value.Replace("Google ",""),StringComparison.OrdinalIgnoreCase))
+                if(act=="open" && !Matches(next))
                 {
                     var approvedTitle=Desktop.Name(next);
                     await Review(goal,"Continue in “"+approvedTitle+"”?","Inspect",token);
