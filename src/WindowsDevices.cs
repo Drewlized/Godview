@@ -35,6 +35,16 @@ internal static class WindowsDevices
         for(int i=0;i<30 && radio.State!=wanted;i++)await Task.Delay(100);
         return radio.State==wanted?name+" is "+state+".":"I asked Windows to turn "+name+" "+state+", but it still reports "+Say(radio.State)+".";
     }
+    internal static async Task<string> RestartRadio(bool wifi,CancellationToken token)
+    {
+        string name=wifi?"Wi-Fi":"Bluetooth";
+        string off=await SetRadio(wifi,false,token);
+        if(off!=name+" is off." && off!=name+" is already off.")return off;
+        // Never leave the radio off because the person started talking.
+        await Task.Delay(1500);
+        string on=await SetRadio(wifi,true,CancellationToken.None);
+        return on==name+" is on."?"I turned "+name+" off and on. It is on again.":on;
+    }
     internal static async Task<string> ReadRadio(bool wifi,CancellationToken token)
     {
         string name=wifi?"Wi-Fi":"Bluetooth";

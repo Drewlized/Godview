@@ -1,0 +1,557 @@
+[
+ {
+  "id": "bluetooth",
+  "title": "Bluetooth",
+  "match": [
+   "{fix} (?:bluetooth(?: .{1,20})?)$",
+   "bluetooth (?:\\w+ ){0,3}?{bad}",
+   "(?:headphones|headset|earbuds|airpods|controller|keyboard|mouse|speaker) (?:\\w+ ){0,2}?(?:wont|will not|doesnt|does not|cant|cannot|keeps?) (?:\\w+ )?(?:connect|pair|connecting|pairing|disconnecting)\\b",
+   "\\bcant (?:connect|pair) (?:my|the|a) (?:headphones|headset|earbuds|airpods|controller|keyboard|mouse|speaker)\\b"
+  ],
+  "read": [
+   "bluetooth"
+  ],
+  "done": "The device should show Connected in the Bluetooth list.",
+  "steps": [
+   {
+    "risk": "interrupts",
+    "do": "Turn Bluetooth off and on again.",
+    "warn": "Every Bluetooth device disconnects for a moment, including a headset or mouse you are using.",
+    "act": "bluetooth-restart"
+   },
+   {
+    "risk": "reversible",
+    "do": "Charge the device, turn it off and on, and keep it near the PC."
+   },
+   {
+    "risk": "reversible",
+    "do": "On this page, set Bluetooth devices discovery to Advanced if the device is missing from the list.",
+    "page": "ms-settings:connecteddevices"
+   },
+   {
+    "risk": "destructive",
+    "do": "Remove the device from Windows and pair it again.",
+    "warn": "Its pairing is deleted, so it must go back into pairing mode to connect.",
+    "how": "Open the three dots beside the device, choose Remove device, then Add device.",
+    "page": "ms-settings:bluetooth"
+   },
+   {
+    "risk": "interrupts",
+    "do": "Reinstall the Bluetooth adapter.",
+    "warn": "Bluetooth keyboards and mice stop working during this, and the PC has to shut down. Save your work and have a wired mouse ready.",
+    "how": "Windows doesn’t let me click in that window, so this part is yours. Right-click Start, open Device Manager, expand Bluetooth, right-click the adapter and choose Uninstall device. Then shut down and start again."
+   }
+  ]
+ },
+ {
+  "id": "no-sound",
+  "title": "No sound",
+  "match": [
+   "{fix} (?:sound|audio|speakers?)$",
+   "^(?:theres |there is |i have |i get |ive got )?no (?:sound|audio)\\b(?! effects)",
+   "\\b(?:cant|cannot|dont|do not) hear (?:anything|any sound|any audio|the sound|my pc|my computer)\\b",
+   "\\b(?:sound|audio|speakers?|headphones?) (?:\\w+ ){0,2}?{bad}"
+  ],
+  "read": [
+   "volume"
+  ],
+  "done": "Play something you know has sound and tell me if you hear it.",
+  "steps": [
+   {
+    "risk": "reversible",
+    "do": "I checked the default device for mute. Turn its volume up if it reads low, and check the volume inside the app too.",
+    "act": "unmute"
+   },
+   {
+    "risk": "reversible",
+    "do": "Under Output on this page, choose the speakers or headphones you are using.",
+    "page": "ms-settings:sound"
+   },
+   {
+    "risk": "reversible",
+    "do": "On this page, set Audio enhancements to Off for that device.",
+    "page": "ms-settings:sound-defaultoutputproperties"
+   },
+   {
+    "risk": "interrupts",
+    "do": "Restart the Windows audio services.",
+    "warn": "Sound stops in every app for a moment.",
+    "how": "Windows doesn’t let me click in that window, so this part is yours. Press Start, type Services and open it as administrator. Right-click Windows Audio Endpoint Builder and choose Restart. Accept restarting Windows Audio with it."
+   },
+   {
+    "risk": "interrupts",
+    "do": "Reinstall or roll back the audio driver.",
+    "warn": "Sound can drop out and the PC may need a restart. Save your work first.",
+    "how": "Windows doesn’t let me click in that window, so this part is yours. Right-click Start and open Device Manager. Expand Sound, video and game controllers, open your device, and use the Driver tab."
+   }
+  ]
+ },
+ {
+  "id": "mic-not-working",
+  "title": "Microphone",
+  "match": [
+   "{fix} (?:mic|microphone)$",
+   "\\b(?:nobody|no one|they) (?:can|cant|cannot) hear me\\b",
+   "\\b(?:mic|microphone) (?:\\w+ ){0,2}?{bad}"
+  ],
+  "read": [],
+  "done": "The input level on the sound page should move while you talk.",
+  "steps": [
+   {
+    "risk": "reversible",
+    "do": "Check the headset’s own mute switch."
+   },
+   {
+    "risk": "reversible",
+    "do": "On this page, turn on Microphone access and Let desktop apps access your microphone. This lets apps use the microphone.",
+    "page": "ms-settings:privacy-microphone"
+   },
+   {
+    "risk": "reversible",
+    "do": "On this page, check that this is the microphone you use, then choose Start test and talk.",
+    "page": "ms-settings:sound-defaultinputproperties"
+   },
+   {
+    "risk": "reversible",
+    "do": "In the app you are calling with, choose the same microphone. It can differ from the Windows default."
+   },
+   {
+    "risk": "interrupts",
+    "do": "Reinstall the audio device.",
+    "warn": "The PC restarts. Save your work first.",
+    "how": "Windows doesn’t let me click in that window, so this part is yours. Right-click Start, open Device Manager, expand Audio inputs and outputs, right-click the microphone and choose Uninstall device. Then restart."
+   }
+  ]
+ },
+ {
+  "id": "wifi",
+  "title": "Internet",
+  "match": [
+   "{fix} (?:wifi|internet|connection|network)(?: connection)?$",
+   "\\b(?:wifi|internet|network|connection) (?:connection )?(?:\\w+ ){0,2}?{bad}",
+   "\\b(?:no|lost my|lost) (?:internet|wifi)\\b",
+   "\\bconnected but (?:nothing|no internet)",
+   "\\bcant (?:connect to|get on|get onto) (?:the |my )?(?:internet|wifi)\\b"
+  ],
+  "read": [
+   "wifi"
+  ],
+  "done": "Open a page you haven’t visited today.",
+  "steps": [
+   {
+    "risk": "interrupts",
+    "do": "Turn Wi-Fi off and on again.",
+    "warn": "The connection drops for a few seconds.",
+    "act": "wifi-restart"
+   },
+   {
+    "risk": "reversible",
+    "do": "On this page, turn off a manual proxy you don’t recognize. A work network may need its proxy, so ask first if this is a work PC.",
+    "page": "ms-settings:network-proxy"
+   },
+   {
+    "risk": "destructive",
+    "do": "Forget the Wi-Fi network and join it again.",
+    "warn": "Windows deletes the saved password, so have the Wi-Fi password ready.",
+    "how": "Choose your network in this list, select Forget, then join it again from the taskbar.",
+    "page": "ms-settings:network-wifisettings"
+   },
+   {
+    "risk": "interrupts",
+    "do": "Restart the modem and router.",
+    "warn": "Everyone on this network goes offline for a few minutes.",
+    "how": "Unplug the modem and the router, wait a minute, plug in the modem, wait for its lights, then plug in the router."
+   },
+   {
+    "risk": "interrupts",
+    "do": "Reset the Windows network stack with five commands.",
+    "warn": "The connection drops. If you typed in your own IP address, you have to enter it again.",
+    "how": "Windows doesn’t let me click in that window, so this part is yours. Right-click Start and open Terminal (Admin). Run these one at a time:\nnetsh winsock reset\nnetsh int ip reset\nipconfig /release\nipconfig /renew\nipconfig /flushdns\nThen restart the PC."
+   },
+   {
+    "risk": "destructive",
+    "do": "Use Network reset.",
+    "warn": "It removes every network adapter and its settings. VPN software may need to be set up again, and the PC restarts.",
+    "how": "On this page, choose Network reset, then Reset now.",
+    "page": "ms-settings:network-advancedsettings"
+   }
+  ]
+ },
+ {
+  "id": "print-stuck",
+  "title": "Printer",
+  "match": [
+   "{fix} printer$",
+   "\\bprinter (?:\\w+ ){0,2}?{bad}",
+   "\\bprint(?:er| job| queue) (?:is |s )?(?:stuck|jammed)",
+   "\\b(?:it|printer|this|document) (?:wont|will not|doesnt|isnt) print(?:ing)?\\b",
+   "^i? ?cant print\\b"
+  ],
+  "read": [],
+  "done": "Print one page and check that paper comes out.",
+  "steps": [
+   {
+    "risk": "reversible",
+    "do": "On this page, open your printer and check that it isn’t shown as offline.",
+    "page": "ms-settings:printers"
+   },
+   {
+    "risk": "destructive",
+    "do": "Cancel the print jobs that are stuck.",
+    "warn": "Those documents have to be printed again.",
+    "how": "Open your printer on this page, choose Open print queue, and cancel the stuck jobs.",
+    "page": "ms-settings:printers"
+   },
+   {
+    "risk": "interrupts",
+    "do": "Turn the printer off for a minute, then restart the PC.",
+    "warn": "The PC restarts. Save your work first.",
+    "how": "Turn the printer off, wait 60 seconds, turn it on, then restart the PC."
+   },
+   {
+    "risk": "interrupts",
+    "do": "Restart the print service.",
+    "warn": "Other print jobs pause.",
+    "how": "Windows doesn’t let me click in that window, so this part is yours. Press Start, type Services and open it as administrator. Right-click Print Spooler and choose Restart."
+   },
+   {
+    "risk": "destructive",
+    "do": "Clear the whole print queue by hand.",
+    "warn": "Every waiting print job is deleted.",
+    "how": "Windows doesn’t let me click in that window, so this part is yours. In Services, stop Print Spooler. In File Explorer open C:\\Windows\\System32\\spool\\PRINTERS and delete only the files inside it. Then start Print Spooler again."
+   }
+  ]
+ },
+ {
+  "id": "windows-update",
+  "title": "Windows Update",
+  "match": [
+   "{fix} (?:windows updates?)$",
+   "\\bwindows wont update\\b",
+   "\\b(?:windows )?updates? (?:\\w+ ){0,2}?(?:{bad}|fail(?:s|ed|ing)?|error)",
+   "^(?:i got an? |theres an? )?(?:windows )?update error"
+  ],
+  "read": [
+   "space"
+  ],
+  "done": "The update should be listed as installed in Update history, not only downloaded.",
+  "steps": [
+   {
+    "risk": "interrupts",
+    "do": "Restart the PC, then check for updates again.",
+    "warn": "The PC restarts. Save your work first.",
+    "how": "Restart from the Start menu. Then open this page and choose Check for updates.",
+    "page": "ms-settings:windowsupdate"
+   },
+   {
+    "risk": "reversible",
+    "do": "On this page, find the Windows Update troubleshooter under Other troubleshooters and run it.",
+    "page": "ms-settings:troubleshoot"
+   },
+   {
+    "risk": "reversible",
+    "do": "Make sure there is room. Microsoft suggests at least 20 GB free. This page shows what is using space.",
+    "page": "ms-settings:storagesense"
+   },
+   {
+    "risk": "reversible",
+    "do": "Unplug storage drives and docks you don’t need, then try the update again."
+   },
+   {
+    "risk": "destructive",
+    "do": "Clear the downloaded update files.",
+    "warn": "The downloaded updates are deleted and have to download again.",
+    "how": "Windows doesn’t let me click in that window, so this part is yours. In Services, stop Windows Update. In File Explorer open C:\\Windows\\SoftwareDistribution and delete what is inside. Then start Windows Update again."
+   }
+  ]
+ },
+ {
+  "id": "disk-full",
+  "title": "Disk space",
+  "match": [
+   "\\b(?:disk|drive|storage|pc|computer|c drive|hard drive|ssd) (?:\\w+ )?(?:is |s )?(?:almost |nearly |completely )?full\\b",
+   "\\b(?:out of|running out of|no|low on|not enough) (?:disk |storage )?(?:space|storage)\\b"
+  ],
+  "read": [
+   "space"
+  ],
+  "done": "Ask me about the disk again to compare the free space.",
+  "steps": [
+   {
+    "risk": "destructive",
+    "do": "Review what Windows suggests deleting.",
+    "warn": "Deleted files may not come back. You choose each item, and I won’t delete anything.",
+    "how": "Open each section on this page, look at the names and sizes, and pick only what you don’t need.",
+    "page": "ms-settings:storagerecommendations"
+   },
+   {
+    "risk": "destructive",
+    "do": "Uninstall apps you no longer use.",
+    "warn": "An app’s data can be lost with it.",
+    "how": "Sort this list by size, then uninstall only the apps you recognize and don’t need.",
+    "page": "ms-settings:appsfeatures"
+   },
+   {
+    "risk": "reversible",
+    "do": "Move large personal files to another drive. This page shows which kinds take the most space.",
+    "page": "ms-settings:storagesense"
+   },
+   {
+    "risk": "destructive",
+    "do": "Empty the Recycle Bin.",
+    "warn": "This is permanent.",
+    "how": "Open the Recycle Bin on the desktop, check what is inside, then choose Empty Recycle Bin."
+   }
+  ]
+ },
+ {
+  "id": "slow-pc",
+  "title": "Slow PC",
+  "match": [
+   "\\b(?:pc|computer|laptop|windows|everything) (?:is |s |feels |has been |has gotten |got |keeps |runs |running )(?:\\w+ ){0,2}?(?:slow|slowly|lagging|laggy|sluggish|freezing)\\b",
+   "{fix} slow (?:pc|computer|laptop)$",
+   "\\b(?:speed up|make) (?:my )?(?:pc|computer|laptop)(?: faster)?$"
+  ],
+  "read": [
+   "memory",
+   "space"
+  ],
+  "done": "Ask me again afterwards to compare the numbers.",
+  "steps": [
+   {
+    "risk": "interrupts",
+    "do": "Close the app using the most memory.",
+    "warn": "Unsaved work in it can be lost, so save first.",
+    "how": "Save your work in that app, then close it normally. You can say “close” and its name."
+   },
+   {
+    "risk": "reversible",
+    "do": "On this page, turn off startup apps you don’t need. You can turn them back on the same way.",
+    "page": "ms-settings:startupapps"
+   },
+   {
+    "risk": "reversible",
+    "do": "On this page, set Power mode to Best performance. A laptop battery drains faster.",
+    "page": "ms-settings:powersleep"
+   },
+   {
+    "risk": "interrupts",
+    "do": "Install waiting Windows updates and restart.",
+    "warn": "The PC restarts. Save your work first.",
+    "how": "Install what this page lists, then restart.",
+    "page": "ms-settings:windowsupdate"
+   },
+   {
+    "risk": "reversible",
+    "do": "On this page, open Virus & threat protection and run a quick scan.",
+    "page": "ms-settings:windowsdefender"
+   }
+  ]
+ },
+ {
+  "id": "app-frozen",
+  "title": "Frozen app",
+  "match": [
+   "\\b(?:is|s|has|just|app|keeps) (?:\\w+ )?(?:frozen|hung|not responding|locked up|freezing up)\\b",
+   "\\bisnt responding\\b",
+   "\\bfroze(?: up)?$"
+  ],
+  "read": [],
+  "done": "The window should react to a click.",
+  "steps": [
+   {
+    "risk": "reversible",
+    "do": "Look behind the window for a question it is waiting on. Alt+Tab shows every window."
+   },
+   {
+    "risk": "reversible",
+    "do": "Give it a minute. Windows says “not responding” after a few seconds, even when an app is only busy."
+   },
+   {
+    "risk": "interrupts",
+    "do": "Close the app normally.",
+    "warn": "Unsaved work in it can be lost.",
+    "how": "Use the X in its corner, or say “close” and its name. If it asks about saving, choose Save."
+   },
+   {
+    "risk": "destructive",
+    "do": "End the app in Task Manager.",
+    "warn": "Unsaved work in that app is lost.",
+    "how": "Windows doesn’t let me click in that window, so this part is yours. Press Ctrl+Shift+Esc, select the app and choose End task. Don’t end anything named Windows or System."
+   }
+  ]
+ },
+ {
+  "id": "app-broken",
+  "title": "App problem",
+  "match": [
+   "\\b(?:app|program|game|chrome|edge|discord|spotify|steam|firefox|word|excel|outlook|teams|photoshop) (?:\\w+ )?(?:wont|will not|doesnt|cant) (?:open|start|launch|load)\\b",
+   "\\b(?:app|program|game|chrome|edge|discord|spotify|steam|firefox|word|excel|outlook|teams|photoshop) (?:keeps|is|s) (?:crashing|broken|closing itself)\\b"
+  ],
+  "read": [],
+  "done": "Open the app and use it for a minute.",
+  "steps": [
+   {
+    "risk": "interrupts",
+    "do": "Close the app completely and open it again.",
+    "warn": "Unsaved work in it can be lost.",
+    "how": "Close it, check the arrow near the clock in case it still runs there, then open it again."
+   },
+   {
+    "risk": "reversible",
+    "do": "Update the app, from the Microsoft Store or from its own menu."
+   },
+   {
+    "risk": "reversible",
+    "do": "On this page, open the three dots beside the app, choose Advanced options, then Repair. Not every app offers it.",
+    "page": "ms-settings:appsfeatures"
+   },
+   {
+    "risk": "destructive",
+    "do": "Reset the app.",
+    "warn": "Treat this as deleting the app’s data and sign-in.",
+    "how": "On the same Advanced options page, choose Reset.",
+    "page": "ms-settings:appsfeatures"
+   }
+  ]
+ },
+ {
+  "id": "file-in-use",
+  "title": "File in use",
+  "match": [
+   "\\bfile (?:is |s )?(?:in use|open in another|locked)\\b",
+   "\\bcant (?:delete|rename|move) (?:this|the|a|my|that) (?:file|folder)\\b"
+  ],
+  "read": [],
+  "done": "Try the rename or delete again.",
+  "steps": [
+   {
+    "risk": "reversible",
+    "do": "Close the file in the program that has it open. A preview in File Explorer counts too."
+   },
+   {
+    "risk": "interrupts",
+    "do": "Close the program that has the file open.",
+    "warn": "Unsaved work in it can be lost.",
+    "how": "Save your work there, then close it normally."
+   },
+   {
+    "risk": "interrupts",
+    "do": "Restart the PC, which releases the file.",
+    "warn": "Everything closes. Save your work first.",
+    "how": "Restart from the Start menu, then try the file before opening other apps."
+   }
+  ]
+ },
+ {
+  "id": "monitor",
+  "title": "Monitor",
+  "match": [
+   "{fix} (?:second |other |external )?(?:monitor|display)$",
+   "\\b(?:monitor|second screen|other screen|display) (?:\\w+ ){0,2}?(?:{bad}|isnt showing(?: up)?|not (?:detected|showing)|isnt (?:detected|turning on)|is black|s black|went black|says no signal)",
+   "\\bno signal\\b"
+  ],
+  "read": [],
+  "done": "The display should show a picture and appear on the Display page.",
+  "steps": [
+   {
+    "risk": "reversible",
+    "do": "Press Windows+P and choose Extend."
+   },
+   {
+    "risk": "reversible",
+    "do": "Check the cable at both ends, then try another cable or port, and the right input in the monitor’s menu."
+   },
+   {
+    "risk": "reversible",
+    "do": "On this page, open Multiple displays and choose Detect.",
+    "page": "ms-settings:display"
+   },
+   {
+    "risk": "interrupts",
+    "do": "Restart the graphics driver.",
+    "warn": "The screens flicker, and a game or video editor may close. Save your work first.",
+    "how": "Press Windows+Ctrl+Shift+B."
+   },
+   {
+    "risk": "interrupts",
+    "do": "Disconnect docks and adapters and test one monitor alone.",
+    "warn": "Your windows move to the remaining screen.",
+    "how": "Plug one monitor straight into the PC, check it, then add the others one at a time."
+   },
+   {
+    "risk": "interrupts",
+    "do": "Reinstall or roll back the display driver.",
+    "warn": "The screen can go black for a moment and the PC may restart. Save your work first.",
+    "how": "Windows doesn’t let me click in that window, so this part is yours. Right-click Start, open Device Manager, expand Display adapters, open your graphics card, and use the Driver tab."
+   }
+  ]
+ },
+ {
+  "id": "camera",
+  "title": "Camera",
+  "match": [
+   "{fix} (?:camera|webcam)$",
+   "\\b(?:camera|webcam) (?:\\w+ ){0,2}?(?:{bad}|is black|s black|shows? (?:a )?black)"
+  ],
+  "read": [],
+  "done": "You should see yourself in the app you wanted.",
+  "steps": [
+   {
+    "risk": "reversible",
+    "do": "Open the camera’s cover, or press its key on the keyboard."
+   },
+   {
+    "risk": "reversible",
+    "do": "On this page, turn on Camera access and Let desktop apps access your camera. This lets apps use the camera.",
+    "page": "ms-settings:privacy-webcam"
+   },
+   {
+    "risk": "interrupts",
+    "do": "Close other apps that use the camera.",
+    "warn": "A call or recording in them ends.",
+    "how": "Close video call, streaming and recording apps, then try again."
+   },
+   {
+    "risk": "reversible",
+    "do": "Open the Camera app. If you see a picture there, choose the same camera inside the other app."
+   },
+   {
+    "risk": "interrupts",
+    "do": "Reinstall or roll back the camera driver.",
+    "warn": "The PC may need a restart. Save your work first.",
+    "how": "Windows doesn’t let me click in that window, so this part is yours. Right-click Start, open Device Manager, expand Cameras, open your camera, and use the Driver tab."
+   }
+  ]
+ },
+ {
+  "id": "corrupted-files",
+  "title": "Windows system files",
+  "match": [
+   "\\b(?:repair|fix) (?:my )?(?:windows|system files|corrupted files)$",
+   "\\bsystem files? (?:are|is) (?:corrupt(?:ed)?|damaged|missing)\\b"
+  ],
+  "read": [],
+  "done": "The scan should say it found no problems, or that it repaired them.",
+  "steps": [
+   {
+    "risk": "interrupts",
+    "do": "Repair the Windows image.",
+    "warn": "It takes several minutes, needs an internet connection, and changes damaged Windows files.",
+    "how": "Windows doesn’t let me click in that window, so this part is yours. Right-click Start and open Terminal (Admin). Run:\nDISM.exe /Online /Cleanup-image /Restorehealth\nWait until it finishes."
+   },
+   {
+    "risk": "interrupts",
+    "do": "Check every system file.",
+    "warn": "It takes a while. Keep the window open until it reaches 100%.",
+    "how": "Windows doesn’t let me click in that window, so this part is yours. In the same Terminal, run:\nsfc /scannow"
+   },
+   {
+    "risk": "interrupts",
+    "do": "Restart the PC and try the original problem again.",
+    "warn": "The PC restarts. Save your work first.",
+    "how": "Restart from the Start menu."
+   }
+  ]
+ }
+]
