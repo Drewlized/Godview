@@ -281,7 +281,7 @@ internal sealed class ExplorerJobs(IExplorer explorer,nint front)
     DirectStep Recycle(string[] paths)
     {
         var known=paths.Select(p=>(Path:p,Stamp:Stamp(p))).ToArray();
-        string question=$"Move {Things(paths.Length,paths)} to the Recycle Bin: {Some(paths.Select(Show).ToArray())}?";
+        string question=$"Move {Things(paths.Length,paths)} to the Recycle Bin: {Some(paths.Select(Show).ToArray())}?{BeforeAfter.From(paths)}";
         return new(){Question=question,Summary=question,Button="Move to Recycle Bin",Run=gate=>{
             var run=new JobRun($"move {Things(paths.Length,paths)} to the Recycle Bin",gate);
             foreach(var (path,stamp) in known){
@@ -326,7 +326,7 @@ internal sealed class ExplorerJobs(IExplorer explorer,nint front)
         {
             if(Barred(folder) is {} barred)return DirectStep.Say($"I didn’t use {Label(folder)} because {barred}.");
             string what=Things(paths.Length,paths),verb=copies?"Copy":"Move";
-            string summary=$"{verb} {what} to {(make?"a new folder, ":"")}{Label(folder)}: {Some(paths.Select(Show).ToArray())}?";
+            string summary=$"{verb} {what} to {(make?"a new folder, ":"")}{Label(folder)}: {Some(paths.Select(Show).ToArray())}?{BeforeAfter.From(paths)}";
             return new(){Question=paths.Length>Many?summary:null,Summary=summary,Button=verb,
                 Run=gate=>Carry(copies,paths,folder,make,false,gate),
                 After=report=>{

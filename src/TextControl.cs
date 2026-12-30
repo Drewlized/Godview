@@ -228,7 +228,7 @@ public static partial class Desktop
         Remember(spot,plan.Before,text);
         return $"I made {done} of {plan.Changes.Length} changes. Then this app stopped taking them. Say “undo that” to put them back.";
     }
-    static void Remember(TextSpot spot,string before,string after)=>UndoLog.Add(new("text","the change to your text"){Back=_=>Task.Run(()=>{
+    static void Remember(TextSpot spot,string before,string after)=>UndoLog.Add(new("text","the change to your text",Before:before,After:after){Back=_=>Task.Run(()=>{
         try{
             Check(spot.Window);Focus(spot.Window);
             if(AutomationElement.FocusedElement is not {} now || !Automation.Compare(now,spot.Field)){

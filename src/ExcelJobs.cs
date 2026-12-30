@@ -233,9 +233,16 @@ internal sealed class ExcelJobs(ISheets excel,nint front)
         if(excel.Blocked(view,area) is {} why)return DirectStep.Say(why);
         var before=excel.Formulas(view,area);
         int full=before.Sum(r=>r.Count(c=>!Empty(c)));
+        // Which cells these are is easiest to see from what is in them.
+        string First(){
+            if(!BeforeAfter.On)return "";
+            int at=Array.FindIndex(before,r=>r.Any(c=>!Empty(c))),col=Array.FindIndex(before[at],c=>!Empty(c));
+            var cell=new Area(area.Row1+at,area.Col1+col,area.Row1+at,area.Col1+col);
+            return BeforeAfter.Now(cell.ToString(),Shown(view,cell)??"");
+        }
         string? question=null;
         if(full>0)question=area.Count==1?$"{area} already has {(before[0][0].StartsWith('=')?"the formula "+Quote(before[0][0]):Quote(excel.Texts(view,area)[0][0]))}. {summary}":
-            $"{Cells(full)} in {area} already {(full==1?"has":"have")} something in {(full==1?"it":"them")}. {summary}";
+            $"{Cells(full)} in {area} already {(full==1?"has":"have")} something in {(full==1?"it":"them")}. {First()}{summary}";
         return new(){Question=question,Summary=summary,Button=button,Run=gate=>{
             var run=new JobRun(asked,gate);string text="";
             if(run.Next(area.ToString())){

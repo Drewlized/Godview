@@ -23,7 +23,9 @@ public partial class Popup
         async Task<string> Run(CancellationToken ct){
             await TaskCheckpoint(ct);RequireReadyToDispatch();State(2,"Acting");
             UndoLog.Begin(TaskHistoryRules.Keep(q).Text);
-            return await Task.Run(()=>ask.Act==EditAct.Style?Desktop.StyleText(spot,plan,ask,ct,RequireReadyToDispatch):Desktop.EditText(spot,plan,ct,RequireReadyToDispatch),ct);
+            string done=await Task.Run(()=>ask.Act==EditAct.Style?Desktop.StyleText(spot,plan,ask,ct,RequireReadyToDispatch):Desktop.EditText(spot,plan,ct,RequireReadyToDispatch),ct);
+            // Only when all of it was done.
+            return done==plan.Done && ask.Act is not (EditAct.Style or EditAct.Select)?done+BeforeAfter.Of(plan.Before,plan.Changes):done;
         }
         if(ask.Act==EditAct.Select)return await Run(token);
         return await Everyday(q,plan.Question,plan.Say,"Change it",Run,token);

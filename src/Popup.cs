@@ -611,6 +611,12 @@ public partial class Popup : Window
                 predictions.Reset();TraceStep("settings panel");
                 Thread(q,panelReply);if(Live)Caption(panelReply);return;
             }
+            // Only right after a job of GODVIEW's own. Otherwise "what changed?" is about something else.
+            if(!check && !fieldMode && !conversationOnly && request!=1 && BeforeAfter.On && BeforeAfter.Asks(Actions.CommandText(q)) && UndoLog.LastChange() is {} lately && UndoLog.Clock()-lately.At<TimeSpan.FromMinutes(10) &&
+                BeforeAfter.Tell(lately,(book,cells)=>DirectTurns.Log.All.LastOrDefault(r=>r.Changes.Any(c=>c.From==book && c.To==cells))?.Changes.Last(c=>c.From==book && c.To==cells)) is string compared){
+                windowsPrivate=true;predictions.Reset();TraceStep("before and after");
+                Thread(q,compared);if(Live)Caption(compared);return;
+            }
             if(!check && !fieldMode && !conversationOnly && request!=1 && await UndoTurn(q,token) is string undoReply){
                 predictions.Reset();TraceStep("undo job");
                 Thread(q,undoReply);if(Live)Caption(undoReply);return;

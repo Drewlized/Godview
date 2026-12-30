@@ -138,7 +138,7 @@ public partial class Popup
             // With automatic actions off, the button is the approval.
             await AllowWindowsStep(q,step.Question??step.Summary,step.Button,token);
             var report=await DirectWork(step,token);
-            said+=report.Text+" ";
+            said+=report.Text+BeforeAfter.Of(report)+" ";
             if(step.After?.Invoke(report) is {} more)return DirectQuestion(job with{Step=more,At=i,Before=said});
             if(i+1<job.Request.Count && !report.Complete)return said+"I stopped there, because the next part depends on it.";
         }
