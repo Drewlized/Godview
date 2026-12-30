@@ -332,6 +332,8 @@ public partial class Popup
                 if(engineLoad.IsCompletedSuccessfully){
                     // These run on the reading thread.
                     engineLoad.Result.TooLoud=()=>_=Dispatcher.InvokeAsync(()=>{if(live==mic){Flow(phrase,"microphone too loud");MicrophoneTooLoud();}});
+                    ExactWords.Wanted=()=>ExactOn && session==null && !standby;
+                    engineLoad.Result.Exact.Shown=words=>_=Dispatcher.InvokeAsync(()=>{if(live==mic)ShowExact(words);});
                     engineLoad.Result.Lost=(why,words)=>_=Dispatcher.InvokeAsync(()=>{if(live==mic && !standby && session==null && heard=="")NotHeard(why,words);});
                 }
                 if(token.IsCancellationRequested || live!=mic)return;
@@ -827,13 +829,14 @@ public partial class Popup
             spokenPoint=SpokenPoint();
         if(!check && heard.Length==0 && !final)ObserveControls(Desktop.Target(previous));
         heard=words;seenAt=Now;
-        if(session==null)
+        var screen=ScreenWords(AppKnowledge.SpeechName(words),final);
+        if(session==null && screen!=null)
         {
-            Caption(AppKnowledge.SpeechName(words));
+            Caption(screen);
             if(!mini)
             {
-                if(ThreadPane.Visibility!=Visibility.Visible)Thread("Listening live",AppKnowledge.SpeechName(words));
-                else {Question.Text="Listening live"; Answer.Text=AppKnowledge.SpeechName(words);Answer.ScrollToEnd();}
+                if(ThreadPane.Visibility!=Visibility.Visible)Thread("Listening live",screen);
+                else {Question.Text="Listening live"; Answer.Text=screen;Answer.ScrollToEnd();}
             }
         }
         if(!final)
