@@ -1,0 +1,142 @@
+# Windows requests. Every third row is held out: it was scored once, after the rules were final.
+# "desktop" rows run over a Notepad window, the others over a Chrome window. Effects as in tests/spoken-intent.
+1	desktop-existing	Open display settings.	path:ms-settings:display
+2	desktop-existing	Open camera settings.	path:ms-settings:camera
+3	desktop-existing	Open network settings.	path:ms-settings:network-status
+4	desktop-existing	Open Wi-Fi settings.	path:ms-settings:network-wifi
+5	desktop-existing	Open power settings.	path:ms-settings:powersleep
+6	desktop-existing	Open mouse settings.	path:ms-settings:mousetouchpad
+7	desktop-existing	Open the volume mixer.	path:ms-settings:apps-volume
+8	desktop-existing	Open personalization.	path:ms-settings:personalization
+9	desktop-existing	Open personalization settings.	path:ms-settings:personalization
+10	desktop-existing	Open audio settings.	path:ms-settings:sound
+11	desktop-existing	Open sound settings.	path:ms-settings:sound
+12	desktop-existing	Open Bluetooth.	path:ms-settings:bluetooth
+13	desktop-existing	Open Bluetooth settings.	path:ms-settings:bluetooth
+14	desktop-existing	Open settings.	app:Settings
+15	desktop-existing	Open Windows settings.	app:Settings
+16	existing	Open display settings.	path:ms-settings:display
+17	existing	Open Bluetooth settings.	path:ms-settings:bluetooth
+18	existing	Open sound settings.	path:ms-settings:sound
+19	existing	Volume up.	volume:up
+20	existing	Mute.	volume:mute
+21	existing	Set volume to 40.	volume:40
+22	existing	Scroll down.	scroll:down
+23	existing	Open a new tab.	tab:new
+24	existing	Search Google for bluetooth headphones.	search:Google:bluetooth headphones
+25	existing	Search YouTube for night light.	search:YouTube:night light
+26	desktop-pages	Open the night light settings.	path:ms-settings:nightlight
+27	desktop-pages	Turn on night light.	path:ms-settings:nightlight
+28	desktop-pages	Could you open my startup apps?	path:ms-settings:startupapps
+29	desktop-pages	Show me the storage settings.	path:ms-settings:storagesense
+30	desktop-pages	Open Windows Update.	path:ms-settings:windowsupdate
+31	desktop-pages	Take me to the lock screen settings.	path:ms-settings:lockscreen
+32	desktop-pages	Turn on dark mode.	path:ms-settings:personalization-colors
+33	desktop-pages	Change my PIN.	path:ms-settings:signinoptions
+34	desktop-pages	Rename my PC.	path:ms-settings:about
+35	desktop-pages	Change the refresh rate.	path:ms-settings:display-advanced
+36	desktop-pages	Open the mobile hotspot.	path:ms-settings:network-mobilehotspot
+37	desktop-pages	Open airplane mode.	path:ms-settings:network-airplanemode
+38	desktop-pages	Open privacy settings.	path:ms-settings:privacy
+39	desktop-pages	Open mouse pointer settings.	path:ms-settings:easeofaccess-mousepointer
+40	desktop-pages	Turn on sticky keys.	path:ms-settings:easeofaccess-keyboard
+41	desktop-pages	Open game mode.	path:ms-settings:gaming-gamemode
+42	desktop-pages	I want to change my wallpaper.	path:ms-settings:personalization-background
+43	desktop-pages	Open the default apps.	path:ms-settings:defaultapps
+44	desktop-pages	Please open notification settings.	path:ms-settings:notifications
+45	desktop-pages	Open network and internet settings.	path:ms-settings:network-status
+46	desktop-pages	Open date and time settings.	path:ms-settings:dateandtime
+47	two-pages	Open Wi-Fi and Bluetooth settings.	none
+48	two-pages	Open display and sound settings.	none
+49	two-pages	Show me the camera settings and the microphone settings.	none
+50	two-pages	Open the taskbar settings or the start menu settings.	none
+51	two-pages	Open battery settings and power settings.	none
+52	two-pages	Open night light and dark mode.	none
+53	desktop-negated	Don't open display settings.	none
+54	desktop-negated	Never open Bluetooth settings.	none
+55	desktop-negated	Do not turn on night light.	none
+56	desktop-negated	Please don't turn off Wi-Fi.	none
+57	desktop-negated	Don't turn on dark mode.	none
+58	desktop-negated	I don't want to open sound settings.	none
+59	desktop-negated	Don't set brightness to 40.	none
+60	desktop-negated	Don't pause the music.	none
+61	desktop-quoted	What does "open display settings" mean?	none
+62	desktop-quoted	She said "turn off Wi-Fi".	none
+63	desktop-quoted	The button says "open sound settings".	none
+64	desktop-quoted	Explain the phrase "turn on night light".	none
+65	desktop-quoted	"Set brightness to 40."	none
+66	desktop-quoted	He typed "pause the music".	none
+67	desktop-question	How do I open display settings?	none
+68	desktop-question	What is night light?	none
+69	desktop-question	Where is the Bluetooth setting?	none
+70	desktop-question	Should I turn off Wi-Fi?	none
+71	desktop-question	Why would I turn on dark mode?	none
+72	desktop-question	Is dark mode better for my eyes?	none
+73	desktop-question	What happens if I turn off Bluetooth?	none
+74	desktop-question	Did you open sound settings?	none
+75	desktop-question	Turn on Bluetooth?	none
+76	desktop-question	Can Windows open display settings by voice?	none
+77	desktop-question	Where do I change my default browser?	none
+78	desktop-question	How bright should my screen be?	none
+79	desktop-question	Who invented Bluetooth?	none
+80	desktop-question	Is it safe to turn off startup apps?	none
+81	ordinary	Open file location.	none
+82	ordinary	Text my family.	none
+83	ordinary	Tell me about the start menu.	none
+84	ordinary	Privacy matters to me.	none
+85	ordinary	I love the night light in my room.	none
+86	ordinary	What is the scale of this map?	none
+87	ordinary	The battery in my car died.	none
+88	ordinary	My screen time is too high.	none
+89	ordinary	The lake is frozen.	none
+90	ordinary	My account is frozen.	none
+91	ordinary	What a slow day.	none
+92	ordinary	The sound of rain is nice.	none
+93	ordinary	I sleep better with the lights off.	none
+94	ordinary	My printer friend called.	none
+95	ordinary	Language is interesting.	none
+96	ordinary	Open notifications.	none
+97	ordinary	Change the language.	none
+98	ordinary	Turn on captions.	none
+99	ordinary	Change my password.	none
+100	ordinary	Add a user.	none
+101	ordinary	Turn off notifications.	none
+102	ordinary	Open privacy settings.	none
+103	ordinary	Open YouTube settings.	none
+104	ordinary	Open Chrome settings.	none
+105	desktop-ordinary	Turn off Wi-Fi in ten minutes.	none
+106	desktop-ordinary	If it rains, turn off Bluetooth.	none
+107	desktop-ordinary	Turn off the lights.	none
+108	desktop-ordinary	My friend turned off Bluetooth yesterday.	none
+109	desktop-ordinary	The wifi at the cafe was not working yesterday.	none
+110	desktop-ordinary	My headphones are blue.	none
+111	desktop-ordinary	Write a story about a slow computer.	none
+112	desktop-ordinary	Explain why printers get stuck.	none
+113	desktop-ordinary	A song about the internet.	none
+114	desktop-ordinary	Set the brightness slider to 40.	slider:brightness:40
+115	desktop-control	Set brightness to 40.	brightness:40
+116	desktop-control	Turn the brightness down.	brightness:50
+117	desktop-control	Increase brightness by 20.	brightness:80
+118	desktop-control	Make the screen brighter.	brightness:70
+119	desktop-control	Dim the screen to 30 percent.	brightness:30
+120	desktop-control	Could you turn the brightness up?	brightness:70
+121	desktop-control	Turn off Wi-Fi.	none
+122	desktop-control	Turn off Bluetooth.	none
+123	desktop-control	Set brightness to 3.	none
+124	desktop-control	Is Bluetooth on?	none
+125	desktop-control	What's the brightness?	none
+126	desktop-control	Turn on Wi-Fi.	none
+127	desktop-control	Set brightness to 140.	none
+128	desktop-control	Set brightness to minus 5.	none
+129	desktop-problem	There's no sound.	none
+130	desktop-problem	My Wi-Fi isn't working.	none
+131	desktop-problem	My microphone doesn't work.	none
+132	desktop-problem	My printer is stuck.	none
+133	desktop-problem	My computer is so slow.	none
+134	desktop-problem	My disk is full.	none
+135	desktop-problem	My camera isn't working.	none
+136	desktop-problem	My second monitor isn't showing up.	none
+137	desktop-problem	Python opens the Microsoft Store.	none
+138	desktop-problem	Windows Update keeps failing.	none
+139	desktop-problem	This app is frozen.	none
+140	desktop-problem	My headphones won't connect.	none

@@ -261,9 +261,9 @@ public static partial class Desktop
     }
     static uint Check(IntPtr h,bool reading=false)
     {
-        if(!Candidate(h) || !IsWindowEnabled(h) || IsHungAppWindow(h)) throw Error("Choose an available app window first.");
+        if(!Candidate(h) || !IsWindowEnabled(h) || IsHungAppWindow(h)) throw Error(WhyRefused(h));
         GetWindowThreadProcessId(h,out uint pid);
-        if(!StandardUser(pid)) throw Error("Godview cannot control elevated or protected apps.");
+        if(!StandardUser(pid)) throw Error(WhyRefused(h));
         var b=new StringBuilder(200);
         GetClassName(h,b,b.Capacity);
         if(!reading && ProcessName(pid) is ("code" or "cursor" or "devenv" or "codex"))
