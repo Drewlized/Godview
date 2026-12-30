@@ -71,7 +71,7 @@ public partial class Popup
             if(!Live){CloseOptions();SetMini(true);if(!IsVisible)Show();BeginLive();}
             return;
         }
-        if(action is "--hide" or "--stop")StopWatches();
+        if(action is "--hide" or "--stop"){StopWatches();StopWatchFor();}
         if(action=="--hide"){Dismiss(this,new());return;}
         if(action=="--stop"){StopSaid("stop");return;}
         if(action=="--open"){Reveal(false);return;}
