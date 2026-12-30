@@ -20,7 +20,7 @@
       <Body>$(Whole.Substring($(From),$(Length)))</Body>
       <Extracted>$(IntermediateOutputPath)Capture.g.cs</Extracted>
     </PropertyGroup>
-    <WriteLinesToFile File="$(Extracted)" Overwrite="true" Lines="#nullable enable;using System.Drawing%3Busing System.Drawing.Imaging%3Bnamespace DrewOrbit%3Binternal static partial class Operator{$(Body)}" />
+    <WriteLinesToFile File="$(Extracted)" Overwrite="true" Lines="#nullable enable;using System.Drawing%3Busing System.Drawing.Imaging%3Busing System.Runtime.InteropServices%3Bnamespace DrewOrbit%3Binternal static partial class Operator{$(Body)}" />
     <ItemGroup>
       <Compile Include="$(Extracted)" />
     </ItemGroup>

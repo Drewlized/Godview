@@ -75,7 +75,7 @@ public static partial class Desktop{
             System.ComponentModel.Win32Exception or TimeoutException){return false;}
     }
 
-    static bool OpenAt(IntPtr h,Point p)=>GetAncestor(WindowFromPoint(p),2)==h;
+    static bool OpenAt(IntPtr h,Point p)=>TopAt(p)==h;
     static Rectangle Pixels(System.Windows.Rect r)=>r.IsEmpty?Rectangle.Empty:
         Rectangle.FromLTRB((int)Math.Ceiling(r.Left),(int)Math.Ceiling(r.Top),(int)Math.Floor(r.Right),(int)Math.Floor(r.Bottom));
     // Equal answers in a row, after the first one had time to be corrected.
