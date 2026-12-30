@@ -435,6 +435,73 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             memory.Push(new(1,5,"Window",bounds,9900,"new",96));
             memory.Clear();
             Assert(memory.Near(1,9900,9990)==null,"Stopping clears visual history");
+            Assert(ChangeQuestion("what moved") && ChangeQuestion("what just moved on my screen") &&
+                !ChangeQuestion("click what moved"),"Motion requests remain descriptive");
+            var history=new VisualMemory();
+            var beginning=history.Push(new(1,5,"Window",bounds,1000,"first",96));
+            var midpoint=history.Push(beginning with {At=1500,Image="middle"});
+            var ending=history.Push(beginning with {At=2000,Image="last"});
+            Assert(history.Middle(beginning,ending)==midpoint && history.Middle(beginning,ending with {Dpi=144})==null,
+                "Motion requires matching window and scale throughout");
+            Assert(history.RecentChange(1,2010,pin with {At=1500}).After==midpoint &&
+                history.RecentChange(1,2010,pin with {At=500}).After==null,"Missing speech frame cannot select a later change");
+            using(var texture=new System.Drawing.Bitmap(64,64)){
+                var rng=new Random(31);
+                for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+                    int tone=rng.Next(256);
+                    texture.SetPixel(x,y,System.Drawing.Color.FromArgb(tone,tone,tone));
+                }
+                Desktop.Snapshot MotionSample(int x,int y,long at,bool duplicate=false,bool twins=false){
+                    using var bitmap=new System.Drawing.Bitmap(640,360);
+                    using(var g=System.Drawing.Graphics.FromImage(bitmap)){
+                        g.Clear(System.Drawing.Color.DimGray);
+                        if(twins){
+                            foreach(int shift in new[]{0,40})
+                                g.DrawImage(texture,new System.Drawing.Rectangle(x+shift,y,32,32),0,0,32,32,System.Drawing.GraphicsUnit.Pixel);
+                        }else if(x>=0)g.DrawImageUnscaled(texture,x,y);
+                        if(duplicate)for(int shift=16;shift<=96;shift+=16)g.DrawImageUnscaled(texture,x+shift,y);
+                    }
+                    using var jpeg=new MemoryStream();
+                    bitmap.Save(jpeg,System.Drawing.Imaging.ImageFormat.Jpeg);
+                    return beginning with {Image=Convert.ToBase64String(jpeg.ToArray()),At=at};
+                }
+                var motionA=MotionSample(80,96,1000);
+                var motionB=MotionSample(96,96,1250);
+                var motionC=MotionSample(112,96,1500);
+                var evidence=await SideBySide(motionA,motionB,motionC,default);
+                Assert(evidence.Clues.Contains("shifted right") && evidence.Image.Length>0,"JPEG comparison carries verified motion into local prompt");
+                var retreat=await SideBySide(motionC with {At=1000},motionB,motionA with {At=1500},default);
+                Assert(retreat.Clues.Contains("shifted left"),"Reverse motion follows measured direction");
+                var lost=await SideBySide(motionA,motionB,MotionSample(-1,96,1500),default);
+                var jump=await SideBySide(motionA,motionB,MotionSample(96,128,1500),default);
+                Assert(!lost.Clues.Contains("shifted ") && !jump.Clues.Contains("shifted "),"Occlusion and direction changes reject extrapolation");
+                var repeated=await SideBySide(MotionSample(80,96,1000,true),MotionSample(96,96,1250,true),MotionSample(112,96,1500,true),default);
+                Assert(!repeated.Clues.Contains("shifted "),"Repeating detail cannot establish motion");
+                var twins=await SideBySide(MotionSample(80,96,1000,twins:true),MotionSample(96,96,1250,twins:true),MotionSample(112,96,1500,twins:true),default);
+                Assert(!twins.Clues.Contains("shifted "),"Identical nearby objects have ambiguous correspondence");
+                using var streamA=new MemoryStream(Convert.FromBase64String(motionA.Image));
+                using var streamB=new MemoryStream(Convert.FromBase64String(motionB.Image));
+                using var streamC=new MemoryStream(Convert.FromBase64String(motionC.Image));
+                using var aFrame=new System.Drawing.Bitmap(streamA);
+                using var bFrame=new System.Drawing.Bitmap(streamB);
+                using var cFrame=new System.Drawing.Bitmap(streamC);
+                var roi=ChangeArea(aFrame,cFrame,default);
+                Assert(WindowMotion.Estimate(aFrame,bFrame,cFrame,roi,250,1001,default)=="","Long observation gaps reject motion");
+                var durations=new double[50];
+                int correct=0;
+                for(int sample=0;sample<durations.Length;sample++){
+                    long at=Stopwatch.GetTimestamp();
+                    if(WindowMotion.Estimate(aFrame,bFrame,cFrame,roi,250,250,default)=="right")correct++;
+                    durations[sample]=Stopwatch.GetElapsedTime(at).TotalMilliseconds;
+                }
+                Array.Sort(durations);
+                Assert(correct==durations.Length,"Repeatable local motion estimate");
+                Log($"Motion 640x360 n=50 p50={durations[24]:F3} p95={durations[47]:F3} p99={durations[49]:F3} ms");
+                using var interrupted=new CancellationTokenSource();
+                interrupted.Cancel();
+                try{await SideBySide(motionA,motionB,motionC,interrupted.Token);Assert(false,"Comparison ignored cancellation");}
+                catch(OperationCanceledException){Assert(true,"Cancelled comparison does not publish a track");}
+            }
             using(var viewTest=new CancellationTokenSource()){
                 var savedPrevious=previous;
                 live=viewTest;

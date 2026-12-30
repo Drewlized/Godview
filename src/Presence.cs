@@ -186,11 +186,13 @@ internal sealed class VisualMemory
         var after=Near(window,now,now);
         if(after==null)return default;
         // Use the timestamp only. An unrelated cursor cannot select another window.
-        if(speech!=null && speech.SameView(after) && now-speech.At is >=0 and <=4000){
+        if(speech!=null && speech.SameView(after)){
+            if(now-speech.At is <0 or >4000)return default;
             var observed=PointFrame(speech,now,false,false);
-            if(observed!=null && observed.SameWindow(after))after=observed;
+            if(observed==null || !observed.SameWindow(after))return default;
+            after=observed;
         }
-        Desktop.Snapshot? before=beforeChange?.At<after.At?beforeChange:null;
+        Desktop.Snapshot? before=beforeChange?.At<after.At && beforeChange.Image!=after.Image?beforeChange:null;
         // On an animated view, prefer separated observations over two adjacent frames.
         foreach(var item in frames){
             if(item.At>=after.At || item.Image==after.Image)continue;
@@ -199,6 +201,16 @@ internal sealed class VisualMemory
         if(before==null || before.Window!=window || before.At>=after.At || before.Image==after.Image)
             return (null,after);
         return (before,after);
+    }
+    internal Desktop.Snapshot? Middle(Desktop.Snapshot first,Desktop.Snapshot last){
+        Desktop.Snapshot? best=null;
+        long distance=long.MaxValue;
+        foreach(var frame in frames){
+            if(frame.At<=first.At || frame.At>=last.At || !frame.SameWindow(first) || !frame.SameWindow(last))continue;
+            long delta=Math.Abs((frame.At-first.At)-(last.At-frame.At));
+            if(delta<distance){best=frame;distance=delta;}
+        }
+        return best;
     }
     internal Desktop.Snapshot? Near(IntPtr h,long at,long now){
         Prune(now);
