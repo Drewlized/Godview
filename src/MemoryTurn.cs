@@ -41,6 +41,7 @@ public partial class Popup{
         }
     }
     void ReadyMemory(){
+        Brain.Memories=(request,planning)=>PersonalMemory.Context(Known(),request,planning);
         Intent.OpenSite=OpenInChosenBrowser;
         Closed+=(_,_)=>DropWindowsQuestion();
     }
