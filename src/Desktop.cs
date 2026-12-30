@@ -1389,6 +1389,7 @@ public static partial class Desktop
             if(!Automation.Compare(focus,AutomationElement.FocusedElement) || !InWindow(hwnd,focus)) throw Error("The input field changed.");
             token.ThrowIfCancellationRequested();
             RequireFocus(hwnd);
+            var typed=TypingRecord(hwnd,focus);
             if(view.DraftLabel is {} label){
                 if(!ReferenceEquals(view,RequireView(hwnd)) || focus.Current.Name!=label || !focus.TryGetCurrentPattern(ValuePattern.Pattern,out var pattern) ||
                    ((ValuePattern)pattern).Current.Value!="")throw Error("Draft field changed before writing.");
@@ -1401,6 +1402,7 @@ public static partial class Desktop
                     return ((ValuePattern)pattern).Current.Value;
                 },value,token);
             }else {BeforeInput();Send(keys);}
+            typed(value);
             return;
         }
         var (vk,modifier)=value.ToLowerInvariant() switch
