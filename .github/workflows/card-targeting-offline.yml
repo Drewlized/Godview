@@ -50,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        display: [standard, scaled]
+        display: [standard, scaled, layout]
     env:
       CARD_DISPLAY_GROUP: ${{ matrix.display }}
     runs-on: windows-2025

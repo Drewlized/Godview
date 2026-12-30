@@ -670,6 +670,19 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 .GetAwaiter().GetResult().Length==0,"Conflicting accessible label stops before image decode");
             bool StableVideoLayout(Desktop.WebLink captionLink,Desktop.WebLink previewLink) =>
                 Desktop.SameCardLayout([captionLink],[previewLink,captionLink],["lake view"],[cardA.Box],[textA.Box]);
+            var repeatPreview=cardA with{Box=new(-500,350,260,130)};
+            var repeatBoxes=Desktop.CardBoxes([cardA],[repeatPreview,cardA],[],true,out var repeatCrops);
+            Assert(repeatBoxes.Length==1 && repeatBoxes[0]==cardA.Box && repeatCrops.Length==1 &&
+                repeatCrops[0].Index==0 && repeatCrops[0].Bounds==repeatPreview.Box,
+                "A repeated URL preserves both physical crops and the clicked representative");
+            Assert(Desktop.SameCardLayout([cardA],[cardA,repeatPreview],["preview"],repeatBoxes,[cardA.Box],[],repeatCrops) &&
+                !Desktop.SameCardLayout([cardA],[cardA,repeatPreview with{Box=new(-499,350,260,130)}],["preview"],repeatBoxes,[cardA.Box],[],repeatCrops) &&
+                !Desktop.SameCardLayout([cardA],[cardA],["preview"],repeatBoxes,[cardA.Box],[],repeatCrops),
+                "Moving or removing the repeated placement blocks activation");
+            Assert(Desktop.CardBoxes([cardA],[cardA,repeatPreview],[],false,out _).Length==0 &&
+                Desktop.CardBoxes([cardA],[cardA,repeatPreview with{Title="Preview+"}],[],true,out _).Length==0 &&
+                Desktop.CardBoxes([cardA],[cardA,repeatPreview with{Box=new(-490,155,260,130)}],[],true,out _).Length==0,
+                "No visual guess, different title or overlapping repeated region can share duration evidence");
             var smallerPreview=cardA with{Box=new(-220,150,160,80)};
             bool PreviewLayout(params Desktop.WebLink[] links) =>
                 Desktop.SameCardLayout([textA],links,["lake view"],[cardA.Box],[textA.Box]);
