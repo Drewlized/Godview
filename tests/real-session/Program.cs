@@ -140,10 +140,10 @@ static class Program{
         // A finger that stays on Enter must not press Enter in the other program.
         garden.Heard="";garden.Enters=0;Ask("click Map view",400);Check(Pressed("Map view"),"with Enter held for 0.4 seconds it still presses once: "+garden.Heard);Check(garden.Enters==0,$"the held Enter does not arrive in the other program ({garden.Enters})");
         // Somebody who goes on typing after Enter: no letter may arrive in the other program. Whether the click happens is not the point.
-        for(int i=0;i<3;i++){
+        for(int i=0;i<6;i++){
             garden.Invoke(()=>garden.Clear());Ask("click List view");
-            foreach(char letter in "and then the blue one please".ToUpperInvariant()){Press(letter);Thread.Sleep(i==0?60:i==1?110:170);}
-            Thread.Sleep(1500);Check(garden.Typed=="",$"letters typed right after Enter stay out of the other program ({(i==0?60:i==1?110:170)} ms apart): “{garden.Typed}”, pressed “{garden.Heard}”");
+            foreach(char letter in "and then the blue one please".ToUpperInvariant()){Press(letter);Thread.Sleep(60+30*i);}
+            Thread.Sleep(1500);Check(garden.Typed=="" && garden.Heard=="",$"letters typed right after Enter stay out of the other program ({(60+30*i)} ms apart): “{garden.Typed}”, pressed “{garden.Heard}”");
         }
         Quit();Start();
         // The person goes to another window while the arrow is on its way: no press.
@@ -215,6 +215,7 @@ static class Program{
         Check(later.Pressed && later.Ms>took["normal"]*1.4,$"the choice is kept after GODVIEW starts again: {later.Ms:0} ms");
     }
     static void Look(){
+        Quit();Start(); // Without an answer from before.
         var before=Shown().Select(w=>w.H).ToHashSet();
         Rectangle Reply(){var r=Shown().Where(w=>!before.Contains(w.H) && w.Area.Width>90).Select(w=>w.Area).ToArray();return r.Length==0?Rectangle.Empty:r.MaxBy(x=>x.Width*x.Height);}
         // The floating answer shows beside the small bar.
