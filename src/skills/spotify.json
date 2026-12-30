@@ -1,0 +1,514 @@
+{
+  "format": 1,
+  "apps": [
+    "spotify"
+  ],
+  "version": "Spotify for Windows, 2026",
+  "language": "en-US",
+  "sources": {
+    "keys": {
+      "url": "https://support.spotify.com/us/article/Keyboard-shortcuts/",
+      "read": "2026-12-30"
+    },
+    "playlists": {
+      "url": "https://support.spotify.com/us/article/create-playlists/",
+      "read": "2026-10-26"
+    },
+    "private": {
+      "url": "https://support.spotify.com/us/article/private-listening/",
+      "read": "2026-10-25"
+    },
+    "queue": {
+      "url": "https://support.spotify.com/us/article/play-queue/",
+      "read": "2026-10-26"
+    },
+    "quality": {
+      "url": "https://support.spotify.com/us/article/audio-quality/",
+      "read": "2026-10-27"
+    }
+  },
+  "skills": [
+    {
+      "id": "spotify.find-music",
+      "do": "Search for music",
+      "say": [
+        "(search for|look for|look up|find) {what}",
+        "(find|search for|look up) (the song|the artist|the album|the playlist|songs by|music by) {what}"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+K", "then": {"see": ["What do you want to play?", "Search"]}},
+        {"do": "fill", "name": ["What do you want to play?", "Search"], "role": "ComboBox", "text": "{what}"}
+      ],
+      "how": "Press Ctrl+K and type the name.",
+      "source": "keys",
+      "checked": "part"
+    },
+    {
+      "id": "spotify.open-search",
+      "do": "Open the search page",
+      "say": [
+        "+open((search|search page|browse page|genres))",
+        "(browse|look through) (genres|all genres|categories)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+L", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+L.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "spotify.shuffle",
+      "do": "Turn shuffle on or off",
+      "say": [
+        "+on((shuffle|shuffling|shuffle mode))",
+        "+off((shuffle|shuffling|shuffle mode))",
+        "!shuffle [this|the|my] [playlist|songs|music|album|queue]",
+        "(stop|toggle) (shuffling|shuffle)",
+        "(mix|shake|jumble) up (the|my|these) (order|songs|playlist)",
+        "(play|put) (it|this|them|these|the songs|my playlist) (in random order|in a random order|randomly|on shuffle)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+S", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+S.",
+      "source": "keys",
+      "checked": "page",
+      "wrong": "It works both ways, so look at the green button.",
+      "undo": "Ctrl+S"
+    },
+    {
+      "id": "spotify.repeat",
+      "do": "Change repeat",
+      "say": [
+        "+on((repeat|loop|looping|repeat mode))",
+        "+off((repeat|loop|looping|repeat mode))",
+        "(repeat|loop) (this|the|my) [song|playlist|album|track]",
+        "(stop|toggle) (repeating|repeat|looping)",
+        "(play|put) (this|this song|the song|it) (on repeat|on loop|over and over)",
+        "keep playing (this|this song|the same song|this same song|this one) [forever|again and again|over and over]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+R", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+R. It goes from repeat all to repeat one to off.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Ctrl+R"
+    },
+    {
+      "id": "spotify.like",
+      "do": "Save this song to Liked Songs",
+      "say": [
+        "(like|save|heart|favorite) (this|the) [song|track|music]",
+        "(add|save) (this|this song|the song|it) to [my] (liked songs|favorites|liked|library)",
+        "(unlike|remove) (this|this song) [from liked songs|from my liked songs]",
+        "(save|like|keep) this (tune|track|one)",
+        "i (love|like) this (one|song) [keep it|save it|add it|so much]",
+        "(keep|remember) this song"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+B", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Shift+B. It works both ways.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Alt+Shift+B"
+    },
+    {
+      "id": "spotify.song-menu",
+      "do": "Open the menu of the selected song",
+      "say": [
+        "+open((context menu|song menu|right click menu|more options|options for this song))",
+        "what (else|more) can i do with this song"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+J", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+J.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a selected song"
+    },
+    {
+      "id": "spotify.open-home",
+      "do": "Open the home page",
+      "say": [
+        "+open((home|home page|homepage))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+H", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Shift+H.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "spotify.open-liked",
+      "do": "Open Liked Songs",
+      "say": [
+        "+open((liked songs|liked|favorites|favorite songs|songs i liked|saved songs))",
+        "(open|show me|take me to|play me|go to) [all] [the|my] (songs|music|tracks) (i|that i) (hearted|liked|loved|saved)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+S", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Shift+S.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "spotify.open-library",
+      "do": "Open Your Library",
+      "say": [
+        "+open((library|your library|whole library|saved music))",
+        "where (is|are) all my (saved|stuff|music) [stuff|music|things]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+0", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Shift+0.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "spotify.open-playlists",
+      "do": "Open your playlists",
+      "say": [
+        "+open((playlists|list of playlists|all my playlists))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+1", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Shift+1.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "spotify.open-podcasts",
+      "do": "Open your podcasts",
+      "say": [
+        "+open((podcasts|shows|podcast library))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+2", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Shift+2.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "spotify.open-artists",
+      "do": "Open your artists",
+      "say": [
+        "+open((artists|artists i follow|followed artists))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+3", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Shift+3.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "spotify.open-albums",
+      "do": "Open your albums",
+      "say": [
+        "+open((albums|saved albums|album library))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+4", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Shift+4.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "spotify.open-audiobooks",
+      "do": "Open your audiobooks",
+      "say": [
+        "+open((audiobooks|audio books))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+5", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Shift+5.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "spotify.open-queue",
+      "do": "Open the play queue",
+      "say": [
+        "+open((queue|play queue|what is next|up next|upcoming songs|next songs))",
+        "(what's|what is|what comes|which song is) (up next|next)",
+        "what's (coming|playing|on) (after this|next|after this one|after this song)",
+        "what plays (after this|next)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+Q", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Shift+Q.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "spotify.open-made-for-you",
+      "do": "Open Made For You",
+      "say": [
+        "+open((made for you|daily mixes|daily mix|mixes|recommendations))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+M", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Shift+M.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "spotify.open-new-releases",
+      "do": "Open new releases",
+      "say": [
+        "+open((new releases|new music|release radar))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+N", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Shift+N.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "spotify.open-charts",
+      "do": "Open the charts",
+      "say": [
+        "+open((charts|top songs|top 50|popular songs|top charts))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+C", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Shift+C.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "spotify.open-now-playing",
+      "do": "Open the song that plays now",
+      "say": [
+        "+open((now playing|current song|song that is playing|song playing))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+J", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Shift+J.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "spotify.settings",
+      "do": "Open Spotify’s settings",
+      "say": [
+        "+open((settings|preferences|options|spotify settings))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Comma", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Comma.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "spotify.help",
+      "do": "Open Spotify’s help",
+      "say": [
+        "+open((help|help page|spotify help|help center))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Slash", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+/.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "spotify.mute",
+      "do": "Mute or unmute Spotify",
+      "say": [
+        "(mute|unmute|silence) [the] (spotify|music|song|player|it)"
+      ],
+      "steps": [
+        {"do": "key", "key": "M", "then": {"unsure": true}}
+      ],
+      "how": "Press M. It works both ways.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "M"
+    },
+    {
+      "id": "spotify.now-playing-panel",
+      "do": "Show or hide the panel at the right",
+      "say": [
+        "(show|hide|toggle|close) [the] (now playing view|now playing sidebar|right sidebar|right panel|song panel)",
+        "(shut|close|hide|get rid of|remove|shut up) [the|that|this] (right side|right hand) (thing|panel|bar|column)",
+        "(shut|close|hide|get rid of|remove) (that|the) (thing|panel|bar|column|sidebar) on the right [side]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+R", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Shift+R. It works both ways.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "spotify.library-panel",
+      "do": "Make your library at the left wide or small",
+      "say": [
+        "(hide|toggle|collapse|expand|shrink) [the|my|your] (library|library sidebar|left sidebar|left panel|sidebar)",
+        "show [the|my|your] (library sidebar|left sidebar|left panel|sidebar)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+L", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Shift+L. It works both ways.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "spotify.new-playlist",
+      "do": "Make a playlist",
+      "say": [
+        "(make|create|start|add|new) [me] [a|an] [new|empty] playlist"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+N", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+N, or choose Create in Your Library, then Playlist.",
+      "source": "playlists",
+      "checked": "page",
+      "undo": "Right-click the playlist and choose Delete."
+    },
+    {
+      "id": "spotify.filter",
+      "do": "Find a song in this playlist",
+      "say": [
+        "(search|find a song|look|filter|find something) (in|inside|within) (this|the|my) (playlist|list|album)",
+        "filter (this|the|my) (playlist|list|songs)",
+        "(find|look for) (that|a|the|this) song (in here|here|in this list|in this playlist)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+F", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+F and type the name.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "spotify.select-all",
+      "do": "Select all songs in this list",
+      "say": [
+        "(select|mark|highlight) (all|everything|all songs|all the songs|every song) [here|in this list|in this playlist]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+A in the list.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open playlist"
+    },
+    {
+      "id": "spotify.private",
+      "do": "Start or end a private session",
+      "say": [
+        "(start|begin|turn on|turn off|end|stop|use|go into) [a|the] (private session|private listening|private mode|incognito mode)",
+        "(listen|play music) (privately|in private)",
+        "hide what (i'm|i am) listening to",
+        "go (incognito|private)",
+        "don't let [my|the] (friends|people|followers|others|anyone|anybody) see what (i play|i'm playing|i listen to|i'm listening to)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["User Widget", "Profile"], "role": "Button", "then": {"see": ["Private session"]}},
+        {"do": "press", "name": ["Private session"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose your picture at the top, then Private session. It ends by itself after 6 hours or a restart.",
+      "source": "private",
+      "checked": "part",
+      "undo": "Do the same again."
+    },
+    {
+      "id": "spotify.clear-queue",
+      "do": "Clear the queue",
+      "say": [
+        "(clear|empty|delete|remove|wipe) [the|my] [play|whole] queue"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+Q", "then": {"see": ["Clear queue"]}},
+        {"do": "press", "name": ["Clear queue"], "role": "Button", "then": {"see": ["Yes"]}},
+        {"do": "yours", "text": "Choose Yes to clear it."}
+      ],
+      "how": "Open the queue, choose Clear queue, then Yes.",
+      "source": "queue",
+      "checked": "page",
+      "asks": "It can’t be undone, so you choose Yes yourself."
+    },
+    {
+      "id": "spotify.quality",
+      "do": "Change the sound quality",
+      "say": [
+        "+change((audio quality|sound quality|music quality|streaming quality|quality))",
+        "make [the] (music|sound|audio) (sound better|better quality|higher quality)",
+        "+open((audio quality settings|quality settings))",
+        "[get] better (sound|audio|music) quality",
+        "(it|the music|this|this song) sounds [kinda|kind of|a bit|really|so] low quality",
+        "the sound is (bad|terrible|awful|muddy)",
+        "(it|the music|this) sounds (bad|terrible|awful|muddy|muffled)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Comma", "then": {"see": ["Audio quality", "Audio Quality", "Streaming quality"]}},
+        {"do": "yours", "text": "Choose the quality under Audio Quality."}
+      ],
+      "how": "Open the settings with Ctrl+Comma and choose the quality under Audio Quality.",
+      "source": "quality",
+      "checked": "page"
+    },
+    {
+      "id": "spotify.equalizer",
+      "do": "Change bass and treble",
+      "say": [
+        "+open((equalizer|equaliser|eq|equalizer settings))",
+        "+change((equalizer|equaliser|eq|bass|treble|bass and treble))",
+        "(give me|add) (more|less|some) (bass|treble)",
+        "(more|less) (bass|treble)",
+        "(turn|crank) (up|down) the (bass|treble)",
+        "(turn|crank) the (bass|treble) (up|down)",
+        "(make|get) [it|the music|the sound] (more|less) bassy"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Comma", "then": {"see": ["Audio quality", "Audio Quality", "Streaming quality"]}},
+        {"do": "yours", "text": "Look for Equalizer in the settings and set it as you like."}
+      ],
+      "how": "Open the settings with Ctrl+Comma and look for Equalizer.",
+      "source": "keys",
+      "checked": "part"
+    },
+    {
+      "id": "spotify.crossfade",
+      "do": "Blend songs into each other",
+      "say": [
+        "+on((crossfade|cross fade|crossfading))",
+        "+off((crossfade|cross fade|crossfading))",
+        "+change((crossfade|cross fade|time between songs))",
+        "(blend|fade) (songs|the songs|tracks) [into each other|together]",
+        "no (gaps|gap|silence|pause|breaks) between [the] (songs|tracks) [blend them]",
+        "(remove|get rid of) the (gap|gaps|silence|pause) between [the] (songs|tracks)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Comma", "then": {"see": ["Audio quality", "Audio Quality", "Streaming quality"]}},
+        {"do": "yours", "text": "Look for Crossfade in the settings and choose how long it lasts."}
+      ],
+      "how": "Open the settings with Ctrl+Comma and look for Crossfade.",
+      "source": "keys",
+      "checked": "part"
+    }
+  ]
+}
