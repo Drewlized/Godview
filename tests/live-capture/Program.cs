@@ -152,3 +152,16 @@ Check(ScreenLookup.Parse("do not find invoice on display 2")==null,"negation unt
 Check(ScreenLookup.Parse("show me numbers on monitor 2")==null,"numbered controls untouched");
 Check(ScreenLookup.Parse("show me what is on display 2")==null,"display description untouched");
 Check(ScreenLookup.Parse("highlight the text Export on the second display")==new ScreenLookup("Export","second display"),"explicit highlight");
+
+string[] ScopeOf(string command){
+    var scope=ScreenLookup.Parse(command)?.Scope??throw new Exception(command);
+    return ScreenLookup.Targets(scope);
+}
+Check(ScopeOf("find invoice on monitors 1 and 3").SequenceEqual(new[]{"display 1","display 3"}),"nonadjacent subset");
+Check(ScopeOf("look for code 82 across my displays 1, 2, and 4").Length==3,"serial comma");
+Check(ScopeOf("find text on monitor two and screen #4").SequenceEqual(new[]{"display two","display 4"}),"repeated display noun");
+Check(ScopeOf("locate report in screens 2,3").Length==2,"compact list");
+Check(ScopeOf("find notes on screen 2 or 3").Length==0,"alternative requires clarification");
+Check(ScopeOf("find notes on screen 1 and 99").Last()=="display 99","missing peer not silently dropped");
+Check(ScopeOf("find notes on the primary screen").Single()=="primary screen","direction remains scoped");
+Check(ScreenLookup.Parse("search this page for monitors 1 and 2")==null,"explicit page literal");

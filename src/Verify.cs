@@ -414,6 +414,16 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             bool unavailableScreen=false;
             try{Desktop.SearchLayout(screens,"monitor 9");}catch(InvalidOperationException){unavailableScreen=true;}
             Assert(unavailableScreen,"Missing display must not expand the search");
+            Assert(Desktop.PageQuery("find invoice on monitors 1 and 3")==null &&
+                Desktop.SearchLayout(screens,"monitors 1, one and 3").SequenceEqual(new[]{screens[0],screens[2]}),
+                "Named monitor lists stay local and duplicate aliases are scanned once");
+            foreach(string badScope in new[]{"displays 1 and 9","screen 1 or 2"}){
+                int draws=0;
+                try{
+                    await Desktop.LocateScreen("invoice",default,screens,(_,_)=>Interlocked.Increment(ref draws),scope:badScope);
+                    throw new Exception("Accepted an unavailable or ambiguous monitor list");
+                }catch(InvalidOperationException){Assert(draws==0,"Invalid monitor list stopped before capture");}
+            }
             var edgeMatch=await Desktop.LocateScreen("pluto",default,screens,(dc,r)=>{
                 dc.Clear(System.Drawing.Color.Black);using var f=new System.Drawing.Font("Arial",60,System.Drawing.GraphicsUnit.Pixel);
                 if(r.Left>0)dc.DrawString("PLUTO",f,System.Drawing.Brushes.White,r.Width-254,r.Height-96);
