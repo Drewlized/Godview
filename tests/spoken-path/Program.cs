@@ -56,6 +56,7 @@ partial class Popup{
 
     static Streaming engine=null!;static TurnSense sense=null!;
     internal readonly List<(long At,bool Final,string Words)> Seen=new();
+    internal readonly List<(long At,string Words)> Screen=new();internal static bool Exactly;
     internal static int Lead=24000;internal static float Noise=.0006f;internal static float MicGain=1;
     // Plays one take through the microphone path. Returns when 3 s of quiet have passed.
     internal static Popup Hear(float[] pcm,float level,int seed){
@@ -63,6 +64,7 @@ partial class Popup{
         var clean=new MicrophoneFilter(voice.OutputReference);var random=new Random(seed);
 #if FIXED
         var auto=new AutoLevel(Known);engine.Level=auto;
+        if(Exactly){ExactWords.Wanted=null;ExactWords.Clock=()=>Clock.Now;engine.Exact.Shown=w=>p.Screen.Add((Clock.Now,w));}else engine.Exact.Shown=null;
         engine.Lost=(why,words)=>desk.Post(_=>{if(p.session==null && p.heard=="")p.NotHeard(why,words);},null);
 #endif
         using var feed=new Streaming.Feed(engine,(words,final,samples)=>{p.Seen.Add((Clock.Now,final,words));var stamp=p.StampDelivery();desk.Post(_=>p.DeliverWords(stamp,words,final,samples,token),null);},
@@ -78,6 +80,9 @@ partial class Popup{
 #endif
             clean.Process(block,voice.OutputReference.Position);
             feed.Push(block);
+#if FIXED
+            if(Exactly && engine.Exact.Reading is {IsCompleted:false} reading)reading.Wait();
+#endif
             desk.Settle(()=>p.decoding>0 || p.decodeLock.CurrentCount==0 || p.speakerPending>0);
         }
         if(feed.Suppressed>0)p.Steps.Add("no speech detected x"+feed.Suppressed);
@@ -145,13 +150,16 @@ partial class Popup{
     // Every recording in words.tsv: the quick live words just before the end, and the words that were acted on.
     static void Dictate(string folder,string outFile){
         using var live=new StreamWriter(outFile+".live.tsv");using var acted=new StreamWriter(outFile+".final.tsv");using var steps=new StreamWriter(outFile+".steps.tsv");
-        Lead=9600;Noise=.0004f;int at=0;
-        foreach(var row in File.ReadAllLines(Path.Combine(folder,"words.tsv")).Skip(1)){
+        Lead=9600;Noise=.0004f;int at=0;Exactly=true;
+        int part=int.Parse(Environment.GetEnvironmentVariable("PART")??"0"),parts=int.Parse(Environment.GetEnvironmentVariable("PARTS")??"1");
+        using var screen=new StreamWriter(outFile+".screen.tsv");
+        foreach(var row in File.ReadAllLines(Path.Combine(folder,"words.tsv")).Skip(1).Where((_,i)=>i%parts==part)){
             var f=row.Split('\t');var raw=File.ReadAllBytes(Path.Combine(folder,"clips",f[0]));var pcm=new float[(raw.Length-44)/2];
             for(int i=0;i<pcm.Length;i++)pcm[i]=BitConverter.ToInt16(raw,44+i*2)/32768f;
             var p=Hear(pcm,.5f,at++);
-            var parts=new List<string>();string now="";foreach(var x in p.Seen){if(x.Final){parts.Add(x.Words);now="";}else now=x.Words;}if(now!="")parts.Add(now);
-            live.WriteLine(f[0]+"\t"+string.Join(" ",parts));acted.WriteLine(f[0]+"\t"+string.Join(" ",p.Ran));steps.WriteLine(f[0]+"\t"+string.Join("; ",p.Steps)+"\t"+string.Join(" / ",p.Said));
+            var pieces=new List<string>();string now="";foreach(var x in p.Seen){if(x.Final){pieces.Add(x.Words);now="";}else now=x.Words;}if(now!="")pieces.Add(now);
+            live.WriteLine(f[0]+"\t"+string.Join(" ",pieces));acted.WriteLine(f[0]+"\t"+string.Join(" ",p.Ran));steps.WriteLine(f[0]+"\t"+string.Join("; ",p.Steps)+"\t"+string.Join(" / ",p.Said));
+            foreach(var x in p.Screen)screen.WriteLine(f[0]+"\texact\t"+x.At+"\t"+x.Words);foreach(var x in p.Seen)screen.WriteLine(f[0]+"\tquick\t"+x.At+"\t"+x.Words);screen.Flush();
             live.Flush();acted.Flush();steps.Flush();
         }
     }
