@@ -1,15 +1,12 @@
 name: Openings and menu styles
 on:
-  workflow_dispatch:
-  pull_request:
-    paths:
-      - 'src/Opening*'
-      - 'src/Menu*'
-      - 'tests/openings/**'
-      - 'tests/opening-pictures/**'
-      - '.github/workflows/opening-pictures.yml'
+  push:
+    branches: [windows-tests/openings]
 permissions:
   contents: read
+concurrency:
+  group: windows-tests-openings
+  cancel-in-progress: true
 jobs:
   windows:
     runs-on: windows-2025
@@ -33,3 +30,9 @@ jobs:
         with:
           name: openings
           path: artifacts/openings
+      - name: The pictures as small text in the log, because our network can't fetch artifacts
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          pip install -q pillow
+          python tests/openings/print_pictures.py artifacts/openings
