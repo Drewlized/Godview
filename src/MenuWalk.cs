@@ -167,7 +167,7 @@ public static partial class Desktop
             if(AutomationElement.FocusedElement is {} focus && focus.Current.ControlType==ControlType.Edit)return "The cursor is in a text box in VLC, so I pressed nothing.";
             guard();ct.ThrowIfCancellationRequested();RequireFocus(way.Handle);
             Send(Key('L'),Key('L',2));
-            return "I pressed L in VLC. It steps through repeat all, repeat one and off, so say it again until the one you want is on.";
+            return "I pressed L in VLC. It steps from repeat all to repeat one to off.";
         }
         if(act==ProgramAct.FullScreen && FillsAny(way.Process))return "VLC is already full screen.";
         if(act==ProgramAct.Playlist && PlaylistShown(way.Handle))return "The playlist is already open.";

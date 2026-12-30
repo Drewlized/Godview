@@ -34,7 +34,6 @@ internal static class RealTrial
         try{
             AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("ONLY-FIXTURE"));
             SystemParametersInfo(0x2001,0,0,0); // Lets this test bring windows forward.
-            QuickReading.Start().Wait();
             Popup.StartReal();
         }catch(Exception e){Log("FAIL harness "+e);}
         Log("END real programs");
