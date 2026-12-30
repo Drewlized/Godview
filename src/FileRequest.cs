@@ -11,7 +11,7 @@ namespace DrewOrbit;
 internal sealed record FileRequest(bool Open,string Kind,string[] Terms,string Act,DateTime? From,DateTime? To,string When,bool Newest,string Place,bool NameOnly)
 {
     // Only documents and media are ever listed or opened. A program or script is never a result.
-    static readonly (string Kind,string Words,string Files)[] Kinds=[
+    internal static readonly (string Kind,string Words,string Files)[] Kinds=[
         ("PDF","pdf(?: file| document)?s?|pdfs",".pdf"),
         ("spreadsheet",@"excel(?: file| sheet| spreadsheet| document)?s?|spread ?sheets?|workbooks?|csv(?: file)?s?",".xlsx .xls .xlsm .ods .csv"),
         ("presentation",@"power ?point(?: file| presentation)?s?|presentations?|slide ?(?:decks?|shows?)|slides",".pptx .ppt .ppsx .odp"),
@@ -112,7 +112,7 @@ internal sealed record FileRequest(bool Open,string Kind,string[] Terms,string A
         "edited" or "changed" or "updated" or "wrote" or "typed" or "modified" or "finished" or "worked on" or "was working on" or "been working on"=>"edited",
         _=>"made"};
 
-    static (DateTime? From,DateTime? To,string Said) Time(ref string r,DateTime now)
+    internal static (DateTime? From,DateTime? To,string Said) Time(ref string r,DateTime now)
     {
         DateTime today=now.Date,monday=today.AddDays(-(((int)today.DayOfWeek+6)%7)),month=new(today.Year,today.Month,1);
         const string count=@"(?<n>\d{1,3}|an?|one|two|three|four|five|six|seven|eight|nine|ten|a couple(?: of)?|a few|several)";
