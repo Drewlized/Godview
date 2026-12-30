@@ -59,10 +59,12 @@ Check(Find("Discord", Local + @"\Discord\deeper\Update.exe", "--processStart Dis
 
 foreach (string folder in new[] { @"\Temp.\Spotify", @"\Temp \Spotify", @"\Packages.\a", @"\DOWNLO~1\Spotify", @"\Google\Chrome\User Data\Default" })
     Check(Find("Spotify", Local + folder + @"\Spotify.exe", "", Local + folder, Local + @"\Google\Chrome") == null, "another spelling or a data folder: " + folder);
-foreach (var (title, file) in new[] { ("pwsh 7", "pwsh"), ("Deno", "deno"), ("Bun", "bun"), ("Hyper", "Hyper"), ("wt", "wt"), ("Alacritty", "alacritty"), ("WezTerm", "wezterm-gui"), ("kitty", "kitty"), ("Warp", "warp"), ("Git", "git") })
+foreach (var (title, file) in new[] { ("pwsh 7", "pwsh"), ("Deno", "deno"), ("Bun", "bun"), ("Hyper", "Hyper"), ("wt", "wt"), ("Alacritty", "alacritty"), ("WezTerm", "wezterm-gui"), ("kitty", "kitty"), ("Warp", "warp"), ("Git", "git"), ("Termius", "Termius"), ("WindTerm", "WindTerm"), ("MobaXterm", "MobaXterm"), ("Wave", "Wave"), ("Ghostty", "ghostty") })
     Check(Find(title, Local + @"\Programs\Own\" + file + ".exe", "", Local + @"\Programs\Own") == null, "a program that takes commands: " + file);
 Check(Find("Tool", Local + @"\Tool\a\b\c\Tool.exe", "", Local + @"\Tool") == null, "too deep in the app's folder");
 Check(Find("1Password", Local + @"\1Password\app\8\1Password.exe", "", Local + @"\1Password") != null, "1Password, two folders deep");
+Check(Find("Descript", Local + @"\Programs\Descript\Descript.exe", "", Local + @"\Programs\Descript") != null, "Descript only sounds like a script");
+Check(Find("My Script", Local + @"\Programs\Own\My Script.exe", "", Local + @"\Programs\Own") == null, "a script stays out");
 Check(Find("GitHub Desktop", Local + @"\GitHubDesktop\GitHubDesktop.exe", "", Local + @"\GitHubDesktop") != null, "GitHub Desktop is no command program");
 
 // ---- After an update ----
