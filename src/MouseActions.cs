@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -64,8 +65,40 @@ public static partial class Desktop
                 var found=view.Items.Where(i=>fits(i) && same(i)).ToArray();
                 if(found.Length>0)return Single(found);
             }
+            // "a.txt" is called "a" in File Explorer. The file itself must have exactly the name that was said.
+            if(MouseWords.Extension(spelling) is {Length:>0} hidden && ProcessName(view.Pid)=="explorer"){
+                string bare=Words(spelling.Trim()[..^(hidden.Length+1)]);
+                var found=view.Items.Where(i=>fits(i) && Words(Named(i))==bare && ExplorerEntry(view,i) is {} real && Words(Path.GetFileName(real))==wanted).ToArray();
+                if(found.Length>0)return Single(found);
+            }
         }
         return [];
+    }
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<View,string> explorerFolders=new();
+    /// <summary>The full path of an item in the folder that File Explorer shows. Null in a search, for This PC, and when more than one file fits.</summary>
+    static string? ExplorerEntry(View view,Item item){
+        if(item.Kind is not ("ListItem" or "DataItem"))return null;
+        try{
+            string folder=explorerFolders.GetValue(view,v=>ExplorerFolder(v.Window)??"");
+            string name=Named(item).Trim();
+            if(folder=="" || name=="" || name.IndexOfAny(Path.GetInvalidFileNameChars())>=0)return null;
+            // Hidden files are included, so two files that look alike are never taken for one.
+            return MouseWords.RealName(name,Directory.EnumerateFileSystemEntries(folder,name+"*",new EnumerationOptions{AttributesToSkip=0}).Select(p=>Path.GetFileName(p)!)) is {} real?Path.Combine(folder,real):null;
+        }catch(Exception e)when(e is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException){return null;}
+    }
+    static string? ExplorerFolder(IntPtr h){
+        try{
+            dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
+            var tabs=new List<(string,string)>();
+            foreach(dynamic window in shell.Windows()){
+                if((long)window.HWND!=h.ToInt64())continue;
+                dynamic view=window.Document;
+                tabs.Add(((string)view.Folder.Title,(string)view.Folder.Self.Path));
+            }
+            int at=tabs.Count==0?-1:VisibleExplorerTab(Name(h),tabs.ToArray());
+            string path=at<0?"":tabs[at].Item2;
+            return Path.IsPathFullyQualified(path) && !path.StartsWith(@"\\") && Directory.Exists(path)?path:null;
+        }catch(Exception e)when(e is COMException or InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or ArgumentNullException or UnauthorizedAccessException){return null;}
     }
     // A row and the picture or cell inside it are one thing. Keep the outer one.
     static Item[] Single(Item[] found)=>found.Length<2?found:
@@ -115,11 +148,14 @@ public static partial class Desktop
         bool explorer=ProcessName(view.Pid)=="explorer";
         bool pointed=words is {Pointed:true} && act==words.Act && PointedTarget(h).Value==value;
         bool named=pointed || SaidName(goal,item) || words!=null && words.Act==act && act!="drag" && Called(view,words.Name,i=>MouseKind(act,i)) is [var only] && ReferenceEquals(only,item);
-        string label=Clean(Shown(item),60);
+        string? file=explorer?ExplorerEntry(view,item):null;
+        string label=Clean(file!=null?Path.GetFileName(file):Shown(item),60);
+        named|=file!=null && Mentions(goal,Path.GetFileName(file));
         if(act=="right")return named?new(true):new(false,Ask:$"Right-click “{label}”? You didn’t name it.");
         if(act=="double"){
             if(item.Kind is "Edit" or "Document")return named?new(true):new(false,Ask:$"Double-click in “{label}”?");
-            bool? shows=MouseWords.OnlyShows(Named(item));
+            // In File Explorer only the file itself counts. The name on the screen can hide its ending.
+            bool? shows=!explorer?MouseWords.OnlyShows(Named(item)):file==null?null:Directory.Exists(file)?true:MouseWords.OnlyShows(file);
             if(explorer && shows==null && (item.Kind=="TreeItem" || IsFolder(item)))shows=true;
             if(shows==false || shows==null && explorer)
                 return new(false,Ask:$"Open “{label}”? "+(shows==false?"It could start a program.":"I can’t tell whether it is a folder, a file or a program."));

@@ -177,6 +177,26 @@ Use 3 to 10 shapes and whole numbers. Large recognizable parts first. No words o
         "green"=>c.G>c.R+40 && c.G>c.B+30,"blue"=>c.B>c.R+50 && c.B>c.G,"purple"=>c.R>80 && c.B>100 && c.G<c.R && c.G<c.B-40,
         "pink"=>c.R>210 && c.B>120 && c.G<c.R-40,"brown"=>c.R is >90 and <200 && c.G<c.R && c.B<c.G,"gray"=>Math.Abs(c.R-c.G)<16 && Math.Abs(c.G-c.B)<16 && c.R is >60 and <210,
         _=>c.R<70 && c.G<70 && c.B<70};
+    static (int R,int G,int B) Pure(string ink)=>ink switch{"red"=>(237,28,36),"orange"=>(255,127,39),"yellow"=>(255,242,0),"green"=>(34,177,76),"blue"=>(63,72,204),
+        "purple"=>(163,73,164),"pink"=>(255,174,201),"brown"=>(185,122,87),"gray"=>(127,127,127),_=>(0,0,0)};
+    /// <summary>The middle of the evenly filled square that is closest to a color, in a picture of Paint's palette. Null when none is.</summary>
+    internal static Point? Swatch(int width,int height,Func<int,int,Color> at,string ink){
+        const int Side=9;
+        Point? best=null;int least=int.MaxValue;var pure=Pure(ink);
+        for(int y=0;y+Side<=height;y+=3)
+            for(int x=0;x+Side<=width;x+=3){
+                var c=at(x,y);
+                if(!LooksLike(ink,c))continue;
+                int far=Math.Abs(c.R-pure.R)+Math.Abs(c.G-pure.G)+Math.Abs(c.B-pure.B);
+                if(far>=least)continue;
+                bool even=true;
+                for(int i=0;i<Side*Side && even;i++)even=at(x+i%Side,y+i/Side).ToArgb()==c.ToArgb();
+                if(!even)continue;
+                int r=x,b=y;while(r+1<width && at(r+1,y).ToArgb()==c.ToArgb())r++;while(b+1<height && at(x,b+1).ToArgb()==c.ToArgb())b++;
+                best=new((x+r)/2,(y+b)/2);least=far;
+            }
+        return best;
+    }
     /// <summary>What Paint calls the color. The first one that is there is used.</summary>
     internal static string[] InkNames(string ink)=>ink switch{"blue"=>["Blue","Indigo"],"pink"=>["Pink","Rose"],"gray"=>["Gray-50%","Gray","Grey","Gray 50%"],"green"=>["Green","Lime"],""=>["Black"],_=>[char.ToUpperInvariant(ink[0])+ink[1..]]};
 }

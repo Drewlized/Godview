@@ -111,6 +111,10 @@ foreach (string no in new[] { "don't double-click report", "never right-click Sa
 Check(MouseWords.OnlyShows("report.pdf") == true && MouseWords.OnlyShows("setup.exe") == false && MouseWords.OnlyShows("run.bat") == false && MouseWords.OnlyShows("photo.jpg.lnk") == false && MouseWords.OnlyShows("macro.docm") == false && MouseWords.OnlyShows("invoice.pdf.exe") == false && MouseWords.OnlyShows("Trip") == null, "Only files that just show something open without a question");
 Check(MouseWords.NamesPlace("put all the cat photos into trip", "trip") && !MouseWords.NamesPlace("put the photos in pictures into trip", "pictures") && !MouseWords.NamesPlace("sort my photos in pictures", "pictures") && MouseWords.NamesPlace("move every report to the folder archive", "archive") && !MouseWords.NamesPlace("clean up my desktop", "recycle bin") && !MouseWords.NamesPlace("move it to trips", "trip"), "Only a place that was named counts");
 Check(MouseWords.Several("drag all photos to Trip") && !MouseWords.Several("drag report to Trip"), "One yes covers more items only when more were asked for");
+string[] onDisk = ["a.txt", "b.txt", "b.jpg", "Trip", "invoice.pdf.exe", "setup.exe", "notes.txt"];
+Check(MouseWords.RealName("a", onDisk) == "a.txt" && MouseWords.RealName("Trip", onDisk) == "Trip" && MouseWords.RealName("notes.txt", onDisk) == "notes.txt", "A name without its ending leads to the one file behind it");
+Check(MouseWords.RealName("b", onDisk) == null && MouseWords.RealName("c", onDisk) == null && MouseWords.RealName("", onDisk) == null, "Two files with the same name, or none, prove nothing");
+Check(MouseWords.OnlyShows(MouseWords.RealName("invoice.pdf", onDisk)!) == false && MouseWords.RealName("invoice.pdf", [.. onDisk, "invoice.pdf"]) == null, "A program that looks like a PDF is seen as a program");
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
 

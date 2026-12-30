@@ -269,7 +269,7 @@ public partial class Popup
         async Task Explorer(){
             string root=Directory.CreateDirectory(Path.GetFullPath("Files for the trial")).FullName;
             Directory.CreateDirectory(Path.Combine(root,"Trip"));
-            void Put(){foreach(string f in new[]{"a.txt","b.txt","c.txt","d.txt","setup.exe"}){File.Delete(Path.Combine(root,"Trip",f));File.WriteAllText(Path.Combine(root,f),"trial");}}
+            void Put(){foreach(string f in new[]{"a.txt","b.txt","c.txt","d.txt","setup.exe","invoice.pdf.exe"}){File.Delete(Path.Combine(root,"Trip",f));File.WriteAllText(Path.Combine(root,f),"trial");}}
             Put();Process.Start(new ProcessStartInfo("explorer.exe",$"/separate,\"{root}\""){UseShellExecute=true})?.Dispose();
             nint h=0;await Until(()=>(h=Desktop.TrialWindow("Files for the trial"))!=0,20000);
             if(h==0){Skip("File Explorer","it didn't open for this account");return;}
@@ -290,9 +290,10 @@ public partial class Popup
             foreach(var (name,file,person) in new[]{("stop","c.txt",false),("the person's mouse","d.txt",true)}){
                 await Ready();using var stop=new CancellationTokenSource();
                 var r=await Do(h,$"drag {file} to Trip",stop.Token,()=>Midway(()=>{if(person)mouse_event(1,160,80,0,0);else stop.Cancel();}));
-                await Task.Delay(1200);Check(r.Error!=null && Stayed(file) && Up(),$"3 File Explorer: {name} leaves the file where it was",$"{r.Error} stayed {Stayed(file)}");
+                await Task.Delay(1200);Check(r.Error!=null && Stayed(file) && Up(),$"3 File Explorer: {name} leaves the file where it was",$"{r} stayed {Stayed(file)}");
             }
             await Ready();var asked=await Do(h,"double-click setup.exe");Check(asked.Verdict.StartsWith("card"),"6 File Explorer: a program asks first",asked.Verdict);
+            await Ready();asked=await Do(h,"double-click invoice.pdf");Check(asked.Verdict.StartsWith("card") && asked.Verdict.Contains(".exe"),"6 File Explorer: a program that looks like a PDF asks first",asked.Verdict);
             await Ready();var menu=await Do(h,"right-click c.txt");await Task.Delay(1200);Shot("explorer-menu",h);
             string tree=await Task.Run(()=>Desktop.Inspect(h));
             Check(menu.Error==null && Regex.IsMatch(tree,@"(?m)^\d+ MenuItem (?:Open|Copy|Delete|Properties|Rename)"),"7 File Explorer: the menu can be read",$"{menu} "+string.Join(" | ",tree.Split('\n').Where(l=>l.Contains("MenuItem")).Take(10).Select(l=>l.Trim())));

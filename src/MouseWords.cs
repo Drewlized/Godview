@@ -68,6 +68,16 @@ internal sealed record MouseWords(string Act,string Name,string Rest)
     internal static string Extension(string label)=>Regex.Match(label.Trim(),@"\.([A-Za-z][A-Za-z0-9]{0,7}|7z)$").Groups[1].Value;
     /// <summary>Whether double-clicking this can only show something. Null when the name doesn't tell.</summary>
     internal static bool? OnlyShows(string label)=>Extension(label) is {Length:>0} ext?Shows.Contains(ext):null;
+    /// <summary>
+    /// The file behind a name in File Explorer, which hides most endings. "invoice.pdf" can be invoice.pdf.exe.
+    /// Null when nothing or more than one thing fits, so the name proves nothing.
+    /// </summary>
+    internal static string? RealName(string shown,IEnumerable<string> entries){
+        string name=shown.Trim();
+        var fit=name.Length==0?[]:entries.Where(e=>e.Equals(name,StringComparison.OrdinalIgnoreCase) ||
+            e.LastIndexOf('.') is >0 and var dot && e[..dot].Equals(name,StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+        return fit.Length==1?fit[0]:null;
+    }
     /// <summary>More than one item was asked for, so one yes may cover the rest of them.</summary>
     internal static bool Several(string goal)=>Regex.IsMatch(goal,@"\b(?:all|every|each|both|two|three|four|five|six|seven|eight|nine|ten|twelve|\d+|files|photos|pictures|images|songs|items|folders|documents)\b",Options);
 }
