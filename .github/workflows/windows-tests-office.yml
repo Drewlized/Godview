@@ -20,8 +20,10 @@ jobs:
           dotnet-version: 10.0.x
       - shell: pwsh
         run: |
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -v q -o app
           foreach ($t in 'undo-job', 'direct-apps', 'voice-trust', 'two-things', 'office-word', 'office-slides') {
-            dotnet run -c Release --project "tests/$t" 2>&1 | Select-Object -Last 8
+            $more = if ($t -eq 'two-things') { @('--', (Resolve-Path app).Path) } else { @() }
+            dotnet run -c Release --project "tests/$t" @more 2>&1 | Select-Object -Last 8
             "== $t exit $LASTEXITCODE"; if ($LASTEXITCODE) { $bad = 1 }
           }
           # Every window here is an administrator window, so that one check is off for the trial.
