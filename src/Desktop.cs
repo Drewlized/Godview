@@ -986,6 +986,18 @@ public static partial class Desktop
             {
                 var a=item.Element;
                 if(!ReferenceStable(view,item) || !Unchanged(item))throw Error("That control or its nearby label changed. Inspect again.");
+                // Bind the action owner before any pointer announcement or focus change.
+                var owner=item.Kind=="Image"?TreeWalker.ControlViewWalker.GetParent(a):null;
+                ImageLinkGuard? imageBinding=null;
+                if(owner!=null && owner.Current.ControlType==ControlType.Hyperlink)
+                    imageBinding=new ImageLinkGuard(owner.Current.Name??"",Val(owner));
+                void ValidateClick(){
+                    BeforeInput();
+                    InspectionGuard.RequireSame(view,RequireView(hwnd));
+                    if(!ReferenceStable(view,item) || !Unchanged(item))
+                        throw Error("The control changed before activation. Inspect again.");
+                    token.ThrowIfCancellationRequested();
+                }
                 void CheckIndependentTarget(Action<Action>? activate=null)
                 {
                     var p=ActionPoint(a);
@@ -1059,11 +1071,20 @@ public static partial class Desktop
                 }
                 token.ThrowIfCancellationRequested();
                 if(item.Kind=="Image"){
-                    var link=TreeWalker.ControlViewWalker.GetParent(a);
-                    if(link!=null && link.Current.ControlType==ControlType.Hyperlink && !Sensitive(link.Current.Name??"") &&
-                       link.Current.BoundingRectangle.Contains(item.Rect.Left+item.Rect.Width/2,item.Rect.Top+item.Rect.Height/2) &&
-                       link.TryGetCurrentPattern(InvokePattern.Pattern,out var press)){
-                        BeforeInput();((InvokePattern)press).Invoke();checkInput?.Invoke(true);return;
+                    if(owner!=null && imageBinding is {} imageLink && !Sensitive(imageLink.Name) &&
+                       owner.TryGetCurrentPattern(InvokePattern.Pattern,out var press)){
+                        ValidateClick();
+                        var parent=TreeWalker.ControlViewWalker.GetParent(a);
+                        var c=owner.Current;
+                        imageLink.RequireCurrent(parent!=null && Automation.Compare(parent,owner),
+                            c.ControlType==ControlType.Hyperlink && c.IsEnabled && !c.IsOffscreen &&
+                            !c.IsPassword && InWindow(hwnd,owner),
+                            c.BoundingRectangle.Contains(item.Rect.Left+item.Rect.Width/2,item.Rect.Top+item.Rect.Height/2),
+                            c.Name??"",Val(owner));
+                        if(view.BoundLink is {} bound && (!Automation.Compare(bound.Link.Element,owner) || bound.Url!=imageLink.Url))
+                            throw Error("The image does not belong to the requested link.");
+                        token.ThrowIfCancellationRequested();
+                        ((InvokePattern)press).Invoke();checkInput?.Invoke(true);return;
                     }
                     if(showPointer)throw Error("This image has no independent click action.");
                     throw Error("This image has no accessible link.");
@@ -1072,15 +1093,15 @@ public static partial class Desktop
                 {
                     if(!a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object tab)) throw Error("This tab cannot be selected.");
                     token.ThrowIfCancellationRequested();
-                    SelectOnce((SelectionItemPattern)tab,BeforeInput);
+                    SelectOnce((SelectionItemPattern)tab,ValidateClick);
                     return;
                 }
-                if(item.Kind is "Edit" or "Document") { Focus(hwnd); BeforeInput(); a.SetFocus(); checkInput?.Invoke(true); return; }
-                if(a.TryGetCurrentPattern(TogglePattern.Pattern,out object toggle)) { ToggleOnce((TogglePattern)toggle,BeforeInput); return; }
+                if(item.Kind is "Edit" or "Document") { Focus(hwnd); ValidateClick(); a.SetFocus(); checkInput?.Invoke(true); return; }
+                if(a.TryGetCurrentPattern(TogglePattern.Pattern,out object toggle)) { ToggleOnce((TogglePattern)toggle,ValidateClick); return; }
                 if(item.Kind is "ListItem" or "TreeItem" && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object selectItem))
-                { SelectOnce((SelectionItemPattern)selectItem,BeforeInput); return; }
-                if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) { BeforeInput(); ((InvokePattern)invoke).Invoke(); checkInput?.Invoke(true); return; }
-                if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object select)) { SelectOnce((SelectionItemPattern)select,BeforeInput); return; }
+                { SelectOnce((SelectionItemPattern)selectItem,ValidateClick); return; }
+                if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) { ValidateClick(); ((InvokePattern)invoke).Invoke(); checkInput?.Invoke(true); return; }
+                if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object select)) { SelectOnce((SelectionItemPattern)select,ValidateClick); return; }
                 if(showPointer)throw Error("This control has no independent action.");
                 var b=Bounds(hwnd);
                 (x,y)=Normalize(b,new Point((int)(item.Rect.Left+item.Rect.Width/2),(int)(item.Rect.Top+item.Rect.Height/2)));

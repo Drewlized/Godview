@@ -41,6 +41,7 @@ void Selection(string mode,int expectedSends,int expectedReads,Type? failure=nul
     int sends=0,reads=0,after=0;
     bool Selected(){
         reads++;
+        if(mode=="lost")throw new IOException();
         if(mode=="cancel read")stop.Cancel();
         return mode!="ignored" && (mode!="delayed" || reads>=3);
     }
@@ -53,9 +54,19 @@ void Selection(string mode,int expectedSends,int expectedReads,Type? failure=nul
         throw new Exception(mode,error);
     Console.WriteLine("PASS selection "+mode);
 }
+Selection("lost",1,1,typeof(IOException));
 Selection("immediate",1,1);
 Selection("delayed",1,3);
 Selection("cancel",0,0,typeof(OperationCanceledException));
 Selection("cancel read",1,1,typeof(OperationCanceledException));
 Selection("ignored",1,26,typeof(InvalidOperationException));
+var link=new ImageLinkGuard("Photo","/a");
+link.RequireCurrent(true,true,true,"Photo","/a");
+for(int changed=0;changed<5;changed++){
+    try{
+        link.RequireCurrent(changed!=0,changed!=1,changed!=2,changed==3?"Other":"Photo",changed==4?"/b":"/a");
+        throw new Exception("Accepted changed link "+changed);
+    }catch(InvalidOperationException){}
+}
+Console.WriteLine("PASS stable image link and five rejection cases");
 enum State { Off, On, Mixed }
