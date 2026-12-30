@@ -69,4 +69,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: pwsh -NoProfile -File tests/live-mode/windows/LiveTrial.ps1 -DisposableSession -Capture
+      - run: |
+          # The app is an x64 program. On the ARM computer the variable of setup-dotnet points to the ARM runtime only.
+          if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { Invoke-WebRequest https://dot.net/v1/dotnet-install.ps1 -OutFile get.ps1; ./get.ps1 -Channel 10.0 -Runtime windowsdesktop -Architecture x64 -InstallDir C:\dotnet-x64; $env:DOTNET_ROOT_X64 = 'C:\dotnet-x64' }
+          pwsh -NoProfile -File tests/live-mode/windows/LiveTrial.ps1 -DisposableSession -Capture; exit $LASTEXITCODE
