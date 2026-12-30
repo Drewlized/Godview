@@ -611,11 +611,13 @@ public static partial class Desktop
                 AutomationElement.IsGridItemPatternAvailableProperty,AutomationElement.IsSelectionItemPatternAvailableProperty,
                 AutomationElement.NativeWindowHandleProperty})
                 cache.Add(property);
-            var walker=TreeWalker.ControlViewWalker;
+            QuietAction.Meet(hwnd);
             var root=AutomationElement.FromHandle(hwnd);
             if(ProcessName(pid) is "chrome" or "msedge" or "firefox" or "brave" or "vivaldi" or "opera"){
                 using(cache.Activate()){
-                    AutomationElement? Visible()=>root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document)).Cast<AutomationElement>().FirstOrDefault(d=>!d.Cached.IsOffscreen);
+                    // One search that ends at the first visible document.
+                    AutomationElement? Visible()=>root.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document),
+                        new PropertyCondition(AutomationElement.IsOffscreenProperty,false)));
                     var doc=preview?Visible():FirstRead(Visible,d=>d!=null,QuietWait(ct));
                     if(doc!=null){
                         view.Page=MarkPage(doc);
@@ -659,22 +661,25 @@ public static partial class Desktop
                     }
                 }
             }
-            var pending=new Queue<AutomationElement>();
-            pending.Enqueue(AutomationElement.FromHandle(hwnd));
+            int limit=preview?550:1600;
+            var reader=new ChildReader(cache,()=>timer.ElapsedMilliseconds>=limit);
+            var pending=new Queue<(AutomationElement Element,bool Bulk)>();
+            pending.Enqueue((AutomationElement.FromHandle(hwnd),Chromium(hwnd)));
             int visited=0;
-            while(pending.Count>0 && timer.ElapsedMilliseconds<(preview?550:1600) && visited<1200)
+            while(pending.Count>0 && timer.ElapsedMilliseconds<limit && visited<1200)
             {
-                var parent=pending.Dequeue();
-                foreach(var a in Children(walker,parent,visited>0 && parent.Cached.ControlType==ControlType.Tab,cache))
+                ct.ThrowIfCancellationRequested();
+                var (parent,bulk)=pending.Dequeue();
+                foreach(var a in reader.Read(parent,visited>0 && parent.Cached.ControlType==ControlType.Tab,bulk))
                 {
                     ct.ThrowIfCancellationRequested();
-                    if(++visited>1200 || timer.ElapsedMilliseconds>=(preview?550:1600)) break;
+                    if(++visited>1200 || timer.ElapsedMilliseconds>=limit) break;
                     var c=a.Cached;
                     if(c.IsPassword) continue;
                     string kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");
                     if((c.IsOffscreen || !c.IsEnabled) && Clickable(kind) && !string.IsNullOrWhiteSpace(c.Name))view.Unusable.Add((Clean(c.Name,300),!c.IsOffscreen));
                     if(c.IsOffscreen) continue;
-                    if(kind is not ("Text" or "Image" or "Separator") && !(kind=="Document" && view.Items.Count>0)) pending.Enqueue(a);
+                    if(kind is not ("Text" or "Image" or "Separator") && !(kind=="Document" && view.Items.Count>0)) pending.Enqueue((a,Chromium(a,bulk)));
                     var rect=c.BoundingRectangle;
                     if(!c.IsEnabled || rect.IsEmpty || rect.Width<2 || rect.Height<2) continue;
                     if(a.GetCachedPropertyValue(AutomationElement.IsDialogProperty,true) is true){
@@ -1174,12 +1179,22 @@ public static partial class Desktop
             CheckLink(); checkInput?.Invoke(false);
             token.ThrowIfCancellationRequested();
         }
-        void SelectOnce(SelectionItemPattern pattern,Action validate){
-            ControlTransition.Select(()=>pattern.Current.IsSelected,validate,pattern.Select,
+        // Look the control up before the last check, so nothing slow follows that check.
+        // In a window that is in front, focus arrives and later keys may rely on it.
+        QuietAction? Quiet(AutomationElement control,AutomationPattern kind){
+            if(GetForegroundWindow()==hwnd)return null;
+            // A classic radio button is chosen by the focus itself, so it keeps the ordinary action.
+            try{return control.Current.ControlType==ControlType.RadioButton?null:QuietAction.For(control,ActionPoint(control),kind);}
+            catch(Exception e)when(e is InvalidOperationException or ElementNotAvailableException or COMException){return null;}
+        }
+        void SelectOnce(AutomationElement control,SelectionItemPattern pattern,Action validate){
+            using var quiet=Quiet(control,SelectionItemPattern.Pattern);
+            ControlTransition.Select(()=>pattern.Current.IsSelected,validate,quiet!=null?quiet.Run:pattern.Select,
                 ()=>checkInput?.Invoke(true),token);
         }
-        void ToggleOnce(TogglePattern pattern,Action validate){
-            ControlTransition.Toggle(()=>pattern.Current.ToggleState,validate,pattern.Toggle,
+        void ToggleOnce(AutomationElement control,TogglePattern pattern,Action validate){
+            using var quiet=Quiet(control,TogglePattern.Pattern);
+            ControlTransition.Toggle(()=>pattern.Current.ToggleState,validate,quiet!=null?quiet.Run:pattern.Toggle,
                 ()=>checkInput?.Invoke(true),token);
         }
         if(action=="switch"){var target=Resolve(value);BeforeInput();Focus(target);return;}
@@ -1252,6 +1267,7 @@ public static partial class Desktop
                 }
                 bool independent=showPointer && view.PointedAt==null;
                 if(independent && item.Kind is ("Button" or "Hyperlink") && a.TryGetCurrentPattern(InvokePattern.Pattern,out var invokeTarget)){
+                    using var quiet=Quiet(a,InvokePattern.Pattern);
                     CheckIndependentTarget(commit=>{
                         if(item.Kind=="Button" && !Sensitive(item.Label) && NativeButton(hwnd,a,token,commit))return;
                         if(item.Kind=="Button" && AccessibleButton(hwnd,item,commit,token,checkInput))return;
@@ -1267,18 +1283,18 @@ public static partial class Desktop
                                 throw Error("The link changed or could not receive focus. I stopped.");
                             commit();
                         }
-                        ((InvokePattern)invokeTarget).Invoke();
+                        if(quiet!=null)quiet.Run();else ((InvokePattern)invokeTarget).Invoke();
                     });
                     checkInput?.Invoke(true);
                     token.ThrowIfCancellationRequested();
                     return;
                 }
                 if(independent && item.Kind=="CheckBox" && a.TryGetCurrentPattern(TogglePattern.Pattern,out var toggleTarget)){
-                    ToggleOnce((TogglePattern)toggleTarget,()=>CheckIndependentTarget());
+                    ToggleOnce(a,(TogglePattern)toggleTarget,()=>CheckIndependentTarget());
                     return;
                 }
                 if(independent && item.Kind is ("RadioButton" or "TabItem") && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var selectTarget)){
-                    SelectOnce((SelectionItemPattern)selectTarget,()=>CheckIndependentTarget());
+                    SelectOnce(a,(SelectionItemPattern)selectTarget,()=>CheckIndependentTarget());
                     return;
                 }
                 if(showPointer)
@@ -1332,20 +1348,30 @@ public static partial class Desktop
                 {
                     if(!a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object tab)) throw Error("This tab cannot be selected.");
                     token.ThrowIfCancellationRequested();
-                    SelectOnce((SelectionItemPattern)tab,ValidateClick);
+                    SelectOnce(a,(SelectionItemPattern)tab,ValidateClick);
                     return;
                 }
                 if(item.Kind is "Edit" or "Document") { Focus(hwnd); ValidateClick(); a.SetFocus(); checkInput?.Invoke(true); return; }
                 if(item.Kind is "MenuItem" or "ComboBox" && a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out object expand)){
                     var menu=(ExpandCollapsePattern)expand;
                     if(menu.Current.ExpandCollapseState==ExpandCollapseState.Expanded)throw Error("That is already open.");
-                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){ValidateClick();menu.Expand();checkInput?.Invoke(true);return;}
+                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){
+                        using var quiet=Quiet(a,ExpandCollapsePattern.Pattern);
+                        ValidateClick();
+                        if(quiet!=null)quiet.Run();else menu.Expand();
+                        checkInput?.Invoke(true);return;
+                    }
                 }
-                if(a.TryGetCurrentPattern(TogglePattern.Pattern,out object toggle)) { ToggleOnce((TogglePattern)toggle,ValidateClick); return; }
+                if(a.TryGetCurrentPattern(TogglePattern.Pattern,out object toggle)) { ToggleOnce(a,(TogglePattern)toggle,ValidateClick); return; }
                 if((item.Kind is "ListItem" or "TreeItem" || item.Cell || item.Selectable && item.Kind=="DataItem") && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object selectItem))
-                { SelectOnce((SelectionItemPattern)selectItem,ValidateClick); return; }
-                if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) { ValidateClick(); ((InvokePattern)invoke).Invoke(); checkInput?.Invoke(true); return; }
-                if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object select)) { SelectOnce((SelectionItemPattern)select,ValidateClick); return; }
+                { SelectOnce(a,(SelectionItemPattern)selectItem,ValidateClick); return; }
+                if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) {
+                    using var quiet=Quiet(a,InvokePattern.Pattern);
+                    ValidateClick();
+                    if(quiet!=null)quiet.Run();else ((InvokePattern)invoke).Invoke();
+                    checkInput?.Invoke(true); return;
+                }
+                if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object select)) { SelectOnce(a,(SelectionItemPattern)select,ValidateClick); return; }
                 if(showPointer)throw Error("This control has no independent action.");
                 var b=Bounds(hwnd);
                 (x,y)=Normalize(b,new Point((int)(item.Rect.Left+item.Rect.Width/2),(int)(item.Rect.Top+item.Rect.Height/2)));
