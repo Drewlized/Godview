@@ -191,7 +191,13 @@ internal static class CardDrift
         foreach (var screen in screens)
         // Device scale is confined to the disposable browser. This exercises
         // CSS-to-physical UIA mapping, not a change to Windows monitor settings.
-        foreach (int scalePercent in new[]{100,125,150,175,200})
+        int[] scales=Environment.GetEnvironmentVariable("CARD_DISPLAY_GROUP") switch {
+            "standard"=>[100],
+            "scaled"=>[200,175,150,125],
+            null=>[200,175,150,125,100],
+            _=>throw new Exception("Unknown display group")
+        };
+        foreach (int scalePercent in scales)
         foreach (string mode in (scalePercent==100?modes:new[]{"stable","peer"}))
         {
             var area = screen.WorkingArea;
@@ -244,8 +250,9 @@ internal static class CardDrift
                     throw new Exception("Fixture window ownership could not be verified");
                 Desktop.VerifyFixtureWindow(h);
                 Place(h,screen);
+                Console.WriteLine($"START mode={mode} scale={scalePercent}");
                 Console.WriteLine($"Display {screen.DeviceName} bounds={screen.Bounds} work={area} dpi={GetDpiForWindow(h)} primary={screen.Primary}");
-                Thread.Sleep(800);
+                Thread.Sleep(1200);
                 // A new Chrome profile can show transient startup UI. Wait before
                 // observation only. Never retry a dispatch or dismiss an overlay.
                 if(!SpinWait.SpinUntil(()=>GetWindowRect(h,out var r) &&
