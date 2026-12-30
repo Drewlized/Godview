@@ -5,7 +5,7 @@ int failed=0;
 void Check(bool ok,string name){Console.WriteLine((ok?"ok   ":"FAIL ")+name);if(!ok)failed++;}
 var sound=new float[16000];
 string Usual(float[] pcm,CancellationToken ct){ct.ThrowIfCancellationRequested();return "usual";}
-FinalWords Make(Func<bool> there,Func<ISpeechReader> load)=>new(there,load,Usual,t=>t.Contains("loop"));
+FinalWords Make(Func<bool> there,Func<ISpeechReader> load)=>new(there,load,Usual,t=>t.Contains("loop"),t=>t is "Stop." or "stop");
 
 int loads=0;
 var missing=Make(()=>false,()=>{loads++;return new Fake(_=>"best");});
@@ -43,6 +43,16 @@ var odd=Make(()=>true,()=>new Fake(_=>says));await odd.Prepare();
 Check(odd.Read(sound,default)=="usual","No words from it: the usual reader has a look");
 says="loop loop";Check(odd.Read(sound,default)=="usual","The same words over and over: the usual reader");
 says=" Stop. ";Check(odd.Read(sound,default)=="Stop.","Ordinary words are used");
+
+string second="";int looks=0;string first="";
+var near=new FinalWords(()=>true,()=>new Fake(_=>first),(_,_)=>{looks++;return second=="error"?throw new Exception(second):second;},_=>false,t=>t is "Stop." or "stop");
+await near.Prepare();
+string Near(string a,string b,int length=16000){first=a;second=b;looks=0;return near.Read(new float[length],default);}
+Check(Near("Stub.","Stop.")=="Stop.","\"Stub.\" that the usual reader hears as \"Stop.\": stop");
+Check(Near("Skip.","Step.")=="Skip." && looks==1,"Any other second reading changes nothing");
+Check(Near("Stub.","error")=="Stub.","A second look that fails changes nothing");
+Check(Near("Stop.","Stub.")=="Stop." && looks==0,"\"Stop.\" needs no second look");
+Check(Near("Go back.","Stop.")=="Go back." && Near("Scroll down now","Stop.")=="Scroll down now" && Near("Stub.","Stop.",48000)=="Stub." && looks==0,"No second look for other words, three words or a longer sound");
 
 using var stop=new CancellationTokenSource();
 var busy=new Fake(ct=>{ct.WaitHandle.WaitOne(3000);ct.ThrowIfCancellationRequested();return "late";});

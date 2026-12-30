@@ -9,10 +9,14 @@ internal interface ISpeechReader : IDisposable { string Read(float[] pcm,Cancell
 // Reads a finished sentence with the most accurate model that is installed. Until that one is
 // loaded, and whenever it fails or finds nothing, the usual reader does it, so no request is lost
 // or waits for a model.
-internal sealed class FinalWords(Func<bool> installed,Func<ISpeechReader> load,Func<float[],CancellationToken,string> usual,Func<string,bool> suspicious)
+internal sealed class FinalWords(Func<bool> installed,Func<ISpeechReader> load,Func<float[],CancellationToken,string> usual,Func<string,bool> suspicious,Func<string,bool> stops)
 {
     // A model that keeps failing is left alone until the app starts again.
     const int Tries=3;
+    // A short "stop" can come out as "Stub.". Stopping is a safety word, so the usual reader has a look
+    // at a short sound that was read as one or two words with an S. Only its "stop" counts.
+    const int Short=16000*5/2;
+    bool NearStop(float[] pcm,string words)=>pcm.Length<=Short && words[0] is ('S' or 's') && words.Split(' ').Length<=2 && !stops(words);
     readonly object gate=new(),reading=new();
     ISpeechReader? reader;
     Task? loading;
@@ -42,7 +46,13 @@ internal sealed class FinalWords(Func<bool> installed,Func<ISpeechReader> load,F
             string words;
             lock(reading){ct.ThrowIfCancellationRequested();words=best.Read(pcm,ct).Trim();}
             ct.ThrowIfCancellationRequested();
-            if(words.Length!=0 && !suspicious(words))return words;
+            if(words.Length!=0 && !suspicious(words)){
+                if(!NearStop(pcm,words))return words;
+                string second="";
+                try{second=usual(pcm,ct);}
+                catch(Exception)when(!ct.IsCancellationRequested){} // Without a second look the first one stays.
+                return stops(second)?second:words;
+            }
         }
         catch(OperationCanceledException)when(ct.IsCancellationRequested){throw;}
         catch(Exception ex){

@@ -464,7 +464,7 @@ public sealed class Voice : IDisposable
     static readonly FinalWords finalWords=new(()=>ModelInstaller.ComponentPresent(ModelInstaller.Cohere),()=>{
         if(!ModelInstaller.VerifyCohere())throw new System.IO.InvalidDataException("The Cohere speech model failed SHA-256 verification. Verify it in Audio settings.");
         return new CohereReader(AssetPath("cohere-nano"),FinalDecoderThreads(Environment.ProcessorCount));
-    },FinalSpeech,text=>RepeatedPhrase(text) || DenseLoop(text));
+    },FinalSpeech,text=>RepeatedPhrase(text) || DenseLoop(text),StopRequest.Is);
     /// <summary>Loads the most accurate reader in the background, if it is installed. Safe to call at any time.</summary>
     internal static Task PrepareFinalWords()=>finalWords.Prepare();
     /// <summary>The careful reader's words and their times for a sentence that isn't finished. Empty while a finished one is being read.</summary>

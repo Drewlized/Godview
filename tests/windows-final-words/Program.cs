@@ -66,7 +66,9 @@ switch(step){
         using(var stop=new CancellationTokenSource(40)){
             var w=Stopwatch.StartNew();bool ended=false;
             try{Decode(sounds["library"],stop.Token);}catch(OperationCanceledException){ended=true;}
-            Check(ended && w.ElapsedMilliseconds<200 && HearsStop() && Ready(),$"a reading that isn't needed ends in {w.ElapsedMilliseconds-40} ms, and the next one works");
+            w.Stop();
+            Check(ended && w.ElapsedMilliseconds<200,$"a reading that isn't needed ends in {w.ElapsedMilliseconds-40} ms");
+            Check(HearsStop() && Ready(),"the next one works");
         }
         break;
     case "damaged":
@@ -84,7 +86,8 @@ switch(step){
         break;
     case "repaired":
         Install();Prepare().Wait();
-        Check(Verified() && Ready() && HearsStop(),"installing again repairs both files");
+        Check(Present() && Verified(),"installing again repairs both files");
+        Check(Ready() && Problem()==null && HearsStop(),"and the new model reads again");
         break;
 }
 Console.WriteLine($"{(failed==0?"PASS":"FAIL")} step {step}");
