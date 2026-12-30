@@ -91,7 +91,7 @@ try{
     Set-Stub 'GuideOverlay.cs' 'async Task<string> PointGuide(' 'await Task.CompletedTask;return "Guide.";'
     Set-Stub 'VisualCards.cs' 'async Task<string> PickVisualCard(' 'await Task.CompletedTask;return SpokenProbe.Model("card:"+goal,"Card.");'
     Set-Stub 'Popup.cs' 'async Task<string> Operate(' 'await TaskCheckpoint(token);return SpokenProbe.Model("operate:"+goal,"Planned.");'
-    Set-Stub 'Brain.cs' 'async Task<string> Generate(' 'await Task.CompletedTask;token.ThrowIfCancellationRequested();if(route)return SpokenProbe.Model("route:"+prompt[(prompt.LastIndexOf("Newest user utterance: ",StringComparison.Ordinal)+23)..],"{\"kind\":\"chat\",\"value\":\"\"}");return planner!=null?SpokenProbe.Model("plan","{}"):"Answer.";'
+    Set-Stub 'Brain.cs' 'async Task<string> Generate(' 'await Task.CompletedTask;token.ThrowIfCancellationRequested();if(route)return SpokenProbe.Model("route:"+prompt[(prompt.LastIndexOf("Newest user utterance: ",StringComparison.Ordinal)+23)..],SpokenProbe.Proposal);return planner!=null?SpokenProbe.Model("plan","{}"):"Answer.";'
     Set-Once 'Brain.cs' 'public Task Prepare()=>' 'public Task Prepare()=>SpokenProbe.Window!=0?Task.CompletedTask:'
     foreach($file in Get-ChildItem $work -File -Filter '*.cs'){
         $s=Get-Code $file.Name

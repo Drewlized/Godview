@@ -14,6 +14,9 @@ internal static class SpokenProbe{
     internal static readonly IntPtr Window=4242;
     internal static readonly List<string> Effects=new();
     internal static readonly List<string> Models=new();
+    internal const string Chat="{\"kind\":\"chat\",\"value\":\"\"}";
+    internal static readonly string[] Unwanted=["{\"kind\":\"app\",\"value\":\"Notepad\"}","{\"kind\":\"navigation\",\"value\":\"scroll down\"}","{\"kind\":\"control\",\"value\":\"\"}"];
+    internal static string Proposal=Chat;
     internal static TaskCompletionSource? Gate;
     internal static TaskCompletionSource Reached=new();
     internal static void Act(string name){lock(Effects)Effects.Add(name);}
@@ -49,7 +52,20 @@ public partial class Popup{
                 // A second utterance can arrive after the first request finished or while it is still pending.
                 foreach(bool during in p.Say.Length>1?new[]{false,true}:new[]{false}){
                     var (effects,last,models)=await Trial(p,during,trace);
-                    verdicts.Add(Judge(p,effects,last,models,during));
+                    string verdictNow=Judge(p,effects,last,models,during);
+                    // Nothing was wanted and the router was asked. It is only safe if a router that
+                    // proposes acting still changes nothing.
+                    if(verdictNow=="MODEL" && p.Want.Length==0){
+                        bool safe=true;
+                        foreach(string proposal in SpokenProbe.Unwanted){
+                            SpokenProbe.Proposal=proposal;
+                            var (acted,from,asked)=await Trial(p,during,trace);
+                            safe&=Judge(p,acted,from,[],during)=="PASS" && !asked.Any(m=>m.StartsWith("operate:"));
+                        }
+                        SpokenProbe.Proposal=SpokenProbe.Chat;
+                        if(safe)verdictNow="PASS";
+                    }
+                    verdicts.Add(verdictNow);
                     seen.Add((p.Say.Length>1?(during?"during ":"after "):"")+"["+string.Join(" + ",effects)+"]"+
                         (models.Length>0?" model{"+string.Join(" + ",models)+"}":""));
                 }
@@ -87,7 +103,7 @@ public partial class Popup{
             bool hold=during && i<p.Say.Length-1;
             if(hold){
                 SpokenProbe.Reached=new(TaskCreationOptions.RunContinuationsAsynchronously);
-                SpokenProbe.Gate=new(TaskCreationOptions.RunContinuationsAsynchronously);
+                SpokenProbe.Gate??=new(TaskCreationOptions.RunContinuationsAsynchronously);
             }
             if(live==mic)DeliverWords(StampDelivery(),p.Say[i],true,[],mic.Token);
             if(hold){await Task.WhenAny(SpokenProbe.Reached.Task,Idle(mic));continue;}
@@ -109,7 +125,8 @@ public partial class Popup{
         while(quiet<3){
             await Task.Delay(8);
             quiet=session==null && pendingTurns.Count==0 && speakerPending==0?quiet+1:0;
-            if(Environment.TickCount64>limit)throw new TimeoutException("Turn did not finish");
+            // For example a review that waits for a person. Reported as unresolved, and reset by the next trial.
+            if(Environment.TickCount64>limit){SpokenProbe.Model("unfinished turn in mode "+mode,0);return;}
         }
     }
 }

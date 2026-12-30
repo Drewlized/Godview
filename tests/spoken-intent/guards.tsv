@@ -1,0 +1,37 @@
+# Written after the repair stage, against it: words that look like a correction but are not,
+# corrections that must ask, and repairs with a different shape. Not part of the scored set.
+1	near-miss	Search for no wait times near me.	page-search:no wait times near me.
+2	near-miss	Search Google for what I mean by love actually.	search:Google:what i mean by love actually
+3	near-miss	Type I love it, I mean it is great.	type:I love it, I mean it is great.
+4	near-miss	Type scratch that.	type:scratch that.
+5	near-miss	Open the tab about no wait recipes.	tab-named:about no wait recipes
+6	near-miss	Switch to the Sorry tab.	tab-named:sorry
+7	near-miss	Open the Actually Useful tab.	tab-named:actually useful
+8	near-miss	Type || no, the third one.	type:no, the third one.
+9	asks	Type hello, no wait, never mind.	none
+10	asks	Open the second tab and scroll down, no wait, open the third tab.	none
+11	asks	Don't open Paint. Open Paint.	none
+12	asks	Open Paint, no, seriously.	none
+13	asks	Go to the next tab, no the one before.	none
+14	asks	Go to tab four, I mean the fifth.	none
+15	held	Don't open Chrome, open Edge or Paint.	none
+16	held	Don't open Chrome, close Notepad, and open Paint.	none
+17	held	Don't. || Open YouTube.	none
+18	held	No, don't open || YouTube.	none
+19	held	Close Notepad but don't save.	none
+20	repair	Open Edge, I mean Google Chrome.	app:Google Chrome
+21	repair	Open the second, no the third, no wait the fourth tab.	tab:4
+22	repair	Open the second tab no wait the third tab.	tab:3
+23	repair	Volume up, no, down.	volume:down
+24	repair	Can you go to the first tab? No, sorry, the last one.	tab:last
+25	repair	Open tab two, no, three.	tab:3
+26	repair	Search for a hold on loan, no, a hold on mail.	page-search:a hold on mail
+27	repair	Open the || scroll down.	scroll:down
+28	repair	Open Notepad. || Also open Paint.	app:Notepad+app:Paint
+29	split-repair	Open the second tab. || No. || The third.	tab:3
+30	split-repair	Turn the volume to twenty. || Wait, no, twenty five.	volume:25
+31	split-repair	Open Notepad. || Not Notepad, Paint.	app:Paint
+32	split-repair	Open Notepad. || I meant Calculator.	app:Calculator
+33	split-repair	Open the second tab. || Don't.	none
+34	split-repair	Search Google for red shoes. || Actually search Google for blue shoes.	search:Google:blue shoes
+35	split-repair	Open the first tab. || Hold on, hold on, the last tab.	tab:last
