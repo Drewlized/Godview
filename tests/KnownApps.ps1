@@ -19,7 +19,7 @@ dotnet publish "$work/DrewOrbit.csproj" -c Release -r win-x64 --self-contained f
 if($LASTEXITCODE){throw 'Build failed'}
 Push-Location $out
 try{
-    $p=Start-Process "$work/app/DrewOrbit.exe" -ArgumentList '--disposable' -PassThru -WindowStyle Hidden
+    $p=Start-Process "$work/app/Godview.exe" -ArgumentList '--disposable' -PassThru -WindowStyle Hidden
     if(!$p.WaitForExit(600000)){$p.Kill();throw 'The trial took more than ten minutes'}
     Get-Content -Encoding utf8 verification.txt
     if((Get-Content verification.txt)[-1] -ne 'PASS known apps'){throw 'Known apps trial failed'}

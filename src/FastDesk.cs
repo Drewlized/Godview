@@ -393,22 +393,6 @@ public static partial class Desktop{
         }
     }
 
-    // An open menu is a small window of its own, and not every app lists it under the window it belongs to.
-    // Bringing the window itself forward would close it. Only once this way of working is in use.
+    // Open menus are read too (OpenMenus), once this way of working is in use.
     static volatile bool menusToo;
-    static IntPtr[] OpenMenus(IntPtr h){
-        if(!menusToo)return [];
-        var found=new List<IntPtr>();
-        EnumWindows((w,_)=>{
-            if(MenuOf(h,w))found.Add(w);
-            return found.Count<4;
-        },IntPtr.Zero);
-        return found.ToArray();
-    }
-    static bool MenuOf(IntPtr h,IntPtr w){
-        if(!PopupOf(h,w))return false;
-        var name=new System.Text.StringBuilder(120);GetClassName(w,name,name.Capacity);
-        return Regex.IsMatch(name.ToString(),@"^#32768$|PopupWindowSiteBridge|Xaml_WindowedPopup|DropDown|Menu",RegexOptions.IgnoreCase);
-    }
-    internal static bool FrontIsMenuOf(IntPtr h)=>menusToo && MenuOf(h,GetForegroundWindow());
 }

@@ -58,11 +58,12 @@ public partial class Popup{
         }
         if(!captionTimer.IsEnabled){captionTimer.Interval=TimeSpan.FromMilliseconds(wait+10);captionTimer.Start();}
     }
-    bool CaptionsAllowed=>mini && Live && !check && !standby && mode!=4 && IsVisible && !modal;
+    bool CaptionsAllowed=>Live && !check && !standby && mode!=4 && IsVisible && !modal;
     void ShowWords(string text,int state){
         // Words that are only heard change nothing yet. They can come from a TV. The answer
         // ends when a request is accepted, or on stop.
         if(state!=1 && FloatReply(text))return;
+        if(!mini)return; // The open window shows them itself.
         try{(floatingWords??=new FollowCaption()).Present(text,state,Desktop.Target(previous),floating?.Where);}
         catch(Exception e)when(e is InvalidOperationException or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException){
             floatingWords?.Dispose();floatingWords=null;Flow(phrase,"floating caption unavailable");

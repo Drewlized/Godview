@@ -13,7 +13,7 @@ if (-not (Test-Path -LiteralPath $Chrome -PathType Leaf)) { throw 'Chrome execut
 function Assert-DisposableDesktop {
     if (-not [Environment]::UserInteractive) { throw 'An unlocked interactive Windows session is required.' }
     $session = (Get-Process -Id $PID).SessionId
-    if (Get-Process chrome,DrewOrbit -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session) {
+    if (Get-Process chrome,Godview,DrewOrbit -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session) {
         throw 'Chrome or Godview is present in this session. Use a separate disposable VM/session. No processes were terminated.'
     }
     if (!$AllowSingleDisplay -and [System.Windows.Forms.Screen]::AllScreens.Count -lt 2) {
@@ -37,7 +37,7 @@ function Build-Fixture([string]$variant) {
     $app = Join-Path $work "$variant-app"
     dotnet publish (Join-Path $source 'DrewOrbit.csproj') -c Release -r win-x64 --self-contained false -p:StartupObject=DrewOrbit.CardDrift -p:OutputType=Exe -o $app | Out-Host
     if ($LASTEXITCODE) { throw "$variant fixture build failed" }
-    return (Join-Path $app 'DrewOrbit.exe')
+    return (Join-Path $app 'Godview.exe')
 }
 $candidate = Build-Fixture 'candidate'
 

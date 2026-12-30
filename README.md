@@ -41,7 +41,7 @@ dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false
 pwsh -NoProfile -File tests/Offline.ps1
 ```
 
-The executable is written to `artifacts/program/DrewOrbit.exe`. Speech and inference models are provisioned separately. See [Windows setup](docs/SETUP.md) for first launch and model installation.
+The executable is written to `artifacts/program/Godview.exe`. Speech and inference models are provisioned separately. See [Windows setup](docs/SETUP.md) for first launch and model installation.
 
 ## Project layout
 
@@ -52,7 +52,7 @@ The executable is written to `artifacts/program/DrewOrbit.exe`. Speech and infer
 | [docs](docs/) | Goals, setup, status and engineering guidance |
 | [packaging](packaging/) | Packaging material |
 
-For the documentation map, open [Start here](START-HERE.md) or [Documentation map](docs/). The application retains the DrewOrbit assembly name and Drew Orbit data folder for compatibility with existing settings.
+For the documentation map, open [Start here](START-HERE.md) or [Documentation map](docs/). The program is `Godview.exe` and its data is in `%LOCALAPPDATA%\Godview`. The project file and the namespace still have the old name DrewOrbit. Data from a version with that name is carried over at the first start, see `src/OldName.cs`.
 
 [Static banner](docs/assets/vortex-banner.png) · [GODVIEW mark](docs/assets/godview-mark.png)
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -116,7 +117,7 @@ public static partial class Desktop
     }
     internal static bool RequiresQueuePoint(string words){
         string cmd=Actions.CommandText(words).TrimEnd('.','?','!').ToLowerInvariant();
-        if(AtPointer(cmd) || PageIntent(words)?.Point==true || CopyText.ScreenSource(cmd)=="point")return true;
+        if(AtPointer(cmd) || PageIntent(words)?.Point==true || CopyText.ScreenSource(cmd)=="point" || LongerJobs.On && MouseWords.Read(cmd) is {} mouse && (mouse.Pointed || mouse.Drops.Any(d=>d.From=="")))return true;
         // Keep generic playback continuations such as "play it" context based.
         return Regex.IsMatch(cmd,@"\b(?:this|that|pointing|cursor|here|there)\b") &&
             VideoGoal.Read(words,true)?.Mode=="pointed";
@@ -128,6 +129,12 @@ public static partial class Desktop
         if((!Candidate(h) && !IconHost(h)) || !GetWindowRect(h,out var r))return null;
         if(GetWindowThreadProcessId(h,out uint pid)==0 || pid==0)return null;
         return new(h,p,Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom),Environment.TickCount64,pid,Name(h));
+    }
+    // A place in a window that an answer is about, as if the person had pointed at it.
+    internal static Pointing? PointAt(IntPtr h,Point p){
+        if(!Viewable(h) || !GetWindowRect(h,out var r) || !(Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom) is var area && area.Contains(p)))return null;
+        if(GetWindowThreadProcessId(h,out uint pid)==0 || pid==0)return null;
+        return new(h,p,area,Environment.TickCount64,pid,Name(h));
     }
     internal static Snapshot CaptureMoment(IntPtr window,bool native=false)
     {

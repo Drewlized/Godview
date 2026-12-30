@@ -14,7 +14,7 @@ internal static class Program
     {
         try
         {
-            if (args.Length != 1) throw new ArgumentException("Pass the production DrewOrbit.dll path.");
+            if (args.Length != 1) throw new ArgumentException("Pass the production Godview.dll path.");
             var appPath = Path.GetFullPath(args[0]);
             var appDirectory = Path.GetDirectoryName(appPath)!;
             AssemblyLoadContext.Default.Resolving += (context, name) =>

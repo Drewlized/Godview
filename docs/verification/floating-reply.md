@@ -1,6 +1,6 @@
 # Floating reply
 
-GODVIEW's answer writes itself beside a small circle, on the display being used or on one the person names.
+GODVIEW's answer writes itself beside a small circle, on the display being used or on one the person names. It does so with the small bar and with the open window. The open window also keeps the full text, and an approval is only shown there. Words the window opens over are taken away.
 
 Settings has two looks and a speed slider from a quarter to double speed. **Trail** is the default: dark letters with a light edge and no background. **Ink** has white letters on solid black that is only as big as the words need. Its circle runs beside the words, and when the writing ends it slides out, swings once and closes.
 
@@ -62,3 +62,4 @@ If no place is free of private windows, protected apps and full-screen games, th
 10. Turn off animation effects in Windows and ask again.
 11. Say "make it bigger" twice, "make it red", "move it there" and "move it to the other screen" while a reply is up. Then ask something new: size and color stay, the place does not.
 12. With no reply showing, say "make it bigger" in Word. GODVIEW must treat it as a normal request.
+13. Open the big window and ask by typing and by voice. The answer writes itself beside the window and stands in it too. Open the window while an answer is being written: the words stay, unless the window covers them.
