@@ -19,6 +19,12 @@ These are decimal download sizes. Allow additional disk space for runtime extrac
 
 The [pinned model records](../../src/strong-models.txt) use GGUF weights and a matching multimodal projector. The model cards list Apache 2.0. The [runtime archive](https://github.com/ggml-org/llama.cpp/releases/tag/b13805) and its digest are in [the installer manifest](../../src/speech-models.txt). The current [llama.cpp multimodal guide](https://github.com/ggml-org/llama.cpp/blob/master/docs/multimodal.md), also checked via Context7, explains the model/projector pair. Upstream capabilities do not prove support in the pinned build.
 
+## Publishers to avoid
+
+Never download or load a model from the Hugging Face accounts `Mir2k` or `timdedid`. The owner supplied a video on 2026-12-30 that names five of their models as malware and asked for them to be avoided. The report was not checked independently. The account-wide rule is deliberately wider than those five models.
+
+For every other model, use the original publisher or a well-established converter, pin the revision and check the SHA-256 before loading. `src/Verify.cs` fails if a built-in model list names an avoided account. That check does not see files a person adds by hand.
+
 ## Computer-use candidates to test
 
 These are source leads reviewed on 2026-12-30. None of the following weights were added to the installer or tested in GODVIEW. Licenses are from the publisher pages. Compare proposed target locations offline first. A predicted coordinate must pass GODVIEW's own target, visibility, focus, consent and cancellation checks before any input.

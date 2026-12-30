@@ -1002,6 +1002,13 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             Assert(turns.Count==6 && turns[0].q=="q3","Six ordinary exchanges are kept");
             Brain.Remember(turns,"long",string.Concat(Enumerable.Repeat("😀",4000)));
             Assert(turns.Count==1 && System.Text.Encoding.UTF8.GetString(System.Text.Encoding.UTF8.GetBytes(turns[0].a))==turns[0].a,"Shortened text never splits a character");
+            // The person asked for these Hugging Face accounts to be avoided after a malware report.
+            string[] avoided=["Mir2k","timdedid"];
+            var sources=typeof(Actions).Assembly.GetManifestResourceNames()
+                .Select(n=>{ using var r=new StreamReader(typeof(Actions).Assembly.GetManifestResourceStream(n)!); return r.ReadToEnd(); })
+                .SelectMany(t=>System.Text.RegularExpressions.Regex.Matches(t,@"https://huggingface\.co/([\w.-]+)/[\w.-]+/resolve/").Select(m=>m.Groups[1].Value)).ToArray();
+            Assert(sources.Length>=10,"The model lists were read");
+            Assert(!sources.Any(p=>avoided.Contains(p,StringComparer.OrdinalIgnoreCase)),"No model comes from an avoided publisher");
             var free=new Remote(Remote.Router,Remote.Auto,true,false,"placeholder");
             Assert(free.Valid && !new Remote(Remote.Router,"paid",true,false,"placeholder").Valid && Remote.Bundled().All(x=>new Remote(Remote.Router,x.Id,x.Vision,false,"x").Valid),"Only free OpenRouter routes");
             Assert(System.Text.Encoding.UTF8.GetString(free.Payload(new(),false)).Contains("max_price"),"Zero-price provider filter");
