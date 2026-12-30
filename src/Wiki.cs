@@ -103,7 +103,7 @@ public static partial class Desktop{
             var value=(ValuePattern)Recheck(previous).Box.GetCurrentPattern(ValuePattern.Pattern);
             ct.ThrowIfCancellationRequested();
             value.SetValue(term);
-            if(ct.WaitHandle.WaitOne(120))ct.ThrowIfCancellationRequested();
+            ShortPause.Wait(()=>Val(initial.Box)==term,120,ct);
             var submit=Recheck(term).Submit;
             ct.ThrowIfCancellationRequested();
             Press(submit);

@@ -1309,7 +1309,8 @@ public partial class Popup : Window
                 if(ordinary)routineApproved=true;
                 idle=Desktop.Measure();
             }
-            else {Thread(step,desc);await Task.Delay(Desktop.AtPointer(goal)?10:70,token);}
+            // Lets everything that came in first, such as a click on Stop or new words, be handled before the action.
+            else {Thread(step,desc);await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);}
             if(auto){
                 var (objection,asked)=await SecondLook(goal,h,act,value,pressed,token,traceId);
                 if(objection!=null)return objection;
