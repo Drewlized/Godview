@@ -355,7 +355,7 @@ partial class Popup{
         Point(3500);
         await p.SayLate("click this",1750);Is(p.pointedAt==100,"pointer from 1.75 s ago: "+p.pointedAt);
         await p.SayLate("click that one",1200);Is(p.pointedAt==900,"pointer from 1.2 s ago: "+p.pointedAt);
-        await p.SayLate("click here",60000);Is(p.pointedAt==3500,"places from another time do not count: "+p.pointedAt);
+        await p.SayLate("click here",60000);Is(p.pointedAt==900 && p.caption.Contains("too late"),"a minute late is skipped: "+p.pointedAt);
         await p.SayLate("click this now",0);Is(p.pointedAt==3500,"live words use the pointer of now: "+p.pointedAt);
         Desktop.Pointer=null;
         // The same words twice are two requests when they waited, and one double reading when they did not.
