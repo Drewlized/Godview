@@ -59,7 +59,7 @@ public partial class Popup
         }
         if(action is "--hide" or "--stop")StopWatches();
         if(action=="--hide"){Dismiss(this,new());return;}
-        if(action=="--stop"){Cancel(this,new());return;}
+        if(action=="--stop"){StopSaid("stop");return;}
         if(action=="--open"){Reveal(false);return;}
         if(action=="--settings")
         {
@@ -740,7 +740,7 @@ public partial class Popup
         if(standby){
             if(!final)return;
             var sleeping=Actions.CommandText(words).ToLowerInvariant();
-            if(StopWords(sleeping)){Cancel(this,new());return;}
+            if(StopWords(sleeping)){StopSaid(sleeping);return;}
             if(Wake(sleeping))Park(false);
             else if(samples.Length>4800 && session==null)_=CheckWake(Refine(samples,token),++phrase,token);
             return;
@@ -773,7 +773,7 @@ public partial class Popup
         if(!final && mode==3 && Regex.IsMatch(cmd,@"^(?:stop|quiet|wait|hold on)$")){
             EndTurn();State(1,"Listening");Caption("Listening…");return;
         }
-        if(final && StopWords(cmd)){Cancel(this,new());return;}
+        if(final && StopWords(cmd)){StopSaid(cmd);return;}
         if(mode==4){
             if(Regex.IsMatch(cmd,@"^(?:yes|allow|continue|confirm|approve|ok|okay|go ahead|do it)$"))return;
             if(final && Regex.IsMatch(cmd,@"^(?:no|hold on|wait|skip)$")){EndTurn();State(1,"Listening");Caption("Skipped");return;}
@@ -816,7 +816,7 @@ public partial class Popup
         int epoch=speechEpoch;
         string text=await decode;
         if(!StillOwned(null,epoch,token) || id!=phrase || heard!="" || session!=null || IsEcho(text))return;
-        if(StopWords(text)){Cancel(this,new());return;}
+        if(StopWords(text)){StopSaid(text);return;}
         if(Intent.MicCheck(text)){Run(text,conversationOnly:true,fromMic:true);return;}
         Flow(id,"uncorroborated recovery ignored");
     }
@@ -989,7 +989,7 @@ public partial class Popup
                 // A longer utterance reduced to an ambiguous fragment cannot justify a command.
                 Caption("I missed that. Please repeat.");return;
             }
-            if(StopWords(words)){Cancel(this,new());return;}
+            if(StopWords(words)){StopSaid(words);return;}
             if(AnswerHeard(words,id))return;
             if(NeedsCompleteSpeech(words) && HeardRequest.Negative(words)){
                 HoldNegatedSpeech(words,true,streaming);
