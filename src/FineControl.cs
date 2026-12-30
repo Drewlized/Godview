@@ -42,6 +42,23 @@ public static partial class Desktop{
     }
 }
 internal static class SoundRequest{
+    // Compare semantics only. This cannot turn either hypothesis into a command.
+    internal static bool Disagree(string first,string final){
+        if(!Regex.IsMatch(first,@"(?i)\b(volume|sound|audio|louder|quieter|turn|speakers?)\b") &&
+           !Regex.IsMatch(final,@"(?i)\b(volume|sound|audio|louder|quieter|turn|speakers?)\b"))return false;
+        static string? Meaning(string words){
+            var direct=Actions.Volume.DirectLevel(Actions.CommandText(words).ToLowerInvariant());
+            if(direct!=null)return $"set volume to {direct}%";
+            var request=Resolve(words);
+            return request is "mute" or "unmute"?null:request;
+        }
+        var a=Meaning(first);
+        var b=Meaning(final);
+        if(a==b)return false;
+        // Never infer a percentage from a missing, opposite or different quantity.
+        return a?.StartsWith("set volume to ")==true || b?.StartsWith("set volume to ")==true ||
+            a!=null && b!=null;
+    }
     internal static string? Resolve(string text){
         string cmd=Actions.CommandText(text).ToLowerInvariant();
         if(Intent.MicCheck(text)||Intent.IsDiscussion(text)||Regex.IsMatch(cmd,@"\b(?:never|not|no|don.t|without|why|what|how|if|but|then|instead|mic|microphone|brightness|speed|zoom|youtube|browser|video|tab|spotify|slider|game|screen|search|type|write|copy|play|music|song|read|pause|settings|open)\b"))return null;

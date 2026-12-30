@@ -17,9 +17,35 @@ public static partial class Desktop
         internal int Pages=>(Items.Length+23)/24;
         internal Choice[] Page(int page)=>Items.Skip(page*24).Take(24).ToArray();
     }
-    internal static Board NumberControls(IntPtr h){
-        Inspect(h);
-        var view=RequireView(h);
+    static int numbering;
+    internal static Task<Board> NumberControlsAsync(IntPtr h,CancellationToken token)=>
+        ReadBoard(ct=>NumberControls(h,ct),token);
+    static async Task<T> ReadBoard<T>(Func<CancellationToken,T> read,CancellationToken token){
+        token.ThrowIfCancellationRequested();
+        using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(5));
+        var stop=deadline.Token;
+        if(Interlocked.CompareExchange(ref numbering,1,0)!=0)
+            throw Error("Still reading controls. Try again shortly.");
+        // A timed-out native provider retains its slot but cannot publish an action view.
+        var work=Task.Run(()=>{
+            try{return read(stop);}
+            finally{Volatile.Write(ref numbering,0);}
+        });
+        _=work.ContinueWith(t=>{_=t.Exception;},CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted|TaskContinuationOptions.ExecuteSynchronously,TaskScheduler.Default);
+        try{
+            var result=await work.WaitAsync(stop).ConfigureAwait(false);
+            stop.ThrowIfCancellationRequested();
+            return result;
+        }catch(OperationCanceledException)when(stop.IsCancellationRequested && !token.IsCancellationRequested){
+            throw new TimeoutException("Reading controls took too long. Try again.");
+        }
+    }
+    static Board NumberControls(IntPtr h,CancellationToken stop){
+        View? snapshot=null;
+        InspectCore(h,false,stop:stop,isolated:v=>snapshot=v);
+        var view=ValidateView(h,snapshot);
         var items=new List<Choice>();
         for(int i=0;i<view.Items.Count;i++){
             var item=view.Items[i];var r=item.Rect;
@@ -38,14 +64,40 @@ public static partial class Desktop
     }
     internal static bool BoardValid(Board b)=>Target(b.Window)==b.Window && Name(b.Window)==b.Title &&
         GetWindowRect(b.Window,out var r) && Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom)==b.Area && !IsIconic(b.Window);
-    internal static bool Choose(Board b,Choice c){
+    internal static void RequireChoice(Board b,long revision){
+        lock(viewLock){
+            if(revision!=generation || !ReferenceEquals(current,b.State))
+                throw Error("The numbered controls changed. Ask for numbers again.");
+        }
+    }
+    internal static async Task<(bool ordinary,long revision,string description)> ChooseAsync(Board b,Choice c,CancellationToken token){
+        long observed;
+        lock(viewLock)observed=generation;
+        var result=await ReadBoard(ct=>CheckChoice(b,c,ct),token).ConfigureAwait(false);
+        lock(viewLock){
+            token.ThrowIfCancellationRequested();
+            if(observed!=generation)throw Error("The view changed. Ask for numbers again.");
+            current=(View)b.State;
+            return (result.ordinary,++generation,result.description);
+        }
+    }
+    static (bool ordinary,string description) CheckChoice(Board b,Choice c,CancellationToken token){
+        token.ThrowIfCancellationRequested();
         if(!BoardValid(b) || !b.Items.Contains(c))throw Error("The window changed. Ask for numbers again.");
-        lock(viewLock){generation++;current=(View)b.State;}
-        var item=ResolveItem(b.Window,c.Id.ToString(),0,0);
+        var view=ValidateView(b.Window,(View)b.State);
+        var item=ResolveInView(view,c.Id.ToString(),0,0);
         if(item==null || !Unchanged(item))throw Error("That control changed. Ask for numbers again.");
-        if(item.Kind is "ListItem" or "TreeItem" && !item.Element.TryGetCurrentPattern(System.Windows.Automation.SelectionItemPattern.Pattern,out _))return false;
-        if(item.Kind=="Image")return !Sensitive(item.Label);
-        return OrdinaryClick(item.Kind,item.Label,"click "+item.Label,true,item.Element.TryGetCurrentPattern(System.Windows.Automation.TogglePattern.Pattern,out _));
+        bool Ordinary(){
+            if(item.Kind is "ListItem" or "TreeItem" && !item.Element.TryGetCurrentPattern(System.Windows.Automation.SelectionItemPattern.Pattern,out _))return false;
+            if(item.Kind=="Image")return !Sensitive(item.Label);
+            return OrdinaryClick(item.Kind,item.Label,"click "+item.Label,true,item.Element.TryGetCurrentPattern(System.Windows.Automation.TogglePattern.Pattern,out _));
+        }
+        bool ordinary=Ordinary();
+        token.ThrowIfCancellationRequested();
+        if(!BoardValid(b))throw Error("The window changed. Ask for numbers again.");
+        string target=b.Title;
+        if(view.Layout.Length>1)target+=" · "+DisplayLabel(b.Window);
+        return (ordinary,DescribeClick(item,target));
     }
 }
 

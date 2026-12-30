@@ -19,10 +19,11 @@ internal sealed class Streaming : IDisposable
     internal static Func<bool>? PartialVoice;
     readonly OnlineRecognizer decoder;
     internal Func<float[],Task<float>>? Completion;
-    public Streaming()
+    public Streaming():this(ModelStore.VoiceAsset){}
+    internal Streaming(Func<string,string> resolve)
     {
         var cfg=new OnlineRecognizerConfig();
-        string FileAt(string n)=>ModelStore.VoiceAsset(Path.Combine("stream",n));
+        string FileAt(string n)=>resolve(Path.Combine("stream",n));
         cfg.ModelConfig.Transducer.Encoder=FileAt("encoder.int8.onnx");
         cfg.ModelConfig.Transducer.Decoder=FileAt("decoder.int8.onnx");
         string joiner=FileAt("joiner.int8.onnx");
@@ -49,6 +50,23 @@ internal sealed class Streaming : IDisposable
         string last="";
         readonly Action<float[]?>? pause;
         int quiet, endpoint=-1, voiced;bool pending;
+        string? classified;
+        int baseGap;
+        bool useCompletion;
+        int RequiredGap(){
+            if(classified!=last){
+                classified=last;
+                baseGap=Gap(last);
+                useCompletion=last.Contains(' ') &&
+                    !Regex.IsMatch(last,@"(?i)^(stop|cancel|quiet|wait|hold on)\b");
+            }
+            return AdjustGap(baseGap,useCompletion && probability is {IsCompletedSuccessfully:true}
+                ?probability.Result:1f);
+        }
+        internal static int AdjustGap(int minimum,float completion)=>
+            completion<.5f?Math.Max(minimum,completion<.25f?19200:14560):minimum;
+        internal static bool Ready(int quietSamples,int sinceEndpoint,int total,int gap)=>
+            quietSamples>=gap || sinceEndpoint>=Math.Max(16000,gap) || total>=24*16000;
         readonly Func<float[],Task<float>>? completion;
         Task<float>? probability;
         double floor=.00055;
@@ -57,8 +75,10 @@ internal sealed class Streaming : IDisposable
         static int Gap(string words)
         {
             if(Regex.IsMatch(words,@"(?i)\b(and|then|also|but|next|except|please|after|before|or|to|the|with|for|on|instead|actually|uh|um)$"))return 14400;
-            if(Regex.IsMatch(words,@"(?i)\b(then|click|type|check|enable|disable|change|select|choose|leave|apply|turn on|turn off)\b") && words.Split(' ').Length>=6)return 12800;
-            return words.Split(' ').Length>=9?9600:5120;
+            int count=1;
+            foreach(char c in words)if(c==' ')count++;
+            if(Regex.IsMatch(words,@"(?i)\b(then|click|type|check|enable|disable|change|select|choose|leave|apply|turn on|turn off)\b") && count>=6)return 12800;
+            return count>=9?9600:5120;
         }
         // Start the second pass only during a real pause. Any renewed audio
         // invalidates the partial transcription, including a soft final word.
@@ -70,6 +90,8 @@ internal sealed class Streaming : IDisposable
             floor=Math.Clamp(floor+(rms-floor)*(rms<floor?.12:.0018),.0001,.008);
             if(rms>Math.Max(.0015,floor*2.25)){
                 voiced+=block.Length;
+                // A renewed phrase invalidates the old pause even before ASR catches up.
+                if(quiet>=2240 && recorded.Count<24*16000)endpoint=-1;
                 quiet=0;
                 if(pending){pending=false;probability=null;pause?.Invoke(null);}
             }else{
@@ -85,15 +107,18 @@ internal sealed class Streaming : IDisposable
         public Feed(Streaming engine,Action<string,bool,float[]> callback, Action<float[]?>? pause=null)
         {
             completion=engine.Completion;this.pause=pause;
-            decoder=engine.decoder;stream=decoder.CreateStream();update=callback;
+            decoder=engine.decoder;update=callback;
+            try{stream=decoder.CreateStream();}
+            catch{gate.Dispose();throw;}
         }
-                readonly Voice.Endpoint gate=new();
+        readonly Voice.SpeechGate gate=new();
         int checkedAt; string pendingText="";
         bool speech;
         internal int Suppressed;
         bool Speech(bool final){
             if(speech)return true;
-            if(recorded.Count<2048 || (!final && recorded.Count-checkedAt<2560))return false;
+            if(recorded.Count<2048 || recorded.Count==checkedAt ||
+                (!final && recorded.Count-checkedAt<2560))return false;
             checkedAt=recorded.Count;
             return speech=gate.ContainsSpeech(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(recorded));
         }
@@ -101,7 +126,11 @@ internal sealed class Streaming : IDisposable
         {
             recorded.AddRange(buffer);
             WatchPause(buffer);
-            if(recorded.Count>16000*28)recorded.RemoveRange(0,16000);
+            if(recorded.Count>16000*28){
+                recorded.RemoveRange(0,16000);
+                checkedAt=Math.Max(0,checkedAt-16000);
+                if(endpoint>=0)endpoint=Math.Max(0,endpoint-16000);
+            }
             stream.AcceptWaveform(16000,buffer);
             while(decoder.IsReady(stream))
             {
@@ -109,18 +138,11 @@ internal sealed class Streaming : IDisposable
                 string words=decoder.GetResult(stream).Text.Trim();
                 if(words!="")pendingText=words;
                 if(words!="" && last!=words && Speech(false)){
-                    last=words;endpoint=-1;update(words,false,recorded.Count>=14400 && PartialVoice?.Invoke()==true?recorded.TakeLast(32000).ToArray():Array.Empty<float>());
+                    last=words;endpoint=-1;update(words,false,recorded.Count>=14400 && PartialVoice?.Invoke()==true?System.Runtime.InteropServices.CollectionsMarshal.AsSpan(recorded)[Math.Max(0,recorded.Count-32000)..].ToArray():Array.Empty<float>());
                 }
                 if(decoder.IsEndpoint(stream) && endpoint<0)endpoint=recorded.Count;
             }
-            if(endpoint<0)return;
-            int gap=Gap(last);
-            if(probability is {IsCompletedSuccessfully:true} && probability.Result<.5f &&
-               last.Split(' ').Length>1 && !Regex.IsMatch(last,@"(?i)^(stop|cancel|quiet|wait|hold on)\b"))
-                gap=Math.Max(gap,probability.Result<.25f ? 19200 : 14560);
-            bool silent=quiet>=gap;
-            bool noiseTimeout=recorded.Count-endpoint>=16000;
-            if(!silent && !noiseTimeout && recorded.Count<24*16000)return;
+            if(endpoint<0 || !Ready(quiet,recorded.Count-endpoint,recorded.Count,RequiredGap()))return;
             if(!Speech(true)){Suppressed++;pause?.Invoke(null);}
             else if(pendingText!="")update(pendingText,true,recorded.ToArray());
             else if(voiced>=3072 && recorded.Count>=8000 && quiet>=6400){
@@ -130,7 +152,7 @@ internal sealed class Streaming : IDisposable
             speech=false;checkedAt=0;pendingText="";probability=null;decoder.Reset(stream);last="";recorded.Clear();pending=false;quiet=0;endpoint=-1;voiced=0;
 
         }
-        public void Dispose(){stream.Dispose();gate.Dispose();}
+        public void Dispose(){try{stream.Dispose();}finally{gate.Dispose();}}
     }
     public async Task Listen(Voice voice,Action<string,bool,float[]> callback,Action<float> meter,CancellationToken token,Action<float[]?>? pause=null)
     {
@@ -161,7 +183,10 @@ internal sealed class Streaming : IDisposable
             var health=new MicHealth(deviceName,stereo?48000:16000,Dropped);
             using var mic=new WaveInEvent{DeviceNumber=index,WaveFormat=stereo?new WaveFormat(48000,16,2):new WaveFormat(16000,16,1),BufferMilliseconds=32,NumberOfBuffers=5};
             // A missing packet invalidates this utterance; never concatenate audio across a gap.
-            var queue=Channel.CreateBounded<(float[] pcm,long at)>(new BoundedChannelOptions(64){SingleReader=true,FullMode=BoundedChannelFullMode.Wait});
+            const int capacity=64;
+            long maxAge=capacity*mic.BufferMilliseconds;
+            long? processingAt=null;
+            var queue=Channel.CreateBounded<(float[] pcm,long at,long received)>(new BoundedChannelOptions(capacity){SingleReader=true,FullMode=BoundedChannelFullMode.Wait});
             var clean=new MicrophoneFilter(voice.OutputReference);
             var stopped=new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
             var callbacks=new object();
@@ -177,6 +202,12 @@ internal sealed class Streaming : IDisposable
                 ct.ThrowIfCancellationRequested();
                 if(!route.Current())throw new IOException("Microphone selection changed.");
                 if(Volatile.Read(ref failure) is Exception error)throw new IOException("Continuous microphone capture failed: "+error.Message,error);
+                // A stalled consumer can exceed the entire queue's time budget
+                // without overflowing it. Never publish that packet's transcript.
+                if(processingAt is long received && Environment.TickCount64-received>=maxAge){
+                    Interlocked.Increment(ref Dropped);
+                    throw new IOException("Microphone processing fell behind. Please repeat the request.");
+                }
             }
             void CheckDevice()
             {
@@ -194,7 +225,12 @@ internal sealed class Streaming : IDisposable
                         if(count<0 || count>e.Buffer.Length || count%(stereo?4:2)!=0)
                             throw new IOException("Invalid microphone packet.");
                         if(count==0)return;
-                        Interlocked.Exchange(ref lastPacket,Environment.TickCount64);
+                        long received=Environment.TickCount64;
+                        long prior=Interlocked.Exchange(ref lastPacket,received);
+                        if(prior!=0 && received-prior>=3000){
+                            Fail(new IOException("Microphone stopped sending audio."));
+                            return;
+                        }
                         float gain=Math.Clamp(voice.Gain,.25f,4f);
                         float[] block=converter?.Convert(e.Buffer.AsSpan(0,count),gain)??new float[count/2];
                         if(converter==null)
@@ -205,7 +241,7 @@ internal sealed class Streaming : IDisposable
                         if(block.Length==0)return;
                         health.Observe(block,Environment.TickCount64);
                         Observe?.Invoke(block);
-                        if(!queue.Writer.TryWrite((block,voice.OutputReference.Position)))
+                        if(!queue.Writer.TryWrite((block,voice.OutputReference.Position,received)))
                         {
                             Interlocked.Increment(ref Dropped);
                             Fail(new IOException("Microphone processing fell behind; audio continuity was lost."));
@@ -245,6 +281,7 @@ internal sealed class Streaming : IDisposable
                 Health=health;CaptureRate=mic.WaveFormat.SampleRate;
                 await foreach(var chunk in queue.Reader.ReadAllAsync(ct).ConfigureAwait(false))
                 {
+                    processingAt=chunk.received;
                     RequireCurrent();
                     long now=Environment.TickCount64;
                     if(now>=nextCheck){CheckDevice();nextCheck=now+250;}
@@ -280,8 +317,8 @@ internal sealed class Streaming : IDisposable
 // at an unknown output-to-microphone delay and subtract just that component.
 internal sealed class MicrophoneFilter(PlaybackReference source)
 {
-    readonly float[] reference=new float[10240];
-    readonly float[] energy=new float[10241];
+    readonly float[] reference=new float[PlaybackReference.HistorySamples];
+    readonly float[] energy=new float[PlaybackReference.HistorySamples+1];
     float dc;
     float floor=.00065f, minimum=float.MaxValue;
     int age, hold;
@@ -323,16 +360,19 @@ internal sealed class MicrophoneFilter(PlaybackReference source)
         }
         float power=Dot(mic,mic,0);
         float reduction=1;
-        if(mic.Length>=160 && power>1e-7f*mic.Length && source.Copy(at,reference)){
-            for(int j=0;j<reference.Length;j++)energy[j+1]=energy[j]+reference[j]*reference[j];
-            int peak=Match(mic,power,0,reference.Length-mic.Length,.50f);
+        if(mic.Length>=160 && power>1e-7f*mic.Length && source.Copy(at,reference,out int padding)){
+            // A partially overlapping packet can still contain the start of speech.
+            int first=Math.Max(0,padding-mic.Length+1);
+            Array.Clear(energy,first,padding-first+1);
+            for(int j=padding;j<reference.Length;j++)energy[j+1]=energy[j]+reference[j]*reference[j];
+            int peak=Match(mic,power,first,reference.Length-mic.Length,.50f);
             if(peak>=0){
                 float initial=power;
                 power=Dot(mic,mic,0);
                 // A few local projections cover fractional delays, coloration
                 // and early reflections. Keep unrelated near speech audible.
                 for(int tap=0;tap<5 && power>initial*.001f;tap++){
-                    if(Match(mic,power,peak-1024,peak+1024,.39f)<0)break;
+                    if(Match(mic,power,Math.Max(first,peak-1024),peak+1024,.39f)<0)break;
                     power=Dot(mic,mic,0);
                 }
                 float unexplained=power/initial;

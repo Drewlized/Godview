@@ -34,16 +34,23 @@ internal static class ScreenText
             return id!=""?new Proposal("click",id,0,0):new Proposal("click","",result.x,result.y){Image=image};
         }catch(Exception)when(!token.IsCancellationRequested){return null;}
     }
-    internal static string Selection(IntPtr h){
+    internal static readonly BoundedTextReader Selections=new(),VisibleText=new();
+    internal static string Selection(IntPtr h,CancellationToken token){
         if(!Desktop.Viewable(h))return "";
         var root=AutomationElement.FromHandle(h);
         var field=AutomationElement.FocusedElement;
         if(field==null || field.Current.IsPassword || !Desktop.InWindow(h,field) ||
             !field.TryGetCurrentPattern(TextPattern.Pattern,out var p))return "";
         var ancestor=field;
-        for(int depth=0;ancestor!=null && depth<80 && !ancestor.Equals(root);depth++)ancestor=TreeWalker.RawViewWalker.GetParent(ancestor);
+        for(int depth=0;ancestor!=null && depth<80 && !ancestor.Equals(root);depth++){
+            token.ThrowIfCancellationRequested();
+            ancestor=TreeWalker.RawViewWalker.GetParent(ancestor);
+        }
         if(ancestor==null || !ancestor.Equals(root))return "";
-        return string.Join(" ",((TextPattern)p).GetSelection().Select(s=>s.GetText(6000))).Trim();
+        return string.Join(" ",((TextPattern)p).GetSelection().Select(s=>{
+            token.ThrowIfCancellationRequested();
+            return s.GetText(6000);
+        })).Trim();
     }
 }
 public partial class Popup
@@ -51,13 +58,17 @@ public partial class Popup
     internal static bool TextRequest(string cmd)=>Regex.IsMatch(cmd,@"^(?:read|copy)(?: out| aloud)? (?:the |my |all |all the )?(?:selected text|selection|highlighted text|what i selected|text on (?:the |this |my )?(?:screen|window|page)|screen text|visible text|text in this window)(?: aloud| to me| to the clipboard)?$");
     async Task<string> ReadVisible(string cmd,IntPtr h,CancellationToken token){
         bool selection=Regex.IsMatch(cmd,"select|highlight");
-        string text=selection?await Task.Run(()=>ScreenText.Selection(h),token):
-            (await Task.Run(async()=>await ScreenText.Read(Operator.Capture(h,true),"",token),token).WaitAsync(TimeSpan.FromSeconds(5),token)).text;
+        var text=selection?await ScreenText.Selections.TryRead(ct=>ScreenText.Selection(h,ct),TimeSpan.FromSeconds(5),token):
+            await ScreenText.VisibleText.TryReadAsync(async ct=>
+                (await ScreenText.Read(Operator.Capture(h,true),"",ct)).text,TimeSpan.FromSeconds(5),token);
         token.ThrowIfCancellationRequested();
+        if(text==null)return "The text reader is busy or timed out. Try again.";
+        if(Desktop.Target(h)!=h)return "The window changed. Please try again.";
         if(string.IsNullOrWhiteSpace(text))return selection?"Select text in the active app first.":"I couldn’t read any text there.";
         if(cmd.StartsWith("copy")){
-            if(Desktop.Target(h)!=h) return "The window changed. Nothing copied.";
             await TaskCheckpoint(token);
+            token.ThrowIfCancellationRequested();
+            if(Desktop.Target(h)!=h)return "The window changed. Nothing copied.";
             return CopyText.Commit(text,"Copied the "+(selection?"selection.":"visible text."));
         }
         return text[..Math.Min(2400,text.Length)];

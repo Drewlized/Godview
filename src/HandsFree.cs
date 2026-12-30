@@ -50,23 +50,25 @@ public partial class Popup
         else CodeHint.Text="Say “approve this step”";
     }
     void Park(bool value){
+        if(value)playbackPanel?.Stop();
         ResetTurns();Desktop.DropPanels();HideGuide();floatingWords?.Hide();
         EndTurn();ClearNumbers();standby=value;heard=earlyDone="";phrase++;DropDraft();predictions.Reset();
-        moments.Clear();frameTarget=0;spokenPoint=null;ClearVideo();liveControls=null;
+        InvalidateView(0);spokenPoint=null;ClearVideo();liveControls=null;
         CaptureLabel.Text=value?"Mic only":"";
         State(1,value?"Standby":"Listening");
         var note=value?"Mic on · screen paused · say “Godview, wake up”":"Listening again";
         Caption(note);if(!mini)Thread(value?"Standby":"Live voice",note);
     }
-    long shownAt;
+    long shownAt,numbersChangedAt;
     void ClearNumbers(){
+        if(numberBoard!=null)numbersChangedAt=Now;
         teachTarget=null;numberBoard=null;overlay?.Dispose();overlay=null;numberPage=0;
     }
     void DrawNumbers(){
         if(numberBoard==null)return;
         overlay?.Dispose();
         overlay=new NumberBoard(numberBoard,numberPage);
-        overlay.Show();shownAt=Now;
+        overlay.Show();numbersChangedAt=shownAt=Now;
     }
     void CheckNumbers(){
         if(mode==4 && reviewCode!=0 && Now>=expires){
@@ -76,6 +78,14 @@ public partial class Popup
             ClearNumbers();Caption("Numbers closed · ask to show them again");
         }
     }
+    internal static bool ChoiceStillVisible(Desktop.Snapshot? arrival,long changedAt,IntPtr? boardWindow){
+        if(arrival==null)return boardWindow==null;
+        return arrival.At>changedAt && (boardWindow==null || boardWindow==arrival.Window);
+    }
+    bool NumberedChoice(string words)=>numberBoard!=null && ChoiceIndex(words)!=null;
+    bool ChangedChoice(string words,Desktop.Snapshot? arrival)=>
+        (numberBoard!=null || arrival!=null && arrival.At<=numbersChangedAt) &&
+        ChoiceIndex(words)!=null && !ChoiceStillVisible(arrival,numbersChangedAt,numberBoard?.Window);
     internal static int? ChoiceIndex(string words){
         string q=Actions.CommandText(words).ToLowerInvariant();
         q=Regex.Replace(q,@"^(?:(?:click|select|tap|choose|pick|press|go to|use|open)(?: on)? )?(?:(?:the )?(?:number|option|button) |#)?","");
@@ -87,7 +97,7 @@ public partial class Popup
     async Task<string> Numbers(string cmd,IntPtr target,CancellationToken token){
         if(NumberRequest(cmd)){
             ClearNumbers();
-            var board=await Task.Run(()=>Desktop.NumberControls(target),token).WaitAsync(TimeSpan.FromSeconds(5),token);
+            var board=await Desktop.NumberControlsAsync(target,token);
             token.ThrowIfCancellationRequested();
             if(!Desktop.BoardValid(board))return "The window changed. Ask again.";
             numberBoard=board;
@@ -100,11 +110,11 @@ public partial class Popup
             if(index>=page.Length)return "Choose a visible number.";
             var item=page[index];var learnFrom=teachTarget;ClearNumbers();
             var idle=await Desktop.ReadyForRequest(token);
-            bool ordinary=await Task.Run(()=>Desktop.Choose(board,item),token);
+            var (ordinary,revision,desc)=await Desktop.ChooseAsync(board,item,token);
             token.ThrowIfCancellationRequested();
             idle.RequireUnchanged();
             string id=item.Id.ToString();
-            string desc=Desktop.Describe(board.Window,"click",id,0,0);
+            Desktop.RequireChoice(board,revision);
             if(!ordinary || Navigate.IsChecked!=true){
                 await Review(cmd,desc,"Allow step",token);
                 idle=await Desktop.ReadyForRequest(token);
@@ -117,9 +127,10 @@ public partial class Popup
                 idle.RequireUnchanged();
                 await Task.Run(()=>{
                     if(!Desktop.BoardValid(board))throw new InvalidOperationException("The window changed. Ask for numbers again.");
+                    Desktop.RequireChoice(board,revision);
                     Desktop.Execute(board.Window,"click",id,0,0,token,true,checkInput:after=>{
                         if(after)idle.RequireInput(Desktop.Measure(),true);
-                        else idle.RequireUnchanged();
+                        else {idle.RequireUnchanged();Desktop.RequireChoice(board,revision);}
                     });
                 },token);
             }finally{Opacity=1;}

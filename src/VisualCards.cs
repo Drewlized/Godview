@@ -20,7 +20,7 @@ public static partial class Desktop
         return Regex.IsMatch(s,@"^(?:(?:um|uh|just|can we|could we|i want to|i d like to|i would like to|let s) )*(?:play|watch|put on|open|show me|choose|pick|click(?: on)?|i d like|i want|i would like)\b") &&
             Regex.IsMatch(s,@"\b(?:thumbnail|clip|video|one|preview)\b") &&
             (Regex.IsMatch(s,@"\b(?:one|video|thumbnail|clip|preview) (?:with|showing|that has|that shows|where you see|featuring|that looks like|depicting)\b|\b(?:blue|red|orange|green|pink|purple|violet|yellow|white|black|teal|gold|gray|grey|logo|icon|symbol) (?:one|thumbnail|clip|video|preview)\b") ||
-             Regex.IsMatch(speech,@"\b\d{1,2}:\d\d\b"));
+             CardDurationEvidence.HasDuration(speech));
     }
     // A duration may be a child text run even when the parent link has a different accessible name.
     // Keep it tied to that link. Never click on an arbitrary number found elsewhere in the window.
@@ -34,10 +34,23 @@ public static partial class Desktop
         return (m.Groups[1].Success?int.Parse(m.Groups[1].Value)*3600:0)+minutes*60+int.Parse(m.Groups[3].Value);
     }
     internal static int RequestedLength(string speech){
+        if(speech.Length>210 || !CardDurationEvidence.HasDuration(speech))return -1;
         int seconds=ClipLength(speech);
-        if(seconds<=0)return -1;
-        var phrase=Words(Actions.CommandText(clipTime.Replace(speech," length ")));
-        return Regex.IsMatch(phrase,@"^(?:(?:just|please|can we|i d like to|i want to|let s) )*(?:show me|play|watch|choose|pick|open|put on|click(?: on)?|i d like|i want) (?:the )?(?:length (?:long )?(?:video|one|clip|preview)|(?:video|one|clip|preview) (?:that s |with |lasting )?length)(?: please| for me)?$")?seconds:-1;
+        string phrase;
+        if(seconds>0)phrase=Words(Actions.CommandText(clipTime.Replace(speech," length ")));
+        else{
+            if(speech.IndexOfAny([':','%','/','+'])>=0 || Regex.IsMatch(speech,@"\d[.,]\d|(?:^|\s)-\d"))return -1;
+            string words=Words(Actions.CommandText(speech));
+            var match=CardDurationEvidence.SpokenLength.Match(words);
+            if(!match.Success || match.NextMatch().Success)return -1;
+            int minutes=Actions.SpokenNumber(match.Groups["m"].Value)??0;
+            int remainder=Actions.SpokenNumber(match.Groups["s"].Value)??0;
+            if(minutes>0 && remainder>=60)return -1;
+            seconds=minutes*60+remainder;
+            if(seconds<=0)return -1;
+            phrase=words[..match.Index]+"length"+words[(match.Index+match.Length)..];
+        }
+        return Regex.IsMatch(phrase,@"^(?:(?:just|please|can we|i d like to|i want to|let s) )*(?:show me|play|watch|choose|pick|open|put on|click(?: on)?|i d like|i want) (?:the )?(?:length (?:long )?(?:video|one|clip|preview)|(?:video|one|clip|preview) (?:that s |that is |with |lasting )?length(?: long)?)(?: please| for me)?$")?seconds:-1;
     }
     static int[] CardLabels(WebLink[] cards,IEnumerable<WebLink> links,CancellationToken ct){
         var labels=new int[cards.Length];
@@ -73,6 +86,8 @@ public static partial class Desktop
         var cards=OrderedLinks(links);
         if(cards.Length==0 || cards.Length>(length>0?12:36))throw Error("I need a clearer view of the video links. Try scrolling to the row you mean.");
         int[] labels=length>0?CardLabels(cards,pageLinks,ct):[];
+        if(length>0 && !CardDurationEvidence.CanMatch(labels,length))
+            throw Error("I couldn’t verify a unique video length. Which title do you mean?");
         var frame=CaptureMoment(h,length>0);
         var boxes=cards.Select(c=>links.Where(l=>SameVideo(c.Url,l.Url) && l.Thumbnail)
             .OrderByDescending(l=>l.Box.Width*l.Box.Height).FirstOrDefault()?.Box??c.Box).ToArray();
@@ -86,11 +101,12 @@ public static partial class Desktop
         PrintedDuration(view.Frame.Image,view.Frame.Area,view.Boxes,view.Labels,view.Length,ct);
     internal static async Task<int[]> PrintedDuration(string encoded,Rectangle area,System.Windows.Rect[] boxes,int[] labels,int length,CancellationToken ct){
         ct.ThrowIfCancellationRequested();
-        if(length<=0 || boxes.Length is 0 or >12 || labels.Length!=boxes.Length)return [];
+        if(labels.Length!=boxes.Length || !CardDurationEvidence.CanMatch(labels,length))return [];
         using var data=new MemoryStream(Convert.FromBase64String(encoded));
         using var image=new Bitmap(data);
         if(image.Size!=area.Size)return [];
         var printed=new int[boxes.Length];
+        bool matched=false;
         for(int i=0;i<boxes.Length;i++){
             ct.ThrowIfCancellationRequested();
             var b=boxes[i];
@@ -110,6 +126,10 @@ public static partial class Desktop
             ct.ThrowIfCancellationRequested();
             printed[i]=CardDurationEvidence.Read(caption);
             if(printed[i]<=0 || (labels[i]!=-1 && labels[i]!=printed[i]))return [];
+            if(printed[i]==length){
+                if(matched)return [];
+                matched=true;
+            }
         }
         return printed;
     }

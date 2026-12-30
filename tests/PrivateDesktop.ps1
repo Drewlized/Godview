@@ -33,7 +33,7 @@ public static class OrbitFixtureLauncher {
         try{
             var startup=new Startup{size=Marshal.SizeOf(typeof(Startup)),desktop=name,flags=1,show=0};
             Proc p;
-            if(!CreateProcess(exe,new System.Text.StringBuilder("\""+exe+"\" --verify-typed-paint"),z,z,false,0x08000000,z,dir,ref startup,out p))throw new Win32Exception();
+            if(!CreateProcess(exe,new System.Text.StringBuilder("\""+exe+"\" --verify-offline"),z,z,false,0x08000000,z,dir,ref startup,out p))throw new Win32Exception();
             try{
                 if(WaitForSingleObject(p.process,150000)!=0)throw new Exception("Fixture timeout PID "+p.pid);
                 int code;GetExitCodeProcess(p.process,out code);return code;
@@ -43,6 +43,9 @@ public static class OrbitFixtureLauncher {
 }
 '@
 $d=New-Item -ItemType Directory ("run-"+[guid]::NewGuid().ToString('N').Substring(0,8))
-$d.Name;[OrbitFixtureLauncher]::Run((Resolve-Path app/DrewOrbit.exe).Path,$d.FullName);Get-Content "$d/verification.txt"
+$d.Name
+$code=[OrbitFixtureLauncher]::Run((Resolve-Path app/DrewOrbit.exe).Path,$d.FullName)
+Get-Content "$d/verification.txt"
+exit $code
 
 

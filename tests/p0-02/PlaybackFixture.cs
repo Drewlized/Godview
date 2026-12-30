@@ -1,6 +1,7 @@
 // Real Voice selection, SpeakAsync, Metered and NAudio buffer. No native player or model.
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Globalization;
 using System.Diagnostics;
 using NAudio.Wave;
@@ -43,11 +44,17 @@ class PlaybackFixture
         append([3,4],2);
         return Task.CompletedTask;
     }
-    byte[] WindowsVoice(string text,double speed,int rate)
+    readonly List<string> rendered=new();
+    WindowsSpeaker OpenWindowsSpeaker(double speed,int rate)=>new(this);
+    sealed class WindowsSpeaker(PlaybackFixture owner):IDisposable
     {
-        backend="Windows";
-        beforeAppend?.Invoke();
-        return [5,6];
+        internal void Render(string text,Action<byte[],int> append){
+            owner.backend="Windows";
+            owner.rendered.Add(text);
+            owner.beforeAppend?.Invoke();
+            append([5,6],2);
+        }
+        public void Dispose(){}
     }
     // PLAYBACK
     sealed class Sink(IWaveProvider provider):IWavePlayer
@@ -147,6 +154,13 @@ class PlaybackFixture
         public override ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken cancellationToken=default)
             =>base.ReadAsync(buffer[..Math.Min(3,buffer.Length)],cancellationToken);
     }
+    sealed class InterruptedPipe(CancellationTokenSource stop):MemoryStream
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken cancellationToken=default){
+            stop.Cancel();
+            return ValueTask.FromResult(2);
+        }
+    }
     static async Task Measure(Action<bool,string> check)
     {
         foreach(int rate in new[]{22050,24000})
@@ -165,6 +179,14 @@ class PlaybackFixture
             Console.WriteLine($"production buffer rate={rate} baselineCapacity={buffer.BufferLength} candidateCapacity={bounded.BufferLength} baselineFirstAppend={allocated} candidateFirstAppend={candidate}");
             check(bounded.BufferLength==rate*24 && bounded.BufferedBytes==block.Length &&
                 candidate<allocated/10,"production buffer reduces allocation "+rate);
+        }
+        using(var stop=new CancellationTokenSource())
+        using(var interrupted=new InterruptedPipe(stop)){
+            int bytes=0;
+            try{
+                await StreamPcm16(interrupted,(_,count)=>bytes+=count,stop.Token,()=>{});
+                check(false,"interrupted pipe should cancel");
+            }catch(OperationCanceledException){check(bytes==0,"late PCM after interruption discarded");}
         }
         var pcm=new byte[]{1,2,3,4,5,6,7,8};
         var observed=new List<byte>();
@@ -277,6 +299,20 @@ class PlaybackFixture
             v.beforeAppend=()=>{v.Selected=Voices[2];v.Selected=name;};
             check(await Cancelled(Speak()) && sink!.plays==0 && sink.Read()==0,"ABA before append "+id);
             v.beforeAppend=null;
+        }
+        var system=new PlaybackFixture{Selected=Voices[^1]};
+        ContinuousDrain? drain=null;
+        system.TestPlayer=p=>drain=new ContinuousDrain(p);
+        var reply=string.Join(" ",Enumerable.Repeat("Dr. Chen measured 2.5 seconds. The next reading was shorter.",15));
+        await system.SpeakAsync(reply,_=>{},default).WaitAsync(TimeSpan.FromSeconds(4));
+        check(system.rendered.Count>2 && system.rendered[0]=="Dr. Chen measured 2.5 seconds." &&
+            system.rendered.All(x=>x.Length<=180) && string.Join(" ",system.rendered)==reply &&
+            drain!.Nonzero==2*system.rendered.Count,"Windows phrases preserve all words and PCM on one player");
+        using(var earlyStop=new CancellationTokenSource()){
+            system.rendered.Clear();
+            system.beforeAppend=earlyStop.Cancel;
+            check(await Cancelled(system.SpeakAsync(reply,_=>{},earlyStop.Token)) &&
+                system.rendered.Count==1,"cancel before first Windows append prevents synthesis of the remaining reply");
         }
         v.Selected=Voices[0];
         await v.audio.WaitAsync();

@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
@@ -592,11 +593,16 @@ internal static class ModelInstaller
         {
             var file=new FileInfo(path);
             if(!file.Exists||(bytes>0&&file.Length!=bytes))return false;
-            using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,1024*1024,FileOptions.SequentialScan);
+            using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,1,FileOptions.SequentialScan);
+            if(bytes>0 && stream.Length!=bytes)return false;
             using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            byte[] buffer=new byte[1024*1024];
-            while(true){int n=stream.Read(buffer);if(n==0)break;hash.AppendData(buffer,0,n);}
-            return Convert.ToHexString(hash.GetHashAndReset()).Equals(expected,StringComparison.OrdinalIgnoreCase);
+            // Public model bytes only. Never share a rented buffer across concurrent reads.
+            var buffer=ArrayPool<byte>.Shared.Rent(1024*1024);
+            try{
+                int n;
+                while((n=stream.Read(buffer))!=0)hash.AppendData(buffer,0,n);
+                return Convert.ToHexString(hash.GetHashAndReset()).Equals(expected,StringComparison.OrdinalIgnoreCase);
+            }finally{ArrayPool<byte>.Shared.Return(buffer);}
         }
         catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
     }

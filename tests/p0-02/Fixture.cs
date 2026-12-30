@@ -102,6 +102,23 @@ class Voice
             try{v.ResolveDevice!(true,0);Check(false,"damaged settings selected mapper");}
             catch(IOException){Check(true,"damaged settings block microphone fallback");}
         }
+        await v.whisperGate.WaitAsync();
+        try{
+            Check(await v.CaptionOutput(new float[16000],default)==null && v.contexts.Count==0,
+                "caption skips busy microphone without starting a decoder");
+        }finally{v.whisperGate.Release();}
+        var competing=new Voice{Language="en",WhisperModel="default"};
+        Task? waitingMic=null;
+        competing.afterRead=()=>waitingMic=competing.EnterMicrophone(default);
+        Check(await competing.CaptionOutput(new float[16000],default)==null && waitingMic!=null,
+            "microphone preempts a caption even if the native decoder returns text after cancellation");
+        await waitingMic!.WaitAsync(TimeSpan.FromSeconds(2));
+        try{
+            Check(await competing.CaptionOutput(new float[16000],default)==null,
+                "queued microphone owns the decoder before another caption");
+        }finally{competing.whisperGate.Release();}
+        competing.afterRead=null;
+        Check(await competing.CaptionOutput(new float[16000],default)!=null,"captions resume after microphone releases decoder");
         var first=v.ChosenWhisper("tiny.en","en");
         Check(ReferenceEquals(first,v.ChosenWhisper("tiny.en","en")),"same model reused");
         var second=v.ChosenWhisper("small.en","en");
@@ -262,7 +279,12 @@ class Voice
         Check(ResolveControl("don't mute","Mute.")=="don't mute","control resolver preserves contraction");
         v.primary="Mute,";v.verification="Unmute.";
         Check(await v.Decode([1],default)=="","opposite mute polarity abstains");
+        int audioHints=0;
+        Check(await v.Decode([1],default,()=>audioHints++)=="" && audioHints==1,"ambiguous control can prompt without returning a command");
         v.verification="Mute.";
+        v.checks=0;
+        Check(await v.Decode([1],default,()=>audioHints++,rejectBareAudio:true)=="" && v.checks==0 && audioHints==2,
+            "streaming veto skips unnecessary verification and cannot release a control");
         Check(await v.Decode([1],default)=="Mute,","matching mute polarity preserved");
         v.primary="Unmute.";v.verification="missing";
         Check(await v.Decode([1],default)=="","missing mute verifier abstains");
@@ -272,6 +294,14 @@ class Voice
         v.primary="close the tab";
         Check(await v.Decode([1],default)==v.primary && v.checks==0,"qualified close unchanged");
         const string loop="Go back. go BACK! Go back";
+        foreach(int length in new[]{32001,33280,40000}){
+            var complete=new float[length];
+            complete[0]=.1f;complete[^1]=.2f;
+            v.contexts.Clear();v.firstPass="Do not mute.";
+            Check(await v.ProcessWhisper(complete,"en","tiny.en",default,true)=="" &&
+                v.controlSamples==length && v.contexts.SequenceEqual(new[]{1500}) && complete[^1]==.2f,
+                $"full endpoint retains trailing veto and control context at {length}");
+        }
         async Task Probe(string phrase,bool reject,string model="tiny.en",int size=Rate)
         {
             v.firstPass=phrase;
