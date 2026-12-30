@@ -72,7 +72,7 @@ public static partial class Desktop{
         var current=CurrentHit();
         if(current==null || !Automation.Compare(el,current) || current.Current.Name!=title || current.Current.BoundingRectangle!=rect || current.Current.ControlType!=kind)return false;
         ct.ThrowIfCancellationRequested();anchor.CheckClick(h);
-        AnnounceIndependent(p,ct);
+        AnnounceIndependent(p,ct,area:rect);
         anchor.CheckClick(h);
         var hit=CurrentHit();
         if(hit==null || !Automation.Compare(el,hit) || hit.Current.Name!=title || hit.Current.BoundingRectangle!=rect ||
