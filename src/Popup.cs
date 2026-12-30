@@ -543,8 +543,8 @@ public partial class Popup : Window
         // Settings never swallow a request. They close, and any running setup carries on.
         if(Options.IsVisible){
             // A television must not close them, and a key that is being typed or checked is never lost.
-            if(network!=null || CloudKey.Password.Length>0){Flow(turn,"ignored: a key is being entered");Caption("Finish with the key in Settings first.");return;}
-            if(fromMic && text!=null && !KnownAction(text)){Flow(turn,"ignored: settings are open");Caption("Close Settings to ask me that.");return;}
+            if(network!=null || CloudKey.Password.Trim() is {Length:>0} typed && (brain.Online as Remote)?.Secret!=typed){Flow(turn,"ignored: a key is being entered");Caption("Finish with the key in Settings first.");return;}
+            if(fromMic && text!=null && !KnownAction(text) && !AsksForSomething(text,windowsAsked.Click)){Flow(turn,"ignored: settings are open");Caption("Close Settings to ask me that.");return;}
             CloseOptions();
             if(Options.IsVisible){Flow(turn,"ignored: settings could not be saved");return;}
             if(!check && !fieldMode)SetMini(true);
