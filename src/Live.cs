@@ -70,6 +70,7 @@ public partial class Popup
     {
         if(action=="--quit"){Close();return;}
         if(modal)return;
+        EndOpening();
         if(action=="--talk"){
             if(standby){Park(false);return;}
             if(!Live){CloseOptions();SetMini(true);if(!IsVisible)Show();BeginLive();}
