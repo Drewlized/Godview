@@ -22,6 +22,8 @@ Live.cs|void HandleWords(
 Live.cs|async Task RecoverMissed(
 Live.cs|internal static bool StraySpeech(
 Live.cs|static bool SameSound(
+Live.cs|async Task<bool> StrayCounts(
+Live.cs|async Task<bool> ReadOnceCounts(
 Live.cs|static bool ShortRequest(
 Live.cs|static string RepairKind(
 Live.cs|static bool NeedsCompleteSpeech(

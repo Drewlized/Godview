@@ -332,7 +332,7 @@ public partial class Popup
                 if(engineLoad.IsCompletedSuccessfully){
                     // These run on the reading thread.
                     engineLoad.Result.TooLoud=()=>_=Dispatcher.InvokeAsync(()=>{if(live==mic){Flow(phrase,"microphone too loud");MicrophoneTooLoud();}});
-                    engineLoad.Result.Lost=(why,words)=>_=Dispatcher.InvokeAsync(()=>{if(live==mic && !standby && session==null && heard=="")NotHeard(why,words);});
+                    engineLoad.Result.Lost=(why,words)=>_=Dispatcher.InvokeAsync(()=>{if(live==mic && !standby && session==null && heard=="" && !OtherSound.Within(3000))NotHeard(why,words);});
                 }
                 if(token.IsCancellationRequested || live!=mic)return;
                 Flow(phrase,$"can hear after {Now-pressed}ms");
@@ -740,8 +740,7 @@ public partial class Popup
                    !IsEcho(recovered) && LivePlanner.Key(recovered) is "stop" or "cancel" or "stop it" or "cancel that")Cancel(this,new());
                 else if(StillOwned(owner,epoch,token) && mode==2 && session==owner && possibleStop==null && !IsMine(recovered,samples) &&
                    recovered.Contains(' ') && !SmallTalk(recovered)){
-                    bool second=!NeedsSecondReader(recovered,samples) || await Witness(samples,recovered,token);
-                    if(!second || !StillOwned(owner,epoch,token) || session!=owner || possibleStop!=null)return;
+                    if(!await ReadOnceCounts(recovered,samples,token) || !StillOwned(owner,epoch,token) || session!=owner || possibleStop!=null)return;
                     // Its own number, so a spoken yes over another app's sound still needs a click.
                     int once=++phrase;StampTurn(once,samples);Flow(once,"read once");SubmitOnce(recovered,point,once);
                 }
@@ -791,7 +790,9 @@ public partial class Popup
         if(final && SleepMic(Actions.CommandText(words).ToLowerInvariant())){Park(true);return;}
         if(final && Steering.MicrophoneOff(Actions.CommandText(words))){if(!MuteMic(true))Cancel(this,new());return;}
         if(final && string.IsNullOrWhiteSpace(words)){
-            if(samples.Length>0 && mode!=3 && session==null && heard=="")_=RecoverMissed(Refine(samples,token),++phrase,token,samples,spokenPoint??SpokenPoint());
+            // Live words of an earlier sound that turned out to be nobody's request may still be up.
+            if(samples.Length>0)heard="";
+            if(samples.Length>0 && mode!=3 && session==null)_=RecoverMissed(Refine(samples,token),++phrase,token,samples,spokenPoint??SpokenPoint());
             return;
         }
         string cmd=Actions.CommandText(words).ToLowerInvariant();
@@ -864,13 +865,15 @@ public partial class Popup
         if(string.IsNullOrWhiteSpace(text)){
             // A cough or a door has no words. Say so only for something as long as speech.
             string unsure=Voiced(samples)>=9600?await FirstReading(samples,token):"";
-            if(StillOwned(null,epoch,token) && id==phrase && heard=="" && session==null && !SmallTalk(unsure))NotHeard(HearReason.NoWords,unsure);
+            if(StillOwned(null,epoch,token) && id==phrase && heard=="" && session==null && !SmallTalk(unsure))HalfHeard(HearReason.NoWords,unsure,samples);
             return;
         }
-        if(SmallTalk(text)){Flow(id,"noise ignored");return;}
         StampTurn(id,samples);
-        if(NeedsSecondReader(text,samples) && !await Witness(samples,text,token)){
-            if(StillOwned(null,epoch,token) && id==phrase && heard=="" && session==null)NotHeard(HearReason.NoWords,text);
+        // A question waits for an answer. "No" always counts, a yes only from the person's own place in the room.
+        if((heardOpen!=null || WindowsQuestionOpen) && WindowsControl.YesNo(text) is {} answer && (!answer || !FarVoice(samples) && !OtherSoundDuring(samples))){SubmitOnce(text,point,id);return;}
+        if(SmallTalk(text)){Flow(id,"noise ignored");return;}
+        if(!await ReadOnceCounts(text,samples,token)){
+            if(StillOwned(null,epoch,token) && id==phrase && heard=="" && session==null)HalfHeard(HearReason.NoWords,text,samples);
             return;
         }
         if(!StillOwned(null,epoch,token) || id!=phrase || heard!="" || session!=null)return;
@@ -885,15 +888,24 @@ public partial class Popup
         var terms=a.Split(' ',StringSplitOptions.RemoveEmptyEntries);
         var other=b.Split(' ',StringSplitOptions.RemoveEmptyEntries);
         if(terms.Length>2 || other.Length>2 || terms.Intersect(other).Any())return false;
-        // The live reader often misspells a short request ("Mewe" for "Mute"), and changes its mind with every
-        // small shift in timing. A clear request in the full reading is used; only a stray word is dropped.
-        return !ShortRequest(b) && !SameSound(string.Concat(terms),string.Concat(other)) &&
-               CloseName.Near(string.Concat(terms),string.Concat(other))<.5;
+        return !SameSound(string.Concat(terms),string.Concat(other));
     }
-    // Words that only one reader caught need another reader, unless they are a short request in a quiet room.
-    // Noise rarely fools two, and a TV or a video is most often half heard.
-    bool NeedsSecondReader(string text,float[] samples)=>!ShortRequest(VideoGoal.Clean(text)) || OtherSoundDuring(samples);
-    static bool ShortRequest(string text)=>Regex.IsMatch(text,@"^(?:(?:un)?mute|pause|resume|continue|play|stop|cancel|back|next|previous|forward|skip|undo|redo|copy|paste|cut|save|refresh|reload|screenshot|scroll|enter|escape|(?:open|launch|start|close|quit|minimi[sz]e|maximi[sz]e|restore|scroll|click|press|type|search|find|show|hide|play|pause|resume|skip|switch|next|previous|new|go|zoom|volume|turn|select|copy|paste|save|read|delete|remove|take|snap|move|lock) [a-z0-9]{2,})$",
+    // Words that only one reader caught count when they are a short request in the person's usual loudness and no
+    // other app plays sound. Everything else needs the small Whisper reader to agree. A TV is most often half heard.
+    async Task<bool> ReadOnceCounts(string text,float[] samples,CancellationToken token){
+        string said=VideoGoal.Clean(text);bool request=ShortRequest(said);
+        // One or two words that ask for nothing are most often a voice from somewhere else.
+        if(FarVoice(samples) || !request && said.Split(' ').Length<=2)return false;
+        return request && KnowsVoice && !OtherSoundDuring(samples) || await Witness(samples,text,token);
+    }
+    // The live reader often misspells a short request ("Mewe" for "Mute"), and changes its mind with every small
+    // shift in timing. A clear request in the full reading then counts, in the person's usual loudness.
+    async Task<bool> StrayCounts(string live,string full,float[] samples,CancellationToken token){
+        if(FarVoice(samples) || !ShortRequest(VideoGoal.Clean(full)))return false;
+        if(KnowsVoice && !OtherSoundDuring(samples))return true;
+        return !NeedsCompleteSpeech(full) && await Witness(samples,full,token);
+    }
+    static bool ShortRequest(string text)=>Regex.IsMatch(text,@"^(?:(?:un)?mute|pause|resume|continue|play|stop|cancel|back|next|previous|forward|skip|undo|redo|copy|paste|cut|save|refresh|reload|screenshot|scroll|enter|escape|(?:open|launch|start|close|quit|minimi[sz]e|maximi[sz]e|restore|scroll|click|press|type|search|find|show|hide|play|pause|resume|skip|switch|next|previous|zoom|volume|select|copy|paste|save|read|delete|remove|snap|lock|undo|redo|refresh|reload|mute|unmute|exit) [a-z0-9]{2,}|(?:go|move|turn|scroll) (?:back|home|forward|up|down|left|right|on|off)|new (?:tab|window|folder|note|file|document)|take (?:a )?screenshot)$",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     // "You tube" live and "Open YouTube" afterwards are one request. Spaces and a lost first word don't matter.
     // "Minimise crown" and "Minimize Chrome" are one request too: most letters agree.
@@ -1033,11 +1045,11 @@ public partial class Popup
                     decoded=refined=first;
                 }
                 if(!string.IsNullOrWhiteSpace(refined) && IsMine(refined,samples) && !Intent.MicCheck(refined)){Flow(id,"offline echo rejected");EchoNote(refined,id);return;}
-                if(owner==null && StraySpeech(streaming,refined) && (NeedsCompleteSpeech(refined) || SmallTalk(refined) || !await Witness(samples,refined,token))){
+                if(owner==null && StraySpeech(streaming,refined) && !await StrayCounts(streaming,refined,samples,token)){
                     if(!StillOwned(owner,epoch,token))return;
                     Flow(id,"unconfirmed speech skipped");predictions.Reset();
                     // Say what was heard, so nobody has to wonder whether it listened.
-                    if(id==phrase && heard=="" && session==null && VideoGoal.Clean(refined).Length>3)Caption("I heard “"+refined.Trim()+"”, but I wasn’t sure.");
+                    if(id==phrase && heard=="" && session==null && VideoGoal.Clean(refined).Length>3)HalfHeard(HearReason.ReadingsDiffer,refined,samples);
                     return;
                 }
                 if(!StillOwned(owner,epoch,token))return;
