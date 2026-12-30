@@ -193,6 +193,26 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Intent.IsDiscussion("Should I watch the Cedar Hill video?"),"A proposed link must be grounded in the user's current request");
             Assert(Desktop.PageIntent("I would like to watch the second one") is {Kind:"video",Index:2} &&
                 Desktop.PageIntent("I would not like to watch the second one")==null,"Ordinary viewing language preserves negation");
+            var initialOpacity=Opacity;
+            try{
+                Opacity=0.75;
+                foreach(bool oldFirst in new[]{true,false}){
+                    var older=new TaskCompletionSource<(System.Drawing.Rectangle,string)>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    var newer=new TaskCompletionSource<(System.Drawing.Rectangle,string)>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    var firstSearch=RunDisplaySearch(_=>older.Task,default);
+                    var secondSearch=RunDisplaySearch(_=>newer.Task,default);
+                    async Task FinishOld(){
+                        older.SetResult((default,"old"));
+                        try{await firstSearch;throw new InvalidOperationException("Superseded search returned a result");}
+                        catch(OperationCanceledException){}
+                    }
+                    if(oldFirst){await FinishOld();Assert(Opacity==0,"Old search cannot reveal overlay during capture");}
+                    newer.SetResult((default,"new"));
+                    Assert((await secondSearch).text=="new" && Opacity==0.75,"Winning screen search restores original opacity");
+                    if(!oldFirst)await FinishOld();
+                    Assert(Opacity==0.75 && displaySearch==null,"Late screen search cannot hide the window");
+                }
+            }finally{Opacity=initialOpacity;}
             var screens=new Desktop.Monitor[]{new(1,"DISPLAY1",new(0,0,2560,1440),true),new(2,"DISPLAY2",new(-2560,0,2560,1600),false),new(3,"DISPLAY3",new(2560,-1269,1440,3440),false)};
             var pointerStart=new System.Drawing.Point(-1120,1200);
             var pointerEnd=new System.Drawing.Point(3997,-1200);

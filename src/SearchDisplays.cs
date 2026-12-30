@@ -34,14 +34,40 @@ public static partial class Desktop{
     }
 }
 public partial class Popup{
+    // Dispatcher-owned. A replacement inherits the original opacity, never
+    // the zero left by its predecessor. Only the last owner may restore it.
+    CancellationTokenSource? displaySearch;
+    double displayOpacity;
+    async Task<(Rectangle area,string text)> RunDisplaySearch(
+        Func<CancellationToken,Task<(Rectangle area,string text)>> search,CancellationToken token){
+        Dispatcher.VerifyAccess();
+        token.ThrowIfCancellationRequested();
+        using var owner=CancellationTokenSource.CreateLinkedTokenSource(token);
+        var previousSearch=displaySearch;
+        if(previousSearch==null)displayOpacity=Opacity;
+        displaySearch=owner;
+        try{
+            previousSearch?.Cancel();
+            owner.Token.ThrowIfCancellationRequested();
+            Opacity=0;
+            var result=await search(owner.Token);
+            owner.Token.ThrowIfCancellationRequested();
+            return result;
+        }finally{
+            if(ReferenceEquals(displaySearch,owner)){
+                displaySearch=null;
+                Opacity=displayOpacity;
+            }
+        }
+    }
+
     async Task<string> FindOnDisplays(string term,CancellationToken token){
         HideGuide();
-        floatingWords?.Hide();var saved=Opacity;
-        (Rectangle area,string text) result;
-        try{
-            Opacity=0;await Task.Delay(80,token);
-            result=await Task.Run(()=>Desktop.LocateScreen(term,token),token);
-        }finally{Opacity=saved;}
+        floatingWords?.Hide();
+        var result=await RunDisplaySearch(async ct=>{
+            await Task.Delay(80,ct);
+            return await Task.Run(()=>Desktop.LocateScreen(term,ct),ct);
+        },token);
         token.ThrowIfCancellationRequested();
         if(!result.area.IsEmpty){HideGuide();guideArrow=GuideOverlay.Create(result.area,term);guideArrow?.Show();}
         return result.text;
