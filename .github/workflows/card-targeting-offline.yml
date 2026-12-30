@@ -5,6 +5,11 @@ on:
     branches: [main]
     paths:
       - 'src/VisualCards.cs'
+      - 'src/PanelReader.cs'
+      - 'src/Verify.cs'
+      - 'tests/CardTiming.cs'
+      - 'tests/Offline.ps1'
+      - 'tests/PrivateDesktop.ps1'
       - 'src/CardDurationEvidence.cs'
       - '.github/workflows/card-targeting-offline.yml'
 permissions:
@@ -22,4 +27,19 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Publish Release and run private desktop checks
         shell: pwsh
-        run: pwsh -NoProfile -File tests/Offline.ps1
+        run: |
+          if ((git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Revision mismatch' }
+          $root = Join-Path $env:RUNNER_TEMP 'card-check'
+          New-Item -ItemType Directory -Path "$root/tests" | Out-Null
+          Copy-Item src "$root/src" -Recurse
+          Copy-Item tests/Offline.ps1,tests/PrivateDesktop.ps1 "$root/tests"
+          Copy-Item tests/CardTiming.cs "$root/src"
+          $file = "$root/src/Verify.cs"
+          $source = Get-Content -Raw $file
+          $marker = '            var free=new Remote('
+          if ($source.IndexOf($marker) -lt 0 -or $source.IndexOf($marker) -ne $source.LastIndexOf($marker)) { throw 'Check offline boundary' }
+          $source.Replace($marker, '            await CardTiming.Run(message => Log(message));' + [Environment]::NewLine + $marker) | Set-Content $file
+          pwsh -NoProfile -File "$root/tests/Offline.ps1"
+          if ($LASTEXITCODE) { throw 'Card verification failed' }
+          $log = Get-Content "$root/artifacts/check-*/run-*/verification.txt"
+          if (@($log -match 'CARD cached=.*exact=30 ').Count -ne 2) { throw 'Missing OCR measurements' }
