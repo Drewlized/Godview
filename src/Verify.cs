@@ -702,6 +702,17 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                     Assert(await predictions.Take("open the browser",11,"",default)==null,
                         "Focus away and back revokes the pending prediction even for the original HWND");
                     Assert(moments.Near(11,Now,Now)==null && moments.Near(22,Now,Now)==null,"Focus away and back invalidates an in-flight image");
+                    const string delayedWords="show the next page";
+                    var delayedChoice=new TaskCompletionSource<Intent>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    predictions.Forecast(delayedWords,11,ContextKey(11),viewTest.Token,_=>delayedChoice.Task,true);
+                    var routing=RouteSpoken(delayedWords,11,viewTest.Token);
+                    Assert(!routing.IsCompleted,"Final speech waits for the owned forecast");
+                    InvalidateView(22);InvalidateView(11);
+                    delayedChoice.SetResult(new Intent("navigation","forward"));
+                    try{await routing;Assert(false,"Delayed navigation escaped view invalidation");}
+                    catch(InvalidOperationException ex) when(ex.Message.Contains("active window changed")){
+                        Assert(true,"Owned navigation prediction rejected before fallback after focus returns");
+                    }
                     heldFrame=new(TaskCreationOptions.RunContinuationsAsynchronously);
                     pendingFrame=RefreshFrame(_=>focus,Block,TimeSpan.FromSeconds(3));
                     Park(true);Park(false);

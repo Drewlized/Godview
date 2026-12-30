@@ -148,23 +148,29 @@ public partial class Popup
         var history=recent;
         predictions.Forecast(words,target,ContextKey(target),token,ct=>WithContext(words,target,history,ct),pause);
     }
-    static bool NeedsFreshTarget(string kind,IntPtr prior,IntPtr active)=>
-        prior!=IntPtr.Zero && prior!=active && kind is ("navigation" or "control" or "view" or "see" or "youtube");
+    static bool UsesWindow(string kind)=>kind is "navigation" or "control" or "view" or "see" or "youtube";
     async Task<Intent> RouteSpoken(string text,IntPtr window,CancellationToken token)
     {
         if(Live){
+            var revision=viewRevision;
+            void RequireView(Intent? result){
+                if(window!=0 && result!=null && UsesWindow(result.Kind) &&
+                   (revision!=viewRevision || Desktop.Target(previous)!=window))
+                    throw new InvalidOperationException("The active window changed. Which window should I use?");
+            }
             var key=ContextKey(window);
             var choice=await predictions.Take(text,window,key,token);
             token.ThrowIfCancellationRequested();
+            // Take owns the forecast now. A reset cannot reach it during inference.
+            RequireView(choice);
             var observed=choice;
             if(observed==null || ContextKey(window)!=key){
                 // An expired observation must be refreshed before reclassification.
                 ObserveControls(window);
                 observed=await WithContext(text,window,recent,token);
+                token.ThrowIfCancellationRequested();
+                RequireView(observed);
             }
-            token.ThrowIfCancellationRequested();
-            if(NeedsFreshTarget(observed.Kind,window,Desktop.Target(previous)))
-                throw new InvalidOperationException("The active window changed. Which window should I use?");
             return observed;
         }
         return await Intent.Resolve(brain,text,recent,Live?Desktop.Name(window):"",token);
