@@ -75,6 +75,30 @@ namespace DrewOrbit
             Click("Forget all");
             check(Saved() == 0, "a click forgets everything");
 
+            p.Say("remember my project files are in Work", voice: false);
+            p.Say("forget the files", voice: true);
+            check(Saved() == 1 && Window.Open.Count == 1, "one shared word asks before it deletes, also for the trained voice");
+            p.Say("no", voice: true); p.Say("forget my project files", voice: true);
+            check(Saved() == 0, "its name deletes it at once");
+            p.Say("always use Chrome", voice: false); p.Say("forget the rule about Chrome", voice: false);
+            check(Saved() == 0, "so does \"the rule about\"");
+            // Anyone in the room or in a video can ask. Only a click at the PC shows the answer.
+            SpeakerFilter.Enabled = false; p.Say("remember that I work in Leeds", voice: false); p.Say("remember my editor is Notepad", voice: false); p.Say("remember my tool is Secret Project Nine", voice: false);
+            string facts() => Brain.Memories!("where do I work", false);
+            typeof(Popup).GetMethod("ReadyMemory", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(p, null);
+            check(!p.Say("what do you remember about me", voice: true)!.Contains("Leeds") && Window.Open.Count == 1, "an unknown voice does not get the list");
+            Click("Show"); check(p.Shown.Contains("Leeds"), "a click shows it");
+            check(!p.Say("what's my editor", voice: true)!.Contains("Notepad") && Window.Open.Count == 1, "nor one saved fact");
+            p.Say("where do I work", voice: true); check(!facts().Contains("Leeds"), "nor an answer from the model that uses facts");
+            p.Say("where do I work", voice: false); check(facts().Contains("Leeds"), "typing gets it");
+            SpeakerFilter.Enabled = true; check(p.Say("what's my editor", voice: true)!.Contains("Notepad"), "so does the trained voice");
+            p.Say("where do I work", voice: true); check(facts().Contains("Leeds"), "and its questions");
+            p.Online = true;
+            check(p.Name("open my tool") == "open my tool", "a saved value is not put into a request for an online provider");
+            check(p.Name("open my editor") == "open Notepad", "an installed app opens on this PC either way");
+            p.Online = false; check(p.Name("open my tool") == "open Secret Project Nine", "the local model may see it");
+            p.Say("forget everything", voice: false); Click("Forget all");
+
             string folder = Path.Combine(p.Root, "Work"); Directory.CreateDirectory(folder);
             p.Say("remember my work folder is " + folder, voice: false);
             p.Navigate.IsChecked = false; p.Decline = true;
@@ -94,12 +118,14 @@ namespace DrewOrbit
         internal string Root => Folder; internal string Store => MemoryFile;
         static long Now => Environment.TickCount64;
         long negativeUntil; CancellationTokenSource? negativeSession, live = new(), session;
+        readonly Brain brain = new(); internal bool Online { set => brain.Online = value ? "provider" : null; }
+        string shown = ""; internal string Shown => shown;
         internal bool WindowsPrivate => windowsPrivate;
         internal CheckBox Navigate = new() { IsChecked = true };
         internal bool Decline; internal int Reviews;
         event EventHandler? Closed;
         static bool StorageProblem(Exception ex) => ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or System.Text.Json.JsonException or InvalidDataException;
-        void Thread(string q, string a) { }
+        void Thread(string q, string a) => shown = a;
         void Caption(string a) { }
         Task Review(string q, string text, string button, CancellationToken t) { Reviews++; return Decline ? Task.FromException(new OperationCanceledException()) : Task.CompletedTask; }
         Task TaskCheckpoint(CancellationToken t) => Task.CompletedTask;
@@ -125,8 +151,9 @@ namespace DrewOrbit
     class WindowsPlan { } class NamedAsk { } class EverydayAsk { } class DirectAsk { }
     class FileList { internal enum Reply { None } internal (Reply Kind, int File) Choose(string s) => default; }
     static class SpeakerFilter { internal static bool Enabled; }
-    static class Brain { internal static Func<string, bool, string>? Memories; }
-    static class Intent { internal static Func<string, string, bool>? OpenSite; }
+    class Brain { internal static Func<string, bool, string>? Memories; internal object? Online; }
+    static class Apps { internal static bool Has(string name) => name == "Notepad"; }
+    static class Intent { internal static bool DirectApp(string name) => name == "Google Chrome"; internal static readonly Dictionary<string, string> Sites = new() { ["YouTube"] = "" }; internal static Func<string, string, bool>? OpenSite; }
     static class Actions { internal static string CommandText(string s) => s.Trim().TrimEnd('.', '?', '!'); }
     class WindowsControl { internal static bool? YesNo(string s) => s.ToLowerInvariant() switch { "yes" => true, "no" => false, _ => null }; internal static bool Heard(string s) => s is "okay"; }
 }
