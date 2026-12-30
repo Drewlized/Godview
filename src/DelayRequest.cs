@@ -5,7 +5,8 @@ using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
 
-internal enum DelayKind{Timer,Reminder,Action}
+// SoundBack is the end of "mute for an hour". "Unmute at five", asked for by itself, is an Action.
+internal enum DelayKind{Timer,Reminder,Action,SoundBack}
 
 /// <summary>
 /// "Set a timer for ten minutes", "remind me at five to call Sam", "pause the music in ten minutes".
@@ -212,6 +213,7 @@ internal sealed record DelayCommand(string Action,string Name="",DelayKind? Kind
         if(about.Success)return new("cancel",about.Groups["name"].Value,Of(about.Groups["noun"].Value));
         var one=Regex.Match(q,"^(?:cancel|stop|delete|remove|clear|end|turn off|forget|dismiss) (?:the |my |that |this )?(?:(?<name>(?!(?:last|new|current)\\b).+?) )?(?:last |new |current )?"+Nouns+"$",Options);
         if(one.Success)return new("cancel",one.Groups["name"].Value,Of(one.Groups["noun"].Value),day);
+        if(Regex.IsMatch(q,"^(?:cancel|stop|forget) (?:the |that )?unmut(?:e|ing)$|^(?:dont|do not) unmute(?: (?:it|the (?:sound|volume|computer|pc)))?$",Options))return new("cancel","unmute");
         const string after=" (?:after|through|over|when) (?:a |the |i |my |you )?(?:pc |computer |godview )?(?:restarts?|reboots?)(?: (?:the |my )?(?:pc|computer|godview))?";
         if(Regex.IsMatch(q,"^(?:keep|save|remember|restore) (?:the |my |all )*"+Nouns+after+"$",Options))return new("keep");
         if(Regex.IsMatch(q,"^(?:dont|do not|stop) (?:keep|save|remember|restore|keeping|saving|remembering) (?:the |my |all )*"+Nouns+after+"$|^forget (?:the |my |all )*"+Nouns+after+"$",Options))return new("forget");

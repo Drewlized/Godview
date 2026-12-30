@@ -45,15 +45,15 @@ internal sealed class WaitingList
     {
         if(item.State==WaitingState.Asking)return now-item.Since>AskFor?WaitingStep.Missed:WaitingStep.None;
         if(item.State==WaitingState.Ringing || now<item.Due)return WaitingStep.None;
-        if(item.Kind!=DelayKind.Action)return WaitingStep.Ring;
+        if(item.Kind is not (DelayKind.Action or DelayKind.SoundBack))return WaitingStep.Ring;
         // After "mute for an hour" the sound comes back late rather than never.
-        return now-item.Due>Late && item.Text!="unmute"?WaitingStep.Missed:free?WaitingStep.Run:WaitingStep.None;
+        return now-item.Due>Late && item.Kind!=DelayKind.SoundBack?WaitingStep.Missed:free?WaitingStep.Run:WaitingStep.None;
     }
 
     /// <summary>
     /// A bare "stop" or "cancel that". It silences what rings or asks. Otherwise it drops the request made in the
     /// last two minutes, and "stop" also drops every waiting action. An older timer or reminder needs its name,
-    /// so that ending a conversation does not lose it.
+    /// so that ending a conversation does not lose it. So does the end of "mute for an hour": without it the PC stays silent.
     /// </summary>
     internal WaitingItem[] Stop(bool everyAction,DateTimeOffset now)
     {
@@ -61,11 +61,13 @@ internal sealed class WaitingList
         if(gone.Length==0){
             var newest=items.Where(i=>now-i.Made<=JustNow).MaxBy(i=>i.Made);
             gone=items.Where(i=>i==newest || everyAction && i.Kind==DelayKind.Action).ToArray();
-            if(gone.Length==0 && !everyAction && items.Count==1)gone=items.ToArray();
+            if(gone.Length==0 && !everyAction && items.Count==1 && items[0].Kind!=DelayKind.SoundBack)gone=items.ToArray();
         }
         foreach(var item in gone)items.Remove(item);
         return gone;
     }
+    /// <summary>A later "mute" or "unmute" is the last word. The sound of an earlier "mute for an hour" must not come back into it.</summary>
+    internal bool DropSoundBack()=>items.RemoveAll(i=>i.Kind==DelayKind.SoundBack)>0;
     /// <summary>The items a "cancel the … timer" can mean.</summary>
     internal WaitingItem[] Named(DelayCommand command,DateTimeOffset now=default,TimeZoneInfo? zone=null)
     {
