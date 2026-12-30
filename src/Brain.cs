@@ -179,7 +179,7 @@ internal sealed class Brain : IDisposable
     internal static TimeProvider Clock=TimeProvider.System;
     string Rest=>$"The AI model keeps failing, so I’ll start it again at {Health.Until.ToLocalTime():T}. Simple commands still work.";
     bool Broke(Exception e)=>e is not (FileNotFoundException or InvalidDataException or UnauthorizedAccessException or CardBusyException or IncompleteReplyException or OperationCanceledException) &&
-        (e is EngineFaultException || e is HttpRequestException || !Ready);
+        (e is EngineFaultException or HttpRequestException or HttpIOException || !Ready); // A connection that broke off can be seen before the end of the process.
     async Task ComeBack(){
         try{
             await Task.Delay(Health.Until-Clock.GetUtcNow()+TimeSpan.FromMilliseconds(50),Clock).ConfigureAwait(false);
@@ -349,7 +349,7 @@ internal sealed class Brain : IDisposable
                 token.ThrowIfCancellationRequested();
                 // The old engine can't be closed, so the driver is stuck. Leave the card alone.
                 if(!gone && !GraphicsGuard.Paused)GraphicsGuard.EngineLost();
-                if(GraphicsGuard.Paused && Suited(chosen)!=chosen)throw new IOException(GraphicsGuard.AskAgain);
+                if(GraphicsGuard.Paused && Suited(chosen)!=chosen)throw new IOException(GraphicsGuard.Stopped);
                 // Work on the processor needs no turn, so nothing that is stuck can hold it up.
                 GraphicsTurn? turn=null;
                 bool card=!gaming && !OffCard;
@@ -476,7 +476,7 @@ internal sealed class Brain : IDisposable
         {
             // Verification can outlive a change of model, a reset or closing Orbit.
             if(request!=generation) throw new OperationCanceledException();
-            if(device!="none" && GraphicsGuard.Paused)throw new IOException(GraphicsGuard.AskAgain);
+            if(device!="none" && GraphicsGuard.Paused)throw new IOException(GraphicsGuard.Stopped);
             worker = process = Process.Start(info) ?? throw new IOException("Could not start the local engine.");
             placed=(modelPin.TotalBytes,device=="none"?null:adapter,placement.StartsWith("-ngl 99",StringComparison.Ordinal),parked);
             verifiedFiles=modelPin.Transfer();
@@ -520,7 +520,7 @@ internal sealed class Brain : IDisposable
         }
         if(PortOwner.IsOther(port,workerId,launched))throw new PortTakenException();
         // Trying the card again for every request would load and fail in a loop.
-        if(device!="none"){GraphicsGuard.EngineLost();throw new IOException(GraphicsGuard.AskAgain);}
+        if(device!="none"){GraphicsGuard.EngineLost();throw new IOException(GraphicsGuard.Stopped);}
         throw new IOException("Local AI could not start. Check engine files and available GPU memory, then retry.");
     }
 
@@ -596,6 +596,11 @@ internal sealed class Brain : IDisposable
                 catch(Exception e)when(Online==null && !token.IsCancellationRequested && Volatile.Read(ref moves)!=seen){
                     if(begun)throw new IOException("Another program needed the graphics card, so I had to stop that answer.",e);
                     if(again>=2)throw;
+                }
+                // The driver had a problem during this request. Nobody has to ask again: the same question goes to the processor, once.
+                catch(Exception e)when(Online==null && !token.IsCancellationRequested && !paused && GraphicsGuard.Paused && e is not IncompleteReplyException){
+                    if(begun)throw new IOException(GraphicsGuard.Stopped+" I had to stop that answer.",e);
+                    paused=true;
                 }
                 // A driver problem has its own pause. Then the model runs on the processor, and this counts there.
                 catch(Exception e)when(Online==null && !token.IsCancellationRequested && GraphicsGuard.Paused==paused && Broke(e)){
@@ -698,7 +703,7 @@ internal sealed class Brain : IDisposable
                 requestGeneration=generation;
             }
             try{await ready;}
-            catch(OperationCanceledException)when(!token.IsCancellationRequested && GraphicsStopped(requestGeneration)){throw new IOException(GraphicsGuard.AskAgain);}
+            catch(OperationCanceledException)when(!token.IsCancellationRequested && GraphicsStopped(requestGeneration)){throw new IOException(GraphicsGuard.Stopped);}
         }
         token.ThrowIfCancellationRequested();
         bool CurrentRequest()=>ReferenceEquals(remote,Online) && (send || Volatile.Read(ref generation)==requestGeneration);
@@ -785,7 +790,7 @@ internal sealed class Brain : IDisposable
         }catch(Exception e)when(onCard && !token.IsCancellationRequested){
             // An engine that lost the card fails every later request, so it has to go.
             if(CurrentRequest() && (e is EngineFaultException || await Ended(measured)) && CurrentRequest())GraphicsGuard.EngineLost();
-            if(GraphicsStopped(requestGeneration))throw new IOException(GraphicsGuard.AskAgain,e);
+            if(GraphicsStopped(requestGeneration))throw new IOException(GraphicsGuard.Stopped,e);
             throw;
         }finally{Volatile.Write(ref used,Environment.TickCount64);Interlocked.Decrement(ref running);}
         progress.Dispose();

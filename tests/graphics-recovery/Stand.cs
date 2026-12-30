@@ -14,7 +14,7 @@ static class GraphicsGuard{
     internal static Task Started=>Task.CompletedTask;
     internal static bool Paused=>Pause.Paused;
     internal static string Notice=>Pause.Reason+", so I'm leaving the card alone.";
-    internal static string AskAgain=>Notice+" Please ask again.";
+    internal static string Stopped=>Notice+" Until then I answer on the processor.";
     internal static void EngineLost()=>Pause.Report(GraphicsSign.EngineLost);
 }
 static class CardWatch{
@@ -77,6 +77,8 @@ static class Engine{
     internal static string Dir="";
     static string Log=>Path.Combine(Dir,"log");
     internal static string[] Started=>File.Exists(Log)?File.ReadAllLines(Log):[];
+    const string Once=", then ok"; // Only the first question fails.
+    internal static int Asked=>File.Exists(Path.Combine(Dir,"asked"))?File.ReadAllText(Path.Combine(Dir,"asked")).Length:0;
     internal static void Behave(string how)=>File.WriteAllText(Path.Combine(Dir,"how"),how);
     internal static int Run(string[] args){
         Dir=Environment.GetEnvironmentVariable("STAND_DIR")!;
@@ -99,13 +101,16 @@ static class Engine{
             if(path==null){c.Dispose();continue;}
             if(path=="/props")reply=$"{{\"is_sleeping\":{(How()=="resting"?"true":"false")}}}";
             if(path.EndsWith("completions")){
-                if(How()=="die")Environment.Exit(134);
-                if(How()=="hang"){open.Add(c);continue;}
-                if(How()=="slow")Thread.Sleep(900);
-                if(How()=="stall"){c.GetStream().Write(Encoding.UTF8.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\ndata: {\"choices\":[{\"delta\":{\"content\":\"Hello there, this is long.\"}}]}\n\n"));open.Add(c);continue;}
-                if(How()=="refuse"){status=400;}
-                if(How()=="compute error"){status=500;reply="{\"error\":{\"code\":500,\"message\":\"Compute error.\"}}";}
-                else if(How()=="late compute error")reply="data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}\n\ndata: {\"error\":{\"message\":\"Compute error.\"}}\n\n";
+                File.AppendAllText(Path.Combine(Dir,"asked"),"x");
+                string how=How();
+                if(how.EndsWith(Once)){how=how[..^Once.Length];Behave("ok");}
+                if(how=="die")Environment.Exit(134);
+                if(how=="hang"){open.Add(c);continue;}
+                if(how=="slow")Thread.Sleep(900);
+                if(how=="stall"){c.GetStream().Write(Encoding.UTF8.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\ndata: {\"choices\":[{\"delta\":{\"content\":\"Hello there, this is long.\"}}]}\n\n"));open.Add(c);continue;}
+                if(how=="refuse"){status=400;}
+                if(how=="compute error"){status=500;reply="{\"error\":{\"code\":500,\"message\":\"Compute error.\"}}";}
+                else if(how=="late compute error")reply="data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}\n\ndata: {\"error\":{\"message\":\"Compute error.\"}}\n\n";
                 else reply="data: {\"choices\":[{\"delta\":{\"content\":\"Hello.\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
             }
             var bytes=Encoding.UTF8.GetBytes($"HTTP/1.1 {status} Reply\r\nContent-Length: {Encoding.UTF8.GetByteCount(reply)}\r\nConnection: close\r\n\r\n{reply}");
