@@ -494,6 +494,10 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             Assert(Desktop.WikiTerm("In Wikipedia, search Justin Bieber.",true)=="Justin Bieber" && Desktop.WikiTerm("search for polar bears",true)=="polar bears","Scoped Wikipedia search");
             Assert(Desktop.LinkNumber("Click the first link.")==1 && Desktop.LinkNumber("Could you open the third result?")==3 && Desktop.LinkNumber("Don't click the first link")==0,"Ordinal link requests");
             Assert(Desktop.TabPosition("Go back to the third tab")==3 && Desktop.TabPosition("Show me tab two")==2 && Desktop.TabPosition("Open the first tab")==1,"Tab positions in natural language");
+            foreach(var stutter in new[]{"oh, go, go back, back","Go back, go back.","back, go back","go ba, go back","go b- go back","go, uh, back"})
+                Assert(Desktop.RecoveryRequest(stutter),"One reversal from a restarted request: "+stutter);
+            foreach(var other in new[]{"oh, don't go back","go back twice","go back and forth","go back, go forward","go back to the third tab","tell me how to go back","go back, back up my files","back to back"})
+                Assert(!Desktop.RecoveryRequest(other),"Not a page reversal: "+other);
             Assert(Desktop.SearchFocus("click on the search bar") && Desktop.PageQuery("search for rainy days")=="rainy days","In-page field recognition");
             Assert(Desktop.RemoveDisplay("show numbers on my main screen")=="show numbers" && Desktop.RemoveDisplay("open paint on the laptop")=="open paint","Separate display and action");
             Assert(GestureFilter.Direction(new(.18,.42),true,true).X>.81 && GestureFilter.Direction(new(.18,.42),true,true).Y>.57 && GestureFilter.Direction(new(.18,.42),false,false)==new Point(.18,.42),"Both camera direction corrections and unmodified mapping");

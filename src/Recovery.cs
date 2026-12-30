@@ -30,6 +30,9 @@ public static partial class Desktop
         core=Regex.Replace(core,@"(?: please| for me| real quick)+$","");
         core=Regex.Replace(core,@"\b(go|back|return|take|undo)(?: (?:uh |um )?\1\b)+","$1");
         core=Regex.Replace(core,@"^(go back)(?: go back)+$","$1");
+        // A restarted request is still one reversal: "back, go back" or "go ba, go back".
+        core=Regex.Replace(core,@"^(?:(?:go|back|ba|b|uh+|um+) )+(?=go back\b)","");
+        core=Regex.Replace(core,@"^go (?:(?:uh+|um+) )+back$","go back");
         if(Regex.IsMatch(core,@"^(?:undo (?:that|it|the last action)|undo|put it back|reverse that|take that back|restore the previous page)$"))return true;
         return core!=text && Regex.IsMatch(core,@"^(?:go back|take me back|return to (?:the )?previous page|back|go back to (?:the )?(?:previous page|results))$");
     }
