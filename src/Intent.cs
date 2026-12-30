@@ -167,7 +167,15 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
             _=>false
         };
     }
-    internal static bool IsDiscussion(string text)=>Discusses(SpokenRepair.OutsideQuotes(text));
+    internal static bool IsDiscussion(string text)=>Discusses(SpokenRepair.OutsideQuotes(text)) && !NamesTitle(text);
+    // "Google how to boil an egg" and "play Don't Stop Believin'" are requests. The words after
+    // the verb are a search or a title. A second clause can still reject or question the request.
+    static bool NamesTitle(string text)
+    {
+        string q=Regex.Replace(text.Trim().Replace('’','\''),@"(?i)(?:[,. ]+(?:please|for me|thanks|thank you)|[.!?\s])+$","");
+        var m=Regex.Match(q,@"(?i)^(?:(?:hey|so|well|ok|okay|now|um+|uh+|orbit|god ?view|please|just|actually|go ahead and|(?:can|could|would|will) you|i (?:want|need) you to|i want to|let's)[, ]+)*(?:(?:search(?: (?:on )?(?:the web|the internet|online|google|youtube|wikipedia|bing))?(?: for)?|google|look up|look for) (?<title>.+)|(?:play|watch|listen to|put on) (?:me )?(?:the (?:song|video|movie) )?(?<title>(?:how (?:to|could|can|would|do|did|should|i)|don't|do not) .+))$");
+        return m.Success && !Regex.IsMatch(m.Groups["title"].Value,@"(?i)^(?:this|that|it|anything|nothing)\b|[,.;:!?](?:\s|$)|\b(?:but|instead of|not to|stop opening|(?:and|or|then) (?:please )?(?:don't|do not|never)|(?:if|when) i (?:say|ask|said)|example of)\b");
+    }
     static bool Discusses(string text)=>
         Regex.IsMatch(text,@"(?i)^\s*(?:(?:well|hey|um+|so|god ?view|orbit|okay|actually)[\s,.!?]+)*(?:(?:should|must|may) (?:i|we)\b|do you (?:think|recommend|suggest)\b|would (?:it be (?:wise|safe|a good idea)|you recommend)\b)") ||
         Regex.IsMatch(text,
@@ -183,6 +191,15 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
             "fotos" or "fotografías"=>"Photos",_=>null
         };
         return localized ?? BuiltIns.FirstOrDefault(a=>a.Equals(key,StringComparison.OrdinalIgnoreCase)) ?? Apps.CanonicalName(name);
+    }
+    // "Open Downloads on the left screen" needs no window there yet.
+    internal static string? OnDisplay(string cmd)
+    {
+        var m=Regex.Match(cmd,@"(?i)^(?:open|launch|start|show(?: me)?|pull up|bring up|put) (?:up )?(?:the |my )?(?<name>.+?)(?: folder| app| window)?$");
+        if(!m.Success)return null;
+        string name=m.Groups["name"].Value;
+        return name.ToLowerInvariant() is "files" or "explorer" or "windows explorer"?"File Explorer":
+            BuiltIns.FirstOrDefault(a=>a.Equals(name,StringComparison.OrdinalIgnoreCase));
     }
     public static bool EarlyApp(string name)=>name is "Google Chrome" or "Microsoft Edge" or "Notepad" or "Calculator" or "Paint" or "File Explorer" or "Settings" or "Downloads" or "Documents";
     public string Launch(string utterance="")
