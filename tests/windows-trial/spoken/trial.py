@@ -32,6 +32,7 @@ class Page(http.server.BaseHTTPRequestHandler):
         m=re.match(r"/([thx])/?(\d+)?",p.path);n=int(m.group(2) or 0) if m else 0
         title=TITLES[n-1] if m and m.group(1)=="t" and 0<n<=7 else f"History page {n}" if m else "Empty"
         body="".join(f"<p>{title}, line {i}. Nothing here is real.</p>" for i in range(220))
+        if q.get("b"):body="""<button onclick="s('press','library');setTimeout(()=>l.hidden=false,700)">Library</button><button id=l hidden onclick="s('press','photos');setTimeout(()=>r.hidden=false,400)">Photos</button><button id=r hidden onclick="s('press','recent')">Recent</button><button onclick="s('press','delete')">Delete playlist</button>"""+body
         js=f"""const s=(k,v)=>navigator.sendBeacon('/r?p={p.path}&g={q.get('g','')}&k='+k+'&v='+v);s('vis',document.visibilityState);
 document.addEventListener('visibilitychange',()=>s('vis',document.visibilityState));let y=-1;setInterval(()=>{{let n=Math.round(scrollY);if(n!=y){{y=n;s('y',n)}}}},60);addEventListener('pagehide',()=>s('gone',1));addEventListener('pageshow',()=>s('vis',document.visibilityState));"""
         b=f"<!doctype html><html lang=en><meta charset=utf-8><title>{title}</title><body style='font:18px sans-serif;margin:40px'><h1>{title}</h1>{body}<script>{js}</script>".encode()
@@ -97,11 +98,11 @@ class Browser:
                 if "error" in r:raise RuntimeError(r["error"]["message"])
                 return r["result"]
     def tabs(s):return {t["targetId"]:t["url"] for t in s.call("Target.getTargets")["targetInfos"] if t["type"]=="page"}
-    def fresh(s,start,history=False):
+    def fresh(s,start,history=False,buttons=False):
         try:old=list(s.tabs())
         except Exception:s.stop();s.start();old=list(s.tabs())
         s.g=str(tick());before={h for h,w in windows().items() if w[0]=="chrome.exe"};ids=[]
-        url=lambda i:f"http://127.0.0.1:{WEB}/t/{i}?g={s.g}"
+        url=lambda i:f"http://127.0.0.1:{WEB}/t/{i}?g={s.g}"+("&b=1" if buttons else "")
         for i in range(1,8):ids.append(s.call("Target.createTarget",url=url(i),newWindow=i==1)["targetId"])
         if history:
             x=s.call("Target.attachToTarget",targetId=ids[start-1],flatten=True)["sessionId"]
@@ -111,14 +112,14 @@ class Browser:
             try:s.call("Target.closeTarget",targetId=i)
             except Exception:pass
         s.call("Target.activateTarget",targetId=ids[start-1])
-        x=s.call("Target.attachToTarget",targetId=ids[start-1],flatten=True)["sessionId"];s.call("Runtime.evaluate",x,expression="scrollTo(0,2500)");s.call("Target.detachFromTarget",sessionId=x)
+        x=s.call("Target.attachToTarget",targetId=ids[start-1],flatten=True)["sessionId"];s.call("Runtime.evaluate",x,expression="scrollTo(0,0)" if buttons else "scrollTo(0,2500)");s.call("Target.detachFromTarget",sessionId=x)
         end=time.time()+5;s.h=0
         while time.time()<end and not s.h:
             s.h=next((h for h,w in windows().items() if w[0]=="chrome.exe" and h not in before),0);time.sleep(.05)
         s.ids=ids;end=time.time()+4
         while time.time()<end:
             with lock:ys=[int(q["v"]) for _,q in seen if q.get("g")==s.g and q["k"]=="y" and q["p"]==("/h/2" if history else f"/t/{start}")]
-            if ys and ys[-1]>=2400:break
+            if ys and (buttons or ys[-1]>=2400):break
             time.sleep(.05)
         time.sleep(.2);return s.h
     def stop(s):
@@ -168,7 +169,7 @@ def like(a,b):return len(a&b)/max(1,len(a|b)) if a and b else 0
 class App:
     def __init__(s):s.p=None;s.start()
     def start(s):
-        kill("dreworbit.exe","llama-server.exe");env=dict(os.environ,GODVIEW_TRIAL_PORT=str(HOOK));t=time.time()
+        kill("dreworbit.exe","llama-server.exe");env=dict(os.environ,GODVIEW_TRIAL_PORT=str(HOOK));env.update(x.split(":") for x in os.environ.get("VERSION","").split("=")[2:]);t=time.time()
         s.p=subprocess.Popen([str(APP/"DrewOrbit.exe")],env=env,cwd=str(APP))
         while True:
             try:
@@ -206,11 +207,16 @@ def distance(a,b):
         for j,y in enumerate(b,1):p,d[j]=d[j],min(d[j]+1,d[j-1]+1,p+(x!=y))
     return d[-1]/max(1,len(a))
 
-def facts(b,note):
+def note_zoom(h):
+    import uiautomation as a
+    try:return next((x.Name for x in a.ControlFromHandle(win32gui.FindWindowEx(h,0,"msctls_statusbar32",None)).GetChildren() if x.Name.strip().endswith("%")),"")
+    except Exception:return ""
+def facts(b,note,zoom=False):
     with lock:r=list(seen)
     s=dict(win=windows(),vol=volume(),front=win32gui.GetForegroundWindow())
     if b:
         s["tabs"]=b.tabs();s["page"]=[(t,q["p"],q["k"],q["v"]) for t,q in r if q.get("g")==b.g]
+    if note and zoom:s["zoom"]=note_zoom(note)
     if note:s["text"]=notepad_text(note) if win32gui.IsWindow(note) else None
     return s
 def effects(a,z,b,start,url0):
@@ -251,6 +257,9 @@ def effects(a,z,b,start,url0):
             elif uu!=a["tabs"][i] and not uu.startswith("http://127.0.0.1"):out["url:"+urllib.parse.unquote_plus(uu)[:200]]=None
         for i in a["tabs"]:
             if i not in z["tabs"]:out["tab:close"]=None
+        pressed=[(t,v) for t,p,key,v in z["page"][base:] if key=="press"]
+        if pressed:out["press:"+">".join(v for _,v in pressed)]=pressed[-1][0]
+    if "zoom" in a and z.get("zoom")!=a["zoom"]:out["zoom:"+(z.get("zoom") or "")]=None
     if "text" in a and z.get("text")!=a["text"]:out["type:"+(z.get("text") or "")]=None
     return out
 def squash(t):return re.sub(r"[^a-z0-9]+","",plain(t))
@@ -263,7 +272,7 @@ def satisfied(want,got,start,uri_ok):
         for x in("app:","front:"):
             if x+rest.lower() in got:return x+rest.lower()
         return None
-    if kind in("scroll","page","volume","word"):return want if want in got else None
+    if kind in("scroll","page","volume","word","press","zoom"):return want if want in got else None
     if kind=="window":return next((g for g in got if g in(want.lower(),want.lower().replace(":chrome",":google chrome"))),None)
     if kind=="path":return next((g for g in got if g in("app:settings","front:settings")),None) if uri_ok else None
     if kind=="site":return next((g for g in got if g.startswith(("url:","title:")) and rest.lower() in g.lower()),None)
@@ -274,6 +283,7 @@ def related(g,want,start):
     """Side effects that belong to a wanted effect and are not an extra action."""
     if g.startswith(("front:","word:")):return True
     kinds={w.partition(":")[0] for w in want}
+    if "word" in kinds and g=="press:library":return True  # pressed before the stop
     if "volume" in kinds and g.startswith("volume:"):return True
     if "window" in kinds and g.startswith("scroll:"):return True  # a page moves when its window goes away
     if kinds&{"site","search"} and (g.startswith(("url:","title:","tab:new")) or g in("app:google chrome","app:microsoft edge")):return True
@@ -285,7 +295,7 @@ def related(g,want,start):
 
 def play(case,app,b):
     want=case["want"];kinds={w.partition(":")[0] for w in want};scene=case["scene"]
-    if "type" in kinds:scene="notepad"
+    if kinds&{"type","zoom"}:scene="notepad"
     r=dict(id=case["id"],list=case["list"],group=case["group"],held=case["held"],say=" || ".join(case["say"]),want="+".join(want) or "none",voice=f'{case["engine"]}{case["voice"]}',speed=case["speed"],level=case["level"])
     if "volume" in kinds and not ep:return dict(r,result="not judged",cause="no sound device")
     if ep:ep.SetMasterVolumeLevelScalar(.5,None);ep.SetMute(1 if "volume:unmute" in want else 0,None)
@@ -296,13 +306,13 @@ def play(case,app,b):
     if "spotify" in said and not any(w=="app:Spotify" for w in want):run([str(DUMMY/"Spotify.exe")]);wait_window(APPS["spotify"])
     if scene=="browser":
         used={dict(last=7,first=1).get(w[4:],int(w[4:]) if w[4:].isdigit() else 0) for w in want if w.startswith("tab:")};start=next(i for i in(4,3,5,2) if i not in used)
-        h=b.fresh(start,"page" in kinds or "go back" in said);br=b
+        h=b.fresh(start,"page" in kinds or "go back" in said,case["group"].startswith("buttons"));br=b
     elif scene=="notepad":
         f=OUT/"practice-note.txt";f.write_text("");run(["notepad.exe",str(f)]);h=note=wait_window(APPS["notepad"])
     else:run([str(DUMMY/"Practice.exe")]);h=wait_window(lambda w:w[0]=="practice.exe")
     if scene=="settings":post("/settings");time.sleep(1.2)
     if not h or (scene!="settings" and not front(h)):return dict(r,result="test problem",cause="the test window did not come to the front")
-    time.sleep(.25);a=facts(br,note);url0=None;mark=app.count();spoken=[]
+    time.sleep(.25);a=facts(br,note,"zoom" in kinds);url0=None;mark=app.count();spoken=[]
     r["scene"]=scene
     def state():return hook(f"/state?since={mark}")
     def words():
@@ -311,7 +321,7 @@ def play(case,app,b):
             if e[2]=="cancel":out.setdefault("word:stop",e[1])
             if e[2]=="run":out.setdefault("word:"+plain(e[3].split(" ",1)[-1]),e[1])
         return out
-    fast=case["group"] in("split-repair","repair","pause")
+    fast=case["group"] in("buttons-stop","split-repair","repair","pause")
     for n,text in enumerate(case["say"]):
         if n:
             end=time.time()+(1.0 if fast else 9);
@@ -328,7 +338,7 @@ def play(case,app,b):
             time.sleep(.04)
     ended=[e[1] for e in v["events"] if e[2]=="speech-end"][-1];met={};last=None;hard=ended+(50000 if MODEL else 22000);settle=None
     while True:
-        z=facts(br,note);got=effects(a,z,br,start,url0);now=tick()
+        z=facts(br,note,"zoom" in kinds);got=effects(a,z,br,start,url0);now=tick()
         if "word" in kinds:got.update(words())
         for w in want:
             if w not in met:
@@ -355,7 +365,7 @@ def play(case,app,b):
     if len(met)==len(want) and want:r["ms"]=int(max(met.values())-ended)
     # A correction said a second later can't undo what was already done. That is neither right nor wrong.
     split=len(case["say"])>1 and case["group"] in("split-repair","repair")
-    log=" / ".join(x.split(" ",2)[-1] for x in v["view"]["log"][-14:]);r["trace"]=log[:500];asked=(v["view"]["review"] or r["answer"].rstrip().endswith("?") or r["pill"].rstrip().endswith("?"))
+    log=" / ".join(x.split(" ",2)[-1] for x in v["view"]["log"][-14:]);r["known"]=[x.split(" ",2)[-1] for x in v["view"]["log"] if "known presses" in x][:6];r["trace"]=log[:500];asked=(v["view"]["review"] or r["answer"].rstrip().endswith("?") or r["pill"].rstrip().endswith("?"))
     model=bool(re.search(r"(?i)planner|model|understand|asking|operator",log)) or "AI" in r["answer"]
     if split and not want and extra:r.update(result="too late",cause="done before the correction");return r
     if want and len(met)==len(want) and (not extra or split):r["result"]="pass";return r

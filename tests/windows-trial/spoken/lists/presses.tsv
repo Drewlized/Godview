@@ -1,0 +1,5 @@
+# Requests that are only a list of presses. "press:" holds the buttons really pressed, in order, once each.
+33501	buttons	Click library, then click photos, then click recent.	press:library>photos>recent
+33502	notepad-zoom	Click view, then click zoom, then click zoom in.	zoom:110%
+33503	buttons	Click library and scrap that.	none
+33504	buttons-stop	Click library. || Stop.	word:stop
