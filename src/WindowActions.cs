@@ -13,27 +13,22 @@ public static partial class Desktop{
     }
     // In a tabbed app "close it" means the tab in view, not every other open tab.
     internal static bool ClosesTab(string goal,bool tabbed)=>goal.EndsWith("tab") || tabbed && goal is "it" or "this" or "that";
-    [DllImport("user32.dll")] static extern nint GetLastActivePopup(nint hwnd);
     [DllImport("user32.dll",EntryPoint="GetWindow")] static extern nint RelatedWindow(nint hwnd,uint relation);
     internal const string TabAsks="The browser is asking you something first, perhaps about unsaved text. I pressed nothing more. Choose there.";
     /// <summary>
-    /// The browser shows a box such as "Leave site?". Asked to close once more, it would close the tab without an answer,
-    /// and what the person typed there is gone. A small bubble closes by itself when the window comes forward. Such a box stays.
+    /// A question such as "Leave site?" locks the browser window until it is answered. A bubble, such as "wants to know your
+    /// location", takes the front and locks nothing, so the page can still be closed.
     /// </summary>
-    static bool BrowserAsks(nint h)
+    static bool BrowserAsks(nint h)=>!IsWindowEnabled(BrowserWindow(h));
+    // A bubble in front belongs to the browser window behind it.
+    static nint BrowserWindow(nint h)
     {
-        if(RelatedWindow(h,4)!=0 || !IsWindowEnabled(h))return true;
-        nint box=GetLastActivePopup(h);
-        return box!=h && box!=0 && IsWindowVisible(box);
-    }
-    // A bubble gets a moment to go away.
-    static bool StillAsks(nint h,CancellationToken ct)
-    {
-        if(!BrowserAsks(h))return false;
-        Focus(h);
-        bool gone=SpinWait.SpinUntil(()=>ct.IsCancellationRequested || !BrowserAsks(h),300);
-        ct.ThrowIfCancellationRequested();
-        return !gone;
+        for(int i=0;i<4 && RelatedWindow(h,4) is var owner && owner!=0;i++){
+            GetWindowThreadProcessId(h,out uint own);GetWindowThreadProcessId(owner,out uint pid);
+            if(own!=pid || !IsWindowVisible(owner))break;
+            h=owner;
+        }
+        return h;
     }
     internal static bool IsSettings(string proc,string title)=>proc=="systemsettings" || proc=="applicationframehost" && title.Equals("Settings",StringComparison.OrdinalIgnoreCase);
     internal static string CloseRequested(IntPtr target,string goal,CancellationToken ct){
@@ -43,6 +38,12 @@ public static partial class Desktop{
             target=hits[0];
         }
         if(target==0 || !Candidate(target))return "I couldn’t identify a target window.";
+        // In front may be a bubble, or the question itself.
+        nint front=target;
+        if(Browser(target)){
+            target=BrowserWindow(target);
+            if(BrowserAsks(target))return TabAsks;
+        }
         var pid=Check(target);string proc=ProcessName(pid),title=Name(target);
         bool settings=IsSettings(proc,title);
         bool browser=proc is "chrome" or "msedge" or "firefox" or "brave" or "opera" or "vivaldi";
@@ -55,11 +56,14 @@ public static partial class Desktop{
             _=>settings || explorer || browser || proc is "notepad" or "mspaint" or "calculatorapp" or "calculator" or "microsoft.photos" or "spotify" or "steam" or "vlc"
         };
         if(!match)return "I couldn’t verify that window. I left it open.";
-        if(!goal.StartsWith("settings") && Target(target)!=target)return "The active app changed.";
+        if(!goal.StartsWith("settings") && Target(front) is var active && active!=target && !(browser && BrowserWindow(active)==target))return "The active app changed.";
         ct.ThrowIfCancellationRequested();
-        if(browser && StillAsks(target,ct))return TabAsks;
+        if(browser && BrowserAsks(target))return TabAsks;
         if(ClosesTab(goal,browser || explorer)){
-            Focus(target);RequireFocus(target);ct.ThrowIfCancellationRequested();
+            Focus(target);
+            // A bubble gives the front back a moment later.
+            if(GetForegroundWindow()!=target)SpinWait.SpinUntil(()=>ct.IsCancellationRequested || GetForegroundWindow()==target,300);
+            RequireFocus(target);ct.ThrowIfCancellationRequested();
             if(Name(target)!=title || Check(target)!=pid)return "The tab changed.";
             Send(Key(17,0),Key(87,0),Key(87,2),Key(17,2));
             if(browser){
