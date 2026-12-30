@@ -37,7 +37,7 @@ internal static class AppNames
 
     /// <summary>"Teams" for "Microsoft Teams" and "Outlook" for "Outlook (new)".</summary>
     internal static string Short(string name)=>
-        Regex.Replace(Regex.Replace(name,@"(?i)^Microsoft ",""),@"(?i) \((?:new|classic|work or school|personal)\)$","").Trim() is {Length:>2} s && s!=name && Regex.IsMatch(s,@"\p{L}")?s:"";
+        Regex.Replace(Regex.Replace(name,@"(?i)^Microsoft ",""),@"(?i) \((?:new|classic|work or school|personal)\)$","").Trim() is {Length:>2} s && s!=name && Regex.IsMatch(s,@"\p{L}") && !Regex.IsMatch(s,@"(?i)^(?:project|access|news|store|photos|people|movies|solitaire collection|whiteboard|family)$")?s:"";
     // A short name counts only when it means one app.
     internal static string[] ShortNames(string[] names,string[] taken)
     {

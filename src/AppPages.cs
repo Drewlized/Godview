@@ -30,7 +30,12 @@ public static partial class Desktop
     }
     // Word can show a web side bar next to its own document, which is not a web page.
     internal static bool WebPart(bool whole,bool otherProcess,string? framework)=>whole || otherProcess || framework=="Chrome";
-    static PageMark? MarkPages(AutomationElement[] pages)=>pages.Select(MarkPage).FirstOrDefault(p=>p!=null);
+    // In an app every page has to be the same one, because a side bar stays while the chat beside it changes.
+    static PageMark? MarkPages(AutomationElement[] pages,bool app){
+        var marks=pages.Select(MarkPage).ToArray();
+        if(!app)return marks.FirstOrDefault(p=>p!=null);
+        return marks.Length==0 || marks.Contains(null)?null:new(string.Join("\n",marks.Select(m=>m!.Address)),string.Join("\n",marks.Select(m=>m!.Document)),true);
+    }
     internal static string NamelessNote(int count)=>count<1?"":
         count==1?"1 control here has no name. Use the image to recognize it.":count+" controls here have no name. Use the image to recognize them.";
     delegate bool ChildWindow(IntPtr h,IntPtr state);

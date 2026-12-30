@@ -1282,7 +1282,7 @@ public partial class Popup : Window
                 if(!Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.DirectLabel(goal).Length>0))
                     return PictureProof.Clicked(spot.Label,change);
                 // The next step would build on a click that did nothing.
-                if(change==PictureProof.Change.None)return "Stopped · "+PictureProof.Clicked(spot.Label,change);
+                if(change is PictureProof.Change.None or PictureProof.Change.OtherWindow)return "Stopped · "+PictureProof.Clicked(spot.Label,change);
                 await Task.Delay(240,token);
                 continue;
             }

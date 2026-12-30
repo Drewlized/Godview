@@ -640,7 +640,7 @@ public static partial class Desktop
                     // An app's page can exist before anything on it does.
                     var docs=preview?ShownPages(root,browser):FirstRead(()=>ShownPages(root,browser),
                         found=>browser?found.Length>0:found.Any(d=>d.FindFirst(TreeScope.Descendants,filter)!=null),QuietWait(ct));
-                    view.Page=MarkPages(docs);
+                    view.Page=MarkPages(docs,!Browser(view.Window));
                     var items=new List<Item>();
                     foreach(var doc in docs){
                         var area=doc.Cached.BoundingRectangle;
@@ -744,9 +744,11 @@ public static partial class Desktop
 
     // A website can change its own title: an unread count, a price or a song.
     // The same loaded page at the same address is still the page that was inspected.
-    internal sealed record PageMark(string Address,string Document);
+    internal sealed record PageMark(string Address,string Document,bool App=false);
+    // An app such as Teams can keep one address for every chat, so there only an unread count may change.
+    static string Uncounted(string title)=>Regex.Replace(title,@"^(?:\(\d+\+?\) |[\u2022\u25CF] )+","");
     internal static bool SameView(string title,string now,PageMark? page,Func<PageMark?> current)=>
-        title==now || page!=null && page==current();
+        title==now || page!=null && (!page.App || Uncounted(title)==Uncounted(now)) && page==current();
     static PageMark? MarkPage(AutomationElement document){
         try{
             var address=Val(document);var id=string.Join(".",document.GetRuntimeId());
@@ -754,7 +756,7 @@ public static partial class Desktop
         }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return null;}
     }
     static PageMark? CurrentPage(IntPtr h){
-        try{return Browser(h)?MarkPage(WebPage(h)):PageApp(h)?MarkPages(ShownPages(AutomationElement.FromHandle(h),false)):null;}
+        try{return Browser(h)?MarkPage(WebPage(h)):PageApp(h)?MarkPages(ShownPages(AutomationElement.FromHandle(h),false),true):null;}
         catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return null;}
     }
 
