@@ -19,6 +19,7 @@ static class Program
 
     static int Main(string[] a)
     {
+        if (a[0] == "pressed") { Pressed(a[1]); return 0; }
         if (a[0] == "boxes") { Boxes(); return 0; }
         string mode = a[0], process = a[1]; nint found = 0;
         for (int i = 0; i < 80 && found == 0; i++)
@@ -82,6 +83,34 @@ static class Program
         foreach (var (kind, text, style) in new[] { ("EDIT", "plain", 0u), ("EDIT", "private", 0x20u), ("EDIT", "readonly", 0x800u), ("RICHEDIT50W", "richplain", 0u), ("RICHEDIT50W", "richprivate", 0x20u) })
         { CreateWindowExW(0, "STATIC", text + " label", 0x50000000, 10, y, 200, 20, top, 0, 0, 0); nint box = CreateWindowExW(0, kind, text, 0x50810000 | style, 220, y, 200, 24, top, 0, 0, 0); if (text != "readonly") SendMessageW(box, 0xB1, 1, 4); y += 40; }
         while (GetMessageW(out var m, 0, 0, 0) > 0) { TranslateMessage(ref m); DispatchMessageW(ref m); }
+    }
+    [StructLayout(LayoutKind.Sequential)] struct Place { public int X, Y; }
+    [DllImport("oleacc.dll")] static extern int AccessibleObjectFromPoint(Place at, [MarshalAs(UnmanagedType.Interface)] out Accessibility.IAccessible? found, [MarshalAs(UnmanagedType.Struct)] out object child);
+    [DllImport("user32.dll")] static extern nint WindowFromPoint(Place at);
+    [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, nint extra);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(nint h);
+    static void Chord(byte key) { keybd_event(17, 0, 0, 0); keybd_event(key, 0, 0, 0); keybd_event(key, 0, 2, 0); keybd_event(17, 0, 2, 0); Thread.Sleep(1200); }
+    // Which reader knows that a toolbar button is pressed?
+    static void Pressed(string process)
+    {
+        nint h = Process.GetProcessesByName(process).Select(p => p.MainWindowHandle).FirstOrDefault(x => x != 0); SetForegroundWindow(h); Thread.Sleep(500);
+        _ = Old.AutomationElement.RootElement.Current.ProcessId; Register(null);
+        void Look(string when)
+        {
+            foreach (var name in new[] { "Bold", "Align Center", "Center", "Center Horizontally", "Align Left", "Left" })
+                foreach (Old.AutomationElement a in Old.AutomationElement.FromHandle(h).FindAll(Old.TreeScope.Descendants, new Old.PropertyCondition(Old.AutomationElement.NameProperty, name)))
+                {
+                    var r = a.Current.BoundingRectangle; string at = "empty";
+                    if (!r.IsEmpty)
+                    {
+                        var p = new Place { X = (int)(r.Left + r.Width / 2), Y = (int)(r.Top + r.Height / 2) };
+                        int hr = AccessibleObjectFromPoint(p, out var part, out object child);
+                        at = part == null ? "hr " + hr : Try(() => $"\"{part.get_accName(child)}\" role {part.get_accRole(child)} state {part.get_accState(child)} child {child} under {Kind(WindowFromPoint(p))}");
+                    }
+                    Console.WriteLine($"  pressed {when}: {a.Current.ControlType.ProgrammaticName} \"{a.Current.Name}\" off={a.Current.IsOffscreen} {r} at point: {at}; patterns {string.Join(",", a.GetSupportedPatterns().Select(x => x.ProgrammaticName))}");
+                }
+        }
+        Look("before"); Chord((byte)'B'); Look("after Ctrl+B"); Chord((byte)'E'); Look("after Ctrl+E");
     }
     static string Try(Func<string> read) { try { return read(); } catch (Exception e) { return e.GetType().Name; } }
     static bool switched;
