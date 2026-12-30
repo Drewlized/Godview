@@ -20,6 +20,8 @@ internal sealed record Proposal(string Action, string Value, int X, int Y)
     internal bool Mouse=>Action is "double" or "right" or "drag";
     // The inspected view that owns a control ID. Execute refuses any other view.
     public object? View { get; init; }
+    // The model picked this control, from a reading that is seconds old by now.
+    public bool Chosen { get; init; }
 }
 internal static class Operator
 {
@@ -422,7 +424,7 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         {
             var edits=Regex.Matches(observed.tree,@"(?m)^(\d+) Edit ([^\r\n]*)");
             if(edits.Count==1 && !edits[0].Value.Contains("[focused]"))
-                return new Proposal("click",edits[0].Groups[1].Value,0,0);
+                return new Proposal("click",edits[0].Groups[1].Value,0,0){Chosen=true};
         }
         if(action is not ("click" or "double" or "right" or "drag" or "type" or "key" or "scroll" or "switch" or "open" or "done" or "stop") || value.Length>800)
             throw new InvalidOperationException("No valid next step. Try naming the control.");
@@ -430,10 +432,10 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         {
             if(observed.image==null) throw new InvalidOperationException(("No image is available to review the click. "+observed.unseen).TrimEnd());
             var id=await Task.Run(()=>Desktop.GroundPoint(h,Num("x"),Num("y"),goal),token).WaitAsync(TimeSpan.FromSeconds(2),token);
-            if(id.Length>0)return new Proposal("click",id,0,0);
+            if(id.Length>0)return new Proposal("click",id,0,0){Chosen=true};
             return new Proposal(action,"",Num("x"),Num("y")){Image=observed.image};
         }
-        return new Proposal(action,value,Num("x"),Num("y")){To=action=="drag"?Get("to").TrimStart('#'):""};
+        return new Proposal(action,value,Num("x"),Num("y")){To=action=="drag"?Get("to").TrimStart('#'):"",Chosen=true};
     }
 }
 
