@@ -587,7 +587,7 @@ public partial class Popup : Window
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
             // Before task history, so a resumed request can never be taken as "remember that".
             if(!check && !fieldMode && !conversationOnly && request!=1 && MemoryTurn(ref q,spoken || fromMic,ref windowsAsked) is string memoryReply){
-                predictions.Reset();TraceStep("memory");
+                predictions.Reset();TraceStep("memory");panel?.Refresh();
                 Thread(q,memoryReply);if(Live)Caption(memoryReply);return;
             }
             BarBegins(q);

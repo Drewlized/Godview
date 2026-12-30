@@ -12,7 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs"/>
-    <Compile Include="../../src/SettingsPages.cs;../../src/OpenShortcut.cs;../../src/Edition.cs;../../src/SettingsPanel.xaml.cs"/>
+    <Compile Include="../../src/SettingsPages.cs;../../src/OpenShortcut.cs;../../src/Edition.cs;../../src/MemoryLines.cs;../../src/PersonalMemory.cs;../../src/MemoryStore.cs;../../src/SettingsPanel.xaml.cs"/>
     <Page Include="../../src/SettingsPanel.xaml" Link="SettingsPanel.xaml"/>
   </ItemGroup>
 </Project>

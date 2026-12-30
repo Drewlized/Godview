@@ -29,6 +29,7 @@ public partial class Popup{
     (DateTime Time,long Size) knownStamp;
     IReadOnlyList<MemoryItem> Known(){
         lock(knownGate){
+            if(memoryOff)return [];
             try{
                 var file=new FileInfo(MemoryFile);
                 if(!file.Exists){known=[];knownStamp=default;return known;}
@@ -46,12 +47,18 @@ public partial class Popup{
         Closed+=(_,_)=>DropWindowsQuestion();
     }
 
+    // Turned off in the settings panel: nothing is saved or used, and the lines stay.
+    bool memoryOff;
+    const string MemoryIsOff="Memory is off. You can turn it on in my settings, under Memory.";
     // An untrained voice can be a video. It gets no saved facts unless someone at the PC clicks.
     volatile bool strangerAsked;
 
     // The waiting question is a WindowsOpen, like every other question. Taking, replacing or
     // dropping it closes the card, so a card on screen always belongs to the open question.
     string? MemoryTurn(ref string request,bool byVoice,ref WindowsOpen open){
+        // Without a trained voice, anyone in the room or in a video could be speaking.
+        bool sure=!byVoice || SpeakerFilter.Enabled;
+        strangerAsked=!sure;
         var card=open.Card;
         // Any other reply is a new request, not an answer to look for further on.
         open=open with{Card=null};
@@ -65,12 +72,12 @@ public partial class Popup{
                 return "Please click the button on the card. I can’t take a yes in words for this.";
             }
         }
-        // Without a trained voice, anyone in the room or in a video could be speaking.
-        bool sure=!byVoice || SpeakerFilter.Enabled;
-        strangerAsked=!sure;
         var command=PersonalMemory.Parse(request);
         // After any other request, "undo that" is about the other request.
         if(command==null){lastMemory=null;return null;}
+        // The off switch covers saving and using. Seeing the list and forgetting still work.
+        if(memoryOff && command.Op==MemoryOp.Ask)return null;
+        if(memoryOff && command.Op==MemoryOp.Remember)return MemoryIsOff+" Nothing was saved.";
         try{
             switch(command.Op){
                 case MemoryOp.Refuse:
@@ -111,11 +118,7 @@ public partial class Popup{
                     if(all.Length==0)return "There is nothing to forget.";
                     // This can't be undone, so it always takes a click.
                     string count=all.Length==1?"1 fact or rule":all.Length+" facts and rules";
-                    AskMemory("Forget everything?",count+" will be deleted. Private notes and reply preferences stay.","Forget all",()=>{
-                        int left=all.Count(i=>!memory.Delete(i.Id,i));
-                        lastMemory=null;
-                        return left==0?"I forgot all of it.":"Some entries had changed, so I left them. Ask again to see them.";
-                    });
+                    AskMemory("Forget everything?",count+" will be deleted. Private notes and reply preferences stay.","Forget all",()=>ForgetAll(all)??"I forgot all of it.");
                     return "Click Forget all to delete "+count+".";
                 }
             }
@@ -128,6 +131,11 @@ public partial class Popup{
         if(sure)return answer;
         AskMemory(title,"Someone asked for this by voice.","Show",()=>answer);
         return "Click Show to see it. Train your voice in Settings and I won’t need the click.";
+    }
+    string? ForgetAll(IReadOnlyList<MemoryItem> all){
+        int left=all.Count(i=>!memory.Delete(i.Id,i));
+        lastMemory=null;
+        return left==0?null:"Some entries had changed, so I left them. Ask again to see them.";
     }
     string SaveMemory(MemoryCommand command){
         // The same gate again, right before writing.

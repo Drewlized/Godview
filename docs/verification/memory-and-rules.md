@@ -8,7 +8,7 @@
 | "Forget that", "forget my project folder" | Deletes one entry. |
 | "Forget everything" | Asks for a click, then deletes all facts and rules. |
 
-Settings, **Memory and rules**, shows every entry and can add, change, delete or clear them.
+The settings panel has a **Memory** page: a switch, each saved line (click to change it, X to forget it) and "Forget everything", which asks once. That question waits with the others, so only its own button answers it. Switched off, nothing is saved or used and the lines stay. The larger window for private notes and reply preferences opens from the same page.
 
 ## What a saved entry can do
 
