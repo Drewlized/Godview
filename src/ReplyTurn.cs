@@ -34,7 +34,7 @@ public static partial class Desktop{
     static readonly Regex privateTitle=new(@"\binprivate\b|\bincognito\b|\bprivate browsing\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     // The one place that decides this for the reply. Titles miss some private
     // windows, such as a page in Chrome, so the shared check adds what it found.
-    internal static bool ReplyPrivate(IntPtr h)=>!Viewable(h) || Browser(h) && privateTitle.IsMatch(Name(h));
+    internal static bool ReplyPrivate(IntPtr h)=>!Viewable(h) || Browser(h) && (privateTitle.IsMatch(Name(h)) || KnownPrivate(h));
     [DllImport("gdi32.dll")] static extern bool StretchBlt(IntPtr to,int x,int y,int w,int h,IntPtr from,int sx,int sy,int sw,int sh,uint how);
     [DllImport("user32.dll",EntryPoint="GetDC")] static extern IntPtr ScreenDC(IntPtr h);
     [DllImport("user32.dll",EntryPoint="ReleaseDC")] static extern int FreeDC(IntPtr h,IntPtr dc);
@@ -157,7 +157,7 @@ public partial class Popup{
     // Stop also takes back an open question about the reply.
     void DropReplyAsk(){replyHome.Forget();askedColor=0;lastFloat=null;}
     void EndReply(){var old=floating;floating=null;ringWatch=null;old?.Dispose();}
-    void NewReplyTurn(){replyActed=false;replyHome.NewTurn();replyAbout=null;replyPoint=null;ringWatch=null;floating?.Clear();}
+    void NewReplyTurn(){Desktop.CheckPrivate();replyActed=false;replyHome.NewTurn();replyAbout=null;replyPoint=null;ringWatch=null;floating?.Clear();}
     void PointReply(string q,Desktop.Pointing? point){
         if(!VisualMemory.AskAboutPoint(q) || point==null || Now-point.At>10000)return;
         replyPoint=point;
