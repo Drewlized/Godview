@@ -41,6 +41,12 @@ internal static class SkillBook
     static readonly JsonSerializerOptions reading=new(){PropertyNamingPolicy=JsonNamingPolicy.CamelCase,UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow,
         Converters={new JsonStringEnumConverter(JsonNamingPolicy.CamelCase,false)}};
     internal static readonly List<string> Left=new();
+    /// <summary>
+    /// Also skills that never ran in the real program, guesses at what was meant, and skills as hints for the model.
+    /// Without it only a skill with a clear request and proven steps is used. The rest goes the way it went before.
+    /// </summary>
+    internal static readonly bool Everything=Environment.GetEnvironmentVariable("ORBIT_SKILLS")=="1";
+    internal static bool Ready(Skill skill,SkillMode mode)=>Everything || skill.Tested!="none" && mode!=SkillMode.Maybe;
     static readonly Lazy<Skill[]> all=new(()=>{
         var assembly=typeof(SkillBook).Assembly;
         var skills=new List<Skill>();
