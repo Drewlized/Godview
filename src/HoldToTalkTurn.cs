@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows.Interop;
 using System.Windows.Threading;
 
@@ -12,6 +13,8 @@ public partial class Popup{
     readonly HoldToTalk hold=new();
     readonly DispatcherTimer holdTimer=new(DispatcherPriority.Input){Interval=TimeSpan.FromMilliseconds(25)};
     int holdKey;
+    CancellationTokenSource? holdTurn;
+    CancellationToken holdToken;
 
     void SetupHoldToTalk(){
         if(check || fieldMode)return;
@@ -40,6 +43,7 @@ public partial class Popup{
         }
         voice.Held=true;
         Run(null);
+        holdTurn=session;holdToken=session?.Token??default;
         if(session!=null && mode==1)Caption("Listening · release to send");
         holdTimer.Start();
         return IntPtr.Zero;
@@ -47,12 +51,13 @@ public partial class Popup{
 
     void PollHold(){
         bool down=GetAsyncKeyState(0x11)<0 && GetAsyncKeyState(0x12)<0 && GetAsyncKeyState(holdKey)<0;
-        var action=hold.Poll(Now,down,session!=null && mode==1);
+        bool mine=holdTurn!=null && session==holdTurn;
+        var action=hold.Poll(Now,down,mine && mode==1);
         if(hold.Active)return;
-        holdTimer.Stop();
-        // Release before capture has started must close it, not leave it listening.
-        if(action==HoldAction.Send && voice.Capturing)voice.Finish();
-        else if(action!=HoldAction.None)Cancel(this,new());
-        voice.Held=false;
+        holdTimer.Stop();voice.Held=false;
+        // Release before this capture has started must close it, not leave it listening.
+        // Ending without a release, for example at the length limit, closes it as well.
+        if(mine && (action==HoldAction.Discard || !voice.FinishFor(holdToken) && action==HoldAction.Send))Cancel(this,new());
+        holdTurn=null;holdToken=default;
     }
 }
