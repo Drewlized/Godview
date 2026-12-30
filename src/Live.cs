@@ -183,7 +183,13 @@ public partial class Popup
                 if(anchor.Window!=target || frame==null || !Desktop.Current(frame))
                     return "I missed the view at your pointer. Please point again and ask.";
                 picture=await Task.Run(()=>Desktop.MarkReference(frame,anchor),token);
-                q=q+"\n"+Desktop.PointerHint(anchor)+await Task.Run(()=>Symbols.Describe(anchor.Cursor,target),token).WaitAsync(TimeSpan.FromSeconds(2),token);
+                q+="\n"+Desktop.PointerHint(anchor);
+                using var labelBudget=CancellationTokenSource.CreateLinkedTokenSource(token);
+                labelBudget.CancelAfter(TimeSpan.FromSeconds(2));
+                var labelToken=labelBudget.Token;
+                try{
+                    q+=await Task.Run(()=>Symbols.Describe(anchor.Cursor,target,frame,labelToken),labelToken).WaitAsync(labelToken);
+                }catch(OperationCanceledException)when(!token.IsCancellationRequested){Flow(phrase,"pointer label timed out");}
                 token.ThrowIfCancellationRequested();
                 if(!Live || standby || generation!=liveCapture.Generation || brain.Online!=null ||
                     !VisualMemory.PointCurrent(anchor,Now) || !Desktop.Current(frame))

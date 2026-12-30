@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'src/VirtualPointerTest.cs'
+      - 'src/Symbols.cs'
       - 'src/OrbitPointer.cs'
       - 'src/Desktop.cs'
       - '.github/workflows/independent-pointer.yml'
@@ -55,7 +56,7 @@ jobs:
               if (!$p.WaitForExit(90000)) { $p.Kill($true); throw 'Pointer fixture timed out' }
               $result = Get-Content -Raw "$out/virtual-pointer-test.txt"
               Write-Host $result
-              if ($p.ExitCode -ne 0 -or $result -notmatch '^PASS ' -or $result -notmatch 'CAPTURE target=10 ') { throw 'Pointer trial failed' }
+              if ($p.ExitCode -ne 0 -or $result -notmatch '^PASS ' -or $result -notmatch 'CAPTURE target=10 ' -or $result -notmatch 'LABEL stable=1 stale-refused=1 refreshed=1') { throw 'Pointer trial failed' }
             }
           } finally {
             Remove-LocalUser -SID $account.SID
