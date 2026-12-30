@@ -485,6 +485,15 @@ public partial class Popup : Window
         ConfirmRow.Visibility=Visibility.Collapsed;
         State(2,"Working");
     }
+    async Task<string?> TypeNamedField(FieldEntry entry,IntPtr target,CancellationToken token)
+    {
+        if(target==0)return null;
+        await TaskCheckpoint(token);RequireReadyToDispatch();State(2,"Acting");
+        return await Task.Run(()=>{
+            if(Desktop.TypeInField(target,entry,token,RequireReadyToDispatch) is not {} said)return (string?)null;
+            return said!=""?said:(string?)Desktop.TypedLine(entry.Text,token);
+        },token);
+    }
     Reply? LocalAction(string q,IntPtr target)
     {
         var cmd=Actions.CommandText(q);
@@ -1115,6 +1124,10 @@ public partial class Popup : Window
                 answer=await brain.Ask(q,null,s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);speechTurn.Push(s);}},token);
             }
             else if(learned!=null)answer=learned;
+            // An item with a file ending, or called a file or folder, comes before apps and websites. A bare name comes after them.
+            else if(direct && await ListItemTurn(q,true,target,token) is string openedItem){
+                answer=openedItem;read=false;TraceStep("list item");
+            }
             else if(!check && Navigate.IsChecked==true && placeRequest!=null)answer=await Task.Run(()=>Desktop.Place(target,placeRequest,token),token);
             else if(!check && Navigate.IsChecked==true && builtin!=null){
                 State(2,"Acting");await TaskCheckpoint(token);TraceStep("launch dispatch");answer=new Intent("app",builtin).Launch(q);
@@ -1149,6 +1162,16 @@ public partial class Popup : Window
             else if(!check && Navigate.IsChecked==true && Desktop.PageQuery(Actions.CommandText(q)) is string term && Desktop.Browser(target) && (!VideoContext(target) || Regex.IsMatch(Actions.CommandText(q),@"(?i)^(?:search|find|look for) (?:this|the current) (?:site|website|page|tab) (?:for |about )")) && !Regex.IsMatch(cmd,@"^(?:look up|search github for|search the web|search google)")){
                 State(2,"Acting");Thread(q,"Finding this page’s search field…");
                 answer=await Uncovered(target,token,()=>Desktop.InPage(target,term,token));
+                if(answer.StartsWith("I found no accessible search field",StringComparison.Ordinal)){
+                    // No search field: "this page" means the browser's own search. Otherwise the person meant the web.
+                    if(Desktop.OnThisPage(cmd)){
+                        await TaskCheckpoint(token);
+                        answer=await Task.Run(()=>Desktop.FindOnPage(target,term,token,RequireReadyToDispatch),token);
+                    }
+                    else if(!PrivateText.Details(q) && LocalAction(q,target) is {Button:"Search",Confirm:not null} web){
+                        await TaskCheckpoint(token);RequireReadyToDispatch();web.Confirm();answer=web.Text.StartsWith("Search",StringComparison.Ordinal)?"This page has no search field, so I searched the web.":web.Text;
+                    }
+                }
             }
             else if(!check && Navigate.IsChecked==true && Desktop.SliderGoal(cmd) is {} slider){
                 State(2,"Acting");answer=await Uncovered(target,token,()=>Desktop.SetSlider(target,slider.label,slider.percent,token));
@@ -1167,6 +1190,12 @@ public partial class Popup : Window
             }
             else if(!check && Navigate.IsChecked==true && Desktop.Dictated(q) is string literal && await Task.Run(()=>Desktop.InsertFocused(target,literal,token),token)){
                 answer="Typed.";read=false;
+            }
+            else if(!check && Navigate.IsChecked==true && Desktop.Dictated(q) is string drawn && await Task.Run(()=>Desktop.TypeHidden(target,drawn,token,RequireReadyToDispatch),token) is string drawnText){
+                answer=drawnText;read=false;
+            }
+            else if(!check && Navigate.IsChecked==true && FieldEntry.Read(q) is {} blank && await TypeNamedField(blank,target,token) is string filled){
+                answer=filled;read=false;
             }
             else if(Navigate.IsChecked==true && Desktop.CloseGoal(cmd) is string closeGoal){
                 State(2,"Acting");
@@ -1209,7 +1238,7 @@ public partial class Popup : Window
             }
             else if(direct && Desktop.TabGoal(cmd) is string tabTitle){
                 await TaskCheckpoint(token);
-                answer=await Task.Run(()=>Desktop.FocusNamedTab(tabTitle,token,cmd,RequireReadyToDispatch),token);
+                answer=await Task.Run(()=>Desktop.TabInProgram(target,tabTitle,cmd,token,RequireReadyToDispatch) ?? Desktop.FocusNamedTab(tabTitle,token,cmd,RequireReadyToDispatch),token);
             }
             else if(fullView){
                 if(brain.Online!=null && !brain.OnlineVision)throw new InvalidOperationException("Screen sharing is off for this provider.");
@@ -1266,6 +1295,15 @@ public partial class Popup : Window
                     local.Confirm();
                     answer=auto?(local.Button=="Copy"?"Copied.":local.Button=="Insert"?"Inserted.":local.Button=="Show running app"?"Showing G-Helper.":local.Button=="Search"?"Searching Google.":local.Text.TrimEnd('?').Replace("Open ","Opening ")+"."):"Done.";read=!auto;
                 }
+            }
+            // The last fixed route: the whole request is the name of something visible in this program.
+            else if(request==0 && direct && await PressNamed(q,target,token,traceId) is string pressedName)
+            {
+                answer=pressedName;
+            }
+            else if(direct && request==0 && await ListItemTurn(q,false,target,token) is string namedItem)
+            {
+                answer=namedItem;read=false;TraceStep("list item");
             }
             else
             {
@@ -1420,7 +1458,7 @@ public partial class Popup : Window
         }
         return await Operate(q,point.Window,token,traceId,anchor:point);
     }
-    async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null,List<string>? done=null,List<string>? before=null,LongTask? going=null)
+    async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null,List<string>? done=null,List<string>? before=null,LongTask? going=null,Desktop.NamedControl? agreed=null)
     {
         if(intended==null && !SkillHint.Has){
             var picked=anchor==null?await PickSkill(goal,h,token,traceId):null;
@@ -1533,6 +1571,10 @@ public partial class Popup : Window
             token.ThrowIfCancellationRequested();
             if(plan.Image!=null && Navigate.IsChecked!=true)MarkTarget(plan.Image,x,y);
             idle.RequireUnchanged();
+            // The person just said yes to this one control. Anything else keeps its own check.
+            bool answered=agreed!=null && i==0 && act=="click" && await Task.Run(()=>Desktop.SameNamed(h,value,purpose,agreed),token);
+            if(agreed!=null && i==0 && !answered)return "That control changed after my question, so I didn’t press it.";
+            auto|=answered;
             if(!auto && mouse!=null){
                 long asked=job.Now;
                 bool rest=mouse.Place!="" && MouseWords.Several(goal);
@@ -1557,7 +1599,7 @@ public partial class Popup : Window
             }
             // Lets everything that came in first, such as a click on Stop or new words, be handled before the action.
             else {Thread(step,desc);await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);}
-            if(auto){
+            if(auto && !answered){
                 long looked=job.Now;
                 var (objection,asked)=await SecondLook(goal,h,act,value,pressed,token,traceId);
                 if(objection!=null)return objection;
@@ -1619,7 +1661,7 @@ public partial class Popup : Window
                 return arrived?"Opened the linked page.":"I clicked once but could not verify the destination.";
             }
 
-            if(act=="click" && !Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.ClickComplete(purpose,desc))){HistoryComplete(traceId);return Desktop.AtPointer(goal)?"Clicked where you pointed.":"Clicked "+Desktop.DirectLabel(purpose)+".";}
+            if(act=="click" && !Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.ClickComplete(purpose,desc))){HistoryComplete(traceId);string note=await Task.Run(()=>Desktop.MessageAfter(h,token),token);if(note!="")windowsPrivate=true;return (Desktop.AtPointer(goal)?"Clicked where you pointed.":"Clicked "+Desktop.DirectLabel(purpose)+".")+(note==""?"":" "+note);}
             await Desktop.FastWatch.Settle(watch,act=="open"?110:240,token);
             if(plan.Mouse){
                 if(act=="drag" && drop==null && await Task.Run(()=>Desktop.InExplorer(h),token))
