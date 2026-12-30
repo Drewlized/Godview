@@ -26,6 +26,15 @@ public static partial class Desktop{
         nint box=GetLastActivePopup(h);
         return box!=h && box!=0 && IsWindowVisible(box);
     }
+    // A bubble gets a moment to go away.
+    static bool StillAsks(nint h,CancellationToken ct)
+    {
+        if(!BrowserAsks(h))return false;
+        Focus(h);
+        bool gone=SpinWait.SpinUntil(()=>ct.IsCancellationRequested || !BrowserAsks(h),300);
+        ct.ThrowIfCancellationRequested();
+        return !gone;
+    }
     internal static bool IsSettings(string proc,string title)=>proc=="systemsettings" || proc=="applicationframehost" && title.Equals("Settings",StringComparison.OrdinalIgnoreCase);
     internal static string CloseRequested(IntPtr target,string goal,CancellationToken ct){
         if(goal.StartsWith("settings")){
@@ -48,10 +57,7 @@ public static partial class Desktop{
         if(!match)return "I couldn’t verify that window. I left it open.";
         if(!goal.StartsWith("settings") && Target(target)!=target)return "The active app changed.";
         ct.ThrowIfCancellationRequested();
-        if(browser){
-            if(BrowserAsks(target)){Focus(target);if(!SpinWait.SpinUntil(()=>ct.IsCancellationRequested || !BrowserAsks(target),300))return TabAsks;}
-            ct.ThrowIfCancellationRequested();
-        }
+        if(browser && StillAsks(target,ct))return TabAsks;
         if(ClosesTab(goal,browser || explorer)){
             Focus(target);RequireFocus(target);ct.ThrowIfCancellationRequested();
             if(Name(target)!=title || Check(target)!=pid)return "The tab changed.";

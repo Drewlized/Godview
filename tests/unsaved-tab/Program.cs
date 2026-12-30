@@ -19,6 +19,8 @@ static class UnsavedTab
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, uint data, nuint extra);
     [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, nuint extra);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(nint h, StringBuilder name, int length);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(nint h, out uint pid);
     struct Rect { public int L, T, R, B; }
     static int failed;
     static long beat;
@@ -57,6 +59,16 @@ static class UnsavedTab
             if (!SpinWait.SpinUntil(() => Title().Contains("Plain page"), 60000)) { Console.WriteLine("FAIL the browser didn't open"); return 1; }
             nint window = browser.MainWindowHandle; SetForegroundWindow(window); Thread.Sleep(500);
             string Ask(string goal = "tab") { try { return (string)close.Invoke(null, [window, goal, CancellationToken.None])!; } catch (TargetInvocationException e) { return "refused: " + e.InnerException!.Message; } }
+            // "Close Chrome" takes another way. Versions before update 2 don't have it.
+            string? Named()
+            {
+                var desktop = app.GetType("DrewOrbit.Desktop", true)!; const BindingFlags any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+                if (desktop.GetMethod("ApplyNamed", any) is not { } apply) return null;
+                var name = new StringBuilder(200); GetClassName(window, name, 200); GetWindowThreadProcessId(window, out uint pid);
+                object request = Activator.CreateInstance(apply.GetParameters()[0].ParameterType, any, null, ["close", "chrome", null], null)!;
+                object found = Activator.CreateInstance(apply.GetParameters()[1].ParameterType, any, null, [window, pid, name.ToString(), "Chrome", 1, true], null)!;
+                try { return apply.Invoke(null, [request, found, CancellationToken.None, (Action)(() => { })])!.ToString(); } catch (TargetInvocationException e) { return "refused: " + e.InnerException!.Message; }
+            }
             void Show(string when) { nint box = GetLastActivePopup(window); Console.WriteLine($"  {when}: title “{Title()}”, box {(box == window ? "none" : box.ToString())}, window enabled {IsWindowEnabled(window)}, in front {(GetForegroundWindow() == window ? "window" : GetForegroundWindow() == box ? "box" : "other")}"); }
             // The page's own signal stops while the box is open, so it's read after Escape, which means "stay".
             bool Alive() { long now = Environment.TickCount64; return SpinWait.SpinUntil(() => Volatile.Read(ref beat) > now, 4000); }
@@ -78,7 +90,8 @@ static class UnsavedTab
                     string again = Ask(goal); Thread.Sleep(700);
                     Check(!again.StartsWith("Requested") && again != "Window closed.", $"round {round}, “close {goal}” while it asks presses nothing: {again}");
                 }
-                Show("asked four times");
+                if (Named() is { } named) { Thread.Sleep(700); Check(named.Contains("asking you something") || named.StartsWith("refused"), $"round {round}, “close Chrome” while it asks sends nothing: {named}"); }
+                Show("asked again and again");
                 Press(27); Thread.Sleep(500);
                 Check(!browser.HasExited && Alive(), $"round {round}, the text is still there");
                 if (browser.HasExited) break;
