@@ -39,8 +39,9 @@ internal sealed class NearVoice
         since=Own+1;
         for(int j=n-1;j>=0;j--){since=recent[(oldest+j)%recent.Length]>=loud?0:since+1;if(since<=Own)own[j]=true;}
         for(int j=0;j<n;j++){float r=recent[(oldest+j)%recent.Length];if(r<voice*Soft && !own[j]){sorted[soft++]=r;if(r>Math.Max(.0009,voice*Still))talk++;}}
-        behind=soft>=16 && talk>=soft*(behind?.45:.6);
-        if(behind){
+        // While the person talks on without a pause there is nothing new to go by, and what was true stays true.
+        if(soft>=16)behind=talk>=soft*(behind?.45:.6);
+        if(behind && soft>=16){
             // Talk rises and falls. A fan or a hum stays the same, and soft speech over it still counts.
             Array.Sort(sorted,0,soft);other=sorted[soft*9/10];
             behind=sorted[soft*6/10]>sorted[soft*15/100]*1.4;
