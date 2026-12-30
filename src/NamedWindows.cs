@@ -118,7 +118,7 @@ internal static class AppWindows
 public partial class Popup
 {
     sealed record NamedAsk(Desktop.NamedWindow Request,Desktop.FoundWindow Window,string Question);
-    async Task<string?> NamedWindowTurn(string q,IntPtr target,CancellationToken token)
+    async Task<string?> NamedWindowTurn(string q,IntPtr target,CancellationToken token,bool click=false)
     {
         if(Navigate.IsChecked==true && Desktop.NewTabGoal(q)){
             var browser=Desktop.Browser(target)?target:0;
@@ -141,6 +141,8 @@ public partial class Popup
             Ask(new(null,0,null,false,new(request,window,question)),45);
             return question;
         }
+        // Nothing else asks before this one closes, and the name came as an answer over another app's sound.
+        else if(click)await Review(q,"Close "+window.Name+"?","Close",token,true);
         return await RunNamedWindow(new(request,window,question),token);
     }
     async Task<string> RunNamedWindow(NamedAsk ask,CancellationToken token)
