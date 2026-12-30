@@ -122,7 +122,7 @@ namespace DrewOrbit
     }
     public partial class Popup
     {
-        internal static readonly string Folder = Directory.CreateTempSubdirectory("godview-turn-").FullName;
+        internal static readonly string Folder = Directory.CreateTempSubdirectory("turn-").FullName;
         internal string Root => Folder; internal string Store => MemoryFile;
         static long Now => Environment.TickCount64;
         long negativeUntil; CancellationTokenSource? negativeSession, live = new(), session;

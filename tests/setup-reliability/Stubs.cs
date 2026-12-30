@@ -13,3 +13,5 @@ internal sealed class ReplyMemory
 {
     internal Task<string> Read(bool cloud,bool planning,bool visual,CancellationToken token)=>throw new NotSupportedException();
 }
+// The planner that is switched off. Only the number is used here.
+internal static class FastPlanning{internal const int ModelTokens=60;}

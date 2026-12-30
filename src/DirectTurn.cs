@@ -40,6 +40,9 @@ public partial class Popup
     {
         internal bool YesNo=>Step.Choices==null && Step.Named==null;
         internal string Button=>Step.Button;
+        internal bool Sends=>Step.Sends;
+        /// <summary>The words of the step that the question is about.</summary>
+        internal string Asked=>At<Request.Parts.Length?Request.Parts[At]:"";
     }
     IExplorer explorer=new ExplorerShell();
     ISheets sheets=new ExcelApp();

@@ -40,7 +40,7 @@ void Folder(string path){Directory.CreateDirectory(path);UndoLog.Add(new("folder
 void Copy(string from,string to){File.Copy(from,to);UndoLog.Add(new("copy","copied "+Path.GetFileName(from),from,to,After:UndoLog.Stamp(to)));}
 async Task<UndoResult> Undo(CancellationToken token=default,Func<Task>? checkpoint=null){var job=UndoLog.Newest().Job!;UndoLog.Undoing(job);return await UndoRequest.Run(job,job.Steps,checkpoint??Go,token);}
 void Fresh(){Directory.Delete(root,true);Directory.CreateDirectory(root);UndoLog.Clear();bin.Clear();foreach(var n in new[]{"a","b","c"})File.WriteAllText(P(n+".txt"),n);}
-string Tree()=>string.Join(" ",Directory.EnumerateFileSystemEntries(root,"*",SearchOption.AllDirectories).Select(x=>Path.GetRelativePath(root,x)).Order(StringComparer.Ordinal));
+string Tree()=>string.Join(" ",Directory.EnumerateFileSystemEntries(root,"*",SearchOption.AllDirectories).Select(x=>Path.GetRelativePath(root,x).Replace('\\','/')).Order(StringComparer.Ordinal));
 
 Fresh();UndoLog.Begin("sort my files");
 Folder(P("Taxes"));Move(P("a.txt"),P("Taxes","a.txt"));Move(P("b.txt"),P("Taxes","b.txt"));Move(P("Taxes"),P("Taxes 2026"));Copy(P("c.txt"),P("c copy.txt"));

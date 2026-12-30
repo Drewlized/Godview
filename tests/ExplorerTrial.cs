@@ -134,8 +134,8 @@ public partial class Popup
         }catch(Exception e){failed++;log.WriteLine("FAIL trial "+e);Environment.ExitCode=1;}
         finally{
             DirectTurns.Finished-=reports.Add;
-            // Closes only the window this trial opened, then removes only its own folder.
-            try{await DirectTurns.Sta(()=>{dynamic app=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application",true)!)!;foreach(dynamic? w in app.Windows())if(w!=null && Convert.ToInt64(w.HWND)==ExplorerProbe.Window.ToInt64()){w.Quit();break;}return 0;});}catch(Exception e){log.WriteLine("NOTE the window stayed open: "+e.GetType().Name);}
+            // Closes only the window or tab that shows this trial's own folder, then removes only its own folder.
+            try{await DirectTurns.Sta(()=>{dynamic app=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application",true)!)!;foreach(dynamic? w in app.Windows())if(w!=null && Convert.ToInt64(w.HWND)==ExplorerProbe.Window.ToInt64() && ((string)w.Document.Folder.Self.Path).StartsWith(root,StringComparison.OrdinalIgnoreCase)){w.Quit();break;}return 0;});}catch(Exception e){log.WriteLine("NOTE the window stayed open: "+e.GetType().Name);}
             for(int i=0;i<10 && Directory.Exists(root);i++)try{Directory.Delete(root,true);}catch(IOException){await Task.Delay(300);}catch(UnauthorizedAccessException){await Task.Delay(300);}
             log.WriteLine($"Passed {passed}, failed {failed}");
             if(failed==0)log.WriteLine("END OF EXPLORER TRIAL");

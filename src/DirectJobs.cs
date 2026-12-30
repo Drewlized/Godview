@@ -96,6 +96,8 @@ internal sealed record DirectStep
     /// <summary>For the button when automatic actions are off.</summary>
     internal string Summary{get;init;}="";
     internal string Button{get;init;}="Continue";
+    /// <summary>The question was about sending one message that is on the screen, so "send it" answers it.</summary>
+    internal bool Sends{get;init;}
     internal Func<Action,(JobReport Report,Exception? Stop)>? Run{get;init;}
     /// <summary>A question that follows from the result, such as keeping both files.</summary>
     internal Func<JobReport,DirectStep?>? After{get;init;}
@@ -107,7 +109,7 @@ internal sealed record DirectStep
     /// <summary>A number, an ordinal or words that fit exactly one label. Null when the reply is about something else.</summary>
     internal static int? Pick(string reply,string[] labels)
     {
-        string q=System.Text.RegularExpressions.Regex.Replace(WindowsSettings.Words(reply),"^(?:(?:the|use|its|i mean|number|option|in|on) )+|(?: (?:one|folder|window|workbook|please))+$","");
+        string q=System.Text.RegularExpressions.Regex.Replace(WindowsSettings.Words(reply),"^(?:(?:open|show me|read|the|use|its|i mean|number|option|in|on) )+|(?: (?:one|folder|window|workbook|please))+$","");
         int at=int.TryParse(q,out int n)?n-1:Array.IndexOf(["first","second","third","fourth","fifth","sixth"],q);
         if(at<0)at=Array.IndexOf(["one","two","three","four","five","six"],q);
         if(at>=0)return at<labels.Length?at:null;

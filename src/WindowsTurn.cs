@@ -56,15 +56,21 @@ public partial class Popup
         open.Named is {} n?HeardRequest.Agrees(cmd,n.Question)?"yes":cmd:
         open.Ask is {} plan?HeardRequest.Agrees(cmd,askedAbout,plan.Controls.Length+(plan.Page==null?0:1)==1?plan.Summary:"")?"yes":cmd:
         // Stricter, because one of the files can be named in the reply. The question itself holds other people's words.
-        open.Direct is {YesNo:true} direct?DirectYes.Agrees(cmd,askedAbout,direct.Button)?"yes":cmd:
+        open.Direct is {YesNo:true} direct?DirectYes.Refuses(cmd)?"no":DirectYes.Agrees(cmd,direct.Asked,direct.Button,direct.Sends)?"yes":cmd:
         open.Window==undoQuestion.Window && HeardRequest.Agrees(cmd,"undo my last job")?"yes":
         open.Each!=null && HeardRequest.Agrees(cmd,askedAbout)?"yes":cmd;
 
     async Task<string?> WindowsTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token)
     {
+        // "Yes, and close Chrome" is a yes and a request of its own. A message is only sent for a yes by itself.
+        if(open.Direct is {YesNo:true,Sends:false} && DirectYes.AndThen(q) is {} more){
+            string? first=await WindowsTurn("yes",target,open,token);
+            if(first==null || WindowsQuestionOpen)return first;
+            return first+" "+(await WindowsTurn(more,target,nothingOpen with{Click=open.Click},token)??$"“{more}” needs a look at the screen, so say that part again.");
+        }
         string cmd=ReplyTo(open,Actions.CommandText(q));
-        // "Okay" only repeats the question, and a yes can lead to a second one. It is still about the same request.
-        windowsRequest=open!=nothingOpen && (WindowsControl.Unclear(cmd) || open.Direct!=null && WindowsControl.YesNo(cmd)==true)?askedAbout:q;
+        // "Okay" only repeats the question. It is still about the same request.
+        windowsRequest=open!=nothingOpen && (WindowsControl.Unclear(cmd))?askedAbout:q;
         // "That's enough" ends an open question. It is no remark for the AI model.
         if(open!=nothingOpen && StopRequest.Enough(cmd)){windowsFix=null;return "Okay. Nothing was changed.";}
         // The one click rule. It runs before any question reads its answer, so a new

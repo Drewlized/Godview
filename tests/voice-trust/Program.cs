@@ -59,13 +59,13 @@ internal sealed class Plans{internal void Reset(){}}
     }
     static Task<string?> CloseTurn(string q,IntPtr target,CancellationToken token)=>Task.FromResult<string?>(null);
     // A question about files or cells. The real ones are tried in tests/direct-apps.
-    sealed record DirectAsk(string Question,bool YesNo=true,string Button="Move to Recycle Bin");
+    sealed record DirectAsk(string Question,bool YesNo=true,string Button="Move to Recycle Bin",bool Sends=false,string Asked="");
     static WindowsOpen undoQuestion=>nothingOpen with{Window=-1};
     static (string What,string Button)? DirectClick(DirectAsk ask,string cmd)=>WindowsControl.YesNo(cmd)==true?(ask.Question,"Continue"):null;
     Task<string?> DirectTurn(string q,string cmd,IntPtr target,WindowsOpen open,CancellationToken token){
-        if(q.StartsWith("delete these files") || q.StartsWith("delete everything except") || q.StartsWith("make a folder called")){Ask(new(null,0,null,false,Direct:new("Move “close word” to the Recycle Bin?")),45);return Task.FromResult<string?>("Move “close word” to the Recycle Bin?");}
+        if(q.StartsWith("delete these files") || q.StartsWith("delete everything except") || q.StartsWith("make a folder called")){Ask(new(null,0,null,false,Direct:new("Move “close word” to the Recycle Bin?",Asked:q)),45);return Task.FromResult<string?>("Move “close word” to the Recycle Bin?");}
         // A second question, as after a name that is already there.
-        if(open.Direct is {Button:"Twice"} && WindowsControl.YesNo(cmd)==true){Ask(new(null,0,null,false,Direct:new("Keep both?",Button:"Keep both")),45);return Task.FromResult<string?>("Keep both?");}
+        if(open.Direct is {Button:"Twice"} && WindowsControl.YesNo(cmd)==true){Ask(new(null,0,null,false,Direct:new("Keep both?",Button:"Keep both",Asked:open.Direct.Asked)),45);return Task.FromResult<string?>("Keep both?");}
         if(open.Direct==null || WindowsControl.YesNo(cmd)!=true)return Task.FromResult<string?>(null);
         Did("recycled");return Task.FromResult<string?>("Moved.");
     }
@@ -202,8 +202,31 @@ internal sealed class Plans{internal void Reset(){}}
                 Hear(room);p=Open();await p.Say(request);Hear(room);await p.Say(reply);
                 Is(!p.Done.Contains("recycled"),$"{reply} after {request}: {at}");
             }
+            // More than one word of yes needs no second question.
+            foreach(string reply in new[]{"yeah, go ahead","yeah, do it","yeah sure","sure, go ahead","yes, all of them","yes, both","yes please","yes, delete those"}){
+                Hear(room);p=Open();await p.Say("delete these files");Hear(room);await p.Say(reply);
+                Is(p.Done.Contains("recycled")!=blocked && p.Card==blocked,reply+": "+at);
+            }
+            foreach(string reply in new[]{"yeah, no","yes, but don't delete them","no no","yes, all of them"}){
+                Hear(room);p=Open();await p.Say(reply=="yes, all of them"?"delete everything except report.pdf":"delete these files");Hear(room);await p.Say(reply);
+                Is(!p.Done.Contains("recycled"),"no yes: "+reply+": "+at);
+            }
+            // Only the step that is being asked about.
+            foreach(var (about,reply) in new[]{("delete them","yes, copy them"),("delete these files","yes, open it")}){
+                Hear(room);p=Open();p.Ask(new(null,0,null,false,Direct:new("Move?",Asked:about)),45);await p.Say(reply);
+                Is(!p.Done.Contains("recycled"),reply+" while asking about "+about+": "+at);
+            }
+            Hear(room);p=Open();await p.Say("delete these files");Hear(room);await p.Say("yes, and close word");
+            Is(p.Done.Contains("recycled")!=blocked && p.Done.Contains("closed")!=blocked && p.Card==blocked,"yes, and another request: "+at+" "+string.Join(",",p.Done));
+            Hear(room);p=Open();await p.Say("delete these files");Hear(room);await p.Say("yes, and close that one too");
+            Is(p.Done.Count==0,"yes, and something about the question itself: "+at);
+            // A message. "Send it" is the answer, and nothing else may slip in.
+            foreach(var (reply,sent) in new[]{("send it",true),("yes, send it",true),("yes",true),("send it to Bob too",false),("yes, and close Word",false),("delete it",false),("yes, but add Bob",false)}){
+                Hear(room);p=Open();p.Ask(new(null,0,null,false,Direct:new("Send?",Button:"Send",Sends:true,Asked:"email Dana saying hi")),45);await p.Say(reply);
+                Is(p.Done.Contains("recycled")==(sent && !blocked) && p.Card==(sent && blocked),"sending, "+reply+": "+at);
+            }
             foreach(string reply in new[]{"yes, keep both","yes, delete them"}){
-                Hear(room);p=Open();await p.Say("delete these files");p.Ask(new(null,0,null,false,Direct:new("Move?",Button:"Twice")),45);
+                Hear(room);p=Open();await p.Say("delete these files");p.Ask(new(null,0,null,false,Direct:new("Move?",Button:"Twice",Asked:"delete these files")),45);
                 Hear(Room.Quiet);await p.Say("yes");Hear(room);await p.Say(reply);
                 Is(p.Done.Contains("recycled")!=blocked && p.Card==blocked,"after a second question, "+reply+": "+at);
             }

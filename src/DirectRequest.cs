@@ -13,6 +13,8 @@ internal sealed record DirectRequest(FileJob[] Files,SheetJob[] Sheets)
     /// want to wait, so it needs a question. A name in quotes is what it says.
     /// </summary>
     internal string? Doubt{get;init;}
+    /// <summary>The words of each step, so that a yes is compared with the step that was asked about.</summary>
+    internal string[] Parts{get;init;}=[];
     static readonly Regex Later=new(@"(?<=\S),? (?:tomorrow|tonight|later(?: on)?|afterwards?|soon|eventually|next (?:week|month|year|time)|(?:this|tomorrow) (?:evening|afternoon|morning|weekend)|(?:on |next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:at|around|by) (?:\d.*|noon|midnight)|in (?:an?|\d+|a few|\w+) (?:seconds?|minutes?|hours?|days?|weeks?)|(?:but )?not (?:yet|now)|(?:but |and )?(?:only )?(?:if|unless|until|till|once|when|whenever|while|after|before|as soon as) .+)$",RegexOptions.IgnoreCase);
     DirectRequest Doubted(string cmd)
     {
@@ -24,8 +26,8 @@ internal sealed record DirectRequest(FileJob[] Files,SheetJob[] Sheets)
     {
         // "Sort by date and then select the first three". Every part has to be clear, or none is taken.
         foreach(var parts in Splits(cmd)){
-            if(parts.Select(p=>ExplorerRequest.Read(p,front,now)).ToArray() is {} files && files.All(f=>f!=null))return new DirectRequest(files!,[]).Doubted(cmd);
-            if(parts.Select(p=>ExcelRequest.Read(p,front)).ToArray() is {} sheets && sheets.All(s=>s!=null))return new DirectRequest([],sheets!).Doubted(cmd);
+            if(parts.Select(p=>ExplorerRequest.Read(p,front,now)).ToArray() is {} files && files.All(f=>f!=null))return new DirectRequest(files!,[]){Parts=parts}.Doubted(cmd);
+            if(parts.Select(p=>ExcelRequest.Read(p,front)).ToArray() is {} sheets && sheets.All(s=>s!=null))return new DirectRequest([],sheets!){Parts=parts}.Doubted(cmd);
         }
         return null;
     }
