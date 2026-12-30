@@ -13,7 +13,7 @@ public static partial class Desktop
     internal static NamedWindow? NamedWindowGoal(string q)
     {
         if(q.Length>120 || Intent.IsDiscussion(q) || q.IndexOfAny(['"','“','”'])>=0)return null;
-        string s=Words(Actions.CommandText(q));
+        string s=Words(Actions.CommandText(q).Replace("+"," plus "));
         s=Regex.Replace(s,@"^(?:(?:um+|uh+|please|just|can you|could you|would you|let s|go ahead and|i want to|i want you to) )+| (?:please|for me|now|right now|thanks)$","");
         if(Regex.IsMatch(s,@"\b(?:then|or|not|don t|never|except|without|unless|if|instead|all|every|everything|both|other windows?|tabs?|folder|file)\b"))return null;
         string? display=null;
@@ -47,7 +47,7 @@ public static partial class Desktop
                 GetWindowThreadProcessId(h,out uint pid);
                 string process=ProcessName(pid),type=AutomationClass(h);
                 bool browser=Browser(h);
-                if(AppWindows.NamesWindow(request.App,process,Name(h),type,browser) || Apps.MatchesProcess(request.App,(int)pid))hits.Add((h,pid,type,browser));
+                if(AppWindows.NamesWindow(request.App,process,Name(h),type,browser) || ProgramNamed(request.App,pid))hits.Add((h,pid,type,browser));
             }catch(Exception e)when(e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){}
         }
         string label=Apps.CanonicalName(request.App) ?? System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(request.App);

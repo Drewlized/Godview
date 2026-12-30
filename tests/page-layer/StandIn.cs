@@ -8,7 +8,7 @@ public readonly record struct Rect(double Left,double Top,double Width,double He
 }
 namespace System.Windows.Automation{
 using DrewOrbit;
-public enum ControlType{Button,Hyperlink,Text,Image,Document,Group,Pane}
+public enum ControlType{Button,Hyperlink,Text,Image,Document,Group,Pane,MenuItem,MenuBar}
 public enum TreeScope{Descendants}
 public class ElementNotAvailableException:Exception{}
 public class Condition{} public class PropertyCondition(object id,object value):Condition{public object Id=id,Value=value;} public class AndCondition(params Condition[] all):Condition{public Condition[] All=all;}
@@ -43,7 +43,7 @@ public class AutomationElement{
         return answer;
     }
 }
-public class TreeWalker{public static TreeWalker RawViewWalker=new();
+public class TreeWalker{public static TreeWalker RawViewWalker=new(),ControlViewWalker=RawViewWalker;
     public AutomationElement? GetParent(AutomationElement e)=>e.Up;
     public AutomationElement? GetFirstChild(AutomationElement e)=>e.Kids.FirstOrDefault(k=>!k.Hidden);
     public AutomationElement? GetNextSibling(AutomationElement e)=>e.Up?.Kids.SkipWhile(k=>k!=e).Skip(1).FirstOrDefault(k=>!k.Hidden);}
@@ -74,6 +74,7 @@ public static partial class Desktop{
     // Nothing on this page is a toolbar of File Explorer.
     static string ProcessName(uint pid)=>"browser";static nint WindowFromPoint(Point p)=>TopAt(p);static void GetClassName(nint h,StringBuilder name,int most){}
 }
+internal static class HiddenCover{internal static void Settle(){}}
 // GODVIEW's own small bar never lies over this page.
 internal static class OwnBar{internal static nint Over(Point p)=>0;internal static bool StepAside(nint bar)=>false;}
 internal static class DetailReader{internal readonly record struct Result(string Text);

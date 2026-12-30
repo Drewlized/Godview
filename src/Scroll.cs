@@ -159,7 +159,8 @@ public static partial class Desktop
             choice=(node,p);
         }
         if(centerOwner!=null)return(centerOwner,center);
-        return choice??throw Error("No visible scrollable area in this window.");
+        if(choice==null && options.Count==0)throw new NoScrollPatternException();
+        return choice??throw Error(NothingScrolls);
     }
     // Never reduce page identity to a 32-bit hash. A tab change can
     // preserve the URL and reuse the same renderer window.
@@ -220,14 +221,16 @@ public static partial class Desktop
             bool horizontal=repeat?previous!.Horizontal:value.StartsWith("scroll left",StringComparison.Ordinal)||value.StartsWith("scroll right",StringComparison.Ordinal);
             before?.Invoke();RequireScrollLease(token);BrowserFocus(h,token);RequireFocus(h);
             var idle=Measure();
-            var (owner,p)=VisibleScroll(h,bounds,token,horizontal);
-            var page=ScrollPage(h,owner,token);
-            var key=string.Join(".",owner.GetRuntimeId());
             bool up=repeat?previous!.Up:value.StartsWith("scroll up",StringComparison.Ordinal)||value.StartsWith("scroll left",StringComparison.Ordinal);
             bool small=value.Contains(" small"),smooth=value.Contains(" smooth");
             // A bare continuation keeps the last verified step size/cadence.
             // Explicit modifiers or a fresh direction select a new cadence.
             if(repeat && !small && !smooth){small=previous!.Small;smooth=previous.Smooth;}
+            AutomationElement owner;Point p;
+            try{(owner,p)=VisibleScroll(h,bounds,token,horizontal);}
+            catch(NoScrollPatternException){return PlainScroll(h,pid,bounds,idle,up,horizontal,small,smooth,repeat?previous:null,expired,token,before);}
+            var page=ScrollPage(h,owner,token);
+            var key=string.Join(".",owner.GetRuntimeId());
             var scroll=(ScrollPattern)owner.GetCurrentPattern(ScrollPattern.Pattern);
             // The compositor can round the last few pixels after UIA reports a
             // settled frame. Allow up to 4% of one viewport in the same pane.
