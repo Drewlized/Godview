@@ -204,7 +204,7 @@ internal sealed class Brain : IDisposable
         int i=prompt.IndexOf("\nThe pink circle marks the cursor. Focus on the control at its center, not the marker.",StringComparison.Ordinal);
         return i>0?prompt[..i]:prompt;
     }
-    // Balanced prefers the large model for details. Without it on disk, the everyday model answers instead of an error.
+    // The large model is a choice of its own, never something Balanced loads by itself.
     internal string Available(string wanted,Func<string,bool> present)=>
         Profile=="Balanced" && wanted=="27B" && (!LargeAllowed || !present("27B") && present("4B"))?"4B":wanted;
     /// <summary>The person allowed the very large model for hard questions. Without that, Balanced never loads it: it fills most of a 16 GB graphics card.</summary>

@@ -18,6 +18,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Forms=System.Windows.Forms;
 
+using Moment=DrewOrbit.OpeningScore.MenuMoment;
 namespace DrewOrbit;
 public partial class Popup : Window
 {
@@ -84,6 +85,7 @@ public partial class Popup : Window
         if(!check){carryTrouble=AppPaths.Home.CarryOver();OldShortcuts.Replace();}
         Directory.CreateDirectory(Folder);
         var app=new Application { ShutdownMode=ShutdownMode.OnMainWindowClose };
+        if(!check && operation=="show" && !args.Contains("--tray"))MayOpenWithOpening();
         var window=new Popup();
         if(carryTrouble!=null)window.Flow(0,"still in the old folder · "+carryTrouble.GetType().Name);
         if(!check && operation=="show" && args.Contains("--tray")){
@@ -137,7 +139,7 @@ public partial class Popup : Window
         if(!check && !fieldMode)SourceInitialized+=(_,_)=>PollDock(initial:true);
         IsVisibleChanged+=(_,_)=>{if(IsVisible && loaded && !check){clock.Start();if(trayStartup){trayStartup=false;ShowActivated=true;}}SyncEdges();};
         Loaded+=Start;
-        Closed+=(_,_)=>{listeningGlow.Dispose(); StopSession(); network?.Cancel(); preview?.Cancel(); if(!fieldMode)Save(); tray?.Dispose(); clock.Stop(); voice.Dispose(); brain.Dispose();};
+        Closed+=(_,_)=>{listeningGlow.Dispose(); StopSession(); network?.Cancel(); preview?.Cancel(); if(!fieldMode)Save(); tray?.Dispose(); clock.Stop(); voice.Dispose(); brain.Dispose(); steps?.Close();};
         Deactivated+=(_,_)=>Dispatcher.BeginInvoke(()=> {if(IsVisible && !modal) previous=Desktop.Target(previous);FoldMenu();});
         voice.Transcribing+=()=>{EndSpokenTurn();Dispatcher.BeginInvoke(()=> {if(mode==1 && session!=null){Home("Transcribing…","Microphone off"); State(2,"Transcribing");}});};
         clock.Tick+=(_,_)=>{
@@ -184,8 +186,9 @@ public partial class Popup : Window
         else hot=true;
         SetupHoldToTalk();SetupSteering();
         if(!check)WatchOtherSound();
+        if(!check){OpeningSound.Speaker=()=>voice.ResolveDevice?.Invoke(false,voice.OutputDevice)??voice.OutputDevice;OpeningSound.Reference=voice.OutputReference;}
         if(!check && !fieldMode)SetupWaiting();
-        if(!check){SpeakerFilter.Load();voice.AcceptSpeaker=SpeakerFilter.Allow;Streaming.PartialVoice=()=>SpeakerFilter.Enabled;Brain.Vocabulary=q=>Lessons.Mine.Hint(q);}
+        if(!check){SpeakerFilter.Load();voice.AcceptSpeaker=SpeakerFilter.Allow;Streaming.PartialVoice=()=>SpeakerFilter.Enabled;Streaming.Playing=()=>OtherSound.Within(1000);Brain.Vocabulary=q=>Lessons.Mine.Hint(q);}
         Operator.Locate=ScreenText.Locate;
         Restore();
         HistoryPrune();
@@ -198,7 +201,7 @@ public partial class Popup : Window
         Closed+=(_,_)=>ModelDownloads.Installed-=OnInstalled;
         RefreshSpeechStatus();
         SetMini(true);
-        SetupDock();if(!check && !fieldMode)SetupPanel();SetupLooks();
+        SetupDock();if(!check && !fieldMode)SetupPanel();SetupLooks();SetupOpenings();
         if(!trayStartup)Opacity=1;
         if(shortcutNotice!=null&&!trayStartup)Caption(shortcutNotice);
         BeginFirstStart();
@@ -214,7 +217,9 @@ public partial class Popup : Window
             return;
         }
         clock.Start();
+        PrepareMenuLight();
         GetReadyToHear();
+        PlayOpeningSoon();
     }
     async Task Prepare(){try{await brain.Prepare();}catch{}}
     IntPtr Message(IntPtr hwnd,int message,IntPtr w,IntPtr l,ref bool handled)
@@ -240,20 +245,23 @@ public partial class Popup : Window
     void Reveal(bool talk)
     {
         if(modal) return;
+        EndOpening();
         TalksNow();
         previous=Desktop.Target(previous);
         if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
         // Take the final size first, so the menu never flashes up before the bar.
         SetMini(talk);
-        if(!IsVisible) {Show(); Fade(PanelRoot);}
+        if(!IsVisible) {Show(); if(!MenuArrives(talk?Moment.Show:Moment.Open,talk,!talk))Fade(PanelRoot);}
         Activate();
         if(talk) {CloseOptions();if(!Live)Run(null);}
         else Input.Focus();
     }
     void Dismiss(object? s,RoutedEventArgs e)
     {
+        var before=SeeBefore();bool small=mini;
         StopSession();CloseOptions();Home();Input.Clear();
         ClearCard();hidden=DateTime.UtcNow;Hide();SetMini(true);
+        MenuLeaves(before,small?Moment.Hide:Moment.Close,!small);
     }
     void Drag(object s,MouseButtonEventArgs e)
     {
@@ -279,6 +287,9 @@ public partial class Popup : Window
     void SetMini(bool on)
     {
         if(mini==on)return;
+        menuLight?.Stop(); // Whatever is still opening or closing is whole before the size changes.
+        var before=on?SeeBefore():null;
+        if(!on)SeeSpots();
         ShowBox(false);
         mini=on;if(!on)floatingWords?.Hide();
         PlaceReview(on);
@@ -293,7 +304,7 @@ public partial class Popup : Window
         Compact.Content=on?"\uE740":"\uE73F";
         Compact.ToolTip=on?"Open menu":"Switch to the small bar";
         RefreshPill();
-        Fade(on?Pill:Art);
+        if(!IsVisible || !(on?MenuLeaves(before,Moment.Close):MenuArrives(Moment.Open)))Fade(on?Pill:Art);
     }
     void Fade(FrameworkElement element)
     {
@@ -563,8 +574,18 @@ public partial class Popup : Window
             ResetTurns();parts=kept;
         }
         if(!loaded)return;
-        if(modal){NotHeard(HearReason.WindowWaits,text);return;}
-        if(Options.IsVisible){NotHeard(HearReason.SettingsOpen,text);return;}
+        if(modal){Flow(turn,"ignored: a settings window is open");NotHeard(HearReason.WindowWaits,text);return;}
+        // Settings never swallow a request. They close, and any running setup carries on.
+        if(Options.IsVisible){
+            // A television must not close them, and a key that is being typed or checked is never lost.
+            if(network!=null || CloudKey.Password.Trim() is {Length:>0} typed && (brain.Online as Remote)?.Secret!=typed){Flow(turn,"ignored: a key is being entered");Caption("Finish with the key in Settings first.");return;}
+            if(fromMic && text!=null && !KnownAction(text) && !AsksForSomething(text,windowsAsked.Click)){Flow(turn,"ignored: settings are open");Caption("Close Settings to ask me that.");return;}
+            CloseOptions();
+            if(Options.IsVisible){Flow(turn,"ignored: settings could not be saved");NotHeard(HearReason.SettingsOpen,text);return;}
+            if(!check && !fieldMode)SetMini(true);
+            Flow(turn,"settings closed for a request");
+        }
+        EndOpening();
         // A click on the microphone must not drop or change a question that is waiting for an answer.
         if(text==null && mode==4 && !Live && !check && !fieldMode){Caption("Answer the question first, or press Cancel.");return;}
         if(text==null && !check && !fieldMode && MissingSpeech())
@@ -661,6 +682,11 @@ public partial class Popup : Window
                 Thread(q,restoredSetting);if(Live)Caption(restoredSetting);return;
             }
             if(!check && !fieldMode){
+                if(!conversationOnly && request!=1 && OpeningTurn(q) is string opened){
+                    predictions.Reset();TraceStep("opening or menu style");
+                    if(opened!="")SayBeside(q,opened);
+                    return;
+                }
                 if(!conversationOnly && request!=1 && ReplyChangeTurn(q,turn) is string changed){
                     predictions.Reset();TraceStep("floating answer changed");
                     if(changed!="")SayBeside(q,changed);
@@ -703,8 +729,8 @@ public partial class Popup : Window
             var picked=check || conversationOnly || discussingName || request!=0?null:TakePick(q,windowsAsked.Click);
             if(picked==null)pick=null;
             // Half a sentence, "it" or "again" becomes the whole request first. Everything below sees only that.
-            // A part of a longer sentence is already whole.
-            var follow=mine || picked!=null || check || conversationOnly || discussingName || request==1?null:await FollowTurn(q,target,windowsAsked,token,turn);
+            // A part of a longer sentence is already whole, and so is an action that waited for its time.
+            var follow=mine || dueAct!=null || picked!=null || check || conversationOnly || discussingName || request==1?null:await FollowTurn(q,target,windowsAsked,token,turn);
             token.ThrowIfCancellationRequested();
             if(follow?.Reply is string recalled){
                 predictions.Reset();TraceStep("from the conversation");
@@ -732,12 +758,12 @@ public partial class Popup : Window
                 if(mine){bool ignored=true;paceReply=PartAnswered(paceReply,false,ref ignored);}
                 Thread(q,paceReply);if(Live)Caption(paceReply);return;
             }
+            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && AbilitiesTurn(q,target)){
+                predictions.Reset();TraceStep("examples");return;
+            }
             if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && ReplyPlaceTurn(ref q) is string placeReply){
                 predictions.Reset();TraceStep("reply display");
                 Thread(q,placeReply);if(Live)Caption(placeReply);return;
-            }
-            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && AbilitiesTurn(q,target)){
-                predictions.Reset();TraceStep("examples");return;
             }
             onlySuggested=false;
             bool appearanceAllowed=!discussingName && request!=1 && !conversationOnly;

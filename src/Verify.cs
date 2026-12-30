@@ -677,10 +677,10 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             try{
                 brain.SetProfile("Balanced","8B");
                 ModelInfo();
-                Assert(LocalPlan.Text.Contains("Windows runtime + 4B + 27B") &&
+                Assert(LocalPlan.Text.Contains("Windows runtime + 4B with") && !LocalPlan.Text.Contains("27B") &&
                     SetUpLocal.Content.ToString()=="Set up and start Balanced" &&
                     InstallLocalModel.Content.ToString()=="Install or verify 4B only",
-                    "Balanced setup exposes both models and distinguishes a partial repair");
+                    "Balanced setup needs only the everyday model and distinguishes a partial repair");
                 using var fakeInstall=new CancellationTokenSource();
                 aiModelInstall=fakeInstall;
                 SetInstallationControls(SetUpLocal);
@@ -1056,11 +1056,11 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 pendingTurns.Enqueue(("synthetic follow-up",null,Now,phrase));
                 int pendingBeforeOverflow=speakerPending;
                 try{
-                    speakerPending=4;
+                    speakerPending=MostReading;
                     OnWords("no wait",false,[],default);
                     QueueSpeakerFinal("no wait",[],default,false,SpokenRepair.Interrupts("no wait"));
                     Assert(overloadOwner.IsCancellationRequested && session==null && pendingTurns.Count==0 &&
-                        possibleStop==null && speakerPending==4,
+                        possibleStop==null && speakerPending==MostReading,
                         "A full speaker queue cannot drop a correction and continue the old action");
                 }finally{speakerPending=pendingBeforeOverflow;}
             }

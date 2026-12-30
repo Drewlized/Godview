@@ -57,7 +57,7 @@ public partial class Popup
         startNo.Add(need);Keep();
     }
     // No job, no waiting request and no question. A new card must never cover a question that a "yes" would still answer.
-    bool NothingOpen=>session==null && !modal && mode!=4 && heardOpen==null && !QuestionOpen && pendingTurns.Count==0 && pausedTask==null && possibleStop==null;
+    bool NothingOpen=>!openingWaits && opening==null && session==null && !modal && mode!=4 && heardOpen==null && !QuestionOpen && pendingTurns.Count==0 && pausedTask==null && possibleStop==null;
     bool CardFree=>!(mini && (cardNote || cardReview || newsOpen));
     // Quiet: nobody is talking either, no sentence is being worked out, and Godview isn't asleep.
     async void WhenFree(Action run,bool overNote=false,Func<bool>? still=null,bool quiet=false){

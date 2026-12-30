@@ -50,7 +50,6 @@ for (int i = 0; i < starts.Count; i++)
         "ChoiceRow" => New(kind, name, new[] { "Slow", "Normal", "Fast", "Instant" }, null, null, ""),
         "ListRow" => New(kind, name, null, null, null, ""),
         "ButtonRow" => New(kind, name, null, null, "", false),
-        "PageRow" => New(kind, name, null),
         "KeysRow" => New(kind, name, null, null, null, ""),
         "WordsRow" => New(kind, name, "", 160, null, null, null, ""),
         _ => throw new Exception(kind)
@@ -100,7 +99,6 @@ foreach (var (_, kind, name, _) in rows)
         case "ButtonRow": Says(Regex.IsMatch(name, "^(Hear|Test|Hide|Quit) ") ? name : "open " + low, name); break;
         case "WordsRow": Says($"set {low} to Keep it brief", name + " =Keep it brief"); Says("clear " + low, name + " ="); break;
         case "ListRow": Check(phrases.Any(p => p[1].StartsWith(name + " ")), name + " has natural phrases"); break;
-        case "PageRow": Says("show me " + low, name); break;
         case "KeysRow": Check(Short("change your shortcut") == "Open shortcut", "the shortcut opens its page"); break;
     }
 }

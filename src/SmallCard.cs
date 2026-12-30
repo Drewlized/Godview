@@ -17,8 +17,11 @@ public partial class Popup
     bool CardOpen=>mini && (cardNote || cardReview || boxOpen || newsOpen);
     double SmallHeight=>(miniStyle==2?135:miniStyle==0?249:259)+(CardOpen?CardRoom+(boxOpen?64:0):0);
 
+    // A running task reports its steps. They never take away a question that still waits for yes or no.
+    bool HeardWaits=>heardOpen is {} open && cardNote && cardAction!=null && Now-open.Asked<=HeardMs;
     void CardFor(string question,string answer){
-        cardAction=null;
+        if(HeardWaits && mode!=4)return;
+        heardOpen=null;cardAction=null;
         cardReview=mode==4;
         bool spoken=Speak.IsChecked==true;
         cardNote=!cardReview && SmallBar.NeedsCard(answer,spoken);
@@ -29,6 +32,7 @@ public partial class Popup
         SyncCard();
     }
     void FillCard(string title,string text,int lifetime){
+        heardOpen=null;cardAction=null; // Another card ends the question.
         CloseNews();
         startCard=null;
         CardTitle.Text=title;CardTitle.ToolTip=title;
@@ -51,18 +55,18 @@ public partial class Popup
         cardAction=action;CardAction.Content=button;CardAction.Visibility=Visibility.Visible;
         Caption(text);SyncCard();
     }
-    void ClearCard(){cardTimer.Stop();cardNote=false;cardAction=null;startCard=null;SyncCard();}
+    void ClearCard(bool invoking=false){if(!invoking)heardOpen=null;cardTimer.Stop();cardNote=false;cardAction=null;startCard=null;SyncCard();}
     void CloseCard(object s,RoutedEventArgs e){
         if(newsOpen){CloseNews();return;}
-        if(cardNote || !boxOpen){StartDeclined();ClearCard();return;}
+        if(cardNote || !boxOpen){DropWindowsQuestion();StartDeclined();ClearCard();return;} // Closing the card is a no.
         Input.Clear();
         if(Desktop.Typing.Open)_=FinishTyping();else ShowBox(false);
     }
-    void CardActionClick(object s,RoutedEventArgs e){var action=cardAction;ClearCard();action?.Invoke();}
+    void CardActionClick(object s,RoutedEventArgs e){var action=cardAction;ClearCard(invoking:true);action?.Invoke();}
     void CaptionClick(object s,MouseButtonEventArgs e){
         if(HideSetupLine())return;
         if(mode==4 || PillText.ToolTip is not string {Length:>SmallBar.Caption} full)return;
-        if(cardReview)return;
+        if(cardReview || HeardWaits)return;
         cardNote=true;
         FillCard("",full,SmallBar.Lifetime(full,false));SyncCard();
     }
@@ -105,12 +109,14 @@ public partial class Popup
     }
     void ShowBar(){
         if(modal)return;
+        EndOpening();
         previous=Desktop.Target(previous);
         if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
         if(!IsVisible){
             SetMini(true);
             bool activate=ShowActivated;
             try{ShowActivated=false;Show();}finally{ShowActivated=activate;}
+            MenuArrives(OpeningScore.MenuMoment.Show);
         }
         if(!Live && session==null)Caption("Right-click for settings.");
     }

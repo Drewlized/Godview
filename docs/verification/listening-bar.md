@@ -29,7 +29,7 @@ No sentence asks the person to repeat. The timer for the level exists only while
 
 ## Checks
 
-- `dotnet run --project tests/listening-bar`: 283 checks.
+- `dotnet run --project tests/listening-bar`: 265 checks.
 - `tests/steering`, `tests/speech-completion` and `tests/voice-trust` now expect the new sentences.
 
 ## Still to run on Windows

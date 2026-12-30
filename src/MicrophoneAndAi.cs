@@ -44,7 +44,9 @@ public partial class Popup
                 // Somebody moved it since. That choice is newer.
                 if(!WindowsMicrophone.Near(level,set))return $"The level was changed since, to {WindowsMicrophone.Percent(level)}%. I left it alone.";
                 MicLevel.Mine.Reset();
-                return WindowsMicrophone.Write(id,exact)?$"Your microphone is back at {now}%.":"Windows didn’t let me put the level back.";
+                if(WindowsMicrophone.Write(id,exact))return $"Your microphone is back at {now}%.";
+                Remember(()=>Task.FromResult(Back())); // Then it can be asked again.
+                return "Windows didn’t let me put the level back.";
             }
             Remember(()=>Task.FromResult(Back()));
             return $"I changed your microphone from {now}% to {next}% in Windows. Other apps hear the change too.";

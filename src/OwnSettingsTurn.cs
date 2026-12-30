@@ -159,7 +159,6 @@ public partial class Popup
                 Set(next);Remember(()=>w.Get()==next,()=>Set(was));
                 return Done(next==""?$"“{w.Name}” is empty now.":$"I’ll answer like this now: {next}");
             }
-            case PageRow p:Later(()=>ShowPanel(p.Name));return "";
             case ButtonRow b:Later(()=>{b.Run();panel?.Refresh();});return "";
         }
         return null;

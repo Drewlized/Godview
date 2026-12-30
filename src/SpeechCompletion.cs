@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -19,7 +20,8 @@ public partial class Popup{
     // Ending the turn cancels its pause gate and would otherwise run the queue.
     async Task FinishWithSpeech(CancellationTokenSource owner){
         if(session!=owner)return;
-        long budget=voice.Language=="en"?3000:8000;
+        // The words were spoken before the task ended. On a busy PC they can take a while to read.
+        long budget=12000;
         long deadline=Now+budget;
         try{
             while(session==owner){
@@ -83,16 +85,20 @@ public partial class Popup{
         issuedAt=0;
     }
     bool ExpireQueuedSpeech(long now){
-        bool expired=false;
-        // Speech goes stale quickly. A typed request waits for a longer task.
-        foreach(var item in pendingTurns)expired|=now-item.at>(item.id<0?TypedLifetimeMs:15000);
-        if(!expired)return false;
-        string oldest=pendingTurns.Peek().words;
+        // A task often takes longer than 15 seconds, and the request still counts then. Only words about
+        // what was on the screen, or a lasting change, are too old by that time. A typed request waits longer.
+        var first=pendingTurns.FirstOrDefault(x=>now-x.at>(x.id<0?TypedLifetimeMs:
+            x.point!=null && Desktop.RequiresQueuePoint(x.words) || AboutNow(x.words)?15000:QueueLife));
+        if(first.words==null)return false;
         // Later steps may depend on the expired one. Keep the sequence together.
         ClearQueuedSpeech();
-        NotHeard(HearReason.QueueExpired,oldest);
+        NotHeard(HearReason.QueueExpired,first.words);
         return true;
     }
+    const int QueueLife=120000,MostQueued=8;
+    static bool AboutNow(string words)=>Regex.IsMatch(words,
+        @"\b(?:this|that|these|those|it|them|here|there|close|delete|remove|erase|discard|uninstall|empty|exit|quit|send|submit|post|enter|type|paste|replace|click|press|undo|redo|save|buy|pay|order|reply|rename|move|restart|shut|(?:log|sign) out)\b",
+        RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     // The last spoken request. A correction may name only the part that changes.
     string priorSpeech="";
     long priorAt;
@@ -168,11 +174,12 @@ public partial class Popup{
     }
     void QueueSpeech(string words,Desktop.Pointing? point,int id){
         long now=Now;
-        if(ExpireQueuedSpeech(now)){
+        // What was just said is new. Only a step that builds on the skipped ones goes with them.
+        if(ExpireQueuedSpeech(now) && AboutNow(words)){
             Flow(id,"follow-up declined after queue expiry");
             return;
         }
-        if(pendingTurns.Count>=3){
+        if(pendingTurns.Count>=MostQueued){
             Flow(id,"follow-up declined at capacity");
             NotHeard(HearReason.QueueFull,words);
             return;
@@ -196,7 +203,7 @@ public partial class Popup{
             ClearQueuedSpeech();
             lastLive="";issuedAt=0;
             Flow(next.id,"queued control could not be identified");
-            Caption("I couldn’t identify that control. Please point again.");
+            Caption("I couldn’t tell which button you pointed at, so I skipped “"+next.words+"”.");
             return;
         }
         // Do not let Run acquire a new pointer for an old spoken reference.

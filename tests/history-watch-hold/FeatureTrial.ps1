@@ -68,6 +68,8 @@ try{
     Set-Stub 'PageLinks.cs' 'internal static PageRequest? MatchPageTitle(nint h,string title,CancellationToken ct)' 'return null;'
     # Planning and effects.
     Set-Stub 'Operator.cs' 'public static async Task<Proposal> Next(' 'return await Feature.Next(token);'
+    # The second look at a step reads the real window. It has its own tests.
+    Set-Stub 'SecondCheckTurn.cs' 'SecondLook(string goal,IntPtr window,' 'await Task.CompletedTask;return (null,false);'
     Set-Stub 'Desktop.cs' 'public static bool Automatic(' 'return true;'
     Set-Stub 'Desktop.cs' 'public static string Describe(IntPtr hwnd' 'return Feature.Describe(action,value);'
     Set-Stub 'Desktop.cs' 'public static void Execute(IntPtr hwnd' 'token.ThrowIfCancellationRequested();checkInput?.Invoke(false);Feature.Act(action+":"+value);return;'

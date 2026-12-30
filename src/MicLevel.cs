@@ -8,10 +8,10 @@ internal sealed class MicLevel
 {
     internal enum Cause{None,Microphone,Gain}
     internal static readonly MicLevel Mine=new();
-    // This many samples of one packet at the very end of the scale. One loud sample is not distortion.
-    // They needn't stand in a row: Windows converts the sound of the microphone, and that puts small waves on the flat tops.
-    // Some microphones also flatten a little below the end. CutOff finds those.
-    const int Many=4,Top=32700,Often=5;
+    // This many samples in a row at the very end of the scale. A clean voice held at full level only touches it, peak by peak.
+    // Windows converts the sound of some microphones, which puts small waves on the flat tops or flattens them a little below
+    // the end. CutOff finds those.
+    const int Flat=4,Top=32700,Often=5;
     // About three seconds of talking, distorted at three moments a second apart. One shout is not a loud microphone.
     const int Enough=100,Apart=40,Moments=3;
     const int Voice=1600; // Quieter packets are the room, not a person.
@@ -37,11 +37,12 @@ internal sealed class MicLevel
 
     /// <summary>One packet of 16-bit sound, before Godview's own gain. Called from the microphone thread.</summary>
     internal void Offer(ReadOnlySpan<short> samples,float gain){
-        int peak=0,top=0;
+        int peak=0,run=0,longest=0;
         foreach(short s in samples){
             int size=Math.Abs((int)s);
             if(size>peak)peak=size;
-            if(size>=Top)top++;
+            run=size>=Top?run+1:0;
+            if(run>longest)longest=run;
         }
         if(peak<Voice)return;
         Cause cause;
@@ -49,7 +50,7 @@ internal sealed class MicLevel
             // Old packets fade, so a change of the level shows within some seconds of talking.
             if(heard>=200){heard/=2;flat/=2;over/=2;moments=(moments+1)/2;}
             heard++;seen++;
-            bool hard=top>=Many || CutOff(samples,peak),amplified=!hard && peak*(double)gain>32767*1.05;
+            bool hard=longest>=Flat || CutOff(samples,peak),amplified=!hard && peak*(double)gain>32767*1.05;
             if(hard)flat++;
             if(amplified)over++;
             if((hard || amplified) && seen-lastMoment>=Apart){moments++;lastMoment=seen;}

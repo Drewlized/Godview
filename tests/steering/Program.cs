@@ -96,13 +96,13 @@ public partial class Popup{
             Check(p.cancels==1 && p.session==null && !p.Live && p.pendingTurns.Count==0 && p.runs.Count==0,"stop ends everything: "+word);
         }
         {
-            var p=Working();for(int i=0;i<4;i++)p.Send("open item "+i);
-            Check(p.Kept && p.pendingTurns.Count==3 && p.caption==BarStory.Text(HearReason.QueueFull),"a full queue says so");
+            var p=Working();for(int i=0;i<9;i++)p.Send("open item "+i);
+            Check(p.Kept && p.pendingTurns.Count==8 && p.caption==BarStory.Text(HearReason.QueueFull),"a full queue says so");
             p.Now=11*60*1000;await p.FinishWithSpeech(p.session!);
             Check(p.runs.Count==0 && p.caption==BarStory.Text(HearReason.QueueExpired),"typed requests also expire");
         }
         {
-            var p=Working();p.QueueSpeech("open Paint",null,5);p.Now=10000;p.Send("open Notepad");p.Now=16000;
+            var p=Working();p.QueueSpeech("close this tab",null,5);p.Now=10000;p.Send("open Notepad");p.Now=16000;
             await p.FinishWithSpeech(p.session!);
             Check(p.runs.Count==0,"stale speech still expires, together with what followed it");
         }

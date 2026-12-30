@@ -81,8 +81,8 @@ public partial class Popup
         return char.ToUpperInvariant(s[0])+s[1..];
     }
     void ShowExact(string words){
-        if(standby || session!=null || mode is 2 or 3 or 4 || IsEcho(words))return;
-        exact=AppKnowledge.SpeechName(words);exactAt=Now;
+        if(standby || session!=null || mode is 2 or 3 or 4 || SmallTalk(words) || IsEcho(words))return;
+        exact=CloseName.Fix(words,Apps.SpokenNames());exactAt=Now;
         BarHears(exact,careful:true);
         if(ScreenHides(exact))return;
         if(!BarShowsWords)Caption(exact);

@@ -25,8 +25,8 @@ public partial class Popup{
     void NotHeard(HearReason why,string? words=null){caption=BarStory.Text(why);said=words??"";}
     void Flow(int id,string stage){}
     void ResetTurns()=>ClearQueuedSpeech();
-    void CutReply(){}
     void Cancel(object? sender,object e){ResetTurns();EndTurn();}
+    void CutReply(){}
     void State(int value,string label)=>mode=value;
     void EndTurn(){
         ends++;
@@ -142,10 +142,11 @@ public partial class Popup{
         Desktop.Observation=null;
         full.QueueSpeech("next",pointer,5);
         full.QueueSpeech("second",null,6);
+        for(int i=0;i<MostQueued-3;i++)full.QueueSpeech("more "+i,null,20+i);
         full.QueueSpeech("third",null,7);
         full.Now=200;
         full.QueueSpeech("fourth",null,8);
-        Check(full.pendingTurns.Count==3 && full.caption==BarStory.Text(HearReason.QueueFull),"full queue explicitly declines fourth");
+        Check(full.pendingTurns.Count==MostQueued && full.caption==BarStory.Text(HearReason.QueueFull) && full.said=="fourth","full queue names the request it can't add");
         Check(full.lastLive=="third" && full.issuedAt==100,"rejection preserves repeat filter");
         Check(full.pendingTurns.Peek()==("next",pointer,100L,5),"head retains pointing context and timestamp");
         await full.FinishWithSpeech(full.session!);
@@ -153,12 +154,23 @@ public partial class Popup{
         full.session=new();
         full.QueueSpeech("fourth",null,9);
         Check(full.lastLive=="fourth" && full.issuedAt==200 && full.pendingTurns.Last().id==9,"retry after capacity release");
-        full.Now=15101;
-        full.QueueSpeech("dependent step",null,10);
-        Check(full.pendingTurns.Count==0 && full.caption==BarStory.Text(HearReason.QueueExpired),"expired full queue rejects dependent continuation");
+        full.Now=100+QueueLife;
+        Check(!full.ExpireQueuedSpeech(full.Now) && full.pendingTurns.Count==MostQueued,"a long task doesn't drop what waits behind it");
+        full.Now++;
+        full.QueueSpeech("press it",null,10);
+        Check(full.pendingTurns.Count==0 && full.caption==BarStory.Text(HearReason.QueueExpired) && full.said=="second","expired full queue rejects dependent continuation");
         Check(full.lastLive=="" && full.issuedAt==0,"expired sequence can be repeated");
         full.QueueSpeech("fourth",null,11);
         Check(full.pendingTurns.Count==1 && full.pendingTurns.Peek().id==11,"fresh repeat after expiry");
+        full.Now+=QueueLife+1;
+        full.QueueSpeech("open notepad",null,12);
+        Check(full.pendingTurns.Count==1 && full.pendingTurns.Peek().id==12,"a new request stays when older ones are too old");
+        foreach(string words in new[]{"close it","delete the file","send the message","click save","type hello"}){
+            var old=new Popup();
+            old.pendingTurns.Enqueue((words,null,0,5));
+            Check(!old.ExpireQueuedSpeech(15000) && old.ExpireQueuedSpeech(15001) && old.said==words,"too old after 15 seconds: "+words);
+            old.session!.Dispose();
+        }
         full.ClearQueuedSpeech();
         Check(full.lastLive=="" && full.pendingTurns.Count==0,"reset revokes queued repeat suppression");
         full.lastLive="already dispatched";
@@ -189,7 +201,7 @@ public partial class Popup{
                 if(action=="fault")later.SetException(new IOException());
                 else if(action=="cancel tail")later.SetCanceled();
                 else{
-                    if(action=="timeout"){p.Now+=3001;p.speakerTail=new TaskCompletionSource().Task;}
+                    if(action=="timeout"){p.Now+=12001;p.speakerTail=new TaskCompletionSource().Task;}
                     later.SetResult();
                 }
                 if(action=="pause again"){
@@ -236,7 +248,7 @@ public partial class Popup{
                 p.session=new();
                 owner.Cancel();
             }else{
-                if(outcome=="expire")p.Now=15001;
+                if(outcome=="expire")p.Now=QueueLife+1;
                 var later=new TaskCompletionSource();
                 p.possibleStop=outcome=="another hold"?later:null;
                 if(outcome=="new final")p.speakerTail=later.Task;
@@ -254,7 +266,7 @@ public partial class Popup{
             if(outcome=="replace")p.session!.Dispose();
         }
         foreach(string state in new[]{"fresh","expired","standby","disabled","held stop","empty"}){
-            var p=new Popup{Now=state=="expired"?15001:15000,standby=state=="standby",
+            var p=new Popup{Now=state=="expired"?QueueLife+1:QueueLife,standby=state=="standby",
                 Live=state!="disabled",StrongHold=state=="held stop",possibleStop=state=="held stop"?new():null};
             using var owner=p.session!;
             if(state!="empty")p.pendingTurns.Enqueue(("next",null,0,5));

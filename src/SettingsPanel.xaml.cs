@@ -147,7 +147,7 @@ public partial class SettingsPanel : Window
 
     FrameworkElement Draw(SettingRow row)=>row switch{
         SwitchRow r=>Draw(r),ChoiceRow r=>Draw(r),SliderRow r=>Draw(r),ListRow r=>Draw(r),
-        PageRow r=>Draw(r),SayRow r=>Draw(r),PicksRow r=>Draw(r.Picks),
+        PageRow r=>Draw(r),PicksRow r=>Draw(r.Picks),
         ButtonRow r=>Draw(r),KeysRow r=>Draw(r),WordsRow r=>Draw(r),GlideRow r=>Draw(r),
         _=>Extra?.Invoke(this,row)??throw new NotSupportedException(row.GetType().Name)};
     // A page with its own kind of row draws it itself.
@@ -156,14 +156,6 @@ public partial class SettingsPanel : Window
     // Esc first takes back words that are being changed.
     internal Func<bool>? Undo {get;set;}
 
-    FrameworkElement Draw(SayRow row){
-        var all=(StackPanel)Label(row);
-        ((TextBlock)all.Children[0]).FontWeight=FontWeights.SemiBold;
-        var needs=Quiet("");needs.SetResourceReference(TextBlock.ForegroundProperty,"Accent");all.Children.Add(needs);
-        void Read(){needs.Text=row.Needs();needs.Visibility=needs.Text==""?Visibility.Collapsed:Visibility.Visible;}
-        Read();refresh.Add(Read);
-        return all;
-    }
     FrameworkElement Draw(SwitchRow row){
         var box=Named(new CheckBox{Style=(Style)FindResource("Switch"),Content=Label(row)},row);
         void Read()=>box.IsChecked=row.Get();

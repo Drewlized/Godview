@@ -22,8 +22,6 @@ internal sealed record SwitchRow(string Name,Func<bool> Get,Action<bool> Set,str
 }
 // A line that opens another page, with what is chosen there now.
 internal sealed record PageRow(string Name,Func<string> Now):SettingRow(Name);
-// Words to try, with one plain sentence. Needs: what must be on first, or empty.
-internal sealed record SayRow(string Name,string Hint,Func<string> Needs):SettingRow(Name,Hint);
 internal sealed record PicksRow(LookPicks Picks):SettingRow(Picks.Name);
 internal sealed record ChoiceRow(string Name,string[] Options,Func<string> Get,Action<string> Set,string Hint=""):SettingRow(Name,Hint);
 // Set runs while the slider moves. Done runs once, after it rests.

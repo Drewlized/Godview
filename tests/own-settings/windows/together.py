@@ -23,7 +23,7 @@ class Room:
 def bar():return words("PillTitle")
 def speak(name,wait=6,loud=.35):
     x=sound(name);room.play(x/np.abs(x).max()*loud);time.sleep(wait)
-    print(f"spoken {name}: bar {bar()!r} | {words('PillText')!r} | {words('CardText')!r} | level {level.read():.1f}%")
+    q=find("Question",.1);print(f"spoken {name}: heard {q.Name if q else ''!r} | bar {bar()!r} | {words('PillText')!r} | {words('CardText')!r} | level {level.read():.1f}%")
 def named(name,kind=None,seconds=6,part=False):
     end=time.time()+seconds
     while time.time()<end:

@@ -56,7 +56,7 @@ static class Program{
         var picks=new LookPicks("Orb","orbs?",()=>Enumerable.Range(0,16).Select(i=>new LookPick(((char)('a'+i)).ToString(),"Look "+i,i==3?"The third one":"",()=>{made++;return new Border{Background=Brushes.SteelBlue,Tag=i};},Accent:i==2?"#FFD23F":"")).ToArray(),()=>look,v=>look=v)
             {Play=_=>played++,Move=(o,on)=>{moves+=on?1:-1;if(on)moves1=(Border)o;},More=[new SwitchRow("Sound",()=>sound,v=>sound=v)]};
         LookChoices.Orb=picks;
-        SettingsPage[] pages=[new("Look",()=>look,[new PageRow("Orb",()=>look),new SayRow("“Undo that”","Puts it back.",()=>look=="a"?"First turn on “One”.":"")]),new("Orb",()=>look,[new PicksRow(picks),..picks.More],"Look"),new("Mouse",()=>"",[new GlideRow(()=>.6)])];
+        SettingsPage[] pages=[new("Look",()=>look,[new PageRow("Orb",()=>look)]),new("Orb",()=>look,[new PicksRow(picks),..picks.More],"Look"),new("Mouse",()=>"",[new GlideRow(()=>.6)])];
         var p=new SettingsPanel(pages,()=>"",false,false,"Look");p.Left=20;p.Top=20;p.Show();Wait(250);
         Is(All<TextBlock>(p).Count(t=>t.Text=="Orb")==1,at+": a page under another one isn't on the front");
         Press(Named<Button>(p,"Orb"));Wait(500);Picture(p,folder,at);
@@ -77,8 +77,6 @@ static class Program{
         var box=Named<CheckBox>(p,"Sound");box.IsChecked=false;Press(box);Is(!sound,at+": rows below the tiles");
         All<ScrollViewer>(p).First().ScrollToEnd();Wait(500);Is(made>6,at+$": more pictures come into view, {made}");
         Press(Named<Button>(p,"Back"));Wait(50);Is(p.PageName=="Look",at+": back leads to the page above");
-        bool Needs()=>All<TextBlock>(p).Any(t=>t.Text.StartsWith("First turn on") && t.IsVisible);
-        Is(Needs(),at+": a phrase says what it needs");look="b";p.Refresh();Wait(30);Is(!Needs(),at+": and stops when that is on");
         p.Close();LookChoices.Orb=null;
     }
     static void Switches(){
@@ -87,6 +85,7 @@ static class Program{
         Is(NewAbilities.Now()=="All off","new abilities: all off");a=true;Is(NewAbilities.Now()=="1 on","new abilities: one on");
         NewAbilities.Add(new("One","Changed.","first",()=>a,v=>a=v));Is(NewAbilities.All.Count==2,"new abilities: adding twice keeps one");
         Is(NewAbilities.Rows().OfType<SwitchRow>().All(r=>r.AskOn is {Only:false} && r.Hint!=""),"new abilities: each has a sentence and asks before it goes on");
+    }
     // As Godview uses it: losing the focus closes it, and closing takes the focus. Without motion both happen in one go.
     static void Focus(){
         foreach(bool still in new[]{true,false}){
@@ -99,7 +98,6 @@ static class Program{
             Wait(400);Is(closed && fault=="","it closes once, "+(still?"without":"with")+" motion "+fault);
             behind.Close();
         }
-    }
     }
     [STAThread] static int Main(string[] args){
         string? folder=args.Length>0?Path.GetFullPath(args[0]):null;if(folder!=null)Directory.CreateDirectory(folder);

@@ -48,7 +48,7 @@ internal sealed class BarStory
         HearReason.MicrophoneBlocked=>"Windows is blocking the microphone",
         HearReason.MicrophoneLost=>"The microphone is unplugged",
         HearReason.CheckFailed=>"My speech check failed",
-        HearReason.QueueFull=>"Not added. Three jobs are waiting",
+        HearReason.QueueFull=>"Not added. Eight jobs are waiting",
         HearReason.QueueExpired=>"The waiting jobs got too old",
         HearReason.PointerMoved=>"The mouse moved before I could look",
         HearReason.Unsure=>"I wasn’t sure about that",
