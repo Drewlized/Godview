@@ -113,6 +113,7 @@ public partial class Popup
         if(open.Files is {} list && await FileReply(q,cmd,list,token,open.Click) is string reply)return reply;
         // "Open Excel" instead of a file from the list is a request of its own, so the rest of the sentence isn't done.
         if(open.Files!=null)DropParts();
+        if(await UndoReply(q,cmd,open,token) is string undone)return undone;
         // Undo in File Explorer would take back something older, so say what changed instead of pressing it.
         // With a folder in front that stays true for as long as the app is open.
         if(DirectYes.TakeBack(cmd) && (justDone??(Desktop.FolderWindow(target)?DirectTurns.Log.Last:null)) is {Changes.Length:>0} job){
