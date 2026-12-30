@@ -47,7 +47,11 @@ internal static class PictureSpot
         var lines=words.Where(w=>w.Text.Trim().Length>0 && near.Any(n=>w.Box.Top<n.Box.Bottom && w.Box.Bottom>n.Box.Top)).OrderBy(w=>w.Box.Left).ToList();
         var found=new HashSet<string>{Label(words,spot),Nearby(words,spot)};
         foreach(var first in lines){
-            var line=lines.Where(w=>w.Box.Left>=first.Box.Left && w.Box.Top<first.Box.Bottom && w.Box.Bottom>first.Box.Top).Take(5).ToArray();
+            var row=lines.Where(w=>w.Box.Left>=first.Box.Left && w.Box.Top<first.Box.Bottom && w.Box.Bottom>first.Box.Top).Take(5).ToArray();
+            // A wide gap means another button, so "Delete" further along doesn't speak for this one.
+            int run=1;
+            while(run<row.Length && row[run].Box.Left-row[run-1].Box.Right<=row[run].Box.Height*3)run++;
+            var line=row[..run];
             for(int n=1;n<=line.Length;n++)
                 if(line.Take(n).Any(near.Contains))found.Add(string.Join(" ",line.Take(n).Select(w=>w.Text.Trim())));
         }
