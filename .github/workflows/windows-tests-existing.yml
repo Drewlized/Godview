@@ -37,3 +37,23 @@ jobs:
           name: existing-${{ matrix.group }}
           path: out/
           retention-days: 14
+  grounding-without:
+    # The third series without these two patches, for comparison. Only the tools come from this branch.
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          git rm -rq src tests
+          git checkout -q 127017e -- src tests
+          git checkout -q HEAD -- tests/windows-trial
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/Existing.ps1 -ScriptArgs "-Group grounding"
