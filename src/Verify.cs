@@ -843,6 +843,17 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 await FinalizeWords("yes",new float[4799],phrase,default,null,speechEpoch);
                 Assert(!pendingTurns.Any(t=>t.Item1.Contains("close")),"A yes without a question closes nothing");
                 ResetTurns();
+                {
+                    AskHeard("close this tab",null,phrase);
+                    var previewCancel=new CancellationTokenSource();
+                    var previewToken=previewCancel.Token;
+                    draft=new SpeechDraft("yes",Task.FromResult("yes"),previewCancel);
+                    OnWords("yes",false,[],default);
+                    Assert(previewToken.IsCancellationRequested && draft==null && heardOpen!=null &&
+                        pendingTurns.Count==0,"A matching pause preview cannot supply confirmation");
+                    AnswerHeard("no",phrase);
+                    ResetTurns();
+                }
                 foreach(var (initial,confirmed) in new[]{("no","yes"),("yes","no"),("open Paint","yes")}){
                     AskHeard("close this tab",null,phrase);
                     draft=new SpeechDraft(initial,Task.FromResult(confirmed),new CancellationTokenSource());

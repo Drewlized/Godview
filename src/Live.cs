@@ -441,7 +441,8 @@ public partial class Popup
         if(token.IsCancellationRequested)return;
         DropDraft();
         if(voice.Language!="en" || SpeakerFilter.Enabled || standby || mode==4 || samples==null || heard=="" || earlyDone!="" || (session!=null && mode!=2) || IsEcho(heard))return;
-        if(NeedsCompleteSpeech(heard))return;
+        // A pause after "yes" cannot stand in for the complete answer.
+        if(heardOpen!=null || NeedsCompleteSpeech(heard))return;
         var source=CancellationTokenSource.CreateLinkedTokenSource(token);
         draft=new SpeechDraft(LivePlanner.Key(heard),Refine(samples,source.Token),source);
         if(session==null)_=PreviewTranscript(draft,phrase,source.Token);
@@ -607,9 +608,9 @@ public partial class Popup
         if(token.IsCancellationRequested)return;
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; Flow(phrase+1,final?"endpoint samples="+samples.Length:"interim characters="+words.Length);
         Hearing(words,final);
-        if(draft!=null && !draft.Matches(LivePlanner.Key(words))){
+        if(draft!=null && (heardOpen!=null || !draft.Matches(LivePlanner.Key(words)))){
             DropDraft();
-            Flow(phrase,"revised transcript discarded provisional decode");
+            Flow(phrase,heardOpen!=null?"confirmation discarded provisional decode":"revised transcript discarded provisional decode");
         }
         if(!check && voice.Language!="en" && (!final || samples.Length>0)){
             if(final && samples.Length>0){
