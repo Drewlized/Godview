@@ -320,9 +320,10 @@ public static partial class Desktop{
             idle.RequireInput(Measure(),false);
             return ActivateTab(h,tab,(SelectionItemPattern)pattern,ct,Recheck,"Showing tab "+(ix+1)+": "+ShortTitle(name)+".",(name,b),VerifyOrder,oldDocument);
         }
+        Activity ready=default;
         if(!test){
             Recheck();
-            Focus(h);if(TopAt(p)!=h)throw Error(Covering(h,p,"That tab"));
+            Focus(h);ready=Measure();if(TopAt(p)!=h)throw Error(Covering(h,p,"That tab"));
             RequireFocus(h);if(!Receives(tab,p))return Covering(h,p,"That tab");
             AnnounceIndependent(p,ct,area:b);
             Recheck();RequireFocus(h);
@@ -330,7 +331,14 @@ public static partial class Desktop{
         }
         ct.ThrowIfCancellationRequested();
         if(TabName(tab.Current.Name)!=name || tab.Current.BoundingRectangle!=b)return "The tab moved.";
-        var item=(SelectionItemPattern)pattern;ct.ThrowIfCancellationRequested();if(!test)RequireFocus(h);item.Select();
+        var item=(SelectionItemPattern)pattern;
+        if(!test){
+            // A click or a spoken stop during the arrow's trip or the reads above must win.
+            before?.Invoke();
+            GuardLinkInput(ready,Bounds(h),true,false);RequireFocus(h);
+            if(TopAt(p)!=h)return Covering(h,p,"That tab");
+        }
+        ct.ThrowIfCancellationRequested();item.Select();
         return SpinWait.SpinUntil(()=>item.Current.IsSelected,1300)?"Showing tab "+(ix+1)+": "+ShortTitle(name)+".":"The tab did not switch.";
     }
     static string ActivateTab(nint h,AutomationElement tab,SelectionItemPattern selected,CancellationToken ct,Action? before,string message,

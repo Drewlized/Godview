@@ -97,9 +97,31 @@ public static partial class Desktop{
         ct.ThrowIfCancellationRequested();idle.RequireInput(Measure(),false);
         if(TabName(a.tab.Current.Name)!=a.name || !a.tab.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var selection))return "The tab changed.";
         if(browser)return ActivateTab(a.h,a.tab,(SelectionItemPattern)selection,ct,before,"Showing "+ShortTitle(a.name)+".");
+        return SelectNativeTab(a.h,a.tab,(SelectionItemPattern)selection,a.name,idle,ct,before);
+    }
+    // Explorer and Notepad. A tab behind another app is refused here too, as in a browser.
+    static string SelectNativeTab(IntPtr h,AutomationElement tab,SelectionItemPattern pick,string name,Activity idle,CancellationToken ct,Action? before){
+        string shown="Showing "+ShortTitle(name)+".";
+        RequireFocus(h);
+        if(pick.Current.IsSelected)return shown; // Bringing the window forward was enough.
+        System.Drawing.Point? spot=null;
+        System.Windows.Rect box=default;
+        bool Clear(){
+            box=tab.Current.BoundingRectangle;
+            if(!tab.Current.IsEnabled || tab.Current.IsOffscreen || box.IsEmpty)return false;
+            var p=ActionPoint(tab);spot=p;
+            return TopAt(p)==h && Receives(tab,p) && tab.Current.BoundingRectangle==box;
+        }
+        // A window that was just restored can still be sliding into place.
+        if(!Settled(Clear,ct))return spot is {} hidden?Covering(h,hidden,"That tab"):"That tab isn’t in view, so I stopped.";
+        if(TabName(tab.Current.Name)!=name || tab.Current.BoundingRectangle!=box)return "The tab changed.";
+        // Nothing slow comes after this.
         before?.Invoke();
-        RequireFocus(a.h);((SelectionItemPattern)selection).Select();
-        return SpinWait.SpinUntil(()=>ct.IsCancellationRequested || ((SelectionItemPattern)selection).Current.IsSelected,1200) && !ct.IsCancellationRequested?"Showing "+ShortTitle(a.name)+".":"I couldn’t verify the tab.";
+        idle.RequireInput(Measure(),false);RequireFocus(h);
+        if(TopAt(spot!.Value)!=h)return Covering(h,spot.Value,"That tab");
+        ct.ThrowIfCancellationRequested();
+        pick.Select();
+        return SpinWait.SpinUntil(()=>ct.IsCancellationRequested || pick.Current.IsSelected,1200) && !ct.IsCancellationRequested?shown:"I couldn’t verify the tab.";
     }
 }
 

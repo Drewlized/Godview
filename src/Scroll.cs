@@ -323,6 +323,11 @@ public static partial class Desktop
         CheckOtherAxis();
         if(AxisPosition(scroll,horizontal)!=start || AxisSize(scroll,horizontal)!=size ||
             WindowFromPoint(point)!=renderer || GetAncestor(renderer,2)!=h)throw Error("Scroll target changed.");
+        // The reads above can take a second in a busy page. A click, key or spoken stop that
+        // came in meanwhile must win, so ask once more with nothing slow left before the scroll.
+        check?.Invoke(false);
+        RequireFocus(h);
+        if(WindowFromPoint(point)!=renderer || GetAncestor(renderer,2)!=h)throw Error("Scroll target changed.");
         RequireScrollLease(token);
         if(wheel){
             // Screen coordinates packed as signed 16-bit halves. No keys or
