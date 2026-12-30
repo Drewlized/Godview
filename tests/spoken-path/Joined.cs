@@ -11,6 +11,7 @@ partial class Popup{
     const string ClickHint="";sealed class Label{internal string Text="";}static readonly Label CodeHint=new();
     static readonly bool WindowsQuestionOpen=false;
     bool earlierSound;
+    static string? ScreenWords(string quick,bool final)=>quick;
     static void BarHears(string words){}
     static readonly bool BarShowsWords=false;
     static void Hearing(string words,bool final){}
