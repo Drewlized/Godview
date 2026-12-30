@@ -133,4 +133,10 @@ Check(RoutineText.Wanted("When I say streaming time, open OBS") && RoutineText.W
 }
 
 if(bad.Count>0){foreach(string b in bad)Console.WriteLine("FAIL "+b);throw new Exception(bad.Count+" failed");}
+foreach(string q in new[]{"make me a routine for glowing skin","create a routine for the gym","start routine maintenance"}){
+    if(RoutineText.Wanted(q) || RoutineText.Read(q,["focus"]).Ask!=RoutineAsk.None)throw new Exception("not about a routine of ours: "+q);
+}
+foreach(string q in new[]{"make a routine called gym","create a routine named gym time"})if(RoutineText.Read(q,[]).Ask!=RoutineAsk.Make)throw new Exception("a routine with a name: "+q);
+if(RoutineText.Read("put Chrome in focus",["focus"]).Ask!=RoutineAsk.None)throw new Exception("a window, not a routine");
+foreach(string q in new[]{"add Spotify to focus","put Spotify in my focus routine","put Spotify in the focus routine","put Spotify in focus routine"})if(RoutineText.Read(q,["focus"]) is not {Ask:RoutineAsk.Add,Name:"focus",Text:"Spotify"})throw new Exception("added: "+q);
 Console.WriteLine($"PASS {passed} routine checks");

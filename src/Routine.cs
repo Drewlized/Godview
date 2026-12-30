@@ -51,6 +51,8 @@ internal static class RoutineText{
         else{
             // "When I say my browser, I mean Chrome" is about a word, and a question is no wish.
             if(text.EndsWith('?') || rest.IndexOfAny([',',':',';'])>=0 || !named && Regex.IsMatch(rest,@"\b(?:i mean|it means|means|that means|don'?t|do not|never)\b",Options))return null;
+            // "Make me a routine for the gym" asks for ideas.
+            if(named && !Regex.IsMatch(text,@"\broutine (?:called|named)\b",Options))return null;
             name=rest;body="";
         }
         if(body.Length>0 && (!starts.IsMatch(body) || Regex.IsMatch(body,@"^(?:stop|do) (?:not|talking|listening)\b",Options)))return null;
@@ -122,7 +124,7 @@ internal static class RoutineText{
             With(@"^(?:forget|delete|remove|erase)(?: about)? (?<name>.+)$",RoutineAsk.Delete)??
             With(@"^(?:change|edit|update|fix) (?<name>.+?) (?:to|so (?:that )?(?:it|you)|and) (?<text>.+)$",RoutineAsk.Change)??
             With(@"^(?:change|edit|update|fix) (?<name>.+)$",RoutineAsk.Change)??
-            With(@"^(?:add|put) (?<text>.+) (?:to|in|into) (?<name>.+)$",RoutineAsk.Add)??
+            With(@"^(?:add (?<text>.+) (?:to|in|into)|put (?<text>.+) (?:to|in|into)(?= (?:my|the) .| .+ routine$)) (?<name>.+)$",RoutineAsk.Add)??
             With(@"^(?:in|for|to) (?<name>.+?),? (?:also|add) (?<text>.+)$",RoutineAsk.Add)??
             With(@"^(?:remove|take|delete|drop|leave) (?<text>.+?)(?: out)? (?:from|of|out of) (?<name>.+)$",RoutineAsk.Take)??
             (RoutineAsk.None,"","");
