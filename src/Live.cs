@@ -1057,7 +1057,12 @@ public partial class Popup
                 string named=CloseName.Fix(streaming,names);
                 refined=CloseName.Broken(refined,streaming,named,names)?named:CloseName.Command(CloseName.Fix(refined,names),streaming);streaming=words=named;
                 decoded=refined;
-                if(string.IsNullOrWhiteSpace(refined) && owner==null){
+                if(string.IsNullOrWhiteSpace(refined) && (owner==null || !EndsWork(streaming) && !NeedsCompleteSpeech(streaming))){
+                    if(LostNo(streaming,"yes",id))return; // Only a no in the live reading.
+                    if(owner!=null && SpokenRepair.Interrupts(streaming)){
+                        TakeBackSpeech();if(Live)State(1,"Listening");
+                        Flow(id,"half-heard correction");Caption("Stopped");return;
+                    }
                     Flow(id,"full transcript empty");predictions.Reset();
                     if(decodeFailed){if(id==phrase && heard=="")Caption(NoSpeech);return;}
                     // "Mute" and "close this" are read a third time, and any doubt there empties the result.
@@ -1072,7 +1077,8 @@ public partial class Popup
                     decoded=refined=first;
                 }
                 if(!string.IsNullOrWhiteSpace(refined) && IsMine(refined,samples) && !Intent.MicCheck(refined)){Flow(id,"offline echo rejected");EchoNote(refined,id);return;}
-                if(owner==null && StraySpeech(streaming,refined) && !await StrayCounts(streaming,refined,samples,token)){
+                if(refined.Length>0 && LostNo(streaming,refined,id))return;
+                if(owner==null && StraySpeech(streaming,refined) && !SameYes(streaming,refined) && !await StrayCounts(streaming,refined,samples,token)){
                     if(!StillOwned(owner,epoch,token))return;
                     Flow(id,"unconfirmed speech skipped");predictions.Reset();
                     // Say what was heard, so nobody has to wonder whether it listened.
