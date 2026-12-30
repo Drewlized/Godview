@@ -166,6 +166,13 @@ Check(((List<string>)On("Log")!).Last()=="Not done again: milk","the planner hea
 Check((string)job.GetType().GetProperty("Pressed",BindingFlags.Instance|Any)!.GetValue(job)! == "“Add Milk”, “Add Eggs”","what was pressed");
 On("Did","type","Type “x”");Check(((List<string>)On("Log")!).Count==3,"only until the next step");
 
+bool Draft(string d)=>(bool)Call("DraftEvidence","AllowedDraftStep","click","3",d)!;
+Check(Draft("Click Edit “Phone” in Order form maria@example.com - Google Chrome"),"a word in the title of the window doesn't end a form");
+Check(!Draft("Click Button “Send” in Guest form") && !Draft("Click Edit “Confirm password” in Guest form"),"but the control itself does");
+job=New()!;On("Read",(IntPtr)1,"Team","4 DataItem Maria Example\n5 DataItem 555 0142\nText: Hello there\n",null!,"");
+Check(((string)On("Numbered",(IntPtr)2)!).Contains("Maria Example, 555 0142") && !((string)On("Numbered",(IntPtr)2)!).Contains("Hello") && (string)On("Numbered",(IntPtr)1)! == "","lines with numbers: "+On("Numbered",(IntPtr)2));
+Check((string)Call("WholeJob","WithoutFrame","16 MenuItem System [row 1/5]\n17 ListItem System [row 2/5]\n","go to System",false)! == "17 ListItem System [row 2/5]\n" && (string)Call("WholeJob","WithoutFrame","3 MenuItem System [row 3/5]\n","x",false)! == "3 MenuItem System [row 3/5]\n","the menu of the window itself");
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
 

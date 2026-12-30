@@ -1398,7 +1398,7 @@ public partial class Popup : Window
             if(act=="stop" && Navigate.IsChecked==true && Desktop.TakeDoubt(h,purpose) is {} unsure)
                 return evidence!=null?"Stopped · More than one field fits. Click into the one you want, then ask again.":await AskDoubt(unsure,steps,pressed,job,token,traceId);
             if(whole && act=="done" && saving!=null && !job.Saved && !(Desktop.Saves(h) && steps.Count>0))return "Stopped · "+value+" It isn’t saved yet.";
-            if(act=="stop" || act=="done" && !(whole && saving!=null && !job.Saved))return (act=="done"?"":"Stopped · ")+value;
+            if(act=="stop" || act=="done" && !(whole && saving!=null && !job.Saved))return act=="done"?whole && value==""?"Done.":value:"Stopped · "+value;
             // Saving is one checked step. The model often presses the menu instead, or calls the job done before it is saved.
             if(whole && saving!=null && !job.Saved && Desktop.Saves(h) && steps.Count>0 && (act is "save" or "done" ||
                 act=="click" && Regex.IsMatch(await Task.Run(()=>Desktop.Describe(h,act,value,x,y),token),"^Click \\w+ “(?:save(?: as)?\\b"+(steps.Any(s=>s.StartsWith("Type “"))?"|file”":"")+")",RegexOptions.IgnoreCase))){
@@ -1443,6 +1443,12 @@ public partial class Popup : Window
                 Flow(traceId,"second press left out");
                 if(++again>1){HistoryComplete(traceId);return $"I pressed each of these once: {job.Pressed}. I didn’t press anything a second time. Please check that everything is there.";}
                 job.Tell($"Not done again, because it was done already: {desc}. If every part of the job is done, choose done. Otherwise choose what is still missing.");
+                continue;
+            }
+            // A number that no window showed is made up. The model gets one more look at what was read before the person is asked.
+            if(whole && act=="type" && !job.Corrected && job.Unseen(value,goal) is {} invented && job.Numbered(h) is {Length:>0} shownNumbers){
+                job.Corrected=true;Flow(traceId,"number not seen, looking again");
+                job.Tell($"Not typed: “{invented}” is not in any window. These lines were shown: {shownNumbers}. Use the matching one exactly.");
                 continue;
             }
             if(!auto && mouse!=null){

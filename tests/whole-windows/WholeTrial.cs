@@ -26,7 +26,10 @@ public partial class Popup
         string said="";
         try{return said=await real();}
         catch(Exception e){said=e.GetType().Name+": "+e.Message;throw;}
-        finally{TrialLog($"   model {n}: {said.Replace("\n"," ").Trim()} ({time.ElapsedMilliseconds/1000} s, {(picture==null?"no picture":"picture")})");}
+        finally{
+            try{using var asked=JsonDocument.Parse(prompt);if(asked.RootElement.TryGetProperty("earlierWindows",out var e) && e.GetString() is {} was)TrialLog($"   read before ({was.Length}): {was.Replace("\n"," / ")[..Math.Min(was.Length,300)]}");}catch(JsonException){}
+            TrialLog($"   model {n}: {said.Replace("\n"," ").Trim()} ({time.ElapsedMilliseconds/1000} s, {(picture==null?"no picture":"picture")})");
+        }
     }
     static int planCount;static string trialTask="";static readonly object trialGate=new();
     static void TrialLog(string text){lock(trialGate)File.AppendAllText("verification.txt",text+Environment.NewLine);}
@@ -143,7 +146,7 @@ public partial class Popup
                 bool late=session!=null;if(late)StopSession();
                 await Task.Delay(1500);
                 var (ok,seen)=job.Done();if(ok)good++;
-                var last=Desktop.Target(0);if(last!=0)try{TrialLog("   in front at the end: "+(await Task.Run(()=>Desktop.Inspect(last))).Replace("\r","").Replace("\n"," / ") is var all?all[..Math.Min(all.Length,900)]:"");}catch(Exception e){TrialLog("   in front at the end: "+e.Message);}
+                var last=Desktop.Target(0);if(last!=0)try{TrialLog("   in front at the end: "+(await Task.Run(()=>Desktop.Inspect(last))).Replace("\r","").Replace("\n"," / ") is var all?all[..Math.Min(all.Length,2600)]:"");}catch(Exception e){TrialLog("   in front at the end: "+e.Message);}
                 TrialLog($"{(ok?"DONE":"NOT DONE")} {job.Name} · {planCount} model answers · {asked} questions{(refused?" · refused":"")}{(late?" · out of time":"")} · {time.Elapsed:mm\\:ss} · {seen.Replace("\r\n"," / ")}");
                 lock(turnLog)TrialLog("   route: "+string.Join(" > ",turnLog.TakeLast(40)));
                 using var screen=new Bitmap((int)SystemParameters.PrimaryScreenWidth,(int)SystemParameters.PrimaryScreenHeight);using(var g=Graphics.FromImage(screen))g.CopyFromScreen(0,0,0,0,screen.Size);

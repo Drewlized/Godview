@@ -23,7 +23,7 @@ public static partial class Desktop
             var view=RequireView(h);string process=ProcessName(view.Pid);
             if(act=="click"){
                 if(ResolveItem(h,value,0,0) is not {} item || !Unchanged(item))return (JobStep.Ask,"no single control");
-                return (LastingEffect(Named(item)) || DraftEvidence.Commit("click",value,desc)?JobStep.Ask:JobStep.Go,"");
+                return (LastingEffect(Named(item)) || DraftEvidence.Commit("click",value,Named(item))?JobStep.Ask:JobStep.Go,"");
             }
             if(act is not ("type" or "key"))return (JobStep.Ask,"");
             var f=AutomationElement.FocusedElement;
@@ -94,6 +94,22 @@ public static partial class Desktop
         }catch(Exception e)when(TextGone(e)){return null;}
     }
 
+    /// <summary>The text of the page in a browser, in the order of the page. The control list is sorted another way, so there a name and its number stand apart.</summary>
+    internal static string PageLines(IntPtr h){
+        try{
+            if(!Browser(h))return "";
+            foreach(AutomationElement page in AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document))){
+                if(page.Current.IsOffscreen || !page.TryGetCurrentPattern(TextPattern.Pattern,out var words))continue;
+                var lines=((TextPattern)words).DocumentRange.GetText(12000).Split('\r','\n','\t','\ufffc').Select(l=>Regex.Replace(l,@"\s+"," ").Trim()).Where(l=>l!="").ToArray();
+                if(lines.Length>1)return string.Join("\n",lines.Select(l=>"Text: "+l));
+            }
+        }catch(Exception e)when(TextGone(e)){}
+        return "";
+    }
+    /// <summary>A very large page doesn't hold up the job.</summary>
+    internal static async System.Threading.Tasks.Task<string> ReadPage(IntPtr h,CancellationToken token){
+        try{return await System.Threading.Tasks.Task.Run(()=>PageLines(h),token).WaitAsync(TimeSpan.FromSeconds(3),token);}catch(TimeoutException){return "";}
+    }
     /// <summary>The one switch with this name in the window. Also gives the view that its number belongs to.</summary>
     internal static (string Id,bool On,object? View)? SwitchNamed(IntPtr h,string name,string goal){
         try{
@@ -191,20 +207,21 @@ public static partial class Desktop
             return (false,"I opened the save window, but I can’t read it. Please finish it there.");
         string full=Path.Combine(folder,name);
         if(process=="mspaint"){
-            // Paint begins in "This PC" on a new account and then refuses every name, also one with a folder. So it goes to the folder first.
-            ready();((ValuePattern)words).SetValue(folder);
-            if(token.WaitHandle.WaitOne(120))token.ThrowIfCancellationRequested();
-            ready();
-            if(GetForegroundWindow()!=dialog)throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);
-            if(((ValuePattern)words).Current.Value!=folder || !Directory.Exists(folder))return (false,"The save window changed the folder I typed. Please finish it there.");
-            ((InvokePattern)press).Invoke();
-            bool there=false;
-            for(int i=0;i<30 && !there;i++){
+            // Paint begins in "This PC" on a new account and then refuses every name, also one with a folder. So the window goes to the folder first,
+            // through its own address bar (Alt+D), as a person would.
+            void Front(){ready();if(GetForegroundWindow()!=dialog)throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);}
+            Front();Send(Key(18),Key(68),Key(68,2),Key(18,2));
+            AutomationElement? bar=null;
+            for(int i=0;i<20 && bar==null;i++){
                 if(token.WaitHandle.WaitOne(100))token.ThrowIfCancellationRequested();
-                try{there=((ValuePattern)words).Current.Value!=folder;}catch(Exception e)when(TextGone(e)){break;}
+                try{if(AutomationElement.FocusedElement is {} f && InWindow(dialog,f) && f.Current.ControlType==ControlType.Edit && !Automation.Compare(f,box))bar=f;}catch(Exception e)when(TextGone(e)){}
             }
-            if(!there || GetForegroundWindow()!=dialog)return (false,$"The save window didn’t go to {shown}. Please finish it there.");
-            if(token.WaitHandle.WaitOne(300))token.ThrowIfCancellationRequested();
+            if(bar==null || !bar.TryGetCurrentPattern(ValuePattern.Pattern,out var where))return (false,$"I couldn’t get the save window to {shown}. Please finish it there.");
+            Front();((ValuePattern)where).SetValue(folder);
+            if(((ValuePattern)where).Current.Value!=folder)return (false,"The save window changed the folder I typed. Please finish it there.");
+            Front();Press(13);
+            if(token.WaitHandle.WaitOne(900))token.ThrowIfCancellationRequested();
+            Front();
         }
         ready();((ValuePattern)words).SetValue(full);
         if(token.WaitHandle.WaitOne(120))token.ThrowIfCancellationRequested();

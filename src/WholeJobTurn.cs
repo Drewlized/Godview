@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -37,7 +38,7 @@ public partial class Popup
             var facts=await Task.Run(()=>Desktop.Facts(h,act,value),token);
             var found=SecondCheck.Examine(goal,facts,pressed,recent,askedOverSound);
             // What the person said not to do stays undone, whatever was allowed.
-            if(found.Look==SecondCheck.Look.Stop)return found.Text;
+            if(found.Look==SecondCheck.Look.Stop)return (job.Pressed==""?"":$"I pressed {job.Pressed}. ")+found.Text;
             // That a step was not named is what the one question is about. Every other doubt is asked by itself.
             if(found.Look==SecondCheck.Look.Ask && found.Why is not ("untraced" or "inferred") &&
                 // "The details from my note in Notepad": Notepad is where the words come from, not where they go.
@@ -96,8 +97,8 @@ public partial class Popup
         // "With the details from my note in Notepad": the window that was named is read, and stays where it is.
         // Not with an online model: a note would leave the PC without a question.
         if(brain.Online==null)foreach(var (window,title,text) in await Task.Run(()=>Desktop.NamedNotes(q,target),token)){
-            string lines=string.Join("\n",text.Split('\n').Select(l=>l.Trim()).Where(l=>l!="").Select(l=>"Text: "+l));
-            job.Read(window,title,lines,DraftEvidence.Filter,q);job.Notes.Add(lines);
+            string noted=string.Join("\n",text.Split('\n').Select(l=>l.Trim()).Where(l=>l!="").Select(l=>"Text: "+l));
+            job.Read(window,title,noted,DraftEvidence.Filter,q);job.Notes.Add(noted);
         }
         if(WholeJob.SettingsPath(q) is {} path && WindowsSettings.Find(path) is {} page){
             await TaskCheckpoint(token);RequireReadyToDispatch();State(2,"Acting");Thread(q,"Opening "+page.Title+" in Settings…");
@@ -109,7 +110,7 @@ public partial class Popup
             string did=$"Open the “{page.Title}” page in Settings";job.Did("open",did);previous=front;
             if(WholeJob.Turns(q) is {} turn){
                 (string Id,bool On,object? View)? there=null;
-                for(int i=0;i<8 && there==null;i++){there=await Task.Run(()=>Desktop.SwitchNamed(front,turn.Name,q),token);if(there==null)await Task.Delay(300,token);}
+                for(int i=0;i<12 && there==null;i++){if(i==5){RequireReadyToDispatch();windows.OpenPage(page.Uri);}there=await Task.Run(()=>Desktop.SwitchNamed(front,turn.Name,q),token);if(there==null)await Task.Delay(300,token);}
                 string what=char.ToUpper(turn.Name[0])+turn.Name[1..],way=turn.On?"on":"off";
                 if(there is {} found){
                     if(found.On==turn.On)return $"{what} is already {way}.";
@@ -128,7 +129,12 @@ public partial class Popup
         if(WholeJob.OpensAfterReading(q) is {} next && target!=0 && (PartApp(next)??WholeJob.OwnApp(next)) is {} app){
             Thread(q,"Reading "+Desktop.DisplayLabel(target)+"…");
             string tree=await Task.Run(()=>Desktop.Inspect(target,token),token);
-            job.Read(target,Desktop.Name(target),tree,DraftEvidence.Filter,q);
+            // A browser that just started shows its own buttons before it shows the page.
+            for(int i=0;i<10 && Desktop.Browser(target) && Regex.Matches(tree,@"(?m)^(?:Text\b|\d+ (?:DataItem|Hyperlink|ListItem) )").Count<3;i++){
+                await Task.Delay(400,token);tree=await Task.Run(()=>Desktop.Inspect(target,token),token);
+            }
+            string lines=brain.Online==null?await Desktop.ReadPage(target,token):"";
+            job.Read(target,Desktop.Name(target),lines==""?tree:lines,DraftEvidence.Filter,q);
             return await Operate(q,target,token,traceId,going:job,first:new("open",app,0,0));
         }
         // The search itself needs no model and no hunt for the right box.

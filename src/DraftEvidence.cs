@@ -26,6 +26,8 @@ internal sealed class DraftEvidence {
         Regex.IsMatch(goal,@"(?i)\b(?:type|enter|write|insert|put|escribe)\s+[""“']?"+Regex.Escape(value)+@"(?:[""”']|\s+(?:in|into|for)\b|[.!?]?$)") &&
         Regex.IsMatch(goal,@"(?<![\p{L}\d])"+Regex.Escape(value)+@"(?![\p{L}\d])",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     internal static bool AllowedDraftStep(string act,string value,string desc){
+        // Clicking into a text box commits nothing. Only the box itself counts there, not a word in the title of the window, such as "Order form".
+        if(act=="click" && LongerJobs.On && Regex.Match(desc,@"^Click Edit (“[^”]*”) in ") is {Success:true} box)return !Commit(act,value,box.Groups[1].Value);
         if(Commit(act,value,desc))return false;
         if(act=="click")return Regex.IsMatch(desc,@"^Click (?:Edit|TabItem) “");
         return act is "type" or "scroll" or "switch" || act=="key" && value.ToLowerInvariant() is ("tab" or "shift+tab" or "pageup" or "pagedown");

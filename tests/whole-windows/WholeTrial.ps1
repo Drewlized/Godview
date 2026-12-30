@@ -55,6 +55,9 @@ try{
     if($i -eq 180){Get-Content engine.log -Tail 20;throw 'The engine did not start'}
     $env:GODVIEW_ENGINE='http://127.0.0.1:18081/';$env:GODVIEW_ENGINE_ID=$server.Id;$env:GODVIEW_JOBS=$Jobs
     foreach($s in 'ORBIT_LONGER_JOBS','ORBIT_EDIT_TEXT','ORBIT_BEFORE_AFTER'){Set-Item "env:$s" '1'}
+    # The welcome pages of a browser that was never used are not a part of these jobs.
+    foreach($k in 'HKLM:\SOFTWARE\Policies\Microsoft\Edge','HKLM:\SOFTWARE\Policies\Google\Chrome'){New-Item $k -Force | Out-Null}
+    New-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' HideFirstRunExperience -Value 1 -PropertyType DWord -Force | Out-Null
     (New-Object -ComObject Shell.Application).MinimizeAll();Start-Sleep 1
     $p=Start-Process "$work/app/DrewOrbit.exe" '--verify-typed-paint' -WorkingDirectory "$work/out" -PassThru
     if(!$p.WaitForExit(4800000)){$p.Kill($true);Write-Warning 'The trial timed out'}

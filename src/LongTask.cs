@@ -169,6 +169,13 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
         if(windows.Count>4)windows.RemoveAt(0);
     }
     string numbers="";
+    /// <summary>Lines of the other windows that hold a number, for a model that made one up.</summary>
+    internal string Numbered(IntPtr window)=>string.Join(" / ",windows.Where(w=>w.Window!=window).SelectMany(w=>{
+        // In a table the name stands a few cells before its number.
+        var all=w.Text.Split('\n').Select(l=>Regex.Replace(l,@"^\w+(?: \[[^\]]*\])?:? ","")).ToArray();
+        return all.Select((l,i)=>Regex.IsMatch(Digits(l),@"\d{3}")?string.Join(", ",all[Math.Max(0,i-2)..(i+1)]):"");
+    }).Where(l=>l!="").Distinct().Take(8));
+    internal bool Corrected{get;set;}
     // "555 0142" and "555-0142" are the same number.
     static string Digits(string text)=>Regex.Replace(text,@"(?<=\d)[ .,\-\u00a0\u202f](?=\d)","");
     /// <summary>A number of three digits or more that no window of this job showed and nobody said. A small model makes them up.</summary>

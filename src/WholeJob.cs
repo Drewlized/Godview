@@ -117,9 +117,10 @@ internal static class WholeJob
         Regex.Match(parts[2],@"^(?:turn|switch) (?<way>on|off) (?:the |my )?(?<name>.+)$|^(?:turn|switch) (?:the |my )?(?<name>.+) (?<way>on|off)$",Loose) is {Success:true} m && !Regex.IsMatch(m.Groups["name"].Value,"^(?:it|this|that|them)$",Loose)?
         (m.Groups["name"].Value,m.Groups["way"].Value.Equals("on",StringComparison.OrdinalIgnoreCase)):null;
     /// <summary>The frame of a window and of a browser is not part of a job. A small model likes to press the first button it sees.</summary>
-    internal static string WithoutFrame(string tree,string goal,bool browser)=>Regex.Replace(tree,@"(?m)^\d+ (?:Button|MenuItem|SplitButton|TabItem) (?<name>Minimize|Maximize|Restore"+
+    internal static string WithoutFrame(string tree,string goal,bool browser)=>Regex.Replace(tree,@"(?m)^\d+ (?:Button|MenuItem|SplitButton|TabItem) (?<name>Minimize|Maximize|Restore|(?<=MenuItem )System(?= \[row 1/)"+
         (browser?@"|New Tab|File|View site information|Extensions|Bookmark this tab|You|Chrome|Google Chrome|Search tabs|Tab search|Side panel|Customize and control Google Chrome|Settings and more|Not secure":"")+@")\b(?=\s*(?:\[|\r?$)).*\r?\n?",
-        m=>Regex.IsMatch(goal,@"\b"+Regex.Escape(m.Groups["name"].Value)+@"\b",Loose)?m.Value:"");
+        // "Go to System" means the page in Settings, never the menu of the window itself.
+        m=>m.Groups["name"].Value!="System" && Regex.IsMatch(goal,@"\b"+Regex.Escape(m.Groups["name"].Value)+@"\b",Loose)?m.Value:"");
 
     /// <summary>"Find Maria's number on this page, then open Notepad …": the first part is only reading what is in front. Gives the part that opens something.</summary>
     internal static string? OpensAfterReading(string text)=>Parts(text) is {Length:>2} parts &&
