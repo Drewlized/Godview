@@ -93,9 +93,21 @@ public static partial class Desktop
     // Read each bounded card at native resolution, never treating OCR as a click location.
     internal static Task<int[]> PrintedDuration(CardView view,CancellationToken ct) =>
         PrintedDuration(view.Frame.Image,view.Frame.Area,view.Boxes,view.Labels,view.Length,ct);
+    internal static bool FitsCardFrame(System.Windows.Rect box,Rectangle area,int minHeight) =>
+        area.Width>0 && area.Height>0 && !box.IsEmpty &&
+        double.IsFinite(box.Left) && double.IsFinite(box.Top) &&
+        double.IsFinite(box.Right) && double.IsFinite(box.Bottom) &&
+        box.Width>=50 && box.Height>=minHeight && box.Left>=area.Left && box.Top>=area.Top &&
+        box.Right<=area.Right && box.Bottom<=area.Bottom;
     internal static async Task<int[]> PrintedDuration(string encoded,Rectangle area,System.Windows.Rect[] boxes,int[] labels,int length,CancellationToken ct){
         ct.ThrowIfCancellationRequested();
         if(length<=0 || boxes.Length is 0 or >12 || labels.Length!=boxes.Length)return [];
+        // One unusable competitor invalidates the entire duration decision.
+        for(int i=0;i<boxes.Length;i++){
+            var box=boxes[i];
+            if(!FitsCardFrame(box,area,28) || box.Width>1600 || box.Height>900 ||
+                (labels[i]!=CardDurationEvidence.Missing && labels[i]<=0))return [];
+        }
         using var data=new MemoryStream(Convert.FromBase64String(encoded));
         using var image=new Bitmap(data);
         if(image.Size!=area.Size)return [];
@@ -103,8 +115,6 @@ public static partial class Desktop
         for(int i=0;i<boxes.Length;i++){
             ct.ThrowIfCancellationRequested();
             var b=boxes[i];
-            if(!double.IsFinite(b.Left+b.Top+b.Right+b.Bottom) || b.Width<50 || b.Height<28 || b.Width>1600 || b.Height>900 ||
-                b.Left<area.Left || b.Top<area.Top || b.Right>area.Right || b.Bottom>area.Bottom)return [];
             var rect=Rectangle.FromLTRB((int)Math.Floor(b.Left)-area.Left,(int)Math.Floor(b.Top)-area.Top,(int)Math.Ceiling(b.Right)-area.Left,(int)Math.Ceiling(b.Bottom)-area.Top);
             int zoom=Math.Max(rect.Width,rect.Height)<=700?3:2;
             using var enlarged=new Bitmap(rect.Width*zoom,rect.Height*zoom);
@@ -138,11 +148,10 @@ public static partial class Desktop
         }catch(JsonException){return -1;}
     }
     static Color[] Samples(CardView view,int i){
+        var bounds=view.Frame.Area;var box=view.Boxes[i];
+        if(!FitsCardFrame(box,bounds,32))return [];
         using var data=new MemoryStream(Convert.FromBase64String(view.Frame.Image));
         using var image=new Bitmap(data);
-        var bounds=view.Frame.Area;var box=view.Boxes[i];
-        if(box.Width<50 || box.Height<32 || box.Left<bounds.Left || box.Top<bounds.Top ||
-           box.Right>bounds.Right || box.Bottom>bounds.Bottom)return [];
         var colors=new Color[256];
         for(int j=0;j<colors.Length;j++){
             int x=(int)((box.Left-bounds.Left+(j%16+.5)*box.Width/16)*image.Width/bounds.Width);
