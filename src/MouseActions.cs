@@ -16,7 +16,8 @@ public static partial class Desktop
 {
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
 
-    sealed class WindowsMouse:IMouseWire
+    // Every step asks what is in front. The same moment is used to see whether the person may have said stop.
+    sealed class WindowsMouse(Action? ready):IMouseWire
     {
         // Windows reports and takes the physical buttons, so a left-handed mouse needs the other one.
         readonly bool swapped=GetSystemMetrics(23)!=0;
@@ -30,7 +31,7 @@ public static partial class Desktop
                 if(key!=own && GetAsyncKeyState(key)<0)return true;
             return false;
         }
-        public nint Front()=>GetForegroundWindow();
+        public nint Front(){ready?.Invoke();return GetForegroundWindow();}
         public bool Send(Point? to,bool? press,bool right){
             var inputs=new List<Input>(2);
             if(to is {} p){
@@ -172,7 +173,7 @@ public static partial class Desktop
     }
 
     /// <summary>Does one mouse step. Everything is checked again with the mouse in place, and for a drag again before letting go.</summary>
-    internal static void MouseAct(IntPtr h,string act,string value,string to,CancellationToken token,Action<bool>? checkInput,object? expectedView){
+    internal static void MouseAct(IntPtr h,string act,string value,string to,CancellationToken token,Action<bool>? checkInput,object? expectedView,Action? ready=null){
         token.ThrowIfCancellationRequested();
         var view=RequireView(h);
         InspectionGuard.RequireSame(expectedView,view);
@@ -190,7 +191,7 @@ public static partial class Desktop
         if(target!=null)Require(target,end);
         AnnounceIndependent(from,token);
         RequireFocus(h);
-        var wire=new WindowsMouse();
+        var wire=new WindowsMouse(ready);
         void Check(){RequireFocus(h);Require(item,from);if(target!=null)Require(target,end);}
         if(target==null)MouseGesture.Click(wire,from,act=="double"?2:1,act=="right",Check,token);
         else MouseGesture.Drag(wire,from,end,Check,()=>Task.Run(()=>{

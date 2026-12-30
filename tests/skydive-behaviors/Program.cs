@@ -141,6 +141,10 @@ foreach(string q in new[]{"Could you double-click report for me?","please right 
 }
 foreach(string q in new[]{"drag this window to monitor 2","drag the volume slider to 50","please don't right click save"})
     Check("A1",Call("MouseWords","Read",(string)Call("Actions","CommandText",q)!)==null,$"“{q}” must not reach the mouse");
+// A3. The old blue shapes keep their own way. Everything else is drawn with the mouse.
+foreach(string q in new[]{"Could you open Paint and draw a red star for me?","draw a house and a tree in Paint please","draw a dragon in paint"})
+    Check("A3",Call("PaintSketch","Read",(string)Call("Actions","CommandText",q)!,false)!=null && Call("Desktop","PaintGoal",q)==null && Call("Apps","AppRequest",q)==null && Call("Desktop","WindowGoal",q)==null,$"“{q}” isn't drawn in Paint");
+Check("A3",Call("Desktop","PaintGoal","Open Paint and draw a blue circle") is "circle","the blue circle lost its own way");
 
 // The map itself. A behavior may not be claimed without a check that exists.
 string root=AppContext.BaseDirectory;
