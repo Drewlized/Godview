@@ -504,6 +504,17 @@
         ],
         "result": "227 offline checks, 60/60 duration decisions and eight Chrome cases passed. One correct navigation and seven abstentions.",
         "limitations": "Synthetic model responses and disposable Chrome. No live model or physical display acceptance."
+      },
+      {
+        "scope": "fixture",
+        "revision": "eec8862212865f1b215596c5221082e6989d3cd5",
+        "checks": [
+          "pwsh -NoProfile -File tests/CardDrift.ps1 -DisposableSession -AllowSingleDisplay",
+          "https://github.com/Drewlized/Godview/actions/runs/52764791243"
+        ],
+        "result": "Two-line linked titles are accepted in hosted Chrome. All layout, standard and scaled cases pass.",
+        "limitations": "Generated local pages in Chrome on one display. No real video site.",
+        "evidence": "docs/verification/visual-card-identity.md"
       }
     ],
     "checks": [
