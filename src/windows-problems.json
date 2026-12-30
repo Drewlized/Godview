@@ -163,6 +163,7 @@
    "{fix} (?:wifi|internet|connection|network)(?: connection)?$",
    "\\b(?:wifi|internet|network|connection) (?:connection )?(?:\\w+ ){0,2}?{bad}",
    "\\b(?:no|lost my|lost) (?:internet|wifi)\\b",
+   "\\b(?:wifi|internet|connection) (?:\\w+ )?(?:drops|cuts out|goes out|goes down)\\b",
    "\\bconnected but (?:nothing|no internet)",
    "\\bcant (?:connect to|get on|get onto) (?:the |my )?(?:internet|wifi)\\b"
   ],
