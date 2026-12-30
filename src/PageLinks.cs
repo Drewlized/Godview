@@ -399,6 +399,7 @@ public static partial class Desktop
             ct.ThrowIfCancellationRequested();
             const int side=17;
             using var image=new System.Drawing.Bitmap(side,side);
+            HiddenCover.Settle();
             using(var graphics=System.Drawing.Graphics.FromImage(image))
                 graphics.CopyFromScreen(p.X-side/2,p.Y-side/2,0,0,image.Size);
             var pixels=new int[side*side];
