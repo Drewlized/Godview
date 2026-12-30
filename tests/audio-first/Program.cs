@@ -14,6 +14,8 @@ if(args is ["load",var count,var level]){
     while(Console.ReadLine() is {})Console.WriteLine(Interlocked.Read(ref done)+" "+watch.ElapsedTicks);
     return 0;
 }
+// GitHub starts its steps below normal priority. Godview runs at normal.
+using(var me=Process.GetCurrentProcess()){Console.WriteLine("started at "+me.PriorityClass);me.PriorityClass=ProcessPriorityClass.Normal;}
 // Sound that waits longer than the 32 buffers of 32 ms hold is lost.
 static double Ms(long ticks)=>ticks*1000d/Stopwatch.Frequency;
 static void Work(double ms){long end=Stopwatch.GetTimestamp()+(long)(ms*Stopwatch.Frequency/1000);double x=1;while(Stopwatch.GetTimestamp()<end)x=Math.Sqrt(x+1);}
