@@ -107,6 +107,18 @@ class Voice
             Check(await v.CaptionOutput(new float[16000],default)==null && v.contexts.Count==0,
                 "caption skips busy microphone without starting a decoder");
         }finally{v.whisperGate.Release();}
+        var competing=new Voice{Language="en",WhisperModel="default"};
+        Task? waitingMic=null;
+        competing.afterRead=()=>waitingMic=competing.EnterMicrophone(default);
+        Check(await competing.CaptionOutput(new float[16000],default)==null && waitingMic!=null,
+            "microphone preempts a caption even if the native decoder returns text after cancellation");
+        await waitingMic!.WaitAsync(TimeSpan.FromSeconds(2));
+        try{
+            Check(await competing.CaptionOutput(new float[16000],default)==null,
+                "queued microphone owns the decoder before another caption");
+        }finally{competing.whisperGate.Release();}
+        competing.afterRead=null;
+        Check(await competing.CaptionOutput(new float[16000],default)!=null,"captions resume after microphone releases decoder");
         var first=v.ChosenWhisper("tiny.en","en");
         Check(ReferenceEquals(first,v.ChosenWhisper("tiny.en","en")),"same model reused");
         var second=v.ChosenWhisper("small.en","en");

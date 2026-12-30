@@ -503,10 +503,24 @@ public sealed class Voice : IDisposable
             var factory=ChosenWhisper(model,language);
             ct.ThrowIfCancellationRequested();
             int context=model=="large-v3-turbo"?1500:Math.Clamp(samples.Length/320+120,320,1500);
-            return await ReadWhisper(factory,samples,language,context,ct).ConfigureAwait(false);
+            var words=await ReadWhisper(factory,samples,language,context,ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            return words;
         }catch(OperationCanceledException)when(!token.IsCancellationRequested){return null;}
         finally{
             lock(captionLock){captionWork=null;whisperGate.Release();}
+        }
+    }
+
+    Task EnterMicrophone(CancellationToken ct)
+    {
+        lock(captionLock){
+            ct.ThrowIfCancellationRequested();
+            // Queue before releasing the admission lock. Another caption cannot
+            // slip between preemption and the microphone's semaphore wait.
+            var admission=whisperGate.WaitAsync(ct);
+            if(!admission.IsCanceled)captionWork?.CancelAsync();
+            return admission;
         }
     }
 
@@ -517,8 +531,7 @@ public sealed class Voice : IDisposable
         if(modelId=="default")modelId=lang=="en"?"tiny.en":"large-v3-turbo";
         using var lifetime=CancellationTokenSource.CreateLinkedTokenSource(ct,shutdown.Token);
         ct=lifetime.Token;
-        lock(captionLock)captionWork?.CancelAsync();
-        await whisperGate.WaitAsync(ct).ConfigureAwait(false);
+        await EnterMicrophone(ct).ConfigureAwait(false);
         try{
             ct.ThrowIfCancellationRequested();
             var timer=Stopwatch.StartNew();
