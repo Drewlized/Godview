@@ -36,6 +36,27 @@ foreach (var start in new[] { "Come on,", "Dude,", "I said", "Oh my god,", "Come
 Is("God, stop.", "stop");
 Is("Dude, what is on my screen?", "what is on my screen");
 Is("Come on, search for what is love.", "search for what is love");
+// Complaints about what GODVIEW did stay talk. A repeated request is still a request.
+foreach (var talk in new[] { "I told you to close it and you closed everything.", "I said close this tab and you closed Chrome.", "I asked you to open Notepad and nothing happened.", "I told you to scroll down, it didn't work.",
+    "I told you to delete it three times.", "I told you to close it yesterday.", "Oh my god, close it did nothing.", "Dude, open Notepad isn't working.", "I said open Chrome but you opened Edge.", "Jesus, you closed everything.",
+    "I told you to close the tab, not the window, and you still closed it.", "Godview, I told you to close it and you closed everything.", "Come on, you never listen.", "I said close it and it closed the wrong one." })
+    Is(talk, talk.TrimEnd('.'));
+Is("I said open Chrome and close it.", "open Chrome and close it");
+Is("I told you to open Notepad already.", "open Notepad already");
+Is("Dude, tell me what you see.", "tell me what you see");
+Is("I said can you open Notepad?", "can you open Notepad");
+Is("Come on, can you close this for me?", "can you close this for me");
+Is("Oh my god, stop, you closed everything!", "stop");
+Is("I told you to stop.", "stop");
+Is("I said don't close it.", "don't close it");
+Is("Come on, don't you close it.", "Come on, don't you close it");
+// What closes Settings.
+foreach (var (said, asks) in new[] { ("new tab", true), ("mute", true), ("refresh the page", true), ("what time is it", true), ("minimize Chrome", true), ("turn on bluetooth", true), ("skip this song", true), ("next video", true), ("set a timer for ten minutes", true),
+    ("remind me to call mom", true), ("don't close it", false), ("no", false), ("you closed everything", false), ("and that was the weather for today", false), ("the president said on Monday", false), ("welcome back to the show", false) })
+{
+    count++;
+    if (AssistantAddress.Asks(said) != asks) { bad++; Console.WriteLine($"FAIL «{said}» asks should be {asks}"); }
+}
 // Talk stays talk, and nothing risky follows from a word that only sounds like the name.
 foreach (var talk in new[] { "God, you close everything.", "God you close this tab.", "God you delete the file.", "God, you never listen.", "God you open too many tabs.", "God, you open everything.", "God you take forever.",
     "God you make me mad.", "God, you open it every time.", "God you don't open it.", "Good view of the lake.", "Good views make me happy.", "Good view, close to the beach.", "Oh my god that is loud.", "Oh my God.", "Come on.", "God, this is slow.",
