@@ -124,6 +124,15 @@ foreach (var (said, want) in new (string, int?)[] { ("the top one", 0), ("the bo
     Check(got == want, $"\"{said}\" names {got?.ToString() ?? "nothing"}, should be {want?.ToString() ?? "nothing"}");
 }
 
+// "Link" and "button" have to fit what the question is about, and "delete one" is not the row "Delete old mail".
+Thing[] edits = [new("Edit", "Button", new(900, 200, 70, 32), "", "Inbox", "Delete old mail", false, false), new("Edit", "Button", new(900, 400, 70, 32), "", "Drafts", "Invoice", false, false)];
+var editAsk = Choose("click edit", edits, null, null);
+foreach (var (said, want) in new (string, int?)[] { ("open the first link", null), ("the first link", null), ("open the first button", null), ("the first button", 0), ("delete one", null), ("the delete old mail one", 0), ("invoice one", 1), ("the invoice one", 1), ("the one in drafts", 1), ("open one", null) })
+{
+    var got = (int?)named.Invoke(null, [said, editAsk.Order, lastList]);
+    Check(got == want, $"with two Edit buttons \"{said}\" names {got?.ToString() ?? "nothing"}, should be {want?.ToString() ?? "nothing"}");
+}
+
 // When the question names a side, "right" is that side.
 Thing[] sides = [new("Save", "Button", new(100, 500, 70, 32), "", "", "", false, false), new("Save", "Button", new(900, 500, 70, 32), "", "", "", false, false)];
 var sideAsk = Choose("click save", sides, null, null);
