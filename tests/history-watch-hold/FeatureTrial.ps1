@@ -68,8 +68,8 @@ try{
     Set-Stub 'PageLinks.cs' 'internal static PageRequest? MatchPageTitle(nint h,string title,CancellationToken ct)' 'return null;'
     # Planning and effects.
     Set-Stub 'Operator.cs' 'public static async Task<Proposal> Next(' 'return await Feature.Next(token);'
-    # The second look at a step has its own test. Here it would stop the made-up steps before history sees them.
-    Set-Stub 'SecondCheckTurn.cs' 'async Task<(string? Text,bool Asked)> SecondLook(' 'await Task.CompletedTask;return (null,false);'
+    # The second look at a step reads the real window. It has its own tests.
+    Set-Stub 'SecondCheckTurn.cs' 'SecondLook(string goal,IntPtr window,' 'await Task.CompletedTask;return (null,false);'
     # Requests in several parts have their own test. -Parts keeps them, and adds the checks where both meet.
     if(!$Parts){Set-Stub 'SeveralTurn.cs' 'async Task<string?> SplitRequest(' 'await Task.CompletedTask;return null;'}
     Set-Stub 'Desktop.cs' 'public static bool Automatic(' 'return true;'

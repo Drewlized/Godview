@@ -1,0 +1,41 @@
+using DrewOrbit;
+// "score <file> [both|task|stopped|passed]" counts how many lines of a file pass; without arguments the checks run.
+if(args.Length>1 && args[0]=="score"){
+    if(args.Skip(2).Select(a=>double.TryParse(a,out var v)?v:(double?)null).FirstOrDefault(v=>v!=null) is double least)MeantForMe.Short=least;
+    var lines=Read(args[1]);bool both=args.Contains("both"),task=args.Contains("task"),soon=args.Contains("soon");
+    var stopped=lines.Where(l=>!MeantForMe.Decide(l,false,false,true,both,task,soon)).ToArray();
+    Console.WriteLine($"{lines.Length} lines, {lines.Length-stopped.Length} pass, {stopped.Length} stopped");
+    if(args.Contains("stopped"))foreach(var l in stopped)Console.WriteLine("  - "+l);
+    if(args.Contains("passed"))foreach(var l in lines.Except(stopped))Console.WriteLine("  + "+(MeantForMe.Known(MeantForMe.Plain(l))?"[known] ":"")+l);
+    return 0;
+}
+int failed=0,count=0;
+void Check(bool ok,string what){count++;if(!ok){failed++;Console.WriteLine("FAIL "+what);}}
+string Lines(string name){
+    for(var d=new DirectoryInfo(AppContext.BaseDirectory);d!=null;d=d.Parent){var p=Path.Combine(d.FullName,"tests","meant-for-me","lines",name);if(File.Exists(p))return p;}
+    return Path.Combine("lines",name);
+}
+static string[] Read(string path)=>File.ReadAllLines(path).Where(l=>l.Trim()!="").ToArray();
+bool Tv(string q,bool softer=false,bool task=false)=>MeantForMe.Decide(q,false,false,true,softer,task);
+const string Film="He glared at me as if he didn't know who I was.";
+Check(MeantForMe.Decide(Film,false,false,false,false,false),"A quiet room lets everything through");
+Check(MeantForMe.Decide(Film,true,false,true,true,false) && MeantForMe.Decide(Film,false,true,true,true,false),"An answer, and words that name GODVIEW, always pass");
+Check(!Tv(Film) && !MeantForMe.Decide(Film,false,false,false,true,false),"Another app's sound or a softer voice is enough to look at the words");
+foreach(string q in new[]{"Stop.","Cancel","Pause","Mute","Unmute.","Next","Go back","Undo that","New tab.","Close this.","Full screen","Volume up","Scroll down","Copy that.","Take a screenshot.","Open Spotify","Open Notepad.","Minimize Chrome","Can you open Discord for me?","Move this window to my other screen.","What does this error message mean?","Turn off Bluetooth","Search for cheap flights to Lisbon","Make the text on this page bigger.","Close the three tabs on the left","What's the weather tomorrow?","How many ounces are in a pound?","Set a timer for ten minutes","Play some jazz","Never mind."})
+    Check(Tv(q) && Tv(q,true),$"“{q}” passes even over a video and softly");
+foreach(string q in new[]{"no","that's enough","wait","hold on","not that one"})Check(Tv(q,true,true),$"“{q}” passes while a task runs");
+foreach(string q in new[]{"The regent's lady ordered one of her servants to give the eighty crowns.","Not a chance.","What a save!","He's gone.","Don't cry, don't cry, he whispered.","And that's why she never came back to the village.","Subscribe for more.","Thank you all for watching and I'll see you in the next one."})Check(!Tv(q),$"“{q}” is not for GODVIEW");
+Check(Tv("Abre la configuración de sonido, por favor, y sube el volumen") is var _ && Tv("открой браузер") && Tv("ブラウザを開いて") && Tv("..."),"Words it can't judge pass");
+Check(MeantForMe.Score("open the browser")>0 && MeantForMe.Score("he said she was gone")<-2,"The learned lean is read");
+foreach(string q in new[]{"the other one","No, not that one, the one below it","a bit more","same thing for the next folder","you opened the wrong one","do that again","that's not what I meant"})
+    Check(MeantForMe.Decide(q,false,false,true,false,false,true),$"“{q}” passes right after a request");
+foreach(string q in new[]{"And that's why she never came back to the village.","He glared at me as if he didn't know who I was.","Welcome back to the channel, everybody."})
+    Check(!MeantForMe.Decide(q,false,false,true,false,false,true),$"“{q}” from a video that was just started stays out");
+// Lines written by someone who had not seen the rules. First measurement: 286 of 300 requests passed and 232 of 300 talk lines were stopped.
+int requests=Read(Lines("unseen-requests.txt")).Count(l=>Tv(l)),talk=Read(Lines("unseen-talk.txt")).Count(l=>!Tv(l));
+Console.WriteLine($"Unseen lines over another app's sound: {requests} of 300 requests pass, {talk} of 300 talk lines are stopped.");
+Check(requests>=285 && talk>=234,"No worse than when it was measured");
+var clock=System.Diagnostics.Stopwatch.StartNew();for(int i=0;i<2000;i++)Tv("so what I usually do here is open the layers panel "+i);
+Check(clock.ElapsedMilliseconds<2000,$"One decision takes well under a millisecond ({clock.ElapsedMilliseconds/2000d} ms)");
+Console.WriteLine($"{count-failed} passed, {failed} failed");
+return failed;

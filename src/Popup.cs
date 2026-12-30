@@ -132,7 +132,7 @@ public partial class Popup : Window
         if(!check && !fieldMode)SourceInitialized+=(_,_)=>PollDock(initial:true);
         IsVisibleChanged+=(_,_)=>{if(IsVisible && loaded && !check){clock.Start();if(trayStartup){trayStartup=false;ShowActivated=true;}}SyncEdges();};
         Loaded+=Start;
-        Closed+=(_,_)=>{listeningGlow.Dispose(); StopSession(); network?.Cancel(); preview?.Cancel(); if(!fieldMode)Save(); tray?.Dispose(); clock.Stop(); voice.Dispose(); brain.Dispose();};
+        Closed+=(_,_)=>{listeningGlow.Dispose(); StopSession(); network?.Cancel(); preview?.Cancel(); if(!fieldMode)Save(); tray?.Dispose(); clock.Stop(); voice.Dispose(); brain.Dispose(); steps?.Close();};
         Deactivated+=(_,_)=>Dispatcher.BeginInvoke(()=> {if(IsVisible && !modal) previous=Desktop.Target(previous);FoldMenu();});
         voice.Transcribing+=()=>{EndSpokenTurn();Dispatcher.BeginInvoke(()=> {if(mode==1 && session!=null){Home("Transcribing…","Microphone off"); State(2,"Transcribing");}});};
         clock.Tick+=(_,_)=>{
@@ -179,7 +179,7 @@ public partial class Popup : Window
         SetupHoldToTalk();SetupSteering();
         if(!check)WatchOtherSound();
         if(!check && !fieldMode)SetupWaiting();
-        if(!check){SpeakerFilter.Load();voice.AcceptSpeaker=SpeakerFilter.Allow;Streaming.PartialVoice=()=>SpeakerFilter.Enabled;Brain.Vocabulary=q=>Lessons.Mine.Hint(q);}
+        if(!check){SpeakerFilter.Load();voice.AcceptSpeaker=SpeakerFilter.Allow;Streaming.PartialVoice=()=>SpeakerFilter.Enabled;Streaming.Playing=()=>OtherSound.Within(1000);Brain.Vocabulary=q=>Lessons.Mine.Hint(q);}
         Operator.Locate=ScreenText.Locate;
         Restore();
         HistoryPrune();
@@ -548,7 +548,18 @@ public partial class Popup : Window
             var kept=mine || text==null && parts?.Waiting==true?parts:null;guess=PickOpen?pick:null;
             ResetTurns();parts=kept;
         }
-        if(!loaded || modal || Options.IsVisible)return;
+        if(!loaded)return;
+        if(modal){Flow(turn,"ignored: a settings window is open");Caption("Close the open GODVIEW window first.");return;}
+        // Settings never swallow a request. They close, and any running setup carries on.
+        if(Options.IsVisible){
+            // A television must not close them, and a key that is being typed or checked is never lost.
+            if(network!=null || CloudKey.Password.Trim() is {Length:>0} typed && (brain.Online as Remote)?.Secret!=typed){Flow(turn,"ignored: a key is being entered");Caption("Finish with the key in Settings first.");return;}
+            if(fromMic && text!=null && !KnownAction(text) && !AsksForSomething(text,windowsAsked.Click)){Flow(turn,"ignored: settings are open");Caption("Close Settings to ask me that.");return;}
+            CloseOptions();
+            if(Options.IsVisible){Flow(turn,"ignored: settings could not be saved");return;}
+            if(!check && !fieldMode)SetMini(true);
+            Flow(turn,"settings closed for a request");
+        }
         // A click on the microphone must not drop or change a question that is waiting for an answer.
         if(text==null && mode==4 && !Live && !check && !fieldMode){Caption("Answer the question first, or press Cancel.");return;}
         if(text==null && !check && !fieldMode && MissingSpeech())
@@ -665,8 +676,8 @@ public partial class Popup : Window
             var picked=check || conversationOnly || discussingName || request!=0?null:TakePick(q,windowsAsked.Click);
             if(picked==null)pick=null;
             // Half a sentence, "it" or "again" becomes the whole request first. Everything below sees only that.
-            // A part of a longer sentence is already whole.
-            var follow=mine || picked!=null || check || conversationOnly || discussingName || request==1?null:await FollowTurn(q,target,windowsAsked,token,turn);
+            // A part of a longer sentence is already whole, and so is an action that waited for its time.
+            var follow=mine || dueAct!=null || picked!=null || check || conversationOnly || discussingName || request==1?null:await FollowTurn(q,target,windowsAsked,token,turn);
             token.ThrowIfCancellationRequested();
             if(follow?.Reply is string recalled){
                 predictions.Reset();TraceStep("from the conversation");
@@ -694,12 +705,12 @@ public partial class Popup : Window
                 if(mine){bool ignored=true;paceReply=PartAnswered(paceReply,false,ref ignored);}
                 Thread(q,paceReply);if(Live)Caption(paceReply);return;
             }
+            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && AbilitiesTurn(q,target)){
+                predictions.Reset();TraceStep("examples");return;
+            }
             if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && ReplyPlaceTurn(ref q) is string placeReply){
                 predictions.Reset();TraceStep("reply display");
                 Thread(q,placeReply);if(Live)Caption(placeReply);return;
-            }
-            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && AbilitiesTurn(q,target)){
-                predictions.Reset();TraceStep("examples");return;
             }
             onlySuggested=false;
             bool appearanceAllowed=!discussingName && request!=1 && !conversationOnly;
