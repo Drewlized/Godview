@@ -525,6 +525,17 @@
         "result": "WinForms and WPF each blocked cancellation, movement and coverage. Both recorded zero decoy hits, one stable button, one stable checkbox and unchanged system cursor.",
         "limitations": "One disposable hosted session. No real multi-display takeover, drag or release or pixel comparison.",
         "evidence": "docs/verification/endpoint-and-pointer.md"
+      },
+      {
+        "revision": "faebef0d8655bd1d7d4d1af582a314cd75a223a4",
+        "scope": "fixture",
+        "checks": [
+          "Independent Windows pointer 9 on WinForms and WPF with --measure-window-capture",
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "Hosted WinForms and WPF both refused a suffix-only change after 335 identical characters, as well as moved, covered and canceled targets. No decoy activations. Stable button and toggle succeeded once per framework. Windows 253 passed 448 offline checks.",
+        "limitations": "These are independent button invocations on hosted WinForms and WPF windows. A provider can reuse an identical name, role and bounds. This does not measure queued speech, physical takeover or the final native race.",
+        "evidence": "docs/verification/queued-control-identity.md#full-accessibility-name-before-activation"
       }
     ]
   },
