@@ -132,7 +132,7 @@ public partial class Popup : Window
         if(!check && !fieldMode)SourceInitialized+=(_,_)=>PollDock(initial:true);
         IsVisibleChanged+=(_,_)=>{if(IsVisible && loaded && !check){clock.Start();if(trayStartup){trayStartup=false;ShowActivated=true;}}SyncEdges();};
         Loaded+=Start;
-        Closed+=(_,_)=>{listeningGlow.Dispose(); StopSession(); network?.Cancel(); preview?.Cancel(); if(!fieldMode)Save(); tray?.Dispose(); clock.Stop(); voice.Dispose(); brain.Dispose();};
+        Closed+=(_,_)=>{listeningGlow.Dispose(); StopSession(); network?.Cancel(); preview?.Cancel(); if(!fieldMode)Save(); tray?.Dispose(); clock.Stop(); voice.Dispose(); brain.Dispose(); steps?.Close();};
         Deactivated+=(_,_)=>Dispatcher.BeginInvoke(()=> {if(IsVisible && !modal) previous=Desktop.Target(previous);FoldMenu();});
         voice.Transcribing+=()=>{EndSpokenTurn();Dispatcher.BeginInvoke(()=> {if(mode==1 && session!=null){Home("Transcribing…","Microphone off"); State(2,"Transcribing");}});};
         clock.Tick+=(_,_)=>{
@@ -538,7 +538,15 @@ public partial class Popup : Window
             if(single!=text){Flow(turn,"collapsed repeats");text=single;}
         }
         if(!fromMic && turn==0)ResetTurns();
-        if(!loaded || modal || Options.IsVisible)return;
+        if(!loaded)return;
+        if(modal){Flow(turn,"ignored: a settings window is open");Caption("Close the open GODVIEW window first.");return;}
+        // Settings never swallow a request. They close, and any running setup carries on.
+        if(Options.IsVisible){
+            CloseOptions();
+            if(Options.IsVisible){Flow(turn,"ignored: settings could not be saved");return;}
+            if(!check && !fieldMode)SetMini(true);
+            Flow(turn,"settings closed for a request");
+        }
         // A click on the microphone must not drop or change a question that is waiting for an answer.
         if(text==null && mode==4 && !Live && !check && !fieldMode){Caption("Answer the question first, or press Cancel.");return;}
         if(text==null && !check && !fieldMode && MissingSpeech())
