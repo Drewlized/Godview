@@ -17,6 +17,10 @@ string Did(Popup p)=>string.Join("|",p.Did);
 Task<bool> Asks(Popup p,string what)=>Popup.Until(()=>p.Open==what && !p.CardOpen);
 const string night="When I say night time, close Discord, close Spotify and open OBS",stream="When I say streaming time, open OBS, open Discord and open Spotify";
 
+{ // 0. A window by name, also when it is behind another one
+    var p=await Made("When I say big time, open OBS, maximize OBS and close OBS");p.Say("big time");await Asks(p,"close OBS");
+    Is(string.Join("|",p.Named),"maximize OBS","only the named window, and closing keeps its question");p.Say("no");await p.End();
+}
 { // 1. What became of a question
     var p=await Made(night);p.Say("night time");Check(await Asks(p,"close Discord"),"the first question");
     p.Clock+=46000;await p.End();

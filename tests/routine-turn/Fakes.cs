@@ -43,7 +43,9 @@ namespace DrewOrbit{
             var m=System.Text.RegularExpressions.Regex.Match(s,@"(?i)^(?:open (?<app>\w+)|set the volume to (?<n>\d+)|(?:resume|start) the (?:video|playlist|music)|pause)$");
             return Task.FromResult(!m.Success || m.Groups["app"].Success && !Apps.Has(m.Groups["app"].Value)?null:new DelayedAct(null,null));
         }
-        void RunWaiting(string s,DelayedAct a)=>Run(s);
+        // The way for a window by name. Used says for which words.
+        internal readonly List<string> Named=new();Task<string?> NamedWindowTurn(string s,IntPtr t,CancellationToken c){Named.Add(s);return Task.FromResult<string?>("Maximized it.");}
+        void RunWaiting(string s,DelayedAct a){if(a.Do!=null)_=a.Do(s,0,default);Run(s);}
         async void Run(string text,bool fromMic=false,Desktop.Pointing? point=null,int turn=0){
             var asked=TakeWindowsTurn() with{Click=fromMic && clickTurns.Remove(turn)};
             if(!fromMic && turn==0)ResetTurns();

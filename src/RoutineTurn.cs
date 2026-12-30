@@ -326,7 +326,8 @@ public partial class Popup{
         using var limit=new CancellationTokenSource(TimeSpan.FromSeconds(15));
         // Read again, because an app can be gone and a screen unplugged since it was saved.
         if(await ReadRoutine(step,limit.Token)==StepKind.No)return new(StepEnd.Failed,RoutineText.Opens(step)!=null?"I can’t find it on this PC any more":"it isn’t available now");
-        var act=await ReadDelayed(step,limit.Token);
+        // An app that opened behind the others is meant by its name. The normal way only takes a browser in front.
+        var act=await ReadDelayed(step,limit.Token)??(Desktop.NamedWindowGoal(step) is {Kind:not "close"}?new DelayedAct(null,async(said,front,ct)=>await NamedWindowTurn(said,front,ct)??"That window isn’t there."):null);
         if(!await RoutineFree(run))return default;
         if(RoutineMoved)return new(StepEnd.Waiting,Over:RoutineOver.Took);
         routineActing=run;routineTakeover=routineCut=false;routineReply=null;routineSaid=null;

@@ -20,17 +20,13 @@ internal static class NewParts{
 public partial class Popup{
     void SetupNewParts(){
         if(!check)NewParts.Load(Folder);
-        WatchForSwitch.IsChecked=NewParts.Watch;RoutineSwitch.IsChecked=NewParts.Routines;
-        void Kept(){if(!NewParts.Save())Caption("That could not be saved. It counts until Godview closes.");}
-        WatchForSwitch.Click+=(_,_)=>{
-            NewParts.Watch=WatchForSwitch.IsChecked==true;
-            if(!NewParts.Watch)StopWatchFor();
-            Kept();
-        };
-        RoutineSwitch.Click+=(_,_)=>{
-            NewParts.Routines=RoutineSwitch.IsChecked==true;
-            if(!NewParts.Routines)ForgetJobs();
-            Kept();
-        };
+        Switch(WatchForSwitch,NewParts.Watch,on=>{NewParts.Watch=on;if(!on)StopWatchFor();});
+        Switch(RoutineSwitch,NewParts.Routines,on=>{NewParts.Routines=on;if(!on)ForgetJobs();});
+        void Switch(System.Windows.Controls.CheckBox box,bool on,Action<bool> set){
+            box.IsChecked=on;
+            // Not Click: a screen reader or voice control changes the box without one.
+            box.Checked+=(_,_)=>Changed();box.Unchecked+=(_,_)=>Changed();
+            void Changed(){set(box.IsChecked==true);if(!NewParts.Save())Caption("That could not be saved. It counts until Godview closes.");}
+        }
     }
 }
