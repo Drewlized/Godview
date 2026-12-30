@@ -346,6 +346,7 @@ public partial class Popup
             await streamLock.WaitAsync(token);
             try
             {
+                bool worked=false;
                 for(int attempt=0;!token.IsCancellationRequested;attempt++){
                 long listening=Now;bool waiting=attempt>0;
                 try{
@@ -357,6 +358,7 @@ public partial class Popup
                             var stamp=StampDelivery();
                             if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt())DeliverWords(stamp,words,final,samples,token);});
                         },v=>{
+                            worked=true;
                             if(v>=LivePictures.Audible)Interlocked.Exchange(ref soundAt,Now);
                             if(CurrentAttempt() && mode!=3)Orb.Input=SmallOrb.Input=v;
                             // Sound arrives again, so don't keep saying that it is reconnecting.
@@ -368,14 +370,16 @@ public partial class Popup
                     }finally{Interlocked.CompareExchange(ref captureAttempt,attemptId+1,attemptId);}
                 },token);
                 break;
-                }catch(Exception ex)when(!token.IsCancellationRequested && (attempt<MicRetries.Length || Now-listening>30000) && ex is IOException or TimeoutException or NAudio.MmException){
+                }catch(Exception ex)when(!token.IsCancellationRequested && (worked && MicMayReturn(ex) || (attempt<MicRetries.Length || Now-listening>30000) && ex is IOException or TimeoutException or NAudio.MmException)){
                     // A lost device can also fail to close in time. That is no reason to give up.
                     // Count only failures close together. Hours apart they are separate events.
                     if(Now-listening>30000)attempt=0;
                     DropDraft();heard="";earlyDone="";phrase++;
-                    Caption(Reconnecting);
+                    Caption(attempt<MicRetries.Length?Reconnecting:MicLine);
                     Flow(phrase,"microphone lost, try "+(attempt+1)+" "+ex.GetType().Name);
-                    await Task.Delay(MicRetries[Math.Min(attempt,MicRetries.Length-1)],token);
+                    // The microphone may be fine, and what reads it broken.
+                    if(ex is not (IOException or TimeoutException or NAudio.MmException))engine=await FreshRecognizer(engine);
+                    await Task.Delay(MicWait(attempt),token);
                 }
                 }
             }
@@ -406,7 +410,7 @@ public partial class Popup
         if(live==null || mode==4 || standby || numberBoard!=null){windowStats.Reset();return;}
         bool occupied=liveCapture.Busy;
         if(windowStats.Tick(Now,occupied) is {} report)Flow(phrase,report);
-        if(occupied)return;
+        if(occupied){if(liveCapture.Restart(Now)){Flow(phrase,"screen pictures restarted");Caption(ScreenLine);}return;}
         var source=live;
 
         moments.Prune(Now);
@@ -449,15 +453,21 @@ public partial class Popup
         if(session==null)_=PreviewTranscript(draft,phrase,source.Token);
     }
     volatile bool decodeFailed;
-    string NoSpeech=>decodeFailed?"The speech model didn’t work. Check it in Settings → Models.":"No clear speech detected. Please repeat.";
+    TimeSpan ReaderLimit=>TimeSpan.FromSeconds(voice.Language=="en"?45:150);
+    string NoSpeech=>readerPart.Resting?"My speech reader is restarting. Please say that again in a moment.":decodeFailed?"The speech model didn’t work. Check it in Settings → Models.":"No clear speech detected. Please repeat.";
     async Task<string> Refine(float[] samples,CancellationToken token)
     {
         try{
             await decodeLock.WaitAsync(token);
-            try {var text=await Task.Run(()=>voice.Decode(samples,token),token);decodeFailed=false;return text;}
+            try {
+                if(readerPart.Resting){decodeFailed=true;return "";}
+                // A reader that never answers must not hold every later sentence.
+                var text=await Task.Run(()=>voice.Decode(samples,token),token).WaitAsync(ReaderLimit,token);
+                decodeFailed=false;readerPart.Worked();return text;
+            }
             finally{decodeLock.Release();}
         }catch(OperationCanceledException)when(token.IsCancellationRequested){return "";}
-        catch(Exception ex){decodeFailed=true;Flow(phrase,"local decode failed "+ex.GetType().Name);return "";}
+        catch(Exception ex){decodeFailed=true;Flow(phrase,"local decode failed "+ex.GetType().Name);ReaderFailed(ex);return "";}
     }
     internal static async Task<string> ConfirmTranscript(Task<string>? preview,Func<Task<string>> full,CancellationToken token)
     {

@@ -70,6 +70,7 @@ Environment.SetEnvironmentVariable("STAND_DIR",dir);ModelStore.EngineRuntimeDire
 File.CreateSymbolicLink(Path.Combine(dir,"llama-server.exe"),Environment.ProcessPath!);
 Brain.ReturnAfterMs=Brain.RestAfterMs=300;
 Engine.Behave("ok");
+Brain.Clock=GraphicsGuard.Clock;
 using var brain=new Brain{Model="4B"};
 async Task<string> Ask(){try{return await brain.Ask("Hi",null,_=>{},default).WaitAsync(TimeSpan.FromSeconds(20));}catch(Exception e)when(e is not TimeoutException){return e.GetType().Name+": "+e.Message;}}
 string Last()=>Engine.Started[^1];
@@ -204,6 +205,37 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     GraphicsGuard.Pause.Report(Bad);await Ask();Game(100);await Task.Delay(300);
     Check(Last().Contains(" none ") && brain.Ready,"during a driver pause a full card changes nothing");
     Check(!Engine.Started.Contains("OVERLAP"),"there was never a second engine");
+}
+// The model fails on the processor too. That is not the card's fault.
+{
+    void Wait(double seconds)=>GraphicsGuard.Clock.Advance(TimeSpan.FromSeconds(seconds));
+    GraphicsGuard.Clock.Advance(TimeSpan.FromHours(25));GraphicsGuard.Pause.Report(Bad);
+    for(int i=0;i<80;i++){GraphicsGuard.Pause.Report(Bad);} // A long pause, so everything here is on the processor.
+    Engine.Behave("ok");brain.Release();Check(await Ask()=="Hello." && Last().Contains(" none "),"the processor answers during the pause");
+    Engine.Behave("die");int before=Loads();var tries=new List<string>();for(int i=0;i<3;i++)tries.Add(await Ask());
+    Check(tries[2].Contains("keeps failing") && !tries[1].Contains("keeps failing"),"the third failure in a row gives the model a rest");
+    before=Loads();var watch=Stopwatch.StartNew();
+    Check((await Ask()).Contains("Simple commands still work") && Loads()==before && watch.ElapsedMilliseconds<100,"during the rest it says so at once and loads nothing");
+    Engine.Behave("ok");brain.Listening=()=>true;Wait(21);for(int i=0;i<60 && !brain.Ready;i++)await Task.Delay(50);
+    Check(brain.Ready && Loads()==before+1,"with the microphone on it is back before the next question");
+    Check(await Ask()=="Hello.","and answers");brain.Listening=()=>false;
+    GraphicsGuard.Pause.Report(Bad);Brain.Patience=TimeSpan.FromMilliseconds(400);Engine.Behave("hang");before=Loads();
+    var said=await Ask();Check(said.Contains("didn’t answer in time") && !brain.Ready,"an engine that says nothing is closed at its time limit");
+    Engine.Behave("ok");Brain.Patience=null;Check(await Ask()=="Hello." && Loads()==before+1,"and the next question gets a new one");
+    Engine.Behave("refuse");for(int i=0;i<5;i++)await Ask();Check(!brain.Health.Resting,"refused requests never count");
+    Engine.Behave("ok");Engine.Behave("die");brain.Release();for(int i=0;i<3;i++)await Ask();Check(brain.Health.Resting,"a new row of failures rests again");
+    Wait(30);Check((await Ask()).Contains("keeps failing")==true,"longer than the first time");Wait(40);Engine.Behave("ok");
+    Check(await Ask()=="Hello.","and then it works again");
+}
+{
+    var time=new FakeTimeProvider(t0);var part=new PartHealth(time,3,10,60,600);
+    void Later(double seconds)=>time.Advance(TimeSpan.FromSeconds(seconds));
+    double Rests(){double s=0;while(part.Resting){Later(1);s++;}return s;}
+    Check(!part.Failed() && !part.Failed() && part.Failed() && part.Resting && !part.Failed(),"a rest begins once, at the third failure");
+    Check(Rests()==10,"first 10 seconds");Check(part.Failed() && Rests()==60 && part.Failed() && Rests()==600 && part.Failed() && Rests()==600,"then one failure is enough, and each rest is longer up to the last");
+    part.Worked();Check(!part.Failed() && !part.Failed() && part.Failed() && Rests()==600,"one good answer doesn't shorten the next rest");
+    part.Worked();Later(601);part.Worked();part.Failed();part.Failed();Check(part.Failed() && Rests()==10,"ten good minutes do");
+    part.Worked();part.Failed();part.Failed();Later(3600);Check(!part.Failed(),"failures an hour apart don't add up");
 }
 brain.Dispose();await Task.Delay(300);Directory.Delete(dir,true);
 Console.WriteLine(passed+" checks passed.");
