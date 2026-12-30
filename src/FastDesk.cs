@@ -252,12 +252,46 @@ public static partial class Desktop{
             if(LastingEffect(name) && !FastScope.Answer(name) || FormatsDisk(step.Role,name))return FastMay.Person;
             return step.Do is KnownDo.Press or KnownDo.Set && OrdinaryClick(step.Role,name,"click "+name,false,step.Do==KnownDo.Set)?FastMay.Go:FastMay.Ask;
         }
-        // In a browser these only open a list, a new window or a box, find the next match, move a tab or bring back a closed one.
+        // In a browser these only open a list, a window or a box, find the next match, move a tab or bring back a closed one.
         // Going back, forward or home is not here: words typed into the page would be lost.
-        internal static bool BrowserKey(string program,string key)=>program is "chrome" or "msedge" or "firefox" or "brave" or "vivaldi" or "opera" &&
-            Regex.IsMatch(key,@"^(?:Ctrl\+(?:H|J|N|O|S|D|G)|Ctrl\+Shift\+(?:T|O|D|G|M|PageUp|PageDown)|F(?:3|7|12))$",RegexOptions.CultureInvariant);
+        // Kept: the browser takes it before any page. Bar: a page such as an online spreadsheet can catch it, so the keyboard
+        // goes to the address bar first. Find: belongs to the find bar, and only counts while the keyboard is there.
+        internal enum BrowserKeyKind{None,Kept,Bar,Find}
+        internal static BrowserKeyKind BrowserKey(string program,string key)=>program is not ("chrome" or "msedge" or "firefox" or "brave" or "vivaldi" or "opera")?BrowserKeyKind.None:key switch{
+            "Ctrl+N" or "Ctrl+Shift+T" or "F12"=>BrowserKeyKind.Kept,
+            "Ctrl+H" or "Ctrl+J" or "Ctrl+O" or "Ctrl+S" or "Ctrl+D" or "Ctrl+Shift+O" or "Ctrl+Shift+D" or "Ctrl+Shift+M" or "Ctrl+Shift+PageUp" or "Ctrl+Shift+PageDown" or "F7" or "Alt+F"=>BrowserKeyKind.Bar,
+            "Ctrl+G" or "Ctrl+Shift+G" or "F3"=>BrowserKeyKind.Find,
+            _=>BrowserKeyKind.None};
+        // The page would get the key. From then on it is asked about, as any other key.
+        bool pageHasKeys;
+        // The keyboard is in the browser's own bars, not in the page.
+        static bool InBrowserBar(nint h){
+            var f=AutomationElement.FocusedElement;
+            GetWindowThreadProcessId(h,out uint pid);
+            if(f==null || f.Current.ProcessId!=pid || GetForegroundWindow()!=h || f.Current.ControlType!=ControlType.Edit)return false;
+            for(int i=0;f!=null && i<40;i++,f=TreeWalker.RawViewWalker.GetParent(f)){
+                if(f.Current.ControlType==ControlType.Document)return false;
+                if(f.Current.NativeWindowHandle==(int)h)return true;
+            }
+            return false;
+        }
+        static bool ToAddressBar(nint h,CancellationToken token){
+            if(InBrowserBar(h))return true;
+            var page=WebPage(h);
+            var bar=AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),
+                new PropertyCondition(AutomationElement.IsOffscreenProperty,false))).Cast<AutomationElement>().FirstOrDefault(e=>AddressField(h,page,e,false));
+            if(bar==null)return false;
+            token.ThrowIfCancellationRequested();RequireFocus(h);
+            bar.SetFocus();
+            for(int i=0;i<15;i++){
+                token.ThrowIfCancellationRequested();
+                if(AddressField(h,page,bar) && InBrowserBar(h))return true;
+                Thread.Sleep(20);
+            }
+            return false;
+        }
         // Keys that only move, look, open a panel or change how text looks.
-        FastMay KeyRule(string key)=>BrowserKey(Program,key) || Regex.IsMatch(key,@"^(?:(?:Ctrl\+)?(?:Home|End|Up|Down|Left|Right|PageUp|PageDown)|Tab|Shift\+Tab|Esc|Alt|F(?:1|5|6|11)|Shift\+F5|Ctrl\+(?:F|L|T|K|B|I|U|[0-9]|Plus|Minus|Tab)|Ctrl\+Shift\+B|Alt\+(?:Up|Down))$",RegexOptions.CultureInvariant)?FastMay.Go:FastMay.Ask;
+        FastMay KeyRule(string key)=>BrowserKey(Program,key) is var kind && (kind==BrowserKeyKind.Kept || kind!=BrowserKeyKind.None && !pageHasKeys) || Regex.IsMatch(key,@"^(?:(?:Ctrl\+)?(?:Home|End|Up|Down|Left|Right|PageUp|PageDown)|Tab|Shift\+Tab|Esc|Alt|F(?:1|5|6|11)|Shift\+F5|Ctrl\+(?:F|L|T|K|B|I|U|[0-9]|Plus|Minus|Tab)|Ctrl\+Shift\+B|Alt\+(?:Up|Down))$",RegexOptions.CultureInvariant)?FastMay.Go:FastMay.Ask;
 
         // Today's own reading has to find the same control in the same place, and today's rules judge it.
         public async Task<FastMay> May(KnownStep step,FastSeen at,CancellationToken token){
@@ -351,7 +385,17 @@ public static partial class Desktop{
             try{
                 await Task.Run(()=>{
                     RequireUnchanged();
-                    if(step.Do==KnownDo.Key)PressKey(target.Window,step.Key,Gate,token);
+                    if(step.Do==KnownDo.Key){
+                        var kind=pageHasKeys?BrowserKeyKind.None:BrowserKey(Program,step.Key);
+                        if(kind==BrowserKeyKind.Bar && !ToAddressBar(target.Window,token) || kind==BrowserKeyKind.Find && !InBrowserBar(target.Window)){
+                            pageHasKeys=true;throw Error("The page would get that key.");
+                        }
+                        // Looked at once more in the last moment.
+                        PressKey(target.Window,step.Key,kind is BrowserKeyKind.Bar or BrowserKeyKind.Find?sent=>{
+                            if(!sent && !InBrowserBar(target.Window)){pageHasKeys=true;throw Error("The page would get that key.");}
+                            Gate(sent);
+                        }:Gate,token);
+                    }
                     else if(target.Above!=null){
                         // Still the same one at the same place, right before it is chosen.
                         if(Above(step,at) is not {} still || !Automation.Compare(still,target.Above))throw Error("That control moved or changed, so I stopped.");

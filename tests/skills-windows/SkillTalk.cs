@@ -47,7 +47,7 @@ public partial class Popup
         async Task Open(int pages){
             foreach(var p in Process.GetProcessesByName(name))using(p)try{p.Kill();}catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
             await Task.Delay(500);
-            string data=Path.GetFullPath("profile-"+ ++profile),urls=string.Join(" ",Enumerable.Range(1,pages).Select(i=>"\"file:///"+Path.Combine(root,$"page{i}.html").Replace('\\','/')+"\""));
+            string data=Path.GetFullPath("profile-"+ ++profile),urls=string.Join(" ",(pages<0?["catch"]:Enumerable.Range(1,pages).Select(i=>"page"+i)).Select(i=>"\"file:///"+Path.Combine(root,i+".html").Replace('\\','/')+"\""));
             using(Process.Start(new ProcessStartInfo(name+".exe",$"--no-first-run --no-default-browser-check --force-renderer-accessibility --window-position=0,0 --window-size=1100,750 --user-data-dir=\"{data}\" {urls}"){UseShellExecute=true})){}
             for(int i=0;i<150 && Windows().Length==0;i++)await Task.Delay(200);
             var h=Windows().First();await Task.Delay(2500);
@@ -72,18 +72,25 @@ public partial class Popup
         }
         Func<Task<bool>> Titled(string pattern)=>()=>Task.FromResult(Regex.IsMatch(Title(),pattern,RegexOptions.IgnoreCase));
         Func<Task<bool>> There(string text)=>async ()=>(await Seen()).Any(n=>n.Contains(text,StringComparison.OrdinalIgnoreCase));
+        // Edge shows these in a small window without a title.
+        Func<Task<bool>> Shows(string title,string inside)=>async ()=>Regex.IsMatch(Title(),title,RegexOptions.IgnoreCase) || Title()!="Page one" && await There(inside)();
         try{
             // Any way that does it is right for "*": GODVIEW already knew some of these without skills.
-            await Turn(1,"Show my history.","browser.history",Titled("history"));
-            await Turn(1,"Can you show me my downloads, please?","browser.downloads",Titled("download"));
+            await Turn(1,"Show my history.","browser.history",Shows("history","Delete browsing data"));
+            await Turn(1,"Can you show me my downloads, please?","browser.downloads",Shows("download","Open downloads folder"));
             await Turn(3,"Go to the last tab.","*",Titled("Page three"));
             await Turn(3,"Move this tab to the right.","browser.tab-right",Titled("Page one"));
             await Turn(1,"Zoom in.","*",There("zoom 110"));
             await Turn(1,"Open the find bar.","browser.find",()=>Task.Run(()=>AutomationElement.FocusedElement?.Current.Name?.Contains("Find",StringComparison.OrdinalIgnoreCase)==true));
             await Turn(1,"Scroll to the bottom.","*",There("at the bottom"));
-            await Turn(1,"Open my bookmarks.","browser.bookmarks",Titled("bookmarks|favorites"));
-            await Turn(1,"Open the developer tools.","browser.developer-tools",There("Elements"));
+            await Turn(1,"Open my bookmarks.","browser.bookmarks",Shows("^(bookmarks|favorites)","Search favorites"));
+            await Turn(1,"Open the developer tools.","browser.developer-tools",async ()=>await There("Elements")() || await There("Open DevTools")());
             await Turn(1,"How do I open my history?","browser.history",Titled("Page one"));
+            // A page that takes every shortcut for itself, as an online spreadsheet does. It writes down what it caught.
+            await Turn(-1,"Bookmark this page.","browser.bookmark",async ()=>Regex.IsMatch(Title(),"^(Bookmark|Favorite) added|^Edit (favorite|bookmark)") && !await There("caught ")());
+            await Turn(-1,"Show my history.","browser.history",Shows("history","Delete browsing data"));
+            await Turn(-1,"Save this page.","browser.save-page",Titled("^Save As"));
+            await Turn(-1,"Open my bookmarks.","browser.bookmarks",Shows("^(bookmarks|favorites)","Search favorites"));
             await Turn(1,"Don't show my history.","",Titled("Page one"));
             await Turn(1,"I love looking at my history.","",Titled("Page one"));
         }catch(Exception e){failed++;log.WriteLine("FAIL trial "+e);}

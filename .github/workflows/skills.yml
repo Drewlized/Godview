@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        script: ["SkillTalk.ps1 -Browser chrome", "SkillTrial.ps1 -Show -Plan explorer", "SkillTalk.ps1 -Browser msedge"]
+        script: ["SkillTalk.ps1 -Browser chrome", "SkillTalk.ps1 -Browser msedge", "SkillTrial.ps1 -Show -Plan chrome"]
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
@@ -29,7 +29,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        plan: [chrome, edge, settings, obs]
+        plan: [explorer, edge, settings, obs]
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
