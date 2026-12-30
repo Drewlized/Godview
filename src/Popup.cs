@@ -100,6 +100,15 @@ public partial class Popup : Window
     {
         if(!check && !fieldMode)brain.Preferences=new ReplyMemory(Path.Combine(Folder,"memory-v2.bin"));
         InitializeComponent();
+        if(!check && !fieldMode){
+            System.ComponentModel.PropertyChangedEventHandler motionChanged=(_,e)=>{
+                if(e.PropertyName is not (null or "" or nameof(SystemParameters.ClientAreaAnimation)))return;
+                if(!Dispatcher.CheckAccess()){Dispatcher.BeginInvoke(new Action(()=>{if(loaded){SetLook();GlowButtons();SyncEdges();}}));return;}
+                if(loaded){SetLook();GlowButtons();SyncEdges();}
+            };
+            SystemParameters.StaticPropertyChanged+=motionChanged;
+            Closed+=(_,_)=>SystemParameters.StaticPropertyChanged-=motionChanged;
+        }
         MiniArt.PreviewMouseLeftButtonDown+=(_,_)=>SmallOrb.Held=true;
         Art.PreviewMouseLeftButtonDown+=(_,_)=>Orb.Held=true;
         PreviewMouseLeftButtonUp+=(_,_)=>SmallOrb.Held=Orb.Held=false;
@@ -265,7 +274,7 @@ public partial class Popup : Window
     }
     void Fade(FrameworkElement element)
     {
-        if(Motion.IsChecked==true)return;
+        if(ReducedMotion)return;
         element.BeginAnimation(OpacityProperty,new DoubleAnimation(.3,1,TimeSpan.FromMilliseconds(210)){FillBehavior=FillBehavior.Stop});
     }
     void OpenCitation(object sender,RoutedEventArgs e){

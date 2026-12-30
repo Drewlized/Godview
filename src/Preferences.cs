@@ -11,7 +11,7 @@ using System.Windows.Controls;
 namespace DrewOrbit;
 public partial class Popup
 {
-    internal sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null);
+    internal sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null,bool? FollowWindowsMotion=null);
     private static readonly object PreferenceWriteGate=new();
     bool savedReferencePreference;
     bool updatingVoicePicker;
@@ -23,6 +23,8 @@ public partial class Popup
     bool preferencesLoadFailed;
     bool preferencesRecoveryAuthorized;
     bool preferencesRecoveryTrackingAttached;
+    bool StillMotion=>MotionPolicy.Still(FollowWindowsMotion.IsChecked==true,SystemParameters.ClientAreaAnimation);
+    bool ReducedMotion=>MotionPolicy.Reduced(Motion.IsChecked==true,FollowWindowsMotion.IsChecked==true,SystemParameters.ClientAreaAnimation);
     void Restore()
     {
         Pref p=new();
@@ -55,7 +57,7 @@ public partial class Popup
         brain.Use(null);
         ModelInfo();
         skin=Math.Clamp(p.Skin,0,3);ListenEdges.IsChecked=p.ListenGlow;AnimateEdges.IsChecked=p.AnimateGlow??(brain.Profile!="Gaming");GlowButtons();design=Math.Clamp(p.Design,0,11);miniStyle=Math.Clamp(p.MiniStyle,0,2);
-        theme=Math.Clamp(p.Colors,0,14); Spark.IsChecked=p.Dust;Motion.IsChecked=p.Slow;Edge.IsChecked=p.Glow;Radius.Value=p.Corners;
+        theme=Math.Clamp(p.Colors,0,14); Spark.IsChecked=p.Dust;Motion.IsChecked=p.Slow;FollowWindowsMotion.IsChecked=MotionPolicy.Follow(p.FollowWindowsMotion);Edge.IsChecked=p.Glow;Radius.Value=p.Corners;
         var voiceResolution=ResolveSavedVoice(p.Speaker,Voice.Voices,Voice.Voices[^1]);
         if(!Voice.IsVoiceAvailable(voiceResolution.Selected))
             voiceResolution=(Voice.Voices[^1],voiceResolution.SavedIdentity,true);
@@ -184,7 +186,7 @@ public partial class Popup
             if(preferencesLoadFailed && File.Exists(PrefFile))
                 recoveryBackup=PreserveCorruptPreferences(PrefFile);
             var speaker=savedVoiceUnavailable?savedVoiceIdentity:voice.Selected;
-            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,PointerSpeed.Value,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true);
+            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,PointerSpeed.Value,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true,FollowWindowsMotion.IsChecked==true);
             AtomicWritePreferences(PrefFile,JsonSerializer.Serialize(prefs));
             if(recoveryBackup!=null)
             {
@@ -562,7 +564,7 @@ public partial class Popup
     void ThemeClick(object s,RoutedEventArgs e){theme=int.Parse((string)((Button)s).Tag);SetLook();}
     void GlowButtons(){
         bool on=ListenEdges.IsChecked==true;
-        bool moving=AnimateEdges.IsChecked==true && Motion.IsChecked!=true;
+        bool moving=AnimateEdges.IsChecked==true && !ReducedMotion;
         foreach(var button in new[]{GlowMini,GlowQuick}){
             button.Content=on?"Glow on":"Glow off";
             button.Foreground=Brush(on?"#79F0FF":"#B0C4D8");
@@ -583,6 +585,7 @@ public partial class Popup
         GlowButtons();SyncEdges();MarkPreferenceRecoveryAuthorized();Save();
     }
     void StyleChanged(object s,RoutedEventArgs e){MarkPreferenceRecoveryAuthorized();SetLook();GlowButtons();SyncEdges();Save();}
+    void MotionPreferenceChanged(object s,RoutedEventArgs e){if(loaded)StyleChanged(s,e);}
     void RadiusChange(object s,RoutedEventArgs e){if(loaded)SetLook();}
     int design,miniStyle,skin;
     void ChooseSkin(object sender,RoutedEventArgs e){
@@ -634,9 +637,11 @@ public partial class Popup
     }
     void SetLook()
     {
+        bool still=StillMotion;
         Orb.Serious=SmallOrb.Serious=PreviewCore.Serious=serious;
-        LabelSurface.Reduced=Motion.IsChecked==true;
-        Orb.Theme=theme;Orb.Halo=Spark.IsChecked==true;Orb.Reduced=Motion.IsChecked==true;
+        LabelSurface.Reduced=ReducedMotion;
+        Orb.Theme=theme;Orb.Halo=Spark.IsChecked==true;Orb.Reduced=ReducedMotion;
+        Orb.Still=SmallOrb.Still=PreviewCore.Still=still;
         SmallOrb.Theme=theme;SmallOrb.Halo=Orb.Halo;SmallOrb.Reduced=Orb.Reduced;SmallOrb.Floating=true;
         VisualOptions();
         ThemeName.Text="Palette   ·   "+new[]{"Aurora","Glacier","Sunset","Tidal","Prism","Eclipse","Solstice","Iris","Polar","Citrus","Rose","Ember","Jade","Pearl","Cobalt"}[theme];
