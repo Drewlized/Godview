@@ -57,3 +57,10 @@ jobs:
         shell: pwsh
       - run: ./tests/windows-trial/AsUser.ps1 tests/real-session/Run.ps1 -Minutes 9
         shell: pwsh
+      # Only made-up windows are on this computer's screen.
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: session-pictures
+          path: out/photos
+          retention-days: 2

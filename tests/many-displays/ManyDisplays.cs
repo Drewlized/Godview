@@ -90,11 +90,11 @@ internal static class ManyDisplays{
     internal static Rectangle Edges(nint h)=>GetWindowRect(h,out var r)?Rectangle.FromLTRB(r.L,r.T,r.R,r.B):Rectangle.Empty;
     static readonly Color[] Corners=[Color.Red,Color.Lime,Color.Blue,Color.Yellow];
     sealed class Target:F.Form{
-        internal string Heard="";
+        internal string Heard="";internal readonly F.Button Press;
         internal Target(string title){
             AutoScaleMode=F.AutoScaleMode.Dpi;Text=title;StartPosition=F.FormStartPosition.Manual;BackColor=Color.FromArgb(120,60,160);MinimumSize=new(300,220);
             var press=new F.Button{Text="Weekly report",AccessibleName="Weekly report",Size=new(150,40),Location=new(70,70),BackColor=Color.White};
-            press.Click+=(_,_)=>Heard+="button;";Controls.Add(press);
+            press.Click+=(_,_)=>Heard+="button;";Controls.Add(press);Press=press;
             MouseDown+=(_,_)=>{
                 var old=SetThreadDpiAwarenessContext(-4);GetCursorPos(out var p);SetThreadDpiAwarenessContext(old);Heard+=$"at {p.X} {p.Y};";
             };
@@ -126,6 +126,8 @@ internal static class ManyDisplays{
                         for(int i=0;i<2;i++){SetWindowPos(f.Handle,-1,n[0],n[1],n[2],n[3],0x40);F.Application.DoEvents();}
                         SetWindowPos(f.Handle,-2,0,0,0,0,0x43);f.Activate();f.Heard="";answer=f.Handle.ToString();
                     }else if(a[0]=="heard")answer="."+f.Heard;
+                    // Where the button really is, in the window's own units, and how many of them make an inch.
+                    else if(a[0]=="button")answer=$"{f.Press.Left} {f.Press.Top} {f.Press.Width} {f.Press.Height} {f.DeviceDpi}";
                     else if(a[0]=="hide"){f.Hide();answer="ok";}
                 },null);
                 Console.WriteLine(answer);Console.Out.Flush();
@@ -220,8 +222,9 @@ internal static class ManyDisplays{
                 if(unseen)continue;
                 // A place in a picture, as the vision model gives it: thousandths of the window. Three spots on the button.
                 child.Ask($"show {kind} {Spot(s).X} {Spot(s).Y} {Spot(s).Width} {Spot(s).Height}");Rest(250);client=Client(h);
-                foreach(var (x,y) in new[]{(76,76),(145,90),(214,104)}){
-                    var e=Edges(h);int px=(int)Math.Round((client.X-e.X+x*s.Scale)*1000/e.Width),py=(int)Math.Round((client.Y-e.Y+y*s.Scale)*1000/e.Height);string before=child.Ask("heard "+kind);
+                var own=child.Ask("button "+kind).Split(' ').Select(double.Parse).ToArray();double real=s.Scale*96/own[4];
+                foreach(var (x,y) in new[]{(.1,.2),(.5,.5),(.9,.8)}.Select(q=>((own[0]+own[2]*q.Item1)*real,(own[1]+own[3]*q.Item2)*real))){
+                    var e=Edges(h);int px=(int)Math.Round((client.X-e.X+x)*1000/e.Width),py=(int)Math.Round((client.Y-e.Y+y)*1000/e.Height);string before=child.Ask("heard "+kind);
                     how=Off(()=>{Desktop.Inspect(h);string id=Desktop.GroundPoint(h,px,py,"click weekly report");if(id=="")return "no control there";Desktop.Execute(h,"click",id,0,0,default,true);return "";});
                     Rest(250);heard=child.Ask("heard "+kind)[before.Length..];
                     Check(heard=="button;",$"{at}: a click at {px},{py} of the picture presses the button there {(heard=="button;"?"":"- "+how+" "+heard)}");

@@ -52,6 +52,12 @@ static class Program{
         }
         ((ValuePattern)box.GetCurrentPattern(ValuePattern.Pattern)).SetValue(words);Thread.Sleep(80);Press(0x0D);
     }
+    // The app's own windows as a picture. Everything on this throwaway computer's screen is made up.
+    static int photos;
+    static void Photo(string name){
+        try{var b=F.Screen.PrimaryScreen!.Bounds;using var p=new Bitmap(b.Width,b.Height);using(var g=Graphics.FromImage(p))g.CopyFromScreen(b.Location,Point.Empty,b.Size);
+            Directory.CreateDirectory("out/photos");p.Save($"out/photos/{++photos:00}-{name}.png",System.Drawing.Imaging.ImageFormat.Png);}catch(Exception e){Say("  no picture: "+e.Message);}
+    }
     static string State()=>string.Join(" | ",new[]{"PillText","Status","Question","Answer"}.Select(x=>x+"="+Words(x)))+" | "+string.Join(" ",Shown().Select(w=>$"[{w.Area.X},{w.Area.Y} {w.Area.Width}x{w.Area.Height}]"))+(GetForegroundWindow()==garden.Window?" garden in front":" garden not in front");
 
     // ---- a made-up program in front
@@ -124,7 +130,7 @@ static class Program{
             var a=Shown().Where(w=>w.Area.Width is >=20 and <=60 && w.Area.Width==w.Area.Height).ToArray();
             if(a.Length==1 && (seen.Count==0 || seen[^1].Spot!=a[0].Area.Location))seen.Add((c.ElapsedMilliseconds,a[0].Area.Location));
             if(garden.Heard!="" && seen.Count>0 && c.ElapsedMilliseconds-seen[^1].At>400)break;
-            if(c.ElapsedMilliseconds>=told+700){told=c.ElapsedMilliseconds;story.Add($"    {told} ms {State()}");}
+            if(c.ElapsedMilliseconds>=told+2500){if(misses<2 && told==0)Photo(name);told=c.ElapsedMilliseconds;story.Add($"    {told} ms {State()}");}
             Thread.Sleep(2);
         }
         if(garden.Heard!=name+";" && misses++<2)story.ForEach(Say);
@@ -133,7 +139,7 @@ static class Program{
     static void Speed(){
         var took=new Dictionary<string,double>();
         foreach(string pace in new[]{"slow","normal","fast","instant"}){
-            Ask($"make the mouse {pace}");Thread.Sleep(900);string said=Words("Answer");
+            Ask($"make the mouse {pace}");Thread.Sleep(900);Photo(pace);string said=Words("Answer");
             Trip("Red tulip");var a=Trip("Blue heron");var b=Trip("Red tulip");took[pace]=(a.Ms+b.Ms)/2;
             Check(a.Pressed && b.Pressed,$"“make the mouse {pace}” ({said}): {a.Ms:0} and {b.Ms:0} ms in {a.Places} and {b.Places} places, each button pressed once {(a.Pressed && b.Pressed?"":a.Said+" | "+b.Said)}");
         }
@@ -150,14 +156,15 @@ static class Program{
         foreach(var (ask,good) in new(string,Func<Rectangle,Rectangle,bool>)[]{("make your text bigger",(a,b)=>b.Height>a.Height || b.Width>a.Width),("move your answer to the top left",(a,b)=>b.X<200 && b.Y<250),("make your text smaller",(a,b)=>b.Height<a.Height || b.Width<a.Width)}){
             var old=Reply();Ask(ask);Thread.Sleep(1600);var now=Reply();Check(good(old,now),$"“{ask}”: {old} became {now}. {Words("Answer")}");
         }
-        foreach(string ask in new[]{"make your text red","change your style to ink","make your orb blue","change your color to red","turn on serious mode","turn off serious mode"}){Ask(ask);Thread.Sleep(1200);Say($"  “{ask}”: {Words("Answer")} | {Words("PillText")}");}
+        foreach(string ask in new[]{"make your text red","change your style to ink","make your orb blue","change your color to red","turn on serious mode","turn off serious mode"}){Ask(ask);Thread.Sleep(1200);Photo("look");Say($"  “{ask}”: {Words("Answer")} | {Words("PillText")}");}
         string own=Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA")!,"Drew Orbit");
         var saved=Directory.Exists(own)?string.Join("\n",Directory.EnumerateFiles(own,"*.json").Select(File.ReadAllText)):"";
+        Say("  saved: "+saved);
         Check(saved.Contains("red",StringComparison.OrdinalIgnoreCase) && saved.Contains("Ink"),"the color and the style of the writing are saved for next time");
         Check(saved.Contains("\"Colors\":11"),"the color of its circle is saved for next time");
     }
     static void Disk(DateTime start,List<string> changed){
-        foreach(string ask in new[]{"What do you see on my screen?","Read the screen","Where is blue heron?"}){Ask(ask);Thread.Sleep(5000);Say($"  “{ask}”: {Words("Answer")}");}
+        foreach(string ask in new[]{"What do you see on my screen?","Read the screen","Where is blue heron?"}){Ask(ask);Thread.Sleep(4000);Photo("asked");Say($"  “{ask}”: {Words("Answer")}");}
         Quit();Thread.Sleep(500);
         string[] roots=[Environment.GetEnvironmentVariable("USERPROFILE")!,Environment.GetEnvironmentVariable("LOCALAPPDATA")!,Environment.GetEnvironmentVariable("APPDATA")!,Environment.GetEnvironmentVariable("TEMP")!,Path.GetDirectoryName(exe)!];
         // The search itself must find one that is really there.
