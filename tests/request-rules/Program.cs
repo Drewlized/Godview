@@ -105,6 +105,33 @@ foreach (var (q, draft) in new[] {
     ("search my notes and fill in the form", true), ("look up the address, then fill it in", true), ("google the address, fill in the form", true) })
     Check(Equals(Call("DraftEvidence", "IsDraft", q), draft), $"“{q}” is {(draft ? "" : "not ")}form filling");
 
+Type stopReason = app.GetType("DrewOrbit.StopReason") ?? typeof(DayOfWeek);
+string Cause(object? error) => error is Exception e ? Call("StopReasons", "Of", e)?.ToString() ?? "" : "missing";
+if (stopReason == typeof(DayOfWeek)) Check(false, "Every stop has a plain reason");
+else
+{
+    foreach (var (moved, held, sent, cause, words) in new (bool, int, bool?, string, string)[] {
+        (true, 0, null, "YourInput", "The mouse moved."), (false, 0, null, "UnknownInput", "another program sent it"),
+        (false, 124, null, "HeldKey", "F13 is held down."), (false, 5, false, "HeldKey", "A side mouse button is held down."),
+        (false, 65, null, "HeldKey", "A key is held down."), (true, 0, true, "YourInput", "may have completed"),
+        (false, 0, true, "UnknownInput", "may have completed"), (false, 160, true, "HeldKey", "may have completed") })
+    {
+        var error = Call("StopReasons", "Input", moved, held, sent) as Exception;
+        Check(Cause(error) == cause && error!.Message.Contains(words), $"Input stop: {error?.Message}");
+    }
+    foreach (var (text, cause) in new[] { ("The link is covered.", "Covered"), ("The link changed. I stopped.", "TargetChanged"), ("Which field should I use?", "Other") })
+        Check(Cause(new InvalidOperationException(text)) == cause, $"“{text}” is recorded as {cause}");
+    var marked = Call("StopReasons", "Mark", new InvalidOperationException("The page changed"), Enum.Parse(stopReason, "PageType"));
+    Check(marked!.GetType() == typeof(InvalidOperationException) && Cause(marked) == "PageType", "A known reason wins, and the error keeps its type");
+    var line = (string)Call("StopReasons", "Line", Enum.Parse(stopReason, "TitleChanged"), "chrome", new DateTime(2026, 1, 2, 16, 5, 9))!;
+    Check(line == "stopped · title changed · chrome · 16:05:09", "The log keeps the reason, program and time");
+    Check(((string)Call("StopReasons", "Line", Enum.Parse(stopReason, "Other"), @"C:\Users\a\x.exe", DateTime.Now)!).Contains("· unknown ·"), "Anything but a plain program name is left out of the log");
+    Check((string)Call("ActivitySummary", "Describe", line)! == "Stopped: title changed, chrome, 16:05:09", "Recent activity shows the reason");
+    var refusal = app.GetType("DrewOrbit.Desktop+Refusal")!;
+    Check(Call("Desktop", "CauseOf", Enum.Parse(refusal, "Administrator"))?.ToString() == "Administrator", "An administrator app is named as the reason");
+    Check(Enum.GetValues(stopReason).Cast<object>().Select(v => (string)Call("StopReasons", "Label", v)!).Distinct().Count() == Enum.GetValues(stopReason).Length, "Every reason has its own words");
+}
+
 string TabTitle(string s) => (string)Call("Desktop", "TabName", s)!;
 foreach (var ending in new[] { "Audio playing", "Audio muted", "Inactive tab", "Camera and microphone recording", "Tab content shared", "Inactive tab - 120 MB freed up", "Audio playing - Memory usage - 312 MB", "High memory usage - 1.2 GB" })
     Check(TabTitle("Radio - " + ending) == "Radio", $"“{ending}” is not part of a tab's name");

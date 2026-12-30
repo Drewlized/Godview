@@ -67,7 +67,9 @@ public static partial class Desktop{
     static AutomationElement WebPage(IntPtr h){
         if(!Browser(h))throw Error("I need a browser window.");
         var d=Controls(AutomationElement.FromHandle(h),ControlType.Document).FirstOrDefault(x=>!x.Current.IsOffscreen && Uri.TryCreate(Val(x),UriKind.Absolute,out var uri)&&uri.Scheme is "http" or "https");
-        return d??throw Error("The browser didn’t expose a web page.");
+        return d??throw (MainDocument(AutomationElement.FromHandle(h)) is {} own && Val(own).Length>0
+            ?Error("This browser page isn’t a website, so I can’t do that here.",StopReason.PageType)
+            :Error("The browser hasn’t shown me this page yet. Try again in a moment.",StopReason.PageNotReady));
     }
     // Switching tabs, scrolling, Back and Reload never need a website. They also
     // work from the browser's own reading pages. Settings, extensions, passwords
@@ -87,12 +89,12 @@ public static partial class Desktop{
     static AutomationElement ReadingPage(IntPtr h){
         if(!Browser(h))throw Error("I need a browser window.");
         return MainDocument(AutomationElement.FromHandle(h),x=>ReadablePage(Val(x)))
-            ??throw Error("I don’t scroll, go back or reload on this browser page.");
+            ??throw Error("I don’t scroll, go back or reload on this browser page.",StopReason.PageType);
     }
     // Only for switching between tabs. Nothing inside the page is used.
     static AutomationElement TabPage(IntPtr h){
         if(!Browser(h))throw Error("I need a browser window.");
-        return MainDocument(AutomationElement.FromHandle(h))??throw Error("The browser didn’t expose this tab’s page.");
+        return MainDocument(AutomationElement.FromHandle(h))??throw Error("The browser hasn’t shown me this page yet. Try again in a moment.",StopReason.PageNotReady);
     }
     internal static bool SiteSearchResult(string origin,string url,string text){
         if(string.IsNullOrWhiteSpace(text) || url==origin || !Uri.TryCreate(origin,UriKind.Absolute,out var before) ||
