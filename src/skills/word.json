@@ -12,7 +12,7 @@
     },
     "track": {
       "url": "https://support.microsoft.com/en-us/word/training/track-changes-in-word",
-      "read": "2026-12-29"
+      "read": "2026-12-30"
     },
     "accept": {
       "url": "https://support.microsoft.com/en-us/word/accept-or-reject-tracked-changes-in-word",
@@ -45,6 +45,30 @@
     "basics": {
       "url": "https://support.microsoft.com/en-us/word/basic-tasks-in-word",
       "read": "2026-12-24"
+    },
+    "header": {
+      "url": "https://support.microsoft.com/en-us/word/training/insert-a-header-or-footer",
+      "read": "2026-12-30"
+    },
+    "toc": {
+      "url": "https://support.microsoft.com/en-us/office/insert-a-table-of-contents-882e8564-0edb-435e-84b5-1d8552ccf0c0",
+      "read": "2026-12-30"
+    },
+    "notes": {
+      "url": "https://support.microsoft.com/en-us/word/add-footnotes-and-endnotes",
+      "read": "2026-12-30"
+    },
+    "comment": {
+      "url": "https://support.microsoft.com/en-us/word/insert-delete-or-change-a-comment",
+      "read": "2026-12-30"
+    },
+    "mark": {
+      "url": "https://support.microsoft.com/en-us/word/training/insert-a-watermark",
+      "read": "2026-12-30"
+    },
+    "breaks": {
+      "url": "https://support.microsoft.com/en-us/word/insert-a-page-break-in-word",
+      "read": "2026-12-30"
     }
   },
   "skills": [
@@ -55,7 +79,9 @@
         "+on((track changes|change tracking|tracked changes|tracking))",
         "(start|begin) [to] (track changes|tracking changes|tracking [my|the] changes|tracking [my|the] edits)",
         "(track|record) [my|the|all] (changes|edits)",
-        "(show|see|mark|highlight) what (i change|i changed|i edit|gets changed|others change)"
+        "(show|see|mark|highlight) what (i change|i changed|i edit|gets changed|others change)",
+        "[turn|put] [the] (red pen|redline|red line|redlining|markup) [mode] on",
+        "(start|turn on|use) (redlining|the red pen|redline mode)"
       ],
       "steps": [
         {"do": "press", "name": ["Review"], "role": "TabItem"},
@@ -86,7 +112,8 @@
       "do": "Accept all tracked changes",
       "say": [
         "(accept|approve|keep|apply) (all|every|everyone's|all the|all of the) [tracked|suggested] (changes|change|edits|suggestions|revisions)",
-        "accept everything"
+        "accept everything",
+        "[just] (take|keep|accept) [all] [of] (their|all their|everybody's|all of their|her|his) (edits|changes|suggestions|corrections)"
       ],
       "steps": [
         {"do": "press", "name": ["Review"], "role": "TabItem"},
@@ -247,7 +274,8 @@
       "do": "Add page numbers",
       "say": [
         "(add|insert|put|show|include|turn on) [the|in] page (numbers|number|numbering)",
-        "number [the|my|all] [the] pages"
+        "number [the|my|all] [the] pages",
+        "(stick|slap|stamp|throw) [the|some] page numbers (on|in|at the bottom of) (this|here|it|the document|the pages|every page)"
       ],
       "steps": [
         {"do": "press", "name": ["Insert"], "role": "TabItem"},
@@ -263,7 +291,8 @@
       "id": "word.landscape",
       "do": "Turn the pages sideways",
       "say": [
-        "(make|set|change|switch|turn|put|flip|rotate) [this|the|my|it|all] [document|page|pages|orientation] [to|in|into] (landscape|sideways|horizontal) [mode|orientation]"
+        "(make|set|change|switch|turn|put|flip|rotate) [this|the|my|it|all] [document|page|pages|orientation] [to|in|into] (landscape|sideways|horizontal) [mode|orientation]",
+        "(flip|turn|put|lay) [the|this|my] (page|pages|document) on (its|their) side"
       ],
       "steps": [
         {"do": "press", "name": ["Layout"], "role": "TabItem"},
@@ -297,7 +326,9 @@
       "say": [
         "(make|put|set|split|format|lay out) [this|the|my|it] [text|document|page|selection] [in|into|with] (two|2) columns",
         "(use|add|make) (two|2) columns",
-        "two column layout"
+        "two column layout",
+        "(newspaper|magazine|newsletter) [style] (columns|layout)",
+        "(lay out|make|set) [it|this|the text] like a (newspaper|magazine|newsletter)"
       ],
       "steps": [
         {"do": "press", "name": ["Layout"], "role": "TabItem"},
@@ -332,7 +363,8 @@
       "say": [
         "+change((margins|page margins|margin size))",
         "make [the|my] margins (narrow|wide|wider|smaller|bigger|narrower|larger|normal)",
-        "+open((margins|margin settings))"
+        "+open((margins|margin settings))",
+        "[the|my] margins (are|look) [way|much|a bit] [too] (fat|wide|big|narrow|small|thin|large)"
       ],
       "steps": [
         {"do": "press", "name": ["Layout"], "role": "TabItem"},
@@ -350,7 +382,8 @@
       "say": [
         "(double space|double spaced) [this|the|my|it|that|selected] [text|paragraph|line|lines|heading|title|selection|paragraphs]",
         "(make|set|change|use|put) [this|the|my|it|that|selected] [text|paragraph|line|lines|heading|title|selection|paragraphs] [line spacing] [to] (double|double spaced|double spacing|2)",
-        "(make|set|change) [the] line spacing [to] (double|2|2.0)"
+        "(make|set|change) [the] line spacing [to] (double|2|2.0)",
+        "[put] [the] lines two apart"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+2", "then": {"unsure": true}}
@@ -526,7 +559,8 @@
       "do": "Remove bold, color and other text looks",
       "say": [
         "(clear|remove|reset|strip|get rid of) [all|the|all the|all of the|text] [text|character] (formatting|format|styling|styles) [from this|from the text]",
-        "(make|turn) (this|it|the text) [back] [into|to] (plain|normal|plain text|normal text)"
+        "(make|turn) (this|it|the text) [back] [into|to] (plain|normal|plain text|normal text)",
+        "(kill|lose|drop|ditch|strip out) [all] [the|this] (bold and colors|bold and color|formatting|fonts and colors|colors and fonts) [and all that|and everything] [from|in] [this|the text]"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+Space", "then": {"unsure": true}}
@@ -589,14 +623,15 @@
       "do": "Start a new page",
       "say": [
         "(add|insert|put|make) [a|in a] page break [here]",
-        "(start|begin|make|go to|add|insert) [on|with] a new page [here]"
+        "(start|begin|make|go to|add|insert) [on|with] a new page [here]",
+        "a (new|fresh|clean) page [here]"
       ],
       "steps": [
         {"do": "press", "name": ["Insert"], "role": "TabItem"},
         {"do": "press", "name": ["Page Break"], "role": "Button", "then": {"unsure": true}}
       ],
       "how": "Click where the new page should start. Press Ctrl+Enter, or choose Insert, Page Break.",
-      "source": "keys",
+      "source": "breaks",
       "checked": "page",
       "undo": "Ctrl+Z"
     },
@@ -650,7 +685,8 @@
       "do": "Show paragraph marks",
       "say": [
         "(show|hide|toggle|display|see|turn on|turn off) [the|all|all the] (paragraph marks|hidden characters|formatting marks|nonprinting characters|formatting symbols|invisible characters|hidden symbols)",
-        "get rid of [the] (paragraph marks|formatting marks|paragraph symbols)"
+        "get rid of [the] (paragraph marks|formatting marks|paragraph symbols)",
+        "(show|hide|get rid of|lose) [all] [the|those|these] [weird|strange|funny|odd|backwards p] (paragraph symbols|paragraph signs|paragraph marks|dots between the words|dots between words)"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+Shift+8", "then": {"unsure": true}}
@@ -664,7 +700,8 @@
       "do": "Find another word",
       "say": [
         "+open((thesaurus|synonyms))",
-        "(find|give|show) [me] [a|an|another] (synonym|synonyms|other word|different word|similar word|word) [for this|for this word|for that word]"
+        "(find|give|show) [me] [a|an|another] (synonym|synonyms|other word|different word|similar word|word) [for this|for this word|for that word]",
+        "(give|get|find|show) [me] [a|an] (fancier|better|smarter|nicer|stronger|simpler) word [for (this|it|that|this word|that word)]"
       ],
       "steps": [
         {"do": "key", "key": "Shift+F7", "then": {"unsure": true}}
@@ -711,7 +748,8 @@
       "say": [
         "(find and replace|search and replace|replace [some] (words|text|a word))",
         "+open((find and replace|replace|replace window))",
-        "replace (one word|a word|all of one word) with another [one|word]"
+        "replace (one word|a word|all of one word) with another [one|word]",
+        "(swap|exchange|switch|change) one word for another [everywhere|in the whole document|throughout]"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+H", "then": {"see": ["Find what:"]}}
@@ -817,8 +855,8 @@
         {"do": "key", "key": "Ctrl+N", "then": {"unsure": true}}
       ],
       "how": "Press Ctrl+N.",
-      "source": "basics",
-      "checked": "part"
+      "source": "keys",
+      "checked": "page"
     },
     {
       "id": "word.ribbon",
@@ -831,7 +869,203 @@
       ],
       "how": "Press Ctrl+F1. It works both ways.",
       "source": "keys",
-      "checked": "part"
+      "checked": "page"
+    },
+    {
+      "id": "word.center",
+      "do": "Center the paragraph",
+      "say": [
+        "(center|centre) (this|these|the|my|it|that|selected) [selected] [text|paragraph|paragraphs|line|lines|heading|title|selection]",
+        "(make|set) (this|these|the|my|it|that|selected) [selected] [text|paragraph|paragraphs|line|lines|heading|title|selection] centered",
+        "(align|line up) (this|these|the|my|it|that|selected) [selected] [text|paragraph|paragraphs|line|lines|heading|title|selection] [to|on|in] [the] (center|centre|middle)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+E", "then": {"unsure": true}}
+      ],
+      "how": "Click in the paragraph and press Ctrl+E.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the text selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "word.align-right",
+      "do": "Align the paragraph to the right",
+      "say": [
+        "right align (this|these|the|my|it|that|selected) [selected] [text|paragraph|paragraphs|line|lines|heading|title|selection]",
+        "(align|line up) (this|these|the|my|it|that|selected) [selected] [text|paragraph|paragraphs|line|lines|heading|title|selection] [to|on|in] [the] (right|right side|right margin)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+R", "then": {"unsure": true}}
+      ],
+      "how": "Click in the paragraph and press Ctrl+R.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the text selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "word.justify",
+      "do": "Make both edges of the text straight",
+      "say": [
+        "justify (this|these|the|my|it|that|selected) [selected] [text|paragraph|paragraphs|line|lines|heading|title|selection]",
+        "(make|get) [the|both] (edges|sides) [of the text] (straight|even)",
+        "(align|line up) [the|this] text (on|to|with) both (sides|edges|margins)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+J", "then": {"unsure": true}}
+      ],
+      "how": "Click in the paragraph and press Ctrl+J.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the text selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "word.header",
+      "do": "Add a header",
+      "say": [
+        "(add|insert|put|make|create|include) [a|the|in a|my] header [to|on|in] [this|the|my|every|each|all] [the] [document|page|pages]",
+        "(add|insert|put) (text|something|a line) (at|to) the top of (every|each|all the) (page|pages)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert"], "role": "TabItem"},
+        {"do": "press", "name": ["Header"], "role": "MenuItem", "then": {"see": ["Edit Header", "Remove Header"]}},
+        {"do": "yours", "text": "Choose a style and type the text. Then choose Close Header and Footer."}
+      ],
+      "how": "On the Insert tab, choose Header, pick a style and type the text. Close Header and Footer or Esc brings you back.",
+      "source": "header",
+      "checked": "page",
+      "undo": "Header, then Remove Header."
+    },
+    {
+      "id": "word.footer",
+      "do": "Add a footer",
+      "say": [
+        "(add|insert|put|make|create|include) [a|the|in a|my] footer [to|on|in] [this|the|my|every|each|all] [the] [document|page|pages]",
+        "(add|insert|put) (text|something|a line) (at|to) the bottom of (every|each|all the) (page|pages)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert"], "role": "TabItem"},
+        {"do": "press", "name": ["Footer"], "role": "MenuItem", "then": {"see": ["Edit Footer", "Remove Footer"]}},
+        {"do": "yours", "text": "Choose a style and type the text. Then choose Close Header and Footer."}
+      ],
+      "how": "On the Insert tab, choose Footer, pick a style and type the text. Close Header and Footer or Esc brings you back.",
+      "source": "header",
+      "checked": "page",
+      "undo": "Footer, then Remove Footer."
+    },
+    {
+      "id": "word.update-fields",
+      "do": "Update this field",
+      "say": [
+        "(update|refresh) (this|the|the selected|these) (field|fields)"
+      ],
+      "steps": [
+        {"do": "key", "key": "F9", "then": {"unsure": true}}
+      ],
+      "how": "Click in the field and press F9.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the field selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "word.toc",
+      "do": "Add a table of contents",
+      "say": [
+        "(add|insert|put|make|create|build|generate) [me] [a|the|in a] (table of contents|toc|contents page|contents list) [here|for this|from my headings|from the headings]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["References"], "role": "TabItem"},
+        {"do": "press", "name": ["Table of Contents"], "role": "MenuItem", "then": {"see": ["Custom Table of Contents...", "Custom Table of Contents", "Remove Table of Contents"]}},
+        {"do": "yours", "text": "Choose one of the automatic styles."}
+      ],
+      "how": "Click where it should go. On the References tab, choose Table of Contents and an automatic style.",
+      "source": "toc",
+      "checked": "page",
+      "wrong": "It lists only text with a heading style. Choose Home, Styles, Heading 1 for a title.",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "word.toc-update",
+      "do": "Update the table of contents",
+      "say": [
+        "(update|refresh|redo) [the|my] (table of contents|toc|contents page|contents list)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["References"], "role": "TabItem"},
+        {"do": "press", "name": ["Update Table"], "role": "Button", "in": "Table of Contents", "then": {"see": ["Update entire table"]}},
+        {"do": "yours", "text": "Choose Update entire table for new headings too, then OK."}
+      ],
+      "how": "On the References tab, choose Update Table, Update entire table, then OK.",
+      "source": "toc",
+      "checked": "page",
+      "undo": "Ctrl+Z",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "word.footnote",
+      "do": "Add a footnote",
+      "say": [
+        "(add|insert|put|make|create|write) [a|an|in a|in an] footnote [here|to this|to this word|for this]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["References"], "role": "TabItem"},
+        {"do": "press", "name": ["Insert Footnote"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Click behind the word. On the References tab, choose Insert Footnote and type the note at the bottom of the page.",
+      "source": "notes",
+      "checked": "part",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "word.endnote",
+      "do": "Add an endnote",
+      "say": [
+        "(add|insert|put|make|create|write) [a|an|in a|in an] endnote [here|to this|to this word|for this]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["References"], "role": "TabItem"},
+        {"do": "press", "name": ["Insert Endnote"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Click behind the word. On the References tab, choose Insert Endnote and type the note at the end of the document.",
+      "source": "notes",
+      "checked": "part",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "word.comment",
+      "do": "Add a comment",
+      "say": [
+        "(add|insert|write|leave|put|make|new|start) [a|an] [new] comment [here|on this|to this|on this text|to this text|on this word]",
+        "comment on (this|this text|this word|this paragraph)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Review"], "role": "TabItem"},
+        {"do": "press", "name": ["New Comment"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Select the text. On the Review tab, choose New Comment and write it.",
+      "source": "comment",
+      "checked": "page",
+      "needs": "the text selected"
+    },
+    {
+      "id": "word.watermark",
+      "do": "Add a watermark",
+      "say": [
+        "(add|insert|put|make|create|use) [a|the] [draft|confidential] watermark [to|on|in|behind] [this|the|my|every|all] [document|page|pages|text]",
+        "(put|stamp|write) (draft|confidential) (across|behind) [the|every|all] [the] (page|pages|text|document)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Design"], "role": "TabItem"},
+        {"do": "press", "name": ["Watermark"], "role": "MenuItem", "then": {"see": ["Custom Watermark...", "Custom Watermark"]}},
+        {"do": "yours", "text": "Choose a watermark, or Custom Watermark for your own words or picture."}
+      ],
+      "how": "On the Design tab, choose Watermark, then DRAFT, CONFIDENTIAL or Custom Watermark.",
+      "source": "mark",
+      "checked": "page",
+      "undo": "Ctrl+Z"
     }
   ]
 }
