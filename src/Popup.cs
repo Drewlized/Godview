@@ -631,6 +631,7 @@ public partial class Popup : Window
                 Thread(q,"No change to serious mode.");return;
             }
             var priorPage=recentPage;
+            var windowPicked=TakeWindowPick();
             var choices=pendingChoice;pendingChoice=null;
             var contextLinks=restoredLinks;restoredLinks=null;
             recentPage=null;undoPage=priorPage;
@@ -656,7 +657,9 @@ public partial class Popup : Window
             State(2,"Thinking");
             var toolbar=!check && !discussingName && !conversationOnly && request!=1 && Navigate.IsChecked==true
                 ?Desktop.ToolbarIntent(q):null;
-            if(!check && !conversationOnly && !discussingName && request!=1 && Navigate.IsChecked==true &&
+            if(windowPicked!=null && !check && !conversationOnly && !discussingName && request!=1 &&
+               await WindowPicked(originalRequest,windowPicked,target,token) is string pickedAnswer){answer=pickedAnswer;windowsPrivate=true;}
+            else if(!check && !conversationOnly && !discussingName && request!=1 && Navigate.IsChecked==true &&
                Desktop.ContinueOnTab(q) is {} steps && Desktop.Browser(target)){
                 answer=await FollowInTab(steps,target,token,traceId);
             }
@@ -1126,6 +1129,7 @@ public partial class Popup : Window
             TraceStep("error "+ex.GetType().Name);HistoryEnded(traceId,TaskOutcome.Failed);
             if(ex is InvalidOperationException)RecordStop(ex);
             Thread(text??"Voice input",ex is TimeoutException or OperationCanceledException?"That took too long. Please try again.":ex is JsonException?NoSafeStep(text,target):ex.Message);
+            KeepWindowChoice(ex,text??"Voice input");
         }
         finally
         {
