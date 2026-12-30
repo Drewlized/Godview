@@ -28,5 +28,8 @@ jobs:
           Get-AppxPackage *Notepad* | ForEach-Object { "Notepad package: $($_.Name) $($_.Version)" }
           dotnet build tests/fast-typing -c Release -o typing-out -v q
           if ($LASTEXITCODE) { exit 1 }
+          # This throwaway computer shows a first-use account page over everything. Close that page.
+          Get-Process WWAHost,UserOOBEBroker,CloudExperienceHostBroker -ErrorAction SilentlyContinue | ForEach-Object { "INFO closing $($_.Name)"; $_ | Stop-Process -Force }
+          Start-Sleep 3
           Set-Location typing-out
           ./FastTyping.exe
