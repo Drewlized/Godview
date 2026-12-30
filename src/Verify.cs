@@ -627,6 +627,28 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             }
             Assert(ModelSafety.Required(ModelSafety.Q4Suffix).Length==3 && ModelSafety.Required("-other").Length==0 &&
                 !await ModelSafety.Verify("-unknown"),"Qwen4 split model and projector trust list");
+            var initialProfile=brain.Profile;
+            var initialModel=brain.Model;
+            try{
+                brain.SetProfile("Balanced","8B");
+                ModelInfo();
+                Assert(LocalPlan.Text.Contains("Windows runtime + 4B + 27B") &&
+                    SetUpLocal.Content.ToString()=="Set up and start Balanced" &&
+                    InstallLocalModel.Content.ToString()=="Install or verify 4B only",
+                    "Balanced setup exposes both models and distinguishes a partial repair");
+                using var fakeInstall=new CancellationTokenSource();
+                aiModelInstall=fakeInstall;
+                SetInstallationControls(SetUpLocal);
+                SetUpLocal.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                Assert(fakeInstall.IsCancellationRequested && SetUpLocal.IsEnabled &&
+                    !InstallEngineRuntime.IsEnabled && !InstallLocalModel.IsEnabled &&
+                    !M8B.IsEnabled && !ProfileGrid.IsEnabled,"Setup cancel is wired while other choices are locked");
+            }finally{
+                aiModelInstall=null;
+                SetInstallationControls(null);
+                brain.SetProfile(initialProfile,initialModel);
+                ModelInfo();
+            }
             var cardRequest=Desktop.PageIntent("Play that video.");
             Assert(cardRequest is {Kind:"video",Point:true,Operation:"open"},"Play that video uses the pointed page card");
             int PickTitle(string json,params string[] visible)=>Desktop.ResolveCardTitle(visible.Select(Desktop.CardTitleKey).ToArray(),json);

@@ -21,6 +21,20 @@ internal static class ModelSafety
     internal const string Q4Second=Q4Root+"Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf";
     internal const string Q4Vision=Q4Root+"mmproj-F16.gguf";
     internal const long Q4Bytes=23664328800L+11520258240L+899283200L;
+    internal static string Suffix(string model)=>model switch{
+        "2B"=>"-2B","4B"=>"-4B","8B"=>"","27B"=>"-27B",Qwen4 or Qwen4Cpu=>Q4Suffix,
+        _=>throw new ArgumentException("Unknown local model.",nameof(model))
+    };
+    // LFS sizes for the immutable revisions in strong-models.txt. Require
+    // exact lengths for space/range checks. The digest still establishes identity.
+    internal static long PinnedBytes(string name)=>name switch{
+        "model-2B.gguf"=>1107409952L,"vision-2B.gguf"=>445053216L,
+        "model-4B.gguf"=>2497281664L,"vision-4B.gguf"=>453974304L,
+        "model.gguf"=>5027784800L,"vision.gguf"=>752289728L,
+        "model-27B.gguf"=>13146393504L,"vision-27B.gguf"=>927607488L,
+        Q4First=>23664328800L,Q4Second=>11520258240L,Q4Vision=>899283200L,
+        _=>throw new InvalidDataException("Missing model size in the pinned catalog.")
+    };
     internal static string[] Required(string suffix)=>suffix switch{
         Q4Suffix=>[Q4First,Q4Second,Q4Vision],
         "" or "-2B" or "-4B" or "-27B"=>["model"+suffix+".gguf","vision"+suffix+".gguf"],
@@ -29,7 +43,8 @@ internal static class ModelSafety
     internal static bool Present(string name)
     {
         string path=ModelStore.EngineFile(name);
-        return PresentFile(path,name);
+        try{return new FileInfo(path) is {Exists:true} file && file.Length==PinnedBytes(name);}
+        catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
     }
     internal static bool Present(string dir,string name){
         return PresentFile(Path.Combine(dir,name),name);
@@ -71,7 +86,7 @@ internal static class ModelSafety
             ct.ThrowIfCancellationRequested();
             if(!pinned.TryGetValue(name,out var item))throw new InvalidDataException("Selected AI model file is missing from the pinned manifest: "+name);
             string path=Path.Combine(ModelStore.ManagedEngineRoot,name);
-            await ModelInstaller.InstallRemoteFileAsync(name,name,0,item.hash,item.url,path,progress,ct).ConfigureAwait(false);
+            await ModelInstaller.InstallRemoteFileAsync(name,name,PinnedBytes(name),item.hash,item.url,path,progress,ct).ConfigureAwait(false);
         }
         if(!await Verify(suffix,ct).ConfigureAwait(false))throw new InvalidDataException("The installed AI model failed its GGUF and SHA-256 checks.");
     }

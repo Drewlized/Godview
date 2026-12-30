@@ -233,7 +233,7 @@ internal sealed class Brain : IDisposable
         string runtime=ModelStore.EngineRuntimeDirectory;
         if(!File.Exists(Path.Combine(runtime,"llama-server.exe")))
             throw new FileNotFoundException("The local llama.cpp engine is not installed. Open Settings · Models and install the Windows Vulkan runtime.",Path.Combine(runtime,"llama-server.exe"));
-        string suffix = model switch { "2B"=>"-2B", "4B"=>"-4B", "8B"=>"", "27B"=>"-27B", ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu=>ModelSafety.Q4Suffix, _=>throw new ArgumentException("Unknown local model.") };
+        string suffix=ModelSafety.Suffix(model);
         var discovery=Stopwatch.StartNew();
         var assets=ModelSafety.Required(suffix);
         bool q4=ModelSafety.IsQwen4(model);

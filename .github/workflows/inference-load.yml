@@ -6,6 +6,7 @@ on:
     paths:
       - 'src/Brain.cs'
       - 'src/ModelSafety.cs'
+      - 'src/LocalModelSetup.cs'
       - 'src/ModelInstaller.cs'
       - 'src/ModelStore.cs'
       - 'src/strong-models.txt'
@@ -18,6 +19,7 @@ on:
     paths:
       - 'src/Brain.cs'
       - 'src/ModelSafety.cs'
+      - 'src/LocalModelSetup.cs'
       - 'src/ModelInstaller.cs'
       - 'src/ModelStore.cs'
       - 'src/strong-models.txt'
