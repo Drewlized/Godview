@@ -236,7 +236,7 @@ Examples:
     }
     /// <summary>The request was understood, but it is for another moment.</summary>
     internal const string Wait="later";
-    internal const string WaitReply="I can’t wait for a time or an event yet, so I changed nothing. Ask me again when you want it.";
+    internal const string WaitReply="I can wait for a set time, such as “in ten minutes”, but not for an event, so I changed nothing. Ask again with a time.";
     static string? Check(string item,string said,Func<string,int?> number)
     {
         int space=item.IndexOf(' ');
