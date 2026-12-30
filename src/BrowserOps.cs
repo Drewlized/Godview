@@ -64,15 +64,14 @@ public static partial class Desktop{
         AutomationElement[] Fields(){
             return Controls(doc,ControlType.Edit,ControlType.ComboBox).Where(e=>
                 UsableText(e) && (SearchName(e.Current.Name) || Regex.IsMatch(e.Current.Name+" "+e.Current.AutomationId+" "+e.Current.HelpText,
-                    @"(?i)\b(search|find|query|buscar|rechercher|suchen)\b|searchbox|searchinput|search[-_]?(?:field|query|text|input)"))).Take(2).ToArray();
+                    @"(?i)\b(search|find|query|buscar|rechercher|suchen)\b|searchbox|searchinput|search[-_]?(?:field|query|text|input)"))).Take(8).ToArray();
         }
         AutomationElement? box=null;
         for(int attempt=0;attempt<6;attempt++){
             ct.ThrowIfCancellationRequested();
             if(Val(doc)!=original || doc.Current.IsOffscreen)throw Error("The page changed before I found the search box.");
             var fields=Fields();
-            if(fields.Length>1)return "I found multiple search fields. Which one should I use?";
-            if(fields.Length==1){box=fields[0];break;}
+            if(fields.Length>0){box=BestField(fields);break;}
             if(attempt<5)ct.WaitHandle.WaitOne(160);
         }
         if(box==null)return "I found no accessible search field on this page. I left the tab unchanged.";
@@ -88,7 +87,7 @@ public static partial class Desktop{
             if(!document.SequenceEqual(live.GetRuntimeId()) || Val(live)!=original || CurrentTabKey(h,live)!=tab)
                 throw Error("The search tab or document changed.");
             var current=Fields();
-            if(current.Length!=1 || !current[0].GetRuntimeId().SequenceEqual(field) ||
+            if(!current.Any(f=>f.GetRuntimeId().SequenceEqual(field)) ||
                box.Current.BoundingRectangle!=rect || Val(box)!=expected || (focused && !box.Current.HasKeyboardFocus))
                 throw Error("The search field changed.");
             if(TopAt(point)!=h || !Receives(box,point))throw Error(Covering(h,point,"The search field"));
