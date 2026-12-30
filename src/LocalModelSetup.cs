@@ -38,8 +38,10 @@ internal sealed class LocalModelSetup
     }
 
     static bool Here(Step step)=>step.Suffix==null?ModelInstaller.EngineRuntimePresent():ModelSafety.Required(step.Suffix).All(ModelSafety.Present);
-    internal long MissingBytes()=>steps.Where(s=>!Here(s)).Sum(s=>s.Bytes);
-    internal bool NothingHere=>!steps.Any(s=>s.Suffix!=null && Here(s));
+    // File by file: a missing vision file is not a missing model.
+    internal long MissingBytes()=>steps.Where(s=>!Here(s)).Sum(s=>s.Suffix==null?s.Bytes:ModelSafety.Required(s.Suffix).Where(f=>!ModelSafety.Present(f)).Sum(ModelSafety.PinnedBytes));
+    /// <summary>No AI model of any size is on this PC.</summary>
+    internal static bool NoModelHere=>!new[]{"","-2B","-4B","-27B",ModelSafety.Q4Suffix}.Any(s=>ModelSafety.Required(s).All(ModelSafety.Present));
 
     internal Task Install(Action<string> status,CancellationToken token)=>
         Run(async (step,report,ct)=>{

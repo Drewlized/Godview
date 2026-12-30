@@ -3,6 +3,7 @@
 import sys,os,time,subprocess,pathlib
 if os.environ.get("GITHUB_ACTIONS")!="true":sys.exit("Only for a disposable GitHub runner.")
 sys.stdout.reconfigure(encoding="utf-8",errors="replace",line_buffering=True)
+import json,ctypes
 import uiautomation as ui,psutil,level,lowtoken
 app=pathlib.Path(sys.argv[1]).resolve();exe=str(app/"DrewOrbit.exe")
 bad=0
@@ -28,8 +29,18 @@ def dump():
         print("window",w.Name,w.BoundingRectangle)
         for c,d in ui.WalkControl(w,maxDepth=12):
             if c.Name or c.AutomationId:print("  "*d,c.ControlTypeName,repr(c.AutomationId),repr(c.Name[:90]),c.BoundingRectangle)
+admin=bool(ctypes.windll.shell32.IsUserAnAdmin())
+def start(*args):return lowtoken.start([exe,*args],str(app)) if admin else subprocess.Popen([exe,*args],cwd=app).pid
+prefs=app/"LocalProfile"/"Drew Orbit"/"preferences.json"
+def saved(name):return json.loads(prefs.read_text("utf-8")).get(name)
+def stop():
+    for p in psutil.process_iter(["name"]):
+        if p.info["name"]=="DrewOrbit.exe":
+            try:p.kill()
+            except psutil.Error:pass
+    time.sleep(1.5)
 def say(text):
-    lowtoken.start([exe,"--open"],str(app));time.sleep(1.2)
+    start("--open");time.sleep(1.2)
     box=find("Input")
     if not box:dump();sys.exit("The box to type in was not found.")
     box.SetFocus();box.SendKeys("{Ctrl}a",waitTime=.05);box.SendKeys(text,interval=.01,waitTime=.1)
@@ -38,7 +49,7 @@ def say(text):
     box.SendKeys("{Enter}",waitTime=.1);time.sleep(4)
     now=level.read();print(f"“{text}”: Windows has {now:.1f}% | {words('Answer')!r} | {words('CardText')!r}");return now
 first=level.read();print(f"Before: {first:.1f}%");level.write(83.7);start=level.read();print(f"Set for the test: {start:.1f}%")
-pid=lowtoken.start([exe],str(app));time.sleep(12)
+pid=start();time.sleep(12)
 try:
     print("process",pid,psutil.pid_exists(pid),"administrator:",lowtoken.elevated(pid),[w.Name for w in windows()])
     check(psutil.pid_exists(pid) and not lowtoken.elevated(pid),"the app runs, without administrator rights")
@@ -51,11 +62,17 @@ try:
     say("put it back");
     check(near(level.read(),a,.2),"“put it back” takes back the last one")
     check(near(say("what time is it"),a,.2),"another request changes nothing")
+    # The other settings, read from the file that Godview keeps them in.
+    say("talk quieter");check(saved("VoiceLoudness")==80,"“talk quieter” is saved")
+    say("put it back");check(saved("VoiceLoudness")==100,"and put back")
+    say("turn off animations");check(saved("Slow")==False,"“turn off animations” is about Windows, not about Godview")
+    say("use the small AI");check(saved("Profile")=="Gaming" and saved("AiChosen")==True,"the small AI")
+    say("put it back");check(saved("Profile")=="Balanced","and the everyday AI again")
+    stop();had=json.loads(prefs.read_text("utf-8"));had.update(Profile="Maximum",Model="27B");prefs.write_text(json.dumps(had),"utf-8")
+    pid=start();time.sleep(12)
+    say("stop using the large model");check(saved("Profile")=="Balanced" and saved("LargeAi")==False,"the very large AI stops, also when it was the only one")
+    say("put it back");check(saved("Profile")=="Balanced","going back to it needs a click")
     if bad:dump()
 finally:
-    for p in psutil.process_iter(["name"]):
-        if p.info["name"]=="DrewOrbit.exe":
-            try:p.kill()
-            except psutil.Error:pass
-    level.write(first)
+    stop();level.write(first)
 print("PASS" if not bad else f"{bad} FAILED");sys.exit(bad)

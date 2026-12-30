@@ -48,4 +48,4 @@ jobs:
         shell: pwsh
         env:
           PYTHONUTF8: 1
-        run: python tests/own-settings/windows/trial.py program
+        run: ./tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/FirstStart.ps1 -Minutes 12

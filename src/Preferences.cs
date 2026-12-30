@@ -11,7 +11,7 @@ using System.Windows.Controls;
 namespace DrewOrbit;
 public partial class Popup
 {
-    internal sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null,bool? FollowWindowsMotion=null,string? PointerPace=null,string? OpenKeys=null,bool MemoryOff=false,bool PlainBar=false,bool LightPanel=false,int VoiceLoudness=100,bool LargeAi=false);
+    internal sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null,bool? FollowWindowsMotion=null,string? PointerPace=null,string? OpenKeys=null,bool MemoryOff=false,bool PlainBar=false,bool LightPanel=false,int VoiceLoudness=100,bool? LargeAi=null,bool AiChosen=false,string StartNo="");
     private static readonly object PreferenceWriteGate=new();
     bool savedReferencePreference;
     bool updatingVoicePicker;
@@ -97,7 +97,7 @@ public partial class Popup
             };
             persistenceCloseGuardAttached=true;
         }
-        RestorePace(p);RestoreShortcut(p);voice.Loudness=p.VoiceLoudness;brain.LargeAllowed=p.LargeAi;RestoreMemory(p);BarLook.Plain=p.PlainBar;BarLook.Light=p.LightPanel;SetLook();GlowButtons(); SoundIcon();
+        RestorePace(p);RestoreShortcut(p);voice.Loudness=p.VoiceLoudness;RestoreStart(p);RestoreMemory(p);BarLook.Plain=p.PlainBar;BarLook.Light=p.LightPanel;SetLook();GlowButtons(); SoundIcon();
     }
     static string SavedModel(Pref p)=>p.Version<4 && p.Model=="2B"?"8B":
         p.Model is "2B" or "4B" or "27B" or ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu?p.Model:"8B";
@@ -175,6 +175,8 @@ public partial class Popup
         File.Copy(path,backup,false);
         return backup;
     }
+    // The last try to write the settings. A change in words says it when that failed.
+    bool saveFailed;
     bool Save()
     {
         if(!loaded || check || fieldMode)return false;
@@ -185,7 +187,7 @@ public partial class Popup
             if(preferencesLoadFailed && File.Exists(PrefFile))
                 recoveryBackup=PreserveCorruptPreferences(PrefFile);
             var speaker=savedVoiceUnavailable?savedVoiceIdentity:voice.Selected;
-            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,savedMouseSpeed,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true,FollowWindowsMotion.IsChecked==true,chosenPace?.ToString(),savedShortcut,memoryOff,BarLook.Plain,BarLook.Light,voice.Loudness,brain.LargeAllowed);
+            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,savedMouseSpeed,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true,FollowWindowsMotion.IsChecked==true,chosenPace?.ToString(),savedShortcut,memoryOff,BarLook.Plain,BarLook.Light,voice.Loudness,largeAi,aiChosen,string.Join(",",startNo));
             AtomicWritePreferences(PrefFile,JsonSerializer.Serialize(prefs));
             if(recoveryBackup!=null)
             {
@@ -196,10 +198,11 @@ public partial class Popup
             }
             else if(SettingsStatus!=null && SettingsStatus.Text.StartsWith("Could not save",StringComparison.Ordinal))SettingsStatus.Text="";
             if(VoiceStatus!=null && VoiceStatus.Text.StartsWith("Could not save",StringComparison.Ordinal))VoiceStatus.Text="";
-            return true;
+            saveFailed=false;return true;
         }
         catch
         {
+            saveFailed=true;
             const string message="Could not save settings. Check local storage permissions and try again.";
             if(SettingsStatus!=null)SettingsStatus.Text=message;
             if(VoiceStatus!=null)VoiceStatus.Text=message;
@@ -381,7 +384,7 @@ public partial class Popup
         string next=(string)((Button)s).Tag;
         if(brain.Online!=null || (brain.Profile==next && !brain.Failed))return;
         LocalProgress.Text="";
-        MarkPreferenceRecoveryAuthorized();
+        MarkPreferenceRecoveryAuthorized();AiChosen();
         StopSession();brain.Release();ApplyProfile(next,brain.Model);
         Save();ModelInfo();
         if(!check)await Prepare();
@@ -394,7 +397,7 @@ public partial class Popup
         if(brain.Profile=="Manual" && next==brain.Model && !brain.Failed){ModelInfo();return;}
         LocalProgress.Text="";
         AuthorizePreferenceRecovery(s,e);
-        StopSession();brain.Release();ApplyProfile("Manual",next);
+        AiChosen();StopSession();brain.Release();ApplyProfile("Manual",next);
         Save();ModelInfo();
         await Prepare();ModelInfo();
     }

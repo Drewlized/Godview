@@ -22,7 +22,9 @@ internal static class ChangeByVoice
     const string Voices="(?:voice|speech|talking|speaking|spoken (?:replies|answers|voice))(?: (?:volume|loudness|level))?";
     const string Mic="(?:the |my |your )?(?:microphone|mic|mike)";
     const string MicSize=Mic+"(?: (?:volume|level|sensitivity|gain))?";
-    const string Said="(?:(?:your |the |my |all )?(?:things|stuff|everything|replies|answers|messages|text))";
+    // "Your" is what makes it about Godview. "Read my messages out loud" is about the screen.
+    const string Yours="(?:your |godviews? )";
+    const string Said="(?:your (?:replies|answers|messages|text))",Spoken="(?:"+Said+"|(?:all )?(?:things|stuff|everything))";
     const string Aloud="(?:out loud|aloud|to me|out)";
     const string Ai="(?:ai|ai model|model|brain|language model)";
     const string Always="(?: (?:from now on|all the time|always|every time|anymore|any more|any longer))?";
@@ -30,10 +32,10 @@ internal static class ChangeByVoice
 
     static readonly (Regex Form,Func<Match,SettingChange?> Read)[] forms=[
         // Reading replies aloud.
-        (R($"(?:stop|quit|no more|dont|do not|never) (?:read|reading|say|saying|speak|speaking) (?:{Said} )?(?:out loud|aloud|to me)|(?:stop|quit|dont|do not|never) (?:read|reading|speak|speaking|say|saying) (?:your |the )?(?:replies|answers)(?: {Aloud})?"
-            +$"|(?:turn|switch) off {Your}(?:voice|speech|spoken (?:replies|answers|voice))|(?:turn|switch) {Your}(?:voice|speech|spoken (?:replies|answers)) off|mute (?:yourself|your voice|godview)|(?:text|words) only|(?:only|just) (?:show|write|use) (?:me )?(?:the |your )?(?:text|words|answers|replies)"),_=>new(Part.Aloud)),
-        (R($"(?:start )?(?:read|reading|say|saying|speak|speaking) {Said} (?:out loud|aloud|to me)|(?:answer|reply|talk|speak)(?: to me)? (?:out loud|aloud)|(?:read|speak) (?:your |the )(?:replies|answers)"
-            +$"|(?:turn|switch) on {Your}(?:voice|speech|spoken (?:replies|answers|voice))|(?:turn|switch) {Your}(?:voice|speech|spoken (?:replies|answers)) on|unmute (?:yourself|your voice|godview)"),_=>new(Part.Aloud,true)),
+        (R($"(?:stop|quit|no more|dont|do not|never) (?:read|reading|say|saying|speak|speaking) (?:{Spoken} )?(?:out loud|aloud|to me)|(?:stop|quit|dont|do not|never) (?:read|reading|speak|speaking|say|saying) your (?:replies|answers)(?: {Aloud})?"
+            +$"|(?:turn|switch) off (?:{Yours}(?:voice|speech)|{Your}spoken (?:replies|answers|voice))|(?:turn|switch) (?:{Yours}(?:voice|speech)|{Your}spoken (?:replies|answers)) off|mute (?:yourself|your voice|godview)|(?:answer|reply) (?:me )?(?:in|with) (?:text|words) only|(?:only|just) (?:show|write) (?:me )?your (?:answers|replies|text|words)"),_=>new(Part.Aloud)),
+        (R($"(?:start )?(?:read|reading|say|saying|speak|speaking) {Said} (?:out loud|aloud|to me)|(?:answer|reply|talk|speak)(?: to me)? (?:out loud|aloud)|(?:read|speak) your (?:replies|answers)"
+            +$"|(?:turn|switch) on (?:{Yours}(?:voice|speech)|{Your}spoken (?:replies|answers|voice))|(?:turn|switch) (?:{Yours}(?:voice|speech)|{Your}spoken (?:replies|answers)) on|unmute (?:yourself|your voice|godview)"),_=>new(Part.Aloud,true)),
 
         // How loud it talks. The PC's own volume is a different request.
         (R($"(?:talk|speak|be|say it|say things) (?:(?:much|way|even|a lot) )?(?:quieter|softer|less loud|less loudly|more (?:quietly|softly))|(?:talk|speak) (?:quietly|softly)|(?:turn|bring) down your {Voices}|(?:turn|bring) your {Voices} (?:way )?down|(?:lower|reduce|decrease) your {Voices}"
@@ -53,12 +55,14 @@ internal static class ChangeByVoice
         (R("(?:use|try|pick|choose|give me|switch to|change to|talk with|speak with|talk in|speak in) (?:a |an |another |the )?(?:(?:different|other|new|next|another) )?voice|(?:change|switch) (?:your|the) voice"),
             m=>Regex.IsMatch(m.Value,"different|other|new|next|another|^change|^switch your|^switch the")?new(Part.Voice):null),
         (R("(?:change|switch|set) (?:your|the) voice to (?:a |an |the )?(?<name>[a-z0-9 ]+?)(?: voice)?|(?:use|try|pick|choose|switch to|change to) (?:a |an |the )?(?<name>[a-z0-9 ]+?) voice"),
-            m=>new(Part.Voice,Name:Which(m.Groups["name"].Value,"different|other|new|next|another"))),
+            // A writing style, a product and "my own voice" are something else.
+            m=>Regex.IsMatch(m.Groups["name"].Value,@"^(?:active|passive|google|text|a|the|your|same|.*\bhundred\b.*|(?:my|his|her|their)\b.*|own)$|\b(?:in|on|for)\b")?null:new(Part.Voice,Name:Which(m.Groups["name"].Value,"different|other|new|next|another"))),
 
         // Which microphone, and how loud it is.
         (R($"(?:use|try|pick|choose|switch to|change to) (?:the |my |a |an )?(?:other|another|next|different|second) (?:microphone|mic|mike)|(?:change|switch) {Mic}s?|(?:change|switch) (?:the |my )?(?:microphones|mics)"),_=>new(Part.Microphone)),
         (R($"(?:change|switch|set) {Mic} to (?:the |my )?(?<name>[a-z0-9 ]+?)(?: (?:microphone|mic|mike|one))?|(?:use|try|pick|choose|switch to|change to|listen to|listen with) (?:the |my )?(?<name>[a-z0-9 ]+?) (?:microphone|mic|mike)"),
-            m=>Number(m,"name")==null?new(Part.Microphone,Name:Which(m.Groups["name"].Value,"other|another|next|different|second")):null),
+            // "In Discord" is that app's own setting.
+            m=>Number(m,"name")==null && !Regex.IsMatch(m.Groups["name"].Value,@"\b(?:in|on|for|inside)\b")?new(Part.Microphone,Name:Which(m.Groups["name"].Value,"other|another|next|different|second")):null),
         (R($"(?:turn|bring) down {MicSize}|(?:turn|bring) {MicSize} (?:way )?down|(?:lower|reduce|decrease) {MicSize}|make {MicSize} (?:quieter|softer|lower|less loud|less sensitive)|{MicSize}(?: (?:is|s))? (?:(?:way|much) )?too (?:loud|sensitive|high)"),_=>new(Part.MicrophoneLevel,Step:-1)),
         (R($"(?:turn|bring) up {MicSize}|(?:turn|bring) {MicSize} (?:way )?up|(?:raise|increase|boost) {MicSize}|make {MicSize} (?:louder|higher|more sensitive)|{MicSize}(?: (?:is|s))? (?:(?:way|much) )?too (?:quiet|soft|low)"),_=>new(Part.MicrophoneLevel,Step:1)),
         (R($"(?:set|turn|put|change) {MicSize} (?:up |down )?(?:to |at )(?<n>[a-z0-9 ]+?)(?: percent)?"),m=>Number(m) is >0 and int n?new(Part.MicrophoneLevel,Level:n):null),
@@ -72,31 +76,31 @@ internal static class ChangeByVoice
         // Looks.
         (R("(?:turn|switch) on (?:the )?moving glow|(?:turn|switch) (?:the )?moving glow on|(?:make|let) the glow move"),_=>new(Part.GlowMoves,true)),
         (R("(?:turn|switch) off (?:the )?moving glow|(?:turn|switch) (?:the )?moving glow off|stop the glow (?:from )?moving|make the glow (?:still|steady|stand still)|keep the glow still"),_=>new(Part.GlowMoves)),
-        (R("(?:use |show )?(?:less|fewer|reduce) (?:motion|movement|animations?)|(?:turn|switch) off (?:your |the |all )?(?:animations?|motion)|(?:turn|switch) (?:your |the |all )?(?:animations?|motion) off|(?:stop|no more) (?:your |the |all )?animations?"),_=>new(Part.LessMotion,true)),
-        (R("(?:use |show )?more (?:motion|movement|animations?)|(?:turn|switch) on (?:your |the |all )?(?:animations?|motion)|(?:turn|switch) (?:your |the |all )?(?:animations?|motion)(?: back)? on|bring back (?:your |the )?animations?"),_=>new(Part.LessMotion)),
+        (R("(?:use |show )?(?:less|fewer) (?:motion|movement|animations?)|reduce your (?:motion|movement|animations?)|(?:turn|switch) off your (?:animations?|motion)|(?:turn|switch) your (?:animations?|motion) off|(?:stop|no more of) your animations?"),_=>new(Part.LessMotion,true)),
+        (R("(?:use |show )?more (?:motion|movement|animations?)|(?:turn|switch) on your (?:animations?|motion)|(?:turn|switch) your (?:animations?|motion)(?: back)? on|bring back your animations?"),_=>new(Part.LessMotion)),
         (R("(?:follow|use|copy) (?:the )?windows (?:animation|motion)(?: settings?)?"),_=>new(Part.WindowsMotion,true)),
         (R("(?:dont|do not|stop) (?:follow|following|using|copying) (?:the )?windows (?:animation|motion)(?: settings?)?"),_=>new(Part.WindowsMotion)),
-        (R("(?:hide|remove|get rid of|turn off|lose) (?:the |your )?(?:orb|circle|ball)|turn (?:the |your )?(?:orb|circle|ball) off|(?:use|show|give me) (?:the |a |only the |just the )?(?:plain|small|simple) bar|make (?:the|your) bar plain"),_=>new(Part.Orb)),
-        (R("(?:show|bring back|turn on|use) (?:me )?(?:the |your )?(?:orb|circle|ball)|turn (?:the |your )?(?:orb|circle|ball)(?: back)? on"),_=>new(Part.Orb,true)),
+        (R("(?:hide|remove|get rid of|turn off|lose) (?:(?:the |your )?orb|your (?:circle|ball))|turn (?:(?:the |your )?orb|your (?:circle|ball)) off|(?:use|show|give me) (?:(?:the |a |only the |just the )?plain|(?:only |just )?your (?:plain|small|simple)) bar|make (?:the|your) bar plain"),_=>new(Part.Orb)),
+        (R("(?:show|bring back|turn on|use) (?:me )?(?:(?:the |your )?orb|your (?:circle|ball))|turn (?:(?:the |your )?orb|your (?:circle|ball))(?: back)? on"),_=>new(Part.Orb,true)),
         (R("(?:make|turn) (?:the |your )?(?:(?:godview|settings) )?(?:bar|panel|bar and panel) (?:white|light|bright)|use (?:the |a )?(?:white|light) (?:bar|panel)"),_=>new(Part.Light,true)),
         (R("(?:make|turn) (?:the |your )?(?:(?:godview|settings) )?(?:bar|panel|bar and panel) (?:black|dark)|use (?:the |a )?(?:black|dark) (?:bar|panel)"),_=>new(Part.Light)),
-        (R("(?:keep|leave|put) (?:the |your )(?:godview )?bar (?:on top|in front|above everything)|(?:keep|stay) (?:yourself )?(?:always )?on top|always stay on top"),_=>new(Part.OnTop,true)),
+        (R("(?:keep|leave|put) (?:the |your )(?:godview )?bar (?:on top|in front|above everything)|keep yourself (?:always )?on top"),_=>new(Part.OnTop,true)),
         (R("(?:dont|do not|stop) (?:keep|keeping|leave|leaving) (?:the |your )(?:godview )?bar (?:on top|in front|above everything)|(?:dont|do not|stop) (?:stay|staying|being) (?:always )?on top|let (?:other )?(?:windows|apps) cover (?:the |your |you)(?:bar)?"),_=>new(Part.OnTop)),
         (R("(?:keep|remember|save) (?:my |the )?(?:timers|reminders|timers and reminders) (?:after|through|when) (?:a |i |the |you )?(?:pc |computer )?(?:restarts?|reboots?|close)"),_=>new(Part.KeepTimers,true)),
         (R("(?:dont|do not|stop) (?:keep|keeping|remember|remembering|save|saving) (?:my |the )?(?:timers|reminders|timers and reminders) (?:after|through|when) (?:a |i |the |you )?(?:pc |computer )?(?:restarts?|reboots?|close)"),_=>new(Part.KeepTimers)),
 
         // How it answers.
-        (R("(?:give me|give|use|write) (?:me )?(?:(?:much|even) )?(?:short|shorter|brief|briefer) (?:answers|replies)|(?:keep|make) your (?:answers|replies) (?:(?:much|even) )?(?:short|shorter|brief|briefer)|(?:answer|reply) (?:me )?(?:more briefly|briefly|shorter|short)|your (?:answers|replies) are too long"),_=>new(Part.Answers,Name:"short")),
-        (R("(?:give me|give|use|write) (?:me )?(?:(?:much|even) )?(?:long|longer|more detailed|detailed) (?:answers|replies)|make your (?:answers|replies) (?:(?:much|even) )?(?:long|longer|more detailed|detailed)|(?:answer|reply) (?:me )?(?:in more detail|with more detail)|your (?:answers|replies) are too short"),_=>new(Part.Answers,Name:"long")),
-        (R("(?:give me|give|use|write) (?:me )?(?:normal|regular) (?:answers|replies)|(?:keep|make) your (?:answers|replies) normal|(?:answer|reply) normally"),_=>new(Part.Answers,Name:"normal")),
+        (R("(?:give me|give|use) (?:me )?(?:(?:much|even) )?(?:short|shorter|brief|briefer) (?:answers|replies)|write your (?:answers|replies) (?:short|shorter|brief|briefer)|(?:keep|make) your (?:answers|replies) (?:(?:much|even) )?(?:short|shorter|brief|briefer)|(?:answer|reply) (?:me )?(?:more briefly|briefly|shorter|short)|your (?:answers|replies) are too long"),_=>new(Part.Answers,Name:"short")),
+        (R("(?:give me|give|use) (?:me )?(?:(?:much|even) )?(?:long|longer|more detailed|detailed) (?:answers|replies)|make your (?:answers|replies) (?:(?:much|even) )?(?:long|longer|more detailed|detailed)|(?:answer|reply) (?:me )?(?:in more detail|with more detail)|your (?:answers|replies) are too short"),_=>new(Part.Answers,Name:"long")),
+        (R("(?:give me|give|use) (?:me )?(?:normal|regular) (?:answers|replies)|(?:keep|make) your (?:answers|replies) normal|(?:answer|reply) normally"),_=>new(Part.Answers,Name:"normal")),
 
         // These are about safety, privacy, online services or keys. Turning a guard on is free, anything else needs a click.
         (R("(?:always )?ask me (?:first )?before (?:you )?(?:do|doing|act|acting|click|clicking)(?: (?:anything|something|things|on anything|on things))?|always ask (?:me )?first|(?:always )?ask me first|(?:dont|do not) (?:do|click) anything without asking(?: me)?"),_=>new(Part.AskFirst,true)),
         (R("(?:stop|quit) asking (?:me )?(?:for permission|for approval|before (?:everything|you act|you do (?:things|anything|something))|all the time|every time|first)|(?:dont|do not) ask me (?:every time|all the time|first|before (?:everything|you act|you do (?:things|anything|something)))|(?:act|do things|work) without asking(?: me)?"),_=>new(Part.AskFirst)),
         (R("(?:turn|switch) off (?:your |the )?memory|(?:turn|switch) (?:your |the )?memory off"),_=>new(Part.Memory)),
         (R("(?:turn|switch) on (?:your |the )?memory|(?:turn|switch) (?:your |the )?memory(?: back)? on"),_=>new(Part.Memory,true)),
-        (R($"(?:use|switch to|change to|go to) (?:the |your |a )?(?:small|smaller|smallest|light|lighter|lightest|gaming) (?:{Ai}|profile|mode)|gaming (?:profile|mode)|turn on gaming mode"),_=>new(Part.Model,Name:"Gaming")),
-        (R($"(?:use|switch to|change to|go to|go back to) (?:the |your |a )?(?:normal|everyday|regular|balanced|usual) (?:{Ai}|profile)|turn off gaming mode"),_=>new(Part.Model,Name:"Balanced")),
+        (R($"(?:use|switch to|change to|go to) (?:the |your |a )?(?:small|smaller|smallest|light|lighter|lightest|gaming) {Ai}|(?:use|switch to|change to|go to|turn on) your gaming (?:profile|mode)"),_=>new(Part.Model,Name:"Gaming")),
+        (R($"(?:use|switch to|change to|go to|go back to) (?:the |your |a )?(?:normal|everyday|regular|balanced|usual) {Ai}|(?:use|switch to|change to|go to|go back to) your (?:normal|everyday|regular|balanced|usual) profile|turn off your gaming mode"),_=>new(Part.Model,Name:"Balanced")),
         (R($"(?:use|allow|turn on) (?:the |your |a )?(?:very |really )?(?:large|largest|big|biggest|huge|27b|smartest) (?:{Ai})(?: for (?:hard|difficult|big) (?:questions|things|tasks))?"),_=>new(Part.LargeModel,true)),
         (R($"(?:dont use|do not use|stop using|turn off|never use) (?:the |your |a )?(?:very |really )?(?:large|largest|big|biggest|huge|27b|smartest) (?:{Ai})"),_=>new(Part.LargeModel)),
         (R("(?:use|switch to|turn on|connect|set up) (?:an? |the )?(?:online|cloud|internet) (?:"+Ai+"|provider|service)|(?:use|switch to|connect) (?:openai|open ai|chatgpt|claude|anthropic|gemini|google|openrouter|groq) (?:for (?:your |the )?(?:answers|replies|ai|brain)|as (?:your|the) (?:ai|model|brain))"),_=>new(Part.Open,Name:"online")),

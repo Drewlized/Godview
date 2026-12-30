@@ -82,8 +82,8 @@ Check(Pick(Items("Emma · British Female", "Adam · American Male"), "Emma · Br
 
 // The first start: one thing at a time.
 var need = T("StartNeed");
-object Pc(long speech = 0, long ai = 0, bool small = false, long? disk = 500_000_000_000, bool blocked = false, int mics = 1, bool unplugged = false, bool loud = false, int? memory = 16000, bool ready = true) =>
-    New("PcHas", speech, ai, small, disk, blocked, mics, unplugged, loud, memory, ready);
+object Pc(long speech = 0, long ai = 0, bool small = false, long? disk = 500_000_000_000, bool blocked = false, int mics = 1, bool unplugged = false, bool loud = false, int? memory = 16000, bool ready = true, bool large = false) =>
+    New("PcHas", speech, ai, small, disk, blocked, mics, unplugged, loud, memory, ready, large);
 Delegate Skip(params string[] names)
 {
     var p = System.Linq.Expressions.Expression.Parameter(need);
@@ -101,13 +101,15 @@ Check(Need(Pc(speech: 700_000_000, disk: 1_000_000_000)) == "Space", "a full dri
 Check(Need(Pc(speech: 700_000_000, disk: null)) == "Files", "an unknown drive does not stop the setup");
 Check(Need(Pc(blocked: true, mics: 0)) == "Blocked" && Need(Pc(mics: 0)) == "NoMicrophone" && Need(Pc(unplugged: true)) == "Unplugged", "the microphone");
 Check(Need(Pc(loud: true, memory: 900)) == "TooLoud" && Need(Pc(memory: 900)) == "Memory" && Need(Pc(memory: 900, ready: false)) == "-" && Need(Pc(memory: null)) == "-", "level, then memory");
-foreach (var pc in new[] { Pc(speech: 700_000_000), Pc(ai: 2_980_000_000), Pc(speech: 700_000_000, ai: 2_000_000_000, small: true), Pc(speech: 1, disk: 5), Pc(blocked: true), Pc(mics: 0), Pc(unplugged: true), Pc(loud: true), Pc(memory: 900) })
+foreach (var pc in new[] { Pc(speech: 700_000_000), Pc(ai: 2_980_000_000), Pc(speech: 700_000_000, ai: 2_000_000_000, small: true), Pc(speech: 1, disk: 5), Pc(blocked: true), Pc(mics: 0), Pc(unplugged: true), Pc(loud: true), Pc(memory: 900), Pc(large: true) })
 {
     var line = Next(pc)!;
     string text = (string)Part(line, "Line")!, button = (string)Part(line, "Button")!, bar = (string)Part(line, "Bar")!;
     Check(text.Length <= 95 && button.Length <= 20 && bar.Length <= 40, $"short enough: {text}");
     Console.WriteLine($"  [{bar}] {text} ({button})");
 }
+Check(Need(Pc(large: true, blocked: true)) == "Blocked" && Need(Pc(large: true, memory: 900)) == "Large" && Need(Pc(large: true), "Large") == "-", "the very large AI is asked about once");
+Check(((string)Part(Next(Pc(speech: 3_000_000_000, disk: 3_800_000_000)), "Line")!).Contains("200 MB more"), "a full drive says how much more is needed");
 Check((bool)Call("FirstStart", "Small", 8_400_000_000L)! && !(bool)Call("FirstStart", "Small", 16_800_000_000L)! && !(bool)Call("FirstStart", "Small", 0L)!, "8 GB takes the small AI");
 
 // The setup never takes the very large model by itself.
@@ -120,6 +122,8 @@ string Uses(Func<string, bool> here) => (string)Ask(brain, "Available", "27B", h
 Check(Uses(_ => true) == "4B", "the very large model stays asleep even when it is on the PC");
 T("Brain").GetProperty("LargeAllowed", Own)!.SetValue(brain, true);
 Check(Uses(_ => true) == "27B" && Uses(m => m == "4B") == "4B", "allowed, it answers hard questions if it is there");
+T("Brain").GetProperty("LargeAllowed", Own)!.SetValue(brain, false);
+Check(Uses(m => m == "27B") == "4B", "without permission it never answers, also when it is the only one here");
 
 // The microphone level. Made-up sound, never a recording.
 object Meter() => New("MicLevel");
@@ -131,10 +135,21 @@ string Level(double loud, float gain, int packets, double quietShare = 0)
     for (int i = 0; i < packets; i++) { Ask(m, "Offer", talk, talk.Length, gain); for (int k = 0; k < quietShare * 10; k++) Ask(m, "Offer", room, room.Length, gain); }
     return Part(m, "Now")!.ToString()!;
 }
-Check(Level(3, 1, 30) == "Microphone" && Level(3, 1, 10) == "None", "a distorted voice is found after about a second of talking");
+Check(Level(3, 1, 110) == "Microphone" && Level(3, 1, 60) == "None", "a distorted voice is found after some seconds of talking");
 Check(Level(.5, 1, 200) == "None" && Level(.99, 1, 200) == "None", "a loud but clean voice is fine");
-Check(Level(.5, 4, 30) == "Gain", "Godview's own gain can be the cause");
-Check(Level(3, 1, 30, 1) == "Microphone", "silence between the words doesn't hide it");
+Check(Level(.5, 4, 110) == "Gain", "Godview's own gain can be the cause");
+{
+    // Three seconds of shouting in one go, then a normal voice: not a loud microphone.
+    var m = Meter(); byte[] shout = Bytes(Tone(3)), talk = Bytes(Tone(.5));
+    for (int i = 0; i < 35; i++) Ask(m, "Offer", shout, shout.Length, 1f);
+    for (int i = 0; i < 90; i++) Ask(m, "Offer", talk, talk.Length, 1f);
+    Check(Part(m, "Now")!.ToString() == "None", "one shout is not a loud microphone");
+    for (int i = 0; i < 400; i++) Ask(m, "Offer", shout, shout.Length, 1f);
+    Check(Part(m, "Now")!.ToString() == "Microphone", "distorted all the time is");
+    Ask(m, "Reset");
+    Check(Part(m, "Now")!.ToString() == "None", "after a change only new sound counts");
+}
+Check(Level(3, 1, 110, 1) == "Microphone", "silence between the words doesn't hide it");
 var limits = T("MicLevel");
 Check((int)limits.GetMethod("Down", Any)!.Invoke(null, [100])! == 65 && (int)limits.GetMethod("Down", Any)!.Invoke(null, [10])! == 15 && (float)limits.GetMethod("LessGain", Any)!.Invoke(null, [4f])! == 2.6f, "steps down");
 

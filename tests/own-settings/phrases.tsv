@@ -40,7 +40,7 @@ always listen	KeepListening on
 only listen when I press the button	KeepListening off
 turn off the moving glow	GlowMoves off
 fewer animations	LessMotion on
-turn the animations back on	LessMotion off
+turn your animations back on	LessMotion off
 hide the orb	Orb off
 bring back the orb	Orb on
 make the bar white	Light on
@@ -58,7 +58,7 @@ act without asking	AskFirst off
 turn off your memory	Memory off
 turn your memory back on	Memory on
 use the small AI	Model Gaming
-gaming mode	Model Gaming
+use your gaming profile	Model Gaming
 use the everyday model	Model Balanced
 use the very large model	LargeModel on
 stop using the large model	LargeModel off
@@ -112,3 +112,35 @@ set my microphone up	-
 open microphone settings	-
 don't change your voice	-
 how do I turn off your voice	-
+read my messages out loud	-
+read the text out loud	-
+read the answers to me	-
+read everything out loud	-
+stop reading everything out loud	Aloud off
+only show your answers	Aloud off
+text only	-
+only show answers	-
+turn off speech	-
+turn off the voice	-
+turn on your voice	Aloud on
+remove the circle	-
+hide your circle	Orb off
+use a simple bar	-
+use the plain bar	Orb off
+turn off animations	-
+turn off your animations	LessMotion on
+reduce motion	-
+write short answers	-
+stay on top	-
+always stay on top	-
+switch to light mode	-
+use small mode	-
+switch to the gaming profile	-
+gaming mode	-
+turn on gaming mode	-
+switch to the light AI	Model Gaming
+switch the microphone to headset in Discord	-
+switch the microphone to headset	Microphone headset
+use passive voice	-
+use my own voice	-
+use google voice	-

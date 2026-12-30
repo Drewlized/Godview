@@ -13,7 +13,15 @@ public partial class Popup
 {
     // What was already said since Godview started. Closing the line is an answer too.
     readonly HashSet<StartNeed> startSaid=[];
-    bool startLooking,startAgain,startFilesOn,startSmallAi;
+    // Closed with the X. That is a no for the next starts too, until the thing was fixed and is missing again.
+    readonly HashSet<StartNeed> startNo=[];
+    StartNeed? startCard;
+    bool startLooking,startAgain,startFilesOn,speechNext;
+    // What the pressed card named. Nothing else is downloaded.
+    bool startAi,startSmallAi;
+    // Whether the person ever chose an AI, and what they said about the very large one. Null: never asked.
+    bool aiChosen;
+    bool? largeAi;
     DispatcherTimer? filesTimer;
     string[] startFiles=[];
 
@@ -26,6 +34,31 @@ public partial class Popup
             IsVisibleChanged+=First;
         }else CheckStart(false);
     }
+    void RestoreStart(Pref p){
+        largeAi=p.LargeAi;brain.LargeAllowed=largeAi==true;aiChosen=p.AiChosen;startNo.Clear();
+        foreach(string name in (p.StartNo??"").Split(','))if(Enum.TryParse(name,out StartNeed need) && Enum.IsDefined(need))startNo.Add(need);
+    }
+    int aiChoice; // Counts the choices, so the newest one wins.
+    void AiChosen(){aiChosen=true;startSmallAi=false;aiChoice++;}
+    void AllowLarge(bool on){largeAi=brain.LargeAllowed=on;Keep();}
+    void StartDeclined(){
+        if(startCard is not {} need)return;
+        startCard=null;
+        if(need==StartNeed.Large){AllowLarge(false);return;}
+        if(need==StartNeed.TooLoud)return; // Said again when it is heard again.
+        startNo.Add(need);Keep();
+    }
+    // No job, no waiting request and no question. A new card must never cover a question that a "yes" would still answer.
+    bool NothingOpen=>session==null && !modal && mode!=4 && heardOpen==null && !QuestionOpen && pendingTurns.Count==0 && pausedTask==null && possibleStop==null;
+    bool CardFree=>!(mini && (cardNote || cardReview));
+    async void WhenFree(Action run,bool overNote=false,Func<bool>? still=null){
+        while(!NothingOpen || !overNote && !CardFree){
+            if(Dispatcher.HasShutdownStarted)return;
+            await Task.Delay(250);
+        }
+        if(!Dispatcher.HasShutdownStarted && still?.Invoke()!=false)run();
+    }
+    void StartNotice(StartNeed need,string text,string button,Action action){Notice("",text,button,action);if(cardNote)startCard=need;}
     // Reads files, the microphone list and two Windows settings. It never opens the microphone and never loads a model.
     async void CheckStart(bool done){
         if(check || fieldMode)return;
@@ -33,16 +66,21 @@ public partial class Popup
         startLooking=true;
         try{
             if(!done && shortcutNotice!=null)await Task.Delay(6000);
-            var has=await LookAtPc();
-            for(int i=0;i<240 && (session!=null || modal || mode==4);i++)await Task.Delay(500);
+            // Looked at again after a wait, because the person may have changed something.
+            PcHas has;
+            do{
+                while(!NothingOpen || !CardFree){if(Dispatcher.HasShutdownStarted)return;await Task.Delay(500);}
+                has=await LookAtPc();
+            }while(!NothingOpen || !CardFree);
             if(Dispatcher.HasShutdownStarted || startFilesOn || aiModelInstall!=null)return;
-            var line=FirstStart.Next(has,startSaid.Contains);
+            bool files=has.SpeechMissing+has.AiMissing>0;
+            if(startNo.RemoveWhere(n=>n is StartNeed.Files or StartNeed.Space?!files:FirstStart.Next(has,x=>x!=n)==null)>0)Save();
+            var line=FirstStart.Next(has,n=>startSaid.Contains(n) || startNo.Contains(n));
             if(line==null){if(done && FirstStart.Next(has,_=>false)==null)story.Say(BarKind.Done,"Everything is ready",Now,4000);RefreshPill();return;}
             startSaid.Add(line.Need);
-            if(line.Need==StartNeed.Files)toldAboutAi=true;
-            startSmallAi=has.SmallAi;
+            if(line.Need==StartNeed.Files && has.AiMissing>0)toldAboutAi=true;
             if(!mini && IsVisible){Caption(line.Line);return;}
-            Notice("",line.Line,line.Button,()=>FixStart(line.Need));
+            StartNotice(line.Need,line.Line,line.Button,()=>FixStart(line.Need,has));
             story.Say(BarKind.Problem,line.Bar,Now,45000);RefreshPill();
         }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or InvalidOperationException){Flow(0,"start check · "+ex.GetType().Name);}
         finally{startLooking=false;if(startAgain){startAgain=false;CheckStart(true);}}
@@ -50,20 +88,21 @@ public partial class Popup
     async Task<PcHas> LookAtPc(){
         var speech=MissingSpeechFiles();
         string profile=brain.Profile,model=brain.Model;
-        bool online=brain.Online!=null;
+        bool online=brain.Online!=null,chosen=aiChosen,unasked=largeAi==null;
         string saved=AudioSetup.SavedMicrophone;
         var microphones=await AudioSetup.Microphones();
         return await Task.Run(()=>{
             var plan=new LocalModelSetup(profile,model,LocalModelSetup.Scope.Profile);
             long ai=online?0:plan.MissingBytes();
             // Only before anything was chosen or downloaded. Later the choice belongs to the person.
-            bool small=ai>0 && profile=="Balanced" && plan.NothingHere && FirstStart.Small(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes);
+            bool small=ai>0 && profile=="Balanced" && !chosen && LocalModelSetup.NoModelHere && FirstStart.Small(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes);
             if(small)ai=new LocalModelSetup("Gaming","2B",LocalModelSetup.Scope.Profile).MissingBytes();
             long? free=null;
             try{free=new DriveInfo(Path.GetPathRoot(ModelStore.Root)!).AvailableFreeSpace;}catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){}
             int real=microphones.Count(m=>m.Id!="" && !m.Name.EndsWith("(unplugged)",StringComparison.Ordinal));
             return new PcHas(speech.Sum(ModelInstaller.ComponentBytes),ai,small || profile=="Gaming",free,MicrophoneBlocked(),real,saved!="" && microphones.Any(m=>m.Id==saved && m.Name.EndsWith("(unplugged)",StringComparison.Ordinal)),
-                MicLevel.Mine.Now!=MicLevel.Cause.None,EngineRest.FreeMemoryMiB(),!online && ai==0);
+                MicLevel.Mine.Now!=MicLevel.Cause.None,EngineRest.FreeMemoryMiB(),!online && ai==0,
+                unasked && !online && profile=="Balanced" && LargeHere());
         });
     }
     // The same rules as MissingSpeech, but it names the files. Small ones first.
@@ -81,13 +120,14 @@ public partial class Popup
         const string at=@"\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone";
         return new[]{@"HKEY_LOCAL_MACHINE"+at,"HKEY_CURRENT_USER"+at,"HKEY_CURRENT_USER"+at+@"\NonPackaged"}.Any(key=>string.Equals(Registry.GetValue(key,"Value",null) as string,"Deny",StringComparison.OrdinalIgnoreCase));
     }
-    void FixStart(StartNeed need){
+    void FixStart(StartNeed need,PcHas? has=null){
         switch(need){
-            case StartNeed.Files:GetFiles();return;
+            case StartNeed.Files:GetFiles(has is {AiMissing:>0},has is {AiMissing:>0,SmallAi:true});return;
             case StartNeed.Space:OpenStartPage("ms-settings:storagesense",need);return;
             case StartNeed.Blocked:OpenStartPage("ms-settings:privacy-microphone",need);return;
             case StartNeed.NoMicrophone:startSaid.Remove(need);CheckStart(true);return;
-            case StartNeed.Unplugged:Caption(Listens("")?"I listen with the Windows default microphone now.":AudioTrouble);CheckStart(true);return;
+            case StartNeed.Unplugged:UseDefaultMicrophone();return;
+            case StartNeed.Large:AllowLarge(true);ModelInfo();Caption("I’ll use the very large AI for hard questions.");return;
             case StartNeed.TooLoud:{
                 var before=lastChange;
                 string reply=MicrophoneLevel(new(Part.MicrophoneLevel,Step:-1),clicked:true);
@@ -102,36 +142,64 @@ public partial class Popup
                 return;
         }
     }
+    // A headset can connect late. Then the choice of the person stays.
+    async void UseDefaultMicrophone(){
+        string saved=AudioSetup.SavedMicrophone;
+        bool back=(await AudioSetup.Microphones()).Any(m=>m.Id==saved && saved!="" && !m.Name.EndsWith("(unplugged)",StringComparison.Ordinal));
+        Caption(back?"Your microphone is back, so I use that one.":Listens("")?"I listen with the Windows default microphone now.":AudioTrouble);
+        CheckStart(true);
+    }
     void OpenStartPage(string uri,StartNeed need){
         try{windows.OpenPage(uri);}
         catch(Exception e) when(e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException){Caption("Windows didn’t open that page.");}
         // Coming back to the bar looks again.
         startSaid.Remove(need);
-        void Back(object? s,EventArgs e){Activated-=Back;CheckStart(true);}
+        void Back(object? s,EventArgs e){
+            Activated-=Back;
+            // The level may be different now. Only new sound can say that it is still too loud.
+            if(need==StartNeed.TooLoud)MicLevel.Mine.Reset();
+            CheckStart(true);
+        }
         Activated+=Back;
     }
     void MicrophoneTooLoud(MicLevel.Cause cause)=>Dispatcher.BeginInvoke(async()=>{
-        if(!Live || check || fieldMode || !startSaid.Add(StartNeed.TooLoud))return;
+        if(check || fieldMode)return;
+        if(!Live){MicLevel.Mine.Reset();return;}
+        if(!startSaid.Add(StartNeed.TooLoud))return;
         // The person is talking right now, and their request would close the line again. Wait for a quiet moment.
-        try{for(int i=0,quiet=0;i<160 && quiet<6;i++){quiet=session==null && heard=="" && mode is 0 or 1?quiet+1:0;await Task.Delay(250);}}
-        catch(Exception){return;}
-        if(Dispatcher.HasShutdownStarted)return;
-        if(!Live || mode==4){startSaid.Remove(StartNeed.TooLoud);MicLevel.Mine.Reset();return;}
+        for(int quiet=0;quiet<6;){
+            await Task.Delay(250);
+            if(Dispatcher.HasShutdownStarted)return;
+            if(!Live){startSaid.Remove(StartNeed.TooLoud);MicLevel.Mine.Reset();return;}
+            quiet=NothingOpen && CardFree && heard=="" && mode is 0 or 1?quiet+1:0;
+        }
         if(FirstStart.Next(new(0,0,false,null,false,1,false,true,null,false),_=>false) is not {} line)return;
-        Notice("",line.Line,line.Button,()=>{startSaid.Remove(StartNeed.TooLoud);FixStart(line.Need);});
+        StartNotice(line.Need,line.Line,line.Button,()=>{startSaid.Remove(StartNeed.TooLoud);FixStart(line.Need);});
         story.Say(BarKind.Problem,line.Bar,Now,45000);RefreshPill();
     });
 
     // Speech first, because it is small and voice then works while the AI is still coming.
-    // The AI is the everyday model. The very large one is never part of this.
-    void GetFiles(){
-        if(startFilesOn || aiModelInstall!=null)return;
+    // The AI comes only when the pressed card named it. The very large one is never part of this.
+    void GetFiles(bool ai,bool small){
+        if(startFilesOn){setupHidden=false;RefreshPill();NoteCard("My speech files are already on their way. You can type to me now.");return;}
         startFiles=MissingSpeechFiles();
-        if(startFiles.Length==0){GetAi();return;}
+        if(aiModelInstall!=null){
+            if(startFiles.Length==0)return;
+            NoteCard("My AI is still downloading. My speech files come right after it.");
+            if(!speechNext){speechNext=true;AfterAi();}
+            return;
+        }
+        startAi=ai;startSmallAi=small;
+        if(startFiles.Length==0){if(ai)GetAi();else CheckStart(true);return;}
         startFilesOn=true;setupHidden=false;story.Clear();
         foreach(string id in startFiles)ModelDownloads.Queue(id);
         if(filesTimer==null){filesTimer=new(){Interval=TimeSpan.FromMilliseconds(500)};filesTimer.Tick+=(_,_)=>WatchFiles();}
         filesTimer.Start();WatchFiles();
+    }
+    async void AfterAi(){
+        while(aiModelInstall!=null && !Dispatcher.HasShutdownStarted)await Task.Delay(500);
+        speechNext=false;
+        if(!Dispatcher.HasShutdownStarted)GetFiles(false,false);
     }
     void WatchFiles(){
         var states=startFiles.Select(id=>(Id:id,State:ModelDownloads.Read(id))).ToArray();
@@ -152,18 +220,27 @@ public partial class Popup
         if(failed.Id!=null){
             // Stopped by the person in the audio window: no question about it.
             if(failed.State.Stage!="Cancelled"){
-                Notice("","The download of my speech files stopped. "+(failed.State.Error??"")+" What is already here is kept.","Continue",GetFiles);
-                story.Say(BarKind.Problem,"The voice setup stopped",Now,45000);
+                bool ai=startAi,small=startSmallAi;
+                WhenFree(()=>{
+                    Notice("","The download of my speech files stopped. "+(failed.State.Error??"")+" What is already here is kept.","Continue",()=>GetFiles(ai,small && !aiChosen));
+                    story.Say(BarKind.Problem,"The voice setup stopped",Now,45000);RefreshPill();
+                },still:()=>!startFilesOn);
             }
             RefreshPill();return;
         }
-        story.Say(BarKind.Done,"I can hear you now",Now,6000);
-        Caption("Press the microphone and talk to me.");
-        GetAi();
+        VoiceReady();
+    }
+    async void VoiceReady(){
+        // Files alone don't hear anything. Without a microphone the next line says so.
+        bool hears=!MicrophoneBlocked() && (await AudioSetup.Microphones()).Any(m=>m.Id!="" && !m.Name.EndsWith("(unplugged)",StringComparison.Ordinal));
+        if(Dispatcher.HasShutdownStarted)return;
+        if(hears){story.Say(BarKind.Done,"I can hear you now",Now,6000);Caption("Press the microphone and talk to me.");}
+        startSaid.Remove(StartNeed.Files);
+        if(startAi)GetAi();else CheckStart(true);
     }
     async void GetAi(){
         if(brain.Online!=null || aiModelInstall!=null)return;
-        if(startSmallAi && brain.Profile=="Balanced"){
+        if(startSmallAi && !aiChosen && brain.Profile=="Balanced"){
             startSmallAi=false;
             brain.Release();ApplyProfile("Gaming",brain.Model);Keep();ModelInfo();
         }

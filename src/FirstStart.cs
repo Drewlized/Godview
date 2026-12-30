@@ -2,9 +2,9 @@ using System;
 
 namespace DrewOrbit;
 
-internal enum StartNeed{Files,Space,Blocked,NoMicrophone,Unplugged,TooLoud,Memory}
+internal enum StartNeed{Files,Space,Blocked,NoMicrophone,Unplugged,TooLoud,Memory,Large}
 /// <summary>What the PC has. Sizes are in bytes and count only what is missing.</summary>
-internal sealed record PcHas(long SpeechMissing,long AiMissing,bool SmallAi,long? FreeDisk,bool MicrophoneBlocked,int Microphones,bool Unplugged,bool TooLoud,int? FreeMemoryMiB,bool AiReady);
+internal sealed record PcHas(long SpeechMissing,long AiMissing,bool SmallAi,long? FreeDisk,bool MicrophoneBlocked,int Microphones,bool Unplugged,bool TooLoud,int? FreeMemoryMiB,bool AiReady,bool LargeUnasked=false);
 /// <summary>One short line for the bar, one button, and the few words that the bar keeps.</summary>
 internal sealed record StartLine(StartNeed Need,string Line,string Button,string Bar);
 
@@ -18,7 +18,7 @@ internal static class FirstStart
         long files=has.SpeechMissing+has.AiMissing;
         if(files>0){
             if(has.FreeDisk is long free && free<files+Spare){
-                if(!skip(StartNeed.Space))return new(StartNeed.Space,$"I need {Size(files+Spare)} of free space. This drive has {Size(free)}.","Free up space","I need more disk space");
+                if(!skip(StartNeed.Space))return new(StartNeed.Space,$"I need {Size(files+Spare-free)} more free space on this drive for my files.","Free up space","I need more disk space");
             }else if(!skip(StartNeed.Files)){
                 string ai=has.SmallAi?"my small AI":"my AI";
                 return has.AiMissing==0?new(StartNeed.Files,$"I need my speech files ({Size(files)}) to hear you. You can type now.","Get them","I can’t hear you yet"):
@@ -30,6 +30,8 @@ internal static class FirstStart
         if(!has.MicrophoneBlocked && has.Microphones==0 && !skip(StartNeed.NoMicrophone))return new(StartNeed.NoMicrophone,"I can’t find a microphone. Plug one in, or type to me.","Look again","No microphone found");
         if(has.Unplugged && has.Microphones>0 && !skip(StartNeed.Unplugged))return new(StartNeed.Unplugged,"The microphone you chose is unplugged.","Use the Windows one","Your microphone is unplugged");
         if(has.TooLoud && !skip(StartNeed.TooLoud))return new(StartNeed.TooLoud,"Your microphone is too loud, so your words get distorted.","Turn it down","Your microphone is too loud");
+        // For people whose very large model was used before it became a choice.
+        if(has.LargeUnasked && !skip(StartNeed.Large))return new(StartNeed.Large,"I use my everyday AI for everything now. Use the very large one for hard questions?","Use it","The very large AI is resting");
         if(has.AiReady && has.FreeMemoryMiB is int memory && memory<LowMiB && !skip(StartNeed.Memory))
             return new(StartNeed.Memory,$"Only {memory/1024d:0.0} GB of memory is free, so my AI may be slow.","See what uses it","Little memory is free");
         return null;

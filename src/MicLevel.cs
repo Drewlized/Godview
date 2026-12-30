@@ -9,15 +9,18 @@ internal sealed class MicLevel
     internal enum Cause{None,Microphone,Gain}
     internal static readonly MicLevel Mine=new();
     // Flat tops: this many samples in a row at the very end of the scale. One loud sample is not distortion.
-    const int Flat=4,Top=32700,Enough=25,Often=5;
+    const int Flat=4,Top=32700,Often=5;
+    // About three seconds of talking, distorted at three moments a second apart. One shout is not a loud microphone.
+    const int Enough=100,Apart=40,Moments=3;
     const int Voice=1600; // Quieter packets are the room, not a person.
     readonly object gate=new();
-    int heard,flat,over;
+    int heard,flat,over,moments;
+    long seen,lastMoment=-Apart;
     internal event Action<Cause>? TooLoud;
     bool told;
-    internal void Reset(){lock(gate){heard=flat=over=0;told=false;}}
+    internal void Reset(){lock(gate){heard=flat=over=moments=0;lastMoment=seen-Apart;told=false;}}
     internal Cause Now{get{lock(gate)return Judge();}}
-    Cause Judge()=>heard<Enough?Cause.None:flat*Often>=heard?Cause.Microphone:over*Often>=heard?Cause.Gain:Cause.None;
+    Cause Judge()=>heard<Enough || moments<Moments?Cause.None:flat*Often>=heard?Cause.Microphone:over*Often>=heard?Cause.Gain:Cause.None;
 
     /// <summary>One packet of 16-bit sound, before Godview's own gain. Called from the microphone thread.</summary>
     internal void Offer(ReadOnlySpan<short> samples,float gain){
@@ -32,10 +35,12 @@ internal sealed class MicLevel
         Cause cause;
         lock(gate){
             // Old packets fade, so a change of the level shows within some seconds of talking.
-            if(heard>=200){heard/=2;flat/=2;over/=2;}
-            heard++;
-            if(longest>=Flat)flat++;
-            else if(peak*(double)gain>32767*1.05)over++;
+            if(heard>=200){heard/=2;flat/=2;over/=2;moments=(moments+1)/2;}
+            heard++;seen++;
+            bool hard=longest>=Flat,amplified=!hard && peak*(double)gain>32767*1.05;
+            if(hard)flat++;
+            if(amplified)over++;
+            if((hard || amplified) && seen-lastMoment>=Apart){moments++;lastMoment=seen;}
             cause=told?Cause.None:Judge();
             told|=cause!=Cause.None;
         }

@@ -596,7 +596,7 @@ public partial class Popup : Window
                 predictions.Reset();TraceStep("task history");
                 Thread(q,historyReply);if(Live)Caption(historyReply);return;
             }
-            if(!check && !fieldMode && !conversationOnly && request!=1 && await ChangeTurn(q) is string changeReply){
+            if(!check && !fieldMode && !conversationOnly && request!=1 && await ChangeTurn(q,spoken || fromMic) is string changeReply){
                 predictions.Reset();TraceStep("own setting");
                 Thread(q,changeReply);if(Live)Caption(changeReply);return;
             }
