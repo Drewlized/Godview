@@ -116,6 +116,27 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     for(int i=0;i<6;i++){brain.Model=i%2==0?"27B":"4B";_=Ask();await Task.Delay(i*60);brain.Release();}
     brain.Model="4B";Check(await Ask()=="Hello." && !Engine.Started.Contains("OVERLAP"),"rapid model changes never leave two engines running");
 }
+// Nothing that is stuck may keep Godview from answering.
+{
+    brain.Model="4B";GraphicsGuard.Clock.Advance(TimeSpan.FromHours(25));await Task.Delay(400);Engine.Behave("ok");await Ask();
+    Check(Last().Contains("Vulkan0"),"the card is in use again");
+    Brain.CloseMs=500;ModelRetirement.Stuck=true;brain.Release();ModelRetirement.Stuck=false;
+    var watch=Stopwatch.StartNew();
+    Check(await Ask()=="Hello." && Last()=="4B none other [,]" && GraphicsGuard.Paused && watch.ElapsedMilliseconds<5000,$"an engine that can't be closed: the answer comes from the processor in {watch.ElapsedMilliseconds} ms");
+    using var holder=Process.Start(new ProcessStartInfo(Environment.ProcessPath!,["hold",GraphicsTurn.Shared]){RedirectStandardOutput=true})!;
+    holder.StandardOutput.ReadLine();
+    brain.Release();watch.Restart();Check(await Ask()=="Hello." && watch.ElapsedMilliseconds<3000,"during a pause another copy's turn isn't waited for");
+    Brain.OthersMs=700;brain.Release();GraphicsGuard.Clock.Advance(TimeSpan.FromHours(25));await Task.Delay(400);watch.Restart();
+    Check(await Ask()=="Hello." && Last()=="4B none other [,]" && !GraphicsGuard.Paused && watch.ElapsedMilliseconds<5000,"a copy that never finishes: 4B answers on the processor");
+    await Task.Delay(400);int before=Loads();watch.Restart();await Ask();
+    Check(Loads()==before && watch.ElapsedMilliseconds<600,"and the next request doesn't wait for that copy again");
+    brain.Release();using(var stop=new CancellationTokenSource(200)){watch.Restart();bool canceled=false;
+        try{await brain.Ask("Hi",null,_=>{},stop.Token);}catch(OperationCanceledException){canceled=true;}
+        Check(canceled && watch.ElapsedMilliseconds<600,$"stop while waiting for a turn takes {watch.ElapsedMilliseconds-200} ms");}
+    brain.Model="27B";Check((await Ask()).Contains("still loading"),"27B says that the card is busy");
+    holder.Kill();holder.WaitForExit();brain.Model="4B";Brain.BusyMs=0;brain.Release();
+    Check(await Ask()=="Hello." && Last().Contains("Vulkan0"),"the card is used again when that copy is gone");
+}
 brain.Dispose();await Task.Delay(300);Directory.Delete(dir,true);
 Console.WriteLine(passed+" checks passed.");
 return 0;
