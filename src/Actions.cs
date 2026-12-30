@@ -47,7 +47,14 @@ public static class Actions
         // Preserve the exact payload for dictation, queries and clipboard text.
         if(Regex.IsMatch(cmd,@"^(?:copy|dictate|type|insert|search|google)\b",flags))return cmd;
         cmd=Regex.Replace(cmd,@"[.?!,]+$","");
-        for(int i=0;i<5;i++)cmd=Regex.Replace(cmd,@",? (?:please|then|now|right now|for me|real quick|on my (?:pc|computer|desktop)|if you can|thanks|thank you|orbit)$","",flags);
+        for(int i=0;i<5;i++){
+            // A desktop suffix scopes a local text lookup. Removing it can
+            // turn the remaining words into a query for the focused website.
+            if(cmd.EndsWith(" on my desktop",StringComparison.OrdinalIgnoreCase) && ScreenLookup.Parse(cmd)!=null)break;
+            var shorter=Regex.Replace(cmd,@",? (?:please|then|now|right now|for me|real quick|on my (?:pc|computer|desktop)|if you can|thanks|thank you|orbit)$","",flags);
+            if(shorter==cmd)break;
+            cmd=shorter;
+        }
         cmd=Regex.Replace(cmd,@"^(?:open up|pull up|bring up|load up|fire up|boot up|take me to|start up|go ahead and open) ","open ",flags);
         if(Regex.IsMatch(cmd,@"^(?:open|launch|start) (?:(?:the|my|a) )?(?:web )?browser$",flags))return "open chrome";
         cmd=Regex.Replace(cmd,@"^(open|launch|start) (?:the |my )?(?:app |application )?(.+?) (?:app|application|browser)$","$1 $2",flags);
