@@ -1,0 +1,40 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace DrewOrbit;
+
+/// <summary>Small everyday requests with one fixed meaning. A null answer means another route may know it.</summary>
+public partial class Popup
+{
+    /// <summary>One step that waits for a clear yes on the next turn.</summary>
+    sealed record EverydayAsk(string Question,Func<CancellationToken,Task<string>> Run);
+    // A page change this app made a moment ago. "Undo that" still means that page first.
+    Desktop.PageStep? undoPage;
+
+    async Task<string?> EverydayTurn(string q,IntPtr target,CancellationToken token)
+    {
+        if(KeyRequest.Read(q) is {} key){
+            if(undoPage is {} page && page.Window==target && Environment.TickCount64-page.Time is >=0 and <=45000 && Desktop.RecoveryRequest(q))return null;
+            return key.Key is {} wanted?await KeyTurn(q,wanted,target,token):key.Reply;
+        }
+        return null;
+    }
+    // Automatic actions off always waits for the button. Otherwise a question waits for a spoken or typed yes.
+    async Task<string> Everyday(string q,string? question,string summary,string button,Func<CancellationToken,Task<string>> run,CancellationToken token)
+    {
+        if(Navigate.IsChecked!=true)await Review(q,question??summary,button,token);
+        else if(question!=null){Ask(new(null,0,null,false,Each:new(question,run)),45);return question;}
+        return await run(token);
+    }
+    async Task<string> KeyTurn(string q,KeyRequest key,IntPtr target,CancellationToken token)
+    {
+        if(target==0)return "Click where you want it first, then ask again.";
+        var seen=await Task.Run(()=>Desktop.ReadKeyTarget(target),token).WaitAsync(TimeSpan.FromSeconds(4),token);
+        string? question=key.Question(seen.App,seen.Field,seen.Selection,seen.Explorer,seen.Button);
+        return await Everyday(q,question,$"Press {key.Said} in {seen.App}?","Press",async ct=>{
+            await TaskCheckpoint(ct);State(2,"Acting");
+            return await Task.Run(()=>Desktop.PressKey(key,seen,question!=null,ct,RequireReadyToDispatch),ct);
+        },token);
+    }
+}
