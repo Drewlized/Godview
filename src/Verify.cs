@@ -186,6 +186,14 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 && Desktop.DirectionalIndex(axisCases.Reverse().ToArray(),"right")==-1,"Negative desktop offsets and enumeration order");
             Assert(Desktop.DirectionalIndex([new(10,0,100,20),new(30,0,20,20)],"right")==0
                 && Desktop.DirectionalIndex([new(0,0,0,1)],"left")==-1,"Use control centers and reject empty targets");
+            var observedRects=axisCases.ToArray();
+            bool SameRect(int n)=>observedRects[n]==axisCases[n];
+            Assert(Desktop.RankingStable([0,1],2,SameRect,default),"Stable peers permit the selected control");
+            observedRects[0]=new(-1200,20,80,20);
+            Assert(!Desktop.RankingStable([0,1],2,SameRect,default),"A moving peer invalidates an unchanged leftmost target");
+            observedRects[0]=axisCases[0];
+            observedRects[2]=new(-300,70,80,20);
+            Assert(!Desktop.RankingStable([0,1],2,SameRect,default),"Selected control is checked after peers");
             var guideChoices=new[]{new Desktop.Choice(1,"Settings",new(-600,30,80,25)),new Desktop.Choice(2,"More settings",new(800,70,70,25))};
             Assert(Desktop.MatchGuide(guideChoices,"settings")?.Id==1 && Desktop.MatchGuide(guideChoices.Append(new Desktop.Choice(3,"Settings",new(90,70,60,24))).ToArray(),"settings")==null,"Arrow uses a unique control and respects negative coordinates");
             var tiedGuides=guideChoices.Append(new Desktop.Choice(3,"Settings",new(90,70,60,24))).ToArray();
@@ -468,6 +476,25 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                     timing.Decode is {Tokens:20,TokensPerSecond:500},"Decode rate uses server token count and duration");
                 using var invalid=System.Text.Json.JsonDocument.Parse("""{"timings":{"predicted_n":"20","predicted_ms":0}}""");
                 Assert(Brain.ReadDecodeTiming(invalid.RootElement)==null,"Malformed decode timings remain unavailable");
+            }
+            // Drive the real live finalizer with a controllable decoder task.
+            foreach(bool cancelToken in new[]{true,false}){
+                using var micLifetime=new CancellationTokenSource();
+                var delayedText=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var priorIssued=issuedAt;
+                var priorLive=lastLive;
+                var priorQueue=pendingTurns.Count;
+                draft=delayedText.Task;
+                var finishing=FinalizeWords("open Paint",new float[4800],phrase,micLifetime.Token,null,speechEpoch);
+                Assert(!finishing.IsCompleted && draft==null,"Live finalizer is awaiting the pending decoder");
+                if(cancelToken){
+                    micLifetime.Cancel();
+                    await finishing.WaitAsync(TimeSpan.FromSeconds(3));
+                }else ResetTurns();
+                delayedText.SetResult("open Paint");
+                await finishing.WaitAsync(TimeSpan.FromSeconds(3));
+                Assert(issuedAt==priorIssued && lastLive==priorLive && pendingTurns.Count==priorQueue,
+                    cancelToken?"Cancellation retires a stalled finalizer before decoder completion":"Late result cannot cross a turn reset");
             }
             var free=new Remote(Remote.Router,Remote.Auto,true,false,"placeholder");
             Assert(free.Valid && !new Remote(Remote.Router,"paid",true,false,"placeholder").Valid && Remote.Bundled().All(x=>new Remote(Remote.Router,x.Id,x.Vision,false,"x").Valid),"Only free OpenRouter routes");

@@ -874,6 +874,7 @@ public partial class Popup
             var repair=RepairKind(decoded);
             if(owner!=null && repair=="" && !StopWords(words) &&
                await RetryInterruption(streaming,decoded,samples,owner,epoch,token))return;
+            if(!StillOwned(owner,epoch,token))return;
             if(owner!=null && repair!="" && !IsEcho(decoded)){
                 // No reinterpretation against a replacement task, even if its mic token is shared.
                 if(session!=owner || owner.IsCancellationRequested || mode!=2)return;
@@ -922,7 +923,7 @@ public partial class Popup
             }
             Run(words,fromMic:true,point:reference,turn:id);
         }catch(Exception)when(token.IsCancellationRequested){}
-        catch{if(id==phrase && !token.IsCancellationRequested){predictions.Reset();Caption("I missed that. Please say it again.");}}
+        catch{if(id==phrase && StillOwned(owner,epoch,token)){predictions.Reset();Caption("I missed that. Please say it again.");}}
     }
 }
 

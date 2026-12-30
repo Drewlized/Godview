@@ -21,6 +21,7 @@ public static partial class Desktop
         public Item? Reference;
         public (Item Link,string Url)? BoundLink;
         public Point? PointedAt;
+        public Item[] RankedPeers=Array.Empty<Item>();
         public Item? Named;
         public string? NamedGoal;
         public AutomationElement? ApprovedField;
@@ -692,6 +693,15 @@ public static partial class Desktop
         }
         return false;
     }
+    internal static bool RankingStable<T>(T[] peers,T selected,Func<T,bool> unchanged,CancellationToken token)
+    {
+        foreach(var peer in peers){
+            token.ThrowIfCancellationRequested();
+            if(!unchanged(peer))return false;
+        }
+        token.ThrowIfCancellationRequested();
+        return unchanged(selected);
+    }
     static bool Unchanged(Item item)
     {
         var c=item.Element.Current;
@@ -903,6 +913,9 @@ public static partial class Desktop
         }
         var item=ordered[index];
         if(!Unchanged(item)){clarification="That control changed before I could use it.";return "";}
+        view.RankedPeers=direction.Length>0 && matches.Length>1
+            ? matches.Where(candidate=>!ReferenceEquals(candidate,item)).ToArray()
+            : Array.Empty<Item>();
         view.Named=item;view.NamedGoal=goal;
         return (view.Items.IndexOf(item)+1).ToString();
     }
@@ -991,11 +1004,12 @@ public static partial class Desktop
                 ImageLinkGuard? imageBinding=null;
                 if(owner!=null && owner.Current.ControlType==ControlType.Hyperlink)
                     imageBinding=new ImageLinkGuard(owner.Current.Name??"",Val(owner));
+                var peers=ReferenceEquals(view.Named,item)?view.RankedPeers:Array.Empty<Item>();
                 void ValidateClick(){
                     BeforeInput();
                     InspectionGuard.RequireSame(view,RequireView(hwnd));
-                    if(!ReferenceStable(view,item) || !Unchanged(item))
-                        throw Error("The control changed before activation. Inspect again.");
+                    if(!ReferenceStable(view,item) || !RankingStable(peers,item,Unchanged,token))
+                        throw Error("A matching control changed before activation. Inspect again.");
                     token.ThrowIfCancellationRequested();
                 }
                 void CheckIndependentTarget(Action<Action>? activate=null)
@@ -1012,8 +1026,9 @@ public static partial class Desktop
                     Validate();
                     AnnounceIndependent(p,token);
                     void CommitCheck(){
-                        Validate();
                         CheckLink(); checkInput?.Invoke(false);
+                        if(peers.Length>0 && !RankingStable(peers,item,Unchanged,token))throw Error("A matching control moved. Inspect again.");
+                        Validate();
                         token.ThrowIfCancellationRequested();
                     }
                     if(activate==null)CommitCheck();
