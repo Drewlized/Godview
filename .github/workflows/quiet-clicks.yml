@@ -9,15 +9,13 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test:
-    name: ${{ matrix.part }}
+    name: ${{ matrix.group }}
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {part: stop, scenes: "stop-forms,stop-wpf"}
-          - {part: act, scenes: "act-wpf,act-forms,act-win32,wpf,forms,win32"}
+        group: [flow, windows]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,4 +24,8 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - shell: pwsh
-        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/BulkControls.ps1 -ScriptArgs "-Runs 10 -Scenes '${{ matrix.scenes }}'"
+        run: |
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+      - shell: pwsh
+        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/Existing.ps1 -ScriptArgs "-Group ${{ matrix.group }}"
