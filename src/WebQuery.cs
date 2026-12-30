@@ -8,7 +8,8 @@ public static partial class Desktop{
     internal static (string text,bool photos)? WebGoal(string cmd,string title){
         string q=Words(Actions.CommandText(cmd));
         var m=Regex.Match(q,@"^(?:now |then |and )*(?:(?:search (?:on )?google(?: for)?|google|look up) (.{2,90}?)(?: on google)?|(show me|find me|pull up|show|find) (?:a |an |some |another |useful |good )*(?:pictures?|images?|photos?) (?:of |for )(.{2,90}))$");
-        if(!m.Success||Regex.IsMatch(q,@"\b(?:do not|never|password|private|account|address|security|and then|new tab|credit|card|token|secret|my|email|passcode|pin|instead|code)\b|\d{5}"))return null;
+        // These words need a different path, such as another step or the person's own things.
+        if(!m.Success||PrivateText.Details(cmd)||Regex.IsMatch(q,@"\b(?:do not|never|and then|new tab|my|email|instead|code)\b"))return null;
         bool photos=m.Groups[3].Success;
         string term=photos?m.Groups[3].Value:m.Groups[1].Value;
         // Words drops symbols, so take the search text from the request itself.

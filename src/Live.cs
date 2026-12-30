@@ -101,6 +101,10 @@ public partial class Popup
             !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved??await RouteSpoken(q,target,token);
         token.ThrowIfCancellationRequested();
         Flow(traceId,"intent "+intent.Kind+" / "+brain.ActiveModel);
+        // Automatic control never shows a review, so ask in words. The same words
+        // said as a search then run straight away. Real details still stop below.
+        if(auto && intent.Kind is "search" or "youtube" && !PrivateText.Details(q) && !PrivateText.Details(intent.Value) && PrivateText.AskFirst(q,intent.Value))
+            return PrivateText.Question(intent.Value,intent.Kind=="youtube" || VideoContext(target));
         if(await SecondLook(q,intent,token,traceId) is {} objection)return objection;
         if(!check && !Intent.IsDiscussion(q)){
             bool youtube=VideoContext(target);
@@ -127,7 +131,7 @@ public partial class Popup
                 if(auto && intent.Kind=="app" && intent.Value=="G-Helper" && Apps.HelperRunning()){
                     Apps.ShowRunningHelper();return "Showing G-Helper.";
                 }
-                if(!auto || intent.Kind=="app" && !Intent.DirectApp(intent.Value) && Apps.NeedsReview(intent.Value) && !Apps.NamedLaunch(intent.Value,q) || (intent.Kind is "search" or "youtube") && Sensitive(q))
+                if(!auto || intent.Kind=="app" && !Intent.DirectApp(intent.Value) && Apps.NeedsReview(intent.Value) && !Apps.NamedLaunch(intent.Value,q) || (intent.Kind is "search" or "youtube") && (PrivateText.Details(q) || PrivateText.Details(intent.Value)))
                     await Review(q,intent.Value=="G-Helper"?"Open G-Helper? It can apply saved hardware settings.":$"Proceed with {intent.Kind} · {intent.Value}?","Continue",token);
                 token.ThrowIfCancellationRequested();
                 await TaskCheckpoint(token);
@@ -240,7 +244,7 @@ public partial class Popup
             try{await playback;}finally{if(popup.echo==text)popup.echoEnd=Now+1200;}
         }
     }
-    static bool Sensitive(string q)=>Regex.IsMatch(q,@"(?i)@|\b(password|secret|token|credit card|social security|bank|pin code|address|phone number|private|medical)\b|\d{6,}");
+    static bool Sensitive(string q)=>PrivateText.Mentions(q);
     void RefreshPill()
     {
         if(PillTitle==null)return;
