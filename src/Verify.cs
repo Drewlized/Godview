@@ -196,6 +196,17 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             var initialOpacity=Opacity;
             try{
                 Opacity=0.75;
+                using(var screenCancel=new CancellationTokenSource()){
+                    var delayedOcr=new TaskCompletionSource<(System.Drawing.Rectangle,string)>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    var pendingOcr=RunDisplaySearch(_=>delayedOcr.Task,screenCancel.Token);
+                    screenCancel.Cancel();
+                    try{
+                        try{await pendingOcr.WaitAsync(TimeSpan.FromSeconds(3));throw new InvalidOperationException("Canceled search succeeded");}
+                        catch(OperationCanceledException) when(pendingOcr.IsCanceled){}
+                        Assert(Opacity==0.75 && displaySearch==null && !delayedOcr.Task.IsCompleted,
+                            "Cancel restores visibility before stalled OCR completes");
+                    }finally{delayedOcr.TrySetException(new InvalidOperationException("Late OCR failure fixture"));}
+                }
                 foreach(bool oldFirst in new[]{true,false}){
                     var older=new TaskCompletionSource<(System.Drawing.Rectangle,string)>(TaskCreationOptions.RunContinuationsAsynchronously);
                     var newer=new TaskCompletionSource<(System.Drawing.Rectangle,string)>(TaskCreationOptions.RunContinuationsAsynchronously);

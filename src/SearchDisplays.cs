@@ -42,7 +42,8 @@ public partial class Popup{
         Func<CancellationToken,Task<(Rectangle area,string text)>> search,CancellationToken token){
         Dispatcher.VerifyAccess();
         token.ThrowIfCancellationRequested();
-        using var owner=CancellationTokenSource.CreateLinkedTokenSource(token);
+        var owner=CancellationTokenSource.CreateLinkedTokenSource(token);
+        Task<(Rectangle area,string text)>? work=null;
         var previousSearch=displaySearch;
         if(previousSearch==null)displayOpacity=Opacity;
         displaySearch=owner;
@@ -50,15 +51,26 @@ public partial class Popup{
             previousSearch?.Cancel();
             owner.Token.ThrowIfCancellationRequested();
             Opacity=0;
-            var result=await search(owner.Token);
+            work=search(owner.Token);
+            var result=await work.WaitAsync(owner.Token);
             owner.Token.ThrowIfCancellationRequested();
             return result;
         }finally{
+            // A decoder may outlive the UI wait. Keep its source until it retires.
+            if(work==null)owner.Dispose();
+            else _=RetireDisplaySearch(work,owner);
             if(ReferenceEquals(displaySearch,owner)){
                 displaySearch=null;
                 Opacity=displayOpacity;
             }
         }
+    }
+
+    static async Task RetireDisplaySearch(Task work,CancellationTokenSource owner){
+        try{await work.ConfigureAwait(false);}
+        catch(OperationCanceledException) when(owner.IsCancellationRequested){}
+        catch(Exception ex){System.Diagnostics.Trace.WriteLine("Display search ended: "+ex.GetType().Name);}
+        finally{owner.Dispose();}
     }
 
     async Task<string> FindOnDisplays(string term,CancellationToken token){
