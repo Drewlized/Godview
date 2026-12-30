@@ -44,6 +44,9 @@ static class TypeText
         for(var t=Stopwatch.StartNew();t.ElapsedMilliseconds<ms && found==0;Thread.Sleep(200))EnumWindows((h,_)=>{if(IsWindowVisible(h) && test(h))found=h;return found==0;},0);
         return found;
     }
+    // Sees whether another window comes in front during one text, also for a moment.
+    static volatile nint watched;static volatile string other="";
+    static void Watch(){while(true){nint h=watched,now=GetForegroundWindow();if(h!=0 && now!=h && other=="")other=now==0?"nothing":Class(now)+" “"+Title(now)+"”";Thread.Sleep(2);}}
     static uint Owner(nint h){GetWindowThreadProcessId(h,out uint pid);return pid;}
     static bool Front(nint h){
         SystemParametersInfo(0x2001,0,0,0);
@@ -87,20 +90,21 @@ static class TypeText
             foreach(int length in new[]{8,40,200,790}){
                 int right=0,tries=length>200?3:5;long worst=0;string odd="";
                 for(int i=0;i<tries;i++){
-                    string want=Make(length,length*10+i);
+                    string want=Make(length,length*10+i);bool ready=false;
                     try{
                         Set(edit,"");Front(h);if(way=="planned step")Desktop.Inspect(h);
+                        other="";watched=h;ready=true;
                         var time=Stopwatch.StartNew();
                         if(way=="spoken text"){if(!Desktop.InsertFocused(h,want,default))throw new Exception("refused");}
                         else Desktop.Execute(h,"type",want,0,0);
                         worst=Math.Max(worst,time.ElapsedMilliseconds);
                         string got=Read(want);
                         // Another program came in front. That says nothing about typing.
-                        if(got!=want && GetForegroundWindow()!=h && disturbed++<15){Log("NOTE again, in front is “"+Title(GetForegroundWindow())+"”");i--;continue;}
+                        if(got!=want && other!="" && disturbed++<15){Log("NOTE again, in front came "+other);i--;continue;}
                         if(got==want)right++;else odd=got;
-                    }catch(InputTakeoverException) when(GetForegroundWindow()!=h && disturbed++<15){
+                    }catch(Exception e) when((e is InputTakeoverException or InvalidOperationException) && ready && other!="" && disturbed++<15){
                         // GODVIEW rightly stops when another window comes in front.
-                        Log("NOTE stopped, in front is “"+Title(GetForegroundWindow())+"”");i--;
+                        Log("NOTE stopped, in front came "+other+": "+e.Message);i--;
                     }catch(Exception e){odd=e.GetType().Name+": "+e.Message;}
                 }
                 string line=$"{name}, {way}, {length} letters: {right} of {tries} exact, at most {worst} ms"+(odd==""?"":" ["+(odd.Length>60?odd[..60]+"…":odd)+"]");
@@ -109,6 +113,7 @@ static class TypeText
     }
     [STAThread] static void Main(){
         try{
+            new Thread(Watch){IsBackground=true}.Start();
             // TypeText.ps1 has opened an empty Notepad.
             nint h=Window(w=>Class(w)=="Notepad"),edit=0;Thread.Sleep(2500);
             if(h!=0){EnumChildWindows(h,(c,_)=>{if(Class(c)=="RichEditD2DPT" && IsWindowVisible(c))edit=c;return edit==0;},0);if(edit==0)EnumChildWindows(h,(c,_)=>{if(Class(c)=="Edit")edit=c;return edit==0;},0);}
