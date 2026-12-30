@@ -203,5 +203,17 @@
     "revision": "923e7e27bdbedda253cf6f2411dd3f4b31b9593b",
     "evidence": "docs/verification/display-and-card-ocr.md",
     "scope": "fixture"
+  },
+  "P0-11": {
+    "status": "in-progress",
+    "revision": "5bfaffdc32311ed939b2d61992ea77fb2f6d7870",
+    "scope": "fixture",
+    "checks": [
+      "dotnet run --project tests/scroll-settlement -c Release",
+      "pwsh -NoProfile -File tests/Offline.ps1"
+    ],
+    "result": "Nine synthetic timing cases and 225 Windows offline checks passed.",
+    "limitations": "Native provider calls can exceed the polling deadline. Physical scroll latency and pane targeting remain unverified.",
+    "evidence": "docs/verification/scroll-settlement.md"
   }
 }

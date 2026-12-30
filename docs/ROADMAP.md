@@ -16,7 +16,7 @@ Check this page before work. Update the evidence record after verification and r
 - [ ] **P0-08 · Video and content cards** — In progress · [Evidence](../docs/verification/display-and-card-ocr.md)
 - [ ] **P0-09 · Browser scope** — Open
 - [ ] **P0-10 · Browser history and tabs** — Open
-- [ ] **P0-11 · Smooth scrolling** — Open
+- [ ] **P0-11 · Smooth scrolling** — In progress · [Evidence](../docs/verification/scroll-settlement.md)
 - [ ] **P0-12 · Launching and window placement** — Open
 - [ ] **P0-13 · Independent pointer** — Open
 - [ ] **P0-14 · Takeover and recovery** — Open
