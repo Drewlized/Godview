@@ -479,5 +479,17 @@
     "result": "Release build passed without warnings. Six isolated checks cover deferred, coalesced and subsequent device notifications.",
     "limitations": "Physical USB and Bluetooth hot-plug behavior during audio checks remains unverified.",
     "evidence": "docs/verification/audio-endpoint-refresh.md"
+  },
+  "P1-04": {
+    "status": "in-progress",
+    "revision": "f85daa5f53f157cd668d484df6a47678fceb4db1",
+    "scope": "fixture",
+    "checks": [
+      "dotnet build src/DrewOrbit.csproj -c Release --no-restore",
+      "dotnet run --project tests/gesture-displays/GestureDisplays.csproj -c Release"
+    ],
+    "result": "Release build passed without warnings. Seven layout checks cover stable identity, stacked displays, removal and geometry changes.",
+    "limitations": "Physical camera and display reconnect trials remain open. Windows logical display names can be reassigned.",
+    "evidence": "docs/verification/gesture-display-identity.md"
   }
 }
