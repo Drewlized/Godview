@@ -34,6 +34,18 @@ internal static class CloseName
         }
         return best!=null && most>=enough && most-second>=.08?m.Groups["lead"].Value+best+m.Groups["end"].Value:text;
     }
+    /// <summary>
+    /// The careful reader can break a name into words that make no request, as "Opens pati for you" for "Open Spotify".
+    /// When the live words name an app on this PC and both sound alike, the live words are used. Only for opening.
+    /// </summary>
+    internal static bool Broken(string full,string heard,string fixedLive,IReadOnlyCollection<string> names){
+        if(full.Length>40 || !Regex.IsMatch(full,@"^\W*open(?:s|ed|ing)?\s",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant) || Request.IsMatch(full) ||
+           Regex.IsMatch(full,@"(?i)\b(?:not|never|no|don.?t|stop|cancel|wait|close|quit|delete|remove|and|then)\b"))return false;
+        var m=Regex.Match(fixedLive,@"^\W*open\s+(?<name>.+?)\W*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+        if(!m.Success)return false;
+        string key=Letters(m.Groups["name"].Value);
+        return key.Length>=4 && names.Any(n=>Letters(n)==key) && Alike(heard,full)>=.65;
+    }
     static readonly string[] commands=["next","back","skip","previous","new tab","next tab","previous tab","go back","go forward","go home","scroll up","scroll down","mute","unmute","pause","play","next video","previous video","volume up","volume down","turn it up","turn it down","refresh","reload","full screen","minimize","maximize","undo","redo","copy","paste","select all","take a screenshot","press enter","zoom in","zoom out","show desktop","open settings"];
     // Two bad readings of the same short command can still point at one command together, as "New tables"
     // and "new tabit" do at "new tab". Closing and deleting are never guessed.
