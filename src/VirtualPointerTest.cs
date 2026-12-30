@@ -15,10 +15,10 @@ internal static class VirtualPointerTest
 
         using var form = new Forms.Form { Text = "Orbit pointer test target", StartPosition = Forms.FormStartPosition.CenterScreen, ClientSize = new Size(400, 150), TopMost = true };
         var button = new Forms.Button { Text = "Activate test", Location = new Point(30, 30), Size = new Size(180, 45) };
-        button.Click += (_, _) => File.WriteAllText(Path.GetFullPath("virtual-pointer-clicked.txt"), "clicked");
+        button.Click += (_, _) => File.AppendAllText(Path.GetFullPath("virtual-pointer-clicked.txt"), "clicked");
         form.Controls.Add(button);
         var checkbox = new Forms.CheckBox { Text = "Toggle test", Location = new Point(30, 90), Size = new Size(180, 35) };
-        checkbox.CheckedChanged += (_, _) => File.WriteAllText(Path.GetFullPath("virtual-pointer-toggled.txt"), checkbox.Checked ? "on" : "off");
+        checkbox.CheckedChanged += (_, _) => File.AppendAllText(Path.GetFullPath("virtual-pointer-toggled.txt"), checkbox.Checked ? "on" : "off");
         form.Controls.Add(checkbox);
         var original=button.Bounds;
         var decoy=new Forms.Button { Text="Other action", Bounds=original, Visible=false };
@@ -29,14 +29,13 @@ internal static class VirtualPointerTest
         int step=0;
         pump.Tick+=(_,_)=>{
             if(step>=4 || !File.Exists($"pointer-request-{step}"))return;
-            bool restore=step%2==1;
             button.Left=step==0?original.Left+36:original.Left;
             decoy.Visible=step==2;
             if(step==2)decoy.BringToFront();
             form.Update();
             var center=new Point(original.Left+original.Width/2,original.Top+original.Height/2);
-            if(form.GetChildAtPoint(center)!=(step==2?decoy:button))return;
-            if(!restore && step==0 && button.Bounds==original)return;
+            if(form.GetChildAtPoint(center,Forms.GetChildAtPointSkip.Invisible)!=(step==2?decoy:button))return;
+            if((step==0)==(button.Bounds==original))return;
             File.WriteAllText($"pointer-ready-{step}","ready");
             step++;
         };
@@ -115,6 +114,7 @@ internal static class VirtualPointerTest
             for (int i = 0; i < 20 && !File.Exists(toggleMarker); i++) Thread.Sleep(50);
             if (!File.Exists(toggleMarker) || File.ReadAllText(toggleMarker) != "on") throw new Exception("Checkbox was not toggled on");
             if (before != after) throw new Exception("OS cursor changed during toggle test");
+            if(File.ReadAllText(marker)!="clicked")throw new Exception("Duplicate button activation");
             if(File.Exists(decoy))throw new Exception("A late action hit the decoy");
             File.WriteAllText(log, "PASS canceled=1 moved=1 covered=1 decoy=0 stable-button=1 stable-toggle=1 OS cursor unchanged");
         }
