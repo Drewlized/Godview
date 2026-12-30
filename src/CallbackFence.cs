@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using System.Threading;
 namespace DrewOrbit;
 partial class Popup {
@@ -23,7 +24,7 @@ partial class Popup {
     // How long the words being handled had waited for the speech model.
     int late;
     void DeliverWords(Delivery stamp,string words,bool final,float[] samples,CancellationToken token,int waited=0){
-        if(!AcceptDelivery(stamp,token))return;
+        if(!AcceptDelivery(stamp,token) && !AcceptLate(stamp,words,final,token))return;
         late=waited;
         try{
             if(final && samples.Length>0)receipts.GetOrCreateValue(samples).Late=waited;
@@ -43,7 +44,27 @@ partial class Popup {
     Desktop.Pointing? SpokenPoint(){
         if(late<300 || pointed.Count==0)return Desktop.PointNow();
         long at=Now-late;
-        return pointed.MinBy(x=>Math.Abs(x.At-at)).Point;
+        // A busy PC can also be late, long after the model was loaded. Then those places are old.
+        var (then,point)=pointed.MinBy(x=>Math.Abs(x.At-at));
+        return Math.Abs(then-at)<=500?point:Desktop.PointNow();
+    }
+    // A task started or ended while these words were on their way. A whole new request still counts.
+    // An answer was meant for the other task, and after a stop or a typed request nothing older counts.
+    // "Stop" counts for the task that runs now, because an earlier sentence started it.
+    bool AcceptLate(Delivery stamp,string words,bool final,CancellationToken token){
+        if(!CurrentStream(token) || stamp.Sequence<=lastDelivery || stamp.Epoch!=speechEpoch || stamp.Owner==session)return false;
+        if(session!=null && StopWords(words)){lastDelivery=stamp.Sequence;Flow(phrase,"stop kept across a task change");return true;}
+        if(!final || mode==4 || !WholeRequest(words))return false; // Never an answer to a newer question.
+        lastDelivery=stamp.Sequence;
+        // A question that came up after these words can't be answered by them.
+        DropLateWindowsAnswer(long.MinValue);
+        Flow(phrase,"request kept across a task change");
+        return true;
+    }
+    internal static bool WholeRequest(string words){
+        string cmd=Actions.CommandText(words);
+        return cmd.Trim().Contains(' ') && !StopWords(words) && WindowsControl.YesNo(cmd)==null && SpokenRepair.Resolve(words).Kind==SpokenRepair.Kind.Same &&
+            !Regex.IsMatch(cmd,@"^(?:(?:pause|resume|hold|continue|cancel|stop|keep|wait|no|not|don['’]?t|do not|actually|instead|yes|yeah|ok|okay|the (?:first|second|third|fourth|last|other)|that|this)\b)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     }
     // Feed creates one fresh array per endpoint. Weak keys avoid retaining the audio.
     sealed class EndpointReceipt { public CancellationToken Stream; public bool OtherSound; public int Late; }

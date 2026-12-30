@@ -447,7 +447,7 @@ public partial class Popup
         if(session==null)_=PreviewTranscript(draft,phrase,source.Token);
     }
     volatile bool decodeFailed;
-    string NoSpeech=>decodeFailed?"The speech model didn’t work. Check it in Settings → Models.":"No clear speech detected. Please repeat.";
+    string NoSpeech=>decodeFailed?"The speech model didn’t work. Check it in Settings → Models.":"I couldn’t make out any words.";
     async Task<string> Refine(float[] samples,CancellationToken token)
     {
         try{
@@ -594,9 +594,7 @@ public partial class Popup
             if(string.IsNullOrWhiteSpace(text)){Caption(NoSpeech);return;}
             if(IsEcho(text))return;
             string normalized=TaskLanguage.Normalize(text,language);
-            if(owner==null && session!=null && mode==2 && (StopWords(normalized) || normalized is "pause task" or "resume task")){
-                Caption("A new task started. Please repeat the interruption.");return;
-            }
+            // "Stop" may be read only after the task it was meant for has begun. It still stops that task.
             var previousPoint=spokenPoint;
             spokenPoint=point;earlierSound=sound;
             try{OnWords(normalized,true,Array.Empty<float>(),token);}
@@ -604,7 +602,7 @@ public partial class Popup
         }catch(OperationCanceledException)when(token.IsCancellationRequested){}
         catch(Exception ex){
             Flow(phrase,"language check "+ex.GetType().Name);
-            if(Valid())Caption("I could not check that phrase. Please repeat.");
+            if(Valid())Caption("I couldn’t read that sentence, so I did nothing with it.");
         }finally{speakerPending--;}
     }
     void OnWords(string words,bool final,float[] samples,CancellationToken token)
@@ -618,7 +616,7 @@ public partial class Popup
         }
         if(!check && voice.Language!="en" && (!final || samples.Length>0)){
             if(final && samples.Length>0){
-                if(speakerPending>=3){Caption("Speech is ahead of decoding. Please pause.");return;}
+                if(speakerPending>=MostReading){Caption("I’m behind on what you said, so I left out the last part.");return;}
                 if(session==null)Caption("Transcribing · "+voice.Language);
                 speakerPending++;
                 speakerTail=OtherLanguage(speakerTail,samples,token,speechEpoch,mode==2?session:null,voice.Language,SpeakerFilter.Enabled,standby?null:Desktop.PointNow());
@@ -672,15 +670,15 @@ public partial class Popup
     static bool StopsSound(string key)=>Regex.IsMatch(key,@"^(?:please )?(?:stop|cancel) (?:(?:the|my|this|that) )?(?:music|song|track|playlist|podcast|playback|radio|timer|alarm|stopwatch)(?: please)?$");
     void QueueSpeakerFinal(string words,float[] samples,CancellationToken token,bool verifySpeaker,bool repairing){
         // Own the draft and pointing context at arrival, before any asynchronous check.
-        if(speakerPending>=4){
+        if(speakerPending>=MostReading){
             DropDraft();spokenPoint=null;heard="";
             if(StrongHold){AbortUnresolved(possibleStop!,"overflow");return;}
             if(repairing){
                 TakeBackSpeech();
                 if(Live)State(1,"Listening");
-                Caption("Task stopped. Please repeat the correction.");return;
+                Caption("Task stopped. I was too far behind to read the correction.");return;
             }
-            ReleaseStopHold();Caption("Voice queue full. Please repeat that request.");return;
+            ReleaseStopHold();Caption("I’m behind on what you said, so I left out the last part.");return;
         }
         // A partial arriving during verification belongs to the next endpoint.
         heard="";
@@ -706,6 +704,7 @@ public partial class Popup
     }
     Task speakerTail=Task.CompletedTask;
     int speakerPending;
+    const int MostReading=12; // Sentences whose careful reading waits. A busy PC only delays them.
     async Task CheckSpeaker(Task prior,string words,float[] samples,CancellationToken token,int epoch,
         SpeechDraft? prepared,Desktop.Pointing? point,int ticket,bool verifySpeaker,CancellationTokenSource? owner,TaskCompletionSource? held,long revision){
         try{
@@ -740,7 +739,7 @@ public partial class Popup
             // Only accept a complete local stop/cancel, never infer a new action here.
             if(owner!=null && mode==2 && !standby && string.IsNullOrWhiteSpace(words)){
                 if(samples.Length is <4800 or >64000 || possibleStop!=null)return;
-                var recovered=await (prepared?.Text??Refine(samples,token)).WaitAsync(TimeSpan.FromSeconds(2),token);
+                var recovered=await (prepared?.Text??Refine(samples,token)).WaitAsync(TimeSpan.FromSeconds(8),token); // A busy PC reads slowly, and a late stop still helps.
                 if(StillOwned(owner,epoch,token) && mode==2 && session==owner && possibleStop==null &&
                    !IsEcho(recovered) && LivePlanner.Key(recovered) is "stop" or "cancel" or "stop it" or "cancel that")Cancel(this,new());
                 else if(StillOwned(owner,epoch,token) && mode==2 && session==owner && possibleStop==null && !IsMine(recovered,samples) &&
@@ -767,7 +766,7 @@ public partial class Popup
         }catch(OperationCanceledException)when(token.IsCancellationRequested){}
         catch(Exception ex){
             Flow(ticket,"speaker pipeline "+ex.GetType().Name);
-            if(StillOwned(owner,epoch,token))Caption("Voice check failed. Please repeat.");
+            if(StillOwned(owner,epoch,token))Caption(words.Trim()==""?"I couldn’t read that sentence, so I did nothing with it.":"I couldn’t check “"+words.Trim()+"”, so I did nothing with it.");
         }finally{
             if(held!=null && possibleStop==held && revision==holdRevision)AbortUnresolved(held,"unverified final");
             speakerPending--;
@@ -973,7 +972,7 @@ public partial class Popup
            Intent.AudioDirection(decoded) is {} finalAudio && initialAudio!=finalAudio)
             return "I heard different audio adjustments. Which one did you mean?";
         if(SoundRequest.Disagree(streaming,decoded))
-            return "I heard two volume levels. Please repeat the exact percentage.";
+            return "I heard two volume levels. Which one did you mean?";
         if(Desktop.ScrollRequest(streaming) is {} direction && Desktop.ScrollRequest(decoded) is {} otherDirection &&
            direction!=otherDirection)return "I heard two directions. Should I scroll up or down?";
         if(Regex.IsMatch(decoded,@"(?i):|\b(?:minute|second)s?\b")){
