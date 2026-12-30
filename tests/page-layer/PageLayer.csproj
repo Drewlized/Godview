@@ -15,7 +15,7 @@
   <Target Name="TakeReceives" BeforeTargets="CoreCompile">
     <PropertyGroup>
       <Source>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../src/Desktop.cs'))</Source>
-      <Body>$([System.Text.RegularExpressions.Regex]::Match($(Source), '    internal static bool Receives\(AutomationElement[\s\S]*?\n    \}').Value)</Body>
+      <Body>$([System.Text.RegularExpressions.Regex]::Match($(Source), '    internal static bool Receives\(AutomationElement[\s\S]*?(?=\n    internal static bool RankingStable)').Value)</Body>
     </PropertyGroup>
     <Error Condition="'$(Body)' == ''" Text="Receives was not found in Desktop.cs" />
     <WriteLinesToFile File="$(IntermediateOutputPath)Receives.cs" Overwrite="true" Lines="$([MSBuild]::Escape('using System.Drawing%3B using System.Windows.Automation%3B namespace DrewOrbit%3B public static partial class Desktop{'));$([MSBuild]::Escape($(Body)));}" />

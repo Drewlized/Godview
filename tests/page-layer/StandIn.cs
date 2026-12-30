@@ -8,7 +8,7 @@ public readonly record struct Rect(double Left,double Top,double Width,double He
 }
 namespace System.Windows.Automation{
 using DrewOrbit;
-public enum ControlType{Button,Hyperlink,Text,Document,Group,Pane}
+public enum ControlType{Button,Hyperlink,Text,Image,Document,Group,Pane}
 public enum TreeScope{Descendants}
 public class ElementNotAvailableException:Exception{}
 public class Condition{} public class PropertyCondition(object id,object value):Condition{public object Id=id,Value=value;} public class AndCondition(params Condition[] all):Condition{public Condition[] All=all;}
@@ -69,8 +69,8 @@ public static partial class Desktop{
     internal static bool Browser(nint h)=>true;internal static bool InWindow(nint h,AutomationElement e)=>true;
     static bool Sensitive(string s)=>s.Contains("password");static bool LastingEffect(string s)=>s.StartsWith("Delete");static bool UnclearCommand(string k,string s)=>false;
     static string Val(AutomationElement e)=>e.Url;static AutomationElement WebPage(nint h)=>Page;
-    static Rectangle Bounds(nint h)=>new(0,0,1000,800);static nint GetAncestor(nint h,int k)=>h;
-    static nint WindowFromPoint(Point p)=>Foreign.Contains(p)?2:1;
+    static Rectangle Bounds(nint h)=>new(0,0,1000,800);
+    static nint TopAt(Point p)=>Foreign.Contains(p)?2:1;
 }
 internal static class DetailReader{internal readonly record struct Result(string Text);
     internal static Task<Result> Read(Bitmap b,string label,CancellationToken t,bool detail){Desktop.Reads++;return Task.FromResult(new Result(b.Words));}}
