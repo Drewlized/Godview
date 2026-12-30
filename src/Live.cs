@@ -906,17 +906,7 @@ public partial class Popup
                 Flow(id,"repeat suppressed");return;
             }
             words=AppKnowledge.SpeechName(words);
-            string transcript=words;
-            if(Regex.IsMatch(words,@"(?i)^(?:actually|no[, ]+i meant|correction|scratch that|instead)\b")){
-                ResetTurns();EndTurn();
-                words=Regex.Replace(words,@"(?i)^(?:actually|no[, ]+i meant|correction|scratch that|instead)[ ,:]+","");
-            }
-            if(session!=null && mode==2){
-                QueueSpeech(words,reference,id);
-                return;
-            }
-            issuedAt=Now;lastLive=transcript;
-            Run(words,fromMic:true,point:reference,turn:id);
+            SubmitSpeech(words,reference,id);
         }catch(Exception)when(token.IsCancellationRequested){}
         catch{if(id==phrase && StillOwned(owner,epoch,token)){predictions.Reset();Caption("I missed that. Please say it again.");}}
     }

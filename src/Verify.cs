@@ -861,6 +861,14 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 HandleWords("stop",true,[],default);
                 Assert(working.IsCancellationRequested && pendingTurns.Count==0,"Stop clears pending input and cancels work");
             }
+            using(var retractOwner=new CancellationTokenSource()){
+                session=retractOwner;State(2,"Acting");
+                HandleWords("open calculator",true,[],default);
+                Assert(pendingTurns.Count==1,"Queue a request before a standalone correction");
+                HandleWords("scratch that.",true,[],default);
+                Assert(session==null && retractOwner.IsCancellationRequested && pendingTurns.Count==0 && lastLive=="",
+                    "Standalone correction clears pending work without dispatch");
+            }
             using(var pausedOwner=new CancellationTokenSource()){
                 session=pausedOwner;State(2,"Acting");
                 HandleWords("pause task",true,[],default);

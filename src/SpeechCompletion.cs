@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -58,6 +59,31 @@ public partial class Popup{
         ClearQueuedSpeech();
         Caption("Queued requests expired. Please repeat the sequence.");
         return true;
+    }
+    void SubmitSpeech(string words,Desktop.Pointing? point,int id){
+        string transcript=words;
+        var correction=Regex.Match(words,@"^(?:actually|no[, ]+i meant|correction|scratch that|instead)\b",
+            RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+        if(correction.Success){
+            ResetTurns();
+            EndTurn();
+            words=Regex.Replace(words[correction.Length..],@"^[\s,:]+","");
+            // A retraction without a replacement must never become a new request.
+            if(Regex.IsMatch(words,@"^[\s,:.!?;…—–-]*$")){
+                Flow(id,"correction without replacement");
+                if(Live)State(1,"Listening");
+                Caption("Request cleared. What should I do next?");
+                return;
+            }
+            // Strip sentence delimiters only when followed by whitespace.
+            words=Regex.Replace(words,@"^(?:[.!?;…—–]+\s+)+","");
+        }
+        if(session!=null && mode==2){
+            QueueSpeech(words,point,id);
+            return;
+        }
+        issuedAt=Now;lastLive=transcript;
+        Run(words,fromMic:true,point:point,turn:id);
     }
     void QueueSpeech(string words,Desktop.Pointing? point,int id){
         long now=Now;

@@ -16,12 +16,14 @@ public partial class Popup{
     TaskCompletionSource? possibleStop;
     void AbortUnresolved(TaskCompletionSource hold,string reason){pendingTurns.Clear();caption=reason;}
     void Run(string words,bool fromMic,Desktop.Pointing? point,int turn){
-        if(words!="next" || !fromMic || turn!=5)throw new Exception("lost queued request");
+        if(words!=expected || !fromMic || turn!=5)throw new Exception("lost queued request");
         dispatches++;
     }
-    string caption="";
+    string caption="",expected="next";
     void Caption(string text)=>caption=text;
     void Flow(int id,string stage){}
+    void ResetTurns()=>ClearQueuedSpeech();
+    void State(int value,string label)=>mode=value;
     void EndTurn(){
         ends++;
         session?.Cancel();
@@ -34,6 +36,28 @@ public partial class Popup{
         Console.WriteLine("PASS "+name);
     }
     static async Task Main(){
+        foreach(var correction in new[]{"scratch that","Scratch that.","actually…","No, I meant:","instead!","correction —","scratch that!\t"}){
+            var p=new Popup();
+            using var owner=p.session!;
+            for(int i=0;i<3;i++)p.SubmitSpeech("queued "+i,null,i);
+            p.SubmitSpeech(correction,null,5);
+            Check(owner.IsCancellationRequested && p.pendingTurns.Count==0 && p.dispatches==0 &&
+                p.mode==1 && p.lastLive=="","standalone correction "+correction);
+        }
+        foreach(var (words,replacement) in new[]{
+            ("actually, open Mail","open Mail"),("Scratch that. Select 12","Select 12"),
+            ("no, I meant: do not click","do not click"),("instead .NET",".NET"),
+            ("correction -2","-2"),("actually open A, B","open A, B")}){
+            var p=new Popup{expected=replacement};
+            using var owner=p.session!;
+            for(int i=0;i<3;i++)p.SubmitSpeech("queued "+i,null,i);
+            p.SubmitSpeech(words,null,5);
+            Check(p.dispatches==1 && p.pendingTurns.Count==0 && owner.IsCancellationRequested &&
+                p.lastLive==words,"replacement "+words);
+        }
+        var literal=new Popup();
+        literal.SubmitSpeech("type scratch that",null,5);
+        Check(literal.pendingTurns.Peek().words=="type scratch that" && literal.ends==0,"literal dictation");
         var full=new Popup{Now=100};
         var pointer=new Desktop.Pointing();
         full.QueueSpeech("next",pointer,5);
