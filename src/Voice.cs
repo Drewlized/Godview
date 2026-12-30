@@ -839,6 +839,10 @@ public sealed class Voice : IDisposable
     SpokenReply? reading;
     internal static BufferedWaveProvider CreatePlaybackBuffer(int rate)=>
         new(new WaveFormat(rate,16,1)){BufferDuration=TimeSpan.FromSeconds(12),ReadFully=true};
+    // "Shhh": whatever is being said or waits to be said ends. The work behind it doesn't.
+    internal sealed class Hushed():OperationCanceledException("The person asked for quiet.");
+    CancellationTokenSource quiet=new();
+    internal void Hush()=>Interlocked.Exchange(ref quiet,new()).Cancel();
     public async Task SpeakAsync(string text, Action<float> level, CancellationToken token, System.Threading.Channels.ChannelReader<string>? continuation=null,SpokenReply? told=null)
     {
         double speed = Math.Clamp(Speed, .85, 1.25);
@@ -847,6 +851,7 @@ public sealed class Voice : IDisposable
         lock(selectionLock) { selected=selectedVoice; generation=selection; binding=route; }
         string spoken=PrepareSpeech(text);
         if (spoken.Length == 0) return;
+        var hush=Volatile.Read(ref quiet).Token;
         void CheckSelection()
         {
             lock(selectionLock)
@@ -858,9 +863,10 @@ public sealed class Voice : IDisposable
         if (index < 0) throw new InvalidOperationException("Selected voice is unavailable. Choose an installed voice.");
         bool piper = PiperChoices.ContainsKey(selected);
         int rate = piper || system ? 22050 : 24000;
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, shutdown.Token, generation.Token, binding.Token);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, shutdown.Token, generation.Token, binding.Token, hush);
         var ct = linked.Token;
-        await audio.WaitAsync(ct).ConfigureAwait(false);
+        try { await audio.WaitAsync(ct).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (hush.IsCancellationRequested && !token.IsCancellationRequested) { throw new Hushed(); }
         try
         {
             reading=told;told?.Format(rate*2);
@@ -1002,6 +1008,7 @@ public sealed class Voice : IDisposable
                 }
             }, ct).ConfigureAwait(false);
         }
+        catch (OperationCanceledException) when (hush.IsCancellationRequested && !token.IsCancellationRequested) { throw new Hushed(); }
         finally { reading=null;audio.Release(); }
     }
 
@@ -1165,7 +1172,7 @@ internal sealed class PlaybackReference
                         float hp=a-filtered;
                         filtered+=.032f*hp;
                         sink.ring[(int)at++&(sink.ring.Length-1)]=hp;
-                        audible|=Math.Abs(s)>30;
+                        audible|=Math.Abs((int)s)>30;
                         phase+=inputRate;
                     }
                     phase-=16000;

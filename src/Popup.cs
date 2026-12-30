@@ -678,6 +678,7 @@ public partial class Popup : Window
                     ForgetReplies();Thread(q,again);
                     if(Speak.IsChecked!=true)return;
                     try{await ReadAloud(again,token);}
+                    catch(Voice.Hushed){TraceStep("hushed");}
                     catch(Exception) when(!token.IsCancellationRequested){Question.Text="Playback unavailable · check audio settings";}
                     return;
                 }
@@ -1325,11 +1326,13 @@ public partial class Popup : Window
             if(speechTurn.Active)
             {
                 try{await speechTurn.Finish(answer);}
+                catch(Voice.Hushed){TraceStep("hushed");}
                 catch(Exception) when(!token.IsCancellationRequested){Question.Text="Playback unavailable · check audio settings";}
             }
             else if(read && Speak.IsChecked==true && pendingTurns.Count==0 && speakerPending==0 && heard=="")
             {
                 try{await ReadAloud(answer,token,StillToSay(answer));}
+                catch(Voice.Hushed){TraceStep("hushed");}
                 catch(Exception) when(!token.IsCancellationRequested){Question.Text="Playback unavailable · check audio settings";return;}
             }
         }
