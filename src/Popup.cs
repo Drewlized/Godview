@@ -220,7 +220,8 @@ public partial class Popup : Window
         if(message==0x312 && !modal)
         {
             handled=true;
-            if(PanelOpen && panel!.WaitsForKeys){panel.StopKeys();return IntPtr.Zero;} // The keys it already has.
+            // The keys it already has. Id 2 is Esc while something runs: that always stops it too.
+            if(PanelOpen && panel!.WaitsForKeys){panel.StopKeys();if(w!=2)return IntPtr.Zero;}
             if(Live || w==2 || (session!=null && mode is 2 or 4)) Cancel(this,new());
             else if(mode==1) voice.Finish();
             else Reveal(true);

@@ -51,7 +51,10 @@ public partial class Popup
         opened.Fresh+=()=>panelTrouble="";
         opened.SourceInitialized+=(_,_)=>PlacePanel(opened);
         opened.DpiChanged+=(_,_)=>Dispatcher.BeginInvoke(()=>PlacePanel(opened));
-        opened.Deactivated+=(_,_)=>{if(!opened.Dropped)opened.Leave();};
+        // While it listens, Godview's own overlays can take the focus right after a voice opened the
+        // panel. That is not a click elsewhere. WatchPanel still closes it on the next real one.
+        long openedAt=Now;
+        opened.Deactivated+=(_,_)=>{if(!opened.Dropped && Now-openedAt>1000)opened.Leave();};
         opened.Closed+=(_,_)=>{
             if(panel==opened){panel=null;panelWatch.Stop();}
         };
@@ -83,8 +86,10 @@ public partial class Popup
             if(mine && previous!=0)GiveFocus(previous);
             return "Closed.";
         }
-        ShowPanel(ask.Page);
-        return PanelOpen?"Here are my settings.":"I can’t open settings right now.";
+        // That page shows every saved line. An unknown voice gets only the front page with their number.
+        bool hold=ask.Page=="Memory" && strangerAsked;
+        ShowPanel(hold?"":ask.Page);
+        return PanelOpen?hold?"Here are my settings. Click Memory to see what I saved.":"Here are my settings.":"I can’t open settings right now.";
     }
 
     string PanelTrouble()=>panelTrouble!=""?panelTrouble:SettingsStatus.Text;
@@ -111,10 +116,8 @@ public partial class Popup
                 new ButtonRow("Hear this voice",()=>preview!=null?"Stop":"Play",()=>_=HearVoice()),
                 new ListRow("Microphone",AudioSetup.Microphones,()=>AudioSetup.SavedMicrophone,id=>{
                     // Listening goes on with the new microphone. It never stops without a word.
-                    bool listening=Live;
-                    StopSession();
                     panelTrouble=AudioSetup.ChooseMicrophone(voice,id)?"":"The audio settings could not be changed. Open Speakers and calibration to see why.";
-                    if(listening)BeginLive();
+                    if(panelTrouble=="")ListenAgain();
                 }),
                 new ButtonRow("Test how well it hears you",()=>"Start",()=>ComingSettings.MicrophoneTest!(),"About 5 minutes",true){Show=()=>ComingSettings.MicrophoneTest!=null},
                 new SwitchRow("Keep listening",()=>Follow.IsChecked==true,v=>{Follow.IsChecked=v;Keep();RefreshSpeechStatus();},"The microphone stays on until you stop it"),
@@ -179,6 +182,12 @@ public partial class Popup
         StopSample();
         voice.Selected=savedVoiceIdentity=name;savedVoiceUnavailable=false;
         Keep();FilterVoices(this,new());
+    }
+    // The new microphone takes over at once. A job that is running goes on.
+    void ListenAgain(){
+        if(!Live)return;
+        if(session!=null && mode is 2 or 3 or 4 && !hold.Active){TurnMicOff("");BeginLive(true);}
+        else{StopSession();BeginLive();}
     }
     async Task HearVoice(){
         var sample=PreviewVoiceAsync();
