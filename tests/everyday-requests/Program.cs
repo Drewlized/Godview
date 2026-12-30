@@ -17,7 +17,7 @@ object? Call(string type, string name, params object?[] a)
 }
 string Spoken(string q) => (string)Call("SpokenSites", "Normalize", Call("Desktop", "FluentAction", q))!;
 string Command(string q) => ((string)Call("Actions", "CommandText", Spoken(q))!).TrimEnd('.', '?', '!').ToLowerInvariant();
-object? Part(object? o, string name) => o?.GetType().GetProperty(name)?.GetValue(o);
+object? Part(object? o, string name) => o?.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(o);
 (string Text, string Button)? Plan(string q)
 {
     var m = app.GetType("DrewOrbit.Actions")!.GetMethod("Plan", Any)!;
@@ -122,6 +122,31 @@ foreach(var (q,want) in new[]{("Word","word"),("close Spotify","spotify"),("I me
 Check(Call("CloseRequest","Known","winword") is false && Call("CloseRequest","Known","notepad") is true,"apps that never closed on “close this” now ask first");
 string sources=string.Join("\n",Directory.GetFiles(Path.Combine(AppContext.BaseDirectory,"../../../../../src"),"*.cs").Select(File.ReadAllText));
 Check(!System.Text.RegularExpressions.Regex.IsMatch(sources,@"ExitWindows|InitiateSystemShutdown|InitiateShutdown|SetSuspendState|shutdown\.exe|""shutdown ?[/""]|ShutdownWindows"),"no code can shut down Windows");
+
+// Typing.
+string Typed(string q)=>Call("TypeRequest","Read",Spoken(q)) switch{null=>"",string s=>s,var t=>(string)Part(t,"Text")!+(Part(t,"Send") is true?" + send":"")};
+foreach(var (q,want) in new[]{("write hello","hello"),("write hello world in the box","hello world"),("type hello in the text box","hello"),("type my name on my document","my name"),("type hello and send","hello + send"),("type see you at five and press enter","see you at five + send"),("write \"a poem\"","a poem"),("write down buy milk","buy milk"),("type hello in this field and send it","hello + send")})
+    Check(Typed(q)==want,$"“{q}” types {want}, got “{Typed(q)}”");
+foreach(string q in new[]{"type hello","write a poem","write an email to Sam","write me a story","write code for a game","write haiku about cats","write python script","don't write hello","how do I write hello","type hello in the search box","type this","write it","type \"hello and send\"","write back to Sam","type hello in the address bar and press enter"})
+    Check(Typed(q)=="",$"“{q}” is left to other routes, got “{Typed(q)}”");
+
+// Search words and folder names.
+foreach(var (q,want) in new[]{("cats please","cats"),("cats, please.","cats"),("cats thank you","cats"),("Please Please Me","Please Please Me"),("please please","please please"),("please","please"),("cats","cats")})
+    Check(Call("Actions","WithoutPlease",q) as string==want,$"searching “{q}” looks for {want}, got {Call("Actions","WithoutPlease",q)}");
+Check(Plan("search for cats please") is {Text:var found} && found.EndsWith("cats"),"the fixed search drops please");
+Check(Call("Desktop","PageQuery","search for cats please") as string=="cats","the page search drops please");
+string? Folder(string name)=>Call("Desktop","ValidateName",name) as string;
+foreach(string n in new[]{"Then and Now","Instead of Cake","Cancel culture","Cancelled orders","Now and Then","2026"})Check(Folder(n)==null,$"“{n}” is a folder name");
+foreach(string n in new[]{"Photos and then open it","Photos then delete it","never mind","Photos instead","cancel","cancel that","don't","../x","con"})Check(Folder(n)?.StartsWith("threw")==true,$"“{n}” is not a folder name");
+
+// Titles.
+bool Guarded(string process,string title)=>Call("TitleGuard","Protected",process,title) is bool b?b:throw new Exception("TitleGuard");
+foreach(var (p,t) in new[]{("chrome","Terminal velocity - Wikipedia - Google Chrome"),("msedge","How to open Task Manager in Windows 11 - Microsoft Edge"),("firefox","PowerShell tutorial for beginners — Mozilla Firefox"),("winword","Terminal 5 parking - Word"),("explorer","Terminal photos - File Explorer"),("chrome","Best terminal emulators - YouTube - Google Chrome")})
+    Check(!Guarded(p,t),$"“{t}” in {p} is an ordinary window");
+foreach(var (p,t) in new[]{("windowsterminal","Terminal"),("someapp","Windows PowerShell"),("tabby","Tabby Terminal"),("taskmgr2","Task Manager"),("chrome","Task Manager - Google Chrome"),("msedge","Browser Task Manager"),("chrome","DevTools - example.com/"),("chrome","Terminal - JupyterLab - Google Chrome"),("chrome","Cloud Shell - Google Chrome"),("explorer","Run"),("explorer","Administrator: x"),("chrome","User Account Control"),("unknown","Registry Editor"),("notepad","Command Prompt")})
+    Check(Guarded(p,t),$"“{t}” in {p} stays protected");
+string desk=File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"../../../../../src/Desktop.cs"));
+foreach(string p in new[]{"cmd","powershell","pwsh","windowsterminal","conhost","taskmgr","regedit","ConsoleWindowClass","CASCADIA_HOSTING_WINDOW_CLASS"})Check(desk.Contains('"'+p+'"'),$"{p} is still refused by program or window class");
 
 Console.WriteLine($"Everyday request checks: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
