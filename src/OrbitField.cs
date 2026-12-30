@@ -39,12 +39,17 @@ public sealed class OrbitField : Image
     public bool Showcase {get=>showcase;set=>Set(ref showcase,value);}
     // Standby keeps the microphone on, but nothing is happening.
     internal bool Parked {get=>parked;set=>Set(ref parked,value);}
+    // One of many small pictures. It keeps no graphics memory while it stands still.
+    internal bool Tile {get;set;}
     public int Mode {get=>mode;set=>Set(ref mode,value);}
     readonly OrbRest rest=new();
     readonly RenderGate gate;
     internal bool Resting=>!gate.Running;
     readonly Stopwatch clock=Stopwatch.StartNew();
     double last;
+    readonly Glance glance=new(Random.Shared.NextDouble);
+    System.Windows.Threading.DispatcherTimer? watching;
+    float asleep;
     float phase=.32f, level, listening, thinking, speaking, review;
     WriteableBitmap? surface;
     Gpu? renderer;
@@ -56,10 +61,27 @@ public sealed class OrbitField : Image
         gate=new(next=>Dispatcher.BeginInvoke(next),()=>CompositionTarget.Rendering+=Tick,()=>CompositionTarget.Rendering-=Tick);
         Source=new WriteableBitmap(140,90,96,96,PixelFormats.Pbgra32,null);Stretch=Stretch.Uniform; RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.Fant);
         SnapsToDevicePixels=true;
-        IsVisibleChanged+=(_,_)=>gate.Show(IsVisible);
+        IsVisibleChanged+=(_,_)=>{gate.Show(IsVisible);Watch();};
         SizeChanged+=(_,_)=>gate.Wake();
-        Unloaded+=(_,_)=>{GraphicsGuard.Changed-=GraphicsChanged;gate.Show(false);renderer?.Dispose();renderer=null;};
-        Loaded+=(_,_)=>{GraphicsGuard.Changed-=GraphicsChanged;GraphicsGuard.Changed+=GraphicsChanged;FollowGraphics();gate.Show(IsVisible);};
+        Unloaded+=(_,_)=>{GraphicsGuard.Changed-=GraphicsChanged;gate.Show(false);watching?.Stop();renderer?.Dispose();renderer=null;};
+        Loaded+=(_,_)=>{GraphicsGuard.Changed-=GraphicsChanged;GraphicsGuard.Changed+=GraphicsChanged;FollowGraphics();gate.Show(IsVisible);Watch();};
+    }
+    // The eye still looks at the mouse and blinks while the orb rests. Asking is cheap, and
+    // pictures are only drawn when there is something to see.
+    bool Watches=>Design==OrbLooks.Eye && !Still && !Reduced && !Parked && !Tile;
+    void Watch(){
+        if(!IsVisible || !Watches){watching?.Stop();return;}
+        if(watching==null){
+            watching=new(System.Windows.Threading.DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(80)};
+            watching.Tick+=(_,_)=>{if(!gate.Running && glance.Due(clock.Elapsed.TotalSeconds,Toward()))gate.Wake();};
+        }
+        watching.Start();
+    }
+    (float X,float Y) Toward(){
+        if(!Watches || PresentationSource.FromVisual(this)==null)return default;
+        var middle=PointToScreen(new(ActualWidth/2,ActualHeight/2));var edge=PointToScreen(new(ActualWidth,ActualHeight));
+        var mouse=System.Windows.Forms.Cursor.Position;
+        return Glance.Toward(mouse.X-middle.X,mouse.Y-middle.Y,2*(edge.X-middle.X),2*(edge.Y-middle.Y));
     }
     void GraphicsChanged()=>Dispatcher.BeginInvoke(FollowGraphics);
     // After a driver problem the orb stands still, and Windows draws the rest of Godview
@@ -74,7 +96,10 @@ public sealed class OrbitField : Image
     protected override void OnDpiChanged(DpiScale before,DpiScale after){base.OnDpiChanged(before,after);gate.Wake();}
     void Tick(object? sender,EventArgs e){
         double now=clock.Elapsed.TotalSeconds;
-        if(!IsVisible || ActualWidth<2 || ActualHeight<2 || now-last<(Reduced?.041:software?.033:.005))return;
+        if(!IsVisible || ActualWidth<2 || ActualHeight<2 || now-last<(Reduced?.041:software?.033:OrbLooks.Own(Design)?.0125:.005))return;
+        // Reading a new orb's program takes a moment, so that happens beside the window.
+        if(OrbLooks.Own(Design) && !Gpu.Ready(Design,gate.Wake)){gate.Begin();if(!Gpu.Ready(Design,gate.Wake))gate.Rest();return;}
+        Watch();
         float dt=(float)Math.Min(.055,now-last);
         last=now;
         gate.Begin();
@@ -105,8 +130,14 @@ public sealed class OrbitField : Image
         if(heat<.001f)heat=0;
         bool settled=rest.Advance(dt,moving,[level-power,listening-(mode==1?1:0),thinking-(mode==2?1:0),
             speaking-(mode==3?1:0),review-(mode==4?1:0),lift,heat-(Serious?1:0),driftX,driftY]);
+        asleep=Ease(asleep,Parked?1:0,4);
+        if(asleep<.001f)asleep=0;
+        settled&=MathF.Abs(asleep-(Parked?1:0))<.003f;
+        if(Watches)settled&=glance.Step(now,dt,Toward());
         if(!Still)phase+=rest.Drive*dt*(Reduced?.22f:.72f+.21f*listening+.48f*level+.85f*thinking+.28f*speaking);
         int w=Math.Clamp((int)Math.Round(Math.Min(ActualWidth,ActualHeight*14/9)*Math.Max(2,dpi.DpiScaleX)),100,1400);
+        // The star cloud is soft, so it needs fewer points. Without a graphics card every orb of this kind does.
+        if(OrbLooks.Own(Design))w=Math.Min(w,software?300:Design==OrbLooks.StarCloud?720:1400);
         int h=(int)Math.Round(w*9.0/14);
         try{
             if(renderer==null || surface==null || w!=surface.PixelWidth || h!=surface.PixelHeight){
@@ -115,8 +146,10 @@ public sealed class OrbitField : Image
                 Source=surface=new WriteableBitmap(w,h,96*Math.Max(2,dpi.DpiScaleX),96*Math.Max(2,dpi.DpiScaleY),PixelFormats.Pbgra32,null);
             }
             long timestamp=Stopwatch.GetTimestamp();
-            renderer.Render(surface,stackalloc float[]{phase,level,listening,thinking,speaking,review,(Acting?15:Theme)+16*Design,Floating?1:TransparentPanel?-1:0,w,h,Halo?1:0,1,lift,driftX,driftY,heat});
+            renderer.Render(surface,stackalloc float[]{phase,level,listening,thinking,speaking,review,(Acting?15:Theme)+16*Design,Floating?1:TransparentPanel?-1:0,w,h,Halo?1:0,1,lift,driftX,driftY,heat,
+                Watches?glance.X:0,Watches?glance.Y:0,Watches?glance.Blink:0,asleep});
             if(Still)renderedStill=stillFrame;
+            if(Still && Tile){renderer.Dispose();renderer=null;}
             Frames++;RenderMs+=Stopwatch.GetElapsedTime(timestamp).TotalMilliseconds;
             // The picture just drawn stays on screen until something changes.
             if(settled && !Still)gate.Rest();
