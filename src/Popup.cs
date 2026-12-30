@@ -707,7 +707,7 @@ public partial class Popup : Window
                 if(lastReply!=null)lastReply.Passed=true;
             }
             // Before the floating answer, but only for text that is selected or named: "make it bold", "delete the last sentence".
-            if(!check && !fieldMode && !conversationOnly && request!=1 && TextEdit.On){
+            if(!check && !fieldMode && !conversationOnly && request!=1 && TextEdit.On && !OfficeTakes(q,target)){
                 if(await EditTurn(q,fromMic || spoken,target,token) is string editReply){
                     if(session!=null && session!=current)return; // They asked for something else meanwhile.
                     predictions.Reset();TraceStep("text edit");

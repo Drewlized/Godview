@@ -1,6 +1,5 @@
 using DrewOrbit;
 
-namespace DrewOrbit{static class DirectTurns{internal static Func<string,string?>? StampOf=null;}}
 
 /// <summary>A small PowerPoint. Slides keep their id, pieces keep their key, and it refuses what the real one would.</summary>
 sealed class FakeSlide
@@ -64,6 +63,23 @@ sealed class FakePowerPoint:ISlide
     }
     public string AddBox(string k,int id){Act("box");string key=(next++).ToString();Slide(k,id).Pieces.Add(new(key,"other",""));return key;}
     public void DeleteBox(string k,int id,string p){Act("unbox");Slide(k,id).Pieces.RemoveAll(x=>x.Key==p);}
+    internal Dictionary<(int,string),TextLook[]> Shown=[];internal HashSet<int> Numbers=[];
+    internal static readonly TextLook Plain=new(false,false,false,24,-1001,"Calibri",0);
+    /// <summary>A look for each letter. A text that changed starts again as plain.</summary>
+    internal TextLook[] LookOf(int id,string p){string text=Text(D.Key,id,p)!;if(!Shown.TryGetValue((id,p),out var l) || l.Length!=text.Length)Shown[(id,p)]=l=Enumerable.Repeat(Plain,text.Length).ToArray();return l;}
+    static T? Same<T>(IEnumerable<T> all)where T:struct=>all.Distinct().ToArray() is [var one]?one:null;
+    public TextLook Letters(string k,int id,string p,int start,int length)
+    {
+        var part=LookOf(id,p)[start..(start+length)];
+        return new(Same(part.Select(l=>l.Bold!.Value)),Same(part.Select(l=>l.Italic!.Value)),Same(part.Select(l=>l.Underline!.Value)),Same(part.Select(l=>l.Size!.Value)),Same(part.Select(l=>l.Color!.Value)),part.Select(l=>l.Font).Distinct().ToArray() is [var f]?f:null,Same(part.Select(l=>l.Align!.Value)));
+    }
+    public void Dress(string k,int id,string p,int start,int length,TextLook n)
+    {
+        Act("dress");var all=LookOf(id,p);
+        for(int i=start;i<start+length;i++){var o=all[i];all[i]=new(n.Bold??o.Bold,n.Italic??o.Italic,n.Underline??o.Underline,n.Size??o.Size,n.Color??o.Color,n.Font??o.Font,n.Align??o.Align);}
+    }
+    public bool? Numbered(string k,int id)=>Slide(k,id).Layout=="Blank"?null:Numbers.Contains(id);
+    public void Number(string k,int id,bool on){Act("number");if(on)Numbers.Add(id);else Numbers.Remove(id);}
     public void Go(DeckView d,int id){Slide(d.Key,id);Deck(d.Key).Current=id;}
     public void StartShow(string k,int id){Act("show");var d=Deck(k);d.Show=9;d.Showing=id==0?d.Slides.First(s=>!s.Hidden).Id:id;}
     public void StepShow(string k,bool f){Act("step");var d=Deck(k);int i=d.Slides.FindIndex(s=>s.Id==d.Showing)+(f?1:-1);if(i<0)i=0;d.Showing=i<d.Slides.Count?d.Slides[i].Id:0;}

@@ -3,13 +3,13 @@ using DrewOrbit;
 /// <summary>One position in the document. The mark at the end of a paragraph carries its style, as in Word.</summary>
 sealed class Spot
 {
-    internal char C;internal string Style="Normal";internal bool Bold,List,Gone,Marked,New;internal int Table;
+    internal char C;internal double Size=11;internal long Color=-1;internal string Font="Calibri";internal bool Italic,Line;internal int Align;internal string Style="Normal";internal bool Bold,List,Gone,Marked,New;internal int Table;
     internal Spot Copy()=>(Spot)MemberwiseClone();
 }
 /// <summary>A small document that behaves like Word where the jobs depend on it.</summary>
 sealed class FakeDoc(nint window,string name,string path)
 {
-    internal nint Window=window;internal string Name=name,Path=path,Closed="",Elsewhere="";
+    internal nint Window=window;internal string Name=name,Path=path,Closed="",Elsewhere="",Numbers="";
     internal bool ReadOnly,Limited,Final,Tracking,Saved;internal int Cursor,Changes,Page=1,Pages=3;
     internal List<Spot> Body=[];internal List<WordNote> Notes=[];internal (int,int) Selected;
     internal string Text=>string.Concat(Body.Select(s=>s.Gone?WordText.Blank:s.C));
@@ -52,6 +52,17 @@ sealed class FakeWord:IWord
     static string Named(int style)=>style switch{-1=>"Normal",-63=>"Title",-75=>"Subtitle",-181=>"Quote",_=>"Heading "+(-1-style)};
     public void Style(WordView v,int start,int end,int style)=>Change(v,"style").Mark(start).Style=Named(style);
     public void Reshape(WordView v,int start,int end,WordShape s){var d=Change(v,"reshape");d.Mark(start).Style=s.Style;d.Mark(start).List=false;for(int i=start;i<end;i++)d.Body[i].Bold=s.Letters[0]==1;}
+    static T? Same<T>(IEnumerable<T> all)where T:struct=>all.Distinct().ToArray() is [var one]?one:null;
+    public (int Start,int End)? Title(WordView v){var d=Of(v);int at=d.Body.FindIndex(s=>s.Style=="Title");if(at<0)return null;at=Math.Max(0,d.Text.LastIndexOf('\r',Math.Max(0,at-1))+1);return (at,d.Text.IndexOf('\r',at)+1);}
+    public TextLook Letters(WordView v,int start,int end){var p=Of(v).Body[start..end];return new(Same(p.Select(s=>s.Bold)),Same(p.Select(s=>s.Italic)),Same(p.Select(s=>s.Line)),Same(p.Select(s=>s.Size)),Same(p.Select(s=>s.Color)),p.Select(s=>s.Font).Distinct().ToArray() is [var f]?f:null,Same(p.Select(s=>s.Align)));}
+    public void Dress(WordView v,int start,int end,TextLook n)
+    {
+        var d=Change(v,"dress");
+        foreach(var s in d.Body[start..end]){s.Bold=n.Bold??s.Bold;s.Italic=n.Italic??s.Italic;s.Line=n.Underline??s.Line;s.Size=n.Size??s.Size;s.Color=n.Color??s.Color;s.Font=n.Font??s.Font;s.Align=n.Align??s.Align;}
+    }
+    public bool Numbered(WordView v)=>Of(v).Numbers!="";
+    public void Number(WordView v,bool top,int align)=>Change(v,"number").Numbers=(top?"top":"bottom")+align;
+    public void Unnumber(WordView v)=>Change(v,"unnumber").Numbers="";
     public bool Even(WordView v,int start,int end)=>Of(v).Body[start..end].Select(s=>(s.Bold,s.Marked)).Distinct().Count()==1 && !Of(v).Body[start].Marked;
     public void Put(WordView v,int start,int end,string old,string text)
     {
