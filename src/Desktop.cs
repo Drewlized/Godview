@@ -830,13 +830,24 @@ public static partial class Desktop
     }
 
     internal static Point ActionPoint(AutomationElement node){
-        var r=node.Current.BoundingRectangle;
-        if(!node.Current.IsEnabled || node.Current.IsOffscreen || r.IsEmpty || r.Width<2 || r.Height<2)throw Error("The control is unavailable.");
-        System.Windows.Point? hint=null;
-        try{if(node.TryGetClickablePoint(out var cp))hint=cp;}
-        // Something of an administrator lies over it. Take the middle; the checks right before the press say whether it is covered.
-        catch(System.ComponentModel.Win32Exception){}
-        return PhysicalActionPoint(r,hint);
+        try{
+            var r=node.Current.BoundingRectangle;
+            if(!node.Current.IsEnabled || node.Current.IsOffscreen || r.IsEmpty || r.Width<2 || r.Height<2)throw Error("The control is unavailable.");
+            System.Windows.Point? hint=null;
+            try{if(node.TryGetClickablePoint(out var cp))hint=cp;}
+            // Something of an administrator lies over it. Take the middle; the checks right before the press say whether it is covered.
+            catch(System.ComponentModel.Win32Exception){}
+            return PhysicalActionPoint(r,hint);
+        }catch(Exception e)when(GoneFromScreen(e)){throw Gone(node);}
+    }
+    // A control that was taken out of its window can still answer with its old name and size.
+    // Windows then finds no way from it up to the desktop and fails in its own words
+    // ("Value cannot be null. (Parameter 'element')"). Nothing is pressed, so say what happened.
+    internal static bool GoneFromScreen(Exception e)=>e is ElementNotAvailableException or ArgumentNullException;
+    internal static InvalidOperationException Gone(AutomationElement node){
+        bool button=false;
+        try{button=node.Current.ControlType==ControlType.Button;}catch(ElementNotAvailableException){}
+        return Error((button?"That button":"That control")+" is gone. I stopped.",StopReason.TargetChanged);
     }
     internal static Point PhysicalActionPoint(System.Windows.Rect r,System.Windows.Point? hint)
     {
