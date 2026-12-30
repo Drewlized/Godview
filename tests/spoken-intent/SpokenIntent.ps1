@@ -67,6 +67,8 @@ try{
     if(Test-Path "$work/DelayTurn.cs"){
         Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && !discussingName && request!=1 && await DelayTurn' '!conversationOnly && !discussingName && request!=1 && await DelayTurn'
     }
+    # The pointer can't be read on a private desktop, so nothing would ever count as the PC being free.
+    if(Test-Path "$work/DelayTurn.cs"){Set-Once 'DelayTurn.cs' 'unchecked((uint)Environment.TickCount-Desktop.Measure().At)>=1000' '(SpokenProbe.Window!=0 || unchecked((uint)Environment.TickCount-Desktop.Measure().At)>=1000)'}
     # Both readings of a spoken sentence agree, as when the recorder heard it well.
     if((Get-Code 'Live.cs').Contains('string streaming=words,decoded="";')){Set-Once 'Live.cs' 'string streaming=words,decoded="";' 'string streaming=words,decoded=SpokenProbe.Window!=0?words:"";'}
     if((Get-Code 'Popup.cs').Contains('PaceTurn(q)')){Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && !discussingName && request!=1 && PaceTurn' '!conversationOnly && !discussingName && request!=1 && PaceTurn'}
