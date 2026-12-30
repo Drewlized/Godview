@@ -67,6 +67,15 @@ Start().CopyError=new System.ComponentModel.Win32Exception(5);Check(Seen(20,20)=
 Start().Front=false;Check(Seen(20,20)==App,"a window that is not in front keeps the app's own picture");
 Start().Draw=(_,_)=>0;Scene.Now.CopyError=new System.ComponentModel.Win32Exception(5);
 threw=false;try{Seen(1,1);}catch(System.ComponentModel.Win32Exception){threw=true;}Check(threw,"an empty picture still reports the failed copy");
+// The whole picture is blank. Only a window that cannot be see-through is copied.
+foreach(byte blank in new byte[]{0,255}){
+    Start().Draw=(_,_)=>blank;Check(Seen(300,200)==Film && Seen(20,20)==App,$"a blank game window (shade {blank}) is still read from the screen");
+}
+foreach(var (name,set) in new (string,Action<Scene>)[]{("layered",s=>s.Style=0x80000),("no surface of its own",s=>s.Style=0x200000),("custom shape",s=>s.Shaped=true),("transparent backdrop",s=>s.Backdrop=3)}){
+    set(Start());Scene.Now.Draw=(_,_)=>0;Scene.Now.Behind.Add(new(0,0,1000,800));Scene.Now.OnScreen=(_,_)=>Chat;
+    threw=false;try{Seen(300,200);}catch(InvalidOperationException){threw=true;}
+    Check(threw && Scene.Now.Copies==0 && Scene.Now.Saved==null,$"blank window, {name}: what is behind is never copied");
+}
 var big=new byte[3840*3*2160];var other=new byte[big.Length];Array.Fill(other,(byte)5);
 BlackAreas.Fill(new byte[big.Length],other,3840*3,0,0,3840,2160,[]);
 var clock=Stopwatch.StartNew();BlackAreas.Fill(big,other,3840*3,0,0,3840,2160,[]);
