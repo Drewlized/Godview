@@ -19,11 +19,11 @@ internal static class ReplyDemo{
             for(int i=0;i<26;i++){using var hill=new SolidBrush(Color.FromArgb(r.Next(20,110),r.Next(50,130),r.Next(50,120)));int x=r.Next(-60,a-40),s=r.Next(60,190);g.SetClip(new Rectangle(0,0,a,h));g.FillEllipse(hill,x,h-r.Next(40,h/2),s,s);}
             g.ResetClip();g.FillRectangle(Brushes.White,a,0,b-a,h);using(var dark=new SolidBrush(Color.FromArgb(28,30,38)))g.FillRectangle(dark,b,0,w-b,h);
             using var big=new Font("Segoe UI",17,GraphicsUnit.Pixel);using var small=new Font("Segoe UI",13,GraphicsUnit.Pixel);
-            g.DrawString("Trip notes",big,Brushes.Black,a+24,90);
+            g.DrawString("Trip notes",big,Brushes.Black,a+24,250);
             string[] notes=["Pack the blue tent and the lamp.","Ask Miller about the van.","Buy bread, apples and tea.","Leave on Friday at nine."];
-            for(int i=0;i<notes.Length;i++)g.DrawString(notes[i],small,Brushes.Black,a+24,126+i*24);
-            g.DrawString("Project",big,Brushes.White,b+24,90);
-            for(int i=0;i<6;i++)g.DrawString("row "+(i+1)+"   value "+(i*37+12),small,Brushes.Silver,b+24,126+i*24);
+            for(int i=0;i<notes.Length;i++)g.DrawString(notes[i],small,Brushes.Black,a+24,290+i*24);
+            g.DrawString("Project",big,Brushes.White,b+24,250);
+            for(int i=0;i<6;i++)g.DrawString("row "+(i+1)+"   value "+(i*37+12),small,Brushes.Silver,b+24,290+i*24);
         };
         F.Application.Run(form);return true;
     }

@@ -16,6 +16,9 @@ Once 'OwnOverlay.cs' 'affinity==0x11 &&' '(affinity==0x11 || ReplyDemo.Seen) &&'
 Once 'Popup.cs' '    if(args.Contains("--virtual-pointer-target"))' '    if(ReplyDemo.Backdrop(args))return;if(ReplyDemo.Out!=null)ReplyDemo.Motion();
     if(args.Contains("--virtual-pointer-target"))'
 Once 'Popup.cs' 'Loaded+=Start;' 'Loaded+=Start;if(ReplyDemo.Out!=null)Loaded+=(_,_)=>ReplyDemoRun();'
+# Every window here belongs to an administrator, and the reply rightly stays off those. Only that check is off, in this copy.
+Once 'Desktop.cs' 'out int elevated,4,out _) && elevated==0' 'out int elevated,4,out _) && elevated>=0'
+Once 'WindowReason.cs' 'elevated!=0?Refusal.Administrator' 'elevated<0?Refusal.Administrator'
 dotnet publish "$work/src/DrewOrbit.csproj" -c Release -r win-x64 --self-contained false -o "$work/app" -v q
 if($LASTEXITCODE){throw 'Build failed'}
 try{Set-DisplayResolution -Width 1280 -Height 720 -Force}catch{"Kept the display size: $_"}
