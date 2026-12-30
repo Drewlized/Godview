@@ -466,7 +466,8 @@ public partial class Popup
         if(token.IsCancellationRequested)return;
         DropDraft();
         if(voice.Language!="en" || SpeakerFilter.Enabled || standby || mode==4 || samples==null || heard=="" || earlyDone!="" || (session!=null && mode!=2) || IsEcho(heard))return;
-        if(NeedsCompleteSpeech(heard))return;
+        // A pause after "yes" cannot stand in for the complete answer.
+        if(heardOpen!=null || NeedsCompleteSpeech(heard))return;
         var source=CancellationTokenSource.CreateLinkedTokenSource(token);
         draft=new SpeechDraft(LivePlanner.Key(heard),Refine(samples,source.Token),source);
         if(session==null)_=PreviewTranscript(draft,phrase,source.Token);
@@ -652,9 +653,9 @@ public partial class Popup
         if(token.IsCancellationRequested)return;
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
         Hearing(words,final);
-        if(draft!=null && !draft.Matches(LivePlanner.Key(words))){
+        if(draft!=null && (heardOpen!=null || !draft.Matches(LivePlanner.Key(words)))){
             DropDraft();
-            Flow(phrase,"revised transcript discarded provisional decode");
+            Flow(phrase,heardOpen!=null?"confirmation discarded provisional decode":"revised transcript discarded provisional decode");
         }
         if(!check && voice.Language!="en" && (!final || samples.Length>0)){
             if(final && samples.Length>0){
@@ -749,6 +750,7 @@ public partial class Popup
     const int MostReading=12; // Sentences whose careful reading waits. A busy PC only delays them.
     async Task CheckSpeaker(Task prior,string words,float[] samples,CancellationToken token,int epoch,
         SpeechDraft? prepared,Desktop.Pointing? point,int ticket,bool verifySpeaker,CancellationTokenSource? owner,TaskCompletionSource? held,long revision){
+        var questionAtArrival=heardOpen;
         try{
             await prior; // A canceled follower must not report the queue drained ahead of its predecessor.
             if(!StillOwned(owner,epoch,token))return;
@@ -793,6 +795,7 @@ public partial class Popup
                 return;
             }
             if(!standby && mode==3 && session!=null && !IsEcho(words))EndTurn();
+            if(StaleApproval(questionAtArrival,words)){Flow(ticket,"stale queued confirmation");return;}
             Task completion=Task.CompletedTask;
             var nextPartial=new SpeechPartial(heard,draft);var nextPoint=spokenPoint;
             draft=SpeechDraft.Take(ref prepared);spokenPoint=point;
@@ -904,7 +907,7 @@ public partial class Popup
     // The live reader missed this sound completely. The careful reader has the whole sentence, so its words count.
     async Task RecoverMissed(Task<string> decode,int id,CancellationToken token,float[]? samples=null,Desktop.Pointing? point=null)
     {
-        int epoch=speechEpoch;
+        int epoch=speechEpoch;var questionAtDecode=heardOpen;
         string text=await decode;
         if(!StillOwned(null,epoch,token) || id!=phrase || heard!="" || session!=null || IsMine(text,samples))return;
         if(StopWords(text)){StopSaid(text);return;}
@@ -917,6 +920,7 @@ public partial class Popup
             return;
         }
         StampTurn(id,samples);
+        if(StaleApproval(questionAtDecode,text)){Flow(id,"stale decoded confirmation");return;}
         // A question waits for an answer. "No" always counts, a yes only from the person's own place in the room.
         if(AnswerExpected && WindowsControl.YesNo(text) is {} answer && (!answer || KnowsVoice && !FarVoice(samples) && !OtherSoundDuring(samples))){SubmitOnce(text,point,id);return;}
         if(SmallTalk(text)){Flow(id,"noise ignored");return;}
@@ -1066,7 +1070,9 @@ public partial class Popup
     {
         try
         {
+            var questionAtDecode=heardOpen;
             string streaming=words,decoded="";
+            bool ownRequest=false;
             if(samples.Length>=4800)
             {
                 if(NeedsCompleteSpeech(streaming))DropDraft();
@@ -1100,7 +1106,20 @@ public partial class Popup
                     decoded=refined=first;
                 }
                 if(!string.IsNullOrWhiteSpace(refined) && IsMine(refined,samples) && !Intent.MicCheck(refined)){Flow(id,"offline echo rejected");EchoNote(refined,id);return;}
-                if(refined.Length>0 && LostNo(streaming,refined,id))return;
+                if(refined.Length>0 && LostNo(streaming,refined,id))return; // A no in either reading.
+                if(heardOpen is {} pending && !StopWords(refined) && !StopWords(streaming)){
+                    if(StaleApproval(questionAtDecode,streaming) || StaleApproval(questionAtDecode,refined)){
+                        Flow(id,"stale decoded confirmation");return;
+                    }
+                    // The quick reading was another request. The question stays, and is shown again. Any other
+                    // difference is only a word that the quick reader missed, and the careful reading decides.
+                    if(Approves(pending,refined) && !Approves(pending,streaming) && (KnownAction(streaming) || Regex.IsMatch(streaming,@"(?i)\b(?:no+|nope|nah|not|never|don['’]?t|do n['’]?t|wait|hold on|cancel)\b"))){
+                        predictions.Reset();Caption(HeardRequest.Question(pending.Words));
+                        Flow(id,"confirmation disagreement");return;
+                    }
+                    // Only the quick reading was a yes. The careful one is a request of its own, which closes the question.
+                    if(Approves(pending,streaming) && !Approves(pending,refined)){heardOpen=null;ClearCard();ownRequest=true;}
+                }
                 if(owner==null && StraySpeech(streaming,refined) && !SameYes(streaming,refined) && !await StrayCounts(streaming,refined,samples,token)){
                     if(!StillOwned(owner,epoch,token))return;
                     Flow(id,"unconfirmed speech skipped");predictions.Reset();
@@ -1117,7 +1136,7 @@ public partial class Popup
                     }
                     // The live reading is a rough draft. A number, name or direction in the full one is used as it is.
                     if(SelectionConflict(streaming,decoded)!=null){predictions.Reset();Flow(id,"target from full transcript");}
-                    words=ChooseSpeech(streaming,decoded);
+                    words=ownRequest?decoded:ChooseSpeech(streaming,decoded);
                     Flow(id,words==decoded?"full transcript selected":"streaming transcript retained");
                 }
             }
