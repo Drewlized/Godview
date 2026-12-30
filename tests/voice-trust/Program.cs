@@ -5,9 +5,8 @@ namespace DrewOrbit;
 partial class Popup{
     internal sealed class Ears{internal string Language="en",WhisperModel="default";internal bool RecentOutput;internal string Third="";internal Task<string> Whisper(float[] pcm,CancellationToken t)=>Task.FromResult(Third);internal Task<string> FirstReading(float[] pcm,CancellationToken t)=>Task.FromResult("");internal readonly Output OutputReference=new();}
     internal sealed class Output{internal long LastSound=long.MinValue/2;}
-    internal sealed class Meters{internal void Understood(float[] s){}internal void Save(){}}
-    internal sealed class Engine{internal Meters? Level=>null;}
-    readonly Task<Engine>? recognizer=null;readonly SemaphoreSlim decodeLock=new(1,1);
+    internal sealed class Engine{internal AutoLevel? Level;}
+    static readonly Engine Heard=new();readonly Task<Engine>? recognizer=Task.FromResult(Heard);readonly SemaphoreSlim decodeLock=new(1,1);
     internal sealed class Plans{internal void Reset(){}}
     readonly Ears voice=new();readonly Plans predictions=new();
     static readonly bool check=false;
@@ -151,6 +150,21 @@ partial class Popup{
             await p.Settle(20);
             bool kept=p.ran.Count>0 || p.pendingTurns.Count>0;
             Is(kept==runs && (task==null || task.IsCancellationRequested==stops),$"late “{words}” begins={begins}: kept={kept}, stopped={task?.IsCancellationRequested}");
+        }
+        // Sound was left out on a busy PC, and maybe a "don't" with it. The rest is no request, no answer and no change to
+        // a task. Only a whole "stop" counts, and a whole "no" to a question. decoded is what the careful reader says.
+        foreach(var (words,decoded,mode,stops) in new[]{
+            ("close this tab","Close this tab.",1,false),("close this tab","Close this tab.",2,false),("","Close this tab.",1,false),("open notepad","Open Notepad.",1,false),
+            ("yes","Yes.",4,false),("no","No.",4,true),("close this tab","Close this tab.",4,false),
+            ("stop","Stop.",2,true),("","Stop.",2,true),("top","Stop.",2,true),("don't","Don't.",4,true),("stop the music","Stop the music.",2,false)}){
+            Hear(Room.Quiet);
+            var p=new Popup{live=new(),mode=mode};if(mode!=1)p.session=new();if(mode==4)p.consent=new(TaskCreationOptions.RunContinuationsAsynchronously);
+            var task=p.session;var asked=p.consent;var token=p.live!.Token;p.decoded=decoded;
+            foreach(bool final in Both)p.DeliverWords(p.StampDelivery(),words,final,final?new float[16000]:Array.Empty<float>(),token,2500,true);
+            await p.Settle(20);
+            bool ended=task?.IsCancellationRequested==true || asked is {Task.IsCanceled:true};
+            Is(p.ran.Count==0 && p.pendingTurns.Count==0 && p.heard=="" && asked is not {Task.IsCompletedSuccessfully:true} && ended==stops,
+                $"half a sentence “{words}”/“{decoded}” mode={mode}: ran={p.ran.Count}, waiting={p.pendingTurns.Count}, shown=“{p.heard}”, ended={ended}");
         }
         // After a stop, nothing older counts. A question is never answered by older words.
         foreach(bool question in new[]{false,true}){
@@ -325,19 +339,20 @@ partial class Popup{
     }
     // Words that the live reader missed and only the full reading caught.
     static async Task OneReader(){
-        async Task Once(Popup p,string words,string third=""){p.decoded=words;p.voice.Third=third;p.OnWords("",true,new float[16000],p.live!.Token);await p.Settle();}
+        async Task Once(Popup p,string words,string third="",float loud=0){p.decoded=words;p.voice.Third=third;p.OnWords("",true,Enumerable.Repeat(loud,16000).ToArray(),p.live!.Token);await p.Settle();}
         foreach(var yes in new[]{"yes please","go ahead","yes, turn it off","sure, go ahead"})foreach(var room in Enum.GetValues<Room>()){
             Hear(room);var p=Open();await p.Say("turn off wi-fi");Hear(room);await Once(p,yes,yes);
             Is(p.Done.Contains("wifi off")==(room==Room.Quiet),$"a yes that one reader caught needs a click over other sound: {yes}, {room}");
         }
         foreach(var known in new[]{"pause","mute","new tab","minimize chrome"}){
-            Hear(Room.Quiet);var p=Open();await Once(p,known);Is(p.ran.Count==1,"runs in a quiet room: "+known);
+            Hear(Room.Quiet);Heard.Level=new(.001f);var p=Open();await Once(p,known,"",.001f);Is(p.ran.Count==1,"runs in a quiet room in the known voice: "+known);
+            Heard.Level=null;p=Open();await Once(p,known);Is(p.ran.Count==0,"a voice it doesn't know yet needs a second reader: "+known);
             Hear(Room.Playing);p=Open();await Once(p,known);Is(p.ran.Count==0,"over other sound it needs a second reader: "+known);
             Hear(Room.Playing);p=Open();await Once(p,known,known);Is(p.ran.Count==1,"and runs when that one agrees: "+known);
         }
         foreach(var talk in new[]{"he went to the store","and then we went to paris","turn off wi-fi"})foreach(var room in new[]{Room.Quiet,Room.Playing}){
             Hear(room);var p=Open();await Once(p,talk);Is(p.ran.Count==0,$"half heard talk starts nothing: {talk}, {room}");
-            p=Open();await Once(p,talk,talk);Is(p.ran.Count==1,$"a request that two readers caught runs: {talk}, {room}");
+            p=Open();await Once(p,talk,talk);Is(p.ran.Count==(room==Room.Quiet || talk.StartsWith("turn")?1:0),$"two readers caught it, and over a video only a request runs: {talk}, {room}");
         }
         foreach(var risky in new[]{"close it","delete the file","quit word","exit chrome"}){Hear(Room.Quiet);var p=Open();await Once(p,risky,risky);Is(p.ran.Count==0 && p.caption.EndsWith('?'),"asks first: "+risky);}
     }
