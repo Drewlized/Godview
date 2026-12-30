@@ -13,6 +13,21 @@ Settings has two looks and a speed slider from a quarter to double speed. **Trai
 - With the pointer on the text it stays up, and an X appears. The X is the only part that takes a click. It is hidden while GODVIEW works.
 - With Windows' animation effects off, the text appears and leaves without movement.
 
+## Changing it by voice or typing
+
+| Say or type | What happens |
+|---|---|
+| "Make it bigger", "smaller", "normal size" | Five sizes. When it doesn't fit, it takes the biggest that does and says so |
+| "Change the style", "use Ink" | Switches between Trail and Ink |
+| "Make it red", "change the color of the text" | Twelve colors. Without a color it asks which one |
+| "Move it there", "to the top left", "to the other screen" | "There" is the mouse pointer. Only this answer moves |
+| "Write faster", "write slower" | The same speed as the slider |
+| "Take it away" | Wipes it |
+
+Size, style, color and speed are remembered. "It", "that" and "the text" mean the answer only while one is showing or was in the last 30 seconds. After GODVIEW opened or clicked something in that turn, "it" means the app again. "Your text" always means the answer. No model is used for this.
+
+## Everything else
+
 Reviews and questions keep their card. Nothing here approves, sends or clicks anything.
 
 Trail has no background, so it looks for a calm place. For that, one small gray picture of the display is taken for each reply. It stays in memory for that one choice and is never saved or sent. Private windows are never covered.
@@ -45,3 +60,5 @@ If no place is free of private windows, protected apps and full-screen games, th
 8. Ask for a screen description while a reply is up. The reply must not be mentioned.
 9. Put a private window or a full-screen game on the named display. The reply must not cover it.
 10. Turn off animation effects in Windows and ask again.
+11. Say "make it bigger" twice, "make it red", "move it there" and "move it to the other screen" while a reply is up. Then ask something new: size and color stay, the place does not.
+12. With no reply showing, say "make it bigger" in Word. GODVIEW must treat it as a normal request.
