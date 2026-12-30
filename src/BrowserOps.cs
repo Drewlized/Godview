@@ -47,6 +47,31 @@ public static partial class Desktop{
         var d=Controls(AutomationElement.FromHandle(h),ControlType.Document).FirstOrDefault(x=>!x.Current.IsOffscreen && Uri.TryCreate(Val(x),UriKind.Absolute,out var uri)&&uri.Scheme is "http" or "https");
         return d??throw Error("The browser didn’t expose a web page.");
     }
+    // Switching tabs, scrolling, Back and Reload never need a website. They also
+    // work from the browser's own reading pages. Settings, extensions, passwords
+    // and flags stay out, and so does every unlisted internal page.
+    internal static bool ReadablePage(string? address){
+        if(!Uri.TryCreate(address,UriKind.Absolute,out var uri))return false;
+        if(uri.Scheme is "http" or "https" or "file")return true;
+        return uri.Scheme is "chrome" or "edge" or "brave" or "opera" or "vivaldi" &&
+            uri.Host is "newtab" or "new-tab-page" or "new-tab-page-third-party" or "history" or "downloads" or "bookmarks" or "favorites";
+    }
+    // A website always wins, so a side panel can't replace the page next to it.
+    static AutomationElement? MainDocument(AutomationElement root,Func<AutomationElement,bool>? other=null){
+        var visible=Controls(root,ControlType.Document).Where(x=>!x.Current.IsOffscreen).ToArray();
+        return visible.FirstOrDefault(x=>Uri.TryCreate(Val(x),UriKind.Absolute,out var uri) && uri.Scheme is "http" or "https")
+            ??visible.FirstOrDefault(other??(_=>true));
+    }
+    static AutomationElement ReadingPage(IntPtr h){
+        if(!Browser(h))throw Error("I need a browser window.");
+        return MainDocument(AutomationElement.FromHandle(h),x=>ReadablePage(Val(x)))
+            ??throw Error("I don’t scroll, go back or reload on this browser page.");
+    }
+    // Only for switching between tabs. Nothing inside the page is used.
+    static AutomationElement TabPage(IntPtr h){
+        if(!Browser(h))throw Error("I need a browser window.");
+        return MainDocument(AutomationElement.FromHandle(h))??throw Error("The browser didn’t expose this tab’s page.");
+    }
     internal static bool SiteSearchResult(string origin,string url,string text){
         if(string.IsNullOrWhiteSpace(text) || url==origin || !Uri.TryCreate(origin,UriKind.Absolute,out var before) ||
            !Uri.TryCreate(url,UriKind.Absolute,out var after) || after.Scheme is not ("http" or "https") ||
