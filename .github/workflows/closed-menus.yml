@@ -1,0 +1,34 @@
+name: closed-menus
+on:
+  push:
+    branches: [windows-tests/closed-menus]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-closed-menus
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          dotnet build tests/closed-menus -c Release -o out -v q
+          if ($LASTEXITCODE) { exit 1 }
+          foreach($id in 'TheDocumentFoundation.LibreOffice','OBSProject.OBSStudio','VideoLAN.VLC'){ winget install --id $id --exact --source winget --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity > "$env:RUNNER_TEMP/w.txt"; "INSTALL $id $LASTEXITCODE" }
+          $null=New-Item -ItemType Directory -Force "$env:APPDATA/obs-studio","$env:APPDATA/vlc"
+          foreach($f in 'global.ini','user.ini'){Set-Content "$env:APPDATA/obs-studio/$f" "[General]`nFirstRun=true`nEnableAutoUpdates=false"}
+          Set-Content "$env:APPDATA/vlc/vlcrc" "[qt]`nqt-privacy-ask=0`nqt-updates-notif=0"
+          Start-Process "$env:ProgramFiles/LibreOffice/program/swriter.exe" --norestore
+          ./out/closed-menus.exe LibreOffice soffice.bin Writer "Insert Table" "Export Directly as PDF" "> Bold"
+          Start-Process "$env:ProgramFiles/obs-studio/bin/64bit/obs64.exe" -ArgumentList '--disable-updater','--multi' -WorkingDirectory "$env:ProgramFiles/obs-studio/bin/64bit"
+          ./out/closed-menus.exe OBS obs64 OBS "Scripts" "Studio Mode"
+          Start-Process "$env:ProgramFiles/VideoLAN/VLC/vlc.exe"
+          ./out/closed-menus.exe VLC vlc VLC "Effects and Filters"
