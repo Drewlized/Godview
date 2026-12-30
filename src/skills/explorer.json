@@ -157,10 +157,11 @@
         "(make|put) [the] (files|list|rows|items) (closer together|closer|more compact|tighter)"
       ],
       "steps": [
-        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Compact view"]}},
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
+        {"do": "press", "name": ["Show"], "role": "MenuItem"},
         {"do": "press", "name": ["Compact view"], "role": "MenuItem", "then": {"unsure": true}}
       ],
-      "how": "Choose View, then Compact view. Do it again to go back.",
+      "how": "Choose View, Show, then Compact view. Do it again to go back.",
       "source": "page",
       "checked": "page"
     },
@@ -172,7 +173,7 @@
         "(see|show me|show) what is in [the|a] (file|files) [without opening it|without opening them]"
       ],
       "steps": [
-        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Compact view"]}},
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
         {"do": "press", "name": ["Preview pane"], "role": "MenuItem", "then": {"unsure": true}}
       ],
       "how": "View > Preview pane.",
@@ -187,7 +188,7 @@
         "(show|hide|toggle|open|close|turn on|turn off) [me] [the] (details|details pane|file details|details panel|info pane)"
       ],
       "steps": [
-        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Compact view"]}},
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
         {"do": "press", "name": ["Details pane"], "role": "MenuItem", "then": {"unsure": true}}
       ],
       "how": "View > Details pane.",
@@ -204,7 +205,7 @@
         "use (extra large icons|huge icons|very large icons)"
       ],
       "steps": [
-        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Compact view"]}},
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
         {"do": "press", "name": ["Extra large icons"], "role": "MenuItem", "then": {"unsure": true}}
       ],
       "how": "View > Extra large icons.",
@@ -220,7 +221,7 @@
         "use (large icons|big icons|thumbnails|large thumbnails)"
       ],
       "steps": [
-        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Compact view"]}},
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
         {"do": "press", "name": ["Large icons"], "role": "MenuItem", "then": {"unsure": true}}
       ],
       "how": "View > Large icons.",
@@ -236,7 +237,7 @@
         "use (medium icons|medium thumbnails)"
       ],
       "steps": [
-        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Compact view"]}},
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
         {"do": "press", "name": ["Medium icons"], "role": "MenuItem", "then": {"unsure": true}}
       ],
       "how": "View > Medium icons.",
@@ -252,7 +253,7 @@
         "use (small icons)"
       ],
       "steps": [
-        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Compact view"]}},
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
         {"do": "press", "name": ["Small icons"], "role": "MenuItem", "then": {"unsure": true}}
       ],
       "how": "View > Small icons.",
@@ -268,7 +269,7 @@
         "use (a list|list|list view|the list view)"
       ],
       "steps": [
-        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Compact view"]}},
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
         {"do": "press", "name": ["List"], "role": "MenuItem", "then": {"unsure": true}}
       ],
       "how": "View > List.",
@@ -284,7 +285,7 @@
         "use (details|details view|the details view|columns|a table)"
       ],
       "steps": [
-        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Compact view"]}},
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
         {"do": "press", "name": ["Details"], "role": "MenuItem", "then": {"unsure": true}}
       ],
       "how": "View > Details.",
@@ -300,7 +301,7 @@
         "use (tiles|tile view)"
       ],
       "steps": [
-        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Compact view"]}},
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
         {"do": "press", "name": ["Tiles"], "role": "MenuItem", "then": {"unsure": true}}
       ],
       "how": "View > Tiles.",
@@ -316,7 +317,7 @@
         "use (content|content view)"
       ],
       "steps": [
-        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Compact view"]}},
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
         {"do": "press", "name": ["Content"], "role": "MenuItem", "then": {"unsure": true}}
       ],
       "how": "View > Content.",
@@ -399,7 +400,7 @@
       ],
       "steps": [
         {"do": "press", "name": ["More options", "See more"], "role": "Button", "then": {"see": ["Properties"]}},
-        {"do": "press", "name": ["Properties"], "role": "MenuItem", "then": {"see": ["General"]}}
+        {"do": "press", "name": ["Properties"], "role": "Button", "then": {"see": ["General"]}}
       ],
       "how": "Select it and press Alt+Enter, or choose the three dots, Properties.",
       "source": "keys",
@@ -500,7 +501,7 @@
       ],
       "steps": [
         {"do": "press", "name": ["More options", "See more"], "role": "Button", "then": {"see": ["Options"]}},
-        {"do": "press", "name": ["Options"], "role": "MenuItem", "then": {"title": ["Folder Options"]}}
+        {"do": "press", "name": ["Options"], "role": "Button", "then": {"title": ["Folder Options"]}}
       ],
       "how": "Choose the three dots at the top, then Options.",
       "source": "page",
@@ -515,7 +516,7 @@
       ],
       "steps": [
         {"do": "press", "name": ["More options", "See more"], "role": "Button", "then": {"see": ["Pin to Quick access"]}},
-        {"do": "press", "name": ["Pin to Quick access"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "press", "name": ["Pin to Quick access"], "role": "Button", "then": {"unsure": true}}
       ],
       "how": "Right-click the folder and choose Pin to Quick access.",
       "source": "page",
