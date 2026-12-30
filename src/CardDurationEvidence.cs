@@ -38,11 +38,13 @@ internal static class CardDurationEvidence
 
     // An animated player may show elapsed or remaining time in place of length.
     // Keep ordinary title separators ("Lake - 3:15") and total-duration labels.
+    // OCR can lose one side of an elapsed/total pair. A remaining slash
+    // still disqualifies the clock, even when the other side is unreadable.
     static readonly Regex ProgressBefore = new(
-        @"(?:\b(?:remaining|elapsed)(?:\s+time)?\s*[:=]?\s*|(?<!\S)[-−]|−\s*)\z",
+        @"(?:\b(?:remaining|elapsed)(?:\s+time)?\s*[:=]?\s*|(?<!\S)[-−]|(?:\A\s*-|[−/／⁄])\s*)\z",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     static readonly Regex ProgressAfter = new(
-        @"^\s*(?:remaining|elapsed|left)\b",
+        @"^\s*(?:(?:remaining|elapsed|left)\b|[/／⁄]|of\b\s*(?:\z|[\d?…:–—-]))",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     internal static int Read(string text)
