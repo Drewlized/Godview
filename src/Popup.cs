@@ -80,6 +80,7 @@ public partial class Popup : Window
         string operation=args.FirstOrDefault(a=>a is "--talk" or "--stop" or "--hide" or "--settings" or "--open" or "--quit")??"show";
         if(!first){ if(!check && EventWaitHandle.TryOpenExisting(Unique+"."+operation,out var e)) {e.Set();e.Dispose();} return; }
         if(operation is "--stop" or "--hide" or "--quit")return;
+        _=QuickReading.Start();
         var app=new Application { ShutdownMode=ShutdownMode.OnMainWindowClose };
         var window=new Popup();
         if(!check && operation=="show" && args.Contains("--tray")){
