@@ -23,16 +23,16 @@ internal sealed record LivePlan(string Do,string Start,string Press,string Me,st
         "recall: a slideshow. Pictures, slides or photos are shown one at a time. A voice means one of them, for example this one or the previous one, and it must be picked afterwards.\n"+
         "follow: several lookalike objects are on the screen together and swap places. One of them has to be tracked with the eyes and picked at the end. No voice is needed. "+
         "Fields: thing = one word for what is hidden or marked, among = one word for the lookalike objects, cue = one word that the window shows when it is time to pick.\n"+
-        "match: a sign is shown and the button with the same sign has to be pressed, or it is shown what belongs to whom, and later the right one has to be pressed for each. A voice may change what belongs to whom. All of it is done by pressing buttons.\n"+
+        "match: a sign is shown and the button with the same sign has to be pressed, or it is shown what belongs to whom, and later the right one has to be pressed for each. Often both in one request, with several rounds. A voice may change what belongs to whom. All of it is done by pressing buttons.\n"+
         "beat: play along in time. Marks, notes or arrows travel towards a row of labelled keys, and each key must be pressed when its mark arrives. It can also repeat what a partner played before. Not for recognizing a melody or adding sounds to a film.\n"+
-        "none: the request needs anything else, such as dragging, drawing, typing, sorting, comparing melodies, or several different kinds of steps.\n"+
+        "none: the request needs anything else, such as dragging, drawing, typing, comparing melodies, making a plan, or moving through menus.\n"+
         "start = the name of the button to press once at the beginning. Use \"\" for anything the request doesn't say. "+
-        "Copy words from the request and never invent any. Choose none unless one of the other jobs covers the whole request. Reply with JSON only.\n"+
+        "Copy words from the request and never invent any. A request can have numbered steps, extra rules and a game's name around the job. That changes nothing. Choose none only when no job fits. Reply with JSON only.\n"+
         "Examples:\n"+
         "\"Press Deal as soon as it lights up, and hit Leave the moment the dealer calls Max to stop\" -> {\"do\":\"repeat\",\"start\":\"\",\"press\":\"Deal\",\"me\":\"Max\",\"order\":\"stop\",\"then\":\"Leave\"}\n"+
         "\"Click Begin. A guide shows paintings and at some point says that one, or the one before. Pick the painting from the wall afterwards\" -> {\"do\":\"recall\",\"start\":\"Begin\"}\n"+
         "\"Three hats swap places and a coin is under one of them. Choose the right hat when it says guess\" -> {\"do\":\"follow\",\"start\":\"\",\"thing\":\"coin\",\"among\":\"hats\",\"cue\":\"guess\"}\n"+
-        "\"First you see which key hangs under each room number. Remember them, a voice may switch two. When a number comes up, press its key\" -> {\"do\":\"match\",\"start\":\"\"}\n"+
+        "\"Press Open. 1. Learn which key each guest has. 2. Signs come up, press the button with the same sign. 3. A voice may give two guests each other's key. 4. At the end press the right key for every guest\" -> {\"do\":\"match\",\"start\":\"Open\"}\n"+
         "\"Hit Go. Arrows drop down the screen, tap the matching key when each one lands on the row at the bottom\" -> {\"do\":\"beat\",\"start\":\"Go\"}\n"+
         "\"Listen to the guests and plan a table and a time for each of them\" -> {\"do\":\"none\"}\n"+
         "\"Open Settings, then Sound, then Output\" -> {\"do\":\"none\"}\n"+
@@ -65,7 +65,8 @@ internal sealed record LivePlan(string Do,string Start,string Press,string Me,st
             if(!Said(plan.Start))plan=plan with{Start=""};
             if(!Said(plan.Press) || !Said(plan.Then) || !Said(plan.Among))return null;
             if(!Said(plan.Thing))plan=plan with{Thing=""};
-            if(!Said(plan.Me))plan=plan with{Me=""};
+            // Someone who gives the order isn't the one it is for: "until the lady says stop".
+            if(!Said(plan.Me) || plan.Me!="" && !Regex.IsMatch(said,$@"\b(?:tells?|told|telling|calls?|asks?|asking|orders?|to|for|you are|you re|i am|i m|my name is|your name is|named|as) (?:out )?{Regex.Escape(SpokenOrder.Plain(plan.Me))}\b"))plan=plan with{Me=""};
             if(!Said(plan.Cue))plan=plan with{Cue=""};
             if(Same(plan.Press,plan.Start))plan=plan with{Start=""}; // The same control again and again needs no first press.
             if(Same(plan.Then,plan.Press) || Same(plan.Then,plan.Start))plan=plan with{Then=""};
@@ -84,7 +85,7 @@ internal sealed record LivePlan(string Do,string Start,string Press,string Me,st
     // Waiting for a voice only makes sense when the request speaks of one.
     static readonly Regex Heard=new(@"\b(?:hear|heard|hears|listen|listening|voice|voices|told|tells?|says?|said|speaks?|speaker|spoken|calls?|audio|sound)\b");
     // Matching is only done when the request speaks of it.
-    static readonly Regex Matched=new(@"\b(?:match|matches|matching|matched|same|pairs?|belongs?|goes with|remember|memori[sz]e|swap|swapped)\b");
+    static readonly Regex Matched=new(@"\b(?:match|matches|matching|matched|same|pairs?|belongs?|goes with|remember|memori[sz]e|which \w+ (?:each|every)|(?:right|correct) \w+ (?:for|to) (?:each|every)|swap|swapped)\b");
     // It only presses buttons. A request that also needs typing or dragging isn't done by half.
     static readonly Regex Handwork=new(@"\b(?:type|types|typing|write|writing|fill (?:in|out)|cells?|spreadsheet|drag|drags|dragging|draw|draws|drawing)\b");
     // The order has to be in the request as something that is said, such as "until she says stop".

@@ -156,6 +156,8 @@ internal sealed partial class LiveLoop
         return true;
         // The last look, with the mouse already there.
         void Ready(){
+            // GODVIEW sends nothing during these checks, so any input now is the person's. A quick tap is over before the next look.
+            uint input=lastInput?.Invoke()??0;
             if(mouse.Front()!=front)throw new InputTakeoverException("Another window came to the front, so I stopped.",StopReason.NotInFront);
             if(!eyes.Look(frame))throw new InputTakeoverException("I can’t see the window any more, so I stopped.",StopReason.NotInFront);
             if(!eyes.Reaches(at))throw new InputTakeoverException("Something covers the place I wanted to click, so I stopped.",StopReason.Covered);
@@ -170,6 +172,10 @@ internal sealed partial class LiveLoop
             if(there.Any(c=>c.Kind=="Password") || there.FirstOrDefault(c=>c.Pressable && c.Name!="" && risky(c.Name)) is {} asks && asks!=null)
                 throw new InputTakeoverException("What is there now needs your answer first, so I stopped.",StopReason.Other);
             if(hold?.Invoke()==true)throw new HeldBackException("a possible stop is checked");
+            if(lastInput!=null && lastInput()!=input){
+                // The mouse may tremble. More than that is seen as a movement.
+                if(mouse.Where()==at)throw new InputTakeoverException("You used the scroll wheel or a key, so I stopped.",StopReason.UnknownInput);
+            }
         }
         bool Meant(IReadOnlyList<LiveControl> there)=>there.Any(c=>c.Pressable && c.Enabled && c.Name.Trim()==name.Trim());
     }
@@ -186,11 +192,14 @@ internal sealed partial class LiveLoop
     sealed class RepeatSkill(LiveLoop loop):LiveSkill(loop)
     {
         const int Settle=180;  // A "don't" or "never mind" can still follow.
-        long pressedAt=-1,orderAt=-1,goneAt=-1;bool ordered,wasOff;string about="";
+        long pressedAt=-1,orderAt=-1,goneAt=-1,waitUntil=-1,waitFor=-1;bool ordered,wasOff;string about="";
         internal override void Heard(LiveWords words){
             bool order=SpokenOrder.IsFor(words.Text,Loop.plan.Order,Loop.plan.Me,Loop.plan.Press);
             if(order && orderAt<0 && about!="done "+words.Began){orderAt=Loop.Now;about=words.Began.ToString();}
             else if(!order && orderAt>=0 && about==words.Began.ToString())orderAt=-1;
+            // Someone says my name. Hear them out before the next press, but not for long.
+            if(!order && !words.Final && SpokenOrder.Addressed(words.Text,Loop.plan.Me)){if(waitFor!=words.Began){waitFor=words.Began;waitUntil=Loop.Now+1200;}}
+            else if(waitFor==words.Began)waitUntil=-1;
         }
         internal override void See(LiveFrame frame,CancellationToken token){
             var now=Loop.listed;
@@ -209,7 +218,7 @@ internal sealed partial class LiveLoop
             }
             // After the order it waits until the whole thing starts again.
             if(ordered){if(wasOff && press is {Enabled:true} && then is not {Enabled:false}){ordered=false;}else return;}
-            if(orderAt>=0 || press is not {Enabled:true})return;
+            if(orderAt>=0 || Loop.Now<waitUntil || press is not {Enabled:true})return;
             if(Loop.Click(press,token))pressedAt=Loop.Now;
         }
     }
@@ -240,7 +249,9 @@ internal sealed partial class LiveLoop
             if(wish==null || Loop.Now-settled<(wish.Final?0:450))return;
             int grid=memory.All.Count-1,anchor=memory.At(wanted);
             if(anchor>=grid)anchor=grid-1;
-            int offset=SpokenReference.Find(wish.Text)??0,target=anchor+offset;
+            int offset=SpokenReference.Find(wish.Text) is {} found?found:int.MinValue,target=offset==int.MinValue?-1:anchor+offset;
+            // A remark that means none of the pictures is no wish. Keep listening.
+            if(offset==int.MinValue){Loop.note?.Invoke($"“{wish.Text}” means no picture");wish=null;wanted=-1;return;}
             Loop.note?.Invoke($"“{wish.Text}” began {wanted-Loop.started} ms: picture {anchor+1}, {offset:+0;-0;0}");
             if(target<0 || target>=grid){Loop.note?.Invoke("that picture was never shown");Forget(grid);return;}
             var area=PictureMatch.Changing(memory.All.Take(grid).Select(s=>s.View).ToList());

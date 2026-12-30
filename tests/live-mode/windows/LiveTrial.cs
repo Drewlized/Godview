@@ -15,7 +15,7 @@ namespace DrewOrbit;
 
 // Copied into a test build by LiveTrial.ps1. Tries live mode's eyes, ears and stops on real Windows, with windows and tones of its own.
 // No model, no page, no microphone. The windows and the tones are programs of their own, like any other app.
-static class LiveTrial
+static partial class LiveTrial
 {
     static int passed,failed,skipped;
     static void Log(string text)=>File.AppendAllText("verification.txt",text+Environment.NewLine);
@@ -101,6 +101,11 @@ static class LiveTrial
     [STAThread] static int Main(string[] args){
         if(args.Length>0){
             if(args[0]=="--window")ShowWindow(args[1],new(int.Parse(args[2]),int.Parse(args[3]),int.Parse(args[4]),int.Parse(args[5])),args[6],args[7]=="main",args[7]=="quiet");
+            if(args[0]=="capture"){
+                AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("ONLY-FIXTURE"));
+                try{return CaptureTrial();}catch(Exception e){Log("FAIL capture trial · "+e.ToString().ReplaceLineEndings(" "));return 1;}
+            }
+            if(args[0]=="--moving")Moving(args[1],new(int.Parse(args[2]),int.Parse(args[3]),int.Parse(args[4]),int.Parse(args[5])));
             if(args[0]=="--tone")Tone(double.Parse(args[1],System.Globalization.CultureInfo.InvariantCulture));
             return 0;
         }

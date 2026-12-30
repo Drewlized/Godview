@@ -12,7 +12,7 @@ namespace DrewOrbit;
 public static partial class Desktop
 {
     /// <summary>The picture and the controls of one window that is in front, for live mode.</summary>
-    internal sealed unsafe class LiveWindowEyes:ILiveEyes,IDisposable
+    internal sealed unsafe class LiveWindowEyes:IWindowEyes
     {
         [DllImport("gdi32.dll",CharSet=CharSet.Unicode)] static extern nint CreateDC(string driver,string? device,string? port,nint mode);
         [DllImport("gdi32.dll")] static extern nint CreateCompatibleDC(nint dc);
@@ -32,7 +32,7 @@ public static partial class Desktop
         internal LiveWindowEyes(nint window){
             this.window=window;pid=Check(window);
             root=AutomationElement.FromHandle(window);page=ShownPage(window);
-            if(Operator.ShowsThrough(window))throw new InvalidOperationException("That window is see-through, so I can’t watch it safely.");
+            if(SeeThrough(window))throw new InvalidOperationException("That window is see-through, so I can’t watch it safely.");
             // Covers all displays. Unlike GetDC, it may be given back on another thread than the one that asked for it.
             screen=CreateDC("DISPLAY",null,null,0);memory=CreateCompatibleDC(screen);
             foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty,AutomationElement.IsEnabledProperty})cache.Add(p);
@@ -43,8 +43,9 @@ public static partial class Desktop
             // GODVIEW's own arrows and numbers stay out of the pictures for the whole time.
             own=OwnOverlay.LeaveOut();
         }
-        public bool Look(LiveFrame into){
-            long now=Environment.TickCount64;
+        /// <summary>Whether the window may be pictured now, and where it is. Asked before every picture, however it is taken.</summary>
+        internal bool Allowed(out Rectangle at){
+            at=default;long now=Environment.TickCount64;
             if(OnOtherPage || GetForegroundWindow()!=window || Area() is not {} area)return false;
             if(area.Width<16 || area.Height<16 || (long)area.Width*area.Height>48_000_000)return false;
             // Whether the window became a private one, and what lies on top, is checked ten times a second.
@@ -56,6 +57,14 @@ public static partial class Desktop
                 if(above==null)return false;
                 covers=above;seen=area;checkedAt=now;
             }
+            at=area;return true;
+        }
+        /// <summary>Whether it is still in front and in the same place after the picture was taken.</summary>
+        internal bool Still(Rectangle area)=>GetForegroundWindow()==window && Area()==area;
+        /// <summary>The places where other windows lie on top, as of the last question.</summary>
+        internal IReadOnlyList<Rectangle> Covers=>covers;
+        public bool Look(LiveFrame into){
+            if(!Allowed(out var area))return false;
             if(size!=area.Size && !Resize(area.Size))return false;
             if(!BitBlt(memory,0,0,area.Width,area.Height,screen,area.X,area.Y,0x00CC0020))return false; // SRCCOPY
             GdiFlush();
@@ -66,7 +75,7 @@ public static partial class Desktop
                 int x=c.X-area.X,y=c.Y-area.Y;
                 for(int line=y;line<y+c.Height;line++)into.Pixels.AsSpan((line*area.Width+x)*4,c.Width*4).Clear();
             }
-            return GetForegroundWindow()==window && Area()==area;
+            return Still(area);
         }
         /// <summary>What is drawn of the window. Windows adds invisible borders around it, and other windows show through there.</summary>
         Rectangle? Area(){
@@ -117,6 +126,10 @@ public static partial class Desktop
             });
             try{return ask.Wait(400)?ask.Result:null;}catch(AggregateException){return null;}
         }
+        // Browsers and many apps draw without a surface of Windows' own. That alone lets nothing through. Transparency and holes do.
+        static bool SeeThrough(nint h)=>WindowShape(h,out _)==3 || (NativeStyle(h,-20)&0x80000)!=0 &&
+            (!GetLayeredWindowAttributes(h,out _,out byte alpha,out uint how) || (how&1)!=0 || (how&2)!=0 && alpha<255);
+        [DllImport("user32.dll")] static extern bool GetLayeredWindowAttributes(nint h,out uint key,out byte alpha,out uint how);
         /// <summary>The person agreed to one page. Another tab in the same window is another place.</summary>
         void SamePage(){
             // Once in a while is enough, because it takes as long as reading a part of the list.

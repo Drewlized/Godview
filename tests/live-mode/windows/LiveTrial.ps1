@@ -1,7 +1,9 @@
 #Requires -Version 7
 # Moves the real mouse, presses Esc and plays quiet tones. Only for a disposable computer. Godview refuses programs that run as
 # administrator, so the trial runs as a temporary ordinary user, which is removed at the end. The app's source is used unchanged.
-param([switch]$DisposableSession,[switch]$BuildOnly)
+# -Capture compares two ways of taking the picture instead.
+param([switch]$DisposableSession,[switch]$BuildOnly,[switch]$Capture)
+$last=if($Capture){'PASS capture trial'}else{'PASS live trial'}
 $ErrorActionPreference='Stop'
 if(!$BuildOnly -and (!$DisposableSession -or ![Environment]::UserInteractive)){throw 'Use only an isolated interactive Windows runner.'}
 $root=(Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
@@ -9,7 +11,7 @@ $id='gv'+[guid]::NewGuid().ToString('N').Substring(0,12)
 $base=if($env:PUBLIC){$env:PUBLIC}else{[IO.Path]::GetTempPath()}
 $work=(New-Item -ItemType Directory (Join-Path $base $id)).FullName
 Get-ChildItem (Join-Path $root 'src') -File | Copy-Item -Destination $work
-Copy-Item "$PSScriptRoot/LiveTrial.cs" $work
+Copy-Item "$PSScriptRoot/*.cs" $work
 Push-Location $work
 try{
     dotnet publish DrewOrbit.csproj -c Release -r win-x64 --self-contained false -p:EnableWindowsTargeting=true -p:StartupObject=DrewOrbit.LiveTrial -o app
@@ -24,6 +26,7 @@ try{
         if($LASTEXITCODE){throw 'Cannot prepare the result folder'}
         (New-Object -ComObject Shell.Application).MinimizeAll();Start-Sleep 1
         $start=[Diagnostics.ProcessStartInfo]::new("$work/app/DrewOrbit.exe")
+        if($Capture){$start.ArgumentList.Add('capture')}
         $start.UseShellExecute=$false;$start.LoadUserProfile=$true;$start.UserName=$id;$start.Domain=[Environment]::MachineName
         $start.PasswordInClearText=$password;$start.WorkingDirectory=$out
         $p=[Diagnostics.Process]::Start($start)
@@ -31,7 +34,7 @@ try{
         if(!(Test-Path "$out/verification.txt")){throw "The trial wrote nothing (exit code $($p.ExitCode))"}
         $lines=Get-Content "$out/verification.txt" | ForEach-Object { $_.Replace($id,'TEST-USER') }
         $lines
-        if($lines[-1] -ne 'PASS live trial'){throw 'The live trial did not pass'}
+        if($lines[-1] -ne $last){throw 'The trial did not pass'}
     }finally{
         Get-Process -IncludeUserName | Where-Object UserName -like "*\$id" | Stop-Process -Force -ErrorAction Continue
         Remove-LocalUser -SID $account.SID

@@ -45,7 +45,7 @@ public partial class Popup
         liveModeRuns=true;
         try{
             (end,presses)=await Task.Run(async()=>{
-                using var eyes=new Desktop.LiveWindowEyes(target);
+                using var eyes=Desktop.WatchWindow(target);
                 using var sound=plan.Listens?new ProgramSound(program):null;
                 using var hearing=plan.Listens?new LiveHearing(speech):null;
                 var loop=new LiveLoop(plan,eyes,(ILiveEars?)sound??new NoSound(),hearing,Desktop.LiveMouse(),Desktop.LiveRisk,
