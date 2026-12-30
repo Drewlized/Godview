@@ -88,12 +88,6 @@ internal static class Operator
         var first=image.GetPixel(image.Width/2,image.Height/2);
         for(int i=1;i<=12;i++)for(int j=1;j<=10;j++)
             if(image.GetPixel(i*image.Width/13,j*image.Height/11)!=first)return false;
-        // A window that drew nothing comes out black. A light page with few words is not
-        // empty: its words can fall between those points, so look closer.
-        if((first.R|first.G|first.B)==0)return true;
-        int marks=0;
-        for(int y=2;y<image.Height;y+=4)for(int x=2;x<image.Width;x+=4)
-            if(image.GetPixel(x,y)!=first && ++marks>20)return false;
         return true;
     }
     // Leave out the invisible resize borders. The screen shows other windows there.
@@ -118,7 +112,7 @@ internal static class Operator
     public static string Capture(IntPtr h,bool native=false)
     {
         if(h==0 || !IsWindowVisible(h) || IsIconic(h) || !GetWindowRect(h,out var r) || !Desktop.Viewable(h))
-            throw new InvalidOperationException("Focus the app you want to share and reopen Orbit.");
+            throw new InvalidOperationException("Focus the app you want to share and reopen Godview.");
         int w=r.R-r.L,ht=r.B-r.T;
         if(w<8 || ht<8 || (long)w*ht>48000000) throw new InvalidOperationException("Resize that window and try again.");
         using var b=new Bitmap(w,ht,PixelFormat.Format24bppRgb);

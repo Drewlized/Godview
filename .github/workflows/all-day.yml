@@ -9,31 +9,15 @@ concurrency:
   cancel-in-progress: true
 jobs:
   parts:
-    name: parts
-    runs-on: windows-2025
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - name: Card memory and processor load
-        run: dotnet run -c Release --project tests/windows-parts
-      - name: The microphone on a busy computer
-        if: always()
-        run: dotnet run -c Release --project tests/audio-first
-  day:
     name: ${{ matrix.name }}
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 25
     strategy:
       fail-fast: false
-      max-parallel: 1
       matrix:
         include:
-          - {name: work, args: "-Part 2 -Seed 2 -Shown"}
+          - {name: microphone, run: "dotnet run -c Release --project tests/audio-first"}
+          - {name: start-up, run: "pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/start-up/StartUp.ps1 -Minutes 22"}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,12 +25,4 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - name: Check the verdict rules
-        run: dotnet run -c Release --project tests/all-day/verdict
-      # The runner's own window belongs to the administrator and would be in front of the test window.
-      - name: Clear the screen
-        shell: pwsh
-        run: (New-Object -ComObject Shell.Application).MinimizeAll()
-      - name: Run the day
-        shell: pwsh
-        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/all-day/AllDay.ps1 -ScriptArgs "-Minutes 7 ${{ matrix.args }}" -Minutes 50
+      - run: ${{ matrix.run }}

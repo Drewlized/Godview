@@ -32,6 +32,7 @@ internal sealed class Streaming : IDisposable
         foreach(string path in new[]{cfg.ModelConfig.Transducer.Encoder,cfg.ModelConfig.Transducer.Decoder,
             cfg.ModelConfig.Transducer.Joiner,cfg.ModelConfig.Tokens})
             if(!File.Exists(path))throw new FileNotFoundException("Live speech models are not installed. Open Audio settings and install speech models.",path);
+        cfg.ModelConfig.ModelType=ReaderKind.Of(cfg.ModelConfig.Transducer.Encoder);
         cfg.ModelConfig.NumThreads=3;
         cfg.EnableEndpoint=1;
         cfg.Rule1MinTrailingSilence=2.2f;

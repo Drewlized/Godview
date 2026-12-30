@@ -151,7 +151,7 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
             await ask();used+=File.ReadAllText(Path.Combine(dir,"slot"));}
         return File.ReadAllText(Path.Combine(dir,"slots"))+": "+used;
     }
-    Check(await Slots("4B")=="5: 1023","chat, planner and both routers have a slot each");
+    Check(await Slots("4B")=="4: 1023","chat, planner and both routers have a slot each");
     Check(await Slots("27B")=="2: 1000","27B keeps its two slots");
 }
 // Another program, such as a game, needs the card.

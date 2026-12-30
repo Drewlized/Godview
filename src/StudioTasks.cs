@@ -60,7 +60,7 @@ public static partial class Desktop{
         ct.ThrowIfCancellationRequested();
         string? file=null;
         if(shape!=""){
-            file=PictureFile("Orbit "+shape);
+            file=PictureFile("Godview "+shape);
             using var b=new Bitmap(900,560);using var g=Graphics.FromImage(b);
             g.Clear(Color.White);g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             using var pen=new Pen(Color.FromArgb(0,89,176),9);

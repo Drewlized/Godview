@@ -379,7 +379,7 @@
       <StackPanel Margin="0,0,5,10">
       <TextBlock Text="Orb design" Margin="2,4,0,4" Foreground="#AFC5DB" FontSize="12"/>
       <UniformGrid Columns="4" Height="96">
-       <Button x:Name="OriginalStyle" Content="Orbit" Click="ChooseDesign" Tag="0" Padding="3" Margin="1" FontSize="13"/>
+       <Button x:Name="OriginalStyle" Content="Original" Click="ChooseDesign" Tag="0" Padding="3" Margin="1" FontSize="13"/>
        <Button x:Name="HaloStyle" Content="Vortex" Click="ChooseDesign" Tag="1" Padding="3" Margin="1" FontSize="13"/>
        <Button x:Name="KnotStyle" Content="Knot" Click="ChooseDesign" Tag="2" Padding="3" Margin="1" FontSize="13"/>
        <Button x:Name="GyroStyle" Content="Gyro" Click="ChooseDesign" Tag="3" Padding="3" Margin="1" FontSize="13"/>
