@@ -75,6 +75,10 @@ Check(Named("SmallCard").Ancestors().Contains(pill),"the card belongs to the bar
 foreach(var name in new[]{"CardTitle","CardText","CardAction","CardClose","CardStack"})Check(Named(name).Ancestors().Contains(Named("SmallCard")),name+" is in the card");
 Check(pill.Descendants().Count(e=>(string?)e.Attribute("Click")=="Mini")==1 && !xaml.ToString().Contains("ExpandClick"),"one clearly named button on the bar opens the menu");
 Check((int)double.Parse((string)Named("SmallCard").Attribute("Width")!)<424,"the card fits the window");
+var turn=code["ReplyTurn.cs"];
+Check(!turn.Contains("FloatAllowed=>mini") && !code["FollowCaption.cs"].Contains("CaptionsAllowed=>mini"),"answers float beside the open window too");
+Check(Body(code["FollowCaption.cs"],"void ShowWords(").Contains("if(!mini)return;"),"the open window gets no second line of heard words");
+Check(Body(popup,"void SetMini(bool").Contains("MakeWay();") && !Body(popup,"void SetMini(bool").Contains("EndReply"),"opening the window ends an answer only when it covers it");
 Console.WriteLine($"PASS {passed} small bar checks");
 static string Here([CallerFilePath] string path="")=>path;
 namespace DrewOrbit{static class LabelSurface{internal static double ScaleAt(System.Drawing.Rectangle area)=>1;}}

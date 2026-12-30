@@ -211,13 +211,13 @@ public partial class Popup
     void Quit(object? s,RoutedEventArgs e)=>Close();
     void NewChat(object? s,RoutedEventArgs e)
     {
-        CloseOptions();StopSession();Input.Clear();Answer.Clear(); Question.Text="";Question.ToolTip=null;
+        CloseOptions();StopSession();EndReply();Input.Clear();Answer.Clear(); Question.Text="";Question.ToolTip=null;
         recent="";brain.Dispose();_ = Prepare();SetMini(false); Home();
     }
     void Settings(object? s,RoutedEventArgs e)
     {
         if(Options.IsVisible){CloseOptions();return;}
-        StopSession();SetMini(false);Home();
+        StopSession();EndReply();SetMini(false);Home();
         Options.Visibility=Visibility.Visible;MainPane.Visibility=Controls.Visibility=Visibility.Hidden;
         ShowPrefs(s,e);Fade(Options);
     }

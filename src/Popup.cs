@@ -271,10 +271,11 @@ public partial class Popup : Window
     {
         if(mini==on)return;
         ShowBox(false);
-        mini=on;if(!on){floatingWords?.Hide();EndReply();}
+        mini=on;if(!on)floatingWords?.Hide();
         PlaceReview(on);
         Height=on?SmallHeight:552;if(on)VisualOptions();
         if(!check && !fieldMode)PollDock();
+        MakeWay();
         if(on){PanelRoot.Background=null;PanelRoot.BorderBrush=null;PanelRoot.BorderThickness=new(0);}
         else{PanelRoot.Background=Brush("#080D15");PanelRoot.BorderThickness=new(1.4);SetLook();}
         BottomRow.Height=new(on?0:134);
