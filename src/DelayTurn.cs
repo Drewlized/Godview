@@ -23,7 +23,7 @@ public partial class Popup
     readonly WaitingStore waitingFile=new(Path.Combine(Folder,"waiting.bin"),
         data=>ProtectedData.Protect(data,null,DataProtectionScope.CurrentUser),
         data=>ProtectedData.Unprotect(data,null,DataProtectionScope.CurrentUser));
-    readonly DispatcherTimer waitClock=new(){Interval=TimeSpan.FromSeconds(1)};
+    SteadyClock? waitClock; // A window timer can wait behind other work, and a reminder would come late.
     WaitingBoard? waitBoard;
     Forms.ToolStripMenuItem? waitMenu;
     (string Text,DelayedAct Act)? dueAct;
@@ -31,8 +31,8 @@ public partial class Popup
 
     void SetupWaiting()
     {
-        waitClock.Tick+=(_,_)=>WaitTick();
-        Closed+=(_,_)=>{waitClock.Stop();waitBoard?.Close();waitBoard=null;};
+        waitClock=new(()=>WaitTick());
+        Closed+=(_,_)=>{waitClock?.Stop();waitBoard?.Close();waitBoard=null;};
         try{waiting.Load(waitingFile.Load());}
         catch(Exception ex) when(StorageProblem(ex)){TellWaiting("I couldn’t read the timers and reminders from before the restart. Please set them again.");}
         KeepWaiting.IsChecked=waitingFile.Enabled;
@@ -55,7 +55,7 @@ public partial class Popup
     {
         try{waitingFile.Save(waiting.Items);}
         catch(Exception ex) when(StorageProblem(ex)){Caption("I couldn’t save what is waiting. It still works until Godview closes.");}
-        if(waiting.Any)waitClock.Start();else waitClock.Stop();
+        if(waiting.Any)waitClock?.Start();else waitClock?.Stop();
         ShowWaiting();
         if(tray?.ContextMenuStrip is not {} menu)return;
         if(waitMenu==null)menu.Items.Insert(0,waitMenu=new("Waiting"));

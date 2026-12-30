@@ -406,6 +406,16 @@ public partial class Popup{
                 Finished(await Say("do my order job for Smith, Jones and Lee"));
                 foreach(string n in new[]{"Smith","Jones","Lee"})Check(await Hit("order "+n+" true"),"the page got "+n,string.Join(", ",pages.Hits));
             });
+            await Part("23 A reminder rings on time",async()=>{
+                long asked=Now;string reply=await Say("remind me in one minute to stretch");
+                var item=waiting.Items.FirstOrDefault();
+                Check(item!=null,"it is on the list",reply);
+                if(item==null)return;
+                await Until(()=>item.State==WaitingState.Ringing,100000);
+                double late=(DateTimeOffset.UtcNow-item.Due).TotalSeconds;
+                Check(item.State==WaitingState.Ringing && late<3,"it rings within three seconds of its time",$"{late:0.0} s late, {(Now-asked)/1000.0:0.0} s after it was asked");
+                waiting.Remove(item);WaitingChanged();
+            });
             await Part("22 A routine made by talking",async()=>{
                 foreach(string open in new[]{"Older","Papers","Invoices","Scans","made-up folder","File Explorer","Google Chrome"})await Person("close",open);
                 Log("  apps: "+Apps.Catalog(""));
