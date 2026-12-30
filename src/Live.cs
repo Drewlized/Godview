@@ -44,6 +44,7 @@ public partial class Popup
     readonly LiveCapture.WindowStats windowStats=new();
     IntPtr frameTarget;
     long soundAt;
+    readonly VoiceOnset onset=new();
     readonly VisualMemory moments=new();
     Desktop.Pointing? spokenPoint;
     Point dragOrigin;
@@ -323,6 +324,7 @@ public partial class Popup
         {
             _=brain.WakeIfResting();
             var engineLoad=StartRecognizer();
+            Streaming.Feed.Watched=(voiced,quiet)=>onset.Hear(voiced,quiet,Now,mode==2 && session!=null,voice.RecentOutput);
             Streaming.Feed.Ignored=reason=>Dispatcher.InvokeAsync(()=>Flow(phrase+1,reason));
             if(!check)_=FollowPointer(engineLoad,token);
             if(!check)_=ObserveWindow(token);
@@ -560,6 +562,11 @@ public partial class Popup
             await gate.Task.WaitAsync(ct);
             if(gate==pausedTask && gate.Task.IsCompleted)pausedTask=null;
         }
+        if(live!=null && !micMuted && onset.Wait(Now)>0){
+            // Short looks, because the words usually arrive sooner. They may ask to stop, so check again.
+            while(onset.Wait(Now) is >0 and var left)await Task.Delay(Math.Min(left,30),ct);
+            await TaskCheckpoint(ct);
+        }
         ct.ThrowIfCancellationRequested();
     }
     int speechEpoch,typedId;
@@ -608,7 +615,7 @@ public partial class Popup
     void OnWords(string words,bool final,float[] samples,CancellationToken token)
     {
         if(token.IsCancellationRequested)return;
-        if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
+        if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
         Hearing(words,final);
         if(draft!=null && !draft.Matches(LivePlanner.Key(words))){
             DropDraft();

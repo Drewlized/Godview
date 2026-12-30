@@ -71,6 +71,7 @@ internal sealed class Streaming : IDisposable
         }
         // Start the second pass only during a real pause. Any renewed audio
         // invalidates the partial transcription, including a soft final word.
+        internal static Action<int,int>? Watched;
         void WatchPause(float[] block)
         {
             double square=0;
@@ -90,6 +91,7 @@ internal sealed class Streaming : IDisposable
                     pause?.Invoke(buffer);
                 }
             }
+            Watched?.Invoke(voiced,quiet);
         }
         public Feed(Streaming engine,Action<string,bool,float[]> callback, Action<float[]?>? pause=null)
         {
