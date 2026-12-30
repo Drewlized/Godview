@@ -613,7 +613,7 @@ public static partial class Desktop
                 AutomationElement.ControlTypeProperty, AutomationElement.HasKeyboardFocusProperty, TogglePattern.ToggleStateProperty,
                 SelectionItemPattern.IsSelectedProperty,AutomationElement.IsDialogProperty,
                 AutomationElement.IsGridItemPatternAvailableProperty,AutomationElement.IsSelectionItemPatternAvailableProperty,
-                AutomationElement.NativeWindowHandleProperty})
+                AutomationElement.NativeWindowHandleProperty,AutomationElement.ClassNameProperty})
                 cache.Add(property);
             var walker=TreeWalker.ControlViewWalker;
             var root=AutomationElement.FromHandle(hwnd);
@@ -682,12 +682,17 @@ public static partial class Desktop
                     if(++visited>1200 || timer.ElapsedMilliseconds>=(preview?550:1600)) break;
                     var c=a.Cached;
                     if(c.IsPassword) continue;
-                    string kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");
+                    // Windows has kinds that .NET does not know, such as the bar with buttons in File Explorer.
+                    string kind=c.ControlType?.ProgrammaticName.Replace("ControlType.","")??"Group";
                     if((c.IsOffscreen || !c.IsEnabled) && Clickable(kind) && !string.IsNullOrWhiteSpace(c.Name))view.Unusable.Add((Clean(c.Name,300),!c.IsOffscreen));
                     // The frame around the short menu of Windows 11 says that it is off the screen. Its items know better.
                     if(c.IsOffscreen && !(inMenu && kind is ("Window" or "Pane" or "Menu"))) continue;
                     if(kind is not ("Text" or "Image" or "Separator") && !(kind=="Document" && view.Items.Count>0)){pending.Enqueue(a);menuParts.Enqueue(inMenu);}
-                    if(c.IsOffscreen) continue;
+                    if(c.IsOffscreen){
+                        // The same goes for the area of File Explorer's toolbar, and of each menu that it opens.
+                        if(!inMenu && c.ClassName=="InputSiteWindowClass"){pending.Enqueue(a);menuParts.Enqueue(false);}
+                        continue;
+                    }
                     var rect=c.BoundingRectangle;
                     if(!c.IsEnabled || rect.IsEmpty || rect.Width<2 || rect.Height<2) continue;
                     if(a.GetCachedPropertyValue(AutomationElement.IsDialogProperty,true) is true){
@@ -802,6 +807,7 @@ public static partial class Desktop
         if(!node.Current.IsEnabled || node.Current.IsOffscreen || !node.Current.BoundingRectangle.Contains(p.X,p.Y))return false;
         TopAt(p);
         var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
+        var first=hit;
         for(int i=0;hit!=null && i<12;++i){
             if(Automation.Compare(node,hit))return true;
             if(hit.Current.ControlType==ControlType.Button || hit.Current.ControlType==ControlType.Hyperlink)
@@ -809,7 +815,15 @@ public static partial class Desktop
                 return (node.Current.ControlType==ControlType.Text || node.Current.ControlType==ControlType.Image) && Inside(node,hit);
             hit=TreeWalker.RawViewWalker.GetParent(hit);
         }
-        return false;
+        return first!=null && ToolbarOfExplorer(node,first,p);
+    }
+    // File Explorer's toolbar is a small window of its own. Asked what is at a point in it, Windows names only that
+    // whole area, never the button. Then the area has to be the one that holds this button, with nothing in front of it.
+    static bool ToolbarOfExplorer(AutomationElement node,AutomationElement area,Point p){
+        if(ProcessName((uint)node.Current.ProcessId)!="explorer" || area.Current.ClassName is not ("InputSiteWindowClass" or "Microsoft.UI.Content.DesktopChildSiteBridge"))return false;
+        var name=new StringBuilder(120);GetClassName(WindowFromPoint(p),name,name.Capacity);
+        if(name.ToString() is not ("InputSiteWindowClass" or "Microsoft.UI.Content.DesktopChildSiteBridge"))return false;
+        return Inside(node,area);
     }
     static bool Inside(AutomationElement node,AutomationElement owner){
         var up=TreeWalker.RawViewWalker.GetParent(node);
@@ -913,7 +927,7 @@ public static partial class Desktop
     }
     static string ControlName(string text)
     {
-        var name=Regex.Replace(Words(text),@" (?:keyboard shortcut )?(?:(?:ctrl|control|alt|shift|windows) )+(?:[a-z0-9]|f\d\d?|plus|minus|left|right|up|down|enter|tab|space|comma)$","");
+        var name=Regex.Replace(Words(text),@" (?:keyboard shortcut )?(?:(?:ctrl|control|alt|shift|windows) )+(?:[a-z0-9]|f\d\d?|plus|minus|left|right|up|down|enter|tab|space|comma|esc)$","");
         name=Regex.Replace(name,@" (?:tab|button|link|menu item|check box|checkbox|radio button|combo box|option|text field|edit field|text box)$","");
         return name switch {
             "more settings" or "additional options"=>"more options",
@@ -1368,6 +1382,12 @@ public static partial class Desktop
                 { SelectOnce((SelectionItemPattern)selectItem,ValidateClick); return; }
                 if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) { ValidateClick(); ((InvokePattern)invoke).Invoke(); checkInput?.Invoke(true); return; }
                 if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object select)) { SelectOnce((SelectionItemPattern)select,ValidateClick); return; }
+                // A button that only opens its menu, such as the three dots in Chrome.
+                if(item.Kind is "Button" or "SplitButton" && a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out object opens)){
+                    var menu=(ExpandCollapsePattern)opens;
+                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Expanded)throw Error("That is already open.");
+                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){ValidateClick();menu.Expand();checkInput?.Invoke(true);return;}
+                }
                 if(showPointer)throw Error("This control has no independent action.");
                 var b=Bounds(hwnd);
                 (x,y)=Normalize(b,new Point((int)(item.Rect.Left+item.Rect.Width/2),(int)(item.Rect.Top+item.Rect.Height/2)));
