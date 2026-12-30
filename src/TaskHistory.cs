@@ -7,12 +7,14 @@ using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
 
-internal enum TaskOutcome{Interrupted,Ended,Complete}
+// Interrupted means the app ended while the task was running. Values are saved, so only append.
+internal enum TaskOutcome{Interrupted,Ended,Complete,Stopped,Failed}
 
 // Changed stays true once any step could have altered something, even after
-// older step descriptions are trimmed.
+// older step descriptions are trimmed. Whole is false when words were left out
+// of the saved request, so it can be shown but never run again.
 internal sealed record PastTask(Guid Id,string Request,DateTimeOffset Started,DateTimeOffset Updated,
-    TaskOutcome Outcome,bool Traced,bool Changed,List<string> Steps);
+    TaskOutcome Outcome,bool Traced,bool Changed,bool Whole,List<string> Steps);
 internal sealed record PastTasks(int Version,List<PastTask> Items);
 internal sealed record PastStep(string Text,bool Repeatable);
 
@@ -31,6 +33,17 @@ internal static class TaskHistoryRules{
         return null;
     }
 
+    // Writing requests carry the person's own words. Keep only what comes before them.
+    static readonly Regex Writing=new(@"\b(?:type|dictate|insert|paste|write|reply|rename|draft|compose|saying|says|called|named|titled)\b"+
+        @"|(?:^|\b(?:and|then|to|please|you)\s+|[,;:]\s*)(?:enter|send|post|submit|comment|say|message|email|text|tell|copy|fill|put|add|note|share)\b",Options);
+    internal static (string Text,bool Whole) Keep(string request){
+        string text=Regex.Replace(request,"[\"“”][^\"“”]*(?:[\"“”]|$)","“…”");
+        var m=Writing.Match(text);
+        if(m.Success && m.Index+m.Length<text.Length)text=text[..(m.Index+m.Length)]+" …";
+        if(text.Length>300)text=text[..300]+"…";
+        return (text,text==request);
+    }
+
     // Keep what kind of step ran, never typed text, page titles or window names.
     internal static PastStep Step(string description,Func<string,bool> sensitive){
         var click=Regex.Match(description,@"^Click (?<kind>\w+) “(?<label>.*?)” in ",RegexOptions.Singleline);
@@ -38,7 +51,7 @@ internal static class TaskHistoryRules{
             string kind=click.Groups["kind"].Value,label=click.Groups["label"].Value;
             bool guarded=sensitive(label);
             bool named=!guarded && label.Length is >0 and <=40 && (kind is "Button" or "MenuItem" or "CheckBox" or "RadioButton");
-            return new(named?$"Clicked {kind} “{label}”":$"Clicked a {kind}",!guarded && (kind is "TabItem" or "Hyperlink"));
+            return new(named?$"Clicked {kind} “{label}”":$"Clicked a {kind}",!guarded && kind=="TabItem");
         }
         if(description.StartsWith("Click ",StringComparison.Ordinal))return new("Clicked a point",false);
         if(description.StartsWith("Type ",StringComparison.Ordinal))return new("Typed text",false);
@@ -47,14 +60,15 @@ internal static class TaskHistoryRules{
         if(description.StartsWith("Switch to ",StringComparison.Ordinal))return new("Switched windows",true);
         if(description.StartsWith("Scroll ",StringComparison.Ordinal))return new("Scrolled",true);
         var key=Regex.Match(description,@"^Press (?<key>\S+) in ");
-        if(key.Success)return new("Pressed "+key.Groups["key"].Value,
-            Regex.IsMatch(key.Groups["key"].Value,@"^(?:tab|shift\+tab|home|end|pageup|pagedown|left|right|up|down|ctrl\+f)$",Options));
+        // Even an arrow key can change a value, and a link can add or remove something.
+        if(key.Success)return new("Pressed "+key.Groups["key"].Value,false);
         // An action this file does not know may have changed something.
         return new("Did another step",false);
     }
 
-    internal static PastTask? Unfinished(IEnumerable<PastTask> items)=>
-        items.Where(t=>t.Outcome!=TaskOutcome.Complete && (t.Traced || t.Outcome==TaskOutcome.Interrupted))
+    static bool Settled(PastTask t)=>t.Outcome==TaskOutcome.Complete || t.Outcome==TaskOutcome.Ended && !t.Traced;
+    internal static PastTask? Unfinished(IReadOnlyCollection<PastTask> items)=>
+        items.Where(t=>!Settled(t) && !items.Any(later=>later.Whole && later.Request==t.Request && later.Started>t.Started && Settled(later)))
              .OrderByDescending(t=>t.Updated).FirstOrDefault();
 
     // Start again from the current screen only when every recorded step is safe
@@ -62,8 +76,9 @@ internal static class TaskHistoryRules{
     internal static (string? Request,string Reply) Resume(PastTask? task,DateTimeOffset now){
         if(task==null)return (null,"There is no unfinished task to resume.");
         if(now-task.Updated>TimeSpan.FromHours(12))return (null,$"The last unfinished task is from {task.Updated.LocalDateTime:g}: “{task.Request}” Ask for it again if you still want it.");
-        if(!task.Traced)return (null,$"“{task.Request}” was interrupted and I didn’t record its steps. Check the result, then ask again if you still want it.");
+        if(!task.Traced)return (null,$"“{task.Request}” stopped early and I didn’t record its steps. Check the result, then ask again if you still want it.");
         if(task.Changed)return (null,$"“{task.Request}” stopped after steps I shouldn’t repeat:\n{string.Join("\n",task.Steps.TakeLast(6))}\nCheck the result, then tell me what is left.");
+        if(!task.Whole)return (null,$"“{task.Request}” stopped early. I don’t save the words you ask me to write, so please ask for it again.");
         return (task.Request,"");
     }
 
@@ -71,7 +86,7 @@ internal static class TaskHistoryRules{
         if(items.Count==0)return "Task history is on. Nothing is saved yet.";
         static string Age(TimeSpan t)=>t.TotalMinutes<1?"just now":t.TotalHours<1?$"{(int)t.TotalMinutes} min ago":t.TotalDays<1?$"{(int)t.TotalHours} h ago":$"{(int)t.TotalDays} d ago";
         return string.Join("\n",items.OrderByDescending(t=>t.Updated).Take(8).Select(t=>
-            $"{t.Outcome switch{TaskOutcome.Complete=>"Reported complete",TaskOutcome.Ended=>"Ended",_=>"Interrupted"}} · {Age(now-t.Updated)} · {t.Request}"+
+            $"{t.Outcome switch{TaskOutcome.Complete=>"Reported complete",TaskOutcome.Ended=>"Ended",TaskOutcome.Stopped=>"Stopped by you",TaskOutcome.Failed=>"Stopped by a problem",_=>"Interrupted"}} · {Age(now-t.Updated)} · {t.Request}"+
             (t.Steps.Count>0?$" · {t.Steps.Count} step{(t.Steps.Count==1?"":"s")}":"")))+
             "\nSay “resume my last task” or “clear task history”.";
     }
@@ -89,7 +104,11 @@ internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<b
 
     FileStream Lease(){
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        return new FileStream(path+".lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
+        return new FileStream(path+".lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None,1,FileOptions.DeleteOnClose);
+    }
+    // An abrupt end can leave a partly written copy. Only call this while holding the lease.
+    void DropCopies(){
+        foreach(string copy in Directory.GetFiles(Path.GetDirectoryName(path)!,Path.GetFileName(path)+".*.tmp"))File.Delete(copy);
     }
 
     List<PastTask> Load(){
@@ -113,7 +132,7 @@ internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<b
         try{
             File.WriteAllBytes(temp,data);
             File.Move(temp,path,true);
-        }finally{if(File.Exists(temp))File.Delete(temp);}
+        }finally{DropCopies();}
     }
 
     internal void TurnOn(){
@@ -122,7 +141,7 @@ internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<b
     }
     internal void TurnOff(){
         using var lease=Lease();
-        File.Delete(path);
+        File.Delete(path);DropCopies();
     }
     // Clearing also recovers from a file that can no longer be read.
     internal void Clear(){
@@ -139,7 +158,8 @@ internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<b
         if(!File.Exists(path))return null;
         var items=Load();
         var now=Time;
-        var task=new PastTask(Guid.NewGuid(),request.Length>300?request[..300]:request,now,now,TaskOutcome.Interrupted,false,request.Length>300,[]);
+        var (text,whole)=TaskHistoryRules.Keep(request);
+        var task=new PastTask(Guid.NewGuid(),text,now,now,TaskOutcome.Interrupted,false,false,whole,[]);
         items.Add(task);
         Save(items);
         return task.Id;

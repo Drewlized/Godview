@@ -23,7 +23,7 @@ public partial class Popup{
         try{
             if(command=="on"){
                 pastTasks.TurnOn();
-                return "Task history is on. It keeps your requests and the kind of steps I took, encrypted on this PC, for 7 days. Requests with private details are skipped.";
+                return "Task history is on. For 7 days it keeps what you asked for, including search words, with the apps I opened and the buttons I pressed. It is encrypted on this PC for your Windows account. Words you ask me to type, write or send are left out. Requests that mention things like passwords, bank details or email addresses are skipped.";
             }
             if(command=="off"){pastTasks.TurnOff();return "Task history is off and deleted.";}
             if(!pastTasks.Enabled)return "Task history is off. Say “turn on task history” to start saving it on this PC.";
@@ -57,5 +57,9 @@ public partial class Popup{
     void HistoryStep(int turn,string description)=>HistoryChange(turn,id=>
         pastTasks.Add(id,TaskHistoryRules.Step(description,text=>Sensitive(text) || Desktop.Sensitive(text))));
     void HistoryComplete(int turn)=>HistoryChange(turn,id=>pastTasks.Finish(id,TaskOutcome.Complete));
-    void HistoryEnded(int turn)=>HistoryChange(turn,id=>pastTasks.Finish(id,TaskOutcome.Ended));
+    // The first ending counts. A completed task stays complete.
+    void HistoryEnded(int turn,TaskOutcome outcome=TaskOutcome.Ended){
+        HistoryChange(turn,id=>pastTasks.Finish(id,outcome));
+        recordedTurns.Remove(turn);
+    }
 }

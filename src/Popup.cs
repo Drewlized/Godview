@@ -1045,9 +1045,10 @@ public partial class Popup : Window
                 finally{if(echo==answer)echoEnd=Now+1200;}
             }
         }
-        catch(Exception) when(token.IsCancellationRequested){TraceStep("cancelled");}
+        catch(Exception) when(token.IsCancellationRequested){TraceStep("cancelled");HistoryEnded(traceId,TaskOutcome.Stopped);}
         catch(InputTakeoverException ex)
         {
+            HistoryEnded(traceId,TaskOutcome.Stopped);
             bool queued=pendingTurns.Count>0;
             if(!EndForTakeover(current))return;
             TraceStep("input takeover");
@@ -1057,12 +1058,12 @@ public partial class Popup : Window
         }
         catch(Exception ex)
         {
-            TraceStep("error "+ex.GetType().Name);
+            TraceStep("error "+ex.GetType().Name);HistoryEnded(traceId,TaskOutcome.Failed);
             Thread(text??"Voice input",ex is TimeoutException or OperationCanceledException?"That took too long. Please try again.":ex is JsonException?"I couldn’t choose a safe step. Try naming the exact control.":ex.Message);
         }
         finally
         {
-            recordedTurns.Remove(traceId);
+            HistoryEnded(traceId);
             if(session==current)
             {
                 TraceStep("end");await FinishWithSpeech(current);
@@ -1150,10 +1151,10 @@ public partial class Popup : Window
             token.ThrowIfCancellationRequested();
             var (act,value,x,y)=plan;
             if(act=="click")Flow(traceId,"click proposed");
+            if(act=="done" && (evidence==null || verifiedDraftFields>0))HistoryComplete(traceId);
             if(evidence!=null && act=="done")
                 return verifiedDraftFields==0?"I haven't verified any field changes. Which field should I fill?":
                     $"I verified {verifiedDraftFields} field {(verifiedDraftFields==1?"entry":"entries")}. Please review the draft. I didn't submit it.";
-            if(act=="done")HistoryComplete(traceId);
             if(act is "done" or "stop")return (act=="done"?"":"Stopped · ")+value;
             if(i==8)return "Stopped at eight steps. Review the result before continuing.";
             string desc=act=="open"?"Open "+value+(value=="G-Helper"?" (may apply saved hardware settings)":""):Desktop.Describe(h,act,value,x,y);
@@ -1225,10 +1226,11 @@ public partial class Popup : Window
                 Flow(traceId,"click checking destination");
                 bool arrived=await Task.Run(()=>Desktop.Arrived(h,destination,token),token);
                 Flow(traceId,arrived?"click destination verified":"click destination unconfirmed");
+                if(arrived)HistoryComplete(traceId);
                 return arrived?"Opened the linked page.":"I clicked once but could not verify the destination.";
             }
 
-            if(act=="click" && !Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.ClickComplete(purpose,desc)))return Desktop.AtPointer(goal)?"Clicked where you pointed.":"Clicked "+Desktop.DirectLabel(purpose)+".";
+            if(act=="click" && !Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.ClickComplete(purpose,desc))){HistoryComplete(traceId);return Desktop.AtPointer(goal)?"Clicked where you pointed.":"Clicked "+Desktop.DirectLabel(purpose)+".";}
             await Task.Delay(act=="open"?110:240,token);
             if(act is "open" or "switch")
             {

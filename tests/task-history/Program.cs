@@ -19,20 +19,30 @@ foreach(var (description,text,repeatable) in new[]{
     ("Click Button “Next” in Letter to Sam","Clicked Button “Next”",false),
     ("Click Button “Delete account” in Settings","Clicked a Button",false),
     ("Click Hyperlink “My bank statement” in Chrome","Clicked a Hyperlink",false),
-    ("Click Hyperlink “Private forum title” in Chrome","Clicked a Hyperlink",true),
+    ("Click Hyperlink “Private forum title” in Chrome","Clicked a Hyperlink",false),
     ("Click TabItem “Inbox for Sam” in Chrome","Clicked a TabItem",true),
     ("Click ListItem “Sam Smith” in Mail","Clicked a ListItem",false),
     ("Click CheckBox “Dark mode” in Settings","Clicked CheckBox “Dark mode”",false),
     ("Click 12.5%, 40% in Paint","Clicked a point",false),
     ("Type “meet me at noon” in Notepad","Typed text",false),
     ("Press Enter in Chrome","Pressed Enter",false),("Press Space in Chrome","Pressed Space",false),
-    ("Press PageDown in Chrome","Pressed PageDown",true),("Scroll down in Secret plan","Scrolled",true),
+    ("Press PageDown in Chrome","Pressed PageDown",false),("Scroll down in Secret plan","Scrolled",true),
     ("Switch to Secret plan - Word","Switched windows",true),("Open Paint","Opened Paint",true),
     ("Open G-Helper (may apply saved hardware settings)","Opened G-Helper",true),
     ("Drag “a” to “b” in Files","Did another step",false)}){
     var step=TaskHistoryRules.Step(description,Private);
     Check(step.Text==text && step.Repeatable==repeatable,"step: "+description+" → "+step);
 }
+
+foreach(var (said,kept) in new[]{
+    ("open notepad and type marmalade sandwich","open notepad and type …"),("Type hello","Type …"),
+    ("open mail then send lunch is at noon to Sam","open mail then send …"),("open chrome, message Sam that I am late","open chrome, message …"),
+    ("rename the folder to Taxes","rename …"),("open the page called Family plan","open the page called …"),
+    ("search for “my own words” on this page","search for “…” on this page"),("open \"half quoted","open “…”"),
+    ("copy the second link","copy …"),
+    ("open paint and switch to photos","open paint and switch to photos"),("open the text editor","open the text editor"),
+    ("search for herons","search for herons"),("enter","enter")})
+    Check(TaskHistoryRules.Keep(said)==(kept,said==kept),"kept: "+said+" → "+TaskHistoryRules.Keep(said));
 
 string folder=Path.Combine(Path.GetTempPath(),"task-history-"+Guid.NewGuid().ToString("N"));
 string path=Path.Combine(folder,"history.bin");
@@ -98,7 +108,7 @@ try{
     Check(rejected && File.ReadAllText(path)=="damaged","a damaged file is never silently replaced");
     store.Clear();
     Check(store.List().Count==0,"clearing recovers from damage");
-    using(new FileStream(path+".lock",FileMode.Open,FileAccess.ReadWrite,FileShare.None)){
+    using(new FileStream(path+".lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){
         bool busy=false;
         try{store.Begin("open paint");}catch(IOException){busy=true;}
         Check(busy,"a second writer waits its turn instead of overwriting");
