@@ -41,7 +41,7 @@ namespace System.Windows{
 namespace System.Windows.Automation{
     public sealed class ControlType(string name){
         public string ProgrammaticName=>"ControlType."+name;
-        public static readonly ControlType Document=new("Document"),Group=new("Group"),Pane=new("Pane"),Custom=new("Custom"),TabItem=new("TabItem"),Button=new("Button"),
+        public static readonly ControlType Document=new("Document"),Group=new("Group"),Pane=new("Pane"),Custom=new("Custom"),TabItem=new("TabItem"),ListItem=new("ListItem"),TreeItem=new("TreeItem"),MenuBar=new("MenuBar"),MenuItem=new("MenuItem"),Menu=new("Menu"),Button=new("Button"),
             Hyperlink=new("Hyperlink"),Text=new("Text"),Image=new("Image"),Window=new("Window");
     }
     public enum TreeScope{Element,Descendants,Subtree}
@@ -86,6 +86,7 @@ namespace System.Windows.Automation{
         public AutomationElement Cached=>this;
         public string Name=>Label;public bool IsOffscreen=>Off;public bool IsEnabled=>!Disabled;public Rect BoundingRectangle=>Area;public ControlType ControlType=>Kind;
         public int NativeWindowHandle=>(int)Handle;public string AutomationId=>"a"+id;
+        public string FrameworkId=>"";public string ClassName=>"";public int ProcessId=>1;public static AutomationElement? FocusedElement=>null;public void SetFocus(){}
         public int[] GetRuntimeId()=>[id];
         public AutomationElement Add(params AutomationElement[] kids){foreach(var k in kids){k.Up=this;Kids.Add(k);}return this;}
         public IEnumerable<AutomationElement> All()=>Kids.SelectMany(k=>k.All()).Prepend(this);
@@ -112,14 +113,14 @@ namespace System.Windows.Automation{
 }
 namespace DrewOrbit{
     internal sealed record Monitor(int Number,string Name,Rectangle Bounds,bool Primary);
-    enum StopReason{None,NotInFront,YourInput,HeldKey}
+    enum StopReason{None,NotInFront,YourInput,HeldKey,TargetChanged}
     sealed class InputTakeoverException(string text,StopReason reason=StopReason.None):InvalidOperationException(text){internal StopReason Reason=>reason;}
     static class StopReasons{
         internal static InputTakeoverException Input(bool moved,int key,bool? sent)=>new(moved?"The mouse moved. I stopped.":"New input stopped the task.",StopReason.YourInput);
         internal static string Held(int key)=>"A key is held down.";
     }
     static class AssistantAddress{internal static string Body(string s)=>s;}
-    static class OwnBar{internal static bool StepAside(nint h)=>false;}
+    static class OwnBar{internal static nint Over(Point p)=>0;internal static bool StepAside(nint h)=>false;}
     static class Intent{internal static bool IsDiscussion(string s)=>false;}
     static class Actions{internal static string CommandText(string s)=>s;}
     public static partial class Desktop{
@@ -145,7 +146,7 @@ namespace DrewOrbit{
         static List<nint> Windows()=>[World.App];
         static void Focus(nint h)=>World.Front=h;
         static void BrowserFocus(nint h,CancellationToken t,Action<string>? log=null){}
-        static void AnnounceIndependent(Point p,CancellationToken t,Action? own=null){World.Read();t.ThrowIfCancellationRequested();}
+        static void AnnounceIndependent(Point p,CancellationToken t,Action? own=null,System.Windows.Rect? area=null){World.Read();t.ThrowIfCancellationRequested();}
         static AutomationElement WebPage(nint h)=>World.Root.All().First(e=>e.Kind==ControlType.Document);
         static AutomationElement ReadingPage(nint h)=>WebPage(h);
         static AutomationElement TabPage(nint h)=>WebPage(h);
@@ -157,6 +158,16 @@ namespace DrewOrbit{
         static string Val(AutomationElement e)=>"https://example.test/";
         static AutomationElement[] Controls(AutomationElement e,ControlType t){World.Read();return e.All().Where(x=>x.Kind==t).ToArray();}
         static string WithoutDisplay(string s)=>s;
+        // Apps without a scroll pattern have their own route, and it is not used here.
+        sealed class NoScrollPatternException():InvalidOperationException(NothingScrolls);
+        const string NothingScrolls="No visible scrollable area in this window.";
+        static string PlainScroll(nint h,uint pid,Rectangle bounds,Activity idle,bool up,bool horizontal,bool small,bool smooth,ScrollStep? repeated,string expired,CancellationToken token,Action? before)=>throw new NoScrollPatternException();
+        static bool PreferPanel(System.Windows.Rect one,System.Windows.Rect other)=>one.Width*one.Height>other.Width*other.Height;
+        static string AutomationClass(nint h)=>"";
+        static bool FrontIsMenuOf(nint h)=>false;
+        readonly record struct Input;
+        static Input Key(ushort key,uint flags=0)=>default;
+        static void Send(Input[] keys)=>World.Sent.Add("keys");
         static string Words(string s)=>Regex.Replace(s.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
         static string ShortTitle(string s)=>s;
         static int NativeStyle(nint h,int i)=>0;
@@ -164,7 +175,7 @@ namespace DrewOrbit{
         static bool GetCursorPos(out Point p){p=World.Mouse;return true;}
         static bool EnumWindows(Func<nint,nint,bool> each,nint l)=>true;
         static bool GetClientRect(nint h)=>true;
-        static Exception Error(string s,StopReason r=StopReason.None)=>new InvalidOperationException(s);
+        static InvalidOperationException Error(string s,StopReason r=StopReason.None)=>new InvalidOperationException(s);
         static void SelectBrowserTab(nint h,AutomationElement tab,SelectionItemPattern pick,Action guard,CancellationToken t){guard();pick.Select();}
     }
 }

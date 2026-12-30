@@ -324,7 +324,11 @@ public static partial class Desktop{
         Activity ready=default;
         if(!test){
             Recheck();
-            Focus(h);ready=Measure();if(TopAt(p)!=h)throw Error(Covering(h,p,"That tab"));
+            Focus(h);ready=Measure();
+            // Reading the tabs can take a second. A click or key since the request must win here too.
+            // Moving the mouse on another display still doesn't stop it.
+            if(!idle.SameInput(ready) && !SeparateMotion(idle with{Window=ready.Window},ready,Bounds(h),InputHeld(),MovementAt(ready)))idle.RequireInput(ready,false);
+            if(TopAt(p)!=h)throw Error(Covering(h,p,"That tab"));
             RequireFocus(h);if(!Receives(tab,p))return Covering(h,p,"That tab");
             AnnounceIndependent(p,ct,area:b);
             Recheck();RequireFocus(h);

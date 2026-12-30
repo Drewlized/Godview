@@ -5,7 +5,7 @@
     <OutputType>Exe</OutputType>
     <Nullable>enable</Nullable>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <NoWarn>$(NoWarn);CA1416;CS0649;CS0169;CS0414;CS8600;CS8602;CS8603;CS8604;CS8625;CS9113</NoWarn>
+    <NoWarn>$(NoWarn);CS8669;CA1416;CS0649;CS0169;CS0414;CS8600;CS8602;CS8603;CS8604;CS8625;CS9113</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs;StandIn.cs" />
@@ -19,7 +19,7 @@
       <Focus>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(Src)Desktop.cs')), '    static void RequireFocus\(IntPtr[\s\S]*?\n    \}').Value)</Focus>
       <Cover>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(Src)InFront.cs')), '    internal static nint TopAt\(Point[\s\S]*?(?=\n    internal static string Program\()').Value)</Cover>
       <Input>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(Src)Presence.cs')), '    internal static bool SeparateMotion\([\s\S]*?(?=\n    internal static Activity Measure\(\))').Value)</Input>
-      <Usings>using System%3B using System.Linq%3B using System.Drawing%3B using System.Threading%3B using System.Windows.Automation%3B namespace DrewOrbit%3B public static partial class Desktop{</Usings>
+      <Usings>using System%3B using System.Text%3B using System.Linq%3B using System.Drawing%3B using System.Threading%3B using System.Windows.Automation%3B namespace DrewOrbit%3B public static partial class Desktop{</Usings>
     </PropertyGroup>
     <Error Condition="'$(Hit)' == '' Or '$(Focus)' == '' Or '$(Cover)' == '' Or '$(Input)' == ''" Text="A rule this test follows was not found in src." />
     <WriteLinesToFile File="$(IntermediateOutputPath)Rules.g.cs" Overwrite="true" Lines="$(Usings);$([MSBuild]::Escape($(Hit)));$([MSBuild]::Escape($(Focus)));$([MSBuild]::Escape($(Cover)));$([MSBuild]::Escape($(Input)));}" />
