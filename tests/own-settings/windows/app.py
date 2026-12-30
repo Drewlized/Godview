@@ -21,7 +21,7 @@ def value(c):
     p=c.GetPattern(ui.PatternId.ValuePattern);return p.Value if p else ""
 def words(id):
     c=find(id,.1)
-    try:return value(c) or c.Name if c else ""
+    try:return "" if not c or c.IsOffscreen else value(c) or c.Name
     except Exception:return ""
 def dump():
     for w in windows():

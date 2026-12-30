@@ -88,7 +88,8 @@ try:
     click(big,"it again");check(saved("LargeAi")==False and not any("27B" in n for n,_ in files()),"and not any more, and nothing was downloaded")
     print("in front:",ui.GetForegroundControl().Name);ui.SendKeys("{Esc}");time.sleep(1);alive("after Esc");check(not panel(),"Esc closes the panel");check("Listening" in bar(),"and it still listens: "+bar())
 
-    if "Listening" not in bar():dump();sys.exit("Without a working microphone the rest says nothing.")
+    if "Listening" not in bar():
+        dump();sys.exit("Without a working microphone the rest says nothing.")
     print("== questions that need a click")
     speak("micloud");check(near(level.read(),first,.5) and bool(named("Set it","ButtonControl",2)),"an unknown voice gets a question about the microphone level")
     speak("yes",4);check(near(level.read(),first,.5),"a spoken yes changes nothing")
@@ -97,12 +98,16 @@ try:
     speak("memoff");check(saved("MemoryOff")==True,"spoken: turn off your memory")
     speak("back",4);check(saved("MemoryOff")==True,"turning it on again needs a click");click(named("Turn on","ButtonControl",3),"Turn on",2);check(saved("MemoryOff")==False,"and the click does it")
 
+    time.sleep(8);check("No sound" not in bar(),"a quiet room is no problem: "+bar())
     print("== a microphone that is too loud");x=sound("long");room.play(np.clip(x/np.abs(x).max()*6,-1,1))
     loud=until(lambda:"too loud" in words("CardText"),60);check(loud,"it says so: "+words("CardText"))
     if loud:
         check(near(level.read(),first,.5),"and changes nothing by itself");click(find("CardAction"),"Turn it down",2);check(level.read()<first-20,f"the click turns it down: {level.read():.1f}%")
         speak("back");check(near(level.read(),first,.2),f"spoken: put it back, {level.read():.1f}%")
 
+    print("== Esc with the microphone off")
+    click(find("PillMic"),"the microphone",3);print("bar",bar());click(find("BarSettings"),"the settings button",2);check(bool(panel()),"the panel opens")
+    ui.SendKeys("{Esc}");time.sleep(1.5);check(not panel() and alive("after Esc") and bar()!="","Esc closes only the panel: "+bar())
     print("== the everyday AI");say("why is the sky blue");until(lambda:len(words("Answer"))>40,150);print("answer after up to 150 s:",repr(words("Answer")[:200]))
     print("== the next start");stop();launch(15);print("bar",bar(),"|",words("PillText"),"|",repr(words("CardText")))
     check("files" not in words("CardText") and saved("LightPanel")==True and saved("Read")==False,"nothing is asked again, and the settings are kept")

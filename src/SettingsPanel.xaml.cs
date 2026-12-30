@@ -43,7 +43,7 @@ public partial class SettingsPanel : Window
         PreviewKeyDown+=(_,e)=>{
             if(capture!=null){e.Handled=true;Pressed(e.Key==Key.System?e.SystemKey:e.Key==Key.ImeProcessed?e.ImeProcessedKey:e.Key);return;}
             if(e.Key!=Key.Escape || Dropped)return;
-            e.Handled=true;if(Undo?.Invoke()!=true)Leave();
+            e.Handled=true;Escape();
         };
         PreviewKeyUp+=(_,e)=>{if(capture==null)return;e.Handled=true;Released();};
         rest.Tick+=(_,_)=>Settle();
@@ -55,6 +55,11 @@ public partial class SettingsPanel : Window
         }
         Go(open,false);
         Loaded+=(_,_)=>Enter();
+    }
+    // While Godview listens, Windows gives Esc to the bar, and the bar passes it on.
+    internal void Escape(){
+        if(Dropped){foreach(var list in Rows.Children.OfType<FrameworkElement>().SelectMany(Inside).OfType<ComboBox>())list.IsDropDownOpen=false;return;}
+        if(Undo?.Invoke()!=true)Leave();
     }
     // A drop-down list is a window of its own, and Esc closes only the list.
     internal bool Dropped=>Rows.Children.OfType<FrameworkElement>().SelectMany(Inside).OfType<ComboBox>().Any(c=>c.IsDropDownOpen);

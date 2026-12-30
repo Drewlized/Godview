@@ -222,6 +222,8 @@ public partial class Popup : Window
             handled=true;
             // The keys it already has. Id 2 is Esc while something runs: that always stops it too.
             if(PanelOpen && panel!.WaitsForKeys){panel.StopKeys();if(w!=2)return IntPtr.Zero;}
+            // While it only listens, Esc in the open settings closes them. The next one stops the listening.
+            if(w==2 && PanelOpen && panel!.IsActive && session==null && mode is (0 or 1)){panel.Escape();return IntPtr.Zero;}
             if(Live || w==2 || (session!=null && mode is 2 or 4)) Cancel(this,new());
             else if(mode==1) voice.Finish();
             else Reveal(true);
