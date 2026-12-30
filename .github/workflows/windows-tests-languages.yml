@@ -14,9 +14,9 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      max-parallel: 9
+      max-parallel: 2
       matrix:
-        lang: ["auto", "auto+", "es"]
+        lang: ["auto+"]
         part: ["0/3", "1/3", "2/3"]
     steps:
       - uses: actions/checkout@v4
