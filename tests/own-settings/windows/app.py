@@ -1,0 +1,51 @@
+# Runs, reads and types into the real app through Windows' own accessibility interface.
+import sys,os,time,subprocess,pathlib
+if os.environ.get("GITHUB_ACTIONS")!="true":sys.exit("Only for a disposable GitHub runner.")
+sys.stdout.reconfigure(encoding="utf-8",errors="replace",line_buffering=True)
+import json,ctypes
+import uiautomation as ui,psutil,level,lowtoken
+app=pathlib.Path(sys.argv[1]).resolve();exe=str(app/"Godview.exe")
+bad=0;pid=0
+def check(ok,what):
+    global bad;bad+=not ok;print(("ok    " if ok else "FAIL  ")+what)
+def near(a,b,by=1.0):return abs(a-b)<=by
+def windows():return [w for w in ui.GetRootControl().GetChildren() if w.ProcessId==pid]
+def find(id,seconds=10):
+    end=time.time()+seconds
+    while time.time()<end:
+        for w in windows():
+            c=w.Control(AutomationId=id,searchDepth=30)
+            if c.Exists(0,0):return c
+        time.sleep(.2)
+def value(c):
+    p=c.GetPattern(ui.PatternId.ValuePattern);return p.Value if p else ""
+def words(id):
+    c=find(id,.1)
+    try:return "" if not c or c.IsOffscreen else value(c) or c.Name
+    except Exception:return ""
+def dump():
+    for w in windows():
+        print("window",w.Name,w.BoundingRectangle)
+        for c,d in ui.WalkControl(w,maxDepth=12):
+            if c.Name or c.AutomationId:print("  "*d,c.ControlTypeName,repr(c.AutomationId),repr(c.Name[:90]),c.BoundingRectangle)
+admin=bool(ctypes.windll.shell32.IsUserAnAdmin())
+def launch(wait=12):
+    global pid;pid=start();time.sleep(wait)
+def start(*args):return lowtoken.start([exe,*args],str(app)) if admin else subprocess.Popen([exe,*args],cwd=app).pid
+prefs=app/"LocalProfile"/"Godview"/"preferences.json"
+def saved(name):return json.loads(prefs.read_text("utf-8")).get(name)
+def stop():
+    for p in psutil.process_iter(["name"]):
+        if p.info["name"]=="Godview.exe":
+            try:p.kill()
+            except psutil.Error:pass
+    time.sleep(1.5)
+def say(text):
+    start("--open");time.sleep(1.2)
+    box=find("Input")
+    if not box:dump();sys.exit("The box to type in was not found.")
+    box.SetFocus();box.SendKeys("{Ctrl}a",waitTime=.05);box.SendKeys(text,interval=.01,waitTime=.1)
+    typed=value(box)
+    if typed!=text:print("      in the box:",repr(typed))
+    box.SendKeys("{Enter}",waitTime=.1);time.sleep(4)
+    now=level.read();print(f"“{text}”: Windows has {now:.1f}% | {words('Answer')!r} | {words('CardText')!r}");return now

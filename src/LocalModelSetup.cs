@@ -5,12 +5,10 @@ using System.Threading.Tasks;
 
 namespace DrewOrbit;
 
-// Snapshot the selection before the first await. A complete setup covers every
-// model that Brain.SelectSize can pick for the profile.
+// Snapshot the selection before the first await. Balanced works with the everyday
+// model alone. The very large one is optional and only comes when it is chosen itself.
 internal sealed class LocalModelSetup
 {
-    // The large model fills most of a 16 GB graphics card. Off until its memory use is proven safe.
-    internal static bool LargeInBalanced=>false;
     internal enum Scope { Profile, Runtime, Model }
     internal sealed record Step(string Name,string? Suffix,long Bytes);
     readonly Step[] steps;
@@ -30,7 +28,7 @@ internal sealed class LocalModelSetup
             Scope.Model=>[Vision(model)],
             Scope.Profile=>profile switch{
                 "Gaming" when model=="2B"=>[runtime,Vision("2B")],
-                "Balanced" when model=="4B"=>LargeInBalanced?[runtime,Vision("4B"),Vision("27B")]:[runtime,Vision("4B")],
+                "Balanced" when model=="4B"=>[runtime,Vision("4B")],
                 "Maximum" when model=="27B"=>[runtime,Vision("27B")],
                 "Manual"=>[runtime,Vision(model)],
                 _=>throw new ArgumentException("Select a supported local profile.")
@@ -38,6 +36,12 @@ internal sealed class LocalModelSetup
             _=>throw new ArgumentOutOfRangeException(nameof(scope))
         };
     }
+
+    static bool Here(Step step)=>step.Suffix==null?ModelInstaller.EngineRuntimePresent():ModelSafety.Required(step.Suffix).All(ModelSafety.Present);
+    // File by file: a missing vision file is not a missing model.
+    internal long MissingBytes()=>steps.Where(s=>!Here(s)).Sum(s=>s.Suffix==null?s.Bytes:ModelSafety.Required(s.Suffix).Where(f=>!ModelSafety.Present(f)).Sum(ModelSafety.PinnedBytes));
+    /// <summary>No AI model of any size is on this PC.</summary>
+    internal static bool NoModelHere=>!new[]{"","-2B","-4B","-27B",ModelSafety.Q4Suffix}.Any(s=>ModelSafety.Required(s).All(ModelSafety.Present));
 
     internal Task Install(Action<string> status,CancellationToken token)=>
         Run(async (step,report,ct)=>{
