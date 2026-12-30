@@ -95,7 +95,7 @@ public static partial class Desktop
         var box=c.BoundingRectangle;
         return InWindow(h,a) && !PrivateBox(c.Name+" "+c.HelpText+" "+c.AutomationId) &&
             PictureProof.HiddenBox(c.ControlType.ProgrammaticName.Replace("ControlType.",""),c.IsOffscreen,box.IsEmpty?0:box.Width,box.IsEmpty?0:box.Height,c.IsPassword,c.IsEnabled,readOnly) &&
-            !(a.TryGetCurrentPattern(TextPattern.Pattern,out var words) && ((TextPattern)words).GetSelection().Any(r=>r.GetText(1).Length>0));
+            HasSelection(a)!=true;
     }
     /// <summary>Types into a page that draws its own text. Null when the cursor is not in such a page.</summary>
     internal static async Task<string?> TypeHidden(IntPtr h,string text,CancellationToken token,Action ready){
