@@ -18,7 +18,7 @@ public partial class Popup
 
     // One open question at a time. Run takes it at the start of every turn, whatever
     // that turn says, so a later "yes" to something else can never approve it.
-    sealed record WindowsOpen(WindowsControl? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix);
+    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix);
     static readonly WindowsOpen nothingOpen=new(null,0,null,false);
     WindowsOpen windowsOpen=nothingOpen;
     long windowsAskedAt,windowsOpenUntil,windowsFixUntil;
@@ -49,13 +49,13 @@ public partial class Popup
     {
         string cmd=Actions.CommandText(q);
         if(open.Ask is {} pending){
+            // "Okay" or "sure" may only mean that the question was heard. Ask it again.
+            if(WindowsControl.Unclear(cmd)){Ask(open,45);return pending.Warning;}
             if(WindowsControl.YesNo(cmd) is bool agreed){
                 if(!agreed)return "Okay. Nothing was changed.";
                 await AllowWindowsStep(q,pending.Summary,pending.Button,token);
-                return await RunWindowsControl(pending,open.Window,token);
+                return await RunWindowsPlan(pending,open.Window,token);
             }
-            // "Okay" can only mean that the question was heard. Ask it again.
-            if(WindowsControl.Heard(cmd)){Ask(open,45);return pending.Warning;}
         }
         if(open.Pages is {} pages && WindowsSettings.Choose(cmd,pages) is {} chosen){
             await AllowWindowsStep(q,"Open "+chosen.Title+" in Settings?","Open",token);
@@ -71,13 +71,7 @@ public partial class Popup
             if(open.Fix && fix.Reply(cmd) is {} turn)return await RunFixTurn(q,fix,turn,"",token);
             if(!open.Fix && WindowsSettings.Words(cmd) is ("next step" or "continue the fix" or "continue fixing" or "next fix"))return await RunFixTurn(q,fix,fix.Resume(),"",token);
         }
-        if(WindowsProblems.Match(cmd) is {} problem){
-            State(2,"Checking");
-            string facts=await WindowsFacts(problem.Read,token);
-            token.ThrowIfCancellationRequested();
-            windowsFix=new(problem);
-            return await RunFixTurn(q,windowsFix,windowsFix.Start(),facts,token);
-        }
+        if(WindowsProblems.Match(cmd) is {} problem)return await StartWindowsFix(q,problem,token);
         bool browser=Desktop.Browser(target);
         if(WindowsSettings.Parse(cmd,browser) is {} settings){
             // An installed app with the same name keeps its own route.
@@ -95,14 +89,66 @@ public partial class Popup
             if(control.Action!="read" && WindowsControl.OnlyAsks(q))return null;
             // The YouTube route knows its own player. Use Windows media controls elsewhere.
             if(control.Kind=="media" && control.Scope=="" && VideoContext(target))return null;
-            if(control.Warning is string warning && Navigate.IsChecked==true){
-                Ask(new(control,target,null,false),45);
-                return warning;
-            }
-            if(control.Action!="read" && Navigate.IsChecked!=true)await Review(q,control.Warning??control.Summary,control.Button,token);
-            return await RunWindowsControl(control,target,token);
+            return await OfferWindowsPlan(q,WindowsPlan.Of([control],null),target,token);
         }
-        return null;
+        if(WindowsPlan.Parse(cmd,browser,Actions.SpokenNumber) is not {} plan || plan.Changes && WindowsControl.OnlyAsks(q))return null;
+        return await OfferWindowsPlan(q,plan,target,token);
+    }
+    // The model named an entry and WindowsIntent checked it against the person's words.
+    // From here it is the same plan, with the same questions, as a fixed phrase.
+    async Task<string> WindowsChoice(string accepted,string q,IntPtr target,CancellationToken token,int traceId)
+    {
+        if(accepted==WindowsIntent.Wait)return WindowsIntent.WaitReply;
+        var (plan,problem)=WindowsIntent.Read(accepted);
+        if(problem!=null)return await StartWindowsFix(q,problem,token);
+        if(plan!.Page==null && plan.Controls is [{Kind:"media",Action:not "read"} song] && VideoContext(target))
+            return await Playback(new VideoGoal(song.Action=="play"?"resume":song.Action),q,target,null,token);
+        bool site=plan.Page is {} page && Desktop.Browser(target) && WindowsSettings.MayMeanWebsite(page.Page,q);
+        string? done=site?null:await OfferWindowsPlan(q,plan,target,token);
+        if(done!=null)return done;
+        // A website's own page, or a player Windows can't reach: use the visible controls.
+        Attach(2);
+        return await Operate(q,target,token,traceId);
+    }
+    async Task<string> StartWindowsFix(string q,WindowsProblems.Problem problem,CancellationToken token)
+    {
+        State(2,"Checking");
+        string facts=await WindowsFacts(problem.Read,token);
+        token.ThrowIfCancellationRequested();
+        windowsFix=new(problem);
+        return await RunFixTurn(q,windowsFix,windowsFix.Start(),facts,token);
+    }
+    async Task<string?> OfferWindowsPlan(string q,WindowsPlan plan,IntPtr target,CancellationToken token)
+    {
+        if(plan.Question!=null)return plan.Question;
+        if(plan.Warning is string warning && Navigate.IsChecked==true){
+            Ask(new(plan,target,null,false),45);
+            return warning;
+        }
+        if(plan.Changes && Navigate.IsChecked!=true)await Review(q,plan.Warning??plan.Summary,plan.Button,token);
+        return await RunWindowsPlan(plan,target,token);
+    }
+    // Null only when a single music request found no player, so another route can try.
+    async Task<string?> RunWindowsPlan(WindowsPlan plan,IntPtr target,CancellationToken token)
+    {
+        bool several=plan.Controls.Length+(plan.Page==null?0:1)>1;
+        var results=new List<string>();
+        foreach(var control in plan.Controls){
+            string? result;
+            try{result=await RunWindowsControl(control,target,token);}
+            // One failure must not hide what already changed.
+            catch(Exception ex) when(several && !token.IsCancellationRequested && ex is not InputTakeoverException){result=control.Summary.TrimEnd('?')+" didn’t work: "+ex.Message;}
+            if(result==null && !several)return null;
+            results.Add(result??"No music app is offering controls right now.");
+        }
+        if(plan.Page is {} page){
+            await TaskCheckpoint(token);
+            RequireReadyToDispatch();
+            State(2,"Acting");
+            windows.OpenPage(page.Page.Uri);
+            results.Add(WindowsSettings.Opening(page));
+        }
+        return string.Join(" ",results);
     }
     async Task<string> RunFixTurn(string q,WindowsFix fix,FixTurn turn,string facts,CancellationToken token)
     {
@@ -176,6 +222,7 @@ public partial class Popup
         State(2,"Acting");
         if(control.Kind=="media")windowsPrivate=true;
         return control.Kind switch{
+            "wifi" or "bluetooth" when control.Action=="restart"=>await WindowsWork.RestartRadio(control.Kind=="wifi",token),
             "media"=>await WindowsWork.Media(control,token),
             "brightness"=>await Task.Run(()=>WindowsWork.Brightness(control,target,token),token),
             _=>control.Action=="read"?await WindowsWork.ReadRadio(control.Kind=="wifi",token)
