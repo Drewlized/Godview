@@ -297,7 +297,8 @@ public static partial class Desktop {
         if(item.Kind!="MenuItem"){
             // The end of File Explorer's toolbar opens as a small window with buttons in it.
             GetWindowThreadProcessId(h,out uint pid);
-            if(item.Kind!="Button" || ProcessName(pid)!="explorer")return false;
+            // So does the find bar of Edge, with its field.
+            if(!(item.Kind=="Button" && ProcessName(pid)=="explorer" || item.Kind=="Edit" && ProcessName(pid)=="msedge"))return false;
         }
         return PopupOf(h,top);
     }

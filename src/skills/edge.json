@@ -41,7 +41,8 @@
       ],
       "how": "Press Ctrl+Shift+K.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "edge.mute-tab",
@@ -72,7 +73,8 @@
       "how": "Press Ctrl+Shift+U. Press it again to stop.",
       "source": "keys",
       "checked": "page",
-      "undo": "Ctrl+Shift+U"
+      "undo": "Ctrl+Shift+U",
+      "tested": "github"
     },
     {
       "id": "edge.immersive",
@@ -183,7 +185,7 @@
         "split (this|the) (tab|screen|window)"
       ],
       "steps": [
-        {"do": "press", "name": ["Settings and more"], "role": "Button"},
+        {"do": "key", "key": "Alt+F", "then": {"see": ["Settings"]}},
         {"do": "press", "name": ["Split screen"], "role": "MenuItem", "then": {"unsure": true}}
       ],
       "how": "Choose the three dots, then Split screen. Then choose the other page.",
@@ -198,7 +200,7 @@
         "+open((edge settings|browser settings|edge preferences))"
       ],
       "steps": [
-        {"do": "press", "name": ["Settings and more"], "role": "Button"},
+        {"do": "key", "key": "Alt+F", "then": {"see": ["Settings"]}},
         {"do": "press", "name": ["Settings"], "role": "MenuItem", "then": {"title": ["Settings"]}}
       ],
       "how": "Choose the three dots, then Settings.",
@@ -213,7 +215,7 @@
         "make (edge|the browser) use less (memory|ram|battery)"
       ],
       "steps": [
-        {"do": "press", "name": ["Settings and more"], "role": "Button"},
+        {"do": "key", "key": "Alt+F", "then": {"see": ["Settings"]}},
         {"do": "press", "name": ["Settings"], "role": "MenuItem", "then": {"title": ["Settings"]}},
         {"do": "yours", "text": "Choose System and performance, then Performance."}
       ],
