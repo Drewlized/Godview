@@ -84,31 +84,39 @@ internal static class CardTiming
             return Convert.ToBase64String(stream.ToArray());
         }
         int[] labels=[-1,-1];
-        PanelReader.Clear();
-        var ms=new double[24];
-        int exact=0,wrong=0,miss=0;
-        var area=new Rectangle(-240,-100,480,100);
-        Rect[] boxes=[new(-240,-100,240,100),new(0,-100,240,100)];
-        await Desktop.PrintedDuration(Render(25),area,boxes,labels,195,default);
-        int hits=PanelReader.Hits, bitmaps=PanelReader.BitmapAllocations;
-        long allocated=GC.GetTotalAllocatedBytes(true);
-        using var process=Process.GetCurrentProcess();
-        var cpu=process.TotalProcessorTime;
-        for(int n=0;n<ms.Length;n++){
-            string png=Render(n);
-            long start=Stopwatch.GetTimestamp();
-            var read=await Desktop.PrintedDuration(png,area,boxes,labels,195,default);
-            int pick=CardDurationEvidence.Select(labels,read,195,default);
-            ms[n]=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-            if(pick<0)miss++;
-            else if(pick==(n&1) && read[pick]==195 && read[1-pick]==462)exact++;
-            else wrong++;
+        var frames=Enumerable.Range(0,26).Select(Render).ToArray();
+        int block=0;
+        foreach(bool overlap in new[]{false,true,true,false}){
+            block++;
+            PanelReader.Clear();
+            var ms=new double[24];
+            int exact=0,wrong=0,miss=0;
+            var area=new Rectangle(-240,-100,480,100);
+            Rect[] boxes=[new(-240,-100,240,100),new(0,-100,240,100)];
+            Task<int[]> ReadFrame(string png)=>overlap
+                ? Desktop.PrintedDuration(png,area,boxes,labels,195,default)
+                : Desktop.ReadDurationBatch(png,area,boxes,labels,195,default,overlap:false);
+            await ReadFrame(frames[25]);
+            int hits=PanelReader.Hits, bitmaps=PanelReader.BitmapAllocations;
+            long allocated=GC.GetTotalAllocatedBytes(true);
+            using var process=Process.GetCurrentProcess();
+            var cpu=process.TotalProcessorTime;
+            for(int n=0;n<ms.Length;n++){
+                string png=frames[n];
+                long start=Stopwatch.GetTimestamp();
+                var read=await ReadFrame(png);
+                int pick=CardDurationEvidence.Select(labels,read,195,default);
+                ms[n]=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                if(pick<0)miss++;
+                else if(pick==(n&1) && read[pick]==195 && read[1-pick]==462)exact++;
+                else wrong++;
+            }
+            double cpuMs=(process.TotalProcessorTime-cpu).TotalMilliseconds;
+            long bytes=GC.GetTotalAllocatedBytes(true)-allocated;
+            Array.Sort(ms);
+            log(FormattableString.Invariant($"MOTION block={block} overlap={overlap} n=24 exact={exact} abstain={miss} wrong={wrong} hits={PanelReader.Hits-hits} bitmaps={PanelReader.BitmapAllocations-bitmaps} median_ms={(ms[11]+ms[12])/2:F3} p95_ms={ms[22]:F3} cpu_ms={cpuMs:F1} allocated={bytes}"));
+            if(exact!=ms.Length || wrong>0 || PanelReader.Hits!=hits)throw new Exception("Unsafe motion selection or repeated crop");
         }
-        double cpuMs=(process.TotalProcessorTime-cpu).TotalMilliseconds;
-        long bytes=GC.GetTotalAllocatedBytes(true)-allocated;
-        Array.Sort(ms);
-        log(FormattableString.Invariant($"MOTION n=24 exact={exact} abstain={miss} wrong={wrong} hits={PanelReader.Hits-hits} bitmaps={PanelReader.BitmapAllocations-bitmaps} median_ms={(ms[11]+ms[12])/2:F3} p95_ms={ms[22]:F3} cpu_ms={cpuMs:F1} allocated={bytes}"));
-        if(wrong>0 || PanelReader.Hits!=hits)throw new Exception("Unsafe motion selection or repeated crop");
     }
 
     internal static async Task Run(Action<string> log)
