@@ -20,6 +20,8 @@ partial class Popup{
     async Task<string> Refine(float[] s,CancellationToken t){await Task.Delay(5,t);return decoded;}
     void Flow(int id,string stage){}
     void Caption(string t)=>caption=t;
+    void NotHeard(HearReason why,string? words=null)=>caption=BarStory.Text(why);
+    bool BarShowsWords=>false;void BarHears(string words){}
     void Home(string? a=null,string? b=null)=>caption=a??"";
     void State(int next,string? label=null)=>mode=next;
     void EndTurn(){var ending=session;session=null;ending?.Cancel();pausedTask=null;mode=0;}

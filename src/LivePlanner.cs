@@ -159,7 +159,7 @@ public partial class Popup
         if(token.IsCancellationRequested || id!=phrase || !ReferenceEquals(work,draft) ||
            string.IsNullOrWhiteSpace(refined) || IsEcho(refined) || session!=null || earlyDone!="")return;
         if(Intent.IsDiscussion(heard) && !Intent.IsDiscussion(refined))return;
-        Caption(refined);
+        if(BarShowsWords)BarHears(refined);else Caption(refined);
         if(!mini)Answer.Text=refined;
         if(Desktop.Destination(refined)==null && !Regex.IsMatch(Actions.CommandText(refined),@"(?i)^(?:open|launch|start|play|click|press|show|scroll|switch|bring|go|close)\b"))Predict(refined,token,true);
     }
