@@ -315,7 +315,7 @@ public partial class Popup
         else{
         Home("Listening…","Live mic and all displays · Esc stops");
         State(1,"Live mic");
-        Caption("Live mic and all displays  ·  Esc stops");
+        Caption(LiveHint);
         }
         try
         {
@@ -330,7 +330,7 @@ public partial class Popup
             try
             {
                 for(int attempt=0;!token.IsCancellationRequested;attempt++){
-                long listening=Now;
+                long listening=Now;bool waiting=attempt>0;
                 try{
                 long attemptId=Interlocked.Increment(ref captureAttempt);
                 bool CurrentAttempt()=>!token.IsCancellationRequested && Volatile.Read(ref captureAttempt)==attemptId;
@@ -342,6 +342,8 @@ public partial class Popup
                         },v=>{
                             if(v>=LivePictures.Audible)Interlocked.Exchange(ref soundAt,Now);
                             if(CurrentAttempt() && mode!=3)Orb.Input=SmallOrb.Input=v;
+                            // Sound arrives again, so don't keep saying that it is reconnecting.
+                            if(waiting && CurrentAttempt()){waiting=false;_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt() && PillText.Text==Reconnecting)Caption(LiveHint);});}
                         },token,samples=>{
                             var stamp=StampDelivery();
                             if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt() && AcceptDelivery(stamp,token))EarlyDecode(samples,token);});
@@ -349,11 +351,13 @@ public partial class Popup
                     }finally{Interlocked.CompareExchange(ref captureAttempt,attemptId+1,attemptId);}
                 },token);
                 break;
-                }catch(Exception ex)when(!token.IsCancellationRequested && (attempt<MicRetries.Length || Now-listening>30000) && ex is IOException or NAudio.MmException){
+                }catch(Exception ex)when(!token.IsCancellationRequested && (attempt<MicRetries.Length || Now-listening>30000) && ex is IOException or TimeoutException or NAudio.MmException){
+                    // A lost device can also fail to close in time. That is no reason to give up.
                     // Count only failures close together. Hours apart they are separate events.
                     if(Now-listening>30000)attempt=0;
                     DropDraft();heard="";earlyDone="";phrase++;
-                    Caption("Reconnecting microphone…");
+                    Caption(Reconnecting);
+                    Flow(phrase,"microphone lost, try "+(attempt+1)+" "+ex.GetType().Name);
                     await Task.Delay(MicRetries[Math.Min(attempt,MicRetries.Length-1)],token);
                 }
                 }
@@ -364,6 +368,7 @@ public partial class Popup
         catch(Exception ex)
         {
             if(live!=mic)return;
+            Flow(phrase,"voice ended "+ex.GetType().Name);
             if(keepTask && MuteMic(true)){Caption("Voice unavailable. The task goes on. "+ex.Message);return;}
             StopSession();
             Thread("Voice unavailable",ex.Message+" Check the microphone in Settings → Audio devices.");
@@ -448,6 +453,7 @@ public partial class Popup
         return await full().WaitAsync(token);
     }
     // A waking PC or a Bluetooth headset can take several seconds to offer its microphone again.
+    const string Reconnecting="Reconnecting microphone…",LiveHint="Live mic and all displays  ·  Esc stops";
     static readonly int[] MicRetries=[360,360,700,1300,2500,4000,6000];
     bool IsEcho(string words)
     {
