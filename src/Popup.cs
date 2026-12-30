@@ -134,7 +134,7 @@ public partial class Popup : Window
         Loaded+=Start;
         Closed+=(_,_)=>{listeningGlow.Dispose(); StopSession(); network?.Cancel(); preview?.Cancel(); if(!fieldMode)Save(); tray?.Dispose(); clock.Stop(); voice.Dispose(); brain.Dispose();};
         Deactivated+=(_,_)=>Dispatcher.BeginInvoke(()=> {if(IsVisible && !modal) previous=Desktop.Target(previous);FoldMenu();});
-        voice.Transcribing+=()=>Dispatcher.BeginInvoke(()=> {if(mode==1 && session!=null){Home("Transcribing…","Microphone off"); State(2,"Transcribing");}});
+        voice.Transcribing+=()=>{EndSpokenTurn();Dispatcher.BeginInvoke(()=> {if(mode==1 && session!=null){Home("Transcribing…","Microphone off"); State(2,"Transcribing");}});};
         clock.Tick+=(_,_)=>{
             if(!Live)CloseStaleNumbers();
             if(!IsVisible && !Live && session==null){
@@ -177,6 +177,7 @@ public partial class Popup : Window
         }
         else hot=true;
         SetupHoldToTalk();
+        if(!check)WatchOtherSound();
         if(!check){SpeakerFilter.Load();voice.AcceptSpeaker=SpeakerFilter.Allow;Streaming.PartialVoice=()=>SpeakerFilter.Enabled;Brain.Vocabulary=q=>Lessons.Mine.Hint(q);}
         Operator.Locate=ScreenText.Locate;
         Restore();
@@ -419,10 +420,11 @@ public partial class Popup : Window
         Orb.Visibility=Visibility.Collapsed;ReviewTarget.Visibility=Visibility.Visible;
         Art.IsHitTestVisible=false;
     }
-    async Task Review(string question,string text,string button,CancellationToken token)
+    const string ClickHint="Another app is playing sound. Click to approve.";
+    async Task Review(string question,string text,string button,CancellationToken token,bool click=false)
     {
         token.ThrowIfCancellationRequested();
-        if(Navigate.IsChecked==true){
+        if(Navigate.IsChecked==true && !click){
             var reason=button switch{
                 "Inspect"=>"The window that opened did not match the requested app. I stopped there.",
                 "Allow step" when Desktop.LastingEffect(text)=>"That control could change data or permissions. I left it alone.",
@@ -434,9 +436,9 @@ public partial class Popup : Window
         }
         State(4,"Review");floatingWords?.Hide();
         Thread(question,text);
-        reviewCode=Live?++nextReview:0;
+        reviewCode=Live && !click?++nextReview:0;
         expires=Now+45000;
-        CodeHint.Text=Live?"Say “approve this step”":"";
+        CodeHint.Text=click?ClickHint:Live?"Say “approve this step”":"";
         Approve.Content=button;
         ConfirmRow.Visibility=Visibility.Visible;
         consent=new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -516,7 +518,7 @@ public partial class Popup : Window
     }
     async void Run(string? text,bool conversationOnly=false,bool fromMic=false,Desktop.Pointing? point=null,int turn=0)
     {
-        var windowsAsked=TakeWindowsTurn();
+        var windowsAsked=TakeWindowsTurn() with{Click=fromMic && clickTurns.Remove(turn)};
         if(fromMic && text!=null && !conversationOnly && attach!=1){
             var single=SingleBrowserTurn(text,pendingChoice is {Expired:false});
             if(single==null || single!=text && IsEcho(single)){
@@ -553,9 +555,10 @@ public partial class Popup : Window
             {
                 if(Edition.MicrophoneTaken){Home("Microphone in use",Edition.MicrophoneHelp);return;}
                 Home("Listening…","Pause to send or tap the orb");
-                State(1,"Mic on");
+                State(1,"Mic on");OpenSpokenTurn();
                 text=await voice.ListenAsync(v=>{if(!token.IsCancellationRequested)Orb.Input=SmallOrb.Input=v;},token);
                 token.ThrowIfCancellationRequested();
+                windowsAsked=windowsAsked with{Click=SpokenTurnNeedsClick};
                 if(string.IsNullOrWhiteSpace(text)){Home("I didn’t catch that","Try again, or type below");return;}
                 var said=SpokenRepair.Resolve(text);
                 if(said.Kind==SpokenRepair.Kind.Withdrawn){Home("Request cleared","Nothing was changed");return;}

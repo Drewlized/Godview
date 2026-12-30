@@ -18,7 +18,8 @@ public partial class Popup
 
     // One open question at a time. Run takes it at the start of every turn, whatever
     // that turn says, so a later "yes" to something else can never approve it.
-    sealed record WindowsOpen(WindowsControl? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix);
+    // Click: the reply came while another app played sound, so it can't approve by itself.
+    sealed record WindowsOpen(WindowsControl? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,bool Click=false);
     static readonly WindowsOpen nothingOpen=new(null,0,null,false);
     WindowsOpen windowsOpen=nothingOpen;
     long windowsAskedAt,windowsOpenUntil,windowsFixUntil;
@@ -51,7 +52,7 @@ public partial class Popup
         if(open.Ask is {} pending){
             if(WindowsControl.YesNo(cmd) is bool agreed){
                 if(!agreed)return "Okay. Nothing was changed.";
-                await AllowWindowsStep(q,pending.Summary,pending.Button,token);
+                await AllowWindowsStep(q,pending.Summary,pending.Button,token,open.Click);
                 return await RunWindowsControl(pending,open.Window,token);
             }
             // "Okay" can only mean that the question was heard. Ask it again.
@@ -68,7 +69,8 @@ public partial class Popup
             // Straight after a step, short replies such as "next" or "yes" belong to it.
             // After any other request, only its full name brings the list back, and
             // a step that asks first is asked again.
-            if(open.Fix && fix.Reply(cmd) is {} turn)return await RunFixTurn(q,fix,turn,"",token);
+            bool approves=fix.Asking && WindowsProblems.Read(cmd,true)==WindowsProblems.Answer.Yes;
+            if(open.Fix && fix.Reply(cmd) is {} turn)return await RunFixTurn(q,fix,turn,"",token,open.Click && approves);
             if(!open.Fix && WindowsSettings.Words(cmd) is ("next step" or "continue the fix" or "continue fixing" or "next fix"))return await RunFixTurn(q,fix,fix.Resume(),"",token);
         }
         if(WindowsProblems.Match(cmd) is {} problem){
@@ -104,18 +106,18 @@ public partial class Popup
         }
         return null;
     }
-    async Task<string> RunFixTurn(string q,WindowsFix fix,FixTurn turn,string facts,CancellationToken token)
+    async Task<string> RunFixTurn(string q,WindowsFix fix,FixTurn turn,string facts,CancellationToken token,bool click=false)
     {
         string result="";
         if(turn.Run is {} step){
             // Only three things ever run here: open a listed Settings page, unmute, or restart a radio.
             // Closing apps, deleting files and administrator work always stay with the person.
             if(step.Page!=null){
-                await AllowWindowsStep(q,"Open this Settings page?\n\n"+step.Do,"Open",token);
+                await AllowWindowsStep(q,"Open this Settings page?\n\n"+step.Do,"Open",token,click);
                 windows.OpenPage(step.Page);
             }
             else if(step.Act!=null){
-                await AllowWindowsStep(q,step.Do+" "+step.Warn,"Continue",token);
+                await AllowWindowsStep(q,step.Do+" "+step.Warn,"Continue",token,click);
                 result=step.Act switch{
                     "unmute"=>Unmute(),
                     "wifi-restart"=>await WindowsWork.RestartRadio(true,token),
@@ -182,9 +184,9 @@ public partial class Popup
                 :await WindowsWork.SetRadio(control.Kind=="wifi",control.Action=="on",token)};
     }
     // With automatic actions off, every action needs the button, also after a spoken yes.
-    async Task AllowWindowsStep(string q,string question,string button,CancellationToken token)
+    async Task AllowWindowsStep(string q,string question,string button,CancellationToken token,bool click=false)
     {
-        if(Navigate.IsChecked!=true)await Review(q,question,button,token);
+        if(click || Navigate.IsChecked!=true)await Review(q,question,button,token,click);
         await TaskCheckpoint(token);
         RequireReadyToDispatch();
         State(2,"Acting");
