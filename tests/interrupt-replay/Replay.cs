@@ -21,6 +21,9 @@ public partial class Popup
             int falseStops=0,missed=0,requested=0;
             // Warm the same recognizer as Voice.Decode, outside the decision interval.
             await Task.Run(()=>Voice.FinalSpeech(new float[16000],CancellationToken.None));
+            using var process=Process.GetCurrentProcess();
+            var cpuStart=process.TotalProcessorTime;
+            var wall=Stopwatch.StartNew();
             foreach(var file in files){
                 string id=Path.GetFileNameWithoutExtension(file);
                 bool shouldStop=id.StartsWith("halt-");
@@ -50,10 +53,14 @@ public partial class Popup
                 Log($"REPLAY {id} canceled={canceled} endpoint_to_return_ms={clock.Elapsed.TotalMilliseconds:F1}");
                 if(!canceled){ResetTurns();EndTurn();}
             }
+            wall.Stop();
+            process.Refresh();
+            var cpu=process.TotalProcessorTime-cpuStart;
+            Log($"RESOURCES logical={Environment.ProcessorCount} wall_ms={wall.Elapsed.TotalMilliseconds:F0} process_cpu_ms={cpu.TotalMilliseconds:F0} peak_working_set_mib={process.PeakWorkingSet64/1048576.0:F1}");
             elapsed.Sort();
             double p95=elapsed.Count==0?-1:elapsed[(int)Math.Ceiling(elapsed.Count*.95)-1];
             Log($"INTERRUPT requested={requested} canceled={elapsed.Count} missed={missed} controls={files.Length-requested} false_stops={falseStops} warm_success_p95_ms={p95:F1}");
-            if(requested!=12 || falseStops!=0 || elapsed.Count==0)throw new Exception("Invalid fixture or unsafe cancellation result");
+            if(requested!=12 || falseStops!=0 || missed!=0)throw new Exception("Invalid fixture or unsafe cancellation result");
             Log("END REPLAY");
         }catch(Exception ex){Log("FAIL "+ex);}
     }

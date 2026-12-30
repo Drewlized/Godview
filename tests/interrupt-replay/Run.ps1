@@ -9,6 +9,12 @@ try {
     foreach($file in Get-ChildItem -Filter '*.cs'){
         $s=Get-Content -Raw -LiteralPath $file
         $s=$s.Replace('Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)','System.IO.Path.GetFullPath("ONLY-FIXTURE")')
+        if($file.Name -eq 'Voice.cs'){
+            # Test copy only. Use the unmodified production setting in both surrounding passes.
+            $setting='cfg.ModelConfig.NumThreads=5;'
+            if(!$s.Contains($setting)){throw 'Revisit the production thread baseline'}
+            $s=$s.Replace($setting,'cfg.ModelConfig.NumThreads=Environment.GetEnvironmentVariable("GV_REPLAY_TWO")=="1"?2:5;')
+        }
         if($file.Name -eq 'Popup.cs'){
             if(!$s.Contains('fieldMode=true;var trial') -or !$s.Contains('await TypedPaint();')){throw 'Missing test entry'}
             $s=$s.Replace('fieldMode=true;var trial','fieldMode=true;check=true;var trial').Replace('await TypedPaint();','await ReplayBlankEndpoints();')
@@ -26,6 +32,13 @@ try {
     New-Item -ItemType Directory -Force app/voice/parakeet | Out-Null
     tar.exe -xjf final.tar.bz2 -C app/voice/parakeet --strip-components 1
     if($LASTEXITCODE){throw 'Model extraction'}
-    powershell.exe -NoProfile -File ./PrivateDesktop.ps1
-    if($LASTEXITCODE -or (Get-Content ./run-*/verification.txt)[-1] -ne 'END REPLAY'){throw 'Replay incomplete'}
+    $prior=$env:GV_REPLAY_TWO
+    try {
+        foreach($threads in 5,2,5){
+            Write-Host "REPLAY_THREADS $threads"
+            $env:GV_REPLAY_TWO=if($threads -eq 2){'1'}else{'0'}
+            powershell.exe -NoProfile -File ./PrivateDesktop.ps1 | Tee-Object -Variable replayOutput
+            if($LASTEXITCODE -or $replayOutput[-1] -ne 'END REPLAY'){throw 'Replay incomplete'}
+        }
+    }finally{$env:GV_REPLAY_TWO=$prior}
 }finally{Pop-Location;Remove-Item -Recurse -Force -LiteralPath $work}
