@@ -24,7 +24,7 @@ public static partial class Desktop{
         BrowserFocus(h,ct);
         var idle=Measure();
         var root=AutomationElement.FromHandle(h);
-        var old=TabPage(h);
+        var old=FirstPage(h,ct,TabPage);
         var top=old.Current.BoundingRectangle.Top;
         var frame=root.Current.BoundingRectangle;
         var cache=tabProperties??=CreateTabProperties();
