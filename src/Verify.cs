@@ -587,6 +587,11 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             Assert(memory.Near(1,9900,9990)==null,"Stopping clears visual history");
             Assert(ChangeQuestion("what moved") && ChangeQuestion("what just moved on my screen") &&
                 !ChangeQuestion("click what moved"),"Motion requests remain descriptive");
+            Assert(Streaming.Feed.AdjustGap(5120,.1f)==19200 &&
+                !Streaming.Feed.Ready(16000,16000,48000,19200) &&
+                Streaming.Feed.Ready(19200,19200,51200,19200) &&
+                Streaming.Feed.Ready(5120,0,12000,5120) &&
+                Streaming.Feed.Ready(0,0,384000,19200),"Incomplete turns retain the full adaptive gap without extending the hard cap");
             var history=new VisualMemory();
             var beginning=history.Push(new(1,5,"Window",bounds,1000,"first",96));
             var midpoint=history.Push(beginning with {At=1500,Image="middle"});

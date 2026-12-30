@@ -50,6 +50,23 @@ internal sealed class Streaming : IDisposable
         string last="";
         readonly Action<float[]?>? pause;
         int quiet, endpoint=-1, voiced;bool pending;
+        string? classified;
+        int baseGap;
+        bool useCompletion;
+        int RequiredGap(){
+            if(classified!=last){
+                classified=last;
+                baseGap=Gap(last);
+                useCompletion=last.Contains(' ') &&
+                    !Regex.IsMatch(last,@"(?i)^(stop|cancel|quiet|wait|hold on)\b");
+            }
+            return AdjustGap(baseGap,useCompletion && probability is {IsCompletedSuccessfully:true}
+                ?probability.Result:1f);
+        }
+        internal static int AdjustGap(int minimum,float completion)=>
+            completion<.5f?Math.Max(minimum,completion<.25f?19200:14560):minimum;
+        internal static bool Ready(int quietSamples,int sinceEndpoint,int total,int gap)=>
+            quietSamples>=gap || sinceEndpoint>=Math.Max(16000,gap) || total>=24*16000;
         readonly Func<float[],Task<float>>? completion;
         Task<float>? probability;
         double floor=.00055;
@@ -58,8 +75,10 @@ internal sealed class Streaming : IDisposable
         static int Gap(string words)
         {
             if(Regex.IsMatch(words,@"(?i)\b(and|then|also|but|next|except|please|after|before|or|to|the|with|for|on|instead|actually|uh|um)$"))return 14400;
-            if(Regex.IsMatch(words,@"(?i)\b(then|click|type|check|enable|disable|change|select|choose|leave|apply|turn on|turn off)\b") && words.Split(' ').Length>=6)return 12800;
-            return words.Split(' ').Length>=9?9600:5120;
+            int count=1;
+            foreach(char c in words)if(c==' ')count++;
+            if(Regex.IsMatch(words,@"(?i)\b(then|click|type|check|enable|disable|change|select|choose|leave|apply|turn on|turn off)\b") && count>=6)return 12800;
+            return count>=9?9600:5120;
         }
         // Start the second pass only during a real pause. Any renewed audio
         // invalidates the partial transcription, including a soft final word.
@@ -71,6 +90,8 @@ internal sealed class Streaming : IDisposable
             floor=Math.Clamp(floor+(rms-floor)*(rms<floor?.12:.0018),.0001,.008);
             if(rms>Math.Max(.0015,floor*2.25)){
                 voiced+=block.Length;
+                // A renewed phrase invalidates the old pause even before ASR catches up.
+                if(quiet>=2240 && recorded.Count<24*16000)endpoint=-1;
                 quiet=0;
                 if(pending){pending=false;probability=null;pause?.Invoke(null);}
             }else{
@@ -96,7 +117,8 @@ internal sealed class Streaming : IDisposable
         internal int Suppressed;
         bool Speech(bool final){
             if(speech)return true;
-            if(recorded.Count<2048 || (!final && recorded.Count-checkedAt<2560))return false;
+            if(recorded.Count<2048 || recorded.Count==checkedAt ||
+                (!final && recorded.Count-checkedAt<2560))return false;
             checkedAt=recorded.Count;
             return speech=gate.ContainsSpeech(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(recorded));
         }
@@ -104,7 +126,11 @@ internal sealed class Streaming : IDisposable
         {
             recorded.AddRange(buffer);
             WatchPause(buffer);
-            if(recorded.Count>16000*28)recorded.RemoveRange(0,16000);
+            if(recorded.Count>16000*28){
+                recorded.RemoveRange(0,16000);
+                checkedAt=Math.Max(0,checkedAt-16000);
+                if(endpoint>=0)endpoint=Math.Max(0,endpoint-16000);
+            }
             stream.AcceptWaveform(16000,buffer);
             while(decoder.IsReady(stream))
             {
@@ -112,18 +138,11 @@ internal sealed class Streaming : IDisposable
                 string words=decoder.GetResult(stream).Text.Trim();
                 if(words!="")pendingText=words;
                 if(words!="" && last!=words && Speech(false)){
-                    last=words;endpoint=-1;update(words,false,recorded.Count>=14400 && PartialVoice?.Invoke()==true?recorded.TakeLast(32000).ToArray():Array.Empty<float>());
+                    last=words;endpoint=-1;update(words,false,recorded.Count>=14400 && PartialVoice?.Invoke()==true?System.Runtime.InteropServices.CollectionsMarshal.AsSpan(recorded)[Math.Max(0,recorded.Count-32000)..].ToArray():Array.Empty<float>());
                 }
                 if(decoder.IsEndpoint(stream) && endpoint<0)endpoint=recorded.Count;
             }
-            if(endpoint<0)return;
-            int gap=Gap(last);
-            if(probability is {IsCompletedSuccessfully:true} && probability.Result<.5f &&
-               last.Split(' ').Length>1 && !Regex.IsMatch(last,@"(?i)^(stop|cancel|quiet|wait|hold on)\b"))
-                gap=Math.Max(gap,probability.Result<.25f ? 19200 : 14560);
-            bool silent=quiet>=gap;
-            bool noiseTimeout=recorded.Count-endpoint>=16000;
-            if(!silent && !noiseTimeout && recorded.Count<24*16000)return;
+            if(endpoint<0 || !Ready(quiet,recorded.Count-endpoint,recorded.Count,RequiredGap()))return;
             if(!Speech(true)){Suppressed++;pause?.Invoke(null);}
             else if(pendingText!="")update(pendingText,true,recorded.ToArray());
             else if(voiced>=3072 && recorded.Count>=8000 && quiet>=6400){
