@@ -19,7 +19,7 @@ public partial class Popup
     // A final carries the answer from the moment it arrived, because decoding can outlast the sound.
     bool OtherSoundDuring(float[] audio)=>
         !check && (earlierSound || (receipts.TryGetValue(audio,out var receipt)?receipt.OtherSound:SoundWithin(audio)));
-    static bool SoundWithin(float[] audio)=>OtherSound.Within(audio.Length/16+2000);
+    static bool SoundWithin(float[] audio,int late=0)=>OtherSound.Within(audio.Length/16+2000+late);
     // Set while a translated final is delivered without its audio.
     bool earlierSound;
     // Spoken turns that may ask for something, but only a click can approve for them.
