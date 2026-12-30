@@ -67,7 +67,8 @@ public partial class Popup
     AutoLevel? Loudness=>recognizer is {IsCompletedSuccessfully:true} loaded?loaded.Result.Level:null;
     bool KnowsVoice=>Loudness is {Sure:true};
     // A TV or a call across the room is much softer than the person at the microphone.
-    bool FarVoice(float[] samples)=>Loudness is {Sure:true} known && known.Loudness(samples)<known.Usual*.32f;
+    // After a single request that may have been a shout, half as loud already needs words that make sense.
+    bool FarVoice(float[] samples)=>Loudness is {Rough:true} or {Sure:true} && Loudness is {} known && known.Loudness(samples)<known.Usual*(known.Sure?.32f:.45f);
     // With a video playing, or a voice from across the room, only words that make sense for an assistant count.
     bool ForMe(string words,float[] samples){
         bool playing=OtherSoundDuring(samples),far=FarVoice(samples);
