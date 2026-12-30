@@ -112,6 +112,18 @@
         ],
         "result": "Ten translated bounds cases passed. SameCardLayout and CardView.LinkBoxes added in b94a3b44a1de395825c5581293b2c6bbda91abe8. Offline checks in bad234c2d212d88b3545a235a6a411e3788952e5 and 9e72f4096a8007476636673d5a0efe18f12b71d6 cover layout and PrintedDuration early exits.",
         "limitations": "No Windows run returned for workflow 3280596ce34e65636af140d7b85eb797cf705cb4 or subsequent production change. Run tests/Offline.ps1 on Windows, then compare stable and moved captions in isolated Chrome. Measure OCR calls and latency before claiming savings."
+      },
+      {
+        "revision": "8ce4a41fe3c386366ae2b3cd77339ca01e2455cd",
+        "scope": "fixture",
+        "checks": [
+          "dotnet build src/DrewOrbit.csproj -c Release -p:EnableWindowsTargeting=true --no-restore",
+          "dotnet run --project tests/guide-match --no-restore",
+          "dotnet run --project tests/control-transition --no-restore"
+        ],
+        "result": "Windows x64 Release cross-build on Linux passed with zero warnings and errors. Desktop.Execute.RecheckPoint checks announced focus, coverage and hit after callbacks. InspectionGuard.RequirePointer passed stationary, unavailable and two movement cases. All 14 guide/inspection and 19 control cases passed.",
+        "limitations": "On Windows move the cursor, cover the point and change the bound URL during validation. Count dispatches against an unchanged control.",
+        "evidence": "docs/verification/inspection-and-toggle.md"
       }
     ]
   },
@@ -126,5 +138,17 @@
     "revision": "711bafbf35d58fc83bec6c78f970562df920cbf0",
     "scope": "fixture",
     "evidence": "docs/verification/visual-context-and-timing.md"
+  },
+  "P1-02": {
+    "status": "in-progress",
+    "revision": "dacf343176e3b38dbee635e6c026830b20798691",
+    "scope": "fixture",
+    "checks": [
+      "dotnet build src/DrewOrbit.csproj -c Release -p:EnableWindowsTargeting=true --no-restore",
+      "dotnet run --project tests/guide-match --no-restore"
+    ],
+    "result": "Windows x64 Release cross-build on Linux passed with zero warnings and errors. GuideLayout.Frame and Plate adapt the guide to the monitor. Popup.FindOnDisplays hides old guides before OCR. Passed 36 layout positions, taskbar, missing display and undersized area plus 14 guide/inspection cases.",
+    "limitations": "120 by 160 minimum is a layout choice. On mixed-DPI Windows displays check actual pixels, taskbar visibility, long labels, click-through and stale labels during repeated OCR.",
+    "evidence": "docs/verification/inspection-and-toggle.md"
   }
 }
