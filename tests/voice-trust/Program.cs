@@ -48,6 +48,13 @@ partial class Popup{
         Did("closed");return "Closed.";
     }
     static Task<string?> CloseTurn(string q,IntPtr target,CancellationToken token)=>Task.FromResult<string?>(null);
+    // A question about files or cells. The real ones are tried in tests/direct-apps.
+    sealed record DirectAsk(string Question);
+    static (string What,string Button)? DirectClick(DirectAsk ask,string cmd)=>WindowsControl.YesNo(cmd)==true?(ask.Question,"Continue"):null;
+    Task<string?> DirectTurn(string q,string cmd,IntPtr target,WindowsOpen open,CancellationToken token){
+        if(open.Direct==null || WindowsControl.YesNo(cmd)!=true)return Task.FromResult<string?>(null);
+        Did("recycled");return Task.FromResult<string?>("Moved.");
+    }
     internal static Action? Closing;
     static Task<string?> EverydayTurn(string q,IntPtr target,CancellationToken token)=>Task.FromResult<string?>(null);
     static Task<string> FilesTurn(string q,FileRequest wanted,CancellationToken token)=>throw new NotSupportedException();
@@ -158,6 +165,7 @@ partial class Popup{
                 ("closing an app","yes",_=>new(null,0,null,false,new NamedAsk("Close Word?"))),
                 ("an everyday step","yes",x=>new(null,0,null,false,Each:new("Press Enter?",_=>{x.Did("pressed");return Task.FromResult("Pressed.");}))),
                 ("opening a found file","the first one",_=>new(null,0,null,false,Files:TwoFiles())),
+                ("moving files to the Recycle Bin","yes",_=>new(null,0,null,false,Direct:new("Move 2 files to the Recycle Bin?"))),
                 ("naming the app to close","word",_=>new(null,0,null,false,CloseWhat:true)),
                 ("closing this window","this window",_=>new(null,0,null,false,CloseWhat:true))}){
                 Hear(room);p=Open();var owner=p;Closing=()=>owner.Did("closed");p.Ask(ask(p),45);await p.Say(say);
@@ -182,7 +190,7 @@ partial class Popup{
         }
         SpeakerFilter.Enabled=false;
         // A new kind of question fails here until its answer is tried above.
-        string[] tried=["Ask","Window","Pages","Fix","Named","Files","Each","CloseWhat","Click"];
+        string[] tried=["Ask","Window","Pages","Fix","Named","Files","Each","CloseWhat","Click","Direct"];
         var kinds=typeof(WindowsOpen).GetProperties().Select(p=>p.Name).Where(n=>n!="EqualityContract").ToArray();
         foreach(var kind in kinds.Except(tried))Is(false,"a new kind of question, "+kind+", needs a line in the click checks");
         // Until then it needs a click for any answer but no. IntPtr 7 stands for a question no rule knows.

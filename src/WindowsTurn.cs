@@ -19,7 +19,7 @@ public partial class Popup
     // One open question at a time. Run takes it at the start of every turn, whatever
     // that turn says, so a later "yes" to something else can never approve it.
     // Click: the reply came while another app played sound, so it can't approve by itself.
-    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null,FileList? Files=null,EverydayAsk? Each=null,bool CloseWhat=false,bool Click=false);
+    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null,FileList? Files=null,EverydayAsk? Each=null,bool CloseWhat=false,bool Click=false,DirectAsk? Direct=null);
     static readonly WindowsOpen nothingOpen=new(null,0,null,false);
     WindowsOpen windowsOpen=nothingOpen;
     long windowsAskedAt,windowsOpenUntil,windowsFixUntil;
@@ -81,6 +81,7 @@ public partial class Popup
         }
         if(open.CloseWhat && await CloseReply(q,cmd,target,token,open.Click) is string closing)return closing;
         if(open.Files is {} list && await FileReply(q,cmd,list,token,open.Click) is string reply)return reply;
+        if(await DirectTurn(q,cmd,target,open,token) is string direct)return direct;
         if(await EverydayTurn(q,target,token) is string everyday)return everyday;
         if(FileRequest.Read(q,Desktop.Browser(target),DateTime.Now) is {} wanted)return await FilesTurn(q,wanted,token);
         if(open.Pages is {} pages && WindowsSettings.Choose(cmd,pages) is {} chosen){
@@ -134,6 +135,7 @@ public partial class Popup
     static (string What,string Button)? ClickFirst(WindowsOpen open,string cmd)
     {
         if(open==nothingOpen with{Click=true} || WindowsControl.YesNo(cmd)==false)return null;
+        if(open.Direct is {} files)return DirectClick(files,cmd);
         if(open.Files!=null || open.CloseWhat || open.Fix || open.Pages!=null || open.Each is {OnlyWords:true})return null;
         (string,string)? known=open.Ask is {} plan?(plan.Summary,plan.Button):open.Named is {} named?(named.Question,"Continue"):open.Each is {} each?(each.Question,"Continue"):null;
         if(known==null)return ("Is this your answer? “"+cmd+"”","Continue");
