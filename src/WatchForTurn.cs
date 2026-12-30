@@ -83,7 +83,8 @@ public partial class Popup{
         token.ThrowIfCancellationRequested();
         if(same!=null)watchFor.Remove(same);
         run.Next=Now+WatchStillMs;run.End=Now+(long)ask.For.TotalMilliseconds;watchFor.Add(run);
-        // No sign, no watch.
+        // No sign, no watch. A sentence with a comma was looked at as several requests first, and the list hides while that thinks.
+        if(mode==2)State(0);
         try{ShowWaiting();}catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
         if(!WatchSignInSight){
             watchFor.Remove(run);ShowWaiting();
