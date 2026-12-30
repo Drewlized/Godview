@@ -759,6 +759,8 @@ public sealed partial class AudioSetup : Window
         foreach(var model in ModelDownloads.Models)
         {
             string id=model.Id;
+            if(id==ModelInstaller.Hush)
+                Note($"Helps to hear a short “stop” while a TV or another voice talks on. {Size(ModelInstaller.ComponentBytes(id))}, comes with the speech models. Without it, everything else works.");
             if(id==ModelInstaller.Cohere)
                 Note($"Recommended for exact words in English. It downloads {Size(ModelInstaller.ComponentBytes(id))} and uses about 1.4 GB of memory while Godview runs. Godview starts using it by itself. Without it, Parakeet writes your words.");
             if(id=="kokoro-int8")

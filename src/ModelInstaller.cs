@@ -51,6 +51,7 @@ internal static class ModelInstaller
     internal static bool CheckManifest()=>Files.ContainsKey("vad") && Files.ContainsKey("tiny.en") &&
         Files.ContainsKey("small.en") && Files.ContainsKey("large-v3-turbo") &&
         Files.ContainsKey("parakeet")&&Files.ContainsKey("zipformer-en")&&Files.ContainsKey("kokoro-int8")&&CohereParts.All(Files.ContainsKey)&&
+        Files.TryGetValue(Hush,out var hush)&&hush.File==HushModel.File&&
         Files["vad"].File=="ggml-silero-v6.2.0.bin" &&
         Files["tiny.en"].File=="ggml-tiny.en.bin" &&
         Files["small.en"].File=="ggml-small.en.bin" &&
@@ -60,13 +61,15 @@ internal static class ModelInstaller
     static readonly string[] Core = ["vad","tiny.en","parakeet","zipformer-en"];
     // Cohere Transcribe 2 Nano comes as three files that belong together.
     internal const string Cohere="cohere-nano";
+    // Tells the person from a TV. Small, and nothing else needs it.
+    internal const string Hush="hush";
     static readonly string[] CohereParts=["cohere-tokens","cohere-decoder","cohere-encoder"];
     static string CohereFile(string part)=>ModelStore.VoiceAsset(Path.Combine(Cohere,Files[part].File));
     internal static bool VerifyCohere()=>CohereParts.All(p=>VerifyFile(CohereFile(p),Files[p].Bytes,Files[p].Sha256));
     internal static long ComponentBytes(string id)=>id==Cohere?CohereParts.Sum(p=>Files[p].Bytes):Files[id].Bytes;
     internal static bool ComponentPresent(string id)=>id switch
     {
-        "vad"=>FileSized(ModelStore.VoiceAsset(Files[id].File),Files[id].Bytes),
+        "vad" or Hush=>FileSized(ModelStore.VoiceAsset(Files[id].File),Files[id].Bytes),
         "parakeet"=>new[]{"encoder.int8.onnx","encoder.int8.weights","decoder.int8.onnx","joiner.int8.onnx","tokens.txt"}
             .All(name=>FileNonEmpty(ModelStore.VoiceAsset(Path.Combine("parakeet",name)))),
         "zipformer-en"=>new[]{"encoder.int8.onnx","decoder.int8.onnx","joiner.onnx","tokens.txt"}
@@ -78,7 +81,7 @@ internal static class ModelInstaller
     internal static bool SpeechCorePresent()=>Core.All(ComponentPresent);
 
     static string DownloadPath(Asset asset)=>CohereParts.Contains(asset.Id)?Path.Combine(ModelStore.ManagedVoiceRoot,Cohere,asset.File):Path.Combine(
-        asset.Id=="vad" || WhisperKnown(asset.Id) ? ModelStore.ManagedVoiceRoot : Path.Combine(ModelStore.Root,"Downloads"),
+        asset.Id is "vad" or Hush || WhisperKnown(asset.Id) ? ModelStore.ManagedVoiceRoot : Path.Combine(ModelStore.Root,"Downloads"),
         asset.File);
 
     internal static long PartialBytes(string id)
@@ -148,6 +151,7 @@ internal static class ModelInstaller
         switch(id)
         {
             case "vad":
+            case Hush:
             case "tiny.en":
             case "small.en":
             case "large-v3-turbo":

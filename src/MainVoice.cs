@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using System.Security.Cryptography;
 using Microsoft.ML.OnnxRuntime;
 
 namespace DrewOrbit;
@@ -15,8 +14,6 @@ namespace DrewOrbit;
 internal sealed class MainVoice : IDisposable
 {
     internal const int Delay=2*Hop;
-    internal const string Model="hush-voice.onnx";
-    const string Sha256="46662D9153F81A2F929C727D35487A65A043CF8D5453E5F3FD84A95CF9A77399";
     const int Size=320,Hop=160,Bins=Size/2+1,Bands=32,Fine=64,Order=5,Look=2;
     static readonly int[] widths=Widths();
     static readonly float[][] cos=new float[Bins][],sin=new float[Bins][],backCos=new float[Size][],backSin=new float[Size][];
@@ -60,9 +57,8 @@ internal sealed class MainVoice : IDisposable
         made[^1]+=1;made[^1]-=Math.Max(0,made.Sum()-Bins);
         return made;
     }
-    internal MainVoice(string? file=null){
-        var bytes=File.ReadAllBytes(file??Path.Combine(AppContext.BaseDirectory,Model));
-        if(Convert.ToHexString(SHA256.HashData(bytes))!=Sha256)throw new InvalidDataException("Main voice model checksum mismatch.");
+    internal MainVoice(string file):this(HushModel.Load(file)){}
+    internal MainVoice(byte[] bytes){
         using var options=new SessionOptions{IntraOpNumThreads=1,InterOpNumThreads=1,EnableCpuMemArena=false,LogSeverityLevel=OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR};
         engine=new InferenceSession(bytes,options);
         memoryShape=engine.InputMetadata["memory"].Dimensions.Select(d=>(long)d).ToArray();

@@ -5,7 +5,7 @@ using DrewOrbit;
 
 int failed=0;
 void Check(bool ok,string name){Console.WriteLine((ok?"ok   ":"FAIL ")+name);if(!ok)failed++;}
-using var voice=new MainVoice();
+var file=HushFile.Get();using var voice=new MainVoice(file);
 float[] Through(float[] x,Func<int> size){
     voice.Reset();var got=new List<float>();
     for(int i=0;i<x.Length;){int n=Math.Min(size(),x.Length-i);var y=voice.Clean(x[i..(i+n)]);if(y.Length!=n)throw new Exception("length");got.AddRange(y);i+=n;}
@@ -31,7 +31,7 @@ Check(whole.Any(v=>MathF.Abs(v)>1e-4) && whole.All(float.IsFinite),"There is sou
 Check(Off(packets,Through(tone,()=>512))==0,"After a reset nothing of the last sound is left");
 Check(Through(new float[16000],()=>512).All(v=>MathF.Abs(v)<1e-4),"Silence stays silent");
 Check(Through(tone.Select(v=>MathF.Sign(v)*1f).ToArray(),()=>512).All(float.IsFinite),"The loudest sound breaks nothing");
-var broken=Path.GetTempFileName();var bytes=File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory,MainVoice.Model));bytes[5000000]^=1;File.WriteAllBytes(broken,bytes);
+var broken=Path.GetTempFileName();var bytes=File.ReadAllBytes(file);bytes[5000000]^=1;File.WriteAllBytes(broken,bytes);
 try{new MainVoice(broken).Dispose();Check(false,"A damaged model is refused");}catch(InvalidDataException){Check(true,"A damaged model is refused");}finally{File.Delete(broken);}
 var block=new float[512];var times=new List<double>();
 for(int i=0;i<600;i++){Array.Copy(tone,i%60*512,block,0,512);var t=Stopwatch.GetTimestamp();voice.Clean(block);times.Add(Stopwatch.GetElapsedTime(t).TotalMilliseconds);}

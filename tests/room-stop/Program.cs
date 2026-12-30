@@ -20,7 +20,7 @@ int Play(RoomStop r,float[] x,bool behind=true,double person=Person){
     for(int i=0;i+512<=x.Length;i+=512){var b=x[i..(i+512)];double s=0;foreach(float v in b)s+=v*v;r.Push(b,Math.Sqrt(s/512),behind,person);}
     r.Reading.Wait();return said;
 }
-using var one=new RoomStop(()=>new MainVoice(),Reader);
+using var one=new RoomStop(()=>new MainVoice(HushFile.Get()),Reader);
 var spoken=Hum(60).Concat(Word(16,Person)).Concat(Hum(40)).ToArray();
 RoomStop.Wanted=()=>false;Play(one,spoken);Check(reads==0,"Nothing runs: nothing is read");
 RoomStop.Wanted=()=>true;Play(one,Hum(5));Thread.Sleep(1500); // The model loads.
@@ -30,7 +30,7 @@ Check(sizes.Count==1 && sizes[0] is >16*400 and <16*2200,"Only that word and a l
 words="Open Notepad.";Play(one,spoken);Check(reads==1 && said==0,"Another word is no stop");words="Stop.";
 Play(one,Hum(60).Concat(Word(16,Person*.12f)).Concat(Hum(40)).ToArray());Check(said==0,"A far softer one isn't the person");
 Play(one,Hum(60).Concat(Enumerable.Range(0,8).SelectMany(_=>Word(16,Person))).Concat(Hum(40)).ToArray());Check(said==0,"A long sentence isn't a short stop");
-using var two=new RoomStop(()=>new MainVoice(),(x,ct)=>"Starby?",Reader);Play(two,Hum(5));Thread.Sleep(1500);
+using var two=new RoomStop(()=>new MainVoice(HushFile.Get()),(x,ct)=>"Starby?",Reader);Play(two,Hum(5));Thread.Sleep(1500);
 Play(two,spoken);Check(said==1,"The second reader can hear it too");
 problem=new IOException("broken");Play(one,spoken);Check(said==0,"A reader that fails does nothing");problem=null;
 Play(one,spoken);Check(said==1,"And the next stop works");
