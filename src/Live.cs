@@ -276,7 +276,7 @@ public partial class Popup
         CaptureLabel.Visibility=VisibleIf(Live);
         PillTitle.Text=mode switch{1=>"Listening",2=>Status.Text,3=>"Speaking",4=>"Review",_=>Live?"Listening":"Godview"};
         PillMic.Content=Live||mode!=0?"\uE71A":"\uE720";
-        PillMic.Background=Brush(Live?"#E9FAFC":"#77E6F6");
+        PillMic.Background=Brush(Live?"#E9FAFC":PillColor);
         PillMic.ToolTip=Live?"Stop live voice · Esc":mode!=0?"Stop":"Talk · "+combo;
         if(brain.Online!=null && mode is 0 or 1)PillTitle.Text+=" · "+(brain.CloudNotice??brain.Online.Provider);
         PillDot.Fill=Brush(Live?"#5FF5CF":mode==2?"#FFBD7A":"#77DFFA");

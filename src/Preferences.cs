@@ -55,7 +55,7 @@ public partial class Popup
         ReplyStyle.Text=p.Reply??"";
         brain.Use(null);
         ModelInfo();
-        skin=Math.Clamp(p.Skin,0,3);ListenEdges.IsChecked=p.ListenGlow;AnimateEdges.IsChecked=p.AnimateGlow??(brain.Profile!="Gaming");GlowButtons();design=Math.Clamp(p.Design,0,11);miniStyle=Math.Clamp(p.MiniStyle,0,2);
+        skin=Math.Clamp(p.Skin,0,3);ListenEdges.IsChecked=p.ListenGlow;AnimateEdges.IsChecked=p.AnimateGlow??(brain.Profile!="Gaming");GlowButtons();design=Math.Clamp(p.Design,0,OrbLooks.Last);miniStyle=Math.Clamp(p.MiniStyle,0,2);
         theme=Math.Clamp(p.Colors,0,14); Spark.IsChecked=p.Dust;Motion.IsChecked=p.Slow;FollowWindowsMotion.IsChecked=MotionPolicy.Follow(p.FollowWindowsMotion);Edge.IsChecked=p.Glow;Radius.Value=p.Corners;
         var voiceResolution=ResolveSavedVoice(p.Speaker,Voice.Voices,Voice.Voices[^1]);
         if(!Voice.IsVoiceAvailable(voiceResolution.Selected))
@@ -254,7 +254,7 @@ public partial class Popup
         {
             bool selected=brain.Profile=="Manual" && brain.Model==b.Tag.ToString();
             Mark(b,selected);
-            b.BorderBrush=Brush(selected?"#4BA7BE":"#203043");
+            b.BorderBrush=Brush(selected?"#4BA7BE":"#25292B");
         }
         foreach(Button b in ProfileGrid.Children)Mark(b,(string)b.Tag==brain.Profile);
         ProfileHint.Text=brain.Profile switch{
@@ -574,8 +574,8 @@ public partial class Popup
         bool moving=AnimateEdges.IsChecked==true && !ReducedMotion;
         foreach(var button in new[]{GlowMini,GlowQuick}){
             button.Content=on?"Glow on":"Glow off";
-            button.Foreground=Brush(on?"#79F0FF":"#B0C4D8");
-            button.Background=Brush(on?"#143849":"#14202D");
+            button.Foreground=Brush(on?"#79F0FF":"#A4ADB1");
+            button.Background=Brush("#16191B");
             button.ToolTip=on?"Turn off screen edges · "+(moving?"Animated":"Steady"):"Turn on listening lights on all displays";
         }
     }
@@ -595,6 +595,8 @@ public partial class Popup
     void MotionPreferenceChanged(object s,RoutedEventArgs e){if(loaded)StyleChanged(s,e);}
     void RadiusChange(object s,RoutedEventArgs e){if(loaded)SetLook();}
     int design,miniStyle,skin;
+    System.Windows.Media.Brush? talkLook;
+    string PillColor=>OrbLooks.Own(design)?OrbLooks.Of(design).Accent:"#77E6F6";
     void ChooseSkin(object sender,RoutedEventArgs e){
         skin=int.Parse((string)((Button)sender).Tag);SetLook();
     }
@@ -604,10 +606,10 @@ public partial class Popup
             1=>("#281940","#0D0D20"),
             2=>("#093338","#06131D"),
             3=>("#3A2022","#160F17"),
-            _=>("#080D15","#080D15")
+            _=>("#000000","#000000")
         };
         Orb.TransparentPanel=skin!=0;
-        Options.Background=skin!=0?System.Windows.Media.Brushes.Transparent:Brush("#080D15");
+        Options.Background=skin!=0?System.Windows.Media.Brushes.Transparent:Brush("#000000");
         if(!mini)PanelRoot.Background=serious?Brush("#090204"):skin==0?Brush(top):
             new System.Windows.Media.LinearGradientBrush(Brush(top).Color,Brush(bottom).Color,62);
         if(skin!=0 && !serious)MiniBar.Background=Brush("#F5"+top.Substring(1));
@@ -615,12 +617,16 @@ public partial class Popup
     void ChooseDesign(object s,RoutedEventArgs e){design=int.Parse((string)((Button)s).Tag);SetLook();}
     void ChooseMini(object s,RoutedEventArgs e){miniStyle=int.Parse((string)((Button)s).Tag);SetLook();}
     void VisualOptions(){
-        var shapes=new[]{OriginalStyle,HaloStyle,KnotStyle,GyroStyle,Shape4,Shape5,Shape6,Shape7,Shape8,Shape9,Shape10,Shape11};
+        var shapes=new[]{OriginalStyle,HaloStyle,KnotStyle,GyroStyle,Shape4,Shape5,Shape6,Shape7,Shape8,Shape9,Shape10,Shape11,Shape12,Shape13,Shape14,Shape15,Shape16};
         var sizes=new[]{ClassicMini,GlassMini,DockMini};
         for(int i=0;i<shapes.Length;i++)Mark(shapes[i],i==design);
         for(int i=0;i<sizes.Length;i++)Mark(sizes[i],i==miniStyle);
         DesignTitle.Text=shapes[design].Content+"   ·   "+sizes[miniStyle].Content;
         Orb.Design=SmallOrb.Design=PreviewCore.Design=design;
+        // The talk buttons take the color of the orb.
+        talkLook??=Talk.Background;
+        Talk.Background=OrbLooks.Own(design)?Brush(OrbLooks.Of(design).Accent):talkLook;
+        if(!Live)PillMic.Background=Brush(PillColor);
         PreviewCore.Floating=true;PreviewCore.Theme=theme;PreviewCore.Halo=Orb.Halo;PreviewCore.Reduced=Orb.Reduced;
         bool dock=miniStyle==2,classic=miniStyle==0;
         MiniArt.Width=SmallOrb.Width=dock?108:classic?238:248;
@@ -633,14 +639,20 @@ public partial class Popup
         MiniBar.Margin=dock?new Thickness(86,0,0,0):new Thickness(0,classic?-8:-12,0,0);
         MiniBar.CornerRadius=new CornerRadius(dock?12:classic?18:22);
         MiniBar.Height=classic?36:40;
-        MiniBar.Background=Brush(classic?"#F10C1422":"#F1081121");
-        MiniBar.BorderBrush=classic?Brush("#5053697E"):new System.Windows.Media.LinearGradientBrush(Brush("#67EDFF").Color,Brush("#CA95FF").Color,25);
+        MiniBar.Background=Brush("#000000");
+        MiniBar.BorderBrush=classic?Brush("#1C2022"):new System.Windows.Media.LinearGradientBrush(Brush(OrbLooks.Of(design).Accent).Color,Brush(OrbLooks.Of(design).Accent2).Color,25);
         if(serious){
             MiniBar.Background=Brush("#FA0B0205");
             MiniBar.BorderBrush=new System.Windows.Media.LinearGradientBrush(Brush("#FF5245").Color,Brush("#87041F").Color,32);
         }
         MiniBar.Effect=null;
         if(mini)Height=SmallHeight;
+    }
+    // Bright only in two corners, so that the black stays calm.
+    static System.Windows.Media.Brush Edges(string one,string two){
+        System.Windows.Media.Color Dim(string c,double k){var a=((System.Windows.Media.SolidColorBrush)Brush(c)).Color;return System.Windows.Media.Color.FromRgb((byte)(a.R*k),(byte)(a.G*k),(byte)(a.B*k));}
+        var quiet=Dim("#1C2022",1);
+        return new System.Windows.Media.LinearGradientBrush([new(Dim(one,.62),0),new(quiet,.34),new(quiet,.66),new(Dim(two,.55),1)],new Point(0,0),new Point(1,1));
     }
     void SetLook()
     {
@@ -658,9 +670,15 @@ public partial class Popup
             System.Windows.Automation.AutomationProperties.SetItemStatus(choice,selected?"Selected":"");
         }
         PanelRoot.CornerRadius=new(Radius.Value);
-        PanelRoot.BorderBrush=Edge.IsChecked!=true?Brush("#293848"):new System.Windows.Media.LinearGradientBrush(
+        PanelRoot.BorderBrush=Edge.IsChecked!=true?Brush("#1C2022"):new System.Windows.Media.LinearGradientBrush(
             Brush(new[]{"#3B9DAF","#52C6DF","#DF9250","#10DFAA","#60DBFF","#6582F4","#FF728F","#AD83FF","#97F4FC","#E6FA68","#FFBED1","#FFB14E","#82F9BF","#FFF6EF","#84C5FF"}[theme]).Color,
             Brush(new[]{"#634DA4","#275C79","#C53962","#136FC3","#EC42CE","#8D4BD3","#9A41ED","#5D36DD","#4682C2","#48BE6B","#E14D8A","#F13733","#11A87C","#9BA6CA","#4F50F2"}[theme]).Color,65);
+        if(OrbLooks.Own(design)){
+            // These orbs bring their own colors, so the palette has nothing to change.
+            var own=OrbLooks.Of(design);ThemeName.Text="Its own colors";
+            if(Edge.IsChecked==true)PanelRoot.BorderBrush=Edges(own.Accent,own.Accent2);
+        }
+        PaletteGrid.IsEnabled=!OrbLooks.Own(design);PaletteGrid.Opacity=PaletteGrid.IsEnabled?1:.4;
         ApplySkin();
         if(serious){
             ThemeName.Text="Serious   ·   "+ThemeName.Text.Split('·')[^1].Trim();

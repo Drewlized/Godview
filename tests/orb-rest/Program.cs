@@ -74,4 +74,27 @@ for(int round=0;round<3000;round++){
 }
 Console.WriteLine("PASS no change from another thread is lost in 3000 rounds");
 
+// The eye looks at the mouse and blinks, and draws nothing in between.
+{
+    Check2(Glance.Toward(0,0,238,153)==(0,0) && Glance.Toward(5,5,0,0)==(0,0),"straight ahead");
+    var far=Glance.Toward(4000,-3000,238,153);
+    Check2(far.X>0 && far.Y>0 && MathF.Abs(MathF.Sqrt(far.X*far.X+far.Y*far.Y)-1)<.01f,"never looks further than the edge, and up is up");
+    var eye=new Glance(()=>.5);double now=0;int drawn=0,blinks=0;bool shut=false;
+    (float,float) to=(.5f,-.2f);bool running=false;
+    for(int tick=0;tick<60*60;tick++){ // One minute at 60 pictures a second.
+        now=tick/60.0;
+        if(!running && tick%5==0 && eye.Due(now,to))running=true;
+        if(!running)continue;
+        drawn++;running=!eye.Step(now,1/60f,to);
+        if(!running)Check2(eye.Blink==0,"never rests with the eye half closed");
+        if(eye.Blink>.9 && !shut){shut=true;blinks++;}
+        if(eye.Blink<.1)shut=false;
+    }
+    Check2(MathF.Abs(eye.X-.5f)<.01f && MathF.Abs(eye.Y+.2f)<.01f,"looks where the mouse is");
+    Check2(blinks is >=8 and <=11,"blinks "+blinks+" times a minute");
+    Check2(drawn<60*60*.15,"draws "+drawn+" of 3600 pictures while the mouse is still");
+    var calm=new Glance(()=>.5);calm.Due(0,(0,0));Check2(!calm.Due(1,(.02f,0)) && calm.Due(1,(.2f,0)),"only a move that shows is worth a picture");
+    Console.WriteLine($"PASS the eye blinks {blinks} times a minute and draws {drawn} of 3600 pictures while the mouse rests");
+}
+
 static void Check2(bool ok,string name){if(!ok)throw new Exception(name);}
