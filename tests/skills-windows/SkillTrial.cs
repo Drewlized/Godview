@@ -259,6 +259,7 @@ internal static class SkillTrial{
                 var r=await new FastLoop(desk,null,Desktop.LastingEffect,TimeProvider.System).Carry(KnownSteps.Fill(found.Skill.Steps,found.Values)!,true,notes,limit.Token);
                 ran=$"{(r.Finished?"finished":r.Why.ToString())}, {r.Done} of {found.Skill.Steps.Length}, {(r.Confirmed?"checked":"not checked")}, {time.ElapsedMilliseconds} ms";
                 if(!r.Finished){Log("  trouble "+desk.Trouble);foreach(var n in notes.Read())Log($"  note {n.What} {n.Label} {n.Why}");Log("  godview saw: "+Cut(saw,2500));
+                    if(row.App=="explorer")EnumWindows((w,_)=>{var c=new StringBuilder(120);GetClassName(w,c,120);if(IsWindowVisible(w) && c.ToString().Contains("PopupWindowSiteBridge"))try{int left=40;Log("  menu");Tree(AutomationElement.FromHandle(w),1,ref left);}catch(ElementNotAvailableException){}return true;},0);
                     // Menus and panels are windows of their own. Which ones GODVIEW counts as part of the program depends on this.
                     EnumWindows((w,_)=>{if(IsWindowVisible(w) && Process_(w)==process[row.App]){var c=new StringBuilder(120);GetClassName(w,c,120);Log($"  window {c} owner {(GetWindow(w,4)==0?"none":"yes")} style {GetWindowLong(w,-16):X}");}return true;},0);}
             }catch(Exception e) when(e is not OutOfMemoryException){ran=e.GetType().Name+" "+Cut(e.Message,200);Log("  trouble "+desk.Trouble);}

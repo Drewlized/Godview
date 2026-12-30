@@ -51,6 +51,8 @@ internal interface IFastWorld{
     Task<bool> Act(KnownStep step,FastSeen at,CancellationToken token);
     // The state of a check box or the words in a field. Null when it can't be read.
     Task<(bool? On,string? Text)> State(KnownStep step,FastSeen at,CancellationToken token);
+    // Whether the newest small window over this one only explains a button, and can't be used.
+    bool OnlyTip()=>false;
     // Puts a question to the person. Returns only after a yes. Anything else ends the task.
     Task Consent(string question,string button,CancellationToken token);
     // The person does the next step. Their input is no takeover until the result is disposed.
@@ -236,6 +238,7 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
             }
             // A window that no step opened may be asking for something.
             long now=inbox.Opened;
+            if(now==opened+1 && world.OnlyTip())opened=now;
             if(now!=opened){
                 var answer=await Ask(FastAsk.NewWindow,Label(step));
                 if(answer is null && inbox.Version!=seen){await Next(inbox.Version,Gap);continue;}

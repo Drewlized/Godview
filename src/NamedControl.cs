@@ -293,7 +293,13 @@ public static partial class Desktop {
     // Receives still has to confirm that the point reaches this exact control.
     static bool OwnsPoint(IntPtr h,Item item,Point point){
         var top=TopAt(point);
-        return top==h || item.Kind=="MenuItem" && PopupOf(h,top);
+        if(top==h)return true;
+        if(item.Kind!="MenuItem"){
+            // The end of File Explorer's toolbar opens as a small window with buttons in it.
+            GetWindowThreadProcessId(h,out uint pid);
+            if(item.Kind!="Button" || ProcessName(pid)!="explorer")return false;
+        }
+        return PopupOf(h,top);
     }
 
     // Some WinForms tab strips list their tabs only when read from the end.
