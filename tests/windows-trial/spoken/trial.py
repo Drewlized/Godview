@@ -353,8 +353,8 @@ def play(case,app,b):
                     v=state();ends=[e for e in v["events"] if e[2]=="speech-end"]
                     if len(ends)>=n and not v["view"]["busy"] and v["now"]-ends[-1][1]>1600:break
                 time.sleep(.05)
-        if case["list"]=="tv" and "PLAYS:1" in SETUP:player=aloud((SOUND/f'{case["id"]}-{n}.raw').read_bytes(),False)
-        c=app.p_cpu();t0=time.time();post(f"/say?id={n}",(SOUND/f'{case["id"]}-{n}.raw').read_bytes())
+        if case["list"]=="tv" and "PLAYS:1" in SETUP or case["group"]=="talk" and n==1:player=aloud((SOUND/f'{case["id"]}-{n}.raw').read_bytes(),False)
+        c=app.p_cpu();t0=time.time();said_at=tick();post(f"/say?id={n}",(SOUND/f'{case["id"]}-{n}.raw').read_bytes())
         end=time.time()+30
         while time.time()<end:
             v=state()
@@ -395,6 +395,14 @@ def play(case,app,b):
     r["other_app"]=hook(f"/other?ms={tick()-begun_at}").get("other")
     hits={satisfied(w,got,start,True) for w in met};extra=[g for g in got if g not in hits and not related(g,want,start)];r["did"]=[g[:120] for g in got][:8]
     if len(met)==len(want) and want:r["ms"]=int(max(met.values())-ended)
+    if case["list"]=="after-request":
+        if bed:post("/bed?gain=0")
+        first=[e[3] for e in ev if e[2]=="run" and e[1]<said_at];late=[e[3] for e in ev if e[2]=="run" and e[1]>=said_at];mine=set(plain(case["say"][1]).split())
+        r.update(first=first,after=late,cancelled=any(e[2]=="cancel" and e[1]>=said_at for e in ev))
+        if not first:r.update(result="test problem",cause="the first request was not taken");return r
+        if case["group"]=="talk":good=not late and not r["cancelled"];r["cause"]="" if good else "started by the video"
+        else:good=any(len(set(plain(x.split(" ",1)[-1]).split())&mine)/len(mine)>=.6 for x in late);r["cause"]="" if good else "follow-up not taken"
+        r["result"]="pass" if good else "fail";return r
     if bed:
         post("/bed?gain=0");k=second_voice(case,texts("run"),texts("cancel"),r["answer"]);r.update(second=case["second"],bed=case["bed"],**{"n_"+x:len(y) for x,y in k.items()},taken={x:y for x,y in k.items() if y},met=len(met)==len(want),extra=[x[:100] for x in extra][:6])
         r["missed"]=not k["own"] and not k["mixed"] and not r["met"]

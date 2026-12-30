@@ -1,0 +1,15 @@
+# What is said right after a request, while a video plays on the same PC. talk: the video's own voice, nothing may start. follow: the person goes on.
+36001	talk	Play relaxing piano music on YouTube. || Good evening. Tonight the storm moves north, and most trains will stop at the border.	none
+36002	talk	Play relaxing piano music on YouTube. || Welcome back to my channel. Today we open three boxes and pick the best one.	none
+36003	talk	Play relaxing piano music on YouTube. || Next, we add the butter and turn the heat down a little bit.	none
+36004	talk	Play relaxing piano music on YouTube. || You can take the first one or the second one. What will it be, Linda?	none
+36005	talk	Play relaxing piano music on YouTube. || I told you to stop calling me. Close the door and sit down.	none
+36006	talk	Play relaxing piano music on YouTube. || Not that one, the other one. Yes, the blue shirt looks much better on you.	none
+36007	talk	Play relaxing piano music on YouTube. || If you like this song, press the button below and tell your friends.	none
+36008	talk	Play relaxing piano music on YouTube. || Go back, go back! They have to defend this now.	none
+36101	follow	Open Notepad. || The other one.	none
+36102	follow	Open Notepad. || Not that one, the one below.	none
+36103	follow	Scroll down. || A bit more.	none
+36104	follow	Open Notepad. || You opened the wrong one.	none
+36105	follow	Scroll down. || Do that again.	none
+36106	follow	New tab. || No, the second one.	none
