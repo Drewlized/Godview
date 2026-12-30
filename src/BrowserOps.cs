@@ -39,7 +39,7 @@ public static partial class Desktop{
         if(Regex.IsMatch(m.Groups[1].Value,@"(?i)^(?:google|bing|github|youtube|wikipedia)(?: for |$)"))return null;
         var term=m.Groups[1].Value;
         if(Regex.IsMatch(term,@"(?i)\binstead of\b") && !Regex.IsMatch(term,"^(?:“[^“”]+”|\"[^\"]+\")$"))return null;
-        return term;
+        return Actions.WithoutPlease(term);
     }
     internal static bool SearchFocus(string q)=>Regex.IsMatch(Words(Actions.CommandText(q)),@"^(?:go to|select|click|hit|focus|press|tap|activate)(?: on)? (?:the |this )?(?:website |page |wikipedia )?search (?:box|bar|field|input)$");
     static AutomationElement WebPage(IntPtr h){

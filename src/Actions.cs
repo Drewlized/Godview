@@ -184,6 +184,7 @@ public static class Actions
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         if (!payload.Success) return null;
         string value = payload.Groups[2].Value.Trim();
+        if (Regex.IsMatch(payload.Groups[1].Value, "(?i)^(?:search|google)")) value = WithoutPlease(value);
         if (string.IsNullOrWhiteSpace(value)) return null;
         if (value.Length > 800) return new("Please use 800 characters or fewer so you can review the full text.");
         foreach (char c in value)
@@ -286,6 +287,9 @@ public static class Actions
         IntPtr h, uint msg, nuint wp, string lp, uint flags, uint timeout, out nuint result);
 
     // Windows Core Audio: use the default playback endpoint without synthesizing media keys.
+    // "Search for cats please" searches for cats. A title such as "Please Please" is left alone.
+    internal static string WithoutPlease(string term) =>
+        Regex.Replace(term, @"(?i)(?<=\w['’”""]?)(?<! please)[, ]+(?:please|thanks|thank you)[.!]*$", m => Regex.IsMatch(term[..m.Index], "(?i)^please$") ? m.Value : "");
     internal static int? SpokenNumber(string text)=>Volume.Percent(text);
     internal static class Volume
     {
