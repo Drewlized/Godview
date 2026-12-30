@@ -1070,7 +1070,7 @@ public partial class Popup : Window
             }
             else if(direct && Desktop.TabGoal(cmd) is string tabTitle){
                 await TaskCheckpoint(token);
-                answer=await Task.Run(()=>Desktop.FocusNamedTab(tabTitle,token,cmd,RequireReadyToDispatch),token);
+                answer=await Task.Run(()=>Desktop.TabInProgram(target,tabTitle,cmd,token,RequireReadyToDispatch) ?? Desktop.FocusNamedTab(tabTitle,token,cmd,RequireReadyToDispatch),token);
             }
             else if(fullView){
                 if(brain.Online!=null && !brain.OnlineVision)throw new InvalidOperationException("Screen sharing is off for this provider.");

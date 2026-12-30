@@ -17,6 +17,29 @@ public static partial class Desktop{
     // tab stays the same. Only a complete ending counts, never words in a title.
     [GeneratedRegex(@"(?i)(?: - (?:audio playing|playing audio|audio muted|muted|inactive tab|crashed|network error|(?:camera and microphone |microphone |camera )recording|(?:tab|desktop) content shared|(?:bluetooth|usb|hid) device connected|bluetooth scan active|serial port connected|video playing in picture-in-picture mode|(?:high )?memory usage(?: - .*)?|[\d.,]+ ?[KMG]B freed up))+$")]
     private static partial Regex TabState();
+    // "Go to the audio tab" in the settings of the program in front. Many programs show these tabs as
+    // a list at the side. Null when nothing there has exactly that name, so open documents come next.
+    internal static string? TabInProgram(IntPtr h,string title,string request,CancellationToken ct,Action before){
+        if(h==0 || GetForegroundWindow()!=h || Regex.IsMatch(request,@"\b(?:browser|folder|explorer|notepad) tab\b"))return null;
+        try{
+            if(Browser(h) || ProcessName(Check(h)) is "explorer" or "notepad")return null;
+            string wanted=Words(title);
+            var root=AutomationElement.FromHandle(h);
+            foreach(var kind in new[]{ControlType.TabItem,ControlType.ListItem,ControlType.TreeItem}){
+                var hits=Controls(root,kind).Where(t=>!t.Current.IsOffscreen && t.Current.IsEnabled && Words(t.Current.Name)==wanted &&
+                    t.TryGetCurrentPattern(SelectionItemPattern.Pattern,out _)).Take(2).ToArray();
+                if(hits.Length>1)return "I see more than one “"+ShortTitle(hits[0].Current.Name)+"” here. Say “show numbers” to choose.";
+                if(hits.Length==0)continue;
+                var selection=(SelectionItemPattern)hits[0].GetCurrentPattern(SelectionItemPattern.Pattern);
+                string name=ShortTitle(hits[0].Current.Name);
+                if(selection.Current.IsSelected)return name+" is already open.";
+                ct.ThrowIfCancellationRequested();before();RequireFocus(h);
+                selection.Select();
+                return SpinWait.SpinUntil(()=>ct.IsCancellationRequested || selection.Current.IsSelected,1200) && !ct.IsCancellationRequested?"Showing "+name+".":"I couldn’t verify the tab.";
+            }
+        }catch(ElementNotAvailableException){}catch(System.ComponentModel.Win32Exception){}
+        return null;
+    }
     internal static string FocusNamedTab(string goal,CancellationToken ct,string request="",Action? before=null){
         var found=new List<(IntPtr h,AutomationElement tab,string name,int score)>();
         var idle=Measure();
