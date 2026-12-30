@@ -190,6 +190,8 @@ public static class Actions
             if (char.IsControl(c) || c is >= '\u202a' and <= '\u202e' or >= '\u2066' and <= '\u2069')
                 return new("I can only use plain, single-line text for that command.");
         string verb = payload.Groups[1].Value.ToLowerInvariant();
+        if (verb.StartsWith("copy", StringComparison.Ordinal) && CopyText.NamesContent(value))
+            return new("Select it first, then say “copy this”. To copy your own words, say “copy the following” and then the words.");
         if (verb.StartsWith("copy", StringComparison.Ordinal))
             return new($"Replace your clipboard with this text?\n\n{value}", () => System.Windows.Clipboard.SetText(value), "Copy");
         if (verb.StartsWith("search", StringComparison.Ordinal) || verb == "google")
