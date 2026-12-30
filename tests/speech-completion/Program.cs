@@ -67,6 +67,55 @@ public partial class Popup{
         Check(!pointer.Matches(pointer with{Cursor=new(-3,20)}),"seven pixel drift");
         var edge=pointer with{Cursor=new(-1,20)};
         Check(!edge.Matches(edge with{Cursor=new(0,20)}),"one pixel outside window");
+        var original=new Desktop.ControlIdentity("42.13",5,50005,"Details","link",-20,10,50,30,"/one");
+        Desktop.Reader=()=>original;
+        var guarded=new Popup();
+        using(var guardOwner=guarded.session!){
+            guarded.QueueSpeech("click that",pointer,5);
+            var bound=guarded.pendingTurns.Peek().point!;
+            Check(bound.QueuedControl!=null && await bound.QueuedControl==original,"identity bound at admission");
+            Check(await bound.VerifyQueuedControl(default),"same control at release");
+            foreach(var changed in new Desktop.ControlIdentity?[]{
+                original with{RuntimeId="42.14"},original with{Process=10},original with{Role=50000},
+                original with{Name="Delete"},original with{AutomationId="different"},
+                original with{Left=-19},original with{Width=49},original with{Destination="/two"},null}){
+                Desktop.Reader=()=>changed;
+                Check(!await bound.VerifyQueuedControl(default) && !bound.AcceptsControl(changed),
+                    "reject changed or missing control "+(changed?.Name??"missing"));
+            }
+            Desktop.Reader=()=>throw new InvalidOperationException();
+            Check(!await bound.VerifyQueuedControl(default),"provider fault blocks queued click");
+            using var stop=new CancellationTokenSource();
+            stop.Cancel();
+            try{await bound.VerifyQueuedControl(stop.Token);throw new Exception("accepted cancellation");}
+            catch(OperationCanceledException){Check(true,"cancelled verification");}
+            using var release=new ManualResetEventSlim();
+            var retired=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Desktop.Reader=()=>{release.Wait(TimeSpan.FromSeconds(3));retired.TrySetResult();return original;};
+            try{Check(!await bound.VerifyQueuedControl(default),"slow provider cannot authorize");}
+            finally{release.Set();}
+            await retired.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            Desktop.Reader=()=>original;
+            Check(await bound.VerifyQueuedControl(default),"fresh read after slow provider");
+        }
+        foreach(var state in new[]{"present","missing","stop","pause"}){
+            var p=new Popup{expected="click that",Now=100};
+            using var owner=p.session!;
+            var initial=new TaskCompletionSource<Desktop.ControlIdentity?>();
+            Desktop.Observation=pointer;
+            p.pendingTurns.Enqueue(("click that",pointer with{QueuedControl=initial.Task},100,5));
+            var completing=p.FinishWithSpeech(owner);
+            Check(!completing.IsCompleted && !owner.IsCancellationRequested,"retain pending read "+state);
+            if(state=="stop")owner.Cancel();
+            if(state=="pause")p.pausedTask=new();
+            initial.SetResult(state=="missing"?null:original);
+            if(state=="pause"){
+                Check(!completing.IsCompleted && p.dispatches==0,"pause during initial read");
+                p.pausedTask!.SetResult();
+            }
+            await completing.WaitAsync(TimeSpan.FromSeconds(2));
+            Check(p.dispatches==(state is "present" or "pause"?1:0),"initial read outcome "+state);
+        }
         foreach(string scenario in new[]{"stable","missing","lost","changed title","expired","drift","different process"}){
             var p=new Popup{expected="click that",Now=100};
             using var owner=p.session!;
@@ -169,6 +218,9 @@ public partial class Popup{
 }
 
 public static partial class Desktop{
+    internal static bool NeedsControlIdentity(string words)=>words=="click that";
+    internal static Func<ControlIdentity?> Reader=()=>null;
+    static ControlIdentity? ReadControl(Pointing point)=>Reader();
     internal static Pointing? Observation;
     internal static Pointing? PointNow()=>Observation;
     internal static bool RequiresQueuePoint(string words)=>words=="click that";

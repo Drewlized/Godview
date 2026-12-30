@@ -51,6 +51,30 @@ public static partial class Desktop {
         return false;
     }
 
+    internal static bool NeedsControlIdentity(string words)=>AtPointer(Actions.CommandText(words));
+
+    static ControlIdentity? IdentifyControl(AutomationElement element){
+        var c=element.Current;
+        if(c.IsPassword || !c.IsEnabled || c.IsOffscreen)return null;
+        var id=element.GetRuntimeId();
+        var rect=c.BoundingRectangle;
+        if(id==null || id.Length==0 || rect.IsEmpty || c.ProcessId<=0)return null;
+        var type=c.ControlType;
+        // Never read the value of an edit field.
+        string destination=type==ControlType.Hyperlink?Val(element):"";
+        return new(string.Join(".",id),c.ProcessId,type.Id,c.Name??"",c.AutomationId??"",
+            rect.Left,rect.Top,rect.Width,rect.Height,destination);
+    }
+
+    static ControlIdentity? ReadControl(Pointing point){
+        point.CheckClick(point.Window);
+        var element=ActionUnder(point.Window,point.Cursor);
+        if(element==null)return null;
+        var identity=IdentifyControl(element);
+        point.CheckClick(point.Window);
+        return identity;
+    }
+
     internal static AutomationElement? ActionUnder(IntPtr h,Point point){
         if(GetAncestor(WindowFromPoint(point),2)!=h)return null;
         var hit=AutomationElement.FromPoint(new System.Windows.Point(point.X,point.Y));

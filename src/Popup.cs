@@ -624,6 +624,18 @@ public partial class Popup : Window
             if(Desktop.AtPointer(Actions.CommandText(q)))q=Actions.CommandText(q);
             HideGuide();
             var screenLookup=conversationOnly || request==1 ? null : ScreenLookup.Parse(cmd);
+            if(point?.QueuedControl!=null){
+                bool stable=await point.VerifyQueuedControl(token);
+                token.ThrowIfCancellationRequested();
+                if(session!=current)return;
+                if(!stable){
+                    ClearQueuedSpeech();
+                    lastLive="";issuedAt=0;
+                    TraceStep("queued control changed or unavailable");
+                    Thread(q,"I couldn’t confirm the same control. Please point again.");
+                    return;
+                }
+            }
             var guideLabel=Desktop.GuideLabel(cmd);
             var learned=!check && !conversationOnly?Lessons.Mine.Teach(q):null;
             bool direct=!check && !conversationOnly && request!=1 && Navigate.IsChecked==true && !Intent.IsDiscussion(q);

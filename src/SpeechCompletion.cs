@@ -30,7 +30,17 @@ public partial class Popup{
                     deadline=Now+budget;
                     continue;
                 }
-                break;
+                // EndTurn cancels the owner of every initial UIA read. Drain the
+                // bounded observations, then recheck for speech or a new pause.
+                Task? reading=null;
+                foreach(var queued in pendingTurns){
+                    if(queued.point?.QueuedControl is {IsCompleted:false} work){
+                        reading=work;
+                        break;
+                    }
+                }
+                if(reading==null)break;
+                await reading.WaitAsync(owner.Token);
             }
         }catch(Exception ex){
             if(session!=owner)return;
@@ -96,6 +106,8 @@ public partial class Popup{
             Caption("Three tasks queued. I didn’t add that request. Please repeat it later.");
             return;
         }
+        if(point!=null && Desktop.NeedsControlIdentity(words))
+            point=point with{QueuedControl=point.ObserveControl(session!.Token)};
         pendingTurns.Enqueue((words,point,now,id));
         issuedAt=now;lastLive=words;
         Flow(id,"follow-up queued depth="+pendingTurns.Count);
@@ -104,6 +116,13 @@ public partial class Popup{
     void ContinueSpeech(){
         if(StrongHold && session==null){AbortUnresolved(possibleStop!,"task ended");return;}
         if(!Live || standby || session!=null || ExpireQueuedSpeech(Now) || !pendingTurns.TryDequeue(out var next))return;
+        if(next.point?.QueuedControl is {} control && (!control.IsCompletedSuccessfully || control.Result==null)){
+            ClearQueuedSpeech();
+            lastLive="";issuedAt=0;
+            Flow(next.id,"queued control could not be identified");
+            Caption("I couldn’t identify that control. Please point again.");
+            return;
+        }
         // Do not let Run acquire a new pointer for an old spoken reference.
         if(Desktop.RequiresQueuePoint(next.words) && next.point?.Matches(Desktop.PointNow())!=true){
             ClearQueuedSpeech();

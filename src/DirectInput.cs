@@ -34,7 +34,13 @@ public static partial class Desktop{
         if(anchor==null || h!=anchor.Window)return false;
         Check(h);anchor.CheckClick(h);
         var p=anchor.Cursor;
-        var el=ActionUnder(h,p);
+        AutomationElement? CurrentHit(){
+            var hit=ActionUnder(h,p);
+            if(anchor.QueuedControl!=null && !anchor.AcceptsControl(hit==null?null:IdentifyControl(hit)))
+                throw Error("The control changed. Please point again.");
+            return hit;
+        }
+        var el=CurrentHit();
         if(el==null || el.Current.IsPassword || !el.Current.IsEnabled || el.Current.IsOffscreen)return false;
         var rect=el.Current.BoundingRectangle;var kind=el.Current.ControlType;
         var title=el.Current.Name??"";
@@ -42,12 +48,12 @@ public static partial class Desktop{
         if(kind!=ControlType.Button && kind!=ControlType.Edit && kind!=ControlType.TabItem && kind!=ControlType.MenuItem && kind!=ControlType.Hyperlink && kind!=ControlType.TreeItem && kind!=ControlType.ListItem && kind!=ControlType.ComboBox && kind!=ControlType.Image)return false;
         if(title.Length==0 && kind!=ControlType.Edit)return false;
         ct.ThrowIfCancellationRequested();anchor.CheckClick(h);
-        var current=ActionUnder(h,p);
+        var current=CurrentHit();
         if(current==null || !Automation.Compare(el,current) || current.Current.Name!=title || current.Current.BoundingRectangle!=rect || current.Current.ControlType!=kind)return false;
         ct.ThrowIfCancellationRequested();anchor.CheckClick(h);
         AnnounceIndependent(p,ct);
         anchor.CheckClick(h);
-        var hit=ActionUnder(h,p);
+        var hit=CurrentHit();
         if(hit==null || !Automation.Compare(el,hit) || hit.Current.Name!=title || hit.Current.BoundingRectangle!=rect ||
             !hit.Current.IsEnabled || hit.Current.IsOffscreen)return false;
         ct.ThrowIfCancellationRequested();RequireFocus(h);

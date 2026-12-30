@@ -8,5 +8,6 @@
   <ItemGroup>
     <Compile Include="../../src/SpeechCompletion.cs" />
     <Compile Include="../../src/Pointing.cs" />
+    <Compile Include="../../src/QueuedControl.cs" />
   </ItemGroup>
 </Project>
