@@ -235,6 +235,12 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             observedRects[2]=new(-300,70,80,20);
             Assert(!Desktop.RankingStable([0,1],2,SameRect,default),"Selected control is checked after peers");
             Assert(VerifyMovingButtons()==(0,1,0),"WPF peer crosses target: zero stale clicks and exactly one stable click");
+            Assert(Desktop.PhysicalActionPoint(new(10,10,20,20),new(29.9,29.9))==new System.Drawing.Point(29,29)
+                && Desktop.PhysicalActionPoint(new(-50,-50,20,20),new(-30.1,-30.1))==new System.Drawing.Point(-31,-31),
+                "UIA hints cannot round across an adjacent pixel boundary on either display");
+            Assert(Desktop.PhysicalActionPoint(new(-9.5,2.2,4,4),new(-5.5,4))==new System.Drawing.Point(-8,4)
+                && Desktop.PhysicalActionPoint(new(10,10,20,20),new(double.NaN,12))==new System.Drawing.Point(20,20),
+                "Exclusive edge and malformed point hints use the interior fallback");
             var guideChoices=new[]{new Desktop.Choice(1,"Settings",new(-600,30,80,25)),new Desktop.Choice(2,"More settings",new(800,70,70,25))};
             Assert(Desktop.MatchGuide(guideChoices,"settings")?.Id==1 && Desktop.MatchGuide(guideChoices.Append(new Desktop.Choice(3,"Settings",new(90,70,60,24))).ToArray(),"settings")==null,"Arrow uses a unique control and respects negative coordinates");
             var tiedGuides=guideChoices.Append(new Desktop.Choice(3,"Settings",new(90,70,60,24))).ToArray();

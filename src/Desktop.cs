@@ -680,8 +680,21 @@ public static partial class Desktop
     internal static Point ActionPoint(AutomationElement node){
         var r=node.Current.BoundingRectangle;
         if(!node.Current.IsEnabled || node.Current.IsOffscreen || r.IsEmpty || r.Width<2 || r.Height<2)throw Error("The control is unavailable.");
-        if(node.TryGetClickablePoint(out var cp) && r.Contains(cp))return new((int)Math.Round(cp.X),(int)Math.Round(cp.Y));
-        return new((int)(r.Left+r.Width/2),(int)(r.Top+r.Height/2));
+        return PhysicalActionPoint(r,node.TryGetClickablePoint(out var cp)?cp:null);
+    }
+    internal static Point PhysicalActionPoint(System.Windows.Rect r,System.Windows.Point? hint)
+    {
+        if(r.IsEmpty || r.Width<2 || r.Height<2 || !double.IsFinite(r.Left) || !double.IsFinite(r.Top) ||
+           !double.IsFinite(r.Right) || !double.IsFinite(r.Bottom) || r.Left<int.MinValue || r.Top<int.MinValue ||
+           r.Right>int.MaxValue || r.Bottom>int.MaxValue)throw Error("Invalid control bounds. Inspect again.");
+        // WPF rectangles include their far edges. A native pixel on that
+        // edge can belong to the next control, including on a left display.
+        if(hint is {} p && p.X>=r.Left && p.X<r.Right && p.Y>=r.Top && p.Y<r.Bottom){
+            double x=Math.Clamp(Math.Round(p.X),Math.Ceiling(r.Left),Math.Ceiling(r.Right)-1);
+            double y=Math.Clamp(Math.Round(p.Y),Math.Ceiling(r.Top),Math.Ceiling(r.Bottom)-1);
+            return new((int)x,(int)y);
+        }
+        return new((int)Math.Floor(r.Left+r.Width/2),(int)Math.Floor(r.Top+r.Height/2));
     }
     internal static bool Receives(AutomationElement node,Point p){
         if(!node.Current.IsEnabled || node.Current.IsOffscreen || !node.Current.BoundingRectangle.Contains(p.X,p.Y))return false;
