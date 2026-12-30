@@ -30,20 +30,22 @@ static class TakeoverTarget
             var sample=new Last{Size=(uint)Marshal.SizeOf<Last>()};
             return GetLastInputInfo(ref sample)?sample.Time:0;
         }
-        using var form=new Forms.Form{Text="Takeover check",ClientSize=new(760,360),
+        using var form=new Forms.Form{Text="Takeover check - GODVIEW test",ClientSize=new(760,440),
             StartPosition=Forms.FormStartPosition.CenterScreen,MaximizeBox=false,MinimizeBox=false,
             FormBorderStyle=Forms.FormBorderStyle.FixedDialog,BackColor=Draw.Color.White};
-        var label=new Forms.Label{Bounds=new(24,20,712,150),Font=new("Segoe UI",22),TextAlign=Draw.ContentAlignment.MiddleCenter,
-            Text="Press Start, then follow the words here.\nIt takes about three minutes."};
-        var typed=new Forms.TextBox{Bounds=new(24,190,712,40),Font=new("Segoe UI",14),AccessibleName="Practice typing",Visible=false};
-        var start=new Forms.Button{Text="Start",Bounds=new(300,180,160,60),Font=new("Segoe UI",16)};
-        var stop=new Forms.Button{Text="Stop the check",Bounds=new(24,280,180,50)};
-        var goal=new Forms.Button{Text="Settings",Bounds=new(556,280,180,50),TabStop=false};
-        form.Controls.AddRange([label,typed,start,stop,goal]);
+        var label=new Forms.Label{Bounds=new(24,96,712,150),Font=new("Segoe UI",22),TextAlign=Draw.ContentAlignment.MiddleCenter,
+            Text="Press Start, then do what the big words say.\nIt takes about three minutes."};
+        var purpose=new Forms.Label{Bounds=new(24,14,712,78),Font=new("Segoe UI",12),TextAlign=Draw.ContentAlignment.MiddleCenter,ForeColor=Draw.Color.DimGray,
+            Text="This is a GODVIEW test. A test copy of GODVIEW tries to press the Settings button below.\nWhen you move the mouse or type, it should stop at once and leave you in control.\nIt only touches this window. Your typing is not saved."};
+        var typed=new Forms.TextBox{Bounds=new(24,266,712,40),Font=new("Segoe UI",14),AccessibleName="Practice typing",Visible=false};
+        var start=new Forms.Button{Text="Start",Bounds=new(300,260,160,60),Font=new("Segoe UI",16)};
+        var stop=new Forms.Button{Text="Stop the check",Bounds=new(24,360,180,50)};
+        var goal=new Forms.Button{Text="Settings",Bounds=new(556,360,180,50),TabStop=false};
+        form.Controls.AddRange([purpose,label,typed,start,stop,goal]);
         start.Click+=(_,_)=>{form.TopMost=true;start.Visible=false;typed.Visible=true;typed.Focus();Out("start");};
-        stop.Click+=(_,_)=>Out("stop");
+        stop.Click+=(_,_)=>Out("stop button");
         goal.Click+=(_,_)=>Out("click");
-        form.FormClosed+=(_,_)=>Out("stop");
+        form.FormClosed+=(_,_)=>Out("stop closed");
         form.Shown+=(_,_)=>Out("window "+form.Handle);
         void Show(string text){label.Text=text;typed.Clear();if(typed.Visible)typed.Focus();form.Refresh();}
         new Thread(()=>{
@@ -85,13 +87,13 @@ public partial class Popup
     async Task RunTakeoverTrial(bool rehearse){
         void Log(string text)=>File.AppendAllText("verification.txt",text+Environment.NewLine);
         var lines=new ConcurrentQueue<string>();
-        int clicks=0;bool stopped=false,started=false,frozen=false,thawed=false;nint window=0;string sample="";
+        int clicks=0;bool stopped=false,started=false,frozen=false,thawed=false;nint window=0;string sample="";string? reason=null;
         using var target=Process.Start(new ProcessStartInfo(Environment.ProcessPath!,"--takeover-target"+(rehearse?" --rehearse":"")){
             UseShellExecute=false,RedirectStandardInput=true,RedirectStandardOutput=true})!;
         var reading=Task.Run(()=>{
             while(target.StandardOutput.ReadLine() is {} line){
                 if(line=="click")Interlocked.Increment(ref clicks);
-                else if(line=="stop")Volatile.Write(ref stopped,true);
+                else if(line.StartsWith("stop ")){reason??=line[5..];Volatile.Write(ref stopped,true);}
                 else if(line=="start")Volatile.Write(ref started,true);
                 else if(line=="frozen")Volatile.Write(ref frozen,true);
                 else if(line=="thawed")Volatile.Write(ref thawed,true);
@@ -123,11 +125,14 @@ public partial class Popup
             var plan=new List<string>();
             foreach(var (kind,times) in rehearse?new[]{("rest",2),("move",2),("type",2),("busy",2)}:new[]{("rest",4),("move",8),("type",8),("busy",4)})
                 plan.AddRange(Enumerable.Repeat(kind,times));
+            // Begin with movement and spread the untouched trials through the run.
+            plan=plan.Select((kind,i)=>(kind,at:plan.Take(i).Count(x=>x==kind)*1.0/plan.Count(x=>x==kind)+(kind=="move"?0:kind=="type"?.01:kind=="busy"?.12:.2)))
+                .OrderBy(x=>x.at).Select(x=>x.kind).ToList();
             for(int i=0,attempts=0;i<plan.Count && !stopped;){
                 string kind=plan[i];
                 if(++attempts>5){Log("INCOMPLETE "+kind);failed++;break;}
                 bool busy=kind=="busy";
-                Send("text|"+$"{i+1} of {plan.Count}\n"+(busy?"Move the mouse in circles and keep going":"Hands still"));
+                Send("text|"+$"{i+1} of {plan.Count}\n"+(busy?"Move the mouse in circles and keep going":kind=="rest"?"Hands off for a moment":"Get ready, hands still"));
                 if(GetForegroundWindow()!=window){
                     Send("text|Click inside this white window to continue");
                     if(!await Until(()=>GetForegroundWindow()==window,120000))break;
@@ -147,8 +152,8 @@ public partial class Popup
                 Send("reset");
                 Interlocked.Exchange(ref clicks,0);frozen=thawed=false;
                 if(!busy){
-                    string ask=kind=="rest"?"Hands still":kind=="move"?"MOVE THE MOUSE NOW":"TYPE LETTERS NOW";
-                    Send("freeze|"+(kind=="rest" || i%2==0?1100:2000)+"|"+ask);
+                    string ask=kind=="rest"?"Hands off for a moment":kind=="move"?"MOVE THE MOUSE NOW":"TYPE LETTERS NOW";
+                    Send("freeze|"+(kind=="rest" || plan.Take(i).Count(x=>x==kind)%2==0?1100:2000)+"|"+ask);
                     if(!await Until(()=>Volatile.Read(ref frozen),4000))continue;
                 }
                 int begun=++number,queued=++number;
@@ -187,7 +192,7 @@ public partial class Popup
                 if(verdict=="PASS")passed++;else failed++;
             }
             bool all=!stopped && failed==0 && passed==plan.Count;
-            Log((all?"PASS takeover":"END takeover")+$" passed={passed} failed={failed} retried={retried} planned={plan.Count} stopped={stopped}");
+            Log((all?"PASS takeover":"END takeover")+$" passed={passed} failed={failed} retried={retried} planned={plan.Count} stopped={(stopped?reason??"exited":"no")}");
             Send("text|Finished. Thank you. This window closes itself.");
             if(!rehearse && !stopped)await Task.Delay(3000);
         }catch(Exception e){Log("FAIL "+e);}
