@@ -14,7 +14,7 @@ Check this page before work. Update the evidence record after verification and r
 - [ ] **P0-06 · Screen freshness and coverage** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md)
 - [ ] **P0-07 · Accurate targeting** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md)
 - [ ] **P0-08 · Video and content cards** — In progress · [Evidence](../docs/verification/card-retry.md)
-- [ ] **P0-09 · Browser scope** — Open
+- [ ] **P0-09 · Browser scope** — In progress · [Evidence](../docs/verification/display-search-routing.md)
 - [ ] **P0-10 · Browser history and tabs** — Open
 - [ ] **P0-11 · Smooth scrolling** — In progress · [Evidence](../docs/verification/scroll-settlement.md)
 - [ ] **P0-12 · Launching and window placement** — Open
