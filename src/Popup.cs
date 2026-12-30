@@ -741,7 +741,11 @@ public partial class Popup : Window
             }
             else if(!check && !conversationOnly && request==0 && await WindowsTurn(q,target,windowsAsked,token) is string windowsAnswer){
                 answer=windowsAnswer;TraceStep("windows request");
+            }
+            else if(!check && !conversationOnly && request==0 && await ScreenAnswer(q,target,point,speechTurn,token,traceId) is string seen){
+                answer=seen;read=true;TraceStep("screen answer");
             }else{
+            screenTopic=null;
             var explicitControl=Regex.Match(q,@"^(?:orbit[ ,]+)?(?:control (?:the )?(?:desktop|computer)|desktop control)[, :]+(.+)",RegexOptions.IgnoreCase);
             if(explicitControl.Success){request=2;q=explicitControl.Groups[1].Value;}
             if(Desktop.AtPointer(Actions.CommandText(q)))q=Actions.CommandText(q);
