@@ -209,6 +209,17 @@
         "result": "Six guide decisions passed. Four additional inspection binding cases passed. Windows passed 167 offline checks including five new control cases.",
         "limitations": "Windows used the production label scorer with fixture controls. No physical targeting checks.",
         "evidence": "docs/verification/inspection-and-toggle.md"
+      },
+      {
+        "revision": "86a3610abc84092242aa49b49718fa1a13eba100",
+        "scope": "Hosted Windows Chrome and synthetic OCR",
+        "evidence": "docs/verification/card-drift-and-ocr.md",
+        "checks": [
+          "https://github.com/Drewlized/Godview/actions/runs/52745325374",
+          "https://github.com/Drewlized/Godview/actions/runs/52745325394"
+        ],
+        "result": "One verified destination, five abstentions and zero wrong or unverified actions, including a stationary target with moving competitor. 225 offline checks passed.",
+        "limitations": "Single hosted display, synthetic page and text. Physical mixed DPI, changing workloads and live speech latency pending."
       }
     ]
   },
@@ -216,7 +227,20 @@
     "status": "in-progress",
     "revision": "711bafbf35d58fc83bec6c78f970562df920cbf0",
     "scope": "fixture",
-    "evidence": "docs/verification/visual-context-and-timing.md"
+    "evidence": "docs/verification/visual-context-and-timing.md",
+    "additionalEvidence": [
+      {
+        "revision": "86a3610abc84092242aa49b49718fa1a13eba100",
+        "scope": "Hosted Windows Chrome and synthetic OCR",
+        "evidence": "docs/verification/card-drift-and-ocr.md",
+        "checks": [
+          "https://github.com/Drewlized/Godview/actions/runs/52745325374",
+          "https://github.com/Drewlized/Godview/actions/runs/52745325394"
+        ],
+        "result": "Two-card OCR and selection 60/60 exact. Cleared median 202.903 ms, p95 218.469 ms. Repeated median 13.238 ms, p95 44.580 ms.",
+        "limitations": "Single hosted display, synthetic page and text. Physical mixed DPI, changing workloads and live speech latency pending."
+      }
+    ]
   },
   "P0-20": {
     "status": "in-progress",
