@@ -63,6 +63,9 @@ internal static class UndoLog
             if(jobs.Count>Capacity)jobs.RemoveAt(0);
         }
     }
+    /// <summary>The job of the request that runs now, and back to it when its question is answered. "Undo that" then takes back all of it.</summary>
+    internal static UndoJob? Current=>ReferenceEquals(current.Value,ignored)?null:current.Value;
+    internal static void Resume(UndoJob? job){if(job==null)return;current.Value=job;lock(gate)latest=job;}
     /// <summary>Changes made while putting a job back are not a new job.</summary>
     internal static void Undoing(UndoJob job){current.Value=ignored;lock(gate)latest=job;}
     internal static string? Stamp(string path)=>UndoFiles.Stamp(path);

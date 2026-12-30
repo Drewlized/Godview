@@ -190,6 +190,26 @@ internal sealed class WordApp:IWord
     }
     // 1 is the behavior with borders, and 0 keeps the columns at a fixed width.
     public void Table(WordView view,int at,int rows,int cols)=>Com.Do(()=>{dynamic/*Document*/ doc=Doc(view);doc.Tables.Add(doc.Range(at,at),rows,cols,1,0);});
+    public void Fill(WordView view,int at,string[][] cells,bool titled)
+    {
+        // Writing the same words again is no harm, so each row may be tried again.
+        for(int r=0;r<cells.Length;r++){
+            int row=r+1;string[] line=cells[r];
+            Com.Do(()=>{dynamic/*Table*/ table=Doc(view).Range(at,at).Tables[1];for(int c=0;c<line.Length;c++)if(line[c]!="")table.Cell(row,c+1).Range.Text=line[c];});
+        }
+        if(titled)Com.Do(()=>{dynamic/*Table*/ table=Doc(view).Range(at,at).Tables[1];table.Rows[1].Range.Font.Bold=1;});
+    }
+    public void Picture(WordView view,int at,string path,string alt)
+    {
+        object made=Com.Do(()=>{dynamic/*Document*/ doc=Doc(view);return (object)doc.InlineShapes.AddPicture(path,false,true,doc.Range(at,at));});
+        Com.Then("The picture is in the document, but it may be too wide.",()=>{
+            dynamic/*InlineShape*/ shape=(dynamic/*InlineShape*/)made;dynamic/*PageSetup*/ page=shape.Range.PageSetup;
+            float room=(float)page.PageWidth-(float)page.LeftMargin-(float)page.RightMargin,wide=(float)shape.Width,high=(float)shape.Height;
+            if(room>0 && wide>room){shape.Width=room;shape.Height=high*room/wide;}
+            shape.AlternativeText=alt;
+            return 0;
+        });
+    }
     // 7 is a page break.
     public void Break(WordView view,int at)=>Com.Do(()=>{Doc(view).Range(at,at).InsertBreak(7);});
     public void Remove(WordView view,int start,int end)
