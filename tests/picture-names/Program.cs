@@ -62,5 +62,16 @@ Check(!PictureProof.HiddenBox("Edit",false,300,30,false,true,false),"an ordinary
 Check(!PictureProof.HiddenBox("Edit",true,1,1,true,true,false) && !PictureProof.HiddenBox("Edit",true,1,1,false,false,false) && !PictureProof.HiddenBox("Edit",true,1,1,false,true,true),"passwords, turned off and read-only boxes stay out");
 foreach(string kind in new[]{"Window","Pane","Button"})Check(!PictureProof.HiddenBox(kind,true,0,0,false,true,false),kind+" never takes text");
 Check(!PictureProof.HiddenBox("Document",true,0,0,false,true,null),"a page that doesn't say it can be edited stays out");
+(string,RectangleF)[] shown=[("LIBRARY",new(100,20,80,16)),("Play",new(100,200,40,16)),("Show",new(300,20,40,16)),("more",new(346,20,40,16)),("Play",new(500,300,40,16)),("now",new(546,300,30,16)),
+    ("Settings",new(700,20,70,16)),("Settings",new(700,400,70,16)),("Install",new(900,20,60,16)),("Our",new(100,500,30,16)),("store",new(136,500,40,16))];
+bool Plain(string label,string request,float x,float y)=>PictureSpot.Plain(label,request,shown,new(x,y));
+Check(Plain("LIBRARY","library",130,28) && Plain("Show more","show more",340,28),"clear and harmless names need no question");
+Check(Plain("Play","play",110,208),"\"Play now\" is another button than \"Play\"");
+Check(!Plain("Settings","settings",730,28),"a name that stands there twice is asked");
+Check(!Plain("Play","library",110,208) && !Plain("LIBRARY","",130,28),"a name nobody asked for is asked");
+Check(!Plain("Store","store",150,508),"a word inside a longer text is asked");
+Check(!Plain("Library","library",110,208) && !Plain("Library","library",600,600),"two readings that differ are asked");
+foreach(string risky in new[]{"Install","Buy","Send","Delete","Remove","Sign out","Log in","Subscribe","Update","Download","Submit","Post","Accept","OK","Yes","Continue","Close","Add to cart","Play for $5","Start","Join","Call","Uninstall","Reset","Save","","1ibrary"})
+    Check(!PictureSpot.Plain(risky,risky,[(risky,new(10,10,60,16))],new(30,18)),"“"+risky+"” is asked");
 Console.WriteLine(failed==0?$"PASS {count} picture name checks":failed+" failed");
 return failed;
