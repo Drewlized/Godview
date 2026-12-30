@@ -18,7 +18,7 @@ public partial class Popup
 
     // One open question at a time. Run takes it at the start of every turn, whatever
     // that turn says, so a later "yes" to something else can never approve it.
-    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null,FileList? Files=null,EverydayAsk? Each=null);
+    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null,FileList? Files=null,EverydayAsk? Each=null,bool CloseWhat=false);
     static readonly WindowsOpen nothingOpen=new(null,0,null,false);
     WindowsOpen windowsOpen=nothingOpen;
     long windowsAskedAt,windowsOpenUntil,windowsFixUntil;
@@ -65,6 +65,7 @@ public partial class Popup
             if(WindowsControl.Unclear(cmd)){Ask(open,45);return each.Question;}
             if(WindowsControl.YesNo(cmd) is bool agreed)return agreed?await each.Run(token):"Okay. I left it alone.";
         }
+        if(open.CloseWhat && await CloseReply(q,cmd,target,token) is string closing)return closing;
         if(open.Files is {} list && await FileReply(q,cmd,list,token) is string reply)return reply;
         if(await EverydayTurn(q,target,token) is string everyday)return everyday;
         if(FileRequest.Read(q,Desktop.Browser(target),DateTime.Now) is {} wanted)return await FilesTurn(q,wanted,token);
