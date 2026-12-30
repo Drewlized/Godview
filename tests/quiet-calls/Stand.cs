@@ -12,8 +12,8 @@ namespace DrewOrbit{
     static class ListeningCue{internal static int Played;internal static Task Play(Voice v,CancellationToken t){Played++;return Task.CompletedTask;}}
     class SpokenReply{}
     class Voice{
-        internal int Started,Finished;
-        internal async Task SpeakAsync(string text,Action<float> level,CancellationToken token,ChannelReader<string>? more,SpokenReply? told=null){Started++;await Task.Delay(4000,token);Finished++;}
+        internal int Started,Finished;internal bool Broken;
+        internal async Task SpeakAsync(string text,Action<float> level,CancellationToken token,ChannelReader<string>? more,SpokenReply? told=null){Started++;if(Broken)throw new IOException("no sound");await Task.Delay(4000,token);Finished++;}
     }
     class Switch{public bool? IsChecked=true;public event Action<object,EventArgs>? Click;}
     class Tray{internal int Shown;internal void ShowBalloonTip(int ms,string title,string text,System.Windows.Forms.ToolTipIcon icon)=>Shown++;}
@@ -28,6 +28,9 @@ namespace DrewOrbit{
         internal readonly Voice voice=new();
         internal readonly Switch QuietCalls=new(),Speak=new();
         internal readonly Tray tray=new();readonly Loop Dispatcher=new();
+        internal readonly PartHealth voicePart=new(TimeProvider.System,3,1,60);
+        internal int Restarts;
+        void VoiceFailed(){if(voicePart.Failed())Restarts++;}
         internal event Action<object?,EventArgs>? Closed;
         internal void Close()=>Closed?.Invoke(null,EventArgs.Empty);
         internal readonly List<string> Screen=[];
