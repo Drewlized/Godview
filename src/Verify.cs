@@ -694,9 +694,13 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                     focus=11;
                     heldFrame=new(TaskCreationOptions.RunContinuationsAsynchronously);
                     var pendingFrame=RefreshFrame(_=>focus,Block,TimeSpan.FromSeconds(3));
+                    predictions.Forecast("open the browser",focus,"",viewTest.Token,
+                        _=>Task.FromResult(new Intent("app","Chrome")),true);
                     focus=22;await RefreshFrame(_=>focus,Block,TimeSpan.Zero);
                     focus=11;await RefreshFrame(_=>focus,Block,TimeSpan.Zero);
                     heldFrame.SetResult(Frame(11,"obsolete"));await pendingFrame;
+                    Assert(await predictions.Take("open the browser",11,"",default)==null,
+                        "Focus away and back revokes the pending prediction even for the original HWND");
                     Assert(moments.Near(11,Now,Now)==null && moments.Near(22,Now,Now)==null,"Focus away and back invalidates an in-flight image");
                     heldFrame=new(TaskCreationOptions.RunContinuationsAsynchronously);
                     pendingFrame=RefreshFrame(_=>focus,Block,TimeSpan.FromSeconds(3));
