@@ -62,6 +62,9 @@ public static partial class Desktop
     }
     internal sealed record CardView(nint Window,string Tab,string Url,int[] Document,Snapshot Frame,
         string[] Keys,string[] Titles,System.Windows.Rect[] Boxes,Activity Idle,int Length,int[] Labels);
+    static System.Windows.Rect[] CardBoxes(WebLink[] cards,IEnumerable<WebLink> links) =>
+        cards.Select(c=>links.Where(l=>SameVideo(c.Url,l.Url) && l.Thumbnail)
+            .OrderByDescending(l=>l.Box.Width*l.Box.Height).FirstOrDefault()?.Box??c.Box).ToArray();
     internal static CardView ObserveCards(nint h,CancellationToken ct,int length=-1){
         BrowserFocus(h,ct);
         var idle=Measure();
@@ -74,8 +77,7 @@ public static partial class Desktop
         if(cards.Length==0 || cards.Length>(length>0?12:36))throw Error("I need a clearer view of the video links. Try scrolling to the row you mean.");
         int[] labels=length>0?CardLabels(cards,pageLinks,ct):[];
         var frame=CaptureMoment(h,length>0);
-        var boxes=cards.Select(c=>links.Where(l=>SameVideo(c.Url,l.Url) && l.Thumbnail)
-            .OrderByDescending(l=>l.Box.Width*l.Box.Height).FirstOrDefault()?.Box??c.Box).ToArray();
+        var boxes=CardBoxes(cards,links);
         idle.RequireUnchanged();ct.ThrowIfCancellationRequested();
         if(!Current(frame) || CurrentTabKey(h,page)!=tab || Val(page)!=url)throw Error("The page changed while I was looking.");
         return new(h,tab,url,page.GetRuntimeId(),frame,ChoiceKeys(cards),cards.Select(c=>Words(c.Title)).ToArray(),boxes,idle,length,labels);
@@ -184,9 +186,12 @@ public static partial class Desktop
             Check();
             var doc=WebPage(h);
             var links=PageCandidates(doc,ct);
-            var ordered=OrderedLinks(links.Where(l=>l.Video));
+            var videos=links.Where(l=>l.Video).ToArray();
+            var ordered=OrderedLinks(videos);
             if(Val(doc)!=original.Url || !doc.GetRuntimeId().SequenceEqual(original.Document) || CurrentTabKey(h,doc)!=original.Tab ||
                !ChoiceKeys(ordered).SequenceEqual(original.Keys) ||
+               !ordered.Select(c=>Words(c.Title)).SequenceEqual(original.Titles) ||
+               !CardBoxes(ordered,videos).SequenceEqual(original.Boxes) ||
                original.Length>0 && !CardLabels(ordered,links,ct).SequenceEqual(original.Labels))
                 throw Error("The selected video changed.");
             Check();
