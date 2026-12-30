@@ -47,6 +47,12 @@ jobs:
           $log = Get-Content "$root/artifacts/check-*/run-*/verification.txt"
           if (@($log -match 'CARD cached=.*exact=30 ').Count -ne 2) { throw 'Missing OCR measurements' }
   chrome:
+    strategy:
+      fail-fast: false
+      matrix:
+        display: [standard, scaled]
+    env:
+      CARD_DISPLAY_GROUP: ${{ matrix.display }}
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
