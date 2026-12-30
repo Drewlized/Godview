@@ -17,6 +17,12 @@ internal static partial class Spot{
         if(where is "right of" or "left of")where="to the "+where;
         return new(m.Groups[1].Value,where,m.Groups[3].Value.Trim());
     }
+    // "The one next to Report" after "there is more than one star icon here".
+    static (string What,nint Window,long At) several;
+    internal static void Remember(string what,nint window,long now)=>several=(what,window,now);
+    internal static Place? Meant(Place place,nint window,long now)=>
+        !Regex.IsMatch(place.What,@"(?i)^(?:other |right )?(?:one|icon|button|it|that)$")?place:
+        several.What!=null && several.Window==window && now-several.At<120_000?place with {What=several.What}:null;
     static string Plain(string s)=>new(s.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
     // Every place in the window with these words, one after another on a line.
     internal static List<RectangleF> Anchors(IReadOnlyList<(string Text,RectangleF Box)> words,string phrase){

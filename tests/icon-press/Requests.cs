@@ -48,6 +48,7 @@ public partial class Popup{
             one=await Request("click the star icon",yes:false);Is(one.Pressed=="" && one.Asked!="","Two stars: without a yes nothing is pressed",one);
             Is(one.Asked.Contains("more than one"),"The question says that there are several",one);
             if(!Wide){
+                one=await Request("click the one next to Letter");Is(one.Pressed=="star" && one.Asked=="" && IconPress.Where.Y==460,"“The one next to Letter” after the question about stars",one);
                 foreach(string row in new[]{"Report","Letter","Invoice"}){
                     one=await Request("click the star icon next to "+row);Is(one.Pressed=="star" && one.Asked=="" && IconPress.Where.Y==(row=="Report"?420:row=="Letter"?460:500),$"“The star next to {row}”: that one, without a question",one);}
                 one=await Request("click the star icon to the left of Letter");Is(one.Pressed=="" && one.Asked=="","On that side there is none: nothing pressed",one);

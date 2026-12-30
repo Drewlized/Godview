@@ -204,6 +204,12 @@ foreach(var said in new[]{"click the star","click the star next to Report and th
     Is(Spot.Nearest(row,[new(700,300,16,16),new(590,300,16,16)]) is {Clear:true,Box:{X:590}},"the nearest one");
     Is(Spot.Nearest(row,[new(476,300,16,16),new(570,300,16,16)]) is {Clear:false},"one on each side isn't clear");
 }
+{
+    var one=new Spot.Place("one","next to","Report");
+    Is(Spot.Meant(one,7,1000)==null && Spot.Meant(one with {What="star"},7,1000)?.What=="star","“the one” alone says nothing");
+    Spot.Remember("star icon",7,1000);
+    Is(Spot.Meant(one,7,60_000)?.What=="star icon" && Spot.Meant(one,8,60_000)==null && Spot.Meant(one,7,200_000)==null,"right after the question it is the star, in that window only");
+}
 Is(Spot.Question("star icon",false,true)=="There is more than one star icon here. Do you mean the one with the ring?","the question when several fit");
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed==0?0:1;

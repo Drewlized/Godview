@@ -26,7 +26,8 @@ internal static partial class Spot{
         if(named=="" || brain.Online!=null)return null;
         try{
             using var limit=CancellationTokenSource.CreateLinkedTokenSource(token);limit.CancelAfter(TimeSpan.FromSeconds(45));
-            if(Placed(goal) is {} place)return await Beside(brain,h,place,limit.Token);
+            if(Placed(goal) is {} said)return Meant(said,h,Environment.TickCount64) is {} place?await Beside(brain,h,place,limit.Token):
+                new("stop",$"Which icon do you mean {said.Where} {said.Words}? Say what it shows, such as “the star {said.Where} {said.Words}”.",0,0);
             // Icons need a picture. Everything with a name is settled without one, in a fraction of the time.
             var list=seen.Items.Where(c=>c.Kind!="Text" && c.Name.Trim().Length>0).ToArray();
             string names=string.Join("\n",list.Select((c,i)=>$"{i+1} {c.Kind} {c.Name.ReplaceLineEndings(" ")}"));
@@ -65,6 +66,7 @@ internal static partial class Spot{
                 }
             }
             // The picture that was judged goes along, so that the click can tell when the spot has changed since.
+            if(several)Remember(named,h,Environment.TickCount64);
             if(found is {} spot)return new Proposal("click","",spot.X,spot.Y){Image=full,Seen=named,Sure=sure,Several=several};
             return new("stop",unsure!=""?unsure:$"I can’t see the {named} {(seenAny?"clearly ":"")}in this window.",0,0);
         }catch(Exception)when(!token.IsCancellationRequested){return null;}
