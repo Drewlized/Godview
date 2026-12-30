@@ -376,7 +376,7 @@ public partial class Popup : Window
         var ending=session;
         session=null;
         ending?.Cancel();
-        checkingBlank=null;pausedTask?.TrySetCanceled();pausedTask=null;consent=null;reviewCode=0;CodeHint.Text="";
+        checkingEndpoint=null;pausedTask?.TrySetCanceled();pausedTask=null;consent=null;reviewCode=0;CodeHint.Text="";
         if(cancelKey && !Live){UnregisterHotKey(handle,2);cancelKey=false;}
         ConfirmRow.Visibility=Visibility.Collapsed;
         ClearTarget();
