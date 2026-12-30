@@ -65,6 +65,12 @@ foreach (var (q, draft) in new[] {
     ("search my notes and fill in the form", true), ("look up the address, then fill it in", true), ("google the address, fill in the form", true) })
     Check(Equals(Call("DraftEvidence", "IsDraft", q), draft), $"“{q}” is {(draft ? "" : "not ")}form filling");
 
+string TabTitle(string s) => (string)Call("Desktop", "TabName", s)!;
+foreach (var ending in new[] { "Audio playing", "Audio muted", "Inactive tab", "Camera and microphone recording", "Tab content shared", "Inactive tab - 120 MB freed up", "Audio playing - Memory usage - 312 MB", "High memory usage - 1.2 GB" })
+    Check(TabTitle("Radio - " + ending) == "Radio", $"“{ending}” is not part of a tab's name");
+foreach (var title in new[] { "Muted colors for walls", "Why is my audio playing twice", "Fix - audio playing too quietly", "Memory usage explained" })
+    Check(TabTitle(title) == title, $"The page title “{title}” is kept");
+
 var folder = Directory.CreateTempSubdirectory("godview-rename-").FullName;
 try
 {
