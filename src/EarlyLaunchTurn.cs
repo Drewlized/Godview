@@ -29,6 +29,7 @@ public partial class Popup
     {
         if(token.IsCancellationRequested || !Apps.CatalogReady || EarlyLaunch.App(words,settled,Apps.EarlyName,Apps.LongerName) is not {} found)return false;
         string app=found.App;
+        NoteOpening("open "+app);
         early=(app,found.Said,Desktop.Target(previous),Now);
         Flow(phrase,"app opened early");
         Caption("Opening "+app);
@@ -44,6 +45,7 @@ public partial class Popup
         Apps.ForgetEarly();
         // Give the earlier window back, so the new request acts where the person was working.
         if(started.Before!=IntPtr.Zero && Desktop.ReturnTo(started.Before))previous=started.Before;
+        if(takingBack==started.App){takingBack="";Caption("I had already opened "+started.App+". I’m closing it if it wasn’t open before.");return;}
         Flow(phrase,"early app left open");
         Caption("I had already opened "+started.App+". I left it open.");
     }

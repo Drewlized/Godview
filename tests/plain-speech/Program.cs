@@ -55,5 +55,11 @@ foreach(var s in new[]{"hey Sam, come look at this","turn off the oven, please",
 foreach(var s in new[]{"open Chrome","close the window","turn off the light","it's too loud","I can't hear anything","the mouse is so slow","the text is so small","yes","okay","go back","go to the last page","search for door handles","I need somewhere to jot this down",
     "open the door game","I want to watch something","hey Godview, open Chrome","can you hear me","look at this","give me the weather"})Check(!PlainSpeech.Remark(s),"not a remark: "+s);
 
+HashSet<nint> before=[1,2,3];
+Check(JustOpened.Added(before,[4],true)==4,"the one new window");
+Check(JustOpened.Added(before,[2,4],false)==4,"a second Notepad window");
+Check(JustOpened.Added(before,[2,4],true)==null,"an app that was open before stays open");
+Check(JustOpened.Added(before,[4,5],true)==null,"two new windows: the person may have opened one");
+Check(JustOpened.Added(before,[2],false)==null && JustOpened.Added(before,[],true)==null,"nothing new");
 Console.WriteLine($"{count-failed} of {count} passed");
 return failed==0?0:1;
