@@ -37,3 +37,12 @@ foreach(string mode in new[]{"reset","timeout","cancel","fault"}){
     }
     Check(SpinWait.SpinUntil(()=>!capture.Busy,limit) && await capture.Read(()=>"fresh",limit,default)=="fresh",mode+" recovery");
 }
+
+var cadence=new PanelCadence();
+for(int t=0;t<=5000;t+=200)cadence.Record(t);
+Check(cadence.Rate(5000)==5,"five-second half-open window");
+Check(cadence.Rate(7000)==3,"rate decays during a stall");
+Check(cadence.Rate(10000)==0,"stall clears all deliveries");
+cadence.Reset();
+cadence.Record(11000);
+Check(cadence.Rate(15999)==null,"new session needs a full window");

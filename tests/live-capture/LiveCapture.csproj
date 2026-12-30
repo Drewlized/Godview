@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/LiveCapture.cs" />
+    <Compile Include="../../src/PanelCadence.cs" />
   </ItemGroup>
 </Project>

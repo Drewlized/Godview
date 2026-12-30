@@ -13,10 +13,18 @@ public static partial class Desktop{
     static long sampled;
     static int sampling,epoch,skipped,frames;
     internal static int FrameRate=6;
-    internal static string FrameStatus=>$"{FrameRate} Hz target · {frames} sets · {skipped} skipped · age {(sampled==0?-1:Environment.TickCount64-sampled)} ms";
+    static readonly PanelCadence cadence=new();
+    internal static string FrameStatus{
+        get{
+            long last=Volatile.Read(ref sampled),now=Environment.TickCount64;
+            string rate=cadence.Rate(now) is double hz?$"{hz:F1} Hz over 5 s":"measuring";
+            string age=last==0?"no frame":$"age {now-last} ms";
+            return $"Displays · {FrameRate} Hz target · {rate} · {frames} sets · {skipped} skipped · {age}";
+        }
+    }
     internal static void DropPanels(){
         PanelReader.Clear();
-        lock(frameGate){epoch++;foreach(var b in panels.Values)b.Dispose();panels.Clear();foreach(var b in spare.Values)b.Dispose();spare.Clear();sampled=0;}
+        lock(frameGate){epoch++;foreach(var b in panels.Values)b.Dispose();panels.Clear();foreach(var b in spare.Values)b.Dispose();spare.Clear();sampled=0;cadence.Reset();}
     }
     internal static void SamplePanels(CancellationToken ct){
         if(Interlocked.Exchange(ref sampling,1)!=0){Interlocked.Increment(ref skipped);return;}
@@ -37,8 +45,9 @@ public static partial class Desktop{
                 }
                 lock(frameGate){
                     if(ct.IsCancellationRequested || version!=epoch)return;
-                    if(Environment.TickCount64-started>450 || started<=sampled){skipped++;return;}
+                    if(fresh.Count==0 || Environment.TickCount64-started>450 || started<=sampled){Interlocked.Increment(ref skipped);return;}
                     (spare,panels,fresh)=(panels,fresh,spare);sampled=started;frames++;
+                    cadence.Record(Environment.TickCount64);
                 }
             }catch(Exception){DropPanels();}
             finally{foreach(var b in fresh.Values)b.Dispose();Volatile.Write(ref sampling,0);}
