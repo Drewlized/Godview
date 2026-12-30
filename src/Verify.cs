@@ -502,6 +502,24 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             Assert(Desktop.SearchFocus("click on the search bar") && Desktop.PageQuery("search for rainy days")=="rainy days","In-page field recognition");
             Assert(Desktop.RemoveDisplay("show numbers on my main screen")=="show numbers" && Desktop.RemoveDisplay("open paint on the laptop")=="open paint","Separate display and action");
             Assert(GestureFilter.Direction(new(.18,.42),true,true).X>.81 && GestureFilter.Direction(new(.18,.42),true,true).Y>.57 && GestureFilter.Direction(new(.18,.42),false,false)==new Point(.18,.42),"Both camera direction corrections and unmodified mapping");
+            {
+                int Starts(int fps){
+                    int count=0;
+                    for(int t=0;t<5000;t+=12+LiveCapture.DelayMs(fps,12))count++;
+                    return count;
+                }
+                Assert(Starts(5)==25 && Starts(10)==50 && Starts(1)==25 && Starts(20)==50,
+                    "Window schedule follows 5 and 10 fps settings with 12 ms setup");
+                Assert(LiveCapture.DelayMs(10,130)==100 && LiveCapture.DelayMs(5,200)==200,
+                    "Overruns do not enqueue catch-up window captures");
+                var stats=new LiveCapture.WindowStats();
+                stats.Tick(100,false);stats.Published(42);
+                stats.Tick(300,true);stats.Tick(500,false);stats.Published(31);
+                Assert(stats.Tick(5100,false)=="window sample_ms=5000 attempts=3 busy=1 frames=2 max_age_ms=42",
+                    "Window telemetry separates delivered frames from busy skips");
+                stats.Reset();
+                Assert(stats.Tick(15100,false)==null,"A new capture session cannot inherit stale telemetry");
+            }
             var memory=new VisualMemory();
             var bounds=new System.Drawing.Rectangle(-1920,12,1480,800);
             var pin=new Desktop.Pointing(1,new(-1000,500),bounds,1080,5,"Window");
@@ -526,6 +544,21 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             memory.Push(new(1,5,"Window",bounds,9900,"new"));
             memory.Clear();
             Assert(memory.Near(1,9900,9990)==null,"Stopping clears visual history");
+            foreach(int hz in new[]{5,6,7,8,9,10}){
+                var history=new VisualMemory();
+                int missing=0;
+                for(int at=1000;at<=16000;at+=1000/hz){
+                    history.Push(new(1,5,"Window",bounds,at,"frame"));
+                    if(history.Count>12 || history.Near(1,at,at)?.At!=at)missing++;
+                    if(at<6000)continue;
+                    for(int age=0;age<=5000;age+=50)
+                        if(history.PointFrame(pin with{At=at-age},at,false,false)==null)missing++;
+                }
+                Assert(missing==0,"Twelve frames retain five-second pointer coverage at "+hz+" fps");
+                history.Push(new(1,5,"Changed",bounds,16100,"changed"));
+                Assert(history.Count==1 && history.PointFrame(pin with{At=16000},16100,false,false)==null,
+                    "Dense history cannot survive a title change at "+hz+" fps");
+            }
             var activity=new Desktop.Activity(300,new(21,42),7);
             Assert(activity.Same(activity with{Cursor=new(23,41)}) && !activity.Same(activity with{At=303,Cursor=new(23,41)}) && !activity.Same(activity with{At=304,Cursor=new(25,41)}),"Small pointer jitter tolerated without accepting continued drift");
             Assert(activity.Same(activity) && !activity.Same(activity with{At=301}) && !activity.Same(activity with{Window=9}) && !activity.Same(activity with{Cursor=new(120,45)}),"Typing, focus and pointer takeover invalidate pending actions");

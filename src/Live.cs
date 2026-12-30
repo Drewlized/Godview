@@ -38,9 +38,10 @@ public partial class Popup
     CancellationTokenSource? live;
     bool Live=>live!=null;
     string recent="",heard="",echo="",earlyDone="",lastLive="";
-    long echoEnd,quietUntil,seenAt,issuedAt,frameAt;
+    long echoEnd,quietUntil,seenAt,issuedAt;
     int phrase;
     readonly LiveCapture liveCapture=new();
+    readonly LiveCapture.WindowStats windowStats=new();
     IntPtr frameTarget;
     readonly VisualMemory moments=new();
     Desktop.Pointing? spokenPoint;
@@ -293,7 +294,7 @@ public partial class Popup
         var prior=live;live=null;prior?.Cancel();ClearVideo();liveControls=null;standby=false;ClearNumbers();
         CaptureLabel.Text="";See.ToolTip="Read the active window on your next question";
         heard=earlyDone=lastLive="";phrase++;
-        liveCapture.Invalidate();moments.Clear();spokenPoint=null;frameTarget=0;echo="";echoEnd=0;quietUntil=0;
+        liveCapture.Invalidate();windowStats.Reset();moments.Clear();spokenPoint=null;frameTarget=0;echo="";echoEnd=0;quietUntil=0;
     }
     async void BeginLive()
     {
@@ -311,9 +312,12 @@ public partial class Popup
         Caption("Live mic and all displays  ·  Esc stops");
         try
         {
-            var engine=await StartRecognizer().WaitAsync(token);
-            CaptureLive();
+            var engineLoad=StartRecognizer();
             if(!check)_=ObservePanels(token);
+            var engine=await engineLoad.WaitAsync(token);
+            token.ThrowIfCancellationRequested();
+            RefreshPill();CheckNumbers();
+            if(check)CaptureLive();
             await streamLock.WaitAsync(token);
             try
             {
@@ -358,16 +362,24 @@ public partial class Popup
         finally{if(live==mic)StopSession();}
     }
     async Task ObservePanels(CancellationToken token){
-        try{while(!token.IsCancellationRequested){
-            if(!standby && live?.Token==token)Desktop.SamplePanels(token);
-            await Task.Delay(1000/Math.Clamp(Desktop.FrameRate,5,10),token);
-        }}catch(OperationCanceledException){}
+        try{while(!token.IsCancellationRequested && live?.Token==token){
+            long start=Now;
+            if(!standby){
+                CaptureLive();
+                try{Desktop.SamplePanels(token);}
+                catch(Exception ex)when(!token.IsCancellationRequested){
+                    Flow(phrase,"panel sample failed "+ex.GetType().Name);
+                }
+            }else windowStats.Reset();
+            await Task.Delay(LiveCapture.DelayMs(Desktop.FrameRate,Now-start),token);
+        }}catch(OperationCanceledException)when(token.IsCancellationRequested){}
     }
     async void CaptureLive()
     {
-        RefreshPill();
-        CheckNumbers();
-        if(liveCapture.Busy || live==null || mode==4 || standby || numberBoard!=null)return;
+        if(live==null || mode==4 || standby || numberBoard!=null){windowStats.Reset();return;}
+        bool occupied=liveCapture.Busy;
+        if(windowStats.Tick(Now,occupied) is {} report)Flow(phrase,report);
+        if(occupied)return;
         var source=live;
 
         moments.Prune(Now);
@@ -376,7 +388,6 @@ public partial class Popup
         if(h!=frameTarget)moments.Clear();
         if(h==0){frameTarget=0;CaptureLabel.Text="No window";return;}
         previous=h;
-        if(frameTarget==h && Now-frameAt<170)return;
         long generation=liveCapture.Generation;
         bool CurrentCapture()=>live==source && generation==liveCapture.Generation && !standby &&
             mode!=4 && numberBoard==null && Desktop.Target(previous)==h;
@@ -388,12 +399,12 @@ public partial class Popup
                     moments.Clear();frameTarget=0;CaptureLabel.Text="Refreshing view";
                     return;
                 }
-                moments.Push(frame);frameTarget=h;frameAt=frame.At;CaptureLabel.Text="All · "+Desktop.DisplayLabel(h);See.ToolTip="Read the next window without acting · "+CaptureLabel.Text;
+                moments.Push(frame);frameTarget=h;windowStats.Published(Now-frame.At);CaptureLabel.Text="All · "+Desktop.DisplayLabel(h);See.ToolTip="Read the next window without acting · "+CaptureLabel.Text;
             }
         }catch(OperationCanceledException)when(source.IsCancellationRequested){}
         catch{
             if(CurrentCapture()){
-                moments.Clear();frameTarget=h;frameAt=Now;CaptureLabel.Text="No image";
+                moments.Clear();frameTarget=h;CaptureLabel.Text="No image";
             }
         }
     }

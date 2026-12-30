@@ -147,7 +147,7 @@ public partial class Popup : Window
             if(mode==0 && !Live && (Status.Text!="Mic off" || CaptionPill.IsVisible || PillTitle.Text!="Godview"))UpdateIdle();
             if(ModelsPane.IsVisible)UpdateModelStatus();
             SyncEdges();
-            if(Live && !check) CaptureLive();
+            if(Live && !check){RefreshPill();CheckNumbers();}
         };
     }
     bool trayStartup;

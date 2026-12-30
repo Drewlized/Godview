@@ -4,6 +4,7 @@ using System.Drawing;
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using Forms = System.Windows.Forms;
 using Controls = System.Windows.Controls;
 using Wpf = System.Windows;
@@ -35,6 +36,11 @@ internal static class VirtualPointerTest
         var pump=new System.Windows.Threading.DispatcherTimer { Interval=TimeSpan.FromMilliseconds(15) };
         pump.Tick+=(_,_)=>{
             if(!File.Exists($"pointer-request-{step}"))return;
+            if(step==4){
+                window.Left+=24;
+                window.UpdateLayout();
+                File.WriteAllText("pointer-ready-4","moved");pump.Stop();return;
+            }
             Controls.Canvas.SetLeft(button,step==0?66:30);
             decoy.Visibility=step==2?Wpf.Visibility.Visible:Wpf.Visibility.Hidden;
             panel.UpdateLayout();
@@ -43,7 +49,7 @@ internal static class VirtualPointerTest
                (hit!=expected && !expected.IsAncestorOf(hit)))return;
             if(button.TranslatePoint(new Wpf.Point(),panel).X!=(step==0?66:30))return;
             File.WriteAllText($"pointer-ready-{step}","ready");
-            if(++step==4)pump.Stop();
+            step++;
         };
         pump.Start();
         new Wpf.Application().Run(window);
@@ -68,7 +74,12 @@ internal static class VirtualPointerTest
         using var pump=new Forms.Timer { Interval=15 };
         int step=0;
         pump.Tick+=(_,_)=>{
-            if(step>=4 || !File.Exists($"pointer-request-{step}"))return;
+            if(!File.Exists($"pointer-request-{step}"))return;
+            if(step==4){
+                form.Left+=24;
+                form.Update();
+                File.WriteAllText("pointer-ready-4","moved");pump.Stop();return;
+            }
             button.Left=step==0?original.Left+36:original.Left;
             decoy.Visible=step==2;
             if(step==2)decoy.BringToFront();
@@ -81,6 +92,43 @@ internal static class VirtualPointerTest
         };
         pump.Start();
         Forms.Application.Run(form);
+    }
+
+    // Hosted fixture only. Use the actual foreground capture and handoff checks.
+    // No screenshots leave memory. This serial sample excludes the microphone and other displays.
+    static async Task MeasureWindow(IntPtr handle,Action move,string log)
+    {
+        var reader=new LiveCapture();
+        async Task<Desktop.Snapshot> Read(){
+            var frame=await reader.Read(()=>Desktop.CaptureMoment(handle),TimeSpan.FromSeconds(3),default);
+            if(frame==null || frame.Image.Length==0 || !Desktop.CurrentLiveFrame(frame,handle))
+                throw new Exception("Missing or stale fixture frame");
+            return frame;
+        }
+        var before=await Read();
+        move();
+        if(Desktop.CurrentLiveFrame(before,handle) || Environment.TickCount64-before.At>=2000)
+            throw new Exception("Old frame accepted or move was too slow to isolate geometry");
+        var after=await Read();
+        if(after.Area==before.Area)throw new Exception("Window never moved");
+        File.AppendAllText(log,"\nCAPTURE moved=1 stale-refused=1 recovered=1");
+        foreach(int fps in new[]{5,10}){
+            var ages=new System.Collections.Generic.List<long>();
+            using var process=Process.GetCurrentProcess();
+            var cpu=process.TotalProcessorTime;
+            var timer=Stopwatch.StartNew();
+            while(timer.ElapsedMilliseconds<3000){
+                long started=timer.ElapsedMilliseconds;
+                var frame=await Read();
+                ages.Add(Environment.TickCount64-frame.At);
+                await Task.Delay(LiveCapture.DelayMs(fps,timer.ElapsedMilliseconds-started));
+            }
+            timer.Stop();
+            process.Refresh();
+            ages.Sort();
+            long p95=ages[(int)Math.Ceiling(ages.Count*.95)-1];
+            File.AppendAllText(log,$"\nCAPTURE target={fps} frames={ages.Count} elapsed_ms={timer.ElapsedMilliseconds} fps={ages.Count/timer.Elapsed.TotalSeconds:F2} age_p95_ms={p95} cpu_ms={(process.TotalProcessorTime-cpu).TotalMilliseconds:F0}");
+        }
     }
 
     internal static void Run()
@@ -157,6 +205,8 @@ internal static class VirtualPointerTest
             if(File.ReadAllText(marker)!="clicked")throw new Exception("Duplicate button activation");
             if(File.Exists(decoy))throw new Exception("A late action hit the decoy");
             File.WriteAllText(log, "PASS canceled=1 moved=1 covered=1 decoy=0 stable-button=1 stable-toggle=1 OS cursor unchanged");
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"--measure-window-capture")>=0)
+                Task.Run(()=>MeasureWindow(handle,()=>Change(4),log)).GetAwaiter().GetResult();
         }
         catch (Exception ex)
         {
