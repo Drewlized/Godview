@@ -1007,10 +1007,12 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             Assert(Desktop.Explain(Desktop.Refusal.Uninspected).Contains("won’t let me check") && !Desktop.Explain(Desktop.Refusal.Uninspected).Contains("administrator"),"An app Windows hides is not called an administrator app");
             // The person asked for these Hugging Face accounts to be avoided after a malware report.
             string[] avoided=["Mir2k","timdedid"];
-            var sources=typeof(Actions).Assembly.GetManifestResourceNames()
+            var addresses=typeof(Actions).Assembly.GetManifestResourceNames()
                 .Select(n=>{ using var r=new StreamReader(typeof(Actions).Assembly.GetManifestResourceStream(n)!); return r.ReadToEnd(); })
-                .SelectMany(t=>System.Text.RegularExpressions.Regex.Matches(t,@"https://huggingface\.co/([\w.-]+)/[\w.-]+/resolve/").Select(m=>m.Groups[1].Value)).ToArray();
+                .SelectMany(t=>System.Text.RegularExpressions.Regex.Matches(t,@"https://huggingface\.co/([\w.-]+)/[^\s""]+")).ToArray();
+            var sources=addresses.Select(m=>m.Groups[1].Value).ToArray();
             Assert(sources.Length>=10,"The model lists were read");
+            Assert(addresses.All(m=>System.Text.RegularExpressions.Regex.IsMatch(m.Value,@"^https://huggingface\.co/[\w.-]+/[\w.-]+/resolve/[0-9a-f]{40}/")),"Every Hugging Face address names one exact revision");
             Assert(!sources.Any(p=>avoided.Contains(p,StringComparer.OrdinalIgnoreCase)),"No model comes from an avoided publisher");
             var free=new Remote(Remote.Router,Remote.Auto,true,false,"placeholder");
             Assert(free.Valid && !new Remote(Remote.Router,"paid",true,false,"placeholder").Valid && Remote.Bundled().All(x=>new Remote(Remote.Router,x.Id,x.Vision,false,"x").Valid),"Only free OpenRouter routes");
