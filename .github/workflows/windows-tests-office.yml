@@ -1,0 +1,50 @@
+name: Word, PowerPoint, LibreOffice and undo
+on:
+  push:
+    branches: [windows-tests/office-libre]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-office-libre
+  cancel-in-progress: true
+jobs:
+  explorer:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          foreach ($t in 'undo-job', 'direct-apps', 'voice-trust', 'two-things', 'office-word', 'office-slides') {
+            dotnet run -c Release --project "tests/$t" 2>&1 | Select-Object -Last 8
+            "== $t exit $LASTEXITCODE"; if ($LASTEXITCODE) { $bad = 1 }
+          }
+          # Every window here is an administrator window, so that one check is off for the trial.
+          foreach ($c in @(@('Desktop.cs','out int elevated,4,out _) && elevated==0','out int elevated,4,out _) && elevated>=0'),@('WindowReason.cs','elevated!=0?Refusal.Administrator','elevated<0?Refusal.Administrator'))) {
+            $p = "src/$($c[0])"; $s = [IO.File]::ReadAllText("$PWD/$p"); if (!$s.Contains($c[1])) { throw "Update: $($c[0])" }; [IO.File]::WriteAllText("$PWD/$p", $s.Replace($c[1], $c[2]))
+          }
+          pwsh -NoProfile -File tests/ExplorerTrial.ps1 -OnThisScreen 2>&1
+          "== ExplorerTrial exit $LASTEXITCODE"; if ($LASTEXITCODE -or $bad) { exit 1 }
+  libre:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: LibreOffice
+        shell: pwsh
+        run: |
+          choco install libreoffice-still -y --no-progress | Select-Object -Last 6
+          Get-Item 'C:\Program Files\LibreOffice\program\soffice.exe' | ForEach-Object { $_.VersionInfo.ProductVersion }
+      - shell: pwsh
+        run: |
+          dotnet run -c Release --project tests/office-libre 2>&1; exit $LASTEXITCODE
