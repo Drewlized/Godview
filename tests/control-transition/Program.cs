@@ -36,4 +36,26 @@ Trial("cancel",0,typeof(OperationCanceledException));
 Trial("late cancel",1,typeof(OperationCanceledException));
 Trial("gone",1,typeof(IOException));
 Trial("stuck",1,typeof(InvalidOperationException));
+void Selection(string mode,int expectedSends,int expectedReads,Type? failure=null){
+    using var stop=new CancellationTokenSource();
+    int sends=0,reads=0,after=0;
+    bool Selected(){
+        reads++;
+        if(mode=="cancel read")stop.Cancel();
+        return mode!="ignored" && (mode!="delayed" || reads>=3);
+    }
+    Exception? error=null;
+    try{
+        ControlTransition.Select(Selected,()=>{if(mode=="cancel")stop.Cancel();},
+            ()=>sends++,()=>after++,stop.Token);
+    }catch(Exception ex){error=ex;}
+    if(error?.GetType()!=failure || sends!=expectedSends || reads!=expectedReads || after!=sends)
+        throw new Exception(mode,error);
+    Console.WriteLine("PASS selection "+mode);
+}
+Selection("immediate",1,1);
+Selection("delayed",1,3);
+Selection("cancel",0,0,typeof(OperationCanceledException));
+Selection("cancel read",1,1,typeof(OperationCanceledException));
+Selection("ignored",1,26,typeof(InvalidOperationException));
 enum State { Off, On, Mixed }

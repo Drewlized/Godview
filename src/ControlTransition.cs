@@ -13,15 +13,26 @@ internal static class ControlTransition{
         if(!original.Equals(read()))
             throw new InvalidOperationException("The switch changed before I could toggle it. I stopped.");
         token.ThrowIfCancellationRequested();
+        DispatchAndVerify(dispatch,after,()=>!original.Equals(read()),token,
+            "I sent one toggle but couldn’t verify a change. Check the control before retrying.");
+    }
+    internal static void Select(Func<bool> selected,Action before,Action dispatch,Action after,CancellationToken token){
+        token.ThrowIfCancellationRequested();
+        before();
+        DispatchAndVerify(dispatch,after,selected,token,
+            "I couldn’t confirm the selection. Check the control before retrying.");
+    }
+    static void DispatchAndVerify(Action dispatch,Action after,Func<bool> confirmed,CancellationToken token,string failure){
+        token.ThrowIfCancellationRequested();
         dispatch();
         after();
         for(int i=0;i<=25;i++){
             token.ThrowIfCancellationRequested();
-            var observed=read();
+            bool observed=confirmed();
             token.ThrowIfCancellationRequested();
-            if(!original.Equals(observed))return;
+            if(observed)return;
             if(i<25)token.WaitHandle.WaitOne(40);
         }
-        throw new InvalidOperationException("I sent one toggle but couldn’t verify a change. Check the control before retrying.");
+        throw new InvalidOperationException(failure);
     }
 }

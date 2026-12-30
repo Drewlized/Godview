@@ -964,6 +964,10 @@ public static partial class Desktop
             CheckLink(); checkInput?.Invoke(false);
             token.ThrowIfCancellationRequested();
         }
+        void SelectOnce(SelectionItemPattern pattern,Action validate){
+            ControlTransition.Select(()=>pattern.Current.IsSelected,validate,pattern.Select,
+                ()=>checkInput?.Invoke(true),token);
+        }
         void ToggleOnce(TogglePattern pattern,Action validate){
             ControlTransition.Toggle(()=>pattern.Current.ToggleState,validate,pattern.Toggle,
                 ()=>checkInput?.Invoke(true),token);
@@ -1031,17 +1035,9 @@ public static partial class Desktop
                     return;
                 }
                 if(independent && item.Kind is ("RadioButton" or "TabItem") && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var selectTarget)){
-                    CheckIndependentTarget();
-                    var selection=(SelectionItemPattern)selectTarget;
-                    selection.Select();
-                    checkInput?.Invoke(true);
-                    token.ThrowIfCancellationRequested();
-                    for(int wait=0;wait<25;wait++){
-                        token.ThrowIfCancellationRequested();
-                        if(selection.Current.IsSelected)return;
-                        token.WaitHandle.WaitOne(40);
-                    }
-                    throw Error("The selection did not change. I stopped before continuing."); }
+                    SelectOnce((SelectionItemPattern)selectTarget,()=>CheckIndependentTarget());
+                    return;
+                }
                 if(showPointer)
                 {
                     if(view.PointedAt is Point old && (!GetCursorPos(out var now) || Math.Abs(now.X-old.X)>5 || Math.Abs(now.Y-old.Y)>5))
@@ -1076,15 +1072,15 @@ public static partial class Desktop
                 {
                     if(!a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object tab)) throw Error("This tab cannot be selected.");
                     token.ThrowIfCancellationRequested();
-                    BeforeInput();((SelectionItemPattern)tab).Select();checkInput?.Invoke(true);
+                    SelectOnce((SelectionItemPattern)tab,BeforeInput);
                     return;
                 }
                 if(item.Kind is "Edit" or "Document") { Focus(hwnd); BeforeInput(); a.SetFocus(); checkInput?.Invoke(true); return; }
                 if(a.TryGetCurrentPattern(TogglePattern.Pattern,out object toggle)) { ToggleOnce((TogglePattern)toggle,BeforeInput); return; }
                 if(item.Kind is "ListItem" or "TreeItem" && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object selectItem))
-                { BeforeInput(); ((SelectionItemPattern)selectItem).Select(); checkInput?.Invoke(true); return; }
+                { SelectOnce((SelectionItemPattern)selectItem,BeforeInput); return; }
                 if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) { BeforeInput(); ((InvokePattern)invoke).Invoke(); checkInput?.Invoke(true); return; }
-                if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object select)) { BeforeInput(); ((SelectionItemPattern)select).Select(); checkInput?.Invoke(true); return; }
+                if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object select)) { SelectOnce((SelectionItemPattern)select,BeforeInput); return; }
                 if(showPointer)throw Error("This control has no independent action.");
                 var b=Bounds(hwnd);
                 (x,y)=Normalize(b,new Point((int)(item.Rect.Left+item.Rect.Width/2),(int)(item.Rect.Top+item.Rect.Height/2)));
