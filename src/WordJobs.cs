@@ -52,6 +52,16 @@ internal interface IWord
     void Table(WordView view,int at,int rows,int cols);
     void Break(WordView view,int at);
     void Remove(WordView view,int start,int end);
+    /// <summary>The first paragraph with Word's Title style.</summary>
+    (int Start,int End)? Title(WordView view);
+    TextLook Letters(WordView view,int start,int end);
+    /// <summary>Sets only what the look names.</summary>
+    void Dress(WordView view,int start,int end,TextLook look);
+    /// <summary>A header or footer already has a page number.</summary>
+    bool Numbered(WordView view);
+    void Number(WordView view,bool top,int align);
+    /// <summary>Takes away the page numbers of a document that had none before.</summary>
+    void Unnumber(WordView view);
     void Go(WordView view,int start,int end);
     void GoPage(WordView view,int page);
     int Page(WordView view);
@@ -117,7 +127,7 @@ internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
             WordVerb.Paragraph or WordVerb.Heading or WordVerb.Bullets or WordVerb.Numbers or WordVerb.Table or WordVerb.Break=>Insert(job,view),
             WordVerb.Size=>Size(view),WordVerb.Headings=>Headings(view),WordVerb.Notes=>Notes(view),WordVerb.AddNote=>AddNote(job,view),WordVerb.DropNotes=>DropNotes(job,view),WordVerb.Resolve=>Resolve(job,view),
             WordVerb.Track=>Track(job,view),WordVerb.Changes=>Changes(view),WordVerb.Accept or WordVerb.Reject=>Settle(job,view),
-            WordVerb.Save=>Save(view),WordVerb.Pdf=>Pdf(view),WordVerb.DropSection or WordVerb.DropParagraph=>Drop(job,view),_=>DirectStep.Other};
+            WordVerb.Save=>Save(view),WordVerb.Pdf=>Pdf(view),WordVerb.DropSection or WordVerb.DropParagraph=>Drop(job,view),WordVerb.Look=>Look(job,view),WordVerb.PageNumbers=>PageNumbers(job,view),_=>DirectStep.Other};
     }
     static string? Locked(WordView view)=>view.Limited?$"{Quote(view.Name)} is protected with editing restrictions, so I left it alone.":view.Final?$"{Quote(view.Name)} is marked as final. Choose Edit Anyway in Word first.":
         view.ReadOnly?$"{Quote(view.Name)} is open as read-only, so I left it alone. Save a copy first, then ask again.":null;
@@ -308,6 +318,85 @@ internal sealed class WordJobs(IWord app,nint front):IOfficeJobs
         try{for(int i=ranges.Length-1;i>=0;i--){app.Put(view,ranges[i].Start,ranges[i].End,now[ranges[i].Start..ranges[i].End],old[i]);left--;}}
         catch(InvalidOperationException e){return left==ranges.Length?e.Message.TrimEnd('.'):$"I put back {ranges.Length-left:N0} of {ranges.Length:N0}, and then Word stopped me. {e.Message.TrimEnd('.')}";}
         return app.Look(view).Text==want.ToString()?null:"I put the old text back, but the document isn’t quite as it was. Please check it";
+    }
+
+    // ---- Looks
+    DirectStep Look(WordJob job,WordView view)
+    {
+        var seen=app.Look(view);var ask=job.Look!;
+        DirectStep At((int Start,int End)[] ranges,string name,string now)
+        {
+            ranges=ranges.Where(r=>r.End>r.Start).ToArray();
+            if(ranges.Length==0)return DirectStep.Say("There is no text there yet.");
+            if(ranges.Length>Most)return DirectStep.Say($"That is in {ranges.Length:N0} places. I change up to {Most:N0} at a time.");
+            var change=Looks.Change(ask);
+            int calls=0;var before=Looks.Parts(seen.Text,ranges,change,(from,to)=>app.Letters(view,from,to),ref calls);
+            if(before==null && ask.Grow!=0)return DirectStep.Say($"{name} has too many different sizes for me to change them one by one. Say one size, such as “size 14”.");
+            var work=(before??ranges.Select(r=>(r.Start,r.End,Look:new TextLook())).ToArray()).Select(r=>(r.Start,r.End,r.Look,New:Looks.New(ask,r.Look))).ToArray();
+            if(before!=null && work.All(w=>w.Look.Same(w.New)))return DirectStep.Answer($"{name} {now.Replace("now","already")} {ask.Said}.");
+            string told=Looks.Told(ask,work.Select(w=>w.New));
+            return new(){Summary=$"Make {Lower(name)} {ask.Said}?",Button="Change",Run=gate=>Office.Simple($"make {Lower(name)} {ask.Said}",gate,Lower(name),()=>{
+                var live=Again(view,seen);int done=0;
+                Together(live,ask.Said,()=>{
+                    foreach(var w in work){
+                        if(done>0)After("Part of it changed.",()=>app.Dress(live,w.Start,w.End,w.New));else app.Dress(live,w.Start,w.End,w.New);
+                        done++;
+                    }
+                    return 0;
+                });
+                string did=$"made {Lower(name)} {ask.Said}";
+                bool right=After("It changed, but I couldn’t check it.",()=>work.Take(40).All(w=>app.Letters(live,w.Start,w.End).Of(w.New).Same(w.New)));
+                var undo=live.Tracking?new(did,Why:"reject the tracked change, or "+CtrlZ):before==null || !right?new(did,Why:CtrlZ):new OfficeUndo(did,Back(live.Key,seen.Text,work.Select(w=>(w.Start,w.End)).ToArray(),"the look",(v,r,_)=>{
+                    for(int i=0;i<r.Length;i++)if(!app.Letters(v,r[i].Start,r[i].End).Of(work[i].New).Same(work[i].New))return "its look was changed since";
+                    for(int i=r.Length-1;i>=0;i--)app.Dress(v,r[i].Start,r[i].End,work[i].Look);
+                    for(int i=0;i<Math.Min(40,r.Length);i++)if(!app.Letters(v,r[i].Start,r[i].End).Of(work[i].New).Same(work[i].Look))return "I put the old look back, but it isn’t quite as it was. Please check it";
+                    return null;
+                }));
+                var made=Office.Change(live.Key,Lower(name),undo);
+                return ($"{name} {now} {told}.{(right?"":" It doesn’t look quite as you said, so please check it.")}{(live.Tracking?Tracked:"")}",made);
+            })};
+        }
+        static string Lower(string s)=>s[0]=='T' || s[0]=='A'?char.ToLowerInvariant(s[0])+s[1..]:s;
+        switch(job.At!.Kind){
+            case "title":{
+                if(app.Title(view) is {} title)return At([title],$"The title {Quote(Words(seen.Text,title))}","is now");
+                var first=Paragraphs(seen.Text).Take(30).FirstOrDefault(p=>Words(seen.Text,p)!="");
+                string line=first.End==0?"":Words(seen.Text,first);
+                // Without a Title style, a short first line is what a person calls the title.
+                return line=="" || line.Length>120 || line[^1] is '.' or ',' or ':' && line.Contains(' ') || Inside(seen,first.Start)?DirectStep.Say("I can’t tell which line is the title. Say its words, for example: make the heading Budget bold."):At([first],$"The first line {Quote(line)}","is now");
+            }
+            case "headings":{
+                var heads=seen.Heads.Where(h=>(job.At.Number==0 || h.Level==job.At.Number) && Words(seen.Text,(h.Start,h.End))!="").ToArray();
+                return heads.Length==0?DirectStep.Say(job.At.Number==0?"This document has no headings. I look for paragraphs with a Heading style.":$"This document has no headings of level {job.At.Number}."):
+                    At(heads.Select(h=>(h.Start,h.End)).ToArray(),heads.Length==1?"The only heading":$"All {heads.Length} headings",heads.Length==1?"is now":"are now");
+            }
+            case "all":return At([(0,seen.Text.Length)],"The whole text","is now");
+            case "heading":return Heading(job.At.Text,seen,h=>At([(h.Start,h.End)],$"The heading {Quote(Words(seen.Text,(h.Start,h.End)))}","is now"));
+            case "starts":return Paragraph(job.At,seen,p=>At([p],$"The paragraph {Quote(Words(seen.Text,p))}","is now"));
+            default:{
+                var hits=Hits(seen.Text,job.At.Text,false);
+                return hits.Length==0?NotFound(job.At.Text):At(hits,Quote(job.At.Text),hits.Length==1?"is now":$"in {hits.Length:N0} places is now");
+            }
+        }
+    }
+    DirectStep PageNumbers(WordJob job,WordView view)
+    {
+        if(app.Numbered(view))return DirectStep.Answer($"{Quote(view.Name)} already has page numbers.");
+        string where=(job.On?"at the top":"at the bottom")+job.Level switch{0=>", on the left",2=>", on the right",_=>", in the middle"};
+        return new(){Summary=$"Add page numbers {where}?",Button="Add",Run=gate=>Office.Simple("add page numbers",gate,"page numbers",()=>{
+            var now=Again(view);
+            if(app.Numbered(now))throw new InvalidOperationException("The document has page numbers now, so I changed nothing.");
+            Together(now,"page numbers",()=>{app.Number(now,job.On,job.Level);return 0;});
+            const string did="added page numbers";
+            if(!After("Page numbers were added, but I couldn’t check them.",()=>app.Numbered(now)))throw new InvalidOperationException("Word didn’t add the page numbers.");
+            return ($"{Quote(now.Name)} has page numbers {where}.",Office.Change(now.Key,"page numbers",new(did,()=>{
+                if(Known(now.Key) is not {} open)return Gone;
+                if(Locked(open)!=null)return "the document can’t be changed now";
+                if(!app.Numbered(open))return "they are gone already";
+                Together(open,"undo page numbers",()=>{app.Unnumber(open);return 0;});
+                return app.Numbered(open)?"Word didn’t take them all away":null;
+            })));
+        })};
     }
 
     DirectStep Style(WordJob job,WordView view)
