@@ -13,9 +13,10 @@ public static partial class Desktop{
 
     internal static Monitor[] SearchLayout(Monitor[] layout,string? scope){
         if(scope==null)return layout;
-        var selected=SelectMonitor(scope,layout,null);
-        if(selected==null)throw Error("Which display should I search?");
-        return [selected];
+        var targets=ScreenLookup.Targets(scope);
+        if(targets.Length==0)throw Error("Which display should I search?");
+        return targets.Select(name=>SelectMonitor(name,layout,null) ??
+            throw Error("Which display should I search?")).Distinct().ToArray();
     }
 
     internal static async Task<(Rectangle area,string text)> LocateScreen(string label,CancellationToken ct,Monitor[]? fixture=null,Action<Graphics,Rectangle>? draw=null,string? scope=null,Action<SearchSnapshot>? onMatch=null){
@@ -32,8 +33,11 @@ public static partial class Desktop{
         ct.ThrowIfCancellationRequested();
         if(fixture==null && !layout.SequenceEqual(Monitors()))throw Error("Display layout changed. Ask again.");
         var matches=results.Where(s=>s.x!=-1).ToArray();
-        if(matches.Length==0)return (Rectangle.Empty,scope==null?"I couldn’t read that label on any display.":
-            $"I couldn’t read that label on display {selected[0].Number}.");
+        if(matches.Length==0){
+            string where=scope==null?"any display":selected.Length==1?$"display {selected[0].Number}":
+                "displays "+string.Join(", ",selected.Select(m=>m.Number));
+            return (Rectangle.Empty,$"I couldn’t read that label on {where}.");
+        }
         if(matches.Length>1 || matches[0].x==-2)return (Rectangle.Empty,"More than one match on display "+string.Join(", ",matches.Select(s=>s.m.Number))+".");
         var hit=matches[0];var bounds=hit.m.Bounds;
         // Another monitor may finish much later. Recheck the actual phrase,
