@@ -45,7 +45,7 @@ public partial class Popup
         if(check || fieldMode)return null;
         if(Abilities.Closest(q,PlaceOf(target),Navigate.IsChecked==true,problem!=null) is not {} near)return null;
         string answer=problem==null?Abilities.NotSure(near):Abilities.Instead(problem,near);
-        Ask(new(null,0,null,false,Each:new(answer,_=>Task.FromResult(Abilities.SayIt(near)))),45);
+        Ask(new(null,0,null,false,Each:new(answer,_=>Task.FromResult(Abilities.SayIt(near)),OnlyWords:true)),45);
         // The model reads the last exchange. A suggestion there could turn the next words into that action.
         onlySuggested=true;
         return answer;
