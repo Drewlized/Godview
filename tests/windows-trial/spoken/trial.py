@@ -168,7 +168,7 @@ def like(a,b):return len(a&b)/max(1,len(a|b)) if a and b else 0
 class App:
     def __init__(s):s.p=None;s.start()
     def start(s):
-        kill("dreworbit.exe","llama-server.exe");env=dict(os.environ,GODVIEW_TRIAL_PORT=str(HOOK));t=time.time()
+        kill("dreworbit.exe","llama-server.exe");env=dict(os.environ,GODVIEW_TRIAL_PORT=str(HOOK));env.update(x.split(":") for x in os.environ.get("VERSION","").split("=")[2:]);t=time.time()
         s.p=subprocess.Popen([str(APP/"DrewOrbit.exe")],env=env,cwd=str(APP))
         while True:
             try:
@@ -353,6 +353,8 @@ def play(case,app,b):
             if now-max(idle or [0])>2200 and not waiting:break
         if now>hard:break
         time.sleep(.06)
+    begun=next((e[1] for e in v["events"] if e[2]=="speech-start"),None);shown=[e[1] for e in v["events"] if e[2]=="caption" and e[3].strip() and begun is not None and e[1]>begun]
+    if shown:r["first_words_ms"]=shown[0]-begun
     ev=v["events"];texts=lambda kk:[e[3] for e in ev if e[2]==kk]
     r["heard_live"]=" | ".join(texts("live-final"));r["heard"]=" | ".join(x for x in texts("careful") if x);r["ran"]=" | ".join(texts("run"));r["answer"]=(v["view"]["answer"] or "")[:220];r["pill"]=(v["view"]["pill"] or "")[:160]
     hits={satisfied(w,got,start,True) for w in met};extra=[g for g in got if g not in hits and not related(g,want,start)];r["did"]=[g[:120] for g in got][:8]
@@ -402,6 +404,9 @@ def prepare():
     for h,w in windows().items():win32gui.ShowWindow(h,win32con.SW_MINIMIZE)
 prepare();keep=set(windows());cases=[c for i,c in enumerate(json.load(open(CASES))) if i%PARTS==PART];random.Random(5).shuffle(cases)
 cases.sort(key=lambda c:c["list"] not in("seen-failing","short-words","tv"))
+# "=BUSY:1" after a version keeps every processor core busy, as a build or a game would. Only these helpers are ended.
+load=[subprocess.Popen([sys.executable,"-c","while True:pass"]) for _ in range(os.cpu_count())] if "BUSY:1" in os.environ.get("VERSION","").split("=") else []
+import atexit;atexit.register(lambda:[p.kill() for p in load])
 app=App();b=Browser();began=time.time();tally=collections.Counter();results=open(OUT/"results.jsonl","w",encoding="utf-8")
 if MODEL:
     end=time.time()+240
