@@ -1236,6 +1236,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             ShowModels(this,new());await Render("models");OnlineSettings(this,new());await Render("providers");GooglePage(this,new());await Render("gemini");ProviderPage(Remote.Claude);await Render("claude");ProviderPage(Remote.OpenAI);await Render("openai");ShowStyle(this,new());await Render("appearance");
             CloseOptions();
             Mini(this,new());await Render("mini");
+            SmallOrb.Showcase=true;
             for(int model=0;model<12;model++){
                 design=model;miniStyle=model==0?0:model==2?2:1;theme=model==2?4:model==3?3:0;SetLook();
                 await Task.Delay(300);
@@ -1251,7 +1252,18 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                     await Render("mini-held");SmallOrb.DemoHold=false;await Task.Delay(650);
                 }
             }
-            design=miniStyle=theme=0;SetLook();Mini(this,new());
+            design=miniStyle=theme=0;SetLook();SmallOrb.Showcase=false;
+            if(!SmallOrb.Still){
+                // An idle bar comes to rest and stops drawing. Listening starts it again at once.
+                for(int i=0;i<60 && !SmallOrb.Resting;i++)await Task.Delay(100);
+                long idle=SmallOrb.Frames;await Task.Delay(1000);
+                Assert(SmallOrb.Resting && SmallOrb.Frames==idle,"Idle orb stops drawing");
+                await Render("mini-resting");
+                State(1,"Mic on");await Task.Delay(400);
+                Assert(!SmallOrb.Resting && SmallOrb.Frames>idle+3,"Listening moves the orb again");
+                State(0);
+            }
+            Mini(this,new());
             using(var working=new CancellationTokenSource()){
                 session=working;State(2,"Acting");
                 HandleWords("yeah",false,[],default);HandleWords("okay",true,[],default);
