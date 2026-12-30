@@ -39,15 +39,20 @@ public static partial class Desktop
 /// <summary>Requests that a skill knows. A null answer means that none does.</summary>
 public partial class Popup
 {
-    static readonly bool skillsOn=Environment.GetEnvironmentVariable("ORBIT_SKILLS")=="1";
-
-    /// <summary>Carries out the steps and says how it went. Null hands the task to the planner, which gets the steps as a hint.</summary>
-    static Task<string?> CarrySkill(string goal,IntPtr window,string app,KnownStep[] steps,CancellationToken token,int traceId)=>Task.FromResult<string?>(null);
+    /// <summary>
+    /// Carries out the steps and says how it went. Null hands the task to the planner, which gets the steps as a hint:
+    /// a name that this version of the app does not have is no reason to give up. Not after input whose result is unknown.
+    /// </summary>
+    async Task<string?> CarrySkill(string goal,IntPtr window,string app,KnownStep[] steps,CancellationToken token,int traceId)
+    {
+        var r=await RunKnown(goal,window,steps,token,traceId,h=>Desktop.SkillPlace(h).Contains(app));
+        return !r.Sent && r.Why is (FastWhy.NotFound or FastWhy.Ambiguous)?null:r.Text;
+    }
 
     async Task<string?> SkillTurn(string q,IntPtr target,CancellationToken token,int traceId)
     {
         // The words alone rule out nearly every other request, so the window is not even looked at.
-        if(!skillsOn || !SkillFinder.Possible(q))return null;
+        if(!Desktop.FastDesk.SkillsOn || !SkillFinder.Possible(q))return null;
         string[] front;
         try{front=await Task.Run(()=>Desktop.SkillPlace(target),token).WaitAsync(TimeSpan.FromSeconds(4),token);}
         catch(TimeoutException){return null;}
@@ -103,7 +108,7 @@ public partial class Popup
     // A request in unusual words finds no skill. The planner still learns how such things are done here.
     static async Task<Skill[]> NearSkills(string goal,IntPtr h,CancellationToken token)
     {
-        if(!skillsOn)return [];
+        if(!Desktop.FastDesk.SkillsOn)return [];
         try{return await Task.Run(()=>SkillFinder.Likely(goal,Desktop.SkillPlace(h)),token).WaitAsync(TimeSpan.FromSeconds(2),token);}
         catch(TimeoutException){return [];}
     }
