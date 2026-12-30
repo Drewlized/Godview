@@ -1002,6 +1002,9 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             Assert(turns.Count==6 && turns[0].q=="q3","Six ordinary exchanges are kept");
             Brain.Remember(turns,"long",string.Concat(Enumerable.Repeat("😀",4000)));
             Assert(turns.Count==1 && System.Text.Encoding.UTF8.GetString(System.Text.Encoding.UTF8.GetBytes(turns[0].a))==turns[0].a,"Shortened text never splits a character");
+            var refusals=Enum.GetValues<Desktop.Refusal>().Select(Desktop.Explain).ToArray();
+            Assert(refusals.Distinct().Count()==refusals.Length && refusals.All(r=>r.Length<=115 && r.EndsWith('.') && r.Count(c=>c=='.')>=2),"Each unusable window has its own short reason and next step");
+            Assert(Desktop.Explain(Desktop.Refusal.Uninspected).Contains("won’t let me check") && !Desktop.Explain(Desktop.Refusal.Uninspected).Contains("administrator"),"An app Windows hides is not called an administrator app");
             // The person asked for these Hugging Face accounts to be avoided after a malware report.
             string[] avoided=["Mir2k","timdedid"];
             var sources=typeof(Actions).Assembly.GetManifestResourceNames()
