@@ -28,13 +28,14 @@ internal sealed record ScreenWatchRequest(string Label,bool Gone,TimeSpan Every)
     }
 
     // Problem is a reply for a watch request that cannot be honored as spoken.
+    // "Check my screen for errors" is one look now. Without an interval it stays with the other screen requests.
     internal static (ScreenWatchRequest? Request,string? Problem) Parse(string text){
         string q=text.Trim().TrimEnd('.','!','?');
         if(q.Length>200)return (null,null);
         var m=Tell.Match(q);
         if(!m.Success)m=Every1.Match(q);
         if(!m.Success)m=Every2.Match(q);
-        if(!m.Success)return (null,null);
+        if(!m.Success || !m.Groups["unit"].Success && Regex.IsMatch(q,Lead+"check ",Options))return (null,null);
         if(Acting.IsMatch(q))return (null,"I can watch the screen and tell you, but I won’t act on it by myself. Ask only for the alert.");
         string label=m.Groups["label"].Value.Trim().Trim('"','“','”','\'','‘','’').Trim();
         if(label.Length is <2 or >80 || Regex.IsMatch(label,@"^(?:it|this|that|something|anything|he|she|they)$",Options))

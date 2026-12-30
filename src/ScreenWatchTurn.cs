@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Forms=System.Windows.Forms;
@@ -24,16 +25,25 @@ public static partial class Desktop{
 // and end when found, when stopped, after four hours or when the app closes.
 public partial class Popup{
     [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr h,uint mode);
+    [DllImport("user32.dll")] static extern bool GetWindowDisplayAffinity(IntPtr h,out uint mode);
+    [DllImport("user32.dll")] static extern bool EnumWindows(OwnWindow each,IntPtr extra);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out int pid);
+    delegate bool OwnWindow(IntPtr h,IntPtr extra);
     const int WatchLimit=3;
     readonly Dictionary<ScreenWatch,CancellationTokenSource> watches=new();
     readonly SemaphoreSlim watchReading=new(1);
     Forms.ToolStripItem? watchMenu;
     bool watchCleanup;
+    DateTimeOffset watchQuiet;
+    bool WatchMustWait=>session!=null || standby || modal;
 
     string? WatchTurn(string request){
         string text=Actions.CommandText(request);
         switch(ScreenWatchRequest.Command(text)){
-            case "stop":return StopWatches()?"I stopped watching the screen.":"I’m not watching the screen.";
+            case "stop":
+                if(StopWatches())return "I stopped watching the screen.";
+                // With no watch running, "stop watching" can be about a video.
+                return Regex.IsMatch(text,@"(?i)^stop watching\W*$")?null:"I’m not watching the screen.";
             case "list":return watches.Count==0?"I’m not watching the screen.":"Watching for "+string.Join(", ",watches.Keys.Select(w=>"“"+w.Request.Label+"”"))+". Say “stop watching” to end.";
         }
         var (wanted,problem)=ScreenWatchRequest.Parse(text);
@@ -51,7 +61,7 @@ public partial class Popup{
 
     bool StopWatches(){
         bool any=watches.Count>0;
-        foreach(var source in watches.Values)source.Cancel();
+        foreach(var source in watches.Values.ToArray())source.Cancel();
         watches.Clear();ShowWatchState();
         return any;
     }
@@ -63,24 +73,37 @@ public partial class Popup{
         tray.Text=watches.Count>0?"Godview · watching the screen":"Godview";
     }
 
+    // The window, guides, labels and tips can all show the watched words. Glow is always hidden from capture.
+    List<IntPtr> OwnExposed(){
+        var found=new List<IntPtr>();
+        EnumWindows((h,_)=>{
+            GetWindowThreadProcessId(h,out int pid);
+            if(pid==Environment.ProcessId && (h==handle || IsWindowVisible(h)) && GetWindowDisplayAffinity(h,out uint mode) && mode==0)found.Add(h);
+            return true;
+        },IntPtr.Zero);
+        return found;
+    }
+
     async Task<bool?> ReadForWatch(string label,CancellationToken token){
         await watchReading.WaitAsync(token);
         // Godview may be showing the same words. Hide it from this capture only.
-        bool hiddenFromCapture=false;
+        var concealed=new List<IntPtr>();
         try{
-            if(IsVisible){
-                hiddenFromCapture=SetWindowDisplayAffinity(handle,0x11);
-                if(!hiddenFromCapture)return null;
-                await Task.Delay(80,token);
+            foreach(var h in OwnExposed()){
+                if(SetWindowDisplayAffinity(h,0x11))concealed.Add(h);
+                else if(IsWindowVisible(h))return null;
             }
+            await Task.Delay(80,token);
             using var limit=CancellationTokenSource.CreateLinkedTokenSource(token);
             limit.CancelAfter(TimeSpan.FromSeconds(8));
-            return await Task.Run(()=>Desktop.WordsVisible(label,limit.Token),limit.Token).WaitAsync(limit.Token);
+            var seen=await Task.Run(()=>Desktop.WordsVisible(label,limit.Token),limit.Token).WaitAsync(limit.Token);
+            // A tip or label that opened meanwhile may be what was read.
+            return seen==true && OwnExposed().Exists(IsWindowVisible)?null:seen;
         }
         // A locked PC, a display change or a slow reader is retried at the next check.
         catch(Exception) when(!token.IsCancellationRequested){return null;}
         finally{
-            if(hiddenFromCapture)SetWindowDisplayAffinity(handle,0);
+            foreach(var h in concealed)SetWindowDisplayAffinity(h,0);
             watchReading.Release();
         }
     }
@@ -91,12 +114,16 @@ public partial class Popup{
             var wait=TimeSpan.FromSeconds(1);
             while(true){
                 await Task.Delay(wait,token);
-                // Never compete with a task, a review or standby.
-                if(session!=null || standby || modal){
-                    if(DateTimeOffset.UtcNow<watch.Ends){wait=TimeSpan.FromSeconds(3);continue;}
+                bool expired=DateTimeOffset.UtcNow>=watch.Ends;
+                bool? seen=null;
+                if(!expired){
+                    // Never compete with a task, a review or standby, or read our own notification.
+                    if(WatchMustWait || DateTimeOffset.UtcNow<watchQuiet){wait=TimeSpan.FromSeconds(3);continue;}
+                    seen=await ReadForWatch(watch.Request.Label,token);
+                    token.ThrowIfCancellationRequested();
+                    // Work that began during the reading comes first. Look again afterwards.
+                    if(WatchMustWait){wait=TimeSpan.FromSeconds(3);continue;}
                 }
-                var seen=DateTimeOffset.UtcNow<watch.Ends?await ReadForWatch(watch.Request.Label,token):null;
-                token.ThrowIfCancellationRequested();
                 var result=watch.Observe(seen,DateTimeOffset.UtcNow);
                 if(result==WatchResult.Waiting){
                     if(watch.Unread==3)TellWatch("I can’t read the screen right now. I’ll keep trying.");
@@ -114,7 +141,8 @@ public partial class Popup{
     }
 
     void TellWatch(string message){
-        if(IsVisible)Caption(message);
+        if(IsVisible && !WatchMustWait)Caption(message);
+        watchQuiet=DateTimeOffset.UtcNow+TimeSpan.FromSeconds(12);
         tray?.ShowBalloonTip(6000,"Godview",message,Forms.ToolTipIcon.Info);
     }
 }
