@@ -14,9 +14,9 @@ internal sealed record Intent(string Kind,string Value="")
     internal static readonly Dictionary<string,string> Sites=new(StringComparer.OrdinalIgnoreCase)
     {
         ["YouTube"]="https://www.youtube.com/",["Google"]="https://www.google.com/",["Gmail"]="https://mail.google.com/",
-        ["Facebook"]="https://www.facebook.com/",["Instagram"]="https://www.instagram.com/",["Wikipedia"]="https://en.wikipedia.org/wiki/Main_Page",["GitHub"]="https://github.com/",["Reddit"]="https://www.reddit.com/",
+        ["Facebook"]="https://www.facebook.com/",["Instagram"]="https://www.instagram.com/",["Wikipedia"]="https://en.wikipedia.org/wiki/Main_Page",["GitHub"]="https://github.com/",["Twitter"]="https://x.com/",["TikTok"]="https://www.tiktok.com/",["LinkedIn"]="https://www.linkedin.com/",["eBay"]="https://www.ebay.com/",["Pinterest"]="https://www.pinterest.com/",["Reddit"]="https://www.reddit.com/",
         ["Twitch"]="https://www.twitch.tv/",["Netflix"]="https://www.netflix.com/",["Google Maps"]="https://maps.google.com/",
-        ["Google Drive"]="https://drive.google.com/",["Amazon"]="https://www.amazon.com/", ["ChatGPT"]="https://chatgpt.com/", ["Claude"]="https://claude.ai/", ["Gemini"]="https://gemini.google.com/"
+        ["Google Drive"]="https://drive.google.com/",["Google Calendar"]="https://calendar.google.com/",["Google Docs"]="https://docs.google.com/",["Google Classroom"]="https://classroom.google.com/",["Amazon"]="https://www.amazon.com/", ["ChatGPT"]="https://chatgpt.com/", ["Claude"]="https://claude.ai/", ["Gemini"]="https://gemini.google.com/"
     };
     // The current turn alone must support an audio adjustment. History and
     // window titles may describe a different request, even the opposite one.
