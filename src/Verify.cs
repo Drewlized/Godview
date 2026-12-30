@@ -512,6 +512,16 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             Assert(cardRequest is {Kind:"video",Point:true,Operation:"open"},"Play that video uses the pointed page card");
             var cardA=new Desktop.WebLink(null!,"Preview","https://example.org/videos/a",new(-500,150,260,130),"thumbnail");
             var textA=cardA with{Title="Lake view",Box=new(-458,314,190,26),Id=""};
+            var cropFrame=new System.Drawing.Rectangle(-500,150,520,260);
+            Assert(Desktop.FitsCardFrame(cardA.Box,cropFrame,32) &&
+                Desktop.FitsCardFrame(new(-30,382,50,28),cropFrame,28),"Card crops include exact monitor edges");
+            Assert(!Desktop.FitsCardFrame(new(double.NaN,150,260,130),cropFrame,32) &&
+                !Desktop.FitsCardFrame(new(-500,150,double.PositiveInfinity,130),cropFrame,32) &&
+                !Desktop.FitsCardFrame(System.Windows.Rect.Empty,cropFrame,32),"Invalid geometry cannot reach image sampling");
+            Assert(Desktop.PrintedDuration("invalid frame",cropFrame,[cardA.Box,new(-29.5,382,50,28)],[-1,-1],432,default)
+                .GetAwaiter().GetResult().Length==0,"Clipped competitor stops before image decode");
+            Assert(Desktop.PrintedDuration("invalid frame",cropFrame,[cardA.Box,new(-30,382,50,28)],[-1,CardDurationEvidence.Conflict],432,default)
+                .GetAwaiter().GetResult().Length==0,"Conflicting accessible label stops before image decode");
             bool StableVideoLayout(Desktop.WebLink captionLink,Desktop.WebLink previewLink) =>
                 Desktop.SameCardLayout([captionLink],[previewLink,captionLink],["lake view"],[cardA.Box],[textA.Box]);
             Assert(StableVideoLayout(textA,cardA),"Stable left display video retains caption and thumbnail");
