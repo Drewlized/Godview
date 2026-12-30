@@ -1181,12 +1181,14 @@ public partial class Popup : Window
         var pressed=new List<string>();
         var evidence=DraftEvidence.IsDraft(goal)?new DraftEvidence():null;
         int verifiedDraftFields=0;
+        var job=new LongTask();
         var idle=await Desktop.ReadyForRequest(token);
-        for(int i=0;i<=8;i++)
+        // LongTask ends the job. This bound only makes that plain here.
+        for(int i=0;i<=LongTask.Most;i++)
         {
             token.ThrowIfCancellationRequested();
-            string step=$"Control   /   {i+1} of 8";
-            State(2,"Observing");Thread(goal,i==0?"Reading controls on "+Desktop.DisplayLabel(h)+"…":"Checking the result…\n"+steps[^1]);
+            string step=job.Title;
+            State(2,"Observing");Thread(goal,i==0?"Reading controls on "+Desktop.DisplayLabel(h)+"…":job.Looking+"\n"+steps[^1]);
             var purpose=intended==null?goal:"click "+intended;
             idle.RequireUnchanged();
             if(Desktop.AtPointer(goal))anchor?.CheckClick(h);
@@ -1194,7 +1196,7 @@ public partial class Popup : Window
             Proposal plan;
             var indexed=i==0?Desktop.AskScene(h,purpose):null;
             using(var view=await ClearView.Begin(this,h,token))
-                try{plan=await Operator.Next(brain,purpose,h,steps,token,evidence,()=>{view.Dispose();Thinking(true);});}
+                try{plan=await Operator.Next(brain,purpose,h,steps,token,evidence,()=>{view.Dispose();Thinking(true);},job);}
                 // A slow app can fail after the person takes over. The takeover
                 // decides what happens next, so queued requests stay cleared.
                 catch(Exception) when(!token.IsCancellationRequested){await TaskCheckpoint(token);idle.RequireUnchanged();throw;}
@@ -1210,9 +1212,9 @@ public partial class Popup : Window
                 return verifiedDraftFields==0?"I haven't verified any field changes. Which field should I fill?":
                     $"I verified {verifiedDraftFields} field {(verifiedDraftFields==1?"entry":"entries")}. Please review the draft. I didn't submit it.";
             if(act is "done" or "stop")return (act=="done"?"":"Stopped · ")+value;
-            if(i==8)return "Stopped at eight steps. Review the result before continuing.";
             string desc=act=="open"?"Open "+value+(value=="G-Helper"?" (may apply saved hardware settings)":""):Desktop.Describe(h,act,value,x,y);
-            if(steps.LastOrDefault()==desc && act!="scroll")return "I stopped before repeating the last action.";
+            if(job.Refuse(act,desc) is {} limit)return limit;
+            if(!job.MayRepeat(act,value,desc))return "I stopped before repeating the last action.";
             if(evidence!=null){
                 if(!DraftEvidence.AllowedDraftStep(act,value,desc))
                     return "I stopped before an unverified draft action. Please review the draft.";
@@ -1233,7 +1235,9 @@ public partial class Popup : Window
                     return await PointGuide(label,h,token);
                 }
                 bool ordinary=await Task.Run(()=>Desktop.Automatic(h,act,value,purpose),token);
+                long asked=job.Now;
                 await Review(goal,step+"\n\n"+desc+(ordinary?"\nIncludes verified navigation for this task.":""),ordinary?"Allow task":"Allow step",token);
+                job.Waited(asked);
                 if(ordinary)routineApproved=true;
                 idle=Desktop.Measure();
             }
@@ -1281,7 +1285,7 @@ public partial class Popup : Window
             var afterDispatch=Desktop.Measure();
             if(independentDispatch)idle.RequireInput(afterDispatch,true);
             idle=afterDispatch;
-            steps.Add(desc);
+            steps.Add(desc);job.Did(act,desc);
             if(destination!=null){
                 Flow(traceId,"click checking destination");
                 bool arrived=await Task.Run(()=>Desktop.Arrived(h,destination,token),token);
