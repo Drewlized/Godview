@@ -62,6 +62,8 @@ public sealed class Voice : IDisposable
         T? instance;
         internal bool IsValueCreated { get { lock(gate)return instance!=null; } }
         internal T Value { get { lock(gate)return instance??=create(); } }
+        /// <summary>The next use loads it again.</summary>
+        internal T? Drop(){lock(gate){var old=instance;instance=null;return old;}}
     }
     readonly RetryableModel<OfflineTts> kokoro = new(LoadKokoro);
     static readonly string[] SpeakerNames = [
@@ -428,7 +430,7 @@ public sealed class Voice : IDisposable
     // Leave capacity for capture and the UI on small machines. See tests/interrupt-replay.
     internal static int FinalDecoderThreads(int logical)=>logical<=4?Math.Clamp(logical,1,2):5;
 
-    static readonly Lazy<OfflineRecognizer> accurate=new(()=>{
+    static readonly RetryableModel<OfflineRecognizer> accurate=new(()=>{
         var cfg=new OfflineRecognizerConfig();
         string F(string file)=>AssetPath(Path.Combine("parakeet",file));
         foreach(string file in new[]{"encoder.int8.onnx","encoder.int8.weights","decoder.int8.onnx","joiner.int8.onnx","tokens.txt"})
@@ -441,12 +443,20 @@ public sealed class Voice : IDisposable
         cfg.ModelConfig.NumThreads=FinalDecoderThreads(Environment.ProcessorCount);
         cfg.ModelConfig.Provider="cpu";
         return new OfflineRecognizer(cfg);
-    },LazyThreadSafetyMode.PublicationOnly);
-    // PublicationOnly lets a later install recover from a missing-model exception.
-    // Serialize construction so racing callers never allocate redundant native sessions.
-    static OfflineRecognizer Recognizer()
+    });
+    static OfflineRecognizer Recognizer()=>accurate.Value;
+    // One that never came back from its last words can't be closed. It is left behind.
+    internal static void RestartReader()
     {
-        lock(accurate)return accurate.Value;
+        if(accurate.Drop() is {} old && Monitor.TryEnter(old))
+            try{old.Dispose();}finally{Monitor.Exit(old);}
+    }
+    internal async Task RestartVoice()
+    {
+        if(!await audio.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false))return;
+        try{if(kokoro.Drop() is {} old)await Task.Run(old.Dispose).ConfigureAwait(false);}
+        catch(Exception e)when(e is not OutOfMemoryException){Debug.WriteLine(e);}
+        finally{audio.Release();}
     }
     internal static string FinalSpeech(float[] data,CancellationToken token)
     {

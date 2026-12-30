@@ -74,6 +74,7 @@ if(OperatingSystem.IsWindows()){
 }else File.CreateSymbolicLink(Path.Combine(dir,"llama-server.exe"),Environment.ProcessPath!);
 Brain.ReturnAfterMs=Brain.RestAfterMs=300;
 Engine.Behave("ok");
+Brain.Clock=GraphicsGuard.Clock;
 using var brain=new Brain{Model="4B"};
 async Task<string> Ask(){try{return await brain.Ask("Hi",null,_=>{},default).WaitAsync(TimeSpan.FromSeconds(20));}catch(Exception e)when(e is not TimeoutException){return e.GetType().Name+": "+e.Message;}}
 string Last()=>Engine.Started[^1];
@@ -140,6 +141,7 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     brain.Model="27B";Check((await Ask()).Contains("still loading"),"27B says that the card is busy");
     holder.Kill();holder.WaitForExit();brain.Model="4B";Brain.BusyMs=0;brain.Release();
     Check(await Ask()=="Hello." && Last().Contains("Vulkan0"),"the card is used again when that copy is gone");
+    int closings=CardWatch.Closings;brain.Release();Check(CardWatch.Closings==closings+1,"the watch of the card ends with the engine");
 }
 {
     // Each kind of request keeps its own slot, so its instructions are read once.
@@ -159,6 +161,10 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     const long FourB=3L<<30;
     room.Placed(FourB);room.Look(1200);Later(10);
     Check(Enumerable.Range(0,20).All(_=>{Later(2);return room.Look(1100)==CardNeed.None;}),"little room since the start is the model's own doing");
+    room.Placed(FourB);room.Look(9000);Later(3);room.Look(3000);Later(3);room.Look(1200);Later(10);
+    Check(room.Look(1200)==CardNeed.None && room.Look(1100)==CardNeed.None,"what the model takes while it loads is its own doing");
+    room.Placed(FourB);room.Look(1300);Later(10);room.Look(5000);
+    Check(room.Look(1400)==CardNeed.None && room.Look(1400)==CardNeed.Soon,"a resting model gives memory back, and what falls after that is somebody else's");
     room.Placed(FourB);room.Look(9000);Later(10);
     Check(room.Look(1400)==CardNeed.None && room.Look(6000)==CardNeed.None && room.Look(1400)==CardNeed.None,"one low reading is not enough");
     Check(room.Look(1400)==CardNeed.Soon,"two in a row are");
@@ -208,6 +214,39 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     GraphicsGuard.Pause.Report(Bad);await Ask();Game(100);await Task.Delay(300);
     Check(Last().Contains(" none ") && brain.Ready,"during a driver pause a full card changes nothing");
     Check(!Engine.Started.Contains("OVERLAP"),"there was never a second engine");
+}
+// The model fails on the processor too. That is not the card's fault.
+{
+    void Wait(double seconds)=>GraphicsGuard.Clock.Advance(TimeSpan.FromSeconds(seconds));
+    GraphicsGuard.Clock.Advance(TimeSpan.FromHours(25));GraphicsGuard.Pause.Report(Bad);
+    for(int i=0;i<80;i++){GraphicsGuard.Pause.Report(Bad);} // A long pause, so everything here is on the processor.
+    Engine.Behave("ok");brain.Release();Check(await Ask()=="Hello." && Last().Contains(" none "),"the processor answers during the pause");
+    Engine.Behave("die");int before=Loads();var tries=new List<string>();for(int i=0;i<3;i++)tries.Add(await Ask());
+    Check(tries[2].Contains("keeps failing") && !tries[1].Contains("keeps failing"),"the third failure in a row gives the model a rest");
+    before=Loads();var watch=Stopwatch.StartNew();
+    Check((await Ask()).Contains("Simple commands still work") && Loads()==before && watch.ElapsedMilliseconds<100,"during the rest it says so at once and loads nothing");
+    Engine.Behave("ok");brain.Listening=()=>true;Wait(21);for(int i=0;i<60 && !brain.Ready;i++)await Task.Delay(50);
+    Check(brain.Ready && Loads()==before+1,"with the microphone on it is back before the next question");
+    Check(await Ask()=="Hello.","and answers");brain.Listening=()=>false;
+    GraphicsGuard.Pause.Report(Bad);Brain.Patience=TimeSpan.FromMilliseconds(400);Engine.Behave("hang");before=Loads();
+    var said=await Ask();Check(said.Contains("didn’t answer in time") && !brain.Ready,"an engine that says nothing is closed at its time limit");
+    Engine.Behave("ok");Brain.Patience=null;Check(await Ask()=="Hello." && Loads()==before+1,"and the next question gets a new one");
+    Engine.Behave("refuse");for(int i=0;i<5;i++)await Ask();Check(!brain.Health.Resting,"refused requests never count");
+    Engine.Behave("ok");Engine.Behave("die");brain.Release();for(int i=0;i<3;i++)await Ask();Check(brain.Health.Resting,"a new row of failures rests again");
+    Wait(30);Check((await Ask()).Contains("keeps failing")==true,"longer than the first time");Wait(40);Engine.Behave("ok");
+    Check(await Ask()=="Hello.","and then it works again");
+}
+{
+    var time=new FakeTimeProvider(t0);var part=new PartHealth(time,3,10,60,600);
+    void Later(double seconds)=>time.Advance(TimeSpan.FromSeconds(seconds));
+    double Rests(){double s=0;while(part.Resting){Later(1);s++;}return s;}
+    Check(!part.Failed() && !part.Failed() && part.Failed() && part.Resting && !part.Failed(),"a rest begins once, at the third failure");
+    Check(Rests()==10,"first 10 seconds");Check(part.Failed() && Rests()==60 && part.Failed() && Rests()==600 && part.Failed() && Rests()==600,"then one failure is enough, and each rest is longer up to the last");
+    part.Worked();Check(!part.Failed() && !part.Failed() && part.Failed() && Rests()==600,"one good answer doesn't shorten the next rest");
+    part.Worked();Later(601);part.Worked();part.Failed();part.Failed();Check(part.Failed() && Rests()==10,"ten good minutes do");
+    part.Worked();part.Failed();part.Failed();Later(3600);Check(!part.Failed(),"failures an hour apart don't add up");
+    part.Failed();part.Failed();part.Worked();Rests();Check(part.Failed(),"an old success that arrives during the rest changes nothing");
+    var slow=new PartHealth(time,3,900);slow.Failed();slow.Failed();slow.Failed();Later(901);Check(slow.Failed(),"one failure is enough after a long rest too");
 }
 brain.Dispose();await Task.Delay(300);Directory.Delete(dir,true);
 Console.WriteLine(passed+" checks passed.");
