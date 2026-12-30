@@ -61,6 +61,7 @@ public partial class Popup
     }
     void CardActionClick(object s,RoutedEventArgs e){var action=cardAction;ClearCard(invoking:true);action?.Invoke();}
     void CaptionClick(object s,MouseButtonEventArgs e){
+        if(HideSetupLine())return;
         if(mode==4 || PillText.ToolTip is not string {Length:>SmallBar.Caption} full)return;
         if(cardReview || HeardWaits)return;
         cardNote=true;
