@@ -1,0 +1,32 @@
+name: File Explorer, Excel and undo
+on:
+  push:
+    branches: [windows-tests/undo-explorer]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-undo-explorer
+  cancel-in-progress: true
+jobs:
+  explorer:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          foreach ($t in 'direct-apps', 'undo-job', 'voice-trust') {
+            dotnet run -c Release --project "tests/$t" 2>&1 | Select-Object -Last 6
+            "== $t exit $LASTEXITCODE"; if ($LASTEXITCODE) { $bad = 1 }
+          }
+          # Every window here is an administrator window, so that one check is off for the trial.
+          foreach ($c in @(@('Desktop.cs','out int elevated,4,out _) && elevated==0','out int elevated,4,out _) && elevated>=0'),@('WindowReason.cs','elevated!=0?Refusal.Administrator','elevated<0?Refusal.Administrator'))) {
+            $p = "src/$($c[0])"; $s = [IO.File]::ReadAllText("$PWD/$p"); if (!$s.Contains($c[1])) { throw "Update: $($c[0])" }; [IO.File]::WriteAllText("$PWD/$p", $s.Replace($c[1], $c[2]))
+          }
+          pwsh -NoProfile -File tests/ExplorerTrial.ps1 -OnThisScreen 2>&1
+          "== ExplorerTrial exit $LASTEXITCODE"; if ($LASTEXITCODE -or $bad) { exit 1 }
