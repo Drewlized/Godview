@@ -11,6 +11,12 @@ public static partial class Desktop{
         var m=Regex.Match(cmd,@"^(?:find|locate|show me|look for|where is|where s|point to|highlight) (?:the (?:words?|text|title) )?(.+?) (?:anywhere )?(?:on|across|in) (?:all |all of )?(?:my |the )?(?:three |3 )?(?:screens?|monitors?|displays?|desktop)$");
         return m.Success && m.Groups[1].Value.Length>=2?VideoGoal.Clean(m.Groups[1].Value):null;
     }
+    static byte[] ReadDisplayPatch(Bitmap image,Rectangle crop){
+        var bits=image.LockBits(crop,ImageLockMode.ReadOnly,PixelFormat.Format24bppRgb);
+        try{return DisplayPatch.Rows(bits.Scan0,bits.Stride,crop.Size);}
+        finally{image.UnlockBits(bits);}
+    }
+
     internal static async Task<(Rectangle area,string text)> LocateScreen(string label,CancellationToken ct,Monitor[]? fixture=null,Action<Graphics,Rectangle>? draw=null){
         var layout=fixture??Monitors();
         var results=await Task.WhenAll(layout.Select(m=>Task.Run(async()=>{
@@ -20,8 +26,10 @@ public static partial class Desktop{
             using var deadline=CancellationTokenSource.CreateLinkedTokenSource(ct);
             deadline.CancelAfter(7800);
             var match=await DetailReader.Read(b,label,deadline.Token).ConfigureAwait(false);
-            var found=(x:match.X,y:match.Y);
-            return(m,found.x,found.y);
+            deadline.Token.ThrowIfCancellationRequested();
+            var crop=DisplayPatch.Crop(match.MatchBounds,b.Size,new Point(match.X,match.Y));
+            var pixels=crop.IsEmpty?Array.Empty<byte>():ReadDisplayPatch(b,crop);
+            return(m,x:match.X,y:match.Y,crop,pixels);
         },ct)));
         ct.ThrowIfCancellationRequested();
         if(fixture==null && !layout.SequenceEqual(Monitors()))throw Error("Display layout changed. Ask again.");
@@ -29,6 +37,23 @@ public static partial class Desktop{
         if(matches.Length==0)return (Rectangle.Empty,"I couldn’t read that label on any display.");
         if(matches.Length>1 || matches[0].x==-2)return (Rectangle.Empty,"More than one match on display "+string.Join(", ",matches.Select(s=>s.m.Number))+".");
         var hit=matches[0];var bounds=hit.m.Bounds;
+        // Another monitor may finish much later. Recheck the actual phrase,
+        // not a cached frame or a few pixels at its center.
+        const string changed="That text changed while I was looking. Please ask again.";
+        if(hit.crop.IsEmpty)return (Rectangle.Empty,changed);
+        var source=hit.crop.Location;
+        source.Offset(bounds.Location);
+        using var fresh=new Bitmap(hit.crop.Width,hit.crop.Height,PixelFormat.Format24bppRgb);
+        using(var g=Graphics.FromImage(fresh)){
+            if(draw==null)g.CopyFromScreen(source,Point.Empty,fresh.Size);
+            else{
+                g.TranslateTransform(-hit.crop.Left,-hit.crop.Top);
+                draw(g,bounds);
+            }
+        }
+        var currentPixels=ReadDisplayPatch(fresh,new Rectangle(Point.Empty,fresh.Size));
+        ct.ThrowIfCancellationRequested();
+        if(!hit.pixels.AsSpan().SequenceEqual(currentPixels))return (Rectangle.Empty,changed);
         int x=bounds.Left+hit.x,y=bounds.Top+hit.y;
         return (new Rectangle(x-4,y-4,8,8),$"I found {label} on display {hit.m.Number}.");
     }

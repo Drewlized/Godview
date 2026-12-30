@@ -17,7 +17,7 @@ namespace DrewOrbit;
 // Everything stays in image pixels until the final match. Never infer a click from OCR here.
 internal static class DetailReader {
     internal readonly record struct Word(string Text,RectangleF Bounds);
-    internal readonly record struct Result(string Text,int X,int Y) {
+    internal readonly record struct Result(string Text,int X,int Y,RectangleF MatchBounds=default) {
         internal (string text,int x,int y) Normalized(Size s){
             if(X<0)return (Text,X,Y);
             return (Text,(int)Math.Round(X*1000d/Math.Max(1,s.Width-1)),
@@ -134,7 +134,7 @@ internal static class DetailReader {
             string text=string.Join("\n",lines);
             if(hit is not {} r)return new(text,-1,-1);
             return new(text,Math.Clamp((int)(r.Left+r.Width/2),0,input.Width-1),
-                Math.Clamp((int)(r.Top+r.Height/2),0,input.Height-1));
+                Math.Clamp((int)(r.Top+r.Height/2),0,input.Height-1),r);
         }finally{lanes.Release();}
     }
 }
