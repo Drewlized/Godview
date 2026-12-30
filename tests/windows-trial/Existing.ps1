@@ -12,12 +12,14 @@ $scripts=@{
   FeatureTrial=@('tests/history-watch-hold/FeatureTrial.ps1');Takeover=@('tests/TakeoverTrial.ps1');Obstruction=@('tests/Obstruction.ps1')
   HitTest=@('tests/HitTest.ps1');StalledControls=@('tests/StalledControls.ps1');WindowReasons=@('tests/window-reasons/WindowReasons.ps1')
   VerticalTabs=@('tests/vertical-tabs/VerticalTabs.ps1');TabStep=@('tests/TabStep.ps1');WindowsFaults=@('tests/WindowsFaults.ps1','-Part','quick')
+  Conversation=@('tests/conversation/Conversation.ps1')
   Setup=@('tests/setup-reliability/Run.ps1');FastHelper=@('tests/FastHelper.ps1');Grounding=@('tests/Grounding.ps1')
 }
 # The spoken phrase list five times in a row, to see which phrases change between runs.
 1..5 | ForEach-Object {$scripts["SpokenIntent-$_"]=$scripts.SpokenIntent}
 $groups=@{
   intent=@(1..5 | ForEach-Object {"SpokenIntent-$_"})
+  conversation=@('Conversation')
   flow=@('Offline','WindowsFlow','SpokenIntent');windows=@('Obstruction','HitTest','StalledControls','TabStep','WindowReasons','VerticalTabs')
   features=@('FeatureTrial','Takeover','WindowsFaults','Setup','FastHelper')
 }
