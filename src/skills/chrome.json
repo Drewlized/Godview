@@ -58,7 +58,8 @@
       ],
       "how": "Press Shift+Esc, or open the menu with three dots and choose More tools, Task manager.",
       "source": "strings",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "chrome.extensions",
@@ -90,7 +91,8 @@
       "how": "Choose the three dots, then Translate, and pick the language. When the page is in another language, the button is also in the address bar.",
       "source": "strings",
       "checked": "part",
-      "wrong": "The menu entry is grey on pages that Chrome can’t translate."
+      "wrong": "The menu entry is grey on pages that Chrome can’t translate.",
+      "tested": "github"
     },
     {
       "id": "chrome.theme",
@@ -109,7 +111,8 @@
       ],
       "how": "Choose the three dots, More tools, then Customize Chrome. Under Appearance, choose Light, Dark or Device.",
       "source": "strings",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "chrome.split-view",
@@ -276,7 +279,8 @@
       ],
       "how": "Choose the three dots, More tools, then Reading mode. It opens at the side.",
       "source": "panel",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "chrome.reading-list",
@@ -325,7 +329,8 @@
       ],
       "how": "Choose the three dots, Bookmarks and lists, then Show all bookmarks. In some versions it is called Show bookmarks in side panel.",
       "source": "panel",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "chrome.cast",
@@ -402,7 +407,8 @@
       ],
       "how": "Choose the three dots, then Settings.",
       "source": "strings",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "chrome.performance",
