@@ -20,11 +20,15 @@ internal static class HeardRequest
     // "No no, don't close it", "I said do not delete that". A question ("why don't you close it") and a
     // reminder ("don't forget to close it") ask for the opposite.
     static readonly Regex refusal=new(@"^\W*(?:(?:no+|nope|wait|hold on|hang on|stop|hey|oh|whoa|well|but|um+|uh+|please|just|actually|sorry|okay|ok|now|come on|i said|i told you|i (?:want|need) you to|orbit|godview)\b\W*)*(?:i\s+|you\s+)?"+
-        @"(?:do\s+not|don\s*['’]?\s*t|do\s+n['’]?t|never|not)(?:\s+(?!forget\b)[\p{L}'’]+){0,4}?\s+(?:to\s+)?(?:clos(?:e|ed|ing)|delet(?:e|ed|ing)|remov(?:e|ed|ing)|eras(?:e|ed|ing)|discard(?:ed|ing)?|uninstall(?:ed|ing)?|empty(?:ing)?)\b",
+        @"(?:do\s+not|don\s*['’]?\s*t|do\s+n['’]?t|never|not)(?:\s+(?!forget\b)[\p{L}'’]+){0,4}?\s+(?:to\s+)?(?:clos(?:e|ed|ing)|delet(?:e|ed|ing)|remov(?:e|ed|ing)|eras(?:e|ed|ing)|discard(?:ed|ing)?|uninstall(?:ed|ing)?|empty(?:ing)?|exit(?:ing)?|quit(?:ting)?|dismiss(?:ing)?|shut(?:ting)?(?!\s+up\b)|clear(?:ing)?(?=\s+(?:it|this|that|the|my|all|task|history)\b))\b",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     internal static bool Refuses(string text)=>refusal.IsMatch(text);
     // Nothing is named, so it means whatever is happening now.
-    internal static bool RefusesThis(string text)=>Regex.IsMatch(text,@"\b(?:it|this|that|them|anything|everything)\b|\b(?:close|delete|remove|erase|discard|uninstall|empty)\W*$",RegexOptions.IgnoreCase);
+    internal static bool RefusesThis(string text)=>Regex.IsMatch(text,@"\b(?:it|this|that|them|anything|everything)\b|\b(?:close|delete|remove|erase|discard|uninstall|empty|exit|quit|dismiss|shut)\W*$",RegexOptions.IgnoreCase);
+    /// <summary>The refusal names this request: "don't delete the note" and "delete the note".</summary>
+    internal static bool RefusesNamed(string said,string request)=>
+        Plain(said).Where(w=>!filler.Contains(w) && !unnamed.Contains(w)).Intersect(Plain(request)).Any();
+    static readonly HashSet<string> unnamed=[.."do dont not never no i you to it this that them anything everything any said want need wait hold on hang stop oh well but actually sorry come down out off close closed closing delete deleted deleting discard uninstall empty dismiss clear window app file tab".Split(' ')];
     static string[] Plain(string text)=>Regex.Replace(Regex.Replace(text.ToLowerInvariant().Replace("'","").Replace("’",""),@"[^\p{L}\p{N}]+"," ").Trim(),@"\b(?:wi fi|why fi)\b","wifi")
         .Split(' ',StringSplitOptions.RemoveEmptyEntries).Select(w=>w switch{"quit" or "exit" or "shut"=>"close","erase" or "remove"=>"delete","switch"=>"turn","hit" or "tap" or "push"=>"press",_=>w}).ToArray();
     const string YesWords="yes|yeah|yep|yup|sure|correct|absolutely|definitely|go ahead(?: and)?";
@@ -66,9 +70,21 @@ public partial class Popup
     bool TakenBack(string words,string streaming,string decoded,int id){
         string? said=new[]{words,decoded,streaming}.FirstOrDefault(HeardRequest.Refuses);
         if(said==null)return false;
+        // A request that still waits behind another task is taken off the list, with what follows it. The task goes on.
+        var queued=pendingTurns.ToArray();
+        int at=Array.FindIndex(queued,t=>NeedsCompleteSpeech(t.words) && HeardRequest.RefusesNamed(said,t.words));
+        if(at>=0 && session!=null && !HeardRequest.RefusesNamed(said,workingText)){
+            pendingTurns.Clear();
+            foreach(var keep in queued.Take(at))pendingTurns.Enqueue(keep);
+            lastLive="";issuedAt=0;priorSpeech=at>0?queued[at-1].words:workingText;
+            ReleaseStopHold();HoldNegatedSpeech(said,true);
+            predictions.Reset();Flow(id,"negative instruction removed a queued request");
+            Caption("Okay. I won’t do that.");
+            return true;
+        }
         bool asked=heardOpen!=null || WindowsQuestionOpen;
         // Another task goes on when a different app or file was named.
-        bool running=session!=null && (mode==2 || mode==4) && (priorSpeech.Length==0 || NeedsCompleteSpeech(priorSpeech) || HeardRequest.RefusesThis(said));
+        bool running=session!=null && (mode==2 || mode==4) && (priorSpeech.Length==0 || NeedsCompleteSpeech(priorSpeech) || HeardRequest.RefusesThis(said) || NeedsCompleteSpeech(workingText) && HeardRequest.RefusesNamed(said,workingText));
         if(!asked && !running)return false; // Nothing to end. The rules below keep it from starting anything.
         if(heardOpen!=null)ClearCard();
         DropWindowsQuestion();
