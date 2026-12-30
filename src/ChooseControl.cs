@@ -60,7 +60,7 @@ public static partial class Desktop
         question="";
         if(decided is {Spot:null} choice && choice.Window==view.Window && choice.Goal==goal){
             var same=matches.Where(i=>Is(choice,i)).ToArray();
-            if(same.Length==1)return same[0];
+            if(same.Length>0)return same[0]; // Listed twice in the same place is still one control.
         }
         matches=matches.Take(24).ToArray();
         var places=Places(view,matches);
