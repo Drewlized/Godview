@@ -24,7 +24,7 @@ internal sealed class WordApp:IWord
     const int Calls=4000,Revisions=3000;
     public string? Missing()
     {
-        if(!OfficeCom.Installed("Word.Application"))return "Word isn’t installed on this PC, so I can’t do that directly. I can only work this way with the Word desktop app.";
+        if(!OfficeCom.Installed("Word.Application"))return "Word isn’t installed on this PC, so I can’t do that directly. I can only work this way with the Word desktop app or LibreOffice Writer.";
         return Desktop.WordWindows().Length>0?null:"Word isn’t open. Open the document first, then ask again.";
     }
 

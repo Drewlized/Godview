@@ -16,6 +16,8 @@ internal sealed record TextLook(bool? Bold=null,bool? Italic=null,bool? Underlin
     internal TextLook Of(TextLook change)=>new(change.Bold==null?null:Bold,change.Italic==null?null:Italic,change.Underline==null?null:Underline,change.Size==null?null:Size,change.Color==null?null:Color,change.Font==null?null:Font,change.Align==null?null:Align);
     /// <summary>Every part that the change is about has one value, so it can be written back.</summary>
     internal bool Whole(TextLook change)=>(change.Bold==null || Bold!=null) && (change.Italic==null || Italic!=null) && (change.Underline==null || Underline!=null) && (change.Size==null || Size!=null) && (change.Color==null || Color!=null) && (change.Font==null || Font!=null) && (change.Align==null || Align!=null);
+    /// <summary>What two parts have in common. Null where they differ.</summary>
+    internal TextLook And(TextLook o)=>new(Bold==o.Bold?Bold:null,Italic==o.Italic?Italic:null,Underline==o.Underline?Underline:null,Size==o.Size?Size:null,Color==o.Color?Color:null,Font==o.Font?Font:null,Align==o.Align?Align:null);
     internal bool Same(TextLook o)=>Bold==o.Bold && Italic==o.Italic && Underline==o.Underline && Color==o.Color && Align==o.Align && string.Equals(Font,o.Font,StringComparison.OrdinalIgnoreCase) && (Size==o.Size || Size is {} a && o.Size is {} b && Math.Abs(a-b)<0.3);
 }
 
