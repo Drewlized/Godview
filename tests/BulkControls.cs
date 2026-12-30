@@ -36,8 +36,10 @@ internal static class BulkControls {
         try{
             FullSpeed();
             var name=new StringBuilder(256);
-            if(!GetUserObjectInformation(GetThreadDesktop(GetCurrentThreadId()),2,name,512,out _) ||
-                !name.ToString().StartsWith("OrbitFixture",StringComparison.Ordinal))throw new Exception("Private desktop required");
+            // A hosted test computer is thrown away afterwards. Only there may it use the ordinary desktop, for Chrome.
+            bool hosted=Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")=="github-hosted" && args.Contains("--shown");
+            if(!hosted && (!GetUserObjectInformation(GetThreadDesktop(GetCurrentThreadId()),2,name,512,out _) ||
+                !name.ToString().StartsWith("OrbitFixture",StringComparison.Ordinal)))throw new Exception("Private desktop required");
             AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("ONLY-FIXTURE"));
             if(args.Contains("--scene")){BulkScenes.Serve(args[^1]);return;}
             Task.Run(Run).GetAwaiter().GetResult();
@@ -146,24 +148,28 @@ internal static class BulkControls {
     // The app always clicks with its visible pointer. "off" leaves it out, as an earlier version of this test did.
     static readonly bool pointer=Environment.GetEnvironmentVariable("GODVIEW_BULK_POINTER")!="off";
     static void Actions(string kind,nint h){
+        int radios=0;
         foreach(var (type,name) in new[]{("TabItem",kind=="win32"?"Page 2":"Display"),("TreeItem","Branch 4"),("ListItem",kind=="win32"?"Line 3":"Entry 3"),
-            ("ListItem","File 3"),("RadioButton","Pick two"),("CheckBox","Choice"),("Button","Press me"),("ComboBox",""),("MenuItem","Edit")}){
+            ("ListItem","File 3"),("RadioButton","Pick two"),("RadioButton","Pick one"),("RadioButton","Pick two"),("RadioButton","Pick one"),("CheckBox","Choice"),("Button","Press me"),("ComboBox",""),("MenuItem","Edit")}){
             if(kind!="forms" && name=="File 3")continue;
             int id=0;
             for(int i=0;i<4 && id==0;i++){Desktop.Inspect(h);id=Desktop.Locate(type,name);}
             if(id==0){Log($"INFO {kind} has no {type} {name} among {Desktop.Count()}");if(Desktop.Count()==0)Log(Desktop.Inspect(h));continue;}
             var element=Desktop.ElementOf(id);
             if(type is "Button")File.Delete("pressed");
+            // The app brings a window to the front for these kinds before it acts. A private desktop has no front window,
+            // so they are tried without the pointer. The second pair of radio buttons is too, to tell the two apart.
+            bool shown=pointer && type is not ("ListItem" or "TreeItem" or "ComboBox" or "MenuItem") && !(type=="RadioButton" && ++radios>2);
             var clock=Stopwatch.StartNew();
             string end="done";
-            try{Desktop.Execute(h,"click",id.ToString(),0,0,default,pointer);}catch(Exception e){end=e.Message;}
+            try{Desktop.Execute(h,"click",id.ToString(),0,0,default,shown);}catch(Exception e){end=e.Message;}
             long whole=clock.ElapsedMilliseconds;
             bool state=type=="Button"?SpinWait.SpinUntil(()=>File.Exists("pressed"),1000)
                 :type=="CheckBox"?((TogglePattern)element.GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState==ToggleState.On
                 :element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out var x) && type is "ComboBox" or "MenuItem"
                 ?((ExpandCollapsePattern)x).Current.ExpandCollapseState!=ExpandCollapseState.Collapsed
                 :element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out x) && ((SelectionItemPattern)x).Current.IsSelected;
-            Log($"ACT {kind} {type} {name} whole click {whole} ms, {end}, took effect {state}");
+            Log($"ACT {kind} {type} {name} {(shown?"with":"without")} pointer, whole click {whole} ms, {end}, took effect {state}");
             // A WPF menu opens only in an active window, which a private desktop does not have.
             // Classic radio buttons are chosen by the focus itself, so they keep the ordinary action and its wait.
             if(type=="RadioButton"){if(kind!="win32")Check(state && end=="done",$"{kind} {type} still takes effect");}

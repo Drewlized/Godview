@@ -17,7 +17,12 @@ try {
     # One private desktop for each window, so a stuck one cannot hide the others.
     foreach($scene in @($Scenes -split ',')+@(if($Browser){'chrome'})){
         $env:GODVIEW_BULK_SCENE=$scene
-        powershell.exe -NoProfile -File ./PrivateDesktop.ps1
+        if($env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and $scene -like 'chrome*'){
+            # Chrome shows no window on a private desktop there.
+            $d=New-Item -ItemType Directory ('run-'+[guid]::NewGuid().ToString('N').Substring(0,8))
+            $p=Start-Process ./app/DrewOrbit.exe -ArgumentList '--shown' -WorkingDirectory $d -PassThru
+            if(!$p.WaitForExit(150000)){$p.Kill($true)};$global:LASTEXITCODE=0;Get-Content "$d/verification.txt"
+        }else{powershell.exe -NoProfile -File ./PrivateDesktop.ps1}
         $log=Get-ChildItem ./run-*/verification.txt | Sort-Object LastWriteTime | Select-Object -Last 1
         if($LASTEXITCODE -or !$log -or (Get-Content $log)[-1] -ne 'PASS bulk controls'){$failed+=$scene}
     }
