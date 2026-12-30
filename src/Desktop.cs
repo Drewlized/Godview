@@ -831,6 +831,27 @@ public static partial class Desktop
         return label.Length>0 && match.Success && (LabelScore(label,match.Groups[1].Value)>0 ||
             PlaybackRequest(goal)==label && PlaybackLabel(match.Groups[1].Value)==label);
     }
+    // Directional requests supply one axis only. Never use the other
+    // axis or UI Automation enumeration order to settle a tie.
+    internal static int DirectionalIndex(System.Windows.Rect[] bounds,string direction)
+    {
+        bool horizontal=direction is "left" or "leftmost" or "right" or "rightmost";
+        if(!horizontal && direction is not ("top" or "bottom"))return -1;
+        bool maximum=direction is "right" or "rightmost" or "bottom";
+        double best=double.NegativeInfinity;
+        int index=-1;
+        for(int i=0;i<bounds.Length;i++){
+            var r=bounds[i];
+            if(r.IsEmpty || r.Width<=0 || r.Height<=0)return -1;
+            double center=horizontal?r.Left+r.Width/2:r.Top+r.Height/2;
+            if(!double.IsFinite(center))return -1;
+            double score=maximum?center:-center;
+            if(score>best){best=score;index=i;}
+            else if(score==best)index=-1;
+        }
+        return index;
+    }
+
     internal static string DirectClick(IntPtr h,string goal)=>DirectClick(h,goal,out _);
     internal static string DirectClick(IntPtr h,string goal,out string clarification)
     {
@@ -870,10 +891,11 @@ public static partial class Desktop
         var matches=ranked.Where(p=>p.score==high).Select(p=>p.i).ToArray();
         if(kind.Length>0 && matches.Any(i=>i.Kind==kind))matches=matches.Where(i=>i.Kind==kind).ToArray();
         var direction=PositionIn(goal);
-        bool horizontal=direction is "leftmost" or "rightmost" or "left" or "right";
-        var ordered=matches.OrderBy(i=>horizontal?i.Rect.Left:Math.Round(i.Rect.Top/12)).ThenBy(i=>horizontal?i.Rect.Top:i.Rect.Left).ToArray();
-        int index=direction switch{"second"=>1,"third"=>2,"fourth"=>3,"last" or "bottom" or "rightmost" or "right"=>ordered.Length-1,_=>0};
-        if(index>=matches.Length || matches.Length>1 && (direction.Length==0 || high<4 && matches.Select(i=>ControlName(i.Label)).Distinct().Count()>1)){
+        bool spatial=direction is "leftmost" or "rightmost" or "left" or "right" or "top" or "bottom";
+        var ordered=spatial?matches:matches.OrderBy(i=>Math.Round(i.Rect.Top/12)).ThenBy(i=>i.Rect.Left).ToArray();
+        int index=spatial?DirectionalIndex(matches.Select(i=>i.Rect).ToArray(),direction):
+            direction switch{"second"=>1,"third"=>2,"fourth"=>3,"last"=>ordered.Length-1,_=>0};
+        if(index<0 || index>=matches.Length || matches.Length>1 && (direction.Length==0 || high<4 && matches.Select(i=>ControlName(i.Label)).Distinct().Count()>1)){
             var options=matches.Select(i=>i.Label).Distinct().Take(3).ToArray();
             clarification=options.Length>1?"Which control? "+string.Join(" or ",options)+"? Say “show numbers” to choose.":"I see "+matches.Length+" matches. Say “show numbers” to choose.";
             return "";

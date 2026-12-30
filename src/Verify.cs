@@ -179,6 +179,13 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             Assert(screens.All(m=>Desktop.FitDisplay(m.Bounds.Size,m.Bounds.Width,m.Bounds.Height)==m.Bounds.Size) && Desktop.FitDisplay(screens[2].Bounds.Size,900,1440)==new System.Drawing.Size(603,1440),"Native panel sizes and uncropped portrait fit");
             Assert(Desktop.GuideLabel("where should i click to open settings")=="settings" && Desktop.GuideLabel("where is london")==null,"Guidance requests distinguished from questions");
             Assert(Desktop.TabGoal("bring my youtube tab to the front")=="youtube" && Desktop.TabGoal("switch to the next tab")==null,"Named tabs separate from relative navigation");
+            System.Windows.Rect[] axisCases=[new(-600,20,80,20),new(-600,70,80,20),new(-900,70,80,20)];
+            Assert(Desktop.DirectionalIndex(axisCases,"rightmost")==-1 && Desktop.DirectionalIndex(axisCases,"bottom")==-1,
+                "A second axis cannot break directional ties");
+            Assert(Desktop.DirectionalIndex(axisCases,"left")==2 && Desktop.DirectionalIndex(axisCases,"top")==0
+                && Desktop.DirectionalIndex(axisCases.Reverse().ToArray(),"right")==-1,"Negative desktop offsets and enumeration order");
+            Assert(Desktop.DirectionalIndex([new(10,0,100,20),new(30,0,20,20)],"right")==0
+                && Desktop.DirectionalIndex([new(0,0,0,1)],"left")==-1,"Use control centers and reject empty targets");
             var guideChoices=new[]{new Desktop.Choice(1,"Settings",new(-600,30,80,25)),new Desktop.Choice(2,"More settings",new(800,70,70,25))};
             Assert(Desktop.MatchGuide(guideChoices,"settings")?.Id==1 && Desktop.MatchGuide(guideChoices.Append(new Desktop.Choice(3,"Settings",new(90,70,60,24))).ToArray(),"settings")==null,"Arrow uses a unique control and respects negative coordinates");
             using(var arrow=new System.Drawing.Bitmap(450,200)){
