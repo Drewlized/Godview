@@ -1292,6 +1292,7 @@ public partial class Popup : Window
             State(2,"Acting");
             HistoryStep(traceId,desc);
             bool independentDispatch=false;Desktop.FieldProof? field=null;
+            using var watch=act=="open"?null:Desktop.FastWatch.Start(h);
             if(act=="open"){
                 new Intent("app",value).Launch();
                 await Desktop.PositionLaunch(value,goal,token,RequireReadyToDispatch);
@@ -1334,7 +1335,7 @@ public partial class Popup : Window
 
             if(act=="click" && !Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.ClickComplete(purpose,desc))){HistoryComplete(traceId);return Desktop.AtPointer(goal)?"Clicked where you pointed.":"Clicked "+Desktop.DirectLabel(purpose)+".";}
             var typing=field?.Settle(value,240,token);
-            await Task.Delay(act=="open"?110:240,token);
+            await Desktop.FastWatch.Settle(watch,act=="open"?110:240,token);
             finish.Did(act,value,desc,typing==null?Proof.Unknown:await typing);
             if(act is "open" or "switch")
             {
