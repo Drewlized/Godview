@@ -121,6 +121,8 @@ internal sealed class JobWatch:IDisposable{
                         // A press can close a menu before it is read. What was under the resting pointer just before is better then.
                         if((seen==null || Environment.TickCount64-e.Time>150) && hover is {} h0 && h0.Window==h && Near(h0.At,e.At) && h0.Seen!=null)(seen,on)=(h0.Seen,h0.On);
                         down=(e,h,app,seen,on);
+                        // A file that is dragged away has to be known before it leaves.
+                        if(app.App=="explorer" && seen is {Role:"ListItem" or "DataItem"})filed=0;
                         continue;
                     }
                     if(down is not {} d || d.Down.Turn!=turn || (d.Down.Kind=="down")!=(e.Kind=="up"))continue;
@@ -133,7 +135,7 @@ internal sealed class JobWatch:IDisposable{
                     Tell(e.Turn,r=>r.Press(press,kind,d.Down.Time));changed();
                     if(d.App.Item1=="explorer"){
                         filed=0;
-                        if(kind==PressKind.Double && press is {Role:"ListItem" or "DataItem"} row){Files(d.Window);filed=0;Tell(e.Turn,r=>{if(files.Opened(row.Name) is {} open)r.File(open);});}
+                        if(kind==PressKind.Double && press is {Role:"ListItem" or "DataItem"} row){Files(d.Window);filed=0;Tell(e.Turn,r=>{if(files.Opened(row.Name) is {} open)r.File(open,Environment.TickCount64);});}
                     }
                     page=default; // It may have led to another page.
                 }catch(Exception ex) when(Desktop.JobGone(ex)){}
@@ -179,7 +181,7 @@ internal sealed class JobWatch:IDisposable{
         string[] chosen=[];
         if(folder)try{chosen=DirectTurns.Sta(()=>shell.Views().FirstOrDefault(v=>v.Window==h)?.Selected??[]).WaitAsync(TimeSpan.FromSeconds(3),stop.Token).GetAwaiter().GetResult();}
             catch(Exception ex) when(Desktop.JobGone(ex) || ex is InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or UnauthorizedAccessException){}
-        lock(gate)if(since==turn && looking && !stop.IsCancellationRequested)foreach(var did in files.See(chosen))recorder.File(did);
+        lock(gate)if(since==turn && looking && !stop.IsCancellationRequested)foreach(var did in files.See(chosen))recorder.File(did,Environment.TickCount64);
     }
     bool Private(IntPtr h){
         GetWindowThreadProcessId(h,out uint pid);

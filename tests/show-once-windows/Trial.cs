@@ -213,6 +213,8 @@ public partial class Popup{
                 await Teach("older papers",async()=>{await Person("double","made-up folder","ListItem","Papers");await Person("window","Papers","6000");await Person("double","Papers","ListItem","Older");await Person("window","Older","6000");},"Open Papers > Open Older");
                 await Explorer();await Person("place","made-up folder","200","120","900","560");
                 Finished(await Do("older papers"));
+                // Its title changes a moment after the folder opens.
+                for(int i=0;i<20 && await Person("title","Older")=="";i++)await Task.Delay(200);
                 Check((await Person("title","Older"))!="","the folder “Older” is open",await Person("front"));
             });
             await Part("7 File Explorer view",async()=>{
@@ -346,7 +348,8 @@ public partial class Popup{
                     foreach(var v in views)Log($"  window {v.Folder} chosen {string.Join(", ",v.Selected)} number {(v.Selected.Length>0?sight.Id(v.Selected[0])+" at "+(sight.Id(v.Selected[0]) is {} n?sight.Where(n):""):"")}");
                 }catch(Exception e){Log("  File Explorer can’t be read: "+e.GetType().Name+" "+e.Message);}
                 await Teach("invoice",async()=>{
-                    await Select("scan_smith");await Person("key","F2");await Person("key","Ctrl+A");await Person("type","Smith invoice");await Person("key","Enter");
+                    await Select("scan_smith");await Person("key","F2");await Person("key","Ctrl+A");await Person("type","Smith invoice");await Person("key","Enter");await Task.Delay(1200);
+                    Log("  chosen after the new name: "+string.Join(", ",(await DirectTurns.Sta(explorer.Views)).SelectMany(v=>v.Selected)));
                     await Person("key","Ctrl+X");await Person("start",Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),invoices);
                     await Person("window","Invoices","15000");await Person("key","Ctrl+V");await Task.Delay(1000);
                 },"File rename 1  scan \\{1\\}>\\{1\\^\\} invoice > File move 1 Invoices >");
@@ -371,7 +374,7 @@ public partial class Popup{
             });
             await Part("18 A file dropped on a folder",async()=>{
                 await Files("first","second");
-                await Teach("put away",async()=>{await Person("drag","Scans","ListItem","first*","ListItem","Done");},"File move 1 Done >");
+                await Teach("put away",async()=>{await Person("drag","Scans","ListItem","first*","ListItem","Done");Log("  after the drag: "+There(scans)+" | "+There(Path.Combine(scans,"Done")));},"File move 1 Done >");
                 Finished(await Say("do that with the second file"));
                 Check(There(Path.Combine(scans,"Done"))=="first, second","both are in the folder",There(Path.Combine(scans,"Done")));
             });
@@ -394,10 +397,12 @@ public partial class Popup{
                 foreach(string n in new[]{"Smith","Jones","Lee"})Check(await Hit("order "+n+" true"),"the page got "+n,string.Join(", ",pages.Hits));
             });
             await Part("22 A routine made by talking",async()=>{
-                await Person("close","Notepad");await Person("close","Calculator");
-                string reply=await Say("When I say practice time, open Notepad and Calculator, maximize Notepad, open Bluetooth settings and set the volume to 30.");
+                foreach(string open in new[]{"Older","Papers","Invoices","Scans","made-up folder","File Explorer","Google Chrome"})await Person("close",open);
+                Log("  apps: "+Apps.Catalog(""));
+                // Notepad and Calculator are Windows 11 packages, and this computer has the old ones.
+                string reply=await Say("When I say practice time, open File Explorer and Google Chrome, maximize Google Chrome, open Bluetooth settings and set the volume to 30.");
                 Check(reply.Contains("Should I save it?") && reply.Contains("5. "),"it says the steps back",reply);
-                Check((await Person("title","Notepad"))=="","nothing runs before it is saved");
+                Check((await Person("title","File Explorer"))=="","nothing runs before it is saved");
                 reply=await Say("yes");Check(reply.StartsWith("Saved."),"saved",reply);
                 async Task<string> Routine(string words){
                     long from=Now;await Say(words);
@@ -405,14 +410,14 @@ public partial class Popup{
                     await Task.Delay(100);Log($"  routine · {Now-from} ms · {Answer.Text}");return Answer.Text;
                 }
                 reply=await Routine("practice time");
-                Check((await Person("title","Notepad"))!="" && (await Person("title","Calculator"))!="","both apps are open",await Person("titles"));
+                Check((await Person("title","File Explorer"))!="" && (await Person("title","Google Chrome"))!="","both apps are open",await Person("titles"));
                 // This computer has no sound device. That step has to be named, and the others still done.
                 Check(reply.Contains("4 of 5 steps") && reply.Contains("“set the volume to 30” didn’t work") || reply.Contains("all 5 steps"),"it tells how it went",reply);
                 reply=await Say("change practice time");reply=await Say("remove the volume");reply=await Say("yes");Check(reply.StartsWith("Saved."),"changed",reply);
                 reply=await Routine("start practice time");Check(reply.Contains("all 4 steps"),"without that step everything is done",reply);
                 reply=await Say("what routines do I have");Check(reply.Contains("1 routine: “practice time”"),"the list",reply);
                 await Say("forget practice time");reply=await Say("yes");Check(reply.Contains("deleted"),"forgotten",reply);
-                await Person("close","Notepad");await Person("close","Calculator");await Person("close","Settings");
+                await Person("close","File Explorer");await Person("close","Google Chrome");await Person("close","Settings");
             });
             await Part("21 The file",()=>{
                 var again=new JobStore(Path.Combine(Folder,"shown-jobs.bin"),b=>System.Security.Cryptography.ProtectedData.Protect(b,null,System.Security.Cryptography.DataProtectionScope.CurrentUser),b=>System.Security.Cryptography.ProtectedData.Unprotect(b,null,System.Security.Cryptography.DataProtectionScope.CurrentUser));

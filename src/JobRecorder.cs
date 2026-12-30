@@ -48,8 +48,11 @@ internal sealed class JobRecorder{
     internal void Ask(string what){if(Watching)Yours(what);}
     // Something happened to a file that the person had selected. How they did it, by dragging, a menu or keys,
     // is not worth keeping, so the presses in File Explorer that led to it go.
-    internal void File(FileStep did){
+    // Its time tells which keys came before it was noticed.
+    long filed=long.MinValue;
+    internal void File(FileStep did,long noticed=long.MinValue){
         if(!Watching)return;
+        filed=noticed;
         dragged=0;
         if(field?.App=="explorer")EndField();
         int end=steps.Count;
@@ -207,6 +210,8 @@ internal sealed class JobRecorder{
         if(!Watching || Full || where==null)return;
         if(field is {Secret:true} || where.Secret || where.Role is "Edit" or "ComboBox" && Hidden(where.Name))return;
         if(where.Browser && !where.Page && where.Role=="Edit"){if(key=="Enter")addressTyped=true;return;}
+        // The Enter that ended a new name, read only after the new name was seen.
+        if(where.App=="explorer" && at<=filed && key is "Enter" or "Ctrl+X" or "Ctrl+V")return;
         // In a document, Enter is part of the writing.
         if(where.Role=="Document" && key=="Enter")return;
         if(where.Browser && where.Page)Arrived(where.App);

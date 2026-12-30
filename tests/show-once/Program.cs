@@ -300,6 +300,7 @@ foreach(var (old,next,other,want) in new[]{
 }
 { // The presses in File Explorer make way for what happened
     var e=New();SeenPress Ex(string role,string n)=>new("explorer","File Explorer",role,n);
+    e.File(new("rename",1,"/a","","scan {1}","{1^} invoice"),2000);e.Key("Enter",Ex("",""),1800);e.Key("Ctrl+X",Ex("",""),2600);Is(string.Join(" ",e.Finish().Steps.Select(s=>s.Do+s.Name)),"File KeyCtrl+X Show","the Enter of a new name is no step, a later key is");e=New();
     e.Press(X("Button","One"),PressKind.Left,1);e.Press(Ex("ListItem","scan_smith.pdf"),PressKind.Left,900);e.Press(Ex("Button","Rename"),PressKind.Left,1900);e.File(new("rename",1,"/a","","scan {1}","{1^} invoice"));
     e.Press(Ex("ListItem","Smith invoice.pdf"),PressKind.Drag,2900);e.File(new("move",1,"/a","/a/Invoices"));e.Press(X("Button","Two"),PressKind.Left,3900);
     var d=e.Finish();Is(Steps(d),"Press “One” | Rename the file to “… invoice” | Move the file to “Invoices” | Press “Two”","only what counts");Is(d.LeftOut,0,"the drag is known by its result");
