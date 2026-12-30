@@ -284,7 +284,7 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
             Proposal? direct=null;
             try
             {
-                if(pointer){Desktop.InspectPointer(h);tree="";}else tree=Desktop.InspectFor(h,goal,out seen);
+                if(pointer){Desktop.InspectPointer(h);tree="";}else tree=Desktop.InspectFor(h,goal,out seen,token);
                 token.ThrowIfCancellationRequested();
                 if(pointer)
                 {
@@ -297,7 +297,7 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
                         // A cold browser may publish the toolbar before the document.
                         for(int retry=0;retry<2 && target=="";retry++){
                             if(token.WaitHandle.WaitOne(200+retry*160))token.ThrowIfCancellationRequested();
-                            tree=Desktop.InspectFor(h,goal,out seen);
+                            tree=Desktop.InspectFor(h,goal,out seen,token);
                             target=Desktop.DirectClick(h,goal,out clarify);
                             if(clarify!="" && !clarify.StartsWith("I could not verify a visible link"))break;
                         }
@@ -311,15 +311,20 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
                 while(steps.Count==1 && waited.ElapsedMilliseconds<2000 && steps[0].StartsWith("Click TabItem ",StringComparison.OrdinalIgnoreCase) &&
                     TabStep(goal,seen.Items,1) is {Action:"stop",Value:TabInactive}){
                     if(token.WaitHandle.WaitOne(200))token.ThrowIfCancellationRequested();
-                    tree=Desktop.InspectFor(h,goal,out seen);
+                    tree=Desktop.InspectFor(h,goal,out seen,token);
                 }
+                // A tab and a control named in the request need only the controls just read. A picture
+                // and the list of installed apps would be thrown away.
+                if(direct==null && (steps.Count==0 || steps[^1].StartsWith("Click TabItem ",StringComparison.OrdinalIgnoreCase)) &&
+                    TabStep(goal,seen.Items,steps.Count) is {} local)direct=local with { View=seen.View };
+                token.ThrowIfCancellationRequested();
                 if(direct==null)
                     try { image=Capture(h); } catch(InvalidOperationException e) { unseen=e.Message; }
                     // Windows refuses to copy a locked or protected desktop.
                     catch(System.ComponentModel.Win32Exception) { unseen="Windows did not allow a picture of this window."; }
             }
             catch(InvalidOperationException) when(steps.Count==0 && !pointer) { tree="No controllable window. Only open, switch, stop available. "+Desktop.WindowList(); }
-            return (tree,seen,image,unseen,apps:direct==null?Apps.Catalog(goal):"",direct);
+            return (tree,image,unseen,apps:direct==null?Apps.Catalog(goal):"",direct);
         },token).WaitAsync(TimeSpan.FromSeconds(7),token);
         token.ThrowIfCancellationRequested();
         observedCallback?.Invoke();
@@ -330,8 +335,6 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
             var location=await Task.Run(()=>Locate(h,goal,observed.image,token),token);
             if(location!=null)return location;
         }
-        if((steps.Count==0 || steps[^1].StartsWith("Click TabItem ",StringComparison.OrdinalIgnoreCase)) && TabStep(goal,observed.seen.Items,steps.Count) is {} local)
-            return local with { View=observed.seen.View };
         string? screenText=null;
         // Use visual text for any application when its accessibility tree is sparse.
         // Keep the existing image and control-based route available if OCR is unavailable.
