@@ -177,6 +177,9 @@ internal sealed class Brain : IDisposable
         int i=prompt.IndexOf("\nThe pink circle marks the cursor. Focus on the control at its center, not the marker.",StringComparison.Ordinal);
         return i>0?prompt[..i]:prompt;
     }
+    // Balanced prefers the large model for details. Without it on disk, the everyday model answers instead of an error.
+    internal string Available(string wanted,Func<string,bool> present)=>
+        Profile=="Balanced" && wanted=="27B" && !present("27B") && present("4B")?"4B":wanted;
     internal string SelectSize(string request,bool route,bool image,bool multi){
         if(Profile!="Balanced")return Model;
         if(route)return "4B";
@@ -402,7 +405,7 @@ internal sealed class Brain : IDisposable
         try{
             token.ThrowIfCancellationRequested();
             string request=planner==null && !localFrame?prompt:goal;
-            string wanted=SelectSize(request,route,picture!=null,localFrame);
+            string wanted=Available(SelectSize(request,route,picture!=null,localFrame),size=>ModelSafety.Required(ModelSafety.Suffix(size)).All(ModelSafety.Present));
             return await GenerateCore(prompt,picture,stream,token,planner,route,localFrame,wanted,offlineOnly);
         }finally{if(adaptive)switching.Release();}
     }
