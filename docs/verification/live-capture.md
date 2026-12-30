@@ -23,3 +23,8 @@ Eight assertions passed in a temporary Linux .NET harness containing the applica
 Next, point at a transient overlay on a left-hand display and replace the overlay before recognition finishes. Verify the correct historical mark or an explicit request to point again. Disable provider sharing while the mark is being generated and confirm no image is sent. Neither the isolated fixture nor the build proves those UI outcomes.
 
 [Hosted validation at 0243145](https://github.com/Drewlized/Godview/actions/runs/52743624555) passed 213 original offline checks. This run predates the pointer change. Frame rate and hardware utilization still require measurement.
+## Capture duration and failure categories
+
+At 6a470d0e35c37871843f23e8697988f90930966a, PanelTimings retains up to 60 published capture durations. FrameStatus reports their nearest-rank p95 and separates busy, expired and failed sampling attempts. A capture exception invalidates the current frames only if its generation still owns them. DropPanels resets the timing window and per-session reason counters. Existing cadence and lifetime totals remain available.
+
+`dotnet run --project tests/live-capture -c Release` passed the existing checks and four timing assertions, including bounded history and reset. `pwsh -NoProfile -File tests/Offline.ps1` built the Windows Release application and passed 222 offline checks on this machine. These checks do not measure actual display throughput, CPU or memory under load. Next, compare the tooltip against a physical multi-display capture and measure resource use during hotplug and standby.

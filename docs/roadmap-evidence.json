@@ -62,6 +62,18 @@
     "scope": "fixture",
     "evidence": "docs/verification/movement-and-cancellation.md",
     "additionalEvidence": [
+        {
+          "status": "in-progress",
+          "revision": "6a470d0e35c37871843f23e8697988f90930966a",
+          "scope": "fixture",
+          "checks": [
+            "dotnet run --project tests/live-capture -c Release",
+            "pwsh -NoProfile -File tests/Offline.ps1"
+          ],
+          "result": "Four timing assertions and 222 Windows offline checks passed.",
+          "limitations": "Physical multi-display rate, resource use and hotplug remain unmeasured.",
+          "evidence": "docs/verification/live-capture.md"
+        },
       {
         "status": "in-progress",
         "revision": "0243145f09b7440e8afc5bdf2af2f8d6bedc8f63",
