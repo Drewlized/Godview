@@ -42,6 +42,28 @@ public static partial class Desktop{
         return Actions.WithoutPlease(term);
     }
     internal static bool SearchFocus(string q)=>Regex.IsMatch(Words(Actions.CommandText(q)),@"^(?:go to|select|click|hit|focus|press|tap|activate)(?: on)? (?:the |this )?(?:website |page |wikipedia )?search (?:box|bar|field|input)$");
+    // Chrome describes a page only after someone asks for it, so the first read after it
+    // starts can be empty. Waits up to 600 ms, only before anything is sent, and stops
+    // waiting when the person does something.
+    internal static T FirstRead<T>(Func<T> read,Func<T,bool> ready,Func<bool> wait){
+        for(int i=0;i<4;i++){
+            try{var value=read();if(ready(value))return value;}
+            catch(InvalidOperationException){}
+            if(!wait())break;
+        }
+        return read();
+    }
+    static Func<bool> QuietWait(CancellationToken ct){
+        var start=Measure();
+        return ()=>{
+            if(ct.WaitHandle.WaitOne(150))ct.ThrowIfCancellationRequested();
+            return !InputHeld() && start.SameInput(Measure());
+        };
+    }
+    static AutomationElement FirstPage(IntPtr h,CancellationToken ct,Func<IntPtr,AutomationElement> read){
+        if(!Browser(h))return read(h);
+        return FirstRead(()=>read(h),page=>Val(page).Length>0,QuietWait(ct));
+    }
     static AutomationElement WebPage(IntPtr h){
         if(!Browser(h))throw Error("I need a browser window.");
         var d=Controls(AutomationElement.FromHandle(h),ControlType.Document).FirstOrDefault(x=>!x.Current.IsOffscreen && Uri.TryCreate(Val(x),UriKind.Absolute,out var uri)&&uri.Scheme is "http" or "https");
@@ -82,7 +104,7 @@ public static partial class Desktop{
         return queries.Length==1 && queries[0].Length==2 && System.Net.WebUtility.UrlDecode(queries[0][1])==text;
     }
     internal static string InPage(IntPtr h,string? text,CancellationToken ct,bool submit=true,Action? guard=null){
-        var doc=WebPage(h);string original=Val(doc);
+        var doc=FirstPage(h,ct,WebPage);string original=Val(doc);
         string tab=CurrentTabKey(h,doc);
         if(tab.Length==0)throw Error("I couldn't verify the search tab.");
         var document=doc.GetRuntimeId();
@@ -181,7 +203,7 @@ public static partial class Desktop{
         return "I submitted once but could not verify the results.";
     }
     internal static string PickLink(IntPtr h,int position,string q,CancellationToken ct,bool test=false,Action<PageStep>? record=null,PageStep? restored=null){
-        var doc=WebPage(h);string original=Val(doc);var area=doc.Current.BoundingRectangle;
+        var doc=FirstPage(h,ct,WebPage);string original=Val(doc);var area=doc.Current.BoundingRectangle;
         var tabKey=CurrentTabKey(h,doc);
         var bounds=Bounds(h);
         var cache=new CacheRequest();
