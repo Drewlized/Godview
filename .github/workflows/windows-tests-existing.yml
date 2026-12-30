@@ -1,0 +1,157 @@
+name: Existing Windows tests
+on:
+  push:
+    branches: [windows-tests/update-3-final]
+permissions:
+  contents: read
+concurrency:
+  group: existing-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    name: ${{ matrix.group }}
+    runs-on: windows-2025
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [grounding, flow, windows, features, trial, history-parts, projects-0-of-3, projects-1-of-3, projects-2-of-3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build the app
+        shell: pwsh
+        run: |
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+      - name: Run
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/Existing.ps1 -ScriptArgs "-Group ${{ matrix.group }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: existing-${{ matrix.group }}
+          path: out/
+          retention-days: 14
+  personal-apps:
+    # As the signed-in user: Windows doesn't fill the Start menu list of a second user without a desktop.
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          dotnet run -c Release --project tests/personal-apps -- (Resolve-Path artifacts/program).Path
+  reply-pictures:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          dotnet run -c Release --project tests/reply-pictures -- --save out 2>&1
+  explorer-tabs:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          "As the signed-in user, not the second one"
+          $env:P010_RUNNER = 'github-hosted'
+          dotnet run -c Release --project tests/explorer-tabs -- (Resolve-Path artifacts/program/DrewOrbit.dll).Path 2>&1
+  own-checks:
+    # The app's own checks (--verify), of this version and of main for comparison.
+    name: own-checks-${{ matrix.version }}
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [this]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          if ('${{ matrix.version }}' -eq 'main') { git rm -rqf src; git checkout -q 20430f8e177ba372a30af7c0fe601ff47d177290 -- src; if ($LASTEXITCODE) { throw 'No main' } }
+          function Check($name) {
+            dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o "artifacts/$name"
+            if ($LASTEXITCODE) { throw 'Build failed' }
+            New-Item -ItemType Directory -Force "out/$name" | Out-Null
+            $p = Start-Process (Resolve-Path "artifacts/$name/DrewOrbit.exe") -ArgumentList '--verify' -WorkingDirectory "out/$name" -PassThru; $null = $p.Handle
+            if (!$p.WaitForExit(480000)) { $p.Kill($true); 'TIMEOUT' }
+            $t = @(Get-Content "out/$name/verification.txt")
+            "== $name exit $($p.ExitCode), passed $(@($t -match '^PASS').Count), failed $(@($t -match '^(FAIL|WRONG)').Count), complete $($t -contains 'COMPLETE')"
+            $t | Where-Object { $_ -notmatch '^PASS' } | Select-Object -First 80
+            '-- last lines'; $t | Select-Object -Last 4
+            return
+          }
+          $first = Check 'as-is'; $first
+          if ($first -match 'complete True') { exit 0 }
+          # The first failure ends the checks. Go on after each one to see them all.
+          $f = 'src/Verify.cs'; $s = [IO.File]::ReadAllText("$PWD/$f"); $old = 'if(!valid)throw new Exception(name);'
+          if (!$s.Contains($old)) { throw 'The check has another form' }
+          [IO.File]::WriteAllText("$PWD/$f", $s.Replace($old, 'if(!valid){Log("WRONG  "+name);Environment.ExitCode=1;return;}'))
+          Check 'all'; exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: own-checks-${{ matrix.version }}
+          path: out/
+          retention-days: 14
+  risky-buttons:
+    runs-on: windows-2025
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          pip install -q pywin32 psutil
+          python tests/windows-trial/spoken/apply.py src scratch
+          if ($LASTEXITCODE) { throw 'The test hook does not fit this version' }
+          dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+      - timeout-minutes: 14
+        shell: pwsh
+        run: |
+          $env:GODVIEW_TRIAL_INSTALL = '1'; $env:GODVIEW_TRIAL_MODEL = '2B'
+          $p = Start-Process program/DrewOrbit.exe -PassThru -NoNewWindow -Wait
+          if ($p.ExitCode) { throw "Model install ended with $($p.ExitCode)" }
+      - shell: pwsh
+        run: |
+          python tests/windows-trial/risky_real.py program ask; $a = $LASTEXITCODE
+          python tests/windows-trial/risky_real.py program auto; if ($a -or $LASTEXITCODE) { exit 1 }
