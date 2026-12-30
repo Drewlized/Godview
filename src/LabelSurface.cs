@@ -30,6 +30,8 @@ internal unsafe class LabelSurface:F.Form {
         base.WndProc(ref m);
     }
     internal static bool Reduced;
+    /// <summary>Displays with a full-screen game or film. Captions stay off them.</summary>
+    internal static Rectangle[] Quiet=[];
     readonly F.Timer pulse=new(){Interval=15};
     nint dc,bits,prior;
     Point location;
