@@ -27,6 +27,8 @@ internal sealed class Streaming : IDisposable
     // Another app plays sound right now.
     internal static Func<bool>? Playing;
     readonly OnlineRecognizer decoder;
+    /// <summary>Hears a stop over a TV or another voice in the room.</summary>
+    internal RoomStop? OverRoom;
     internal Func<float[],Task<float>>? Completion;
     public Streaming()
     {
@@ -98,6 +100,8 @@ internal sealed class Streaming : IDisposable
                 }
             }
             Watched?.Invoke(voiced,quiet);
+            // Behind another voice a short stop has its own listener.
+            if(owner.OverRoom is {} over){if(Behind)over.Forget();else over.Push(block,rms,near.Behind,owner.Level is {Sure:true} level?level.Usual:near.Voice);}
             return mine;
         }
         public Feed(Streaming engine,Action<string,bool,float[]> callback, Action<float[]?>? pause=null)
@@ -221,7 +225,7 @@ internal sealed class Streaming : IDisposable
         /// <summary>Sound is missing from here. The unfinished sentence goes, so two halves never become one.</summary>
         internal void Restart()
         {
-            pause?.Invoke(null);owner.Exact.End();recorded.Clear();
+            pause?.Invoke(null);owner.Exact.End();owner.OverRoom?.Forget();recorded.Clear();
             // A new stream, because the old one still holds sound from before the gap.
             stream.Dispose();stream=decoder.CreateStream();half=true;calm=0;
             speech=false;checkedAt=0;heard.Clear();pendingText="";probability=null;last="";pending=false;quiet=0;endpoint=-1;voiced=0;near.End(false);
@@ -401,7 +405,7 @@ internal sealed class Streaming : IDisposable
             }
         }
     }
-    public void Dispose()=>decoder.Dispose();
+    public void Dispose(){OverRoom?.Dispose();decoder.Dispose();}
 }
 
 // Processes one 32 ms packet before either speech recognizer sees it. There

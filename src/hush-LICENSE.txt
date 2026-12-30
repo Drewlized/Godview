@@ -1,6 +1,6 @@
 Hush by Weya AI (weya-ai/hush, revision a55d932cbf6344d284ac985f21e7f6e5bc4d38a5), Apache License 2.0.
 Changed for GODVIEW: its three ONNX parts are joined into one file that keeps its memory between blocks. The weights are unchanged. Built with tools/join-hush.py.
-Hush is built on DeepFilterNet by Hendrik Schroter and others (MIT or Apache License 2.0).
+Hush is built on DeepFilterNet, Copyright (c) 2021 Hendrik Schroeter (MIT or Apache License 2.0, used here under Apache 2.0).
 
                                  Apache License
                            Version 2.0, January 2004

@@ -358,6 +358,12 @@ public partial class Popup
                     engineLoad.Result.TooLoud=()=>_=Dispatcher.InvokeAsync(()=>{if(live==mic){Flow(phrase,"microphone too loud");MicrophoneTooLoud();}});
                     engineLoad.Result.Lag=(waiting,gone)=>_=Dispatcher.InvokeAsync(()=>{if(live==mic)Lagging(waiting,gone);});
                     ExactWords.Wanted=()=>ExactOn && session==null && !standby;
+                    if(voice.Language=="en"){
+                        engineLoad.Result.OverRoom??=Voice.MakeRoomStop();
+                        RoomStop.Wanted=()=>!standby && session!=null && mode is 2 or 3;
+                        RoomStop.Said=()=>_=Dispatcher.InvokeAsync(()=>{if(live==mic)StopOverRoom();});
+                        RoomStop.Log=what=>_=Dispatcher.InvokeAsync(()=>Flow(phrase+1,what));
+                    }else{engineLoad.Result.OverRoom?.Dispose();engineLoad.Result.OverRoom=null;}
                     engineLoad.Result.Exact.Shown=words=>_=Dispatcher.InvokeAsync(()=>{if(live==mic)ShowExact(words);});
                     engineLoad.Result.Lost=(why,words)=>_=Dispatcher.InvokeAsync(()=>{if(live==mic && !standby && session==null && heard=="" && !OtherSound.Within(3000))NotHeard(why,words);});
                 }
@@ -652,9 +658,22 @@ public partial class Popup
             if(Valid())Caption("I couldn’t read that sentence, so I did nothing with it.");
         }finally{speakerPending--;}
     }
+    long roomStopped=long.MinValue/2;
+    bool JustStopped=>Now-roomStopped<2500;
+    // A stop that was heard over a TV or another voice. It ends the task or the spoken answer and the requests
+    // that wait behind it. Listening, timers and reminders go on, in case it was the TV after all.
+    void StopOverRoom()
+    {
+        if(standby || session==null || mode is not (2 or 3) || IsEcho("stop"))return;
+        roomStopped=Now;Flow(phrase,"stopped over another voice");
+        CutReply();DropReplyAsk();ReleaseStopHold();ResetTurns();DropDraft();heard="";phrase++;EndTurn();
+        State(1,"Listening");Caption("Stopped · still listening");
+    }
     void OnWords(string words,bool final,float[] samples,CancellationToken token)
     {
         if(token.IsCancellationRequested)return;
+        // The usual listener can hear the same stop a little later. Then it is not a second one.
+        if(final && JustStopped && (string.IsNullOrWhiteSpace(words) || StopRequest.Is(words))){DropDraft();return;}
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
         Hearing(words,final);
         if(draft!=null && (heardOpen!=null || !draft.Matches(LivePlanner.Key(words)))){
@@ -867,7 +886,7 @@ public partial class Popup
         if(!final && mode==3 && Regex.IsMatch(cmd,@"^(?:stop|quiet|wait|hold on)$")){
             CutReply();DropReplyAsk();EndTurn();State(1,"Listening");Caption("Listening…");return;
         }
-        if(final && StopWords(cmd)){StopSaid(cmd);return;}
+        if(final && StopWords(cmd)){if(!JustStopped)StopSaid(cmd);return;}
         if(mode==4){
             if(Regex.IsMatch(cmd,@"^(?:yes|allow|continue|confirm|approve|ok|okay|go ahead|do it)$"))return;
             if(!final)return;
@@ -914,7 +933,7 @@ public partial class Popup
         int epoch=speechEpoch;var questionAtDecode=heardOpen;
         string text=await decode;
         if(!StillOwned(null,epoch,token) || id!=phrase || heard!="" || session!=null || IsMine(text,samples))return;
-        if(StopWords(text)){StopSaid(text);return;}
+        if(StopWords(text)){if(!JustStopped)StopSaid(text);return;}
         if(Intent.MicCheck(text)){Run(text,conversationOnly:true,fromMic:true);return;}
         if(samples==null)return;
         if(string.IsNullOrWhiteSpace(text)){
@@ -1182,7 +1201,7 @@ public partial class Popup
                 // A longer utterance reduced to an ambiguous fragment cannot justify a command.
                 NotHeard(HearReason.ReadingsDiffer,decoded);return;
             }
-            if(StopWords(words)){StopSaid(words);return;}
+            if(StopWords(words)){if(!JustStopped)StopSaid(words);return;}
             if(TakenBack(words,streaming,decoded,id) || AnswerHeard(words,id))return;
             if(!ForMe(words,samples)){predictions.Reset();Flow(id,"not meant for me");return;}
             if(HeardRequest.Refuses(words) || NeedsCompleteSpeech(words) && HeardRequest.Negative(words)){

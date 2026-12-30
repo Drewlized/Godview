@@ -27,6 +27,7 @@ partial class Popup{
     internal readonly List<string> Ran=new(),Steps=new(),Said=new();internal bool Stopped;
     async Task<string> Refine(float[] s,CancellationToken t){decoding++;try{decodeFailed=false;var said=await voice.Decode(s,t);Steps.Add("read: "+said);return said;}catch(OperationCanceledException){return "";}catch(Exception e){decodeFailed=true;Flow(phrase,"local decode failed "+e.Message);return "";}finally{decoding--;}}
     void Flow(int id,string stage){if(!stage.StartsWith("interim"))Steps.Add(stage);else last=stage;}string last="";
+    readonly VoiceOnset onset=new();void CutReply()=>Steps.Add("answer cut");void DropReplyAsk(){}
     void Caption(string t)=>Said.Add(t);
     void Home(string? a=null,string? b=null){if(a!=null)Said.Add(a);}
     void Notice(string a,string b,string c,Action d)=>Said.Add(a);
@@ -70,7 +71,7 @@ partial class Popup{
 #if FIXED
         Streaming.Feed.Ignored=why=>p.Steps.Add("["+Clock.Now%1000000+" "+why+"]");
 #endif
-        using var feed=new Streaming.Feed(engine,(words,final,samples)=>{p.Seen.Add((Clock.Now,final,words));p.Steps.Add("<"+Clock.Now%1000000+(final?" END ":" ")+words+">");var stamp=p.StampDelivery();desk.Post(_=>p.DeliverWords(stamp,words,final,samples,token),null);},
+        using var feed=new Streaming.Feed(engine,(words,final,samples)=>{p.Seen.Add((Clock.Now,final,words));p.Steps.Add("<"+Clock.Now%1000000+(final?" END ":" ")+words+">");var stamp=p.StampDelivery();bool half=Streaming.Half;desk.Post(_=>p.DeliverWords(stamp,words,final,samples,token,half:half),null);},
             samples=>{var stamp=p.StampDelivery();desk.Post(_=>{if(p.AcceptDelivery(stamp,token))p.EarlyDecode(samples!,token);},null);});
         int lead=Lead,total=lead+pcm.Length+48000;
         for(int at=0;at<total;at+=512){
@@ -177,6 +178,7 @@ partial class Popup{
         Streaming.Playing=()=>Environment.GetEnvironmentVariable("OTHER")=="1";
         engine=new Streaming();recognizer=Task.FromResult(engine);sense=new TurnSense();engine.Completion=x=>Task.FromResult((float)sense.Score(x));
         SynchronizationContext.SetSynchronizationContext(desk);
+        if(args.Length>1 && args[1]=="stops"){Stops(args[2]);Environment.Exit(0);}
         if(args.Length>1 && args[1]=="words"){Dictate(args[2],args[3]);Environment.Exit(0);}
         string only=args.Length>1?args[1]:"",file=args.Length>2?args[2]:"/tmp/spoken-run.tsv";int step=args.Length>3?int.Parse(args[3]):1;
         var all=Cases().Where(c=>c.Kind.Contains(only)).Where((_,i)=>true).ToArray();
