@@ -1,0 +1,107 @@
+# The first start, the settings panel and spoken settings in one run: real downloads, a pretend microphone and real clicks.
+# Usage: together.py <app folder built with GodviewLocal=true> <folder with the spoken wav files>. Only for a disposable GitHub runner.
+import json,pathlib,queue,sys,threading,time,wave
+import numpy as np,sounddevice as sd,uiautomation as ui
+import level,app as gv
+from app import check,near,windows,find,words,dump,prefs,saved,stop,launch,say
+VOICE=pathlib.Path(sys.argv[2]);RATE=48000
+def sound(name):
+    with wave.open(str(VOICE/(name+".wav"))) as w:
+        x=np.frombuffer(w.readframes(w.getnframes()),np.int16).astype(np.float32)/32768;r=w.getframerate()
+    n=int(len(x)*RATE/r);return np.interp(np.arange(n)*r/RATE,np.arange(len(x)),x)
+# A quiet room all the time, and the voice on top of it, as a real microphone has it.
+class Room:
+    def __init__(s):
+        s.now=np.zeros(0,np.float32);s.lock=threading.Lock();s.random=np.random.default_rng(1)
+        s.out=sd.OutputStream(samplerate=RATE,channels=2,dtype="float32",callback=s.fill);s.out.start()
+    def fill(s,out,n,t,status):
+        with s.lock:x=s.now[:n];s.now=s.now[n:]
+        y=s.random.normal(0,.0012,n).astype(np.float32);y[:len(x)]+=x;out[:]=np.clip(y,-1,1)[:,None]
+    def play(s,x):
+        with s.lock:s.now=np.concatenate([s.now,x.astype(np.float32)])
+        while len(s.now):time.sleep(.1)
+def bar():return words("PillTitle")
+def speak(name,wait=6,loud=.35):
+    x=sound(name);room.play(x/np.abs(x).max()*loud);time.sleep(wait)
+    print(f"spoken {name}: bar {bar()!r} | {words('PillText')!r} | {words('CardText')!r} | level {level.read():.1f}%")
+def named(name,kind=None,seconds=6,part=False):
+    end=time.time()+seconds
+    while time.time()<end:
+        for w in windows():
+            for c,_ in ui.WalkControl(w,maxDepth=14):
+                if (name in c.Name if part else c.Name==name) and (kind is None or c.ControlTypeName==kind) and c.BoundingRectangle.width()>0:return c
+        time.sleep(.2)
+def click(c,what,wait=1.2):
+    if not c:check(False,"can click "+what);return False
+    r=c.BoundingRectangle;ui.Click(r.xcenter(),r.ycenter(),waitTime=0);time.sleep(wait);return True
+def panel():return next((w for w in windows() if w.Name=="Godview settings"),None)
+def until(test,seconds,step=1):
+    end=time.time()+seconds
+    while time.time()<end:
+        if test():return True
+        time.sleep(step)
+    return bool(test())
+first=level.read();room=Room();models=gv.app/"LocalProfile"/"Drew Orbit"/"Models"
+def files():return sorted((p.name,p.stat().st_size) for p in models.rglob("*") if p.is_file() and p.stat().st_size>20_000_000)
+def ask():
+    """A person closes the big menu again before talking to the bar."""
+    c=find("Compact",1)
+    if c and c.BoundingRectangle.width()>0:click(c,"small bar",1.5)
+try:
+    print("== a new PC");launch(15)
+    check("speech files" in words("CardText") and "AI" in words("CardText"),"it says what is missing: "+words("CardText"))
+    began=time.time();click(find("CardAction"),"Get them",3)
+    check("Setting up" in bar(),"one click starts it: "+bar())
+    seen=[]
+    while time.time()-began<900:
+        b=bar()
+        if b and (not seen or seen[-1]!=b) and (not seen or b.split(":")[0]!=seen[-1].split(":")[0]):seen.append(b);print(f"  {time.time()-began:.0f} s: {b} | {words('PillText')}")
+        if "Setting up" not in b and any(n=="model-4B.gguf" for n,_ in files()) and time.time()-began>20:break
+        time.sleep(1)
+    have=files();print(have)
+    check(any(n=="model-4B.gguf" for n,_ in have) and any("encoder" in n for n,_ in have),"speech files and the everyday AI are here")
+    check(not any("27B" in n for n,_ in have) and not list(models.rglob("*.partial")),"nothing very large, and nothing half done")
+    time.sleep(8);print("bar",bar(),"|",words("PillText"),"|",words("CardText"))
+
+    print("== talking");say("stop reading things out loud");check(saved("Read")==False,"reading aloud is off");ask()
+    click(find("PillMic"),"the microphone",10);print("bar",bar(),"|",words("PillText"))
+    speak("quieter");check(saved("VoiceLoudness")==80,"spoken: talk quieter")
+    speak("back");check(saved("VoiceLoudness")==100,"spoken: put it back")
+
+    print("== the panel, while it listens");speak("settings");check(bool(panel()),"spoken: open your settings")
+    speak("white");check(saved("LightPanel")==True,"spoken while the panel is open: make the bar white")
+    if not panel():print("      the panel closed");click(find("BarSettings"),"the settings button")
+    r=panel() and panel().BoundingRectangle;print("panel at",r)
+    click(named("Voice",part=True,kind="ButtonControl"),"Voice");click(named("Read replies aloud","CheckBoxControl"),"Read replies aloud");check(saved("Read")==True,"clicked: read replies aloud")
+    click(named("Read replies aloud","CheckBoxControl"),"it again");check(saved("Read")==False,"and off again")
+    s=named("Talking volume","SliderControl")
+    if s:
+        q=s.BoundingRectangle;ui.Click(q.left+q.width()//2,q.ycenter(),waitTime=0);time.sleep(2.5)
+    check(40<=saved("VoiceLoudness")<=70,f"clicked: talking volume in the middle, {saved('VoiceLoudness')}%")
+    click(named("Back","ButtonControl"),"Back");click(named("More",part=True,kind="ButtonControl"),"More")
+    big=named("Very large AI for hard questions","CheckBoxControl");click(big,"very large AI");check(saved("LargeAi")==True,"clicked: the very large AI is allowed")
+    click(big,"it again");check(saved("LargeAi")==False and not any("27B" in n for n,_ in files()),"and not any more, and nothing was downloaded")
+    if gv.bad:dump()
+    ui.SendKeys("{Esc}");time.sleep(1);check(not panel(),"Esc closes the panel");check("Listening" in bar(),"and it still listens: "+bar())
+
+    print("== questions that need a click")
+    speak("micloud");check(near(level.read(),first,.5) and bool(named("Set it","ButtonControl",2)),"an unknown voice gets a question about the microphone level")
+    speak("yes",4);check(near(level.read(),first,.5),"a spoken yes changes nothing")
+    click(named("Set it","ButtonControl",2),"Set it",2);check(level.read()<first-20,f"the click does: {level.read():.1f}%")
+    speak("back");check(near(level.read(),first,.2),f"spoken: put it back, {level.read():.1f}%")
+    speak("memoff");check(saved("MemoryOff")==True,"spoken: turn off your memory")
+    speak("back",4);check(saved("MemoryOff")==True,"turning it on again needs a click");click(named("Turn on","ButtonControl",3),"Turn on",2);check(saved("MemoryOff")==False,"and the click does it")
+
+    print("== a microphone that is too loud");x=sound("long");room.play(np.clip(x/np.abs(x).max()*6,-1,1))
+    loud=until(lambda:"too loud" in words("CardText"),60);check(loud,"it says so: "+words("CardText"))
+    if loud:
+        check(near(level.read(),first,.5),"and changes nothing by itself");click(find("CardAction"),"Turn it down",2);check(level.read()<first-20,f"the click turns it down: {level.read():.1f}%")
+        speak("back");check(near(level.read(),first,.2),f"spoken: put it back, {level.read():.1f}%")
+
+    print("== the everyday AI");say("why is the sky blue");until(lambda:len(words("Answer"))>40,150);print("answer after up to 150 s:",repr(words("Answer")[:200]))
+    print("== the next start");stop();launch(15);print("bar",bar(),"|",words("PillText"),"|",repr(words("CardText")))
+    check("files" not in words("CardText") and saved("LightPanel")==True and saved("Read")==False,"nothing is asked again, and the settings are kept")
+    if gv.bad:dump()
+finally:
+    stop();level.write(first)
+print("PASS" if not gv.bad else f"{gv.bad} FAILED");sys.exit(gv.bad)

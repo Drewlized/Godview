@@ -10,7 +10,7 @@ concurrency:
 jobs:
   level:
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,7 +21,7 @@ jobs:
       - name: Build
         shell: pwsh
         run: |
-          pip install -q psutil uiautomation comtypes
+          pip install -q psutil uiautomation comtypes numpy sounddevice
           dotnet publish src -c Release -p:GodviewLocal=true --self-contained -r win-x64 -o program
           if ($LASTEXITCODE) { throw 'Build failed' }
       - name: Install a pretend sound card
@@ -43,9 +43,9 @@ jobs:
         if: always()
         shell: pwsh
         run: dotnet run --project tests/own-settings -c Release -- program
-      - name: Typed into the real app
+      - name: All three together in the real app
         if: always()
         shell: pwsh
         env:
           PYTHONUTF8: 1
-        run: ./tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/FirstStart.ps1 -Minutes 12
+        run: ./tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/FirstStart.ps1 -Minutes 25

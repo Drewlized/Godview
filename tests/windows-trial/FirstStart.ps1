@@ -1,3 +1,3 @@
-python -c "import ctypes;print('administrator:',bool(ctypes.windll.shell32.IsUserAnAdmin()))"
-python tests/own-settings/windows/trial.py program
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/own-settings/windows/speak.ps1 -To out/voice
+python tests/own-settings/windows/together.py program out/voice
 exit $LASTEXITCODE
