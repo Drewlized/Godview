@@ -195,7 +195,12 @@ internal static class ModelInstaller
         string target=ModelStore.ManagedRuntimeRoot;
         var gate=Gates.GetOrAdd(target,_=>new SemaphoreSlim(1,1));
         await gate.WaitAsync(ct).ConfigureAwait(false);
-        try{await RepairRuntime(target,report,ct).ConfigureAwait(false);}
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            using var lease=await Lease(target+".install.lock",Files["llama-runtime-vulkan"],report,ct).ConfigureAwait(false);
+            await RepairRuntime(target,report,ct).ConfigureAwait(false);
+        }
         finally{gate.Release();}
     }
 
@@ -250,11 +255,13 @@ internal static class ModelInstaller
             catch{if(backup!=null&&!Directory.Exists(target))Directory.Move(backup,target);throw;}
             // A previous folder may include user files or legacy voices. Never
             // recursively delete it as part of repairing the managed component.
+            source.Dispose();
+            try{File.Delete(cache);}catch(IOException){}catch(UnauthorizedAccessException){}
         }
         finally
         {
             if(Directory.Exists(stage))try{Directory.Delete(stage,true);}catch{}
-            try{File.Delete(cache);}catch{}
+            // A verified archive survives cancellation or extraction failure.
         }
     }
 
@@ -275,7 +282,7 @@ internal static class ModelInstaller
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            using var lease=new FileStream(target+".install.lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None,1,FileOptions.DeleteOnClose);
+            using var lease=await Lease(target+".install.lock",asset,report,ct).ConfigureAwait(false);
             // Never infer verified contents from nonempty files or a marker alone.
             // A legacy installation stays available until a verified replacement is staged.
             if(await InstalledMatches(target,asset,extracts,report,ct).ConfigureAwait(false))return;
@@ -464,6 +471,26 @@ internal static class ModelInstaller
         if(free<needed)throw new IOException($"Free at least {(needed-free)/1048576d:0.0} MiB more on {root} to continue model installation.");
     }
 
+    // Another copy of the app may be installing the same files. Wait for it,
+    // then let the caller check what it finished.
+    static async Task<FileStream> Lease(string path,Asset asset,Action<Progress>? report,CancellationToken ct)
+    {
+        bool told=false;
+        for(int denied=0;;)
+        {
+            ct.ThrowIfCancellationRequested();
+            try{return new FileStream(path,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None,1,FileOptions.DeleteOnClose);}
+            catch(IOException error) when((error.HResult&0xFFFF)==32) // ERROR_SHARING_VIOLATION
+            {
+                if(!told)report?.Invoke(new(asset.Id,0,0,"Waiting for another copy to finish"));
+                told=true;
+            }
+            // Windows denies access for a moment while the last owner's lock is deleted.
+            catch(UnauthorizedAccessException) when(++denied<10){}
+            await Task.Delay(200,ct).ConfigureAwait(false);
+        }
+    }
+
     static async Task Download(Asset asset,string destination,Action<Progress>? report,CancellationToken ct)
     {
         string key=Path.GetFullPath(destination);
@@ -472,7 +499,7 @@ internal static class ModelInstaller
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(key)!);
-            using var lease=new FileStream(key+".download.lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None,1,FileOptions.DeleteOnClose);
+            using var lease=await Lease(key+".download.lock",asset,report,ct).ConfigureAwait(false);
             if(await Verified(key,asset,report,ct).ConfigureAwait(false))return;
             string part=key+".partial";
             if(File.Exists(part)&&(File.GetAttributes(part)&FileAttributes.ReparsePoint)!=0)
@@ -520,6 +547,9 @@ internal static class ModelInstaller
                 return;
             }
             response.EnsureSuccessStatusCode();
+            // A sign-in or error page must not overwrite a partial download.
+            if(response.Content.Headers.ContentType?.MediaType=="text/html")
+                throw new IOException("The server returned a web page instead of "+asset.File+". Check your network and retry.");
             if(response.StatusCode==HttpStatusCode.PartialContent)
             {
                 var range=response.Content.Headers.ContentRange;
@@ -532,7 +562,8 @@ internal static class ModelInstaller
             long total=asset.Bytes>0?asset.Bytes:(response.Content.Headers.ContentLength is long length?checked(offset+length):0);
             if(asset.Bytes>0&&response.Content.Headers.ContentLength is long size&&size!=total-offset)
                 throw new IOException($"Server returned {size} bytes for {asset.File}; expected {total-offset}. Check your network and retry.");
-            RequireSpace(part,total-offset);
+            // Restarting overwrites an existing partial file and reuses its space.
+            RequireSpace(part,total-offset-(offset==0&&File.Exists(part)?new FileInfo(part).Length:0));
             using var source=await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
             long completed=offset;
             report?.Invoke(new(asset.Id,completed,total));
@@ -546,7 +577,11 @@ internal static class ModelInstaller
                 int n=await source.ReadAsync(buffer,timeout.Token).ConfigureAwait(false);
                 if(n==0)break;
                 completed+=n;
-                if(total>0&&completed>total)throw new InvalidDataException("Model download exceeded its expected size.");
+                if(total>0&&completed>total)
+                {
+                    target.SetLength(offset);
+                    throw new InvalidDataException("Model download exceeded its expected size.");
+                }
                 await target.WriteAsync(buffer.AsMemory(0,n),ct).ConfigureAwait(false);
                 if(Environment.TickCount64-last>=150||completed==total)
                 {
@@ -555,6 +590,8 @@ internal static class ModelInstaller
                 }
             }
             await target.FlushAsync(ct).ConfigureAwait(false);
+            // A complete response of the wrong size is other content. Never resume it.
+            if(offset==0&&total>0&&completed!=total&&response.Content.Headers.ContentLength==null)target.SetLength(0);
             if(total>0&&completed!=total)throw new IOException($"Incomplete {asset.File} download ({completed}/{total} bytes). Retry to resume.");
         }
         catch(OperationCanceledException ex) when(!ct.IsCancellationRequested)
