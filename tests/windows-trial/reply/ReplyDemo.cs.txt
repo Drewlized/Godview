@@ -1,0 +1,88 @@
+using System;using System.Collections.Generic;using System.Diagnostics;using System.Drawing;using System.Drawing.Drawing2D;using System.Drawing.Imaging;
+using System.IO;using System.Linq;using System.Runtime.InteropServices;using System.Threading;using System.Threading.Tasks;using System.Windows;using F=System.Windows.Forms;
+namespace DrewOrbit;
+// Test only. Shows the real floating reply over a made-up desktop and records the screen.
+internal static class ReplyDemo{
+    [DllImport("user32.dll")]static extern bool SystemParametersInfoW(uint action,uint a,nint b,uint c);
+    internal static string? Out=>Environment.GetEnvironmentVariable("REPLYDEMO");
+    // The app hides the reply from every screen copy. "seen" switches that off, only to record it.
+    internal static bool Seen=>Environment.GetEnvironmentVariable("REPLYDEMO_MODE") is "Trail" or "Ink";
+    internal static uint Affinity=>Seen?0u:17u;
+    internal static bool Backdrop(string[] args){
+        if(!args.Contains("--reply-backdrop"))return false;
+        F.Application.SetHighDpiMode(F.HighDpiMode.PerMonitorV2);
+        var form=new F.Form{Text="Made-up desktop",FormBorderStyle=F.FormBorderStyle.None,Bounds=F.Screen.PrimaryScreen!.WorkingArea,StartPosition=F.FormStartPosition.Manual};
+        form.Paint+=(_,e)=>{
+            var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;int w=form.ClientSize.Width,h=form.ClientSize.Height,a=w*36/100,b=w*70/100;
+            using(var sky=new LinearGradientBrush(new Rectangle(0,0,a,h),Color.FromArgb(255,170,90),Color.FromArgb(60,70,150),90f))g.FillRectangle(sky,0,0,a,h);
+            var r=new Random(4);
+            for(int i=0;i<26;i++){using var hill=new SolidBrush(Color.FromArgb(r.Next(20,110),r.Next(50,130),r.Next(50,120)));int x=r.Next(-60,a-40),s=r.Next(60,190);g.SetClip(new Rectangle(0,0,a,h));g.FillEllipse(hill,x,h-r.Next(40,h/2),s,s);}
+            g.ResetClip();g.FillRectangle(Brushes.White,a,0,b-a,h);using(var dark=new SolidBrush(Color.FromArgb(28,30,38)))g.FillRectangle(dark,b,0,w-b,h);
+            using var big=new Font("Segoe UI",17,GraphicsUnit.Pixel);using var small=new Font("Segoe UI",13,GraphicsUnit.Pixel);
+            g.DrawString("Trip notes",big,Brushes.Black,a+24,250);
+            string[] notes=["Pack the blue tent and the lamp.","Ask Miller about the van.","Buy bread, apples and tea.","Leave on Friday at nine."];
+            for(int i=0;i<notes.Length;i++)g.DrawString(notes[i],small,Brushes.Black,a+24,290+i*24);
+            g.DrawString("Project",big,Brushes.White,b+24,250);
+            for(int i=0;i<6;i++)g.DrawString("row "+(i+1)+"   value "+(i*37+12),small,Brushes.Silver,b+24,290+i*24);
+        };
+        F.Application.Run(form);return true;
+    }
+    internal static void Motion(){SystemParametersInfoW(0x1043,0,1,0);}
+}
+public partial class Popup{
+    async void ReplyDemoRun(){
+        string dir=ReplyDemo.Out!;using var log=new StreamWriter(Path.Combine(dir,"log.txt")){AutoFlush=true};bool bad=false;
+        void Say(bool ok,string what){bad|=!ok;log.WriteLine((ok?"PASS ":"FAIL ")+what);}
+        const string Short="It opens the export menu.",Long="The van holds seven people and all the bags. Leave on Friday at nine, stop for lunch near the lake, and you arrive before it gets dark. I would book the camp today, because only two places are left.";
+        async Task Clean(){floating?.Clear();for(int i=0;i<60 && floating?.Visible==true;i++)await Task.Delay(50);await Task.Delay(500);}
+        async Task Written(int most=20000){long end=Now+most;while(Now<end && floating?.Writing==true)await Task.Delay(30);}
+        string mode=Environment.GetEnvironmentVariable("REPLYDEMO_MODE")!;
+        if(mode is "keep" or "kept"){
+            // The slider and the style buttons, used as a click would, and read again after a restart.
+            string Lit()=>string.Join(",",FloatStyles.Children.OfType<System.Windows.Controls.Button>().Select(b=>$"{b.Tag} {b.Background}"));
+            await Task.Delay(4000);log.WriteLine($"{mode}: at the start {replyChoice}, slider {FloatSpeed.Value}, label “{FloatSpeedLabel.Text}”, buttons {Lit()}");
+            if(mode=="keep"){
+                Say(replyChoice.Look=="Trail" && replyChoice.Speed==1,"a new PC starts with Trail at normal speed");
+                FloatStyles.Children.OfType<System.Windows.Controls.Button>().First(b=>(string)b.Tag=="Ink").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                FloatSpeed.Value=1.5;await Task.Delay(5000);log.WriteLine($"after the change {replyChoice}, slider {FloatSpeed.Value}, buttons {Lit()}");
+            }
+            Say(replyChoice.Look=="Ink" && replyChoice.Speed==1.5 && FloatSpeed.Value==1.5,mode=="keep"?"Ink and 1.5 are taken":"Ink and 1.5 are still there after a restart");
+            log.WriteLine(bad?"FAILED reply demo":"PASS reply demo");Close();await Task.Delay(3000);Environment.Exit(0);
+        }
+        try{
+            await Task.Delay(4000);SetMini(true);await Task.Delay(1200);
+            log.WriteLine($"mode {Environment.GetEnvironmentVariable("REPLYDEMO_MODE")} reduced {LabelSurface.Reduced} allowed {FloatAllowed} screen {F.Screen.PrimaryScreen!.Bounds}");
+            LabelSurface.Reduced=false;
+            if(!ReplyDemo.Seen){
+                // The app as it is: a copy of the screen must not hold the reply.
+                foreach(string look in new[]{"Trail","Ink"}){
+                    replyChoice=replyChoice with{Look=look};
+                    Bitmap Copy(){var a=F.Screen.PrimaryScreen!.WorkingArea;var b=new Bitmap(a.Width,a.Height);using var g=Graphics.FromImage(b);g.CopyFromScreen(a.Location,System.Drawing.Point.Empty,a.Size);return b;}
+                    bool shown=FloatReply(Short);await Written();await Task.Delay(600);
+                    Say(shown && floating?.Visible==true,look+": the reply shows with its protection on");
+                    if(floating?.Corner is not {} c)continue;
+                    using var with=Copy();await Clean();using var without=Copy();
+                    int left=c.X-F.Screen.PrimaryScreen!.WorkingArea.X,top=c.Y-F.Screen.PrimaryScreen.WorkingArea.Y,changed=0;
+                    for(int y=Math.Max(0,top-10);y<Math.Min(with.Height,top+50);y++)for(int x=Math.Max(0,left-10);x<Math.Min(with.Width,left+260);x++)if(with.GetPixel(x,y)!=without.GetPixel(x,y))changed++;
+                    Say(changed==0,$"{look}: a copy of the screen leaves it out · {changed} points differ");
+                }
+            }else{
+                await Task.Delay(700);
+                foreach(string look in new[]{Environment.GetEnvironmentVariable("REPLYDEMO_MODE")!}){
+                    replyChoice=new ReplyChoice(look);
+                    Say(FloatReply(Short),look+": a short reply");await Written();Say(floating?.Visible==true,look+": the short reply stays to be read");await Task.Delay(2200);await Clean();
+                    long began=Now;Say(FloatReply(Long),look+": a long reply");await Written();log.WriteLine($"{look} long reply written in {Now-began} ms, {Long.Length} letters");await Task.Delay(2600);
+                    foreach(string words in new[]{"make it bigger","make it red","move it to the top left"}){
+                        string? said=ReplyChangeTurn(words);Say(said!=null && floating?.Visible==true,$"{look}: “{words}” · {said ?? "not about the reply"} · the words stand at {floating?.Corner}");await Task.Delay(1900);
+                    }
+                    await Clean();replyChoice=new ReplyChoice(look);
+                    FloatReply(Long);await Task.Delay(1800);Say(floating?.Writing==true,look+": it is still writing when “stop” comes");long cut=Now;CutReply();while(Now-cut<3000 && floating?.Visible==true)await Task.Delay(15);
+                    Say(floating?.Visible!=true && Now-cut<=700,$"{look}: “stop” takes it away, gone after {Now-cut} ms");await Task.Delay(700);
+                }
+            }
+            await Clean();var p=Process.GetCurrentProcess();var used=p.TotalProcessorTime;await Task.Delay(4000);p.Refresh();
+            log.WriteLine($"processor after the reply is gone: {(p.TotalProcessorTime-used).TotalMilliseconds/40:F1}% of one core");
+        }catch(Exception e){bad=true;log.WriteLine("FAIL "+e);}
+        log.WriteLine(bad?"FAILED reply demo":"PASS reply demo");Environment.Exit(0);
+    }
+}
