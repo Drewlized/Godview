@@ -101,7 +101,10 @@ static partial class LiveTrial
     [STAThread] static int Main(string[] args){
         if(args.Length>0){
             if(args[0]=="--window")ShowWindow(args[1],new(int.Parse(args[2]),int.Parse(args[3]),int.Parse(args[4]),int.Parse(args[5])),args[6],args[7]=="main",args[7]=="quiet");
-            if(args[0]=="capture")return CaptureTrial();
+            if(args[0]=="capture"){
+                AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("ONLY-FIXTURE"));
+                try{return CaptureTrial();}catch(Exception e){Log("FAIL capture trial · "+e.ToString().ReplaceLineEndings(" "));return 1;}
+            }
             if(args[0]=="--moving")Moving(args[1],new(int.Parse(args[2]),int.Parse(args[3]),int.Parse(args[4]),int.Parse(args[5])));
             if(args[0]=="--tone")Tone(double.Parse(args[1],System.Globalization.CultureInfo.InvariantCulture));
             return 0;
@@ -154,6 +157,10 @@ static partial class LiveTrial
         }
         Point Center(string n)=>new(places[n].X+places[n].Width/2,places[n].Y+places[n].Height/2);
         Check(eyes.Reaches(Center("Alpha")),"A click on a free place would reach the window");
+        foreach(var (n,on) in new[]{("Alpha",true),("Beta",false)}){
+            time.Restart();var under=eyes.Under(Center(n));
+            Check(under!=null && under.Any(c=>c.Kind=="Button" && c.Name==n && c.Enabled==on),$"It names “{n}” for the spot under the mouse",$"{(under==null?"no answer":string.Join(" in ",under.Select(c=>$"{c.Kind} “{c.Name}”")))}, {time.ElapsedMilliseconds} ms");
+        }
 
         var blue=places["Blue"];
         using(var cover=new Other("--window","Cover",(blue.X+30).ToString(),(blue.Y-60).ToString(),"300","260","Magenta","quiet")){
@@ -204,6 +211,8 @@ static partial class LiveTrial
             ("The mouse",()=>mouse_event(1,60,-45,0,0),["moved the mouse"]),
             ("Another window in front",()=>{SetForegroundWindow(other.Window);if(GetForegroundWindow()!=other.Window)other.Say("front");},["Another window","can’t see","Something covers"]),
             ("A key",()=>{keybd_event(0x87,0,0,0);Thread.Sleep(40);keybd_event(0x87,0,2,0);},["key or button","wheel or a key"]),
+            // A turn during one of GODVIEW's own clicks can't be told from the click, so a wheel is turned a few notches, as people do.
+            ("The scroll wheel",()=>{for(int i=0;i<5;i++){mouse_event(0x800,0,0,-120,0);Thread.Sleep(35);}},["wheel or a key"]),
         };
         foreach(var way in ways){
             var took=new List<long>();var odd=new List<string>();int more=0,few=0;keys=0;
@@ -225,7 +234,7 @@ static partial class LiveTrial
         }
         {
             Front(main);using var eyes=new Desktop.LiveWindowEyes(main.Window);
-            var end=await new LiveLoop(plan,eyes,new Quiet(),null,Desktop.LiveMouse(),n=>n=="Leave").Run(default);
+            var end=await new LiveLoop(plan,eyes,new Quiet(),null,Desktop.LiveMouse(),n=>n=="Leave",lastInput:Desktop.LastInputAt).Run(default);
             Check(end.Text.Contains("Leave") && Up(),"A control that needs a question is refused before it starts",end.Text);
         }
         PostThreadMessage(thread,0x12,0,0);

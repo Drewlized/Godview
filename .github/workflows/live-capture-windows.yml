@@ -19,6 +19,3 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: pwsh -NoProfile -File tests/live-mode/windows/LiveTrial.ps1 -DisposableSession -Capture
-      - name: What .NET wrote about a crash
-        if: failure()
-        run: Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='.NET Runtime'} -MaxEvents 3 -ErrorAction SilentlyContinue | ForEach-Object { $_.Message }

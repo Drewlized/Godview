@@ -31,8 +31,8 @@ public static partial class Desktop
 
         internal LiveWindowEyes(nint window){
             this.window=window;pid=Check(window);
-            root=AutomationElement.FromHandle(window);page=CurrentPage(window);
-            if(Operator.ShowsThrough(window))throw new InvalidOperationException("That window is see-through, so I can’t watch it safely.");
+            root=AutomationElement.FromHandle(window);page=ShownPage(window);
+            if(SeeThrough(window))throw new InvalidOperationException("That window is see-through, so I can’t watch it safely.");
             // Covers all displays. Unlike GetDC, it may be given back on another thread than the one that asked for it.
             screen=CreateDC("DISPLAY",null,null,0);memory=CreateCompatibleDC(screen);
             foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty,AutomationElement.IsEnabledProperty})cache.Add(p);
@@ -126,12 +126,19 @@ public static partial class Desktop
             });
             try{return ask.Wait(400)?ask.Result:null;}catch(AggregateException){return null;}
         }
+        // Browsers and many apps draw without a surface of Windows' own. That alone lets nothing through. Transparency and holes do.
+        static bool SeeThrough(nint h)=>WindowShape(h,out _)==3 || (NativeStyle(h,-20)&0x80000)!=0 &&
+            (!GetLayeredWindowAttributes(h,out _,out byte alpha,out uint how) || (how&1)!=0 || (how&2)!=0 && alpha<255);
+        [DllImport("user32.dll")] static extern bool GetLayeredWindowAttributes(nint h,out uint key,out byte alpha,out uint how);
         /// <summary>The person agreed to one page. Another tab in the same window is another place.</summary>
         void SamePage(){
-            if(page==null || OnOtherPage)return;
+            // Once in a while is enough, because it takes as long as reading a part of the list.
+            if(page==null || OnOtherPage || Environment.TickCount64-pageAt<400)return;
+            pageAt=Environment.TickCount64;
             var now=CurrentPage(window);
             if(now!=null && now.Document!=page.Document)OnOtherPage=true;
         }
+        long pageAt;
         internal volatile bool OnOtherPage;
         public void Dispose(){own.Dispose();Drop();DeleteDC(memory);DeleteDC(screen);}
     }
@@ -159,7 +166,13 @@ public static partial class Desktop
     }
     internal static Rectangle LiveArea(nint window)=>Bounds(window);
     /// <summary>Which page a browser shows. Null for other programs.</summary>
-    internal static string? LivePage(nint window)=>CurrentPage(window)?.Document;
+    internal static string? LivePage(nint window)=>ShownPage(window)?.Document;
+    // A browser prepares its list only when somebody asks for it the first time. Give it a moment.
+    static PageMark? ShownPage(nint window){
+        if(!Browser(window))return null;
+        for(long end=Environment.TickCount64+2500;;Thread.Sleep(120))
+            {var page=CurrentPage(window);if(page!=null || Environment.TickCount64>end)return page;}
+    }
     internal static IMouseWire LiveMouse()=>new WindowsMouse(null);
     /// <summary>The program that plays the window's sound. Store apps live inside a frame of Windows' own.</summary>
     internal static uint ProcessNumber(nint window){

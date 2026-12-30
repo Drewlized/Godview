@@ -109,6 +109,7 @@ internal static class SpokenOrder
         // Some recognisers leave the apostrophe out.
         string text=Regex.Replace(Plain(sentence),@"\b(that|there|it|what|let)s\b|\b(you|we)re\b|\b(do|wo|ca|did|does|is|should|would|could)nt\b",
             m=>m.Groups[1].Success?m.Groups[1].Value+" s":m.Groups[2].Success?m.Groups[2].Value+" re":m.Groups[3].Value+"n t");
+        text=Regex.Replace(text,@"\bplea(?:s|d|sed)?\b","please"); // Recognised a little short.
         string kind=Plain(order);bool go=kind=="go",stop=!go;
         if(!Kinds.TryGetValue(kind,out var verbs))verbs=Regex.Escape(kind);
         me=Plain(me);
@@ -149,6 +150,12 @@ internal static class SpokenOrder
             return true;
         }
         return false;
+    }
+    /// <summary>Whether a sentence that isn't over yet turns to me, and what I should do is still to come: "nova", "nova please".</summary>
+    internal static bool Addressed(string sentence,string me){
+        me=Plain(me);if(me=="")return false;
+        string text=NameIn(Plain(sentence),me,false);
+        return Regex.IsMatch(text,@"\bmyname(?: \w+){0,2}$") && !Refused.IsMatch(text) && !Reported.IsMatch(text) && !Regex.IsMatch(text,@"\b(?:keep|continue|carry on)\b");
     }
     // Speech recognition writes unusual names in its own way, such as "no va" or "nover".
     // Stopping once too often does no harm, so for "stop" a name may also begin with another sound, such as "zova".

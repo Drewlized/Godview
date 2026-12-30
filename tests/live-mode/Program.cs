@@ -23,6 +23,10 @@ Check(SpokenOrder.IsFor("robin go","go","Robin"),"go");
 Check(!SpokenOrder.IsFor("dobin go","go","Robin"),"go needs the right name");
 Check(SpokenOrder.IsFor("dobin stop","stop","Robin"),"stop allows a misheard name");
 
+foreach(string open in new[]{"robin","okay robin","robin please","robin could you"})Check(SpokenOrder.Addressed(open,"Robin"),"turns to me: "+open);
+foreach(string shut in new[]{"kim please","robin don't","robin keep","she said robin","robin please could you all","the"})Check(!SpokenOrder.Addressed(shut,"Robin"),"nothing to wait for: "+shut);
+Check(SpokenOrder.IsFor("robin plea stop now","stop","Robin"),"please, recognised a little short");
+
 // ---- Which one
 foreach(var (said,want) in new(string,int?)[]{("that one",0),("i like this picture",0),("the previous one",-1),("no the one before",-1),("the next one please",1),("the one after that",1),("two back",-2),("go back two",-2),
     ("two pictures ahead",2),("skip two",2),("three before that one",-3),("this one no wait the next one",1),("the next one actually the previous one",-1),("the previous one no this one",0),("not this one the next one",1),
@@ -39,6 +43,8 @@ Check(LivePlan.Read(Json(then:"Delete all"),ask)==null,"a last step the person n
 Check(LivePlan.Read(Json(order:"dance"),ask)==null,"an unknown order");
 Check(LivePlan.Read(Json(order:"go"),ask)==null,"an order the request doesn't speak of");
 Check(LivePlan.Read(Json(me:"Kim"),ask) is {Me:""},"a name the person never said is dropped");
+Check(LivePlan.Read(Json(press:"Scan",then:"Finish",me:"lady"),"Keep tapping Scan until the lady says stop, then tap Finish.") is {Me:"",Press:"Scan"},"who gives the order isn't who it is for");
+Check(LivePlan.Read(Json(press:"Print",then:"Halt",me:"Kim"),"You are Kim. Press Print until you are told to stop, then Halt.") is {Me:"Kim"},"my name for this job");
 Check(LivePlan.Read(Json(start:"Install"),ask) is {Start:""},"a first press the person never named is dropped");
 Check(LivePlan.Read(Json(),"Press Deal and Leave.")==null,"no voice in the request");
 foreach(string bad in new[]{"","[]","{}","null","{\"do\":\"format\"}","{\"do\":\"repeat\"}","not json"})Check(LivePlan.Read(bad,ask)==null,"bad answer: "+bad);
@@ -275,6 +281,10 @@ foreach(var (what,act) in new(string,Action<World>)[]{("stop",w=>w.Stop!.Cancel(
     var (_,w)=await Play(deal,w=>{Thread.Sleep(200);w.Say("max stop");Thread.Sleep(400);int n=w.Clicks.Count;w.Items=[];Thread.Sleep(150);w.Items=[Deal(),Leave];Thread.Sleep(300);w.After=w.Clicks.Count-n;w.Items=[];Thread.Sleep(700);w.Items=[Deal(),Leave];Thread.Sleep(300);w.More=w.Clicks.Count>n+w.After;w.Stop!.Cancel();});
     Check(w.After==0,"after the order, a page that blinks doesn't start it again");Check(w.More,"a new round does");
 }
+{
+    var (_,w)=await Play(deal,w=>{Thread.Sleep(300);w.Say("max",false,7);Thread.Sleep(60);int n=w.Clicks.Count;Thread.Sleep(500);w.After=w.Clicks.Count-n;w.Say("max keep",false,7);Thread.Sleep(300);w.More=w.Clicks.Count>n+w.After;w.Stop!.Cancel();});
+    Check(w.After==0 && w.More,"it hears out who says my name, then goes on");
+}
 foreach(string fine in new[]{"Start","Stop","Print next","Deal","Leave","Next (N)","▲","Start ▸"})Check(!Desktop.LiveRisk(fine),"an ordinary name: "+fine);
 foreach(string bad in new[]{"Buy now","Send","Delete","Delete all","Start payment","Stop sharing","Submit","Sign in","Confirm order","Enviar","Löschen"})Check(Desktop.LiveRisk(bad),"a name that needs a question: "+bad);
 var ways=new(string What,Action<World> Do)[]{("stop",w=>w.Stop!.Cancel()),("the mouse",w=>w.Nudge()),("a key",w=>w.Key=true),("another window",w=>w.Window=7),("the window is gone",w=>w.Blind=true),("something on top",w=>w.Covered=true)};
@@ -327,7 +337,7 @@ sealed class World:ILiveEyes,ILiveEars,IMouseWire,ILiveKeys
     internal readonly object Gate=new();internal LiveLoop? Loop;internal CancellationTokenSource? Stop;
     internal volatile IReadOnlyList<LiveControl> Items=[];internal readonly List<string> Clicks=[];
     internal bool More,IsDown,Key,Blind;internal volatile bool Holding,Covered,Dead;internal volatile IReadOnlyList<LiveControl>? Swapped;internal volatile bool Turning;internal uint Input=>Turning?(uint)(Environment.TickCount64/40*40):0;internal int Left,After,Downs;internal nint Window=1;Point at=new(500,350);
-    internal void Say(string text,bool final=true)=>Loop!.Tell(new(text,final,Environment.TickCount64/1000,Environment.TickCount64));
+    internal void Say(string text,bool final=true,long began=-1)=>Loop!.Tell(new(text,final,began<0?Environment.TickCount64/1000:began,Environment.TickCount64));
     internal void Nudge()=>at.Offset(25,10);
     public bool Look(LiveFrame f){if(Blind)return false;f.Size(640,400);f.At=Now;Draw?.Invoke(f);return true;}
     public IReadOnlyList<LiveControl>? Controls()=>Items;
