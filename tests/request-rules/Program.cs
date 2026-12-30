@@ -16,7 +16,7 @@ object? AppPart(string name, params object?[] args) => Method("Desktop", name)?.
 object? Named(string name, params object?[] args) => Method("AppNames", name)?.Invoke(null, args);
 string Command(string q) => ((string)Call("Actions", "CommandText", q)!).TrimEnd('.', '?', '!').ToLowerInvariant();
 
-object Page(string address, string document) => Activator.CreateInstance(app.GetType("DrewOrbit.Desktop+PageMark", true)!, Any | BindingFlags.Instance, null, new object[] { address, document }, null)!;
+object Page(string address, string document, bool whole = false) => Activator.CreateInstance(app.GetType("DrewOrbit.Desktop+PageMark", true)!, Any | BindingFlags.Instance, null, new object[] { address, document, whole }, null)!;
 bool SameView(string before, string now, object? page, object? live)
 {
     var method = Method("Desktop", "SameView")!;
@@ -31,6 +31,11 @@ else
     Check(!SameView("Inbox (3)", "Inbox (4)", mail, Page("https://mail.example/message", "42.7")), "Another address is another page");
     Check(!SameView("Inbox (3)", "Inbox (4)", mail, Page("https://mail.example/inbox", "42.9")), "The same address in another tab, or reloaded, is another page");
     Check(!SameView("Inbox (3)", "Inbox (4)", mail, null), "A page that cannot be read is not trusted");
+    var chat = Page("https://chat.example/v2/", "42.1", true);
+    Check(!SameView("Chat, Dana", "Chat, Sam", chat, Page("https://chat.example/v2/", "42.1", true)), "Another chat in an app is another view, also at the same address");
+    Check(SameView("(3) Chat, Dana", "(4) Chat, Dana", chat, Page("https://chat.example/v2/", "42.1", true)) && SameView("Chat, Dana", "(1) Chat, Dana", chat, Page("https://chat.example/v2/", "42.1", true)), "An app may change its unread count");
+    Check(!SameView("Room (3)", "Room (4)", chat, Page("https://chat.example/v2/", "42.1", true)), "A number at the end can name another chat");
+    Check(!SameView("(3) Chat, Dana", "(4) Chat, Dana", chat, Page("https://chat.example/v2/", "42.2", true)), "Another page in an app is another view");
     Check(!SameView("Notes", "Other notes", null, null), "Other programs still need the same title");
     Check(SameView("Notes", "Notes", null, null), "An unchanged title needs no page read");
 }
