@@ -181,6 +181,7 @@ public partial class Popup : Window
         if(!check){SpeakerFilter.Load();voice.AcceptSpeaker=SpeakerFilter.Allow;Streaming.PartialVoice=()=>SpeakerFilter.Enabled;Brain.Vocabulary=q=>Lessons.Mine.Hint(q);}
         Operator.Locate=ScreenText.Locate;
         Restore();
+        HistoryPrune();
         loaded=true;
         Home();
         State(0);
