@@ -37,3 +37,11 @@ The combined Linux cross-build at 500e74566d622da5ccb9cf117d85fa7e37fc08db passe
 [Run 52741796008](https://github.com/Drewlized/Godview/actions/runs/52741796008) at 231219eea4c4e8cbef47c68601972b4d5b6ac03f and [run 52742174769](https://github.com/Drewlized/Godview/actions/runs/52742174769) at 016a3d6c2b7d0cdda549bb724eb821bd3ce6ae1b each passed 162 original offline checks. [Run 52742268555](https://github.com/Drewlized/Godview/actions/runs/52742268555) at 8cee1a23a029aa368f3ce1b6bf545d0d201db115 passed 167 after adding five checks in Verify.cs. All three runs passed the Windows job and candidate and baseline startup/restart jobs.
 
 The added cases run the application scorer against tied labels and learned aliases, check inspection identity and exercise one-shot selection and three-state toggling with simulated callbacks. They do not exercise live clicks. Reproduce with `pwsh -NoProfile -File tests/Offline.ps1` in the Windows workflow environment.
+
+## P0-07 • 57bb30f0509b158b9b0f1533bc18c2fd9e652d78
+
+Desktop.Execute captures the image's control-view hyperlink before focus or pointer feedback. ValidateClick rechecks the inspection, nearby reference and live control after the input callback on fallback routes. ImageLinkGuard.RequireCurrent rejects changes to the parent identity, usability, center containment, full name or exposed ValuePattern value. A bound link must also match. See [UI Automation IsEnabled](https://learn.microsoft.com/en-us/dotnet/api/system.windows.automation.automationelement.automationelementinformation.isenabled).
+
+Linux, .NET 10.0.405, Windows x64 Release cross-build passed with zero warnings and errors. The control-transition fixture passed 7 toggle, 6 selection (including provider loss after dispatch) and 6 image-link cases. Guide-match passed 6 ranking and 4 inspection checks. The fixtures exercise predicates and callbacks without a live UIA provider.
+
+Next on Windows, replace a link around an unchanged image during pointer feedback. Repeat with a disabled parent, moved bounds, a changed URL and an unchanged control. Count actual invocations and destinations. Expect zero for changed targets and one for the stable case. A provider can omit or cache its URL, change before Execute begins or change after the last read. No physical result or score change claimed.
