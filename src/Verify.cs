@@ -787,6 +787,21 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(activeTalk.IsCancellationRequested && pendingTurns.Count==0 && session==null,
                     "Confirmed stop cancels active work and clears pending speech");
             }
+            foreach(string interruption in new[]{"cancel that","stop it","stop","cancel"}){
+                using var finishingOwner=new CancellationTokenSource();
+                session=finishingOwner;State(2,"Acting");
+                pendingTurns.Enqueue(("synthetic follow-up",null,Now,phrase));
+                DeliverWords(StampDelivery(),interruption,false,[],default);
+                var finalDelivery=StampDelivery();
+                var draining=FinishWithSpeech(finishingOwner);
+                Assert(!draining.IsCompleted && session==finishingOwner && pendingTurns.Count==1,
+                    "Partial interruption retains the finishing owner: "+interruption);
+                await Dispatcher.InvokeAsync(()=>DeliverWords(finalDelivery,interruption,true,[],default));
+                await draining.WaitAsync(TimeSpan.FromSeconds(3));
+                Assert(finishingOwner.IsCancellationRequested && pendingTurns.Count==0 &&
+                    session==null && possibleStop==null && lastDelivery==finalDelivery.Sequence,
+                    "Stamped final cancels before queue advancement: "+interruption);
+            }
             var free=new Remote(Remote.Router,Remote.Auto,true,false,"placeholder");
             Assert(free.Valid && !new Remote(Remote.Router,"paid",true,false,"placeholder").Valid && Remote.Bundled().All(x=>new Remote(Remote.Router,x.Id,x.Vision,false,"x").Valid),"Only free OpenRouter routes");
             Assert(System.Text.Encoding.UTF8.GetString(free.Payload(new(),false)).Contains("max_price"),"Zero-price provider filter");

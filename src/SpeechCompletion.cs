@@ -15,6 +15,13 @@ public partial class Popup{
         try{
             while(session==owner){
                 owner.Token.ThrowIfCancellationRequested();
+                // The final callback is stamped with this owner. Ending the
+                // task now would discard it and could start queued input.
+                // ExpireStopHold already bounds the wait for either prefix.
+                if(possibleStop is {} hold && holdOwner==owner){
+                    await hold.Task.WaitAsync(owner.Token);
+                    continue;
+                }
                 var tail=speakerTail;
                 if(mode==2 && !tail.IsCompletedSuccessfully){
                     long remaining=deadline-Now;
