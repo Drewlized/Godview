@@ -72,7 +72,7 @@ internal static class DetailReader {
         lanes.Run(async()=>{
             using var image=new Bitmap(size.Width,size.Height,PixelFormat.Format24bppRgb);
             using(var g=Graphics.FromImage(image))capture(g);
-            var match=await ReadCore(image,label,token,false,null).ConfigureAwait(false);
+            var match=await ReadCore(image,DisplayPhrase.Key(label),token,false,null,display:true).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             var crop=DisplayPatch.Crop(match.MatchBounds,size,new Point(match.X,match.Y));
             var pixels=crop.IsEmpty?Array.Empty<byte>():ReadDisplayPatch(image,crop);
@@ -85,12 +85,12 @@ internal static class DetailReader {
         finally{image.UnlockBits(bits);}
     }
 
-    static async Task<Result> ReadCore(Bitmap input,string label,CancellationToken token,bool detail,List<Word>? observations){
+    static async Task<Result> ReadCore(Bitmap input,string label,CancellationToken token,bool detail,List<Word>? observations,bool display=false){
         token.ThrowIfCancellationRequested();
         var engine=OcrEngine.TryCreateFromUserProfileLanguages()??throw new InvalidOperationException("Windows needs an OCR language pack.");
         RectangleF? hit=null;
         var lines=new List<string>();
-        bool search=label.Length>=2;
+        bool search=display?DisplayPhrase.Searchable(label):label.Length>=2;
         foreach(int scale in search?new[]{1,2}:new[]{detail?2:1}){
             foreach(var (core,tile) in Regions(input.Size,scale)){
                 token.ThrowIfCancellationRequested();
@@ -129,14 +129,21 @@ internal static class DetailReader {
                         if(owned.Length>0)lines.Add(owned.Length==words.Length?line.Text:string.Join(" ",owned.Select(w=>w.Text)));
                     }
                     if(!search)continue;
+                    var displayLine=display?new DisplayPhrase(words.Select(w=>w.Text).ToArray()):null;
                     for(int start=0;start<words.Length;start++){
+                        int last=displayLine?.MatchEnd(start,label)??-1;
+                        if(display && last<0)continue;
                         var span=boxes[start];
                         string phrase="";
                         for(int end=start;end<words.Length;end++){
                             span=RectangleF.Union(span,boxes[end]);
-                            phrase=VideoGoal.Clean(phrase+" "+words[end].Text);
-                            if(phrase.Length>label.Length)break;
-                            if(phrase!=label)continue;
+                            if(display){
+                                if(end!=last)continue;
+                            }else{
+                                phrase=VideoGoal.Clean(phrase+" "+words[end].Text);
+                                if(phrase.Length>label.Length)break;
+                                if(phrase!=label)continue;
+                            }
                             // Reject clipped words along interior tile edges.
                             if((tile.Left>0 && span.Left<=tile.Left+2) || (tile.Top>0 && span.Top<=tile.Top+2) ||
                                (tile.Right<input.Width && span.Right>=tile.Right-2) ||

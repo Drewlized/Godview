@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 namespace DrewOrbit;
 public static partial class Desktop{
     internal static string? ScreenTerm(string cmd)=>
-        ScreenLookup.Parse(cmd) is {} search ? VideoGoal.Clean(search.Label) : null;
+        ScreenLookup.Parse(cmd) is {} search ? DisplayPhrase.Key(search.Label) : null;
 
     internal static bool CurrentSearch(SearchSnapshot snapshot)=>snapshot.IsCurrent(Monitors(),Environment.TickCount64);
 
@@ -110,8 +110,8 @@ public partial class Popup{
     }
 
     async Task<string> FindOnDisplays(ScreenLookup lookup,CancellationToken token){
-        string term=VideoGoal.Clean(lookup.Label);
-        if(term.Length<2)return "Which words should I find on the display?";
+        string term=lookup.Label.Trim();
+        if(!DisplayPhrase.Searchable(DisplayPhrase.Key(term)))return "Which words should I find on the display?";
         HideGuide();
         floatingWords?.Hide();
         Desktop.SearchSnapshot? snapshot=null;

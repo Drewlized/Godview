@@ -430,6 +430,16 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             });
             Log("Corner: "+edgeMatch+" / "+Desktop.ScreenTerm("find pluto across all three screens"));
             Assert(edgeMatch.area.X>3700 && edgeMatch.area.Y>1900 && Desktop.ScreenTerm("find pluto across all three screens")=="pluto","Full resolution corner search across three displays with negative offsets");
+            var signedMatch=await Desktop.LocateScreen("-425",default,
+                [new Desktop.Monitor(1,"MAIN",new(0,0,800,400),true)],(dc,r)=>{
+                    dc.Clear(System.Drawing.Color.White);
+                    using var f=new System.Drawing.Font("Arial",64,System.Drawing.GraphicsUnit.Pixel);
+                    dc.DrawString("425",f,System.Drawing.Brushes.Black,90,40);
+                    dc.DrawString("-425",f,System.Drawing.Brushes.Black,90,230);
+                });
+            Log("Signed display search: "+signedMatch);
+            Assert(signedMatch.area.IsEmpty || signedMatch.area.Y>200,
+                "A negative display lookup must never point to the unsigned row");
             int displayPaints=0;
             var vanishedLabel=await Desktop.LocateScreen("pluto",default,
                 [new Desktop.Monitor(1,"MAIN",new(0,0,800,400),true),

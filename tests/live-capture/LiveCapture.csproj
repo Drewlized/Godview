@@ -14,5 +14,6 @@
     <Compile Include="../../src/DisplayPatch.cs" />
     <Compile Include="../../src/VisibleCapture.cs" />
     <Compile Include="../../src/OcrSlots.cs" />
+    <Compile Include="../../src/DisplayPhrase.cs" />
   </ItemGroup>
 </Project>

@@ -163,6 +163,31 @@ Check(Desktop.MiddleMonitor([rightPanel,left,mainPanel])==mainPanel,"unique hori
 Check(Desktop.MiddleMonitor([left,mainPanel,stacked])==null,"two displays tied at middle");
 Check(Desktop.MiddleMonitor(displays)==null,"no middle in even layout");
 Check(Desktop.MiddleMonitor([mainPanel])==mainPanel,"single monitor retained");
+static string Hits(string label,params string[] words){
+    var line=new DisplayPhrase(words);
+    var key=DisplayPhrase.Key(label);
+    return string.Join(",",Enumerable.Range(0,words.Length)
+        .Select(i=>(i,end:line.MatchEnd(i,key))).Where(x=>x.end>=0).Select(x=>$"{x.i}-{x.end}"));
+}
+Check(Hits("+42","balance","+","42")=="1-2","split positive sign after a label");
+Check(Hits("42","balance","+","42")=="","bare target excludes split positive sign");
+Check(Hits("−42","42","−42")=="1-1","signed OCR value");
+Check(Hits("42","−","42","or","42")=="3-3","exclude split negative sign");
+Check(Hits("-42","−","42")=="0-1","include sign in guide bounds");
+Check(Hits("42","42","%","and","42%")=="","percent cannot match bare number");
+Check(Hits("42%","42","％")=="0-1","split fullwidth percent");
+Check(Hits("12.50","12","50","12.50")=="2-2","decimal distinct from spaced digits");
+Check(Hits("12,50","12.50","12",",","50")=="1-3","decimal comma retains separator");
+Check(Hits("50","12",".","50")=="","fraction cannot match standalone number");
+Check(Hits("$12.50","$","12",".","50")=="0-3","split currency and decimals");
+Check(Hits("12:30","12","30","12:30")=="2-2","clock punctuation");
+Check(Hits("C++","C#","C","+","+")=="1-3","programming label symbols");
+Check(Hits("C#","C++","C#")=="1-1","hash label distinct from plus");
+Check(Hits("Sign in","SIGN-IN")=="0-0","ordinary hyphenated label");
+Check(Hits("Print queue","Print","queue:")=="0-1","ordinary label punctuation");
+Check(Hits("错误","错误","错误")=="0-0,1-1","duplicate Unicode labels remain ambiguous");
+Check(Hits("7","17","7","70")=="1-1" && DisplayPhrase.Searchable("7"),"single exact digit");
+Check(!DisplayPhrase.Searchable("") && !DisplayPhrase.Searchable("x"),"empty and single letter remain rejected");
 foreach(var alias in new[]{"middle","center","centre"})
     Check(ScreenLookup.Parse($"find total on the {alias} screen")==new ScreenLookup("total",alias+" screen"),"OCR scope "+alias);
 var matchSnapshot=new Desktop.SearchSnapshot(displays,10000);
