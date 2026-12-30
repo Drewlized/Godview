@@ -21,7 +21,7 @@ internal sealed class PartHealth(TimeProvider clock,int allowed,params int[] wai
             if(now<until)return false; // Work that began before the rest.
             if(working && now-since>=Healthy)rests=0;
             // Failures hours apart are separate events.
-            if(now-failedAt>Apart)failures=0;
+            if(now-(until>failedAt?until:failedAt)>Apart)failures=0;
             working=false;failedAt=now;
             if(++failures<allowed)return false;
             until=now.AddSeconds(waitSeconds[Math.Min(rests,waitSeconds.Length-1)]);

@@ -137,6 +137,7 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     brain.Model="27B";Check((await Ask()).Contains("still loading"),"27B says that the card is busy");
     holder.Kill();holder.WaitForExit();brain.Model="4B";Brain.BusyMs=0;brain.Release();
     Check(await Ask()=="Hello." && Last().Contains("Vulkan0"),"the card is used again when that copy is gone");
+    int closings=CardWatch.Closings;brain.Release();Check(CardWatch.Closings==closings+1,"the watch of the card ends with the engine");
 }
 {
     // Each kind of request keeps its own slot, so its instructions are read once.
@@ -156,6 +157,10 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     const long FourB=3L<<30;
     room.Placed(FourB);room.Look(1200);Later(10);
     Check(Enumerable.Range(0,20).All(_=>{Later(2);return room.Look(1100)==CardNeed.None;}),"little room since the start is the model's own doing");
+    room.Placed(FourB);room.Look(9000);Later(3);room.Look(3000);Later(3);room.Look(1200);Later(10);
+    Check(room.Look(1200)==CardNeed.None && room.Look(1100)==CardNeed.None,"what the model takes while it loads is its own doing");
+    room.Placed(FourB);room.Look(1300);Later(10);room.Look(5000);
+    Check(room.Look(1400)==CardNeed.None && room.Look(1400)==CardNeed.Soon,"a resting model gives memory back, and what falls after that is somebody else's");
     room.Placed(FourB);room.Look(9000);Later(10);
     Check(room.Look(1400)==CardNeed.None && room.Look(6000)==CardNeed.None && room.Look(1400)==CardNeed.None,"one low reading is not enough");
     Check(room.Look(1400)==CardNeed.Soon,"two in a row are");
@@ -236,6 +241,8 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     part.Worked();Check(!part.Failed() && !part.Failed() && part.Failed() && Rests()==600,"one good answer doesn't shorten the next rest");
     part.Worked();Later(601);part.Worked();part.Failed();part.Failed();Check(part.Failed() && Rests()==10,"ten good minutes do");
     part.Worked();part.Failed();part.Failed();Later(3600);Check(!part.Failed(),"failures an hour apart don't add up");
+    part.Failed();part.Failed();part.Worked();Rests();Check(part.Failed(),"an old success that arrives during the rest changes nothing");
+    var slow=new PartHealth(time,3,900);slow.Failed();slow.Failed();slow.Failed();Later(901);Check(slow.Failed(),"one failure is enough after a long rest too");
 }
 brain.Dispose();await Task.Delay(300);Directory.Delete(dir,true);
 Console.WriteLine(passed+" checks passed.");
