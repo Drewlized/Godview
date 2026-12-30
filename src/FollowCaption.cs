@@ -20,6 +20,7 @@ internal sealed class FollowCaption:LabelSurface{
             Forms.Screen.PrimaryScreen?.DeviceName??"",screens.Select(s=>s.DeviceName).ToArray(),Visible,state);
         var area=screens.FirstOrDefault(s=>s.DeviceName==name)?.WorkingArea??Rectangle.Empty;
         if(area.Width<150 || area.Height<110)throw new InvalidOperationException();
+        if(FullScreen.Hidden(area,Quiet)){Hide();return;}
         string text=Short(words,state);
         double scale=ScaleAt(area);
         using var image=Render(text,(int)Math.Round(18*scale),Color.White,false,Math.Min((int)(510*scale),area.Width-20),state);

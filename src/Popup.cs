@@ -217,6 +217,7 @@ public partial class Popup : Window
         // even when they switched windows while Orbit was already pinned.
         if(message==0x21 && !modal && session==null && attach==0)
             previous=Desktop.Target(previous);
+        if(message==0x312)TalksNow();
         if(message==0x312 && !modal)
         {
             handled=true;
@@ -229,6 +230,7 @@ public partial class Popup : Window
     void Reveal(bool talk)
     {
         if(modal) return;
+        TalksNow();
         previous=Desktop.Target(previous);
         if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
         // Take the final size first, so the menu never flashes up before the bar.
@@ -582,7 +584,7 @@ public partial class Popup : Window
                 if(Edition.MicrophoneTaken){Home("Microphone in use",Edition.MicrophoneHelp);installedOpen=true;return;}
                 _=brain.WakeIfResting();
                 Home("Listening…","Pause to send or tap the orb");
-                State(1,"Mic on");OpenSpokenTurn();
+                State(1,"Mic on");TalksNow();OpenSpokenTurn();
                 text=await voice.ListenAsync(v=>{if(!token.IsCancellationRequested)hearMeter.Offer(Orb.Input=SmallOrb.Input=v);},token);
                 token.ThrowIfCancellationRequested();
                 windowsAsked=windowsAsked with{Click=SpokenTurnNeedsClick};
