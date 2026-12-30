@@ -486,7 +486,6 @@ public partial class Popup : Window
         if(needsVerb)return !Regex.IsMatch(q,@"^(?:actually|instead|new request|scratch that)\b");
         return !Regex.IsMatch(q,lead+action+@"\b") && !Desktop.RecoveryRequest(text);
     }
-    int activeTrace;
     Desktop.PageStep? recentPage,restoredLinks;
     (CancellationTokenSource? Owner,long Time,string Text)? lastSpoken;
     async Task ForgetSpoken(long time){
@@ -517,7 +516,7 @@ public partial class Popup : Window
         using var current=new CancellationTokenSource();
         session=current;
         var token=current.Token;
-        int traceId=turn>0?turn:-(++typedId);activeTrace=traceId;
+        int traceId=turn>0?turn:-(++typedId);
         void TraceStep(string step)=>Flow(traceId,step);
         TraceStep(fromMic?"speech dispatched":"request");
         bool spoken=text==null;
@@ -770,7 +769,7 @@ public partial class Popup : Window
             }
             else if(orbitMark!=null){State(2,"Acting");answer=await Desktop.RenderMark(orbitMark,token);read=false;}
             else if(!check && !conversationOnly && DraftEvidence.IsDraft(q) && !Intent.IsDiscussion(q)){
-                answer=await Operate(q,target,token);
+                answer=await Operate(q,target,token,traceId);
             }
             else if(!check && !conversationOnly && shellIcon && point!=null){
                 if(Navigate.IsChecked!=true)await Review(q,"Open the installed program at your pointer?","Open",token);
@@ -802,7 +801,7 @@ public partial class Popup : Window
                 answer=await Uncovered(target,token,()=>Desktop.RunTabWork(target,tabTask,token,RequireReadyToDispatch));
             }
             else if(!check && !conversationOnly && Navigate.IsChecked==true && Desktop.Browser(target) && Operator.Sequence(q)){
-                answer=await Operate(q,target,token);
+                answer=await Operate(q,target,token,traceId);
             }
             else if(!check && !conversationOnly && Navigate.IsChecked==true && Desktop.Browser(target) && Desktop.WebGoal(cmd,Desktop.Name(target)) is {} query){
                 State(2,"Acting");answer=await Uncovered(target,token,()=>Desktop.GoogleInTab(target,query.text,query.photos,token,TraceStep));
@@ -949,7 +948,7 @@ public partial class Popup : Window
                 var choice=request==2 && !Desktop.AtPointer(q) && Desktop.DirectLabel(q)==""?await RouteSpoken(q,target,token):null;
                 answer=choice?.Kind is "app" or "site" or "system" or "search" or "youtube" or "navigation"
                     ?await Understand(q,target,request,speechTurn,token,point,traceId,choice)
-                    :await Operate(q,target,token,choice?.Kind=="view"?choice.Value:null,point);
+                    :await Operate(q,target,token,traceId,choice?.Kind=="view"?choice.Value:null,point);
                 read=true;
             }
             else if(request==0 && cmd is "help" or "show commands" or "what can you do")
@@ -1054,17 +1053,17 @@ public partial class Popup : Window
         TraceStep(outcome.Step!=null?"verified page":pageRequest.Copies?"copy response":"link response");
         return answer;
     }
-    async Task<string> Operate(string goal,IntPtr h,CancellationToken token,string? intended=null,Desktop.Pointing? anchor=null)
+    async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null)
     {
         if(intended?.StartsWith("visible-link:",StringComparison.Ordinal)==true){
             string title=Desktop.SupportedTitle(goal,intended["visible-link:".Length..]);
             if(check || Navigate.IsChecked!=true || title=="" || !Desktop.Browser(h))
                 return "Which visible link do you want to open?";
             string kind=Regex.IsMatch(goal,@"(?i)\b(?:video|clip)\b")?"video":"link";
-            return await RunPageRequest(h,new("open",kind,title,0,false),null,null,token,activeTrace,null);
+            return await RunPageRequest(h,new("open",kind,title,0,false),null,null,token,traceId,null);
         }
         if(!check && Navigate.IsChecked==true && intended=="refresh" && Desktop.Browser(h)){
-            if(Desktop.ToolbarIntent(goal,true)=="reload")return await RunToolbar("reload",h,token,activeTrace);
+            if(Desktop.ToolbarIntent(goal,true)=="reload")return await RunToolbar("reload",h,token,traceId);
             if(!Regex.IsMatch(goal,@"(?i)\b(?:click|press|tap)\b"))
                 return "Do you want the current tab reloaded or a control inside the page?";
         }
@@ -1088,6 +1087,7 @@ public partial class Popup : Window
             idle.RequireUnchanged();
             token.ThrowIfCancellationRequested();
             var (act,value,x,y)=plan;
+            if(act=="click")Flow(traceId,"click proposed");
             if(evidence!=null && act=="done")
                 return verifiedDraftFields==0?"I haven't verified any field changes. Which field should I fill?":
                     $"I verified {verifiedDraftFields} field {(verifiedDraftFields==1?"entry":"entries")}. Please review the draft. I didn't submit it.";
@@ -1110,7 +1110,10 @@ public partial class Popup : Window
             idle.RequireUnchanged();
             if(!auto){
                 if(Navigate.IsChecked==true && act=="click" && !Desktop.Sensitive(desc) && Desktop.DirectLabel(goal) is {Length:>0} label)
+                {
+                    Flow(traceId,"click deferred to guide");
                     return await PointGuide(label,h,token);
+                }
                 bool ordinary=await Task.Run(()=>Desktop.Automatic(h,act,value,purpose),token);
                 await Review(goal,step+"\n\n"+desc+(ordinary?"\nIncludes verified navigation for this task.":""),ordinary?"Allow task":"Allow step",token);
                 if(ordinary)routineApproved=true;
@@ -1138,10 +1141,13 @@ public partial class Popup : Window
                     await Task.Run(()=>{
                         idle.RequireUnchanged();
                         if(auto && Desktop.AtPointer(goal))anchor?.CheckClick(h);
+                        if(act=="click")Flow(traceId,"click validating");
                         Desktop.Execute(h,act,value,x,y,token,true,evidence,dispatched=>{
+                            if(act=="click")Flow(traceId,dispatched?"click input returned":"click before input");
                             if(!dispatched){idle.RequireUnchanged();RequireReadyToDispatch();}
                             else{idle.RequireInput(Desktop.Measure(),true);independentDispatch=true;}
                         });
+                        if(act=="click")Flow(traceId,"click execution returned");
                         if(evidence!=null && act=="type")verifiedDraftFields++;
                     },token);
                 }
@@ -1151,7 +1157,12 @@ public partial class Popup : Window
             if(independentDispatch)idle.RequireInput(afterDispatch,true);
             idle=afterDispatch;
             steps.Add(desc);
-            if(destination!=null)return await Task.Run(()=>Desktop.Arrived(h,destination,token),token)?"Opened the linked page.":"I clicked once but could not verify the destination.";
+            if(destination!=null){
+                Flow(traceId,"click checking destination");
+                bool arrived=await Task.Run(()=>Desktop.Arrived(h,destination,token),token);
+                Flow(traceId,arrived?"click destination verified":"click destination unconfirmed");
+                return arrived?"Opened the linked page.":"I clicked once but could not verify the destination.";
+            }
 
             if(act=="click" && !Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.ClickComplete(purpose,desc)))return Desktop.AtPointer(goal)?"Clicked where you pointed.":"Clicked "+Desktop.DirectLabel(purpose)+".";
             await Task.Delay(act=="open"?110:240,token);

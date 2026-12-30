@@ -136,11 +136,11 @@ public partial class Popup
                 return "Done.";
             case "view":
                 Attach(2);
-                return await Operate(q,target,token,intent.Value);
+                return await Operate(q,target,token,traceId,intent.Value);
             case "control":
                 if(!Live && !auto)await Review(q,"Inspect the active window locally and plan the next step?","Use Control",token);
                 Attach(2);
-                return await Operate(q,target,token);
+                return await Operate(q,target,token,traceId);
         }
         string? picture=null;
         if(intent.Kind=="see" || Live && intent.Kind=="chat" && ChatNeedsWindow(q) && (brain.Online==null || brain.OnlineVision) && Desktop.Viewable(target))
