@@ -32,16 +32,21 @@ public partial class Popup
         return load;
     }
     Task<Streaming> StartRecognizer()=>StartRecognizer(ref recognizer,static ()=>new Streaming{Completion=Completion});
-    // Loads the speech models shortly after the window is there, so the first press of the
+    // Set by Main, unless Godview starts hidden together with Windows.
+    static bool hearSoon;
+    static bool RoomToHear(){try{return EngineRest.FreeMemoryMiB() is >=4096 && !Edition.MicrophoneTaken;}catch(Exception){return false;}}
+    // The reader that hears the first words takes longest to load, so it loads beside the window
+    // and not after it. Missing files or an error show up at the microphone button, as before.
+    void LoadReader(){if(RoomToHear())_=StartRecognizer();}
+    // Loads the other speech model shortly after the window is there, so the first press of the
     // microphone can hear at once. Nothing listens yet. They stay loaded after the first use
     // anyway, so this only brings that memory forward, and only when plenty is free.
     async void GetReadyToHear(){
         try{
             await Task.Delay(1500);
-            bool Free(int megabytes)=>EngineRest.FreeMemoryMiB() is int free && free>=megabytes;
-            if(Dispatcher.HasShutdownStarted || Edition.MicrophoneTaken || speechSetupNeeded || !Free(4096))return;
+            if(Dispatcher.HasShutdownStarted || speechSetupNeeded || !RoomToHear())return;
             await StartRecognizer();
-            if(Free(4096))await Task.Run(voice.LoadCommandModel);
+            if(RoomToHear())await Task.Run(voice.LoadCommandModel);
         }catch(Exception){} // The microphone button reports a real problem.
     }
     readonly SemaphoreSlim streamLock=new(1);
