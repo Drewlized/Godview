@@ -16,7 +16,7 @@ internal sealed record KnownResult(FastWhy Why,int Done,bool Sent,bool Checked,F
 // What the person hears about known steps. It never claims more than was seen.
 internal static class KnownWords{
     static string List(IReadOnlyList<string> names)=>names.Count<2?"“"+string.Concat(names)+"”":string.Join(", ",names.Take(names.Count-1).Select(n=>"“"+n+"”"))+" and “"+names[^1]+"”";
-    static string So(IReadOnlyList<string> pressed)=>pressed.Count==0?"":" Before that I clicked "+List(pressed)+".";
+    internal static string So(IReadOnlyList<string> pressed)=>pressed.Count==0?"":" Before that I clicked "+List(pressed)+".";
 
     // A list of presses from the person's own words. Null when today's way may go on from here.
     internal static string? Presses(FastResult r,IReadOnlyList<string> pressed){
@@ -29,7 +29,7 @@ internal static class KnownWords{
         return null;
     }
 
-    internal static string Skill(FastResult r,int steps,FastNote[] notes){
+    internal static string Skill(FastResult r,int steps,FastNote[] notes,string tried=""){
         string at=notes.LastOrDefault(n=>n.What==FastEvent.HandedBack).Label??"";
         string name=at.Length>0?"“"+at+"”":"the next step";
         if(r.Finished){
@@ -38,10 +38,12 @@ internal static class KnownWords{
             return open.Length==0?"I did every step, but I couldn’t check the result.":"I did every step, but I couldn’t check the result of "+List(open)+".";
         }
         string why=r.Sent?r.Why==FastWhy.WindowChanged?$"I used {name}, but then another window came in front. I stopped there.":$"I used {name}, but didn’t see the result I expected. I stopped there.":r.Why switch{
+            FastWhy.NotFound when tried.Length>0=>tried,
             FastWhy.NotFound=>$"I couldn’t find {name} in this window.",
             FastWhy.Ambiguous=>$"I see more than one {name} and can’t tell which one is right.",
             FastWhy.Unexpected=>"A window opened that I didn’t expect. Please look at it first.",
             FastWhy.WindowChanged=>"Another window came in front, so I stopped.",
+            FastWhy.Person when tried.Length>0=>tried,
             FastWhy.Person=>at.Length>0?$"{name} is yours to do. I left it alone.":"I waited for you to do your part, and didn’t see it happen.",
             FastWhy.Approval=>$"{name} needs your okay, and I couldn’t ask for it.",
             FastWhy.Refused=>$"I couldn’t use {name} safely, so I left it alone.",
@@ -53,20 +55,23 @@ internal static class KnownWords{
 
 public partial class Popup{
     // Without an answer the ordinary way goes on, in this window and from this measurement.
-    readonly record struct KnownAnswer(string? Answer,Desktop.Activity Idle,IntPtr Window);
+    // Tried: what was done to find a control, for the end of the job if today’s way can't find it either.
+    readonly record struct KnownAnswer(string? Answer,Desktop.Activity Idle,IntPtr Window,string Tried="");
 
     // Only a list of at least two presses. One press has its own quick way already.
     bool WordPlan(string goal,IntPtr h)=>Desktop.FastDesk.PressesOn && !check && h!=0 && Navigate.IsChecked==true && FastAsked.Possible(goal) &&
         !Desktop.AtPointer(goal) && !DraftEvidence.IsDraft(goal) && !Intent.IsDiscussion(goal) && MouseWords.Read(Actions.CommandText(goal))==null;
-    static FastPlanner WordPlanner(Desktop.FastDesk desk)=>new(desk.Screen,null,Desktop.LastingEffect,TimeProvider.System);
-    static bool Several(FastPlan? plan)=>plan is {Steps.Count:>1};
+    static FastPlanner WordPlanner(Desktop.FastDesk desk)=>new(desk.Screen,null,Desktop.LastingEffect,TimeProvider.System,desk.Ways!=null);
+    // One press is enough when its button has to be looked for.
+    static bool Several(FastPlanner planner,FastPlan? plan)=>plan is {Steps.Count:>1} || plan!=null && planner.Hidden;
 
     // Before any model is asked. It only looks.
     async Task<bool> KnownPresses(string goal,IntPtr h,CancellationToken token){
         if(!WordPlan(goal,h))return false;
         var idle=await Desktop.ReadyForRequest(token);
         if(idle.Window!=h || DeskFor(h,idle,null) is not {} desk)return false;
-        return Several(await Task.Run(()=>WordPlanner(desk).Next(goal,[],token),token));
+        var planner=WordPlanner(desk);
+        return Several(planner,await Task.Run(()=>planner.Next(goal,[],token),token));
     }
 
     // The part of a job whose controls are known from the person's own words. It asks nothing: a step
@@ -74,25 +79,35 @@ public partial class Popup{
     async Task<KnownAnswer> KnownPart(string goal,IntPtr h,Desktop.Activity idle,List<string> steps,List<string> pressed,LongTask job,CancellationToken token,int traceId){
         if(!WordPlan(goal,h) || idle.Window!=h)return new(null,idle,h);
         // Without the reasons for today's questions, so an objection sends the step back.
-        FastMay Judge(SecondCheck.Step s)=>SecondCheck.Examine(goal,s,pressed,recent,askedOverSound).Look==SecondCheck.Look.Fine?FastMay.Go:FastMay.Ask;
-        var desk=DeskFor(h,idle,new(goal,traceId,steps,Judge,
+        // A menu that is only opened to look in is never named in the request. The search is its reason.
+        Desktop.FastDesk? desk=null;
+        FastMay Judge(SecondCheck.Step s){
+            var found=SecondCheck.Examine(goal,s,pressed,recent,askedOverSound);
+            return found.Look==SecondCheck.Look.Fine || desk?.Looking==true && found.Look!=SecondCheck.Look.Stop && found.Why is "untraced" or "inferred" or "repeat"?FastMay.Go:FastMay.Ask;
+        }
+        desk=DeskFor(h,idle,new(goal,traceId,steps,Judge,
             Saw:tree=>job.Saw(LongTask.Mark(tree,null)),
             Refuse:(act,value,desc)=>job.Refuse(act,desc)??(job.MayRepeat(act,value,desc)?null:"I stopped before repeating the last action."),
-            Did:(act,label,desc)=>{job.Did(act,desc);pressed.Add(label);}));
+            Did:(act,label,desc)=>{job.Did(act,desc);if(act!="look")pressed.Add(label);}));
         if(desk==null)return new(null,idle,h);
         // One look decides whether this is such a request at all.
-        if(!Several(await Task.Run(()=>WordPlanner(desk).Next(goal,[],token),token)))return new(null,idle,h);
+        var planner=WordPlanner(desk);
+        if(!Several(planner,await Task.Run(()=>planner.Next(goal,[],token),token)))return new(null,idle,h);
         Flow(traceId,"known presses");State(2,"Acting");
         int before=pressed.Count;
         FastResult result;
+        var loop=new FastLoop(desk,null,Desktop.LastingEffect,TimeProvider.System,desk.Ways);
         try{
-            result=await Task.Run(()=>FastTask.Run(goal,WordPlanner(desk),new FastLoop(desk,null,Desktop.LastingEffect,TimeProvider.System),new(),token),token);
+            result=await Task.Run(()=>FastTask.Run(goal,WordPlanner(desk),loop,new(),token),token);
         }catch(Desktop.FastStop limit){return new(limit.Message,desk.Idle,desk.Active);}
         token.ThrowIfCancellationRequested();
         Flow(traceId,"known presses "+result.Why+" "+result.Done);
         if(result.Finished)HistoryComplete(traceId);
         var done=pressed.Skip(before).ToArray();
-        return done.Length==0?new(null,idle,h):new(KnownWords.Presses(result,done),desk.Idle,desk.Active);
+        if(loop.Solved>0)Flow(traceId,"another way "+loop.Solved);
+        // Greyed out is the app's own no, so today's way can't do it either.
+        if(!result.Finished && !result.Sent && loop.AppRefuses)return new(loop.Tried+KnownWords.So(done),desk.Idle,desk.Active);
+        return done.Length==0 && !desk.Looked?new(null,idle,h):new(done.Length==0?null:KnownWords.Presses(result,done),desk.Idle,desk.Active,loop.Tried);
     }
 
     // Carries out steps that were written down beforehand, in a window that is open and in front.
@@ -123,11 +138,13 @@ public partial class Popup{
         Flow(traceId,"known steps "+steps.Length);State(2,"Acting");
         var notes=new FastNotes();
         try{
-            var r=await Task.Run(()=>new FastLoop(desk,null,Desktop.LastingEffect,TimeProvider.System).Carry(steps,true,notes,token),token);
+            var loop=new FastLoop(desk,null,Desktop.LastingEffect,TimeProvider.System,desk.Ways);
+            var r=await Task.Run(()=>loop.Carry(steps,true,notes,token),token);
+            if(loop.Solved>0)Flow(traceId,"another way "+loop.Solved);
             token.ThrowIfCancellationRequested();
             Flow(traceId,"known steps "+r.Why+" "+r.Done);
             if(r is {Finished:true,Confirmed:true})HistoryComplete(traceId);
-            return new(r.Why,r.Done,r.Sent,r.Confirmed,notes.Read(),KnownWords.Skill(r,steps.Length,notes.Read()));
+            return new(r.Why,r.Done,r.Sent,r.Confirmed,notes.Read(),KnownWords.Skill(r,steps.Length,notes.Read(),loop.Tried));
         }catch(Desktop.FastStop limit){
             var sofar=notes.Read();
             return new(FastWhy.Approval,sofar.Count(n=>n.What is FastEvent.Confirmed or FastEvent.Changed or FastEvent.Skipped),false,false,sofar,limit.Message);

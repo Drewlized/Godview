@@ -31,6 +31,9 @@ namespace DrewOrbit{
             internal static FastDesk? For(nint h,Activity idle,FastHost host)=>new(h,idle,host);
             internal Activity Idle{get;private set;}=idle;
             internal nint Active=>h;
+            internal static IFastWays? Other;
+            internal IFastWays? Ways=>Other;
+            internal bool Looking,Looked;
             Action<FastChange>? ear;
             public Rectangle Area=>new(0,0,1000,1000);
             public string Title=>"Music";

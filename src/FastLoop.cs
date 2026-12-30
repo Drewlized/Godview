@@ -59,16 +59,17 @@ internal interface IFastWorld{
 
 // Watches one window while known steps run, and does each one when its control is there.
 // It looks after a change, not on a fast timer.
-internal sealed class FastLoop(IFastWorld world,IFastModel? model,Func<string,bool> lasting,TimeProvider clock){
+internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<string,bool> lasting,TimeProvider clock,IFastWays? ways=null){
     // Signals can be lost, so it also looks this often without one.
-    internal const int LookMs=600,SteadyMs=120,StillMs=150,AskMs=400,NoChangeMs=1500,MotionMs=1200,ModelMs=1500,Gap=40;
+    internal const int LookMs=600,FirstMs=1500,SteadyMs=120,StillMs=150,AskMs=400,NoChangeMs=1500,MotionMs=1200,ModelMs=1500,Gap=40;
     internal const int MaxAsks=3,MaxRefusals=2;
     FastInbox inbox=null!;
     CancellationToken token;
     int asks,running;
     long asked,held;
     bool questions;
-    readonly HashSet<KnownStep> agreed=new(ReferenceEqualityComparer.Instance);
+    // The name or key that was in the question. A yes is good for that one only.
+    readonly Dictionary<KnownStep,string> agreed=new(ReferenceEqualityComparer.Instance);
     // Waiting limits don't count the time a person held or paused the task.
     long Active=>inbox.Now-held;
 
@@ -88,6 +89,7 @@ internal sealed class FastLoop(IFastWorld world,IFastModel? model,Func<string,bo
         try{
             ct.ThrowIfCancellationRequested();
             token=ct;asks=0;asked=-1;held=0;questions=ask;agreed.Clear();
+            Tried="";AppRefuses=false;
             inbox=new(world.Area,clock);
             if(ask)await AskOnce(steps);
             using var ears=world.Listen(inbox.Add);
@@ -96,7 +98,7 @@ internal sealed class FastLoop(IFastWorld world,IFastModel? model,Func<string,bo
                 var step=steps[i];
                 var next=i+1<steps.Count && Target(steps[i+1]) is {} t && steps[i+1] is {Maybe:false,Match:""}?t:null;
                 if(step.Unless is {} unless && await Shows(unless)){notes.Add(FastEvent.Skipped,Label(step));continue;}
-                var did=await Do(step,next,ask,notes);
+                var did=await Do(step,next,ask,notes,i==0);
                 if(did.Why==FastWhy.None){
                     if(did.Skipped){notes.Add(FastEvent.Skipped,Label(step));continue;}
                     confirmed&=did.Checked;
@@ -110,28 +112,36 @@ internal sealed class FastLoop(IFastWorld world,IFastModel? model,Func<string,bo
         }finally{Volatile.Write(ref running,0);}
     }
 
+    // The same press in another form keeps the yes that the person gave to it.
+    KnownStep Same(KnownStep said,KnownStep now){if(agreed.TryGetValue(said,out var name))agreed[now]=name;return now;}
+    bool Agreed(KnownStep step,FastSeen at)=>agreed.TryGetValue(step,out var name) && (step.Do==KnownDo.Key || Ways.Plain(name)==Ways.Plain(at.Label));
     static string Label(KnownStep s)=>s.Do==KnownDo.Key?s.Key:s.Name?.FirstOrDefault()??"";
     static FastTarget? Target(KnownStep s)=>s.Name is {Length:>0} n?new(n,s.Role,s.In,s.Match=="starts"):null;
     static FastTarget Words(string[] names)=>new(names,Text:true);
     async Task<bool> Shows(KnownCheck check)=>await Ready() && (await world.Find(Words(check.See!),token)).There;
 
     // One question for all the ordinary buttons that would each need one. It names every one of them.
-    // Answers such as OK are asked when they are on the screen, because the question there matters.
+    // Answers such as OK are asked when they are on the screen, because the question there matters. So are
+    // keys: Enter answers whatever is in front by then.
     async Task AskOnce(IReadOnlyList<KnownStep> steps){
-        var need=steps.Where(s=>s.Do is KnownDo.Press or KnownDo.Double or KnownDo.Right or KnownDo.Key or KnownDo.Set && !FastScope.Answer(Label(s)) && world.Expected(s)==FastMay.Ask).ToArray();
+        var need=steps.Where(s=>s.Do is KnownDo.Press or KnownDo.Double or KnownDo.Right or KnownDo.Set && !FastScope.Answer(Label(s)) && world.Expected(s)==FastMay.Ask).ToArray();
         if(need.Length==0)return;
         static string Verb(KnownStep s)=>s.Do==KnownDo.Set?s.On==true?"turn on":"turn off":"press";
         string text=string.Join(", then ",need.Select((s,i)=>(i>0 && Verb(s)==Verb(need[i-1])?"":Verb(s)+" ")+"“"+Label(s)+"”"));
         await world.Consent(char.ToUpperInvariant(text[0])+text[1..]+"?",need.Any(s=>s.Do==KnownDo.Set)?"Go ahead":"Press",token);
-        foreach(var s in need)agreed.Add(s);
+        foreach(var s in need)agreed[s]=Label(s);
     }
 
     readonly record struct Did(FastWhy Why,string Label="",bool Sent=false,bool Checked=false,bool Skipped=false);
-    async Task<Did> Do(KnownStep step,FastTarget? next,bool ask,FastNotes notes){
+    async Task<Did> Do(KnownStep step,FastTarget? next,bool ask,FastNotes notes,bool first){
         var proof=new Proof(step.Then,step.Then==null && ask?next:null);
         if(step.Do==KnownDo.Wait)return new(await Settle(step,proof,0,true));
         if(step.Do==KnownDo.Yours)return await Personal(step,proof,step.Text);
-        var (why,before,already,at)=await Reach(step,next,proof,notes);
+        // Nothing was pressed before the first step, so nothing is on its way that would bring its control.
+        int wait=ways!=null && first && !step.Maybe?Math.Min(step.Wait,FirstMs):step.Wait;
+        var (why,before,already,at)=await Reach(wait==step.Wait?step:Same(step,step with{Wait=wait}),next,proof,notes);
+        if(why==FastWhy.NotFound && ways!=null && !step.Maybe && Target(step)!=null)
+            ((why,before,already,at),step)=await Another(step,next,proof,notes,step.Wait-wait);
         string label=at.Label is {Length:>0}?at.Label:Label(step);
         switch(why){
             case FastWhy.None:break;
@@ -148,12 +158,20 @@ internal sealed class FastLoop(IFastWorld world,IFastModel? model,Func<string,bo
         }
         if(step.Then?.Unsure==true)return new(FastWhy.None,label);
         why=await Settle(step,already?new(null,null):proof,before,false);
+        // The window says that it is still working on it. It only waits longer, and never presses again.
+        if(why==FastWhy.NotConfirmed && ways!=null && await ways.Survey(token) is {Busy:true})
+            why=await Settle(step with{Wait=Ways.BusyMs},already?new(null,null):proof,before,false);
         return new(why,label,true,!already && proof.Any);
     }
 
     async Task<Did> Personal(KnownStep step,Proof proof,string what){
         FastWhy why;
+        bool yours=step.Do==KnownDo.Yours;
+        // What was there before the person began shows nothing. Then the job ends with what is left to do.
+        if(proof.Any && (!await Ready() || await Holds(proof)!=false))proof=default;
+        if(!proof.Any && yours)Tried="The rest is yours: "+step.Text;
         using(world.Person(what))why=proof.Any?await Settle(step with{Wait=KnownSteps.LongestWait},proof,0,true):FastWhy.Person;
+        if(why==FastWhy.NotConfirmed && yours)Tried="I waited for you, and didn’t see this happen: "+step.Text;
         return new(why==FastWhy.NotConfirmed?FastWhy.Person:why,Label(step),Checked:true);
     }
 
@@ -248,11 +266,11 @@ internal sealed class FastLoop(IFastWorld world,IFastModel? model,Func<string,bo
                 continue;
             }
             if(may==FastMay.Person)return No(FastWhy.Person);
-            if(may!=FastMay.Go && !agreed.Contains(step)){
+            if(may!=FastMay.Go && !Agreed(step,at)){
                 if(!questions)return No(FastWhy.Approval);
                 await Consent((step.Do==KnownDo.Fill?"Write in “":"Press “")+(target==null?step.Key:at.Label)+"”?",step.Do==KnownDo.Fill?"Write":"Press");
                 // Good for this one step. Everything is looked at again first.
-                agreed.Add(step);at=default;
+                agreed[step]=target==null?step.Key:at.Label;at=default;
                 continue;
             }
             bool already=proof.Any && await Holds(proof)!=false;
@@ -266,7 +284,7 @@ internal sealed class FastLoop(IFastWorld world,IFastModel? model,Func<string,bo
             token.ThrowIfCancellationRequested();
             long before=inbox.Version;
             if(await world.Act(step,at,token)){
-                notes.Add(FastEvent.Pressed,at.Label is {Length:>0}?at.Label:Label(step));
+                notes.Add(FastEvent.Pressed,calls??(at.Label is {Length:>0}?at.Label:Label(step)));
                 return (FastWhy.None,before,already,at);
             }
             if(++refusals>=MaxRefusals)return No(FastWhy.Refused);
@@ -371,6 +389,8 @@ internal static class FastTask{
                 }
                 if(result.Sent)unsure.Add(FastScope.Words(plan.Steps[result.Done].Label));
                 last=result.Why;
+                // Every other way was tried already.
+                if(loop.Tried.Length>0)return result with{Done=done,Sent=unsure.Count>0};
                 // These are for the person or today's own path, not for another try.
                 if(result.Why is FastWhy.NotAsked or FastWhy.Approval or FastWhy.WindowChanged)return result with{Done=done,Sent=unsure.Count>0};
             }

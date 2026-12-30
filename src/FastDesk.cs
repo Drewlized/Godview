@@ -22,7 +22,7 @@ public static partial class Desktop{
 
     // One window for the fast loop. It reads names and places of controls through
     // Windows, takes no picture, and presses through the same checks as today.
-    internal sealed class FastDesk:IFastWorld{
+    internal sealed partial class FastDesk:IFastWorld{
         const int ReadMs=1500,CheckMs=7000;
         // The kinds that the screen index reads, and text for what should appear.
         static readonly ControlType[] kinds=[ControlType.Button,ControlType.TabItem,ControlType.MenuItem,ControlType.Edit,ControlType.ComboBox,
@@ -179,7 +179,7 @@ public static partial class Desktop{
                 }
             if(Bounds(window)!=area)throw Error("The window moved.");
             if(target is {Role.Length:>0})
-                controls=KnownSteps.Meant(target.Role,controls.Where(c=>target.Names.Any(n=>target.Starts?Begins(c.Item1,n):Same(c.Item1,n))).ToArray(),c=>c.Item2).ToList();
+                controls=KnownSteps.Meant(target.Role,controls.Where(c=>target.Names.Any(n=>target.Starts?Begins(c.Item1,n):Same(c.Item1,n))).ToArray(),c=>c.Item2,target.In.Length>0?null:c=>c.Item3).ToList();
             var index=new SceneIndex(name=>[Words(name),ControlName(name),..Aliases(name)]);
             index.PublishControls(area,0,controls);
             index.PublishText(area,0,text);
@@ -217,7 +217,9 @@ public static partial class Desktop{
                     token.ThrowIfCancellationRequested();
                     if(key){
                         ready=new(step,at,"",null,target,"Press "+step.Key+" in "+Name(target));
-                        return Both(KeyRule(step.Key),new("key",step.Key,"",Program,Name(target)));
+                        // These press the main button of a dialog. When one there deletes or sends, the person does it.
+                        bool risky=step.Key is "Enter" or "Space" && target!=window && current?.Items.Any(i=>i.Kind is "Button" or "SplitButton" && LastingEffect(Shown(i)))==true;
+                        return Both(risky?FastMay.Person:KeyRule(step.Key),new("key",step.Key,"",Program,Name(target)));
                     }
                     // The person's own words are looked up the way they are today. A known step also says the kind.
                     string id=step.Role.Length==0?DirectClick(target,purpose):Number(step,at);
@@ -308,7 +310,7 @@ public static partial class Desktop{
             // Keys were measured when they were sent.
             if(step.Do is not (KnownDo.Double or KnownDo.Right))idle.RequireInput(after,true);
             idle=after;
-            host.Did?.Invoke(act,step.Do==KnownDo.Key?step.Key:at.Label,target.Text);
+            host.Did?.Invoke(Looking?"look":act,step.Do==KnownDo.Key?step.Key:at.Label,target.Text);
             return true;
         }
         // The keys that were just sent count as input for Windows. The mouse and held keys still show

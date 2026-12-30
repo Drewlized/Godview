@@ -10,7 +10,7 @@ concurrency:
 jobs:
   own-windows:
     runs-on: windows-2025
-    timeout-minutes: 15
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,6 +24,13 @@ jobs:
         with:
           name: fast-helper
           path: artifacts/fast-helper-*/run-*/verification.txt
+      - run: pwsh -NoProfile -File tests/AnotherWay.ps1 -DisposableSession
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: another-way
+          path: artifacts/another-way/verification.txt
   real-programs:
     runs-on: windows-2025
     timeout-minutes: 20

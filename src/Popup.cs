@@ -1238,9 +1238,10 @@ public partial class Popup : Window
         // "Double-click this" is bound to where the person pointed, like "click this".
         bool atPoint=Desktop.AtPointer(goal) || gesture is {Pointed:true};
         var idle=await Desktop.ReadyForRequest(token);
+        string lookedFor="";
         if(intended==null && await KnownPart(goal,h,idle,steps,pressed,job,token,traceId) is var known){
             if(known.Answer!=null)return known.Answer;
-            idle=known.Idle;h=known.Window;
+            idle=known.Idle;h=known.Window;lookedFor=known.Tried;
         }
         // LongTask ends the job. This bound only makes that plain here.
         for(int i=0;i<=LongTask.Most;i++)
@@ -1270,6 +1271,8 @@ public partial class Popup : Window
             if(evidence!=null && act=="done")
                 return verifiedDraftFields==0?"I haven't verified any field changes. Which field should I fill?":
                     $"I verified {verifiedDraftFields} field {(verifiedDraftFields==1?"entry":"entries")}. Please review the draft. I didn't submit it.";
+            // What was tried before the model looked too.
+            if(act=="stop" && lookedFor.Length>0)return "Stopped · "+lookedFor;
             if(act is "done" or "stop")return (act=="done"?"":"Stopped · ")+value;
             string desc=plan.Mouse?Desktop.DescribeMouse(h,act,value,plan.To):act=="open"?"Open "+value+(value=="G-Helper"?" (may apply saved hardware settings)":""):Desktop.Describe(h,act,value,x,y);
             if(job.Refuse(act,desc) is {} limit)return limit;
