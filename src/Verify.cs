@@ -453,6 +453,19 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
             }
             foreach(var refused in new[]{"Turn on the sound?","Don't turn off the audio","Turn off the sound and open mail","Turn off the sound in Chrome","Say turn on the audio"})
                 Assert(Intent.MuteRequest(refused)==null && SoundRequest.Resolve(refused)==null,"Reject indirect audio change "+refused);
+            Assert(SelectionConflict("volume 15","set volume to fifty percent")!=null &&
+                SelectionConflict("raise volume","lower the volume")!=null &&
+                SelectionConflict("set the volume to fifteen","volume up")!=null &&
+                SelectionConflict("volume 35","set volume to thirty five percent")==null &&
+                SelectionConflict("volume 35","stop")==null,"Volume hypotheses agree on quantity and direction or abstain");
+            var high=Actions.Plan(SoundRequest.Resolve("set the volume to eighty percent")!,0,out var autoHigh);
+            Assert(high?.Confirm!=null && high.Button=="Set volume" && autoHigh==null,"Conversational high volume requires explicit review");
+            int levelWrites=0;
+            float simulatedLevel=0;
+            Actions.Volume.ApplyLevel(1.04f,v=>{simulatedLevel=v;levelWrites++;},()=>simulatedLevel);
+            Assert(simulatedLevel==1 && levelWrites==1,"Speaker level clamps and verifies once");
+            try{Actions.Volume.ApplyLevel(.4f,_=>levelWrites++,()=>.2f);Assert(false,"Unverified level accepted");}
+            catch(InvalidOperationException){Assert(levelWrites==2,"Competing volume change fails without retry");}
             foreach(var positive in new[]{"mute","unmute"}){
                 var explicitRequest=positive+" the speakers";
                 var naturalRequest=positive=="mute"?"Turn the sound off":"Turn the sound back on";
