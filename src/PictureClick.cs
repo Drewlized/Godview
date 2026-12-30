@@ -4,6 +4,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Automation;
@@ -16,6 +17,7 @@ public static partial class Desktop
 {
     internal sealed record Spot(object View,int X,int Y,string Image,byte[] Patch,string Label,string? Problem=null);
     const string RiskySpot="That could change, send or pay for something, or it asks for something private. Please click it yourself.";
+    const string SpotChanged="That spot looks different now. I didn’t click. Please ask again.";
     static Spot Refused(string why)=>new("",0,0,"",[],"",why);
 
     internal static async Task<Spot> ReadSpot(IntPtr h,int x,int y,string goal,CancellationToken token){
@@ -54,7 +56,7 @@ public static partial class Desktop
         token.ThrowIfCancellationRequested();
         var seen=words.Select(w=>(w.Text,new RectangleF(w.Bounds.X/2,w.Bounds.Y/2,w.Bounds.Width/2,w.Bounds.Height/2))).ToArray();
         string label=Clean(PictureSpot.Label(seen,middle),72);
-        if(Risky(label) || Risky(PictureSpot.Nearby(seen,middle)) || Protected.IsMatch(string.Join(" ",seen.Select(w=>w.Text))))return Refused(RiskySpot);
+        if(Risky(label) || PictureSpot.Phrases(seen,middle).Any(Risky) || Protected.IsMatch(string.Join(" ",seen.Select(w=>w.Text))))return Refused(RiskySpot);
         return new(view,x,y,image,patch,label);
     }
     static bool Risky(string text)=>text.Length>0 && (LastingEffect(text) || Protected.IsMatch(text));
@@ -68,6 +70,9 @@ public static partial class Desktop
                 var c=node.Current;
                 if(c.IsPassword)return RiskySpot;
                 var kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");
+                // A box without a name can still say what it is for in its description or identifier.
+                // The name of a whole window says nothing about the place, such as a game's title.
+                if((i==0 || Clickable(kind)) && PrivateBox((Clickable(kind)?c.Name:"")+" "+c.HelpText+" "+c.AutomationId))return RiskySpot;
                 if(!Clickable(kind))continue;
                 if(!c.IsEnabled)return "That control is turned off right now.";
                 return Risky(c.Name??"")?RiskySpot:null;
@@ -75,10 +80,18 @@ public static partial class Desktop
         }catch(ElementNotAvailableException){return "The window changed. Please ask again.";}
         return null;
     }
+    static bool PrivateBox(string text)=>Protected.IsMatch(Regex.Replace(Regex.Replace(text,@"(?<=\p{Ll})(?=\p{Lu})"," "),@"[_\-]+"," "));
     static Point PicturePoint(Bitmap picture,int x,int y)=>new((int)Math.Round(x*(picture.Width-1)/1000d),(int)Math.Round(y*(picture.Height-1)/1000d));
-    static byte[] Patch(Bitmap picture,int x,int y){
+    // The pixels stay in memory for this one check. They are never saved, logged or sent.
+    static byte[] OnScreen(Point point){
+        int wide=PictureSpot.Across*4,high=PictureSpot.Down*4;
+        using var small=new Bitmap(wide,high,System.Drawing.Imaging.PixelFormat.Format24bppRgb);
+        using(var g=Graphics.FromImage(small))g.CopyFromScreen(point.X-wide/2,point.Y-high/2,0,0,small.Size);
+        return Patch(small,new Point(wide/2,high/2));
+    }
+    static byte[] Patch(Bitmap picture,int x,int y)=>Patch(picture,PicturePoint(picture,x,y));
+    static byte[] Patch(Bitmap picture,Point at){
         const int cell=4;
-        var at=PicturePoint(picture,x,y);
         var result=new byte[PictureSpot.Across*PictureSpot.Down];
         for(int row=0;row<PictureSpot.Down;row++)for(int column=0;column<PictureSpot.Across;column++){
             int sum=0;
@@ -104,13 +117,26 @@ public static partial class Desktop
         var point=ImagePoint(Bounds(h),spot.X,spot.Y);
         if(TopAt(point)!=h)throw Error(Covering(h,point,"That spot"));
         AnnounceIndependent(point,token);
-        using(var bytes=new MemoryStream(Convert.FromBase64String(Operator.Capture(h,true))))
-        using(var picture=new Bitmap(bytes))
-            if(!PictureSpot.Same(spot.Patch,Patch(picture,spot.X,spot.Y)))throw Error("That spot looks different now. I didn’t click. Please ask again.");
-        if(UnderSpot(point) is string problem)throw Error(problem);
+        // The slow questions come first: the words there, and what the app says about the place.
+        var again=ReadSpot(h,spot.X,spot.Y,"",token).GetAwaiter().GetResult();
+        if(again.Problem!=null)throw Error(again.Problem);
+        if(again.Label!=spot.Label)throw Error(SpotChanged);
         ready();
         token.ThrowIfCancellationRequested();
         InspectionGuard.RequireSame(spot.View,RequireView(h));
+        // A picture of a large window takes a moment. Two instant looks at the spot alone, one before
+        // that picture and one right before the click, show that nothing moved in meanwhile.
+        using var own=OwnOverlay.LeaveOut();
+        byte[] settled;
+        for(int i=0;;i++){
+            var first=OnScreen(point);
+            using(var bytes=new MemoryStream(Convert.FromBase64String(Operator.Capture(h,true))))
+            using(var picture=new Bitmap(bytes))
+                if(!PictureSpot.Same(spot.Patch,Patch(picture,spot.X,spot.Y)))throw Error(SpotChanged);
+            token.ThrowIfCancellationRequested();
+            if(PictureSpot.Same(first,OnScreen(point))){settled=first;break;}
+            if(i==2)throw Error("That spot keeps changing, so I didn’t click. Please click it yourself.");
+        }
         RequireFocus(h);
         start.RequireUnchanged();
         if(TopAt(point)!=h)throw Error(Covering(h,point,"That spot"));
@@ -122,6 +148,7 @@ public static partial class Desktop
             new SpotInput{Flags=swapped?0x8:0x2},new SpotInput{Flags=swapped?0x10:0x4}
         };
         // One call, so nothing can come between moving, pressing and letting go.
+        if(!PictureSpot.Same(settled,OnScreen(point)))throw Error(SpotChanged);
         uint sent=SendSpot(3,inputs,Marshal.SizeOf<SpotInput>());
         if(sent==2)SendSpot(1,[inputs[2]],Marshal.SizeOf<SpotInput>());
         if(sent!=3)throw Error("Windows blocked that click.");
