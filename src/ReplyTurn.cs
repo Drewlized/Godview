@@ -58,7 +58,7 @@ public static partial class Desktop{
         }finally{small.UnlockBits(data);}
     }
     // Front to back. A reply stays off private windows, protected apps and games.
-    internal static ReplyPlace.Cover[] ReplyCovers(){
+    internal static ReplyPlace.Cover[] ReplyCovers(bool overGames=false){
         var front=GetForegroundWindow();
         bool asked=SHQueryUserNotificationState(out int state)==0;
         var list=new List<ReplyPlace.Cover>();
@@ -66,7 +66,7 @@ public static partial class Desktop{
             if(IsIconic(h) || !ReplyRect(h,out var r) || r.R<=r.L || r.B<=r.T)continue;
             var box=Rectangle.FromLTRB(r.L,r.T,r.R,r.B);
             // 3: a game owns the display. 2: something fills it. That can also be a video or slides.
-            bool game=asked && h==front && (state==3 || state==2 && F.Screen.FromHandle(h).Bounds==box && !Watching(h));
+            bool game=!overGames && asked && h==front && (state==3 || state==2 && F.Screen.FromHandle(h).Bounds==box && !Watching(h));
             list.Add(new(box,game || ReplyPrivate(h)));
         }
         return [..list];
@@ -118,10 +118,11 @@ public partial class Popup{
         try{
             while(floating is {Visible:true} reply){
                 await Task.Delay(400);
+                bool talks=TalksToGodview;
                 var covers=await Task.Run(()=>{
                     nint now=Desktop.Target(0);
                     if(now!=front){front=now;Desktop.CheckPrivate();}
-                    return Desktop.ReplyCovers();
+                    return Desktop.ReplyCovers(talks);
                 });
                 if(floating==reply && reply.Where is {} box && ReplyPlace.Blocked(box,covers))reply.Drop();
             }
@@ -153,7 +154,7 @@ public partial class Popup{
         var place=asked??(about is {} a?screens.FirstOrDefault(s=>s.Bounds.Contains(Middle(a))):null)??
             Named(Desktop.ReplyScreenOf(Desktop.Target(previous))?.Device)??screens.FirstOrDefault(s=>s.Bounds==F.Screen.PrimaryScreen?.Bounds);
         if(place==null)return null;
-        var covers=Desktop.ReplyCovers();
+        ReplyPlace.Cover[] covers=[..quietDisplays.Select(q=>new ReplyPlace.Cover(q,true)),..Desktop.ReplyCovers(TalksToGodview)];
         var clear=new List<Rectangle>();
         nint own=new WindowInteropHelper(this).Handle;
         Rectangle? bar=own!=0 && IsVisible?Desktop.ReplyBoxOf(own):null;

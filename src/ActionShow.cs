@@ -209,7 +209,7 @@ public partial class Popup{
         Closed+=(_,_)=>{Desktop.ShowAction=null;actions?.Dispose();actions=null;stepWords?.Dispose();stepWords=null;};
     }
     void TakeNote(ActionNote note){
-        if(!IsVisible || Dispatcher.HasShutdownStarted)return;
+        if(!IsVisible || Dispatcher.HasShutdownStarted || FullScreen.Hidden(new(note.At,new(1,1)),quietDisplays))return;
         if(note.Area is {} thing && stepWords?.Where is {} words && words.IntersectsWith(Rectangle.Inflate(thing,8,8)))stepWords.Clear();
         (actions??=new ActionShow{Free=NothingThere}).Note(note);
     }
@@ -238,7 +238,7 @@ public partial class Popup{
             }
             stepWords??=new(()=>false);
             (stepWords.Style,stepWords.Speed,stepWords.TextSize)=(replyChoice.Style,Math.Max(1,replyChoice.Speed),ReplyChoice.Step(replyChoice.Size,-1));
-            stepWords.Show(words,new(screen.Work,screen.Scale,null,[..clear],Desktop.ReplyCovers(),Middle(bar),Spot:Beside));
+            stepWords.Show(words,new(screen.Work,screen.Scale,null,[..clear],[..quietDisplays.Select(q=>new ReplyPlace.Cover(q,true)),..Desktop.ReplyCovers(TalksToGodview)],Middle(bar),Spot:Beside));
         }catch(Exception e) when(e is InvalidOperationException or Win32Exception or ExternalException or ArgumentException){
             Trace.WriteLine("Step words unavailable: "+e.GetType().Name);
         }
