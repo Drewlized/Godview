@@ -71,16 +71,30 @@ internal static class PlainSpeech{
         }
         return false;
     }
+    // A question that starts like one is answered, whatever a model makes of it. Looking at the screen and searching
+    // are answers too. With a word for something on the PC it may still be a request: "where are my downloads".
+    static readonly Regex Question=new(@"^(?:(?:what|who|how|where|when|why|which)(?:'?s|'re)?(?! (?:about|if (?:you|we)|don't (?:you|we))\b)|wh?a?ts|whom|whose|is|isn't|are|aren't|was|were|do (?:i|you|we|they|people|all|any|most|\w+s)|does|did|should|shall|has|have (?:i|you|we|they)|am i|will (?!you\b)\w+|(?:i (?:would|'d) like to|i want to|i wanna|let me|do you) know|know (?:who|what|when|where|why|how|which|if|whether)|if you (?:mix|have|had|could|were))\b",Opt);
+    // What happened to the person, or how they are. "I need" and "it's too loud" can be requests.
+    static readonly Regex Story=new(@"^(?:i (?:just )?(?:took|had|was|went|got|did|met|heard|lost|forgot|slept|woke|drove|walked|worked|spent|visited|called|love|hate|feel|think|believe|guess|hope|wish|wonder)|my (?!(?:screen|sound|volume|computer|pc|mouse|keyboard)\b)\w+(?: \w+)? (?:was|were|is|are|has|had|should|feels?|hurts?))\b",Opt);
+    // Words about the talk itself: "please correct the command", "try the last one you said again".
+    static readonly Regex Itself=new(@"^(?!.*\b(?:type|write|copy|paste|send|click|read|open|to (?:the|this|that|his|her|their) (?:email|message|question|post|comment))\b).*\b(?:the|your|that|my|last|previous|incorrect|wrong) (?:command|response|answer|question|one you (?:just )?said|thing you (?:just )?said|last one again)\b|^(?:(?:can|could|let's|let us) )?(?:start|begin) (?:over|again from the (?:start|beginning))$|\b(?:hear|say|try) the last one(?: \w+)* again$|^(?:replay|repeat) what (?:(?:you|i|was) )?(?:just )?said$|\bappreciated$|^(?:i )?(?:really )?appreciate (?:it|that|you|your)\b|^you(?:'ve| have)? (?:done|did|got|been) (?:it |that )?(?:wrong|right|well|great)\b",Opt);
+    // Lamps and machines at home, in any order of words: "color change of lights".
+    static readonly Regex Lamps=new(@"^(?!.*\b(?:screen|monitor|display|desktop|page|night light|flashlight|light mode|dark mode|theme|photo|picture|image|text|app|settings|traffic lights?)\b)(?=.*\b(?:lights?|lamps?|bulbs?)\b)(?=.*\b(?:colou?rs?|hue|intensity|home|house|room|kitchen|bedroom|hall|garden|red|blue|green|purple|yellow|white|pink|orange|warm|warmer)\b)|\b(?:vacuum|robot) cleaner\b|\broomba\b",Opt);
+
     internal static bool Talk(string said){
         if(said.Length>200 || said.IndexOfAny(['"','\u201c'])>=0)return false;
         string text=Ends(said.Replace('\u2019','\'')),core=Swap(Core(text),"^godview[, ]+","");
         if(core.Length==0)return false;
         // "Click on the recipe", "thanks, now click Save", "that's wrong go back": a request, whatever else is said.
         if(Asks(text))return false;
-        bool house=House.IsMatch(core);
+        if(Itself.IsMatch(core) || Itself.IsMatch(text))return true;
+        string plain=Swap(core,"^(?:(?:shit|damn|yes|yeah|no|oh|well)[ ,.!]+)+","");
+        bool house=House.IsMatch(core) || Lamps.IsMatch(core);
         if(Later.IsMatch(text) || !house && Is(core,"^"+Act) || Is(text,@"\b(?:now|then|and) "+Act) && !house && !World.IsMatch(core))return false;
         if(Is(core,"^do you (?:think|know if) (?:you|we) (?:can|could)\b"))return false;
         if((AboutAnswer.IsMatch(core) || AboutAnswer.IsMatch(text)) && Is(text,@"(?<!\b(?:the|a|an|my|your|to|for) )\b"+Act))return false;
+        if((Question.IsMatch(plain) || Story.IsMatch(plain)) && !Is(Swap(plain,@"^how (?:long|much|far|big) is (?:this|that|it)$|\bis it\b",""),Computer))return true;
+        if(plain!=core && AboutAnswer.IsMatch(plain))return true;
         return (World.IsMatch(core) || World.IsMatch(text)) && !Is(Swap(core,@"\bis it\b","is"),Computer) || Is(core,Topic) && !Is(Swap(core,@"\b(?:it|this|that)\b",""),Computer) || AboutAnswer.IsMatch(core) || AboutAnswer.IsMatch(text) || house || Is(core,"^(?:here's|this is) (?:an? |my )?(?:email address|phone number)$");
     }
 
@@ -156,7 +170,8 @@ internal static class PlainSpeech{
         if(Try("(?:(?<way>increase|raise|rise|boost|up|amplify)|lower|reduce|decrease|drop) "+speakers+@"(?: (?:up|down))?"+much+"|(?:(?:get|be|make it|a (?:little|bit)) )?(?:(?<way>louder)|quieter)").Success)return "turn the volume "+(m.Groups["way"].Success?"up":"down");
         if(Try("(?:turn|bring|put|move|crank|pump|adjust) "+speakers+" (?:back )?(?:(?<way>up)|down)"+much+"(?: (?:on|in) (?:the |my )?(?:(?:music |media )?player|spotify|itunes|computer|pc|laptop))?|"+speakers+" (?:(?<way>up|louder)|down|quieter)|(?:turn|bring|move|crank|pump) (?:(?<way>up)|down) "+speakers+much).Success)return "turn the volume "+(m.Groups["way"].Success?"up":"down");
         if(Try("(?:(?:turn|set|put|bring|lower|raise|increase|decrease|reduce|change) "+speakers+"(?: (?:up|down))?|"+speakers+@" (?:should|must|needs to) (?:be|go|increase|decrease)(?: (?:up|down))?) (?:to|at) (?<n>"+Number+@")(?: ?%| percent)?").Success)return "set the volume to "+Spelled(m.Groups["n"].Value);
-        if(Try("(?:sound|audio|volume|speakers?) off|(?:turn|switch|shut) off "+speakers+"|(?:turn|switch) "+speakers+" off|(?:set|go|switch)(?: (?:it|this))? (?:to|on) mute|go silent").Success)return "mute the computer";
+        if(Try("(?:sound|audio|volume|speakers?) off|(?:shut |switch |turn )?off the speakers?|(?:turn|switch|shut) off "+speakers+"|(?:turn|switch) "+speakers+" off|(?:set|go|switch)(?: (?:it|this))? (?:to|on) mute|go silent").Success)return "mute the computer";
+        if(Try("(?:speak|talk|be) (?:(?:a (?:little|bit)|much|more) )?(?:(?<way>louder|loudly|up)|softer|softly|quieter|quietly|lower)").Success)return "turn the volume "+(m.Groups["way"].Success?"up":"down");
         if(Try("(?:change|open|go to|show me|get me to) (?:the |my )?(?:audio|sound|volume) settings?").Success)return "open sound settings";
         if(Try("(?:open|go to|show me|take me to|get me to) (?:the |my )?settings?").Success)return "open settings";
         if(Try("(?:mute|silence|quiet) "+speakers+"|(?:turn|set|change|put|switch) "+speakers+" (?:(?:to|on|onto) )?(?:mute|silent|silence)").Success)return "mute the computer";
@@ -173,9 +188,9 @@ internal static class PlainSpeech{
         const string tune=@"\b(?:music|songs?|tunes?|albums?|jazz|rock|pop|hip[ -]?hop|rap|classical|country|blues|metal|reggae|techno|lo-?fi|soul|punk|disco|folk|beats|piano|guitar|violin|soundtrack|hits|symphony|concerto|orchestra)\b|\S by \S";
         // What is on the screen can be played too: "play voice message", "play slides", "play faster".
         const string shown=@"^(?:both|everything|nicely|pretend|dirty|safe|hard|rough|demo|tutorial|attached\b.*|(?:lesson|part|level|chapter|step|section|page) \S+|.*'s videos?|here|there|faster|slower|louder|quieter|backwards?|reverse|nice|fair|selected\b.*|steam|netflix|hulu|vlc|twitch|disney(?: plus)?|(?:golf|tennis|football|soccer|basketball|baseball|hockey|volleyball|catch|tag|ball|house|dolls|dress up|hide and seek|doctor|outside|inside)(?: (?:with|at|in|outside|today|later)\b.*)?)$|\bwith (?:me|him|her|them|us|dad|mom|mum|(?:the|my|your|his|her|our) \w+)$|\b(?:slides?|presentations?|recordings?|voice ?(?:messages?|mails?|notes?|memos?)|clips?|animations?|attachments?|gifs?)\b|\b(?:messages?|trailers?|previews?|files?)$";
-        if(Try(play+@" (?<x>(?!(?:the|my|our|your|this|that|these|those|it|its|them|more|another|next|previous|last|first|second|third|all|any|again|with|number|video|videos|track|me|you|him|her|what|dead|along|dumb|around|to|about|a|an|one|two|three|in|on|at|from|back)\b)\S.*)").Success &&
+        if(Try(play+@" (?<x>(?!(?!all (?:the |of the )?(?:songs|music) (?:by|of|from) |the best (?:\w+ )*(?:songs|music|hits)\b|an? (?:playlist|album|song|mix) (?:of|by) )(?:the|my|our|your|this|that|these|those|it|its|them|more|another|next|previous|last|first|second|third|all|any|again|with|number|video|videos|track|me|you|him|her|what|dead|along|dumb|around|to|about|a|an|one|two|three|in|on|at|from|back)\b)\S.*)").Success &&
            Words(m.Groups["x"].Value).Length<=9 && !Is(m.Groups["x"].Value,shown) && (Is(s,"^(?:start )?play") || Is(m.Groups["x"].Value,tune)) &&
-           !Is(m.Groups["x"].Value,@"\b(?:games?|chess|solitaire|checkers|minesweeper|poker|cards|tetris|sudoku|roblox|minecraft|fortnite|audio ?books?|playlists?|favou?rites?|lights?|movie|film|episode|full ?screen|slideshow|sound|volume)\b|\b(?:on|in|from|with|using|at) (?:spotify|you ?tube|netflix|apple|amazon|vlc|full|my|the|this|slow|double|half)\b|\b(?:and|then|for|to|instead)$|\b(?:after|before|when|while|until|once|later|tomorrow|tonight|minutes?|hours?)\b|,") &&
+           !Is(m.Groups["x"].Value,@"\b(?:games?|chess|solitaire|checkers|minesweeper|poker|cards|tetris|sudoku|roblox|minecraft|fortnite|audio ?books?|(?<!^a )playlists?|favou?rites?|lights?|movie|film|episode|full ?screen|slideshow|sound|volume)\b|\b(?:on|in|from|with|using|at) (?:spotify|you ?tube|netflix|apple|amazon|vlc|full|my|the|this|slow|double|half)\b|\b(?:and|then|for|to|instead)$|\b(?:after|before|when|while|until|once|later|tomorrow|tonight|minutes?|hours?)\b|,") &&
            name(m.Groups["x"].Value)==null){
             string title=Ends(Swap(raw,"^"+play+@" (?:some (?=\S+ \S))?","")).Trim('\'');
             // A title that reads like a question would be answered instead of played.
