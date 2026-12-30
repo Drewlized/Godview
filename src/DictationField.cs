@@ -46,6 +46,9 @@ public static partial class Desktop
                 var a=AutomationElement.FocusedElement;
                 if(a==null || !InWindow(h,a))return null;
                 var c=a.Current;
+                // Firefox begins to describe its page only when somebody asks, and then doesn't say what already had the
+                // cursor. The box itself knows.
+                if(c.ControlType!=ControlType.Edit && !c.IsPassword && process is "firefox" && Focused(h) is {} inside){a=inside;c=a.Current;}
                 if(c.ControlType!=ControlType.Edit && c.ControlType!=ControlType.Document || !c.IsEnabled)return null;
                 if(c.IsPassword){refuse="That’s a password box. I leave those to you.";return null;}
                 if(Hosts.IsMatch(process) || process is "excel"){refuse="I can’t dictate into this app.";return null;}
@@ -55,6 +58,13 @@ public static partial class Desktop
                 if(c.ControlType==ControlType.Edit && !editors.IsMatch(process) && Private(c)){refuse="That box can hold something private, so I leave it alone.";return null;}
                 return new(h,process,a);
             }catch(Exception e)when(Gone(e)){return null;}
+        }
+        static long searched;
+        static AutomationElement? Focused(IntPtr h){
+            if(Environment.TickCount64-searched<700)return null;
+            var box=AutomationElement.FromHandle(h).FindFirst(TreeScope.Descendants,new AndCondition(
+                new PropertyCondition(AutomationElement.HasKeyboardFocusProperty,true),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit)));
+            searched=Environment.TickCount64;return box;
         }
         static bool Private(AutomationElement.AutomationElementInformation c)=>
             Protected.IsMatch(Regex.Replace(Regex.Replace(c.Name+" "+c.HelpText+" "+c.AutomationId,@"(?<=\p{Ll})(?=\p{Lu})"," "),@"[_\-]+"," "));
@@ -68,9 +78,22 @@ public static partial class Desktop
                     var chosen=texts.GetSelection();if(chosen.Length==0)return null;
                     var r=chosen[0].Clone();r.MoveEndpointByRange(TextPatternRangeEndpoint.Start,r,TextPatternRangeEndpoint.End);
                     if(r.MoveEndpointByUnit(TextPatternRangeEndpoint.Start,TextUnit.Character,-most)==0)return "";
-                    return r.GetText(most*2+8).Replace("\r\n","\n").Replace('\r','\n');
+                    return Own(Lines(r.GetText(most*2+8)));
                 }catch(Exception e)when(Gone(e)){Texts();if(texts==null)return null;}
             return null;
+        }
+        static string Lines(string s)=>s.Replace("\r\n","\n").Replace('\r','\n');
+        // In Firefox the text in front of the cursor goes on into the page before the box. Only what is in the box counts.
+        bool? spills;
+        string Own(string there){
+            if(spills==false || there=="")return there;
+            string? all=null;
+            try{if(box.TryGetCurrentPattern(ValuePattern.Pattern,out var v))all=Lines(((ValuePattern)v).Current.Value??"");}catch(Exception e)when(Gone(e)){}
+            if(all==null || all.Contains(there,StringComparison.Ordinal)){spills??=process is "firefox"?null:false;return there;}
+            if(all.Trim('\n')==""){spills=true;return "";}
+            for(int i=1;i<there.Length;i++)if(all.StartsWith(there[i..],StringComparison.Ordinal)){spills=true;return there[i..];}
+            spills??=process is "firefox"?null:false;
+            return there;
         }
         public bool Touched(){uint now=Measure().At;bool other=now!=input;input=now;return other;}
 

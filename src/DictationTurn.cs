@@ -17,7 +17,7 @@ public partial class Popup
         internal long Last,Began;internal bool Talking;internal long HeardAt;internal string[] Heard=[];internal volatile bool Finish;internal int Letters;
     }
     Writing? writingNow;bool dropRest;
-    Writing? writing{get=>writingNow;set{writingNow=value;Streaming.Dictating=value is {Once:false};}}
+    Writing? writing{get=>writingNow;set{writingNow=value;ExactWords.Often=Streaming.Dictating=value is {Once:false};}}
     bool Dictating=>writing is {Once:false};
 
     /// <summary>What to say when this began a dictation, otherwise null.</summary>

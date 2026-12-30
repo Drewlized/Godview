@@ -8,7 +8,22 @@ concurrency:
   group: windows-tests-dictation
   cancel-in-progress: true
 jobs:
+  notepad:
+    # Windows 11, with its own Notepad.
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+          architecture: x64
+      - run: pwsh -NoProfile -File tests/dictation-windows/DictationTrial.ps1 -DisposableSession -OnlyNotepad
   dictation:
+    needs: notepad
+    if: ${{ !cancelled() }}
     runs-on: windows-2025
     timeout-minutes: 26
     steps:

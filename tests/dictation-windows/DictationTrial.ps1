@@ -3,7 +3,7 @@
 # Dictates made-up sentences in a test program, Notepad and a web page of its own.
 # Only for a disposable computer. Godview refuses programs that run as administrator, so the test
 # runs as a temporary ordinary user, which is removed at the end.
-param([Parameter(Mandatory)][switch]$DisposableSession,[switch]$BuildOnly)
+param([Parameter(Mandatory)][switch]$DisposableSession,[switch]$BuildOnly,[switch]$OnlyNotepad)
 $ErrorActionPreference='Stop'
 if(!$BuildOnly -and (!$DisposableSession -or ![Environment]::UserInteractive)){throw 'Use only an isolated interactive Windows runner.'}
 $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -29,12 +29,27 @@ Update-Source Popup.cs 'fieldMode=true;var trial' 'fieldMode=true;check=true;var
 Update-Source Popup.cs 'await TypedPaint();' 'await RunDictationTrial();'
 # A made-up reader gives the words. The sound reader has its own test.
 Update-Source DictationTurn.cs 'voice.Dictated,' 'TrialReader,'
+# Windows 11's own Notepad belongs to the signed-in user, who is an administrator on these computers.
+# Only for that trial the check for administrator windows is off.
+if($OnlyNotepad){
+    Update-Source Desktop.cs 'out int elevated,4,out _) && elevated==0' 'out int elevated,4,out _) && elevated>=0'
+    Update-Source WindowReason.cs 'elevated!=0?Refusal.Administrator' 'elevated<0?Refusal.Administrator'
+}
 Push-Location $work
 try{
     dotnet publish DrewOrbit.csproj -c Release -r win-x64 --self-contained false -p:EnableWindowsTargeting=true -o app
     if($LASTEXITCODE){throw 'Build failed'}
     if($BuildOnly){Write-Output 'Built only';return}
     $out=(New-Item -ItemType Directory "$work/result").FullName
+    if($OnlyNotepad){
+        New-Item -ItemType File "$out/only-notepad" | Out-Null
+        (New-Object -ComObject Shell.Application).MinimizeAll();Start-Sleep 1
+        $p=Start-Process "$work/app/DrewOrbit.exe" '--verify-typed-paint' -WorkingDirectory $out -PassThru
+        if(!$p.WaitForExit(480000)){$p.Kill($true);Write-Warning 'The trial timed out'}
+        $lines=Get-Content "$out/verification.txt" | ForEach-Object { $_.Replace($id,'TEST-USER') };$lines
+        if($lines[-1] -ne 'PASS dictation trial'){throw 'The dictation trial did not pass'}
+        return
+    }
     $password=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))+'Aa9!'
     $account=New-LocalUser -Name $id -Password (ConvertTo-SecureString $password -AsPlainText -Force)
     try{

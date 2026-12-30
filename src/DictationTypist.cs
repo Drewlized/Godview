@@ -26,7 +26,8 @@ internal sealed class DictationTypist(IDictationBox box)
         string now=Rest(wanted);
         if(now==shown)return;
         // The app would not say what is there right after a change. Ask again now.
-        if(shown.Length>0 && !Mine() || doubt)Lock(ref now,wanted);
+        if(doubt)doubt=!Settled();
+        if(shown.Length>0 && !doubt && !Mine() || doubt)Lock(ref now,wanted);
         int same=0;while(same<now.Length && same<shown.Length && now[same]==shown[same])same++;
         if(same>0 && same<now.Length && char.IsLowSurrogate(now[same]))same--;
         if(shown.Length-same>MostBack){Lock(ref now,wanted);same=0;}
@@ -72,9 +73,12 @@ internal sealed class DictationTypist(IDictationBox box)
         return there==null?!touched:Same(there,shown);
     }
     bool Settled(){
-        for(int i=0;i<30;i++){
+        // A busy app shows the letters late. As long as the text still changes, they are on their way.
+        string? was=null;int still=0;
+        for(int i=0;i<250 && still<30;i++){
             string? there=box.Before(60);
             if(there==null || Same(there,shown)){box.Touched();return true;}
+            if(there==was)still++;else{still=0;was=there;}
             System.Threading.Thread.Sleep(20);
         }
         return false;

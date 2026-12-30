@@ -19,6 +19,8 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
     /// <summary>Runs on a background thread, never after the sentence has ended.</summary>
     internal Action<string>? Shown;
     internal static Func<bool>? Wanted;
+    /// <summary>Somebody dictates, so the words matter more than the processor.</summary>
+    internal static volatile bool Often;
     internal Task? Reading{get;private set;}
 
     /// <param name="talking">Somebody is making sound right now. In a pause the full reading comes anyway.</param>
@@ -36,7 +38,7 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
             try{if(sound.Length>=Shortest){var r=read(sound);words=Settled(r.Text,r.Tokens,r.Times,sound.Length/16000f);}}
             catch(Exception){} // The full reading reports a broken model.
             lock(gate){
-                busy=false;next=Clock()+(Clock()-began)*(Streaming.Dictating?1:Rest);
+                busy=false;next=Clock()+(Clock()-began)*(Often?1:Rest);
                 if(mine==sentence && words!="")Shown?.Invoke(words);
             }
         });

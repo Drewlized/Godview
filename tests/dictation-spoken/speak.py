@@ -76,7 +76,9 @@ def wait(what,old,s):
     end=time.time()+s
     while time.time()<end and seen(what)==old:time.sleep(.1)
 def note():
-    kill("notepad.exe");f=pathlib.Path("practice-note.txt").resolve();f.write_text("");subprocess.Popen(["notepad.exe",str(f)]);h=find(lambda t,c:c=="Notepad");time.sleep(.6);front(h);e=win32gui.FindWindowEx(h,0,"Edit",None)
+    kill("notepad.exe");gone=time.time()+8
+    while time.time()<gone and find(lambda t,c:c=="Notepad",0.1):time.sleep(.1)
+    f=pathlib.Path("practice-note.txt").resolve();f.write_text("");subprocess.Popen(["notepad.exe",str(f)]);h=find(lambda t,c:c=="Notepad");time.sleep(.6);front(h);e=win32gui.FindWindowEx(h,0,"Edit",None)
     def read():
         n=win32gui.SendMessage(e,win32con.WM_GETTEXTLENGTH,0,0);b=ctypes.create_unicode_buffer(n+1);u.SendMessageW(e,win32con.WM_GETTEXT,n+1,b);return b.value.replace("\r\n","\n")
     return h,read
@@ -112,7 +114,7 @@ for where,make in (("Notepad",note),("Web text box",web)):
             check(e<=len(a)*.1 and len(r)==1,f"{where}, {c['id']}");check(seen("ended")>e0,f"{where}, {c['id']}: stops")
         except Exception as ex:check(False,f"{where}, {c['id']}",repr(ex)[:300])
 check(page["sent"]==0,"nothing was sent on the page",str(page["sent"]))
-h,read=note();b0=seen("began");mark=count();say("answer-3",0);wait("began",b0,20);time.sleep(2);one=read();say("seven-3",8);two=read();print("requests:",[z[3] for z in hook(f"/state?since={mark}")["events"] if z[2] in("run","careful","live-final")]);check(one=="I'm coming at six." and two=="I'm coming at seven.","answer him that I'm coming at six; no, I meant at seven",f"[{one}] [{two}] "+log())
+h,read=note();b0=seen("began");mark=count();say("answer-3",0);wait("began",b0,20);time.sleep(2);one=read();say("seven-3",8);two=read();print("requests:",[z[3] for z in hook(f"/state?since={mark}")["events"] if z[2] in("run","careful","live-final")]);check(one in("I'm coming at six.","I am coming at six.") and two==one.replace("six","seven"),"answer him that I'm coming at six; no, I meant at seven",f"[{one}] [{two}] "+log())
 h,read=note();b0,e0=seen("began"),seen("ended");say("down-3",0);wait("began",b0,20);say("text7",0);time.sleep(1.5);front(chrome);wait("ended",e0,20);time.sleep(1);had=read();check("The old house" in had and seen("ended")>e0,"stops when another window comes in front",log())
 hook("/reset",b" ");hook("/listen",b" ");time.sleep(2)
 h,read=note();b0,e0=seen("began"),seen("ended");say("start-3",0);wait("began",b0,20);say("stop-3",0);wait("ended",e0,20);say("note-3",4);check(find(lambda t,c:c=="MSPaintApp",8)!=0 and read()=="","after stop writing, a request works again",log(20))

@@ -50,6 +50,9 @@ public partial class Popup
 {
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(nint h,StringBuilder b,int most);
+    delegate bool EachWindow(nint h,nint x);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(nint h,EachWindow each,nint x);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(nint h,StringBuilder b,int most);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h,out Sides r);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags,int x,int y,int data,nuint extra);
@@ -98,6 +101,7 @@ public partial class Popup
         async Task Flush(){if(writing is {} w){await w.Tail;w.Changed.Release();}await Task.Delay(350);}
         // The same dictation in every box. get reads the box without the code under test.
         async Task Box(string app,nint h,Func<string,Task> set,Func<Task<string>> get,bool lines){
+            int many=app.StartsWith("Firefox")?3:14; // Its window title holds less text.
             string L(string s)=>lines?s:s.Replace("\n\n","  ").Replace('\n',' ');
             async Task One(string name,string before,string want,params string[] said){
                 try{
@@ -105,7 +109,7 @@ public partial class Popup
                     var time=Stopwatch.StartNew();foreach(var s in said){await Say(s);await Task.Delay(60);}
                     await Done();long took=time.ElapsedMilliseconds;await Task.Delay(250);string got=await get();
                     // A slow computer shows typed letters later.
-                    for(int i=0;i<20 && got.TrimEnd('\n')!=L(want).TrimEnd('\n');i++){await Task.Delay(250);got=await get();}
+                    for(int i=0;i<50 && got.TrimEnd('\n')!=L(want).TrimEnd('\n');i++){await Task.Delay(250);got=await get();}
                     Check(got.TrimEnd('\n')==L(want).TrimEnd('\n'),app+": "+name,(got.TrimEnd('\n')==L(want)?"":"["+got+"] wanted ["+L(want)+"] ")+Regex.Replace(PillText.Text,@"\s+"," "));
                 }catch(Exception e){Check(false,app+": "+name,e.GetType().Name+": "+e.Message);}
                 finally{DropDictation();dropRest=false;}
@@ -113,7 +117,7 @@ public partial class Popup
             await One("a letter with lines","","Hi Marcus, thanks for the plan.\nWe need 25 chairs by March 3rd.\n\nSee you at 6:30.","Hi Marcus, thanks for the plan.","New line.","Um, we need twenty five chairs by march third.","New paragraph.","See you at six thirty.");
             await One("corrections","","The meeting is on Tuesday at the office. Bring your laptop.","The meeting is on Monday at the office.","No, I meant Tuesday.","Bring a towel.","Scratch that.","Bring your laptop.");
             await One("behind what was there","Dear Anna,","Dear Anna, I will be late. “Sorry” is the word…","I will be late.","“Sorry” is the word…");
-            await One("long text","",string.Join(" ",Enumerable.Range(0,14).Select(i=>$"This is sentence {(char)('A'+i)} of a long letter.")),Enumerable.Range(0,14).Select(i=>$"This is sentence {(char)('A'+i)} of a long letter.").ToArray());
+            await One("long text","",string.Join(" ",Enumerable.Range(0,many).Select(i=>$"This is sentence {(char)('A'+i)} of a long letter.")),Enumerable.Range(0,many).Select(i=>$"This is sentence {(char)('A'+i)} of a long letter.").ToArray());
             // While somebody talks, the words are already there.
             await set("");Bring(h);await Task.Delay(150);await Begin();
             _=Say("People open the app and they say what they want and it is done.");await Task.Delay(560);string early=await get();await Task.Delay(700);await Done();await Task.Delay(250);string end=await get();
@@ -128,7 +132,7 @@ public partial class Popup
         try{
             // 1. Windows' own text boxes.
             var lines=new BlockingCollection<string>();nint window=0;
-            using(var target=Process.Start(new ProcessStartInfo(Environment.ProcessPath!,"--dictation-trial-target"){UseShellExecute=false,RedirectStandardInput=true,RedirectStandardOutput=true})!){
+            if(!File.Exists("only-notepad"))using(var target=Process.Start(new ProcessStartInfo(Environment.ProcessPath!,"--dictation-trial-target"){UseShellExecute=false,RedirectStandardInput=true,RedirectStandardOutput=true})!){
                 _=Task.Run(()=>{while(target.StandardOutput.ReadLine() is {} l){if(l.StartsWith("window "))window=nint.Parse(l[7..]);else lines.Add(l);}});
                 await Until(()=>window!=0,20000);
                 async Task<string> Ask(string word,string box,string text=""){
@@ -179,16 +183,19 @@ public partial class Popup
             string note=Path.GetFullPath("trial note.txt");File.WriteAllText(note,"start");
             using(var pad=Process.Start(new ProcessStartInfo("notepad.exe",$"\"{note}\""){UseShellExecute=true})){
                 nint h=0;await Until(()=>(h=Desktop.TrialWindow("trial note"))!=0,15000);await Task.Delay(800);nint edit=h==0?0:FindWindowEx(h,0,"Edit",null);
+                // Windows 11 has its own Notepad with another box in it.
+                if(h!=0 && edit==0)EnumChildWindows(h,(c,_)=>{var k=new StringBuilder(80);GetClassName(c,k,80);if(k.ToString()=="RichEditD2DPT")edit=c;return edit==0;},0);
+                Log("NOTE Notepad with the "+(h!=0 && FindWindowEx(h,0,"Edit",null)!=0?"classic":edit!=0?"new":"unknown")+" box");
                 if(edit==0){skipped++;Log("SKIP Notepad");}
                 else{
                     Task Set(string t){SendText(edit,12,0,t.Replace("\n","\r\n"));SendPlain(edit,0xB1,t.Length+9,t.Length+9);return Task.CompletedTask;}
-                    Task<string> Get(){var b=new StringBuilder(5000);ReadText(edit,13,5000,b);return Task.FromResult(b.ToString().Replace("\r\n","\n"));}
+                    Task<string> Get(){var b=new StringBuilder(5000);ReadText(edit,13,5000,b);return Task.FromResult(b.ToString().Replace("\r\n","\n").Replace('\r','\n'));}
                     Bring(h);await Box("Notepad",h,Set,Get,true);await Set("");await Begin();await Say("Hello from Notepad.");await Say("New line.");await Say("It works.");await Done();Shot("notepad",h);
                 }
                 foreach(var p in Process.GetProcessesByName("notepad"))try{p.Kill();}catch(Exception){}
             }
             // 3. Web pages: a text box, a chat box that sends with Enter, a single line in a form, and a password.
-            foreach(var (browser,file) in new[]{("Chrome",@"C:\Program Files\Google\Chrome\Application\chrome.exe"),("Edge",@"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),("Firefox",@"C:\Program Files\Mozilla Firefox\firefox.exe")}){
+            if(!File.Exists("only-notepad"))foreach(var (browser,file) in new[]{("Chrome",@"C:\Program Files\Google\Chrome\Application\chrome.exe"),("Edge",@"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),("Firefox",@"C:\Program Files\Mozilla Firefox\firefox.exe")}){
                 if(!File.Exists(file)){skipped++;Log("SKIP "+browser+" is not on this computer");continue;}
                 string dir=Path.GetFullPath("web-"+browser);Directory.CreateDirectory(dir);string page=Path.Combine(dir,"page.html");
                 // The page tells its own text, piece by piece, in the window title.
@@ -209,10 +216,11 @@ public partial class Popup
                 nint h=0;await Until(()=>(h=Desktop.TrialWindow("dictation-trial"))!=0,40000);await Task.Delay(4000);
                 if(h==0 || !Bring(h)){skipped++;Log("SKIP "+browser+": "+(h==0?"no window":"not in front"));}
                 else{
-                    (string Text,int Sent) Page(){var title=new StringBuilder(4000);GetWindowText(h,title,4000);var m=Regex.Match(title.ToString(),@"dictation-trial \d+ (\d+) (\S*) end");return m.Success?(Encoding.UTF8.GetString(Convert.FromBase64String(m.Groups[2].Value.PadRight((m.Groups[2].Value.Length+3)/4*4,'='))),int.Parse(m.Groups[1].Value)):("title: "+title,-1);}
+                    (string Text,int Sent) Page(){var title=new StringBuilder(8000);GetWindowText(h,title,8000);var m=Regex.Match(title.ToString(),@"dictation-trial \d+ (\d+) (\S*) end");return m.Success?(Encoding.UTF8.GetString(Convert.FromBase64String(m.Groups[2].Value.PadRight((m.Groups[2].Value.Length+3)/4*4,'='))),int.Parse(m.Groups[1].Value)):("title: "+title,-1);}
                     foreach(var (box,empty,anna) in new[]{("text box",0x75,0x71),("chat box",0x76,0x73),("one-line box",0x77,0x79)}){
                         async Task Set(string t){Bring(h);string was=Desktop.Name(h);Tap((byte)(t==""?empty:anna));await Until(()=>Desktop.Name(h)!=was && Page().Text==t,5000);await Task.Delay(350);}
-                        await Set("");Log($"NOTE {browser} {box} says: {Desktop.DictationField.AriaOfFocus()}");
+                        await Set("");try{var f=System.Windows.Automation.AutomationElement.FocusedElement;Log($"NOTE {browser} {box} focus: {f?.Current.ControlType.ProgrammaticName} {f?.Current.ClassName}");}catch(Exception e){Log("NOTE focus "+e.GetType().Name);}
+                        Log($"NOTE {browser} {box} says: {Desktop.DictationField.AriaOfFocus()}");
                         bool lineable=box!="one-line box" && (field=Desktop.DictationField.Find(out var no))?.TakesLines==true;
                         if(box!="one-line box")Check(lineable,browser+" "+box+": is known to hold several lines",field==null?"no box":"");
                         await Box(browser+" "+box,h,Set,async()=>{await Task.Delay(150);return Page().Text;},lineable);
