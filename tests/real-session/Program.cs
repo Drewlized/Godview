@@ -79,7 +79,7 @@ static class Program{
     sealed class Garden:F.Form{
         internal volatile string Heard="",Typed="";internal nint Window;internal int Enters;internal F.Form Other=null!;
         internal Garden(){
-            Text="Garden list";AutoScaleMode=F.AutoScaleMode.None;StartPosition=F.FormStartPosition.Manual;var w=F.Screen.PrimaryScreen!.WorkingArea;Bounds=new(w.X+20,w.Y+120,w.Width-40,w.Height-140);
+            Text="Garden list";AutoScaleMode=F.AutoScaleMode.None;StartPosition=F.FormStartPosition.Manual;var w=F.Screen.PrimaryScreen!.WorkingArea;Bounds=w; // All of it, so that no window of the computer itself shows: GODVIEW rightly never writes over a protected one.
             foreach(var (name,right) in new[]{("Red tulip",false),("Blue heron",true)}){
                 var b=new F.Button{Text=name,AccessibleName=name,Size=new(120,40),Location=right?new(ClientSize.Width-160,ClientSize.Height-80):new(30,30)};b.Click+=(_,_)=>Heard+=name+";";Controls.Add(b);
             }
