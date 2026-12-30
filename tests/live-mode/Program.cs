@@ -249,6 +249,12 @@ var match=LivePlan.Read("""{"do":"match","start":""}""",hotel)!;
     var (end,w)=await Play(match,w=>{w.Items=Board(("Ada","Lion"),("Ben","Anchor"));Thread.Sleep(300);w.Say("ada wants delete all");Thread.Sleep(100);w.Items=Ask("Ada","Lion","Delete all");Thread.Sleep(400);w.Stop!.Cancel();},n=>n.Contains("Delete"));
     Check(w.Clicks.Count==0 && end.Text.Contains("needs your answer"),"a voice can't make it press something risky: "+end.Text);
 }
+{
+    // A window has buttons of its own, and there can be more of them than the ones that are meant.
+    var own="Back,Forward,Reload,Home,Minimize,Maximize,Close,Extensions".Split(',').Select((n,i)=>new LiveControl("Button",n,new(20+i*40,2,34,34))).ToArray();
+    var (_,w)=await Play(match,w=>{w.Items=[..own,Text("▲",320,120),..Keys("●","▲")];Thread.Sleep(400);w.Items=[..own,..Board(("Ada","Lion"),("Ben","Anchor"))];Thread.Sleep(300);w.Items=[..own,..Ask("Ben",keys)];Thread.Sleep(300);w.Stop!.Cancel();});
+    Check(string.Join(",",w.Clicks)=="▲,Anchor","more buttons of the window than of the job don't matter, "+string.Join(",",w.Clicks));
+}
 foreach(var (what,act) in new(string,Action<World>)[]{("stop",w=>w.Stop!.Cancel()),("the mouse",w=>w.Nudge()),("a key",w=>w.Key=true),("another window",w=>w.Window=7)}){
     int n=0;
     var (_,w)=await Play(match,w=>{w.Items=[Text("▲",320,120),..Keys("●","▲")];Thread.Sleep(250);lock(w.Gate){act(w);n=w.Downs;}w.Items=[Text("●",320,120),..Keys("●","▲")];Thread.Sleep(200);});

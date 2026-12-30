@@ -27,11 +27,13 @@ public static partial class Desktop
         readonly PageMark? page;readonly nint window,screen,memory;readonly uint pid;readonly IDisposable own;
         nint picture,before;byte* bits;Size size;
         long checkedAt=long.MinValue/2;Rectangle seen;Rectangle[] covers=[];string title="";
+        /// <summary>The page itself. The browser's own buttons and tabs aren't part of what the person agreed to, so they are never listed.</summary>
+        volatile AutomationElement? content;readonly bool browser;
         readonly AutomationElement root;readonly CacheRequest cache=new();readonly Condition wanted;
 
         internal LiveWindowEyes(nint window){
             this.window=window;pid=Check(window);
-            root=AutomationElement.FromHandle(window);page=ShownPage(window);
+            root=AutomationElement.FromHandle(window);page=ShownPage(window);browser=Browser(window);if(browser)content=PagePart(window);
             if(SeeThrough(window))throw new InvalidOperationException("That window is see-through, so I can’t watch it safely.");
             // Covers all displays. Unlike GetDC, it may be given back on another thread than the one that asked for it.
             screen=CreateDC("DISPLAY",null,null,0);memory=CreateCompatibleDC(screen);
@@ -94,9 +96,11 @@ public static partial class Desktop
         public IReadOnlyList<LiveControl>? Controls(){
             if(Area() is not {} area)return null;
             SamePage();
+            var from=browser?content:root;
+            if(from==null)return null;
             var list=new List<LiveControl>();
             using(cache.Activate())
-                foreach(AutomationElement e in root.FindAll(TreeScope.Descendants,wanted)){
+                foreach(AutomationElement e in from.FindAll(TreeScope.Descendants,wanted)){
                     var c=e.Cached;var p=c.BoundingRectangle;
                     if(p.IsEmpty || p.Width<2 || p.Height<2)continue;
                     var place=new Rectangle((int)p.X,(int)p.Y,(int)p.Width,(int)p.Height);
@@ -118,7 +122,9 @@ public static partial class Desktop
                     for(int i=0;i<14 && e!=null;i++,e=TreeWalker.ControlViewWalker.GetParent(e)){
                         var c=e.Current;
                         if(c.ProcessId!=0 && i==0 && c.NativeWindowHandle!=0 && GetAncestor(c.NativeWindowHandle,2)!=window)return null;
-                        if(c.ControlType==ControlType.Document || c.ControlType==ControlType.Window)break;
+                        if(c.ControlType==ControlType.Document)break;
+                        // The top of the window without a page on the way: this is the browser's own part.
+                        if(c.ControlType==ControlType.Window){if(browser)return null;break;}
                         list.Add(new(c.IsPassword?"Password":c.ControlType.ProgrammaticName.Replace("ControlType.",""),c.Name??"",default,c.IsEnabled));
                     }
                     return list;
@@ -135,7 +141,9 @@ public static partial class Desktop
             // Once in a while is enough, because it takes as long as reading a part of the list.
             if(page==null || OnOtherPage || Environment.TickCount64-pageAt<400)return;
             pageAt=Environment.TickCount64;
-            var now=CurrentPage(window);
+            var part=PagePart(window);PageMark? now=null;
+            try{if(part!=null)now=MarkPage(part);}catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or COMException){}
+            if(now!=null)content=part;
             if(now!=null && now.Document!=page.Document)OnOtherPage=true;
         }
         long pageAt;
@@ -167,6 +175,9 @@ public static partial class Desktop
     internal static Rectangle LiveArea(nint window)=>Bounds(window);
     /// <summary>Which page a browser shows. Null for other programs.</summary>
     internal static string? LivePage(nint window)=>ShownPage(window)?.Document;
+    static AutomationElement? PagePart(nint window){
+        try{return WebPage(window);}catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or COMException){return null;}
+    }
     // A browser prepares its list only when somebody asks for it the first time. Give it a moment.
     static PageMark? ShownPage(nint window){
         if(!Browser(window))return null;

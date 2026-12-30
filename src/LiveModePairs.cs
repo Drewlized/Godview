@@ -93,8 +93,11 @@ internal sealed class PairMemory
     internal (LiveControl Button,string For)? Choose(IReadOnlyList<LiveControl> items){
         var texts=Texts(items);
         if(Shown(texts).Count>0 && !items.Any(i=>i.Pressable && i.Enabled))return null;
-        var options=Options(items);
-        if(options.Count<2)return null;
+        // A window's own buttons, such as Minimize and Close, can be a group too. Only one group may have the answer.
+        var hits=Groups(items).Select(g=>Choose(texts,g)).Where(h=>h!=null).DistinctBy(h=>h!.Value.Button).ToList();
+        return hits.Count==1?hits[0]:null;
+    }
+    (LiveControl Button,string For)? Choose(List<LiveControl> texts,List<LiveControl> options){
         // One known name is on screen: what belongs to it?
         var asked=texts.Select(t=>SpokenOrder.Plain(t.Name)).Where(pairs.ContainsKey).Distinct().ToList();
         if(asked.Count==1)
@@ -104,11 +107,11 @@ internal sealed class PairMemory
         var signs=texts.SelectMany(t=>options.Where(o=>o.Name.Trim()==t.Name.Trim())).ToList();
         return signs.Count==1?(signs[0],signs[0].Name.Trim()):null;
     }
-    /// <summary>Several buttons of one height that can be pressed.</summary>
-    static List<LiveControl> Options(IReadOnlyList<LiveControl> items){
+    /// <summary>Several buttons of about one size that can be pressed.</summary>
+    static IEnumerable<List<LiveControl>> Groups(IReadOnlyList<LiveControl> items){
         var all=items.Where(i=>i.Pressable && i.Enabled && i.Name.Trim()!="" && i.Place.Width>=24 && i.Place.Height>=24).ToList();
-        var row=all.Select(a=>all.Where(b=>Math.Abs(a.Place.Height-b.Place.Height)<=6 && Math.Abs(a.Place.Width-b.Place.Width)<=Math.Max(a.Place.Width,b.Place.Width)*2/5).ToList()).MaxBy(g=>g.Count)??[];
-        return row.Select(o=>o.Name.Trim()).Distinct().Count()==row.Count?row:[];
+        return all.Select(a=>all.Where(b=>Math.Abs(a.Place.Height-b.Place.Height)<=6 && Math.Abs(a.Place.Width-b.Place.Width)<=Math.Max(a.Place.Width,b.Place.Width)*2/5).ToList())
+            .Where(g=>g.Count>1 && g.Select(o=>o.Name.Trim()).Distinct().Count()==g.Count);
     }
     static LiveControl? Fits(List<LiveControl> options,string value,bool shown){
         string words=SpokenOrder.Plain(value);
