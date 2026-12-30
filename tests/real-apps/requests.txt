@@ -164,7 +164,7 @@ close libreoffice | closed:soffice.bin or see:(?i)Don.t Save|Save Document | esc
 app | obs | obs64 | %ProgramFiles%\obs-studio\bin\64bit\obs64.exe :: --disable-updater --multi
 open OBS | front:obs64 | none;shut soffice.bin
 start recording | see:(?i)Stop Recording or answer:(?i)message came up
-stop recording | see:(?i)^Start Recording | esc
+stop recording | answer:isn.t recording or see:(?i)^Start Recording | esc
 click settings | see:(?i)^(Output|Stream|Hotkeys|Video) | esc
 go to the audio tab | see:(?i)Sample Rate
 cancel | gone:(?i)Sample Rate

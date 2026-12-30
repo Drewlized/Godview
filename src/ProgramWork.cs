@@ -53,6 +53,7 @@ public static partial class Desktop
         // A Save as window that is already open only needs the name.
         if(c.Act==ProgramAct.SaveAs && SaveBox(h)!=null)return way with{Dialog=true};
         if(PlanMenuWalk(way,process) is {} walk)return walk;
+        if(ProgramCommand.OnlyObs(c.Act))return process=="obs64" && OwnerOf(h,4)==0?FromObs(way):null;
         if(MenuWalk.Media(c.Act) || MenuWalk.Picture(c.Act) || ProgramCommand.OnlyArchiver(c.Act) && process!="7zfm")return null;
         // In a dialog the program's shortcuts are off or mean something else.
         if(OwnerOf(h,4)!=0 || AutomationClass(h)=="#32770")return null;
@@ -127,6 +128,28 @@ public static partial class Desktop
         }
         return found.Length==1?way with{Button=(view.Items.IndexOf(found[0])+1).ToString(),View=view}:null;
     }
+    // OBS has an "Add" in each of its panels, and turns "Start Recording" into "Stop Recording" while it records.
+    static ProgramWay? FromObs(ProgramWay way)
+    {
+        var act=way.Command.Act;View view;
+        try{InspectFor(way.Handle,"click add",out _);view=RequireView(way.Handle);}
+        catch(Exception e)when((e is InvalidOperationException or ElementNotAvailableException) && e is not InputTakeoverException){return null;}
+        Item[] Buttons(string name)=>view.Items.Where(i=>i.Kind=="Button" && ProgramCommand.Label(Named(i))==name).ToArray();
+        if(act is ProgramAct.StopRecording or ProgramAct.StopStreaming){
+            string what=act==ProgramAct.StopRecording?"recording":"streaming";
+            // While it runs, its own button is found by name as before.
+            return Buttons("stop "+what).Length==0 && Buttons("start "+what).Length==1?way with{Refusal=$"OBS isn’t {what} right now."}:null;
+        }
+        string panel=act==ProgramAct.AddScene?"Scenes":"Sources";
+        try{
+            var add=Buttons("add").Where(i=>{
+                var node=i.Element;
+                for(int up=0;up<6 && (node=TreeWalker.ControlViewWalker.GetParent(node))!=null;up++)if(node.Current.Name is {Length:>0} name && node.Current.ControlType==ControlType.Pane)return name==panel;
+                return false;
+            }).ToArray();
+            return add.Length==1?way with{Button=(view.Items.IndexOf(add[0])+1).ToString(),View=view}:null;
+        }catch(ElementNotAvailableException){return null;}
+    }
     static bool? SwitchedOn(AutomationElement a)
     {
         try{
@@ -144,7 +167,7 @@ public static partial class Desktop
             var box=a.Current.BoundingRectangle;string name=a.Current.Name??"";
             if(name.Length==0 || box.IsEmpty || a.Current.IsOffscreen)return null;
             var at=new OlderPoint{X=(int)(box.Left+box.Width/2),Y=(int)(box.Top+box.Height/2)};
-            if(AccessibleObjectFromPoint(at,out var part,out object child)!=0 || part==null || part.get_accName(child)!=name)return null;
+            if(AccessibleObjectFromPoint(at,out var part,out object child)!=0 || part==null || part.get_accName(child??=0)!=name)return null;
             return part.get_accState(child) is int state?(state&0x18)!=0:null; // Pressed or ticked.
         }catch(Exception e)when(e is ElementNotAvailableException or COMException or ArgumentException or NotImplementedException or InvalidCastException){return null;}
     }
@@ -233,6 +256,8 @@ public static partial class Desktop
             string word=act==ProgramAct.Print?"print":"export|pdf|save";
             seen=Until(()=>Opened(way) is not 0 and var w && Regex.IsMatch(Name(w),$@"(?i)\b(?:{word})"),2500,ct);
         }
+        else if(act==ProgramAct.AddScene)seen=Until(()=>Opened(way) is not 0 and var w && Regex.IsMatch(Name(w),"(?i)scene"),2500,ct);
+        else if(act==ProgramAct.AddSource)seen=Until(()=>Opened(way)!=0 || OpenMenus(way.Process).Length>0,2500,ct);
         else if(act is ProgramAct.InsertTable or ProgramAct.InsertLink){
             string word=act==ProgramAct.InsertTable?"table":"(?:hyper)?link";
             seen=Until(()=>Opened(way) is not 0 and var w && Regex.IsMatch(Name(w),$@"(?i)\b{word}\b"),2500,ct);

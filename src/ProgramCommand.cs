@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
 
-internal enum ProgramAct{ZoomIn,ZoomOut,ZoomReset,TextBigger,TextSmaller,Find,NewTab,NewFile,NewPicture,CopyAll,SaveAs,ExportPdf,Export,Bold,Italic,Underline,Center,AlignLeft,AlignRight,Print,CloseTab,WrapOn,WrapOff,Pause,Play,StopPlaying,NextItem,PreviousItem,FullScreen,LeaveFullScreen,Playlist,Repeat,BlackAndWhite,FlipAcross,FlipDown,Tool,Menu,UpFolder,SortBy,Extract,InsertTable,InsertLink}
+internal enum ProgramAct{ZoomIn,ZoomOut,ZoomReset,TextBigger,TextSmaller,Find,NewTab,NewFile,NewPicture,CopyAll,SaveAs,ExportPdf,Export,Bold,Italic,Underline,Center,AlignLeft,AlignRight,Print,CloseTab,WrapOn,WrapOff,Pause,Play,StopPlaying,NextItem,PreviousItem,FullScreen,LeaveFullScreen,Playlist,Repeat,BlackAndWhite,FlipAcross,FlipDown,Tool,Menu,UpFolder,SortBy,Extract,InsertTable,InsertLink,StopRecording,StopStreaming,AddScene,AddSource}
 
 /// <summary>A key with its modifiers, as a program prints it: "Ctrl+Shift+S".</summary>
 internal sealed record Chord(string Name,int Key,bool Ctrl=false,bool Shift=false,bool Alt=false)
@@ -89,6 +89,11 @@ internal sealed record ProgramCommand(ProgramAct Act,string Text="",bool Bare=fa
         if(Is($"(?:export|turn|convert|make|print) (?:it|this|that|(?:the|this|my) {Paper}) (?:as|to|into) (?:a )?pdf(?: file)?"))return new(ProgramAct.ExportPdf);
         if(Is("export (?:it|this|that|(?:the|this|my) (?:picture|image|photo|drawing))"))return new(ProgramAct.Export);
         if(Is("(?:insert|add|put in|make|create) (?:a |another |one )?(?:new |empty |blank )?table(?: here)?"))return new(ProgramAct.InsertTable);
+        // OBS only.
+        if(Is("(?:stop|end|finish) (?:the |this |my )?(?:recording|video recording)"))return new(ProgramAct.StopRecording);
+        if(Is("(?:stop|end|finish) (?:the |this |my )?(?:stream(?:ing)?|live ?stream(?:ing)?)"))return new(ProgramAct.StopStreaming);
+        if(Is("(?:add|make|create) (?:a |another )?(?:new )?scene"))return new(ProgramAct.AddScene);
+        if(Is("(?:add|make|create) (?:a |another )?(?:new )?source"))return new(ProgramAct.AddSource);
         if(Is("(?:insert|add|put in) (?:a |another )?(?:new )?(?:hyper)?link(?: here)?"))return new(ProgramAct.InsertLink);
         const string wrap="(?:(?:word|text|line) ?wrap(?:ping)?)";
         if(Is($"(?:turn|switch) on (?:the )?{wrap}|(?:turn|switch) (?:the )?{wrap} on|enable (?:the )?{wrap}|wrap the (?:text|lines|words)"))return new(ProgramAct.WrapOn);
@@ -210,6 +215,8 @@ internal sealed record ProgramCommand(ProgramAct Act,string Text="",bool Bare=fa
         "applicationframehost" or "systemsettings" or "searchhost" or "searchapp" or "startmenuexperiencehost" or "shellexperiencehost";
     internal static bool Switches(ProgramAct act)=>act is ProgramAct.Bold or ProgramAct.Italic or ProgramAct.Underline or ProgramAct.Center or ProgramAct.AlignLeft or ProgramAct.AlignRight;
 
+    internal static bool OnlyObs(ProgramAct act)=>act is ProgramAct.StopRecording or ProgramAct.StopStreaming or ProgramAct.AddScene or ProgramAct.AddSource;
+
     /// <summary>Why an everyday key does something else in this program, or null. A key the person named is pressed as named.</summary>
     internal static string? OtherMeaning(string process,KeyRequest key,string request)
     {
@@ -228,6 +235,7 @@ internal sealed record ProgramCommand(ProgramAct Act,string Text="",bool Bare=fa
             ProgramAct.NewTab=>$"Opened a new tab in {app}.",ProgramAct.NewFile or ProgramAct.NewPicture=>$"{app} opened something new.",
             ProgramAct.CloseTab=>"Closed the tab.",ProgramAct.Print=>"The print window is open. Nothing is printed until you choose Print there.",
             ProgramAct.ExportPdf or ProgramAct.Export=>"The export window is open.",ProgramAct.SaveAs=>"The Save as window is open.",
+            ProgramAct.AddScene=>"Type a name for the new scene in the window that opened.",ProgramAct.AddSource=>"Choose the kind of source in the list that opened.",
             ProgramAct.InsertTable=>"Choose the size of the table in the window that opened.",ProgramAct.InsertLink=>"Fill in the link in the window that opened.",
             ProgramAct.WrapOn=>"Word wrap is on.",ProgramAct.WrapOff=>"Word wrap is off.",
             ProgramAct.Bold=>"It’s bold now.",ProgramAct.Italic=>"It’s italic now.",ProgramAct.Underline=>"It’s underlined now.",
