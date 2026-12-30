@@ -32,8 +32,7 @@ public partial class Popup{
     IntPtr HoldMessage(IntPtr hwnd,int message,IntPtr w,IntPtr l,ref bool handled){
         if(message!=0x312 || w!=HoldKeyId)return IntPtr.Zero;
         handled=true;
-        if(!loaded)return IntPtr.Zero;
-        if(modal){Caption("Close the open GODVIEW window first.");return IntPtr.Zero;}
+        if(modal || !loaded || Options.IsVisible)return IntPtr.Zero;
         // Never replace running work or an open live microphone.
         if(Live){Caption("Live voice is already listening.");return IntPtr.Zero;}
         if(session!=null){Caption("Finish or stop the current task first.");return IntPtr.Zero;}

@@ -46,38 +46,10 @@ try{
         Copy-Item "$PSScriptRoot/WindowsStub.cs" $work
         Set-Once 'WindowsTurn.cs' 'IWindowsHardware windows=new WindowsHardware();' 'IWindowsHardware windows=new SpokenWindows();'
     }
-    # File search reads and opens nothing real.
-    if(Test-Path "$work/FileFinder.cs"){
-        Copy-Item "$PSScriptRoot/FilesStub.cs" $work
-        Set-Once 'FilesTurn.cs' 'IFiles files=new PcFiles();' 'IFiles files=new SpokenFiles();'
-    }
-    # No key is sent.
-    if(Test-Path "$work/KeyRequest.cs"){
-        Set-Stub 'KeyRequest.cs' 'internal static KeyTarget ReadKeyTarget(nint h)' 'return new(h,1,"Chrome","1",true,false,false,false,"");'
-        Set-Stub 'KeyRequest.cs' 'internal static string PressKey(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act("key:"+key.Said,"Pressed.");'
-    }
-    if((Get-Code 'Actions.cs').Contains('internal static int Current()')){Set-Stub 'Actions.cs' 'internal static int Current()' 'return 50;'}
-    if(Test-Path "$work/CloseRequest.cs"){Set-Stub 'CloseRequest.cs' 'internal static FoundWindow? FrontToClose(nint h)' 'return null;'}
     # History and watch phrases are skipped in this field mode. Let them compete for every request here.
     if((Get-Code 'Popup.cs').Contains('HistoryTurn(ref q)')){
         Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && request!=1 && HistoryTurn' '!conversationOnly && request!=1 && HistoryTurn'
         Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && !discussingName && request!=1 && WatchTurn' '!conversationOnly && !discussingName && request!=1 && WatchTurn'
-    }
-    # Waiting requests are skipped in this field mode too.
-    if(Test-Path "$work/DelayTurn.cs"){
-        Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && !discussingName && request!=1 && await DelayTurn' '!conversationOnly && !discussingName && request!=1 && await DelayTurn'
-    }
-    # Both readings of a spoken sentence agree, as when the recorder heard it well.
-    if((Get-Code 'Live.cs').Contains('string streaming=words,decoded="";')){Set-Once 'Live.cs' 'string streaming=words,decoded="";' 'string streaming=words,decoded=SpokenProbe.Window!=0?words:"";'}
-    if((Get-Code 'Popup.cs').Contains('PaceTurn(q)')){Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && !discussingName && request!=1 && PaceTurn' '!conversationOnly && !discussingName && request!=1 && PaceTurn'}
-    # No other app plays sound here.
-    if(Test-Path "$work/VoiceTrust.cs"){
-        Set-Once 'VoiceTrust.cs' 'static bool SoundWithin(float[] audio)=>' "static bool SoundWithin(float[] audio)=>SpokenProbe.Window!=0?false:"
-    }
-    # Spotify, Notepad and Word are open on the imitation PC.
-    if(Test-Path "$work/NamedWindows.cs"){
-        Set-Stub 'NamedWindows.cs' 'internal static (FoundWindow? Window,string? Missing)? FindNamed(NamedWindow request)' 'return request.App.ToLowerInvariant() is "spotify" or "notepad" or "word"?(new FoundWindow(7,1,"x",request.App.ToLowerInvariant(),1,false),null):null;'
-        Set-Stub 'NamedWindows.cs' 'internal static WindowOutcome ApplyNamed(' 'ct.ThrowIfCancellationRequested();return new(SpokenProbe.Act("window:"+request.Kind+":"+w.Name,"Done with "+w.Name+"."));'
     }
     # One ordinary browser window, with no page, pointer or video.
     Set-Stub 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'return SpokenProbe.Window;'
@@ -132,12 +104,11 @@ try{
     Set-Stub 'GuideOverlay.cs' 'async Task<string> PointGuide(' 'await Task.CompletedTask;return "Guide.";'
     Set-Stub 'VisualCards.cs' 'async Task<string> PickVisualCard(' 'await Task.CompletedTask;return SpokenProbe.Model("card:"+goal,"Card.");'
     Set-Stub 'Popup.cs' 'async Task<string> Operate(' 'await TaskCheckpoint(token);return SpokenProbe.Model("operate:"+goal,"Planned.");'
-    Set-Stub 'Brain.cs' 'async Task<string> Generate(' 'await Task.CompletedTask;token.ThrowIfCancellationRequested();if(route)return SpokenProbe.Model("route:"+(prompt.Contains("Newest user utterance: ")?prompt[(prompt.LastIndexOf("Newest user utterance: ",StringComparison.Ordinal)+23)..]:"windows "+prompt),SpokenProbe.Proposal);return planner!=null?SpokenProbe.Model("plan","{}"):"Answer.";'
-    if((Get-Code 'Brain.cs').Contains('public Task Prepare()=>')){Set-Once 'Brain.cs' 'public Task Prepare()=>' 'public Task Prepare()=>SpokenProbe.Window!=0?Task.CompletedTask:'}
-    else{Set-Stub 'Brain.cs' 'public Task Prepare()' 'return Task.CompletedTask;'}
+    Set-Stub 'Brain.cs' 'async Task<string> Generate(' 'await Task.CompletedTask;token.ThrowIfCancellationRequested();if(route)return SpokenProbe.Model("route:"+prompt[(prompt.LastIndexOf("Newest user utterance: ",StringComparison.Ordinal)+23)..],SpokenProbe.Proposal);return planner!=null?SpokenProbe.Model("plan","{}"):"Answer.";'
+    Set-Once 'Brain.cs' 'public Task Prepare()=>' 'public Task Prepare()=>SpokenProbe.Window!=0?Task.CompletedTask:'
     foreach($file in Get-ChildItem $work -File -Filter '*.cs'){
         $s=Get-Code $file.Name
-        if($file.Name -notin 'Harness.cs','WindowsStub.cs','FilesStub.cs','Flow.cs'){
+        if($file.Name -notin 'Harness.cs','WindowsStub.cs','Flow.cs'){
             $s=$s.Replace('Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)','System.IO.Path.GetFullPath("ONLY-FIXTURE")')
             $s=[regex]::Replace($s,'(?<![\w.])(?:System\.Diagnostics\.)?Process\.Start\(','SpokenProbe.NoStart(')
         }

@@ -32,28 +32,6 @@ internal static class Operator
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window,uint flag);
     [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h,uint relation);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h,int attribute,out int value,int length);
-    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h,int attribute,out Bounds value,int length);
-    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h,int index);
-    [DllImport("user32.dll")] static extern int GetWindowRgnBox(IntPtr h,out Bounds box);
-    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,System.Text.StringBuilder name,int length);
-    // Every drawn window behind this one, or null when that is unknown. Only the
-    // desktop itself is left out. Cloaked and minimized windows are not drawn.
-    static Rectangle[]? Behind(IntPtr h){
-        var found=new List<Rectangle>();
-        int steps=0;
-        for(var p=GetWindow(h,2);p!=IntPtr.Zero;p=GetWindow(p,2)){
-            if(++steps>1024)return null;
-            if(!IsWindowVisible(p) || IsIconic(p))continue;
-            if(DwmGetWindowAttribute(p,14,out int cloaked,4)==0 && cloaked!=0)continue;
-            var kind=new System.Text.StringBuilder(64);
-            if(GetClassName(p,kind,64)>0 && kind.ToString() is "Progman" or "WorkerW")continue;
-            if(!GetWindowRect(p,out var r))return null;
-            if(r.R>r.L && r.B>r.T)found.Add(Rectangle.FromLTRB(r.L,r.T,r.R,r.B));
-        }
-        return found.ToArray();
-    }
-    static bool ShowsThrough(IntPtr h)=>BlackAreas.MayShowThrough(GetWindowLong(h,-20),GetWindowRgnBox(h,out _)!=0,
-        DwmGetWindowAttribute(h,38,out int backdrop,4)==0?backdrop:0);
     internal static bool Uncovered(IntPtr h,Rectangle region)=>Covers(h,region) is {Length:0};
     // The parts of region behind other windows, or null when that is unknown.
     internal static Rectangle[]? Covers(IntPtr h,Rectangle region){
@@ -90,24 +68,6 @@ internal static class Operator
             if(image.GetPixel(i*image.Width/13,j*image.Height/11)!=first)return false;
         return true;
     }
-    // Leave out the invisible resize borders. The screen shows other windows there.
-    static unsafe void FillBlack(IntPtr h,Bitmap frame,Bitmap screen,Point origin,Rectangle[] behind){
-        if(DwmGetWindowAttribute(h,9,out Bounds drawn,16)!=0)return;
-        var area=Rectangle.Intersect(new Rectangle(Point.Empty,frame.Size),
-            Rectangle.FromLTRB(drawn.L-origin.X,drawn.T-origin.Y,drawn.R-origin.X,drawn.B-origin.Y));
-        if(area.IsEmpty)return;
-        var others=behind.Select(r=>{r.Offset(-origin.X,-origin.Y);return r;}).ToArray();
-        var all=new Rectangle(Point.Empty,frame.Size);
-        var to=frame.LockBits(all,ImageLockMode.ReadWrite,PixelFormat.Format24bppRgb);
-        try{
-            var from=screen.LockBits(all,ImageLockMode.ReadOnly,PixelFormat.Format24bppRgb);
-            try{
-                int size=checked(to.Stride*to.Height);
-                BlackAreas.Fill(new Span<byte>((void*)to.Scan0,size),new ReadOnlySpan<byte>((void*)from.Scan0,size),
-                    to.Stride,area.Left,area.Top,area.Right,area.Bottom,others);
-            }finally{screen.UnlockBits(from);}
-        }finally{frame.UnlockBits(to);}
-    }
     // Only the chosen top-level window, never the entire display or clipboard.
     public static string Capture(IntPtr h,bool native=false)
     {
@@ -123,14 +83,7 @@ internal static class Operator
             try { captured=PrintWindow(h,dc,2); }
             finally { g.ReleaseHdc(dc); }
         }
-        bool empty=!captured || Blank(b);
-        bool partial=!empty && BlackAreas.Suspect(w,ht,(x,y)=>{var c=b.GetPixel(x,y);return (c.R|c.G|c.B)==0;}) && !ShowsThrough(h);
-        // A see-through window can be blank because it drew nothing. The screen would
-        // then show whatever is behind it, so there is no picture to give.
-        if(empty && ShowsThrough(h))throw new InvalidOperationException("That window is see-through or empty, so I can't read it.");
-        using var screen=partial?new Bitmap(w,ht,PixelFormat.Format24bppRgb):null;
-        if(empty || partial)try{
-            var target=screen??b;
+        if(!captured || Blank(b)){
             // Hardware-composited apps can return an empty PrintWindow frame.
             using var own=OwnOverlay.LeaveOut();
             // Limit the fallback to the visible foreground client, inside this window.
@@ -149,19 +102,15 @@ internal static class Operator
                 }
                 return true;
             }
-            var behind=partial?Behind(h):null;
             VisibleCapture.Copy(
                 ()=>GetWindowRect(h,out var bounds) && r.Equals(bounds) && Desktop.Viewable(h),
                 ()=>GetForegroundWindow()==h,Shareable,OwnsPoints,()=>{
-                    using var g=Graphics.FromImage(target);
+                    using var g=Graphics.FromImage(b);
                     g.Clear(Color.Black);
                     g.CopyFromScreen(region.Left,region.Top,region.Left-r.L,region.Top-r.T,region.Size);
                     Hide(g,new Point(r.L,r.T),covers!);
-                },()=>Blank(target));
-            // A window can move behind this one during the copy. Respect both views.
-            if(screen!=null && behind!=null && Behind(h) is {} now)
-                FillBlack(h,b,screen,new Point(r.L,r.T),behind.Concat(now).ToArray());
-        }catch(Exception) when(partial){} // Any failure here, such as a locked PC, keeps what the app drew.
+                },()=>Blank(b));
+        }
         if(!GetWindowRect(h,out var after) || !r.Equals(after) || IsIconic(h))throw new InvalidOperationException("The window moved. Try again.");
         float scale=native?1:Math.Min(1,1920f/Math.Max(w,ht));
         using var resized=scale<1?new Bitmap(b,Math.Max(1,(int)(w*scale)),Math.Max(1,(int)(ht*scale))):null;

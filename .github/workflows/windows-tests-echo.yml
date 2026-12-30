@@ -36,3 +36,14 @@ jobs:
           "== with a pretend sound card"
           foreach ($n in 1..3) { "-- run $n"; dotnet run -c Release --project tests/loudspeakers 2>&1; "exit $LASTEXITCODE"; if ($LASTEXITCODE) { $bad = 1 } }
           exit [int]$bad
+      - if: always()
+        timeout-minutes: 5
+        run: |
+          "== the default output changes while it runs"
+          Install-Module AudioDeviceCmdlets -Force -Scope CurrentUser; Import-Module AudioDeviceCmdlets
+          $out = @(Get-AudioDevice -List | Where-Object Type -eq 'Playback'); $out | Format-Table Index, Default, Name
+          $p = Start-Process dotnet 'run -c Release --no-build --project tests/loudspeakers -- watch' -PassThru -NoNewWindow -RedirectStandardOutput watch.txt
+          Start-Sleep 12
+          foreach ($i in 1..4) { $d = $out[$i % $out.Count]; Set-AudioDevice -Index $d.Index | Out-Null; "$(Get-Date -Format HH:mm:ss) default is now $($d.Name)"; Start-Sleep 6 }
+          if (!$p.WaitForExit(60000)) { $p.Kill($true); 'ended after a minute' }
+          Get-Content watch.txt

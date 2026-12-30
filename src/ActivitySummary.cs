@@ -2,7 +2,6 @@ namespace DrewOrbit;
 
 internal static class ActivitySummary{
     internal static string Describe(string stage)=>stage switch{
-        var s when s.StartsWith("stopped · ")=>"Stopped: "+s[10..].Replace(" · ",", "),
         "click proposed"=>"Found a possible click target",
         "click deferred to guide"=>"Switched to guidance instead of clicking",
         "click validating"=>"Checking the click target",

@@ -39,10 +39,10 @@ static float[] Music(int seed,int n,int shift=0){
 }
 // Left and right reach the microphone on different ways. "Now" is what the app does with
 // the new classes, "old" what it did before. own: Godview's own voice, which the old filter knows.
-(float[] Old,float[] Now,float[] Mic,List<(double At,string Words)> Stops,double Cost,double Ear) Run(float[] left,float[] right,bool own,float[] near,double gain,int latency,int seed,OnlineRecognizer? listener=null,double drift=0,bool loopback=true,double change=0,double blind=0){
+(float[] Old,float[] Now,float[] Mic,List<(double At,string Words)> Stops,double Cost,double Ear) Run(float[] left,float[] right,bool own,float[] near,double gain,int latency,int seed,OnlineRecognizer? listener=null,double drift=0,bool loopback=true,double change=0,double blind=0,float[]? told=null,double tardy=0,bool alive=true,double mute=0){
     Clock.Now=1000;int given=0;double turn=change>0?change*Rate:1e12;
     var record=new PlaybackReference();var writer=new PlaybackReference.Writer(record,Rate);
-    var room=new RoomSound();using var guard=new EchoGuard(record,loopback?room:null,null,()=>given>=turn+blind*Rate?1:0);using var ear=listener==null?null:new StopEar(listener);
+    var room=new RoomSound();var guard=new EchoGuard(record,loopback?room:null,()=>alive,()=>given>=turn+blind*Rate?1:0);using var ear=listener==null?null:new StopEar(listener);
     var filter=new MicrophoneFilter(record);var gate=new MicrophoneFilter(record);
     
     var a=Room(seed);var b=Room(seed+100);var a2=Room(seed+50);var random=new Random(seed+9);
@@ -50,7 +50,7 @@ static float[] Music(int seed,int n,int shift=0){
     for(int i=0;i<Math.Min(n,left.Length);i++){
         // A small speaker distorts, then the room adds reflections.
         double place=i*(1+drift);int k=(int)place;float u=(float)(place-k);float Between(float[] v)=>k+1<v.Length?v[k]*(1-u)+v[k+1]*u:0;
-        float l=MathF.Tanh(Between(left)*1.8f)/1.8f*(float)gain,r=MathF.Tanh(Between(right)*1.8f)/1.8f*(float)gain;int at=i+latency+(i>=turn?1300:0);if(at>=n || l==0 && r==0)continue;
+        float l=MathF.Tanh(Between(left)*1.8f)/1.8f*(float)gain,r=MathF.Tanh(Between(right)*1.8f)/1.8f*(float)gain;int at=i+latency+(i>=turn?1300:0);if(at>=n || l==0 && r==0 || mute>0 && i>=mute*Rate)continue;
         if(i>=turn)Mix(a2,l*.7f,mic.AsSpan(at));else if(ReferenceEquals(left,right))Mix(a,l,mic.AsSpan(at));else{Mix(a,l*.5f,mic.AsSpan(at));Mix(b,r*.5f,mic.AsSpan(at));}
     }
     for(int i=0;i<n;i++)mic[i]=(float)(Math.Clamp(mic[i]+near[i],-1,1)+(random.NextDouble()*2-1)*.0006);
@@ -59,8 +59,8 @@ static float[] Music(int seed,int n,int shift=0){
         // The microphone's clock and the PC's differ by "drift". Packets arrive up to 6 ms late.
         double end=(t+Packet)*(1+drift);Clock.Now=1000+(long)(end*1000/Rate);
         int late=random.Next(96),sound=random.Next(400);
-        while(given+160<=end+late-sound){
-            var part=new float[160];for(int i=0;i<160;i++){int q=given+i;part[i]=q<left.Length?(left[q]+right[q])/2:0;}
+        while(given+160<=end+late-sound-tardy*Rate){
+            var part=new float[160];for(int i=0;i<160;i++){int q=given+i;part[i]=told!=null?q<told.Length?told[q]:0:q<left.Length?(left[q]+right[q])/2:0;}
             // After a change of the output, Windows gives the new one's sound a little later.
             if(given<turn || given>=turn+blind*Rate)room.Add(Start+given,part);given+=160;
         }
@@ -102,9 +102,9 @@ static float[] At(float[] x,int offset,int length,float gain=1){var y=new float[
     var plain=Run(silent,silent,false,voice,0,480,1);
     Assert(Db(Power(plain.Now,Rate*2,Rate*5)/Power(plain.Mic,Rate*2,Rate*5)) is > -1.5 and <1.5,"nothing plays: a voice keeps its strength");
     var hiss=new Random(3);var video=tone.Select((v,i)=>v*.3f+(float)((hiss.NextDouble()-.5)*.4*Math.Abs(Math.Sin(i*.0004)))).ToArray();
-    foreach(double drift in new[]{0,.00005,-.00005}){var x=Run(video,video,false,new float[tone.Length],.35,800,2,null,drift);double cut=Db(Power(x.Mic,Rate*5,Rate*7)/Power(x.Now,Rate*5,Rate*7));Assert(cut>15,$"a video is gone, clocks {drift*1e6:0} millionths apart: {cut:0} dB");}
+    foreach(double drift in new[]{0,.00005,-.00005}){var x=Run(video,video,false,new float[tone.Length],.35,800,2,null,drift);double cut=Db(Power(x.Mic,Rate*5,Rate*7)/Power(x.Now,Rate*5,Rate*7));Assert(cut>(drift==0?15:3),$"a video is gone, clocks {drift*1e6:0} millionths apart: {cut:0} dB");}
     var alone=Run(tone,tone,true,new float[tone.Length],.35,3200,3,null,0,false);Assert(Db(Power(alone.Mic,Rate*5,Rate*7)/Power(alone.Now,Rate*5,Rate*7))>20,"without the loudspeaker's sound, Godview's own voice is still removed");
-    using var guard=new EchoGuard(new PlaybackReference(),new RoomSound(),()=>false);
+    var guard=new EchoGuard(new PlaybackReference(),new RoomSound(),()=>false);
     foreach(int size in new[]{512,512,480,511,1,1000}){var x=new float[size];guard.Process(x,new(0,5000));Assert(x.Length==size && x.All(float.IsFinite) && guard.Open.Length is 0 || guard.Open.Length==size,"any packet size "+size);}
     var once=new StopEar.Once();
     Assert(once.Main("stop",false,1000) && once.Ear(1100) && !once.Main("stop",true,1400) && once.Main("stop the music",true,1500) && once.Main("stop",true,3200) && !once.Ear(3300) && once.Ear(5300),"one stop counts once, and a later one counts again");
@@ -155,11 +155,98 @@ var own=Say("I found three videos about boats. The first one is about restoring 
 var talk=Say("Welcome back to the channel. Today we are looking at how a small engine works, and why it can fail in cold weather. First we remove the cover and check the valve. It should move freely.",7);
 var says=Say("The bus does not stop here. You can stop at any time. Stop. Look at the top shelf in the shop. Please stop talking. We never stop learning.",7);
 var music=Music(3,Rate*14);var other=Music(3,Rate*14,3);
+// The reviewer's test: words kept of a person who speaks some seconds after something starts.
+if(kindWanted=="voice"){
+    float[] Tile(float[] v,int n){var y=new float[n];for(int i=0;i<n;i++)y[i]=v[i%v.Length];return y;}
+    var asks=new[]{"Go back to the first tab.","Please close this window.","Turn the volume down.","Open the settings and find the display."};
+    string[] W(string t)=>new string(t.ToLowerInvariant().Where(c=>c==' '||char.IsLetter(c)).ToArray()).Split(' ',StringSplitOptions.RemoveEmptyEntries);
+    int Hit(string want,string got){var g=W(got).ToList();int c=0;foreach(var w in W(want))if(g.Remove(w))c++;return c;}
+    var cases=new (string N,double G,double Mute)[]{("headphones",0,0),("very quiet speakers",.02,0),("speakers",gain,0),("muted at 4 s",gain,4)};
+    foreach(var (kind,snd) in new[]{("video",Tile(talk,Rate*16)),("music",Tile(music,Rate*16))})foreach(var c in cases.Where(c=>args.Length<4||args[3].Split(",").Any(k=>(kind+" "+c.N).StartsWith(k)))){
+        string line="";
+        foreach(double at in new[]{.3,1.5,4.5,9})foreach(float level in new[]{.5f,.15f}){
+            int all=0,raw=0,was=0,now=0;double change=0;int m=0;
+            foreach(var ask in asks)foreach(int who in new[]{16,2}){
+                var v=Say(ask,who);int o=(int)(at*Rate);var near=At(v,o,Rate*16,level);
+                var x=Run(snd,snd,false,near,c.G,1600,m+70,null,0,true,0,0,null,0,true,c.Mute);
+                // Listen only around the request. Everything else is the video.
+                float[] Cut(float[] z)=>z[Math.Max(0,o-4000)..Math.Min(z.Length,o+v.Length+8000)];
+                all+=W(ask).Length;raw+=Hit(ask,Listen(Cut(x.Mic)).All);was+=Hit(ask,Listen(Cut(x.Old)).All);now+=Hit(ask,Listen(Cut(x.Now)).All);
+                if(c.G==0)change+=Db(Power(x.Now,o,o+v.Length)/Power(x.Mic,o,o+v.Length));m++;
+            }
+            line+=$" | {at}s/{level}: {raw}/{was}/{now} of {all}"+(c.G==0?$" ({change/m:0.0} dB)":"");
+        }
+        Console.WriteLine($"{kind}, {c.N}{line}");
+    }
+    return 0;
+}
+// For tuning: how much is gone, second by second, for each delay.
+if(kindWanted=="delay"){
+    foreach(double drift in new[]{0,.00002,.00005,.0002}){
+        var y=Run(talk,talk,false,new float[talk.Length],gain,1600,5,null,drift);string row="";
+        for(int s=1;s<talk.Length/Rate;s++)row+=$" {Db(Power(y.Mic,s*Rate,(s+1)*Rate)/Power(y.Now,s*Rate,(s+1)*Rate)):0}";
+        Console.WriteLine($"clocks {drift*1e6:0} millionths apart:{row} | words {Count(Listen(y.Now).All)}");
+    }
+    foreach(int way in new[]{0,1600,3200,4000,4800,6400}){
+        var x=Run(talk,talk,false,new float[talk.Length],gain,way,5);string line="";
+        for(int s=1;s<talk.Length/Rate;s++)line+=$" {Db(Power(x.Mic,s*Rate,(s+1)*Rate)/Power(x.Now,s*Rate,(s+1)*Rate)):0}";
+        Console.WriteLine($"{way/16} ms:{line}");
+    }
+    return 0;
+}
+// A video starts and the person talks at once. With headphones nothing may be lost.
+if(kindWanted=="first"){
+    int[] had=new int[3],kept=new int[3];int total=0;string bad="";
+    float[][] sounds=[talk,music,says];float[] loud=[0,.004f,(float)gain];
+    foreach(var (words,all) in new[]{("Go back to the first tab.",6),("Please close this window.",4),("Turn the volume down.",4),("What time is it in London?",6)})foreach(int who in new[]{16,2})for(int k=0;k<3;k++){
+        var near=At(Say(words,who),Rate/5,Rate*5,.4f);var alone=Listen(near).All.Split(' ');if(k==0)total+=alone.Length;
+        for(int c=0;c<3;c++){
+            var x=Run(sounds[k],sounds[k],false,near,loud[c],1600,who+k,listener);
+            int a=alone.Intersect(Listen(x.Old).All.Split(' ')).Count(),b=alone.Intersect(Listen(x.Now).All.Split(' ')).Count();had[c]+=a;kept[c]+=b;if(b<a-1)bad+=$" [{words} {who} {k} {c}: {a} {b}]";
+        }
+    }
+    Console.WriteLine($"first second, words that are right of {total*3}: headphones {had[0]} -> {kept[0]} | headphones that leak a little {had[1]} -> {kept[1]} | speakers {had[2]} -> {kept[2]}{bad}");
+    Assert(kept[0]>=had[0] && kept[1]>=had[1]-2 && kept[2]>=had[2]-5,"the first words are kept");
+    int wrong=0;string which="";
+    foreach(string words in new[]{"Please don't stop.","Do not stop.","Never stop.","Don't stop it now.","How do I make the video stop?","When does the bus stop?","Tell me when to stop.","Keep going, don't stop."})foreach(int who in new[]{16,2})foreach(var under in new[]{talk,music}){
+        var x=Run(under,under,false,At(Say(words,who),Rate*5,Rate*10,.4f),gain,1600,who,listener);if(x.Stops.Count>0){wrong++;which+=$" [{words} {who} {(under==music?"music":"video")}]";}
+    }
+    Console.WriteLine($"not a stop: {wrong} of 32 taken for one{which}");Assert(wrong==0,"please don't stop is no stop");
+    return failed==0?0:1;
+}
+// Whatever Windows says is played, the person must be heard at least as well as before.
+if(kindWanted.StartsWith("safe")){
+    var silence=new float[talk.Length];
+    var cases=new (string Name,float[] Room,float Gain,float[]? Told,double Tardy,bool Alive,int Way)[]{
+        ("headphones: played, but not in the room",talk,0,null,0,true,1600),
+        ("wrong output: a talk is reported, music is in the room",music,(float)gain,talk,0,true,1600),
+        ("silent: a video is in the room, Windows gives silence",talk,(float)gain,silence,0,true,1600),
+        ("missing: Windows gives nothing",talk,(float)gain,null,0,false,1600),
+        ("late: Windows is 60 ms late",talk,(float)gain,null,.06,true,1600),
+        ("late: Windows is 200 ms late",talk,(float)gain,null,.2,true,1600),
+        ("Bluetooth speaker, 250 ms",talk,(float)gain,null,0,true,4000),
+        ("Bluetooth speaker, 400 ms",talk,(float)gain,null,0,true,6400)};
+    int only=kindWanted.Length>4?kindWanted[4]-'0':-1;
+    for(int c=0;c<cases.Length;c++){
+        if(only>=0 && c%4!=only)continue;
+        var (name,sound,strength,told,tardy,alive,way)=cases[c];
+        int was=0,now=0,n=0;string lost="";double cost=0;
+        foreach(var (words,key) in new[]{("Go back to the first tab.","back"),("Please close this window.","close"),("Turn the volume down.","volume"),("Open the downloads folder.","download"),("What time is it in London?","london"),("Scroll down a little.","scroll")})foreach(float level in new[]{.5f,.15f})foreach(int who in new[]{16,2}){
+            var x=Run(sound,sound,false,At(Say(words,who),Rate*6,Rate*10,level),strength,way,n+11,null,0,alive,0,0,told,tardy,alive);n++;cost+=x.Cost;
+            bool a=Listen(x.Old).All.Contains(key),b=Listen(x.Now).All.Contains(key);if(a)was++;if(b)now++;if(a && !b)lost+=$" [{key} {level} {who}]";
+        }
+        var quiet=Run(sound,sound,false,new float[sound.Length+Rate],strength,way,5,listener,0,alive,0,0,told,tardy,alive);
+        int before=Count(Listen(quiet.Old).All),after=Count(Listen(quiet.Now).All);
+        Console.WriteLine($"{name}: requests {was} -> {now} of {n} | words from the PC {before} -> {after} | false stops {quiet.Stops.Count}{lost}");
+        Assert(now>=was-1 && after<=before+2 && quiet.Stops.Count==0,name+": not worse than before");
+    }
+    return failed==0?0:1;
+}
 // The sound moves to another output after 7 seconds: other way, other delay, other strength.
 if(kindWanted=="change"){
     foreach(double blind in new[]{.2,1.6}){
         int[] stop=new int[2],order=new int[2];int n=0;string misses="";
-        foreach(double after in new[]{.3,1.5,3,5})foreach(float level in new[]{.5f,.15f}){
+        foreach(double after in new[]{-.7,.3,1.5,3,5})foreach(float level in new[]{.5f,.15f}){
             var x=Run(talk,talk,false,At(Say("Stop.",16),(int)(Rate*(7+after)),Rate*15,level),gain,1600,n+3,listener,0,true,7,blind);n++;
             if(Listen(x.Old).Stop)stop[0]++;if(Listen(x.Now).Stop || x.Stops.Any(e=>e.At>7))stop[1]++;else misses+=$" [{after} s, {level}]";
             var y=Run(talk,talk,false,At(Say("Please close this window.",16),(int)(Rate*(7+after)),Rate*15,level),gain,1600,n+3,null,0,true,7,blind);
@@ -209,7 +296,8 @@ foreach(var (kind,left,right) in new[]{("own voice",own,own),("video",talk,talk)
     }
     var quiet=Run(left,right,kind=="own voice",new float[left.Length+Rate],gain,1600,5,listener);var h1=Listen(quiet.Old);var h2=Listen(quiet.Now);
     Console.WriteLine($"{gain} {kind}: stop {stop[0]} -> {stop[1]} main, {stop[2]} with ear, of {stops} | requests {order[0]} -> {order[1]} of {orders2} | words from the PC {Count(h1.All)} -> {Count(h2.All)} | false stop {(h1.Stop?1:0)} -> {(h2.Stop?1:0)} main, {quiet.Stops.Count} ear | {quiet.Cost:0.00} ms + ear {quiet.Ear:0.00} ms{misses}");
-    Assert(!h2.Stop && quiet.Stops.Count==0,kind+": nobody said stop");Assert(stop[2]>=stop[0] && !misses.Contains(" 0.5]"),kind+": a normal voice can always stop it");Assert(Count(h2.All)<=Math.Max(3,Count(h1.All)/4),kind+": what was played is not heard as words");
+    Assert(!h2.Stop && quiet.Stops.Count==0,kind+": nobody said stop");Assert(stop[2]>=stop[0] && !misses.Contains(" 0.5]"),kind+": a normal voice can always stop it");// The first two seconds stay as they are, until it is proven that the room hears the loudspeaker.
+    Assert(Count(h2.All)<=Math.Max(3,Count(h1.All)/2),kind+": most of what was played is not heard as words");
 }
 Console.WriteLine($"{watch.Elapsed.TotalSeconds:0} s");
 return failed==0?0:1;

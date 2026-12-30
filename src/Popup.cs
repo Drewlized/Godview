@@ -132,9 +132,9 @@ public partial class Popup : Window
         if(!check && !fieldMode)SourceInitialized+=(_,_)=>PollDock(initial:true);
         IsVisibleChanged+=(_,_)=>{if(IsVisible && loaded && !check){clock.Start();if(trayStartup){trayStartup=false;ShowActivated=true;}}SyncEdges();};
         Loaded+=Start;
-        Closed+=(_,_)=>{listeningGlow.Dispose(); StopSession(); network?.Cancel(); preview?.Cancel(); if(!fieldMode)Save(); tray?.Dispose(); clock.Stop(); voice.Dispose(); brain.Dispose(); steps?.Close();};
+        Closed+=(_,_)=>{listeningGlow.Dispose(); StopSession(); network?.Cancel(); preview?.Cancel(); if(!fieldMode)Save(); tray?.Dispose(); clock.Stop(); voice.Dispose(); brain.Dispose();};
         Deactivated+=(_,_)=>Dispatcher.BeginInvoke(()=> {if(IsVisible && !modal) previous=Desktop.Target(previous);FoldMenu();});
-        voice.Transcribing+=()=>{EndSpokenTurn();Dispatcher.BeginInvoke(()=> {if(mode==1 && session!=null){Home("Transcribing…","Microphone off"); State(2,"Transcribing");}});};
+        voice.Transcribing+=()=>Dispatcher.BeginInvoke(()=> {if(mode==1 && session!=null){Home("Transcribing…","Microphone off"); State(2,"Transcribing");}});
         clock.Tick+=(_,_)=>{
             if(!Live)CloseStaleNumbers();
             if(!IsVisible && !Live && session==null){
@@ -176,13 +176,10 @@ public partial class Popup : Window
             tray.ContextMenuStrip.Items.Add("Quit",null,(_,_)=>Close());
         }
         else hot=true;
-        SetupHoldToTalk();SetupSteering();
-        if(!check)WatchOtherSound();
-        if(!check && !fieldMode)SetupWaiting();
+        SetupHoldToTalk();
         if(!check){SpeakerFilter.Load();voice.AcceptSpeaker=SpeakerFilter.Allow;Streaming.PartialVoice=()=>SpeakerFilter.Enabled;Brain.Vocabulary=q=>Lessons.Mine.Hint(q);}
         Operator.Locate=ScreenText.Locate;
         Restore();
-        HistoryPrune();
         loaded=true;
         Home();
         State(0);
@@ -255,7 +252,6 @@ public partial class Popup : Window
             e.Handled=true;
             if(Options.IsVisible) CloseOptions();
             else if(Live || session!=null || attach!=0) Cancel(s,e);
-            else if(boxOpen)ShowBox(false);
             else Dismiss(s,e);
         }
         if(e.Key==Key.Enter && Input.IsKeyboardFocused){e.Handled=true;if(Input.Text.Trim().Length!=0)TalkClick(s,e);}
@@ -267,7 +263,6 @@ public partial class Popup : Window
     void SetMini(bool on)
     {
         if(mini==on)return;
-        ShowBox(false);
         mini=on;if(!on)floatingWords?.Hide();
         PlaceReview(on);
         Height=on?SmallHeight:552;if(on)VisualOptions();
@@ -322,35 +317,31 @@ public partial class Popup : Window
             if(ListeningCue.Enabled)_=ListeningCue.Play(voice,lastListening);
         }
         if(next==4)liveCapture.Invalidate();
-        mode=Orb.Mode=SmallOrb.Mode=next;stage=label??"";
+        mode=Orb.Mode=SmallOrb.Mode=next;
         SyncEdges();
         SmallOrb.Acting=Orb.Acting=next==2 && label=="Acting";
         Orb.Input=SmallOrb.Input=0;
-        Orb.Parked=SmallOrb.Parked=standby;
         Stop.Visibility=VisibleIf(mode is 1 or 2 or 3 || Live);
         if(mode==0)UpdateIdle();else Status.Text=label??"Working";
         Dot.Fill=Brush(mode==1?"#66FFCF":mode==3?"#AB95FF":"#FFBC73");
         Typing(null,null);
         RefreshPill();
     }
-    void UpdateIdle(){Status.Text=Live?"Live mic":brain.Online!=null?brain.CloudNotice??brain.Online.Provider:GraphicsGuard.Paused?"AI on processor":brain.Ready||check?"Local AI":brain.Failed?"AI offline":"Loading AI";RefreshPill();}
+    void UpdateIdle(){Status.Text=Live?"Live mic":brain.Online!=null?brain.CloudNotice??brain.Online.Provider:brain.Ready||check?"Local AI":brain.Failed?"AI offline":"Loading AI";RefreshPill();}
     void Typing(object? s,RoutedEventArgs? e)
     {
         if(MicIcon==null)return;
         bool has=Input.Text.Trim().Length>0;
         Placeholder.Visibility=VisibleIf(Input.Text.Length==0);
-        MicIcon.Text=has?"\uE74A":Live && session==null?"\uE71A":mode==1?"\uE73E":"\uE720";
-        Talk.ToolTip=has?"Send · Enter":Live?session!=null?"Turn the microphone off · the task goes on":"End live session":mode==1?"Finish listening":speechSetupNeeded?"Set up speech models":"Start talking";
+        MicIcon.Text=has?"\uE74A":Live?"\uE71A":mode==1?"\uE73E":"\uE720";
+        Talk.ToolTip=has?"Send · Enter":Live?"End live session":mode==1?"Finish listening":speechSetupNeeded?"Set up speech models":"Start talking";
         Art.ToolTip=Live?"Stop live voice":mode==1?"Finish listening":"Talk to Godview";
     }
     void CoreClick(object s,MouseButtonEventArgs e){if(ReviewTarget.IsVisible && !mini)return;if(Live)Cancel(s,e);else if(mode==1) voice.Finish();else Run(null);}
     void TalkClick(object s,RoutedEventArgs e)
     {
         var text=Input.Text.Trim();
-        // The small bar's own button never sends text and never only mutes.
-        bool box=boxOpen && s!=PillMic;
-        if(text.Length>0 && (!mini || box)){Input.Clear();if(session!=null && TakenBack(text,text,text,-(++typedId)))_=FinishTyping();else if(!SteerTyped(text)){ShowBox(false);Run(text);}}
-        else if(MicSwitch(box))return;
+        if(text.Length>0 && !mini){Input.Clear();Run(text);}
         else if(Live || mini && mode is 2 or 3)Cancel(s,e);
         else if(mode==1)voice.Finish();else Run(null);
     }
@@ -374,7 +365,7 @@ public partial class Popup : Window
         b.Background=selected?Brush("#17364B"):Brush("#00000000");
         b.Foreground=Brush(selected?"#83F6FF":"#A4B8CD");
     }
-    void Cancel(object? s,RoutedEventArgs e){StopSession();ShowBox(false);ClearCard();Home();}
+    void Cancel(object? s,RoutedEventArgs e){StopSession();ClearCard();Home();}
     void StopSession()
     {
         pendingChoice=null;
@@ -428,12 +419,10 @@ public partial class Popup : Window
         Orb.Visibility=Visibility.Collapsed;ReviewTarget.Visibility=Visibility.Visible;
         Art.IsHitTestVisible=false;
     }
-    const string ClickHint="Another app is playing sound. Click to approve.";
-    bool clickOnly;
-    async Task Review(string question,string text,string button,CancellationToken token,bool click=false)
+    async Task Review(string question,string text,string button,CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if(Navigate.IsChecked==true && !click){
+        if(Navigate.IsChecked==true){
             var reason=button switch{
                 "Inspect"=>"The window that opened did not match the requested app. I stopped there.",
                 "Allow step" when Desktop.LastingEffect(text)=>"That control could change data or permissions. I left it alone.",
@@ -443,11 +432,11 @@ public partial class Popup : Window
             };
             throw new InvalidOperationException(reason);
         }
-        State(4,"Review");floatingWords?.Hide();clickOnly=click;
+        State(4,"Review");floatingWords?.Hide();
         Thread(question,text);
-        reviewCode=Live && !click?++nextReview:0;
+        reviewCode=Live?++nextReview:0;
         expires=Now+45000;
-        CodeHint.Text=click?ClickHint:Live?"Say “approve this step”":"";
+        CodeHint.Text=Live?"Say “approve this step”":"";
         Approve.Content=button;
         ConfirmRow.Visibility=Visibility.Visible;
         consent=new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -480,10 +469,10 @@ public partial class Popup : Window
         if(!DrewOrbit.Art.Available)throw new IOException("The image model is missing.");
         cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
         State(2,"Drawing");Thread(question,"Creating an image on this PC…");
-        async Task MakeRoom(){brain.Release();await brain.Retired.WaitAsync(TimeSpan.FromSeconds(10),token);}
+        brain.Release();
         try
         {
-            var path=await DrewOrbit.Art.Generate(prompt,token,MakeRoom);
+            var path=await DrewOrbit.Art.Generate(prompt,token);
             token.ThrowIfCancellationRequested();
             if(!check)using(Process.Start(new ProcessStartInfo(path){UseShellExecute=true})){}
             return "Saved your image to Pictures, in the Drew Orbit folder.";
@@ -527,8 +516,7 @@ public partial class Popup : Window
     }
     async void Run(string? text,bool conversationOnly=false,bool fromMic=false,Desktop.Pointing? point=null,int turn=0)
     {
-        bool stopTaken=StopIsForSomethingElse;
-        var windowsAsked=TakeWindowsTurn() with{Click=fromMic && clickTurns.Remove(turn)};
+        var windowsAsked=TakeWindowsTurn();
         if(fromMic && text!=null && !conversationOnly && attach!=1){
             var single=SingleBrowserTurn(text,pendingChoice is {Expired:false});
             if(single==null || single!=text && IsEcho(single)){
@@ -537,19 +525,8 @@ public partial class Popup : Window
             }
             if(single!=text){Flow(turn,"collapsed repeats");text=single;}
         }
-        if(!fromMic && turn==0)ResetTurns();
-        if(!loaded)return;
-        if(modal){Flow(turn,"ignored: a settings window is open");Caption("Close the open GODVIEW window first.");return;}
-        // Settings never swallow a request. They close, and any running setup carries on.
-        if(Options.IsVisible){
-            // A television must not close them, and a key that is being typed or checked is never lost.
-            if(network!=null || CloudKey.Password.Trim() is {Length:>0} typed && (brain.Online as Remote)?.Secret!=typed){Flow(turn,"ignored: a key is being entered");Caption("Finish with the key in Settings first.");return;}
-            if(fromMic && text!=null && !KnownAction(text) && !AsksForSomething(text,windowsAsked.Click)){Flow(turn,"ignored: settings are open");Caption("Close Settings to ask me that.");return;}
-            CloseOptions();
-            if(Options.IsVisible){Flow(turn,"ignored: settings could not be saved");return;}
-            if(!check && !fieldMode)SetMini(true);
-            Flow(turn,"settings closed for a request");
-        }
+        if(!fromMic)ResetTurns();
+        if(!loaded || modal || Options.IsVisible)return;
         // A click on the microphone must not drop or change a question that is waiting for an answer.
         if(text==null && mode==4 && !Live && !check && !fieldMode){Caption("Answer the question first, or press Cancel.");return;}
         if(text==null && !check && !fieldMode && MissingSpeech())
@@ -559,15 +536,13 @@ public partial class Popup : Window
         }
         if(text==null && Follow.IsChecked==true && !hold.Active){BeginLive();return;}
         var target=previous=Desktop.Target(previous);
-        Desktop.DisplayTarget.Value=null; // A queued request must not inherit the last one's window.
         int request=attach;
         EndTurn();Attach(request);ClearCard();
         using var current=new CancellationTokenSource();
-        session=current;SteerableTask(text);
+        session=current;
         var token=current.Token;
-        int traceId=turn!=0?turn:-(++typedId);
+        int traceId=turn>0?turn:-(++typedId);
         void TraceStep(string step)=>Flow(traceId,step);
-        void RecordStop(Exception error){var cause=StopReasons.Of(error);TraceStep(StopReasons.Line(cause,Desktop.Program(cause,target),DateTime.Now));}
         TraceStep(fromMic?"speech dispatched":"request");
         bool spoken=text==null;
         var speechTurn=new SpeechTurn(this,token);
@@ -577,12 +552,10 @@ public partial class Popup : Window
             if(spoken)
             {
                 if(Edition.MicrophoneTaken){Home("Microphone in use",Edition.MicrophoneHelp);return;}
-                _=brain.WakeIfResting();
                 Home("Listening…","Pause to send or tap the orb");
-                State(1,"Mic on");OpenSpokenTurn();
+                State(1,"Mic on");
                 text=await voice.ListenAsync(v=>{if(!token.IsCancellationRequested)Orb.Input=SmallOrb.Input=v;},token);
                 token.ThrowIfCancellationRequested();
-                windowsAsked=windowsAsked with{Click=SpokenTurnNeedsClick};
                 if(string.IsNullOrWhiteSpace(text)){Home("I didn’t catch that","Try again, or type below");return;}
                 var said=SpokenRepair.Resolve(text);
                 if(said.Kind==SpokenRepair.Kind.Withdrawn){Home("Request cleared","Nothing was changed");return;}
@@ -604,19 +577,10 @@ public partial class Popup : Window
                 predictions.Reset();TraceStep("screen watch");
                 Thread(q,watchReply);if(Live)Caption(watchReply);return;
             }
-            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && await DelayTurn(q,target,windowsAsked,token) is string delayReply){
-                token.ThrowIfCancellationRequested();
-                predictions.Reset();TraceStep("waiting request");
-                Thread(q,delayReply);if(Live)Caption(delayReply);return;
-            }
             if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && PaceTurn(q) is string paceReply){
                 predictions.Reset();TraceStep("pointer speed");
                 Thread(q,paceReply);if(Live)Caption(paceReply);return;
             }
-            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && AbilitiesTurn(q,target)){
-                predictions.Reset();TraceStep("examples");return;
-            }
-            onlySuggested=false;
             bool appearanceAllowed=!discussingName && request!=1 && !conversationOnly;
             bool? glowRequest=appearanceAllowed?GlowRequest(q):null;
             var moodTask=appearanceAllowed && glowRequest==null ? MoodIntent.Resolve(brain,q,serious,token) : Task.FromResult(MoodIntent.Choice.Other);
@@ -631,14 +595,14 @@ public partial class Popup : Window
             var priorPage=recentPage;
             var choices=pendingChoice;pendingChoice=null;
             var contextLinks=restoredLinks;restoredLinks=null;
-            recentPage=null;undoPage=priorPage;
+            recentPage=null;
             bool recover=Desktop.RecoveryRequest(q) || (priorPage!=null && priorPage.Window==target &&
                 Desktop.NavigationGoal(Actions.CommandText(q).TrimEnd('.','?','!').ToLowerInvariant(),"")=="back");
             if(!discussingName && fromMic && !check && !conversationOnly && request!=1 && !recover)q=Desktop.FluentAction(q);
             TraceStep("route");
             if(!discussingName && !conversationOnly && request!=1 && !Actions.CommandText(q).StartsWith("copy ",StringComparison.OrdinalIgnoreCase))q=SpokenSites.Normalize(q);
             string cmd=Actions.CommandText(q).TrimEnd('.','?','!').ToLowerInvariant();
-            if(StopWords(cmd)){StopSaid(cmd,stopTaken);return;}
+            if(StopWords(cmd)){Cancel(this,new());return;}
             if(HoldNegatedSpeech(q,fromMic || spoken,originalRequest)){
                 predictions.Reset();TraceStep("negative instruction held");
                 Thread(q,"No action taken.");return;
@@ -751,7 +715,7 @@ public partial class Popup : Window
             var launchName=!isBrowserLaunch && paint==null && namedSite==null && !(pageRequest!=null && Desktop.Browser(target)) && !check && !conversationOnly && request!=1 && (cmd!=localCmd || !Intent.IsDiscussion(q))
                 ?await Task.Run(()=>Apps.AppRequest(localCmd),token).WaitAsync(TimeSpan.FromSeconds(3),token):null;
             token.ThrowIfCancellationRequested();
-            var builtin=localCmd switch{"open windows settings" or "open settings"=>"Settings","open file explorer" or "show file explorer"=>"File Explorer","open chrome" or "open google chrome"=>"Google Chrome",_=>cmd!=localCmd && launchName==null && namedSite==null?Intent.OnDisplay(localCmd):null};
+            var builtin=localCmd switch{"open windows settings" or "open settings"=>"Settings","open file explorer" or "show file explorer"=>"File Explorer","open chrome" or "open google chrome"=>"Google Chrome",_=>null};
             var orbitMark=conversationOnly||request==1?null:Desktop.ReadMark(q,anchor:point?.Cursor);
             if(orbitMark?.Shape.Length>0 && point!=null && Now-point.At>5000)throw new InvalidOperationException("That pointer location expired. Please point again.");
             bool shot=Desktop.WantsShot(cmd);
@@ -761,10 +725,7 @@ public partial class Popup : Window
                 if(!Desktop.Viewable(point.Window))throw new InvalidOperationException("That window isn’t available anymore.");
                 target=point.Window;
             }
-            else if(!shellIcon && !shot && orbitMark==null && !fullView && placeRequest==null && namedSite==null && launchName==null && builtin==null){
-                target=Desktop.RequestedTarget(q,target);
-                Desktop.DisplayTarget.Value=Desktop.NameTarget(q,target);
-            }
+            else if(!shellIcon && !shot && orbitMark==null && !fullView && placeRequest==null && namedSite==null && launchName==null && builtin==null)target=Desktop.RequestedTarget(q,target);
             if(!fullView && cmd!=localCmd && (NumberRequest(localCmd) || Desktop.TabPosition(localCmd)!=0 || Desktop.LinkNumber(localCmd)!=0 || Desktop.SearchFocus(localCmd)))cmd=localCmd;
             if(!check && (NumberRequest(cmd) || Desktop.LinkNumber(cmd)!=0 || Desktop.SearchFocus(cmd) || Desktop.DirectLabel(cmd)=="image") && localCmd==Actions.CommandText(q).ToLowerInvariant()){
                 var pointed=Desktop.AtCursor(target);
@@ -1057,7 +1018,7 @@ public partial class Popup : Window
             }
             else if(request==0 && cmd is "help" or "show commands" or "what can you do")
             {
-                answer=Actions.Help;
+                answer="Describe what you want in your own words. I can bring up apps, search the web, navigate, use controls, draw images, read your active window and answer questions. Click the orb for a live conversation. Say stop or press Esc to end it.";
             }
             else if(request==0 && Diagnostic(cmd) is string exe)
             {
@@ -1084,9 +1045,8 @@ public partial class Popup : Window
             }
             }
             token.ThrowIfCancellationRequested();
-            if(answer.StartsWith("Stopped · ",StringComparison.Ordinal) && request==0 && !conversationOnly)answer=Suggest(q,target,answer)??answer;
             TraceStep("response");Thread(q,answer);HistoryEnded(traceId);
-            if(!onlySuggested && Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate)recent=q[..Math.Min(q.Length,300)]+" → "+answer[..Math.Min(260,answer.Length)];
+            if(Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate)recent=q[..Math.Min(q.Length,300)]+" → "+answer[..Math.Min(260,answer.Length)];
             Attach(0);
             if(speechTurn.Active)
             {
@@ -1108,7 +1068,7 @@ public partial class Popup : Window
             HistoryEnded(traceId,TaskOutcome.Stopped);
             bool queued=pendingTurns.Count>0;
             if(!EndForTakeover(current))return;
-            TraceStep("input takeover");RecordStop(ex);
+            TraceStep("input takeover");
             string message=ex.Message+(queued?" I cleared queued requests.":"");
             Thread(text??"Voice input",message);
             if(Live)Caption(message);
@@ -1116,8 +1076,7 @@ public partial class Popup : Window
         catch(Exception ex)
         {
             TraceStep("error "+ex.GetType().Name);HistoryEnded(traceId,TaskOutcome.Failed);
-            if(ex is InvalidOperationException)RecordStop(ex);
-            Thread(text??"Voice input",ex is TimeoutException or OperationCanceledException?"That took too long. Please try again.":ex is JsonException?NoSafeStep(text,target):ex.Message);
+            Thread(text??"Voice input",ex is TimeoutException or OperationCanceledException?"That took too long. Please try again.":ex is JsonException?"I couldn’t choose a safe step. Try naming the exact control.":ex.Message);
         }
         finally
         {
@@ -1201,12 +1160,10 @@ public partial class Popup : Window
             await TaskCheckpoint(token);
             Proposal plan;
             using(var view=await ClearView.Begin(this,h,token))
-                try{plan=await Operator.Next(brain,purpose,h,steps,token,evidence,()=>{view.Dispose();Thinking(true);});}
+                try{plan=await Operator.Next(brain,purpose,h,steps,token,evidence,view.Dispose);}
                 // A slow app can fail after the person takes over. The takeover
                 // decides what happens next, so queued requests stay cleared.
-                catch(Exception) when(!token.IsCancellationRequested){await TaskCheckpoint(token);idle.RequireUnchanged();throw;}
-                finally{Thinking(false);}
-            await TaskCheckpoint(token);
+                catch(Exception) when(!token.IsCancellationRequested){idle.RequireUnchanged();throw;}
             idle.RequireUnchanged();
             token.ThrowIfCancellationRequested();
             var (act,value,x,y)=plan;

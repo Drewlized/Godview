@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -20,8 +19,7 @@ public partial class Popup{
     // Ending the turn cancels its pause gate and would otherwise run the queue.
     async Task FinishWithSpeech(CancellationTokenSource owner){
         if(session!=owner)return;
-        // The words were spoken before the task ended. On a busy PC they can take a while to read.
-        long budget=12000;
+        long budget=voice.Language=="en"?3000:8000;
         long deadline=Now+budget;
         try{
             while(session==owner){
@@ -66,7 +64,7 @@ public partial class Popup{
             Flow(phrase,"voice completion "+ex.GetType().Name);
             EndTurn();
             if(ex is not OperationCanceledException)
-                Caption(ex is TimeoutException?"I couldn’t read your last words in time, so I did nothing with them.":"I couldn’t check your last words, so I did nothing with them.");
+                Caption(ex is TimeoutException?"Voice check timed out. Please repeat.":"Voice check failed. Please repeat.");
             return;
         }
         if(session!=owner)return;
@@ -74,7 +72,6 @@ public partial class Popup{
         ContinueSpeech();
     }
     readonly Queue<(string words,Desktop.Pointing? point,long at,int id)> pendingTurns=new();
-    const int TypedLifetimeMs=10*60*1000;
     void ClearQueuedSpeech(){
         // The last accepted follow-up may now be retried with fresh audio.
         if(pendingTurns.Count==0)return;
@@ -83,24 +80,16 @@ public partial class Popup{
         issuedAt=0;
     }
     bool ExpireQueuedSpeech(long now){
-        // A task often takes longer than 15 seconds, and the request still counts then. Only words about
-        // what was on the screen, or a lasting change, are too old by that time. A typed request waits longer.
-        var first=pendingTurns.FirstOrDefault(x=>now-x.at>(x.id<0?TypedLifetimeMs:
-            x.point!=null && Desktop.RequiresQueuePoint(x.words) || AboutNow(x.words)?15000:QueueLife));
-        if(first.words==null)return false;
+        if(!pendingTurns.TryPeek(out var first) || now-first.at<=15000)return false;
         // Later steps may depend on the expired one. Keep the sequence together.
         ClearQueuedSpeech();
-        Caption("Too much changed while “"+first.words+"” was waiting, so I skipped it.");
+        Caption("Queued requests expired. Please repeat the sequence.");
         return true;
     }
-    const int QueueLife=120000,MostQueued=8;
-    static bool AboutNow(string words)=>Regex.IsMatch(words,
-        @"\b(?:this|that|these|those|it|them|here|there|close|delete|remove|erase|discard|uninstall|empty|exit|quit|send|submit|post|enter|type|paste|replace|click|press|undo|redo|save|buy|pay|order|reply|rename|move|restart|shut|(?:log|sign) out)\b",
-        RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     // The last spoken request. A correction may name only the part that changes.
     string priorSpeech="";
     long priorAt;
-    bool replacementExpected,micMuted;
+    bool replacementExpected;
     partial void DropWindowsQuestion();
     partial void SettleEarly(string? finished);
     partial void DropLateWindowsAnswer(long spokenAt);
@@ -114,10 +103,7 @@ public partial class Popup{
     }
     void SubmitSpeech(string words,Desktop.Pointing? point,int id){
         string transcript=words;
-        if(session!=null && Steering.EndsTask(words)){Cancel(this,new());return;}
-        // Typed requests have negative ids. They also wait behind a step review,
-        // and never answer it.
-        bool active=session!=null && (mode==2 || id<0 && mode==4);
+        bool active=session!=null && mode==2;
         // A pause before the target is short. A finished request stays correctable a little longer.
         string prior=Now-priorAt<=(SpokenRepair.Dangling(priorSpeech)?8000:12000) || active && !SpokenRepair.Dangling(priorSpeech)?priorSpeech:"";
         // "No" to an open Windows question is its answer, not a correction of the request.
@@ -152,23 +138,22 @@ public partial class Popup{
         }
         priorSpeech=words;priorAt=Now;
         SettleEarly(words);
-        if(active && session!=null){
+        if(session!=null && mode==2){
             QueueSpeech(words,point,id);
             return;
         }
         issuedAt=Now;lastLive=transcript;
-        Run(words,fromMic:id>=0,point:point,turn:id);
+        Run(words,fromMic:true,point:point,turn:id);
     }
     void QueueSpeech(string words,Desktop.Pointing? point,int id){
         long now=Now;
-        // What was just said is new. Only a step that builds on the skipped ones goes with them.
-        if(ExpireQueuedSpeech(now) && AboutNow(words)){
+        if(ExpireQueuedSpeech(now)){
             Flow(id,"follow-up declined after queue expiry");
             return;
         }
-        if(pendingTurns.Count>=MostQueued){
+        if(pendingTurns.Count>=3){
             Flow(id,"follow-up declined at capacity");
-            Caption("Eight requests are waiting already, so I didn’t add “"+words+"”.");
+            Caption("Three tasks queued. I didn’t add that request. Please repeat it later.");
             return;
         }
         if(point!=null && Desktop.NeedsControlIdentity(words))
@@ -180,14 +165,12 @@ public partial class Popup{
     }
     void ContinueSpeech(){
         if(StrongHold && session==null){AbortUnresolved(possibleStop!,"task ended");return;}
-        // Accepted requests still run after the microphone was switched off.
-        bool mayRun=Live || micMuted || pendingTurns.TryPeek(out var first) && first.id<0;
-        if(!mayRun || standby || session!=null || ExpireQueuedSpeech(Now) || !pendingTurns.TryDequeue(out var next))return;
+        if(!Live || standby || session!=null || ExpireQueuedSpeech(Now) || !pendingTurns.TryDequeue(out var next))return;
         if(next.point?.QueuedControl is {} control && (!control.IsCompletedSuccessfully || control.Result==null)){
             ClearQueuedSpeech();
             lastLive="";issuedAt=0;
             Flow(next.id,"queued control could not be identified");
-            Caption("I couldn’t tell which button you pointed at, so I skipped “"+next.words+"”.");
+            Caption("I couldn’t identify that control. Please point again.");
             return;
         }
         // Do not let Run acquire a new pointer for an old spoken reference.
@@ -196,10 +179,10 @@ public partial class Popup{
             lastLive="";
             issuedAt=0;
             Flow(next.id,"queued pointer unavailable or changed");
-            Caption("The pointer or window changed, so I skipped “"+next.words+"”.");
+            Caption("The pointer or window changed. Please point again and repeat the request.");
             return;
         }
         DropLateWindowsAnswer(next.at);
-        Run(next.words,fromMic:next.id>=0,point:next.point,turn:next.id);
+        Run(next.words,fromMic:true,point:next.point,turn:next.id);
     }
 }

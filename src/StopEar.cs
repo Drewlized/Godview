@@ -16,6 +16,9 @@ internal sealed class StopEar(OnlineRecognizer decoder):IDisposable
         Words="(?:stop(?: (?:it|that|this|please|talking|speaking|reading|listening|everything))?(?: (?:now|please|stop))*|be quiet)";
     static readonly Regex End=new("(?:^| )(?<stop>"+Lead+Words+")$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     static readonly Regex Whole=new("^(?:"+Lead+")?(?:"+Words+"|stob|stopper)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    // "Please don't stop", "when does it stop", "how do I stop this".
+    static readonly Regex Other=new(@"\bto$|\b(?:don ?['’]?t|do not|not|never|can ?['’]?t|cannot|won ?['’]?t|didn ?['’]?t|doesn ?['’]?t|shouldn ?['’]?t|without|how|when|where|why|if|until|who|make|makes|let|bus|train|next|last|full|non)(?: \w+){0,4}$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    static bool Says(string words)=>End.Match(words) is {Success:true} m && !Other.IsMatch(words[..m.Groups["stop"].Index].TrimEnd());
     // What was played sounds like it. Then nobody needs to have said it.
     static readonly Regex Alike=new(@"\b(?:s?top\w*|stock\w*|shops?|stuff|step\w*|stab\w*|start\w*|be quiet|quiet)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     const int Still=6400,Kept=40000,Voice=16000*3/2;
@@ -36,7 +39,7 @@ internal sealed class StopEar(OnlineRecognizer decoder):IDisposable
         while(decoder.IsReady(stream))decoder.Decode(stream);
         string words=decoder.GetResult(stream).Text.Trim();
         since=words==last?since+left.Length:0;last=words;
-        bool said=words!="" && End.IsMatch(words);
+        bool said=words!="" && Says(words);
         // What is usually left of the played sound. It rises slowly, and not while something is said.
         if(!said){double usual=now/(Played()+1e-7);leak+=(usual-leak)*(usual<leak?.02:.002);}
         if(said && since>=Still && since<Still+left.Length && pause==0 && Someone() && !WasPlayed()){

@@ -172,8 +172,6 @@ public static class Apps
         return new(prompt, () => Open(app.Name), NeedsReview(app.Name) && !NamedLaunch(app.Name,text)?"Launch app":"Open");
     }
 
-    /// <summary>What an app can be called when somebody asks for it. Waits for nothing.</summary>
-    internal static IReadOnlyCollection<string> SpokenNames()=>Known.Concat(CatalogReady?Installed:[]).SelectMany(a=>a.Names.Append(a.Name)).Concat(Intent.Sites.Keys).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     internal static bool CatalogReady=>Cache.IsValueCreated && Cache.Value.IsCompletedSuccessfully;
     // Only an exact installed name that needs no question may open before the sentence ends.
     internal static string? EarlyName(string name){
@@ -324,7 +322,7 @@ public static class Apps
                 var h = process.MainWindowHandle;
                 if (h == IntPtr.Zero || !IsWindowVisible(h)) continue;
                 if (IsIconic(h)) ShowWindowAsync(h, 9);
-                if (!SetForegroundWindow(h)) throw StopReasons.Mark(new InvalidOperationException($"{app.Name} is open, but Windows kept another app in front. Click it once."), StopReason.WindowsRefused);
+                if (!SetForegroundWindow(h)) throw new InvalidOperationException($"{app.Name} is open, but Windows didn’t allow focus.");
                 return true;
             }
             if (app != Helper || processes.Length == 0) return false;

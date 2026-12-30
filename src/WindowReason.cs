@@ -26,18 +26,7 @@ public static partial class Desktop
         _=>"That window just changed. Please ask again."
     };
 
-    static InvalidOperationException Refused(IntPtr h){
-        var reason=Reason(h);
-        return Error(Explain(reason),CauseOf(reason));
-    }
-    internal static StopReason CauseOf(Refusal reason)=>reason switch
-    {
-        Refusal.Administrator=>StopReason.Administrator,
-        Refusal.Uninspected=>StopReason.Protected,
-        Refusal.Waiting or Refusal.Frozen=>StopReason.AppBusy,
-        Refusal.Changed or Refusal.Closed=>StopReason.TargetChanged,
-        _=>StopReason.NotInFront
-    };
+    static string WhyRefused(IntPtr h)=>Explain(Reason(h));
 
     // The cause that must be fixed first comes first. Closing a dialog does not help with an administrator app.
     static Refusal Reason(IntPtr h)

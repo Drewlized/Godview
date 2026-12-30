@@ -4,40 +4,48 @@ using System.Collections.Generic;
 namespace DrewOrbit;
 
 // Takes everything this PC plays out of the microphone: Godview's own voice, videos and
-// music. First exactly what the loudspeaker sent, then what the room and the loudspeaker
-// made of it. Call from the one thread that reads the microphone queue.
-internal sealed class EchoGuard:IDisposable
+// music, as the room changed it. It only subtracts what was played and never turns anything
+// down, so a person who talks at the same time stays whole. Call from the one thread that reads the microphone queue.
+internal sealed class EchoGuard
 {
     // When a packet arrived: by Godview's own playback, and by the clock.
     internal readonly record struct Stamp(long Own,long Time);
     readonly PlaybackReference own;readonly RoomSound? room;readonly Func<bool>? working;readonly Func<int>? output;int known;
     EchoFilter filter=new();
-    readonly EchoCanceller? rest;
-    // What was played, in step with the microphone, for the second stage.
-    readonly float[] order=new float[16384];long orders;
-    readonly Queue<float> micIn=new(),refIn=new(),cleanOut=new(),micOut=new(),refOut=new();
+    readonly Queue<float> micIn=new(),refIn=new(),cleanOut=new(),rawOut=new(),refOut=new();
     float[]? held;Stamp heldAt;
     double cursor=double.NaN,step=1,runs,moved,least=double.MaxValue,usual;int seen,windows;bool settled;
     long ownCursor,ownKnown;int owed;bool ownPlaying;
     int quiet=int.MaxValue/2;
-    // For the listener that waits for "stop": nothing in it was turned down.
+    // The last packet, and what was played during it. For the listener that waits for "stop".
     internal float[] Open {get;private set;}=[];
     internal float[] Played {get;private set;}=[];
+    // Is what is played really in the microphone? With headphones, a muted loudspeaker or the
+    // sound of another output it is not. The filter can take away only what was really
+    // played. Until it has clearly done so, the microphone stays as it is.
+    const int Kept=625;      // Ten seconds of what plays.
+    const int Knows=15; // Steps of 16 ms.
+    double had,left;int proven,clear;float part;
+    internal bool Aside=>proven==0;
+    void Forget(){proven=clear=0;had=left=0;}
+    void Weigh(double before,double after,double loud)
+    {
+        if(loud<1e-7)return;
+        had+=(before-had)*.12;left+=(after-left)*.12;
+        // It adds sound: the loudspeaker was muted or moved.
+        if(left>1e-6 && left>had*1.5){proven=clear=0;return;}
+        if(had>2e-6 && left<had*.6){if(++clear>=Knows)proven=Math.Min(Kept,proven+60);}
+        else if(proven>0 && --proven==0)clear=0;
+    }
+    static double Power(float[] x){double p=0;foreach(float v in x)p+=v*v;return p/x.Length;}
     // Something that was played can still be in the room.
     internal bool Playing=>quiet<16000;
 
     internal EchoGuard(PlaybackReference own,RoomSound? room=null,Func<bool>? working=null,Func<int>? output=null)
     {
         this.own=own;this.room=room;this.working=working;this.output=output;
-        rest=EchoCanceller.TryCreate(Order);
     }
     internal Stamp Now()=>new(own.Position,RoomSound.Moment);
-    bool Order(long end,float[] buffer)
-    {
-        if(end>orders || orders-end+buffer.Length>order.Length)return false;
-        for(int i=0;i<buffer.Length;i++)buffer[i]=order[(end-buffer.Length+i)&(order.Length-1)];
-        return true;
-    }
     /// <summary>Changes the packet in place, a little later than it came. False: what was played may still be in it.</summary>
     internal bool Process(float[] packet,Stamp at)
     {
@@ -50,7 +58,7 @@ internal sealed class EchoGuard:IDisposable
             was.CopyTo(packet,0);at=wasAt;
         }
         // Other loudspeakers have another way through the room. Starting fresh is quicker than changing the old one.
-        if(output?.Invoke() is {} now2 && now2!=known){known=now2;filter=new();}
+        if(output?.Invoke() is {} now2 && now2!=known){known=now2;filter=new();Forget();}
         var played=new float[packet.Length];
         // The loudspeaker's own sound has everything in it. Without it, only Godview's voice is known.
         bool all=room!=null && working?.Invoke()!=false && (at.Own==0 || room.Heard(at.Time,600));
@@ -62,16 +70,20 @@ internal sealed class EchoGuard:IDisposable
         var a=new float[EchoFilter.Hop];var b=new float[EchoFilter.Hop];
         while(micIn.Count>=EchoFilter.Hop){
             for(int i=0;i<a.Length;i++){a[i]=micIn.Dequeue();b[i]=refIn.Dequeue();}
+            foreach(float v in a)rawOut.Enqueue(v);
             // Nothing to take away: leave it untouched and learn nothing.
-            if(Playing)filter.Process(a,b);
+            if(Playing){double before=Power(a);filter.Process(a,b);Weigh(before,Power(a),Power(b));}
             foreach(float v in a)cleanOut.Enqueue(v);foreach(float v in b)refOut.Enqueue(v);
         }
         // A packet that is no whole number of steps waits for its last part.
         int late=packet.Length-cleanOut.Count;
-        for(int i=0;i<packet.Length;i++){packet[i]=i<late?0:cleanOut.Dequeue();played[i]=i<late?0:refOut.Dequeue();}
+        var raw=new float[packet.Length];
+        for(int i=0;i<packet.Length;i++){packet[i]=i<late?0:cleanOut.Dequeue();raw[i]=i<late?0:rawOut.Dequeue();played[i]=i<late?0:refOut.Dequeue();}
+        // Never with a jump.
+        float goal=Aside?0:1;
+        for(int i=0;i<packet.Length;i++){part+=Math.Clamp(goal-part,-1/160f,1/160f);packet[i]=raw[i]+(packet[i]-raw[i])*part;}
         Open=(float[])packet.Clone();Played=played;
-        foreach(float v in played)order[orders++&(order.Length-1)]=v;
-        return rest?.Process(packet,orders)==true;
+        return !Aside;
     }
     // Reads what was played at the moment the microphone heard it. Packets arrive unevenly,
     // and the two sound cards count a little differently.
@@ -110,5 +122,4 @@ internal sealed class EchoGuard:IDisposable
         }
         owed+=played.Length-Math.Max(0,ready);
     }
-    public void Dispose()=>rest?.Dispose();
 }

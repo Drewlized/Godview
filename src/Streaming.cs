@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Threading.Channels;
 using System.Text.RegularExpressions;
 using SherpaOnnx;
 using NAudio.Wave;
@@ -14,12 +15,6 @@ internal sealed class Streaming : IDisposable
     internal Action<float[]>? Observe;
     internal int Dropped;
     internal volatile MicHealth? Health;
-    /// <summary>The microphone is set so high that the tops of the sound are cut off. At most once in ten minutes.</summary>
-    internal readonly ExactWords Exact=new(Voice.ReadSoFar);
-    internal Action? TooLoud;
-    internal AutoLevel? Level;
-    /// <summary>Says why a sound was dropped before it became a request, with any words read from it. Runs on the reading thread.</summary>
-    internal Action<HearReason,string>? Lost;
     internal int CaptureRate {get;private set;}
     internal static Func<bool>? PartialVoice;
     readonly OnlineRecognizer decoder;
@@ -53,62 +48,49 @@ internal sealed class Streaming : IDisposable
         readonly System.Collections.Generic.List<float> recorded=new();
         string last="";
         readonly Action<float[]?>? pause;
-        /// <summary>Reading is catching up. The early second reading waits, because it needs the same processor.</summary>
-        internal bool Behind;
         int quiet, endpoint=-1, voiced;bool pending;
         readonly Func<float[],Task<float>>? completion;
         Task<float>? probability;
         double floor=.00055;
-        const int Missed=6400;
         // The decoder can signal an endpoint during a long syllable or the pause
         // before a qualification. Require a matching acoustic gap as well.
         static int Gap(string words)
         {
-            if(words=="")return Missed; // The second chance below needs this much quiet. Closing sooner lost a short "stop".
             if(Regex.IsMatch(words,@"(?i)\b(and|then|also|but|next|except|please|after|before|or|to|the|with|for|on|instead|actually|uh|um)$"))return 14400;
             if(Regex.IsMatch(words,@"(?i)\b(then|click|type|check|enable|disable|change|select|choose|leave|apply|turn on|turn off)\b") && words.Split(' ').Length>=6)return 12800;
             return words.Split(' ').Length>=9?9600:5120;
         }
         // Start the second pass only during a real pause. Any renewed audio
         // invalidates the partial transcription, including a soft final word.
-        internal static Action<int,int>? Watched;
-        readonly NearVoice near=new();
-        // Says whether this block can belong to the person, and not to a softer voice behind them.
-        bool WatchPause(float[] block)
+        void WatchPause(float[] block)
         {
             double square=0;
             foreach(var v in block)square+=v*v;
             double rms=Math.Sqrt(square/Math.Max(1,block.Length));
             floor=Math.Clamp(floor+(rms-floor)*(rms<floor?.12:.0018),.0001,.008);
-            bool mine=near.Hear(block,rms);
-            if(mine && rms>Math.Max(.0015,floor*2.25)){
+            if(rms>Math.Max(.0015,floor*2.25)){
                 voiced+=block.Length;
                 quiet=0;
                 if(pending){pending=false;probability=null;pause?.Invoke(null);}
             }else{
                 quiet+=block.Length;
-                if((pause!=null || completion!=null) && !pending && !Behind && quiet>=2240 && last!="" && recorded.Count>=6400){
+                if((pause!=null || completion!=null) && !pending && quiet>=2240 && last!="" && recorded.Count>=6400){
                     pending=true;
-                    var buffer=near.Mine(recorded.ToArray());
-                    if(buffer.Length>=6400){probability=completion?.Invoke(buffer);pause?.Invoke(buffer);}
+                    var buffer=recorded.ToArray();
+                    probability=completion?.Invoke(buffer);
+                    pause?.Invoke(buffer);
                 }
             }
-            Watched?.Invoke(voiced,quiet);
-            return mine;
         }
         public Feed(Streaming engine,Action<string,bool,float[]> callback, Action<float[]?>? pause=null)
         {
-            near.Usual=()=>engine.Level is {Sure:true} level?level.Usual:0;
-            completion=engine.Completion;owner=engine;this.pause=pause;
+            completion=engine.Completion;this.pause=pause;
             decoder=engine.decoder;stream=decoder.CreateStream();update=callback;
         }
                 readonly Voice.Endpoint gate=new();
         int checkedAt; string pendingText="";
         bool speech;
         internal int Suppressed;
-        // Tells the step log about sound that never became a sentence.
-        internal static Action<string>? Ignored;
-        readonly Streaming owner; // Who listens for the reasons can change while it runs.
         bool Speech(bool final){
             if(speech)return true;
             if(recorded.Count<2048 || (!final && recorded.Count-checkedAt<2560))return false;
@@ -118,9 +100,9 @@ internal sealed class Streaming : IDisposable
         public void Push(float[] buffer)
         {
             recorded.AddRange(buffer);
-            bool mine=WatchPause(buffer);
+            WatchPause(buffer);
             if(recorded.Count>16000*28)recorded.RemoveRange(0,16000);
-            stream.AcceptWaveform(16000,near.Quieted(buffer,mine));
+            stream.AcceptWaveform(16000,buffer);
             while(decoder.IsReady(stream))
             {
                 decoder.Decode(stream);
@@ -131,57 +113,26 @@ internal sealed class Streaming : IDisposable
                 }
                 if(decoder.IsEndpoint(stream) && endpoint<0)endpoint=recorded.Count;
             }
-            if(owner.Exact.Shown!=null && voiced>=2400 && Speech(false))owner.Exact.Hear(recorded,quiet==0,near.Mine);
-            // Nothing was read live, but somebody spoke. Let the careful reader have it after a normal pause.
-            if(endpoint<0 && pendingText=="" && voiced>=3072 && quiet>=12800 && recorded.Count>=8000)endpoint=recorded.Count;
-            // Behind the person somebody talks on, so the live reader never hears the end.
-            if(endpoint<0 && near.Behind && last!="" && quiet>=8000)endpoint=recorded.Count;
             if(endpoint<0)return;
-            // The live reader also calls an end after a stretch without words. One that comes just before or inside
-            // a short word must not close it early: without live words, wait as long as the careful reader needs.
-            bool unread=pendingText=="" && voiced>=1536;
-            int gap=unread?8000:Gap(last);
+            int gap=Gap(last);
             if(probability is {IsCompletedSuccessfully:true} && probability.Result<.5f &&
                last.Split(' ').Length>1 && !Regex.IsMatch(last,@"(?i)^(stop|cancel|quiet|wait|hold on)\b"))
                 gap=Math.Max(gap,probability.Result<.25f ? 19200 : 14560);
             bool silent=quiet>=gap;
-            bool noiseTimeout=recorded.Count-endpoint>=(unread?32000:16000);
+            bool noiseTimeout=recorded.Count-endpoint>=16000;
             if(!silent && !noiseTimeout && recorded.Count<24*16000)return;
-            var said=near.Mine(recorded.ToArray());
-            if(said.Length==0){Suppressed++;pause?.Invoke(null);Ignored?.Invoke("feed softer voice only");}
-            else if(!Speech(true)){
-                Suppressed++;pause?.Invoke(null);
-                if(voiced>=3072)Ignored?.Invoke($"feed not speech voiced={voiced/16}ms "+StepLog.Level(recorded.ToArray()));
-                // Words that only one reader found in a sound that isn't speech. Single ones are common in noise.
-                if(pendingText.Contains(' '))owner.Lost?.Invoke(HearReason.NotSpeech,pendingText);
-            }
-            else if(pendingText!="")update(pendingText,true,said);
-            else if(voiced>=3072 && recorded.Count>=8000 && quiet>=Missed){
+            if(!Speech(true)){Suppressed++;pause?.Invoke(null);}
+            else if(pendingText!="")update(pendingText,true,recorded.ToArray());
+            else if(voiced>=3072 && recorded.Count>=8000 && quiet>=6400){
                 // A missed short utterance gets a second chance via offline ASR.
-                update("",true,said);
+                update("",true,recorded.ToArray());
             }
-            else{
-                if(voiced>=1536)owner.Lost?.Invoke(HearReason.TooShort,"");
-                Ignored?.Invoke($"feed too short voiced={voiced/16}ms quiet={quiet/16}ms length={recorded.Count/16}ms "+StepLog.Level(recorded.ToArray()));
-            }
-            owner.Exact.End();
-            // Nobody spoke yet, but a soft first sound may already be in here. Keep the last 0.3 s for the next sentence.
-            // Without live words the wait can also run out in the middle of a word. That word starts the next sentence.
-            int keep=quiet<3200 && pendingText=="" && voiced>0?Math.Min(16000,recorded.Count):voiced==0 || !speech && pendingText=="" && quiet==0?Math.Min(4800,recorded.Count):0;
-            recorded.RemoveRange(0,recorded.Count-keep);
-            near.End(speech && said.Length>0);
-            speech=false;checkedAt=0;pendingText="";probability=null;decoder.Reset(stream);last="";pending=false;quiet=0;endpoint=-1;voiced=keep>4800?Math.Min(voiced,keep):0;
+            speech=false;checkedAt=0;pendingText="";probability=null;decoder.Reset(stream);last="";recorded.Clear();pending=false;quiet=0;endpoint=-1;voiced=0;
 
         }
         public void Dispose(){stream.Dispose();gate.Dispose();}
     }
-    public Task Listen(Voice voice,Action<string,bool,float[]> callback,Action<float> meter,CancellationToken token,Action<float[]?>? pause=null)=>
-        Listen(Task.FromResult(this),voice,callback,meter,token,pause);
-    // The microphone opens while the speech model is still loading. What is said meanwhile waits
-    // in the queue and is read as soon as the model is ready.
-    // How long the sound now being read has waited, in milliseconds.
-    internal static volatile int Late;
-    internal static async Task Listen(Task<Streaming> load,Voice voice,Action<string,bool,float[]> callback,Action<float> meter,CancellationToken token,Action<float[]?>? pause=null,Action? ready=null)
+    public async Task Listen(Voice voice,Action<string,bool,float[]> callback,Action<float> meter,CancellationToken token,Action<float[]?>? pause=null)
     {
         var route=voice.CaptureRoute();
         using var lifetime=CancellationTokenSource.CreateLinkedTokenSource(token,route.Token);
@@ -207,20 +158,16 @@ internal sealed class Streaming : IDisposable
             var converter=stereo?new Input48():null;
             string deviceName="Windows default";
             if(index>=0){try{deviceName=WaveInEvent.GetCapabilities(index).ProductName;}catch(NAudio.MmException){deviceName="Selected microphone";}}
-            var engine=load.IsCompletedSuccessfully?load.Result:null;
-            var health=new MicHealth(deviceName,stereo?48000:16000,engine?.Dropped??0);
-            using var mic=new WaveInEvent{DeviceNumber=index,WaveFormat=stereo?new WaveFormat(48000,16,2):new WaveFormat(16000,16,1),BufferMilliseconds=SpeechBacklog.PacketMs,
-                // Windows keeps recording into these when a busy PC delays the callback. Five held only 160 ms.
-                NumberOfBuffers=32};
+            var health=new MicHealth(deviceName,stereo?48000:16000,Dropped);
+            using var mic=new WaveInEvent{DeviceNumber=index,WaveFormat=stereo?new WaveFormat(48000,16,2):new WaveFormat(16000,16,1),BufferMilliseconds=32,NumberOfBuffers=5};
             // A missing packet invalidates this utterance; never concatenate audio across a gap.
-            var queue=new SpeechBacklog();
-            var order=new PacketOrder(mic.NumberOfBuffers);
+            var queue=Channel.CreateBounded<(float[] pcm,long at,long time)>(new BoundedChannelOptions(64){SingleReader=true,FullMode=BoundedChannelFullMode.Wait});
             var clean=new MicrophoneFilter(voice.OutputReference);
-            var loudness=engine?.Level is {} known && known.Device==deviceName?known:AutoLevel.For(deviceName);
             // Everything this PC plays is known here, so it can be taken out of the microphone.
             bool removes=voice.RemovePcSound;
             var room=removes?new RoomSound():null;using var speakers=room==null?null:new Loudspeakers(room);
-            using var echo=room==null?null:new EchoGuard(voice.OutputReference,room,()=>speakers!.Working,()=>speakers!.Turns);
+            var echo=room==null?null:new EchoGuard(voice.OutputReference,room,()=>speakers!.Working,()=>speakers!.Turns);
+            using var ear=echo==null?null:new StopEar(decoder);var once=new StopEar.Once();
             var stopped=new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
             var callbacks=new object();
             bool retired=false,started=false;
@@ -228,7 +175,7 @@ internal sealed class Streaming : IDisposable
             long lastPacket=0;
             void Fail(Exception error)
             {
-                if(Interlocked.CompareExchange(ref failure,error,null)==null)queue.End(error);
+                if(Interlocked.CompareExchange(ref failure,error,null)==null)queue.Writer.TryComplete(error);
             }
             void RequireCurrent()
             {
@@ -248,36 +195,31 @@ internal sealed class Streaming : IDisposable
                     if(retired || ct.IsCancellationRequested || !route.Current() || Volatile.Read(ref failure)!=null)return;
                     try
                     {
-                        if(e.BytesRecorded<0 || e.BytesRecorded>e.Buffer.Length || e.BytesRecorded%(stereo?4:2)!=0)
+                        int count=e.BytesRecorded;
+                        if(count<0 || count>e.Buffer.Length || count%(stereo?4:2)!=0)
                             throw new IOException("Invalid microphone packet.");
-                        if(e.BytesRecorded==0)return;
+                        if(count==0)return;
                         Interlocked.Exchange(ref lastPacket,Environment.TickCount64);
-                        foreach(var (bytes,count) in order.Take(e.Buffer,e.BytesRecorded,Environment.TickCount64))Packet(bytes,count);
+                        float gain=Math.Clamp(voice.Gain,.25f,4f);
+                        float[] block=converter?.Convert(e.Buffer.AsSpan(0,count),gain)??new float[count/2];
+                        if(converter==null)
+                        {
+                            float scale=gain/32768f;
+                            for(int i=0;i<block.Length;i++)block[i]=Math.Clamp(BitConverter.ToInt16(e.Buffer,i*2)*scale,-1,1);
+                        }
+                        if(block.Length==0)return;
+                        if(!health.Observe(block,Environment.TickCount64))
+                            throw new IOException("Microphone audio was interrupted. Please try again.");
+                        Observe?.Invoke(block);
+                        if(!queue.Writer.TryWrite((block,voice.OutputReference.Position,removes?RoomSound.Moment:0)))
+                        {
+                            Interlocked.Increment(ref Dropped);
+                            Fail(new IOException("Microphone processing fell behind; audio continuity was lost."));
+                        }
                     }
                     catch(Exception error){Fail(error);}
                 }
             };
-            void Packet(byte[] bytes,int count)
-            {
-                if(health.TooLoud(bytes.AsSpan(0,count),Environment.TickCount64))Volatile.Read(ref engine)?.TooLoud?.Invoke();
-                float gain=Math.Clamp(voice.Gain,.25f,4f);
-                float[] block=converter?.Convert(bytes.AsSpan(0,count),gain)??new float[count/2];
-                if(converter==null)
-                {
-                    float scale=gain/32768f;
-                    for(int i=0;i<block.Length;i++)block[i]=Math.Clamp(BitConverter.ToInt16(bytes,i*2)*scale,-1,1);
-                }
-                if(block.Length==0)return;
-                if(!health.Observe(block,Environment.TickCount64))
-                    throw new IOException("Microphone audio was interrupted.");
-                var current=Volatile.Read(ref engine);
-                current?.Observe?.Invoke(block);
-                if(!queue.Add(block,voice.OutputReference.Position,removes?RoomSound.Moment:0))
-                {
-                    if(current!=null)Interlocked.Increment(ref current.Dropped);
-                    Fail(new IOException("Microphone processing fell behind; audio continuity was lost."));
-                }
-            }
             mic.RecordingStopped+=(_,e)=>{
                 lock(callbacks)
                 {
@@ -286,6 +228,15 @@ internal sealed class Streaming : IDisposable
                     stopped.TrySetResult(e.Exception);
                 }
             };
+            using var feed=new Feed(this,(words,final,samples)=>{
+                RequireCurrent();
+                if(ear!=null && !once.Main(words,final,Environment.TickCount64))return;
+                if(final)CheckDevice();
+                callback(words,final,samples);
+            },pause==null?null:samples=>{
+                RequireCurrent();
+                pause(samples);
+            });
             long startTime=Environment.TickCount64, nextCheck=startTime;
             using var watchdog=new Timer(_=>{
                 if(ct.IsCancellationRequested)return;
@@ -299,45 +250,30 @@ internal sealed class Streaming : IDisposable
                 health.Start(Environment.TickCount64);
                 mic.StartRecording();started=opened=true;
                 CheckDevice();
-                var reader=await load.WaitAsync(ct).ConfigureAwait(false);
-                Volatile.Write(ref engine,reader);
-                using var ear=echo==null?null:new StopEar(reader.decoder);var once=new StopEar.Once();
-                using var feed=new Feed(reader,(words,final,samples)=>{
-                    RequireCurrent();
-                    if(ear!=null && !once.Main(words,final,Environment.TickCount64))return;
-                    if(final)CheckDevice();
-                    callback(words,final,samples);
-                },pause==null?null:samples=>{
-                    RequireCurrent();
-                    pause(samples);
-                });
-                reader.Level=loudness;reader.Health=health;reader.CaptureRate=mic.WaveFormat.SampleRate;
-                ready?.Invoke();
-                await queue.Read((pcm,at)=>
+                Health=health;CaptureRate=mic.WaveFormat.SampleRate;
+                await foreach(var chunk in queue.Reader.ReadAllAsync(ct).ConfigureAwait(false))
                 {
                     RequireCurrent();
                     long now=Environment.TickCount64;
                     if(now>=nextCheck){CheckDevice();nextCheck=now+250;}
-                    // Before anything looks at the loudness. Without it, the filter removes echo by itself.
-                    bool removed=echo?.Process(pcm,new(at,queue.Time))==true;
-                    loudness.Apply(pcm,at!=0 || echo?.Playing==true);
-                    var rms=clean.Process(pcm,removed?0:at);
+                    // Without it, the filter removes echo by itself.
+                    bool removed=echo?.Process(chunk.pcm,new(chunk.at,chunk.time))==true;
+                    var rms=clean.Process(chunk.pcm,removed?0:chunk.at);
                     meter(Math.Clamp(MathF.Sqrt(MathF.Max(0,rms-.001f)*4.5f),0,1));
                     RequireCurrent();
-                    Late=queue.Waiting*SpeechBacklog.PacketMs;
-                    feed.Behind=queue.Behind;
-                    feed.Push(pcm);
+                    feed.Push(chunk.pcm);
                     // A second listener knows only "stop", from sound in which nothing was turned down.
-                    if(ear!=null && !queue.Behind && ear.Push(echo!.Open,echo.Played,echo.Playing) is {} stop && once.Ear(Environment.TickCount64))
-                        callback(stop.Words,true,stop.Sound);
-                },ct).ConfigureAwait(false);
+                    // It waits while reading is behind.
+                    if(ear!=null && queue.Reader.Count<=12 && ear.Push(echo!.Open,echo.Played,echo.Playing) is {} stop && once.Ear(Environment.TickCount64))
+                        callback("stop",true,stop.Sound);
+                }
                 RequireCurrent();
                 throw new IOException("Microphone disconnected. Check Audio devices.");
             }
             finally
             {
                 lock(callbacks)retired=true;
-                if(Volatile.Read(ref engine) is {} used)used.Health=null;
+                Health=null;
                 try
                 {
                     if(started)

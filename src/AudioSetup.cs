@@ -26,7 +26,7 @@ public sealed partial class AudioSetup : Window
 {
     // WinMM indexes change when devices are unplugged. Save the Windows endpoint
     // ID and resolve it before each recording or playback, including after sleep.
-    sealed record Config(string Mic="", string Speakers="", float Gain=1,string Language="en",string WhisperModel="default",bool Cue=false,bool RemovePcSound=true);
+    sealed record Config(string Mic="", string Speakers="", float Gain=1,string Language="en",string WhisperModel="default",bool Cue=false,bool RemovePcSound=false);
     sealed record Endpoint(int Index,string Id,string Name);
     internal sealed record HardwareRoute(string Microphone,string Speakers,string MicrophoneFingerprint,
         string SpeakerFingerprint,int MicrophoneIndex,int SpeakerIndex,string Language,string WhisperModel,float Gain);

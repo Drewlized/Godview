@@ -10,7 +10,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs"/>
-    <Compile Include="$(Godview)/src/EchoCanceller.cs"/>
     <Compile Include="$(Godview)/src/EchoFilter.cs"/>
     <Compile Include="$(Godview)/src/EchoGuard.cs"/>
     <Compile Include="$(Godview)/src/RoomSound.cs"/>
@@ -18,8 +17,6 @@
     <Compile Include="$(Godview)/src/StopRequest.cs"/>
     <Compile Include="$(Godview)/src/WideCorrelation.cs"/>
     <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
-    <PackageReference Include="SoundFlow.Extensions.WebRtc.Apm" Version="1.4.2"/>
-    <PackageReference Include="SoundFlow" Version="1.4.2" ExcludeAssets="runtime;native"/>
     <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.8"/>
   </ItemGroup>
   <!-- Tests the app's real filter and playback record, with a simulated clock. -->

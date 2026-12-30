@@ -144,7 +144,13 @@ internal sealed class Loudspeakers:IDisposable
                         catch(Exception e) when(Lost(e)){o.Dispose();o.Again=now+1000;Count(outputs);}
                 }catch(Exception e) when(Lost(e)){open=0;foreach(var o in outputs.Values)o.Dispose();outputs.Clear();look=Environment.TickCount64+2000;}
             }
-        }finally{open=0;foreach(var o in outputs.Values)o.Dispose();}
+        }catch(Exception e){
+            // Nothing that a sound driver does may close the app. The microphone goes on without this.
+            Trace.WriteLine("Loudspeaker sound ended: "+e.GetType().Name);
+        }finally{
+            open=0;
+            foreach(var o in outputs.Values)try{o.Dispose();}catch(Exception e){Trace.WriteLine("Loudspeaker: "+e.GetType().Name);}
+        }
     }
     void Count(Dictionary<string,Output> outputs){int n=0;foreach(var o in outputs.Values)if(o.Capture!=null)n++;open=n;}
     int round;string main="";

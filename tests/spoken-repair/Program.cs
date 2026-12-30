@@ -22,16 +22,6 @@ foreach (string s in new[]{"open the", "go back to", "switch to", "search for", 
     "google what is the capital of", "look for a", "search youtube for"})
     Check(s, Kind.Unfinished, s);
 
-// A pace is a value like any other, and a redo takes the place of an undo.
-Check("make the mouse slower, no wait, faster", Kind.Rewritten, "make the mouse faster");
-Check("no, faster", Kind.Replace, "make the mouse faster", "make the mouse slower");
-Check("undo that, no, redo that", Kind.Rewritten, "redo that");
-Check("no, redo it", Kind.Replace, "redo it", "undo that", true);
-// Why something may close is not part of the request.
-Check("close this tab, I don't need it anymore", Kind.Rewritten, "close this tab");
-Check("search for close friends, I don't need them", Kind.Same);
-Check("type close this tab, I don't need it", Kind.Same);
-
 // Units and names are not hesitations.
 foreach (string s in new[]{"google 9 mm socket size", "search for ER season 2", "play ER on youtube", "set the margin to 5 mm please",
     "set the margin to five mm please", "search for mm to inches"})

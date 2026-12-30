@@ -13,10 +13,6 @@ public static partial class Desktop{
     // start of a short label, so "Book review" and "Merge sort" stay ordinary.
     static readonly Regex Command=new(@"^(?:please )?(?:(?:book|reserve|order|rent|hire|bid|donate|renew|upgrade|vote|deploy|merge|rebase|rollback|roll back|revert|force push|wipe|revoke|withdraw|refund|charge|terminate|eject|unfollow|unfriend|kick|ban)(?: (?:now|it|all|this|selected|everything|to|and|anyway|instead|a|an|the|my|your|pull|branch|changes|commits?|plan|account|user|member|order|payment)\b.*)?"+
         @"|(?:complete|finish|place) (?:(?:the|my|your|an?) )?(?:order|purchase|payment|booking|bid|setup|transfer)|leave (?:the |this |my )?(?:group|meeting|server|chat|call|channel|team|organi[sz]ation)|(?:archive|report|move|rename|mark) (?:all|this|it|chat|conversation|selected|to|as|project|repository|user|spam|abuse)\b.*)$",Meaning);
-    // Commands on a disk, a connection or a running job. The object, or nothing, must end the label,
-    // so "Format painter", "Date format" and "Encrypted chats" stay ordinary.
-    const string Things=@"(?:(?:the|this|that|your|my|a|an|all|selected|entire|whole|usb|hard|hdd|ssd|sd|external|internal|local|flash|memory|system|boot|removable|virtual|storage|disk|network|bluetooth|paired|running|remote|wi-?fi) )*(?:drives?|disks?|volumes?|partitions?|usb|cards?|sticks?|storage|devices?|computer|pc|phone|headset|networks?|tasks?|process(?:es)?|programs?|jobs?|sessions?|servers?|calls?|instances?|queues?|cache|logs?|tables?|databases?|collections?|buckets?|files?|folders?|data|everything|it|all|[a-z]:?(?: drive)?)";
-    static readonly Regex Destructive=new(@"^(?:please )?(?:(?:quick|full|low[- ]level|fast|secure) format|(?:re)?format(?= "+Things+@"\b)|(?:re)?partition|initiali[sz]e|encrypt|decrypt|shrink|extend|unmount|dismount|detach|unpair|unlink|forget|purge|destroy|shred|flush|truncate|drop|kill|end|suspend|hibernate|flash|evict|expel|hang up|log off|sign off|power (?:off|down)|factory reset)(?: "+Things+@")?(?: (?:now|anyway|permanently))?(?: \([^)]*\))?$",Meaning);
     // Whole words in Latin, Greek and Cyrillic scripts. Words that are also common English are left out.
     static readonly Regex Verbs=new(@"(?<![\p{L}\p{M}])(?:"+
         // Spanish, Portuguese, Catalan
@@ -61,29 +57,7 @@ public static partial class Desktop{
     internal static bool LastingEffect(string label){
         string text=PlainLabel(label);
         if(label.Length>0 && text.Length==0)return true;
-        return Sensitive(label) || Sensitive(text) || Command.IsMatch(text) || Destructive.IsMatch(text) || Verbs.IsMatch(text) || Stems.IsMatch(text);
-    }
-    // "Format" opens a menu in an editor, and erases a disk from its own button or a "Format..." entry.
-    static bool FormatsDisk(string kind,string label)=>
-        Regex.IsMatch(PlainLabel(label),@"^(?:re)?format$",Meaning) && (kind is "Button" or "Hyperlink" || Regex.IsMatch(label,@"(?:\u2026|\.{2,})\s*$"));
-
-    // Complete names of controls that only change the view, the text style or the clipboard, and can be
-    // undone at once. Matched whole, before the word rules, because "Close menu" contains "close".
-    // "Mute", "Close" and "Copy" alone are not here: what they affect is not in the name.
-    static readonly Regex Harmless=new(@"^(?:"+
-        @"bold|italics?|underline|strikethrough|superscript|subscript|(?:align (?:text )?|text align )(?:left|right|cent(?:er|re))|(?:bulleted|bullet|numbered) list|"+
-        @"(?:grid|list|card|compact|comfortable|tile|tiles|gallery|table|outline|split|reading|reader|day|week|work week|month|year|agenda|schedule|calendar|timeline|map|satellite|icon|thumbnail|column|details|page|single page|two page|print layout|web layout|focus) view|calendar|"+
-        @"sort (?:by )?(?:date|date (?:added|created|modified)|name|title|author|artist|album|size|type|length|duration|rating|price|popularity|relevance|recent|newest|oldest|most recent)(?:,? (?:ascending|descending|newest first|oldest first|low to high|high to low))?|sort (?:ascending|descending|a to z|z to a|a-z|z-a|newest first|oldest first)|(?:newest|oldest|most recent|latest) first|"+
-        @"(?:scroll|jump|go|back|return) to (?:the )?(?:top|bottom)(?: of (?:the )?page)?|"+
-        @"open (?:link |image |video |page )?in (?:a )?new (?:tab|window|background tab)|"+
-        @"close (?:the )?(?:menu|navigation|navigation menu|main menu|side ?bar|side panel|search|search bar|filters?|help|table of contents)|"+
-        @"copy (?:link|link address|page link|video link|url|page url|video url)|"+
-        @"print preview|actual size|(?:reset|default) zoom|fit (?:to )?(?:width|height)|exit (?:full ?screen|theat(?:er|re) mode|print preview|reader mode|reading mode)"+
-        @")$",Meaning);
-    static bool HarmlessControl(string kind,string label){
-        if(kind is not ("Button" or "MenuItem") || label.Any(c=>c>0x7e))return false;
-        string text=Regex.Replace(PlainLabel(label),@" ?\((?:(?:ctrl|alt|shift|win)\+)*(?:[a-z0-9]|f\d\d?|esc)\)$","",Meaning);
-        return Harmless.IsMatch(text);
+        return Sensitive(label) || Sensitive(text) || Command.IsMatch(text) || Verbs.IsMatch(text) || Stems.IsMatch(text);
     }
     // One short word in a script this file can't fully cover, or a word that mixes
     // scripts. Longer text is a title far more often than a command.
