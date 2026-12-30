@@ -119,7 +119,7 @@ public partial class Popup
         return false;
     }
     /// <summary>The first part, when every part of the sentence is known. Null leaves the sentence as it is.</summary>
-    async Task<string?> SplitRequest(string q,bool fromMic,int turn,bool click,CancellationToken token)
+    async Task<string?> SplitRequest(string q,bool fromMic,int turn,bool click,CancellationToken token,IntPtr window=default)
     {
         if(!SeveralThings.Maybe(q) || Sensitive(q))return null;
         SentencePart[]? found;
@@ -128,12 +128,20 @@ public partial class Popup
         try{found=await Task.Run(()=>SeveralThings.Read(q,PartApp),token).WaitAsync(TimeSpan.FromSeconds(3),token);}
         catch(TimeoutException){return null;}
         token.ThrowIfCancellationRequested();
-        if(found==null)found=await CutRequest(q,token);
+        if(found==null){
+            found=await CutRequest(q,token);
+            // Only presses in this window: they stay together, because a later button may only be there after an earlier one.
+            if(found!=null && found.All(p=>p.Kind is PartKind.Other or PartKind.Browse) && KnownWords.Joined(found.Select(p=>p.Text).ToArray()) is {} list && await KnownPresses(list,window,token)){
+                cutPresses=list;return null;
+            }
+        }
         if(found==null)return null;
         parts=new(found,fromMic,turn,click);
         StartPart(parts);
         return found[0].Text;
     }
+    // The presses that are left of a rambling sentence, in the person's own words.
+    string? cutPresses;
     // The rules know only some requests. For a rambling sentence with others in it, the model on this PC says where to cut.
     // It is asked only when it's running already, and it gets little time: without an answer the sentence goes on whole.
     async Task<SentencePart[]?> CutRequest(string q,CancellationToken token)
