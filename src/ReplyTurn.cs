@@ -152,7 +152,7 @@ public partial class Popup{
         var place=asked??(about is {} a?screens.FirstOrDefault(s=>s.Bounds.Contains(Middle(a))):null)??
             Named(Desktop.ReplyScreenOf(Desktop.Target(previous))?.Device)??screens.FirstOrDefault(s=>s.Bounds==F.Screen.PrimaryScreen?.Bounds);
         if(place==null)return null;
-        var covers=Desktop.ReplyCovers();
+        ReplyPlace.Cover[] covers=[..quietDisplays.Select(q=>new ReplyPlace.Cover(q,true)),..Desktop.ReplyCovers()];
         var clear=new List<Rectangle>();
         nint own=new WindowInteropHelper(this).Handle;
         Rectangle? bar=own!=0 && IsVisible?Desktop.ReplyBoxOf(own):null;
