@@ -90,17 +90,19 @@ internal static class ScreenReader
             var box=c.BoundingRectangle;
             if(box.IsEmpty || double.IsInfinity(box.Width) || box.Width<2 || box.Height<2)continue;
             string kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");
-            // Never even hold what a password box contains.
-            string value=c.IsPassword?"":e.GetCachedPropertyValue(ValuePattern.ValueProperty,true) as string??"";
+            // Never even hold what a password box contains. "Show password" can turn it into an ordinary box.
+            bool secret=c.IsPassword || kind=="Edit" && SecretName.IsMatch(c.Name??"");
+            string value=secret?"":e.GetCachedPropertyValue(ValuePattern.ValueProperty,true) as string??"";
             // A whole document as one value has no rows. The picture's words have them.
             if(value.Length>200 || value.Contains('\n')){value="";if(kind=="Edit")kind="Document";}
             if(kind is "Hyperlink" or "Text" or "Image")value=""; // An address is not what a link says.
             bool? on=kind is "Button" or "CheckBox" or "MenuItem" or "ListItem" && e.GetCachedPropertyValue(TogglePattern.ToggleStateProperty,true) is ToggleState t && t!=ToggleState.Indeterminate?t==ToggleState.On:null;
-            list.Add(new(kind=="HeaderItem"?"Text":kind,Cut(c.Name),value,Cut(c.HelpText),c.IsPassword,on,e.GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty,true) is true,
+            list.Add(new(kind=="HeaderItem"?"Text":kind,Cut(c.Name),value,Cut(c.HelpText),secret,on,e.GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty,true) is true,
                 Rectangle.FromLTRB((int)box.Left,(int)box.Top,(int)box.Right,(int)box.Bottom),
                 kind=="Window" || e.GetCachedPropertyValue(AutomationElement.IsDialogProperty,true) is true));
         }
         return list.ToArray();
     }
+    static readonly System.Text.RegularExpressions.Regex SecretName=new(@"\b(?:pass ?(?:word|code|phrase)|pin|cvv|cvc|security code|contraseña|passwort|mot de passe|senha)\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase|System.Text.RegularExpressions.RegexOptions.CultureInvariant);
     static string Cut(string? s)=>s==null?"":s.Length>1500?s[..1500]+"…":s;
 }
