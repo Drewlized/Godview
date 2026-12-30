@@ -742,7 +742,7 @@ public partial class Popup
                    recovered.Contains(' ') && !SmallTalk(recovered)){
                     if(!await ReadOnceCounts(recovered,samples,token) || !StillOwned(owner,epoch,token) || session!=owner || possibleStop!=null)return;
                     // Its own number, so a spoken yes over another app's sound still needs a click.
-                    int once=++phrase;StampTurn(once,samples);Flow(once,"read once");SubmitOnce(recovered,point,once);
+                    int once=++phrase;StampTurn(once,samples);if(ForMe(recovered,samples)){Flow(once,"read once");SubmitOnce(recovered,point,once);}else Flow(once,"not meant for me");
                 }
                 return;
             }
@@ -878,6 +878,7 @@ public partial class Popup
         }
         if(!StillOwned(null,epoch,token) || id!=phrase || heard!="" || session!=null)return;
         Flow(id,"read once");
+        if(!ForMe(text,samples)){Flow(id,"not meant for me");return;}
         SubmitOnce(text,point,id);
     }
     internal static bool StraySpeech(string live,string decoded){
@@ -1104,6 +1105,7 @@ public partial class Popup
             }
             if(StopWords(words)){StopSaid(words);return;}
             if(TakenBack(words,streaming,decoded,id) || AnswerHeard(words,id))return;
+            if(!ForMe(words,samples)){predictions.Reset();Flow(id,"not meant for me");return;}
             if(HeardRequest.Refuses(words) || NeedsCompleteSpeech(words) && HeardRequest.Negative(words)){
                 HoldNegatedSpeech(words,true,streaming);
                 predictions.Reset();Flow(id,"negative instruction held");Caption("No action taken.");return;
