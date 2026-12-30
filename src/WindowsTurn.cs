@@ -19,7 +19,7 @@ public partial class Popup
     // One open question at a time. Run takes it at the start of every turn, whatever
     // that turn says, so a later "yes" to something else can never approve it.
     // Click: the reply came while another app played sound, so it can't approve by itself.
-    sealed record WindowsOpen(WindowsControl? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,bool Click=false);
+    sealed record WindowsOpen(WindowsControl? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,bool Click=false,DirectAsk? Direct=null);
     static readonly WindowsOpen nothingOpen=new(null,0,null,false);
     WindowsOpen windowsOpen=nothingOpen;
     long windowsAskedAt,windowsOpenUntil,windowsFixUntil;
@@ -37,10 +37,13 @@ public partial class Popup
     }
     partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;}
     void Ask(WindowsOpen open,int seconds){windowsOpen=open;windowsAskedAt=Now;windowsOpenUntil=Now+seconds*1000;}
+    JobReport? seenJob,justDone;
     WindowsOpen TakeWindowsTurn()
     {
         var open=Now<windowsOpenUntil?windowsOpen:nothingOpen;
         windowsOpen=nothingOpen;windowsPrivate=false;
+        // The job of the turn before this one, for "undo that".
+        justDone=DirectTurns.Log.Last is {} job && job!=seenJob?job:null;seenJob=DirectTurns.Log.Last;
         return open;
     }
     // "Stop" and "cancel" drop an open question and close the list.
@@ -49,6 +52,21 @@ public partial class Popup
     async Task<string?> WindowsTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token)
     {
         string cmd=Actions.CommandText(q);
+        // A question about files takes only a clear yes. Everything after this sees "yes", "no" or the words themselves.
+        if(open.Direct is {YesNo:true} asked){
+            // "Yes, and close Chrome" answers the question, and then the rest is a request of its own.
+            if(!asked.Sends && DirectYes.AndThen(q) is {} more){
+                string? first=await WindowsTurn("yes",target,open,token);
+                // A new question comes first. So does a request that belongs to another route.
+                if(windowsOpen!=nothingOpen)return first;
+                return first+" "+(await WindowsTurn(more,target,nothingOpen with{Click=open.Click},token)??$"“{more}” needs a look at the screen, so say that part again.");
+            }
+            cmd=DirectYes.Refuses(cmd)?"no":DirectYes.Agrees(cmd,asked.Asked,asked.Button,asked.Sends)?"yes":cmd;
+        }
+        if(open.Click && open.Direct is {} files && DirectClick(files,cmd) is var (what,button)){
+            await Review(q,what,button,token,true);
+            open=open with{Click=false};
+        }
         if(open.Ask is {} pending){
             if(WindowsControl.YesNo(cmd) is bool agreed){
                 if(!agreed)return "Okay. Nothing was changed.";
@@ -58,6 +76,9 @@ public partial class Popup
             // "Okay" can only mean that the question was heard. Ask it again.
             if(WindowsControl.Heard(cmd)){Ask(open,45);return pending.Warning;}
         }
+        // Undo in File Explorer would take back something older, so say what changed instead of pressing it.
+        if(justDone is {Changes.Length:>0} job && DirectYes.TakeBack(cmd)){windowsPrivate=true;return "I can’t undo that by myself yet, so I left everything as it is. "+job.Text;}
+        if(await DirectTurn(q,cmd,target,open,token) is string direct)return direct;
         if(open.Pages is {} pages && WindowsSettings.Choose(cmd,pages) is {} chosen){
             await AllowWindowsStep(q,"Open "+chosen.Title+" in Settings?","Open",token);
             windows.OpenPage(chosen.Uri);

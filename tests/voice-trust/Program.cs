@@ -35,6 +35,16 @@ partial class Popup{
     }
     Task last=Task.CompletedTask;string answer="";
     void Did(string what){lock(Done)Done.Add(what);}
+    // A question about files. The real ones are tried in tests/direct-apps.
+    sealed record DirectAsk(string Question,bool YesNo=true,string Button="Move to Recycle Bin",bool Sends=false,string Asked="");
+    static (string What,string Button)? DirectClick(DirectAsk ask,string cmd)=>WindowsControl.YesNo(cmd)==true?(ask.Question,"Continue"):null;
+    Task<string?> DirectTurn(string q,string cmd,IntPtr target,WindowsOpen open,CancellationToken token){
+        if(q.StartsWith("delete these files") || q.StartsWith("delete everything except") || q.StartsWith("make a folder called")){Ask(new(null,0,null,false,Direct:new("Move “close word” to the Recycle Bin?",Asked:q)),45);return Task.FromResult<string?>("Move “close word” to the Recycle Bin?");}
+        // A second question, as after a name that is already there.
+        if(open.Direct is {Button:"Twice"} && WindowsControl.YesNo(cmd)==true){Ask(new(null,0,null,false,Direct:new("Keep both?",Button:"Keep both",Asked:open.Direct.Asked)),45);return Task.FromResult<string?>("Keep both?");}
+        if(open.Direct==null || WindowsControl.YesNo(cmd)!=true)return Task.FromResult<string?>(null);
+        Did("recycled");return Task.FromResult<string?>("Moved.");
+    }
     static Task<string> Playback(VideoGoal goal,string q,IntPtr target,Desktop.Pointing? point,CancellationToken token)=>throw new NotSupportedException();
     static Task<string> Operate(string q,IntPtr target,CancellationToken token,int trace)=>throw new NotSupportedException();
     static void Attach(int kind){}
@@ -135,6 +145,37 @@ partial class Popup{
             Hear(room);p=Open();var step=p.Ask(false);await p.Say("approve this step");
             Is(step.IsCompletedSuccessfully!=blocked,"approve this step: "+at);
             if(blocked){Is(p.CodeHint.Text==ClickHint,"approve hint: "+at);p.Click();await p.Settle();Is(step.IsCompletedSuccessfully,"approve by click: "+at);}
+            // More than one word of yes needs no second question.
+            foreach(string reply in new[]{"yeah, go ahead","yeah, do it","yeah sure","sure, go ahead","yes, all of them","yes, both","yes please","yes, delete those"}){
+                Hear(room);p=Open();await p.Say("delete these files");Hear(room);await p.Say(reply);
+                Is(p.Done.Contains("recycled")!=blocked && p.Card==blocked,reply+": "+at);
+            }
+            foreach(string reply in new[]{"yeah, no","yes, but don't delete them","no no","yes, all of them"}){
+                Hear(room);p=Open();await p.Say(reply=="yes, all of them"?"delete everything except report.pdf":"delete these files");Hear(room);await p.Say(reply);
+                Is(!p.Done.Contains("recycled"),"no yes: "+reply+": "+at);
+            }
+            // Only the step that is being asked about.
+            foreach(var (about,reply) in new[]{("delete them","yes, copy them"),("delete these files","yes, open it")}){
+                Hear(room);p=Open();p.Ask(new(null,0,null,false,Direct:new("Move?",Asked:about)),45);await p.Say(reply);
+                Is(!p.Done.Contains("recycled"),reply+" while asking about "+about+": "+at);
+            }
+            Hear(room);p=Open();await p.Say("delete these files");Hear(room);await p.Say("yes, and turn on bluetooth");
+            Is(p.Done.Contains("recycled")!=blocked && p.Done.Contains("bluetooth on")!=blocked && p.Card==blocked,"yes, and another request: "+at+" "+string.Join(",",p.Done));
+            Hear(room);p=Open();await p.Say("delete these files");Hear(room);await p.Say("yes, and close that one too");
+            Is(p.Done.Count==0,"yes, and something about the question itself: "+at);
+            // A message. "Send it" is the answer, and nothing else may slip in.
+            foreach(var (reply,sent) in new[]{("send it",true),("yes, send it",true),("yes",true),("send it to Bob too",false),("yes, and close Word",false),("delete it",false),("yes, but add Bob",false)}){
+                Hear(room);p=Open();p.Ask(new(null,0,null,false,Direct:new("Send?",Button:"Send",Sends:true,Asked:"email Dana saying hi")),45);await p.Say(reply);
+                Is(p.Done.Contains("recycled")==(sent && !blocked) && p.Card==(sent && blocked),"sending, "+reply+": "+at);
+            }
+            foreach(string reply in new[]{"yes, keep both","yes, delete them"}){
+                Hear(room);p=Open();await p.Say("delete these files");p.Ask(new(null,0,null,false,Direct:new("Move?",Button:"Twice",Asked:"delete these files")),45);
+                Hear(Room.Quiet);await p.Say("yes");Hear(room);await p.Say(reply);
+                Is(p.Done.Contains("recycled")!=blocked && p.Card==blocked,"after a second question, "+reply+": "+at);
+            }
+            // The words of a file name are no answer.
+            Hear(room);p=Open();await p.Say("delete these files");Hear(room);await p.Say("close word");
+            Is(!p.Done.Contains("recycled"),"a file name can't be said back as a yes: "+at);
             // A step in a Windows checklist that asks first.
             Hear(room);p=Open();await p.Say("i have no sound");
             Is(p.windowsFix is {Asking:true},"checklist asks: "+at);
@@ -162,6 +203,9 @@ partial class Popup{
         }
         SpeakerFilter.Enabled=false;
 
+        // Undo in File Explorer would take back something older.
+        Hear(Room.Quiet);var made=Open();await made.Say("hello");DirectTurns.Log.Add(new("",[],[new("move","a","b")],false,"Moved “a” to “Documents”."));await made.Say("undo that");
+        Is(made.answer.StartsWith("I can’t undo that") && made.answer.EndsWith("Moved “a” to “Documents”."),"undo right after a job: "+made.answer);await made.Say("undo that");Is(made.answer=="","only right after it");
         // Push to talk. Readings stop while the words are decoded.
         foreach(var room in Enum.GetValues<Room>())foreach(bool trained in Both)foreach(int decoding in new[]{0,50,250,600,3000}){
             string at=$"{room}{(trained?", trained voice":", no profile")}, {decoding} ms";bool blocked=room!=Room.Quiet && !trained;
@@ -231,6 +275,8 @@ partial class Popup{
 sealed class InputTakeoverException(string reason):Exception(reason);
 static class SpeakerFilter{internal static bool Enabled,Same=true;internal const string Waiting="";internal static bool Allow(float[] pcm)=>!Enabled || Same;internal static bool Matches(float[] pcm)=>Enabled && Same;}
 static class Clock{static long skip;internal static long Now=>Environment.TickCount64+Interlocked.Read(ref skip);internal static void Skip(long ms)=>Interlocked.Add(ref skip,ms);}
+// The real jobs are tried in tests/direct-apps.
+static class DirectTurns{internal static readonly JobLog Log=new();internal static Func<string,string?>? StampOf=null;}
 static class TaskLanguage{internal static string Normalize(string q,string language)=>q;}
 static partial class Actions{internal static int? SpokenNumber(string q)=>null;}
 static class Apps{internal static object? AppRequest(string q)=>null;}
