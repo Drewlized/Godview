@@ -15,22 +15,36 @@ namespace DrewOrbit;
 internal static class ScreenText
 {
     // Word locations are evidence in the same image coordinate system as the planner.
-    internal static object[] SceneWords(IEnumerable<DetailReader.Word> words,int width,int height){
+    internal const int MostWords=300;
+    // A long page keeps the words of the request and their neighbors, wherever they are, then fills up from the top.
+    static DetailReader.Word[] Relevant(DetailReader.Word[] words,string goal){
+        if(words.Length<=MostWords)return words;
+        static string Plain(string s)=>new(s.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+        var wanted=goal.Split(' ').Select(Plain).Where(w=>w.Length>2 && w is not ("the" or "and" or "for" or "click" or "open" or "select" or "with" or "this" or "that")).ToHashSet();
+        var keep=new SortedSet<int>();
+        for(int i=0;i<words.Length && keep.Count<MostWords/2;i++)if(wanted.Contains(Plain(words[i].Text)))
+            for(int k=Math.Max(0,i-3);k<=Math.Min(words.Length-1,i+3);k++)keep.Add(k);
+        for(int i=0;i<words.Length && keep.Count<MostWords;i++)keep.Add(i);
+        return keep.Take(MostWords).Select(i=>words[i]).ToArray();
+    }
+    internal static object[] SceneWords(IEnumerable<DetailReader.Word> seen,int width,int height,string goal=""){
         if(width<=0 || height<=0)return [];
+        var words=Relevant(seen.ToArray(),goal);
         int X(float x,int extent)=>Math.Clamp((int)Math.Round(1000d*x/extent),0,1000);
-        return words.Take(300).Select(w=>(object)new{
+        return words.Select(w=>(object)new{
             text=w.Text.Length>64?w.Text[..64]:w.Text,
             left=X(w.Bounds.Left,width),top=X(w.Bounds.Top,height),
             right=X(w.Bounds.Right,width),bottom=X(w.Bounds.Bottom,height)
         }).ToArray();
     }
-    internal static async Task<string> Observe(string encoded,CancellationToken token){
+    internal static async Task<string> Observe(string encoded,CancellationToken token,string goal=""){
         using var bytes=new MemoryStream(Convert.FromBase64String(encoded));
         using var frame=new System.Drawing.Bitmap(bytes);
         var words=new List<DetailReader.Word>();
         await DetailReader.Read(frame,"",token,observations:words).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
-        return JsonSerializer.Serialize(SceneWords(words,frame.Width,frame.Height));
+        var scene=JsonSerializer.Serialize(SceneWords(words,frame.Width,frame.Height,goal));
+        return words.Count>MostWords?scene+$" Only {MostWords} of {words.Count} words are listed. The rest are in the picture.":scene;
     }
     internal static async Task<(string text,int x,int y)> Read(string encoded,string label,CancellationToken token=default){
         token.ThrowIfCancellationRequested();

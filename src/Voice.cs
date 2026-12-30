@@ -795,7 +795,7 @@ public sealed class Voice : IDisposable
         spoken = Regex.Replace(spoken, @"\b(?:GPU|CPU|USB|AI|PC|API|URL|HDMI|SSD|PDF|GPT|FPS|UI|TTS|ASR)\b",m=>string.Join(" ",m.Value.ToCharArray()));
         spoken = Regex.Replace(spoken, @"\b([0-9]+(?:\.[0-9]+)?)\s*%", "$1 percent");
         spoken = Regex.Replace(spoken, @"\s+\+\s+", " plus ");
-        spoken = Regex.Replace(spoken.Replace('`',' ').Replace("*","").Replace("# ",""), @"\s+", " ").Trim();
+        spoken = Regex.Replace(Regex.Replace(spoken.Replace('`',' '),@"(?m)^\s*#{1,6}\s+|(?<!\w)\*+|\*+(?!\w)",""), @"\s+", " ").Trim();
         if (spoken.Length > 3500) spoken = spoken[..(char.IsHighSurrogate(spoken[3499])?3499:3500)] + " … See the rest on screen.";
         return spoken;
     }

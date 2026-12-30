@@ -139,7 +139,7 @@ internal static class DetailReader {
                     if(!search || scale==1){
                         // Assign words to disjoint cores only for reading, never for matching.
                         if(observations!=null && scale==1){
-                            for(int i=0;i<words.Length && observations.Count<300;i++){
+                            for(int i=0;i<words.Length && observations.Count<2000;i++){
                                 var box=RectangleF.Intersect(boxes[i],new RectangleF(0,0,input.Width,input.Height));
                                 if(!box.IsEmpty && core.Contains((int)(box.Left+box.Width/2),(int)(box.Top+box.Height/2)) &&
                                    !string.IsNullOrWhiteSpace(words[i].Text))

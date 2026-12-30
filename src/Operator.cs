@@ -280,7 +280,7 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         if(observed.image!=null && Regex.Matches(observed.tree,@"(?m)^\d+ ").Count<3){
             using var read=CancellationTokenSource.CreateLinkedTokenSource(token);
             read.CancelAfter(TimeSpan.FromSeconds(2));
-            try{screenText=await Task.Run(()=>ScreenText.Observe(observed.image,read.Token),read.Token).WaitAsync(read.Token);}
+            try{screenText=await Task.Run(()=>ScreenText.Observe(observed.image,read.Token,goal),read.Token).WaitAsync(read.Token);}
             catch(Exception)when(!token.IsCancellationRequested){}
         }
         token.ThrowIfCancellationRequested();

@@ -23,10 +23,16 @@
         for(;;i++){if(text[i]=='{')depth++;if(text[i]=='}' && --depth==0)break;}
         return text.Substring(a,i-a+1)+"\n";
       }
+      string Line(string file,string head){
+        var text=File.ReadAllText(Path.Combine(Root,"src",file));
+        int a=text.IndexOf(head,StringComparison.Ordinal);
+        if(a<0)throw new Exception("Not found in "+file+": "+head);
+        return text.Substring(a,text.IndexOf('\n',a)-a)+"\n";
+      }
       File.WriteAllText(Target,"using System;using System.Linq;using System.Text.RegularExpressions;\nnamespace DrewOrbit;\n"+
         "static class SpokenText{\n"+Cut("Voice.cs","internal static string PrepareSpeech(")+"}\n"+
         "sealed class Echoes{\ninternal sealed class Output{internal bool RecentOutput;}\ninternal readonly Output voice=new();internal string echo=\"\";internal long echoEnd;internal int mode;static long Now=>Environment.TickCount64;\ninternal "+
-        Cut("Live.cs","bool IsEcho(string words)")+"}\n");
+        Cut("Live.cs","bool IsEcho(string words)")+"internal "+Line("Live.cs","static bool StopsSound(string key)")+"}\n");
     ]]></Code></Task>
   </UsingTask>
   <Target Name="TakeSources" BeforeTargets="CoreCompile;BeforeCompile"><Take Root="$(Godview)" Target="$(IntermediateOutputPath)Taken.cs"/></Target>

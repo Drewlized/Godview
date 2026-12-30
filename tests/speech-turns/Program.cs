@@ -27,5 +27,8 @@ Says("5*3 is 15.","5*3 is 15.");
 Says("# Title","Title");
 Says("**Done.** It works.","Done. It works.");
 Says("Use 40% volume.","Use 40 percent volume.");
+// A sentence that names the music is a request. Everything else that starts with stop ends the task.
+foreach(string s in new[]{"stop the music","cancel my alarm","stop the timer please","stop this song"})Check(Echoes.StopsSound(s),$"\"{s}\" is about sound or time, not the task");
+foreach(string s in new[]{"stop","cancel","stop it","stop that","stop now","stop the task","stop the music task","stop the music and stop","stop the video","stop typing","cancel everything","stop the download"})Check(!Echoes.StopsSound(s),$"\"{s}\" still ends the task");
 Console.WriteLine(failed==0?"ALL PASSED":failed+" FAILED");
 return failed;

@@ -334,12 +334,12 @@ public partial class Popup
                     }finally{Interlocked.CompareExchange(ref captureAttempt,attemptId+1,attemptId);}
                 },token);
                 break;
-                }catch(Exception ex)when(!token.IsCancellationRequested && (attempt<2 || Now-listening>30000) && ex is IOException or NAudio.MmException){
+                }catch(Exception ex)when(!token.IsCancellationRequested && (attempt<MicRetries.Length || Now-listening>30000) && ex is IOException or NAudio.MmException){
                     // Count only failures close together. Hours apart they are separate events.
                     if(Now-listening>30000)attempt=0;
                     DropDraft();heard="";earlyDone="";phrase++;
                     Caption("Reconnecting microphone…");
-                    await Task.Delay(360,token);
+                    await Task.Delay(MicRetries[Math.Min(attempt,MicRetries.Length-1)],token);
                 }
                 }
             }
@@ -425,10 +425,21 @@ public partial class Popup
         token.ThrowIfCancellationRequested();
         return await full().WaitAsync(token);
     }
+    // A waking PC or a Bluetooth headset can take several seconds to offer its microphone again.
+    static readonly int[] MicRetries=[360,360,700,1300,2500,4000,6000];
     bool IsEcho(string words)
     {
         if(echo.Length==0 || Now>echoEnd && mode!=3 && !voice.RecentOutput)return false;
-        string[] tokens=Regex.Split(words.ToLowerInvariant(),@"\W+").Where(x=>x.Length>1).ToArray();
+        static string Plain(string s)=>" "+Regex.Replace(s.ToLowerInvariant(),@"[^\p{L}\p{M}\p{N}']+"," ").Trim()+" ";
+        string said=Plain(echo),got=Plain(words);
+        // The recognizers drop or move punctuation, so compare the words alone.
+        if(got.Trim().Contains(' ') && said.Contains(got,StringComparison.Ordinal))return true;
+        if(Regex.IsMatch(got,@"[\u3040-\u30ff\u4e00-\u9fff]")){
+            // No spaces between words. Count shared character pairs instead.
+            string a=got.Replace(" ",""),b=said.Replace(" ","");
+            if(a.Length>1)return Enumerable.Range(0,a.Length-1).Count(i=>b.Contains(a.Substring(i,2),StringComparison.Ordinal))>(a.Length-1)*.72;
+        }
+        string[] tokens=Regex.Split(words.ToLowerInvariant(),@"\W+").Where(x=>x.Length>1 || x.Length==1 && char.IsDigit(x[0])).ToArray();
         if(tokens.Length==0)return true;
         var spoken=Regex.Split(echo.ToLowerInvariant(),@"\W+").ToHashSet();
         if(spoken.Contains("cancelled") || spoken.Contains("canceled")){
@@ -617,6 +628,9 @@ public partial class Popup
         if(final)matching++;
         HandleWords(words,final,samples,token);
     }
+    // A whole sentence that names what to stop, and it is not the task. "Stop" alone, "stop it"
+    // and anything about the task or work still end everything.
+    static bool StopsSound(string key)=>Regex.IsMatch(key,@"^(?:please )?(?:stop|cancel) (?:(?:the|my|this|that) )?(?:music|song|track|playlist|podcast|playback|radio|timer|alarm|stopwatch)(?: please)?$");
     static bool CanResumeAfterPrefix(string key,string prefix){
         if(key=="resume")return true;
         // Agreement alone does not distinguish a task command from a description.
@@ -647,11 +661,15 @@ public partial class Popup
                     Cancel(this,new());return;
                 }
                 string key=LivePlanner.Key(result);
-                if(key!=LivePlanner.Key(words) || !CanResumeAfterPrefix(key,stopPrefix))return;
+                if(key!=LivePlanner.Key(words))return;
+                bool sound=StopsSound(key);
+                if(!sound && !CanResumeAfterPrefix(key,stopPrefix))return;
                 // A confirmed benign correction is evidence to resume, not another queued task.
                 ReleaseStopHold();
                 if(mode==2){State(2,"Acting");Caption("Continuing");}
-                return;
+                if(!sound)return;
+                // Both recognizers heard a request about music or a timer, so it waits its turn like any other.
+                held=null;
             }
              // A short spoken interruption can be absent from the streaming transcript.
             // Only accept a complete local stop/cancel, never infer a new action here.
