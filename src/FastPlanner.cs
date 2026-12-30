@@ -31,9 +31,11 @@ internal static class FastPlanning{
     internal const int MostShown=80,ModelTokens=40;
     // A link that only shares a word is mostly a headline or a product, and models fall for those.
     static bool Nearly(string part,FastControl c)=>FastAsked.Extra(part,c.Name) is var more && (more==0 || more is 1 or 2 && c.Kind!="Hyperlink");
+    // "Open" and "go to" can mean a program or a place. These can only mean a control in this window.
+    static bool Pressed(string request)=>Regex.IsMatch(FastScope.Words(request),@"^(?:(?:please|hey|hi|ok|okay|so|now|just|um|uh|godview|first|can you|could you|would you|will you|go ahead and|i want you to|i need you to|i d like you to) )*(?:click|press|tap|hit|select|choose|pick) ");
     static FastDraft Refuse(FastNo why)=>new([],[],[],why);
 
-    internal static FastDraft Draft(string request,FastScreen? screen,IReadOnlyList<string> pressed,Func<string,bool> lasting){
+    internal static FastDraft Draft(string request,FastScreen? screen,IReadOnlyList<string> pressed,Func<string,bool> lasting,bool hidden=false){
         if(screen==null)return Refuse(FastNo.NoScreen);
         var controls=screen.Controls.Where(c=>FastScope.Words(c.Name).Length>1).ToArray();
         var parts=FastAsked.Read(request,[..controls.Select(c=>c.Name),..pressed]);
@@ -48,7 +50,7 @@ internal static class FastPlanning{
             }
             // Two that fit: only the person knows which.
             if(same.Length>1)return Refuse(FastNo.Unclear);
-            if(same.Length==0 && first)return Refuse(FastNo.NotThere);
+            if(same.Length==0 && first && !(hidden && Pressed(request) && pressed.Count==0))return Refuse(FastNo.NotThere);
             labels.Add(same.Length==1?same[0].Name:part);
         }
         if(labels.Count==0)return Refuse(FastNo.NotOnlyPresses);
@@ -166,10 +168,12 @@ internal static class FastPlanning{
 
 // Look: the controls that are on the screen now, read again for every plan.
 // Ask: instructions, prompt, grammar. Null when no local model may be used.
-internal sealed class FastPlanner(Func<CancellationToken,Task<FastScreen?>> look,Func<string,string,string,CancellationToken,Task<string>>? ask,Func<string,bool> lasting,TimeProvider clock):IFastPlanner{
+internal sealed class FastPlanner(Func<CancellationToken,Task<FastScreen?>> look,Func<string,string,string,CancellationToken,Task<string>>? ask,Func<string,bool> lasting,TimeProvider clock,bool hidden=false):IFastPlanner{
     internal const int ModelMs=4000;
     internal FastNo No{get;private set;}
     internal int Asked{get;private set;}
+    // The first button is not on the screen, so it has to be looked for.
+    internal bool Hidden{get;private set;}
 
     public async Task<FastPlan?> Next(string request,FastNote[] notes,CancellationToken token){
         // A name that did not appear may be there under a longer name. After any other trouble the
@@ -179,7 +183,8 @@ internal sealed class FastPlanner(Func<CancellationToken,Task<FastScreen?>> look
         // Most sentences are no list of presses. Those cost nothing: no look at the screen, no model.
         var screen=FastAsked.Possible(request)?await look(token):new FastScreen("","",[]);
         token.ThrowIfCancellationRequested();
-        var draft=FastPlanning.Draft(request,screen,pressed,lasting);
+        var draft=FastPlanning.Draft(request,screen,pressed,lasting,hidden);
+        Hidden=hidden && screen!=null && draft is {No:FastNo.None,Labels.Length:>0} && pressed.Length==0 && !screen.Controls.Any(c=>FastScope.Words(c.Name)==FastScope.Words(draft.Labels[0]));
         if(draft.Doubts.Length>0 && ask!=null){
             Asked++;
             using var end=CancellationTokenSource.CreateLinkedTokenSource(token);

@@ -22,12 +22,12 @@ public static partial class Desktop{
 
     // One window for the fast loop. It reads names and places of controls through
     // Windows, takes no picture, and presses through the same checks as today.
-    internal sealed class FastDesk:IFastWorld{
+    internal sealed partial class FastDesk:IFastWorld{
         const int ReadMs=1500,CheckMs=7000;
         // The kinds that the screen index reads, and text for what should appear.
         static readonly ControlType[] kinds=[ControlType.Button,ControlType.TabItem,ControlType.MenuItem,ControlType.Edit,ControlType.ComboBox,
             ControlType.ListItem,ControlType.TreeItem,ControlType.Hyperlink,ControlType.RadioButton,ControlType.CheckBox,ControlType.Text];
-        sealed record Checked(KnownStep Step,FastSeen At,string Id,object? View,nint Window,string Text,bool Menu=false);
+        sealed record Checked(KnownStep Step,FastSeen At,string Id,object? View,nint Window,string Text,bool Menu=false,AutomationElement? Above=null);
         readonly nint window;
         readonly FastHost host;
         readonly Func<Activity> measure;
@@ -56,8 +56,8 @@ public static partial class Desktop{
         public string Title=>Name(active);
         public bool SameWindow(){
             var next=measure();
-            // While a dialog opens or closes, for a moment no window is in front.
-            for(int i=0;next.Window==0 && i<25;i++){Thread.Sleep(10);next=measure();}
+            // While a dialog opens or closes, for a moment no window is in front, or the dialog is there and not drawn yet.
+            for(int i=0;(next.Window==0 || next.Window!=window && !IsWindowVisible(next.Window) && OwnerOf(next.Window)==window) && i<25;i++){Thread.Sleep(10);next=measure();}
             if(Volatile.Read(ref personal)>0){idle=next;Follow(next.Window);return true;}
             idle.RequireInput(next,false);
             return Follow(next.Window);
@@ -137,7 +137,7 @@ public static partial class Desktop{
         static bool Passing(Exception e)=>e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException or TimeoutException;
         bool Mine(Point p){
             var top=GetAncestor(WindowFromPoint(p),2);
-            if(top==active || PopupOf(window,top) || PopupOf(active,top))return true;
+            if(top==active || PopupOf(window,top) || PopupOf(active,top) || wide && small.Contains(top))return true;
             // Godview's own bar moves aside before a press.
             GetWindowThreadProcessId(top,out uint pid);
             return pid==Environment.ProcessId;
@@ -169,6 +169,7 @@ public static partial class Desktop{
             var text=new List<SceneWord[]>();
             // Found before the cache is on. What comes from inside it can only be read, not searched.
             var roots=new List<AutomationElement>{AutomationElement.FromHandle(window)};
+            Around(roots);
             if(target is {In.Length:>0})
                 roots=roots[0].FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.NameProperty,target.In,PropertyConditionFlags.IgnoreCase),
                     new PropertyCondition(AutomationElement.IsOffscreenProperty,false))).Cast<AutomationElement>().ToList();
@@ -180,6 +181,8 @@ public static partial class Desktop{
             }
             using(cache.Activate())
                 foreach(AutomationElement a in roots.SelectMany(root=>root.FindAll(TreeScope.Descendants,filter).Cast<AutomationElement>()))Take(a);
+            // A menu can be listed under its window and on its own.
+            if(wide)controls=controls.Distinct().ToList();
             if(strips.Count>0){
                 var each=new CacheRequest();
                 foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty,AutomationElement.IsEnabledProperty,AutomationElement.IsOffscreenProperty})each.Add(p);
@@ -209,7 +212,7 @@ public static partial class Desktop{
                 }
             if(Bounds(window)!=area)throw Error("The window moved.");
             if(target is {Role.Length:>0})
-                controls=KnownSteps.Meant(target.Role,controls.Where(c=>target.Names.Any(n=>target.Starts?Begins(c.Item1,n):Same(c.Item1,n))).ToArray(),c=>c.Item2).ToList();
+                controls=KnownSteps.Meant(target.Role,controls.Where(c=>target.Names.Any(n=>target.Starts?Begins(c.Item1,n):Same(c.Item1,n))).ToArray(),c=>c.Item2,target.In.Length>0?null:c=>c.Item3).ToList();
             // A row in Settings and the switch in it can have the same name. Only one of them can be turned on.
             if(target?.Switch==true && controls.Count>1 && controls.Where(c=>switches.Contains(c.Item3)).ToList() is {Count:>0} real)controls=real;
             var index=new SceneIndex(name=>[Words(name),ControlName(name),..Aliases(name)]);
@@ -250,19 +253,23 @@ public static partial class Desktop{
                     token.ThrowIfCancellationRequested();
                     if(key){
                         ready=new(step,at,"",null,target,"Press "+step.Key+" in "+Name(target));
-                        return Both(KeyRule(step.Key),new("key",step.Key,"",Program,Name(target)));
+                        // These press the main button of a dialog. When one there deletes or sends, the person does it.
+                        bool risky=step.Key is "Enter" or "Space" && target!=window && current?.Items.Any(i=>i.Kind is "Button" or "SplitButton" && LastingEffect(Shown(i)))==true;
+                        return Both(risky?FastMay.Person:KeyRule(step.Key),new("key",step.Key,"",Program,Name(target)));
                     }
                     // The person's own words are looked up the way they are today. A known step also says the kind.
                     string id=step.Role.Length==0?DirectClick(target,purpose):Number(step,at);
+                    if((id.Length==0 || step.Role!="MenuItem") && Above(step,at) is {} above && (id.Length==0 || above.Current.ControlType!=ControlType.MenuItem)){
+                        string called=above.Current.ControlType.ProgrammaticName.Replace("ControlType.","");
+                        ready=new(step,at,"",null,target,"Click "+called+" “"+at.Label+"” in "+Name(target),true,above);
+                        return Both(LastingEffect(at.Label) && !FastScope.Answer(at.Label) || FormatsDisk(called,at.Label) || UnclearCommand(called,at.Label)?FastMay.Person:
+                            OrdinaryClick(called,at.Label,purpose)?FastMay.Go:FastMay.Ask,new("click",at.Label,called,Program,Name(target)));
+                    }
                     if(!int.TryParse(id,out int number) || current is not {} view || view.Window!=target || number<1 || number>view.Items.Count)return FastMay.Lost;
                     var item=view.Items[number-1];
                     if(!item.Rect.Contains(at.Box.Left+at.Box.Width/2,at.Box.Top+at.Box.Height/2))return FastMay.Lost;
-                    if(step.Do is KnownDo.Double or KnownDo.Right){
-                        string act=step.Do==KnownDo.Double?"double":"right",goal=(act=="double"?"double-click ":"right-click ")+at.Label;
-                        var verdict=JudgeMouse(target,act,id,"",goal,MouseWords.Read(goal));
-                        ready=new(step,at,id,seen.View,target,DescribeMouse(target,act,id,""));
-                        return Both(verdict.Refuse!=null?FastMay.Person:verdict.Auto?FastMay.Go:FastMay.Ask,Facts(target,act,id));
-                    }
+                    // The real mouse for these comes with the update for dragging.
+                    if(step.Do is KnownDo.Double or KnownDo.Right)return FastMay.Person;
                     ready=new(step,at,id,seen.View,target,Describe(target,"click",id,0,0),item.Kind=="MenuItem");
                     if(step.Do==KnownDo.Fill)return Both(MayFill(view,item,step.Text),Facts(target,"type",step.Text));
                     string label=Shown(item);
@@ -327,7 +334,12 @@ public static partial class Desktop{
                 await Task.Run(()=>{
                     RequireUnchanged();
                     if(step.Do==KnownDo.Key)PressKey(target.Window,step.Key,Gate,token);
-                    else if(step.Do is KnownDo.Double or KnownDo.Right)MouseAct(target.Window,act,target.Id,"",token,Gate,target.View,host.RequireReady);
+                    else if(target.Above!=null){
+                        // Still the same one at the same place, right before it is chosen.
+                        if(Above(step,at) is not {} still || !Automation.Compare(still,target.Above))throw Error("That control moved or changed, so I stopped.");
+                        Gate(false);token.ThrowIfCancellationRequested();
+                        Choose(still);Gate(true);
+                    }
                     else{
                         // Ctrl+F already puts the keyboard in the field. Then a click adds nothing, and the bar may still be sliding in.
                         if(step.Do!=KnownDo.Fill || !HasKeyboard(target.Window,at))Execute(target.Window,"click",target.Id,0,0,token,true,null,Gate,target.View);
@@ -345,7 +357,7 @@ public static partial class Desktop{
             // Keys were measured when they were sent.
             if(step.Do is not (KnownDo.Double or KnownDo.Right))idle.RequireInput(after,true);
             idle=after;
-            host.Did?.Invoke(act,step.Do==KnownDo.Key?step.Key:at.Label,target.Text);
+            host.Did?.Invoke(Looking?"look":act,step.Do==KnownDo.Key?step.Key:at.Label,target.Text);
             return true;
         }
         // The keys that were just sent count as input for Windows. The mouse and held keys still show

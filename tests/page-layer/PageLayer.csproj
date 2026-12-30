@@ -9,7 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs;StandIn.cs" />
-    <Compile Include="../../src/LayerRule.cs;../../src/PageLayer.cs" />
+    <Compile Include="../../src/LayerRule.cs;../../src/PageLayer.cs;../../src/HiddenCover.cs" />
   </ItemGroup>
   <!-- The real hit rule, taken from Desktop.cs so this test follows it. -->
   <Target Name="TakeReceives" BeforeTargets="CoreCompile">

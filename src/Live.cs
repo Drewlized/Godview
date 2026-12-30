@@ -32,6 +32,18 @@ public partial class Popup
         return load;
     }
     Task<Streaming> StartRecognizer()=>StartRecognizer(ref recognizer,static ()=>new Streaming{Completion=Completion});
+    // Loads the speech models shortly after the window is there, so the first press of the
+    // microphone can hear at once. Nothing listens yet. They stay loaded after the first use
+    // anyway, so this only brings that memory forward, and only when plenty is free.
+    async void GetReadyToHear(){
+        try{
+            await Task.Delay(1500);
+            bool Free(int megabytes)=>EngineRest.FreeMemoryMiB() is int free && free>=megabytes;
+            if(Dispatcher.HasShutdownStarted || Edition.MicrophoneTaken || speechSetupNeeded || !Free(4096))return;
+            await StartRecognizer();
+            if(Free(4096))await Task.Run(voice.LoadCommandModel);
+        }catch(Exception){} // The microphone button reports a real problem.
+    }
     readonly SemaphoreSlim streamLock=new(1);
     long captureAttempt;
     readonly SemaphoreSlim decodeLock=new(1);
@@ -268,7 +280,7 @@ public partial class Popup
             Dot.Fill=Brush("#65FAD1");
         }else if(mode==0)Status.Text="Mic off";
         if(!Live)Status.ToolTip="Tap the microphone to talk. Reading and acting do not turn it on.";
-        CaptionPill.Visibility=VisibleIf(mini && (!Live || floatingWords==null || mode==4) && (heard!="" || mode!=0 || Now<quietUntil));
+        CaptionPill.Visibility=VisibleIf(mini && (!Live || floatingWords==null || mode==4) && floating?.Visible!=true && (heard!="" || mode!=0 || Now<quietUntil));
         SyncCard();
     }
     void Caption(string text)
@@ -295,11 +307,11 @@ public partial class Popup
     }
     void EndLive()
     {
-        ResetTurns();Desktop.DropPanels();HideGuide();floatingWords?.Dispose();floatingWords=null;
+        ResetTurns();Desktop.DropPanels();HideGuide();CutReply();DropReplyAsk();floatingWords?.Dispose();floatingWords=null;
         var prior=live;live=null;prior?.Cancel();ClearVideo();liveControls=null;standby=false;ClearNumbers();
         CaptureLabel.Text="";See.ToolTip="Read the active window on your next question";
         heard=earlyDone=lastLive="";phrase++;
-        liveCapture.Invalidate();windowStats.Reset();moments.Clear();spokenPoint=null;frameTarget=0;echo="";echoEnd=0;quietUntil=0;micMuted=false;
+        liveCapture.Invalidate();windowStats.Reset();moments.Clear();spokenPoint=null;ForgetScreen();frameTarget=0;echo="";echoEnd=0;quietUntil=0;micMuted=false;
     }
     async void BeginLive(bool keepTask=false)
     {
@@ -326,6 +338,7 @@ public partial class Popup
             var engine=await engineLoad.WaitAsync(token);
             token.ThrowIfCancellationRequested();
             RefreshPill();CheckNumbers();
+            _=Task.Run(voice.LoadCommandModel);
             if(check)CaptureLive();
             await streamLock.WaitAsync(token);
             try
@@ -341,10 +354,7 @@ public partial class Popup
                             var stamp=StampDelivery();
                             if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt())DeliverWords(stamp,words,final,samples,token);});
                         },v=>{
-                            if(v>=LivePictures.Audible){
-                                Interlocked.Exchange(ref soundAt,Now);
-                                if(!standby && CurrentAttempt())Desktop.SceneHeard(()=>!standby,token);
-                            }
+                            if(v>=LivePictures.Audible)Interlocked.Exchange(ref soundAt,Now);
                             if(CurrentAttempt() && mode!=3)Orb.Input=SmallOrb.Input=v;
                         },token,samples=>{
                             var stamp=StampDelivery();
@@ -489,7 +499,7 @@ public partial class Popup
         lastInterruption=Now;
         bool accepted=await Task.Run(()=>SpeakerFilter.Allow(audio));
         if(!ct.IsCancellationRequested && accepted && mode==3 && session==previousTurn && !IsEcho(text)){
-            EndTurn();State(1,"Listening");Caption("Listening…");
+            EndTurn();State(1,"Listening");Caption("Listening…"); // The written answer stays until a request is accepted.
         }
     }
     TaskCompletionSource? pausedTask;
@@ -550,7 +560,7 @@ public partial class Popup
     }
     
     void ResetTurns(){
-        ReleaseStopHold();speechEpoch++;ClearQueuedSpeech();DropWindowsQuestion();priorSpeech="";replacementExpected=false;
+        ReleaseStopHold();speechEpoch++;DropParts();ClearQueuedSpeech();DropWindowsQuestion();priorSpeech="";replacementExpected=false;
         heard="";spokenPoint=null;DropDraft();predictions.Reset();
     }
     async Task OtherLanguage(Task prior,float[] samples,CancellationToken token,int epoch,
@@ -788,7 +798,7 @@ public partial class Popup
         }
         if(IsEcho(words) && !Intent.MicCheck(words) && !StopWords(words) && !Regex.IsMatch(words,@"(?i)^(?:hey )?(?:drew )?orbit\b")){if(final){Flow(phrase,"echo skipped");heard="";phrase++;predictions.Reset();DropDraft();}return;}
         if(!final && mode==3 && Regex.IsMatch(cmd,@"^(?:stop|quiet|wait|hold on)$")){
-            EndTurn();State(1,"Listening");Caption("Listening…");return;
+            CutReply();DropReplyAsk();EndTurn();State(1,"Listening");Caption("Listening…");return;
         }
         if(final && StopWords(cmd)){StopSaid(cmd);return;}
         if(mode==4){
@@ -809,6 +819,7 @@ public partial class Popup
         if(!check && track==null && (heard.Length==0 || !VisualMemory.Reference(heard) && VisualMemory.Reference(words)))
             spokenPoint=Desktop.PointNow();
         if(!check && heard.Length==0 && !final)ObserveControls(Desktop.Target(previous));
+        if(!check && !final){KeepEarlyAnswer(words);ObserveScreen(words);}
         heard=words;seenAt=Now;
         if(session==null)
         {

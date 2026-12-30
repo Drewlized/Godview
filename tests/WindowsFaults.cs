@@ -242,7 +242,7 @@ internal static class WindowsFaults{
 
         using var caption=new FollowCaption();using var guide=GuideOverlay.Create(new Rectangle(400,300,40,20),"Save")!;
         using var numbers=new NumberBoard(Board(),0);using var pointer=new OrbitPointer();using var glow=new ListeningGlow();
-        void Show(){caption.Present("Listening",1);pointer.Track(new Point(300,300),true);glow.Sync(true,false);}
+        void Show(){caption.Present("Listening",1,0);pointer.Track(new Point(300,300),true);glow.Sync(true,false);}
         nint[] Glow()=>System.Windows.Application.Current.Windows.Cast<System.Windows.Window>().Select(w=>new System.Windows.Interop.WindowInteropHelper(w).Handle).Where(h=>h!=0).ToArray();
         guide.Show();numbers.Show();Show();Pump(60);
         int bands=ListeningGlow.Panels().Length*4;
@@ -378,7 +378,7 @@ internal static class WindowsFaults{
         var main=new System.Windows.Window{WindowStyle=System.Windows.WindowStyle.None,AllowsTransparency=true,Topmost=true,ShowInTaskbar=false,Width=300,Height=200};
         main.Show();Pump(200);
         using(var caption=new FollowCaption())
-            Cycle("caption",3000,i=>{caption.Present("Words number "+i,i%4);caption.Present("More words number "+i,1);if(i%3==0)caption.Hide();if(i%20==0)Pump();});
+            Cycle("caption",3000,i=>{caption.Present("Words number "+i,i%4,0);caption.Present("More words number "+i,1,0);if(i%3==0)caption.Hide();if(i%20==0)Pump();});
         using(var pointer=new OrbitPointer())
             Cycle("pointer",5000,i=>{pointer.Track(new Point(200+i%300,200),false);if(i%3==0)pointer.Hide();if(i%50==0)Pump();});
         Cycle("guide arrow",1500,i=>{var g=GuideOverlay.Create(new Rectangle(300+i%200,300,40,20),"Save "+i)!;g.Show();g.Update();g.Close();if(i%20==0)Pump();});

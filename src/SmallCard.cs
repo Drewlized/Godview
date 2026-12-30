@@ -22,6 +22,9 @@ public partial class Popup
         cardReview=mode==4;
         bool spoken=Speak.IsChecked==true;
         cardNote=!cardReview && SmallBar.NeedsCard(answer,spoken);
+        // The answer floats. A question keeps its card, so that it can be read in peace.
+        if(cardNote && !SmallBar.Asks(answer) && FloatReply(answer))cardNote=false;
+        else if(!Live && !cardNote && !cardReview)FloatReply(answer);
         if(cardReview || cardNote)FillCard(question,answer,SmallBar.Lifetime(answer,spoken));
         SyncCard();
     }

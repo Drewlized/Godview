@@ -39,11 +39,13 @@ internal static class KnownSteps{
     // One button can be any of these to Windows, and help pages don't say which.
     static readonly string[] buttons=["Button","SplitButton","MenuItem"];
     internal static string[] Kinds(string role)=>buttons.Contains(role)?buttons:[role];
-    // The controls that a step can mean, from those with its name. The kind it says comes first. Another
-    // kind of button will do only when it is the single one with that name.
-    internal static T[] Meant<T>(string role,IReadOnlyList<T> named,Func<T,string> kind){
+    // The controls that a step can mean, from those with its name. Another kind of button will do too, because
+    // the kind in a step is often a guess. So with one of each in different places, it means both, and that is
+    // unclear. One inside the other is one button.
+    internal static T[] Meant<T>(string role,IReadOnlyList<T> named,Func<T,string> kind,Func<T,System.Drawing.Rectangle>? box=null){
         var exact=named.Where(c=>kind(c)==role).ToArray();
-        return exact.Length>0?exact:named.Where(c=>Kinds(role).Contains(kind(c))).ToArray();
+        var all=named.Where(c=>Kinds(role).Contains(kind(c))).ToArray();
+        return exact.Length==0 || box!=null && all.Except(exact).Any(o=>!exact.Any(e=>box(e).IntersectsWith(box(o))))?all:exact;
     }
 
     static readonly JsonSerializerOptions reading=new(){PropertyNamingPolicy=JsonNamingPolicy.CamelCase,UnmappedMemberHandling=System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow,

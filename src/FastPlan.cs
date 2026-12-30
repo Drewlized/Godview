@@ -114,7 +114,7 @@ internal static class FastAsked{
     internal static bool Follows(string[] parts,IReadOnlyList<string> labels)=>
         labels.Count<=parts.Length && labels.Select((l,i)=>parts[i]==FastScope.Words(l) || Near(parts[i],l)).All(x=>x);
 
-    static readonly HashSet<string> glue=[.."the my your our a an and more of in to all for".Split(' ')];
+    static readonly HashSet<string> glue=[.."the my your our a an and more of to all for".Split(' ')];
     // An extra word like these makes it another action: "Clear recent" is not "recent".
     static readonly Regex Acts=new(@"^(?:un.+|dis.+|clear.*|clos.*|delet.*|remov.*|eras.*|empt.*|reset.*|forget.*|hid.*|leav.*|end|quit|exit|cancel.*|stop.*|buy|pay|order.*|purchas.*|send.*|shar.*|post.*|publish.*|report.*|block.*|add|creat.*|new|edit.*|renam.*|mov.*|sync.*|download.*|upload.*|import.*|export.*|record.*|call.*|join.*|sign|log|manag.*|turn|enabl.*|allow.*|install.*|updat.*|restor.*|mark.*|no|not|without|except|private|incognito)$",Plain);
     // Nearly the same name: every word that was said is in it, give or take one letter in a long

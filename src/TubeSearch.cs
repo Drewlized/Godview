@@ -32,8 +32,7 @@ public static partial class Desktop
         // Chrome may expose both a container and the editable child.
         var edits=fields.Where(e=>e.Current.ControlType==ControlType.Edit).ToArray();
         if(edits.Length>0)fields=edits;
-        if(fields.Length>1)throw Error("There are multiple search fields. Which one do you mean?");
-        return fields.SingleOrDefault();
+        return fields.Length==0?null:BestField(fields);
     }
     static AutomationElement? SubmitNear(AutomationElement page,AutomationElement field){
         var r=field.Current.BoundingRectangle;
@@ -80,7 +79,8 @@ public static partial class Desktop
         if(!Valid(true))throw Error("The browser didn't focus the search field.");
         ct.ThrowIfCancellationRequested();guard();RequireFocus(h);
         ((ValuePattern)box.GetCurrentPattern(ValuePattern.Pattern)).SetValue(value);
-        if(ct.WaitHandle.WaitOne(125))ct.ThrowIfCancellationRequested();
+        // The browser may still add its own suggestion to an address. A page's field needs no fixed pause.
+        ShortPause.Wait(()=>!address && Val(box)==value && Valid(true),125,ct);
         var submit=address?null:SubmitNear(doc,box);
         Verify();
         if(submit!=null && !OwnedElement(h,submit,false,doc))throw Error("The search button changed.");

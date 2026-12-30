@@ -33,7 +33,7 @@ public static partial class Desktop
             // A control that was found from a point carries no stored values.
             catch(InvalidOperationException){var c=item.Element.Current;name=c.Name??"";type=c.ControlType;}
             if(Clean(name,72)!=item.Label)return Sight.Gone;
-            var roots=OpenMenus(h).Append(h).Select(AutomationElement.FromHandle).ToArray();
+            var roots=new[]{AutomationElement.FromHandle(h)};
             var fits=new AndCondition(new PropertyCondition(AutomationElement.NameProperty,name),
                 new PropertyCondition(AutomationElement.ControlTypeProperty,type),
                 new PropertyCondition(AutomationElement.IsOffscreenProperty,false),

@@ -111,7 +111,7 @@ foreach(var (text,want) in new[]{
     ("turn on bluetooth and open bluetooth settings","bluetooth on; open Bluetooth and devices"),("open wifi settings and turn it on","wifi on; open Wi-Fi"),("turn on bluetooth, then make the screen brighter","bluetooth on; brightness change 10"),
     ("turn off wifi but leave bluetooth on","wifi off"),("turn off wifi but not bluetooth","wifi off"),("turn off bluetooth but keep the wifi on","bluetooth off"),
     ("turn off wifi and turn on wifi","Should Wi-Fi be on or off?"),("set brightness to 40 and set brightness to 60","I heard two brightness levels. Which one do you want?"),
-    ("open sound settings and display settings","Settings shows one page at a time. Which one first, Sound or Display?"),
+    ("open sound settings and display settings","open Sound"),
     ("turn off wifi and open notepad","-"),("turn off wifi and delete my files","-"),("turn off wifi","-"),("don't turn off wifi and bluetooth","-"),("turn off wifi and bluetooth and brightness and music","-"),
     ("play music by simon and garfunkel","-"),("the wifi and bluetooth are great","-"),("turn off wifi but not wifi","-")})
     Check(Plan(text)==want,$"{text} -> {want} (was '{Plan(text)}')");
