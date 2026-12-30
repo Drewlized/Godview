@@ -62,14 +62,32 @@ public static partial class Desktop
     }
     internal static bool BoardValid(Board b)=>Target(b.Window)==b.Window && Name(b.Window)==b.Title &&
         GetWindowRect(b.Window,out var r) && Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom)==b.Area && !IsIconic(b.Window);
-    internal static bool Choose(Board b,Choice c){
+    internal static void RequireChoice(Board b,long revision){
+        lock(viewLock){
+            if(revision!=generation || !ReferenceEquals(current,b.State))
+                throw Error("The numbered controls changed. Ask for numbers again.");
+        }
+    }
+    internal static (bool ordinary,long revision) Choose(Board b,Choice c,CancellationToken token){
+        token.ThrowIfCancellationRequested();
+        long observed;
+        lock(viewLock)observed=generation;
         if(!BoardValid(b) || !b.Items.Contains(c))throw Error("The window changed. Ask for numbers again.");
-        lock(viewLock){generation++;current=(View)b.State;}
-        var item=ResolveItem(b.Window,c.Id.ToString(),0,0);
+        var view=ValidateView(b.Window,(View)b.State);
+        var item=ResolveInView(view,c.Id.ToString(),0,0);
         if(item==null || !Unchanged(item))throw Error("That control changed. Ask for numbers again.");
-        if(item.Kind is "ListItem" or "TreeItem" && !item.Element.TryGetCurrentPattern(System.Windows.Automation.SelectionItemPattern.Pattern,out _))return false;
-        if(item.Kind=="Image")return !Sensitive(item.Label);
-        return OrdinaryClick(item.Kind,item.Label,"click "+item.Label,true,item.Element.TryGetCurrentPattern(System.Windows.Automation.TogglePattern.Pattern,out _));
+        bool Ordinary(){
+            if(item.Kind is "ListItem" or "TreeItem" && !item.Element.TryGetCurrentPattern(System.Windows.Automation.SelectionItemPattern.Pattern,out _))return false;
+            if(item.Kind=="Image")return !Sensitive(item.Label);
+            return OrdinaryClick(item.Kind,item.Label,"click "+item.Label,true,item.Element.TryGetCurrentPattern(System.Windows.Automation.TogglePattern.Pattern,out _));
+        }
+        bool ordinary=Ordinary();
+        lock(viewLock){
+            token.ThrowIfCancellationRequested();
+            if(observed!=generation)throw Error("The view changed. Ask for numbers again.");
+            current=view;
+            return (ordinary,++generation);
+        }
     }
 }
 

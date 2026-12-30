@@ -737,6 +737,16 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                             for(int i=0;i<100 && fixture.MainWindowHandle==0;i++){await Task.Delay(50);fixture.Refresh();}
                             var window=fixture.MainWindowHandle;
                             Assert(window!=0 && Desktop.Name(window)=="Orbit pointer test target","Private capture target is ready");
+                            var numbered=await Desktop.NumberControlsAsync(window,viewTest.Token);
+                            var activate=numbered.Items.First(x=>x.Label=="Activate test");
+                            var choice=await Task.Run(()=>Desktop.Choose(numbered,activate,viewTest.Token));
+                            await Desktop.NumberControlsAsync(window,viewTest.Token);
+                            Desktop.RequireChoice(numbered,choice.revision);
+                            Desktop.Forget();
+                            bool rejected=false;
+                            try{Desktop.RequireChoice(numbered,choice.revision);}
+                            catch(InvalidOperationException){rejected=true;}
+                            Assert(rejected,"Isolated board scan preserves choice and retired generation rejects reuse");
                             using(var releaseProvider=new ManualResetEventSlim())
                             using(var retired=new CancellationTokenSource()){
                                 var entered=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -751,6 +761,9 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}]}
                                 var blocked=reader.Observe(view,retired.Token);
                                 try{
                                     await entered.Task.WaitAsync(TimeSpan.FromSeconds(2));
+                                    var expiring=reader.Observe(view with {At=Now-820},default);
+                                    Assert(await expiring.WaitAsync(TimeSpan.FromMilliseconds(500))=="" && reads==1,
+                                        "Queued labels expire without waiting for the native provider");
                                     var waiting=reader.Observe(view,default);
                                     var newest=reader.Observe(view,default);
                                     Assert(await waiting.WaitAsync(TimeSpan.FromSeconds(1))=="","Only the newest pending UIA view survives");

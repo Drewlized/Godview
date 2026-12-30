@@ -101,11 +101,12 @@ public partial class Popup
             if(index>=page.Length)return "Choose a visible number.";
             var item=page[index];var learnFrom=teachTarget;ClearNumbers();
             var idle=await Desktop.ReadyForRequest(token);
-            bool ordinary=await Task.Run(()=>Desktop.Choose(board,item),token);
+            var (ordinary,revision)=await Task.Run(()=>Desktop.Choose(board,item,token),token).WaitAsync(token);
             token.ThrowIfCancellationRequested();
             idle.RequireUnchanged();
             string id=item.Id.ToString();
             string desc=Desktop.Describe(board.Window,"click",id,0,0);
+            Desktop.RequireChoice(board,revision);
             if(!ordinary || Navigate.IsChecked!=true){
                 await Review(cmd,desc,"Allow step",token);
                 idle=await Desktop.ReadyForRequest(token);
@@ -118,9 +119,10 @@ public partial class Popup
                 idle.RequireUnchanged();
                 await Task.Run(()=>{
                     if(!Desktop.BoardValid(board))throw new InvalidOperationException("The window changed. Ask for numbers again.");
+                    Desktop.RequireChoice(board,revision);
                     Desktop.Execute(board.Window,"click",id,0,0,token,true,checkInput:after=>{
                         if(after)idle.RequireInput(Desktop.Measure(),true);
-                        else idle.RequireUnchanged();
+                        else {idle.RequireUnchanged();Desktop.RequireChoice(board,revision);}
                     });
                 },token);
             }finally{Opacity=1;}

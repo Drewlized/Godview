@@ -671,9 +671,9 @@ public static partial class Desktop
         return view;
     }
 
-    static Item? ResolveItem(IntPtr hwnd,string value,int x,int y)
+    static Item? ResolveItem(IntPtr hwnd,string value,int x,int y)=>ResolveInView(RequireView(hwnd),value,x,y);
+    static Item? ResolveInView(View view,string value,int x,int y)
     {
-        var view=RequireView(hwnd);
         if(string.IsNullOrWhiteSpace(value))
         {
             if(x<0 || y<0 || x>1000 || y>1000) throw Error("Click outside the window.");
@@ -958,7 +958,7 @@ public static partial class Desktop
             throw Error("The draft changed during review. Please select the field again.");
         if(action=="click")
         {
-            var item=ResolveItem(hwnd,value,x,y);
+            var item=ResolveInView(view,value,x,y);
             if(item!=null)
             {
                 var a=item.Element;
