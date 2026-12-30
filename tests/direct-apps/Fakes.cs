@@ -10,7 +10,9 @@ sealed class FakeExplorer(string root):IExplorer
     internal HashSet<string> Marked=new();
     internal string? NoBin;
     internal string[]? Shown;
-    public ExplorerView[] Views()=>Windows.ToArray();
+    /// <summary>Fails the way the real one does, once a folder was made.</summary>
+    internal string? Unclear;
+    public ExplorerView[] Views()=>Unclear!=null && Directory.Exists(Path.Combine(Windows[0].Folder,"Taxes"))?throw new InvalidOperationException(Unclear):Windows.ToArray();
     public string[] Order(ExplorerView view)=>Shown??Directory.GetFileSystemEntries(view.Folder).Order().ToArray();
     public string? Sort(ExplorerView view,string column,bool down){Did.Add($"sort:{column}:{(down?"down":"up")}");return null;}
     public string? Show(ExplorerView view,string how){Did.Add("view:"+how);return null;}
