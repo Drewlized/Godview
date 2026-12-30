@@ -15,36 +15,43 @@ internal sealed class GuideOverlay:Forms.Form{
     protected override Forms.CreateParams CreateParams{
         get{var p=base.CreateParams;p.ExStyle|=0x08000000|0x80|0x20|0x80000;return p;}
     }
-    internal GuideOverlay(Rectangle r,string label){
+    internal static GuideOverlay? Create(Rectangle r,string label){
         var p=new Point(r.Left+r.Width/2,r.Top+r.Height/2);
-        var a=Forms.Screen.FromPoint(p).WorkingArea;
+        var screen=Forms.Screen.FromPoint(p);
+        var frame=GuideLayout.Frame(p,screen.WorkingArea,screen.Bounds);
+        return frame.IsEmpty?null:new GuideOverlay(frame,p,label);
+    }
+    GuideOverlay(Rectangle frame,Point p,string label){
         FormBorderStyle=Forms.FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;
         StartPosition=Forms.FormStartPosition.Manual;AutoScaleMode=Forms.AutoScaleMode.None;
         BackColor=TransparencyKey=Color.Magenta;DoubleBuffered=true;
-        Bounds=new Rectangle(Math.Clamp(p.X-225,a.X,a.Right-450),Math.Clamp(p.Y-100,a.Y,a.Bottom-200),450,200);
-        tip=new(p.X-Left,p.Y-Top);title=label.Length>41?label[..40]+"…":label;
+        Bounds=frame;
+        tip=new(p.X-Left,p.Y-Top);title=label;
         timer.Tick+=(_,_)=>Close();timer.Start();
     }
     protected override void Dispose(bool disposing){if(disposing)timer.Dispose();base.Dispose(disposing);}
-    internal static void Draw(Graphics g,Point tip,string title){
+    internal static void Draw(Graphics g,Point tip,string title,Size? size=null){
         g.SmoothingMode=SmoothingMode.AntiAlias;
-        int x=Math.Clamp(tip.X-132,6,180),y=tip.Y>=100?10:148;
+        var frame=size??new Size(450,200);
+        if(frame.Width<120 || frame.Height<160)return;
+        var plate=GuideLayout.Plate(tip,frame);
+        int x=plate.X,y=plate.Y,w=plate.Width;
         using var font=new Font("Segoe UI",14,FontStyle.Bold,GraphicsUnit.Pixel);
         using var line=new Pen(Color.FromArgb(85,239,254),4);
         using var cap=new AdjustableArrowCap(4,5);
         line.CustomEndCap=cap;
         using var shadow=new Pen(Color.FromArgb(10,17,37),8);
-        var start=new Point(x+132,y+20);
-        var end=new Point(tip.X,tip.Y+(tip.Y>=100?-8:8));
+        var start=new Point(x+w/2,y+20);
+        var end=new Point(tip.X,tip.Y+(tip.Y>=frame.Height/2?-8:8));
         g.DrawLine(shadow,start,end);g.DrawLine(line,start,end);
         using var path=new GraphicsPath();
-        path.AddArc(x,y,40,40,90,180);path.AddArc(x+224,y,40,40,270,180);path.CloseFigure();
-        using var bg=new LinearGradientBrush(new Point(x,y),new Point(x+264,y),Color.FromArgb(8,44,62),Color.FromArgb(40,21,75));
+        path.AddArc(x,y,40,40,90,180);path.AddArc(x+w-40,y,40,40,270,180);path.CloseFigure();
+        using var bg=new LinearGradientBrush(new Point(x,y),new Point(x+w,y),Color.FromArgb(8,44,62),Color.FromArgb(40,21,75));
         using var edge=new Pen(Color.Aqua,2);g.FillPath(bg,path);g.DrawPath(edge,path);
         using var fmt=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter,FormatFlags=StringFormatFlags.NoWrap};
-        g.DrawString(title,font,Brushes.White,new RectangleF(x+10,y,244,40),fmt);
+        g.DrawString(title,font,Brushes.White,new RectangleF(x+10,y,w-20,40),fmt);
     }
-    protected override void OnPaint(Forms.PaintEventArgs e)=>Draw(e.Graphics,tip,title);
+    protected override void OnPaint(Forms.PaintEventArgs e)=>Draw(e.Graphics,tip,title,ClientSize);
 }
 public static partial class Desktop{
     internal static string? GuideLabel(string q){
@@ -75,7 +82,9 @@ public partial class Popup{
             .WaitAsync(TimeSpan.FromSeconds(2),ct);
         ct.ThrowIfCancellationRequested();
         if(!fresh || !Desktop.BoardValid(board))return "That control changed. Ask again.";
-        guideArrow=new GuideOverlay(match.Bounds,match.Label);guideArrow.Show();
+        guideArrow=GuideOverlay.Create(match.Bounds,match.Label);
+        if(guideArrow==null)return "I found "+match.Label+" but couldn’t fit an arrow on that display.";
+        guideArrow.Show();
         return "I marked "+match.Label+" with an arrow.";
     }
 }

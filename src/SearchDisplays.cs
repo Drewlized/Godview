@@ -35,6 +35,7 @@ public static partial class Desktop{
 }
 public partial class Popup{
     async Task<string> FindOnDisplays(string term,CancellationToken token){
+        HideGuide();
         floatingWords?.Hide();var saved=Opacity;
         (Rectangle area,string text) result;
         try{
@@ -42,7 +43,7 @@ public partial class Popup{
             result=await Task.Run(()=>Desktop.LocateScreen(term,token),token);
         }finally{Opacity=saved;}
         token.ThrowIfCancellationRequested();
-        if(!result.area.IsEmpty){guideArrow=new GuideOverlay(result.area,term);guideArrow.Show();}
+        if(!result.area.IsEmpty){HideGuide();guideArrow=GuideOverlay.Create(result.area,term);guideArrow?.Show();}
         return result.text;
     }
 }
