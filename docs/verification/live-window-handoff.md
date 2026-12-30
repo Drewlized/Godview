@@ -28,3 +28,6 @@ zero warnings and errors using
 Next run Windows Offline.ps1 and delay the dispatcher while moving
 a disposable window between displays. Verify rejection, label recovery,
 actual stop latency and no stale screenshot shared. No physical claims.
+
+After merging the visibility checks at 2b21ea4593f12cf7a77f556595dfe4a6c0774251,
+the same suite passed 102 checks and the Windows cross-build passed again.
