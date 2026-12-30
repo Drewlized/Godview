@@ -20,7 +20,7 @@ internal static class Marks{
             seen.Add($"{what}={ms:0}");
             string? file=Environment.GetEnvironmentVariable("GODVIEW_MARKS");
             // One write at the end, so that writing doesn't slow the start.
-            if(file!=null && seen.Any(s=>s.StartsWith("hears=")) && seen.Any(s=>s.StartsWith("shown=")))File.WriteAllLines(file,seen);
+            if(file!=null && seen.Any(s=>s.StartsWith(Environment.GetCommandLineArgs().Contains("--talk")?"hears=":"reader ready=")) && seen.Any(s=>s.StartsWith("shown=")))File.WriteAllLines(file,seen);
         }
     }
     internal static async Task Install(){
