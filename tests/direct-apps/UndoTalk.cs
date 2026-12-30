@@ -48,6 +48,13 @@ static class UndoTalk
         Fresh();await p.Say("Undo.");check(p.Said=="(not mine)","undo alone, with no job, is File Explorer’s: "+p.Said);await p.Say("Move these to Documents.");await p.Say("Undo.");check(Tree()==start,"after a job it is the job: "+p.Said);
         Fresh();await p.Say("Move these to Documents.");Desktop.App="notepad";await p.Say("Undo.");check(p.Said=="(not mine)","in another app it is that app’s");
 
+        foreach(string back in new[]{"Undo the move.","Put the files back.","Can you put them back?","Undo that move."}){Fresh();await p.Say("Move these to Documents.");await p.Say(back);check(Tree()==start,"names what it did: "+back+": "+p.Said);}
+        Fresh();await p.Say("Undo the move.");check(p.Said=="(not mine)","no job: it belongs to the app in front");
+        Fresh();await p.Say("Move these to Documents.");string there=Tree();await p.Say("Undo the rename.");check(Tree()==there && p.Said.StartsWith("Do you mean my last job (moved"),"another kind of job is not taken: "+p.Said);
+        Fresh();await p.Say("Move these to Documents.");await p.Say("Sort by name.");await p.Say("Undo that.");check(Tree()==there && p.Said.StartsWith("Do you mean my last job (moved"),"after sorting the view it asks: "+p.Said);await p.Say("Undo the job.");check(Tree()==start,"and then does it: "+p.Said);
+
+        Fresh();await p.Say("Copy these to Documents.");string twice=Tree();await p.Say("Undo that.");check(Tree()==twice && p.Asking2,"a copy asks first");foreach(string heard in new[]{"Okay.","Sure.","Alright."}){await p.Say(heard);check(Tree()==twice && p.Asking2,"it asks again after "+heard);}await p.Say("Undo the copy.");check(Tree()!=twice && !p.Asking2,"and undo the copy is a yes: "+p.Said);
+
         // Excel.
         FakeSheets xl;Dictionary<(int,int),string> cells=null!;var real=DirectTurns.Excel;
         void Book(){UndoLog.Clear();(p,xl)=book();var now=xl;DirectTurns.Excel=()=>now;cells=new(xl.At);}
