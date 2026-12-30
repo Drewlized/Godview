@@ -76,6 +76,14 @@ try:
     if h:=one("notepad.exe","Open Notepad"):
         subprocess.Popen(["notepad.exe"]);until(lambda:len(of("notepad.exe"))>1);other=[x for x in of("notepad.exe") if x!=h]
         if other:front(h);front(other[0]);ask("maximize it");check(big(other[0]) and not big(h),"only the one used last is maximized")
+    section("another window was brought to the front by hand")
+    if h:=one("notepad.exe","Open Notepad"):
+        subprocess.Popen(["mspaint.exe"]);p=(until(lambda:of("mspaint.exe")) or [0])[0]
+        if p:
+            front(p);v=ask("close it");text=(v["answer"]+" "+v["pill"]).lower();check(win32gui.IsWindow(h),"Notepad stays open");check(win32gui.IsWindow(p),"Paint is still open while it asks");check("paint" in text and (v["review"] or "?" in text),"it asks about Paint")
+    section("undo right after opening")
+    if h:=one("notepad.exe","Open Notepad"):
+        v=ask("undo that");check(win32gui.IsWindow(h) and (v["review"] or "?" in v["answer"]+v["pill"]),"it asks before it closes the app again")
     clean()
 finally:app.kill()
 print(f"{bad} failed");sys.exit(bad>0)
