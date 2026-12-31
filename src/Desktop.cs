@@ -931,6 +931,9 @@ public static partial class Desktop
             // Some programs answer with the whole menu bar for a point on one of its menus.
             if(i==0 && node.Current.ControlType==ControlType.MenuItem && hit.Current.ControlType==ControlType.MenuBar &&
                TreeWalker.ControlViewWalker.GetParent(node) is {} bar && Automation.Compare(bar,hit))return true;
+            // Firefox answers with its whole right-click menu for a point on one of the entries.
+            if(i==0 && node.Current.ControlType==ControlType.MenuItem && hit.Current.ControlType==ControlType.Menu && hit.Current.ProcessId==node.Current.ProcessId && TreeWalker.ControlViewWalker.GetParent(node) is {} list &&
+               (Automation.Compare(list,hit) || Inside(node,hit) || TreeWalker.ControlViewWalker.GetParent(hit) is {} outer && Automation.Compare(list,outer)))return true;
             if(hit.Current.ControlType==ControlType.Button || hit.Current.ControlType==ControlType.Hyperlink)
                 // Words or a picture inside a link: the browser may answer with the link itself.
                 return (node.Current.ControlType==ControlType.Text || node.Current.ControlType==ControlType.Image) && Inside(node,hit);
