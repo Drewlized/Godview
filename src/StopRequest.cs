@@ -21,7 +21,7 @@ internal static class StopRequest{
     static string Words(string text)=>Regex.Replace(text.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
     static bool Asks(string text)=>text.TrimEnd().EndsWith('?') && !Regex.IsMatch(Words(text),@"^(?:(?:please|okay|ok|hey) )*(?:can|could|will|would) you ");
 
-    internal static bool Is(string text)=>text.Length<=120 && !Asks(text) && Whole.IsMatch(Words(text));
+    internal static bool Is(string text)=>text.Length<=120 && !Asks(text) && Whole.IsMatch(Words(SpokenSpanish.Read(text)));
     // Ends what is running. With nothing running these are only remarks.
     internal static bool Enough(string text)=>text.Length<=80 && !Asks(text) && (Plenty.IsMatch(Words(text)) || Ends.IsMatch(Words(text)));
     // "That's not what I wanted" and "not yet". With nothing running these get an answer, so the caller has to know.

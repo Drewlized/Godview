@@ -36,7 +36,8 @@ internal static class AssistantAddress {
             if(next==text)break;
             text=next;
         }
-        return text;
+        // The one place where Spanish becomes the words that all other rules read.
+        return SpokenSpanish.Read(text);
     }
     static string Begun(string raw){
         var m=Impatient.Match(raw);

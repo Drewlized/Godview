@@ -12,7 +12,7 @@
     <Compile Include="../../src/SteeringTurn.cs;../../src/LateRequest.cs" />
     <Compile Include="../../src/SpeechCompletion.cs" />
     <Compile Include="../../src/BarStory.cs" />
-    <Compile Include="../../src/StopRequest.cs;../../src/PlainSpeech.cs;../../src/SpokenRepair.cs;../../src/SpokenDictation.cs" />
+    <Compile Include="../../src/StopRequest.cs;../../src/SpokenSpanish.cs;../../src/PlainSpeech.cs;../../src/SpokenRepair.cs;../../src/SpokenDictation.cs" />
     <Compile Include="../../src/InspectionGuard.cs" />
     <Compile Include="../../src/Pointing.cs" />
     <Compile Include="../../src/QueuedControl.cs" />

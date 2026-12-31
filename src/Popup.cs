@@ -349,8 +349,11 @@ public partial class Popup : Window
         KeyChip.Visibility=VisibleIf(hint==null && hot);
         PillText.Text=title??(hot?"Talk   ·   "+combo:"Tap the orb to talk");
     }
+    // The request was in Spanish, so what is asked before it is done is Spanish too.
+    bool inSpanish;
     void Thread(string question,string answer)
     {
+        if(inSpanish)answer=SpokenSpanish.Say(answer,!ReferenceEquals(windowsOpen,nothingOpen) && answer.Contains('?'));
         question=asSaid.Show(question);
         CardFor(question,answer);
         Caption(answer.Replace("\n"," "));
@@ -500,12 +503,12 @@ public partial class Popup : Window
     {
         token.ThrowIfCancellationRequested();
         State(4,"Review");floatingWords?.Hide();CutReply();clickOnly=click;
-        Thread(question,text);
+        Thread(question,inSpanish?SpokenSpanish.Say(text,true):text);
         reviewCode=Live && !click?++nextReview:0;
         expires=Now+45000;
         plainReview=reviewCode!=0 && !Desktop.LastingClick(text) && !Sensitive(question) && !PhraseGuard.Lasting(question);
         CodeHint.Text=click?ClickHint:Live?plainReview?YesHint():StepHint():"";
-        Approve.Content=button;
+        Approve.Content=inSpanish?SpokenSpanish.Button(button):button;
         ConfirmRow.Visibility=Visibility.Visible;
         consent=new(TaskCreationOptions.RunContinuationsAsynchronously);
         await consent.Task.WaitAsync(token);
@@ -684,6 +687,7 @@ public partial class Popup : Window
                 if(session!=current)return;
                 if(named.Length>0){TraceStep("the words are the name of a control");text=named;}
             }
+            inSpanish=SpokenSpanish.Was(text!.Trim()) || inSpanish && text!.Trim().TrimEnd('.').Equals("no",StringComparison.OrdinalIgnoreCase);
             string q=Conversation.Urged(AssistantAddress.Body(text!.Trim()));
             if(q.Length==0)return;
             moment.Require(); // Before anything at all. Most requests need no model.

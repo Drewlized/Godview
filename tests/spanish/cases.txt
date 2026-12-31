@@ -1,0 +1,80 @@
+# Seen while writing the rules
+abre Chrome	open Chrome
+cierra esto	close this
+baja un poco	scroll down a little
+open la carpeta de downloads	open the downloads folder
+Para	stop
+¡Alto!	stop
+para ya, por favor	stop
+detente	stop
+Oye, ¿puedes abrir la calculadora?	open the calculator
+sube el volumen al 40 por ciento	set the volume to 40 percent
+bájale un poco	turn the volume down a little
+pon el brillo a treinta y cinco	set the brightness to 35 percent
+silencia la música	mute
+siguiente canción	next song
+abre una pestaña nueva	open a new tab
+cierra la última pestaña	close the last tab
+ve a la segunda pestaña	go to the second tab
+busca recetas de pan en YouTube	search youtube for recetas de pan
+busca vuelos a Lima	search for vuelos a Lima
+abre Spotify y pon música	open Spotify and play music
+borra este archivo	delete this file
+elimina el correo de Ana	delete the email from Ana
+envía esto a Marcos	send this to Marcos
+mándalo	send it
+compra esto	buy this
+no abras YouTube	don't open YouTube
+no lo borres	don't delete it
+haz clic en Aceptar	click Aceptar
+dale al botón Guardar	click the Guardar button
+escribe hola, ¿cómo estás?	type hola, ¿cómo estás
+pulsa intro	press enter
+pon un temporizador de diez minutos	set a timer for 10 minutes
+recuérdame llamar a mamá en media hora	remind me to llamar a mamá in 30 minutes
+recuérdame sacar la basura a las 8 de la noche	remind me to sacar la basura at 8 pm
+apaga el ordenador	shut down the computer
+apaga el wifi	turn off wifi / turn off the wifi
+vacía la papelera	empty the recycle bin
+qué hora es	what time is it
+abre la configuración de sonido	open the sound settings
+minimiza todo	show the desktop
+sí	yes
+sí, por favor	yes
+no, gracias	no thanks
+abre esta carpeta please	open this folder
+close esta ventana	close this window
+pon esto a la izquierda	move this window to the left
+deshaz eso	undo
+pon Bohemian Rhapsody en Spotify	play Bohemian Rhapsody on spotify
+# Has to stay as it is
+Me dijo abre YouTube	=
+¿Cómo abrir YouTube?	=
+di "borra esto"	=
+la película estuvo muy buena	=
+para mañana tengo mucho trabajo	=
+creo que va a llover	=
+open la liga app	=
+open the second tab	=
+no	=
+stop	=
+delete this file	=
+no me gusta esta canción	=
+mi hermano borra todo siempre	=
+# Names of buttons, forms that are no order, and answers
+Comprar	=
+Guardar	=
+Cancelar suscripción	=
+Pausar suscripción	=
+Pauses before sending or permanently deleting	=
+mute the audio	=
+Pause video	=
+abrir Chrome	open Chrome
+¿puedes guardar?	save
+quiero que cierres esto	close this
+mejor no	no
+ahora no	not now
+tráelo de vuelta	bring it back
+otra vez	do that again
+no, a treinta	no, 30
+no, abre Word	no, open Word

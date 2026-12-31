@@ -4,6 +4,6 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs"/><Compile Include="../../src/Dictation.cs"/><Compile Include="../../src/DictationText.cs"/><Compile Include="../../src/DictationEdit.cs"/><Compile Include="../../src/DictationSentences.cs"/><Compile Include="../../src/DictationTypist.cs"/><Compile Include="../../src/CloseName.cs"/><Compile Include="../../src/AssistantAddress.cs"/><Compile Include="../../src/StopRequest.cs"/>
+    <Compile Include="Program.cs"/><Compile Include="../../src/Dictation.cs"/><Compile Include="../../src/DictationText.cs"/><Compile Include="../../src/DictationEdit.cs"/><Compile Include="../../src/DictationSentences.cs"/><Compile Include="../../src/DictationTypist.cs"/><Compile Include="../../src/CloseName.cs"/><Compile Include="../../src/AssistantAddress.cs;../../src/SpokenSpanish.cs"/><Compile Include="../../src/StopRequest.cs"/>
   </ItemGroup>
 </Project>

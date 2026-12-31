@@ -1,0 +1,41 @@
+# Written before the first run: 33 of 40 then. Repaired since, so it is no measure any more. Everyday words from Spain and Latin America.
+ábreme el explorador de archivos	open the file explorer
+¿me abres Discord, porfa?	open Discord
+cierra todas las ventanas	close all windows
+podrías subir el volumen un poco	turn the volume up a little
+quita el sonido	mute
+pausa el video	pause the video / pause
+ponlo en pausa	pause
+dale play	play
+sigue bajando	scroll down
+ve hasta abajo del todo	scroll to the bottom
+vuelve a la página anterior	go back
+recarga la página	refresh the page
+cambia a la pestaña siguiente	go to the next tab
+abre la tercera pestaña	open the third tab
+pasa a Word	switch to Word
+busca en Google cómo hacer un nudo de corbata	search google for cómo hacer un nudo de corbata
+búscame zapatos rojos en Amazon	search amazon for zapatos rojos
+borra lo que he seleccionado	=
+bórralo	delete it
+manda este correo	send this email
+responde a este mensaje	reply to this message
+guarda el documento	save the document
+copia esto y pégalo aquí	copy this and paste here
+toma una captura de pantalla	take a screenshot
+ponme una alarma a las siete y media de la mañana	set an alarm at 7:30 am
+en veinte minutos recuérdame apagar el horno	remind me to apagar el horno in 20 minutes
+apaga el bluetooth	turn off bluetooth / turn off the bluetooth
+activa el modo oscuro	turn on dark mode / turn on the dark mode
+reinicia la computadora	restart the computer
+no cierres nada	don't close anything
+no, espera, para	stop
+ya basta	stop
+detén eso	stop
+open el bloc de notas	open the notepad
+cierra the browser	close the browser
+abre my downloads folder	open my downloads folder
+play la siguiente canción	play the next song / next song
+qué hora es en Tokio	=
+el gato abre la puerta solo	=
+ayer cerré la cuenta del banco	=

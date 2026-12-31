@@ -21,7 +21,7 @@
     <Compile Include="$(Src)/WindowsControls.cs"/>
     <Compile Include="$(Src)/PlainSpeech.cs" /><Compile Include="$(Src)/SpokenRepair.cs"/>
     <Compile Include="$(Src)/SpokenDictation.cs"/>
-    <Compile Include="$(Src)/StopRequest.cs" Condition="Exists('$(Src)/StopRequest.cs')"/>
+    <Compile Include="$(Src)/StopRequest.cs;$(Src)/SpokenSpanish.cs" Condition="Exists('$(Src)/StopRequest.cs')"/>
   </ItemGroup>
   <!-- Copies the review methods as they are, because the files around them need WPF. -->
   <UsingTask TaskName="Take" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">

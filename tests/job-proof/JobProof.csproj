@@ -7,7 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/ShownJob.cs;../../src/JobEase.cs;../../src/JobRecorder.cs;../../src/JobStore.cs;../../src/JobPlayer.cs;../../src/JobResume.cs;../../src/JobSlots.cs" />
-    <Compile Include="../../src/SpokenRepair.cs;../../src/PlainSpeech.cs;../../src/StopRequest.cs;../../src/SpokenDictation.cs;../../src/InspectionGuard.cs" />
+    <Compile Include="../../src/SpokenRepair.cs;../../src/PlainSpeech.cs;../../src/StopRequest.cs;../../src/SpokenSpanish.cs;../../src/SpokenDictation.cs;../../src/InspectionGuard.cs" />
     <None Include="lasting.txt" CopyToOutputDirectory="PreserveNewest" />
     <!-- The built app needs it. Away from Windows only this one can be loaded. -->
     <PackageReference Include="System.Drawing.Common" Version="10.0.0" />

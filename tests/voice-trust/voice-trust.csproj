@@ -12,7 +12,7 @@
     <Compile Include="$(Godview)/src/StepLog.cs"/><Compile Include="$(Godview)/src/HeardOnce.cs"/><Compile Include="$(Godview)/src/CloseName.cs"/><Compile Include="Program.cs"/>
     <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
     <Compile Include="$(IntermediateOutputPath)VoiceTrust.cs"/><Compile Include="$(Godview)/src/SpokenYes.cs"/>
-    <Compile Include="$(Godview)/src/AssistantAddress.cs"/>
+    <Compile Include="$(Godview)/src/AssistantAddress.cs;$(Godview)/src/SpokenSpanish.cs"/>
     <Compile Include="$(Godview)/src/LateRequest.cs"/>
     <Compile Include="$(Godview)/src/CallbackFence.cs"/>
     <Compile Include="$(Godview)/src/NoiseRecovery.cs"/>

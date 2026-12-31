@@ -3,6 +3,7 @@ namespace DrewOrbit;
 // Answers GODVIEW's questions through the app's own turn-taking code. Fixed texts
 // stand in for the two recognizers. No window, microphone, model or input.
 partial class Popup{
+    bool inSpanish=false;
     // Several pages of Settings follow each other in PagesTurn.cs. Here the first one is enough.
     void PageShown(){}
     Task<bool> PageSeen(string next,CancellationToken token)=>Task.FromResult(true);

@@ -13,7 +13,7 @@
     <Compile Include="$(Godview)/src/SpokenRepair.cs"/>
     <Compile Include="$(Godview)/src/SpokenDictation.cs"/>
     <Compile Include="$(Godview)/src/PlainSpeech.cs"/>
-    <Compile Include="$(Godview)/src/StopRequest.cs" Condition="Exists('$(Godview)/src/StopRequest.cs')"/>
+    <Compile Include="$(Godview)/src/StopRequest.cs;$(Godview)/src/SpokenSpanish.cs" Condition="Exists('$(Godview)/src/StopRequest.cs')"/>
     <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
   </ItemGroup>
   <!-- Copies the app's own code into a small host, because Popup needs WPF and Voice needs its models. -->

@@ -1,0 +1,21 @@
+# Spanish, sent through the real app: tests/conversation/Conversation.ps1 -List tests/spanish/conversations.txt
+
+[window]
+cierra Chrome > ?Cierro Chrome | sí > close:Chrome
+cierra Chrome > ?Cierro Chrome | no > -
+cierra Chrome > ?Cierro Chrome | no, gracias > - | minimízalo > minimize:Chrome
+cierra Chrome > ?Cierro Chrome | mejor no > -
+cierra Chrome > ?Cierro Chrome | sí, por favor > close:Chrome
+abre Notepad > app:Notepad | maximízalo > maximize:Notepad
+minimiza Spotify > minimize:Spotify | tráelo de vuelta > *
+abre Spotify > app:Spotify | sube el volumen > volume:up | un poco más bajo > volume:down
+pon el volumen a veinte > volume:20 | no, a treinta > *
+
+[system]
+apaga el wifi > ?Wi-Fi | no > -
+apaga el wifi > ?Wi-Fi | sí > radio:wifi:off
+apaga el bluetooth > ?Bluetooth | ahora no > -
+apaga el bluetooth > ?Bluetooth | qué hora es > - | sí > -
+pulsa intro > ?Enter | hazlo > key:Enter
+pulsa intro > ?Enter | para > -
+no abras Notepad > - | abre Notepad > app:Notepad

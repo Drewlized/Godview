@@ -7,7 +7,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs;Model.cs;../../src/WindowsSettings.cs;../../src/WindowsControls.cs;../../src/WindowsProblems.cs;../../src/WindowsPlan.cs;../../src/StopRequest.cs;../../src/PlainSpeech.cs;../../src/SpokenRepair.cs;../../src/SpokenDictation.cs"/>
+    <Compile Include="Program.cs;Model.cs;../../src/WindowsSettings.cs;../../src/WindowsControls.cs;../../src/WindowsProblems.cs;../../src/WindowsPlan.cs;../../src/StopRequest.cs;../../src/SpokenSpanish.cs;../../src/PlainSpeech.cs;../../src/SpokenRepair.cs;../../src/SpokenDictation.cs"/>
     <EmbeddedResource Include="../../src/settings.tsv" LogicalName="settings.tsv"/>
     <EmbeddedResource Include="../../src/windows-problems.json" LogicalName="windows-problems.json"/>
   </ItemGroup>

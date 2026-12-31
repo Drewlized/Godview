@@ -15,7 +15,7 @@
     <Compile Include="$(Godview)/src/EchoDelay.cs"/>
     <Compile Include="$(Godview)/src/RoomSound.cs"/>
     <Compile Include="$(Godview)/src/StopEar.cs"/>
-    <Compile Include="$(Godview)/src/StopRequest.cs"/>
+    <Compile Include="$(Godview)/src/StopRequest.cs;$(Godview)/src/SpokenSpanish.cs"/>
     <Compile Include="$(Godview)/src/EchoCompare.cs"/>
     <Compile Include="$(Godview)/src/WideCorrelation.cs"/>
     <Compile Include="$(IntermediateOutputPath)Taken.cs"/>

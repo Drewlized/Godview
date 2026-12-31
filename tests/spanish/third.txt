@@ -1,0 +1,33 @@
+# Written after the repairs of the first two lists and run once: 25 of 30, no wrong action. Repaired since, so it is no measure any more.
+oye, ábreme WhatsApp	open WhatsApp
+cierra esta pestaña	close this tab
+baja la música un poquito	turn the volume down a little
+súbele al volumen	turn the volume up
+pon el volumen al máximo	set the volume to 100 percent
+abre la carpeta de mis fotos	open the pictures folder
+quiero que abras la configuración del wifi	open the wifi settings
+minimiza esta ventana	minimize this window
+maximiza la ventana	maximize the window
+pon la siguiente	next song
+¿me pones música?	play music
+busca vídeos de gatitos en internet	search google for vídeos de gatitos
+pásate a la pestaña 3	go to tab 3
+envíale esto a mi jefe	send this to mi jefe
+elimina el archivo viejo.txt	delete the file viejo.txt
+no mandes el mensaje	don't send the message
+compra dos entradas para el cine	buy dos entradas para el cine
+pulsa el botón de Aceptar	click the Aceptar button
+escribe nos vemos mañana y trae el pan	type nos vemos mañana y trae el pan
+alarma a las seis de la mañana	set an alarm at 6 am
+recuérdame mañana a las 9 llamar al dentista	remind me to llamar al dentista tomorrow at 9
+open la calculadora por favor	open the calculator
+close la ventana de Chrome	close the Chrome window
+abre el navegador y busca noticias de hoy	open the browser and search for noticias de hoy
+párate	stop
+que pares	stop
+alto, no hagas nada	stop
+mi abuela abre la ventana cada mañana	=
+¿por qué se cierra Chrome?	=
+no sé si borrar esto	=
+para, no hagas nada	stop
+para no olvidar la cita	=
