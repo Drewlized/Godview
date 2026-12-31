@@ -1,6 +1,6 @@
 // Looks at how Google Sheets and Google Docs answer Windows, with Google's own public samples. Read only, no sign-in, nothing is changed.
 // Only for GitHub's computers.
-using System.Diagnostics;using System.Runtime.InteropServices;using System.Text;using System.Windows.Automation;
+using System.IO;using System.Diagnostics;using System.Runtime.InteropServices;using System.Text;using System.Windows.Automation;
 var done=new ManualResetEvent(false);var thread=new Thread(()=>{try{Look.Run(args);}catch(Exception e){Console.WriteLine("ERROR "+e);}done.Set();});thread.SetApartmentState(ApartmentState.STA);thread.Start();done.WaitOne(TimeSpan.FromMinutes(6));Environment.Exit(0);
 static class Look
 {
