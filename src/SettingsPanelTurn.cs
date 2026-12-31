@@ -49,6 +49,8 @@ public partial class Popup
         var opened=panel=new SettingsPanel(PanelPages(),PanelTrouble,false,ReducedMotion,page);
         opened.Leaving+=()=>panelLeft=Now;
         opened.Fresh+=()=>panelTrouble="";
+        // Its own size. Windows changes Width and Height when the panel goes to a display of another size.
+        panelSize=new(opened.Width,opened.Height);
         opened.SourceInitialized+=(_,_)=>PlacePanel(opened);
         opened.DpiChanged+=(_,_)=>Dispatcher.BeginInvoke(()=>PlacePanel(opened));
         opened.Deactivated+=(_,_)=>{if(!opened.Dropped)opened.Leave();};
@@ -59,12 +61,15 @@ public partial class Popup
         if(!GraphicsGuard.Paused)Gpu.ReadAll();
         panelWatch.Start();
     }
+    System.Windows.Size panelSize;
     void PlacePanel(Window opened){
         nint h=new WindowInteropHelper(opened).Handle;
         var area=dockLast is {} last && DockArea.Of(last.area.Monitor) is {} here?here:DockArea.GetCursorPos(out var p)?DockArea.At(p):null;
         if(h==0 || area is not {} on)return;
-        var (box,_)=on.Place(opened.Width,opened.Height,true,SettingsPanel.Gap);
+        var (box,fit)=on.Place(panelSize.Width,panelSize.Height,true,SettingsPanel.Gap);
+        if(opened.Content is FrameworkElement all)all.LayoutTransform=fit<1?new System.Windows.Media.ScaleTransform(fit,fit):System.Windows.Media.Transform.Identity;
         DockMove(h,0,box.X,box.Y,box.Width,box.Height,0x214);
+        waitBoard?.Corner();
     }
     // Windows may refuse to give the panel the focus. A press elsewhere then closes it from here.
     void WatchPanel(){

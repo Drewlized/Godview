@@ -430,14 +430,14 @@ public sealed partial class AudioSetup : Window
         StyleDropdown(language);
         Title="Audio · Godview";
         AutomationProperties.SetName(this,"Audio · Godview");
-        Width=424; SizeToContent=SizeToContent.Height; MaxHeight=SystemParameters.WorkArea.Height;
+        Width=424; SizeToContent=SizeToContent.Height;
         FontFamily=new FontFamily("Segoe UI Variable Text, Segoe UI"); Foreground=white; FontSize=14;
         WindowStyle=WindowStyle.None; AllowsTransparency=true; ResizeMode=ResizeMode.NoResize;
         Background=Brushes.Transparent; ShowInTaskbar=false; Topmost=true; UseLayoutRounding=true;
         WindowStartupLocation=WindowStartupLocation.CenterOwner;
-        var panel=new StackPanel{Margin=new Thickness(23,19,23,20)};
+        var panel=new StackPanel{Margin=new Thickness(23,0,17,0)};
         Content=new Border{Background=ink,CornerRadius=new CornerRadius(25),BorderThickness=new Thickness(1.4),
-            BorderBrush=Paint("344859"),Child=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto}};
+            BorderBrush=Paint("344859"),Child=new ScrollViewer{Margin=new Thickness(0,19,6,20),Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto}};
         var title=Text("Audio",24,white,true);
         title.MouseLeftButtonDown+=(_,_)=>DragMove();
         refresh.Click+=(_,_)=>RefreshEndpoints(mic.Id,speakers.Id);

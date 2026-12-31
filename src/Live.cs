@@ -315,7 +315,7 @@ public partial class Popup
     void Caption(string text)
     {
         FollowWords(text);
-        PillText.Text=text.Length>98?"…"+text[^96..]:text;
+        PillText.Text=text.Length>98?"…"+text[(text.IndexOf(' ',text.Length-96)+1)..]:text;
         PillText.ToolTip=text;
         quietUntil=Now+5300;
         RefreshPill();

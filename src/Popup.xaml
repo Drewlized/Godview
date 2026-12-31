@@ -67,7 +67,10 @@
    <Setter Property="Cursor" Value="Hand"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
     <Grid Background="Transparent">
-     <ContentPresenter VerticalAlignment="Center"/>
+     <ContentPresenter VerticalAlignment="Center" Margin="0,0,46,0">
+      <!-- Long words go on a second line and never under the switch. -->
+      <ContentPresenter.Resources><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style></ContentPresenter.Resources>
+     </ContentPresenter>
      <Border x:Name="rail" CornerRadius="12" Background="#2A2F32" Width="40" Height="22" HorizontalAlignment="Right">
       <Ellipse x:Name="toggle" Width="16" Height="16" Fill="#B1BFCE" Margin="3" HorizontalAlignment="Left"/>
      </Border>
@@ -434,9 +437,9 @@
        <Button Content="Pearl" Tag="13" Background="#333848" Foreground="#FFF6EF" Padding="3,2" FontSize="13" Click="ThemeClick" Margin="0,6,6,0"/>
        <Button Content="Cobalt" Tag="14" Background="#192854" Foreground="#84C5FF" Padding="3,2" FontSize="13" Click="ThemeClick" Margin="0,6,0,0"/>
       </UniformGrid>
-      <UniformGrid Columns="3" Margin="0,8,0,0"><CheckBox x:Name="Spark" Content="Particles" Margin="0,4,12,4" FontSize="12" Click="StyleChanged"/>
-      <CheckBox x:Name="Motion" Content="Slow motion" Margin="4,4,12,4" FontSize="12" ToolTip="Reduce motion" Click="StyleChanged"/>
-      <CheckBox x:Name="Edge" Content="Orb glow" Margin="4,4,0,4" FontSize="12" ToolTip="Luminous border" Click="StyleChanged"/></UniformGrid>
+      <UniformGrid Columns="2" Margin="0,8,0,0"><CheckBox x:Name="Spark" Content="Particles" Margin="0,4,10,4" FontSize="12" Click="StyleChanged"/>
+      <CheckBox x:Name="Motion" Content="Slow motion" Margin="6,4,0,4" FontSize="12" ToolTip="Reduce motion" Click="StyleChanged"/>
+      <CheckBox x:Name="Edge" Content="Orb glow" Margin="0,4,10,4" FontSize="12" ToolTip="Luminous border" Click="StyleChanged"/></UniformGrid>
       <DockPanel Margin="0,7,0,0"><CheckBox x:Name="ListenEdges" Width="178" Content="Listening glow" FontSize="12" Margin="0,0,12,0" ToolTip="Light every display while listening. Say “turn on serious mode” for crimson or “turn off serious mode” to restore your palette." Click="StyleChanged"/><TextBlock Text="Corners" FontSize="12" Margin="2,0,14,0" VerticalAlignment="Center"/>
       <Slider x:Name="Radius" Minimum="0" Maximum="36" ValueChanged="RadiusChange"/></DockPanel>
       <CheckBox x:Name="FollowWindowsMotion" Content="Follow Windows animation settings" IsChecked="True" FontSize="12" Margin="0,4,0,4" Checked="MotionPreferenceChanged" Unchecked="MotionPreferenceChanged"/>

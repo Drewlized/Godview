@@ -19,9 +19,9 @@ internal static class OpeningLooks
     internal static BitmapSource Still(int at){var b=new CroppedBitmap(strip.Value,new(0,at*High,Wide,High));b.Freeze();return b;}
 
     internal static LookPick[] Starts()=>[..Openings.Offered.Select(o=>new LookPick(o.Id,o.Title,o.Says,()=>new StartTile(Array.IndexOf(Openings.All,o)))),
-        new(Openings.Mix,"A different one each time","Never the same one twice in a row",()=>new StartTile(-1)),new(Openings.None,"None","Godview just starts",()=>new StartTile(-2))];
+        new(Openings.Mix,"Surprise me","Never the same one twice in a row",()=>new StartTile(-1)),new(Openings.None,"None","Godview just starts",()=>new StartTile(-2))];
     internal static LookPick[] Menus()=>[..Openings.OfferedMenus.Select(m=>new LookPick(m.Id,m.Title,m.Says,()=>new MenuTile(m))),
-        new(Openings.Mix,"A different one each time","Never the same one twice in a row",()=>new MenuTile(null,true)),new(Openings.None,"None","The window just opens",()=>new MenuTile(null))];
+        new(Openings.Mix,"Surprise me","Never the same one twice in a row",()=>new MenuTile(null,true)),new(Openings.None,"None","The window just opens",()=>new MenuTile(null))];
 
     /// <summary>A still picture of an opening. -1 shows some of them, and -2 only the small bar.</summary>
     sealed class StartTile(int which):FrameworkElement{

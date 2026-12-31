@@ -190,7 +190,7 @@ public sealed class Gestures : Window
     {
         Title="Godview  ·  Hand control";
         Background=Dark; Foreground=White; WindowStartupLocation=WindowStartupLocation.CenterScreen;
-        Width=480; Height=Math.Min(795,SystemParameters.WorkArea.Height-12);
+        Width=480; Height=795;
         ResizeMode=ResizeMode.CanMinimize; ShowInTaskbar=true; Topmost=false;
         var stack = new StackPanel {Margin=new Thickness(23,18,23,18)};
         Content = new ScrollViewer { Content=stack, VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
@@ -199,7 +199,7 @@ public sealed class Gestures : Window
             var row=new DockPanel{Margin=new Thickness(0,above,0,0)};
             DockPanel.SetDock(right,Dock.Right); row.Children.Add(right); row.Children.Add(left); stack.Children.Add(row);
         }
-        Row(Label("O R B I T     /     H A N D   C O N T R O L",11,Aqua),indicator,0);
+        Row(Label("G O D V I E W     /     H A N D   C O N T R O L",11,Aqua),indicator,0);
         var title = Label("Hand control",27,White); title.FontWeight=FontWeights.SemiBold;
         title.Margin=new Thickness(0,6,0,0); stack.Children.Add(title);
         Row(Label("Camera",14,Soft),devices,13);
