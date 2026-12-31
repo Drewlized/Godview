@@ -164,8 +164,14 @@ jobs:
             # From the cache: every file must be the one the app's own installer had checked.
             if (Compare-Object (Get-Content $list) @(Get-Sums)) { 'The cached files changed, so they are fetched again'; Remove-Item "$home2/Models",$list -Recurse -Force } else { 'Speech files and model from the cache, checksums right' }
           }
+          $exe = 'program/DrewOrbit.exe'
+          if (Test-Path program/Godview.exe) {
+            # From update 5 on the program and its folder have the new name.
+            $exe = 'program/Godview.exe'; $old = $home2; $home2 = "$env:LOCALAPPDATA/Godview"; $list = "$home2/models.sha256"
+            if (Test-Path $old) { Move-Item $old $home2 } else { New-Item -ItemType Directory -Force $home2 | Out-Null }
+          }
           $env:GODVIEW_TRIAL_INSTALL = '1'
-          $p = Start-Process program/DrewOrbit.exe -PassThru -Wait -NoNewWindow
+          $p = Start-Process $exe -PassThru -Wait -NoNewWindow
           if ($p.ExitCode) { throw "Model install ended with $($p.ExitCode)" }
           Get-Sums | Set-Content $list
           Get-ChildItem "$home2/Models" -Recurse -File | Measure-Object Length -Sum | Format-List Count, Sum
