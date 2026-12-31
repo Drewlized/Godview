@@ -23,6 +23,8 @@ internal static class Actions{internal static string CommandText(string text)=>t
 public partial class Popup{
     internal sealed class Toggle{internal bool? IsChecked=true;}
     readonly Toggle Navigate=new();
+    // As WindowsTurn.cs calls it: when a question is dropped, and at the start of a turn.
+    partial void DropWindowPick(bool next);void DropWindowsQuestion()=>DropWindowPick(false);internal WindowPick? NextPick(){DropWindowPick(true);return TakeWindowPick();}
     long Now;nint previous;bool windowsPrivate;
     Task Review(string request,string text,string button,CancellationToken token)=>Task.CompletedTask;
     Task TaskCheckpoint(CancellationToken token){token.ThrowIfCancellationRequested();return Task.CompletedTask;}
@@ -65,7 +67,7 @@ public partial class Popup{
         // L1
         Reset();Desktop.Open.Add(mail2);popup=new();answer=await Turn(p:popup);
         Check(answer!.StartsWith("Which window") && Desktop.Did.Count==0,"two fit: ask, read nothing");
-        answer=await popup.WindowPicked("the second one",popup.TakeWindowPick()!,3,default);
+        answer=await popup.WindowPicked("the second one",popup.NextPick()!,3,default);
         Check(answer!.StartsWith("Date: May 3") && Desktop.Did.SequenceEqual(["text 2","picture 2"]) && Desktop.Focused==0,"then read only the chosen one");
         // Windows that are never read.
         foreach(var (change,part) in new (Func<WindowCard,WindowCard>,string)[]{(c=>c with{Readable=false},"protected"),(c=>c with{Hidden=true},"out of pictures"),(c=>c with{Minimized=true},"minimized")}){
@@ -101,15 +103,15 @@ public partial class Popup{
         const string both="Your visit is on January 12.\nJanuary 14 is free too.";
         foreach(var (said,expected) in new[]{("two","January 14"),("the first one","January 12"),("the 14th","January 14"),("I mean January 12","January 12"),("to","January 14")}){
             Reset(both);popup=new();await Turn(p:popup);Desktop.Did=[];
-            answer=await popup.WindowPicked(said,popup.TakeWindowPick()!,3,default);
-            Check(answer!.StartsWith("Date: "+expected) && answer.Contains("From Outlook") && Desktop.Did.Count==0 && popup.TakeWindowPick()==null,"“"+said+"” takes "+expected+": "+answer);
+            answer=await popup.WindowPicked(said,popup.NextPick()!,3,default);
+            Check(answer!.StartsWith("Date: "+expected) && answer.Contains("From Outlook") && Desktop.Did.Count==0 && popup.NextPick()==null,"“"+said+"” takes "+expected+": "+answer);
         }
         Reset(both);popup=new();await Turn(p:popup);
-        Check(await popup.WindowPicked("open Paint",popup.TakeWindowPick()!,3,default)==null && popup.TakeWindowPick()==null,"another request drops the values");
-        await Turn(p:popup);Check((await popup.WindowPicked("both",popup.TakeWindowPick()!,3,default))!.Contains("only take one") && popup.TakeWindowPick()!=null,"both asks again");
-        Reset(both);popup=new();answer=await Turn("what is the date in the Outlook email",1,popup);Check(answer==null && popup.TakeWindowPick()==null,"nothing is kept for the window in front");
+        Check(await popup.WindowPicked("open Paint",popup.NextPick()!,3,default)==null && popup.NextPick()==null,"another request drops the values");
+        await Turn(p:popup);Check((await popup.WindowPicked("both",popup.NextPick()!,3,default))!.Contains("only take one") && popup.NextPick()!=null,"both asks again");
+        Reset(both);popup=new();answer=await Turn("what is the date in the Outlook email",1,popup);Check(answer==null && popup.NextPick()==null,"nothing is kept for the window in front");
         Reset("January 12 at 3:00 PM\nJanuary 14 at 4:00 PM");popup=new();answer=await Turn("tell me the date and time in the Outlook email",p:popup);
-        Check(answer!.Contains("2 different ones for the date") && !answer.Contains("Which one") && popup.TakeWindowPick()==null,"two lists ask nothing: "+answer);
+        Check(answer!.Contains("2 different ones for the date") && !answer.Contains("Which one") && popup.NextPick()==null,"two lists ask nothing: "+answer);
         // Questions that need more than a value, and secrets in the window in front.
         Reset();Check((await Turn("who sent the Outlook email"))!.Contains("Bring Outlook to the front") && Desktop.Did.Count==0,"says what it can't do");
         Reset();Check(await Turn("who sent the Outlook email",1)==null && await Turn("who is in the Teams message")==null,"but not for the one in front, or one that isn't open");

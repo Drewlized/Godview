@@ -146,4 +146,25 @@ static partial class Program{
             Ask("continue");Check(Until(()=>garden.Heard=="List view;Map view;",15000),"back in the window it goes on: "+garden.Heard);
         }
     }
+
+    // A question about a window behind the one in use. The window in use stays in front.
+    static void Behind(){
+        System.Windows.Forms.Form Paper(string title,string text,int x){System.Windows.Forms.Form f=null!;garden.Invoke(()=>{
+            f=new System.Windows.Forms.Form{Text=title,StartPosition=System.Windows.Forms.FormStartPosition.Manual,Bounds=new(x,300,600,380)};
+            f.Controls.Add(new System.Windows.Forms.TextBox{Multiline=true,ReadOnly=true,Dock=System.Windows.Forms.DockStyle.Fill,Text=text.Replace("\n","\r\n")});f.Show();});return f;}
+        var bulbs=Paper("Bulb invoice","Garden shop\nInvoice number: 88213\nDue date: January 14, 2027\nTotal: $46.50",200);
+        void Keeps(string what){Thread.Sleep(300);Check(GetForegroundWindow()==garden.Window,what+": the window in use stays in front");}
+        Ask("what is the due date in the bulb invoice window");Tells("January 14","a date from the window behind");Keeps("the date");
+        Ask("what is the total in the bulb invoice window");Tells("46.50","an amount from the window behind");Keeps("the amount");
+        Ask("what is the password in the bulb invoice window");Tells("don’t read passwords","a password is never read from there");
+        Ask("what is the due date in the tractor window");Tells("don’t see","a window that isn't open is said to be missing");
+        var seeds=Paper("Bulb invoice for seeds","Garden shop\nDue date: February 3, 2027",900);
+        Ask("what is the due date in the bulb invoice window");string which=Said("1.",9000);
+        if(which.Contains("2.")){
+            int seedsAt=which.IndexOf("for seeds")<which.LastIndexOf("Bulb invoice")?1:2;Ask(seedsAt==1?"the first one":"the second one");Tells("February 3","the answer to “which one” is followed");Keeps("the choice");
+            Ask("what is the due date in the bulb invoice window");Said("1.",9000);Ask("what time is it");Thread.Sleep(1500);Ask("the second one");Thread.Sleep(2500);
+            string late=Words("Answer");Check(!late.Contains("January 14") && !late.Contains("February 3"),"after another request the old list can't be answered: “"+late+"”");
+        }else Check(which.Contains("January 14"),"with two that fit it asks, or takes the exact name: “"+which+"”");
+        Photo("behind");garden.Invoke(()=>{bulbs.Close();seeds.Close();});
+    }
 }

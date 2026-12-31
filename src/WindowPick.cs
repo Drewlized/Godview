@@ -9,12 +9,15 @@ namespace DrewOrbit;
 public partial class Popup
 {
     internal sealed record WindowPick(WindowCard[] Cards,Func<WindowCard,CancellationToken,Task<string>> Then,long Until,SourceReader.Reply? Values=null);
-    WindowPick? windowPick;
+    // Now: the question that was open when this turn began.
+    WindowPick? windowPick,windowPickNow;
+    partial void DropWindowPick(bool next){windowPickNow=next?windowPick:null;windowPick=null;}
     WindowPick? TakeWindowPick(){
-        var pick=windowPick;windowPick=null;
+        var pick=windowPickNow;windowPickNow=null;
         return pick!=null && Now<pick.Until?pick:null;
     }
     string AskWindow(WindowCard[] cards,Func<WindowCard,CancellationToken,Task<string>> then){
+        DropWindowsQuestion();
         windowPick=new(cards,then,Now+45000);
         return WindowChoice.Question(cards);
     }
