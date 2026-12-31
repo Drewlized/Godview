@@ -4,6 +4,7 @@
 import pathlib,sys,time,wave
 here=pathlib.Path(__file__).resolve().parents[2];sys.path.insert(0,str(here/"own-settings"/"windows"))
 import numpy as np,sounddevice as sd,uiautomation as ui
+import app as gv
 from app import check,find,words,saved,launch,say,stop
 with wave.open(str(pathlib.Path(sys.argv[2])/"quieter.wav")) as w:
     x=np.frombuffer(w.readframes(w.getnframes()),np.int16).astype(np.float32)/32768;r=w.getframerate()
@@ -35,3 +36,4 @@ for turn in range(3):
 check(saved("VoiceLoudness")==80,f"the first spoken command works, at try {turn+1}")
 print(f"RESULT voice ready after {ready:.0f} s, first spoken command done after {time.time()-began:.0f} s, 2 clicks")
 stop()
+sys.exit(gv.bad)
