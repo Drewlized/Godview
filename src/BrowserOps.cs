@@ -43,6 +43,7 @@ public static partial class Desktop{
         if(Regex.IsMatch(term,@"(?i)\binstead of\b") && !Regex.IsMatch(term,"^(?:“[^“”]+”|\"[^\"]+\")$"))return null;
         return Actions.WithoutPlease(term);
     }
+    internal static bool OnThisPage(string cmd)=>Regex.IsMatch(cmd,@"(?i)\b(?:this|the current) (?:page|tab|website|site)\b|^search here\b");
     internal static bool SearchFocus(string q)=>Regex.IsMatch(Words(Actions.CommandText(q)),@"^(?:go to|select|click|hit|focus|press|tap|activate)(?: on)? (?:the |this )?(?:website |page |wikipedia )?search (?:box|bar|field|input)$");
     // Chrome describes a page only after someone asks for it, so the first read after it
     // starts can be empty. Waits up to 600 ms, only before anything is sent, and stops

@@ -25,7 +25,7 @@ public partial class Popup
         bool plain=SettingWays.PlainUndo(q);
         if(!plain && ChangeByVoice.Read(q)?.Part!=Part.Back){SeeSettings();return null;}
         // Some settings are changed by older words or by a click, and those keep nothing for going back. The difference shows them.
-        if((lastSetting==null || lastSetting.Value.Turn<seenTurn) && ChangedSettings() is {Length:>0} changed)Remember(()=>PutBack(changed));
+        if(ChangedSettings() is {Length:>0} changed)Remember(()=>PutBack(changed));
         // "Undo that" is about a setting only when the last request, or a click since then, changed one.
         if(lastSetting is not {} last || Now-last.At>30*60000 || ownTurns-last.Turn>1 && (plain || !q.Contains("setting",StringComparison.OrdinalIgnoreCase))){SeeSettings();return null;}
         lastSetting=null;
@@ -100,7 +100,7 @@ public partial class Popup
     // card and its button belong together: while the card is there, a click works, and when the question is over, both go.
     OwnQuestion? ownCard;
     bool ownShown;
-    void DropOwn(){ownCard=null;if(ownShown)ClearCard();}
+    partial void DropOwn(bool card){ownCard=null;if(card && ownShown)ClearCard();}
     void AskOwn(OwnQuestion own){
         Ask(new(null,0,null,false,Own:own),45);ownCard=own;
         Later(()=>{
@@ -116,7 +116,7 @@ public partial class Popup
         panelTrouble="";back();panel?.Refresh();
         return Task.FromResult(panelTrouble!=""?panelTrouble:"It’s back the way it was.");
     });
-    void Remember(Func<Task<string>> back)=>lastSetting=(ownTurns,Now,back);
+    void Remember(Func<Task<string>> back){lastSetting=(ownTurns,Now,back);SeeSettings();} // A click after this one is newer.
     // The panel shows a problem in one line. In words it is the answer.
     string Done(string text)=>panelTrouble!=""?panelTrouble:text;
 

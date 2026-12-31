@@ -47,6 +47,19 @@ WindowsControl Get(string text)=>WindowsControl.Parse(text,Number)!;
 Check(Get("turn off wifi").Warning!=null && Get("turn off bluetooth").Warning!=null && Get("set brightness to 5").Warning!=null,"ask before cutting the person off");
 Check(Get("turn on wifi").Warning==null && Get("set brightness to 40").Warning==null && Get("pause the music").Warning==null,"ordinary changes happen straight away");
 Check(WindowsControl.YesNo("Yes, do it.")==true && WindowsControl.YesNo("no thanks")==false && WindowsControl.YesNo("turn on wifi")==null && WindowsControl.YesNo("yes but not now")==null,"a clear reply only");
+// A plain yes or no in other everyday words is still the answer. Otherwise the question would close and the
+// words would go on as a new request.
+foreach(var yes in new[]{"Of course.","Yes, of course.","Absolutely.","Yes, absolutely.","Definitely.","Certainly.","Please do.","Yes, please do.","Go for it.",
+    "Yeah, do it.","Yeah, go ahead.","Sure, go ahead.","Sure thing.","Yeah, sure.","Correct.","Exactly.","For sure.","That's right.","Yes, that's right.","Yes, yes.","Do it, please.","Please go ahead.","Okay, yes.","Um, yes.","Sure, thanks."})
+    Check(WindowsControl.YesNo(yes)==true,"a yes in other words: "+yes);
+foreach(var no in new[]{"Forget it.","No way.","Not yet.","Not right now.","No, no.","No, not now.","Absolutely not.","Definitely not.","Certainly not.","Of course not.",
+    "Leave it alone.","Leave it open.","Keep it.","Keep it on.","Not really.","I don't.","No, I don't.","No, leave it.","Oh, no thanks."})
+    Check(WindowsControl.YesNo(no)==false,"a no in other words: "+no);
+// "Okay" only says the question was heard. A reply with anything more in it is a request of its own.
+foreach(var other in new[]{"Okay.","Alright.","Right.","What?","Hmm.","Of course, but mute it first.","Absolutely everything.","Do it again.","Not that one.","No way to tell.",
+    "Forget it and open Notepad.","Definitely the second one.","Go for a walk.","Please do the other one.","Yes or no?","Not yet done.","Leave it to me.",
+    "Keep it up.","Yes, keep it.","Yeah, no.","Sure, but later.","Exactly ten.","Correct the spelling.","I do it myself.","Uh-huh.","Mm-hmm."})
+    Check(WindowsControl.YesNo(other)==null,"not an answer: "+other);
 foreach(var text in new[]{"turn off wifi","turn off bluetooth","set brightness to 5"})
     // The microphone can hear GODVIEW's own question. It must not contain an answer.
     Check(WindowsSettings.Words(Get(text).Warning!).Split(' ').All(w=>w is not("yes" or "yeah" or "sure" or "ok" or "okay" or "confirm" or "approve")),"question can't approve itself: "+text);

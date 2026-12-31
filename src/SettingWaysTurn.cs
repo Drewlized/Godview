@@ -9,10 +9,13 @@ namespace DrewOrbit;
 public partial class Popup
 {
     // Everything that words can change. The panel shows only its own rows.
-    SettingRow[] OwnRows()=>[..PanelPages().SelectMany(p=>p.Shown).DistinctBy(r=>r.Name),..SettingWays.More(ReadMore,SetMore)];
+    // A line that leads to a page can have the name of the setting on it, such as Orb.
+    SettingRow[] OwnRows()=>[..PanelPages().SelectMany(p=>p.Shown).Where(r=>r is not PageRow).DistinctBy(r=>r.Name),..SettingWays.More(ReadMore,SetMore)];
 
     double barScale=1; // 1 is the bar as it always was.
     object ReadMore(string name)=>name switch{
+        "Stay quiet during calls"=>quietCalls,
+        "Do less on battery"=>saveBattery,
         "Particles"=>Spark.IsChecked==true,
         "Orb glow"=>Edge.IsChecked==true,
         SettingWays.ColorRow=>SettingWays.Colors[Math.Clamp(theme,0,SettingWays.Colors.Length-1)],
@@ -23,6 +26,8 @@ public partial class Popup
         _=>(double)Math.Round(Radius.Value)};
     void SetMore(string name,object to){
         switch(name){
+            case "Stay quiet during calls":QuietCalls.IsChecked=quietCalls=(bool)to;Keep();return;
+            case "Do less on battery":SaveBattery.IsChecked=saveBattery=(bool)to;ShowPower();Keep();return;
             case "Particles":Spark.IsChecked=(bool)to;break;
             case "Orb glow":Edge.IsChecked=(bool)to;break;
             case SettingWays.ColorRow:
@@ -39,14 +44,13 @@ public partial class Popup
     }
 
     // --- Going back
-    // What every setting was when the newest request began. In memory only.
+    // What every setting was when the newest request began, or right after it changed one. In memory only.
     Dictionary<string,object> seenSettings=[];
-    int seenTurn;
     static object? Now2(SettingRow row)=>row switch{SwitchRow s=>s.Get(),ChoiceRow c=>c.Get(),SliderRow s=>s.Get(),PicksRow p=>p.Picks.Get(),ListRow l=>l.Get(),WordsRow w=>w.Get(),_=>null};
     void SeeSettings(){
         var now=new Dictionary<string,object>();
         foreach(var row in OwnRows())if(Now2(row) is {} value)now[row.Name]=value;
-        seenSettings=now;seenTurn=ownTurns;
+        seenSettings=now;
     }
     (SettingRow Row,object Was,object Is)[] ChangedSettings()=>[..
         from row in OwnRows() where seenSettings.ContainsKey(row.Name)

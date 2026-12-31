@@ -8,7 +8,7 @@ public readonly record struct Rect(double Left,double Top,double Width,double He
 }
 namespace System.Windows.Automation{
 using DrewOrbit;
-public enum ControlType{Button,Hyperlink,Text,Image,Document,Group,Pane}
+public enum ControlType{Button,Hyperlink,Text,Image,Document,Group,Pane,MenuItem,MenuBar}
 public enum TreeScope{Descendants}
 public class ElementNotAvailableException:Exception{}
 public class Condition{} public class PropertyCondition(object id,object value):Condition{public object Id=id,Value=value;} public class AndCondition(params Condition[] all):Condition{public Condition[] All=all;}
@@ -43,7 +43,7 @@ public class AutomationElement{
         return answer;
     }
 }
-public class TreeWalker{public static TreeWalker RawViewWalker=new();
+public class TreeWalker{public static TreeWalker RawViewWalker=new(),ControlViewWalker=RawViewWalker;
     public AutomationElement? GetParent(AutomationElement e)=>e.Up;
     public AutomationElement? GetFirstChild(AutomationElement e)=>e.Kids.FirstOrDefault(k=>!k.Hidden);
     public AutomationElement? GetNextSibling(AutomationElement e)=>e.Up?.Kids.SkipWhile(k=>k!=e).Skip(1).FirstOrDefault(k=>!k.Hidden);}

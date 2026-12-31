@@ -28,6 +28,7 @@ internal static class OwnWords
             if(Regex.Match(text.Trim(),$@"^(?:please )?(?:set|change) {The}{field} to:? (?<v>.+)$",RegexOptions.IgnoreCase) is {Success:true} said && said.Groups["v"].Value.Trim() is {Length:>2} v && v.Length<=words.Longest)return new(words,Value:v);
             if(Is(q,$"(?:clear|empty|reset) {The}{field}",out _))return new(words,Value:"");
         }
+        if(SettingWays.Elsewhere(q))return null;
         var found=SettingWays.About(q)?[]:rows.Select(r=>One(q,r)).OfType<OwnAsk>().ToArray();
         return found.Length==1?found[0]:found.Length==0?SettingWays.Read(q,rows as IReadOnlyList<SettingRow>??rows.ToArray()):null; // Two settings that fit are not guessed at.
     }

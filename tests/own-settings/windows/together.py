@@ -22,6 +22,9 @@ class Room:
         while len(s.now):time.sleep(.1)
 def story():return [words(n) for n in ("Question","Answer","PillText","CardText")]
 def every():return json.loads(prefs.read_text("utf-8"))
+def steps():
+    """Only names of steps, never words."""
+    f=prefs.parent/"voice-steps.log";print(f.read_text("utf-8","replace")[-6000:] if f.exists() else "no steps")
 def bar():return words("PillTitle")
 def speak(name,wait=6,loud=.35):
     x=sound(name);room.play(x/np.abs(x).max()*loud);time.sleep(wait)
@@ -93,7 +96,7 @@ try:
     print("in front:",ui.GetForegroundControl().Name);ui.SendKeys("{Esc}");time.sleep(4);alive("after Esc");check(not panel(),"Esc closes the panel");check("Listening" in bar(),"and it still listens: "+bar())
 
     if "Listening" not in bar():
-        dump();sys.exit("Without a working microphone the rest says nothing.")
+        dump();steps();sys.exit("Without a working microphone the rest says nothing.")
     print("== questions that need a click")
     speak("micloud");check(level.read()<first-20,f"spoken: my microphone is too loud, {level.read():.1f}%")
     speak("back");check(near(level.read(),first,.2),f"put it back gives the level from before: {level.read():.1f}%")
@@ -121,7 +124,7 @@ try:
     c=find("PillMic");check(bool(c) and c.BoundingRectangle.width()>0,"its buttons are still there");say("undo that");time.sleep(2);check(saved("BarScale")==1 and size()==big,f"undo that: as before, {size()}")
     say("make the bar bigger");time.sleep(2);check(saved("BarScale")==1.2 and size()[0]>big[0],f"and bigger: {size()}");say("undo that");time.sleep(1)
     for text,key,to in (("use the jellyfish","Design",13),("use the dock bar shape","MiniStyle",2),("turn off the particles","Dust",False),("turn off the orb glow","Glow",False),("less motion","Slow",True),("make the mouse slower","PointerPace","Slow"),
-        ("I want the glow","ListenGlow",True),("use the rose palette","Colors",10),("use the copper theme","Skin",3),("make the corners rounder","Corners",None),("talk faster","Rate",None),("don't keep the bar on top","Top",False)):
+        ("I want the glow","ListenGlow",True),("use the rose palette","Colors",10),("use the copper theme","Skin",3),("make your corners rounder","Corners",None),("talk faster","Rate",None),("don't keep the bar on top","Top",False),("turn off do less on battery","SaveBattery",False),("talk when I'm on a call","QuietCalls",False)):
         old=saved(key);say(text);new=saved(key);ok=new!=old if to is None else new==to;say("undo that");check(ok and saved(key)==old or key=="PointerPace" and ok and saved(key) in (old,"Normal"),f"{text}: {old} to {new}, undo that: {saved(key)}")
     old=every().get("Opening");say("stop playing sounds");new=every().get("Opening");say("undo that");check(new and new["Sound"] is False and every()["Opening"]["Sound"] is True,f"stop playing sounds, and undo that")
     old=every().get("Floating");say("make your answers red");new=every().get("Floating");say("undo that");check((new or {}).get("Color")=="red" and (every().get("Floating") or {}).get("Color","")==((old or {}).get("Color","")),"answers in red, and undo that")
@@ -155,7 +158,7 @@ try:
     print("== the everyday AI");say("why is the sky blue");until(lambda:len(words("Answer"))>40,150);print("answer after up to 150 s:",repr(words("Answer")[:200]))
     print("== the next start");stop();launch(15);print("bar",bar(),"|",words("PillText"),"|",repr(words("CardText")))
     check("files" not in words("CardText") and saved("Design")==orb and saved("Read")==False,"nothing is asked again, and the settings are kept")
-    if gv.bad:dump()
+    if gv.bad:dump();steps()
 finally:
     stop();level.write(first)
 print("PASS" if not gv.bad else f"{gv.bad} FAILED");sys.exit(gv.bad)

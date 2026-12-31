@@ -28,6 +28,19 @@ internal static class UndoRequest
         return UndoAsk.No;
     }
 
+    /// <summary>"Undo the move" and "put the files back" name what the job did. Gives the word that the job's steps begin with.</summary>
+    internal static string? Named(string cmd){
+        string q=Regex.Replace(WindowsSettings.Words(cmd),"^(?:(?:no|wait|actually|sorry|okay|ok|now|please|just|hey|godview|(?:can|could|would|will) you) )+|(?: (?:please|now|again))+$","");
+        if(Regex.IsMatch(q,@"^put (?:them|those|these|(?:the|those|these|my) (?:files?|folders?|items?)) back(?: where (?:they|it) (?:were|was|came from))?$",Options))return "moved";
+        var m=Regex.Match(q,@"^(?:undo|reverse|revert|take back) (?:(?:the|that|this|your|my) )?(?:last )?(move|rename|renaming|copy|copying|new folder|sort|sorting)$",Options);
+        return !m.Success?null:m.Groups[1].Value.ToLowerInvariant() switch{"move"=>"moved","rename" or "renaming"=>"renamed","copy" or "copying"=>"copied","new folder"=>"made the folder",_=>"sorted"};
+    }
+
+    internal static bool Did(UndoJob? job,string did)=>job!=null && job.Steps.Any(s=>s.Say.StartsWith(did,StringComparison.Ordinal));
+
+    /// <summary>An answer to the undo question: "yes", "no" or the words themselves.</summary>
+    internal static string Reply(string cmd)=>DirectYes.Refuses(cmd)?"no":Read(cmd) is UndoAsk.That or UndoAsk.Job || Named(cmd) is {} did && Did(UndoLog.LastChange(),did) || DirectYes.Agrees(cmd,"undo my last job","Undo")?"yes":cmd;
+
     /// <summary>"Undo that" is a job only straight after one. Otherwise the app or page in front may be meant.</summary>
     internal static UndoChoice Choose(UndoAsk ask,bool job,bool last,TimeSpan age,bool page,bool named=false)=>ask switch{
         UndoAsk.Job when !job=>UndoChoice.Nothing,

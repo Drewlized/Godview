@@ -118,12 +118,12 @@ don't play sounds
 turn off your sounds
 no more opening sounds
 turn off the opening sound
-no sound effects
+turn off your sound effects
 = Opening and window sounds on
 turn on your sounds
-play sounds again
+play your sounds again
 turn on the opening sound
-I want sound effects
+I want your sound effects
 turn on opening and window sounds
 = Speakers and calibration
 open speakers and calibration
@@ -374,16 +374,16 @@ I want the orb glow
 show the glow around the orb
 bring back the orb glow
 = Round corners up
-make the corners rounder
-rounder corners
-increase the round corners
+make your corners rounder
+rounder window corners
+round your corners more
 make the window corners rounder
-more round corners
+make the menu corners more round
 = Round corners down
-make the corners sharper
-sharper corners
-less round corners
-decrease the round corners
+make your corners sharper
+sharper window corners
+make the menu corners more square
+make the window corners less round
 make your corners less round
 = Watch for something on
 turn on watch for something
@@ -516,7 +516,7 @@ open the AI model page
 show me your AI models
 open AI settings
 change the AI model
-choose the model
+choose your model
 = Godview updates
 check for Godview updates
 check for a new version of Godview
@@ -538,12 +538,38 @@ bring up the big menu
 = Hide Godview
 hide Godview
 hide yourself
-go away
-get out of the way
 minimize yourself
+go to the tray
+hide from my screen
 = Quit Godview
 quit Godview
 close Godview
 exit Godview
 shut down Godview
 close yourself
+= Stay quiet during calls on
+turn on stay quiet during calls
+turn on quiet during calls
+answer in text when I'm on a call
+turn quiet in calls on
+I want quiet during calls
+stay quiet during calls
+= Stay quiet during calls off
+turn off stay quiet during calls
+turn off quiet during calls
+talk when I'm on a call
+turn quiet in calls off
+I don't want quiet during calls
+= Do less on battery on
+do less on battery
+turn on do less on battery
+go easy on my battery
+use less battery
+slow down when I'm on battery
+save my battery yourself
+= Do less on battery off
+turn off do less on battery
+don't slow down on battery
+run at full speed on battery
+full speed on battery
+stay fast on battery
