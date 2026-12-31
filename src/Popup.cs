@@ -1302,13 +1302,13 @@ public partial class Popup : Window
             bool auto=(Navigate.IsChecked==true || routineApproved) && await Task.Run(()=>Desktop.Automatic(h,act,value,purpose) || act=="open" && Apps.NamedLaunch(value,goal),token);
             // A yes to "The “Save” in the toolbar?" says which one. What can send, buy, delete or close is still reviewed below.
             bool said=act=="click" && await Task.Run(()=>Desktop.DecidedOn(h,purpose,value,x,y),token);
-            if(!auto && said && Navigate.IsChecked==true && !Desktop.LastingEffect(desc) && !Desktop.LastingEffect(Desktop.DirectLabel(goal)))auto=true;
-            if(said && Desktop.LastingEffect(desc))auto=false;
+            if(!auto && said && Navigate.IsChecked==true && !Desktop.LastingClick(desc) && !Desktop.LastingEffect(Desktop.DirectLabel(goal)))auto=true;
+            if(said && Desktop.LastingClick(desc))auto=false;
             token.ThrowIfCancellationRequested();
             if(plan.Image!=null && Navigate.IsChecked!=true)MarkTarget(plan.Image,x,y);
             idle.RequireUnchanged();
             if(!auto){
-                if(!said && Navigate.IsChecked==true && act=="click" && !Desktop.LastingEffect(desc) && Desktop.DirectLabel(goal) is {Length:>0} label)
+                if(!said && Navigate.IsChecked==true && act=="click" && !Desktop.LastingClick(desc) && Desktop.DirectLabel(goal) is {Length:>0} label)
                 {
                     Flow(traceId,"click needs a yes");
                     if(await Task.Run(()=>Desktop.AskAbout(h,purpose,value,label,x,y),token) is {} known)return await AskDoubt(known,steps,pressed,token,traceId);
