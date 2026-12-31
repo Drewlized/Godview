@@ -79,12 +79,21 @@ public static partial class Desktop
             IReadOnlyList<PageControls.Doc> docs;
             try{docs=PageDocs(h,stop);}catch(ElementNotAvailableException){docs=[];} // The page changed while it was read.
             if(PageControls.Missing(docs,PagePlaces(h),d=>EmptyForLong(h,d),frames).Length==0){
-                string seen=h+" "+frames+" "+string.Join("|",docs.Select(d=>d.Id+" "+d.Address));
+                if(!frames)return; // The page itself comes in one piece.
+                string seen=h+" "+string.Join("|",docs.Select(d=>d.Id+" "+d.Address));
                 if(seen==last || seen==pageKnown){pageKnown=seen;return;}
                 last=seen;
             }else last="";
             if(stop.WaitHandle.WaitOne(150))stop.ThrowIfCancellationRequested();
         }
+    }
+    /// <summary>For a read of the whole window anyway. Only when a browser's page is missing in the answer is it waited for, and read once more.</summary>
+    /// <param name="docs">The documents in an answer.</param>
+    internal static T ReadWithPage<T>(IntPtr h,CancellationToken stop,Func<T> read,Func<T,IReadOnlyList<PageControls.Doc>> docs){
+        var first=read();
+        if(!Browser(h) || PageControls.Missing(docs(first),PagePlaces(h),_=>true,false).Length==0)return first;
+        AwaitPage(h,stop,frames:false);
+        return read();
     }
     /// <summary>A password box, also one that shows its password. False only when the controls are there and none of them is one.</summary>
     internal static bool ShowsPassword(IntPtr h,CancellationToken stop){

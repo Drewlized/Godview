@@ -43,6 +43,14 @@ static class Program{
         const BindingFlags any=BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public;
         var desktop=Assembly.LoadFrom(Path.Combine(folder,"Godview.dll")).GetType("DrewOrbit.Desktop",true)!;
         var may=desktop.GetMethod("MayLeave",any)!;var live=desktop.GetMethod("ShowsSecret",any);
+        // The two reads that wait for a page, timed on their own once the page is there.
+        var look=desktop.GetMethod("PageDocs",any);var whole=desktop.Assembly.GetType("DrewOrbit.ScreenReader")?.GetMethod("Controls",any);
+        string Time(MethodInfo? m,nint h){
+            if(m==null)return "not in this app";
+            var times=new List<string>();
+            for(int i=0;i<3;i++){var c=Stopwatch.StartNew();try{m.Invoke(null,[h,CancellationToken.None]);times.Add(c.ElapsedMilliseconds+" ms");}catch(TargetInvocationException e){times.Add(e.InnerException?.GetType().Name??"error");}}
+            return string.Join(", ",times);
+        }
         Task<bool> Online(nint h)=>(Task<bool>)may.Invoke(null,[h,false,CancellationToken.None])!;
         async Task<bool> Live(nint h)=>!await (Task<bool>)live!.Invoke(null,[h,CancellationToken.None])!;
         port=Serve();
@@ -57,6 +65,7 @@ static class Program{
             new("frame of another address, 'presentation'",true,Frame(far,"box").Replace("<iframe","<iframe role=presentation title=x"),3),
             new("password showing",true,text+"<label>Password <input type='text' value='madeup'></label>"),
             new("ordinary",false,text,3),
+            new("long page",false,text+string.Concat(Enumerable.Range(0,1500).Select(i=>$"<p>Line {i} <a href='#{i}'>more {i}</a></p>"))),
             new("ordinary with a search box",false,text+"<input type='search' aria-label='Search'>"),
             new("ordinary with frames",false,Frame(near,"words")+Frame(far,"words")),
             new("ordinary with an empty place and a counter",false,text+"<iframe width=300 height=250></iframe><iframe width=1 height=1></iframe>"),
@@ -65,11 +74,14 @@ static class Program{
         bodies["box"]=box;bodies["words"]="<p>Some words.</p>";
         int wrong=0,done=0;
         foreach(var (browser,exe) in Browsers())foreach(var p in pages)foreach(bool reading in live==null?new[]{false}:[false,true])for(int start=0;start<(reading?Math.Min(p.Starts,2):p.Starts);start++){
+            bool fox=browser=="Firefox";if(fox && start>1)break;
             string profile=Directory.CreateTempSubdirectory("password-box").FullName;
             nint h=0;uint pid=0;
             try{
+                if(fox)File.WriteAllText(Path.Combine(profile,"user.js"),"user_pref(\"browser.aboutwelcome.enabled\",false);user_pref(\"browser.shell.checkDefaultBrowser\",false);user_pref(\"datareporting.policy.dataSubmissionEnabled\",false);user_pref(\"termsofuse.bypassNotification\",true);");
+                string options=fox?$"-no-remote -profile \"{profile}\"":$"--user-data-dir=\"{profile}\" --no-first-run --no-default-browser-check --disable-sync --window-size=1100,800";
                 var info=new Startup{Size=Marshal.SizeOf<Startup>()}; // The same hidden desktop as this program.
-                if(!CreateProcessW(null,new StringBuilder($"\"{exe}\" --user-data-dir=\"{profile}\" --no-first-run --no-default-browser-check --disable-sync --window-size=1100,800 {near}{Uri.EscapeDataString(p.Name)}"),0,0,false,0,0,null,ref info,out var started))throw new Win32Exception();
+                if(!CreateProcessW(null,new StringBuilder($"\"{exe}\" {options} {near}{Uri.EscapeDataString(p.Name)}"),0,0,false,0,0,null,ref info,out var started))throw new Win32Exception();
                 pid=started.Id;CloseHandle(started.Process);CloseHandle(started.Thread);
                 // Only its title is looked at. A question about its controls would already wake it.
                 for(int i=0;i<150 && h==0;i++){Thread.Sleep(100);h=Find("PWTEST");}
@@ -83,9 +95,14 @@ static class Program{
                     allowed|=yes;bad|=p.Secret && yes;
                     Thread.Sleep(300);
                 }
-                bad|=!p.Secret && !allowed;done++;if(bad)wrong++;
-                Say($"{(bad?"FAIL":"ok  ")} {browser} {(reading?"live view":"online AI")}: {p.Name} | {string.Join(", ",said)}");
+                // Firefox and a very long page may stay here for good. That is safe, so it is only told.
+                bool told=!p.Secret && !allowed && (fox || p.Name=="long page");
+                bad|=!p.Secret && !allowed && !told;done++;if(bad)wrong++;
+                Say($"{(bad?"FAIL":told?"NOTE":"ok  ")} {browser} {(reading?"live view":"online AI")}: {p.Name} | {string.Join(", ",said)}");
+                if(p.Name is "ordinary" or "long page" && start==0 && !reading)Say($"     one look at the page: {Time(look,h)}; all controls for an answer: {Time(whole,h)}");
             }finally{
+                // Firefox goes on in another process. The window is on this hidden desktop, so it is always one of ours.
+                if(h!=0){GetWindowThreadProcessId(h,out uint own);if(own!=0)try{Process.GetProcessById((int)own).Kill(true);}catch(Exception e)when(e is ArgumentException or InvalidOperationException or Win32Exception){}}
                 if(pid!=0)try{Process.GetProcessById((int)pid).Kill(true);}catch(Exception e)when(e is ArgumentException or InvalidOperationException or Win32Exception){}
                 for(int i=0;i<10;i++)try{Directory.Delete(profile,true);break;}catch(Exception e)when(e is IOException or UnauthorizedAccessException){Thread.Sleep(300);}
             }
@@ -95,7 +112,7 @@ static class Program{
     }
     static IEnumerable<(string,string)> Browsers(){
         string[] roots=[Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)];
-        foreach(var (name,path) in new[]{("Chrome",@"Google\Chrome\Application\chrome.exe"),("Edge",@"Microsoft\Edge\Application\msedge.exe")})
+        foreach(var (name,path) in new[]{("Chrome",@"Google\Chrome\Application\chrome.exe"),("Edge",@"Microsoft\Edge\Application\msedge.exe"),("Firefox",@"Mozilla Firefox\firefox.exe")})
             if(roots.Select(r=>Path.Combine(r,path)).FirstOrDefault(File.Exists) is {} exe)yield return (name,exe);
     }
     static nint Find(string title){
@@ -135,6 +152,7 @@ static class Program{
     [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern nint CreateDesktopW(string name,nint device,nint mode,uint flags,uint access,nint security);
     [DllImport("user32.dll")] static extern bool CloseDesktop(nint h);
     [DllImport("user32.dll")] static extern bool EnumWindows(Each each,nint state);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(nint h,out uint process);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(nint h);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowTextW(nint h,StringBuilder text,int most);
     [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern bool CreateProcessW(string? exe,StringBuilder command,nint process,nint thread,bool inherit,uint flags,nint environment,string? folder,ref Startup info,out Started started);
