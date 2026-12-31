@@ -47,7 +47,8 @@ internal static class PickControl
     internal static bool Possible(string goal)
     {
         string q=Regex.Replace(Actions.CommandText(goal).ToLowerInvariant().Replace('\u2019','\''),@"\s+"," ").Trim(' ','.','!',',','?');
-        return q.Length is >=4 and <=160 && q.Contains(' ') && !Intent.IsDiscussion(goal) && !PrivateText.Mentions(goal) &&
+        // "Two times" is counted by the planner.
+        return q.Length is >=4 and <=160 && Desktop.Times(goal)==0 && q.Contains(' ') && !Intent.IsDiscussion(goal) && !PrivateText.Mentions(goal) &&
             !Regex.IsMatch(q,@"\b(?:never|without|except|avoid|not|don't|dont|instead of)\b|https?:|^(?:type|write|say|tell|reply|scroll|drag|double[- ]click|right[- ]click)\b|^(?:what|why|who|when|how many|how much is|how do)\b.*\?$");
     }
 
@@ -151,10 +152,22 @@ public static partial class Desktop
             if(ResolveItem(h,value,0,0) is not {} item || view.Named!=item || view.NamedGoal!=goal || !Unchanged(item) || Target(h)!=h && !FrontIsMenuOf(h))return false;
             string name=Shown(item);
             if(Guarded(item) || LastingEffect(name) || LastingEffect(Named(item)) || UnclearCommand(item.Kind,name) || Binds(item.Kind,name) || FormatsDisk(item.Kind,name) || Sensitive(name) || name.Length>90)return false;
+            // The one rule for "is anything at stake": a harmful name, or an act beside money, an account or other people.
+            if(WindowRisk.Harmful(item.Kind,name) || AtStake(view,item) || Opposite(goal,name))return false;
             bool toggles=item.Kind is "CheckBox" or "RadioButton" || item.Element.TryGetCurrentPattern(System.Windows.Automation.TogglePattern.Pattern,out _);
             if(toggles)return Regex.IsMatch(goal,@"(?i)\b(?:tick|untick|check|uncheck|turn|switch|enable|disable|select|choose|pick|show|hide)\b") && PickControl.SaysChange(goal,name);
             return item.Kind is "Button" or "MenuItem" or "TabItem" or "Hyperlink" or "ListItem" or "TreeItem" or "ComboBox" or "Edit" && PickControl.SaysChange(goal,name);
         }catch(Exception e)when(e is System.Windows.Automation.ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){return false;}
+    }
+    /// <summary>"Turn on captions" when they are on: a press would do the opposite. Empty when a press is right.</summary>
+    internal static string AlreadySo(IntPtr h,string value,string goal)
+    {
+        try{
+            int way=Direction(goal);
+            if(way==0 || ResolveItem(h,value,0,0) is not {} item || Toggled(item)?.On is not {} on || on!=(way>0) ||
+               Regex.IsMatch(Words(Shown(item)),"^(?:hide|disable)"))return "";
+            return "“"+BestChoice.Short(Shown(item),44)+"” is already "+(on?"on.":"off.");
+        }catch(Exception e)when(e is System.Windows.Automation.ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){return "";}
     }
     /// <summary>Where the control lies in the picture of its window, from 0 to 1000.</summary>
     internal static System.Drawing.Point PlaceOf(IntPtr h,string value)

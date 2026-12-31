@@ -99,6 +99,47 @@ server.Reply(Text(Search),End("stop"),Done);
 saw=await Outcome(()=>Route("search the web for winter tires"));
 Check(saw.Contains("Kind = search")&&saw.Contains("winter tires"),"route: a complete search is accepted",saw);
 
+// The router sees the names of the visible controls, so it often names one: "Cart", "Month". That is a job in this
+// window. The name comes from the model, so the planner gets the person's words and not that name.
+foreach(var (words,reply,want) in new[]{
+    ("open my cart","{\"kind\":\"view\",\"value\":\"Cart\"}","Kind = control, Value =  }"),
+    ("show me next month","{\"kind\":\"navigation\",\"value\":\"next month\"}","Kind = control, Value =  }"),
+    ("open the settings menu","{\"kind\":\"view\",\"value\":\"settings\"}","Kind = view, Value = settings }"),
+    ("I like the sports section","{\"kind\":\"view\",\"value\":\"sports\"}","Kind = chat"),
+    ("why is the cart empty","{\"kind\":\"view\",\"value\":\"Cart\"}","Kind = chat"),
+    ("don't open the cart","{\"kind\":\"view\",\"value\":\"Cart\"}","Kind = chat"),
+    ("how do I get to the pricing page","{\"kind\":\"view\",\"value\":\"Pricing\"}","Kind = chat"),
+    ("the month view is easier to read","{\"kind\":\"view\",\"value\":\"Month\"}","Kind = chat"),
+    ("next month is my birthday","{\"kind\":\"view\",\"value\":\"next month\"}","Kind = chat"),
+    ("the cart icon looks funny","{\"kind\":\"view\",\"value\":\"refresh\"}","Kind = chat"),
+    ("my library is getting big","{\"kind\":\"view\",\"value\":\"library\"}","Kind = chat"),
+    ("go to the opinion section","{\"kind\":\"view\",\"value\":\"refresh\"}","Kind = control, Value =  }"),
+    ("month view please","{\"kind\":\"view\",\"value\":\"Month\"}","Kind = control, Value =  }"),
+    ("refresh the page","{\"kind\":\"view\",\"value\":\"refresh\"}","Kind = view, Value = refresh }"),
+    ("can you reload this","{\"kind\":\"navigation\",\"value\":\"reload\"}","Kind = view, Value = refresh }"),
+    ("page down","{\"kind\":\"navigation\",\"value\":\"page down\"}","Kind = navigation, Value = page down }"),
+    ("I can't hear what they are saying","{\"kind\":\"view\",\"value\":\"captions\"}","Kind = view, Value = captions }"),
+    ("pon la siguiente","{\"kind\":\"view\",\"value\":\"next track\"}","Kind = view, Value = next track }"),
+    ("this page is out of date","{\"kind\":\"view\",\"value\":\"refresh\"}","Kind = view, Value = refresh }"),
+    ("sort these by newest","{\"kind\":\"view\",\"value\":\"sort by\"}","Kind = control, Value =  }"),
+    ("open the sort menu","{\"kind\":\"view\",\"value\":\"sort by\"}","Kind = view, Value = sort by }"),
+    ("only show the ones with free shipping","{\"kind\":\"view\",\"value\":\"Sort by\"}","Kind = control, Value =  }"),
+    ("show me the filters","{\"kind\":\"view\",\"value\":\"filters\"}","Kind = view, Value = filters }"),
+    ("open my road trip playlist and shuffle it","{\"kind\":\"view\",\"value\":\"Library\"}","Kind = control, Value =  }"),
+    ("go forward two months","{\"kind\":\"navigation\",\"value\":\"forward\"}","Kind = control, Value =  }"),
+    ("go to page 12","{\"kind\":\"navigation\",\"value\":\"page down\"}","Kind = control, Value =  }"),
+    ("go back","{\"kind\":\"navigation\",\"value\":\"back\"}","Kind = navigation, Value = back }"),
+    ("search my mail for the electric bill","{\"kind\":\"search\",\"value\":\"electric bill\"}","Kind = control, Value =  }"),
+    ("search the web for my mail provider","{\"kind\":\"search\",\"value\":\"mail provider\"}","Kind = search"),
+    ("open the email from Sam Carter","{\"kind\":\"link\",\"value\":\"\"}","Kind = control, Value =  }"),
+    ("open the orbit gallery","{\"kind\":\"site\",\"value\":\"Orbit Gallery\"}","Kind = chat"),
+    ("make it warmer","{\"kind\":\"system\",\"value\":\"warmer\"}","Kind = chat"),
+    ("open my cart","{\"kind\":\"view\",\"value\":\"\"}","Kind = chat")}){
+    server.Reply(Text(reply),End("stop"),Done);
+    saw=await Outcome(()=>Route(words));
+    Check(saw.Contains(want),"route: \u201c"+words+"\u201d with "+reply,saw);
+}
+
 Console.WriteLine("-- finish_reason=length followed by [DONE]");
 server.Reply(Text("Paris is the capital of Fra"),End("length"),Done);
 saw=await Outcome(()=>Chat());

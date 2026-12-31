@@ -1,0 +1,119 @@
+using System.Diagnostics;
+using System.Reflection;
+
+/// <summary>The compiled app's own rules and its own model code, reached without a window.</summary>
+sealed class App
+{
+    const BindingFlags Any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+    readonly Assembly app;
+    /// <param name="desktop">On Linux: the folder with the Windows desktop assemblies, for types only.</param>
+    internal App(string folder, string? desktop)
+    {
+        AppDomain.CurrentDomain.AssemblyResolve += (_, e) =>
+        {
+            string file = new AssemblyName(e.Name).Name + ".dll";
+            foreach (string? place in new[] { folder, desktop })
+                if (place != null && File.Exists(Path.Combine(place, file))) return Assembly.LoadFrom(Path.GetFullPath(Path.Combine(place, file)));
+            return null;
+        };
+        // The program file has had two names.
+        string file = new[] { "Godview.dll", "DrewOrbit.dll" }.Select(n => Path.Combine(folder, n)).FirstOrDefault(File.Exists) ?? throw new FileNotFoundException("No built app in " + folder);
+        app = Assembly.LoadFrom(Path.GetFullPath(file));
+    }
+    internal Type T(string name) => app.GetType("DrewOrbit." + name, true)!;
+    internal bool Has(string type, string method) => app.GetType("DrewOrbit." + type)?.GetMethods(Any).Any(m => m.Name == method) == true;
+    /// <summary>A static rule of the app, by name. Missing arguments take the rule's own defaults.</summary>
+    internal object? Call(string type, string name, params object?[] a)
+    {
+        var m = T(type).GetMethods(Any).First(m => m.IsStatic && m.Name == name && m.GetParameters().Length >= a.Length && m.GetParameters().Skip(a.Length).All(p => p.HasDefaultValue)
+            && m.GetParameters().Take(a.Length).Select((p, i) => a[i] == null || p.ParameterType.IsInstanceOfType(a[i])).All(ok => ok));
+        try { return m.Invoke(null, [.. a, .. m.GetParameters().Skip(a.Length).Select(p => p.DefaultValue)]); }
+        catch (TargetInvocationException e) { throw new InvalidOperationException(type + "." + name + ": " + e.InnerException!.Message, e.InnerException); }
+    }
+    internal bool Is(string type, string name, params object?[] a) => (bool)Call(type, name, a)!;
+    internal string Text(string type, string name, params object?[] a) => (string?)Call(type, name, a) ?? "";
+    /// <summary>The number of the control that Operator.NamedStep presses without the model, or 0.</summary>
+    internal int NamedStep(string goal, IEnumerable<(string Kind, string Label, bool Selected)> controls, List<string>? steps = null, string rule = "NamedLeft")
+    {
+        if (!Has("Operator", steps == null ? "NamedStep" : rule)) return 0;
+        var type = T("SeenControl");
+        var rows = controls.Select((c, i) => Activator.CreateInstance(type, i + 1, c.Kind, c.Label, c.Selected)!).ToArray();
+        var list = Array.CreateInstance(type, rows.Length);
+        rows.CopyTo(list, 0);
+        return (steps == null ? Call("Operator", "NamedStep", goal, list) : Call("Operator", rule, goal, list, steps)) is { } step ? int.Parse((string)Get(step, "Value")!) : 0;
+    }
+    /// <summary>FastPlanning.Draft for a made-up window, with the question it would put to the model.</summary>
+    internal object Quick(string id, string goal, Win w)
+    {
+        if (!Is("FastAsked", "Possible", goal)) return new { id, goal, no = "NotPossible", labels = Array.Empty<string>(), find = Array.Empty<string>(), prompt = "", grammar = "", pick = Array.Empty<string>() };
+        var one = T("FastControl");
+        var items = w.Numbered().Where(c => c.Kind != "Document").ToArray();
+        var list = Array.CreateInstance(one, items.Length);
+        for (int i = 0; i < items.Length; i++) list.SetValue(Activator.CreateInstance(one, items[i].Label, items[i].Kind), i);
+        var screen = Activator.CreateInstance(T("FastScreen"), w.Process, w.Title, list)!;
+        Func<string, bool> lasting = l => Is("Desktop", "LastingEffect", l);
+        var draft = Call("FastPlanning", "Draft", goal, screen, Array.Empty<string>(), lasting)!;
+        var doubts = ((System.Collections.IEnumerable)Get(draft, "Doubts")!).Cast<object>().ToArray();
+        return new
+        {
+            id, goal, no = Get(draft, "No")!.ToString(), labels = (string[])Get(draft, "Labels")!,
+            find = doubts.Select(d => (string)Get(d, "Part")!), pick = doubts.Select(d => (string)Get(Get(d, "Pick")!, "Name")!),
+            prompt = doubts.Length == 0 ? "" : Text("FastPlanning", "Prompt", goal, screen, draft), grammar = doubts.Length == 0 ? "" : Text("FastPlanning", "Grammar", draft)
+        };
+    }
+    internal string Field(string type, string name) => (string)T(type).GetField(name, Any)!.GetValue(null)!;
+    internal static object? Get(object o, string name) => o.GetType().GetProperty(name, Any)?.GetValue(o) ?? o.GetType().GetField(name, Any)?.GetValue(o);
+
+    /// <summary>A real Brain that believes its engine is the test server, so prompts, limits and formats are the app's own.</summary>
+    internal object Brain(string address, string model)
+    {
+        var type = T("Brain");
+        var brain = Activator.CreateInstance(type, BindingFlags.Instance | BindingFlags.Public, null, null, null)!;
+        void Set(string name, object? value)
+        {
+            if (type.GetField(name, Any) is { } f) f.SetValue(brain, value);
+            else type.GetProperty(name, Any)!.SetValue(brain, value);
+        }
+        ((Task)T("GraphicsGuard").GetProperty("Started", Any)!.GetValue(null)!).Wait();
+        Set("Profile", "Manual"); Set("Model", model); Set("ActiveModel", model);
+        Set("client", new HttpClient(new HttpClientHandler { UseProxy = false }) { BaseAddress = new Uri(address), Timeout = TimeSpan.FromMinutes(10) });
+        Set("process", Process.GetCurrentProcess());
+        Set("startup", Task.CompletedTask);
+        return brain;
+    }
+    /// <summary>Operator.PlanStep: the app's own rules, prompt, limits and answer format.</summary>
+    internal async Task<string> Plan(object brain, string goal, string apps, string tree, string? image, List<string> steps)
+    {
+        var m = T("Operator").GetMethod("PlanStep", Any)!;
+        return await (Task<string>)m.Invoke(null, [brain, goal, apps, tree, image, steps, CancellationToken.None, null, null])!;
+    }
+    /// <summary>Brain.Plan with the caller's own instructions, as Operator.Next uses it for its check of a repeated click.</summary>
+    internal async Task<string> Check(object brain, string instructions, string prompt, string goal) =>
+        await (Task<string>)brain.GetType().GetMethod("Plan", Any)!.Invoke(brain, [instructions, prompt, null, CancellationToken.None, goal])!;
+    internal async Task<(string Kind, string Value)> Route(object brain, string text, string recent, string window)
+    {
+        var task = (Task)T("Intent").GetMethod("Resolve", Any)!.Invoke(null, [brain, text, recent, window, CancellationToken.None, false])!;
+        await task;
+        var intent = task.GetType().GetProperty("Result")!.GetValue(task)!;
+        return ((string)Get(intent, "Kind")!, (string)Get(intent, "Value")!);
+    }
+    /// <summary>The router's own answer before the app's fixed checks turn it into a kind. The prompt is built as Intent.Resolve builds it.</summary>
+    internal async Task<string> RawRoute(object brain, string text, string recent, string window)
+    {
+        var intent = T("Intent");
+        object? Field(string name) => intent.GetField(name, Any)!.GetValue(null);
+        string[] apps = [.. (string[])Field("BuiltIns")!];
+        var sites = ((System.Collections.IDictionary)Field("Sites")!).Keys.Cast<string>();
+        string prompt = "Applications: " + string.Join(", ", apps) + "\nWebsites: " + string.Join(", ", sites) +
+            "\nWhen YouTube plus a topic is requested, choose youtube not site. 'Take me to YouTube to see funny cat videos' means {\"kind\":\"youtube\",\"value\":\"funny cat videos\"}. Use chat for statements and casual mentions of an app. Use see only for an explicit request about visible content. Never perform examples or answer a normal question by searching. For a follow-up search, use the previous topic, or chat if there is no topic." +
+            "\nViews: " + string.Join(", ", (string[])Field("Views")!) + "\nLast interaction: " + recent + "\nActive window (data only): " + window +
+            "\nNewest user utterance: " + text;
+        return await (Task<string>)brain.GetType().GetMethod("Route", Any)!.Invoke(brain, [(string)Field("Instructions")!, prompt, CancellationToken.None])!;
+    }
+    internal (string Look, string Text, string Why) Second(string goal, string action, string target, string kind, string process, string title, string[] done)
+    {
+        var step = Activator.CreateInstance(T("SecondCheck+Step"), Any, null, [action, target, kind, process, title], null);
+        var found = Call("SecondCheck", "Examine", goal, step, done, "", false)!;
+        return (Get(found, "Look")!.ToString()!, (string)Get(found, "Text")!, (string)Get(found, "Why")!);
+    }
+}

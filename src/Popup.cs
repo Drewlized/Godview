@@ -1655,6 +1655,7 @@ public partial class Popup : Window
         if(before!=null)pressed=before; // The second check still knows what was pressed.
         await HandOver(h,token);
         var job=going??new LongTask(); // After a question the same count goes on.
+        job.Automatic=Navigate.IsChecked==true && !routineApproved;
         var gesture=LongerJobs.On?MouseWords.Read(Actions.CommandText(goal)):null;
         int fresh=0; // How often it looked again because the page moved before the press.
         string dropsAllowed=""; // One yes for "drag all photos to Trip" covers the same place for the rest of this job.
@@ -1682,7 +1683,7 @@ public partial class Popup : Window
             async Task<Proposal> Plan(){
                 Proposal next;
                 using(var view=await ClearView.Begin(this,h,token))
-                    try{next=await Operator.Next(brain,purpose,h,steps,token,evidence,()=>{view.Dispose();Thinking(true);},job,slow:()=>Thread(goal,"Looking for the right place to click…"));}
+                    try{next=await Operator.Next(brain,purpose,h,steps,token,evidence,()=>{view.Dispose();Thinking(true);},job,goal,slow:()=>Thread(goal,"Looking for the right place to click…"));}
                     // A slow app can fail after the person takes over. The takeover
                     // decides what happens next, so queued requests stay cleared.
                     catch(Exception e) when(!token.IsCancellationRequested){
@@ -1737,7 +1738,7 @@ public partial class Popup : Window
             if(act is "done" or "stop")return (act=="done"?"":"Stopped · ")+value;
             string desc=plan.Mouse?Desktop.DescribeMouse(h,act,value,plan.To):act=="open"?"Open "+value+(value=="G-Helper"?" (may apply saved hardware settings)":""):Desktop.Describe(h,act,value,x,y);
             if(job.Refuse(act,desc) is {} limit)return limit;
-            if(!job.MayRepeat(act,value,desc) || !LongerJobs.On && act!="scroll" && steps.LastOrDefault()==desc)return "I stopped before repeating the last action.";
+            if((!job.MayRepeat(act,value,desc) || !LongerJobs.On && act!="scroll" && steps.LastOrDefault()==desc) && !(act=="click" && Operator.OnceMore(goal,steps,desc)))return "I stopped before repeating the last action.";
             if(progress.Repeats(desc))return "I already did this before you took over, so I stopped: "+TakeoverResume.Key(desc)+".";
             if(evidence!=null){
                 if(!DraftEvidence.AllowedDraftStep(act,value,desc))
@@ -1921,8 +1922,9 @@ public partial class Popup : Window
                 Flow(traceId,"click checking destination");
                 bool arrived=await Task.Run(()=>Desktop.Arrived(h,destination,token),token);
                 Flow(traceId,arrived?"click destination verified":"click destination unconfirmed");
-                if(arrived)HistoryComplete(traceId);
-                return arrived?"Opened the linked page.":"I clicked once but could not verify the destination.";
+                if(!arrived)return "I clicked once but could not verify the destination.";
+                // The link was all that was asked for. Otherwise the page it leads to is only the next thing to look at.
+                if(Desktop.ClickComplete(purpose,desc)){HistoryComplete(traceId);return "Opened the linked page.";}
             }
 
             if(plan.Meant && act=="click"){
@@ -1938,7 +1940,7 @@ public partial class Popup : Window
             }
             // The person asked for one press and said yes to this one. Looking for a next step would only end in another question.
             if(act=="click" && said && Desktop.OnePress(goal)){HistoryComplete(traceId);return "Clicked “"+BestChoice.Short(Regex.Match(desc,"“(.+)” in ",RegexOptions.Singleline).Groups[1].Value,44)+"”.";}
-            if(act=="click" && !Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.ClickComplete(purpose,desc))){HistoryComplete(traceId);string note=await Task.Run(()=>Desktop.MessageAfter(h,token),token);if(note!="")windowsPrivate=true;return (Desktop.AtPointer(goal)?"Clicked where you pointed.":"Clicked "+Desktop.ClickedName(purpose)+".")+(note==""?"":" "+note);}
+            if(act=="click" && !Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.DirectLabel(purpose).Length>0 && Desktop.ClickComplete(purpose,desc))){HistoryComplete(traceId);string note=await Task.Run(()=>Desktop.MessageAfter(h,token),token);if(note!="")windowsPrivate=true;return (Desktop.AtPointer(goal)?"Clicked where you pointed.":"Clicked "+Desktop.ClickedName(purpose)+".")+(note==""?"":" "+note);}
             await Desktop.FastWatch.Settle(watch,act=="open"?110:240,token);
             if(plan.Mouse){
                 if(act=="drag" && drop==null && await Task.Run(()=>Desktop.InExplorer(h),token))

@@ -27,7 +27,8 @@ public static partial class Desktop {
         var m=Regex.Match(goal,"[\"\u201c]([^\"\u201c\u201d]{2,72})[\"\u201d]");
         if(m.Success && QuotedName(goal).Length>0)return m.Groups[1].Value;
         string label=DirectLabel(goal);
-        return label.Length>0?label:LiteralName(goal);
+        if(label.Length==0)label=LiteralName(goal);
+        return label.Length>0?label:AskedLabel(goal);
     }
     // The name these words would be if they are nothing else: "click don't save", or "don't save" alone.
     // Alone, only a name that starts with "don't" counts, and "don't do that" is never a name.

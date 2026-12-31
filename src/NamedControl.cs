@@ -34,7 +34,13 @@ public static partial class Desktop {
     // One CJK character can be a whole word. One Latin letter is too little to act on.
     static bool TooShort(string name)=>name.Length==0 || name.Length==1 && name[0]<'\u2E80';
     static bool Spelled(string requested,string label)=>requested==ControlName(label) || requested==Words(label) || Aliases(label).Contains(requested);
-    static bool ExactName(string requested,string label)=>Spelled(requested,label) || SameJoined(requested,label);
+    static bool ExactName(string requested,string label)=>Spelled(requested,label) || SameJoined(requested,label) ||
+        Uncounted(label) is var bare && bare!=label && (Spelled(requested,bare) || SameJoined(requested,bare));
+    // What an app hangs behind a name while it runs: "Cart (3)", "Inbox (12)", "Alerts 99+", "Updates, 4 new", "Chat ●", "Themes (new)".
+    // The name with it is tried first, so "Report (2)" is still found by its number. "What's new" keeps its word: only a
+    // "new" that is set apart is a mark.
+    static readonly Regex Counted=new(@"(?:\s*[\(\[]\s*(?:\d{1,3}(?:[.,\u00a0 ]\d{3})*\+?(?: (?:new|unread|items?|notifications?|messages?|alerts?|updates?))?|new)\s*[\)\]]|\s*[,\u00b7\u2022|:\u2013-]\s*(?:\d{1,4}\+?(?: (?:new|unread|items?|notifications?|messages?|alerts?|updates?))?|new)|\s+\d{1,3}\+?(?: (?:new|unread|items?|notifications?|messages?|alerts?|updates?))?|\s*[\u2022\u25cf\u25c9\u2b24\ud83d\udd34]+)\s*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    internal static string Uncounted(string label)=>Counted.Replace(label,"",1) is var bare && bare.Any(char.IsLetter)?bare.TrimEnd():label;
     // Speech writes "login", "check out" and "whats new" where the screen says "Log in", "Checkout" and "What's new".
     // One missing or extra space, or an apostrophe, is the same name. Five letters or more, so "a b" is never "ab",
     // and "we at her" is never "Weather".

@@ -389,8 +389,18 @@ public static partial class Desktop
         if(Regex.IsMatch(s,@"^(?:make (?:it|this)|go|enter) full ?screen$"))return "full screen";
         return PlaybackLabel(s);
     }
+    // Null when it is no switch. On is null when the switch is in between.
+    static (bool? On,int _)? Toggled(Item item)=>!item.Element.TryGetCurrentPattern(TogglePattern.Pattern,out var state)?null:
+        (((TogglePattern)state).Current.ToggleState switch{ToggleState.On=>true,ToggleState.Off=>false,_=>(bool?)null},0);
+    // The same rule on a real window: the state of a switch, the names of all controls, the program and the page.
+    static bool PickedHere(View view,Item item,string goal,bool toggle){
+        var controls=view.Items.Select(i=>(i.Kind,Shown(i))).Concat(view.Captions.Select(i=>("Text",Named(i)))).ToArray();
+        return PickedPress(item.Kind,Shown(item),goal,toggle,Toggled(item)?.On,controls,view.Title,ProcessName(view.Pid),view.Page?.Address??"") && !AtStake(view,item);
+    }
     internal static bool OrdinaryClick(string kind,string label,string goal,bool pointed=false,bool toggle=false)
     {
+        // "Cart (3)" is the cart. What may not be pressed under its bare name may not be pressed with a number behind it.
+        if(Uncounted(label) is var bare && bare!=label && !LastingEffect(label) && !UnclearCommand(kind,label) && OrdinaryClick(kind,bare,goal,pointed,toggle))return true;
         if(Intent.IsDiscussion(goal) || Regex.IsMatch(Words(goal),@"\b(?:never|without|except|avoid|not|don t)\b"))return false;
         if(kind=="Button" && Words(label) is ("captions" or "subtitles" or "theater mode" or "sidebar") && Mentions(goal,label))return true;
         if(kind=="Button" && PlaybackLabel(label) is {Length:>0} media && (pointed || PlaybackRequest(goal)==media))return true;
@@ -402,7 +412,7 @@ public static partial class Desktop
         if(toggle || kind=="CheckBox")return (pointed || named) && Regex.IsMatch(name,@"^(?:show |hide )?(?:captions|subtitles|sidebar|toolbar|tool bar|bookmarks bar|status bar|navigation pane|details pane|preview pane|ruler|line numbers|grid|gridlines|grid lines|word wrap|full screen|dark mode|light mode|theater mode|theatre mode)$");
         if(label.Contains('…') && !Regex.IsMatch(name,@"^(?:settings|options|preferences|find|search|more|filters)$"))return false;
         if(kind is "Edit" or "Document")
-            return pointed || Named(goal,label) || Regex.IsMatch(Words(goal),@"\b(?:find|search|enter|type|write|fill|put|edit|select|field|text box|note)\b");
+            return pointed || Named(goal,label) || Regex.IsMatch(Words(goal),@"\b(?:find|search|enter|type|write|fill|put|edit|select|field|text box|note)\b") || SearchField(label) && Regex.IsMatch(Words(goal),@"\b(?:look up|look for|filter)\b");
         if(kind is not ("Button" or "MenuItem" or "TabItem" or "Hyperlink" or "ListItem" or "TreeItem" or "ComboBox"))return false;
         if(name.Length<2)return false;
         // A user-chosen location or numbered target is stronger evidence than
@@ -411,6 +421,10 @@ public static partial class Desktop
            !Regex.IsMatch(name,@"\b(?:erase|drop|dispatch|mail|invite|add|create|new message|checkout|purchase|place|submit|book|reserve|buy|pay|charge|revoke|wipe|sign|enroll|checkout|complete|agree|dismiss|update|renew|sync|copy|paste|pin|leave|like|subscribe|withdraw|trash|report|upload|grant|reboot|power|sleep|terminate|install|change|edit profile|send|reset|reply|lock|approve|delete|remove|retry|try again|confirm|execute|redeem|commit|eject)\b"))
             return true;
         bool called=pointed || named || Named(goal,label);
+        // "Make the page fit the window" is this button in other words.
+        if(SaidFit(goal,name))return true;
+        // One step through a calendar, a list or a book, and one step back is beside it.
+        if(kind=="Button" && named && Regex.IsMatch(name,@"^(?:next|previous) (?:day|week|month|year)$"))return true;
         if(named && name is "zoom to fit" or "fit to window" or "fit to page" or "show transcript" or "hide transcript" or "show chat" or "hide chat" or "open sidebar" or "show navigation pane" or "show all" or "expand menu" or "minimize" or "maximize" or "restore down" or "watch trailer" or "watch video" or "play now" or "continue watching" or "show more" or "show less" or "read more" or "browse" or "open menu" or "more actions" or "previous video" or "next video" or "watch later playlist" or "skip ad" or "skip ads" or "skip intro" or "skip recap" or "skip credits" or "replay" or "expand all" or "collapse all" or "hide sidebar" or "show sidebar")return true;
         // For a grounded plan the next step may be an intermediate view the
         // speaker never named. Only reversible, unambiguous view buttons qualify.
@@ -423,7 +437,7 @@ public static partial class Desktop
             return name switch {
                 "filter" or "filters" or "sort" or "sort by"=>Regex.IsMatch(Words(goal),@"\b(?:sort|order|filter|filters|newest|oldest|recent|latest|popular)\b"),
                 "menu" or "options" or "settings" or "preferences" or "more" or "show more"=>Regex.IsMatch(Words(goal),@"\b(?:menu|options|settings|preferences|change|advanced|view|show|adjust|modify|switch|more)\b"),
-                "find" or "search"=>Regex.IsMatch(Words(goal),@"\b(?:find|search|look up|locate)\b"),
+                "next match" or "previous match" or "next result" or "find" or "search"=>Regex.IsMatch(Words(goal),@"\b(?:find|search|look up|locate)\b"),
                 _=>false
             };
         }
@@ -463,7 +477,10 @@ public static partial class Desktop
             _=>false
         };
     }
-    static bool SearchField(string name)=>Regex.IsMatch(Words(name),@"^(?:search|find|filter|type here to search|type to search)(?: box| field| text| input| bar| this page| in page| in document| by name| this folder| youtube| music| videos| settings| apps| files| messages| the web| library| history| tabs| results| bookmarks| all| in settings| for settings| in this folder)?$");
+    // "Search recipes", "Search all notes", "Filter plants": the box searches what is in front. An address bar, a replace box
+    // and a search for people to add are something else.
+    static readonly Regex OwnSearch=new(@"^(?:search|find|filter)(?: (?!(?:or|and|address|url|website|friends|replace|with|by|buy|sell|to)\b)\p{L}+){1,3}$",RegexOptions.CultureInvariant);
+    internal static bool SearchField(string name)=>OwnSearch.IsMatch(Words(name)) || Regex.IsMatch(Words(name),@"^(?:search|find|filter|type here to search|type to search)(?: box| field| text| input| bar| this page| in page| in document| by name| this folder| youtube| music| videos| settings| apps| files| messages| the web| library| history| tabs| results| bookmarks| mail| e mail| email| emails| inbox| mailbox| conversations| chats| contacts| people| photos| notes| documents| playlists| songs| products| store| this site| site| all| in settings| for settings| in this folder)?$");
     internal static bool SearchRequested(string name,string terms,string goal)
     {
         if(terms.Length is <2 or >180 || !SearchField(name) || Sensitive(terms) ||
@@ -553,7 +570,11 @@ public static partial class Desktop
                !(bounded && ClosedMenu(item,goal)) && !(bounded && !pointed && item.Kind=="CheckBox" && !Browser(h) && !PageApp(h) && PlainTick(Named(item),goal)) &&
                !OrdinaryClick(item.Kind,Shown(item),goal,pointed,toggle) &&
                !(bounded && OrdinaryClick(item.Kind,Shown(item),"click "+Shown(item),false,toggle)) &&
-               !(bounded && !pointed && !toggle && PlainNamePress(view,item,said)))return false;
+               !(bounded && !pointed && !toggle && PlainNamePress(view,item,said)) &&
+               !(!pointed && !toggle && (SortChoice(item.Kind,Shown(item),goal) || OnTheWay(item.Kind,Shown(item),goal,view.Items.Where(i=>i!=item).Select(Shown).ToArray()) ||
+                   item.Kind=="Hyperlink" && FirstAsked(goal,Shown(item),view.Items.Where(i=>i.Kind=="Hyperlink").OrderBy(i=>i.Rect.Y).ThenBy(i=>i.Rect.X).Select(Shown).ToArray()))) &&
+               !(!pointed && FilterTick(item.Kind,Shown(item),goal) && item.Element.TryGetCurrentPattern(TogglePattern.Pattern,out var box) && ((TogglePattern)box).Current.ToggleState==ToggleState.Off) &&
+               !(!pointed && !bounded && PickedHere(view,item,goal,toggle)))return false;
             if(!pointed && PlainStepAsks(view,item,goal))return false;
             if(pointed)
             {
@@ -821,7 +842,7 @@ public static partial class Desktop
         { sb.AppendLine("Some controls unavailable. Use the image."); }
         if(preview){
             if(view.Title!=Name(hwnd) || view.Bounds!=Bounds(hwnd))return "";
-            return string.Join(" | ",view.Items.Where(i=>i.Kind is "TabItem" or "MenuItem" or "Button" or "ComboBox" or "Hyperlink")
+            return string.Join(" | ",view.Items.Where(i=>i.Kind is "TabItem" or "MenuItem" or "Button" or "ComboBox" or "Hyperlink" or "RadioButton" or "CheckBox" or "TreeItem" || i.Kind=="Edit" && SearchField(i.Label))
                 .Select(i=>i.Label).Where(x=>x.Length is >=2 and <=52 && !Sensitive(x) && !Regex.IsMatch(x,@"[{}<>\r\n]|\d{6,}"))
                 .Distinct(StringComparer.OrdinalIgnoreCase).Take(24));
         }
@@ -1245,11 +1266,15 @@ public static partial class Desktop
     internal static bool ClickComplete(string goal,string description)
     {
         string label=DirectLabel(goal);
+        bool place=label.Length==0 && NamedView(goal).Length>0;
         var match=Regex.Match(description,@"^Click \w+ “([^”]+)” in ");
         var nearby=NearbyMatch(goal);
         if(nearby.Success && match.Success && ControlName(nearby.Groups[1].Value)==ControlName(match.Groups[1].Value))return true;
         if(match.Success){
             string clicked=match.Groups[1].Value;
+            if(label.Length==0 && !Operator.Sequence(goal) && WholePick(goal,clicked))return true;
+            if(place)return ExactName(NamedView(goal),clicked);
+            if(label.Length==0 && !Operator.Sequence(goal) && SaidFit(goal,ControlName(clicked)))return true;
             string whole=label.Length>0?label:LiteralName(goal);
             if(whole.Length>0 && (whole==Words(clicked) || ExactName(whole,clicked)))return true;
             if(clicked.Length>70 && clicked.EndsWith('…') && whole.StartsWith(Words(clicked)+" ",StringComparison.Ordinal))return true;

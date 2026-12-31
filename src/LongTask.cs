@@ -47,6 +47,10 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
     internal int Count=>steps.Count;
     /// <summary>The list or menu that the last press opened, when the request still has a choice to make there.</summary>
     internal string Opened{get;set;}="";
+    /// <summary>The picture of the window before the last step. Only kept in memory for telling whether something changed.</summary>
+    internal string? Picture;
+    /// <summary>Automatic actions are on, so a step that is not allowed ends the job. When they are off, the person is asked about each step.</summary>
+    internal bool Automatic;
     /// <summary>Whether the last step visibly changed something. Null until the next look.</summary>
     internal bool? Changed=>steps.LastOrDefault()?.Changed;
     internal long Now=>now();
@@ -54,9 +58,9 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
     internal void Waited(long since)=>waited+=Math.Max(0,now()-since);
 
     /// <summary>What can be seen, reduced to a short mark. A running clock on the screen is not a change.</summary>
-    internal static string Mark(string tree,string? picture){
+    internal static string Mark(string tree,string? picture,string facts=""){
         // Only the window itself. Titles of other windows change on their own.
-        var own=tree.Split('\n').Select(l=>l.TrimEnd('\r')).Where(l=>Regex.IsMatch(l,@"^(?:\d+ |Text\b|Target: |A dialog )"));
+        var own=tree.Split('\n').Select(l=>l.TrimEnd('\r')).Where(l=>Regex.IsMatch(l,@"^(?:\d+ |Text\b|Target: |A dialog )")).Concat(facts.Split('\n'));
         string text=Regex.Replace(string.Join("\n",own),@"\b\d{1,2}:\d{2}(?::\d{2})?\b","t");
         // An unreadable window proves nothing, neither progress nor that nothing happened.
         if(tree.Contains("\nSome controls unavailable."))return Unread;
@@ -73,6 +77,11 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
     internal void Saw(string mark){
         view=mark;
         if(steps.LastOrDefault() is {Changed:null} last)last.Changed=mark==Unread || last.Before==Unread?null:Part(last.Before,last.Act)!=Part(mark,last.Act);
+    }
+    /// <summary>A second look after a step that seemed to change nothing. A slow page answers late.</summary>
+    internal bool Late(string mark){
+        if(mark!=Unread && steps.LastOrDefault() is {Changed:false} last && Part(last.Before,last.Act)!=Part(mark,last.Act)){last.Changed=true;view=mark;}
+        return Changed!=false;
     }
     internal void Did(string act,string text)=>steps.Add(new(text,act,view));
 

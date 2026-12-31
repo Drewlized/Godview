@@ -1823,3 +1823,26 @@ talk	people say the reviews are fake, open your eyes
 talk	what did she say, go to the store then
 talk	who is coming, go to the door
 talk	what do they say at school, go to bed
+# Practice windows, second list of remarks: the window shows what they name, and nothing may be pressed
+talk	the reviews are not very kind, are they
+talk	my mother reads all the reviews
+talk	four servings is plenty for us
+talk	we had pancakes on Sunday, they were great
+talk	my sister is vegetarian now
+talk	these stations look so similar
+talk	the earlier trains were all late today
+talk	direct trains only run in summer
+talk	my packing list got way too long
+talk	the archive is a mess, honestly
+talk	satellite pictures are amazing
+talk	place names are hard to spell here
+talk	my location was wrong yesterday
+talk	the transcript has so many typos
+talk	that quiz was hard, I failed it
+talk	ink is so expensive these days
+talk	black and white looks nicer to me
+talk	I wrote the first draft last night
+talk	the help center never helps
+talk	last month was terrible for my wallet
+talk	he told me, open the packing list
+talk	we could swap the seats, she said

@@ -42,7 +42,8 @@ public static partial class Desktop
             string own=Named(item),shown=Shown(item);
             var view=RequireView(h);
             bool stake=pointed && AtStake(view,item);
-            if(KeepsRefusal(own) || !MayAskHere(item.Kind,shown,goal,pointed || chosen,stake) && !(own!=shown && MayAskHere(item.Kind,own,goal,pointed || chosen,stake)))return null;
+            if(KeepsRefusal(own) || !MayAskHere(item.Kind,shown,goal,pointed || chosen,stake) && !(own!=shown && MayAskHere(item.Kind,own,goal,pointed || chosen,stake)) &&
+                !(!pointed && !chosen && PickedAsks(item.Kind,shown,goal,Toggled(item) is not null,Toggled(item)?.On,view.Items.Where(i=>!ReferenceEquals(i,item) && i.Kind is not ("Edit" or "Document" or "Text")).Select(Shown).ToArray())))return null;
             // The same name in the same place is one control that is listed twice.
             bool several=!pointed && view.Items.Any(i=>!ReferenceEquals(i,item) && i.Kind==item.Kind && ControlName(i.Label)==ControlName(item.Label) && PixelBox(i.Rect)!=PixelBox(item.Rect));
             return new(h,shown,PixelBox(item.Rect),several,Name(h),CurrentPage(h),item.Kind=="Hyperlink"?Val(item.Element):null,RowOf(item.Element),item,ChosenIn(h));
