@@ -44,6 +44,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
         public WaveFormat OutputWaveFormat=>source.WaveFormat;
         public float Volume{get;set;}
         public int Samples;
+        internal Action<int,bool>? ObserveRead;
         public void Init(IWaveProvider provider){}
         public void Pause(){PlaybackState=PlaybackState.Paused;}
         public void Play(){
@@ -52,6 +53,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 var block=new byte[960];
                 while(PlaybackState==PlaybackState.Playing){
                     int n=source.Read(block,0,block.Length);
+                    ObserveRead?.Invoke(n,block.Any(b=>b!=0));
                     if(n==0)break;
                     if(block.Any(b=>b!=0))Samples+=n/2;
                     await Task.Delay(3);
@@ -1536,6 +1538,39 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                     try{switching.RequireSelection(firstChoice);}catch(OperationCanceledException){expiredChoice=true;}
                     Assert(expiredChoice && switching.Online==oa,"Returning to the identical provider instance cannot revive a capture");
                 }
+            }
+            // Real Windows speech into a private sink. Cancel during the
+            // second audible buffer with an open streaming continuation.
+            using(var outputTrial=new Voice{SystemVoice=true})
+            using(var cutAudio=new CancellationTokenSource(TimeSpan.FromSeconds(15))){
+                var interruptedRead=new TaskCompletionSource<(int Count,bool Nonzero)>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var speechPipe=System.Threading.Channels.Channel.CreateUnbounded<string>();
+                SilentPlayer? firstSink=null;
+                outputTrial.TestPlayer=source=>firstSink=new SilentPlayer(source){
+                    ObserveRead=(count,nonzero)=>{
+                        if(cutAudio.IsCancellationRequested)interruptedRead.TrySetResult((count,nonzero));
+                    }
+                };
+                int voicedBlocks=0;
+                var cutClock=new Stopwatch();
+                var playing=outputTrial.SpeakAsync("This reply should stop before the next sentence.",volume=>{
+                    if(volume>0 && Interlocked.Increment(ref voicedBlocks)==2){
+                        cutClock.Start();
+                        cutAudio.Cancel();
+                    }
+                },cutAudio.Token,speechPipe.Reader);
+                try{await playing.WaitAsync(TimeSpan.FromSeconds(18));}catch(OperationCanceledException){}
+                var interruptedBlock=await interruptedRead.Task.WaitAsync(TimeSpan.FromSeconds(3));
+                cutClock.Stop();
+                Assert(playing.IsCanceled && voicedBlocks==2 && firstSink?.Samples>0 && firstSink.PlaybackState==PlaybackState.Stopped,
+                    $"Windows speech interrupted during playback with open continuation, cancel to completion {cutClock.Elapsed.TotalMilliseconds:F2} ms");
+                Assert(interruptedBlock==(0,false),"No PCM returned from the read interrupted by the meter callback");
+                speechPipe.Writer.TryComplete();
+                SilentPlayer? freshSink=null;
+                outputTrial.TestPlayer=source=>freshSink=new SilentPlayer(source);
+                using var newAudio=new CancellationTokenSource(TimeSpan.FromSeconds(15));
+                await outputTrial.SpeakAsync("This is a fresh reply.",_=>{},newAudio.Token).WaitAsync(TimeSpan.FromSeconds(18));
+                Assert(freshSink?.Samples>0 && freshSink.PlaybackState==PlaybackState.Stopped,"New Windows speech plays to completion after cancellation");
             }
             // End of isolated offline checks. Desktop integration follows.
             {

@@ -699,12 +699,16 @@ public sealed class Voice : IDisposable
             var n = buffer.Read(bytes, offset, count);
             consumed?.Invoke();
             if(!current())return 0;
-            if(progress!=null){long total=progress.Total();progress.Played(total-buffer.BufferedBytes);}
+            long played=progress==null?0:progress.Total()-buffer.BufferedBytes;
             var pcm=MemoryMarshal.Cast<byte, short>(bytes.AsSpan(offset,n));
             // Before the reference, so that echo removal compares with what the speakers play.
             if(loudness?.Invoke() is int percent and <100)for(int i=0;i<pcm.Length;i++)pcm[i]=(short)(pcm[i]*percent/100);
-            output.Add(pcm);
             level(Meter(pcm));
+            // The meter can overlap a stop or route change. Do not hand
+            // retired audio to WaveOut or count it as heard by the user.
+            if(!current()){pcm.Clear();return 0;}
+            progress?.Played(played);
+            output.Add(pcm);
             return n;
         }
     }
