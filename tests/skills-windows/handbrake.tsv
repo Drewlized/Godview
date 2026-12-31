@@ -1,0 +1,33 @@
+# app	skill	start	words	expect
+handbrake	handbrake.open	-	pick a video to convert	title:^Open|Select|Source
+handbrake	handbrake.preferences	-	open the preferences	+Output Files
+handbrake	handbrake.log	-	show me the activity log	title:Log
+handbrake	handbrake.updates	-	is there a new version	
+handbrake	handbrake.dimensions	clip.y4m	i want to crop this clip	+Cropping:
+handbrake	handbrake.filters	clip.y4m	can you sharpen my video	new:Add Filter
+handbrake	handbrake.video	clip.y4m	use a different video codec	new:Constant Framerate
+handbrake	handbrake.audio	clip.y4m	pick the audio tracks	new:Selection Behavior ...
+handbrake	handbrake.subtitles	clip.y4m	put the subtitles on	new:Selection Behavior ...
+handbrake	handbrake.chapters	clip.y4m	show me the chapters	new:Create chapter markers
+handbrake	handbrake.metadata	clip.y4m	change the movie title	on:Metadata
+handbrake	handbrake.summary	clip.y4m	change the output format	on:Summary
+handbrake	handbrake.mkv	clip.y4m	make this video an mkv	
+handbrake	handbrake.mp4	clip.y4m	turn my movie into an mp4	
+handbrake	handbrake.web	clip.y4m	optimize this video for the web	on:Web Optimized
+handbrake	handbrake.web-off	clip.y4m	turn off web optimized	off:Web Optimized
+handbrake	handbrake.chapters-off	clip.y4m	leave out the chapter markers	off:Create chapter markers
+handbrake	handbrake.chapters-on	clip.y4m	keep the chapters	on:Create chapter markers
+handbrake	handbrake.flip	clip.y4m	mirror this video	on:Horizontal
+handbrake	handbrake.fast-1080	clip.y4m	convert this video to 1080p	+Fast 1080p30
+handbrake	handbrake.hq-1080	clip.y4m	use the best quality preset	new:HQ 1080p30 Surround
+handbrake	handbrake.fast-720	clip.y4m	save this video in 720p	new:Fast 720p30
+handbrake	handbrake.fast-480	clip.y4m	convert this clip to 480p	new:Fast 480p30
+handbrake	handbrake.discord	clip.y4m	make this video small enough for discord	new:Social 25 MB 1 Minute 720p60
+handbrake	handbrake.queue	clip.y4m	what is in the queue	title:Queue
+handbrake	handbrake.add	clip.y4m	put this video in the queue	
+handbrake	handbrake.preview	clip.y4m	show me a preview	title:Preview
+handbrake	handbrake.where	clip.y4m	change where the video is saved	title:^Save
+handbrake	handbrake.save-preset	clip.y4m	save these settings as my own preset	title:Preset
+handbrake	handbrake.default-preset	clip.y4m	make this my default preset	
+handbrake	handbrake.reload-preset	clip.y4m	undo my changes to the preset	
+handbrake	handbrake.subtitle-import	clip.y4m	import an srt	new:Selection Behavior ...
