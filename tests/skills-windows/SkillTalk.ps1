@@ -25,6 +25,8 @@ Set-Once 'Brain.cs' 'public Task Prepare()=>' 'public Task Prepare()=>Task.Compl
 Set-Once 'FastDesk.cs' 'bool key=step.Do==KnownDo.Key;' 'TalkProbe.Mark("may");bool key=step.Do==KnownDo.Key;'
 Set-Once 'FastDesk.cs' 'await host.Checkpoint(token).ConfigureAwait(false);' 'TalkProbe.Mark("uncovered");await host.Checkpoint(token).ConfigureAwait(false);TalkProbe.Mark("checkpoint");'
 Set-Once 'FastDesk.cs' 'host.Did?.Invoke(Looking' 'TalkProbe.Mark("sent");host.Did?.Invoke(Looking'
+Set-Once 'FastDesk.cs' 'var (page,bar)=BrowserParts(h);' 'TalkProbe.Mark("parts");var (page,bar)=BrowserParts(h);TalkProbe.Mark("parts "+(bar!=null));'
+Set-Once 'FastDesk.cs' 'bar.SetFocus();' 'bar.SetFocus();TalkProbe.Mark("focus set");'
 Set-Once 'FastLoop.cs' 'using var ears=world.Listen(inbox.Add);' 'TalkProbe.Mark("listen");using var ears=world.Listen(inbox.Add);TalkProbe.Mark("listening");'
 Set-Once 'FastLoop.cs' 'bool already=proof.Any && await Holds(proof)!=false;' 'TalkProbe.Mark("judged");bool already=proof.Any && await Holds(proof)!=false;'
 Set-Once 'KnownTurn.cs' 'job?.Ready?.Invoke();' 'TalkProbe.Mark("ready?");job?.Ready?.Invoke();TalkProbe.Mark("ready");'

@@ -69,6 +69,7 @@ public partial class Popup
                 bool ok=false;for(int i=0;i<12 && !(ok=await right());i++)await Task.Delay(400);
                 ok&=skill=="*" || TalkProbe.Skill==skill;
                 log.WriteLine((ok?"PASS ":"FAIL ")+$"“{words}” in {took:0.0} s, skill {(TalkProbe.Skill==""?"none":TalkProbe.Skill)}, questions {asked}{(asked>0?" “"+question+"”":"")}, title “{Title()}” · “{Answer.Text}”");
+                if(!ok && pages<0)log.WriteLine("    page says "+string.Join(" / ",(await Seen()).Where(n=>n.StartsWith("caught") || n=="nothing yet"))+", front "+Title());
                 // Where the time went, without words from the screen.
                 if(took>2)lock(turnLog)foreach(string line in turnLog.TakeLast(14))log.WriteLine("    "+line);
                 if(took>1)lock(TalkProbe.Marks)log.WriteLine("    marks "+string.Join(", ",TalkProbe.Marks.Take(40)));
