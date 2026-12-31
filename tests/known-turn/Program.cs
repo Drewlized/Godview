@@ -33,6 +33,7 @@ namespace DrewOrbit{
             internal nint Active=>h;
             internal static IFastWays? Other;
             internal IFastWays? Ways=>Other;
+            internal FastScreen From(FastScreen screen)=>screen;
             internal bool Looking,Looked;
             Action<FastChange>? ear;
             public Rectangle Area=>new(0,0,1000,1000);
