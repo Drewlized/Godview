@@ -15,6 +15,12 @@ internal static class WindowButtons
     static readonly Regex Title=new(@"^(?:minimi[sz]e|maximi[sz]e|restore down)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     static readonly Regex About=new(@"\b(?:windows?|tabs?|browsers?|chrome|edge|firefox|brave|opera|vivaldi|minimi[sz]e|maximi[sz]e|restore|shrink|smaller|bigger|larger|full ?screen|reload|refresh|back|forwards?|previous|go home|home ?page|bookmarks?|favou?rites?|downloads?|history|extensions?|add ?ons?|profile|address|url|toolbar|side ?bar|side panel|split|incognito|private|settings?|options|menu|zoom|read aloud|translate|install|passwords?|close|exit|quit|hide|fenster|ventana|fenêtre|finestra)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     internal static bool Frame(string name)=>Title.IsMatch(name.Trim()) || name.Trim().Equals("Restore",StringComparison.OrdinalIgnoreCase);
+    static readonly Regex Window=new(@"\b(?:windows?|minimi[sz]e\w*|maximi[sz]e\w*|restore|title ?bar|full ?screen)\b|\b(?:shrink|enlarge|smaller|bigger|larger)(?: (?:icon|button|symbol|sign))?$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    static readonly Regex Closing=new(@"\b(?:clos(?:e|es|ing)|x|cross|exit|quit|dismiss|shut|done|windows?)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    /// <summary>Something was asked for by its name or its look, and this is a button of the window that those words don't mean.
+    /// "The zoom in icon" is not Maximize, though the model says so every time when nothing else in the list fits.</summary>
+    internal static bool NotMeant(string named,string button,bool own)=>
+        Title.IsMatch(button.Trim()) || own && Frame(button)?!Window.IsMatch(named):button.Trim().Equals("Close",StringComparison.OrdinalIgnoreCase) && !Closing.IsMatch(named);
     /// <summary>The list for the planner without those buttons. The numbers of the others stay as they are.</summary>
     internal static string LeftOut(string tree,IReadOnlyList<SeenControl> items,string goal)
     {

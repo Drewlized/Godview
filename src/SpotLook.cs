@@ -14,7 +14,7 @@ internal static partial class SmallIcon{
     // Only a plain request to click one thing. Everything that changes something for good keeps its own way.
     internal static string Named(string goal){
         // What stands beside the words is asked for, not the words.
-        if(Placed(goal) is {} place)return Lasting(place.What)?"":place.What;
+        if(Placed(goal) is {} place)return Desktop.Sensitive(place.What) || Desktop.LastingEffect(place.What)?"":place.What;
         string named=Desktop.DirectLabel(goal);
         if(named.Length is <2 or >60 || Lasting(named))return "";
         var said=Regex.Match(goal,@"(?i)\b(?:click|press|tap|hit|select|choose|pick)(?: on)?(?: the| that| this)? (.{2,70}?)(?: please| for me)?[.!?]*$");
@@ -34,7 +34,7 @@ internal static partial class SmallIcon{
             if(Placed(goal) is {} said)return Meant(said,h,Environment.TickCount64) is {} place?await Beside(brain,h,place,picture,limit.Token):
                 new("stop",$"Which icon do you mean {said.Where} {said.Words}? Say what it shows, such as “the star {said.Where} {said.Words}”.",0,0);
             // Icons need a picture. Everything with a name is settled without one, in a fraction of the time.
-            var list=seen.Items.Where(c=>c.Kind!="Text" && c.Name.Trim().Length>0).ToArray();
+            var list=seen.Items.Where(c=>c.Kind!="Text" && c.Name.Trim().Length>0 && !WindowButtons.NotMeant(named,c.Name,c.WindowOwn)).ToArray();
             // One picture for every look, so they all show the same moment.
             string full="";
             Task<(List<Rectangle>,Size,string)> Copied()=>Task.Run(()=>{full=Operator.Capture(h,true);var sheet=Sheet(full);Took.Note("sheet of icons made");return sheet;},limit.Token);
@@ -85,7 +85,8 @@ internal static partial class SmallIcon{
     // First is the first guess on the sheet when its name didn't fit, and Twice says that the look at the whole window led to it again.
     sealed record Searched(Seen? Best,List<Seen> Tried,List<Rectangle> Icons,string Control="",Seen? First=null,bool Twice=false);
     static async Task<bool> Agrees(Brain brain,string full,Seen first,string named,bool twice,CancellationToken token){
-        if(first.Shows=="")return false;
+        // Seen as a trash can or a paper plane, it is not offered as something else. A quick yes would delete or send.
+        if(first.Shows=="" || Costly(first.Shows) || Lasting(first.Shows) || Lasting(Bare(first.Shows)))return false;
         string icon=(await Task.Run(()=>Alone(full,first.At),token)).Picture;
         // On 78 wrong spots "yes" alone was wrong 15 times. With one more sign it was wrong 6 times, and it kept 27 of 41 right ones.
         if(await AskOnce(brain,IsIt(named),icon,YesNo,2,token)!="yes")return false;

@@ -46,6 +46,10 @@ Check(Fake.Pictures==1 && Fake.Plans==1,"later steps still get the full look");
     Check(native=="2 Button Reload","in another program only the title buttons are left out");
     SeenControl[] bin=[new(1,"Button","Restore"),new(2,"Button","Restore",WindowOwn:true)];
     Check(WindowButtons.LeftOut("1 Button Restore\n2 Button Restore",bin,"recover the file I deleted")=="1 Button Restore","the program's own Restore stays, the one of the frame goes");
+    foreach(string named in new[]{"zoom in icon","gear","moon icon","bigger text icon","plus","expand icon"})Check(new[]{"Minimize","Maximize","Restore Down","Close"}.All(b=>WindowButtons.NotMeant(named,b,true)),"no button of the window is meant by: "+named);
+    foreach(var (named,button) in new[]{("maximize icon","Maximize"),("minimise button","Minimize"),("full screen icon","Maximize"),("bigger","Maximize"),("the button that makes the window smaller","Minimize"),("x","Close"),("red cross","Close"),("close button","Close"),("exit","Close"),("restore","Restore")})
+        Check(!WindowButtons.NotMeant(named,button,true),button+" can be meant by: "+named);
+    Check(!WindowButtons.NotMeant("bring back icon","Restore",false) && !WindowButtons.NotMeant("zoom in icon","Zoom in",false) && !WindowButtons.NotMeant("shut menu icon","Close menu",false),"the program's own buttons stay");
 }
 
 // A switch further down the page. Its state counts before the press, and a second thing of that name brings a question.

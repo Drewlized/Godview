@@ -126,13 +126,14 @@ public static partial class Desktop
     /// <summary>Everything in the list that can be pressed, for the model. Nothing private is in it, and nothing that sends, buys or deletes.</summary>
     internal static PickControl.Thing[] Pressable(IntPtr h,string goal="")
     {
-        var view=RequireView(h);var seen=new HashSet<(string,string)>();var all=new List<PickControl.Thing>();
+        var view=RequireView(h);var seen=new HashSet<(string,string)>();var all=new List<PickControl.Thing>();string named=goal==""?"":DirectLabel(goal);
         for(int n=0;n<view.Items.Count;n++){
             var i=view.Items[n];
             // A list to choose from often has no name. What it shows now tells which one it is.
             if(i.Kind=="ComboBox" && Shown(i).Length==0 && Clean(AddressOf(i.Element),72) is {Length:>0} shows && !Sensitive(shows))i.Caption=shows;
             string name=Clean(Shown(i),72);
             if(view.InPage>0 && n>=view.InPage && !PickControl.AboutWindow(goal) && PageRule.Frame.IsMatch(name))continue; // Close, Reload and Back of the browser are no answer to words about the page.
+            if(named!="" && WindowButtons.NotMeant(named,name,view.WindowOwn.Contains(n+1)))continue;
             if(!Clickable(i.Kind) && i.Kind!="Image" || name.Length==0 || Sensitive(name) || !seen.Add((i.Kind,name)))continue;
             double x=(i.Rect.Left+i.Rect.Width/2-view.Bounds.Left)/Math.Max(1,view.Bounds.Width),y=(i.Rect.Top+i.Rect.Height/2-view.Bounds.Top)/Math.Max(1,view.Bounds.Height);
             all.Add(new(n+1,name,i.Kind,(y<.25?"top":y>.75?"bottom":"middle")+" "+(x<1/3.0?"left":x>2/3.0?"right":"center")));
