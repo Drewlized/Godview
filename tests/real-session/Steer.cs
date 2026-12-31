@@ -60,7 +60,8 @@ static partial class Program{
             Check(Until(()=>GetForegroundWindow()==garden.Window,4000),"after Enter the program is in front again");
             Ends("the job goes on, and what was typed comes after it","List view;Map view;List view;");
         }
-        if(Working("nothing typed") && Box("nothing typed")){Press(0x0D);Ends("Enter in the empty box lets it go on","List view;Map view;");}
+        // Enter as soon as the box is there, a few times, because this once stopped the job.
+        foreach(int wait in new[]{0,60,150,400})if(Working("nothing typed") && Box("nothing typed")){Thread.Sleep(wait);Press(0x0D);Ends($"Enter in the empty box after {wait} ms lets it go on","List view;Map view;");}
         if(Working("the shortcut again") && Box("the shortcut again")){Press(0x11,0x12,0x49);Ends("the shortcut again lets it go on","List view;Map view;");}
         if(Working("correcting") && Box("correcting")){Keys("actually click the list view button");Press(0x0D);Ends("a correction takes the place of the job","List view;List view;");}
         if(Working("pausing") && Box("pausing")){
