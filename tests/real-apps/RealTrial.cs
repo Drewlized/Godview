@@ -176,8 +176,12 @@ internal static class RealTrial
                 .Any(a=>((ScrollPattern)a.GetCurrentPattern(ScrollPattern.Pattern)).Current.VerticalScrollPercent>0);
             case "dark":return Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1) is 0;
             case "fewer":return WindowsOf(who).Length<HadWindows;
-            // The files in the order in which the list shows them.
-            case "order":return Is(string.Join(", ",Items(front).Where(i=>i.Kind is "ListItem" or "DataItem" && !i.Off).Select(i=>i.Name)));
+            // How File Explorer itself says that it shows and sorts the files, such as "4 prop:System.ItemTypeText;".
+            case "folder":return Is(Quick(()=>{
+                dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;var all=new List<string>();
+                foreach(dynamic w in shell.Windows())try{all.Add($"{w.Document.CurrentViewMode} {w.Document.SortColumns}");}catch(Exception){}
+                Log("  folder view: "+string.Join(" | ",all));return string.Join(" | ",all);
+            },5000)??"");
             // At least so many of a hundred places in the window look different than before. It says that something changed, not what.
             case "picture":var (now,had)=(Picture(front),HadPicture);int other=now.Length!=had.Length?0:now.Where((v,i)=>Math.Abs(v-had[i])>24).Count();
                 Log($"  picture: {100.0*other/Math.Max(1,now.Length):0.0} of 100 places changed");return other*100.0/Math.Max(1,now.Length)>=double.Parse(value,System.Globalization.CultureInfo.InvariantCulture);

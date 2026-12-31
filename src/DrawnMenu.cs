@@ -121,7 +121,11 @@ public static partial class Desktop
                     continue;
                 }
                 // An entry that is turned off leaves its menu open.
-                for(int i=0;i<25 && IsWindowVisible(menu);i++)if(ct.WaitHandle.WaitOne(60))ct.ThrowIfCancellationRequested();
+                for(int i=0;i<25 && IsWindowVisible(menu);i++){
+                    if(ct.WaitHandle.WaitOne(60))ct.ThrowIfCancellationRequested();
+                    // GIMP doesn't count a click that comes in the first moment after the menu opened. The menu still being there says so.
+                    if(i==14 && IsWindowVisible(menu))Press(null!,false,Centre(seen[place]));
+                }
                 if(IsWindowVisible(menu)){Close();return new($"I clicked “{name}”, but it didn’t do anything. It may be turned off right now.");}
                 return Told($"Chose “{name}”{(drawn==""?"":$" in the {inside}")}.",Regex.IsMatch(seen[place].Text,@"(?:…|\.{2,})$"));
             }

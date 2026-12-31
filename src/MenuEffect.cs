@@ -39,7 +39,7 @@ internal static class MenuEffect
         string name=MenuRequest.Label(label);
         if(name=="")return true;
         // A window follows first, and there it is still the person's to say yes.
-        if(Regex.IsMatch(label.Split('\t')[0],@"(?:\u2026|\.{2,})\s*$"))return false;
+        if(Regex.IsMatch(label.Split('\t')[0],@"(?:\u2026|\.{2,})\s*(?:(?:(?:Ctrl|Alt|Shift|Win)\s*\+.*|F\d{1,2}))?$"))return false;
         string[] inside=[..menus.Select(MenuRequest.Label).Where(m=>m.Length>0)];
         if(Fresh.IsMatch(name) || Marking.IsMatch(name))return false;
         if(inside.Any(Player.IsMatch) && Playing.IsMatch(name))return false;

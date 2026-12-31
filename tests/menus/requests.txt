@@ -1,7 +1,7 @@
 # Same form as tests/real-apps/requests.txt. Every request names an entry that is inside a menu when the request starts.
 app | m-notepad | notepad | notepad.exe :: $FILES\notes.txt
 open the edit menu and choose select all | sel:Pancakes on Sunday | esc
-click zoom in in the zoom submenu of the view menu | see:^1[1-9]0 ?% | esc
+click zoom in in the zoom submenu of the view menu | picture:0.4 | esc
 go to edit, then go to | see:^Go to line|^Line number | esc
 right click the text and choose select all | sel:Pancakes on Sunday | esc;press Cancel;keys 36
 choose page setup from the file menu | see:^(Page Setup|Orientation|Portrait) | esc
@@ -18,8 +18,8 @@ app | m-explorer | explorer | explorer.exe :: $FILES
 right click notes.txt and choose properties | see:(?i)notes.* Properties$ | esc
 right click budget and choose copy as path | clip:budget | esc;shut explorer:Properties
 right click the recipes folder and choose rename | focus:Edit | esc
-click view and choose details | see:^Date modified | esc
-in the sort menu choose type | order:plan.*holiday | esc
+click view and choose details | folder:^4  | esc
+in the sort menu choose type | folder:System.ItemType | esc
 click new and choose folder | file:(?i)^New folder | esc
 right click notes.txt, show more options, create shortcut | file:(?i)notes.*(shortcut|lnk) | esc
 right click an empty spot, choose new, then text document | file:(?i)New Text Document | esc

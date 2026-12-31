@@ -44,7 +44,9 @@ public static partial class Desktop
             try{return look.Wait(most+400,ct)?look.Result:default;}catch(AggregateException){return default;}
         }
         OlderPart? Root()=>OlderRoot(h,0xFFFFFFFC,typeof(IAccessible).GUID,out var root)==0 && root!=null?new(root,0):null;
-        var (part,menu)=Soon(late=>Root() is {} root?OlderFind(root,ask,late):default);
+        var (part,menu)=Soon(late=>Root() is {} root?OlderFind(root,ask,late):default,
+            // All eleven menus of LibreOffice take longer than one.
+            ask.Anywhere && AutomationClass(h).StartsWith("SALFRAME",StringComparison.Ordinal)?3000:1100);
         // LibreOffice fills a menu when it opens for the first time and keeps it then.
         if(part==null && !(ask.OwnWords && ask.Anywhere) && AutomationClass(h).StartsWith("SALFRAME",StringComparison.Ordinal)){
             var tops=Soon(late=>Root() is {} root && OlderBar(root,late) is {} bar?bar.Kids().Where(k=>k.Name!="" && (ask.Anywhere || MenuRequest.Fits(ask.Steps[0],k.Name)>=2)).Take(14).ToArray():null)??[];
@@ -117,8 +119,10 @@ public static partial class Desktop
         }
         MenuTrip.Trace?.Invoke($"menu older look “{string.Join(" > ",ask.Steps)}”: {found.Count}{(late()?" late":"")}{string.Concat(found.Take(4).Select(f=>$" · “{f.Item1.Name}” in “{f.Item2}” state {f.Item1.State:x}"))} · {string.Join(", ",at.Take(20).Select(k=>k.Name))}");
         // The same entry can be in two menus. One that is turned off is not the one that was meant.
-        if(found.Count>1)found.RemoveAll(f=>(f.Item1.State&(1|0x8000))!=0);
-        if(late() || found.Count!=1 || (found[0].Item1.State&(1|0x8000))!=0)return default;
+        // VLC and LibreOffice say of every entry in a closed menu that it is out of sight, so there only "turned off" counts.
+        int unfit=Regex.IsMatch(ask.App,@"^(?:vlc|soffice(?:\.bin)?)$",RegexOptions.IgnoreCase)?1:1|0x8000;
+        if(found.Count>1)found.RemoveAll(f=>(f.Item1.State&unfit)!=0);
+        if(late() || found.Count!=1 || (found[0].Item1.State&unfit)!=0)return default;
         return found[0];
     }
 }
