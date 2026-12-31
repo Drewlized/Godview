@@ -1,7 +1,7 @@
 name: Tab identity
 on:
   push:
-    branches: [integration/lead-audio-baseline-20261229, main]
+    branches: [integration/lead-audio-baseline-20261229, main, astra/faster-tests]
     paths: ['src/Desktop.cs','src/InspectionGuard.cs','src/Presence.cs','src/QuietInput.cs','src/OrdinalTabs.cs','src/TabContinuation.cs','src/TabWork.cs','src/TabFocus.cs','src/Recovery.cs','src/WindowActions.cs','src/WindowControl.cs','src/Navigation.cs','src/ExplorerRename.cs','tests/tab-identity/**','tests/explorer-tabs/**','.github/workflows/tab-identity.yml']
   pull_request:
     branches: [integration/lead-audio-baseline-20261229]
@@ -9,18 +9,39 @@ on:
 permissions:
   contents: read
 jobs:
-  chrome:
+  publish:
     runs-on: windows-2025
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 0
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
       - run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tab-program-${{ github.run_id }}
+          path: artifacts/program/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+  chrome:
+    needs: publish
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tab-program-${{ github.run_id }}
+          path: artifacts/program
       - name: Real Chrome tab selection in a disposable hosted session
         shell: pwsh
         env:
@@ -52,6 +73,7 @@ jobs:
             Remove-LocalUser -SID $account.SID
           }
   explorer:
+    needs: publish
     runs-on: windows-2025
     timeout-minutes: 12
     steps:
@@ -61,7 +83,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+      - uses: actions/download-artifact@v4
+        with:
+          name: tab-program-${{ github.run_id }}
+          path: artifacts/program
       - name: Real File Explorer tabs in a disposable hosted session
         shell: pwsh
         env:

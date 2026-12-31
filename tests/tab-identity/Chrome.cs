@@ -114,7 +114,18 @@ internal static partial class Chrome
                 }, 4000), $"Expected {expected}, last visible page was {Volatile.Read(ref seen)}");
                 Guard();
             }
-            Thread.Sleep(900);
+            var chrome = AutomationElement.FromHandle(window);
+            int Tabs() => chrome.FindAll(TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem))
+                .Cast<AutomationElement>().Count(t => t.Current.Name.StartsWith("P010 "));
+            void WaitForStrip(int count) {
+                Require(SpinWait.SpinUntil(() => {
+                    Guard();
+                    try { return Tabs() == count; }
+                    catch (ElementNotAvailableException) { return false; }
+                }, 4000), $"Expected {count} fixture tabs in the accessibility tree");
+            }
+            WaitForStrip(3);
             Guard();
             Console.WriteLine($"Windows={Environment.OSVersion.Version} Chrome={browser.MainModule?.FileVersionInfo.FileVersion}");
             Require(GetCursorPos(out var pointer), "Cursor unavailable");
@@ -172,6 +183,7 @@ internal static partial class Chrome
                 choose(window, relative("next tab"), cancel.Token, false, () => { Guard(); cancel.Cancel(); });
                 throw new Exception("Missing cancellation");
             } catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
+            // Keep all three negative observation windows to catch late dispatch.
             Thread.Sleep(250);
             Verify("Bravo");
             Require(Volatile.Read(ref transitions) == unchanged, "Unexpected intermediate page");
@@ -246,14 +258,13 @@ internal static partial class Chrome
                 Guard();
                 invoke.Invoke();
             }
-            var chrome = AutomationElement.FromHandle(window);
             // Fixture setup uses only this disposable tab's close button.
             var bravo = Unique(chrome, ControlType.TabItem, "P010 Bravo");
             Require(bravo.GetCurrentPropertyValue(SelectionItemPattern.IsSelectedProperty) is true,
                 "Expected Bravo before close");
             Invoke(Unique(bravo, ControlType.Button, "Close"));
             Verify("Charlie");
-            Thread.Sleep(500);
+            WaitForStrip(2);
             Route("switch tabs", "Alpha");
             Route("switch to the other tab", "Charlie");
             var reopen = Method("ReopenTab").CreateDelegate<Func<nint, CancellationToken, Action, string>>();
@@ -262,7 +273,7 @@ internal static partial class Chrome
             Require(reopened == "The browser reopened a tab.", "Reopen unverified: " + reopened);
             Verify("Bravo");
             Console.WriteLine("PASS closed Bravo, switched on a two-tab strip, reopened Bravo by actual browser shortcut");
-            Thread.Sleep(500);
+            WaitForStrip(3);
 
             var toolbar = Method("ToolbarAction").CreateDelegate<Func<nint,string,CancellationToken,Action,Action<string>,string>>();
             int loaded = Volatile.Read(ref transitions);
@@ -273,7 +284,15 @@ internal static partial class Chrome
             Console.WriteLine("PASS reload -> new Bravo document");
             Invoke(Unique(chrome, ControlType.Hyperlink, "Visit Delta"));
             Verify("Delta");
-            Thread.Sleep(300);
+            Require(SpinWait.SpinUntil(() => {
+                Guard();
+                try {
+                    return chrome.FindAll(TreeScope.Descendants,
+                        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document))
+                        .Cast<AutomationElement>().Any(d => !d.Current.IsOffscreen &&
+                            d.Current.Name.StartsWith("P010 Delta", StringComparison.Ordinal));
+                } catch (ElementNotAvailableException) { return false; }
+            }, 4000), "Delta document unavailable to accessibility");
             string back = (string)Method("FollowResult").Invoke(null, [window,"back",timeout.Token,null,false,null,null,false])!;
             Require(back.StartsWith("Showing "), "Back unverified: " + back);
             Verify("Bravo");
@@ -301,9 +320,6 @@ internal static partial class Chrome
             Console.WriteLine("PASS go back works after the saved step expires, undo still refuses");
 
             // "Close it" must close only the tab in view.
-            int Tabs() => chrome.FindAll(TreeScope.Descendants,
-                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem))
-                .Cast<AutomationElement>().Count(t => t.Current.Name.StartsWith("P010 "));
             int open = Tabs();
             Require(open == 3, $"Expected three tabs, found {open}");
             string closed = (string)Method("CloseRequested").Invoke(null, [window, "it", timeout.Token])!;
