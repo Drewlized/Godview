@@ -52,6 +52,9 @@ if(($desktop -split [regex]::Escape($same)).Count -ne 2){throw 'The administrato
 $desktop.Replace($same,"static bool StandardUser(uint pid)=>true;`n    static bool RealStandardUser(uint pid)")|Set-Content -NoNewline "$work/Desktop.cs"
 dotnet publish "$work/DrewOrbit.csproj" -c Release -r win-x64 --self-contained ($env:RUNNER_ARCH -eq 'ARM64' ? 'true' : 'false') -p:StartupObject=DrewOrbit.RealTrial -o "$work/app" | Select-String 'error|DrewOrbit ->'
 if($LASTEXITCODE){throw 'Build failed'}
+# The first sign-in page of Windows 11 stands in front of everything on a hosted computer.
+$oobe='HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE';$null=New-Item -Force $oobe;Set-ItemProperty $oobe DisablePrivacyExperience 1 -Type DWord
+Get-Process WWAHost -ErrorAction SilentlyContinue|Stop-Process -Force
 $page=Start-Process pwsh -ArgumentList '-NoProfile','-File',"$PSScriptRoot/page.ps1" -PassThru -WindowStyle Hidden
 try{
   $run=Start-Process "$work/app/DrewOrbit.exe" -WorkingDirectory $out -PassThru
