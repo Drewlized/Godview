@@ -1,0 +1,114 @@
+name: Existing Windows tests
+on:
+  push:
+    branches: [windows-tests/web-search]
+permissions:
+  contents: read
+concurrency:
+  group: existing-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    name: ${{ matrix.group }}
+    runs-on: windows-2025
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [flow, projects-words]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build the app
+        shell: pwsh
+        run: |
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+      - name: Switch the new parts on
+        if: matrix.group == 'flow-switches-on'
+        shell: pwsh
+        run: foreach ($n in 'ORBIT_EDIT_TEXT', 'ORBIT_BEFORE_AFTER', 'ORBIT_LONGER_JOBS') { "$n=1" >> $env:GITHUB_ENV }
+      - if: matrix.group == 'conversation'
+        run: dotnet run -c Release --project tests/in-front-again
+      - name: Run
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/Existing.ps1 -ScriptArgs "-Group ${{ matrix.group }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: existing-${{ matrix.group }}
+          path: out/
+          retention-days: 14
+  own-checks:
+    # The app's own checks (--verify), of this version and of main for comparison.
+    name: own-checks-${{ matrix.version }}
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [this]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          if ('${{ matrix.version }}' -eq 'main') { git fetch -q origin main; git rm -rqf src; git checkout -q 0139d33b -- src; if ($LASTEXITCODE) { throw 'No main' } }
+          function Check($name) {
+            dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o "artifacts/$name"
+            if ($LASTEXITCODE) { throw 'Build failed' }
+            New-Item -ItemType Directory -Force "out/$name" | Out-Null
+            $p = Start-Process (Resolve-Path "artifacts/$name/DrewOrbit.exe") -ArgumentList '--verify' -WorkingDirectory "out/$name" -PassThru; $null = $p.Handle
+            if (!$p.WaitForExit(480000)) { $p.Kill($true); 'TIMEOUT' }
+            $t = @(Get-Content "out/$name/verification.txt")
+            "== $name exit $($p.ExitCode), passed $(@($t -match '^PASS').Count), failed $(@($t -match '^(FAIL|WRONG)').Count), complete $($t -contains 'COMPLETE')"
+            $t | Where-Object { $_ -notmatch '^PASS' } | Select-Object -First 80
+            '-- the changed part'; $t | Where-Object { $_ -match 'Two readings beside a running|A lost N is put|Only a refusal is taken|A yes without a question' }
+            '-- last lines'; $t | Select-Object -Last 4
+            return
+          }
+          $first = Check 'as-is'; $first
+          if ($first -match 'complete True') { exit 0 }
+          # The first failure ends the checks. Go on after each one to see them all.
+          $f = 'src/Verify.cs'; $s = [IO.File]::ReadAllText("$PWD/$f"); $old = 'if(!valid)throw new Exception(name);'
+          if (!$s.Contains($old)) { throw 'The check has another form' }
+          [IO.File]::WriteAllText("$PWD/$f", $s.Replace($old, 'if(!valid){Log("WRONG  "+name);Environment.ExitCode=1;return;}'))
+          Check 'all'; exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: own-checks-${{ matrix.version }}
+          path: out/
+          retention-days: 14
+  search-words:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build with the test hook
+        shell: pwsh
+        run: |
+          pip install -q pywin32 psutil pillow
+          python tests/windows-trial/spoken/apply.py src scratch
+          if ($LASTEXITCODE) { throw 'The test hook does not fit this version' }
+          dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+      - name: Two searches and one sentence that is none
+        shell: pwsh
+        run: python tests/windows-trial/search_words.py program
+
+
