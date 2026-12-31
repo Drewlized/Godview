@@ -171,6 +171,7 @@ public partial class Popup
             var look=next??(()=>job.Files!=null?job.Files.Prepare(job.Request.Files[at]):job.Sheets!=null?job.Sheets.Prepare(job.Request.Sheets[at]):job.Office!.Prepare(job.Request.Office[at]));
             next=null;
             var step=await Safely(look,token);
+            if(step.Inside!=null)step=await LookInside(step,token);
             if(step.NotMine)return said==""?null:said+"I couldn’t tell what the next part means, so I stopped there.";
             if(step.Reply is {} reply){
                 said+=reply+" ";

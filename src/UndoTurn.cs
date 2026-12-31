@@ -30,7 +30,7 @@ public partial class Popup
         bool named=undoNamed is {} told && ReferenceEquals(told.Job,job) && Environment.TickCount64-told.At<=60000;
         undoNamed=null;
         if(ask==UndoAsk.What && job!=null)undoNamed=(job,Environment.TickCount64);
-        if(ask==UndoAsk.What)return job==null?"I have no changes to undo. I remember them for 12 hours, only while Godview is open.":
+        if(ask==UndoAsk.What)return job==null?"I have no changes to undo. I remember them for 12 hours while Godview is open, and files I named or sorted by what is in them for a week.":
             UndoRequest.Plan(job.Steps).Replace("I’ll undo","I can undo")+" Say “undo the job” to do it.";
         // Only the last job. When that one can't be undone, an older one isn't taken in its place.
         folder&=ask==UndoAsk.That;
@@ -45,7 +45,7 @@ public partial class Popup
         switch(choice){
             case UndoChoice.NotMine:return null;
             case UndoChoice.Nothing:
-                return UndoLog.LastChange() is {} only?"I can’t undo my last job. "+UndoRequest.Cannot(only.Steps):"I have no changes to undo. I remember them only while Godview is open.";
+                return UndoLog.LastChange() is {} only?"I can’t undo my last job. "+UndoRequest.Cannot(only.Steps):"I have no changes to undo. I remember most of them only while Godview is open.";
             case UndoChoice.Which:
                 undoNamed=(job!,Environment.TickCount64);
                 return $"Do you mean my last job ({job!.Steps.Last(s=>s.CanGoBack).Say}), or the app in front? Say “undo the job” or “press undo”.";

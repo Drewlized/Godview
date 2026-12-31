@@ -44,7 +44,7 @@ namespace DrewOrbit{
     internal sealed record JobItem;
     internal sealed record JobChange(string Kind,string From,string To,string[][]? Before=null,string[][]? After=null,string? Stamp=null){internal OfficeUndo? Undo{get;init;}}
     internal sealed record OfficeUndo(string Did,Func<string?>? Back=null,string Why="");
-    internal sealed record JobReport(string Asked,JobItem[] Items,JobChange[] Changes,bool Stopped,string Text);
+    internal sealed record JobReport(string Asked,JobItem[] Items,JobChange[] Changes,bool Stopped,string Text){internal bool Lasts=>false;}
     internal static class DirectTurns{
         internal static event Action<JobReport>? Finished;internal static Func<string,string?>? StampOf;
         internal static readonly List<JobChange> Put=new();internal static string? Answer;

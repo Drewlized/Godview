@@ -90,7 +90,7 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
         return WithView(job,view=>job.Verb switch{
             FileVerb.Sort=>Sort(job,view!),FileVerb.Search=>Search(job,view!),FileVerb.Properties when job.Items==null=>Properties(job,view!),FileVerb.View=>View(job,view!),FileVerb.Invert or FileVerb.Select or FileVerb.Deselect=>Mark(job,view!),
             _=>Pick(job,view,job.Items!,paths=>job.Verb switch{
-                FileVerb.Count=>Count(job,view,paths),FileVerb.Rename=>Rename(paths[0],job.Names[0]),FileVerb.Properties=>Properties(view,paths[0]),FileVerb.Recycle=>Recycle(paths),_=>Carry(job,view,paths)})});
+                FileVerb.Count=>Count(job,view,paths),FileVerb.Rename=>Rename(paths[0],job.Names[0]),FileVerb.Properties=>Properties(view,paths[0]),FileVerb.Recycle=>Recycle(paths),FileVerb.NameInside or FileVerb.SortInside=>Inside(job,paths),_=>Carry(job,view,paths)})});
     }
 
     /// <summary>The window in front, the only one, or a question. A job on a named place needs no window.</summary>
@@ -123,7 +123,7 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
             if(chosen.Length>1 && set.One)return DirectStep.Say($"{chosen.Length} items are selected. Select only one{(job.Verb==FileVerb.Rename?" to rename it":"")}.");
             return then(chosen);
         }
-        folder=set.Place!=""?explorer.Place(set.Place)??"":view!.Folder;
+        folder=set.Place=="screenshots"?Path.Combine(explorer.Place("pictures")??"","Screenshots"):set.Place!=""?explorer.Place(set.Place)??"":view!.Folder;
         if(folder=="" || !Directory.Exists(folder))return DirectStep.Say(set.Place!=""?$"I couldn’t find your {set.Place} folder.":$"“{view!.Title}” is not an ordinary folder. Open the folder that has the files.");
         if(Barred(folder) is {} why && job.Verb is not (FileVerb.Count or FileVerb.Select or FileVerb.Deselect or FileVerb.Properties))return DirectStep.Say($"I left {Label(folder)} alone because {why}.");
         string[] all;
@@ -331,7 +331,7 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
         }};
     }
     const int Deep=50000;
-    static (DateTime,DateTime,long) Stamp(string path)
+    internal static (DateTime,DateTime,long) Stamp(string path)
     {
         try{
             var i=new FileInfo(path);
