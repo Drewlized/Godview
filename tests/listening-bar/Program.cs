@@ -52,20 +52,23 @@ Check(BarStory.Ending("Opened Chrome. Nothing else changed.",true)?.Item1==BarKi
 // Words come in calmly.
 {
     var b=new BarStory();string? Bar(long at)=>b.Show(At(at),null)?.Title;
-    b.Hear("Open",0,true);b.Hear("Open the",300,true);b.Hear("Open the spotty",600,true);
+    b.Hear("Open",0);b.Hear("Open the",300);b.Hear("Open the spotty",600);
     Check(Bar(610)=="Open the spotty" && b.Edits==0,"new words join at once");
-    b.Hear("Open the Spotify app",900,true);Check(Bar(910)=="Open the spotty","one different reading changes nothing");
-    b.Hear("Open the Spotify app and",1200,true);Check(Bar(1210)=="Open the Spotify app and" && b.Edits==1,"two that agree do, once");
-    b.Hear("Open the Spotify app, and play",1500,true);Check(Bar(1510)=="Open the Spotify app, and play" && b.Edits==1,"commas and capitals are no change");
-    b.Hear("Hope in this body",1800,true);b.Hear("Open the Spotify app and play music",2100,true);
+    b.Hear("Open the Spotify app",900);Check(Bar(910)=="Open the spotty","one different reading changes nothing");
+    b.Hear("Open the Spotify app and",1200);Check(Bar(1210)=="Open the Spotify app and" && b.Edits==1,"two that agree do, once");
+    b.Hear("Open the Spotify app, and play",1500);Check(Bar(1510)=="Open the Spotify app, and play" && b.Edits==1,"commas and capitals are no change");
+    b.Hear("Hope in this body",1800);b.Hear("Open the Spotify app and play music",2100);
     Check(Bar(2110)=="Open the Spotify app and play music" && b.Edits==1,"one wrong reading in between never shows");
-    b.Hear("Open the Spotify app",2400,true);Check(Bar(2410)=="Open the Spotify app and play music","a shorter reading waits too");
-    b.Hear("Open the Spotify app",2700,true);Check(Bar(2710)=="Open the Spotify app","until it comes twice");
+    b.Hear("Open the Spotify app",2400);Check(Bar(2410)=="Open the Spotify app and play music","a shorter reading waits too");
+    b.Hear("Open the Spotify app",2700);Check(Bar(2710)=="Open the Spotify app","until it comes twice");
     b.Hear("Open Spotify and play jazz",3000,true,true);Check(Bar(3010)=="Open Spotify and play jazz" && b.Edits==3,"the whole sentence is final");
     b.Hear("Close",3300,true);Check(Bar(3310)=="Close" && b.Edits==3,"the next sentence starts fresh");
     b.Hear("",3400,true);Check(Bar(3410)=="Listening","no words after all: nothing wrong stays");
     b.Hear("close it",3500);b.Hear("",3600);Check(Bar(3610)=="close it","silence from the quick reader removes nothing");
     b.Hear("What",3600+BarStory.WordsMs,true);Check(Bar(3610+BarStory.WordsMs)=="What","after a while a new sentence starts");
+    // The careful reader shows only what it read twice, so its words need no third reading.
+    b=new();b.Hear("In store",0,true);b.Hear("Install Audacity",300,true);Check(Bar(310)=="Install Audacity" && b.Edits==1,"the careful reader corrects at once");
+    b.Hear("Install",600,true);Check(Bar(610)=="Install Audacity" && b.Edits==1,"and takes nothing away while it isn't sure of the rest");
     b.Why(HearReason.QueueFull,"x",9000);Check(b.Show(At(9010,4),null)==null,"a reason never covers a question");
 }
 

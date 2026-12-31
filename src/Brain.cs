@@ -213,6 +213,9 @@ internal sealed class Brain : IDisposable
     int generation;
     string releaseReason="worker released";
     internal static Func<string,string>? Vocabulary;
+    // Covers sentences in a picture that are meant for the model, not for the person. Receives the picture, the request and a way to ask this model in text.
+    // The second part looks at the finished answer: true when it rests on a line that is only a claim.
+    internal static Func<string,string,Func<string,string,CancellationToken,Task<string>>,CancellationToken,Task<(string Picture,Func<string,CancellationToken,Task<bool>>? OnlyClaimed)>>? CleanPicture;
     internal string Backend {get;private set;}="Detecting";
     public string Model { get; set; } = "8B";
     internal string UsageHint(){
@@ -695,6 +698,10 @@ internal sealed class Brain : IDisposable
         if(!ReferenceEquals(remote,Online))throw new OperationCanceledException("Provider changed.");
         if(send && (picture!=null || planner!=null || localFrame) && !OnlineVision)
             throw new IOException("Use a local model or enable vision and desktop context for this provider.");
+        Func<string,CancellationToken,Task<bool>>? onlyClaimed=null;
+        // The sorting has its own place in the engine, so the next plan doesn't have to read its rules again.
+        if(picture!=null && planner==null && CleanPicture is {} clean)
+            (picture,onlyClaimed)=await clean(picture,UserWords(prompt,true),(rules,text,ct)=>GenerateCore(text,null,_=>{},ct,rules,false,false,wanted,offlineOnly,shape:send?null:new(4,PictureOrders.Verdicts)),token);
         int requestGeneration=0;
         var loading=new Stopwatch();
         if(!send){
@@ -738,6 +745,7 @@ internal sealed class Brain : IDisposable
                 if(!CurrentRequest())throw new OperationCanceledException("Provider changed.");
                 CloudNotice=null;
                 if(planner==null){
+                    if(onlyClaimed!=null && await onlyClaimed(output,token))output+=PictureClaims.Notice;
                     stream(output);
                     if(!localFrame)Answered(output,picture!=null);
                     cloudHistory.Add((userWords,WithoutNotice(output)));
@@ -800,6 +808,7 @@ internal sealed class Brain : IDisposable
         if(!CurrentRequest())throw new OperationCanceledException("The local model changed while this response was running.");
         token.ThrowIfCancellationRequested();
         if(planner!=null)return response;
+        if(onlyClaimed!=null && await onlyClaimed(response,token))response+=PictureClaims.Notice;
         stream(response);
         if(!localFrame)Answered(response,picture!=null);
         if(!localFrame)Remember(history,userWords,WithoutNotice(response));

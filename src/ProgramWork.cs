@@ -213,7 +213,7 @@ public static partial class Desktop
     {
         for(long end=Environment.TickCount64+ms;;){
             ct.ThrowIfCancellationRequested();
-            try{if(done())return true;}catch(ElementNotAvailableException){}
+            try{if(done())return true;}catch(Exception e)when(Unreadable(e)){}
             if(Environment.TickCount64>=end)return false;
             ct.WaitHandle.WaitOne(50);
         }

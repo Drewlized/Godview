@@ -23,7 +23,11 @@ foreach(string mode in new[]{"reset","timeout","cancel","fault"}){
     var pending=capture.Read(Blocked,mode=="timeout"?TimeSpan.FromMilliseconds(50):limit,stop.Token);
     await started.Task.WaitAsync(limit);
     try{
-        if(mode=="reset")capture.Invalidate();
+        if(mode=="reset"){
+            capture.Invalidate();
+            Check(await pending.WaitAsync(TimeSpan.FromSeconds(2))==null && !release.IsSet,
+                "reset releases the wait while native capture is still blocked");
+        }
         if(mode=="cancel")stop.Cancel();
         if(mode is "cancel" or "timeout"){
             try{await pending;throw new Exception("Wait should end");}

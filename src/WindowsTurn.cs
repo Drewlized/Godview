@@ -67,10 +67,13 @@ public partial class Popup
         open.Ask is {} plan?HeardRequest.Agrees(cmd,askedAbout,plan.Controls.Length+(plan.Page==null?0:1)==1?plan.Summary:"")?"yes":cmd:
         // Stricter, because one of the files can be named in the reply. The question itself holds other people's words.
         open.Direct is {YesNo:true} direct?DirectYes.Refuses(cmd)?"no":DirectYes.Agrees(cmd,direct.Asked,direct.Button,direct.Sends)?"yes":cmd:
+        // "Press “Send”?" is also answered with "press it" and "send it". "Leave it" is a no, also when the button is "Leave".
+        open.Each is {Once:true} once?HeardRequest.OnlyDeclines(cmd)?"no":WindowsControl.YesNo(cmd)!=false && HeardRequest.Agrees(cmd,askedAbout,once.Question,once.Name)?"yes":cmd:
         // "Undo it" is a yes too, because that is all that may be left of "yeah, undo it".
         open.Window==undoQuestion.Window?UndoRequest.Reply(cmd):
-        open.Each!=null && HeardRequest.Agrees(cmd,askedAbout)?"yes":cmd;
+        open.Each is {} each && (HeardRequest.Agrees(cmd,askedAbout) || each.Back!=null && HeardRequest.Keeps(cmd))?"yes":cmd;
 
+    partial void HideAsked(); // The arrow of an answered question, in PressAsk.cs.
     async Task<string?> WindowsTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token)
     {
         // "Yes, and close Chrome" is a yes and a request of its own.
@@ -89,11 +92,12 @@ public partial class Popup
         windowsRequest=open!=nothingOpen && WindowsControl.Unclear(cmd)?askedAbout:q;
         // "That's enough" ends an open question. It is no remark for the AI model.
         if(open!=nothingOpen && StopRequest.Enough(cmd)){windowsFix=null;return "Okay. Nothing was changed.";}
+        long after=Now-windowsAskedAt;bool clicked=false;
         // The one click rule. It runs before any question reads its answer, so a new
         // kind of question is covered without doing anything.
         if(open.Click && ClickFirst(open,cmd) is var (what,button)){
             await Review(q,what,button,token,true);
-            open=open with{Click=false};
+            open=open with{Click=false};clicked=true;
         }
         if(open.Ask is {} pending){
             // "Okay" or "sure" may only mean that the question was heard. Ask it again.
@@ -111,9 +115,17 @@ public partial class Popup
                 return await RunNamedWindow(named,token);
             }
         }
-        if(open.Each is {} each){
+        // Asked once and never again: a yes, or it is left alone.
+        if(open.Each is {Once:true} once){
+            HideAsked();
+            var answer=clicked?WindowsControl.OneReply.Yes:WindowsControl.ReadOnce(cmd,after,open.Click);
+            if(answer==WindowsControl.OneReply.Yes)return await once.Run(token);
+            if(answer!=WindowsControl.OneReply.Other)return answer==WindowsControl.OneReply.No?"Okay. I left it alone.":"I wasn’t sure, so I left it alone.";
+        }
+        else if(open.Each is {} each){
             if(WindowsControl.Unclear(cmd)){Ask(open,45);return each.Question;}
             if(WindowsControl.YesNo(cmd) is bool agreed){
+                if(!agreed && each.Back is {} back)return back();
                 // "No" means the wrong task was guessed. "Not now", "skip it" and "no thanks" mean that nothing should happen.
                 if(!agreed)return each.No!=null && WindowsSettings.Words(cmd) is "no" or "nope" or "nah"?await each.No(token):"Okay. I left it alone.";
                 return await each.Run(token);
@@ -154,11 +166,13 @@ public partial class Popup
             // An installed app with the same name keeps its own route.
             if(!settings.Named && await Task.Run(()=>Apps.AppRequest(cmd),token).WaitAsync(TimeSpan.FromSeconds(3),token)!=null)return null;
             await AllowWindowsStep(q,"Open "+settings.Page.Title+" in Settings?","Open",token);
-            windows.OpenPage(settings.Page.Uri);
+            if(!await PageSeen(settings.Page.Title,token))return "You’re using the page that is open, so I didn’t open "+settings.Page.Title+".";
+            windows.OpenPage(settings.Page.Uri);PageShown();
             return WindowsSettings.Opening(settings);
         }
         if(WindowsSettings.Several(cmd,browser) is {} several){
             // Opening a page changes nothing, so the first one opens and the rest wait for their name.
+            if(!System.Text.RegularExpressions.Regex.IsMatch(cmd,@"\bor\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase))return await ShowPages(q,several,token);
             await AllowWindowsStep(q,"Open "+several[0].Title+" in Settings?","Open",token);
             windows.OpenPage(several[0].Uri);
             Ask(new(null,0,several[1..],false),45);
@@ -238,9 +252,8 @@ public partial class Popup
             await TaskCheckpoint(token);
             RequireReadyToDispatch();
             State(2,"Acting");
-            windows.OpenPage(page.Page.Uri);
-            results.Add(WindowsSettings.Opening(page));
-            if(plan.Next is {} next){Ask(new(null,0,[next],false),45);results.Add("Settings shows one page at a time. Say “"+next.Title+"” for the other one.");}
+            if(plan.Next is {} next)results.Add(await ShowPages("",[page.Page,next],token)+(page.Changes?" I haven’t changed anything. The controls are on those pages.":""));
+            else{windows.OpenPage(page.Page.Uri);results.Add(WindowsSettings.Opening(page));}
         }
         return string.Join(" ",results);
     }

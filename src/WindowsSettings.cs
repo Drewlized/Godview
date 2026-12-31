@@ -102,16 +102,17 @@ internal static class WindowsSettings
         var match=Unique(pages,f=>Words(f)==rest);
         return match==null?null:new(match,change.Success);
     }
-    /// <summary>The pages when one request names two or more, such as "open Wi-Fi and Bluetooth settings". Then the caller asks.</summary>
+    /// <summary>The pages when one request names two or more, such as "open Wi-Fi and Bluetooth settings", in the order they were said.</summary>
     internal static Page[]? Several(string cmd,bool inBrowser)
     {
         if(cmd.Length>110 || Parse(cmd,inBrowser)!=null)return null;
         string q=RequestWords(cmd);
         var open=Regex.Match(q,Open);
-        if(!open.Success || Regex.IsMatch(q,@"\b(?:dont|not|never|then)\b") || cmd.IndexOfAny(new[]{'"','“','”'})>=0)return null;
+        if(!open.Success || Regex.IsMatch(q,@"\b(?:dont|not|never)\b") || cmd.IndexOfAny(new[]{'"','“','”'})>=0)return null;
         string rest=q[open.Length..];
         string named=Regex.IsMatch(rest,@"\bsettings?\b")?" settings":"";
-        var parts=Regex.Split(rest,@" (?:and|or) (?:the |my )?");
+        // The commas are gone here, so after the word "settings" a new name starts by itself.
+        var parts=Regex.Split(rest,@"(?: (?:and then|and|or|then) |(?<=\bsettings?) (?=\w+(?: \w+)? settings?\b))(?:(?:then |also )?(?:open|show me|show|go to) )?(?:the |my )?");
         if(parts.Length is <2 or >4)return null;
         var asked=parts.Select(p=>"open "+(Regex.IsMatch(p,@"\bsettings?\b")?p:p+named)).ToArray();
         // Over a website, one name that only Windows has makes the whole pair about Windows.

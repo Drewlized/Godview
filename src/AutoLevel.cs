@@ -108,6 +108,8 @@ internal sealed class AutoLevel
     internal static AutoLevel For(string device)=>new(Load(FileFor(device)),device);
     // A level heard over another app is used, but not kept for the next start.
     internal bool Keep=>confirmed>=3;
+    /// <summary>One clear request with no other app playing. It may have been a shout, so it only says roughly how loud the person is.</summary>
+    internal bool Rough=>Usual>0 && confirmed>0;
     internal void Save(){if(Keep)Save(FileFor(Device));}
     static float Load(string file){try{return File.Exists(file) && float.TryParse(File.ReadAllText(file),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float v)?v:0;}catch(Exception e)when(e is IOException or UnauthorizedAccessException){return 0;}}
     void Save(string file){try{if(Usual>0){Directory.CreateDirectory(Path.GetDirectoryName(file)!);File.WriteAllText(file,Usual.ToString("R",System.Globalization.CultureInfo.InvariantCulture));}}catch(Exception e)when(e is IOException or UnauthorizedAccessException){}}

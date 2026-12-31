@@ -29,13 +29,16 @@ internal interface IExplorer
     string Searched(ExplorerView view)=>"";
     /// <summary>Opens the Properties window of Windows for the folder in view, or for one item in it.</summary>
     string? Properties(ExplorerView view,string? path)=>"I can’t open Properties here.";
+    /// <summary>Opens a folder or a file for the person. Null when it can be seen, otherwise what is true instead.</summary>
+    string? OpenFolder(string folder)=>"I can’t open folders here.";
+    string? OpenFile(string path)=>"I can’t open files here.";
 }
 
 /// <summary>
 /// Plans and carries out file jobs. It uses file system calls, so nothing is clicked and no window is needed.
 /// It never overwrites, never deletes for good, and never follows a name out of the folder it was found in.
 /// </summary>
-internal sealed class ExplorerJobs(IExplorer explorer,nint front)
+internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
 {
     internal const int Many=50;
     /// <summary>The folder made by an earlier step of the same request.</summary>

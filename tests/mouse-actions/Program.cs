@@ -176,7 +176,7 @@ Check(MouseWords.OnlyShows(MouseWords.RealName("invoice.pdf", onDisk)!) == false
     Check(!m.IsDown, "Turning the wheel or another button doesn't end the release that is still owed");
     m = Owed(stuck2: 5); m.Locked = false; for (int i = 0; i < 800 && m.IsDown; i++) Thread.Sleep(5);
     Check(!m.IsDown && m.Releases == 6, $"A button that stays down is let go again and again, not only three times ({m.Releases})");
-    m = Owed(own: true); m.At = new(1500, 200); m.Locked = false; for (int i = 0; i < 100 && m.IsDown; i++) Thread.Sleep(5); Thread.Sleep(20);
+    m = Owed(own: true); m.At = new(1500, 200); m.Locked = false; for (int i = 0; i < 400 && (m.IsDown || m.At != new Point(1500, 200)); i++) Thread.Sleep(5); Thread.Sleep(20);
     Check(m.Cancelled == 0 && m.ReleasedAt == begin && m.At == new Point(1500, 200), "A program with its own kind of drag gets no Esc. After the lock the item goes back to its start, and the pointer to the person");
     m = Owed(own: true); m.CoverAt = begin; m.At = new(1500, 200); m.Locked = false; for (int i = 0; i < 100 && m.IsDown; i++) Thread.Sleep(5);
     Check(!m.IsDown && m.ReleasedAt != begin, "Never onto another window that lies over the start by then");
