@@ -475,6 +475,11 @@ public static partial class Desktop
                         again++;known=seenBefore;came=null;step--;
                         Trace?.Invoke($"menu again “{part.Name}”");
                         if(ct.WaitHandle.WaitOne(250))ct.ThrowIfCancellationRequested();
+                        // It closed by itself. Once more from the start.
+                        if(Popups().Length==0 && ask.Point!=null && step==-1 && again==1){
+                            known=first.Select(p=>p.Id).ToHashSet();older=new();
+                            if(!RightClick(out string why))return new(why);
+                        }
                         continue;
                     }
                     catch(InputTakeoverException e) when(e.Cause==StopReason.NotInFront && Regex.IsMatch(MenuRequest.Label(part.Name),"^open with\\b") && AppList()!=0){
@@ -507,7 +512,23 @@ public static partial class Desktop
         {
             GetWindowThreadProcessId(window,out uint who);
             // The list and its frame can be two windows.
-            Part[] Choices(nint main)=>WindowsOfProcess(who).Prepend(main).Distinct().SelectMany(w=>Read(w,[ControlType.ListItem,ControlType.RadioButton,ControlType.Button])).DistinctBy(p=>p.Id).ToArray();
+            Part[] Choices(nint main)=>WindowsOfProcess(who).Prepend(main).Distinct().SelectMany(w=>Read(w,[ControlType.ListItem,ControlType.RadioButton,ControlType.Button])).Concat(AroundFocus()).DistinctBy(p=>p.Id).ToArray();
+            // On Windows 11 what is in the list belongs to a part that the window itself doesn't name. The cursor is in it, because the window is in front.
+            Part[] AroundFocus(){
+                var list=new List<Part>();
+                try{
+                    var top=AutomationElement.FocusedElement;
+                    for(int i=0;i<12 && top!=null && TreeWalker.RawViewWalker.GetParent(top) is {} up && up!=AutomationElement.RootElement;i++)top=up;
+                    if(top==null || GetForegroundWindow()!=window)return [];
+                    foreach(AutomationElement a in top.FindAll(TreeScope.Descendants,Condition.TrueCondition)){
+                        var c=a.Current;
+                        if(Trace!=null && c.Name!="")Trace($"menu list part {KindOf(c.ControlType)} “{Clean(c.Name,60)}” {c.ClassName}");
+                        if(c.ControlType==ControlType.ListItem || c.ControlType==ControlType.RadioButton || c.ControlType==ControlType.Button)
+                            list.Add(new(a,KindOf(c.ControlType),Clean(c.Name??"",200),c.BoundingRectangle,c.IsEnabled,MenuMark(a),window));
+                    }
+                }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){}
+                return list.ToArray();
+            }
             void Still(){ct.ThrowIfCancellationRequested();guard();if(GetForegroundWindow()!=window || wire.Others(null))throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);}
             Part[] all=[],hits=[];
             for(int i=0;i<25;i++){
@@ -786,6 +807,11 @@ public static partial class Desktop
             return new($"I looked in all the menus, but there’s no “{ask.Steps[0]}”.");
         }
 
+        // A menu window came up.
+        bool Up(){
+            for(int i=0;i<24;i++){if(Popups().Length>0)return true;if(ct.WaitHandle.WaitOne(50))ct.ThrowIfCancellationRequested();}
+            return false;
+        }
         bool RightClick(out string why)
         {
             why="";Listen();opened=true;
@@ -805,6 +831,15 @@ public static partial class Desktop
                     // The menu key opens the menu where the cursor is and keeps the marked words.
                     thing=MenuLook(h,ct);
                     Ready();RequireFocus(h);Send(Key(0x5D,1),Key(0x5D,3));
+                    // Windows 11's Notepad doesn't always answer that key. A click with the mouse would unmark words, so only where none are.
+                    if(page || Up() || thing.Name!="" || focus.Current.BoundingRectangle is not {IsEmpty:false} text)return true;
+                    var seen=System.Windows.Rect.Intersect(text,new(Area(h).Left,Area(h).Top,Area(h).Width,Area(h).Height));
+                    if(seen.IsEmpty || seen.Width<20 || seen.Height<10)return true;
+                    var spot=new Point((int)(seen.Left+seen.Width/2),(int)(seen.Top+seen.Height/2));
+                    if(TopAt(spot)!=h)return true;
+                    Trace?.Invoke("menu key without an answer, so the mouse");
+                    Press(null!,true,spot);
+                    if(Up())thing=thing with{Mark="place "+text+" "+Name(h)};
                     return true;
                 }
             }

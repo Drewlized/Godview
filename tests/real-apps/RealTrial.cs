@@ -247,8 +247,8 @@ public partial class Popup
                         await Task.Run(()=>{RealTrial.Start(start);for(int i=0;i<60 && !RealTrial.Front(who);i++)System.Threading.Thread.Sleep(500);System.Threading.Thread.Sleep(3000);RealTrial.Front(who);});
                         help=" (the test opened the program)";
                     }
-                    // A hosted computer can open a terminal of its own in the middle of a test.
-                    if(who!="windowsterminal")foreach(var stray in RealTrial.WindowsOf("windowsterminal")){RealTrial.Log("  a stray terminal was put away");RealTrial.Ask2Close(stray);await Task.Delay(300);await Task.Run(()=>RealTrial.Front(who));}
+                    // A hosted computer can open a terminal of its own in the middle of a test. Only that one: the computer's own work can run in another.
+                    if(who!="windowsterminal")foreach(var stray in RealTrial.WindowsOf("windowsterminal").Where(h=>RealTrial.Title(h).EndsWith("wsl.exe",StringComparison.OrdinalIgnoreCase))){RealTrial.Log("  a stray terminal was put away");RealTrial.Ask2Close(stray);await Task.Delay(300);await Task.Run(()=>RealTrial.Front(who));}
                     await Task.Delay(350);
                     var front=RealTrial.GetForegroundWindow();string was=RealTrial.Title(front);
                     Desktop.Witness? before=null;

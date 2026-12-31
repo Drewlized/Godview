@@ -3,7 +3,7 @@ app | m-notepad | notepad | notepad.exe :: $FILES\notes.txt
 open the edit menu and choose select all | sel:Pancakes on Sunday | esc
 click zoom in in the zoom submenu of the view menu | look | esc
 go to edit, then go to | see:^Go to line|^Line number | esc
-right click the text and choose select all | sel:Pancakes on Sunday | esc;press Cancel
+right click the text and choose select all | sel:Pancakes on Sunday | esc;press Cancel;keys 36
 choose page setup from the file menu | see:^(Page Setup|Orientation|Portrait) | esc
 click time/date in the edit menu | text:\d+:\d\d | esc
 
