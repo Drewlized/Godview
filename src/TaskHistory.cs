@@ -140,7 +140,6 @@ internal static class TaskHistoryRules{
 // The file itself is the setting. No file means nothing is recorded, and turning
 // history off deletes everything that was saved.
 internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<byte[],byte[]> unprotect,Func<DateTimeOffset>? clock=null){
-    internal static event Action<string>? StorageProblem;
     internal const int Capacity=30,StepCapacity=40,MaxBytes=1024*1024;
     internal static readonly TimeSpan Retention=TimeSpan.FromDays(7);
     readonly string path=Path.GetFullPath(path);
@@ -210,12 +209,6 @@ internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<b
     // Run at startup, so entries also leave the disk when history is never opened.
     // A file that can't be read is left alone.
     internal void Prune(){
-        try{PruneCore();}
-        catch(Exception e)when(e is IOException or InvalidDataException or JsonException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException){
-            StorageProblem?.Invoke("Task history could not be updated on this device.");
-        }
-    }
-    void PruneCore(){
         if(!File.Exists(path))return;
         using var lease=Lease();
         if(!File.Exists(path))return;

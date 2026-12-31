@@ -36,17 +36,23 @@ try{
     string path=Path.Combine(root.FullName,"history");
     var history=new TaskHistory(path,b=>b,b=>b);
     int notices=0;
-    TaskHistory.StorageProblem+=_=>notices++;
+    void Prune(){
+        try{history.Prune();}
+        catch(Exception e)when(e is IOException or InvalidDataException or System.Text.Json.JsonException){notices++;}
+    }
     history.Prune();
     Check(!history.Enabled && notices==0,"missing history stays disabled");
     foreach(string bad in new[]{"","{","{\"Version\":0,\"Items\":[]}"}){
         File.WriteAllText(path,bad);
         int prior=notices;
-        history.Prune();
+        Prune();
         Check(notices==prior+1 && File.ReadAllText(path)==bad,"unreadable history preserved");
     }
-    using(File.Open(path,FileMode.Open,FileAccess.ReadWrite,FileShare.None))history.Prune();
+    using(File.Open(path,FileMode.Open,FileAccess.ReadWrite,FileShare.None))Prune();
     Check(notices==4,"locked history");
+    File.WriteAllText(path,"""{"Version":1,"Items":[{"Id":"c9d8dcf0-017d-4d71-b422-c4ce7bedf1e5","Request":"Open notes","Steps":[null]}]}""");
+    Prune();
+    Check(notices==5 && File.ReadAllText(path).Contains("[null]"),"invalid step cannot reach resume");
     history.Clear();
     history.Begin("Open notes");
     Check(history.List().Count==1,"history usable after explicit clear");
@@ -71,6 +77,6 @@ try{
         steps.Add(2,"request");
         steps.Close();
     }
-    Check(notices==5,"locked log");
+    Check(notices==6,"locked log");
 }finally{root.Delete(true);}
 record Display(int Colors=0,bool Web=false);

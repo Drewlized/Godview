@@ -58,7 +58,7 @@ public partial class Popup
                 // Never silently replace an unreadable settings document with defaults.
                 preferencesLoadFailed=true;
                 p=p with {Version=4,Web=false,Auto=false,FollowUp=false};
-                SettingsStatus.Text="Some settings were unreadable, so Godview kept the original file.";
+                SettingsStatus.Text="Settings could not be read completely, so Godview kept the original file.";
                 SettingsStatus.ToolTip=ex.Message;
             }
         }
@@ -94,9 +94,8 @@ public partial class Popup
                         if(string.IsNullOrEmpty(SettingsStatus.Text))SettingsStatus.Text=message;
                     });
                 }
-                TaskHistory.StorageProblem+=Report;
                 StepLog.StorageProblem+=Report;
-                Closed+=(_,_)=>{TaskHistory.StorageProblem-=Report;StepLog.StorageProblem-=Report;};
+                Closed+=(_,_)=>StepLog.StorageProblem-=Report;
             }
             Closing+=(_,args)=>{
                 if(loaded && !check && !fieldMode && !Save())

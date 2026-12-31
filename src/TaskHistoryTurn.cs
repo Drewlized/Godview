@@ -45,7 +45,10 @@ public partial class Popup{
     void HistoryPrune(){
         if(check || fieldMode)return;
         try{pastTasks.Prune();}
-        catch(Exception ex) when(StorageProblem(ex)){Flow(0,"task history unavailable");}
+        catch(Exception ex) when(StorageProblem(ex)){
+            Flow(0,"task history unavailable");
+            if(string.IsNullOrEmpty(SettingsStatus.Text))SettingsStatus.Text="Task history could not be updated on this device.";
+        }
     }
 
     void HistoryBegin(int turn,string request){

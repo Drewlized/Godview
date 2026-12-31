@@ -550,7 +550,7 @@ public sealed partial class AudioSetup : Window
         initializing=false;
         if(settingsLoadFailed)
         {
-            Notice("Choose both devices again to recover unreadable audio settings.",true);
+            Notice("Audio settings could not be read, so choose both devices again.",true);
             status.ToolTip=settingsLoadError;
         }
         clock.Tick+=(_,_)=>StopMic(true);
