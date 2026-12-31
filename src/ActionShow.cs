@@ -6,19 +6,15 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Linq;
 using System.Runtime.InteropServices;
-using System.Threading;
 using System.Windows.Threading;
 using F=System.Windows.Forms;
 
 namespace DrewOrbit;
 
-// One small picture that is moved around. Clicks go through it, it never takes the
+// One small picture. Clicks go through it, it never takes the
 // focus, and LabelSurface leaves it out of screen copies before it is first shown.
 internal sealed class ActionSpot:ReplySurface{
     Bitmap? image;Point where;byte alpha;
-    internal bool Seen=>Visible && alpha>0;
-    // Out of sight but ready. Showing a window again costs more than moving it.
-    internal void Rest(){if(Visible && image is {} picture)Put(picture,where,0);}
     internal bool Put(Bitmap picture,Point at,double strength){
         byte a=(byte)Math.Clamp(Math.Round(255*strength),0,255);
         if(Visible && ReferenceEquals(image,picture) && where==at && alpha==a)return true;
@@ -30,23 +26,18 @@ internal sealed class ActionSpot:ReplySurface{
     protected override void WndProc(ref F.Message m){if(m.Msg==0x02E0){m.Result=0;return;}base.WndProc(ref m);}
 }
 
-// Shows what Godview does: dots behind its pointer and a light around what it uses.
+// Shows what Godview does: a light around what it uses. Nothing follows its pointer.
 // Runs on the interface thread. The timer runs only while something shows.
 internal sealed class ActionShow:IDisposable{
-    readonly ActionTrail trail=new();
-    readonly ActionSpot[] dots=[..Enumerable.Range(0,ActionTrail.Count).Select(_=>new ActionSpot())];
-    readonly Bitmap?[] sprites=new Bitmap?[ActionTrail.Count];
     readonly ActionSpot light=new();
     readonly F.Timer timer=new(){Interval=15};
     readonly Stopwatch clock=Stopwatch.StartNew();
-    double scale;
-    Rectangle? target;Rectangle? clear;
+    Rectangle? target;
     Bitmap? glow;Point glowAt;double lit=double.MinValue;Rectangle? litThing;
     double Now=>clock.Elapsed.TotalMilliseconds;
     // False when something else already stands there, such as an answer.
     internal Func<Rectangle,bool> Free{get;set;}=_=>true;
     internal bool Lit=>glow!=null;
-    internal int Dots=>dots.Count(d=>d.Seen);
     internal ActionShow()=>timer.Tick+=(_,_)=>Guarded(Tick);
 
     void Guarded(Action draw){
@@ -59,34 +50,19 @@ internal sealed class ActionShow:IDisposable{
     }
     internal void Note(ActionNote note)=>Guarded(()=>{
         switch(note.Kind){
-            case ActionKind.Glide:target=note.Area;clear=Clear(note.Area,note.At);break;
-            case ActionKind.DragStart:trail.Clear();target=null;clear=null;Follow(note.At);break;
-            case ActionKind.DragMove:clear=null;Follow(note.At);break;
-            case ActionKind.DragEnd:Follow(note.At);if(note.Area is {} place)Light(place);break;
+            case ActionKind.Glide:target=note.Area;break;
+            case ActionKind.DragStart:target=null;break;
+            case ActionKind.DragEnd:if(note.Area is {} place)Light(place);break;
             case ActionKind.Type:if(note.Area is {} field && !(litThing is {} was && ActionLight.Same(was,field) && Now-lit<2500))Light(field);break;
         }
     });
-    // The dots stay off the thing. Of a very big thing they keep the used spot free.
-    static Rectangle Clear(Rectangle? area,Point at){
-        const int spot=26;
-        return area is {} a && a.Contains(at) && a.Width<=600 && a.Height<=200?a:new(at.X-spot,at.Y-spot,2*spot,2*spot);
-    }
-    // The pointer is here now.
-    internal void Track(Point at,bool arrived)=>Guarded(()=>{
-        Follow(at);
+    // The pointer moved. What it went to lights up when it is there.
+    internal void Track(bool arrived)=>Guarded(()=>{
         if(arrived && target is {} thing){
             target=null;
             if(!(litThing is {} was && ActionLight.Same(was,thing) && Now-lit<ActionLight.Ends))Light(thing);
         }
     });
-    double drawnAt=double.MinValue;
-    void Follow(Point at){
-        if(LabelSurface.Reduced)return;
-        trail.Add(at,Now);
-        // About sixty pictures a second are enough.
-        if(Now-drawnAt>=12)Draw();
-        Wake(15);
-    }
     void Light(Rectangle thing){
         var display=F.Screen.FromRectangle(thing).Bounds;double size=LabelSurface.ScaleAt(thing);
         if(ActionLight.Around(thing,display,size) is not {} around)return;
@@ -118,55 +94,26 @@ internal sealed class ActionShow:IDisposable{
         Stroke(full,Color.White);Stroke(ActionLight.Line,ReplyStyle.Dark);
         return image;
     }
-    static Bitmap Sprite(int i,double s){
-        double r=ActionTrail.Radius(i)*s;int side=(int)Math.Ceiling(2*r)+4;
-        var image=new Bitmap(side,side,PixelFormat.Format32bppPArgb);
-        using var g=Graphics.FromImage(image);g.SmoothingMode=SmoothingMode.AntiAlias;g.PixelOffsetMode=PixelOffsetMode.HighQuality;
-        float c=side/2f;double alpha=ActionTrail.Alpha(i);
-        void Fill(Color color,double radius){using var b=new SolidBrush(color);g.FillEllipse(b,(float)(c-radius),(float)(c-radius),(float)(2*radius),(float)(2*radius));}
-        Fill(Color.FromArgb((int)(255*alpha*.7),Color.White),r+1);
-        Fill(Color.FromArgb((int)(255*alpha),ReplyStyle.Dark),r);
-        return image;
-    }
     void Draw(){
-        double now=drawnAt=Now;
-        if(!trail.Over(now)){
-            for(int i=0;i<dots.Length;i++){
-                if(trail.Dot(i+1,now,scale==0?1:scale,clear) is not {} at){dots[i].Rest();continue;}
-                double size=LabelSurface.ScaleAt(new(Point.Round(at),new(1,1)));
-                if(size!=scale){
-                    foreach(var d in dots)d.Hide();
-                    for(int k=0;k<sprites.Length;k++){sprites[k]?.Dispose();sprites[k]=Sprite(k+1,size);}
-                    scale=size;
-                }
-                var image=sprites[i]!;
-                if(!dots[i].Put(image,new((int)Math.Round(at.X-image.Width/2f),(int)Math.Round(at.Y-image.Height/2f)),1))throw new InvalidOperationException();
-            }
-        }else foreach(var d in dots)if(d.Visible)d.Hide();
-        if(glow!=null){
-            double alpha=ActionLight.Alpha(now-lit,LabelSurface.Reduced);
-            if(now-lit>=ActionLight.Ends){light.Hide();glow.Dispose();glow=null;}
-            else if(!light.Put(glow,glowAt,alpha))throw new InvalidOperationException();
-        }
+        if(glow==null)return;
+        double at=Now-lit;
+        if(at>=ActionLight.Ends){light.Hide();glow.Dispose();glow=null;}
+        else if(!light.Put(glow,glowAt,ActionLight.Alpha(at,LabelSurface.Reduced)))throw new InvalidOperationException();
     }
     void Tick(){
         Draw();
-        double now=Now;
-        if(trail.Over(now) && glow==null){timer.Stop();trail.Clear();return;}
-        Wake(trail.Over(now)?Math.Clamp(ActionLight.Next(now-lit,LabelSurface.Reduced)-(now-lit),15,500):15);
+        if(glow==null){timer.Stop();return;}
+        double at=Now-lit;
+        Wake(Math.Clamp(ActionLight.Next(at,LabelSurface.Reduced)-at,15,500));
     }
-    // A pointer that moves draws the dots itself. The timer only finishes the way.
     void Wake(double ms){timer.Stop();timer.Interval=(int)Math.Ceiling(ms);timer.Start();}
     // Everything goes at once.
     internal void End(){
-        timer.Stop();trail.Clear();target=null;
-        foreach(var d in dots)d.Hide();
+        timer.Stop();target=null;
         light.Hide();glow?.Dispose();glow=null;
     }
     public void Dispose(){
         End();timer.Dispose();light.Dispose();
-        foreach(var d in dots)d.Dispose();
-        foreach(var s in sprites)s?.Dispose();
     }
 }
 
@@ -195,15 +142,9 @@ public partial class Popup{
     void BeginActionShow(){
         if(showReady)return;
         showReady=true;
-        int waiting=0;ActionNote moved=default;var gate=new object();
         Desktop.ShowAction=note=>{
-            if(note.Kind==ActionKind.DragMove){
-                // Only the newest place of a drag counts.
-                lock(gate)moved=note;
-                if(Interlocked.Exchange(ref waiting,1)==1)return;
-                Dispatcher.BeginInvoke(DispatcherPriority.Render,()=>{Volatile.Write(ref waiting,0);ActionNote last;lock(gate)last=moved;TakeNote(last);});
-                return;
-            }
+            // Nothing is drawn along the way of a drag.
+            if(note.Kind==ActionKind.DragMove)return;
             Dispatcher.BeginInvoke(DispatcherPriority.Render,()=>TakeNote(note));
         };
         Closed+=(_,_)=>{Desktop.ShowAction=null;actions?.Dispose();actions=null;stepWords?.Dispose();stepWords=null;};
@@ -213,7 +154,7 @@ public partial class Popup{
         if(note.Area is {} thing && stepWords?.Where is {} words && words.IntersectsWith(Rectangle.Inflate(thing,8,8)))stepWords.Clear();
         (actions??=new ActionShow{Free=NothingThere}).Note(note);
     }
-    void ShowPointerWay(Point at,bool arrived)=>(actions??=new ActionShow{Free=NothingThere}).Track(at,arrived);
+    void ShowPointerWay(bool arrived)=>(actions??=new ActionShow{Free=NothingThere}).Track(arrived);
     // An answer, or its ring around the same thing, is enough.
     bool NothingThere(Rectangle box)=>!(floating?.Where is {} words && words.IntersectsWith(box) || floating?.Visible==true && replyAbout is {} about && about.IntersectsWith(box));
 

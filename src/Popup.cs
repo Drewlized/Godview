@@ -138,7 +138,7 @@ public partial class Popup : Window
                 draw=>Dispatcher.BeginInvoke(DispatcherPriority.Render,draw),
                 (pos,end)=>{
                     if(!IsVisible)return;
-                    try{(ring??=new OrbitPointer()).Track(pos,end);ShowPointerWay(pos,end);}
+                    try{(ring??=new OrbitPointer()).Track(pos,end);ShowPointerWay(end);}
                     catch(System.ComponentModel.Win32Exception){ring?.Dispose();ring=null;}
                 });
             Desktop.PointerFeedback=frames.Offer;

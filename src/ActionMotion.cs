@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Drawing;
 using System.Text.RegularExpressions;
 
@@ -11,45 +10,6 @@ internal enum ActionKind{Glide,DragStart,DragMove,DragEnd,Type}
 internal readonly record struct ActionNote(ActionKind Kind,Point At,Rectangle? Area=null){
     internal static Rectangle? Box(System.Windows.Rect? area)=>area is {IsEmpty:false} r && double.IsFinite(r.X+r.Y+r.Width+r.Height) && r.Width is >=1 and <1e6 && r.Height is >=1 and <1e6?
         Rectangle.FromLTRB((int)Math.Floor(r.Left),(int)Math.Floor(r.Top),(int)Math.Ceiling(r.Right),(int)Math.Ceiling(r.Bottom)):null;
-}
-
-// The dots that follow Godview's pointer, like the tail of the floating reply. They
-// catch up by themselves when the pointer rests. Nothing here draws or knows about Windows.
-internal sealed class ActionTrail{
-    internal const double Size=5.6;     // Radius of the biggest dot. Pixels on a display at 100%.
-    internal const double Body=8;       // From the tip of the arrow to its middle.
-    internal const double Near=11;      // Closer than this a dot is hidden behind the arrow.
-    const double Pause=250;             // After a longer pause it is a new way.
-    internal static int Count=>ReplyStyle.Trail.Tail;
-    internal static double Radius(int i)=>Size*(1-i/(Count+1d));
-    internal static double Alpha(int i)=>(1-i/(Count+1d))*.55;
-    readonly List<(PointF At,double Time)> way=[];
-    internal void Add(PointF at,double now){
-        if(way.Count>0 && now-way[^1].Time>Pause)way.Clear();
-        way.Add((at,now));
-        // One point before the oldest dot is enough.
-        while(way.Count>2 && way[1].Time<now-Count*ReplyStyle.TailStep)way.RemoveAt(0);
-    }
-    internal void Clear()=>way.Clear();
-    PointF Was(double time){
-        if(time>=way[^1].Time)return way[^1].At;
-        for(int i=way.Count-1;i>0;i--)if(way[i-1].Time<=time){
-            var (a,b)=(way[i-1],way[i]);float k=b.Time<=a.Time?1:(float)((time-a.Time)/(b.Time-a.Time));
-            return new(a.At.X+(b.At.X-a.At.X)*k,a.At.Y+(b.At.Y-a.At.Y)*k);
-        }
-        return way[0].At;
-    }
-    // Middle of dot i, from 1 to Count, or null when it does not show. clear is what the dots stay off.
-    internal PointF? Dot(int i,double now,double scale,Rectangle? clear){
-        if(way.Count==0)return null;
-        var was=Was(now-i*ReplyStyle.TailStep);var tip=way[^1].At;
-        double dx=was.X-tip.X,dy=was.Y-tip.Y,near=Near*scale;
-        if(dx*dx+dy*dy<near*near)return null;
-        var middle=new PointF((float)(was.X+Body*scale),(float)(was.Y+Body*scale));
-        float r=(float)(Radius(i)*scale)+1;
-        return clear is {} c && RectangleF.Inflate(c,r,r).Contains(middle)?null:middle;
-    }
-    internal bool Over(double now)=>way.Count==0 || now-way[^1].Time>Count*ReplyStyle.TailStep;
 }
 
 // A line close around the thing, never over it. It comes, stays a moment and fades.

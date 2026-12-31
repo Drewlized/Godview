@@ -3,31 +3,6 @@ using DrewOrbit;
 int passed=0,failed=0;
 void Check(bool ok,string what){if(ok)passed++;else{failed++;Console.WriteLine("FAIL "+what);}}
 
-// Dots
-foreach(double scale in new[]{1,1.5,2.5}){
-    var trail=new ActionTrail();var clear=new Rectangle(560,280,80,40);double t=0;int most=0;double near=double.MaxValue;
-    Check(trail.Dot(1,0,scale,null)==null && trail.Over(0),"nothing before the first move");
-    for(;t<=400;t+=8){
-        var tip=new PointF((float)(100+500*t/400),(float)(100+200*t/400));trail.Add(tip,t);int seen=0;
-        for(int i=1;i<=ActionTrail.Count;i++)if(trail.Dot(i,t,scale,clear) is {} d){
-            seen++;double r=ActionTrail.Radius(i)*scale;
-            Check(d.X+r<clear.Left || d.X-r>clear.Right || d.Y+r<clear.Top || d.Y-r>clear.Bottom || !RectangleF.Inflate(clear,(float)r,(float)r).Contains(d),"a dot stays off the target");
-            near=Math.Min(near,Math.Sqrt(Math.Pow(d.X-8*scale-tip.X,2)+Math.Pow(d.Y-8*scale-tip.Y,2)));
-        }
-        most=Math.Max(most,seen);
-    }
-    Check(most==ActionTrail.Count,"all dots show on a long way at "+scale);
-    Check(near>=ActionTrail.Near*scale-1e-3,"no dot under the arrow");
-    Check(!trail.Over(t) && trail.Over(400+ActionTrail.Count*ReplyStyle.TailStep+1),"the dots catch up and end");
-    Check(Enumerable.Range(1,ActionTrail.Count).All(i=>trail.Dot(i,400+170,scale,null)==null),"a resting pointer has no dots");
-    trail.Add(new(0,0),2000);Check(Enumerable.Range(1,5).All(i=>trail.Dot(i,2000,scale,null)==null),"after a pause no line back to the old place");
-}
-for(int i=1;i<ActionTrail.Count;i++)Check(ActionTrail.Radius(i)>ActionTrail.Radius(i+1) && ActionTrail.Alpha(i)>ActionTrail.Alpha(i+1),"dots get smaller and lighter");
-{
-    var trail=new ActionTrail();for(int k=0;k<100000;k++)trail.Add(new(k%900,k%500),k*8);
-    var field=typeof(ActionTrail).GetField("way",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!;
-    Check(((System.Collections.ICollection)field.GetValue(trail)!).Count<40,"a long drag keeps few points");
-}
 // Light
 Check(ActionLight.Alpha(0,false)==0 && ActionLight.Alpha(ActionLight.Appear,false)==1 && ActionLight.Alpha(ActionLight.Ends,false)==0,"comes, stays and fades");
 for(double t=ActionLight.Appear+ActionLight.Hold;t<ActionLight.Ends;t+=5)Check(ActionLight.Alpha(t+5,false)<=ActionLight.Alpha(t,false),"only fades at the end");
