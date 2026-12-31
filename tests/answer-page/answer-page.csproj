@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><TargetFramework Condition="$([MSBuild]::IsOSPlatform('Windows'))">net10.0-windows10.0.19041.0</TargetFramework><OutputType>Exe</OutputType><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
   <ItemGroup><Compile Include="../../src/AnswerPage.cs;../../src/HonestTalk.cs;../../src/Asked.cs;../../src/Told.cs;../../src/QuickAnswer.cs;../../src/QuickNumbers.cs;../../src/QuickDates.cs;../../src/QuickPlaces.cs;../../src/WordMeanings.cs;../../src/PageAnswer.cs;../../src/QuickWords.cs;../../src/QuickLists.cs;../../src/SecretRule.cs;../../src/PrivateText.cs;../../src/QuickPc.cs;../../src/RuleCache.cs;../../src/QuickPages.cs;../../src/QuickSearches.cs;../../src/QuickFree.cs;../../src/Meanings.cs;../../src/QuickAsked.cs"/></ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))"><FrameworkReference Include="Microsoft.WindowsDesktop.App" /></ItemGroup>
 </Project>
