@@ -449,7 +449,7 @@ foreach (var q in new[] { "take me to the older releases", "hide the bar on the 
     Check(Call("PickControl", "Possible", q) is true, "Can be one press: " + q);
 foreach (var q in new[] { "don't open the comments", "type hello in the box", "scroll down", "open anything except the settings", "click", "never press that" })
     Check(Call("PickControl", "Possible", q) is false, "Is no press to look for: " + q);
-foreach (var (q, name, ok) in new[] { ("click the star", "Star", true), ("I want to keep up with openai", "Follow OpenAI", false), ("follow openai", "Follow OpenAI", true), ("show the old versions", "Release history", true), ("where is my stuff", "Add to list", false), ("turn on captions", "Turn on captions", true) })
+foreach (var (q, name, ok) in new[] { ("click the star", "Star", true), ("I want to keep up with openai", "Follow OpenAI", false), ("follow openai", "Follow OpenAI", true), ("show the old versions", "Release history", true), ("where is my stuff", "Add to list", false), ("turn on captions", "Turn on captions", true), ("completely mute a channel in Discord", "Mute", false), ("mute this video", "Mute", true), ("hit the little star icon", "Star", true), ("save it please", "Save", true) })
     Check(Call("PickControl", "SaysChange", q, name) is bool may && may == ok, $"“{name}” for “{q}” " + (ok ? "needs no question for the change" : "is asked first"));
 foreach (var (goal, name, goes) in new[] { ("turn on notifications", "Turn off notifications", false), ("turn off notifications", "Turn off notifications", true), ("save this", "Save and subscribe", false), ("make chrome my browser", "Make default", false), ("give anna the file", "Give access", false), ("get rid of this", "Hide", false), ("tidy my files", "Clean up", false), ("finish this", "Done", false), ("skip this", "Skip", true), ("read the story about cleaning", "Ten ways to clean a carpet in a day", true) })
     Check((bool)Call("PickControl", "SaysChange", goal, name)! == goes, $"“{name}” for “{goal}” {(goes ? "goes" : "asks")}");
@@ -478,6 +478,15 @@ foreach (var (goal, name, goes) in new[] { ("turn on notifications", "Turn off n
     Check(Pick("Nothing like it", "does") == null, "Nothing fits, so nothing is pressed");
     Check(Of(Pick("", "does", stuck: true), "Sure") is false, "A number that depends on the order of the list is only asked about");
 }
+// Scrolling a page that grows or writes its place into its address.
+foreach (var (from, to, same) in new[] { ("https://news.example/list", "https://news.example/list?page=2", true), ("https://docs.example/a#one", "https://docs.example/a#two", true), ("https://news.example/list", "https://other.example/list", false) })
+    Check(Method("Desktop", "SameScrollPage")!.Invoke(null, new object[] { from, "42", "7", to, "42", "7" }) is bool here && here == same, $"Scrolling: {from} and {to} are {(same ? "one page" : "two pages")}");
+Check(Call("Desktop", "SameScrollPage", "https://a.example/", "42", "7", "https://a.example/", "42", "8") is false, "Scrolling: another tab is another page");
+Check(Call("Desktop", "SameScrollPage", "Song one - Player", "list", "", "Song two - Player", "list", "") is true, "Scrolling: a new title is the same window");
+Check(Call("Desktop", "ScrolledOn", 50d, 10d, 40d, 5d, false) is true, "A page that got longer: a lower percentage can still be further down");
+Check(Call("Desktop", "ScrolledOn", 50d, 10d, 23.7d, 5d, false) is false, "A page that only got longer has not moved");
+Check(Call("Desktop", "ScrolledOn", 50d, 10d, 40d, 10d, true) is true && Call("Desktop", "ScrolledOn", 50d, 10d, 40d, 10d, false) is false, "Up is not down");
+Check(Call("Desktop", "SameSite", "https://packagist.org/", "https://packagist.org/?query=log") is true && Call("Desktop", "SameSite", "https://packagist.org/", "https://evil.example/?query=log") is false && Call("Desktop", "SameSite", "https://a.example/", "https://u:p@a.example/") is false, "A search while typing stays on its site");
 Console.WriteLine(failed == 0 ? "All request rule checks passed." : failed + " failed.");
 return failed;
 

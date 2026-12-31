@@ -129,5 +129,16 @@ var pair=WindowsPlan.Parse("turn off wifi and pause the music",false,Number)!;
 Check(pair.Warning!.Contains("rest of your request") && pair.Warning.EndsWith("Do you want that?") && pair.Warning.Split("Do you want that?").Length==2,"one question covers the sentence");
 Check(WindowsPlan.Parse("turn on wifi and bluetooth",false,Number)!.Warning==null,"no question when nothing is cut off");
 Check(WindowsControl.Parse("turn the wifi off and back on",Number) is {Action:"restart",Warning:not null} && WindowsControl.Parse("restart bluetooth",Number)?.Action=="restart","off and on again is one restart, and it asks");
+// An option of a program is not an option of Windows.
+foreach(var (value,text) in new[]{
+    ("settings text size","My grandmother says the font size in Chrome is way too small, could you set it to the largest?"),
+    ("settings sound","connect multiple sound devices to OBS"),("settings display","Can you disable the cone icon in the splash screen?"),
+    ("settings display","make the picture bigger in VLC"),("settings colors","change the colors on this page"),("settings fonts","change the font in my document")})
+    Check(WindowsIntent.Accept(value,text,Number)==null,$"belongs to the program: \"{text}\"");
+foreach(var (value,text) in new[]{
+    ("settings default apps","I want links to open in Firefox instead of Edge."),("settings notifications","I want to stop the Discord notifications"),
+    ("settings startup apps","I need Spotify to stop starting with my computer"),("settings text size","make the text bigger everywhere, also in Chrome"),
+    ("settings taskbar","put the taskbar on the left edge of the screen"),("settings display","I need to change the resolution of my screen")})
+    Check(WindowsIntent.Accept(value,text,Number)!=null,$"still a Windows option: \"{text}\"");
 Console.WriteLine($"Windows intent checks: {passed} passed, {failed} failed.");
 return failed==0?0:1;

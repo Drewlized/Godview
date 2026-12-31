@@ -57,12 +57,16 @@ internal static class PickControl
     static readonly Regex AltersShort=new(@"\b(?:give|grant|set|make|lock|unlock|sync|pull|push|commit|clean|optimi[sz]e|repair|fix|scan|defragment|schedule|assign|complete|finish|done|resolve|release|decline|deny|deposit|convert|swap|sell|trade|claim|tip|boost|broadcast|print|hide|unhide|dismiss|snooze|skip|sleep|answer|ring|wave|leave|spam|junk|not interested|get|1[- ]click|activate|deactivate|switch|change|copy to|send|post|call|clear|reset|close|exit|end|cancel|undo)\b(?! (?:history|notes|log|preview|dates?|settings|options|information|info|details)\b)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     // They don't tell which change it is.
     static readonly Regex Weak=new(@"^(?:new|turn|toggle|report|set|make|get|give|change|switch)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    // Words beside the action that name nothing else.
+    static readonly HashSet<string> Plain=new("please could would want need just this that these here there with button icon click press page site file document video song music picture image window screen tab post article again little small symbol sign thing right left bottom corner upper lower your mine them into onto next beside above below have hit".Split(' '));
     internal static bool SaysChange(string goal,string name)
     {
         var words=Alters.Matches(name).Select(m=>m.Value).ToList();
         if(name.Split(' ',StringSplitOptions.RemoveEmptyEntries).Length<=4)words.AddRange(AltersShort.Matches(name).Select(m=>m.Value));
         if(words.Count==0)return true;
         string said=" "+Regex.Replace(goal.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ")+" ";
+        // "Mute a channel" is more than a button that only says "Mute": it could be the person's own microphone. Then it is asked.
+        if(Regex.IsMatch(name.Trim(),@"^\p{L}+$") && said.Split(' ').Any(w=>w.Length>=4 && !w.StartsWith(name.Trim().ToLowerInvariant(),StringComparison.Ordinal) && !Plain.Contains(w)))return false;
         // Every action in the name has to be in the request: "Save and subscribe" is more than "save".
         var strong=words.Where(w=>!Weak.IsMatch(w)).ToList();
         if(strong.Count==0){

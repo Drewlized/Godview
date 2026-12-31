@@ -112,6 +112,8 @@ public static partial class Desktop{
             .Where(x=>System.Net.WebUtility.UrlDecode(x[0]) is "q" or "query" or "search" or "search_query" or "s" or "term").ToArray();
         return queries.Length==1 && queries[0].Length==2 && System.Net.WebUtility.UrlDecode(queries[0][1])==text;
     }
+    internal static bool SameSite(string a,string b)=>Uri.TryCreate(a,UriKind.Absolute,out var one) && Uri.TryCreate(b,UriKind.Absolute,out var two) &&
+        (two.Scheme is "http" or "https") && two.UserInfo=="" && one.GetLeftPart(UriPartial.Authority)==two.GetLeftPart(UriPartial.Authority);
     internal static string InPage(IntPtr h,string? text,CancellationToken ct,bool submit=true,Action? guard=null,bool opened=false){
         var doc=FirstPage(h,ct,WebPage);string original=Val(doc);
         string tab=CurrentTabKey(h,doc);
@@ -192,6 +194,15 @@ public static partial class Desktop{
         writer.SetValue(text);
         // The page reports the text only after it has taken it.
         ShortPause.Wait(()=>Val(box)==text && box.Current.HasKeyboardFocus,140,ct);ct.ThrowIfCancellationRequested();RequireFocus(h);
+        // Some sites search while it is typed and write the words into their address.
+        string typedAt=Val(doc);
+        if(typedAt!=original){
+            if(ct.WaitHandle.WaitOne(250))ct.ThrowIfCancellationRequested();
+            var live=WebPage(h);typedAt=Val(live);
+            if(CurrentTabKey(h,live)==tab && SiteSearchResult(original,typedAt,text)){RequireFocus(h);LastTyped=null;return "Opened search results in this tab.";}
+            // Still the same page with the same words in the same field, so it goes on from there.
+            if(document.SequenceEqual(live.GetRuntimeId()) && SameSite(original,typedAt))original=typedAt;
+        }
         if(Val(doc)!=original || Val(box)!=text || !box.Current.HasKeyboardFocus)throw Error("I couldn’t verify the search field after typing.");
         guard?.Invoke();
         ValidateField(text,true);

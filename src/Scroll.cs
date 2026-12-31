@@ -209,9 +209,21 @@ public static partial class Desktop
         return new(url,document,tab);
     }
 
+    /// <summary>The same tab and the same document. Many pages write the place they show into their address while they scroll,
+    /// and a window's title changes with every song or message. Neither is another page.</summary>
+    internal static bool SameScrollPage(string beforeUrl,string beforeDocument,string beforeTab,string url,string document,string tab)=>
+        beforeDocument==document && beforeTab==tab && (tab=="" || beforeUrl==url ||
+            Uri.TryCreate(beforeUrl,UriKind.Absolute,out var a) && Uri.TryCreate(url,UriKind.Absolute,out var b) && a.GetLeftPart(UriPartial.Authority)==b.GetLeftPart(UriPartial.Authority));
+    static bool SameScrollPage(ScrollPageIdentity a,ScrollPageIdentity b)=>SameScrollPage(a.WindowOrUrl,a.Document,a.Tab,b.WindowOrUrl,b.Document,b.Tab);
+    /// <summary>How far down it is, in screens. A page that loads more while it scrolls gets longer, so its percentage alone says nothing.</summary>
+    internal static double ScrollOffset(double position,double size)=>size is >0 and <100?position*(100-size)/size/100:position/100;
+    /// <summary>Whether it went the way that was asked for, also when the page got longer meanwhile.</summary>
+    internal static bool ScrolledOn(double start,double startSize,double position,double size,bool up)=>
+        double.IsFinite(position) && double.IsFinite(size) && (up?-1:1)*(ScrollOffset(position,size)-ScrollOffset(start,startSize))>=.03;
+
     static void RequireScrollTarget(nint h,Point point,AutomationElement owner,ScrollPageIdentity page,Rectangle bounds,CancellationToken token,bool horizontal=false){
         RequireScrollLease(token);RequireFocus(h);
-        if(bounds!=Bounds(h) || !OwnsScroll(owner,point,h,token,horizontal) || page!=ScrollPage(h,owner,token))
+        if(bounds!=Bounds(h) || !OwnsScroll(owner,point,h,token,horizontal) || !SameScrollPage(page,ScrollPage(h,owner,token)))
             throw Error("The scroll target or page changed. I couldn't verify the scroll.");
         RequireScrollLease(token);
     }
@@ -226,8 +238,8 @@ public static partial class Desktop
             uint pid=Check(h);
             var bounds=Bounds(h);
             const string expired="The scroll context changed. Should I scroll up or down?";
-            if(repeat && (previous==null || previous.Window!=h || previous.Pid!=pid || previous.Bounds!=bounds ||
-                          Environment.TickCount64-previous.When is <0 or >20000))throw Error(expired);
+            if(repeat && (previous==null || previous.Window!=h || previous.Pid!=pid || 
+                          Environment.TickCount64-previous.When is <0 or >120000))throw Error(expired);
             bool horizontal=repeat?previous!.Horizontal:value.StartsWith("scroll left",StringComparison.Ordinal)||value.StartsWith("scroll right",StringComparison.Ordinal);
             before?.Invoke();RequireScrollLease(token);BrowserFocus(h,token);RequireFocus(h);
             var idle=Measure();
@@ -242,13 +254,8 @@ public static partial class Desktop
             var page=ScrollPage(h,owner,token);
             var key=string.Join(".",owner.GetRuntimeId());
             var scroll=(ScrollPattern)owner.GetCurrentPattern(ScrollPattern.Pattern);
-            // The compositor can round the last few pixels after UIA reports a
-            // settled frame. Allow up to 4% of one viewport in the same pane.
-            double visible=AxisSize(scroll,horizontal);
-            double tolerance=visible>0 && visible<100?Math.Min(1,4*visible/(100-visible)):0;
-            double position=AxisPosition(scroll,horizontal);
-            if(repeat && (previous!.Page!=page || previous.Owner!=key || previous.ViewSize!=visible ||
-                         !double.IsFinite(position) || Math.Abs(previous.Position-position)>tolerance))throw Error(expired);
+            // "More" goes on the same way in the same pane, wherever that is now: the page may have grown, and the person may have moved it.
+            if(repeat && (!SameScrollPage(previous!.Page,page) || previous.Owner!=key))throw Error(expired);
             void Guard(bool dispatched){
                 if(!dispatched)before?.Invoke();
                 RequireScrollLease(token);
@@ -260,8 +267,7 @@ public static partial class Desktop
             var settled=ApplyScroll(h,p,owner,scroll,up,token,Guard,small,smooth,page,bounds,true,horizontal,otherStart);
             Guard(true);
             RequireScrollTarget(h,p,owner,page,bounds,token,horizontal);
-            if(AxisPosition(scroll,horizontal)!=settled.Position || AxisSize(scroll,horizontal)!=settled.ViewSize ||
-               (horizontal && AxisPosition(scroll,false)!=otherStart))
+            if(horizontal && AxisPosition(scroll,false)!=otherStart)
                 throw Error("The scroll position changed before I could confirm it.");
             Guard(true);
             token.ThrowIfCancellationRequested();
@@ -307,7 +313,7 @@ public static partial class Desktop
         if(!double.IsFinite(start) || start<0 || start>100)throw Error("The scroll position is unavailable.");
         AnnounceIndependent(point,token);
         RequireScrollTarget(h,point,owner,page,bounds,token,horizontal);
-        if(AxisPosition(scroll,horizontal)!=start)throw Error("Scroll target changed.");
+        start=AxisPosition(scroll,horizontal); // A page that loads more has moved on by itself. It starts from here.
         double size=AxisSize(scroll,horizontal);
         if(!double.IsFinite(size) || size<0 || size>100)throw Error("The scroll range is unavailable.");
         bool browser=Browser(h);
@@ -326,13 +332,13 @@ public static partial class Desktop
         RequireScrollLease(token);
         if(unpointed && browser){
             var selected=VisibleScroll(h,bounds,token,horizontal);
-            if(selected.Point!=point || !Automation.Compare(selected.Owner,owner))
+            if(!Automation.Compare(selected.Owner,owner))
                 throw Error("The scroll target changed. I stopped scrolling.");
         }
         RequireScrollTarget(h,point,owner,page,bounds,token,horizontal);
         CheckOtherAxis();
-        if(AxisPosition(scroll,horizontal)!=start || AxisSize(scroll,horizontal)!=size ||
-            WindowFromPoint(point)!=renderer || GetAncestor(renderer,2)!=h)throw Error("Scroll target changed.");
+        start=AxisPosition(scroll,horizontal);size=AxisSize(scroll,horizontal);
+        if(!double.IsFinite(start) || start<0 || start>100 || !double.IsFinite(size) || size<0 || size>100)throw Error("The scroll position is unavailable.");
         // The reads above can take a second in a busy page. A click, key or spoken stop that
         // came in meanwhile must win, so ask once more with nothing slow left before the scroll.
         check?.Invoke(false);
@@ -363,7 +369,7 @@ public static partial class Desktop
         check?.Invoke(true);
         // Chrome can report a one-pixel motion and pause during compositor animation.
         // Wait through that pause before making this a follow-up reference.
-        double last=start;
+        double last=start,lastSize=size;
         var settlement=new ScrollSettlement();
         long began=Environment.TickCount64;
         var sampleCache=new CacheRequest{TreeScope=TreeScope.Element,AutomationElementMode=AutomationElementMode.None};
@@ -374,32 +380,32 @@ public static partial class Desktop
             RequireScrollLease(token);RequireFocus(h);
             check?.Invoke(true);
             RequireScrollLease(token);
-            // Percent can change without movement if content is added or removed.
-            // Without a stable range, UIA alone cannot prove the intended move.
+            // Percent can change without movement if content is added or removed. Then the distance in screens decides.
             CheckOtherAxis();
             var sample=ReadScrollSample(owner,scroll,sampleCache,horizontal);
             RequireScrollLease(token);
-            if(sample.Size!=size)throw Error("The scroll range changed. I couldn't verify the scroll.");
             double after=sample.Position;
-            if(!double.IsFinite(after) || after<0 || after>100 || (up?after>start:after<start))
+            bool grew=sample.Size!=size;
+            if(!double.IsFinite(after) || after<0 || after>100 || !grew && (up?after>start:after<start))
                 throw Error("The scroll position changed unexpectedly.");
-            bool moved=after!=start && (!wheel || after==0 || after==100 || Math.Abs(after-start)>=minimum);
+            bool moved=grew?ScrolledOn(start,size,after,sample.Size,up):after!=start && (!wheel || after==0 || after==100 || Math.Abs(after-start)>=minimum);
             if(settlement.Observe(after,moved,wheel,Environment.TickCount64-began)){
                 RequireScrollTarget(h,point,owner,page,bounds,token,horizontal);
                 CheckOtherAxis();
-                double confirmed=AxisPosition(scroll,horizontal);
-                if(AxisSize(scroll,horizontal)!=size)throw Error("The scroll range changed. I couldn't verify the scroll.");
-                if(!double.IsFinite(confirmed) || confirmed<0 || confirmed>100 || (up?confirmed>start:confirmed<start))
+                double confirmed=AxisPosition(scroll,horizontal),range=AxisSize(scroll,horizontal);
+                if(!double.IsFinite(confirmed) || confirmed<0 || confirmed>100 || range==size && (up?confirmed>start:confirmed<start))
                     throw Error("The scroll position changed unexpectedly.");
                 check?.Invoke(true);
                 RequireScrollLease(token);
-                if(confirmed==after)return (confirmed,size);
+                if(confirmed==after || range!=size && ScrolledOn(start,size,confirmed,range,up))return (confirmed,range);
                 settlement=new ScrollSettlement();
             }
-            last=after;
+            last=after;lastSize=sample.Size;
             token.WaitHandle.WaitOne(30);
             RequireScrollLease(token);
         }
+        // Still gliding, but it went where it was asked to.
+        if(ScrolledOn(start,size,last,lastSize,up)){RequireScrollTarget(h,point,owner,page,bounds,token,horizontal);return (last,lastSize);}
         throw Error(last==start?"No scroll change detected. The page may be at the edge.":"The page was still moving. I stopped.");
     }
 }

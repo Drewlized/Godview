@@ -269,12 +269,18 @@ Examples:
                 // "Open up pet" names no page. "Open" alone let every answer through.
                 if(Said(@"\b(?:open|launch|start) (?:up )?(?:my |the )?\w+(?: \w+)?$") && !Said(@"\bsettings?\b") &&
                    !Topics.Value.IsMatch(Regex.Replace(said,@"\b(?:open|launch|start)\b"," ")))return null;
-                return Said(Asks) && WindowsSettings.Find(rest) is {} page?"settings "+page.Title.ToLowerInvariant():null;
+                return Said(Asks) && WindowsSettings.Find(rest) is {} page && !(OfAProgram(said) && !ForPrograms.IsMatch(page.Title))?"settings "+page.Title.ToLowerInvariant():null;
             case "problem":
                 return WindowsProblems.All.Value.Any(p=>p.Id==rest) && Mentions.TryGetValue(rest,out var about) && Said(about)?item:null;
             default:return null;
         }
     }
+    const string Programs=@"(?:google )?chrome|vlc|obs|discord|spotify|steam|firefox|brave|opera|vivaldi|excel|powerpoint|microsoft word|outlook|onenote|libreoffice|gimp|blender|photoshop|premiere|audacity|slack|telegram|whatsapp|teams|zoom|notepad|vs ?code|visual studio|minecraft|roblox|fortnite|youtube|twitch|netflix";
+    /// <summary>"The font size in Chrome", "sound devices for OBS": an option of that program, not of Windows.</summary>
+    static readonly Regex InProgram=new(@"\b(?:"+Programs+@")\b|\b(?:in|on|for|to|inside|within|of|into) (?:the |my )?(?:microsoft )?(?:edge|word)\b(?! of)|\b(?:splash|title|loading|welcome|menu|game) screen\b|\b(?:this|the|my) (?:web ?)?(?:page|site|tab|document|video|spreadsheet|slide|browser)\b",RegexOptions.CultureInvariant);
+    // Windows keeps these for every program.
+    static readonly Regex ForPrograms=new(@"^(?:Default apps|Startup apps|Installed apps|Notifications|Notification access|Volume mixer|Microphone privacy|Camera privacy|Location|Screenshot access|Graphics|Taskbar|Focus|Game Mode|Game Bar|Windows Security)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    internal static bool OfAProgram(string said)=>InProgram.IsMatch(said) && !Regex.IsMatch(said,@"\b(?:windows|(?:whole |entire )?(?:pc|computer|laptop)|every(?:where|thing)|all (?:my )?(?:apps|programs))\b");
     static bool SaidLevel(string said,int level,Func<string,int?> number)
     {
         if(level==100 && Regex.IsMatch(said,@"\b(?:full|max|maximum|all the way up|highest|brightest)\b"))return true;
