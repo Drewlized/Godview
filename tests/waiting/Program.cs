@@ -37,6 +37,20 @@ foreach(var (q,want) in new[]{
     ("type I will be there in ten minutes","none"),("set the brightness at 20","none"),("set volume at 5","none"),("skip ahead 30 seconds","none"),("what happens in ten minutes","none"),("watch the video at 5","none"),("\"set a timer for ten minutes\"","none"),
     ("if it rains open the weather in ten minutes","none"),("tell Sam I am coming in ten minutes","none"),("open the timer app","none"),("start the timer","none"),("is the shop open at nine","none")})
     Check(Show(q)==want,$"“{q}” → {want}, got {Show(q)}");
+// Every way to say a time on a clock. Before, "five oh five pm" rang at five, and "ten past six" was not understood.
+foreach(var (q,want) in new (string,string)[]{
+    ("remind me at five oh five pm to call","Reminder [call] 30 17:05:00"),("remind me at a quarter to seven pm to call","Reminder [call] 30 18:45:00"),
+    ("wake me up at ten past six","Timer [Alarm] 30 18:10:00"),("set an alarm for twenty to eight tomorrow morning","Timer [Alarm] 31 07:40:00"),
+    ("remind me at ten to six to leave","Reminder [leave] 30 17:50:00"),("remind me at five to ten","Reminder [] 30 21:55:00"),
+    ("remind me to call Anna at quarter after four","Reminder [call Anna] 30 16:15:00"),("remind me at twenty five minutes past nine pm to call","Reminder [call] 30 21:25:00"),
+    ("set an alarm for six ten am","Timer [Alarm] 31 06:10:00"),("remind me at seven twenty five to eat","Reminder [eat] 30 19:25:00"),
+    ("play music at five to three","Action [play music] 30 14:55:00"),("remind me tomorrow at ten to twelve pm to eat","Reminder [eat] 31 11:50:00"),
+    ("wake me at five to one am","Timer [Alarm] 31 00:55:00"),
+    ("remind me at five to call Anna","Reminder [call Anna] 30 17:00:00"),("remind me at ten to take the bus","Reminder [take the bus] 30 22:00:00"),
+    ("remind me at five to one day visit Anna","Reminder [one day visit Anna] 30 17:00:00"),("remind me at six ten people arrive","Reminder [ten people arrive] 30 18:00:00"),
+    ("remind me at half past six to call","Reminder [call] 30 18:30:00"),("mute until ten past six","none")})
+    Check(Show(q)==want,$"“{q}” → {want}, got {Show(q)}");
+Check(DelayRequest.MuteUntil("mute until ten past six",now,zone) is {} quiet && quiet==DelayRequest.MuteUntil("mute until 6:10",now,zone),"mute until ten past six");
 Check(Show("play music in ten minutes")=="Action [play music] 30 14:40:00","music is an action, not a title");
 
 // A clock change must not move or lose a time.

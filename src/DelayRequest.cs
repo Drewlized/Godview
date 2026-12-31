@@ -58,6 +58,7 @@ internal sealed record DelayRequest(DelayKind Kind,string Text,DateTimeOffset Du
         if(!Regex.IsMatch(q,@"[ap]\.m\.$",Options))q=q.TrimEnd('.');
         q=Regex.Replace(q,"^"+Lead.TrimStart('^'),"",Options);
         q=Regex.Replace(q,@"(?:,? (?:please|thanks|thank you|for me))+$","",Options);
+        q=SpokenClock(q);
         q=Regex.Replace(q,@"\b(?:12|twelve)(?: o'?clock)? (?=(?:noon|midnight)\b)","",Options);
         // "I need a timer set for five minutes", "count down ten minutes", "a 5 am alarm", "6:30 in the morning tomorrow".
         if(Regex.IsMatch(q,"^(?:i |get |have |need |let)",Options))q=Regex.Replace(q,@"\b(timer|alarm|reminder) set(?: up)?(?= (?:for|at|to)\b|$)","$1",Options);
@@ -107,12 +108,37 @@ internal sealed record DelayRequest(DelayKind Kind,string Text,DateTimeOffset Du
         if(Regex.IsMatch(when,@"^at \d+$",Options) && (Regex.IsMatch(what,"bright|volume|sound|zoom|speed",Options) || Regex.IsMatch(when,@"^at (?:0|1[3-9]|\d\d\d|[2-9]\d)$",Options)))return default;
         return At(DelayKind.Action,what,when,now,zone);
     }
+    // Only where a clock time can stand, and only when nothing follows that would belong to the number: "at five to ten" is a
+    // time, "at five to call Anna" and "at six ten people arrive" are not.
+    const string ClockLead=@"(?<=\b(?:at|until|alarm for|call for) )",ClockEnd=@"(?:(?<ap> ?[ap]\.?m\b)|(?= o'?clock\b|,|$| (?:to|that|about|for|and|on|i|we|so|because|tomorrow|today|tonight|this|in the|at night)\b))";
+    static readonly Regex
+        MinutesFrom=Form(ClockLead+"(?:an? )?(?<n>quarter|"+Count+")(?: minutes?)? (?<way>past|after|to|before|till?) (?<h>"+Hour+")"+ClockEnd),
+        HourMinutes=Form(ClockLead+"(?<h>"+Hour+")[ -](?:(?:oh|o|zero) (?<n>"+Ones+")|(?<n>ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|(?:twenty|thirty|forty|fifty)(?:[ -](?:"+Ones+"))?))"+ClockEnd);
+    /// <summary>"Ten past six", "a quarter to seven pm" and "five oh five" written as on a clock.</summary>
+    static string SpokenClock(string q)
+    {
+        string Digits(Match m,bool before){
+            double? n=m.Groups["n"].Value.Equals("quarter",StringComparison.OrdinalIgnoreCase)?15:NumberOf(m.Groups["n"].Value);
+            if(n is not (>=1 and <=59) || n%1!=0 || NumberOf(m.Groups["h"].Value) is not (>=0 and <=23) || NumberOf(m.Groups["h"].Value) is not {} hour)return m.Value;
+            int h=(int)hour,minute=(int)n;string half=m.Groups["ap"].Value.Trim();
+            if(before){
+                minute=60-minute;
+                // Ten to twelve pm is still the morning.
+                if(half!="" && h==12)half=half[0] is 'p' or 'P'?"am":"pm";
+                h=h==1?12:h==0?23:h-1;
+            }
+            return $"{h}:{minute:00}"+(half==""?"":" "+half);
+        }
+        q=MinutesFrom.Replace(q,m=>Digits(m,m.Groups["way"].Value.ToLowerInvariant() is not ("past" or "after")));
+        return HourMinutes.Replace(q,m=>Digits(m,false));
+    }
     static readonly Regex Silent=Form("^(?:mute(?: (?:it|everything|sound|audio|the (?:sound|volume|computer|pc|audio)|my (?:computer|pc|laptop)))?|go silent|turn (?:off the sound|the sound off)) (?:for (?:the next )?(?<span>"+Span+")|until (?<clock>"+Clock+"(?: "+Part+")?))$");
     /// <summary>"Mute for an hour": when the sound comes back, or null.</summary>
     internal static DateTimeOffset? MuteUntil(string text,DateTimeOffset now,TimeZoneInfo zone)
     {
         string q=Regex.Replace(Regex.Replace(text.Trim().TrimEnd('.','!',' '),@"\s+"," "),"^"+Lead.TrimStart('^'),"",Options);
         q=Regex.Replace(q,@"(?:,? (?:please|thanks|thank you|for me))+$","",Options);
+        q=SpokenClock(q);
         q=Regex.Replace(q,"\\bfor the next (?=(?:hour|minute)$)","for one ",Options);
         if(q.Length>80 || Silent.Match(q) is not {Success:true} m)return null;
         var due=m.Groups["span"].Success?now+SpanOf(m.Groups["span"].Value):ClockOf(m.Groups["clock"].Value,now,zone);
