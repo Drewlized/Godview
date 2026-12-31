@@ -27,7 +27,8 @@ public static partial class Desktop
     internal static MenuAnswer? ChooseFromMenu(nint h,MenuRequest ask,string agreed,CancellationToken ct,Action guard,MenuThing? was=null)
     {
         if(agreed!="" && was?.Touched?.Invoke()==true)return new("You clicked or typed something since I asked, so I chose nothing. Please say it again.");
-        var answer=WalkMenu(h,ask,agreed,ct,guard,was);
+        // The clicks from here on are GODVIEW's own. While it works, the person's mouse is heard in another way.
+        var answer=WalkMenu(h,ask,agreed,ct,guard,was==null?null:was with{Touched=null});
         // From here on, after GODVIEW's own keys and clicks. A yes counts only while nothing else could have been selected.
         return answer is {Ask:not "",Thing:{} thing}?answer with{Thing=thing with{Touched=new SinceAsked() is var since?()=>since.Touched:null}}:answer;
     }
