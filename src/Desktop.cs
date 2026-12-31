@@ -1622,12 +1622,14 @@ public static partial class Desktop
             throw Error("Keyboard actions in Windows shell windows are disabled.");
         if(action=="type")
         {
-            if(value.Length is <1 or >800 || Regex.IsMatch(value,@"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]") ||
+            bool lines=LongerJobs.On && value.Contains('\n');
+            if(value.Length is <1 or >800 || Regex.IsMatch(lines?value.Replace("\r","").Replace('\n',' '):value,@"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]") ||
                 Regex.IsMatch(value,@"(?i)^\s*(javascript|data|file|shell|ms-settings|powershell|cmd|vbscript)\s*:"))
                 throw Error("Use a single line of plain text up to 800 characters.");
             var kind=focus.Current.ControlType;
             if(kind!=ControlType.Edit && kind!=ControlType.Document && kind!=ControlType.ComboBox)
                 throw Error("Select an editable text field first.");
+            if(lines){TypeLines(hwnd,focus,value,BeforeInput,token);return;}
             var keys=value.SelectMany(ch=>new[]{Key(0,4,ch),Key(0,6,ch)}).ToArray();
             if(!Automation.Compare(focus,AutomationElement.FocusedElement) || !InWindow(hwnd,focus)) throw Error("The input field changed.");
             token.ThrowIfCancellationRequested();

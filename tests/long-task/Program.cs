@@ -81,5 +81,56 @@ Check(LongTask.Mark(Tree(rows), null)is { Length: 129 } mark && !mark.Contains("
     Check(!job.NeedsProof && Run(i => "v" + i, i => i == 9 ? null : Click("item " + i)).Job.NeedsProof, "Only a long job is asked to prove it is finished");
     Check(Run(i => "v" + i, i => i == 9 ? null : Click("item " + i)).Job.Title == "Long job   /   step 10 of at most 40", "A long job shows its step");
 }
+
+// A step that failed: one other way, and then plain words.
+{
+    var job = new LongTask(); job.Saw("a"); job.Did("open", "Open Paint"); job.Saw("b");
+    Check(job.TryAnother("This didn’t work: Click “Red”.") && job.Log()[^1].StartsWith("This didn’t work") && job.Log().Count == 2, "The planner hears what failed and may try one other way");
+    Check(!job.TryAnother("Again."), "Not twice at the same point");
+    Check(job.Plainly("There is no red") == "There is no red. I looked again for another way and found none. One step was done before that. The last one: Open Paint", "The end is plain: " + job.Plainly("There is no red"));
+    job.Did("click", "Click “Colors”"); Check(!job.Log().Any(l => l.Contains("didn’t work")), "After another step the note is gone");
+    Check(!job.Plainly("Gone.").Contains("looked again"), "It only says so when it was so");
+    Check(job.TryAnother("x"), "A second one later"); job.Did("click", "c"); Check(job.TryAnother("x"), "And a third"); job.Did("click", "d"); Check(!job.TryAnother("x"), "Three second looks in one job at most");
+}
+{
+    // Nothing changes at all: a second look gives one more step, not an endless job.
+    int steps = 0, looks = 0; var job = new LongTask();
+    for (int i = 0; i < 100; i++) { job.Saw("same"); if (job.Refuse("click", "Click item " + i) != null) { if (!job.TryAnother("stuck")) break; looks++; continue; } job.Did("click", "Click item " + i); steps++; }
+    Check(steps == 6 && looks == 3, $"A dead window ends soon, {steps} steps and {looks} looks");
+    job = new LongTask(); for (int i = 0; i < LongTask.Most; i++) { job.Saw("v" + i); job.Did("click", "i" + i); } job.Saw("z");
+    Check(!job.CanTry && job.Refuse("click", "more") != null, "No second look goes past the end of a job");
+    job = new LongTask(); job.Saw("a"); job.Did("click", Save); job.Saw("a"); job.TryAnother("x"); Check(job.Refuse("click", Save) != null, "The same step on the same screen stays refused after a second look");
+}
+{
+    // The program says "Are you sure?" and the person says no: nothing goes on by itself.
+    var there = new HashSet<nint> { 1, 2 };
+    bool Open(nint h) => there.Contains(h);
+    LongTask Deleted(string after, nint window) {
+        var job = new LongTask(); job.Saw("a"); job.Shown("Target: Photos\n1 Button “Delete”\n2 Button “Next”", 1);
+        job.Did("click", "Click Button “Delete” in Photos"); job.Stepped("click", true, 1, Open); job.Saw("b"); job.Shown(after, window); return job;
+    }
+    const string Quiet = "Target: Photos\n1 Button “Delete”\n2 Button “Next”", Asks = "Target: Photos\n1 Button “Yes, delete”\n2 Button “No”";
+    var job = Deleted(Asks, 2);
+    Check(job.Lasted && !job.CanTry && !job.TryAnother("It wasn’t deleted.") && !job.Plainly("It wasn’t deleted.").Contains("looked again"), "After a step that lasts there is no second way");
+    foreach (string act in new[] { "scroll", "key", "switch", "open" }) { job.Did(act, act); job.Stepped(act, false, 2, Open); Check(job.Lasted && !job.CanTry, "“Are you sure?” is still remembered after " + act); }
+    job.Stepped("click", false, 2, Open); Check(job.Lasted, "A tick in the question itself does not answer it");
+    job.Shown(Quiet, 1); job.Stepped("click", false, 1, Open); Check(job.Lasted, "Work in another window does not answer it");
+    there.Remove(2); job.Stepped("click", false, 1, Open); Check(!job.Lasted && job.CanTry, "Its window is gone and an ordinary step was taken");
+    there.Add(2);
+    job = Deleted(Asks, 1); job.Stepped("click", false, 1, Open); Check(job.Lasted, "A question inside the page counts too");
+    job.Shown(Quiet, 1); Check(job.Lasted, "Only a step ends it"); job.Stepped("click", false, 1, Open); Check(!job.Lasted, "The question is gone and an ordinary step was taken");
+    job = Deleted(Quiet, 1); job.Stepped("click", false, 1, Open); Check(!job.Lasted, "No question came, and the step after it is ordinary");
+    job = Deleted("A dialog is visible. Do not dismiss it.\n" + Quiet, 1); job.Stepped("click", false, 1, Open); Check(job.Lasted, "A dialog whose buttons are not listed is a question too");
+    job = Deleted("Target: Photos\n1 Button Delete [row 3/5]\n2 Button Next [row 1/5]\n3 Button OK [focused] [row 2/5]", 1); job.Stepped("click", false, 1, Open); Check(job.Lasted, "Buttons as the window lists them");
+    job = Deleted("Target: Photos\nSome controls unavailable.", 1); job.Stepped("click", false, 1, Open); Check(job.Lasted, "A window that can’t be read may still ask");
+    job = Deleted(Asks, 2); job.Did("click", "Yes"); job.Stepped("click", true, 2, Open); job.Shown(Asks, 2); job.Stepped("type", false, 2, Open); Check(job.Lasted, "A second question with the same words is new");
+    foreach (string b in new[] { "Yes", "OK", "Continue anyway", "Don’t save", "Delete" }) Check(LongTask.SaysYes(b), "Says yes: " + b);
+    foreach (string b in new[] { "No", "Cancel", "Okra", "Next" }) Check(!LongTask.SaysYes(b), "Does not: " + b);
+}
+foreach (var (why, look) in new[] { ("There is no button called Red", true), ("I can't find the list", true), ("Which Maria do you mean?", false), ("Please sign in first", false), ("It asks for a password", false), ("This needs your approval", false), ("The order button was not pressed", false), ("A warning is open", false), ("The message was not sent", false), ("It was not deleted", false) })
+    Check(LongTask.MayLookAgain(why) == look, "Looks again: " + why);
+{
+    LongerJobs.On = false; var job = new LongTask(); Check(!job.TryAnother("x") && job.Plainly("Stop.") == "Stop.", "Switched off, nothing changes"); LongerJobs.On = true;
+}
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
