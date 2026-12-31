@@ -21,6 +21,26 @@ internal class StartupHook{
                 lock(typeof(StartupHook))File.AppendAllText(said+".faults",$"{DateTime.Now:HH:mm:ss.fff} fault {e.Exception.GetType().Name} in {at}: {e.Exception.Message[..Math.Min(120,e.Exception.Message.Length)].Replace('\n',' ')}\n");
             }catch(IOException){}
         };
+        // When Windows last saw input, and what the program counted as its own while its box is open. The test prints it when something didn't work.
+        new Thread(()=>{
+            object? hold=null;Type? kind=null;Window? main=null;uint was=0,counted=0;bool open=false;
+            void Note(string s){try{lock(typeof(StartupHook))File.AppendAllText(said+".faults",$"{DateTime.Now:HH:mm:ss.fff} input: {s}\n");}catch(IOException){}}
+            uint Last(){var i=new LastInput{Size=8};return GetLastInputInfo(ref i)?i.Time:0;}
+            for(;;Thread.Sleep(5))try{
+                if(hold==null){
+                    Thread.Sleep(200);if(Application.Current is not {} program)continue;
+                    program.Dispatcher.Invoke(()=>main=program.MainWindow);if(main?.GetType().Name!="Popup")continue;
+                    hold=main.GetType().Assembly.GetType("DrewOrbit.Desktop")!.GetField("Typing",BindingFlags.Static|BindingFlags.NonPublic)!.GetValue(null)!;kind=hold.GetType();
+                    main.Dispatcher.Invoke(()=>{
+                        foreach(var (e,name) in new[]{(UIElement.PreviewKeyDownEvent,"down"),(UIElement.PreviewKeyUpEvent,"up")})
+                            main.AddHandler(e,new System.Windows.Input.KeyEventHandler((_,k)=>{if((bool)kind.GetProperty("Holding",All)!.GetValue(hold)!)Note($"key {name} {k.Key} at {unchecked((uint)k.Timestamp)}, Windows says {Last()}, counted {kind.GetField("until",All)!.GetValue(hold)}");}),true);
+                    });
+                }
+                bool now=(bool)kind!.GetProperty("Holding",All)!.GetValue(hold)!;uint at=Last(),until=(uint)kind.GetField("until",All)!.GetValue(hold)!;
+                if(now!=open || now && (at!=was || until!=counted))Note($"holding {now}, Windows says {at}, counted {until}, front {GetForegroundWindow()}, chord {kind.GetField("chord",All)!.GetValue(hold)}");
+                open=now;was=at;counted=until;
+            }catch(Exception e) when(e is TaskCanceledException or InvalidOperationException){return;}
+        }){IsBackground=true}.Start();
         // This computer has no camera. A picture that the test made stands for one, and the test hears when it goes on and off.
         // Without that picture the program looks for a real camera, as it always does.
         new Thread(()=>{
@@ -81,5 +101,8 @@ internal class StartupHook{
         }){IsBackground=true}.Start();
     }
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindowVisible(nint h);
+    struct LastInput{public uint Size,Time;}
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInput i);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern nint GetForegroundWindow();
     const BindingFlags All=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
 }

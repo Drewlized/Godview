@@ -69,8 +69,8 @@ public partial class Popup{
         steerTimer.Tick+=(_,_)=>WatchTyping();
         Input.PreviewKeyDown+=TypingKey;
         // Enter is already taken by the window itself when it comes here, and still counts as a key for it.
-        AddHandler(PreviewKeyDownEvent,new KeyEventHandler((_,e)=>Desktop.Typing.Key(unchecked((uint)e.Timestamp))),true);
-        AddHandler(PreviewKeyUpEvent,new KeyEventHandler((_,e)=>Desktop.Typing.Key(unchecked((uint)e.Timestamp))),true);
+        AddHandler(PreviewKeyDownEvent,new KeyEventHandler((_,e)=>Desktop.Typing.Key(KeyTime(e))),true);
+        AddHandler(PreviewKeyUpEvent,new KeyEventHandler((_,e)=>Desktop.Typing.Key(KeyTime(e))),true);
         // The send button and the box may be used with the mouse as well.
         MouseButtonEventHandler clicked=(_,e)=>Desktop.Typing.Key(unchecked((uint)e.Timestamp));
         PreviewMouseDown+=clicked;PreviewMouseUp+=clicked;
@@ -79,6 +79,15 @@ public partial class Popup{
         var menu=tray?.ContextMenuStrip?.Items;
         if(typeCombo!="")menu?.Insert(0,new System.Windows.Forms.ToolStripMenuItem(typeCombo+" to type during a task"){Enabled=false});
         if(micCombo!="")menu?.Insert(0,new System.Windows.Forms.ToolStripMenuItem(micCombo+" to switch the microphone"){Enabled=false});
+    }
+    // The time that comes with a key can lie far before the moment that Windows itself keeps for the last input: by as long
+    // as nobody touched anything before it. With this window in front, no mouse button down and nothing left to read,
+    // the last input is this very key.
+    uint KeyTime(KeyEventArgs e){
+        uint key=unchecked((uint)e.Timestamp);
+        if(!Desktop.Typing.Holding && session==null || Desktop.Front()!=handle || Desktop.KeyDown(1,2,4,5,6) || Desktop.OwnInputUnread())return key;
+        try{uint last=Desktop.LastInputAt();return unchecked((int)(last-key))>0?last:key;}
+        catch(InputTakeoverException){return key;}
     }
     IntPtr SteerMessage(IntPtr hwnd,int message,IntPtr w,IntPtr l,ref bool handled){
         if(message!=0x312 || w!=TypeKeyId && w!=MicKeyId)return IntPtr.Zero;
@@ -172,8 +181,9 @@ public partial class Popup{
         // Keys in Popup.cs takes Enter: it sends, or lets the task go on when the box is empty.
         if(e.Key is Key.Enter or Key.Escape or Key.System || hold.Holding)return;
         // The box already had the keyboard, for example right after a typed request.
-        if(!hold.Request(handle,unchecked((uint)e.Timestamp)))return;
-        typingFor=session;hold.Begin(System.Windows.Forms.Cursor.Position.X,System.Windows.Forms.Cursor.Position.Y,unchecked((uint)e.Timestamp));
+        uint at=KeyTime(e);
+        if(!hold.Request(handle,at))return;
+        typingFor=session;hold.Begin(System.Windows.Forms.Cursor.Position.X,System.Windows.Forms.Cursor.Position.Y,at);
         wasMini=returning=false;reachedBox=true;typeAsked=Now;
         Caption("Holding the task · Enter adds what you type · Esc stops");
     }
