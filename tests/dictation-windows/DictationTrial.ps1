@@ -3,7 +3,7 @@
 # Dictates made-up sentences in a test program, Notepad and a web page of its own.
 # Only for a disposable computer. Godview refuses programs that run as administrator, so the test
 # runs as a temporary ordinary user, which is removed at the end.
-param([Parameter(Mandatory)][switch]$DisposableSession,[switch]$BuildOnly,[switch]$OnlyNotepad,[switch]$OnlyBoxes)
+param([Parameter(Mandatory)][switch]$DisposableSession,[switch]$BuildOnly,[switch]$OnlyNotepad,[switch]$OnlyBoxes,[switch]$OnlyWriter)
 $ErrorActionPreference='Stop'
 if(!$BuildOnly -and (!$DisposableSession -or ![Environment]::UserInteractive)){throw 'Use only an isolated interactive Windows runner.'}
 $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -61,6 +61,13 @@ try{
         try{npm install --no-audit --no-fund --loglevel=error;if($LASTEXITCODE){throw 'npm failed'};node build.mjs;if($LASTEXITCODE){throw 'The page did not build'}}finally{Pop-Location}
         New-Item -ItemType Directory "$out/only-boxes" | Out-Null;Copy-Item "$boxes/page.html","$boxes/boxes.js" "$out/only-boxes"
     }
+    if($OnlyWriter){
+        # LibreOffice Writer is the closest thing to Word that may run here. It comes from its maker, checked by winget.
+        winget install --id TheDocumentFoundation.LibreOffice --exact --source winget --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity | Select-Object -Last 2
+        if(!(Test-Path "$env:ProgramFiles/LibreOffice/program/swriter.exe")){throw 'LibreOffice is not there'}
+        $lo=(New-Item -ItemType Directory "$out/only-writer/user").FullName
+        Set-Content "$lo/registrymodifications.xcu" '<?xml version="1.0" encoding="UTF-8"?><oor:items xmlns:oor="http://openoffice.org/2001/registry"><item oor:path="/org.openoffice.Office.Common/Misc"><prop oor:name="FirstRun" oor:op="fuse"><value>false</value></prop></item><item oor:path="/org.openoffice.Office.Common/Misc"><prop oor:name="ShowTipOfTheDay" oor:op="fuse"><value>false</value></prop></item><item oor:path="/org.openoffice.Setup/Product"><prop oor:name="ooSetupLastVersion" oor:op="fuse"><value>99.0</value></prop></item></oor:items>'
+    }
     $password=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))+'Aa9!'
     $account=New-LocalUser -Name $id -Password (ConvertTo-SecureString $password -AsPlainText -Force)
     try{
@@ -88,7 +95,7 @@ try{
             if($lines[-1] -ne 'PASS dictation trial'){$script:bad=$true}
         }
         $bad=$false
-        Show-Result $out $($OnlyBoxes ? 'boxes' : 'ordinary-user')
+        Show-Result $out $($OnlyWriter ? 'writer' : $OnlyBoxes ? 'boxes' : 'ordinary-user')
         if($bad){throw 'The dictation trial did not pass'}
     }finally{
         Get-Process -IncludeUserName | Where-Object UserName -like "*\$id" | Stop-Process -Force -ErrorAction Continue
