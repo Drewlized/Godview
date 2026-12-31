@@ -208,7 +208,7 @@ public partial class Popup{
         // The question is kept where the click rule sees it, and it comes back every time.
         string question=$"{rule.Happened}. "+(act.Question??$"Should I {words}?");
         Ask(new(null,0,null,false,Each:new(question,async token=>{
-            if(act.Do==null){_=RunAfterThisTurn(words);return "Okay.";}
+            if(act.Do==null)return AfterThisTurn(words,token);
             await AllowWindowsStep(words,question,"Continue",token);
             return await act.Do(words,Desktop.Target(previous),token);
         })),120);

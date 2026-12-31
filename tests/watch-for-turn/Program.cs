@@ -4,6 +4,22 @@ void Check(bool ok,string what){if(ok)passed++;else failed.Add(what);}
 void Has(string? got,string want,string what)=>Check(got?.Contains(want)==true,$"{what}: “{got}”");
 SeenFile F(string n,long s)=>new(n,s,"7");
 
+{
+    var p=Popup.Make();var e=WatchEyes.Last;e.Files=[F("a.crdownload",5)];
+    await p.Say("tell me when the download is done for 1 minute");
+    e.ReadFails=true;await p.Pass(65);
+    Check(p.Told.Count==1 && p.Told[0].Contains("couldn’t look") && p.Ran.Count==0,"failed reads give one honest expiry");
+}
+foreach(bool recovers in new[]{false,true}){
+    var p=Popup.Make();var e=WatchEyes.Last;e.Files=[F("a.crdownload",5)];
+    await p.Say("tell me when the download is done for 1 minute");
+    e.Files=null;await p.Pass(8);
+    Check(p.Told.Count==0 && p.Watching==1,"unreadable folder gets a quiet retry");
+    if(recovers)e.Files=[F("a.zip",9)];
+    await p.Pass(65);
+    Check(p.Told.Count==1 && p.Told[0].Contains(recovers?"download is done":"couldn’t look") && p.Ran.Count==0,
+        "unreadable download folder, recovered="+recovers);
+}
 { // a download, and the folder
     var p=Popup.Make();var e=WatchEyes.Last;e.Files=[F("a.crdownload",5)];
     string? r=await p.Say("when the download is done, open the folder");
@@ -43,6 +59,15 @@ SeenFile F(string n,long s)=>new(n,s,"7");
 { // no sign, no watch
     var p=Popup.Make();p.SignBroken=true;WatchEyes.Last.Files=[F("a.crdownload",5)];Has(await p.Say("tell me when the download is done"),"I’m not watching","no sign");Check(p.Watching==0,"no watch without it");
     p=Popup.Make();var e=WatchEyes.Last;e.Files=[F("a.crdownload",5)];await p.Say("tell me when the download is done");await p.Pass(3);p.SignBroken=true;int looks=e.Looks;await p.Pass(20);Check(e.Looks==looks,"it doesn’t look while the sign is hidden");p.SignBroken=false;await p.Pass(5);Check(e.Looks>looks,"and goes on after that");
+}
+foreach(bool wallClock in new[]{true,false}){
+    var p=Popup.Make();WatchEyes.Last.Files=[F("a.crdownload",5)];
+    await p.Say("when the download is done, open the folder for one minute");
+    Check(p.Watching==1,"created deadline fixture");
+    p.LateResult(wallClock);
+    await p.Pass(5);
+    Check(p.Watching==0 && p.Told.Count==1 && p.Told[0].Contains("couldn’t look") && p.Ran.Count==0,
+        "late read never starts a follow-up, wall clock="+wallClock+" "+string.Join("|",p.Told));
 }
 { // the end
     var p=Popup.Make();var e=WatchEyes.Last;e.Files=[F("a.crdownload",5)];await p.Say("tell me when the download is done for 2 minutes");await p.Pass(119);Check(p.Watching==1,"until then");await p.Pass(2);Check(p.Watching==0 && p.Told.Count==1 && p.Told[0].Contains("after 2 minutes") && p.Told[0].Contains("didn’t see it happen"),"two minutes: "+string.Join("|",p.Told));

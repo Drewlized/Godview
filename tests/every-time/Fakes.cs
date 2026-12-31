@@ -56,7 +56,7 @@ namespace DrewOrbit{
         void TellWaiting(string s)=>Told.Add(s);void Caption(string s)=>Captions.Add(s);bool StopWatches(){ScreenStopped=true;return false;}
         internal int mode;void State(int n,string? s=null)=>mode=n;void RequireReadyToDispatch(){}Task AllowWindowsStep(string q,string question,string b,CancellationToken t){Ran.Add("review");return Task.CompletedTask;}
         void Ask(WindowsOpen o,int seconds)=>Open=o;
-        Task RunAfterThisTurn(string s){Ran.Add(s);return Task.CompletedTask;}
+        string AfterThisTurn(string s,CancellationToken token){Ran.Add(s);return "Okay.";}
         void RunWaiting(string s,DelayedAct a){Ran.Add(s);if(a.Do!=null)Reply=a.Do(s,5,CancellationToken.None).GetAwaiter().GetResult();}
         async Task<DelayedAct?> ReadDelayed(string s,CancellationToken t){
             Read.Add(s);string q=s.ToLowerInvariant();

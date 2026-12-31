@@ -216,7 +216,15 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
         if(action=="replay"){
             if(sent==null)return "I asked "+app+" to start again from the beginning once, but couldn’t confirm it.";
             // Paused, it would only stand at the beginning.
-            if(player.State!=PlayerState.Playing && player.Can("play")){token.ThrowIfCancellationRequested();try{await player.Send("play");}catch(Exception){}}
+            if(player.State!=PlayerState.Playing){
+                token.ThrowIfCancellationRequested();
+                if(!player.Can("play"))return "I went back to the beginning, but "+app+" can’t be started from here.";
+                try{
+                    if(!await player.Send("play"))return "I went back to the beginning, but "+app+" didn’t start playing.";
+                }catch(Exception) when(!token.IsCancellationRequested){
+                    return "I went back to the beginning in "+app+", but I can’t tell whether it plays.";
+                }
+            }
             return "From the beginning"+(await player.Title(CancellationToken.None) is {Length:>0} title?": "+title+".":", in "+app+".");
         }
         for(int i=0;i<20;i++){

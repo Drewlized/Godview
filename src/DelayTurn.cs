@@ -86,7 +86,9 @@ public partial class Popup
     // The button on the list. It is the same yes as a spoken one.
     void ApproveWaiting(WaitingItem item)
     {
-        if(item.State!=WaitingState.Asking || !waiting.Has(item))return;
+        if(item.State!=WaitingState.Asking || !waiting.Has(item)){
+            TellWaiting("That isn’t waiting any more. Nothing was changed.");return;
+        }
         if(session!=null || modal || Options.IsVisible){Caption("Finish what is open first, then press it again.");return;}
         DropWindowsQuestion();
         RunWaiting(item.Text,new(null,(q,_,token)=>RunAsked(item,q,token)));
@@ -173,18 +175,13 @@ public partial class Popup
         if(!waiting.Remove(item))return "That is no longer waiting. Nothing was changed.";
         WaitingChanged();
         var act=await ReadDelayed(item.Text,token);
+        token.ThrowIfCancellationRequested();
         if(act==null)return "That isn’t available now. Nothing was changed.";
-        if(act.Do==null){_=RunAfterThisTurn(item.Text);return "Okay.";}
+        if(act.Do==null)return AfterThisTurn(item.Text,token);
         // With automatic actions off, the button is still needed.
         await AllowWindowsStep(q,act.Question??item.Title+"?","Continue",token);
         return await act.Do(q,Desktop.Target(previous),token);
     }
-    async Task RunAfterThisTurn(string text)
-    {
-        for(int i=0;i<50 && session!=null;i++)await Task.Delay(100);
-        if(session==null)RunWaiting(text,new(null,null));
-    }
-
     // The only actions that may wait: each is easy to undo, and a fixed rule knows it. Read twice: when it is
     // asked for, and again when its time comes.
     async Task<DelayedAct?> ReadDelayed(string text,CancellationToken token)

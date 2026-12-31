@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/DeferredRequest.cs" />
     <Compile Include="../../src/Steering.cs" />
     <Compile Include="../../src/SpeechCompletion.cs" />
     <Compile Include="../../src/PlainSpeech.cs" /><Compile Include="../../src/SpokenRepair.cs" />

@@ -91,17 +91,24 @@ public partial class Popup{
             if(session!=owner)return;
             ClearQueuedSpeech();
             Flow(phrase,"voice completion "+ex.GetType().Name);
+            // A cancelled decoder is different from the user stopping this turn.
+            bool stopped=owner.IsCancellationRequested;
             EndTurn();
             string done="";PartsCutOff(ref done);
-            if(ex is not OperationCanceledException)
+            if(!stopped && done.Length==0)
                 NotHeard(ex is TimeoutException?HearReason.ComputerBusy:HearReason.CheckFailed);
             if(done.Length>0)Caption(done.TrimStart());
             return;
         }
         if(session!=owner)return;
+        // Only successful completion can release a confirmed delayed request.
+        Action? resume=null;
+        ResumeDelayed(owner,ref resume);
         EndTurn();
+        resume?.Invoke();
         ContinueSpeech();
     }
+    partial void ResumeDelayed(CancellationTokenSource owner,ref Action? resume);
     readonly Queue<(string words,Desktop.Pointing? point,long at,int id)> pendingTurns=new();
     const int TypedLifetimeMs=10*60*1000;
     void ClearQueuedSpeech(){

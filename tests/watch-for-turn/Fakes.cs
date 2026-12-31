@@ -16,10 +16,10 @@ namespace DrewOrbit{
     // One made-up computer.
     sealed class WatchEyes:IWatchEyes{
         internal static WatchEyes Last=null!;
-        internal List<SeenFile>? Files=[];internal WindowSight Sight=new(true,true,"Practice chat",[new(1),new(2)]);internal string Problem="";internal int Looks;internal string? New;internal bool Gone;internal ManualResetEventSlim? Stuck;
+        internal List<SeenFile>? Files=[];internal WindowSight Sight=new(true,true,"Practice chat",[new(1),new(2)]);internal string Problem="";internal bool ReadFails;internal int Looks;internal string? New;internal bool Gone;internal ManualResetEventSlim? Stuck;
         internal readonly List<string> Did=[];
         public WatchEyes()=>Last=this;
-        public IReadOnlyList<SeenFile>? Downloads(ISet<string>? known){Looks++;return Files?.ToArray();}
+        public IReadOnlyList<SeenFile>? Downloads(ISet<string>? known){Looks++;if(ReadFails)throw new InvalidOperationException();return Files?.ToArray();}
         public string? Where(string id)=>null;
         public (WatchPlace?,WindowSight?,string) Find(WatchAsk ask,IntPtr front,CancellationToken t)=>Problem!=""?(null,null,Problem):(new(front,1,"practice"),Sight,"");
         public WindowSight Look(WatchPlace p,WatchAsk a,CancellationToken t){Looks++;Stuck?.Wait(20000);return Sight;}
@@ -49,10 +49,16 @@ namespace DrewOrbit{
         void TellWaiting(string s)=>Told.Add(s);void Caption(string s)=>Captions.Add(s);bool StopWatches(){ScreenStopped=true;return false;}
         internal int mode;void State(int n,string? s=null)=>mode=n;void RequireReadyToDispatch(){}Task AllowWindowsStep(string q,string question,string b,CancellationToken t){Ran.Add("review");return Task.CompletedTask;}
         void Ask(WindowsOpen o,int seconds)=>Open=o;
-        Task RunAfterThisTurn(string s){Ran.Add(s);return Task.CompletedTask;}
+        string AfterThisTurn(string s,CancellationToken token){Ran.Add(s);return "Okay.";}
         void RunWaiting(string s,DelayedAct a){Ran.Add(s);if(a.Do!=null)Reply=a.Do(s,5,CancellationToken.None).GetAwaiter().GetResult();}
         async Task<DelayedAct?> ReadDelayed(string s,CancellationToken t)=>s=="open Spotify"?new(null,null):s=="open Risky"?new("Sure?",null):null;
         internal async Task<string?> Say(string q,bool sound=false,WindowsOpen? asked=null){try{return await WatchForTurn(q,5,(asked??nothingOpen) with{Click=sound},CancellationToken.None);}catch(OperationCanceledException){return null;}}
+        internal void LateResult(bool wallClock){
+            watchFor.Single().Look=_=>{
+                if(wallClock)At=At.AddMinutes(2);else Clock+=120000;
+                return new(WatchEnd.Done,"Late result");
+            };
+        }
         internal async Task Pass(int seconds){for(int i=0;i<seconds;i++){Clock+=1000;At+=TimeSpan.FromSeconds(1);await WatchForTick();}}
         internal void Tick(int ms){Clock+=ms;At+=TimeSpan.FromMilliseconds(ms);_=WatchForTick();}
         internal static DateTimeOffset At=new(2030,1,1,9,0,0,TimeSpan.Zero);

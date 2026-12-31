@@ -225,7 +225,10 @@ public partial class Popup
     {
         if(parts is not {Ready:true} list || session!=null)return;
         // The next part may have been taken back after this one was done. Typed requests also work in standby.
-        if(!list.Rest.Any() || list.FromMic && (standby || !Live && !micMuted)){parts=null;return;}
+        if(!list.Rest.Any()){parts=null;return;}
+        if(list.FromMic && (standby || !Live && !micMuted)){
+            parts=null;Caption("I didn’t do "+SeveralThings.List(list.Rest)+", because I stopped listening.");return;
+        }
         list.Advance();StartPart(list);started=true;
         Run(list.Now.Text,fromMic:list.FromMic,turn:list.Turn);
     }
