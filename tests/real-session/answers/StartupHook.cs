@@ -1,0 +1,51 @@
+using System.Diagnostics;
+using System.IO;
+using System.Net.Http;
+using System.Reflection;
+using System.Windows;
+
+// .NET runs this before the program's own Main when DOTNET_STARTUP_HOOKS names it. It puts the test's own small server in the
+// place of the local AI, so the test decides what "the AI" answers. No check on a request, a press or a yes is touched.
+internal class StartupHook{
+    public static void Initialize(){
+        string? place=Environment.GetEnvironmentVariable("GODVIEW_TEST_ANSWERS"),said=Environment.GetEnvironmentVariable("GODVIEW_TEST_SAID");if(string.IsNullOrEmpty(said))return;
+        // Children of the program, such as Explorer, start as usual.
+        Environment.SetEnvironmentVariable("DOTNET_STARTUP_HOOKS",null);
+        if(Environment.GetCommandLineArgs().Length>1)return; // "Quit" and the like only talk to the running program.
+        // What the program answers, for the test to read. Its floating answer is a picture without words for other programs.
+        new Thread(()=>{
+            Window? main=null;string was="?";
+            for(;;Thread.Sleep(60))try{
+                var program=Application.Current;if(program==null)continue;
+                string now=was;
+                program.Dispatcher.Invoke(()=>{main??=program.MainWindow;if((main?.FindName("Answer") as System.Windows.Controls.TextBox)?.Text is string text)now=text;});
+                if(now!=was){File.WriteAllText(said+".new",now);File.Move(said+".new",said,true);was=now;}
+            }catch(IOException){}catch(Exception e) when(e is TaskCanceledException or InvalidOperationException){return;}
+        }){IsBackground=true}.Start();
+        if(string.IsNullOrEmpty(place))return;
+        new Thread(()=>{
+            string log=Path.Combine(Path.GetTempPath(),"answers-log.txt");void Note(string s){try{File.AppendAllText(log,s+"\n");}catch(IOException){}}
+            object? brain=null;Process? engine=null;string last="";
+            for(;;Thread.Sleep(150))try{
+                if(brain==null){
+                    var program=Application.Current;if(program==null)continue;
+                    program.Dispatcher.Invoke(()=>{if(program.MainWindow is {} w && w.GetType().Name=="Popup")brain=w.GetType().GetField("brain",All)?.GetValue(w);});
+                    if(brain==null)continue;
+                    Note("found the AI part");
+                }
+                var kind=brain.GetType();object gate=kind.GetField("lifecycle",All)!.GetValue(brain)!;
+                var start=(Task?)kind.GetField("startup",All)!.GetValue(brain);
+                if((bool)kind.GetProperty("Ready",All)!.GetValue(brain)! || start is {IsCompleted:false})continue;
+                string why=start?.Exception?.GetBaseException().Message??"not started";if(why!=last)Note("replaced: "+(last=why));
+                if(engine is not {HasExited:false})engine=Process.Start(new ProcessStartInfo("ping.exe","-n 3000 127.0.0.1"){UseShellExecute=false,CreateNoWindow=true});
+                lock(gate){
+                    kind.GetField("process",All)!.SetValue(brain,engine);
+                    kind.GetField("client",All)!.SetValue(brain,new HttpClient(new HttpClientHandler{UseProxy=false}){BaseAddress=new Uri(place)});
+                    kind.GetProperty("ActiveModel",All)!.SetValue(brain,"4B");
+                    kind.GetField("startup",All)!.SetValue(brain,Task.CompletedTask);
+                }
+            }catch(Exception e){Note(e.ToString());if(e is TaskCanceledException)return;}
+        }){IsBackground=true}.Start();
+    }
+    const BindingFlags All=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
+}
