@@ -74,7 +74,7 @@ internal static class LocalFiles
                 reader.Skip();
             }
         }
-        catch(JsonException){/* A torn final value cannot invalidate earlier fields. */}
+        catch(Exception e)when(e is JsonException or InvalidOperationException){/* A torn final value cannot invalidate earlier fields. */}
         return values.Deserialize<T>()!;
     }
 }

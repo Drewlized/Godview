@@ -57,6 +57,7 @@ public partial class Popup
             {
                 // Never silently replace an unreadable settings document with defaults.
                 preferencesLoadFailed=true;
+                p=p with {Version=4,Web=false,Auto=false,FollowUp=false};
                 SettingsStatus.Text="Some settings were unreadable, so Godview kept the original file.";
                 SettingsStatus.ToolTip=ex.Message;
             }
@@ -83,22 +84,6 @@ public partial class Popup
             : "";
         Examples.Text="Live voice sees all displays. Esc stops capture.";
         AudioSetup.Restore(voice);
-        if(preferencesLoadFailed && !preferencesRecoveryTrackingAttached)
-        {
-            // Track actual user changes after Restore has populated controls. Navigation and Done
-            // clicks do not authorize replacement of a damaged preferences file.
-            Options.AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent,
-                (RoutedEventHandler)AuthorizePreferenceRecovery, true);
-            Options.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent,
-                (System.Windows.Controls.TextChangedEventHandler)AuthorizePreferenceRecovery, true);
-            Options.AddHandler(System.Windows.Controls.Primitives.ToggleButton.CheckedEvent,
-                (RoutedEventHandler)AuthorizePreferenceRecovery, true);
-            Options.AddHandler(System.Windows.Controls.Primitives.ToggleButton.UncheckedEvent,
-                (RoutedEventHandler)AuthorizePreferenceRecovery, true);
-            Options.AddHandler(System.Windows.Controls.Primitives.RangeBase.ValueChangedEvent,
-                (RoutedPropertyChangedEventHandler<double>)AuthorizePreferenceRecovery, true);
-            preferencesRecoveryTrackingAttached=true;
-        }
         if(!persistenceCloseGuardAttached)
         {
             if(!check && !fieldMode)
@@ -123,6 +108,22 @@ public partial class Popup
             persistenceCloseGuardAttached=true;
         }
         RestorePace(p);RestoreReply(p);RestoreOpening(p);RestoreShortcut(p);voice.Loudness=p.VoiceLoudness;SetLook();GlowButtons(); SoundIcon();
+        if(preferencesLoadFailed && !preferencesRecoveryTrackingAttached)
+        {
+            // Track actual user changes after Restore has populated controls. Navigation and Done
+            // clicks do not authorize replacement of a damaged preferences file.
+            Options.AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent,
+                (RoutedEventHandler)AuthorizePreferenceRecovery, true);
+            Options.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent,
+                (System.Windows.Controls.TextChangedEventHandler)AuthorizePreferenceRecovery, true);
+            Options.AddHandler(System.Windows.Controls.Primitives.ToggleButton.CheckedEvent,
+                (RoutedEventHandler)AuthorizePreferenceRecovery, true);
+            Options.AddHandler(System.Windows.Controls.Primitives.ToggleButton.UncheckedEvent,
+                (RoutedEventHandler)AuthorizePreferenceRecovery, true);
+            Options.AddHandler(System.Windows.Controls.Primitives.RangeBase.ValueChangedEvent,
+                (RoutedPropertyChangedEventHandler<double>)AuthorizePreferenceRecovery, true);
+            preferencesRecoveryTrackingAttached=true;
+        }
     }
     static string SavedModel(Pref p)=>p.Version<4 && p.Model=="2B"?"8B":
         p.Model is "2B" or "4B" or "27B" or ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu?p.Model:"8B";
@@ -196,7 +197,7 @@ public partial class Popup
             {
                 preferencesLoadFailed=false;
                 preferencesRecoveryAuthorized=false;
-                SettingsStatus.Text="Settings recovered. The unreadable original was preserved as "+Path.GetFileName(recoveryBackup)+".";
+                SettingsStatus.Text="Settings recovered with a backup of the original.";
                 SettingsStatus.ToolTip=recoveryBackup;
             }
             else if(SettingsStatus!=null && SettingsStatus.Text.StartsWith("Could not save",StringComparison.Ordinal))SettingsStatus.Text="";
@@ -205,7 +206,7 @@ public partial class Popup
         }
         catch
         {
-            const string message="Check disk space and permissions to save settings.";
+            const string message="Could not save settings to local storage.";
             if(SettingsStatus!=null)SettingsStatus.Text=message;
             if(VoiceStatus!=null)VoiceStatus.Text=message;
             if(Options.Visibility==Visibility.Visible && General.Visibility!=Visibility.Visible && VoicesPane.Visibility!=Visibility.Visible)

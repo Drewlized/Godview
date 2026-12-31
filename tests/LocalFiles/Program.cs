@@ -17,6 +17,14 @@ try{
     Check(LocalFiles.Appearance<Display>([])==new Display(),"empty settings");
     Check(LocalFiles.Appearance<Display>("""{"Colors":3,"Web":true,"Skin":"""u8)==new Display(3),"torn settings, no permission recovery");
     Check(LocalFiles.Appearance<Display>("""{"Colors":2,"Old":true}"""u8)==new Display(2),"legacy settings");
+    Check(LocalFiles.Appearance<Display>([123,34,255,34,58,49,125])==new Display(),"invalid UTF-8 property");
+    using(File.Open(file,FileMode.Open,FileAccess.ReadWrite,FileShare.None)){
+        try{
+            LocalFiles.Write(file,s=>s.WriteByte(1));
+            throw new Exception("locked settings overwritten");
+        }catch(IOException){}
+    }
+    Check(File.ReadAllText(file)=="abc","locked settings preserved");
     try{
         LocalFiles.Write(file,s=>{s.WriteByte(1);throw new IOException("disk full",unchecked((int)0x80070070));});
         throw new Exception("disk full ignored");
@@ -45,6 +53,13 @@ try{
     history.TurnOff();
     Check(!root.GetFiles("history*").Any(),"history erasure includes rollback copies");
     string log=Path.Combine(root.FullName,"steps");
+    foreach(bool empty in new[]{false,true}){
+        if(empty)File.WriteAllText(log,"");
+        var fresh=new StepLog(log);
+        fresh.Add(1,"request");
+        fresh.Close();
+        Check(File.ReadAllLines(log).Length==1,empty?"empty log":"missing log");
+    }
     File.WriteAllText(log,"partial");
     var steps=new StepLog(log);
     steps.Add(1,"request");

@@ -902,7 +902,7 @@ public sealed partial class AudioSetup : Window
         }
         catch(Exception error)
         {
-            Notice("Could not save audio settings. The original remains intact; retry after resolving the problem.",true);
+            Notice("Could not save audio settings to local storage.",true);
             status.ToolTip=error.Message;
         }
     }
