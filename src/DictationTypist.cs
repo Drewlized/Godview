@@ -56,7 +56,7 @@ internal sealed class DictationTypist(IDictationBox box)
         if(back==0 && add.Length==0){last=wanted;return;}
         if(locked.Length>0 && shown.Length==0)now=add;
         seen=box.Draws?null:box.Before(60);
-        box.Write(shown[same..],add);Typed+=add.Length;if(add.Length>0)end=add[^1];
+        box.Write(shown[same..],add);hands=false;Typed+=add.Length;if(add.Length>0)end=add[^1];
         shown=now;last=wanted;
         doubt=!Settled();if(blind)doubt=false;
     }
@@ -66,15 +66,32 @@ internal sealed class DictationTypist(IDictationBox box)
         string rest;
         if(wanted.StartsWith(locked,StringComparison.Ordinal))rest=wanted[locked.Length..];
         else{
-            int words=Count(locked),i=0;
-            for(;words>0 && i<wanted.Length;words--){while(i<wanted.Length && char.IsWhiteSpace(wanted[i]))i++;while(i<wanted.Length && !char.IsWhiteSpace(wanted[i]))i++;}
-            rest=wanted[i..];
+            rest=wanted[Behind(locked,wanted)..];
         }
         // The first space was already fitted to the text in the box.
         if(shown.Length==0 || rest.Length==0)return rest;
         return shown[0]!=' '?rest.TrimStart(' '):rest[0]==' '?rest:" "+rest;
     }
-    static int Count(string s)=>s.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries).Length;
+    // Where the new text goes on behind the old one, although some words in it were read differently since: the place
+    // up to where both are the most alike.
+    internal static int Behind(string old,string now){
+        var a=Words(old);var b=Words(now);
+        string Word(string s,(int From,int To) w)=>s[w.From..w.To].Trim(DictationText.Marks).ToLowerInvariant();
+        string[] x=a.Select(w=>Word(old,w)).ToArray(),y=b.Select(w=>Word(now,w)).ToArray();
+        var row=Enumerable.Range(0,y.Length+1).ToArray();
+        for(int i=1;i<=x.Length;i++){
+            int corner=row[0];row[0]=i;
+            for(int j=1;j<=y.Length;j++){int up=row[j];row[j]=Math.Min(Math.Min(up,row[j-1])+1,corner+(x[i-1]==y[j-1]?0:1));corner=up;}
+        }
+        // Of equal ones, the one with as many words as the old text.
+        int best=Enumerable.Range(0,row.Length).OrderBy(j=>row[j]).ThenBy(j=>Math.Abs(j-x.Length)).First();
+        return best==0?0:b[best-1].To;
+    }
+    static System.Collections.Generic.List<(int From,int To)> Words(string s){
+        var all=new System.Collections.Generic.List<(int,int)>();
+        for(int i=0;i<s.Length;){while(i<s.Length && char.IsWhiteSpace(s[i]))i++;int from=i;while(i<s.Length && !char.IsWhiteSpace(s[i]))i++;if(i>from)all.Add((from,i));}
+        return all;
+    }
     internal static Action<string>? Locking{get;set;} // Only a test listens.
     void Lock(ref string now,string wanted){
         Locking?.Invoke($"doubt {doubt}, shown “{(shown.Length>60?shown[^60..]:shown)}”, there “{box.Before(60)}”, wanted {wanted.Length} letters");
@@ -90,25 +107,34 @@ internal sealed class DictationTypist(IDictationBox box)
     }
     // Whether the end of what was typed still stands right in front of the cursor.
     bool Mine(){
-        bool touched=box.Touched();if(box.Draws)return !touched;
-        string? there=box.Before(60);
-        return there==null?!touched:Same(there,shown);
+        bool touched=box.Touched() || hands;if(box.Draws)return !touched;
+        // A busy browser can say for a moment that the box is empty. When nobody touched anything, that is not true.
+        for(int i=0;;i++){
+            string? there=box.Before(60);
+            if(there==null)return !touched;
+            if(Same(there,shown))return true;
+            touched|=i>0 && box.Touched();
+            if(i>=(touched?3:there==""?250:15))return false;
+            System.Threading.Thread.Sleep(20);
+        }
     }
     // An app that never shows the text as it was typed is not worth waiting for each time.
-    int patience=75;
+    int patience=75;bool told,hands;
     bool Settled(){
         if(box.Draws){box.Touched();return true;}
         // A busy app shows the letters late. As long as the text still changes, they are on their way.
         string? was=null;int still=0;
-        for(int i=0;i<250 && still<patience;i++){
+        // A box that showed the words before will show these too, as long as nothing at all has come yet.
+        for(int i=0;i<250 && (still<patience || told && !hands && (was==seen || was==""));i++){
+            if(i%5==4)hands|=box.Touched();
             string? there=box.Before(60);
-            if(there==null || Same(there,shown)){if(i>0 && there!=null)patience=75;box.Touched();return true;}
+            if(there==null || Same(there,shown)){if(there!=null){told|=shown.Length>2;if(i>0)patience=75;}box.Touched();return true;}
             if(there==was)still++;else{still=0;was=there;}
             System.Threading.Thread.Sleep(20);
         }
         patience=15;
         // It never shows what was typed. After the second time it counts as a box that tells nothing.
-        if(was==seen && shown.Length>2 && ++mute>=2)Blinded();else if(was!=seen)mute=0;
+        if(!told && was==seen && shown.Length>2 && ++mute>=2)Blinded();else if(was!=seen)mute=0;
         return false;
     }
     internal static bool Same(string there,string typed){
