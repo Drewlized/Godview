@@ -193,7 +193,7 @@ public static partial class Desktop
         }
         // A program that runs as administrator doesn't tell what is in it. The person asked for this picture, and it stays on this PC.
         if(!card.Readable)return PictureWords.Hide.None;
-        return await pictureBoxes.TryRead(_=>HasPassword(card.Handle)?"yes":"no",TimeSpan.FromMilliseconds(2500),token) switch{
+        return await pictureBoxes.TryRead(stop=>ShowsPassword(card.Handle,stop)?"yes":"no",TimeSpan.FromMilliseconds(2500),token) switch{
             "yes"=>PictureWords.Hide.Password,"no"=>PictureWords.Hide.None,_=>PictureWords.Hide.Late};
     }
     [DllImport("user32.dll",EntryPoint="GetWindowLongW")] static extern int PictureStyle(IntPtr h,int index);
