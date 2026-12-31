@@ -14,6 +14,7 @@ internal static partial class Office
     /// <summary>Excel, or LibreOffice Calc when that is in front, or when Excel isn't there or isn't open.</summary>
     internal static ISheets Sheets(nint front)
     {
+        if(Google && Desktop.SheetKey(front)!="")return new GoogleSheet(key=>Desktop.SheetPage(front,key));
         var excel=new ExcelApp();
         if(!Libre || !LibreOffice.Installed)return excel;
         var open=LibreOffice.WindowsOf(LibreOffice.Calc);
@@ -22,6 +23,7 @@ internal static partial class Office
     /// <summary>The program that has this workbook open. An undo comes back to the one that was changed.</summary>
     internal static ISheets SheetsWith(string book,string sheet)
     {
+        if(GoogleSheet.Mine(book))return new GoogleSheet(key=>Desktop.SheetPage(0,key??book));
         ISheets excel=new ExcelApp(),calc=new CalcApp();
         return Libre && calc.Missing()==null && !(excel.Missing()==null && excel.Find(book,sheet)!=null) && calc.Find(book,sheet)!=null?calc:excel;
     }
