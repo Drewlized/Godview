@@ -13,7 +13,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,6 +25,9 @@ jobs:
         run: dotnet run --project tests/openings -c Release -- --save artifacts/openings
       - name: Pictures without a graphics card
         run: dotnet run --project tests/opening-pictures -c Release -- --save artifacts/openings
+      - name: Light for the card, and the same look
+        if: ${{ !cancelled() }}
+        run: dotnet run --project tests/opening-pictures -c Release -- --only none --cost --save artifacts/openings
       - name: On the real screen, and nothing left afterwards
         if: ${{ !cancelled() }}
         run: dotnet run --project tests/opening-pictures -c Release -- --only none --stage --save artifacts/openings

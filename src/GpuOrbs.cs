@@ -42,18 +42,15 @@ sealed partial class Gpu{
             if(recipe.Light.Length>0)Shader("glow","ps_5_0",Orbs);
         }catch(Exception e){System.Diagnostics.Trace.WriteLine("Orb program unavailable: "+e.GetType().Name);}
     }
-    readonly Dictionary<string,ID3D11VertexShader> corners=new();
-    readonly Dictionary<string,ID3D11PixelShader> colors=new();
-    ID3D11VertexShader Corner(string name)=>corners.TryGetValue(name,out var s)?s:corners[name]=Keep(device.CreateVertexShader(Shader(name,"vs_5_0",Orbs)));
-    ID3D11PixelShader Color(string name)=>colors.TryGetValue(name,out var s)?s:colors[name]=Keep(device.CreatePixelShader(Shader(name,"ps_5_0",Orbs)));
-    // Light adds up as it is. The strands in Field.hlsl are weighted by their cover instead.
-    ID3D11BlendState? plain;
+    ID3D11VertexShader Corner(string name)=>card.Corner(name,Orbs);
+    ID3D11PixelShader Color(string name)=>card.Color(name,Orbs);
     void DrawOwn(int design){
         var recipe=Of(design);string last=recipe.Pixel;
+        NeedLight(recipe.Light.Length>0);
         if(recipe.Light.Length>0){
             last="glow";
-            ctx.OMSetRenderTargets(sceneTarget,null);ctx.OMSetBlendState(plain??=Keep(device.CreateBlendState(new BlendDescription(Blend.One,Blend.One))));
-            ctx.ClearRenderTargetView(sceneTarget,new Color4(0,0,0,0));
+            ctx.OMSetRenderTargets(sceneTarget!,null);ctx.OMSetBlendState(card.Plain);
+            ctx.ClearRenderTargetView(sceneTarget!,new Color4(0,0,0,0));
             ctx.RSSetViewport(0,0,w*ss,h*ss);
             ctx.PSSetShader(Color(recipe.Pixel));
             foreach(var layer in recipe.Light){
@@ -62,7 +59,7 @@ sealed partial class Gpu{
             }
         }
         ctx.OMSetRenderTargets(outputTarget,null);ctx.OMSetBlendState(null);
-        if(recipe.Light.Length>0){ctx.GenerateMips(light);ctx.PSSetShaderResource(0,light);}
+        if(recipe.Light.Length>0){ctx.GenerateMips(light!);ctx.PSSetShaderResource(0,light!);}
         ctx.RSSetViewport(0,0,w,h);
         ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
         ctx.VSSetShader(Corner("plane"));ctx.PSSetShader(Color(last));ctx.Draw(3,0);
