@@ -8,6 +8,7 @@ $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $base=if($env:RUNNER_TEMP){$env:RUNNER_TEMP}else{[IO.Path]::GetTempPath()}
 $work=(New-Item -ItemType Directory (Join-Path $base ('gv'+[guid]::NewGuid().ToString('N').Substring(0,12)))).FullName
 Get-ChildItem (Join-Path $root 'src') -File | Copy-Item -Destination $work
+Copy-Item (Join-Path $root 'src/skills') $work -Recurse
 Copy-Item "$PSScriptRoot/WholeTrial.cs" $work
 function Update-Source($file,$old,$new){
     $path=Join-Path $work $file;$s=Get-Content -Raw -LiteralPath $path
@@ -30,7 +31,7 @@ Update-Source Brain.cs '        string runtime=ModelStore.EngineRuntimeDirectory
             return;
         }
         string runtime=ModelStore.EngineRuntimeDirectory;'
-Update-Source Brain.cs 'if(Online==null)wanted=Suited(wanted);' 'wanted="4B";'
+Update-Source Brain.cs 'if(Online==null)wanted=Suited(chosen);' 'wanted="4B";'
 Update-Source Brain.cs 'var patience=timeout??TimeSpan.FromSeconds(100);' 'var patience=TimeSpan.FromMinutes(10);'
 Update-Source Brain.cs 'deadline.CancelAfter(patience);' '{}'
 Update-Source Brain.cs '=> Generate(prompt,picture,_=>{},token,instructions,goal:goal);' '=> Popup.TrialPlan(instructions,prompt,picture,()=>Generate(prompt,picture,_=>{},token,instructions,goal:goal));'
