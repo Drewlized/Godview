@@ -18,11 +18,14 @@ internal sealed class WavMic:IDisposable{
     internal static void Learned(string what){lock(took)trouble.Add("LEVEL "+what);}
     internal static void Trouble(string what){lock(took)trouble.Add($"TROUBLE {DateTime.Now:HH:mm:ss} {what}");}
     internal static string[] Troubles(){lock(took){var all=trouble.ToArray();trouble.Clear();return all;}}
-    internal static void Took(string words){lock(took)took.Add(words.Replace('\n',' '));}
+    internal static bool WordsOnly;
+    // When the last request was taken, counted from the end of the recording. Below zero: before the person was done.
+    static long tookAt;internal static long TookAfter{get{lock(gate)return tookAt==0?-1:ended==0?-1:tookAt-ended;}}
+    internal static void Took(string words){lock(gate)tookAt=Environment.TickCount64;lock(took)took.Add(words.Replace('\n',' '));}
     internal static string[] TakeAll(){lock(took){var all=took.ToArray();took.Clear();return all;}}
     static readonly object gate=new();
     static float[] playing=[];static int at;static long ended;
-    internal static void Play(float[] samples){lock(gate){playing=samples;at=0;ended=0;}}
+    internal static void Play(float[] samples){lock(gate){playing=samples;at=0;ended=tookAt=0;}}
     internal static long Ended{get{lock(gate)return ended;}}
     internal static volatile int Late;
     public int DeviceNumber{get;set;}
@@ -147,10 +150,12 @@ public partial class Popup{
     }
     bool SelectsEveryday(){brain.SetProfile("Balanced","8B");return brain.SelectSize("compare these in detail",false,true,true)=="4B";}
     // Only the words that ask for something, without spaces, so "note pad" is "Notepad". GODVIEW leaves out "okay" and its name itself.
-    static string Plain(string words)=>System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(words.ToLowerInvariant().Replace("(asks)",""),@"^\W*(?:(?:okay|ok|hey|so|um|uh|please|come on|god ?view)\b\W*)+",""),"[^a-z0-9]+","");
+    // A reader may write "ten" or "10".
+    static string Digits(string words){string[] n=["one","two","three","four","five","six","seven","eight","nine","ten"];for(int i=0;i<n.Length;i++)words=System.Text.RegularExpressions.Regex.Replace(words,@"\b"+n[i]+@"\b",(i+1).ToString());return words;}
+    static string Plain(string words)=>System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(Digits(words.ToLowerInvariant()).Replace("(asks)",""),@"^\W*(?:(?:okay|ok|hey|so|um|uh|please|come on|god ?view)\b\W*)+",""),"[^a-z0-9]+","");
     async Task SpokenPhase(){
         var set=File.ReadAllText("../../settings.txt").Split(' ').Select(x=>float.Parse(x,CultureInfo.InvariantCulture)).ToArray();
-        WavMic.Gain=set[0];WavMic.Noise=set[1];WavMic.Behind=set[2];bool learn=set[3]>0;
+        WavMic.Gain=set[0];WavMic.Noise=set[1];WavMic.Behind=set[2];bool learn=set[3]>0;WavMic.WordsOnly=set.Length>4 && set[4]>0;
         if(set[2]>0)WavMic.Video=Directory.GetFiles("../../video").SelectMany((_,k)=>Recording(k,"video").Concat(new float[6400])).ToArray();
         int from=int.Parse(File.ReadAllText("../../from.txt"));
         var lines=File.ReadAllLines("../../lines.txt").Where(x=>x.Length>0 && x[0]!='#').ToArray();
@@ -179,7 +184,7 @@ public partial class Popup{
             await Until(()=>session==null,4000);
         }
         for(int i=from;i<Math.Min(lines.Length,from+(WavMic.Behind>0?10:14));i++){
-            var part=lines[i].Split('|');string said=part[0].Trim(),want=part.Length>1?part[1].Trim():"";
+            var part=lines[i].Split('|');string said=System.Text.RegularExpressions.Regex.Replace(part[0].Trim(),@"\s*(?:\[\d+\]|\{[^}]*\})\s*"," ").Trim(),want=part.Length>1?part[1].Trim():"";
             float[] sound=Recording(i);
             if(!Live){Note("live voice had ended; starting it again");BeginLive();await Until(()=>recognizer!.Result.Health!=null,20000);await Task.Delay(900);}
             FakeWindow.Reset();await Task.Delay(150);
@@ -195,16 +200,16 @@ public partial class Popup{
             }
             if(!Live)Feature.Act("mic off");
             string acts=Acts();
-            bool ok=want.Length==0?acts!="" || Answer.Text!="" || !Live || captions.Count>2:want.Split(" or ").Any(w=>acts.Contains(w,StringComparison.OrdinalIgnoreCase));
+            bool ok=WavMic.WordsOnly || want.Length==0?WavMic.WordsOnly || acts!="" || Answer.Text!="" || !Live || captions.Count>2:want.Split(" or ").Any(w=>acts.Contains(w,StringComparison.OrdinalIgnoreCase));
             // A stop closes the microphone before its words are noted. A request with words missing or added is not heard.
             var taken=WavMic.TakeAll();if(taken.Length==0 && !Live)taken=["(microphone off)"];
-            bool stop=!Live && Plain(said)=="stop",whole=stop || Plain(string.Join(" ",taken))==Plain(said);
+            bool stop=!Live && Plain(said)=="stop",whole=stop || Plain(string.Join(" ",taken))==Plain(WavMic.WordsOnly && want.Length>0?want:said) && (!WavMic.WordsOnly || taken.Length==1); // In two pieces it is no whole request.
             if(ok && !whole)Note($"heard only in part: «{said}» as «{string.Join(" | ",taken)}»");
             ok&=whole;
             Expect(ok,$"«{said}»",$"[{acts}] after {first} ms · answer «{Answer.Text}» · live={Live} late={WavMic.Late-late}");
             Note((ok?"ok   ":"LOST ")+said);
             Sides();
-            Note($"SAID|{(ok?1:0)}|{said}|{string.Join("|",taken)}");
+            Note($"TIME|{WavMic.TookAfter}|{part[0].Trim()}");Note($"SAID|{(ok?1:0)}|{part[0].Trim()}|{string.Join("|",taken)}");
             Note("    shown: "+string.Join(" | ",captions.TakeLast(7)));
             lock(turnLog)foreach(var line in turnLog.Where(x=>!x.Contains("interim") && !x.Contains("capture") && !x.Contains("window sample")))Note("    "+line);
         }
