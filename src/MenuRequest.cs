@@ -132,7 +132,7 @@ internal sealed record MenuRequest(string[] Steps,string? Point=null,string Near
         var bare=Regex.Match(q,@"^(?<leaf>\S+(?: \S+){0,3}) (?:in|from) the (?<a>\S+(?: \S+)?) menu$",Options);
         if(bare.Success && !Regex.IsMatch(bare.Groups["leaf"].Value,@"\b(?:is|are|was|were|has|have|there|i|you|we|he|she|they|my|it|see|like|want|need|nothing|something|anything|problem|bug|error|read|explain|find|look|show|list|and|then)\b",Options))
             return Make([bare.Groups["a"].Value,bare.Groups["leaf"].Value],"menu");
-        var plainly=Regex.Match(q,@"^(?:the )?(?<a>\S+(?: \S+)?) menu, (?!please|read|what|and|is|it)(?<rest>.+)$",Options);
+        var plainly=Regex.Match(q,@"^(?:the )?(?<a>\S+(?: \S+)?) menu, (?:then )?(?!then |please|read|what|and|is|it)(?<rest>.+)$",Options);
         if(plainly.Success)return Make([plainly.Groups["a"].Value+" menu",..Split(plainly.Groups["rest"].Value)],"");
         // "Open format, then align text, then centered", "File > Export > PDF".
         q=Regex.Replace(q,@"(?<=, |then |and )there (?:should be|must be|is) (?:an? |the )?(?<n>[^,]+?)(?: in there| there)?$","${n}",Options);
