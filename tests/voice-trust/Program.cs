@@ -612,6 +612,14 @@ partial class Popup{
         Hear(Room.Playing);var plain=Open();await plain.Say("turn on wi-fi");Is(plain.Done.Contains("wifi on"),"an ordinary request still runs");
         await WhileLoading();
         await OneReader();
+        // A second reading without what a video left around the words.
+        Is(HeardRequest.OnlyInFront("You can open Google Chrome.","Open Google Chrome.") && !HeardRequest.OnlyInFront("I will never ever just open Chrome.","Open Chrome.") && !HeardRequest.OnlyInFront("Godview, open Chrome.","Open Chrome."),"a few words in front");
+        Is(HeardRequest.OnlyBehind("Scroll down. Yes.","Scroll down.") && !HeardRequest.OnlyBehind("Scroll up.","Scroll down."),"a few words behind");
+        foreach(string more in new[]{"No, ","Don't ","Never ","Wait, "})Is(HeardRequest.LosesNo(more+"open Chrome. OPEN CHROME","Open Chrome. Open Chrome."),"never lost: "+more);
+        Is(HeardRequest.LosesNo("Open Chrome. Stop. OPEN CHROME","Open Chrome. Open Chrome.") && !HeardRequest.LosesNo("Really stop it. STOP IT","Stop it. Stop it."),"a stop behind it counts, and one that both have is fine");
+        Is(HeardRequest.WithoutFront("YOU CAN OPEN CHROME","Open Chrome.")=="OPEN CHROME" && HeardRequest.WithoutFront("OPEN CHROME","Open Chrome.")=="OPEN CHROME","the live words begin there too");
+        Is(HeardRequest.SameEnd("Lo move the window.","MOVE THE WINDOW") && !HeardRequest.SameEnd("Remind me to call my mother.","REMIND ME TO CALL MY"),"the live words got as far");
+        Is(HeardRequest.VolumeUp("Turn the volume on.","TURN THE VOLUME")=="Turn the volume up." && HeardRequest.VolumeUp("Turn the volume on.","TURN THE VOLUME ON")=="Turn the volume on." && HeardRequest.VolumeUp("Turn the sound on.","TURN THE")=="Turn the sound on.","volume up");
         // Somebody softer after a request is left out. What can be the person's own soft words never is.
         string? Alone(string own,string rest,bool far=false,string? live=null)=>Beside.Own(live??(own+" "+rest).ToUpperInvariant().Replace(".","").Replace("?",""),own+" "+rest,own,far);
         foreach(string rest in new[]{"Did you feed the dog yet?","Dinner is almost ready.","It's really cold in here.","What time do we eat?"})Is(Alone("Open YouTube.",rest)=="OPEN YOUTUBE","left out: "+rest);

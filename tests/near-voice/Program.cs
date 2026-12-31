@@ -106,4 +106,13 @@ foreach(bool bits in new[]{false,true}){
     int kept=n.Mine(x).Length/512;Check(awake==0 && kept<45,$"clicks that echo removal leaves aren't words and don't keep a sentence open ({awake}, {kept} blocks)");
 }
 var block=tv[..512];Check(Level(alone.N.Quieted(block,false))<Level(block)*.05,"the live reader gets it turned down");
+// What is far too soft for a word goes from the front and the back. The words in between stay as they are.
+{
+    var words=Talk(40,.05f,6,5);var x=Talk(20,.003f,2).Concat(words).Concat(Talk(20,.003f,4)).ToArray();var c=NearVoice.Closer(x)!;
+    int loud=c.Length/512-25;Check(loud is >=36 and <=46,$"only the clear part stays ({loud} blocks of 40)");
+    Check(Level(c[..4800])==0 && Level(c[^8000..])==0,"with silence around it");
+    var whole=NearVoice.Closer(words)!;Check(whole.Length>=words.Length+4800+8000-6*512,"a sentence without anything around it keeps all its words");
+    var last=NearVoice.Closer(words.Concat(Talk(4,0,1)).Concat(Talk(8,.02f,7)).ToArray())!;Check(last.Length>=(40+4+4)*512+12800,"a softer last word stays");
+    Check(NearVoice.Closer(new float[3*512])==null,"too short for that");
+}
 Console.WriteLine(bad==0?"ALL PASSED":bad+" FAILED");return bad;

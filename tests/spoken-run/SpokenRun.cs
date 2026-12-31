@@ -25,6 +25,9 @@ internal sealed class WavMic:IDisposable{
     internal static string[] TakeAll(){lock(took){var all=took.ToArray();took.Clear();return all;}}
     static readonly object gate=new();
     static float[] playing=[];static int at;static long ended;
+    // The same words of the video lie under the same request in every run. Else two versions can't be compared: how long
+    // the program took to start would decide which ones.
+    internal static void VideoFrom(int line){if(Video.Length>0)lock(gate)videoAt=(int)((line*104729L+line*line*7919L)%Video.Length);}
     internal static void Play(float[] samples){lock(gate){playing=samples;at=0;ended=tookAt=0;}}
     internal static long Ended{get{lock(gate)return ended;}}
     internal static volatile int Late;
@@ -191,7 +194,7 @@ public partial class Popup{
             lock(Feature.Effects)Feature.Effects.Clear();
             lock(turnLog)turnLog.Clear();
             WavMic.TakeAll();Answer.Text="";Caption("");var captions=new List<string>();long first=0;
-            int late=WavMic.Late;WavMic.Play(sound);
+            int late=WavMic.Late;WavMic.VideoFrom(i);WavMic.Play(sound);
             for(long end=Now+sound.Length/16+4200;Now<end;await Task.Delay(15)){
                 string c=PillText.Text;if(captions.Count==0 || captions[^1]!=c)captions.Add(c);
                 if(first==0 && Acts()!="" && WavMic.Ended!=0)first=Now-WavMic.Ended;

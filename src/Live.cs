@@ -528,6 +528,20 @@ public partial class Popup
     // The careful reading of this pause goes on when late live words drop the draft, because it also tells whether a request is whole.
     CancellationTokenSource? pauseRead;
     void EndPauseRead(){var read=pauseRead;pauseRead=null;if(read!=null){read.Cancel();read.Dispose();}}
+    // Is the request whole at this pause? Soft leftovers of a video make words of their own: "Lo move the window", "send this
+    // phone at once". Without them the beginning is read once more, when the first reading is no request that GODVIEW knows.
+    async Task ReadPause(float[] samples,Task<string> reading,CancellationToken token)
+    {
+        try
+        {
+            string first=await reading;if(first.Length==0)return;
+            Streaming.Careful=new(samples,first);
+            if(token.IsCancellationRequested || StillOpen.Wait(first)>0 || Plainly(first) || !NearVoice.StoodOut(samples) || NearVoice.Closer(samples) is not {} closer)return;
+            string again=await Refine(closer,token);
+            if(!token.IsCancellationRequested && StillOpen.Wait(again)>0)Streaming.Careful=new(samples,again);
+        }
+        catch(Exception){} // The usual pause is enough then.
+    }
     void EarlyDecode(float[]? samples,CancellationToken token)
     {
         EndPauseRead();
@@ -539,7 +553,7 @@ public partial class Popup
         if(heardOpen!=null || NeedsCompleteSpeech(heard))return;
         var source=CancellationTokenSource.CreateLinkedTokenSource(token);
         draft=new SpeechDraft(LivePlanner.Key(heard),Refine(samples,(pauseRead=CancellationTokenSource.CreateLinkedTokenSource(token)).Token),source){FromPause=true};
-        _=draft.Text.ContinueWith(t=>{if(t.IsCompletedSuccessfully && t.Result.Length>0)Streaming.Careful=new(samples,t.Result);},TaskScheduler.Default);
+        _=ReadPause(samples,draft.Text,pauseRead.Token);
         if(session==null)_=PreviewTranscript(draft,phrase,source.Token);
     }
     volatile bool decodeFailed;
@@ -1181,6 +1195,7 @@ public partial class Popup
         var scroll=Desktop.ScrollRequest(current);
         return scroll==null || Desktop.ScrollRequest(streaming)!=scroll || Desktop.ScrollRequest(decoded)!=scroll;
     }
+    static bool Plainly(string text)=>KnownAction(text) || ShortRequest(VideoGoal.Clean(text));
     async Task FinalizeWords(string words,float[] samples,int id,CancellationToken token,Desktop.Pointing? reference,int epoch,CancellationTokenSource? owner=null,Func<Task<string>>? readFull=null)
     {
         try
@@ -1198,6 +1213,16 @@ public partial class Popup
                     precomputed==null || precomputed.Matches(LivePlanner.Key(streaming))?null:early=>!NeedsCompleteSpeech(early) && SpeechDraft.Covers(early,streaming));}
                 finally{precomputed?.Release();}
                 if(!StillOwned(owner,epoch,token) && !Outlived(ref owner,epoch,token,refined,id))return;
+                // A video behind the person leaves sounds too soft to be words in front of the first one. The reader may still make
+                // some: "really open Chrome". Without them it reads again, when this is no request that GODVIEW knows.
+                if(owner==null && readFull==null && voice.Language=="en" && !AnswerExpected && NearVoice.StoodOut(samples) && !Plainly(refined) && NearVoice.Closer(samples) is {} closer){
+                    string again=await Refine(closer,token);
+                    if(!StillOwned(owner,epoch,token))return;
+                    if((Plainly(again) && !Regex.IsMatch(again,@"[.?!]\s+\p{L}") || HeardRequest.OnlyInFront(refined,again) || HeardRequest.OnlyBehind(refined,again) && StillOpen.Wait(again)==0) && !HeardRequest.LosesNo(refined+" "+streaming,again+" "+again)){Flow(id,"read again without what was in front");refined=again;streaming=words=HeardRequest.WithoutFront(streaming,again);}
+                    // Neither is a request that it knows, but the live words are, and they sound nearly the same: "new talent" for "new tab".
+                    else if(Plainly(streaming) && !NeedsCompleteSpeech(streaming) && Math.Max(CloseName.Alike(streaming,refined),CloseName.Alike(streaming,again))>=.6 &&
+                        !HeardRequest.LosesNo(refined,streaming)){Flow(id,"live words kept, both readings are no request");refined=streaming;}
+                }
                 // Somebody else talked on right after the request, much softer. The request alone is read again.
                 if(owner==null && readFull==null && voice.Language=="en" && !AnswerExpected && Beside.Louder(samples) is {} part){
                     var front=samples[part.From..part.To];string alone=await Refine(front,token);
@@ -1208,7 +1233,7 @@ public partial class Popup
                 var names=Apps.SpokenNames();
                 string named=CloseName.Fix(streaming,names);
                 refined=CloseName.Broken(refined,streaming,named,names)?named:CloseName.Command(CloseName.Fix(refined,names),streaming);streaming=words=named;
-                refined=HeardRequest.WithLostNo(streaming,refined);
+                refined=HeardRequest.VolumeUp(HeardRequest.WithLostNo(streaming,refined),streaming);
                 // Both readings must point the same way before a garbled beginning is taken for "open" and an app.
                 var here=Apps.HereNames();string meant=CloseName.Meant(refined,named,here,Apps.OpensFreely);
                 if(meant!=refined){Flow(id,"name by its sound");refined=streaming=words=meant;}

@@ -83,7 +83,7 @@
           "bool IsEcho(string words)",
           "static bool StopWords(string text)",
           "static bool StopsSound(",
-          "static bool KnownAction(string text)",
+          "static bool KnownAction(string text)","static bool Plainly(string text)",
           "void DropDraft()", "void EndPauseRead()",
           "string NoSpeech=>",
           "internal static async Task<string> ConfirmTranscript(",
