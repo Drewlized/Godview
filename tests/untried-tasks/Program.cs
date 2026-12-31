@@ -55,11 +55,21 @@ foreach(var (said,process,label,want) in new (string,string,string,string?)[]{
  ("completely mute a channel in Discord","discord","Mute","channel"),("mute this server","discord","Mute","server"),("mute him","discord","Mute","him"),("can you mute everyone","zoom","Mute","everyone"),("unmute the group","ms-teams","Unmute","group"),
  ("turn it down or mute the notifications","discord","Mute","notifications"),
  ("mute me","discord","Mute",null),("mute my mic in this channel","discord","Mute",null),("mute myself in the group call","teams","Mute",null),("mute this channel","discord","Mute Channel",null),("mute","discord","Mute",null),
+ ("mute Anna","discord","Mute","Anna"),("please mute Anna and Ben","discord","Mute","Anna"),("mute that annoying kid for me","zoom","Mute","annoying kid"),("mute the call","teams","Mute","call"),
+ ("mute it","discord","Mute",null),("mute, please","discord","Mute",null),("mute and deafen","discord","Mute",null),("mute while i eat","discord","Mute",null),("press the mute button","discord","Mute",null),("mute my audio","discord","Mute",null),("turn mute off","discord","Unmute",null),
  ("mute this tab","chrome","Mute",null),("leave the channel","discord","Mute",null)}){
  Is(mix.Invoke(null,[said,process,label]),want,said+" / "+label);
  var found=examine.Invoke(null,[said,Activator.CreateInstance(step,"click",label,"Button",process,""),null,"",false]);
  Is(P(found,"Why") as string=="mixup",want!=null,"second look: "+said+" / "+label);
  if(want!=null)Is(P(found,"Look")!.ToString(),"Stop","stops: "+said);
+}
+
+var chats=M("MuteMixup","ForChats");var named=M("SwitchPair","NamesTheMic");
+foreach(string p in new[]{"slack","Skype","telegram","whatsapp.root"})Is(chats.Invoke(null,[p]),true,p+" can mute a chat");
+foreach(string p in new[]{"discord","ms-teams","zoom","webexhost","teamspeak3","mumble","obs64"})Is(chats.Invoke(null,[p]),false,p+" has one Mute");
+{
+ var mine=(string[])P(read.Invoke(null,["mute my mic"]),"Wanted")!;var theirs=(string[])P(named.Invoke(read.Invoke(null,["mute my mic"]),[]),"Wanted")!;
+ Is(mine.Contains("mute") && mine.Contains("mute mic"),true,"a plain Mute and Mute mic");Is(theirs.Length>0 && theirs.All(n=>n.Contains("mic")),true,"only names with the microphone in a messenger");
 }
 
 // 4. Music for Spotify.

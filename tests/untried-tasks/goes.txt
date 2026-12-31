@@ -212,7 +212,6 @@ Show photoshop.layers-panel
 Show photoshop.levels
 Show photoshop.liquify
 Show photoshop.select-subject
-Show powerpoint.all-slides
 Show powerpoint.find
 Show powerpoint.grid
 Show powerpoint.guides

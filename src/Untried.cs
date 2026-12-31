@@ -30,6 +30,7 @@ internal static class Untried
     // Buttons with one name in two lists ("Add") need more than their name. The window behind it was never seen either.
     static bool Plain(KnownStep s)=>s is {Do:KnownDo.Press,Match:"",In:"",Name.Length:>0} && s.Name!.All(n=>!n.Contains('{') && Desktop.PointsTo(n) is "" or "a device" && !Desktop.LastingEffect(n) && !Desktop.UnclearCommand(s.Role,n));
 
+    // Ctrl+S lists the slides during a show. Outside of one, the same key saves the file.
     internal static Way Of(Skill skill,SkillMode mode,string said)
     {
         if(mode!=SkillMode.Do || skill.Tested!="none" || skill.UsesMouse)return Way.Before;
@@ -37,7 +38,7 @@ internal static class Untried
         if(skill.Steps is [{Do:KnownDo.Press,Match:"",In:"",Name.Length:>0} one] && one.Name!.All(n=>!n.Contains('{')) && (Desktop.PointsTo(skill.Do)!="" || !Plain(one)))return Way.Ask;
         var acts=skill.Steps.Where(s=>s.Do is not (KnownDo.Yours or KnownDo.Wait)).ToArray();
         if(acts.Length==0 || skill.Steps.Any(s=>s.Do is KnownDo.Set or KnownDo.Double or KnownDo.Right) || Personal(skill.Do))return Way.Before;
-        if(!acts.All(s=>s.Do==KnownDo.Press?Plain(s):s.Do==KnownDo.Fill?Regex.IsMatch(skill.Do,"^(?:find|search)",Opt):s.Key is not ("Enter" or "Space")))return Way.Before;
+        if(!acts.All(s=>s.Do==KnownDo.Press?Plain(s):s.Do==KnownDo.Fill?Regex.IsMatch(skill.Do,"^(?:find|search)",Opt):s.Key is not ("Enter" or "Space" or "Ctrl+S")))return Way.Before;
         // The last step is the person's, and it says what is left to do. Until then something was only opened.
         if(skill.Steps[^1].Do==KnownDo.Yours)return acts.Any(s=>s.Do==KnownDo.Press && s.Name!.Any(Changes))?Way.Before:Way.Show;
         return Looks.IsMatch(skill.Do) && !acts.Any(s=>s.Do==KnownDo.Press && s.Name!.Any(Changes)) && (!Opens.IsMatch(skill.Do) || Wants.IsMatch(said.Replace('\u2019','\'').Trim()))?Way.Show:Way.Before;

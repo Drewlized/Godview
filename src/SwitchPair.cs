@@ -48,7 +48,7 @@ internal sealed record SwitchPair(string[] Wanted,string[] Already,string What,b
         if(Is(@"(?<v>mute|unmute|silence) (?:the |my )?(?<n>[a-z][a-z0-9 /-]{1,30}?)(?: (?:source|channel|track))?")){
             string n=m.Groups["n"].Value.ToLowerInvariant().Replace("-"," ");bool on=!m.Groups["v"].Value.Equals("unmute",StringComparison.OrdinalIgnoreCase);
             bool mic=MicWords.IsMatch(n);
-            string[] all=mic?["mute 'mic/aux'","mute 'mic'","mute 'microphone'","mute","mute microphone","mute my microphone"]:n is "desktop" or "desktop sound" or "desktop audio" or "pc audio" or "computer sound"?["mute 'desktop audio'"]:["mute '"+n+"'"];
+            string[] all=mic?["mute 'mic/aux'","mute 'mic'","mute 'microphone'","mute","mute mic","mute my mic","mute microphone","mute my microphone"]:n is "desktop" or "desktop sound" or "desktop audio" or "pc audio" or "computer sound"?["mute 'desktop audio'"]:["mute '"+n+"'"];
             return new(all,[],"",on,true,mic?"mic":n,mic);
         }
         return null;
@@ -74,6 +74,7 @@ internal sealed record SwitchPair(string[] Wanted,string[] Already,string What,b
     /// takes it back. The microphone of a mixer shows its state too. Saving something for good is still asked about.
     /// </summary>
     internal bool Harmless=>Thing!="" && !Desktop.LastingEffect(Thing) && Desktop.PointsTo(Thing) is var risk && (risk=="" || Switch && risk=="a device");
+    internal SwitchPair NamesTheMic()=>this with{Wanted=Wanted.Where(n=>n.Contains("mic",StringComparison.Ordinal)).ToArray()};
     internal string So=>What!=""?What+" is already "+(What.StartsWith("The ",StringComparison.Ordinal)?On?"showing.":"hidden.":On?"on.":"off."):On?"That is already saved.":"That isn’t saved, so there is nothing to remove.";
 }
 
@@ -82,16 +83,25 @@ internal static class MuteMixup
 {
     const RegexOptions Opt=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
     static readonly Regex Other=new(@"\b(?:un)?mut(?:e|es|ed|ing)\b(?<x>.*)$",Opt),
-        Things=new(@"\b(?:channels?|servers?|chats?|conversations?|groups?|threads?|dms?|guilds?|categor(?:y|ies)|communit(?:y|ies)|notifications?|pings?|tabs?|person|people|users?|members?|friends?|guy|him|her|them|everyone|everybody|others|bots?|soundboard|streams?)\b",Opt),
+        // What still leaves it open or means the button itself: "mute it", "mute, please", "mute and deafen", "mute while I eat".
+        Nobody=new(@"^(?:(?:it|this|that|button|switch|off|on|my|the|audio|sound|please|now|again|quickly|here|too|thanks|thank you|right away|real quick|discord|teams|zoom|webex|skype|slack|obs)\b ?)*(?:(?:and|or|then|so|because|when|while|if|until|till|for|in|on|before|after|during|but)\b.*)?$",Opt),
         Self=new(@"\b(?:me|myself|mic|mike|microphone)\b",Opt);
     /// <summary>Programs with a switch of their own for the microphone. The one of Windows silences it for all of them, and for GODVIEW.</summary>
     internal static bool HasOwnMic(string process)=>Talks.IsMatch(process) || process=="obs64";
-    static readonly Regex Talks=new(@"^(?:discord\w*|teams|ms-teams|zoom|webex\w*|slack|skype|teamspeak\w*|mumble|telegram|whatsapp\w*)$",Opt);
+    static readonly Regex Talks=new(@"^(?:discord\w*|teams|ms-teams|zoom|webex\w*|slack|skype|teamspeak\w*|mumble|telegram|whatsapp[\w.]*)$",Opt);
+    /// <summary>Messengers, where chats can be muted as well.</summary>
+    internal static bool ForChats(string process)=>Regex.IsMatch(process,@"^(?:slack|skype|telegram|whatsapp[\w.]*)$",Opt);
     /// <summary>What was to be muted, when this button would silence the person's own microphone instead. Null when they fit.</summary>
     internal static string? Of(string asked,string process,string label)
     {
         if(!Talks.IsMatch(process) || !Regex.IsMatch(Desktop.PlainName(label),@"^(?:un)?mute(?: (?:my )?(?:mic|microphone|myself|me|audio))?$",Opt))return null;
-        return Other.Match(asked) is {Success:true} m && !Self.IsMatch(m.Groups["x"].Value) && Things.Match(m.Groups["x"].Value) is {Success:true} thing?thing.Value.ToLowerInvariant():null;
+        if(Other.Match(Regex.Replace(asked,@"\bfor me\b","",Opt)) is not {Success:true} m || Self.IsMatch(m.Groups["x"].Value))return null;
+        // "Mute Anna": whatever isn't the person or the microphone is somebody or something else. No list of names could hold them all.
+        string x=Regex.Replace(m.Groups["x"].Value,@"[^\p{L}\p{N}'’]+"," ").Trim();
+        if(Nobody.IsMatch(x))return null;
+        x=Regex.Replace(x,@"^(?:(?:the|this|that|a|an|my|our|all) )+","",Opt);
+        x=Regex.Replace(x,@" (?:please|now|for|in|on|and|then|while|until|from|here)\b.*$","",Opt);
+        return x is ""?null:x;
     }
 }
 
@@ -102,6 +112,8 @@ public partial class Popup
     {
         if(target==0 || SwitchPair.Read(q) is not {} pair || Desktop.Browser(target))return null;
         if(pair.Mic && !await Task.Run(()=>MuteMixup.HasOwnMic(Desktop.ProcessOf(target)),token))return null; // "Mute" can silence the player there.
+        // In a messenger a plain "Mute" can belong to the chat and its notifications.
+        if(pair.Mic && await Task.Run(()=>MuteMixup.ForChats(Desktop.ProcessOf(target)),token))pair=pair.NamesTheMic();
         if(pair.Switch)return await PressNamed(q,target,token,traceId,new NamedPress(pair.Wanted,pair.On,""),pair.Harmless);
         async Task<Desktop.NamedControl?> See(string[] names){
             try{return await Task.Run(()=>Desktop.FindNamed(target,new NamedPress(names,null,""),token),token).WaitAsync(TimeSpan.FromMilliseconds(900),token);}
