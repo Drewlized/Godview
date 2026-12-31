@@ -47,7 +47,16 @@ public partial class Popup
     nint PowerMessage(nint window,int message,nint w,nint l,ref bool handled){
         // WM_POWERBROADCAST, for a status change, one of the settings above, or waking up.
         if(message==0x218)ReadPower();
+        if(message==0x218 && w is 7 or 0x12)AfterSleep();
         return 0;
+    }
+    // Windows says it twice when a person woke the PC, and once when it woke by itself.
+    long wokeAt=-60_000;
+    void AfterSleep(){
+        micAgain?.TrySetResult();
+        if(Now-wokeAt<5000)return;
+        wokeAt=Now;expectedAt=-60_000;Flow(phrase,"the PC woke up");
+        _=brain.Woke();
     }
     void ReadPower(){
         powerWait.Stop();
