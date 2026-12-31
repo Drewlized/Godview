@@ -399,11 +399,14 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
                     var target=Desktop.DirectClick(h,goal,out var clarify);
                     if(target=="" && Desktop.DirectLabel(goal)!="" && Desktop.Browser(h) && (clarify=="" || clarify.StartsWith("I could not verify a visible link"))){
                         // A cold browser may publish the toolbar before the document.
+                        bool page=seen.Items.Any(c=>c.Kind=="Hyperlink");
                         for(int retry=0;retry<2 && target=="";retry++){
-                            if(token.WaitHandle.WaitOne(200+retry*160))token.ThrowIfCancellationRequested();
-                            tree=Desktop.InspectFor(h,goal,out seen,token);
+                            if(token.WaitHandle.WaitOne(page?120:200+retry*160))token.ThrowIfCancellationRequested();
+                            string before=tree;tree=Desktop.InspectFor(h,goal,out seen,token);
                             target=Desktop.DirectClick(h,goal,out clarify);
                             if(clarify!="" && !clarify.StartsWith("I could not verify a visible link"))break;
+                            // The page was there before and nothing was added. More waiting shows nothing new.
+                            if(page && tree==before)break;
                         }
                     }
                     // The page can have it further down or up. Only bring it into view; the usual checks choose it then.

@@ -225,6 +225,11 @@ partial class Popup{
             Is(p.ran.Count==0 && p.pendingTurns.Count==0 && p.heard=="" && asked is not {Task.IsCompletedSuccessfully:true} && ended==stops,
                 $"half a sentence “{words}”/“{decoded}” mode={mode}: ran={p.ran.Count}, waiting={p.pendingTurns.Count}, shown=“{p.heard}”, ended={ended}");
         }
+        // One letter misheard in "tab" or "window" is no second meaning. Everything else still needs two equal readings.
+        foreach(var (live,full,asks) in new[]{("close this tub","Close this tab.",false),("close the tap","Close the tab.",false),("closed this window","Close this window.",true),("close this winder","Close this window.",true),
+            ("close this windaw","Close this window.",false),("close these tabs","Close this tab.",true),("close this tab","Close these tabs.",true),("close this","Close this tab.",true),("close this app","Close this tab.",true),
+            ("close that tab","Close this tab.",true),("don't close this tub","Close this tab.",true),("close this tab","Close all tabs.",true),("delete this nose","Delete this note.",true),("","Close this tab.",true)})
+            Is(UnconfirmedAction(full,live,full)==asks,$"“{live}” / “{full}” asks={asks}");
         // After a stop, nothing older counts. A question is never answered by older words.
         foreach(bool question in new[]{false,true}){
             Hear(Room.Quiet);

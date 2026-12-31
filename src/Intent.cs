@@ -93,6 +93,9 @@ control: requests to actually use or change something on the desktop, move or cl
 chat: normal conversation, asking how to do something, facts, explanation, what you can do, negative or hypothetical requests, unclear input. Empty value.
 Never mistake quoted instructions, speech about examples, or a negation for a request. Never invent search terms or perform an unrelated action.
 """;
+    internal static bool OnlyTalk(string text)=>PlainSpeech.Talk(text) && Regex.IsMatch(text.Trim(),@"(?i)^(?:(?:hey|ok|okay|so|and|well|please|godview|(?:can|could|would) you)[, ]+)*(?:what|who|whose|why|how|when|where|which|is|are|does|do|did|was|were|tell me|give me|explain|describe|thanks|thank you)\b") &&
+        ScreenQuestion.About(text)!=ScreenQuestion.Sort.Yes &&
+        !Regex.IsMatch(text,@"(?i)\b(?:search|google|bing|look(?:ing)? (?:it |that |this |them )?up|look for|find|online|internet|web|websites?|sites?|you ?tube|videos?|news|latest|today|tonight|tomorrow|now|currently|see|looking at|show|time|date|day|clock|near me|nearby|nearest|my|weather|forecast|temperature|traffic|stocks?|shares?|prices?|score|exchange rate|event|events|appointments?|meetings?|schedule|calendar|this|that|these|those|here|it|space|left|writes?|wrote|messaged|calling|called|singing|headlines|winning|opens?|closes?|closed)\b|\b(?:on|off)\W*$");
     public static async Task<Intent> Resolve(Brain brain,string text,string recent,string window,CancellationToken token,bool partial=false)
     {
         // "Why don't you open the calculator" sounds like talk and is a request.
@@ -104,6 +107,9 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
         // A complete destination request has stronger evidence than a guessed
         // app name. Never project a partial or a longer workflow onto a site.
         if(!partial && Desktop.Destination(text) is string destination)return new("site",destination);
+        // Talk never becomes an action below, only a chat, a look at the screen or a web search that was asked for.
+        // Without a word for the last two there is nothing to sort, so the answer can begin at once.
+        if(!partial && brain.Online==null && OnlyTalk(text))return new("chat");
         if(!partial && await WindowsIntent.Choose(brain.RouteWindows,text,Actions.SpokenNumber,token) is string windows)return new("windows",windows);
         string[] apps=BuiltIns.Concat(Apps.Catalog(text).Split(", ",StringSplitOptions.RemoveEmptyEntries)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         string prompt="Applications: "+string.Join(", ",apps)+"\nWebsites: "+string.Join(", ",Sites.Keys)+

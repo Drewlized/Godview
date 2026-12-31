@@ -83,10 +83,15 @@ public static partial class Desktop
         if(label.Length<2 || !Browser(h) && !PageApp(h) || GetForegroundWindow()!=h)return false;
         string box=Regex.Match(label,"^(.{2,}) (?:box|tick ?box|check ?box|toggle|switch)$").Groups[1].Value;
         try{
-            var hits=Controls(AutomationElement.FromHandle(h),ControlType.Button,ControlType.Hyperlink,ControlType.CheckBox,ControlType.RadioButton).Where(e=>{
-                string name=e.Current.Name??"";
-                return name.Length>0 && (ExactName(label,name) || box.Length>0 && e.Current.ControlType==ControlType.CheckBox && ExactName(box,name));
+            // The names of a whole page come in one answer. Asking for each on its own takes long.
+            var names=new CacheRequest();names.Add(AutomationElement.NameProperty);names.Add(AutomationElement.ControlTypeProperty);
+            AutomationElement[] all;
+            using(names.Activate())all=Controls(AutomationElement.FromHandle(h),ControlType.Button,ControlType.Hyperlink,ControlType.CheckBox,ControlType.RadioButton);
+            var hits=all.Where(e=>{
+                string name=e.Cached.Name??"";
+                return name.Length>0 && (ExactName(label,name) || box.Length>0 && e.Cached.ControlType==ControlType.CheckBox && ExactName(box,name));
             }).Take(2).ToArray();
+            if(hits.Any(e=>e.Current.Name!=e.Cached.Name))return false;
             if(hits.Length!=1 || !hits[0].Current.IsOffscreen || !hits[0].TryGetCurrentPattern(ScrollItemPattern.Pattern,out var p))return false;
             token.ThrowIfCancellationRequested();RequireFocus(h);
             ((ScrollItemPattern)p).ScrollIntoView();

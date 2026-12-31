@@ -91,6 +91,13 @@ internal static class HeardRequest
     const string Never=@"never(?!\s+mind\s*[,.;:!\u2026]\W*(?:(?:please|just|instead|then|and|but|now|(?:can|could|would) you)\W+)*(?:close|quit|exit|shut|delete|remove|erase|discard|uninstall|empty|clear|dismiss|open|launch|start|go|switch|show|hide|play|pause|mute|unmute|minimi[sz]e|maximi[sz]e|move|put|turn|set|scroll|search|save|undo|click|press|type|make|bring|get|give|take|restore|resize|find|google|add|copy|paste|rename|zoom)\b)";
     // "No, don't, just minimize Spotify" asks for the second thing. Never for one that closes or deletes.
     const string Rather=@"(?!\s*[,.;:!\u2026]\s*(?:just|instead)[\s,]+"+TakenBack.RatherVerbs+")";
+    // "Close this tub" is "close this tab" with one letter misheard. Only for the tab or window in front, and only when every
+    // other word is the same. "Tabs" is another request.
+    internal static bool SameButOneLetter(string live,string final){
+        string a=Key(live),b=Key(final);
+        if(a.Length!=b.Length || Regex.Match(b,@"^close(?:this|that)?(?=(?:tab|window)$)") is not {Success:true} same || !a.StartsWith(same.Value,System.StringComparison.Ordinal))return false;
+        return a.Where((c,i)=>c!=b[i]).Count()==1;
+    }
     internal static bool Negative(string text)=>Regex.IsMatch(text,
         @"^(?:\W*(?:hey|orbit|godview|please|um|uh|no|actually|just|okay)\b)*\W*(?:i\s+)?(?:do\s+not|don\s*['’]?\s*t|do\s+n['’]?t|"+Never+@"|not)\b"+Rather,RegexOptions.IgnoreCase);
     // "No no, don't close it", "I said do not delete that". A question ("why don't you close it") and a
