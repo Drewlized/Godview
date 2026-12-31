@@ -98,6 +98,7 @@ public static partial class Desktop{
         public FastSeen Also(FastTarget target)=>last is {} l && l.Window==active && !target.Starts && target.Role.Length==0 && target.In.Length==0?Sought(l.Seen,target):new(SceneMatch.Stale);
         // The reading behind a plan, also when another look at this window made it.
         internal FastScreen From(FastScreen screen){if(screen.Read is ValueTuple<nint,Seen> r && r.Item1==active)last=r;return screen;}
+        public Task<bool> Anywhere(string name,CancellationToken token)=>Named(name,token);
         List<string>? was;
         public async Task<bool> Differs(CancellationToken token){
             if(was==null)return false;
@@ -471,6 +472,10 @@ public static partial class Desktop{
             }
             // Refused before input was near, so nothing was sent.
             catch(Exception e) when(!near && !token.IsCancellationRequested && Passes(e)){return false;}
+            // Stopped right after it was sent. What was done is still said.
+            catch(Exception) when(sent && token.IsCancellationRequested){
+                host.Did?.Invoke(Looking?"look":act,step.Do==KnownDo.Key?step.Key:at.Label,target.Text);throw;
+            }
             // Sent, and only its result is unclear. The loop looks for that itself.
             catch(Exception e) when(sent && !token.IsCancellationRequested && Passes(e)){}
             // Anything else is unknown and ends the task.

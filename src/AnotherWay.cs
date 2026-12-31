@@ -127,9 +127,11 @@ internal static class Ways{
                 // "Photos (3)" for "Photos". The press looks for the whole name.
                 if(s.Match=="" && now.Where(c=>c.Enabled).ToArray() is {Length:1} one && !s.Name!.Any(n=>W(n)==W(one[0].Name)) && Once(new(WayDo.Name,one[0])) is {} full)return full;
                 // The reading of today does not take it, so something is on top.
-                if(Once(new(WayDo.There,Ms:ThereMs,Part:changes)) is {} there)return there;
-                if(Once(new(WayDo.Wait,Key:"covered",Ms:CoveredMs)) is {} wait)return wait;
+                // Some windows also call a control shown that is scrolled away. It was just looked for, so that comes first.
+                if(changes>0 && Once(new(WayDo.There,Ms:ThereMs,Part:changes)) is {} there)return there;
                 if(Once(new(WayDo.Show,now.First(c=>c.Enabled))) is {} free)return free;
+                if(Once(new(WayDo.There,Ms:ThereMs,Part:changes)) is {} still)return still;
+                if(Once(new(WayDo.Wait,Key:"covered",Ms:CoveredMs)) is {} wait)return wait;
                 end=WayEnd.Covered;
                 return null;
             }
