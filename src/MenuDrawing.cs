@@ -47,6 +47,16 @@ internal static class MenuDrawing
             case "liquid":Liquid(g,m,t,p);break;case "star":StarGate(g,m,t,p);break;case "tiles":TileLight(g,m,t,p);break;case "bolt":Bolt(g,m,t,p);break;default:Weave(g,m,t,p);break;}
     }
 
+    /// <summary>Draws a few moments that nobody sees, so the first real ones don't wait for the program's own code to be made ready.</summary>
+    internal static void Rehearse(MenuStyle s){
+        var place=new MenuPlace(new(300,200,424,552),new(20,159,200,36),new(120,90),new(0,14,238,181));
+        var small=BitmapSource.Create(8,8,96,96,PixelFormats.Pbgra32,null,new byte[8*8*4],8*4);var pictures=Moves(s,OpeningScore.MenuMoment.Open)?Prepare(s,small):null;
+        foreach(var m in new[]{OpeningScore.MenuMoment.Open,OpeningScore.MenuMoment.Close,OpeningScore.MenuMoment.Show,OpeningScore.MenuMoment.Hide}){
+            var picture=new DrawingVisual();using var g=picture.RenderOpen();
+            foreach(double t in new[]{.03,.1,.18,.3}){Look(s,m,t,place);if(pictures!=null && Moves(s,m))Pieces(g,s,m,t,place,pictures,place.Panel);Draw(g,s,m,t,place);}
+        }
+    }
+
     // --- Small tools
     static double In(double x,double a=0,double b=1)=>Math.Clamp(x,a,b);
     static double Out(double x)=>1-Math.Pow(1-In(x),3);
