@@ -9,7 +9,7 @@ public partial class Popup
 {
     /// <summary>One step that waits for a clear yes on the next turn.</summary>
     /// <param name="No">What a plain "no" leads to when the question itself was a guess. Null: it is left alone.</param>
-    sealed record EverydayAsk(string Question,Func<CancellationToken,Task<string>> Run,bool OnlyWords=false,Func<CancellationToken,Task<string>>? No=null);
+    sealed record EverydayAsk(string Question,Func<CancellationToken,Task<string>> Run,bool OnlyWords=false,Func<CancellationToken,Task<string>>? No=null,bool Once=false,string Name="");
     // A page change this app made a moment ago. "Undo that" still means that page first.
     Desktop.PageStep? undoPage;
 
