@@ -171,7 +171,7 @@ internal static class PlainNameWindows{
                 string got;
                 try{
                     var plan=Plan(c.Say,h);
-                    got=plan.Action!="click"?plan.Action=="ask" || plan.Action.Contains("confirm",StringComparison.Ordinal)?"ask":"none":
+                    got=plan.Action!="click"?plan.Action=="ask" || plan.Action=="stop" && plan.Value.EndsWith("?") || plan.Action.Contains("confirm",StringComparison.Ordinal)?"ask":"none":
                         Task.Run(()=>Desktop.Automatic(h,"click",plan.Value,c.Say,c.Say)).GetAwaiter().GetResult()?"press":"ask";
                     if(got=="press"){
                         Task.Run(()=>Desktop.Describe(h,"click",plan.Value,0,0)).GetAwaiter().GetResult();
