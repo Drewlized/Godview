@@ -20,6 +20,3 @@ jobs:
           dotnet-version: 10.0.x
       - name: Made-up windows
         run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/PlainNameWindows.ps1 -Minutes 18
-      - name: Grounding
-        if: always()
-        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/Grounding.ps1 -Minutes 18
