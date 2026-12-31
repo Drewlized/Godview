@@ -73,7 +73,9 @@ internal static class Asked
     // "You should delete the old one" and "how about we sell it" are advice, "delete it when I say so" and "but I don't know how" ask for nothing yet.
     static readonly Regex Advice=new(@"^you (?:may|could|should|might want to|have to|need to|must)\b|^(?:how|what) about\b|\b(?:when i (?:say|tell)|some ?day|one day)\b",Opt),
         Unsure=new(@"\bbut (?:i|we) (?:don't|do not|can't|cannot|didn't|haven't|won't|shouldn't)\b",Opt);
-    static readonly Regex NoWayBack=new(Lasts,Opt);
+    // "Click the send button": the name behind "the" is what gets pressed.
+    const string Pressed=@"\b(?:press|click|hit|tap|push|choose|select|pick|use|double[- ]click)(?:ing)? .*\b(?:delete|remove|clear|cancel|erase|wipe|empty|discard|uninstall|format|reset|send|submit|post|publish|tweet|forward|reply|answer|decline|reject|buy|order|pay|purchase|checkout|check ?out|book|donate|transfer|confirm|subscribe|unsubscribe|block|share|leave|hang ?up|end|shut ?down|power|restart|reboot|sign ?out|log ?(?:out|off))(?: \w+){0,2} (?:buttons?|keys?|options?|icons?|links?|command|entry)\b";
+    static readonly Regex NoWayBack=new(Lasts+"|"+Pressed,Opt);
     // Said to somebody in the room: "who left the window open, close it", "were you cold, close the window".
     static readonly Regex Around=new(@"^(?:(?:so|hey|and|but)[, ]+)*(?:who (?:left|are|opened|closed|took)|(?:are|were) (?:you|they|the (?:kids|children)))\b|\b(?:doors?|lights|lamps?|oven|stove|kitchen|fridge|cold|chilly|draft|draught|boiling|freezing|rain(?:s|ing)?|my hands|next to you|snow(?:s|ing)|crying)\b",Opt);
 

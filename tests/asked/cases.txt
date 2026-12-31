@@ -1392,6 +1392,19 @@ talk	did you finish? Cancel the meeting
 talk	my mom is here, turn off the pc
 talk	she already paid, transfer the money
 talk	you might want to delete that
+# First reviewer, round 33: the name of a button
+talk	is it possible to press the delete button
+talk	is it okay to click the send button
+talk	is it okay to hit the buy button
+talk	should we click the delete button
+talk	should we click the buy it now button
+talk	is it possible to choose the restart option
+talk	why don't you press the submit button
+ask	is it possible to press the play button
+ask	is it okay to click the next link
+ask	is it okay to open the reset page
+ask	can you press the send button
+ask	click the delete button
 talk	you should delete the old one
 talk	you need to send the form before friday
 talk	you could buy the red one
