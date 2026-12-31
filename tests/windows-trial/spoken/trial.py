@@ -6,6 +6,7 @@ import win32gui,win32con,win32process,win32api,psutil,websocket
 if os.environ.get("GITHUB_ACTIONS")!="true":sys.exit("Only for a disposable GitHub runner.")
 sys.stdout.reconfigure(encoding="utf-8",errors="replace",line_buffering=True)
 APP,CASES,SOUND,OUT=map(pathlib.Path,sys.argv[1:5]);PART,PARTS=map(int,sys.argv[5].split("/"));LIMIT=float(sys.argv[6]) if len(sys.argv)>6 else 3000
+NEW=(APP/"Godview.exe").exists();HOME="Godview" if NEW else "Drew Orbit"   # from update 5 on
 OUT.mkdir(parents=True,exist_ok=True);HOOK,WEB,CDP=47811,47812,47813
 u=ctypes.windll.user32;k=ctypes.windll.kernel32;k.GetTickCount64.restype=ctypes.c_uint64
 CHROME=r"C:\Program Files\Google\Chrome\Application\chrome.exe"
@@ -51,7 +52,7 @@ def windows():
         cloak=ctypes.c_int();ctypes.windll.dwmapi.DwmGetWindowAttribute(h,14,ctypes.byref(cloak),4)
         if cloak.value:return
         n=procs.get(h) or name(h);procs[h]=n
-        if n in("drworbit.exe","dreworbit.exe","textinputhost.exe","shellexperiencehost.exe","searchhost.exe","startmenuexperiencehost.exe"):return
+        if n in("drworbit.exe","dreworbit.exe","godview.exe","textinputhost.exe","shellexperiencehost.exe","searchhost.exe","startmenuexperiencehost.exe"):return
         out[h]=(n,c,t,bool(win32gui.IsIconic(h)))
     win32gui.EnumWindows(f,None);return out
 procs={}
@@ -168,8 +169,8 @@ def like(a,b):return len(a&b)/max(1,len(a|b)) if a and b else 0
 class App:
     def __init__(s):s.p=None;s.start()
     def start(s):
-        kill("dreworbit.exe","llama-server.exe");env=dict(os.environ,GODVIEW_TRIAL_PORT=str(HOOK));env.update(x.split(":") for x in os.environ.get("VERSION","").split("=")[2:]);t=time.time()
-        s.p=subprocess.Popen([str(APP/"DrewOrbit.exe")],env=env,cwd=str(APP))
+        kill("dreworbit.exe","godview.exe","llama-server.exe");env=dict(os.environ,GODVIEW_TRIAL_PORT=str(HOOK));env.update(x.split(":") for x in os.environ.get("VERSION","").split("=")[2:]);t=time.time()
+        s.p=subprocess.Popen([str(APP/("Godview.exe" if NEW else "DrewOrbit.exe"))],env=env,cwd=str(APP))
         while True:
             try:
                 v=hook("/state?since=0",timeout=5)
@@ -456,7 +457,7 @@ def prepare():
     print("stand-in Spotify in the app list:",any(x.Name=="Spotify" for x in folder.Items()))
     class DM(ctypes.Structure):_fields_=[("n",ctypes.c_wchar*32),("a",ctypes.c_ushort*4),("fields",ctypes.c_uint),("b",ctypes.c_byte*16),("c",ctypes.c_short*5),("form",ctypes.c_wchar*32),("lp",ctypes.c_ushort),("bpp",ctypes.c_uint),("w",ctypes.c_uint),("h",ctypes.c_uint),("rest",ctypes.c_uint*10)]
     d=DM();d.a[2]=ctypes.sizeof(d);u.EnumDisplaySettingsW(None,-1,ctypes.byref(d));d.w,d.h,d.fields=1920,1080,0x180000;print("display",u.ChangeDisplaySettingsW(ctypes.byref(d),0))
-    folder=pathlib.Path(os.environ["LOCALAPPDATA"])/"Drew Orbit";folder.mkdir(exist_ok=True)
+    folder=pathlib.Path(os.environ["LOCALAPPDATA"])/HOME;folder.mkdir(exist_ok=True)
     (folder/"preferences.json").write_text(json.dumps(dict(Read=False,FollowUp=True,Top=True,Auto=True,Version=9,Model="2B",Profile="Gaming",Web=False)))
     for h,w in windows().items():win32gui.ShowWindow(h,win32con.SW_MINIMIZE)
 prepare();keep=set(windows());every=json.load(open(CASES));BED_TEXT.update({int(c["id"].split("-")[1]):" ".join(c["say"]) for c in every if c["list"]=="bed"});PLAIN=[c for c in every if c["list"]=="plain"];every=[c for c in every if c["list"] not in("bed","plain")];cases=[c for i,c in enumerate(every) if i%PARTS==PART];random.Random(5).shuffle(cases)
@@ -464,7 +465,7 @@ cases.sort(key=lambda c:c["list"]=="tv")
 FRESH="FRESH:1" in SETUP   # GODVIEW starts anew before every sixth case and has never heard this person
 KNOWN="KNOWN:1" in SETUP   # after every start the person first makes plain requests in a quiet room, until GODVIEW knows how loud they are
 def meet():
-    for f in (pathlib.Path(os.environ["LOCALAPPDATA"])/"Drew Orbit/microphones").glob("*.txt"):f.unlink()
+    for f in (pathlib.Path(os.environ["LOCALAPPDATA"])/HOME/"microphones").glob("*.txt"):f.unlink()
 def usual():
     v=hook("/state?since=999999999")["view"];return v.get("usual",0),v.get("sure")
 def plain_first():
@@ -489,7 +490,7 @@ for n,c in enumerate(cases):
     try:
         if not app.alive():tally["app restarted"]+=1;print("@CRASH",c["id"],app.p.poll());app.start();KNOWN and plain_first()
         if FRESH and n and n%6==0:
-            kill("dreworbit.exe");meet();app.start();end=time.time()+40
+            kill("dreworbit.exe","godview.exe");meet();app.start();end=time.time()+40
             while MODEL and time.time()<end and not hook("/state?since=999999999")["view"]["local"]:time.sleep(.3)
         clean(keep);time.sleep(.35);app.listen();time.sleep(.5);before=usual() if FRESH or KNOWN else None;position=n%6+1;r=play(c,app,b);r["usual"]=before;r["position"]=position if FRESH else None
     except Exception as e:
