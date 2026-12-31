@@ -80,3 +80,14 @@ open the file menu and choose new tab | file > new tab
 there is a bug in the file menu | none
 in the kitchen choose a pan | none
 the lunch menu, please read it | none
+# Tabs of a browser, and talk, taken from the other tests.
+open a new tab and go to gmail | none
+open youtube in a new tab | none
+close this tab and then go back to the other one | none
+go to the last tab and then mute the sound | none
+open the third tab, not the second one | none
+open the window, it stinks in here | none
+new tab and go to netflix | none
+right click on the desktop and choose new folder, just like that | none
+go to the settings and stop Windows from showing me ads in the start menu, the lock screen, all of it | none
+on the view tab click ruler | view > ruler tab

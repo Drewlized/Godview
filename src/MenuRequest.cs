@@ -107,7 +107,11 @@ internal sealed record MenuRequest(string[] Steps,string? Point=null,string Near
             if(head==null){
                 bool said=Regex.IsMatch(first,@" (?:menu|submenu|drop ?down|list)$",Options);
                 sure|=said;tab|=Regex.IsMatch(first," tab$",Options);sure|=tab;
+                // Tabs of a browser are opened, closed and switched between elsewhere.
+                if(tab && (Regex.IsMatch(first,@"\b(?:an?|new|another|next|previous|other|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|last|this|that|these|all|left|right|current|same|old|open|close|private|incognito|browser|\d+(?:st|nd|rd|th)?)\b",Options) ||
+                    Regex.IsMatch(q,@"^(?:close|get rid|press \S+ close|duplicate|mute|pin|unpin|reopen|move)\b",Options)))return null;
                 head=Plain(first);
+                if(head.Split(' ').Length>5)return null;
                 if(!sure && !Regex.IsMatch(head,Known,Options) && !Regex.IsMatch(q,@"^(?:click|open|press|expand) .+\b(?:choose|pick|select)\b",Options))return null;
             }
             var steps=all.Skip(1).Select(Plain).Prepend(head).ToArray();
@@ -116,7 +120,7 @@ internal sealed record MenuRequest(string[] Steps,string? Point=null,string Near
             return steps.Length<=6 && steps.All(Good)?new(steps,Near:near,On:on,Sure:sure,Tab:tab):null;
         }
     }
-    static bool Good(string s)=>s=="?" || s.Length is >0 and <=70 && !Regex.IsMatch(s,"^(?:it|this|that|one|something|anything|everything|them|here)$",Options);
+    static bool Good(string s)=>s=="?" || s.Length is >0 and <=70 && !Regex.IsMatch(s,"^(?:not|just|it|it's|i|i'm|we|you|please) |^(?:it|this|that|one|something|anything|everything|them|here)$",Options);
     // "New tab" is an entry, and "the view tab" a place. Only the last step can be an entry.
     static string Leaf(string s)=>Regex.Replace(Plain(s+"\u0001").Replace("\u0001",""),@"(?<=\S) (?:menu item|option|entry|item|button)$","",Options);
     static string Plain(string s)
