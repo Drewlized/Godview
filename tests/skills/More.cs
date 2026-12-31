@@ -18,7 +18,7 @@ static class More
             check(good,$"[{c[0]}] “{c[1]}” gave {hit?.Skill.Id??"none"} {hit?.Mode}, wanted {c[2]}");
             // The same words with another app in front never reach this skill, unless they name the app or Windows.
             if(c[2]!="none" && !skills.First(s=>s.Id==c[2]).Anywhere && c[0]!="" && !Regex.IsMatch(c[1],"(?i)excel|word,|outlook|discord|explorer|zoom|gmail|obs"))
-                check(SkillFinder.Find(c[1],["notepad"]) is null or {Skill.Anywhere:true},$"“{c[1]}” stays in its app");
+                check(SkillFinder.Find(c[1],["another-program"]) is null or {Skill.Anywhere:true},$"“{c[1]}” stays in its app");
         }
         Console.WriteLine($"requests as people say them: {right} of {asked}");
 
@@ -98,10 +98,11 @@ static class More
         Is("chrome","YouTube","https://evil.example/www.youtube.com/","chrome");
         Is("chrome","YouTube","http://www.youtube.com/","chrome");
         Is("chrome","YouTube","https://www.youtube.com@evil.example/","chrome");
-        Is("notepad","YouTube - Gmail - Excel","","");
+        Is("wordpad","YouTube - Gmail - Excel","","");
         Is("EXCEL","Book1 - Excel","","excel");
         Is("ApplicationFrameHost","Settings","","settings");
-        Is("ApplicationFrameHost","Calculator","","");
+        Is("ApplicationFrameHost","Calculator","","calculator");
+        Is("ApplicationFrameHost","Photo of a Calculator","","");
         Is("olk","Mail","","outlook");
     }
 

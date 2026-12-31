@@ -12,7 +12,8 @@ Copy-Item "$PSScriptRoot/SkillTrial.cs" $work
 # Everything on GitHub's computers runs as administrator, and GODVIEW rightly refuses that.
 # Only this throwaway copy leaves the check out.
 & "$root/tests/LeaveOutAdminCheck.ps1" $work
-dotnet publish "$work/DrewOrbit.csproj" -c Release -r win-x64 --self-contained false -p:StartupObject=DrewOrbit.SkillTrial -p:OutputType=Exe -o "$work/app" | Select-String 'error|warning|DrewOrbit ->'
+$arch=if([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64'){'win-arm64'}else{'win-x64'}
+dotnet publish "$work/DrewOrbit.csproj" -c Release -r $arch --self-contained false -p:StartupObject=DrewOrbit.SkillTrial -p:OutputType=Exe -o "$work/app" | Select-String 'error|warning|DrewOrbit ->'
 if($LASTEXITCODE){throw 'Build failed'}
 if($Plan -like 'obs*'){
     winget install --id OBSProject.OBSStudio --exact --source winget --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Select-Object -Last 3
@@ -46,7 +47,7 @@ for($i=1;$i -le 9;$i++){Set-Content -Encoding utf8 "$files/page$i.html" @"
 <div id=bar><p id=z></p><p id=l></p><p id=s>at the top</p></div><h1>Page $($names[$i-1])</h1><p>Pancakes with milk. Pancakes with syrup. Pancakes again.</p><p><a id=a href="page$(($i % 9)+1).html">Onward</a></p>
 <script>const n=(+sessionStorage.n||0)+1;sessionStorage.n=n;l.textContent='loaded '+n;const f=()=>z.textContent='zoom '+Math.round(devicePixelRatio*100);f();onresize=f;onscroll=()=>s.textContent=scrollY<5?'at the top':scrollY+innerHeight>document.documentElement.scrollHeight-5?'at the bottom':'between';a.focus()</script></html>
 "@}
-if($Plan -in 'vlc','audacity'){
+if($Plan -in 'vlc','audacity','win11','win11b'){
     # A made-up video of moving grey and a quiet made-up tone, five minutes each.
     $s=[IO.File]::Create("$files/clip.y4m");$b=[Text.Encoding]::ASCII.GetBytes("YUV4MPEG2 W160 H120 F5:1 Ip A1:1 C420jpeg`n");$s.Write($b,0,$b.Length)
     $f=[Text.Encoding]::ASCII.GetBytes("FRAME`n");$half=[byte[]]::new(9600);[Array]::Fill($half,[byte]128)
@@ -55,6 +56,7 @@ if($Plan -in 'vlc','audacity'){
     $w.Write([Text.Encoding]::ASCII.GetBytes('RIFF'));$w.Write([int](36+$n));$w.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt '));$w.Write(16);$w.Write([int16]1);$w.Write([int16]1);$w.Write(8000);$w.Write(8000);$w.Write([int16]1);$w.Write([int16]8);$w.Write([Text.Encoding]::ASCII.GetBytes('data'));$w.Write([int]$n)
     $second=[byte[]](0..7999|ForEach-Object{128+[int](20*[Math]::Sin($_*0.35))});for($i=0;$i -lt 300;$i++){$w.Write($second)};$w.Close()
 }
+Add-Type -AssemblyName System.Drawing;$b=[Drawing.Bitmap]::new(400,300);$b.SetPixel(50,50,[Drawing.Color]::Red);$b.Save("$files/made-up.png");$b.Dispose()
 $env:SKILL_PLAN="$PSScriptRoot/$Plan.tsv";$env:SKILL_FILES=$files;$env:ORBIT_SKILLS='1';$env:SKILL_SHOW=if($Show){'1'}else{'0'}
 Push-Location $out
 try{

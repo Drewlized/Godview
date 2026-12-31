@@ -196,7 +196,10 @@ internal static class SkillTrial{
     }
     static int profile;static bool drawn;
     static string Url(string page)=>"file:///"+Path.Combine(Files,page).Replace('\\','/');
-    static readonly Dictionary<string,string> process=new(){["chrome"]="chrome",["edge"]="msedge",["explorer"]="explorer",["settings"]="systemsettings",["obs"]="obs64",["youtube"]="chrome",["firefox"]="firefox",["vlc"]="vlc",["audacity"]="audacity"};
+    static readonly Dictionary<string,string> process=new(){["chrome"]="chrome",["edge"]="msedge",["explorer"]="explorer",["settings"]="systemsettings",["obs"]="obs64",["youtube"]="chrome",["firefox"]="firefox",["vlc"]="vlc",["audacity"]="audacity",["calculator"]="applicationframehost",["mediaplayer"]="applicationframehost",["snipping"]="snippingtool",["notepad"]="notepad",["paint"]="mspaint",["photos"]="photos"};
+    // The programs that come with Windows 11: how they start, the program to end, and their window.
+    static readonly Dictionary<string,(string Id,string Ends,string Title)> store=new(){["calculator"]=("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App","calculatorapp","^Calculator$"),["mediaplayer"]=("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic","microsoft.media.player","Media Player$"),["snipping"]=("Microsoft.ScreenSketch_8wekyb3d8bbwe!App","snippingtool","Snipping Tool"),
+        ["notepad"]=("Microsoft.WindowsNotepad_8wekyb3d8bbwe!App","notepad","Notepad$"),["paint"]=("Microsoft.Paint_8wekyb3d8bbwe!App","mspaint","Paint$"),["photos"]=("Microsoft.Windows.Photos_8wekyb3d8bbwe!App","photos","Photos|made-up")};
 
     static IEnumerable<string> pagesOf(int count)=>Enumerable.Range(1,count).Select(i=>"\""+Url($"page{i}.html")+"\"");
     static nint Open(Row row){
@@ -232,6 +235,12 @@ internal static class SkillTrial{
             // Its greeting and its question about updates are windows of their own.
             foreach(nint w in Windows(name).Where(w=>w!=h)){Log("  closed first: "+Desktop.Name(w));PostMessage(w,0x10,0,0);}
             Thread.Sleep(500);
+        }else if(store.TryGetValue(row.App,out var win)){
+            foreach(nint w in Windows(name,win.Title))PostMessage(w,0x10,0,0);
+            Thread.Sleep(700);CloseAll(win.Ends);
+            using(Process.Start(new ProcessStartInfo("explorer.exe",first=="-"?@"shell:AppsFolder\"+win.Id:"\""+Path.Combine(Files,first)+"\""){UseShellExecute=true})){}
+            h=Wait(name,win.Title,[],40000);Thread.Sleep(3500);
+            SetWindowPos(h,0,0,0,1200,760,4);Thread.Sleep(600);
         }else if(row.App=="youtube"){
             CloseAll(name);
             string data=Path.GetFullPath($"youtube-{++profile}"),page=first=="home"?"https://www.youtube.com/":"https://www.youtube.com/watch?v=aqz-KE-bpKQ";
