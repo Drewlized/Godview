@@ -447,6 +447,7 @@ public partial class Popup
             await Task.Delay(LiveCapture.DelayMs(PictureRate,Now-start),token);
         }}catch(OperationCanceledException)when(token.IsCancellationRequested){}
     }
+    nint sawFront; // For "it": which window is in front, told on once for each change.
     async void CaptureLive()
     {
         if(live==null || mode==4 || standby || numberBoard!=null){windowStats.Reset();return;}
@@ -460,6 +461,7 @@ public partial class Popup
         var h=Desktop.Target(previous);
         if(h!=frameTarget)moments.Clear();
         if(h==0){frameTarget=0;CaptureLabel.Text="No window";return;}
+        if(h!=sawFront){sawFront=h;_=Task.Run(()=>conversation.Saw(h,Desktop.ReadWindow));}
         previous=h;
         if(!LivePictures.Due(NeedsFirstPicture(h),heard.Length>0 && Now-seenAt<4000,Now,Interlocked.Read(ref soundAt))){windowStats.Reset();return;}
         long generation=liveCapture.Generation;

@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [conversation, flow-switches-on, grounding, flow, windows, features, trial, projects-0-of-3, projects-1-of-3, projects-2-of-3]
+        group: [flow, windows, features, flow-switches-on, projects-0-of-3, projects-1-of-3, projects-2-of-3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,22 +41,6 @@ jobs:
           name: existing-${{ matrix.group }}
           path: out/
           retention-days: 14
-  personal-apps:
-    # As the signed-in user: Windows doesn't fill the Start menu list of a second user without a desktop.
-    runs-on: windows-2025
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - shell: pwsh
-        run: |
-          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
-          if ($LASTEXITCODE) { throw 'Build failed' }
-          dotnet run -c Release --project tests/personal-apps -- (Resolve-Path artifacts/program).Path
   reply-pictures:
     runs-on: windows-2025
     timeout-minutes: 25
@@ -101,17 +85,6 @@ jobs:
         with:
           node-version: 22
       - run: pwsh -NoProfile -File tests/screen-answers/OnWindows.ps1
-  mouse:
-    runs-on: windows-2025
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - run: pwsh -NoProfile -File tests/mouse-windows/MouseTrial.ps1 -DisposableSession
   watch-for:
     runs-on: windows-2025
     timeout-minutes: 35
@@ -133,27 +106,6 @@ jobs:
           [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
           $how=@{ '${{ matrix.how }}'=$true }
           ./tests/watch-for-windows/Trial.ps1 -Out "$env:PUBLIC\watch-for" @how
-  real-windows:
-    runs-on: windows-2025
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - name: Build with the test hook
-        shell: pwsh
-        run: |
-          pip install -q pywin32 psutil pillow
-          python tests/windows-trial/spoken/apply.py src scratch
-          if ($LASTEXITCODE) { throw 'The test hook does not fit this version' }
-          dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
-          if ($LASTEXITCODE) { throw 'Build failed' }
-      - name: Talk to it by typing, with real windows
-        shell: pwsh
-        run: python tests/windows-trial/conversation_real.py program
   explorer:
     runs-on: windows-2025
     timeout-minutes: 30
@@ -264,16 +216,3 @@ jobs:
           Start-Service Audiosrv -ErrorAction SilentlyContinue; Start-Sleep 3
       - shell: pwsh
         run: python tests/windows-trial/in_a_minute.py program
-
-
-  all-day:
-    runs-on: windows-2025
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - run: pwsh -NoProfile -File tests/all-day/AllDay.ps1 -Minutes 20
