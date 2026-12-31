@@ -121,6 +121,8 @@ internal static class HeardRequest
         }
         return false;
     }
+    /// <summary>"Yes, keep it", said to a change that goes back by itself. Elsewhere "keep it" can mean no.</summary>
+    internal static bool Keeps(string cmd)=>Regex.IsMatch(WindowsSettings.Words(cmd),"^(?:(?:yes|yeah|yep|ok|okay|sure|please|i want to|lets) )*keep (?:it|this|that)(?: (?:like this|like that|this way|that way|please|thanks))?$");
     internal static string Question(string text){
         string cmd=Regex.Replace(Actions.CommandText(text).Trim(),@"^(?:(?:please|just|okay|(?:can|could|would|will) you)[\s,]+)+","",RegexOptions.IgnoreCase);
         cmd=Regex.Replace(cmd.TrimEnd('.','!','?',',',' '),@"[\s,]+please$","",RegexOptions.IgnoreCase);

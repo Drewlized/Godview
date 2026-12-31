@@ -970,6 +970,7 @@ public partial class Popup : Window
                     pageRequest=new("open","link","",0,true);target=point.Window;
                 }
             }
+            string seenResult="Done.";
             var copySource=direct?CopyText.ScreenSource(cmd):null;
             var literalCopy=direct?CopyText.Literal(q):null;
             if(pageRequest?.Point==true || copySource=="point"){
@@ -1080,8 +1081,7 @@ public partial class Popup : Window
             else if(visibleRequest?.Mode=="pointed")answer=await Playback(visibleRequest,q,target,point,token);
             else if(!check && request!=1 && !conversationOnly && Navigate.IsChecked==true && Desktop.Browser(target) && Desktop.ZoomGoal(q) is string zoom){
                 State(2,"Adjusting browser zoom");
-                await Task.Run(()=>Desktop.Navigate(target,zoom,token),token);
-                answer="Sent the browser "+zoom+" shortcut.";read=false;
+                answer=await Task.Run(()=>Desktop.NavigateSeen(target,zoom,token),token);read=false;
             }
             else if(!check && request!=1 && !conversationOnly && target!=0 && Desktop.VideoWindow(target) && namedSite==null && builtin==null && launchName==null &&
                     ((target==videoWindow && Now<videoTitleUntil?Desktop.ListedVideo(q,videoQueue):null)??VideoGoal.Read(q,true)) is {Mode:"index" or "listed" or "play" or "search"} directVideo)
@@ -1240,11 +1240,11 @@ public partial class Popup : Window
             else if(!check && Navigate.IsChecked==true && cmd is ("copy this" or "copy that" or "copy it" or "copy the selection" or "copy what i selected")){
                 answer=await ReadVisible("copy selected text",target,token);read=false;
             }
-            else if(!check && Navigate.IsChecked==true && Desktop.AtPointer(cmd) && await Uncovered(target,token,()=>Desktop.AccessibleClick(target,point,token))){
-                answer="Requested the control action.";read=false;
+            else if(!check && Navigate.IsChecked==true && Desktop.AtPointer(cmd) && await Uncovered(target,token,()=>Desktop.AccessibleClick(target,point,token,s=>seenResult=s))){
+                answer=seenResult;read=false;
             }
-            else if(!check && Navigate.IsChecked==true && Desktop.Dictated(q) is string literal && await Task.Run(()=>Desktop.InsertFocused(target,literal,token),token)){
-                answer="Typed.";read=false;replyActed=true;
+            else if(!check && Navigate.IsChecked==true && Desktop.Dictated(q) is string literal && await Task.Run(()=>Desktop.InsertFocused(target,literal,token,tell:s=>seenResult=s),token)){
+                answer=seenResult;read=false;replyActed=true;
             }
             else if(!check && Navigate.IsChecked==true && Desktop.Dictated(q) is string drawn && await Task.Run(()=>Desktop.TypeHidden(target,drawn,token,RequireReadyToDispatch),token) is string drawnText){
                 answer=drawnText;read=false;replyActed=true;
