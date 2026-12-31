@@ -8,13 +8,10 @@ namespace DrewOrbit;
 /// <summary>Whether a menu entry only opens or shows something. Everything else could change something and is one short question.</summary>
 internal static class MenuEffect
 {
-    /// <summary>The one switch. False: an entry that the person named goes at once, and only what lasts still asks.</summary>
-    internal static bool AskBeforeChanges=true;
-
     const RegexOptions Plain=RegexOptions.CultureInvariant|RegexOptions.IgnoreCase|RegexOptions.Compiled;
     // By what the entry says it does. "Open", "Show" and "Go to" begin the name, "Settings" and "Properties" end it.
     static readonly Regex
-        Opening=new(@"^(?:open|show|view|display|see|about|help|learn|find|search|inspect|reveal|browse|expand|collapse|zoom|preview|print preview|print setup|page setup|manage|go (?:to|back|forward|up|home|online help)|(?:undo |command )?history|(?:find and )?replace|rename|more|properties|(?:word|line) wrap|always on top|save (?:a copy )?as|save a copy|name window)\b",Plain),
+        Opening=new(@"^(?:open|show|view|display|see|about|help|learn|find|search|inspect|reveal|browse|expand|collapse|zoom|preview|print preview|print setup|page setup|manage|go (?:to|back|forward|up|home|online help)|(?:undo |command )?history|(?:find and )?replace|rename|more|properties|(?:word|line) wrap|always on top|save (?:(?:a copy|image|picture|link|page|video|audio|file|document) )?as|save a copy|name window)\b",Plain),
         Fresh=new(@"^(?:open )?new (?:[\p{L}]+ )?(?:window|tab)$",Plain),
         // Nothing in the document is different after these. The selection and the clipboard are.
         Marking=new(@"^(?:select|deselect|unselect|select (?:all|none|nothing|text|everything|line|word|paragraph|row|column|cell|sheet|page|block)|deselect all|copy|copy (?:as path|path|file path|link|link address|address|url|text|image|image (?:address|link)|video (?:url|address)|(?:page )?location|email address))$",Plain),
@@ -28,7 +25,7 @@ internal static class MenuEffect
         Lasts=new(@"\b(?:lock|unlock|hide|quit|reset|clear|remove|delete|update|updates|end|finish|publish|report|flag|pin|unpin|star|mark|protect|bookmark(?! manager)|crop|flip|rotate)\b",Plain);
 
     /// <summary>The shared list doubts these, because as a button they can act. In a menu a window for the name or the words comes first.</summary>
-    internal static bool WindowFirst(string label,string menu)=>Regex.IsMatch(MenuRequest.Label(label),"^(?:save (?:as|a copy|a copy as|copy as)|find and replace)$") ||
+    internal static bool WindowFirst(string label,string menu)=>Regex.IsMatch(MenuRequest.Label(label),"^(?:save (?:as|a copy|a copy as|copy as|(?:image|picture|link|page|video|audio|file|document) as)|find and replace)$") ||
         MenuRequest.Label(label)=="replace" && MenuRequest.Label(menu) is "edit" or "search";
 
     /// <summary>The entry could change something, or it can't be told that it doesn't.</summary>

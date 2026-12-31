@@ -68,13 +68,14 @@ public static partial class Desktop
         // Notepad isn't Notepad++.
         return said is "notepad" or "notepad++"?runs==said:shown.Contains(said,StringComparison.Ordinal) || runs.Contains(said,StringComparison.Ordinal);
     }
+    internal static bool HarmlessMenuName(string label)=>HarmlessName(MenuRequest.Label(label)) && !MenuWayAsks([label]);
     /// <summary>It deletes, sends or lasts, or it was said in own words that don't quite fit. This one is always asked about.</summary>
     static bool MenuLasts(string label,MenuRequest? ask=null)=>
         ask?.OwnWords==true && EntryWords.Asks(ask.Steps[^1][1..],label) ||
         !MenuEffect.WindowFirst(label,ask?.Point==null?ask?.Steps[0]??"":"") && (LastingEffect(MenuRequest.Label(label)) || LastingEffect(label) || UnclearCommand("MenuItem",label)) || MenuCheck.Lasting(label);
     /// <summary>Whether an entry is asked about: when it lasts, when the model only guessed it, and when it could change something. What opens or shows goes at once.</summary>
     static bool MenuNeedsYes(string label,string agreed,MenuRequest? ask=null,string menu="")=>agreed!=label &&
-        (MenuLasts(label,ask) || agreed!=MenuRequest.Way && ask!=null && (ask.Guessed || MenuEffect.AskBeforeChanges && MenuEffect.Changes(label,ask.Steps[..^1].Append(menu),ask.App)));
+        (MenuLasts(label,ask) || agreed!=MenuRequest.Way && ask!=null && (ask.Guessed || !NamedAtOnce.Covers(label,ask) && MenuEffect.Changes(label,ask.Steps[..^1].Append(menu),ask.App)));
     /// <summary>The question before such an entry, or the reason why its yes no longer counts. Null when it can be chosen.</summary>
     static MenuAnswer? MenuHold(string entry,string shown,string agreed,MenuThing thing,MenuThing? was,string where="",string menu="",string title="",MenuRequest? ask=null,string next="")
     {

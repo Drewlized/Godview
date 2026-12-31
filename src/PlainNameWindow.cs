@@ -71,8 +71,66 @@ public static partial class Desktop{
     // A press that needs no question: the name is plain, and the window shows no risk.
     static bool PlainNamePress(View view,Item item,string goal){
         // The cheap checks come first. Reading around the button costs calls into the other app.
+        if(item.Kind is "MenuItem" or "CheckBox" && item.Caption.Length==0 && item.Source==BorrowedName.From.Own)return PlainMenuPress(view,item.Element,goal);
         if(item.Kind!="Button" || item.Caption.Length>0 || item.Source!=BorrowedName.From.Own || !HarmlessName(item.Label) || !SaidWholeName(goal,item.Label))return false;
         return PlainSceneOf(view,item,goal) is {} scene && PlainPress(scene).Length==0;
+    }
+    /// <summary>For a caller that has only the handle: the last look must have been at that window.</summary>
+    internal static bool PlainMenuPress(IntPtr owner,AutomationElement entry,string goal)=>current is {} view && view.Window==owner && PlainMenuPress(view,entry,goal);
+    /// <summary>The same rule for an entry or a check mark in an open menu, a drop-down or a ribbon. Owner is a look at the
+    /// window that the menu belongs to, because a menu alone shows nothing of a risk. False keeps the question.</summary>
+    static bool PlainMenuPress(View owner,AutomationElement entry,string goal){
+        if(!NamedAtOnce.On)return false;
+        try{
+            var now=entry.Current;
+            string kind=now.ControlType==ControlType.MenuItem?"MenuItem":now.ControlType==ControlType.CheckBox?"CheckBox":"",label=Clean(now.Name,300);
+            // On a web page anything can call itself a menu. There the question stays.
+            if(kind.Length==0 || !now.IsEnabled || now.BoundingRectangle.IsEmpty || now.ProcessId!=owner.Pid || owner.Page!=null || string.IsNullOrWhiteSpace(owner.Title) ||
+               !HarmlessName(label) || !SaidWholeName(goal,label))return false;
+            var item=new Item(entry,kind,label,now.BoundingRectangle);
+            if(PlainSceneOf(owner,item,goal) is not {} scene)return false;
+            // Up to the window of the menu, or to the ribbon.
+            AutomationElement? menu=null,ribbon=null;var root=AutomationElement.RootElement;
+            for(var e=TreeWalker.RawViewWalker.GetParent(entry);e!=null && e!=root;e=TreeWalker.RawViewWalker.GetParent(e)){
+                var c=e.Current;
+                if(menu==null && c.ControlType==ControlType.Menu)menu=e;
+                if(c.ClassName.Contains("Ribbon",StringComparison.OrdinalIgnoreCase) || c.Name=="Ribbon")ribbon=e;
+            }
+            // A check box in an ordinary dialog is not part of this.
+            if(menu==null && ribbon==null)return false;
+            // The other entries. One with the same words, or a price or a message among them, keeps the question.
+            int same=0;
+            if(menu!=null)foreach(AutomationElement other in menu.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.MenuItem))){
+                string name=Clean(other.Current.Name,300);
+                if(ControlName(name)==ControlName(label)){same++;continue;}
+                if(name.Length>0)scene.Names.Add(name);
+            }
+            if(same>1)return false;
+            // The window itself can hold the entry too, when its look was taken while the menu was open.
+            string own=ControlName(label);
+            if(scene.Names.Count(n=>ControlName(n)==own) is int seen && seen>0){
+                if(owner.Items.Count(i=>ControlName(Named(i))==own && i.Rect!=item.Rect)>0)return false;
+                scene.Names.RemoveAll(n=>ControlName(n)==own);
+            }
+            scene.Kind="MenuItem";scene.Toggle=kind=="CheckBox" || entry.TryGetCurrentPattern(TogglePattern.Pattern,out _);
+            scene.Opened.AddRange(OpenAbove(owner,menu==null?ribbon:null));
+            return PlainPress(scene).Length==0;
+        }catch(Exception e)when(e is ElementNotAvailableException or System.Runtime.InteropServices.COMException or InvalidOperationException or TimeoutException){return false;}
+    }
+    // An entry that the older list lets through, in a menu that moves or makes something.
+    static bool OlderMenuAsks(View view,Item item)=>item.Kind=="MenuItem" && view.Page==null && HarmlessControl(item.Kind,Shown(item)) && MenuWayAsks(OpenAbove(view,null));
+    // What is open now in the windows of the program: "View", then "Sort by". In a ribbon it is the tab in front.
+    static List<string> OpenAbove(View owner,AutomationElement? ribbon){
+        var found=new List<string>();
+        if(ribbon!=null){
+            foreach(AutomationElement tab in ribbon.FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.TabItem),
+                new PropertyCondition(SelectionItemPattern.IsSelectedProperty,true))))found.Add(Clean(tab.Current.Name,300));
+        }
+        var open=new AndCondition(new PropertyCondition(ExpandCollapsePattern.ExpandCollapseStateProperty,ExpandCollapseState.Expanded),
+            new OrCondition(new[]{ControlType.MenuItem,ControlType.Button,ControlType.SplitButton}.Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t)).ToArray()));
+        foreach(AutomationElement window in AutomationElement.RootElement.FindAll(TreeScope.Children,new PropertyCondition(AutomationElement.ProcessIdProperty,(int)owner.Pid)))
+            foreach(AutomationElement way in window.FindAll(TreeScope.Descendants,open))found.Add(Clean(way.Current.Name,300));
+        return found;
     }
     // "Next" in a window that takes money or a password, signs in or installs.
     static bool PlainStepAsks(View view,Item item,string goal){
