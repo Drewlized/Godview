@@ -395,7 +395,7 @@ def play(case,app,b):
     r["heard_live"]=" | ".join(texts("live-final"));r["heard"]=" | ".join(x for x in texts("careful") if x);r["ran"]=" | ".join(texts("run"));r["answer"]=(v["view"]["answer"] or "")[:220];r["pill"]=(v["view"]["pill"] or "")[:160]
     r["steps"]=[x for x in v["view"]["log"] if int(x.split("ms",1)[0])>=begun_at and " window sample_ms" not in x and "window sample_ms" not in x][-45:]
     # Every step, counted from the last sound of the sentence.
-    if case["list"]=="times":r["line"]=[[e[1]-ended,e[2],e[3][:90]] for e in ev if begun is not None and e[1]>=begun and e[2]!="live"][:140];r["met"]={w:t-ended for w,t in met.items()}
+    if case["list"]=="times":r["line"]=[[e[1]-ended,e[2],e[3][:90]] for e in ev if begun is not None and e[1]>=begun and e[2]!="live"][:140];r["met"]={w:t-ended for w,t in met.items()};print("TIMES "+json.dumps([r["id"],r["level"],r["say"],r["met"],r["line"]],ensure_ascii=False,separators=(",",":")))
     if player:player.kill()
     r["other_app"]=hook(f"/other?ms={tick()-begun_at}").get("other")
     hits={satisfied(w,got,start,True) for w in met};extra=[g for g in got if g not in hits and not related(g,want,start)];r["did"]=[g[:120] for g in got][:8]
