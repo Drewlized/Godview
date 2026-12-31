@@ -242,6 +242,8 @@ public partial class Popup{
         // Not into an open microphone.
         if(!openingChoice.Sound || Live || mode is 1 or 3)return;
         if(!menuSounds.TryGetValue((style.Id,moment),out var pcm))menuSounds[(style.Id,moment)]=pcm=OpeningScore.Render(style,moment);
-        if(pcm!=null && !await InCallNow())OpeningSound.Play(pcm);
+        if(pcm==null || await InCallNow())return;
+        // The microphone may have opened during that look.
+        if(openingChoice.Sound && !Live && mode is not (1 or 3))OpeningSound.Play(pcm);
     }
 }

@@ -154,7 +154,7 @@ public sealed class OrbitField : Image
         }
         if(!pace.Due(Pause) || renderer?.Waiting==Gpu.Ahead)return;
         // Reading a new orb's program takes a moment, so that happens beside the window.
-        if(OrbLooks.Own(Drawn) && !Gpu.Ready(Drawn,gate.Wake)){gate.Begin();if(!Gpu.Ready(Drawn,gate.Wake))gate.Rest();return;}
+        if(!Gpu.Ready(Drawn,gate.Wake)){gate.Begin();if(!Gpu.Ready(Drawn,gate.Wake))gate.Rest();return;}
         Watch();
         float dt=(float)Math.Min(Saving?.07:.055,pace.Draw());
         gate.Begin();

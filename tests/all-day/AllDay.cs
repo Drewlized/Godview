@@ -216,9 +216,12 @@ public partial class Popup{
         });
         yield return ("stop with the button",3,()=>DayStop("stop with the button",false));
         yield return ("settings",2,async()=>{
-            TaskAction("--settings");bool open=await DayUntil(()=>Options.IsVisible,3000);
+            TaskAction("--settings");bool panelShown=await DayUntil(()=>PanelOpen,3000);
+            panel?.Leave();bool panelGone=await DayUntil(()=>panel==null,3000);
+            // The older pages are still there behind "All settings".
+            Settings(this,new());bool open=await DayUntil(()=>Options.IsVisible,3000);
             foreach(int page in new[]{1,2,3,0}){Switch(page);await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);}
-            CloseOptions();SetMini(true);DayResult("settings",open && !Options.IsVisible && mini);
+            CloseOptions();SetMini(true);DayResult("settings",panelShown && panelGone && open && !Options.IsVisible && mini,$"panel opened {panelShown}, closed {panelGone}, older pages {open}, small bar {mini}");
         });
         yield return ("engine after a rest",2,async()=>{
             StandIn.Behave("resting");Brain.RestAfterMs=0;

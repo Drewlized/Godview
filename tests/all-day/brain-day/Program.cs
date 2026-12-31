@@ -5,6 +5,7 @@ using DrewOrbit;
 // Thousands of requests through the real Brain.cs in about a minute, on Linux. The engine is this program
 // under another name. Arguments: rounds, seed, and "plant <what>" to add a leak that must be found.
 if(args.Contains("--port") || args.Contains("--list-devices"))return StandIn.Run(args);
+if(!OperatingSystem.IsWindows())EngineRest.AsleepMs=()=>0;
 if(!OperatingSystem.IsLinux()){Console.WriteLine("SKIPPED: this part runs on Linux.");return 0;}
 int rounds=args.Length>0?int.Parse(args[0]):3000,seed=args.Length>1?int.Parse(args[1]):1,every=Math.Max(20,rounds/60);
 string plant=Array.IndexOf(args,"plant") is var p and >=0?args[p+1]:"";
@@ -45,7 +46,7 @@ for(int round=1;round<=rounds;round++){
     else if(roll<980){brain.Release();await Fine("after unloading",round);}
     else if(roll<984){brain.Model=brain.Model=="4B"?"2B":"4B";await Fine("after a model change",round);}
     else if(roll<988){
-        StandIn.Behave(random.Next(2)==0?"die":"compute error");await Timed("engine lost",round,()=>Ask("Hello?"),s=>s.Contains("Please ask again"));StandIn.Behave("ok");
+        StandIn.Behave(random.Next(2)==0?"die":"compute error");await Timed("engine lost",round,()=>Ask("Hello?"),s=>s.StartsWith("Here is"));StandIn.Behave("ok"); // It answers by itself, on the processor.
         await Fine("on the processor",round);
         GraphicsGuard.Clock.Advance(TimeSpan.FromHours(30));await Fine("back on the card",round);
     }

@@ -31,7 +31,7 @@ public static partial class Desktop{
         await ComeBack(target);
     }
     static InputTakeoverException GoesOn()=>new("You pressed something else, so I didn’t start. Ask again when you’re ready.",StopReason.YourInput);
-    static bool OwnFront()=>GetForegroundWindow() is var front && front!=0 && GetWindowThreadProcessId(front,out uint pid)!=0 && pid==Environment.ProcessId;
+    internal static bool OwnFront()=>GetForegroundWindow() is var front && front!=0 && GetWindowThreadProcessId(front,out uint pid)!=0 && pid==Environment.ProcessId;
 }
 public partial class Popup{
     // Sending empties the box, so words in it are new ones.
