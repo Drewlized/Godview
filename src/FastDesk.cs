@@ -296,7 +296,7 @@ public static partial class Desktop{
         static bool InBrowserBar(nint h){
             var f=AutomationElement.FocusedElement;
             GetWindowThreadProcessId(h,out uint pid);
-            if(f==null || f.Current.ProcessId!=pid || GetForegroundWindow()!=h || f.Current.ControlType!=ControlType.Edit)return false;
+            if(f==null || f.Current.ProcessId!=pid || GetForegroundWindow()!=h || f.Current.ControlType!=ControlType.Edit && f.Current.ControlType!=ControlType.ComboBox)return false;
             for(int i=0;f!=null && i<40;i++,f=TreeWalker.RawViewWalker.GetParent(f)){
                 if(f.Current.ControlType==ControlType.Document)return false;
                 if(f.Current.NativeWindowHandle==(int)h)return true;
@@ -313,7 +313,7 @@ public static partial class Desktop{
                 foreach(AutomationElement a in left.Dequeue().GetUpdatedCache(want).CachedChildren){
                     var kind=a.Cached.ControlType;
                     if(kind==ControlType.Document){if(!a.Cached.IsOffscreen)pages.Add(a);}
-                    else if(kind==ControlType.Edit){if(!a.Cached.IsOffscreen)fields.Add(a);}
+                    else if(kind==ControlType.Edit || kind==ControlType.ComboBox){if(!a.Cached.IsOffscreen)fields.Add(a);}
                     else if(kind!=ControlType.TabItem && kind!=ControlType.Text && kind!=ControlType.Image)left.Enqueue(a);
                 }
             foreach(var bar in fields)foreach(var page in pages)if(AddressField(h,page,bar,false))return (page,bar);
@@ -326,7 +326,7 @@ public static partial class Desktop{
             if(bar==null){
                 page=MainDocument(AutomationElement.FromHandle(h));
                 if(page==null)return false;
-                bar=AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),
+                bar=AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new AndCondition(new OrCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ComboBox)),
                     new PropertyCondition(AutomationElement.IsOffscreenProperty,false))).Cast<AutomationElement>().FirstOrDefault(e=>AddressField(h,page,e,false));
             }
             if(bar==null || page==null)return false;
