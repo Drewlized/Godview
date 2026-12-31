@@ -90,7 +90,7 @@ public partial class Popup
         }
         // Sees whether another window comes in front during one dictation, also for a moment.
         new Thread(()=>{while(true){nint w=watched,now=GetForegroundWindow();if(w!=0 && now!=w && now!=0 && other=="")other=KindOf(now)+" “"+Desktop.Name(now)+"”";Pause.Sleep(3);}}){IsBackground=true}.Start();
-        int again=0;
+        int again=0;DictationTypist.Locking=t=>Log("NOTE   kept what stands there: "+Show(t));
         bool Disturbed(string name){if(other=="" || again>=10)return false;again++;Log("NOTE "+name+" again, in front came "+other);return true;}
         void Shot(string name,nint h){
             try{GetWindowRect(h,out var r);using var full=new Bitmap(r.R-r.L,r.B-r.T);using(var g=Graphics.FromImage(full))g.CopyFromScreen(r.L,r.T,0,0,full.Size);
@@ -102,9 +102,10 @@ public partial class Popup
         CancellationTokenSource mic=new();live=mic;
         // A sentence arrives as it does from the microphone: words so far, then the end. slow gives the first letters time to appear.
         List<long> delays=new();
+        int pace=45;
         async Task Say(string text,bool slow=true){
             var w=text.Split(' ');string quick=Regex.Replace(text.ToUpperInvariant(),"[^A-Z' ]","");
-            for(int i=1;slow && i<=w.Length;i++){OnWords(string.Join(' ',quick.Split(' ').Take(i)),false,Array.Empty<float>(),mic.Token);ShowExact(string.Join(' ',w[..i]));await Task.Delay(45);}
+            for(int i=1;slow && i<=w.Length;i++){OnWords(string.Join(' ',quick.Split(' ').Take(i)),false,Array.Empty<float>(),mic.Token);ShowExact(string.Join(' ',w[..i]));await Task.Delay(pace);}
             OnWords(quick,true,TrialSound(text),mic.Token);
         }
         async Task<string> Begin(string words="start dictating"){try{return await DictationTurn(words,mic.Token)??"NOT MINE";}catch(Exception e){return e.GetType().Name+": "+e.Message;}}
@@ -133,12 +134,14 @@ public partial class Popup
             await One("names, marks and an address","","Hi Priya, it's Siobhan O'Connor. My email is siobhan.oconnor@example.com. Can you ask Dr. Nguyen about the budget? Great!","Hi Priya, it's Siobhan O'Connor.","My email is siobhan dot oconnor at example dot com.","Can you ask Dr. Nguyen about the budget?","Great!");
             await One("corrections of names and times","","Lunch with Maria on Friday at 1:15.","Lunch with Mario on Friday at one fifteen.","No, I meant Maria.");
             // Google Docs doesn't tell what stands in front of the cursor, so there is no telling whether a space is missing.
-            if(!app.Contains("Google Docs"))await One("behind what was there","Dear Anna,","Dear Anna, I will be late. “Sorry” is the word…","I will be late.","“Sorry” is the word…");
+            if(!app.Contains("Google Docs") && app!="Writer")await One("behind what was there","Dear Anna,","Dear Anna, I will be late. “Sorry” is the word…","I will be late.","“Sorry” is the word…");
             await One("long text","",string.Join(" ",Enumerable.Range(0,many).Select(i=>$"This is sentence {(char)('A'+i)} of a long letter.")),Enumerable.Range(0,many).Select(i=>$"This is sentence {(char)('A'+i)} of a long letter.").ToArray());
             if(!between)return; // Reading this app takes keys.
+            // As fast as a person talks: three words a second.
+            pace=330;await One("at the speed of a person","","This is sentence A of a letter. We need 25 chairs on Friday. Everybody is happy with that.","This is sentence A of a letter.","We need twenty five chairs on Friday.","Everybody is happy with that.");pace=45;
             // While somebody talks, the words are already there.
             await set("");Bring(h);await Task.Delay(150);await Begin();
-            _=Say("People open the app and they say what they want and it is done.");await Task.Delay(560);string early=await get();await Task.Delay(700);await Done();await Task.Delay(250);string end=await get();
+            pace=150;var talk=Say("People open the app and they say what they want and it is done.");await Task.Delay(900);string early=await get();await talk;pace=45;await Task.Delay(500);await Done();await Task.Delay(250);string end=await get();
             Check(early.StartsWith("People open") && early.Length<60 && end.TrimEnd()=="People open the app and they say what they want and it is done.",app+": words appear while talking","["+early+"] then ["+end+"]");
             // The person types in between.
             await set("");Bring(h);await Task.Delay(150);await Begin();await Say("The first part.");await Flush();
@@ -306,9 +309,9 @@ public partial class Popup
                     }
                     // How fast this browser shows plain keys on this computer, without any of the code under test.
                     {
-                        Tap(0x76);await Task.Delay(800);for(int i=0;i<400;i++)Tap((byte)(65+i%26));var plain=Stopwatch.StartNew();
-                        while(plain.ElapsedMilliseconds<60000 && Page().Text.Length<400)await Task.Delay(100);
-                        Log($"NOTE {browser} shows 400 plain keys after {plain.ElapsedMilliseconds/1000.0:0.0} s, {Page().Text.Length} there");
+                        Tap(0x76);await Task.Delay(800);int keys=browser=="Firefox"?60:400;for(int i=0;i<keys;i++)Tap((byte)(65+i%26));var plain=Stopwatch.StartNew();
+                        while(plain.ElapsedMilliseconds<60000 && Page().Text.Length<keys)await Task.Delay(100);
+                        Log($"NOTE {browser} shows {keys} plain keys after {plain.ElapsedMilliseconds/1000.0:0.0} s, {Page().Text.Length} there");
                     }
                     Check(Page().Sent==0,browser+": nothing was sent",Page().Sent.ToString());
                     Bring(h);Tap(0x78);await Task.Delay(500);string said=await Begin();Check(said.Contains("password") && writing==null,browser+": a password box is left alone",said);DropDictation();

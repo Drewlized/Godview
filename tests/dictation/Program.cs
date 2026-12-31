@@ -172,6 +172,27 @@ foreach(var (parts,want) in new[]{("Dear Dr. Nguyen.|New paragraph.|I am late.|N
     ("Thanks.|New line.|Best.","Thanks.\nBest."),("You can call me at 555-2017.|No, I meant 2019.","You can call me at 555-2019."),("We need 25 chairs.|No, I meant 30.","We need 30 chairs.")}){
     var d=new Dictation("",x=>new(parts.Split('|')[(int)x[0]],[],[]));for(int i=0;i<parts.Split('|').Length;i++)d.Finish([i]);Is(d.Text,want,parts);
 }
+// Spoken changes to what was just said.
+foreach(var (parts,want) in new[]{
+    ("I read it this morning and I think it looks good.|Make that two sentences.","I read it this morning. I think it looks good."),
+    ("The photos are missing, so Daniel will take new ones next week.|No, make that two sentences please.","The photos are missing. So Daniel will take new ones next week."),
+    ("Hello Anna. We tried it but the door was closed.|Split that into two sentences.|See you.","Hello Anna. We tried it. But the door was closed. See you."),
+    ("Bread, butter and eggs are cheap and we like them.|Make it two sentences.","Bread, butter and eggs are cheap. We like them."),
+    ("Good night.|Make that two sentences.","Good night."),
+    ("I read it. The plan is good.|Make that one sentence.","I read it and the plan is good."),("I read it. But I am tired.|Make that one sentence.","I read it, but I am tired."),
+    ("We met Dr. Nguyen and she was kind.|Make that two sentences.","We met Dr. Nguyen. She was kind."),
+    ("Bring the red blue jacket.|Delete the last word.|coat.","Bring the red blue coat."),("Bring the big red jacket.|Delete the last two words.","Bring the big"),
+    ("Is that okay.|Make that a question.","Is that okay?"),("You can come.|Add a question mark.","You can come?"),("We won.|Add an exclamation mark.","We won!"),
+    ("I will be late.|Scratch that.|I am on time.","I am on time."),("One is here. Two is there.|Scratch that.","One is here."),
+    ("Make that two copies of the letter.","Make that two copies of the letter."),("Please delete the last word in the title.","Please delete the last word in the title."),("Put a question mark on the door.","Put a question mark on the door."),
+    ("We met Northwind. Jessica will write the notes.|Sorry, I meant Hannah.","We met Northwind. Hannah will write the notes."),("I called Peter. Maybe he is home.|No, I meant Paul.","I called Paul. Maybe he is home."),("Jessica called Peter.|No, I meant Paul.","Jessica called Paul."),
+    ("We need two chairs.|No, make that three.","We need three chairs.")}){
+    var d=new Dictation("",x=>new(parts.Split('|')[(int)x[0]],[],[]));for(int i=0;i<parts.Split('|').Length;i++)d.Finish([i]);Is(d.Text,want,parts);
+}
+// The change is never shown as text on the way.
+foreach(string cmd in new[]{"make that two sentences","delete the last two words","make that a question","split that"}){
+    var d=new Dictation("",_=>new("",[],[]));var w=cmd.Split(' ');for(int i=1;i<=w.Length;i++){d.Hear(string.Join(' ',w[..i]));Is(d.Text,"","not shown: "+string.Join(' ',w[..i]));}
+}
 // A whole sentence that is a stop, as the careful reader hears it.
 foreach(string word in new[]{"Stop, stop, stop.","Stop it right now.","Go to sleep.","Stop listening."}){
     var d=new Dictation("",x=>new(x[0]==0?"Hello there.":word,[],[]),q=>q.ToLowerInvariant() is "go to sleep" or "stop listening",q=>StopRequest.Is(q));

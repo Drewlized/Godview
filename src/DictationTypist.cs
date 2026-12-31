@@ -75,7 +75,9 @@ internal sealed class DictationTypist(IDictationBox box)
         return shown[0]!=' '?rest.TrimStart(' '):rest[0]==' '?rest:" "+rest;
     }
     static int Count(string s)=>s.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries).Length;
+    internal static Action<string>? Locking{get;set;} // Only a test listens.
     void Lock(ref string now,string wanted){
+        Locking?.Invoke($"doubt {doubt}, shown “{(shown.Length>60?shown[^60..]:shown)}”, there “{box.Before(60)}”, wanted {wanted.Length} letters");
         Locks++;locked=last;shown="";doubt=false;now=Rest(wanted);
     }
     string Fit(string add){

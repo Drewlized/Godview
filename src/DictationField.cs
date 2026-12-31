@@ -34,7 +34,7 @@ public static partial class Desktop
             // Only a box that says it holds several lines gets one. In a single line, Enter would send the form.
             lines=editor || native && (Style(c.NativeWindowHandle,-16)&4)==4 || WebLines();
             plainEnter=editor;
-            Draws=!editor && (c.Name=="Document content" || Name(window).Contains(" - Google Docs",StringComparison.Ordinal));
+            Draws=c.ClassName=="SALFRAME" || !editor && (c.Name=="Document content" || Name(window).Contains(" - Google Docs",StringComparison.Ordinal));
             // Only boxes that are known to take text this way. Word and others have their own.
             if(c.NativeWindowHandle!=0 && Regex.IsMatch(c.ClassName??"",@"^(?:RichEditD2DPT|RICHEDIT\d+W|RichEdit20\w*|Edit|WindowsForms\d+\.(?:EDIT|RichEdit\w*)\..*|T(?:Edit|Memo|RichEdit))$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)){
                 this.native=c.NativeWindowHandle;rich=c.ClassName!.Contains("rich",StringComparison.OrdinalIgnoreCase);
@@ -51,6 +51,8 @@ public static partial class Desktop
                 var a=AutomationElement.FocusedElement;
                 if(a==null || !InWindow(h,a))return null;
                 var c=a.Current;
+                // LibreOffice Writer takes keys in its window itself and never says that there is text in it.
+                if(process.StartsWith("soffice") && c.ClassName=="SALFRAME" && c.IsEnabled && !c.IsPassword && Name(h).EndsWith(" Writer",StringComparison.Ordinal))return new(h,process,a);
                 if(c.ControlType!=ControlType.Edit && c.ControlType!=ControlType.Document || !c.IsEnabled)return null;
                 if(c.IsPassword){refuse="That’s a password box. I leave those to you.";return null;}
                 // LibreOffice has one program for all. Only its Writer holds text.
@@ -73,12 +75,14 @@ public static partial class Desktop
                 try{
                     var chosen=texts.GetSelection();if(chosen.Length==0)return null;
                     var r=chosen[0].Clone();r.MoveEndpointByRange(TextPatternRangeEndpoint.Start,r,TextPatternRangeEndpoint.End);
-                    if(r.MoveEndpointByUnit(TextPatternRangeEndpoint.Start,TextUnit.Character,-most)==0)return "";
-                    return Own(Lines(r.GetText(most*2+8)));
+                    if(r.MoveEndpointByUnit(TextPatternRangeEndpoint.Start,TextUnit.Character,-most-4)==0)return "";
+                    string there=Own(Lines(r.GetText(most*2+16)));
+                    return there.Length>most?there[^most..]:there;
                 }catch(Exception e)when(Gone(e)){Texts();if(texts==null)return null;}
             return null;
         }
-        static string Lines(string s)=>s.Replace("\r\n","\n").Replace('\r','\n');
+        // Editors such as Discord's keep signs in an empty box that nobody sees. They are not text.
+        static string Lines(string s)=>Regex.Replace(s.Replace("\r\n","\n").Replace('\r','\n'),"[\u200b\u2060\ufeff]","").Replace('\u00a0',' ');
         // In Firefox the text in front of the cursor goes on into the page before the box. Only what is in the box counts.
         bool? spills;
         string Own(string there){
@@ -86,9 +90,10 @@ public static partial class Desktop
             string? all=null;
             try{if(box.TryGetCurrentPattern(ValuePattern.Pattern,out var v))all=Lines(((ValuePattern)v).Current.Value??"");}catch(Exception e)when(Gone(e)){}
             if(all==null || all.Contains(there,StringComparison.Ordinal)){spills??=process is "firefox"?null:false;return there;}
-            if(all.Trim('\n')==""){spills=true;return "";}
+            if(all.Trim()=="" && there.Trim()!=""){spills=true;return "";}
+            // Other browsers stay in the box. A box that is still drawing can tell its two texts differently for a moment.
+            if(process!="firefox")return there;
             for(int i=1;i<there.Length;i++)if(all.StartsWith(there[i..],StringComparison.Ordinal)){spills=true;return there[i..];}
-            spills??=process is "firefox"?null:false;
             return there;
         }
         public bool Touched(){uint now=Measure().At;bool other=now!=input;input=now;return other;}
