@@ -1,0 +1,29 @@
+name: Graphics load of the orbs
+on:
+  push:
+    branches: [windows-tests/orb-load]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-orb-load
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build it as it is handed over
+        shell: pwsh
+        run: |
+          dotnet publish tests/orb-load -c Release -r win-x64 --self-contained -o out
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+      - name: Try it
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/orb-load/Trial.ps1 -Folder out
