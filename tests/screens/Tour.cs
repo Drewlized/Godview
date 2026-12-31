@@ -166,6 +166,9 @@ static class ScreenTour{
     // Words that are laid out but not drawn: looks for light points in the first letters.
     [DllImport("user32.dll")] static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(nint h,out uint p);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(nint h);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern nint FindWindowW(string? kind,string? title);
+    internal static void Other(){var h=FindWindowW(null,"System Properties");if(h==0)h=FindWindowW("Shell_TrayWnd",null);SetForegroundWindow(h);}
     internal static void Front(string why){var h=GetForegroundWindow();var b=new StringBuilder(200);GetWindowTextW(h,b,200);GetWindowThreadProcessId(h,out uint p);string who="";try{who=System.Diagnostics.Process.GetProcessById((int)p).ProcessName;}catch{}Note($"  {why} \"{b}\" of {who}");}
     internal static void Ink(FrameworkElement words,string label){
         var a=words.PointToScreen(new(0,0));var z=words.PointToScreen(new(40,18));using var b=new Bitmap((int)(z.X-a.X),(int)(z.Y-a.Y));
@@ -235,6 +238,14 @@ public partial class Popup{
         await Try("card",async()=>{Notice("Voice","Voice isn’t set up yet. It needs the speech models.","Set up voice",()=>{});await Shot("bar-card");ClearCard();});
         await Try("box",async()=>{ShowBox(true);await Shot("bar-typing");ShowBox(false);});
         await Try("news",async()=>{OpenNews(WhatsNew.Latest(WhatsNew.All()).ToArray());await Shot("bar-news");CloseNews();});
+        await Try("behind",async()=>{
+            // Opened while another program is in front, as by voice. It has to stay, and to fold on a press elsewhere.
+            for(int i=0;i<4;i++){
+                ScreenTour.Other();await Task.Delay(400);ScreenTour.Front("in front before the menu opens:");Reveal(false);string seen="";
+                for(int k=0;k<8;k++){await Task.Delay(200);seen+=(mini?"folded":"open")+(IsActive?" active, ":", ");}
+                ScreenTour.Note($"  opened behind, try {i+1}: {seen}watch {menuWatch?.IsEnabled==true}");if(mini)ScreenTour.Look("the menu folded by itself while another program was in front");
+                SetMini(true);await Task.Delay(300);
+            }});
         Reveal(false);await Shot("window",whole:true);if(mini)ScreenTour.Look("the menu folded by itself");
         await Try("answer",async()=>{
             Thread("How many people live in the ten largest cities of the world, and which one grows fastest?","Tokyo is still the largest with about 37 million people, followed by Delhi with about 33 million and Shanghai with about 29 million. Delhi grows fastest.\n\nThe others are Dhaka, São Paulo, Cairo, Mexico City, Beijing, Mumbai and Osaka.");
