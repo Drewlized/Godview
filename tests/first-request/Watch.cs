@@ -63,7 +63,7 @@ sealed class Watch(Func<int> ours,bool processor,string? pretend,int coolSeconds
                     log=Environment.TickCount64;
                     if(DriverErrors(began) is not 0)why??="the graphics driver reported a problem.";
                 }
-                if(Environment.TickCount64-started>300_000)why??="it took longer than five minutes.";
+                if(Environment.TickCount64-started>(processor?300_000:120_000))why??="this part took too long.";
                 if(why!=null && Interlocked.Exchange(ref done,1)==0)Stopped?.Invoke(why);
             }
         }){IsBackground=true,Name="watch",Priority=ThreadPriority.AboveNormal};

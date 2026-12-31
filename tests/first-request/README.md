@@ -1,6 +1,6 @@
 # How long the first request takes, on a real graphics card
 
-Compares GODVIEW before and after "ready sooner", with the AI model that is already on the PC: a request at once, 15 seconds after the start, and 5 and 30 seconds after the AI engine was lost. Losing the engine means that the test closes the engine it started itself. About 12 minutes.
+Compares GODVIEW before and after "ready sooner", with the AI model that is already on the PC: a request at once, 15 seconds after the start, and 5 and 30 seconds after the AI engine was lost. Losing the engine means that the test closes the engine it started itself. About 25 minutes in the background, in pieces of less than three minutes with breaks of two minutes.
 
 **Hidden and silent.** No window, no sound, no microphone, no picture of the screen. It downloads nothing, changes no setting and no model, and writes only `result.txt` in its own folder. It never puts the PC to sleep and never shuts it down.
 
@@ -27,11 +27,11 @@ It looks twice a second. The engine is closed first, and no further part is star
 | Battery | yes | yes |
 | Free memory | less than 7 GB on the card or 6 GB in the PC | |
 | No readings from the card | yes | after 4 seconds |
-| Time | | 5 minutes for one part |
+| Time | | 2 minutes for one part |
 
 A game in a window that uses little of the card is not noticed.
 
-The model is loaded on the card 12 times, with 15 seconds of rest and cooling in between. After a lost engine GODVIEW itself answers on the processor for a while, so those numbers are from the processor. That is what it really does.
+The model is loaded on the card 12 times, with 15 seconds of rest in between, a break of two minutes after every one or two parts, and no new part before the card is at 65 degrees or less. After a lost engine GODVIEW itself answers on the processor for a while, so those numbers are from the processor. That is what it really does.
 
 ## Parts
 

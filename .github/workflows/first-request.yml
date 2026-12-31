@@ -39,7 +39,7 @@ jobs:
           $pack="$env:RUNNER_TEMP\fr\pack";$data="$PWD\data"
           function List{(Get-ChildItem $data -Recurse -File -Force | ForEach-Object {"$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks)"}) -join "`n"}
           $was=List
-          $p=Start-Process powershell "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$pack\run.ps1`" -Data `"$data`" -Processor -Rounds 1 -Rest 3" -PassThru
+          $p=Start-Process powershell "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$pack\run.ps1`" -Data `"$data`" -Processor -Rounds 1 -Rest 3 -Break 5" -PassThru
           $seen=@();while(!$p.WaitForExit(400)){$seen+=Get-Process first-request,llama-server -ErrorAction Ignore | Where-Object MainWindowHandle -ne 0 | ForEach-Object Name}
           Get-Content "$pack\result.txt"
           if((List) -ne $was){throw 'The model folder changed'};"PASS nothing changed in the model folder"
