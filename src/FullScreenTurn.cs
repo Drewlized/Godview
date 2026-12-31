@@ -67,10 +67,19 @@ public partial class Popup{
     // A spoken "yes" would count now.
     bool AsksNow=>QuestionOpen || PickOpen || heardOpen is {} heard && Now-heard.Asked<=HeardMs;
 
+    delegate void FrontNews(nint hook,uint what,nint window,int item,int child,uint thread,uint time);
+    [DllImport("user32.dll")] static extern nint SetWinEventHook(uint from,uint to,nint module,FrontNews call,uint process,uint thread,uint flags);
+    [DllImport("user32.dll")] static extern bool UnhookWinEvent(nint hook);
+    FrontNews? frontNews; // Kept, because Windows calls it for as long as the app runs.
+    TaskCompletionSource? frontChanged;
     async void WatchFilms(){
         if(filmsWatched || check || fieldMode)return;
         filmsWatched=true;
-        bool closed=false;Closed+=(_,_)=>closed=true;
+        bool closed=false;
+        // Windows says when another window comes to the front, so the end of a film is seen at once.
+        frontNews=(_,_,_,_,_,_,_)=>{frontChanged?.TrySetResult();Orb.LookNow();SmallOrb.LookNow();};
+        nint news=SetWinEventHook(3,3,0,frontNews,0,0,0);
+        Closed+=(_,_)=>{closed=true;UnhookWinEvent(news);frontChanged?.TrySetResult();};
         while(!closed && !Dispatcher.HasShutdownStarted){
             try{
                 var displays=F.Screen.AllScreens.Select(s=>s.Bounds).ToArray();
@@ -79,7 +88,9 @@ public partial class Popup{
                 if(began.Length>0 && !TalksToGodview)ClearFor(began);
                 if(films.Now.Length>0 || quietDisplays.Length>0 || putAway.Count>0)KeepOffFilms();
             }catch(Exception e) when(e is InvalidOperationException or Win32Exception or ExternalException or ArgumentException){Trace.WriteLine("Full-screen check: "+e.GetType().Name);}
-            await Task.Delay(films.Now.Length>0 || quietDisplays.Length>0 || putAway.Count>0?400:1000);
+            await Lights;
+            frontChanged=new(TaskCreationOptions.RunContinuationsAsynchronously);
+            await Task.WhenAny(frontChanged.Task,Task.Delay(films.Now.Length>0 || quietDisplays.Length>0 || putAway.Count>0?400:1000));
         }
     }
     // What was already there when the game or film began goes for good. It belonged to an earlier moment.
@@ -104,7 +115,7 @@ public partial class Popup{
             if(Desktop.ReplyBoxOf(h) is {} box && FullScreen.Hidden(box,quiet))continue;
             putAway.Remove(h);
             // Closed or hidden by the app itself meanwhile: leave it.
-            if(HwndSource.FromHwnd(h)?.RootVisual is System.Windows.Window {IsVisible:true})PutAway(h,0,0,0,0,0,0x57);
+            if(HwndSource.FromHwnd(h)?.RootVisual is System.Windows.Window {IsVisible:true}){PutAway(h,0,0,0,0,0,0x57);Orb.LookNow();SmallOrb.LookNow();}
         }
     }
     // The display for the small bar.

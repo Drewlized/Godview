@@ -37,9 +37,10 @@ public partial class Popup{
         DayLine("START idle, redraws "+(batch==null?"can't be counted":"are counted")+$", {Environment.ProcessorCount} processors, {Forms.Screen.AllScreens.Length} display(s) {Forms.Screen.PrimaryScreen!.Bounds.Width} x {Forms.Screen.PrimaryScreen.Bounds.Height}");
         await Task.Run(()=>{var w=Stopwatch.StartNew();ulong a=Cycles(GetCurrentThread());while(w.ElapsedMilliseconds<200){}idleCycles=(Cycles(GetCurrentThread())-a)/w.Elapsed.TotalMilliseconds;});
 
+        DayLine("  the orb: "+IdleOrb(SmallOrb));
         void Orbs(int which){design=which;SetLook();}
         void Open(){ShowBar();Reveal(false);}
-        var seen=new IdleLimit(.6,14,1);var unseen=new IdleLimit(.15,5,0);
+        var seen=new IdleLimit(.6,14,1);var unseen=new IdleLimit(.15,5,.5);
         Orbs(OrbLooks.Eye);Open();await IdleState("window open, The eye",seconds,new(1.2,40,8));
         Orbs(0);await IdleState("window open, Original",seconds,seen);
         ShowPanel();await IdleState("settings open",seconds,null);
@@ -85,6 +86,7 @@ public partial class Popup{
         long frames=SmallOrb.Frames;bool still=true;await Task.Delay(1000);still=SmallOrb.Frames==frames;
         var w=Stopwatch.StartNew();await come();
         bool back=await DayUntil(()=>SmallOrb.Frames>frames,5000);
+        if(!back)DayLine("  the orb: "+IdleOrb(SmallOrb));
         DayLine($"BACK from {from}: {(back?w.ElapsedMilliseconds+" ms":"never")} until the next picture, stood still before: {still}");
         if(!back || !still || w.ElapsedMilliseconds>400)idleBad.Add("back from "+from);
     }
@@ -96,6 +98,7 @@ public partial class Popup{
         double wakes=after.Sum(t=>(double)(t.Value-threads.GetValueOrDefault(t.Key)))/took,drawn=(idleRedraws-redraws)/took,pictures=(Orb.Frames+SmallOrb.Frames-orb)/took;
         using var me=Process.GetCurrentProcess();
         DayLine($"IDLE {name,-42} processor {(idleCycles>0?cpu.ToString("0.000"):"?"),6} % of one | {wakes,6:0.0} wake-ups/s | {drawn,5:0.0} redraws/s | {pictures,5:0.0} orb pictures/s | {me.WorkingSet64>>20} MB, private {me.PrivateMemorySize64>>20} MB");
+        DayLine("     threads: "+string.Join(", ",after.Select(t=>(Id:t.Key,N:(t.Value-threads.GetValueOrDefault(t.Key))/took)).Where(t=>t.N>=.5).OrderByDescending(t=>t.N).Take(10).Select(t=>$"{IdleThread((uint)t.Id)} {t.N:0.#}/s")));
         // Who it was. This costs something itself, so it has a time of its own.
         var who=new Dictionary<string,int>();
         void Started(object? s,DispatcherHookEventArgs e){string n=IdleName(e.Operation);who[n]=who.GetValueOrDefault(n)+1;}
@@ -114,6 +117,28 @@ public partial class Popup{
         if(work?.Target is DispatcherTimer timer && typeof(DispatcherTimer).GetField("Tick",any)?.GetValue(timer) is Delegate tick)work=tick;
         return work==null?"?":work.Method.DeclaringType?.Name.Replace("<>c__DisplayClass","")+"."+work.Method.Name;
     }
+    static string IdleOrb(OrbitField orb){
+        const BindingFlags any=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
+        object? Of(object? from,string name)=>from?.GetType().GetField(name,any)?.GetValue(from);
+        var gate=Of(orb,"gate");
+        return $"{orb.Frames} pictures, visible {orb.IsVisible}, resting {orb.Resting}, "+string.Join(", ",new[]{"failed","paused","away","shown"}.Select(n=>n+" "+Of(gate,n)))+$", sight {Of(orb,"sight")}, renderer {Of(orb,"renderer")!=null}, graphics pause {GraphicsGuard.Paused}, still {orb.Still}, tier {System.Windows.Media.RenderCapability.Tier>>16}";
+    }
+    // Its name, or else the file in which it began.
+    static unsafe string IdleThread(uint id){
+        nint t=OpenThread(0x40,false,id);if(t==0)t=OpenThread(0x800,false,id);if(t==0)return "thread "+id;
+        try{
+            if(GetThreadDescription(t,out nint name)>=0 && Marshal.PtrToStringUni(name) is {Length:>0} said)return said;
+            nint start=0;var file=new char[260];
+            if(NtQueryInformationThread(t,9,&start,sizeof(nint),0)!=0 || !GetModuleHandleExW(6,start,out nint module))return "thread "+id;
+            int n=GetModuleFileNameW(module,file,file.Length);return Path.GetFileName(new string(file,0,n));
+        }finally{CloseHandle(t);}
+    }
+    [DllImport("kernel32.dll")] static extern nint OpenThread(uint access,bool inherit,uint id);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(nint handle);
+    [DllImport("kernel32.dll")] static extern int GetThreadDescription(nint thread,out nint name);
+    [DllImport("kernel32.dll")] static extern bool GetModuleHandleExW(uint flags,nint address,out nint module);
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode)] static extern int GetModuleFileNameW(nint module,[Out] char[] file,int size);
+    [DllImport("ntdll.dll")] static extern unsafe int NtQueryInformationThread(nint thread,int what,void* data,int size,nint needed);
     static ulong Cycles(nint thread)=>QueryThreadCycleTime(thread,out ulong n)?n:0;
     static ulong ProcessCycles()=>QueryProcessCycleTime(-1,out ulong n)?n:0;
     // How often each thread of this program was given a processor.
