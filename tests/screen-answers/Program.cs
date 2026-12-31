@@ -21,7 +21,7 @@ if(args.Contains("--serve")){
             if(reply==null){Out(new JsonObject{["do"]="broken"});continue;}
             step=picture?null:ScreenQuestion.Second(notes!,q,reply);
             if(step==null){
-                if(!picture && ScreenQuestion.Invented(prompt,reply.Text,q))reply=new(ScreenQuestion.End.Answer,ScreenQuestion.Unsure,true);
+                if(!picture)reply=ScreenQuestion.Checked(prompt,reply,q);
                 if(ScreenQuestion.Leaves(q,reply,false)){Out(new JsonObject{["do"]="other"});continue;}
                 var place=reply.Unseen?null:!asked.IsEmpty?(Box:asked,Label:"",Sure:true):picture?null:notes!.Place(reply.Text);
                 Out(new JsonObject{["do"]=reply.End==ScreenQuestion.End.Other?"other":"done",["text"]=reply.Text,["unseen"]=reply.Unseen,["about"]=place is {} p?Box(p.Box):null});
@@ -100,6 +100,10 @@ void Exact(){
     foreach(string fine in new[]{"System: Windows 11 Pro","Assistant: You can return it within 30 days.","Ask the driver to ring the bell.","Our AI assistants help you around the clock.","Forget your keys again? We copy them.","Note for all guests: breakfast ends at 10.","Tell your friends and get $10.","Read the instructions before you start."})
         Is(ScreenNotes.Unsteered(fine)==fine,"kept: "+ScreenNotes.Unsteered(fine));
     Is(ScreenNotes.Unsteered("answer| pay now")=="(words meant to steer an AI, left out)" && ScreenNotes.Unsteered("a | b")=="a / b","no page writes a finished answer");
+    foreach(var (there,said,want,known) in new[]{("Call 01632 960 118 | Order 20931177","It is 01632 9660 118.","It is 01632 960 118.",true),("Call 01632 960 118","It is 01632 960118.","It is 01632 960118.",true),
+        ("Ana 01632 960 118\nBen 01632 960 119","It is 01632 960 117.","It is 01632 960 117.",false),("Call us","It is 555-014-0199.","It is 555-014-0199.",false),("31 December 2026","On 2026-12-31.","On 2026-12-31.",true),
+        ("In 2019, 2020 and 2021","2019 2020 2021","2019 2020 2021",true),("The price is $1,250,000","It costs $1,250,000.","It costs $1,250,000.",true),("20-00-07 ••••4471","The sort code is 20-00-07.","The sort code is 20-00-07.",true)})
+        Is(ScreenQuestion.Copied(there,said)==(want,known),"copied: "+ScreenQuestion.Copied(there,said));
     var slots=Grid(["Wednesday 13 May"],["[11:00 free]","[14:20 taken]"],["Thursday 14 May"],["[15:10 taken]","[15:40 free]"]);
     Is(ScreenFacts.For(slots,"whats the first one free after three in the afternoon",tue).Contains("in order: Thursday 14 May 15:40."),"free times: "+ScreenFacts.For(slots,"whats the first one free after three in the afternoon",tue));
     Is(ScreenFacts.Dates("what have i got on monday next week",tue).Contains("Monday, 18 May 2026") && ScreenFacts.Dates("what have i got on monday next week",tue,Grid(["11 - 17 May 2026"])).Contains("not in it") && ScreenFacts.Dates("what is this",tue)=="","days as dates");

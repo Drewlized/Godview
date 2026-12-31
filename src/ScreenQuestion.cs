@@ -158,6 +158,36 @@ Then go on with answer| after yes, or with none| after no.
     // An amount that stands nowhere in the text and in no sum that was worked out exactly is made up.
     static readonly Regex Amount=new(@"(?:[$€£¥]\s?(?<n>\d[\d.,]*\d|\d)|(?<n>\d[\d.,]*\d|\d)\s?(?:[$€£¥%]|percent\b|dollars\b|euros\b|pounds\b))",I);
     internal static bool Careful(string q)=>Regex.IsMatch(q,@"\b(?:how much|how many|total|cost(?:s|ing)?|price|worth|sum|altogether|spen[dt]|owe|pay|percent(?:age)?|interest|rate)\b",I);
+    // A phone, account or order number is copied digit by digit, and a small model slips now and then.
+    // The one in the window that differs by a digit or two is said instead. When none or two come near, nothing is changed
+    // and Known is false.
+    static readonly Regex Long=new(@"(?<![\p{L}\d,.:/])\+?\(?\d(?:[ .()\-]{0,2}\d){6,19}(?![\d:/]|,\d)");
+    static string Digits(string s)=>string.Concat(s.Where(char.IsAsciiDigit));
+    internal static (string Text,bool Known) Copied(string prompt,string text){
+        bool known=true;string[]? there=null;string all="";
+        text=Long.Replace(text,m=>{
+            string said=Digits(m.Value);
+            // Dates and lists of years are written in many ways.
+            if(Regex.IsMatch(m.Value,@"^(?:\d{4}[-.]\d\d?[-.]\d\d?|\d\d?[-.]\d\d?[-.]\d{4}|(?:(?:19|20)\d\d\W{0,2})+)$"))return m.Value;
+            there??=Long.Matches(prompt).Select(x=>x.Value.Trim()).Distinct().ToArray();
+            if(all=="")all=Regex.Replace(prompt,@"(?<=\d)[ .()\-]{1,2}(?=\d)","");
+            if(all.Contains(said,StringComparison.Ordinal))return m.Value;
+            var near=there.Where(t=>Apart(Digits(t),said)<=2).DistinctBy(Digits).ToArray();
+            if(near.Length==1)return near[0];
+            known=false;return m.Value;
+        });
+        return (text,known);
+    }
+    static int Apart(string a,string b){
+        var row=Enumerable.Range(0,b.Length+1).ToArray();
+        for(int i=1;i<=a.Length;i++){int before=row[0];row[0]=i;for(int j=1;j<=b.Length;j++){int up=row[j];row[j]=Math.Min(Math.Min(up,row[j-1])+1,before+(a[i-1]==b[j-1]?0:1));before=up;}}
+        return row[^1];
+    }
+    // Every number of a finished answer is one that stands there, or the answer says that it can't be told.
+    internal static Reply Checked(string prompt,Reply reply,string q){
+        var (text,known)=Copied(prompt,reply.Text);
+        return !known || Invented(prompt,text,q)?new(End.Answer,Unsure,true):reply with{Text=text};
+    }
     internal static bool Invented(string prompt,string text,string q){
         static string Bare(string s)=>Regex.Replace(s.Replace(",",""),@"\.0+$","");
         if(!Amount.IsMatch(text))return false;
