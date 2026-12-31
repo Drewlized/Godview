@@ -1,11 +1,11 @@
 name: All-day test
 on:
   push:
-    branches: [windows-tests/all-day]
+    branches: [windows-tests/second-half-day]
 permissions:
   contents: read
 concurrency:
-  group: windows-tests-all-day
+  group: second-half-day
   cancel-in-progress: true
 jobs:
   day:
@@ -35,3 +35,21 @@ jobs:
       - name: Run the day
         shell: pwsh
         run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/all-day/AllDay.ps1 -ScriptArgs "-Minutes 35 ${{ matrix.args }}" -Minutes 50
+  rest:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+      - shell: pwsh
+        run: |
+          $env:WINDOWS_DESKTOP_DLLS = (Get-ChildItem "$env:ProgramFiles\dotnet\shared\Microsoft.WindowsDesktop.App\10.*" -Directory | Sort-Object Name | Select-Object -Last 1).FullName
+          dotnet run -c Release --project tests/odd-input -- (Resolve-Path artifacts/program).Path
+          "odd-input exit $LASTEXITCODE"; $bad = $LASTEXITCODE
+          pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/Existing.ps1 -ScriptArgs "-Group trial"
+          exit $bad
