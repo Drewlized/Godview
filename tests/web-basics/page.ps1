@@ -10,7 +10,8 @@ $shop=@'
 <div id=player><video id=v src="/film.mp4" autoplay loop></video><div><button id=pp aria-label="Pause">⏸</button> <button id=big onclick="player.requestFullscreen()">Full screen</button></div></div>
 <div class=card><a href="/page/boots"><h3>Red mountain boots</h3><span>From 80 euro, new this week</span></a></div><div class=card><a href="/page/tent"><h3>Small tent</h3><span>Two people</span></a></div>
 <div id=state role=status>player loading</div><p style="margin-top:1600px">END</p><script>
-const pp=document.getElementById('pp');let extra='';function show(){state.textContent='player is '+(v.paused?'paused':'playing')+(document.fullscreenElement?' full':'')+' '+extra}
+const pp=document.getElementById('pp');// In full screen Windows sees only what is inside the player, so the state goes along.
+let extra='';function show(){(document.fullscreenElement||document.body).append(state);state.textContent='player is '+(v.paused?'paused':'playing')+(document.fullscreenElement?' full':'')+' '+extra}
 function say(x){extra=x;show()}
 v.onplay=v.onpause=()=>{pp.setAttribute('aria-label',v.paused?'Play':'Pause');pp.textContent=v.paused?'▶':'⏸';show()};document.onfullscreenchange=show;
 pp.onclick=()=>v.paused?v.play():v.pause();
