@@ -130,12 +130,23 @@ public partial class Popup
         if(Navigate.IsChecked==true && Desktop.NewTabGoal(q)){
             var browser=Desktop.Browser(target)?target:0;
             // Explorer and Notepad have their own new tab button. Leave those to the visible controls.
-            if(browser==0)return null;
+            if(browser==0){
+                browser=await Task.Run(()=>BrowserForTab(target,token),token);
+                if(browser==0)return null;
+            }
             await TaskCheckpoint(token);RequireReadyToDispatch();State(2,"Navigating");
             return await Task.Run(()=>Desktop.NavigateSeen(browser,"new tab",token),token);
         }
         if(WindowsControl.OnlyAsks(q) || Desktop.NamedWindowGoal(q) is not {} request)return null;
         return await NamedWindowStep(q,request,target,token,click,named:!reworded);
+    }
+    // A player or another program without tabs is in front: the new tab belongs to the one browser that is open. 0 leaves it to the controls in view.
+    static IntPtr BrowserForTab(IntPtr front,CancellationToken token)
+    {
+        try{
+            if(front!=0 && (Regex.IsMatch(Desktop.ProcessOf(front),"^(?:explorer|notepad|notepad\\+\\+|windowsterminal|code|devenv|figma)$",RegexOptions.IgnoreCase) || Desktop.FindNamed(front,new NamedPress(["new tab","add tab"],null,""),token)!=null))return 0;
+            return Desktop.BrowserTarget(front);
+        }catch(Exception e)when(e is InvalidOperationException or System.Windows.Automation.ElementNotAvailableException or System.Runtime.InteropServices.COMException or ArgumentException){return 0;}
     }
     // Target is the window in front, which has its own close route. 0 when the request already says which window it means.
     async Task<string?> NamedWindowStep(string q,Desktop.NamedWindow request,IntPtr target,CancellationToken token,bool click=false,bool named=false)
