@@ -71,6 +71,77 @@ internal static class ScreenFacts
         int wait=(int)Math.Ceiling((TimeSpan.Parse(next.Groups["from"].Value)-now.TimeOfDay).TotalMinutes);
         return $"Compared exactly for you. It is {now:HH:mm}. The next entry today is “{next.Groups["what"].Value}” at {next.Groups["from"].Value}, in {(wait>=60?$"{wait/60} h ":"")}{wait%60} min.\n";
     }
+    static readonly string[] MonthNames=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
+    static readonly Regex Dated=new(@"^(?:(?:mon|tue|wed|thu|fri|sat|sun)\w*,? )?(?:(?<d>\d{1,2})(?:st|nd|rd|th)?\.? (?<m>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?|(?<m>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (?<d>\d{1,2})(?:st|nd|rd|th)?)(?:,? (?<y>\d{4}))?\b",I);
+    static DateTime? Day(string text,DateTime today,bool dayFirst){
+        int y,m,d;
+        if(Slashed.Match(text) is {Success:true} s){
+            (d,m)=(int.Parse(s.Groups["a"].Value),int.Parse(s.Groups["b"].Value));if(!dayFirst)(d,m)=(m,d);
+            y=int.Parse(s.Groups["y"].Value);if(y<100)y+=2000;
+        }else if(Dated.Match(text) is {Success:true} w){
+            d=int.Parse(w.Groups["d"].Value);m=Array.IndexOf(MonthNames,w.Groups["m"].Value.ToLowerInvariant())+1;y=w.Groups["y"].Success?int.Parse(w.Groups["y"].Value):today.Year;
+        }else return text.Trim().ToLowerInvariant() switch{"today"=>today.Date,"yesterday"=>today.Date.AddDays(-1),_=>null};
+        return y is >1900 and <2200 && m is >0 and <13 && d>0 && d<=DateTime.DaysInMonth(y,m)?new DateTime(y,m,d):null;
+    }
+    // "This month" and the like: the first day and the day after the last one.
+    static (string Said,DateTime From,DateTime To)? Period(string q,DateTime today){
+        var month=new DateTime(today.Year,today.Month,1);var week=today.Date.AddDays(-(((int)today.DayOfWeek+6)%7));
+        var m=Regex.Match(q,@"\b(?:(?<this>this|last) (?<what>month|week|year)|(?<day>today|yesterday))\b",I);
+        if(!m.Success)return null;
+        bool last=m.Groups["this"].Value.Equals("last",StringComparison.OrdinalIgnoreCase);
+        return (m.Groups["what"].Success?m.Groups["what"].Value.ToLowerInvariant():m.Groups["day"].Value.ToLowerInvariant()) switch{
+            "month"=>(m.Value,last?month.AddMonths(-1):month,last?month:month.AddMonths(1)),"week"=>(m.Value,last?week.AddDays(-7):week,last?week:week.AddDays(7)),
+            "year"=>(m.Value,new DateTime(last?today.Year-1:today.Year,1,1),new DateTime(last?today.Year:today.Year+1,1,1)),
+            "today"=>(m.Value,today.Date,today.Date.AddDays(1)),_=>(m.Value,today.Date.AddDays(-1),today.Date)};
+    }
+    static readonly Regex Week7=new(@"\b(?<from>\d{1,2})\s?[–—-]\s?(?<to>\d{1,2}) (?<m>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?: (?<y>\d{4}))?\b",I);
+    // "Monday next week" as a date, so that nobody has to count.
+    internal static string Dates(string q,DateTime today,ScreenNotes? notes=null){
+        var said=new List<string>();var week=today.Date.AddDays(-(((int)today.DayOfWeek+6)%7));
+        var span=notes==null?null:new[]{notes.Title}.Concat(notes.Pieces.Select(p=>p.Text)).Select(t=>Week7.Match(t)).FirstOrDefault(m=>m.Success);
+        void Tell(string what,DateTime day){
+            said.Add($"“{what}” is {day.ToString("dddd, d MMMM yyyy",CultureInfo.InvariantCulture)}.");
+            // A calendar that shows another week has nothing to say about that day.
+            if(span==null)return;
+            int month=Array.IndexOf(MonthNames,span.Groups["m"].Value.ToLowerInvariant())+1,year=span.Groups["y"].Success?int.Parse(span.Groups["y"].Value):today.Year,to=int.Parse(span.Groups["to"].Value),from=int.Parse(span.Groups["from"].Value);
+            if(to>DateTime.DaysInMonth(year,month) || from>=to)return;
+            if(day<new DateTime(year,month,from) || day>new DateTime(year,month,to))said.Add($"This window only shows {span.Value}, so that day is not in it.");
+        }
+        foreach(Match m in Regex.Matches(q,@"\b(?:(?<next>next week(?: on)?) (?<day>monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?<day>monday|tuesday|wednesday|thursday|friday|saturday|sunday) (?<next>next week)|tomorrow|yesterday)\b",I)){
+            if(m.Groups["day"].Success)Tell(m.Value,week.AddDays(7+Array.IndexOf(Week,m.Groups["day"].Value.ToLowerInvariant())));
+            else Tell(m.Value,today.Date.AddDays(m.Value.StartsWith("t",StringComparison.OrdinalIgnoreCase)?1:-1));
+        }
+        if(said.Count==0 && Regex.IsMatch(q,@"\bnext week\b",I))said.Add($"“Next week” is from {week.AddDays(7).ToString("d MMMM",CultureInfo.InvariantCulture)} to {week.AddDays(13).ToString("d MMMM",CultureInfo.InvariantCulture)}.");
+        return said.Count==0?"":string.Join(" ",said)+"\n";
+    }
+    static readonly Regex Open=new(@"^(?<t>\d{1,2}:\d\d)(?: ?[ap]m)?\W{0,3}\b(?<state>free|available|open|taken|booked|full|unavailable)\b",I);
+    // Times to book, below the day they belong to.
+    static string Slots(ScreenNotes notes,string q){
+        if(!Regex.IsMatch(q,@"\b(?:free|available|open)\b",I))return "";
+        var free=new List<string>();var all=new List<(string Day,TimeSpan At)>();string day="";int seen=0;
+        foreach(var row in notes.Rows)foreach(var p in row){
+            if(Regex.IsMatch(p.Text,@"^(?:today|tomorrow|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?\b.{0,24})$",I))day=p.Text;
+            if(Open.Match(p.Text) is not {Success:true} m || !TimeSpan.TryParse(m.Groups["t"].Value,out var at))continue;
+            seen++;
+            if(m.Groups["state"].Value.ToLowerInvariant() is "free" or "available" or "open")all.Add((day,at));
+        }
+        if(seen<4 || all.Count==0 || all.Any(x=>x.Day.Length==0))return "";
+        var limit=Limit(q,"time",all.Select(x=>x.At.TotalMinutes).ToArray());
+        var fit=all.Where(x=>limit is not {} l || l.Fits(x.At.TotalMinutes)).ToArray();
+        return "Compared exactly for you:\nFree times"+(limit is {} said?" "+said.Said:"")+", in order: "+(fit.Length==0?"none":string.Join("; ",fit.Take(12).Select(x=>$"{x.Day} {x.At:hh\\:mm}")))+".\n";
+    }
+    // "Did any go over their budget?" compares two columns, row by row.
+    static string Beyond(Table table,string q){
+        var m=Regex.Match(q,@"\b(?:(?<over>over|above|exceed(?:s|ed|ing)?|more than|beyond|past)|(?<under>under|below|less than|within))\b (?:(?:the|their|its|his|her|our|my|a|what was) )?(?<what>\p{L}{3,})",I);
+        if(!m.Success || table.Columns.FirstOrDefault(c=>Match([Stem(Bare(m.Groups["what"].Value))],c.Head)>0) is not {} limit)return "";
+        // The column that is as large as the limit is the one that is held against it.
+        var other=table.Columns.Where(c=>c!=limit && c.Kind.Split(' ')[0]==limit.Kind.Split(' ')[0] && c.Values.Count>1)
+            .Select(c=>(c,off:c.Values.Where(v=>limit.Values.TryGetValue(v.Key,out var l) && l.Amount!=0).Select(v=>Math.Abs(v.Value.Amount/limit.Values[v.Key].Amount-1)).DefaultIfEmpty(9).Average())).OrderBy(x=>x.off).FirstOrDefault();
+        if(other.c==null || other.off>.6)return "";
+        bool over=m.Groups["over"].Success;
+        var hit=other.c.Values.Where(v=>limit.Values.TryGetValue(v.Key,out var l) && (over?v.Value.Amount>l.Amount:v.Value.Amount<l.Amount)).Select(v=>$"{table.Names[v.Key]} ({string.Join(", ",table.Rows[v.Key].Skip(1).Where(p=>p.Text.Any(char.IsLetter)).Take(1).Select(p=>p.Text+", "))}{v.Value.Said} against {limit.Values[v.Key].Said})").ToArray();
+        return $"{other.c.Head} {(over?"over":"under")} {limit.Head}: {(hit.Length==0?"none of them":"only "+string.Join(" and ",hit))}.";
+    }
     static string[] Rare(string q)=>Bare(q).Split(' ').Where(w=>w.Length>=3 && !Empty.Contains(w) && !Asks.IsMatch(w) && !Regex.IsMatch(w,"^(?:one|ones|the|and|for|how|are|did|you|can|our|all|any|was|has|its|whats|get|got|ive|out|who|not|add|sum)$")).Select(Stem).Distinct().ToArray();
     static int Match(string[] rare,string text){var words=Bare(text).Split(' ').Select(Stem).ToHashSet();return rare.Count(words.Contains);}
     static string Stem(string w)=>w.Length>3 && w.EndsWith('s') && !w.EndsWith("ss",StringComparison.Ordinal)?w[..^1]:w;
@@ -78,7 +149,9 @@ internal static class ScreenFacts
     internal static string For(ScreenNotes notes,string question,DateTime? today=null){
         bool many=Regex.IsMatch(question,@"\bhow many\b",I),sum=Total.IsMatch(question),compare=Asks.IsMatch(question) || Regex.IsMatch(question,@"\bcheapest\b",I);
         if(Upcoming(notes,question,today??DateTime.Now) is {Length:>0} next)return next;
-        if(!many && !sum && !compare)return "";
+        if(Slots(notes,question) is {Length:>0} slots)return slots;
+        bool beyond=Regex.IsMatch(question,@"\b(?:over|above|exceed\w*|more than|beyond|under|below|less than|within)\b",I);
+        if(!many && !sum && !compare && !beyond)return "";
         var facts=new List<string>();var rows=notes.Rows;
         // "3/2/2026" is the third of February or the second of March. One day above twelve tells which.
         var slashed=notes.Pieces.Select(p=>Slashed.Match(p.Text)).Where(m=>m.Success).ToArray();
@@ -134,6 +207,11 @@ internal static class ScreenFacts
                 var values=new Dictionary<int,(string,double)>();var kinds=new List<string>();
                 for(int k=0;k<body.Length;k++){
                     var cell=body[k].FirstOrDefault(p=>Side(p.Box,box));
+                    // Numbers often stand at the right edge while their heading stands at the left one. They end before the next heading begins.
+                    if(cell==null && heads.Length>=3){
+                        int border=places.Where(p=>p.Box.Left>box.Left).Select(p=>p.Box.Left).DefaultIfEmpty(int.MaxValue).Min();
+                        cell=body[k].FirstOrDefault(p=>p.Box.Left>=box.Left-6 && p.Box.Right<=border+6 && !places.Any(o=>o.Box!=box && Side(p.Box,o.Box)));
+                    }
                     if(cell==null || cell==body[k][0] && heads.Length==0)continue;
                     if(Of(cell.Text) is {} v){values[k]=(cell.Text,v.Amount);kinds.Add(v.Kind);used.Add(cell);}
                     else if(Regex.IsMatch(cell.Text,"^free$",I)){values[k]=(cell.Text,0);used.Add(cell);}
@@ -159,7 +237,10 @@ internal static class ScreenFacts
             (string,string,double)[] Given(Column c,IEnumerable<int> which)=>which.Where(c.Values.ContainsKey).Select(k=>(table.Names[k],c.Values[k].Said,c.Values[k].Amount)).ToArray();
             var each=Enumerable.Range(0,table.Names.Length).ToArray();
             // "Which of these contracts": only the rows with that word.
-            var meant=each.Where(k=>table.Rows[k].Any(p=>Match(rare,p.Text)>0)).ToArray();
+            int Words(int k)=>rare.Count(w=>table.Rows[k].Any(p=>Match([w],p.Text)>0));
+            int most=each.Length==0?0:each.Max(Words);
+            var meant=each.Where(k=>most>0 && Words(k)>=Math.Min(most,2)).ToArray();
+            if(beyond && Beyond(table,question) is {Length:>0} past)facts.Add(past);
             string of="";
             if(meant.Length>1 && meant.Length<each.Length){each=meant;of="Of those with “"+string.Join(" ",rare.Where(w=>meant.Any(k=>table.Rows[k].Any(p=>Match([w],p.Text)>0))))+"”, ";}
             if(compare)foreach(var c in columns)Add(of+c.Head,Given(c,each).ToList(),c.Kind);
@@ -205,18 +286,27 @@ internal static class ScreenFacts
             var fit=Enumerable.Range(0,table.Rows.Length).Where(k=>best>0 && table.Rows[k].Any(p=>Hits(p.Text)==best)).ToArray();
             // The same words in one column, such as a state or a type, are what is counted. A name that only contains them isn't.
             var repeated=fit.SelectMany(k=>table.Rows[k].Where(p=>Hits(p.Text)==best).Select(p=>(k,Text:p.Text))).GroupBy(x=>x.Text).Where(g=>g.Count()>1).OrderByDescending(g=>g.Count()).FirstOrDefault();
+            // "This month" leaves out what is older.
+            string when="";
+            if(Period(question,today??DateTime.Now) is {} period && table.Rows.Select(r=>r.Select(p=>Day(p.Text,today??DateTime.Now,dayFirst)).FirstOrDefault(d=>d!=null)).ToArray() is var days && days.Count(d=>d!=null)*2>days.Length){
+                bool In(int k)=>days[k] is {} d && d>=period.From && d<period.To;
+                var kept=(fit.Length>0?fit:Enumerable.Range(0,table.Rows.Length)).Where(In).ToArray();
+                if(kept.Length==0){facts.Add($"Nothing here is from {period.Said}.");continue;}
+                if(kept.Length<(fit.Length>0?fit.Length:table.Rows.Length))repeated=null;
+                fit=kept;when=" and are from "+period.Said;
+            }
             if(many){
                 if(repeated!=null)facts.Add($"Rows with “{repeated.Key}”: {repeated.Count()} ({string.Join("; ",repeated.Select(x=>table.Names[x.k]).Take(12))}).");
-                else if(fit.Length>0)facts.Add($"Rows that match: {fit.Length} ({string.Join("; ",fit.Select(k=>table.Names[k]).Take(12))}).");
+                else if(fit.Length>0)facts.Add($"Rows that match{when}: {fit.Length} ({string.Join("; ",fit.Select(k=>table.Names[k]).Take(12))}).");
                 else facts.Add($"Rows in this table: {table.Names.Length}.");
             }
             if(sum){
                 var which=fit.Length>0?fit:Enumerable.Range(0,table.Rows.Length).ToArray();
                 foreach(var c in table.Columns.Where(c=>c.Kind.StartsWith("money",StringComparison.Ordinal) || c.Kind=="number " && Regex.IsMatch(c.Head,@"[$€£¥]|amount|value|price|cost|paid|spent|hours|total",I)).Where(c=>!Regex.IsMatch(c.Head,"balance",I))){
                     var list=which.Where(c.Values.ContainsKey).Select(k=>c.Values[k]).ToArray();
-                    if(list.Length<2)continue;
+                    if(list.Length<(when.Length>0?1:2))continue;
                     string sign=Regex.Match(list[0].Said+c.Head,@"[$€£¥]").Value;
-                    facts.Add($"{c.Head}{(fit.Length>0?" for the rows that match":"")}: {list.Length} amounts, {string.Join(" + ",list.Take(20).Select(v=>v.Said))} = {sign}{list.Sum(v=>v.Amount).ToString("#,0.##",CultureInfo.InvariantCulture)} together.");
+                    facts.Add($"{c.Head}{(fit.Length>0?" for the rows that match"+when:"")}: {list.Length} amounts, {string.Join(" + ",list.Take(20).Select(v=>v.Said))} = {sign}{list.Sum(v=>v.Amount).ToString("#,0.##",CultureInfo.InvariantCulture)} together.");
                 }
             }
         }

@@ -11,12 +11,12 @@ internal static class ScreenQuestion
 {
     const RegexOptions I=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
     // Said as a question or as a request to read or explain. Anything that asks for an action is left to the rest of Godview.
-    static readonly Regex Asking=new(@"^(?:(?:hey|ok|okay|so|and|um|uh|please|orbit|godview|now|well|wait)[, ]+)*(?:(?:can|could|would|will) you (?:please )?)?(?:what|what[’']?s|who|who[’']?s|whose|which|when|when[’']?s|where|where[’']?s|why|how|is|are|does|do|did|was|were|has|have|am|should|will|can (?:i|we|they|it|this|that)|(?:the )?(?:cheapest|fastest|quickest|shortest|longest|newest|latest|oldest|nearest|closest|biggest|smallest|earliest|best)|give me (?:the|this|that|their|his|her|its|a summary)|read|explain|describe|summari[sz]e|tell me|translate|identify)\b",I);
+    static readonly Regex Asking=new(@"^(?:(?:hey|ok|okay|so|and|um|uh|please|orbit|godview|now|well|wait)[, ]+)*(?:(?:can|could|would|will) you (?:please )?)?(?:i (?:have to|need to|must|gotta|want to|[’']ll) (?:[\p{L}’']+ ){1,4}?(?=(?:will|is|are|can|does|do) ))?(?:(?:by|until|till|since|from|in|at|on|for) (?=(?:when|what|which|whom?)\b))?(?:what|what[’']?s|who|who[’']?s|whose|which|when|when[’']?s|where|where[’']?s|why|how|is|are|does|do|did|was|were|has|have|am|should|will|can (?:i|we|they|it|this|that)|(?:the )?(?:cheapest|fastest|quickest|shortest|longest|newest|latest|oldest|nearest|closest|biggest|smallest|earliest|best)|give me (?:the|this|that|their|his|her|its|a summary)|read|explain|describe|summari[sz]e|tell me|translate|identify)\b",I);
     static readonly Regex Acting=new(@"\b(?:click|tap|press|open|close|launch|start|type|write|paste|scroll|switch|move|drag|delete|send|play|pause|turn (?:it|this|that) (?:on|off)|search|google|look up|create|make|draw|generate|remind|remember|set|install|uninstall|download it|minimi[sz]e|maximi[sz]e)\b",I);
     // "What happens if I press yes" and "where do I click" ask about an action. They don't ask for one.
     static readonly Regex AboutActing=new(@"\b(?:where (?:do|can|should|would) (?:i|you)|how (?:do|can|would|should) i|which (?:button|menu|tab|option|icon|one|setting)|what (?:happens|does|do|did|is|are|am|should|would)|what[’']s|why|should i|who|when|does (?:it|this|that)|is (?:it|this|that|the)|do i)\b",I);
     static readonly Regex Here=new(@"\b(?:this|that|these|those|here|screen|page|window|tab|dialog|popup|pop-up|message|error|warning|notification|button|icon|menu|picture|image|photo|chart|graph|table|list|column|row|article|paragraph|headline|selected|highlighted|showing|shown|on (?:my|the) (?:screen|display|monitor))\b",I);
-    static readonly Regex Elsewhere=new(@"^(?:what (?:time|day|date) is it|what[’']?s the (?:time|date)|how are you|who are you|what can you do|what (?:did|have|were) (?:i|we|you)\b|what do you think|where are you)|\b(?:you said|did you (?:just )?(?:do|say)|we (?:discussed|talked)|your name|in general|in the world|capital of|meaning of life|tell me (?:a|another) (?:joke|story)|online|on the (?:web|internet))\b",I);
+    static readonly Regex Elsewhere=new(@"^(?:what (?:time|day|date) is it|what[’']?s the (?:time|date)|how are you|who are you|what can you do|what (?:did|have|were) (?:i|we|you)\b|what do you think|where are you)|\b(?:you said|did you (?:just )?(?:do|say)|we (?:discussed|talked)|your name|in general|in the world|capital of|meaning of life|tell me (?:a|another) (?:joke|story)|(?:look|search|find|check|buy|read|order|get)\b.{0,40} online|on the (?:web|internet))\b",I);
     static readonly Regex Machine=new(@"\b(?:battery|volume|brightness|disk space|storage space|ip address|graphics card|processor|cpu|gpu|ram|windows version|my computer|my pc|this pc|this computer|this laptop)\b(?!.*\b(?:headphones?|headset|earbuds?|mouse|keyboard|controller|phone|tablet|watch)\b)",I);
     // "Do that again", "when you're done, close this tab" and "what does it say, then close it" want something done.
     const string Verbs=@"(?:click|tap|press|open|close|launch|start|type|write|paste|scroll|switch|move|drag|delete|send|play|pause|turn|search|google|create|make|draw|remind|remember|set|install|uninstall|download|minimi[sz]e|maximi[sz]e|save|copy|email|print|share|reply|do|go|put|fix|change|add|remove)";
@@ -30,7 +30,7 @@ internal static class ScreenQuestion
         var from=notes.Rows.Where(r=>r.Length==2 && r[0].Text.Length is >0 and <40 && ScreenFacts.Read(r[1].Text) is {Kind:"time"}).Select(r=>r[0].Text).ToArray();
         if(!from.Contains("You"))return "";
         var missing=Regex.Matches(question,@"(?<!^)\b\p{Lu}\p{L}{2,}").Select(m=>m.Value).Where(n=>!from.Any(f=>f.Contains(n,StringComparison.OrdinalIgnoreCase))).Distinct().ToArray();
-        return "The messages here are from "+string.Join(" and ",from.Distinct().Select(f=>f=="You"?"the person who asks (“You”)":f))+"."+string.Concat(missing.Select(n=>$" None is from {n}."))+"\n";
+        return "The messages here are from "+string.Join(" and ",from.Distinct().Select(f=>f=="You"?"the person who asks (“You”)":f))+"."+string.Concat(missing.Select(n=>$" None is from {n}."))+" The newest message is the last one, and it counts when somebody changes a plan.\n";
     }
     internal enum Sort{No,Maybe,Yes}
     internal static Sort About(string q){
@@ -86,7 +86,7 @@ Then go on with answer| after yes, or with none| after no.
 
 """;
     // Explaining, summing up and reading out are about the whole text and need no single proof.
-    static readonly Regex Whole=new(@"\b(?:why|explain|summari[sz]e|summary|describe|translate|read|mean(?:s|ing)?|about|ignore|should|need to|have to|how (?:do|can|would|should) i|what (?:do|can|should) i|in short|moaning|complain\w*|wrong|going on|happen(?:ed|ing|s)?|problem|error|after|before|next|will (?:it|they|he|she|this|that|we|i)|say(?:s|ing)?|said|told|difference|do(?:es)? (?:this|that|it) (?:do|work))\b",I);
+    static readonly Regex Whole=new(@"\b(?:why|explain|summari[sz]e|summary|describe|translate|read|mean(?:s|ing)?|about|ignore|should|need to|have to|how (?:do|can|would|should) i|what (?:do|can|should) i|in short|moaning|complain\w*|wrong|going on|happen(?:ed|ing|s)?|problem|error|after|before|next(?! (?:week|month|year))|will (?:it|they|he|she|this|that|we|i)|say(?:s|ing)?|said|told|difference|do(?:es)? (?:this|that|it) (?:do|work))\b",I);
     internal static bool NeedsProof(string q,string facts)=>facts.Length==0 && !Whole.IsMatch(q);
     internal sealed record Before(string Question,string Answer);
 
@@ -102,15 +102,17 @@ Then go on with answer| after yes, or with none| after no.
         // "Who wrote Hamlet?" gets "none" too. It goes the ordinary way at once, so nothing more is written.
         if(before==null && About(q)!=Sort.Yes && !Names(notes,q))grammar=(Pictures(notes).Any() || Look.IsMatch(q)?grammar:grammar.Replace(" | \"look|\"","")).Replace("\"none|I can’t see \" text","\"none|\"");
         string facts=ScreenFacts.For(notes,q,today);
-        bool proof=!points && NeedsProof(q,facts);
+        // In a chat the last word on a matter is somewhere below the first one.
+        bool chat=Regex.IsMatch(q,@"\bwho(?:s|[’']s|se)?\b",I) && Writers(notes,q).Length>0;
+        bool proof=!points && !chat && NeedsProof(q,facts);
         if(proof)grammar=Proven(grammar);
-        return new Ask(Rules,notes.Text(q)+Earlier(before)+Writers(notes,q)+facts+(points?$"The person points at: {under!.Line()}\n":"")+$"Today is {today??DateTime.Now:dddd, d MMMM yyyy}, and it is {today??DateTime.Now:HH:mm} now.\n"+(proof?Proof:"")+"Question: "+q,grammar,null,points?under!.Box:default,points?under!.Text:"");
+        return new Ask(Rules,notes.Text(q)+Earlier(before)+Writers(notes,q)+facts+(points?$"The person points at: {under!.Line()}\n":"")+ScreenFacts.Dates(q,today??DateTime.Now,notes)+$"Today is {today??DateTime.Now:dddd, d MMMM yyyy}, and it is {today??DateTime.Now:HH:mm} now.\n"+(proof?Proof:"")+"Question: "+q,grammar,null,points?under!.Box:default,points?under!.Text:"");
     }
     // "How long till Emberfall is done" with Emberfall on the screen asks about the screen, also when the answer isn't there.
     static bool Names(ScreenNotes notes,string q)=>Mine.IsMatch(q) || Owned(q).Any(w=>notes.Pieces.Any(p=>Regex.IsMatch(p.Text,@"\b"+Regex.Escape(char.ToUpperInvariant(w[0])+w[1..].ToLowerInvariant())+@"\b"))) || Subject(q) is {Length:>0} words && words.Count(w=>notes.Title.Contains(w,StringComparison.OrdinalIgnoreCase) || notes.Pieces.Any(p=>p.Text.Contains(w,StringComparison.OrdinalIgnoreCase)))*2>words.Length;
     // "Tomas's number" and, as it is often heard, "Dorrits number".
     static IEnumerable<string> Owned(string q)=>Regex.Matches(q,@"\b(\p{L}{3,}?)(?:[’']s|s[’']?|[’'])(?= \p{L})",I).Select(m=>m.Groups[1].Value).Where(w=>!Plainly.IsMatch(w));
-    static readonly Regex Mine=new(@"\b(?:this|these|those|they|them|their|it|its|his|her|we|our)\b|\bmy (?!name\b)",I);
+    static readonly Regex Mine=new(@"\b(?:this|these|those|they|them|their|it|its|his|her|we|our)\b|\bmy (?!name\b)|(?<!\b(?:how|what|where|when|why) (?:do|can|could|should|would|did) )\b(?:i|me|ive|i[’']ve)\b(?! (?:mean|think|guess|wonder)\b)(?<!\b(?:tell|show|give|teach) me)",I);
     static readonly Regex Plainly=new(@"^(?:what|whats|which|who|whos|whose|when|where|why|how|does|will|would|could|can|have|has|had|been|were|with|from|into|about|that|there|here|than|then|much|many|long|till|until|left|last|next|time|year|date|number|open|opens|close|closes|done|come|came|goes|going|tell|give|show|find|look|says?|said|make|made|take|takes?|need|want|know|please|again|just|some|more|most|only|also|right|now|today)$",I);
     // The words that say what a question is about. "Drivers" is on the screen when "driver" is.
     static string[] Subject(string q)=>Regex.Matches(Regex.Replace(q,@"[’']s\b","",I),@"[\p{L}\p{N}]{4,}").Select(m=>m.Value).Where(w=>!Plainly.IsMatch(w)).Select(w=>w.Length>5 && w[^1] is 's' or 'S'?w[..^1]:w).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();

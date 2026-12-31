@@ -17,12 +17,13 @@ internal static class ScreenDirect
     static string Many(int n)=>n<Count.Length?Count[n]:n.ToString();
 
     static readonly Regex Nth=new(Lead+@"(?:(?:can|could|would|will) you )?(?:please )?(?:read|tell)(?: me| us)?(?: out)?(?: aloud)? (?:the |just the )?(?:(?<nth>first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|final|second to last|next to last)(?: (?<n>two|three|four|2|3|4))?|(?<n>\d) (?<nth>first|last)) (?:paragraphs?|sections? of text)(?: (?:out loud|out|aloud|please|to me|for me|here|on (?:the|this) (?:page|screen)|of (?:this|the|that) (?:page|article|text|letter|email|mail)))*[?.!]*$",I);
+    static readonly Regex Bit=new(Lead+@"(?:(?:can|could|would|will) you )?(?:please )?read(?: me| us)?(?: out)? (?:the |that )?(?:bit|part|paragraph|section|passage) (?:about|on|with|where it talks about) (?:the |my |our |that )?(?<what>[\p{L}\p{N} ’'-]{3,40}?)(?: (?:would you|will you|for me|to me|please|out loud|aloud|out|again))*[?.!]*$",I);
     static readonly Regex Hears=new(@"\b(?:can|could|do|does) (?!you\b)(?:\w+ ){1,2}(?:still |actually )?hear me\b",I);
     static readonly Regex Sees=new(@"\b(?:can|could|do|does) (?!you\b)(?:\w+ ){1,2}(?:still |actually )?see me\b",I);
     static readonly Regex Muted=new(@"\b(?:am i|are we) (?:still |currently |actually )?(?:un)?(?:muted?|on mute)\b|\b(?:my|the) (?:mic|microphone|audio) (?:still |currently |actually )?(?:muted?|unmuted|on|off|on mute)\b|\bis my (?:mic|microphone)\b|\bdid i (?:un)?mute(?: myself)?\b",I);
     static readonly Regex Camera=new(@"\b(?:my|the) (?:camera|cam|webcam|video) (?:still |currently |actually )?(?:on|off|running)\b|\bam i on camera\b",I);
     static readonly Regex Changed=new(Lead+@"(?:(?:can|could) you tell me )?(?:what(?:[’']?s| has| have| is| did| was)? (?:just )?(?:changed?|different|new)\b|(?:did|has|have) (?:anything|something|this|it|that|the (?:page|window|screen|list)) (?:here |just )?changed?\b|(?:is|was) (?:anything|something) (?:different|new)\b)",I);
-    internal static bool Asks(string q)=>Nth.IsMatch(q) || Hears.IsMatch(q) || Sees.IsMatch(q) || Muted.IsMatch(q) || Camera.IsMatch(q) || Changes(q);
+    internal static bool Asks(string q)=>Nth.IsMatch(q) || Bit.IsMatch(q) || Hears.IsMatch(q) || Sees.IsMatch(q) || Muted.IsMatch(q) || Camera.IsMatch(q) || Changes(q);
     // "What's new in version 9" asks about words on the page. "What changed" and "what's new here" ask about time.
     static bool Changes(string q)=>Changed.Match(q) is {Success:true} m && (!Regex.IsMatch(m.Value,@"\bnew$",I) || Regex.IsMatch(q[m.Length..],@"^(?:\s+(?:here|now|on (?:my|the|this) (?:screen|page)|in (?:this|the) (?:window|list)|since .*))?\W*$",I)) &&
         !Regex.IsMatch(q[m.Length..],@"\b(?:in|with|between|by|about|for) (?!(?:the|this|my) (?:window|screen|page|list|last|past)\b)\w",I);
@@ -41,16 +42,17 @@ internal static class ScreenDirect
     internal static ScreenQuestion.Say? Answer(ScreenNotes notes,string q,Seen? before){
         q=q.Trim();
         if(Nth.Match(q) is {Success:true} nth)return Paragraph(notes,nth);
+        if(Bit.Match(q) is {Success:true} bit)return About(notes,bit.Groups["what"].Value);
         if(Hears.IsMatch(q) || Muted.IsMatch(q))return Call(notes,q,false);
         if(Sees.IsMatch(q) || Camera.IsMatch(q))return Call(notes,q,true);
         return Changes(q)?Difference(notes,q,before):null;
     }
 
     // Lines of one text right below each other are one paragraph. A web page gives each paragraph whole, a text reader gives lines.
-    internal static List<(string Text,Rectangle Box)> Paragraphs(ScreenNotes notes){
+    internal static List<(string Text,Rectangle Box)> Paragraphs(ScreenNotes notes,bool behind=false){
         var found=new List<(string Text,Rectangle Box,int Tall,int Pane,bool Read)>();
-        bool front=notes.Dialog!=null;
-        foreach(var row in notes.Rows.Where(r=>front?r[0].Front:!r[0].Side)){
+        bool front=notes.Dialog!=null && !behind;
+        foreach(var row in notes.Rows.Where(r=>front?r[0].Front:!r[0].Side && !(behind && r[0].Front))){
             // A link in the middle of a sentence is a part of it.
             var parts=new List<(string Text,Rectangle Box)>();
             foreach(var p in row.Where(p=>p.Kind is "Text" or "Hyperlink" or "ListItem" or "Document" && p.Text.Length>0)){
@@ -65,6 +67,17 @@ internal static class ScreenDirect
             else found.Add((text,box,box.Height,row[0].Pane,read));
         }
         return found.Where(p=>p.Text.Split(' ').Length>=5 && (Regex.IsMatch(p.Text,@"[.!?:…”""’')\]]$") || p.Text.Split(' ').Length>=12) && !p.Text.Contains('©')).Select(p=>(p.Text,p.Box)).ToList();
+    }
+    // The one paragraph about it, word for word. With a heading of that name, or with two of them, it takes more than looking.
+    static ScreenQuestion.Say? About(ScreenNotes notes,string what){
+        var words=Regex.Matches(what,@"[\p{L}\p{N}]{3,}").Select(m=>m.Value).ToArray();
+        int Hits(string text)=>words.Count(w=>Regex.IsMatch(text,@"\b"+Regex.Escape(w.Length>4?w.TrimEnd('s'):w),I));
+        var all=Paragraphs(notes);
+        if(words.Length==0 || notes.Pieces.Any(p=>p.Kind=="Text" && p.Text.Split(' ').Length<6 && p.Text!=notes.Title && Hits(p.Text)==words.Length))return null;
+        var fit=all.Where(p=>Hits(p.Text)==words.Length).ToArray();
+        // The text behind a message box is still there to read.
+        if(fit.Length==0 && notes.Dialog!=null)fit=Paragraphs(notes,true).Where(p=>Hits(p.Text)==words.Length).ToArray();
+        return fit.Length==1?new(fit[0].Text,fit[0].Box,""):null;
     }
     static ScreenQuestion.Say Paragraph(ScreenNotes notes,Match m){
         var all=Paragraphs(notes);string which=m.Groups["nth"].Value.ToLowerInvariant();
