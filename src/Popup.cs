@@ -484,6 +484,11 @@ public partial class Popup : Window
             };
             if(!secondLook)throw new InvalidOperationException(reason);
         }
+        await Ask(question,text,button,token,click);
+    }
+    async Task Ask(string question,string text,string button,CancellationToken token,bool click=false)
+    {
+        token.ThrowIfCancellationRequested();
         State(4,"Review");floatingWords?.Hide();CutReply();clickOnly=click;
         Thread(question,text);
         reviewCode=Live && !click?++nextReview:0;
@@ -1612,6 +1617,46 @@ public partial class Popup : Window
                     if(issue!=null)return issue;
                 }
             }
+            // A place seen only in the picture. It is shown and asked, unless its name is clear, harmless and what was asked for,
+            // or it is an icon that was named without knowing the request, fits it, stands there once and does nothing lasting.
+            if(act=="click" && value.Length==0){
+                if(evidence!=null)return "I stopped before an unverified draft action. Please review the draft.";
+                Flow(traceId,"picture spot reading");
+                var spot=await Task.Run(()=>Desktop.ReadSpot(h,x,y,goal,token),token);
+                token.ThrowIfCancellationRequested();
+                if(spot.Problem!=null)return "Stopped · "+spot.Problem;
+                idle.RequireUnchanged();
+                // A clear, harmless name the person asked for, such as "Library", needs no question.
+                bool icon=plan.Seen!=null && plan.Image!=null;
+                if(icon && !await Task.Run(()=>Desktop.StillShows(plan.Image!,spot),token))return "Stopped · "+Desktop.SpotChanged;
+                string reads=icon && SmallIcon.Rings(spot.Label)?"":spot.Label;
+                bool plain=(spot.Plain || icon && plan.Sure && reads.Length==0) && Navigate.IsChecked==true;
+                if(icon)Flow(traceId,plain?"icon spot sure":"icon spot shown");
+                if(!plain)MarkTarget(spot.Image,x,y);
+                long shown=job.Now;
+                if(!plain && icon)await Ask(goal,SmallIcon.Question(plan.Seen!,false,plan.Several,plan.Calls??""),"Click it",token);
+                else if(!plain)await Ask(goal,step+"\n\n"+(spot.Label.Length>0?"Click “"+spot.Label+"”, marked in the picture?":"Click the marked spot? I can’t read a name there.")+
+                    "\nThis app doesn’t offer it as a button, so I’d use your mouse for one click.","Allow step",token);
+                if(!plain){job.Waited(shown);await HandOver(h,token);}
+                await TaskCheckpoint(token);
+                State(2,"Acting");HistoryStep(traceId,desc);
+                var change=PictureProof.Change.None;
+                using(await ClearView.Begin(this,h,token))
+                    await Task.Run(()=>{
+                        var witness=Desktop.Watch(h,token);
+                        Desktop.ClickSpot(h,spot,token,RequireReadyToDispatch);
+                        change=Desktop.SeeChange(h,witness,x,y,token);
+                    },token);
+                Flow(traceId,"picture spot clicked");
+                idle=Desktop.Measure();
+                steps.Add(desc);
+                if(!Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.DirectLabel(goal).Length>0))
+                    return PictureProof.Clicked(reads.Length>0?reads:icon?plan.Seen!:"",change);
+                // The next step would build on a click that did nothing.
+                if(change is PictureProof.Change.None or PictureProof.Change.OtherWindow)return "Stopped · "+PictureProof.Clicked(reads,change);
+                await Task.Delay(240,token);
+                continue;
+            }
             string? destination=act=="click" && !Operator.Sequence(goal)?await Task.Run(()=>Desktop.LinkDestination(h,value),token):null;
             var mouse=press==null && plan.Mouse?await Task.Run(()=>Desktop.JudgeMouse(h,act,value,plan.To,goal,gesture),token):null;
             if(mouse?.Refuse!=null)return mouse.Refuse;
@@ -1633,6 +1678,13 @@ public partial class Popup : Window
                 await Review(goal,step+"\n\n"+(mouse.Ask??desc)+(rest?"\nThe other items of this job go there too.":""),"Allow step",token,click:mouse.Ask!=null);
                 job.Waited(asked);
                 if(rest)dropsAllowed=mouse.Place;
+                idle=Desktop.Measure();
+            }
+            else if(!auto && !said && plan.Seen!=null && !Desktop.LastingClick(desc)){
+                Flow(traceId,"other words matched");
+                long asked=job.Now;
+                await Ask(goal,SmallIcon.Question(plan.Seen,true),"Click it",token);
+                job.Waited(asked);await HandOver(h,token);
                 idle=Desktop.Measure();
             }
             else if(!auto){
