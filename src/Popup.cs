@@ -666,6 +666,11 @@ public partial class Popup : Window
             string q=AssistantAddress.Body(text!.Trim());
             if(q.Length==0)return;
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
+            // Before anything that would do the second half of the sentence now.
+            if(!mine && due==null && !check && !fieldMode && !conversationOnly && request!=1 && !AssistantAddress.Discussion(q) && await WheneverTurn(q,windowsAsked,token) is string wheneverReply){
+                predictions.Reset();TraceStep("every time");panel?.Leave(true);
+                Thread(q,wheneverReply);if(Live)Caption(wheneverReply);return;
+            }
             // Several presses in this window stay together, because a later button may only be there after an earlier one.
             bool presses=!mine && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) && await KnownPresses(q,target,token);
             // "Open Chrome, go to YouTube and make it louder" runs as three requests, one after the other.

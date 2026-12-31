@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <NoWarn>CA1416</NoWarn>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs;Fakes.cs;../../src/Whenever.cs;../../src/WheneverTurn.cs;../../src/AppNames.cs;../../src/WatchForTurn.cs;../../src/WatchFor.cs;../../src/StopRequest.cs;../../src/BoundedReader.cs;../../src/ScreenWatch.cs;../../src/DelayRequest.cs;../../src/WaitingList.cs;../../src/WindowsSettings.cs"/>
+    <EmbeddedResource Include="../../src/settings.tsv" LogicalName="settings.tsv"/>
+  </ItemGroup>
+</Project>

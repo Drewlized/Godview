@@ -89,7 +89,7 @@ internal sealed record WatchAsk(WatchKind Kind,string Who,string App,string What
         return (new(kind,Name(who),app,what,then.Do,then.Open,span,shortened),null);
     }
     // The event has to be known. "When he answers the phone" and "when I say …" are not.
-    static (WatchKind Kind,string Who,string App,string What)? Event(string happens){
+    internal static (WatchKind Kind,string Who,string App,string What)? Event(string happens){
         happens=Regex.Replace(Clean(happens),@"(?<=\p{L})'s (?=(?:all |now |finally |completely )*(?:done|finished|complete|completed|ready|over|through|downloaded)\b)"," is ",Options);
         if(limit.Match(happens) is {Success:true} timed)happens=happens[..timed.Index];
         WatchKind kind;string who="",app="",what="";
@@ -104,7 +104,7 @@ internal sealed record WatchAsk(WatchKind Kind,string Who,string App,string What
     }
     static string Name(string s)=>s.Length>1 && char.IsLower(s[0]) && !s.StartsWith("my ",StringComparison.OrdinalIgnoreCase)?char.ToUpperInvariant(s[0])+s[1..]:s;
     // Null: something that a watch may not do.
-    static (WatchThen Do,string Open)? Ending(string act,WatchKind kind){
+    internal static (WatchThen Do,string Open)? Ending(string act,WatchKind kind){
         (WatchThen Do,string Open) done=(WatchThen.Tell,"");
         foreach(string raw in Regex.Split(act,@",? and (?:then )?|, (?:then )?|,? then ",Options)){
             string a=Regex.Replace(raw.Trim(),@"^(?:(?:please|then|also|just) )+| (?:please|for me|right away|immediately|automatically)$","",Options);
