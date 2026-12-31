@@ -12,7 +12,7 @@ namespace DrewOrbit;
 /// <param name="What">A name the person said: a device, a network, an app, a corner.</param>
 internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",int Amount=0,int Second=0)
 {
-    internal enum Do{Sound,Mic,Night,Displays,Mode,Default,Quiet,Snap,Pair,Desktops,Clipboard,Shot,Look,Files,Taskbar,Awake,Wifi,Bluetooth,Panel}
+    internal enum Do{Sound,Mic,Night,Displays,Mode,Default,Quiet,Snap,Pair,Desktops,Clipboard,Shot,Look,Files,Taskbar,Awake,Wifi,Bluetooth,Panel,Scale,Power}
     /// <summary>Only an answer. Nothing changes.</summary>
     internal bool Reads=>Action is "read" or "list";
 
@@ -32,9 +32,9 @@ internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",
         q=Regex.Replace(q,"(?: (?:right now|if you can|real quick|quickly|on windows|in windows))+$","");
         q=Regex.Replace(q,"\\bdo not disturb\\b|\\bdont disturb\\b(?! me\\b)|\\bdnd\\b","dnd");
         q=Regex.Replace(Regex.Replace(q,"\\bscreen shot\\b","screenshot"),"\\bfull screen shot\\b","screenshot");
-        if(Regex.IsMatch(q,"\\b(?:never|not|instead|unless|if|then|when|why|tutorial|article|video about|settings?)\\b") || Regex.IsMatch(q,"\\b(?:dont|do not)\\b") && !Regex.IsMatch(q,"^dont (?:disturb me|let )") ||
+        if(Regex.IsMatch(q,"\\b(?:never|not|instead|unless|if|then|when|why|tutorial|article|video about|(?<!quick )settings?)\\b") || Regex.IsMatch(q,"\\b(?:dont|do not)\\b") && !Regex.IsMatch(q,"^dont (?:disturb me|let )") ||
            Regex.IsMatch(q,"^how (?:do|can|to|does|should)\\b"))return null;
-        var found=Sound(q)??Night(q)??Display(q)??Quiet(q)??Snap(q)??Desktops(q)??Clip(q)??Shot(q)??Look(q)??Net(q)??Default(q);
+        var found=Sound(q)??Night(q)??Display(q)??Quiet(q)??Snap(q)??Desktops(q)??Clip(q)??Shot(q)??Look(q)??Net(q)??Default(q)??Power(q);
         // "Night light on?" asks. "Can you turn it on?" is a request.
         return found!=null && !found.Reads && WindowsControl.OnlyAsks(text)?null:found;
     }
@@ -85,6 +85,16 @@ internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",
             ?? Match(q,"(?:change|set|switch|put|make) (?:the |my )?(?:screen |display |monitor )?(?:resolution )?(?:to )?(?<w>\\d{3,4}|1080p|1440p|4k|720p)(?: ?(?:by|x|times) ?(?<h>\\d{3,4}))?(?: resolution)?",m=>Regex.IsMatch(q,"resolution|\\d ?(?:by|x) ?\\d")?Size(m.Groups["w"].Value,m.Groups["h"].Value):null)
             ?? Match(q,"(?:change|set|switch|put|make) (?:the |my )?(?:screen |display |monitor )?(?:refresh rate )?(?:to )?(?<n>\\d{2,3}) ?(?:hertz|hz)?",m=>Regex.IsMatch(q,"refresh rate|hertz|hz")?new(Do.Mode,"rate","",int.Parse(m.Groups["n"].Value)):null);
     }
+    static SystemJob? Power(string q)
+    {
+        const string pc="(?:(?:the|my|this) )?(?:pc|computer|laptop|machine)",screen="(?:(?:the|my|this) )?(?:screens?|displays?|monitors?)";
+        const string where=" (?:on|in) (?:"+screen+"|"+pc+"|windows)",all="(?:everything|all the text|the text and icons|text and icons|the text|icons|the icons|things)";
+        return Match(q,"(?:turn|switch) off "+screen+"|(?:turn|switch) "+screen+" off",_=>new(Do.Power,"screen off"))
+            ?? Match(q,"(?:put|send) "+pc+" to sleep|(?:sleep|suspend) "+pc+"|make "+pc+" (?:go to )?sleep",_=>new(Do.Power,"sleep"))
+            ?? Match(q,"make "+all+where+" (?<x>bigger|larger|smaller)|make "+all+" (?<x>bigger|larger|smaller)"+where+"|make (?<bare>everything) (?<x>bigger|larger|smaller)",m=>new(Do.Scale,m.Groups["x"].Value=="smaller"?"down":"up",m.Groups["bare"].Success?"bare":""))
+            ?? Match(q,"(?:set|change|put) (?:the |my )?(?:(?:screen|display|windows) )?(?:scale|scaling)(?: of (?:the |my )?(?:screen|display))? to (?<n>\\d{3})(?: percent| ?%)?",m=>new(Do.Scale,"set","",int.Parse(m.Groups["n"].Value)))
+            ?? Match(q,"(?:what|whats|what is|check|read)(?: (?:the|my))? (?:(?:screen|display|windows) )?(?:scale|scaling)(?: (?:is|of) (?:the |my )?(?:screen|display))?",_=>new(Do.Scale,"read"));
+    }
     static SystemJob? Size(string w,string h)=>(w,h) switch{
         ("720p",_)=>new(Do.Mode,"size","",1280,720),("1080p",_)=>new(Do.Mode,"size","",1920,1080),("1440p",_)=>new(Do.Mode,"size","",2560,1440),("4k",_)=>new(Do.Mode,"size","",3840,2160),
         _=>int.TryParse(w,out int a) && int.TryParse(h,out int b) && a>=640 && b>=480?new(Do.Mode,"size","",a,b):null};
@@ -96,6 +106,7 @@ internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",
             ?? Match(q,"(?:turn|switch|put) (?:back )?on dnd(?: mode)?|(?:turn|switch|put) dnd(?: mode)? (?:back )?on|enable dnd(?: mode)?|dnd(?: on)?|(?:turn|switch) off "+notes+"|(?:turn|switch) "+notes+" off|(?:silence|mute|pause|stop|disable|block|hide) "+notes+"|dont disturb me|no "+notes,_=>new(Do.Quiet,"on"))
             ?? Match(q,"(?:turn|switch) (?:back )?off dnd(?: mode)?|(?:turn|switch) dnd(?: mode)? (?:back )?off|disable dnd(?: mode)?|dnd off|(?:turn|switch) (?:back )?on "+notes+"|(?:turn|switch) "+notes+" (?:back )?on|(?:unmute|enable|allow|resume) "+notes,_=>new(Do.Quiet,"off"))
             ?? Match(q,"(?:show|open|show me|check|see|bring up|what are) (?:the |my |all my )?(?:notifications|notification (?:center|centre|panel))",_=>new(Do.Panel,"notifications"))
+            ?? Match(q,"(?:clear|dismiss|delete|remove|get rid of|wipe)(?: all)?(?: (?:the|my|of my))? (?:windows )?notifications",_=>new(Do.Panel,"clear notifications"))
             ?? Match(q,"(?:show|open|show me|bring up) (?:the |my )?(?:quick settings|quick actions|action cent(?:er|re))",_=>new(Do.Panel,"quick"));
     }
 
@@ -209,16 +220,17 @@ internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",
     /// <summary>What it is as one of several things. Null when it leaves something open that waits for the person,
     /// such as a screen on trial, the notifications or the frame of a picture: then nothing can follow it.</summary>
     internal PartKind? InList=>(Kind,Action) switch{
-        (Do.Mode or Do.Panel,_) or (Do.Desktops,"view" or "carry") or (Do.Clipboard,"show") or (Do.Shot,"area" or "record" or "last" or "folder")=>null,
+        (Do.Mode or Do.Panel or Do.Power,_) or (Do.Desktops,"view" or "carry") or (Do.Clipboard,"show") or (Do.Shot,"area" or "record" or "last" or "folder")=>null,
         (Do.Snap,_) when What==""=>PartKind.Front,
         // Another window can be in front after these.
-        (Do.Snap or Do.Pair or Do.Desktops or Do.Displays or Do.Default,_)=>PartKind.Windows,
+        (Do.Snap or Do.Pair or Do.Desktops or Do.Displays or Do.Default or Do.Scale,_)=>PartKind.Windows,
         (Do.Clipboard,"paste")=>PartKind.Key,(Do.Shot,_)=>PartKind.Picture,_=>PartKind.Control};
 
     /// <summary>What to ask first, or null. Only what cuts the person off, takes a picture away or can't be taken back.</summary>
     internal string? Question=>(Kind,Action) switch{
         (Do.Mic,"mute")=>"Mute the microphone for every app? Then I can’t hear you either, until you type “unmute my microphone”.",
         (Do.Displays,"duplicate")=>"Show the same picture on all screens? Windows can move your open windows.",
+        (Do.Power,"sleep")=>"Put this PC to sleep? Timers and alarms wait until it wakes up.",
         (Do.Displays,"second")=>"Turn the main screen off and use only the other one?",
         (Do.Displays,"first")=>"Use only the main screen and turn the others off?",
         (Do.Clipboard,"clear all")=>"Clear the clipboard history? Pinned items stay. The rest can’t be brought back.",

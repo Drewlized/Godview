@@ -294,6 +294,80 @@ internal static class SystemJobs
     internal static bool Keep(string device){var m=Empty();return EnumDisplaySettings(device,-1,ref m) && ChangeDisplaySettingsEx(device,ref m,0,1,0)==0;}
     internal static void Back(string device)=>ChangeDisplaySettingsBack(device,0,0,0,0);
 
+    // ---- Size of everything, screen off, sleep ----
+    static readonly int[] Steps=[100,125,150,175,200,225,250,300,350,400,450,500];
+    /// <summary>Windows has no public call for this. Its own display page uses this one: steps up and down from the size it recommends.</summary>
+    internal static string Scale(SystemJob job,string device,CancellationToken ct)
+    {
+        if(Source(device) is not {} from || ReadScale(from) is not {} now)return "I can’t read how big things are on this screen.";
+        if(job.Action=="read")return $"Everything on this screen is at {Steps[now.At]}%.";
+        int want=job.Action switch{"up"=>now.At+1,"down"=>now.At-1,_=>Array.IndexOf(Steps,job.Amount)};
+        if(job.Action=="set" && (want<now.Least || want>now.Most))return $"This screen can’t do {job.Amount}%. It can do "+SystemPick.Names(Steps[now.Least..(now.Most+1)].Select(s=>s.ToString()))+"%.";
+        if(want>now.Most)return $"Everything can’t get bigger on this screen. It’s at {Steps[now.At]}%.";
+        if(want<now.Least)return $"Everything can’t get smaller on this screen. It’s at {Steps[now.At]}%.";
+        if(want==now.At)return $"Everything is at {Steps[want]}% already.";
+        int[] ask=[-4,24,from.Low,from.High,from.Id,want-now.Usual];
+        if(DisplayConfigSetDeviceInfo(ask)!=0)return "Windows didn’t accept that size.";
+        return Seen(()=>ReadScale(from)?.At==want,2500,ct)?$"Everything on this screen is at {Steps[want]}% now. It was {Steps[now.At]}%.":"The size didn’t change.";
+    }
+    static (int At,int Usual,int Least,int Most)? ReadScale((int Low,int High,int Id) from)
+    {
+        int[] ask=[-3,32,from.Low,from.High,from.Id,0,0,0];
+        if(DisplayConfigGetDeviceInfo(ask)!=0)return null;
+        int usual=-ask[5],at=usual+ask[6],most=usual+ask[7];
+        return usual<0 || most>=Steps.Length || at<0 || at>most?null:(at,usual,0,most);
+    }
+    static (int Low,int High,int Id)? Source(string device)
+    {
+        if(GetDisplayConfigBufferSizes(2,out int paths,out int modes)!=0)return null;
+        nint a=Marshal.AllocHGlobal(Math.Max(1,paths)*72),b=Marshal.AllocHGlobal(Math.Max(1,modes)*64);
+        try{
+            if(QueryDisplayConfigAll(2,ref paths,a,ref modes,b,0)!=0)return null;
+            for(int i=0;i<paths;i++){
+                nint p=a+i*72;
+                (int Low,int High,int Id) from=(Marshal.ReadInt32(p),Marshal.ReadInt32(p+4),Marshal.ReadInt32(p+8));
+                // The answer is a header of twenty bytes and a name of 32 letters.
+                int[] ask=new int[21];ask[0]=1;ask[1]=84;ask[2]=from.Low;ask[3]=from.High;ask[4]=from.Id;
+                if(DisplayConfigGetDeviceInfo(ask)==0 && MemoryMarshal.Cast<int,char>(ask.AsSpan(5)).ToString().TrimEnd('\0')==device)return from;
+            }
+            return null;
+        }finally{Marshal.FreeHGlobal(a);Marshal.FreeHGlobal(b);}
+    }
+    internal static string ScreenOff(CancellationToken ct)
+    {
+        int state=-1;
+        ScreenNews news=(_,type,data)=>{if(type==0x8013 && data!=0)Volatile.Write(ref state,Marshal.ReadInt32(data+20));return 0;};
+        var ask=new ScreenAsk{Call=Marshal.GetFunctionPointerForDelegate(news)};
+        var id=new Guid("6fe69556-704a-47a0-8f24-c28d936fda47");
+        bool told=PowerSettingRegisterNotification(ref id,2,ref ask,out nint registered)==0;
+        try{
+            // The hand is often still on the mouse, and that would wake it again.
+            if(ct.WaitHandle.WaitOne(700))ct.ThrowIfCancellationRequested();
+            nint shell=FindWindow("Shell_TrayWnd",null);
+            if(shell==0 || !PostMessage(shell,0x112,0xF170,2))return "Windows didn’t turn the screen off.";
+            if(!told)return "I asked Windows to turn the screen off. Move the mouse to wake it.";
+            return Seen(()=>Volatile.Read(ref state)==0,4000,ct)?"The screen is off. Move the mouse to wake it.":"The screen didn’t turn off.";
+        }finally{if(told)PowerSettingUnregisterNotification(registered);GC.KeepAlive(news);}
+    }
+    /// <summary>"light" sleeps by turning the screen off, "deep" by asking for it.</summary>
+    internal static string? SleepKind()
+    {
+        var can=new byte[76];
+        return !GetPwrCapabilities(can)?null:can[20]!=0?"light":can[3]!=0 || can[4]!=0 || can[5]!=0?"deep":null;
+    }
+    internal static string Sleep(CancellationToken ct)
+    {
+        string? kind=SleepKind();
+        if(kind==null)return "Windows says that this PC can’t sleep.";
+        if(kind=="light")return ScreenOff(ct) is var said && said.StartsWith("The screen is off",StringComparison.Ordinal)?"The screen is off, and Windows puts this PC to sleep from here.":"This PC didn’t go to sleep.";
+        // Sleeping needs a right that every person at the PC has, but that is off until a program turns it on.
+        if(OpenProcessToken(Process.GetCurrentProcess().Handle,0x28,out nint own))
+            try{var right=new Right{Count=1,On=2};if(LookupPrivilegeValue(null,"SeShutdownPrivilege",out right.Id))AdjustTokenPrivileges(own,false,ref right,0,0,0);}finally{CloseHandle(own);}
+        ct.ThrowIfCancellationRequested();
+        // This comes back only after the PC woke up.
+        return SetSuspendState(false,false,false)?"The PC went to sleep and is awake again.":"Windows didn’t put this PC to sleep.";
+    }
+
     // ---- Default apps ----
     internal static string Default(SystemJob job)
     {
@@ -368,6 +442,20 @@ internal static class SystemJobs
         return names.Distinct().ToArray() is {Length:>0} found?"Connected over Bluetooth: "+SystemPick.Names(found)+".":"No Bluetooth device is connected.";
     }
 
+    delegate int ScreenNews(nint context,int type,nint data);
+    [StructLayout(LayoutKind.Sequential)] struct ScreenAsk{public nint Call,Context;}
+    [StructLayout(LayoutKind.Sequential,Pack=4)] struct Right{public int Count;public long Id;public int On;}
+    [DllImport("powrprof.dll")] static extern int PowerSettingRegisterNotification(ref Guid setting,int flags,ref ScreenAsk ask,out nint registered);
+    [DllImport("powrprof.dll")] static extern int PowerSettingUnregisterNotification(nint registered);
+    [DllImport("powrprof.dll")] [return:MarshalAs(UnmanagedType.U1)] static extern bool GetPwrCapabilities(byte[] can);
+    [DllImport("powrprof.dll")] [return:MarshalAs(UnmanagedType.U1)] static extern bool SetSuspendState([MarshalAs(UnmanagedType.U1)] bool hibernate,[MarshalAs(UnmanagedType.U1)] bool force,[MarshalAs(UnmanagedType.U1)] bool noWake);
+    [DllImport("advapi32.dll")] static extern bool OpenProcessToken(nint process,int access,out nint token);
+    [DllImport("advapi32.dll",CharSet=CharSet.Unicode,EntryPoint="LookupPrivilegeValueW")] static extern bool LookupPrivilegeValue(string? pc,string name,out long id);
+    [DllImport("advapi32.dll")] static extern bool AdjustTokenPrivileges(nint token,bool none,ref Right right,int size,nint before,nint needed);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(nint h);
+    [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo([In,Out] int[] ask);
+    [DllImport("user32.dll")] static extern int DisplayConfigSetDeviceInfo([In] int[] ask);
+    [DllImport("user32.dll",EntryPoint="QueryDisplayConfig")] static extern int QueryDisplayConfigAll(uint flags,ref int paths,nint path,ref int modes,nint mode,nint topology);
     [StructLayout(LayoutKind.Sequential)] struct AppBar{public int Size;public nint Window;public int Message,Edge,Left,Top,Right,Bottom;public nint State;}
     [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] struct WlanAsk{public int Mode;public string Profile;public nint Ssid,Bssids;public int Kind,Flags;}
     [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] struct DevMode

@@ -20,6 +20,8 @@ public partial class Popup
     async Task<string?> SystemTurn(string q,IntPtr target,CancellationToken token)
     {
         if(SystemJob.Read(q) is not {} job)return null;
+        // On a page, "make everything bigger" is the page.
+        if(job.What=="bare" && Desktop.Browser(target))return null;
         if(job.Reads)return await RunSystem(job,q,target,token);
         // A film can say "mute my microphone", but it can't answer the question.
         return await Everyday(q,job.Question,job.Summary,"Continue",ct=>RunSystem(job,q,target,ct),token);
@@ -45,6 +47,8 @@ public partial class Popup
             case SystemJob.Do.Bluetooth:return await SystemJobs.Bluetooth(token);
             case SystemJob.Do.Snap or SystemJob.Do.Pair:return await Do(()=>Desktop.SnapJob(job,target,token,RequireReadyToDispatch));
             case SystemJob.Do.Desktops:return await Do(()=>Desktop.DesktopJob(job,token,RequireReadyToDispatch));
+            case SystemJob.Do.Scale:string screen=Desktop.ScreenOf(target);return await Do(()=>SystemJobs.Scale(job,screen,token));
+            case SystemJob.Do.Power:return await Do(()=>job.Action=="sleep"?SystemJobs.Sleep(token):SystemJobs.ScreenOff(token));
             case SystemJob.Do.Panel:return await Do(()=>Desktop.Panel(job.Action,token,RequireReadyToDispatch));
             case SystemJob.Do.Clipboard:return await ClipboardJob(job,q,target,token);
             default:return await ShotJob(job,target,token);
@@ -225,7 +229,7 @@ public static partial class Desktop
         nint before=GetForegroundWindow();
         void Open(string address){guard();using var p=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(address){UseShellExecute=true});}
         switch(name){
-            case "notifications":WindowsKeys(ct,guard,0x5B,'N');break;
+            case "notifications" or "clear notifications":WindowsKeys(ct,guard,0x5B,'N');break;
             case "quick":WindowsKeys(ct,guard,0x5B,'A');break;
             case "clipboard":WindowsKeys(ct,guard,0x5B,'V');break;
             case "networks":Open("ms-availablenetworks:");break;
@@ -236,10 +240,33 @@ public static partial class Desktop
         // The clipboard list leaves the keyboard where it was.
         bool Shown()=>GetForegroundWindow() is var now && now!=0 && now!=before || name=="clipboard" && PanelWindow();
         bool seen=Until(Shown,2500,ct);
+        if(name=="clear notifications" && seen)return ClearNotes(GetForegroundWindow(),ct,guard);
         return (name,seen) switch{
             ("notifications",true)=>"Here are your notifications.",("quick",true)=>"Here are the quick settings.",("clipboard",true)=>"Here’s your clipboard history. Click one to paste it.",
             ("networks",true)=>"Here are the networks. Type a password yourself.",("area",true)=>"Drag over the part you want. It goes to the clipboard.",("record",true)=>"Drag over the part to record, then press Start.",
             _=>"I asked Windows for it, but I didn’t see it open."};
+    }
+    // Windows gives no other program a direct way to clear them, so its own button is pressed.
+    static string ClearNotes(nint panel,CancellationToken ct,Action guard)
+    {
+        const string mine="Clear all";
+        System.Windows.Automation.AutomationElement? Button()
+        {
+            try{
+                foreach(var b in Controls(System.Windows.Automation.AutomationElement.FromHandle(panel),System.Windows.Automation.ControlType.Button))
+                    if(b.Current.IsEnabled && !b.Current.IsOffscreen && (b.Current.Name.StartsWith(mine,StringComparison.OrdinalIgnoreCase) || b.Current.AutomationId.StartsWith("ClearAll",StringComparison.Ordinal)))return b;
+            }catch(System.Windows.Automation.ElementNotAvailableException){}
+            return null;
+        }
+        System.Windows.Automation.AutomationElement? found=null;
+        string said="There are no notifications to clear.";
+        if(Until(()=>(found=Button())!=null,1200,ct)){
+            guard();ct.ThrowIfCancellationRequested();
+            ((System.Windows.Automation.InvokePattern)found!.GetCurrentPattern(System.Windows.Automation.InvokePattern.Pattern)).Invoke();
+            said=Until(()=>!IsWindowVisible(panel) || Button()==null,2000,ct)?"Your notifications are cleared.":"I pressed “Clear all”, but the notifications didn’t go away.";
+        }
+        if(GetForegroundWindow()==panel)WindowsKeys(ct,guard,27);
+        return said;
     }
     static bool PanelWindow()
     {
@@ -277,7 +304,7 @@ public static partial class Desktop
                 return !open?"I asked Windows for the overview, but I didn’t see it open.":job.Action=="view"?"Here are your windows and desktops.":"Windows doesn’t let me move another app’s window to a desktop. I opened the overview: drag it onto the desktop you want.";
             case "new":
                 WindowsKeys(ct,guard,0x5B,17,'D');
-                return Until(()=>DesktopNow().Count>count,2500,ct)?"You’re on a new desktop, "+Where()+". Say “go to the previous desktop” to go back.":"I asked for a new desktop, but I didn’t see one.";
+                return Until(()=>DesktopNow() is var after && after.Count>count && after.At>0 && after.At!=at,2500,ct)?"You’re on a new desktop, "+Where()+". Say “go to the previous desktop” to go back.":"I asked for a new desktop, but I didn’t see one.";
             case "close":
                 if(count<2)return "I can’t close the only desktop.";
                 WindowsKeys(ct,guard,0x5B,17,0x73);

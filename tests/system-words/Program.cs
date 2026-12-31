@@ -108,7 +108,8 @@ foreach (var (q, want) in new[] {
     ("show file extensions", "Files:show endings"),
     ("keep my screen on", "Awake:on"),
     ("put the music on my headphones", "Sound:use:headphones"),
-    ("Can you turn on night light please?", "Night:on"),
+    ("turn off the screen", "Power:screen off"), ("put the computer to sleep", "Power:sleep"), ("make everything on the screen bigger", "Scale:up"), ("make everything smaller on my computer", "Scale:down"), ("make everything bigger", "Scale:up:bare"),
+    ("set the scaling to 150%", "Scale:set:150"), ("what is my display scaling", "Scale:read"), ("clear my notifications", "Panel:clear notifications"), ("open quick settings", "Panel:quick"), ("dismiss all notifications", "Panel:clear notifications"), ("Can you turn on night light please?", "Night:on"),
     ("hey, mute my mic", "Mic:mute"),
     ("switch to dark mode", "Look:dark"),
     ("put it on the left half", "Snap:left"),
@@ -123,14 +124,14 @@ foreach (string q in new[] { "don't turn on night light", "do not mute my microp
     "show the desktop", "clean up my desktop", "open the desktop folder", "create a new folder on the desktop", "copy this", "paste it", "paste the link", "clear the page", "clear my notifications from Facebook", "read my email", "read the page",
     "search YouTube for dark mode", "play a video about night light", "turn off the light", "turn off the mic in Zoom", "mute this tab", "mute the video", "connect the dots", "join the meeting", "switch to the network tab", "change the password of the wifi",
     "is the internet bad for kids", "what is the best resolution for a monitor", "what is a good default browser", "open Chrome", "open my photos in Photoshop", "open links", "make Chrome bigger", "use chrome", "set a timer for 60 seconds", "hide this window",
-    "show me all my files", "show me the files", "hide the menu", "show the menu", "let me sleep", "keep going", "keep it", "stay here", "open the last picture", "take a picture of my cat", "record a song", "take a break",
+    "show me all my files", "show me the files", "hide the menu", "show the menu", "let me sleep", "go to sleep", "I want to sleep", "make the text bigger", "make the page bigger", "turn off the TV", "turn off the screen reader", "turn off the screen saver", "keep going", "keep it", "stay here", "open the last picture", "take a picture of my cat", "record a song", "take a break",
     "turn on night light when it gets dark", "if it is late turn on night light", "I turned on dark mode yesterday", "is my microphone good enough for singing", "turn off my alarm", "turn on the light in the kitchen" })
     Check(Job(q) == "none", $"“{q}” is no job in Windows, got {Job(q)}");
 
 // Only what cuts the person off, takes a picture away or can't be taken back asks first.
 string? Question(string q) => Part(read.Invoke(null, [q]), "Question") as string;
-foreach (string q in new[] { "mute my microphone", "duplicate my screen", "only use the second screen", "only use the main screen", "clear my clipboard history", "disconnect from the wifi" }) Check(Question(q)?.Contains('?') == true, $"“{q}” asks first");
-foreach (string q in new[] { "unmute my mic", "turn on night light", "extend my screen", "turn on do not disturb", "snap this window to the left", "make a new desktop", "clear the clipboard", "turn on dark mode", "hide the taskbar", "switch the sound to my headphones" }) Check(Question(q) == null, $"“{q}” is just done");
+foreach (string q in new[] { "put my computer to sleep", "mute my microphone", "duplicate my screen", "only use the second screen", "only use the main screen", "clear my clipboard history", "disconnect from the wifi" }) Check(Question(q)?.Contains('?') == true, $"“{q}” asks first");
+foreach (string q in new[] { "turn off the screen", "make everything on the screen bigger", "clear my notifications", "unmute my mic", "turn on night light", "extend my screen", "turn on do not disturb", "snap this window to the left", "make a new desktop", "clear the clipboard", "turn on dark mode", "hide the taskbar", "switch the sound to my headphones" }) Check(Question(q) == null, $"“{q}” is just done");
 
 // Two things in one request: the second one only follows a first one that worked.
 var things = app.GetType("DrewOrbit.SeveralThings", true)!; var know = things.GetMethod("Know", Any)!; Func<string, string?> none = _ => null;
@@ -142,7 +143,7 @@ foreach (string said in new[] { "Night light is on.", "Night light is on already
     "The taskbar hides by itself now. Move the mouse to that edge to see it.", "Here are your notifications.", "Copied the screenshot. It’s also saved in C:\\Pictures." }) Check(!Wrong(said), "done: " + said);
 foreach (string said in new[] { "Night light didn’t change.", "I can’t switch night light directly on this PC, so I opened its page. The switch is at the top.", "I don’t see “headphones” now. There is Speakers.", "Which one do you mean? A and B.", "I asked Windows for it, but I didn’t see it open.",
     "Windows didn’t change the screens.", "I need two open windows for that.", "Click the window you mean first, then ask again.", "This screen doesn’t offer that. It offers 1920 by 1080.", "That window is in full screen. Leave full screen first.",
-    "There isn’t another one, only Speakers.", "There isn’t a desktop after this one.", "Windows didn’t change the sound output.", "I can’t do the last press, Windows leaves it to you. I opened Chrome’s page: press “Set default” at the top.", "The clipboard history doesn’t go back that far. It has only 1.", "I can’t find a microphone.", "I can’t close the only desktop.", "There isn’t another desktop. Say “make a new desktop”.", "There isn’t a desktop before this one.", "The clipboard history doesn’t hold anything yet.", "Clipboard history isn’t on. Say “turn on clipboard history”. It keeps only what you copy after that." }) Check(Wrong(said), "not done: " + said);
+    "There isn’t another one, only Speakers.", "There isn’t a desktop after this one.", "Windows didn’t change the sound output.", "I can’t do the last press, Windows leaves it to you. I opened Chrome’s page: press “Set default” at the top.", "The clipboard history doesn’t go back that far. It has only 1.", "I can’t find a microphone.", "Everything can’t get bigger on this screen. It’s at 200%.", "The size didn’t change.", "I can’t close the only desktop.", "There isn’t another desktop. Say “make a new desktop”.", "There isn’t a desktop before this one.", "The clipboard history doesn’t hold anything yet.", "Clipboard history isn’t on. Say “turn on clipboard history”. It keeps only what you copy after that." }) Check(Wrong(said), "not done: " + said);
 
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
