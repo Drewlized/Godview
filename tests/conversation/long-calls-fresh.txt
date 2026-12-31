@@ -303,7 +303,7 @@ okay, she's gone > -
 what was I searching for > ?birthday cakes
 close Notepad > close:Notepad/?Close Notepad
 don't close it > -
-just minimize it > minimize:Notepad
+just minimize it > minimize:Notepad/app:Notepad
 and open Spotify > app:Spotify
 thanks > -
 

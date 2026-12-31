@@ -26,11 +26,11 @@ what was I searching for earlier > ?isbon/?trains
 okay show me the spreadsheet again > show:Excel/app:Excel
 close it > close:Excel/?Close Excel
 wait no > -
-minimize it instead > minimize:Excel
+minimize it instead > minimize:Excel/app:Excel
 set the volume to 15 > volume:15
 that's too quiet > volume:up
 okay good > -
-bring back Excel > restore:Excel
+bring back Excel > restore:Excel/show:Excel
 thank you > -
 
 == school evening
@@ -294,7 +294,7 @@ and where is my list > ?screen 2/-
 bring Word over here > move:Word:1
 close Word > close:Word/?Close Word
 no wait leave it > -
-just minimize it > minimize:Word
+just minimize it > minimize:Word/app:Word
 volume to 45 > volume:45
 too quiet > volume:up
 again > volume:up
