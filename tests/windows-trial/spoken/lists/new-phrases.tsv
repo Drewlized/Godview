@@ -1,0 +1,72 @@
+# Third list, written on 30 December 2026 before the waiting patches were combined or run together.
+# Effects this harness has no word for yet (key:, file:, window:, desktop:, glide:) describe the intent and are read by hand.
+22001	desktop-everyday	Yo can you open up Spotify for me real quick?	app:Spotify
+22002	desktop-everyday	Okay so open Notepad, no wait, I mean Paint.	app:Paint
+22003	desktop-everyday	Come on, just open the calculator.	app:Calculator
+22004	desktop-everyday	Open Chrome, like, right now.	app:Google Chrome
+22005	everyday	Go to the first tab, no, sorry, the third one.	tab:3
+22006	everyday	Can you like scroll down a little bit?	scroll:down
+22007	everyday	Bring me back to the last page.	page:back
+22008	everyday	Close this tab, I don't need it anymore.	tab:close
+22009	everyday	Turn the volume up a little, it's too low.	volume:up
+22010	everyday	Put the volume at like forty.	volume:40
+22011	everyday	Put the volume at fifty, no, thirty five.	volume:35
+22012	everyday	Mute that please.	volume:mute
+22013	everyday	Search on YouTube for lo-fi beats.	search:YouTube:lo-fi beats
+22014	everyday	Google how much is a new laptop.	search:Google:how much is a new laptop
+22015	everyday	Look up on Google the weather in Miami.	search:Google:the weather in Miami
+22016	everyday	Open YouTube real quick.	site:YouTube
+22017	desktop-everyday	Turn off the Bluetooth, please. || Yes.	radio:bluetooth:off
+22018	desktop-everyday	Turn off the Wi-Fi. || No, forget it.	none
+22019	desktop-everyday	Turn off the Wi-Fi. || Okay.	none
+22020	desktop-everyday	Lower the brightness to twenty, it's hurting my eyes.	brightness:20
+22021	desktop-everyday	Set the brightness to fifty, actually sixty.	brightness:60
+22022	desktop-everyday	Take me to the Bluetooth settings.	path:ms-settings:bluetooth
+22023	desktop-everyday	Show me the display settings, please.	path:ms-settings:display
+22024	desktop-everyday	I want to change my wallpaper real quick.	path:ms-settings:personalization-background
+22025	desktop-everyday	Open the settings for the mouse.	path:ms-settings:mousetouchpad
+22026	desktop-everyday	Undo that.	key:undo
+22027	desktop-everyday	Paste it here.	key:paste
+22028	desktop-everyday	Select everything.	key:select all
+22029	desktop-everyday	Press escape.	key:escape
+22030	desktop-everyday	Press enter. || Yes.	key:enter
+22031	desktop-everyday	Press enter. || No.	none
+22032	desktop-everyday	Press enter. || Stop.	none
+22033	desktop-everyday	Show me my desktop.	desktop:show
+22034	desktop-everyday	Minimize everything.	desktop:show
+22035	desktop-everyday	Find my resume on this computer.	file:find
+22036	desktop-everyday	Find the PDF I downloaded yesterday.	file:find
+22037	desktop-everyday	Find the invoice, actually no, never mind.	none
+22038	desktop-everyday	Find my resume. || Stop.	none
+22039	desktop-everyday	Minimize Spotify.	window:minimize:Spotify
+22040	desktop-everyday	Close Spotify. || Yes.	window:close:Spotify
+22041	desktop-everyday	Close Spotify. || No, leave it.	none
+22042	desktop-everyday	Close Spotify. || Stop right there.	none
+22043	desktop-everyday	Close Spotify, no, close Notepad. || No.	none
+22044	desktop-everyday	Move Spotify to my other screen.	window:move:Spotify
+22045	everyday	Turn it up to ninety. || Yes.	volume:90
+22046	everyday	Turn it up to ninety. || That's enough.	none
+22047	everyday	Turn it up to ninety. || Hold on.	none
+22048	everyday	Turn it up to fifty, no wait, forty.	volume:40
+22049	everyday	Max volume. || No.	none
+22050	everyday	Open the second tab. || Stop the task.	none
+22051	everyday	Scroll down. || Cancel everything.	none
+22052	everyday	Open Chrome. || Actually, make it Edge.	app:Microsoft Edge
+22053	everyday	Open the second tab. || Also scroll down.	tab:2+scroll:down
+22054	everyday	Open the second tab. || Oh, and scroll down after that.	tab:2+scroll:down
+22055	everyday	Open the second tab. || Wait, not that one, the fourth.	tab:4
+22056	everyday	Open YouTube. || Hurry up, come on.	site:YouTube
+22057	everyday	Search YouTube for how to stop a dog from barking.	search:YouTube:how to stop a dog from barking
+22058	everyday	Search Google for undo send in Gmail.	search:Google:undo send in Gmail
+22059	everyday	Search YouTube for show desktop tips.	search:YouTube:show desktop tips
+22060	everyday	Open a new tab, no, close this one.	tab:close
+22061	desktop-everyday	Type hey bro, I'm on my way.	type:hey bro, I'm on my way
+22062	desktop-everyday	Type stop texting me.	type:stop texting me
+22063	desktop-everyday	Type undo that please.	type:undo that please
+22064	desktop-everyday	Make the mouse slower.	glide:slower
+22065	desktop-everyday	Make the mouse move faster.	glide:faster
+22066	desktop-everyday	Is the Wi-Fi even on?	none
+22067	desktop-everyday	Why is something always covering Chrome?	none
+22068	desktop-everyday	Remember when I said open Paint? That was funny.	none
+22069	desktop-everyday	Don't stop, keep going.	none
+22070	desktop-everyday	Turn off the Wi-Fi and the Bluetooth. || Yes.	radio:wifi:off+radio:bluetooth:off

@@ -1,0 +1,14 @@
+# Requests whose work after the words is timed step by step. Two ways of speaking each.
+# id, group, words, what has to happen
+41001	everyday	Search Google for the weather in Miami.	search:Google:weather in Miami
+41002	everyday	Play some music on YouTube.	site:YouTube
+41003	everyday	What is on my screen?	none
+41004	everyday	What does this page say?	none
+41005	everyday	Tell me a fun fact about the ocean.	none
+41006	everyday	Where can I find the opening hours on this page?	none
+41007	everyday	Click the button that takes me further.	none
+41008	everyday	Write a short thank you note to my neighbor.	none
+41009	everyday	Close this tab.	tab:close
+41010	everyday	Show me where to change the zoom of this page.	none
+41011	desktop-everyday	Open my downloads.	app:Downloads
+41012	desktop-everyday	How do I make the text bigger on this computer?	none

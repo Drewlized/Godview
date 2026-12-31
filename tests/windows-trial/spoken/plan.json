@@ -1,0 +1,13 @@
+{
+ "versions": [
+  "now=windows-tests/after-words"
+ ],
+ "parts": [
+  0,
+  1
+ ],
+ "of": "2",
+ "lists": "times",
+ "model": "2B",
+ "limit": "2400"
+}

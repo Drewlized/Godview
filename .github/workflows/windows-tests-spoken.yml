@@ -1,0 +1,184 @@
+name: Spoken requests on real windows
+on:
+  push:
+    branches: ["windows-tests/after-words"]
+permissions:
+  contents: read
+concurrency:
+  group: spoken-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      plan: ${{ steps.p.outputs.plan }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: p
+        run: echo "plan=$(python3 -c 'import json;print(json.dumps(json.load(open("tests/windows-trial/spoken/plan.json"))))')" >> "$GITHUB_OUTPUT"
+  voices:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        part: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # The same cases always give the same sound, so a second round reuses it.
+      - id: c
+        run: |
+          python3 tests/windows-trial/spoken/cases.py . /tmp/cases.json "$LISTS"
+          echo "key=$(cat /tmp/cases.json tests/windows-trial/spoken/voices.py | sha256sum | cut -c1-20)" >> "$GITHUB_OUTPUT"
+        env:
+          LISTS: ${{ fromJSON(needs.plan.outputs.plan).lists }}
+      - id: sound
+        uses: actions/cache@v4
+        with:
+          path: /tmp/sound
+          key: sound-${{ steps.c.outputs.key }}-${{ matrix.part }}
+      - uses: actions/cache@v4
+        if: steps.sound.outputs.cache-hit != 'true'
+        with:
+          path: ~/tts
+          key: made-up-voices-1
+      - if: steps.sound.outputs.cache-hit != 'true'
+        run: |
+          pip install -q "sherpa-onnx==1.13.8" soxr numpy
+          mkdir -p ~/tts; cd ~/tts
+          for f in vits-piper-en_US-libritts_r-medium kokoro-int8-multi-lang-v1_0; do [ -d $f ] || curl -sSL --fail https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$f.tar.bz2 | tar xj; done
+          cd "$GITHUB_WORKSPACE/tests/windows-trial/spoken"
+          python3 voices.py /tmp/cases.json ~/tts /tmp/sound ${{ matrix.part }}/3 2>/dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-${{ matrix.part }}
+          path: /tmp/sound
+          retention-days: 1
+  build:
+    # Every version is built once, on a Linux computer, and handed to all Windows computers.
+    needs: plan
+    name: build ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        version: ${{ fromJSON(needs.plan.outputs.plan).versions }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: packages-${{ hashFiles('src/*.csproj') }}
+      - id: b
+        env:
+          VERSION: ${{ matrix.version }}
+        run: |
+          ref=$(echo "$VERSION" | cut -d= -f2)
+          git worktree add --detach source "origin/$ref" || git worktree add --detach source "$ref"
+          python3 tests/windows-trial/spoken/apply.py source/src scratch
+          dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -p:EnableWindowsTargeting=true -o program
+          # From update 5 on the program has a new name. The test knows the old one.
+          if [ -f program/Godview.exe ]; then cp program/Godview.exe program/DrewOrbit.exe; fi
+          git -C source rev-parse HEAD > program/built-from.txt
+          echo "name=$(echo "$VERSION" | cut -d= -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: program-${{ steps.b.outputs.name }}
+          path: program
+          retention-days: 1
+  speak:
+    needs: [plan, voices, build]
+    name: ${{ matrix.version }} part ${{ matrix.part }}
+    runs-on: windows-2025
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJSON(needs.plan.outputs.plan).versions }}
+        part: ${{ fromJSON(needs.plan.outputs.plan).parts }}
+    env:
+      GODVIEW_TRIAL_MODEL: ${{ fromJSON(needs.plan.outputs.plan).model }}
+      PLAN: ${{ needs.plan.outputs.plan }}
+      VERSION: ${{ matrix.version }}
+      PYTHONUTF8: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - id: v
+        shell: pwsh
+        run: '"name=$($env:VERSION.Split("=")[0])" >> $env:GITHUB_OUTPUT'
+      - uses: actions/download-artifact@v4
+        with:
+          name: program-${{ steps.v.outputs.name }}
+          path: program
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sound-*
+          merge-multiple: true
+          path: sound
+      # A cache belongs to one branch, so runs on this branch share it and other branches start their own.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/AppData/Local/Godview/Models
+            ~/AppData/Local/Godview/models.sha256
+          key: godview-models2-${{ fromJSON(needs.plan.outputs.plan).model || 'speech' }}-${{ hashFiles('src/speech-models.txt', 'src/strong-models.txt') }}
+      - name: Prepare the test
+        shell: pwsh
+        run: |
+          pip install -q pywin32 psutil websocket-client uiautomation pycaw comtypes
+          "Built from $(Get-Content program/built-from.txt)"
+          python tests/windows-trial/spoken/cases.py . cases.json ($env:PLAN | ConvertFrom-Json).lists
+      - name: Install a pretend sound card
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          # VB-CABLE (donationware) gives Windows a playback device, so the volume can change. Nothing records from it.
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip -OutFile cable.zip
+          Expand-Archive cable.zip cable
+          $cert = (Get-AuthenticodeSignature (Get-ChildItem cable/*.cat | Select-Object -First 1)).SignerCertificate
+          $store = [Security.Cryptography.X509Certificates.X509Store]::new('TrustedPublisher','LocalMachine'); $store.Open('ReadWrite'); $store.Add($cert); $store.Close()
+          $p = Start-Process cable/VBCABLE_Setup_x64.exe '-i','-h' -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill(); 'The installer did not end by itself' }
+          Start-Service Audiosrv -ErrorAction SilentlyContinue; Start-Sleep 3
+          Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
+      - name: Install the app's own models
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          $home2 = "$env:LOCALAPPDATA/Godview"; $list = "$home2/models.sha256"
+          function Get-Sums { Get-ChildItem "$home2/Models" -Recurse -File | Sort-Object FullName | ForEach-Object { "$((Get-FileHash $_).Hash) $($_.FullName.Substring($home2.Length))" } }
+          if (Test-Path $list) {
+            # From the cache: every file must be the one the app's own installer had checked.
+            if (Compare-Object (Get-Content $list) @(Get-Sums)) { 'The cached files changed, so they are fetched again'; Remove-Item "$home2/Models",$list -Recurse -Force } else { 'Speech files and model from the cache, checksums right' }
+          }
+          $env:GODVIEW_TRIAL_INSTALL = '1'
+          $p = Start-Process program/DrewOrbit.exe -PassThru -Wait -NoNewWindow
+          if ($p.ExitCode) { throw "Model install ended with $($p.ExitCode)" }
+          Get-Sums | Set-Content $list
+          Get-ChildItem "$home2/Models" -Recurse -File | Measure-Object Length -Sum | Format-List Count, Sum
+      - name: Speak and check
+        shell: pwsh
+        run: |
+          $plan = $env:PLAN | ConvertFrom-Json
+          python tests/windows-trial/spoken/trial.py program cases.json sound out "${{ matrix.part }}/$($plan.of)" $plan.limit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spoken-${{ matrix.part }}-${{ strategy.job-index }}
+          path: out/results.jsonl
+          retention-days: 14

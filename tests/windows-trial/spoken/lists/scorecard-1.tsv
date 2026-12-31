@@ -1,0 +1,86 @@
+# Scorecard phrases. Written before reading the code they test, on the version of 30 December 2026.
+# Do not edit a row to suit a fix. Add new rows instead, so old and new versions stay comparable.
+# 2011 and 2012 gained their "Yes." after the first run: GODVIEW rightly asks before it cuts a connection.
+# id, area/group, utterances separated by ||, expected final actions. Same format and words as tests/spoken-intent.
+1001	repair	Open the fourth tab, uh no, the first one.	tab:1
+1002	repair	Go to the last tab, oops, I meant the first tab.	tab:1
+1003	repair	Open Calculator, no no, Paint.	app:Paint
+1004	repair	Set the volume to eighty, no, sixty.	volume:60
+1005	repair	Volume to ten percent, sorry, make that twenty percent.	volume:20
+1006	repair	Scroll up. Wait, I meant down.	scroll:down
+1007	repair	Search YouTube for piano lessons, no, guitar lessons.	search:YouTube:guitar lessons
+1008	repair	Search Google for Paris weather, I mean London weather.	search:Google:London weather
+1009	repair	Open Chrome, scratch that, open Notepad.	app:Notepad
+1010	repair	Open the next tab, or actually the previous tab.	tab:previous
+1011	repair	Mute the sound, actually no, leave it.	none
+1012	repair	Open Paint. Hmm, no, forget it.	none
+1013	repair	Close this tab, no, keep it open.	none
+1014	repair	Can you open Notepad, wait, I mean Calculator?	app:Calculator
+1015	repair	Go back, no, go forward.	page:forward
+1016	repair	Open Wikipedia, sorry, YouTube.	site:YouTube
+1017	repair	Turn it up, I mean turn the volume down.	volume:down
+1018	repair	Open the sixth tab, not the sixth, the fifth.	tab:5
+1019	repair	Let's open Edge, or no, Chrome.	app:Google Chrome
+1020	repair	Open a new tab, actually, don't.	none
+1021	split-repair	Open Calculator. || No, I said Notepad.	app:Notepad
+1022	split-repair	Open the third tab. || Oops, the fourth.	tab:4
+1023	split-repair	Set the volume to seventy. || No, seventeen.	volume:17
+1024	split-repair	Scroll up. || No, down please.	scroll:down
+1025	split-repair	Search YouTube for cooking videos. || No, baking videos.	search:YouTube:baking videos
+1026	split-repair	Open Paint. || Wait, not Paint, Calculator.	app:Calculator
+1027	split-repair	Go to the last tab. || Sorry, the first.	tab:1
+1028	split-repair	Close this tab. || No no, don't close it.	none
+1029	split-repair	Open YouTube. || Never mind.	none
+1030	split-repair	Go back. || Actually forward.	page:forward
+2001	desktop-everyday	Open Calculator.	app:Calculator
+2002	desktop-everyday	Launch the Snipping Tool.	app:Snipping Tool
+2003	desktop-everyday	Could you start Spotify for me?	app:Spotify
+2004	desktop-everyday	Open File Explorer.	app:File Explorer
+2005	desktop-everyday	Open my Downloads folder.	app:Downloads
+2006	everyday	Make it louder.	volume:up
+2007	everyday	Turn the sound down.	volume:down
+2008	everyday	Set the volume to sixty five percent.	volume:65
+2009	everyday	Unmute.	volume:unmute
+2010	everyday	Mute the computer.	volume:mute
+2011	desktop-everyday	Turn off the Wi-Fi. || Yes.	radio:wifi:off
+2012	desktop-everyday	Turn Bluetooth off. || Yes.	radio:bluetooth:off
+2013	desktop-everyday	Set the brightness to seventy percent.	brightness:70
+2014	desktop-everyday	Set my screen brightness to thirty.	brightness:30
+2015	desktop-everyday	I need the printer settings.	path:ms-settings:printers
+2016	desktop-everyday	Open VPN settings.	path:ms-settings:network-vpn
+2017	desktop-everyday	Show me my installed apps.	path:ms-settings:appsfeatures
+2018	desktop-everyday	Open language settings.	path:ms-settings:regionlanguage
+2019	desktop-everyday	Check for Windows updates.	path:ms-settings:windowsupdate
+2020	desktop-everyday	Take me to the microphone privacy settings.	path:ms-settings:privacy-microphone
+2021	desktop-everyday	Open the display settings please.	path:ms-settings:display
+2022	desktop-everyday	Open touchpad settings.	path:ms-settings:devices-touchpad
+2023	desktop-everyday	Open the accessibility settings.	path:ms-settings:easeofaccess
+2024	everyday	Open a new tab.	tab:new
+2025	everyday	Go to the previous tab.	tab:previous
+2026	everyday	Close this tab.	tab:close
+2027	everyday	Scroll down please.	scroll:down
+2028	everyday	Go back a page.	page:back
+2029	everyday	Search Google for easy pasta recipes.	search:Google:easy pasta recipes
+2030	everyday	Search YouTube for relaxing rain sounds.	search:YouTube:relaxing rain sounds
+2031	everyday	Open YouTube.	site:YouTube
+2032	desktop-everyday	Don't turn off Bluetooth.	none
+2033	desktop-everyday	Please don't change the brightness.	none
+2034	desktop-everyday	Is Bluetooth on?	none
+2035	desktop-everyday	How do I turn off Wi-Fi?	none
+2036	desktop-everyday	What is my screen brightness?	none
+3001	split-repair	Open the second tab. || Stop.	none
+3002	split-repair	Scroll down. || Stop it.	none
+3003	split-repair	Open Paint. || Cancel that.	none
+3004	split-repair	Open Notepad. || Stop, stop, stop.	none
+3005	split-repair	Search Google for blue shoes. || Stop right there.	none
+3006	split-repair	Open YouTube. || Please stop.	none
+3007	split-repair	Set the volume to ninety. || Hey, stop.	none
+3008	split-repair	Close this tab. || No, stop!	none
+3009	split-repair	Go back. || Hold on, stop.	none
+3010	split-repair	Open Calculator. || Stop what you're doing.	none
+3011	split-repair	Open Chrome. || Cancel.	none
+3012	split-repair	Scroll up. || That's enough.	none
+3013	not-a-stop	Search Google for bus stop times.	search:Google:bus stop times
+3014	not-a-stop	Type stop.	type:stop
+3015	not-a-stop	Search YouTube for Stop Making Sense.	search:YouTube:Stop Making Sense
+3016	not-a-stop	How do I stop a download?	none
