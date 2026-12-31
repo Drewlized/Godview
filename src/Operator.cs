@@ -363,6 +363,11 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
                             if(clarify!="" && !clarify.StartsWith("I could not verify a visible link"))break;
                         }
                     }
+                    // The page can have it further down or up. Only bring it into view; the usual checks choose it then.
+                    if(target=="" && string.IsNullOrEmpty(clarify) && Desktop.ShowControl(h,Desktop.DirectLabel(goal),token)){
+                        tree=Desktop.InspectFor(h,goal,out seen);
+                        target=Desktop.DirectClick(h,goal,out clarify);
+                    }
                     if(target!="")direct=new Proposal("click",target,0,0);
                     else if(!string.IsNullOrEmpty(clarify))direct=new Proposal("stop",clarify,0,0);
                 }
