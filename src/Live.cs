@@ -31,7 +31,7 @@ public partial class Popup
         if(load==null || load.IsFaulted || load.IsCanceled)load=Task.Run(create);
         return load;
     }
-    Task<Streaming> StartRecognizer()=>StartRecognizer(ref recognizer,static ()=>new Streaming{Completion=Completion});
+    Task<Streaming> StartRecognizer()=>StartRecognizer(ref recognizer,static ()=>new Streaming{Completion=Completion,OneApp=Apps.OneName});
     // Loads the speech models shortly after the window is there, so the first press of the
     // microphone can hear at once. Nothing listens yet. They stay loaded after the first use
     // anyway, so this only brings that memory forward, and only when plenty is free.
