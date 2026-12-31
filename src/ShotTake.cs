@@ -37,6 +37,14 @@ public static partial class Desktop
     internal static Rectangle? PartOf(IntPtr h,string part,Point? mouse,CancellationToken token)
     {
         if(part=="")return null;
+        // A browser names the parts of its page only after somebody asked for them, so the first look can come too early.
+        for(int look=0;;look++){
+            if(PartNow(h,part,mouse,token) is {} there)return there;
+            if(look==3 || token.WaitHandle.WaitOne(400))return null;
+        }
+    }
+    static Rectangle? PartNow(IntPtr h,string part,Point? mouse,CancellationToken token)
+    {
         try{
             var root=AutomationElement.FromHandle(h);
             var seen=new List<ShotPart.Seen>();
