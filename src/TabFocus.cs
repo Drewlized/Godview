@@ -113,7 +113,7 @@ public static partial class Desktop{
             return TopAt(p)==h && Receives(tab,p) && tab.Current.BoundingRectangle==box;
         }
         // A window that was just restored can still be sliding into place.
-        if(!Settled(Clear,ct))return spot is {} hidden?Covering(h,hidden,"That tab"):"That tab isn’t in view, so I stopped.";
+        if(!Settled(Clear,ct))return spot is {} hidden?Covering(h,hidden,"That tab",tab):"That tab isn’t in view, so I stopped.";
         if(TabName(tab.Current.Name)!=name || tab.Current.BoundingRectangle!=box)return "The tab changed.";
         // Nothing slow comes after this.
         before?.Invoke();

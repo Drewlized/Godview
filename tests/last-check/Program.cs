@@ -111,7 +111,10 @@ Across(new(3000,100,1000,700),wide);
 var off=Scroll();Check(World.Sent.Count==0 && off.Contains("off the edge") && !off.Contains("pop-up"),"a window on no display is refused for the real reason: "+off);
 Check(Desktop.ShownPart(new(-8,-8,1936,1056),[wide.Bounds,second.Bounds])==new Rectangle(-8,-8,1936,1056),"a maximized window keeps its middle");
 Check(Desktop.ShownPart(new(1000,0,1000,800),[wide.Bounds,second.Bounds])==new Rectangle(1000,0,1000,800),"a window across two joined displays keeps its middle");
-Page();Check(Desktop.Covering(World.App,new(500,400)).Contains("pop-up"),"something on the page itself is still named");
+Page();{var plain=Desktop.Covering(World.App,new(500,400));Check(!plain.Contains("covered") && plain.Contains("ask again"),"the page itself is no cover: "+plain);}
+Page();World.Root.Kids[1].Add(Node(ControlType.Group,"Accept <b>cookies</b>?\nNow",400,300,300,200));{var named=Desktop.Covering(World.App,new(500,400));Check(named.Contains("covered by “Accept b cookies b Now” on the page"),"what lies on top is named: "+named);}
+Page();World.Root.Kids[1].Add(Node(ControlType.Group,"",400,300,300,200));{var unnamed=Desktop.Covering(World.App,new(500,400));Check(unnamed.Contains("something without a name"),"a layer without a name: "+unnamed);}
+{Page();var card=Node(ControlType.Group,"Card",400,300,300,200);var inner=Node(ControlType.Button,"Go",420,320,20,20);card.Add(inner);World.Root.Kids[1].Add(card);var around=Desktop.Covering(World.App,new(500,400),"That link",inner);Check(!around.Contains("covered") && around.Contains("that link"),"what a control stands in is no cover: "+around);}
 Page();World.Box=new(0,0,100,100);
 Check(!Desktop.Covering(World.App,new(500,400)).Contains("cover"),"no cover is claimed when Windows names no window");
 Console.WriteLine(failed==0?$"All {passed} passed.":$"{failed} failed, {passed} passed.");

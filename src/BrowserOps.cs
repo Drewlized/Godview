@@ -300,13 +300,13 @@ public static partial class Desktop{
         if(!test){
             ct.ThrowIfCancellationRequested();BrowserFocus(h,ct);
             var p=ActionPoint(a); // A link over two lines has other text in the middle of its box.
-            if(TopAt(p)!=h)throw Error(Covering(h,p,"That link"));
-            RequireFocus(h);if(!Receives(a,p))throw Error(Covering(h,p,"That link"));AnnounceIndependent(p,ct,area:r);
+            if(TopAt(p)!=h)throw Error(Covering(h,p,"That link",a));
+            RequireFocus(h);if(!Receives(a,p))throw Error(Covering(h,p,"That link",a));AnnounceIndependent(p,ct,area:r);
             // The page may have pushed this same link a little. Everything is checked again below.
             var place=a.Current.BoundingRectangle;
             if(SmallMove(r,place) && area.Contains(place.Left+place.Width/2,place.Top+place.Height/2)){
                 r=place;p=ActionPoint(a);
-                if(TopAt(p)!=h || !Receives(a,p))throw Error(Covering(h,p,"That link"));
+                if(TopAt(p)!=h || !Receives(a,p))throw Error(Covering(h,p,"That link",a));
                 AnnounceIndependent(p,ct,area:r);
             }
         }

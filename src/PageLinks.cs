@@ -363,7 +363,7 @@ public static partial class Desktop
             if(!a.Current.IsEnabled || a.Current.IsOffscreen || a.Current.IsPassword || a.Current.Name!=chosen.Title ||
                 a.Current.BoundingRectangle!=chosen.Box || Val(a)!=chosen.Url ||
                 !page.Current.BoundingRectangle.Contains(p.X,p.Y) || TopAt(p)!=h ||
-                !hit)throw Error(!hit && a.Current.BoundingRectangle==chosen.Box?Covering(h,p,"That link"):"The link moved, changed or is covered. I stopped.");
+                !hit)throw Error(!hit && a.Current.BoundingRectangle==chosen.Box?Covering(h,p,"That link",a):"The link moved, changed or is covered. I stopped.");
             if(chosen.Title=="" && sibling!=null && (sibling.Node.Current.Name!=name || sibling.Node.Current.IsOffscreen ||
                 Val(sibling.Node)!=sibling.Url))throw Error("The video title changed. I stopped.");
             ct.ThrowIfCancellationRequested();

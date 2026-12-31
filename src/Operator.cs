@@ -531,7 +531,8 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         }
         token.ThrowIfCancellationRequested();
         // Without this the planner cannot tell a failed capture from a complete view.
-        var known=observed.unseen==""?observed.tree:observed.tree+"\nNo picture of this window is available. "+observed.unseen+" Only the listed controls and text are known.";
+        string offered=WindowButtons.LeftOut(observed.tree,observed.seen.Items,goal);
+        var known=observed.unseen==""?offered:offered+"\nNo picture of this window is available. "+observed.unseen+" Only the listed controls and text are known.";
         if(LongerJobs.On && WholeJob.Several(goal))known=WholeJob.WithoutFrame(known,goal,Desktop.Browser(h));
         Task<string> Ask(string? note=null,string? view=null)=>PlanStep(brain,goal,observed.apps,view??known,observed.image,Noted((LongerJobs.On?job?.Log():null)??steps,note),token,
             prior is {Length:>4000}?prior[^4000..]:prior,screenText,evidence==null?job?.Earlier(h):null);

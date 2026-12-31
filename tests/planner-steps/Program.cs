@@ -29,6 +29,21 @@ Check(Fake.Pictures==1 && Fake.Plans==1,"another request still gets the full loo
 step=await Next(Goal,["Click TabItem Tools","Click Button Filters"],[tools with{Selected=true},filters]);
 Check(Fake.Pictures==1 && Fake.Plans==1,"later steps still get the full look");
 
+// The buttons of the window and the browser are no answer to a question about the page.
+{
+    SeenControl radio=new(1,"Hyperlink","Vintage radios"),find=new(2,"Button","Search"),reload=new(3,"Button","Reload",WindowOwn:true),small=new(4,"Button","Minimize",WindowOwn:true),tab=new(5,"TabItem","Shop",WindowOwn:true),shut=new(6,"Button","Close");
+    SeenControl[] all=[radio,find,reload,small,tab,shut];
+    string tree="Target: Shop\nText [row 1/5]: 3 Button up\n"+string.Join("\n",all.Select(c=>$"{c.Id} {c.Kind} {c.Name} [row 1/5]"));
+    string For(string goal)=>WindowButtons.LeftOut(tree,all,goal);
+    foreach(string goal in new[]{"find me an old radio","where can I park","show me the cheapest one"}){
+        string left=For(goal);
+        Check(!left.Contains("Reload") && !left.Contains("Minimize") && left.Contains("1 Hyperlink Vintage radios") && left.Contains("2 Button Search") && left.Contains("5 TabItem Shop") && left.Contains("6 Button Close") && left.Contains("Button up"),"only the page's own buttons for: "+goal);
+    }
+    foreach(string goal in new[]{"reload this","make this window smaller","minimize it","go back","load it again in the browser"})Check(For(goal)==tree,"nothing is left out for: "+goal);
+    string native=WindowButtons.LeftOut("1 Button Restore Down\n2 Button Reload",[new(1,"Button","Restore Down"),new(2,"Button","Reload")],"show me the invoices");
+    Check(native=="2 Button Reload","in another program only the title buttons are left out");
+}
+
 // Stop during a slow read of the window. The read itself has to notice, not only the one waiting for it.
 foreach(var (what,goal,steps,at) in new (string,string,List<string>,int)[]{("the first read",Goal,[],1),("a wait for the tab",Goal,["Click TabItem Tools"],2),("a second look for a link","click Filters",[],2)}){
     using var stop=new CancellationTokenSource();
@@ -114,13 +129,15 @@ namespace DrewOrbit{
     public static partial class Desktop{
         internal sealed class Element(bool selected){internal object GetCachedPropertyValue(object p,bool ignore)=>selected;}
         sealed record Item(string Kind,string Label,Element Element);
-        sealed record View(List<Item> Items){internal List<Item> Captions=[];}
+        sealed record View(List<Item> Items){internal List<Item> Captions=[];public HashSet<int> WindowOwn=new();}
         internal static string Take(nint h,string goal,PickControl.Thing thing,bool sure)=>"";internal static bool Doubtful=>false;internal static bool OnlyUnnamed(string s)=>false;internal static bool AnsweredFor(nint h,string goal)=>false;internal static PickControl.Thing[] Pressable(nint h)=>[];
         internal static string AlreadySo(nint h,string id,string goal)=>"";internal static object? AskPress(nint h,string value,string goal)=>null;internal static bool LastingEffect(string s)=>false;
         internal static string Name(nint h)=>"";internal static string AskedLabel(string goal)=>goal;internal static bool RestIsHere(string goal,string link,(string,string)[] items,string[] texts)=>false;
         internal static string? PageWords(nint h)=>null;internal static Task<string> ReadPage(nint h,CancellationToken t)=>Task.FromResult("");internal static WholeJob.Choice[] Choices(nint h)=>[];
         internal static bool Automatic(nint h,string action,string value,string goal,string said)=>false;
         internal sealed record Blank(string Id,string Label,bool Focused);internal static List<Blank> BlankFields(nint h)=>[];
+        // The real one also knows small words and spoken forms.
+        internal static bool Unrelated(string goal,string label)=>!label.ToLowerInvariant().Split(' ').Intersect(goal.ToLowerInvariant().Split(' ')).Any();
         internal static string Agreed(nint h,string goal)=>"";
         internal static string Listed(nint h,string value)=>"";
         static string InspectCore(nint h,bool preview,string goal,out SeenControls seen,CancellationToken ct=default){

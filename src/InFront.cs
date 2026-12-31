@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Automation;
 using Point=System.Drawing.Point;
 
 namespace DrewOrbit;
@@ -80,16 +81,35 @@ public static partial class Desktop{
             if(token.WaitHandle.WaitOne(65))token.ThrowIfCancellationRequested();
         }
     }
-    // Names the program, never the window title or anything it shows.
-    internal static string Covering(nint h,Point p,string what="That control"){
+    // Another program by its name, never its window title. On the page itself: what the browser says is there, by its own name.
+    internal static string Covering(nint h,Point p,string what="That control",AutomationElement? node=null){
         var top=TopAt(p);
         // Windows names no window there, so nothing is known to cover it.
         if(top==0)return Monitors().Any(m=>m.Bounds.Contains(p))?"I couldn’t check what is in front of that window, so I stopped."
             :what+" is off the edge of the screen. Move that window onto one display.";
-        if(top==h)return what+" may be covered by something on the page, like a pop-up. Close it or name a visible control.";
+        if(top==h)return OnTop(p,node,what);
         GetWindowThreadProcessId(top,out uint pid);
         if(pid==(uint)Environment.ProcessId)return what+" is covered by one of my own windows. Close it, then ask again.";
         return what+" is covered by "+Program(pid)+". Move that window, then ask again.";
+    }
+    // Only for the sentence. It is asked after every check has said no, and allows nothing.
+    static string OnTop(Point p,AutomationElement? node,string what){
+        string free="I can see "+char.ToLowerInvariant(what[0])+what[1..]+", and the page shows nothing on top of it. But it didn’t answer at that spot, so I left it alone. Please ask again.";
+        try{
+            var hit=SettledHit(p,default);
+            if(hit==null)return "The page kept changing at that spot, so I stopped. Please ask again.";
+            // What the control stands in, and the page itself, cover nothing.
+            if(hit.Current.ControlType==ControlType.Document || hit.Current.ControlType==ControlType.Window ||
+               node!=null && (Automation.Compare(hit,node) || Inside(node,hit,64) || Inside(hit,node,64)))return free;
+            string name="";
+            for(int i=0;hit!=null && i<8 && name=="";i++,hit=TreeWalker.RawViewWalker.GetParent(hit)){
+                if(hit.Current.ControlType==ControlType.Document || node!=null && Inside(node,hit,64))break;
+                if(!hit.Current.IsPassword)name=string.Join(' ',string.Concat((hit.Current.Name??"").Select(c=>char.IsLetterOrDigit(c) || " .,+&'’()-".Contains(c)?c:' ')).Split(' ',StringSplitOptions.RemoveEmptyEntries));
+            }
+            return what+" is covered by "+(name.Length>0?"“"+(name.Length>40?name[..39].TrimEnd()+"…":name)+"”":"something without a name")+" on the page. Close that, then ask again.";
+        }catch(Exception e)when(e is InvalidOperationException or ElementNotAvailableException or COMException or ArgumentException or System.ComponentModel.Win32Exception){
+            return "I couldn’t check what is at that spot, so I stopped. Please ask again.";
+        }
     }
     internal static string Program(uint pid){
         try{

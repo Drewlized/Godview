@@ -15,11 +15,11 @@
   <Target Name="TakeReceives" BeforeTargets="CoreCompile">
     <PropertyGroup>
       <Source>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../src/Desktop.cs'))</Source>
-      <Body>$([System.Text.RegularExpressions.Regex]::Match($(Source), '    internal static bool Receives\(AutomationElement[\s\S]*?(?=\n    internal static bool RankingStable)').Value)</Body>
+      <Body>$([System.Text.RegularExpressions.Regex]::Match($(Source), '    internal static Point ActionPoint\(AutomationElement[\s\S]*?(?=\n    internal static bool RankingStable)').Value)</Body>
       <Body>$([System.Text.RegularExpressions.Regex]::Replace($(Body), '    // What took the place of a control[\s\S]*?\n    \}\r?\n', ''))</Body>
     </PropertyGroup>
     <Error Condition="'$(Body)' == ''" Text="Receives was not found in Desktop.cs" />
-    <WriteLinesToFile File="$(IntermediateOutputPath)Receives.cs" Overwrite="true" Lines="$([MSBuild]::Escape('using System.Drawing%3B using System.Windows.Automation%3B namespace DrewOrbit%3B public static partial class Desktop{'));$([MSBuild]::Escape($(Body)));}" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)Receives.cs" Overwrite="true" Lines="$([MSBuild]::Escape('using System.Drawing%3B using System.Runtime.InteropServices%3B using System.Windows.Automation%3B namespace DrewOrbit%3B public static partial class Desktop{'));$([MSBuild]::Escape($(Body)));}" />
     <ItemGroup><Compile Include="$(IntermediateOutputPath)Receives.cs" /></ItemGroup>
   </Target>
 </Project>

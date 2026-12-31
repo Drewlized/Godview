@@ -133,7 +133,7 @@ public static partial class Desktop{
         var view=RequireView(h);
         InspectionGuard.RequireSame(((JobTarget)found.Handle!).View,view);
         var p=ActionPoint(item.Element);
-        void Same(){if(!Settled(()=>Unchanged(item) && TopAt(p)==h && Receives(item.Element,p),token))throw Error(Unchanged(item)?Covering(h,p):"That item changed or moved.");}
+        void Same(){if(!Settled(()=>Unchanged(item) && TopAt(p)==h && Receives(item.Element,p),token))throw Error(Unchanged(item)?Covering(h,p,node:item.Element):"That item changed or moved.");}
         Same();
         AnnounceIndependent(p,token);
         input(false);

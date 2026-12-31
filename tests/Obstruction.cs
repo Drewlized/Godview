@@ -83,7 +83,7 @@ internal static partial class Obstruction {
         }
         // No provider or OCR. A covered label must stop in the deterministic route.
         var plan=Operator.Next(null!,"click Forecast",h,[],default).GetAwaiter().GetResult();
-        Check(plan.Action=="stop" && plan.Value.Contains("covered") && !plan.Value.Contains("Allow"),"specific stop without echoing overlay text");
+        Check(plan.Action=="stop" && plan.Value.Contains("is covered by ") && plan.Value.Length<140,"specific stop that names what is on top: "+plan.Value);
         string other=Desktop.DirectClick(h,"click Radar",out _);
         Check(other!="","unrelated exposed control remains usable");
         Desktop.Execute(h,"click",other,0,0,default,true);

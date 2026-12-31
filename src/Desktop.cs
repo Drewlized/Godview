@@ -50,6 +50,8 @@ public static partial class Desktop
         public string? DraftLabel;
         public object? DraftOwner;
         public string? ApprovedSearch;
+        // Beside a website: the numbers of the browser's own controls, such as Reload and Minimize.
+        public HashSet<int> WindowOwn=new();
     }
     static Monitor[] Monitors() => System.Windows.Forms.Screen.AllScreens
         .OrderBy(s=>int.TryParse(Regex.Match(s.DeviceName,@"\d+$").Value,out var n)?n:int.MaxValue)
@@ -718,6 +720,7 @@ public static partial class Desktop
                 AutomationElement.NativeWindowHandleProperty,AutomationElement.ClassNameProperty})
                 cache.Add(property);
             QuietAction.Meet(hwnd);
+            int pageItems=0;
             BorrowedName.Cache(cache);int borrowed=0;long spent=0;
             // A few dozen at most: each one can cost a call into the other app.
             // Together no longer than 0.3 seconds, or a slow app would have controls missing from the look.
@@ -770,6 +773,7 @@ public static partial class Desktop
                         }
                         var rows=items.GroupBy(i=>((int)i.Rect.Left,(int)i.Rect.Top,(int)i.Rect.Width,(int)i.Rect.Height,i.Kind,i.Label)).Select(g=>g.First()).OrderBy(i=>i.Rect.Top).ThenBy(i=>i.Rect.Left);
                         view.Items.AddRange(rows);
+                        pageItems=view.Items.Count;
                         foreach(var row in view.Items.Select((item,i)=>(item,i))){
                             if(row.item.Element.Cached.HasKeyboardFocus)states[row.i+1]=" [focused]";
                         }
@@ -820,6 +824,7 @@ public static partial class Desktop
                     var source=BorrowedName.From.Own;if(label.Length==0)(label,source)=Borrow(a,kind);
                     if(label.Length==0 && kind is not ("Edit" or "Document" or "ComboBox")) continue;
                     if(menus.Length>0 && view.Items.Any(i=>i.Kind==kind && i.Label==label && i.Rect==rect)) continue; // Two menu windows, or a menu and its window, can list the same item.
+                    if(pageItems>0 && !inMenu)view.WindowOwn.Add(view.Items.Count+1);
                     view.Items.Add(new(a,kind,label,rect){ObservedName=observedName,Source=source,Full=label.EndsWith('…')?Clean(observedName,300):"",Cell=cell,
                         Selectable=a.GetCachedPropertyValue(AutomationElement.IsSelectionItemPatternAvailableProperty,true) is true});
                     string stateText=c.HasKeyboardFocus?" [focused]":"";
@@ -919,14 +924,47 @@ public static partial class Desktop
         try{button=node.Current.ControlType==ControlType.Button;}catch(ElementNotAvailableException){}
         return Error((button?"That button":"That control")+" is gone. I stopped.",StopReason.TargetChanged);
     }
+    // Chromium answers a hit test from its last result first and corrects itself later.
+    const int HitSettleMs=60;
+    sealed record SpotFound(string Id,System.Windows.Rect Box,Point Middle,Point Spot,long At);
+    static volatile SpotFound? ownSpot;
+    // Equal answers in a row, after the first one had time to be corrected.
+    static AutomationElement? SettledHit(Point p,CancellationToken token,int answers=2){
+        var at=new System.Windows.Point(p.X,p.Y);
+        AutomationElement.FromPoint(at);
+        AutomationElement? last=null;
+        for(int i=0;i<answers;i++){
+            if(token.WaitHandle.WaitOne(HitSettleMs))token.ThrowIfCancellationRequested();
+            var hit=AutomationElement.FromPoint(at);
+            if(hit==null || last!=null && !Automation.Compare(last,hit))return null;
+            last=hit;
+        }
+        return last;
+    }
     // The middle of a card or of a link over two lines often belongs to the page behind it. Then a spot counts that the
     // page itself gives to this very control: one of its words or pictures, or another part of its box.
     // When there is none, the middle stays, and the checks right before the press say that it is covered.
+    // Chrome, Edge and the programs made with them first answer with a guess from the boxes, which has no gaps. Only the
+    // answer after that counts here, or the gap between two lines looks like the link and is refused at the press.
     static Point? OwnSpot(AutomationElement node,System.Windows.Rect r,Point middle){
         try{
-            if(ReceivesNow(node,middle))return middle;
-            bool Own(Point p){
-                if(p.X<r.Left || p.X>=r.Right || p.Y<r.Top || p.Y>=r.Bottom)return false;
+            bool guesses=node.Current.FrameworkId=="Chrome";
+            string id=guesses?string.Join(".",node.GetRuntimeId()):"";
+            if(guesses && ownSpot is {} known && known.Id==id && known.Box==r && known.Middle==middle && Environment.TickCount64-known.At<2500)return known.Spot;
+            long started=Environment.TickCount64;
+            Point Found(Point p){if(guesses)ownSpot=new(id,r,middle,p,Environment.TickCount64);return p;}
+            // The first question starts the real look. Its answer is read after a moment, and has to come twice.
+            bool Twice(Func<bool> own){
+                if(!guesses)return own();
+                own();Thread.Sleep(HitSettleMs);
+                if(!own())return false;
+                Thread.Sleep(HitSettleMs/2);
+                return own();
+            }
+            if(Twice(()=>ReceivesNow(node,middle)))return Found(middle);
+            bool Own(Point p)=>p.X>=r.Left && p.X<r.Right && p.Y>=r.Top && p.Y<r.Bottom &&
+                Environment.TickCount64-started<1500 && Twice(()=>Mine(p));
+            bool Mine(Point p){
                 TopAt(p);OwnBar.StepAside(OwnBar.Over(p));
                 var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
                 for(int i=0;hit!=null && i<12;i++){
@@ -950,11 +988,12 @@ public static partial class Desktop
                 }
             }
             Look(node,0);
-            foreach(var p in words)if(Own(p))return p;
-            foreach(var (x,y) in new[]{(.25,.5),(.75,.5),(.5,.25),(.5,.75),(.12,.25),(.88,.75),(.12,.75),(.88,.25)}){
+            foreach(var p in words)if(Own(p))return Found(p);
+            foreach(var (x,y) in new[]{(.25,.5),(.75,.5),(.5,.25),(.5,.75),(.12,.25),(.88,.75),(.12,.75),(.88,.25),(.97,.25),(.03,.75)}){
                 var p=new Point((int)(r.Left+r.Width*x),(int)(r.Top+r.Height*y));
-                if(Own(p))return p;
+                if(Own(p))return Found(p);
             }
+            if(guesses)ownSpot=new(id,r,middle,middle,Environment.TickCount64-1500); // Not searched again for a second.
         }
         catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException or System.ComponentModel.Win32Exception){}
         return null;
@@ -1009,8 +1048,36 @@ public static partial class Desktop
                 return (node.Current.ControlType==ControlType.Text || node.Current.ControlType==ControlType.Image) && Inside(node,hit);
             hit=TreeWalker.RawViewWalker.GetParent(hit);
         }
-        if(first!=null && (ToolbarOfExplorer(node,first,p) || InTitleRow(node,first,p) || MenuOfFirefox(node,first,p)))return true;
+        if(first!=null && (ToolbarOfExplorer(node,first,p) || InTitleRow(node,first,p) || MenuOfFirefox(node,first,p) || SamePart(node,first,p)))return true;
         NoteInFront(p);
+        return false;
+    }
+    // Pages draw a tick box, a switch or an icon beside the real control and lay it over that. The drawing and the
+    // control stand together in one small box that holds no other control, so nothing different is in front. A link has its own
+    // rules: beside it can be ordinary text.
+    // What reaches out of that box, or can be pressed under another name, still counts as something else.
+    static bool SamePart(AutomationElement node,AutomationElement hit,Point p){
+        var c=node.Current;var kind=c.ControlType;var over=hit.Current;
+        if(c.FrameworkId is not ("Chrome" or "Gecko") || kind!=ControlType.CheckBox && kind!=ControlType.RadioButton && kind!=ControlType.Button && kind!=ControlType.Edit && kind!=ControlType.ComboBox)return false;
+        if(over.ControlType!=ControlType.Text && over.ControlType!=ControlType.Image && over.ControlType!=ControlType.Group)return false;
+        if(Inside(node,hit,64))return false; // What the control stands in is no drawing over it.
+        string said=(over.Name??"").Trim();
+        if(over.IsKeyboardFocusable || hit.TryGetCurrentPattern(InvokePattern.Pattern,out _) && said.Length>0 && !(c.Name??"").Contains(said,StringComparison.OrdinalIgnoreCase))return false;
+        static bool In(System.Windows.Rect a,System.Windows.Rect b)=>a.Left>=b.Left-2 && a.Top>=b.Top-2 && a.Right<=b.Right+2 && a.Bottom<=b.Bottom+2;
+        var box=TreeWalker.RawViewWalker.GetParent(node);
+        for(int i=0;box!=null && i<4;i++,box=TreeWalker.RawViewWalker.GetParent(box)){
+            var b=box.Current;var area=b.BoundingRectangle;
+            if(b.ControlType!=ControlType.Group && b.ControlType!=ControlType.Text && b.ControlType!=ControlType.ListItem && b.ControlType!=ControlType.Custom ||
+               area.IsEmpty || area.Height>Math.Max(120,c.BoundingRectangle.Height*3))return false;
+            if(!Inside(hit,box))continue;
+            if(!In(over.BoundingRectangle,area))return false;
+            foreach(AutomationElement other in box.FindAll(TreeScope.Descendants,Condition.TrueCondition)){
+                var k=other.Current.ControlType;
+                if((k==ControlType.Button || k==ControlType.Hyperlink || k==ControlType.CheckBox || k==ControlType.RadioButton || k==ControlType.Edit || k==ControlType.ComboBox || k==ControlType.MenuItem || k==ControlType.TabItem) &&
+                   !Automation.Compare(other,node))return false;
+            }
+            return true;
+        }
         return false;
     }
     // Firefox's menus are small windows of their own. Asked what is at a point in one, Windows names only the whole menu.
@@ -1550,7 +1617,7 @@ public static partial class Desktop
                     var point=announced??view.PointedAt??ActionPoint(a);
                     if(announced.HasValue)RequireFocus(hwnd);
                     if(!Settled(()=>Unchanged(item) && OwnsPoint(hwnd,item,point) && Receives(a,point),token))
-                        throw Error(Covering(hwnd,point));
+                        throw Error(Covering(hwnd,point,node:a));
                     if(view.PointedAt!=null)
                         InspectionGuard.RequirePointer(point,GetCursorPos(out var actual)?actual:null);
                 }
@@ -1581,7 +1648,7 @@ public static partial class Desktop
                         bool Ready()=>ReferenceEquals(view,RequireView(hwnd)) && ReferenceStable(view,item) && Unchanged(item) && OwnsPoint(hwnd,item,p);
                         // The strict rule for a link under an empty layer runs only after every normal try was refused.
                         if(!Settled(()=>Ready() && Receives(a,p),token) && !(Ready() && LinkUnderLayer(hwnd,a,p,view.DialogVisible,token)))
-                            throw Error(Unchanged(item)?Covering(hwnd,p):"The target changed or is covered. I stopped.");
+                            throw Error(Unchanged(item)?Covering(hwnd,p,node:a):"The target changed or is covered. I stopped.");
                         token.ThrowIfCancellationRequested();
                     }
                     Validate();
@@ -1636,7 +1703,7 @@ public static partial class Desktop
                         throw new InputTakeoverException("The mouse moved, so I stopped.",StopReason.YourInput);
                     Focus(hwnd);
                     var point=view.PointedAt??ActionPoint(a);
-                    if(!OwnsPoint(hwnd,item,point))throw Error(Covering(hwnd,point));
+                    if(!OwnsPoint(hwnd,item,point))throw Error(Covering(hwnd,point,node:a));
                     AnnounceIndependent(point,token,area:item.Rect);
                     if(Follow(view,item) is {} moved){
                         item=moved;point=ActionPoint(a);

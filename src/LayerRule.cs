@@ -12,10 +12,10 @@ namespace DrewOrbit;
 internal static class LayerRule{
     internal const int Rows=5,SpotCount=Rows*Rows;
     internal readonly record struct Facts(bool OrdinaryLink,bool DialogOpen,bool WordsShown,bool SameAddress,
-        bool PlainLayer,double PageShare,bool Followed,int SpotsOnLayer);
+        bool PlainLayer,double PageShare,bool Followed,int SpotsOnLayer,bool Gap=false);
     internal static bool NeedsSpots(double pageShare)=>!(pageShare<=.5);
     internal static bool Allow(Facts f)=>f.OrdinaryLink && !f.DialogOpen && f.WordsShown &&
-        (f.SameAddress || f.PlainLayer && !f.Followed && (!NeedsSpots(f.PageShare) || f.SpotsOnLayer==SpotCount));
+        (f.SameAddress || f.Gap || f.PlainLayer && !f.Followed && (!NeedsSpots(f.PageShare) || f.SpotsOnLayer==SpotCount));
 
     // A link that opens another page and does nothing else.
     internal static bool OrdinaryAddress(string url,string page){

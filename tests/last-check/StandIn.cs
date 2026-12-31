@@ -41,20 +41,21 @@ namespace System.Windows{
 namespace System.Windows.Automation{
     public sealed class ControlType(string name){
         public string ProgrammaticName=>"ControlType."+name;
-        public static readonly ControlType Document=new("Document"),Group=new("Group"),Pane=new("Pane"),Custom=new("Custom"),TabItem=new("TabItem"),ListItem=new("ListItem"),TreeItem=new("TreeItem"),MenuBar=new("MenuBar"),MenuItem=new("MenuItem"),Menu=new("Menu"),Button=new("Button"),
+        public static readonly ControlType Document=new("Document"),CheckBox=new("CheckBox"),RadioButton=new("RadioButton"),Edit=new("Edit"),Group=new("Group"),Pane=new("Pane"),Custom=new("Custom"),TabItem=new("TabItem"),ListItem=new("ListItem"),TreeItem=new("TreeItem"),MenuBar=new("MenuBar"),MenuItem=new("MenuItem"),Menu=new("Menu"),Button=new("Button"),
             Hyperlink=new("Hyperlink"),Text=new("Text"),Image=new("Image"),Window=new("Window"),ComboBox=new("ComboBox"),SplitButton=new("SplitButton");
     }
     public enum TreeScope{Element,Descendants,Subtree}
     public enum AutomationElementMode{None,Full}
     public enum ScrollAmount{LargeDecrement,SmallDecrement,NoAmount,LargeIncrement,SmallIncrement}
     public class ElementNotAvailableException:Exception{}
-    public class Condition{internal virtual bool Is(AutomationElement e)=>true;}
+    public class Condition{public static readonly Condition TrueCondition=new();internal virtual bool Is(AutomationElement e)=>true;}
     public class PropertyCondition(object id,object value):Condition{internal override bool Is(AutomationElement e)=>Equals(e.Get(id),value);}
     public class AndCondition(params Condition[] all):Condition{internal override bool Is(AutomationElement e)=>all.All(c=>c.Is(e));}
     public class OrCondition(params Condition[] all):Condition{internal override bool Is(AutomationElement e)=>all.Any(c=>c.Is(e));}
     public class CacheRequest:IDisposable{public TreeScope TreeScope;public AutomationElementMode AutomationElementMode;public void Add(object p){} public IDisposable Activate()=>this;public void Dispose(){}}
     public static class Automation{public static bool Compare(AutomationElement? a,AutomationElement? b)=>ReferenceEquals(a,b);}
     public class AutomationElementCollection(List<AutomationElement> all):IEnumerable{public int Count=>all.Count;public AutomationElement this[int i]=>all[i];public IEnumerator GetEnumerator()=>all.GetEnumerator();}
+    public class InvokePattern{public static readonly object Pattern="Press";}
     public class TreeWalker{
         public static readonly TreeWalker RawViewWalker=new(),ControlViewWalker=new();
         public AutomationElement? GetParent(AutomationElement e){World.Read();return e.Up;}
@@ -88,7 +89,7 @@ namespace System.Windows.Automation{
         public AutomationElement Cached=>this;
         public string Name=>Label;public bool IsOffscreen=>Off;public bool IsEnabled=>!Disabled;public Rect BoundingRectangle=>Area;public ControlType ControlType=>Kind;
         public int NativeWindowHandle=>(int)Handle;public string AutomationId=>"a"+id;
-        public string FrameworkId=>"";public string ClassName=>"";public int ProcessId=>1;public static AutomationElement? FocusedElement=>null;public void SetFocus(){}
+        public bool IsPassword=>false;public bool IsKeyboardFocusable=>false;public string FrameworkId=>"";public string ClassName=>"";public int ProcessId=>1;public static AutomationElement? FocusedElement=>null;public void SetFocus(){}
         public int[] GetRuntimeId()=>[id];
         public AutomationElement Add(params AutomationElement[] kids){foreach(var k in kids){k.Up=this;Kids.Add(k);}return this;}
         public IEnumerable<AutomationElement> All()=>Kids.SelectMany(k=>k.All()).Prepend(this);

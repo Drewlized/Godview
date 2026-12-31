@@ -12,8 +12,6 @@ namespace DrewOrbit;
 // Asked only after Receives has said no. It never clicks and never moves the pointer.
 // The caller must open the link through accessibility, so the layer receives nothing.
 public static partial class Desktop{
-    // Chromium answers a hit test from its last result first and corrects itself later.
-    const int HitSettleMs=60;
     sealed record LayerPass(int[] Link,int[] Layer,System.Windows.Rect Box,string Url,string Page,byte[] Picture,long At);
     static volatile LayerPass? layerPass;
 
@@ -33,9 +31,11 @@ public static partial class Desktop{
             var hit=SettledHit(p,token);
             if(hit==null)return false;
             if(Receives(link,p))return true; // Only the first answer was wrong.
-            if(!OnPage(hit,page))return false;
-            bool same=SameAddressLink(hit,url);
-            if(!same && !PlainLayer(hit,page,p))return false;
+            // The page names only what the link stands in: nothing it knows of lies on top. The link's words still have to show.
+            bool gap=Inside(link,hit,64);
+            if(!gap && !OnPage(hit,page))return false;
+            bool same=!gap && SameAddressLink(hit,url);
+            if(!gap && !same && !PlainLayer(hit,page,p))return false;
             bool dialog=page.FindFirst(TreeScope.Descendants,new AndCondition(
                 new PropertyCondition(AutomationElement.IsDialogProperty,true),
                 new PropertyCondition(AutomationElement.IsOffscreenProperty,false)))!=null;
@@ -56,7 +56,7 @@ public static partial class Desktop{
             if(!words)return false;
 
             double share=1;bool followed=true;int spots=0;
-            if(!same){
+            if(!same && !gap){
                 var layer=Rectangle.Intersect(Pixels(hit.Current.BoundingRectangle),visible);
                 share=(double)layer.Width*layer.Height/Math.Max(1,(double)visible.Width*visible.Height);
                 followed=LayerRule.NeedsSpots(share) && Followed(hit,page,visible,token);
@@ -65,7 +65,7 @@ public static partial class Desktop{
                     spots++;
                 }
             }
-            if(!LayerRule.Allow(new(true,dialog,words,same,!same,share,followed,spots)))return false;
+            if(!LayerRule.Allow(new(true,dialog,words,same,!same && !gap,share,followed,spots,gap)))return false;
             // The spots can take over a second. Nothing may have moved meanwhile.
             if(link.Current.BoundingRectangle!=box || link.Current.Name!=name || Val(link)!=url || Val(WebPage(h))!=address ||
                !OpenAt(h,p) || SettledHit(p,token) is not {} last || !Automation.Compare(last,hit))return false;
@@ -78,19 +78,6 @@ public static partial class Desktop{
     static bool OpenAt(IntPtr h,Point p)=>TopAt(p)==h;
     static Rectangle Pixels(System.Windows.Rect r)=>r.IsEmpty?Rectangle.Empty:
         Rectangle.FromLTRB((int)Math.Ceiling(r.Left),(int)Math.Ceiling(r.Top),(int)Math.Floor(r.Right),(int)Math.Floor(r.Bottom));
-    // Equal answers in a row, after the first one had time to be corrected.
-    static AutomationElement? SettledHit(Point p,CancellationToken token,int answers=2){
-        var at=new System.Windows.Point(p.X,p.Y);
-        AutomationElement.FromPoint(at);
-        AutomationElement? last=null;
-        for(int i=0;i<answers;i++){
-            if(token.WaitHandle.WaitOne(HitSettleMs))token.ThrowIfCancellationRequested();
-            var hit=AutomationElement.FromPoint(at);
-            if(hit==null || last!=null && !Automation.Compare(last,hit))return null;
-            last=hit;
-        }
-        return last;
-    }
     // A frame has its own document, so its contents never count as this page.
     static bool OnPage(AutomationElement node,AutomationElement page){
         var at=TreeWalker.RawViewWalker.GetParent(node);

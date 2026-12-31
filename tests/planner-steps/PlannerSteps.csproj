@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/SeenControls.cs" />
+    <Compile Include="../../src/SeenControls.cs;../../src/WindowButtons.cs" />
   </ItemGroup>
   <UsingTask TaskName="TakeEnd" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
     <ParameterGroup><From Required="true" /><Start Required="true" /><Head Required="true" /><To Required="true" /></ParameterGroup>

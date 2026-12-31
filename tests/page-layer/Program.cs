@@ -35,7 +35,9 @@ Refused("named layer",Box(0,0,1000,800,5,"Advert"));
 {var l=Clear();l.HelpText="Close";Refused("layer with a description",l);}
 {var l=Clear();l.IsKeyboardFocusable=true;Refused("layer that takes the keyboard",l);}
 {var l=Clear();l.Add(Box(400,300,200,100,6,"Yes",ControlType.Button));Refused("layer with something inside",l);}
-{var l=Clear();l.Hidden=true;Refused("layer the browser doesn't describe",l);}
+{var l=Clear();l.Hidden=true;Allowed("layer the browser doesn't describe, with the words in plain sight",l);}
+{var l=Clear();l.Hidden=true;l.Solid=true;Refused("solid layer the browser doesn't describe",l);}
+{var l=Clear();l.Hidden=true;var d=Box(300,300,300,200,6,"Cookies");d.Dialog=true;Refused("undescribed layer behind a dialog",l,d);}
 {var f=Box(0,0,1000,800,5,"",ControlType.Document);f.Add(Clear(6));Refused("clear frame",f);}
 {var l=Box(80,80,400,120,5);l.Solid=true;Refused("solid empty box",l);}
 {var l=Box(80,80,400,120,5);l.Solid=true;l.Name="Sign up now";Refused("solid box with words",l);}
@@ -69,5 +71,34 @@ Check(!LayerRule.WordsShown("Read the full story","Sign up now") && !LayerRule.W
 Check(LayerRule.WordsShown("Go","Go") && !LayerRule.WordsShown("news news news news","news"),"short and repeated words");
 Check(LayerRule.Spots(new(0,0,1000,800)).Count()==LayerRule.SpotCount && LayerRule.Spots(new(-1920,0,1000,800)).All(p=>new Rectangle(-1920,0,1000,800).Contains(p)),"spots stay on the page, left display too");
 Check(!LayerRule.Allow(new(true,false,true,false,true,double.NaN,false,0)) && !LayerRule.Allow(new(true,false,true,false,true,.6,false,24)) && LayerRule.Allow(new(true,false,true,false,true,.6,false,25)),"one missing spot is enough to refuse");
+{ // A plain link around a heading and a line of text. The page owns the space between the two, and Chrome's first answer hides that.
+    AutomationElement head=null!,line=null!;
+    void Card(){
+        Scene();link.BoundingRectangle=new(100,100,200,95);link.Name="Red mountain boots From 80 euro";
+        link.Add(head=Box(100,125,150,24,3,"Red mountain boots",ControlType.Text)).Add(line=Box(100,172,190,20,3,"From 80 euro",ControlType.Text));
+        link.Gaps=[new(100,100,200,24),new(100,150,200,21)];AutomationElement.Guessing=true;
+    }
+    Card();Check(Desktop.ReceivesNow(link,new(200,160)),"the guess takes the gap for the link");
+    Card();var at=Desktop.ActionPoint(link);Check(head.BoundingRectangle.Contains(at.X,at.Y),"the heading is pressed, not the gap");
+    AutomationElement.Settle(null);Check(Desktop.Receives(link,at),"the last check agrees with that spot");
+    int asked=AutomationElement.Asked;Check(Desktop.ActionPoint(link)==at && AutomationElement.Asked==asked,"the same link is not searched twice");
+    Card();AutomationElement.Settle(Desktop.Page);at=Desktop.ActionPoint(link);Check(head.BoundingRectangle.Contains(at.X,at.Y),"an old answer that names the page doesn't hide the heading");
+    Card();Desktop.Page.Add(Box(90,90,300,65,9,"Offer",ControlType.Button));at=Desktop.ActionPoint(link);Check(line.BoundingRectangle.Contains(at.X,at.Y),"a button over the heading: the other line is used");
+    Card();Desktop.Page.Add(Box(90,90,300,120,9,"Offer",ControlType.Button));Check(!Desktop.Receives(link,Desktop.ActionPoint(link)),"a button over the whole card still stops it");
+    Card();link.ControlType=ControlType.Button;Desktop.Page.Add(Box(90,90,300,120,9,"Accept cookies"));Check(!Desktop.Receives(link,Desktop.ActionPoint(link)),"a pop-up over a button still stops it");
+}
+{ // A drawn tick box over the real one.
+    AutomationElement tick=null!,drawn=null!,row=null!;
+    void Row(params AutomationElement[] more){Scene();AutomationElement.Guessing=false;tick=Box(100,300,20,20,2,"Remember me",ControlType.CheckBox);drawn=Box(100,300,20,20,4);
+        row=Box(100,295,300,30,1);row.Add(tick).Add(drawn);foreach(var m in more)row.Add(m);Desktop.Page.Add(row);}
+    bool Reached()=>Desktop.Receives(tick,Desktop.ActionPoint(tick));
+    Row();Check(Reached(),"the drawing of a tick box is the tick box");
+    Row(Box(300,300,60,20,2,"Delete",ControlType.Button));Check(!Reached(),"beside another control nothing is assumed");
+    Row();drawn.BoundingRectangle=new(60,200,600,300);Check(!Reached(),"a box that reaches out of the row is something else");
+    Row();drawn.Name="Accept all";Check(!Reached(),"something with its own name that can be pressed is something else");
+    Row();drawn.ControlType=ControlType.Button;Check(!Reached(),"a button over it is something else");
+    Row();row.BoundingRectangle=new(100,200,300,400);Check(!Reached(),"a large area is no row");
+    Row();Desktop.Page.Add(Box(0,0,1000,800,9));Check(!Reached(),"a layer over the page still stops it");
+}
 Check(Bitmap.Open==0,"every picture is released");
 Console.WriteLine($"PASS {passed} page layer checks");

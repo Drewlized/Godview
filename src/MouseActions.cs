@@ -442,7 +442,7 @@ public static partial class Desktop
         Focus(h);
         bool Still(Item i,Point p)=>ReferenceEquals(view,RequireView(h)) && Unchanged(i) && TopAt(p)==h && Receives(i.Element,p);
         void Require(Item i,Point p){
-            if(!Settled(()=>Still(i,p),token))throw Error(Unchanged(i)?Covering(h,p):"That item moved or changed, so I stopped.");
+            if(!Settled(()=>Still(i,p),token))throw Error(Unchanged(i)?Covering(h,p,node:i.Element):"That item moved or changed, so I stopped.");
         }
         if(act=="drag")OnlyThis(item);
         var from=GrabPoint(view,item);

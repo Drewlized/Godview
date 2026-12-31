@@ -329,10 +329,10 @@ public static partial class Desktop{
             // Moving the mouse on another display still doesn't stop it.
             if(!idle.SameInput(ready) && !SeparateMotion(idle with{Window=ready.Window},ready,Bounds(h),InputHeld(),MovementAt(ready)))idle.RequireInput(ready,false);
             if(TopAt(p)!=h)throw Error(Covering(h,p,"That tab"));
-            RequireFocus(h);if(!Receives(tab,p))return Covering(h,p,"That tab");
+            RequireFocus(h);if(!Receives(tab,p))return Covering(h,p,"That tab",tab);
             AnnounceIndependent(p,ct,area:b);
             Recheck();RequireFocus(h);
-            if(TopAt(p)!=h || !Receives(tab,p))return Covering(h,p,"That tab");
+            if(TopAt(p)!=h || !Receives(tab,p))return Covering(h,p,"That tab",tab);
         }
         ct.ThrowIfCancellationRequested();
         if(TabName(tab.Current.Name)!=name || tab.Current.BoundingRectangle!=b)return "The tab moved.";
@@ -341,7 +341,7 @@ public static partial class Desktop{
             // A click or a spoken stop during the arrow's trip or the reads above must win.
             before?.Invoke();
             GuardLinkInput(ready,Bounds(h),true,false);RequireFocus(h);
-            if(TopAt(p)!=h)return Covering(h,p,"That tab");
+            if(TopAt(p)!=h)return Covering(h,p,"That tab",tab);
         }
         ct.ThrowIfCancellationRequested();item.Select();
         return SpinWait.SpinUntil(()=>item.Current.IsSelected,1300)?"Showing tab "+(ix+1)+": "+ShortTitle(name)+".":"The tab did not switch.";
