@@ -44,7 +44,8 @@
       ],
       "how": "Open the menu and choose Scientific.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.graphing",
@@ -394,7 +395,8 @@
       ],
       "how": "Choose Memory add.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.memory-subtract",
@@ -407,7 +409,8 @@
       ],
       "how": "Choose Memory subtract.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.memory-recall",

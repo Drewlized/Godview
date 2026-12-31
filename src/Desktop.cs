@@ -850,7 +850,7 @@ public static partial class Desktop
     static bool ExplorerArea(string name)=>name is "InputSiteWindowClass" or "Microsoft.UI.Content.DesktopChildSiteBridge" or "Microsoft.UI.Content.PopupWindowSiteBridge";
     static bool ToolbarOfExplorer(AutomationElement node,AutomationElement area,Point p){
         string program=ProcessName((uint)node.Current.ProcessId);
-        if(program is not ("explorer" or "mspaint" or "photos" or "notepad") || !ExplorerArea(area.Current.ClassName))return false;
+        if(program is not ("explorer" or "mspaint" or "photos" or "notepad" or "snippingtool") || !ExplorerArea(area.Current.ClassName))return false;
         var name=new StringBuilder(120);GetClassName(WindowFromPoint(p),name,name.Capacity);
         if(!ExplorerArea(name.ToString()))return false;
         // The explanation of a button is a window that can reach over the button itself. Nothing in it can be pressed.
