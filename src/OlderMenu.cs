@@ -39,14 +39,27 @@ public static partial class Desktop
     {
         if(ask.On!=null || ask.Tab || ask.Steps[0].StartsWith('@'))return null;
         // A program that doesn't answer must not hold this up.
-        var look=Task.Run(()=>{
-            var clock=Stopwatch.StartNew();
-            if(OlderRoot(h,0xFFFFFFFC,typeof(IAccessible).GUID,out var root)!=0 || root==null)return default;
-            return OlderFind(new(root,0),ask,()=>clock.ElapsedMilliseconds>1100);
-        });
-        try{if(!look.Wait(1500,ct))return null;}
-        catch(AggregateException){return null;}
-        var (part,menu)=look.Result;
+        T? Soon<T>(Func<Func<bool>,T> work){
+            var look=Task.Run(()=>{var clock=Stopwatch.StartNew();return work(()=>clock.ElapsedMilliseconds>1100);});
+            try{return look.Wait(1500,ct)?look.Result:default;}catch(AggregateException){return default;}
+        }
+        OlderPart? Root()=>OlderRoot(h,0xFFFFFFFC,typeof(IAccessible).GUID,out var root)==0 && root!=null?new(root,0):null;
+        var (part,menu)=Soon(late=>Root() is {} root?OlderFind(root,ask,late):default);
+        // LibreOffice fills a menu when it opens for the first time and keeps it then.
+        if(part==null && AutomationClass(h).StartsWith("SALFRAME",StringComparison.Ordinal)){
+            var tops=Soon(late=>Root() is {} root && OlderBar(root,late) is {} bar?bar.Kids().Where(k=>k.Name!="" && (ask.Anywhere || MenuRequest.Fits(ask.Steps[0],k.Name)>=2)).Take(14).ToArray():null)??[];
+            foreach(var top in tops){
+                Focus(h);guard();ct.ThrowIfCancellationRequested();RequireFocus(h);
+                var before=WindowsOfProcess(pid);
+                bool Open()=>WindowsOfProcess(pid).Except(before).Any(w=>AutomationClass(w).StartsWith("SALTMP",StringComparison.Ordinal));
+                var open=Task.Run(()=>top.On.accDoDefaultAction(top.Self));
+                try{open.Wait(1000,ct);}catch(AggregateException){continue;}
+                if(!Until(Open,700,ct))continue;
+                if(ct.WaitHandle.WaitOne(150))ct.ThrowIfCancellationRequested();
+                for(int i=0;i<3 && Open();i++){guard();Send(Key(27),Key(27,2));Until(()=>!Open(),250,ct);}
+            }
+            if(tops.Length>0)(part,menu)=Soon(late=>Root() is {} root?OlderFind(root,ask,late):default);
+        }
         if(part is not {} entry)return null;
         string label=entry.Name;
         string name=Regex.Replace(Clean(label.Split('\t')[0],60),@"(?:\s+(?:(?:Ctrl|Alt|Shift)\s*\+\s*\S.*|F\d{1,2}))$|(?:…|\.{3})$","").TrimEnd('.','…',' ');
@@ -59,18 +72,19 @@ public static partial class Desktop
         MenuTrip.Trace?.Invoke($"menu older “{label}” in “{menu}”");
         return new($"Chose “{name}”{(menu==""?"":$" in the {MenuTitle(MenuRequest.Label(menu))} menu")}."+MenuTrip.After(h,pid,ct,Regex.IsMatch(label,@"(?:…|\.{2,})(?:\s|$)")));
     }
-    static (OlderPart? Entry,string Menu) OlderFind(OlderPart root,MenuRequest ask,Func<bool> late)
+    static OlderPart? OlderBar(OlderPart of,Func<bool> late,int depth=0)
     {
         const int bars=2;
-        OlderPart? Bar(OlderPart of,int depth){
-            foreach(var k in of.Kids()){
-                if(late())return null;
-                if(k.Role==bars && !k.Name.StartsWith("System",StringComparison.Ordinal) && k.Kids().Length>2)return k;
-                if(depth<5 && Bar(k,depth+1) is {} deep)return deep;
-            }
-            return null;
+        foreach(var k in of.Kids()){
+            if(late())return null;
+            if(k.Role==bars && !k.Name.StartsWith("System",StringComparison.Ordinal) && k.Kids().Length>2)return k;
+            if(depth<5 && OlderBar(k,late,depth+1) is {} deep)return deep;
         }
-        if(Bar(root,0) is not {} bar)return default;
+        return null;
+    }
+    static (OlderPart? Entry,string Menu) OlderFind(OlderPart root,MenuRequest ask,Func<bool> late)
+    {
+        if(OlderBar(root,late) is not {} bar)return default;
         // Some give a menu one part in between that holds the entries.
         OlderPart[] Inside(OlderPart menu){var kids=menu.Kids();return kids.Length==1 && kids[0].Name=="" ?kids[0].Kids():kids;}
         var found=new List<(OlderPart,string)>();
