@@ -57,7 +57,8 @@ internal sealed class TypingHold{
 
     // Called often while holding. Returns why the task must stop, or null.
     // over: the pointer is on GODVIEW's own window.
-    internal string? Watch(uint at,int cursorX,int cursorY,bool mouse,bool over,bool modifiers,bool ours,bool acting,long now){
+    // unread: a key or click for GODVIEW's window waits there and was not read yet.
+    internal string? Watch(uint at,int cursorX,int cursorY,bool mouse,bool over,bool modifiers,bool ours,bool acting,long now,bool unread=false){
         lock(gate){
             if(!requested && !open)return null;
             // Releasing the shortcut can reach the other app before the box opens.
@@ -67,7 +68,7 @@ internal sealed class TypingHold{
             if(open && !ours)return Fail("The active window changed. I stopped.");
             // On the way to the send button, or on it.
             if(open && (mouse || cursorX!=x || cursorY!=y)){x=cursorX;y=cursorY;if(Later(at,until))until=at;}
-            if(!Later(at,unchecked(until+ToleranceMs))){unmatchedSince=-1;return null;}
+            if(!Later(at,unchecked(until+ToleranceMs)) || open && ours && unread){unmatchedSince=-1;return null;}
             if(unmatchedSince<0)unmatchedSince=now;
             return now-unmatchedSince>=UnmatchedMs?Fail("New input outside my text box stopped the task."):null;
         }
@@ -84,6 +85,8 @@ internal sealed class TypingHold{
             if(!requested && !open)return false;
             if(Later(at,unchecked(until+ToleranceMs))){Fail("New input outside my text box stopped the task.");return false;}
             if(Later(at,until))until=at;
+            // A shortcut without the box: the pointer is where it is.
+            if(requested && !(continued && Near(cursorX,cursorY,endX,endY))){baseX=cursorX;baseY=cursorY;}
             requested=open=chord=false;
             quietAt=at;endX=cursorX;endY=cursorY;
             waiting?.TrySetResult();waiting=null;
