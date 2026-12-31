@@ -72,11 +72,19 @@ internal static class TaskHistoryRules{
         var (text,whole)=Keep(t.Request);
         var steps=t.Steps.Select(s=>Regex.Match(s,@"^Clicked (?<kind>\w+) “(?<label>.*)”$",RegexOptions.Singleline) is {Success:true} m?
             Clicked(m.Groups["kind"].Value,m.Groups["label"].Value):s).ToList();
-        string? said=Own(t.Said);
+        string? said=Own(t.Said,t.Request);
         return whole && said==t.Said && steps.SequenceEqual(t.Steps)?t:t with{Request=text,Whole=t.Whole && whole,Steps=steps,Said=said};
     }
-    // Their own words are kept whole or not at all.
-    internal static string? Own(string? said)=>said is not {Length:>0}?said:Keep(said).Whole?said:"";
+    // Their own words are kept whole or not at all. What people say around a request can be about their health, a person or a PIN,
+    // and no list of words can catch that. So only the request itself and these small words are kept.
+    static readonly HashSet<string> Around=[..("hey hi hello um uh er ah oh hmm so well ok okay alright right now then please can could would will you i im id was am just thinking want wanna wanted need like to the a an "+
+        "my this that it for me us and go ahead do quick quickly real really maybe actually thanks thank godview orbit man bro buddy again let lets up").Split(' ')];
+    internal static string? Own(string? said,string request){
+        if(said is not {Length:>0})return said;
+        static IEnumerable<string> Each(string s)=>Regex.Matches(s.ToLowerInvariant().Replace("'","").Replace("’",""),@"[\p{L}\p{N}]+").Select(m=>m.Value);
+        var own=Each(request).ToHashSet();
+        return Keep(said).Whole && Each(said).All(w=>Around.Contains(w) || own.Contains(w))?said:"";
+    }
     static string Clicked(string kind,string label)=>
         kind is "Button" or "MenuItem" or "CheckBox" or "RadioButton" && Known(label) is {} name?$"Clicked {kind} “{name}”":$"Clicked a {kind}";
 
@@ -212,7 +220,7 @@ internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<b
         var items=Load();
         var now=Time;
         var (text,whole)=TaskHistoryRules.Keep(request);
-        var task=new PastTask(Guid.NewGuid(),text,now,now,TaskOutcome.Interrupted,false,false,whole,[],TaskHistoryRules.Own(said));
+        var task=new PastTask(Guid.NewGuid(),text,now,now,TaskOutcome.Interrupted,false,false,whole,[],TaskHistoryRules.Own(said,request));
         items.Add(task);
         Save(items);
         return task.Id;
