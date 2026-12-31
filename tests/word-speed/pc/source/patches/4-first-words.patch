@@ -64,7 +64,7 @@ index 1b198114e0df78fb7ec4d035e74010996e162931..f41512417633f63533b987903d95f500
      static bool Starts(string token)=>token.Length>0 && token[0] is ' ' or '▁';
  }
 diff --git a/src/Streaming.cs b/src/Streaming.cs
-index 49389aa05e9ee4641603ca0b7c71ad04d0793434..b9b06ad87d3da593248bb38e9493c1480a058235 100644
+index 49389aa05e9ee4641603ca0b7c71ad04d0793434..31411e14da0c604e019431875d34653a79aa092d 100644
 --- a/src/Streaming.cs
 +++ b/src/Streaming.cs
 @@ -41,7 +41,7 @@ public Streaming()
@@ -76,22 +76,11 @@ index 49389aa05e9ee4641603ca0b7c71ad04d0793434..b9b06ad87d3da593248bb38e9493c148
          cfg.EnableEndpoint=1;
          cfg.Rule1MinTrailingSilence=2.2f;
          cfg.Rule2MinTrailingSilence=.43f;
-@@ -115,7 +115,7 @@ public Feed(Streaming engine,Action<string,bool,float[]> callback, Action<float[
-         readonly Streaming owner; // Who listens for the reasons can change while it runs.
-         bool Speech(bool final){
-             if(speech)return true;
--            if(recorded.Count<2048 || (!final && recorded.Count-checkedAt<2560))return false;
-+            if(recorded.Count<2048 || (!final && recorded.Count-checkedAt<1024))return false;
-             checkedAt=recorded.Count;
-             return speech=gate.ContainsSpeech(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(recorded));
-         }
-@@ -159,7 +159,8 @@ public void Push(float[] buffer)
+@@ -159,6 +159,7 @@ public void Push(float[] buffer)
                  }
                  if(decoder.IsEndpoint(stream) && endpoint<0)endpoint=recorded.Count;
              }
--            if(!half && owner.Exact.Shown!=null && voiced>=2400 && Speech(false))owner.Exact.Hear(recorded,quiet==0,near.Mine);
 +            owner.Exact.Live=half?"":last;
-+            if(!half && owner.Exact.Shown!=null && voiced>=1536 && Speech(false))owner.Exact.Hear(recorded,quiet==0,near.Mine);
+             if(!half && owner.Exact.Shown!=null && voiced>=2400 && Speech(false))owner.Exact.Hear(recorded,quiet==0,near.Mine);
              // Nothing was read live, but somebody spoke. Let the careful reader have it after a normal pause.
              if(endpoint<0 && pendingText=="" && voiced>=3072 && quiet>=12800 && recorded.Count>=8000)endpoint=recorded.Count;
-             // Behind the person somebody talks on, so the live reader never hears the end.
