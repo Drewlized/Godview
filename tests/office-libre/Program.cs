@@ -30,6 +30,13 @@ void Run()
         }
         return titles.ToArray();
     };
+    {
+        // Which window shows "Talk.odp", when "My Talk.odp" is open too.
+        var real=LibreOffice.Shown;(nint,string) talk=(1,"Talk.odp — LibreOffice Impress"),mine=(2,"My Talk.odp — LibreOffice Impress"),talkShow=(3,"Presenting: Talk.odp"),mineShow=(4,"Presenting: My Talk.odp");
+        nint Of(string name,params (nint,string)[] all){LibreOffice.Shown=()=>all;return LibreOffice.ShowOf(name);}
+        Check(Of("Talk.odp",talk,mine,mineShow)==0,"another document's show is left alone");Check(Of("Talk.odp",talk,mine,talkShow,mineShow)==3 && Of("My Talk.odp",talk,mine,talkShow,mineShow)==4,"each show belongs to its document");
+        Check(Of("Talk.odp",talk,talkShow)==3 && Of("Talk.odp",talk)==0 && Of("",talk,talkShow)==0,"one show, or none");LibreOffice.Shown=real;
+    }
     try{
         if(args.Length==0 || args.Contains("writer"))WriterChecks.Run(Check,Same,root);
         if(args.Length==0 || args.Contains("impress"))ImpressChecks.Run(Check,Same,root);
