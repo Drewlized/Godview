@@ -241,6 +241,6 @@ public partial class Popup
         var m=Regex.Match(cmd,@"(?i)^(?:search (?:the web|google|(?<yt>you ?tube)|(?:this|the) (?:site|page|website)) for|search for|search|google|look up) (?<x>.+?)(?: on (?:google|(?<yt>you ?tube)))?$");
         if(told.Groups["x"].Success)return (told.Groups["at"].Value,told.Groups["x"].Value);
         if(!m.Success)return null;
-        return (m.Groups["yt"].Success?"YouTube":told.Success || Regex.IsMatch(cmd,@"(?i)\bgoogle\b|^search the web")?"Google":"",m.Groups["x"].Value);
+        return (m.Groups["yt"].Success?"YouTube":told.Success || Regex.IsMatch(cmd,@"(?i)\bgoogle\b|^search the web")?"Google":"",CarryOn.WithoutPage(m.Groups["x"].Value));
     }
 }
