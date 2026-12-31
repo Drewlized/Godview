@@ -672,7 +672,8 @@ public partial class Popup : Window
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
             BarBegins(q);
             // The bar gets its turn to draw first. What follows can keep this thread busy for a moment.
-            if(!check && !fieldMode){await Dispatcher.Yield(DispatcherPriority.Loaded);token.ThrowIfCancellationRequested();}
+            // From here on another request waits for this one, and "stop" meets a task that is under way.
+            if(!check && !fieldMode){State(2,"Thinking");await Dispatcher.Yield(DispatcherPriority.Loaded);token.ThrowIfCancellationRequested();}
             // Several presses in this window stay together, because a later button may only be there after an earlier one.
             bool presses=!mine && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) && await KnownPresses(q,target,token);
             // "Open Chrome, go to YouTube and make it louder" runs as three requests, one after the other.
