@@ -281,7 +281,7 @@ internal static class SkillTrial{
     }
     static int profile;static bool drawn;static Process? obs;
     static string Url(string page)=>"file:///"+Path.Combine(Files,page).Replace('\\','/');
-    static readonly Dictionary<string,string> process=new(){["chrome"]="chrome",["edge"]="msedge",["explorer"]="explorer",["settings"]="systemsettings",["obs"]="obs64",["youtube"]="chrome",["firefox"]="firefox",["vlc"]="vlc",["audacity"]="audacity",["npp"]="notepad++",["calculator"]="applicationframehost",["mediaplayer"]="applicationframehost",["snipping"]="snippingtool",["notepad"]="notepad",["paint"]="mspaint",["photos"]="photos"};
+    static readonly Dictionary<string,string> process=new(){["chrome"]="chrome",["edge"]="msedge",["explorer"]="explorer",["settings"]="systemsettings",["obs"]="obs64",["youtube"]="chrome",["firefox"]="firefox",["vlc"]="vlc",["audacity"]="audacity",["npp"]="notepad++",["handbrake"]="handbrake",["calculator"]="applicationframehost",["mediaplayer"]="applicationframehost",["snipping"]="snippingtool",["notepad"]="notepad",["paint"]="mspaint",["photos"]="photos"};
     // The programs that come with Windows 11: how they start, the program to end, and their window.
     static readonly Dictionary<string,(string Id,string Ends,string Title)> store=new(){["calculator"]=("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App","calculatorapp","^Calculator$"),["mediaplayer"]=("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic","microsoft.media.player","Media Player$"),["snipping"]=("Microsoft.ScreenSketch_8wekyb3d8bbwe!App","snippingtool","Snipping Tool"),
         ["notepad"]=("Microsoft.WindowsNotepad_8wekyb3d8bbwe!App","notepad","Notepad$"),["paint"]=("Microsoft.Paint_8wekyb3d8bbwe!App","mspaint","Paint$"),["photos"]=("Microsoft.Windows.Photos_8wekyb3d8bbwe!App","photos","Photos|Photo Viewer|made-up")};
@@ -320,6 +320,10 @@ internal static class SkillTrial{
             // Its greeting and its question about updates are windows of their own.
             foreach(nint w in Windows(name).Where(w=>w!=h)){Log("  closed first: "+Desktop.Name(w));PostMessage(w,0x10,0,0);}
             Thread.Sleep(500);
+        }else if(row.App=="handbrake"){
+            CloseAll(name);
+            using(Process.Start(new ProcessStartInfo(Environment.ExpandEnvironmentVariables(@"%ProgramFiles%\HandBrake\HandBrake.exe"),first=="-"?"":"\""+Path.Combine(Files,first)+"\""){UseShellExecute=true})){}
+            h=Wait(name,"HandBrake",[],60000);Thread.Sleep(first=="-"?3000:7000);SetWindowPos(h,0,0,0,1100,720,4);Thread.Sleep(600);
         }else if(row.App=="npp"){
             CloseAll(name);opened=first;
             File.WriteAllText(Path.Combine(Files,"lines.txt"),"pear\r\napple\r\n\r\nbanana\r\napple");File.WriteAllText(Path.Combine(Files,"blanks.txt"),"\tpear   \r\napple");File.WriteAllText(Path.Combine(Files,"ansi.txt"),"caf\u00e9 pear apple caf\u00e9",Encoding.Latin1);

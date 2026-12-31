@@ -33,6 +33,9 @@ if($Plan -eq 'audacity'){
     $null=New-Item -ItemType Directory -Force "$env:APPDATA/audacity"
     Set-Content "$env:APPDATA/audacity/audacity.cfg" "[GUI]`nShowSplashScreen=0`n[Update]`nUpdateNoticeShown=1`nDefaultUpdatesChecking=0"
 }
+if($Plan -eq 'handbrake'){
+    winget install --id HandBrake.HandBrake --exact --source winget --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Select-Object -Last 3
+}
 if($Plan -eq 'npp'){
     winget install --id Notepad++.Notepad++ --exact --source winget --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Select-Object -Last 3
 }
@@ -55,7 +58,7 @@ for($i=1;$i -le 9;$i++){Set-Content -Encoding utf8 "$files/page$i.html" @"
 <div id=bar><p id=z></p><p id=l></p><p id=s>at the top</p></div><h1>Page $($names[$i-1])</h1><p>Pancakes with milk. Pancakes with syrup. Pancakes again.</p><p><a id=a href="page$(($i % 9)+1).html">Onward</a></p>
 <script>const n=(+sessionStorage.n||0)+1;sessionStorage.n=n;l.textContent='loaded '+n;const f=()=>z.textContent='zoom '+Math.round(devicePixelRatio*100);f();onresize=f;onscroll=()=>s.textContent=scrollY<5?'at the top':scrollY+innerHeight>document.documentElement.scrollHeight-5?'at the bottom':'between';a.focus()</script></html>
 "@}
-if($Plan -in 'vlc','audacity','win11','win11b'){
+if($Plan -in 'vlc','audacity','win11','win11b','handbrake'){
     # A made-up video of moving grey and a quiet made-up tone, five minutes each.
     $s=[IO.File]::Create("$files/clip.y4m");$b=[Text.Encoding]::ASCII.GetBytes("YUV4MPEG2 W160 H120 F5:1 Ip A1:1 C420jpeg`n");$s.Write($b,0,$b.Length)
     $f=[Text.Encoding]::ASCII.GetBytes("FRAME`n");$half=[byte[]]::new(9600);[Array]::Fill($half,[byte]128)
