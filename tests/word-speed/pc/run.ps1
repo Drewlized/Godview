@@ -1,5 +1,5 @@
 # Measures how soon spoken words would show in GODVIEW's bar on this computer. It plays no sound, opens no window and no
-# microphone, and changes nothing outside this folder. About 6 minutes. Start it hidden:
+# microphone, and changes nothing outside this folder. About 8 minutes. Start it hidden:
 #   powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File run.ps1 [-Data <folder that holds "Drew Orbit\Models\voice">]
 # Without -Data it reads the speech models of the installed app. The result is result.txt beside this file.
 param([string]$Data='')
@@ -22,7 +22,7 @@ $cpu=Get-CimInstance Win32_Processor | Select-Object -First 1
 Say ("Processor: "+$cpu.Name.Trim()+", "+$cpu.NumberOfCores+" cores, "+$cpu.NumberOfLogicalProcessors+" threads, busy "+$cpu.LoadPercentage+"% at the start")
 Say ("Graphics: "+((Get-CimInstance Win32_VideoController | ForEach-Object {$_.Name+' '+$_.DriverVersion}) -join '; '))
 Say ("AI chip: "+((Get-CimInstance Win32_PnPEntity -Filter "PNPClass='ComputeAccelerator'" | ForEach-Object Name) -join '; '))
-foreach($v in 'before','after'){
+foreach($v in 'before','after','after-careful'){
   Copy-Item (Join-Path $here "versions\$v\DrewOrbit.dll") (Join-Path $here 'app\DrewOrbit.dll') -Force
   Measure-It $v ('"'+(Join-Path $here "$v.tsv")+'"')
 }

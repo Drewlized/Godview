@@ -1,0 +1,260 @@
+diff --git a/src/BarStory.cs b/src/BarStory.cs
+index 1e3d48581d5e3d5e205f113fd9b6e0aa5d9e53d2..999a54c1dcb26414b3deae3ae3194b5efd8094f4 100644
+--- a/src/BarStory.cs
++++ b/src/BarStory.cs
+@@ -66,7 +66,7 @@ internal sealed class BarStory
+     internal int Edits{get;private set;}
+     /// <summary>
+     /// Words as they are read. New words join at once. A word that is on screen changes only when two readings
+-    /// in a row agree, or when the whole sentence was read. So nothing jumps around.
++    /// in a row agree, or when the whole sentence was read. So nothing jumps around. The careful reader compares its own readings.
+     /// </summary>
+     internal void Hear(string text,long now,bool careful=false,bool whole=false){
+         text=text.Trim();
+@@ -79,7 +79,9 @@ internal sealed class BarStory
+         if(words!="" && words!=text){
+             string[] shown=Bare(words),read=Bare(text);
+             bool grows=read.Length>=shown.Length && shown.AsSpan().SequenceEqual(read.AsSpan(0,shown.Length));
+-            if(!grows && !whole){
++            // The careful reader already read its words twice. Fewer of the same words only mean that it isn't sure of the rest again.
++            if(careful && !whole && read.Length<shown.Length && read.AsSpan().SequenceEqual(shown.AsSpan(0,read.Length))){wordsAt=now;return;}
++            if(!grows && !whole && !careful){
+                 // Both readings must agree on everything that is on screen now, or on all of the shorter one.
+                 string[] before=Bare(candidate);int need=Math.Min(shown.Length,read.Length);
+                 candidate=text;
+diff --git a/src/ExactWords.cs b/src/ExactWords.cs
+index 79e2d32184112266cd6bd4bf42b926d28ee16d3d..22b9529f56ae05254154deabbfb78d8c8b024aba 100644
+--- a/src/ExactWords.cs
++++ b/src/ExactWords.cs
+@@ -10,12 +10,24 @@ namespace DrewOrbit;
+ // talks. This only shows words. It never starts, stops or approves anything.
+ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float[] Times)> read)
+ {
+-    const int Step=4800,Shortest=6400,Longest=16000*20;
+-    // At most a third of the time goes to this, so a busy PC gets fewer updates and not a slower answer.
+-    const int Rest=2;
++    const int Step=1600,Shortest=6400,Longest=16000*20;
++    // A word shows once two readings, this far apart, agree on it and on everything before it. A single
++    // reading of a sentence that goes on is often a guess ("in store" for "install").
++    const int Apart=3200;
++    // The shorter the pause between readings, the sooner a word shows. A PC that is busy with something
++    // else reads slowly. Then at most a third of the time goes to this, and the answer is not held up.
++    static long Rest(long took,int samples)=>took*1000<=Math.Max(1600,samples/16L)*150?took*3/20:took*2;
+     internal static Func<long> Clock=()=>Environment.TickCount64;
+     readonly object gate=new();
+     int sentence,readAt;bool busy;long next;
++    // A word of a reading. Raw is how it is written, Start and End are samples of the sentence. Since is how long the
++    // sentence was when this word, with all before it, first stood there.
++    internal readonly record struct Heard(string Word,string Raw,int Start,int End,int Since);
++    Heard[] last=[];
++    // A long sentence takes long to read. What two readings agree on is kept, and only the end is read again, from a
++    // word that is known. When that word can't be found again, the rest of this sentence is read whole.
++    const int Long=28000,Back=19200,Before=5600;
++    int from;Heard[] kept=[];bool whole;
+     /// <summary>Runs on a background thread, never after the sentence has ended.</summary>
+     internal Action<string>? Shown;
+     internal static Func<bool>? Wanted;
+@@ -29,30 +41,63 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
+             if(busy || recorded.Count-readAt<Step || Clock()<next || Shown==null || Wanted?.Invoke()==false)return;
+             busy=true;readAt=recorded.Count;
+         }
+-        int mine=sentence;var sound=CollectionsMarshal.AsSpan(recorded).ToArray();
++        int mine=sentence,start=whole?0:from,length=recorded.Count;var sound=CollectionsMarshal.AsSpan(recorded).ToArray();
+         if(only!=null)sound=only(sound);
++        // Without the softer voice the times are others.
++        if(sound.Length!=length){start=0;lock(gate)whole=true;}
++        sound=sound[start..];
+         Reading=Task.Run(()=>{
+-            long began=Clock();string words="";
+-            try{if(sound.Length>=Shortest){var r=read(sound);words=Settled(r.Text,r.Tokens,r.Times,sound.Length/16000f);}}
++            long began=Clock();(string Text,Heard[] Words) got=("",[]);
++            try{if(sound.Length>=Shortest){var r=read(sound);got=(r.Text,Words(r.Tokens,r.Times,start));}}
+             catch(Exception){} // The full reading reports a broken model.
+             lock(gate){
+-                busy=false;next=Clock()+(Clock()-began)*Rest;
+-                if(mine==sentence && words!="")Shown?.Invoke(words);
++                busy=false;next=Clock()+Rest(Clock()-began,sound.Length);
++                if(mine!=sentence)return;
++                string words=Take(got.Text,got.Words,start,start+sound.Length);
++                if(words!="")Shown?.Invoke(words);
+             }
+         });
+     }
++    string Take(string text,Heard[] now,int start,int length){
++        if(now.Length==0)return start==0?text.Trim():"";
++        if(start>0){
++            // Before the known word there may be the end of another one.
++            int at=-1;for(int i=0;i<now.Length && i<4 && at<0;i++)if(now[i].Word==last[0].Word && Math.Abs(now[i].Start-last[0].Start)<=4800)at=i;
++            if(at<0){whole=true;from=0;last=[..kept,..last];kept=[];return "";}
++            now=now[at..];now[0]=now[0] with{Raw=last[0].Raw}; // The first word of a reading gets a capital letter.
++        }else{last=[..kept,..last];kept=[];}
++        int agreed=Agree(now,last,length);
++        last=now;from=start;
++        string shown=string.Join(' ',kept.Concat(now[..agreed]).Select(w=>w.Raw));
++        if(agreed<now.Length)shown=shown.TrimEnd(',','.','?','!');
++        if(!whole && length-start>=Long){
++            int at=-1;for(int i=1;i<agreed-1;i++)if(now[i].Start<=length-Back)at=i;
++            if(at>0){kept=[..kept,..now[..at]];last=now[at..];from=Math.Max(0,now[at].Start-Before);}
++        }
++        return agreed==0?"":shown;
++    }
+     /// <summary>The sentence ended or was thrown away.</summary>
+-    internal void End(){lock(gate){sentence++;readAt=0;}}
++    internal void End(){lock(gate){sentence++;readAt=0;last=[];from=0;kept=[];whole=false;}}
+ 
+-    // A word that is still being spoken is a guess. It waits for the next reading.
+-    internal static string Settled(string text,string[] tokens,float[] times,float length){
+-        if(tokens.Length==0 || tokens.Length!=times.Length)return text.Trim();
+-        int keep=tokens.Length;
+-        for(int i=0;i<tokens.Length;i++)if(times[i]>length-.32f){
+-            for(keep=i;keep>0 && !Starts(tokens[keep]);)keep--;
+-            break;
++    internal static Heard[] Words(string[] tokens,float[] times,int start=0){
++        if(tokens.Length!=times.Length)return [];
++        var list=new List<Heard>();
++        for(int at=0,to;at<tokens.Length;at=to){
++            to=at+1;while(to<tokens.Length && !Starts(tokens[to]))to++;
++            string raw=string.Concat(tokens[at..to]).Trim(' ','▁');
++            list.Add(new(raw.Trim(',','.','?','!').ToLowerInvariant(),raw,start+(int)(times[at]*16000),start+(int)(times[to-1]*16000),0));
++        }
++        return [..list];
++    }
++    /// <summary>How many words two readings agree on. A word that is still being spoken waits.</summary>
++    internal static int Agree(Heard[] now,Heard[] last,int length){
++        int agreed=0;bool same=true;
++        for(int i=0;i<now.Length;i++){
++            same=same && i<last.Length && last[i].Word==now[i].Word;
++            now[i]=now[i] with{Since=same?last[i].Since:length};
++            if(agreed==i && length-now[i].Since>=Apart && now[i].End<=length-2560)agreed++;
+         }
+-        return keep==tokens.Length?text.Trim():string.Concat(tokens.Take(keep)).Replace('▁',' ').Trim().TrimEnd(',','.','?','!');
++        return agreed;
+     }
+     static bool Starts(string token)=>token.Length>0 && token[0] is ' ' or '▁';
+ }
+diff --git a/src/ListeningBar.cs b/src/ListeningBar.cs
+index 4a0ae5205938686302e89ad4a5a2176c1f45cb4c..bdb5a76d566dfee78c5fd3fe1d0ae5e3f1aae6e1 100644
+--- a/src/ListeningBar.cs
++++ b/src/ListeningBar.cs
+@@ -40,6 +40,13 @@ public partial class Popup
+         if(Now-secretAt>=300)LookForSecretField();
+         if(SecretKnown)ShowHeard(words,careful,whole);
+     }
++    /// <summary>Somebody began to talk. Asked now, the answer about the keyboard is there before the first exact words are.</summary>
++    void BarReady(int sentence){
++        if(readyFor==sentence || mode is 3 or 4 || standby)return;
++        readyFor=sentence;lastHeard="";
++        if(Now-secretAt>=300)LookForSecretField();
++    }
++    int readyFor=-1;
+     void ShowHeard(string words,bool careful,bool whole){
+         if(BarHides(words))story.HearPrivate();else story.Hear(AppKnowledge.SpeechName(words),Now,careful,whole);
+         RefreshPill();
+@@ -121,7 +128,8 @@ public partial class Popup
+     // The last step of RefreshPill.
+     void TellBar(){
+         bool loud=story.ShowsLoud(Now);
+-        var view=story.Show(new(Now,mode,Live,standby,Live?MicState():"",waitsForAi && brain is {Online:null,Ready:false,Failed:false}),setupTitle);
++        // A request that was taken shows at once. The mode follows when its first step begins.
++        var view=story.Show(new(Now,mode is 0 or 1 && session!=null && story.Working?2:mode,Live,standby,Live?MicState():"",waitsForAi && brain is {Online:null,Ready:false,Failed:false}),setupTitle);
+         if(!loud && story.ShowsLoud(Now))_=Dispatcher.InvokeAsync(()=>{if(mode is 0 or 1 && story.ShowsLoud(Now))Caption("Lower its volume in Windows Sound settings");});
+         bool wide=view!=null && view.Value is not {Kind:BarKind.Listening,Tail:false};
+         double room=wide?miniStyle==2?DockWords-(view!.Value.Level?DockLevel:0):BarWords:BarText;
+diff --git a/src/Live.cs b/src/Live.cs
+index dd7701af4803c70feaa552d939ecc1c9e2337743..2bb188028e9c9c346e76478f88328158abd9b65d 100644
+--- a/src/Live.cs
++++ b/src/Live.cs
+@@ -658,7 +658,7 @@ void OnWords(string words,bool final,float[] samples,CancellationToken token)
+     {
+         if(token.IsCancellationRequested)return;
+         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
+-        Hearing(words,final);if(!ExactOn)BarHears(Tidy(words));
++        Hearing(words,final);if(!ExactOn)BarHears(Tidy(words));else if(!final && words.Length!=0)BarReady(phrase);
+         if(draft!=null && (heardOpen!=null || !draft.Matches(LivePlanner.Key(words)))){
+             DropDraft();
+             Flow(phrase,heardOpen!=null?"confirmation discarded provisional decode":"revised transcript discarded provisional decode");
+diff --git a/src/OrbitPointer.cs b/src/OrbitPointer.cs
+index 410dd2dd1d725214c1d615f327bd2a38f1a60d37..a97be0e5d854da211a5469a9d77d5537d9739141 100644
+--- a/src/OrbitPointer.cs
++++ b/src/OrbitPointer.cs
+@@ -8,6 +8,8 @@ namespace DrewOrbit;
+ internal sealed class PointerFrames(Action<Action> post,Action<Point,bool> render,Func<long>? clock=null)
+ {
+     const int MaxFrameAgeMs=100;
++    // Where something was pressed stays true after a busy moment. Dropped, a press would show no mark at all.
++    const int MaxArrivalAgeMs=700;
+     long Now=>clock?.Invoke()??Environment.TickCount64;
+     readonly object gate=new();
+     bool closed,queued;
+@@ -31,7 +33,7 @@ internal sealed class PointerFrames(Action<Action> post,Action<Point,bool> rende
+             latest=default;
+             queued=false;
+         }
+-        if(!frame.Token.IsCancellationRequested && Now-frame.At<=MaxFrameAgeMs)
++        if(!frame.Token.IsCancellationRequested && Now-frame.At<=(frame.Arrived?MaxArrivalAgeMs:MaxFrameAgeMs))
+             render(frame.Position,frame.Arrived);
+     }
+     internal void Close(){
+diff --git a/src/Popup.cs b/src/Popup.cs
+index b06f80944a6ecb558b6fb4e22303c21c711d16b8..b1bf91827df31f6162794fb3bc24a57fd924dc2c 100644
+--- a/src/Popup.cs
++++ b/src/Popup.cs
+@@ -607,17 +607,20 @@ async void Run(string? text,bool conversationOnly=false,bool fromMic=false,Deskt
+             string q=AssistantAddress.Body(text!.Trim());
+             if(q.Length==0)return;
+             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
++            BarBegins(q);
++            // The bar gets its turn to draw first. What follows can keep this thread busy for a moment.
++            if(!check && !fieldMode){await Dispatcher.Yield(DispatcherPriority.Loaded);token.ThrowIfCancellationRequested();}
+             // "Open Chrome, go to YouTube and make it louder" runs as three requests, one after the other.
+             if(!mine && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) &&
+                 await SplitRequest(q,fromMic,turn,windowsAsked.Click,token) is string firstPart){
+                 mine=true;partList=parts;text=q=firstPart;TraceStep("several requests");
++                BarBegins(q);
+             }
+             if(mine && partStart){
+                 await OpenedInFront(partList!,token);
+                 target=previous=Desktop.Target(previous);
+                 SameWindow(partList!,target);
+             }
+-            BarBegins(q);
+             if(!check && !fieldMode && !conversationOnly && request!=1 && HistoryTurn(ref q) is string historyReply){
+                 predictions.Reset();TraceStep("task history");
+                 Thread(q,historyReply);if(Live)Caption(historyReply);return;
+diff --git a/src/Verify.cs b/src/Verify.cs
+index 982265e7a975059d2c1a90bd0d678a901403fd46..809a86b250844d8073f328fc0d4c7a25adcc4fe1 100644
+--- a/src/Verify.cs
++++ b/src/Verify.cs
+@@ -1251,20 +1251,28 @@ async Task Render(string file)
+                 bool single=posted.Count==1;
+                 posted.Dequeue()();
+                 Assert(single && rendered==1,"501 queued pointer samples render the latest hotspot once");
+-                frames.Offer(new(5,8),true,default);
++                frames.Offer(new(5,8),false,default);
+                 frameClock+=101;
+                 posted.Dequeue()();
+-                Assert(rendered==1,"Frames older than 100 ms cannot show a stale destination");
++                Assert(rendered==1,"Frames older than 100 ms cannot show a stale way");
++                frames.Offer(new(5,8),true,default);
++                frameClock+=701;
++                posted.Dequeue()();
++                Assert(rendered==1,"An arrival older than 700 ms cannot show a stale destination");
++                frames.Offer(new(-73,44),true,default);
++                frameClock+=400;
++                posted.Dequeue()();
++                Assert(rendered==2,"A press during a busy moment still gets its mark");
+                 using var stoppedMotion=new CancellationTokenSource();
+                 frames.Offer(new(5,8),true,stoppedMotion.Token);
+                 stoppedMotion.Cancel();
+                 posted.Dequeue()();
+-                Assert(rendered==1,"Cancel after enqueue suppresses the pending pointer frame");
++                Assert(rendered==2,"Cancel after enqueue suppresses the pending pointer frame");
+                 frames.Offer(new(10,20),false,default);
+                 frames.Close();
+                 posted.Dequeue()();
+                 frames.Offer(new(30,40),true,default);
+-                Assert(rendered==1 && posted.Count==0,"Closing the pointer rejects queued and later samples");
++                Assert(rendered==2 && posted.Count==0,"Closing the pointer rejects queued and later samples");
+             }
+             var free=new Remote(Remote.Router,Remote.Auto,true,false,"placeholder");
+             Assert(free.Valid && !new Remote(Remote.Router,"paid",true,false,"placeholder").Valid && Remote.Bundled().All(x=>new Remote(Remote.Router,x.Id,x.Vision,false,"x").Valid),"Only free OpenRouter routes");
