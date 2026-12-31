@@ -505,6 +505,7 @@ public sealed class Voice : IDisposable
         if(!ModelInstaller.VerifyCohere())throw new System.IO.InvalidDataException("The Cohere speech model failed SHA-256 verification. Verify it in Audio settings.");
         return new CohereReader(AssetPath("cohere-nano"),FinalDecoderThreads(Environment.ProcessorCount));
     },FinalSpeech,text=>RepeatedPhrase(text) || DenseLoop(text),StopRequest.Is);
+    internal static bool OtherReaderCanWitness(string text)=>finalWords.Wrote(text);
     /// <summary>Loads the most accurate reader in the background, if it is installed. Safe to call at any time.</summary>
     internal static Task PrepareFinalWords()=>finalWords.Prepare();
     /// <summary>A stop over a TV or another voice: the most accurate reader first, then the usual one. Null until Hush is installed.</summary>

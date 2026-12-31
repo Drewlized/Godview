@@ -29,9 +29,24 @@ public partial class Popup
         }catch(Exception)when(token.IsCancellationRequested){return "";}
         catch(Exception e){Flow(phrase,"first reading "+e.GetType().Name);return "";}
     }
+    string softSaid="";long softAt;float[]? saidTwice;
+    /// <summary>Very soft or far away, a person sounds like a quiet TV. But a person says it again when nothing happens, and a
+    /// TV hardly ever says the same request twice in half a minute. Never for an answer or for a running task.</summary>
+    bool SaidAgain(string words,float[] samples){
+        if(session!=null || AnswerExpected || !KnowsVoice || !Softer(samples) || OtherSoundDuring(samples) || voice.RecentOutput)return false;
+        bool again=softAt>0 && Now-softAt is >1500 and <30000 && HeardRequest.Same(softSaid,words);
+        softSaid=again?"":words;softAt=Now;
+        if(again){Flow(phrase,"said twice");saidTwice=samples;}
+        return again;
+    }
     /// <summary>The small Whisper reader hears the same words. It shares nothing with the other two, so its mistakes differ.</summary>
     async Task<bool> Witness(float[] samples,string words,CancellationToken token){
-        if(voice.Language!="en" || samples.Length>96000)return false;
+        if(voice.Language!="en")return false;
+        // Soft speech is too hard for the small reader and for the live one. The two careful readers get it right, and they
+        // share nothing either. But a soft TV would get in more often as well, so that counts only for a sentence that names GODVIEW.
+        if(AssistantAddress.SaysName(words) && Voice.OtherReaderCanWitness(words) &&
+           HeardRequest.Same(words,await FirstReading(samples,token))){Flow(phrase,"both careful readers agree");return true;}
+        if(samples.Length>96000 || FarVoice(samples))return false;
         using var limit=CancellationTokenSource.CreateLinkedTokenSource(token);limit.CancelAfter(1500);
         try{
             bool same=HeardRequest.Same(words,await voice.Whisper(samples,limit.Token).WaitAsync(limit.Token));
@@ -102,6 +117,8 @@ public partial class Popup
     // louder than the person must not become the person's loudness.
     void LearnLevel(string words,float[] samples){
         if(!ShortRequest(VideoGoal.Clean(words)))return;
+        // It may still have been a TV. Five of those would make the TV's loudness the person's, and then one line is enough.
+        if(ReferenceEquals(saidTwice,samples))return;
         if(voice.RecentOutput || recognizer is not {IsCompletedSuccessfully:true} loaded || loaded.Result.Level is not {} level)return;
         level.Understood(samples,!OtherSoundDuring(samples) || NearVoice.StoodOut(samples));Flow(phrase,FormattableString.Invariant($"loudness request={level.Loudness(samples):F4} usual={level.Usual:F4} sure={level.Sure}"));_=Task.Run(level.Save);
     }

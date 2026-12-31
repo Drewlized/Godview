@@ -27,6 +27,9 @@ internal sealed class FinalWords(Func<bool> installed,Func<ISpeechReader> load,F
     }
     readonly object gate=new(),reading=new();
     ISpeechReader? reader;
+    volatile string own="";
+    /// <summary>These words come from the accurate reader itself. Then the usual reader hasn't seen them and can be a witness.</summary>
+    internal bool Wrote(string text)=>text.Length!=0 && text==own;
     Task? loading;
     int failures;
     /// <summary>What went wrong last, without any words. For the checks and the log.</summary>
@@ -61,7 +64,7 @@ internal sealed class FinalWords(Func<bool> installed,Func<ISpeechReader> load,F
             ct.ThrowIfCancellationRequested();
             if(words.Length!=0 && !suspicious(words)){
                 lock(gate)if(reader==best)failures=0; // A reader that was given up stays given up.
-                if(!NearStop(pcm,words))return words;
+                if(!NearStop(pcm,words))return own=words;
                 string second="";
                 try{second=usual(pcm,ct);}
                 catch(Exception)when(!ct.IsCancellationRequested){} // Without a second look the first one stays.

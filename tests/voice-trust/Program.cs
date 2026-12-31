@@ -7,8 +7,9 @@ partial class Popup{
     void PageShown(){}
     Task<bool> PageSeen(string next,CancellationToken token)=>Task.FromResult(true);
     Task<string> ShowPages(string q,WindowsSettings.Page[] pages,CancellationToken token){windows.OpenPage(pages[0].Uri);return Task.FromResult(WindowsSettings.Opening(new(pages[0],false,true)));}
-    internal sealed class Ears{internal string Language="en",WhisperModel="default";internal bool RecentOutput;internal string Third="";internal Task<string> Whisper(float[] pcm,CancellationToken t)=>Task.FromResult(Third);internal Task<string> FirstReading(float[] pcm,CancellationToken t)=>Task.FromResult("");internal readonly Output OutputReference=new();}
+    internal sealed class Ears{internal string Language="en",WhisperModel="default";internal bool RecentOutput;internal string Third="";internal Task<string> Whisper(float[] pcm,CancellationToken t)=>Task.FromResult(Third);internal string First="";internal Task<string> FirstReading(float[] pcm,CancellationToken t)=>Task.FromResult(First);internal readonly Output OutputReference=new();}
     internal sealed class Output{internal long LastSound=long.MinValue/2;}
+    static class Voice{internal static bool OtherReaderCanWitness(string text)=>true;} // Which reader wrote the words has its own test.
     internal sealed class Engine{internal AutoLevel? Level;}
     static readonly Engine Heard=new();readonly Task<Engine>? recognizer=Task.FromResult(Heard);readonly SemaphoreSlim decodeLock=new(1,1);
     void HearCalm(bool final,float[] samples){} void BindCalm(float[] samples){} // "Don't save" has its own test.
@@ -661,6 +662,35 @@ partial class Popup{
             Heard.Level=null;p=Open();await Once(p,known);Is(p.ran.Count==0,"a voice it doesn't know yet needs a second reader: "+known);
             Hear(Room.Playing);p=Open();await Once(p,known);Is(p.ran.Count==0,"over other sound it needs a second reader: "+known);
             Hear(Room.Playing);p=Open();await Once(p,known,known);Is(p.ran.Count==1,"and runs when that one agrees: "+known);
+        }
+        // Very soft or from across the room: once is a quiet TV, twice is a person.
+        foreach(var known in new[]{"pause","minimize chrome","set a timer for ten minutes"}){
+            async Task<int> Twice(string second,long wait,Room room=Room.Quiet,Action<Popup>? between=null){
+                Hear(room);Heard.Level=new(.01f);var p=Open();await Once(p,known,known,.001f);if(p.ran.Count!=0)return -1;
+                between?.Invoke(p);Clock.Skip(wait);Hear(room);await Once(p,second,second,.001f);return p.ran.Count;
+            }
+            Is(await Twice(known,4000)==1,"very soft, said again: "+known);
+            Is(await Twice("open notepad",4000)==0,"another sentence isn't said again: "+known);
+            Is(await Twice(known,40000)==0,"nor is one from long ago: "+known);
+            Is(await Twice(known,4000,Room.Playing)==0,"nor one while another app plays: "+known);
+            Is(await Twice(known,4000,Room.Quiet,p=>{p.session=new();p.mode=2;})==0,"nothing goes into a running task that way: "+known);
+        }
+        {
+            // A TV that repeats itself all evening must not become the person's loudness.
+            Hear(Room.Quiet);Heard.Level=new(.01f);var p=Open();
+            foreach(var line in new[]{"pause","open notepad","skip song","play music","minimize chrome","new window"})for(int i=0;i<2;i++){await Once(p,line,"",.001f);Clock.Skip(4000);Hear(Room.Quiet);}
+            Is(p.ran.Count==6 && Heard.Level.Usual==.01f,"requests said twice teach no new loudness");
+            await Once(p,"new tab","",.001f);Is(p.ran.Count==6,"so one soft line still does nothing");
+        }
+        foreach(var yes in new[]{"yes","yes please","go ahead","godview, yes"}){
+            Hear(Room.Quiet);Heard.Level=new(.01f);var p=Open();var card=p.Ask(false);
+            for(int i=0;i<3;i++){p.voice.First=yes;await Once(p,yes,yes,.001f);Clock.Skip(4000);Hear(Room.Quiet);}
+            Is(!card.IsCompletedSuccessfully,"a very soft yes approves nothing, however often: "+yes);
+        }
+        {
+            Hear(Room.Quiet);Heard.Level=new(.01f);var p=Open();p.voice.First="Godview, open notepad";await Once(p,"Godview, open notepad","",.001f);Is(p.ran.Count==1,"with its name, once is enough");
+            p=Open();p.voice.First="Godview, open the pad";await Once(p,"Godview, open notepad","",.001f);Is(p.ran.Count==0,"but only when both careful readers agree");
+            Heard.Level=null;
         }
         foreach(var talk in new[]{"he went to the store","and then we went to paris","turn off wi-fi"})foreach(var room in new[]{Room.Quiet,Room.Playing}){
             Hear(room);var p=Open();await Once(p,talk);Is(p.ran.Count==0,$"half heard talk starts nothing: {talk}, {room}");

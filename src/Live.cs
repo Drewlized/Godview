@@ -1081,8 +1081,11 @@ public partial class Popup
     async Task<bool> ReadOnceCounts(string text,float[] samples,CancellationToken token){
         string said=VideoGoal.Clean(text);bool request=ShortRequest(said);
         // One or two words that ask for nothing are most often a voice from somewhere else.
-        if(FarVoice(samples) || !request && said.Split(' ').Length<=2 && !AnswerExpected)return false;
-        return request && KnowsVoice && (!OtherSoundDuring(samples) || NearVoice.StoodOut(samples)) || await Witness(samples,text,token);
+        if(!request && said.Split(' ').Length<=2 && !AnswerExpected)return false;
+        if(SaidAgain(text,samples))return true;
+        // From far away, only a sentence that names GODVIEW gets a second look. Never an answer, and never into a running task.
+        if(FarVoice(samples) && (session!=null || AnswerExpected || !AssistantAddress.SaysName(text)))return false;
+        return request && KnowsVoice && !FarVoice(samples) && (!OtherSoundDuring(samples) || NearVoice.StoodOut(samples)) || await Witness(samples,text,token);
     }
     // The live reader often misspells a short request ("Mewe" for "Mute"), and changes its mind with every small
     // shift in timing. A clear request in the full reading then counts, in the person's usual loudness.

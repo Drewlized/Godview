@@ -134,6 +134,14 @@ internal sealed class Streaming : IDisposable
         // Tells the step log about sound that never became a sentence.
         internal static Action<string>? Ignored;
         readonly Streaming owner; // Who listens for the reasons can change while it runs.
+        int talkAt;bool talking;
+        bool StillTalking(){
+            if(recorded.Count-talkAt>=8000 || talkAt==0){
+                talkAt=recorded.Count;
+                talking=gate.ContainsSpeech(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(recorded)[^Math.Min(32000,recorded.Count)..]);
+            }
+            return talking;
+        }
         bool Speech(bool final){
             if(speech)return true;
             if(recorded.Count<2048 || (!final && recorded.Count-checkedAt<2560))return false;
@@ -222,6 +230,8 @@ internal sealed class Streaming : IDisposable
             bool silent=quiet>=gap;
             bool noiseTimeout=recorded.Count-endpoint>=(unread?32000:Math.Max(16000,gap));
             if(!silent && !noiseTimeout && !rested && !soon && recorded.Count<24*16000)return;
+            // Speech can be too soft for the live reader to catch a single word. Then it isn't cut while somebody still talks.
+            if(unread && !silent && !rested && !soon && recorded.Count<15*16000 && StillTalking())return;
             var said=near.Mine(recorded.ToArray());near.Note(said);
             // The end may be cut off, because it was another voice.
             if(near.CutAfter>0)Interlocked.Add(ref soundEnd,-(recorded.Count-near.CutAfter)/16);
@@ -255,7 +265,7 @@ internal sealed class Streaming : IDisposable
             if(keep<=4800)near.End(speech && said.Length>0);
             // The live reader may still have the last word before it. It must not begin the next sentence.
             if(soon){stream.Dispose();stream=decoder.CreateStream();stream.AcceptWaveform(16000,recorded.ToArray());}else decoder.Reset(stream);
-            speech=false;checkedAt=0;heard.Clear();stops=Stops;pendingText="";probability=null;last="";pending=false;asked=null;quiet=0;endpoint=-1;voiced=keep>4800?Math.Min(voiced,keep):0;
+            speech=false;checkedAt=talkAt=0;heard.Clear();stops=Stops;pendingText="";probability=null;last="";pending=false;asked=null;quiet=0;endpoint=-1;voiced=keep>4800?Math.Min(voiced,keep):0;
 
         }
         // Sound was left out, so what comes now may be the end of a sentence whose "don't" is gone. Until somebody
@@ -274,7 +284,7 @@ internal sealed class Streaming : IDisposable
             pause?.Invoke(null);owner.Exact.End();owner.OverRoom?.Forget();recorded.Clear();
             // A new stream, because the old one still holds sound from before the gap.
             stream.Dispose();stream=decoder.CreateStream();half=true;calm=0;
-            speech=false;checkedAt=0;heard.Clear();stops=Stops;pendingText="";probability=null;last="";pending=false;asked=null;quiet=0;endpoint=-1;voiced=0;near.End(false);
+            speech=false;checkedAt=talkAt=0;heard.Clear();stops=Stops;pendingText="";probability=null;last="";pending=false;asked=null;quiet=0;endpoint=-1;voiced=0;near.End(false);
         }
         public void Dispose(){stream.Dispose();gate.Dispose();nearest?.Dispose();}
     }
