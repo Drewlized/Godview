@@ -51,6 +51,15 @@ foreach(float usual in new[]{0f,.05f}){var soft=Fade(.35f);var f=Play(soft,usual
 // Known loudness: a TV at a fifth that begins in a still room is somebody else.
 var set=Room(60).Concat(Talk(200,.01f,5,4)).ToArray();Check(Play(set,.05f).N.Mine(set).Length==0,"a TV that begins in a still room isn't the person");
 var hum=After(fan[..(156*512)],false);Check(hum.Kept==hum.All,"the same with a fan");
-Check(After(Room(156),true).Kept==0,"while another app still plays sound, the softer voice after a pause counts as behind the person");
+// Music or a video plays, the loudness isn't known yet, and one sentence was loud. Seen on Drew's PC: every request after it was lost.
+foreach(int pause in new[]{60,156}){var still=After(Room(pause),true);Check(still.Kept==still.All,"the same while another app plays that the microphone doesn't hear, after "+pause*.032+" s");}
+var video=After(Talk(156,.006f,8,6),true);Check(video.Kept>90*512,"the same over a softer video in the room ("+video.Kept/512+" of "+video.All/512+" blocks stay)");
+// The video is all there is. It must not become the person, also not after a pause of a second in it.
+(int Kept,int Mine) Video(int silent){
+    bool playing=true;var n=new NearVoice{Usual=()=>0,Playing=()=>playing};int mine=0,hush=0;
+    void Feed(float[] x){for(int i=0;i+512<=x.Length;i+=512){var b=x[i..(i+512)];double l=Level(b);hush=l<.001?hush+1:0;playing=hush<=31;if(n.Hear(b,l))mine++;}}
+    Feed(Talk(100,.12f,3,5));n.End(true);Feed(Talk(120,.025f,8,6));Feed(Room(silent));n.End(false);mine=0;var on=Talk(150,.025f,9,6);Feed(on);return (n.Mine(on).Length,mine);
+}
+foreach(int silent in new[]{0,15,30,60,150})Check(Video(silent).Kept==0,"a video that goes on after "+silent*.032+" s without sound isn't the person");
 var block=tv[..512];Check(Level(alone.N.Quieted(block,false))<Level(block)*.05,"the live reader gets it turned down");
 Console.WriteLine(bad==0?"ALL PASSED":bad+" FAILED");return bad;

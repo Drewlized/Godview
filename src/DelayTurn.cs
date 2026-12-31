@@ -28,6 +28,7 @@ public partial class Popup
     Forms.ToolStripMenuItem? waitMenu;
     (string Text,DelayedAct Act)? dueAct;
     bool startingWait;
+    int soundSwitches;
 
     void SetupWaiting()
     {
@@ -102,7 +103,8 @@ public partial class Popup
     }
     void WaitTick()
     {
-        var now=DateTimeOffset.UtcNow;bool changed=false;
+        var now=DateTimeOffset.UtcNow;
+        bool changed=soundSwitches!=Actions.Volume.Switches && waiting.DropSoundBack();soundSwitches=Actions.Volume.Switches;
         foreach(var item in waiting.Items){
             var step=WaitingList.Next(item,now,FreeForWaiting);
             if(step==WaitingStep.Ring){
@@ -198,7 +200,7 @@ public partial class Popup
         if(plan!=null){
             if(plan.Question!=null || !plan.Changes)return null;
             return new(plan.Warning,async(said,target,ct)=>{
-                if(plan.Page==null && plan.Controls is [{Kind:"media",Scope:""} song] && VideoContext(target))
+                if(plan.Page==null && plan.Controls is [{Kind:"media",Scope:"",Action:not "replay"} song] && VideoContext(target))
                     return await Playback(new VideoGoal(song.Action=="play"?"resume":song.Action),said,target,null,ct);
                 return await RunWindowsPlan(plan,target,ct)??"No music app is offering controls right now. Nothing was changed.";
             });
@@ -223,7 +225,15 @@ public partial class Popup
             waiting.Remove(asked);WaitingChanged();return $"Okay. I won’t do “{asked.Title}”.";
         }
         var now=DateTimeOffset.UtcNow;
-        if(DelayCommand.Read(q) is {} command)return CommandWaiting(command,now);
+        if(DelayCommand.Read(q) is {} command)return CommandWaiting(command,now,q);
+        if(DelayRequest.MuteUntil(q,now,TimeZoneInfo.Local) is {} back && Navigate.IsChecked==true && Actions.Plan("mute",target,out var mute)!=null && mute!=null){
+            if(waiting.Full)return Many();
+            await TaskCheckpoint(token);RequireReadyToDispatch();mute();
+            // A new length replaces the old one.
+            waiting.DropSoundBack();soundSwitches=Actions.Volume.Switches;
+            waiting.Add(new(DelayKind.SoundBack,"unmute",back),now);WaitingChanged();
+            return $"Muted. The sound comes back {Clock(back)}, or say “unmute”.";
+        }
         var (wanted,problem)=DelayRequest.Read(q,now,TimeZoneInfo.Local);
         if(wanted==null)return problem;
         string when=Clock(wanted.Due);
@@ -245,13 +255,14 @@ public partial class Popup
             (wanted.Due-now>TimeSpan.FromHours(2)?" Godview has to be running then, and the PC awake.":"");
         string Many()=>$"{WaitingList.Most} things are already waiting. Cancel one first.";
     }
-    string? CommandWaiting(DelayCommand command,DateTimeOffset now)
+    string? CommandWaiting(DelayCommand command,DateTimeOffset now,string q)
     {
         if(command.Action is "keep" or "forget")return KeepAfterRestart(command.Action=="keep");
+        if(command.Action=="list" && !waiting.Any)return "Nothing is waiting. Say “wake me up at seven” or “set a timer for ten minutes”.";
         if(command.Action=="list")return waiting.Text(now,TimeZoneInfo.Local,CultureInfo.CurrentCulture);
         // Without anything waiting, "stop the timer" can be about the page in front.
-        if(!waiting.Any)return null;
-        var found=waiting.Named(command);
+        if(!waiting.Any)return Regex.IsMatch(q,@"(?i)\b(?:alarms?|reminders?)\b")?"Nothing is waiting, so there is nothing to cancel.":null;
+        var found=waiting.Named(command,now,TimeZoneInfo.Local);
         if(found.Length==0)return "I have nothing like that waiting.\n"+waiting.Text(now,TimeZoneInfo.Local,CultureInfo.CurrentCulture);
         if(command.Action=="cancel" && found.Length>1)
             return "Which one? "+string.Join(", ",found.Select(i=>$"“{i.Title}” in {WaitingList.Left(i.Due-now)}"))+". You can also say “cancel all timers”, or press the cross beside it.";
