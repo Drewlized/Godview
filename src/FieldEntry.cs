@@ -57,7 +57,13 @@ public static partial class Desktop
         var focus=AutomationElement.FocusedElement;
         if(!field.Element.Current.HasKeyboardFocus || focus==null || !Automation.Compare(focus,field.Element))return "I found the field, but the cursor didn’t go into it.";
         guard();
-        return InsertFocused(h,entry.Text,token)?"":"I leave that field to you.";
+        // A page that is still scrolling reports the field as out of view for a moment. A refusal has typed nothing.
+        for(int i=0;i<4;i++){
+            if(InsertFocused(h,entry.Text,token))return "";
+            if(token.WaitHandle.WaitOne(150))token.ThrowIfCancellationRequested();
+            guard();
+        }
+        return "I leave that field to you.";
     }
     // A field further down or up the page is there, but out of view. Only the one field with that name is brought in.
     static bool ShowField(IntPtr h,string name,CancellationToken token)
