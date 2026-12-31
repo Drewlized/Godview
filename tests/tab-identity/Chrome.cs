@@ -118,7 +118,7 @@ internal static partial class Chrome
             int Tabs() => chrome.FindAll(TreeScope.Descendants,
                     new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem))
                 .Cast<AutomationElement>().Count(t => t.Current.Name.StartsWith("P010 "));
-            void WaitForStrip(int count) {
+            void WaitForStrip(int count, int quietMs = 160) {
                 // Chrome can remove a tab before its neighbors finish resizing.
                 // Observe the same geometry that SelectBrowserTab guards at commit.
                 var stable = Stopwatch.StartNew();
@@ -132,7 +132,7 @@ internal static partial class Chrome
                             .Where(t => t.Name.StartsWith("P010 ") && t.IsEnabled && !t.IsOffscreen)
                             .Select(t => (t.Name, t.BoundingRectangle)).ToArray();
                         if (strip.Length == count && previous.SequenceEqual(strip))
-                            return stable.ElapsedMilliseconds >= 160;
+                            return stable.ElapsedMilliseconds >= quietMs;
                         previous = strip;
                     } catch (ElementNotAvailableException) { previous = []; }
                     stable.Restart();
@@ -278,7 +278,8 @@ internal static partial class Chrome
                 "Expected Bravo before close");
             Invoke(Unique(bravo, ControlType.Button, "Close"));
             Verify("Charlie");
-            WaitForStrip(2);
+            // Closing can remove a tab before Chrome starts expanding its neighbors.
+            WaitForStrip(2, quietMs: 500);
             Route("switch tabs", "Alpha");
             Route("switch to the other tab", "Charlie");
             var reopen = Method("ReopenTab").CreateDelegate<Func<nint, CancellationToken, Action, string>>();
