@@ -73,13 +73,13 @@ public partial class Popup
     bool Softer(float[] samples)=>Loudness is {Sure:true} or {Rough:true} && Loudness is {} known && known.Loudness(samples)<known.Usual*.5f;
     // With a video playing, or a voice from across the room, only words that make sense for an assistant count.
     bool ForMe(string words,float[] samples){
-        bool playing=OtherSoundDuring(samples),far=FarVoice(samples),soft=far || Softer(samples);
+        bool playing=OtherSoundDuring(samples),far=FarVoice(samples),soft=far || Softer(samples),own=KnowsVoice && !soft;
         bool answers=AnswerExpected,named=AssistantAddress.SaysName(words);
-        if(MeantForMe.Decide(words,answers,named,playing,soft,session!=null)){meantAt=Now;return true;}
+        if(MeantForMe.Decide(words,answers,named,playing,soft,session!=null,ownLoudness:own)){meantAt=Now;return true;}
         // "The other one" counts for a while after a request or GODVIEW's own answer. Only words like that: a video
         // that GODVIEW just started talks in the same seconds. What gets in here never makes the while longer.
         if(meantAt>0 && !far && Now-Math.Max(meantAt,voice.OutputReference.LastSound)<20000 &&
-            MeantForMe.Decide(words,answers,named,playing,soft,session!=null,soonAfter:true))return true;
+            MeantForMe.Decide(words,answers,named,playing,soft,session!=null,soonAfter:true,ownLoudness:own))return true;
         // A yes that comes after its question ran out does nothing. The rest of that sentence is over with it.
         if(session==null && mode!=4 && !answers)DropWaitingParts();
         return false;

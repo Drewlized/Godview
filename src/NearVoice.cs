@@ -39,7 +39,7 @@ internal sealed class NearVoice
     double Memory=>!nearer && Playing?.Invoke()==true && !Known && earlier>0?earlier:before*Kept;
     internal double Voice=>Math.Max(blocks>=top.Length?top[^1]:0,Math.Max(Memory,(Usual?.Invoke()??0)*.8));
     // Just above the loudest moments of the softer voice, and never close to the person's own.
-    double other;
+    double other,bits;bool remains;
     double Limit=>Math.Clamp(other*1.5,Voice*Least,Voice*Most);
 
     /// <summary>Takes one block and says whether it can belong to the person.</summary>
@@ -68,13 +68,19 @@ internal sealed class NearVoice
         for(int j=n-1;j>=0;j--){since=recent[(oldest+j)%recent.Length]>=loud?0:since+1;if(since<=Own)own[j]=true;}
         for(int j=0;j<n;j++){float r=recent[(oldest+j)%recent.Length];if(r<voice*Soft && !own[j]){sorted[soft++]=r;if(r>Math.Max(.0009,voice*Silent))talk++;}}
         // While the person talks on without a pause there is nothing new to go by, and what was true stays true.
-        bool left=Removing && Known && soft>=16 && talk>=6;
-        if(soft>=16)behind=left || talk>=soft*(behind?.45:.6);
+        // What echo removal leaves is far softer than the person, and it is known from the time before their first loud word.
+        // Afterwards the person's own words may get softer too, and those are not bits of a video.
+        bool open=true;for(int j=0;j<n && open;j++)open=recent[(oldest+j)%recent.Length]<loud;
+        if(!Removing || !Known)bits=0;
+        else if(open && soft>=16 && talk>=6){Array.Sort(sorted,0,soft);double most=sorted[soft*98/100];bits=most<voice*.3?Math.Max(bits,most):0;}
+        bool left=bits>0 && (open || blocks>8);
+        if(soft>=16)behind=talk>=soft*(behind?.45:.6);
         if(behind && soft>=16){
             // Talk rises and falls. A fan or a hum stays the same, and soft speech over it still counts.
             Array.Sort(sorted,0,soft);other=sorted[soft*9/10];
-            behind=left || sorted[soft*6/10]>sorted[soft*15/100]*1.4;
+            behind=sorted[soft*6/10]>sorted[soft*15/100]*1.4;
         }
+        remains=left;if(remains){behind=true;other=bits;}
         // The room was still just before the first word, so what gets softer or louder now is the same person. Looked at
         // again when somebody much louder comes in: over a video it wasn't still before them.
         if(rms>=Math.Max(.003,voice*.06)){
@@ -164,6 +170,13 @@ internal sealed class NearVoice
         }
         for(int i=0;i<n;i++)mine[i]=level[i]>=clear;
         Grow(Math.Max(limit,clear*.65),12);Grow(limit,4);
+        // Behind the person are only bits that echo removal left. From the first clear word on, everything above them is
+        // the person's own, also a softer end after a short pause.
+        if(remains && softer==other){
+            int start=Array.IndexOf(mine,true),end=start;double above=Math.Max(softer*1.5,voice*.06);
+            for(int i=start+1;start>=0 && i<n && i-end<=24;i++)if(level[i]>=above)end=i;
+            for(int i=start+1;start>=0 && i<=end;i++)mine[i]=true;
+        }
         // Soft beginnings and endings of a word sit within 0.16 s of its loud part. The farther ones are turned down a little.
         const int Near=5,Whole=2;
         var open=new bool[n];var gains=new float[n];Array.Fill(gains,.03f);
@@ -188,6 +201,6 @@ internal sealed class NearVoice
             if(mark>before*Kept){before=nearer?Math.Max(mark,before*.5):mark;rested=1;settled=mark;}
         }
         if(said){video=0;apart=0;}
-        nearer=false;Array.Clear(top);blocks=0;alone=false;started=0;peak=0;
+        nearer=false;Array.Clear(top);blocks=0;alone=false;started=0;peak=0;bits=0;remains=false;
     }
 }
