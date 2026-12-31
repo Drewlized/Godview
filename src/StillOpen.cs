@@ -18,9 +18,14 @@ internal static class StillOpen{
     // The sentence itself stops in the middle.
     static readonly Regex Middle=new(@"^(?!.*\b(?:what|who|whom|where|which|how|that'?s)\b).*\b(?:and|or|the|a|an|to|with|for|from|my|your|of|um|uh)$",Fast);
     static readonly Regex Searching=new(@"\w\W+(?:um+|uh+|erm)\W*$",Fast);
+    const string Um=@"(?:\W*\b(?:um+|uh+|erm))+\W*$";
+    static readonly Regex Halting=new(@"^\W*(?:(?:no|oh|okay|ok|please|just|hey|godview)\W+)*(?:stop|cancel|abort|halt|quiet|never ?mind)(?:\W+(?:it|that|this|now|please|stop|everything))*"+Um,Fast);
+    static readonly Regex Answering=new(@"^\W*(?:(?:yes|yeah|yep|yup|sure|okay|ok|no|nope|nah|wait|hold on|hang on|don'?t|do it|go ahead|please|it|that)\W*)+"+Um,Fast);
     internal static int Wait(string words){
         // Nobody ends with "um". The word they look for can take longer.
-        if(Searching.IsMatch(words))return 40000;
+        // A stop never waits for it. A yes or a no waits no longer than before: "yes, um, no" has to end before it counts.
+        if(Halting.IsMatch(words))return 0;
+        if(Searching.IsMatch(words) && !Answering.IsMatch(words))return 40000;
         bool asked=words.TrimEnd().EndsWith('?');
         words=words.Trim().TrimEnd('.','?','!',',','\u2026');
         return words.Length==0 || Done.IsMatch(words)?0:Never.IsMatch(words) || !asked && words.Contains(' ') && Middle.IsMatch(words)?24000:Maybe.IsMatch(words)?12000:0;
