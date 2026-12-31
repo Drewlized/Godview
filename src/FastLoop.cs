@@ -48,6 +48,8 @@ internal interface IFastWorld{
     // The same out of the reading that the plan was made from, when one short look says that the control is still at
     // that place. Never the last word: right before a press everything is read again.
     Task<FastSeen> Glance(FastTarget target,CancellationToken token)=>Task.FromResult(new FastSeen(SceneMatch.Stale));
+    // Whether a control has exactly this name, also where it is scrolled out of view. Not knowing counts as yes.
+    Task<bool> Anywhere(string name,CancellationToken token)=>Task.FromResult(false);
     // Whether the window shows other names now than right before the last press. Some windows, such as Settings, send no signal.
     Task<bool> Differs(CancellationToken token)=>Task.FromResult(false);
     // A page can bring up buttons by itself while it loads.
@@ -97,7 +99,7 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
         ct.ThrowIfCancellationRequested();
         var why=FastScope.Judge(request,plan,lasting,notes.Pressed());
         if(why!=FastWhy.None){notes.Add(FastEvent.HandedBack,"",why);return Task.FromResult(new FastResult(why,0,false,false));}
-        return Carry(plan.Steps.Select(s=>new KnownStep(KnownDo.Press,[s.Label],Wait:s.WaitMs,
+        return Carry(plan.Steps.Select(s=>new KnownStep(KnownDo.Press,[s.Label],Not:FastAsked.Longer(request,s.Label) is {} longer && !plan.Steps.Any(o=>FastScope.Words(o.Label)==longer)?longer:"",Wait:s.WaitMs,
             Then:s.Expect.Length==0?null:s.Gone?new(Gone:[s.Expect]):new(See:[s.Expect]))).ToArray(),false,notes,ct);
     }
 
@@ -302,6 +304,7 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
                     continue;
                 }
             }
+            if(step.Not.Length>0 && !step.Not.EndsWith(" button",StringComparison.Ordinal) && await world.Anywhere(step.Not,token))return No(FastWhy.Ambiguous);
             long began=inbox.Now;
             var may=await world.May(step,at,token);
             // It may still have been sliding while it was read. That is no refusal, and nothing to ask about.
@@ -334,6 +337,8 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
                 continue;
             }
             token.ThrowIfCancellationRequested();
+            // "Photos page" was said, and it is there now too. A window that was still filling up had only "Photos" when the plan was made.
+            if(step.Not.Length>0 && target!=null && world.Also(new([step.Not])).Match!=SceneMatch.Missing)return No(FastWhy.Ambiguous);
             // On a page that is still changing by itself, a new button may have nothing to do with the press.
             fresh=!proof.Any && (!world.Web || inbox.QuietMs>=StillMs) && step.Do==KnownDo.Press && next!=null && target!=null && world.Also(next).Match==SceneMatch.Missing;
             long before=inbox.Version;

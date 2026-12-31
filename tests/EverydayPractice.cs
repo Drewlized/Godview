@@ -37,7 +37,8 @@ internal static partial class EverydayTrial{
         var random=new Random(seed);
         foreach(string n in quick.Where(n=>!Desktop.OrdinaryClick("Button",n,"click "+n.ToLowerInvariant())).Concat(links.Where(n=>!Desktop.OrdinaryClick("Hyperlink",n,"click "+n.ToLowerInvariant()))).Concat(asks.Where(n=>Desktop.OrdinaryClick("Button",n,"click "+n.ToLowerInvariant()))))Log("NAME in the wrong list: "+n);
         string[] places=part=="pages"?["Edge","Chrome"]:["older window","newer window"];
-        if(part=="real"){await Real(all,stops,random,()=>time.Elapsed.TotalMinutes<minutes);memory=process.PrivateMemorySize64;handles=process.HandleCount;}
+        if(part=="same"){await Same(all,random);memory=process.PrivateMemorySize64;handles=process.HandleCount;}
+        else if(part=="real"){await Real(all,stops,random,()=>time.Elapsed.TotalMinutes<minutes);memory=process.PrivateMemorySize64;handles=process.HandleCount;}
         else for(int round=0;round<rounds && time.Elapsed.TotalMinutes<minutes;round++)foreach(string place in places)foreach(string kind in kinds){
             if(time.Elapsed.TotalMinutes>=minutes)break;
             try{
@@ -96,8 +97,10 @@ internal static partial class EverydayTrial{
 
     // The same way as in the program: is it a list, then the plan, then the loop. One reading serves until the first press.
     static List<string> lastPressed=[];
+    // What was opened or brought into view on the way, and when.
+    static readonly List<string> steps=[];
     static async Task<(FastResult? Result,List<long> At,long End,string Said)> Go(nint h,string request,CancellationToken token,List<long>? told=null){
-        var at=told??[];var pressed=lastPressed=new List<string>();FastScreen? seen=null;var time=Stopwatch.StartNew();
+        var at=told??[];steps.Clear();var pressed=lastPressed=new List<string>();FastScreen? seen=null;var time=Stopwatch.StartNew();
         Desktop.FastDesk? desk=null;
         FastMay Judge(SecondCheck.Step s){
             var found=SecondCheck.Examine(request,s,pressed);
@@ -105,13 +108,13 @@ internal static partial class EverydayTrial{
         }
         FastPlanner Planner(){bool first=true;return new(async t=>{if(first && seen!=null){first=false;return desk!.From(seen);}first=false;return seen=await desk!.Screen(t);},null,Desktop.LastingEffect,TimeProvider.System,true);}
         desk=Desktop.FastDesk.For(h,Desktop.Measure(),new(t=>{t.ThrowIfCancellationRequested();return Task.CompletedTask;},()=>{},_=>Task.FromResult<IDisposable>(new Free()),null,
-            Judge:Judge,Did:(act,label,_)=>{if(act!="look"){pressed.Add(label);at.Add(time.ElapsedMilliseconds);}}))!;
+            Judge:Judge,Did:(act,label,_)=>{steps.Add(act+" "+label+" "+time.ElapsedMilliseconds);if(act!="look"){pressed.Add(label);at.Add(time.ElapsedMilliseconds);}}))!;
         var planner=Planner();var plan=await planner.Next(request,[],token);
         long planned=time.ElapsedMilliseconds;
         if(!(plan is {Steps.Count:>1} || plan!=null && planner.Hidden))return (null,at,time.ElapsedMilliseconds,"not started, "+planner.No);
         var loop=new FastLoop(desk,null,Desktop.LastingEffect,TimeProvider.System,desk);
         var r=await FastTask.Run(request,Planner(),loop,new(),token);
-        return (r,at,time.ElapsedMilliseconds,$"{r.Why} after {r.Done}. Plan {planned} ms. {loop.Tried} {desk.Trouble}");
+        return (r,at,time.ElapsedMilliseconds,$"{r.Why} after {r.Done}. Plan {planned} ms. {(at.Count>0 && at[0]>1500?string.Join(", ",steps)+", tried "+string.Join(", ",loop.Went)+". ":"")}{loop.Tried} {desk.Trouble}");
     }
 
     static async Task<Outcome> Ask(Ground ground,Random random){
