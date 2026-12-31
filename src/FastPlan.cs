@@ -113,6 +113,21 @@ internal static class FastAsked{
         string said=FastScope.Words(request)+" ";
         return request.Length<=400 && Verb.IsMatch(said[Lead.Match(said).Length..]);
     }
+    // The name together with a "page", "tab" or "menu" that was said after it. Null when nothing like that was said.
+    internal static string? Longer(string request,string label)=>
+        Regex.Match(FastScope.Words(request),@"\b"+Regex.Escape(FastScope.Words(label))+@" (?:button|tab|link|page|menu|section|option|icon|item)\b",Plain) is {Success:true} m?m.Value:null;
+    // At least two presses, and the last name is whole: a control has exactly this name, or it has a "click" of its own.
+    internal static bool Whole(string request,IEnumerable<string> labels){
+        var names=labels.ToArray();
+        return Read(request,names,out var said) is {Length:>1} parts && parts.Length<=FastScope.MaxSteps && (said[^1] || names.Any(n=>FastScope.Words(n)==parts[^1]));
+    }
+    // What is said after a list: "and then Print" is "click print". Anything that isn't more of the same stays as it is.
+    internal static string More(string words){
+        if(Regex.Match(words,@"^\s*(?:(?:and|then|next|after that|also)\b[\s,]*)+",RegexOptions.IgnoreCase|Plain) is not {Success:true} join)return words;
+        string rest=words[join.Length..].Trim();
+        if(Read(rest,[])!=null)return rest;
+        return rest.Length>0 && Read("click "+rest,[])!=null?"click "+rest:words;
+    }
     internal static bool Finished(string request,IReadOnlyList<string> pressed)=>Read(request,pressed) is {} parts && parts.Length==pressed.Count && Follows(parts,pressed);
     // The labels are the first parts of the request, in order.
     internal static bool Follows(string[] parts,IReadOnlyList<string> labels)=>

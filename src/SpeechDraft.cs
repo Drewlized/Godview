@@ -7,6 +7,8 @@ namespace DrewOrbit;
 // Dispatcher-owned. A queued final must carry the key that produced its decode.
 internal sealed class SpeechDraft(string key,Task<string> text,CancellationTokenSource source):IDisposable{
     internal Task<string> Text=>text;
+    // The careful reading is a whole list of presses. The live reader only catches up after that.
+    internal bool WholeList;
     internal bool Matches(string revisedKey)=>key==revisedKey;
 
     internal static SpeechDraft? Take(ref SpeechDraft? slot){
