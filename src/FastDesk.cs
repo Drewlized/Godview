@@ -23,7 +23,10 @@ public static partial class Desktop{
     // One window for the fast loop. It reads names and places of controls through
     // Windows, takes no picture, and presses through the same checks as today.
     internal sealed partial class FastDesk:IFastWorld{
-        const int ReadMs=1500,CheckMs=7000;
+        const int CheckMs=7000;
+        // Programs made with Qt need longer until a large window is read, such as the settings of VLC.
+        int ReadMs=>slow??=Regex.IsMatch(ClassOf(window),@"^Qt\d+QWindow")?4000:1500;
+        int? slow;
         // The kinds that the screen index reads, and text for what should appear.
         static readonly ControlType[] kinds=[ControlType.Button,ControlType.TabItem,ControlType.MenuItem,ControlType.Edit,ControlType.ComboBox,
             ControlType.ListItem,ControlType.TreeItem,ControlType.Hyperlink,ControlType.RadioButton,ControlType.CheckBox,ControlType.Text];
@@ -78,6 +81,12 @@ public static partial class Desktop{
             GetWindowThreadProcessId(window,out uint a);GetWindowThreadProcessId(front,out uint b);
             string now=" "+FastScope.Words(Name(front))+" ";
             return a==b && title.Any(t=>now.Contains(" "+FastScope.Words(t)+" ",StringComparison.Ordinal));
+        }
+        // VLC carries out what is chosen in a menu, and leaves the menu open in front of the window.
+        public void CloseMenu(){
+            if(Program!="vlc")return;
+            Thread.Sleep(150);
+            foreach(nint menu in OpenMenus(window))RequestClose(menu,0x10,0,0);
         }
         // The window at the end of the line of owners. GetAncestor skips owners of windows that are no pop-ups.
         internal static nint OwnerOf(nint h){
@@ -421,6 +430,8 @@ public static partial class Desktop{
             var fits=current?.Items.Select((item,i)=>(item,i)).Where(x=>KnownSteps.Kinds(step.Role).Contains(x.item.Kind) && x.item.Rect.Contains(middle) && Same(x.item.Full.Length>0?x.item.Full:x.item.Label,at.Label)).ToArray();
             if(step.Do==KnownDo.Set && fits is {Length:>1} && fits.Where(x=>Switchable(x.item.Element)).ToArray() is {Length:>0} real)fits=real;
             fits=KnownSteps.Meant(step.Role,fits??[],x=>x.item.Kind);
+            // VLC lists its menus twice while a video plays. The same name, kind and place is the same control.
+            fits=fits.DistinctBy(x=>(x.item.Kind,x.item.Label,x.item.Full,x.item.Rect)).ToArray();
             return fits is {Length:1}?(fits[0].i+1).ToString():"";
         }
 

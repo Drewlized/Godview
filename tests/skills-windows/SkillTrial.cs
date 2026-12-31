@@ -135,13 +135,45 @@ internal static class SkillTrial{
         var read=Task.Run(()=>{var a=AutomationElement.FocusedElement;return a==null?"":Kind(a.Current.ControlType)+" “"+a.Current.Name+"”";});
         try{return read.Wait(3000)?read.Result:"";}catch(AggregateException){return "";}
     }
-    sealed record Scene(nint Front,string Title,string Focus,Box Place,Item[] Items,int Count);
+    sealed record Scene(nint Front,string Title,string Focus,Box Place,Item[] Items,int Count,double Line=0);
     static Scene Look(string process){var f=GetForegroundWindow();
         // A menu or an explanation of File Explorer can be in front. What it did shows in the window behind it.
         if(process=="explorer" && GetWindow(f,4) is var owner && owner!=0){var c=new StringBuilder(120);GetClassName(f,c,120);if(c.ToString().Contains("PopupWindowSiteBridge"))f=owner;}
-        GetWindowRect(f,out var b);return new(f,Desktop.Name(f),Focus(),b,Items(f),Windows(process).Length);}
+        GetWindowRect(f,out var b);return new(f,Desktop.Name(f),Focus(),b,Items(f),Windows(process).Length,process=="notepad"?Line(f):0);}
+    // How tall the first line of the text is. Notepad's zoom shows in nothing else that can be read.
+    static double Line(nint h){
+        var read=Task.Run(()=>AutomationElement.FromHandle(h).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document)) is {} d && d.TryGetCurrentPattern(TextPattern.Pattern,out var t)?
+            ((TextPattern)t).DocumentRange.GetBoundingRectangles().Select(r=>r.Height).DefaultIfEmpty(0).First():0);
+        try{return read.Wait(3000)?read.Result:0;}catch(AggregateException){return 0;}
+    }
+    // Programs with Windows' own menus say themselves which entries are ticked.
+    [DllImport("user32.dll")] static extern nint GetMenu(nint h);
+    [DllImport("user32.dll")] static extern int GetMenuItemCount(nint m);
+    [DllImport("user32.dll")] static extern nint GetSubMenu(nint m,int at);
+    [DllImport("user32.dll")] static extern uint GetMenuState(nint m,uint at,uint how);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetMenuString(nint m,uint at,StringBuilder text,int most,uint how);
+    [DllImport("user32.dll",EntryPoint="SendMessageW")] static extern nint Ask(nint h,uint what,nint a,nint b);
+    static bool Ticked(nint menu,string name){
+        for(int i=0;menu!=0 && i<GetMenuItemCount(menu);i++){
+            var t=new StringBuilder(200);GetMenuString(menu,(uint)i,t,200,0x400);
+            if(t.ToString().Split('\t')[0].Replace("&","").Equals(name,StringComparison.OrdinalIgnoreCase)){Log($"  menu “{name}” {GetMenuState(menu,(uint)i,0x400)&0xFF:X}");return (GetMenuState(menu,(uint)i,0x400)&8)!=0;}
+            if(GetSubMenu(menu,i) is var inner && inner!=0 && Ticked(inner,name))return true;
+        }
+        return false;
+    }
+    static nint Editor(nint h){
+        nint found=0;EnumChildWindows(h,(w,_)=>{var c=new StringBuilder(60);GetClassName(w,c,60);if(found==0 && IsWindowVisible(w) && c.ToString()=="Scintilla")found=w;return found==0;},0);return found;
+    }
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(nint h,Each each,nint extra);
+    static bool Pixel(string v){
+        var m=Regex.Match(v,@"^(\d+),(\d+)=(\w+)$");Press("Ctrl+S");Thread.Sleep(1500);
+        using var b=new Bitmap(new MemoryStream(File.ReadAllBytes(Path.Combine(Files,"made-up.png"))));
+        int x=int.Parse(m.Groups[1].Value),y=int.Parse(m.Groups[2].Value);string now=x<b.Width && y<b.Height?$"{b.GetPixel(x,y).ToArgb()&0xFFFFFF:X6}":"";
+        Log($"  picture {b.Width}x{b.Height}, at {x},{y}: {now}");return now==m.Groups[3].Value;
+    }
 
     static string Saved(){Press("Ctrl+S");Thread.Sleep(500);string s=Regex.Replace(File.ReadAllText(Path.Combine(Files,opened)),@"\s+"," ");Log("  saved: "+Cut(s,120));return s;}
+    static string Raw(){Press("Ctrl+S");Thread.Sleep(500);return File.ReadAllText(Path.Combine(Files,opened),Encoding.Latin1);}
     static string Clip(){string s="";var t=new Thread(()=>{try{s=System.Windows.Clipboard.GetText();}catch(COMException){}});t.SetApartmentState(ApartmentState.STA);t.Start();t.Join();Log("  clipboard: "+Cut(s,120));return s;}
     // Calculator: what comes back out of its memory.
     static bool Recalled(string n){Press("Ctrl+R");Thread.Sleep(500);string s=string.Join(",",Items(GetForegroundWindow()).Select(i=>i.Name).Where(x=>x.StartsWith("Display is")));Log("  memory: "+s);return s=="Display is "+n;}
@@ -174,6 +206,12 @@ internal static class SkillTrial{
             // What the program itself offers to undo, first entry of its Edit menu.
             "saved"=>Regex.IsMatch(Saved(),v),"clip"=>Regex.IsMatch(Clip(),v),
             "memory"=>Recalled(v),
+            "text"=>now.Items.Any(i=>Regex.IsMatch(i.Name,v)) && !was.Items.Any(i=>Regex.IsMatch(i.Name,v)),
+            "id"=>now.Items.Any(i=>i.Id==v) && !was.Items.Any(i=>i.Id==v),"kind"=>now.Items.Any(i=>i.Kind==v) && !was.Items.Any(i=>i.Kind==v),
+            "state"=>now.Items.Any(i=>Named(i,v.Split('=')[0]) && i.State.Contains(v.Split('=',2)[1])),"nostate"=>now.Items.Any(i=>Named(i,v.Split('=')[0])) && !now.Items.Any(i=>Named(i,v.Split('=')[0]) && i.State.Contains(v.Split('=',2)[1])),
+            "topmost"=>(GetWindowLong(now.Front,-20)&8)!=0 && now.Front!=0,"taller"=>was.Line>0 && now.Line>0 && Math.Sign(now.Line-was.Line)==int.Parse(v),
+            "menu"=>Ticked(GetMenu(now.Front),v),"raw"=>Regex.IsMatch(Raw(),v),"pixel"=>Pixel(v),
+            "ask"=>Regex.Match(v,@"^(\d+),(\d+)=(.*)$") is var q && Regex.IsMatch(Ask(Editor(now.Front),uint.Parse(q.Groups[1].Value),nint.Parse(q.Groups[2].Value),0).ToString(),"^(?:"+q.Groups[3].Value+")$"),
             "undo"=>Undo().Contains(v,StringComparison.OrdinalIgnoreCase),
             _=>throw new Exception("unknown expectation "+e)};
     }
@@ -187,7 +225,7 @@ internal static class SkillTrial{
 
     // ---- Programs in a known state ----
     static void Press(string combo){
-        var keys=combo.Split('+').Select(k=>(byte)(k switch{"Ctrl"=>17,"Shift"=>16,"Alt"=>18,"Enter"=>13,"Tab"=>9,"Esc"=>27,"Down"=>40,"Up"=>38,"Left"=>37,"Right"=>39,"Home"=>36,"End"=>35,"Space"=>32,"PageDown"=>34,"PageUp"=>33,
+        var keys=combo.Split('+').Select(k=>(byte)(k switch{"Ctrl"=>17,"Shift"=>16,"Alt"=>18,"Enter"=>13,"Tab"=>9,"Esc"=>27,"Down"=>40,"Up"=>38,"Left"=>37,"Right"=>39,"Home"=>36,"End"=>35,"Space"=>32,"PageDown"=>34,"PageUp"=>33,"Plus"=>0xBB,"Minus"=>0xBD,
             {Length:1}=>char.ToUpperInvariant(k[0]),_ when k[0]=='F'=>111+int.Parse(k[1..]),_=>throw new Exception("key "+k)})).ToArray();
         foreach(byte k in keys)keybd_event(k,0,k is >=33 and <=40?1u:0,0);
         foreach(byte k in keys.Reverse())keybd_event(k,0,(k is >=33 and <=40?1u:0)|2,0);
@@ -217,7 +255,7 @@ internal static class SkillTrial{
     static readonly Dictionary<string,string> process=new(){["chrome"]="chrome",["edge"]="msedge",["explorer"]="explorer",["settings"]="systemsettings",["obs"]="obs64",["youtube"]="chrome",["firefox"]="firefox",["vlc"]="vlc",["audacity"]="audacity",["npp"]="notepad++",["calculator"]="applicationframehost",["mediaplayer"]="applicationframehost",["snipping"]="snippingtool",["notepad"]="notepad",["paint"]="mspaint",["photos"]="photos"};
     // The programs that come with Windows 11: how they start, the program to end, and their window.
     static readonly Dictionary<string,(string Id,string Ends,string Title)> store=new(){["calculator"]=("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App","calculatorapp","^Calculator$"),["mediaplayer"]=("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic","microsoft.media.player","Media Player$"),["snipping"]=("Microsoft.ScreenSketch_8wekyb3d8bbwe!App","snippingtool","Snipping Tool"),
-        ["notepad"]=("Microsoft.WindowsNotepad_8wekyb3d8bbwe!App","notepad","Notepad$"),["paint"]=("Microsoft.Paint_8wekyb3d8bbwe!App","mspaint","Paint$"),["photos"]=("Microsoft.Windows.Photos_8wekyb3d8bbwe!App","photos","Photos|made-up")};
+        ["notepad"]=("Microsoft.WindowsNotepad_8wekyb3d8bbwe!App","notepad","Notepad$"),["paint"]=("Microsoft.Paint_8wekyb3d8bbwe!App","mspaint","Paint$"),["photos"]=("Microsoft.Windows.Photos_8wekyb3d8bbwe!App","photos","Photos|Photo Viewer|made-up")};
 
     static IEnumerable<string> pagesOf(int count)=>Enumerable.Range(1,count).Select(i=>"\""+Url($"page{i}.html")+"\"");
     static nint Open(Row row){
@@ -255,12 +293,16 @@ internal static class SkillTrial{
             Thread.Sleep(500);
         }else if(row.App=="npp"){
             CloseAll(name);opened=first;
-            File.WriteAllText(Path.Combine(Files,"lines.txt"),"pear\r\napple\r\n\r\nbanana\r\napple");File.WriteAllText(Path.Combine(Files,"code.py"),"def one():\r\n    return 1\r\n\r\ndef two():\r\n    return 2\r\n");
+            File.WriteAllText(Path.Combine(Files,"lines.txt"),"pear\r\napple\r\n\r\nbanana\r\napple");File.WriteAllText(Path.Combine(Files,"blanks.txt"),"\tpear   \r\napple");File.WriteAllText(Path.Combine(Files,"ansi.txt"),"caf\u00e9 pear apple caf\u00e9",Encoding.Latin1);
+            File.WriteAllText(Path.Combine(Files,"code.py"),"def one():\r\n    return 1\r\n\r\ndef two():\r\n    return 2\r\n");
             using(Process.Start(new ProcessStartInfo(Environment.ExpandEnvironmentVariables(@"%ProgramFiles%\Notepad++\notepad++.exe"),"-nosession \""+Path.Combine(Files,first)+"\""){UseShellExecute=true})){}
             h=Wait(name,@"Notepad\+\+",[],30000);SetWindowPos(h,0,0,0,1200,760,4);Thread.Sleep(1200);
         }else if(store.TryGetValue(row.App,out var win)){
             foreach(nint w in Windows(name,win.Title))PostMessage(w,0x10,0,0);
             Thread.Sleep(700);CloseAll(win.Ends);
+            if(first!="-")opened=first;
+            if(first.StartsWith("made-up")){using var b=new Bitmap(400,300);b.SetPixel(50,50,Color.Red);b.Save(Path.Combine(Files,first));}
+            if(row.App=="notepad" && first!="-")File.WriteAllText(Path.Combine(Files,first),first=="head.md"?"# abc":"abc");
             using(Process.Start(new ProcessStartInfo(first=="-"?@"shell:AppsFolder\"+win.Id:row.App=="photos"?"ms-photos:viewer?fileName="+Uri.EscapeDataString(Path.Combine(Files,first)):row.App is "paint" or "notepad"?name+".exe":Path.Combine(Files,first),first!="-" && row.App is ("paint" or "notepad")?"\""+Path.Combine(Files,first)+"\"":""){UseShellExecute=true})){}
             h=Wait(name,win.Title,[],40000);Thread.Sleep(3500);
             SetWindowPos(h,0,0,0,1200,760,4);Thread.Sleep(600);

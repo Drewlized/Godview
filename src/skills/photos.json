@@ -25,7 +25,8 @@
       "how": "Choose Rotate at the top, or press Ctrl+R.",
       "source": "names",
       "checked": "other",
-      "undo": "Three more turns."
+      "undo": "Three more turns.",
+      "tested": "github"
     },
     {
       "id": "photos.info",
@@ -77,8 +78,7 @@
         "(show|see|view|zoom) [the|this|my] [photo|picture|image|it] [at|in|to] (its real size|actual size|its actual size|full size|100 percent|its own size)"
       ],
       "steps": [
-        {"do": "press", "name": ["Zoom selection"], "role": "ComboBox", "then": {"see": ["800%"]}},
-        {"do": "press", "name": ["100%"], "role": "ListItem", "then": {"unsure": true}}
+        {"do": "key", "key": "Ctrl+1", "then": {"unsure": true}}
       ],
       "how": "Open the zoom list at the bottom and choose 100%.",
       "source": "names",
@@ -139,7 +139,8 @@
       "how": "Choose Fullscreen at the bottom, or press F11.",
       "source": "names",
       "checked": "other",
-      "undo": "Press Esc."
+      "undo": "Press Esc.",
+      "tested": "github"
     },
     {
       "id": "photos.slideshow",
@@ -149,7 +150,7 @@
         "(show|play) [me] [all] [the|my] (photos|pictures) (as a slideshow|one after another|one by one)"
       ],
       "steps": [
-        {"do": "press", "name": ["Start slideshow"], "role": "Button", "then": {"unsure": true}}
+        {"do": "yours", "text": "Choose Start slideshow."}
       ],
       "how": "Choose Start slideshow at the bottom.",
       "source": "names",
@@ -168,7 +169,8 @@
       ],
       "how": "Choose the film strip at the bottom left, or press F.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "photos.edit",

@@ -3,8 +3,8 @@ explorer	explorer.extensions-on	-	show file extensions	+notes.txt
 explorer	explorer.extensions-off	-	hide file extensions	+notes ; -notes.txt
 explorer	explorer.hidden-on	-	show hidden files	+secret*
 explorer	explorer.hidden-off	-	hide hidden files	-secret*
-explorer	explorer.checkboxes-on	-	show check boxes	
-explorer	explorer.checkboxes-off	-	hide check boxes	
+explorer	explorer.checkboxes-on	-	show check boxes	state:notes=[Off]
+explorer	explorer.checkboxes-off	-	hide check boxes	nostate:notes=[Off]
 explorer	explorer.navigation-off	-	hide the navigation pane	-Namespace Tree Control
 explorer	explorer.navigation-on	-	show the navigation pane	+Namespace Tree Control
 explorer	explorer.compact	-	turn on compact view	
