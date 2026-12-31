@@ -86,6 +86,9 @@ internal static class HonestTalk
     static readonly Regex Named=new(@"\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty|fifty|sixty|hundred|thousand|half an hour|an hour)\b|(?<=[a-z,] )[A-Z][a-z]+",RegexOptions.CultureInvariant|RegexOptions.Compiled);
     static readonly Regex Sentence=new(@"(?:[^.?!\n]|[.?!](?=[^\s”""’')]))+(?:[.?!]+[”""’')]*(?:\s+|$)|\n+|$)|[.?!\n]+\s*",RegexOptions.CultureInvariant|RegexOptions.Compiled);
 
+    /// <summary>A price, a rate, a travel time or a place nearby. Nothing of such an answer is shown before it is whole.</summary>
+    internal static bool ChangesOften(string request)=>!Writing.IsMatch(request) && !Calendar.IsMatch(request) && !Own.IsMatch(request) && Changing.IsMatch(request);
+
     /// <summary>What may be shown of an answer so far. It only ever gets longer, because words that were said can't be taken back.</summary>
     /// <param name="seen">The model looked at a picture of the screen, so a price or a date may be on it.</param>
     /// <param name="known">What was said before and what the person had it remember.</param>

@@ -224,7 +224,8 @@ public partial class Popup
             }
         }
         Task<string> Asked(CancellationToken stop)=>brain.Ask(q,picture,s=>{if(!token.IsCancellationRequested){LookBegan();Answer.Text=s;Caption(s);spoken.Push(s);}},stop);
-        return await Looking(q,true,Asked,s=>s,token,screen:picture!=null);
+        string told=await Looking(q,true,Asked,s=>s,token,screen:picture!=null);
+        return picture==null && request==0?await OrLookUp(q,told,token):told;
     }
     // Begin speaking a stable first sentence while the rest of the reply
     // is still streaming. Keep one playback device and one audio buffer.

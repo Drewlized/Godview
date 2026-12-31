@@ -65,6 +65,13 @@ public partial class Popup
             },token);
         }catch(Exception e) when(e is IOException or UnauthorizedAccessException or System.Security.SecurityException or Win32Exception or TimeoutException or InvalidOperationException or System.Runtime.InteropServices.COMException or System.Net.NetworkInformation.NetworkInformationException){return pc.Kind=="fact"?"Windows didn’t tell me that.":"Windows didn’t do that.";}
     }
+    /// <summary>The model's answer was left out because it can't know a price, a rate or a travel time. Then a search page opens instead, never with a question.</summary>
+    async Task<string> OrLookUp(string q,string answer,CancellationToken token)
+    {
+        if(check || !AnswerPage.Missing(q,answer,brain.Replaced) || Navigate.IsChecked!=true || Sensitive(q) || AnswerPage.For(q,askedOverSound) is not {} page)return answer;
+        token.ThrowIfCancellationRequested();
+        return await PageTurn(q,page,token);
+    }
     async Task<string> PageTurn(string q,QuickPage page,CancellationToken token,bool harmless=false)
     {
         if(Navigate.IsChecked!=true || Sensitive(q) && !harmless)await Review(q,$"Open {page.Name}?","Open",token);
