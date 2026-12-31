@@ -163,7 +163,7 @@
         "checks": [
           "pwsh -NoProfile -File tests/Offline.ps1"
         ],
-        "result": "[Targeting 83](https://github.com/Drewlized/Godview/actions/runs/52891348434) and [Windows 264](https://github.com/Drewlized/Godview/actions/runs/52891348466) are pending after the clip 363 fix. No successful full replay claimed.",
+        "result": "[Targeting 83 offline](https://github.com/Drewlized/Godview/actions/runs/52891348434/job/163743835932) passed 475 checks at [2832a82](https://github.com/Drewlized/Godview/commit/2832a8221c69564c9df48d1523e3bdb3904bbc3a). All 14 supplied pairs including clip 363 took the expected hold branch without dispatch. Four stamped interruption cases canceled before queue advancement. These are synthetic turns. [Windows 264](https://github.com/Drewlized/Godview/actions/runs/52891348466) is separate and includes the audio harness.",
         "limitations": "Supplied text pairs. Physical interruption remains unmeasured.",
         "evidence": "docs/verification/stream-and-input-replay.md#paired-speech-replay"
       }
@@ -912,6 +912,16 @@
         "result": "Independent Python replay matched 168 synthetic readings. Zipformer read unmute as mute 9/12 times and Nemotron 4/12.",
         "limitations": "No final control readings in comparison 3. These are raw model readings without desktop actions.",
         "evidence": "docs/verification/stream-and-input-replay.md#short-speech-controls"
+      },
+      {
+        "revision": "b03baa8e95ce331ce515040fc57ee028af43f799",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "Queued microphone callback cases added. Windows 269 pending.",
+        "limitations": "Dispatcher ordering and physical reconnect await execution.",
+        "evidence": "docs/verification/stream-and-input-replay.md#microphone-reconnect-feedback"
       }
     ]
   },
