@@ -92,7 +92,7 @@ internal static class TrialHook
             Console.WriteLine("installing 2B");ModelSafety.Install("-2B").GetAwaiter().GetResult();
         }
     }
-    [ModuleInitializer] internal static void Begin(){
+    [ModuleInitializer] internal static void Begin(){DictationTypist.Locking=t=>Add("lock",t);
         if(!int.TryParse(Environment.GetEnvironmentVariable("GODVIEW_TRIAL_PORT"),out int port))return;
         AppDomain.CurrentDomain.UnhandledException+=(_,e)=>Add("crash",e.ExceptionObject.ToString());
         new Thread(()=>Serve(port)){IsBackground=true}.Start();

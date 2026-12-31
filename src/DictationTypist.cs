@@ -55,19 +55,18 @@ internal sealed class DictationTypist(IDictationBox box)
         int back=shown.Length-same;
         if(back==0 && add.Length==0){last=wanted;return;}
         if(locked.Length>0 && shown.Length==0)now=add;
-        seen=box.Draws?null:box.Before(60);
+        ahead=Math.Max(60,Math.Max(shown.Length,now.Length)-same+40);
+        seen=box.Draws?null:box.Before(ahead);
         box.Write(shown[same..],add);hands=false;Typed+=add.Length;if(add.Length>0)end=add[^1];
-        shown=now;last=wanted;
+        shown=now;last=wanted;fresh=Math.Max(40,now.Length-same+12);
         doubt=!Settled();if(blind)doubt=false;
     }
-    // The part behind what is locked. A later reading may have changed the locked part, so count its words.
+    // The part behind what is locked. A later reading may have changed the locked part, so look for the same place.
     string Rest(string wanted){
         if(locked=="")return wanted;
         string rest;
         if(wanted.StartsWith(locked,StringComparison.Ordinal))rest=wanted[locked.Length..];
-        else{
-            rest=wanted[Behind(locked,wanted)..];
-        }
+        else rest=wanted[Behind(locked,wanted)..];
         // The first space was already fitted to the text in the box.
         if(shown.Length==0 || rest.Length==0)return rest;
         return shown[0]!=' '?rest.TrimStart(' '):rest[0]==' '?rest:" "+rest;
@@ -109,37 +108,44 @@ internal sealed class DictationTypist(IDictationBox box)
     bool Mine(){
         bool touched=box.Touched() || hands;if(box.Draws)return !touched;
         // A busy browser can say for a moment that the box is empty. When nobody touched anything, that is not true.
+        // As long as the text still changes, letters are on their way.
+        string? was=null;int still=0;
         for(int i=0;;i++){
             string? there=box.Before(60);
             if(there==null)return !touched;
             if(Same(there,shown))return true;
             touched|=i>0 && box.Touched();
-            if(i>=(touched?3:there==""?250:15))return false;
+            if(there==was)still++;else{still=0;was=there;}
+            if(i>=250 || still>=(there=="" && !touched?250:15))return false;
             System.Threading.Thread.Sleep(20);
         }
     }
     // An app that never shows the text as it was typed is not worth waiting for each time.
-    int patience=75;bool told,hands;
+    int patience=75,fresh=40,ahead=60;bool told,hands;
     bool Settled(){
-        if(box.Draws){box.Touched();return true;}
+        // On a busy PC Windows counts GODVIEW's own keys a moment later. Those are not the person's.
+        if(box.Draws){for(int i=0,quiet=0;i<20 && quiet<3;i++){quiet=box.Touched()?0:quiet+1;System.Threading.Thread.Sleep(15);}return true;}
         // A busy app shows the letters late. As long as the text still changes, they are on their way.
-        string? was=null;int still=0;
+        string? was=null;int still=0,reach=ahead;
         // A box that showed the words before will show these too, as long as nothing at all has come yet.
         for(int i=0;i<250 && (still<patience || told && !hands && (was==seen || was==""));i++){
             if(i%5==4)hands|=box.Touched();
-            string? there=box.Before(60);
-            if(there==null || Same(there,shown)){if(there!=null){told|=shown.Length>2;if(i>0)patience=75;}box.Touched();return true;}
+            string? there=box.Before(reach);
+            // The end can look right before anything was typed, when only words further in front change. So look at all of it.
+            if(there==null || Same(there,shown,fresh)){if(there!=null){told|=shown.Length>2;if(i>0)patience=75;}box.Touched();return true;}
             if(there==was)still++;else{still=0;was=there;}
             System.Threading.Thread.Sleep(20);
         }
         patience=15;
+        // The app changed something in it by its own rules, but the end is there.
+        if(was!=null && was!=seen && Same(was,shown)){box.Touched();mute=0;return true;}
         // It never shows what was typed. After the second time it counts as a box that tells nothing.
         if(!told && was==seen && shown.Length>2 && ++mute>=2)Blinded();else if(was!=seen)mute=0;
         return false;
     }
-    internal static bool Same(string there,string typed){
-        string a=Even(there),b=Even(typed);int n=Math.Min(40,Math.Min(a.Length,b.Length));
-        return b.Length==0 || n>0 && a.Length>=Math.Min(b.Length,20) && a[^n..]==b[^n..];
+    internal static bool Same(string there,string typed,int most=40){
+        string a=Even(there),b=Even(typed);int n=Math.Min(most,Math.Min(a.Length,b.Length));
+        return b.Length==0 || n>0 && a.Length>=Math.Min(b.Length,most<=40?20:most*7/10) && a[^n..]==b[^n..];
     }
     // Apps swap straight and curly marks, and show line ends and spaces in their own way.
     static string Even(string s){
