@@ -68,7 +68,7 @@ static class UnsavedTab
                 // Later versions know more about a request, and all of that can stay empty here.
                 object?[] known = ["close", "chrome"];
                 var make = apply.GetParameters()[0].ParameterType.GetConstructors(any).MaxBy(c => c.GetParameters().Length)!;
-                object request = make.Invoke(make.GetParameters().Select((p, i) => i < known.Length ? known[i] : p.HasDefaultValue ? p.DefaultValue : null).ToArray());
+                object request = make.Invoke(make.GetParameters().Select((p, i) => i < known.Length ? known[i] : p.ParameterType == typeof(nint) ? (nint)0 : p.HasDefaultValue ? p.DefaultValue : null).ToArray());
                 object found = Activator.CreateInstance(apply.GetParameters()[1].ParameterType, any, null, [window, pid, name.ToString(), "Chrome", 1, true], null)!;
                 try { return apply.Invoke(null, [request, found, CancellationToken.None, (Action)(() => { })])!.ToString(); } catch (TargetInvocationException e) { return "refused: " + e.InnerException!.Message; }
             }
