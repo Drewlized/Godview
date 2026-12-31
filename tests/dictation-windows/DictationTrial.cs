@@ -112,8 +112,16 @@ public partial class Popup
         async Task Done(){var w=writing;await Say("Stop writing.");await Until(()=>writing==null,3000);if(w!=null)await Task.WhenAny(w.Typing,Task.Delay(5000));}
         async Task Flush(){if(writing is {} w){await w.Tail;w.Changed.Release();}await Task.Delay(350);}
         // The same dictation in every box. get reads the box without the code under test.
+        bool listened=false;
         async Task Box(string app,nint h,Func<string,Task> set,Func<Task<string>> get,bool lines,bool between=true){
             int many=app.StartsWith("Firefox")?3:14; // Its window title holds less text.
+            // Two dictations close together: the end of the first must not make the second one deaf. Windows lets keys
+            // through only when a window of the same rank is in front, so this waits for the first box.
+            if(!listened){
+                listened=true;await set("");Bring(h);await Task.Delay(300);
+                using var second=await Task.Run(()=>{var first=DictationKeys.Start();var next=DictationKeys.Start();bool old=first?.Hears==true;first?.Dispose();Check(first!=null && next!=null && !old && next.Hears,"The newer of two listeners hears the person");return next;});
+                await Task.Delay(150);int before=second?.Count??0;Tap(0x87);await Task.Delay(300);Check(second!=null && second.Count==before+1,"A key counts once after the older one ended",$"{before} then {second?.Count}, in front {GetForegroundWindow()==h}");
+            }
             string L(string s)=>lines?s:s.Replace("\n\n","  ").Replace('\n',' ');
             async Task One(string name,string before,string want,params string[] said){
                 for(bool once=true;once;)try{
@@ -226,11 +234,6 @@ public partial class Popup
             }
         }
         try{
-            // Two dictations close together: the end of the first must not make the second one deaf.
-            {
-                using var second=await Task.Run(()=>{var first=DictationKeys.Start();var next=DictationKeys.Start();bool old=first?.Hears==true;first?.Dispose();Check(first!=null && next!=null && !old && next.Hears,"The newer of two listeners hears the person");return next;});
-                await Task.Delay(150);int before=second?.Count??0;Tap(0x87);await Task.Delay(150);Check(second!=null && second.Count==before+1,"A key counts once after the older one ended",$"{before} then {second?.Count}");
-            }
             if(Directory.Exists("only-boxes")){await Boxes();return;}
             if(Directory.Exists("only-writer")){await Writer();return;}
             // 1. Windows' own text boxes.
