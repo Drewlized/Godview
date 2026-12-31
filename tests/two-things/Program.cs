@@ -60,7 +60,7 @@ Splits("show hidden files and file extensions", "show hidden files", "show file 
 Splits("clear my notifications and turn on do not disturb", "clear my notifications", "turn on do not disturb");
 Splits("mute and turn off the screen", "mute", "turn off the screen");
 Splits("turn on night light and open sound settings", "turn on night light", "open sound settings");
-foreach (string q in new[] { "turn on night light and not dark mode", "don't turn on night light and dark mode", "turn on night light or dark mode", "search for night light and dark mode", "turn on dark mode and the lights",
+foreach (string q in new[] { "turn on night light and not dark mode", "don't turn on night light and dark mode", "turn on night light or dark mode", "search for night light and dark mode", "search for dark mode and night light settings", "turn on dark mode and the lights",
     "type do not disturb and turn on night light", "remind me to turn on do not disturb and night light", "turn off wifi and bluetooth", "open night light and dark mode", "open wifi and bluetooth settings" }) Whole(q);
 
 Splits("open Chrome, go to YouTube and make it louder", "open Chrome", "go to YouTube", "make it louder");

@@ -80,8 +80,13 @@ internal sealed class AreaPick:F.Form
         using var form=new AreaPick(screens,place);
         using var stop=token.Register(()=>form.done.TrySetCanceled(token));
         form.Show();
-        try{return await form.done.Task.WaitAsync(TimeSpan.FromMilliseconds(wait));}
-        catch(TimeoutException){return null;}
+        try{
+            for(int more=60;;more--){
+                try{return await form.done.Task.WaitAsync(TimeSpan.FromMilliseconds(wait));}
+                // A drag that is under way may end.
+                catch(TimeoutException)when(form.from!=null && more>0){wait=1000;}
+            }
+        }catch(TimeoutException){return null;}
         finally{form.Close();}
     }
 }

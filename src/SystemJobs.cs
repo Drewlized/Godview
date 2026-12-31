@@ -361,6 +361,14 @@ internal static class SystemJobs
             return null;
         }finally{Marshal.FreeHGlobal(a);Marshal.FreeHGlobal(b);}
     }
+    [DllImport("powrprof.dll")] static extern bool GetPwrCapabilities(byte[] answer);
+    /// <summary>A PC with Modern Standby may begin to sleep as soon as its screen is dark.</summary>
+    internal static bool RestsWhenDark()
+    {
+        // SYSTEM_POWER_CAPABILITIES is 76 bytes, and AoAc is the 21st.
+        var answer=new byte[128];
+        try{return GetPwrCapabilities(answer) && answer[20]!=0;}catch(Exception e)when(e is DllNotFoundException or EntryPointNotFoundException){return false;}
+    }
     internal static string ScreenOff(CancellationToken ct)
     {
         int state=-1;

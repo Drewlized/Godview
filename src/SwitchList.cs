@@ -19,7 +19,7 @@ internal static class SwitchList
     static readonly Regex open=new(@"^(?<verb>turn|switch|put) (?:both )?(?<name>(?!(?:on|off|up|down|to)\b)\S.*)$",Loose),end=new(@"^(?<name>\S.*?) (?<way>(?:back )?(?:on|off))$",Loose);
 
     /// <summary>"Dark mode", without a word that says what to do with it.</summary>
-    internal static bool OnlyName(string text)=>Regex.IsMatch(text,@"^(?:the |my )?(?:dark|light|night|do not disturb|dnd)(?: ?(?:mode|theme|light))?$",Loose);
+    internal static bool OnlyName(string text)=>Regex.IsMatch(text,@"^(?:the |my )?(?:dark|light|night|do not disturb|dnd)(?: ?(?:mode|theme|light))?(?: settings?)?$",Loose);
     internal static string Named(string text)=>quiet.Replace(text,"dnd");
     internal static string Said(string text)=>short_.Replace(text,"do not disturb");
 

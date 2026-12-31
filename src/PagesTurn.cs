@@ -19,11 +19,15 @@ public partial class Popup
     {
         if(Environment.TickCount64-pageShown<pageLook)Caption(next+" comes in a moment.");
         // A key that was down before doesn't count, only a new press.
+        var before=Desktop.Measure();
         for(bool down=Desktop.InputHeld();Environment.TickCount64-pageShown<pageLook;){
             await Task.Delay(30,token);
             bool now=Desktop.InputHeld();
             if(now && !down)return false;
-            down=now;
+            var after=Desktop.Measure();
+            // Something came in, but no key is down and the pointer stands still: the mouse wheel.
+            if(!now && !down && after.At!=before.At && after.Cursor==before.Cursor)return false;
+            before=after;down=now;
         }
         await TaskCheckpoint(token);RequireReadyToDispatch();
         return true;

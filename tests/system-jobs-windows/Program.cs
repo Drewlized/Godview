@@ -52,6 +52,8 @@ static class SystemJobsWindows
     static int Main(string[] args)
     {
         // A window of another process, because GODVIEW leaves its own alone.
+        // A program with a button that sounds like the one of the notifications.
+        if (args is ["clearing", var clicked]) { var f = new Form { Text = "Mail rules", Width = 500, Height = 300, TopMost = true }; var b = new Button { Text = "Clear all", Dock = DockStyle.Fill }; b.Click += (_, _) => File.WriteAllText(clicked, "pressed"); f.Controls.Add(b); Application.Run(f); return 0; }
         if (args is ["window", var title]) { Application.Run(new Form { Text = title, Width = 700, Height = 500, StartPosition = FormStartPosition.Manual, Location = new(90, 90) }); return 0; }
         if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true") { Console.WriteLine("Only on a computer made for tests: it changes Windows settings."); return 2; }
         bool trial = args is ["trial", _]; if (trial) args = args[1..];
@@ -183,6 +185,12 @@ static class SystemJobsWindows
             }
             said = Call("SystemJobs", "Scale", Job("set the scaling to 137%"), screen, none); Check(said.Contains("can’t do 137%") && Percent() == percent, "a size it doesn't have: " + said);
         }
+        using (var ask = Process.Start(new ProcessStartInfo("powercfg.exe", "/a") { RedirectStandardOutput = true })!)
+        {
+            string all = ask.StandardOutput.ReadToEnd(), can = all.Split("not available")[0];
+            bool rests = (bool)app.GetType("DrewOrbit.SystemJobs", true)!.GetMethod("RestsWhenDark", any)!.Invoke(null, [])!;
+            Check(rests == can.Contains("S0"), $"a dark screen can mean rest: {rests}, Windows says {can.Replace("\r\n", " ").Trim()}");
+        }
         said = Call("SystemJobs", "ScreenOff", none); Check(!said.StartsWith("threw"), "screen off: " + said);
         if (!said.StartsWith("The screen is off")) Note("the screen here can't be turned off");
         Cursor.Position = new(200, 200); keybd_event(0x10, 0, 0, 0); keybd_event(0x10, 0, 2, 0); Thread.Sleep(1200);
@@ -237,6 +245,15 @@ static class SystemJobsWindows
                 string code = send ? toast.Replace("if($args)", "if($false)") : toast.Replace("if($args)", "if($true)");
                 using var p = Process.Start(new ProcessStartInfo("powershell.exe") { ArgumentList = { "-NoProfile", "-EncodedCommand", Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(code)) }, RedirectStandardOutput = true })!;
                 string got = p.StandardOutput.ReadToEnd(); p.WaitForExit(); return int.TryParse(got.Trim(), out int n) ? n : -1;
+            }
+            string pressed = Path.GetFullPath("pressed.txt");
+            using (var mail = Process.Start(new ProcessStartInfo(Environment.ProcessPath!) { ArgumentList = { "clearing", pressed } })!)
+            {
+                for (int i = 0; i < 100 && mail.MainWindowHandle == 0; i++) { Thread.Sleep(100); mail.Refresh(); }
+                SetForegroundWindow(mail.MainWindowHandle); Thread.Sleep(600);
+                said = Call("Desktop", "ClearNotes", mail.MainWindowHandle, none, free); Thread.Sleep(500);
+                Check(GetForegroundWindow() == mail.MainWindowHandle && !File.Exists(pressed) && said.Contains("cleared nothing"), "“Clear all” in another program is never pressed: " + said);
+                mail.Kill(); Thread.Sleep(500);
             }
             int there = Notes(true); Thread.Sleep(7000);
             SetForegroundWindow(a); Thread.Sleep(400);

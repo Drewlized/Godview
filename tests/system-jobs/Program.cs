@@ -29,6 +29,20 @@ for (int i = 0; i < on.Length; i++) { var bad = (byte[])on.Clone(); bad[i] ^= 0x
 Check(wrong == 0, "a changed byte is refused or kept, never lost");
 Check(NightBlock.Read(null) == null && NightBlock.Read([]) == null && NightBlock.Read(new byte[41]) == null, "nothing, and forty-one zeros, are not read");
 
+// ---- Changes on trial ----
+{
+    var trials = new ScreenTrials(); var went = new List<string>();
+    void Back(string what) { lock (went) went.Add(what); }
+    trials.Start("screens", () => Back("screens"), 60); await Task.Delay(400);
+    Check(went.SequenceEqual(["screens"]) && !trials.End("screens"), "without a yes it goes back once");
+    went.Clear(); trials.Start("screens", () => Back("screens"), 60); bool was = trials.End("screens"); await Task.Delay(400);
+    Check(was && went.Count == 0, "“extend my screens” ends the trial, and nothing comes back over it");
+    trials.Start("one", () => Back("old"), 60); var second = trials.Start("one", () => Back("new"), 60); await Task.Delay(400);
+    Check(went.SequenceEqual(["new"]) && !second.End(), "a second try on one screen goes back only once, and only its own way");
+    went.Clear(); trials.Start("one", () => Back("one"), 60); trials.Start("two", () => Back("two"), 60); trials.End("one"); await Task.Delay(400);
+    Check(went.SequenceEqual(["two"]), "another screen keeps its own trial");
+}
+
 // ---- Devices ----
 SystemPick.Device[] desk = [new("a", "Speakers (Realtek(R) Audio)", 1), new("b", "Headphones (WH-1000XM5 Stereo)", 3), new("c", "LG ULTRAGEAR (NVIDIA High Definition Audio)", 9), new("d", "Speakers (Yeti Stereo Microphone)", 1)];
 string Pick(string said, SystemPick.Device[] all) => string.Join(",", SystemPick.Find(said, all).Select(d => d.Id));

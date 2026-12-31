@@ -21,7 +21,8 @@ public partial class Popup
     {
         if(SystemJob.Read(q) is not {} job)return null;
         // On a page, "make everything bigger" is the page.
-        if(job.What=="bare" && Desktop.Browser(target))return null;
+        // In Word or a drawing it is what is selected there.
+        if(job.What=="bare" && (Desktop.Browser(target) || Desktop.MakesTitles(target)))return null;
         // "Switch the music to jazz" names no device, and "put the title on the left and the chart on the right" no window.
         if(!await Task.Run(()=>SystemJobs.Fits(job,q),token))return null;
         // "Open the headphones" on a shop page is a link.
@@ -30,7 +31,8 @@ public partial class Popup
         if(job is {Kind:SystemJob.Do.Mode,Action:"size"} && !SystemJob.SaysScreen(q) && Desktop.Browser(target))return null;
         if(job.Reads)return await RunSystem(job,q,target,token);
         // A film can say "mute my microphone", but it can't answer the question.
-        return await Everyday(q,job.Question,job.Summary,"Continue",ct=>RunSystem(job,q,target,ct),token);
+        string? question=job is {Kind:SystemJob.Do.Power,Action:"screen off"} && SystemJobs.RestsWhenDark()?"Turn the screen off? This PC may go to rest then, and I can’t hear you until you wake it.":job.Question;
+        return await Everyday(q,question,job.Summary,"Continue",ct=>RunSystem(job,q,target,ct),token);
     }
     /// <summary>The only place that runs these jobs. A test that must not change Windows replaces it.</summary>
     async Task<string> RunSystem(SystemJob job,string q,IntPtr target,CancellationToken token)
@@ -46,7 +48,9 @@ public partial class Popup
             case SystemJob.Do.Files:return await Do(()=>SystemJobs.Files(job.Action,token));
             case SystemJob.Do.Taskbar:return await Do(()=>SystemJobs.Taskbar(job.Action,token));
             case SystemJob.Do.Awake:return SystemJobs.Awake(job.Action=="on");
-            case SystemJob.Do.Displays:return job.Action=="list"?Desktop.ScreenList():job.Action=="second"?await OtherScreen(token):await Do(()=>SystemJobs.Displays(job.Action,token));
+            // A new choice of screens is what counts now. The one on trial must not come back over it.
+            case SystemJob.Do.Displays when job.Action is not ("list" or "second"):screenTrials.End("screens");return await Do(()=>SystemJobs.Displays(job.Action,token));
+            case SystemJob.Do.Displays:return job.Action=="list"?Desktop.ScreenList():await OtherScreen(token);
             case SystemJob.Do.Mode:return await ScreenMode(job,target,token);
             case SystemJob.Do.Default:return await Do(()=>SystemJobs.Default(job));
             case SystemJob.Do.Wifi:return await Do(()=>job.Action=="read"?SystemJobs.Internet():SystemJobs.Wifi(job,token));
@@ -62,12 +66,16 @@ public partial class Popup
     }
 
     // A size the screen can't really show would leave the person in the dark, so it goes back by itself.
-    readonly Dictionary<string,ScreenTrial> screenTrials=[];
+    readonly ScreenTrials screenTrials=new();
     async Task<string> ScreenMode(SystemJob job,IntPtr target,CancellationToken token)
     {
         string device=Desktop.ScreenOf(target);
-        var (changed,said)=await Task.Run(()=>SystemJobs.Mode(job,device,token),token);
-        return changed?OnTrial(device,said,()=>SystemJobs.Back(device),()=>SystemJobs.Keep(device)):said;
+        if(job.Reads)return (await Task.Run(()=>SystemJobs.Mode(job,device,token),token)).Item2;
+        // The size before may still be on trial. Its way back must not come over the new one.
+        bool open=screenTrials.End(device),changed=false;string said;
+        try{(changed,said)=await Task.Run(()=>SystemJobs.Mode(job,device,token),token);}
+        finally{if(open && !changed)SystemJobs.Back(device);}
+        return changed?OnTrial(device,said,()=>SystemJobs.Back(device),()=>SystemJobs.Keep(device)):open?said+" The size that you tried went back too.":said;
     }
     // The other screen can be switched off itself, and then nobody sees anything.
     async Task<string> OtherScreen(CancellationToken token)
@@ -78,9 +86,7 @@ public partial class Popup
     string OnTrial(string device,string said,Action back,Func<bool> keep)
     {
         // A second try on the same screen gets its own 20 seconds.
-        if(screenTrials.TryGetValue(device,out var older))older.End();
-        var trial=screenTrials[device]=new ScreenTrial();
-        _=Task.Run(async()=>{await Task.Delay(20000);if(trial.End())back();});
+        var trial=screenTrials.Start(device,back,20000);
         string question=said+" Keep it? Without a yes it goes back in 20 seconds.";
         Ask(new(null,0,null,false,Each:new(question,_=>{
             if(!trial.End())return Task.FromResult("The screen went back already. Ask again to try once more.");
@@ -283,34 +289,47 @@ public static partial class Desktop
         }
         // The clipboard list leaves the keyboard where it was.
         bool snip=name=="record";
-        bool Shown()=>snip?PanelWindow("snippingtool","screenclippinghost"):GetForegroundWindow() is var now && now!=0 && now!=before || name=="clipboard" && PanelWindow("textinputhost");
+        bool Shown()=>name=="clear notifications"?NotesPanel(GetForegroundWindow()):snip?PanelWindow("snippingtool","screenclippinghost"):GetForegroundWindow() is var now && now!=0 && now!=before || name=="clipboard" && PanelWindow("textinputhost");
         // Its tool may have to start first.
         bool seen=Until(Shown,snip?6000:2500,ct);
         if(name=="clear notifications" && seen)return ClearNotes(GetForegroundWindow(),ct,guard);
+        if(name=="clear notifications")return "I didn’t see your notifications open, so I cleared nothing.";
         return (name,seen) switch{
             ("notifications",true)=>"Here are your notifications.",("quick",true)=>"Here are the quick settings.",("clipboard",true)=>"Here’s your clipboard history. Click one to paste it.",
             ("networks",true)=>"Here are the networks. Type a password yourself.",("record",true)=>"Drag over the part to record, then press Start.",
             _=>"I asked Windows for it, but I didn’t see it open."};
     }
     // Windows gives no other program a direct way to clear them, so its own button is pressed.
+    // Another program can come to the front in that moment, and "Clear all filters" there is something else.
+    static bool NotesPanel(nint h)
+    {
+        if(h==0 || h!=GetForegroundWindow())return false;
+        GetWindowThreadProcessId(h,out uint pid);
+        try{return ProcessName(pid) is "shellexperiencehost" or "shellhost";}catch(Exception e)when(Unreadable(e)){return false;}
+    }
     static string ClearNotes(nint panel,CancellationToken ct,Action guard)
     {
-        const string mine="Clear all";
+        if(!NotesPanel(panel))return "I didn’t see your notifications open, so I cleared nothing.";
         System.Windows.Automation.AutomationElement? Button()
         {
             try{
                 foreach(var b in Controls(System.Windows.Automation.AutomationElement.FromHandle(panel),System.Windows.Automation.ControlType.Button))
-                    if(b.Current.IsEnabled && !b.Current.IsOffscreen && (b.Current.Name.StartsWith(mine,StringComparison.OrdinalIgnoreCase) || b.Current.AutomationId.StartsWith("ClearAll",StringComparison.Ordinal)))return b;
+                    if(b.Current.IsEnabled && !b.Current.IsOffscreen && (b.Current.Name.Trim() is "Clear all" or "Clear all notifications" || b.Current.AutomationId.StartsWith("ClearAll",StringComparison.Ordinal)))return b;
             }catch(System.Windows.Automation.ElementNotAvailableException){}
             return null;
         }
         System.Windows.Automation.AutomationElement? found=null;
-        string said="There are no notifications to clear.";
+        string said="";
         if(Until(()=>(found=Button())!=null,1200,ct)){
             guard();ct.ThrowIfCancellationRequested();
+            if(!NotesPanel(panel))return "Another window came to the front, so I cleared nothing.";
             ((System.Windows.Automation.InvokePattern)found!.GetCurrentPattern(System.Windows.Automation.InvokePattern.Pattern)).Invoke();
             said=Until(()=>!IsWindowVisible(panel) || Button()==null,2000,ct)?"Your notifications are cleared.":"I pressed “Clear all”, but the notifications didn’t go away.";
         }
+        else try{
+            bool none=Controls(System.Windows.Automation.AutomationElement.FromHandle(panel),System.Windows.Automation.ControlType.Text).Any(t=>System.Text.RegularExpressions.Regex.IsMatch(t.Current.Name,"^no (?:new )?notifications",System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+            said=none?"There are no notifications to clear.":"I didn’t find the button to clear them.";
+        }catch(System.Windows.Automation.ElementNotAvailableException){said="I didn’t find the button to clear them.";}
         if(GetForegroundWindow()==panel){guard();SendEscape(ct);}
         return said;
     }

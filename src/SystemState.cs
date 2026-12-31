@@ -52,6 +52,20 @@ internal sealed class ScreenTrial
     int ended;
     internal bool End()=>System.Threading.Interlocked.Exchange(ref ended,1)==0;
 }
+/// <summary>The changes that go back by themselves, one for each screen and one for which screens are on.</summary>
+internal sealed class ScreenTrials
+{
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string,ScreenTrial> open=new();
+    /// <summary>What was tried here is no longer on trial. True when it was, so its way back is up to the caller.</summary>
+    internal bool End(string what)=>open.TryRemove(what,out var trial) && trial.End();
+    internal ScreenTrial Start(string what,System.Action back,int ms)
+    {
+        End(what);
+        var trial=open[what]=new ScreenTrial();
+        _=System.Threading.Tasks.Task.Run(async()=>{await System.Threading.Tasks.Task.Delay(ms);if(trial.End())back();});
+        return trial;
+    }
+}
 
 /// <summary>Which device, network or window the person means, and where a window goes. Pure code.</summary>
 internal static class SystemPick
