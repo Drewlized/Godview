@@ -14,10 +14,9 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          - {os: windows-2025, script: "Look.ps1 -Program handbrake+7zip+brave+reader+sharex+qbittorrent"}
           - {os: windows-2025, script: "SkillTrial.ps1 -Show -Plan audacity"}
-          - {os: windows-2025, script: "SkillTalk.ps1"}
           - {os: windows-2025, script: "SkillTrial.ps1 -Show -Plan obs"}
+          - {os: windows-2025, script: "SkillTalk.ps1"}
           - {os: windows-2025, script: "SkillTrial.ps1 -Show -Plan settings"}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45

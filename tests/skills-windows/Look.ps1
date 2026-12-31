@@ -7,7 +7,7 @@ Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Windows.Forms
 try{Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop}catch{}
 $A=[Windows.Automation.AutomationElement];$S=[Windows.Automation.TreeScope];$T=[Windows.Automation.ControlType];$any=[Windows.Automation.Condition]::TrueCondition
 $known=@{
-    handbrake=@('HandBrake.HandBrake',"$env:ProgramFiles\HandBrake\HandBrake.exe",'')
+    handbrake=@('HandBrake.HandBrake',"$env:ProgramFiles\HandBrake\HandBrake.exe","`"$env:PUBLIC\clip.y4m`"")
     '7zip'=@('7zip.7zip',"$env:ProgramFiles\7-Zip\7zFM.exe",'')
     reader=@('Adobe.Acrobat.Reader.64-bit',"$env:ProgramFiles\Adobe\Acrobat DC\Acrobat\Acrobat.exe",'')
     brave=@('Brave.Brave',"$env:ProgramFiles\BraveSoftware\Brave-Browser\Application\brave.exe",'about:blank')
@@ -26,6 +26,9 @@ function Put($e,$depth){
     }catch{}
 }
 $script:left=0
+# A made-up video of ten seconds.
+$s=[IO.File]::Create("$env:PUBLIC/clip.y4m");$b=[Text.Encoding]::ASCII.GetBytes("YUV4MPEG2 W320 H240 F10:1 Ip A1:1 C420jpeg`n");$s.Write($b,0,$b.Length);$f=[Text.Encoding]::ASCII.GetBytes("FRAME`n");$half=[byte[]]::new(38400);[Array]::Fill($half,[byte]128)
+for($i=0;$i -lt 100;$i++){$y=[byte[]]::new(76800);[Array]::Fill($y,[byte](40+$i));$s.Write($f,0,6);$s.Write($y,0,76800);$s.Write($half,0,38400)};$s.Close()
 function Tree($e,$depth,$max){
     if($script:left-- -le 0){return}
     Put $e $depth
@@ -58,6 +61,7 @@ foreach($key in $Program.Split('+')){
                 $p2.Collapse();Start-Sleep -Milliseconds 300
             }catch{"  $_"}
         }
+        if($key -eq 'handbrake'){try{foreach($m in $w.FindAll($S::Descendants,[Windows.Automation.PropertyCondition]::new($A::ControlTypeProperty,$T::ComboBox))){$p2=$null;try{if($m.TryGetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern,[ref]$p2)){"=== list $($m.Current.Name) #$($m.Current.AutomationId)";$p2.Expand();Start-Sleep -Milliseconds 500;$script:left=40;Tree $m 0 2;$p2.Collapse()}}catch{"  $_"}}}catch{}}
         $tabs=@();try{$tabs=@($w.FindAll($S::Descendants,[Windows.Automation.PropertyCondition]::new($A::ControlTypeProperty,$T::TabItem)))}catch{}
         if($key -in 'handbrake','sharex','qbittorrent'){foreach($t2 in $tabs|Select-Object -First 12){$p2=$null;try{"=== tab $($t2.Current.Name)";if($t2.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern,[ref]$p2)){$p2.Select();Start-Sleep -Milliseconds 700;$script:left=120;Tree $w 0 14}}catch{"  $_"}}}
     }

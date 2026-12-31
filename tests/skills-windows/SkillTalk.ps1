@@ -54,7 +54,7 @@ Set-Content -Encoding utf8 "$files/catch.html" '<!doctype html><meta charset=utf
 $env:TALK_FILES=$files;$env:TALK_BROWSER=$Browser
 Push-Location $work
 try{
-    $p=Start-Process ./app/DrewOrbit.exe '--verify-typed-paint' -WorkingDirectory $work -PassThru
+    $p=Start-Process $(if(Test-Path "$work/app/Godview.exe"){"$work/app/Godview.exe"}else{"$work/app/DrewOrbit.exe"}) '--verify-typed-paint' -WorkingDirectory $work -PassThru
     if(!$p.WaitForExit(1200000)){$p.Kill($true);'FAIL the trial took more than 20 minutes'}
     $log=@(Get-Content ./verification.txt -Encoding utf8 -ErrorAction Ignore);$log
     if(!$log -or $log[-1] -ne 'END OF TALK TRIAL' -or $log -match '^FAIL'){throw 'The talk trial has failures'}

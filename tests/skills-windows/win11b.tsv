@@ -12,7 +12,7 @@ notepad	notepad.goto	-	go to a line	new:Go to line*
 notepad	notepad.time-date	-	insert the date and time	title:^\*.*\d+ [AP]M \d+
 notepad	notepad.font	-	change the font	+Family
 notepad	notepad.select-all	- "abc"	select everything	text:^(\d+) of \1 characters$
-notepad	notepad.word-wrap	-	turn off word wrap	
+notepad	notepad.word-wrap	-	turn off word wrap	tick:View>Word wrap=Off
 notepad	notepad.status-bar	-	hide the status bar	-0 characters
 notepad	notepad.zoom-in	note.txt	zoom in	taller:1
 notepad	notepad.zoom-out	note.txt	zoom out	taller:-1
@@ -57,8 +57,8 @@ paint	paint.tool-eraser	-	use the eraser	on:Eraser
 paint	paint.tool-picker	-	pick the color picker	on:Color picker
 paint	paint.tool-magnifier	-	use the magnifier	on:Magnifier
 paint	paint.layers	-	show the layers	
-paint	paint.gridlines	-	show the gridlines	
+paint	paint.gridlines	-	show the gridlines	tick:View>Gridlines=On
 paint	paint.rulers	-	show the rulers	new:-100
 paint	paint.fullscreen	-	show the picture full screen	full
-paint	paint.fit	-	show the whole picture	
+paint	paint.fit	- Ctrl+PageUp ~500 Ctrl+PageUp ~500	show the whole picture	value:Zoom=101
 paint	paint.settings	-	open the paint settings	+App theme

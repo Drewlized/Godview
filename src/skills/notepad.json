@@ -166,7 +166,8 @@
       "how": "Choose Edit, Time/Date, or press F5.",
       "source": "names",
       "checked": "other",
-      "undo": "Ctrl+Z."
+      "undo": "Ctrl+Z.",
+      "tested": "github"
     },
     {
       "id": "notepad.font",
@@ -311,7 +312,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["Headings"], "role": "Button", "then": {"see": ["Subheading"]}},
-        {"do": "press", "name": ["Title"], "role": "ListItem", "then": {"unsure": true}}
+        {"do": "set", "name": ["Title"], "role": "ListItem", "on": true},
+        {"do": "key", "key": "Esc", "then": {"unsure": true}}
       ],
       "how": "Choose Headings, Title.",
       "source": "names",
@@ -325,7 +327,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["Headings"], "role": "Button", "then": {"see": ["Subheading"]}},
-        {"do": "press", "name": ["Subtitle"], "role": "ListItem", "then": {"unsure": true}}
+        {"do": "set", "name": ["Subtitle"], "role": "ListItem", "on": true},
+        {"do": "key", "key": "Esc", "then": {"unsure": true}}
       ],
       "how": "Choose Headings, Subtitle.",
       "source": "names",
@@ -339,7 +342,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["Headings"], "role": "Button", "then": {"see": ["Subheading"]}},
-        {"do": "press", "name": ["Heading"], "role": "ListItem", "then": {"unsure": true}}
+        {"do": "set", "name": ["Heading"], "role": "ListItem", "on": true},
+        {"do": "key", "key": "Esc", "then": {"unsure": true}}
       ],
       "how": "Choose Headings, Heading.",
       "source": "names",
@@ -353,7 +357,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["Headings"], "role": "Button", "then": {"see": ["Subheading"]}},
-        {"do": "press", "name": ["Subheading"], "role": "ListItem", "then": {"unsure": true}}
+        {"do": "set", "name": ["Subheading"], "role": "ListItem", "on": true},
+        {"do": "key", "key": "Esc", "then": {"unsure": true}}
       ],
       "how": "Choose Headings, Subheading.",
       "source": "names",
@@ -367,7 +372,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["Headings"], "role": "Button", "then": {"see": ["Subheading"]}},
-        {"do": "press", "name": ["Body"], "role": "ListItem", "then": {"unsure": true}}
+        {"do": "set", "name": ["Body"], "role": "ListItem", "on": true},
+        {"do": "key", "key": "Esc", "then": {"unsure": true}}
       ],
       "how": "Choose Headings, Body.",
       "source": "names",
@@ -381,7 +387,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["Lists"], "role": "Button", "then": {"see": ["Bulleted list"]}},
-        {"do": "press", "name": ["Bulleted list"], "role": "ListItem", "then": {"unsure": true}}
+        {"do": "set", "name": ["Bulleted list"], "role": "ListItem", "on": true},
+        {"do": "key", "key": "Esc", "then": {"unsure": true}}
       ],
       "how": "Choose Lists, Bulleted list.",
       "source": "names",
@@ -395,7 +402,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["Lists"], "role": "Button", "then": {"see": ["Bulleted list"]}},
-        {"do": "press", "name": ["Numbered list"], "role": "ListItem", "then": {"unsure": true}}
+        {"do": "set", "name": ["Numbered list"], "role": "ListItem", "on": true},
+        {"do": "key", "key": "Esc", "then": {"unsure": true}}
       ],
       "how": "Choose Lists, Numbered list.",
       "source": "names",

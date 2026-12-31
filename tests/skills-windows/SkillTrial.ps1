@@ -23,6 +23,10 @@ if($Plan -like 'obs*'){
 if($Plan -eq 'vlc'){
     winget install --id VideoLAN.VLC --exact --source winget --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Select-Object -Last 3
 }
+if($Plan -eq 'vlc' -and $New){
+    # Its status bar shows the speed.
+    $null=New-Item -ItemType Directory -Force "$env:APPDATA/vlc";Set-Content "$env:APPDATA/vlc/vlc-qt-interface.ini" "[MainWindow]`nstatus-bar-visible=true"
+}
 if($Plan -eq 'audacity'){
     # The skills know version 3.7. Version 4 has other menus, another folder and another name.
     winget install --id Audacity.Audacity --exact --version 3.7.7 --source winget --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Select-Object -Last 3
@@ -71,7 +75,7 @@ if($Plan -like 'win11*'){
 }
 Push-Location $out
 try{
-    $p=Start-Process "$work/app/DrewOrbit.exe" -PassThru -WindowStyle Hidden
+    $p=Start-Process (@("$work/app/Godview.exe","$work/app/DrewOrbit.exe")|Where-Object{Test-Path $_}|Select-Object -First 1) -PassThru -WindowStyle Hidden
     if(!$p.WaitForExit(2100000)){$p.Kill();'The trial took more than 35 minutes'}
     Get-Content -Encoding utf8 verification.txt
     if((Get-Content verification.txt)[-1] -ne 'END skills'){throw 'The trial did not finish'}
