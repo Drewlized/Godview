@@ -26,7 +26,7 @@ internal static partial class SmallIcon{
     // Words is the look for the same name in the text of the window. It goes first: the mouse rests nowhere before it has ended.
     internal static async Task<Proposal?> Find(Brain brain,IntPtr h,string goal,string picture,SeenControls seen,CancellationToken token,Task<Proposal?>? words=null){
         string named=Named(goal);
-        if(named=="" || brain.Online!=null)return null;
+        if(named=="")return null;
         try{
             using var limit=CancellationTokenSource.CreateLinkedTokenSource(token);limit.CancelAfter(TimeSpan.FromSeconds(45));
             async Task Alone(){if(words!=null && await words.WaitAsync(limit.Token)!=null)throw new OperationCanceledException();}

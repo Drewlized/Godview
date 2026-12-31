@@ -11,27 +11,28 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace DrewOrbit;
-internal sealed record Remote(string Provider,string Model,bool Vision,bool AllowWindow,string Secret)
+internal sealed record Remote(string Provider,string Model,bool Vision,bool AllowWindow,string Secret,bool Talks=true)
 {
     internal const string OpenAI="OpenAI",Claude="Claude";
     internal bool Premium=>Provider is OpenAI or Claude;
     public const string Router="OpenRouter",Google="Gemini",Auto="openrouter/free",Flash="gemini-3.1-flash-lite";
-    static string PathName=>AppPaths.Data("provider.dat");
+    static string PathName(string provider)=>AppPaths.Data("provider-"+provider.ToLowerInvariant()+".dat");
     public bool Valid=>Premium?Regex.IsMatch(Model,Provider==OpenAI?@"^gpt-[a-zA-Z0-9.\-]{1,80}$":@"^claude-[a-zA-Z0-9.\-]{1,80}$"):Provider==Google?Model==Flash:Provider==Router && (Model==Auto || Regex.IsMatch(Model,@"^[a-zA-Z0-9~._-]+/[a-zA-Z0-9._-]+:free$"));
-    public static Remote? Restore()
+    /// <summary>The key that was saved for this service. Only this Windows user can read it. It is never used without a click.</summary>
+    public static Remote? Restore(string provider)
     {
         try{
-            var bytes=ProtectedData.Unprotect(File.ReadAllBytes(PathName),null,DataProtectionScope.CurrentUser);
+            var bytes=ProtectedData.Unprotect(File.ReadAllBytes(PathName(provider)),null,DataProtectionScope.CurrentUser);
             var r=JsonSerializer.Deserialize<Remote>(bytes);
-            if(r is {Valid:true})return r;
+            if(r is {Valid:true} && r.Provider==provider)return r;
         }catch{}
         return null;
     }
-    public static void Save(Remote? r)
+    public static void Forget(string provider)=>File.Delete(PathName(provider));
+    public static void Save(Remote r)
     {
-        if(r==null){File.Delete(PathName);return;}
         if(!r.Valid)throw new InvalidDataException("Select a supported model ID.");
-        File.WriteAllBytes(PathName,ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(r),null,DataProtectionScope.CurrentUser));
+        File.WriteAllBytes(PathName(r.Provider),ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(r),null,DataProtectionScope.CurrentUser));
     }
     public override string ToString()=>Provider+" / "+Model;
     public static IEnumerable<(string Id,bool Vision)> Bundled(){
@@ -42,7 +43,9 @@ internal sealed record Remote(string Provider,string Model,bool Vision,bool Allo
             if(a.Length==2)yield return (a[0],a[1]=="True");
         }
     }
-    static HttpClient NewClient()=>new(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){Timeout=TimeSpan.FromSeconds(18)};
+    /// <summary>The line to the internet. A test puts its own there, so that it needs neither a key nor money.</summary>
+    internal static Func<HttpMessageHandler> Wire=()=>new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false};
+    static HttpClient NewClient()=>new(Wire()){Timeout=TimeSpan.FromSeconds(18)};
     public static async Task<List<(string,bool)>> Catalog(CancellationToken ct){
         using var http=NewClient();
         using var data=JsonDocument.Parse(await http.GetByteArrayAsync("https://openrouter.ai/api/v1/models",ct));
@@ -60,11 +63,18 @@ internal sealed record Remote(string Provider,string Model,bool Vision,bool Allo
         if(!Valid)throw new IOException("Unsupported model ID.");
         var body=new Dictionary<string,object>{{"messages",messages},{"model",Model},{"stream",true},{"max_tokens",plan?480:1200}};
         if(Provider==Claude)return ClaudeBody(messages,plan);
-        if(Provider==OpenAI){body.Remove("max_tokens");body["max_completion_tokens"]=plan?1400:2400;}
+        if(Provider==OpenAI){
+            body.Remove("max_tokens");body["max_completion_tokens"]=plan?1400:2400;body["store"]=false;body["stream_options"]=new{include_usage=true};
+            if(Effort(Model,plan) is {} effort)body["reasoning_effort"]=effort;
+        }
         if(Provider==Router)body["provider"]=new {max_price=new {prompt=0,completion=0,request=0,image=0}};
         if(plan)body["response_format"]=new {type="json_object"};
         return JsonSerializer.SerializeToUtf8Bytes(body);
     }
+    /// <summary>How long OpenAI's models think first. Without it they think at length before the first word. The older ones don't know the setting.</summary>
+    internal static string? Effort(string model,bool plan)=>model is "gpt-6.1-terra" or "gpt-6-luna"?plan?"low":"none":model.StartsWith("gpt-6",StringComparison.Ordinal)?"low":null;
+    /// <summary>Models that are known to read pictures. A name typed by hand gets words only.</summary>
+    internal static bool Sees(string model)=>model is "gpt-6.1-terra" or "gpt-6-luna" or "gpt-6.1-sol" or "gpt-4.1-mini" or "gpt-4.1" or "gpt-5-mini" || model.StartsWith("claude-",StringComparison.Ordinal);
     byte[] ClaudeBody(List<object> input,bool plan){
         var messages=new List<object>();string system="";
         foreach(var m in input){
@@ -83,6 +93,7 @@ internal sealed record Remote(string Provider,string Model,bool Vision,bool Allo
         }
         return JsonSerializer.SerializeToUtf8Bytes(new{model=Model,system,messages,max_tokens=plan?600:1200});
     }
+    internal static bool KeyReads(string key)=>key.Length>=12 && key.All(c=>c is >='!' and <='~');
     internal static string Failure(int status)=>status switch{401 or 403=>"Check key and model access.",429=>"Rate limit or quota reached.",404=>"Model unavailable.",400=>"Check model ID, image and JSON support.",_=>"Service unavailable."};
     internal async Task<string> ClaudeReply(HttpClient client,byte[] body,CancellationToken ct,bool partial=false){
         using var content=new ByteArrayContent(body);content.Headers.ContentType=new("application/json");
@@ -96,16 +107,23 @@ internal sealed record Remote(string Provider,string Model,bool Vision,bool Allo
     }
     public async Task<string> Send(List<object> messages,bool plan,Action<string>? report,CancellationToken ct)
     {
-        if(!Valid || string.IsNullOrWhiteSpace(Secret) || Secret.Any(char.IsWhiteSpace))throw new IOException("Enter a valid API key in Models.");
+        if(!Valid || !KeyReads(Secret))throw new IOException("Enter a valid API key in Models.");
         using var http=NewClient();
         http.BaseAddress=new Uri(Provider==OpenAI?"https://api.openai.com/":Provider==Claude?"https://api.anthropic.com/":Provider==Router?"https://openrouter.ai/api/":"https://generativelanguage.googleapis.com/v1beta/openai/");
         if(Provider!=Claude)http.DefaultRequestHeaders.Authorization=new("Bearer",Secret);
         using var wait=CancellationTokenSource.CreateLinkedTokenSource(ct);
-        wait.CancelAfter(TimeSpan.FromSeconds(24));
+        wait.CancelAfter(TimeSpan.FromSeconds(plan?12:24)); // The AI on this PC takes over after that.
         if(Provider==Claude){
             http.DefaultRequestHeaders.Add("x-api-key",Secret);http.DefaultRequestHeaders.Add("anthropic-version","2023-06-01");
+            OnlineBudget.Add(this,null);
             return await ClaudeReply(http,Payload(messages,plan),wait.Token,!plan);
         }
-        return await Brain.Complete(http,Payload(messages,plan),report,wait.Token,Provider==Google?"chat/completions":"v1/chat/completions",Provider,partial:!plan);
+        (long,long)? read=null;bool refused=false;
+        try{
+            return await Brain.Complete(http,Payload(messages,plan),report,wait.Token,Provider==Google?"chat/completions":"v1/chat/completions",Provider,partial:!plan,
+                usage:u=>{if(u.TryGetProperty("prompt_tokens",out var a) && a.TryGetInt64(out long sent) && u.TryGetProperty("completion_tokens",out var b) && b.TryGetInt64(out long wrote))read=(sent,wrote);});
+        }
+        catch(IOException e)when(e.Message.StartsWith(Provider+" · ",StringComparison.Ordinal)){refused=true;throw;} // Turned away, so it costs nothing.
+        finally{if(!refused)OnlineBudget.Add(this,read);}
     }
 }

@@ -14,7 +14,7 @@ public partial class Popup
     /// </summary>
     async Task<string?> MeantTurn(string q,IntPtr target,SpeechTurn spoken,CancellationToken token,int traceId)
     {
-        if(brain.Online!=null || !MeantForm.Might(q))return null;
+        if(!MeantForm.Might(q))return null;
         string reply;
         try{reply=await brain.Short(q,null,MeantForm.Grammar,60,token,MeantForm.Rules);}
         catch(Exception e) when(!token.IsCancellationRequested && e is IOException or HttpRequestException or TimeoutException or OperationCanceledException){return null;}

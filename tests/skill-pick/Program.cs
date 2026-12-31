@@ -115,7 +115,7 @@ Check(!Regex.IsMatch(pickFile,@"DoSkill|CarrySkill|RunKnown|Process\.|Desktop\.|
 string Method(string name)=>Regex.Match(turnFile,@"\n    (?:static )?async Task<[^\n]*?>? "+name+@"\(.*?\n    \}",RegexOptions.Singleline).Value;
 string pickPart=Method("PickSkill"),offer=Method("OfferSkill");
 Check(pickPart!="" && !Regex.IsMatch(pickPart,@"DoSkill|CarrySkill|RunKnown|Operate\("),"PickSkill only reads");
-Check(pickPart.Contains("brain.Online!=null") && pickPart.Contains("SkillsOn") && pickPart.Contains("brain.FastPick"),"only with skills on and only with the model on this PC");
+Check(File.ReadLines(Path.Combine(root,"src","Brain.cs")).SkipWhile(l=>!l.Contains("Task<string> FastPick(")).Take(2).Last().Contains("offlineOnly:true") && pickPart.Contains("SkillsOn") && pickPart.Contains("brain.FastPick"),"only with skills on and only with the model on this PC");
 Check(pickPart.Contains("MouseWords.Read(Actions.CommandText(goal))!=null)return null;"),"words for the mouse never go to the model first");
 Check(File.ReadAllText(Path.Combine(root,"src/Popup.cs")).Contains("var picked=anchor==null && done==null &&"),"after a yes nothing is picked anew");
 int door=offer.IndexOf("return await Everyday(goal,question,question??skill.Do+",StringComparison.Ordinal);

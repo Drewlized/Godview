@@ -71,8 +71,9 @@ static class EngineJob{internal static bool Bind(Process p)=>true;}
 static class PortOwner{internal static bool IsOther(int a,int b,DateTime c)=>false;}
 sealed class PortTakenException:IOException;
 sealed class ReplyMemory{internal Task<string> Read(bool a,bool b,bool c,CancellationToken t)=>Task.FromResult("");}
+static class OnlineBudget{internal static bool Room(Remote r)=>true;}
 public sealed class Remote{
-    public bool Vision,AllowWindow;public string Provider="",Model="";
+    public bool Vision,AllowWindow,Talks;public string Provider="",Model="";
     internal static string Failure(int s)=>"HTTP "+s;
     internal Task<string> Send(List<object> m,bool p,Action<string>? r,CancellationToken t)=>throw new NotSupportedException();
 }

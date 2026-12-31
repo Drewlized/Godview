@@ -130,8 +130,8 @@ public partial class Popup
             });
         }
         // "With the details from my note in Notepad": the window that was named is read, and stays where it is.
-        // Not with an online model: a note would leave the PC without a question.
-        if(brain.Online==null)foreach(var (window,title,text) in await Task.Run(()=>Desktop.NamedNotes(q,target),token)){
+        // A note only reaches the planner on this PC. The online helper never gets the other windows of a job.
+        foreach(var (window,title,text) in await Task.Run(()=>Desktop.NamedNotes(q,target),token)){
             string noted=string.Join("\n",text.Split('\n').Select(l=>l.Trim()).Where(l=>l!="").Select(l=>"Text: "+l));
             job.Read(window,title,noted,DraftEvidence.Filter,q);job.Notes.Add(noted);
         }
@@ -171,7 +171,7 @@ public partial class Popup
             for(int i=0;i<10 && Desktop.Browser(target) && Regex.Matches(tree,@"(?m)^(?:Text\b|\d+ (?:DataItem|Hyperlink|ListItem) )").Count<3;i++){
                 await Task.Delay(400,token);tree=await Task.Run(()=>Desktop.Inspect(target,token),token);
             }
-            string lines=brain.Online==null?await Desktop.ReadPage(target,token):"";
+            string lines=await Desktop.ReadPage(target,token);
             job.Read(target,Desktop.Name(target),lines==""?tree:lines,DraftEvidence.Filter,q);
             if(WholeJob.Cheapest(q,lines) is {} cheapest){
                 string worked="Worked out from the prices: "+cheapest;
@@ -198,7 +198,7 @@ public partial class Popup
             string searched=$"Search Google for “{words}”";
             job.Did("open",searched);job.Worked(found,Desktop.JobApp(found),false);previous=found;
             // The answer is mostly on the search page already. Then the next thing is the app to write in, not another click in the browser.
-            if(brain.Online==null && WholeJob.WritesIn(q) is {} writer){
+            if(WholeJob.WritesIn(q) is {} writer){
                 string shown="";
                 for(int i=0;i<6 && shown.Split('\n').Length<12;i++){if(i>0)await Task.Delay(600,token);shown=await Desktop.ReadPage(found,token);}
                 if(shown.Split('\n').Length>=12 && WholeJob.Answers(shown,words)){

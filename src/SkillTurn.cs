@@ -141,7 +141,7 @@ public partial class Popup
     /// </summary>
     async Task<SkillPicked?> PickSkill(string goal,IntPtr h,CancellationToken token,int traceId)
     {
-        if(!Desktop.FastDesk.SkillsOn || check || brain.Online!=null || !SkillPick.Worth || !SkillPick.Possible(goal))return null;
+        if(!Desktop.FastDesk.SkillsOn || check || !SkillPick.Worth || !SkillPick.Possible(goal))return null;
         // The words already say what to press, draw, fill in or do in turn. The planner needs no skill for that.
         if(Desktop.AtPointer(goal) || Desktop.DirectLabel(goal)!="" || DraftEvidence.IsDraft(goal) || Operator.Sequence(goal) || Intent.IsDiscussion(goal))return null;
         if(MouseWords.Read(Actions.CommandText(goal))!=null)return null; // "Drag the photo to Trip" is done with the mouse.

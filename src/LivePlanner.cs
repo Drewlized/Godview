@@ -127,7 +127,7 @@ public partial class Popup
         bool quick=false;IsQuickQuestion(words,ref quick);
         // Prepare only a stable local interpretation. A changed final turn revokes
         // it, and no desktop action is dispatched by this speculative path.
-        if(SkipForecast || (!pause && !LivePlanner.PrepareIntent(words)) || brain.Online!=null || brain.ActiveModel is "27B" or ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu || brain.Profile=="Gaming" ||
+        if(SkipForecast || (!pause && !LivePlanner.PrepareIntent(words)) || brain.ActiveModel is "27B" or ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu || brain.Profile=="Gaming" ||
            pendingChoice is {} choices && Desktop.AnswerChoice(words,choices)!=null || Desktop.ContinueOnTab(words)!=null || Desktop.VisualCardRequest(words) ||
            AssistantAddress.Discussion(words) || !brain.Ready || attach!=0 || !Live || token.IsCancellationRequested || session!=null ||
            Intent.MicCheck(words) || KnownAction(words) || Desktop.ToolbarIntent(words)!=null || Desktop.PageIntent(words)!=null ||

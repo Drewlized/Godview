@@ -14,8 +14,8 @@ public partial class Popup
     /// <summary>Null means "not mine, carry on". Then nothing was changed.</summary>
     async Task<string?> PlanTurn(string q,IntPtr target,CancellationToken token,int traceId)
     {
-        // Not with an online model: the text of the open windows would leave the PC without a question.
-        if(!LongerJobs.On || brain.Online!=null || !JobPlan.Maybe(q))return null;
+        // PlainSteps is always answered on this PC, so the text of the open windows does not leave it.
+        if(!LongerJobs.On || !JobPlan.Maybe(q))return null;
         if(WholeJob.ForLater(q))return LaterJob;
         cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
         State(2,"Looking");Thread(q,"Working out the steps…");

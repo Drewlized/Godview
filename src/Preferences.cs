@@ -401,7 +401,7 @@ public partial class Popup
     async void ChooseModel(object s,RoutedEventArgs e)
     {
         var next=(string)((Button)s).Tag;
-        if(brain.Online!=null){LeaveProvider();brain.Use(null);if(!check)Remote.Save(null);recent="";}
+        if(brain.Online!=null){LeaveProvider();brain.Use(null);recent="";}
         if(brain.Profile=="Manual" && next==brain.Model && !brain.Failed){ModelInfo();return;}
         LocalProgress.Text="";
         AuthorizePreferenceRecovery(s,e);

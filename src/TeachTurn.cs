@@ -73,7 +73,6 @@ public partial class Popup{
     async Task<string> TeachTurn(TeachRequest request,string words,nint window,Desktop.Pointing? point,CancellationToken token){
         if(request.Kind==TeachKind.Clear){bool any=drawing!=null;ClearDrawings();return any?"Cleared the drawings.":"There are no drawings on the screen.";}
         if(window==0 || !Desktop.Viewable(window))return "Bring the app you want me to draw on to the front, then ask again.";
-        if(brain.Online!=null && !brain.OnlineVision)return "Window sharing is off for this provider.";
         Desktop.Scene? scene;
         using(await ClearView.Begin(this,window,token))scene=await Desktop.ReadScene(window,token);
         token.ThrowIfCancellationRequested();

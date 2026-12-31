@@ -283,7 +283,7 @@
        </StackPanel>
       </Border>
       <Grid Margin="2,6,0,6"><TextBlock Text="Manual selection" FontSize="17" VerticalAlignment="Center" FontWeight="SemiBold"/>
-      <Button Content="Local only" IsEnabled="False" Foreground="#8BE9FA" Background="#16191B" HorizontalAlignment="Right" Click="OnlineSettings"/></Grid>
+      <Button Content="Online AI  ›" ToolTip="Off until you switch it on with your own key" Foreground="#8BE9FA" Background="#16191B" HorizontalAlignment="Right" Click="OnlineSettings"/></Grid>
       <Button Tag="Qwen4" Click="ChooseModel" Padding="4,3" Height="54" Margin="0,0,0,5" x:Name="M4Q"
               ToolTip="Qwen4-35B-A3B · Local vision and chat · Unsloth UD-Q4_K_M with F16 vision. All three files are checked before loading.">
        <Grid Width="310"><StackPanel>
@@ -336,7 +336,7 @@
        <Button x:Name="GoogleTab" Content="Gemini" Click="GooglePage" FontSize="12" Padding="2,7"/>
        <Button x:Name="OpenTab" Content="OpenAI" Click="OpenPage" FontSize="12" Padding="2,7"/>
        <Button x:Name="ClaudeTab" Content="Claude" Click="ClaudePage" FontSize="12" Padding="2,7"/>
-       <Button Content="Local" ToolTip="Disconnect and remove the saved key" Click="Disconnect" Foreground="#88EBFF" FontSize="12" Padding="2,7"/>
+       <Button Content="Local" ToolTip="Switch the online AI off. A saved key stays." Click="Disconnect" Foreground="#88EBFF" FontSize="12" Padding="2,7"/>
       </UniformGrid>
       <Grid><TextBlock x:Name="CatalogTitle" Text="Free models" VerticalAlignment="Center" Foreground="#BDD2E6"/>
        <Button x:Name="RefreshModels" Click="ReloadModels" HorizontalAlignment="Right" Foreground="#78EAF8" Content="Refresh list" Padding="5,2"/></Grid>
@@ -369,14 +369,23 @@
       </ComboBox>
       <TextBox Name="CustomModel" Visibility="Collapsed" Margin="0,0,0,4" Height="26" Padding="7,3" Foreground="#D0F4FC" Background="#121516" BorderBrush="#2A2F32" ToolTip="Optional model ID matching this provider. Verify vision and JSON support with the provider."/>
       <Grid><TextBlock Text="API key" VerticalAlignment="Center" Foreground="#BDD2E6"/>
-       <Button Click="GetKey" HorizontalAlignment="Right" Foreground="#78EAF8" Content="Get a key  ↗" Padding="5,2"/></Grid>
+       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button x:Name="ForgetKey" Click="RemoveKey" Visibility="Collapsed" Foreground="#FFCC94" Content="Delete saved key" Padding="5,2"/>
+        <Button Click="GetKey" Foreground="#78EAF8" Content="Get a key  ↗" Padding="5,2"/></StackPanel></Grid>
       <Border Background="#121516" Padding="10,6" CornerRadius="8" Margin="0,5,0,3">
        <PasswordBox x:Name="CloudKey" Foreground="#DBF7FF" Background="Transparent" CaretBrush="White" BorderThickness="0" MaxLength="450"/></Border>
       <CheckBox x:Name="BillingOff" Margin="1,5" FontSize="13" Content="My Gemini project has billing disabled"/>
-      <CheckBox x:Name="ShareScreen" Margin="1,5" FontSize="13" Content="Share window and desktop planning"/>
+      <CheckBox x:Name="TalkOnline" Margin="1,5" FontSize="13" IsChecked="True" Content="Answer my questions with it"/>
+      <CheckBox x:Name="ShareScreen" Margin="1,5" FontSize="13" Content="Let it see the window when my PC’s AI is stuck"/>
+      <StackPanel x:Name="LimitRow" Orientation="Horizontal" Margin="1,3" Visibility="Collapsed">
+       <TextBlock Text="At most $" VerticalAlignment="Center" Foreground="#BDD2E6" FontSize="13"/>
+       <TextBox x:Name="SpendLimit" LostFocus="LimitTyped" Width="46" Margin="4,0" Padding="5,2" Foreground="#D0F4FC" Background="#121516" BorderBrush="#2A2F32" MaxLength="7" AutomationProperties.Name="Most dollars in a month"/>
+       <TextBlock Text="a month," VerticalAlignment="Center" Foreground="#BDD2E6" FontSize="13"/>
+       <TextBlock x:Name="SpendSoFar" VerticalAlignment="Center" Margin="4,0,0,0" Foreground="#A7BFD5" FontSize="12"/>
+      </StackPanel>
       <TextBlock x:Name="Disclosure" FontSize="12" Foreground="#A7BFD5" LineHeight="16" TextWrapping="Wrap" Margin="0,1,0,5"/>
       <Button x:Name="ConnectCloud" Click="TryConnection" Foreground="#92F5FF" Background="#1C2628" FontWeight="SemiBold" Content="Test and use" Height="34"/>
-      <TextBlock x:Name="CloudStatus" Margin="1,6,0,0" FontSize="12" Foreground="#FFCC94" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis"/>
+      <TextBlock x:Name="CloudStatus" Margin="1,6,0,0" FontSize="12" Foreground="#FFCC94" TextWrapping="Wrap" MaxHeight="50" TextTrimming="CharacterEllipsis"/>
      </StackPanel>
      <DockPanel Grid.Row="1" x:Name="Looks" Visibility="Collapsed">
       <Border DockPanel.Dock="Top" Margin="0,6,0,5" CornerRadius="14" BorderBrush="#25292B" BorderThickness="1" Height="80">

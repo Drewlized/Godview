@@ -109,7 +109,7 @@ namespace DrewOrbit{
         internal static Task<bool> OutOfPlace(Brain b,string goal,string label,CancellationToken t,Time time)=>Task.FromResult(false);
         internal static bool Uninvited(string a,string b)=>false;internal static string Whole(string plan,string tree,string goal,List<string> steps)=>plan;
     }
-    public sealed class Brain{internal object? Online=>null;internal Task<string> Short(string q,string? p,string g,int n,CancellationToken t,string r)=>Task.FromResult("");public Task<string> Plan(string rules,string prompt,string? image,CancellationToken t,string goal){Fake.Plans++;return Task.FromResult("{\"action\":\"stop\",\"value\":\"planner\"}");}}
+    public sealed class Brain{public bool OnlineVision=>false;public Task<string?> Help(string rules,string prompt,string? image,CancellationToken t)=>Task.FromResult<string?>(null);internal object? Online=>null;internal Task<string> Short(string q,string? p,string g,int n,CancellationToken t,string r)=>Task.FromResult("");public Task<string> Plan(string rules,string prompt,string? image,CancellationToken t,string goal){Fake.Plans++;return Task.FromResult("{\"action\":\"stop\",\"value\":\"planner\"}");}}
     public sealed class DraftEvidence{public string? Context;public void Observe(string s){}internal static string Filter(string s)=>s;internal string? Value(string s)=>null;}
     static class Intent{internal static bool IsDiscussion(string s)=>false;}
     static class Actions{internal static string CommandText(string s)=>s;}

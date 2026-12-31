@@ -12,8 +12,8 @@ public partial class Popup
     /// <summary>Null means "not mine, carry on". Then nothing was changed.</summary>
     async Task<string?> PapersTurn(string q,IntPtr target,CancellationToken token)
     {
-        // Not with an online model: what stands in the files would leave the PC without a question.
-        if(!LongerJobs.On || brain.Online!=null || !Papers.Worth(q))return null;
+        // PlainSteps is always answered on this PC, so what stands in the files does not leave it.
+        if(!LongerJobs.On || !Papers.Worth(q))return null;
         if(WholeJob.ForLater(q))return LaterJob;
         cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
         Paper[]? papers;

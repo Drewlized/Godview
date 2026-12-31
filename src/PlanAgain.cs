@@ -92,8 +92,7 @@ internal static class PlanAgain
         limit.CancelAfter(time.Left);
         try{
             // Its own rules and its own place in the engine, so the next step doesn't have to read the planner's rules again.
-            string answer=brain.Online==null?await brain.Screen(Fit,about,null,"root ::= \"yes\" | \"no\"",_=>{},limit.Token):
-                await brain.Plan(Fit+"\nReturn only JSON: {\"fits\":\"yes\"} or {\"fits\":\"no\"}.",about,null,limit.Token,goal);
+            string answer=await brain.Screen(Fit,about,null,"root ::= \"yes\" | \"no\"",_=>{},limit.Token);
             return Regex.IsMatch(answer,@"\bno\b",RegexOptions.IgnoreCase);
         }catch(OperationCanceledException)when(!token.IsCancellationRequested){return true;} // A slow engine: the second plan, as if it fitted nowhere.
         catch(Exception)when(!token.IsCancellationRequested){return false;}

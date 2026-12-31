@@ -143,7 +143,7 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
         if(!partial && Desktop.Destination(text) is string destination)return new("site",destination);
         // Talk never becomes an action below, only a chat, a look at the screen or a web search that was asked for.
         // Without a word for the last two there is nothing to sort, so the answer can begin at once.
-        if(!partial && brain.Online==null && OnlyTalk(text))return new("chat");
+        if(!partial && OnlyTalk(text))return new("chat");
         if(!partial && await WindowsIntent.Choose(brain.RouteWindows,text,Actions.SpokenNumber,token) is string windows)return new("windows",windows);
         string[] apps=BuiltIns.Concat(Apps.Catalog(text).Split(", ",StringSplitOptions.RemoveEmptyEntries)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         string prompt="Applications: "+string.Join(", ",apps)+"\nWebsites: "+string.Join(", ",Sites.Keys)+

@@ -193,7 +193,7 @@ public partial class Popup
         }
         if(intent.Kind=="chat" && request==0 && Suggest(q,target,null) is string near)return near;
         string? picture=null;
-        if(intent.Kind=="see" || Live && intent.Kind=="chat" && ChatNeedsWindow(q) && (brain.Online==null || brain.OnlineVision) && Desktop.Viewable(target))
+        if(intent.Kind=="see" || Live && intent.Kind=="chat" && ChatNeedsWindow(q) && Desktop.Viewable(target))
         {
             if(!Live && request!=1 && Navigate.IsChecked!=true)await Review(q,"Use a local snapshot of “"+Desktop.Name(target)+"”?","Read window",token);
             if(intent.Kind=="see")Thread(q,"Reading the window…");

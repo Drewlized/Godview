@@ -197,7 +197,7 @@ public partial class Popup
     /// <summary>The program's own menus, read by the model on this PC. Null when nothing was picked. Then the planner looks at the screen.</summary>
     async Task<string?> EntryPickTurn(string q,nint target,CancellationToken token,int traceId)
     {
-        if(target==0 || Navigate.IsChecked!=true || EntryModel==null && (check || brain.Online!=null) || !EntryPick.Possible(q)){Flow(traceId,"no menu pick: words");return null;}
+        if(target==0 || Navigate.IsChecked!=true || EntryModel==null && check || !EntryPick.Possible(q)){Flow(traceId,"no menu pick: words");return null;}
         string[][] entries;
         try{entries=await Task.Run(()=>Desktop.MenuEntries(target,token),token).WaitAsync(TimeSpan.FromSeconds(4),token);}
         catch(Exception e)when(e is TimeoutException || e is not InputTakeoverException && e is InvalidOperationException or ElementNotAvailableException or COMException or ArgumentException){Flow(traceId,"no menu pick: "+e.GetType().Name);return null;}

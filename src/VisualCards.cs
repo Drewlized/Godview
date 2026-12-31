@@ -377,7 +377,7 @@ public partial class Popup
         predictions.Reset();
         int length=Desktop.RequestedLength(goal);
         if(CardDurationEvidence.NeedsClarification(goal,length))return "I couldn't verify a single video length. Which title do you mean?";
-        if(brain.Online!=null || (brain.Model=="2B" && length<=0))return "Please give me the title or position. This model isn't reliable enough for thumbnail selection.";
+        if(brain.Model=="2B" && length<=0)return "Please give me the title or position. This model isn't reliable enough for thumbnail selection.";
         var owner=session;
         State(2,"Checking video thumbnails locally");
         cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
@@ -387,7 +387,7 @@ public partial class Popup
         var ct=timer.Token;
         await TaskCheckpoint(ct);
         if(length<=0)await brain.Prepare().WaitAsync(ct);
-        if(brain.Online!=null || owner!=session)throw new OperationCanceledException(ct);
+        if(owner!=session)throw new OperationCanceledException(ct);
         var view=await Uncovered(h,ct,()=>Desktop.ObserveCards(h,ct,length));
         Flow(trace,"thumbnail observation");
         int index=-1;
@@ -399,14 +399,14 @@ public partial class Popup
             Flow(trace,"matched printed duration");
         }else{
             if(brain.Model=="2B")return "I couldn't verify the video length. Which title do you mean?";
-            if(brain.Online!=null || owner!=session)throw new OperationCanceledException(ct);
+            if(owner!=session)throw new OperationCanceledException(ct);
             string json=await brain.LocalCards(CardPrompt,goal,view.Frame.Image,ct);
             ct.ThrowIfCancellationRequested();
             index=Desktop.ResolveCard(view,json);
         }
         if(index<0)return "I couldn't match both the image and its title. Which video do you mean?";
         await TaskCheckpoint(ct);
-        if(brain.Online!=null || session!=owner)throw new OperationCanceledException(ct);
+        if(session!=owner)throw new OperationCanceledException(ct);
         // Large local models can take longer than the normal observation
         // budget. Always capture again and revalidate the full card set.
         var result=await Uncovered(h,ct,()=>Desktop.ActivateCard(view,index,ct,RequireReadyToDispatch,printed:printed,slowModel:slow));

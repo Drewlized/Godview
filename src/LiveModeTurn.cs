@@ -16,7 +16,7 @@ public partial class Popup
     /// <summary>One plan, one click to agree, and then it watches, listens and acts until the job is done or something stops it.
     /// Null when the request isn't one of its jobs, so that it goes the usual way.</summary>
     async Task<string?> LiveModeTurn(string q,IntPtr target,CancellationToken token,Action<string> trace){
-        if(target==0 || brain.Online!=null && !brain.OnlineVision)return null;
+        if(target==0)return null;
         State(2,"Planning");Thread(q,"Planning…");
         LivePlan? plan;
         Thinking(true);
