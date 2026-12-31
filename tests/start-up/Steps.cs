@@ -34,6 +34,7 @@ internal static class StartSteps{
     // True when this start of the program is not the app itself.
     internal static bool Took(string[] a){
         if(a.Contains("--install-speech")){Install().GetAwaiter().GetResult();return true;}
+        if(a.Contains("--start-steps-control")){Environment.ExitCode=StartControl.Run();return true;}
         if(!On)return false;
         At("main: begins");
         AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath(Environment.GetEnvironmentVariable("STEPS_PROFILE")??"profile"));
