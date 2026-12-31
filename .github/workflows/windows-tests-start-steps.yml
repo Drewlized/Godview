@@ -1,0 +1,25 @@
+name: The start, step by step
+on:
+  push:
+    branches: [windows-tests/start-steps]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-start-steps
+  cancel-in-progress: true
+jobs:
+  start:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          ./tests/start-up/StartSteps.ps1 -Warm 7 -Cold 3 -Kinds now,compiled,plain
