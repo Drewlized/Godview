@@ -39,7 +39,7 @@ static class AdapterBudget{
     internal static int? Limit(int? a,int? b)=>b;
     internal static bool NeedsFit(long bytes,int? a,int? b)=>b is not int free || (bytes>>20)>free-3072;
 }
-static class ModelStore{internal static string EngineRuntimeDirectory="";}
+static class ModelStore{internal static string EngineRuntimeDirectory="";internal static string EngineFile(string name)=>Path.Combine(EngineRuntimeDirectory,name);}
 static class ModelSafety{
     internal const string Qwen4="Qwen4",Qwen4Cpu="Qwen4-CPU";
     internal const long Q4Bytes=1;
@@ -47,14 +47,19 @@ static class ModelSafety{
     internal static string Suffix(string m)=>m;
     internal static string[] Required(string s)=>[s];
     internal static bool Present(string s)=>true;
-    internal static async Task<VerifiedModelFiles?> VerifyAndPin(string s,CancellationToken ct,Action<long>? p){await Task.Yield();return new(s);}
-}
-sealed class VerifiedModelFiles(string name):IDisposable{
-    internal string ModelPath=>name;internal string ProjectorPath=>"vision";
-    internal long TotalBytes=>name=="27B"?14L<<30:3L<<30;
-    internal bool ShardsTogether=>true;
-    internal VerifiedModelFiles Transfer()=>this;
-    public void Dispose(){}
+    internal static int Checks;
+    internal static async Task<VerifiedModelFiles?> VerifyAndPin(string s,CancellationToken ct,Action<long>? p){
+        Interlocked.Increment(ref Checks);await Task.Delay(CheckMs,ct);
+        string path=ModelStore.EngineFile(s);
+        if(!File.Exists(path))using(var made=new FileStream(path,FileMode.CreateNew)){
+            // As long as a real model, without using the disk.
+            if(OperatingSystem.IsWindows())DeviceIoControl(made.SafeFileHandle,0x900C4,0,0,0,0,out _,0);
+            made.SetLength(s=="27B"?14L<<30:3L<<30);
+        }
+        return new([new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read)]);
+    }
+    internal static int CheckMs;
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool DeviceIoControl(Microsoft.Win32.SafeHandles.SafeFileHandle file,uint code,nint a,int b,nint c,int d,out int e,nint f);
 }
 static class ModelRetirement{
     internal static async Task<string> Discover(Process p,CancellationToken ct,TimeSpan t){var s=await p.StandardOutput.ReadToEndAsync(ct);await p.WaitForExitAsync(ct);return s;}
@@ -79,14 +84,17 @@ static class Engine{
     internal static string[] Started=>File.Exists(Log)?File.ReadAllLines(Log):[];
     const string Once=", then ok"; // Only the first question fails.
     internal static int Asked=>File.Exists(Path.Combine(Dir,"asked"))?File.ReadAllText(Path.Combine(Dir,"asked")).Length:0;
+    /// <summary>The engine ends by itself, as after a fault.</summary>
+    internal static void End(){using var engine=Process.GetProcessById(int.Parse(File.ReadAllText(Path.Combine(Dir,"pid"))));engine.Kill();engine.WaitForExit();}
     internal static void Behave(string how)=>File.WriteAllText(Path.Combine(Dir,"how"),how);
     internal static int Run(string[] args){
         Dir=Environment.GetEnvironmentVariable("STAND_DIR")!;
         string How()=>File.ReadAllText(Path.Combine(Dir,"how"));
         if(args.Contains("--list-devices")){File.AppendAllText(Log,"scan\n");Console.WriteLine("  Vulkan0: NVIDIA Test (16000 MiB, 16000 MiB free)");return 0;}
-        string card=args[Array.IndexOf(args,"-dev")+1],model=args[Array.IndexOf(args,"-m")+1];
+        string card=args[Array.IndexOf(args,"-dev")+1],model=Path.GetFileName(args[Array.IndexOf(args,"-m")+1]);
         File.AppendAllText(Log,$"{model} {card} {(args.Contains("99")?"full":"other")} [{Environment.GetEnvironmentVariable("GGML_VK_VISIBLE_DEVICES")}]\n");
         File.WriteAllText(Path.Combine(Dir,"slots"),args[Array.IndexOf(args,"-np")+1]);
+        File.WriteAllText(Path.Combine(Dir,"pid"),Environment.ProcessId.ToString());
         // A second engine alive at the same time is what must never happen.
         FileStream? alone=null;
         try{alone=new FileStream(Path.Combine(Dir,"alive"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);}

@@ -146,6 +146,7 @@ partial class Popup{
     static void Thread(string a,string b){}
     static void Predict(string words,CancellationToken token){}
     static void ObserveControls(IntPtr window){}
+    static void ExpectRequest(){}
     static void Park(bool sleep)=>throw new NotSupportedException();
     static Task HearOverSpeech(string words,float[] pcm,CancellationToken t)=>throw new NotSupportedException();
     static Task CheckWake(Task<string> decode,int id,CancellationToken t)=>throw new NotSupportedException();

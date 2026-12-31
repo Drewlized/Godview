@@ -74,7 +74,8 @@ if(OperatingSystem.IsWindows()){
 }else File.CreateSymbolicLink(Path.Combine(dir,"llama-server.exe"),Environment.ProcessPath!);
 Brain.ReturnAfterMs=Brain.RestAfterMs=300;
 Engine.Behave("ok");
-Brain.Clock=GraphicsGuard.Clock;
+Brain.Clock=GraphicsGuard.Clock;Brain.LongestRest=TimeSpan.Zero;
+long asleep=0;EngineRest.AsleepMs=()=>Interlocked.Read(ref asleep);
 using var brain=new Brain{Model="4B"};
 async Task<string> Ask(){try{return await brain.Ask("Hi",null,_=>{},default).WaitAsync(TimeSpan.FromSeconds(20));}catch(Exception e)when(e is not TimeoutException){return e.GetType().Name+": "+e.Message;}}
 string Last()=>Engine.Started[^1];
@@ -271,6 +272,72 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     part.Worked();part.Failed();part.Failed();Later(3600);Check(!part.Failed(),"failures an hour apart don't add up");
     part.Failed();part.Failed();part.Worked();Rests();Check(part.Failed(),"an old success that arrives during the rest changes nothing");
     var slow=new PartHealth(time,3,900);slow.Failed();slow.Failed();slow.Failed();Later(901);Check(slow.Failed(),"one failure is enough after a long rest too");
+}
+// Ready before the next question, and no question is lost.
+{
+    void Wait(double seconds)=>GraphicsGuard.Clock.Advance(TimeSpan.FromSeconds(seconds));
+    async Task<bool> Soon(Func<bool> ok){for(int i=0;i<100 && !ok();i++)await Task.Delay(50);return ok();}
+    async Task Card(){Engine.Behave("ok");brain.Listening=()=>false;brain.Release();Wait(25*3600);await Ask();if(!Last().Contains("Vulkan0"))throw new Exception("not on the card: "+Last());}
+    await Card();
+    int checks=ModelSafety.Checks;for(int i=0;i<3;i++){brain.Release();await Ask();}
+    Check(ModelSafety.Checks==checks,"the same model file is not read again when the engine starts again");
+    CheckedModels.Forget();brain.Release();await Ask();Check(ModelSafety.Checks==checks+1,"after a new installation it is");
+    File.WriteAllText(Path.Combine(dir,"other"),"");CheckedModels.Paths=s=>[Path.Combine(dir,"other")];brain.Release();await Ask();
+    Check(ModelSafety.Checks==checks+2,"and when another file has its place");CheckedModels.Paths=s=>[Path.Combine(dir,s)];brain.Release();await Ask();
+
+    // Several waiting for one check, one gives up, and the files close with their last owner.
+    CheckedModels.Forget();ModelSafety.CheckMs=300;checks=ModelSafety.Checks;
+    using(var early=new CancellationTokenSource(80)){
+        var gone=CheckedModels.Take("2B",early.Token);var stays=CheckedModels.Take("2B",default);
+        bool left=false;try{await gone;}catch(OperationCanceledException){left=true;}
+        using var files=await stays;Check(left && files!=null && ModelSafety.Checks==checks+1,"two that wait share one check, and one of them can leave");
+        CheckedModels.Forget();Check(files!.TotalBytes>0,"forgotten files stay open for the engine that uses them");
+        using var again=await CheckedModels.Take("2B",default);Check(ModelSafety.Checks==checks+2,"and the next one checks again");
+    }
+    using(var only=new CancellationTokenSource(80)){try{await CheckedModels.Take("8B",only.Token);}catch(OperationCanceledException){}}
+    await Task.Delay(400);checks=ModelSafety.Checks;(await CheckedModels.Take("8B",default))?.Dispose();Check(ModelSafety.Checks==checks+1,"a check that nobody waits for any more ends");
+    ModelSafety.CheckMs=0;CheckedModels.Forget();checks=ModelSafety.Checks;await brain.CheckAhead();brain.Release();await Ask();
+    Check(ModelSafety.Checks==checks+1,"checked ahead, the first question doesn't wait for it");
+
+    // The rules of the next requests.
+    brain.Rules=()=>[(EngineSlots.Router,new string('r',1000)),(EngineSlots.WindowsRouter,new string('w',700))];
+    brain.Release();int asked=Engine.Asked;await brain.Prepare();Check(await Soon(()=>Engine.Asked==asked+3),"after a start the engine reads its three sets of rules ahead, "+(Engine.Asked-asked));
+    asked=Engine.Asked;await Ask();await Task.Delay(1900);Check(Engine.Asked==asked+1,"and not again after a question");
+    GraphicsGuard.Pause.Report(Bad);asked=Engine.Asked;await brain.Prepare();await Task.Delay(400);
+    Check(Last().Contains(" none ") && Engine.Asked==asked,"on the processor it does that only while the microphone is on");
+    brain.Listening=()=>true;brain.Release();await brain.Prepare();await Soon(()=>Engine.Asked>=asked+7);await Task.Delay(300);
+    Check(Engine.Asked-asked ==7,"and in small pieces, "+(Engine.Asked-asked));
+    Engine.Behave("slow");brain.Release();asked=Engine.Asked;await brain.Prepare();await Soon(()=>Engine.Asked==asked+1);Engine.Behave("ok");
+    Check(await Ask()=="Hello." && Engine.Asked==asked+2,"a question waits for one piece at most, "+(Engine.Asked-asked));
+    Check(await Soon(()=>Engine.Asked>=asked+9),"and the rest is read when nobody asks any more");
+    brain.Rules=null;
+
+    // The engine ends while nobody asks.
+    int before=Loads();Engine.End();Check(await Soon(()=>brain.Ready && Loads()==before+1),"with the microphone on, a lost engine is back before the next question");
+    Check(await Ask()=="Hello." && Loads()==before+1,"which gets its answer at once");
+    brain.Listening=()=>false;before=Loads();Engine.End();await Task.Delay(500);Check(Loads()==before && !brain.Ready,"without the microphone nothing starts by itself");
+    await Card();brain.Listening=()=>true;before=Loads();Engine.End();
+    Check(await Soon(()=>brain.Ready && Loads()==before+1) && GraphicsGuard.Paused && Last().Contains(" none "),"lost on the card, it comes back on the processor");
+    await Card();brain.Listening=()=>true;before=Loads();GraphicsGuard.Pause.Report(Bad);
+    Check(await Soon(()=>brain.Ready && Loads()==before+1) && Last().Contains(" none "),"after a driver fault too");
+
+    // The PC slept.
+    await Card();Brain.Patience=TimeSpan.FromMilliseconds(400);Engine.Behave("hang");var question=Ask();await Task.Delay(150);Interlocked.Add(ref asleep,3_600_000);Engine.Behave("ok");
+    Check(await question=="Hello." && !brain.Health.Resting && !GraphicsGuard.Paused,"a question during which the PC slept is answered afterwards, and the card isn't blamed");
+    Engine.Behave("stall");question=Ask();await Task.Delay(150);Interlocked.Add(ref asleep,3_600_000);var cut=await question;Engine.Behave("ok");
+    Check(cut.Contains("PC went to sleep"),"with words already out, it says why it stopped: "+cut);Brain.Patience=null;
+    await Card();before=Loads();brain.Listening=()=>true;asked=Engine.Asked;await brain.Woke();Check(Loads()==before && Engine.Asked==asked+1,"after waking up, a healthy engine stays");
+    Engine.Behave("compute error");await brain.Woke();Engine.Behave("ok");Check(await Soon(()=>brain.Ready && Loads()==before+1) && !GraphicsGuard.Paused,"one that lost its model starts again before the next question");
+    brain.Listening=()=>false;before=Loads();brain.Release();await brain.Woke();await Task.Delay(200);Check(Loads()==before,"without the microphone nothing starts");
+    brain.Expect();Check(await Soon(()=>brain.Ready),"it starts when somebody begins to speak or type");
+
+    // A short rest after three failures.
+    GraphicsGuard.Pause.Report(Bad);for(int i=0;i<80;i++)GraphicsGuard.Pause.Report(Bad);
+    Brain.LongestRest=TimeSpan.FromSeconds(65);Wait(3600);Engine.Behave("ok");GraphicsGuard.Pause.Report(Bad);await Ask();
+    int restFor=0;brain.Kept+=seconds=>restFor=seconds;Engine.Behave("die");question=null;
+    for(int i=0;i<3 && restFor==0;i++){question=Ask();for(int k=0;k<60 && restFor==0 && !question.IsCompleted;k++)await Task.Delay(50);}
+    Check(restFor is >=1 and <=65 && question is {IsCompleted:false},"a question that meets a short rest waits, and is told "+restFor+" seconds");
+    Engine.Behave("ok");Wait(restFor+1);var later=await question!;Check(later=="Hello.","and is answered afterwards: "+later);
 }
 brain.Dispose();await Task.Delay(300);Directory.Delete(dir,true);
 Console.WriteLine(passed+" checks passed.");

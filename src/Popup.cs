@@ -384,6 +384,7 @@ public partial class Popup : Window
     {
         if(MicIcon==null)return;
         bool has=Input.Text.Trim().Length>0;
+        if(Input.Text.Trim().Length>=3 && session==null)ExpectRequest();
         Placeholder.Visibility=VisibleIf(Input.Text.Length==0);
         MicIcon.Text=has?"\uE74A":Live && session==null?"\uE71A":mode==1?"\uE73E":"\uE720";
         Talk.ToolTip=has?"Send · Enter":Live?session!=null?"Turn the microphone off · the task goes on":"End live session":mode==1?"Finish listening":speechSetupNeeded?"Set up speech models":"Start talking";
@@ -653,7 +654,7 @@ public partial class Popup : Window
                 if(Edition.MicrophoneTaken){Home("Microphone in use",Edition.MicrophoneHelp);installedOpen=true;return;}
                 _=brain.WakeIfResting();
                 Home("Listening…","Pause to send or tap the orb");
-                State(1,"Mic on");TalksNow();OpenSpokenTurn();
+                State(1,"Mic on");TalksNow();OpenSpokenTurn();ExpectRequest();
                 text=await voice.ListenAsync(v=>{if(!token.IsCancellationRequested)hearMeter.Offer(Orb.Input=SmallOrb.Input=v);},token);
                 token.ThrowIfCancellationRequested();
                 windowsAsked=windowsAsked with{Click=SpokenTurnNeedsClick};

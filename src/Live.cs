@@ -47,6 +47,7 @@ public partial class Popup
             if(Dispatcher.HasShutdownStarted || speechSetupNeeded || !RoomToHear())return;
             await StartRecognizer();
             if(RoomToHear())await Task.Run(voice.LoadCommandModel);
+            if(!OnBattery && RoomToHear())await brain.CheckAhead();
         }catch(Exception){} // The microphone button reports a real problem.
     }
     readonly SemaphoreSlim streamLock=new(1);
@@ -438,7 +439,7 @@ public partial class Popup
                     Caption(attempt<MicRetries.Length?"Reconnecting microphone…":MicLine);
                     // The microphone may be fine, and what reads it broken.
                     if(ex is not (IOException or TimeoutException or NAudio.MmException))engineLoad=Task.FromResult(await FreshRecognizer(await engineLoad));
-                    await Task.Delay(MicWait(attempt),token);
+                    if(await MicPause(MicWait(attempt),token))attempt=-1;
                 }
                 }
             }
@@ -968,6 +969,7 @@ public partial class Popup
         }
         if(!check && track==null && (heard.Length==0 || !VisualMemory.Reference(heard) && VisualMemory.Reference(words)))
             spokenPoint=SpokenPoint();
+        if(heard.Length==0 && !final)ExpectRequest();
         if(!check && heard.Length==0 && !final)ObserveControls(Desktop.Target(previous));
         if(!check && !final){KeepEarlyAnswer(words);ObserveScreen(words);}
         heard=words;seenAt=Now;
