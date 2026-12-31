@@ -191,7 +191,7 @@ public static class Actions
         string value = payload.Groups[2].Value.Trim();
         if (payload.Groups[1].Value.Contains("google", StringComparison.OrdinalIgnoreCase) && PlainSpeech.Private(value)) return null;
         // "Search for emails from Anna" is about mail, not the web.
-        if (payload.Groups[1].Value.Equals("search for", StringComparison.OrdinalIgnoreCase) && PlainSpeech.Own(value)) return null;
+        if (payload.Groups[1].Value.Equals("search for", StringComparison.OrdinalIgnoreCase) && !AsksWeb(value) && PlainSpeech.Own(value)) return null;
         if (Regex.IsMatch(payload.Groups[1].Value, "(?i)^(?:search|google)")) value = WithoutPlease(value);
         if (string.IsNullOrWhiteSpace(value)) return null;
         if (value.Length > 800) return new("Please use 800 characters or fewer so you can review the full text.");
