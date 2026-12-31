@@ -41,6 +41,13 @@ public partial class Popup
         if(Now-secretAt>=300)LookForSecretField();
         if(SecretKnown)ShowHeard(words,careful,whole);
     }
+    /// <summary>Somebody began to talk. Asked now, the answer about the keyboard is there before the first exact words are.</summary>
+    void BarReady(int sentence){
+        if(readyFor==sentence || mode is 3 or 4 || standby)return;
+        readyFor=sentence;lastHeard="";
+        if(Now-secretAt>=300)LookForSecretField();
+    }
+    int readyFor=-1;
     void ShowHeard(string words,bool careful,bool whole){
         if(BarHides(words))story.HearPrivate();else story.Hear(AppKnowledge.SpeechName(words),Now,careful,whole);
         RefreshPill();
