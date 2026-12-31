@@ -33,7 +33,7 @@ internal sealed class ListeningGlow : IDisposable
         double scale=GetDpiForMonitor(m,0,out uint dpi,out _)==0?dpi/96.0:1;
         return (s.DeviceName,b,Depth(b,scale));
     }).ToArray();
-    static Color[] Palette(bool serious){
+    internal static Color[] Palette(bool serious){
         string[] colors=serious
             ? ["#FF162E","#9C0218","#130005","#B90020","#FF452E","#FF0B2C","#35000B","#090104","#9A001C","#FF162E"]
             : ["#32DFFF","#286AFF","#7945FF","#F661DE","#FF4278","#FF9953","#FF395F","#A94EFF","#436DFF","#32DFFF"];
@@ -77,11 +77,26 @@ internal sealed class ListeningGlow : IDisposable
     }
     static bool Fits(nint h,Box b)=>GetWindowRect(h,out var r)&&r.L==b.Left&&r.T==b.Top&&r.R==b.Right&&r.B==b.Bottom;
     bool red;
+    GlowStage? stage;string staged="";
+    // The graphics card draws the moving light beside the window. Only without a card, or when it stands still, do the windows below do it.
+    internal static GlowStage.Band[] Bands(Box panel,int depth){
+        double w=panel.Width,h=panel.Height,all=2*(w+h);double[] from=[0,w,w+h,2*w+h];
+        return Edges(panel,depth).Select((b,i)=>new GlowStage.Band(b,i,(float)(from[i]/all),(float)((i%2==0?w:h)/all))).ToArray();
+    }
+    bool Staged((string id,Box b,int d)[] panels,bool serious){
+        if(GlowStage.Unable || GraphicsGuard.Paused || panels.Length==0){EndStage();return false;}
+        string key=string.Join("|",panels);
+        if(stage is {Alive:true} now && staged==key){now.Red=serious;return true;}
+        EndStage();stage=new(panels.SelectMany(p=>Bands(p.b,p.d)).ToArray(),serious);staged=key;return true;
+    }
+    void EndStage(){stage?.End();stage=null;staged="";}
     public void Sync(bool enabled,bool slow,bool serious=false,System.Drawing.Rectangle[]? quiet=null){
         if(!enabled){Dispose();return;}
         if(Environment.TickCount64<retry)return;
         try{
             var panels=Panels().Where(p=>quiet?.Any(q=>q.Left==p.b.Left && q.Top==p.b.Top)!=true).ToArray();
+            if(!slow && Staged(panels,serious)){if(bands.Count>0)CloseBands();return;}
+            if(slow)EndStage();
             string key=slow+string.Join("|",panels);
             if(layout==key&&bands.All(x=>Fits(x.h,x.box))){
                 if(red!=serious){
@@ -123,5 +138,6 @@ internal sealed class ListeningGlow : IDisposable
             layout=key;red=serious;
         }catch(Exception ex){Dispose();retry=Environment.TickCount64+3000;System.Diagnostics.Trace.WriteLine(ex.Message);}
     }
-    public void Dispose(){foreach(var x in bands){x.win.Content=null;x.win.Close();}bands.Clear();layout="";}
+    public void Dispose(){EndStage();CloseBands();}
+    void CloseBands(){foreach(var x in bands){x.win.Content=null;x.win.Close();}bands.Clear();layout="";}
 }

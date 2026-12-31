@@ -33,8 +33,8 @@ internal sealed class OpeningPainter:IDisposable
             return new ReadOnlySpan<byte>((void*)data,(int)size).ToArray();
         }finally{Marshal.Release(blob);}
     }
-    static byte[] Compile(byte[] source,string name){
-        int result=D3DCompile(source,(nuint)source.Length,"Openings.hlsl",0,0,name,name is "screen" or "thread" or "shard"?"vs_5_0":"ps_5_0",32768,0,out var data,out var errors);
+    internal static byte[] Compile(byte[] source,string name,string? target=null){
+        int result=D3DCompile(source,(nuint)source.Length,"Openings.hlsl",0,0,name,target??(name is "screen" or "thread" or "shard"?"vs_5_0":"ps_5_0"),32768,0,out var data,out var errors);
         string message=Encoding.ASCII.GetString(Take(errors));var output=Take(data);
         if(result<0)throw new InvalidOperationException("Opening shader "+name+": "+message);
         return output;
@@ -94,8 +94,8 @@ internal sealed class OpeningPainter:IDisposable
                 // Windows without a driver draws on the processor. That would only stutter.
                 if(!software && adapter.Description.VendorId==0x1414)throw new NotSupportedException("No graphics driver.");
                 dxgi.MaximumFrameLatency=1;
-                // Behind everything else that wants the card: the AI, a game, the desktop.
-                try{dxgi.SetGPUThreadPriority(-7);}catch(SharpGen.Runtime.SharpGenException){}
+                // Not behind everything else: while the AI loads, single pictures then waited for it and the film stuttered. It keeps
+                // to a quarter of the card by itself (OpeningPace), and makes room for games and other programs.
                 var id=adapter.Description.Luid;CardName=CardUse.Name((uint)id.HighPart,(uint)id.LowPart);
             }
             var programs=Programs(opening.Mode,cache);

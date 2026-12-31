@@ -38,10 +38,10 @@ internal sealed class MenuOverlay:IDisposable
     // Pictures come only while Windows draws. A display that sleeps or a busy card may never bring the last one, and the
     // real window must not stay hidden then.
     readonly DispatcherTimer late=new(DispatcherPriority.Normal){Interval=TimeSpan.FromSeconds(1.1)};
-    readonly DispatcherTimer next=new(DispatcherPriority.Input){Interval=TimeSpan.FromMilliseconds(12)};
+    readonly DisplayBeat next;
     internal MenuOverlay(){
         late.Tick+=(_,_)=>Stop();
-        next.Tick+=(_,_)=>{next.Stop();Frame(null,EventArgs.Empty);};
+        next=new(layer.Dispatcher,()=>Frame(null,EventArgs.Empty));
         window=new(){WindowStyle=WindowStyle.None,AllowsTransparency=true,Background=null,ShowActivated=false,ShowInTaskbar=false,ResizeMode=ResizeMode.NoResize,Topmost=true,IsHitTestVisible=false,Focusable=false,Title="Godview menu light",Width=1,Height=1,Left=-32000,Top=-32000,Content=layer};
         handle=new WindowInteropHelper(window).EnsureHandle();
         SetWindowLong(handle,-20,GetWindowLong(handle,-20)|0x080000a0);
@@ -65,6 +65,7 @@ internal sealed class MenuOverlay:IDisposable
         try{
             // Windows only tells when the first picture can come. Asking for every one would put the light before all clicks and
             // words, and they could wait for a quarter of a second. So the next ones stand in the same line as the clicks.
+            // They come with the pictures of the display. A timer of Windows comes when it likes, and that is seen as a stutter.
             CompositionTarget.Rendering-=Frame;next.Start();
             if(!placed){if(now.Find() is not {} spots){Stop();return;}Place(now,spots);TakePicture(now);placed=true;last=Stopwatch.GetTimestamp();}
             // A pause while Windows is busy delays the light instead of skipping it, but not for long: a slow computer
@@ -118,5 +119,5 @@ internal sealed class MenuOverlay:IDisposable
         var orb=In(s.Orb);place=new(In(s.Panel),In(s.Bar),new(orb.X+orb.Width/2,orb.Y+orb.Height/2),In(s.Whole));picture=In(now.Where);
         toPixels=new(k,0,0,k,box.X,box.Y);
     }
-    public void Dispose(){Stop();OwnOverlay.Remove(handle);window.Close();}
+    public void Dispose(){Stop();next.Dispose();OwnOverlay.Remove(handle);window.Close();}
 }

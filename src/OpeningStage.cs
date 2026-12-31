@@ -303,13 +303,15 @@ internal sealed class OpeningStage
             // A short trial decides how many threads this card draws well, so that nothing has to change halfway.
             double share=OpeningPace.Sharp(all[main].W,all[main].H,true),least=share*.5;int lines=OpeningPace.Lines,hertz=Hertz();
             double[] sides=[..all.Select((d,i)=>Math.Pow(Math.Max(d.W,d.H)*OpeningPace.Sharp(d.W,d.H,false)/(Math.Max(all[main].W,all[main].H)*share),2)).Where((_,i)=>i!=main)];
-            double budget=OpeningPace.Budget((hertz>=24?hertz:60)/(double)OpeningPace.Every(hertz,false),sides),cost=0,sharpest=share;
+            double budget=OpeningPace.Budget((hertz>=24?hertz:60)/(double)OpeningPace.Every(hertz,false),sides),cost=0,quick=0,sharpest=share;
             using(var trial=painter.Make(new(all[main].W,all[main].H),views[main],share))painter.Still(trial,opening.Hit+.4f,lines,scene,false);
             var clock=Stopwatch.StartNew();
             for(int n=0;n<6 && how!=OpeningPace.How.Short && clock.ElapsedMilliseconds<450;n++){
                 using var trial=painter.Make(new(all[main].W,all[main].H),views[main],share);
                 painter.Still(trial,1,lines,scene,false);
                 double before=clock.Elapsed.TotalMilliseconds;painter.Still(trial,1,lines,scene,false);cost=clock.Elapsed.TotalMilliseconds-before;
+                // The first ones wait for the card to wake up. The quickest of three tells how often it can draw.
+                if(cost<budget)for(quick=cost;n<6;n++){before=clock.Elapsed.TotalMilliseconds;painter.Still(trial,1,lines,scene,false);quick=Math.Min(quick,clock.Elapsed.TotalMilliseconds-before);if(n>2)break;}
                 if(cost<budget)break;
                 if(opening.Threads && lines>30000)lines=(int)(lines*.68);else if(share>least)share*=.8;else break;
             }
@@ -333,10 +335,12 @@ internal sealed class OpeningStage
             composition.Commit();foreach(var s in screens)s.Front(true);
             if(pcm!=null && pcm.Wait(400))music=OpeningSound.Play(brief?OpeningScore.Tail(pcm.Result,opening.ShortFrom):pcm.Result);
             if(use!=null){var eye=use;watch=Task.Run(()=>Watch(eye,gone.Token));}
-            clock.Restart();double shift=(music!=null?-.06:0)+(brief?opening.ShortFrom:0),last=0,late=0,most=lines,front=0;int slow=0,frames=0,every=1;bool free=false;Pressed(true);
+            clock.Restart();double shift=(music!=null?-.06:0)+(brief?opening.ShortFrom:0),last=0,late=0,most=lines,front=0;int slow=0,frames=0;bool free=false;Pressed(true);
+            double real=hertz>=24?hertz:60;var beat=new OpeningPace.Beat();
+            var room=OpeningPace.Choose(hertz,quick>0?quick:cost,sides,false);var less=OpeningPace.Choose(hertz,cost,sides,true);var rate=room;
             while(true){
                 Messages();
-                double now=clock.Elapsed.TotalSeconds;float t=(float)Math.Max(0,now+shift);
+                double now=clock.Elapsed.TotalSeconds;float t=(float)Math.Max(0,beat.Next(now,rate.Every,real)+shift);
                 if(Pressed(false))leave=true;
                 if(stop){Note="ended";break;}
                 if(full){full=false;leave=true;Note="made room";}
@@ -352,20 +356,24 @@ internal sealed class OpeningStage
                 if(t<opening.Land)scene=Landing();
                 if(!free && t>=opening.Free){free=true;foreach(var s in screens)s.LetClicksThrough();}
                 if(now-front>.25){front=now;foreach(var s in screens)s.Front(false);}
-                every=OpeningPace.Every(hertz,how!=OpeningPace.How.Whole);
-                foreach(var s in screens)if(OpeningPace.Turn(frames,s.Place,s.Main)){
-                    painter.Draw(s.Canvas,t,Lines(s),scene,s.Target,brief?new(opening.Stands,false,Math.Clamp((t-opening.ShortFrom)/.25f,0,1)):null);s.Show(every);
+                bool gentle=how==OpeningPace.How.Gentle;rate=gentle?less:room;
+                foreach(var s in screens)if(OpeningPace.Turn(frames,s.Place,s.Main,rate.SidesToo)){
+                    painter.Draw(s.Canvas,t,Lines(s),scene,s.Target,brief?new(opening.Stands,false,Math.Clamp((t-opening.ShortFrom)/.25f,0,1)):null);s.Show(rate.Every);
                 }
                 if(frames++>0){
-                    double ms=(now-last)*1000;late=late*.9+(ms-1000d*every/Math.Max(24,hertz))*.1;
+                    double ms=(now-last)*1000;late=late*.9+(ms-1000d*rate.Every/real)*.1;
                     // Fewer and brighter threads when the card can't keep up. A computer that is far too slow gives up.
-                    if(late>3 && t>.3)most=Math.Max(OpeningPainter.FewestLines,most*.96);
-                    lines=(int)(lines+(most-lines)*.12);
+                    if(late>3 && t>.3){
+                        // First back to the rate that every card holds, then fewer threads.
+                        if(room!=less){room=less;late=0;}else most=Math.Max(OpeningPainter.FewestLines,most*.96);
+                    }
+                    // The AI gets its room from half of the threads, each brighter. That looks the same.
+                    double goal=gentle?Math.Max(OpeningPainter.FewestLines,most*.5):most;lines=(int)(lines+(goal-lines)*.12);
                     slow=ms>220?slow+1:0;if(slow>4){Note="too slow";break;}
                 }
                 last=now;
             }
-            Note+=(brief?", short":"")+$", {frames} pictures in {clock.Elapsed.TotalSeconds:0.0} s, {lines} threads, {share:0.00} sharp{seen}";
+            Note+=(brief?", short":"")+$", {frames} pictures in {clock.Elapsed.TotalSeconds:0.0} s, every {rate.Every} of {hertz} Hz{(rate.SidesToo?", all displays":"")}, {quick:0.0} ms each, {lines} threads, {share:0.00} sharp{seen}";
         }
         // Any problem only means that there is no opening.
         catch(Exception e){GraphicsGuard.Lost(e);Note="failed: "+e.GetType().Name+" "+e.Message;}

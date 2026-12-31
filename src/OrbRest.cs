@@ -7,8 +7,9 @@ namespace DrewOrbit;
 // a stop and keeps its last picture, so an idle bar costs no drawing at all.
 internal sealed class OrbRest{
     const float Near=.003f,Stopped=.01f;
-    // The time between two pictures, in seconds. On battery that is about 15 a second.
-    internal static double Pause(bool reduced,bool half,bool saving)=>saving?1/15d:reduced?1/24d:half?1/30d:1/60d;
+    // The time between two pictures, in seconds. On battery that is about 15 a second. Quick: it moves, and one looks at it.
+    internal const double Fast=1/120d;
+    internal static double Pause(bool reduced,bool half,bool saving,bool quick=false)=>saving?1/15d:reduced?1/24d:half?1/30d:quick?Fast:1/60d;
     // Eased, so that starting and stopping never show as a jump.
     internal float Drive {get;private set;}=1;
     internal static bool Moving(int mode,bool held,bool showcase,bool parked)=>
@@ -43,7 +44,8 @@ internal sealed class OrbPace{
         if(++odds>=4){refresh=odd;odds=0;}
         return true;
     }
-    internal static int Every(double refresh,double pause)=>Math.Max(1,(int)(pause/refresh+.1));
+    // The quick pace is never exceeded: 300 a second gives 100, not 150.
+    internal static int Every(double refresh,double pause)=>Math.Max(1,pause<=OrbRest.Fast?(int)Math.Ceiling(pause/refresh-.1):(int)(pause/refresh+.1));
     internal bool Due(double pause)=>seen-drawn>=(Every(refresh,pause)-.5)*refresh;
     // The time since the last picture.
     internal double Draw(){double gap=seen-drawn;drawn=seen;return gap;}

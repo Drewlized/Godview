@@ -17,16 +17,18 @@ internal sealed class ReplyPace{
     // Slower than any display, and faster than any display is worth drawing for.
     internal const double Longest=40,Shortest=3.6;
     double last=double.MinValue,interval=16.7,work;
+    /// <summary>Milliseconds between two frames at least. For what costs more than words.</summary>
+    internal double Least;
     int atOnce;
     static double Now=>Stopwatch.GetTimestamp()*1000d/Stopwatch.Frequency;
 
     // Pictures of the display for each new frame. More than one only when drawing is slow.
-    internal static int Skip(double work,double interval)=>Math.Clamp((int)Math.Ceiling(work/(Share*Math.Max(1,interval))),1,4);
+    internal static int Skip(double work,double interval,double least=0)=>Math.Clamp((int)Math.Ceiling(Math.Max(work/(Share*Math.Max(1,interval)),least/Math.Max(1,interval)-.1)),1,4);
     internal void Rest(){last=double.MinValue;}
     internal void Wait(){
         // The first frame after a pause comes at once.
         if(last==double.MinValue){last=Now;return;}
-        double start=last;int count=Skip(work,interval);
+        double start=last;int count=Skip(work,interval,Least);
         for(int i=0;i<count;i++){
             double before=Now;
             // Some remote and virtual displays have no beat. Those get sixty frames a second.

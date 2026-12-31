@@ -18,15 +18,40 @@ internal static class OpeningPace
     /// <summary>Threads on the main display. More of them, each darker, look the same.</summary>
     internal const int Lines=60000;
 
-    /// <summary>Every how many pictures of the display one is drawn: never more than 75 in a second.</summary>
-    internal static int Every(int hertz,bool gentle){int n=Math.Clamp((int)Math.Ceiling((hertz is >=24 and <=1000?hertz:60)/75d),1,4);return gentle?Math.Min(4,n*2):n;}
+    /// <summary>Every how many pictures of the display one is drawn: never more than 75 in a second, or 125 when the card has room for it.
+    /// Never fewer than 60 because of the AI: it gets its room from smaller pictures, since a film with 30 pictures stutters on a fast display.</summary>
+    internal static int Every(int hertz,bool fast)=>Math.Clamp((int)Math.Ceiling((hertz is >=24 and <=1000?hertz:60)/(fast?125d:75d)),1,4);
+    internal readonly record struct Rate(int Every,bool SidesToo);
+    /// <summary>The smoothest rate at which all displays together stay within the part.</summary>
+    /// <param name="cost">Milliseconds of the card for one picture of the main display.</param>
+    internal static Rate Choose(int hertz,double cost,double[] sides,bool gentle){
+        double beat=hertz is >=24 and <=1000?hertz:60;
+        if(!gentle)foreach(bool fast in new[]{true,false})foreach(bool also in new[]{true,false})
+            if(cost<=Budget(beat/Every(hertz,fast),sides,also))return new(Every(hertz,fast),also);
+        return new(Every(hertz,false),false);
+    }
     /// <summary>How sharp the scene is drawn, as a part of the display.</summary>
     internal static double Sharp(int w,int h,bool main)=>Math.Min(1,(main?MainWide:SideWide)/(double)Math.Max(1,Math.Max(w,h)));
     /// <summary>The displays beside the main one get every second picture, one after the other.</summary>
-    internal static bool Turn(int picture,int place,bool main)=>main || (picture+place)%2==0;
+    internal static bool Turn(int picture,int place,bool main,bool also=false)=>main || also || (picture+place)%2==0;
     /// <summary>The longest time in milliseconds for one picture of the main display, so that all of them stay within the part.</summary>
     /// <param name="sides">The drawn pixels of the other displays, as parts of those of the main one.</param>
-    internal static double Budget(double pictures,IEnumerable<double> sides)=>1000*Part/Math.Max(1,pictures)/(1+sides.Sum()*.5);
+    /// <param name="also">They get every picture too, not every second one.</param>
+    internal static double Budget(double pictures,IEnumerable<double> sides,bool also=false)=>1000*Part/Math.Max(1,pictures)/(1+sides.Sum()*(also?1:.5));
+
+    /// <summary>The moment a picture is drawn for. The film goes on by whole pictures of the display. The time at which the processor
+    /// happened to come around differs by a few milliseconds each time, and that is seen as trembling.</summary>
+    internal struct Beat{
+        double shown;bool begun;
+        /// <param name="now">Seconds.</param><param name="every">Pictures of the display since the last one.</param>
+        internal double Next(double now,int every,double hertz){
+            double one=1/hertz,wanted=shown+every*one,off=now-wanted;
+            if(!begun || Math.Abs(off)>.25){begun=true;return shown=now;}
+            // Left out: go on with the picture that is really due.
+            if(Math.Abs(off)>.9*one){double whole=Math.Round(off/one)*one;wanted+=whole;off-=whole;}
+            return shown=Math.Max(shown,wanted+off*.06);
+        }
+    }
 
     internal enum How{Whole,Gentle,Short}
     /// <param name="others">What games and other programs take of the card now, 0 to 1.</param>

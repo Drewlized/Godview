@@ -129,9 +129,20 @@ foreach(var o in Openings.All){
 // How much of the graphics card
 {
     Check(OpeningPace.Every(60,false)==1 && OpeningPace.Every(75,false)==1 && OpeningPace.Every(144,false)==2 && OpeningPace.Every(165,false)==3 && OpeningPace.Every(240,false)==4 && OpeningPace.Every(0,false)==1 && OpeningPace.Every(1,false)==1,"never more than 75 pictures a second");
-    Check(OpeningPace.Every(60,true)==2 && OpeningPace.Every(144,true)==4 && OpeningPace.Every(240,true)==4,"half of them while the AI needs the card");
+    Check(OpeningPace.Every(60,true)==1 && OpeningPace.Every(144,true)==2 && OpeningPace.Every(240,true)==2 && OpeningPace.Every(300,true)==3,"up to 125 when the card has room");
+    double[] beside=[.34,.34];OpeningPace.Rate Pick(int hertz,double cost,bool ai=false)=>OpeningPace.Choose(hertz,cost,beside,ai);
+    Check(Pick(240,.5)==new OpeningPace.Rate(2,true) && Pick(240,1.5)==new OpeningPace.Rate(2,false) && Pick(240,2.4)==new OpeningPace.Rate(4,true) && Pick(240,3)==new OpeningPace.Rate(4,false) && Pick(240,30)==new OpeningPace.Rate(4,false),"as often as a quarter of the card allows");
+    Check(Pick(240,.5,true)==new OpeningPace.Rate(4,false) && Pick(60,.5,true).Every==1,"never fewer than 60 while the AI needs the card");
+    foreach(int hertz in new[]{60,144,240,300})foreach(double cost in new[]{.3,.9,1.6,2.2,3}){var r=Pick(hertz,cost);if(cost<=OpeningPace.Budget(hertz/(double)OpeningPace.Every(hertz,false),beside))Check(cost*hertz/r.Every*(1+.68*(r.SidesToo?1:.5))<=250.01,$"{hertz} Hz, {cost} ms: within a quarter");}
+    {
+        // The processor comes around up to 3 ms late, and twice a picture is left out.
+        var shake=new Random(5);var beat=new OpeningPace.Beat();double at=0,last=0,worst=0;const double one=1/240d;
+        for(int n=0;n<900;n++){at+=2*one*(n is 300 or 600?2:1);double t=beat.Next(at+shake.NextDouble()*.003,2,240);if(n>60 && n is not (300 or 600))worst=Math.Max(worst,Math.Abs(t-last-2*one));last=t;Check(Math.Abs(t-at)<.006,"the film stays with the clock");}
+        Check(worst<.0004,"even steps although the processor trembles: "+worst*1000+" ms");
+        beat=new();beat.Next(0,1,60);Check(beat.Next(2,1,60)==2,"goes on after a long stop");
+    }
     Check(OpeningPace.Sharp(1920,1080,true)==1 && OpeningPace.Sharp(3840,2160,true)==.5 && OpeningPace.Sharp(1080,1920,false)<.6 && OpeningPace.Sharp(800,600,false)==1,"no more pixels than one can see");
-    Check(Enumerable.Range(0,8).All(n=>OpeningPace.Turn(n,0,false)!=OpeningPace.Turn(n,1,false) && OpeningPace.Turn(n,0,true)),"the side displays take turns");
+    Check(Enumerable.Range(0,8).All(n=>OpeningPace.Turn(n,0,false)!=OpeningPace.Turn(n,1,false) && OpeningPace.Turn(n,0,true) && OpeningPace.Turn(n,0,false,true)),"the side displays take turns");
     double budget=OpeningPace.Budget(60,[.34,.34]);Check(Math.Abs(budget*60*(1+.34)-250)<.01 && budget is >3 and <3.2,"all displays together stay within a quarter: "+budget);
     Check(OpeningPace.Begin(0,0,false)==OpeningPace.How.Whole && OpeningPace.Begin(.1,.9,false)==OpeningPace.How.Gentle && OpeningPace.Begin(.5,.9,false)==OpeningPace.How.Short && OpeningPace.Begin(0,0,true)==OpeningPace.How.Short,"whole, gentle or short");
     (string,double)[] seen=[("pid_10_luid_0x00000000_0x0000AB12_phys_0_eng_0_engtype_3D",30),("pid_11_luid_0x00000000_0x0000AB12_phys_0_eng_0_engtype_3D",25),("pid_12_luid_0x00000000_0x0000AB12_phys_0_eng_5_engtype_Compute_0",60),

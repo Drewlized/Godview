@@ -102,6 +102,12 @@ public sealed class OrbitField : Image
         if(unseen || !back.IsEnabled || IsVisible && Hidden(0))return;
         back.Stop();gate.Away(false);
     }
+    // A film ended and its window is back. WPF didn't notice either of the two, so everything that decides about drawing begins again.
+    internal void Again(){
+        if(unseen || !IsVisible)return;
+        looked=double.NegativeInfinity;renderedStill=null;back.Stop();
+        gate.Away(true);gate.Away(false);InvalidateVisual();Watch();
+    }
     System.Drawing.Point watched;long moved;
     void Watch(){
         if(unseen || !IsVisible || !Watches){watching?.Stop();return;}
@@ -149,9 +155,9 @@ public sealed class OrbitField : Image
         gate.Pause(paused);
     }
     protected override void OnDpiChanged(DpiScale before,DpiScale after){base.OnDpiChanged(before,after);gate.Wake();}
-    // The new orbs calculate more for each point. While the AI works on the same card, and for the
-    // eye's looks at rest, half as many pictures are enough.
-    double Pause=>OrbRest.Pause(Reduced,software || OrbLooks.Own(Drawn) && (Mode==2 || !OrbRest.Moving(Mode,Held||DemoHold,Showcase,Parked)),Saving);
+    // 60 pictures a second, or 30, look like a stutter on a fast display. The new orbs calculate more for each point, so while
+    // the AI works on the same card, and while an orb comes to rest, half as many pictures are enough.
+    double Pause{get{bool moves=OrbRest.Moving(Mode,Held||DemoHold,Showcase,Parked);return OrbRest.Pause(Reduced,software,Saving,moves && !(OrbLooks.Own(Drawn) && Mode==2) && !Tile);}}
     void Tick(object? sender,EventArgs e){
         double now=clock.Elapsed.TotalSeconds;
         // Windows Presentation Foundation can announce the same refresh twice.

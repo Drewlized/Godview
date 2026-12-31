@@ -115,7 +115,7 @@ public partial class Popup{
             if(Desktop.ReplyBoxOf(h) is {} box && FullScreen.Hidden(box,quiet))continue;
             putAway.Remove(h);
             // Closed or hidden by the app itself meanwhile: leave it.
-            if(HwndSource.FromHwnd(h)?.RootVisual is System.Windows.Window {IsVisible:true}){PutAway(h,0,0,0,0,0,0x57);Orb.LookNow();SmallOrb.LookNow();}
+            if(HwndSource.FromHwnd(h)?.RootVisual is System.Windows.Window {IsVisible:true}){PutAway(h,0,0,0,0,0,0x57);Orb.Again();SmallOrb.Again();}
         }
     }
     // The display for the small bar.
