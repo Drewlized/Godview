@@ -38,6 +38,8 @@ internal static class SkillTrial{
     delegate bool Each(nint h,nint extra);
     [DllImport("user32.dll")] static extern bool EnumWindows(Each each,nint extra);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(nint h);
+    [DllImport("user32.dll")] static extern nint GetAncestor(nint h,uint which);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(nint h,int what,out int value,int size);
 
     static readonly string Plan=Environment.GetEnvironmentVariable("SKILL_PLAN")!,Files=Environment.GetEnvironmentVariable("SKILL_FILES")!;
     static void Log(string text){text=text.Replace("\r"," ").Replace("\n"," / ");Console.WriteLine(text);File.AppendAllText("verification.txt",text+"\n");}
@@ -134,6 +136,9 @@ internal static class SkillTrial{
         if(process=="explorer" && GetWindow(f,4) is var owner && owner!=0){var c=new StringBuilder(120);GetClassName(f,c,120);if(c.ToString().Contains("PopupWindowSiteBridge"))f=owner;}
         GetWindowRect(f,out var b);return new(f,Desktop.Name(f),Focus(),b,Items(f),Windows(process).Length);}
 
+    static string Saved(){Press("Ctrl+S");Thread.Sleep(500);string s=Regex.Replace(File.ReadAllText(Path.Combine(Files,opened)),@"\s+"," ");Log("  saved: "+Cut(s,120));return s;}
+    static string Clip(){string s="";var t=new Thread(()=>{try{s=System.Windows.Clipboard.GetText();}catch(COMException){}});t.SetApartmentState(ApartmentState.STA);t.Start();t.Join();Log("  clipboard: "+Cut(s,120));return s;}
+    static string opened="";
     static string Undo(){
         nint h=GetForegroundWindow();Press("Alt+E");Thread.Sleep(500);
         string text="";
@@ -160,6 +165,7 @@ internal static class SkillTrial{
             "left"=>Tab(v.Split('<')[0]) is >=0 and var a && a<Tab(v.Split('<')[1]),"tabs"=>Tabs(now)-Tabs(was)==int.Parse(v),
             "full"=>full,"notfull"=>!full,"windows"=>now.Count-was.Count==int.Parse(v),
             // What the program itself offers to undo, first entry of its Edit menu.
+            "saved"=>Regex.IsMatch(Saved(),v),"clip"=>Regex.IsMatch(Clip(),v),
             "undo"=>Undo().Contains(v,StringComparison.OrdinalIgnoreCase),
             _=>throw new Exception("unknown expectation "+e)};
     }
@@ -196,7 +202,7 @@ internal static class SkillTrial{
     }
     static int profile;static bool drawn;
     static string Url(string page)=>"file:///"+Path.Combine(Files,page).Replace('\\','/');
-    static readonly Dictionary<string,string> process=new(){["chrome"]="chrome",["edge"]="msedge",["explorer"]="explorer",["settings"]="systemsettings",["obs"]="obs64",["youtube"]="chrome",["firefox"]="firefox",["vlc"]="vlc",["audacity"]="audacity",["calculator"]="applicationframehost",["mediaplayer"]="applicationframehost",["snipping"]="snippingtool",["notepad"]="notepad",["paint"]="mspaint",["photos"]="photos"};
+    static readonly Dictionary<string,string> process=new(){["chrome"]="chrome",["edge"]="msedge",["explorer"]="explorer",["settings"]="systemsettings",["obs"]="obs64",["youtube"]="chrome",["firefox"]="firefox",["vlc"]="vlc",["audacity"]="audacity",["npp"]="notepad++",["calculator"]="applicationframehost",["mediaplayer"]="applicationframehost",["snipping"]="snippingtool",["notepad"]="notepad",["paint"]="mspaint",["photos"]="photos"};
     // The programs that come with Windows 11: how they start, the program to end, and their window.
     static readonly Dictionary<string,(string Id,string Ends,string Title)> store=new(){["calculator"]=("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App","calculatorapp","^Calculator$"),["mediaplayer"]=("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic","microsoft.media.player","Media Player$"),["snipping"]=("Microsoft.ScreenSketch_8wekyb3d8bbwe!App","snippingtool","Snipping Tool"),
         ["notepad"]=("Microsoft.WindowsNotepad_8wekyb3d8bbwe!App","notepad","Notepad$"),["paint"]=("Microsoft.Paint_8wekyb3d8bbwe!App","mspaint","Paint$"),["photos"]=("Microsoft.Windows.Photos_8wekyb3d8bbwe!App","photos","Photos|made-up")};
@@ -225,8 +231,8 @@ internal static class SkillTrial{
             CloseAll(name);
             string file=Environment.ExpandEnvironmentVariables(@"%ProgramFiles%\VideoLAN\VLC\vlc.exe");
             string media=first=="-"?"":" --repeat \""+Path.Combine(Files,first)+"\"";
-            using(Process.Start(new ProcessStartInfo(file,"--no-qt-privacy-ask --no-qt-updates-notif --no-qt-video-autoresize"+media){UseShellExecute=true})){}
-            h=Wait(name,"VLC media player$",[],40000);Thread.Sleep(first=="-"?1200:2500);
+            using(Process.Start(new ProcessStartInfo(file,"--no-qt-privacy-ask --no-qt-updates-notif --no-qt-video-autoresize --qt-continue=0"+media){UseShellExecute=true})){}
+            h=Wait(name,"VLC media player$",[],40000);Thread.Sleep(first=="-"?1200:2500);SetWindowPos(h,0,0,0,1000,700,4);Thread.Sleep(600);
         }else if(row.App=="audacity"){
             CloseAll(name);
             string file=Environment.ExpandEnvironmentVariables(@"%ProgramFiles%\Audacity\audacity.exe");
@@ -235,6 +241,11 @@ internal static class SkillTrial{
             // Its greeting and its question about updates are windows of their own.
             foreach(nint w in Windows(name).Where(w=>w!=h)){Log("  closed first: "+Desktop.Name(w));PostMessage(w,0x10,0,0);}
             Thread.Sleep(500);
+        }else if(row.App=="npp"){
+            CloseAll(name);opened=first;
+            File.WriteAllText(Path.Combine(Files,"lines.txt"),"pear\r\napple\r\n\r\nbanana\r\napple");File.WriteAllText(Path.Combine(Files,"code.py"),"def one():\r\n    return 1\r\n\r\ndef two():\r\n    return 2\r\n");
+            using(Process.Start(new ProcessStartInfo(Environment.ExpandEnvironmentVariables(@"%ProgramFiles%\Notepad++\notepad++.exe"),"-nosession \""+Path.Combine(Files,first)+"\""){UseShellExecute=true})){}
+            h=Wait(name,@"Notepad\+\+",[],30000);SetWindowPos(h,0,0,0,1200,760,4);Thread.Sleep(1200);
         }else if(store.TryGetValue(row.App,out var win)){
             foreach(nint w in Windows(name,win.Title))PostMessage(w,0x10,0,0);
             Thread.Sleep(700);CloseAll(win.Ends);
@@ -288,6 +299,8 @@ internal static class SkillTrial{
                 var p=new Point((int)(r.Left+r.Width/2),(int)(r.Top+r.Height/2));
                 var at=new StringBuilder(120);nint under=WindowFromPoint(p);GetClassName(under,at,120);
                 var hit=AutomationElement.FromPoint(new(p.X,p.Y));
+                DwmGetWindowAttribute(GetAncestor(under,2),14,out int cloaked,4);
+                Log($"    on top: {Process_(under)} “{Cut(Desktop.Name(GetAncestor(under,2)),40)}” cloaked {cloaked} style {GetWindowLong(GetAncestor(under,2),-20):X}");
                 Log($"    {Kind(a.Current.ControlType)} {a.Current.ClassName} {r.Left:0},{r.Top:0},{r.Right:0},{r.Bottom:0} off={a.Current.IsOffscreen} on={a.Current.IsEnabled}, there: {under:X} {at}, {Kind(hit.Current.ControlType)} “{Cut(hit.Current.Name??"",30)}” {hit.Current.ClassName}");
             }
         }catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException){Log("    "+e.GetType().Name);}
@@ -343,6 +356,8 @@ internal static class SkillTrial{
     sealed class Free:IDisposable{public void Dispose(){}}
     static async Task<string> One(Row row){
         Log($"--- {row.App} {row.Id}: “{row.Words}”");
+        // GitHub's Windows 11 opens a black window of its own now and then, in front of the program.
+        EnumWindows((w,_)=>{if(IsWindowVisible(w) && Desktop.Name(w).EndsWith(@"\wsl.exe",StringComparison.OrdinalIgnoreCase))ShowWindow(w,6);return true;},0);
         nint h=Open(row);
         string app=SkillBook.All.Single(s=>s.Id==row.Id).Apps.Contains(row.App)?row.App:row.Id.Split('.')[0];
         var front=Desktop.SkillPlace(h);

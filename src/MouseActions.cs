@@ -447,7 +447,7 @@ public static partial class Desktop
         }
         Check();
         AnnounceIndependent(at,token);
-        MouseGesture.Click(new WindowsMouse(ready),at,1,false,Check,token);
+        MouseGesture.Click(new WindowsMouse(ready),at,1,false,Check,token,stay:true);
     }
 
     /// <summary>The mouse for live mode, for the window that is in front now. Dispose it after each piece of work.</summary>

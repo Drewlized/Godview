@@ -802,6 +802,11 @@ public static partial class Desktop
             Thread.Sleep(40);
         }
     }
+    static bool SameMenuItem(AutomationElement a,AutomationElement b){
+        var one=a.Current;var two=b.Current;
+        return one.ControlType==ControlType.MenuItem && two.ControlType==ControlType.MenuItem && one.ProcessId==two.ProcessId &&
+            one.Name is {Length:>0} && one.Name==two.Name && !one.BoundingRectangle.IsEmpty && one.BoundingRectangle==two.BoundingRectangle;
+    }
     internal static bool ReceivesNow(AutomationElement node,Point p){
         if(!node.Current.IsEnabled || node.Current.IsOffscreen || !node.Current.BoundingRectangle.Contains(p.X,p.Y))return false;
         TopAt(p);
@@ -809,6 +814,8 @@ public static partial class Desktop
         var first=hit;
         for(int i=0;hit!=null && i<12;++i){
             if(Automation.Compare(node,hit))return true;
+            // Programs made with an older Qt list an open menu twice, and Windows gives the two copies different numbers.
+            if(SameMenuItem(node,hit))return true;
             if(hit.Current.ControlType==ControlType.Button || hit.Current.ControlType==ControlType.Hyperlink)
                 // Words or a picture inside a link: the browser may answer with the link itself.
                 return (node.Current.ControlType==ControlType.Text || node.Current.ControlType==ControlType.Image) && Inside(node,hit);

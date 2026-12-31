@@ -24,10 +24,9 @@
         "(open|play|load) (a|another) media file"
       ],
       "steps": [
-        {"do": "press", "name": ["Media"], "role": "MenuItem"},
-        {"do": "press", "name": ["Open File..."], "role": "MenuItem", "then": {"title": ["Select one or more files to open"]}}
+        {"do": "key", "key": "Ctrl+O", "then": {"title": ["Select one or more files to open"]}}
       ],
-      "how": "Choose Media, Open File.",
+      "how": "Press Ctrl+O.",
       "source": "menus",
       "checked": "page"
     },
@@ -38,10 +37,9 @@
         "(open|play|load) (several|multiple|many|more|a few|some) (files|videos|songs|movies|clips|tracks)"
       ],
       "steps": [
-        {"do": "press", "name": ["Media"], "role": "MenuItem"},
-        {"do": "press", "name": ["Open Multiple Files..."], "role": "MenuItem", "then": {"title": ["Open Media"]}}
+        {"do": "key", "key": "Ctrl+Shift+O", "then": {"title": ["Open Media"]}}
       ],
-      "how": "Choose Media, Open Multiple Files.",
+      "how": "Press Ctrl+Shift+O.",
       "source": "menus",
       "checked": "page"
     },
@@ -53,10 +51,9 @@
         "(play|open) everything in (a|the|this|my) folder"
       ],
       "steps": [
-        {"do": "press", "name": ["Media"], "role": "MenuItem"},
-        {"do": "press", "name": ["Open Folder...", "Open Directory..."], "role": "MenuItem", "then": {"title": ["Select Folder", "Select Directory"]}}
+        {"do": "key", "key": "Ctrl+F", "then": {"title": ["Select Folder", "Select Directory"]}}
       ],
-      "how": "Choose Media, Open Folder.",
+      "how": "Press Ctrl+F.",
       "source": "menus",
       "checked": "page"
     },
@@ -67,10 +64,9 @@
         "(open|play|load|watch) (a|the|my|this) (disc|disk|dvd|bluray|blu ray|cd|audio cd)"
       ],
       "steps": [
-        {"do": "press", "name": ["Media"], "role": "MenuItem"},
-        {"do": "press", "name": ["Open Disc..."], "role": "MenuItem", "then": {"title": ["Open Media"]}}
+        {"do": "key", "key": "Ctrl+D", "then": {"title": ["Open Media"]}}
       ],
-      "how": "Choose Media, Open Disc.",
+      "how": "Press Ctrl+D.",
       "source": "menus",
       "checked": "page"
     },
@@ -82,10 +78,9 @@
         "(open|play|watch) (a|the|this) (video|stream) from (a|the|this) (link|url|address|internet)"
       ],
       "steps": [
-        {"do": "press", "name": ["Media"], "role": "MenuItem"},
-        {"do": "press", "name": ["Open Network Stream..."], "role": "MenuItem", "then": {"title": ["Open Media"]}}
+        {"do": "key", "key": "Ctrl+N", "then": {"title": ["Open Media"]}}
       ],
-      "how": "Choose Media, Open Network Stream.",
+      "how": "Press Ctrl+N.",
       "source": "menus",
       "checked": "page"
     },
@@ -113,8 +108,7 @@
         "make an mp3 (from|of|out of) (a|this|the) (video|movie|film|clip|episode|song|track|music|file)"
       ],
       "steps": [
-        {"do": "press", "name": ["Media"], "role": "MenuItem"},
-        {"do": "press", "name": ["Convert / Save..."], "role": "MenuItem", "then": {"title": ["Open Media"]}}
+        {"do": "key", "key": "Ctrl+R", "then": {"title": ["Open Media"]}}
       ],
       "how": "Choose Media, Convert / Save, add the file and pick the format.",
       "source": "menus",
@@ -127,10 +121,9 @@
         "+open((effects|filters|effects and filters|adjustments|adjustments and effects))"
       ],
       "steps": [
-        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
-        {"do": "press", "name": ["Effects and Filters"], "role": "MenuItem", "then": {"title": ["Adjustments and Effects"]}}
+        {"do": "key", "key": "Ctrl+E", "then": {"title": ["Adjustments and Effects"]}}
       ],
-      "how": "Choose Tools, Effects and Filters.",
+      "how": "Press Ctrl+E.",
       "source": "menus",
       "checked": "page"
     },
@@ -192,10 +185,9 @@
         "(what|who) is this (song|track|video|movie|film)"
       ],
       "steps": [
-        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
-        {"do": "press", "name": ["Media Information"], "role": "MenuItem", "then": {"title": ["Current Media Information"]}}
+        {"do": "key", "key": "Ctrl+I", "then": {"title": ["Current Media Information"]}}
       ],
-      "how": "Choose Tools, Media Information.",
+      "how": "Press Ctrl+I.",
       "source": "menus",
       "checked": "page"
     },
@@ -207,10 +199,9 @@
         "(what|which) (codec|format|resolution|frame rate|bitrate) (is this|does this [file|video] (use|have))"
       ],
       "steps": [
-        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
-        {"do": "press", "name": ["Codec Information"], "role": "MenuItem", "then": {"title": ["Current Media Information"]}}
+        {"do": "key", "key": "Ctrl+J", "then": {"title": ["Current Media Information"]}}
       ],
-      "how": "Choose Tools, Codec Information.",
+      "how": "Press Ctrl+J.",
       "source": "menus",
       "checked": "page"
     },
@@ -238,10 +229,9 @@
         "+open((messages|error messages|message log|log|debug log))"
       ],
       "steps": [
-        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
-        {"do": "press", "name": ["Messages"], "role": "MenuItem", "then": {"title": ["Messages"]}}
+        {"do": "key", "key": "Ctrl+M", "then": {"title": ["Messages"]}}
       ],
-      "how": "Choose Tools, Messages.",
+      "how": "Press Ctrl+M.",
       "source": "menus",
       "checked": "page"
     },
@@ -383,10 +373,9 @@
         "+hide((playlist|play list|queue|list of songs))"
       ],
       "steps": [
-        {"do": "press", "name": ["View"], "role": "MenuItem"},
-        {"do": "press", "name": ["Playlist"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "key", "key": "Ctrl+L", "then": {"unsure": true}}
       ],
-      "how": "Choose View, Playlist.",
+      "how": "Press Ctrl+L.",
       "source": "menus",
       "checked": "page"
     },
@@ -415,10 +404,9 @@
         "(use|switch to|go to) [the] minimal (interface|view)"
       ],
       "steps": [
-        {"do": "press", "name": ["View"], "role": "MenuItem"},
-        {"do": "press", "name": ["Minimal Interface"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "key", "key": "Ctrl+H", "then": {"unsure": true}}
       ],
-      "how": "Choose View, Minimal Interface.",
+      "how": "Press Ctrl+H.",
       "source": "menus",
       "checked": "page",
       "undo": "Press Ctrl+H."
@@ -583,10 +571,9 @@
         "+open((go to time window|jump to time window))"
       ],
       "steps": [
-        {"do": "press", "name": ["Playback"], "role": "MenuItem"},
-        {"do": "press", "name": ["Jump to Specific Time"], "role": "MenuItem", "then": {"title": ["Go to Time"]}}
+        {"do": "key", "key": "Ctrl+T", "then": {"title": ["Go to Time"]}}
       ],
-      "how": "Choose Playback, Jump to Specific Time.",
+      "how": "Press Ctrl+T.",
       "source": "menus",
       "checked": "page",
       "needs": "an open file"

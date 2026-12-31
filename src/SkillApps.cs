@@ -45,6 +45,7 @@ internal static class SkillApps
         new("calculator","Calculator","calculator|calc",["calculatorapp"],null,"Calculator"),
         new("mediaplayer","Media Player","media player|windows media player",["microsoft.media.player"],null,"Media Player"),
         new("notepad","Notepad","notepad|note pad",["notepad"],null,"Notepad"),
+        new("npp","Notepad++","notepad ?(?:\\+\\+|plus plus)|note pad plus plus",["notepad++"],null,"Notepad++"),
         new("paint","Paint","paint|ms paint|microsoft paint",["mspaint"],null,"Paint"),
         new("photos","Photos","photos|photos app|microsoft photos",["photos","microsoft.photos"],null,"Photos"),
         new("snipping","Snipping Tool","snipping tool|snip tool|snip and sketch",["snippingtool"],null,"Snipping Tool"),

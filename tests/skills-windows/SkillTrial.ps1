@@ -28,6 +28,9 @@ if($Plan -eq 'audacity'){
     $null=New-Item -ItemType Directory -Force "$env:APPDATA/audacity"
     Set-Content "$env:APPDATA/audacity/audacity.cfg" "[GUI]`nShowSplashScreen=0`n[Update]`nUpdateNoticeShown=1`nDefaultUpdatesChecking=0"
 }
+if($Plan -eq 'npp'){
+    winget install --id Notepad++.Notepad++ --exact --source winget --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Select-Object -Last 3
+}
 if($Plan -eq 'firefox' -and !(Test-Path "$env:ProgramFiles/Mozilla Firefox/firefox.exe")){
     winget install --id Mozilla.Firefox --exact --source winget --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Select-Object -Last 3
 }
