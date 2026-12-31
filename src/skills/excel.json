@@ -1,0 +1,1342 @@
+{
+  "format": 1,
+  "apps": [
+    "excel"
+  ],
+  "version": "Microsoft 365 for Windows",
+  "language": "en-US",
+  "sources": {
+    "keys": {
+      "url": "https://support.microsoft.com/en-us/office/keyboard-shortcuts-in-excel-1798d9d5-842a-42b8-9c99-9b7213f0040f",
+      "read": "2026-12-30"
+    },
+    "freeze": {
+      "url": "https://support.microsoft.com/en-us/Excel/get-started/freeze-panes-to-lock-rows-and-columns",
+      "read": "2026-12-30"
+    },
+    "basics": {
+      "url": "https://support.microsoft.com/en-us/excel/basic-tasks-in-excel",
+      "read": "2026-12-30"
+    },
+    "dup": {
+      "url": "https://support.microsoft.com/en-us/excel/find-and-remove-duplicates",
+      "read": "2026-12-30"
+    },
+    "merge": {
+      "url": "https://support.microsoft.com/en-us/office/merge-and-unmerge-cells-5cbd15d5-9375-4540-907f-c673a93fcedf",
+      "read": "2026-12-30"
+    },
+    "pivot": {
+      "url": "https://support.microsoft.com/en-us/excel/get-started/create-a-pivottable-to-analyze-worksheet-data",
+      "read": "2026-12-30"
+    },
+    "sort": {
+      "url": "https://support.microsoft.com/en-us/excel/sort-data-in-a-range-or-table-in-excel",
+      "read": "2026-12-30"
+    },
+    "fit": {
+      "url": "https://support.microsoft.com/en-us/excel/fit-to-one-page-in-excel",
+      "read": "2026-12-30"
+    },
+    "grid": {
+      "url": "https://support.microsoft.com/en-us/office/show-or-hide-gridlines-on-a-worksheet-3ef5aacb-4539-4ad5-9945-5ed53772dc4d",
+      "read": "2026-12-30"
+    },
+    "area": {
+      "url": "https://support.microsoft.com/en-us/excel/set-or-clear-a-print-area-on-a-worksheet",
+      "read": "2026-12-30"
+    },
+    "land": {
+      "url": "https://support.microsoft.com/en-us/office/print-an-excel-worksheet-in-landscape-or-portrait-orientation-1af561b2-5444-4fc1-b24d-9e4d05b9ebf1",
+      "read": "2026-12-30"
+    },
+    "width": {
+      "url": "https://support.microsoft.com/en-us/office/change-the-column-width-and-row-height-72f5e3cc-994d-43e8-ae58-9774a0905f46",
+      "read": "2026-12-30"
+    },
+    "wrap": {
+      "url": "https://support.microsoft.com/en-us/excel/wrap-text-in-a-cell-in-excel",
+      "read": "2026-12-30"
+    },
+    "scales": {
+      "url": "https://support.microsoft.com/en-us/excel/use-data-bars-color-scales-and-icon-sets-to-highlight-data",
+      "read": "2026-12-30"
+    },
+    "rules": {
+      "url": "https://support.microsoft.com/en-us/excel/use-conditional-formatting-to-highlight-information-in-excel",
+      "read": "2026-12-30"
+    },
+    "protect": {
+      "url": "https://support.microsoft.com/en-us/excel/get-started/lock-or-unlock-specific-areas-of-a-protected-worksheet",
+      "read": "2026-12-30"
+    },
+    "spark": {
+      "url": "https://support.microsoft.com/en-us/excel/analyze-trends-in-data-using-sparklines",
+      "read": "2026-12-30"
+    },
+    "slicer": {
+      "url": "https://support.microsoft.com/en-us/office/use-slicers-to-filter-data-249f966b-a9d5-4b0f-b31a-12651785d29d",
+      "read": "2026-12-30"
+    }
+  },
+  "skills": [
+    {
+      "id": "excel.freeze-top-row",
+      "do": "Keep the top row in view",
+      "say": [
+        "(freeze|lock|pin|stick) [the] (top|first|header|title|heading) row [in place]",
+        "keep [the|my] (top row|first row|header row|header|headers|headings|titles) (visible|in view|in place|on screen|at the top) [when i scroll|while scrolling|while i scroll]",
+        "[the|my] (titles|headers|headings|top row|header row) (disappear|disappears|go away|goes away|vanish) when i scroll [down] [fix that|fix it]",
+        "make [the] (top|first|header) row (stay|sticky|stick)",
+        "[make] [the] (header|headers|headings|column headings) (stay|stick) [at the top|in place|visible] (when|while) i scroll",
+        "[have] [the] (header|top|first|heading) row [to] (stay|stay put|stay visible|stay in place|stay at the top) [when i scroll|while i scroll|when scrolling] [down]",
+        "[the|my] (titles|headers|headings|top row|header row|header) (scroll|scrolls|slide|slides|run|runs|keep scrolling) (off|away|out of view|out of sight) [the screen|the top] [when i scroll]",
+        "(nail|glue|fix|fasten) [the] (top|first|header) row [down|in place|to the top]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "TabItem"},
+        {"do": "press", "name": ["Freeze Panes"], "role": "MenuItem"},
+        {"do": "press", "name": ["Freeze Top Row"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "On the View tab, choose Freeze Panes, then Freeze Top Row.",
+      "source": "freeze",
+      "checked": "page",
+      "wrong": "If it only offers Unfreeze Panes, something is frozen already. Unfreeze first.",
+      "undo": "Freeze Panes, then Unfreeze Panes."
+    },
+    {
+      "id": "excel.freeze-first-column",
+      "do": "Keep the first column in view",
+      "say": [
+        "(freeze|lock|pin) [the] (first|left|leftmost) column [in place]",
+        "keep [the] (first|left|leftmost) column (visible|in view|in place|on screen) [when i scroll|while scrolling|while i scroll]",
+        "make [the] first column (stay|sticky|stick)",
+        "(nail|glue|fix|fasten) [the] (first|left|leftmost) column [down|in place|to the side]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "TabItem"},
+        {"do": "press", "name": ["Freeze Panes"], "role": "MenuItem"},
+        {"do": "press", "name": ["Freeze First Column"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "On the View tab, choose Freeze Panes, then Freeze First Column.",
+      "source": "freeze",
+      "checked": "page",
+      "undo": "Freeze Panes, then Unfreeze Panes."
+    },
+    {
+      "id": "excel.freeze-here",
+      "do": "Freeze the rows above and the columns left of this cell",
+      "say": [
+        "freeze [the] panes [here|at this cell]",
+        "(freeze|lock) [the] rows and columns [here]",
+        "(freeze|lock) everything above [and left of] this [cell]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "TabItem"},
+        {"do": "press", "name": ["Freeze Panes"], "role": "MenuItem"},
+        {"do": "press", "name": ["Freeze Panes"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Click the cell below and to the right of what should stay. On the View tab, choose Freeze Panes, then Freeze Panes again.",
+      "source": "freeze",
+      "checked": "page",
+      "needs": "the right cell selected",
+      "undo": "Freeze Panes, then Unfreeze Panes."
+    },
+    {
+      "id": "excel.unfreeze",
+      "do": "Unfreeze rows and columns",
+      "say": [
+        "unfreeze [the] [top|first|header] (panes|pane|rows|row|columns|column|everything|sheet)",
+        "unlock [the] [top|first|frozen] (rows|row|columns|column|panes)",
+        "(stop|undo|remove) [the] (freezing|freeze|frozen) (panes|pane|rows|row|columns|column)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "TabItem"},
+        {"do": "press", "name": ["Freeze Panes"], "role": "MenuItem"},
+        {"do": "press", "name": ["Unfreeze Panes"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "On the View tab, choose Freeze Panes, then Unfreeze Panes.",
+      "source": "freeze",
+      "checked": "page"
+    },
+    {
+      "id": "excel.filter",
+      "do": "Add filter arrows to the headers",
+      "say": [
+        "(add|turn on|apply|put|enable|insert) [a|the] (filter|filters|filter arrows|filter buttons) [to] [the|my|these] [headers|data|table|columns|header row]",
+        "(filter|make filterable) [the|this|my] (data|table|columns|list)",
+        "turn [the] filters on",
+        "(get|give|put) [me] [the|those|some] [little] (dropdown|drop down|filter) (arrows|buttons|menus) (on|in|at|to) [the|my] (headers|header row|columns|top row|headings)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Data"], "role": "TabItem"},
+        {"do": "set", "name": ["Filter"], "role": "Button", "on": true}
+      ],
+      "how": "Click a cell in your data. On the Data tab, choose Filter.",
+      "source": "basics",
+      "checked": "page",
+      "needs": "a cell in the data selected",
+      "undo": "Choose Filter once more."
+    },
+    {
+      "id": "excel.filter-off",
+      "do": "Remove the filter arrows",
+      "say": [
+        "(remove|turn off|disable|take off|get rid of) [the|all] (filter|filters|filter arrows|filter buttons)",
+        "turn [the] (filter|filters) off"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Data"], "role": "TabItem"},
+        {"do": "set", "name": ["Filter"], "role": "Button", "on": false}
+      ],
+      "how": "On the Data tab, choose Filter to switch it off. Hidden rows come back.",
+      "source": "basics",
+      "checked": "page"
+    },
+    {
+      "id": "excel.sort-asc",
+      "do": "Sort from A to Z",
+      "say": [
+        "sort [this|the] [column|list|data|table|it] [by|from] (a to z|alphabetically|ascending|in alphabetical order|in ascending order|smallest to largest|lowest to highest|low to high|oldest to newest)",
+        "!(alphabetize|alphabetise) [this|the] [column|list|data|names]",
+        "put (this|the|these|them|it) [column|list|data|names|rows] in (order from a to z|alphabetical order|abc order|a to z order|order)",
+        "[in|put in] (abc|alphabetical|a to z) order"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Data"], "role": "TabItem"},
+        {"do": "press", "name": ["Sort A to Z", "Sort Smallest to Largest", "Sort Oldest to Newest"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Click a cell in the column. On the Data tab, choose Sort A to Z. For numbers the button says Smallest to Largest.",
+      "source": "sort",
+      "checked": "page",
+      "needs": "a cell in the column selected",
+      "wrong": "If a warning asks about more data, choose Expand the selection so that rows stay together.",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.sort-desc",
+      "do": "Sort from Z to A",
+      "say": [
+        "sort [this|the] [column|list|data|table|it] [by|from] (z to a|descending|in descending order|in reverse alphabetical order|largest to smallest|highest to lowest|high to low|newest to oldest|biggest first|newest first)",
+        "(put|move) the (biggest|largest|highest|newest|latest) [numbers|values|ones|dates] [first|at the top|on top]",
+        "[the] (biggest|largest|highest|newest|latest) [numbers|values|ones|dates] (up top|on top|at the top|first|to the top)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Data"], "role": "TabItem"},
+        {"do": "press", "name": ["Sort Z to A", "Sort Largest to Smallest", "Sort Newest to Oldest"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Click a cell in the column. On the Data tab, choose Sort Z to A. For numbers the button says Largest to Smallest.",
+      "source": "sort",
+      "checked": "page",
+      "needs": "a cell in the column selected",
+      "wrong": "If a warning asks about more data, choose Expand the selection so that rows stay together.",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.sort-custom",
+      "do": "Sort by more than one column",
+      "say": [
+        "sort by (more than one|multiple|two|several|different) columns",
+        "(open|show) [me] [the] (custom sort|sort dialog|sort options|sort window)",
+        "(do a|make a) custom sort"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Data"], "role": "TabItem"},
+        {"do": "press", "name": ["Sort"], "role": "Button", "then": {"see": ["Add Level"]}}
+      ],
+      "how": "On the Data tab, choose Sort. Pick the first column, choose Add Level for the next one, then OK.",
+      "source": "sort",
+      "checked": "page"
+    },
+    {
+      "id": "excel.duplicates-mark",
+      "do": "Mark duplicate values",
+      "say": [
+        "(highlight|mark|color|colour|find|show|flag|spot) [me] [the|all|any] (duplicates|duplicate values|duplicate cells|repeated values|doubles|dupes)",
+        "(highlight|mark|color|find|show me) (anything|everything|cells|the cells|values|what) [that] (repeat|repeats|are repeated|is repeated|are duplicates|appears twice|appear twice|is there twice|is in there twice|appears more than once)",
+        "(which|what) [ones|values|names|cells|rows] (are|is) (in here|there|here|in there|listed) (twice|more than once|two times|double) [color them|mark them|highlight them|show me]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem"},
+        {"do": "press", "name": ["Conditional Formatting"], "role": "MenuItem"},
+        {"do": "press", "name": ["Highlight Cells Rules"], "role": "MenuItem"},
+        {"do": "press", "name": ["Duplicate Values...", "Duplicate Values"], "role": "MenuItem", "then": {"see": ["values with"]}},
+        {"do": "yours", "text": "Pick a color and choose OK."}
+      ],
+      "how": "Select the cells. On the Home tab, choose Conditional Formatting, Highlight Cells Rules, then Duplicate Values.",
+      "source": "dup",
+      "checked": "page",
+      "needs": "the cells selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.duplicates-remove",
+      "do": "Remove duplicate rows",
+      "say": [
+        "(remove|delete|get rid of|clear|clean up|take out|drop) [the|all|any] (duplicates|duplicate rows|duplicate values|duplicate entries|repeated rows|doubles|dupes)",
+        "(take out|remove|delete|kill|filter out) [the|all the|all] (repeats|repeated ones|copies)",
+        "(dedupe|deduplicate) [this|the|my] (list|data|table|column|sheet)",
+        "(throw|toss|kick|chuck) out [the|all|any|all the] (duplicates|duplicate rows|doubles|dupes|repeats|copies)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Data"], "role": "TabItem"},
+        {"do": "press", "name": ["Remove Duplicates"], "role": "Button", "then": {"see": ["Unselect All"]}},
+        {"do": "yours", "text": "Check which columns to compare, then choose OK. Excel deletes the repeated rows."}
+      ],
+      "how": "Select the data. On the Data tab, choose Remove Duplicates, check the columns to compare, then OK.",
+      "source": "dup",
+      "checked": "page",
+      "needs": "the data selected",
+      "wrong": "Copy the sheet first if you may need the removed rows.",
+      "undo": "Ctrl+Z",
+      "asks": "It deletes rows, so you choose OK yourself."
+    },
+    {
+      "id": "excel.merge",
+      "do": "Merge and center cells",
+      "say": [
+        "merge [and center|and centre] [the|these|those|selected] [selected] cells",
+        "(combine|join) [the|these|selected] cells [into one]",
+        "make [these|the selected] cells one [cell]",
+        "(squish|squeeze|turn|make|smash|fuse) [these|the|those|selected] [cells] (into|in) (one|a single) [big|large|wide] cell"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem"},
+        {"do": "press", "name": ["Merge & Center"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Select the cells. On the Home tab, choose Merge & Center.",
+      "source": "merge",
+      "checked": "page",
+      "needs": "the cells selected",
+      "wrong": "Only the top left value is kept. Excel warns when more cells hold something.",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.unmerge",
+      "do": "Split merged cells",
+      "say": [
+        "unmerge [the|these|this|all|selected] [merged] (cells|cell)",
+        "(split|separate|undo) [the|these|this] merged (cells|cell)",
+        "(break|take|pull) [the|this|these] merged (cell|cells) (apart|up) [again]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem"},
+        {"do": "press", "name": ["More Options"], "role": "MenuItem", "in": "Merge & Center"},
+        {"do": "press", "name": ["Unmerge Cells"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Select the merged cell. On the Home tab, open the arrow next to Merge & Center and choose Unmerge Cells.",
+      "source": "merge",
+      "checked": "part",
+      "needs": "the merged cell selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.pivot",
+      "do": "Start a PivotTable",
+      "say": [
+        "+make((pivot table|pivottable|pivot)) [from|with|out of] [this|the|my] [data|table|sheet]",
+        "(summarize|summarise|analyze) [this|the|my] (data|table) (with|in|using) a (pivot table|pivottable)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert"], "role": "TabItem"},
+        {"do": "press", "name": ["PivotTable"], "role": "Button", "then": {"see": ["New Worksheet"]}},
+        {"do": "yours", "text": "Check the range, choose where it goes, then OK."}
+      ],
+      "how": "Click a cell in data with one header row. On the Insert tab, choose PivotTable, pick New Worksheet, then OK.",
+      "source": "pivot",
+      "checked": "page",
+      "needs": "a cell in the data selected"
+    },
+    {
+      "id": "excel.table",
+      "do": "Turn the data into a table",
+      "say": [
+        "(make|create|insert|add) [a|this a|this into a] table [from|out of|with] [this|the|my] [data|range|selection]",
+        "(turn|convert|change|format) [this|the|my] (data|range|selection|list) (into|to|as) [a] table"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+T", "then": {"see": ["Create Table"]}},
+        {"do": "yours", "text": "Check the range and whether it has headers, then choose OK."}
+      ],
+      "how": "Click a cell in the data and press Ctrl+T. Check the range and the headers box, then OK.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a cell in the data selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.chart",
+      "do": "Make a chart from the data",
+      "say": [
+        "(make|create|insert|add|draw|build) [me] [a|an] (chart|graph|bar chart|bar graph|column chart) [from|out of|with|of] [this|the|my|these] [data|numbers|selection|table]",
+        "(chart|graph|plot) (this|these|the|my) [data|numbers|selection|table]",
+        "turn (this|these|the|my) [data|numbers|table] into a (chart|graph)",
+        "(gimme|give me|get me|show me|do me) (a|an) (chart|graph|bar chart|bar graph|column chart) (of|from|for) (this|these|the data|these numbers|the table|my data)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+F1", "then": {"unsure": true}}
+      ],
+      "how": "Click a cell in the data and press Alt+F1. A chart appears on this sheet. F11 puts it on its own sheet.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a cell in the data selected",
+      "wrong": "The kind of chart is the standard one. Change it with Chart Design, Change Chart Type.",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.chart-sheet",
+      "do": "Make a chart on its own sheet",
+      "say": [
+        "(make|create|insert|add|put) [a|the] (chart|graph) (on|in) (its own|a new|a separate) (sheet|tab)",
+        "(make|create|add) a chart sheet"
+      ],
+      "steps": [
+        {"do": "key", "key": "F11", "then": {"unsure": true}}
+      ],
+      "how": "Click a cell in the data and press F11.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a cell in the data selected"
+    },
+    {
+      "id": "excel.flash-fill",
+      "do": "Fill the column by example",
+      "say": [
+        "!(flash fill|flashfill) [this|the] [column]",
+        "(use|do|run) [a] flash fill",
+        "fill [in] (this|the|the rest of the|the rest of this) column [by example|from the pattern|like the first one|automatically]",
+        "(finish|complete|continue) the pattern"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+E", "then": {"unsure": true}}
+      ],
+      "how": "Type the first result next to your data, then press Ctrl+E. Excel follows the pattern.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "one finished example in the cell above",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.quick-analysis",
+      "do": "Open Quick Analysis",
+      "say": [
+        "+open((quick analysis|quick analysis tool|quick analysis menu))",
+        "(quickly analyze|analyze) (this|the|my|these) (data|selection|numbers)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Quick Analysis"], "role": "Button", "then": {"see": ["Formatting", "Charts"]}}
+      ],
+      "how": "Select the data and choose the small button at its corner, or press Ctrl+Q. It offers colors, charts, totals and tables.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the data selected"
+    },
+    {
+      "id": "excel.format-cells",
+      "do": "Open Format Cells",
+      "say": [
+        "+open((format cells|cell format|cell formatting|number format settings|format cells window))",
+        "(change|set|edit) [the] (number format|cell format|format of (this|these) (cell|cells))",
+        "format (this|these|the selected) (cell|cells)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+1", "then": {"see": ["Format Cells"]}}
+      ],
+      "how": "Select the cells and press Ctrl+1.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.percent",
+      "do": "Show the numbers as percent",
+      "say": [
+        "(format|show|display) (this|these|the|it|them|that) [cells|numbers|column|selection|values] (as|in) (percent|a percent|percentages|a percentage|percentage)",
+        "(make|turn|convert|change) (this|these|the|it|them|that) [cells|numbers|column|selection|values] [into|to|a] (percent|percentages|percentage)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+5", "then": {"unsure": true}}
+      ],
+      "how": "Select the cells and press Ctrl+Shift+%.",
+      "source": "keys",
+      "checked": "page",
+      "wrong": "1 becomes 100%, because Excel counts a whole as 1.",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.currency",
+      "do": "Show the numbers as money",
+      "say": [
+        "(format|show|display) (this|these|the|it|them|that) [cells|numbers|column|selection|values] (as|in) (currency|money|dollars|prices)",
+        "(make|turn|convert|change) (this|these|the|it|them|that) [cells|numbers|column|selection|values] [into|to] (currency|money|dollars|prices)",
+        "add dollar signs [to] [these|the] [cells|numbers]",
+        "(slap|put|stick|add) [a|the|some] (dollar sign|dollar signs|dollars sign) (on|to|in front of|before) (this|these|them|it|the numbers|these numbers|the cells)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+4", "then": {"unsure": true}}
+      ],
+      "how": "Select the cells and press Ctrl+Shift+$. It uses two decimals.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.date-format",
+      "do": "Show the numbers as dates",
+      "say": [
+        "(format|show|display) (this|these|the|it|them|that) [cells|numbers|column|selection|values] as (a date|dates|date)",
+        "(turn|convert|change) (this|these|the) [cells|numbers|column|values] (into|to) dates"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+3", "then": {"unsure": true}}
+      ],
+      "how": "Select the cells and press Ctrl+Shift+#. It shows day, month and year.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.strike",
+      "do": "Cross out the cell",
+      "say": [
+        "(strikethrough|strike through|cross out|strike out|put a line through) (this|these|the|it|them|the selected) [cell|cells|text|row|selection]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+5", "then": {"unsure": true}}
+      ],
+      "how": "Select the cells and press Ctrl+5. Press it again to remove the line.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Ctrl+5"
+    },
+    {
+      "id": "excel.hide-rows",
+      "do": "Hide the selected rows",
+      "say": [
+        "hide (this|these|the|the selected|selected) (row|rows)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+9", "then": {"unsure": true}}
+      ],
+      "how": "Select a cell in each row and press Ctrl+9.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a cell in the row selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.hide-columns",
+      "do": "Hide the selected columns",
+      "say": [
+        "hide (this|these|the|the selected|selected) (column|columns)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+0", "then": {"unsure": true}}
+      ],
+      "how": "Select a cell in each column and press Ctrl+0.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a cell in the column selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.new-sheet",
+      "do": "Add a sheet",
+      "say": [
+        "(add|insert|create|make|new|open) [me] [a|an|another] [new|blank|empty] (sheet|worksheet|tab)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+F11", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+F11 or choose the plus next to the sheet names.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Right-click the sheet and choose Delete. That can’t be undone."
+    },
+    {
+      "id": "excel.next-sheet",
+      "do": "Go to the next sheet",
+      "say": [
+        "(go|move|switch|jump|flip) [on] to [the] (next|right) (sheet|worksheet|tab)",
+        "[show|open] [me] [the] next (sheet|worksheet)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+PageDown", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Page Down.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "excel.previous-sheet",
+      "do": "Go to the previous sheet",
+      "say": [
+        "(go|move|switch|jump|flip) [back] to [the] (previous|last|left|prior) (sheet|worksheet|tab)",
+        "[show|open] [me] [the] previous (sheet|worksheet)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+PageUp", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Page Up.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "excel.last-cell",
+      "do": "Go to the last used cell",
+      "say": [
+        "(go|jump|move|scroll|take me) to [the] (last|bottom|end) [used] (cell|of the data|of the sheet|of the spreadsheet)",
+        "(go|jump|move|take me) to the end of (my|this) (data|sheet|spreadsheet)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+End", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+End.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "excel.first-cell",
+      "do": "Go to the first cell",
+      "say": [
+        "(go|jump|move|scroll|take me) [back] to [the] (first|top) cell",
+        "(go|jump|move|scroll|take me) [back] to [the] (top|start|beginning) [of the|of this|of my] [sheet|worksheet|spreadsheet|data]",
+        "(go|jump) to [cell] a1"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Home", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Home. With frozen panes it stops below them.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "excel.goto",
+      "do": "Go to a cell",
+      "say": [
+        "(go|jump|take me) to cell {cell}",
+        "select cell {cell}"
+      ],
+      "steps": [
+        {"do": "key", "key": "F5", "then": {"see": ["Reference:", "Reference"]}},
+        {"do": "fill", "name": ["Reference:", "Reference"], "role": "Edit", "text": "{cell}"},
+        {"do": "press", "name": ["OK"], "role": "Button", "then": {"gone": ["Go To"]}}
+      ],
+      "how": "Press F5, type the cell, such as B12, and choose OK.",
+      "source": "keys",
+      "checked": "page",
+      "asks": "OK is an answer in a window."
+    },
+    {
+      "id": "excel.select-column",
+      "do": "Select the whole column",
+      "say": [
+        "(select|highlight|mark) (this|the|the whole|the entire|this whole|this entire) column"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Space", "then": {"unsure": true}}
+      ],
+      "how": "Click a cell in it and press Ctrl+Space.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "excel.select-row",
+      "do": "Select the whole row",
+      "say": [
+        "(select|highlight|mark) (this|the|the whole|the entire|this whole|this entire) row"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Space", "then": {"unsure": true}}
+      ],
+      "how": "Click a cell in it and press Shift+Space.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "excel.fill-down",
+      "do": "Copy the cell above into this one",
+      "say": [
+        "fill [this|the formula|the value|it|that] down",
+        "copy [the|this] (cell above|formula above|value above|formula|value) down",
+        "copy (from the cell above|the cell above)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+D", "then": {"unsure": true}}
+      ],
+      "how": "Select the cell and the ones below it, then press Ctrl+D.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.comment",
+      "do": "Add a comment",
+      "say": [
+        "(add|insert|write|leave|put|make|new|start) [a|an] [new] comment [here|on this cell|to this cell]",
+        "comment on this cell"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+F2", "then": {"unsure": true}}
+      ],
+      "how": "Click the cell and press Ctrl+Shift+F2. Write the comment and post it.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the cell selected"
+    },
+    {
+      "id": "excel.note",
+      "do": "Add a note",
+      "say": [
+        "(add|insert|write|leave|put|make) [a|an] [new] note [here|on this cell|to this cell]",
+        "edit [the|this] note"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+F2", "then": {"unsure": true}}
+      ],
+      "how": "Click the cell and press Shift+F2. Press Esc to leave the note.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the cell selected"
+    },
+    {
+      "id": "excel.link",
+      "do": "Add a link",
+      "say": [
+        "(add|insert|put|make|create) [a|an] (link|hyperlink) [here|in this cell|to this cell]",
+        "(link|hyperlink) this cell"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+K", "then": {"see": ["Insert Hyperlink", "Link to:"]}}
+      ],
+      "how": "Click the cell and press Ctrl+K.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the cell selected"
+    },
+    {
+      "id": "excel.spelling",
+      "do": "Check the spelling",
+      "say": [
+        "(check|run|start|do) [the|a|my] (spelling|spell check|spellcheck|spell checker)",
+        "spell check [this|the|my] [sheet|workbook]",
+        "(check|fix) [the|my] (spelling|spelling mistakes|typos)"
+      ],
+      "steps": [
+        {"do": "key", "key": "F7", "then": {"unsure": true}}
+      ],
+      "how": "Press F7. Excel goes through this sheet.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "excel.recalculate",
+      "do": "Calculate everything again",
+      "say": [
+        "!(recalculate|recalc) [everything|all|the|this|my|all the] [formulas|sheet|workbook|spreadsheet]",
+        "calculate (everything|all|the|this|my|all the) [formulas|sheet|workbook|spreadsheet]",
+        "(refresh|update) [all] [the|my] formulas"
+      ],
+      "steps": [
+        {"do": "key", "key": "F9", "then": {"unsure": true}}
+      ],
+      "how": "Press F9. It calculates every open workbook.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "excel.ribbon",
+      "do": "Show or hide the ribbon",
+      "say": [
+        "(hide|show|collapse|expand|minimize|toggle|pin) [the|my] (ribbon|toolbar|tool bar|menu ribbon)",
+        "[make] [the|my] (ribbon|toolbar) (disappeared|is gone|is missing|went away|come back)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+F1", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+F1. It works both ways.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "excel.formula-bar-size",
+      "do": "Make the formula bar taller",
+      "say": [
+        "(expand|enlarge|open up|collapse|shrink) [the] formula bar",
+        "make [the] formula bar (bigger|taller|larger|smaller)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+U", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+U. Press it again for the small one.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "excel.gridlines-off",
+      "do": "Hide the gridlines",
+      "say": [
+        "+hide((gridlines|grid lines|grid))",
+        "(lose|ditch|kill|drop) [the|those|these|all the] (gridlines|grid lines|grid|lines between the cells)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "TabItem"},
+        {"do": "set", "name": ["Gridlines"], "role": "CheckBox", "on": false}
+      ],
+      "how": "On the View tab, clear Gridlines.",
+      "source": "grid",
+      "checked": "page",
+      "undo": "Check Gridlines again."
+    },
+    {
+      "id": "excel.gridlines-on",
+      "do": "Show the gridlines",
+      "say": [
+        "+show((gridlines|grid lines|grid))",
+        "bring back [the] (gridlines|grid lines)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "TabItem"},
+        {"do": "set", "name": ["Gridlines"], "role": "CheckBox", "on": true}
+      ],
+      "how": "On the View tab, check Gridlines.",
+      "source": "grid",
+      "checked": "page",
+      "wrong": "A white fill also hides them. Choose Home, Fill Color, No Fill."
+    },
+    {
+      "id": "excel.landscape",
+      "do": "Print this sheet in landscape",
+      "say": [
+        "(make|set|change|switch|turn|put|print) [this|the|my|it] [sheet|page|pages|worksheet|spreadsheet|orientation] [to|in|into] (landscape|sideways) [mode|orientation]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Page Layout"], "role": "TabItem"},
+        {"do": "press", "name": ["Orientation"], "role": "MenuItem"},
+        {"do": "press", "name": ["Landscape"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "On the Page Layout tab, choose Orientation, then Landscape.",
+      "source": "land",
+      "checked": "page",
+      "wrong": "Orientation is gray while a cell is being edited or when there is no printer."
+    },
+    {
+      "id": "excel.portrait",
+      "do": "Print this sheet in portrait",
+      "say": [
+        "(make|set|change|switch|turn|put|print) [this|the|my|it] [sheet|page|pages|worksheet|spreadsheet|orientation] [back] [to|in|into] (portrait|upright) [mode|orientation]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Page Layout"], "role": "TabItem"},
+        {"do": "press", "name": ["Orientation"], "role": "MenuItem"},
+        {"do": "press", "name": ["Portrait"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "On the Page Layout tab, choose Orientation, then Portrait.",
+      "source": "land",
+      "checked": "page"
+    },
+    {
+      "id": "excel.print-area",
+      "do": "Print only the selected cells",
+      "say": [
+        "(set|make|define|create) [the|a|this as the|this the] print area",
+        "[only] print [only|just] (what i selected|what is selected|this selection|these cells|the selected cells|the selection)",
+        "(set|use) (this|the selection|these cells) as [the] print area"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Page Layout"], "role": "TabItem"},
+        {"do": "press", "name": ["Print Area"], "role": "MenuItem"},
+        {"do": "press", "name": ["Set Print Area"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Select the cells. On the Page Layout tab, choose Print Area, then Set Print Area. The workbook remembers it.",
+      "source": "area",
+      "checked": "page",
+      "needs": "the cells selected",
+      "undo": "Print Area, then Clear Print Area."
+    },
+    {
+      "id": "excel.print-area-clear",
+      "do": "Clear the print area",
+      "say": [
+        "(clear|remove|reset|delete) [the|my] print area",
+        "print (everything|the whole sheet|the entire sheet) [again]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Page Layout"], "role": "TabItem"},
+        {"do": "press", "name": ["Print Area"], "role": "MenuItem"},
+        {"do": "press", "name": ["Clear Print Area"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "On the Page Layout tab, in Page Setup, choose Print Area, then Clear Print Area.",
+      "source": "area",
+      "checked": "page",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "excel.fit-page",
+      "do": "Fit the sheet on one page",
+      "say": [
+        "(fit|squeeze|get|put|print) [this|the|my|it|everything] [whole] [sheet|worksheet|spreadsheet|table] (on|onto|to|in|into) (one|a single|1) page",
+        "[it|this] prints on (a single|one) page",
+        "(scale|shrink) [this|the|my|it] [sheet|worksheet|spreadsheet] to (fit|fit one page|one page|fit on one page)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Page Layout"], "role": "TabItem"},
+        {"do": "press", "name": ["Page Setup"], "role": "Button", "then": {"see": ["Scaling", "Fit to:"]}},
+        {"do": "yours", "text": "On the Page tab, choose Fit to, set 1 by 1, then OK."}
+      ],
+      "how": "On the Page Layout tab, open Page Setup from its small corner button. On the Page tab, choose Fit to 1 by 1, then OK.",
+      "source": "fit",
+      "checked": "page"
+    },
+    {
+      "id": "excel.page-breaks",
+      "do": "See where the pages break",
+      "say": [
+        "+open((page break preview|page breaks))",
+        "(show|see) [me] where [the] pages (break|end)",
+        "(preview|see|show) [the] print area"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "TabItem"},
+        {"do": "press", "name": ["Page Break Preview"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "On the View tab, choose Page Break Preview. Choose Normal to go back.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "excel.save-as",
+      "do": "Save the workbook under another name",
+      "say": [
+        "save [this|it|the|my] [workbook|file|spreadsheet|sheet] (as|under|with) (a new|another|a different|a copy|new) [name|file]",
+        "(open|show) [the] save as [window|dialog]"
+      ],
+      "steps": [
+        {"do": "key", "key": "F12", "then": {"see": ["File name:"]}}
+      ],
+      "how": "Press F12, choose a place and a name, then Save.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "excel.macros",
+      "do": "See the macros",
+      "say": [
+        "+open((macros|macro list|list of macros))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+F8", "then": {"see": ["Macro name:"]}}
+      ],
+      "how": "Press Alt+F8. Only run a macro when you know who wrote it.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "excel.blank-workbook",
+      "do": "Start an empty workbook",
+      "say": [
+        "(make|create|start|open|new) [me] [a|an] [new|blank|empty] [new|blank|empty] (workbook|spreadsheet|excel file)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+N", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+N, or choose File, New, Blank workbook.",
+      "source": "basics",
+      "checked": "part"
+    },
+    {
+      "id": "excel.autosum",
+      "do": "Add up the numbers above or beside this cell",
+      "say": [
+        "(total|tally) (this|these|the|them|those|it) [column|columns|row|numbers|values|cells] [up]",
+        "(sum|add up) (this|these|the|them|those|it) [column|columns|row|numbers|values|cells] [up]",
+        "add (this|these|the|them|those) [column|row|numbers|values|cells] up",
+        "!(autosum|auto sum) [this|the|these] [column|row|numbers|cells]",
+        "(use|do|run|insert|add|put) [an|a|the|in a|in an] (autosum|auto sum|sum) [here|below|at the bottom|under this column|at the bottom of this column]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem"},
+        {"do": "press", "name": ["AutoSum", "Sum"], "role": "Button", "in": "Editing", "then": {"unsure": true}}
+      ],
+      "how": "Click the empty cell below or beside the numbers. On the Home tab, in Editing, choose AutoSum, then press Enter. Alt+= does the same.",
+      "source": "basics",
+      "checked": "page",
+      "needs": "the empty cell below or beside the numbers selected",
+      "wrong": "Check the marked range before you press Enter. An empty cell in the numbers ends it too early.",
+      "undo": "Esc before Enter, Ctrl+Z after it."
+    },
+    {
+      "id": "excel.wrap-text",
+      "do": "Wrap the text inside the cell",
+      "say": [
+        "wrap [the] text [in|inside|of] [this|these|the|my] [cell|cells|column|row]",
+        "wrap (this|these|the|my) (cell|cells|column|row)",
+        "(turn on|enable|use|apply) (text wrap|text wrapping|wrap text|word wrap|line wrap)",
+        "turn (text wrap|text wrapping|wrap text|word wrap) on",
+        "(make|let) [the|this|all the|all] text (fit in|stay in|fit inside|stay inside) [the|this|its] (cell|cells|column)",
+        "show [all] [the|this] text on (several|more|multiple|two) lines"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem"},
+        {"do": "set", "name": ["Wrap Text"], "role": "Button", "on": true}
+      ],
+      "how": "Select the cells. On the Home tab, in Alignment, choose Wrap Text.",
+      "source": "wrap",
+      "checked": "page",
+      "needs": "the cells selected",
+      "wrong": "If text is still cut off, the row has a fixed height. Choose Format, then AutoFit Row Height.",
+      "undo": "Choose Wrap Text once more."
+    },
+    {
+      "id": "excel.wrap-text-off",
+      "do": "Stop wrapping the text",
+      "say": [
+        "!unwrap [the|this|these] [text|cell|cells]",
+        "(turn off|disable|stop|remove) [the] (text wrap|text wrapping|wrap text|word wrap|wrapping|wrapping text)",
+        "turn (text wrap|text wrapping|wrap text|word wrap) off",
+        "(put|keep|show) [the|this] text on (one|a single) line"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem"},
+        {"do": "set", "name": ["Wrap Text"], "role": "Button", "on": false}
+      ],
+      "how": "Select the cells. On the Home tab, in Alignment, choose Wrap Text to switch it off.",
+      "source": "wrap",
+      "checked": "page",
+      "needs": "the cells selected",
+      "undo": "Choose Wrap Text once more."
+    },
+    {
+      "id": "excel.autofit-columns",
+      "do": "Make the column as wide as its text",
+      "say": [
+        "(autofit|auto fit|auto size|autosize|auto resize) [the|this|these|my|all|all the] (column|columns) [width|widths]",
+        "(fit|adjust|resize|widen) [the|this|these|my|all|all the] (column|columns|column width|column widths) (to|to fit) [the|its|their] (text|content|contents|data|longest entry)",
+        "make [the|this|these|my|all|all the] (column|columns) [wide enough|as wide as needed|fit|big enough] [to fit|for] [the|its|their] (text|content|contents|data)",
+        "make [the|this|these|my] (column|columns) (fit|wide enough)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem"},
+        {"do": "press", "name": ["Format"], "role": "MenuItem", "in": "Cells"},
+        {"do": "press", "name": ["AutoFit Column Width"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Select the columns. On the Home tab, choose Format, then AutoFit Column Width.",
+      "source": "width",
+      "checked": "page",
+      "needs": "the columns selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.autofit-rows",
+      "do": "Make the row as tall as its text",
+      "say": [
+        "(autofit|auto fit|auto size|autosize|auto resize) [the|this|these|my|all|all the] (row|rows) [height|heights]",
+        "(fit|adjust|resize) [the|this|these|my|all|all the] (row|rows|row height|row heights) (to|to fit) [the|its|their] (text|content|contents|data)",
+        "make [the|this|these|my] (row|rows) (fit|tall enough|high enough) [for|to fit] [the] [text]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem"},
+        {"do": "press", "name": ["Format"], "role": "MenuItem", "in": "Cells"},
+        {"do": "press", "name": ["AutoFit Row Height"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Select the rows. On the Home tab, choose Format, then AutoFit Row Height.",
+      "source": "width",
+      "checked": "page",
+      "needs": "the rows selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.column-width",
+      "do": "Set the width of the column",
+      "say": [
+        "(set|change|enter|type in) [the|a] [exact] (column width|width of (this|the|these) (column|columns))",
+        "make [the|this|these|my] (column|columns) (wider|narrower|thinner|bigger|smaller)",
+        "(widen|narrow) [the|this|these|my] (column|columns)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem"},
+        {"do": "press", "name": ["Format"], "role": "MenuItem", "in": "Cells"},
+        {"do": "press", "name": ["Column Width...", "Column Width"], "role": "MenuItem", "then": {"see": ["Column width:"]}},
+        {"do": "yours", "text": "Type the width, then choose OK."}
+      ],
+      "how": "Select the columns. On the Home tab, choose Format, Column Width, type a number and choose OK.",
+      "source": "width",
+      "checked": "page",
+      "needs": "the columns selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.row-height",
+      "do": "Set the height of the row",
+      "say": [
+        "(set|change|enter|type in) [the|a] [exact] (row height|height of (this|the|these) (row|rows))",
+        "make [the|this|these|my] (row|rows) (taller|higher|shorter|lower|bigger|smaller)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem"},
+        {"do": "press", "name": ["Format"], "role": "MenuItem", "in": "Cells"},
+        {"do": "press", "name": ["Row Height...", "Row Height"], "role": "MenuItem", "then": {"see": ["Row height:"]}},
+        {"do": "yours", "text": "Type the height, then choose OK."}
+      ],
+      "how": "Select the rows. On the Home tab, choose Format, Row Height, type a number and choose OK.",
+      "source": "width",
+      "checked": "page",
+      "needs": "the rows selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.color-scale",
+      "do": "Color the cells from low to high",
+      "say": [
+        "(add|use|apply|put|insert|show|turn on) [a|an|the|some] (color scale|colour scale|color scales|heat map|heatmap|color gradient) [on] [to] [this|these|the|my|it|them] [cells|column|numbers|data|table|selection|values]",
+        "(color|colour|shade) (this|these|the|my|it|them) [cells|column|numbers|data|values] (by value|by size|by how big they are|from low to high|from red to green|from green to red|like a heat map|like a heatmap)",
+        "(make|turn) (this|these|the|it|them) [cells|column|numbers|data] [into] a (heat map|heatmap)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem"},
+        {"do": "press", "name": ["Conditional Formatting"], "role": "MenuItem"},
+        {"do": "press", "name": ["Color Scales"], "role": "MenuItem", "then": {"see": ["More Rules...", "More Rules"]}},
+        {"do": "yours", "text": "Choose the colors you like."}
+      ],
+      "how": "Select the cells. On the Home tab, choose Conditional Formatting, Color Scales, then the one you like.",
+      "source": "scales",
+      "checked": "page",
+      "needs": "the cells selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.data-bars",
+      "do": "Show bars inside the cells",
+      "say": [
+        "(add|use|apply|put|insert|show|turn on) [a|an|the|some] (data bars|data bar|bars) (in|inside|to) (this|these|the|my) (cells|cell|column|numbers|data)",
+        "(add|use|apply|put|insert|show|turn on) [a|an|the|some] (data bars|data bar) [on] [to] [this|these|the|my|it|them] [cells|column|numbers|data|table|selection|values]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem"},
+        {"do": "press", "name": ["Conditional Formatting"], "role": "MenuItem"},
+        {"do": "press", "name": ["Data Bars"], "role": "MenuItem", "then": {"see": ["More Rules...", "More Rules"]}},
+        {"do": "yours", "text": "Choose the bars you like."}
+      ],
+      "how": "Select the cells. On the Home tab, choose Conditional Formatting, Data Bars, then the one you like.",
+      "source": "scales",
+      "checked": "page",
+      "needs": "the cells selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.icon-set",
+      "do": "Show icons beside the numbers",
+      "say": [
+        "(add|use|apply|put|insert|show|turn on) [a|an|the|some] (icon set|icon sets|traffic lights|arrow icons|traffic light icons) [on] [to] [this|these|the|my|it|them] [cells|column|numbers|data|table|selection|values]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem"},
+        {"do": "press", "name": ["Conditional Formatting"], "role": "MenuItem"},
+        {"do": "press", "name": ["Icon Sets"], "role": "MenuItem", "then": {"see": ["More Rules...", "More Rules"]}},
+        {"do": "yours", "text": "Choose the icons you like."}
+      ],
+      "how": "Select the cells. On the Home tab, choose Conditional Formatting, Icon Sets, then the one you like.",
+      "source": "scales",
+      "checked": "page",
+      "needs": "the cells selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.rules-clear-cells",
+      "do": "Remove conditional formatting from these cells",
+      "say": [
+        "(clear|remove|delete|turn off|get rid of|take off) [the|all|any] (conditional formatting|conditional formats|formatting rules|color rules|highlight rules|conditional formatting rules) (from|on|in) (this|these|the selected|the) (cell|cells|column|range|selection)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem"},
+        {"do": "press", "name": ["Conditional Formatting"], "role": "MenuItem"},
+        {"do": "press", "name": ["Clear Rules"], "role": "MenuItem"},
+        {"do": "press", "name": ["Clear Rules from Selected Cells"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Select the cells. On the Home tab, choose Conditional Formatting, Clear Rules, then Clear Rules from Selected Cells.",
+      "source": "rules",
+      "checked": "page",
+      "needs": "the cells selected",
+      "undo": "Ctrl+Z",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "excel.rules-clear-sheet",
+      "do": "Remove conditional formatting from the whole sheet",
+      "say": [
+        "(clear|remove|delete|turn off|get rid of|take off) [the|all|all the|any] (conditional formatting|conditional formats|formatting rules|color rules|highlight rules|conditional formatting rules) [(from|on|in) (the whole|the entire|this whole|this entire) (sheet|worksheet)]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem"},
+        {"do": "press", "name": ["Conditional Formatting"], "role": "MenuItem"},
+        {"do": "press", "name": ["Clear Rules"], "role": "MenuItem"},
+        {"do": "press", "name": ["Clear Rules from Entire Sheet"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "On the Home tab, choose Conditional Formatting, Clear Rules, then Clear Rules from Entire Sheet.",
+      "source": "rules",
+      "checked": "page",
+      "undo": "Ctrl+Z",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "excel.protect-sheet",
+      "do": "Protect the sheet from changes",
+      "say": [
+        "(protect|lock) [this|the|my] (sheet|worksheet|spreadsheet) [from changes|from edits|from editing|against changes|with a password]",
+        "(stop|keep|prevent) (people|others|anyone|everybody|everyone) from (editing|changing) [this|the|my] (sheet|worksheet|spreadsheet)",
+        "make [this|the|my] (sheet|worksheet|spreadsheet) read only"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Review"], "role": "TabItem"},
+        {"do": "press", "name": ["Protect Sheet"], "role": "Button", "then": {"see": ["Password to unprotect sheet:", "Password to unprotect sheet", "Allow all users of this worksheet to:"]}},
+        {"do": "yours", "text": "Choose what others may still do. A password is optional. Then choose OK."}
+      ],
+      "how": "On the Review tab, in Protect, choose Protect Sheet. Check what others may do, type a password if you want one, then OK.",
+      "source": "protect",
+      "checked": "page",
+      "wrong": "Excel can’t give a forgotten password back.",
+      "undo": "On the Review tab, choose Unprotect Sheet."
+    },
+    {
+      "id": "excel.sparkline-line",
+      "do": "Draw a tiny line chart in a cell",
+      "say": [
+        "(add|insert|make|create|put|show) [a|some|me a] [little|tiny|mini|small] (sparkline|sparklines|trend line in the cell|mini chart|mini graph|chart in a cell|graph in a cell) [here|in this cell|in the cell]",
+        "(add|insert|make|create|put|show) [a|some|me a] line (sparkline|sparklines) [here|in this cell]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert"], "role": "TabItem"},
+        {"do": "press", "name": ["Line"], "role": "Button", "in": "Sparklines", "then": {"see": ["Data Range:", "Data Range"]}},
+        {"do": "yours", "text": "Mark the numbers for Data Range, then choose OK."}
+      ],
+      "how": "Click the empty cell beside the numbers. On the Insert tab, in Sparklines, choose Line, mark the numbers, then OK.",
+      "source": "spark",
+      "checked": "page",
+      "needs": "the empty cell for the chart selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.sparkline-column",
+      "do": "Draw a tiny column chart in a cell",
+      "say": [
+        "(add|insert|make|create|put|show) [a|some|me a] column (sparkline|sparklines) [here|in this cell]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert"], "role": "TabItem"},
+        {"do": "press", "name": ["Column"], "role": "Button", "in": "Sparklines", "then": {"see": ["Data Range:", "Data Range"]}},
+        {"do": "yours", "text": "Mark the numbers for Data Range, then choose OK."}
+      ],
+      "how": "Click the empty cell beside the numbers. On the Insert tab, in Sparklines, choose Column, mark the numbers, then OK.",
+      "source": "spark",
+      "checked": "page",
+      "needs": "the empty cell for the chart selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.border-outline",
+      "do": "Draw a border around the cells",
+      "say": [
+        "(add|put|draw|make|insert|apply) [a|an|the] [outline|outside|black|thin] (border|borders|box|outline|frame) (around|round) (this|these|the|it|them|the selected) [cell|cells|table|selection|range|data]",
+        "(add|insert|apply) [an|the] (outline|outside) (border|borders)",
+        "(outline|box|frame) (this|these|the|the selected) (cell|cells|selection|range)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+7", "then": {"unsure": true}}
+      ],
+      "how": "Select the cells and press Ctrl+Shift+&. For lines between the cells, use the arrow next to Borders on the Home tab.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the cells selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.border-remove",
+      "do": "Remove the border around the cells",
+      "say": [
+        "(remove|clear|delete|take off|get rid of|take away) [the|all|these|this|all the] (border|borders|outline|outline border|box) [around|from|on|of] [this|these|the|it|them] [cell|cells|table|selection]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+Minus", "then": {"unsure": true}}
+      ],
+      "how": "Select the cells and press Ctrl+Shift+_.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the cells selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.two-decimals",
+      "do": "Show the numbers with two decimals",
+      "say": [
+        "(show|use|give|format|display|set) [me] (this|these|the|it|them|numbers) [cells|numbers|column|values] (with|to|in|as) (two|2) (decimals|decimal places|digits after the point)",
+        "(use|show|set) (two|2) (decimals|decimal places)",
+        "(add|show|use) [the|a] (thousands separator|thousands separators|thousand separator|commas in the numbers|commas to the numbers|commas to these numbers)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+1", "then": {"unsure": true}}
+      ],
+      "how": "Select the cells and press Ctrl+Shift+!. The numbers get two decimals and a separator for thousands.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the cells selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "excel.insert-function",
+      "do": "Look for a function",
+      "say": [
+        "+open((insert function|function list|list of functions|function wizard|insert function window))",
+        "(insert|add|find|look up|search for) a function"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+F3", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+F3, search for what you need and choose OK.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "excel.select-all",
+      "do": "Select the whole sheet",
+      "say": [
+        "(select|highlight|mark) (all|everything|all cells|all the cells|the whole sheet|the entire sheet|the whole worksheet|this whole sheet)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+A. Inside a table of data it takes the data first. Press it again for the whole sheet.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "excel.select-to-end",
+      "do": "Select from here to the last used cell",
+      "say": [
+        "(select|highlight|mark) (from here to the end|everything from here|everything from here to the end|from here down to the end|from here to the last cell|to the last cell|to the end [of the data])"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+End", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+End.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "excel.slicer",
+      "do": "Add buttons that filter the table",
+      "say": [
+        "(add|insert|put|create|make|use) [a|the|some] (slicer|slicers|filter panel) [to|for|here|on] [this|the|my] [table|pivot table|pivottable|data]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert"], "role": "TabItem"},
+        {"do": "press", "name": ["Slicer"], "role": "Button", "then": {"title": ["Insert Slicers"]}},
+        {"do": "yours", "text": "Check the columns you want buttons for, then choose OK."}
+      ],
+      "how": "Click in a table or PivotTable. On the Insert tab, choose Slicer, check the columns, then OK.",
+      "source": "slicer",
+      "checked": "page",
+      "needs": "a cell in a table or PivotTable selected",
+      "wrong": "Plain data has no slicers. Press Ctrl+T first to make it a table."
+    }
+  ]
+}

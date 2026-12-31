@@ -52,7 +52,7 @@ internal static class CardDrift
         }finally{CloseHandle(handle);}
     }
     static void RequireIsolation(int session,string sid){
-        foreach(var name in new[]{"chrome","DrewOrbit"})
+        foreach(var name in new[]{"chrome","Godview"})
         foreach(var process in Process.GetProcessesByName(name)){
             using(process){
                 if(process.Id==Environment.ProcessId)continue;

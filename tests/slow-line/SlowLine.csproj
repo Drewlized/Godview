@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <NoWarn>CS0649</NoWarn>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <Godview Condition="'$(Godview)'==''">../..</Godview>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs;Stand.cs"/>
+    <Compile Include="$(Godview)/src/SlowLine.cs"/>
+    <Compile Include="$(Godview)/src/SmallBar.cs"/>
+  </ItemGroup>
+</Project>

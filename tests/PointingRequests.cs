@@ -1,6 +1,6 @@
 #:property PublishAot=false
 // After publishing, run from the repo root with .NET 10:
-// dotnet run --file tests/PointingRequests.cs -- artifacts/program/DrewOrbit.dll
+// dotnet run --file tests/PointingRequests.cs -- artifacts/program/Godview.dll
 // Exercise the published grammar without starting WPF or dispatching input.
 using System.Reflection;
 

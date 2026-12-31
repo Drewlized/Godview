@@ -33,6 +33,7 @@ public partial class Popup{
     void AbortUnresolved(TaskCompletionSource waiting,string reason)=>pendingTurns.Clear();
     void CutReply(){}
     void Caption(string text)=>caption=text;
+    void NotHeard(HearReason why,string? words=null)=>caption=BarStory.Text(why);
     void Flow(int id,string stage){}
     void State(int value,string label)=>mode=value;
     void DropDraft(){} void RefreshPill(){} void SyncEdges(){} void Typing(object? a,object? b){}
@@ -96,9 +97,9 @@ public partial class Popup{
         }
         {
             var p=Working();for(int i=0;i<9;i++)p.Send("open item "+i);
-            Check(p.Kept && p.pendingTurns.Count==8 && p.caption.Contains("didn’t add"),"a full queue says so");
+            Check(p.Kept && p.pendingTurns.Count==8 && p.caption==BarStory.Text(HearReason.QueueFull),"a full queue says so");
             p.Now=11*60*1000;await p.FinishWithSpeech(p.session!);
-            Check(p.runs.Count==0 && p.caption.Contains("skipped"),"typed requests also expire");
+            Check(p.runs.Count==0 && p.caption==BarStory.Text(HearReason.QueueExpired),"typed requests also expire");
         }
         {
             var p=Working();p.QueueSpeech("close this tab",null,5);p.Now=10000;p.Send("open Notepad");p.Now=16000;
