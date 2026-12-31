@@ -67,11 +67,11 @@ public partial class Popup
     [DllImport("user32.dll")] static extern bool GetCursorPos(out Point p);
     [DllImport("user32.dll")] static extern bool SwapMouseButton(bool swap);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
-    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h,out Edges r);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h,out WindowEdges r);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags,int x,int y,int data,nuint extra);
     [DllImport("user32.dll")] static extern void keybd_event(byte key,byte scan,uint flags,nuint extra);
     [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action,uint value,nint data,uint how);
-    struct Edges{public int L,T,R,B;}
+    struct WindowEdges{public int L,T,R,B;}
 
     /// <summary>GODVIEW itself ends in the middle of a drag. The caller then looks at the button.</summary>
     internal static void DieHolding(nint window,string how){
