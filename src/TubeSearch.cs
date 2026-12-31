@@ -23,9 +23,11 @@ public static partial class Desktop
         if(page.Current.ControlType!=ControlType.Document || page.Current.IsOffscreen || area.IsEmpty ||
            area.Width<2 || area.Height<2 || rect.Width<2 || rect.Height<2 || rect.Bottom>area.Top ||
            !Browser(h) || !InWindow(h,page) || !OwnedElement(h,e,true))return false;
+        // Keys go to the focus, so exact focus is the proof. Chrome can name another part of its toolbar at that point, and its
+        // list of suggestions can lie over it. Without the focus, the point has to answer.
+        if(focused)return ExactFocus(e);
         var p=ActionPoint(e);
-        // Chrome can name another part of its toolbar at that point. Keys go to the focus, so exact focus is the better proof.
-        return TopAt(p)==h && (focused?ExactFocus(e):Receives(e,p));
+        return TopAt(p)==h && Receives(e,p);
     }
     static AutomationElement? TubeField(AutomationElement page){
         var fields=Controls(page,ControlType.Edit,ControlType.ComboBox).Where(e=>UsableText(e) &&

@@ -142,9 +142,11 @@ public static partial class Desktop{
                 throw Error("The search tab or document changed.");
             var current=Fields();
             if(!current.Any(f=>f.GetRuntimeId().SequenceEqual(field)) ||
-               box.Current.BoundingRectangle!=rect || Val(box)!=expected || (focused && !box.Current.HasKeyboardFocus))
+               Val(box)!=expected || (focused?!ExactFocus(box):box.Current.BoundingRectangle!=rect))
                 throw Error("The search field changed.");
-            if(TopAt(point)!=h || !Receives(box,point))throw Error(Covering(h,point,"The search field"));
+            // Nothing is clicked here: the text and Enter go to the focus. Many fields grow or open a list over themselves
+            // once they have it, so their place counts only before that.
+            if(!focused && TopAt(point)!=h)throw Error(Covering(h,point,"The search field"));
             RequireFocus(h);ct.ThrowIfCancellationRequested();
         }
         ValidateField(initial,false);
@@ -154,7 +156,7 @@ public static partial class Desktop{
         for(int retry=0;retry<16 && !box.Current.HasKeyboardFocus;retry++){
             if(ct.WaitHandle.WaitOne(40))ct.ThrowIfCancellationRequested();
             RequireFocus(h);
-            if(Val(doc)!=original||box.Current.BoundingRectangle!=rect)throw Error("The search field moved.");
+            if(Val(doc)!=original)throw Error("The page changed before I typed.");
         }
         if(text==null && box.Current.HasKeyboardFocus)ValidateField(initial,true);
         if(text==null)return box.Current.HasKeyboardFocus?"Search field focused.":"The page didn’t focus the search field.";
@@ -177,14 +179,14 @@ public static partial class Desktop{
             var buttons=Controls(doc,ControlType.Button).Where(b=>!b.Current.IsOffscreen && b.Current.IsEnabled && SearchName(b.Current.Name)).Take(2).ToArray();
             var near=SubmitNear(doc,box);
             if(buttons.Length>1 || buttons.Length==1 && (near==null || !Automation.Compare(near,buttons[0])))
-                throw Error("I couldn't verify a unique search button.");
+                return null; // More than one could be meant. Enter in the field is never the wrong one.
             return near;
         }
         guard?.Invoke();
         ValidateField(text,true);
         var fresh=SearchButton();
-        if((buttonId==null)!=(fresh==null) || buttonId!=null && !buttonId.SequenceEqual(fresh!.GetRuntimeId()))
-            throw Error("The search button changed.");
+        // Typing often brings a button up or replaces it. Then Enter in the field sends the search.
+        if(buttonId==null || fresh==null || !buttonId.SequenceEqual(fresh.GetRuntimeId()))fresh=null;
         RequireFocus(h);ct.ThrowIfCancellationRequested();
         if(!box.Current.HasKeyboardFocus || Val(box)!=text || Val(doc)!=original)throw Error("Search focus changed.");
         ct.ThrowIfCancellationRequested();
