@@ -17,7 +17,8 @@ public partial class Popup
     readonly HashSet<StartNeed> startNo=[];
     StartNeed? startCard;
     MicLevel.Cause loud; // What the open card about the microphone was about.
-    bool startLooking,startAgain,startFilesOn,speechNext;
+    bool startLooking,startAgain,startFilesOn,speechNext,lookedAgain;
+    bool micNews; // The first time the microphone is on, the bar also says what to say.
     // What the pressed card named. Nothing else is downloaded.
     bool startAi,startSmallAi;
     (string,string) startNamed;
@@ -29,7 +30,7 @@ public partial class Popup
 
     bool firstEver; // Nothing was ever saved here. Then the first line also says who is speaking, once.
     void BeginFirstStart(){
-        firstEver=!File.Exists(PrefFile);
+        newHere=micNews=firstEver=!File.Exists(PrefFile);
         MicLevel.Mine.TooLoud+=MicrophoneTooLoud;
         Closed+=(_,_)=>{MicLevel.Mine.TooLoud-=MicrophoneTooLoud;filesTimer?.Stop();};
         // Started with Windows: wait until the person opens it.
@@ -90,8 +91,9 @@ public partial class Popup
             if(Dispatcher.HasShutdownStarted || startFilesOn || aiModelInstall!=null)return;
             bool files=has.SpeechMissing+has.AiMissing>0;
             if(startNo.RemoveWhere(n=>n is StartNeed.Files or StartNeed.Space?!files:FirstStart.Next(has,x=>x!=n)==null)>0)Save();
-            var line=FirstStart.Next(has,n=>startSaid.Contains(n) || startNo.Contains(n));
-            if(line==null){if(done && FirstStart.Next(has,_=>false)==null)story.Say(BarKind.Done,"Everything is ready",Now,4000);RefreshPill();return;}
+            var line=FirstStart.Next(has with{Again=lookedAgain},n=>startSaid.Contains(n) || startNo.Contains(n));
+            lookedAgain=false;
+            if(line==null){if(done && FirstStart.Next(has,_=>false)==null){story.Say(BarKind.Done,"Everything is ready",Now,6000);if(!Live)Caption("Everything is ready. Press the microphone and say “what can you do?”");}RefreshPill();return;}
             startSaid.Add(line.Need);if(firstEver){firstEver=false;Save();}
             if(line.Need==StartNeed.Files && has.AiMissing>0)toldAboutAi=true;
             if(!mini && IsVisible){Caption(line.Line);return;}
@@ -142,7 +144,7 @@ public partial class Popup
             case StartNeed.Files:GetFiles(has is {AiMissing:>0},has is {AiMissing:>0,SmallAi:true},named);return;
             case StartNeed.Space:OpenStartPage("ms-settings:storagesense",need);return;
             case StartNeed.Blocked:OpenStartPage("ms-settings:privacy-microphone",need);return;
-            case StartNeed.NoMicrophone:startSaid.Remove(need);CheckStart(true);return;
+            case StartNeed.NoMicrophone:lookedAgain=true;startSaid.Remove(need);CheckStart(true);return;
             case StartNeed.Unplugged:UseDefaultMicrophone();return;
             case StartNeed.Large:AllowLarge(false);ShowPanel("More");return; // Told once. Nobody is talked into it: it fills most of a 16 GB graphics card.
             case StartNeed.TooLoud:{
@@ -259,7 +261,7 @@ public partial class Popup
         // Files alone don't hear anything. Without a microphone the next line says so.
         bool hears=!MicrophoneBlocked() && (await AudioSetup.Microphones()).Any(m=>m.Id!="" && !m.Name.EndsWith("(unplugged)",StringComparison.Ordinal));
         if(Dispatcher.HasShutdownStarted)return;
-        if(hears){story.Say(BarKind.Done,"I can hear you now",Now,6000);Caption("Press the microphone and talk to me.");}
+        if(hears){story.Say(BarKind.Done,"I can hear you now",Now,6000);Caption("Press the microphone and say “what can you do?”");}
         startSaid.Remove(StartNeed.Files);
         if(startAi)GetAi();else CheckStart(true);
     }

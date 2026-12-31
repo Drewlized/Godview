@@ -367,6 +367,7 @@ public partial class Popup
         heard=earlyDone=lastLive="";phrase++;
         liveCapture.Invalidate();windowStats.Reset();moments.Clear();spokenPoint=null;ForgetScreen();frameTarget=0;echo="";echoEnd=0;quietUntil=0;micMuted=false;
     }
+    const string MicOn="The microphone is on · Esc turns it off";
     async void BeginLive(bool keepTask=false)
     {
         if(Live)return;
@@ -433,8 +434,8 @@ public partial class Popup
                 Flow(phrase,$"can hear after {Now-pressed}ms");
                 RefreshPill();
                 if(heard=="" && session==null && mode==1){
-                    Home("Listening…","Live mic and all displays · Esc stops");State(1,"Live mic");
-                    Caption("Live mic and all displays  ·  Esc stops");
+                    Home("Listening…",MicOn);State(1,"Live mic");
+                    Caption(micNews?"The microphone is on. Say “what can you do?”, or “stop listening” to turn it off.":MicOn);micNews=false;
                 }
             }
             await streamLock.WaitAsync(token);
@@ -613,7 +614,7 @@ public partial class Popup
         }else Flow(phrase,waiting>1000?$"speech behind {waiting}ms":$"speech caught up {waiting}ms");
         if(standby || session!=null || mode!=1)return;
         if(gone>0 || waiting>1000)Caption(CatchingUp);
-        else if(PillText.Text==CatchingUp)Caption("Live mic and all displays  ·  Esc stops");
+        else if(PillText.Text==CatchingUp)Caption(MicOn);
     }
     static readonly int[] MicRetries=[360,360,700,1300,2500,4000,6000];
     bool IsEcho(string words)
@@ -1030,7 +1031,7 @@ public partial class Popup
         if(!final && mode==3 && session!=null && (words.Split(' ').Length>=2 || cmd is "no" or "actually" or "wrong") && !IsEcho(words))
         {
             EndTurn();
-            Home("Listening…","Live mic and all displays · Esc stops");
+            Home("Listening…",MicOn);
             State(1,"Live mic");
         }
         if(!check && track==null && (heard.Length==0 || !VisualMemory.Reference(heard) && VisualMemory.Reference(words)))

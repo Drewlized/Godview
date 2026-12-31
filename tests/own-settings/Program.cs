@@ -82,8 +82,8 @@ Check(Pick(Items("Emma · British Female", "Adam · American Male"), "Emma · Br
 
 // The first start: one thing at a time.
 var need = T("StartNeed");
-object Pc(long speech = 0, long ai = 0, bool small = false, long? disk = 500_000_000_000, bool blocked = false, int mics = 1, bool unplugged = false, bool loud = false, int? memory = 16000, bool ready = true, bool large = false, bool hello = false) =>
-    New("PcHas", speech, ai, small, disk, blocked, mics, unplugged, loud, memory, ready, large, hello);
+object Pc(long speech = 0, long ai = 0, bool small = false, long? disk = 500_000_000_000, bool blocked = false, int mics = 1, bool unplugged = false, bool loud = false, int? memory = 16000, bool ready = true, bool large = false, bool hello = false, bool again = false) =>
+    New("PcHas", speech, ai, small, disk, blocked, mics, unplugged, loud, memory, ready, large, hello, again);
 Delegate Skip(params string[] names)
 {
     var p = System.Linq.Expressions.Expression.Parameter(need);
@@ -95,6 +95,9 @@ Delegate Skip(params string[] names)
 object? Next(object pc, params string[] said) => Call("FirstStart", "Next", pc, Skip(said));
 string Need(object pc, params string[] said) => Part(Next(pc, said), "Need")?.ToString() ?? "-";
 Check(Need(Pc()) == "-", "nothing is said when nothing is missing");
+string Line(object pc) => Part(Next(pc), "Line")!.ToString()!;
+Check(Line(Pc(mics: 0)) != Line(Pc(mics: 0, again: true)) && Line(Pc(mics: 0, again: true)).StartsWith("Still"), "looking again without luck says so");
+Check(Line(Pc(mics: 0)).Contains("near the clock") && Line(Pc(blocked: true)).Contains("near the clock"), "without a microphone it says where to type");
 Check(Need(Pc(speech: 700_000_000, ai: 2_980_000_000, blocked: true, loud: true)) == "Files", "files come first");
 Check(Need(Pc(speech: 700_000_000), "Files") == "-", "a closed line does not come back");
 Check(Need(Pc(speech: 700_000_000, disk: 1_000_000_000)) == "Space", "a full drive is named before the download fails");

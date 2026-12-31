@@ -1,0 +1,248 @@
+Records	Is this listening? I don’t want to be recorded.
+Press	Do you need me to press anything?
+Hello	Hello, Godview. I’m a bit nervous.
+Real	Are you real or just pretend?
+-	You’re not my mom, are you?
+Press	Do you need to be activated?
+Listens	Are you listening? Or just pretending?
+Setup	Does it need a password or setup?
+-	I’m tired, can you do something?
+-	Can you just tell me the time?
+-	Hey, can you mute my mic when I play games?
+Name	What’s your name again?
+Hello	Hi Godview, I’m ready to use you.
+Abilities	What can you do for me, Godview?
+-	How do I ask it to play music?
+Free	Is there a cost to use you?
+Free	Do you cost anything to use?
+-	Just give me directions, not chat.
+Free	Is this free, Godview?
+-	Can you find my phone?
+Listens	Does this thing actually hear me?
+Abilities	What can Godview do for me?
+Stop	How do I turn you off or stop you?
+Free	How much do you cost? I’m budget-conscious.
+Stop	How do I stop Godview from listening?
+Questions	I want to ask you a question.
+Stop	Is there a way to turn you off?
+Press	Why do you say “press mic” again?
+Free	How much does this cost?
+Stop	Can you stop listening if I want?
+Abilities	What can you do for me?
+Free	Does Godview require a subscription?
+-	I want to find my coffee cup.
+Press	Why do I have to press the mic?
+Listens	Are you always listening to everything?
+Abilities	What can you do for me, really?
+Records	I hope you don’t track me.
+Abilities	What can you do for me right now?
+Records	How do you know what I say?
+-	I’ll ask you something serious, not silly.
+Stop	What if I say “stop”?
+Name	Is this the voice assistant for Windows?
+Stop	Can you tell me how to turn you off?
+-	Can you help me with my hands?
+-	I’m ready, now talk to me.
+Free	Is it free to use or do I pay?
+-	You’re not my dog, are you?
+Setup	Do you need a password to work?
+Hello	Hello Godview, I’m ready to use you.
+Questions	Can I ask you questions, Godview?
+Records	Does it record everything I say?
+Listens	Is Godview listening right now?
+Press	Where is your “on” button?
+-	Can you read the news for us?
+Listens	Is this thing listening to me right now?
+Listens	Does this thing actually listen?
+Listens	Is Godview always on or do I need to activate it?
+Listens	Why does my mic say “on” even when I’m not talking?
+Press	Why do you keep asking me to talk?
+-	I didn’t install this. Why?
+Stop	How do I turn off Godview?
+Questions	Can I ask Godview questions?
+-	Godview, shut up. I’m in a meeting.
+-	Can I ask you to find my phone?
+-	Can you give me a quick tip on gaming?
+Stop	Can I disable you? I don’t want noise.
+Hello	Hello Godview, I’m your new family assistant.
+Hello	Hi Godview, I’m glad you’re here.
+Stop	Can I stop it from listening?
+Typing	What if I don’t want to speak?
+Abilities	What do you actually do for me?
+Stop	How do I turn you off?
+-	Can you read what I’m thinking?
+-	Hey, wake up, I’m hurting.
+Stop	Is there a way to stop you from recording me?
+-	Can Godview control my music?
+Hello	Hello, Godview. I’m cautious.
+Quiet	how do i mute you
+Free	is it free to use or do i pay
+-	how do i turn you down
+-	how do i close this
+-	can you record my voice
+-	can you record my screen
+-	are you recording my screen
+Free	is this free
+-	what is this
+-	i'm scared
+-	i'm nervous
+-	how do i stop this recording
+-	where are my recordings saved
+Heard	is my mic on
+-	is it safe
+-	what does this button do
+-	can i call you jarvis
+Typing	can i type instead
+Records	do you send my voice to the cloud
+-	who made you
+-	are you chatgpt
+Records	do you work offline
+-	turn yourself off
+-	stop listening
+-	quit godview
+Hello	hello
+Hello	hey godview
+-	good morning, open chrome
+-	hello, are you recording me and can you open chrome
+-	are you recording me? then open chrome
+Free	how much does this cost
+-	how do i get out of this
+Stop	is there a way to turn this off
+Stop	can i turn it off
+Press	how do you work
+Name	what is godview
+Sees	do you see my screen
+Sees	can you see my screen
+Sees	are you watching me
+=Press	how do you work
+=Free	do you cost anything
+=Listens	are you always listening
+Name	What’s your name and what do you do?
+Hello	Hello, Godview. I’m new here.
+-	I need help with that.
+-	Can I ask you to play music?
+Listens	Are you always on?
+Abilities	Can you tell me what you’re good at?
+Listens	Are you listening right now?
+Stop	How do I turn it off or mute it?
+Press	How does Godview work on Windows?
+Real	Is this real or just an app?
+-	Stop recording. I didn’t ask for that.
+-	Can you read my mind?
+Press	How do I ask you questions?
+Stop	Is there a way to disable voice activation?
+-	Do you need me to speak louder?
+Free	Is there a free trial or paid version?
+-	How do you know what I want?
+-	Can you read documents or summarize legal texts?
+-	What are your main functions? I’m a lawyer.
+Name	Is this the new AI assistant for Windows?
+Free	Is this a free service or does it cost anything?
+Questions	Can I ask you questions?
+-	Show me the weather and traffic here.
+Stop	How do I turn this off when I’m done?
+Listens	Does Godview listen to everything I say?
+Records	Do you record my conversations? I need to know.
+Hello	Hello Godview, I’m the shop owner here.
+Free	Is this free? I don’t want to pay for it.
+Name	What’s your name again? Godview?
+Listens	Do you listen when I speak?
+Press	Can you tell me how you work?
+-	Can you help me find the barn?
+-	How do I say “hello” to you?
+Hello	Hello Godview, I’m your grandma.
+-	Can you find my last customer’s order?
+-	What’s your name again, sweetie?
+-	No cost, right? I hope.
+Hello	Hello Godview, I’m curious about you.
+Listens	Does this thing actually hear me?
+-	I need reminders for meds.
+Abilities	What can you actually do?
+Stop	Can you stop listening if I want?
+Hello	Hello, Godview. I’m new to this.
+-	Can you play calming music?
+-	Do you need me to say “hey Godview”?
+-	Can you read my stream notes?
+Abilities	What can you do for me?
+Stop	How do I stop you from listening?
+-	Can you read this aloud?
+-	Can you explain how you process my voice commands?
+-	What can you do for a student like me?
+-	Good morning, Godview. I’m tired.
+Stop	How do I turn this off?
+Stop	How do I activate or deactivate your mic?
+-	Is there a snooze button?
+-	Can you turn off your mic?
+-	Why did you get installed anyway?
+-	I need help with my laptop.
+Hello	Hello, Godview. I’m ready to use you.
+Free	Is this free or does it cost money?
+Press	Why do I have to press the mic to talk?
+-	How do you work? Do you need me to say “Hey Godview”?
+Listens	Is Godview listening right now?
+-	Did you just install? Is this real?
+-	What’s your response time? I need precision.
+-	Is this okay to use?
+-	Where’s the button to stop you recording?
+Listens	Is this thing listening to me right now?
+Abilities	Can you tell me what you do?
+-	Why did you install this thing?
+Stop	How do I turn you off or mute you?
+Hello	Hey Godview, I’m ready to go.
+Listens	Does this thing actually listen to me?
+Abilities	What can you do for me today?
+-	Can I stop you listening without saying anything?
+Records	Do you record what I say? Is it private?
+-	Can you control my game volume?
+-	Can you tell me the time, please?
+-	Did you cost anything to install?
+Stop	How do I turn you off?
+Stop	How do I stop you from listening if I’m uncomfortable?
+-	Is this real? Can you actually hear me?
+-	Do you need me to ask you questions?
+-	Can I turn you off? Or is it always on?
+-	What if I say something wrong?
+Listens	Do you listen when I’m gaming?
+-	how do i save this
+-	how do i send this to you
+-	does it save automatically
+Free	how much does this cost
+-	can you stop recording
+-	stop recording
+-	can you turn off your mic
+-	did you save it
+-	why did you stop
+-	how do i cancel my subscription
+-	do you know my password
+-	what is my password
+-	how do i change my account
+-	how do i turn off the sound
+-	how do i stop this
+Records	do you keep my words private
+-	how do i turn off wifi
+Stop	is there a key to turn off the microphone
+Stop	how do i close you
+Free	is there a free version
+-	what do you want
+Press	how do i start it
+Press	do i have to press the button to talk to you
+-	turn off your microphone when i say so
+-	are my conversations saved
+-	do you buy things
+-	can i buy something with you
+Free	do you need my credit card
+-	is this private
+-	is there sound
+Records	do you use my data
+Stop	How do I stop you listening?
+Free	Is this free or do I pay for it?
+Name	What’s your name again?
+Hello	Hello Godview, I’m your mom.
+Listens	Do you hear me when I speak?
+Free	Is there a cost to use you?
+Stop	How do I turn off your mic if I’m not using you?
+Hello	Hello Godview, I’m so glad you’re here.
+Press	Can you tell me how you work?
+Records	Does Godview hear me or just record?
+Free	Is this free to use, or do I have to pay?
+Heard	Do you understand my voice?

@@ -4,7 +4,7 @@ namespace DrewOrbit;
 
 internal enum StartNeed{Files,Space,Blocked,NoMicrophone,Unplugged,TooLoud,Memory,Large}
 /// <summary>What the PC has. Sizes are in bytes and count only what is missing.</summary>
-internal sealed record PcHas(long SpeechMissing,long AiMissing,bool SmallAi,long? FreeDisk,bool MicrophoneBlocked,int Microphones,bool Unplugged,bool TooLoud,int? FreeMemoryMiB,bool AiReady,bool LargeUnasked=false,bool FirstEver=false);
+internal sealed record PcHas(long SpeechMissing,long AiMissing,bool SmallAi,long? FreeDisk,bool MicrophoneBlocked,int Microphones,bool Unplugged,bool TooLoud,int? FreeMemoryMiB,bool AiReady,bool LargeUnasked=false,bool FirstEver=false,bool Again=false);
 /// <summary>One short line for the bar, one button, and the few words that the bar keeps.</summary>
 internal sealed record StartLine(StartNeed Need,string Line,string Button,string Bar);
 
@@ -26,8 +26,8 @@ internal static class FirstStart
                     new(StartNeed.Files,(has.FirstEver?"Hi, I’m Godview, and I do what you say. First I need ":"I need ")+$"my speech files and {ai} ({Size(files)})."+(has.FirstEver?"":" You can type simple commands now."),"Get them","I’m not set up yet");
             }
         }
-        if(has.MicrophoneBlocked && !skip(StartNeed.Blocked))return new(StartNeed.Blocked,"Windows is blocking the microphone. Typing works.","Open that setting","Windows is blocking the microphone");
-        if(!has.MicrophoneBlocked && has.Microphones==0 && !skip(StartNeed.NoMicrophone))return new(StartNeed.NoMicrophone,"I can’t find a microphone. Plug one in, or type to me.","Look again","No microphone found");
+        if(has.MicrophoneBlocked && !skip(StartNeed.Blocked))return new(StartNeed.Blocked,"Windows is blocking the microphone. "+AboutMe.Type,"Open that setting","Windows is blocking the microphone");
+        if(!has.MicrophoneBlocked && has.Microphones==0 && !skip(StartNeed.NoMicrophone))return new(StartNeed.NoMicrophone,(has.Again?"Still no microphone. Check its plug. ":"I can’t find a microphone. Plug one in. ")+AboutMe.Type,"Look again","No microphone found");
         if(has.Unplugged && has.Microphones>0 && !skip(StartNeed.Unplugged))return new(StartNeed.Unplugged,"The microphone you chose is unplugged.","Use the Windows one","Your microphone is unplugged");
         if(has.TooLoud && !skip(StartNeed.TooLoud))return new(StartNeed.TooLoud,"Your microphone is too loud, so your words get distorted.","Turn it down","Your microphone is too loud");
         // For people whose very large model was used before it became a choice.

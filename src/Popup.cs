@@ -786,6 +786,11 @@ public partial class Popup : Window
                 catch(Exception) when(!token.IsCancellationRequested){Question.Text="Playback unavailable · check audio settings";}
                 return;
             }
+            // Not while a question is open: these words could be its answer.
+            if(!check && !fieldMode && !conversationOnly && !mine && request==0 && due==null && windowsAsked with{Click=false}==nothingOpen && pendingChoice is not {Expired:false} && AboutTurn(q) is string aboutMe){
+                predictions.Reset();TraceStep("about Godview");
+                Thread(q,aboutMe);if(Live)Caption(aboutMe);return;
+            }
             BeginWhy();
             bool typedJust=TypedJust(target);
             // Before task history, so a resumed request can never be taken as "remember that".
