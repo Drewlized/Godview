@@ -19,6 +19,8 @@ internal static class ModelDownloads
         new("tiny.en","Whisper Tiny · English",true),
         new("zipformer-en","Zipformer · live captions",true),
         new("parakeet","Parakeet · English dictation",true),
+        new(ModelInstaller.Cohere,"Cohere Nano · most accurate words",false),
+        new(ModelInstaller.Hush,"Hush · hears “stop” over a TV",false),
         new("kokoro-int8","Kokoro · local voices",false),
         new("small.en","Whisper Small · English",false),
         new("large-v3-turbo","Whisper Turbo · multilingual",false)
@@ -92,6 +94,7 @@ internal static class ModelDownloads
     internal static void InstallSpeech()
     {
         foreach(var model in Models)if(model.Required)Queue(model.Id);
+        Queue(ModelInstaller.Hush); // Small and optional. When it fails, everything else works.
     }
     internal static void Queue(string id)
     {
@@ -102,7 +105,9 @@ internal static class ModelDownloads
             var source=new CancellationTokenSource();
             jobs.Add(id,source);
             states[id]=new("Queued",initial.Bytes,Active:true);
-            _=Task.Run(()=>Run(id,source));
+            // The place in the line is taken here, so the files come in the order they were asked for, the small ones first.
+            var turn=slot.WaitAsync(source.Token);
+            _=Task.Run(()=>Run(id,source,turn));
         }
     }
     internal static void Cancel(string id)
@@ -117,7 +122,7 @@ internal static class ModelDownloads
         catch(ObjectDisposedException){ /* Completion won. */ }
         catch(AggregateException){ /* Callback failed, but cancellation is signaled. */ }
     }
-    static async Task Run(string id,CancellationTokenSource source)
+    static async Task Run(string id,CancellationTokenSource source,Task turn)
     {
         var token=source.Token;
         long size=ModelInstaller.ComponentBytes(id);
@@ -148,7 +153,7 @@ internal static class ModelDownloads
         try
         {
             SaveState(id,"Pending");
-            await slot.WaitAsync(token).ConfigureAwait(false);
+            await turn.ConfigureAwait(false);
             entered=true;
             token.ThrowIfCancellationRequested();
             lock(gate)states[id]=states[id] with {Stage="Checking",Fraction=-1};

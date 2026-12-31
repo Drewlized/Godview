@@ -6,6 +6,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/Familiar.cs;../../src/SkillApps.cs;../../src/SecondCheck.cs" />
+    <Compile Include="../../src/Familiar.cs;../../src/SkillApps.cs;../../src/SecondCheck.cs;../../src/MoveWords.cs" />
   </ItemGroup>
 </Project>

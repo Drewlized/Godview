@@ -9,7 +9,7 @@ namespace DrewOrbit;
 public partial class Popup
 {
     const string AudioTrouble="The audio settings could not be changed. Open Speakers and calibration to see why.";
-    const string WhatICanChange="Everything on my settings, in your own words. For example:\n“Talk quieter” or “use another voice”\n“Make the answers bigger”\n“Show me the next orb”\n“Turn on editing text”\n“Put it back” undoes the last change. “Open your settings” shows them all.";
+    const string WhatICanChange="Everything on my settings, in your own words. For example:\n“Talk quieter” or “use another voice”\n“Make the answers bigger”\n“Show me the next orb”\n“Turn on editing text”\n“Use the jellyfish” or “make the bar smaller”\n“Undo that” takes the last change back. “Open your settings” shows them all.";
     // The newest change, and the request it was made in.
     (int Turn,long At,Func<Task<string>> Back)? lastSetting;
     int ownTurns;
@@ -22,10 +22,16 @@ public partial class Popup
     // "Put it back" is about the settings only right after a change there, or when it names them.
     // It comes before the floating answer, which moves itself back with the same words.
     async Task<string?> SettingBack(string q){
-        if(lastSetting is not {} last || Now-last.At>30*60000 || ownTurns-last.Turn>1 && !q.Contains("setting",StringComparison.OrdinalIgnoreCase))return null;
-        if(ChangeByVoice.Read(q)?.Part!=Part.Back)return null;
+        bool plain=SettingWays.PlainUndo(q);
+        if(!plain && ChangeByVoice.Read(q)?.Part!=Part.Back){SeeSettings();return null;}
+        // Some settings are changed by older words or by a click, and those keep nothing for going back. The difference shows them.
+        if(ChangedSettings() is {Length:>0} changed)Remember(()=>PutBack(changed));
+        // "Undo that" is about a setting only when the last request, or a click since then, changed one.
+        if(lastSetting is not {} last || Now-last.At>30*60000 || ownTurns-last.Turn>1 && (plain || !q.Contains("setting",StringComparison.OrdinalIgnoreCase))){SeeSettings();return null;}
         lastSetting=null;
-        return await last.Back();
+        string said=await last.Back();
+        SeeSettings();
+        return said;
     }
     async Task<string?> OwnTurn(string q,WindowsOpen asked){
         string cmd=Actions.CommandText(q);
@@ -36,10 +42,11 @@ public partial class Popup
             ClearCard();
             if(reply!=OwnQuestion.Reply.Other)return reply==OwnQuestion.Reply.Yes?own.Run():"Okay. Nothing was changed.";
         }
-        if(Intent.IsDiscussion(q))return null;
         var said=ChangeByVoice.Read(q);
+        var rows=OwnRows();
+        // "Don't beep" is a request, although "don't" often begins talk about one.
+        if(Intent.IsDiscussion(q) && !SettingWays.Ban(q))return null;
         if(said?.Part==Part.List)return WhatICanChange;
-        var rows=PanelPages().SelectMany(p=>p.Shown).ToArray();
         if(said!=null)return await Said(said,rows);
         return OwnWords.Read(q,rows) is {} ask?await Apply(ask):null;
     }
@@ -72,7 +79,9 @@ public partial class Popup
                 Set(next);Remember(()=>ReplyStyle.Text==next,()=>Set(was));
                 return (c.Name switch{"short"=>"I’ll keep my answers short.","long"=>"I’ll answer in more detail.",_=>"I’ll answer the normal way."})+(was.Trim()!=""?" This replaces what you wrote under Answers.":"");
             }
-            case Part.Model:return Page("You choose the AI model there.",()=>FullMenu(3));
+            case Part.MicrophoneLevel:return MicrophoneLevel(c);
+            case Part.Model:return ChooseAi(c.Name);
+            case Part.LargeModel:return c.On?await Switch("Very large AI for hard questions",true):NoLargeAi()??await Switch("Very large AI for hard questions",false);
             case Part.Open:return c.Name switch{
                 "online"=>Page("An online AI sends your words to another company, so you choose it there with a click.",()=>FullMenu(3)),
                 "key"=>Page("Keys are never set by voice. Type it there yourself.",()=>FullMenu(4)),
@@ -82,18 +91,25 @@ public partial class Popup
         }
         return null;
     }
-    string Page(string text,Action open){Later(open);return text==""?"Here it is.":text;}
+    string Page(string text,Action open){Later(()=>{panel?.Leave(true);open();});return text==""?"Here it is.":text;}
     // A window that opens now would stand in front of the answer. The request ends first.
     async void Later(Action run){
         try{for(int i=0;i<100 && session!=null;i++)await Task.Delay(50);}catch(Exception){return;}
         if(!Dispatcher.HasShutdownStarted)run();
     }
+    // A second reading of the same sentence can come after the question. It ends what a spoken "yes" may answer, but the
+    // card and its button belong together: while the card is there, a click works, and when the question is over, both go.
+    OwnQuestion? ownCard;
+    bool ownShown;
+    partial void DropOwn(bool card){ownCard=null;if(card && ownShown)ClearCard();}
     void AskOwn(OwnQuestion own){
-        Ask(new(null,0,null,false,Own:own),45);
+        Ask(new(null,0,null,false,Own:own),45);ownCard=own;
         Later(()=>{
-            if(windowsOpen.Own!=own)return;
+            if(ownCard!=own)return;
+            panel?.Leave(true); // It would stand over the card.
             SetMini(true); // The button is on the small bar. Behind the open menu nobody would find it.
-            Notice("",own.Text,own.Button,()=>{if(windowsOpen.Own!=own)return;DropWindowsQuestion();Caption(own.Run());});
+            Notice("",own.Text,own.Button,()=>{DropWindowsQuestion();Caption(own.Run());});
+            ownShown=mode!=4;
         });
     }
     void Remember(Func<bool> untouched,Action back)=>Remember(()=>{
@@ -101,7 +117,7 @@ public partial class Popup
         panelTrouble="";back();panel?.Refresh();
         return Task.FromResult(panelTrouble!=""?panelTrouble:"It’s back the way it was.");
     });
-    void Remember(Func<Task<string>> back)=>lastSetting=(ownTurns,Now,back);
+    void Remember(Func<Task<string>> back){lastSetting=(ownTurns,Now,back);SeeSettings();} // A click after this one is newer.
     // The panel shows a problem in one line. In words it is the answer.
     string Done(string text)=>panelTrouble!=""?panelTrouble:text;
 
@@ -125,7 +141,7 @@ public partial class Popup
                 return Set();
             }
             case ChoiceRow c:{
-                string was=c.Get(),next=ask.Value!;
+                string was=c.Get(),next=ask.Next?c.Options[(Array.IndexOf(c.Options,was)+1)%c.Options.Length]:ask.Value!;
                 if(was==next)return $"{c.Name} is already {next.ToLowerInvariant()}.";
                 c.Set(next);panel?.Refresh();
                 Remember(()=>c.Get()==next,()=>c.Set(was));
@@ -158,7 +174,7 @@ public partial class Popup
                 Set(next);Remember(()=>w.Get()==next,()=>Set(was));
                 return Done(next==""?$"“{w.Name}” is empty now.":$"I’ll answer like this now: {next}");
             }
-            case ButtonRow b:Later(()=>{b.Run();panel?.Refresh();});return "";
+            case ButtonRow b:Later(()=>{if(b.Leaves)panel?.Leave(true);b.Run();panel?.Refresh();});return "";
         }
         return null;
     }

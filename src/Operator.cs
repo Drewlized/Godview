@@ -285,13 +285,18 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         string rules=LongerJobs.On?Rules:Regex.Replace(Rules,@"(?m)^(?:double|right|drag): .*\r?\n","");
         if(LongerJobs.On)rules+="\nFor a job with several items, finish one item before the next, and compare the remaining items with attemptedActions. After a step where nothing visible changed, try another way or stop.";
         var result=await brain.Plan(rules+"\n"+policy+"\n"+(priorEvidence!=null?draftPolicy:"")+"\nOptional hints supported by the current controls: "+Guide(goal,tree)+SkillHint.Text,prompt,image,token,goal);
-        // The picture still shows what was left out, so the second plan goes without it.
-        if(priorEvidence==null && PlanAgain.Without(result,tree,goal) is string rest){
+        // The picture still shows what was left out, so the second plan goes without it. A page may also
+        // just explain the button that is needed. Then the first plan stays, with the question it always had.
+        var time=new PlanAgain.Time();
+        if(priorEvidence==null && PlanAgain.Without(result,tree,goal) is string rest && await PlanAgain.OutOfPlace(brain,goal,PlanAgain.Label(result,tree),token,time)){
             token.ThrowIfCancellationRequested();
-            var again=await brain.Plan(rules+"\n"+policy+"\n\nOptional hints supported by the current controls: "+Guide(goal,rest),
+            var again=await brain.Plan(rules+"\n"+policy+"\n\nOptional hints supported by the current controls: "+Guide(goal,rest)+SkillHint.Text,
                 JsonSerializer.Serialize(new{userGoal=goal,currentView=rest,screenText=(string?)null,priorEvidence,installedApps=apps,attemptedActions=steps}),null,token,goal);
-            if(PlanAgain.Better(again))result=again;
+            if(PlanAgain.Better(again,rest,goal) || PlanAgain.Label(again,rest) is {Length:>0} other && !await PlanAgain.OutOfPlace(brain,goal,other,token,time))result=again;
+            // A question about "Allow access" would pass the page's wish on. About "Answer" it only costs a yes.
+            else if(PlanAgain.Uninvited(goal,PlanAgain.Label(result,tree)))result=PlanAgain.Which;
         }
+        if(priorEvidence==null)result=PlanAgain.Whole(result,tree,goal,steps);
         token.ThrowIfCancellationRequested();
         if(priorEvidence!=null){
             using var plan=JsonDocument.Parse(result);

@@ -213,6 +213,9 @@ internal sealed class Brain : IDisposable
     int generation;
     string releaseReason="worker released";
     internal static Func<string,string>? Vocabulary;
+    // Covers sentences in a picture that are meant for the model, not for the person. Receives the picture, the request and a way to ask this model in text.
+    // The second part looks at the finished answer: true when it rests on a line that is only a claim.
+    internal static Func<string,string,Func<string,string,CancellationToken,Task<string>>,CancellationToken,Task<(string Picture,Func<string,CancellationToken,Task<bool>>? OnlyClaimed)>>? CleanPicture;
     // Facts and rules the person saved. Local model only. The flag is true for routing and planning.
     internal static Func<string,bool,string>? Memories;
     internal string Backend {get;private set;}="Detecting";
@@ -280,10 +283,12 @@ internal sealed class Brain : IDisposable
     }
     // The large model is a choice of its own, never something Balanced loads by itself.
     internal string Available(string wanted,Func<string,bool> present)=>
-        Profile=="Balanced" && wanted=="27B" && !present("27B") && present("4B")?"4B":wanted;
+        Profile=="Balanced" && wanted=="27B" && (!LargeAllowed || !present("27B") && present("4B"))?"4B":wanted;
+    /// <summary>The person allowed the very large model for hard questions. Without that, Balanced never loads it: it fills most of a 16 GB graphics card.</summary>
+    internal bool LargeAllowed {get;set;}
     internal string SelectSize(string request,bool route,bool image,bool multi){
         if(Profile!="Balanced")return Model;
-        if(route || !LocalModelSetup.LargeInBalanced)return "4B";
+        if(route || !LargeAllowed)return "4B";
         if(multi && image)return "27B";
         request=UserWords(request,image);
         bool detailed=request.Length>420 || System.Text.RegularExpressions.Regex.IsMatch(request,
@@ -703,6 +708,10 @@ internal sealed class Brain : IDisposable
         if(!ReferenceEquals(remote,Online))throw new OperationCanceledException("Provider changed.");
         if(send && (picture!=null || planner!=null || localFrame) && !OnlineVision)
             throw new IOException("Use a local model or enable vision and desktop context for this provider.");
+        Func<string,CancellationToken,Task<bool>>? onlyClaimed=null;
+        // The sorting has its own place in the engine, so the next plan doesn't have to read its rules again.
+        if(picture!=null && planner==null && CleanPicture is {} clean)
+            (picture,onlyClaimed)=await clean(picture,UserWords(prompt,true),(rules,text,ct)=>GenerateCore(text,null,_=>{},ct,rules,false,false,wanted,offlineOnly,shape:send?null:new(4,PictureOrders.Verdicts)),token);
         int requestGeneration=0;
         var loading=new Stopwatch();
         if(!send){
@@ -750,6 +759,7 @@ internal sealed class Brain : IDisposable
                 if(!CurrentRequest())throw new OperationCanceledException("Provider changed.");
                 CloudNotice=null;
                 if(planner==null){
+                    if(onlyClaimed!=null && await onlyClaimed(output,token))output+=PictureClaims.Notice;
                     stream(output);
                     if(!localFrame)Answered(output,picture!=null);
                     cloudHistory.Add((userWords,WithoutNotice(output)));
@@ -812,6 +822,7 @@ internal sealed class Brain : IDisposable
         if(!CurrentRequest())throw new OperationCanceledException("The local model changed while this response was running.");
         token.ThrowIfCancellationRequested();
         if(planner!=null)return response;
+        if(onlyClaimed!=null && await onlyClaimed(response,token))response+=PictureClaims.Notice;
         stream(response);
         if(!localFrame)Answered(response,picture!=null);
         if(!localFrame)Remember(history,userWords,WithoutNotice(response));
@@ -899,16 +910,31 @@ internal sealed class Brain : IDisposable
         while(await reader.ReadLineAsync(limit.Token).ConfigureAwait(false) is string line)
         {
             limit.Token.ThrowIfCancellationRequested();
-            if(!line.StartsWith("data: ")) continue;
-            if(line.Trim()=="data: [DONE]"){ended=true;break;}
-            using var data=JsonDocument.Parse(line.AsMemory(6));
+            if(!line.StartsWith("data:",StringComparison.Ordinal))continue;
+            // Event streams allow the field separator with or without a space.
+            var payloadText=line.AsMemory(5).Trim();
+            if(payloadText.IsEmpty)continue;
+            if(payloadText.Span.SequenceEqual("[DONE]")){ended=true;break;}
+            using var data=JsonDocument.Parse(payloadText);
             decode=ReadDecodeTiming(data.RootElement)??decode;
             // The engine reports a failure inside a stream that already returned 200.
             if(data.RootElement.ValueKind==JsonValueKind.Object && data.RootElement.TryGetProperty("error",out var error) && error.ValueKind!=JsonValueKind.Null)
                 throw provider=="Local AI" && error.ToString().Contains(Compute,StringComparison.Ordinal)?new EngineFaultException("The local engine stopped working. Please try again."):new IOException($"{provider} reported an error before the reply finished. Please try again.");
             var choices=data.RootElement.GetProperty("choices");
-            if(choices.GetArrayLength()>0 && choices[0].TryGetProperty("finish_reason",out var finish) && finish.ValueKind==JsonValueKind.String && finish.GetString() is {Length:>0} why){reason=why;ended=true;}
-            if(choices.GetArrayLength()>0 && choices[0].GetProperty("delta").TryGetProperty("content",out var part))
+            if(choices.GetArrayLength()==0)continue; // Usage after a finished choice.
+            var choice=choices[0];
+            if(ended){
+                // Some engines send one more empty piece. The first reason for ending counts.
+                if(choice.TryGetProperty("delta",out var late) && late.ValueKind==JsonValueKind.Object && late.TryGetProperty("content",out var extra) && extra.ValueKind==JsonValueKind.String && extra.GetString() is {Length:>0})
+                    throw new IOException("The provider sent more text after finishing the reply.");
+                continue;
+            }
+            if(choice.TryGetProperty("finish_reason",out var finish) && finish.ValueKind==JsonValueKind.String && finish.GetString() is {Length:>0} why){reason=why;ended=true;}
+            if(!choice.TryGetProperty("delta",out var delta) || delta.ValueKind==JsonValueKind.Null){
+                if(ended)continue;
+                throw new IOException("The provider omitted a response fragment.");
+            }
+            if(delta.TryGetProperty("content",out var part))
             {
                 string chunk=part.GetString()??"";
                 if(chunk.Length>0){
@@ -942,6 +968,7 @@ internal sealed class Brain : IDisposable
         }
     }
 
+    // End of standalone completion stream checks.
     bool GraphicsStopped(int expected){lock(lifecycle)return generation!=expected && GraphicsGuard.Paused;}
     // The connection can close a moment before Windows reports that the engine ended.
     static async Task<bool> Ended(Process? engine){

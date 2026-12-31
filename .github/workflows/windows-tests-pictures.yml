@@ -13,9 +13,9 @@ jobs:
     timeout-minutes: 38
     strategy:
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 2
       matrix:
-        parts: [shots paper]
+        parts: [shots paper every, enter mute attach, upload memory draw continue behind]
     steps:
       - uses: actions/checkout@v4
         with:

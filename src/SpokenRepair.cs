@@ -21,7 +21,7 @@ internal static partial class SpokenRepair{
     internal readonly record struct Turn(Kind Kind,string Text);
 
     const RegexOptions Opt=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
-    const string Verb=@"(?:(?!(?:play store|start menu|search bar|focus assist|google (?:chrome|maps|drive|docs|play|photos|calendar))\b)(?:open|launch|start|show|close|exit|quit|switch|go|scroll|click|press|tap|select|choose|pick|play|pause|resume|stop|skip|mute|unmute|turn|set|raise|lower|increase|decrease|adjust|change|search|google|look|find|type|write|dictate|insert|enter|copy|paste|move|drag|drop|minimi[sz]e|maximi[sz]e|restore|reload|refresh|zoom|bring|pull|take|visit|rename|save|delete|remove|send|create|make|draw|read|undo|redo|hide|run|reopen|navigate|jump|head|put|swap|flip|focus|use|cancel|download|upload|install|enable|disable|volume(?= (?:up|down|to|at|\d))))";
+    const string Verb=@"(?:(?!(?:play store|start menu|search bar|focus assist|google (?:chrome|maps|drive|docs|play|photos|calendar))\b)(?:open|launch|start|show|close|exit|quit|switch|go|scroll|click|press|tap|hit|select|choose|pick|play|pause|resume|stop|skip|mute|unmute|turn|set|raise|lower|increase|decrease|adjust|change|search|google|look|find|type|write|dictate|insert|enter|copy|paste|move|drag|drop|minimi[sz]e|maximi[sz]e|restore|reload|refresh|zoom|bring|pull|take|visit|rename|save|delete|remove|send|create|make|draw|read|undo|redo|hide|run|reopen|navigate|jump|head|put|swap|flip|focus|use|cancel|download|upload|install|enable|disable|volume(?= (?:up|down|to|at|\d))))";
     const string Dictation=@"(?:type|dictate|insert|write|enter|copy|paste|rename|say|send)";
     const string Lookup=@"(?:search|google|look (?:up|for)|find)";
     const string Polite=@"(?:please |just |kindly |go ahead and |(?:can|could|would|will) you (?:please |just )?|i (?:want|need|would like) (?:you )?to |i'd like (?:you )?to |let's |first,? )*";
@@ -34,6 +34,7 @@ internal static partial class SpokenRepair{
     // Punctuation separates only when it ends a word, so ".NET" and "-2" stay whole.
     const string Gap=@"(?:[,.;:!?\u2026\u2014\u2013]+(?=\s|$)\s*|\s+[\u2014\u2013-]+(?:\s+|$)|\s+)";
     static readonly Regex Leading=new(@"^(?<edit>(?:"+EditWord+Gap+@")*(?:"+EditWord+@"|instead))(?=[\s,.;:!?\u2026\u2014\u2013]|$)",Opt);
+    static readonly Regex ForMe=new(@"\s+for (?:me|us)(?=(?:[\s,.;\u2026\u2014-]+"+EditWord+@")*[\s,.;\u2026\u2014-]+"+Correcting+@"[\s,.;\u2026\u2014-]+\w)",Opt);
     static readonly Regex Explicit=new(@"^(?:actually|no[, ]+i meant|correction|scratch that|instead)\b",Opt);
     static readonly Regex Inner=new(@"(?<gap>\s*[,.;:!?\u2026\u2014\u2013]+\s*|\s+-+\s+|\s+)(?<edit>(?:(?:or|but) )?(?:"+EditWord+Gap+@")*"+EditWord+@")(?=[\s,.;:!?\u2026\u2014\u2013]|$)",Opt|RegexOptions.RightToLeft);
     static readonly Regex Strong=new(@"\b(?:no+,? (?:wait|sorry|actually|i mean)|(?:wait|hold on|actually|sorry),? no|i mean|i meant|or rather|scratch that|strike that)\b",Opt);
@@ -100,7 +101,12 @@ internal static partial class SpokenRepair{
         // Spoken quotation marks protect their text from every later repair.
         string quoted=SpokenQuotes(words.Replace('\u2019','\''));
         bool marked=quoted!=words.Replace('\u2019','\'');
+        bool plain=NoCorrection.IsMatch(quoted) && !Is(quoted,Surely) && (!Is(quoted,@"\bno[,.]") || Is(quoted,@"\b(?:called|named|titled) (?:yes|no),? (?:no|yes|maybe)\b"));
+        string? midway=marked || plain?null:Midcourse(quoted);if(midway!=null)words=midway;
         var turn=Repair(marked?quoted:words,prior,active,expected);
+        // "Delete it, wait a second, don't" is still taken back, and "delete it, wait until tomorrow" doesn't delete it now.
+        if(plain && (turn.Kind==Kind.Rewritten || turn.Kind==Kind.Unclear && !Is(quoted,Lasting)))return new(Kind.Same,words);
+        if(midway!=null && turn.Kind==Kind.Same)return new(Kind.Rewritten,midway);
         if(turn.Kind is not (Kind.Same or Kind.Rewritten or Kind.Replace))return turn;
         string text=turn.Text.Replace('\u2019','\''),ended=DictationEnding(text);
         if(ended!=text)return new(turn.Kind==Kind.Same?Kind.Rewritten:turn.Kind,ended);
@@ -110,6 +116,8 @@ internal static partial class SpokenRepair{
         var same=new Turn(Kind.Same,words);
         if(string.IsNullOrWhiteSpace(words) || words.Length>400 || words.IndexOfAny(['\r','\n','\0'])>=0)return same;
         var (text,spans)=Mask(words.Trim().Replace('\u2019','\''));
+        // "Tap courses for me, no, documents" replaces the courses, not "me".
+        if(!Is(text,"^"+Polite+"(?:"+Dictation+"|"+Lookup+"|"+Media+@")\b"))text=ForMe.Replace(text,"");
         Turn Done(Kind kind,string value){
             value=Restore(value.Trim(),spans);
             return kind==Kind.Rewritten && value==words.Trim().Replace('\u2019','\'')?same:new(kind,value);
@@ -355,7 +363,7 @@ internal static partial class SpokenRepair{
         if(Regex.Match(part,@"^(?<name>[^,]+), (?<place>(?:on|in|from) .+)$",Opt) is {Success:true} moved){part=moved.Groups["name"].Value;place=" "+moved.Groups["place"].Value;}
         if(part.Contains(',') || part.Split(' ').Length>6 || Is(part,@"\bones?\b"))return null;
         var named=Regex.Match(clause,@"^(?<lead>.* (?:for|about|called|named|titled) )(?<old>.+?)(?<place> (?:on|in) (?:youtube|google|wikipedia|github|reddit|amazon|bing|spotify|netflix|this \w+|the (?:web|internet|page|site)))?$",Opt);
-        var direct=Regex.Match(clause,"^(?<lead>"+Polite+@"(?:open(?: up)?|launch|start|show(?: me)?|close|switch(?: over)?(?: to)?|go(?: over| back)? to|visit|play|select|click(?: on)?|pull up|bring up|take me to|look up|google) (?:the |my )?)(?<old>(?:(?! (?:on|in|into|at|from|with|onto) ).)+)$",Opt);
+        var direct=Regex.Match(clause,"^(?<lead>"+Polite+@"(?:open(?: up)?|launch|start|show(?: me)?|close|switch(?: over)?(?: to)?|go(?: over| back)? to|visit|play|select|choose|(?:click|press|tap|hit)(?: on)?|jump(?: over)? to|pull up|bring up|take me to|look up|google) (?:the |my )?)(?<old>(?:(?! (?:on|in|into|at|from|with|onto) ).)+)$",Opt);
         var m=named.Success?named:direct;
         if(!m.Success)return null;
         string lead=m.Groups["lead"].Value;
@@ -403,6 +411,113 @@ internal static partial class SpokenRepair{
         // The reason for closing or deleting something is not part of the request.
         text=Swap(text,"^("+Polite+@"(?:close|exit|quit|delete|remove)\b[^,.;!?]+)[,.;]\s*(?:because |'?cause |since )?(?:i|we) (?:don'?t|do not) (?:need|want|use) (?:it|this|that|them)(?: (?:anymore|any more|any longer|now|right now))?[.!]*$","$1");
         return text==original?original:text.Trim();
+    }
+}
+
+// Corrections in the middle of a request that name the same kind of thing: "remind me at five, no, six, to call mom",
+// "turn on Bluetooth, no, Wi-Fi". Runs before SpokenRepair, which knows the other ones. Null when nothing fits for certain.
+internal static partial class SpokenRepair{
+    const string Saying=@"(?:no+|nope|wait|hold on|hang on|actually|sorry|oops|i mean|i meant|or rather|rather|or no|scratch that|make (?:that|it)(?! (?:(?:a (?:bit|little|lot)|a little bit|much|way|even|really|nice and|more|less|as) )*(?:(?:big|small|larg|wid|narrow|tall|short|loud|quiet|soft|bright|dark|light|dim|fast|slow|quick|high|low|thick|thin|strong|weak|warm|cool|clean|simpl|nic)(?:|e|er|r|ier|est|ly|ger|mer|ner|ter)|long(?:er)?|new(?:er)?|old(?:er)?|full ?screen|full|half|fit|fill|bold|italic|underlined|look|sound|go|stop|work|play|move|disappear|better|formal|friendly|polite|funny|concise|transparent|visible|readable|cent(?:er|ered|re|red)|start|happen|repeat|loop|always|stay)\b))";
+    // "Recipes with chicken, no nuts" and "wait five seconds" correct nothing.
+    static readonly Regex NoCorrection=new(@"(?<=\w[,.]? )no (?:smoking|sound|audio|music|vocals|lyrics|talking|subtitles|captions|commentary|ads|spoilers|kids|children|pets|animals|nuts|peanuts|sugar|salt|meat|pork|beef|fish|dairy|milk|cheese|eggs|gluten|onions?|garlic|ice|alcohol|background|border|text|reply|rush|hurry|problem|matter|stops|layovers?|fees?)\b|\b(?:called|named|titled) (?:yes|no|wait|sorry|actually)\b|,? (?:and )?wait(?: for)? (?:a |an |one |two |three |five |ten |\d+ |then |until |till |half )",Opt);
+    const string Mark="(?:"+Saying+@"(?:[,.\u2026\u2014-]+\s*|\s+))+";
+    const string Surely=@"\b(?:no+,? (?:wait|sorry|actually)|wait,? no|sorry,? no|i mean|i meant|or rather|scratch that)\b";
+    const string Lasting=@"\b(?:delete|remove|erase|discard|empty|clear|uninstall|send|submit|post|publish|share|reply|buy|order|pay|book|call|shut|restart|log out|sign out|format|reset)\b";
+    // Words that somebody writes, says or notes. They may really say "no".
+    const string Written=@"\b(?:type|dictate|write|saying|says|say|comment|spell|translate)\b|\b(?:e-?mail|message|text|tell|remember|note|reply)\b.*\b(?:that|about|i|i'?m|we)\b|^(?:"+Polite+@")(?:remember|note|comment)\b";
+    // Said to somebody in the room, or a question. Never the new target.
+    const string Aside=@"^(?:(?:to|for|with|from|in|at|by|on) )?(?:who|whom|whose|what|where|when|which|why|how|hell|be|need|again|listen|sorry|about|look|hey|seriously|really|please|nothing|godview|orbit)\b|^(?:honey|mom|mum|dad|darling|dear|guys)\b";
+    static readonly Regex Midway=new(@"^(?<head>.*[\w%\)])(?<gap>\s*[,.;:\u2026\u2014-]+\s*|\s+)(?<mark>"+Mark+@")(?<tail>[^,.;:\s].*)$",Opt);
+    const string Days=@"(?:on |this |next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend)|today|tonight|tomorrow|yesterday";
+    const string Day="(?:"+Days+")(?: (?:morning|afternoon|evening|night))?";
+    const string Clock=@"(?:at |by |around |for )?(?:half past |quarter (?:to|past) )?(?:\d{1,2}(?::\d\d)?|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: (?:fifteen|thirty|forty[ -]five|o'?clock))?|noon|midnight)(?: ?[ap]\.?m\b\.?)?";
+    const string Place=@"(?:to|from|in|into|on|onto|at|for|with|by|under|next to)";
+    // One is the opposite of the other, so only one place can be meant.
+    static readonly string[][] Opposites=[["brighter","darker"],["brighter","dimmer"],["lighter","darker"],["louder","quieter"],["louder","softer"],["bigger","smaller"],["larger","smaller"],["higher","lower"],["longer","shorter"],["wider","narrower"],["on","off"],["horizontal","vertical"]];
+    const string Keys=@"(?:enter|return|escape|tab|space|backspace|delete|home|end|page up|page down|f\d{1,2})";
+    const string Thing=@"(?:folder|app|tab|window|button|file|page|site|website|settings?|menu|playlist|channel)";
+
+    static string? Midcourse(string text){
+        if(text.Length>300 || Midway.Match(text) is not {Success:true} m)return null;
+        string head=m.Groups["head"].Value,tail=m.Groups["tail"].Value.TrimEnd(' ',',','.','!','?'),end=text.TrimEnd().EndsWith('?')?"?":"";
+        bool sure=m.Groups["gap"].Value.Trim().Length>0 || Is(m.Groups["mark"].Value,Surely);
+        bool twice=false;
+        // "No wait" and "or no" are one correction, and an earlier one in the same sentence goes first.
+        if(Regex.Match(head,@"^(?<head>.*[\w%\)])(?:[\s,.;:\u2026\u2014-]+(?:or|"+Saying+@"))+$",Opt) is {Success:true} mark){head=mark.Groups["head"].Value;sure=twice=true;}
+        // Dictated words and quotes may really say "no". A title or a search only counts with its own rules.
+        if(!sure || Is(head,"^"+Polite+@"(?:type|dictate|insert|write|enter|say|tell|text|message|reply|answer|post|tweet|note|spell|translate)\b") || text.IndexOfAny(['"','\u201c'])>=0 || Is(head,Written) || Is(tail,Aside))return null;
+        if(Midcourse(head) is {} earlier)head=earlier;
+        if(TakesBack.IsMatch(tail) || Negative(tail) || Is(tail,@"^(?:yes|yeah|that'?s|it'?s|thanks|thank you|never ?mind)\b") ||
+           Is(tail,@"\b(?:too|also|as well|either)$|^(?!what|who|how|where|when).*\b(?:is|are|was|were|isn't|aren't|has|had|will|won't|can't|doesn't|didn't|wants?|needs?|likes?|loves?)\b"))return null;
+
+        // "…for pasta, no wait, pizza, and play the first one": the rest of the request goes on after it.
+        var on=Regex.Match(tail,@"^(?<new>[^,]+?)(?<join>,? (?:and then|and|then) )(?<rest>"+Polite+Verb+@"\b.*)$",Opt);
+        if(on.Success && !Command(on.Groups["new"].Value)){
+            string first=head+", no, "+on.Groups["new"].Value;
+            string? done=Midcourse(first);
+            if(done==null && Within(first) is {Kind:Kind.Rewritten} plain)done=plain.Text;
+            return done==null?null:done+on.Groups["join"].Value+on.Groups["rest"].Value;
+        }
+        // The same kind of value before and after: a time or a day.
+        foreach(string kind in new[]{Clock,Day}){
+            var old=Regex.Match(head,@"(?<=\s)"+kind+"$",Opt);
+            var now=Regex.Match(tail,"^(?<value>"+kind+@")(?<rest>(?:,? (?:to|that|at|by|on|for|in|about|please)\b.*)?)$",Opt);
+            if(!old.Success || !now.Success)continue;
+            if(kind==Clock && !Is(old.Value,@"^(?:at|by|around) |\b(?:past|to) \w+$|[ap]\.?m\b"))continue; // Plain numbers have their own rule.
+            string value=now.Groups["value"].Value,lead=Regex.Match(old.Value,"^(?:at|by|around|on|for) ",Opt).Value;
+            if(kind==Clock && !Is(value,"^(?:at|by|around|for) "))value=lead+value;
+            if(kind==Day && lead.Length>0 && Is(value,"^(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)"))value=lead+value;
+            return head[..old.Index]+value+Regex.Replace(now.Groups["rest"].Value,"^, "," ")+end;
+        }
+        // "To Munich, for two people": what follows the new place stays as well.
+        if(Regex.Match(tail,"^(?<new>"+Place+" [^,]+), (?<rest>"+Place+@"|about|please)\b(?<more>[^,]*)$",Opt) is {Success:true} longer)
+            return Midcourse(head+", no, "+longer.Groups["new"].Value) is {} moved?moved+" "+longer.Groups["rest"].Value+longer.Groups["more"].Value+end:null;
+        if(tail.Contains(',') || tail.Split(' ').Length>5)return null;
+        // "To draft two, no, draft three": the same word begins both.
+        if(Regex.Match(tail,@"^(?<word>[a-z]{4,}) [\w'-]+$",Opt) is {Success:true} same && !Command(tail) && !Is(tail,"^(?:"+Place+"|with|from)\\b") &&
+           Regex.Match(head,@"^(?<lead>.*\w )"+same.Groups["word"].Value+@" [\w'-]+$",Opt) is {Success:true} before)return before.Groups["lead"].Value+tail+end;
+        // "Turn on Do Not Disturb, actually, for an hour" only adds something.
+        if(Regex.Match(tail,@"^(?<at>for|by|with|until|from|in|on|at) \S",Opt) is {Success:true} more && Is(m.Groups["mark"].Value,@"^actually\W*$") && !twice &&
+           !Is(head,@"\w "+more.Groups["at"].Value+@" \w+(?: \w+){0,3}$"))return head+" "+tail+end;
+        // "Print two copies, I mean three".
+        if(Is(tail,"^"+Number+"$") && Regex.Match(head,"^(?<lead>.* )(?<n>"+Number+@")(?<unit> (?:copies|pages|times|tabs|windows|lines|rows|columns|people|days|weeks|songs|pictures|photos))$",Opt) is {Success:true} count)
+            return count.Groups["lead"].Value+tail+count.Groups["unit"].Value+end;
+        // "Take a screenshot, no wait, record the screen": verbs that are names as often get one here only with what they act on.
+        if(Command(head) && (twice || !Is(m.Groups["mark"].Value,@"^(?:(?:wait|hold on|hang on)\W*)+$")) && Is(tail,@"^(?:record|print|share|check|lock|call|email|book|order|add|start|empty|shut down|restart|explain|summari[sz]e|translate) (?:the|my|a|an|this|that|it)\b"))return tail;
+        // "Close this tab, no, this window".
+        if(Regex.Match(head,"^(?<lead>"+Polite+@"\w+ )(?:this|that) \w+$",Opt) is {Success:true} shown && Command(head) && Is(tail,@"^(?:this|that) (?:"+Thing+")$"))return shown.Groups["lead"].Value+tail;
+        if(Is(tail,"^only ") && !Is(tail,"^only "+Verb+@"\b") && Regex.Match(head,"^(?<lead>"+Polite+"(?:turn on|turn off|switch on|switch off|enable|disable|open|close|show) ).+ and .+$",Opt) is {Success:true} both)return both.Groups["lead"].Value+Swap(tail,"^only ","");
+        // "To Anna, no, to Maria" names its place again.
+        if(Regex.Match(tail,"^(?<place>"+Place+@") \S",Opt) is {Success:true} again &&
+           Regex.Match(head,@"^.*\w \w.*(?<at>\b"+again.Groups["place"].Value+@" (?:(?!"+Place+@" )[\w'\u2019&.-]+ ?){1,4})$",Opt|RegexOptions.RightToLeft) is {Success:true} place)
+            return head[..place.Groups["at"].Index]+tail+end;
+        if(Is(head,"^"+Polite+@"(?:turn|switch|make|set|put|get)\b"))foreach(var pair in Opposites)foreach(int i in new[]{0,1}){
+            string to=Swap(tail,"^(?:turn|make) it ","");
+            if(!to.Equals(pair[i],StringComparison.OrdinalIgnoreCase))continue;
+            var places=Regex.Matches(head,@"\b"+pair[1-i]+@"\b",Opt);
+            if(places.Count==1)return head[..places[0].Index]+to+head[(places[0].Index+places[0].Length)..];
+        }
+        // "Turn on Bluetooth, no, Wi-Fi".
+        if(!Command(tail) && !Chatter.IsMatch(tail) && tail.Split(' ').Length<4 && !Is(tail,@"^(?:it|that|this|on|off|up|down|"+Number+@")\b") &&
+           Regex.Match(head,"^(?<lead>"+Polite+@"(?:turn on|turn off|switch on|switch off|enable|disable|connect to|disconnect from) )(?<det>the |my )?(?!it\b|this\b|that\b)[\w' -]+$",Opt) is {Success:true} radio)
+            return radio.Groups["lead"].Value+(Is(tail,"^(?:the|my) ")?"":radio.Groups["det"].Value)+tail;
+        // "Click Save, no, Save as": both are names of buttons.
+        if(Regex.Match(head,"^(?<lead>"+Polite+@"(?:click|press|tap|select)(?: on)? )(?<name>\w+)$",Opt) is {Success:true} label &&
+           (tail.StartsWith(label.Groups["name"].Value+" ",StringComparison.OrdinalIgnoreCase) || Is(label.Groups["name"].Value,"^"+Keys+"$") && Is(tail,"^"+Keys+"$")))return label.Groups["lead"].Value+tail;
+        // "Click the red button, no, the green one".
+        if(Regex.Match(head,"^(?<lead>"+Polite+@"(?:click|press|tap|select|open|close)(?: on)? )the [\w' -]+$",Opt) is {Success:true} one && Is(tail,@"^the \w+(?: \w+)? one$"))return one.Groups["lead"].Value+tail;
+        // "Open the downloads folder, no, documents": what it is stays.
+        if(!Command(tail) && !Chatter.IsMatch(tail) && Is(tail,@"^(?:the |my )?[\w'-]+$") && !Is(tail,@"^(?:the |my )?(?:"+Thing+"|"+string.Join('|',Slots.Take(1))+"|"+Number+@"|up|down|left|right|back|forward)$") &&
+           Regex.Match(head,"^(?<lead>"+Polite+@"(?:open|close|show me|show|go to|switch to|click|click on|select) (?<det>the |my ))(?<old>[\w'-]+) (?<thing>"+Thing+")$",Opt) is {Success:true} kept &&
+           !Is(kept.Groups["old"].Value,"^(?:"+Slots[0]+"|"+Number+"|left|right|new|current|this|that)$"))
+            return Swap(kept.Groups["lead"].Value,"(?:the|my) $",Is(tail,"^(?:the|my) ")?"":kept.Groups["det"].Value)+tail+" "+kept.Groups["thing"].Value;
+        // "Flights to Paris, I mean Rome", "the weather in Paris, I mean London": one proper name for another.
+        if(Regex.Match(head,@"^(?<lead>.*\w .*\b(?i:"+Place+@") )(?<old>\p{Lu}[\p{Ll}'\u2019-]+(?: \p{Lu}[\p{Ll}'\u2019-]+){0,2})$",RegexOptions.CultureInvariant) is {Success:true} proper &&
+           Regex.IsMatch(tail,@"^\p{Lu}[\p{Ll}'\u2019-]+(?: \p{Lu}[\p{Ll}'\u2019-]+){0,2}$",RegexOptions.CultureInvariant) && !Command(tail) && !Is(proper.Groups["old"].Value,"^(?:YouTube|Google(?: Maps)?|Maps|Spotify|Wikipedia|GitHub|Amazon|Netflix|Bing)$"))
+            return proper.Groups["lead"].Value+tail+end;
+        // A request without a verb of its own.
+        if(Command(head) && Is(tail,"^(?:the )?(?:next|previous|last) (?:song|track|video|tab|page|slide)$") && Is(head,"^"+Polite+@"(?:pause|play|stop|resume|mute|unmute|skip)\b[\w ]*$"))return tail;
+        return null;
     }
 }
 
