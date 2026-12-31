@@ -168,7 +168,7 @@ public partial class Popup
                 // Hold the first words until one is whole and it is known where they belong.
                 if(token.IsCancellationRequested || ScreenQuestion.Read(text,picture) is not {End:ScreenQuestion.End.Answer} part || part.Text.IndexOf(' ')<1)return;
                 // An amount is checked before a word of it is said.
-                if(!picture && (ScreenQuestion.Invented(ask.Prompt,part.Text,q) || ScreenQuestion.Copied(ask.Prompt,part.Text)!=(part.Text,true) || !part.Unseen && !placed && ScreenQuestion.Careful(q) && !ScreenQuestion.Settled(part.Text)))return;
+                if(!picture && (ScreenQuestion.Invented(ask.Prompt,part.Text,q) || ScreenQuestion.Copied(ask.Prompt,part.Text)!=(part.Text,true) || !part.Unseen && !placed && ScreenQuestion.OtherKind(q,part.Text) || !part.Unseen && !placed && ScreenQuestion.Careful(q) && !ScreenQuestion.Settled(part.Text)))return;
                 if(!part.Unseen && !placed){
                     if(!ask.About.IsEmpty)(area,label)=(ask.About,ask.Label);
                     else if(picture){}

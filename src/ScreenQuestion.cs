@@ -183,10 +183,16 @@ Then go on with answer| after yes, or with none| after no.
         for(int i=1;i<=a.Length;i++){int before=row[0];row[0]=i;for(int j=1;j<=b.Length;j++){int up=row[j];row[j]=Math.Min(Math.Min(up,row[j-1])+1,before+(a[i-1]==b[j-1]?0:1));before=up;}}
         return row[^1];
     }
+    // "What is it paying" wants money and "the driver's number" wants a phone number. Hours or a number plate are no answer to that.
+    static readonly Regex Money=new(@"^(?:and |so |but )?(?:how much (?:is|are|was|were|does|do|did|would|will|money)\b(?!.*\b(?:left|space|room|time|battery|data|used|rain|snow|percent|weigh))|what(?:[’']?s| is| are| was| did| does| do| will| would)?\b(?! (?:do )?(?:i|we|you|day|date|time|month|week|name|card)\b)).{0,60}\b(?:pay|pays|paying|paid|cost|costs|price|salary|wages?|fee)\b(?! (?:for\?*$|with|by|date|day|method|off|attention))",I);
+    static readonly Regex Phone=new(@"^(?:and |so )?(?:what|whats|what[’']s|can you (?:give|tell|read)|could you|give|tell|read|do you have|have you got)\b.{0,30}?(?:\b(?:phone|mobile|telephone|cell) number\b|\b(?:drivers?|her|his|plumbers?|doctors?|landlords?|\p{L}+[’']s)[’']?s? (?:phone |mobile )?number\b)",I);
+    internal static bool OtherKind(string q,string text)=>
+        Money.IsMatch(q) && !Amount.IsMatch(text) && !Regex.IsMatch(text,@"\d[.,]\d\d\b|\b(?:free|nothing|included|no (?:charge|fee|cost)|unpaid|not|cannot)\b|n[’']t\b|\b(?:[A-Z]{3}|kr|zł|₹)\s?\d|\d\s?(?:[A-Z]{3}|kr|zł|k|cents?|pence|p)\b") ||
+        Phone.IsMatch(q) && !Regex.IsMatch(text,@"(?:\d[ .()\-+]{0,2}){5,}|n[’']t\b|\b(?:not|no|cannot)\b",I);
     // Every number of a finished answer is one that stands there, or the answer says that it can't be told.
     internal static Reply Checked(string prompt,Reply reply,string q){
         var (text,known)=Copied(prompt,reply.Text);
-        return !known || Invented(prompt,text,q)?new(End.Answer,Unsure,true):reply with{Text=text};
+        return !known || Invented(prompt,text,q) || !reply.Unseen && OtherKind(q,text)?new(End.Answer,Unsure,true):reply with{Text=text};
     }
     internal static bool Invented(string prompt,string text,string q){
         static string Bare(string s)=>Regex.Replace(s.Replace(",",""),@"\.0+$","");

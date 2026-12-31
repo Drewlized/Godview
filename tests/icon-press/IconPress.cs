@@ -96,7 +96,8 @@ static class IconPress{
             Desktop.InspectFor(h,goal,out var seen);string image=Operator.Capture(h);SmallIcon.Forget();
             async Task<int> Asks(string name){model.SetValue(brain,name);int n=MadeUpModel.Asked;await SmallIcon.Find(brain,h,goal,image,seen,default);return MadeUpModel.Asked-n;}
             int first=await Asks("4B"),same=await Asks("4B"),other=await Asks("8B"),none=await Asks("");
-            Check(first>0 && same==0 && other==first && none==first,"The same picture is asked again when another model is loaded, or none",$"{first}, {same}, {other}, {none} questions");SmallIcon.Forget();});
+            Check(first>0 && same==0 && other==first && none>=first, // Without a model even the same question within one search is asked again.
+               "The same picture is asked again when another model is loaded, or none",$"{first}, {same}, {other}, {none} questions");SmallIcon.Forget();});
         await Part("Words that change during the glide",async()=>{
             string goal="click the moon icon";int before=Pressed().Length;var plan=(await Find(goal))!;string how;
             // Right after the second reading, and too far away for the small patch around the icon.

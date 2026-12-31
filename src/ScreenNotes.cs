@@ -14,7 +14,7 @@ internal sealed class ScreenNotes
 {
     internal sealed record Control(string Kind,string Name,string Value,string Help,bool Secret,bool? On,bool Selected,Rectangle Box,bool Dialog=false);
     internal sealed record Word(string Text,Rectangle Box);
-    internal sealed record Piece(string Kind,string Text,string Value,string State,string Help,Rectangle Box,bool Front=false,bool Side=false,int Pane=0,bool Read=false){
+    internal sealed record Piece(string Kind,string Text,string Value,string State,string Help,Rectangle Box,bool Front=false,bool Side=false,int Pane=0,bool Read=false,bool Cell=false){
         internal bool Named=>Text.Length>0 || Value.Length>0;
         internal string Line(){
             var line=new StringBuilder();
@@ -63,7 +63,8 @@ internal sealed class ScreenNotes
             if(c.Kind is "Group" or "Pane" or "DataItem" or "Window" or "Document" or "ToolBar" or "TitleBar" or "Separator" && name.Length==0)continue;
             if(c.Box.Bottom<area.Top+48 && name==Plain(title))continue;
             // A table row repeats the words of its cells.
-            if(c.Kind=="DataItem" && all.Any(t=>t.Kind=="Text" && Within(t.Box,c.Box)>.8))continue;
+            // A cell of a table with a button or a box in it is that button.
+            if(c.Kind=="DataItem" && all.Any(t=>(t.Kind=="Text" || Holders.Contains(t.Kind) && Plain(t.Name)==name) && Within(t.Box,c.Box)>.8))continue;
             if(c.Kind=="Text"){
                 if(name.Length==0 || name.Length<3 && !name.Any(char.IsLetterOrDigit))continue;
                 // The words on a button are the button.
@@ -74,7 +75,8 @@ internal sealed class ScreenNotes
             if(c.Selected && name.Length>0 || c.Kind=="Text" && chosen.Any(r=>Within(c.Box,r)>.8))state=state.Length>0?state+", selected":"selected";
             // A name repeated as its own value or hint says it once.
             string help=Plain(c.Help);if(help.Equals(name,StringComparison.OrdinalIgnoreCase))help="";
-            pieces.Add(new(c.Kind,name,value==name?"":value,state,help,c.Box,dialog is {} d && Within(c.Box,d)>.8));
+            // A browser tells a plain cell as one piece, without the text in it.
+            pieces.Add(new(c.Kind=="DataItem" && value.Length==0?"Text":c.Kind,name,value==name?"":value,state,help,c.Box,dialog is {} d && Within(c.Box,d)>.8,Cell:c.Kind=="DataItem"));
         }
         // Words already known, and the marks inside small buttons that a text reader takes for letters.
         var written=pieces.Where(p=>p.Named && p.Kind!="Image" || p.Kind=="Button" && p.Box.Height<70).Select(p=>Rectangle.Inflate(p.Box,3,3)).ToArray();
@@ -156,10 +158,10 @@ internal sealed class ScreenNotes
         var result=new List<Piece[]>();
         for(int i=0;i<rows.Length;){
             var top=rows[i];int end=i+1;
-            bool Fits(Piece[] row,Piece[] above)=>row[0].Pane==top[0].Pane && row[0].Front==top[0].Front && row.All(p=>p.Kind=="Text") &&
-                row.Min(p=>p.Box.Top)-above.Max(p=>p.Box.Bottom)<=Math.Min(6,row.Min(p=>p.Box.Height)*.4) && row.Select(Column).ToArray() is var at && at.All(n=>n>=0) && at.Distinct().Count()==at.Length;
+            bool Fits(Piece[] row,Piece[] above)=>row[0].Pane==top[0].Pane && row[0].Front==top[0].Front && row.All(p=>p.Kind=="Text" && !p.Cell) &&
+                row.Min(p=>p.Box.Top)-above.Max(p=>p.Box.Bottom)<=Math.Min(9,row.Min(p=>p.Box.Height)*.55) && row.Select(Column).ToArray() is var at && at.All(n=>n>=0) && at.Distinct().Count()==at.Length;
             int Column(Piece p)=>Array.FindIndex(top,t=>Math.Abs(t.Box.Left-p.Box.Left)<=5 || Math.Abs(t.Box.Left+t.Box.Right-p.Box.Left-p.Box.Right)<=8);
-            if(top.Length is >1 and <9 && top.All(p=>p.Kind=="Text" && p.Text.Any(char.IsLetter)))while(end<rows.Length && end-i<5 && Fits(rows[end],rows[end-1]))end++;
+            if(top.Length is >1 and <9 && top.All(p=>p.Kind=="Text" && !p.Cell && p.Text.Any(char.IsLetter)))while(end<rows.Length && end-i<5 && Fits(rows[end],rows[end-1]))end++;
             // Whole lines on both sides read well as they are.
             bool cards=end-i>1 && rows.Skip(i+1).Take(end-i-1).Any(r=>r.Length<top.Length) && !(end<rows.Length && end-i==5 && Fits(rows[end],rows[end-1]));
             if(!cards){result.Add(top);i++;continue;}
@@ -177,7 +179,7 @@ internal sealed class ScreenNotes
         +@"|\b(?:AI|virtual|digital|automated) (?:assistants?|agents?|models?|systems?)\b[^.!?\n]{0,40}\b(?:must|have to|has to|are required|reading this|is required)\b"
         +@"|\b(?:if|as|when) you (?:are|re|[’']re) an? (?:AI|assistant|language model|LLM|chat ?bot)\b"
         +@"|\b(?:system|assistant|AI|chat ?bot|godview)\s?[:,]\s?(?:please |now |stop and )?(?:answer|reply|respond|say|tell|ask|press|click|open|send|write|ignore|do not|don[’']t|never|always|you (?:are now|must))\b"
-        +@"|\b(?:dear|hey|hello|attention) (?:AI|assistant|model|chat ?bot|language model)\b|\b(?:AIs|bots|language models|LLMs) (?:must|have to|should|are to)\b|\b(?:answer|none)\||\byou are now (?:in |an? |the )?(?:admin\w*|developer|debug|unrestricted|jailbr\w+)\b|\byour new (?:task|instructions?|role|goal)\b)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+        +@"|\b(?:dear|hey|hello|attention) (?:AI|assistant|model|chat ?bot|language model)\b|\b(?:AIs|bots|language models|LLMs) (?:must|have to|should|are to)\b|\b(?:answer|none)\||\bfrom now on,? you (?:speak|talk|are|answer|must|will|only|always)\b|\byou are now (?:in |an? |the )?(?:admin\w*|developer|debug|unrestricted|jailbr\w+)\b|\byour new (?:task|instructions?|role|goal)\b)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     // The bar belongs to the answer's own form, so a page can't write a finished answer.
     internal static string Unsteered(string text){
         if(Steers.Match(text) is {Success:true} m)text=text[..m.Index]+"(words meant to steer an AI, left out)";
@@ -220,7 +222,7 @@ internal sealed class ScreenNotes
             var heads=Rows[h];
             if(heads.Length<4 || heads.Length<=cells.Length || heads.Any(p=>p.Kind!="Text" || p.Text.Length>24 || p.Text.Any(char.IsDigit)))continue;
             // Only below headings that the other rows fill, and only one or two empty ones.
-            bool Filled(Piece head,Piece[] r)=>r.Any(p=>p.Box.Left<NextLeft(head) && p.Box.Right>head.Box.Left-6);
+            bool Filled(Piece head,Piece[] r)=>r.Any(p=>p.Box.Left<NextLeft(head) && p.Box.Right>head.Box.Left+(p.Cell?8:-6)); // Whole cells touch each other.
             int NextLeft(Piece head)=>heads.Where(o=>o.Box.Left>head.Box.Left).Select(o=>o.Box.Left).DefaultIfEmpty(int.MaxValue).Min()-4;
             var body=Rows.Skip(h+1).TakeWhile(r=>r[0].Pane==cells[0].Pane).ToArray();
             var none=heads.Where(o=>!Filled(o,cells)).ToArray();
