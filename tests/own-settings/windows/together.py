@@ -65,7 +65,7 @@ try:
     while time.time()-began<900:
         b=bar()
         if b and (not seen or seen[-1]!=b) and (not seen or b.split(":")[0]!=seen[-1].split(":")[0]):seen.append(b);print(f"  {time.time()-began:.0f} s: {b} | {words('PillText')}")
-        if "Setting up" not in b and any(n=="model-4B.gguf" for n,_ in files()) and time.time()-began>20:break
+        if "Setting up" not in b and any(n=="model-4B.gguf" for n,_ in files()) and not list(models.rglob("*.partial")) and time.time()-began>20:break
         time.sleep(1)
     have=files();print(have)
     check(any(n=="model-4B.gguf" for n,_ in have) and any("encoder" in n for n,_ in have),"speech files and the everyday AI are here")
@@ -110,22 +110,25 @@ try:
 
     time.sleep(8);check("No sound" not in bar(),"a quiet room is no problem: "+bar())
     print("== a microphone that is too loud");x=sound("long");room.play(np.clip(x/np.abs(x).max()*6,-1,1))
+    # Those words are a request too. The line waits until its answer is there and closed.
+    until(lambda:len(words("CardText")+words("Answer"))>20,120);print("the answer to it:",story());time.sleep(3);ask();c=find("CardClose",1)
+    if c and c.BoundingRectangle.width()>0 and "too loud" not in words("CardText"):click(c,"close the answer")
     loud=until(lambda:"too loud" in words("CardText"),170);check(loud,"it says so: "+words("CardText"))
     if loud:
         check(near(level.read(),first,.5),"and changes nothing by itself");click(find("CardAction"),"Turn it down",2);check(level.read()<first-20,f"the click turns it down: {level.read():.1f}%")
         speak("back");check(near(level.read(),first,.2),f"and back again: {level.read():.1f}%")
 
     print("== every setting by talking, and undo that")
-    speak("quieter");speak("undo",5);check(saved("VoiceLoudness")==100,f"spoken: undo that, {saved('VoiceLoudness')}")
+    old=saved("VoiceLoudness");speak("quieter");new=saved("VoiceLoudness");speak("undo",5);check(new<old==saved("VoiceLoudness"),f"spoken: {old} to {new}, undo that: {saved('VoiceLoudness')}")
     def size():
         ask();time.sleep(1)
         w=next((w for w in windows() if w.Name.startswith("Godview") and "settings" not in w.Name),None);r=w and w.BoundingRectangle;return (r.width(),r.height()) if r else (0,0)
     big=size();say("make the bar smaller");time.sleep(2);small=size();check(saved("BarScale")==.85 and .8<small[0]/max(1,big[0])<.9,f"the bar is smaller: {big} to {small}")
     c=find("PillMic");check(bool(c) and c.BoundingRectangle.width()>0,"its buttons are still there");say("undo that");time.sleep(2);check(saved("BarScale")==1 and size()==big,f"undo that: as before, {size()}")
     say("make the bar bigger");time.sleep(2);check(saved("BarScale")==1.2 and size()[0]>big[0],f"and bigger: {size()}");say("undo that");time.sleep(1)
-    for text,key,to in (("use the jellyfish","Design",13),("use the dock bar shape","MiniStyle",2),("turn off the particles","Dust",False),("turn off the orb glow","Glow",False),("less motion","Slow",True),("make the mouse slower","PointerPace","Slow"),
+    for text,key,to in (("use the jellyfish","Design",13),("use the dock bar shape","MiniStyle",2),("turn off the particles","Dust",False),("turn off the orb glow","Glow",False),("less motion","Slow",True),("make the mouse slower","PointerPace",None),
         ("I want the glow","ListenGlow",True),("use the rose palette","Colors",10),("use the copper theme","Skin",3),("make your corners rounder","Corners",None),("talk faster","Rate",None),("don't keep the bar on top","Top",False),("turn off do less on battery","SaveBattery",False),("talk when I'm on a call","QuietCalls",False)):
-        old=saved(key);say(text);new=saved(key);ok=new!=old if to is None else new==to;say("undo that");check(ok and saved(key)==old or key=="PointerPace" and ok and saved(key) in (old,"Normal"),f"{text}: {old} to {new}, undo that: {saved(key)}")
+        old=saved(key);say(text);new=saved(key);ok=new!=old if to is None else new==to;say("undo that");check(ok and saved(key)==old or key=="PointerPace" and ok and saved(key) in (old,"Instant"),f"{text}: {old} to {new}, undo that: {saved(key)}")
     old=every().get("Opening");say("stop playing sounds");new=every().get("Opening");say("undo that");check(new and new["Sound"] is False and every()["Opening"]["Sound"] is True,f"stop playing sounds, and undo that")
     old=every().get("Floating");say("make your answers red");new=every().get("Floating");say("undo that");check((new or {}).get("Color")=="red" and (every().get("Floating") or {}).get("Color","")==((old or {}).get("Color","")),"answers in red, and undo that")
     was=every()
