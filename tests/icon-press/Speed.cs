@@ -10,6 +10,7 @@ namespace DrewOrbit;
 // Where the time goes from the end of a request to the press, step by step, before and after the steps ran side by side.
 // The model is made up and answers after a fixed time, so only the rest is measured here.
 public partial class Popup{
+    static bool Remembers;
     static readonly bool Timed=Environment.GetEnvironmentVariable("ICON_SPEED")=="1";
     async Task TimeRequests(Func<string,Task<(string Answer,string Asked,string Pressed,long Ms)>> request){
         var all=new Dictionary<(string Goal,bool Together),List<(long Ms,string Step)[]>>();
@@ -32,6 +33,13 @@ public partial class Popup{
         }
         SmallIcon.Together=true;
         await EarlyArrow();
+        // The same request again, with the window as it was. The spot is checked each time, the model isn't asked again.
+        Remembers=true;SmallIcon.Forget();await request("click the moon icon");
+        for(int i=0;i<3;i++){
+            var r=await request("click the moon icon");
+            IconPress.Check(r.Pressed=="moon" && r.Asked=="","The same icon again is pressed once",$"{r.Ms} ms");
+        }
+        Remembers=false;
         foreach(var (goal,_) in goals)foreach(bool together in new[]{false,true}){
             Console.WriteLine($"== {goal} · {(together?"side by side":"one after another")}, middle of {all[(goal,together)].Count}");
             var runs=all[(goal,together)];long last=0;
