@@ -666,7 +666,7 @@ public partial class Popup
     {
         if(token.IsCancellationRequested)return;
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
-        Hearing(words,final);WordDuringOpening(words);if(!ExactOn)BarHears(Tidy(words));
+        Hearing(words,final);WordDuringOpening(words);if(!ExactOn)BarHears(Tidy(words));else if(!final && words.Length!=0)BarReady(phrase);
         if(draft!=null && (heardOpen!=null || !draft.Matches(LivePlanner.Key(words)))){
             DropDraft();
             Flow(phrase,heardOpen!=null?"confirmation discarded provisional decode":"revised transcript discarded provisional decode");
