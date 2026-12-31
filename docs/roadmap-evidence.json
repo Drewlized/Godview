@@ -974,7 +974,19 @@
     ],
     "result": "243 Windows offline checks passed. The published WPF settings test passed checkbox persistence and restart.",
     "limitations": "Live Windows animation-setting changes and physical rendering remain unverified.",
-    "evidence": "docs/verification/windows-motion.md"
+    "evidence": "docs/verification/windows-motion.md",
+    "additionalEvidence": [
+      {
+        "revision": "098cc3c2de9b441c159aa0014eb6b085392db85d",
+        "scope": "fixture",
+        "checks": [
+          "dotnet run --project tests/LocalFiles"
+        ],
+        "result": "Windows run 52923329502 passed disposable recovery checks for settings, history, model files and logs, including an injected disk-full error.",
+        "limitations": "No real full volume, hardware, application restart or encrypted profile was exercised. First launch still requires creation of the data folder in Popup.cs.",
+        "evidence": "tests/LocalFiles/Program.cs"
+      }
+    ]
   },
   "P0-12": {
     "status": "in-progress",
