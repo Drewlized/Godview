@@ -19,6 +19,7 @@ public static partial class Desktop {
     // The list prints where a control is, and its state, after the name in square brackets.
     internal static bool FindField(string shown)=>SearchField(Regex.Replace(shown,@"\s*\[[^\]]*\]","").Trim());
     internal static bool NamedIn(string goal,string label)=>Mentions(goal,ControlName(label));
+    internal static string SpokenName(string words)=>ControlName(words);
     internal static bool PlaceNamed(string label,string name)=>ExactName(name,label);
     /// <summary>What the person is told was clicked, or "that" when the request used other words than the button.</summary>
     internal static string AskedLabel(string goal)=>DirectLabel(goal) is {Length:>0} label?label:NamedView(goal) is {Length:>0} place?place:"that";

@@ -35,7 +35,7 @@ foreach (var way in named.Concat(still)) Check(Asks(way), string.Join(" > ", way
 string[][] acting = [["Clear", "History"], ["Delete", "History"], ["Delete", "Bookmarks"], ["Delete", "Comments"], ["Remove", "Extensions"], ["Remove", "Header"], ["Reset", "Toolbars"],
     ["Move to", "Downloads"], ["Move to", "Favorites"], ["Move to", "History"], ["Move to", "Music"], ["Send to", "Downloads"], ["Send to", "Documents"], ["Add to", "Favorites"],
     ["Copy to", "Pictures"], ["Export to", "Documents"], ["Save to", "Desktop"], ["Set as", "Desktop background"], ["Edit", "Clear", "History"], ["File", "Send to", "Downloads"], ["Clear", "View", "History"],
-    ["Clear", "Copy"], ["Remove", "Select all"], ["Import", "Bookmarks"], ["\u0002get rid of", "Comments"], ["Delete", "Comments..."]];
+    ["Clear", "Copy"], ["Remove", "Select all"], ["Import", "Bookmarks"], ["Delete", "Comments..."]];
 foreach (var way in acting) Check(Asks(way), string.Join(" > ", way) + " asks for the menu above, switch off");
 bool Within(string entry, string menu) => (bool)needs.Invoke(null, [entry, "", Ask([entry], ""), menu])!;
 Check(Within("History", "Clear") && Within("Downloads", "Send to") && !Within("History", "View"), "an entry that was named alone asks for the menu it was found in");

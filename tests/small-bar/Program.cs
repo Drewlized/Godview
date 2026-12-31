@@ -61,7 +61,7 @@ string[] Lines(string pattern)=>code.SelectMany(f=>f.Value.Split('\n').Where(l=>
 var opens=Lines(@"SetMini\(false\)");
 Check(opens.Length==2 && opens.All(l=>l.StartsWith("Preferences.cs")),"only New chat and Settings open the menu directly: "+string.Join(" | ",opens));
 var reveals=Lines(@"(?<!void )\bReveal\((?!true)");
-Check(reveals.Length==4 && reveals.All(l=>l.Contains("tray.") || l.Contains("--open") || l=="SettingsPanelTurn.cs: Reveal(false);"),"only the tray, Open menu and the panel's Full menu reveal it: "+string.Join(" | ",reveals));
+Check(reveals.Length==4 && reveals.All(l=>l.Contains("tray.") || l.StartsWith("StartOrder.cs: made.MouseClick+=") || l.StartsWith("StartOrder.cs: menu.Items.Add(\"Open menu\"") || l.Contains("--open") || l=="SettingsPanelTurn.cs: Reveal(false);"),"only the tray, Open menu and the panel's Full menu reveal it: "+string.Join(" | ",reveals));
 Check(Lines(@"SetMini\((?!false\)|true\)|talk\)|!mini\)|bool)").Length==0,"no other way to change size");
 var popup=code["Popup.cs"];
 string Body(string text,string start){int i=text.IndexOf(start);Check(i>=0,start+" exists");return text[i..text.IndexOf("\n    }",i)];}

@@ -126,6 +126,8 @@ public partial class Popup
         bool visual=Regex.IsMatch(q,@"(?i)\b(what (?:do|can) you see|what(?: is|[’']s) (?:this|that|on (?:my |the )?(?:screen|display|monitor))|can you (?:see|read) (?:it|this|that|my screen))\b") && !Regex.IsMatch(q,@"(?i)\b(click|press|open|type|switch|scroll)\b");
         Intent? known=request==1 || visual || (Live && VisualMemory.AskAboutPoint(q) && !Intent.IsDiscussion(q)) || Desktop.DisplayQuestion(q)?new Intent("see"):
             !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved==null && LongerJobs.On && !check && request==0 && WholeJob.Is(q)?new Intent("control"):HonestTalk.WantsText(q)?new Intent("chat"):resolved;
+        // What the window in front shows comes before directions, small talk and a search.
+        if(known==null && !check && request==0 && point==null && await HereTurn(q,HereFirst.Read(q),false,target,token,traceId) is string here)return here;
         // An everyday request fills in a form first. The general sorting knows no lists, alarms, calendar or places.
         if(known==null && !check && request==0 && point==null && await MeantTurn(q,target,spoken,token,traceId) is string meant){
             Flow(traceId,"everyday form / "+brain.ActiveModel);return meant;

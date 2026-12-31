@@ -1397,6 +1397,10 @@ public partial class Popup : Window
             else if(guideLabel!=null){
                 answer=await PointGuide(guideLabel,target,token);
             }
+            // "Open the issues tab" on a page that has such a tab. "Browser tab" is never one of a page.
+            else if(direct && request==0 && Desktop.TabGoal(cmd) is string pageTab && !Regex.IsMatch(cmd,@"\b(?:browser|folder|explorer|notepad) tab\b") && await HereTurn(q,new HereFirst.Wish(Desktop.SpokenName(pageTab)),true,target,token,traceId) is string shownTab){
+                answer=shownTab;TraceStep("a tab in the window");
+            }
             else if(direct && Desktop.TabGoal(cmd) is string tabTitle){
                 await TaskCheckpoint(token);
                 answer=await Task.Run(()=>Desktop.TabInProgram(target,tabTitle,cmd,token,RequireReadyToDispatch) ?? Desktop.FocusNamedTab(tabTitle,token,cmd,RequireReadyToDispatch),token);

@@ -322,7 +322,7 @@ async Task<Popup> Taught(params ShownStep[] steps){
 }
 { // The feature does nothing without these lines in the app.
     var root=AppContext.BaseDirectory;while(!File.Exists(Path.Combine(root,"src","Popup.cs")))root=Path.GetDirectoryName(root)??throw new Exception("no src folder");
-    foreach(var (file,lines) in new[]{("Popup.cs",new[]{"await JobTurn(q,target,windowsAsked,token)","if(pageCheck && !jobFirst && await OnlyPage())return;","if(pageCheck && jobFirst && !RoutineOwns(token) && await OnlyPage())return;","await SayJob(q,jobReply,token)","with{Job=null}","ForgetJobs();","OpenJobs()"}),("WindowsTurn.cs",["JobOpen? Job=null","await JobAnswer(q,open.Job,token)"]),("Live.cs",["if(JobListening)return;"]),("JobRecorder.cs",["void Ask(string what)"])})
+    foreach(var (file,lines) in new[]{("Popup.cs",new[]{"await JobTurn(q,target,windowsAsked,token)","if(pageCheck && !jobFirst && await OnlyPage())return;","if(pageCheck && jobFirst && !RoutineOwns(token) && await OnlyPage())return;","await SayJob(q,jobReply,token)","with{Job=null}","ForgetJobs();"}),("StartOrder.cs",["OpenJobs()"]),("WindowsTurn.cs",["JobOpen? Job=null","await JobAnswer(q,open.Job,token)"]),("Live.cs",["if(JobListening)return;"]),("JobRecorder.cs",["void Ask(string what)"])})
         foreach(var line in lines)Check(File.ReadAllText(Path.Combine(root,"src",file)).Contains(line),file+" has "+line);
 }
 { // Other words for a job, and a yes that is remembered
