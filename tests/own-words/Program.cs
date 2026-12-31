@@ -110,7 +110,7 @@ foreach (var (said, want) in new[] {
     ("set the talking speed to 1.2", "Talking speed =1.2"), ("set talking volume to fifty percent", "Talking volume =50"), ("set your mouse speed to slow", "Pointer speed =Slow"),
     ("change the orb to vortex", "Orb =1"), ("use the mobius orb", "Orb =2"), ("use the jellyfish orb", "Orb =4"), ("next orb", "Orb next"), ("change your orb", "Orb next"), ("show me another orb", "Orb next"),
     ("play the opening", "Opening play"), ("play the rings opening", "Opening =0 play"), ("use the curtain opening", "Opening =1"), ("change the opening to none", "Opening =2"), ("switch the menu style to glass", "Menu style =0"),
-    ("let me hear your voice", "Hear this voice"), ("open the memory window", "Memory"), ("check for updates", "-"), ("check for Godview updates", "Godview updates"), ("start the microphone test", "Test how well it hears you") }) Says(said, want);
+    ("let me hear your voice", "Hear this voice"), ("open the memory window", "Memory and rules"), ("turn off your memory", "Remember what I ask you to off"), ("check for updates", "-"), ("check for Godview updates", "Godview updates"), ("start the microphone test", "Test how well it hears you") }) Says(said, want);
 // 5. What must be left alone.
 foreach (string said in new[] { "stop drawing", "stop watching", "play the rings", "play curtain", "show me infinity", "change the opening", "change the menu", "change the circle to red", "open the look", "open original",
     "turn on the lights", "turn off the volume", "turn on bluetooth", "turn up the volume", "make it bigger", "set the size to 12", "use the plain text", "switch to glass", "delete the opening", "open Chrome",
