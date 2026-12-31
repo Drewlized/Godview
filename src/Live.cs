@@ -969,7 +969,8 @@ public partial class Popup
         }
         if(!check && track==null && (heard.Length==0 || !VisualMemory.Reference(heard) && VisualMemory.Reference(words)))
             spokenPoint=SpokenPoint();
-        if(heard.Length==0 && !final)ExpectRequest();
+        // A TV or a video must not wake the AI model all day. With Godview's name in it, a sentence is for Godview.
+        if(!final && (AssistantAddress.SaysName(words) || !OtherSound.Within(1500) && !FarVoice(samples)))ExpectRequest();
         if(!check && heard.Length==0 && !final)ObserveControls(Desktop.Target(previous));
         if(!check && !final){KeepEarlyAnswer(words);ObserveScreen(words);}
         heard=words;seenAt=Now;

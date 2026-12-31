@@ -78,7 +78,7 @@ internal static class ModelSafety
 
     internal static async Task Install(string suffix,CancellationToken ct=default,Action<ModelInstaller.Progress>? progress=null)
     {
-        CheckedModels.Forget(suffix); // An open file can't be replaced.
+        await CheckedModels.Forget(suffix).ConfigureAwait(false); // An open file can't be replaced.
         string[] required=Required(suffix);
         if(required.Length==0)throw new ArgumentException("Unknown local model profile.",nameof(suffix));
         var pinned=Pinned();

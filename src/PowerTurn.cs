@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows.Interop;
 using System.Windows.Threading;
 
@@ -58,6 +59,9 @@ public partial class Popup
         wokeAt=Now;expectedAt=-60_000;Flow(phrase,"the PC woke up");
         _=brain.Woke();
     }
+    internal static string LateQuestion(string why,string said)=>$"{why}. You said “{(said.Length>80?said[..79].TrimEnd()+"…":said)}”. Should I still do it?";
+    void AskLate(string question,string said)=>
+        Ask(new(null,0,null,false,Each:new(question,token=>{_=RunAfterThisTurn(said);return Task.FromResult("Okay.");})),180);
     void ReadPower(){
         powerWait.Stop();
         // Without an answer everything stays normal.

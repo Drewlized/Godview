@@ -55,6 +55,14 @@ internal sealed class BrainTimingWindow
 
 // Store one pending partial response per request. A stalled dispatcher
 // must not retain a queue of successively larger copies of the answer.
+/// <summary>The model's decision comes too late to be carried out without asking.</summary>
+/// <param name="begun">Steps of the same request may already be done.</param>
+internal sealed class LateRequestException(string why,bool begun):Exception(why+", so I stopped before the next step.")
+{
+    internal string Why=>why;
+    internal bool Begun=>begun;
+}
+
 internal sealed class BrainProgress(SynchronizationContext? context,Action<string> sink,
     CancellationToken token,Func<bool> current) : IDisposable
 {
@@ -184,11 +192,15 @@ internal sealed class Brain : IDisposable
     internal readonly PartHealth Health=new(Clock,3,20,60,300,900);
     internal static TimeProvider Clock=TimeProvider.System;
     string Rest=>$"The AI model keeps failing, so I’ll start it again at {Health.Until.ToLocalTime():T}. Simple commands still work.";
-    bool Broke(Exception e)=>e is not (FileNotFoundException or InvalidDataException or UnauthorizedAccessException or CardBusyException or IncompleteReplyException or OperationCanceledException) &&
+    bool Broke(Exception e)=>e is not (LateRequestException or FileNotFoundException or InvalidDataException or UnauthorizedAccessException or CardBusyException or IncompleteReplyException or OperationCanceledException) &&
         (e is EngineFaultException or HttpRequestException or HttpIOException || !Ready); // A connection that broke off can be seen before the end of the process.
     /// <summary>The request waits until the engine may start again. The number of seconds, for one line on screen.</summary>
     internal event Action<int>? Kept;
     internal static TimeSpan LongestRest=TimeSpan.FromSeconds(65);
+    // What was asked before the PC slept fits another moment. An answer in words may come late, an action may not.
+    internal static TimeSpan StillFresh=TimeSpan.FromMinutes(1);
+    /// <summary>The window in front. 0 when nobody knows, or when it is Godview's own.</summary>
+    internal Func<nint>? Front;
     // A short rest is no reason to lose a request. It is answered afterwards.
     async Task<bool> RestOver(CancellationToken token){
         var wait=Health.Until-Clock.GetUtcNow();
@@ -206,6 +218,7 @@ internal sealed class Brain : IDisposable
     internal Func<(int Slot,string Text)[]>? Rules;
     CancellationTokenSource? reading;
     int rulesRead;
+    (int At,int Times) rulesFailed; // An engine that can't do it isn't asked again and again.
     // A request came first. The rest is read once nobody asks any more.
     async Task ReadLater(){
         int seen=Volatile.Read(ref generation);
@@ -219,6 +232,8 @@ internal sealed class Brain : IDisposable
         try{
             HttpClient http;bool card;string chat;
             lock(lifecycle){
+                if(rulesFailed.At!=expected)rulesFailed=(expected,0);
+                if(rulesFailed.Times>=2)return;
                 if(generation!=expected || rulesRead==expected || client is not {} current || EngineSlots.Count(ActiveModel)==2 || Rules==null)return;
                 http=current;card=placed.Card!=null;chat=Persona(Identity(ActiveModel));
                 // On the processor it takes half a minute of work. That is only worth it while the microphone is on.
@@ -227,10 +242,10 @@ internal sealed class Brain : IDisposable
             }
             var rules=Rules();if(rules.Length==0)return; // On battery.
             foreach(var (slot,text) in rules.Append((Slot:EngineSlots.Chat,Text:chat))){
-                if(!await EngineRest.Read(http,text,slot,card?4000:400,stop.Token).ConfigureAwait(false))return;
+                if(!await EngineRest.Read(http,text,slot,card?4000:400,stop.Token).ConfigureAwait(false)){rulesFailed.Times++;return;}
             }
             Volatile.Write(ref rulesRead,expected);
-        }catch(Exception e)when(e is not OutOfMemoryException){Debug.WriteLine(e);} // The request reads them itself, as before.
+        }catch(Exception e)when(e is not OutOfMemoryException){if(!stop.IsCancellationRequested)rulesFailed.Times++;Debug.WriteLine(e);} // The request reads them itself, as before.
         finally{Interlocked.CompareExchange(ref reading,null,stop);}
     }
     /// <summary>With the microphone on, the next question can come at any time. So the engine doesn't wait for it to start again.</summary>
@@ -650,7 +665,7 @@ internal sealed class Brain : IDisposable
             if(request!=generation)throw new OperationCanceledException(ct);
             StopWorker();
         }
-        CheckedModels.Forget(suffix);
+        _=CheckedModels.Forget(suffix);
         if(PortOwner.IsOther(port,workerId,launched))throw new PortTakenException();
         // Trying the card again for every request would load and fail in a loop.
         if(device!="none"){GraphicsGuard.EngineLost();throw new IOException(GraphicsGuard.Stopped);}
@@ -713,10 +728,20 @@ internal sealed class Brain : IDisposable
             string request=planner==null && !localFrame?prompt:goal;
             if(Online==null)await GraphicsGuard.Started.WaitAsync(token);
             string wanted=Available(SelectSize(request,route,picture!=null,localFrame),size=>ModelSafety.Required(ModelSafety.Suffix(size)).All(ModelSafety.Present));
-            if(Online==null && Health.Resting && !await RestOver(token))throw new IOException(Rest);
+            // The router, the planner and a pick decide what Godview does. The others only say something.
+            bool acts=planner!=null && (screen==null || pick);
+            long asleep=EngineRest.AsleepMs();nint front=acts?Front?.Invoke()??0:0;
+            void StillWanted(bool rested=false){
+                if(!acts)return;
+                if(EngineRest.AsleepMs()-asleep>StillFresh.TotalMilliseconds)throw new LateRequestException("The PC slept in between",!route);
+                if(rested && front!=0 && Front?.Invoke() is {} now && now!=0 && now!=front)throw new LateRequestException("Another window is in front now",!route);
+            }
+            if(Online==null && Health.Resting){
+                if(!await RestOver(token))throw new IOException(Rest);
+                StillWanted(true);
+            }
             string chosen=wanted;
             bool begun=false,twice=false,slept=false,waited=false,paused=GraphicsGuard.Paused;
-            long asleep=EngineRest.AsleepMs();
             for(int again=0;;again++){
                 if(Online==null)wanted=Suited(chosen);
                 // Tried on 2026-12-30: 4B says yes to any name that shares a word.
@@ -725,6 +750,7 @@ internal sealed class Brain : IDisposable
                 try{
                     var answer=await GenerateCore(prompt,picture,words=>{begun=true;stream(words);},token,planner,route,localFrame,wanted,offlineOnly,windows,shape);
                     if(Online==null)Health.Worked();
+                    StillWanted();
                     return answer;
                 }
                 // The model had to move while it answered. Words that are already out can't be taken back.
@@ -735,6 +761,7 @@ internal sealed class Brain : IDisposable
                 // The PC slept during this request, so its time ran out or the engine lost the card. That is nobody's fault.
                 catch(Exception e)when(Online==null && !token.IsCancellationRequested && !slept && EngineRest.AsleepMs()-asleep>EngineRest.Slept && (e is OperationCanceledException || Broke(e))){
                     if(begun)throw new IOException("The PC went to sleep, so I had to stop that answer.",e);
+                    StillWanted();
                     slept=true;paused=GraphicsGuard.Paused;
                     lock(lifecycle)if(running==0)Release("the PC was asleep");
                 }
@@ -757,6 +784,7 @@ internal sealed class Brain : IDisposable
                     lock(lifecycle)if(running==0)Release("resting after repeated failures");
                     _=ComeBack();
                     if(begun || waited || !await RestOver(token))throw new IOException(Rest,e);
+                    StillWanted(true);
                     waited=true;
                 }
             }

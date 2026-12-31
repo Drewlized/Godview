@@ -1410,6 +1410,15 @@ public partial class Popup : Window
             Thread(text??"Voice input",message);
             if(Live)Caption(message);
         }
+        catch(LateRequestException late)
+        {
+            // It was meant for another moment. Nothing was done yet, so one yes is enough to do it now.
+            EndWhy(true);TraceStep("late request");HistoryEnded(traceId,TaskOutcome.Stopped);
+            bool whole=!late.Begun && partList==null && text is {Length:>0};
+            string message=whole?LateQuestion(late.Why,text!):partList?.Broken(late.Message)??late.Message;
+            Thread(text??"Voice input",message);BarAnswers(message);
+            if(whole && session==current)AskLate(message,text!);
+        }
         catch(Exception ex)
         {
             EndWhy(true);

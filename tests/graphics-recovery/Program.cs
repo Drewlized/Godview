@@ -281,22 +281,22 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     await Card();
     int checks=ModelSafety.Checks;for(int i=0;i<3;i++){brain.Release();await Ask();}
     Check(ModelSafety.Checks==checks,"the same model file is not read again when the engine starts again");
-    CheckedModels.Forget();brain.Release();await Ask();Check(ModelSafety.Checks==checks+1,"after a new installation it is");
+    await CheckedModels.Forget();brain.Release();await Ask();Check(ModelSafety.Checks==checks+1,"after a new installation it is");
     File.WriteAllText(Path.Combine(dir,"other"),"");CheckedModels.Paths=s=>[Path.Combine(dir,"other")];brain.Release();await Ask();
     Check(ModelSafety.Checks==checks+2,"and when another file has its place");CheckedModels.Paths=s=>[Path.Combine(dir,s)];brain.Release();await Ask();
 
     // Several waiting for one check, one gives up, and the files close with their last owner.
-    CheckedModels.Forget();ModelSafety.CheckMs=300;checks=ModelSafety.Checks;
+    await CheckedModels.Forget();ModelSafety.CheckMs=300;checks=ModelSafety.Checks;
     using(var early=new CancellationTokenSource(80)){
         var gone=CheckedModels.Take("2B",early.Token);var stays=CheckedModels.Take("2B",default);
         bool left=false;try{await gone;}catch(OperationCanceledException){left=true;}
         using var files=await stays;Check(left && files!=null && ModelSafety.Checks==checks+1,"two that wait share one check, and one of them can leave");
-        CheckedModels.Forget();Check(files!.TotalBytes>0,"forgotten files stay open for the engine that uses them");
+        await CheckedModels.Forget();Check(files!.TotalBytes>0,"forgotten files stay open for the engine that uses them");
         using var again=await CheckedModels.Take("2B",default);Check(ModelSafety.Checks==checks+2,"and the next one checks again");
     }
     using(var only=new CancellationTokenSource(80)){try{await CheckedModels.Take("8B",only.Token);}catch(OperationCanceledException){}}
     await Task.Delay(400);checks=ModelSafety.Checks;(await CheckedModels.Take("8B",default))?.Dispose();Check(ModelSafety.Checks==checks+1,"a check that nobody waits for any more ends");
-    ModelSafety.CheckMs=0;CheckedModels.Forget();checks=ModelSafety.Checks;await brain.CheckAhead();brain.Release();await Ask();
+    ModelSafety.CheckMs=0;await CheckedModels.Forget();checks=ModelSafety.Checks;await brain.CheckAhead();brain.Release();await Ask();
     Check(ModelSafety.Checks==checks+1,"checked ahead, the first question doesn't wait for it");
 
     // The rules of the next requests.
@@ -331,6 +331,20 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     brain.Listening=()=>false;before=Loads();brain.Release();await brain.Woke();await Task.Delay(200);Check(Loads()==before,"without the microphone nothing starts");
     brain.Expect();Check(await Soon(()=>brain.Ready),"it starts when somebody begins to speak or type");
 
+    // What decides an action is not carried out in another situation.
+    await Card();Engine.Behave("slow");asked=Engine.Asked;var plan=Do(()=>brain.Plan("Rules","Close this",null,default));await Task.Delay(300);Interlocked.Add(ref asleep,3_600_000);
+    Check(await plan=="late, begun" && Engine.Asked==asked+1,"a step planned before the PC slept isn't done afterwards, "+plan.Result);
+    Brain.Patience=TimeSpan.FromMilliseconds(400);Engine.Behave("hang");asked=Engine.Asked;plan=Do(()=>brain.Route("Rules","Close this",default));await Task.Delay(150);Interlocked.Add(ref asleep,3_600_000);Engine.Behave("ok");
+    Check(await plan=="late" && Engine.Asked==asked+1 && !GraphicsGuard.Paused,"a request sorted before the PC slept is asked about, never tried again, "+plan.Result);
+    Engine.Behave("hang");plan=Do(()=>brain.Route("Rules","Close this",default));await Task.Delay(150);Interlocked.Add(ref asleep,20_000);Engine.Behave("ok");
+    Check(await plan=="Hello.","after a few seconds of sleep it simply goes on, "+plan.Result);Brain.Patience=null;
+    async Task<string> Do(Func<Task<string>> what){try{return await what();}catch(LateRequestException e){return e.Begun?"late, begun":"late";}catch(Exception e){return e.GetType().Name;}}
+
+    // An engine that can't read ahead isn't asked all day.
+    brain.Rules=()=>[(EngineSlots.Router,"r")];await Card();await Task.Delay(300);brain.Release();Engine.Behave("refuse");asked=Engine.Asked;await brain.Prepare();await Task.Delay(300);
+    for(int i=0;i<4;i++){await Ask();await Task.Delay(1700);}
+    Check(Engine.Asked==asked+6,"two failed readings are enough for one engine, "+(Engine.Asked-asked));Engine.Behave("ok");brain.Rules=null;
+
     // A short rest after three failures.
     GraphicsGuard.Pause.Report(Bad);for(int i=0;i<80;i++)GraphicsGuard.Pause.Report(Bad);
     Brain.LongestRest=TimeSpan.FromSeconds(65);Wait(3600);Engine.Behave("ok");GraphicsGuard.Pause.Report(Bad);await Ask();
@@ -338,6 +352,14 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     for(int i=0;i<3 && restFor==0;i++){question=Ask();for(int k=0;k<60 && restFor==0 && !question.IsCompleted;k++)await Task.Delay(50);}
     Check(restFor is >=1 and <=65 && question is {IsCompleted:false},"a question that meets a short rest waits, and is told "+restFor+" seconds");
     Engine.Behave("ok");Wait(restFor+1);var later=await question!;Check(later=="Hello.","and is answered afterwards: "+later);
+    // The same with an action, while the person goes on working.
+    nint front=1;brain.Front=()=>front;
+    foreach(nint now in new nint[]{1,2}){
+        front=1;restFor=0;Wait(3600);GraphicsGuard.Pause.Report(Bad);Engine.Behave("ok");await Ask();Engine.Behave("die");
+        for(int i=0;i<4 && restFor==0;i++){plan=Do(()=>brain.Route("Rules","Close this",default));for(int k=0;k<60 && restFor==0 && !plan.IsCompleted;k++)await Task.Delay(50);}
+        front=now;Engine.Behave("ok");Wait(restFor+1);
+        Check(await plan==(now==1?"Hello.":"late"),now==1?"an action waits for a short rest too":"but not when another window is in front by then, "+plan.Result);
+    }
 }
 brain.Dispose();await Task.Delay(300);Directory.Delete(dir,true);
 Console.WriteLine(passed+" checks passed.");

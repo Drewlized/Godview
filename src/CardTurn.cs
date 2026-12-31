@@ -21,6 +21,7 @@ public partial class Popup
         });
         // The words stay on screen, and the answer comes by itself.
         brain.Kept+=seconds=>Dispatcher.BeginInvoke(()=>{if(session!=null)Caption("My AI model is restarting. I’ll answer "+Soon(TimeSpan.FromSeconds(seconds))+".");});
+        brain.Front=()=>Desktop.Front() is var front && Desktop.OwnFront()?0:front;
         brain.Rules=()=>OnBattery?[]:[(EngineSlots.Router,Intent.Instructions),(EngineSlots.WindowsRouter,WindowsIntent.Instructions)];
     }
 }
