@@ -105,7 +105,7 @@ public static partial class Desktop
             field=(type==ControlType.Edit || type==ControlType.Document) && a.Current.IsEnabled &&
                 (a.TryGetCurrentPattern(ValuePattern.Pattern,out var value)?!((ValuePattern)value).Current.IsReadOnly:type==ControlType.Edit || process is "notepad" or "winword" or "wordpad");
             // An unreadable selection counts as one, so the key asks.
-            if(field && a.TryGetCurrentPattern(TextPattern.Pattern,out var words))selection=((TextPattern)words).GetSelection().Any(r=>r.GetText(1).Length>0);
+            if(field)selection=HasSelection(a)??true;
             if(type==ControlType.Button || type==ControlType.SplitButton || type==ControlType.CheckBox || type==ControlType.RadioButton || type==ControlType.Hyperlink || type==ControlType.MenuItem || type==ControlType.ListItem)
                 button=Clean(a.Current.Name??"",60) is {Length:>0} label?label:"this control";
         }

@@ -61,8 +61,9 @@ sealed partial class Gpu{
     }
     ID3D11VertexShader Corner(string name)=>card.Corner(name,Orbs);
     ID3D11PixelShader Color(string name)=>card.Color(name,Orbs);
-    void DrawOwn(int design){
+    void DrawOwn(int design,float t){
         var recipe=Of(design);string last=recipe.Pixel;
+        if(design==OrbLooks.StarCloud)ctx.PSSetShaderResource(2,card.Stars(t));
         NeedLight(recipe.Light.Length>0);
         if(recipe.Light.Length>0){
             last="glow";

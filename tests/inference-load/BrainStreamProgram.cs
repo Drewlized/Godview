@@ -32,6 +32,30 @@ SameUserMessage("check this","briefly","", "style preference and empty-image ser
 SameUserMessage("describe","briefly",new string('A',1_398_104),"large image data-URI serialization stays byte-identical");
 static HttpClient Client(Func<CancellationToken,Task<HttpResponseMessage>> make)=>new(new StubHandler(make)){BaseAddress=new Uri("http://127.0.0.1/")};
 const string complete="data: {\"choices\":[{\"delta\":{\"content\":\"hello world.\"},\"finish_reason\":\"stop\"}]}\n";
+const string compact="data:{\"choices\":[{\"delta\":{\"content\":\"do not \"}}]}\n";
+const string tail="data: {\"choices\":[{\"delta\":{\"content\":\"click\"}}]}\n";
+const string stopOnly="data:{\"choices\":[{\"finish_reason\":\"stop\"}]}\n";
+const string usage="data: {\"choices\":[],\"timings\":{\"predicted_n\":3,\"predicted_ms\":50}}\n";
+const string doneOnly="data:[DONE]\n";
+HttpClient ReplayFrames(string frames)=>Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(frames,Encoding.UTF8,"text/event-stream")}));
+using(var client=ReplayFrames(compact+tail+stopOnly+usage+doneOnly)){
+    Brain.CompletionTiming? measured=null;
+    string value=await Brain.Complete(client,[],null,default,observe:m=>measured=m);
+    Check(value=="do not click" && measured is {ContentChunks:2,Outcome:"complete",Decode:{Tokens:3}},
+        "compact frames keep the leading negation, standalone finish and trailing usage");
+}
+foreach(var invalid in new[]{
+    compact+"data:{\"error\":{\"message\":\"bad\"}}\n"+stopOnly,
+    compact+"data:{\"choices\":[{}]}\n"+stopOnly,
+    compact+stopOnly+tail+doneOnly,
+    compact+"data:{\"choices\":[{\"finish_reason\":\"length\"}]}\n"+stopOnly,
+    compact+doneOnly
+}){
+    using var client=ReplayFrames(invalid);
+    bool refused=false;
+    try{await Brain.Complete(client,[],null,default);}catch(IOException){refused=true;}
+    Check(refused,"invalid or incomplete compact stream cannot yield an action");
+}
 Brain.CompletionTiming? result=null;
 using(var client=Client(async token=>{await Task.Delay(40,token);return new(HttpStatusCode.OK){Content=new StringContent(complete,Encoding.UTF8,"text/event-stream")};})){
     string answer=await Brain.Complete(client,[],null,default,observe:timing=>result=timing);

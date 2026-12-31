@@ -17,19 +17,21 @@ public partial class Popup
     async Task<string?> QuickAnswerTurn(string q,IntPtr target,CancellationToken token)
     {
         string cmd=Actions.CommandText(q);
-        if(QuickKnown(cmd) is string known){
+        if(ReadyAnswer(cmd) is string known){
             voice.QuickSound=()=>Flow(phrase,"first sound of a quick answer");
             voice.QuickReply=Voice.PrepareSpeech(known);return known;
         }
         if(CalendarAnswer.Read(cmd) is string day)return await CalendarTurn(day,target,token);
-        return PageAnswer.Read(cmd) is {} wanted?await PageAnswerTurn(q,wanted,token):null;
+        if(PageAnswer.Read(cmd) is {} wanted)return await PageAnswerTurn(q,wanted,token);
+        if(await QuickDoTurn(q,cmd,target,token) is not string done)return null;
+        voice.QuickReply=Voice.PrepareSpeech(done);return done;
     }
-    static string? QuickKnown(string cmd)=>QuickAnswer.Read(cmd,DateTime.UtcNow,TimeZoneInfo.Local,CultureInfo.CurrentCulture)??(QuickAnswer.Machine(cmd) is string part?Machine(part):null);
+    static string? ReadyAnswer(string cmd)=>QuickAnswer.Read(cmd,DateTime.UtcNow,TimeZoneInfo.Local,CultureInfo.CurrentCulture)??(QuickAnswer.Machine(cmd) is string part?Machine(part):null);
     // Called when the person pauses. Making the voice takes longest, so it starts here. Silent until the turn is over.
     partial void PrepareQuickAnswer(string words)
     {
         if(!Live || Speak.IsChecked!=true || standby || attach!=0)return;
-        if(QuickKnown(Actions.CommandText(AssistantAddress.Body(words))) is string answer)voice.PrepareQuick(answer);else voice.DropQuick();
+        if(ReadyAnswer(Actions.CommandText(AssistantAddress.Body(words))) is string answer)voice.PrepareQuick(answer);else voice.DropQuick();
     }
     // Nothing is asked of the AI model for these while the person still talks.
     partial void IsQuickQuestion(string words,ref bool quick)=>quick=QuickAnswer.Knows(Actions.CommandText(words));

@@ -187,6 +187,10 @@ public static class Apps
 
     /// <summary>What an app can be called when somebody asks for it. Waits for nothing.</summary>
     internal static IReadOnlyCollection<string> SpokenNames()=>Known.Concat(CatalogReady?Installed:[]).SelectMany(a=>a.Names.Append(a.Name)).Concat(Intent.Sites.Keys).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    /// <summary>Only what is really on this PC, for a name that has to be guessed.</summary>
+    internal static IReadOnlyCollection<string> HereNames()=>CatalogReady?Installed.SelectMany(a=>a.Names.Append(a.Name)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray():[];
+    /// <summary>An app that opens without a question. A guess is not enough for any other.</summary>
+    internal static bool OpensFreely(string name)=>Installed.Any(a=>!NeedsReview(a.Name) && a.Names.Append(a.Name).Contains(name,StringComparer.OrdinalIgnoreCase));
     internal static bool CatalogReady=>Cache.IsValueCreated && Cache.Value.IsCompletedSuccessfully;
     // Only an exact installed name that needs no question may open before the sentence ends.
     internal static string? EarlyName(string name){
@@ -196,6 +200,9 @@ public static class Apps
         var found=same.Length==1?InstalledIcon(same[0].Name):null;
         return found!=null && (Known.Any(a=>a.Name.Equals(found,StringComparison.OrdinalIgnoreCase)) || NamedLaunch(found,found))?found:null;
     }
+    // Exactly one installed app or known website has this name, and no longer name begins with it.
+    internal static bool OneName(string name)=>!Intent.Sites.Keys.Any(k=>k.StartsWith(name+" ",StringComparison.OrdinalIgnoreCase)) &&
+        !(CatalogReady && LongerName(name)) && (Intent.Sites.ContainsKey(name) || CatalogReady && EarlyName(name)!=null);
     internal static bool LongerName(string name)=>EarlyLaunch.Letters(name) is var said &&
         Installed.Any(a=>a.Names.Any(n=>EarlyLaunch.Letters(n) is var full && full.Length>said.Length && full.StartsWith(said,StringComparison.Ordinal)) &&
             !a.Names.Any(n=>EarlyLaunch.Letters(n)==said));

@@ -189,10 +189,36 @@ Then go on with answer| after yes, or with none| after no.
     internal static bool OtherKind(string q,string text)=>
         Money.IsMatch(q) && !Amount.IsMatch(text) && !Regex.IsMatch(text,@"\d[.,]\d\d\b|\b(?:free|nothing|included|no (?:charge|fee|cost)|unpaid|not|cannot)\b|n[’']t\b|\b(?:[A-Z]{3}|kr|zł|₹)\s?\d|\d\s?(?:[A-Z]{3}|kr|zł|k|cents?|pence|p)\b") ||
         Phone.IsMatch(q) && !Regex.IsMatch(text,@"(?:\d[ .()\-+]{0,2}){5,}|n[’']t\b|\b(?:not|no|cannot)\b",I);
+    // "How much battery have my headphones left" is not answered by the battery of the mouse in the row above. A number or a name
+    // that stands only in the rows of other things of the same kind belongs to those.
+    // Comparing and adding up name many things on purpose.
+    internal static bool Proved(string prompt)=>prompt.Contains(Proof,StringComparison.Ordinal);
+    internal static bool NextDoor(ScreenNotes notes,string q,string text){
+        // Long entries side by side, as in a calendar, count one by one.
+        var lines=notes.Rows.SelectMany(r=>r.Count(p=>p.Kind is "Button" or "ListItem" && p.Text.Length>24)>0?r.Select(p=>new[]{p}):[r]).ToArray();
+        bool Has(ScreenNotes.Piece[] line,string word)=>line.Any(p=>Regex.IsMatch(p.Text+" "+p.Value,@"(?<![\p{L}\d.,])"+Regex.Escape(word)+@"(?![\p{L}\d]|[.,]\d)",I));
+        foreach(string word in Subject(q)){
+            var own=lines.Where(l=>Has(l,word) || Has(l,word+"s")).ToArray();
+            // The name of a thing comes first in its row. A heading such as "Battery" is no thing.
+            if(own.Length!=1 || !Has(own[0][..1],word) && !Has(own[0][..1],word+"s"))continue;
+            var mine=own[0];
+            bool Alike(ScreenNotes.Piece[] l)=>l!=mine && l[0].Pane==mine[0].Pane && l[0].Kind==mine[0].Kind && (Math.Abs(l[0].Box.Left-mine[0].Box.Left)<=14 || Math.Abs(l[0].Box.Top-mine[0].Box.Top)<=4) && (l.Length>1 && mine.Length>1 || l[0].Kind is "Button" or "ListItem");
+            foreach(Match m in Regex.Matches(text,@"\d+(?:[.,:]\d+)*|(?<=[\p{L}\d,] )\p{Lu}[\p{L}]{3,}")){
+                if(Regex.IsMatch(q,@"\b"+Regex.Escape(m.Value)+@"\b",I) || notes.Title.Contains(m.Value,StringComparison.OrdinalIgnoreCase))continue;
+                var there=lines.Where(l=>Has(l,m.Value)).ToArray();
+                if(there.Length>0 && there.All(Alike))return true;
+            }
+        }
+        return false;
+    }
+    // While the words still come: what has to be checked is not said before it is.
+    internal static bool Holds(string prompt,Reply part,string q,ScreenNotes notes,bool placed)=>
+        Invented(prompt,part.Text,q) || Copied(prompt,part.Text)!=(part.Text,true) ||
+        !part.Unseen && (!placed && (OtherKind(q,part.Text) || Careful(q) && !Settled(part.Text)) || Proved(prompt) && NextDoor(notes,q,part.Text));
     // Every number of a finished answer is one that stands there, or the answer says that it can't be told.
-    internal static Reply Checked(string prompt,Reply reply,string q){
+    internal static Reply Checked(string prompt,Reply reply,string q,ScreenNotes? notes=null){
         var (text,known)=Copied(prompt,reply.Text);
-        return !known || Invented(prompt,text,q) || !reply.Unseen && OtherKind(q,text)?new(End.Answer,Unsure,true):reply with{Text=text};
+        return !known || Invented(prompt,text,q) || !reply.Unseen && (OtherKind(q,text) || notes!=null && Proved(prompt) && NextDoor(notes,q,text))?new(End.Answer,Unsure,true):reply with{Text=text};
     }
     internal static bool Invented(string prompt,string text,string q){
         static string Bare(string s)=>Regex.Replace(s.Replace(",",""),@"\.0+$","");
