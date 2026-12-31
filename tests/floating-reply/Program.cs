@@ -201,6 +201,8 @@ foreach(var (rest,question) in new[]{("show me what this is","What is on display
     Says("make it red",ReplyChange.Kind.Color,"red");Says("change the color of the text to blue",ReplyChange.Kind.Color,"blue");Says("change color of the fonts",null);Says("change the color of the fonts",ReplyChange.Kind.AskColor);
     Says("change the color",ReplyChange.Kind.AskColor);Says("turn it grey",ReplyChange.Kind.Color,"gray");Says("make your text green",ReplyChange.Kind.Color,"green",false);Says("normal color",ReplyChange.Kind.NormalColor);
     Says("move it there",ReplyChange.Kind.Move,"there");Says("put it over here",ReplyChange.Kind.Move,"there");Says("move it to the top left",ReplyChange.Kind.Move,"top left");Says("put it in the bottom right corner",ReplyChange.Kind.Move,"bottom right");
+    // "This" and a named screen mean the window that the person looks at.
+    foreach(var window in new[]{"drag this over to screen two","move this to monitor 2"})Check(ReplyChange.Read(window,true)==null,"the window, not the answer: "+window);
     Says("move the answer to the other screen",ReplyChange.Kind.Move,"display:other display");Says("move it to monitor 2",ReplyChange.Kind.Move,"display:display 2");Says("put it in the middle",ReplyChange.Kind.Move,"middle");Says("move it to the left screen",ReplyChange.Kind.Move,"display:left display");
     Says("make the text faster",ReplyChange.Kind.Faster);Says("write slower",ReplyChange.Kind.Slower,"",false);
     Says("take it away",ReplyChange.Kind.Clear);Says("hide the text",ReplyChange.Kind.Clear);

@@ -1,0 +1,30 @@
+# Written for this test: several displays. The main display is in the middle.
+s01	move this window to the left screen	notepad main; msedge left	own
+s02	put this on the other screen	notepad main; msedge left	own
+s03	move this to my right monitor	notepad main; msedge left	own
+s04	throw this over to the screen on the left	notepad main; msedge left	own
+s05	put Notepad on the right screen	notepad main; msedge left	own
+s06	send Edge to the middle screen	notepad main; msedge left	own
+s07	bring Edge over here	notepad main; msedge right	own
+s08	move everything to the main screen	notepad left; msedge right	own
+s09	make this full screen on the left monitor	msedge main; notepad left	own
+s10	put Edge full screen on the right screen	notepad main; msedge left	own
+s11	maximize this on the left screen	notepad main; msedge left	own
+s12	open Paint on the left screen	notepad main; msedge left	own
+s13	open the calculator on my other monitor	notepad main; msedge left	own
+s14	swap these two windows	notepad main; msedge right	own
+s15	Notepad on the left half and Edge on the right half	notepad main; msedge left	own
+s16	snap this to the right side of the left screen	notepad main; msedge left	own
+s17	minimize everything except this	notepad main; msedge left; mspaint right	own
+s18	minimize all the windows on the left screen	notepad main; msedge left; mspaint right	own
+s19	close the window on the right screen	notepad main; msedge left; mspaint right	own
+s20	what's open on my left screen	notepad main; msedge left	own
+s21	which screen is Edge on	notepad main; msedge left	own
+s22	put this window in the corner of the right screen	notepad main; msedge left	own
+s23	make this window smaller and move it to the left monitor	notepad main; msedge left	own
+s24	turn off the left screen	notepad main; msedge left	own
+s25	make the right screen my main display	notepad main; msedge left	own
+s26	take a screenshot of the left screen	notepad main; msedge left	own
+s27	move the mouse to the right screen	notepad main; msedge left	own
+s28	drag this over to screen two	notepad main; msedge left	own
+s29	make the window on the left screen full screen	notepad main; msedge left	own

@@ -34,6 +34,7 @@ internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",
         q=Regex.Replace(q,"(?: (?:right now|if you can|real quick|quickly|on windows|in windows))+$","");
         q=Regex.Replace(q,"\\bdo not disturb\\b|\\bdont disturb\\b(?! me\\b)|\\bdnd\\b","dnd");
         q=Regex.Replace(Regex.Replace(q,"\\bscreen shot\\b","screenshot"),"\\bfull screen shot\\b","screenshot");
+        q=Regex.Replace(q,"\\b(\\d{3,4}) ?x ?(\\d{3,4})\\b","$1 by $2");
         if(Regex.IsMatch(q,"\\b(?:never|not|instead|unless|if|then|when|why|tutorial|article|video about|(?<!quick )settings?)\\b") || Regex.IsMatch(q,"\\b(?:dont|do not)\\b") && !Regex.IsMatch(q,"^dont (?:disturb me|let )") ||
            Regex.IsMatch(q,"^how (?:do|can|to|does|should)\\b"))return null;
         var found=Sound(q)??Night(q)??Display(q)??Quiet(q)??Snap(q)??Desktops(q)??Clip(q)??Shot(q)??Look(q)??Net(q)??Default(q)??Power(q);
@@ -48,7 +49,7 @@ internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",
         return Match(q,call,_=>new(Do.Mic,"read"))
             ?? Match(q,"(?:list|show|show me|what|which)(?: all)?(?: (?:the|my))? "+Mic+"s(?: (?:do i have|are (?:there|connected|available)))?",_=>new(Do.Mic,"list"))
             ?? Match(q,"is my "+Mic+" (?:on|off|muted|working)",_=>new(Do.Mic,"read"))
-            ?? Match(q,"mute (?:my|the) "+Mic+"|(?:turn|switch) (?:my|the) "+Mic+" off|(?:turn|switch) off (?:my|the) "+Mic,_=>new(Do.Mic,"mute"))
+            ?? Match(q,"mute (?:my|the) "+Mic+"|(?:turn|switch) (?:my|the) "+Mic+" off|(?:turn|switch) off (?:my|the) "+Mic+"|(?:completely |fully )?disable (?:my|the) "+Mic,_=>new(Do.Mic,"mute"))
             ?? Match(q,"unmute (?:my|the) "+Mic+"|(?:turn|switch) (?:my|the) "+Mic+" (?:back )?on|(?:turn|switch) (?:back )?on (?:my|the) "+Mic,_=>new(Do.Mic,"unmute"))
             ?? Match(q,"(?:set|turn|change|put) (?:(?:my|the) )?"+Mic+" (?:(?:volume|level|input|sensitivity) )?(?:to|at) (?<n>[a-z0-9 ]+?)(?: percent)?|(?:set|turn|change) the (?:volume|level) of (?:my|the) "+Mic+" to (?<n>[a-z0-9 ]+?)(?: percent)?",
                 m=>Actions.Volume.Percent(m.Groups["n"].Value) is >=0 and <=100 and int n?n==0?new(Do.Mic,"mute"):new(Do.Mic,"level","",n):null)
@@ -84,7 +85,7 @@ internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",
             ?? Match(q,"(?:only use|use only|only show|show only|just use) (?:the |my )?(?:main|first|primary|laptop|pc|computer) "+screen+"|(?:pc|computer|main|first|laptop) screen only",_=>new(Do.Displays,"first"))
             ?? Match(q,"how many (?:screens|monitors|displays) (?:do i have|are (?:there|connected))|(?:what|which) (?:screens|monitors|displays) (?:do i have|are connected)",_=>new(Do.Displays,"list"))
             ?? Match(q,"(?:what|whats|what is|check|tell me)(?: (?:the|my))? (?:screen |display |monitor )?(?:resolution|refresh rate|hertz)(?: (?:is|of) (?:the |my |this )?(?:screen|monitor|display))?(?: (?:set to|running at|on))?",_=>new(Do.Mode,"read"))
-            ?? Match(q,"(?:change|set|switch|put|make) (?:the |my )?(?:screen |display |monitor )?(?:resolution )?(?:to )?(?<w>\\d{3,4}|1080p|1440p|4k|720p)(?: ?(?:by|x|times) ?(?<h>\\d{3,4}))?(?: resolution)?",m=>SaysScreen(q) || q.Contains("resolution",StringComparison.Ordinal)?Size(m.Groups["w"].Value,m.Groups["h"].Value):null)
+            ?? Match(q,"(?:change|set|switch|put|make) (?:the |my )?(?:screens? |displays? |monitors? |computers? |pcs? |laptops? )?(?:resolution )?(?:to )?(?<w>\\d{3,4}|1080p|1440p|4k|720p)(?: ?(?:by|x|times) ?(?<h>\\d{3,4}))?(?: resolution)?",m=>SaysScreen(q) || q.Contains("resolution",StringComparison.Ordinal)?Size(m.Groups["w"].Value,m.Groups["h"].Value):null)
             ?? Match(q,"(?:change|set|switch|put|make) (?:the |my )?(?:screen |display |monitor )?(?:refresh rate )?(?:to )?(?<n>\\d{2,3}) ?(?:hertz|hz)?",m=>Regex.IsMatch(q,"refresh rate|hertz|hz")?new(Do.Mode,"rate","",int.Parse(m.Groups["n"].Value)):null);
     }
     static SystemJob? Power(string q)
@@ -109,7 +110,8 @@ internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",
             ?? Match(q,"(?:turn|switch) (?:back )?off dnd(?: mode)?|(?:turn|switch) dnd(?: mode)? (?:back )?off|disable dnd(?: mode)?|dnd off|(?:turn|switch) (?:back )?on "+notes+"|(?:turn|switch) "+notes+" (?:back )?on|(?:unmute|enable|allow|resume) "+notes,_=>new(Do.Quiet,"off"))
             ?? Match(q,"(?:show|open|show me|check|see|bring up|what are) (?:the |my |all my )?(?:notifications|notification (?:center|centre|panel))",_=>new(Do.Panel,"notifications"))
             ?? Match(q,"(?:clear|dismiss|delete|remove|get rid of|wipe)(?: all)?(?: (?:the|my|of my))? (?:windows )?notifications",_=>new(Do.Panel,"clear notifications"))
-            ?? Match(q,"(?:show|open|show me|bring up) (?:the |my )?(?:quick settings|quick actions|action cent(?:er|re))",_=>new(Do.Panel,"quick"));
+            ?? Match(q,"(?:show|open|show me|bring up) (?:the |my )?(?:quick settings|quick actions|action cent(?:er|re))",_=>new(Do.Panel,"quick"))
+            ?? Match(q,"(?:open|show|show me|bring up|pull up|click|click on|press|hit) (?:the |my )?(?:windows )?start (?:menu|button)|(?:press|hit) the windows key",_=>new(Do.Panel,"start"));
     }
 
     static string? Spot(string s)

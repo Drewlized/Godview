@@ -31,6 +31,7 @@
     <EmbeddedResource Include="free-models.txt" LogicalName="free-models.txt"/>
     <EmbeddedResource Include="words.br" LogicalName="words.br"/>
     <EmbeddedResource Include="settings.tsv" LogicalName="settings.tsv"/>
+    <EmbeddedResource Include="windows-words.tsv" LogicalName="windows-words.tsv"/>
     <EmbeddedResource Include="skills/*.json" LogicalName="skills/%(Filename)%(Extension)"/>
     <EmbeddedResource Include="windows-problems.json" LogicalName="windows-problems.json"/>
     <EmbeddedResource Include="whats-new.json" LogicalName="whats-new.json"/>

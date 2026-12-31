@@ -20,6 +20,7 @@ public partial class Popup
         if(await CodeTurn(q,target,token) is string inCode)return inCode;
         if(CommonAction.Read(q) is {} common && await CommonTurn(q,common,target,token) is {} said)return said;
         if(await SystemTurn(q,target,token) is {} system)return system;
+        if(await ScreenJobTurn(q,target,token) is {} arranged)return arranged;
         if(await QuickAnswerTurn(q,target,token) is string quick)return quick;
         if(KeyRequest.Read(q) is {} key){
             if(undoPage is {} page && page.Window==target && Environment.TickCount64-page.Time is >=0 and <=45000 && Desktop.RecoveryRequest(q))return null;

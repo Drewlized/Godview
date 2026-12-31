@@ -1,0 +1,91 @@
+# What people say about Windows without knowing the name of the page. Order counts: the first row with the most groups wins.
+# where: a page of Windows Settings, or a request that GODVIEW knows already.
+# own: "windows" when only Windows has these things. "shared" when a website or a document can have them too.
+# groups: all of them have to be in the sentence, in any order. "|" separates words that mean the same, "!" is a group that must be missing.
+where	own	groups
+ms-settings:personalization-colors	windows	taskbar|start menu|title bars?|window borders?|accent	colou?rs?|transparent|transparency|see through	!text
+ms-settings:taskbar	windows	taskbar|task bar|system tray|notification area|tray icons?	seconds|customi[sz]e|change|move|align|cent(?:er|re)|left|right|top|smaller|bigger|badges?|search box|widgets?|hide|show|remove|get rid|icons?|combine|labels?|size|settings?	!pin|unpin|click|press|open|launch|double click
+ms-settings:taskbar	windows	seconds	clock	!timer|alarm|stopwatch
+ms-settings:personalization-start	windows	start menu	customi[sz]e|change|remove|recommended|suggestions|layout|more pins|ads	!open|click
+ms-settings:themes	windows	desktop	icons?|recycle bin|this pc	remove|hide|show|add|bring back|get rid|get back|restore|missing|disappeared|put|change	!arrange|sort|open|empty|align|size|bigger|smaller
+ms-settings:personalization-background	windows	backgrounds?|wallpapers?	monitors?|screens?|displays?|desktop|windows|pc|computer|laptop	!app|apps|video|picture of|remove
+ms-settings:lockscreen	windows	lock screen|screen ?saver	change|customi[sz]e|picture|image|turn|set|remove|disable|enable|get rid	!lock the
+ms-settings:display	windows	main|primary|default	monitors?|displays?|screens?	make|change|set|switch|choose|swap	!move|put|window|full screen|take|screenshot
+ms-settings:display	windows	order|arrange|rearrange|arrangement|position|layout|wrong side|swapped|reversed	monitors|displays|screens	!windows?|apps?
+ms-settings:display	windows	detect|recogni[sz]e|find|redetect|identify	monitors?|displays?|(?:second|other|external) screen
+ms-settings:display	windows	set ?up|configure|connect|add|use|extend	dual|two|three|triple|second|multiple|extra|another|external	monitors?|displays?|screens?	!windows?|apps?|move|put
+ms-settings:display	windows	same|mirror|duplicate|clone	monitors|displays|screens|both screens	!windows?|colou?rs?
+ms-settings:display	windows	turn off|switch off|disable|disconnect|turn on|enable	laptop|left|right|other|one|second|external|internal|built in	displays?|screens?|monitors?	!full screen
+ms-settings:display	windows	scaling|dpi|display scale|blurry|fuzzy	monitors?|displays?|screens?|windows|apps?|text|laptop|pc
+ms-settings:display	windows	resolution	monitors?|displays?|screens?|computers?|pc|laptops?|windows|change|set|adjust|wrong	!video|picture|photo|youtube|image|font|text
+ms-settings:display	windows	brightness|brighter|dimmer|too bright|too dark	screens?|displays?|monitors?|laptop|pc|computer|adjust|change	!picture|photo|video|image|keyboard
+ms-settings:display	windows	rotate|sideways|upside down|flipped|portrait|landscape	screen|monitor|display	!picture|photo|video|page|pdf
+ms-settings:display-advanced	windows	hertz|hz|refresh rate|144|120	monitors?|displays?|screens?|change|set	!percent
+ms-settings:easeofaccess-colorfilter	windows	invert|inverted|gr[ae]y ?scale|black and white|colou?r ?blind	screens?|monitors?|displays?|windows|pc|computer|laptop
+ms-settings:easeofaccess-cursor	windows	text cursor|typing cursor|blinking cursor|caret|text insertion	colou?r|size|thicker|bigger|larger|easier|change|see|find
+ms-settings:easeofaccess-mousepointer	windows	mouse|mouse pointer|mouse cursor|pointer|cursor	colou?r|size|bigger|larger|smaller|black|white	!text cursor|typing cursor|move|click|put
+ms-settings:easeofaccess-display	windows	text|font|fonts|letters|icons	larger?|bigger|size|small|tiny|read	windows|resolution|pc|computer|laptop|everywhere|system|monitor|screen	!word|document|page|email|desktop icons|taskbar
+ms-settings:easeofaccess-visualeffects	windows	animations?|animated|scroll ?bars?|transparency	windows|disable|turn off|remove|stop|always|get rid	!powerpoint|slides?
+ms-settings:easeofaccess-keyboard	windows	sticky ?keys?|filter keys?|toggle keys?	turn|disable|stop|off|enable|popup|pop up|keeps?|annoying|get rid
+ms-settings:easeofaccess-audio	windows	mono	audio|sound|output|system|downmix
+ms-settings:sound-devices	windows	disabled|hidden|missing|disappeared|add back|get back	audio|sound|playback|recording	devices?
+ms-settings:sound	windows	beeps?|beeping|dings?|chimes?|system sounds?|error sounds?|windows sounds?|alert sounds?	turn|stop|off|disable|get rid|mute|silence|change|annoying	!alarm|timer
+ms-settings:sound	shared	headphone jack|headphones?|headset|earphones|earbuds|speakers?|hdmi|audio device|sound device|audio output|sound output	audio|sound|play|volume|output	force|swap|switch|change|route|low|quiet|wrong|default|through|back|fix|weird|suddenly|crackling	!spotify|youtube|song|video
+ms-settings:sound	windows	audio device|sound device|playback device|output device|audio output	swap|switch|change|set|default|choose
+ms-settings:sound	windows	master volume|system volume|windows volume	control|adjust|change|fine tune
+ms-settings:apps-volume	windows	mute|silence|volume|quieter|louder|turn down|turn up|disable	programs?|apps?|applications?|browser|chrome|edge|firefox|discord|games?|steam|teams|zoom	audio|sound|music|volume|permanently|completely|only|just|coming	!tab|video|microphone|mic|ad|ads|button|notifications?
+ms-settings:sound-defaultinputproperties	windows	microphone|mic	volume|level|quiet|low|loud|sensitivity|boost|louder|test|noise	!mute|unmute
+ms-settings:privacy-microphone	windows	microphone|mic	access|permission|allow|block|spy|spying|listening	!you|your
+ms-settings:privacy-webcam	windows	camera|webcam	access|permission|allow|block|disable|turn off	!open
+my bluetooth is not working	windows	bluetooth	gone|missing|disappeared|vanished|not there|not showing|broken|greyed out|grayed out
+ms-settings:bluetooth	windows	bluetooth	turn on|enable|activate|switch on	!device|speaker|headphones?|headset|without|and
+ms-settings:bluetooth	windows	bluetooth	turn off|disable|deactivate|switch off	!device|speaker|headphones?|headset|without|and
+my wifi is not working	windows	wifi|internet|wireless|network connection	poor|slow|weak|drops?|dropping|disconnects?|disconnected|disconnecting|disconnections?|unstable|bad|keeps|cuts out|gone|missing	!search|speed test|connect to
+ms-settings:network-mobilehotspot	windows	hotspot|share my (?:internet|wifi|connection)|wifi router|access point
+ms-settings:network-status	windows	wifi|wireless|network|ethernet	private|public
+ms-settings:network-wifi	windows	wifi|wireless	details?|detailed|information|info|password|speed|signal|strength|properties|channel	!website|account|google
+ms-settings:network-wifisettings	windows	wifi|wireless|network	forget|saved|remember|remove|automatically	!drive
+ms-settings:printers	shared	printers?|scanner	default|properties|preferences|settings|remove|add|install|queue|share|connected|set ?up|configure|rename	!paper|page|this document
+take a screenshot of part of the screen	windows	screen ?shots?|snip|screen ?grab|capture	part|area|region|section|portion|selection|piece|select	screen ?shots?|snip|screen|screen ?grab	!settings|app|record|video
+screenshot the main screen	windows	screen ?shots?	only|just	main|primary|one	screen|monitor|display
+show my clipboard history	windows	clipboard	view|manage|see|contents|history|previous|earlier|multiple|list|old	!clear|delete|empty|wipe|disable|turn off
+ms-settings:storagepolicies	windows	temp(?:orary)? files|junk files?|cache files|recycle bin	schedule|automatic|automatically|regularly|every (?:day|week|month)|on a schedule
+ms-settings:storagerecommendations	windows	temp(?:orary)? files|junk files?|cache files|unused files|leftover files	clean|clear|delete|remove|get rid|free	!schedule|automatic|automatically|every|browser|chrome|edge|firefox
+ms-settings:storagesense	windows	free|clear|clean|make|more|need|gain|reclaim|low|out of	space|room	hard drives?|drives?|disks?|computer|pc|laptop|storage|ssd|c	!google drive|onedrive|icloud
+ms-settings:storagesense	windows	storage|disk|hard drive|c drive|ssd	filling|fills|full|taking up|takes up|using|eating|used	!google|icloud|onedrive|phone
+ms-settings:storagesense	windows	largest|biggest|most space|huge	files?|folders?|directories|directory|apps|programs|space	!this folder|downloads|documents|desktop|pictures|here
+my microphone is not working	windows	microphone|mic	not working|isnt working|doesnt work|stopped working|not picking up|not detected|broken|no sound
+the app is not responding	windows	apps?|applications?|programs?|explorer|explorer exe	not responding|isnt responding|stopped responding|stuck|frozen|hung|locked up
+my computer is slow	windows	computer|pc|laptop|windows|programs|apps|everything	slow|slower|less slow|speed up|faster|sluggish|lagg?(?:y|ing|s)|freez(?:es|ing|e)|hangs?|stutter(?:s|ing)?	!mouse|video|typing|internet|wifi|startup|start up|boot|download
+ms-settings:startupapps	windows	startup|start up|start ?ing up|at boot|boot|log ?in|sign in|when windows starts|when i turn on|when my (?:pc|computer) starts|by itself|automatically	apps?|programs?|applications?|spotify|discord|steam|teams|onedrive|skype|opens?|opening|starts?|starting|launch(?:es|ing)?	stop|disable|prevent|remove|turn off|keep|keeps|manage|change|add|slow|which	!video|videos|download|downloads|play|update|updates|song
+ms-settings:windowsupdate-history	windows	updates?	history|installed|uninstall|remove|undo|roll back	windows|update|updates|history	!app|apps|game
+ms-settings:windowsupdate	windows	windows updates?|system updates?|weekly update|automatic updates?|auto updates?	cancel|pause|stop|delay|postpone|doing|progress|status|information|schedule|restart|restarting|disable|turn off|block|install|stuck|slow|get
+ms-settings:windowsupdate-activehours	windows	restart|restarts|restarting|reboots?|rebooting	updates?|by itself|on its own	stop|prevent|keeps|while|during|hours
+ms-settings:batterysaver	windows	battery	stats|statistics|usage|life|report|health|save|saver|drain|draining|drains|last|longer|increase|improve|extend|percentage|using	!phone|mouse|headphones?|headset|controller|airpods
+ms-settings:powersleep	windows	power plans?|power mode|power options?|high performance|best performance|performance mode|power settings|power saving
+ms-settings:powersleep	windows	screen|monitor|display	turns? off|turning off|goes (?:dark|black|off)|going (?:dark|black|off)|times? out|timeout|dims?|dimming	too (?:fast|soon|quickly)|by itself|after|minutes?|automatically|keeps|stop|prevent|longer	!game|video
+ms-settings:devices-touchpad	windows	touch ?pad|track ?pad	turn|toggle|disable|enable|off|on|gestures?|sensitivity|speed|scroll|scrolling|change|tap|settings
+ms-settings:mousetouchpad	windows	mouse|scroll wheel	acceleration|precision|double click|left handed|buttons|scrolls?|scrolling|scroll direction|sensitivity|dpi|wrong way	!text|page|move|down|up|to the
+ms-settings:regionlanguage	windows	keyboard	layouts?|languages?|qwerty|azerty|qwertz|switching|us keyboard	!shortcut|shortcuts
+ms-settings:regionlanguage	windows	system|windows|computers?|pc|laptop|display	language	!translate|programming|website|page
+ms-settings:typing	windows	autocorrect|auto correct|spell ?check(?:er|ing)?|text suggestions|typing suggestions	windows|turn|disable|enable|stop|off|on	!word|document|outlook|docs
+ms-settings:dateandtime	windows	clock|time zone|system time|computer time|windows time|date and time	wrong|change|set|fix|sync|incorrect|off|24 hour|automatically|adjust|behind|ahead	!alarm|timer|meeting|copy
+ms-settings:regionformatting	windows	date format|24 hour|military time|time format|decimal (?:comma|point)|currency format	change|set|use|show|display|switch|clock|windows
+ms-settings:signinoptions	windows	pin|password|fingerprint|face (?:id|unlock|recognition)|windows hello	windows|login|log in|sign in|pc|computer|laptop|startup|lock screen	!website|wifi|email|account on|save|taskbar|start|manager|google
+ms-settings:otherusers	windows	users?|user accounts?|accounts?|guest	add|create|new|delete|remove|another|second	windows|pc|computer|laptop	!email|website|google|microsoft teams
+ms-settings:defaultapps	windows	default|always open|opens? with|open with	browser|pdfs?|photos?|pictures?|images?|videos?|music|mail|apps?|programs?|file types?|links?|jpg|png|txt|html	make|set|change|choose|associate|associations?|wrong|always|stop	!this file
+ms-settings:notifications	windows	notifications?|pop ?ups?|toasts?	windows|pc|computer|laptop|app|apps|bottom right|corner|all	stop|turn off|disable|get rid|block|annoying|silence|hide|fewer	!website|chrome|browser|page|ads?|clear
+ms-settings:multitasking	windows	snap|snapping|snap layouts?|alt tab|aero|window corners	turn|disable|enable|stop|off|change|annoying	!photo|picture|chat
+ms-settings:clipboard	windows	clipboard	sync|syncing|across devices|turn on|turn off|enable|disable|settings
+ms-settings:remotedesktop	windows	remote desktop|remote access|remote into	enable|allow|turn on|disable|turn off|set ?up|block
+ms-settings:about	windows	pc name|computer name|computers name|specs|specifications|how much ram|which windows|windows version|graphics card|system info(?:rmation)?	change|rename|see|show|find|check|tell|get|view	!game|website
+ms-settings:gaming-gamebar	windows	game bar|xbox bar	disable|turn off|stop|remove|get rid|enable|keeps|annoying
+ms-settings:fonts	windows	fonts?	install|uninstall|add|delete|installed	!word|document|slide
+ms-settings:appsfeatures	windows	programs?|apps?|applications?|software|bloatware	uninstall|bloatware|get rid of|completely remove	windows|pc|computer|laptop|programs?|apps?|software|bloatware|installed	!taskbar|startup|start up|start menu|update|notifications?
+ms-settings:network-vpn	windows	vpn	set ?up|add|connect|configure|turn|enable|disable|remove
+ms-settings:network-proxy	windows	proxy	set ?up|disable|turn off|turn on|enable|change|configure|remove
+ms-settings:network-advancedsettings	windows	network	reset|adapters?|drivers?	!password
+ms-settings:privacy-location	windows	location	windows|pc|computer|laptop|tracking|services	turn|disable|enable|stop|off|allow|block	!share|map|maps|website|file
+ms-settings:windowsdefender	windows	virus|viruses|malware|defender|firewall|antivirus|windows security	scan|check|turn|disable|enable|off|on|remove|allow|settings	!download|website
+ms-settings:troubleshoot	windows	troubleshoot|troubleshooter	windows|pc|computer|laptop|run
+ms-settings:recovery	windows	reset|factory reset|reinstall|fresh start|wipe	windows|pc|computer|laptop	!password|pin|network|settings|router|name

@@ -282,6 +282,7 @@ public static partial class Desktop
         switch(name){
             case "notifications" or "clear notifications":WindowsKeys(ct,guard,0x5B,'N');break;
             case "quick":WindowsKeys(ct,guard,0x5B,'A');break;
+            case "start":WindowsKeys(ct,guard,0x5B);break;
             case "clipboard":WindowsKeys(ct,guard,0x5B,'V');break;
             case "networks":Open("ms-availablenetworks:");break;
             case "record":Open("ms-screenclip:?type=recording");break;
@@ -295,7 +296,7 @@ public static partial class Desktop
         if(name=="clear notifications" && seen)return ClearNotes(GetForegroundWindow(),ct,guard);
         if(name=="clear notifications")return "I didn’t see your notifications open, so I cleared nothing.";
         return (name,seen) switch{
-            ("notifications",true)=>"Here are your notifications.",("quick",true)=>"Here are the quick settings.",("clipboard",true)=>"Here’s your clipboard history. Click one to paste it.",
+            ("notifications",true)=>"Here are your notifications.",("quick",true)=>"Here are the quick settings.",("start",true)=>"The start menu is open.",("clipboard",true)=>"Here’s your clipboard history. Click one to paste it.",
             ("networks",true)=>"Here are the networks. Type a password yourself.",("record",true)=>"Drag over the part to record, then press Start.",
             _=>"I asked Windows for it, but I didn’t see it open."};
     }

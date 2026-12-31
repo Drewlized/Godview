@@ -210,7 +210,7 @@ public partial class Popup
             if(control.Kind=="media" && control.Scope=="" && control.Action!="replay" && VideoContext(target))return null;
             return await OfferWindowsPlan(q,WindowsPlan.Of([control],null),target,token);
         }
-        if(WindowsPlan.Parse(cmd,browser,Actions.SpokenNumber) is not {} plan)return await NamedWindowTurn(q,target,token);
+        if(WindowsPlan.Parse(cmd,browser,Actions.SpokenNumber) is not {} plan)return await NamedWindowTurn(q,target,token) ?? await WindowsWordsTurn(q,target,token);
         if(plan.Changes && WindowsControl.OnlyAsks(q))return null;
         return await OfferWindowsPlan(q,plan,target,token);
     }

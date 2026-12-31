@@ -77,6 +77,7 @@ partial class Popup{
     Shelf files=>new(this);
     void Did(string what){lock(Done)Done.Add(what);}
     // Word is open and closes without a question of its own.
+    Task<string?> WindowsWordsTurn(string q,IntPtr target,CancellationToken token)=>Task.FromResult<string?>(null);
     async Task<string?> NamedWindowTurn(string q,IntPtr target,CancellationToken token,bool click=false){
         if(q!="close word")return null;
         if(click)await Review(q,"Close Word?","Close",token,true);

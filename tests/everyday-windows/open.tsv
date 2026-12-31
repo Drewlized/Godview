@@ -1,0 +1,84 @@
+# Titles of posts on Super User (CC BY-SA) and in Windows groups on Reddit, in their writers' own words. Only 'How do I' and 'in Windows 10' were cut off.
+# number, words, windows that are open first, where it comes from
+f01	maximize a window	notepad main; msedge left	reddit r/techsupport
+f02	quickly position two windows side by side	notepad main; msedge left	Super User
+f03	close all open windows at once	notepad main; msedge left; mspaint right	Super User
+f04	show seconds taskbar	notepad main; msedge left	Super User
+f05	display seconds in the taskbar clock	notepad main; msedge left	Super User
+f06	open the start menu	notepad main; msedge left	reddit r/Windows10
+f07	change the color of the taskbar	notepad main; msedge left	Super User
+f08	move window to other monitor by using keyboard shortcuts	notepad main; msedge left	Super User
+f09	open a new browser window on a different screen	msedge main; notepad left	Super User
+f10	hide common desktop icons on my profile	notepad main; msedge left	Super User
+f11	arrange my desktop icons in rigidly alphabetical order	notepad main; msedge left	Super User
+f12	rename Virtual Desktops v1511	notepad main; msedge left	Super User
+f13	move a window that's out of bounds	notepad main; mspaint right	Super User
+f14	hide window without closing	notepad main; msedge left	Super User
+f15	customize taskbar icons	notepad main; msedge left	Super User
+f16	change the default monitor in multiple monitor PC	notepad main; msedge left	Super User
+f17	setup Dual Monitors	notepad main; msedge left	Super User
+f18	disable a laptop display while using an external display	notepad main; msedge left	Super User
+f19	display the same screen on differnt monitors	notepad main; msedge left	Super User
+f20	detect again the second monitor	notepad main; msedge left	Super User
+f21	quickly switch monitors on multi-monitor setup	notepad main; msedge left	Super User
+f22	get different background images on my dual monitors	notepad main; msedge left	Super User
+f23	change the order of extended displays	notepad main; msedge left	Super User
+f24	turn on DPI scaling for just one monitor	notepad main; msedge left	Super User
+f25	let full-screen be on specific monitor	msedge main; notepad left	Super User
+f26	fill up the entire screen on my external monitor	msedge main; notepad left	Super User
+f27	invert all colors on the monitor	notepad main; msedge left	Super User
+f28	unmute my microphone	notepad main; msedge left	Super User
+f29	disable browser audio	chrome main; notepad left	Super User
+f30	completely mute Chrome, permanently	chrome main; notepad left	Super User
+f31	mute all sound coming from a program	notepad main; msedge left	Super User
+f32	change volume of music in Chrome	chrome main; notepad left	Super User
+f33	swap back my audio device	notepad main; msedge left	Super User
+f34	add back disabled audio devices	notepad main; msedge left	Super User
+f35	control the master volume	notepad main; msedge left	Super User
+f36	completely disable the microphone	notepad main; msedge left	Super User
+f37	force audio to play through headphone jack	notepad main; msedge left	Super User
+f38	downmix all system audio to mono	notepad main; msedge left	Super User
+f39	turn off all the beep sounds	notepad main; msedge left	Super User
+f40	fix no sound output from speakers or headphones	notepad main; msedge left	Super User
+f41	My headphone Volume suddenly so low (Windows 10)	notepad main; msedge left	reddit r/techsupport
+f42	My microphone on my headset is not working	notepad main; msedge left	reddit r/Windows10
+f43	enable bluetooth connections	notepad main; msedge left	Super User
+f44	turn on the Bluetooth of my laptop	notepad main; msedge left	Super User
+f45	Windows 10 laptop bluetooth gone	notepad main; msedge left	reddit r/techsupport
+f46	connect to wifi when it disconnected	notepad main; msedge left	Super User
+f47	turn my laptop into a hotspot	notepad main; msedge left	Super User
+f48	set my wireless network to be private instead of public	notepad main; msedge left	Super User
+f49	check more detailed information on a wireless network	notepad main; msedge left	Super User
+f50	troubleshoot poor wifi performance	notepad main; msedge left	Super User
+f51	make the connected printer the default printer	notepad main; msedge left	Super User
+f52	change the default properties of a printer	notepad main; msedge left	Super User
+f53	screenshot part of the screen	notepad main; msedge left	Super User
+f54	take a screenshot that includes the mouse cursor	notepad main; msedge left	Super User
+f55	get a screenshot of only main screen using key combination	notepad main; msedge left	Super User
+f56	view and manage clipboard contents	notepad main; msedge left	Super User
+f57	copy the current date and time to clipboard	notepad main; msedge left	Super User
+f58	adjust screen resolution	notepad main; msedge left	Super User
+f59	set my computer's resolution to 1366X768	notepad main; msedge left	Super User
+f60	Can't adjust screen brightness	notepad main; msedge left	Super User
+f61	fine-tune my screen brightness	notepad main; msedge left	Super User
+f62	see a large font size with a high resolution	notepad main; msedge left	Super User
+f63	change text cursor color	notepad main; msedge left	Super User
+f64	determine if an application is not responding	notepad main; msedge left	Super User
+f65	fix Windows 10 explorer.exe not responding	notepad main; msedge left	Super User
+f66	make your computer less slow	notepad main; msedge left	reddit r/computers
+f67	My computer keeps freezing. What could it be	notepad main; msedge left	Super User
+f68	speed up my programs that open up slow	notepad main; msedge left	reddit r/techsupport
+f69	get more information on what Windows Update is doing	notepad main; msedge left	Super User
+f70	search Update History	notepad main; msedge left	Super User
+f71	Windows 10 weekly update how to cancel	notepad main; msedge left	Super User
+f72	free space on a hard drive	notepad main; msedge left	Super User
+f73	My storage keeps filling up like crazy	notepad main; msedge left	reddit r/techsupport
+f74	remove recycle bin icon from desktop	notepad main; msedge left	Super User
+f75	schedule automatically clean the temporary files	notepad main; msedge left	Super User
+f76	find the largest directories or largest files	notepad main; msedge left	Super User
+f77	obtain battery stats	notepad main; msedge left	Super User
+f78	create a custom power plan	notepad main; msedge left	Super User
+f79	increase my laptop battery life	notepad main; msedge left	Super User
+f80	quickly & easily toggle touchpad on and off	notepad main; msedge left	Super User
+f81	get rid of extra keyboard layouts	notepad main; msedge left	Super User
+f82	change the Windows 10 system language	notepad main; msedge left	Super User

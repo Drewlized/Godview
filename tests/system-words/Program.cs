@@ -18,6 +18,7 @@ string Job(string q)
     return Part(j, "Kind") + ":" + Part(j, "Action") + (what == "" ? "" : ":" + what) + (n == 0 ? "" : ":" + n) + (s == 0 ? "" : "x" + s);
 }
 foreach (var (q, want) in new[] {
+    ("open the start menu", "Panel:start"), ("completely disable the microphone", "Mic:mute"), ("set my computer's resolution to 1366X768", "Mode:size:1366x768"),
     ("connect my headphones", "Panel:bluetooth"),
     ("connect to my AirPods", "Panel:bluetooth"),
     ("disconnect my headphones", "Panel:bluetooth"),

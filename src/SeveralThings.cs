@@ -499,6 +499,7 @@ internal static partial class SeveralThings
         if(VolumeRequest.Read(q)!=null)return Is(PartKind.Sound);
         // This one also accepts words that it doesn't know. Here every word has to be placed.
         if(SoundRequest.Resolve(q) is {} sound)return sound.StartsWith("set ",StringComparison.Ordinal) || loudness.IsMatch(cmd)?Is(PartKind.Sound):null;
+        if(ScreenJob.Read(q) is {Reads:false} arranged)return arranged.InList is {} among?Is(among):null;
         if(DesktopRequest.Read(q)!=null)return Is(PartKind.Windows);
         if(folder.Match(cmd) is {Success:true} known)return Is(PartKind.Folder,char.ToUpperInvariant(known.Groups["name"].Value[0])+known.Groups["name"].Value[1..]);
         if(cmd is "open file explorer" or "show file explorer")return Is(PartKind.App,"File Explorer");

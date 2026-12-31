@@ -51,6 +51,8 @@ internal static class ReplyChange{
         if(Ok(move)){
             if(move.Groups["there"].Success)return new(Kind.Move,"there");
             if(move.Groups["corner"].Success)return new(Kind.Move,move.Groups["corner"].Value.ToLowerInvariant().Replace('-',' '));
+            // "Drag this over to screen two" means the window. An answer goes away by itself.
+            if(Regex.IsMatch(move.Groups["maybe"].Value,"^(?:this|that)$",Options))return null;
             if(ReplyDisplay.Display(move.Groups["display"].Value) is {} display)return new(Kind.Move,"display:"+display);
             return null;
         }
