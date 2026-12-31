@@ -703,6 +703,7 @@ public partial class Popup : Window
                     if(own!=""){Thread(q,own);if(Live)Caption(own);}
                     return;
                 }
+                panel?.Leave(true);
                 // Another request closes that question.
                 if(windowsAsked.Own!=null)windowsAsked=windowsAsked with{Own=null};
             }
