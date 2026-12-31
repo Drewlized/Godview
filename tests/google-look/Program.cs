@@ -1,7 +1,7 @@
 // Looks at how Google Sheets and Google Docs answer Windows, with Google's own public samples. Read only, no sign-in, nothing is changed.
 // Only for GitHub's computers.
 using System.IO;using System.Diagnostics;using System.Runtime.InteropServices;using System.Text;using System.Windows.Automation;
-var done=new ManualResetEvent(false);var thread=new Thread(()=>{try{Look.Run(args);}catch(Exception e){Console.WriteLine("ERROR "+e);}done.Set();});thread.SetApartmentState(ApartmentState.STA);thread.Start();done.WaitOne(TimeSpan.FromMinutes(6));Environment.Exit(0);
+var done=new ManualResetEvent(false);var thread=new Thread(()=>{try{Look.Run(args);}catch(Exception e){Look.Say("ERROR "+e);}done.Set();});thread.SetApartmentState(ApartmentState.STA);thread.Start();done.WaitOne(TimeSpan.FromMinutes(6));Environment.Exit(0);
 static class Look
 {
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(nint h);[DllImport("user32.dll")] static extern nint GetForegroundWindow();
@@ -10,7 +10,7 @@ static class Look
     static string Cut(string? s,int n)=>(s??"").Replace("\r","\\r").Replace("\n","\\n").Replace("\t","\\t") is var t && t.Length>n?t[..n]+"…":(s??"").Replace("\r","\\r").Replace("\n","\\n").Replace("\t","\\t");
     static string Val(AutomationElement e){try{return e.TryGetCurrentPattern(ValuePattern.Pattern,out var p)?((ValuePattern)p).Current.Value+(((ValuePattern)p).Current.IsReadOnly?" (read only)":""):"-";}catch(Exception x){return x.GetType().Name;}}
     static string Tell(AutomationElement e){try{var c=e.Current;return $"{c.ControlType.ProgrammaticName[12..]} “{Cut(c.Name,90)}” id={c.AutomationId} class={Cut(c.ClassName,50)} value={Cut(Val(e),120)} focus={c.HasKeyboardFocus} at={c.BoundingRectangle}";}catch(Exception x){return x.GetType().Name;}}
-    static void Say(string s)=>Console.WriteLine(s);
+    static readonly StreamWriter Log=new("look.txt"){AutoFlush=true};internal static void Say(string s)=>Log.WriteLine(s);
     static void Keys(string keys,int wait=700){System.Windows.Forms.SendKeys.SendWait(keys);Thread.Sleep(wait);}
     static void Focus(string after)=>Say($"   focus after {after}: "+Tell(AutomationElement.FocusedElement));
     static void Clip(string what,int html=2500)
@@ -27,7 +27,7 @@ static class Look
     }
     static nint Open(string chrome,string url,string profile,string wanted)
     {
-        Process.Start(new ProcessStartInfo(chrome){ArgumentList={"--no-first-run","--no-default-browser-check","--start-maximized","--lang=en-US","--user-data-dir="+profile,url}});
+        Process.Start(new ProcessStartInfo(chrome){UseShellExecute=true,ArgumentList={"--no-first-run","--no-default-browser-check","--start-maximized","--lang=en-US","--user-data-dir="+profile,url}});
         nint h=0;for(int i=0;i<80 && h==0;i++){Thread.Sleep(500);h=Process.GetProcessesByName("chrome").Select(p=>p.MainWindowHandle).FirstOrDefault(w=>w!=0 && Title(w).Contains(wanted));}
         if(h==0){h=Process.GetProcessesByName("chrome").Select(p=>p.MainWindowHandle).FirstOrDefault(w=>w!=0);Say("NOT the expected title: "+Title(h));}
         SetForegroundWindow(h);Thread.Sleep(6000);Say("window: "+Title(h)+" front="+(GetForegroundWindow()==h));return h;

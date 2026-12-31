@@ -10,7 +10,7 @@ concurrency:
 jobs:
   look:
     runs-on: windows-2025
-    timeout-minutes: 15
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,5 +21,10 @@ jobs:
       - shell: pwsh
         run: |
           (New-Object -ComObject Shell.Application).MinimizeAll()
-          dotnet run -c Release --project tests/google-look 2>&1 | Out-File look.txt -Encoding utf8
-          Get-Content look.txt
+          dotnet build -c Release tests/google-look -o out -v q
+          $p = Start-Process out/GoogleLook.exe -PassThru -WindowStyle Minimized
+          if (!$p.WaitForExit(420000)) { "It took too long" }
+      - if: always()
+        timeout-minutes: 1
+        shell: pwsh
+        run: Get-Content look.txt -Encoding utf8
