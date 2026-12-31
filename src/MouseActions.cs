@@ -303,7 +303,7 @@ public static partial class Desktop
             if(explorer && shows==null && (item.Kind=="TreeItem" || IsFolder(item)))shows=true;
             if(shows==false || shows==null && explorer)
                 return new(false,Ask:$"Open “{label}”? "+(shows==false?"It could start a program.":"I can’t tell whether it is a folder, a file or a program."));
-            if(LastingEffect(Shown(item)))return new(false,Ask:$"Double-click “{label}”? That could have a lasting effect.");
+            if(LastingEffect(Shown(item)) || UnclearCommand(item.Kind,Shown(item)))return new(false,Ask:$"Double-click “{label}”? That could have a lasting effect.");
             return named?new(true):new(false,Ask:$"Open “{label}”? You didn’t name it.");
         }
         if(!int.TryParse(to,out _) || ResolveItem(h,to,0,0) is not {} target || ReferenceEquals(target,item))return No("Which place should I drop it on? Say its name.");
