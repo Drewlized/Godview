@@ -118,6 +118,7 @@ public partial class Popup{
         var p=Asked();
         Check((await Say(p,"two"))!.StartsWith("Switched to Outlook") && Desktop.Focused==2 && p.previous==2 && p.reviews==0,"the choice switches");
         Check(p.NextPick()==null,"a list answers once");
+        p=Asked();p.DropWindowPick(true);p.DropWindowsQuestion();Check(p.AnswersWindowPick("the first one") && !p.AnswersWindowPick("open Paint") && p.TakeWindowPick() is {} typed && p.NextPick()==null,"a typed answer still reaches its list after the open questions were cleared, once");
         p=Asked();Check(await Say(p,"open Paint")==null && p.NextPick()==null && Desktop.Focused==0,"another request drops the list");
         p=Asked();p.Now=45001;Check(p.NextPick()==null,"an old list cannot catch a later “two”");
         p=Asked();Check((await Say(p,"none"))!.Contains("left") && Desktop.Focused==0,"none of them");

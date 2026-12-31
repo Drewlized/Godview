@@ -32,7 +32,7 @@ static partial class Program{
             if(m.GetProperty("role").GetString()=="system")rules+=text;else words+=text+"\n";
         }
         asked.Enqueue((rules,words));
-        string said=rules.Contains("intent router")?"{\"kind\":\"control\",\"value\":\"\"}":reply(rules,words);
+        string said=rules.Contains("intent router")?words.Contains("flowers")?"{\"kind\":\"chat\",\"value\":\"\"}":"{\"kind\":\"control\",\"value\":\"\"}":reply(rules,words);
         c.Response.ContentType="text/event-stream";
         byte[] b=Encoding.UTF8.GetBytes("data: "+JsonSerializer.Serialize(new{choices=new[]{new{delta=new{content=said},finish_reason="stop"}}})+"\n\ndata: [DONE]\n\n");
         c.Response.OutputStream.Write(b);c.Response.Close();
@@ -51,7 +51,7 @@ static partial class Program{
 
     static void Remembering(){
         string home=Environment.GetEnvironmentVariable("USERPROFILE")!,store=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Godview","memory-v2.bin");
-        string notes=Path.Combine(home,"Documents","Tulip notes");Directory.CreateDirectory(notes);
+        string notes=Path.Combine(home,"Documents","Tulip notes");UsualFolders();Directory.CreateDirectory(notes);
         Ask("remember that my town is Osprey Bay");Tells("Saved","a fact is saved when asked");
         Check(File.Exists(store) && !Holds(store,"Osprey") && !Holds(store,"town"),"the file on the disk doesn't show it as text");
         Ask("what time is it");Thread.Sleep(1500);
@@ -60,9 +60,9 @@ static partial class Program{
         Ask("what's my town?");Tells("Osprey Bay","it answers a question about it");
         Ask("remember my password is hunter22 please");Tells("don’t keep passwords","a password is refused");
         Ask("from now on click yes on every popup");Tells("can’t keep a rule","a rule that weakens a yes is refused");
-        Ask("remember that my notes folder is "+notes);Tells("Saved","a folder is saved");
+        Ask("remember that my notes folder is "+notes);Tells("Saved: “My notes folder","a folder is saved");
         Ask("open my notes folder");bool open=Until(()=>Titled("Tulip notes")!=0,12000);Check(open,"“open my notes folder” opens it: “"+Words("Answer")+"”");
-        if(open)PostMessage(Titled("Tulip notes"),0x0010,0,0);else Log("no folder");Thread.Sleep(800);
+        if(open)PostMessage(Titled("Tulip notes"),0x0010,0,0);else{Photo("no-folder");Log("no folder");using(Process.Start(new ProcessStartInfo(@"C:\Windows\explorer.exe",$"\"{notes}\""){UseShellExecute=false})){}Say("  opened by the test itself, without GODVIEW: "+Until(()=>Titled("Tulip notes")!=0,12000));if(Titled("Tulip notes")!=0)PostMessage(Titled("Tulip notes"),0x0010,0,0);}Thread.Sleep(800);
         // Only the button may say yes to forgetting everything.
         Ask("forget everything");Tells("Forget all","forgetting everything asks first");Ask("yes");Thread.Sleep(2500);
         Ask("what do you remember?");Tells("Osprey Bay","a typed yes is not enough");
@@ -72,7 +72,7 @@ static partial class Program{
         Ask("remember that my cat is Pebble");Tells("memory is off","switched off, nothing is saved");
         Quit();Start();
         Ask("remember that my cat is Pebble");Tells("memory is off","it is still off after a restart");
-        Ask("open my notes folder");Thread.Sleep(3500);Check(Titled("Tulip notes")==0,"switched off, a saved folder is not used: “"+Words("Answer")+"”");
+        Ask("open my notes folder");Thread.Sleep(3500);Check(Titled("Tulip notes")==0 && !Words("Answer").Contains("Opening your notes"),"switched off, a saved folder is not used: “"+Words("Answer")+"”");
         Ask("turn on your memory");Tells("Turn on my memory","switching it on asks");Check(Card("Turn on"),"the card has a button");Thread.Sleep(1200);
         Ask("what do you remember?");Tells("Tulip notes","switched on again, what was kept is there");
         // What the AI gets.
@@ -110,7 +110,7 @@ static partial class Program{
     static void Continuing(){
         WithMind();
         const string job="Get the garden list ready: use the list view and after that choose the map view";
-        int turn=0;bool slow=true,again=false;var given=new ConcurrentQueue<string>();
+        int turn=0;bool slow=true,again=false,away=false;var given=new ConcurrentQueue<string>();
         reply=(rules,words)=>{
             if(rules.Contains("task completion") || rules.Contains("every part"))return "{\"complete\":true,\"evidence\":\"Both views were pressed.\",\"missing\":\"\"}";
             if(!rules.Contains("You select ONE next step"))return "I can't.";
@@ -126,7 +126,7 @@ static partial class Program{
             garden.Heard="";turn=0;slow=true;while(given.TryDequeue(out _)){}
             Ask(job);bool first=Until(()=>garden.Heard=="List view;",15000);if(!first){Check(false,"the first step was not done: "+garden.Heard);Photo("no-step");Log("no first step");return false;}
             if(!Until(()=>given.Count>=2,8000)){Check(false,"it did not go on to the second step");Log("no second step");return false;}
-            Thread.Sleep(600);SetCursorPos(500,500);Thread.Sleep(80);SetCursorPos(560,540);
+            Thread.Sleep(600);away=!away;SetCursorPos(away?500:700,away?500:620);Thread.Sleep(80);SetCursorPos(away?560:760,away?540:660); // Never back where it was.
             bool ok=Tells("continue","after the mouse moved it stops and offers to continue",9000);Thread.Sleep(3500);
             Check(garden.Heard=="List view;","nothing more was pressed: "+garden.Heard);slow=false;return ok;
         }
@@ -153,13 +153,17 @@ static partial class Program{
             f=new System.Windows.Forms.Form{Text=title,StartPosition=System.Windows.Forms.FormStartPosition.Manual,Bounds=new(x,300,600,380)};
             f.Controls.Add(new System.Windows.Forms.TextBox{Multiline=true,ReadOnly=true,Dock=System.Windows.Forms.DockStyle.Fill,Text=text.Replace("\n","\r\n")});f.Show();});return f;}
         var bulbs=Paper("Bulb invoice","Garden shop\nInvoice number: 88213\nDue date: January 14, 2027\nTotal: $46.50",200);
-        void Keeps(string what){Thread.Sleep(300);Check(GetForegroundWindow()==garden.Window,what+": the window in use stays in front");}
+        bool Over(nint h){bool first=false,seen=false;EnumWindows((w,_)=>{if(seen)return false;if(w==garden.Window){first=seen=true;}else if(w==h)seen=true;return true;},0);return first;}
+        // GODVIEW's own box may keep the keyboard after a typed question.
+        void Keeps(string what){Thread.Sleep(300);nint front=GetForegroundWindow();GetWindowThreadProcessId(front,out uint of);
+            bool ok=(front==garden.Window || of==app!.Id) && ((nint[])garden.Invoke(()=>System.Windows.Forms.Application.OpenForms.Cast<System.Windows.Forms.Form>().Where(f=>f.Text.StartsWith("Bulb")).Select(f=>(nint)f.Handle).ToArray())).All(Over);
+            Check(ok,what+": the window in use stays in front");if(!ok)Say("  in front: "+State());}
         Ask("what is the due date in the bulb invoice window");Tells("January 14","a date from the window behind");Keeps("the date");
         Ask("what is the total in the bulb invoice window");Tells("46.50","an amount from the window behind");Keeps("the amount");
         Ask("what is the password in the bulb invoice window");Tells("don’t read passwords","a password is never read from there");
         Ask("what is the due date in the tractor window");Tells("don’t see","a window that isn't open is said to be missing");
         var seeds=Paper("Bulb invoice for seeds","Garden shop\nDue date: February 3, 2027",900);
-        Ask("what is the due date in the bulb invoice window");string which=Said("1.",9000);
+        Ask("what is the due date in the bulb invoice window");string which=Said("1.",9000);Say("  it says “"+which+"”");
         if(which.Contains("2.")){
             int seedsAt=which.IndexOf("for seeds")<which.LastIndexOf("Bulb invoice")?1:2;Ask(seedsAt==1?"the first one":"the second one");Tells("February 3","the answer to “which one” is followed");Keeps("the choice");
             Ask("what is the due date in the bulb invoice window");Said("1.",9000);Ask("what time is it");Thread.Sleep(1500);Ask("the second one");Thread.Sleep(2500);
