@@ -265,18 +265,17 @@ Insert	Shape	Symbol Shapes
 Insert	Shape	Star Shapes
 Insert	Shape	Callout Shapes
 Insert	Shape	Flowchart Shapes
-Insert	Columns
 Insert	Content from Document
 Insert	Text Box
 Insert	Comment
 Insert	Frame	Insert Frame Interactively
 Insert	Frame	Frame
-Insert	Insert Fontwork
+Insert	Fontwork
 Insert	Caption
 Insert	Hyperlink
 Insert	Bookmark
 Insert	Cross-reference
-Insert	Symbol
+Insert	Special Character
 Insert	Formatting Mark	Insert No-break Space
 Insert	Formatting Mark	Insert Non-breaking Hyphen
 Insert	Formatting Mark	Insert Soft Hyphen
@@ -338,7 +337,7 @@ Format	Align Text	Top
 Format	Align Text	Center
 Format	Align Text	Bottom
 Format	Clone Formatting
-Format	Clear
+Format	Clear Direct Formatting
 Format	Spotlight	Spotlight Character Direct Formatting
 Format	Spotlight	Spotlight Paragraph Styles
 Format	Spotlight	Spotlight Character Styles
@@ -364,7 +363,7 @@ Format	Bullets and Numbering
 Format	Theme
 Format	Page Style
 Format	Title Page
-Format	Format All Comments
+Format	Comments
 Format	Asian Phonetic Guide
 Format	Columns
 Format	Watermark
@@ -399,7 +398,7 @@ Format	Frame and Object	Unlink Frames
 Format	Frame and Object	Frame or Object Properties
 Format	Name
 Format	Alt Text
-Format	Anchor Menu
+Format	Anchor
 Format	Wrap	None
 Format	Wrap	Parallel
 Format	Wrap	Optimal
@@ -454,7 +453,7 @@ Styles	Update
 Styles	New Style from Selection
 Styles	Load Styles from Template
 Styles	Styles
-Table	Table
+Table	Insert Table
 Table	Insert	Insert Rows Above
 Table	Insert	Insert Rows Below
 Table	Insert	Rows
@@ -482,7 +481,7 @@ Table	Merge Table
 Table	Split Table
 Table	Protect Cells
 Table	Unprotect Cells
-Table	Table Styles
+Table	AutoFormat Styles
 Table	Number Format
 Table	Number Recognition
 Table	Header Rows Repeat Across Pages
@@ -491,9 +490,9 @@ Table	Convert	Text to Table
 Table	Convert	Table to Text
 Table	Edit Formula
 Table	Sort
-Table	Table Properties
-Form	Toggle Design Mode
-Form	Form Control Wizards
+Table	Properties
+Form	Design Mode
+Form	Control Wizards
 Form	Label
 Form	Text Box
 Form	Check Box
@@ -528,7 +527,7 @@ Form	Content Controls	Drop-Down List Content Control
 Form	Content Controls	Date Content Control
 Form	Content Controls	Content Control Properties
 Tools	Spelling
-Tools	Auto Spellcheck
+Tools	Automatic Spell Checking
 Tools	Thesaurus
 Tools	Language	For Selection
 Tools	Language	For Paragraph
@@ -537,6 +536,7 @@ Tools	Language	Hyphenation
 Tools	Language	Chinese Conversion
 Tools	Language	Hangul/Hanja Conversion
 Tools	Language	More Dictionaries Online
+Tools	AutoCorrect Options
 Tools	Word Count
 Tools	Accessibility Check
 Tools	Automatic Accessibility Checking

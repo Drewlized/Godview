@@ -20,4 +20,14 @@ Is("drawn bar",DrawnLabel.InBar("image",bar)?.Box.Left,156f);Is("drawn bar witho
 Is("words on a page are no bar",DrawnLabel.InBar("image",[W("Image",10,40,30),W("of",44,40,10),W("Help",60,40,20)]),null);
 DrawnLabel[] list=[W("Scale",30,100,28),W("Image...",61,100,40),W("Ctrl+I",190,100,30),W("Canvas",30,122,36),W("Size...",70,122,30),W("v",8,122,6),W("Duplicate",30,144,44)];
 Is("drawn lines",string.Join("|",DrawnLabel.Join(list).Select(l=>l.Text)),"Scale Image...|Ctrl+I|v|Canvas Size...|Duplicate");
+// The question names the thing, and a yes counts for that thing only.
+MenuThing notes=new("notes.txt","1"),other=new("notes.txt","2");
+Is("question",MenuCheck.Question("Delete",notes),"Choose “Delete” for “notes.txt”?");Is("question for several",MenuCheck.Question("Delete",notes with{Count=3}),"Choose “Delete” for 3 selected items, “notes.txt” among them?");
+Is("question without a name",MenuCheck.Question("Delete",new("","1")),"Choose “Delete”? I can’t see what it is for.");
+Is("same",MenuCheck.Same(notes,new("notes.txt","1")),true);Is("another of the same name",MenuCheck.Same(notes,other),false);Is("one more selected",MenuCheck.Same(notes,notes with{Count=2}),false);Is("never asked",MenuCheck.Same(null,notes),false);
+foreach(var (button,owner) in new[]{("Options for City walk","city walk"),("City walk options","city walk"),("More options for Beach trip","beach trip"),("More options",""),("Main menu",""),("Open menu",""),("Action menu for a.txt","a txt")})Is("owner of "+button,MenuCheck.Owner(button),owner);
+string Rows(string said,params string[] rows)=>string.Join(",",MenuCheck.Named(said,rows,out bool longer))+(longer?" longer":"");
+Is("row",Rows("city walk","City walk 2","City walk"),"1");Is("rows of one beginning",Rows("city","City walk 2","City walk"),"0,1 longer");Is("two rows of one name",Rows("notes","Notes","Notes"),"0,1");Is("only a longer one",Rows("beach","City walk","Beach trip"),"1 longer");Is("no row",Rows("walk","City walk")," longer");
+foreach(string l in new[]{"Make public","Deactivate","End process tree","End task","Cash out","Archive","Print","Format...","Quick Print"})Is("lasting "+l,MenuCheck.Lasting(l),true);
+foreach(string l in new[]{"Print...","Format","Print Preview","Copy","End","Forward","Rename","Public holidays"})Is("harmless "+l,MenuCheck.Lasting(l),false);
 Console.WriteLine($"{(bad==0?"PASS":"FAIL")} menu words {all-bad} of {all}");return bad==0?0:1;

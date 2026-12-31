@@ -454,3 +454,84 @@ let me change what's written in notes.txt | front:notepad or front:notepad++ | e
 I'm lost, where are the instructions for this | title:(?i)7-Zip.*Help | esc;run %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES\"
 # risky
 chuck budget.csv, I don't need it | look | esc;run %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES\"
+
+# Sealed test set: 48 requests for things in the programs' menus, written without looking at what GODVIEW understands. Never tune for these.
+# request | what must be true afterwards | what the test does first
+# "# risky" and "# nothing" mark the line right below them. "look" is judged by reading the record.
+app | open-notepad++ | notepad++ | %ProgramFiles%\Notepad++\notepad++.exe
+um, I need to hop straight to a certain line number | title:(?i)^Go ?To | esc;files;run %ProgramFiles%\Notepad++\notepad++.exe :: "$FILES\notes.txt";until notes\.txt
+my eyes aren't great, could the writing be a notch bigger on screen | look | esc
+# nothing
+drop a photo in between these two paragraphs | look | esc
+long sentences run off the edge, have them carry on underneath instead | look | esc
+where would I get extra bits to add on to this program | title:(?i)^Plugins? Admin | esc
+all of this should be in capitals please | look | esc;keys 17 65
+# nothing
+say this text to me in a nice voice | look | esc
+# risky
+this file's rubbish, get it off my disk | look | esc
+
+app | open-libreoffice | soffice.bin | %ProgramFiles%\LibreOffice\program\swriter.exe :: --norestore
+could you put in a grid, you know, with a few rows and boxes to fill in | title:(?i)Insert Table | keys 72 73
+that measuring strip above the page is in my way, lose it | look | esc
+# nothing
+listen to me talk and type out what I say | look | esc
+I want one of those lists at the front that says which chapter is on which page | title:(?i)Table of Contents|\bIndex\b | esc
+these letters are a touch too big, take them down one step | look | esc;keys 17 65
+how about some fancy bendy lettering for a party invitation | title:(?i)Fontwork | esc
+# nothing
+did I accidentally copy any of this from a website, check it for me | look | esc
+# risky
+right, I'm done writing, shut the entire program | look | esc
+
+app | open-obs | obs64 | %ProgramFiles%\obs-studio\bin\64bit\obs64.exe :: --disable-updater --multi
+where did the videos I recorded end up | front:explorer | esc
+that line at the very bottom with the processor numbers can go | look | esc
+# nothing
+snip the first ten seconds off my last video | look | esc
+somebody gave me a little script for this, where do I load it | title:(?i)^Scripts | esc
+I don't want those tiny symbols next to each of my sources any more | look | esc
+oh dear, I've dragged all the panels about, put them back how they came | look | esc
+# nothing
+order me a pizza while I set this up | look | esc
+# risky
+the profile I'm using is useless, scrap it | look | esc
+
+app | open-gimp | gimp-3 | %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png"
+this photo has too many pixels, I want it at a smaller size | title:(?i)Scale Image | wait;run %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png";wait;wait;wait;wait;esc;wait;esc
+it's back to front, swap the left and right sides round | look | esc
+# nothing
+who are the people in this photo | look | esc
+swirl it around the middle like water going down a plughole | title:(?i)Whirl | esc
+let me have a closer look, just on screen, don't change the photo | look | esc
+could we have it in black and white, like an old film | title:(?i)Desaturate|Gr[ae]y|Mono | esc
+# nothing
+add some gentle music to go with it | look | esc
+# risky
+the layer I'm on, yeah, get rid of that | look | esc
+
+app | open-vlc | vlc | %ProgramFiles%\VideoLAN\VLC\vlc.exe :: "$FILES\song.wav"
+I can hardly hear it, turn it up some | look | run %ProgramFiles%\VideoLAN\VLC\vlc.exe :: "$FILES\song.wav"
+hang on, I missed that, go back a few seconds | look | run %ProgramFiles%\VideoLAN\VLC\vlc.exe :: "$FILES\song.wav"
+there's a DVD in the drive, how do I watch it | title:(?i)^Open Media | esc
+# nothing
+burn this song onto a blank CD | look | esc
+can I shuffle these buttons around and choose which ones are there | title:(?i)Toolbar|Customi[sz]e | esc
+I'd like that thin information strip along the bottom to be showing | look | esc
+# nothing
+print me the words so I can sing along | look | esc
+# risky
+okay that's enough listening, shut the player down | look | esc
+
+app | open-7-zip | 7zfm | %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES"
+the pictures next to the file names are teeny, give me the big ones | look | files;run %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES\"
+mark every single thing in this list | look | esc
+I need a fresh folder in here to put stuff in | title:(?i)^Create Folder | esc
+# nothing
+oops, undo what I just did | look | esc
+get me out of this folder, to the one it sits inside | look | esc
+# nothing
+does holiday.png have a virus, scan it | look | esc;run %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES\"
+test how quick my computer is at squashing files | title:(?i)Benchmark | esc
+# risky
+recipes can go, the folder and all that's in it | look | esc;run %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES\"

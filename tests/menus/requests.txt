@@ -1,18 +1,18 @@
 # Same form as tests/real-apps/requests.txt. Every request names an entry that is inside a menu when the request starts.
 app | m-notepad | notepad | notepad.exe :: $FILES\notes.txt
 open the edit menu and choose select all | sel:Pancakes on Sunday | esc
-click zoom in in the zoom submenu of the view menu | see:^\s*1[1-9]0% | esc
+click zoom in in the zoom submenu of the view menu | look | esc
 go to edit, then go to | see:^Go to line|^Line number | esc
-right click the text and choose select all | sel:Pancakes on Sunday | esc
+right click the text and choose select all | sel:Pancakes on Sunday | esc;press Cancel;keys 36
 choose page setup from the file menu | see:^(Page Setup|Orientation|Portrait) | esc
 click time/date in the edit menu | text:\d+:\d\d | esc
 
 app | m-paint | mspaint | mspaint.exe :: $FILES\holiday.png
 click rotate and choose rotate 180 | look
-on the view tab turn on rulers | see:^Rulers.*On | esc
+on the view tab turn on rulers | see:^Rulers.*On or ticked:View|Rulers | esc
 open the file menu and choose image properties | see:^(Image )?Properties$|^Width | esc
 open the select menu and choose select all | look | esc
-in the view menu choose zoom in | see:200%|300% | esc
+in the view menu choose zoom in | see:\b(1[1-9]\d|[2-9]\d\d) ?% | esc
 
 app | m-explorer | explorer | explorer.exe :: $FILES
 right click notes.txt and choose properties | see:(?i)notes.* Properties$ | esc

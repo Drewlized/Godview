@@ -142,6 +142,14 @@ internal static class EntryWords
         Of(shown).Ideas.Any(i=>i[0]=='_' && !Views.Contains(i) && !Edits.Contains(i));
     /// <summary>A name that only stands for things that change the view or go back with one Undo.</summary>
     internal static bool Plain(string shown)=>Of(shown) is {Known:true} it && it.Ideas.Any(i=>i[0]=='_') && it.Ideas.All(i=>i[0]!='_' || Views.Contains(i) || Edits.Contains(i));
+    /// <summary>Whether both name one same idea or thing. "Play the songs" and "Fullscreen" share nothing.</summary>
+    internal static bool Shares(string said,string shown){var a=Of(said);var b=Of(shown);return a.Ideas.Concat(a.Things).Intersect(b.Ideas.Concat(b.Things)).Any(i=>i.Length>2);}
+    static readonly HashSet<string> Acts=[.."_mute _random _eraser _select _all _none _snapshot _faster _slower _volume _more _less".Split(' ')],
+        Switches=[.."_statusbar _toolbar _sidebar _ruler _grid _marks _linenumber _wrap _playlist _always _fullscreen".Split(' ')];
+    /// <summary>Only what the person sees on their own screen changes.</summary>
+    internal static bool ViewOnly(string shown)=>Of(shown) is {Known:true} it && it.Ideas.Any(i=>i[0]=='_') && it.Ideas.All(i=>i[0]!='_' || Views.Contains(i) && !Acts.Contains(i));
+    /// <summary>Something that is shown or not, with a tick in the menu.</summary>
+    internal static bool Switch(string shown)=>Of(shown).Ideas.Any(Switches.Contains);
     /// <summary>One Undo takes this back.</summary>
     internal static bool Undoes(string shown)=>Of(shown).Ideas is {Length:>0} ideas && ideas.Any(i=>Edits.Contains(i) && i is not ("_undo" or "_redo")) && ideas.All(i=>i[0]!='_' || Edits.Contains(i) || Views.Contains(i));
 

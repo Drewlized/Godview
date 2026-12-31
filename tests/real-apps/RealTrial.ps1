@@ -24,7 +24,8 @@ Set-Content "$files/notes.txt" "Buy milk`nCall the plumber`nPancakes on Sunday"
 Set-Content "$files/budget.csv" "month,food,rent`nJanuary,210,800`nFebruary,190,800"
 Set-Content "$files/../budget.fods" '<?xml version="1.0" encoding="UTF-8"?><office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.spreadsheet"><office:body><office:spreadsheet><table:table table:name="Budget"><table:table-row><table:table-cell office:value-type="string"><text:p>month</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>food</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>rent</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell office:value-type="string"><text:p>January</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>210</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>800</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell office:value-type="string"><text:p>February</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>190</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>800</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet></office:body></office:document>'
 # GIMP keeps its settings in a folder for each version.
-foreach($v in '3.0','3.2'){$null=New-Item -ItemType Directory -Force "$env:APPDATA/GIMP/$v";Set-Content "$env:APPDATA/GIMP/$v/gimprc" "(show-welcome-dialog no)`n(check-updates no)"}
+$gimp='3.2.8';$found=Get-Item "$env:ProgramFiles/GIMP 3/bin/gimp-3.exe" -ErrorAction SilentlyContinue;if($found.VersionInfo.ProductVersion -match '\d+\.\d+\.\d+'){$gimp=$Matches[0]}
+foreach($v in '3.0','3.2'){$null=New-Item -ItemType Directory -Force "$env:APPDATA/GIMP/$v";Set-Content "$env:APPDATA/GIMP/$v/gimprc" "(config-version `"$gimp`")`n(show-welcome-dialog no)`n(check-updates no)"}
 Set-Content "$files/../plan.svg" '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120"><rect x="20" y="20" width="80" height="50" fill="green"/></svg>'
 if($list -contains 'audacity' -and !(Test-Path "$env:ProgramFiles/Audacity/Audacity.exe")){
   $exe=Get-ChildItem $env:ProgramFiles,${env:ProgramFiles(x86)},$env:LOCALAPPDATA -Recurse -Depth 4 -Filter 'Audacity*.exe' -ErrorAction SilentlyContinue|Select-Object -First 3
@@ -62,6 +63,8 @@ if($LASTEXITCODE){throw 'Build failed'}
 $oobe='HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE';$null=New-Item -Force $oobe;Set-ItemProperty $oobe DisablePrivacyExperience 1 -Type DWord
 Get-Process WWAHost -ErrorAction SilentlyContinue|Stop-Process -Force
 $page=Start-Process pwsh -ArgumentList '-NoProfile','-File',"$PSScriptRoot/page.ps1" -PassThru -WindowStyle Hidden
+# The hosted Windows 11 opens a terminal for Linux again and again, in front of the program that is tested. This test needs no Linux.
+if($env:RUNNER_ARCH -eq 'ARM64'){$no='HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe';$null=New-Item -Force $no;Set-ItemProperty $no Debugger 'wscript.exe //B //Nologo'}
 try{
   $run=Start-Process "$work/app/Godview.exe" -WorkingDirectory $out -PassThru
   if(!$run.WaitForExit([int]($env:REAL_MINUTES ?? 110)*60000)){$run.Kill($true);Add-Content "$out/verification.txt" 'FAIL the test took too long'}

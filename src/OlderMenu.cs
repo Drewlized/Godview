@@ -35,7 +35,7 @@ public static partial class Desktop
         static T Ask<T>(Func<T> f,T other){try{return f();}catch(Exception e)when(e is COMException or ArgumentException or NotImplementedException or InvalidCastException or UnauthorizedAccessException or MissingMethodException){return other;}}
     }
 
-    static MenuAnswer? OlderMenu(nint h,uint pid,MenuRequest ask,string agreed,CancellationToken ct,Action guard)
+    static MenuAnswer? OlderMenu(nint h,uint pid,MenuRequest ask,string agreed,CancellationToken ct,Action guard,MenuThing? was)
     {
         if(ask.On!=null || ask.Tab || ask.Steps[0].StartsWith('@'))return null;
         // A program that doesn't answer must not hold this up.
@@ -63,12 +63,13 @@ public static partial class Desktop
         if(part is not {} entry)return null;
         string label=entry.Name;
         string name=Regex.Replace(Clean(label.Split('\t')[0],60),@"(?:\s+(?:(?:Ctrl|Alt|Shift)\s*\+\s*\S.*|F\d{1,2}))$|(?:…|\.{3})$","").TrimEnd('.','…',' ');
-        if(MenuNeedsYes(label,agreed,ask))return new($"Choose “{name}”?",label);
         Focus(h);guard();ct.ThrowIfCancellationRequested();RequireFocus(h);
+        if(MenuNeedsYes(label,"",ask) && MenuHold(label,name,agreed,MenuLook(h,ct),was,"",ask) is {} held)return held;
         if(Check(h)!=pid || entry.Name!=label)return null;
         var press=Task.Run(()=>entry.On.accDoDefaultAction(entry.Self));
         // It answers only when the window that this opens is closed again.
-        try{press.Wait(1200,ct);}catch(AggregateException){return null;}
+        try{press.Wait(1200,ct);}// It may have been carried out all the same, so no other way chooses it again.
+        catch(AggregateException){return new($"I chose “{name}”, but the program gave an error. Please check it.");}
         MenuTrip.Trace?.Invoke($"menu older “{label}” in “{menu}”");
         return new($"Chose “{name}”{(menu==""?"":$" in the {MenuTitle(MenuRequest.Label(menu))} menu")}."+MenuTrip.After(h,pid,ct,Regex.IsMatch(label,@"(?:…|\.{2,})(?:\s|$)")));
     }
@@ -112,6 +113,7 @@ public static partial class Desktop
             if(leaf==-1)All(at,ask.Steps[^1],first,1);
             else if(leaf>=0 && Inside(at[leaf]).Length==0)found.Add((at[leaf],first));
         }
+        MenuTrip.Trace?.Invoke($"menu older look “{string.Join(" > ",ask.Steps)}”: {found.Count}{(late()?" late":"")}{(found.Count>0?$" · state {found[0].Item1.State:x}":"")} · {string.Join(", ",at.Take(20).Select(k=>k.Name))}");
         if(late() || found.Count!=1 || (found[0].Item1.State&(1|0x8000))!=0)return default;
         return found[0];
     }

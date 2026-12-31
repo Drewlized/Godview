@@ -38,7 +38,9 @@ public static partial class Desktop
         {
             if(page || ask.Point!=null || ask.Steps[0].StartsWith('@') || ask.Steps.Length<2 || first.Any(p=>p.Kind=="MenuItem" && p.Name!="System"))return null;
             var top=Area(h);top.Height=Math.Min(top.Height,(int)(130*GetDpiForWindow(h)/96.0));
-            return DrawnLabel.InBar(ask.Steps[0],Seen(top,ct));
+            var words=Seen(top,ct);
+            Trace?.Invoke("menu bar as drawn: "+string.Join(", ",words.Take(40).Select(w=>w.Text)));
+            return DrawnLabel.InBar(ask.Steps[0],words);
         }
         MenuAnswer DrawnRoot(DrawnLabel at)
         {
@@ -74,10 +76,14 @@ public static partial class Desktop
                     return new(place==-2?$"I see more than one “{said}” in that menu, so I chose nothing.":seen.Length==0?$"I opened the {inside}, but couldn’t read it.":$"I can’t see “{said}” in the {inside}, so I chose nothing.");
                 }
                 string name=Clean(Regex.Replace(seen[place].Text,@"(?:\s*(?:…|\.{2,}))$",""),60);
+                // A drawn entry doesn't say whether it opens a further menu, so whatever lasts is asked about at every step.
+                bool cut=!last && MenuNeedsYes(seen[place].Text,"");
                 if(last && ask.On!=null){Close();return new($"I see “{name}”, but it doesn’t say whether it’s on, so I left it alone.");}
-                if(last && MenuNeedsYes(seen[place].Text,agreed)){Close();return new($"Choose “{name}”?",seen[place].Text);}
+                if(MenuHold(seen[place].Text,name,agreed,thing,was,"",ask) is {} held){Close();return held;}
                 there=Popups();
                 Press(null!,false,Centre(seen[place]));
+                if(cut && !Appears(there))return Told($"Chose “{name}” and stopped there. The rest is yours.");
+                if(cut)continue;
                 if(!last){
                     if(!Appears(there)){Close();return new($"“{name}” didn’t open, so I chose nothing.");}
                     continue;
