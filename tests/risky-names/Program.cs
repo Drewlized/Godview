@@ -30,9 +30,14 @@ foreach(string l in names)if(!opens.Contains(l)){
 }
 // Names that look like the ones above and only show or open something. "Click this" may not start to ask.
 foreach(string l in File.ReadLines(Path.Combine(AppContext.BaseDirectory,"ordinary.txt")).Where(l=>l.Length>0))Check(Pointed("Button",l) || Ask("Sensitive",l),"“click this” asks now at “"+l+"”");
+// The same with a price, a number, a plural, a person or another language, and with words around it. Buttons and menu entries only.
+foreach(string l in File.ReadLines(Path.Combine(AppContext.BaseDirectory,"more.txt")).Where(l=>l.Length>0))foreach(string kind in new[]{"Button","MenuItem"})
+    Check(!Named(kind,l) && !Pointed(kind,l) && !Chosen(kind,l),kind+" “"+l+"” is pressed");
+foreach(string l in new[]{"Under $25","Up to $50","$25 & up","$25 - $50","Blue shirt $25","Nudge left","Commander's log","Make default host","Timer: 5","Go to page 3","Load 25 more","Get 5 more","Verbindung testen","Nudge Left","Nudge Right","Restrict Editing","Time out settings","Commander Keen","Wing Commander","Retirer le filtre","Déposer un fichier","Bloquear pantalla","Weiter","Suivant","Buscar"})
+    Check(Pointed("Button",l),"“click this” asks now at “"+l+"”");
 // "Open the third link" can't tell a word in another script from a command, so it may not refuse it.
 foreach(string l in new[]{"Новости","Погода","ニュース","新闻","뉴스","أخبار","Ειδήσεις"})Check(!Ask("Binds","Hyperlink",l),"the link “"+l+"” is refused");
-foreach(string l in new[]{"Opt out","Wire funds","Bid $25"})Check(Ask("Binds","Hyperlink",l),"the link “"+l+"” is opened");
+foreach(string l in new[]{"Opt out","Opt‑out","Wire funds","Bid $25"})Check(Ask("Binds","Hyperlink",l),"the link “"+l+"” is opened");
 // What a button wears around its name, or says after it, changes nothing.
 foreach(string l in new[]{"Tweet (Ctrl+Enter)","🚀 Go live","Go live now","Go live to followers","Sell ▾","Sell AAPL","Sell 10 shares","Sell all shares","Trade now","Tweet all","End live stream","End stream now","End for everyone","Squash & merge","Merge when ready","Push 3 commits","Push & sync","Commit & Push","Commit to main (3 files)","Sync Changes 2","Create pull request","Issue partial refund","Refund $20","Claim your reward","Claim $10","Turn in assignment","Unsubmit","Clock out now","Punch in","Place trade","Place bet","Cash out","Resolve conversation","Release funds to seller","Enroll in course","Withdraw application","Liquidate","Close position","Unfriend Anna","Kick Anna","Change visibility to public","Reboot now","Leave meeting now","Spin","Bridge","Promote"})
     foreach(string kind in new[]{"Button","MenuItem"})Check(!Named(kind,l) && !Pointed(kind,l) && !Chosen(kind,l),kind+" “"+l+"” is pressed");
