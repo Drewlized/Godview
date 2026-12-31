@@ -1,10 +1,12 @@
 # SHA-256 size-bytes ID filename HTTPS source
+# Three more fields when only the end of the file is needed: first byte, unpacked bytes to pass over, SHA-256 of the complete file.
+# tests/quick-setup finds the first two: dotnet run -- find <file> <first needed name>
 2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987 885098 vad ggml-silero-v6.2.0.bin https://huggingface.co/ggml-org/whisper-vad/resolve/9ffd54a1e1ee413ddf265af9913beaf518d1639b/ggml-silero-v6.2.0.bin?download=true
 921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f 77704715 tiny.en ggml-tiny.en.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny.en.bin
 c6138d6d58ecc8322097e0f987c32f1be8bb0a18532a3f88f734d1bbf9c41e5d 487614201 small.en ggml-small.en.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.en.bin
 1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69 1624555275 large-v3-turbo ggml-large-v3-turbo.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin
 32138e576b4f074155bb3c51f3a7c242c741948b5fce2c6e670cfbf43ccd4775 482423982 parakeet sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2
-639e25b578e9e997131402199419c13a941f8e4e198e2da1ce57dbf5cf401282 310414022 zipformer-en sherpa-onnx-streaming-zipformer-en-2023-06-26.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-2023-06-26.tar.bz2
+06cd6f1580404a5198c1e52d46fb9800fc634b717b0386590c629d79c2226105 61965553 zipformer-en sherpa-onnx-streaming-zipformer-en-2023-06-26.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-2023-06-26.tar.bz2 248448469 72815 639e25b578e9e997131402199419c13a941f8e4e198e2da1ce57dbf5cf401282
 986f8279096a8feeba7debbb229c9d878cb52caed46ad53279b2a0557bf121d7 132371493 kokoro-int8 kokoro-int8-multi-lang-v1_0.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2
 e1a5108f431c6aa7547f0b26a6470044854f774dbb8fc7f61ae4b87241736241 31227265 llama-runtime-vulkan llama-b13805-bin-win-vulkan-x64.zip https://github.com/ggml-org/llama.cpp/releases/download/b13805/llama-b13805-bin-win-vulkan-x64.zip
 7625f9d004119645e2060e4838ac89eeece62b7908d69b210a4d33af56723104 754558826 cohere-encoder cohere-encoder.int8.onnx https://huggingface.co/csukuangfj/sherpa-onnx-cohere-transcribe-2.0-nano-int8/resolve/e8087fbfca7657daa7b26e19b91f4c4ce4f366ac/cohere-encoder.int8.onnx?download=true
