@@ -164,11 +164,12 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
         int wait=ways!=null && first && !step.Maybe?Math.Min(step.Wait,FirstMs):step.Wait;
         bool search=ways!=null && !step.Maybe && Target(step)!=null;
         // In a window at rest it won't come by itself. One look then says whether it is further down or in a menu.
-        int soon=search && first && wait>LookMs?LookMs:wait;
+        // After a press it may still be on its way. So then only a control that is there and scrolled away is brought into view early.
+        int soon=search && wait>LookMs?LookMs:wait;
         var (why,before,already,at)=await Reach(soon==step.Wait?step:Same(step,step with{Wait=soon}),next,proof,notes);
         bool looked=false;
         if(soon<wait && why==FastWhy.NotFound){
-            if(inbox.QuietMs>=LookMs){
+            if(inbox.QuietMs>=LookMs && (first || await ScrolledAway(step))){
                 looked=true;
                 ((why,before,already,at),step)=await Another(step,next,proof,notes,step.Wait-wait);
                 looked=why!=FastWhy.NotFound || Went.Count>0;
@@ -213,6 +214,9 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
         if(why==FastWhy.NotConfirmed && yours)Tried="I waited for you, and didn’t see this happen: "+step.Text;
         return new(why==FastWhy.NotConfirmed?FastWhy.Person:why,Label(step),Checked:true);
     }
+
+    async Task<bool> ScrolledAway(KnownStep step)=>await ways!.Survey(token) is {Busy:false} v &&
+        v.Controls.Where(c=>Ways.Matches(step,c)).ToArray() is {Length:>0} all && all.All(c=>!c.Shown && c.Enabled);
 
     // What shows that a step worked.
     readonly record struct Proof(KnownCheck? Then,FastTarget? Next){
