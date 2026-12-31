@@ -239,6 +239,10 @@ foreach(string line in new[]{"put everything but the videos in a folder|all file
     {var x=line.Split('|');Check(Conditions.Unmet(x[0],x[1],"","here folder Stuff")==null,"the plan has it: "+line+" → "+Conditions.Unmet(x[0],x[1],"","here folder Stuff"));}
 Check(Conditions.Unmet("put the songs i just downloaded in music","songs","music","folder Downloads")==null && Conditions.Unmet("put the songs i just downloaded in music","songs","music","folder Stuff")!=null,"what was downloaded lies in Downloads");
 Check(Conditions.Places("change the font everywhere but in the first paragraph")!=null && Conditions.Places("make every heading bold but the last")!=null,"a place in a text behind “but”");
+foreach(string but in new[]{"everything but the videos","all files minus the videos","all files save for the videos","everything but videos"}){
+    Fresh();Put("desktop/Stuff/a.jpg");Put("desktop/Stuff/b.mp4");
+    Do($"put {but} from Stuff in a new folder called Rest",Files("move",but,"Stuff","new folder","Rest"));Check(All()=="desktop/Stuff/Rest/a.jpg, desktop/Stuff/b.mp4","left out in other words: "+but+" → "+All());
+}
 foreach(string line in new[]{"move all photos where I'm not smiling to a folder|all pictures|Not Smiling","put the photos from christmas in a folder called christmas|all pictures|christmas","put the photos from before christmas in a folder|all pictures|Photos before Christmas","move the movies from my phone to a folder|all videos|"})
     {var x=line.Split('|');Check(Conditions.Unmet(x[0],x[1],x[2],"here folder Stuff")!=null,"another word for the same files: "+line);}
 // Words that the code can't look up find nothing or are refused. They never mean more files than were said.

@@ -280,7 +280,7 @@ internal static class ExplorerRequest
         var (bare,where)=TakePlace(raw);
         FileSet? except=null;
         // First, because "all PDFs except a.pdf" also ends like a file name.
-        if(M(bare,@"^(?<all>.+?),? (?:except|but not|other than|apart from|excluding|besides)(?: for)? (?<out>.+)$") is {Success:true} split){
+        if(M(bare,@"^(?<all>.+?),? (?:except|but not|but|minus|save|other than|apart from|excluding|besides)(?: for)? (?<out>.+)$") is {Success:true} split){
             except=Set(split.Groups["out"].Value,now);
             if(except==null)return null;
             except=except with{One=false};bare=split.Groups["all"].Value;
