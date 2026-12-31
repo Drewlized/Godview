@@ -25,18 +25,19 @@ public static partial class Desktop{
         if(shortForm!=cmd && Regex.IsMatch(shortForm,@"^(?:move|bring|put|send) (?:it|this|that|the window|this window|that window|the browser|this app|the app)$"))return cmd;
         return null;
     }
-    internal static string Place(IntPtr h,string q,CancellationToken ct){
+    internal static string Place(IntPtr h,string q,CancellationToken ct,Point? at=null){
         ct.ThrowIfCancellationRequested();
         if(!Viewable(h) || !Candidate(h))return "I could not verify a visible window to move.";
         var proc=ProcessName(Check(h));
         var screens=Monitors();var b=Bounds(h);
         var selected=SelectMonitor(q,screens,Dominant(screens,b));
         if(selected==null)return "Which display should I use?";
-        if(Dominant(screens,b)==selected){
+        bool stays=Dominant(screens,b)==selected;
+        if(stays && (at==null || IsZoomed(h))){
             return PlacementStillMatches(screens,Monitors(),b,selected)?"Already on display "+selected.Number+".":"The display layout changed. I couldn’t verify placement.";
         }
         var work=System.Windows.Forms.Screen.FromRectangle(selected.Bounds).WorkingArea;
-        bool zoom=IsZoomed(h);
+        bool zoom=IsZoomed(h);var fitted=Rectangle.Empty;
         ct.ThrowIfCancellationRequested();
         // From the restore onward, every exit must ask for maximized again. A slow
         // app handles both requests in order, even after this method gave up.
@@ -47,8 +48,9 @@ public static partial class Desktop{
             Thread.Sleep(100);b=Bounds(h);
         }
         var sourceWork=System.Windows.Forms.Screen.FromRectangle(b).WorkingArea;
-        var fitted=FitOnDisplay(b,sourceWork,work);
+        fitted=FitOnDisplay(b,sourceWork,work);
         if(fitted.IsEmpty)return "The display has no usable work area.";
+        if(at is {} spot)fitted=Around(fitted,spot,work);
         ct.ThrowIfCancellationRequested();
         if(!screens.SequenceEqual(Monitors()))return "The display layout changed. Please choose the display again.";
         if(System.Windows.Forms.Screen.FromRectangle(selected.Bounds).WorkingArea!=work)return "The display work area changed. Please choose the display again.";
@@ -61,7 +63,8 @@ public static partial class Desktop{
         ct.ThrowIfCancellationRequested();Thread.Sleep(120);
         bool moved=SpinWait.SpinUntil(()=>PlacementStillMatches(screens,Monitors(),Bounds(h),selected),650);
         if(!screens.SequenceEqual(Monitors()))return "The display layout changed. I couldn’t verify the new position.";
-        return moved?"Moved to display "+selected.Number+".":"I couldn’t verify the new position.";
+        if(moved && at!=null && stays && (Math.Abs(Bounds(h).X-fitted.X)>40 || Math.Abs(Bounds(h).Y-fitted.Y)>40))return "I couldn’t verify the new position.";
+        return moved?at!=null && stays?"Moved it there.":"Moved to display "+selected.Number+".":"I couldn’t verify the new position.";
     }
     internal static string LaunchDisplay(string q)=>RequestedMonitor(q)==null?"primary display":q;
     internal static bool PlacementStillMatches(Monitor[] original,Monitor[] current,Rectangle bounds,Monitor? expected)=>

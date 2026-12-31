@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <Godview Condition="'$(Godview)'==''">../..</Godview>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1"/>
+    <Compile Include="Program.cs"/>
+    <Compile Include="MadeUpVoice.cs"/>
+    <Compile Include="$(Godview)/src/SpokenRepair.cs"/>
+    <Compile Include="$(Godview)/src/SpokenDictation.cs"/>
+    <Compile Include="$(Godview)/src/PlainSpeech.cs"/>
+    <Compile Include="$(Godview)/src/StopRequest.cs" Condition="Exists('$(Godview)/src/StopRequest.cs')"/>
+    <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
+  </ItemGroup>
+  <!-- Copies the app's own code into a small host, because Popup needs WPF and Voice needs its models. -->
+  <UsingTask TaskName="Take" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup><Root ParameterType="System.String" Required="true"/><Target ParameterType="System.String" Required="true"/></ParameterGroup>
+    <Task><Using Namespace="System.IO"/><Code Type="Fragment" Language="cs"><![CDATA[
+      string Text(string file){return File.ReadAllText(Path.Combine(Root,"src",file));}
+      string Between(string file,string from,string to){
+        var text=Text(file);
+        int a=text.IndexOf(from,StringComparison.Ordinal);
+        int b=a<0?-1:text.IndexOf(to,a,StringComparison.Ordinal);
+        if(b<0)throw new Exception("Not found in "+file+": "+from);
+        return text.Substring(a,b-a)+"\n";
+      }
+      var reply=Text("SpokenReply.cs");
+      File.WriteAllText(Target,"using System.IO;using System.Text;using System.Runtime.InteropServices;using NAudio.Wave;\n"+reply.Substring(0,reply.IndexOf("public partial class Popup",StringComparison.Ordinal))+
+        "partial class Voice{\n"+
+        Between("Voice.cs","internal static readonly Regex SentenceBreaks","    internal static IEnumerable<string> SpeechParts(")+
+        Between("Voice.cs","internal static IEnumerable<string> SpeechParts(","    internal static string PrepareSpeech(")+
+        Between("Voice.cs","internal static string PrepareSpeech(","    // Bound queued PCM")+
+        Between("Voice.cs","internal Func<IWaveProvider,IWavePlayer>? TestPlayer","    internal static ProcessStartInfo PiperSettings")+
+        Between("Voice.cs","sealed class Metered(","    static OfflineTts LoadKokoro")+"}\n");
+    ]]></Code></Task>
+  </UsingTask>
+  <Target Name="TakeSources" BeforeTargets="CoreCompile;BeforeCompile"><Take Root="$(Godview)" Target="$(IntermediateOutputPath)Taken.cs"/></Target>
+</Project>
