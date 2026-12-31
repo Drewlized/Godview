@@ -61,7 +61,7 @@ public partial class Popup
         Flow(traceId,"creative "+(plan.Picture?.Kind.ToString()??plan.Video!.Kind.ToString()));
         if(plan.Picture is {} picture){
             Thread(q,"Working on a copy of your picture…");
-            return (await ImageJobs.Run(picture,plan.Files![0],Path.Combine(AppPaths.LocalDataRoot,"DrewOrbit","creative"),token)).Text;
+            return (await ImageJobs.Run(picture,plan.Files![0],AppPaths.Data("creative"),token)).Text;
         }
         var video=plan.Video!;
         Thread(q,video.Blender?"Blender is working. This can take a few minutes…":"Working on a copy of your video…");
