@@ -23,6 +23,8 @@ public static partial class Desktop
         readonly IntPtr window;readonly string process;AutomationElement box;TextPattern? texts;
         readonly bool lines,plainEnter;readonly nint native;readonly bool rich;uint input;
         internal bool TakesLines=>lines;
+        /// <summary>A document, where a message to somebody has no place.</summary>
+        internal bool Document=>plainEnter;
         DictationField(IntPtr window,string process,AutomationElement box){
             this.window=window;this.process=process;this.box=box;Texts();
             var c=box.Current;bool native=(c.ClassName??"").Contains("edit",StringComparison.OrdinalIgnoreCase) && c.NativeWindowHandle!=0;
@@ -48,7 +50,8 @@ public static partial class Desktop
                 var c=a.Current;
                 if(c.ControlType!=ControlType.Edit && c.ControlType!=ControlType.Document || !c.IsEnabled)return null;
                 if(c.IsPassword){refuse="That’s a password box. I leave those to you.";return null;}
-                if(Hosts.IsMatch(process) || process is "excel"){refuse="I can’t dictate into this app.";return null;}
+                // LibreOffice has one program for all. Only its Writer holds text.
+                if(Hosts.IsMatch(process) || process is "excel" or "et" or "scalc" || process.StartsWith("soffice") && !Name(h).Contains("Writer",StringComparison.OrdinalIgnoreCase)){refuse="I can’t dictate into this app.";return null;}
                 if(a.TryGetCurrentPattern(ValuePattern.Pattern,out var value)){if(((ValuePattern)value).Current.IsReadOnly)return null;}
                 else if(c.ControlType!=ControlType.Edit && !editors.IsMatch(process) && !(c.ClassName??"").Contains("rich",StringComparison.OrdinalIgnoreCase))return null;
                 // The title of a document can hold any word. The name of a box says what it is for.

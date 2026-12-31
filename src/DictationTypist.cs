@@ -22,7 +22,20 @@ internal sealed class DictationTypist(IDictationBox box)
     string shown="",locked="",last="";bool doubt;
     internal int Typed{get;private set;}
     internal int Locks{get;private set;}
+    bool blind;char end=' ';
+    /// <summary>The box doesn't tell what is in it. Then nobody knows what stands in front of the cursor.</summary>
+    internal bool Blind(){
+        if(!blind && box.Before(1)==null){blind=true;Locks++;if(last!="")locked=last;shown="";doubt=false;}
+        return blind;
+    }
     internal void Update(string wanted){
+        if(Blind()){
+            string more=Rest(wanted);last=locked=wanted;
+            if(more.Trim()=="")return;
+            if(Typed>0 && !char.IsWhiteSpace(end) && !char.IsWhiteSpace(more[0]) && !char.IsPunctuation(more[0]))more=" "+more;
+            box.Write("",more);Typed+=more.Length;end=more[^1];
+            return;
+        }
         string now=Rest(wanted);
         if(now==shown)return;
         // The app would not say what is there right after a change. Ask again now.
@@ -36,7 +49,7 @@ internal sealed class DictationTypist(IDictationBox box)
         int back=shown.Length-same;
         if(back==0 && add.Length==0){last=wanted;return;}
         if(locked.Length>0 && shown.Length==0)now=add;
-        box.Write(shown[same..],add);Typed+=add.Length;
+        box.Write(shown[same..],add);Typed+=add.Length;if(add.Length>0)end=add[^1];
         shown=now;last=wanted;
         doubt=!Settled();
     }

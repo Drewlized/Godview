@@ -99,7 +99,7 @@ public partial class Popup
         }
         void Tap(byte key){keybd_event(key,0,0,0);keybd_event(key,0,2,0);}
         SystemParametersInfo(0x2001,0,0,0);Speak.IsChecked=false;ListenEdges.IsChecked=false;
-        var mic=new CancellationTokenSource();live=mic;
+        CancellationTokenSource mic=new();live=mic;
         // A sentence arrives as it does from the microphone: words so far, then the end. slow gives the first letters time to appear.
         List<long> delays=new();
         async Task Say(string text,bool slow=true){
@@ -138,6 +138,7 @@ public partial class Popup
             Check(early.StartsWith("People open") && early.Length<60 && end.TrimEnd()=="People open the app and they say what they want and it is done.",app+": words appear while talking","["+early+"] then ["+end+"]");
             // The person types in between.
             await set("");Bring(h);await Task.Delay(150);await Begin();await Say("The first part.");await Flush();
+            for(int i=0;i<60 && !(await get()).Contains("The first part.");i++)await Task.Delay(250);
             Tap(35);foreach(char c in "XY")Tap((byte)c);await Task.Delay(300);await Say("The second part.");await Say("Scratch that.");await Say("The third part.");await Done();await Task.Delay(250);end=await get();
             Check(Regex.IsMatch(end,@"^The first part\.\s?xy\s?The third part\.\s*$",RegexOptions.IgnoreCase),app+": keys of the person in between stay","["+end+"]");
             DropDictation();dropRest=false;
@@ -182,6 +183,12 @@ public partial class Popup
                 // Escape key and mic off.
                 await Ask("set","plain","");Bring(window);await Task.Delay(120);await Begin();await Say("Before the stop.");await Flush();DropDictation();await Say("After the stop.",false);await Task.Delay(400);
                 Check((await Get("plain")).Trim()=="Before the stop.","Cancel ends it at once",await Get("plain"));StopTrialTurn();
+                // Whole sentences that are a stop, however long. Those about the microphone also turn it off.
+                foreach(var (word,off) in new[]{("Stop stop stop.",false),("Stop it right now.",false),("Go to sleep.",true),("Stop listening.",true),("End conversation.",true)}){
+                    await Ask("set","plain","");Bring(window);await Task.Delay(120);await Begin();await Say("Into the notes.");await Flush();await Say(word);await Task.Delay(700);string there=await Get("plain");
+                    Check(there.Trim()=="Into the notes." && writing==null && (live==null)==off,"“"+word+"” ends it"+(off?" and turns the microphone off":""),"["+there+"] live "+(live!=null));
+                    DropDictation();StopTrialTurn();mic=new();live=mic;
+                }
                 // Another window in front.
                 await Ask("set","plain","");Bring(window);await Task.Delay(120);await Begin();await Say("In the notes.");await Flush();
                 using(var pad=Process.Start(new ProcessStartInfo("notepad.exe"){UseShellExecute=true})){
@@ -206,7 +213,10 @@ public partial class Popup
                 else{
                     Task Set(string t){SendPlain(edit,0xB1,0,-1);SendText(edit,0xC2,1,t.Replace("\n","\r\n"));SendPlain(edit,0xB1,t.Length+9,t.Length+9);return Task.CompletedTask;}
                     Task<string> Get(){var b=new StringBuilder(5000);ReadText(edit,13,5000,b);return Task.FromResult(b.ToString().Replace("\r\n","\n").Replace('\r','\n'));}
-                    Bring(h);await Box("Notepad",h,Set,Get,true);await Set("");await Begin();await Say("Hello from Notepad.");await Say("New line.");await Say("It works.");await Done();Shot("notepad",h);
+                    Bring(h);await Box("Notepad",h,Set,Get,true);
+                    await Set("My own text.");Bring(h);await Task.Delay(150);string message=await Begin("Text him I'm coming.");await Task.Delay(500);string kept=await Get();
+                    Check(message=="NOT MINE" && writing==null && kept.TrimEnd()=="My own text.","Notepad: “text him” leaves the document alone",message+" ["+kept+"]");DropDictation();
+                    await Set("");await Begin();await Say("Hello from Notepad.");await Say("New line.");await Say("It works.");await Done();Shot("notepad",h);
                 }
                 foreach(var p in Process.GetProcessesByName("notepad"))try{p.Kill();}catch(Exception){}
             }
@@ -246,6 +256,12 @@ public partial class Popup
                         if(box!="one-line box" && browser=="Firefox")Log("NOTE Firefox "+box+(field==null?": no box":lineable?": several lines":": doesn't say that it holds several lines, so a new line becomes a space"));
                         else if(box!="one-line box")Check(lineable,browser+" "+box+": is known to hold several lines",field==null?"no box":"");
                         await Box(browser+" "+box,h,Set,async()=>{await Task.Delay(150);return Page().Text;},lineable);
+                    }
+                    // How fast this browser shows plain keys on this computer, without any of the code under test.
+                    {
+                        Tap(0x76);await Task.Delay(800);for(int i=0;i<400;i++)Tap((byte)(65+i%26));var plain=Stopwatch.StartNew();
+                        while(plain.ElapsedMilliseconds<60000 && Page().Text.Length<400)await Task.Delay(100);
+                        Log($"NOTE {browser} shows 400 plain keys after {plain.ElapsedMilliseconds/1000.0:0.0} s, {Page().Text.Length} there");
                     }
                     Check(Page().Sent==0,browser+": nothing was sent",Page().Sent.ToString());
                     Bring(h);Tap(0x78);await Task.Delay(500);string said=await Begin();Check(said.Contains("password") && writing==null,browser+": a password box is left alone",said);DropDictation();

@@ -140,7 +140,29 @@ foreach(var (q,rest,once) in new (string,string?,bool)[]{
     t.Update("hello world");Is(b.All,"Dear Anna, hello world. And more! texts here","takes back only its own");
 }
 {var b=new Fake("");var t=new DictationTypist(b);b.Auto=s=>s.Replace("teh","the");t.Update("teh cat");t.Update("teh cat sat");Is(b.All,"the cat sat","an app that corrects words itself");}
-{var b=new Fake("",false);var t=new DictationTypist(b);t.Update("one two");t.Update("one too");Is(b.All,"one too","an app that doesn't tell its text");b.Person("X");t.Update("one too many");Is(b.All,"one tooX many","and nothing is taken back after a key");}
+// The box doesn't tell its text: finished sentences go in, and nothing is ever taken back, not even when keys get lost.
+{
+    var b=new Fake("Mine. ",false);var t=new DictationTypist(b);True(t.Blind(),"it is known that the box tells nothing");
+    t.Update("Hello there.");t.Update("Hello there. See you on Monday.");Is(b.All,"Mine. Hello there. See you on Monday.","sentences go in");
+    t.Update("Hello there. See you on Tuesday.");Is(b.All,"Mine. Hello there. See you on Monday.","a correction takes nothing back");
+    t.Update("Hello there.");t.Update("Hello there. Bye now.");Is(b.All,"Mine. Hello there. See you on Monday. Bye now.","what comes after a taken back sentence still goes in");
+    t.Update("");t.Update("New start.");Is(b.All,"Mine. Hello there. See you on Monday. Bye now. New start.","also after everything was taken back");
+    b.Person("X");t.Update("New start. More.");True(b.All.EndsWith("New start.X More."),"and after a key");
+}
+{var b=new Fake("Mine.",false){Full=true};var t=new DictationTypist(b);t.Blind();t.Update("One two three.");t.Update("One.");t.Update("");Is(b.All,"Mine.","a full box that tells nothing keeps what was there");}
+{var d=new Dictation("",_=>new("I will be there on Monday.",[],[]));d.Hear("I will be");d.Hear("I will be there");True(d.Finished=="" && d.Text!="","words of a sentence that goes on are not finished");d.Ended();d.Finish([1f]);Is(d.Finished,"I will be there on Monday.","a finished sentence");}
+{var d=new Dictation("",x=>new(x[0]==0?"I will be there.":"Scratch that.",[],[]));d.Finish([0f]);True(d.Fixes==0,"no change yet");d.Finish([1f]);True(d.Fixes>0,"scratch that is a change");}
+// A whole sentence that is a stop, as the careful reader hears it.
+foreach(string word in new[]{"Stop, stop, stop.","Stop it right now.","Go to sleep.","Stop listening."}){
+    var d=new Dictation("",x=>new(x[0]==0?"Hello there.":word,[],[]),q=>q.ToLowerInvariant() is "go to sleep" or "stop listening",q=>StopRequest.Is(q));
+    d.Finish([0f]);var end=d.Finish([1f]);Is(d.Text,"Hello there.",word+" is not typed");True(end==(word[0]=='G' || word.Contains("listening")?DictationEnd.Request:DictationEnd.Stop),word+" ends it: "+end);
+}
+foreach(var (q,sends) in new[]{("Text him I'm coming.",true),("Message her that I'm late.",true),("Tell them I'm here.",true),("Reply to him that we are done.",true),("Write him that I'm late.",false),("Answer him that I'm coming at six.",false)})
+    True(DictationStart.Of(q) is {Once:true} s && s.Sends==sends,"goes to a document: "+q);
+foreach(string q in new[]{"Message him hello then press enter.","Text him hello and hit send.","Text him hello and then send it.","Answer them politely.","Reply to them all.","Reply to him first.","Respond to him nicely.","Answer her very politely please.","Take this down a notch.","Take that down from my wall.","Take this down please it is ugly."})
+    Is(DictationStart.Of(q)?.Text??"-","-",q);
+foreach(var (q,rest) in new[]{("Answer him definitely.","definitely."),("Tell him okay.","okay."),("Take this down: we need milk.","we need milk."),("Take this down, we need milk.","we need milk."),("Take this down.",""),("Write this down we need milk.","we need milk.")})
+    Is(DictationStart.Of(q)?.Text??"-",rest,q);
 // A browser on a very busy PC shows typed letters seconds later. Nothing gets locked or doubled because of that.
 {var b=new Slow(1500);var t=new DictationTypist(b);t.Update("The office. Bring a towel");t.Update("The office.");t.Update("The office. Bring your laptop.");Is(b.Now(),"The office. Bring your laptop.","an app that is late");Is(t.Locks+"","0","late letters lock nothing");}
 Console.WriteLine($"{passed} passed, {failed} failed");
@@ -156,7 +178,7 @@ sealed class Fake(string text,bool tells=true):IDictationBox{
     string left=text,right="";bool touched;internal Func<string,string>? Auto;internal string All=>left+right;
     public string? Before(int most)=>tells?left[Math.Max(0,left.Length-most)..]:null;
     public bool Touched(){bool t=touched;touched=false;return t;}
-    public void Write(string gone,string words){int back=gone.Length;left=left[..^back]+words;if(Auto!=null)left=Auto(left);}
+    internal bool Full;public void Write(string gone,string words){int back=gone.Length;if(Full){left=left[..^back];return;}left=left[..^back]+words;if(Auto!=null)left=Auto(left);}
     internal void Person(string s){left+=s;touched=true;}
     internal void Move(int at){string all=All;left=all[..at];right=all[at..];touched=true;}
 }

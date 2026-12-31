@@ -11,7 +11,7 @@ internal enum DictationEnd{None,Stop,Request}
 // One dictation. Sound goes in, the text that should be in the box comes out. The whole text is worked out
 // again after every sentence, so whoever types only has to make the box match it.
 // It lives in memory only and is gone when the dictation ends.
-internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<string,bool>? addressed=null)
+internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<string,bool>? addressed=null,Func<string,bool>? halts=null)
 {
     const int Rate=16000,Longest=28*Rate,Roll=12*Rate;
     const RegexOptions Any=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
@@ -27,6 +27,12 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
     readonly object gate=new();
     /// <summary>What should be in the box, behind the text that was there.</summary>
     internal string Text{get{lock(gate)return doc+string.Concat(waiting)+live;}}
+    /// <summary>Only the sentences that were read to their end.</summary>
+    internal string Finished{get{lock(gate)return doc;}}
+    /// <summary>How often the person changed something said before.</summary>
+    internal int Fixes{get;private set;}
+    /// <summary>What is being said now was no text.</summary>
+    internal void Drop(){lock(gate){live="";earlier=agreed=[];}}
 
     // ---- While somebody talks -------------------------------------------------------------------------------
     /// <summary>The sentence so far. A word is shown when two readings in a row agree about it.</summary>
@@ -117,7 +123,8 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
         if(OnlyCorrections && !IsCorrection(plain))return DictationEnd.Request;
         if(stop.IsMatch(plain))return DictationEnd.Stop;
         if(send.IsMatch(plain) || addressed?.Invoke(plain)==true)return DictationEnd.Request;
-        if(scratch.IsMatch(plain)){Commit(double.MaxValue);lock(gate){Scratch(ref done,marks);Show();}return DictationEnd.None;}
+        if(halts?.Invoke(plain)==true)return DictationEnd.Stop;
+        if(scratch.IsMatch(plain)){Fixes++;Commit(double.MaxValue);lock(gate){Scratch(ref done,marks);Show();}return DictationEnd.None;}
         bool alone=r.Times.Length==0;
         double start=0;sound=Trim(sound);
         if(run.Count>0 && !alone && run.Count+sound.Length<=Longest && !StartsCorrection(plain)){
@@ -132,6 +139,7 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
         parts.Add(start);run.AddRange(sound);current=said;lastSaid=said.Count;
         var (text,at,ended,changed)=Write(current,double.MaxValue);
         lock(gate){doc=text;docMarks=at;}
+        if(changed && !ended)Fixes++;
         if(changed || alone)Commit(double.MaxValue);
         else if(run.Count>Roll)Commit(RollAt());
         return ended?DictationEnd.Stop:DictationEnd.None;
@@ -318,24 +326,26 @@ internal static class DictationStart
     const string Lead=@"^(?:(?:please|okay|ok|now|and|so|hey|alright|can you|could you|would you|will you|i want you to|i['’]d like you to|i want to|i['’]d like to|let me|let['’]?s)[, ]+)*";
     static readonly Regex open=new(Lead+@"(?:(?:start|begin|do|turn on|switch on|take) (?:a |the |my |some )?(?:dictating|dictation|dictation mode|writing|typing|writing down)|(?:dictate|dictation|dictation mode))(?: now| here| please| for me| in here| in(?:to)? (?:this|the) (?:box|field|text box|window|document|note))*(?:$|[.!?]+$|[.:,!?]+\s+(?<rest>.+)$)",Any|RegexOptions.Singleline);
     static readonly Regex down=new(Lead+@"(?:(?:write|take|type|jot|note) (?:this|the following|that) down|put this down (?:in writing|as text)|(?:write|type|note) (?:down )?(?:what|everything|whatever) (?:i say|i['’]?m saying|i am saying|i tell you|i['’]?m going to say)|(?:write|type) (?:this|the following|down the following)(?=\s*(?:[:.,]|$)))(?: now| here| please| for me)*(?:$|[.!?]+$|[.:,!?]*\s+(?<rest>.+)$)",Any|RegexOptions.Singleline);
-    static readonly Regex reply=new(Lead+@"(?:answer|reply to|respond to|tell|write(?: back)?(?: to)?|text|message) (?<who>him|her|them)(?: back)?(?<link>,? that|,? saying|,? to say)?(?<link>[:,])? (?<rest>.+)$",Any|RegexOptions.Singleline);
+    static readonly Regex reply=new(Lead+@"(?<verb>answer|reply to|respond to|tell|write(?: back)?(?: to)?|text|message) (?<who>him|her|them)(?: back)?(?<link>,? that|,? saying|,? to say)?(?<link>[:,])? (?<rest>.+)$",Any|RegexOptions.Singleline);
 
     /// <summary>Null when it doesn't ask for dictation. Once is a single message, after which GODVIEW listens for requests again.</summary>
-    internal static (string Text,bool Once)? Of(string q){
+    internal static (string Text,bool Once,bool Sends)? Of(string q){
         q=q.Trim();
-        if(open.Match(q) is {Success:true} a)return (a.Groups["rest"].Value.Trim(),false);
+        if(open.Match(q) is {Success:true} a)return (a.Groups["rest"].Value.Trim(),false,false);
         if(down.Match(q) is {Success:true} d){
             string rest=d.Groups["rest"].Value.Trim();
+            // "Take this down a notch" is no text. After "take" it needs a mark or a pause in front.
+            if(rest!="" && Regex.IsMatch(q,Lead+@"take [\w ]+? down(?: now| here| please| for me)* [^.:,!?\s]",Any))return null;
             // "Write this down in my notes" names a place. That is another job.
-            return Regex.IsMatch(rest,@"^(?:in|into|on|onto|to|as|for|somewhere|and (?:send|save|open))\b",Any)?null:(rest,false);
+            return Regex.IsMatch(rest,@"^(?:in|into|on|onto|to|as|for|somewhere|and (?:send|save|open))\b",Any)?null:(rest,false,false);
         }
         if(reply.Match(q) is {Success:true} r){
             string rest=r.Groups["rest"].Value.Trim(),who=r.Groups["who"].Value.ToLowerInvariant();
-            if(Regex.IsMatch(rest,@"^(?:to|about|how|when|where|why|what|who|if|whether|on|in|via|with|an? |the |something|anything|this|it)\b|\b(?:and (?:send|press|click|open)|on (?:whatsapp|slack|discord|teams|messenger|instagram|telegram))\b",Any))return null;
-            if(Regex.IsMatch(rest,@"^(?:now|again|later|please|back|off|apart|down)[.!?]*$",Any))return null;
+            if(Regex.IsMatch(rest,@"^(?:to|about|how|when|where|why|what|who|if|whether|on|in|via|with|an? |the |something|anything|this|it)\b|\b(?:(?:and|then)(?: then)? (?:then )?(?:send|press|hit|click|open|submit|close)|(?:press|hit) (?:enter|send|return)|on (?:whatsapp|slack|discord|teams|messenger|instagram|telegram))\b",Any))return null;
+            if(Regex.IsMatch(rest,@"^(?:(?:very|more|really|a bit|a little) )?(?:now|again|later|soon|please|back|off|apart|down|all|both|first|last|next|only|too|instead|here|there|today|tonight|tomorrow|nice|short|formal|polite|friendly|(?!(?:absolutely|definitely|probably|certainly|exactly|totally|really|hopefully|sadly|unfortunately|possibly|clearly|obviously|actually)\b)\w+ly)(?: (?:and \w+ly|now|please|for me|of them|too))*[.!?]*$",Any))return null;
             // "Write her name" and "tell her mother" are about something of hers.
             if(who=="her" && !r.Groups["link"].Success && !Regex.IsMatch(rest,@"^(?:i|we|you|he|she|they|it|there|that|my|our|yes|yeah|no|okay|ok|sure|sorry|thanks|thank|hi|hello|hey|happy|good|congrat\w*|please|see|can|could|do|don['’]?t|are|is|will|let|come|call|great|nice|well|maybe|not|never|just)(?:['’]\w+)?\b",Any))return null;
-            return (Toward(rest,who),true);
+            return (Toward(rest,who),true,!Regex.IsMatch(r.Groups["verb"].Value,@"^(?:write|answer)",Any));
         }
         return null;
     }

@@ -28,11 +28,12 @@ public partial class Popup
         string before=field==null?"":await Task.Run(()=>field.Before(300)??"",token);
         token.ThrowIfCancellationRequested();
         if(live!=mic)return null;
-        // "Tell him …" without a box is a message for somebody. That goes the usual way.
-        if(field==null && ask.Once)return null;
+        // "Tell him …" without a box is a message for somebody. That goes the usual way. So does "text him …" while a
+        // document is open: nobody means the document.
+        if(ask.Once && (field==null || ask.Sends && field.Document))return null;
         if(refuse!=null)return refuse;
         DropDictation();
-        var w=new Writing(new Dictation(before,voice.Dictated,AssistantAddress.Named),mic,ask.Once){Field=field,Last=Now,Began=Now};
+        var w=new Writing(new Dictation(before,voice.Dictated,q=>AssistantAddress.Named(q) || ForMicrophone(q),q=>StopWords(q)),mic,ask.Once){Field=field,Last=Now,Began=Now};
         writing=w;lastLive="";priorSpeech="";
         if(ask.Text!="")w.Text.Add(ask.Text);
         w.Text.OnlyCorrections=ask.Once;
@@ -42,7 +43,7 @@ public partial class Popup
     }
     // One at a time, off the window's thread. It types the newest text and watches the box in between.
     async Task TypeAlong(Writing w){
-        DictationTypist? typist=null;long looked=0;string? why=null;
+        DictationTypist? typist=null;long looked=0;int fixes=0;string? why=null;
         try{
             while(!w.End.IsCancellationRequested){
                 await w.Changed.WaitAsync(250,w.End.Token);
@@ -57,7 +58,12 @@ public partial class Popup
                 typist??=new(w.Field);
                 bool all=Now-looked>900;if(all)looked=Now;
                 w.Field.Require(all);
-                typist.Update(w.Text.Text);w.Letters=typist.Typed;
+                // A box that doesn't tell its text gets only finished sentences, and nothing is taken back there.
+                bool blind=typist.Blind();
+                typist.Update(blind?w.Text.Finished:w.Text.Text);w.Letters=typist.Typed;
+                if(w.Text.Fixes is var now && now!=fixes){
+                    fixes=now;if(blind)_=Dispatcher.InvokeAsync(()=>{if(live==w.Mic)Caption("I can’t see the text in this box, so please correct that there.");});
+                }
                 if(last)break;
                 if(Now-w.Last>(w.Once?FixTime:QuietEnd)){why=w.Once?null:"It was quiet for two minutes, so I stopped writing.";break;}
             }
@@ -98,20 +104,27 @@ public partial class Popup
         if(Dictation.GoOn(w.Heard,Tidy(words)) is not {} all)return;
         w.Text.Hear(all);w.Changed.Release();
     }
+    // These are about the microphone and not about the writing. They do what they always do.
+    static bool ForMicrophone(string words)=>Actions.CommandText(words).ToLowerInvariant() is var q &&
+        (SleepMic(q) || Steering.MicrophoneOff(q) || System.Text.RegularExpressions.Regex.IsMatch(q,@"^(?:stop listening|go to sleep|end (?:the )?(?:conversation|voice|session))$"));
     /// <summary>True when these words are for the box.</summary>
     bool DictationWords(string words,bool final,float[] samples,CancellationToken token){
         if(dropRest){
             if(final)dropRest=false;
-            if(!StopWords(words))return true;
+            if(!StopWords(words) && !ForMicrophone(words))return true;
         }
         if(writing is not {} w)return false;
-        if(w.Once && (!final || !Dictation.MayCorrect(words))){
-            if(final && words.Trim()!="")DropDictation();
-            return false;
+        if(w.Once){
+            if(!final)return false;
+            // "No" and "wait" alone are for GODVIEW at once. The correction may still follow.
+            if(!StopWords(words) && !ForMicrophone(words) && (Halts(words) || words.Trim().Split(' ').Length==1))return false;
+            if(StopWords(words) || ForMicrophone(words) || !Dictation.MayCorrect(words)){if(words.Trim()!="")DropDictation();return false;}
         }
         if(!final){if(!string.IsNullOrWhiteSpace(words)){w.Talking=true;w.Last=Now;QuickWords(w,words);}return true;}
         w.Talking=false;w.HeardAt=0;w.Heard=[];
-        if(words.Split(' ').Length<=2 && StopWords(words)){Flow(phrase,"dictated writing stopped");FinishDictation(w,"Done writing.");return true;}
+        // A whole sentence that is a stop always wins, however long it is.
+        if(ForMicrophone(words)){Flow(phrase,"dictated writing left");w.Text.Drop();FinishDictation(w);return false;}
+        if(StopWords(words)){Flow(phrase,"dictated writing stopped");w.Text.Drop();FinishDictation(w,"Done writing.");return true;}
         if(samples.Length==0)return true;
         w.Last=Now;w.Text.Ended();
         bool mine=IsMine(words,samples);
@@ -132,12 +145,12 @@ public partial class Popup
             FinishAfter(w,end==DictationEnd.Stop?"Done writing.":null);
             // "Send it" and "Godview, …" are requests like any other, with the same questions.
             if(end==DictationEnd.Request && live==w.Mic && !token.IsCancellationRequested){
-                await w.Typing.WaitAsync(TimeSpan.FromSeconds(3),token);
+                try{await w.Typing.WaitAsync(TimeSpan.FromSeconds(3),token);}catch(TimeoutException){}
+                if(live!=w.Mic || token.IsCancellationRequested)return;
                 if(SpeakerFilter.Enabled)QueueSpeakerFinal(words,samples,token,true,false);
                 else{matching++;HandleWords(words,true,samples,token);}
             }
         }catch(OperationCanceledException){}
-        catch(TimeoutException){}
         catch(Exception e){w.Text.Skip();Flow(phrase,"dictated part failed "+e.GetType().Name);if(writing==w)Caption("I couldn’t read that sentence.");}
     }
     void FinishAfter(Writing w,string? say){
