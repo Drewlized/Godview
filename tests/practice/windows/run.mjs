@@ -41,11 +41,13 @@ async function until(fn, ms=8000) {
   } while(Date.now()<end);
   throw Error('condition timed out: '+fn.toString().slice(0,100));
 }
-const profile=process.env.PRACTICE_PROFILE;
-const portFile=profile+'/DevToolsActivePort';
-await until(()=>existsSync(portFile),30000);
-const port=read(portFile,'utf8').split('\n')[0];
-const tab=await until(async()=> (await (await fetch('http://127.0.0.1:'+port+'/json/list')).json()).find(x=>x.type==='page'));
+const port=process.env.PRACTICE_PORT;
+const tab=await until(async()=>{
+  try {
+    const response=await fetch('http://127.0.0.1:'+port+'/json/list');
+    return (await response.json()).find(x=>x.type==='page');
+  } catch {return false;}
+},45000);
 const socket=new WebSocket(tab.webSocketDebuggerUrl);
 await once(socket,'open');
 let seq=0;
