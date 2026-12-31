@@ -57,8 +57,8 @@ internal sealed class ImpressApp:ISlide
         if(Try(()=>doc.getCurrentController().getCurrentPage()) is {} seen){int n=Whole((object?)Get((dynamic)seen,"Number"));if(n>=1 && n<=ids.Length)current=ids[n-1];}
         var show=Show(of);int showing=0;
         if(show!=null){int at=Whole((object?)Try(()=>((dynamic)show).getCurrentSlideIndex()));if(at>=0 && at<ids.Length)showing=ids[at];}
-        // Its window is the one with the title that the document has now. When that isn't clear, -1 only says that there is a show.
-        nint on=show==null?0:Titled(LibreOffice.Text((object?)Try(()=>doc.getCurrentController().getFrame().getTitle())));
+        // Its window has a title that ends with the name of the document. When that isn't clear, -1 only says that there is a show.
+        nint on=show==null?0:ShowOf(LibreOffice.Text((object?)Try(()=>doc.getTitle())));
         return new(window,(string)Name(doc),(string)Path(doc),slides,current,[],show==null?0:on!=0 && on!=window?on:-1,showing,Yes((object?)doc.isReadonly()));
     }
     static object? Try(Func<object?> look){try{return look();}catch(Exception e)when(e is COMException or RuntimeBinderException){return null;}}

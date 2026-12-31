@@ -75,7 +75,9 @@ static class ImpressChecks
         // A show needs a screen, so only on Windows.
         if(!OperatingSystem.IsWindows())return;
         Fresh();string Windows()=>string.Join(" · ",global::Windows.All().Select(w=>w.Item2));
-        string started=Do("start the slide show");Console.WriteLine("the show: "+started+" Windows: "+Windows());check(View.Show!=0,"the show runs: "+started);
+        string started=Do("start the slide show");string Tell(Func<object?> look){try{return look()?.ToString()??"nothing";}catch(Exception e){return e.GetType().Name+" "+e.Message;}}
+        Console.WriteLine("the show: "+started+" Windows: "+Windows());foreach(object one in LibreOffice.Each((object)LibreOffice.Desk().getComponents())){dynamic d=one;Console.WriteLine("     document: "+Tell(()=>d.getTitle())+" · view: "+Tell(()=>d.getCurrentController())+" · frame: "+Tell(()=>d.getCurrentController().getFrame())+" · title: "+Tell(()=>d.getCurrentController().getFrame().getTitle())+" · running: "+Tell(()=>d.getPresentation().isRunning()));}
+        check(View.Show!=0,"the show runs: "+started);
         int First()=>(int)Doc.getPresentation().getController().getCurrentSlideIndex();check(First()==0,"from the first slide: "+First());
         nint own=View.Show,normal=front;check(own>0 && own!=normal && app.Ours(own) && LibreOffice.Presenting(global::Windows.All().First(w=>w.Item1==own).Item2),"the window of the show is known: "+own);check(View.Window==normal,"and so is the one behind it");front=own;jobs=new(app,own);
         string next=Finish(jobs.Prepare(DirectRequest.Read("next slide",FrontApp.PowerPoint,DateTime.Now)!.Office[0]));front=normal;for(int i=0;i<20 && First()!=1;i++)Thread.Sleep(100);check(First()==1,"next slide: "+next);
