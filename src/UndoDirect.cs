@@ -21,6 +21,7 @@ internal static class UndoDirect
             // The original is in the Recycle Bin. Taking this copy away as well would leave neither.
             case "move-drive":return new("none",$"moved {to} to another drive",Why:"the original is in the Recycle Bin, so I left the copy alone");
             case "copy":return new("copy","copied "+from,c.From,c.To,After:c.Stamp);
+            case "made":return new("copy","saved "+to,c.From,c.To,After:c.Stamp);
             case "create-folder":return new("folder","made the folder "+to,To:c.To,After:c.Stamp);
             case "recycle":return new("none",$"deleted {from}",Why:"it is in the Recycle Bin");
             case "cells" or "clear" or "sort":
@@ -32,6 +33,8 @@ internal static class UndoDirect
             case "table-row":return new("none","added a row to a table in "+from,Why:"delete the row in Excel");
             case "table-column":return new("none","added a column to a table in "+from,Why:"delete the column in Excel");
             case "filter":return new("none","changed a filter in "+from,Why:"say “clear the filter” to see every row");
+            case "office" when c.Undo is {} undo:
+                return undo.Back is {} back?new("document",undo.Did,c.From,c.To){Back=token=>DirectTurns.Office(back,token)}:new("none",undo.Did,Why:undo.Why);
             case "workbook":return new("none","made a workbook",Why:"delete it yourself if you don’t want it");
             default:return new("none","one other change");
         }
