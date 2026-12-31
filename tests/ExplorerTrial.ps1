@@ -25,9 +25,9 @@ function Set-Once($file,$old,$new){
     $code[$file]=$s.Substring(0,$at)+$new+$s.Substring($at+$old.Length)
 }
 Set-Once 'Popup.cs' 'await TypedPaint();' 'await ExplorerFlow();'
-# Twice in this version. The first one is the one the trial needs.
-$first='if(!check && !fieldMode && !conversationOnly && request!=1){';$at=(Get-Code 'Popup.cs').IndexOf($first);if($at -lt 0){throw 'Update the trial: first turn'}
-$code['Popup.cs']=$code['Popup.cs'].Remove($at,$first.Length).Insert($at,'if(!conversationOnly && request!=1){')
+# Twice in this version: the trial needs the undo turn and the one before it.
+$first='if(!check && !fieldMode && !conversationOnly && request!=1){';if(!(Get-Code 'Popup.cs').Contains($first)){throw 'Update the trial: undo turn'}
+$code['Popup.cs']=$code['Popup.cs'].Replace($first,'if(!conversationOnly && request!=1){')
 Set-Once 'Live.cs' 'string streaming=words,decoded="";' 'string streaming=words,decoded=words;'
 Set-Once 'VoiceTrust.cs' 'static bool SoundWithin(float[] audio,int late=0)=>' 'static bool SoundWithin(float[] audio,int late=0)=>ExplorerProbe.Sound;static bool RealSoundWithin(float[] audio,int late=0)=>'
 Set-Once 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'public static IntPtr Target(IntPtr previous)=>ExplorerProbe.Window; static IntPtr RealTarget(IntPtr previous)'
