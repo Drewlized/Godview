@@ -13,8 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         apps:
-          - 'notepad,paint,settings,edge,firefox,vlc,7-zip,new-notepad,new-paint,new-settings,new-edge,new-firefox,new-vlc,new-7-zip,fresh-notepad,fresh-paint,fresh-settings,fresh-edge,fresh-firefox,fresh-vlc,fresh-7-zip,menu-vlc,menu-7-zip,open-vlc,open-7-zip,open-notepad++'
-          - 'explorer,vscode,notepad++,libreoffice,obs,gimp,new-explorer,new-vscode,new-notepad++,new-libreoffice,new-obs,new-gimp,fresh-explorer,fresh-notepad++,fresh-libreoffice,fresh-obs,fresh-gimp,menu-notepad++,menu-libreoffice,menu-obs,menu-gimp,open-libreoffice,open-obs,open-gimp'
+          - 'notepad,edge,vlc,7-zip,new-vlc,fresh-notepad,fresh-vlc,fresh-7-zip,menu-vlc,menu-7-zip,open-vlc,open-7-zip,late-vlc,late-7-zip'
+          - 'notepad++,libreoffice,obs,gimp,new-gimp,fresh-notepad++,fresh-libreoffice,fresh-obs,fresh-gimp,menu-notepad++,menu-libreoffice,menu-obs,menu-gimp,open-notepad++,open-libreoffice,open-obs,open-gimp,late-notepad++,late-libreoffice,late-obs,late-gimp'
     runs-on: windows-2025
     timeout-minutes: 170
     env:

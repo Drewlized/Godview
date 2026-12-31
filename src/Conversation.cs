@@ -78,8 +78,11 @@ internal sealed class Conversation
     {
         Thing? t;
         lock(gate){if(front==0 || things.Count==0 || frontAfter==front || steps.Find(s=>s.Thing!=null)?.Kind is not ("open" or "show" or "restore"))return;t=things[0];}
-        if(t.Site!=null || t.Window!=0 && t.Window!=front || read(front) is not {} f || !(t.Window==0?Same(f.App,t.Name):t.Is(f)))return;
-        lock(gate)if(things.Count>0 && ReferenceEquals(things[0],t)){if(t.Window==0)t.Bind(f);frontAfter=front;}
+        if(t.Site!=null || read(front) is not {} f)return;
+        // Some apps show a small start window first, and close it when their real one is there.
+        nint was=t.Window;bool next=was==0 || was!=front && f.Process==t.Process && !(read(was) is {} old && t.Is(old));
+        if(!(next?Same(f.App,t.Name):t.Is(f)))return;
+        lock(gate)if(things.Count>0 && ReferenceEquals(things[0],t) && t.Window==was){if(next)t.Bind(f);frontAfter=front;}
     }
     /// <summary>The open question got its answer.</summary>
     internal void Answered(bool done,long now,nint before,nint after)
@@ -226,7 +229,9 @@ internal sealed class Conversation
     // A launched app shows its window a moment later. A page opens in whichever browser is in front.
     static Desktop.WindowFact? Seek(Thing t,Pc pc)
     {
-        var found=t.Site!=null?pc.Front is {Browser:true} b?b:null:pc.Front is {} f && Same(f.App,t.Name)?f:pc.Find(t.Name);
+        Desktop.WindowFact? Named(string name)=>pc.Front is {} f && Same(f.App,name)?f:pc.Find(name);
+        // Every page of Settings is in the one window that is named only "Settings". A program such as "Java settings" goes first.
+        var found=t.Site!=null?pc.Front is {Browser:true} b?b:null:Named(t.Name)??(t.Name.EndsWith(" settings",StringComparison.OrdinalIgnoreCase)?Named("Settings"):null);
         if(found!=null)t.Bind(found);
         return found;
     }

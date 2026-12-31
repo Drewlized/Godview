@@ -1,0 +1,95 @@
+# What only opens or shows goes at once. Everything else is one short question.
+# opens or asks | the menus and the entry | the program, where it matters
+opens | File > Open...
+opens | File > Open Recent > plan.txt
+opens | File > New Window
+opens | File > New tab
+opens | File > Save As
+opens | File > Page Setup
+opens | File > Properties
+opens | File > Image properties
+opens | File > Settings
+opens | Edit > Find
+opens | Edit > Go To...
+opens | Edit > Preferences
+opens | Edit > Select All
+opens | Edit > Copy
+opens | View > Status Bar
+opens | View > Zoom > Zoom In
+opens | View > Rulers
+opens | View > Playlist
+opens | View > Details
+opens | View > Large icons
+opens | Format > Word Wrap
+opens | Tools > Options
+opens | Tools > Word Count...
+opens | Tools > Plugin Manager
+opens | Help > About Notepad++
+opens | ? > About
+opens | Window > Next document
+opens | Playback > Pause
+opens | Playback > Speed > Faster
+opens | Format > Font...
+opens | Copy link address
+opens | View page source
+opens | Rename
+opens | Open with > Notepad
+opens | Sort > Type | explorer
+opens | Image > Scale Image...
+asks | Sort > Type
+asks | File > Save
+asks | File > New
+asks | File > Print
+asks | File > Close
+asks | File > Exit
+asks | File > Export > PDF
+asks | Edit > Undo
+asks | Edit > Paste
+asks | Edit > Cut
+asks | Edit > Delete
+asks | Edit > Time/Date
+asks | Edit > Convert Case to > UPPERCASE
+asks | Image > Flip Horizontally
+asks | Image > Rotate > Rotate 180
+asks | Color > Green
+asks | Format > Bold
+asks | Encoding > UTF-16 LE BOM
+asks | Insert > Page Break
+asks | Bring to Front
+asks | Duplicate
+asks | New > Folder
+asks | Docks > Lock Docks
+asks | Docks > Reset Docks
+asks | View > Lock toolbars
+asks | View > Quit after Playback
+asks | Tools > Reset Settings
+asks | Tools > Save Settings
+asks | Tools > Start Virtual Camera
+asks | Help > Check for Updates
+asks | Bookmarks > Bookmark this page
+asks | Bookmarks > Import Bookmarks
+asks | History > Clear history
+asks | Profile > Import Profile
+asks | Order > Move to Top
+asks | Edit > Protect Bookmarks
+asks | Turn on sharing
+asks | Dark mode
+asks | Mute
+asks | Archive
+asks | Hide post
+asks | Something nobody knows
+asks | Styles > Subtitle
+asks | Tools > Protect Bookmarks
+asks | Insert > Table of Contents
+asks | Wrap > Text Wrap
+opens | Bookmarks > Bookmark manager
+opens | View > Always on Top
+opens | Edit > Find and Replace
+opens | Edit > Replace
+asks | Replace
+asks | File > Save as Template
+opens | Page Style... Alt+Shift+P
+asks | New > Text Document
+asks | Create shortcut
+opens | View > Hidden items
+opens | Open in new tab

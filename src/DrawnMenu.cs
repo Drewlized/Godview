@@ -50,12 +50,38 @@ public static partial class Desktop
             return DrawnFollow(1,there);
         }
         string drawn="";
-        bool Appears(nint[] there){
-            for(int i=0;i<30;i++){
+        bool Appears(nint[] there,int tries=30){
+            for(int i=0;i<tries;i++){
                 if(Popups().Except(there).Any()){if(ct.WaitHandle.WaitOne(120))ct.ThrowIfCancellationRequested();return true;}
                 Ready();if(ct.WaitHandle.WaitOne(50))ct.ThrowIfCancellationRequested();
             }
             return false;
+        }
+        /// <summary>The program in Windows' own list by the words on the screen. Null when it isn't there exactly once. "Always" is never pressed.</summary>
+        MenuAnswer? PickDrawn(nint window,uint who,string said,Action still)
+        {
+            DrawnLabel? One(string name){
+                still();
+                var seen=DrawnLabel.Join(Seen(Area(window),ct));
+                Trace?.Invoke($"menu programs as drawn {Area(window)}: "+string.Join(", ",seen.Take(40).Select(s=>s.Text)));
+                return seen.Where(s=>MenuRequest.Fits(name,s.Text)==3).ToArray() is [var only]?only:null;
+            }
+            bool Click(DrawnLabel at){
+                var to=Centre(at);still();
+                bool There()=>TopAt(to) is var top && top!=0 && GetWindowThreadProcessId(top,out uint own)!=0 && own==who;
+                if(!There() || !wire.Send(to,null,false))return false;
+                hand=to;wire.Wait(60);still();
+                if(!There() || !wire.Send(null,true,false))return false;
+                wire.Wait(35);wire.Send(null,false,false);return true;
+            }
+            if(One(said) is not {} app || !Click(app))return null;
+            string name=Clean(app.Text,60);
+            for(int i=0;i<4;i++){
+                if(ct.WaitHandle.WaitOne(250))ct.ThrowIfCancellationRequested();
+                if(!IsWindowVisible(window))return new($"Opened it with {name}.");
+                if(One("just once") is {} once && Click(once))return new($"Opened it with {name}, just this once.");
+            }
+            return new($"I picked “{name}” in Windows’ list of programs. The list is still open.");
         }
         MenuAnswer DrawnFollow(int step,nint[] there)
         {
@@ -76,11 +102,17 @@ public static partial class Desktop
                     return new(place==-2?$"I see more than one “{said}” in that menu, so I chose nothing.":seen.Length==0?$"I opened the {inside}, but couldn’t read it.":$"I can’t see “{said}” in the {inside}, so I chose nothing.");
                 }
                 string name=Clean(Regex.Replace(seen[place].Text,@"(?:\s*(?:…|\.{2,}))$",""),60);
-                // A drawn entry doesn't say whether it opens a further menu, so whatever lasts is asked about at every step.
-                bool cut=!last && MenuNeedsYes(seen[place].Text,"");
+                // A drawn entry doesn't say whether it opens a further menu, so what the mouse alone doesn't open is asked about at every step.
+                bool cut=!last && MenuNeedsYes(seen[place].Text,"",ask);
                 if(last && ask.On!=null){Close();return new($"I see “{name}”, but it doesn’t say whether it’s on, so I left it alone.");}
-                if(MenuHold(seen[place].Text,name,agreed,thing,was,"",ask) is {} held){Close();return held;}
                 there=Popups();
+                // A click on an entry that has just opened its menu under the mouse closes that menu again.
+                if(!last){
+                    Ready();if(!wire.Send(Centre(seen[place]),null,false))throw Error("Windows blocked that action.");
+                    hand=Centre(seen[place]);
+                    if(Appears(there,16))continue;
+                }
+                if(MenuHold(seen[place].Text,name,agreed,thing,was,"",ask.Point==null && ask.Near==""?ask.Steps[0]:"",Name(h),ask,last?"":ask.Steps[^1]) is {} held){Close();return held;}
                 Press(null!,false,Centre(seen[place]));
                 if(cut && !Appears(there))return Told($"Chose “{name}” and stopped there. The rest is yours.");
                 if(cut)continue;
@@ -89,7 +121,11 @@ public static partial class Desktop
                     continue;
                 }
                 // An entry that is turned off leaves its menu open.
-                for(int i=0;i<25 && IsWindowVisible(menu);i++)if(ct.WaitHandle.WaitOne(60))ct.ThrowIfCancellationRequested();
+                for(int i=0;i<25 && IsWindowVisible(menu);i++){
+                    if(ct.WaitHandle.WaitOne(60))ct.ThrowIfCancellationRequested();
+                    // GIMP doesn't count a click that comes in the first moment after the menu opened. The menu still being there says so.
+                    if(i==14 && IsWindowVisible(menu))Press(null!,false,Centre(seen[place]));
+                }
                 if(IsWindowVisible(menu)){Close();return new($"I clicked “{name}”, but it didn’t do anything. It may be turned off right now.");}
                 return Told($"Chose “{name}”{(drawn==""?"":$" in the {inside}")}.",Regex.IsMatch(seen[place].Text,@"(?:…|\.{2,})$"));
             }

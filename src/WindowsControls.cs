@@ -61,7 +61,7 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
             int? step=m.Groups["n"].Success?number(m.Groups["n"].Value):10;
             return step is >0 and <=100?new("brightness","change",sign*step.Value,Where(m)):null;
         }
-        m=Regex.Match(q,@"^(?:what is|whats|check|read|tell me|how high is) "+Screen+@"(?: level)?$");
+        m=Regex.Match(q,@"^(?:what is|whats|check|read|tell me|how high is) "+Screen+@"(?: level)?$|^how bright is (?:the |my |this )?(?:screen|display|monitor)$");
         return m.Success?new("brightness","read",0,Where(m)):null;
     }
     static int? Level(string words,Func<string,int?> number)=>words switch{
@@ -121,6 +121,19 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
     internal static bool Heard(string cmd)=>WindowsSettings.Words(cmd) is "ok" or "okay" or "alright" or "all right";
     /// <summary>Too easily said to someone else to approve anything that disconnects or changes this PC.</summary>
     internal static bool Unclear(string cmd)=>Heard(cmd) || YesNo(cmd)==true && !clear.IsMatch(WindowsSettings.Words(cmd));
+    internal enum OneReply{Yes,No,Unclear,Other}
+    internal const int SoonMs=8000;
+    /// <summary>The answer to a question that is asked only once. "Okay" or "do it" on its own is a yes right after it, with no
+    /// other sound playing. Later it may be meant for somebody else. Other: a request of its own.</summary>
+    internal static OneReply ReadOnce(string cmd,long after,bool sound){
+        string said=WindowsSettings.Words(cmd);
+        if(YesNo(cmd)==false || said is "absolutely not" or "definitely not" or "of course not" or "please no" or "please don t" or "please dont")return OneReply.No;
+        // The same words with a sound in front, or said twice. Alone, "correct" and the like may answer somebody else as well.
+        if(Regex.IsMatch(said,@"^(?:(?:oh|uh|um|well|so) (?:yes|yeah|yep|sure|okay|ok)|yeah yeah|absolutely|definitely|of course|correct)$"))said="do it";
+        if(said=="do it" || Heard(cmd) || YesNo(cmd)==true && !Regex.IsMatch(said,@"\b(?:yes|confirm|approve)\b"))return !sound && after is >=0 and <=SoonMs?OneReply.Yes:OneReply.Unclear;
+        if(YesNo(cmd)==true)return OneReply.Yes;
+        return Regex.IsMatch(said,@"^(?:h?u?m+|uh+|er+|ah+|oh|well|maybe|perhaps|possibly|i guess(?: so)?|i think(?: so)?|not sure|i ?m not sure|i don ?t know|dunno|whatever|wait|hold on|hang on|one moment|one second|right|fine|cool|good|great|nice|what|huh|yes (?:and|or) no|yes no|no yes)$")?OneReply.Unclear:OneReply.Other;
+    }
     /// <summary>A question mark without "can you" or "please" asks about the state.</summary>
     internal static bool OnlyAsks(string q)=>q.Contains('?') && !Regex.IsMatch(q,@"(?i)\b(?:(?:can|could|would|will) (?:you|we)|please|mind)\b");
     // The whole reply has to be the answer. "Yes, but not now" and "of course, but mute it first" are requests of

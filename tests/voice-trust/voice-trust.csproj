@@ -25,13 +25,14 @@
     <Compile Include="$(Godview)/src/VoiceOnset.cs"/>
     <Compile Include="$(Godview)/src/WindowsTurn.cs"/>
     <Compile Include="$(Godview)/src/OwnQuestion.cs"/>
-    <Compile Include="$(Godview)/src/DirectYes.cs;$(Godview)/src/UndoRequest.cs;$(Godview)/src/UndoRecord.cs;$(Godview)/src/UndoFiles.cs;$(Godview)/src/FileNumber.cs;$(Godview)/src/RecycleOnly.cs"/>
+    <Compile Include="$(Godview)/src/DirectYes.cs;$(Godview)/src/OnMyDesktop.cs;$(Godview)/src/UndoRequest.cs;$(Godview)/src/UndoRecord.cs;$(Godview)/src/UndoFiles.cs;$(Godview)/src/FileNumber.cs;$(Godview)/src/RecycleOnly.cs"/>
     <Compile Include="$(Godview)/src/DirectJobs.cs"/>
     <Compile Include="$(Godview)/src/WindowsControls.cs"/>
     <Compile Include="$(Godview)/src/WindowsProblems.cs"/>
     <Compile Include="$(Godview)/src/WindowsPlan.cs"/>
     <Compile Include="$(Godview)/src/FileRequest.cs"/>
     <Compile Include="$(Godview)/src/StopRequest.cs"/>
+    <Compile Include="$(Godview)/src/StillOpen.cs"/>
     <Compile Include="$(Godview)/src/BestChoice.cs"/>
     <Compile Include="$(Godview)/src/Steering.cs"/>
     <Compile Include="$(Godview)/src/StepLog.cs"/>
@@ -76,7 +77,7 @@
           "static bool StopWords(string text)",
           "static bool StopsSound(",
           "static bool KnownAction(string text)",
-          "void DropDraft()",
+          "void DropDraft()", "void EndPauseRead()",
           "string NoSpeech=>",
           "internal static async Task<string> ConfirmTranscript(",
           "void ReleaseStopHold(",
@@ -95,7 +96,7 @@
           "internal static string ChooseSpeech(",
           "async Task FinalizeWords(",
           "const int StopDeadlineMs",
-          "bool StrongHold=>"})all+=Cut("Live.cs",head);
+          "bool StrongHold=>","bool JustStopped=>","void StopOverRoom("})all+=Cut("Live.cs",head);
       // The simulated clock drives how long a sound is remembered.
       File.WriteAllText(Path.Combine(Path.GetDirectoryName(Target),"VoiceTrust.cs"),File.ReadAllText(Path.Combine(Root,"src","VoiceTrust.cs")).Replace("Environment.TickCount64","Clock.Now"));
       all+=Cut("Live.cs","async Task OtherLanguage(")+Cut("HandsFree.cs","bool ReviewWords(")+Cut("HandsFree.cs","async Task CheckReview(")+Cut("HandsFree.cs","static bool CodeMatches(")+

@@ -39,12 +39,14 @@ public static partial class Desktop
     {
         if(ask.On!=null || ask.Tab || ask.Steps[0].StartsWith('@'))return null;
         // A program that doesn't answer must not hold this up.
-        T? Soon<T>(Func<Func<bool>,T> work){
-            var look=Task.Run(()=>{var clock=Stopwatch.StartNew();return work(()=>clock.ElapsedMilliseconds>1100);});
-            try{return look.Wait(1500,ct)?look.Result:default;}catch(AggregateException){return default;}
+        T? Soon<T>(Func<Func<bool>,T> work,int most=1100){
+            var look=Task.Run(()=>{var clock=Stopwatch.StartNew();return work(()=>clock.ElapsedMilliseconds>most);});
+            try{return look.Wait(most+400,ct)?look.Result:default;}catch(AggregateException){return default;}
         }
         OlderPart? Root()=>OlderRoot(h,0xFFFFFFFC,typeof(IAccessible).GUID,out var root)==0 && root!=null?new(root,0):null;
-        var (part,menu)=Soon(late=>Root() is {} root?OlderFind(root,ask,late):default);
+        var (part,menu)=Soon(late=>Root() is {} root?OlderFind(root,ask,late):default,
+            // All eleven menus of LibreOffice take longer than one.
+            ask.Anywhere && AutomationClass(h).StartsWith("SALFRAME",StringComparison.Ordinal)?3000:1100);
         // LibreOffice fills a menu when it opens for the first time and keeps it then.
         if(part==null && !(ask.OwnWords && ask.Anywhere) && AutomationClass(h).StartsWith("SALFRAME",StringComparison.Ordinal)){
             var tops=Soon(late=>Root() is {} root && OlderBar(root,late) is {} bar?bar.Kids().Where(k=>k.Name!="" && (ask.Anywhere || MenuRequest.Fits(ask.Steps[0],k.Name)>=2)).Take(14).ToArray():null)??[];
@@ -58,13 +60,15 @@ public static partial class Desktop
                 if(ct.WaitHandle.WaitOne(150))ct.ThrowIfCancellationRequested();
                 for(int i=0;i<3 && Open();i++){guard();SendEscape(ct);Until(()=>!Open(),250,ct);}
             }
-            if(tops.Length>0)(part,menu)=Soon(late=>Root() is {} root?OlderFind(root,ask,late):default);
+            // Every entry of eleven full menus takes a while to read.
+            if(tops.Length>0)(part,menu)=Soon(late=>Root() is {} root?OlderFind(root,ask,late):default,4000);
         }
         if(part is not {} entry)return null;
         string label=entry.Name;
         string name=Regex.Replace(Clean(label.Split('\t')[0],60),@"(?:\s+(?:(?:Ctrl|Alt|Shift)\s*\+\s*\S.*|F\d{1,2}))$|(?:…|\.{3})$","").TrimEnd('.','…',' ');
         Focus(h);guard();ct.ThrowIfCancellationRequested();RequireFocus(h);
-        if(MenuNeedsYes(label,"",ask) && MenuHold(label,name,agreed,MenuLook(h,ct),was,"",ask) is {} held)return held;
+        menu??="";
+        if(MenuNeedsYes(label,"",ask,menu) && MenuHold(label,name,agreed,MenuLook(h,ct),was,ask.Guessed?$" in the {MenuTitle(MenuRequest.Label(menu))} menu":"",menu==""?ask.Steps[0]:menu,Name(h),ask) is {} held)return held;
         if(Check(h)!=pid || entry.Name!=label)return null;
         var press=Task.Run(()=>entry.On.accDoDefaultAction(entry.Self));
         // It answers only when the window that this opens is closed again.
@@ -113,8 +117,12 @@ public static partial class Desktop
             if(leaf==-1)All(at,ask.Steps[^1],first,1);
             else if(leaf>=0 && Inside(at[leaf]).Length==0)found.Add((at[leaf],first));
         }
-        MenuTrip.Trace?.Invoke($"menu older look “{string.Join(" > ",ask.Steps)}”: {found.Count}{(late()?" late":"")}{(found.Count>0?$" · state {found[0].Item1.State:x}":"")} · {string.Join(", ",at.Take(20).Select(k=>k.Name))}");
-        if(late() || found.Count!=1 || (found[0].Item1.State&(1|0x8000))!=0)return default;
+        MenuTrip.Trace?.Invoke($"menu older look “{string.Join(" > ",ask.Steps)}”: {found.Count}{(late()?" late":"")}{string.Concat(found.Take(4).Select(f=>$" · “{f.Item1.Name}” in “{f.Item2}” state {f.Item1.State:x}"))} · {string.Join(", ",at.Take(20).Select(k=>k.Name))}");
+        // The same entry can be in two menus. One that is turned off is not the one that was meant.
+        // VLC and LibreOffice say of every entry in a closed menu that it is out of sight, so there only "turned off" counts.
+        int unfit=Regex.IsMatch(ask.App,@"^(?:vlc|soffice(?:\.bin)?)$",RegexOptions.IgnoreCase)?1:1|0x8000;
+        if(found.Count>1)found.RemoveAll(f=>(f.Item1.State&unfit)!=0);
+        if(late() || found.Count!=1 || (found[0].Item1.State&unfit)!=0)return default;
         return found[0];
     }
 }

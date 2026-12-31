@@ -148,6 +148,10 @@ internal static class EntryWords
         Switches=[.."_statusbar _toolbar _sidebar _ruler _grid _marks _linenumber _wrap _playlist _always _fullscreen".Split(' ')];
     /// <summary>Only what the person sees on their own screen changes.</summary>
     internal static bool ViewOnly(string shown)=>Of(shown) is {Known:true} it && it.Ideas.Any(i=>i[0]=='_') && it.Ideas.All(i=>i[0]!='_' || Views.Contains(i) && !Acts.Contains(i));
+    /// <summary>The whole name is about the view, with no other word left. "Move to Top" has one.</summary>
+    internal static bool OnlyViews(string shown)=>Of(shown) is {Known:true} it && it.Ideas.All(i=>Views.Contains(i) && !Acts.Contains(i) && !Written.Contains(i));
+    // These are also what a document gets: a style, a list of contents, words around a picture.
+    static readonly HashSet<string> Written=[.."_subtitle _contents _bookmarks _wrap _top _bottom".Split(' ')];
     /// <summary>Something that is shown or not, with a tick in the menu.</summary>
     internal static bool Switch(string shown)=>Of(shown).Ideas.Any(Switches.Contains);
     /// <summary>One Undo takes this back.</summary>

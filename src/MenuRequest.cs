@@ -10,11 +10,15 @@ namespace DrewOrbit;
 /// <param name="Point">What to right-click. Null when no right-click was asked for, empty for the item at the cursor.</param>
 /// <param name="Near">What the three dots belong to.</param>
 /// <param name="On">Whether the entry must end up on or off.</param>
+/// <param name="Guessed">The model picked it. Then it is asked about, whatever it does.</param>
+/// <param name="App">The program it is in, filled in by the walk.</param>
 /// <param name="Sure">The words say that it is a menu. Otherwise the window has to show one with that name.</param>
-internal sealed record MenuRequest(string[] Steps,string? Point=null,string Near="",bool? On=null,bool Sure=false,bool Tab=false)
+internal sealed record MenuRequest(string[] Steps,string? Point=null,string Near="",bool? On=null,bool Sure=false,bool Tab=false,bool Guessed=false,string App="")
 {
     /// <summary>The first step when it is a button with dots, or the main menu of the program itself.</summary>
     internal const string More="@more",Main="@main";
+    /// <summary>A yes to the whole way through the menus. What lasts at its end is still a question of its own.</summary>
+    internal const string Way="@way";
     /// <summary>Before a step that is in the person's own words, so the idea counts and not the name.</summary>
     internal const char Own='\u0002';
     internal bool OwnWords=>Steps[^1].StartsWith(Own);
@@ -140,7 +144,7 @@ internal sealed record MenuRequest(string[] Steps,string? Point=null,string Near
         text=text.Split('\t')[0].Replace("&&","\u0001").Replace("&","").Replace('\u0001','&');
         text=Regex.Replace(text,@"\s*\(&?[A-Z0-9]\)\s*(?=$|…|\.)","");
         text=Regex.Replace(text,@"\s+(?:(?:Ctrl|Control|Alt|Shift|Win)\s*\+\s*\S.*|F\d{1,2}|Space|Esc|Del|Delete key)$","");
-        return Regex.Replace(Regex.Replace(text.ToLowerInvariant().Replace('’','\''),@"(?:\u2026|\.{2,})\s*$",""),@"[^\p{L}\p{Mn}\p{Mc}\p{N}+?#%]+"," ").Trim();
+        return Regex.Replace(Regex.Replace(text.ToLowerInvariant().Replace('’','\'').Replace("º",""),@"(?:\u2026|\.{2,})\s*$",""),@"[^\p{L}\p{Mn}\p{Mc}\p{N}+?#%]+"," ").Trim();
     }
     static readonly (string Said,string Shown)[] Other=[("centered","center"),("centered","align center"),("centered","centre"),("preferences","options"),("options","preferences"),("dark mode","dark theme"),("copy link address","copy link"),
         ("copy link","copy link address"),("spelling","spelling and grammar"),("about",""),("word count","word count"),("text document","new text document")];
@@ -154,6 +158,13 @@ internal sealed record MenuRequest(string[] Steps,string? Point=null,string Near
         static string Loose(string s)=>Regex.Replace(Regex.Replace(s,@"\b(?:the|a|an|my|of|selected|menu|button)\b"," "),@"\s+"," ").Trim();
         static string Tight(string s)=>s.Replace(" ","");
         if(Tight(a)==Tight(b) || Loose(a).Length>0 && Loose(a)==Loose(b) || Other.Any(o=>o.Said==a && o.Shown==b))return 2;
+        // "Bookmark manager" is "Open bookmarks manager…".
+        static string Plain(string s)=>string.Join(' ',Regex.Replace(s,"^(?:open|show) (?=.+ )","").Split(' ').Select(w=>w.Length>4 && w[^1]=='s' && w[^2]!='s'?w[..^1]:w));
+        if(a.Contains(' ') && Plain(a)==Plain(b))return 2;
+        // The name of the program follows.
+        if(a=="about" && b.StartsWith("about ",StringComparison.Ordinal))return 2;
+        // Paint calls it only Properties.
+        if(b=="properties" && Regex.IsMatch(a,"^(?:image|picture|photo|file|document|page) properties$"))return 2;
         // A plural is the same entry.
         if(a.Length>3 && (a+"s"==b || b+"s"==a))return 2;
         return a.Length>=4 && (b.StartsWith(a+" ",StringComparison.Ordinal) || b.EndsWith(" "+a,StringComparison.Ordinal) )?1:0;

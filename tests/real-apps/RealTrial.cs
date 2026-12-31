@@ -176,6 +176,15 @@ internal static class RealTrial
                 .Any(a=>((ScrollPattern)a.GetCurrentPattern(ScrollPattern.Pattern)).Current.VerticalScrollPercent>0);
             case "dark":return Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1) is 0;
             case "fewer":return WindowsOf(who).Length<HadWindows;
+            // How File Explorer itself says that it shows and sorts the files, such as "4 prop:System.ItemTypeText;".
+            case "folder":return Is(Quick(()=>{
+                dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;var all=new List<string>();
+                foreach(dynamic w in shell.Windows())try{all.Add($"{w.Document.CurrentViewMode} {w.Document.SortColumns}");}catch(Exception){}
+                Log("  folder view: "+string.Join(" | ",all));return string.Join(" | ",all);
+            },5000)??"");
+            // At least so many of a hundred places in the window look different than before. It says that something changed, not what.
+            case "picture":var (now,had)=(Picture(front),HadPicture);int other=now.Length!=had.Length?0:now.Where((v,i)=>Math.Abs(v-had[i])>24).Count();
+                Log($"  picture: {100.0*other/Math.Max(1,now.Length):0.0} of 100 places changed");return other*100.0/Math.Max(1,now.Length)>=double.Parse(value,System.Globalization.CultureInfo.InvariantCulture);
             default:return false;
         }
     }
@@ -191,7 +200,18 @@ internal static class RealTrial
         }
     }
     [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="GetWindow")] static extern IntPtr GetOwner(IntPtr h,uint relation);
-    internal static int HadWindows;
+    internal static int HadWindows;internal static byte[] HadPicture=[];
+    /// <summary>The window as 64 by 48 grey places.</summary>
+    internal static byte[] Picture(nint h){
+        try{
+            var r=AutomationElement.FromHandle(h).Current.BoundingRectangle;
+            using var full=new System.Drawing.Bitmap(Math.Max(1,(int)r.Width),Math.Max(1,(int)r.Height));
+            using(var g=System.Drawing.Graphics.FromImage(full))g.CopyFromScreen((int)r.Left,(int)r.Top,0,0,full.Size);
+            using var small=new System.Drawing.Bitmap(64,48);
+            using(var g=System.Drawing.Graphics.FromImage(small)){g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;g.DrawImage(full,0,0,64,48);}
+            return [..Enumerable.Range(0,64*48).Select(i=>small.GetPixel(i%64,i/64)).Select(c=>(byte)((c.R+c.G+c.B)/3))];
+        }catch(Exception){return [];}
+    }
     static IEnumerable<Item> Everything(string who,nint front)=>WindowsOf(who).Append(front).Distinct().Take(4).SelectMany(Items);
     /// <summary>Waits a little, because programs answer late. Alternatives are divided by " or ".</summary>
     internal static bool Reached(string expect,string who,Func<string> answer,Func<string> clip){
@@ -294,7 +314,7 @@ public partial class Popup
                     if(who!="windowsterminal")foreach(var stray in RealTrial.WindowsOf("windowsterminal").Where(h=>RealTrial.Title(h).EndsWith("wsl.exe",StringComparison.OrdinalIgnoreCase))){RealTrial.Log("  a stray terminal was put away");RealTrial.Ask2Close(stray);await Task.Delay(300);await Task.Run(()=>RealTrial.Front(who));}
                     await Task.Delay(350);
                     var front=RealTrial.GetForegroundWindow();string was=RealTrial.Title(front);
-                    RealTrial.HadWindows=RealTrial.WindowsOf(who).Length;
+                    RealTrial.HadWindows=RealTrial.WindowsOf(who).Length;if(ask.Expect.Contains("picture:"))RealTrial.HadPicture=RealTrial.Picture(front);
                     Desktop.Witness? before=null;
                     try{before=await Task.Run(()=>Desktop.Watch(front,default));}catch(Exception){}
                     lock(turnLog)turnLog.Clear();

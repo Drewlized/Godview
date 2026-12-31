@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/SceneChange.cs;../../src/SceneIndex.cs;../../src/InspectionGuard.cs;../../src/FastSignals.cs;../../src/KnownStep.cs;../../src/FastPlan.cs;../../src/FastLoop.cs;../../src/AnotherWay.cs;../../src/FastPlanner.cs;../../src/SecondCheck.cs" />
+    <Compile Include="../../src/SceneChange.cs;../../src/SceneIndex.cs;../../src/InspectionGuard.cs;../../src/FastSignals.cs;../../src/KnownStep.cs;../../src/FastPlan.cs;../../src/FastLoop.cs;../../src/AnotherWay.cs;../../src/FastPlanner.cs;../../src/MoveWords.cs" />
     <Compile Include="../fast-helper/StandIn.cs" />
     <None Include="cases.jsonl" CopyToOutputDirectory="Always" />
   </ItemGroup>

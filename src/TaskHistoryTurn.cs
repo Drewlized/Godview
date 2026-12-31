@@ -53,7 +53,7 @@ public partial class Popup{
     void HistoryBegin(int turn,string request){
         if(check || fieldMode || !pastTasks.Enabled || Sensitive(request) || Intent.IsDiscussion(request) ||
            !Regex.IsMatch(Actions.CommandText(request),@"(?i)^(?:please )?"+GuardedAction+@"\b"))return;
-        try{if(pastTasks.Begin(request) is Guid id)recordedTurns[turn]=id;}
+        try{if(pastTasks.Begin(request,asSaid.Said is {} said && Sensitive(said)?"":asSaid.Said) is Guid id)recordedTurns[turn]=id;}
         catch(Exception ex) when(StorageProblem(ex)){Flow(turn,"task history unavailable");}
     }
     void HistoryChange(int turn,Action<Guid> change){

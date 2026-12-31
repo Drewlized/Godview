@@ -14,8 +14,11 @@ internal sealed record MenuThing(string Name,string Mark,System.Drawing.Point? A
 internal static class MenuCheck
 {
     /// <summary>The question names the thing, because "Choose Delete?" can be answered with another file in mind.</summary>
-    internal static string Question(string entry,MenuThing thing,string where="")=>
-        $"Choose “{entry}”{where}"+(thing.Count>1?$" for {thing.Count} selected items"+(thing.Name==""?"":$", “{thing.Name}” among them")+"?":thing.Name==""?"? I can’t see what it is for.":$" for “{thing.Name}”?");
+    internal static string Question(string entry,MenuThing thing,string where="",bool lasts=true)=>
+        $"Choose “{entry}”{where}"+(thing.Mark.StartsWith(Window,StringComparison.Ordinal)?"?":thing.Count>1?$" for {thing.Count} selected items"+(thing.Name==""?"":$", “{thing.Name}” among them")+"?":thing.Name==""?(lasts?"? I can’t see what it is for.":"?"):$" for “{thing.Name}”?");
+    /// <summary>These are about the whole document or window, whatever is selected in it.</summary>
+    internal const string Window="window ";
+    internal static bool Whole(string label)=>Regex.IsMatch(MenuRequest.Label(label),"^(?:save(?: (?:as|all|a copy|a copy as|copy as))?|(?:quick )?print(?: .+)?|export(?: .+)?|share|publish(?: .+)?|close(?: (?:all|window|tab|file|document))?|exit|quit|(?:sign|log) ?out|go live|make (?:it )?public)$");
     /// <summary>A yes was given for one thing. When it can't be told that this is the same one, nothing is chosen.</summary>
     internal static bool Same(MenuThing? asked,MenuThing now)=>asked!=null && asked.Mark==now.Mark && asked.Count==now.Count;
 
@@ -38,6 +41,8 @@ internal static class MenuCheck
         longer=true;
         return Enumerable.Range(0,all.Length).Where(i=>all[i].StartsWith(said+" ",StringComparison.Ordinal)).ToArray();
     }
+    /// <summary>"Mute" silences a person in a chat, but only the sound in a player's own sound menu.</summary>
+    internal static bool Sound(string label,string menu)=>Regex.IsMatch(MenuRequest.Label(label),"^(?:un)?mute$") && Regex.IsMatch(MenuRequest.Label(menu),"^(?:audio|sound|playback|volume|video|media)$");
     /// <summary>Entries that last or that others see, and that the shared list of button names leaves alone on purpose.</summary>
     internal static bool Lasting(string label)
     {

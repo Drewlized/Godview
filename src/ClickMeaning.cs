@@ -26,7 +26,7 @@ public static partial class Desktop{
     // The same actions with an object: "Sell 10 shares", "Claim your reward". A button that only opens a form, a list or a page
     // about it stays ordinary, as in "Leave a comment" or "Commit history".
     static readonly Regex FinalStart=new(@"^(?:please )?(?:(?:sell|tweet|retweet|go live|trade|swap|stake|unstake|liquidate|redeem|cash out|claim|push|commit|release|void|resolve|withdraw|refund|issue|decline|enroll|unenroll|deactivate|unfriend|unfollow|kick|ban|endorse|promote|clock (?:in|out)|punch (?:in|out)|turn in|unsubmit|merge|squash|rebase|reboot|leave|bet|tip)(?! (?:histor(?:y|ies)|messages?|notes?|sheets?|pins?|feedback|(?:a |your )?(?:comment|review|reply|note|message)|cent(?:er|re)|settings?|options|details?|guides?|polic(?:y|ies)|status|types?|dates?|times?|reasons?|requests|notifications?|list|log|sort|cells?|to talk|of the day|into|languages?|colou?rs?|axes|sides|cameras?|full ?screen|layers?|shapes?|down|and cent(?:er|re)|v?\d+\.\d)\b)(?: .+)?|"+
-        @"(?:place|execute|close|roll|exercise|submit) (?:an? |the |this |my |your |all )?(?:trades?|bets?|wagers?|positions?|options?|contracts?)|(?:create|open) pull request|change (?:the )?visibility(?: to .+)?|end (?:live|(?:it )?for) .+|(?:start|begin) (?:the |a |your )?(?:live ?)?(?:stream|streaming|broadcast|broadcasting))$",Meaning);
+        @"(?:place|execute|close|roll|exercise|submit) (?:an? |the |this |my |your |all )?(?:trades?|bets?|wagers?|positions?|options?|contracts?)|(?:create|open) pull request|change (?:the )?visibility(?: to .+)?|end (?:live|(?:it )?for) .+|dial(?: .+)?|emergency (?:sos|call)|export wallet|(?:re)?generate (?:an? |the |new |my )*keys?|trust (?:this|the) (?:device|computer|pc|certificate|site|app|publisher)|(?:start|begin) (?:the |a |your )?(?:live ?)?(?:stream|streaming|broadcast|broadcasting))$",Meaning);
     // Commands on a disk, a connection or a running job. The object, or nothing, must end the label,
     // so "Format painter", "Date format" and "Encrypted chats" stay ordinary.
     const string Things=@"(?:(?:the|this|that|your|my|a|an|all|selected|entire|whole|usb|hard|hdd|ssd|sd|external|internal|local|flash|memory|system|boot|removable|virtual|storage|disk|network|bluetooth|paired|running|remote|wi-?fi) )*(?:drives?|disks?|volumes?|partitions?|usb|cards?|sticks?|storage|devices?|computer|pc|phone|headset|networks?|tasks?|process(?:es)?|programs?|jobs?|sessions?|servers?|calls?|instances?|queues?|cache|logs?|tables?|databases?|collections?|buckets?|files?|folders?|data|everything|it|all|[a-z]:?(?: drive)?)";
@@ -54,6 +54,27 @@ public static partial class Desktop{
         // Russian, Ukrainian, Bulgarian, Serbian
         @"удал\p{L}*|видал\p{L}*|изтри\p{L}*|обриши|избриши|отправ\p{L}*|надісла\p{L}*|изпрат\p{L}*|пошаљи|купи\p{L}*|придба\p{L}*|оплат\p{L}*|заплат\p{L}*|плати\p{L}*|опубликова\p{L}*|опублікува\p{L}*|подтверд\p{L}*|підтверд\p{L}*|потвърд\p{L}*|принять|прийняти|разреш\p{L}*|установи\p{L}*|встанови\p{L}*|очист\p{L}*|сброс\p{L}*|скинути|выйти|вийти|подпис\p{L}*|перевести"+
         @")(?![\p{L}\p{M}])",Meaning);
+    // Names from shops, banks, clouds and social sites that spend, stop, publish or reach another person at once. Whole
+    // names, for buttons and links. "Pause video", "Get started", "Skip intro" and "Set as background" stay ordinary.
+    static readonly Regex Binding=new(@"^(?:please )?(?:"+
+        // Shops and memberships.
+        @"(?:buy |order )?(?:1|one)[- ]click (?:order(?:ing)?|buy(?:ing)?|purchase)|get (?:it|this|yours) (?:now|today|for .+)|re-?order(?: (?:now|items?|all|again|this|last .+))?|pre-?order(?: (?:now|for .+))?|rent (?:for|from) .+|make (?:an |my |your )?offer|bid (?:\p{Sc} ?\d.*|\d.*|on .+|again)|(?:increase|raise|change) (?:my |your )?(?:max(?:imum)? )?bid|"+
+        @"(?:try|start) (?:(?:it|prime|premium|pro|plus|[a-z]+ premium) )?(?:for )?free(?: (?:for|trial).*)?|go (?:premium|pro|unlimited|plus|ad[- ]free)|get (?:premium|pro|plus|prime|unlimited)|switch to (?:annual|yearly|monthly|a yearly|an annual)(?: .+)?|become a (?:member|patron|sponsor|subscriber)|"+
+        @"(?:pause|resume|end|stop|freeze|downgrade|switch|skip|extend) (?:my |your |the |this )?(?:membership|subscription|plan|trial|delivery|deliveries|order|orders|(?:next|this) (?:delivery|order|month|box|shipment|payment))|(?:return|exchange) (?:this |these |the |selected )?items?|"+
+        @"(?:end|relist|boost|promote) (?:my |your |the |this )?listing(?: .+)?|re-?list(?: item)?|un-?list|list (?:it|item|for sale)(?: .+)?|(?:lower|drop|reduce) (?:the |my )?price|mark as (?:sold|shipped|received|delivered|paid)|(?:add|leave) (?:a )?tip|tip (?:your |the )?(?:driver|courier|creator)|(?:use|apply|spend) (?:my |your )?(?:points|miles|credits?|rewards?)|add (?:a |the )?(?:protection|insurance|warranty)(?: plan)?|"+
+        @"(?:deliver|ship|send) (?:here|to this address)|use this (?:address|card)|set as (?:my |the )?default (?:address|card|payment.*)|notify (?:the )?(?:seller|buyer|everyone|all|team|subscribers|followers)|"+
+        // Banks and trading.
+        @"wire (?:funds|money)|zelle|(?:turn on|set up|start|enable) auto-?pay|(?:increase|raise|lower) (?:my |your |the )?(?:credit |spending )?limit|request (?:a )?(?:credit (?:limit )?increase|money|payment|changes)|dispute (?:a |this |the )?(?:charge|transaction|payment)|deposit (?:a )?(?:checks?|cheques?|cash|funds|money)|cash advance|convert to (?:emi|instal?lments?|cash)|settle (?:up|now)|(?:borrow|repay)(?: (?:now|all|\p{Sc} ?\d.*))?|roll-?over|opt[- ](?:in|out)(?: .+)?|go paperless|freeze (?:my |this |the )?(?:card|account)|"+
+        // Clouds and code.
+        @"scale to zero|(?:rotate|roll|regenerate|renew|reissue) (?:the |my |all |api |access )*(?:keys?|secrets?|tokens?|certificates?|credentials?)|re-?deploy(?: .+)?|trigger (?:a )?(?:deploy(?:ment)?|build|release|rollback)|re-?run (?:all |failed )*(?:jobs?|workflows?)|fail ?over(?: now)?|drain(?: node)?|cordon(?: node)?|(?:pause|resume|upgrade|resize|scale) (?:the |this )?(?:cluster|instance|database|server|node pool|service)|swap slots?|downgrade(?: (?:now|to .+))?|"+
+        @"suspend (?:user|account|member)|make (?:an? |the )?(?:admin|owner|moderator)|(?:lock|unlock) (?:conversation|thread)|dismiss (?:review|alerts?)|rebuild index|yank|invalidate(?: .+)?|clean up now|free up (?:disk )?space(?: now)?|"+
+        // Other people see or hear it.
+        @"add to (?:my |your )?story|(?:pin to|hide from) (?:my |your )?(?:profile|timeline)|set as (?:my )?(?:profile|cover) (?:picture|photo)|go (?:online|offline|invisible)|appear (?:online|offline)|unsend(?: .+)?|super ?(?:like|thanks|chat)|give (?:an? )?(?:award|gift)|admit(?: all)?|let (?:them )?in|(?:poke|nudge)(?: back)?|wave back|ring (?:now|all|them)|rsvp(?: .+)?|"+
+        @"add (?:a )?(?:collaborator|contributor)s?|sync contacts|withdraw (?:my |your )?application|trust this .+|remember this (?:device|browser|computer)|"+
+        @"counter ?offer|gift this(?: .+)?|get \d+ ?[gt]b|extend (?:the |my )?warranty|ship (?:now|it|order)|print (?:shipping )?labels?|consolidate debt|(?:flatten|reverse|close) (?:all )?positions?|flatten|sell max|buy max|lock in (?:my |this )?rate|kill (?:pod|process|session|connection)|take (?:offline|down)|put in maintenance mode|promote replica|force (?:merge|sync|push|stop)|go to production|"+
+        @"retire|decommission|expire (?:all )?sessions?|time ?out(?: user| member)?|shadow ?ban|go private|leave community|cross-?post|forward to (?:all|everyone)|(?:answer|decline) call|withdraw (?:cash|funds|money)|liquidate|stake .+|exercise option|reboot (?:instance|server)|promote to production|release (?:the )?(?:ip|(?:static |elastic )?address)|cash out|endorse|pin (?:message|post)|hold my (?:place|spot|seat)|auto-?renew)$",Meaning);
+    // One word, on a button only. Elsewhere it is a title or a place.
+    static readonly Regex BindingButton=new(@"^(?:boost|restrict|ring|wave)$",Meaning);
     // Scripts whose words join their endings, or that write no spaces between words.
     static readonly Regex Stems=new(
         @"削除|消去|送信|送金|購入|買う|支払|注文|予約|投稿|公開|共有|確認する|承認|同意|許可|インストール|リセット|初期化|ログアウト|登録|退会|解約|破棄|"+
@@ -111,12 +132,17 @@ public static partial class Desktop{
         string text=Regex.Replace(PlainLabel(label),@" ?\((?:(?:ctrl|alt|shift|win)\+)*(?:[a-z0-9]|f\d\d?|esc)\)$","",Meaning);
         return Harmless.IsMatch(text);
     }
+    static bool Binds(string kind,string label){
+        string text=PlainLabel(label);
+        return kind is "Button" or "MenuItem" or "SplitButton" or "Hyperlink" && (Binding.IsMatch(text) || Binding.IsMatch(BareLabel(text,true)) || kind=="Button" && BindingButton.IsMatch(text));
+    }
     // One short word in a script this file can't fully cover, or a word that mixes
     // scripts. Longer text is a title far more often than a command.
     internal static bool UnclearCommand(string kind,string label){
         string text=PlainLabel(label);
         if(text.Split(' ').Any(MixedScript))return true;
         if(kind is "Button" or "MenuItem" or "SplitButton" && BareLabel(text,true) is var bare && (FinalButton.IsMatch(bare) || FinalStart.IsMatch(bare) || Command.IsMatch(bare) || Final.IsMatch(bare) || Destructive.IsMatch(bare)))return true;
+        if(Binds(kind,label))return true;
         if(kind is not ("Button" or "MenuItem" or "Hyperlink"))return false;
         return text.Length>0 && text.Length<=(text.Any(c=>c>=0x2e80)?6:12) && !text.Contains(' ') && text.Any(c=>char.IsLetter(c) && c>0x24f && c is not(>='\u1e00' and <='\u1eff'));
     }

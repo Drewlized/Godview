@@ -49,7 +49,7 @@ public static class Actions
         for(int i=0;i<5;i++){
             // A desktop suffix scopes a local text lookup. Removing it can
             // turn the remaining words into a query for the focused website.
-            if(cmd.EndsWith(" on my desktop",StringComparison.OrdinalIgnoreCase) && ScreenLookup.Parse(cmd)!=null)break;
+            if(cmd.EndsWith(" on my desktop",StringComparison.OrdinalIgnoreCase) && (ScreenLookup.Parse(cmd)!=null || OnMyDesktop.Matters(cmd)))break;
             var shorter=Regex.Replace(cmd,@",? (?:please|then|now|right now|for me|real quick|on my (?:pc|computer|desktop)|if you can|thanks|thank you|orbit)$","",flags);
             if(shorter==cmd)break;
             cmd=shorter;
@@ -189,6 +189,9 @@ public static class Actions
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         if (!payload.Success || Desktop.InsertsThing(text)) return null;
         string value = payload.Groups[2].Value.Trim();
+        if (payload.Groups[1].Value.Contains("google", StringComparison.OrdinalIgnoreCase) && PlainSpeech.Private(value)) return null;
+        // "Search for emails from Anna" is about mail, not the web.
+        if (payload.Groups[1].Value.Equals("search for", StringComparison.OrdinalIgnoreCase) && !AsksWeb(value) && PlainSpeech.Own(value)) return null;
         if (Regex.IsMatch(payload.Groups[1].Value, "(?i)^(?:search|google)")) value = WithoutPlease(value);
         if (string.IsNullOrWhiteSpace(value)) return null;
         if (value.Length > 800) return new("Please use 800 characters or fewer so you can review the full text.");
