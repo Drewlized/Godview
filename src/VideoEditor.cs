@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -31,15 +32,31 @@ internal sealed class EditChain(string source)
 internal sealed record EditPick(string? Video=null,string Song="",string Ask="")
 {
     static bool Clip(string f)=>Path.GetExtension(f).ToLowerInvariant() is ".mp4" or ".mov" or ".m4v" or ".mkv" or ".webm" or ".avi" or ".wmv" or ".flv" or ".ts" or ".mts" or ".m2ts" or ".mpg" or ".mpeg" or ".ogv" or ".3gp";
+    /// <summary>Which video a player in front shows, as far as its title tells. None: no player. Edited: a version of the last edit. Unnamed: the title is only the player's own name.</summary>
+    internal enum Screen{None,Edited,Unnamed,Other}
+    internal static Screen Shows(string title,IEnumerable<string> versions)
+    {
+        string t=title.Trim();
+        if(versions.Select(Path.GetFileNameWithoutExtension).Any(n=>!string.IsNullOrEmpty(n) && Regex.IsMatch(t,$@"(?<![\p{{L}}\p{{N}}]){Regex.Escape(n)}(?![\p{{L}}\p{{N}}])",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)))return Screen.Edited;
+        return t.ToLowerInvariant() is "" or "media player" or "vlc media player" or "windows media player" or "photos" or "movies & tv" or "films & tv" or "mpv" or "no file - mpv" or "mpc-hc" or "mpc-be" or "media player classic home cinema" or "potplayer"?Screen.Unnamed:Screen.Other;
+    }
     /// <summary>
     /// Null: the wish is about something else, and today's route goes on. Chosen is null when File Explorer is not in front.
-    /// Now is the video that was edited last, null when that is long ago. Player: a program that plays videos is in front.
+    /// Now is the video that was edited last, null when that is long ago. Fresh: it was made only a few minutes ago.
     /// </summary>
-    internal static EditPick? Make(EditWish[] wishes,string[]? chosen,string? now,bool player)
+    internal static EditPick? Make(EditWish[] wishes,string[]? chosen,string? now,Screen player,bool fresh)
     {
-        bool song=wishes.Any(w=>w.Do==EditDo.Music && w.On),loose=wishes.All(w=>w.Loose);
+        var music=wishes.FirstOrDefault(w=>w.Do==EditDo.Music && w.On);bool song=music!=null,loose=wishes.All(w=>w.Loose);
         const string both="Choose the video and the song together in one folder, then ask again.";
-        if(chosen==null)return player && now!=null?song?new(Ask:both):new(now):null;
+        // "Play music in the background" is about hearing it, unless both files lie there chosen.
+        if(music is {Loose:true} && !(chosen is {Length:2} && chosen.Any(Clip) && chosen.Any(VideoEditor.Song)))return null;
+        if(chosen==null){
+            if(player==Screen.None || now==null)return null;
+            // The old edit must not change because of a wish about another video that is playing.
+            if(player==Screen.Other)return loose?null:new(Ask:"Click the video in its folder once, then ask again.");
+            if(player==Screen.Unnamed && loose && !fresh)return null;
+            return song?new(Ask:both):new(now);
+        }
         var clips=chosen.Where(Clip).ToArray();var songs=chosen.Where(VideoEditor.Song).ToArray();
         if(clips.Length+songs.Length!=chosen.Length)return null;
         if(clips.Length>1)return loose?null:new(Ask:"Choose just one video in this folder, then ask again.");

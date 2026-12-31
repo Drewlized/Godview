@@ -23,13 +23,20 @@ public partial class Popup
         string[]? files;
         try{files=await Task.Run(()=>Desktop.ChosenFiles(target),token).WaitAsync(TimeSpan.FromSeconds(4),token);}
         catch(Exception e) when(!token.IsCancellationRequested && e is TimeoutException or InvalidOperationException or System.Runtime.InteropServices.COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException){files=null;}
-        bool player=files==null && (target==IntPtr.Zero || await Task.Run(()=>Desktop.PlaysVideos(target),token));
         string? now=edited is {} last && Environment.TickCount64-last.Used<2*3600_000 && File.Exists(last.File)?last.File:null;
-        if(EditPick.Make(wishes,files,now,player) is not {} pick)return null;
+        var player=files!=null || now==null?EditPick.Screen.None:target==IntPtr.Zero?EditPick.Screen.Unnamed:
+            await Task.Run(()=>Desktop.PlaysVideos(target)?EditPick.Shows(Desktop.Name(target),[edited!.Source,..edited.Versions.Select(v=>v.File)]):EditPick.Screen.None,token);
+        // Time to watch it once, and a few minutes more.
+        bool fresh=now!=null && Environment.TickCount64-edited!.Used<300_000+(edited.Versions.Count>0?edited.Versions[^1].Seconds:0)*1000;
+        if(EditPick.Make(wishes,files,now,player,fresh) is not {} pick)return null;
         if(pick.Ask!="")return pick.Ask;
         var chain=edited!=null && edited.Has(pick.Video!)?edited:new EditChain(pick.Video!);
-        if(wishes.Any(w=>w.Do==EditDo.MusicLevel) && !wishes.Any(w=>w.Do==EditDo.Music) && chain.Now.Music=="")return "There is no music under this video yet. Choose the video and the song together in one folder, then say “put this music under it”.";
-        if(EditList.With(chain.Now,wishes,pick.Song) is not {} next)return "The video already is like that, so I made no new one.";
+        var next=EditList.With(chain.Now,wishes,pick.Song);
+        bool silent=wishes.Any(w=>w.Do==EditDo.MusicLevel) && !wishes.Any(w=>w.Do==EditDo.Music) && chain.Now.Music=="";
+        // "Turn the music down" when the edit has none: the person means what they hear.
+        if(files==null && wishes.All(w=>w.Loose) && (silent || next==null))return null;
+        if(silent)return "There is no music under this video yet. Choose the video and the song together in one folder, then say “put this music under it”.";
+        if(next==null)return "The video already is like that, so I made no new one.";
         bool have=await VideoTool.Ready(token)!=null;
         return await Everyday(q,have?null:$"For this I need FFmpeg, a free video tool. It’s one download of {VideoTool.Bytes/1_000_000} MB. Shall I get it and then edit your video?",
             "Make a new, edited copy of this video?","Continue",ct=>EditVideo(q,chain,next,wishes.Any(w=>w.Do==EditDo.Shorter),ct,traceId),token);

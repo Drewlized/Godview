@@ -39,20 +39,37 @@ foreach(string q in new[]{"","make it","cut this","cut the grass","cut the first
 
 // Which file.
 EditWish[] W(string q)=>EditWords.Read(q)!;
-string Pick(string q,string[]? chosen,string? now,bool player)=>EditPick.Make(W(q),chosen,now,player) is not {} p?"-":p.Ask!=""?"ask":p.Video+(p.Song==""?"":" + "+p.Song);
-Is(Pick("cut the silences",["a.mp4"],null,false)=="a.mp4","one chosen");
-Is(Pick("cut the silences",[],null,false)=="ask","none chosen");
-Is(Pick("make it shorter",[],null,false)=="-","a loose wish without a video is not ours");
-Is(Pick("make it shorter",["letter.docx"],"b.mp4",false)=="-","a letter is chosen");
-Is(Pick("make it shorter",null,"b.mp4",true)=="b.mp4","the last one is playing");
-Is(Pick("make it shorter",null,"b.mp4",false)=="-","another program is in front");
-Is(Pick("cut the silences",null,null,true)=="-","a player without an edit");
-Is(Pick("make it shorter",[],"b.mp4",false)=="b.mp4","back in the folder");
-Is(Pick("put this music under it",["a.mp4","s.mp3"],null,false)=="a.mp4 + s.mp3","both chosen");
-Is(Pick("put this music under it",["s.mp3"],"b.mp4",false)=="b.mp4 + s.mp3","song for the last one");
-Is(Pick("put this music under it",["s.mp3"],null,false)=="ask" && Pick("put this music under it",["a.mp4"],null,false)=="ask","song or video missing");
-Is(Pick("cut the silences",["a.mp4","b.mp4"],null,false)=="ask","two videos");
-Is(Pick("remove the music",["s.mp3"],"b.mp4",false)=="-","a song alone is a file, not an edit");
+string Pick(string q,string[]? chosen,string? now,EditPick.Screen player=EditPick.Screen.None,bool fresh=true)=>EditPick.Make(W(q),chosen,now,player,fresh) is not {} p?"-":p.Ask!=""?"ask":p.Video+(p.Song==""?"":" + "+p.Song);
+Is(Pick("cut the silences",["a.mp4"],null)=="a.mp4","one chosen");
+Is(Pick("cut the silences",[],null)=="ask","none chosen");
+Is(Pick("make it shorter",[],null)=="-","a loose wish without a video is not ours");
+Is(Pick("make it shorter",["letter.docx"],"b.mp4")=="-","a letter is chosen");
+Is(Pick("make it shorter",null,"b.mp4",EditPick.Screen.Edited)=="b.mp4","the last one is playing");
+Is(Pick("make it shorter",null,"b.mp4")=="-","another program is in front");
+Is(Pick("cut the silences",null,null,EditPick.Screen.Edited)=="-","a player without an edit");
+Is(Pick("make it shorter",[],"b.mp4")=="b.mp4","back in the folder");
+Is(Pick("put this music under it",["a.mp4","s.mp3"],null)=="a.mp4 + s.mp3","both chosen");
+Is(Pick("put this music under it",["s.mp3"],"b.mp4")=="b.mp4 + s.mp3","song for the last one");
+Is(Pick("put this music under it",["s.mp3"],null)=="ask" && Pick("put this music under it",["a.mp4"],null)=="ask","song or video missing");
+Is(Pick("cut the silences",["a.mp4","b.mp4"],null)=="ask","two videos");
+Is(Pick("remove the music",["s.mp3"],"b.mp4")=="-","a song alone is a file, not an edit");
+
+foreach(string q in new[]{"play my song in the background","play music in the background","play some music in the background","put some music in the background","can you play this song in the background?"}){
+    Is(Pick(q,[],null)=="-" && Pick(q,["a.mp4"],null)=="-" && Pick(q,["s.mp3"],"b.mp4")=="-" && Pick(q,null,"b.mp4",EditPick.Screen.Edited)=="-","“"+q+"” is a wish to hear it");
+    Is(Pick(q,["a.mp4","s.mp3"],null)=="a.mp4 + s.mp3","“"+q+"” with both chosen");
+}
+Is(Pick("play this song under the video",[],null)=="ask","a named video counts with play too");
+Is(EditWords.Read("show subtitles")==null && EditWords.Read("show the captions")==null && EditWords.Read("show a title that says Hello")==null,"show is not an edit");
+foreach(string q in new[]{"remove the subtitles","turn the music down","make the song quieter","make it shorter"}){
+    Is(Pick(q,null,"b.mp4",EditPick.Screen.Other)=="-","another video is playing: "+q);
+    Is(Pick(q,null,"b.mp4",EditPick.Screen.Unnamed,false)=="-","a player without a name, later: "+q);
+    Is(Pick(q,null,"b.mp4",EditPick.Screen.Unnamed)=="b.mp4" && Pick(q,null,"b.mp4",EditPick.Screen.Edited,false)=="b.mp4","the edit is playing: "+q);
+}
+Is(Pick("cut the silences",null,"b.mp4",EditPick.Screen.Other)=="ask","another video is playing, so the person shows which one");
+string[] versions=[Path.Combine("x","clip.mp4"),Path.Combine("x","clip (edited).mp4")];
+Is(EditPick.Shows("clip (edited).mp4 - VLC media player",versions)==EditPick.Screen.Edited && EditPick.Shows("Clip - Photos",versions)==EditPick.Screen.Edited,"the title names the edit");
+Is(EditPick.Shows("my clips.mp4 - VLC media player",versions)==EditPick.Screen.Other && EditPick.Shows("Holiday.mkv - mpv",versions)==EditPick.Screen.Other && EditPick.Shows("?",versions)==EditPick.Screen.Other,"the title names another video");
+Is(EditPick.Shows("Media Player",versions)==EditPick.Screen.Unnamed && EditPick.Shows("",versions)==EditPick.Screen.Unnamed,"the title names nothing");
 
 // The list.
 var e0=new VideoEdit("a.mp4");

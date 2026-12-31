@@ -6,6 +6,8 @@ GODVIEW makes a new video file beside the original. The original is only read. N
 
 Choose the video in File Explorer, or say it while the last edited video is playing. Several wishes fit in one sentence: "cut the silences, add a title that says My build, and add captions".
 
+With a player in front, its window title has to name the edited video. If the title names nothing, short wishes such as "make it shorter" count until the video could have been watched once and five minutes more. "Play music in the background" is a wish to hear it, unless a video and a song are both chosen.
+
 | Wish | Examples |
 |---|---|
 | Pauses | "cut the silences", "put the pauses back" |
