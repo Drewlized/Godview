@@ -13,7 +13,7 @@ using System.Windows.Automation;
 static partial class Program{
     static readonly ConcurrentQueue<(string Rules,string Asked)> asked=new();
     static Func<string,string,string> reply=(_,_)=>"I don't know.";
-    static HttpListener? mind;
+    static HttpListener? mind;static readonly ConcurrentQueue<string> calls=new();
     // Starts GODVIEW again with the made-up AI.
     static void WithMind(){
         if(mind==null){
@@ -31,7 +31,7 @@ static partial class Program{
             string text=content.ValueKind==JsonValueKind.String?content.GetString()!:string.Join("\n",content.EnumerateArray().Where(b=>b.GetProperty("type").GetString()=="text").Select(b=>b.GetProperty("text").GetString()));
             if(m.GetProperty("role").GetString()=="system")rules+=text;else words+=text+"\n";
         }
-        asked.Enqueue((rules,words));
+        asked.Enqueue((rules,words));calls.Enqueue($"{DateTime.Now:HH:mm:ss.fff} AI asked: {rules[..Math.Min(60,rules.Length)].Replace('\n',' ')}");
         string said=rules.Contains("intent router")?words.Contains("flowers")?"{\"kind\":\"chat\",\"value\":\"\"}":"{\"kind\":\"control\",\"value\":\"\"}":reply(rules,words);
         c.Response.ContentType="text/event-stream";
         byte[] b=Encoding.UTF8.GetBytes("data: "+JsonSerializer.Serialize(new{choices=new[]{new{delta=new{content=said},finish_reason="stop"}}})+"\n\ndata: [DONE]\n\n");

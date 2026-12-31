@@ -43,9 +43,10 @@ static partial class Program{
     static string Words(string id){if(id=="Answer" && File.Exists(said))try{return File.ReadAllText(said);}catch(IOException){}try{return Part(id) is {} e?e.TryGetCurrentPattern(ValuePattern.Pattern,out var v)?((ValuePattern)v).Current.Value:e.Current.Name:"";}catch(ElementNotAvailableException){return "";}}
     // The hook in answers/ writes down what the program answers and, where a test needs the AI, sends its questions to the test.
     static readonly string said=Path.Combine(Path.GetTempPath(),"godview-said.txt");static string answers="";
-    static void Start(){
-        var how=new ProcessStartInfo(exe){UseShellExecute=false};string hook=Path.Combine(AppContext.BaseDirectory,"answers","Answers.dll");File.Delete(said);
+    static void Start(bool traced=false){
+        var how=new ProcessStartInfo(exe){UseShellExecute=false};string hook=Path.Combine(AppContext.BaseDirectory,"answers","Answers.dll");File.Delete(said);File.Delete(said+".bar");File.Delete(said+".times");File.Delete(said+".faults");File.Delete(said+".listen");
         if(File.Exists(hook)){how.Environment["DOTNET_STARTUP_HOOKS"]=hook;how.Environment["GODVIEW_TEST_SAID"]=said;how.Environment["GODVIEW_TEST_ANSWERS"]=answers;}
+        if(traced)Traced(how);
         app=Process.Start(how)!;if(!Until(()=>Shown().Count>0,25000))throw new Exception("The app showed nothing in 25 seconds");Thread.Sleep(2500);}
     static void Tell(string word){using var p=Process.Start(new ProcessStartInfo(exe,word){UseShellExecute=false})!;p.WaitForExit(8000);}
     static void Quit(){Tell("--quit");if(!app.WaitForExit(9000)){Say("  it did not quit by itself");app.Kill();app.WaitForExit(3000);}}
@@ -262,11 +263,11 @@ static partial class Program{
         foreach(string? root in new[]{Environment.GetEnvironmentVariable("USERPROFILE"),Path.GetDirectoryName(exe)}){var x=new FileSystemWatcher(root!){IncludeSubdirectories=true,InternalBufferSize=65536};void Add(object _,FileSystemEventArgs e){lock(changed)changed.Add(e.FullPath);}x.Created+=Add;x.Renamed+=(o,e)=>Add(o,e);x.Error+=(_,_)=>Say("  the watcher missed something");x.EnableRaisingEvents=true;watchers.Add(x);}
         try{
             Start();
-            foreach(var (name,job) in new(string,Action)[]{("typed",Typed),("shortcut",Shortcut),("speed",Speed),("look",Look),("attach",Attaching),("memory",Remembering),("draw",Drawing),("continue",Continuing),("behind",Behind),("disk",()=>Disk(start,changed))}.Where(t=>args.Length<2 || args[1..].Contains(t.Item1))){
+            foreach(var (name,job) in new(string,Action)[]{("typed",Typed),("shortcut",Shortcut),("speed",Speed),("look",Look),("attach",Attaching),("upload",Uploading),("memory",Remembering),("draw",Drawing),("continue",Continuing),("behind",Behind),("steer",SteerByTyping),("mute",Muting),("first",FirstJob),("disk",()=>Disk(start,changed))}.Where(t=>args.Length<2 || args[1..].Contains(t.Item1))){
                 Say("== "+name);try{job();}catch(Exception e){Check(false,name+" stopped: "+e.GetType().Name+" "+e.Message);if(app.HasExited)Start();}
             }
         }catch(Exception e){Check(false,"stopped: "+e.Message);}
-        if(!app.HasExited)app.Kill();
+        if(!app.HasExited)app.Kill(true); // With the stand-in for the AI, or this computer waits for it.
         Say($"{(failed==0?"PASS":"FAILED")} {passed} checks, {failed} failed");return failed==0?0:1;
     }
 }
