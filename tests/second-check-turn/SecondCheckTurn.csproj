@@ -13,6 +13,7 @@
     <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
     <Compile Include="$(Src)/LateRequest.cs"/>
     <Compile Include="$(Src)/SecondCheck.cs"/>
+    <Compile Include="$(Src)/MuteMixup.cs"/>
     <Compile Include="$(Src)/MoveWords.cs"/>
     <Compile Include="$(Src)/SecondCheckTurn.cs"/>
     <Compile Include="$(Src)/LongTask.cs" Condition="Exists('$(Src)/LongTask.cs')"/>

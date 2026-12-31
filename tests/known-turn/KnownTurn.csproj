@@ -11,7 +11,7 @@
   <ItemGroup>
     <Compile Include="Program.cs"/>
     <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
-    <Compile Include="$(Src)/KnownTurn.cs;$(Src)/KnownStep.cs;$(Src)/LongTask.cs;$(Src)/SecondCheck.cs"/>
+    <Compile Include="$(Src)/KnownTurn.cs;$(Src)/KnownStep.cs;$(Src)/LongTask.cs;$(Src)/SecondCheck.cs;$(Src)/MuteMixup.cs"/>
     <Compile Include="$(Src)/KnownTurn.cs;$(Src)/KnownStep.cs;$(Src)/LongTask.cs;$(Src)/MoveWords.cs"/>
     <Compile Include="$(Src)/FastPlan.cs;$(Src)/FastLoop.cs;$(Src)/AnotherWay.cs;$(Src)/FastPlanner.cs;$(Src)/FastSignals.cs"/>
     <Compile Include="$(Src)/SceneChange.cs;$(Src)/SceneIndex.cs;$(Src)/InspectionGuard.cs"/>

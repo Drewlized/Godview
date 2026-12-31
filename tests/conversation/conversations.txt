@@ -445,3 +445,9 @@ open Notepad > app:Notepad | minimize Paint > - | undo that > -
 open Notepad > app:Notepad | move Word to the second monitor > move:Word:2 | close it > close:Word
 open Notepad > app:Notepad | move Word to the second monitor > move:Word:2 | undo that > move:Word:1
 open Notepad > app:Notepad | move Paint to the second monitor > - | open Word > app:Word | minimize it > minimize:Word
+open Notepad > app:Notepad | move Paint to the second monitor > - | make it bigger > ?which window
+open Notepad > app:Notepad | move Paint to the second monitor > - | put it on the left > ?which window
+open Notepad > app:Notepad | move Paint to the second monitor > - | make it bold > -
+open Notepad > app:Notepad | move Paint to the second monitor > - | send it to Anna > -
+open Notepad > app:Notepad | move Paint to the second monitor > - | make it louder > volume:up
+open Notepad > app:Notepad | move Paint to the second monitor > - | close that tab > tab:close

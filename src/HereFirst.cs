@@ -73,7 +73,14 @@ internal static class HereFirst
     /// What only describes a program ("something to draw with", "my mail app") still gets its question.</summary>
     internal static bool Stranger(string asked,string app)=>Desktop.NamedView(asked) is {Length:>2} name &&
         !Regex.IsMatch(name,@"\b(?:something|anything|things?|programs?|apps?|applications?|software|tools?|editors?|players?|browsers?|viewers?|websites?|sites?|e?mails?|inbox|spreadsheets?|documents?|presentations?|slides|notes?|calendars?|music|cameras?|chats?|messages?|photos?|pictures?|drawings?)\b",Options) &&
-        SecondCheck.Examine(asked,new("open",app)).Why=="untraced";
+        !Alike(name,app) && SecondCheck.Examine(asked,new("open",app)).Why=="untraced";
+    // One word can be a short or an older name ("insta", "twitter"), and a misheard name still sounds like it: "fort night".
+    static bool Alike(string name,string app)
+    {
+        string a=Regex.Replace(name.ToLowerInvariant(),@"[^\p{L}\p{N}]",""),b=Regex.Replace(app.ToLowerInvariant(),@"[^\p{L}\p{N}]","");
+        if(!name.Trim().Contains(' ') || a.Length==0 || b.Length==0)return true;
+        return SecondCheck.Distance(a,b)*2<=Math.Max(a.Length,b.Length);
+    }
 
     internal static bool OfTime(string name)=>Regex.IsMatch(name,@"\b(?:day|week|month|year)$",Options);
 

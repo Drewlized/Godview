@@ -391,7 +391,7 @@ internal static class SecondCheck
         if(common>=6 && common*4>=Math.Max(a.Length,b.Length)*3)return true;
         return shorter>=5 && a[0]==b[0] && Distance(a,b)<=(shorter>=8?2:1);
     }
-    static int Distance(string a,string b)
+    internal static int Distance(string a,string b)
     {
         if(Math.Abs(a.Length-b.Length)>2)return 9;
         var row=new int[b.Length+1];
