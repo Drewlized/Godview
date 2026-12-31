@@ -10,6 +10,16 @@ SeenFile F(string n,long s)=>new(n,s,"7");
     e.ReadFails=true;await p.Pass(65);
     Check(p.Told.Count==1 && p.Told[0].Contains("couldn’t confirm") && p.Ran.Count==0,"failed reads give one honest expiry");
 }
+foreach(bool recovers in new[]{false,true}){
+    var p=Popup.Make();var e=WatchEyes.Last;e.Files=[F("a.crdownload",5)];
+    await p.Say("tell me when the download is done for 1 minute");
+    e.Files=null;await p.Pass(8);
+    Check(p.Told.Count==0 && p.Watching==1,"unreadable folder gets a quiet retry");
+    if(recovers)e.Files=[F("a.zip",9)];
+    await p.Pass(65);
+    Check(p.Told.Count==1 && p.Told[0].Contains(recovers?"download is done":"couldn’t confirm") && p.Ran.Count==0,
+        "unreadable download folder, recovered="+recovers);
+}
 { // a download, and the folder
     var p=Popup.Make();var e=WatchEyes.Last;e.Files=[F("a.crdownload",5)];
     string? r=await p.Say("when the download is done, open the folder");

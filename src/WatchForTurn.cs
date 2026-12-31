@@ -18,7 +18,7 @@ public partial class Popup{
         internal Func<CancellationToken,WatchNews?> Look=_=>null;
         internal volatile WatchNews? Seen; // Kept here, so a look that took too long is not lost.
         internal WatchNews? News;  // It happened. Showing or opening waits until the person's hands are still.
-        internal bool MissedRead;
+        internal volatile bool MissedRead;
         internal long Next,End;    // On the computer’s own count, which nobody can set back.
     }
     internal static Func<DateTimeOffset> WatchClock=()=>DateTimeOffset.UtcNow; // The tests have their own.
@@ -63,7 +63,11 @@ public partial class Popup{
             if(first==null)return "I can’t read your Downloads folder, so I’m not watching.";
             state.Look(first,watchEyes.Where);
             known=first.Select(f=>f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            run.Look=_=>watchEyes.Downloads(known) is {} files?state.Look(files,watchEyes.Where):null;
+            run.Look=_=>{
+                if(watchEyes.Downloads(known) is {} files)return state.Look(files,watchEyes.Where);
+                run.MissedRead=true;
+                return null;
+            };
             note=!state.Begun?" None is running now, so I’ll wait for the next one.":state.Count>1?$" {state.Count} are running, and I’ll wait for all of them.":
                 ask.What.Length>0?$" I can’t tell by its name whether it is the {ask.What} one.":"";
         }else{
@@ -205,7 +209,7 @@ public partial class Popup{
         // With automatic actions off, the person decides. The question is kept where the click rule sees it.
         string question=news.Text+(run.Ask.Then==WatchThen.Show?" Should I show it?":" Should I open it now?");
         Ask(new(null,0,null,false,Each:new(question,async token=>{
-            if(act.Do==null)return AfterThisTurn(words);
+            if(act.Do==null)return AfterThisTurn(words,token);
             await AllowWindowsStep(words,question,"Continue",token);
             return await act.Do(words,Desktop.Target(previous),token);
         })),120);

@@ -48,7 +48,7 @@ namespace DrewOrbit{
         void TellWaiting(string s)=>Told.Add(s);void Caption(string s)=>Captions.Add(s);bool StopWatches(){ScreenStopped=true;return false;}
         internal int mode;void State(int n,string? s=null)=>mode=n;void RequireReadyToDispatch(){}Task AllowWindowsStep(string q,string question,string b,CancellationToken t){Ran.Add("review");return Task.CompletedTask;}
         void Ask(WindowsOpen o,int seconds)=>Open=o;
-        string AfterThisTurn(string s){Ran.Add(s);return "Okay.";}
+        string AfterThisTurn(string s,CancellationToken token){Ran.Add(s);return "Okay.";}
         void RunWaiting(string s,DelayedAct a){Ran.Add(s);if(a.Do!=null)Reply=a.Do(s,5,CancellationToken.None).GetAwaiter().GetResult();}
         async Task<DelayedAct?> ReadDelayed(string s,CancellationToken t)=>s=="open Spotify"?new(null,null):s=="open Risky"?new("Sure?",null):null;
         internal async Task<string?> Say(string q,bool sound=false,WindowsOpen? asked=null){try{return await WatchForTurn(q,5,(asked??nothingOpen) with{Click=sound},CancellationToken.None);}catch(OperationCanceledException){return null;}}

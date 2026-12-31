@@ -40,13 +40,32 @@ public partial class Popup{
         if(!ok)throw new Exception(name);
         Console.WriteLine("PASS "+name);
     }
-    readonly DeferredRequest deferred=new();
+    bool modal=false,QuestionOpen=false,loaded=true;
+    object? parts=null;
+    sealed class Settings { internal bool IsVisible; }
+    readonly Settings Options=new();
+    sealed record DelayedAct(object? Question,object? Work);
     string released="";
-    partial void ResumeDelayed(CancellationTokenSource owner,ref Action? resume){
-        if(deferred.Take(owner) is {} words)
-            resume=()=>released=session==null && pendingTurns.Count==0?words:"busy";
-    }
+    void RunWaiting(string words,DelayedAct act)=>released=words;
+    void TellWaiting(string message){Check(message.Contains("skipped"),"honest busy reply");released="busy";}
     static async Task Main(){
+        {
+            var p=new Popup();
+            using var stale=new CancellationTokenSource();
+            Check(p.AfterThisTurn("old",stale.Token).Contains("couldn’t"),"late approval cannot bind to another turn");
+            Check(p.AfterThisTurn("current",p.session!.Token).Contains("try"),"current approval still accepted");
+            await p.FinishWithSpeech(p.session);
+            Check(p.released=="current","current turn owns the handoff");
+        }
+        foreach(string gate in new[]{"modal","settings","question","parts","standby","unloaded"}){
+            var p=new Popup();
+            var owner=p.session!;
+            p.AfterThisTurn("launch",owner.Token);
+            p.modal=gate=="modal";p.Options.IsVisible=gate=="settings";p.QuestionOpen=gate=="question";
+            p.parts=gate=="parts"?new object():null;p.standby=gate=="standby";p.loaded=gate!="unloaded";
+            await p.FinishWithSpeech(owner);
+            Check(p.released=="busy" && p.deferred.Take(owner)==null,"blocked once by "+gate);
+        }
         foreach(string outcome in new[]{"done","stop","replaced","fault","busy"}){
             var probe=new Popup();
             var origin=probe.session!;

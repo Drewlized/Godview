@@ -175,29 +175,13 @@ public partial class Popup
         if(!waiting.Remove(item))return "That is no longer waiting. Nothing was changed.";
         WaitingChanged();
         var act=await ReadDelayed(item.Text,token);
+        token.ThrowIfCancellationRequested();
         if(act==null)return "That isn’t available now. Nothing was changed.";
-        if(act.Do==null)return AfterThisTurn(item.Text);
+        if(act.Do==null)return AfterThisTurn(item.Text,token);
         // With automatic actions off, the button is still needed.
         await AllowWindowsStep(q,act.Question??item.Title+"?","Continue",token);
         return await act.Do(q,Desktop.Target(previous),token);
     }
-    readonly DeferredRequest deferred=new();
-    string AfterThisTurn(string words)=>deferred.Offer(session,words)
-        ?"I’ll try that when this turn ends.":"I couldn’t queue that request.";
-
-    partial void ResumeDelayed(CancellationTokenSource owner,ref Action? resume)
-    {
-        if(deferred.Take(owner) is not {} words)return;
-        resume=()=>{
-            if(session!=null || standby || modal || Options.IsVisible || QuestionOpen ||
-               pendingTurns.Count!=0 || parts!=null || possibleStop!=null || !loaded){
-                TellWaiting("I skipped the delayed request because Godview wasn’t free.");
-                return;
-            }
-            RunWaiting(words,new(null,null));
-        };
-    }
-
     // The only actions that may wait: each is easy to undo, and a fixed rule knows it. Read twice: when it is
     // asked for, and again when its time comes.
     async Task<DelayedAct?> ReadDelayed(string text,CancellationToken token)
