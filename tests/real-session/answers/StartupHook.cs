@@ -41,6 +41,20 @@ internal class StartupHook{
                 open=now;was=at;counted=until;
             }catch(Exception e) when(e is TaskCanceledException or InvalidOperationException){return;}
         }){IsBackground=true}.Start();
+        // This computer has no camera. A picture that the test made stands for one, and the test hears when it goes on and off.
+        // Without that picture the program looks for a real camera, as it always does.
+        new Thread(()=>{
+            for(;;Thread.Sleep(100))if(AppDomain.CurrentDomain.GetAssemblies().Select(a=>a.GetType("DrewOrbit.PaperLook")).FirstOrDefault(t=>t!=null) is {} kind){
+                var field=kind.GetField("Eye",BindingFlags.Static|BindingFlags.NonPublic)!;string paper=said+".paper.png",seen=said+".camera";
+                var real=(Func<CancellationToken,Task<(Func<CancellationToken,Task<System.Drawing.Bitmap>>,Func<ValueTask>)>>)field.GetValue(null)!;
+                Func<CancellationToken,Task<(Func<CancellationToken,Task<System.Drawing.Bitmap>>,Func<ValueTask>)>> made=async token=>{
+                    if(!File.Exists(paper))return await real(token);
+                    File.AppendAllText(seen,"on\n");
+                    return (_=>{using var file=new System.Drawing.Bitmap(paper);File.AppendAllText(seen,"look\n");return Task.FromResult(new System.Drawing.Bitmap(file));},()=>{File.AppendAllText(seen,"off\n");return default;});
+                };
+                field.SetValue(null,made);return;
+            }
+        }){IsBackground=true}.Start();
         // What the program answers, for the test to read. Its floating answer is a picture without words for other programs.
         new Thread(()=>{
             Window? main=null;string was="?",bar="?";bool seen=false;
