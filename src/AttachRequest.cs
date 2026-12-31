@@ -60,6 +60,11 @@ internal static class AttachButton
     static readonly Regex picture=new(@"^(?:photos?|pictures?|images?|media)(?: (?:and|or))?(?: (?:videos?|library|files?))*$",RegexOptions.CultureInvariant);
     static readonly Regex paper=new(@"^(?:documents?|files?|(?:from )?(?:this |my |your )?(?:computer|device|pc)|this pc)$",RegexOptions.CultureInvariant);
 
+    // Too short to know what they do. "Upload" can send a file that was chosen earlier, and "Add" can add anything.
+    static readonly Regex bare=new(@"^(?:upload|add|insert|plus)$",RegexOptions.CultureInvariant);
+    /// <summary>True when the person is asked before this press, by the button's own name. One that says it opens a menu does nothing yet.</summary>
+    internal static bool NeedsAsking(string label,bool opensMenu)=>!opensMenu && bare.IsMatch(Plain(label));
+
     static string Plain(string label)=>FileRequest.Fold(label);
     /// <summary>3 opens the choice of a file, 1 may open a menu for it, 0 is something else.</summary>
     internal static int Rank(Seen b,bool menu,string kindOfFile)

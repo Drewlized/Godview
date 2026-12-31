@@ -58,6 +58,11 @@ Check(Pick("PDF","",["insurance"],false,"Resume: No file chosen","Cover letter: 
 Is("Choose File",Pick("file","",[],false,"Search","Choose File","Upload"),"choose before upload") ;
 foreach(string bad in new[]{"Remove attachment","Submit","Send","Save","Cancel upload","Download attachments","Delete file","Take photo with camera","Insert files using Drive","How to attach files","Publish","File","Edit","Photos","Documents","Upload failed, retry","Open file location"})
     Is("-",Pick("file","",[],false,bad),"never "+bad);
+foreach(string plain in new[]{"Upload","Add","Insert","Plus","ADD","upload…"}){
+    Check(AttachButton.NeedsAsking(plain,false),plain+" alone is asked about before the press");
+    Check(!AttachButton.NeedsAsking(plain,true),plain+" that opens a menu is pressed");
+}
+foreach(string clear in new[]{"Attach","Attach files","Choose File","Upload file","Add attachment","Resume: No file chosen","Upload from this device"})Check(!AttachButton.NeedsAsking(clear,false),clear+" says what it does");
 Is("-",Pick("file","",[],false,"Edit:Attach files"),"a text box is no button");
 Is("-",Pick("PDF","photo",[],false,"Attach files"),"a named field that isn't there");
 
