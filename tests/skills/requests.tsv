@@ -945,3 +945,23 @@ npp	close all	none
 chrome	this page is frozen, reload it	browser.reload
 chrome	I closed the wrong tab	browser.reopen-tab
 npp	make it small	none
+discord	completely mute a channel in Discord	discord.mute-channel
+discord	mute this channel	discord.mute-channel
+discord	turn off notifications for this channel	discord.mute-channel
+discord	mute the memes channel	none
+discord	open the notification settings	discord.notifications
+discord	turn off notification sounds	discord.notifications
+discord	make discord not show what game I'm playing	discord.activity
+discord	hide what game i'm playing	discord.activity
+discord	turn off activity status	discord.activity
+discord	set Discord to always show a custom status message	discord.custom-status
+discord	set a custom status	discord.custom-status
+steam	view steam purchase history	steam.purchases
+steam	how much money have i spent here	steam.purchases
+steam	change my Steam username	steam.profile-name
+steam	change my profile name	steam.profile-name
+vlc	Could you help me open the folder containing the current video I am playing?	vlc.containing-folder
+vlc	where is this video saved	vlc.containing-folder
+vlc	open a folder	vlc.open-folder
+vlc	Can you disable the cone icon in the splash screen?	vlc.cone
+vlc	get rid of the orange cone	vlc.cone

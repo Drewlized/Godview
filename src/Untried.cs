@@ -16,7 +16,7 @@ internal static class Untried
         Before,
         /// <summary>The steps only show, open or find something.</summary>
         Show,
-        /// <summary>One button. It is asked about first, and only while it shows.</summary>
+        /// <summary>One button, asked about first and only while it shows, or a page about the account or money, which is only opened.</summary>
         Ask}
 
     const RegexOptions Opt=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
@@ -34,7 +34,7 @@ internal static class Untried
     internal static Way Of(Skill skill,SkillMode mode,string said)
     {
         if(mode!=SkillMode.Do || skill.Tested!="none" || skill.UsesMouse)return Way.Before;
-        if(skill.Go!="")return skill.Steps.Length==0 && !skill.Go.Contains('{') && skill.Go.StartsWith("steam://",StringComparison.Ordinal) && !Personal(skill.Do,true)?Way.Show:Way.Before;
+        if(skill.Go!="")return skill.Steps.Length==0 && !skill.Go.Contains('{') && skill.Go.StartsWith("steam://",StringComparison.Ordinal) ?Personal(skill.Do,true)?Way.Ask:Way.Show:Way.Before;
         if(skill.Steps is [{Do:KnownDo.Press,Match:"",In:"",Name.Length:>0} one] && one.Name!.All(n=>!n.Contains('{')) && (Desktop.PointsTo(skill.Do)!="" || !Plain(one)))return Way.Ask;
         var acts=skill.Steps.Where(s=>s.Do is not (KnownDo.Yours or KnownDo.Wait)).ToArray();
         if(acts.Length==0 || skill.Steps.Any(s=>s.Do is KnownDo.Set or KnownDo.Double or KnownDo.Right) || Personal(skill.Do))return Way.Before;

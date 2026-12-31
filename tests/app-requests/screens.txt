@@ -52,7 +52,7 @@ Button:Deafen=off
 Button:User Settings>discord.settings
 Button:Set Status>discord.status
 Button:Threads
-Button:Notification Settings
+Button:Notification Settings>discord.bell
 Button:Pinned Messages
 Button:Hide Member List<>Show Member List
 Button:Inbox
@@ -74,14 +74,25 @@ MenuItem:Idle
 MenuItem:Do Not Disturb
 MenuItem:Invisible
 MenuItem:Set Custom Status
+[discord.bell | Discord | discord | #general | Game Night - Discord]
+MenuItem:Mute Channel
+MenuItem:Use Category Default
+[discord.activity | Discord | discord | User Settings - Discord]
+TabItem:My Account
+TabItem:Activity Privacy
+CheckBox:Share my activity=on
+[discord.notifications | Discord | discord | User Settings - Discord]
+TabItem:My Account
+TabItem:Notifications
+CheckBox:Enable Desktop Notifications=on
 [discord.settings | Discord | discord | User Settings - Discord]
 TabItem:My Account
 TabItem:Profiles
-TabItem:Activity Privacy
+TabItem:Activity Privacy>discord.activity
 TabItem:Appearance
 TabItem:Accessibility
 TabItem:Voice & Video>discord.voice
-TabItem:Notifications
+TabItem:Notifications>discord.notifications
 TabItem:Keybinds
 TabItem:Windows Settings
 TabItem:Streamer Mode
@@ -153,6 +164,26 @@ MenuItem:Playback Alt+l
 MenuItem:Audio Alt+A
 MenuItem:Video Alt+V
 MenuItem:Subtitle Alt+t
-MenuItem:Tools Alt+s
+MenuItem:Tools Alt+s>vlc.tools
 MenuItem:View Alt+i
 MenuItem:Help Alt+H
+key:Ctrl+L>vlc.playlist
+[vlc.playlist | VLC | vlc | song.wav - VLC media player]
+TreeItem:Playlist
+TreeItem:Media Library
+TreeItem:song.wav
+[vlc.tools | VLC | vlc | song.wav - VLC media player]
+MenuItem:Effects and Filters
+MenuItem:Media Information
+MenuItem:Preferences>vlc.preferences
+[vlc.preferences | VLC | vlc | Simple Preferences]
+RadioButton:Simple=on
+RadioButton:All=off>vlc.all
+Button:Save
+Button:Cancel
+[vlc.all | VLC | vlc | Advanced Preferences]
+RadioButton:All=on
+CheckBox:Only show current=off
+TreeItem:Interface
+Button:Save
+Button:Cancel

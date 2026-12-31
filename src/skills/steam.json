@@ -323,6 +323,41 @@
       "how": "Choose View, then Hidden Games.",
       "source": "menus",
       "checked": "part"
+    },
+    {
+      "id": "steam.purchases",
+      "do": "Open the account page with your purchase history",
+      "say": [
+        "+open((purchase history|purchases|past purchases|order history|buying history|steam purchase history|steam purchases|list of purchases))",
+        "(what|which games) (did i buy|have i bought) [on steam|here]",
+        "how much [money] (did i spend|have i spent) [on steam|on games|here]"
+      ],
+      "steps": [
+
+      ],
+      "how": "Choose your name at the top right, Account details, then View purchase history.",
+      "source": "links",
+      "checked": "part",
+      "go": "steam://url/StoreAccount",
+      "asks": "GODVIEW only opens the page. You buy and pay yourself."
+    },
+    {
+      "id": "steam.profile-name",
+      "do": "Open the page where you change your profile name",
+      "say": [
+        "+change((steam username|username|user name|steam name|profile name|display name|steam profile name|nickname|steam nickname))",
+        "+open((profile name settings|edit profile page))",
+        "edit (my|the) [steam] profile"
+      ],
+      "steps": [
+
+      ],
+      "how": "Choose your name at the top right, View my profile, then Edit Profile. The name is under General. Save it at the end.",
+      "source": "links",
+      "checked": "part",
+      "go": "steam://url/SteamIDEditPage",
+      "asks": "You type the name and save it yourself.",
+      "wrong": "The name you sign in with can’t be changed."
     }
   ]
 }

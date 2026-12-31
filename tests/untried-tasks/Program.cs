@@ -22,8 +22,8 @@ var was=File.ReadAllLines(pinned);
 Is(string.Join(", ",now.Except(was)),"","goes now and isn't in goes.txt");Is(string.Join(", ",was.Except(now)),"","is in goes.txt and doesn't go");
 string Way(string id)=>ways.FirstOrDefault(w=>w.Id==id).Way??"proven";
 // These reach other people, spend, delete, or concern an account.
-foreach(string id in "discord.leave discord.camera-on obs.stream obs.stream-stop obs.vcam-start obs.record zoom.camera-on teams.leave".Split(' '))Is(Way(id),"Ask",id);
-foreach(string id in "discord.group discord.share discord.status-online discord.status-invisible discord.server-read discord.push-to-talk discord.keybinds discord.noise spotify.clear-queue spotify.new-playlist spotify.private spotify.like spotify.shuffle spotify.repeat obs.add-scene obs.transition obs.fit steam.settings-account steam.activate".Split(' '))
+foreach(string id in "steam.settings-account steam.purchases steam.profile-name discord.leave discord.camera-on obs.stream obs.stream-stop obs.vcam-start obs.record zoom.camera-on teams.leave".Split(' '))Is(Way(id),"Ask",id);
+foreach(string id in "discord.group discord.share discord.status-online discord.status-invisible discord.server-read discord.push-to-talk discord.keybinds discord.noise spotify.clear-queue spotify.new-playlist spotify.private spotify.like spotify.shuffle spotify.repeat obs.add-scene obs.transition obs.fit steam.activate".Split(' '))
     if(id is not ("discord.push-to-talk" or "discord.keybinds" or "discord.noise"))Is(Way(id),"Before",id);
 foreach(var mode in new[]{"Maybe","Explain"})foreach(var w in ways)if(of.Invoke(null,[w.Skill,Enum.Parse(T("SkillMode"),mode),"open it"])!.ToString()!="Before")Is(mode+" "+w.Id,"","only a clear request");
 // Opening the filters is only the beginning of these.

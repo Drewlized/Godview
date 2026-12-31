@@ -13,7 +13,9 @@
     "prefs": {
       "url": "https://raw.githubusercontent.com/videolan/vlc/3.0.21/modules/gui/qt/components/simple_preferences.cpp",
       "read": "2026-12-31"
-    }
+    },
+    "words": {"url": "https://raw.githubusercontent.com/videolan/vlc/3.0.21/include/vlc_intf_strings.h", "read": "2026-12-31"},
+    "main": {"url": "https://raw.githubusercontent.com/videolan/vlc/3.0.21/modules/gui/qt/qt.cpp", "read": "2026-12-31"}
   },
   "skills": [
     {
@@ -853,6 +855,42 @@
       "source": "menus",
       "checked": "page",
       "tested": "github"
+    },
+    {
+      "id": "vlc.containing-folder",
+      "do": "Find the folder of the file that is playing",
+      "say": [
+        "+open(([containing] folder (of|with|containing) (this|the) [current|playing] (file|video|movie|song)))",
+        "(open|show|find|see) (the|its) folder (containing|with|of|that has) (this|the|my) [current] (file|video|movie|film|clip|episode|song|track) [i am playing|i'm playing|that is playing|that's playing|playing|i am watching|i'm watching]",
+        "(open|show) [me] [the] containing folder",
+        "where is this (file|video|movie|film|clip|episode|song|track) (saved|stored|on my pc|on my computer)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+L", "then": {"see": ["Media Library"]}},
+        {"do": "yours", "text": "Right-click the file in the playlist, then choose Show Containing Folder. If no playlist shows, press Ctrl+L again."}
+      ],
+      "how": "Press Ctrl+L for the playlist, right-click the file, then choose Show Containing Folder.",
+      "source": "words",
+      "checked": "page"
+    },
+    {
+      "id": "vlc.cone",
+      "do": "Find the setting for the cone picture",
+      "say": [
+        "(hide|remove|disable|turn off|get rid of|take away|switch off) (the|that|this) [orange|traffic|vlc|background] cone [icon|picture|logo|image] [(in|on|from) (the|vlc's) (splash screen|background|start screen|window|middle|main window)]",
+        "+off((background cone|cone|splash screen))",
+        "+change((background cone|splash screen))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"title": ["Simple Preferences", "Preferences"]}},
+        {"do": "press", "name": ["All"], "role": "RadioButton", "then": {"see": ["Only show current"]}},
+        {"do": "yours", "text": "Choose Interface, Main interfaces, Qt. Take the tick away from Display background cone or art, then Save."}
+      ],
+      "how": "Choose Tools, Preferences, then All under Show settings. Choose Interface, Main interfaces, Qt, take the tick away from Display background cone or art, then Save.",
+      "source": "main",
+      "checked": "part",
+      "undo": "Put the tick back at the same place."
     }
   ]
 }

@@ -1,8 +1,8 @@
 # The open half for these five programs, in other people's words (see tests/real-apps/said-open.txt on the branch windows-tests/everyday-programs).
 # Without a third part no fixed way is known that would be right. Those can only be done by the AI model.
 vlc | Can you enable fullscreen mode in VLC so that the video fill up the whole screen? | key:F / program:FullScreen
-vlc | Could you help me open the folder containing the current video I am playing?
-vlc | Can you disable the cone icon in the splash screen? I am tired of its skeuomorphic design.
+vlc | Could you help me open the folder containing the current video I am playing? | key:Ctrl+L
+vlc | Can you disable the cone icon in the splash screen? I am tired of its skeuomorphic design. | press:Tools Alt+s+press:Preferences+press:All
 vlc | Snap a photo of the current video scene, save it as 'interstellar.png', and put it on the Desktop, please.
 vlc | repeat the current song | program:Repeat
 vlc | My VLC Media Player has been auto-closing once the video ends. It is very annoying. Could you help me prevent the VLC Media Player from auto-closing once the video ends?
@@ -26,16 +26,16 @@ spotify | play song from my trance list | press:Trance
 spotify | mute the music | press:Mute / key:M / volume:mute
 discord | Where are the Discord notification settings located? | -
 discord | make discord not show what game I'm playing | press:User Settings+press:Activity Privacy
-discord | completely mute a channel in Discord | -
+discord | completely mute a channel in Discord | press:Notification Settings
 discord | leave a voice channel | press:Disconnect?
 discord | deafen me | press:Deafen
-discord | set Discord to always show a custom status message | press:Set Status+press:Set Custom Status
+discord | set Discord to always show a custom status message | press:Set Status
 discord | upload a file to Discord | key:Ctrl+Shift+U
 discord | stop discord starting up with Windows | press:User Settings+press:Windows Settings / path:ms-settings:startupapps
 steam | Find the Dota 2 official soundtrack and add it to my cart on Steam.
 steam | search games by its publisher in Steam | web:https://store.steampowered.com/search/?term=games%20by%20its%20publisher
-steam | view steam purchase history
-steam | change my Steam username
+steam | view steam purchase history | path:steam://url/StoreAccount?
+steam | change my Steam username | path:steam://url/SteamIDEditPage?
 steam | find how large a download is for a Steam Game
 steam | know what Steam is downloading | path:steam://open/downloads
 steam | go to the community | press:COMMUNITY

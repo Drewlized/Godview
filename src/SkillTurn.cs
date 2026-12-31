@@ -94,14 +94,14 @@ public partial class Popup
         if(found.Mode==SkillMode.Explain)return SkillReply.Explain(skill,app);
         // "Don't ..." and stories about a task were sorted out before. A last look costs nothing.
         if(Intent.IsDiscussion(q))return null;
-        if(untried==Untried.Way.Ask)return await AskedPress(q,skill,target,app,token,traceId);
+        if(untried==Untried.Way.Ask && skill.Go=="")return await AskedPress(q,skill,target,app,token,traceId);
         if(!ready && skill.Go==""){
             if(KnownSteps.Fill(skill.Steps,found.Values) is not {} press)return null;
             if(Navigate.IsChecked!=true)await Review(q,skill.Do+" in "+app+"?","Continue",token);
             string? went=await CarrySkill(q,target,found.App,press,token,traceId,true);
             return went=="I used the shortcut for that." && Untried.BothWays(skill)?"I used the shortcut that shows it and hides it again.":went;
         }
-        return await Everyday(q,found.Mode==SkillMode.Maybe?SkillReply.Suggest(skill,app):null,skill.Do+" in "+app+"?","Continue",
+        return await Everyday(q,found.Mode==SkillMode.Maybe || untried==Untried.Way.Ask?SkillReply.Suggest(skill,app):null,skill.Do+" in "+app+"?","Continue",
             ct=>DoSkill(q,found,front.Contains(found.App)?target:IntPtr.Zero,ct,traceId),token);
     }
     async Task<string> DoSkill(string q,SkillFound found,IntPtr window,CancellationToken token,int traceId)

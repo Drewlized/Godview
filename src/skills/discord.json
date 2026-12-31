@@ -77,7 +77,11 @@
     "calls": {
       "url": "https://support.discord.com/hc/en-us/articles/223657667-Group-Chat-and-Calls",
       "read": "2026-12-30"
-    }
+    },
+    "mute-channel": {"url": "https://support.discord.com/hc/en-us/articles/209791877-How-do-I-mute-and-disable-notifications-for-specific-channels", "read": "2026-12-31"},
+    "notify": {"url": "https://support.discord.com/hc/en-us/articles/215253258-Notifications-Settings-101", "read": "2026-12-31"},
+    "activity": {"url": "https://support.discord.com/hc/en-us/articles/7931156448919-Activity-Sharing-on-Discord-FAQ", "read": "2026-12-31"},
+    "custom": {"url": "https://support.discord.com/hc/en-us/articles/360035407531-Custom-Status", "read": "2026-12-31"}
   },
   "skills": [
     {
@@ -962,6 +966,80 @@
       "source": "share",
       "checked": "part",
       "needs": "a stream you are showing"
+    },
+    {
+      "id": "discord.mute-channel",
+      "do": "Open the notification choices of this channel",
+      "say": [
+        "[completely|fully|permanently] (mute|silence) (this|the|a|that) [discord|text|noisy|whole] channel [completely|fully|for good|forever|for a while]",
+        "[completely|fully] (unmute|unsilence) (this|the|a|that) [discord|text] channel",
+        "+change((channel notifications|notifications of this channel|notifications for this channel|notification settings of this channel))",
+        "+off((channel notifications|notifications of this channel|notifications for this channel|notifications from this channel))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Notification Settings"], "role": "Button", "then": {"see": ["Mute Channel", "Unmute Channel"]}},
+        {"do": "yours", "text": "This is for the channel that is open now. Choose Mute Channel, and for how long."}
+      ],
+      "how": "Open the channel, choose the bell at the top right, then Mute Channel. For several channels, choose the server’s name, Notification Settings, then Notification Overrides.",
+      "source": "mute-channel",
+      "checked": "part",
+      "needs": "the channel open",
+      "undo": "Choose the bell again, then Unmute Channel."
+    },
+    {
+      "id": "discord.notifications",
+      "do": "Open the notification settings",
+      "say": [
+        "+open((notification settings|notifications settings|discord notification settings|discord notifications settings|settings for notifications))",
+        "+change((notifications|notification settings|discord notifications|notification sounds|notification sound))",
+        "+off((discord notifications|desktop notifications|all discord notifications|notification sounds|notification sound))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["User Settings"], "role": "Button", "then": {"see": ["My Account"]}},
+        {"do": "press", "name": ["Notifications"], "role": "TabItem", "then": {"see": ["Enable Desktop Notifications", "Desktop Notifications"]}},
+        {"do": "yours", "text": "Change what you want there."}
+      ],
+      "how": "Choose the gear next to your name, then Notifications. For one server, choose the server’s name, then Notification Settings.",
+      "source": "notify",
+      "checked": "part"
+    },
+    {
+      "id": "discord.activity",
+      "do": "Choose who sees what you are playing",
+      "say": [
+        "+open((activity settings|activity privacy|activity sharing|activity status settings))",
+        "+hide((game activity|activity status|game i am playing|game i'm playing))",
+        "+off((game activity|activity status|activity sharing|game status))",
+        "+on((game activity|activity status|activity sharing|game status))",
+        "(stop|keep|prevent) discord from (showing|sharing|telling people) [what|which] [game|games] (i play|i'm playing|i am playing)",
+        "(make|have|get) discord [to] (not show|stop showing|not share|stop sharing|hide) (what|which) [game|games] (i play|i'm playing|i am playing)",
+        "(stop showing|stop sharing|hide) (what|which) [game|games] (i play|i'm playing|i am playing) [on discord]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["User Settings"], "role": "Button", "then": {"see": ["My Account"]}},
+        {"do": "press", "name": ["Activity Privacy"], "role": "TabItem", "then": {"see": ["Share my activity", "Activity Status"]}},
+        {"do": "yours", "text": "The switch is called Share my activity. Turn it off to hide your games, or on to show them."}
+      ],
+      "how": "Choose the gear next to your name, Activity Privacy, then the switch Share my activity. In some versions the page is called Activity Sharing.",
+      "source": "activity",
+      "checked": "part"
+    },
+    {
+      "id": "discord.custom-status",
+      "do": "Open the menu with your custom status",
+      "say": [
+        "(set|make|write|add|create|change|edit|use|put) [me] [up] [a|my|the] [discord] custom [discord] status [message|text]",
+        "(set|make|have|get) discord [to] [always] (show|use|have) a custom status [message|text]",
+        "+open((custom status))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Set Status", "User area"], "role": "Button", "then": {"see": ["Do Not Disturb"]}},
+        {"do": "yours", "text": "Choose Add Status or Set Custom Status. Write it, choose when it goes away under Clear After, then Save."}
+      ],
+      "how": "Choose your picture at the bottom left, then Add Status. Write it, choose when it goes away under Clear After, then Save.",
+      "source": "custom",
+      "checked": "part",
+      "wrong": "It goes away after a day unless you choose another time under Clear After."
     }
   ]
 }

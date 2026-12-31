@@ -28,6 +28,9 @@ Ask outlook.read
 Ask photos.open
 Ask photoshop.remove-background
 Ask powerpoint.record
+Ask steam.profile-name
+Ask steam.purchases
+Ask steam.settings-account
 Ask teams.camera-off
 Ask teams.camera-on
 Ask teams.leave
@@ -68,6 +71,8 @@ Show chrome.reading-list
 Show chrome.site-settings
 Show chrome.tab-search
 Show chrome.vertical-tabs
+Show discord.activity
+Show discord.custom-status
 Show discord.density
 Show discord.emoji
 Show discord.find
@@ -78,8 +83,10 @@ Show discord.look
 Show discord.members
 Show discord.mentions
 Show discord.mic-test
+Show discord.mute-channel
 Show discord.next-channel
 Show discord.next-unread
+Show discord.notifications
 Show discord.oldest-unread
 Show discord.output
 Show discord.previous-channel
@@ -314,6 +321,8 @@ Show vlc.advanced-controls
 Show vlc.aspect-default
 Show vlc.aspect-old
 Show vlc.aspect-wide
+Show vlc.cone
+Show vlc.containing-folder
 Show vlc.visual
 Show vlc.wallpaper
 Show vlc.zoom-double

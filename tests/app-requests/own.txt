@@ -24,7 +24,7 @@ spotify | clear my queue | -
 spotify | play | media:play / press:Play
 discord | mute me | press:Mute
 discord | mute my mic | press:Mute
-discord | mute this channel | -
+discord | mute this channel | press:Notification Settings
 discord | mute the memes channel for a while | -
 discord | mute this server | -
 discord | can you mute everyone | -

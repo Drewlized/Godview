@@ -82,8 +82,8 @@ internal static class SkillApps
         @"mail\.google\.com/(?:|mail/u/0/#(?:inbox|starred|snoozed|sent|drafts|imp|scheduled|all|spam|trash|settings/(?:general|labels|filters|inbox|accounts|chat|fwdandpop|offline|oldthemes)|search/(?<q>[^&#\s]+)))|"+
         @"docs\.google\.com/document/(?:u/0/|create)"+
         @")\z",RegexOptions.CultureInvariant);
-    // Steam's own links. Only these: others install, remove or start a game.
-    static readonly Regex Steam=new(@"^steam://(?:open/(?:downloads|friends|games|settings|bigpicture|news)|settings/(?:account|friends|interface|ingame|downloads|voice))\z",RegexOptions.CultureInvariant);
+    // Steam's own links. Only these: others install, remove or start a game. The two pages under url only show the account and the profile.
+    static readonly Regex Steam=new(@"^steam://(?:open/(?:downloads|friends|games|settings|bigpicture|news)|settings/(?:account|friends|interface|ingame|downloads|voice)|url/(?:StoreAccount|SteamIDEditPage))\z",RegexOptions.CultureInvariant);
     /// <summary>A start page is one of these addresses or a page from the app's own list of Windows settings.</summary>
     internal static bool Allowed(string go,Func<string,bool> settingsPage)=>
         go.StartsWith("ms-settings:",StringComparison.Ordinal)?settingsPage(go):go.Length<=1200 && (Pages.IsMatch(go) || Steam.IsMatch(go));
