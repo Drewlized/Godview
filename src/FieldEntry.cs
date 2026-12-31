@@ -71,6 +71,23 @@ public static partial class Desktop
         }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){}
         return false;
     }
+    /// <summary>Brings the one button, link or tick box of that name on a web page into view. False when there is none, or several.</summary>
+    internal static bool ShowControl(IntPtr h,string label,CancellationToken token)
+    {
+        if(label.Length<2 || !Browser(h) && !PageApp(h) || GetForegroundWindow()!=h)return false;
+        string box=Regex.Match(label,"^(.{2,}) (?:box|tick ?box|check ?box|toggle|switch)$").Groups[1].Value;
+        try{
+            var hits=Controls(AutomationElement.FromHandle(h),ControlType.Button,ControlType.Hyperlink,ControlType.CheckBox,ControlType.RadioButton).Where(e=>{
+                string name=e.Current.Name??"";
+                return name.Length>0 && (ExactName(label,name) || box.Length>0 && e.Current.ControlType==ControlType.CheckBox && ExactName(box,name));
+            }).Take(2).ToArray();
+            if(hits.Length!=1 || !hits[0].Current.IsOffscreen || !hits[0].TryGetCurrentPattern(ScrollItemPattern.Pattern,out var p))return false;
+            token.ThrowIfCancellationRequested();RequireFocus(h);
+            ((ScrollItemPattern)p).ScrollIntoView();
+            for(int i=0;i<12;i++){if(token.WaitHandle.WaitOne(60))token.ThrowIfCancellationRequested();if(!hits[0].Current.IsOffscreen)return true;}
+        }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException && e is not InputTakeoverException){}
+        return false;
+    }
     /// <summary>The browser's own search inside the page, for a page without a search field.</summary>
     internal static string FindOnPage(IntPtr h,string text,CancellationToken token,Action guard)
     {

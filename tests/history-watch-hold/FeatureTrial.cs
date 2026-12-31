@@ -119,7 +119,7 @@ internal static class Feature{
             for(int tries=0;;tries++)try{File.AppendAllText("verification.txt",text+Environment.NewLine);return;}catch(IOException) when(tries<50){Thread.Sleep(40);}
         }
         foreach(var (phase,folder,abrupt) in new[]{
-            ("history-first","history",true),("history-second","history",true),("history-third","history",true),("history-fourth","history",false),("history-outcomes","outcomes",false),
+            ("history-first","history",true),("history-second","history",true),("history-third","history",true),("history-fourth","history",false),("history-outcomes","outcomes",false),("history-parts","parts",false),
             ("watch","watch",false),("watch-close","watch",false),
             ("hold","hold",false),("hold-fallback","hold",false),("hold-close","hold",false),("early","early",false),("bar","bar",false)}){
             if(!phase.StartsWith(only))continue;
@@ -233,6 +233,7 @@ public partial class Popup{
                 case "history-second":await HistorySecond();break;
                 case "history-third":await HistoryThird();break;
                 case "history-fourth":await HistoryFourth();break;
+                case "history-parts":await HistoryParts();break;
                 case "history-outcomes":await HistoryOutcomes();break;
                 case "watch":await WatchPhase();break;
                 case "watch-close":await WatchClose();break;
@@ -328,6 +329,18 @@ public partial class Popup{
             string before=Acts();
             Script("scroll|down");reply=await Ask("resume my last task");
             Expect(before!="" && Acts()=="","not repeated after "+key,before+" / "+Acts()+" / "+reply);
+        }
+    }
+    // A task in several parts: what the first part did must never be done twice.
+    async Task HistoryParts(){
+        await Ask("turn on task history");
+        foreach(var (first,step,shown) in new[]{("click Add to basket","click|Hyperlink:Add to basket","click:Hyperlink:Add to basket"),("click Next","click|Button:Next","click:Button:Next"),("press enter","key|enter","key:enter"),("press tab","key|tab","key:tab")}){
+            await Ask("clear task history");
+            Script(step,"error");await Ask(first+" and then scroll down");
+            string before=Acts(),saved=Opened(),told=Answer.Text;
+            Script("scroll|down","scroll|down");string reply=await Ask("resume my last task");
+            Expect(!Acts().Contains(shown),"not repeated: "+first,"["+before+"] "+told+" / ["+Acts()+"] "+reply);
+            Expect(before!="","the first part ran: "+first,before);
         }
     }
     async Task HistoryOutcomes(){
