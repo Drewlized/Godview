@@ -38,9 +38,9 @@ internal static partial class EverydayTrial{
         foreach(string n in quick.Where(n=>!Desktop.OrdinaryClick("Button",n,"click "+n.ToLowerInvariant())).Concat(links.Where(n=>!Desktop.OrdinaryClick("Hyperlink",n,"click "+n.ToLowerInvariant()))).Concat(asks.Where(n=>Desktop.OrdinaryClick("Button",n,"click "+n.ToLowerInvariant()))))Log("NAME in the wrong list: "+n);
         string[] places=part=="pages"?["Edge","Chrome"]:["older window","newer window"];
         if(part=="same"){await Same(all,random);memory=process.PrivateMemorySize64;handles=process.HandleCount;}
-        else if(part=="real"){await Real(all,stops,random,()=>time.Elapsed.TotalMinutes<minutes);memory=process.PrivateMemorySize64;handles=process.HandleCount;}
-        else for(int round=0;round<rounds && time.Elapsed.TotalMinutes<minutes;round++)foreach(string place in places)foreach(string kind in kinds){
-            if(time.Elapsed.TotalMinutes>=minutes)break;
+        else if(part=="real"){await Real(all,stops,random,()=>!Someone && time.Elapsed.TotalMinutes<minutes);memory=process.PrivateMemorySize64;handles=process.HandleCount;}
+        else for(int round=0;round<rounds && !Someone && time.Elapsed.TotalMinutes<minutes;round++)foreach(string place in places)foreach(string kind in kinds){
+            if(Someone || time.Elapsed.TotalMinutes>=minutes)break;
             try{
                 using var ground=new Ground(place,kind,random.Next());
                 if(round==0)await Parts(ground);
@@ -143,6 +143,7 @@ internal static partial class EverydayTrial{
         await Task.Delay(random.Next(60,1600));
         bool running=!work.IsCompleted;
         if(mouse)for(int i=0;i<4;i++){mouse_event(1,25,18,0,0);Thread.Sleep(12);}else stop.Cancel();
+        if(mouse)parked=null;
         // A page that hangs for half a second counts a press that was sent before only after that.
         await Task.Delay(250);int sent=pressed.Count;
         if(ground.Kind=="heavy")await Task.Delay(700);
@@ -171,7 +172,7 @@ internal static partial class EverydayTrial{
             if(Window==0)throw new Exception("no window");
             Thread.Sleep(700);
         }
-        internal void InFront(){Front(Window);SetCursorPos(1000,20);Thread.Sleep(60);}
+        internal void InFront(){Front(Window);Park();Thread.Sleep(60);}
         internal bool Web=>Place is "Edge" or "Chrome";
         // The title of a page holds the number of presses and the last six.
         string[] Read(out int count){

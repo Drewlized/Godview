@@ -26,6 +26,15 @@ internal static partial class EverydayTrial{
     static nint[] Windows(string title)=>AutomationElement.RootElement.FindAll(TreeScope.Children,Condition.TrueCondition).Cast<AutomationElement>()
         .Where(w=>{try{return w.Current.Name.Contains(title,StringComparison.OrdinalIgnoreCase);}catch(ElementNotAvailableException){return false;}}).Select(w=>(nint)w.Current.NativeWindowHandle).Where(h=>h!=0).ToArray();
     static void Front(nint h){for(int i=0;i<10 && GetForegroundWindow()!=h;i++){keybd_event(0x87,0,0,0);keybd_event(0x87,0,2,0);ShowWindow(h,5);SetForegroundWindow(h);Thread.Sleep(200);}Thread.Sleep(300);}
+    // On somebody's own computer a hand on the mouse ends the trial before the next request. Nothing else is stopped by it.
+    static readonly bool own=Environment.GetEnvironmentVariable("ORBIT_OWN_PC")=="1";
+    internal static bool Someone;static System.Drawing.Point? parked;
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out System.Drawing.Point p);
+    static void Park(){
+        if(own && parked is {} left && GetCursorPos(out var now) && now!=left && !Someone){Someone=true;Log("STOPPED: somebody uses this computer.");}
+        if(Someone)throw new OperationCanceledException("somebody uses this computer");
+        SetCursorPos(1000,20);if(GetCursorPos(out var at))parked=at;
+    }
     sealed class Free:IDisposable{public void Dispose(){}}
     static readonly List<string> did=[];
     static Desktop.FastDesk Desk(nint h)=>Desktop.FastDesk.For(h,Desktop.Measure(),new(t=>{t.ThrowIfCancellationRequested();return Task.CompletedTask;},()=>{},_=>Task.FromResult<IDisposable>(new Free()),null,Did:(_,_,text)=>did.Add(text)))!;
@@ -34,7 +43,7 @@ internal static partial class EverydayTrial{
     static int Main(string[] args){
         Console.OutputEncoding=Encoding.UTF8;
         if(args.Length==2 && args[0]=="--fixture"){Fixture(args[1]);return 0;}
-        if(!args.Contains("--disposable") || Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted"){Console.WriteLine("Only for a disposable GitHub computer.");return 2;}
+        if(!(own && args.Contains("--own-pc")) && (!args.Contains("--disposable") || Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted")){Console.WriteLine("Only for a disposable GitHub computer, or with -OwnPc.");return 2;}
         AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("ONLY-FIXTURE"));
         string part=Environment.GetEnvironmentVariable("ORBIT_PART")??"";
         if(part=="look"){Task.Run(Discover).GetAwaiter().GetResult();Log("PASS everyday");return 0;}

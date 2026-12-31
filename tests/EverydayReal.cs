@@ -67,18 +67,20 @@ internal static partial class EverydayTrial{
             if(!more())break;
             Process? started=null;nint h=0;
             try{
-                var old=Windows(app.Title);
+                var old=Windows(app.Title);var there=Windows("");
                 started=Process.Start(new ProcessStartInfo(app.File,app.Arguments){UseShellExecute=true});
                 for(int i=0;i<150 && h==0;i++){Thread.Sleep(100);h=Windows(app.Title).Except(old).FirstOrDefault();}
+                // A program may show its page in a window that somebody has open already. That one is not ours to use or to close.
+                if(there.Contains(h)){h=0;started?.Dispose();started=null;Log("  "+app.Name+": it uses a window that was open before, so it is left out.");continue;}
                 if(h==0)throw new Exception("no window");
                 Thread.Sleep(3000);Front(h);
-                if(app.Address!=null){System.Windows.Forms.SendKeys.SendWait("^l");Thread.Sleep(300);System.Windows.Forms.SendKeys.SendWait(app.Address+"{ENTER}");Thread.Sleep(3500);}
+                if(app.Address!=null && GetForegroundWindow()==h){System.Windows.Forms.SendKeys.SendWait("^l");Thread.Sleep(300);System.Windows.Forms.SendKeys.SendWait(app.Address+"{ENTER}");Thread.Sleep(3500);}
                 for(int i=0;i<6 && more();i++){
                     bool cut=i==5;
                     string? was=app.Shows(h);
                     string[] want=app.First!=null?[app.First,..app.Names]:app.Names.Where(n=>n!=was).OrderBy(_=>random.Next()).Take(random.Next(2,4)).ToArray();
                     string request=(random.Next(3) switch{0=>"click "+string.Join(", then click ",want),1=>"press "+string.Join(" and then press ",want),_=>"Click "+string.Join(", then ",want)+"."}).ToLowerInvariant();
-                    Front(h);SetCursorPos(1000,20);await Task.Delay(random.Next(20,400));
+                    Front(h);Park();await Task.Delay(random.Next(20,400));
                     using var stop=new CancellationTokenSource();using var limit=CancellationTokenSource.CreateLinkedTokenSource(stop.Token);limit.CancelAfter(45_000);
                     var at=new List<long>();FastResult? r=null;long end=0;string said;int sent=-1;
                     var work=Go(h,request,limit.Token,at);
@@ -101,7 +103,7 @@ internal static partial class EverydayTrial{
                         if(!o.Right || o.First>1000)Log($"{(o.Wrong?"WRONG":o.Back?"back":"slow "+o.First+" ms")} {app.Name}: {told}");
                     }
                     // An open menu would be in the way of the next one.
-                    if(app.First!=null)for(int k=0;k<2;k++){keybd_event(27,0,0,0);keybd_event(27,0,2,0);Thread.Sleep(150);}
+                    if(app.First!=null && GetForegroundWindow()==h)for(int k=0;k<2;k++){keybd_event(27,0,0,0);keybd_event(27,0,2,0);Thread.Sleep(150);}
                 }
             }catch(Exception e){all.Add(new(app.Name,"real",false,true,false,0,0,e.GetType().Name));Log($"  {app.Name}: {e.GetType().Name} {e.Message}");}
             finally{
