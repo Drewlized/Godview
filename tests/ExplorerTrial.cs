@@ -156,7 +156,7 @@ public partial class Popup
             Fresh();await Turn("Sort by name.");var order=await DirectTurns.Sta(()=>shell.Order(shell.Views().First(v=>v.Folder.Equals(root,StringComparison.OrdinalIgnoreCase))));
             Is(order.Length>=4 && Array.FindIndex(order,p=>p.EndsWith("keep.txt"))<Array.FindIndex(order,p=>p.EndsWith("report.pdf")),"sort by name: "+Answer.Text);
             Fresh();await Turn("Show as details.");Is(!Answer.Text.Contains("kept another") && !Answer.Text.Contains("didn’t"),"show as details: "+Answer.Text);
-            if(await DirectTurns.Sta(()=>new ExcelApp().Missing()) is string missing){Fresh();await Turn("Put 5 in B3 in Excel.");Is(Answer.Text.Contains(missing),"without Excel it says so: "+Answer.Text);}
+            if(await DirectTurns.Sta(()=>Office.Sheets(0).Missing()) is string missing){Fresh();await Turn("Put 5 in B3 in Excel.");Is(Answer.Text.Contains(missing),"without Excel it says so: "+Answer.Text);}
             else log.WriteLine("NOTE Excel is open here, so the missing Excel check was left out");
         }catch(Exception e){failed++;log.WriteLine("FAIL trial "+e);Environment.ExitCode=1;}
         finally{
