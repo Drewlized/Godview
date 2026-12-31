@@ -116,6 +116,7 @@ public partial class Popup
         if(OtherSoundDuring(samples) || FarVoice(samples)){Flow(phrase,"half heard, not shown");return;}
         NotHeard(why,words);
     }
+    readonly VideoVoice videoVoice=new();
     // Learns only from a short, clear request, and never from a voice that may come from another app. A TV that is
     // louder than the person must not become the person's loudness.
     void LearnLevel(string words,float[] samples){
@@ -126,6 +127,8 @@ public partial class Popup
         bool other=OtherSoundDuring(samples),front=other && NearVoice.StoodOut(samples);
         if(!ShortRequest(VideoGoal.Clean(words)) && !(front && voice.Language=="en" && MeantForMe.Clearly(words)))return;
         if(voice.RecentOutput || recognizer is not {IsCompletedSuccessfully:true} loaded || loaded.Result.Level is not {} level)return;
+        // A how-to video says "open the settings menu" too, over its own music. At that loudness somebody has just been telling something.
+        if(other && !level.Sure && videoVoice.Same(Now,level.Loudness(samples))){Flow(phrase,"loudness of a voice in the video, not learned");return;}
         level.Understood(samples,!other || front);Flow(phrase,FormattableString.Invariant($"loudness request={level.Loudness(samples):F4} usual={level.Usual:F4} sure={level.Sure}"));_=Task.Run(level.Save);
     }
 }
