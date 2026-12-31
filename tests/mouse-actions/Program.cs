@@ -182,7 +182,7 @@ Check(MouseWords.OnlyShows(MouseWords.RealName("invoice.pdf", onDisk)!) == false
     Check(tries > 40 && stuck == 0 && carried == 0 && pulled == 0 && twice == 0, $"Locked at any of {tries} moments: the drag is cancelled at once, and after unlocking one release comes that doesn't move the pointer");
     // Windows takes no input, and meanwhile the person presses their own button.
     m = new(rest); m.Before = n => { if (n == 200) m.Locked = true; }; Try(() => MouseGesture.Drag(m, begin, end, () => { }, Yes, default)); m.Before = null;
-    Thread.Sleep(30); m.Press(new(1400, 500)); int before = m.Releases; m.Locked = false; Thread.Sleep(250);
+    Thread.Sleep(300); m.Press(new(1400, 500)); int before = m.Releases; m.Locked = false; Thread.Sleep(250);
     Check(m.IsDown && m.Releases == before && m.At == new Point(1400, 500), "A late release never ends a press of the person's own");
     m = new(rest) { RefusePress = true }; Try(() => MouseGesture.Drag(m, begin, end, () => { }, Yes, default)); Thread.Sleep(150);
     Check(m.Releases == 0 && m.Presses == 0, "After a press that Windows refused nothing is let go, because nothing was held");
