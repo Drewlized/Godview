@@ -28,6 +28,7 @@ internal static class PrivateText{
     static readonly Regex Topic=new(@"\b(?:"+
         // Health
         @"symptoms?|diagnos\w+|diseases?|disorders?|infections?|cancer|tumou?rs?|hiv|aids|stds|std tests?|stis|herpes|chlamydia|diabet\w+|epilep\w+|lupus|dementia|alzheimer\w*|autis\w+|adhd|bipolar|schizophreni\w+|depress(?:ed|ion)|anxiety|panic attacks?|suicid\w+|self harm|eating disorders?|anorexi\w+|bulimi\w+|therap(?:y|ists?)|psychiatr\w+|counsell?(?:ing|ors?)|"+
+        @"insulin|viagra|cialis|sildenafil|ozempic|wegovy|xanax|valium|adderall|ritalin|prozac|zoloft|methadone|oxycod\w+|plan b|morning after pill|paternity|dna tests?|ultrasounds?|mammograms?|colonoscop\w+|vasectom\w+|chemo\w*|dialysis|mri|ct scans?|x-?rays?|drug tests?|vaccin\w+|"+
         @"medications?|medicines?|antidepressants?|prescriptions?|side effects?|dosages?|overdos\w+|surger(?:y|ies)|clinics?|hospitals?|doctors?|pregnan\w+|abortions?|miscarriages?|fertility|ivf|contracepti\w+|birth control|erectile|menopaus\w+|addict\w*|alcoholi\w+|rehab|withdrawal symptoms?|biops\w+|blood tests?|test results|"+
         // Law
         @"lawyers?|attorneys?|solicitors?|lawsuits?|arrest(?:ed)?|warrants?|bail|probation|criminal records?|expung\w+|immigration|asylum|deport\w+|visa status|restraining orders?|custody|evict\w+|harass\w+|assault\w*|"+

@@ -27,6 +27,12 @@ foreach(string q in new[]{
     "the price of gas is too high right now","I wonder who won, the traffic was awful","ask Tom how much the tickets cost right now","she told me how much the flight costs right now",
     // Private.
     "how much does cancer treatment cost right now","how much do divorce lawyers cost right now","what is the price of an abortion today","how much money does the bank at 5551234567 cost",
+    // Somebody's money, somebody with a title, an address, a medicine or a test.
+    "how much does Nora Field earn right now","how much does Ben owe Nora right now","what is the price of insulin right now","how much does a paternity test cost right now","how much does an ultrasound cost today",
+    "what time does Dr. Field open tomorrow","how much is the price of the house at 9 Elm Street","how long does it take to drive from 9 Elm Lane to York",
+    // Only the person knows which one.
+    "how much does the electrician want today","how much does the nanny cost now","how long is the drive to grandpa's cabin","when does the kids' school open tomorrow","how much does the whole thing cost now","who is winning the match right now",
+    "how much does a yacht cost right now, just kidding",
     // Too short to search.
     "traffic","price of gas is high here","the score?","how much"})
     Check(AnswerPage.For(q,false)==null,$"“{q}” opens nothing");
