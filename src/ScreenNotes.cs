@@ -165,6 +165,7 @@ internal sealed class ScreenNotes
     static Piece[][] Cards(Piece[][] rows){
         var result=new List<Piece[]>();
         for(int i=0;i<rows.Length;){
+            if(Beside(rows,i,out int under) is {} beside){result.AddRange(beside);i=under;continue;}
             if(Tiles(rows,i,out int below) is {} tiles){result.AddRange(tiles);i=below;continue;}
             var top=rows[i];int end=i+1;
             bool Fits(Piece[] row,Piece[] above)=>row[0].Pane==top[0].Pane && row[0].Front==top[0].Front && row.All(p=>p.Kind=="Text" && !p.Cell) &&
@@ -179,7 +180,50 @@ internal sealed class ScreenNotes
         }
         return result.ToArray();
     }
+    static bool Figure(Piece p)=>p.Kind=="Text" && p.Text.Length<=16 && p.Text.Any(char.IsDigit) && p.Text.Count(char.IsLetter)<=3;
     static bool Mark(Piece p)=>p.Kind=="Image" && !p.Named;
+    // Small cards side by side. Either each has a picture beside its two lines, or each has a name with a choice beside it and its number
+    // right below. The number may have its change beside it, and not every one does.
+    static Piece[][]? Beside(Piece[][] rows,int i,out int end){
+        end=i+1;
+        static Piece[] Real(Piece[] r)=>r.Where(p=>!Mark(p)).OrderBy(p=>p.Box.Left).ToArray();
+        static bool Even(double[] at)=>at.Length>2 && at.Zip(at.Skip(1)).Select(x=>x.Second-x.First).ToArray() is var d && d.All(x=>x>=120 && Math.Abs(x-d[0])<=5);
+        static int Gap(Piece[] a,Piece[] b)=>b.Min(p=>p.Box.Top)-a.Max(p=>p.Box.Bottom);
+        var top=Real(rows[i]);
+        if(top.Length is <3 or >12 || top.Any(p=>p.Kind is not ("Text" or "Hyperlink" or "Button")))return null;
+        // What stands left of the cards, such as a menu, stays a row of its own.
+        for(int skip=0;skip<2 && top.Length-skip>2;skip++){
+            var first=top[skip..];
+            if(first.Length<=6 && Even(first.Select(p=>(double)p.Box.Left).ToArray())){
+                int j=i+1;
+                while(j<rows.Length && j-i<4 && (Real(rows[j]).Length==0 || Real(rows[j]) is [{Text.Length:<3}]))j++;
+                if(j>=rows.Length || rows[j][0].Pane!=rows[i][0].Pane)continue;
+                var low=Real(rows[j]);
+                if(low.Length!=first.Length || Gap(first,low) is <-2 or >14 || !low.Zip(first).All(x=>Math.Abs(x.First.Box.Left-x.Second.Box.Left)<=5))continue;
+                // The picture is as high as both lines. That is what makes a card of them, and not two rows of a table.
+                var marks=rows.Skip(Math.Max(0,i-1)).Take(j-i+3).SelectMany(r=>r).Where(Mark).ToArray();
+                if(!first.Zip(low).All(x=>marks.Any(m=>m.Box.Right<=x.First.Box.Left+2 && x.First.Box.Left-m.Box.Right<40 && m.Box.Top<=x.First.Box.Top+x.First.Box.Height/2 && m.Box.Bottom>=x.Second.Box.Top+x.Second.Box.Height/2)))continue;
+                end=j+1;
+                return [..skip>0?new[]{top[..skip]}:[],..first.Zip(low).Select(x=>new[]{x.First,x.Second}),..rows[(i+1)..j].Select(Real).Where(r=>r.Length>0)];
+            }
+        }
+        if(top.Length%2!=0 || top.Length<6 || i+1>=rows.Length || rows[i+1][0].Pane!=rows[i][0].Pane)return null;
+        var names=top.Where((_,k)=>k%2==0).ToArray();var next=Real(rows[i+1]);
+        if(!Even(names.Select(p=>(double)p.Box.Left).ToArray()) || names.Any(Figure) || next.Length==0 || Gap(top,next) is <-6 or >20 || next.Length<names.Length || next.Length>names.Length*2)return null;
+        // The same choice in each, such as "Last 7 days".
+        if(top.Where((_,k)=>k%2==1).Select(p=>p.Text).Distinct().Count()!=1)return null;
+        int In(Piece p)=>Math.Max(0,names.Count(n=>n.Box.Left<=p.Box.Left+5)-1);
+        if(!names.All(n=>next.Any(p=>Figure(p) && Math.Abs(p.Box.Left-n.Box.Left)<=5)) || next.Any(p=>!Figure(p)))return null;
+        var cards=names.Select((n,k)=>new List<Piece>{n,top[k*2+1]}).ToArray();
+        foreach(var p in next)cards[In(p)].Add(p);
+        double pitch=names[1].Box.Left-names[0].Box.Left;
+        for(end=i+2;end<rows.Length && end-i<6;end++){
+            var r=Real(rows[end]);
+            if(rows[end][0].Pane!=rows[i][0].Pane || r.Length==0 || r.Length>=names.Length || Gap(rows[end-1],rows[end])>24 || r.Any(p=>p.Box.Width>pitch))break;
+            foreach(var p in r)cards[In(p)].Add(p);
+        }
+        return cards.Select(c=>c.ToArray()).ToArray();
+    }
     // Number tiles side by side, as on a dashboard: a name, its number right below or above, perhaps a remark. Read across,
     // the model has to count to know which number belongs to which name.
     static Piece[][]? Tiles(Piece[][] rows,int i,out int end){

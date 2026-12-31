@@ -401,14 +401,34 @@ Is(SmallIcon.Question("star icon",false,true)=="There is more than one star icon
     })Is(ScreenDoubts.Any(Page(rows),ask,said)==doubt,(doubt?"in doubt: ":"no doubt: ")+ask+" / "+said);
 }
 {
-    // Cards below each other, and only one of them says what it pays.
     ScreenNotes.Control T(string text,int x,int y,int h=16,string kind="Text")=>new(kind,text,"","",false,null,false,new(x,y,8*text.Length,h),false);
+    foreach(var (ask,said,window) in RightAnswers.All){
+        ScreenNotes page=ScreenNotes.Build("Window",new(0,0,1000,800),window.Split(" / ").SelectMany((r,i)=>r.Split('|').Select((t,j)=>T(t.Trim(),20+j*220,20+i*40,20))).ToArray(),[]);
+        Is(!ScreenDoubts.Any(page,ask,said,window) && !ScreenDoubts.Any(page,ask,said) && !ScreenQuestion.OtherKind(ask,said) && !ScreenQuestion.NextDoor(page,ask,said),"a right answer: "+ask+" / "+said+" / "+window);
+    }
+    Is(!ScreenQuestion.Invented("Teal Wheel | 99,0% | $1.800,00","It has 99.0% and costs $1,800.","how good is it") && ScreenQuestion.Invented("Teal Wheel | 99,0%","It has 90%.","how good is it"),"a comma before the decimals");
+    ScreenNotes small0=ScreenNotes.Build("Inn",new(0,0,1000,800),[T("Rooms from £89",40,40),T("Breakfast £12",40,80)],[]);
+    Is(ScreenDoubts.Least(small0,"A room costs £89.")=="A room costs from £89." && ScreenDoubts.Least(small0,"£89.")=="From £89." && ScreenDoubts.Least(small0,"Rooms start at £89.")=="Rooms start at £89." && ScreenDoubts.Least(small0,"Breakfast is £12.")=="Breakfast is £12.","from belongs to the price");
+    ScreenNotes list=ScreenNotes.Build("Plans",new(0,0,1000,800),new[]{"Sharing","Private notes","Own domain","Night mode"}.SelectMany((t,i)=>new[]{T(t,60,100+i*26),new("Image","","","",false,null,false,new(38,100+i*26,16,16),false)}).Append(T("$139",60,60)).ToArray(),[]);
+    Is(ScreenDoubts.Any(list,"does it have private notes","Yes, it has private notes.") && !ScreenDoubts.Any(list,"what is on the list","Sharing, private notes, own domain and night mode."),"a tick or a cross that can't be read");
+    Is(ScreenDoubts.Any(list,"what does it cost for a year","It costs $139 per year.") && !ScreenDoubts.Any(list,"what does it cost","It costs $139.") && !ScreenDoubts.Any(list,"what does it cost for a year","It doesn’t say for a year, only $139."),"a price without a time");
+    // Cards below each other, and only one of them says what it pays.
     ScreenNotes jobs=ScreenNotes.Build("Jobs",new(0,0,1000,800),[T("Night baker",40,40,20),T("Crumb Works",60,70),T("Full-time",260,70),T("Pastry lead",40,120,20),T("$41,000 - $48,000",700,120),T("Oven House",60,150),T("Contract",260,150),T("Shop helper",40,200,20),T("Crumb Works",60,230),T("Part-time",260,230)],[]);
     Is(ScreenQuestion.NextDoor(jobs,"what does the night baker job pay","The night baker job pays $41,000 to $48,000.") && !ScreenQuestion.NextDoor(jobs,"what does the pastry lead job pay","It pays $41,000 to $48,000.") &&
         !ScreenQuestion.NextDoor(jobs,"what does the night baker job pay","It doesn’t say. Only the pastry lead has a pay, $41,000 to $48,000."),"the pay of the next job");
     ScreenNotes bill=ScreenNotes.Build("Bill",new(0,0,1000,800),[T("Invoice Harrow",40,40),T("for the roof",60,70),T("Labour",40,100),T("$900",700,100),T("two days",60,130),T("Total",40,160),T("$1,240",700,160),T("with tax",60,190)],[]);
     Is(!ScreenQuestion.NextDoor(bill,"how much is the harrow invoice","It comes to $1,240."),"the total belongs to the invoice");
     ScreenNotes people=ScreenNotes.Build("Users",new(0,0,1000,800),[T("Users",40,40,20),T("1-18 of 413 people",40,70),T("Anna",40,120),T("Admin",240,120),T("Ben",40,150),T("Owner",240,150)],[]);
+    ScreenNotes rides=ScreenNotes.Build("Rides",new(0,0,1000,800),new[]{("Name","Date","Built"),("Teal Wheel","January 01, 2024","May 1998"),("Long Drop","July 17, 2024","June 2003"),("Mole Train","May 30, 2024","May 2011")}.SelectMany((r,i)=>new[]{T(r.Item1,40,40+i*40),T(r.Item2,340,40+i*40),T(r.Item3,640,40+i*40)}).ToArray(),[]);
+    Is(ScreenDoubts.Any(rides,"when was the teal wheel built","It was built on January 01, 2024.") && !ScreenDoubts.Any(rides,"when was the teal wheel built","It was built in May 1998."),"a date in a list is not the day it was built");
+    // A picture beside two lines makes a card of them.
+    ScreenNotes small=ScreenNotes.Build("Shop",new(0,0,1200,800),new[]{("132 Sales","12 unpaid"),("78 Orders","32 shipped"),("623 Shares","16 today")}.SelectMany((c,i)=>new[]{T(c.Item1,100+i*300,100),T(c.Item2,100+i*300,120),new("Image","","","",false,null,false,new(50+i*300,98,40,40),false)}).ToArray(),[]);
+    Is(small.Text().Contains("623 Shares | 16 today") && small.Text().Contains("78 Orders | 32 shipped"),"small cards with a picture: "+small.Text());
+    ScreenNotes trees=ScreenNotes.Build("Shop",new(0,0,1200,800),new[]{("Oak","12"),("Elm","32"),("Ash","16")}.SelectMany((c,i)=>new[]{T(c.Item1,100+i*300,100),T(c.Item2+" left",100+i*300,120)}).Append(T("5 sold",100,140)).Append(T("6 sold",400,140)).Append(T("7 sold",700,140)).ToArray(),[]);
+    Is(trees.Text().Contains("Oak | Elm | Ash"),"without pictures it stays a table: "+trees.Text());
+    ScreenNotes sums=ScreenNotes.Build("Board",new(0,0,1400,800),[..new[]{("SALES","75%",""),("REVENUE","$4,300","8%"),("NEW CLIENTS","6,782","0%"),("USERS","2,986","4%")}.SelectMany((c,i)=>new ScreenNotes.Control[]{T(c.Item1,100+i*300,100),T("Last 7 days",260+i*300,100),T(c.Item2,100+i*300,122,24)}.Concat(c.Item3==""?[]:new[]{T(c.Item3,190+i*300,126)})),T("Conversion rate",100,160),T("7%",300,160)],[]);
+    Is(sums.Text().Contains("NEW CLIENTS | Last 7 days | 6,782 | 0%\n") && sums.Text().Contains("SALES | Last 7 days | 75% | Conversion rate | 7%"),"numbers under their names, with and without a change: "+sums.Text());
+    Is(ScreenNotes.Build("Board",new(0,0,1400,800),new[]{"One","Two","Three"}.SelectMany((n,i)=>new[]{T(n,100+i*300,100),T("Menu",200+i*300,100),new("Image","","","",false,null,false,new(100+i*300,125,30,30),false)}).ToArray(),[]).Rows.Length>0,"names with only pictures below them");
     Is(ScreenFacts.For(people,"how many people are there",new(2026,5,12))=="There are 413 people in all, 1 to 18 of them in view.\n" && ScreenFacts.For(people,"how many admins are there",new(2026,5,12)).StartsWith("Only 1-18 of 413"),"all of them and those in view: "+ScreenFacts.For(people,"how many people are there",new(2026,5,12)));
 }
 Console.WriteLine($"{passed} passed, {failed} failed");

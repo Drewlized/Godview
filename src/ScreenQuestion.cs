@@ -192,7 +192,7 @@ Then go on with answer| after yes, or with none| after no.
     static readonly Regex Money=new(@"^(?:and |so |but )?(?:how much (?:is|are|was|were|does|do|did|would|will|money)\b(?!.*\b(?:left|space|room|time|battery|data|used|rain|snow|percent|weigh))|what(?:[’']?s| is| are| was| did| does| do| will| would)?\b(?! (?:do )?(?:i|we|you|day|date|time|month|week|name|card)\b)).{0,60}\b(?:pay|pays|paying|paid|cost|costs|price|salary|wages?|fee)\b(?! (?:for\?*$|with|by|date|day|method|off|attention))",I);
     static readonly Regex Phone=new(@"^(?:and |so )?(?:what|whats|what[’']s|can you (?:give|tell|read)|could you|give|tell|read|do you have|have you got)\b.{0,30}?(?:\b(?:phone|mobile|telephone|cell) number\b|\b(?:drivers?|her|his|plumbers?|doctors?|landlords?|\p{L}+[’']s)[’']?s? (?:phone |mobile )?number\b)",I);
     internal static bool OtherKind(string q,string text)=>
-        Money.IsMatch(q) && !Regex.IsMatch(text,Paid) && Regex.IsMatch(text,Elsewise+@"|\b\d+\s?(?:hours?|minutes?|days?|weeks?|months?|years?|%|percent)(?![\p{L}])",I) && !Regex.IsMatch(text,Refusal,I) ||
+        Money.IsMatch(q) && !Regex.IsMatch(q,@"\b(?:interest|rate|percent|percentage|apr|aer)\b",I) && !Regex.IsMatch(text,Paid) && Regex.IsMatch(text,Elsewise+@"|\b\d+\s?(?:hours?|minutes?|days?|weeks?|months?|years?|%|percent)(?![\p{L}])",I) && !Regex.IsMatch(text,Refusal,I) ||
         Phone.IsMatch(q) && !Regex.IsMatch(text,@"(?:\d[ .()\-+]{0,2}){5,}",I) && Regex.IsMatch(text,Elsewise+@"|[$€£¥]\s?\d|\d\s?%|\b\p{L}{2,4}\d+\b",I) && !Regex.IsMatch(text,Refusal,I);
     // Clearly something else: a time, a date or a place. Whatever else an answer says about a price may well be right.
     const string Elsewise=@"\b\d{1,2}:\d\d\b|\b\d{1,2}\s?(?:am|pm)\b|\bo[’']clock\b|\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|\b(?:\d{1,2}(?:st|nd|rd|th)? (?:january|february|march|april|may|june|july|august|september|october|november|december)|(?:january|february|march|april|may|june|july|august|september|october|november|december) \d{1,2})\b|\b(?:room|platform|gate|floor|street) \w";
@@ -244,14 +244,18 @@ Then go on with answer| after yes, or with none| after no.
     // While the words still come: what has to be checked is not said before it is.
     internal static bool Holds(string prompt,Reply part,string q,ScreenNotes notes,bool placed)=>
         Invented(prompt,part.Text,q) || Copied(prompt,part.Text)!=(part.Text,true) ||
-        !part.Unseen && (!placed && (OtherKind(q,part.Text) || Careful(q) && !Settled(part.Text)) || Proved(prompt) && (NextDoor(notes,q,part.Text) || ScreenDoubts.Any(notes,q,part.Text,part.Near)));
+        !part.Unseen && (!placed && (OtherKind(q,part.Text) || Careful(q) && !Settled(part.Text)) || Proved(prompt) && (NextDoor(notes,q,part.Text) || (ScreenDoubts.Any(notes,q,part.Text,part.Near) || ScreenDoubts.Least(notes,part.Text)!=part.Text)));
     // Every number of a finished answer is one that stands there, or the answer says that it can't be told.
     internal static Reply Checked(string prompt,Reply reply,string q,ScreenNotes? notes=null){
         var (text,known)=Copied(prompt,reply.Text);
-        return !known || Invented(prompt,text,q) || !reply.Unseen && (OtherKind(q,text) || notes!=null && Proved(prompt) && (NextDoor(notes,q,text) || ScreenDoubts.Any(notes,q,text,reply.Near)))?new(End.Answer,Unsure,true):reply with{Text=text};
+        return !known || Invented(prompt,text,q) || !reply.Unseen && (OtherKind(q,text) || notes!=null && Proved(prompt) && (NextDoor(notes,q,text) || ScreenDoubts.Any(notes,q,text,reply.Near)))?new(End.Answer,Unsure,true):reply with{Text=notes!=null && !reply.Unseen && Proved(prompt)?ScreenDoubts.Least(notes,text):text};
     }
     internal static bool Invented(string prompt,string text,string q){
-        static string Bare(string s)=>Regex.Replace(s.Replace(",",""),@"\.0+$","");
+        // "99,0" is 99.0 and "$1.800,00" is 1,800.
+        static string Bare(string s){
+            if(Regex.IsMatch(s,@"^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$") || Regex.IsMatch(s,@"^\d+,\d{1,2}$"))s=s.Replace(".","").Replace(',','.');
+            return Regex.Replace(s.Replace(",",""),@"\.0+$","");
+        }
         if(!Amount.IsMatch(text))return false;
         var known=Regex.Matches(prompt,@"\d[\d.,]*\d|\d").Select(m=>Bare(m.Value)).ToHashSet();
         var unknown=Amount.Matches(text).Select(m=>Bare(m.Groups["n"].Value)).Where(n=>!known.Contains(n)).ToArray();
