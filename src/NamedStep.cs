@@ -28,6 +28,8 @@ public static partial class Desktop {
 
     // Links whose name is an action on something, not a place to look at.
     static readonly Regex ActingLink=new(@"\b(?:add|create|new|write|compose|book|reserve|rate|review|return|renew|register|report|claim|start|edit|change|update|move|like|follow|apply|request|print|leave|enroll|complete|dismiss|copy|share|invite|mail|checkout|purchase|pay)\b");
+    // The same when the name begins with it: "End membership", "Refund tickets", "Archive messages". A question is better than such a press.
+    static readonly Regex ActingStart=new(@"^(?:end|pause|resume|continue|upgrade|downgrade|switch|swap|set|vote|bid|mark|archive|unarchive|message|refund|exchange|export|import|deploy|play|hide|shuffle|make|skip|snooze|reschedule|reorder|repeat|use|wake|resend|extend|convert|watch|rerun|run|launch|activate|boost|promote|pin|unpin|feature|assign|rent|hire|gift|tip|sponsor|unfollow|follow|dispute|escalate|flag|stream|pick|choose|select|build|test|generate|transfer|combine|split|duplicate|rename|replace|fix|repair|finish|stop|give|get|try|take|keep|put|ask|tell|email|text|ping|notify|rebook|check in|check out|opt)\b(?! (?:history|centre|center|board|lists?|guide|policy|rates?|results?)\b)|\b(?:public|private|as default)$");
     static readonly string[] Plain=["show","view","open","page","more","your","this","that","from","with","what","home","here","list","item","items","last","next","first","find","search","click","tab"];
     static string[] Telling(string text)=>Words(text).Split(' ').Where(w=>w.Length>=5 && !Plain.Contains(w)).ToArray();
     static bool SameWord(string a,string b){
@@ -69,7 +71,8 @@ public static partial class Desktop {
     /// <summary>A link on the way to what was asked: "Track package" for "show me the tracking for the last one".
     /// Only a link, a tab or a row of a list that opens something, and only when no other control in the window shares that word.</summary>
     internal static bool OnTheWay(string kind,string label,string goal,string[] others){
-        if(kind is not ("Hyperlink" or "TabItem" or "ListItem") || label.Length>(kind=="ListItem"?120:50) || LastingEffect(label) || UnclearCommand(kind,label) || ActingLink.IsMatch(Words(label)))return false;
+        if(kind is not ("Hyperlink" or "TabItem" or "ListItem") || label.Length>(kind=="ListItem"?120:50) || LastingEffect(label) || UnclearCommand(kind,label) || ActingLink.IsMatch(Words(label)) || kind!="ListItem" && ActingStart.IsMatch(Words(label)) &&
+            !(Words(label).Split(' ')[0] is "play" or "shuffle" or "continue" or "hide" && Mentions(goal,Words(label).Split(' ')[0])))return false;
         if(Intent.IsDiscussion(goal) || Regex.IsMatch(Words(goal),@"\b(?:never|without|except|avoid|not|don t|cancel|instead)\b"))return false;
         var asked=Telling(goal);
         return Telling(label).Any(w=>asked.Any(a=>SameWord(a,w)) && !others.Any(o=>Telling(o).Any(t=>SameWord(t,w))));
@@ -108,6 +111,8 @@ internal static partial class Operator {
         static string Press(string text)=>Regex.Replace(text,@"(?<=”) in [^”]*$","");
         bool Again()=>steps.Any(s=>Press(s)==Press(step));
         if(steps.Count==0 || allowed && !Again() || Desktop.LastingEffect(step))return false;
+        // An Enter that may not be pressed is often the sending itself.
+        if(!Again() && step.StartsWith("Press enter",StringComparison.OrdinalIgnoreCase))return false;
         var label=Regex.Match(step,@"“(.*?)”(?: in |$)");
         return !(label.Success && !Again() && Desktop.NamedIn(goal,label.Groups[1].Value));
     }

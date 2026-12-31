@@ -152,6 +152,12 @@ Check(!Look("write to Sam and send it","Click Button “Send” in Mail",false,"
 Check(!Look("open the first story and press approve","Click Button “Approve” in News",false,orders),"a step the person named is still open");
 Check(!Look("open settings and choose the blue theme","Click Button “Blue theme” in Settings",false,orders),"a named setting is still open");
 
+foreach(var (label,goal) in new[]{("End membership","show me my membership"),("Pause membership","show me my membership"),("Refund tickets","show me my tickets"),("Archive messages","show me my messages"),("Reschedule delivery","show me my next delivery"),("Make playlist public","show me my playlist"),("Deploy project","show me my projects"),("Bid on auction","show me the auction"),("Set as default address","show me my address")})
+    Check(!Way("Hyperlink",label,goal,"Home","Search"),$"“{label}” does something, so “{goal}” doesn't press it");
+foreach(var (label,goal) in new[]{("Track package","show me the tracking for the last one"),("Message history","show me my messages"),("Play trailer","play the trailer"),("Membership details","show me my membership")})
+    Check(Way("Hyperlink",label,goal,"Home","Search"),$"“{label}” is on the way to “{goal}”");
+Check(!Look("write hello to Sam","Press enter in Chat",false,"Type “hello” in Chat"),"an Enter that still waits is never called done");
+
 Check(Call("Operator","Without","2 Edit Search\n3 Button Search\n13 ComboBox Sort by\n","3") is "2 Edit Search\n13 ComboBox Sort by\n","a press made twice is taken out of the list, and only that one");
 
 Console.WriteLine($"\n{passed} passed, {failed} failed.");
