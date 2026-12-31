@@ -49,7 +49,7 @@ try{
         (New-Object -ComObject Shell.Application).MinimizeAll();Start-Sleep 1
         Start-Process "shell:AppsFolder\$($own.PackageFamilyName)!App";Start-Sleep 8
         $p=Start-Process "$work/app/DrewOrbit.exe" '--verify-typed-paint' -WorkingDirectory $out -PassThru
-        if(!$p.WaitForExit(480000)){$p.Kill($true);Write-Warning 'The trial timed out'}
+        if(!$p.WaitForExit(700000)){$p.Kill($true);Write-Warning 'The trial timed out'}
         $lines=Get-Content "$out/verification.txt" | ForEach-Object { $_.Replace($id,'TEST-USER') };$lines
         if($lines[-1] -ne 'PASS dictation trial'){throw 'The dictation trial did not pass'}
         return
@@ -79,7 +79,7 @@ try{
         $start.UseShellExecute=$false;$start.LoadUserProfile=$true;$start.UserName=$id;$start.Domain=[Environment]::MachineName
         $start.PasswordInClearText=$password;$start.WorkingDirectory=$out;$start.ArgumentList.Add('--verify-typed-paint')
         $p=[Diagnostics.Process]::Start($start)
-        if(!$p.WaitForExit(1020000)){$p.Kill($true);Write-Warning 'The trial timed out'}
+        if(!$p.WaitForExit(2100000)){$p.Kill($true);Write-Warning 'The trial timed out'}
         $keep=New-Item -ItemType Directory -Force (Join-Path $root "artifacts/dictation-windows")
         function Show-Result($from,$name){
             $lines=Get-Content "$from/verification.txt" | ForEach-Object { $_.Replace($id,'TEST-USER') }

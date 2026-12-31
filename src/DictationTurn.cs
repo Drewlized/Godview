@@ -14,7 +14,7 @@ public partial class Popup
         internal readonly Dictation Text=text;internal readonly CancellationTokenSource Mic=mic,End=new();internal readonly bool Once=once;
         internal readonly SemaphoreSlim Changed=new(0);
         internal Desktop.DictationField? Field;internal Task Tail=Task.CompletedTask,Typing=Task.CompletedTask;
-        internal long Last,Began;internal bool Talking;internal long HeardAt;internal string[] Heard=[];internal volatile bool Finish;internal int Letters;
+        internal CancellationTokenSource? Reading;internal long Last,Began;internal bool Talking;internal long HeardAt;internal string[] Heard=[];internal volatile bool Finish;internal int Letters;
     }
     Writing? writingNow;bool dropRest;
     Writing? writing{get=>writingNow;set{writingNow=value;ExactWords.Often=Streaming.Dictating=value is {Once:false};}}
@@ -66,7 +66,7 @@ public partial class Popup
                     fresh=2;
                 }
                 // Said only for something the person asked for. A later reading of a word is not worth a sentence.
-                if(fresh-->0 && typist.Kept!=kept && !blind){fresh=0;_=Dispatcher.InvokeAsync(()=>{if(live==w.Mic)Caption("You changed something there, so I left that text as it is.");});}
+                if(fresh-->0 && typist.Kept!=kept && !blind){fresh=0;bool far=typist.Far;_=Dispatcher.InvokeAsync(()=>{if(live==w.Mic)Caption(far?"That is too far back for me to change in this app.":"You changed something there, so I left that text as it is.");});}
                 kept=typist.Kept;
                 if(last)break;
                 if(Now-w.Last>(w.Once?FixTime:QuietEnd)){why=w.Once?null:"It was quiet for two minutes, so I stopped writing.";break;}
@@ -86,7 +86,7 @@ public partial class Popup
         dropRest=w.Talking && !w.Once;
         if(why!=null && !w.Once && live==w.Mic)Caption(why);
     }
-    void DropDictation(){dropRest=false;if(writing is not {} w)return;writing=null;w.End.Cancel();}
+    void DropDictation(){dropRest=false;if(writing is not {} w)return;writing=null;w.Reading?.Cancel();w.End.Cancel();}
     // What was said before "stop writing" is still read and written.
     async void FinishDictation(Writing w,string? say=null){
         if(writing==w)writing=null;
@@ -97,7 +97,7 @@ public partial class Popup
     bool DictationHears(string words){
         if(writing is not {} w)return false;
         if(w.Once)return false;
-        if(!IsEcho(words)){w.Last=w.HeardAt=Now;w.Heard=words.Split(' ',StringSplitOptions.RemoveEmptyEntries);w.Text.Hear(words);w.Changed.Release();}
+        if(!IsEcho(words)){if(words.Contains(' '))w.Reading?.Cancel();w.Last=w.HeardAt=Now;w.Heard=words.Split(' ',StringSplitOptions.RemoveEmptyEntries);w.Text.Hear(words);w.Changed.Release();}
         return true;
     }
     const int QuickAfter=2000;
@@ -129,7 +129,7 @@ public partial class Popup
         w.Talking=false;w.HeardAt=0;w.Heard=[];
         // A whole sentence that is a stop always wins, however long it is.
         if(ForMicrophone(words)){Flow(phrase,"dictated writing left");w.Text.Drop();FinishDictation(w);return false;}
-        if(StopWords(words)){Flow(phrase,"dictated writing stopped");w.Text.Drop();FinishDictation(w,"Done writing.");return true;}
+        if(StopWords(words)){w.Reading?.Cancel();Flow(phrase,"dictated writing stopped");w.Text.Drop();FinishDictation(w,"Done writing.");return true;}
         if(samples.Length==0)return true;
         w.Last=Now;w.Text.Ended();
         bool mine=IsMine(words,samples);
@@ -146,6 +146,8 @@ public partial class Popup
             Flow(phrase,$"dictated part read in {Now-began}ms");
             if(w.End.IsCancellationRequested)return;
             w.Changed.Release();
+            if(w.Text.ReadBack() is {} aloud)_=ReadBack(w,aloud,token);
+            else if(w.Text.Asks && live==w.Mic)Caption("What should it say?");
             if(end==DictationEnd.None || half && end==DictationEnd.Request)return;
             FinishAfter(w,end==DictationEnd.Stop?"Done writing.":null);
             // "Send it" and "Godview, …" are requests like any other, with the same questions.
@@ -157,6 +159,20 @@ public partial class Popup
             }
         }catch(OperationCanceledException){}
         catch(Exception e){w.Text.Skip();Flow(phrase,"dictated part failed "+e.GetType().Name);if(writing==w)Caption("I couldn’t read that sentence.");}
+    }
+    // "Read it back to me." The person asked for the voice, so it speaks even when spoken replies are off. Talking or
+    // "stop" ends it, and what the microphone hears of it is not written.
+    async Task ReadBack(Writing w,string text,CancellationToken token){
+        if(live!=w.Mic || token.IsCancellationRequested)return;
+        if(text==""){Caption("Nothing is written yet.");return;}
+        w.Reading?.Cancel();
+        using var mine=CancellationTokenSource.CreateLinkedTokenSource(token,w.End.Token);w.Reading=mine;
+        echo=text;echoEnd=Now+1300;
+        try{
+            await voice.SpeakAsync(text,v=>{if(!mine.IsCancellationRequested)Orb.Input=SmallOrb.Input=v;w.Last=Now;},mine.Token);
+        }catch(Exception) when(mine.IsCancellationRequested){}
+        catch(Exception e){Flow(phrase,"dictated reading failed "+e.GetType().Name);if(live==w.Mic)Caption("I can’t play sound right now.");}
+        finally{if(echo==text)echoEnd=Now+1200;if(w.Reading==mine)w.Reading=null;}
     }
     void FinishAfter(Writing w,string? say){
         if(writing==w)writing=null;

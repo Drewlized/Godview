@@ -31,6 +31,17 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
     internal string Finished{get{lock(gate)return doc;}}
     /// <summary>How often the person changed something said before.</summary>
     internal int Fixes{get;private set;}
+    /// <summary>What the person wants to hear. Asking takes it away.</summary>
+    internal string? ReadBack(){lock(gate){string? t=back;back=null;return t;}}
+    string? back;
+    /// <summary>The next sentence takes the place of this one.</summary>
+    internal bool Asks{get{lock(gate)return place!=null;}}
+    (int From,int To)? place;
+    void Put(int from,int to,string fresh){
+        done=done[..from]+fresh+done[to..];int moved=fresh.Length-(to-from);
+        for(int i=marks.Count-1;i>=0;i--)if(marks[i]>=to && marks[i]>from)marks[i]+=moved;else if(marks[i]>from)marks.RemoveAt(i);
+        marks.RemoveAll(x=>x>done.Length);
+    }
     /// <summary>What is being said now was no text.</summary>
     internal void Drop(){lock(gate){live="";earlier=agreed=[];}}
 
@@ -60,7 +71,7 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
     // How many of the last words wait, because they may become a command, a longer number or a filler.
     static int Held(string[] w){
         string all=string.Join(' ',w.Select(Bare));
-        if(opening.IsMatch(all))return w.Length;
+        if(opening.IsMatch(all) || DictationSentences.Opens(all))return w.Length;
         int held=0;
         for(int i=w.Length-1;i>=0;i--){
             string b=Bare(w[i]);
@@ -127,6 +138,22 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
         if(send.IsMatch(plain) || addressed?.Invoke(plain)==true)return DictationEnd.Request;
         if(halts?.Invoke(plain)==true)return DictationEnd.Stop;
         if(scratch.IsMatch(plain)){Fixes++;Commit(double.MaxValue);lock(gate){Scratch(ref done,marks);Show();}return DictationEnd.None;}
+        if(place is {} open){
+            lock(gate)place=null;
+            if(DictationSentences.Leaves(plain))return DictationEnd.None;
+            if(!DictationEdit.Is(plain) && DictationSentences.Read(done,plain)==null && open.To<=done.Length){
+                Fixes++;lock(gate){Put(open.From,open.To,DictationSentences.Written(string.Join(' ',said.Select(x=>x.Text)),done[open.From..open.To]));Show();}
+                return DictationEnd.None;
+            }
+        }
+        if(DictationSentences.Read(doc,plain) is {} aloud){lock(gate)back=aloud;return DictationEnd.None;}
+        if(DictationSentences.Change(doc,string.Join(' ',said.Select(x=>x.Text)),plain)!=null){
+            Commit(double.MaxValue);
+            // The text is settled now and may read a little differently, so look for the place again.
+            if(DictationSentences.Change(done,string.Join(' ',said.Select(x=>x.Text)),plain) is {} there)
+                lock(gate){if(there.New==null)place=(there.From,there.To);else{Fixes++;Put(there.From,there.To,there.New);Show();}}
+            return DictationEnd.None;
+        }
         if(DictationEdit.Is(plain)){
             Fixes++;Commit(double.MaxValue);
             lock(gate){done=DictationEdit.Apply(done,plain);marks.RemoveAll(x=>x>=done.Length);Show();}

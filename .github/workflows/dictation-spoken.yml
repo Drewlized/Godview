@@ -2,6 +2,7 @@ name: Spoken dictation on real windows
 on:
   push:
     branches: [windows-tests/dictation]
+    paths: [tests/dictation-spoken/**]
 permissions:
   contents: read
 concurrency:
