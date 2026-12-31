@@ -19,8 +19,6 @@ internal static class KnownWords{
     internal static string So(IReadOnlyList<string> pressed)=>pressed.Count==0?"":" Before that I clicked "+List(pressed)+".";
 
     // A list of presses from the person's own words. Null when today's way may go on from here.
-    // "Click Library", "press Photos" as one request again. Null when one of them is no press.
-    internal static string? Joined(IReadOnlyList<string> parts)=>parts.Count>1 && parts.All(FastAsked.Possible)?string.Join(", then ",parts.Select(p=>p.Trim().TrimEnd('.',',','!',';'))):null;
     internal static string? Presses(FastResult r,IReadOnlyList<string> pressed){
         if(r.Finished)return "Clicked "+List(pressed)+".";
         if(r.Sent && pressed.Count>0){

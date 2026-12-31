@@ -59,6 +59,8 @@ public static partial class Desktop{
             if(r.IsEmpty || r.Width<2 || r.Height<2)return false;
             var middle=new Point((int)(r.Left+r.Width/2),(int)(r.Top+r.Height/2));
             if(!small.Contains(GetAncestor(WindowFromPoint(middle),2)))return false;
+            // Asked during a search that only collects. This needs the live control.
+            using var live=new CacheRequest().Activate();
             var walker=TreeWalker.ControlViewWalker;
             var a=AutomationElement.FromPoint(new(middle.X,middle.Y));
             for(int i=0;i<3 && a!=null;i++,a=walker.GetParent(a))if(Clean(a.Current.Name??"",300)==name)return true;
@@ -76,6 +78,17 @@ public static partial class Desktop{
                 string kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");
                 if(Same(c.Name??"",at.Label) && kind!="Text")return c.IsEnabled && !c.IsPassword && (step.Role=="" || KnownSteps.Kinds(step.Role).Contains(kind))?Usable(a,middle):null;
             }
+            return Browser(active)?Listed(at,middle):null;
+        }
+        // The open drop-down list of a page is a window of its own that says nothing about its entries. The page does.
+        // Only the one entry with this name at this place, and only while its list is open.
+        AutomationElement? Listed(FastSeen at,Point middle){
+            var fits=AutomationElement.FromHandle(active).FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ListItem),new PropertyCondition(AutomationElement.IsOffscreenProperty,false)))
+                .Cast<AutomationElement>().Where(a=>Same(a.Current.Name??"",at.Label) && a.Current.BoundingRectangle.Contains(middle.X,middle.Y)).Take(2).ToArray();
+            if(fits.Length!=1 || !fits[0].Current.IsEnabled || !fits[0].TryGetCurrentPattern(SelectionItemPattern.Pattern,out _))return null;
+            var walker=TreeWalker.ControlViewWalker;var up=walker.GetParent(fits[0]);
+            for(int i=0;i<3 && up!=null;i++,up=walker.GetParent(up))if(up.Current.ControlType==ControlType.ComboBox)
+                return up.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out var fold) && ((ExpandCollapsePattern)fold).Current.ExpandCollapseState==ExpandCollapseState.Expanded?fits[0]:null;
             return null;
         }
         // Some lists answer with a part of the item that can't be chosen itself.

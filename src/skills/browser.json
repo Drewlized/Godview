@@ -1,0 +1,688 @@
+{
+  "format": 1,
+  "apps": [
+    "chrome",
+    "edge"
+  ],
+  "version": "Chrome and Edge for Windows, 2026",
+  "language": "en-US",
+  "sources": {
+    "chrome": {
+      "url": "https://support.google.com/chrome/answer/157179",
+      "read": "2026-12-30"
+    },
+    "edge": {
+      "url": "https://support.microsoft.com/en-us/help/4531783/microsoft-edge-keyboard-shortcuts",
+      "read": "2026-12-30"
+    }
+  },
+  "skills": [
+    {
+      "id": "browser.new-tab",
+      "do": "Open a new tab",
+      "say": [
+        "(open|make|create|add|start|give) [me] [a|an|another] [new|blank|empty|fresh] tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+T", "then": {"title": ["New tab"]}}
+      ],
+      "how": "Press Ctrl+T.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.reopen-tab",
+      "do": "Reopen the tab that was closed last",
+      "say": [
+        "(reopen|restore|bring back|recover|undo close|get back|unclose|open) [the|my|that|a] [last|recently|accidentally|just] [closed] (tab|page) [i [just] closed|that i closed|again|back]",
+        "(i|oops i) [accidentally] closed (a|the|my) tab",
+        "bring it back [i closed it|i closed a tab]",
+        "i closed (a|the|my) tab [by accident|by mistake|accidentally] (bring it back|get it back|open it again|reopen it|undo that)",
+        "[oops|whoops] i (didn't mean|did not mean) to close (that|this|the|my) tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+T", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+T. Every press brings back one more.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.next-tab",
+      "do": "Go to the next tab",
+      "say": [
+        "[go|move|switch|jump|flip] [on] [to] [the] next (tab|page tab)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+PageDown", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Page Down or Ctrl+Tab.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.previous-tab",
+      "do": "Go to the previous tab",
+      "say": [
+        "[go|move|switch|jump|flip] [back] [to] [the] previous tab",
+        "(go|move) back (a|one) tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+PageUp", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Page Up.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.last-tab",
+      "do": "Go to the last tab on the right",
+      "say": [
+        "(go|switch|jump|move) to [the] (last|rightmost|far right) tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+9", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+9.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.tab-1",
+      "do": "Go to tab 1",
+      "say": [
+        "(go|switch|jump|move|flip) to [the] first tab",
+        "(go|switch|jump|move|flip) to tab [number] (1|one)",
+        "(open|show) [me] [the] first tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+1", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+1.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.tab-2",
+      "do": "Go to tab 2",
+      "say": [
+        "(go|switch|jump|move|flip) to [the] second tab",
+        "(go|switch|jump|move|flip) to tab [number] (2|two)",
+        "(open|show) [me] [the] second tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+2", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+2.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.tab-3",
+      "do": "Go to tab 3",
+      "say": [
+        "(go|switch|jump|move|flip) to [the] third tab",
+        "(go|switch|jump|move|flip) to tab [number] (3|three)",
+        "(open|show) [me] [the] third tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+3", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+3.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.tab-4",
+      "do": "Go to tab 4",
+      "say": [
+        "(go|switch|jump|move|flip) to [the] fourth tab",
+        "(go|switch|jump|move|flip) to tab [number] (4|four)",
+        "(open|show) [me] [the] fourth tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+4", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+4.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.tab-5",
+      "do": "Go to tab 5",
+      "say": [
+        "(go|switch|jump|move|flip) to [the] fifth tab",
+        "(go|switch|jump|move|flip) to tab [number] (5|five)",
+        "(open|show) [me] [the] fifth tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+5", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+5.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.tab-6",
+      "do": "Go to tab 6",
+      "say": [
+        "(go|switch|jump|move|flip) to [the] sixth tab",
+        "(go|switch|jump|move|flip) to tab [number] (6|six)",
+        "(open|show) [me] [the] sixth tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+6", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+6.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.tab-7",
+      "do": "Go to tab 7",
+      "say": [
+        "(go|switch|jump|move|flip) to [the] seventh tab",
+        "(go|switch|jump|move|flip) to tab [number] (7|seven)",
+        "(open|show) [me] [the] seventh tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+7", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+7.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.tab-8",
+      "do": "Go to tab 8",
+      "say": [
+        "(go|switch|jump|move|flip) to [the] eighth tab",
+        "(go|switch|jump|move|flip) to tab [number] (8|eight)",
+        "(open|show) [me] [the] eighth tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+8", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+8.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.tab-left",
+      "do": "Move this tab to the left",
+      "say": [
+        "(move|shift|slide|push) (this|the|my) [current] tab [one|over] [to the] left"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+PageUp", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+Page Up.",
+      "source": "chrome",
+      "checked": "page",
+      "undo": "Ctrl+Shift+PageDown",
+      "tested": "github"
+    },
+    {
+      "id": "browser.tab-right",
+      "do": "Move this tab to the right",
+      "say": [
+        "(move|shift|slide|push) (this|the|my) [current] tab [one|over] [to the] right"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+PageDown", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+Page Down.",
+      "source": "chrome",
+      "checked": "page",
+      "undo": "Ctrl+Shift+PageUp",
+      "tested": "github"
+    },
+    {
+      "id": "browser.new-window",
+      "do": "Open a new browser window",
+      "say": [
+        "(open|make|create|start|give) [me] [a|an|another] [new|blank|empty|fresh] [browser] window"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+N", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+N.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.bookmark",
+      "do": "Save this page as a bookmark",
+      "say": [
+        "(bookmark|favorite|favourite|star) (this|the|this web) [page|site|tab|website]",
+        "(save|add) (this|the|this web) [page|site|tab|website] (to|as|in) [my|a] (bookmarks|bookmark|favorites|favorite)",
+        "(add|make|create) [a|this] (bookmark|favorite) [for this|here]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+D", "then": {"see": ["Bookmark added", "Edit bookmark", "Edit favorite", "Favorite added"]}}
+      ],
+      "how": "Press Ctrl+D. Choose a folder, then Done.",
+      "source": "chrome",
+      "checked": "page",
+      "undo": "Press Ctrl+D again and choose Remove.",
+      "tested": "github"
+    },
+    {
+      "id": "browser.bookmark-all",
+      "do": "Save all open tabs as bookmarks",
+      "say": [
+        "(bookmark|save|favorite) (all|every) [of] [the|my] [open] (tabs|tab|pages) [as bookmarks|to bookmarks|to favorites|in a folder]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+D", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+D and name the folder.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.bookmarks-bar",
+      "do": "Show or hide the bookmarks bar",
+      "say": [
+        "(show|hide|toggle|turn on|turn off|display|unhide|bring back|get rid of) [me] [the|my] (bookmarks bar|bookmark bar|favorites bar|favourites bar|bookmarks toolbar)",
+        "[where are|where did] my (bookmarks|favorites) (go|gone)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+B", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+B. It works both ways.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.bookmarks",
+      "do": "Open the list of bookmarks",
+      "say": [
+        "(open|show|see|view|manage|organize|edit|list|go to) [me] [the|my|all my] (bookmarks|bookmark manager|bookmarks manager|favorites|favourites|saved pages)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+O", "then": {"see": ["Search bookmarks", "Favorites bar"]}}
+      ],
+      "how": "Press Ctrl+Shift+O.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.history",
+      "do": "Open the browsing history",
+      "say": [
+        "(open|show|see|view|check|go to|pull up|bring up) [me] [the|my] (history|browsing history|browser history|web history|search history)",
+        "(what|which) (sites|pages|websites) was i on [today|yesterday|before|earlier]",
+        "(what|which) (sites|pages|websites) did i visit [today|yesterday|before|recently]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+H", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+H.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.downloads",
+      "do": "Open the list of downloads",
+      "say": [
+        "(open|show|see|view|check|go to|pull up|bring up) [me] [the|my] (downloads|downloads page|download list|download history|downloaded files|recent downloads)",
+        "where (is|did) my download [go]",
+        "what did i [just] download [today|yesterday|recently]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+J", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+J.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.find",
+      "do": "Find a word on this page",
+      "say": [
+        "+open((find bar|find on page|page search))",
+        "(search|find) [something|a word|text] (on|in) this page"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+F", "then": {"see": ["Find", "Find on page"]}}
+      ],
+      "how": "Press Ctrl+F and type the word. Enter goes to the next one.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.find-what",
+      "do": "Find words on this page",
+      "say": [
+        "(find|search for|look for|search) [the word|the words|the text|the phrase] {what} on (this|the) (page|site|website|tab)",
+        "(where does it say|where is the word) {what} [on this page]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+F", "then": {"see": ["Find", "Find on page", "Find in page"]}},
+        {"do": "fill", "name": ["Find", "Find on page", "Find in page"], "role": "Edit", "text": "{what}"}
+      ],
+      "how": "Press Ctrl+F and type it. Enter goes to the next place.",
+      "source": "chrome",
+      "checked": "part"
+    },
+    {
+      "id": "browser.find-next",
+      "do": "Go to the next place that was found",
+      "say": [
+        "(go to|show|jump to|find) [me] [the] next (match|result|one found|occurrence)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+G", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+G or Enter.",
+      "source": "chrome",
+      "checked": "page",
+      "needs": "an open find bar",
+      "tested": "github"
+    },
+    {
+      "id": "browser.find-previous",
+      "do": "Go to the previous place that was found",
+      "say": [
+        "(go to|show|jump to|find|go back to) [me] [the] previous (match|result|one found|occurrence)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+G", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+G.",
+      "source": "chrome",
+      "checked": "page",
+      "needs": "an open find bar",
+      "tested": "github"
+    },
+    {
+      "id": "browser.zoom-in",
+      "do": "Make the page bigger",
+      "say": [
+        "zoom in [on|here] [a bit|a little|more|on this page|on the page]",
+        "make (this|the|everything|everything on this|text on this|text on the) [page|site|website|text] [a bit|a little|look] (bigger|larger)",
+        "[the] (letters|words|text|writing|font) (on|in) this (page|site|website) (is|are) [too|so|way too] (tiny|small|little)",
+        "i can't read this tiny text"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Plus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl and Plus. Ctrl+0 sets it back.",
+      "source": "chrome",
+      "checked": "page",
+      "undo": "Ctrl+0",
+      "tested": "github"
+    },
+    {
+      "id": "browser.zoom-out",
+      "do": "Make the page smaller",
+      "say": [
+        "zoom out [on|here] [a bit|a little|more|on this page|on the page]",
+        "make (this|the|everything|everything on this|text on this|text on the) [page|site|website|text] [a bit|a little|look] smaller",
+        "[the] (letters|words|text|writing|font) (on|in) this (page|site|website) (is|are) (too|so|way too) (big|large|huge)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Minus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl and Minus. Ctrl+0 sets it back.",
+      "source": "chrome",
+      "checked": "page",
+      "undo": "Ctrl+0",
+      "tested": "github"
+    },
+    {
+      "id": "browser.zoom-reset",
+      "do": "Set the page back to its normal size",
+      "say": [
+        "(reset|restore|undo) [the] (zoom|page size|page zoom)",
+        "(set|put|bring|change) [the] (zoom|page size|page) [back] to (normal|100%|100 percent|default|its normal size|normal size)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+0", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+0.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.full-screen",
+      "do": "Show the page full screen",
+      "say": [
+        "(make|put|turn|show|set|go) [this|the|my] [page|browser|site|tab|website] [into|in|to] (full screen|fullscreen) [mode]",
+        "(enter|exit|leave|toggle|quit|get out of|turn off|turn on) (full screen|fullscreen) [mode]"
+      ],
+      "steps": [
+        {"do": "key", "key": "F11", "then": {"unsure": true}}
+      ],
+      "how": "Press F11. Press it again to go back.",
+      "source": "chrome",
+      "checked": "page",
+      "undo": "F11",
+      "tested": "github"
+    },
+    {
+      "id": "browser.reload",
+      "do": "Load this page again",
+      "say": [
+        "(reload|refresh) [this|the|my|current] (page|tab|site|website)",
+        "(reload|refresh) (this|it)"
+      ],
+      "steps": [
+        {"do": "key", "key": "F5", "then": {"unsure": true}}
+      ],
+      "how": "Press F5.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.reload-hard",
+      "do": "Load this page again without old files",
+      "say": [
+        "(hard|force|fully|completely) (refresh|reload) [this|the] [page|tab|site|website]",
+        "(refresh|reload) [this|the|the page|this page] (without the cache|without cache|ignoring the cache|from scratch)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+R", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+R.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.address-bar",
+      "do": "Go to the address bar",
+      "say": [
+        "(go to|click|select|focus|jump to|highlight|focus on) [the] (address bar|url bar|url|search bar|omnibox|web address)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+L", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+L.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.home",
+      "do": "Open the home page",
+      "say": [
+        "(open|show|go to|take me to) [the|my] (home page|homepage|browser home page)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+Home", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Home.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.save-page",
+      "do": "Save this page as a file",
+      "say": [
+        "(save|download) (this|the|this whole|this web) (page|website|site|web page|webpage) [as a file|to my computer|to my pc|offline]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+S", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+S, choose a place, then Save.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.source",
+      "do": "See the source of this page",
+      "say": [
+        "(show|open|view|see) [me] [the] (page source|source code|source|html|html source) [of this page|of this site|for this page]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+U", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+U.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.developer-tools",
+      "do": "Open the developer tools",
+      "say": [
+        "(show|open|launch|bring up) [me] [the] (developer tools|dev tools|devtools|inspector|console|web inspector)"
+      ],
+      "steps": [
+        {"do": "key", "key": "F12", "then": {"unsure": true}}
+      ],
+      "how": "Press F12. Only paste code there when you wrote it yourself.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.open-file",
+      "do": "Open a file in the browser",
+      "say": [
+        "open [a|my|this] (file|pdf|local file|pdf file) (in|with) [the|my|this] browser"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+O", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+O and choose the file.",
+      "source": "edge",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.top",
+      "do": "Go to the top of the page",
+      "say": [
+        "(scroll|go|jump|take me|move) [all the way] [back] [up] to [the] (top|beginning|start) [of the page|of this page|of the site]",
+        "scroll all the way up"
+      ],
+      "steps": [
+        {"do": "key", "key": "Home", "then": {"unsure": true}}
+      ],
+      "how": "Press Home.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.bottom",
+      "do": "Go to the bottom of the page",
+      "say": [
+        "(scroll|go|jump|take me|move) [all the way] [down] to [the] (bottom|end) [of the page|of this page|of the site]",
+        "scroll all the way down"
+      ],
+      "steps": [
+        {"do": "key", "key": "End", "then": {"unsure": true}}
+      ],
+      "how": "Press End.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.caret",
+      "do": "Move through the page with a text cursor",
+      "say": [
+        "(turn on|turn off|enable|disable|toggle|use|start|stop) caret browsing"
+      ],
+      "steps": [
+        {"do": "key", "key": "F7", "then": {"unsure": true}}
+      ],
+      "how": "Press F7. The first time, the browser asks. It works both ways.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.profile",
+      "do": "Switch to another browser profile",
+      "say": [
+        "(switch|change|swap) [the|my|to another|to a different] [browser] (profile|profiles)",
+        "(browse|open the browser) as (a guest|guest|another user|someone else)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+M", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+M and choose the profile.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.page-back",
+      "do": "Go back one page",
+      "say": [
+        "(take me|bring me|jump) back [a page|one page|to the page before]",
+        "go back [a page|one page|to the page before|to the previous page|to the last page]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+Left", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Left.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "browser.page-forward",
+      "do": "Go forward one page",
+      "say": [
+        "go forward [a page|one page|again|to the next page]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+Right", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Right.",
+      "source": "chrome",
+      "checked": "page",
+      "tested": "github"
+    }
+  ]
+}

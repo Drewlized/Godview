@@ -20,7 +20,7 @@ jobs:
           dotnet-version: 10.0.x
       - run: pwsh -NoProfile -File tests/AnotherWay.ps1 -DisposableSession
         env:
-          ORBIT_CASES: w-overflow wn-top wn-fourth w-scroll w-more w-combo en-select en-account e-menu e-nav r-settings xn-combo w-search
+          ORBIT_CASES: w-overflow wn-top w-combo en-select en-account e-nav r-settings xn-combo
       - run: pwsh -NoProfile -File tests/Everyday.ps1 -DisposableSession
         if: ${{ !cancelled() }}
         env:

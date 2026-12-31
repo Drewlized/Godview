@@ -115,9 +115,6 @@ namespace DrewOrbit{
             // The same words again, later: the window is read again.
             Desktop.Did.Clear();Desktop.Shown.Clear();Desktop.Shown.Add("Library");Desktop.Screens=0;a=await Go(p,ask);
             Check(Desktop.Screens==1 && Did("Library","Photos","Recent"),"a second time it reads the window anew");
-            // A rambling sentence that was cut into presses is one list again.
-            Check(KnownWords.Joined(["click library.","press photos,"," click recent"])=="click library, then press photos, then click recent","presses are joined");
-            Check(KnownWords.Joined(["click library","bring the meeting forward"]) is null && KnownWords.Joined(["click library"]) is null && KnownWords.Joined([]) is null,"with another request in it, they stay apart");
             // What was on the screen is not kept.
             bool Kept()=>typeof(Popup).GetField("glimpse",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!.GetValue(p)!=null;
             Check(!Kept(),"nothing read from the window is kept after the list");

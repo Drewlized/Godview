@@ -83,7 +83,9 @@ public partial class Popup
     void ShowExact(string words){
         if(standby || session!=null || mode is 2 or 3 or 4 || SmallTalk(words) || IsEcho(words))return;
         exact=CloseName.Fix(words,Apps.SpokenNames());exactAt=Now;
-        Caption(exact);
+        BarHears(exact,careful:true);
+        if(ScreenHides(exact))return;
+        if(!BarShowsWords)Caption(exact);
         if(!mini){if(ThreadPane.Visibility!=System.Windows.Visibility.Visible)Thread("Listening live",exact);else{Question.Text="Listening live";Answer.Text=exact;Answer.ScrollToEnd();}}
     }
 }

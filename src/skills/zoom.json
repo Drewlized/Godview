@@ -1,0 +1,724 @@
+{
+  "format": 1,
+  "apps": [
+    "zoom"
+  ],
+  "version": "Zoom Workplace for Windows, 2026",
+  "language": "en-US",
+  "sources": {
+    "keys": {
+      "url": "https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0067050",
+      "read": "2026-12-30"
+    },
+    "settings": {
+      "url": "https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0060612",
+      "read": "2026-12-30"
+    },
+    "blur": {
+      "url": "https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0061066",
+      "read": "2026-10-23"
+    },
+    "controls": {
+      "url": "https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0062674",
+      "read": "2026-12-30"
+    }
+  },
+  "skills": [
+    {
+      "id": "zoom.mute",
+      "do": "Mute your microphone",
+      "say": [
+        "mute (me|my mic|my microphone|myself|the mic|the microphone|mic|microphone|my audio)",
+        "(turn|switch|shut) off (my|the) (mic|microphone)",
+        "(turn|switch|shut) (my|the) (mic|microphone) off",
+        "(kill|cut|silence) [my|the] (mic|microphone) [now|real quick]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Mute", "Mute my audio", "Mute My Audio", "Mute, currently unmuted, Alt+A"], "role": "Button", "then": {"see": ["Unmute", "Unmute my audio", "Unmute My Audio", "Unmute, currently muted, Alt+A"]}}
+      ],
+      "how": "Choose Audio at the bottom left, or press Alt+A.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "a meeting you are in",
+      "wrong": "It uses the button by its name and never the shortcut, because the shortcut would switch an already muted microphone on.",
+      "undo": "Unmute",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "zoom.unmute",
+      "do": "Turn your microphone on",
+      "say": [
+        "unmute (me|my mic|my microphone|myself|the mic|the microphone|mic|microphone|my audio)",
+        "turn on (my|the) (mic|microphone)",
+        "turn (my|the) (mic|microphone) [back] on"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Unmute", "Unmute my audio", "Unmute My Audio", "Unmute, currently muted, Alt+A"], "role": "Button", "then": {"see": ["Mute", "Mute my audio", "Mute My Audio", "Mute, currently unmuted, Alt+A"]}}
+      ],
+      "how": "Choose Audio at the bottom left, or press Alt+A.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "a meeting you are in",
+      "wrong": "Others can hear you after this.",
+      "undo": "Mute",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "zoom.camera-off",
+      "do": "Turn your camera off",
+      "say": [
+        "(turn|switch) off (my|the) (camera|video|webcam|cam)",
+        "(turn|switch) (my|the) (camera|video|webcam|cam) off",
+        "(stop|hide|disable) (my|the) (camera|video|webcam|cam)",
+        "stop showing (me|my face)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Stop Video", "Stop my video", "Stop video", "Stop my video, Alt+V"], "role": "Button", "then": {"see": ["Start Video", "Start my video", "Start video", "Start my video, Alt+V"]}}
+      ],
+      "how": "Choose Video at the bottom left, or press Alt+V.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "a meeting you are in",
+      "wrong": "It uses the button by its name, because the shortcut would switch a camera that is off on.",
+      "undo": "Turn it on again.",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "zoom.camera-on",
+      "do": "Turn your camera on",
+      "say": [
+        "(turn|switch) on (my|the) (camera|video|webcam|cam)",
+        "(turn|switch) (my|the) (camera|video|webcam|cam) [back] on",
+        "(start|show|enable) (my|the) (camera|video|webcam|cam)",
+        "let them see me"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Start Video", "Start my video", "Start video", "Start my video, Alt+V"], "role": "Button", "then": {"see": ["Stop Video", "Stop my video", "Stop video", "Stop my video, Alt+V"]}}
+      ],
+      "how": "Choose Video at the bottom left, or press Alt+V.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "a meeting you are in",
+      "wrong": "Others can see you after this.",
+      "undo": "Turn it off again.",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "zoom.gallery",
+      "do": "See everyone at once",
+      "say": [
+        "+open((gallery view|gallery|grid view))",
+        "(show|see|show me) (everyone|everybody|all people|all the people) (at once|at the same time)",
+        "(show|see|show me) (everyone|everybody)",
+        "see [all] (the faces|everyone's face|everybody's face|everyone|everybody|all the faces|all faces)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+F2", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+F2.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a meeting you are in",
+      "undo": "Alt+F1"
+    },
+    {
+      "id": "zoom.people-next",
+      "do": "See the next page of people",
+      "say": [
+        "[show|go to|see] [me] [the] next page [of] (people|videos|faces|participants)",
+        "(show|see) [me] (more|other|the other) (people|faces|videos)"
+      ],
+      "steps": [
+        {"do": "key", "key": "PageDown", "then": {"unsure": true}}
+      ],
+      "how": "Press PageDown in gallery view.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "gallery view",
+      "undo": "PageUp"
+    },
+    {
+      "id": "zoom.people-previous",
+      "do": "See the page of people before",
+      "say": [
+        "[show|go to|see|back to] [me] [the] (previous|last) page [of] (people|videos|faces|participants)"
+      ],
+      "steps": [
+        {"do": "key", "key": "PageUp", "then": {"unsure": true}}
+      ],
+      "how": "Press PageUp in gallery view.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "gallery view",
+      "undo": "PageDown"
+    },
+    {
+      "id": "zoom.speaker",
+      "do": "See the person who talks",
+      "say": [
+        "+open((speaker view|active speaker view|active speaker))",
+        "(show|see) [me] (who is talking|the person who talks|the speaker|only the speaker)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+F1", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+F1.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a meeting you are in",
+      "undo": "Alt+F2"
+    },
+    {
+      "id": "zoom.chat",
+      "do": "Show or hide the chat",
+      "say": [
+        "(show|open|hide|close|toggle|see|show me) [the|my] [meeting|zoom] (chat|chat panel|messages)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+H", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+H. It works both ways.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a meeting you are in"
+    },
+    {
+      "id": "zoom.chat-bigger",
+      "do": "Make the chat text bigger",
+      "say": [
+        "make the (chat|chat text|messages) (bigger|larger)",
+        "the (chat|chat text) is (too|so|way too) (small|tiny)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Plus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl and the plus key in the chat.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the chat open",
+      "undo": "Ctrl+Minus"
+    },
+    {
+      "id": "zoom.chat-smaller",
+      "do": "Make the chat text smaller",
+      "say": [
+        "make the (chat|chat text|messages) smaller",
+        "the (chat|chat text) is (too|so|way too) (big|large)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Minus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl and the minus key in the chat.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the chat open",
+      "undo": "Ctrl+Plus"
+    },
+    {
+      "id": "zoom.participants",
+      "do": "Show or hide the people",
+      "say": [
+        "(show|open|hide|close|toggle|see) [me] [the|all] (participants|participants panel|people|participant list|list of people|attendees)",
+        "who is (here|in this meeting|in the meeting|in this call)",
+        "who else is (here|in here|in this meeting|in this call|in the meeting)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+U", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+U. It works both ways.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a meeting you are in"
+    },
+    {
+      "id": "zoom.rename",
+      "do": "Change your name in this meeting",
+      "say": [
+        "(change|fix|edit) my (name|display name) [in this meeting|in this call|here]",
+        "rename (me|myself)"
+      ],
+      "steps": [
+        {"do": "yours", "text": "Choose Participants, the three dots next to your name, then Rename."}
+      ],
+      "how": "Choose Participants, the three dots next to your name, then Rename.",
+      "source": "controls",
+      "checked": "page",
+      "needs": "a meeting you are in"
+    },
+    {
+      "id": "zoom.hand",
+      "do": "Raise or lower your hand",
+      "say": [
+        "(raise|lower|put up|put down) (my|the) hand",
+        "[say something|talk|speak|ask something] hand up",
+        "put my hand up"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+Y", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Y. It works both ways.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a meeting you are in",
+      "undo": "Alt+Y"
+    },
+    {
+      "id": "zoom.full-screen",
+      "do": "Make the meeting full screen",
+      "say": [
+        "(make|put|turn|show|go) [this|the|it] [meeting|call|zoom|window] [in|into|to] (full screen|fullscreen) [mode]",
+        "(enter|exit|leave|toggle) (full screen|fullscreen) [mode]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+F", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+F. It works both ways.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a meeting you are in",
+      "undo": "Alt+F"
+    },
+    {
+      "id": "zoom.keep-controls",
+      "do": "Keep the meeting buttons in view",
+      "say": [
+        "(keep|always show|show) the [meeting] (buttons|controls|toolbar|bar) [on screen|visible|in view|there|all the time]",
+        "(those|the|my) (buttons|controls) [at the bottom] (keep|keeps) (vanishing|disappearing|hiding|going away)",
+        "always show [the] meeting controls"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt once. It works both ways.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Alt",
+      "needs": "a meeting you are in"
+    },
+    {
+      "id": "zoom.switch-camera",
+      "do": "Use another camera",
+      "say": [
+        "(switch|change|swap) [the|my|to another|to the other] (camera|webcam|cameras)",
+        "use (another|the other|a different) (camera|webcam)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+N", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+N.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a meeting you are in"
+    },
+    {
+      "id": "zoom.invite",
+      "do": "Invite someone",
+      "say": [
+        "(invite|add) (someone|people|somebody|a person|others) [to this meeting|to the meeting|to this call]",
+        "+open((invite window))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+I", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+I and choose the people.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a meeting you are in"
+    },
+    {
+      "id": "zoom.copy-link",
+      "do": "Copy the link of this meeting",
+      "say": [
+        "copy [the|this|my] (meeting|invite|invitation|zoom|meeting invite) (link|invitation|url)",
+        "copy the (invitation|invite|link)",
+        "(give|get) me the [meeting|zoom] link"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+I", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Shift+I. Then paste it where you want.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a meeting you are in"
+    },
+    {
+      "id": "zoom.meeting-info",
+      "do": "See the meeting number and link",
+      "say": [
+        "+open((meeting info|meeting information|meeting details|meeting id|meeting number))",
+        "what's the (id|number|code|passcode|link) of this meeting",
+        "what (is|was) (this|the) meeting (called|about)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["More"], "role": "Button", "then": {"see": ["Meeting info"]}},
+        {"do": "press", "name": ["Meeting info"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose More at the bottom, then Meeting info.",
+      "source": "controls",
+      "checked": "page",
+      "needs": "a meeting you are in"
+    },
+    {
+      "id": "zoom.pause-recording",
+      "do": "Pause or go on with the recording",
+      "say": [
+        "(pause|resume|continue|unpause) [the|this] (recording|record)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+P", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+P. It works both ways.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a meeting you are in"
+    },
+    {
+      "id": "zoom.reactions",
+      "do": "Pick a reaction",
+      "say": [
+        "(open|show|send|pick|use) [me] [the|a|an] (reaction|reactions|emoji|emojis|reaction panel)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+Y", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+Y and choose one.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a meeting you are in"
+    },
+    {
+      "id": "zoom.new-chat",
+      "do": "Start a new chat",
+      "say": [
+        "(start|open|make|create) [me] (a|a new|another|another new) (chat|conversation)",
+        "(start|open) new chat",
+        "new (chat|conversation|message)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+N", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+N in Team Chat.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "Team Chat open"
+    },
+    {
+      "id": "zoom.search",
+      "do": "Search in Zoom",
+      "say": [
+        "+open((search|search box|search bar))",
+        "(search|look) (in|through) zoom",
+        "(search|find something in) my (chats|messages|meetings)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+F", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+F and type the words.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "zoom.calendar",
+      "do": "Open the calendar",
+      "say": [
+        "+open((calendar|calendar panel|schedule|meetings for today))",
+        "what (meetings|calls) do i have [today|next]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+J", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+J.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "zoom.chat-next",
+      "do": "Go to the next chat",
+      "say": [
+        "[go|move|switch|jump] [down] [to] [the] next (chat|conversation)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Down", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Down in Team Chat.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "Team Chat open"
+    },
+    {
+      "id": "zoom.chat-previous",
+      "do": "Go to the chat above",
+      "say": [
+        "[go|move|switch|jump] [up] [to] [the] previous (chat|conversation)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Up", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Up in Team Chat.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "Team Chat open"
+    },
+    {
+      "id": "zoom.share",
+      "do": "Share your screen",
+      "say": [
+        "(share|show|present) [my|the] (screen|window|desktop|slides|presentation)",
+        "(start|begin) (screen sharing|sharing my screen|screen share|sharing|presenting)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Share", "Share Screen", "Share screen"], "role": "Button", "then": {"see": ["Screen", "Whiteboard", "Basic"]}},
+        {"do": "yours", "text": "Choose what to show, then Share. Others see it from then on."}
+      ],
+      "how": "Choose Share at the bottom, pick a window or screen, then Share.",
+      "source": "controls",
+      "checked": "part",
+      "needs": "a meeting you are in",
+      "asks": "Others see what you share, so you choose it yourself."
+    },
+    {
+      "id": "zoom.captions",
+      "do": "Show captions",
+      "say": [
+        "+on((captions|subtitles|closed captions|live captions|live transcription))",
+        "(show|see) [me] [the] (captions|subtitles|closed captions)",
+        "(put|show) [me] [the|their] words on [the] screen (as|when|while) they (talk|speak)",
+        "(show|see|write) [me] what (they say|people say|they are saying|is being said) (as text|on screen|on the screen)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["More"], "role": "Button", "then": {"see": ["Captions"]}},
+        {"do": "press", "name": ["Captions"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose More at the bottom, then Captions.",
+      "source": "controls",
+      "checked": "page",
+      "needs": "a meeting you are in"
+    },
+    {
+      "id": "zoom.transcript",
+      "do": "Read what was said",
+      "say": [
+        "+open((transcript|meeting transcript|live transcript|full transcript))",
+        "what did (he|she|they|i) (just say|say)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["More"], "role": "Button", "then": {"see": ["Transcript"]}},
+        {"do": "press", "name": ["Transcript"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose More at the bottom, then Transcript.",
+      "source": "controls",
+      "checked": "page",
+      "needs": "a meeting you are in"
+    },
+    {
+      "id": "zoom.blur-meeting",
+      "do": "Blur your background in this meeting",
+      "say": [
+        "(blur|hide) (my|the) (background|room) [now|in this meeting|in this call|behind me]",
+        "make my background (blurry|blurred)",
+        "(i don't want them to|don't let them|they shouldn't) see my [messy|dirty] (room|house|background|place)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Video settings", "More video controls", "Video Settings"], "role": "Button", "then": {"see": ["Blur my background", "Blur My Background"]}},
+        {"do": "press", "name": ["Blur my background", "Blur My Background"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose the arrow next to Video, then Blur my background.",
+      "source": "blur",
+      "checked": "part",
+      "needs": "a meeting you are in",
+      "undo": "Choose it again."
+    },
+    {
+      "id": "zoom.settings",
+      "do": "Open Zoom’s settings",
+      "say": [
+        "+open((settings|zoom settings|preferences|options))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["General"]}}
+      ],
+      "how": "Choose the gear, or your picture and then Settings.",
+      "source": "settings",
+      "checked": "page"
+    },
+    {
+      "id": "zoom.settings-video",
+      "do": "Open the video settings and backgrounds",
+      "say": [
+        "+open((video settings|camera settings|virtual background settings|background settings|background effects))",
+        "+change((virtual background|background|camera settings|zoom background))",
+        "(add|use) a virtual background"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["General"]}},
+        {"do": "press", "name": ["Video & effects"], "role": "TabItem", "then": {"see": ["Touch up my appearance", "Original ratio"]}}
+      ],
+      "how": "Choose the gear, then Video & effects.",
+      "source": "settings",
+      "checked": "page"
+    },
+    {
+      "id": "zoom.settings-audio",
+      "do": "Open the sound settings",
+      "say": [
+        "+open((audio settings|sound settings|microphone settings|mic settings|speaker settings))",
+        "+change((microphone|mic|speaker|speakers|audio device))",
+        "(test|check) (my|the) (microphone|mic|speaker|speakers|audio|sound)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["General"]}},
+        {"do": "press", "name": ["Audio"], "role": "TabItem", "then": {"see": ["Test speaker", "Test microphone"]}}
+      ],
+      "how": "Choose the gear, then Audio.",
+      "source": "settings",
+      "checked": "page"
+    },
+    {
+      "id": "zoom.settings-recording",
+      "do": "Open the recording settings",
+      "say": [
+        "+open((recording settings|recordings folder))",
+        "+change((recording folder|recording location|where recordings are saved))",
+        "where (are|do) my recordings [go|saved|get saved]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["General"]}},
+        {"do": "press", "name": ["Recording"], "role": "TabItem", "then": {"see": ["Local recording storage"]}}
+      ],
+      "how": "Choose the gear, then Recording.",
+      "source": "settings",
+      "checked": "page"
+    },
+    {
+      "id": "zoom.settings-shortcuts",
+      "do": "See all keyboard shortcuts",
+      "say": [
+        "+open((keyboard shortcuts|shortcuts|shortcut list|hotkeys))",
+        "+change((keyboard shortcuts|shortcuts|hotkeys))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["General"]}},
+        {"do": "press", "name": ["Keyboard shortcuts"], "role": "TabItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose the gear, then Keyboard shortcuts.",
+      "source": "settings",
+      "checked": "page"
+    },
+    {
+      "id": "zoom.settings-meetings",
+      "do": "Open the meeting settings",
+      "say": [
+        "+open((meeting settings|meetings settings|webinar settings))",
+        "always (join|start) [meetings] (muted|with my mic off|with my camera off|without video)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["General"]}},
+        {"do": "press", "name": ["Meetings & webinars"], "role": "TabItem", "then": {"see": ["Keep my camera off", "Keep my microphone muted"]}}
+      ],
+      "how": "Choose the gear, then Meetings & webinars.",
+      "source": "settings",
+      "checked": "page"
+    },
+    {
+      "id": "zoom.settings-statistics",
+      "do": "See how good the connection is",
+      "say": [
+        "+open((statistics|zoom statistics|connection quality|meeting statistics))",
+        "(is|why is) my (connection|zoom) (bad|slow|laggy|lagging)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["General"]}},
+        {"do": "press", "name": ["Statistics"], "role": "TabItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose the gear, then Statistics.",
+      "source": "settings",
+      "checked": "page"
+    },
+    {
+      "id": "zoom.settings-sharing",
+      "do": "Change how screen sharing works",
+      "say": [
+        "+open((screen sharing settings|share screen settings|sharing settings))",
+        "+change((screen sharing settings|share screen settings|sharing settings))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["General"]}},
+        {"do": "press", "name": ["Share screen"], "role": "TabItem", "then": {"see": ["When I share", "When others share"]}}
+      ],
+      "how": "Choose the gear, then Share screen.",
+      "source": "settings",
+      "checked": "page"
+    },
+    {
+      "id": "zoom.settings-accessibility",
+      "do": "Change the size of captions and chat",
+      "say": [
+        "+open((accessibility settings|accessibility|caption settings))",
+        "+change((caption size|captions size|size of the captions|caption settings))",
+        "make the (captions|subtitles) (bigger|smaller|larger)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["General"]}},
+        {"do": "press", "name": ["Accessibility"], "role": "TabItem", "then": {"see": ["Closed captioning"]}}
+      ],
+      "how": "Choose the gear, then Accessibility.",
+      "source": "settings",
+      "checked": "page"
+    },
+    {
+      "id": "zoom.settings-notifications",
+      "do": "Change sounds and notifications",
+      "say": [
+        "+open((notification settings|notifications|notification sounds|ringtone settings))",
+        "+change((notifications|notification settings|notification sounds|ringtone|ringtones))",
+        "+off((notifications|notification sounds|zoom notifications))",
+        "stop (dinging|beeping|pinging|making noise|making sounds) [every time|all the time]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["General"]}},
+        {"do": "press", "name": ["Notifications & sounds"], "role": "TabItem", "then": {"see": ["Ringtone volume", "Do not disturb hours"]}}
+      ],
+      "how": "Choose the gear, then Notifications & sounds.",
+      "source": "settings",
+      "checked": "page"
+    },
+    {
+      "id": "zoom.settings-general",
+      "do": "Change how Zoom looks and starts",
+      "say": [
+        "+open((general settings|appearance settings|zoom theme))",
+        "+change((zoom theme|theme|color mode|colour mode|colors))",
+        "make (zoom|it) (dark|light)",
+        "+on((dark mode))",
+        "+off((dark mode))",
+        "(stop|keep) zoom from (starting|opening|launching) (with windows|automatically|by itself|when i turn on my pc)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["General"]}},
+        {"do": "press", "name": ["General"], "role": "TabItem", "then": {"see": ["Color mode"]}}
+      ],
+      "how": "Choose the gear, then General. Color mode and Theme are at the top.",
+      "source": "settings",
+      "checked": "page"
+    },
+    {
+      "id": "zoom.leave",
+      "do": "Leave the meeting",
+      "say": [
+        "(leave|exit|quit|hang up|end|get out of|get me out of) [this|the|my] (meeting|call|zoom call|zoom meeting)",
+        "hang up",
+        "get me out of here",
+        "(drop|get|step) out of (this|the) (call|meeting)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+Q", "then": {"see": ["Leave meeting", "Leave Meeting"]}},
+        {"do": "press", "name": ["Leave meeting", "Leave Meeting"], "role": "Button", "then": {"gone": ["Leave meeting", "Leave Meeting"]}}
+      ],
+      "how": "Press Alt+Q, then choose Leave meeting. The host can also end it for everyone.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "a meeting you are in",
+      "asks": "You are out of the meeting after this."
+    }
+  ]
+}

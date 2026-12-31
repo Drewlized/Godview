@@ -279,15 +279,28 @@ public static partial class Desktop {
     // An open menu is a separate, captionless window. UI Automation lists it under
     // the app window that owns it, but the window at that point is the menu.
     static bool PopupOf(IntPtr h,IntPtr top){
-        if(top==IntPtr.Zero || top==h || !IsWindowVisible(top) || GetAncestor(top,3)!=h || (NativeStyle(top,-16)&0x00C00000)==0x00C00000)return false;
+        if(top==IntPtr.Zero || top==h || !IsWindowVisible(top) || GetAncestor(top,3)!=h && FastDesk.OwnerOf(top)!=h && !QtMenu(top) || (NativeStyle(top,-16)&0x00C00000)==0x00C00000)return false;
         GetWindowThreadProcessId(h,out uint owner);
         GetWindowThreadProcessId(top,out uint pid);
         return pid==owner;
     }
+    // Programs made with Qt, such as OBS, open menus that Windows does not list under any window.
+    [GeneratedRegex(@"^Qt\d+QWindowPopup")] private static partial Regex QtPopup();
+    static bool QtMenu(IntPtr top){
+        var name=new StringBuilder(120);GetClassName(top,name,name.Capacity);
+        return GetAncestor(top,3)==top && QtPopup().IsMatch(name.ToString());
+    }
     // Receives still has to confirm that the point reaches this exact control.
     static bool OwnsPoint(IntPtr h,Item item,Point point){
         var top=TopAt(point);
-        return top==h || item.Kind=="MenuItem" && PopupOf(h,top);
+        if(top==h)return true;
+        if(item.Kind!="MenuItem"){
+            // The end of File Explorer's toolbar opens as a small window with buttons in it.
+            GetWindowThreadProcessId(h,out uint pid);
+            // So does the find bar of Edge, with its field.
+            if(!(item.Kind=="Button" && ProcessName(pid)=="explorer" || item.Kind=="Edit" && ProcessName(pid)=="msedge"))return false;
+        }
+        return PopupOf(h,top);
     }
 
     // Some WinForms tab strips list their tabs only when read from the end.

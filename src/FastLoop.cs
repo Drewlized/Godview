@@ -15,7 +15,7 @@ internal enum FastAnswer{Wait,Ordinary,Strange}
 internal interface IFastModel{Task<FastAnswer> Look(FastQuestion question,CancellationToken token);}
 
 // What to look for. Any of the names will do. Role "" is a control of any kind, and with Text also plain text.
-internal sealed record FastTarget(string[] Names,string Role="",string In="",bool Starts=false,bool Text=false);
+internal sealed record FastTarget(string[] Names,string Role="",string In="",bool Starts=false,bool Text=false,bool Switch=false);
 internal readonly record struct FastSeen(SceneMatch Match,Rectangle Box=default,string Label=""){
     internal bool There=>Match is SceneMatch.Unique or SceneMatch.Ambiguous;
     // Several names for one thing. Two different places are two things.
@@ -55,6 +55,8 @@ internal interface IFastWorld{
     Task<bool> Act(KnownStep step,FastSeen at,CancellationToken token);
     // The state of a check box or the words in a field. Null when it can't be read.
     Task<(bool? On,string? Text)> State(KnownStep step,FastSeen at,CancellationToken token);
+    // Whether the newest small window over this one only explains a button, and can't be used.
+    bool OnlyTip()=>false;
     // Puts a question to the person. Returns only after a yes. Anything else ends the task.
     Task Consent(string question,string button,CancellationToken token);
     // The person does the next step. Their input is no takeover until the result is disposed.
@@ -124,7 +126,7 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
     KnownStep Same(KnownStep said,KnownStep now){if(agreed.TryGetValue(said,out var name))agreed[now]=name;return now;}
     bool Agreed(KnownStep step,FastSeen at)=>agreed.TryGetValue(step,out var name) && (step.Do==KnownDo.Key || Ways.Plain(name)==Ways.Plain(at.Label));
     static string Label(KnownStep s)=>s.Do==KnownDo.Key?s.Key:s.Name?.FirstOrDefault()??"";
-    static FastTarget? Target(KnownStep s)=>s.Name is {Length:>0} n?new(n,s.Role,s.In,s.Match=="starts"):null;
+    static FastTarget? Target(KnownStep s)=>s.Name is {Length:>0} n?new(n,s.Role,s.In,s.Match=="starts",Switch:s.Do==KnownDo.Set):null;
     static FastTarget Words(string[] names)=>new(names,Text:true);
     async Task<bool> Shows(KnownCheck check)=>await Ready() && (await world.Find(Words(check.See!),token)).There;
 
@@ -250,6 +252,7 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
             }
             // A window that no step opened may be asking for something.
             long now=inbox.Opened;
+            if(now==opened+1 && world.OnlyTip())opened=now;
             if(now!=opened){
                 var answer=await Ask(FastAsk.NewWindow,Label(step));
                 if(answer is null && inbox.Version!=seen){await Next(inbox.Version,Gap);continue;}

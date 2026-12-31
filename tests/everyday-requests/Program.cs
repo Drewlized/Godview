@@ -82,6 +82,15 @@ Check(!Names("word", "notepad", "word - Notepad"), "A note called word is not Wo
 Check(Names("spotify", "spotify", "Artist - Song"), "An app is found by its program name");
 Check(!Names("spotify", "chrome", "Playlist - Spotify", browser: true), "A web page is not the Spotify app");
 Check(!Names("file explorer", "explorer", "Program Manager", "Progman") && Names("file explorer", "explorer", "Downloads", "CabinetWClass"), "The desktop is not a File Explorer window");
+foreach (string q in new[] { "search steps for how to report a card lost", "search up how to tie a tie", "search for how to tie a tie" })
+    Check(Plan(q) is { Button: "Search" } p && !p.Text.Contains("\n\nup "), $"“{q}” asks the web");
+// A question goes to the web, a word to the page in front, and mail to neither.
+foreach (string q in new[] { "search steps for how to report a card lost", "search how to tie a tie", "search for what is the tallest building", "search up tips for better sleep", "search email for contact", "search mail from Anna", "search my inbox for Anna" })
+    Check(Call("Desktop", "PageQuery", Command(q)) == null, "not typed into the page: " + q);
+foreach (string q in new[] { "search for rainy days", "search shoes", "find red shoes", "search here for how to return an item", "search this site for how to return an item", "search where is my order", "search emails", "look for recipes" })
+    Check(Call("Desktop", "PageQuery", Command(q)) is string, "still asks the page: " + q);
+foreach (var (q, web) in new[] { ("steps for how to report a card lost", true), ("how to tie a tie", true), ("shoes", false), ("how to", false), ("where is my order", false), ("what", false) })
+    Check(Call("Actions", "AsksWeb", q) is bool b && b == web, "asks the web: " + q);
 Check(Call("Desktop", "CloseQuestion", "Word", 1, false) is "Close Word?", "Closing asks by name");
 Check(Call("Desktop", "CloseQuestion", "Google Chrome", 2, true) is string c2 && c2.Contains("2 are open") && c2.Contains("All tabs"), "Closing a browser says how many windows and that its tabs close");
 

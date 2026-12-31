@@ -4,7 +4,6 @@ using System.Text.RegularExpressions;
 
 // Usage: TwoThingsUnseen <published app folder> <list file>
 // Scores the app's splitting rules on sentences in the form "sentence => part | part" or "sentence => -" (stays whole).
-// With a third argument, a file with "sentence<tab>answer of the AI model, parts divided by |", the rules that check such an answer are scored too.
 // It only measures: it always ends with 0 unless the list or the app can't be read. No window, sound or input is used.
 if (args.Length < 2) { Console.WriteLine("Usage: TwoThingsUnseen <app folder> <list file>"); return 2; }
 string folder = Path.GetFullPath(args[0]);
@@ -52,11 +51,6 @@ string Plain(string part)
     return Regex.Replace(t, " +", " ").Trim();
 }
 
-var answers = args.Length < 3 || args[2] == "ask" ? [] : File.ReadAllLines(args[2]).Select(l => l.Split('\t')).Where(l => l.Length == 2).DistinctBy(l => l[0]).ToDictionary(l => l[0], l => l[1].Replace("|", "\n"));
-var cut = app.GetType("DrewOrbit.CutThings")?.GetMethod("Read", Any);
-var may = app.GetType("DrewOrbit.CutThings")?.GetMethod("May", Any);
-int asked = 0, cuts = 0;
-string Loose(string s) => Regex.Replace(Regex.Replace(s, @"\b(?:the|a|an|my|me|that|this|now|up|some|it)\b", " "), " +", " ").Trim();
 int split = 0, whole = 0, total = 0, shouldSplit = 0, planned = 0;
 List<string> missed = [], wrong = [];
 foreach (string line in File.ReadAllLines(args[1]))
@@ -70,13 +64,6 @@ foreach (string line in File.ReadAllLines(args[1]))
     string[]? got;
     try { got = ((Array?)read.Invoke(null, [sentence, (Func<string, string?>)Name]))?.Cast<object>().Select(p => (string)p.GetType().GetProperty("Text", Any)!.GetValue(p)!).ToArray(); }
     catch (TargetInvocationException e) { Console.WriteLine($"THREW “{sentence}”: {e.InnerException}"); return 2; }
-    if (got == null && args.Length > 2 && args[2] == "ask") { if (!Planned(sentence) && (bool)may!.Invoke(null, [sentence])!) Console.WriteLine("ASK " + line); continue; }
-    if (got == null && cut != null && answers.TryGetValue(sentence, out var answer))
-    {
-        if ((bool)may!.Invoke(null, [sentence])!) asked++;
-        got = ((Array?)cut.Invoke(null, [sentence, answer, (Func<string, string?>)Name]))?.Cast<object>().Select(p => (string)p.GetType().GetProperty("Text", Any)!.GetValue(p)!).ToArray();
-        if (got != null) cuts++;
-    }
     string shown = got == null ? "-" : string.Join(" | ", got);
     if (want == "-")
     {
@@ -84,9 +71,9 @@ foreach (string line in File.ReadAllLines(args[1]))
         continue;
     }
     if (got == null && Planned(sentence)) { planned++; continue; }
-    if (got == null) { missed.Add($"{sentence}\n      want {want}" + (answers.TryGetValue(sentence, out var said) ? ((bool)may!.Invoke(null, [sentence])! ? "\n      refused  " : "\n      not asked  ") + said.Replace("\n", " | ") : "")); continue; }
+    if (got == null) { missed.Add($"{sentence}\n      want {want}"); continue; }
     string[] a = [.. want.Split('|').Select(Plain)], b = [.. got.Select(Plain)];
-    if (a.SequenceEqual(b) || answers.Count > 0 && a.Select(Loose).SequenceEqual(b.Select(Loose))) split++;
+    if (a.SequenceEqual(b)) split++;
     else wrong.Add($"[{(a.Length == b.Length ? "other words" : b.Length < a.Length ? "fewer parts" : "more parts")}] {sentence}\n      want {want}\n      got  {shown}");
 }
 
@@ -100,5 +87,4 @@ Console.WriteLine($"done as one plan       {planned}   (whole, without the AI mo
 Console.WriteLine($"stayed whole correctly {whole} of {total - shouldSplit}");
 Console.WriteLine($"missed splits          {missed.Count}");
 Console.WriteLine($"WRONG splits           {wrong.Count}");
-if (answers.Count > 0) Console.WriteLine($"asked the AI model {asked}, {cuts} of those answers were taken");
 return 0;

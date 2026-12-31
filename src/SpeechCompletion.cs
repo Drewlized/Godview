@@ -65,9 +65,10 @@ public partial class Popup{
             ClearQueuedSpeech();
             Flow(phrase,"voice completion "+ex.GetType().Name);
             EndTurn();
-            string said=ex is OperationCanceledException?"":ex is TimeoutException?"I couldn’t read your last words in time, so I did nothing with them.":"I couldn’t check your last words, so I did nothing with them.";
-            PartsCutOff(ref said);
-            if(said.Length>0)Caption(said.TrimStart());
+            string done="";PartsCutOff(ref done);
+            if(ex is not OperationCanceledException)
+                NotHeard(ex is TimeoutException?HearReason.ComputerBusy:HearReason.CheckFailed);
+            if(done.Length>0)Caption(done.TrimStart());
             return;
         }
         if(session!=owner)return;
@@ -91,7 +92,7 @@ public partial class Popup{
         if(first.words==null)return false;
         // Later steps may depend on the expired one. Keep the sequence together.
         ClearQueuedSpeech();
-        Caption("Too much changed while “"+first.words+"” was waiting, so I skipped it.");
+        NotHeard(HearReason.QueueExpired,first.words);
         return true;
     }
     const int QueueLife=120000,MostQueued=8;
@@ -129,7 +130,9 @@ public partial class Popup{
         string prior=Now-priorAt<=(SpokenRepair.Dangling(priorSpeech)?8000:12000) || active && !SpokenRepair.Dangling(priorSpeech)?priorSpeech:"";
         // "No" to an open Windows question is its answer, not a correction of the request.
         if(!active)AnswerWindowsTurn(words,ref prior);
-        var turn=SpokenRepair.Resolve(words,prior,active,replacementExpected);
+        // The answer to an open question is compared with the question, so it stays as it was said.
+        bool answering=false;Answering(ref answering);
+        var turn=SpokenRepair.Resolve(answering?words:PlainSpeech.Restart(words,PlainName),prior,active,replacementExpected);
         replacementExpected=false;
         // "No, the second monitor" is clear when it is known what was just opened.
         // After "open Notepad" it is about the window. "Open the second monitor" is never meant.
@@ -145,7 +148,7 @@ public partial class Popup{
                 Flow(id,turn.Kind==SpokenRepair.Kind.Withdrawn?"correction without replacement":"correction unclear");
                 if(Live)State(1,"Listening");
                 Caption(turn.Kind==SpokenRepair.Kind.Withdrawn?"Request cleared. What should I do next?":
-                    "I’m not sure what to change, so I stopped. Please say the whole request.");
+                    "I wasn’t sure what to change, so I stopped.");
                 return;
             case SpokenRepair.Kind.Unfinished:
                 DropWindowsQuestion();
@@ -162,15 +165,29 @@ public partial class Popup{
             words=turn.Text;
             Flow(id,turn.Kind==SpokenRepair.Kind.Replace?"earlier request replaced":"self-repair applied");
         }
-        priorSpeech=words;priorAt=Now;
+        // What was said around the request goes. A second and third request wait for the first.
+        string[] next=[];
+        if(!answering && PlainSpeech.Read(words,PlainName) is {Length:>0} plain && !OnVideoPage(plain) && !HasParts(plain,words)){words=plain[0];next=plain[1..];Flow(id,"request found in the sentence");}
+        priorSpeech=next.Length>0?next[^1]:words;priorAt=Now;
         SettleEarly(words);
         if(active && session!=null){
             QueueSpeech(words,point,id);
+            foreach(var later in next)QueueSpeech(later,null,id);
             return;
         }
         issuedAt=Now;lastLive=transcript;
         Run(words,fromMic:id>=0,point:point,turn:id);
+        foreach(var later in next)if(session!=null)QueueSpeech(later,null,id);else Run(later,fromMic:id>=0,point:null,turn:id);
     }
+    // On a YouTube page, "play X" can name a video that is in view.
+    partial void KnownVideoPage(ref bool yes);
+    bool OnVideoPage(string[] plain){bool yes=false;if(plain.Length==1 && plain[0].StartsWith("play ",StringComparison.Ordinal))KnownVideoPage(ref yes);return yes;}
+    // The rule for several things in one sentence also waits for each window and reports what was done.
+    partial void KnownParts(string words,ref bool yes);
+    bool HasParts(string[] plain,string words){bool yes=false;if(plain.Length>1)KnownParts(words,ref yes);return yes;}
+    partial void Answering(ref bool answering);
+    static partial void KnownName(string said,ref string? name);
+    static string? PlainName(string said){string? name=null;KnownName(said,ref name);return name;}
     void QueueSpeech(string words,Desktop.Pointing? point,int id){
         long now=Now;
         // What was just said is new. Only a step that builds on the skipped ones goes with them.
@@ -180,7 +197,7 @@ public partial class Popup{
         }
         if(pendingTurns.Count>=MostQueued){
             Flow(id,"follow-up declined at capacity");
-            Caption("Eight requests are waiting already, so I didn’t add “"+words+"”.");
+            NotHeard(HearReason.QueueFull,words);
             return;
         }
         if(point!=null && Desktop.NeedsControlIdentity(words))
@@ -211,7 +228,7 @@ public partial class Popup{
             lastLive="";
             issuedAt=0;
             Flow(next.id,"queued pointer unavailable or changed");
-            Caption("The pointer or window changed, so I skipped “"+next.words+"”.");
+            NotHeard(HearReason.PointerMoved,next.words);
             return;
         }
         DropLateWindowsAnswer(next.at);
