@@ -135,7 +135,7 @@ public partial class Popup{
         var turn=SpokenRepair.Resolve(answering?words:PlainSpeech.Restart(words,PlainName),prior,active,replacementExpected);
         replacementExpected=false;
         // "Don't send it, save it as a draft": what is under way ends first, and the second half is done instead.
-        bool corrects=false;if(active && id>=0 && turn.Kind==SpokenRepair.Kind.Rewritten)CorrectsRunning(words,ref corrects);
+        bool corrects=false;if(active && id>=0 && turn.Kind is SpokenRepair.Kind.Rewritten or SpokenRepair.Kind.Same)CorrectsRunning(words,ref corrects);
         if(corrects)turn=turn with{Kind=SpokenRepair.Kind.Replace};
         // "No, the second monitor" is clear when it is known what was just opened.
         // After "open Notepad" it is about the window. "Open the second monitor" is never meant.
