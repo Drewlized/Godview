@@ -34,13 +34,13 @@ jobs:
           Copy-Item tests/live-models/Native.cs.txt src/NativeAcceptance.cs
           dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -p:StartupObject=DrewOrbit.NativeAcceptance -p:OutputType=Exe -o artifacts/probe
       - name: Exercise real downloads on a clean profile
-        run: ./artifacts/probe/DrewOrbit.exe install
+        run: ./artifacts/probe/Godview.exe install
       - name: Initialize each native runtime and recognize spoken preview
-        if: ${{ !cancelled() && hashFiles('artifacts/probe/DrewOrbit.exe') != '' }}
+        if: ${{ !cancelled() && hashFiles('artifacts/probe/Godview.exe') != '' }}
         run: |
           $failed = @()
           foreach ($id in 'kokoro-int8','vad','tiny.en','parakeet','zipformer-en','small.en','large-v3-turbo') {
-            & ./artifacts/probe/DrewOrbit.exe $id
+            & ./artifacts/probe/Godview.exe $id
             if ($LASTEXITCODE -ne 0) { $failed += $id }
           }
           if ($failed.Count) { throw "Native failures $failed" }
@@ -82,7 +82,7 @@ jobs:
           $env:GITHUB_SHA | Set-Content artifacts/preview/source-revision.txt
           Copy-Item packaging/preview/README.txt artifacts/preview/README-DEV-PREVIEW.txt
       - run: pwsh -NoProfile -File tests/lead/StartupPreview.ps1 -AppDirectory artifacts/preview -Evidence artifacts/startup-evidence.json
-      - run: dotnet run --file tests/orchestration/p1-05/Orchestration.cs -- artifacts/preview/DrewOrbit.dll
+      - run: dotnet run --file tests/orchestration/p1-05/Orchestration.cs -- artifacts/preview/Godview.dll
       - run: pwsh -NoProfile -File tests/Offline.ps1
       - uses: actions/upload-artifact@v4
         with:

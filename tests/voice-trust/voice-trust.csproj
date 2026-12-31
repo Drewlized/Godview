@@ -9,7 +9,7 @@
     <Godview Condition="'$(Godview)'==''">../..</Godview>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="$(Godview)/src/StepLog.cs"/><Compile Include="$(Godview)/src/NotHeard.cs"/><Compile Include="$(Godview)/src/HeardOnce.cs"/><Compile Include="$(Godview)/src/CloseName.cs"/><Compile Include="Program.cs"/>
+    <Compile Include="$(Godview)/src/StepLog.cs"/><Compile Include="$(Godview)/src/HeardOnce.cs"/><Compile Include="$(Godview)/src/CloseName.cs"/><Compile Include="Program.cs"/>
     <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
     <Compile Include="$(IntermediateOutputPath)VoiceTrust.cs"/>
     <Compile Include="$(Godview)/src/AssistantAddress.cs"/>
@@ -19,11 +19,14 @@
     <Compile Include="$(Godview)/src/QueuedControl.cs"/>
     <Compile Include="$(Godview)/src/SpeechCompletion.cs"/>
     <Compile Include="$(Godview)/src/SpeechDraft.cs"/>
-    <Compile Include="$(Godview)/src/SpokenRepair.cs"/>
+    <Compile Include="$(Godview)/src/PlainSpeech.cs" /><Compile Include="$(Godview)/src/SpokenRepair.cs"/>
     <Compile Include="$(Godview)/src/SpokenDictation.cs"/>
     <Compile Include="$(Godview)/src/HeardRequest.cs"/>
     <Compile Include="$(Godview)/src/VoiceOnset.cs"/>
     <Compile Include="$(Godview)/src/WindowsTurn.cs"/>
+    <Compile Include="$(Godview)/src/OwnQuestion.cs"/>
+    <Compile Include="$(Godview)/src/DirectYes.cs;$(Godview)/src/UndoRequest.cs;$(Godview)/src/UndoRecord.cs;$(Godview)/src/UndoFiles.cs;$(Godview)/src/FileNumber.cs;$(Godview)/src/RecycleOnly.cs"/>
+    <Compile Include="$(Godview)/src/DirectJobs.cs"/>
     <Compile Include="$(Godview)/src/WindowsControls.cs"/>
     <Compile Include="$(Godview)/src/WindowsProblems.cs"/>
     <Compile Include="$(Godview)/src/WindowsPlan.cs"/>
@@ -34,11 +37,11 @@
     <Compile Include="$(Godview)/src/StepLog.cs"/>
     <Compile Include="$(Godview)/src/HeardOnce.cs"/>
     <Compile Include="$(Godview)/src/AutoLevel.cs"/>
-    <Compile Include="$(Godview)/src/AppPaths.cs"/>
+    <Compile Include="$(Godview)/src/AppPaths.cs;$(Godview)/src/OldName.cs"/>
     <Compile Include="$(Godview)/src/MeantForMe.cs"/>
     <Compile Include="$(Godview)/src/NearVoice.cs"/>
     <Compile Include="$(Godview)/src/MeantWeights.cs"/>
-    <Compile Include="$(Godview)/src/NotHeard.cs"/>
+    <Compile Include="$(Godview)/src/BarStory.cs"/>
     <Compile Include="$(Godview)/src/CloseName.cs"/>
     <Compile Include="$(Godview)/src/WindowsSettings.cs"/>
     <EmbeddedResource Include="$(Godview)/src/settings.tsv" LogicalName="settings.tsv"/>
@@ -96,7 +99,7 @@
       // The simulated clock drives how long a sound is remembered.
       File.WriteAllText(Path.Combine(Path.GetDirectoryName(Target),"VoiceTrust.cs"),File.ReadAllText(Path.Combine(Root,"src","VoiceTrust.cs")).Replace("Environment.TickCount64","Clock.Now"));
       all+=Cut("Live.cs","async Task OtherLanguage(")+Cut("HandsFree.cs","bool ReviewWords(")+Cut("HandsFree.cs","async Task CheckReview(")+Cut("HandsFree.cs","static bool CodeMatches(")+
-        Cut("HandsFree.cs","bool MatchesReview(")+Cut("SteeringTurn.cs","void KeepTaskWithMic(")+Cut("SteeringTurn.cs","void ForgetHearing(")+Cut("FilesTurn.cs","async Task<string?> FileReply(")+Cut("FilesTurn.cs","async Task<string> OpenFile(")+Cut("EverydayTurn.cs","sealed record EverydayAsk(")+Cut("Popup.cs","bool HoldNegatedSpeech(")+Cut("Popup.cs","const string ClickHint")+Cut("Popup.cs","bool clickOnly;")+Cut("CloseRequest.cs","async Task<string?> CloseReply(")+Cut("Popup.cs","async Task Review(");
+        Cut("HandsFree.cs","bool MatchesReview(")+Cut("SteeringTurn.cs","void KeepTaskWithMic(")+Cut("SteeringTurn.cs","void ForgetHearing(")+Cut("FilesTurn.cs","async Task<string?> FileReply(")+Cut("FilesTurn.cs","async Task<string> OpenFile(")+Cut("EverydayTurn.cs","sealed record EverydayAsk(")+Cut("Popup.cs","bool HoldNegatedSpeech(")+Cut("Popup.cs","const string ClickHint")+Cut("Popup.cs","bool clickOnly;")+Cut("CloseRequest.cs","async Task<string?> CloseReply(")+Cut("Popup.cs","async Task Review(")+Cut("Popup.cs","async Task Ask(string question");
       // Push to talk: the answer is taken when the microphone closes, before the mode changes.
       foreach(var wired in new[]{"voice.Transcribing+=()=>{EndSpokenTurn();","OpenSpokenTurn();","with{Click=SpokenTurnNeedsClick}"})
         if(File.ReadAllText(Path.Combine(Root,"src","Popup.cs")).IndexOf(wired,StringComparison.Ordinal)<0)throw new Exception("Popup.cs no longer has "+wired);

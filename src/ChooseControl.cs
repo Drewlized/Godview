@@ -234,16 +234,18 @@ public partial class Popup
     }
     // Yes only says which one. Everything that asks before it acts still asks.
     // Steps: what this task has already done.
-    async Task<string> AskDoubt(Desktop.Doubt found,List<string> steps,List<string> pressed,CancellationToken now,int id)
+    async Task<string> AskDoubt(Desktop.Doubt found,List<string> steps,List<string> pressed,LongTask job,CancellationToken now,int id)
     {
+        long asked=job.Now;
         // Save, delete and the like go through the usual approval below, which never presses them by itself. A question first would only be a second one.
         if(found.Things.All(t=>Desktop.LastingEffect(t.Name)))return await Use(found.Order[0],now,id);
         return AskPick(found.Things,found.Order,0,found.Clues,Use);
         async Task<string> Use(int n,CancellationToken token,int trace){
+            job.Waited(asked);asked=job.Now;
             var thing=found.Things[n];
             if(!Desktop.Viewable(found.Window))return "That window isn’t available anymore.";
             Desktop.Decide(new(found.Window,found.Goal,thing.Kind,thing.Name,thing.Box,thing.Kind==""?new Point(thing.Box.Left+thing.Box.Width/2,thing.Box.Top+thing.Box.Height/2):null));
-            try{Attach(2);return await Operate(found.Goal,found.Window,token,trace,done:steps,before:pressed);}
+            try{Attach(2);return await Operate(found.Goal,found.Window,token,trace,done:steps,before:pressed,going:job);}
             finally{Desktop.Decide(null);}
         }
     }

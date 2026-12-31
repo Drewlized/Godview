@@ -1,0 +1,147 @@
+{
+  "format": 1,
+  "apps": [
+    "whatsapp"
+  ],
+  "version": "WhatsApp for Windows, 2026",
+  "language": "en-US",
+  "sources": {
+    "keys": {
+      "url": "https://techlomedia.in/guides/whatsapp-keyboard-shortcuts/",
+      "read": "2026-12-29"
+    }
+  },
+  "skills": [
+    {
+      "id": "whatsapp.new-chat",
+      "do": "Start a new chat",
+      "say": [
+        "(start|open|make|create|begin|new) [me] [a|an] [new] (chat|conversation|message)",
+        "(write|text|message) [to] (somebody|someone) new"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+N", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+N and choose the person.",
+      "source": "keys",
+      "checked": "other"
+    },
+    {
+      "id": "whatsapp.search",
+      "do": "Search your chats",
+      "say": [
+        "(search|look|find something|find a chat) (in|through) [all|my|all my] (chats|messages|conversations)",
+        "(search|find) [my|a] (chats|chat|messages)",
+        "open [the] search",
+        "(go|look|search) through (my|all my|the) (chats|messages|conversations) [for something]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+F", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+F and type a name or words.",
+      "source": "keys",
+      "checked": "other"
+    },
+    {
+      "id": "whatsapp.search-for",
+      "do": "Find a chat",
+      "say": [
+        "(search for|look for|look up|find) {who}",
+        "(open|find|go to|show me|show) (the chat with|my chat with|the conversation with|messages from) {who}",
+        "(pull up|open|show me|bring up) my (talk|talks|conversation|messages) with {who}"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+F", "then": {"see": ["Search input textbox", "Search or start a new chat", "Search"]}},
+        {"do": "fill", "name": ["Search input textbox", "Search or start a new chat", "Search"], "role": "Edit", "text": "{who}"},
+        {"do": "yours", "text": "Choose the right chat in the list."}
+      ],
+      "how": "Press Ctrl+F and type the name.",
+      "source": "keys",
+      "checked": "other",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "whatsapp.search-here",
+      "do": "Search in this chat",
+      "say": [
+        "(search|look|find something|find a message|find a word) (in|inside|within) (this|the) (chat|conversation|group)",
+        "search (this|the) (chat|conversation|group)",
+        "(look for|find|search for) (a|the|that|some) (word|message|link|photo|address) (in|inside) (this|the) (chat|conversation|group)",
+        "where did (he|she|they|i|we) (say|write|send|mention) (it|that|the address|the link|the time) [in this chat|here]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+F", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+F.",
+      "source": "keys",
+      "checked": "other",
+      "needs": "an open chat"
+    },
+    {
+      "id": "whatsapp.mute",
+      "do": "Mute this chat",
+      "say": [
+        "mute (this|the) (chat|conversation|group|person)",
+        "(turn off|stop) [the] notifications (for|from) (this|the) (chat|group|person)",
+        "(shush|silence|quiet|quieten) (this|the) (chat|conversation|group|person)",
+        "(this|the) (chat|group) is [so|too|way too|really] (noisy|annoying|loud)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+M", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+M. Choose for how long when it asks.",
+      "source": "keys",
+      "checked": "other",
+      "needs": "an open chat"
+    },
+    {
+      "id": "whatsapp.pin",
+      "do": "Pin this chat",
+      "say": [
+        "pin (this|the) (chat|conversation|group|person)",
+        "(keep|put) this (chat|group) (at|on) [the] top",
+        "(stick|keep|put|move) (this|the) (chat|conversation|group) (up top|at the top|on top|to the top)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Menu", "More options"], "role": "Button", "then": {"see": ["Pin chat", "Pin"]}},
+        {"do": "press", "name": ["Pin chat", "Pin"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Right-click the chat in the list and choose Pin. Ctrl+Shift+P does it too.",
+      "source": "keys",
+      "checked": "other",
+      "needs": "an open chat",
+      "wrong": "GODVIEW does not press Ctrl+Shift+P, because it prints in other apps."
+    },
+    {
+      "id": "whatsapp.unread",
+      "do": "Mark this chat as unread",
+      "say": [
+        "(mark|set|make) (this|the) (chat|conversation|group|message|one) [as] unread",
+        "mark (this|it) [as] unread",
+        "remind me [that] i (haven't|didn't|still have to) (answered|answer|replied|reply) [to] [this|him|her|them] [yet]",
+        "make it look like i (didn't|haven't|never) (read|seen|see|opened|open) (this|it)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+U", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+U.",
+      "source": "keys",
+      "checked": "other",
+      "needs": "an open chat"
+    },
+    {
+      "id": "whatsapp.settings",
+      "do": "Open WhatsApp’s settings",
+      "say": [
+        "+open((settings|whatsapp settings|preferences|options))",
+        "(get|take|bring) me to the (options|settings)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Comma", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Comma.",
+      "source": "keys",
+      "checked": "other"
+    }
+  ]
+}

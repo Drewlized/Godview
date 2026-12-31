@@ -1,7 +1,7 @@
 # Only the small bar opens by itself
 
-The full menu opens from the tray icon, the bar's Open menu button, its right-click
-menu, or Settings. It sits in the lower right corner of the display in use and stays
+The full menu opens from the tray icon, the bar's right-click menu, or Full menu in
+the small settings panel. It sits in the lower right corner of the display in use and stays
 there. Going back to another app folds it away, unless settings are open or the text
 box has unsent text.
 

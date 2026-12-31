@@ -35,6 +35,8 @@ internal sealed record KeyRequest(string Name,int Key,bool Ctrl=false,bool Shift
             _ when Regex.IsMatch(q,"^cut (?:it|that|this|the selection|(?:the|this|that) (?:selected )?text)$")=>new("Ctrl+X",'X',true),
             _ when Regex.IsMatch(q,"^(?:select|highlight) (?:all(?: of (?:it|this|that|the text))?|everything|all the text|the whole (?:thing|page|document))$")=>new("Ctrl+A",'A',true),
             _ when Regex.IsMatch(q,"^save(?: (?:it|this|my work|my changes|the changes|(?:this|the|my) (?:file|document|doc|spreadsheet|presentation)))?$")=>new("Ctrl+S",'S',true),
+            _ when Regex.Match(q,"^(?:scroll|go) (?:all the way )?(?:back )?(?:up |down )?to the (?:very )?(?<end>top|bottom|end)(?: of (?:the|this) (?:page|document|site|website))?$|^scroll all the way (?<end>up|down)$|^scroll (?<end>up|down) all the way$") is {Success:true} far=>
+                far.Groups["end"].Value is "top" or "up"?new("Ctrl+Home",36,true):new("Ctrl+End",35,true),
             _=>null};
         if(edit!=null)return times>5?null:(edit with{Times=times},null);
         if(Regex.IsMatch(q,"^dismiss(?: (?:it|this|that|(?:the|this|that) (?:pop ?up|dialog|dialogue|menu|box|message)))?$"))return (new("Escape",27),null);
@@ -82,6 +84,11 @@ internal sealed record KeyRequest(string Name,int Key,bool Ctrl=false,bool Shift
 public static partial class Desktop
 {
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int CountClipboardFormats();
+    /// <summary>Whether the keyboard is in a password field, in any app. Slow apps can hold this up, so never on the interface thread.</summary>
+    internal static bool KeyboardInSecret(){
+        try{return AutomationElement.FocusedElement is {} a && a.Current.IsPassword;}
+        catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){return true;} // Not known, so the words stay hidden.
+    }
     internal sealed record KeyTarget(nint Handle,uint Process,string App,string Element,bool Field,bool Secret,bool Selection,bool Explorer,string Button);
     internal static KeyTarget ReadKeyTarget(nint h)
     {
@@ -98,18 +105,19 @@ public static partial class Desktop
             field=(type==ControlType.Edit || type==ControlType.Document) && a.Current.IsEnabled &&
                 (a.TryGetCurrentPattern(ValuePattern.Pattern,out var value)?!((ValuePattern)value).Current.IsReadOnly:type==ControlType.Edit || process is "notepad" or "winword" or "wordpad");
             // An unreadable selection counts as one, so the key asks.
-            if(field && a.TryGetCurrentPattern(TextPattern.Pattern,out var words))selection=((TextPattern)words).GetSelection().Any(r=>r.GetText(1).Length>0);
+            if(field)selection=HasSelection(a)??true;
             if(type==ControlType.Button || type==ControlType.SplitButton || type==ControlType.CheckBox || type==ControlType.RadioButton || type==ControlType.Hyperlink || type==ControlType.MenuItem || type==ControlType.ListItem)
                 button=Clean(a.Current.Name??"",60) is {Length:>0} label?label:"this control";
         }
-        return new(h,pid,process=="explorer"?"File Explorer":AppLabel(process,Name(h)),id,field,secret,selection,process=="explorer",button);
+        return new(h,pid,process=="explorer"?"File Explorer":AppLabel(process,Name(h),pid),id,field,secret,selection,process=="explorer",button);
     }
     // "Letter - Word" is Word. The page or document name itself stays out of the question.
-    internal static string AppLabel(string process,string title)=>
-        process switch{"chrome"=>"Chrome","msedge"=>"Edge","firefox"=>"Firefox","brave"=>"Brave","winword"=>"Word","excel"=>"Excel","powerpnt"=>"PowerPoint","notepad"=>"Notepad",
+    internal static string AppLabel(string process,string title,uint pid=0)=>
+        process switch{"chrome"=>"Chrome","msedge"=>"Edge","firefox"=>"Firefox","brave"=>"Brave","winword"=>"Word","excel"=>"Excel","powerpnt"=>"PowerPoint","notepad"=>"Notepad","mspaint"=>"Paint","calculatorapp" or "calculator" or "win32calc"=>"Calculator",
+            "wordpad"=>"WordPad","olk"=>"Outlook","microsoft.photos"=>"Photos","acrord32" or "acrobat"=>"Acrobat",
             // Store apps share one host program. Their own name ends the title.
             "applicationframehost"=>Regex.Split(title,@"\s[-–—]\s")[^1] is {Length:>0} name?Clean(name,40):"this app",
-            _=>Apps.CanonicalName(process) ?? System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(process.Replace('-',' ').Replace('_',' '))};
+            _=>Apps.CanonicalName(process) ?? ProgramLabel(pid) ?? System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(process.Replace('-',' ').Replace('_',' '))};
     /// <summary>Presses exactly the named key. The window, and after a question the focused control, must still be the same.</summary>
     internal static string PressKey(KeyRequest key,KeyTarget seen,bool asked,CancellationToken ct,Action guard,Action<Action>? escape=null)
     {

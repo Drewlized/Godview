@@ -43,7 +43,7 @@ jobs:
           Copy-Item tests/card-consensus/CardOcrFixture.cs.txt "$dest/CardOcrFixture.cs"
           dotnet publish "$dest/DrewOrbit.csproj" -p:StartupObject=DrewOrbit.CardOcrFixture -p:OutputType=Exe -c Release -r win-x64 --self-contained false -o artifacts/ocr
           if ($LASTEXITCODE) { throw 'OCR fixture build failed' }
-          & ./artifacts/ocr/DrewOrbit.exe
+          & ./artifacts/ocr/Godview.exe
           if ($LASTEXITCODE) { throw 'OCR fixture failed' }
       - name: Original offline suite without substitutions
         id: offline

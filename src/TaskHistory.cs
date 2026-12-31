@@ -81,6 +81,9 @@ internal static class TaskHistoryRules{
             string kind=click.Groups["kind"].Value,label=click.Groups["label"].Value;
             return new(Clicked(kind,label),kind=="TabItem" && !sensitive(label));
         }
+        // Opening or dropping something twice is never safe to repeat.
+        if(Regex.Match(description,@"^(?<what>Double-click|Right-click|Drag|Draw)\b") is {Success:true} mouse)
+            return new(mouse.Groups["what"].Value switch{"Drag"=>"Dragged an item","Draw"=>"Drew in Paint",var click2=>click2+"ed an item"},false);
         if(description.StartsWith("Click ",StringComparison.Ordinal))return new("Clicked a point",false);
         if(description.StartsWith("Type ",StringComparison.Ordinal))return new("Typed text",false);
         if(description.StartsWith("Open ",StringComparison.Ordinal))
@@ -123,7 +126,7 @@ internal static class TaskHistoryRules{
 // The file itself is the setting. No file means nothing is recorded, and turning
 // history off deletes everything that was saved.
 internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<byte[],byte[]> unprotect,Func<DateTimeOffset>? clock=null){
-    internal const int Capacity=30,StepCapacity=40,MaxBytes=1024*1024;
+    internal const int Capacity=200,StepCapacity=40,MaxBytes=1024*1024;
     internal static readonly TimeSpan Retention=TimeSpan.FromDays(7);
     readonly string path=Path.GetFullPath(path);
     DateTimeOffset Time=>clock?.Invoke()??DateTimeOffset.UtcNow;

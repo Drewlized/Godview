@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/VideoWords.cs;../../src/VideoJobs.cs;../../src/VideoPng.cs;../../src/BlenderJobs.cs;../../src/EngineJob.cs" />
+    <EmbeddedResource Include="../../src/blender-job.py" LogicalName="creative/blender-job.py" />
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
+  </ItemGroup>
+</Project>
