@@ -429,7 +429,7 @@ public static partial class Desktop
         }
         if(!NativeButton(window,button,ct,Last)){
             if(!button.TryGetCurrentPattern(InvokePattern.Pattern,out var press))return new($"“{name}” is filled in, but I couldn’t press Save.");
-            Last();((InvokePattern)press).Invoke();
+            Last();PressThrough(window,((InvokePattern)press).Invoke,ct);
         }
         if(folder!=null && Until(()=>FilesIn(folder) is {} now && ProgramCommand.Taken(now,name),5000,ct))return new($"Saved as “{name}”{where}.");
         nint front=GetForegroundWindow();

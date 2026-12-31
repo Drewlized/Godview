@@ -1190,7 +1190,7 @@ public static partial class Desktop
                 if(tools.Length>0){ranked=tools.Select(i=>(i,score:4)).ToArray();high=4;}
             }
             // "The red color" is the entry Red.
-            if(high<4 && Regex.Match(label,"^(.{2,}) colou?r$") is {Success:true} shade){
+            if(high<4 && Regex.Match(label,"^((?:(?:light|dark|bright|pale|deep) )?(?:red|orange|yellow|green|blue|purple|violet|indigo|pink|brown|black|white|gr[ae]y|gold|silver|turquoise|teal|cyan|magenta|lime|navy|maroon|olive|beige|lavender|rose|tan)) colou?r$") is {Success:true} shade){
                 var shades=view.Items.Where(i=>i.Kind is "Button" or "RadioButton" or "ListItem" or "MenuItem" && ControlName(Named(i))==shade.Groups[1].Value).ToArray();
                 if(shades.Length>0){ranked=shades.Select(i=>(i,score:4)).ToArray();high=4;}
             }
@@ -1397,7 +1397,7 @@ public static partial class Desktop
                                 throw Error("The link changed or could not receive focus. I stopped.");
                             commit();
                         }
-                        ((InvokePattern)invokeTarget).Invoke();
+                        PressThrough(hwnd,((InvokePattern)invokeTarget).Invoke,token);
                     });
                     checkInput?.Invoke(true);
                     token.ThrowIfCancellationRequested();
@@ -1473,12 +1473,12 @@ public static partial class Desktop
                 if(item.Kind is "MenuItem" or "ComboBox" && a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out object expand)){
                     var menu=(ExpandCollapsePattern)expand;
                     if(menu.Current.ExpandCollapseState==ExpandCollapseState.Expanded)throw Error("That is already open.");
-                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){ValidateClick();MenuInput.Around(ClassicMenu(a),menu.Expand);checkInput?.Invoke(true);return;}
+                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){ValidateClick();if(ClassicMenu(a))MenuInput.Around(true,menu.Expand);else PressThrough(hwnd,menu.Expand,token);checkInput?.Invoke(true);return;}
                 }
                 if(a.TryGetCurrentPattern(TogglePattern.Pattern,out object toggle)) { ToggleOnce((TogglePattern)toggle,ValidateClick); return; }
                 if((item.Kind is "ListItem" or "TreeItem" || item.Cell || item.Selectable && item.Kind=="DataItem") && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object selectItem))
                 { SelectOnce((SelectionItemPattern)selectItem,ValidateClick); return; }
-                if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) { ValidateClick(); MenuInput.Around(ClassicMenu(a),((InvokePattern)invoke).Invoke); checkInput?.Invoke(true); return; }
+                if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) { ValidateClick(); if(ClassicMenu(a))MenuInput.Around(true,((InvokePattern)invoke).Invoke);else PressThrough(hwnd,((InvokePattern)invoke).Invoke,token); checkInput?.Invoke(true); return; }
                 if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object select)) { SelectOnce((SelectionItemPattern)select,ValidateClick); return; }
                 // A button that only opens its menu, such as the three dots in Chrome.
                 if(item.Kind is "Button" or "SplitButton" && a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out object opens)){
