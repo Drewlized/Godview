@@ -13,6 +13,7 @@
     <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
     <Compile Include="$(IntermediateOutputPath)VoiceTrust.cs"/>
     <Compile Include="$(Godview)/src/AssistantAddress.cs"/>
+    <Compile Include="$(Godview)/src/LateRequest.cs"/>
     <Compile Include="$(Godview)/src/CallbackFence.cs"/>
     <Compile Include="$(Godview)/src/NoiseRecovery.cs"/>
     <Compile Include="$(Godview)/src/Pointing.cs"/>

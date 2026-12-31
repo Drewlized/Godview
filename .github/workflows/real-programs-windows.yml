@@ -14,7 +14,7 @@ jobs:
       matrix:
         apps: ['notepad,paint,settings,edge,firefox,vlc,7-zip,new-notepad,new-paint,new-settings,new-edge,new-firefox,new-vlc,new-7-zip','explorer,vscode,notepad++,libreoffice,obs,gimp,new-explorer,new-vscode,new-notepad++,new-libreoffice,new-obs,new-gimp']
     runs-on: windows-2025
-    timeout-minutes: 130
+    timeout-minutes: 25
     env:
       REAL_MODEL: none
     steps:

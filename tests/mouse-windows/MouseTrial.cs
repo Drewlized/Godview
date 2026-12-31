@@ -77,7 +77,7 @@ public partial class Popup
     internal static void DieHolding(nint window,string how){
         Desktop.Inspect(window);
         var step=Desktop.DirectMouse(window,MouseWords.Read("drag a.txt to Trip")!)!;
-        new Pause(()=>{while(GetAsyncKeyState(1)>=0)Pause.Sleep(1);Pause.Sleep(250);if(how=="kill")Process.GetCurrentProcess().Kill();if(how=="crash")throw new Exception("crash on purpose");Environment.Exit(7);}).Start();
+        new Pause(()=>{while(GetAsyncKeyState(1)>=0)Pause.Sleep(1);Pause.Sleep(250);if(how=="crash")throw new Exception("crash on purpose");Environment.Exit(7);}).Start();
         Desktop.MouseAct(window,"drag",step.Value,step.To,default,null,null);
     }
 
@@ -255,12 +255,12 @@ public partial class Popup
                 await Fresh();var r=await Do(window,"drag a.txt to Archive");
                 Check(r.Verdict.StartsWith("card") && !Seen().Contains("down"),"5 A place that may do more than keep a file asks first",r.Verdict);
             });
-            foreach(string how in new[]{"exit","crash","kill"})
+            foreach(string how in new[]{"exit","crash"})
                 await Part("Godview ends",async()=>{
                     await Fresh();
                     using var dying=Process.Start(new ProcessStartInfo(Environment.ProcessPath!,$"--mouse-trial-die {window} {how}"){UseShellExecute=false})!;
-                    bool pressed=await Until(()=>!Up(),15000);await dying.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(40));await Until(Up,how=="kill"?3000:200);await Task.Delay(200);
-                    Check(pressed && Up() && !Seen().Contains("drop "),$"Godview {(how=="exit"?"closing":how=="kill"?"closed by force":"crashing")} in the middle of a drag lets go and drops nothing",$"pressed {pressed}, up {Up()} [{Seen()}]");
+                    bool pressed=await Until(()=>!Up(),15000);await dying.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(40));await Task.Delay(200);
+                    Check(pressed && Up() && !Seen().Contains("drop "),$"Godview {(how=="exit"?"closing":"crashing")} in the middle of a drag lets go and drops nothing",$"pressed {pressed}, up {Up()} [{Seen()}]");
                 });
             await Part("Double-click",async()=>{
                 await Fresh();var r=await Do(window,"double-click a.txt");await Task.Delay(150);

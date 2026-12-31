@@ -7,6 +7,6 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs;../../src/MouseWords.cs;../../src/MouseGesture.cs;../../src/MouseGuard.cs;../../src/HeldMouse.cs;../../src/InspectionGuard.cs"/>
+    <Compile Include="Program.cs;../../src/MouseWords.cs;../../src/MouseGesture.cs;../../src/HeldMouse.cs;../../src/InspectionGuard.cs"/>
   </ItemGroup>
 </Project>

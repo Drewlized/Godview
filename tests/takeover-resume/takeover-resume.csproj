@@ -6,6 +6,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/LongTask.cs;../../src/PlainSpeech.cs;../../src/SpokenDictation.cs;../../src/SpokenRepair.cs;../../src/StopRequest.cs;../../src/TakeoverResume.cs;../../src/TakeoverResumeTurn.cs" />
+    <Compile Include="../../src/PlainSpeech.cs;../../src/SpokenDictation.cs;../../src/SpokenRepair.cs;../../src/StopRequest.cs;../../src/TakeoverResume.cs;../../src/TakeoverResumeTurn.cs" />
   </ItemGroup>
 </Project>

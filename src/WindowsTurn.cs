@@ -143,14 +143,9 @@ public partial class Popup
         // "Open Excel" instead of a file from the list is a request of its own, so the rest of the sentence isn't done.
         if(open.Files!=null)DropParts();
         if(await UndoReply(q,cmd,open,token) is string undone)return undone;
-        if(JobPlan.Counts(q) && await PlanTurn(q,target,token,0) is string numbered)return numbered;
         if(await DirectTurn(q,cmd,target,open,token) is string direct)return direct;
         if(await EverydayTurn(q,target,token) is string everyday)return everyday;
-        if(FileRequest.Read(q,Desktop.Browser(target),DateTime.Now) is {} wanted){
-            // "Find the newest file in Reports, make a copy and call it final": opening it would be less than half of that.
-            if(JobPlan.GoesOn(q) && await PlanTurn(q,target,token,0) is string plainly)return plainly;
-            return await FilesTurn(q,wanted,token);
-        }
+        if(FileRequest.Read(q,Desktop.Browser(target),DateTime.Now) is {} wanted)return await FilesTurn(q,wanted,token);
         if(open.Pages is {} pages && WindowsSettings.Choose(cmd,pages) is {} chosen){
             await AllowWindowsStep(q,"Open "+chosen.Title+" in Settings?","Open",token);
             windows.OpenPage(chosen.Uri);

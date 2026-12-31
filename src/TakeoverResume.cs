@@ -19,14 +19,6 @@ internal sealed class InterruptedTask(string goal,string? intended,nint window,u
     internal string? InFlight{get;private set;}
     internal long EndedAt{get;private set;}
     internal int Count=>done.Count;
-    // What this job may save, what it read and what it pressed goes on after "continue", or the person's own document could be taken for the job's.
-    internal LongTask? Job;
-    internal List<string>? Pressed;
-    // What the window was called at the last look. Another name after a takeover can be another document in it.
-    string seen="";
-    static string Named(string title)=>title.TrimStart('*',' ');
-    internal void Looked(string title)=>seen=Named(title);
-    internal bool OtherDocument(string title)=>seen!="" && seen!=Named(title);
 
     internal void Follow(nint next,uint owner){Window=next;Process=owner;}
     // Called at the last check before input is sent. Until then nothing happened.

@@ -27,15 +27,12 @@ public partial class Popup
     }
 
     /// <summary>Checks one step of a task. Asked is true when the person approved it just now.</summary>
-    async Task<(string? Text,bool Asked)> SecondLook(string goal,IntPtr window,string act,string value,List<string> pressed,CancellationToken token,int traceId,LongTask? whole=null)
+    async Task<(string? Text,bool Asked)> SecondLook(string goal,IntPtr window,string act,string value,List<string> pressed,CancellationToken token,int traceId)
     {
         if(check || act is "scroll" or "switch")return (null,false);
         var step=await Task.Run(()=>Desktop.Facts(window,act,value),token);
         token.ThrowIfCancellationRequested();
-        var found=SecondCheck.Examine(goal,step,pressed,LastFor(goal),askedOverSound);
-        // A whole job names more than one app, and one yes covers its ordinary steps.
-        if(whole!=null && found.Look==SecondCheck.Look.Ask && (found.Why=="app" && (act=="click" || whole.Notes.Count>0) || found.Why is "untraced" or "inferred" && whole.Allowed))found=new(SecondCheck.Look.Fine);
-        var result=await Object(goal,found,true,token,traceId);
+        var result=await Object(goal,SecondCheck.Examine(goal,step,pressed,LastFor(goal),askedOverSound),true,token,traceId);
         if(act=="click" && result.Text==null)pressed.Add(step.Target);
         return result;
     }

@@ -32,6 +32,8 @@ internal sealed class PartList(SentencePart[] parts,bool fromMic,int turn,bool c
     /// <summary>The question that this part asked. Only its answer lets the later parts go on.</summary>
     internal object? Asked;
     internal JobReport? Tried=DirectTurns.Log.Last;
+    /// <summary>When the part that just ended was asked for. The next one is no newer than that.</summary>
+    internal long? Since;
     int end=parts.Length;
     bool cut;
 
@@ -205,6 +207,7 @@ public partial class Popup
     // A turn that ended in any other way must not leave parts behind.
     void PartsEnded(PartList? list)
     {
+        if(list!=null)list.Since=moment.At(true,false);
         if(list==null || !ReferenceEquals(parts,list) || list.Ready || list.Waiting || list.Starting)return;
         parts=null;
         if(list.Rest.Any())Caption("I didn’t do "+SeveralThings.List(list.Rest)+".");

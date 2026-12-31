@@ -15,6 +15,10 @@ namespace DrewOrbit;
 internal static class EngineRest{
     [StructLayout(LayoutKind.Sequential)] struct Memory{public uint Length,Load;public ulong Total,Free,PageTotal,PageFree,VirtualTotal,VirtualFree,Extended;}
     [DllImport("kernel32.dll",SetLastError=true)] static extern bool GlobalMemoryStatusEx(ref Memory memory);
+    [DllImport("kernel32.dll")] static extern bool QueryUnbiasedInterruptTime(out ulong time);
+    // How long this PC has slept since Windows started. Only the difference between two readings means something.
+    internal static Func<long> AsleepMs=()=>QueryUnbiasedInterruptTime(out ulong awake)?Environment.TickCount64-(long)(awake/10_000):0;
+    internal const long Slept=2000; // The two clocks don't tick at the same moment.
     const int SpareMiB=2048;
 
     // Unknown free memory means no. The first request then loads the model as before.
@@ -24,6 +28,18 @@ internal static class EngineRest{
     internal static int? FreeMemoryMiB(){
         var memory=new Memory{Length=(uint)Marshal.SizeOf<Memory>()};
         return GlobalMemoryStatusEx(ref memory)?(int)Math.Min(int.MaxValue,memory.Free>>20):null;
+    }
+
+    // Reads the fixed rules of the next requests into the engine, piece by piece. A request that comes in between waits
+    // for one small piece at most, and what is already read stays read.
+    internal static async Task<bool> Read(HttpClient http,string rules,int slot,int piece,CancellationToken token){
+        for(int end=Math.Min(piece,rules.Length);;end=Math.Min(end+piece,rules.Length)){
+            var ask=JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages=new object[]{new{role="system",content=rules[..end]},new{role="user",content=""}},id_slot=slot,temperature=0.0,max_tokens=1,stream=false});
+            using var body=new ByteArrayContent(ask);body.Headers.ContentType=new("application/json");
+            using var reply=await http.PostAsync("v1/chat/completions",body,token).ConfigureAwait(false);
+            if(!reply.IsSuccessStatusCode)return false;
+            if(end==rules.Length)return true;
+        }
     }
 
     // Reading /props neither wakes the model nor keeps it awake.

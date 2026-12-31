@@ -17,10 +17,7 @@ partial class Popup{
     readonly IntPtr previous=0;object? numberBoard;
     readonly dynamic ThreadPane=null!,Question=null!,Answer=null!;
     bool Live=>live!=null;
-    void HearCalm(bool final,float[] samples){} void BindCalm(float[] samples){} void NotePhrase(int id,float[] samples){}
-    static void WordDuringOpening(string words){} void KeepEarlyAnswer(string words){} void ObserveScreen(string words){} static bool ScreenHides(string words)=>false;
-    bool ExactOn=>true;static string Tidy(string words)=>words;void BarHears(string words,bool careful=false,bool whole=false){}
-    static class readerPart{internal const bool Resting=false;internal static readonly DateTimeOffset Until=default;} static string Soon(TimeSpan wait)=>"";
+    void BarHears(string words,bool careful=false,bool whole=false){}
     internal static readonly Desk desk=new();
     int decoding;
     readonly SemaphoreSlim decodeLock=new(1);static Task<Streaming>? recognizer;static float Known;
@@ -73,7 +70,7 @@ partial class Popup{
         var p=new Popup();var mic=new CancellationTokenSource();p.live=mic;var token=mic.Token;
         var clean=new MicrophoneFilter(voice.OutputReference);var random=new Random(seed);
 #if FIXED
-        var auto=new AutoLevel(Known);engine.Level=auto;
+        var auto=new AutoLevel(Known){SetLow=Environment.GetEnvironmentVariable("SETLOW")!="0"};engine.Level=auto;
         if(Exactly){ExactWords.Wanted=null;ExactWords.Clock=()=>Clock.Now;engine.Exact.Shown=w=>p.Screen.Add((Clock.Now,w));}else engine.Exact.Shown=null;
         engine.Lost=(why,words)=>desk.Post(_=>{if(p.session==null && p.heard=="")p.NotHeard(why,words);},null);
 #endif

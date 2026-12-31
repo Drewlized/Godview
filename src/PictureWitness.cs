@@ -36,9 +36,10 @@ public static partial class Desktop
         var (gray,w,h)=Gray(picture);
         return PictureProof.Grid(gray,w,h);
     }
-    internal static Witness Watch(IntPtr h,CancellationToken token){
-        var first=GridOf(Operator.Capture(h,true));
-        if(token.WaitHandle.WaitOne(120))token.ThrowIfCancellationRequested();
+    // Two pictures a moment apart show what moves by itself. An earlier picture of the same window saves the wait.
+    internal static Witness Watch(IntPtr h,CancellationToken token,string? earlier=null){
+        var first=GridOf(earlier??Operator.Capture(h,true));
+        if(earlier==null && token.WaitHandle.WaitOne(120))token.ThrowIfCancellationRequested();
         return new(first,GridOf(Operator.Capture(h,true)),Name(h),Bounds(h));
     }
     /// <summary>Waits up to 1.6 seconds for something to change. Another window or title counts too.</summary>

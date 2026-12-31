@@ -15,7 +15,7 @@ partial class Popup{
             var x=MemoryMarshal.Cast<byte,float>(File.ReadAllBytes(file)).ToArray();
             var marks=File.ReadAllLines(file[..^4]+".txt").Select(l=>l.Split(' ')).Select(f=>(From:int.Parse(f[0]),To:int.Parse(f[1]),Name:f[2])).ToArray();
             var p=new Popup();var mic=new CancellationTokenSource();p.live=mic;var token=mic.Token;
-            var clean=new MicrophoneFilter(voice.OutputReference);engine.Level=new AutoLevel(usual);engine.Exact.Shown=null;engine.Lost=null;
+            var clean=new MicrophoneFilter(voice.OutputReference);engine.Level=new AutoLevel(usual){SetLow=Environment.GetEnvironmentVariable("SETLOW")!="0"};engine.Exact.Shown=null;engine.Lost=null;
             engine.OverRoom?.Dispose();engine.OverRoom=over?Voice.MakeRoomStop():null;
             var ends=new List<(int At,string How)>();int now=0,seen=0;long quietUntil=0;
             RoomStop.Wanted=()=>p.session!=null && p.mode is 2 or 3;

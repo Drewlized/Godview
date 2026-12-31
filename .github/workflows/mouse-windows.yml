@@ -1,11 +1,11 @@
 name: Mouse, long jobs and Paint on real windows
 on:
   push:
-    branches: [windows-tests/longer-tasks, windows-tests/mouse-guard, windows-tests/mouse-7]
+    branches: [windows-tests/longer-tasks]
 permissions:
   contents: read
 concurrency:
-  group: windows-tests-mouse-7
+  group: windows-tests-longer-tasks
   cancel-in-progress: true
 jobs:
   mouse:

@@ -24,7 +24,8 @@ if($env:REAL_PROGRAMS){
     Push-Location $work;try{& "$work/app/Godview.exe" hints @found}finally{Pop-Location};return
 }
 Push-Location $work
-try{foreach($way in @('','--verify-typed-paint')){
+# The time measurement needs only the whole requests.
+try{foreach($way in $(if($env:ICON_SPEED -eq '1'){@('--verify-typed-paint')}else{@('','--verify-typed-paint')})){
     $env:ICON_PRESS_OUT=(New-Item -ItemType Directory "$work/out$way").FullName
     if($way){& "$work/app/Godview.exe" $way}else{& "$work/app/Godview.exe"}
     if($LASTEXITCODE){$failed=$true;Get-Content "$env:ICON_PRESS_OUT/heard.txt" -Tail 30 -ErrorAction SilentlyContinue}

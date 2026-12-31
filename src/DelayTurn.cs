@@ -73,7 +73,7 @@ public partial class Popup
         if(WaitingRows is {Count:0}){waitBoard?.Hide();return;}
         // The list must not lie over a control that a running task looks for.
         if(session!=null && mode==2){waitBoard?.Hide();return;}
-        waitBoard??=new(DropWaiting,ApproveWaiting);
+        waitBoard??=new(DropWaiting,ApproveWaiting){Beside=()=>[OwnPlaces.Read(panel),mini?null:OwnPlaces.Read(this)]};
         waitBoard.Update(WaitingRows,DateTimeOffset.UtcNow);
     }
     void DropWaiting(WaitingItem item)

@@ -6,6 +6,7 @@ namespace DrewOrbit;
 public partial class Popup
 {
     const int ClearLevel=80; // Percent in Windows. Loud enough for any desk, and most microphones don't clip there.
+    const int LowLevel=50; // From here on up, Windows takes away less than AutoLevel would ever add.
     readonly HashSet<string> softTold=new();
     // Once for each microphone until GODVIEW starts again. Windows' level changes only when the person presses the button.
     void MicrophoneTooSoft(string device){

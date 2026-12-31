@@ -77,7 +77,7 @@ public partial class Popup{
         PanelRoot.LayoutTransform=fit!=1?new System.Windows.Media.ScaleTransform(fit,fit):System.Windows.Media.Transform.Identity;
         dockLast=(area,designWidth*scale,designHeight*scale);
         // Physical pixels, no activation, preserve z-order and owner.
-        if(DockMove(h,0,box.X,box.Y,box.Width,box.Height,0x214)){MakeWay();return true;}
+        if(DockMove(h,0,box.X,box.Y,box.Width,box.Height,0x214)){MakeWay();waitBoard?.Corner();return true;}
         dockLast=null;
         return false;
     }

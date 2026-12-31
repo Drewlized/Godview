@@ -15,10 +15,15 @@ internal static class StopRequest{
     static readonly Regex Plenty=new("^"+Lead+@"(?:that s (?:quite |more than |about )?enough|that is (?:quite |more than )?enough|that ll do|that will do|that s plenty|enough|no more|whoa|woah)(?: of (?:that|this|it))?"+Tail+"$",Opt);
     // "Kill it" can also mean an app, so these only count while something is running.
     static readonly Regex Ends=new("^"+Lead+@"(?:(?:kill|end|drop|scrap|scratch) (?:it|that|this|(?:the|this|that|your|current|the current) (?:task|action|request|job))|call (?:it|that|this|the task) off|call off (?:it|that|this|the task))"+Tail+"$",Opt);
+    // Said while something runs, these can only be about what is running.
+    static readonly Regex Refused=new("^"+Lead+@"(?:not yet|(?:nah|nope|no) (?:forget|drop|scrap) (?:it|that|about it)|(?:oh )?(?:my )?god no+|don t you dare|don t even think about it|(?:that s|that is|this is|this isn t|that isn t|that wasn t) (?:not )?what i (?:wanted|want|meant|said|asked for|asked)|i (?:didn t|did not|don t|do not) (?:mean|want|say|ask for) (?:that|this|it)(?: to happen)?)"+Tail+"$",Opt);
+    static readonly Regex Agreed=new(@"\b(?:that s|that is|this is) what i\b",Opt);
     static string Words(string text)=>Regex.Replace(text.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
     static bool Asks(string text)=>text.TrimEnd().EndsWith('?') && !Regex.IsMatch(Words(text),@"^(?:(?:please|okay|ok|hey) )*(?:can|could|will|would) you ");
 
     internal static bool Is(string text)=>text.Length<=120 && !Asks(text) && Whole.IsMatch(Words(text));
     // Ends what is running. With nothing running these are only remarks.
     internal static bool Enough(string text)=>text.Length<=80 && !Asks(text) && (Plenty.IsMatch(Words(text)) || Ends.IsMatch(Words(text)));
+    // "That's not what I wanted" and "not yet". With nothing running these get an answer, so the caller has to know.
+    internal static bool Unwanted(string text)=>text.Length<=80 && !Asks(text) && Words(text) is var said && Refused.IsMatch(said) && !Agreed.IsMatch(said);
 }

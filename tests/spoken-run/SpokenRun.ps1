@@ -85,6 +85,11 @@ try{
         $learnLine=[regex]::Match((Get-Content "$work/HeardOnce.cs" -Raw),'level\.Understood\(samples[^;\r\n]*\);').Value
         if($learnLine){Set-Once 'HeardOnce.cs' $learnLine ($learnLine+'WavMic.Learned($"{level.Loudness(samples):0.00000} usual {level.Usual:0.00000} sure {level.Sure}");')}
     }
+    # Whether Windows has the microphone turned down is what the recording says, and not this PC's own microphone.
+    if((Get-Content "$work/Live.cs" -Raw).Contains('MicrophoneNow().Level<LowLevel')){
+        Set-Once 'Live.cs' 'MicrophoneNow().Level<LowLevel' 'WavMic.Gain<.5f'
+        Set-Once 'LowMicrophone.cs' 'MicrophoneNow() is {Level:>=ClearLevel}' 'WavMic.Gain>=.8f'
+    }
     # What GODVIEW took as a request, in its own words.
     Set-Once 'Popup.cs' 'TraceStep(fromMic?"speech dispatched":"request");' 'if(fromMic)WavMic.Took(text??"");TraceStep(fromMic?"speech dispatched":"request");if(fromMic && WavMic.WordsOnly){EndTurn();State(1,"Listening");return;}'
     Set-Stub 'PageLinks.cs' 'int[] DispatchPixels()' 'return [0];'

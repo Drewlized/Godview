@@ -11,11 +11,11 @@ jobs:
   tests:
     name: ${{ matrix.group }}
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        group: [conversation, flow, features, windows, around, projects-0-of-4, projects-1-of-4, projects-2-of-4, projects-3-of-4]
+        group: [windows, around, features, projects-0-of-5, projects-1-of-5, projects-2-of-5, projects-3-of-5, projects-4-of-5]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,7 +43,7 @@ jobs:
           retention-days: 14
   real-windows:
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -64,7 +64,7 @@ jobs:
         run: python tests/windows-trial/conversation_real.py program
   explorer:
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -97,7 +97,7 @@ jobs:
     # The app's own checks (--verify), of this version and of main for comparison.
     name: own-checks-${{ matrix.version }}
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -140,7 +140,7 @@ jobs:
           retention-days: 14
   page-words:
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -161,7 +161,7 @@ jobs:
         run: python tests/windows-trial/page_words.py program
   search-words:
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -185,7 +185,7 @@ jobs:
         run: python tests/windows-trial/search_words.py program 4B
   city-times:
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -206,7 +206,7 @@ jobs:
         run: python tests/windows-trial/city_times.py program
   asked-words:
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -230,7 +230,7 @@ jobs:
         run: python tests/windows-trial/asked_words.py program
   mic-card:
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -281,3 +281,21 @@ jobs:
         with:
           name: mic-card
           path: out/*.png
+  silent:
+    # The script that a real PC can run too, tried here first.
+    name: silent-${{ matrix.part }}
+    runs-on: windows-2025
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [stop, phrases]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: ./tests/windows-trial/Silent.ps1 -Part ${{ matrix.part }}

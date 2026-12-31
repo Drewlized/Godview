@@ -593,20 +593,23 @@ public static partial class Desktop
         Point mouse=Cursor()??throw new InputTakeoverException("I couldn’t check for a takeover. I stopped.");
         var watch=new PointerGlide.Watch(mouse,InputHeld());
         TripWatch.Begin(Measure());
-        Point start;
+        void Watched(){
+            token.ThrowIfCancellationRequested();
+            TripWatch.Read();
+            if(ownCheck!=null)ownCheck();
+            else if(watch.Check(Cursor(),InputHeld()) is string reason)throw new InputTakeoverException(reason);
+        }
+        // It may have set off already, while the place was still being checked. Then the rest of that trip is this one.
+        while(Leading(end)){Watched();token.WaitHandle.WaitOne(8);}
         // Continue from where the arrow was last seen. After a pause it leaves from the real mouse, where the person is
         // looking. "Click this" is already at the mouse, so it has no trip to show.
-        lock(pointerLock)start=Math.Abs((long)mouse.X-end.X)<=3 && Math.Abs((long)mouse.Y-end.Y)<=3?end:
-            lastPointer is Point last && Environment.TickCount64-lastPointerTime<6500 && layout.Any(m=>m.Bounds.Contains(last))?last:Project(layout,mouse);
+        Point start=TripStart(layout,mouse,end);
         var glide=Glide(layout,LabelSurface.ScaleAt,start,end,PointerFeedback==null?PointerPace.Instant:Pace);
         var clock=Stopwatch.StartNew();
         Point? previous=null;
         bool arrived=false;
         while(true){
-            token.ThrowIfCancellationRequested();
-            TripWatch.Read();
-            if(ownCheck!=null)ownCheck();
-            else if(watch.Check(Cursor(),InputHeld()) is string reason)throw new InputTakeoverException(reason);
+            Watched();
             double elapsed=clock.Elapsed.TotalMilliseconds;
             bool done=elapsed>=glide.Duration;
             var point=glide.At(elapsed);
@@ -1622,14 +1625,12 @@ public static partial class Desktop
             throw Error("Keyboard actions in Windows shell windows are disabled.");
         if(action=="type")
         {
-            bool lines=LongerJobs.On && value.Contains('\n');
-            if(value.Length is <1 or >800 || Regex.IsMatch(lines?value.Replace("\r","").Replace('\n',' '):value,@"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]") ||
+            if(value.Length is <1 or >800 || Regex.IsMatch(value,@"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]") ||
                 Regex.IsMatch(value,@"(?i)^\s*(javascript|data|file|shell|ms-settings|powershell|cmd|vbscript)\s*:"))
                 throw Error("Use a single line of plain text up to 800 characters.");
             var kind=focus.Current.ControlType;
             if(kind!=ControlType.Edit && kind!=ControlType.Document && kind!=ControlType.ComboBox)
                 throw Error("Select an editable text field first.");
-            if(lines){TypeLines(hwnd,focus,value,BeforeInput,token);return;}
             var keys=value.SelectMany(ch=>new[]{Key(0,4,ch),Key(0,6,ch)}).ToArray();
             if(!Automation.Compare(focus,AutomationElement.FocusedElement) || !InWindow(hwnd,focus)) throw Error("The input field changed.");
             token.ThrowIfCancellationRequested();

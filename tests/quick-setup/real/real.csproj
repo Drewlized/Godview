@@ -13,6 +13,7 @@
     <Compile Include="../../../src/HushModel.cs" Link="HushModel.cs" />
     <Compile Include="../../../src/PackedBlocks.cs" Link="PackedBlocks.cs" />
     <Compile Include="../../../src/ModelSafety.cs" Link="ModelSafety.cs" />
+    <Compile Include="../../../src/CheckedModels.cs" Link="CheckedModels.cs" />
     <Compile Include="../../../src/LocalModelSetup.cs" Link="LocalModelSetup.cs" />
     <EmbeddedResource Include="../../../src/strong-models.txt" LogicalName="models.sha256" />
     <EmbeddedResource Include="../../../src/speech-models.txt" LogicalName="speech-models.txt" />

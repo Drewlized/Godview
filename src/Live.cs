@@ -47,6 +47,7 @@ public partial class Popup
             if(Dispatcher.HasShutdownStarted || speechSetupNeeded || !RoomToHear())return;
             await StartRecognizer();
             if(RoomToHear())await Task.Run(voice.LoadCommandModel);
+            if(!OnBattery && RoomToHear())await brain.CheckAhead();
         }catch(Exception){} // The microphone button reports a real problem.
     }
     readonly SemaphoreSlim streamLock=new(1);
@@ -120,13 +121,9 @@ public partial class Popup
     async Task<string> Understand(string q,IntPtr target,int request,SpeechTurn spoken,CancellationToken token,Desktop.Pointing? point,int traceId=0,Intent? resolved=null)
     {
         bool auto=Navigate.IsChecked==true;
-        // Every fixed route has passed by now. Before the model sorts the request as one thing, a few plain steps may do all of it.
-        if(!check && request==0 && resolved==null && !(DraftEvidence.IsDraft(q) || DrewOrbit.Art.Prompt(q)!=null) && await PlanTurn(q,target,token,traceId) is string plainly)return plainly;
         bool visual=Regex.IsMatch(q,@"(?i)\b(what (?:do|can) you see|what(?: is|[’']s) (?:this|that|on (?:my |the )?(?:screen|display|monitor))|can you (?:see|read) (?:it|this|that|my screen))\b") && !Regex.IsMatch(q,@"(?i)\b(click|press|open|type|switch|scroll)\b");
         var intent=request==1 || visual || (Live && VisualMemory.AskAboutPoint(q) && !Intent.IsDiscussion(q)) || Desktop.DisplayQuestion(q)?new Intent("see"):
-            !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved??(LongerJobs.On && !check && request==0 && WholeJob.Is(q)?new Intent("control"):await RouteSpoken(q,target,token));
-        // The model that sorts requests answers for one thing. More than one goes to the planner as a whole.
-        if(LongerJobs.On && !check && request==0 && resolved==null && intent.Kind!="control" && WholeJob.Is(q,intent.Kind))intent=new("control");
+            !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved??await RouteSpoken(q,target,token);
         token.ThrowIfCancellationRequested();
         Flow(traceId,"intent "+intent.Kind+" / "+brain.ActiveModel);understood=intent;
         if(await SecondLook(q,intent,token,traceId) is {} objection)return objection;
@@ -181,7 +178,7 @@ public partial class Popup
             case "control":
                 if(!Live && !auto)await Review(q,"Inspect the active window locally and plan the next step?","Use Control",token);
                 Attach(2);
-                return LongerJobs.On && !check && WholeJob.Several(q)?await WholeTurn(q,target,token,traceId):await Operate(q,target,token,traceId);
+                return await Operate(q,target,token,traceId);
         }
         if(intent.Kind=="chat" && request==0 && Suggest(q,target,null) is string near)return near;
         string? picture=null;
@@ -319,7 +316,7 @@ public partial class Popup
     void Caption(string text)
     {
         FollowWords(text);
-        PillText.Text=text.Length>98?"…"+text[^96..]:text;
+        PillText.Text=text.Length>98?"…"+text[(text.IndexOf(' ',text.Length-96)+1)..]:text;
         PillText.ToolTip=text;
         quietUntil=Now+5300;
         RefreshPill();
@@ -377,6 +374,7 @@ public partial class Popup
             if(!check){_=ObserveWindow(token);_=FollowMouse(token);}
             RefreshPill();CheckNumbers();
             _=Task.Run(voice.LoadCommandModel);
+            Streaming.SetLow=()=>MicrophoneNow().Level<LowLevel;
             if(check)CaptureLive();
             void Ready(long attemptId){
                 if(engineLoad.IsCompletedSuccessfully){
@@ -444,7 +442,7 @@ public partial class Popup
                     Caption(attempt<MicRetries.Length?"Reconnecting microphone…":MicLine);
                     // The microphone may be fine, and what reads it broken.
                     if(ex is not (IOException or TimeoutException or NAudio.MmException))engineLoad=Task.FromResult(await FreshRecognizer(await engineLoad));
-                    await Task.Delay(MicWait(attempt),token);
+                    if(await MicPause(MicWait(attempt),token))attempt=-1;
                 }
                 }
             }
@@ -649,7 +647,9 @@ public partial class Popup
     void RequireReadyToDispatch(){
         if(checkingEndpoint is { IsCompleted:false } || Volatile.Read(ref possibleStop)!=null || Volatile.Read(ref pausedTask)!=null)
             throw new InvalidOperationException("I stopped before sending input while checking your interruption.");
+        moment.Require();
         Desktop.Typing.RequireReady();
+        moment.Step();
     }
     async Task TaskCheckpoint(CancellationToken ct){
         ct.ThrowIfCancellationRequested();
@@ -671,6 +671,7 @@ public partial class Popup
             await TaskCheckpoint(ct);
         }
         ct.ThrowIfCancellationRequested();
+        moment.Require();
     }
     int speechEpoch,typedId;
     readonly Queue<string> turnLog=new();
@@ -742,7 +743,7 @@ public partial class Popup
             if(phrase!=stoppedAt && !string.IsNullOrWhiteSpace(words)){ResetTurns();stoppedAt=++phrase;roomStopped=Now;Caption("Stopped · still listening");}
             DropDraft();return;
         }
-        if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
+        if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; moment.Hear(phrase+1,!final && heard.Length==0); if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
         Hearing(words,final);WordDuringOpening(words);if(!ExactOn)BarHears(Tidy(words));else if(!final && words.Length!=0)BarReady(phrase);
         // Words that the quick reader adds late don't end an early reading from a real pause. FinalizeWords compares the two.
         if(draft!=null && (heardOpen!=null || !(draft.FromPause && words.Length>0) && !draft.Matches(LivePlanner.Key(words)))){
@@ -946,7 +947,7 @@ public partial class Popup
             if(final){pausedTask??=new(TaskCreationOptions.RunContinuationsAsynchronously);Caption("Paused · say resume");State(2,"Paused");heard="";DropDraft();}return;
         }
         if(pausedTask!=null && cmd is ("resume" or "resume task" or "continue" or "keep going")){
-            if(final){pausedTask.TrySetResult();pausedTask=null;Caption("Resuming");heard="";DropDraft();}return;
+            if(final){moment.Renew();pausedTask.TrySetResult();pausedTask=null;Caption("Resuming");heard="";DropDraft();}return;
         }
         bool pauseRequest=Regex.IsMatch(cmd,@"^(?:(?:no|actually)[, ]+)?(?:wait|hold on|stop talking|quiet|be quiet|pause|that's wrong|wrong one)$");
         if(pauseRequest && (cmd!="pause" || mode==3 && !Desktop.Name(previous).Contains("YouTube",StringComparison.OrdinalIgnoreCase)) && final){
@@ -974,6 +975,8 @@ public partial class Popup
         }
         if(!check && track==null && (heard.Length==0 || !VisualMemory.Reference(heard) && VisualMemory.Reference(words)))
             spokenPoint=SpokenPoint();
+        // A TV or a video must not wake the AI model all day. With Godview's name in it, a sentence is for Godview.
+        if(!final && (AssistantAddress.SaysName(words) || !OtherSound.Within(1500) && !FarVoice(samples)))ExpectRequest();
         if(!check && heard.Length==0 && !final)ObserveControls(Desktop.Target(previous));
         if(!check && !final){KeepEarlyAnswer(words);ObserveScreen(words);}
         heard=words;seenAt=Now;

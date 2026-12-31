@@ -27,7 +27,7 @@ $groups=@{
   features=@('FeatureTrial','Takeover','WindowsFaults','Setup','FastHelper')
 }
 # Projects that need the built app. Everything else runs without arguments.
-$folderArg='everyday-requests','heard-replies','private-text','request-rules','what-can-you-do','audio-hardware-cli','preferences-ui-acceptance','skydive-behaviors','fixed-phrases','no-numbers','two-things','risky-names','odd-input','own-words','quick-route','bookmark-page','unsaved-tab','quick-actions','quick-windows','own-settings','risky-press','page-says-turn'
+$folderArg='everyday-requests','quick-route','plain-names','meant-form','heard-replies','private-text','request-rules','what-can-you-do','audio-hardware-cli','preferences-ui-acceptance','skydive-behaviors','fixed-phrases','no-numbers','two-things','risky-names','odd-input','own-words','quick-route','bookmark-page','unsaved-tab','quick-actions','quick-windows','own-settings','risky-press','page-says-turn'
 $dllArg='explorer-tabs','spoken-apps','display-sheet-integration','window-placement','clipboard-mark','desktop'
 # Need models, recordings or a second account. Listed as skipped, never as passed.
 $skip='explorer-tabs','busy-listening','personal-apps','reply-pictures','stream-compare','paced','wasapi','tab-identity','inference-load','two-things-unseen','real-session','spoken-path','quick-voice','engine-rest','windows-intent','near-voice-alone','bookmark-page','unsaved-tab'

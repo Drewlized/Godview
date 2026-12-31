@@ -59,18 +59,21 @@ internal sealed class AutoLevel
         for(int i=0;i<block.Length;i++)block[i]*=before+(gain-before)*(i+1)/block.Length;
         for(int i=0;i<block.Length;i++)block[i]=Math.Clamp(block[i],-1f,1f);
     }
+    /// <summary>Windows itself has this microphone turned down. Only then can the room show how much is missing: a very quiet
+    /// room with a soft TV sounds the same as a low microphone.</summary>
+    internal volatile bool SetLow=true;
     bool lifting;
     long blocks,leftFrom;float usualRoom; // How quiet the room was when the person last spoke at their usual level.
     float Quiet=>quietest.Order().ElementAt(quietest.Count/2);
     // A slider that goes down takes the room with it. Only a TV that is left alone leaves the room as it was. A room
     // that is cut to nothing by the microphone itself says neither.
-    bool Lowered=>quietest.Count>=4 && (usualRoom<.00003f || Quiet<usualRoom*.5f);
+    bool Lowered=>SetLow && quietest.Count>=4 && (usualRoom<.00003f || Quiet<usualRoom*.5f);
     float Wanted(){float want=Needed();lifting=want>=(lifting?End:Begin);return lifting?want:1;}
     float Needed(){
         float known=Usual>0?Math.Clamp(Voice/Usual,1,Most):1;
         // The slider may have been turned down since. Then even the known voice doesn't come near its level any more.
         // A microphone that is known to be soft is lifted enough as it is.
-        if(quietest.Count==0 || Usual>0 && (known>=Begin || !Lowered || loudest>Usual*.5f))return known;
+        if(!SetLow || quietest.Count==0 || Usual>0 && (known>=Begin || !Lowered || loudest>Usual*.5f))return known;
         float room=Quiet;
         return Math.Clamp(Math.Min(Room/room,Voice/Math.Max(loudest,1e-6f)),1,Most);
     }
