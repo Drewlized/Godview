@@ -25,6 +25,7 @@ internal class StartupHook{
                     // This computer has no microphone. The program is told that one is on, without any sound: only the switch is tried.
                     if(File.Exists(said+".listen") && main?.GetType().Name=="Popup"){File.Delete(said+".listen");main.GetType().GetField("live",All)!.SetValue(main,new CancellationTokenSource());main.GetType().GetField("micMuted",All)!.SetValue(main,false);}
                 });
+                if(line!=bar || now!=was)File.AppendAllText(said+".times",$"{DateTime.Now:HH:mm:ss.fff} bar “{line}” answer “{now[..Math.Min(70,now.Length)].Replace('\n',' ')}”\n");
                 if(line!=bar){File.AppendAllText(said+".bar",line+"\n");bar=line;}
                 if(now!=was){File.WriteAllText(said+".new",now);File.Move(said+".new",said,true);was=now;}
             }catch(IOException){}catch(Exception e) when(e is TaskCanceledException or InvalidOperationException){return;}

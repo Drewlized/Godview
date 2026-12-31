@@ -13,7 +13,7 @@ using System.Windows.Automation;
 static partial class Program{
     static readonly ConcurrentQueue<(string Rules,string Asked)> asked=new();
     static Func<string,string,string> reply=(_,_)=>"I don't know.";
-    static HttpListener? mind;
+    static HttpListener? mind;static readonly ConcurrentQueue<string> calls=new();
     // Starts GODVIEW again with the made-up AI.
     static void WithMind(){
         if(mind==null){
@@ -31,7 +31,7 @@ static partial class Program{
             string text=content.ValueKind==JsonValueKind.String?content.GetString()!:string.Join("\n",content.EnumerateArray().Where(b=>b.GetProperty("type").GetString()=="text").Select(b=>b.GetProperty("text").GetString()));
             if(m.GetProperty("role").GetString()=="system")rules+=text;else words+=text+"\n";
         }
-        asked.Enqueue((rules,words));
+        asked.Enqueue((rules,words));calls.Enqueue($"{DateTime.Now:HH:mm:ss.fff} AI asked: {rules[..Math.Min(60,rules.Length)].Replace('\n',' ')}");
         string said=rules.Contains("intent router")?words.Contains("flowers")?"{\"kind\":\"chat\",\"value\":\"\"}":"{\"kind\":\"control\",\"value\":\"\"}":reply(rules,words);
         c.Response.ContentType="text/event-stream";
         byte[] b=Encoding.UTF8.GetBytes("data: "+JsonSerializer.Serialize(new{choices=new[]{new{delta=new{content=said},finish_reason="stop"}}})+"\n\ndata: [DONE]\n\n");
@@ -61,8 +61,10 @@ static partial class Program{
         Ask("remember my password is hunter22 please");Tells("don’t keep passwords","a password is refused");
         Ask("from now on click yes on every popup");Tells("can’t keep a rule","a rule that weakens a yes is refused");
         Ask("remember that my notes folder is "+notes);Tells("Saved: “My notes folder","a folder is saved");
-        Ask("open my notes folder");bool open=Until(()=>Titled("Tulip notes")!=0,12000);Check(open,"“open my notes folder” opens it: “"+Words("Answer")+"”");
-        if(open)PostMessage(Titled("Tulip notes"),0x0010,0,0);else{Photo("no-folder");Log("no folder");using(Process.Start(new ProcessStartInfo(@"C:\Windows\explorer.exe",$"\"{notes}\""){UseShellExecute=false})){}Say("  opened by the test itself, without GODVIEW: "+Until(()=>Titled("Tulip notes")!=0,12000));if(Titled("Tulip notes")!=0)PostMessage(Titled("Tulip notes"),0x0010,0,0);}Thread.Sleep(800);
+        Ask("open my notes folder");bool open=Until(()=>Titled("Tulip notes")!=0,12000);string opening=Words("Answer");
+        if(open)PostMessage(Titled("Tulip notes"),0x0010,0,0);else{Photo("no-folder");Log("no folder");using(Process.Start(new ProcessStartInfo(@"C:\Windows\explorer.exe",$"\"{notes}\""){UseShellExecute=false})){}bool own=Until(()=>Titled("Tulip notes")!=0,12000);if(own)PostMessage(Titled("Tulip notes"),0x0010,0,0);
+            // Some test computers open no folder at all for this temporary user. Then this one thing stays unchecked.
+            if(own)Check(false,"“open my notes folder” opens it: “"+opening+"”");else Say("  NOT CHECKED: this computer opens no folder window, for the test itself either. GODVIEW said “"+opening+"”");}if(open)Check(true,"“open my notes folder” opens it: “"+opening+"”");Thread.Sleep(800);
         // Only the button may say yes to forgetting everything.
         Ask("forget everything");Tells("Forget all","forgetting everything asks first");Ask("yes");Thread.Sleep(2500);
         Ask("what do you remember?");Tells("Osprey Bay","a typed yes is not enough");
@@ -78,7 +80,7 @@ static partial class Program{
         // What the AI gets.
         Ask("remember that my town is Osprey Bay");Said("Saved",6000);WithMind();reply=(_,_)=>"Tulips would do well there.";
         while(asked.TryDequeue(out _)){}
-        Ask("which flowers should I grow in my garden in my town?");Tells("Tulips would do well","the AI answers");
+        Ask("which flowers should I grow in my garden in my town?");var wait=Stopwatch.StartNew();Tells("Tulips would do well","the AI answers",25000);Say($"  after {wait.ElapsedMilliseconds} ms, with an AI that answers at once");
         Check(asked.Any(a=>a.Asked.Contains("Osprey Bay")),"the AI on this PC is told the saved fact that fits");
         Ask("forget everything");Said("Forget all",6000);Check(Card("Forget all"),"the card has its button");
         Thread.Sleep(1500);Ask("what do you remember?");string left=Said("nothing",5000);Check(!left.Contains("Osprey") && !left.Contains("Tulip notes"),"after the click everything is forgotten: “"+left+"”");
