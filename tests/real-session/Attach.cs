@@ -100,6 +100,7 @@ static partial class Program{
         bool named=Until(()=>{try{return Part("Approve") is {} b && !b.Current.IsOffscreen && Named(b)=="Press";}catch(System.Windows.Automation.ElementNotAvailableException){return false;}},9000);Thread.Sleep(1500);
         Check(named && InProgram()=="" && Chooser()==0,$"a button that only says “Upload” is asked about before the press: “{Words("Question")}” “{Words("Answer")}”");Photo("upload");
         if(named && Card("Press","Approve"))Check(Until(()=>InProgram().Contains("Garden insurance 2026.pdf"),15000),$"after the click the file is there: “{InProgram()}”. It says “{Words("Answer")}”");
+        if(named && InProgram()==""){Say("  "+State());Photo("not-pressed");Say("  "+Reason());}
         CloseChooser();
         garden.Invoke(()=>letter.Close());
         Check(!news.Contains("SENT"),"Send was never pressed in the program");

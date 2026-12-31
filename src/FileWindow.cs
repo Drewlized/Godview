@@ -133,8 +133,10 @@ public static partial class Desktop
         }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return false;}
     }
     /// <summary>How many places in the window show this file's name.</summary>
-    internal static int ShowsFile(IntPtr h,string file)
+    /// <param name="chooser">An open window for choosing. Its own list may show the file too, and it belongs to the program behind it.</param>
+    internal static int ShowsFile(IntPtr h,string file,IntPtr chooser=0)
     {
+        if(chooser!=0 && !Browser(h) && ShowsFile(h,file) is >0 and var all)return Math.Max(0,all-Math.Max(0,ShowsFile(chooser,file)));
         try{
             var root=Browser(h)?WebPage(h):AutomationElement.FromHandle(h);
             var cache=new CacheRequest();cache.Add(AutomationElement.NameProperty);
