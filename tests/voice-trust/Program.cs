@@ -460,6 +460,8 @@ partial class Popup{
         Is(!Open().TrustsVoice(new float[8000],SpeakerFilter.Matches(new float[8000])),"early opening: trained, other voice");
         // Anyone may stop, whatever the profile says.
         var box=Open();box.BoxWaits=true;await box.Say("cancel");Is(box.live!=null && box.ran.Contains("click cancel"),"cancel presses the waiting box and the microphone stays on");
+        // "Open Chrome", then "cancel" while that still waits: it ends the request, and the box is left alone.
+        foreach(bool line in Both){var busy=Open();busy.BoxWaits=true;if(line)busy.pendingTurns.Enqueue(("open chrome",null,0,0));else busy.speakerPending=1;await busy.Say("cancel");Is(!busy.ran.Contains("click cancel"),"cancel ends "+(line?"a request in line":"a sentence that is still being read")+" and presses nothing");}
         var other=Open();other.mode=2;other.session=new();await other.Say("stop");Is(other.live==null,"stop by another voice");
         SpeakerFilter.Same=true;SpeakerFilter.Enabled=false;
 

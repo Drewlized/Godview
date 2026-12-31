@@ -861,7 +861,7 @@ public partial class Popup : Window
             TraceStep("route");askedOverSound=windowsAsked.Click || partList?.Click==true;
             if(!discussingName && !conversationOnly && request!=1 && !Actions.CommandText(q).StartsWith("copy ",StringComparison.OrdinalIgnoreCase))q=asSaid.Form(SpokenSites.Normalize(q));
             string cmd=Actions.CommandText(q).TrimEnd('.','?','!').ToLowerInvariant();
-            if(StopWords(cmd) && CancelsBox(cmd,stopTaken)){TraceStep("cancel is a button here");q=cmd="click cancel";}
+            if(StopWords(cmd) && pendingTurns.Count==0 && CancelsBox(cmd,stopTaken)){TraceStep("cancel is a button here");q=cmd="click cancel";}
             if(StopWords(cmd)){StopSaid(cmd,stopTaken);return;}
             if(HoldNegatedSpeech(q,fromMic || spoken,originalRequest)){
                 predictions.Reset();TraceStep("negative instruction held");
