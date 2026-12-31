@@ -1028,7 +1028,7 @@ public partial class Popup
 
     // True when a close or delete request was not read the same way twice.
     internal static bool UnconfirmedAction(string words,string streaming,string decoded)=>
-        NeedsCompleteSpeech(words) && !StopWords(decoded) && !HeardRequest.Same(streaming,decoded);
+        NeedsCompleteSpeech(words) && !StopWords(decoded) && !HeardRequest.Same(streaming,decoded) && !HeardRequest.SameButHesitation(streaming,decoded);
     static bool ConflictingPolarity(string first,string final){
         const string negative=@"(?i)\b(?:never|not|don(?:['’]|\s+)?t|do\s+n['’]?t|without|avoid)\b";
         const string action=@"(?i)\b(?:"+GuardedAction+@"|volume|louder|quieter)\b";
@@ -1116,6 +1116,12 @@ public partial class Popup
                 string refined;
                 try{refined=await ConfirmTranscript(precomputed?.Text,readFull??(()=>Refine(samples,token)),token);}
                 finally{precomputed?.Release();}
+                // Somebody else talked on right after the request, much softer. The request alone is read again.
+                if(owner==null && readFull==null && voice.Language=="en" && !AnswerExpected && Beside.Louder(samples) is {} part){
+                    var front=samples[part.From..part.To];string alone=await Refine(front,token);
+                    if(!StillOwned(owner,epoch,token))return;
+                    if(Beside.Own(streaming,refined,alone,part.Far) is {} live){Flow(id,"softer voice left out");samples=front;refined=alone;streaming=words=live;}
+                }
                 if(!StillOwned(owner,epoch,token))return;
                 // Both readings get the same help with names, so a near miss in one doesn't look like a disagreement.
                 var names=Apps.SpokenNames();

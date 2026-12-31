@@ -15,7 +15,7 @@ internal static class HeardRequest
     // a sign or a point in a number, and "my".
     static readonly HashSet<string> small=[.."the an um uh er".Split(' ')];
     static string Key(string text){
-        string t=AssistantAddress.Body(text).ToLowerInvariant().Replace("'","").Replace("\u2019","");
+        string t=SpokenRepair.Restarted(AssistantAddress.Body(text)).ToLowerInvariant().Replace("'","").Replace("\u2019","");
         t=Regex.Replace(t,@"(?<=\w)\+\+"," plus plus ");t=Regex.Replace(t,@"(?<=\p{L})#"," sharp ");t=Regex.Replace(t,@"(?<=\d)\.(?=\d)"," point ");t=Regex.Replace(t,@"(?<!\S)-(?=\d)"," minus ");
         t=Regex.Replace(t,@"\bgod view\b","godview");
         t=Regex.Replace(t,@"[^\p{L}\p{N}]+"," ").Trim();
@@ -28,6 +28,18 @@ internal static class HeardRequest
         return string.Concat(words.Select((w,i)=>i>0 && char.IsDigit(w[0]) && char.IsDigit(words[i-1][^1])?"/"+w:w));
     }
     internal static bool Same(string first,string final)=>Key(first) is {Length:>0} key && key==Key(final);
+    // The live reader writes "um" as a word: "close this arm window". Everything else has to be the same.
+    static readonly HashSet<string> hesitation=[.."um uh erm hum arm am on an em er ah".Split(' ')];
+    internal static bool SameButHesitation(string live,string final){
+        // "Close the, close this window" is "closely close this window" there. The request itself is the same, and only its broken start differs.
+        string whole=SpokenRepair.Restarted(final);
+        if(whole!=final && Regex.Match(live,@"^(?:[\w']+ ){1,3}(?="+Regex.Escape(whole.Split(' ')[0])+@" )",RegexOptions.IgnoreCase) is {Success:true} start &&
+           !Regex.IsMatch(start.Value,@"\b(?:no|not|never|don'?t|do|dont|without)\b",RegexOptions.IgnoreCase) && Same(live[start.Length..],whole))return true;
+        var words=live.Split(' ',StringSplitOptions.RemoveEmptyEntries);
+        for(int i=2;i<words.Length-1;i++)
+            if(hesitation.Contains(words[i].Trim(',','.').ToLowerInvariant()) && Same(string.Join(' ',words.Where((_,k)=>k!=i)),final))return true;
+        return false;
+    }
     internal static bool Negative(string text)=>Regex.IsMatch(text,
         @"^(?:\W*(?:hey|orbit|godview|please|um|uh|no|actually|just|okay)\b)*\W*(?:i\s+)?(?:do\s+not|don\s*['’]?\s*t|do\s+n['’]?t|never|not)\b",RegexOptions.IgnoreCase);
     // "No no, don't close it", "I said do not delete that". A question ("why don't you close it") and a
