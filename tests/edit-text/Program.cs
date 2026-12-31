@@ -23,6 +23,12 @@ foreach (var (words, want) in new[] {
     ("select the sentence about breakfast", "Breakfast starts at 7.30 every day."), ("select line 2", "We leave on Monday morning. Dr. Lee brings the car, e.g. the blue one. It is very fast!"),
     ("select the second to last sentence", "We come back on Monday evening."), ("select paragraph two", "The hotel is close to the beach. Breakfast starts at 7.30 every day. Bring a towel."), ("select the 3rd paragraph", "We come back on Monday evening. Call me if anything changes."),
 }) Same(words, Letter, want);
+// A new line at the end or at the top. Words without a place stay with the other routes.
+Same("add a last line that says Saturday 14 June", Notes, Notes + "\nSaturday 14 June"); Same("Add a line at the top that says For Ann", Notes, "For Ann\n" + Notes);
+Same("add butter at the end", Notes + "\n", Notes + "\nbutter\n"); Same("write “Milk and eggs” on a new line", Notes, Notes + "\nMilk and eggs"); Same("put \"See you soon!\" at the bottom", Notes, Notes + "\nSee you soon!");
+Same("add a line saying hello at the end", "", "NO: There is no text here yet to add a line to.");
+foreach (string other in new[] { "add milk to my cart", "add it at the end", "put this at the top", "add a line that says hi and send it", "don't add a line that says hi", "add a photo at the end", "write a letter to my bank", "add line numbers", "put the last sentence at the end of the list and save it" })
+    Check(EditRequest.Read(other) is not { Act: EditAct.Add }, "not a new line: " + other);
 Same("select this sentence", Letter, "It is very fast!", Letter.IndexOf("very"));
 Same("select this paragraph", Letter, "Our trip to the coast", 4);
 Same("select the second line", Notes, "milk"); Same("select the ninth paragraph", Letter, "NO: There are only 3 paragraphs here.");
