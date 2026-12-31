@@ -205,6 +205,8 @@ internal sealed class PlainFiles(IExplorer explorer,nint front,string goal,DateT
             var step=jobs.Prepare(new FileJob(FileVerb.Recycle){Items=set with{One=true}});
             return step.Question==null?step:step with{Question=$"{ExplorerJobs.Show(files[0])} is the {set.Order} one, {size}. Move it to the Recycle Bin?"};
         }
+        // An earlier zip file with the same words in its name isn't packed again.
+        if(s.Action=="zip" && set.Which=="all" && set.Kind=="" && set.Except==null && !Regex.IsMatch(goal,@"\bzips\b|\bzip files\b|\barchives\b",RegexOptions.IgnoreCase))set=set with{Except=ExplorerRequest.Set("all zip files",now)};
         if(s.Action=="zip")return jobs.Prepare(new FileJob(FileVerb.Zip){Items=set,Names=[s.Name!=""?Path.GetFileNameWithoutExtension(Path.GetFileName(Free(folder,Good(s.Name,"Files"),".zip"))):Path.GetFileNameWithoutExtension(Free(folder,"Files",".zip"))],Sure=true});
         string to=Bare(s.To);
         // "Find the newest file in reports, make a copy": the copy stays in reports.
