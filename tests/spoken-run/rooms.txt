@@ -1,0 +1,26 @@
+# What really happens in a room: "uh" and "um", a restart, and somebody else who talks right after the request, 40 or 25
+# percent as loud. After | stands what has to be understood. Run with -WordsOnly.
+Open YouTube.
+Open the calculator.
+Scroll down.
+Open, um, YouTube. | open youtube
+Search YouTube for, uh, cat videos. | search youtube for cat videos
+Set a timer for, um, ten minutes. | set a timer for ten minutes
+Um, scroll down. | scroll down
+Turn the volume, uh, down a little. | turn the volume down a little
+Remind me to, um, call my mother. | remind me to call my mother
+Set a, set an alarm for seven. | set an alarm for seven
+Open the, open the calculator. | open the calculator
+Can you, can you scroll down? | can you scroll down
+Search, search YouTube for cat videos. | search youtube for cat videos
+Turn the, turn the volume down. | turn the volume down
+Go to, go back. | go back
+Open YouTube. [500] {40 Did you feed the dog yet?} | open youtube
+Scroll down a little. [500] {40 Dinner is almost ready.} | scroll down a little
+Search YouTube for cat videos. [500] {25 Can you open the window please?} | search youtube for cat videos
+Set a timer for ten minutes. [700] {25 I'm going to the store later.} | set a timer for ten minutes
+Turn the volume down. [500] {40 It's really cold in here.} | turn the volume down
+Scroll down. [500] Then open the calculator. | scroll down then open the calculator
+Open YouTube. [500] And search for cat videos. | open youtube and search for cat videos
+Turn the volume down.
+Search YouTube for cat videos.
