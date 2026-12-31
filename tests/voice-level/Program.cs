@@ -16,4 +16,16 @@ a=new AutoLevel();foreach(float v in new[]{.004f,.004f,.06f})a.Understood(Say(v)
 a=new AutoLevel();for(int i=0;i<5;i++)a.Understood(Say(.05f),false);Check(!a.Sure,"with music on, five are not enough");
 a.Understood(Say(.05f),false);Check(a.Sure && Is(a,.05f),"six at one loudness are");
 a=new AutoLevel(.06f);for(int i=0;i<5;i++)a.Understood(Say(.02f));Check(Is(a,.02f) && a.Sure,"a microphone that was turned down is learned after five");
+// How much a sound is lifted: room noise first, then whatever comes, at the level of the microphone's slider.
+float Lift(AutoLevel l,double set,double seconds,Func<int,double> loud){var r=new Random(5);for(int i=0;i<seconds*31.25;i++){var x=new float[512];double v=loud(i);for(int k=0;k<512;k++)x[k]=(float)((Math.Sin(k*.3)*v*1.41+(r.NextDouble()*2-1)*.0004)*set+(r.NextDouble()*2-1)*.000015);l.Apply(x);if(x.Any(y=>Math.Abs(y)>1))return -1;}return l.Gain;}
+double Words(int i)=>i%100<50 && i%8<6?.06:0;
+Check(Lift(new(),1,8,_=>0)==1 && Lift(new(),1,8,Words)==1,"a normal microphone stays as it is");
+Check(Lift(new(),1,20,i=>i%100<60?.004:0)==1,"a quiet TV beside a normal microphone isn't lifted");
+Check(Lift(new(),.1,4,_=>0) is >8 and <40 && Lift(new(),.1,20,Words) is >4 and <12,"at ten percent the voice comes up to its usual level");
+var knocked=new AutoLevel();Lift(knocked,.1,4,_=>0);Lift(knocked,.1,.1,_=>.6);Check(Lift(knocked,.1,3,_=>0)>8,"a door that slams doesn't keep it soft");
+Check(Lift(new(.06f),1,20,Words)==1 && Lift(new(.06f),.1,4,_=>0)>4,"a slider that was turned down since is noticed, although the voice is known");
+Check(Lift(new(.006f),.1,4,_=>0) is >7 and <8 && Lift(new(.006f),1,3,i=>i<60?0:.06)>0,"a known soft microphone is lifted at once, and nothing leaves the scale when it's loud again");
+var down=new AutoLevel(.06f);Lift(down,.1,3,_=>0);for(int i=0;i<4;i++)down.LeftOut(Say(.006f*down.Gain));Check(Is(down,.06f),"four soft requests that were left out change nothing");
+down.LeftOut(Say(.006f*down.Gain));Check(Is(down,.006f),"five in a row do, when nothing loud came for minutes");
+var here=new AutoLevel(.06f);Lift(here,1,3,Words);for(int i=0;i<9;i++)here.LeftOut(Say(.006f));Check(Is(here,.06f),"but never while the person is heard at the usual level");
 Console.WriteLine(bad==0?"ALL PASSED":bad+" FAILED");return bad;
