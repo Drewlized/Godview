@@ -180,9 +180,9 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     var time=new FakeTimeProvider(t0);var room=new CardRoom(time);
     void Later(double seconds)=>time.Advance(TimeSpan.FromSeconds(seconds));
     const long FourB=3L<<30;
-    room.Placed(FourB,16000);room.Look(1200);Later(10);
+    room.Placed(FourB,6500);room.Look(1200);Later(10);
     Check(Enumerable.Range(0,20).All(_=>{Later(2);return room.Look(1100)==CardNeed.None;}),"little room since the start is the model's own doing");
-    room.Placed(FourB,16000);room.Look(9000);Later(3);room.Look(3000);Later(3);room.Look(1200);Later(10);
+    room.Placed(FourB,7000);room.Look(5000);Later(3);room.Look(3000);Later(3);room.Look(1200);Later(10);
     Check(room.Look(1200)==CardNeed.None && room.Look(1100)==CardNeed.None,"what the model takes while it loads is its own doing");
     room.Placed(FourB,16000);room.Look(1300);Later(10);room.Look(5000);
     Check(room.Look(1400)==CardNeed.None && room.Look(1400)==CardNeed.Soon,"a resting model gives memory back, and what falls after that is somebody else's");
@@ -207,6 +207,30 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     room.Leave();Check(!After(1200,1100+13421),"with the game still there, a large model stays away");
     Check(After(64,Empty-100),"when the game is closed, a large model comes back");
     Later(3600);room.Placed(TwentySevenB,null);room.Leave();Check(!After(600,Empty),"without that number it needs its whole reserve");
+    // A game that starts while the model still settles in.
+    room=new(time);room.Placed(FourB,16000);room.Look(10500);Later(2);room.Look(6000);Later(2);room.Look(1200);
+    Check(room.Look(1200)==CardNeed.Soon,"a game that starts right after the model is not taken for the model");
+    // A game that loads is seen before the card is full.
+    int at=0;
+    CardNeed Load(int from,int pace,int to){room.Placed(FourB,16000);room.Look(from);Later(10);room.Look(from);int free=from;while(free>to){Later(.5);free=Math.Max(to,free-pace/2);var need=room.Look(free);if(need!=CardNeed.None){at=free;return need;}}for(int i=0;i<5;i++){Later(2);if(room.Look(to)!=CardNeed.None)return CardNeed.Soon;}return CardNeed.None;}
+    Check(Load(10500,1500,0)!=CardNeed.None && at>2500,$"a game that takes 1.5 GB each second is seen with more than 2.5 GB left, {at}");
+    Check(Load(10500,300,0)!=CardNeed.None && at is >1000 and <2000,$"a slower one is seen later, {at}");
+    Check(Load(10500,1500,8000)==CardNeed.None && Load(10500,60,3000)==CardNeed.None,"a program that takes a little, or slowly, moves nothing");
+    room.Placed(FourB,16000);room.Look(10500);Later(10);room.Look(10500);Later(2);
+    Check(room.Look(4000)==CardNeed.None && !Enumerable.Range(0,9).Any(_=>{Later(2);return room.Look(4000)!=CardNeed.None;}),"one jump that leaves room moves nothing");
+    // The program that took the card has ended.
+    bool Back(double seconds,int free,bool? over){bool back=false;for(double t=0;t<seconds && !back;t+=2){Later(2);back=room.Return(free,over);}return back;}
+    Later(3600);room.Placed(FourB,16000);room.Leave();Check(!Back(20,3000,true) && Back(8,15000,true),"when the game has ended and there is room, the model is back within seconds");
+    room.Placed(FourB,16000);room.Leave();Check(!Back(58,15900,false) && Back(8,15900,false),"a game that still runs, but let go of the card, gets a whole minute");
+    room.Placed(FourB,16000);room.Leave();Check(!Back(290,15900,false) && Back(20,15900,false),"and more the second time");
+    Later(3600);room.Placed(FourB,16000);room.Leave();Check(!Back(12,15900,null) && Back(8,15900,null),"as empty as before, it doesn't wait a minute");
+    // Which program it was.
+    const string card="luid_0x00000000_0x0000ABCD";const long M=1<<20;
+    var was=CardTaker.Sum([("pid_10_"+card+"_phys_0",500*M),("pid_20_"+card+"_phys_0",5000*M)],card);
+    var now=CardTaker.Sum([("pid_10_"+card+"_phys_0",600*M),("pid_20_"+card+"_phys_0",9000*M),("pid_30_"+card+"_phys_0",4000*M),("pid_30_luid_0x00000000_0x00001111_phys_0",900*M),("odd",M)],card);
+    Check(now.Count==3 && now[30]==4000*M && CardTaker.Most(was,now,id=>id==20)==30,"the one that grew most took it, Godview's own engine doesn't count");
+    now[10]=4000*M;Check(CardTaker.Most(was,now,id=>id==20)==0 && CardTaker.Most(was,[],_=>false)==0,"two that share it, or none, is nobody");
+    Check(!CardTaker.Ended(0) && !CardTaker.Ended(Environment.ProcessId) && CardTaker.Ended(int.MaxValue-7),"a program that is gone is seen as gone");
     Later(3600);room.Placed(FourB,6000);room.Leave();Check(!After(300,5600) && After(64,5800),"on a card that was half full before, a small model wants no more than there was");
 }
 {
@@ -224,6 +248,9 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     for(int i=0;i<5;i++)await Ask();Check(Loads()==before+1,"and it stays there");
     brain.Model="27B";Check(await Ask()=="Hello." && Last().StartsWith("4B none"),"a large model is not loaded beside a game");brain.Model="4B";
     await Home();
+    open=true;Game(9000);Wait(10);Game(9000);Game(1200);Game(1200);await Settled(()=>CardWatch.Aside && Last().Contains(" none ") && brain.Ready,"a second game gets the card too");await Task.Delay(300);
+    CardWatch.Over=true;for(int i=0;i<4 && CardWatch.Aside;i++){Wait(2);Game(15000);}CardWatch.Over=null;
+    await Settled(()=>!CardWatch.Aside && Last().Contains("Vulkan0") && brain.Ready,"when it ends, the model is back and loaded within seconds");Wait(3600);open=false;
     // The microphone is on and someone is speaking.
     open=talking=true;Game(9000);Wait(10);Game(9000);Game(1200);Game(1200);await Task.Delay(400);
     Check(brain.Ready && Last().Contains("Vulkan0"),"it doesn't move while the person speaks");

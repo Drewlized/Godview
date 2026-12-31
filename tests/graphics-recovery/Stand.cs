@@ -25,11 +25,12 @@ static class CardWatch{
     internal static event Action<CardNeed>? Changed;
     internal static int? Before=16000;
     internal static int? Free(string card)=>Before;
+    internal static bool? Over;
     internal static void Placed(string card,long bytes,int? free){Placings++;Room.Placed(bytes,free);}
     internal static void Closed()=>Closings++;
     internal static void Leave()=>Room.Leave();
     internal static void Look(int? free){
-        var need=Room.Look(free);bool back=Room.Return(free);
+        var need=Room.Look(free);bool back=Room.Return(free,Over);
         if(need!=CardNeed.None || back)Changed?.Invoke(need);
     }
 }

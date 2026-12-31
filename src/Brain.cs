@@ -687,6 +687,7 @@ internal sealed class Brain : IDisposable
                     trace.EngineReadyMs=engineReady.Elapsed.TotalMilliseconds;
                     long size=0;
                     lock(lifecycle)if(request==generation && device!="none")size=placed.Bytes;
+                    if(device!="none")GraphicsShare.Yield(worker);
                     if(size>0)CardWatch.Placed(adapter,size,cardFree);
                     WatchEnd(worker,request);
                     return;

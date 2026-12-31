@@ -27,7 +27,11 @@ foreach(var c in cards){
     bool listed=instances.Any(i=>c.Path.Contains(i,StringComparison.OrdinalIgnoreCase));
     Console.WriteLine($"  counter {(listed?"listed":"not listed")}, free {free?.ToString()??"unknown"} of 16384 MiB");
     Check($"{c.Name}: the counter answers when Windows lists it",!listed || free is >0 and <=16384);
+    var took=Stopwatch.StartNew();var each=CardTaker.Read(m.Luid);
+    Console.WriteLine($"  {each.Count} programs hold {each.Values.Sum()>>20} MiB of it, read in {took.Elapsed.TotalMilliseconds:0} ms");
+    Check($"{c.Name}: each program's part is known on a card in use",free is null or >16000 || each.Count>0);
 }
+using(var self=Process.GetCurrentProcess())Check("Windows lets a program wait behind others on the card",GraphicsShare.Yield(self));
 using(var none=CardMemory.Open("No such card",()=>{}))Check("an unknown card has no number",none.FreeMiB()==null);
 using(var bad=Counter(CardMemory.Path(0x7abc,0x1234),16L<<30))Check("a card that Windows doesn't count has no number",bad.FreeMiB()==null);
 if(cards.Count>0){

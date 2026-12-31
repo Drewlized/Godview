@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
 using Vortice.DXGI;
@@ -8,13 +9,16 @@ namespace DrewOrbit;
 // Looks at the graphics card every two seconds, but only while Godview's model is on it or
 // waits to return. Windows also calls when Godview's own share shrinks, which can be sooner.
 internal static class CardWatch{
-    const int EveryMs=2000;
+    const int EveryMs=2000,FallingMs=500;
     static readonly CardRoom room=new(TimeProvider.System);
     static readonly object gate=new();
     static readonly Timer timer=new(_=>Look());
     static CardMemory? memory;
     static int looking;
-    static bool watching;
+    static bool watching,quick;
+    // What every program had on the card when the model was in place, and the one that took most since.
+    static Dictionary<int,long> had=[];
+    static int taker;
 
     /// <summary>Another program needs the card, so no model may go there.</summary>
     internal static bool Aside=>room.Aside;
@@ -28,12 +32,15 @@ internal static class CardWatch{
         lock(gate){
             if(memory?.Card!=card){memory?.Dispose();memory=CardMemory.Open(card,Look);}
             room.Placed(bytes,free);
-            watching=true;timer.Change(EveryMs,EveryMs);
+            watching=true;quick=false;taker=0;timer.Change(EveryMs,EveryMs);
         }
+        var now=CardTaker.Read(Luid());
+        lock(gate)had=now;
     }
     // The engine closed. While it stands aside, the watching goes on, because it has to come back.
     internal static void Closed(){lock(gate)if(!room.Aside)Rest();}
-    static void Rest(){watching=false;timer.Change(Timeout.Infinite,Timeout.Infinite);memory?.Dispose();memory=null;}
+    static string Luid(){lock(gate)return memory?.Luid??"";}
+    static void Rest(){watching=false;taker=0;timer.Change(Timeout.Infinite,Timeout.Infinite);memory?.Dispose();memory=null;}
     internal static void Leave(){room.Leave();}
     static void Look(){
         if(Interlocked.Exchange(ref looking,1)!=0)return;
@@ -42,8 +49,13 @@ internal static class CardWatch{
             lock(gate){
                 if(!watching)return;
                 int? free=memory?.FreeMiB();
-                need=room.Look(free);back=room.Return(free);
+                need=room.Look(free);back=room.Return(free,taker==0?null:CardTaker.Ended(taker));
                 if(back)Rest();
+                else if(quick!=room.Falling){quick=!quick;int next=quick?FallingMs:EveryMs;timer.Change(next,next);}
+            }
+            if(need!=CardNeed.None){
+                var now=CardTaker.Read(Luid());
+                lock(gate)taker=CardTaker.Most(had,now,CardTaker.Own);
             }
             if(need!=CardNeed.None || back)Changed?.Invoke(need);
         }catch(Exception e)when(e is not OutOfMemoryException){System.Diagnostics.Debug.WriteLine(e);}
@@ -63,6 +75,7 @@ internal sealed class CardMemory:IDisposable{
     const uint AsLarge=0x400;
 
     internal string Card {get;}
+    internal string Luid {get;private init;}="";
     readonly long total;
     readonly nint query,counter;
     readonly IDXGIAdapter3? shares;
@@ -85,7 +98,7 @@ internal sealed class CardMemory:IDisposable{
             for(uint i=0;factory.EnumAdapters1(i,out var found).Success;i++)using(found){
                 var about=found.Description1;
                 if(!string.Equals(about.Description.Trim(),card.Trim(),StringComparison.OrdinalIgnoreCase))continue;
-                return new(card,found.QueryInterface<IDXGIAdapter3>(),checked((long)(ulong)about.DedicatedVideoMemory),Path(about.Luid.HighPart,about.Luid.LowPart),look);
+                return new(card,found.QueryInterface<IDXGIAdapter3>(),checked((long)(ulong)about.DedicatedVideoMemory),Path(about.Luid.HighPart,about.Luid.LowPart),look){Luid=$"luid_0x{(uint)about.Luid.HighPart:X8}_0x{about.Luid.LowPart:X8}"};
             }
         }catch(Exception e)when(e is not OutOfMemoryException){System.Diagnostics.Debug.WriteLine(e);}
         return new(card,null,0,null,look);
