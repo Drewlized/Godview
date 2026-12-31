@@ -22,16 +22,18 @@ internal static class DirectTurns
     internal static Task<string?> PutBack(JobChange change,CancellationToken token)=>Sta(()=>{
         token.ThrowIfCancellationRequested();
         try{return ExcelJobs.PutBack(Excel(change.From,change.To.LastIndexOf('!') is >0 and var at?change.To[..at]:""),change);}catch(InvalidOperationException e){return e.Message.TrimEnd('.');}
-    });
+    },token);
     internal static Task<string?> Office(Func<string?> back,CancellationToken token)=>Sta(()=>{
         token.ThrowIfCancellationRequested();
         try{return back();}catch(InvalidOperationException e){return e.Message.TrimEnd('.');}
     });
+    /// <summary>For work that presses keys: "stop", as the thread that does the job sees it.</summary>
+    [ThreadStatic] internal static CancellationToken Stopped;
     // File Explorer and Excel both need a thread of this kind. A new one for each step keeps the window responsive.
-    internal static Task<T> Sta<T>(Func<T> work)
+    internal static Task<T> Sta<T>(Func<T> work,CancellationToken stop=default)
     {
         var done=new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread=new Thread(()=>{try{done.SetResult(work());}catch(Exception e){done.SetException(e);}}){IsBackground=true,Name="Direct job"};
+        var thread=new Thread(()=>{Stopped=stop;try{done.SetResult(work());}catch(Exception e){done.SetException(e);}}){IsBackground=true,Name="Direct job"};
         if(OperatingSystem.IsWindows())thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         return done.Task;
@@ -190,8 +192,10 @@ public partial class Popup
     }
     static async Task<DirectStep> Safely(Func<DirectStep> look,CancellationToken token)
     {
-        try{return await DirectTurns.Sta(look).WaitAsync(TimeSpan.FromSeconds(15),token);}
-        catch(TimeoutException){return DirectStep.Say("That took too long to look at, so I changed nothing.");}
+        // What takes too long also has to end, or its keys go on after the answer.
+        using var late=CancellationTokenSource.CreateLinkedTokenSource(token);
+        try{return await DirectTurns.Sta(look,late.Token).WaitAsync(TimeSpan.FromSeconds(15),token);}
+        catch(TimeoutException){late.Cancel();return DirectStep.Say("That took too long to look at, so I changed nothing.");}
         catch(Exception e)when(e is System.Runtime.InteropServices.COMException or InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or System.IO.IOException or UnauthorizedAccessException){return DirectStep.Say("Windows didn’t let me look at that, so I changed nothing.");}
         // These are the jobs' own plain words. As an answer, they come after what was already done.
         catch(InvalidOperationException e)when(e is not ObjectDisposedException){string why=e.Message.TrimEnd('.');return DirectStep.Say(char.ToUpper(why[0])+why[1..]+".");}
@@ -207,7 +211,7 @@ public partial class Popup
             RequireReadyToDispatch();
         }
         // Not cut short from outside: the report has to say what was already done.
-        var (report,stop)=await DirectTurns.Sta(()=>step.Run!(Gate));
+        var (report,stop)=await DirectTurns.Sta(()=>step.Run!(Gate),token);
         DirectTurns.Finish(report);
         if(stop==null)return report;
         // The task is over, and the person still needs to know how far it got.

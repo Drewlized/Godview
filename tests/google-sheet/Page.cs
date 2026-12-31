@@ -10,7 +10,9 @@ sealed class MadeUpPage:ISheetPage
     Area chosen=new(1,1,1,1);
     public nint Window=>7;public string Book=>"Budget";public string Key{get;set;}="https://docs.google.com/spreadsheets/d/aaaaaaaaaaaaaaaaaaaaaaaa#gid=0";
     public string At=>chosen.ToString();
-    public bool Go(string cells){if(Area.Parse(cells) is not {} a || a.Row2>Rows || a.Col2>Cols)return false;chosen=a;return true;}
+    /// <summary>The person's last change was on another sheet of the file. Undo goes there, and this one is out of sight.</summary>
+    internal bool OtherSheetLast,Away,HideOnUndo,Percent;internal string Raws(int r,int c)=>Raw(r,c);
+    public bool Go(string cells){if(Away)throw new InvalidOperationException("another sheet came to the front, so I stopped");if(Area.Parse(cells) is not {} a || a.Row2>Rows || a.Col2>Cols)return false;chosen=a;return true;}
     string Raw(int r,int c)=>In.GetValueOrDefault((r,c),"");
     double Value(int r,int c)=>GoogleSheet.Number(Show(r,c),Comma?',':'.')??0;
     internal string Show(int r,int c)
@@ -51,6 +53,7 @@ sealed class MadeUpPage:ISheetPage
         for(int r=0;r<lines.Length;r++){var cells=lines[r].Split('\t');for(int c=0;c<cells.Length;c++){string v=cells[c];if(v.StartsWith('"') && v.EndsWith('"') && v.Length>1)v=v[1..^1].Replace("\"\"","\"");
             // A German sheet reads "2.5" as a date.
             if(Comma && Regex.IsMatch(v,@"^\d+\.\d+$"))v=v.Replace('.','/');
+            if(Percent && Regex.IsMatch(v,@"^\d+$"))v+="%";
             Set(chosen.Row1+r,chosen.Col1+c,v);}}
     });
     public void Press(SheetKey key)
@@ -60,7 +63,9 @@ sealed class MadeUpPage:ISheetPage
             case SheetKey.Last:chosen=new(Rows,Cols,Rows,Cols);break;
             case SheetKey.Delete:Change(()=>{for(int r=chosen.Row1;r<=chosen.Row2;r++)for(int c=chosen.Col1;c<=chosen.Col2;c++)In.Remove((r,c));});break;
             case SheetKey.Fill:Change(()=>{for(int r=chosen.Row1+1;r<=chosen.Row2;r++)for(int c=chosen.Col1;c<=chosen.Col2;c++)Set(r,c,ExcelJobs.Shift(Raw(chosen.Row1,c),r-chosen.Row1));});break;
-            case SheetKey.Undo:if(undo.Count>0){redo.Push(In);In=undo.Pop();chosen=new(1,1,1,1);}break;
+            case SheetKey.Undo when OtherSheetLast:Away=true;OtherSheetLast=false;break;
+            case SheetKey.Redo when Away:Away=false;OtherSheetLast=true;break;
+            case SheetKey.Undo:if(undo.Count>0){redo.Push(In);In=undo.Pop();chosen=new(1,1,1,1);if(HideOnUndo)Hidden.Add(2);}break;
             case SheetKey.Redo:if(redo.Count>0){undo.Push(In);In=redo.Pop();}break;
         }
     }
