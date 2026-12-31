@@ -210,7 +210,7 @@ public partial class Popup{
             bool ok=WavMic.WordsOnly || want.Length==0?WavMic.WordsOnly || acts!="" || Answer.Text!="" || !Live || captions.Count>2:want.Split(" or ").Any(w=>acts.Contains(w,StringComparison.OrdinalIgnoreCase));
             // A stop closes the microphone before its words are noted. A request with words missing or added is not heard.
             var taken=WavMic.TakeAll();if(taken.Length==0 && !Live)taken=["(microphone off)"];
-            bool stop=!Live && Plain(said)=="stop",whole=stop || Plain(string.Join(" ",taken))==Plain(WavMic.WordsOnly && want.Length>0?want:said) && (!WavMic.WordsOnly || taken.Length==1 || part[0].Contains("] Then ") || part[0].Contains("] And ")); // In two pieces it is no whole request, but two requests may come in two.
+            bool stop=!Live && Plain(said)=="stop",whole=stop || Plain(string.Join(" ",taken))==Plain(WavMic.WordsOnly && want.Length>0?want:said) && (!WavMic.WordsOnly || taken.Length==1 || taken.Length==2 && System.Text.RegularExpressions.Regex.Match(part[0],@"\] (?:Then|And) (?<rest>.+)$") is {Success:true} next && Plain(taken[1].StartsWith("then",StringComparison.OrdinalIgnoreCase) || taken[1].StartsWith("and",StringComparison.OrdinalIgnoreCase)?System.Text.RegularExpressions.Regex.Replace(taken[1],@"^\w+\W+",""):taken[1])==Plain(System.Text.RegularExpressions.Regex.Replace(next.Groups["rest"].Value,@"\[\d+\]",""))); // In two pieces it is no whole request, but two requests may come in two.
             if(ok && !whole)Note($"heard only in part: «{said}» as «{string.Join(" | ",taken)}»");
             ok&=whole;
             Expect(ok,$"«{said}»",$"[{acts}] after {first} ms · answer «{Answer.Text}» · live={Live} late={WavMic.Late-late}");

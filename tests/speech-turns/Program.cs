@@ -36,6 +36,9 @@ foreach(string s in new[]{"Set a timer for ten minutes.","Remind me to call mom"
 foreach(string s in new[]{"Send the photo stop","Send the photo. Stop.","Send the photo, no stop.","Set a timer. Stop.","Move the file stop it","Add this song cancel that","Turn the music stop","Open the. Stop."})Check(StillOpen.Stopped(s),"a stop after a beginning: "+s);
 foreach(string s in new[]{"Add another stop","Add a stop","Change the bus stop","Rename the bus stop","Send the bus stop","Copy the full stop","Search for the bus stop","Remind me to stop","Take me to the next stop","Send the photo","Open the stop","Tell mom to stop"})Check(!StillOpen.Stopped(s),"a request, not a stop: "+s);
 Check(StillOpen.Wait("Open, um")==40000 && StillOpen.Wait("SEARCH FOR UH")==40000 && StillOpen.Wait("Open the album.")==0 && StillOpen.Wait("Um")==0,"an um at the end waits longest");
+foreach(string s in new[]{"Stop, um","STOP UH","Stop it, uh.","No, stop, um","Cancel that, um","Never mind, uh"})Check(StillOpen.Wait(s)==0,"a stop never waits for more: "+s);
+foreach(string s in new[]{"Yes, um","No, uh","Okay, um","Wait, um","Go ahead, uh"})Check(StillOpen.Wait(s)==24000,"an answer waits no longer than before: "+s);
+foreach(string s in new[]{"Stop the, um","Cancel my, uh","No, open, um"})Check(StillOpen.Wait(s)==40000,"the beginning of a request: "+s);
 foreach(string s in new[]{"Copy everything","Copy the text","Switch tabs","Share my screen","Switch camera","Add bookmark"})Check(StillOpen.Wait(s)==0,"whole, so it does not wait: "+s);
 // A whole request that harms nothing may end after a short rest. Everything that may go on, or can't be taken back, may not.
 bool One(string app)=>app.ToLowerInvariant() is "spotify" or "youtube" or "chrome" or "paint.net";
