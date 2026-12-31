@@ -817,6 +817,9 @@ bool ListOf(string what, params string[] names) => Call("PlayerParts", what, (ob
 (string, string, System.Drawing.Rectangle)[] captionMenu = [New("MenuItem", "Caption settings", 650, 300), New("MenuItem", "Off", 650, 330), New("MenuItem", "English", 650, 360), New("MenuItem", "Deutsch", 650, 390)];
 var chat = new[] { New("Button", "Buy now", 920, 100), New("Button", "Subscribe", 920, 130), New("ListItem", "English Lover 92", 920, 160), New("ListItem", "Donate $5", 920, 190), New("Button", "2", 920, 220), New("Hyperlink", "Delete", 650, 420) };
 Check(MenusOf([.. chat, .. captionMenu]) is [["Caption settings", "Off", "English", "Deutsch"]], "Only the menu on the picture counts, not the chat beside it");
+foreach (var own in new[] { "download", "download media", "Mute", "unmute" })
+    Check(MenusOf(New("MenuItem", own, 650, 300), New("MenuItem", "show closed captions menu Off", 650, 330), New("MenuItem", "show playback speed menu", 650, 360), New("MenuItem", "enter picture-in-picture", 650, 390)) is [{ Length: 4 }], "The browser's own menu still counts with: " + own);
+Check(MenusOf(New("MenuItem", "download", 650, 300), New("MenuItem", "Buy now", 650, 330)).Length == 0, "Download doesn't excuse a name that buys");
 Check(MenusOf(chat).Length == 0, "Nothing new but the chat: nothing to press");
 Check(MenusOf([.. captionMenu, New("MenuItem", "Buy now", 650, 420)]).Length == 0 && MenusOf(New("Button", "Delete", 300, 200)).Length == 0, "A list with a name that buys or deletes is no player menu");
 Check(MenusOf(New("Button", "Subscribe", 300, 100), New("MenuItem", "Off", 650, 330), New("MenuItem", "English", 650, 360)).All(m => !m.Contains("Subscribe") || !ListOf("Tracks", m)), "An offer over the picture is no list of captions");

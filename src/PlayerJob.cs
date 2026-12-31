@@ -232,7 +232,8 @@ internal static class PlayerParts
             // Most of it lies on the picture. A list beside the video doesn't.
             if(menu.Count(i=>film.Contains(fresh[i].Box.Left+fresh[i].Box.Width/2,fresh[i].Box.Top+fresh[i].Box.Height/2))*2<=menu.Count)continue;
             // One such name, and this is no menu of a player.
-            if(menu.Any(i=>Desktop.LastingEffect(fresh[i].Name) || Desktop.UnclearCommand(fresh[i].Kind,fresh[i].Name)))continue;
+            // The browsers' own menu has these too. They are never pressed from here.
+            if(menu.Any(i=>Clean(fresh[i].Name) is not ("download" or "download media" or "mute" or "unmute") && (Desktop.LastingEffect(fresh[i].Name) || Desktop.UnclearCommand(fresh[i].Kind,fresh[i].Name))))continue;
             menus.Add(menu.ToArray());
         }
         return menus;
