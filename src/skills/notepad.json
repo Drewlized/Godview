@@ -71,7 +71,8 @@
       ],
       "how": "Choose File, Open, or press Ctrl+O.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "notepad.recent",
@@ -85,7 +86,8 @@
       ],
       "how": "Choose File, Recent.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "notepad.page-setup",
@@ -115,7 +117,8 @@
       ],
       "how": "Choose Edit, Find, or press Ctrl+F.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "notepad.replace",
@@ -131,7 +134,8 @@
       "how": "Choose Edit, Replace, or press Ctrl+H.",
       "source": "names",
       "checked": "other",
-      "asks": "Replace sounds like an answer in a window, so one question comes."
+      "asks": "Replace sounds like an answer in a window, so one question comes.",
+      "tested": "github"
     },
     {
       "id": "notepad.goto",
@@ -206,7 +210,8 @@
       ],
       "how": "Choose Edit, Select all, or press Ctrl+A.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "notepad.word-wrap",
@@ -267,7 +272,8 @@
       ],
       "how": "Choose View, Zoom, Zoom in.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "notepad.zoom-out",
@@ -280,7 +286,8 @@
       ],
       "how": "Choose View, Zoom, Zoom out.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "notepad.zoom-reset",
@@ -293,7 +300,8 @@
       ],
       "how": "Choose View, Zoom, Restore default zoom.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "notepad.style-title",
@@ -419,7 +427,8 @@
       ],
       "how": "Choose the chain at the top, or press Ctrl+K.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "notepad.settings",

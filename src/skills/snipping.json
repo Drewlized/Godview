@@ -125,7 +125,7 @@
       ],
       "steps": [
         {"do": "press", "name": ["Snip Delay Dropdown Menu"], "role": "ComboBox", "then": {"see": ["No delay"]}},
-        {"do": "press", "name": ["No delay"], "role": "ListItem", "then": {"unsure": true}}
+        {"do": "yours", "text": "Choose No delay."}
       ],
       "how": "Open the list of delays and choose No delay.",
       "source": "names",
@@ -143,7 +143,8 @@
       ],
       "how": "Choose New, or press Ctrl+N. Then draw around the part.",
       "source": "names",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "snipping.text",

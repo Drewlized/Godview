@@ -185,7 +185,8 @@
       ],
       "how": "Choose Settings, Output, and tick Replay Buffer. With Output Mode Advanced it has its own tab.",
       "source": "pages",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.vcam-start",
@@ -301,7 +302,8 @@
       ],
       "how": "Under Scene Transitions, open the list and choose Cut, Fade or another one.",
       "source": "text",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.settings",
@@ -453,7 +455,8 @@
       ],
       "how": "Choose Settings. The language is on the first page, General.",
       "source": "pages",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.add-source",
@@ -682,7 +685,8 @@
       ],
       "how": "Choose Help, Log Files, Show Log Files.",
       "source": "text",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.on-top",
@@ -699,7 +703,8 @@
       ],
       "how": "Choose View, Always On Top. A tick shows that it is on.",
       "source": "text",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.docks",
@@ -716,7 +721,8 @@
       ],
       "how": "Choose Docks, then the panel. A tick shows that it is visible.",
       "source": "text",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.docks-lock",
@@ -732,7 +738,8 @@
       ],
       "how": "Choose Docks, Lock Docks. A tick shows that they are locked.",
       "source": "text",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.docks-reset",
@@ -785,7 +792,8 @@
       ],
       "how": "Choose View, Scene List Mode, then Grid or List.",
       "source": "text",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.multiview",
@@ -833,7 +841,8 @@
       ],
       "how": "Choose Scene Collection, New, and give it a name.",
       "source": "text",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.collection",
@@ -849,7 +858,8 @@
       "how": "Choose Scene Collection, then the name at the bottom of the menu.",
       "source": "text",
       "checked": "page",
-      "wrong": "It can't change while you stream or record."
+      "wrong": "It can't change while you stream or record.",
+      "tested": "github"
     },
     {
       "id": "obs.profile-new",
@@ -864,7 +874,8 @@
       ],
       "how": "Choose Profile, New, and give it a name. A profile holds the settings for stream and recording.",
       "source": "text",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.profile",
@@ -880,7 +891,8 @@
       "how": "Choose Profile, then the name at the bottom of the menu.",
       "source": "text",
       "checked": "page",
-      "wrong": "It can't change while you stream or record."
+      "wrong": "It can't change while you stream or record.",
+      "tested": "github"
     },
     {
       "id": "obs.plugins",

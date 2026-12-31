@@ -27,11 +27,11 @@ internal sealed record KnownStep(KnownDo Do,string[]? Name=null,string Role="",s
 internal static class KnownSteps{
     internal const int Most=40,LongestWait=30_000,ShortestWait=200,MostText=800,MostName=200,MostNames=8;
     static readonly HashSet<string> roles=new(["Button","SplitButton","TabItem","MenuItem","Edit","Document","ComboBox","ListItem","TreeItem","Hyperlink","RadioButton","CheckBox","DataItem","Text","Slider","Spinner","Image","Custom","Group","Pane"],StringComparer.Ordinal);
-    static readonly Regex keys=new(@"^(?:Ctrl\+)?(?:Shift\+)?(?:Alt\+)?(?:[A-Z0-9]|F(?:[1-9]|1[0-2])|Home|End|PageUp|PageDown|Up|Down|Left|Right|Tab|Space|Plus|Minus|Comma|Period|Slash)$|^(?:Esc|Enter|Alt)$",RegexOptions.CultureInvariant);
+    static readonly Regex keys=new(@"^(?:Ctrl\+)?(?:Shift\+)?(?:Alt\+)?(?:[A-Z0-9]|F(?:[1-9]|1[0-2])|Home|End|PageUp|PageDown|Up|Down|Left|Right|Tab|Space|Plus|Minus|Comma|Period|Slash|NumPlus|LeftBracket|RightBracket)$|^(?:Esc|Enter|Alt)$",RegexOptions.CultureInvariant);
     // These close, end, erase, print or sign out, open a private window, or belong to Windows itself.
     static readonly Regex refused=new(@"^(?:(?:Ctrl\+)?(?:Shift\+)?Alt\+(?:F4|Tab|Space|Esc)|Ctrl\+(?:Shift\+)?(?:W|Q|F4|P)|Ctrl\+Shift\+(?:N|Delete|Tab)|Ctrl\+(?:Shift\+)?Alt\+.*)$",RegexOptions.CultureInvariant);
     // Without Ctrl or Alt these are typed text, so they may go out only when no text box has the keyboard.
-    internal static bool Typed(string key)=>Regex.IsMatch(key,@"^(?:Shift\+)?(?:[A-Z0-9]|Space|Plus|Minus|Comma|Period|Slash)$",RegexOptions.CultureInvariant);
+    internal static bool Typed(string key)=>Regex.IsMatch(key,@"^(?:Shift\+)?(?:[A-Z0-9]|Space|Plus|Minus|Comma|Period|Slash|NumPlus|LeftBracket|RightBracket)$",RegexOptions.CultureInvariant);
     internal static bool Allowed(string key)=>keys.IsMatch(key) && !refused.IsMatch(key);
     static readonly Regex slot=new(@"\{([^{}]*)\}",RegexOptions.CultureInvariant);
     static readonly Regex slotName=new(@"^[a-z][a-z0-9_]{0,23}$",RegexOptions.CultureInvariant);

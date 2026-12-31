@@ -41,7 +41,8 @@
       ],
       "how": "Choose the small i at the bottom, or press Alt+Enter.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "photos.scan-text",
@@ -55,7 +56,8 @@
       ],
       "how": "Choose Scan text at the bottom.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "photos.fit",
@@ -69,7 +71,8 @@
       ],
       "how": "Choose Zoom to fit at the bottom.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "photos.zoom-100",
@@ -78,7 +81,8 @@
         "(show|see|view|zoom) [the|this|my] [photo|picture|image|it] [at|in|to] (its real size|actual size|its actual size|full size|100 percent|its own size)"
       ],
       "steps": [
-        {"do": "key", "key": "Ctrl+1", "then": {"unsure": true}}
+        {"do": "press", "name": ["Zoom selection"], "role": "ComboBox", "then": {"see": ["800%"]}},
+        {"do": "press", "name": ["100%"], "role": "ListItem", "then": {"unsure": true}}
       ],
       "how": "Open the zoom list at the bottom and choose 100%.",
       "source": "names",
@@ -155,7 +159,8 @@
       "how": "Choose Start slideshow at the bottom.",
       "source": "names",
       "checked": "other",
-      "undo": "Press Esc."
+      "undo": "Press Esc.",
+      "tested": "github"
     },
     {
       "id": "photos.filmstrip",
@@ -184,7 +189,8 @@
       ],
       "how": "Choose Edit at the top, or press Ctrl+E.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "photos.open",
@@ -193,7 +199,7 @@
         "(open|load|show) [me] (a|another|a different) (photo|picture|image) [from] [my|the] [computer|pc]"
       ],
       "steps": [
-        {"do": "press", "name": ["Open file", "Browse files"], "role": "Button", "then": {"title": ["Open"]}}
+        {"do": "press", "name": ["Open file"], "role": "Button", "then": {"title": ["Open"]}}
       ],
       "how": "Choose Open file at the bottom.",
       "source": "names",

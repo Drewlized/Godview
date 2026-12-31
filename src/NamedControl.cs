@@ -315,7 +315,7 @@ public static partial class Desktop {
             // Firefox's own menu holds buttons, and the lists of Windows 11's programs open in a window of their own.
             string program=ProcessName(pid),kind=AutomationClass(top);
             if(!(item.Kind=="Button" && (program=="explorer" || program=="firefox" && kind=="MozillaDropShadowWindowClass") || item.Kind=="Edit" && program=="msedge" ||
-                 item.Kind=="ListItem" && program is "photos" or "mspaint" or "notepad" && kind=="Microsoft.UI.Content.PopupWindowSiteBridge"))return false;
+                 item.Kind=="ListItem" && program is "photos" or "mspaint" or "notepad" or "snippingtool" && kind is "Microsoft.UI.Content.PopupWindowSiteBridge" or "Xaml_WindowedPopupClass"))return false;
         }
         return PopupOf(h,top);
     }

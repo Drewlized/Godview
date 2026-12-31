@@ -422,7 +422,8 @@
       "how": "Select it and press Alt+Enter, or choose the three dots, Properties.",
       "source": "keys",
       "checked": "page",
-      "needs": "the file selected"
+      "needs": "the file selected",
+      "tested": "github"
     },
     {
       "id": "explorer.rename",
