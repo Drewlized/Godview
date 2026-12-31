@@ -1594,8 +1594,16 @@ public partial class Popup : Window
         // After a question the task goes on where it was. Nothing that was already done is done again.
         if(done!=null){steps=done;foreach(string d in done)progress.Finished(d);}
         if(before!=null)pressed=before; // The second check still knows what was pressed.
+        // After "continue" too: what the job may save, what it read and what it pressed.
+        bool resumed=going==null && progress.Job!=null;
+        if(resumed){
+            going=progress.Job;if(before==null && progress.Pressed!=null)pressed=progress.Pressed;
+            going!.Waited(progress.EndedAt); // The person had the PC in between.
+            if(progress.OtherDocument(Desktop.Name(h)))going.Turned(h);
+        }
         await HandOver(h,token);
         var job=going??new LongTask(); // After a question the same count goes on.
+        progress.Job=job;progress.Pressed=pressed;
         foreach(string note in job.Notes)evidence?.Observe(note);
         var gesture=LongerJobs.On?MouseWords.Read(Actions.CommandText(goal)):null;
         // "Open Notepad, write a list and save it": the ordinary steps in between get one yes.
@@ -1624,6 +1632,7 @@ public partial class Popup : Window
             State(2,"Observing");Thread(goal,steps.Count==0?"Reading controls on "+Desktop.DisplayLabel(h)+"…":job.Looking+"\n"+steps[^1]);
             var purpose=intended==null?goal:"click "+intended;
             idle.RequireUnchanged();
+            progress.Looked(Desktop.Name(h)); // Nobody touched the PC up to here, so this is still the job's document.
             if(atPoint && steps.Count==0)anchor?.CheckClick(h);
             await TaskCheckpoint(token);
             async Task<Proposal> Plan(){
@@ -1704,9 +1713,9 @@ public partial class Popup : Window
                 act=="click" && Regex.IsMatch(await Task.Run(()=>Desktop.Describe(h,act,value,x,y),token),"^Click \\w+ “(?:save(?: as)?\\b"+(steps.Any(s=>s.StartsWith("Type “"))?"|file”":"")+")",RegexOptions.IgnoreCase))){
                 bool last=act=="done" || saving.Last;
                 if(!job.MaySave(h))return $"Stopped · “{Desktop.Name(h)}” isn’t the document I worked in, so I didn’t save it.";
-                var kept=await SaveStep(goal,saving,h,step,token);
+                var kept=await SaveStep(goal,saving,h,step,token,()=>progress.Sending("Save “"+Desktop.Name(h)+"”"));
                 if(!kept.Saved)return "Stopped · "+kept.Text;
-                job.Saved=true;job.Did("save",kept.Text);steps.Add(kept.Text);
+                job.Saved=true;job.Did("save",kept.Text);steps.Add(kept.Text);progress.Finished(kept.Text);
                 if(last){HistoryComplete(traceId);return (kept.Text.StartsWith("Saved")?"Done. ":"")+kept.Text;}
                 idle=Desktop.Measure();await Task.Delay(240,token);continue;
             }
@@ -1754,12 +1763,12 @@ public partial class Popup : Window
                 using(await ClearView.Begin(this,h,token))
                     await Task.Run(()=>{
                         var witness=Desktop.Watch(h,token);
-                        Desktop.ClickSpot(h,spot,token,RequireReadyToDispatch);
+                        Desktop.ClickSpot(h,spot,token,()=>{RequireReadyToDispatch();progress.Sending(desc);});
                         change=Desktop.SeeChange(h,witness,x,y,token);
                     },token);
                 Flow(traceId,"picture spot clicked");
                 idle=Desktop.Measure();
-                steps.Add(desc);
+                steps.Add(desc);progress.Finished(desc);
                 if(!Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.DirectLabel(goal).Length>0))
                     return PictureProof.Clicked(reads.Length>0?reads:icon?plan.Seen!:"",change);
                 // The next step would build on a click that did nothing.
@@ -1855,6 +1864,7 @@ public partial class Popup : Window
             }
             // Lets everything that came in first, such as a click on Stop or new words, be handled before the action.
             else {Thread(step,desc);await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);}
+            int had=pressed.Count;
             if(press!=null)pressed.Add(press.Name); // The person was asked. The second check still knows it.
             else if(auto && !answered){
                 long looked=job.Now;
@@ -1909,7 +1919,7 @@ public partial class Popup : Window
                 // A page that was still loading moved the button away, and nothing was pressed. Look again instead of ending the job.
                 catch(InvalidOperationException) when(whole && act=="click" && !sent && !plan.Mouse && missed<2 && !WholeJob.Lasts(act,desc) && !token.IsCancellationRequested){
                     missed++;Flow(traceId,"click missed, looking again");
-                    if(act=="click" && pressed.Count>0)pressed.RemoveAt(pressed.Count-1);
+                    if(act=="click" && pressed.Count>had)pressed.RemoveAt(pressed.Count-1);
                     job.Tell($"This was not pressed, because the page was still moving: {desc}");
                     exposed?.Dispose();exposed=null;
                     await Task.Delay(500,token);
@@ -1918,7 +1928,7 @@ public partial class Popup : Window
                 }
                 // It could not be done there, and nothing was sent. One other way, and then the plain truth.
                 catch(InvalidOperationException e) when(whole && evidence==null && act is "click" or "type" or "key" or "scroll" && !sent && !plan.Mouse && !token.IsCancellationRequested){
-                    if(act=="click" && pressed.Count>0)pressed.RemoveAt(pressed.Count-1);
+                    if(act=="click" && pressed.Count>had)pressed.RemoveAt(pressed.Count-1);
                     if(WholeJob.Lasts(act,desc) || !LongTask.MayLookAgain(e.Message) || !job.TryAnother($"This didn’t work: {desc}. {e.Message}"))return "Stopped · "+job.Plainly(e.Message);
                     Flow(traceId,"step failed, looking again");
                     exposed?.Dispose();exposed=null;

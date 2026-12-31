@@ -99,6 +99,20 @@ foreach(string step in new[]{"Click Button “Send” in Mail","Type “hello”
     for(int i=0;i<TakeoverResume.StepLimit;i++)task.Finished("Click Button “"+i+"” in Mail");
     Check(full.Offer()=="","continuing never extends the eight step limit");
 }
+// "Continue" keeps what the job may save. Another tab, turned by the job or by the person, stays the person's own.
+{
+    LongTask Job(InterruptedTask t,bool turned){var job=new LongTask(null,true);job.Began(Mail,"notepad");if(turned)job.Turned(Mail);t.Job=job;t.Pressed=["View"];t.Looked("*Plan - Notepad");return job;}
+    var app=App();var task=app.Begin("write a list and save it",Mail);var job=Job(task,true);job.Saved=true;
+    Check(app.Offer().Contains("continue") && app.Ask("continue",Mail,out _)==null,"a job is offered again");
+    var again=app.Track("write a list and save it",Mail);
+    Check(again.Job==job && again.Job!.Saved && again.Pressed!.Single()=="View","the same job goes on, with what it saved and pressed");
+    Check(!again.Job.MaySave(Mail),"another tab in front is still not saved");
+    Check(!again.OtherDocument("Plan - Notepad") && !again.OtherDocument("*Plan - Notepad"),"the star for unsaved words is no other document");
+    Check(again.OtherDocument("Diary - Notepad"),"the person turned to another document");
+    Check(app.Track("write a list and save it",Mail).Job==null,"an ordinary request starts with an empty job");
+    app=App();task=app.Begin("write a list and save it",Mail);Job(task,false);task.Sending("Save “Plan - Notepad”");
+    Check(app.Offer()==" Check whether this finished before asking again: Save “Plan - Notepad”.","a save that may be on its way is not done twice");
+}
 // An ordinary repeat of the same words starts clean.
 {
     var app=App();var task=app.Begin("click Next",Mail);task.Finished("Click Button “Next” in Mail");

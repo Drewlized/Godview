@@ -89,11 +89,11 @@ public partial class Popup
         var kept=await SaveStep(q,saving,target,"Saving",token);
         return said+(kept.Saved?kept.Text:"It isn’t saved. "+kept.Text);
     }
-    async Task<(bool Saved,string Text)> SaveStep(string goal,WholeJob.Saving saving,IntPtr h,string step,CancellationToken token){
+    async Task<(bool Saved,string Text)> SaveStep(string goal,WholeJob.Saving saving,IntPtr h,string step,CancellationToken token,Action? sending=null){
         await TaskCheckpoint(token);RequireReadyToDispatch();
         State(2,"Acting");Thread(step,saving.Name==""?"Saving…":$"Saving it as “{saving.Name}”…");
         using var view=await ClearView.Begin(this,h,token);
-        return await Task.Run(()=>Desktop.SaveNow(h,saving.Name,saving.Place,RequireReadyToDispatch,token),token);
+        return await Task.Run(()=>Desktop.SaveNow(h,saving.Name,saving.Place,()=>{RequireReadyToDispatch();sending?.Invoke();},token),token);
     }
     /// <summary>Does what needs no planning first: the Settings page, the app to open, and reading what the request points at.</summary>
     async Task<string> WholeTurn(string q,IntPtr target,CancellationToken token,int traceId){

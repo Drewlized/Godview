@@ -11,6 +11,7 @@ var app = new Own(folder).LoadFromAssemblyPath(new[]{"Godview.dll","DrewOrbit.dl
 const BindingFlags Any = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
 object? Call(string type, string name, params object?[] a) => app.GetType("DrewOrbit." + type, true)!.GetMethod(name, Any, a.Select(x => x!.GetType()).ToArray())!.Invoke(null, a);
 bool Is(string q, string kind = "") => (bool)Call("WholeJob", "Is", q, kind)!;
+bool Several(string q) => (bool)Call("WholeJob", "Several", q)!;
 int Parts(string q) => ((string[])Call("WholeJob", "Parts", q)!).Length;
 bool Talk(string q) => (bool)Call("Intent", "IsDiscussion", q)!;
 string? Opens(string q) => (string?)Call("WholeJob", "Opens", q);
@@ -59,6 +60,20 @@ foreach (var (q, kind) in new[] {
     ("I opened Paint, drew a house and saved it", "chat"), ("My sister told me to open Paint, draw a house and save it", "chat"), ("What is a move and copy machine", "chat"),
     ("Tell me a story", "chat"), ("Turn it up", "system"),
 }) Check(!Is(q, kind), $"Left as it was ({kind}): {q}");
+
+// A search about how to do something is one search to the end of the sentence. Nothing in it is done.
+foreach (string q in new[] {
+    "Look up how to copy a table and paste it into Word", "Search for how to write a letter and send it", "Search the web for how to delete my account and open a new one",
+    "Search for how to open, close and save files", "Look up why people delete their history and open a new account", "Search for what happens when you close a tab and open it again",
+    "Search for a video on how to draw a cat and paint it", "Look up when to plant tomatoes, move them and put them outside", "Search online for how do I select text, copy it and paste it",
+    "Search for how to write a will and send it but not print it", "Search for how people make bread and then sell it, write about it and post it", "Search for what the oldest castle and find in Wales is",
+}) foreach (string kind in new[] { "", "search", "app", "site" }) Check(!Is(q, kind) && !Several(q), $"One search ({kind}): {q}");
+// What is found can still be written down, and a new sentence is a new thing to do.
+foreach (string q in new[] {
+    "Search for cats and save the first picture", "Look up how high Mount Everest is on Wikipedia and write it in Notepad", "Look up what the capital of Peru is and put it in my note",
+    "Search for how to boil an egg. Then open Notepad", "Search for pancake recipes, open the first one and copy the text", "Look up how to boil an egg; open Notepad", "Open Notepad, write how to boil an egg and save it",
+}) Check(Several(q), "Still several things: " + q);
+Check(Parts("Open Chrome and search for how to delete my account and open a new one") == 2, "The search at the end stays whole");
 
 Check(Opens("Open Notepad, write a list and save it") == "Open Notepad", "The first part opens something");
 Check(Opens("Could you open up Paint and draw a cat") is { } polite && polite.EndsWith("open up Paint"), "Politely too");

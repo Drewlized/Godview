@@ -20,12 +20,16 @@ internal static class WholeJob
     // "…, but don't send it": what must stay undone. The rest is still a request.
     static readonly Regex limit=new(@"^(?<do>.+?)(?:\s*[,;.]\s*(?:(?:but|and|just|only)\s+)?|\s+(?:but|and)\s+(?:just\s+)?)(?:please\s+)?(?:don't|do not|dont|never)\s+(?:actually\s+|yet\s+)?(?<not>(?:send|submit|post|publish|share|check ?out|buy|order|pay|book|save|delete|remove|close|move|change|touch|overwrite|replace|rename|print|email|reply|press|click|open|start|install|sign|log|confirm)\b[^.!?;]*)[.!\s]*$",Loose);
 
+    // What is looked for is a question. How to do something is never a list of things to do. A fact may still be written down after it.
+    static readonly Regex topic=new("^"+Polite+@"(?:look (?:it )?up|google|bing|find out|(?:search|look)\b(?: (?:up|on|in|online|the|web|internet|net|google|youtube|bing|wikipedia))*(?: for| about)?)(?: (?:(?:the|a|an|some|good) )?(?:\w+ ){1,3}(?:on|about|of|for|showing|explaining))?\s+(?:exactly )?(?:(?<how>how (?:to|do|does|did|can|could|should|would|not)\b|(?:what|when|where|who|which|whether|if|why) to\b|why\b|whether\b|(?:how|what|when|where|which|who|whose)\b.*\b(?:i|you|we|they|he|she|people|someone|somebody|one|happens)\b)|how\b|what(?:'s)?\b|when\b|where\b|who(?:'s|se)?\b|which\b)",Loose);
+    static readonly Regex uses=new(@"^(?:please )?(?:write|type|put|note|add|enter|insert|copy|paste|save|tell me|send|email) (?:it|that|this|them|me|the (?:answers?|results?|numbers?|names?|dates?))\b",Loose);
+
     static string Plain(string text)=>Regex.Replace(text.Trim().Replace('’','\''),@"\s+"," ");
 
     /// <summary>The request without its last "but don't …", or the text itself.</summary>
     internal static string WithoutLimit(string text){
         string q=Plain(text);
-        return q.Length<=600 && limit.Match(q) is {Success:true} m && starts.IsMatch(m.Groups["do"].Value)?m.Groups["do"].Value.Trim():text;
+        return q.Length<=600 && limit.Match(q) is {Success:true} m && starts.IsMatch(m.Groups["do"].Value) && !(topic.Match(q) is {Success:true} asked && asked.Groups["how"].Success && q[m.Groups["do"].Length] is not (',' or ';' or '.'))?m.Groups["do"].Value.Trim():text;
     }
     internal static bool Limited(string text)=>!ReferenceEquals(WithoutLimit(text),text);
 
@@ -38,6 +42,8 @@ internal static class WholeJob
         var parts=new List<string>();int from=0;
         foreach(Match m in cut.Matches(masked)){
             if(m.Index<=from)continue;
+            // "Search for how to write a letter and send it" is one search up to the end of the sentence.
+            if(!Regex.IsMatch(m.Value,"[.!;]") && topic.Match(q[from..m.Index]) is {Success:true} asked && (asked.Groups["how"].Success || !uses.IsMatch(q[(m.Index+m.Length)..])))continue;
             parts.Add(q[from..m.Index]);from=m.Index+m.Length;
         }
         parts.Add(q[from..]);
