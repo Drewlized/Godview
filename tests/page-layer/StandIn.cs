@@ -74,7 +74,6 @@ public static partial class Desktop{
     // Nothing on this page is a toolbar of File Explorer.
     static string ProcessName(uint pid)=>"browser";static nint WindowFromPoint(Point p)=>TopAt(p);static void GetClassName(nint h,StringBuilder name,int most){}
 }
-internal static class HiddenCover{internal static void Settle(){}}
 // GODVIEW's own small bar never lies over this page.
 internal static class OwnBar{internal static nint Over(Point p)=>0;internal static bool StepAside(nint bar)=>false;}
 internal static class DetailReader{internal readonly record struct Result(string Text);

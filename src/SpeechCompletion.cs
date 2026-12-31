@@ -192,10 +192,12 @@ public partial class Popup{
     void QueueSpeech(string words,Desktop.Pointing? point,int id){
         long now=Now;
         // What was just said is new. Only a step that builds on the skipped ones goes with them.
+        string prior=priorSpeech;
         if(ExpireQueuedSpeech(now) && AboutNow(words)){
             Flow(id,"follow-up declined after queue expiry");
             return;
         }
+        priorSpeech=prior; // It counts, so "wait, 30" can still correct it.
         if(pendingTurns.Count>=MostQueued){
             priorSpeech="";replacementExpected=false;
             Flow(id,"follow-up declined at capacity");

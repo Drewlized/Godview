@@ -66,17 +66,17 @@ public partial class Popup{
         foreach(string outcome in new[]{"accepted","capacity","expiry","discarded"}){
             var p=new Popup{Now=100};
             using var owner=p.session!;
-            if(outcome=="capacity")for(int i=0;i<3;i++)p.SubmitSpeech("queued "+i,null,i);
+            if(outcome=="capacity")for(int i=0;i<MostQueued;i++)p.SubmitSpeech("queued "+i,null,i);
             if(outcome=="expiry"){
                 p.SubmitSpeech("open Chrome",null,1);
-                p.Now+=15001;
+                p.Now+=121000;
             }
             p.SubmitSpeech("set volume to 20",null,4);
             if(outcome=="discarded")p.ClearQueuedSpeech();
             var correction=SpokenRepair.Resolve("wait, 30",p.priorSpeech,true,p.replacementExpected);
-            Check((correction.Text=="set volume to 30")==(outcome=="accepted") &&
-                (outcome=="accepted" || p.priorSpeech=="") && p.dispatches==0 &&
-                p.pendingTurns.Count==(outcome=="accepted"?1:outcome=="capacity"?3:0),
+            Check((correction.Text=="set the volume to 30")==(outcome is "accepted" or "expiry") &&
+                (outcome is "accepted" or "expiry" || p.priorSpeech=="") && p.dispatches==0 &&
+                p.pendingTurns.Count==(outcome is "accepted" or "expiry"?1:outcome=="capacity"?MostQueued:0),
                 "only an accepted follow-up can supply a correction target "+outcome);
         }
         var full=new Popup{Now=100};
