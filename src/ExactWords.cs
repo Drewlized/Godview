@@ -22,7 +22,12 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
     // The shorter the pause between readings, the sooner a word shows. A PC that is busy with something
     // else reads slowly. The slower, the longer the pause, up to twice the reading, so the answer is not held up.
     // It grows step by step. With one fixed limit a small PC changed between the two and showed words late.
-    static long Rest(long took,int samples){double rate=took*16d/Math.Max(25600,samples);return (long)(took*(.15+1.85*Math.Clamp((rate-.15)/.15,0,1)));}
+    // A sentence that must be read whole, as with a TV behind the person, takes longer and longer. From 0.4 s for one
+    // reading on it rests longer too, because the final reading waits for the one under way.
+    static long Rest(long took,int samples,bool whole){
+        double rate=took*16d/Math.Max(25600,samples),slow=Math.Max((rate-.15)/.15,whole?(took-400)/400d:0);
+        return (long)(took*(.15+1.85*Math.Clamp(slow,0,1)));
+    }
     /// <summary>What the quick reader has so far. It is another reader, so a word that it has too needs no second look.</summary>
     internal volatile string Live="";
     internal static Func<long> Clock=()=>Environment.TickCount64;
@@ -59,7 +64,7 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
             try{if(sound.Length>=Shortest){var r=read(sound);got=(r.Text,Words(r.Tokens,r.Times,start));}}
             catch(Exception){} // The full reading reports a broken model.
             lock(gate){
-                long took=Clock()-began;busy=false;next=Clock()+Rest(took,sound.Length);quick=took<60+sound.Length/640;
+                long took=Clock()-began;busy=false;next=Clock()+Rest(took,sound.Length,whole);quick=took<60+sound.Length/640;
                 if(mine!=sentence)return;
                 string words=Take(got.Text,got.Words,start,start+sound.Length);
                 if(words!="")Shown?.Invoke(words);

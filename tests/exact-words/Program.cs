@@ -45,4 +45,12 @@ foreach(int wrong in new[]{-1,40}){
     if(wrong<0)Check(parts.Max(x=>x.Length)<16000*4,$"never more than 4 s are read at once ({parts.Max(x=>x.Length)/16000.0:0.0})");
     else Check(parts[^1].From==0,"a part that begins differently is read whole from then on");
 }
+// With another voice behind the person the sentence is read whole every time. A PC that needs 0.1 s for a second of sound.
+foreach(bool behind in new[]{false,true}){
+    time=0;long busy=0,until=0;int far=0;r=new ExactWords(x=>{long took=x.Length/160;time+=took;busy+=took;return Speak(x);}){Shown=_=>{}};parts.Clear();misread=-1;
+    var talk=new List<float>();
+    for(int n=0;n<24*6400;n+=512){for(int k=0;k<512;k++)talk.Add(n+k);until+=32;if(time>until)continue;time=until;if(n>16000*6)far++;long was=busy;r.Hear(talk,true,behind?x=>x[..^1]:null);r.Reading?.Wait();if(n<=16000*6)busy=0;}
+    double share=busy/(until-6000d);
+    Check(behind?share<.45:share<.95,$"after 6 s of talk, {(behind?"with":"without")} another voice, reading takes {share:0%} of the time");
+}
 Console.WriteLine(bad==0?"ALL PASSED":bad+" FAILED");return bad;
