@@ -192,6 +192,8 @@ internal sealed class ExplorerJobs(IExplorer explorer,nint front)
         if(view.Selected.Length>1 && job.By=="")return DirectStep.Say($"{view.Selected.Length} items are selected. Select only one.");
         // One selected folder is "this folder", the same as when it is moved or deleted.
         if(view.Selected is [var only] && (job.By=="" || Directory.Exists(only)))return Properties(view,only);
+        // While results show, "this folder" is the one that was searched.
+        if(view.Folder=="")view=view with{Folder=explorer.Searched(view)};
         if(view.Folder=="")return DirectStep.Say($"“{view.Title}” is not an ordinary folder.");
         return new(){Summary=$"Open the properties of {Label(view.Folder)}?",Button="Open",
             Run=gate=>One("properties",gate,Label(view.Folder),()=>explorer.Properties(view,null),$"Here are the properties of {Label(view.Folder)}.")};

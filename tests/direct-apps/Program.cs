@@ -117,6 +117,7 @@ try{
     Fresh();done=Go(Plan("search for pancakes"));Same(done.Text,"Searched “Downloads” for “pancakes”.","search text");Check(pc.Did.SequenceEqual(["search:Downloads:pancakes"]) && done.Changes.Length==0,"searches in the folder in front");
     Fresh();pc.Nothing=true;done=Go(Plan("search for bitcoin price"));Same(done.Text,"Searched “Downloads” for “bitcoin price” and found nothing so far. Say “on Google” to search the web.","a search without a result names the way to the web");pc.Nothing=false;
     Fresh();pc.Windows[0]=pc.Windows[0] with{Folder="",Title="“pancakes” in Downloads"};pc.From=down;Go(Plan("search for waffles"));Check(pc.Did.SequenceEqual(["search:Downloads:waffles"]),"a second search is in the same folder");
+    pc.Did.Clear();Go(Plan("open this folder's properties"));Check(pc.Did.SequenceEqual(["properties:Downloads"]),"while results show, this folder is the one that was searched");
     pc.From="";Check(Plan("search for waffles").Reply!.Contains("ordinary folder"),"This PC says what to do");
     Fresh();done=Go(Plan("open this folder's properties"));Same(done.Text,"Here are the properties of “Downloads”.","properties text");Check(pc.Did.SequenceEqual(["properties:Downloads"]),"the folder itself");
     Fresh("Trip");Go(Plan("open this folder's properties"));Check(pc.Did.SequenceEqual(["properties:Trip"]),"one selected folder is this folder");
