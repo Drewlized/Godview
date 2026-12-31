@@ -13,11 +13,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {on: windows-2025, apps: 'm-chrome,m-edge'}
-          - {on: windows-2025, apps: 'm-notepad,m-paint,m-explorer'}
-          - {on: windows-2025, apps: 'm-libreoffice,m-vlc,m-obs'}
-          - {on: windows-2025, apps: 'm-notepad++,m-7-zip,m-drawio'}
-          - {on: windows-11-arm, apps: 'm-notepad,m-paint,m-explorer'}
+          - {on: windows-2025, apps: 'm-chrome,m-edge', list: requests}
+          - {on: windows-2025, apps: 'm-notepad,m-paint,m-explorer', list: requests}
+          - {on: windows-2025, apps: 'm-libreoffice', list: requests}
+          - {on: windows-2025, apps: 'm-vlc,m-obs', list: requests}
+          - {on: windows-2025, apps: 'm-notepad++,m-7-zip,m-drawio', list: requests}
+          - {on: windows-2025, apps: 'f-chrome,f-firefox,f-explorer', list: fresh}
+          - {on: windows-2025, apps: 'f-notepad,f-gimp', list: fresh}
+          - {on: windows-2025, apps: 'f-libreoffice', list: fresh}
+          - {on: windows-2025, apps: 'f-obs,f-vlc', list: fresh}
+          - {on: windows-11-arm, apps: 'm-notepad,m-paint,m-explorer', list: requests}
     runs-on: ${{ matrix.on }}
     timeout-minutes: 60
     env:
@@ -33,4 +38,4 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: pwsh -NoProfile -File tests/real-apps/RealTrial.ps1 -DisposableSession -Apps '${{ matrix.apps }}' -Requests tests/menus/requests.txt
+      - run: pwsh -NoProfile -File tests/real-apps/RealTrial.ps1 -DisposableSession -Apps '${{ matrix.apps }}' -Requests tests/menus/${{ matrix.list }}.txt
