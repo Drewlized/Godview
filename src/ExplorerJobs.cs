@@ -90,7 +90,7 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
         return WithView(job,view=>job.Verb switch{
             FileVerb.Sort=>Sort(job,view!),FileVerb.Search=>Search(job,view!),FileVerb.Properties when job.Items==null=>Properties(job,view!),FileVerb.View=>View(job,view!),FileVerb.Invert or FileVerb.Select or FileVerb.Deselect=>Mark(job,view!),
             _=>Pick(job,view,job.Items!,paths=>job.Verb switch{
-                FileVerb.Count=>Count(job,view,paths),FileVerb.Rename=>Rename(paths[0],job.Names[0]),FileVerb.Properties=>Properties(view,paths[0]),FileVerb.Recycle=>Recycle(paths),FileVerb.NameInside or FileVerb.SortInside=>Inside(job,paths),_=>Carry(job,view,paths)})});
+                FileVerb.Count=>Count(job,view,paths),FileVerb.Rename=>Rename(paths[0],job.Names[0]),FileVerb.Properties=>Properties(view,paths[0]),FileVerb.Recycle=>Recycle(paths),FileVerb.NameInside or FileVerb.SortInside=>Inside(job,paths),FileVerb.TableInside or FileVerb.SumInside=>Papers(job,paths),_=>Carry(job,view,paths)})});
     }
 
     /// <summary>The window in front, the only one, or a question. A job on a named place needs no window.</summary>

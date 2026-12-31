@@ -18,20 +18,23 @@ internal static class InsideFile
     const int Sharp=2200,Small=1024;
     // A file that is only in the cloud would be downloaded by reading it.
     const FileAttributes Away=(FileAttributes)0x400000|(FileAttributes)0x40000|FileAttributes.Offline;
-    internal static async Task<InsideText> Read(string path,CancellationToken token)
+    internal static Task<InsideText> Read(string path,CancellationToken token)=>Look(path,false,token);
+    /// <summary>For a total, which often stands on the last page: the first two and the last two pages.</summary>
+    internal static Task<InsideText> Whole(string path,CancellationToken token)=>Look(path,true,token);
+    static async Task<InsideText> Look(string path,bool whole,CancellationToken token)
     {
         try{
             if((File.GetAttributes(path)&Away)!=0)return new("",Why:"it is only in the cloud, not on this PC");
-            if(InsideDocument.Pdf(path))return await Pdf(path,token);
+            if(InsideDocument.Pdf(path))return await Pdf(path,whole,token);
             if(InsideDocument.Picture(path))return await Picture(path,token);
-            return await Task.Run(()=>InsideDocument.Read(path),token);
+            return await Task.Run(()=>InsideDocument.Read(path,whole),token);
         }
         catch(IOException e) when((e.HResult&0xffff) is 32 or 33){return new("",Why:"another app has it open");}
         catch(Exception e) when(e is IOException or UnauthorizedAccessException){return new("",Why:"Windows didn’t let me read it");}
         // Windows reports a damaged file, a missing reader and a password in many ways.
         catch(Exception e) when(e is COMException or ArgumentException or InvalidOperationException or OutOfMemoryException or ExternalException){return new("",Why:InsideDocument.Pdf(path)?"it is damaged or has a password":"Windows can’t open that picture");}
     }
-    static async Task<InsideText> Pdf(string path,CancellationToken token)
+    static async Task<InsideText> Pdf(string path,bool whole,CancellationToken token)
     {
         using var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
         if(file.Length==0)return new("",Why:"it is empty");
@@ -40,7 +43,8 @@ internal static class InsideFile
         if(pdf.PageCount==0)return new("",Why:"it is empty");
         string words="";
         // The second page only when the first one is a cover or a picture.
-        for(uint i=0;i<Math.Min(2,pdf.PageCount) && Letters(words)<40;i++){
+        for(uint i=0;i<(whole?pdf.PageCount:Math.Min(2,pdf.PageCount)) && (whole || Letters(words)<40);i++){
+            if(whole && i==2 && pdf.PageCount>4)i=pdf.PageCount-2;
             using var page=pdf.GetPage(i);
             using var stream=new InMemoryRandomAccessStream();
             double wide=page.Size.Width,high=page.Size.Height;

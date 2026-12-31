@@ -27,7 +27,7 @@ internal sealed record FileSet(string Which)
     internal FileSet? Except{get;init;}
     internal string Place{get;init;}="";     // "" is the folder in front
 }
-internal enum FileVerb{Sort,View,Select,Deselect,Invert,Count,Create,Move,Copy,Rename,Recycle,Search,Properties,NameInside,SortInside}
+internal enum FileVerb{Sort,View,Select,Deselect,Invert,Count,Create,Move,Copy,Rename,Recycle,Search,Properties,NameInside,SortInside,TableInside,SumInside}
 internal sealed record FileJob(FileVerb Verb)
 {
     internal FileSet? Items{get;init;}
@@ -67,7 +67,7 @@ internal static class ExplorerRequest
         string outside=q;
         foreach(string name in job.Names.Append(job.Dest.Replace("@new:","")).Append(job.Items?.Name??"").Where(n=>n.Length>0))outside=outside.Replace(name,"",StringComparison.OrdinalIgnoreCase);
         // "After what's in them" is no later time. InsideRequest looks at the rest of its words itself.
-        if(job.Verb is not (FileVerb.NameInside or FileVerb.SortInside) && Condition.IsMatch(outside))return null;
+        if(job.Verb is not (FileVerb.NameInside or FileVerb.SortInside or FileVerb.TableInside or FileVerb.SumInside) && Condition.IsMatch(outside))return null;
         job=job with{Sure=job.Sure || explorer || job.Place!="" || job.Items is {} i && (i.Place!="" || i.Which=="selected" && M(q,@"\b(?:selected|highlighted)\b.*\b(?:files?|folders?)\b|\b(?:files?|folders?)\b.*\bselected\b").Success)};
         // "Sort by date" or "delete this" in a browser or a document is about that app.
         return front==FrontApp.Explorer || job.Sure?job:null;

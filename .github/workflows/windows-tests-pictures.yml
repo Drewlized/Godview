@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        parts: [inside names]
+        parts: [bills]
     steps:
       - uses: actions/checkout@v4
         with:

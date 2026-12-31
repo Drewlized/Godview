@@ -101,6 +101,8 @@ internal static class InsideNaming
         return real==0 || lost>real || real==1 && lost==1 && keep[0].Length<5?"":string.Join(" ",keep);
     }
 
+    /// <summary>The same for a text that is there as a whole.</summary>
+    internal static string Kept(string said,string text)=>Keep(said,Stems(text));
     static readonly HashSet<string> secrets=new("pin pins password passwords passwort passcode passphrase cvv cvc ssn puk kennwort".Split(' '),StringComparer.Ordinal);
     static readonly HashSet<string> harmless=new("reset resets change changes manager list policy help recovery settings page rules generator request email".Split(' '),StringComparer.Ordinal);
     static bool Year(string word)=>Regex.IsMatch(word,@"^\W*(?:19|20)\d\d\W*$",RegexOptions.CultureInvariant);
