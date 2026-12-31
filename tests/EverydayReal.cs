@@ -27,7 +27,8 @@ internal static partial class EverydayTrial{
         return [
             new("Settings","ms-settings:about","","Settings",settings,h=>Header(h,ControlType.Button,settings)),
             new("File Explorer","explorer.exe","\""+folder+"\"","Practice files",places,h=>places.FirstOrDefault(p=>Desktop.Name(h).StartsWith(p,StringComparison.Ordinal))),
-            // Its menu entry needs the person's okay by today's rules. Then the menu is opened and the entry left alone.
+            // Its menu entry needs the person's okay in an ordinary version. Then the menu is opened and the entry left alone.
+            // In the test version of NamedAtOnce.cs it is chosen.
             new("Notepad","notepad.exe","\""+text+"\"","made-up-2",["Status Bar"],h=>Bar(h)?"shown":"hidden","View"),
             new("7-Zip","C:\\Program Files\\7-Zip\\7zFM.exe","\""+folder+"\"","Practice files",["Details"],h=>Header(h,ControlType.HeaderItem,["Name"])==null?null:"Details","View"),
             new("Chrome settings","chrome.exe","--no-first-run --no-default-browser-check --force-renderer-accessibility --user-data-dir=\""+Path.GetFullPath("profile-real")+"\" --new-window about:blank","about:blank",chrome,

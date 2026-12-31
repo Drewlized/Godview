@@ -49,6 +49,11 @@ foreach(var (say,away,go) in new[]{("click the photos page, then library","photo
     var p=new FastPlanner(_=>Task.FromResult<FastScreen?>(new("music","Music",[new("Library","Button"),new("Photos","Button")],(n,_)=>{looked++;return Task.FromResult(n==away);})),null,Lasting,TimeProvider.System);
     Check((await p.Next(say,[],default)!=null)==go && (looked>0)==say.Contains("page"),$"“{say}” with “{away}” out of view: {(go?"pressed":"left to the ordinary way")}");
 }
+// Which names were said exactly, for the test version that presses those without a question.
+foreach(var (say,label,want) in new[]{("click View, then click Rulers","Rulers",true),("click View, then click Rulers","View",true),("click view then rulers","Rulers",true),("please press the status bar button","Status Bar",true),
+    ("click ruler","Rulers",false),("click View, then Rulers, then Rulers","Rulers",false),("click View but not Rulers","Rulers",false),("don't click Rulers","Rulers",false),("click the photos page","Photos",false),
+    ("click View, then click Rulers","Guides",false),("tell me what Rulers does","Rulers",false),("I clicked Rulers yesterday","Rulers",false),("click View or Rulers","Rulers",false),("click Rulers and send it","Send",false),("","Rulers",false)})
+    Check(FastAsked.Named(say,label)==(want?"click "+label:""),$"“{label}” {(want?"was":"wasn't")} said exactly in “{say}”");
 // A sentence that ends sooner: a whole list, and nothing that is still open.
 string[] here=["File","Family","Library","Photos","Family photos","List view","Settings","Sound"];
 foreach(string say in new[]{"Click file, then click print.","click library then photos","Click Settings, then sound","click library","press the settings button","please click photos, click library and then click family photos","press file and then press print"})
