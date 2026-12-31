@@ -21,13 +21,15 @@ internal sealed record SkillSource(string Url,string Read);
 /// <param name="Source">A name from the file's list of sources.</param>
 /// <param name="Checked">"page": the maker's page names these keys or controls. "part": it confirms the feature, and a name or address comes from elsewhere. "other": only a page of someone else could be read.</param>
 /// <param name="Tested">none, github or pc: where the steps really ran.</param>
+/// <param name="Mouse">A menu in a menu that only the real mouse keeps open. It then depends on the setting for using the mouse.</param>
 internal sealed record Skill(string Id,string Do,string[] Say,KnownStep[] Steps,string How,string Source,string Checked,
-    string Go="",string Needs="",string Wrong="",string Undo="",string Asks="",bool Anywhere=false,string Tested="none")
+    string Go="",string Needs="",string Wrong="",string Undo="",string Asks="",bool Anywhere=false,string Tested="none",bool Mouse=false)
 {
     [JsonIgnore] internal string[] Apps{get;init;}=[];
     [JsonIgnore] internal SkillSource? From{get;init;}
     // Ran in the real program, or leaves every step to the person.
     [JsonIgnore] internal bool Proven=>Tested!="none" || Steps.All(s=>s.Do==KnownDo.Yours);
+    [JsonIgnore] internal bool UsesMouse=>Mouse || Steps.Any(s=>s.Do is KnownDo.Double or KnownDo.Right);
     [JsonIgnore] internal string AppName=>SkillApps.Find(Apps[0])!.Name;
 }
 internal sealed record SkillFile(int Format,string[] Apps,string Version,string Language,Dictionary<string,SkillSource> Sources,Skill[] Skills);

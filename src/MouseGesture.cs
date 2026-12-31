@@ -239,7 +239,8 @@ internal static class MouseGesture
     internal static bool Near(Point? a,Point b)=>a is {} p && Math.Abs((long)p.X-b.X)<=Slack && Math.Abs((long)p.Y-b.Y)<=Slack;
 
     /// <summary>One or two clicks in one place. <paramref name="check"/> looks at the target again with the mouse already there.</summary>
-    internal static void Click(IMouseWire wire,Point at,int count,bool right,Action check,CancellationToken token){
+    /// <summary>With <paramref name="stay"/> the pointer is left there: a menu that opens while the mouse is over it closes when the mouse goes.</summary>
+    internal static void Click(IMouseWire wire,Point at,int count,bool right,Action check,CancellationToken token,bool stay=false){
         Borrow(wire,at,check,token,(front,hand)=>{
             for(int i=0;i<count;i++){
                 if(i>0)Rest(wire,at,front,70,token);
@@ -248,7 +249,7 @@ internal static class MouseGesture
                 Pause(wire,button,front,25,token);
                 button.Finish();
             }
-        });
+        },stay);
     }
     /// <summary>Takes something from one place to another. <paramref name="target"/> must still be right just before letting go.</summary>
     internal static void Drag(IMouseWire wire,Point from,Point to,Action check,Func<Task<bool>> target,CancellationToken token){
@@ -299,7 +300,7 @@ internal static class MouseGesture
     }
 
     const int Beat=8,Longest=24; // Windows can stretch a short wait to two of its ticks.
-    static void Borrow(IMouseWire wire,Point start,Action check,CancellationToken token,Action<nint,Hand> work){
+    static void Borrow(IMouseWire wire,Point start,Action check,CancellationToken token,Action<nint,Hand> work,bool stay=false){
         token.ThrowIfCancellationRequested();
         if(wire.Others(null))throw new InputTakeoverException("A key or mouse button is held down, so I didn’t start.",StopReason.HeldKey);
         using var turn=OneMouse.Take();
@@ -316,6 +317,7 @@ internal static class MouseGesture
             check();
             Rest(wire,start,front,0,token);
             work(front,hand);
+            if(stay)mine=false;
         }
         finally{
             // If the person has the mouse, it stays where they put it, also when a step of ours had covered that.
