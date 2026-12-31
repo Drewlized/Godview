@@ -63,6 +63,7 @@ internal static class SkillTrial{
             var c=line.Split('\t');
             if(c[0]=="probe"){try{Probe(c[1]);}catch(Exception e){Log($"  harness {e.GetType().Name}: {Cut(e.Message,300)}");}continue;}
             var row=new Row(c[0],c[1],c[2],c[3],c.Length>4?c[4].Split(" ; ",StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries):[]);
+            if(Environment.GetEnvironmentVariable("SKILL_NEW")=="1" && SkillBook.All.Any(k=>k.Id==row.Id && k.Tested!="none"))continue;
             string result;
             try{result=await One(row);}catch(Exception e){result="WRONG";Log($"  harness {e.GetType().Name}: {Cut(e.Message,300)}");}
             Log($"RESULT\t{row.App}\t{row.Id}\t{result}");
