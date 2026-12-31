@@ -148,6 +148,7 @@ public partial class Popup
         }
         if(open.CloseWhat && await CloseReply(q,cmd,target,token,open.Click) is string closing)return closing;
         if(await ShotTurn(q,cmd,target,open,token) is string shot)return shot;
+        if(await PaperTurn(q,cmd,open.Click,token) is string paper)return paper;
         if(await AttachTurn(q,cmd,target,open,token) is string attached)return attached;
         if(open.Files is {} list && await FileReply(q,cmd,list,token,open.Click) is string reply)return reply;
         // "Open Excel" instead of a file from the list is a request of its own, so the rest of the sentence isn't done.
