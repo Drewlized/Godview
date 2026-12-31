@@ -1,0 +1,11 @@
+# One person alone in a quiet room, in sentences longer than about four seconds. Every word has to arrive.
+Hey, I need to do some math for school today, so can you please open the calculator for me? | 
+Okay, I am done reading this part of the page now, so could you please scroll down a little bit for me? | 
+I would really like to listen to some music while I work, so please play some relaxing piano music on YouTube. | 
+Can you search Google for the best places to eat dinner with my family in Miami this weekend? | did:keys 17+76
+Please explain to me in simple words what the difference is between a browser tab and a browser window. | 
+I have a big test tomorrow morning and I am really nervous, so what should I do tonight to get ready for it? | 
+Search YouTube for how to fix a bike tire at home without any special tools. | 
+Can you tell me what this page is about and whether there is anything important that I should read first? | 
+# About ten seconds. "feed softer voice only" in the notes would mean that one person was taken for two.
+I have been working on this school project all day long and I am getting pretty tired now, so before I take a short break, could you please tell me what the best way is to save my work and pick it up again later? | 

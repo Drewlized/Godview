@@ -102,7 +102,7 @@ sealed class MemoryWindow : Window
         UnauthorizedAccessException => "Windows denied access to the memory file.",
         System.IO.IOException => "The memory file is busy or unavailable. Try again when it is accessible.",
         ArgumentException or InvalidOperationException => ex.Message,
-        _ => "Orbit couldn't complete the memory operation."
+        _ => "I couldn’t finish that change to my memory."
     };
     void Reload(string? committed = null, bool clearInput = false)
     {

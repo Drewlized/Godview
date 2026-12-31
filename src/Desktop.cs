@@ -307,7 +307,10 @@ public static partial class Desktop
     static bool Mentions(string goal,string name)
     {
         string phrase=Words(name);
-        return phrase.Length>=2 && (" "+Words(goal)+" ").Contains(" "+phrase+" ",StringComparison.Ordinal);
+        string said=" "+Words(goal)+" ";
+        // Speech says "and" where the screen prints "&".
+        return phrase.Length>=2 && (said.Contains(" "+phrase+" ",StringComparison.Ordinal) ||
+            name.Contains('&') && said.Contains(" "+Words(name.Replace("&"," and "))+" ",StringComparison.Ordinal));
     }
     internal static bool AtPointer(string q)=>Regex.IsMatch(Words(q),@"^(?:(?:would|could|can|will) you |please |let s |just |okay |so )*(?:bring (?:this|that)(?: one)? up|(?:take|have) a look at (?:this|that)(?: one)?|pull (?:this|that) up|show me (?:this|that) one)(?: for me| please)?$") || Regex.IsMatch(Words(q),
         @"^(?:(?:hey |drew )?orbit |so |okay |please |just |go ahead and |i want you to |(?:could|can|would|will) you )*(?:click|tap|press|select|open|launch|start|hit|choose)(?: on)? (?:right )?(?:here|there|this|that|this one|that one|(?:this|that) (?:app|program|icon|application)|this button|that button|this link|that link|where i (?:am|m) (?:pointing|hovering)|(?:the (?:app|program|icon|application|button|one|link) )?under (?:the |my )?(?:mouse|cursor|pointer)|where (?:my|the) (?:mouse|cursor|pointer) is)(?: please| for me| right there| right here)?$");
@@ -351,7 +354,7 @@ public static partial class Desktop
         if(FormatsDisk(kind,label))return false;
         if(label.Length>70 || LastingEffect(label) || UnclearCommand(kind,label))return false;
         string name=ControlName(label);
-        bool named=DirectLabel(goal)==name || Mentions(goal,name);
+        bool named=DirectLabel(goal)==name || Mentions(goal,name) || SaidName(goal,label);
         if(toggle || kind=="CheckBox")return (pointed || named) && Regex.IsMatch(name,@"^(?:show |hide )?(?:captions|subtitles|sidebar|toolbar|tool bar|bookmarks bar|status bar|navigation pane|details pane|preview pane|ruler|line numbers|grid|gridlines|grid lines|word wrap|full screen|dark mode|light mode|theater mode|theatre mode)$");
         if(label.Contains('…') && !Regex.IsMatch(name,@"^(?:settings|options|preferences|find|search|more|filters)$"))return false;
         if(kind is "Edit" or "Document")
@@ -434,7 +437,7 @@ public static partial class Desktop
             if(action=="open")return OrdinaryOpen(value,goal);
             if(action=="switch")return value.Length>=3 && Mentions(goal,value);
             var view=RequireView(h);
-            if(Target(h)!=h && ((!AtPointer(goal) && RequestedMonitor(goal)==null) || RequestedTarget(goal,Target(h))!=h))return false;
+            if(Target(h)!=h && !FrontIsMenuOf(h) && ((!AtPointer(goal) && RequestedMonitor(goal)==null) || RequestedTarget(goal,Target(h))!=h))return false;
             if(action=="scroll")return value is "up" or "down";
             if(action=="key" && !value.Equals("enter",StringComparison.OrdinalIgnoreCase))
                 return value.ToLowerInvariant() is "pageup" or "pagedown" or "ctrl+f" or "tab" or "shift+tab" or "up" or "left" or "down" or "right" or "home" or "end" ||
@@ -490,8 +493,9 @@ public static partial class Desktop
     internal static volatile PointerPace Pace=PointerPace.Normal;
     internal static Action<Point,bool,CancellationToken>? PointerFeedback;
     // A caller with its own rule about the person's input passes it as ownCheck. It then replaces the general one.
-    internal static void AnnounceIndependent(Point target,CancellationToken token,Action? ownCheck=null){
+    internal static void AnnounceIndependent(Point target,CancellationToken token,Action? ownCheck=null,System.Windows.Rect? area=null){
         token.ThrowIfCancellationRequested();
+        ShowAction?.Invoke(new(ActionKind.Glide,target,ActionNote.Box(area)));
         if(PointerFeedback!=null)MovePointer(0,target,token,ownCheck);
         token.ThrowIfCancellationRequested();
     }
@@ -570,6 +574,7 @@ public static partial class Desktop
     public static void Focus(IntPtr hwnd)
     {
         Check(hwnd);
+        if(FrontIsMenuOf(hwnd))return;
         if(IsIconic(hwnd)) ShowWindowAsync(hwnd,9);
         if(GetForegroundWindow()!=hwnd) SetForegroundWindow(hwnd);
         if(!SpinWait.SpinUntil(()=>GetForegroundWindow()==hwnd && !IsIconic(hwnd),500))
@@ -662,21 +667,30 @@ public static partial class Desktop
                 }
             }
             var pending=new Queue<AutomationElement>();
-            pending.Enqueue(AutomationElement.FromHandle(hwnd));
+            // An open menu is what the next step is about, so read it first and only once.
+            var menus=preview?[]:OpenMenus(hwnd);
+            foreach(var menu in menus)
+                try{pending.Enqueue(AutomationElement.FromHandle(menu));}catch(ElementNotAvailableException){}
+            var menuParts=new Queue<bool>(pending.Select(_=>true));menuParts.Enqueue(false);
+            pending.Enqueue(root);
+            int roots=pending.Count; // These have no cached properties.
             int visited=0;
             while(pending.Count>0 && timer.ElapsedMilliseconds<(preview?550:1600) && visited<1200)
             {
-                var parent=pending.Dequeue();
-                foreach(var a in Children(walker,parent,visited>0 && parent.Cached.ControlType==ControlType.Tab,cache))
+                var parent=pending.Dequeue();bool inMenu=menuParts.Dequeue();
+                foreach(var a in Children(walker,parent,roots-- <=0 && parent.Cached.ControlType==ControlType.Tab,cache))
                 {
                     ct.ThrowIfCancellationRequested();
+                    if(menus.Length>0 && a.Cached.NativeWindowHandle is var own && own!=0 && menus.Contains((IntPtr)own))continue;
                     if(++visited>1200 || timer.ElapsedMilliseconds>=(preview?550:1600)) break;
                     var c=a.Cached;
                     if(c.IsPassword) continue;
                     string kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");
                     if((c.IsOffscreen || !c.IsEnabled) && Clickable(kind) && !string.IsNullOrWhiteSpace(c.Name))view.Unusable.Add((Clean(c.Name,300),!c.IsOffscreen));
+                    // The frame around the short menu of Windows 11 says that it is off the screen. Its items know better.
+                    if(c.IsOffscreen && !(inMenu && kind is ("Window" or "Pane" or "Menu"))) continue;
+                    if(kind is not ("Text" or "Image" or "Separator") && !(kind=="Document" && view.Items.Count>0)){pending.Enqueue(a);menuParts.Enqueue(inMenu);}
                     if(c.IsOffscreen) continue;
-                    if(kind is not ("Text" or "Image" or "Separator") && !(kind=="Document" && view.Items.Count>0)) pending.Enqueue(a);
                     var rect=c.BoundingRectangle;
                     if(!c.IsEnabled || rect.IsEmpty || rect.Width<2 || rect.Height<2) continue;
                     if(a.GetCachedPropertyValue(AutomationElement.IsDialogProperty,true) is true){
@@ -688,6 +702,7 @@ public static partial class Desktop
                     if(kind=="Text") { if(label.Length>0){notes.Add(Clean(c.Name??"",300));view.Captions.Add(new(a,kind,Clean(c.Name??"",300),rect){Cell=cell});} continue; }
                     if(kind is "Group" or "Pane" or "TitleBar" or "Separator" or "Image" or "ToolBar" or "MenuBar") continue;
                     if(label.Length==0 && kind is not ("Edit" or "Document" or "ComboBox")) continue;
+                    if(inMenu && view.Items.Any(i=>i.Kind==kind && i.Label==label && i.Rect==rect)) continue; // Two menu windows can list the same item.
                     view.Items.Add(new(a,kind,label,rect){ObservedName=observedName,Full=label.EndsWith('…')?Clean(observedName,300):"",Cell=cell,
                         Selectable=a.GetCachedPropertyValue(AutomationElement.IsSelectionItemPatternAvailableProperty,true) is true});
                     string stateText=c.HasKeyboardFocus?" [focused]":"";
@@ -761,7 +776,11 @@ public static partial class Desktop
     internal static Point ActionPoint(AutomationElement node){
         var r=node.Current.BoundingRectangle;
         if(!node.Current.IsEnabled || node.Current.IsOffscreen || r.IsEmpty || r.Width<2 || r.Height<2)throw Error("The control is unavailable.");
-        return PhysicalActionPoint(r,node.TryGetClickablePoint(out var cp)?cp:null);
+        System.Windows.Point? hint=null;
+        try{if(node.TryGetClickablePoint(out var cp))hint=cp;}
+        // Something of an administrator lies over it. Take the middle; the checks right before the press say whether it is covered.
+        catch(System.ComponentModel.Win32Exception){}
+        return PhysicalActionPoint(r,hint);
     }
     internal static Point PhysicalActionPoint(System.Windows.Rect r,System.Windows.Point? hint)
     {
@@ -788,7 +807,7 @@ public static partial class Desktop
     }
     internal static bool ReceivesNow(AutomationElement node,Point p){
         if(!node.Current.IsEnabled || node.Current.IsOffscreen || !node.Current.BoundingRectangle.Contains(p.X,p.Y))return false;
-        TopAt(p);
+        TopAt(p);OwnBar.StepAside(OwnBar.Over(p));
         var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
         for(int i=0;hit!=null && i<12;++i){
             if(Automation.Compare(node,hit))return true;
@@ -990,7 +1009,7 @@ public static partial class Desktop
         if(match.Success){
             string clicked=match.Groups[1].Value;
             string whole=label.Length>0?label:LiteralName(goal);
-            if(whole.Length>0 && whole==Words(clicked))return true;
+            if(whole.Length>0 && (whole==Words(clicked) || ExactName(whole,clicked)))return true;
             if(clicked.Length>70 && clicked.EndsWith('…') && whole.StartsWith(Words(clicked)+" ",StringComparison.Ordinal))return true;
             var plain=Regex.Replace(label,@" (?:menu|(?:(?:text|edit|entry|input) )?(?:field|box|input))$","");
             if(plain!=label && LabelScore(plain,clicked)==4 || Places(label).Any(p=>LabelScore(p.Name,clicked)==4))return true;
@@ -1109,6 +1128,8 @@ public static partial class Desktop
             matches=fitting;
         }
         if(high==4)matches=Innermost(matches);
+        // "Checkout" beside "Check out": take the one written the way the request was heard.
+        if(high==4 && matches.Length>1 && matches.Where(i=>Spelled(label,Named(i))).ToArray() is {Length:>0} spelled)matches=spelled;
         bool spatial=direction is "leftmost" or "rightmost" or "left" or "right" or "top" or "bottom";
         var ordered=spatial?matches:matches.OrderBy(i=>Math.Round(i.Rect.Top/12)).ThenBy(i=>i.Rect.Left).ToArray();
         int index=spatial?DirectionalIndex(matches.Select(i=>i.Rect).ToArray(),direction):
@@ -1168,7 +1189,7 @@ public static partial class Desktop
 
     static void RequireFocus(IntPtr hwnd)
     {
-        if(GetForegroundWindow()!=hwnd || IsIconic(hwnd)) throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);
+        if(GetForegroundWindow()!=hwnd && !FrontIsMenuOf(hwnd) || IsIconic(hwnd)) throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);
         foreach(int k in new[]{16,17,18,91,92})
             if(GetAsyncKeyState(k)<0) throw new InputTakeoverException(StopReasons.Held(k),StopReason.HeldKey);
     }
@@ -1248,9 +1269,9 @@ public static partial class Desktop
                         token.ThrowIfCancellationRequested();
                     }
                     Validate();
-                    AnnounceIndependent(p,token);
+                    AnnounceIndependent(p,token,area:item.Rect);
                     // It may have moved while the pointer was on its way. One new look, then no more.
-                    if(Follow(view,item) is {} moved){item=moved;p=BesideBubble(hwnd,a,ActionPoint(a));Validate();AnnounceIndependent(p,token);}
+                    if(Follow(view,item) is {} moved){item=moved;p=BesideBubble(hwnd,a,ActionPoint(a));Validate();AnnounceIndependent(p,token,area:item.Rect);}
                     void CommitCheck(){
                         CheckLink(); checkInput?.Invoke(false);
                         if(peers.Length>0 && !Ranked())throw Error("A matching control moved. Inspect again.");
@@ -1299,11 +1320,11 @@ public static partial class Desktop
                     Focus(hwnd);
                     var point=view.PointedAt??ActionPoint(a);
                     if(!OwnsPoint(hwnd,item,point))throw Error(Covering(hwnd,point));
-                    AnnounceIndependent(point,token);
+                    AnnounceIndependent(point,token,area:item.Rect);
                     if(Follow(view,item) is {} moved){
                         item=moved;point=ActionPoint(a);
                         if(!OwnsPoint(hwnd,item,point) || !Receives(a,point))throw Error("The control is covered. Bring the app forward and try again.");
-                        AnnounceIndependent(point,token);
+                        AnnounceIndependent(point,token,area:item.Rect);
                     }
                     announced=point;
                     token.ThrowIfCancellationRequested();
@@ -1404,14 +1425,15 @@ public static partial class Desktop
                 if(!ReferenceEquals(view,RequireView(hwnd)) || focus.Current.Name!=label || !focus.TryGetCurrentPattern(ValuePattern.Pattern,out var pattern) ||
                    ((ValuePattern)pattern).Current.Value!="")throw Error("Draft field changed before writing.");
                 token.ThrowIfCancellationRequested();
-                BeforeInput();Send(keys);
+                BeforeInput();if(!PutInto(hwnd,focus,value))Send(keys);
                 DraftEvidence.ReadBack(()=>{
                     RequireFocus(hwnd);
                     var current=AutomationElement.FocusedElement;
                     if(current==null||!Automation.Compare(current,focus)||current.Current.IsPassword||current.Current.Name!=label)return null;
                     return ((ValuePattern)pattern).Current.Value;
                 },value,token);
-            }else {BeforeInput();Send(keys);}
+            }else {BeforeInput();if(!PutInto(hwnd,focus,value))Send(keys);}
+            ShowTyping(hwnd);
             return;
         }
         var (vk,modifier)=value.ToLowerInvariant() switch
@@ -1434,6 +1456,8 @@ public static partial class Desktop
     {
         [FieldOffset(0)] public int Type;
         [FieldOffset(8)] public ushort Vk;
+        [FieldOffset(8)] public int MouseX;
+        [FieldOffset(12)] public int MouseY;
         [FieldOffset(10)] public ushort Scan;
         [FieldOffset(12)] public int KeyFlags;
         [FieldOffset(16)] public int Wheel;

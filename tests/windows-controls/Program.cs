@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using DrewOrbit;
 
 // Pure checks of what a request means. No radio, screen or player is touched.
@@ -28,6 +29,19 @@ foreach(var text in new[]{
     "pause","play","next","play spotify","open spotify","play despacito","play the next video","pause the video","stop","stop spotify","play music by queen","mute the music",
     "turn down the music","why is the brightness so low","set volume to 40","\"turn off wifi\"","is the brightness of the sun high"})
     Check(Read(text)=="","left alone: "+text+" (was '"+Read(text)+"')");
+
+foreach(var (text,meaning) in new[]{
+    ("replay","media replay 0"),("Will you replay please.","media replay 0"),("replay this song","media replay 0"),("replay it from the beginning","media replay 0"),("restart the song","media replay 0"),("start this song over","media replay 0"),
+    ("play it from the beginning","media replay 0"),("go back to the start of the episode","media replay 0"),("start over the podcast","media replay 0"),
+    ("restart",""),("start over",""),("can you start over please",""),("restart it",""),("restart this",""),("restart the computer",""),("replay the last message",""),("replay what you said",""),("go to the beginning",""),
+    ("resume the two towers","media play 0  the two towers"),("resume born to run","media play 0  born to run"),("resume harry potter book 5","media play 0  harry potter book 5"),
+    ("resume",""),("resume it",""),("resume the video",""),("resume my download",""),("resume where I left off",""),("resume playing","")}){
+    string got=WindowsControl.Parse(Regex.Replace(text,"(?i)^(?:will|can) you ",""),Number) is {} c?$"{c.Kind} {c.Action} {c.Amount} {c.Scope} {c.Title}".Trim():"";
+    Check(got==meaning,$"{text} -> {meaning} (was '{got}')");
+}
+foreach(var (said,title,fits) in new[]{("born to run","Born to Run by Bruce Springsteen",true),("harry potter book 5","Harry Potter and the Order of the Phoenix",true),("the two towers","The Lord of the Rings: The Two Towers",true),
+    ("born to run","Thunder Road by Bruce Springsteen",false),("the book","The Book of Love",false),("my essay","My Way by Frank Sinatra",false),("harry potter book 5","",false),("two","Two Hearts",true)})
+    Check(WindowsControl.Fits(said,title)==fits,$"“{said}” {(fits?"is":"is not")} “{title}”");
 
 WindowsControl Get(string text)=>WindowsControl.Parse(text,Number)!;
 Check(Get("turn off wifi").Warning!=null && Get("turn off bluetooth").Warning!=null && Get("set brightness to 5").Warning!=null,"ask before cutting the person off");

@@ -9,11 +9,11 @@ dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false
 pwsh -NoProfile -File tests/Offline.ps1
 ```
 
-The build produces `artifacts/program/DrewOrbit.exe`. Offline checks build a disposable copy and redirect local settings. They do not establish live speech, browsing or takeover behavior.
+The build produces `artifacts/program/Godview.exe`. Offline checks build a disposable copy and redirect local settings. They do not establish live speech, browsing or takeover behavior.
 
 ## Install local models
 
-The Windows x64 self-contained test package includes the .NET and native application runtimes. Speech and inference weights stay outside the package and Git. GODVIEW stores them under `%LOCALAPPDATA%\Drew Orbit\Models`.
+The Windows x64 self-contained test package includes the .NET and native application runtimes. Speech and inference weights stay outside the package and Git. GODVIEW stores them under `%LOCALAPPDATA%\Godview\Models`.
 
 1. Open **Settings → Audio devices** and choose **Install speech models**.
 2. Select a Whisper option to install its additional model. The documented picker offers Automatic, tiny.en, small.en and large-v3-turbo.

@@ -20,6 +20,7 @@ internal sealed class FollowCaption:LabelSurface{
             Forms.Screen.PrimaryScreen?.DeviceName??"",screens.Select(s=>s.DeviceName).ToArray(),Visible,state);
         var area=screens.FirstOrDefault(s=>s.DeviceName==name)?.WorkingArea??Rectangle.Empty;
         if(area.Width<150 || area.Height<110)throw new InvalidOperationException();
+        if(FullScreen.Hidden(area,Quiet)){Hide();return;}
         string text=Short(words,state);
         double scale=ScaleAt(area);
         using var image=Render(text,(int)Math.Round(18*scale),Color.White,false,Math.Min((int)(510*scale),area.Width-20),state);
@@ -58,11 +59,12 @@ public partial class Popup{
         }
         if(!captionTimer.IsEnabled){captionTimer.Interval=TimeSpan.FromMilliseconds(wait+10);captionTimer.Start();}
     }
-    bool CaptionsAllowed=>mini && Live && !check && !standby && mode!=4 && IsVisible && !modal;
+    bool CaptionsAllowed=>Live && !check && !standby && mode!=4 && IsVisible && !modal;
     void ShowWords(string text,int state){
         // Words that are only heard change nothing yet. They can come from a TV. The answer
         // ends when a request is accepted, or on stop.
         if(state!=1 && FloatReply(text))return;
+        if(!mini)return; // The open window shows them itself.
         try{(floatingWords??=new FollowCaption()).Present(text,state,Desktop.Target(previous),floating?.Where);}
         catch(Exception e)when(e is InvalidOperationException or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException){
             floatingWords?.Dispose();floatingWords=null;Flow(phrase,"floating caption unavailable");

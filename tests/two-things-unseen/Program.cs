@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 if (args.Length < 2) { Console.WriteLine("Usage: TwoThingsUnseen <app folder> <list file>"); return 2; }
 string folder = Path.GetFullPath(args[0]);
 AssemblyLoadContext.Default.Resolving += (c, n) => { string f = Path.Combine(folder, n.Name + ".dll"); return File.Exists(f) ? c.LoadFromAssemblyPath(f) : null; };
-var app = Assembly.LoadFrom(Path.Combine(folder, "DrewOrbit.dll"));
+var app = Assembly.LoadFrom(Path.Combine(folder, "Godview.dll"));
 const BindingFlags Any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 var read = app.GetType("DrewOrbit.SeveralThings", true)!.GetMethod("Read", Any)!;
 var commandText = app.GetType("DrewOrbit.Actions", true)!.GetMethod("CommandText", Any)!;
@@ -18,7 +18,7 @@ var installed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
 {
     ["word"] = "Word", ["excel"] = "Excel", ["chrome"] = "Google Chrome", ["google chrome"] = "Google Chrome", ["edge"] = "Microsoft Edge", ["spotify"] = "Spotify",
     ["notepad"] = "Notepad", ["paint"] = "Paint", ["calculator"] = "Calculator", ["discord"] = "Discord", ["steam"] = "Steam", ["photos"] = "Photos",
-    ["obs studio"] = "OBS Studio", ["command and conquer"] = "Command and Conquer", ["outlook"] = "Outlook", ["file explorer"] = "File Explorer"
+    ["obs studio"] = "OBS Studio", ["obs"] = "OBS Studio", ["command and conquer"] = "Command and Conquer", ["outlook"] = "Outlook", ["file explorer"] = "File Explorer"
 };
 string? Name(string request)
 {
@@ -27,16 +27,31 @@ string? Name(string request)
     return m.Success ? installed.GetValueOrDefault(m.Groups[1].Value) : null;
 }
 
+// The browser that opens links, and the words that the app itself changes to its usual ones.
+app.GetType("DrewOrbit.SeveralThings")!.GetField("LinkBrowser", Any)?.SetValue(null, new Func<string>(() => "Google Chrome"));
+var usualWords = app.GetType("DrewOrbit.SeveralThings")!.GetMethod("Usual", Any);
+var reworded = app.GetType("DrewOrbit.SeveralThings")!.GetMethod("Reworded", Any);
+object? looser = app.GetType("DrewOrbit.SeveralThings")!.GetField("looser", Any)?.GetValue(null);
+string Usual(string s)
+{
+    if (usualWords == null) return s;
+    string t = (string)usualWords.Invoke(null, [s])!;
+    return (t == s && reworded != null && looser != null ? (string)reworded.Invoke(null, [s, looser])! : t).ToLowerInvariant();
+}
+// Two or three Windows switches and a Settings page in one sentence already have a route of their own, without the AI model.
+bool Planned(string s) => app.GetType("DrewOrbit.WindowsPlan")!.GetMethod("Parse", Any)!.Invoke(null, [((string)commandText.Invoke(null, [s])!).TrimEnd('.', '?', '!').ToLowerInvariant(), false,
+    new Func<string, int?>(n => (int?)app.GetType("DrewOrbit.Actions")!.GetMethod("SpokenNumber", Any)!.Invoke(null, [n]))]) != null;
+
 // Case, punctuation, fillers and polite words don't count. Every other word does.
 string Plain(string part)
 {
-    string t = Regex.Replace(part.ToLowerInvariant().Replace("’", "'"), @"\bwi[- ]fi\b", "wifi").Replace("'", "");
+    string t = Regex.Replace(Usual(part.Trim().ToLowerInvariant()).Replace("’", "'"), @"\bwi[- ]fi\b", "wifi").Replace("'", "");
     t = Regex.Replace(t, @"[^\p{L}\p{N}%]+", " ").Trim();
     t = Regex.Replace(t, @"\b(?:(?:can|could|would|will) you|you know|i want you to|for me|real quick|um|uh|hey|hi|okay|ok|alright|yeah|so|well|like|please|maybe|just|also|too|then|first)\b", " ");
     return Regex.Replace(t, " +", " ").Trim();
 }
 
-int split = 0, whole = 0, total = 0, shouldSplit = 0;
+int split = 0, whole = 0, total = 0, shouldSplit = 0, planned = 0;
 List<string> missed = [], wrong = [];
 foreach (string line in File.ReadAllLines(args[1]))
 {
@@ -55,6 +70,7 @@ foreach (string line in File.ReadAllLines(args[1]))
         if (got == null) whole++; else wrong.Add($"[should stay whole] {sentence}\n      got  {shown}");
         continue;
     }
+    if (got == null && Planned(sentence)) { planned++; continue; }
     if (got == null) { missed.Add($"{sentence}\n      want {want}"); continue; }
     string[] a = [.. want.Split('|').Select(Plain)], b = [.. got.Select(Plain)];
     if (a.SequenceEqual(b)) split++;
@@ -67,6 +83,7 @@ Console.WriteLine($"\nWRONG SPLITS (split though it should stay whole, or into d
 foreach (string w in wrong) Console.WriteLine("  " + w);
 Console.WriteLine($"\n{total} sentences: {shouldSplit} should split, {total - shouldSplit} should stay whole");
 Console.WriteLine($"split correctly        {split} of {shouldSplit}");
+Console.WriteLine($"done as one plan       {planned}   (whole, without the AI model)");
 Console.WriteLine($"stayed whole correctly {whole} of {total - shouldSplit}");
 Console.WriteLine($"missed splits          {missed.Count}");
 Console.WriteLine($"WRONG splits           {wrong.Count}");
