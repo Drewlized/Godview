@@ -53,6 +53,11 @@ internal static class PlainNameWindows{
         ("Orange with a price that is scrolled out of view",["new|Juicy","button|Orange|40|40","scroll|40|300|400|200","label|Total $3.50|20|900","endgroup"],"click orange",false),
         ("Orange with harmless words that are scrolled out of view",["new|Pen colour","button|Orange|40|40","scroll|40|300|400|200","label|Pick a colour for the pen|20|900|300","endgroup"],"click orange",true),
         // Last, because it leaves 1,300 labels behind.
+        ("Morning in a window titled Medication",["new|Medication","button|Morning|40|40","button|Evening|40|100"],"click morning",false),
+        ("Large, and nothing says of what",["new|Mrs Baker","button|Large|40|40","button|Small|40|100"],"click large",false),
+        ("Large under the words Text size",["new|Reader","label|Text size|40|20|300","button|Large|40|50","button|Small|40|110"],"click large",true),
+        ("Week in a calendar",["new|Calendar","button|Week|40|40","button|Month|40|100"],"click week",true),
+        ("Orange, and nothing says of what",["new|Team","button|Orange|40|40","button|Red|40|100"],"click orange",false),
         ("Orange in a window too big to read to its end",["new|Pen colour","button|Orange|40|40","many|1300"],"click orange",false),
     ];
 
