@@ -134,6 +134,12 @@ internal static class SkillTrial{
         if(process=="explorer" && GetWindow(f,4) is var owner && owner!=0){var c=new StringBuilder(120);GetClassName(f,c,120);if(c.ToString().Contains("PopupWindowSiteBridge"))f=owner;}
         GetWindowRect(f,out var b);return new(f,Desktop.Name(f),Focus(),b,Items(f),Windows(process).Length);}
 
+    static string Undo(){
+        nint h=GetForegroundWindow();Press("Alt+E");Thread.Sleep(500);
+        string text="";
+        EnumWindows((w,_)=>{var c=new StringBuilder(120);GetClassName(w,c,120);if(text=="" && IsWindowVisible(w) && c.ToString()=="#32768")text=Items(w).FirstOrDefault(i=>i.Kind=="MenuItem")?.Name??"";return true;},0);
+        Press("Esc");Press("Esc");Log("  can undo: "+text);return text;
+    }
     // +Name: there. -Name: not there. on:/off: a switch or choice by name. value:Name=text. title: focus: is a pattern.
     // full/notfull: covers the display. windows: one more or less. new: was not there before.
     static bool Holds(string e,Scene was,Scene now){
@@ -153,6 +159,8 @@ internal static class SkillTrial{
             "title"=>Regex.IsMatch(now.Title,v,RegexOptions.IgnoreCase),"focus"=>Regex.IsMatch(now.Focus,v,RegexOptions.IgnoreCase),
             "left"=>Tab(v.Split('<')[0]) is >=0 and var a && a<Tab(v.Split('<')[1]),"tabs"=>Tabs(now)-Tabs(was)==int.Parse(v),
             "full"=>full,"notfull"=>!full,"windows"=>now.Count-was.Count==int.Parse(v),
+            // What the program itself offers to undo, first entry of its Edit menu.
+            "undo"=>Undo().Contains(v,StringComparison.OrdinalIgnoreCase),
             _=>throw new Exception("unknown expectation "+e)};
     }
     static string Show(Item i)=>i.Kind+" “"+Cut(i.Name,60)+"”"+(i.Id!="" && i.Id.Length<40 && !Regex.IsMatch(i.Id,@"^\d+$|^view_")?" #"+i.Id:"")+(i.State!=""?" "+Cut(i.State,60):"");
@@ -188,7 +196,7 @@ internal static class SkillTrial{
     }
     static int profile;static bool drawn;
     static string Url(string page)=>"file:///"+Path.Combine(Files,page).Replace('\\','/');
-    static readonly Dictionary<string,string> process=new(){["chrome"]="chrome",["edge"]="msedge",["explorer"]="explorer",["settings"]="systemsettings",["obs"]="obs64",["youtube"]="chrome",["firefox"]="firefox",["vlc"]="vlc"};
+    static readonly Dictionary<string,string> process=new(){["chrome"]="chrome",["edge"]="msedge",["explorer"]="explorer",["settings"]="systemsettings",["obs"]="obs64",["youtube"]="chrome",["firefox"]="firefox",["vlc"]="vlc",["audacity"]="audacity"};
 
     static IEnumerable<string> pagesOf(int count)=>Enumerable.Range(1,count).Select(i=>"\""+Url($"page{i}.html")+"\"");
     static nint Open(Row row){
@@ -216,6 +224,14 @@ internal static class SkillTrial{
             string media=first=="-"?"":" --repeat \""+Path.Combine(Files,first)+"\"";
             using(Process.Start(new ProcessStartInfo(file,"--no-qt-privacy-ask --no-qt-updates-notif --no-qt-video-autoresize"+media){UseShellExecute=true})){}
             h=Wait(name,"VLC media player$",[],40000);Thread.Sleep(first=="-"?1200:2500);
+        }else if(row.App=="audacity"){
+            CloseAll(name);
+            string file=Environment.ExpandEnvironmentVariables(@"%ProgramFiles%\Audacity\audacity.exe");
+            using(Process.Start(new ProcessStartInfo(file,first=="-"?"":"\""+Path.Combine(Files,first)+"\""){UseShellExecute=true})){}
+            h=Wait(name,first=="-"?"^Audacity":"^tone",[],60000);Thread.Sleep(first=="-"?2500:4000);
+            // Its greeting and its question about updates are windows of their own.
+            foreach(nint w in Windows(name).Where(w=>w!=h)){Log("  closed first: "+Desktop.Name(w));PostMessage(w,0x10,0,0);}
+            Thread.Sleep(500);
         }else if(row.App=="youtube"){
             CloseAll(name);
             string data=Path.GetFullPath($"youtube-{++profile}"),page=first=="home"?"https://www.youtube.com/":"https://www.youtube.com/watch?v=aqz-KE-bpKQ";

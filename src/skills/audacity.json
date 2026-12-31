@@ -1,0 +1,1101 @@
+{
+  "format": 1,
+  "apps": [
+    "audacity"
+  ],
+  "version": "Audacity 3.7 for Windows",
+  "language": "en-US",
+  "sources": {
+    "menus": {
+      "url": "https://raw.githubusercontent.com/audacity/audacity/Audacity-3.7.5/src/menus/TrackMenus.cpp",
+      "read": "2026-12-31"
+    },
+    "effects": {
+      "url": "https://raw.githubusercontent.com/audacity/audacity/Audacity-3.7.5/resources/EffectsMenuDefaults.xml",
+      "read": "2026-12-31"
+    }
+  },
+  "skills": [
+    {
+      "id": "audacity.amplify",
+      "do": "Make it louder or quieter",
+      "say": [
+        "amplify [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals)",
+        "(make|turn|get) [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals) (louder|quieter|softer)",
+        "(boost|raise|increase|lower|reduce) [the|this|my] (volume|loudness|level|gain) [of [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals)]",
+        "+open((amplify|amplify effect))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Volume and Compression"], "role": "MenuItem"},
+        {"do": "press", "name": ["Amplify...", "Amplify"], "role": "MenuItem", "then": {"title": ["Amplify"]}}
+      ],
+      "how": "Select the part, then choose Effect, Volume and Compression, Amplify.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.compressor",
+      "do": "Even out loud and quiet parts",
+      "say": [
+        "compress [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals)",
+        "(even|level) out [the|this|my] (volume|loudness|levels|loud and quiet parts)",
+        "+open((compressor|compressor effect))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Volume and Compression"], "role": "MenuItem"},
+        {"do": "press", "name": ["Compressor...", "Compressor"], "role": "MenuItem", "then": {"title": ["Compressor"]}}
+      ],
+      "how": "Select the part, then choose Effect, Volume and Compression, Compressor.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.limiter",
+      "do": "Cap the loudest parts",
+      "say": [
+        "limit [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals)",
+        "(cap|tame) [the|this|my] (peaks|loudest parts)",
+        "+open((limiter|limiter effect))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Volume and Compression"], "role": "MenuItem"},
+        {"do": "press", "name": ["Limiter...", "Limiter"], "role": "MenuItem", "then": {"title": ["Limiter"]}}
+      ],
+      "how": "Select the part, then choose Effect, Volume and Compression, Limiter.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.normalize",
+      "do": "Bring the peak to a set level",
+      "say": [
+        "(normalize|normalise) [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals)",
+        "(normalize|normalise) [it|this|everything] [to|the] (peak|volume|peaks)",
+        "+open((normalize effect|normalise effect))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Volume and Compression"], "role": "MenuItem"},
+        {"do": "press", "name": ["Normalize...", "Normalize"], "role": "MenuItem", "then": {"title": ["Normalize"]}}
+      ],
+      "how": "Select the part, then choose Effect, Volume and Compression, Normalize.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.loudness",
+      "do": "Bring it to podcast loudness",
+      "say": [
+        "(set|bring|match) [the|this|my] [track|audio|sound|recording|song|voice|clip|selection|part|vocals] (loudness|to podcast loudness|to streaming loudness)",
+        "(normalize|normalise) [the|this|my] loudness",
+        "+open((loudness normalization|loudness normalisation))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Volume and Compression"], "role": "MenuItem"},
+        {"do": "press", "name": ["Loudness Normalization...", "Loudness Normalization"], "role": "MenuItem", "then": {"title": ["Loudness Normalization"]}}
+      ],
+      "how": "Select the part, then choose Effect, Volume and Compression, Loudness Normalization.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.fade-in",
+      "do": "Fade the start in",
+      "say": [
+        "fade [the|this|my] [track|audio|sound|recording|song|voice|clip|selection|part|vocals] in",
+        "fade in [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals)",
+        "(add|make|apply) a fade in"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Fading"], "role": "MenuItem"},
+        {"do": "press", "name": ["Fade In...", "Fade In"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Select the part, then choose Effect, Fading, Fade In.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track",
+      "undo": "Edit, Undo."
+    },
+    {
+      "id": "audacity.fade-out",
+      "do": "Fade the end out",
+      "say": [
+        "fade [the|this|my] [track|audio|sound|recording|song|voice|clip|selection|part|vocals] out",
+        "fade out [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals)",
+        "(add|make|apply) a fade out"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Fading"], "role": "MenuItem"},
+        {"do": "press", "name": ["Fade Out...", "Fade Out"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Select the part, then choose Effect, Fading, Fade Out.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track",
+      "undo": "Edit, Undo."
+    },
+    {
+      "id": "audacity.studio-fade",
+      "do": "Fade the end out smoothly",
+      "say": [
+        "(add|make|apply|do) a (studio|smooth|professional) fade out",
+        "studio fade out"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Fading"], "role": "MenuItem"},
+        {"do": "press", "name": ["Studio Fade Out...", "Studio Fade Out"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Select the part, then choose Effect, Fading, Studio Fade Out.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track",
+      "undo": "Edit, Undo."
+    },
+    {
+      "id": "audacity.pitch",
+      "do": "Change how high or low it sounds",
+      "say": [
+        "(change|raise|lower|shift) [the|this|my] (pitch|key) [of [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals)]",
+        "make [the|this|my] (voice|track|audio|sound|song) (higher|deeper|lower pitched|higher pitched)",
+        "+open((change pitch|pitch effect))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Pitch and Tempo"], "role": "MenuItem"},
+        {"do": "press", "name": ["Change Pitch...", "Change Pitch"], "role": "MenuItem", "then": {"title": ["Change Pitch"]}}
+      ],
+      "how": "Select the part, then choose Effect, Pitch and Tempo, Change Pitch.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.tempo",
+      "do": "Change the speed and keep the pitch",
+      "say": [
+        "change [the|this|my] tempo [of [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals)]",
+        "(speed up|slow down) [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals) without changing [the] pitch",
+        "+open((change tempo|tempo effect))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Pitch and Tempo"], "role": "MenuItem"},
+        {"do": "press", "name": ["Change Tempo...", "Change Tempo"], "role": "MenuItem", "then": {"title": ["Change Tempo"]}}
+      ],
+      "how": "Select the part, then choose Effect, Pitch and Tempo, Change Tempo.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.speed",
+      "do": "Change the speed and the pitch",
+      "say": [
+        "change [the|this|my] (speed|speed and pitch) [of [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals)]",
+        "(speed up|slow down) [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals)",
+        "+open((change speed|speed effect))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Pitch and Tempo"], "role": "MenuItem"},
+        {"do": "press", "name": ["Change Speed and Pitch...", "Change Speed and Pitch"], "role": "MenuItem", "then": {"title": ["Change Speed and Pitch"]}}
+      ],
+      "how": "Select the part, then choose Effect, Pitch and Tempo, Change Speed and Pitch.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.bass",
+      "do": "Change bass and treble",
+      "say": [
+        "(change|adjust|boost|raise|lower|add|turn up|turn down|more|less) [the|this|my] (bass|treble|bass and treble)",
+        "+open((bass and treble))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["EQ and Filters"], "role": "MenuItem"},
+        {"do": "press", "name": ["Bass and Treble...", "Bass and Treble"], "role": "MenuItem", "then": {"title": ["Bass and Treble"]}}
+      ],
+      "how": "Select the part, then choose Effect, EQ and Filters, Bass and Treble.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.graphic-eq",
+      "do": "Open the equalizer with sliders",
+      "say": [
+        "+open((graphic eq|graphic equalizer|graphic equaliser|equalizer|equaliser|eq))",
+        "(equalize|equalise|eq) [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["EQ and Filters"], "role": "MenuItem"},
+        {"do": "press", "name": ["Graphic EQ...", "Graphic EQ"], "role": "MenuItem", "then": {"title": ["Graphic EQ"]}}
+      ],
+      "how": "Select the part, then choose Effect, EQ and Filters, Graphic EQ.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.curve-eq",
+      "do": "Draw an equalizer curve",
+      "say": [
+        "+open((filter curve|filter curve eq|eq curve|equalizer curve|equaliser curve))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["EQ and Filters"], "role": "MenuItem"},
+        {"do": "press", "name": ["Filter Curve EQ...", "Filter Curve EQ"], "role": "MenuItem", "then": {"title": ["Filter Curve EQ"]}}
+      ],
+      "how": "Select the part, then choose Effect, EQ and Filters, Filter Curve EQ.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.high-pass",
+      "do": "Cut the low rumble",
+      "say": [
+        "(remove|cut|get rid of|reduce) [the|this|my] (low rumble|rumble|low end|low frequencies)",
+        "+open((high pass|high pass filter))",
+        "(add|apply|use) a high pass [filter]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["EQ and Filters"], "role": "MenuItem"},
+        {"do": "press", "name": ["High-Pass Filter...", "High-Pass Filter"], "role": "MenuItem", "then": {"title": ["High-Pass Filter"]}}
+      ],
+      "how": "Select the part, then choose Effect, EQ and Filters, High-Pass Filter.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.low-pass",
+      "do": "Cut the high hiss",
+      "say": [
+        "(remove|cut|reduce) [the|this|my] (high end|high frequencies|highs)",
+        "+open((low pass|low pass filter))",
+        "(add|apply|use) a low pass [filter]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["EQ and Filters"], "role": "MenuItem"},
+        {"do": "press", "name": ["Low-Pass Filter...", "Low-Pass Filter"], "role": "MenuItem", "then": {"title": ["Low-Pass Filter"]}}
+      ],
+      "how": "Select the part, then choose Effect, EQ and Filters, Low-Pass Filter.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.noise",
+      "do": "Remove background noise",
+      "say": [
+        "(remove|reduce|clean up|get rid of|cut|take out) [the|this|my] (noise|background noise|hiss|hum|static|room noise|fan noise)",
+        "(clean|clean up|denoise) [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals)",
+        "+open((noise reduction|noise removal))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Noise Removal and Repair"], "role": "MenuItem"},
+        {"do": "press", "name": ["Noise Reduction...", "Noise Reduction"], "role": "MenuItem", "then": {"title": ["Noise Reduction"]}}
+      ],
+      "how": "Select a second of only noise, choose Effect, Noise Removal and Repair, Noise Reduction, and Get Noise Profile. Then select everything, open it again and choose OK.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.clicks",
+      "do": "Remove clicks and pops",
+      "say": [
+        "(remove|reduce|get rid of|take out|fix) [the|this|my] (clicks|pops|clicks and pops|clicking|mouth clicks|crackle|crackles)",
+        "+open((click removal))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Noise Removal and Repair"], "role": "MenuItem"},
+        {"do": "press", "name": ["Click Removal...", "Click Removal"], "role": "MenuItem", "then": {"title": ["Click Removal"]}}
+      ],
+      "how": "Select the part, then choose Effect, Noise Removal and Repair, Click Removal.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.noise-gate",
+      "do": "Silence the gaps between words",
+      "say": [
+        "+open((noise gate))",
+        "(add|apply|use) a noise gate",
+        "(silence|mute|quieten) the gaps between words"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Noise Removal and Repair"], "role": "MenuItem"},
+        {"do": "press", "name": ["Noise Gate...", "Noise Gate"], "role": "MenuItem", "then": {"title": ["Noise Gate"]}}
+      ],
+      "how": "Select the part, then choose Effect, Noise Removal and Repair, Noise Gate.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.echo",
+      "do": "Add an echo",
+      "say": [
+        "add [an|some] echo [to [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals)]",
+        "+open((echo effect))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Delay and Reverb"], "role": "MenuItem"},
+        {"do": "press", "name": ["Echo...", "Echo"], "role": "MenuItem", "then": {"title": ["Echo"]}}
+      ],
+      "how": "Select the part, then choose Effect, Delay and Reverb, Echo.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.reverb",
+      "do": "Add reverb",
+      "say": [
+        "add [a|some] (reverb|room sound) [to [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals)]",
+        "make it sound like a (big room|hall|church|large room)",
+        "+open((reverb|reverb effect))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Delay and Reverb"], "role": "MenuItem"},
+        {"do": "press", "name": ["Reverb...", "Reverb"], "role": "MenuItem", "then": {"title": ["Reverb"]}}
+      ],
+      "how": "Select the part, then choose Effect, Delay and Reverb, Reverb.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.distortion",
+      "do": "Add distortion",
+      "say": [
+        "add [a|some] distortion [to [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals)]",
+        "distort [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals)",
+        "+open((distortion|distortion effect))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Distortion and Modulation"], "role": "MenuItem"},
+        {"do": "press", "name": ["Distortion...", "Distortion"], "role": "MenuItem", "then": {"title": ["Distortion"]}}
+      ],
+      "how": "Select the part, then choose Effect, Distortion and Modulation, Distortion.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.reverse",
+      "do": "Play it backwards",
+      "say": [
+        "reverse [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals)",
+        "(play|turn|make|flip) [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals) backwards"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Special"], "role": "MenuItem"},
+        {"do": "press", "name": ["Reverse...", "Reverse"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Select the part, then choose Effect, Special, Reverse.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track",
+      "undo": "Edit, Undo."
+    },
+    {
+      "id": "audacity.invert",
+      "do": "Turn the wave upside down",
+      "say": [
+        "invert [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals)",
+        "(flip|invert) [the|this|my] (phase|polarity|waveform)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Special"], "role": "MenuItem"},
+        {"do": "press", "name": ["Invert...", "Invert"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Select the part, then choose Effect, Special, Invert.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track",
+      "undo": "Edit, Undo."
+    },
+    {
+      "id": "audacity.truncate",
+      "do": "Shorten the silences",
+      "say": [
+        "(remove|cut|shorten|delete|truncate|trim|get rid of) [the|this|my] (silence|silences|long pauses|pauses|dead air|gaps)",
+        "+open((truncate silence))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Special"], "role": "MenuItem"},
+        {"do": "press", "name": ["Truncate Silence...", "Truncate Silence"], "role": "MenuItem", "then": {"title": ["Truncate Silence"]}}
+      ],
+      "how": "Select the part, then choose Effect, Special, Truncate Silence.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.vocals",
+      "do": "Take out or keep only the vocals",
+      "say": [
+        "(remove|isolate|extract|separate|reduce|take out) [the|this|my] (vocals|voice|singing|singer|vocal)",
+        "+open((vocal reduction|vocal isolation|vocal reduction and isolation))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Special"], "role": "MenuItem"},
+        {"do": "press", "name": ["Vocal Reduction and Isolation...", "Vocal Reduction and Isolation"], "role": "MenuItem", "then": {"title": ["Vocal Reduction and Isolation"]}}
+      ],
+      "how": "Select the part, then choose Effect, Special, Vocal Reduction and Isolation.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.repeat",
+      "do": "Repeat this part",
+      "say": [
+        "(repeat|loop) [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals) (several times|a few times|again and again|many times)",
+        "+open((repeat effect))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Special"], "role": "MenuItem"},
+        {"do": "press", "name": ["Repeat...", "Repeat"], "role": "MenuItem", "then": {"title": ["Repeat"]}}
+      ],
+      "how": "Select the part, then choose Effect, Special, Repeat.",
+      "source": "effects",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.plugins",
+      "do": "Manage the effects and plugins",
+      "say": [
+        "+open((plugin manager|plugins|plug ins|effect plugins|add remove plugins))",
+        "(manage|add|install|enable) [new|my|the] (plugins|plug ins|effects)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Plugin Manager"], "role": "MenuItem", "then": {"title": ["Manage Plugins", "Plugin Manager"]}}
+      ],
+      "how": "Choose Effect, Plugin Manager.",
+      "source": "menus",
+      "checked": "page"
+    },
+    {
+      "id": "audacity.export",
+      "do": "Export the audio as a file",
+      "say": [
+        "export [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals)",
+        "export [this|it|the project|everything] [as|to] [a|an] (mp3|wav|ogg|flac|audio file|sound file)",
+        "(turn|make) this into (an mp3|a wav|an audio file)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Export Audio..."], "role": "MenuItem", "then": {"title": ["Export Audio"]}}
+      ],
+      "how": "Choose File, Export Audio, pick the format and the place.",
+      "source": "menus",
+      "checked": "page"
+    },
+    {
+      "id": "audacity.export-labels",
+      "do": "Export the labels",
+      "say": [
+        "export [the|this|my] (labels|label track|markers|chapters)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Export Other"], "role": "MenuItem"},
+        {"do": "press", "name": ["Export Labels..."], "role": "MenuItem", "then": {"title": ["Export Labels As"]}}
+      ],
+      "how": "Choose File, Export Other, Export Labels.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "a label track"
+    },
+    {
+      "id": "audacity.import",
+      "do": "Add a sound file to the project",
+      "say": [
+        "(import|add|bring in) (a|an|another|some|the|my) (audio file|sound file|song|audio|track from a file|mp3|wav|recording)",
+        "import (audio|music|sound)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Import"], "role": "MenuItem"},
+        {"do": "press", "name": ["Audio..."], "role": "MenuItem", "then": {"title": ["Select one or more files"]}}
+      ],
+      "how": "Choose File, Import, Audio.",
+      "source": "menus",
+      "checked": "page"
+    },
+    {
+      "id": "audacity.import-labels",
+      "do": "Add labels from a file",
+      "say": [
+        "(import|load) (labels|a label file|the labels|my labels)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Import"], "role": "MenuItem"},
+        {"do": "press", "name": ["Labels..."], "role": "MenuItem", "then": {"title": ["Select a text file containing labels"]}}
+      ],
+      "how": "Choose File, Import, Labels.",
+      "source": "menus",
+      "checked": "page"
+    },
+    {
+      "id": "audacity.open-project",
+      "do": "Open a project or sound file",
+      "say": [
+        "(open|load) (a|another|my|the|an) (project|audacity project|audio file|sound file)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Open..."], "role": "MenuItem", "then": {"title": ["Select one or more files"]}}
+      ],
+      "how": "Choose File, Open.",
+      "source": "menus",
+      "checked": "page"
+    },
+    {
+      "id": "audacity.trim",
+      "do": "Keep only the selected part",
+      "say": [
+        "(trim|crop) [the|this|my] (audio|track|clip|recording) [to the selection|to this part]",
+        "keep only (the selection|this part|the selected part|what i selected)",
+        "(remove|delete) everything (else|except the selection|but the selection|outside the selection)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Remove Special"], "role": "MenuItem"},
+        {"do": "press", "name": ["Trim Audio"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Remove Special, Trim Audio.",
+      "source": "menus",
+      "checked": "page",
+      "undo": "Edit, Undo.",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.silence-part",
+      "do": "Make the selected part silent",
+      "say": [
+        "(silence|mute|blank out|make silent) (the selection|this part|the selected part|this section)",
+        "replace (the selection|this part|this section) with silence"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Remove Special"], "role": "MenuItem"},
+        {"do": "press", "name": ["Silence Audio"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Remove Special, Silence Audio.",
+      "source": "menus",
+      "checked": "page",
+      "undo": "Edit, Undo.",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.split",
+      "do": "Split the clip here",
+      "say": [
+        "split [the|this|my] (clip|track|audio|recording) [here|at the cursor|at this point|now]",
+        "(cut|divide) [the|this|my] (clip|track|audio) in two"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Audio Clips"], "role": "MenuItem"},
+        {"do": "press", "name": ["Split"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Audio Clips, Split.",
+      "source": "menus",
+      "checked": "page",
+      "undo": "Edit, Undo."
+    },
+    {
+      "id": "audacity.split-new",
+      "do": "Move this part to a new track",
+      "say": [
+        "(split|move|put) (this part|the selection|the selected part|it) (to|into|on|in) (a new|its own|another) track"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Audio Clips"], "role": "MenuItem"},
+        {"do": "press", "name": ["Split New"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Audio Clips, Split New.",
+      "source": "menus",
+      "checked": "page",
+      "undo": "Edit, Undo.",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.join",
+      "do": "Join the clips",
+      "say": [
+        "(join|merge|glue|combine) [the|this|my] (clips|pieces|parts)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Audio Clips"], "role": "MenuItem"},
+        {"do": "press", "name": ["Join"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Audio Clips, Join.",
+      "source": "menus",
+      "checked": "page",
+      "undo": "Edit, Undo.",
+      "needs": "the clips selected"
+    },
+    {
+      "id": "audacity.label",
+      "do": "Put a label here",
+      "say": [
+        "(add|put|make|set|create) (a|another|new) [new] (label|marker) [here|at the selection|at the cursor|on this part]",
+        "(label|mark) this (part|spot|place|section)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Labels"], "role": "MenuItem"},
+        {"do": "press", "name": ["Add Label at Selection"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Labels, Add Label at Selection, then type its name.",
+      "source": "menus",
+      "checked": "page"
+    },
+    {
+      "id": "audacity.label-editor",
+      "do": "Edit all labels in a list",
+      "say": [
+        "+open((label editor|labels|list of labels))",
+        "(edit|change|rename) [the|this|my] (labels|markers)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Labels"], "role": "MenuItem"},
+        {"do": "press", "name": ["Label Editor"], "role": "MenuItem", "then": {"title": ["Edit Labels"]}}
+      ],
+      "how": "Choose Edit, Labels, Label Editor.",
+      "source": "menus",
+      "checked": "page"
+    },
+    {
+      "id": "audacity.preferences",
+      "do": "Open the settings",
+      "say": [
+        "+open(([audacity] settings|[audacity] preferences|[audacity] options))",
+        "+change(([audacity] settings|[audacity] preferences|[audacity] options))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Preferences..."], "role": "MenuItem", "then": {"title": ["Preferences"]}}
+      ],
+      "how": "Choose Edit, Preferences.",
+      "source": "menus",
+      "checked": "page"
+    },
+    {
+      "id": "audacity.history",
+      "do": "See the list of changes",
+      "say": [
+        "+open((history|undo history|edit history|list of changes))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["History"], "role": "MenuItem", "then": {"title": ["History"]}}
+      ],
+      "how": "Choose View, History.",
+      "source": "menus",
+      "checked": "page"
+    },
+    {
+      "id": "audacity.mixer",
+      "do": "Open the mixer",
+      "say": [
+        "+open((mixer|mixer board|mixing board|mixing desk))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Mixer"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Mixer.",
+      "source": "menus",
+      "checked": "page"
+    },
+    {
+      "id": "audacity.zoom-selection",
+      "do": "Zoom in on the selected part",
+      "say": [
+        "zoom [in] (to|on) (the selection|this part|the selected part)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Zoom"], "role": "MenuItem"},
+        {"do": "press", "name": ["Zoom to Selection"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Zoom, Zoom to Selection.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.fit-width",
+      "do": "See the whole project",
+      "say": [
+        "(fit|show) [the|this|my] (whole|entire) (project|track|recording|song) [in|on] [the] [window|screen]",
+        "fit [it|everything|the project] to [the] (width|window)",
+        "zoom [all the way] out to (everything|the whole project|the whole track)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Track Size"], "role": "MenuItem"},
+        {"do": "press", "name": ["Fit to Width"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Track Size, Fit to Width.",
+      "source": "menus",
+      "checked": "page"
+    },
+    {
+      "id": "audacity.fit-height",
+      "do": "See all tracks at once",
+      "say": [
+        "(fit|show|see) [me] all [the|my] tracks [at once|in the window|on the screen]",
+        "fit [it|everything|the tracks] to [the] height"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Track Size"], "role": "MenuItem"},
+        {"do": "press", "name": ["Fit to Height"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Track Size, Fit to Height.",
+      "source": "menus",
+      "checked": "page"
+    },
+    {
+      "id": "audacity.clipping",
+      "do": "Mark where it is too loud",
+      "say": [
+        "+show((clipping|clipped parts|clipping in the waveform))",
+        "where (is|does) [it|the audio] (clipping|clip|too loud)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Show Clipping in Waveform"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Show Clipping in Waveform.",
+      "source": "menus",
+      "checked": "page",
+      "undo": "The same menu entry again."
+    },
+    {
+      "id": "audacity.mono-track",
+      "do": "Add a mono track",
+      "say": [
+        "(add|make|create|insert|new) [a|another|new] [new] (mono|audio) track"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tracks"], "role": "MenuItem"},
+        {"do": "press", "name": ["Add New"], "role": "MenuItem"},
+        {"do": "press", "name": ["Mono Track"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Tracks, Add New, Mono Track.",
+      "source": "menus",
+      "checked": "page",
+      "undo": "Edit, Undo."
+    },
+    {
+      "id": "audacity.stereo-track",
+      "do": "Add a stereo track",
+      "say": [
+        "(add|make|create|insert|new) [a|another|new] [new] stereo track"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tracks"], "role": "MenuItem"},
+        {"do": "press", "name": ["Add New"], "role": "MenuItem"},
+        {"do": "press", "name": ["Stereo Track"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Tracks, Add New, Stereo Track.",
+      "source": "menus",
+      "checked": "page",
+      "undo": "Edit, Undo."
+    },
+    {
+      "id": "audacity.label-track",
+      "do": "Add a label track",
+      "say": [
+        "(add|make|create|insert|new) [a|another|new] [new] (label|marker) track"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tracks"], "role": "MenuItem"},
+        {"do": "press", "name": ["Add New"], "role": "MenuItem"},
+        {"do": "press", "name": ["Label Track"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Tracks, Add New, Label Track.",
+      "source": "menus",
+      "checked": "page",
+      "undo": "Edit, Undo."
+    },
+    {
+      "id": "audacity.to-mono",
+      "do": "Turn stereo into mono",
+      "say": [
+        "(make|turn|convert|mix) [the|this|my] (track|audio|sound|recording|song|voice|clip|selection|part|vocals) [down] [to|into] mono",
+        "(convert|mix) stereo [down] (to|into) mono"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tracks"], "role": "MenuItem"},
+        {"do": "press", "name": ["Mix"], "role": "MenuItem"},
+        {"do": "press", "name": ["Mix Stereo Down to Mono"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Tracks, Mix, Mix Stereo Down to Mono.",
+      "source": "menus",
+      "checked": "page",
+      "undo": "Edit, Undo.",
+      "needs": "a selected stereo track"
+    },
+    {
+      "id": "audacity.mix-new",
+      "do": "Mix the tracks into a new one",
+      "say": [
+        "(mix|combine|merge|render|bounce) [all] [the|my|these] tracks [together] [into|to] [a|one] [new|single] [track]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tracks"], "role": "MenuItem"},
+        {"do": "press", "name": ["Mix"], "role": "MenuItem"},
+        {"do": "press", "name": ["Mix and Render to New Track"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Tracks, Mix, Mix and Render to New Track.",
+      "source": "menus",
+      "checked": "page",
+      "undo": "Edit, Undo.",
+      "needs": "the tracks selected"
+    },
+    {
+      "id": "audacity.mute-all",
+      "do": "Mute all tracks",
+      "say": [
+        "mute (all|every) [the|my] (tracks|track)",
+        "mute everything"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tracks"], "role": "MenuItem"},
+        {"do": "press", "name": ["Mute/Unmute"], "role": "MenuItem"},
+        {"do": "press", "name": ["Mute All Tracks"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Tracks, Mute/Unmute, Mute All Tracks.",
+      "source": "menus",
+      "checked": "page",
+      "undo": "Tracks, Mute/Unmute, Unmute All Tracks."
+    },
+    {
+      "id": "audacity.unmute-all",
+      "do": "Unmute all tracks",
+      "say": [
+        "unmute (all|every) [the|my] (tracks|track)",
+        "unmute everything"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tracks"], "role": "MenuItem"},
+        {"do": "press", "name": ["Mute/Unmute"], "role": "MenuItem"},
+        {"do": "press", "name": ["Unmute All Tracks"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Tracks, Mute/Unmute, Unmute All Tracks.",
+      "source": "menus",
+      "checked": "page"
+    },
+    {
+      "id": "audacity.align",
+      "do": "Line the tracks up behind each other",
+      "say": [
+        "(align|line up|put) [the|my|these] tracks (end to end|one after another|one after the other|behind each other)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tracks"], "role": "MenuItem"},
+        {"do": "press", "name": ["Align Tracks"], "role": "MenuItem"},
+        {"do": "press", "name": ["Align End to End"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Tracks, Align Tracks, Align End to End.",
+      "source": "menus",
+      "checked": "page",
+      "undo": "Edit, Undo.",
+      "needs": "the tracks selected"
+    },
+    {
+      "id": "audacity.align-start",
+      "do": "Start the tracks together",
+      "say": [
+        "(align|line up|start) [the|my|these] tracks (together|at the same time|at the start)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tracks"], "role": "MenuItem"},
+        {"do": "press", "name": ["Align Tracks"], "role": "MenuItem"},
+        {"do": "press", "name": ["Align Together"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Tracks, Align Tracks, Align Together.",
+      "source": "menus",
+      "checked": "page",
+      "undo": "Edit, Undo.",
+      "needs": "the tracks selected"
+    },
+    {
+      "id": "audacity.rescan",
+      "do": "Find a microphone that was plugged in",
+      "say": [
+        "(rescan|refresh|find|search for|detect) [the|my] (audio devices|devices|microphones|sound devices|new microphone|new mic)",
+        "(audacity|it) (can't|cannot|doesn't|does not) (see|find) my (microphone|mic|headset|interface)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Transport"], "role": "MenuItem"},
+        {"do": "press", "name": ["Rescan Audio Devices"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Transport, Rescan Audio Devices.",
+      "source": "menus",
+      "checked": "page"
+    },
+    {
+      "id": "audacity.tone",
+      "do": "Make a test tone",
+      "say": [
+        "(make|create|generate|add|insert) a [test] (tone|beep|sine wave)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Generate"], "role": "MenuItem"},
+        {"do": "press", "name": ["Tone...", "Tone"], "role": "MenuItem", "then": {"title": ["Tone"]}}
+      ],
+      "how": "Choose Generate, Tone.",
+      "source": "menus",
+      "checked": "page"
+    },
+    {
+      "id": "audacity.gen-silence",
+      "do": "Add silence",
+      "say": [
+        "(insert|add|generate|make|put in) [some|a bit of|a few seconds of] silence"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Generate"], "role": "MenuItem"},
+        {"do": "press", "name": ["Silence...", "Silence"], "role": "MenuItem", "then": {"title": ["Silence"]}}
+      ],
+      "how": "Choose Generate, Silence.",
+      "source": "menus",
+      "checked": "page"
+    },
+    {
+      "id": "audacity.noise-gen",
+      "do": "Make white or pink noise",
+      "say": [
+        "(make|create|generate|add) [some] (white noise|pink noise|brown noise|noise)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Generate"], "role": "MenuItem"},
+        {"do": "press", "name": ["Noise...", "Noise"], "role": "MenuItem", "then": {"title": ["Noise"]}}
+      ],
+      "how": "Choose Generate, Noise.",
+      "source": "menus",
+      "checked": "page"
+    },
+    {
+      "id": "audacity.click-track",
+      "do": "Make a metronome track",
+      "say": [
+        "(make|create|generate|add) a (click track|metronome|metronome track|rhythm track|beat track)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Generate"], "role": "MenuItem"},
+        {"do": "press", "name": ["Rhythm Track...", "Rhythm Track"], "role": "MenuItem", "then": {"title": ["Rhythm Track"]}}
+      ],
+      "how": "Choose Generate, Rhythm Track.",
+      "source": "menus",
+      "checked": "page"
+    },
+    {
+      "id": "audacity.spectrum",
+      "do": "See the frequencies",
+      "say": [
+        "(show|plot|see|analyze|analyse|check) [me] [the|this|my] (spectrum|frequencies|frequency spectrum|frequency plot)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Analyze"], "role": "MenuItem"},
+        {"do": "press", "name": ["Plot Spectrum...", "Plot Spectrum"], "role": "MenuItem", "then": {"title": ["Frequency Analysis"]}}
+      ],
+      "how": "Choose Analyze, Plot Spectrum.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.find-clipping",
+      "do": "Find the clipped parts",
+      "say": [
+        "(find|look for|mark|search for) [the] (clipping|clipped parts|clipped audio)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Analyze"], "role": "MenuItem"},
+        {"do": "press", "name": ["Find Clipping...", "Find Clipping"], "role": "MenuItem", "then": {"title": ["Find Clipping"]}}
+      ],
+      "how": "Choose Analyze, Find Clipping.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.label-sounds",
+      "do": "Put labels on the parts with sound",
+      "say": [
+        "(label|mark|find) [the|all] (sounds|parts with sound|words|sentences|spoken parts)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Analyze"], "role": "MenuItem"},
+        {"do": "press", "name": ["Label Sounds...", "Label Sounds"], "role": "MenuItem", "then": {"title": ["Label Sounds"]}}
+      ],
+      "how": "Choose Analyze, Label Sounds.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "a selected part of a track"
+    },
+    {
+      "id": "audacity.macros",
+      "do": "Do the same steps for many files",
+      "say": [
+        "+open((macros|macro manager))",
+        "(batch process|process|convert) (many|several|multiple|a lot of|all my) (files|recordings|songs)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Macro Manager..."], "role": "MenuItem", "then": {"title": ["Manage Macros"]}}
+      ],
+      "how": "Choose Tools, Macro Manager.",
+      "source": "menus",
+      "checked": "page"
+    }
+  ]
+}
