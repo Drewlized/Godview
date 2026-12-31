@@ -215,7 +215,8 @@ public partial class Popup
                 ()=>{var v=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Accessibility")?.GetValue("TextScaleFactor") is int size?size:100;
                     string Where(nint h){if(h==0)return "gone";GetWindowRect(h,out var q);return $"{q.L} to {q.R}";}
                     nint n=All().FirstOrDefault(h=>Desktop.Name(h).StartsWith("my notes")),c=All().FirstOrDefault(h=>Desktop.Name(h).StartsWith("Garden"));int half=(int)SystemParameters.PrimaryScreenWidth/2;bool ok=false;
-                    if(n!=0 && c!=0){GetWindowRect(n,out var q);GetWindowRect(c,out var w);ok=q.L<40 && Math.Abs(q.R-half)<60 && Math.Abs(w.L-half)<60 && w.R>half*2-60;}
+                    if(n!=0 && c!=0){GetWindowRect(n,out var q);GetWindowRect(c,out var w);// The browser gets no narrower than about 640, so on this small screen the notes take what is left.
+                        ok=q.L<40 && Math.Abs(q.R-w.L)<60 && w.L<half+60 && w.L>half/2 && w.R>half*2-60;}
                     return (v>100 && ok,$"text size {v}, notes {Where(n)}, browser {Where(c)}, half {half}");}),
             new("tuesday","Change Tuesday to Thursday everywhere in here except the title, and tell me how many you changed.",
                 ()=>Note("plan.txt","Tuesday plan\r\n\r\nOn Tuesday we pack.\r\nTuesday evening is the dinner.\r\nCall Kim before Tuesday.\r\nThe van comes on Tuesday, and Tuesday night we leave.\r\n"),

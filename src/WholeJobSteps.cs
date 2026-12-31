@@ -240,6 +240,9 @@ public static partial class Desktop
     /// Saves the open document. With a name it becomes a new file there, and an existing file is never replaced.
     /// Without a name it is the app's own Save, for a document that has a file already.
     /// </summary>
+    static string FocusName(){
+        try{return AutomationElement.FocusedElement is {} f?Clean(f.Current.Name??"",40):"";}catch(Exception e)when(TextGone(e)){return "";}
+    }
     internal static (bool Saved,string Text) SaveNow(IntPtr h,string name,string place,Action ready,CancellationToken token){
         uint pid=Check(h);string process=ProcessName(pid);
         if(!Saves(h))return (false,"I can save in Notepad, Paint, Word, Excel and PowerPoint for now. Please save this one yourself.");
@@ -303,10 +306,17 @@ public static partial class Desktop
                 if(i>0 && i%10==0)try{
                     if(AutomationElement.FromHandle(dialog).FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.AutomationIdProperty,"1001"),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit))) is {} fresh && fresh.TryGetCurrentPattern(ValuePattern.Pattern,out var p)){box=fresh;words=p;}
                 }catch(Exception e)when(TextGone(e)){}
-                try{if(i%5==0)box.SetFocus();inBox=AutomationElement.FocusedElement is {} f && Automation.Compare(f,box);}catch(Exception e)when(TextGone(e)){}
+                // Alt and N is the key of this box in every language that Windows' own test computers have. It helps where setting the focus from outside does nothing.
+                if(i is 12 or 28){ready();if(GetForegroundWindow()!=dialog)throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);Send(Key(18),Key(78),Key(78,2),Key(18,2));}
+                try{
+                    if(i%5==0 && i is not (15 or 30))box.SetFocus();
+                    if(AutomationElement.FocusedElement is {} f && InWindow(dialog,f))
+                        if(Automation.Compare(f,box))inBox=true;
+                        else if(f.Current.ControlType==ControlType.Edit && f.Current.AutomationId=="1001" && f.TryGetCurrentPattern(ValuePattern.Pattern,out var own)){box=f;words=own;inBox=true;}
+                }catch(Exception e)when(TextGone(e)){}
                 if(!inBox && token.WaitHandle.WaitOne(80))token.ThrowIfCancellationRequested();
             }
-            if(!inBox)return (false,"I can’t get into the name box of the save window. Please finish it there.");
+            if(!inBox)return (false,$"I can’t get into the name box of the save window{(FocusName() is {Length:>0} at?$", “{at}” has the cursor":"")}. Please finish it there.");
             ready();if(GetForegroundWindow()!=dialog)throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);
             Press(65,true);
             Send(full.SelectMany(c=>new[]{Key(0,4,c),Key(0,6,c)}).ToArray());

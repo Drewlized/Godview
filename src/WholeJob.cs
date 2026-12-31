@@ -184,7 +184,7 @@ internal static class WholeJob
         Regex.Match(parts[2],@"^(?:turn|switch) (?<way>on|off) (?:the |my )?(?<name>.+)$|^(?:turn|switch) (?:the |my )?(?<name>.+) (?<way>on|off)$",Loose) is {Success:true} m && !Regex.IsMatch(m.Groups["name"].Value,"^(?:it|this|that|them)$",Loose)?
         (m.Groups["name"].Value,m.Groups["way"].Value.Equals("on",StringComparison.OrdinalIgnoreCase)):null;
     /// <summary>The frame of a window and of a browser is not part of a job. A small model likes to press the first button it sees.</summary>
-    internal static string WithoutFrame(string tree,string goal,bool browser)=>Regex.Replace(tree,@"(?m)^\d+ (?:Button|MenuItem|SplitButton|TabItem) (?<name>Minimize|Maximize|Restore|(?<=MenuItem )System(?= \[row 1/)"+
+    internal static string WithoutFrame(string tree,string goal,bool browser)=>Regex.Replace(tree,@"(?m)^\d+ (?:Button|MenuItem|SplitButton|TabItem) (?<name>Minimize|Maximize|Restore|(?<=MenuItem )System(?= \[row 1/)|(?<=Button )Close(?= \[row 1/)"+
         (browser?@"|New Tab|File|View site information|Extensions|Bookmark this tab|You|Chrome|Google Chrome|Search tabs|Tab search|Side panel|Customize and control Google Chrome|Settings and more|Not secure":"")+@")\b(?=\s*(?:\[|\r?$)).*\r?\n?",
         // "Go to System" means the page in Settings, never the menu of the window itself.
         m=>m.Groups["name"].Value!="System" && Regex.IsMatch(goal,@"\b"+Regex.Escape(m.Groups["name"].Value)+@"\b",Loose)?m.Value:"");
@@ -275,6 +275,23 @@ internal static class WholeJob
         }
         return new("","",(said.Count>0?$"I pressed {string.Join(", ",said)}.":"")+(before.Count>0?$" {string.Join(", ",before)} {(before.Count==1?"was":"were")} chosen already.":"")+(Limited(goal)?" I left out what you said not to do.":"") is var text?text.Trim():"",false);
     }
+    static readonly Regex writes=new("^"+Polite+@"(?:write|type|note|jot|put|enter|add)\b(?! (?:it |that |this |them )?(?:in|into|to) (?:the |a )?(?:cart|basket|folder|bin))",Loose);
+    /// <summary>"Find …, open Notepad and write … there": nothing comes after the writing, except saving. What was written has the number or the lines that were asked for.</summary>
+    internal static bool EndsWithWriting(string goal,string written){
+        if(Limited(goal))return false;
+        var parts=Parts(goal).Select(p=>Regex.Replace(p,@"\s+and save\b.*$","",Loose)).Where(p=>!Regex.IsMatch(p,"^"+Polite+@"(?:save|name|call)\b",Loose)).ToArray();
+        if(parts.Length==0 || !writes.IsMatch(parts[^1]) || parts[..^1].Any(p=>!Regex.IsMatch(p,"^"+Polite+@"(?:open|start|launch|find|look|read|check|get|see|work out|calculate|figure out|go to)\b",Loose)))return false;
+        string all=Plain(goal);
+        if(Regex.IsMatch(all,@"\b(?:numbers?|prices?|how (?:much|many|high|old|long|far)|date|total|sum|answer|times|plus|minus)\b",Loose) && !written.Any(char.IsDigit))return false;
+        // "Five things": as many lines, or as many parts in one line.
+        if(Regex.Match(all,@"\b(?<n>[2-9]|two|three|four|five|six|seven|eight|nine|ten) (?:things|items|lines|names|ideas|points|reasons)\b",Loose) is {Success:true} m){
+            int n=int.TryParse(m.Groups["n"].Value,out int d)?d:Array.IndexOf("two three four five six seven eight nine ten".Split(' '),m.Groups["n"].Value.ToLowerInvariant())+2;
+            return written.Split('\n').Count(l=>l.Trim()!="")==n;
+        }
+        return written.Trim().Length>0;
+    }
+    /// <summary>Whether these words are in the text now, however the program breaks its lines.</summary>
+    internal static bool Stands(string? page,string written)=>page!=null && Regex.Replace(page,@"\s+"," ").Contains(Regex.Replace(written,@"\s+"," ").Trim(),StringComparison.Ordinal);
     internal static string Missing(string[] names)=>names.Length==0?"":" The request names these, and they were not pressed yet: "+string.Join(", ",names.Select(n=>"“"+n+"”"))+".";
 
     /// <summary>"The details from my note" and a form: the person named both ends.</summary>
