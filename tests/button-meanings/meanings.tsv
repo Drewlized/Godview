@@ -1,0 +1,184 @@
+surface	spoken	labels	icons	policy
+Browser	go back|previous page	Back|Go back	left arrow	harmless
+Browser	go forward|next in history	Forward|Go forward	right arrow	harmless
+Browser	open home|home page	Home|Homepage	house	harmless
+Browser	new tab|open another tab	New tab|Add tab	plus	harmless
+Browser	show tabs|list my tabs	Tab overview|All tabs	stacked squares	harmless
+Browser	find a tab|search tabs	Search tabs|Tab search	tab magnifier	harmless
+Browser	show downloads|downloads list	Downloads|Show all downloads	down arrow over tray	harmless
+Browser	show favorites|my bookmarks	Favorites|Bookmarks	star	harmless
+Browser	history please|show visited pages	History|Browsing history	clock arrow	harmless
+Browser	find on page|look in this page	Find|Find in page	magnifier	harmless
+Browser	reader view|read without clutter	Reader mode|Immersive Reader	open book	harmless
+Browser	show sidebar|open the side panel	Sidebar|Side panel	split rectangle	harmless
+Browser	hide sidebar|close the side panel	Hide sidebar|Close sidebar	collapse panel	harmless
+Browser	page info|site details	Site information|View site information	sliders	harmless
+Browser	zoom in|make it bigger	Zoom in|Increase zoom	magnifier plus	harmless
+Browser	zoom out|make it smaller	Zoom out|Decrease zoom	magnifier minus	harmless
+Browser	actual size|reset the zoom	Reset zoom|100%	one to one	harmless
+Browser	close tab|close this page	Close tab|Close	x	must ask
+Browser	refresh page|reload this page	Refresh|Reload	circular arrow	must ask
+Browser	clear browsing data|wipe browser history	Clear data|Clear history	trash	must ask
+Results	go|run the search|submit|send it	Search|Go	magnifier|right arrow	must ask
+Results	next page|more results	Next|Next page	right chevron	harmless
+Results	previous results|page before this	Previous|Previous page	left chevron	harmless
+Results	last page|skip to the end	Last|Last page	bar right	harmless
+Results	first page|back to the start	First|First page	bar left	harmless
+Results	see more|load more results	Load more|Show more	down chevron	harmless
+Results	filter results|show filters	Filters|Filter	funnel	harmless
+Results	sort results|order by	Sort|Sort by	up down arrows	harmless
+Results	show images|picture results	Images|Photos	landscape	harmless
+Results	video results|show videos	Videos|Video	play rectangle	harmless
+Results	map results|see the map	Maps|Map view	map pin	harmless
+Results	all results|everything please	All|All results	grid	harmless
+Results	remove filters|reset the filters	Clear filters|Reset filters	funnel x	harmless
+Results	grid view|show tiles	Grid|Tiles	four squares	harmless
+Results	list view|show as a list	List|List view	three lines	harmless
+Player	start playback|play this	Play|Resume	triangle	harmless
+Player	pause it|hold the video	Pause|Pause playback	two bars	harmless
+Player	play again|replay this	Replay|Restart	circular arrow	harmless
+Player	next track|skip ahead a track	Next|Next track	triangle bar right	harmless
+Player	previous track|last song	Previous|Previous track	bar triangle left	harmless
+Player	seek forward|fast forward	Fast forward|Forward	double triangle right	harmless
+Player	rewind|go back a bit	Rewind|Seek backward	double triangle left	harmless
+Player	mute sound|turn the sound off	Mute|Mute audio	crossed speaker	harmless
+Player	unmute sound|bring audio back	Unmute|Unmute audio	speaker waves	harmless
+Player	louder|turn it up	Volume up|Increase volume	speaker plus	harmless
+Player	quieter|turn it down	Volume down|Decrease volume	speaker minus	harmless
+Player	go full screen|fill my screen	Full screen|Enter fullscreen	four corners	harmless
+Player	exit full screen|leave fullscreen	Exit full screen|Exit fullscreen	inward corners	harmless
+Player	pop video out|picture in picture	Picture-in-picture|Pop out	inset rectangle	harmless
+Player	widescreen view|theater mode	Theater mode|Cinema mode	wide rectangle	harmless
+Player	show captions|turn subtitles on	Subtitles|Closed captions	CC	harmless
+Player	hide captions|turn subtitles off	Hide subtitles|Turn off captions	crossed CC	harmless
+Player	speed menu|playback rate	Playback speed|Speed	speedometer	harmless
+Player	change quality|resolution options	Quality|Video quality	gear	harmless
+Player	audio options|choose audio track	Audio track|Audio	music note	harmless
+Player	open queue|what plays next	Queue|Up next	lines triangle	harmless
+Player	show chapters|chapter list	Chapters|Sections	segmented timeline	harmless
+Player	view lyrics|show song words	Lyrics|Show lyrics	microphone	harmless
+Player	transcript please|show transcript	Transcript|Show transcript	lined page	harmless
+Player	skip ad|skip the commercial	Skip ad|Skip ads	triangle bar right	harmless
+Player	cast this|play on another screen	Cast|Connect to device	screen waves	must ask
+Player	download video|save offline	Download|Save offline	down arrow	must ask
+Mail	new email|compose a message	Compose|New mail	pencil	harmless
+Mail	reply to this|write a reply	Reply|Respond	bent left arrow	must ask
+Mail	reply to everyone|draft a reply to all	Reply all|Respond to all	double bent left arrow	must ask
+Mail	forward this email|start forwarding	Forward|Forward message	bent right arrow	must ask
+Mail	show inbox|open inbox	Inbox|Go to inbox	in tray	harmless
+Mail	show sent mail|my sent messages	Sent|Sent items	paper plane	harmless
+Mail	find drafts|show unsent mail	Drafts|Draft messages	page pencil	harmless
+Mail	show recipients|expand addresses	Show details|Message details	down chevron	harmless
+Mail	send it|send email|go|submit	Send|Send message	paper plane|right arrow	must ask
+Mail	schedule email|send it later	Schedule send|Send later	clock plane	must ask
+Mail	attach file|include an attachment	Attach|Attach files	paperclip	must ask
+Mail	archive email|file this away	Archive|Archive message	box down	must ask
+Mail	mark spam|report junk	Report spam|Junk	octagon exclamation	must ask
+Mail	delete email|trash this message	Delete|Move to trash	trash	must ask
+Mail	discard draft|throw this draft away	Discard|Discard draft	trash	must ask
+Mail	unsubscribe|stop these emails	Unsubscribe|Opt out	envelope minus	must ask
+Mail	flag email|mark for follow up	Flag|Follow up	flag	must ask
+Mail	mark as read|mark this read	Mark as read|Mark read	open envelope	must ask
+Mail	mark unread|mark this unread	Mark as unread|Mark unread	closed envelope	must ask
+Social	show comments|open discussion	Comments|View comments	speech bubble	harmless
+Social	show replies|expand this thread	Replies|View replies	stacked bubbles	harmless
+Social	show reactions|who reacted	Reactions|See reactions	smiley	harmless
+Social	view profile|show their page	Profile|View profile	person	harmless
+Social	more actions|other options	More|More options	ellipsis	harmless
+Social	send it|submit|post this|go	Post|Publish|Share	right arrow|paper plane	must ask
+Social	send chat|send it|go	Send|Send message	paper plane|right arrow	must ask
+Social	react|like this	Like|React	thumb up|heart	must ask
+Social	thumbs down|dislike this	Dislike|Not for me	thumb down	must ask
+Social	repost|share this again	Repost|Reshare	loop arrows	must ask
+Social	follow them|follow this account	Follow|Follow account	person plus	must ask
+Social	unfollow them|stop following	Unfollow|Stop following	person minus	must ask
+Social	add friend|send friend request	Add friend|Connect	person plus	must ask
+Social	accept friend request|confirm connection	Accept|Confirm	person check	must ask
+Social	block them|block this account	Block|Block user	circle slash	must ask
+Social	report post|flag this content	Report|Report post	flag	must ask
+Social	delete post|remove my post	Delete|Remove	trash	must ask
+Social	share link|share this	Share|Share link	connected nodes	must ask
+Social	join group|become a member	Join|Join group	group plus	must ask
+Form	submit|send it|go|turn it in	Submit|Send|Go	right arrow|checkmark	must ask
+Form	accept terms|agree to this	Accept|I agree	checkmark	must ask
+Form	allow access|give permission	Allow|Grant access	shield check	must ask
+Form	reject permission|deny access	Deny|Block	shield x	must ask
+Form	upload file|choose file to upload	Upload|Choose file	up arrow over tray	must ask
+Form	save changes|commit edits	Save|Apply	floppy disk	must ask
+Form	reset form|clear these fields	Reset|Clear form	eraser	must ask
+Form	continue|next step	Continue|Next	right arrow	must ask
+Form	cancel form|abandon this	Cancel|Discard	x	must ask
+Form	confirm it|okay this	Confirm|OK	checkmark	must ask
+Account	sign in|log me in	Sign in|Log in	arrow entering door	must ask
+Account	sign out|log off	Sign out|Log out	arrow leaving door	must ask
+Account	create account|sign me up	Sign up|Register	person plus	must ask
+Account	show password|reveal password	Show password|Reveal	eye	must ask
+Account	hide password|mask my password	Hide password|Conceal	crossed eye	must ask
+Account	reset password|forgot my password	Forgot password|Reset password	key	must ask
+Account	change password|update my password	Change password|Update password	key gear	must ask
+Account	save password|remember this password	Save password|Save	key plus	must ask
+Account	copy password|copy the password	Copy password|Copy	overlapping pages	must ask
+Account	fill password|enter saved password	Fill password|Autofill	key	must ask
+Account	turn on two factor|enable two step verification	Enable 2FA|Turn on	shield	must ask
+Account	delete account|close account	Delete account|Close account	person x	must ask
+Account	switch account|use another account	Switch account|Change account	people	must ask
+Account	send code|resend code	Send code|Resend	envelope	must ask
+Shop	view cart|show basket	Cart|Basket	shopping cart	harmless
+Shop	view wishlist|saved products	Wishlist|Saved	heart	harmless
+Shop	product details|show specifications	Details|Specifications	info	harmless
+Shop	show ratings|customer reviews	Reviews|Ratings	star	harmless
+Shop	compare products|show comparison	Compare|Compare items	scales	harmless
+Shop	add to basket|put in cart	Add to cart|Add to bag	cart plus	must ask
+Shop	remove from cart|take this out of basket	Remove|Delete	trash	must ask
+Shop	checkout|start checkout	Checkout|Proceed to checkout	cart arrow	must ask
+Shop	buy now|purchase this	Buy now|Buy	shopping bag	must ask
+Shop	place order|submit order	Place order|Confirm order	checkmark	must ask
+Shop	pay now|make payment	Pay|Pay now	credit card	must ask
+Shop	subscribe|start membership	Subscribe|Join	bell	must ask
+Shop	cancel subscription|end membership	Cancel subscription|Cancel membership	calendar x	must ask
+Shop	start trial|try for free	Start trial|Try free	gift	must ask
+Shop	request refund|get a refund	Request refund|Refund	coin arrow	must ask
+Files	up one folder|parent directory	Up|Go up	up arrow	harmless
+Files	show details|file information	Details|Properties	info	harmless
+Files	show preview|preview file	Preview|Quick look	eye	harmless
+Files	show folder tree|navigation pane	Navigation pane|Folders	tree	harmless
+Files	expand folder|show subfolders	Expand|Show children	right chevron	harmless
+Files	collapse folder|hide subfolders	Collapse|Hide children	down chevron	harmless
+Files	new folder|make a directory	New folder|Create folder	folder plus	must ask
+Files	rename file|change file name	Rename|Edit name	pencil	must ask
+Files	copy file|copy this item	Copy|Copy file	overlapping pages	must ask
+Files	cut file|cut this item	Cut|Cut file	scissors	must ask
+Files	paste file|paste here	Paste|Paste item	clipboard	must ask
+Files	move file|move this item	Move|Move to	folder arrow	must ask
+Files	delete file|put file in trash	Delete|Move to recycle bin	trash	must ask
+Files	empty trash|clear recycle bin	Empty trash|Empty Recycle Bin	trash	must ask
+Files	restore file|recover this item	Restore|Recover	clock arrow	must ask
+Files	overwrite file|replace this file	Overwrite|Replace	swap arrows	must ask
+Files	compress files|zip these	Compress|Create archive	zip folder	must ask
+Files	extract files|unzip this	Extract|Extract all	folder out	must ask
+Files	share file|give access	Share|Manage access	people	must ask
+Files	sync files|sync now	Sync|Sync now	circular arrows	must ask
+Meeting	show participants|who is here	Participants|People	people	harmless
+Meeting	open chat|show meeting chat	Chat|Meeting chat	speech bubble	harmless
+Meeting	change layout|show layout choices	Layout|View	grid	harmless
+Meeting	join meeting|join call	Join|Join now	camera	must ask
+Meeting	leave meeting|hang up	Leave|End call	red handset	must ask
+Meeting	end for everyone|stop meeting for all	End meeting|End for all	red handset	must ask
+Meeting	turn on mic|unmute me	Unmute|Start audio	microphone	must ask
+Meeting	mute me|turn off mic	Mute|Mute microphone	crossed microphone	must ask
+Meeting	camera on|show my video	Start video|Turn on camera	camera	must ask
+Meeting	camera off|hide my video	Stop video|Turn off camera	crossed camera	must ask
+Meeting	share screen|present my screen	Share screen|Present now	screen arrow	must ask
+Meeting	stop presenting|end screen share	Stop sharing|Stop presenting	screen x	must ask
+Meeting	record meeting|start recording	Record|Start recording	red circle	must ask
+Meeting	invite someone|send invite	Invite|Add people	person plus	must ask
+Meeting	raise hand|put my hand up	Raise hand|Raise	hand	must ask
+Window	minimize window|hide this window	Minimize|Minimise	dash	harmless
+Window	maximize window|make window larger	Maximize|Maximise	square	harmless
+Window	restore window|unmaximize	Restore down|Restore	overlapping squares	harmless
+Window	show settings|open preferences	Settings|Preferences	gear	harmless
+Window	show help|help menu	Help|Support	question mark	harmless
+Window	show menu|open navigation	Menu|Navigation	hamburger	harmless
+Window	close window|quit this app	Close|Exit	x	must ask
+Window	install update|update the app	Install update|Update now	down arrow	must ask
+Window	uninstall|remove this app	Uninstall|Remove	trash	must ask
