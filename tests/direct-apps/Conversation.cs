@@ -94,6 +94,7 @@ static class Conversation
         try{
             await AcrossTalk.Run(check,(app)=>{Fresh(app:app);return (p,pc,xl,root);},()=>reports.Count);
             await UndoTalk.Run(check,()=>{Fresh();return (p,pc,root);},()=>{Fresh(app:"excel");return (p,xl);});
+            await InsideTalk.Run(check,()=>{Fresh();return (p,pc,root);});
             Fresh();await p.Say("Move these to Documents.");check(p.Said.StartsWith("Moved") && !File.Exists(Down("a.pdf")) && p.Private && reports.Count==1 && DirectTurns.Log.Last==reports[0],"a clear request runs at once: "+p.Said);
             Fresh();DirectTurns.StampOf=to=>Path.GetFileName(to)+(File.Exists(to)?" there":"");await p.Say("Move these to Documents.");check(reports[0].Changes.Select(c=>c.Stamp).SequenceEqual(["a.pdf there","b.pdf there"]),"each change is stamped at once");DirectTurns.StampOf=null;
             Fresh();await p.Say("Delete these files.");check(p.Asking && File.Exists(Down("a.pdf")),"deleting waits");

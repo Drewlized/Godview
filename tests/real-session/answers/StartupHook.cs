@@ -94,7 +94,7 @@ internal class StartupHook{
                 lock(gate){
                     kind.GetField("process",All)!.SetValue(brain,engine);
                     kind.GetField("client",All)!.SetValue(brain,new HttpClient(new HttpClientHandler{UseProxy=false}){BaseAddress=new Uri(place)});
-                    kind.GetProperty("ActiveModel",All)!.SetValue(brain,"4B");
+                    kind.GetProperty("ActiveModel",All)!.SetValue(brain,"4B");if(Environment.GetEnvironmentVariable("ORBIT_DIRECT_PRESSES")=="1")kind.GetProperty("Backend",All)!.SetValue(brain,"made up"); // Names are only asked about on a graphics card.
                     kind.GetField("startup",All)!.SetValue(brain,Task.CompletedTask);
                 }
             }catch(Exception e){Note(e.ToString());if(e is TaskCanceledException)return;}
