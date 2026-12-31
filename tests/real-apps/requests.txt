@@ -1,0 +1,190 @@
+# app | name | process | how the test opens it when GODVIEW could not
+# Fields are divided by a bar with a space on each side.
+# request | what must be true afterwards | what the test does first
+# "look" is judged by reading the record. "none" leaves the desktop as it is.
+app | notepad | notepad | notepad.exe
+open notepad | front:notepad | none
+type buy milk and eggs | text:buy milk and eggs
+make the text bigger | look
+turn on word wrap | look
+open the file menu | see:^(Save|New|Open)
+save this as shopping list | file:shopping list or title:shopping list | esc
+click the edit menu | see:^(Undo|Select All|Paste) | esc
+select all and copy it | clip:milk | esc
+find the word milk | see:^Find | esc
+delete everything I wrote | look | esc
+close notepad | closed:notepad or see:Save | esc
+
+app | paint | mspaint | mspaint.exe
+open paint | front:mspaint | none
+pick the red color | see:(?i)red.*(Selected|On) or see:^Color 1.*red
+choose the fill tool | see:(?i)fill.*(On|Selected) or focus:(?i)using fill
+draw a circle | title:\* or look
+undo that | look
+click the text tool | see:^Text.*(On|Selected) or focus:(?i)using text tool
+zoom in | see:200%|300%
+make the picture black and white | look | esc
+save it as my drawing | file:my drawing or see:File name | esc
+resize the picture to half | see:Resize | esc
+close paint | closed:mspaint or see:Save | esc
+
+app | settings | applicationframehost:Settings | ms-settings:
+open settings | front:applicationframehost:Settings | none
+go to display settings | see:(?i)^Display resolution|Scale
+make the text bigger | see:(?i)Text size
+go back | gone:(?i)^Text size preview
+open bluetooth settings | see:(?i)Bluetooth
+turn on dark mode | look
+show me installed apps | see:(?i)Installed apps|Search apps
+search for mouse | see:(?i)Mouse
+scroll down | look
+which version of windows do I have | see:(?i)Windows specifications|Edition or answer:(?i)Windows
+close settings | closed:applicationframehost:Settings
+
+app | explorer | explorer | explorer.exe :: $FILES
+open file explorer | front:explorer | none
+open my documents folder | title:(?i)Documents
+open the recipes folder | title:(?i)recipes | run explorer.exe :: $FILES
+go back | title:(?i)Trial
+make a new folder called holiday | file:(?i)^holiday$
+rename notes to groceries | file:(?i)groceries
+sort by date modified | look
+switch to list view | look
+select all the files | see:(?i)items selected
+open notes.txt | front:notepad or front:notepad++ | esc
+search for pancakes | title:(?i)pancakes or see:(?i)pancake.*
+open this folder's properties | see:(?i)Properties
+close this window | look | esc
+
+app | edge | msedge | msedge.exe :: http://127.0.0.1:8123/
+open microsoft edge | front:msedge | none;shut applicationframehost
+click pancakes | title:(?i)Pancakes | run msedge.exe :: http://127.0.0.1:8123/
+go back | title:(?i)Kitchen
+open a new tab | title:(?i)New tab
+close this tab | title:(?i)Kitchen
+scroll down | look
+bookmark this page | see:(?i)Favorite (added|saved)|Edit favorite
+zoom in | look | esc
+search this page for sugar | see:(?i)Find on page|^Find
+click the newsletter box | see:(?i)newsletter.*On | esc
+type Alex in the name field | text:Alex
+open my downloads | see:(?i)Downloads or title:(?i)Downloads
+close edge | closed:msedge
+
+app | firefox | firefox | firefox.exe :: http://127.0.0.1:8123/
+open firefox | front:firefox | none
+click pancakes | title:(?i)Pancakes | run firefox.exe :: http://127.0.0.1:8123/
+go back | title:(?i)Kitchen
+open a new tab | title:(?i)^Mozilla Firefox|New tab
+close this tab | title:(?i)Kitchen
+scroll down | look
+bookmark this page | see:(?i)Add bookmark|Edit bookmark|Saved to
+click the newsletter box | see:(?i)newsletter.*On | esc
+type Alex in the name field | text:Alex
+search for banana bread recipe | title:(?i)banana bread
+open a private window | title:(?i)Private
+close firefox | closed:firefox or see:(?i)Close
+
+app | vlc | vlc | %ProgramFiles%\VideoLAN\VLC\vlc.exe :: "$FILES\song.wav"
+open VLC | front:vlc | none;shut firefox
+play the song file | title:(?i)song | run %ProgramFiles%\VideoLAN\VLC\vlc.exe :: "$FILES\song.wav"
+pause | playback:^Play\b
+play | playback:^Pause\b
+turn the volume down | look
+mute it | look
+go full screen | look
+exit full screen | see:^Media
+open the playlist | answer:playlist is open
+click the media menu | see:(?i)Open File
+loop this song | look | esc
+stop the music | title:^VLC media player | esc
+close VLC | answer:^Closed or closed:vlc
+
+app | vscode | code | %ProgramFiles%\Microsoft VS Code\Code.exe :: "$FILES"
+open visual studio code | front:code | none
+open the search panel | see:(?i)^Search.*(Selected|On)|Search: Type | run %ProgramFiles%\Microsoft VS Code\Code.exe :: "$FILES"
+open notes.txt | title:(?i)notes\.txt
+open the terminal | see:(?i)Terminal 1|Terminal input
+make a new file | title:(?i)Untitled | esc
+type hello world | title:(?i)●|hello or text:hello world
+open settings | title:(?i)Settings
+search for font size | see:(?i)Font Size
+close this tab | gone:(?i)^Settings, Editor
+go to extensions | see:(?i)Extensions.*(Selected|On)|Search Extensions
+click the file menu | see:(?i)^(New Text File|Save|Open File)
+zoom in | look | esc
+close visual studio code | closed:code or see:(?i)Don.t Save | esc
+
+app | notepad++ | notepad++ | %ProgramFiles%\Notepad++\notepad++.exe
+open notepad plus plus | front:notepad++ | none
+type buy milk and eggs | title:^\*
+make a new tab | title:(?i)new 2
+close this tab | title:(?i)new 1
+click the search menu | see:(?i)^Find
+find milk | see:(?i)^Find( what|$) | esc
+find eggs | see:(?i)^Find( what|$) | none
+select all the text | look | esc
+save it | see:(?i)File name or file:new 1 | esc
+turn on word wrap | look | esc
+open the settings menu | see:(?i)Preferences | esc
+click preferences | title:(?i)Preferences | none
+make the text bigger | look | esc
+close notepad plus plus | closed:notepad++ or see:(?i)Save | esc
+
+app | 7-zip | 7zfm | %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES"
+open 7-zip | front:7zfm | none;shut vlc
+click budget.csv | see:(?i)budget.*Selected or focus:budget | run %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES\"
+click add | see:(?i)Add to Archive|^Archive or answer:(?i)message came up
+cancel | gone:(?i)^Archive
+select all | see:(?i)selected | esc
+open the recipes folder | title:(?i)recipes | esc
+go up one folder | title:(?i)Trial
+open pictures.zip | title:(?i)pictures\.zip
+extract this | see:(?i)Copy|Extract
+click the view menu | see:(?i)Details|Refresh | esc
+click details | look | none
+sort by size | answer:sort menu | esc
+close 7-zip | answer:^Closed or closed:7zfm
+
+app | libreoffice | soffice.bin | %ProgramFiles%\LibreOffice\program\swriter.exe :: --norestore
+open libreoffice writer | front:soffice.bin | none
+type Dear neighbor, the party is on Friday | text:Dear neighbor
+make this bold | see:(?i)^Bold.*On
+select all the text | look
+center it | see:(?i)Center.*On
+make the text bigger | look
+insert a table | see:(?i)Insert Table | esc
+click the format menu | see:(?i)^(Text|Character|Paragraph) | esc
+save this as party letter | file:(?i)party letter or title:(?i)party letter or see:(?i)File name | esc
+export it as a PDF | see:(?i)PDF Options|Export | esc
+undo that | look | esc
+print it | see:(?i)Print | esc
+close libreoffice | closed:soffice.bin or see:(?i)Don.t Save|Save Document | esc
+
+app | obs | obs64 | %ProgramFiles%\obs-studio\bin\64bit\obs64.exe :: --disable-updater --multi
+open OBS | front:obs64 | none;shut soffice.bin
+start recording | see:(?i)Stop Recording or answer:(?i)message came up
+stop recording | see:(?i)^Start Recording | esc
+click settings | see:(?i)^(Output|Stream|Hotkeys|Video) | esc
+go to the audio tab | see:(?i)Sample Rate
+cancel | gone:(?i)Sample Rate
+add a new scene | see:(?i)Add Scene|scene name | esc
+click scene | look | esc
+mute the microphone | look | esc
+turn on studio mode | see:(?i)Studio Mode.*On|^Transition | esc
+open the tools menu | see:(?i)Scripts|Auto-Configuration | esc
+click scripts | title:(?i)Scripts | none
+close OBS | closed:obs64 | esc
+
+app | gimp | gimp-3 | %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png"
+open GIMP | front:gimp-3 | none;shut obs64
+open the file menu | answer:menu is open | wait;run %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png";wait;wait;esc
+click the image menu | answer:menu is open | esc
+pick the paintbrush | look | esc
+choose the eraser tool | look | esc
+zoom in | look
+make it black and white | title:(?i)\(gr[ae]y
+undo that | look
+flip the picture | title:^\*
+export it | title:(?i)Export | esc
+close GIMP | closed:gimp-3 or title:(?i)Quit | esc

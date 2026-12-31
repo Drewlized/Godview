@@ -7,7 +7,10 @@ using System.Threading;
 using System.Windows.Automation;
 namespace DrewOrbit;
 public static partial class Desktop{
+    // "Insert a table" asks for a table. It is not the words "a table". Quotation marks keep the words.
+    internal static bool InsertsThing(string q)=>Regex.IsMatch(Actions.CommandText(q),@"(?i)^insert (?:(?:an?|another|one|the|some|new|blank|empty|small|big|\d+) )*(?:tables?|pictures?|images?|photos?|charts?|graphs?|diagrams?|shapes?|text ?box(?:es)?|(?:\w+ )?(?:rows?|columns?|cells?)|(?:page|section|line|column) breaks?|page numbers?|(?:hyper)?links?|comments?|headers?|footers?|footnotes?|endnotes?|bookmarks?|equations?|formulas?|symbols?|slides?|(?:work)?sheets?|watermarks?|captions?|table of contents|video|audio|emojis?)(?: (?:here|now|please|(?:above|below|before|after|with|from|to the) .{1,80}))?[.!]?$");
     internal static string? Dictated(string q){
+        if(InsertsThing(q))return null;
         var m=Regex.Match(Actions.CommandText(q),@"(?i)^(?:type|dictate|insert)(?: this text| the following| here| this:)?[: ,]+(.{1,800})$");
         if(!m.Success)return null;
         string text=m.Groups[1].Value.Trim();

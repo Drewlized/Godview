@@ -128,11 +128,16 @@ internal static class Operator
         if(w<8 || ht<8 || (long)w*ht>48000000) throw new InvalidOperationException("Resize that window and try again.");
         using var b=new Bitmap(w,ht,PixelFormat.Format24bppRgb);
         bool captured;
-        using(var g=Graphics.FromImage(b))
+        var drawn=WindowPicture.Drawn(h,b.Size);
+        using(var small=drawn==b.Size?null:new Bitmap(drawn.Width,drawn.Height,PixelFormat.Format24bppRgb))
         {
-            var dc=g.GetHdc();
-            try { captured=PrintWindow(h,dc,2); }
-            finally { g.ReleaseHdc(dc); }
+            using(var g=Graphics.FromImage(small??b))
+            {
+                var dc=g.GetHdc();
+                try { captured=PrintWindow(h,dc,2); }
+                finally { g.ReleaseHdc(dc); }
+            }
+            if(captured && small!=null)WindowPicture.Enlarge(small,b);
         }
         bool empty=!captured || Blank(b);
         bool partial=!empty && BlackAreas.Suspect(w,ht,(x,y)=>{var c=b.GetPixel(x,y);return (c.R|c.G|c.B)==0;}) && !ShowsThrough(h);
@@ -271,6 +276,13 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         string rules=LongerJobs.On?Rules:Regex.Replace(Rules,@"(?m)^(?:double|right|drag): .*\r?\n","");
         if(LongerJobs.On)rules+="\nFor a job with several items, finish one item before the next, and compare the remaining items with attemptedActions. After a step where nothing visible changed, try another way or stop.";
         var result=await brain.Plan(rules+"\n"+policy+"\n"+(priorEvidence!=null?draftPolicy:"")+"\nOptional hints supported by the current controls: "+Guide(goal,tree)+SkillHint.Text,prompt,image,token,goal);
+        // The picture still shows what was left out, so the second plan goes without it.
+        if(priorEvidence==null && PlanAgain.Without(result,tree,goal) is string rest){
+            token.ThrowIfCancellationRequested();
+            var again=await brain.Plan(rules+"\n"+policy+"\n\nOptional hints supported by the current controls: "+Guide(goal,rest),
+                JsonSerializer.Serialize(new{userGoal=goal,currentView=rest,screenText=(string?)null,priorEvidence,installedApps=apps,attemptedActions=steps}),null,token,goal);
+            if(PlanAgain.Better(again))result=again;
+        }
         token.ThrowIfCancellationRequested();
         if(priorEvidence!=null){
             using var plan=JsonDocument.Parse(result);

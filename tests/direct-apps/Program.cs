@@ -74,7 +74,7 @@ try{
     var plan=Plan("move these to Documents");Check(plan.Question==null,"moving the selected files needs no question");
     var done=Go(plan);
     Same(done.Text,"Moved “a.pdf”, “b.pdf” to “Documents”.","moved text");Check(done is{Done:2,Complete:true} && Names(docs)=="Invoices,a.pdf,b.pdf" && Names(down)=="Trip,c.pdf,notes.txt,photo.jpg","both moved");
-    Check(done.Changes.Length==2 && done.Changes[0]==new JobChange("move",Path.Combine(down,"a.pdf"),Path.Combine(docs,"a.pdf")),"moves are recorded");
+    Check(done.Changes.Length==2 && done.Changes[0] with{Stamp=null}==new JobChange("move",Path.Combine(down,"a.pdf"),Path.Combine(docs,"a.pdf")),"moves are recorded");
 
     // Never over another file.
     Fresh("a.pdf","b.pdf");string mine=F("Documents","a.pdf");

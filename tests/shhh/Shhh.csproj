@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <NoWarn>CS0649</NoWarn>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <Godview Condition="'$(Godview)'==''">../..</Godview>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs"/>
+    <Compile Include="$(Godview)/src/Hush.cs;$(Godview)/src/HushTurn.cs;$(Godview)/src/WideCorrelation.cs"/>
+    <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
+  </ItemGroup>
+  <!-- The app's own echo removal, which the sound passes first. Its files need Windows parts. -->
+  <UsingTask TaskName="Take" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup><Root ParameterType="System.String" Required="true"/><Target ParameterType="System.String" Required="true"/></ParameterGroup>
+    <Task><Using Namespace="System.IO"/><Code Type="Fragment" Language="cs"><![CDATA[
+      string Cut(string file,string head){
+        var text=File.ReadAllText(Path.Combine(Root,"src",file));
+        int a=text.IndexOf(head,StringComparison.Ordinal);
+        if(a<0)throw new Exception("Not found in "+file+": "+head);
+        int depth=0,i=text.IndexOf('{',a);
+        for(;;i++){if(text[i]=='{')depth++;if(text[i]=='}' && --depth==0)break;}
+        return text.Substring(a,i-a+1)+"\n";
+      }
+      File.WriteAllText(Target,"using System;using System.Numerics;using System.Threading;\nnamespace DrewOrbit;\n"+
+        Cut("Voice.cs","internal sealed class PlaybackReference")+Cut("Streaming.cs","internal sealed class MicrophoneFilter("));
+    ]]></Code></Task>
+  </UsingTask>
+  <Target Name="TakeSources" BeforeTargets="CoreCompile;BeforeCompile"><Take Root="$(Godview)" Target="$(IntermediateOutputPath)Taken.cs"/></Target>
+</Project>
