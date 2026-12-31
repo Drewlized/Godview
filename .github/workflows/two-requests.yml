@@ -1,0 +1,59 @@
+name: two-requests
+on:
+  push:
+    branches: [windows-tests/two-requests]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-two-requests
+  cancel-in-progress: true
+jobs:
+  flow:
+    name: conversations-${{ matrix.version }}
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [after, before]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          # Before: the same program without the two repairs.
+          if ('${{ matrix.version }}' -eq 'before') { git apply --ignore-whitespace -R tests/two-requests.diff; if ($LASTEXITCODE) { throw 'No version before' } }
+          ./tests/windows-flow/WindowsFlow.ps1 2>&1 | Tee-Object flow.txt | Where-Object { $_ -notmatch '^PASS' }
+          "passed $(@((Get-Content flow.txt) -match '^PASS').Count)"
+      - if: always()
+        shell: pwsh
+        run: Get-Content flow.txt | Select-String 'right behind|at its time|runs it once|END OF FLOW|^FAIL'
+  own-checks:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          # The app's own checks, going on after each red line.
+          $f = 'src/Verify.cs'; $s = [IO.File]::ReadAllText("$PWD/$f"); $old = 'if(!valid)throw new Exception(name);'
+          if (!$s.Contains($old)) { throw 'The check has another form' }
+          [IO.File]::WriteAllText("$PWD/$f", $s.Replace($old, ''))
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/app
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          New-Item -ItemType Directory -Force out | Out-Null
+          $p = Start-Process (Resolve-Path artifacts/app/Godview.exe) -ArgumentList '--verify' -WorkingDirectory out -PassThru; $null = $p.Handle
+          if (!$p.WaitForExit(900000)) { $p.Kill($true); 'TIMEOUT' }
+          $t = @(Get-Content out/verification.txt)
+          "passed $(@($t -match '^PASS').Count), red $(@($t -match '^(FAIL|WRONG)').Count), complete $($t -contains 'COMPLETE')"
+          $t | Where-Object { $_ -notmatch '^PASS' } | Select-Object -First 60
+          $t | Select-Object -Last 3

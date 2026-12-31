@@ -1,0 +1,80 @@
+diff --git a/src/DelayTurn.cs b/src/DelayTurn.cs
+index 9aa8c8ea..9ba4c0b6 100644
+--- a/src/DelayTurn.cs
++++ b/src/DelayTurn.cs
+@@ -161,6 +161,7 @@ void RunWaiting(string text,DelayedAct act)
+     {
+         dueAct=(text,act);
+         Run(text);
++        // Run takes it as soon as it begins. What is left here never began.
+         if(dueAct==null)return;
+         dueAct=null;TellWaiting($"I couldn’t start “{text}”. Nothing was changed.");
+     }
+@@ -211,11 +212,10 @@ async Task RunAfterThisTurn(string text)
+         return app==null || app=="G-Helper" || Apps.NeedsReview(app) && !Apps.NamedLaunch(app,cmd)?null:new(null,null);
+     }
+ 
+-    async Task<string?> DelayTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token)
++    async Task<string?> DelayTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token,(string Text,DelayedAct Act)? dueNow=null)
+     {
+         waitBoard?.Hide();
+-        if(dueAct is {} due){
+-            dueAct=null;
++        if(dueNow is {} due){
+             if(due.Act.Do==null)return null;
+             await TaskCheckpoint(token);RequireReadyToDispatch();State(2,"Acting");
+             return await due.Act.Do(q,target,token);
+diff --git a/src/Popup.cs b/src/Popup.cs
+index c3e2465f..51657b91 100644
+--- a/src/Popup.cs
++++ b/src/Popup.cs
+@@ -597,6 +597,8 @@ async void Run(string? text,bool conversationOnly=false,bool fromMic=false,Deskt
+         EndTurn();Attach(request);ClearCard();
+         using var current=new CancellationTokenSource();
+         session=current;SteerableTask(text);
++        // An action whose time has come belongs to this turn alone, also when the turn waits before it gets there.
++        var due=dueAct;dueAct=null;
+         var token=current.Token;
+         int traceId=turn!=0?turn:-(++typedId);
+         void TraceStep(string step)=>Flow(traceId,step);
+@@ -730,7 +732,7 @@ async void Run(string? text,bool conversationOnly=false,bool fromMic=false,Deskt
+             if(picked==null)pick=null;
+             // Half a sentence, "it" or "again" becomes the whole request first. Everything below sees only that.
+             // A part of a longer sentence is already whole, and so is an action that waited for its time.
+-            var follow=mine || dueAct!=null || picked!=null || check || conversationOnly || discussingName || request==1?null:await FollowTurn(q,target,windowsAsked,token,turn);
++            var follow=mine || due!=null || picked!=null || check || conversationOnly || discussingName || request==1?null:await FollowTurn(q,target,windowsAsked,token,turn);
+             token.ThrowIfCancellationRequested();
+             if(follow?.Reply is string recalled){
+                 predictions.Reset();TraceStep("from the conversation");
+@@ -738,7 +740,7 @@ async void Run(string? text,bool conversationOnly=false,bool fromMic=false,Deskt
+             }
+             if(follow!=null){TraceStep("follow-up");q=originalRequest=follow.Request;}
+             if(discussingName)predictions.Reset();
+-            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && await WatchForTurn(q,target,windowsAsked,token) is string watchForReply){
++            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && due==null && await WatchForTurn(q,target,windowsAsked,token) is string watchForReply){
+                 token.ThrowIfCancellationRequested();
+                 predictions.Reset();TraceStep("watching for something");
+                 Thread(q,watchForReply);if(Live)Caption(watchForReply);return;
+@@ -747,7 +749,7 @@ async void Run(string? text,bool conversationOnly=false,bool fromMic=false,Deskt
+                 predictions.Reset();TraceStep("screen watch");
+                 Thread(q,watchReply);if(Live)Caption(watchReply);return;
+             }
+-            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && await DelayTurn(q,target,windowsAsked,token) is string delayReply){
++            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && await DelayTurn(q,target,windowsAsked,token,due) is string delayReply){
+                 token.ThrowIfCancellationRequested();
+                 predictions.Reset();TraceStep("waiting request");
+                 if(mine){bool ignored=true;delayReply=PartAnswered(delayReply,false,ref ignored);}
+diff --git a/src/Popup.cs b/src/Popup.cs
+index e361aab6..8b879362 100644
+--- a/src/Popup.cs
++++ b/src/Popup.cs
+@@ -634,7 +634,8 @@ async void Run(string? text,bool conversationOnly=false,bool fromMic=false,Deskt
+             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
+             BarBegins(q);
+             // The bar gets its turn to draw first. What follows can keep this thread busy for a moment.
+-            if(!check && !fieldMode){await Dispatcher.Yield(DispatcherPriority.Loaded);token.ThrowIfCancellationRequested();}
++            // From here on another request waits for this one, and "stop" meets a task that is under way.
++            if(!check && !fieldMode){State(2,"Thinking");await Dispatcher.Yield(DispatcherPriority.Loaded);token.ThrowIfCancellationRequested();}
+             // Several presses in this window stay together, because a later button may only be there after an earlier one.
+             bool presses=!mine && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) && await KnownPresses(q,target,token);
+             // "Open Chrome, go to YouTube and make it louder" runs as three requests, one after the other.
