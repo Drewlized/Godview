@@ -10,10 +10,15 @@ namespace DrewOrbit;
 // talks. This only shows words. It never starts, stops or approves anything.
 internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float[] Times)> read)
 {
-    const int Step=1600,Shortest=6400,Longest=16000*20;
+    // Sound comes in packets of 512. A step that is no whole number of them would wait for one more.
+    const int Step=3*512,Shortest=6400,Longest=16000*20;
     // A word shows once two readings, this far apart, agree on it and on everything before it. A single
     // reading of a sentence that goes on is often a guess ("in store" for "install").
-    const int Apart=3200;
+    const int Apart=2*Step;
+    // A PC that reads quickly reads so often that a wrong guess can stand that long too. There the words that are most
+    // often misread, the first three and the short ones, stand half as long again before they show.
+    const int Wary=3*Step;
+    bool quick;
     // The shorter the pause between readings, the sooner a word shows. A PC that is busy with something
     // else reads slowly. Then at most a third of the time goes to this, and the answer is not held up.
     static long Rest(long took,int samples)=>took*1000<=Math.Max(1600,samples/16L)*150?took*3/20:took*2;
@@ -51,7 +56,7 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
             try{if(sound.Length>=Shortest){var r=read(sound);got=(r.Text,Words(r.Tokens,r.Times,start));}}
             catch(Exception){} // The full reading reports a broken model.
             lock(gate){
-                busy=false;next=Clock()+Rest(Clock()-began,sound.Length);
+                long took=Clock()-began;busy=false;next=Clock()+Rest(took,sound.Length);quick=took<60+sound.Length/640;
                 if(mine!=sentence)return;
                 string words=Take(got.Text,got.Words,start,start+sound.Length);
                 if(words!="")Shown?.Invoke(words);
@@ -66,7 +71,7 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
             if(at<0){whole=true;from=0;last=[..kept,..last];kept=[];return "";}
             now=now[at..];now[0]=now[0] with{Raw=last[0].Raw}; // The first word of a reading gets a capital letter.
         }else{last=[..kept,..last];kept=[];}
-        int agreed=Agree(now,last,length);
+        int agreed=Agree(now,last,length,quick,kept.Length);
         last=now;from=start;
         string shown=string.Join(' ',kept.Concat(now[..agreed]).Select(w=>w.Raw));
         if(agreed<now.Length)shown=shown.TrimEnd(',','.','?','!');
@@ -90,12 +95,13 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
         return [..list];
     }
     /// <summary>How many words two readings agree on. A word that is still being spoken waits.</summary>
-    internal static int Agree(Heard[] now,Heard[] last,int length){
+    internal static int Agree(Heard[] now,Heard[] last,int length,bool quick=false,int before=0){
+        bool few=before+now.Length<=3;
         int agreed=0;bool same=true;
         for(int i=0;i<now.Length;i++){
             same=same && i<last.Length && last[i].Word==now[i].Word;
             now[i]=now[i] with{Since=same?last[i].Since:length};
-            if(agreed==i && length-now[i].Since>=Apart && now[i].End<=length-2560)agreed++;
+            if(agreed==i && length-now[i].Since>=(quick && (few || now[i].Word.Length<=3)?Wary:Apart) && now[i].End<=length-2560)agreed++;
         }
         return agreed;
     }
