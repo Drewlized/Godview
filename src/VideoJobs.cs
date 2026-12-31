@@ -25,8 +25,8 @@ internal static class VideoJobs
     internal static string? ShotcutFolder{get;set;}
     const long MostBytes=20L<<30;const double MostSeconds=4*3600;
     // Only real video containers, and only from the disk: a play list dressed up as a video could otherwise fetch other files or pages.
-    static readonly string[] Safe=["-protocol_whitelist","file","-format_whitelist","mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,mpeg,asf,flv,ogg"];
-    sealed record Clip(string Path,double Seconds,int Width,int Height,double Aspect,int Video,string Codec,string Rate,int Sounds,string SoundCodec,bool Hdr,string Container)
+    internal static readonly string[] Safe=["-protocol_whitelist","file","-format_whitelist","mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,mpeg,asf,flv,ogg"];
+    internal sealed record Clip(string Path,double Seconds,int Width,int Height,double Aspect,int Video,string Codec,string Rate,int Sounds,string SoundCodec,bool Hdr,string Container)
     {
         internal double Frames=>double.Parse(Rate.Split('/')[0],CultureInfo.InvariantCulture)/double.Parse(Rate.Split('/')[1],CultureInfo.InvariantCulture);
     }
@@ -224,7 +224,7 @@ internal static class VideoJobs
         x.WriteEndDocument();
     }
 
-    static async Task<Clip> Probe(string tools,string path,VideoFolder work,CancellationToken stop)
+    internal static async Task<Clip> Probe(string tools,string path,VideoFolder work,CancellationToken stop)
     {
         string said;
         try{said=await Tool(Program(tools,"ffprobe"),["-v","quiet",..Safe,"-of","json","-show_format","-show_streams",path],work,TimeSpan.FromMinutes(1),stop);}
@@ -288,7 +288,7 @@ internal static class VideoJobs
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","Shotcut")]:[];
         return places.FirstOrDefault(p=>File.Exists(Program(p,"melt"))&&File.Exists(Program(p,"ffmpeg"))&&File.Exists(Program(p,"ffprobe")));
     }
-    static string Program(string folder,string name)=>Path.Combine(folder,OperatingSystem.IsWindows()?name+".exe":name);
+    internal static string Program(string folder,string name)=>Path.Combine(folder,OperatingSystem.IsWindows()?name+".exe":name);
 
     /// <summary>Runs one program without a shell or a window. Its words come back; a failure is a plain sentence.</summary>
     internal static async Task<string> Tool(string program,IEnumerable<string> arguments,VideoFolder work,TimeSpan limit,CancellationToken stop,Action<ProcessStartInfo>? more=null)

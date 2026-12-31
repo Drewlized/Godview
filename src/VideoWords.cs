@@ -96,7 +96,7 @@ internal static class VideoWords
         // Without a video named or a time given it could be a title in any other program.
         return time is double s and >0&&(m.Groups["a"].Success||Regex.IsMatch(text,$" {This}$",any))?new(VideoKind.Title,s,Text:say):null;
     }
-    static string? Words(string said)
+    internal static string? Words(string said)
     {
         said=said.Trim();
         var quoted=Regex.Match(said,"^[\"“'‘](?<t>[^\"“”]+)[\"”'’]$");

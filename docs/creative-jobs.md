@@ -20,6 +20,8 @@ One sentence does one whole job on the file that is chosen in File Explorer.
 
 `src/CreativePlan.cs` decides from the words and the chosen files. `src/CreativeTurn.cs` finds the chosen files and starts the job. `src/ImageJobs.cs`, `src/VideoJobs.cs` and `src/BlenderJobs.cs` do it.
 
+`docs/video-edit.md` is about editing with pauses, captions, titles and music.
+
 Tests: `tests/creative-turn` for the choice, `tests/creative-image` and `tests/creative-video` for the jobs. Each has a `Trial.ps1` for a throwaway Windows computer with the real programs.
 
 Nothing is installed by itself. When a program is missing, GODVIEW says so in one sentence. `ORBIT_CREATIVE=0` switches all of it off.

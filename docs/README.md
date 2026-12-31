@@ -16,4 +16,5 @@
 
 - [Agent instructions](../AGENTS.md) contain repository guidance.
 - [Source](../src/) contains application implementation.
+- [Editing a video by request](video-edit.md) covers the edit list, its limits and FFmpeg's license.
 - [Tests](../tests/) contains checks and fixtures.

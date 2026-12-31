@@ -1226,6 +1226,8 @@ public partial class Popup : Window
             else if(!check && !conversationOnly && request!=1 && TeachRequest.Read(q,drawing!=null) is {} teach){
                 State(2,"Drawing");TraceStep("teaching drawing");answer=await TeachTurn(teach,q,target,point,token);
             }
+            // Before the routes for text and pages: "make it shorter" right after an edit is about the video.
+            else if(!check && !conversationOnly && request==0 && await VideoEditTurn(q,target,token,traceId) is string film)answer=film;
             else if(!check && !conversationOnly && request==0 && (DraftEvidence.IsDraft(q) && !WholeJob.FromNote(q) || DrewOrbit.Art.Prompt(q)!=null) && await PlanTurn(q,target,token,traceId) is string plainly){
                 TraceStep("plain steps");answer=plainly;
             }
