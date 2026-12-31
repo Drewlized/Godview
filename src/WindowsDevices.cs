@@ -185,6 +185,17 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
     {
         try{var all=await hardware.Players(token);return all.Count==0 || action=="pause" && all.All(p=>p.State!=PlayerState.Playing);}catch(Exception)when(!token.IsCancellationRequested){return true;}
     }
+    /// <summary>Plays or pauses what the window in front shows. Windows knows a browser's tab only by its title, and an older tab can have the same one,
+    /// so the page itself comes first when it shows how its video stands.</summary>
+    /// <param name="page">Presses the page's own button if that is clear, and tells which button it showed.</param>
+    internal async Task<(string? Done,string Shows)> InFront(string app,string title,string action,Func<(string? Done,string Shows)> page,CancellationToken token)
+    {
+        var (done,shows)=await Task.Run(page,token);
+        if(done==null && app!="")done=Elsewhere(await Loaded(app,action,token,title),app,shows);
+        return (done,shows);
+    }
+    /// <summary>The video in front stood still already, so what Windows paused was another one.</summary>
+    internal static string? Elsewhere(string? done,string app,string shows)=>shows=="play" && done=="Paused "+app+"."?"Paused another tab in "+app+".":done;
     /// <summary>Plays or pauses what this one app has loaded. Null when it has nothing, so the page's own button can be tried.</summary>
     internal async Task<string?> Loaded(string app,string action,CancellationToken token,string? window=null)
     {

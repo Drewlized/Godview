@@ -573,7 +573,70 @@ foreach (var (q, want) in new[] { ("make the canvas smaller", "Entry:size"), ("s
     ("pause the recording", "PauseRecording"), ("how many words is this", "CountWords"), ("how many words are in the dictionary", ""), ("make a fresh note", "NewFile"), ("don't save everything", ""), ("save everything to dropbox", ""), ("make the screen brighter", "") })
     Check(Wants(q) == want, $"“{q}” is {(want == "" ? "no such command" : want)}, got {Wants(q)}");
 Check(app.GetType("DrewOrbit.MenuWords")!.GetField("All", Any)!.GetValue(null) is Array saids && saids.Length == saids.Cast<object>().Select(o => o.GetType().GetProperty("Key")!.GetValue(o)).Distinct().Count() && saids.Cast<object>().All(o => !System.Text.RegularExpressions.Regex.IsMatch(string.Join(" ", ((string[])o.GetType().GetProperty("Names")!.GetValue(o)!)), "delete|remove|send|stream|publish")), "No said menu entry deletes, sends or goes live");
+// Several videos and tabs. A picture without a button counts, so a small clip's "Play" doesn't stand for a big video that plays.
+var foundType = app.GetType("DrewOrbit.PlayerNames+Found", true)!;
+System.Drawing.Rectangle Rect(int x, int y, int w, int h) => new(x, y, w, h);
+object Button(string says, System.Drawing.Rectangle box, System.Drawing.Rectangle player, bool seen = true) => Activator.CreateInstance(foundType, Any | BindingFlags.Instance, null, new object[] { says, box, player, seen }, null)!;
+string Stands(object[] buttons, System.Drawing.Rectangle[] films, System.Drawing.Point? mouse = null, System.Drawing.Rectangle last = default)
+{
+    var list = Array.CreateInstance(foundType, buttons.Length);
+    buttons.CopyTo(list, 0);
+    return Call("PlayerNames", "Shown", list, films, mouse, last) switch { int and < 0 => "", int i => (string)foundType.GetProperty("Says", Any | BindingFlags.Instance)!.GetValue(buttons[i])!, var other => other + "" };
+}
+var whole = Rect(0, 100, 1900, 900); var big = Rect(20, 150, 800, 450); var small = Rect(900, 150, 320, 180);
+object bigPlay = Button("play", Rect(20, 610, 40, 30), whole), bigPause = Button("pause", Rect(20, 560, 40, 30), big), smallPlay = Button("play", Rect(900, 335, 40, 30), whole), smallPause = Button("pause", Rect(1000, 200, 40, 30), small);
+foreach (var (got, want, name) in new[] {
+    (Stands([bigPlay], [big]), "play", "A button under the video tells how it stands"),
+    (Stands([bigPlay], []), "play", "One button on the page tells it without a known picture"),
+    (Stands([bigPlay, smallPause], [big, small]), "play", "Of two videos the large one is meant"),
+    (Stands([bigPlay, smallPause], [big, small], new System.Drawing.Point(1000, 250)), "pause", "The video under the mouse is meant"),
+    (Stands([bigPause, smallPlay], [big, small], null, small), "play", "The video used last is meant"),
+    (Stands([smallPlay], [big, small]), "", "A small clip's button says nothing about a large video without one"),
+    (Stands([bigPlay, bigPause], [big]), "", "Two buttons that disagree show nothing"),
+    (Stands([Button("both", Rect(20, 610, 40, 30), big)], [big]), "", "A button that says both shows nothing"),
+    (Stands([Button("play", Rect(20, 1610, 40, 30), big, false)], []), "", "A button out of view shows nothing"),
+    (Stands([], [big]), "", "No button shows nothing") })
+    Check(got == want, name + $" (got “{got}”)");
+
+// Windows lists an older tab with the same title. The page in front decides.
+var hardwareType = app.GetType("DrewOrbit.IWindowsHardware", true)!; var playerType = app.GetType("DrewOrbit.IWindowsPlayer", true)!; var stateType = app.GetType("DrewOrbit.PlayerState", true)!;
+object Fake(Type type, Func<MethodInfo, object?[]?, object?> answer)
+{
+    object made = DispatchProxy.Create(type, typeof(Answers));
+    ((Answers)made).Answer = answer; return made;
+}
+(string? Done, int Sent) Turn(string action, string old, string? pageDone, string pageShows, bool askPage = true)
+{
+    int sent = 0; string now = old;
+    object tab = Fake(playerType, (m, a) => m.Name switch
+    {
+        "get_App" => "Edge", "get_State" => Enum.Parse(stateType, now), "Can" => true, "Title" => Task.FromResult("Trail shop"),
+        "Send" => Task.FromResult(sent++ == 0 && (now = action == "play" ? "Playing" : "Paused") != ""), _ => null
+    });
+    var tabs = Array.CreateInstance(playerType, 1); tabs.SetValue(tab, 0);
+    var listType = typeof(IReadOnlyList<>).MakeGenericType(playerType);
+    object hardware = Fake(hardwareType, (m, a) => m.Name == "Players" ? typeof(Task).GetMethod("FromResult")!.MakeGenericMethod(listType).Invoke(null, [tabs]) : null);
+    var type = app.GetType("DrewOrbit.WindowsDevices", true)!;
+    object devices = type.GetConstructors(Any | BindingFlags.Instance)[0].Invoke([hardware]);
+    if (!askPage)
+    {
+        var old1 = (Task<string?>)type.GetMethod("Loaded", Any | BindingFlags.Instance)!.Invoke(devices, ["Edge", action, CancellationToken.None, "Trail shop - Microsoft Edge"])!;
+        return (old1.GetAwaiter().GetResult(), sent);
+    }
+    Func<(string?, string)> page = () => (pageDone, pageShows);
+    var task = (Task<(string?, string)>)type.GetMethod("InFront", Any | BindingFlags.Instance)!.Invoke(devices, ["Edge", "Trail shop - Microsoft Edge", action, page, CancellationToken.None])!;
+    return (task.GetAwaiter().GetResult().Item1, sent);
+}
+// What the list alone answers, which was the first answer before.
+Check(Turn("play", "Playing", null, "", false) == ("It’s already playing.", 0) && Turn("play", "Paused", null, "", false) == ("Playing in Edge.", 1), "The list alone takes the older tab");
+Check(Turn("play", "Playing", "Playing.", "play") == ("Playing.", 0), "An older tab that plays doesn't hide the paused video in front");
+Check(Turn("play", "Paused", "Playing.", "play") == ("Playing.", 0), "An older paused tab isn't started instead of the video in front");
+Check(Turn("pause", "Playing", "Paused.", "pause") == ("Paused.", 0), "The video in front is paused, not the older tab");
+Check(Turn("pause", "Playing", null, "play") == ("Paused another tab in Edge.", 1), "Pausing another tab says so");
+Check(Turn("pause", "Playing", null, "") == ("Paused Edge.", 1) && Turn("play", "Paused", null, "") == ("Playing in Edge.", 1) && Turn("play", "Playing", null, "") == ("It’s already playing.", 0), "A page that shows nothing leaves it to Windows, as before");
+
 Console.WriteLine(failed == 0 ? "All request rule checks passed." : failed + " failed.");
 return failed;
 
 static class Same<T> { public static T Value(T x) => x; public static Func<T> Reader(T x) => () => x; }
+public class Answers : DispatchProxy { public Func<MethodInfo, object?[]?, object?> Answer = (_, _) => null; protected override object? Invoke(MethodInfo? m, object?[]? a) => Answer(m!, a); }

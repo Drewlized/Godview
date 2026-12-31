@@ -53,12 +53,38 @@ internal static class PlayerNames
         // Equal ones, such as a row of clips: the first one on the page. In one player the bigger button comes first.
         return fit.Where(i=>Area(all[i].Player)*10>=most*7).OrderBy(i=>all[i].Player.Top/40).ThenBy(i=>all[i].Player.Left/40).ThenByDescending(i=>Area(all[i].Box)).First();
     }
+    /// <summary>The button that shows how the video stands that the person means, as a place in the list. -1 when the page doesn't make it clear.</summary>
+    /// <param name="films">The pictures of videos that can be seen, with or without a button.</param>
+    internal static int Shown(IReadOnlyList<Found> all,IReadOnlyList<Rectangle> films,Point? mouse,Rectangle last)
+    {
+        static long Area(Rectangle r)=>(long)r.Width*r.Height;
+        // Buttons stand on the picture or right next to it.
+        static int Apart(Rectangle a,Rectangle b)=>Math.Max(Math.Max(a.Left-b.Right,b.Left-a.Right),Math.Max(Math.Max(a.Top-b.Bottom,b.Top-a.Bottom),0));
+        Rectangle Of(Found f)
+        {
+            var near=films.Where(r=>Apart(r,f.Box)<=90).OrderBy(r=>Apart(r,f.Box)).ThenBy(Area).ToList();
+            if(near.Count>0)return near[0];
+            var inside=films.Where(r=>f.Player.Contains(r)).ToList();
+            return inside.Count==0?f.Player:inside.Count==1?inside[0]:f.Box;
+        }
+        var seen=Enumerable.Range(0,all.Count).Where(i=>all[i].Seen).Select(i=>(At:i,Film:Of(all[i]))).ToList();
+        if(seen.Count==0)return -1;
+        // A video without a button counts too: the largest one can play while only a small one beside it says "Play".
+        var players=seen.Select(x=>x.Film).Concat(films).Distinct().ToList();
+        if(mouse is {} m && players.Where(r=>r.Contains(m)).ToList() is {Count:>0} under)players=under;
+        else if(!last.IsEmpty && players.Where(r=>r.IntersectsWith(last)).ToList() is {Count:>0} used)players=used;
+        // Under the mouse the inner one of two, otherwise the largest.
+        var meant=mouse is {} at && players.All(r=>r.Contains(at))?players.MinBy(Area):players.MaxBy(Area);
+        var its=seen.Where(x=>x.Film==meant).ToList();
+        // One that says both, or two that disagree, show nothing.
+        return its.Count==0 || its.Any(x=>all[x.At].Says=="both") || its.Select(x=>all[x.At].Says).Distinct().Count()>1?-1:its.MaxBy(x=>Area(all[x.At].Box)).At;
+    }
 }
 
 public static partial class Desktop
 {
     internal static string PlayerApp(nint h){try{return h==0?"":WindowsHardware.AppName(ProcessName(Check(h)));}catch(Exception e)when(e is InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception){return "";}}
-    internal const string AlreadyPaused="It’s already paused.";
+    internal const string AlreadyPaused="It’s already paused.",AlreadyPlaying="It’s already playing.";
     // Where a player was that GODVIEW played or paused last, in its window. "Unpause it" means that one.
     static (nint Window,Rectangle Player,long At) lastPlayer;
     static Rectangle Whole(System.Windows.Rect r)=>r.IsEmpty || double.IsInfinity(r.Width)?Rectangle.Empty:Rectangle.FromLTRB((int)r.Left,(int)r.Top,(int)r.Right,(int)r.Bottom);
@@ -106,27 +132,65 @@ public static partial class Desktop
             int Pick(){int n=PlayerNames.Choose(all.Select(x=>x.Seen).ToArray(),action,mouse,last);return n>=0 && all[n].Seen.Says=="both" && playing!=(action=="pause")?-1:n;}
             int one=Pick();
             // Nothing to start, and one that plays: it is so already.
-            if(one<0 && all.Any(x=>x.Seen.Says==other && x.Seen.Seen))return action=="play"?"It’s already playing.":AlreadyPaused;
+            if(one<0 && all.Any(x=>x.Seen.Says==other && x.Seen.Seen))return action=="play"?AlreadyPlaying:AlreadyPaused;
             // Some players show their buttons only while the mouse is over the picture.
             if(one<0 && UncoverPlayer(h,page,ct,guard,ownInput,()=>{all=PlayerButtons(page);one=Pick();return one>=0;})==false)return null;
             if(one<0 || !all[one].Node.TryGetCurrentPattern(InvokePattern.Pattern,out _))return null;
-            var (node,seen)=all[one];
-            int Count(string says)=>PlayerButtons(page).Count(x=>x.Seen.Says==says);
-            int had=all.Count(x=>x.Seen.Says==other);
-            guard();ct.ThrowIfCancellationRequested();RequireFocus(h);
-            if(PlayerNames.Read(node.Current.Name)!=seen.Says)return null;
-            Press(node);lastPlayer=(h,seen.Player,Environment.TickCount64);
-            string done=action=="play"?"Playing.":"Paused.";
-            for(int i=0;i<16;i++){
-                if(ct.WaitHandle.WaitOne(120))ct.ThrowIfCancellationRequested();
-                bool gone=false;
-                try{if(PlayerNames.Read(node.Current.Name)==other)return done;gone=node.Current.IsOffscreen || node.Current.BoundingRectangle.IsEmpty;}
-                catch(ElementNotAvailableException){gone=true;}
-                // The big button in the middle goes away, and the small one below says how it stands.
-                if((gone || i%4==3) && Count(other)>had || gone && i>=5 && Count(action)==0)return done;
-            }
-            return seen.Says=="both"?"I pressed the play and pause button once.":"I pressed the "+action+" button once, but nothing changed.";
+            return TurnOver(h,page,all,one,action,ct,()=>{guard();ct.ThrowIfCancellationRequested();RequireFocus(h);});
         }catch(Exception e)when(e is ElementNotAvailableException or COMException){return null;}
+    }
+    // Presses the button once and waits until the page shows the change.
+    static string? TurnOver(nint h,AutomationElement page,List<(AutomationElement Node,PlayerNames.Found Seen)> all,int one,string action,CancellationToken ct,Action ready){
+        var (node,seen)=all[one];string other=action=="play"?"pause":"play";
+        int Count(string says)=>PlayerButtons(page).Count(x=>x.Seen.Says==says);
+        int had=all.Count(x=>x.Seen.Says==other);
+        ready();
+        if(PlayerNames.Read(node.Current.Name)!=seen.Says)return null;
+        Press(node);lastPlayer=(h,seen.Player,Environment.TickCount64);
+        string done=action=="play"?"Playing.":"Paused.";
+        for(int i=0;i<16;i++){
+            if(ct.WaitHandle.WaitOne(120))ct.ThrowIfCancellationRequested();
+            bool gone=false;
+            try{if(PlayerNames.Read(node.Current.Name)==other)return done;gone=node.Current.IsOffscreen || node.Current.BoundingRectangle.IsEmpty;}
+            catch(ElementNotAvailableException){gone=true;}
+            // The big button in the middle goes away, and the small one below says how it stands.
+            if((gone || i%4==3) && Count(other)>had || gone && i>=5 && Count(action)==0)return done;
+        }
+        return seen.Says=="both"?"I pressed the play and pause button once.":"I pressed the "+action+" button once, but nothing changed.";
+    }
+    /// <summary>Presses the button of the video in front when the page shows clearly that it stands the other way. No mouse and no focus are needed.
+    /// "Shows" is that button, "play" for a video that stands still, or "" when the page doesn't make it clear.</summary>
+    internal static (string? Done,string Shows) PressShown(nint h,string action,CancellationToken ct,Action guard){
+        if(!Browser(h))return (null,"");
+        AutomationElement page;List<(AutomationElement Node,PlayerNames.Found Seen)> all;int one;
+        try{
+            page=WebPage(h);all=PlayerButtons(page);
+            // Most pages have no player at all. Then nothing else is read.
+            if(!all.Any(x=>x.Seen.Seen))return (null,"");
+            Point? mouse=GetCursorPos(out var at) && TopAt(at)==h?at:null;
+            var last=lastPlayer.Window==h && Environment.TickCount64-lastPlayer.At<600000?lastPlayer.Player:Rectangle.Empty;
+            one=PlayerNames.Shown(all.Select(x=>x.Seen).ToArray(),Pictures(page),mouse,last);
+            if(one<0)return (null,"");
+            if(all[one].Seen.Says!=action || !all[one].Node.TryGetCurrentPattern(InvokePattern.Pattern,out _))return (null,all[one].Seen.Says);
+        }catch(Exception e)when(e is ElementNotAvailableException or COMException or InvalidOperationException){return (null,"");}
+        try{return (TurnOver(h,page,all,one,action,ct,()=>{guard();ct.ThrowIfCancellationRequested();}),action);}
+        catch(Exception e)when(e is ElementNotAvailableException or COMException){return (null,"");}
+    }
+    // Chrome and Edge call a video only "group". Without the browser's own buttons it has no name and nothing inside, so its shape tells it.
+    static List<Rectangle> Pictures(AutomationElement page){
+        var cache=new CacheRequest{TreeScope=TreeScope.Element|TreeScope.Children};
+        foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.LocalizedControlTypeProperty,AutomationElement.IsOffscreenProperty,AutomationElement.BoundingRectangleProperty})cache.Add(p);
+        AutomationElement[] groups;
+        using(cache.Activate())groups=Controls(page,ControlType.Group);
+        var view=Whole(page.Current.BoundingRectangle);var films=new List<Rectangle>();
+        foreach(var g in groups){
+            if(g.Cached.IsOffscreen)continue;
+            var r=Rectangle.Intersect(Whole(g.Cached.BoundingRectangle),view);
+            if(r.Width<200 || r.Height<112)continue;
+            bool named=Regex.IsMatch(g.Cached.LocalizedControlType??"",@"(?i)^(?:html5 )?v[ií]d[eé]o");
+            if(named || string.IsNullOrEmpty(g.Cached.Name) && r.Width<r.Height*3 && g.CachedChildren.Count==0)films.Add(r);
+        }
+        return films;
     }
     static IEnumerable<AutomationElement> Films(AutomationElement page)=>Controls(page,ControlType.Group,ControlType.Pane,ControlType.Custom,ControlType.Image)
         .Where(e=>Regex.IsMatch(e.Current.LocalizedControlType??"",@"(?i)^(?:html5 )?v[ií]d[eé]o"));

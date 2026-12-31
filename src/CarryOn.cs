@@ -168,7 +168,8 @@ public partial class Popup
             var (app,title)=await Task.Run(()=>(Desktop.PlayerApp(target),target==0?"":Desktop.Name(target)),token);
             // "Play this" on a list of videos is the one at the mouse.
             if(!player.Sure && Desktop.VideoWindow(target))return null;
-            string? done=app==""?null:await WindowsWork.Loaded(app,player.Action,token,title);
+            await TaskCheckpoint(token);
+            var (done,shows)=await WindowsWork.InFront(app,title,player.Action,()=>Desktop.PressShown(target,player.Action,token,RequireReadyToDispatch),token);
             string way="player ";
             if(done==null){
                 // Another tab can be the one that Windows lists. The page in front comes before it.
@@ -180,7 +181,7 @@ public partial class Popup
                 // The page stands still, so "pause" means what is heard from somewhere else.
                 if(done=="" || done==Desktop.AlreadyPaused && !await WindowsWork.Silent("pause",token))done=null;
             }
-            if(done==null && app!=""){done=await WindowsWork.Loaded(app,player.Action,token);way="player in another tab ";}
+            if(done==null && app!=""){done=WindowsDevices.Elsewhere(await WindowsWork.Loaded(app,player.Action,token),app,shows);way="player in another tab ";}
             // Nothing in front plays. Music or a film in another program is meant then. "Play the video" never starts music.
             if(done==null && player.Sure && (player.Action=="pause" || !Regex.IsMatch(q,@"(?i)\b(?:videos?|vid|movie|film|clip|episode|trailer|youtube)\b")) && !await WindowsWork.Silent(player.Action,token)){done=await WindowsWork.Media(new("media",player.Action),token);way="player elsewhere ";}
             if(done!=null){Flow(traceId,way+player.Action);return done;}
