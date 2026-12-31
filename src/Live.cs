@@ -345,7 +345,7 @@ public partial class Popup
         keepTask&=session!=null;
         if(!keepTask){int selection=attach;StopSession();Attach(selection);}
         using var mic=new CancellationTokenSource();
-        live=mic;micMuted=false;
+        live=mic;micMuted=false;HearSoon();
         var token=mic.Token;
         long pressed=Now;
         cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
