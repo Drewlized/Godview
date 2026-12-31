@@ -146,7 +146,7 @@ jobs:
       - name: Build with the test hook
         shell: pwsh
         run: |
-          pip install -q pywin32 psutil
+          pip install -q pywin32 psutil pillow
           python tests/windows-trial/spoken/apply.py src scratch
           if ($LASTEXITCODE) { throw 'The test hook does not fit this version' }
           dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
@@ -265,3 +265,15 @@ jobs:
       - shell: pwsh
         run: python tests/windows-trial/in_a_minute.py program
 
+
+  all-day:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: pwsh -NoProfile -File tests/all-day/AllDay.ps1 -Minutes 20

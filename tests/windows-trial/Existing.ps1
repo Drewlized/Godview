@@ -20,16 +20,17 @@ $groups=@{
   intent=@(1..5 | ForEach-Object {"SpokenIntent-$_"})
   conversation=@('Conversation','ConversationFresh','ConversationPointing')
   'flow-switches-on'=@('WindowsFlow','SpokenIntent')
+  moved=@('Grounding','Takeover','Obstruction','FeatureTrial')
   grounding=@('Grounding')
   trial=@('FeatureTrial')
   flow=@('Offline','WindowsFlow','SpokenIntent');windows=@('Obstruction','HitTest','StalledControls','TabStep','WindowReasons','VerticalTabs','DialogButton')
   features=@('FeatureTrial','Takeover','WindowsFaults','Setup','FastHelper')
 }
 # Projects that need the built app. Everything else runs without arguments.
-$folderArg='everyday-requests','heard-replies','private-text','request-rules','what-can-you-do','audio-hardware-cli','preferences-ui-acceptance','skydive-behaviors','fixed-phrases','no-numbers','two-things'
+$folderArg='everyday-requests','heard-replies','private-text','request-rules','what-can-you-do','audio-hardware-cli','preferences-ui-acceptance','skydive-behaviors','fixed-phrases','no-numbers','two-things','risky-names','odd-input','own-words','quick-route','bookmark-page','unsaved-tab'
 $dllArg='explorer-tabs','spoken-apps','display-sheet-integration','window-placement','clipboard-mark','desktop'
 # Need models, recordings or a second account. Listed as skipped, never as passed.
-$skip='explorer-tabs','busy-listening','personal-apps','reply-pictures','stream-compare','paced','wasapi','tab-identity','inference-load','two-things-unseen'
+$skip='explorer-tabs','busy-listening','personal-apps','reply-pictures','stream-compare','paced','wasapi','tab-identity','inference-load','two-things-unseen','real-session','spoken-path','quick-voice','engine-rest','windows-intent','near-voice-alone'
 $rows=@()
 function Invoke-Test($name,$file,$argList,$minutes=12){
   $log="out/logs/$name.log";$watch=[Diagnostics.Stopwatch]::StartNew()

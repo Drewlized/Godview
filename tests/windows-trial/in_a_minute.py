@@ -2,7 +2,7 @@
 # The scratch build only adds a local hook for typing into GODVIEW, and leaves out its check for administrator windows.
 import sys;sys.stdout.reconfigure(encoding="utf-8",errors="replace")
 import os,json,time,subprocess,urllib.request,pathlib,ctypes,win32gui,win32con,win32process,win32api,psutil
-APP=pathlib.Path(sys.argv[1]);PORT=8931;OUT=pathlib.Path("out").resolve();OUT.mkdir(exist_ok=True)
+APP=pathlib.Path(sys.argv[1]);NEW=(APP/"Godview.exe").exists();PORT=8931;OUT=pathlib.Path("out").resolve();OUT.mkdir(exist_ok=True)
 def hook(p,d=None):return json.load(urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{PORT}{p}",data=d),timeout=6))
 def windows():
     out={}
@@ -36,15 +36,15 @@ def keys(*codes):
 def front(h):
     keys(win32con.VK_MENU);win32gui.SetForegroundWindow(h);time.sleep(.5)
 def clean():
-    for n in("notepad.exe","mspaint.exe","calc.exe","win32calc.exe","calculatorapp.exe"):
+    for n in("notepad.exe","mspaint.exe","calc.exe","win32calc.exe","calculatorapp.exe","firefox.exe"):
         for h in of(n):subprocess.run(["taskkill","/f","/im",n],capture_output=True)
     hook("/reset",b" ");time.sleep(1)
-folder=pathlib.Path(os.environ["LOCALAPPDATA"])/"Godview";folder.mkdir(exist_ok=True)
+folder=pathlib.Path(os.environ["LOCALAPPDATA"])/("Godview" if NEW else "Drew Orbit");folder.mkdir(exist_ok=True)
 (folder/"preferences.json").write_text(json.dumps(dict(Read=False,FollowUp=True,Top=True,Auto=True,Version=9,Model="2B",Profile="Gaming",Web=False)))
 for h in windows():
     try:win32gui.ShowWindow(h,win32con.SW_MINIMIZE)
     except Exception:pass
-from pycaw.pycaw import AudioUtilities
+if "apps" not in sys.argv:from pycaw.pycaw import AudioUtilities
 def muted():
     try:return bool(AudioUtilities.GetSpeakers().EndpointVolume.GetMute())
     except AttributeError:
@@ -55,7 +55,7 @@ def ready():
     except Exception:return False
 def start():
     global app
-    app=subprocess.Popen([str(APP/"Godview.exe")],env=dict(os.environ,GODVIEW_TRIAL_PORT=str(PORT)),cwd=str(APP));t=time.time()
+    app=subprocess.Popen([str(APP/("Godview.exe" if NEW else "DrewOrbit.exe"))],env=dict(os.environ,GODVIEW_TRIAL_PORT=str(PORT)),cwd=str(APP));t=time.time()
     assert until(ready,60),"the app did not start";return time.time()-t
 def view():return hook("/state?since=999999999")["view"]
 def section(t):print("== "+t,flush=True)
@@ -76,19 +76,20 @@ try:
         clean();app.kill();app.wait();time.sleep(1)
     start();time.sleep(2);clean()
     section("waiting requests, the app runs until the time has come")
-    print("  sound is off before:",muted())
-    ask("mute in one minute",1);check(not muted(),"nothing is muted yet");t=time.time()
-    ok=until(muted,90);print(f"  {time.time()-t:.0f} s later: {view()['answer'][:140]!r} / {view()['pill'][:120]!r}, steps {view()['log'][-8:]}",flush=True)
-    check(bool(ok) and time.time()-t>45,"mute in one minute: the sound is off when the time has come, not before")
-    if ok:ask("unmute",1);check(not muted(),"unmute brings it back")
-    ask("open Notepad in one minute",1);check(not of("notepad.exe"),"Notepad isn't open yet");t=time.time()
-    ok=until(lambda:of("notepad.exe"),90);print(f"  {time.time()-t:.0f} s later: {view()['answer'][:140]!r} / {view()['pill'][:120]!r}, steps {view()['log'][-8:]}",flush=True)
-    check(bool(ok) and time.time()-t>45,"open Notepad in one minute: Notepad opens when the time has come, not before")
-    time.sleep(3);check(len(of("notepad.exe"))==1,f"one Notepad ({len(of('notepad.exe'))})");clean()
-    ask("open Notepad in one minute",1);ask("cancel that",1);time.sleep(75);check(not of("notepad.exe"),"a request that was taken back doesn't run")
+    if "apps" not in sys.argv:
+        print("  sound is off before:",muted())
+        ask("mute in one minute",1);check(not muted(),"nothing is muted yet");t=time.time()
+        ok=until(muted,90);print(f"  {time.time()-t:.0f} s later: {view()['answer'][:140]!r} / {view()['pill'][:120]!r}, steps {view()['log'][-8:]}",flush=True)
+        check(bool(ok) and time.time()-t>45,"mute in one minute: the sound is off when the time has come, not before")
+        if ok:ask("unmute",1);check(not muted(),"unmute brings it back")
+    ask("open Firefox in one minute",1);check(not of("firefox.exe"),"Firefox isn't open yet");t=time.time()
+    ok=until(lambda:of("firefox.exe"),90);print(f"  {time.time()-t:.0f} s later: {view()['answer'][:140]!r} / {view()['pill'][:120]!r}, steps {view()['log'][-8:]}",flush=True)
+    check(bool(ok) and time.time()-t>45,"open Firefox in one minute: Firefox opens when the time has come, not before")
+    time.sleep(3);check(len(of("firefox.exe"))==1,f"one Firefox ({len(of('firefox.exe'))})");clean()
+    ask("open Firefox in one minute",1);ask("cancel that",1);time.sleep(75);check(not of("firefox.exe"),"a request that was taken back doesn't run")
     if view().get("panel") is not None:
         section("the settings stay open")
-        ask("open settings",1);check(view()["panel"],"the settings are open")
+        ask("open your settings",1);check(view()["panel"],"the settings are open")
         for q in("talk faster","make your answers bigger"):
             ask(q,1);check(view()["panel"],f"still open after {q!r}")
         ask("open Notepad",2);check(not view()["panel"],"another request closes them");clean()

@@ -263,7 +263,7 @@ public static partial class Desktop{
             if(step.Do==KnownDo.Key)return KeyRule(step.Key);
             string name=step.Name?.FirstOrDefault()??"";
             if(step.Do==KnownDo.Fill)return FastMay.Go; // Judged at the field.
-            if(LastingEffect(name) && !FastScope.Answer(name) || FormatsDisk(step.Role,name))return FastMay.Person;
+            if(LastingEffect(name) && !FastScope.Answer(name) || FormatsDisk(step.Role,name) || UnclearCommand(step.Role,name))return FastMay.Person;
             return step.Do is KnownDo.Press or KnownDo.Set && OrdinaryClick(step.Role,name,"click "+name,false,step.Do==KnownDo.Set)?FastMay.Go:FastMay.Ask;
         }
         // In a browser these only open a list, a window or a box, find the next match, move a tab or bring back a closed one.

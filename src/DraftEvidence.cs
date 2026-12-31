@@ -34,7 +34,7 @@ internal sealed class DraftEvidence {
     }
     internal static bool Commit(string action,string value,string description)=>
         action=="key" && value.Equals("Enter",StringComparison.OrdinalIgnoreCase) ||
-        action=="click" && (Desktop.LastingEffect(description) || Regex.IsMatch(description,@"(?i)\b(?:finish|commit|schedule|book now|place order|create|invite|deliver|confirm|done|listo|aceptar|reservar)\b"));
+        action=="click" && (Desktop.LastingClick(description) || Regex.IsMatch(description,@"(?i)\b(?:finish|commit|schedule|book now|place order|create|invite|deliver|confirm|done|listo|aceptar|reservar)\b"));
     internal string? Problem(string field,string value){
         string label=Regex.Replace(field.Trim(),@"\s+"," ");
         if(incomplete||label.Length is 0 or >90||value.Length is 0 or >800||Directive(value))
