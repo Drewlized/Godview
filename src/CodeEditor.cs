@@ -32,6 +32,8 @@ internal sealed record CodeEditor(CodeAct Act,string Name="")
     internal static bool PanelNamed(string shown,string wanted)=>Regex.IsMatch(shown,"^"+Regex.Escape(wanted)+@"(?: \([^)]*\))?(?: - .*)?$",RegexOptions.CultureInvariant);
     /// <summary>The list says "notes.txt" or "notes.txt, Modified".</summary>
     internal static bool FileNamed(string shown,string wanted)=>Regex.IsMatch(shown.Trim(),"^"+Regex.Escape(wanted)+@"(?:,.*| •.*)?$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    /// <summary>The title begins with the whole name: "app.js - Trial - Visual Studio Code", perhaps after a dot for unsaved work.</summary>
+    internal static bool TitleNames(string title,string wanted)=>Regex.IsMatch(title,@"^(?:● ?)?"+Regex.Escape(wanted)+@"(?: \([^)]*\))?(?: [-–—•] |$)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
 }
 public static partial class Desktop
 {
@@ -64,6 +66,15 @@ public static partial class Desktop
             if(a.Current.ControlType!=ControlType.Window && a.Current.ControlType!=ControlType.Document && Regex.IsMatch(a.Current.Name??"",@"(?i)\bterminal\b"))return true;
         return false;
     }
+    // "Run" can also be an entry of a menu that is open. Pressing that would do it.
+    static bool OnMenuBar(AutomationElement a)
+    {
+        for(int i=0;i<5 && (a=TreeWalker.ControlViewWalker.GetParent(a))!=null;i++){
+            if(a.Current.ControlType==ControlType.MenuBar)return true;
+            if(a.Current.ControlType==ControlType.Menu || a.Current.ControlType==ControlType.MenuItem)return false;
+        }
+        return false;
+    }
     static string ShowPanel(IntPtr h,string name,CancellationToken ct,Action guard)
     {
         static bool Shown(AutomationElement a)=>a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var p) && ((SelectionItemPattern)p).Current.IsSelected;
@@ -94,7 +105,7 @@ public static partial class Desktop
                     return wanted.Name switch{"zoom in"=>$"I pressed Ctrl+Plus to zoom in in {app}.","zoom out"=>$"I pressed Ctrl+Minus to zoom out in {app}.",_=>$"I set the zoom in {app} back."};
                 case CodeAct.Panel:return ShowPanel(h,wanted.Name,ct,guard);
                 case CodeAct.Menu:{
-                    var menus=CodeParts(h,ControlType.MenuItem,n=>n==wanted.Name,ct);
+                    var menus=CodeParts(h,ControlType.MenuItem,n=>n==wanted.Name,ct).Where(OnMenuBar).ToArray();
                     if(menus.Length!=1)return $"I don’t see a {wanted.Name} menu in {app}. In a narrow window it is under “More”.";
                     int before=Controls(AutomationElement.FromHandle(h),ControlType.MenuItem).Length;
                     RequireCode(h,guard,ct);
@@ -109,11 +120,12 @@ public static partial class Desktop
                 default:{
                     // Already open files are tabs. Otherwise the file has to be in the list on the side.
                     bool Fits(string n)=>CodeEditor.FileNamed(n,wanted.Name);
-                    bool Open()=>Name(h).Contains(wanted.Name,StringComparison.OrdinalIgnoreCase);
+                    bool Open()=>CodeEditor.TitleNames(Name(h),wanted.Name);
                     if(Open())return $"“{wanted.Name}” is already open.";
+                    // Never a ListItem: the suggestions while somebody writes are those, and they hold file names too.
                     AutomationElement[] Rows()
                     {
-                        var all=Controls(AutomationElement.FromHandle(h),ControlType.TabItem,ControlType.TreeItem,ControlType.ListItem).Where(a=>!a.Current.IsOffscreen && a.Current.IsEnabled && Fits(a.Current.Name??"")).ToArray();
+                        var all=Controls(AutomationElement.FromHandle(h),ControlType.TabItem,ControlType.TreeItem).Where(a=>!a.Current.IsOffscreen && a.Current.IsEnabled && Fits(a.Current.Name??"")).ToArray();
                         var tabs=all.Where(a=>a.Current.ControlType==ControlType.TabItem).ToArray();
                         return tabs.Length>0?tabs:all;
                     }
