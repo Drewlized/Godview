@@ -50,7 +50,7 @@ internal sealed record PageAnswer(string Kind,string Search,string Place="",stri
         if(when=="" && s.Contains("tomorrow's",StringComparison.Ordinal))when="tomorrow";
         when=Regex.Replace(when,"^(?:on|this|next) (?=[a-z]+day$)","",Opt);
         if(when=="" && s.Contains("this week's",StringComparison.Ordinal))when="this week";
-        if(Regex.IsMatch(s,@"\b(?:temperature|forecast)\b.*\b(?:cpu|gpu|computer|sales|oven|setting)\b",Opt))return null;
+        if(Regex.IsMatch(s,@"\b(?:temperature|forecast)\b.*\b(?:cpu|gpu|computer|sales|oven|setting|ac|a c|fridge|freezer|heater|thermostat)\b",Opt))return null;
         return new("weather","weather"+(place==""?"":" "+place)+(when is "" or "today"?"":" "+when),place,when,rain);
     }
     static PageAnswer? Score(string s)

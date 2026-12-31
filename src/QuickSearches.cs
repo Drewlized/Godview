@@ -22,7 +22,7 @@ internal sealed partial record QuickPage
         string s=Bare(said);
         if(s.Length is <4 or >140 || s.Contains('"') || Regex.IsMatch(s,@"\b(?:this|that) (?:news|story|event|place|shop|store|restaurant|train|flight)\b|\b(?:this|the|that|current) (?:page|site|website|document|doc|file|folder|chat|article|tab|window|screen|pdf|sheet|email thread)\b",Opt))return null;
         if(Rejects(s))return null;
-        return MailOf(s)??CalendarOf(s,now)??Apart(s)??Travel(s)??Happening(s)??Movies(s)??Around(s)??Headlines(s);
+        return MailOf(s)??CalendarOf(s,now)??Apart(s)??Travel(s)??Happening(s)??Movies(s)??Around(s)??Headlines(s)??Asked(s,now);
     }
 
     // ---- Mail from one person or about one thing. Gmail's own search shows it, and GODVIEW reads none of it. ----

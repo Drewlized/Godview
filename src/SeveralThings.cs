@@ -409,7 +409,11 @@ internal static partial class SeveralThings
     internal static string? Everyday(string sentence,Func<string,string?> app)
     {
         // "Do you know what this song is called" is "what's playing". Every word of it is known.
-        if(sentence.Length<=90 && QuickFree.Usual(Actions.CommandText(sentence),DateTime.Now) is {} free && Known(sentence,app)==null && Quick(sentence)==null && (Known(free,app) ?? Quick(free))!=null)return free;
+        if(sentence.Length<=120 && QuickFree.Usual(Actions.CommandText(sentence),DateTime.Now) is {} free && Quick(sentence)==null && !(free.StartsWith("turn the volume",StringComparison.Ordinal) && Usual(sentence)!=sentence) &&
+            // "Play the song called Yellow" alone names no place to play it. With the place it is a request of its own.
+            (Known(sentence,app) is not {} already || already.Kind==PartKind.Video && free.EndsWith(" on YouTube",StringComparison.Ordinal)) &&
+            // "Set a timer" gets the answer that says what is missing, and clearing a list asks first.
+            (free is "set a timer" or "set an alarm" || ListAsk.Read(free) is {Kind:ListAsk.Do.Clear,Mine:true} || (Known(free,app) ?? Quick(free))!=null))return free;
         if(sentence.Length>90 || Typed(sentence) || sentence.Contains('?') || doubt.IsMatch(sentence))return null;
         string words=Bare(Regex.Replace(sentence,@"\s+"," ").Trim().TrimEnd('.','!',','));
         words=Regex.Replace(words,@"(?:[,\s]+(?:please|thanks|thank you|now|for me|would you|will you))+$","",Loose);

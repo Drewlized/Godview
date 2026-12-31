@@ -18,10 +18,10 @@ internal static class QuickFree
     /// <returns>The same question in words that have a fixed answer, or null.</returns>
     internal static string? Usual(string cmd,DateTime now)
     {
-        if(cmd.Length is <4 or >90)return null;
+        if(cmd.Length is <4 or >120)return null;
         string s=Regex.Replace(QuickAnswer.Tidy(cmd),@"\b(what|who|how|when)s\b","$1's",Opt);
-        if(Has(s,"don't|not|never|didn't|if i|instead"))return null;
-        return Playing(s)??Alarms(s)??Clock(s)??Weekday(s,now)??Lists(s);
+        string? old=cmd.Length>90 || Has(s,"don't|not|never|didn't|if i|instead")?null:Playing(s)??Alarms(s)??Clock(s)??Weekday(s,now)??Lists(s);
+        return old??(Meanings.Usual(s,now) is {} same && same!=s?same:null);
     }
     // The song itself. Its year, its words and what the person likes are other questions.
     static string? Playing(string s)
@@ -35,8 +35,8 @@ internal static class QuickFree
     }
     static string? Alarms(string s)=>Has(s,"alarms?") && Regex.IsMatch(s,"^(?:what|what's|when|when's|which|show|list|are|is there|do i|have i|check|tell|read|give|let me|how many|my|next|see|alarm status|did i)",Opt) &&
         !Regex.IsMatch(s,@"^what(?:'s| is| are) (?:an? )?alarms?$|^(?:is there|show me|tell me) (?:a|the) (?:song|video|app|clock)\b|^check (?:in|the clock)\b",Opt) &&
-        Only(s,"what what's when when's which show list are is there do i have i've any all of my the an a alarm alarms set for today tomorrow tonight check if whether tell me read give let see know how many next upcoming active current currently right now going to go off time times will wake up waking please status did you kept on list scheduled running morning out") && !Regex.IsMatch(s,"^(?:let me|give me an|my alarm)$",Opt)?"list my alarms":null;
-    // "Boston's current time", "new york time please".
+        Only(s,"what what's when when's which show list are is there do i have i've any all of my the an a alarm alarms set for today tomorrow tonight check if whether tell me read give let see know how many next upcoming active current currently right now going to go off time times will wake up waking please status did you kept on list scheduled running morning out") && !Regex.IsMatch(s,"^(?:let me|give me an|my alarm)$|^(?:give me|let me) (?:have )?an? alarm|^(?:have|an?) (?:an )?alarm",Opt)?"list my alarms":null;
+    // "Boston's current time", "Boston time please".
     static string? Clock(string s)
     {
         var m=Regex.Match(s,@"^(?:(?:what's|what|is|show|tell|give|me|the|current|local|mention|exact|can|you|know|do) )*(?<p>[\p{L}][\p{L} .]{1,28}?)(?:'s)? (?:current |local )*time(?: (?:now|please|right now|at the moment))?$",Opt);
@@ -45,7 +45,7 @@ internal static class QuickFree
         return m.Success && QuickPlaces.Known(m.Groups["p"].Value) && s!="what time is it in "+m.Groups["p"].Value?"what time is it in "+m.Groups["p"].Value:null;
     }
     static readonly string[] Ordinals="first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth twenty-first twenty-second twenty-third twenty-fourth twenty-fifth twenty-sixth twenty-seventh twenty-eighth twenty-ninth thirtieth thirty-first".Split(' ');
-    // "What day is the twenty second" means this month.
+    // "What day is the twenty third" means this month.
     static string? Weekday(string s,DateTime now)
     {
         const string n=@"(?:the )?(?<n>(?:twenty|thirty)[- ][a-z]+|[a-z]+th|first|second|third|\d{1,2}(?:st|nd|rd|th))(?: (?:of )?(?:this|the current) month)?";
@@ -64,9 +64,9 @@ internal static class QuickFree
     }
 
     /// <summary>"Tell me a joke". A joke about something, or for someone, is the AI model's work.</summary>
-    internal static bool Joke(string s)=>(Has(s,"jokes?") || Regex.IsMatch(s,"^(?:please |can you |could you |i need you to )*(?:make me laugh|(?:tell me|say) something funny)(?: please)?$",Opt)) &&
-        Regex.IsMatch(s,"^(?:tell|give|say|share|crack|do you (?:know|have)|got|have you (?:got|heard)|i (?:want|need|would like|could use)|let me hear|let's hear|another|a|one more|any|can|could|make|please|joke|hear|know)\\b",Opt) &&
-        Only(s,"tell give say share crack do you know have got heard i want need would like could use to hear let me let's us another a an one more any some good funny silly great new random quick joke jokes please can of the day for now today make laugh something with other again")
+    internal static bool Joke(string s)=>(Has(s,"jokes?") || Regex.IsMatch(s,"^(?:please |can you |could you |i need you to )*(?:make me laugh|(?:tell me|say|let me hear|i want to hear) (?:something|anything)(?: (?:you have|you've got|you know))?(?: that's| that is)? (?:really )?(?:funny|hilarious|to make me laugh|that makes me laugh|that will make me laugh))(?: please)?$",Opt)) &&
+        Regex.IsMatch(s,"^(?:tell|give|say|share|crack|do you (?:know|have)|got|have you (?:got|heard)|i (?:want|need|would like|could use)|let me hear|let's hear|your|hit me with|i'm in the mood|i am in the mood|what (?:sort|kind) of|what jokes|the|another|a|one more|any|can|could|make|please|joke|hear|know)\\b",Opt) &&
+        Only(s,"your that's that will makes got best funniest hilarious great greatest favorite favourite sort kind of what what's jokes lately heard hit with best funny humor mood in i'm am joke thing you've me tell give say share crack do you know have got heard i want need would like could use to hear let me let's us another a an one more any some good funny silly great new random quick joke jokes please can of the day for now today make laugh something with other again")
         && !Regex.IsMatch(s,"^(?:make|use) (?:a |the )?jokes?$",Opt);
     internal static readonly string[] Jokes=[
         "Why did the computer go to the doctor? It had a virus.",

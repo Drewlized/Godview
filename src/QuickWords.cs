@@ -50,7 +50,7 @@ internal static class QuickWords
         if(p.Success && !Regex.IsMatch(p.Groups["p"].Value,@"^(?:my|the|this|our) (?:area|city|town|location|region|neighborhood|moment|place)$|^(?:me|here|us|now|outside)$",Opt)){
             place=Regex.Replace(p.Groups["p"].Value,@" (?:right now|now|at the moment|please|outside|like|be like|look like|be)$","",Opt).Trim(' ',',');
             // A place that isn't in the list of places counts when the question is surely about the weather.
-            if(Regex.IsMatch(place,@"^(?:the|a|an|my|your|this|that|these|it|all|any|some)\b|\d|\b(?:and|or|if|is|will|with|when|who|what|to|like|on|wedding|party|game|trip|trail|marathon|run|hike|golf|picnic|video|movie|app|computer|pc|oven|cpu|gpu|room|house)\b",Opt) || PageAnswer.OnScreen(place) || !QuickPlaces.Known(place) && !Has(rest[..p.Index],"weather|forecast"))return null;
+            if(Regex.IsMatch(place,@"^(?:the|a|an|my|your|this|that|these|it|all|any|some)\b|\d|\b(?:and|or|if|is|will|with|when|who|what|to|like|on|wedding|party|game|trip|trail|marathon|run|hike|golf|picnic|video|movie|app|computer|pc|oven|cpu|gpu|room|house|ac|a c|heater|thermostat|fridge|freezer|furnace)\b",Opt) || PageAnswer.OnScreen(place) || !QuickPlaces.Known(place) && !Has(rest[..p.Index],"weather|forecast"))return null;
             rest=rest[..p.Index];
         }else if(p.Success)rest=rest[..p.Index];
         else{

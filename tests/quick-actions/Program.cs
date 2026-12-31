@@ -23,7 +23,7 @@ if(args is ["speed",var some]){
 if(args is ["lines",var file]){
     foreach(string line in File.ReadLines(file)){var w=line.Split('\t');string q=w.Length>2?w[2]:line;
         string? before=QuickAnswer.Read(q,now,TimeZoneInfo.Utc,CultureInfo.InvariantCulture)??QuickAnswer.Machine(q)??(CalendarAnswer.Read(q) is {} c?"[calendar "+c+"]":PageAnswer.Read(q) is {} a?$"[{a.Kind}{(a.Rain?" rain":"")}] {a.Search}":null);
-        Console.WriteLine($"{(w.Length>2?w[1]:"")}\t{(before!=null?"known":(Got(q)!=null||QuickFree.Usual(q,now)!=null)?"new":"-")}\t{q}\t{before??Got(q)??(QuickFree.Usual(q,now) is {} same?"[as] "+same:null)}");}
+        Console.WriteLine($"{(w.Length>2?w[1]:"")}\t{(before!=null?"known":(Got(q)!=null||QuickFree.Usual(q,now)!=null)?"new":"-")}\t{q}\t{before??Got(q)??(QuickFree.Usual(q,now) is {} same?"[as] "+same+" -> "+(QuickAnswer.Read(same,now,TimeZoneInfo.Utc,CultureInfo.GetCultureInfo("en-US"))??(CalendarAnswer.Read(same) is {} c2?"[calendar "+c2+"]":PageAnswer.Read(same) is {} a2?"[search] "+a2.Search:Got(same))??(System.Text.RegularExpressions.Regex.IsMatch(same,"alarm|timer|volume|next song|playing|sings|YouTube|reminders")?"[rule]":"?")):null)}");}
     return 0;
 }
 int passed=0,failed=0;
@@ -66,6 +66,7 @@ foreach(string q in new[]{
     "dark mode in chrome","turn on dark mode in youtube","turn on night mode","what is dark mode","don't turn on dark mode","make it dark",
     "end the task in task manager","close task manager","restore the recycle bin","record a macro","record this in the sheet","stop recording","move this window to the left","move it to the left side of the screen","snap a photo","align the text to the left","put the picture on the right half of the slide","what's my download","speed up the video","test my microphone","open command prompt","open powershell","open the registry editor","shut down my computer","restart my pc","put the computer to sleep","sign out","open settings",
     "flip the picture","flip this image","roll back the driver","pick a color","pick a name","roll the video","number the pages","pick one","call the number between the lines",
+    "is it possible to press enter twice","schedule a reservation for four at the grill under the name Tom","are there any ubers near me","how long should we wait before eating at the restaurant","my shopping list has bread","I want you to delete the calendar","I'd like you to go back to factory settings",
     "cancel my meeting tomorrow","move my meeting to friday","remind me to call Tom at five","delete the event","add a date to this cell","add an event listener","schedule this email for tomorrow","add this to my calendar","invite Tom to the meeting on friday","add a meeting every monday to my calendar","plan a trip","book a flight to Paris","schedule the post for friday","create a meeting agenda","don't add dentist to my calendar on friday",
     "directions to assemble this desk","what's the best way to learn spanish","show me the way","the route to the file","how far is the moon","how far is it to finish","how long does it take to install","what is network traffic","find the nearest exit","find my phone","where is the save button","where is my mouse","what's the closest planet to the sun","find the word map",
     "what's new","open the news app","read this article","delete the news tab","what's the latest version of chrome","what's the latest on my download","mark this as news",
@@ -146,7 +147,7 @@ foreach(var (q,want) in new(string,string)[]{
     ("open all unread emails",Url("mail.google.com/mail/u/0/#search/is%3Aunread")),("open my calendar",Url("calendar.google.com/calendar/u/0/r")),("how many meetings do I have next week",Url("calendar.google.com/calendar/u/0/r/week/2027/1/6")),
     ("next train to New York",Url("www.google.com/search?q=next%20train%20to%20New%20York")),("cheap flights from Denver to Miami",Url("www.google.com/search?q=cheap%20flights%20from%20Denver%20to%20Miami")),
     ("what events are on in Portland this weekend",Url("www.google.com/search?q=events%20in%20Portland%20this%20weekend")),("events near me",Url("www.google.com/search?q=events%20near%20me")),("what movies are playing tonight",Url("www.google.com/search?q=movies%20playing%20near%20me")),
-    ("what bars are around me",Url("www.google.com/maps/search/?api=1&query=bars%20near%20me")),("is traffic heavy",Url("www.google.com/maps/@?api=1&map_action=map&layer=traffic")),("how is the traffic in Denver",Url("www.google.com/")),("is there any news",Url("news.google.com/ |")),
+    ("what bars are close to me",Url("www.google.com/maps/search/?api=1&query=bars%20near%20me")),("is traffic heavy",Url("www.google.com/maps/@?api=1&map_action=map&layer=traffic")),("how is the traffic in Denver",Url("www.google.com/")),("is there any news",Url("news.google.com/ |")),
     ("what's the time difference between London and New York",Url("www.google.com/search?q=time%20difference%20between")),("tell me a joke","[chance joke"),("make me laugh","[chance joke"),("do you know any good jokes","[chance joke"),
 })Starts(q,want);
 foreach(var (q,want) in new(string,string)[]{
@@ -248,6 +249,50 @@ Check(stock.From("NVIDIA Corp\n187.54 USD\n−2.31 (1.25%) today",now)=="Nvidia 
 Check(stock.From("NVIDIA Corp\n187.54 USD\n2.31 (1.25%) past month",now)=="Nvidia stock is at 187.54 dollars.","A change that isn't today's isn't told");
 Check(stock.From("Advanced Micro Devices\n120.10 USD\n+2.31 (1.25%)today",now)==null,"The box of another company");
 Check(stock.From("Nvidia could reach 500 dollars next year, call 800-555-0199",now)==null,"An article isn't a price");
+
+// One request in many people's words. Every wording is new and stands for an idea, not for one sentence.
+string? Meant(string q)=>QuickFree.Usual(q,now);
+foreach(var (q,want) in new(string,string)[]{
+    ("would you kindly inform us, what time zone is Oslo in","what time zone is oslo in"),("I'm curious which time zone Lisbon is in","what time zone is lisbon in"),("Berlin's time zone please","what time zone is berlin in"),
+    ("what's the precise time right now","what time is it"),("I'd love to know tomorrow's date","what is tomorrow's date"),("what date is it three weeks from now","what is the date in three weeks"),("how many days until the next bank holiday","what is the next holiday"),
+    ("talk a bit louder","turn the volume up a bit"),("a bit quieter please","turn the volume down a bit"),("you're too loud","turn the volume down"),("have the volume at thirty percent","set the volume to thirty"),("use 25 as the volume","set the volume to 25"),("bring the loudness down a notch","turn the volume down a bit"),
+    ("jump over to the following track","next song"),("could we move on to another song","next song"),("switch to a different tune","next song"),("which song is coming from the speakers","what's playing"),("can you recognize this tune","what's playing"),
+    ("play me the song named Yellow","play yellow on YouTube"),("put on something by Daft Punk","play songs by daft punk on YouTube"),
+    ("have an alarm wake me at 6:45","set an alarm for 6:45"),("get me up with an alarm at 7 am","set an alarm for 7 am"),("I'd like a timer","set a timer"),("I need to have a timer for 25 minutes","set a timer for 25 minutes"),("start a timer that goes off in 20 minutes","set a timer for 20 minutes"),("ping me after 25 minutes","set a timer for 25 minutes"),("when 40 minutes have passed","set a timer for 40 minutes"),
+    ("toss a coin, I say tails","flip a coin"),("give me the outcome of a coin toss","flip a coin"),("throw a twelve sided die","roll a 12-sided die"),("shake a pair of dice","roll two dice"),("cast the dice","roll a dice"),
+    ("run through everything on my grocery list","what's on my shopping list"),("does my shopping list include butter","is butter on my shopping list"),("did I put rice on my buying list","is rice on my shopping list"),("coffee needs to be added to my shopping list","add coffee to my shopping list"),("on my to do list put water the plants","add water the plants to my to-do list"),
+    ("wipe everything off my grocery list","clear my shopping list"),("I already bought onions, take them off my shopping list","remove onions from my shopping list"),("I don't need batteries on my shopping list anymore","remove batteries from my shopping list"),
+    ("which reminders are pending","what reminders do I have"),("what did you want to remind me about","what reminders do I have"),("I want to convert miles to kilometers","how many kilometers in 1 miles"),("how many ounces make a pound","how many ounces in 1 pound"),
+    ("what's the right spelling of rhythm","how do you spell rhythm"),("I'm unsure how to spell necessary","how do you spell necessary"),("40 euros is how much in dollars","how much is 40 euros worth in dollars"),("in euros, how much is $75","how much is 75 us dollars worth in euros"),
+    ("what sort of weather should we expect tomorrow","what's the weather tomorrow"),("what's the status of the weather in Denver","what's the weather in denver"),("what time do tomorrow's meetings start","what's on my calendar tomorrow"),
+    // Asked of GODVIEW in so many words, and one wish in two halves.
+    ("I'd like you to toss a coin for us","flip a coin"),("skip over this tune and move to the next one instead","next song"),("jump to the upcoming track in this queue","next song"),("lovely song, what is it","what's playing"),
+    ("I want the sound at level 6","set the volume to 6"),("I need your voice lowered","turn the volume down"),("what day will it be 12 days from now","what is the date in 12 days"),
+    ("have an alarm set for five in the morning","set an alarm for five in the morning"),("make a 6:15 am alarm","set an alarm for 6:15 am"),("15 minutes is the length for the timer","set a timer for 15 minutes"),
+    ("we're out of oat milk, please put that on our shopping list","add oat milk to my shopping list"),("make sure butter gets added to my grocery list","add butter to my shopping list"),("do I have eggs on my grocery list, if not add them","add eggs to my shopping list"),
+    ("add candles to my shopping list unless they're already there","add candles to my shopping list"),("does my grocery list have ham written on it","is ham on my shopping list"),("what does my to-do list entail","what's on my to-do list"),("is there anything on my chores list","what's on my to-do list"),("make my shopping list blank","clear my shopping list"),
+    ("what's the total number of feet in a mile","how many feet in 1 mile"),("give me gallons to liters","how many liters in 1 gallons"),("spell: rhubarb","how do you spell rhubarb"),("heard any new jokes lately","tell me a joke"),("say something that will make me laugh","tell me a joke"),
+})Check(Meant(q)==want,$"“{q}” means “{want}”: {Meant(q)}");
+Check(QuickAnswer.Read("what time zone is oslo in",now,TimeZoneInfo.Utc,CultureInfo.GetCultureInfo("en-US")) is string oslo && oslo.StartsWith("Oslo is on UTC plus 1, where it’s 5:24",StringComparison.Ordinal),"The time zone of a place");
+Check(QuickAnswer.Read("what is the next holiday",now,TimeZoneInfo.Utc,CultureInfo.GetCultureInfo("en-US"))=="The next federal holiday is New Year’s Day, in 2 days, on Friday, January 1.","The next holiday in the US");
+Check(QuickAnswer.Read("what is the next holiday",new(2027,1,1,12,0,0),TimeZoneInfo.Utc,CultureInfo.GetCultureInfo("en-US"))=="The next federal holiday is Martin Luther King Jr. Day, in 17 days, on Monday, January 18.","A holiday that is today isn't the next one");
+Check(QuickAnswer.Read("what is the next holiday",now,TimeZoneInfo.Utc,CultureInfo.GetCultureInfo("de-DE"))==null && Got("what is the next holiday")!.Contains("next%20public%20holiday",StringComparison.Ordinal),"Elsewhere a page answers it");
+foreach(var (q,want) in new(string,string)[]{
+    ("is there anything on my agenda for May 5th",Url("calendar.google.com/calendar/u/0/r/day/2027/5/5")),("what appointments do I have on Monday",Url("calendar.google.com/calendar/u/0/r/day/2027/1/4")),("when does my call with Priya start",Url("calendar.google.com/calendar/u/0/r/search?q=priya")),("have I put the vet visit in my calendar yet",Url("calendar.google.com/calendar/u/0/r/search?q=vet%20visit")),
+    ("has flight BA117 taken off yet",Url("www.google.com/search?q=flight%20ba117%20status")),("is my United flight late",Url("www.google.com/search?q=united%20flight%20status")),
+    ("is there traffic on the way home",Url("www.google.com/maps/@?api=1&map_action=map&layer=traffic")),("how heavy is traffic heading into Boston",Url("www.google.com/search?q=traffic%20heading%20into%20boston")),
+    ("how many minutes will it take to reach the stadium",Url("www.google.com/maps/dir/?api=1&destination=the%20stadium")),("how would I get to the museum by bike",Url("www.google.com/maps/dir/?api=1&destination=the%20museum&travelmode=bicycling")),
+    ("does Chicago have any decent spots that serve ramen",Url("www.google.com/maps/search/?api=1&query=ramen%20in%20chicago")),("recommend a nice Greek restaurant",Url("www.google.com/maps/search/?api=1&query=greek%20restaurants%20near%20me")),("where could we go to eat tonight",Url("www.google.com/maps/search/?api=1&query=restaurants%20near%20me%20open%20now")),
+    ("what do diners say about Osteria Roma",Url("www.google.com/search?q=osteria%20roma%20reviews")),("what's a simple pancake recipe",Url("www.google.com/search?q=pancake%20recipe")),
+    ("what's on my agenda for Friday the 15th",Url("calendar.google.com/calendar/u/0/r/day/2027/1/15")),("what have I got scheduled for 2/9",Url("calendar.google.com/calendar/u/0/r/day/2027/2/9")),("are there any calls coming up with Priya",Url("calendar.google.com/calendar/u/0/r/search?q=priya")),
+    ("how long will the drive to Denver take",Url("www.google.com/maps/dir/?api=1&destination=denver")),("take me to the closest pharmacy",Url("www.google.com/maps/search/?api=1&query=closest%20pharmacy")),
+    ("how good are the ratings for Osteria Roma",Url("www.google.com/search?q=osteria%20roma%20reviews")),("name a few good ramen restaurants in Chicago",Url("www.google.com/maps/search/?api=1&query=ramen%20restaurants%20in%20chicago")),
+})Starts(q,want);
+// People say these to each other, or mean something else by them.
+foreach(string q in File.ReadAllLines(Path.Combine(AppContext.BaseDirectory,"talk.txt")))if(q.Length>0){
+    string? same=Meant(q),done=Got(q)??(same==null?null:QuickAnswer.Read(same,now,TimeZoneInfo.Utc,CultureInfo.GetCultureInfo("en-US"))??CalendarAnswer.Read(same)??PageAnswer.Read(same)?.Search??Got(same)??(System.Text.RegularExpressions.Regex.IsMatch(same,"alarm|timer|volume|next song|playing|sings|YouTube|reminders do")?same:null));
+    Check(done==null,$"“{q}” is talk: {done}");
+}
 
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed==0?0:1;
