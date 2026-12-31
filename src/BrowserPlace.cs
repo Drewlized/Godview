@@ -72,7 +72,7 @@ internal sealed record BrowserPlace(string Kind,string Browser="",string Site=""
     internal string? Address(string process)=>(process,Kind) switch{
         ("chrome","passwords")=>"chrome://password-manager/passwords",("msedge","passwords")=>"edge://settings/passwords",
         ("chrome","search")=>"chrome://settings/search",("msedge","search")=>"edge://settings/search",
-        ("chrome","font")=>"chrome://settings/appearance",("msedge","font")=>"edge://settings/appearance",
+        ("chrome","font")=>"chrome://settings/appearance",("msedge","font")=>"edge://settings/fonts",
         ("chrome","track")=>"chrome://settings/cookies",("msedge","track")=>"edge://settings/privacy",
         ("chrome","safe")=>"chrome://settings/security",("msedge","safe")=>"edge://settings/privacy",
         ("chrome","data")=>"chrome://settings/content/all"+(Site==""?"":"?searchSubpage="+Site),("msedge","data")=>"edge://settings/siteData",
@@ -92,7 +92,7 @@ internal sealed record BrowserPlace(string Kind,string Browser="",string Site=""
         "notes"=>"Choose there which sites may do that.",
         _=>"Choose the folder there."};
     string Thing=>Kind switch{"passwords"=>"your saved passwords","search"=>"the search engine setting","font"=>"the font size setting","track"=>"the tracking settings","safe"=>"the safety settings",
-        "data"=>"what websites have saved","home"=>"the home page setting","notes"=>"the notification settings",_=>"the download settings"};
+        "data"=>"the list of what websites have saved","home"=>"the home page setting","notes"=>"the notification settings",_=>"the download settings"};
     internal string Reply(string app,bool exact)=>exact?$"I opened {Thing} in {app}. {Left}":$"I opened {app}’s settings, but not the exact page. Look for {Thing}. {Left}";
 }
 

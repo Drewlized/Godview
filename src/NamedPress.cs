@@ -198,9 +198,11 @@ public partial class Popup
         if(found==null)return null;
         Flow(traceId,"named control");
         string shown="“"+(found.Label.Length>60?found.Label[..59]+"…":found.Label)+"”";
+        // “Enable shuffle” is what the button would do. What is on or off is shuffle.
+        string mode=ask.On!=null && NamedPress.Tells(found.Label)!=null && Regex.Match(found.Label,"(?i)shuffle|repeat|loop") is {Success:true} m?char.ToUpperInvariant(m.Value[0])+m.Value[1..].ToLowerInvariant():shown;
         if(found.Many)return "I see more than one "+shown+" here. Say “show numbers” to choose.";
         if(ask.On is bool on){
-            if(found.On==on)return shown+" is already "+(on?"on.":"off.");
+            if(found.On==on)return mode+" is already "+(on?"on.":"off.");
             // Pressing a switch without knowing its state could do the opposite.
             if(found.On==null && !(on && found.Kind=="RadioButton"))return "I see "+shown+", but the program doesn’t say whether it’s on, so I left it alone.";
         }
@@ -215,7 +217,7 @@ public partial class Popup
         // "No sources. Start recording anyway?" The program waits for the person.
         if(answer.Contains("A message came up"))return answer;
         var now=await Task.Run(()=>Desktop.SettledState(found,ask.On,token),token);
-        if(ask.On is bool wanted)return now.On==wanted?shown+" is "+(wanted?"on.":"off."):"I pressed "+shown+", but couldn’t confirm that it’s "+(wanted?"on.":"off.");
+        if(ask.On is bool wanted)return now.On==wanted?mode+" is "+(wanted?"on.":"off."):"I pressed "+shown+", but couldn’t confirm that it’s "+(wanted?"on.":"off.");
         return now.Name!=found.Label && now.Name.Length>0?"Pressed "+shown+". The button now says “"+now.Name+"”.":"I pressed "+shown+", but the button didn’t change, so please check it.";
     }
 }

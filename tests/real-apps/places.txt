@@ -17,7 +17,7 @@ Can you help me clean up my computer by getting rid of all the tracking things t
 Help me set "www.wikipedia.org" as home page in "msedge" browser | see:(?i)home (page|button)
 show me my saved passwords | see:(?i)password
 block third-party cookies | see:(?i)tracking prevention
-make the browser font size bigger | see:(?i)font size
+make the browser font size bigger | see:(?i)font
 change the download folder | see:(?i)location
 block notifications from websites | see:(?i)notifications
 app | spotify | chrome:Spotify | chrome.exe :: --user-data-dir=C:\pages-profile --no-first-run --no-default-browser-check --lang=en-US --ignore-certificate-errors --host-resolver-rules="MAP open.spotify.com 127.0.0.1:8443,MAP discord.com 127.0.0.1:8443,MAP store.steampowered.com 127.0.0.1:8443" --new-window https://open.spotify.com/

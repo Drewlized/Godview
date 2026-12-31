@@ -9,12 +9,17 @@ namespace DrewOrbit;
 
 public static partial class Desktop
 {
+    // Chrome's own toolbar holds a small document as well, such as the picture beside the address. Only a page has an address.
+    static AutomationElement PlacePage(IntPtr h){
+        if(!Browser(h))throw Error("I need a browser window.");
+        return MainDocument(AutomationElement.FromHandle(h),x=>Val(x).Contains("://",StringComparison.Ordinal))??throw Error("The browser hasn’t shown me this page yet. Try again in a moment.",StopReason.PageNotReady);
+    }
     /// <summary>A page of the browser itself, in a new tab, so the page in front stays. The address is typed and read again before Enter.</summary>
     /// <returns>True for exactly that page, false when the browser went to another page of its settings.</returns>
     internal static bool OpenBrowserPlace(IntPtr h,string address,CancellationToken ct,Action guard)
     {
         BrowserFocus(h,ct);
-        var idle=Measure();string before=CurrentTabKey(h,TabPage(h));
+        var idle=Measure();string before=CurrentTabKey(h,PlacePage(h));
         guard();ct.ThrowIfCancellationRequested();RequireFocus(h);idle.RequireUnchanged();
         Send(Key(17),Key(84),Key(84,2),Key(17,2));
         AutomationElement? page=null,field=null;
@@ -22,7 +27,7 @@ public static partial class Desktop
             if(ct.WaitHandle.WaitOne(100))ct.ThrowIfCancellationRequested();
             RequireFocus(h);
             try{
-                page=TabPage(h);
+                page=PlacePage(h);
                 if(CurrentTabKey(h,page)!=before && AutomationElement.FocusedElement is {} at && AddressField(h,page,at) && Val(at)=="")field=at;
             }catch(InvalidOperationException){}catch(ElementNotAvailableException){}
         }
@@ -40,7 +45,7 @@ public static partial class Desktop
             if(ct.WaitHandle.WaitOne(150))ct.ThrowIfCancellationRequested();
             RequireFocus(h);
             try{
-                at2=Val(TabPage(h));
+                at2=Val(PlacePage(h));
                 if(at2.StartsWith(address.Split('?')[0],StringComparison.OrdinalIgnoreCase))return true;
             }catch(InvalidOperationException){}catch(ElementNotAvailableException){}
             if(i>15 && at2.StartsWith(own+"settings",StringComparison.OrdinalIgnoreCase))return false;
