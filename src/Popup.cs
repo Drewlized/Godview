@@ -1377,7 +1377,7 @@ public partial class Popup : Window
             else if(answer.StartsWith("Stopped · ",StringComparison.Ordinal) && request==0 && !conversationOnly)answer=Suggest(q,target,answer)??answer;
             TraceStep("response");bool proven=false;BarProof(answer,ref proven);Thread(q,ForCall(WithDelay(answer),read));EndWhy(done.StartsWith("Stopped · ",StringComparison.Ordinal));HistoryEnded(traceId);BarAnswers(answer,proven);
             if(recalling){recalling=false;RememberTurn(q,follow,windowsAsked,target,done);}
-            if(!onlySuggested && Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate){recent=q[..Math.Min(q.Length,300)]+LastExchange.Arrow+answer[..Math.Min(260,answer.Length)];recentPlain=brain.PlainAnswer==answer;}
+            if(!onlySuggested && Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate){recent=PictureClaims.Kept(q,answer);recentPlain=brain.PlainAnswer==answer;}
             Attach(0);
             if(speechTurn.Active)
             {
