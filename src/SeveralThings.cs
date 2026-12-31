@@ -29,17 +29,26 @@ internal static class SeveralThings
     const string AfterThat=@"(?:after that|afterwards|after (?:you(?:[’']ve| have)?|you[’']re|that[’']s|that is) (?:did|do|done|finished)(?: (?:that|with that))?|after doing that|(?:once|when) (?:you[’']ve|you have|you[’']re|you are) (?:done|finished)(?: (?:that|with that))?|(?:once|when) (?:that[’']s|that is) (?:done|finished))";
     const string Joins=@"(?:and|then|also|plus|as well as|while you[’']re at it|"+AfterThat+@"|next,|finally|lastly)";
     const string Hesitation=@"(?:u+m+|u+h+|uhm+|er+m*|a+h+|h+m+|mm+)";
-    const string Filler=@"(?:"+Hesitation+@"|you know|okay|ok|so|well|all right|alright|anyway|basically|come on|hey|oh|yeah|now|please|just|kindly|(?:hey |okay |all right |alright )?computer(?=[,\s]+\w))";
-    const string Ask=@"(?:(?:can|could|would|will) you|i (?:also |just |really )?(?:want|need) you to|i(?:[’']d| would) (?:also |really )?like (?:you )?to|i (?:also |just )?(?:want to|wanna)|go ahead and|do me a favor and|let[’']s)";
+    const string Filler=@"(?:"+Hesitation+@"|you know what|you know|okay|ok|so|well|all right|alright|anyway|basically|come on|hey|hi|yo|oh|yeah|now|please|just|kindly|first(?= \w+ .*\b(?:then|second)\b)|right(?= so\b)|look(?! (?:up|for|at)\b)|ugh|hello(?: again| there)?|good (?:morning|evening)|(?:hey |okay |all right |alright )?computer(?=[,\s]+\w))";
+    const string Ask=@"(?:(?:could|can|would|will) you be (?:a dear|so kind) and|(?:can|could|would|will) you(?: maybe)?|(?:i (?:was|am) (?:thinking|wondering)(?: if)? )?maybe you c(?:ould|an)|i was (?:thinking|wondering)(?: if)? you could|i (?:also |just |really )?(?:want|need) you to|i(?:[’']d| would) (?:also |really )?like (?:you )?to|i (?:also |just )?(?:want to|wanna)|go ahead and|do me a favou?r and|let[’']s)";
     // Speech often comes without commas, so a new request may also start at its own verb.
-    const string Starts=@"(?:open|launch|close|minimi[sz]e|maximi[sz]e|mute|unmute|pause|go to|make it|turn (?:up|down|on|off|it|the)|scroll|take a screen ?shot|type|quit|switch to|bring up|pull up|take me to|show me|show the desktop|(?:hit|press) play|play (?:the|some|my)|search (?:for|google|youtube|the web)|press (?:enter|escape|space|control|ctrl|the)|save (?:it|this)|copy (?:it|this|that)|paste (?:it|this|that)|zoom (?:in|out)|set (?:a|the|my)|remind me|skip (?:this|the)|resume the|(?:lower|raise|increase|decrease) the)";
+    const string Starts=@"(?:open|launch|close|minimi[sz]e|maximi[sz]e|mute|unmute|pause|go to|make it|turn (?:up|down|on|off|it|the)|scroll|take a screen ?shot|type|quit|switch to|bring up|pull up|take me to|show me|show the desktop|(?:hit|press) play|play (?:the|some|my)|search (?:for|google|youtube|the web)|press (?:enter|escape|space|control|ctrl|the)|save (?:it|this)|copy (?:it|this|that)|paste (?:it|this|that)|zoom (?:in|out)|(?:volume|brightness) (?:up|down)|(?:bluetooth|wi-?fi) (?:on|off)|(?:snap|grab) a screen ?shot|set (?:a|the|my)|remind me|skip (?:this|the)|resume the|(?:lower|raise|increase|decrease) the)";
+    // A stray remark between requests: "my roommate is asleep", "it's too loud in here", "for my class". Only these forms, and never with a word that could change a request.
+    const string Any=@"(?:(?!(?:not|never|no|or|if|when|until|unless|except|instead|should|needs?|has|have|wants?|ask|asking|tell|telling|saying|texting|yelling|shouting|screaming|writing|typing|reading|singing|whispering|told|said|says|call|calls|calling|called|named|only|just|left|right|second|first|other|screen|monitor|display|version|close|closed|search|play|"+Starts+@")\b)[\w’']+)";
+    const string Remark=@"(?:my (?:eyes|ears|head|\w*mates?|mom|mum|dad|kids?|baby|wife|husband|boss|brother|sister|parents|dog|friends?|teacher|neighbou?rs?|girlfriend|boyfriend) (?:is|are|hurts?|got|came|walked|fell)(?: "+Any+@"){0,3}|"+
+        @"i missed (?:it|that|this|what (?:he|she|they|you|the "+Any+@")(?: "+Any+@"){1,3})|i can(?:[’']t| not|not) (?:hear|see) (?:anything|a thing|it|this)|"+
+        @"(?:it|this|that)(?:[’']s| is) (?:(?:way |much |so |really |kinda |a bit |getting )*(?:too |so |really |kinda |getting )?(?:loud|quiet|dark|bright|late|noisy|blinding|annoying)(?: (?:in here|out here|outside|now))?|for (?:my|a|the) "+Any+@"(?: "+Any+@")?)|"+
+        @"i(?:[’']m| am) (?:(?:all )?(?:done|finished)(?: (?:working|studying|gaming|for (?:today|the day|now)|with (?:this|that|it|work|school|homework|everything)))?|about to (?:start|begin|stream|record|present|study|work|leave|eat|sleep|game)(?: (?:working|streaming|recording|gaming|studying|playing|class|work))?|(?:so |really )?(?:tired|bored|busy|hungry|back|home|ready|late|leaving|working|studying|streaming|recording|gaming|in a meeting|in class|on a call|going to bed|heading out|heading to bed))|"+
+        @"(?:(?:my |the )?(?:class|meeting|stream|lecture|movie|game|show|call) (?:is|[’']s) (?:starting|about to start|over|done|on)|(?:gaming|game|work|movie|study|bed|lunch|break|homework|school|meeting|nap|music|dinner) time|time (?:for|to) (?:work|bed|sleep|study|class|school|lunch|homework|relax|game))(?: now)?)";
     const string Gap=@"[,;.!?…\s]+";
-    static readonly Regex separator=new(@"(?:(?:\s*(?:[,;.!?]+|…)\s+|\s+[—–-]+\s+)(?:"+Joins+@"[,\s]+)*|\s+(?:"+Joins+@"[,\s]+)+|(?<=\S)\s+(?=(?:(?:"+Filler+"|like|"+Ask+")"+Gap+")*"+Starts+@"\b))",Loose);
+    static readonly Regex separator=new(@"(?:(?:\s*(?:[,;.!?]+|…)\s+|\s+[—–-]+\s+)(?:"+Joins+@"[,\s]+)*|\s+(?:"+Joins+@"[,\s]+)+|(?<=\S)\s+(?=(?:(?:"+Filler+"|like|"+Ask+"|"+Remark+")"+Gap+")*"+Starts+@"\b))",Loose);
     // What may stand in front of a request without being part of it. "Like" is also something to do on a page.
-    static readonly Regex lead=new("^(?:(?:"+Joins+"|"+Filler+"|"+Ask+"|like(?=,|"+Gap+"(?:"+Filler+"|"+Ask+"|"+Starts+@")\b)|to(?= "+Starts+@"\b))"+Gap+@")+(?=\S)",Loose);
-    static readonly Regex tail=new(@"(?:[,.…\s]+(?:please|for me|thanks|thank you|as well|too|also|you know|okay|ok|alright|all right|come on|right now|now|real quick|"+Hesitation+"))+$",Loose);
+    static readonly Regex lead=new("^(?:(?:"+Joins+"|"+Filler+"|"+Ask+"|"+Remark+"(?="+Gap+"(?:"+Filler+"|"+Joins+"|"+Ask+"|"+Starts+@")\b)|like(?=,|"+Gap+"(?:"+Filler+"|"+Ask+"|"+Starts+@")\b)|to(?= "+Starts+@"\b))"+Gap+@")+(?=\S)",Loose);
+    static readonly Regex tail=new(@"(?:[,.…\s]+(?:please|for me|thanks|thank you|as well|too|also|you know|okay|ok|alright|all right|come on|right now|now|real quick|quick|quickly|good night|oh my god|"+Hesitation+"))+$",Loose);
+    // The same after a request, with the reason for it: "so i can see", "i don't need them anymore".
+    static readonly Regex remark=new(@"^(?<rest>.*?\S)[,.;\s]+(?:"+Remark+@"|so i can (?:see|hear|focus|sleep|think|concentrate|work|study|relax)(?: (?:it|better|this|that))?|(?:because |cause )?i don[’']?t need (?:it|them|that|this|those)(?: (?:anymore|any more|now|right now))?|for (?:my|the) (?:class|meeting|presentation|homework|project|call|stream|essay|report)|for the \w+ (?:guy|team|people|teacher))$",Loose);
     // Between the words of a request. These are taken out only when the request is known without them.
-    static readonly Regex pause=new(@"[,.…\s]+"+Hesitation+@"(?=[,.…\s])[,.…\s]*|[,\s]+please(?=[,\s])[,\s]*|(?<=^(?:open|close|launch|start|go to|make it|turn it|turn the \w+|scroll|mute|pause|minimi[sz]e|maximi[sz]e))[,\s]+(?:like|you know|basically)[,\s]+",Loose);
+    static readonly Regex pause=new(@"(?<=\b(?:up|down)) like(?= a (?:lot|bit|little)\b)|(?<=\b(?:to|at)) (?:like|about|around) (?=(?:\d|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|ten\b|half\b|max\b))|[,.…\s]+"+Hesitation+@"(?=[,.…\s])[,.…\s]*|[,\s]+please(?=[,\s])[,\s]*|(?<=^(?:open|close|launch|start|go to|make it|turn it|turn the \w+|scroll|mute|pause|minimi[sz]e|maximi[sz]e))[,\s]+(?:like|you know|basically)[,\s]+",Loose);
     static readonly Regex twice=new(@"\b(open|close|launch|start|go to|go|make it|make|turn it|turn the|turn|mute|unmute|pause|minimi[sz]e|maximi[sz]e|scroll|take|show|set|quit|exit|switch to|switch|bring|the|a|an|my|to|it)(?:[,\s]+\1\b)+",Loose);
     // "Up, uh, down" is a correction. Nobody can tell which one counts.
     static readonly Regex either=new(@"\b(?:up|down|left|right|on|off|in|out|louder|quieter|first|second|third|last|next|previous|\d+|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|ten|hundred)[,.…\s]+"+Hesitation+@"[,.…\s]+(?:up|down|left|right|on|off|in|out|louder|quieter|first|second|third|last|next|previous|\d+|\w+ty|one|two|three|four|five|six|seven|eight|nine|ten)\b",Loose);
@@ -48,13 +57,77 @@ internal static class SeveralThings
     static readonly Regex doubt=new(@"\b(?:not|dont|don.t|do n.t|doesn.t|never|no|nope|without|except|unless|instead|rather|actually|wait|hold on|sorry|i mean|i meant|scratch that|or|if|when|whenever|while|until|till|before|once|every|each|later|tomorrow|tonight|but|only|maybe|why|how|because|same time)\b|\bafter (?!that\b)",Loose);
     // The other hand on the mouse: these belong to the longer jobs.
     static readonly Regex byHand=new(@"\b(?:drag|drop|double[- ]?click|right[- ]?click|draw|paint (?:a|an|the|me|some)|select all the|hold down)\b",Loose);
-    static readonly Regex verb=new(@"^(?<verb>open up|open|launch|start|bring up|pull up|go to|close|quit|exit|minimi[sz]e|maximi[sz]e)\s+\S",Loose);
+    static readonly Regex verb=new(@"^(?<verb>fire up|open up|open|launch|start|bring up|pull up|go to|close|quit|exit|minimi[sz]e|maximi[sz]e)\s+\S",Loose);
     // Words that can end a search or a title only by accident.
     static readonly Regex louder=new(@"^(?:make|turn) (?:it|the (?:volume|sound|music|video)) (?:(?:a (?:bit|little)|much) )?(?:louder|quieter|up|down)(?: (?:a (?:bit|little)|to \w+(?: percent|%)?))?$|^turn (?:up|down) the (?:volume|sound)$",Loose);
+
+    // The same after a search. In a song title nobody can tell.
+    static readonly Regex afterSearch=new(@"^(?:set|turn) the volume (?:up |down )?to (?:\d+|\w+ty|ten|max)(?: ?%| percent)?$|^mute the (?:sound|volume)$|^dim the screen$|^make it full screen$",Loose);
 
     /// <summary>A quick look, so that a short request loses no time.</summary>
     internal static bool Maybe(string sentence)=>sentence.Length is >=8 and <=300 && separator.IsMatch(sentence.Trim());
     internal static SentencePart[]? Read(string sentence,Func<string,string?> app)
+    {
+        sentence=Plainly(sentence);
+        if(Parts(sentence,app) is {} parts)return parts;
+        // "My boss just walked in, close Steam and open Excel. I have to look busy." The talk around the requests goes, but only
+        // when no word in it could say anything about them.
+        string text=Regex.Replace(sentence,@"\s+"," ").Trim();
+        if(text.Length is <8 or >300 || Typed(text) && !Regex.IsMatch(text,@"\btimer\b",Loose))return null;
+        string end="";
+        if(startsAt.Match(text) is {Success:true,Index:>0} first && Talk(text[..first.Index],false,app)){
+            text=text[first.Index..];
+            if(Parts(text,app) is {} later)return later;
+        }
+        foreach(Match m in talkStarts.Matches(text)){
+            end=text[(m.Index+m.Length)..];
+            if(m.Index<8 || !Talk(end,true,app))continue;
+            if(Parts(text[..m.Index],app) is {} earlier)return Own(earlier[^1])?null:earlier;
+        }
+        // "Turn on Bluetooth, my headphones are finally charged, and then start Spotify". The same talk between two requests, at most twice.
+        for(int round=0;round<2;round++){
+            bool cut=false;
+            foreach(Match m in talkStarts.Matches(text)){
+                if(m.Index<8 || startsAt.Match(text,m.Index+m.Length) is not {Success:true} go)continue;
+                string middle=text[(m.Index+m.Length)..go.Index];
+                if(!Regex.IsMatch(middle,@"(?:^|[,.;!\s])(?:"+Joins+"|"+Filler+@"|"+Ask+@")[,\s]*$",Loose) && !Regex.IsMatch(middle,@"[,.;!]\s*$") || !Talk(middle,false,app))continue;
+                text=text[..m.Index].TrimEnd(' ',',','.','!',';')+" and then "+text[go.Index..];cut=true;
+                break;
+            }
+            if(!cut)break;
+            // Words of the person's own, such as a search or a title, may have held the talk.
+            if(Parts(text,app) is {} around)return around.Any(Own)?null:around;
+        }
+        return null;
+    }
+    static readonly Regex startsAt=new(@"\b(?:"+Ask+"|"+Starts+@"|fire up|google|dim the|put the)\b",Loose);
+    static readonly Regex talkStarts=new(@"[,.;!\s]+(?=(?:i|i[’'](?:m|ve|ll|d)|it[’']?s|we|we[’']re|he|she|they|he[’']s|she[’']s|they[’']re|there[’']s|thanks|love|(?:the|my|our|this|that)(?: (?!(?:the|my|our|this|that)\b)[\w’']+){0,3}? (?:[\w]+[’']s|is|are|just|has|have|needs?|hurts?|walked|came|got|keeps?))\b)",Loose);
+    // A word that rejects, limits, corrects, times, quotes or names something. With one of these the talk may be a part of the request.
+    static readonly Regex tells=new(@"\b(?:not|\w+n[’']?t|cannot|never|no|nope|none|without|or|if|when|whenever|while|until|till|unless|except|instead|rather|actually|wait|sorry|mean|meant|but|only|before|after|once|every|each|both|any|later|soon|tomorrow|tonight|yesterday|today|morning|second|seconds|minutes?|hours?|o[’']clock|"+
+        @"said|says?|saying|told|tells?|telling|asks?|asked|asking|goes|heard|hears?|saw|seen|sees?|watch|watched|watching|reads?|reading|wrote|writes?|written|called|calls?|named|titled|tries|try|trying|tried|wants?|wanted|wish|hope|should|must|would|could|might|maybe|supposed|remember|forgot|learn\w*|teach\w*|explain\w*|show\w*|step|steps|way|how|why|what|which|who|where|let|lets|make|makes|made|help|helps|helped|keep|keeps|happens?|happened|"+
+        @"kidding|jok\w+|fake|pretend\w*|idea|plan|plans|test|testing|example|poem|story|lyrics?|line|quote|sentence|words?|phrase|command|password|message|messag\w+|text|texts|texted|texting|speak\w*|talk\w*|yell\w*|scream\w*|shout\w*|whisper\w*|sing\w*|chant\w*|repeat\w*|mention\w*|suggest\w*|recommend\w*|think\w*|thought|guess|believe|know|knows|knew|mind|"+
+        @"them|us(?:e|es|ed|ing)|has it|have it|need it|love it|like it|it (?:back|there|here|up|on|off)|already|though|although|anyway|because|cause|since|about|again|still|yet|"+
+        @"left|right|top|bottom|first|last|next|other|another|same|screens?|monitors?|displays?|windows?|tabs?|apps?|files?|folders?|pages?|versions?|documents?|volume|sound|brightness|bluetooth|wi-?fi|timer|music|songs?|videos?|"+
+        @"open\w*|clos\w+|play\w*|paus\w+|mut\w+|sav\w+|delet\w+|send\w*|typ\w+|search\w*|minimi\w+|maximi\w+|scroll\w*|start\w*|stop\w*|turn\w*|quit\w*|launch\w*|copy\w*|paste\w*|undo\w*|shut\w*|restart\w*|\d+)\b",Loose);
+    static readonly Regex unfinished=new(@"\b(?:i|you|we|he|she|they|me|us|him|her|them|people|someone|somebody|everyone|guy|to|gonna|wanna|gotta|is|are|was|were|be|been|being|like|by|of|for|with|from|in order|and|then|that|than|the|a|an|my|your|his|our|their|this|at|on|as|about|into|do|does|did|can|will|\w+ly|always|often|sometimes|still|normally|mostly|have|has|had|get|gets|got|because|cause|so that)$",Loose);
+    static bool Talk(string words,bool end,Func<string,string?> app)
+    {
+        string said=words.Trim(' ',',','.','!',';','…');
+        if(!end)said=Regex.Replace(said,@"(?:[,.\s]+(?:"+Joins+"|"+Filler+"))+$","",Loose).Trim();
+        said=Bare(said);
+        string[] all=said.Split(' ',StringSplitOptions.RemoveEmptyEntries);
+        if(all.Length is <2 or >10 || said.Contains('?') || tells.IsMatch(said) || !end && unfinished.IsMatch(said))return false;
+        // An app or a site in it is a reason to leave the sentence to the AI model.
+        return !all.Any(w=>w.Trim(',','.','!') is {Length:>2} name && (app("open "+name)!=null || Intent.Sites.ContainsKey(name)));
+    }
+    // "Would you mind opening Spotify and turning the volume down".
+    static string Plainly(string sentence)
+    {
+        if(Regex.Match(sentence,@"\b(?:would|do) you mind (?=(?:please )?[a-z]+ing\b)",Loose) is not {Success:true} mind || Typed(sentence) || Regex.IsMatch(sentence,@"\b(?:search|google|look)",Loose))return sentence;
+        return sentence[..mind.Index]+"can you "+Regex.Replace(sentence[(mind.Index+mind.Length)..],@"(?<=^|\b(?:and|then|also|please) )(?<verb>open|clos|turn|mut|paus|minimiz|maximiz|launch|start|scroll|show|play)ing\b",
+            m=>m.Groups["verb"].Value+(m.Groups["verb"].Value.ToLowerInvariant() is "clos" or "mut" or "paus" or "minimiz" or "maximiz"?"e":""),Loose);
+    }
+    static SentencePart[]? Parts(string sentence,Func<string,string?> app)
     {
         string text=sentence.Trim();
         if(text.Length is <8 or >300 || text.Any(char.IsControl) || text.IndexOfAny(['"','“','”'])>=0)return null;
@@ -62,6 +135,8 @@ internal static class SeveralThings
         for(int i=0;i<3;i++)text=Regex.Replace(Bare(AssistantAddress.Body(text)),@"^(?:first(?: of all| off)?|firstly)[,\s]+(?=\S)","",Loose);
         text=Regex.Replace(text,@"\s+"," ").Trim().TrimEnd('.','!','?',',',' ');
         text=Regex.Replace(text,@"[,\s]+at the end$",m=>Typed(text)?m.Value:"",Loose);
+        // "Play the game and mute the world, I think it was called" is one title.
+        if(Regex.IsMatch(text,@"\bi think\b|\b(?:is|was|it[’']?s) called\b",Loose))return null;
         if(!separator.IsMatch(text) || byHand.IsMatch(text) || WindowsControl.OnlyAsks(sentence))return null;
         var pieces=new List<(int Start,int End,string Join)>();
         int from=0;string join="";
@@ -80,22 +155,8 @@ internal static class SeveralThings
             // "Open Word, open Word" is one request said twice.
             if(found[i].Part.Opens && found[i].Part==found[i-1].Part && !Linked(found[i].Link))found.RemoveAt(i);
         var parts=Together([..found.Select(f=>f.Part)]);
-        if(parts.Count is <2 or >Most || AlreadyOne(text,parts,app) || OtherWindow(parts))return null;
+        if(parts.Count is <2 or >Most || AlreadyOne(text,sentence,parts,app) || OtherWindow(parts))return null;
         return [..parts];
-    }
-
-    // "Open Chrome and close this window" means the one that is in front now, not Chrome. And after "close Word" nobody
-    // knows which window comes forward, so nothing may be typed, pressed or closed there.
-    static bool OtherWindow(List<SentencePart> parts)
-    {
-        bool opened=false,gone=false;
-        foreach(var part in parts){
-            if(opened && part.NeedsFront && !TakesRest(part) && Regex.IsMatch(part.Text,@"\b(?:this|that|these|those)\b",Loose))return true;
-            if(gone && (part.Kind is PartKind.Type or PartKind.Key or PartKind.Close or PartKind.Front or PartKind.Copy || part.Kind==PartKind.Browse && !Desktop.NewTabGoal(part.Text)))return true;
-            if(part.Opens){opened=true;gone=false;}
-            else if(part.Kind is PartKind.Named or PartKind.Front or PartKind.Windows or PartKind.Close && Regex.IsMatch(part.Text,@"\b(?:close|quit|exit|shut|minimi[sz]e|desktop)\b",Loose) && !Regex.IsMatch(part.Text,@"\btab\b",Loose))gone=true;
-        }
-        return false;
     }
 
     /// <summary>A part, the words between it and the one before, and whether it uses the verb of the one before.</summary>
@@ -112,14 +173,18 @@ internal static class SeveralThings
         if(before.Count>Most+1)return null;
         bool shorter=false;
         for(int end=at;end<pieces.Count;end++){
-            string said=text[pieces[at].Start..pieces[end].End].Trim(),words=Bare(said),link=pieces[at].Join+said[..^words.Length];
-            if(doubt.IsMatch(words) && !Free(words))break;
+            string said=text[pieces[at].Start..pieces[end].End].Trim(),words=Bare(said),front=said[..^words.Length],link=pieces[at].Join+front;
+            // "Close Paint my roommate is asleep": the remark goes, when a known request is left.
+            if(remark.Match(words) is {Success:true} extra && extra.Groups["rest"].Value is var rest && (Said(rest,rest,know) is {} left?!Own(left):
+                before.Count>0 && !verb.IsMatch(rest) && know("open "+tail.Replace(rest,"")) is {Kind:PartKind.App or PartKind.Site or PartKind.Folder}))said=words=rest;
+            if(doubt.IsMatch(words) && !Free(words) && !Looks(words))break;
             // "Set a timer for ten minutes and after that open Word" may mean when it rings.
             if(before.Count>0 && Later(link) && Lasts(before[^1].Part))return null;
             // "Open Word, uh, Excel" and "louder, um, quieter" may be corrections. "Open Word, uh, Excel and Paint" is a list.
-            bool unsure=!Linked(link) && Regex.IsMatch(text[..pieces[at].Start]+said[..^words.Length],@"\b"+Hesitation+@"\W*$",Loose),both=false;
+            bool unsure=!Linked(link) && Regex.IsMatch(text[..pieces[at].Start]+front,@"\b"+Hesitation+@"\W*$",Loose),both=false;
             // "Like the second video" is a button on the page.
             var part=Regex.IsMatch(words,@"^like\s",Loose)?null:Said(said,words,know);
+            if(part==null && before.Count>0 && Regex.IsMatch(tail.Replace(words,""),@"^open (?:up )?(?:a new|another) one$",Loose) && Regex.IsMatch(before[^1].Part.Text,@"\btab$",Loose))part=know("open a new tab");
             bool borrowed=part==null;
             if(part==null && Borrowed(said,words,link,before,know,out both) is {} second){
                 if(unsure && !(end+1<pieces.Count && Linked(pieces[end+1].Join)))continue;
@@ -142,6 +207,9 @@ internal static class SeveralThings
             }
             if(part==null || unsure && before.Count>0 && !part.Opens && part.Kind==before[^1].Part.Kind)continue;
             if(TakesRest(part)){
+                // "Type buy milk and then save it". Only this ending, and only when it is the last thing said.
+                if(part.Kind==PartKind.Type && Regex.Match(text[pieces[at].Start..],@"^(?<typed>.+?)[,\s]+and then save it$",Loose) is {Success:true} saved && know(Bare(saved.Groups["typed"].Value)) is {Kind:PartKind.Type} typed && know("save it") is {} save)
+                    return [..before,new(typed,link,false,false),new(save," and then ",false,false)];
                 // What is typed or remembered is the person's own text, up to the end of the sentence.
                 return know(Bare(text[pieces[at].Start..])) is {} whole && whole.Kind==part.Kind?[..before,new(whole,link,false,false)]:null;
             }
@@ -149,7 +217,7 @@ internal static class SeveralThings
             if(OpenEnded(part)){
                 // "Play the second video and buy milk" is no title. The last words couldn't be placed.
                 if(shorter)return null;
-                if(end+1<pieces.Count && !Ends(pieces[end+1].Join,text[pieces[end+1].Start..],words))continue;
+                if(end+1<pieces.Count && !Ends(pieces[end+1].Join,text[pieces[end+1].Start..],words,know))continue;
                 // Another request inside it may be a part of the title, or not. Then nothing is certain.
                 if(before.Count>0 && !asking.IsMatch(words) && Enumerable.Range(at+1,end-at).Any(i=>Linked(pieces[i].Join) &&
                     Enumerable.Range(i,end-i+1).Any(to=>know(Bare(text[pieces[i].Start..pieces[to].End]))!=null)))return null;
@@ -180,13 +248,18 @@ internal static class SeveralThings
     static bool Own(SentencePart part)=>TakesRest(part) || OpenEnded(part) || part.Kind is PartKind.File or PartKind.Wait && Regex.IsMatch(part.Text,@"\b(?:called|named|titled|about|with|containing)\b",Loose);
     static bool Lasts(SentencePart part)=>part.Kind==PartKind.Wait || part.Kind==PartKind.Video && Regex.IsMatch(part.Text,@"^(?:play|watch)\b",Loose);
     static bool Free(string words)=>TypeRequest.Read(words)!=null || Desktop.Dictated(words) is {Length:>0} || Wait(words)?.Text=="";
+    // "Search YouTube for how to tie a tie": in a search these words decide nothing.
+    static bool Looks(string words)=>plainSearch.IsMatch(words) && !doubt.IsMatch(Regex.Replace(words,@"\b(?:how|why|when|no|every|each|only|before|while)\b","",Loose));
     static bool TakesRest(SentencePart part)=>part.Kind==PartKind.Type || part.Kind==PartKind.Wait && part.Name=="reminder";
     static bool OpenEnded(SentencePart part)=>part.Kind==PartKind.Search || part.Kind==PartKind.Video && part.Name=="title";
-    static bool Ends(string join,string next,string words)
+    static bool Ends(string join,string next,string words,Func<string,SentencePart?> know)
     {
         string rest=Bare(next),link=join+next.Trim()[..^rest.Length];
-        if(separator.Match(rest) is {Success:true} more)rest=rest[..more.Index];
-        return Regex.IsMatch(link,@"\b(?:then|and also|"+AfterThat+@")\b",Loose) || louder.IsMatch(tail.Replace(rest,"")) ||
+        // "Turn the brightness up" may be cut in the middle, so every length is tried.
+        return separator.Matches(rest).Select(m=>rest[..m.Index]).Append(rest).Where(r=>r.Trim().Length>0).Any(Closes);
+        bool Closes(string rest)=>Regex.IsMatch(link,@"\b(?:then|and also|"+AfterThat+@")\b",Loose) || louder.IsMatch(tail.Replace(rest,"")) || plainSearch.IsMatch(words) && afterSearch.IsMatch(tail.Replace(rest,"")) ||
+            // "Google the weather in Chicago and turn the brightness up". A search that itself holds a request, or a question, stays unclear.
+            plainSearch.IsMatch(words) && Linked(link) && !asking.IsMatch(words) && !inside.IsMatch(plainSearch.Replace(words,"")) && know(tail.Replace(rest,"")) is {} next1 && !Own(next1) ||
             // "And could you ..." turns to the assistant again. After "who" or "how" it may be the search itself.
             Regex.IsMatch(link,@"(?:\b(?:and|also|plus)\b|[,;.!?]).*\b"+Ask+@"(?=\W|$)",Loose) && !asking.IsMatch(words);
     }
@@ -238,7 +311,7 @@ internal static class SeveralThings
         SentencePart? Named(string item)
         {
             if(item.Split(' ').Length>5 || verb.IsMatch(item))return null;
-            if(know("open "+item) is not {Kind:PartKind.App or PartKind.Site or PartKind.Folder} thing)return null;
+            if(know("open "+item) is not {} thing || !(thing.Kind is PartKind.App or PartKind.Site or PartKind.Folder || thing.Kind==PartKind.Settings && Regex.IsMatch(item,@"\bsettings$",Loose)))return null;
             if(first.Kind!=PartKind.Named)return action.Equals("go to",StringComparison.OrdinalIgnoreCase) && thing.Kind==PartKind.App?null:thing;
             return thing.Kind==PartKind.App?know(action+" "+item):null;
         }
@@ -266,28 +339,122 @@ internal static class SeveralThings
         return result;
     }
 
-    static bool AlreadyOne(string text,List<SentencePart> parts,Func<string,string?> app)
+    // "Open Chrome and close this window" means the one that is in front now, not Chrome. And after "close Word" nobody
+    // knows which window comes forward, so nothing may be typed, pressed or closed there.
+    static bool OtherWindow(List<SentencePart> parts)
+    {
+        bool opened=false,gone=false,tab=false,saved=false;
+        // Nothing can be done on a locked PC.
+        if(parts.SkipLast(1).Any(p=>CommonAction.Read(p.Text)?.Kind==CommonAction.Do.Lock))return true;
+        foreach(var part in parts){
+            if(opened && part.NeedsFront && !TakesRest(part) && Regex.IsMatch(part.Text,@"\b(?:this|that|these|those)\b",Loose))return true;
+            if(gone && (part.Kind is PartKind.Type or PartKind.Key or PartKind.Close or PartKind.Front or PartKind.Copy || part.Kind==PartKind.Browse && !Desktop.NewTabGoal(part.Text)))return true;
+            // The tab next to it is in front now.
+            if(tab && (part.Kind is PartKind.Type or PartKind.Copy or PartKind.Key || part.Kind is PartKind.Close or PartKind.Front && !Regex.IsMatch(part.Text,@"\btab\b",Loose)))return true;
+            if(part.Kind==PartKind.Close && Regex.IsMatch(part.Text,@"\btab\b",Loose))tab=true;
+            // The print window waits for the person now, and the bookmark's name is open for changes.
+            var common=CommonAction.Read(part.Text)?.Kind;
+            if(saved && (part.Kind is PartKind.Type or PartKind.Copy || part.Kind==PartKind.Key && common==null))return true;
+            if(common==CommonAction.Do.Bookmark)saved=true;
+            if(part.Opens){opened=true;gone=tab=saved=false;}
+            else if(common==CommonAction.Do.Print)gone=true;
+            else if(part.Kind is PartKind.Named or PartKind.Front or PartKind.Windows or PartKind.Close && Regex.IsMatch(part.Text,@"\b(?:close|quit|exit|shut|minimi[sz]e|desktop)\b",Loose) && !Regex.IsMatch(part.Text,@"\btab\b",Loose))gone=true;
+        }
+        return false;
+    }
+
+    static bool AlreadyOne(string text,string sentence,List<SentencePart> parts,Func<string,string?> app)
     {
         string cmd=text.ToLowerInvariant();
         // The page that is meant is not the one in front yet, and only YouTube has a fixed way to search it.
         for(int i=1;i<parts.Count;i++)
-            if(parts[i].Kind==PartKind.Search && parts[i].Name=="" && parts[i-1] is {Kind:PartKind.Site or PartKind.App or PartKind.Folder or PartKind.File})return true;
+            // A search opens in the browser that Windows uses for links, so that one may be opened first.
+            if(parts[i].Kind==PartKind.Search && parts[i].Name=="" && parts[i-1] is {Kind:PartKind.Site or PartKind.App or PartKind.Folder or PartKind.File} place &&
+                !(place.Kind==PartKind.Site && place.Name=="Google" || place.Kind==PartKind.App && place.Name.Length>0 && place.Name==LinkBrowser()))return true;
         // Two parts of one thing are planned together, with one question.
-        if(WindowsPlan.Parse(cmd,false,Actions.SpokenNumber)!=null || WindowsControl.Parse(cmd,Actions.SpokenNumber)!=null)return true;
+        // That route reads the sentence as it was said. With fillers in it, it reads nothing, and then these parts are better than none.
+        string asSaid=Actions.CommandText(sentence).TrimEnd('.','?','!').ToLowerInvariant();
+        if(WindowsPlan.Parse(asSaid,false,Actions.SpokenNumber)!=null || WindowsControl.Parse(asSaid,Actions.SpokenNumber)!=null)return true;
         if(DelayRequest.Read(text,DateTimeOffset.Now,TimeZoneInfo.Local).Request?.Kind==DelayKind.Action)return true;
         if(app(text)!=null || Desktop.Destination(cmd)!=null || Desktop.ContinueOnTab(text)!=null || Desktop.TabWork(text) is {Query:not null})return true;
         if(VideoGoal.Read(text,true) is {Mode:"search"} && parts.Count==1)return true;
         return FileRequest.Read(text,false,DateTime.Now)!=null && !parts.Any(p=>p.Kind==PartKind.File);
     }
 
+    /// <summary>The browser that opens links on this PC. Replaced in tests.</summary>
+    static Func<string> LinkBrowser=()=>{
+        if(!OperatingSystem.IsWindows())return "";
+        try{
+            using var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice");
+            return (key?.GetValue("ProgId") as string) switch{"ChromeHTML"=>"Google Chrome","MSEdgeHTM"=>"Microsoft Edge",_=>""};
+        }catch(Exception e)when(e is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException){return "";}
+    };
+    // Other words for a request that GODVIEW knows. The part then runs with the words that it knows.
+    static string Usual(string text)=>Reworded(text,usuals);
+    static string Reworded(string text,(Regex,string)[] table)
+    {
+        foreach(var (said,usual) in table)if(said.IsMatch(text)){text=said.Replace(text,usual);break;}
+        return text;
+    }
+    /// <summary>"Head over to Amazon", "bump the brightness up to full": one request in everyday words, in the words the app knows. Null when nothing changes.</summary>
+    internal static string? Everyday(string sentence,Func<string,string?> app)
+    {
+        if(sentence.Length>90 || Typed(sentence) || sentence.Contains('?') || doubt.IsMatch(sentence))return null;
+        string words=Bare(Regex.Replace(sentence,@"\s+"," ").Trim().TrimEnd('.','!',','));
+        words=Regex.Replace(words,@"(?:[,\s]+(?:please|thanks|thank you|now|for me|would you|will you))+$","",Loose);
+        string usual=Usual(words);if(usual==words)usual=Reworded(words,looser);
+        return usual!=words && Known(words,app)==null && Known(usual,app) is {} part && !Own(part)?part.Text:null;
+    }
+    // These may also fit words that the app knows already, so they come last.
+    static readonly (Regex,string)[] looser=[
+        // Going to a place and bringing an app to the front. The result must still be a site or an installed app.
+        // "Switch on the TV" is no place to go.
+        (new(@"^(?:(?:head|pop|jump|hop|swap|switch|flip|get|go)(?: (?:back|over|across|on))* (?:to|onto)|(?:jump|hop)(?: back)? on) (?<name>\S.*)$",Loose),"open ${name}"),
+        (new(@"^(?:get|have|bring|put|pull) (?:me )?(?<name>\S.*?) (?:back )?(?:up|open|going|running)(?: (?:on the screen|again|for me))?$",Loose),"open ${name}"),
+        (new(@"^(?:get|give|find|grab) me (?:the |my )?(?<name>\S+(?: \S+)?)$",Loose),"open ${name}"),
+        (new(@"^(?:get rid of|kill|shut) (?:that |the |this |my )?(?<name>(?!(?:that|the|this|my|it|front|other|last|first|next|current|active)\b)\S+(?: \S+)?) window$",Loose),"close ${name}")];
+    static readonly (Regex,string)[] usuals=[
+        (new(@"^(?:(?:bump|pop|crank|put|turn|make|take|bring|stick|have|get|push|set) )?(?:the |my )?(?:screen )?(?<what>brightness|volume) (?:up |down )?(?:to |at |on )?(?:a|one) hundred(?: percent)?$",Loose),"set the ${what} to 100"),
+        (new(@"^(?<go>go|head|get|open) (?:to |over to |on )?(?<name>\w+) dot com$",Loose),"open ${name}"),
+        // Brightness and volume, with a number or without one.
+        (new(@"^(?:bump|pop|crank|put|turn|make|take|bring|stick|have|get|push|knock|drop) (?:the |my )?(?:screen )?brightness (?:up |down )?(?:to |at |on )?(?<n>max|full|maximum|zero|\d+(?: ?%| percent)?|(?:\w+ty|\w+teen|ten|five|a hundred|one hundred)(?:[- ]\w+)?(?: percent)?)$",Loose),"set the brightness to ${n}"),
+        (new(@"^(?:the )?(?:screen )?brightness (?:to |at |on )(?<n>max|full|maximum|zero|\d+(?: ?%| percent)?|(?:\w+ty|\w+teen|ten|five|a hundred|one hundred)(?:[- ]\w+)?(?: percent)?)$",Loose),"set the brightness to ${n}"),
+        (new(@"^(?:bump|pop|crank|put|turn|make|take|bring|stick|have|get|push|knock|drop) (?:the |my )?(?:volume|sound) (?:up |down )?(?:to |at |on )?(?<n>max|full|maximum|zero|\d+(?: ?%| percent)?|(?:\w+ty|\w+teen|ten|five|a hundred|one hundred)(?:[- ]\w+)?(?: percent)?)$",Loose),"set the volume to ${n}"),
+        (new(@"^(?:the )?(?:volume|sound) (?:at |on )(?<n>max|full|maximum|zero|\d+(?: ?%| percent)?|(?:\w+ty|\w+teen|ten|five|a hundred|one hundred)(?:[- ]\w+)?(?: percent)?)$",Loose),"set the volume to ${n}"),
+        (new(@"^(?:turn|bring|take|knock|put) (?:the |my )?(?<what>volume|sound|brightness) (?<how>up|down) (?:a|just a|by a) (?:touch|notch|tad|smidge|hair|little bit|wee bit)$",Loose),"turn the ${what} ${how} a bit"),
+        (new(@"^(?:turn|bring|take|knock|put) (?<how>up|down) (?:the |my )?(?<what>volume|sound|brightness) (?:a|just a|by a) (?:touch|notch|tad|smidge|hair|little bit|wee bit)$",Loose),"turn the ${what} ${how} a bit"),
+        (new(@"^(?:drop|lower|reduce) (?:the |my )?(?<what>volume|sound|brightness) (?:a|just a|by a) (?:touch|notch|tad|smidge|hair|little bit|wee bit)$",Loose),"turn the ${what} down a bit"),
+        (new(@"^(?:crank|pump|bump|jack|whack|bring|knock) (?:up the (?<what>volume|sound|brightness)|the (?<what>volume|sound|brightness) up)$",Loose),"turn the ${what} up"),
+        (new(@"^(?:do|run) a (?:quick )?(?:web |google )?search for (?<name>\S.*)$",Loose),"search for ${name}"),
+        (new(@"^(?:carry on with|continue|resume) (?:the |my )?(?:music|song|podcast|video)$",Loose),"hit play"),
+        (new(@"^(?:press|hit) play again$",Loose),"hit play"),
+        (new(@"^undo the last (?:two|2) (?:things|changes|edits)(?: i did)?$",Loose),"undo that twice"),
+        (new(@"^(?:blow up|enlarge|expand|make) (?:this|the) window(?: (?:as )?(?:big|bigger|huge|full size))?$",Loose),"maximize this window"),
+        (new(@"^(?:snap|grab|take|get)(?: me)? a (?:quick )?screen ?shot(?: of (?:this|that|it))?$",Loose),"take a screenshot"),
+        (new(@"^(?:kill|cut) the (?:sound|volume|audio)$",Loose),"mute the sound"),
+        (new(@"^show (?:me )?(?:my )?desktop$",Loose),"show the desktop"),
+        (new(@"^play$",Loose),"hit play"),
+        (new(@"^(?:fire|boot|load) up (?<name>\S.*)$",Loose),"open ${name}"),
+        (new(@"^make the (?:volume|sound|music) (?<how>louder|quieter)$",Loose),"make it ${how}"),
+        (new(@"^put the volume (?:on|to|at) (?<how>max|\d+|\w+ty)$",Loose),"set the volume to ${how}"),
+        (new(@"^pause (?:it|this|that)$",Loose),"hit pause"),
+        (new(@"^(?:get rid of|kill) (?:this|the) tab$",Loose),"close this tab"),
+        (new(@"^(?:switch over|go over|hop over|jump over) to (?<name>\S.*)$",Loose),"open ${name}")];
+
     static readonly Regex folder=new(@"^(?:open(?: up)?|show(?: me)?|go to|bring up|pull up) (?:the |my )?(?<name>downloads|documents|pictures|music|videos)(?: folder)?$",Loose);
     static readonly Regex loudness=new(@"^(?:(?:turn|make|bring|bump|drop|lower|raise|increase|decrease|reduce|crank|keep|cut|put|mute|unmute|silence|quieter|louder|softer|volume|sound|sounds|audio|speakers?|computer|windows|system|pc|laptop|master|everything|all|it|it.s|that|that.s|this|the|my|up|down|off|on|back|a|bit|little|lot|tad|much|more|way|too|loud|quiet|again|just|some|slightly|please|now)(?:[,\s]+|$))+$",Loose);
-    static readonly Regex plainSearch=new(@"^(?:google|search google for|search the web for|search youtube for|search for|look up) \S",Loose);
+    static readonly Regex inside=new(@"\b"+Starts+@"\b",Loose);
+    static readonly Regex plainSearch=new(@"^(?:google|search google for|search the web for|search youtube for|search for|look up) (?=\S)",Loose);
 
     /// <summary>What these words do by themselves, or null when only the AI model could tell.</summary>
     internal static SentencePart? Know(string words,Func<string,string?> app)
     {
         string text=words.Trim().TrimEnd('.','!','?',',',' ');
+        text=Usual(text);
+        return Known(text,app) ?? (Reworded(text,looser) is var usual && usual!=text?Known(usual,app):null);
+    }
+    static SentencePart? Known(string text,Func<string,string?> app)
+    {
         if(text.Length is <4 or >240)return null;
         string q=SpokenSites.Normalize(Desktop.FluentAction(text)),cmd=Actions.CommandText(q).TrimEnd('.','?','!').ToLowerInvariant();
         if(Desktop.AtPointer(cmd))return null;
@@ -295,6 +462,7 @@ internal static class SeveralThings
         if(TypeRequest.Read(q)!=null || Desktop.Dictated(q) is {Length:>0})return Is(PartKind.Type);
         if(Wait(q) is {} wait)return wait.Text==""?Is(PartKind.Wait,wait.Kind):null;
         if(Intent.IsDiscussion(q) || q.Contains('?'))return null;
+        if(CommonAction.Read(q) is {} common)return Is(common.Kind==CommonAction.Do.Lock?PartKind.Windows:PartKind.Key);
         if(KeyRequest.Read(q) is {Key:not null})return Is(PartKind.Key);
         if(VolumeRequest.Read(q)!=null)return Is(PartKind.Sound);
         // This one also accepts words that it doesn't know. Here every word has to be placed.
@@ -313,6 +481,8 @@ internal static class SeveralThings
         if(WindowsControl.Parse(cmd,Actions.SpokenNumber) is {Action:not "read"})return Is(PartKind.Control);
         if(Desktop.NamedWindowGoal(q) is {} window)
             return AppWindows.Programs.ContainsKey(window.App) || app("open "+window.App)!=null?Is(PartKind.Named,window.App):null;
+        // "Close Command and Conquer". The window rules know such a name only once the list of apps is read.
+        if(Regex.Match(cmd,@"^(?:close|quit|exit|minimi[sz]e|maximi[sz]e) (?<name>\S+(?: \S+)? and \S+)$",Loose) is {Success:true} pair && app("open "+pair.Groups["name"].Value)!=null)return Is(PartKind.Named,pair.Groups["name"].Value);
         if(Desktop.CloseGoal(cmd) is {} goal)return Is(goal is "calculator" or "paint" or "notepad" or "file explorer" || goal.StartsWith("settings")?PartKind.Named:PartKind.Close,goal);
         if(Desktop.WindowGoal(q) is {Previous:false,Kind:not "reopen"} || Desktop.DisplayMove(cmd)!=null)return Is(PartKind.Front);
         if(Desktop.ScrollRequest(q)!=null)return Is(PartKind.Scroll);

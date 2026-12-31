@@ -34,10 +34,12 @@ public static partial class Desktop{
         cmd=Regex.Replace(cmd,@"(?i)^could you (?=search this (?:site|page|website) for )","");
         cmd=Regex.Replace(cmd,@"(?i)^busca (.+) en esta página$","search this page for $1");
         cmd=Regex.Replace(cmd,@"(?i)^¿podrías buscar en este sitio (.+)$","search this site for $1");
-        var m=Regex.Match(cmd,@"(?i)^(?:(?:on|in|using|inside) (?:this|the current) (?:page|site|website|tab)[, ]+)?(?:search(?: here| this site| this page| this website)?(?: for)?|look for|look up|find) (.{1,160}?)(?: (?:on|in) (?:this|the current) (?:page|site|website|tab))?$");
+        var m=Regex.Match(cmd,@"(?i)^(?:(?:on|in|using|inside) (?:this|the current) (?:page|site|website|tab)[, ]+)?(?:search(?: up)?(?: here| this site| this page| this website)?(?: for)?|look for|look up|find(?! out\b)(?: me)?) (?!and\b|(?:my|the|all) (?:e?mails?|inbox|messages)\b|(?:e-?mails?|mail|inbox|messages) (?:for|from|about)\b)(.{1,160}?)(?: (?:on|in) (?:this|the current) (?:page|site|website|tab))?$");
         if(!m.Success || Regex.IsMatch(m.Groups[1].Value,@"(?i)\b(?:another tab|new tab|in the .{1,48} tab|actually|and (?:then|open|click|send|submit)|then (?:click|open|press|submit)|address bar|search on google|on youtube|on google|on wikipedia|on github|password|pin code|token|private|secret|my screen|my desktop|clipboard|in my files|the web)\b|[\p{Cc}\p{Cf}@]"))return null;
         if(Regex.IsMatch(m.Groups[1].Value,@"(?i)^(?:google|bing|github|youtube|wikipedia)(?: for |$)"))return null;
         var term=m.Groups[1].Value;
+        // "Search how to report a lost card" asks the web, unless the person names this page.
+        if(!Regex.IsMatch(cmd,@"(?i)\b(?:here|this|current)\b") && Actions.AsksWeb(term))return null;
         if(Regex.IsMatch(term,@"(?i)\binstead of\b") && !Regex.IsMatch(term,"^(?:“[^“”]+”|\"[^\"]+\")$"))return null;
         return Actions.WithoutPlease(term);
     }
@@ -236,7 +238,7 @@ public static partial class Desktop{
         if(ix<0||ix>=visible.Count)return "That link isn’t visible on this page.";
         var a=visible[ix];var name=a.Cached.Name;
         var cachedUrl=a.GetCachedPropertyValue(ValuePattern.ValueProperty,true) as string;
-        if(LastingEffect(name) || cachedUrl!=Val(a) || !Uri.TryCreate(cachedUrl,UriKind.Absolute,out var dest)||dest.Scheme is not ("https" or "http") || Sensitive(dest.AbsolutePath))return "I couldn’t verify a normal web link there.";
+        if(LastingEffect(name) || UnclearCommand("Hyperlink",name) || cachedUrl!=Val(a) || !Uri.TryCreate(cachedUrl,UriKind.Absolute,out var dest)||dest.Scheme is not ("https" or "http") || Sensitive(dest.AbsolutePath))return "I couldn’t verify a normal web link there.";
         var r=a.Cached.BoundingRectangle;
         if(!test){
             ct.ThrowIfCancellationRequested();BrowserFocus(h,ct);

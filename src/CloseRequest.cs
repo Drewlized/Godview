@@ -20,6 +20,9 @@ internal static class CloseRequest
     // Windows this app already closes on request, without asking.
     internal static bool Known(string process)=>process is "explorer" or "notepad" or "mspaint" or "calculatorapp" or "calculator" or "microsoft.photos" or "spotify" or "steam" or "vlc" or
         "chrome" or "msedge" or "firefox" or "brave" or "opera" or "vivaldi" or "systemsettings";
+    // Apps that lose nothing, or ask about unsaved work themselves. Not here: tabs, calls, uploads, recordings and running jobs.
+    internal static bool Safe(string process)=>process is "winword" or "excel" or "powerpnt" or "notepad" or "notepad++" or "mspaint" or
+        "calculatorapp" or "calculator" or "microsoft.photos" or "spotify" or "systemsettings";
     /// <summary>The name given in answer to "what should I close?".</summary>
     internal static string? Answer(string text)
     {

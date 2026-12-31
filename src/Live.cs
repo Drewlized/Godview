@@ -77,7 +77,7 @@ public partial class Popup
             if(!Live){CloseOptions();SetMini(true);if(!IsVisible)Show();BeginLive();}
             return;
         }
-        if(action is "--hide" or "--stop")StopWatches();
+        if(action is "--hide" or "--stop"){StopWatches();StopWatchFor();}
         if(action=="--hide"){Dismiss(this,new());return;}
         if(action=="--stop"){StopSaid("stop");return;}
         if(action=="--open"){Reveal(false);return;}
@@ -119,7 +119,7 @@ public partial class Popup
         var intent=request==1 || visual || (Live && VisualMemory.AskAboutPoint(q) && !Intent.IsDiscussion(q)) || Desktop.DisplayQuestion(q)?new Intent("see"):
             !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved??await RouteSpoken(q,target,token);
         token.ThrowIfCancellationRequested();
-        Flow(traceId,"intent "+intent.Kind+" / "+brain.ActiveModel);
+        Flow(traceId,"intent "+intent.Kind+" / "+brain.ActiveModel);understood=intent;
         if(await SecondLook(q,intent,token,traceId) is {} objection)return objection;
         if(!check && !Intent.IsDiscussion(q)){
             bool youtube=VideoContext(target);
@@ -217,6 +217,7 @@ public partial class Popup
     {
         readonly System.Threading.Channels.Channel<string> chunks=System.Threading.Channels.Channel.CreateUnbounded<string>();
         Task? playback;
+        SpokenReply? reply;
         int sent;
         public bool Active=>playback!=null;
         internal static int Boundary(string text)
@@ -241,6 +242,7 @@ public partial class Popup
         }
         public void Push(string text)
         {
+            if(reply!=null && !token.IsCancellationRequested)reply.Text=text;
             if(token.IsCancellationRequested || popup.Speak.IsChecked!=true || text.Length<=sent || text.Contains('`'))return;
             var next=text[sent..];
             int n=Boundary(next);
@@ -252,17 +254,25 @@ public partial class Popup
             if(playback==null)
             {
                 popup.State(3,"Speaking");popup.FollowWords(part);
-                playback=popup.voice.SpeakAsync(part,v=>{if(!token.IsCancellationRequested)popup.Orb.Input=popup.SmallOrb.Input=v;},token,chunks.Reader);
+                reply=popup.StartReply(text,false);
+                playback=Play(part,reply);
             }
             else chunks.Writer.TryWrite(part);
         }
         public async Task Finish(string text)
         {
             if(playback==null)return;
-            popup.echo=text;
+            popup.echo=text;reply!.Text=text;reply.Whole=true;
             if(sent<text.Length)chunks.Writer.TryWrite(text[sent..].Trim());
             chunks.Writer.TryComplete();
             try{await playback;}finally{if(popup.echo==text)popup.echoEnd=Now+1200;}
+        }
+        // Also notes the end when the answer is cut off before Finish.
+        async Task Play(string part,SpokenReply told)
+        {
+            bool done=false;
+            try{await popup.voice.SpeakAsync(part,v=>{if(!token.IsCancellationRequested)popup.Orb.Input=popup.SmallOrb.Input=v;},token,chunks.Reader,told);done=true;}
+            finally{told.Over(done,Now);}
         }
     }
     static bool Sensitive(string q)=>Regex.IsMatch(q,@"(?i)@|\b(password|secret|token|credit card|social security|bank|pin code|address|phone number|private|medical)\b|\d{6,}");
@@ -324,7 +334,7 @@ public partial class Popup
         var prior=live;live=null;prior?.Cancel();ClearVideo();liveControls=null;standby=false;ClearNumbers();
         CaptureLabel.Text="";See.ToolTip="Read the active window on your next question";
         heard=earlyDone=lastLive="";phrase++;
-        liveCapture.Invalidate();windowStats.Reset();moments.Clear();spokenPoint=null;frameTarget=0;echo="";echoEnd=0;quietUntil=0;micMuted=false;
+        liveCapture.Invalidate();windowStats.Reset();moments.Clear();spokenPoint=null;ForgetScreen();frameTarget=0;echo="";echoEnd=0;quietUntil=0;micMuted=false;
     }
     async void BeginLive(bool keepTask=false)
     {
@@ -354,7 +364,7 @@ public partial class Popup
             Streaming.Feed.Watched=(voiced,quiet)=>onset.Hear(voiced,quiet,Now,mode==2 && session!=null,voice.RecentOutput);
             Streaming.Feed.Ignored=reason=>Dispatcher.InvokeAsync(()=>Flow(phrase+1,reason));
             if(!check)_=FollowPointer(engineLoad,token);
-            if(!check)_=ObserveWindow(token);
+            if(!check){_=ObserveWindow(token);_=FollowMouse(token);}
             RefreshPill();CheckNumbers();
             _=Task.Run(voice.LoadCommandModel);
             if(check)CaptureLive();
@@ -388,6 +398,7 @@ public partial class Popup
                 await Task.Run(async ()=>{
                     try{
                         await Streaming.Listen(engineLoad,voice,(words,final,samples)=>{
+                            if(final)SoundCame(samples,Streaming.SoundEnd);
                             var stamp=StampDelivery();int waited=Streaming.Late;bool half=Streaming.Half;
                             if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt())DeliverWords(stamp,words,final,samples,token,waited,half);});
                         },v=>{
@@ -432,6 +443,7 @@ public partial class Popup
             await Task.Delay(LiveCapture.DelayMs(Desktop.FrameRate,Now-start),token);
         }}catch(OperationCanceledException)when(token.IsCancellationRequested){}
     }
+    nint sawFront; // For "it": which window is in front, told on once for each change.
     IntPtr ObserveCaptureTarget(){
         var target=Desktop.Target(previous);
         if(liveCapture.ObserveTarget(target)){
@@ -452,6 +464,7 @@ public partial class Popup
         moments.Prune(Now);
         if(liveControls!=null && Now-liveControls.At>4000)liveControls=null;
         if(h==0){frameTarget=0;CaptureLabel.Text="No window";return;}
+        if(h!=sawFront){sawFront=h;_=Task.Run(()=>conversation.Saw(h,Desktop.ReadWindow));}
         previous=h;
         if(!LivePictures.Due(frameTarget!=h,heard.Length>0 && Now-seenAt<4000,Now,Interlocked.Read(ref soundAt))){windowStats.Reset();return;}
         long generation=liveCapture.Generation;
@@ -772,9 +785,9 @@ public partial class Popup
         var questionAtArrival=heardOpen;
         try{
             await prior; // A canceled follower must not report the queue drained ahead of its predecessor.
-            if(!StillOwned(owner,epoch,token))return;
+            if(!StillOwned(owner,epoch,token) && !Outlived(ref owner,epoch,token,words,ticket))return;
             bool ok=!verifySpeaker || await Task.Run(()=>SpeakerFilter.Allow(samples),token);
-            if(!StillOwned(owner,epoch,token))return;
+            if(!StillOwned(owner,epoch,token) && !Outlived(ref owner,epoch,token,words,ticket))return;
             Flow(ticket,ok?"speaker accepted":"speaker rejected");
             if(!ok){if(!standby && session==null && ticket==matching && heard.Length==0)Caption(SpeakerFilter.Waiting);return;}
             if(held!=null){
@@ -901,6 +914,7 @@ public partial class Popup
         if(!check && track==null && (heard.Length==0 || !VisualMemory.Reference(heard) && VisualMemory.Reference(words)))
             spokenPoint=SpokenPoint();
         if(!check && heard.Length==0 && !final)ObserveControls(Desktop.Target(previous));
+        if(!check && !final){KeepEarlyAnswer(words);ObserveScreen(words);}
         heard=words;seenAt=Now;
         var screen=ScreenWords(AppKnowledge.SpeechName(words),final);
         if(session==null && screen!=null)
@@ -919,7 +933,7 @@ public partial class Popup
             Predict(words,token);
             return;
         }
-        heard="";int id=++phrase;StampTurn(id,samples);
+        heard="";int id=++phrase;StampTurn(id,samples);NotePhrase(id,samples);
         var reference=spokenPoint;spokenPoint=null;
         var completion=FinalizeWords(words,samples,id,token,reference,speechEpoch,owner);track?.Invoke(completion);
     }
@@ -1099,7 +1113,7 @@ public partial class Popup
                 string refined;
                 try{refined=await ConfirmTranscript(precomputed?.Text,readFull??(()=>Refine(samples,token)),token);}
                 finally{precomputed?.Release();}
-                if(!StillOwned(owner,epoch,token))return;
+                if(!StillOwned(owner,epoch,token) && !Outlived(ref owner,epoch,token,refined,id))return;
                 // Both readings get the same help with names, so a near miss in one doesn't look like a disagreement.
                 var names=Apps.SpokenNames();
                 string named=CloseName.Fix(streaming,names);

@@ -168,14 +168,15 @@ internal sealed class WindowsHardware:IWindowsHardware
             PlaybackStatus.Playing=>PlayerState.Playing,PlaybackStatus.Paused=>PlayerState.Paused,
             PlaybackStatus.Stopped or PlaybackStatus.Closed=>PlayerState.Stopped,_=>PlayerState.Other};
         public bool Can(string action)=>session.GetPlaybackInfo()?.Controls is {} c && action switch{
-            "play"=>c.IsPlayEnabled,"pause"=>c.IsPauseEnabled,"next"=>c.IsNextEnabled,_=>c.IsPreviousEnabled};
+            "play"=>c.IsPlayEnabled,"pause"=>c.IsPauseEnabled,"next"=>c.IsNextEnabled,"replay"=>c.IsPlaybackPositionEnabled,_=>c.IsPreviousEnabled};
         public async Task<string> Title(CancellationToken token){
             var media=await session.TryGetMediaPropertiesAsync().AsTask(token);
             string title=Plain(media?.Title),artist=Plain(media?.Artist);
             return title==""?"":artist==""?title:title+" by "+artist;
         }
         public Task<bool> Send(string action)=>(action switch{
-            "play"=>session.TryPlayAsync(),"pause"=>session.TryPauseAsync(),"next"=>session.TrySkipNextAsync(),_=>session.TrySkipPreviousAsync()}).AsTask();
+            "play"=>session.TryPlayAsync(),"pause"=>session.TryPauseAsync(),"next"=>session.TrySkipNextAsync(),
+            "replay"=>session.TryChangePlaybackPositionAsync(session.GetTimelineProperties()?.StartTime.Ticks??0),_=>session.TrySkipPreviousAsync()}).AsTask();
     }
     // Titles come from web pages and files. Show them as short, plain text only.
     internal static string Plain(string? text)
