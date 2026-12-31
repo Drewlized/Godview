@@ -43,10 +43,12 @@ internal static partial class Spot{
                     string hint=await Desktop.Hint(h,one.At.X,one.At.Y,limit.Token);
                     if(hint!="" && Related(named,hint))return new Proposal("click","",one.At.X,one.At.Y){Image=full,Seen=named,Sure=Harmless(named,hint) && (await Twins(brain,full,one.At,named,limit.Token)).Count==0};
                 }
+                // What it looks like is easily taken for what was asked, such as a monitor for a TV. That is worth one question.
+                if(search.Tried.Where(t=>Resembles(named,t.Shows)).Cast<Seen?>().FirstOrDefault() is {} like)return new Proposal("click","",like.At.X,like.At.Y){Image=full,Seen=named};
                 var near=search.Tried.FirstOrDefault(t=>t.Shows!="");
                 return new("stop",near.Shows is {Length:>0} shows?Unsure(named,shows):$"I can’t see the {named} {(search.Tried.Count>0?"clearly ":"")}in this window.",0,0);
             }
-            bool sure=search.Clear && Harmless(named,found.Shows);
+            bool sure=Harmless(named,found.Shows);
             // The same drawing elsewhere, such as on every row, or another icon that fits as well. Then the person decides.
             bool several=(await Twins(brain,full,found.At,named,limit.Token)).Count>0 || sure && await Another(brain,full,picture,search.Icons,found,named,limit.Token);
             if(several)Remember(named,h,Environment.TickCount64);
@@ -55,38 +57,34 @@ internal static partial class Spot{
         }catch(Exception)when(!token.IsCancellationRequested){return null;}
     }
     readonly record struct Seen((int X,int Y) At,string Shows,bool Fits);
-    // Best is what was asked for, when it was found. Clear says that a question isn't needed for the name. Tried are the spots that didn't convince.
-    sealed record Searched(Seen? Best,bool Clear,List<Seen> Tried,List<Rectangle> Icons,string Control="");
+    // Best is what was asked for, when it was found. Tried are the spots that didn't convince.
+    sealed record Searched(Seen? Best,List<Seen> Tried,List<Rectangle> Icons,string Control="");
     static async Task<Searched> Search(Brain brain,IntPtr h,string goal,string named,string full,string shown,CancellationToken token){
         var tried=new List<Seen>();
         // All small icons side by side and enlarged. That is a much smaller picture than the window, and the model finds more in it.
         var (icons,window,sheet)=await Task.Run(()=>Sheet(full),token);
         if(sheet!="" && await Look(brain,sheet,named,token) is {} on && Under(on,icons.Count) is >=0 and var number){
             var at=Thousandths(window,icons[number]);
-            if(goal!="" && await Task.Run(()=>Desktop.GroundPoint(h,at.X,at.Y,goal),token) is {Length:>0} id)return new(null,false,tried,icons,id);
+            if(goal!="" && await Task.Run(()=>Desktop.GroundPoint(h,at.X,at.Y,goal),token) is {Length:>0} id)return new(null,tried,icons,id);
             var (shows,fits,middle)=await Fits(brain,full,at,named,token);
             tried.Add(new(middle,shows,fits));
-            if(fits)return new(tried[0],true,tried,icons);
+            if(fits)return new(tried[0],tried,icons);
         }
         var (_,views)=await Task.Run(()=>Views(full,shown),token);
         foreach(var (part,picture) in views){
             if(await Look(brain,picture,named,token) is not {} far)continue;
             var at=SpotFinder.Whole(window,part,far);
             // A control under that spot that has the name after all needs no second look and no question.
-            if(goal!="" && await Task.Run(()=>Desktop.GroundPoint(h,at.X,at.Y,goal),token) is {Length:>0} id)return new(null,false,tried,icons,id);
+            if(goal!="" && await Task.Run(()=>Desktop.GroundPoint(h,at.X,at.Y,goal),token) is {Length:>0} id)return new(null,tried,icons,id);
             // Neighbouring icons are easily mixed up in a picture of the whole window. Enlarged, they aren't.
             var (near,close,_)=await Task.Run(()=>Enlarge(full,at,Part,2),token);
             if(await Look(brain,close,named,token) is not {} closer)continue;
             var (shows,fits,middle)=await Fits(brain,full,Whole(window,near,closer),named,token);
             var here=new Seen(middle,shows,fits);
-            if(fits)return new(here,true,tried,icons);
-            // Both ways lead to the same place, and the name is another word for it or close to it.
-            if(tried.Any(t=>!Apart(window,t.At,middle))){
-                if(Related(named,shows))return new(here,true,tried,icons);
-                if(Resembles(named,shows))return new(here,false,tried,icons);
-            }else tried.Add(here);
+            if(fits)return new(here,tried,icons);
+            if(!tried.Any(t=>!Apart(window,t.At,middle)))tried.Add(here);
         }
-        return new(null,false,tried,icons);
+        return new(null,tried,icons);
     }
     static async Task<bool> Another(Brain brain,string full,string shown,List<Rectangle> icons,Seen found,string named,CancellationToken token){
         var window=await Task.Run(()=>{using var bytes=new MemoryStream(Convert.FromBase64String(full));using var all=new Bitmap(bytes);return all.Size;},token);
@@ -161,7 +159,7 @@ internal static partial class Spot{
         if(strip.Width<12 || strip.Height<12)return none;
         // One that looks like it is found best in the whole window. Its copies are compared point by point, and only those in the strip count.
         string shows="";var boxes=new List<Rectangle>();
-        if((await Search(brain,h,"",place.What,full,shown,token)) is {Best:{} best,Clear:true}){
+        if((await Search(brain,h,"",place.What,full,shown,token)) is {Best:{} best}){
             shows=best.Shows;
             if(strip.Contains(Middle(window,best.At)))boxes.Add(Small(window,best.At));
             boxes.AddRange(await Twins(brain,full,best.At,place.What,token,strip));
@@ -199,7 +197,7 @@ internal static partial class Spot{
     static async Task<(string Shows,bool Fits,(int X,int Y) At)> Fits(Brain brain,string full,(int X,int Y) at,string named,CancellationToken token){
         var (icon,middle)=await Task.Run(()=>Alone(full,at),token);
         string shows=(await brain.Short(Shows,icon,"",12,token)).Trim();
-        return (shows,shows.Length>0 && await brain.Short(Same(shows,named),null,YesNo,2,token)=="yes",middle);
+        return (shows,shows.Length>0 && (await brain.Short(Same(shows,named),null,YesNo,2,token)=="yes" || Related(named,shows)),middle);
     }
     static (string Picture,(int X,int Y) At) Alone(string full,(int X,int Y) at){
         using var bytes=new MemoryStream(Convert.FromBase64String(full));using var all=new Bitmap(bytes);
