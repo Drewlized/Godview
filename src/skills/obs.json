@@ -332,7 +332,8 @@
       ],
       "how": "Choose Settings, Output.",
       "source": "pages",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.video",
@@ -349,7 +350,8 @@
       ],
       "how": "Choose Settings, Video.",
       "source": "pages",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.audio",
@@ -365,7 +367,8 @@
       ],
       "how": "Choose Settings, Audio.",
       "source": "pages",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.hotkeys",
@@ -380,7 +383,8 @@
       ],
       "how": "Choose Settings, Hotkeys.",
       "source": "pages",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.service",
@@ -397,7 +401,8 @@
       "how": "Choose Settings, Stream, then the service.",
       "source": "pages",
       "checked": "page",
-      "asks": "A stream key is like a password. You put it in yourself."
+      "asks": "A stream key is like a password. You put it in yourself.",
+      "tested": "github"
     },
     {
       "id": "obs.appearance",
@@ -414,7 +419,8 @@
       ],
       "how": "Choose Settings, Appearance.",
       "source": "pages",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.advanced",
@@ -430,7 +436,8 @@
       ],
       "how": "Choose Settings, Advanced. It has the stream delay, the file names and the automatic remux.",
       "source": "pages",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.language",
@@ -588,7 +595,8 @@
       ],
       "how": "Choose Edit, Advanced Audio Properties. Sync Offset moves a sound in time.",
       "source": "text",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.stats",

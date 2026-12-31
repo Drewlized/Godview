@@ -69,6 +69,16 @@ public static partial class Desktop{
             active=front;
             return true;
         }
+        // File Explorer shows the properties of a file in a window that belongs to nobody. It only counts as the proof
+        // that the step worked. Nothing is pressed in it.
+        public bool Opened(string[] title){
+            nint front=GetForegroundWindow();
+            if(front==0 || front==window || !IsWindowVisible(front))return false;
+            GetWindowThreadProcessId(window,out uint a);GetWindowThreadProcessId(front,out uint b);
+            var kind=new System.Text.StringBuilder(120);GetClassName(front,kind,kind.Capacity);
+            string now=" "+FastScope.Words(Name(front))+" ";
+            return a==b && kind.ToString()=="#32770" && title.Any(t=>now.Contains(" "+FastScope.Words(t)+" ",StringComparison.Ordinal));
+        }
         // The window at the end of the line of owners. GetAncestor skips owners of windows that are no pop-ups.
         internal static nint OwnerOf(nint h){
             for(int i=0;i<16 && GetWindow(h,4) is var next && next!=0;i++)h=next;
@@ -205,7 +215,7 @@ public static partial class Desktop{
             using(cache.Activate())
                 foreach(AutomationElement a in roots.SelectMany(root=>root.FindAll(TreeScope.Descendants,filter).Cast<AutomationElement>()))Take(a);
             // A menu can be listed under its window and on its own.
-            if(wide)controls=controls.Distinct().ToList();
+            controls=controls.Distinct().ToList();
             if(strips.Count>0){
                 var each=new CacheRequest();
                 foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty,AutomationElement.IsEnabledProperty,AutomationElement.IsOffscreenProperty})each.Add(p);
@@ -261,11 +271,25 @@ public static partial class Desktop{
             may=Least(may);
             return host.Judge?.Invoke(facts) is {} second && may!=FastMay.Lost && second>may?second:may;
         }
+        // The control itself: one of the listed names, and not inside a page.
+        bool OnlyShows(nint target,Item item){
+            string program=Program;
+            if(!ShowsOnly.Named(program,item.Kind,item.Element.Current.Name,Name(target)))return false;
+            if(program is not ("chrome" or "firefox"))return true;
+            var up=item.Element;
+            for(int i=0;i<60;i++){
+                if(up.Current.ControlType==ControlType.Document)return false;
+                up=TreeWalker.RawViewWalker.GetParent(up);
+                if(up==null || Automation.Compare(up,AutomationElement.RootElement))return true;
+            }
+            return false;
+        }
         FastMay Named(KnownStep step){
             if(step.Do==KnownDo.Key)return KeyRule(step.Key);
             string name=step.Name?.FirstOrDefault()??"";
             if(step.Do==KnownDo.Fill)return FastMay.Go; // Judged at the field.
             if(LastingEffect(name) && !FastScope.Answer(name) || FormatsDisk(step.Role,name))return FastMay.Person;
+            if(step.Do!=KnownDo.Right && ShowsOnly.Named(Program,step.Role,name,null))return FastMay.Go;
             return step.Do is KnownDo.Press or KnownDo.Set && OrdinaryClick(step.Role,name,"click "+name,false,step.Do==KnownDo.Set)?FastMay.Go:FastMay.Ask;
         }
         // In a browser these only open a list, a window or a box, find the next match, move a tab or bring back a closed one.
@@ -286,7 +310,7 @@ public static partial class Desktop{
         static bool InBrowserBar(nint h){
             var f=AutomationElement.FocusedElement;
             GetWindowThreadProcessId(h,out uint pid);
-            if(f==null || f.Current.ProcessId!=pid || GetForegroundWindow()!=h || f.Current.ControlType!=ControlType.Edit)return false;
+            if(f==null || f.Current.ProcessId!=pid || GetForegroundWindow()!=h || f.Current.ControlType!=ControlType.Edit && f.Current.ControlType!=ControlType.ComboBox)return false;
             for(int i=0;f!=null && i<40;i++,f=TreeWalker.RawViewWalker.GetParent(f)){
                 if(f.Current.ControlType==ControlType.Document)return false;
                 if(f.Current.NativeWindowHandle==(int)h)return true;
@@ -303,7 +327,7 @@ public static partial class Desktop{
                 foreach(AutomationElement a in left.Dequeue().GetUpdatedCache(want).CachedChildren){
                     var kind=a.Cached.ControlType;
                     if(kind==ControlType.Document){if(!a.Cached.IsOffscreen)pages.Add(a);}
-                    else if(kind==ControlType.Edit){if(!a.Cached.IsOffscreen)fields.Add(a);}
+                    else if(kind==ControlType.Edit || kind==ControlType.ComboBox){if(!a.Cached.IsOffscreen)fields.Add(a);}
                     else if(kind!=ControlType.TabItem && kind!=ControlType.Text && kind!=ControlType.Image)left.Enqueue(a);
                 }
             foreach(var bar in fields)foreach(var page in pages)if(AddressField(h,page,bar,false))return (page,bar);
@@ -316,7 +340,7 @@ public static partial class Desktop{
             if(bar==null){
                 page=MainDocument(AutomationElement.FromHandle(h));
                 if(page==null)return false;
-                bar=AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),
+                bar=AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new AndCondition(new OrCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ComboBox)),
                     new PropertyCondition(AutomationElement.IsOffscreenProperty,false))).Cast<AutomationElement>().FirstOrDefault(e=>AddressField(h,page,e,false));
             }
             if(bar==null || page==null)return false;
@@ -324,13 +348,16 @@ public static partial class Desktop{
             bar.SetFocus();
             for(int i=0;i<15;i++){
                 token.ThrowIfCancellationRequested();
-                if(AddressField(h,page,bar) && InBrowserBar(h))return true;
+                // It was looked at a moment ago. Only the keyboard has moved since.
+                if(ExactFocus(bar) && InBrowserBar(h))return true;
                 Thread.Sleep(20);
             }
             return false;
         }
+        // VLC: these open a window to choose something in, or show and hide a part of the window. None of them plays, saves or loses anything.
+        internal static bool OpensOnly(string program,string key)=>program=="vlc" && (key is "Ctrl+O" or "Ctrl+Shift+O" or "Ctrl+D" or "Ctrl+N" or "Ctrl+R" or "Ctrl+E" or "Ctrl+J" or "Ctrl+M" or "Ctrl+H");
         // Keys that only move, look, open a panel or change how text looks.
-        FastMay KeyRule(string key)=>BrowserKey(Program,key) is var kind && (kind==BrowserKeyKind.Kept || kind!=BrowserKeyKind.None && !pageHasKeys) || Regex.IsMatch(key,@"^(?:(?:Ctrl\+)?(?:Home|End|Up|Down|Left|Right|PageUp|PageDown)|Tab|Shift\+Tab|Esc|Alt|F(?:1|5|6|11)|Shift\+F5|Ctrl\+(?:F|L|T|K|B|I|U|[0-9]|Plus|Minus|Tab)|Ctrl\+Shift\+B|Alt\+(?:Up|Down))$",RegexOptions.CultureInvariant)?FastMay.Go:FastMay.Ask;
+        FastMay KeyRule(string key)=>OpensOnly(Program,key) || BrowserKey(Program,key) is var kind && (kind==BrowserKeyKind.Kept || kind!=BrowserKeyKind.None && !pageHasKeys) || Regex.IsMatch(key,@"^(?:(?:Ctrl\+)?(?:Home|End|Up|Down|Left|Right|PageUp|PageDown)|Tab|Shift\+Tab|Esc|Alt|F(?:1|5|6|11)|Shift\+F5|Ctrl\+(?:F|L|T|K|B|I|U|[0-9]|Plus|Minus|Tab)|Ctrl\+Shift\+B|Alt\+(?:Up|Down))$",RegexOptions.CultureInvariant)?FastMay.Go:FastMay.Ask;
 
         // Today's own reading has to find the same control in the same place, and today's rules judge it.
         public async Task<FastMay> May(KnownStep step,FastSeen at,CancellationToken token){
@@ -363,13 +390,14 @@ public static partial class Desktop{
                         string act=step.Do==KnownDo.Double?"double":"right",goal=(act=="double"?"double-click ":"right-click ")+at.Label;
                         var verdict=JudgeMouse(target,act,id,"",goal,MouseWords.Read(goal));
                         ready=new(step,at,id,seen.View,target,DescribeMouse(target,act,id,""));
-                        return Both(verdict.Refuse!=null?FastMay.Person:verdict.Auto?FastMay.Go:FastMay.Ask,Facts(target,act,id));
+                        bool shows=act=="double" && OnlyShows(target,item);
+                        return Both(verdict.Refuse!=null?FastMay.Person:verdict.Auto || shows?FastMay.Go:FastMay.Ask,Facts(target,act,id));
                     }
                     ready=new(step,at,id,seen.View,target,Describe(target,"click",id,0,0),item.Kind=="MenuItem");
                     if(step.Do==KnownDo.Fill)return Both(MayFill(view,item,step.Text),Facts(target,"type",step.Text));
                     string label=Shown(item);
                     // An answer such as OK can be agreed to. What changes, sends or removes something is the person's.
-                    return Both(Desktop.Automatic(target,"click",id,purpose)?FastMay.Go:
+                    return Both(Desktop.Automatic(target,"click",id,purpose) || OnlyShows(target,item)?FastMay.Go:
                         LastingEffect(label) && !FastScope.Answer(label) || FormatsDisk(item.Kind,label) || UnclearCommand(item.Kind,label)?FastMay.Person:FastMay.Ask,Facts(target,"click",id));
                 },token).WaitAsync(TimeSpan.FromMilliseconds(CheckMs),token).ConfigureAwait(false);
             }catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){ready=null;return FastMay.Lost;}

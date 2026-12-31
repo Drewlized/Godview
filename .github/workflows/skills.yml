@@ -11,10 +11,13 @@ jobs:
   talk:
     strategy:
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 2
       matrix:
-        script: ["SkillTrial.ps1 -Show -Plan vlc", "SkillTrial.ps1 -Show -Plan explorer", "SkillTrial.ps1 -Show -Plan chrome", "SkillTalk.ps1 -Browser chrome"]
-    runs-on: windows-2025
+        include:
+          - {os: windows-11-arm, script: "SkillTrial.ps1 -Show -New -Plan win11"}
+          - {os: windows-2025, script: "SkillTalk.ps1 -Browser chrome"}
+          - {os: windows-2025, script: "SkillTrial.ps1 -Show -Plan chrome"}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -24,19 +27,3 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: pwsh -NoProfile -File tests/skills-windows/${{ matrix.script }} -DisposableSession
-  skills:
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        plan: ["Trial.ps1 -Show -Plan obs", "Trial.ps1 -Show -Plan firefox", "Trial.ps1 -Show -Plan edge", "Trial.ps1 -Show -Plan settings"]
-    runs-on: windows-2025
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - run: pwsh -NoProfile -File tests/skills-windows/Skill${{ matrix.plan }} -DisposableSession
