@@ -28,6 +28,7 @@ internal static class Day{
     // True when this start of the program is not the app itself.
     internal static bool Took(string[] a){
         if(a.Contains("--all-day-window")){Window();return true;}
+        if(a.Contains("--all-day-film")){Film();return true;}
         if(Array.IndexOf(a,"--all-day-control") is var i and >=0){Environment.ExitCode=Control(a[i+1],a[i+2],a[i+3],a[i+4]);return true;}
         if(On)PrepareModels();
         return false;
@@ -90,6 +91,15 @@ internal static class Day{
         watch.Tick+=(_,_)=>{try{using var p=Process.GetProcessById(parent);}catch(ArgumentException){form.Close();}};watch.Start();
         Forms.Application.Run(form);
     }
+    // A film or game: one window over the whole display.
+    static void Film(){
+        using var form=new Forms.Form{Text="Film",FormBorderStyle=Forms.FormBorderStyle.None,StartPosition=Forms.FormStartPosition.Manual,Bounds=Forms.Screen.PrimaryScreen!.Bounds,BackColor=System.Drawing.Color.DarkSlateBlue};
+        form.Shown+=(_,_)=>form.Activate();
+        int parent=int.Parse(args[^1]);var watch=new Forms.Timer{Interval=1000};
+        watch.Tick+=(_,_)=>{try{using var p=Process.GetProcessById(parent);}catch(ArgumentException){form.Close();}};watch.Start();
+        Forms.Application.Run(form);
+    }
+    internal static Process OpenFilm()=>Process.Start(new ProcessStartInfo(Environment.ProcessPath!,["--all-day-film",Environment.ProcessId.ToString()]){UseShellExecute=false})!;
     internal static nint WindowHandle;
     internal static int Clicks;
     internal static Process OpenWindow(){

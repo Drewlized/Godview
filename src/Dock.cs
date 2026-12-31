@@ -44,11 +44,11 @@ public partial class Popup{
     readonly DispatcherTimer dockPoll=new(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(60)};
     (DockArea area,double width,double height)? dockLast;
     void SetupDock(){
-        dockPoll.Tick+=(_,_)=>PollDock();
-        IsVisibleChanged+=(_,_)=>{if(IsVisible){dockLast=null;PollDock();dockPoll.Start();}else dockPoll.Stop();};
-        DpiChanged+=(_,_)=>dockLast=null;
+        dockPoll.Tick+=(_,_)=>{PollDock();PaceDock();};
+        IsVisibleChanged+=(_,_)=>{if(IsVisible){dockLast=null;PollDock();DockSoon();}else dockPoll.Stop();};
+        DpiChanged+=(_,_)=>{dockLast=null;DockSoon();};
         Closed+=(_,_)=>dockPoll.Stop();
-        if(IsVisible){PollDock();dockPoll.Start();}
+        if(IsVisible){PollDock();DockSoon();}
         WatchFilms();
     }
     void PollDock(bool initial=false){
