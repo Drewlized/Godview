@@ -68,8 +68,9 @@ public partial class Popup{
         HwndSource.FromHwnd(handle)?.AddHook(SteerMessage);
         steerTimer.Tick+=(_,_)=>WatchTyping();
         Input.PreviewKeyDown+=TypingKey;
-        PreviewKeyDown+=(_,e)=>Desktop.Typing.Key(unchecked((uint)e.Timestamp));
-        PreviewKeyUp+=(_,e)=>Desktop.Typing.Key(unchecked((uint)e.Timestamp));
+        // Enter is already taken by the window itself when it comes here, and still counts as a key for it.
+        AddHandler(PreviewKeyDownEvent,new KeyEventHandler((_,e)=>Desktop.Typing.Key(unchecked((uint)e.Timestamp))),true);
+        AddHandler(PreviewKeyUpEvent,new KeyEventHandler((_,e)=>Desktop.Typing.Key(unchecked((uint)e.Timestamp))),true);
         // The send button and the box may be used with the mouse as well.
         MouseButtonEventHandler clicked=(_,e)=>Desktop.Typing.Key(unchecked((uint)e.Timestamp));
         PreviewMouseDown+=clicked;PreviewMouseUp+=clicked;
@@ -168,11 +169,8 @@ public partial class Popup{
     void TypingKey(object sender,KeyEventArgs e){
         if(session==null || mode!=2)return;
         var hold=Desktop.Typing;
-        if(e.Key==Key.Enter){
-            if(hold.Open && Input.Text.Trim().Length==0){e.Handled=true;_=FinishTyping();}
-            return;
-        }
-        if(e.Key is Key.Escape or Key.System || hold.Holding)return;
+        // Keys in Popup.cs takes Enter: it sends, or lets the task go on when the box is empty.
+        if(e.Key is Key.Enter or Key.Escape or Key.System || hold.Holding)return;
         // The box already had the keyboard, for example right after a typed request.
         if(!hold.Request(handle,unchecked((uint)e.Timestamp)))return;
         typingFor=session;hold.Begin(System.Windows.Forms.Cursor.Position.X,System.Windows.Forms.Cursor.Position.Y,unchecked((uint)e.Timestamp));

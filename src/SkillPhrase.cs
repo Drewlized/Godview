@@ -122,9 +122,17 @@ internal sealed class SkillPhrase
         }
     }
 
+    // Every word of a phrase is a whole word of the request. Without the ones that must be there it can't fit. Building the
+    // regular expression takes milliseconds, and for thousands of phrases that was 12 seconds in the first request.
+    static bool Fits(Node n,HashSet<string> words)=>n switch{
+        Word w=>words.Contains(w.Text) || w.Text.Contains('\'') && words.Contains(w.Text.Replace("'","")),All a=>Array.TrueForAll(a.Parts,p=>Fits(p,words)),
+        Any{Optional:false} x=>Array.Exists(x.Choices,c=>Fits(c,words)),_=>true};
+    internal bool CanFit(SkillWords said)=>said.Count>=Least+Slots.Length && Fits(root,said.Words);
+
     /// <summary>The slots when the whole request fits, or null. Values keep the person's own spelling.</summary>
     internal Dictionary<string,string>? Match(SkillWords said)
     {
+        if(!CanFit(said))return null;
         var m=whole.Value.Match(" "+said.Plain);
         if(!m.Success)return null;
         var values=new Dictionary<string,string>();
@@ -236,5 +244,13 @@ internal sealed record SkillWords(string Original,string Plain)
         if(word.Length>4 && (word.EndsWith("ches")||word.EndsWith("shes")||word.EndsWith("xes")))return word[..^2];
         return word.Length>3 && word[^1]=='s' && word[^2] is not ('s' or 'u' or 'i')?word[..^1]:word;
     }
+    // As the phrases read them, with and without apostrophes.
+    HashSet<string>? words;int count;
+    internal HashSet<string> Words{get{
+        if(words!=null)return words;
+        var list=List();count=list.Length;
+        return words=[..list,..list.Where(w=>w.Contains('\'')).Select(w=>w.Replace("'",""))];
+    }}
+    internal int Count{get{_=Words;return count;}}
     internal string[] List()=>Plain.Split(' ',StringSplitOptions.RemoveEmptyEntries);
 }

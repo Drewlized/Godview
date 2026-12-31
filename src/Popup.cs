@@ -197,6 +197,7 @@ public partial class Popup : Window
         State(0);
         Apps.WarmUp();
         if(check){ShowInTaskbar=false;await Verify();return;}
+        _=Task.Run(()=>SkillFinder.Possible("get ready")); // Reads the skills now, so the first request doesn’t wait for it.
         ModelDownloads.Installed+=OnInstalled;
         Closed+=(_,_)=>ModelDownloads.Installed-=OnInstalled;
         RefreshSpeechStatus();
@@ -278,7 +279,7 @@ public partial class Popup : Window
             else if(boxOpen)ShowBox(false);
             else Dismiss(s,e);
         }
-        if(e.Key==Key.Enter && Input.IsKeyboardFocused){e.Handled=true;if(Input.Text.Trim().Length!=0)TalkClick(s,e);}
+        if(e.Key==Key.Enter && Input.IsKeyboardFocused){e.Handled=true;if(Input.Text.Trim().Length!=0)TalkClick(s,e);else if(session!=null && mode==2)_=FinishTyping();}
     }
     void Mini(object? s,RoutedEventArgs e)
     {
