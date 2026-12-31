@@ -1620,7 +1620,7 @@ public partial class Popup : Window
                 bool plain=(spot.Plain || icon && plan.Sure && reads.Length==0) && Navigate.IsChecked==true;
                 if(icon)Flow(traceId,plain?"icon spot sure":"icon spot shown");
                 if(!plain)MarkTarget(spot.Image,x,y);
-                if(!plain && icon)await Ask(goal,Spot.Question(plan.Seen!,false,plan.Several),"Click it",token);
+                if(!plain && icon)await Ask(goal,Spot.Question(plan.Seen!,false,plan.Several,plan.Calls??""),"Click it",token);
                 else if(!plain)await Ask(goal,step+"\n\n"+(spot.Label.Length>0?"Click “"+spot.Label+"”, marked in the picture?":"Click the marked spot? I can’t read a name there.")+
                     "\nThis app doesn’t offer it as a button, so I’d use your mouse for one click.","Allow step",token);
                 await TaskCheckpoint(token);

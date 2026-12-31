@@ -37,6 +37,7 @@ static class IconPress{
         try{
             AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("ONLY-FIXTURE"));
             SystemParametersInfo(0x2001,0,0,0); // Lets this test bring its window forward.
+            if(args is ["hints",..])return RealHints.Run(args[1..]);
             if(args.Contains("--verify-typed-paint")){Popup.RunIconRequests();Console.WriteLine(failed==0?"PASS icon requests":"FAIL "+failed+" checks");return failed==0?0:1;}
             using var app=Process.Start(new ProcessStartInfo(Environment.ProcessPath!,"window"){UseShellExecute=false})!;
             try{Task.Run(()=>Run(app)).GetAwaiter().GetResult();}finally{app.Kill();}
@@ -94,15 +95,20 @@ static class IconPress{
 
     sealed class Drawn:WF.Form{
         readonly string orders,heard;readonly WF.Form cover=new(){FormBorderStyle=WF.FormBorderStyle.None,TopMost=true,ShowInTaskbar=false,StartPosition=WF.FormStartPosition.Manual,BackColor=Color.Beige};
+        readonly WF.ToolTip tip=new(){InitialDelay=400,ReshowDelay=300};
         bool swapped,risky,open;int done;
         (string Name,Rectangle Box)[] Icons=>[(swapped?"house":"moon",new(612,84,20,20)),("bug",new(644,84,20,20)),("flag",new(676,84,20,20)),(swapped?"moon":"house",new(12,300,20,20)),
             ("gear",new(ClientSize.Width-34,ClientSize.Height-34,20,20)),("star",new(300,420,20,20)),("star",new(Wide?ClientSize.Width-300:300,460,20,20)),("star",new(300,500,20,20)),("trash can",new(900,84,20,20))];
         internal Drawn(string orders,string heard){
             this.orders=orders;this.heard=heard;Text="Made-up drawing";StartPosition=WF.FormStartPosition.Manual;var area=WF.Screen.PrimaryScreen!.WorkingArea;
             Bounds=Wide?area:new(area.X+60,area.Y+60,Math.Min(1700,area.Width-90),Math.Min(900,area.Height-90));BackColor=Color.WhiteSmoke;DoubleBuffered=true;ResizeRedraw=true;
+            MouseMove+=(_,e)=>{string says=Icons.FirstOrDefault(i=>i.Box.Contains(e.Location)).Name switch{"flag" => "Flag Tool: Marks a place","bug" => "Delete layer","house" => "Build house","" or null => "",var other=>"Some tool"};if(says!=tip.GetToolTip(this))tip.SetToolTip(this,says);};
             var timer=new WF.Timer{Interval=40,Enabled=true};timer.Tick+=(_,_)=>Listen();
         }
-        void Say(string text)=>File.AppendAllText(heard,text+"\n");
+        void Say(string text){
+            // The test may be reading the file in that moment.
+            for(int i=0;;i++)try{File.AppendAllText(heard,text+"\n");return;}catch(IOException) when(i<20){Thread.Sleep(10);}
+        }
         void Listen(){
             foreach(string line in Lines(orders).Skip(done).ToArray()){
                 done++;
@@ -124,11 +130,12 @@ static class IconPress{
     }
 }
 static class MadeUpModel{
+    internal static bool Odd; // Its own name for the icon doesn't fit what was asked.
     internal static string? Says; // What it calls every icon, when a test sets it.
     static Color? Ink(string text)=>IconPress.Inks.Where(i=>text.Contains(i.Name,StringComparison.OrdinalIgnoreCase)).Select(i=>(Color?)i.Ink).FirstOrDefault();
     static bool Near(Color a,Color b)=>Math.Abs(a.R-b.R)+Math.Abs(a.G-b.G)+Math.Abs(a.B-b.B)<48;
     internal static Task<string> Answer(string question,string? picture,string grammar){
-        if(picture==null)return Task.FromResult(grammar==Spot.YesNo?(Says!=null || IconPress.Inks.Any(i=>Regex.Matches(question,Regex.Escape(i.Name)).Count>1)?"yes":"no"):"none");
+        if(picture==null)return Task.FromResult(grammar==Spot.YesNo?(Odd?"no":Says!=null || IconPress.Inks.Any(i=>Regex.Matches(question,Regex.Escape(i.Name)).Count>1)?"yes":"no"):"none");
         using var bytes=new MemoryStream(Convert.FromBase64String(picture));using var all=new Bitmap(bytes);
         if(grammar.Contains("point_2d")){
             if(Ink(question) is not {} ink)return Task.FromResult("none");
