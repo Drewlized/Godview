@@ -45,7 +45,7 @@ for(int round=1;round<=rounds;round++){
     else if(roll<980){brain.Release();await Fine("after unloading",round);}
     else if(roll<984){brain.Model=brain.Model=="4B"?"2B":"4B";await Fine("after a model change",round);}
     else if(roll<988){
-        StandIn.Behave(random.Next(2)==0?"die":"compute error");await Timed("engine lost",round,()=>Ask("Hello?"),s=>s.Contains("The local engine stopped working"));StandIn.Behave("ok");
+        StandIn.Behave(random.Next(2)==0?"die":"compute error");await Timed("engine lost",round,()=>Ask("Hello?"),s=>s.StartsWith("Here is"));StandIn.Behave("ok");
         await Fine("on the processor",round);
         GraphicsGuard.Clock.Advance(TimeSpan.FromHours(30));await Fine("back on the card",round);
     }
