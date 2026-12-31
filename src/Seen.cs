@@ -137,6 +137,18 @@ public static partial class Desktop
     static string? PageId(nint h)=>Read(()=>string.Join(".",WebPage(h).GetRuntimeId()));
     static T? Read<T>(Func<T?> look){try{return look();}catch(Exception e)when(Unreadable(e)){return default;}}
 
+    /// <summary>The browser's own mark on the tab in front. An empty new tab has no page to ask, and all of them share one name.</summary>
+    static string? FrontTab(nint h)=>Read(()=>{
+        foreach(var t in Controls(AutomationElement.FromHandle(h),ControlType.TabItem)){
+            if(t.GetCurrentPropertyValue(SelectionItemPattern.IsSelectedProperty) is not true)continue;
+            // A page can have tabs of its own.
+            bool inside=false;
+            for(var up=TreeWalker.RawViewWalker.GetParent(t);up!=null && !inside;up=TreeWalker.RawViewWalker.GetParent(up))inside=up.Current.ControlType==ControlType.Document;
+            if(!inside)return string.Join(".",t.GetRuntimeId());
+        }
+        return null;
+    });
+
     /// <summary>One browser key, and what came of it.</summary>
     internal static string NavigateSeen(nint h,string value,CancellationToken ct)
     {
@@ -146,11 +158,11 @@ public static partial class Desktop
         string title=Name(h);
         if(value is "next tab" or "previous tab"){Navigate(h,value,ct);return Outcome.Moved(value,Until(()=>Name(h)!=title,900,ct));}
         if(value=="new tab"){
-            // A new tab puts the keyboard in the address bar. When it is there already, the tabs are counted.
+            // A new tab puts the keyboard in the address bar. When it is there already, the tab in front has to be another one.
             bool there=InBrowser(h,true);
-            string[]? tabs=there?Read(()=>TabStrip(h).Keys):null;
+            string? tab=there?FrontTab(h):null;
             Navigate(h,value,ct);
-            return Outcome.Moved(value,Until(()=>Name(h)!=title || (there?tabs!=null && TabStrip(h).Keys.Length>tabs.Length:InBrowser(h,true)),1500,ct));
+            return Outcome.Moved(value,Until(()=>Name(h)!=title || (there?tab!=null && FrontTab(h) is {} now && now!=tab:InBrowser(h,true)),1500,ct));
         }
         string? page=value is "back" or "forward"?Read(()=>Val(ReadingPage(h))):null;
         bool zoom=value.StartsWith("zoom",StringComparison.Ordinal);

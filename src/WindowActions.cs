@@ -68,13 +68,13 @@ public static partial class Desktop{
             // A bubble gives the front back a moment later.
             if(GetForegroundWindow()!=target)SpinWait.SpinUntil(()=>ct.IsCancellationRequested || GetForegroundWindow()==target,300);
             RequireFocus(target);ct.ThrowIfCancellationRequested();
-            string? page=browser?PageId(target):null;
+            string? page=browser?PageId(target):null,tab=browser && page==null?FrontTab(target):null;
             RequireFocus(target);ct.ThrowIfCancellationRequested();
             if(Name(target)!=title || Check(target)!=pid)return "The tab changed.";
             Send(Key(17,0),Key(87,0),Key(87,2),Key(17,2));
             bool asks=false;
             // A page can change its own name, as in "(1) Inbox". The name counts only when the page can't be told apart.
-            bool Gone()=>!IsWindow(target) || (page!=null?PageId(target) is {} now && now!=page:Name(target)!=title);
+            bool Gone()=>!IsWindow(target) || (page!=null?PageId(target) is {} now && now!=page:Name(target)!=title || tab!=null && FrontTab(target) is {} next && next!=tab);
             bool closed=Until(()=>browser && IsWindow(target) && (asks=BrowserAsks(target)) || Gone(),700,ct);
             return asks && IsWindow(target)?TabAsks:Outcome.TabClosed(closed || Name(target)!=title && PageId(target)==null);
         }
