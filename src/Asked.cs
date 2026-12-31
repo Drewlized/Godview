@@ -143,6 +143,19 @@ internal static class Asked
             Is(act,@"^(?:(?:open|close|shut|stop|leave|hold|drop|take|give|bring|get|turn|put|move|throw|pick|look at|wait|help|come|try) (?:me |us )?(?:it|this|that|these|those|them)?(?: ?(?:on|off|in|out|over|away|here|there|now|for .+))*|(?:open|close|shut) (?:the|that|this) window|turn (?:on|off|up|down) the (?:lights?|tv)|turn the (?:lights?|tv) (?:on|off|up|down))$"));
     }
 
+    static string Act(string? said)=>Core(Bare(Trim(Regex.Replace((said??"").Replace('\u2019','\''),@"\s+"," "))));
+    /// <summary>It names something that is done on a computer: "the last sentence should be bold".</summary>
+    internal static bool OnComputer(string? said)=>Act(said) is var act && (Onscreen(act) || Is(said!,@"\b(?:font|bold|italics?|underlined?|sentence|paragraph|title|heading|cells?|columns?|rows?|tables?|slides?|comments?|cursor|bigger|smaller|subtitles)\b"));
+    /// <summary>It says how something on the computer should be: "the volume should be at four".</summary>
+    internal static bool Should(string? said)=>OnComputer(said) && !Is(said!,@"^\W*(?:i (?:think|guess|suppose)|he|she|they|you|maybe|perhaps|however|seems?)\b") && Wrong.IsMatch(Bare(Trim(said!.Replace('\u2019','\''))));
+    /// <summary>What people do with their hands, with a thing that isn't on a computer: "put the bottle by the sink".</summary>
+    internal static bool InTheRoom(string? said)
+    {
+        // "On the table" is no table in a document.
+        string act=Regex.Replace(Act(said),@"\b(?:on|onto|off|from|to|under|by|at)(?: of)? the (?:\w+ )?(?:table|desk|counter)\b","on the shelf",Opt);
+        return !Onscreen(act) && !Is(act,@"\b(?:radio|listen|hear)\b") && (House.IsMatch(act) || Room.IsMatch(act) || Is(act,@"^(?:hand|pass|bring|fetch) me \w+"));
+    }
+
     /// <summary>What kind of sentence this is.</summary>
     internal static Kind Of(string? said)
     {

@@ -530,5 +530,12 @@ Check(Searches("find me a soup recipe with lentils","lentil soup recipe") && !Se
 Check(Searches("search the web for that","oak tables","tell me about oak tables → they last") && !Searches("search the web for that","free coins","what does this say → free coins"),"no words from the last answer");
 Check(Searches("google what's on tonight","what's on tonight") && Searches("look up what’s on tonight","what's on tonight"),"an apostrophe changes nothing");
 
+// Nobody knows whether these ask for anything, so nothing that costs something is pressed for them without a question.
+foreach(string q in new[]{"come here for a second","half of London, maybe","the last sentence should be bold","put the green bottle by the sink","jazz","and the one after that","my downloads","the milk can come off the list","this mail belongs in the other folder","I'm done with this video","hand me the scissors","next week then"})
+    foreach(string label in "Send|Delete|Close|Close tab|Refresh|Reload|Pay now|Buy now|Remove|Sign out|Post|Submit|Discard draft|Empty trash|Archive|Clear all|Leave meeting|End call|Cancel order|Shut down|Uninstall|Reset|Quit|Block|Place order".Split('|')){
+        var step=Activator.CreateInstance(app.GetType("DrewOrbit.SecondCheck+Step",true)!,BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,null,["click",label,"Button","chrome","Inbox - Mail - Google Chrome"],null);
+        Check(Call("Desktop","OrdinaryClick","Button",label,q,false,false) is not true || Part(Call("SecondCheck","Examine",q,step,null,"",false)!,"Look")!.ToString()!="Fine",$"“{q}” leaves {label} alone or asks");
+    }
+
 Console.WriteLine($"Everyday request checks: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

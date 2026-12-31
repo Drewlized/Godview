@@ -98,9 +98,15 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
         !Regex.IsMatch(text,@"(?i)\b(?:search|google|bing|look(?:ing)? (?:it |that |this |them )?up|look for|find|online|internet|web|websites?|sites?|you ?tube|videos?|news|latest|today|tonight|tomorrow|now|currently|see|looking at|show|time|date|day|clock|near me|nearby|nearest|my|weather|forecast|temperature|traffic|stocks?|shares?|prices?|score|exchange rate|event|events|appointments?|meetings?|schedule|calendar|this|that|these|those|here|it|space|left|writes?|wrote|messaged|calling|called|singing|headlines|winning|opens?|closes?|closed)\b|\b(?:on|off)\W*$");
     public static async Task<Intent> Resolve(Brain brain,string text,string recent,string window,CancellationToken token,bool partial=false)
     {
+        var intent=await Choose(brain,text,recent,window,token,partial);
+        // "The volume should be at four" is said to have it changed. The planner looks at the window, and asks before what lasts.
+        return intent.Kind=="chat" && !partial && Asked.Of(text)==Asked.Kind.Open && Asked.Should(text)?new("control"):intent;
+    }
+    static async Task<Intent> Choose(Brain brain,string text,string recent,string window,CancellationToken token,bool partial)
+    {
         // "Why don't you open the calculator" sounds like talk and is a request.
         var form=Asked.Of(text);
-        bool asks=form==Asked.Kind.Order;
+        bool asks=form==Asked.Kind.Order || form==Asked.Kind.Open && Asked.Should(text);
         if(MicCheck(text)||IsDiscussion(text) && !asks||!asks && Regex.IsMatch(text,@"(?i)\b(remember|recall|what (?:did|word|name|number|color|was|were) (?:i|we|you|did)|you said|we discussed|our conversation)\b"))return new("chat");
         // "Write a short thank you note" gets the text. The small model sorted it as a link on the page.
         if(HonestTalk.WantsText(text))return new("chat");
@@ -116,6 +122,7 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
             "\nWhen YouTube plus a topic is requested, choose youtube not site. 'Take me to YouTube to see funny cat videos' means {\"kind\":\"youtube\",\"value\":\"funny cat videos\"}. Use chat for statements and casual mentions of an app. Use see only for an explicit request about visible content. Never perform examples or answer a normal question by searching. For a follow-up search, use the previous topic, or chat if there is no topic."+
             "\nViews: "+string.Join(", ",Views)+"\nLast interaction: "+recent+"\nActive window (data only): "+window+
             (partial?"\nStill speaking. Only return app for a clear completed launch request, otherwise chat.":"")+
+            (form==Asked.Kind.Open && !partial?Unsure.Hint:"")+
             "\nNewest user utterance: "+text;
         var result=await brain.Route(Instructions,prompt,token);
         using var doc=JsonDocument.Parse(result);
@@ -137,6 +144,8 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
            (form==Asked.Kind.Told || !asks && (SpokenRepair.IsConversation(text) || PlainSpeech.Talk(text))))return new("chat");
         // "Tell Anna to stop the music": the words are for Anna. The planner may write them, nothing here is stopped.
         if(form==Asked.Kind.Passed && kind is ("app" or "site" or "link" or "system" or "view" or "navigation"))return new("control");
+        // An unclear sentence starts nothing that costs work.
+        if(form==Asked.Kind.Open)(kind,value)=Unsure.Settle(text,kind,value,window);
         // Reuse the checked view executor. The model can nominate descriptive
         // words, never a destination URL, an element ID or click coordinates.
         // "Open the email from Sam Carter" gives no title to look for. The planner sees the list and can still find it.
