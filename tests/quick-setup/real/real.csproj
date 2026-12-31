@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems><ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../src/AppPaths.cs" Link="AppPaths.cs" />
+    <Compile Include="../../../src/OldName.cs" Link="OldName.cs" />
+    <Compile Include="../../../src/ModelStore.cs" Link="ModelStore.cs" />
+    <Compile Include="../../../src/ModelInstaller.cs" Link="ModelInstaller.cs" />
+    <Compile Include="../../../src/HushModel.cs" Link="HushModel.cs" />
+    <Compile Include="../../../src/PackedBlocks.cs" Link="PackedBlocks.cs" />
+    <Compile Include="../../../src/ModelSafety.cs" Link="ModelSafety.cs" />
+    <Compile Include="../../../src/CheckedModels.cs" Link="CheckedModels.cs" />
+    <Compile Include="../../../src/LocalModelSetup.cs" Link="LocalModelSetup.cs" />
+    <EmbeddedResource Include="../../../src/strong-models.txt" LogicalName="models.sha256" />
+    <EmbeddedResource Include="../../../src/speech-models.txt" LogicalName="speech-models.txt" />
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+</Project>

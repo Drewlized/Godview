@@ -7,7 +7,10 @@ using System.Runtime.InteropServices;
 using F=System.Windows.Forms;
 namespace DrewOrbit;
 
-internal class LabelSurface:F.Form {
+internal unsafe class LabelSurface:F.Form {
+    [StructLayout(LayoutKind.Sequential)] struct Edges{public int Left,Top,Right,Bottom;}
+    [StructLayout(LayoutKind.Sequential)] struct Layer{public int Size;public nint Target,Position,Extent,Source,Origin;public uint Key;public nint Blend;public uint Flags;public nint Dirty;}
+    [DllImport("user32.dll",SetLastError=true)]static extern bool UpdateLayeredWindowIndirect(nint h,ref Layer layer);
     [StructLayout(LayoutKind.Sequential,Pack=1)]
     struct Blend {public byte Op,Flags,Alpha,Format;}
     [DllImport("user32.dll",SetLastError=true)]static extern bool UpdateLayeredWindow(nint h,nint dest,ref Point position,ref Size size,nint source,ref Point origin,uint key,ref Blend blend,uint flags);
@@ -17,8 +20,18 @@ internal class LabelSurface:F.Form {
     [DllImport("gdi32.dll")]static extern bool DeleteObject(nint obj);
     [DllImport("gdi32.dll")]static extern bool DeleteDC(nint dc);
     protected override bool ShowWithoutActivation=>true;
-    protected override F.CreateParams CreateParams{get{var c=base.CreateParams;c.ExStyle|=0x080800A0;return c;}}
+    protected override F.CreateParams CreateParams{get{var c=base.CreateParams;c.ExStyle|=0x080800A8;return c;}}
+    // Nothing drawn here may take the keyboard away from the program the person works in. A form with TopMost set
+    // takes the focus when WinForms shows it, so the style above says top-most (8) and the property stays off.
+    // 0x46 is WM_WINDOWPOSCHANGING, 0x21 WM_MOUSEACTIVATE.
+    protected override void WndProc(ref F.Message m){
+        if(m.Msg==0x46 && m.LParam!=0){int at=nint.Size*2+16;Marshal.WriteInt32(m.LParam,at,Marshal.ReadInt32(m.LParam,at)|0x10);}
+        if(m.Msg==0x21){m.Result=3;return;}
+        base.WndProc(ref m);
+    }
     internal static bool Reduced;
+    /// <summary>Displays with a full-screen game or film. Captions stay off them.</summary>
+    internal static Rectangle[] Quiet=[];
     readonly F.Timer pulse=new(){Interval=15};
     nint dc,bits,prior;
     Point location;
@@ -26,8 +39,9 @@ internal class LabelSurface:F.Form {
     long start,expires;
     bool transient;
     internal LabelSurface(){
+        Text="Godview words"; // Never shown. Always left out of captures.
         AutoScaleMode=F.AutoScaleMode.None;FormBorderStyle=F.FormBorderStyle.None;
-        ShowInTaskbar=false;TopMost=true;StartPosition=F.FormStartPosition.Manual;
+        ShowInTaskbar=false;StartPosition=F.FormStartPosition.Manual;
         pulse.Tick+=(_,_)=>{if(!PaintLayer())Hide();};
         VisibleChanged+=(_,_)=>{if(!Visible){pulse.Stop();Free();}};
     }
@@ -50,7 +64,7 @@ internal class LabelSurface:F.Form {
         path.AddArc(6,6,d,d,180,90);path.AddArc(w-6-d,6,d,d,270,90);
         path.AddArc(w-6-d,h-6-d,d,d,0,90);path.AddArc(6,h-6-d,d,d,90,90);path.CloseFigure();
         for(int i=5;i>=1;i--){using var soft=new Pen(Color.FromArgb(8,0,0,0),i*2);g.DrawPath(soft,path);}
-        using var black=new SolidBrush(Color.FromArgb(244,2,3,5));
+        using var black=new SolidBrush(Color.Black);
         using var hairline=new Pen(Color.FromArgb(43,255,255,255));
         g.FillPath(black,path);g.DrawPath(hairline,path);
         if(state>=0){
@@ -58,10 +72,28 @@ internal class LabelSurface:F.Form {
             g.FillEllipse(dot,pad+6,h/2f-4,8,8);
         }
         using var brush=new SolidBrush(ink);
-        g.DrawString(text,font,brush,new RectangleF(6+pad+side,6,w-12-2*pad-side,h-12-(underline?6:0)),fmt);
+        // Lines are taller below the letters than above them. Seen from the letters,
+        // the space above and below is equal.
+        fmt.LineAlignment=StringAlignment.Near;
+        g.MeasureString(text,font,new SizeF(inner,9999),fmt,out _,out int lines);
+        var letters=Letters(font,fmt,size,Math.Max(1,lines));
+        float middle=(h-(underline?6:0))/2f,start=middle-(letters.Top+letters.Bottom)/2f;
+        g.DrawString(text,font,brush,new RectangleF(6+pad+side,(float)Math.Round(start),w-12-2*pad-side,h-12-(underline?6:0)),fmt);
         if(underline){using var line=new Pen(Color.Gold,3){StartCap=LineCap.Round,EndCap=LineCap.Round};g.DrawLine(line,6+pad,h-16,w-6-pad,h-16);}
         return image;
     }
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<(int Size,int Lines),(int Top,int Bottom)> heights=new();
+    // From the top of the first capital to the foot of the last one, as Windows really draws them.
+    static (int Top,int Bottom) Letters(Font font,StringFormat fmt,int size,int lines)=>heights.GetOrAdd((size,lines),_=>{
+        using var image=new Bitmap(size*3,size*2*(lines+1),PixelFormat.Format32bppPArgb);
+        using(var g=Graphics.FromImage(image)){
+            g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
+            g.DrawString(string.Join("\n",System.Linq.Enumerable.Repeat("H",lines)),font,Brushes.White,new RectangleF(0,0,image.Width,image.Height),fmt);
+        }
+        int top=-1,bottom=0;
+        for(int y=0;y<image.Height;y++)for(int x=0;x<image.Width;x++)if(image.GetPixel(x,y).A>127){if(top<0)top=y;bottom=y+1;break;}
+        return (Math.Max(0,top),bottom);
+    });
     [DllImport("user32.dll")] static extern nint MonitorFromPoint(Point point,uint flags);
     [DllImport("shcore.dll")] static extern int GetDpiForMonitor(nint monitor,int kind,out uint x,out uint y);
     internal static double ScaleAt(Rectangle area){
@@ -124,7 +156,7 @@ internal class LabelSurface:F.Form {
     }
     // Position a small cached glyph in physical screen pixels. No caption easing
     // here. The desktop motion planner has already eased the hotspot.
-    protected bool ShowGlyph(Bitmap image,Point where){
+    protected bool ShowGlyph(Bitmap image,Point where,byte alpha=255){
         if(dc==0){
             extent=image.Size;
             dc=CreateCompatibleDC(0);
@@ -135,7 +167,7 @@ internal class LabelSurface:F.Form {
             if(prior==0){Free();return false;}
         }
         Point origin=Point.Empty;
-        var blend=new Blend{Alpha=255,Format=1};
+        var blend=new Blend{Alpha=alpha,Format=1};
         if(!UpdateLayeredWindow(Handle,0,ref where,ref extent,dc,ref origin,0,ref blend,2)){
             Hide();Free();return false;
         }
@@ -149,6 +181,23 @@ internal class LabelSurface:F.Form {
         }
         return true;
     }
+    bool Send(nint picture,Size size,Point where,Rectangle? dirty,byte alpha){
+        var origin=Point.Empty;var blend=new Blend{Alpha=alpha,Format=1};var part=dirty??default;
+        var changed=new Edges{Left=part.Left,Top=part.Top,Right=part.Right,Bottom=part.Bottom};
+        var layer=new Layer{Size=sizeof(Layer),Position=(nint)(&where),Extent=(nint)(&size),Source=picture,Origin=(nint)(&origin),
+            Blend=(nint)(&blend),Flags=2,Dirty=part.IsEmpty?0:(nint)(&changed)};
+        return UpdateLayeredWindowIndirect(Handle,ref layer);
+    }
+    // A picture that Windows reads directly. Only the part in dirty is new.
+    protected bool ShowPicture(nint picture,Size size,Point where,Rectangle? dirty,byte alpha){
+        if(!Send(picture,size,where,Visible?dirty:null,alpha) && !Send(picture,size,where,null,alpha)){Hide();return false;}
+        if(!Visible){
+            SetWindowDisplayAffinity(Handle,17);Show();
+            if(!Send(picture,size,where,null,alpha)){Hide();return false;}
+        }
+        return true;
+    }
+    protected void DropGlyph()=>Free();
     void Free(){if(dc!=0){SelectObject(dc,prior);DeleteObject(bits);DeleteDC(dc);dc=bits=prior=0;}}
     protected override void Dispose(bool disposing){if(disposing){pulse.Dispose();Free();}base.Dispose(disposing);}
 }

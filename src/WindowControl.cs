@@ -18,7 +18,7 @@ public static partial class Desktop
         s=Regex.Replace(s,@"^(?:(?:um+|uh+|actually|i mean|could we|can we|could you|please|just|let s|would you mind|do you mind|mind|i want to|i d like to) )+","");
         s=Regex.Replace(s,@" (?:again|please|for me|right now|thanks)$","");
         if(Regex.IsMatch(s,@"\b(?:never|don t|do not|without|unless|if|or|and|then|except|cancel|stop|instead of|other)\b"))return null;
-        if(Regex.IsMatch(s,@"^(?:(?:recover|reopen|re open|restore|bring back|get back|undo closing|open|show me) (?:my |the |that )?(?:(?:(?:most )?recently |last |latest |just )?closed (?:browser )?tab|(?:last )?(?:browser )?tab (?:that )?(?:i|we|you) (?:just |accidentally )?closed)|(?:reopen|re open|recover) (?:the |my )?(?:last |previous )?(?:browser )?tab|(?:bring|get) (?:the |my |that )?(?:last closed tab|tab (?:i|we|you) (?:just )?closed) back|undo (?:that |the )?tab close)$"))
+        if(Regex.IsMatch(s,@"^(?:(?:recover|reopen|re open|restore|bring back|get back|undo closing|open|show me) (?:my |the |that )?(?:(?:(?:most )?recently |last |latest |just )?closed (?:browser )?tab|(?:last )?(?:browser )?tab (?:that )?(?:i|we|you) (?:just |accidentally )?(?:closed|shut(?: down)?))|(?:reopen|re open|recover) (?:the |my )?(?:last |previous )?(?:browser )?tab|(?:bring|get) (?:the |my |that )?(?:last closed tab|tab (?:i|we|you) (?:just )?closed) back|undo (?:that |the )?tab close)$"))
             return new("reopen",true);
         s=Regex.Replace(s,@"^(maximi[sz]e|minimi[sz]e|restore)(?: \1)+\b","$1");
         s=Regex.Replace(s,@"^(maximi[sz]|minimi[sz]|restor)ing\b","$1e");
@@ -38,6 +38,13 @@ public static partial class Desktop
         if(Regex.IsMatch(s,@"^(?:restore(?: down)?(?: "+item+@")?|unmaximi[sz]e(?: "+item+@")?|(?:restore|put|return|bring|take|make) "+item+@"(?: back)? (?:to )?(?:its |the )?(?:original|normal|previous|regular)(?: size)?|make (?:this |the )?(?:window|browser) smaller)$"))
             return new("restore",browser,false,Regex.IsMatch(s,@"\b(?:down|normal|original|size|smaller|unmaximi[sz]e|current|active|this)\b"),app);
         return null;
+    }
+
+    // The open window of the named browser, when another app is in front.
+    internal static (NamedWindow Request,FoundWindow Window)? Elsewhere(nint target,string kind,string app){
+        if(target!=0 && Candidate(target) && ProcessName(Check(target))==app)return null;
+        var named=new NamedWindow(kind,app switch{"chrome"=>"google chrome","msedge"=>"microsoft edge",_=>app});
+        return FindNamed(named) is {Window:{} window}?(named,window):null;
     }
 
     internal sealed record WindowMemory(nint Handle,uint Process,string Class,long Time){
@@ -88,7 +95,8 @@ public static partial class Desktop
 
     // Snapshot only the browser tab strip, excluding tab widgets inside websites.
     static (string[] Keys,string Selected) TabStrip(nint h){
-        var page=WebPage(h);
+        // A new tab or start page has tabs above it too. Nothing inside the page is used.
+        var page=TabPage(h);
         var tabs=StripTabs(Controls(AutomationElement.FromHandle(h),ControlType.TabItem).Where(t=>!t.Current.IsOffscreen),
             BoxOf,BoxOf(page));
         var selected=tabs.Where(t=>t.GetCurrentPropertyValue(SelectionItemPattern.IsSelectedProperty) is true).ToArray();
@@ -109,7 +117,7 @@ public static partial class Desktop
         try{Send(Key(17),Key(16),Key(84),Key(84,2),Key(16,2),Key(17,2));}
         catch{Send(Key(84,2),Key(16,2),Key(17,2));throw;}
         var after=Measure();
-        if(after.Window!=h)throw new InputTakeoverException("The browser lost focus after the reopen request. Check the tab before retrying.");
+        if(after.Window!=h)throw new InputTakeoverException("The browser lost focus after the reopen request. Check the tab before retrying.",StopReason.NotInFront);
         for(int i=0;i<32;i++){
             if(ct.WaitHandle.WaitOne(100))ct.ThrowIfCancellationRequested();
             after.RequireUnchanged();
@@ -139,6 +147,10 @@ public partial class Popup{
         deadline.CancelAfter(TimeSpan.FromSeconds(8));
         var ct=deadline.Token;
         var last=recentMinimized;
+        // "Maximize Chrome" names its window, so it doesn't have to be in front.
+        if(request is {App:{} app,Kind:not "reopen"} && !(request.Kind=="restore" && last?.Fresh(Environment.TickCount64)==true) &&
+            await Task.Run(()=>Desktop.Elsewhere(target,request.Kind,app),ct).WaitAsync(ct) is {} named)return await RunNamedWindow(new(named.Request,named.Window,""),token);
+        Notice(request.Kind=="restore" && !request.Current && last?.Fresh(Environment.TickCount64)==true && Desktop.ReadWindow(last.Handle) is {Min:true}?last.Handle:target);
         var result=await Task.Run(()=>Desktop.ChangeWindow(target,request,last,ct,RequireReadyToDispatch),ct).WaitAsync(ct);
         token.ThrowIfCancellationRequested();
         recentMinimized=result.Last;

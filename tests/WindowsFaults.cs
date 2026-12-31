@@ -86,7 +86,7 @@ internal static class WindowsFaults{
     // 1. A global hook makes every key press and mouse move wait for this app.
     // Read the native imports of every managed file that ships with the app.
     static void Hooks(){
-        var hooks=new List<string>();int files=0,imports=0;bool sendInput=false;
+        var hooks=new List<string>();var raw=new List<string>();int files=0,imports=0;bool sendInput=false;
         foreach(var path in Directory.EnumerateFiles(AppContext.BaseDirectory,"*.dll")){
             using var file=File.OpenRead(path);using var pe=new PEReader(file);
             if(!pe.HasMetadata)continue;
@@ -97,10 +97,17 @@ internal static class WindowsFaults{
                 imports++;string call=reader.GetString(import.Name);
                 sendInput|=call=="SendInput";
                 if(call.StartsWith("SetWindowsHook",StringComparison.Ordinal)||call is "RegisterRawInputDevices" or "BlockInput")
-                    hooks.Add(Path.GetFileName(path)+":"+call);
+                {
+                    var owner=reader.GetTypeDefinition(reader.GetMethodDefinition(id).GetDeclaringType());var outer=owner.GetDeclaringType();
+                    string where=(outer.IsNil?"":reader.GetString(reader.GetTypeDefinition(outer).Name)+".")+reader.GetString(owner.Name);
+                    // Live mode listens for the person's own mouse while it holds the button. That reports a movement afterwards and holds nothing up.
+                    if(call=="RegisterRawInputDevices" && Path.GetFileName(path)=="Godview.dll" && where.Contains("Mouse",StringComparison.Ordinal)){raw.Add(where);continue;}
+                    hooks.Add(Path.GetFileName(path)+":"+where+":"+call);
+                }
             }
         }
         Check(sendInput,$"import scan sees known calls ({imports} imports in {files} files)");
+        Check(raw.Count<=1,"only the mouse takeover asks Windows for raw input: "+string.Join(", ",raw));
         Check(hooks.Count==0,"no global input hook, raw input registration or input block: "+string.Join(", ",hooks));
     }
 
@@ -242,7 +249,7 @@ internal static class WindowsFaults{
 
         using var caption=new FollowCaption();using var guide=GuideOverlay.Create(new Rectangle(400,300,40,20),"Save")!;
         using var numbers=new NumberBoard(Board(),0);using var pointer=new OrbitPointer();using var glow=new ListeningGlow();
-        void Show(){caption.Present("Listening",1);pointer.Track(new Point(300,300),true);glow.Sync(true,false);}
+        void Show(){caption.Present("Listening",1,0);pointer.Track(new Point(300,300),true);glow.Sync(true,false);}
         nint[] Glow()=>System.Windows.Application.Current.Windows.Cast<System.Windows.Window>().Select(w=>new System.Windows.Interop.WindowInteropHelper(w).Handle).Where(h=>h!=0).ToArray();
         guide.Show();numbers.Show();Show();Pump(60);
         int bands=ListeningGlow.Panels().Length*4;
@@ -378,7 +385,7 @@ internal static class WindowsFaults{
         var main=new System.Windows.Window{WindowStyle=System.Windows.WindowStyle.None,AllowsTransparency=true,Topmost=true,ShowInTaskbar=false,Width=300,Height=200};
         main.Show();Pump(200);
         using(var caption=new FollowCaption())
-            Cycle("caption",3000,i=>{caption.Present("Words number "+i,i%4);caption.Present("More words number "+i,1);if(i%3==0)caption.Hide();if(i%20==0)Pump();});
+            Cycle("caption",3000,i=>{caption.Present("Words number "+i,i%4,0);caption.Present("More words number "+i,1,0);if(i%3==0)caption.Hide();if(i%20==0)Pump();});
         using(var pointer=new OrbitPointer())
             Cycle("pointer",5000,i=>{pointer.Track(new Point(200+i%300,200),false);if(i%3==0)pointer.Hide();if(i%50==0)Pump();});
         Cycle("guide arrow",1500,i=>{var g=GuideOverlay.Create(new Rectangle(300+i%200,300,40,20),"Save "+i)!;g.Show();g.Update();g.Close();if(i%20==0)Pump();});

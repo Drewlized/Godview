@@ -11,6 +11,7 @@ public static partial class Desktop {
         try{
             var p=PhysicalActionPoint(rect,null);
             if(!view.Bounds.Contains(p) || TopAt(p)!=view.Window)return;
+            OwnBar.StepAside(OwnBar.Over(p));
             var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
             for(int depth=0;hit!=null && depth<16;depth++){
                 if(Automation.Compare(hit,dialog)){view.DialogVisible=true;return;}
@@ -27,8 +28,10 @@ public static partial class Desktop {
         try{
             var item=ResolveItem(h,id,0,0,view);
             if(item==null || !Unchanged(item))return "";
-            var point=ActionPoint(item.Element);
-            if(!Settled(()=>Unchanged(item) && OwnsPoint(h,item,point) && Receives(item.Element,point))){
+            var point=BesideBubble(h,item.Element,ActionPoint(item.Element));
+            // The strict rule for a link under an empty layer runs only after every normal try was refused.
+            if(!Settled(()=>Unchanged(item) && OwnsPoint(h,item,point) && Receives(item.Element,point)) &&
+               !(Unchanged(item) && OwnsPoint(h,item,point) && LinkUnderLayer(h,item.Element,point,view.DialogVisible,default))){
                 reason=view.DialogVisible
                     ?"A dialog is open and the requested control is blocked. Which option in the dialog do you want?"
                     :Covering(h,point);

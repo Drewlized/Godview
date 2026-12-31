@@ -1,4 +1,4 @@
-name: Spoken requests on real windows
+name: The one test before the update
 on:
   push:
     branches: ["windows-tests/voice-speed"]
@@ -8,6 +8,268 @@ concurrency:
   group: spoken-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  first-start:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build with the test hook
+        shell: pwsh
+        run: |
+          pip install -q pywin32 psutil pillow
+          python tests/windows-trial/spoken/apply.py src scratch
+          if ($LASTEXITCODE) { throw 'The test hook does not fit this version' }
+          dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+      - name: One plain start
+        shell: pwsh
+        run: |
+          python tests/windows-trial/start_again.py program one
+  tests:
+    name: ${{ matrix.group }}
+    runs-on: windows-2025
+    timeout-minutes: 18
+    needs: first-start
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [conversation, flow, windows-around, features, projects-0-of-4, projects-1-of-4, projects-2-of-4, projects-3-of-4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build the app
+        shell: pwsh
+        run: |
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+      - name: Run
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/Existing.ps1 -ScriptArgs "-Group ${{ matrix.group }}" -Minutes 14; exit $LASTEXITCODE
+  own-checks-undo-delete:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    needs: first-start
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install a pretend sound card
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          # VB-CABLE (donationware). This computer is thrown away afterwards.
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip -OutFile cable.zip
+          Expand-Archive cable.zip cable
+          $cert = (Get-AuthenticodeSignature (Get-ChildItem cable/*.cat | Select-Object -First 1)).SignerCertificate
+          $store = [Security.Cryptography.X509Certificates.X509Store]::new('TrustedPublisher','LocalMachine'); $store.Open('ReadWrite'); $store.Add($cert); $store.Close()
+          $p = Start-Process cable/VBCABLE_Setup_x64.exe '-i','-h' -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill(); 'The installer did not end by itself' }
+          Start-Service Audiosrv -ErrorAction SilentlyContinue; Start-Sleep 3
+      - name: Live mode, only Next may be clicked
+        if: always()
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File tests/live-mode/windows/LiveTrial.ps1 -DisposableSession -Slide; exit $LASTEXITCODE
+      - name: The app's own checks
+        if: always()
+        shell: pwsh
+        run: |
+          function Check($name) {
+            dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o "artifacts/$name"
+            if ($LASTEXITCODE) { throw 'Build failed' }
+            New-Item -ItemType Directory -Force "out/$name" | Out-Null
+            $p = Start-Process (Resolve-Path "artifacts/$name/Godview.exe") -ArgumentList '--verify' -WorkingDirectory "out/$name" -PassThru; $null = $p.Handle
+            if (!$p.WaitForExit(480000)) { $p.Kill($true); 'TIMEOUT' }
+            $t = @(Get-Content "out/$name/verification.txt")
+            "== $name exit $($p.ExitCode), passed $(@($t -match '^PASS').Count), failed $(@($t -match '^(FAIL|WRONG)').Count), complete $($t -contains 'COMPLETE')"
+            $t | Where-Object { $_ -notmatch '^PASS' } | Select-Object -First 80
+            '-- last lines'; $t | Select-Object -Last 4
+            return
+          }
+          $first = Check 'as-is'; $first
+          if ($first -match 'complete True') { exit 0 }
+          # The first failure ends the checks. Go on after each one to see them all.
+          $f = 'src/Verify.cs'; $s = [IO.File]::ReadAllText("$PWD/$f"); $old = 'if(!valid)throw new Exception(name);'
+          if (!$s.Contains($old)) { throw 'The check has another form' }
+          [IO.File]::WriteAllText("$PWD/$f", $s.Replace($old, 'if(!valid){Log("WRONG  "+name);Environment.ExitCode=1;return;}'))
+          Check 'all'; exit 1
+      - name: Delete, move, copy, rename and undo in File Explorer
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($c in @(@('Desktop.cs','out int elevated,4,out _) && elevated==0','out int elevated,4,out _) && elevated>=0'),@('WindowReason.cs','elevated!=0?Refusal.Administrator','elevated<0?Refusal.Administrator'))) {
+            $p = "src/$($c[0])"; $s = [IO.File]::ReadAllText($p); if (!$s.Contains($c[1])) { throw "Update: $($c[0])" }; [IO.File]::WriteAllText($p, $s.Replace($c[1], $c[2]))
+          }
+          pwsh -NoProfile -File tests/ExplorerTrial.ps1 -OnThisScreen; exit $LASTEXITCODE
+  typed-and-start:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    needs: first-start
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build with the test hook
+        shell: pwsh
+        run: |
+          pip install -q pywin32 psutil pillow
+          python tests/windows-trial/spoken/apply.py src scratch
+          if ($LASTEXITCODE) { throw 'The test hook does not fit this version' }
+          dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+      - name: Start, start again, damaged settings
+        if: always()
+        shell: pwsh
+        run: |
+          python tests/windows-trial/start_again.py program
+      - name: Talk to it by typing, with real windows
+        if: always()
+        shell: pwsh
+        run: |
+          python tests/windows-trial/conversation_real.py program
+  programs:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    needs: first-start
+    strategy:
+      fail-fast: false
+      matrix:
+        apps: ["notepad,paint,settings,edge,firefox,vlc,7-zip,new-notepad,new-paint,new-settings,new-edge,new-firefox,new-vlc,new-7-zip", "explorer,vscode,notepad++,new-explorer,new-vscode,new-notepad++", "libreoffice,obs,gimp,new-libreoffice,new-obs,new-gimp"]
+    env:
+      REAL_MODEL: none
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet tool install --global dotnet-stack
+      - run: pwsh -NoProfile -File tests/real-apps/RealTrial.ps1 -DisposableSession -Apps '${{ matrix.apps }}'
+  small-icons:
+    name: small-icons-and-microphone-card
+    runs-on: windows-2025
+    timeout-minutes: 18
+    needs: first-start
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: powershell
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "Resolution not changed: $_" }
+      - run: pwsh -NoProfile -File tests/icon-press/IconPress.ps1
+      - if: always()
+        name: Build with the test hook
+        shell: pwsh
+        run: |
+          pip install -q pywin32 pillow numpy "sherpa-onnx==1.13.8" uiautomation pycaw comtypes
+          python tests/windows-trial/spoken/apply.py src scratch
+          if ($LASTEXITCODE) { throw 'The test hook does not fit this version' }
+          dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          curl.exe -sSL --fail -o voice.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-libritts_r-medium.tar.bz2
+          tar xf voice.tar.bz2
+      # A pretend sound card, VB-CABLE (donationware). This computer is thrown away afterwards.
+      - if: always()
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip -OutFile cable.zip
+          Expand-Archive cable.zip cable
+          $cert = (Get-AuthenticodeSignature (Get-ChildItem cable/*.cat | Select-Object -First 1)).SignerCertificate
+          $store = [Security.Cryptography.X509Certificates.X509Store]::new('TrustedPublisher','LocalMachine'); $store.Open('ReadWrite'); $store.Add($cert); $store.Close()
+          $p = Start-Process cable/VBCABLE_Setup_x64.exe '-i','-h' -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill(); 'The installer did not end by itself' }
+          Start-Service Audiosrv -ErrorAction SilentlyContinue; Start-Sleep 3
+      - if: always()
+        name: Let programs use the microphone, as on a PC where a person allowed it
+        shell: pwsh
+        run: |
+          foreach ($r in 'HKLM:', 'HKCU:') { foreach ($k in '', '\NonPackaged') {
+            $p = "$r\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone$k"
+            "$p was $((Get-ItemProperty $p -ErrorAction SilentlyContinue).Value)"
+            if (!(Test-Path $p)) { New-Item -Force $p | Out-Null }; Set-ItemProperty $p Value Allow } }
+          Restart-Service Audiosrv -Force; Start-Sleep 3
+          python -c "import ctypes as c;w=c.windll.winmm;print('microphones',w.waveInGetNumDevs());f=(c.c_byte*18).from_buffer_copy(__import__('struct').pack('<HHIIHHH',1,1,16000,32000,2,16,0));h=c.c_void_p();print('waveInOpen',w.waveInOpen(c.byref(h),c.c_uint(0xffffffff),f,0,0,0))"
+      - if: always()
+        name: Install the speech files with the app's own installer
+        shell: pwsh
+        run: |
+          $env:GODVIEW_TRIAL_INSTALL = '1'
+          $p = Start-Process program/Godview.exe -PassThru -Wait -NoNewWindow
+          if ($p.ExitCode) { throw "Install ended with $($p.ExitCode)" }
+      - if: always()
+        name: The card, its button and put it back
+        shell: pwsh
+        run: python tests/windows-trial/mic_card.py program vits-piper-en_US-libritts_r-medium
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mic-card
+          path: out/*.png
+  browser:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    needs: first-start
+    strategy:
+      fail-fast: false
+      matrix:
+        apps: ['chrome-shop,chrome-real', 'edge-shop,edge-real']
+    env:
+      REAL_MODEL: none
+      REAL_MINUTES: 13
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet tool install --global dotnet-stack
+      - shell: pwsh
+        run: pwsh -NoProfile -File tests/web-basics/WebTrial.ps1 -DisposableSession -Apps '${{ matrix.apps }}'
+  dictation-and-shown-once:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    needs: first-start
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: A job shown once, parts 3 and 4
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
+          '3 4' | Set-Content tests/show-once-windows/parts.txt
+          ./tests/show-once-windows/Trial.ps1 -Out "$env:PUBLIC\show-once" -ThisAccount; exit $LASTEXITCODE
+      - name: Dictation in a test window, Notepad and a page
+        if: always()
+        shell: pwsh
+        run: |
+          ./tests/dictation-windows/DictationTrial.ps1 -DisposableSession; exit $LASTEXITCODE
   plan:
     runs-on: ubuntu-latest
     outputs:
@@ -17,7 +279,7 @@ jobs:
         with:
           persist-credentials: false
       - id: p
-        run: echo "plan=$(python3 -c 'import json;print(json.dumps(json.load(open("tests/windows-trial/spoken/plan.json"))))')" >> "$GITHUB_OUTPUT"
+        run: echo "plan=$(python3 -c 'import json;print(json.dumps(json.load(open("tests/windows-trial/spoken/plan.json"))))' | sed "s/THISCOMMIT/$GITHUB_SHA/g")" >> "$GITHUB_OUTPUT"
   voices:
     needs: plan
     runs-on: ubuntu-latest
@@ -88,22 +350,21 @@ jobs:
           python3 tests/windows-trial/spoken/apply.py source/src scratch
           dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -p:EnableWindowsTargeting=true -o program
           git -C source rev-parse HEAD > program/built-from.txt
-          echo "name=$(echo "$VERSION" | cut -d= -f1)" >> "$GITHUB_OUTPUT"
+          echo "name=$(echo "$VERSION" | cut -d= -f1 | sed 's/-video$//')" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: program-${{ steps.b.outputs.name }}
           path: program
           retention-days: 1
   speak:
-    needs: [plan, voices, build]
+    needs: [plan, voices, build, first-start]
     name: ${{ matrix.version }} part ${{ matrix.part }}
     runs-on: windows-2025
-    timeout-minutes: 22
+    timeout-minutes: 18
     strategy:
       fail-fast: false
       matrix:
-        version: ${{ fromJSON(needs.plan.outputs.plan).versions }}
-        part: ${{ fromJSON(needs.plan.outputs.plan).parts }}
+        include: ${{ fromJSON(needs.plan.outputs.plan).pairs }}
     env:
       GODVIEW_TRIAL_MODEL: ${{ fromJSON(needs.plan.outputs.plan).model }}
       PLAN: ${{ needs.plan.outputs.plan }}
@@ -118,7 +379,8 @@ jobs:
           dotnet-version: 10.0.x
       - id: v
         shell: pwsh
-        run: '"name=$($env:VERSION.Split("=")[0])" >> $env:GITHUB_OUTPUT'
+        run: |
+          "name=$($env:VERSION.Split("=")[0] -replace '-video$')" >> $env:GITHUB_OUTPUT
       - uses: actions/download-artifact@v4
         with:
           name: program-${{ steps.v.outputs.name }}
@@ -179,10 +441,10 @@ jobs:
         shell: pwsh
         run: |
           $plan = $env:PLAN | ConvertFrom-Json
-          python tests/windows-trial/spoken/trial.py program cases.json sound out "${{ matrix.part }}/$($plan.of)" $plan.limit
+          python tests/windows-trial/spoken/trial.py program cases.json sound out "${{ matrix.part }}" $plan.limit
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: spoken-${{ matrix.part }}-${{ strategy.job-index }}
+          name: spoken-${{ strategy.job-index }}
           path: out/results.jsonl
           retention-days: 14

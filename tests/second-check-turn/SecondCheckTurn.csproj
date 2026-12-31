@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>CS0649;CS0414;CS0169</NoWarn>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <Src>../../src</Src>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs"/>
+    <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
+    <Compile Include="$(Src)/LateRequest.cs"/>
+    <Compile Include="$(Src)/SecondCheck.cs"/>
+    <Compile Include="$(Src)/MoveWords.cs"/>
+    <Compile Include="$(Src)/SecondCheckTurn.cs"/>
+    <Compile Include="$(Src)/LastExchange.cs"/>
+    <Compile Include="$(Src)/WindowsControls.cs"/>
+    <Compile Include="$(Src)/PlainSpeech.cs" /><Compile Include="$(Src)/SpokenRepair.cs"/>
+    <Compile Include="$(Src)/SpokenDictation.cs"/>
+    <Compile Include="$(Src)/StopRequest.cs" Condition="Exists('$(Src)/StopRequest.cs')"/>
+  </ItemGroup>
+  <!-- Copies the review methods as they are, because the files around them need WPF. -->
+  <UsingTask TaskName="Take" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup><Src ParameterType="System.String" Required="true"/><Target ParameterType="System.String" Required="true"/></ParameterGroup>
+    <Task><Using Namespace="System.IO"/><Code Type="Fragment" Language="cs"><![CDATA[
+      string Read(string file){return File.ReadAllText(Path.Combine(Src,file)).Replace("\r\n","\n");}
+      string Cut(string file,string head){
+        var text=Read(file);int a=text.IndexOf(head,StringComparison.Ordinal);
+        if(a<0)throw new Exception("Not found in "+file+": "+head);
+        int body=text.IndexOf('{',a),arrow=text.IndexOf("=>",a,StringComparison.Ordinal);
+        if(arrow>0 && (body<0 || arrow<body))return text.Substring(a,text.IndexOf(";\n",a,StringComparison.Ordinal)-a+2);
+        int depth=0,i=body;
+        for(;;i++){if(text[i]=='{')depth++;if(text[i]=='}' && --depth==0)break;}
+        return text.Substring(a,i-a+1)+"\n";
+      }
+      string popup=Read("Popup.cs"),live=Read("Live.cs");
+      // The places that must call the check, in the order that makes it count.
+      void Before(string text,string first,string then){
+        int a=text.IndexOf(first,StringComparison.Ordinal),b=a<0?-1:text.IndexOf(then,a,StringComparison.Ordinal);
+        if(a<0 || b<0)throw new Exception("The second check is no longer wired before: "+then);
+      }
+      Before(live,"await SecondLook(q,intent,token,traceId) is {} objection)return objection;","return await Playback(");
+      Before(live,"await SecondLook(q,intent,token,traceId) is {} objection)return objection;","intent.Launch(q)");
+      Before(live,"if(final && AnswersSecondLook(words,samples,token))return;","if(ReviewWords(words,final))return;");
+      Before(popup,"await SecondLook(goal,h,act,value,pressed,token,traceId);","Desktop.Execute(h,act,value");
+      Before(popup,"Desktop.TextSelected(target)","local.Confirm();");
+      int hint=popup.IndexOf("const string ClickHint",StringComparison.Ordinal);
+      File.WriteAllText(Target,"using System.Text.RegularExpressions;\nnamespace DrewOrbit;\npublic partial class Popup{\n"+(popup.Contains("bool clickOnly;")?"bool clickOnly;\n":"")+
+        (hint<0?"const string ClickHint=\"\";\n":popup.Substring(hint,popup.IndexOf('\n',hint)-hint+1))+Cut("Popup.cs","async Task Review(")+Cut("Popup.cs","async Task Ask(")+Cut("HandsFree.cs","bool ReviewWords(")+
+        Cut("HandsFree.cs","async Task CheckReview(")+Cut("HandsFree.cs","bool MatchesReview(")+Cut("HandsFree.cs","static bool CodeMatches(")+
+        "}\n");
+    ]]></Code></Task>
+  </UsingTask>
+  <Target Name="TakeSources" BeforeTargets="CoreCompile;BeforeCompile"><Take Src="$(Src)" Target="$(IntermediateOutputPath)Taken.cs"/></Target>
+</Project>

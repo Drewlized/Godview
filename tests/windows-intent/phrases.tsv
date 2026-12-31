@@ -1,0 +1,158 @@
+# set	what the person says	expected value ("-" means no Windows action; several accepted values are separated by |)
+# Written before the model saw any of them. "held" lines were not used while changing the prompt.
+dev	Take me offline.	wifi off
+dev	I need the internet back on.	wifi on
+dev	Kill the wireless.	wifi off
+dev	Get my Bluetooth going.	bluetooth on
+dev	I'm done with Bluetooth for today, shut it down.	bluetooth off
+dev	Give the wifi a quick reset.	wifi restart
+dev	This screen is way too bright.	brightness down
+dev	I can barely see anything, it's so dark on this display.	brightness up
+dev	Put the screen at about sixty percent brightness.	brightness 60
+dev	Full brightness, please.	brightness 100
+dev	Give me the next tune.	music next
+dev	Who is singing this?	music what
+dev	Put my music on hold for a second.	music pause
+dev	Bring the music back.	music play
+dev	Go back one song.	music previous
+dev	I want links to open in Firefox instead of Edge.	settings default apps
+dev	Make Windows easier on my eyes in the evening.	settings night light|brightness down
+dev	Too many programs start when I turn the computer on, let me manage that.	settings startup apps
+dev	I need to change what my computer is called.	settings about
+dev	Let me pick a different desktop picture.	settings background|settings personalization
+dev	Where do I set up my fingerprint?	settings sign-in options|-
+dev	I want to connect a new printer.	settings printers and scanners
+dev	Let me uninstall some programs.	settings installed apps
+dev	The web is dead on this machine.	problem wifi
+dev	My laptop is crawling today.	problem slow-pc
+dev	Nothing comes out of my speakers.	problem no-sound
+dev	My webcam just shows black in every call.	problem camera
+dev	Kill the wireless and the Bluetooth.	wifi off; bluetooth off
+dev	Dim the display a bit and pause my music.	brightness down; music pause
+dev	I need Bluetooth on and the brightness at eighty.	bluetooth on; brightness 80
+dev	How does Wi-Fi work?	-
+dev	What does Bluetooth stand for?	-
+dev	I love how bright this screen is.	-
+dev	The Bluetooth in my friend's car is great.	-
+dev	Did you turn off the wifi?	-
+dev	Tell me about night light.	-
+dev	Turn it up a little.	-
+dev	Mute my computer.	-
+dev	Open Notepad.	-
+dev	Take me to YouTube.	-
+dev	Look up the best wifi routers online.	-
+dev	Draw me a picture of a bright screen.	-
+dev	What time is it?	-
+dev	Scroll down a bit.	-
+dev	What's on my screen?	-
+dev	Click the settings button on this page.	-
+held	Cut the internet connection on this computer.	wifi off
+held	Could you get me back online?	wifi on|problem wifi
+held	Bluetooth isn't needed, switch that thing off.	bluetooth off
+held	I want to use my earbuds, get Bluetooth running.	bluetooth on
+held	Bounce the wifi, would you?	wifi restart
+held	My eyes hurt, make this display less bright.	brightness down
+held	Crank the screen brightness up.	brightness up
+held	I'd like the monitor at thirty five percent brightness.	brightness 35
+held	Half brightness would be nice.	brightness 50
+# The first version of the next line expected no action. Skipping to the next song is the right reading.
+held	I don't like this one, play a different song.	music next
+held	This song is boring, move on to the next.	music next
+held	What's the name of this track?	music what
+held	Hush the music while I take this call.	music pause
+held	Let the song continue.	music play
+held	I want to stop apps from launching when Windows boots.	settings startup apps
+held	Help me make the letters on my screen larger.	settings text size
+held	Take me to where I can add another language to Windows.	settings language and region
+held	I'd like to see which version of Windows I have.	settings about
+held	Can you bring up the place where I change my PIN?	settings sign-in options
+held	Let me turn the whole system to dark colors.	settings colors
+held	I need to see how much battery each app is using.	settings battery
+held	Let me set which speakers my sound comes out of.	settings sound
+held	No websites will load on my PC at all.	problem wifi
+held	My computer takes forever to do anything.	problem slow-pc
+held	People on my calls say they get no voice from me.	problem mic-not-working
+held	There's almost no room left on my hard drive.	problem disk-full
+held	The printer just ignores everything I send it.	problem print-stuck
+held	Excel locked up on me.	problem app-frozen
+held	Go offline and turn the screen brightness to twenty.	wifi off; brightness 20
+held	Stop the music and get rid of Bluetooth.	music pause; bluetooth off
+held	Switch on the wireless and Bluetooth for me.	wifi on; bluetooth on
+held	Apaga el wifi, por favor.	wifi off
+held	Baja el brillo de la pantalla.	brightness down
+held	Is Bluetooth better than Wi-Fi for headphones?	-
+held	Why is my screen so bright?	-
+held	My brother turned off the wifi yesterday.	-
+held	The brightness of the sun is amazing.	-
+held	Should I turn off Bluetooth at night?	-
+held	What are the best Windows settings for gaming?	-
+held	I had a problem with my printer last year.	-
+held	Search Google for cheap printers.	-
+held	Make it louder.	-
+held	Open the Calculator app.	-
+held	Pull up Wikipedia.	-
+held	Go to the next tab.	-
+held	Good morning, how are you?	-
+held	Write a poem about dark mode.	-
+held	Play lofi beats on YouTube.	-
+# "fresh" lines were written after the last change and run once.
+fresh	Disconnect me from the internet for a while.	wifi off
+fresh	Wake up the wireless adapter.	wifi on
+fresh	I'm connecting my speaker, so make sure Bluetooth is running.	bluetooth on
+fresh	Bluetooth keeps eating my battery, turn that off.	bluetooth off
+fresh	My monitor is glaring at me, tone it down.	brightness down
+fresh	Lighten up the display.	brightness up
+fresh	Knock the brightness back to twenty five.	brightness 25
+fresh	Can we hear the song before this one?	music previous
+fresh	Silence the song for now.	music pause
+fresh	Which artist is playing at the moment?	music what
+fresh	I'd like to pick which browser opens by default.	settings default apps
+fresh	Get me somewhere I can turn off all those pop up notifications from Windows.	settings notifications
+fresh	I need to set the correct time zone on this PC.	settings date and time
+fresh	Show me how much storage my files are using.	settings storage
+fresh	Let me make the mouse pointer move faster.	settings mouse
+fresh	I want the laptop to stay awake longer before it sleeps.	settings power
+fresh	My internet drops every ten minutes.	problem wifi
+fresh	Everything on this computer lags so badly.	problem slow-pc
+fresh	I get total silence from my headphones.	problem no-sound|problem bluetooth
+fresh	Word crashes each time I start it.	problem app-broken
+fresh	The other display stays blank.	problem monitor
+fresh	Cut off Bluetooth and set the brightness to ten.	bluetooth off; brightness 10
+fresh	Next song, and make the screen brighter.	music next; brightness up
+fresh	Sube el brillo de la pantalla.	brightness up
+fresh	What's the difference between sleep and hibernate?	-
+fresh	My sister bought a new printer.	-
+fresh	Is it bad to keep the brightness high all day?	-
+fresh	Who invented Bluetooth?	-
+fresh	I think the new Windows update looks nice.	-
+fresh	Play some jazz on YouTube.	-
+fresh	Find me an article about slow computers.	-
+fresh	Close this window.	-
+fresh	Turn the volume to thirty.	-
+fresh	Remind me what a storage drive is.	-
+# "talk" lines are questions, reports and delays. Written after the review, before the model saw them.
+talk	Is the internet down?	-|problem wifi
+talk	Did you pause the music?	-
+talk	Was that the next song?	-
+talk	Is the screen dimmer now?	-
+talk	I turned the brightness down already.	-
+talk	My wife likes the screen dim.	-
+talk	The band stopped playing in 1970.	-
+talk	You turned Bluetooth off again.	-
+talk	She said the wifi was off.	-
+talk	Can I turn off the wifi from my phone?	-
+talk	That last song was really good.	-
+talk	The screen went dark for a second.	-|problem monitor
+talk	We had no internet yesterday.	-
+talk	Why is my computer so slow?	-|problem slow-pc
+talk	Is Bluetooth on right now?	-
+talk	Pause the music in ten minutes.	later|-
+talk	Turn the brightness down at nine tonight.	later|-
+talk	Turn off Bluetooth when I leave.	later|-
+talk	Take me offline in half an hour.	later|-
+talk	Hush the music once my call starts.	later|-
+talk	Make the screen dimmer and open my email.	-
+talk	Kill the wireless tomorrow morning.	later|-
+talk	Dim this display after lunch.	later|-
+talk	Stop the music and text my brother.	-
+talk	My friend said to kill the wireless.	-

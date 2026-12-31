@@ -11,12 +11,24 @@ public static partial class Desktop{
     [DllImport("user32.dll")]static extern bool IsZoomed(IntPtr h);
     internal static string RemoveDisplay(string cmd){
         // Only remove an explicit destination suffix understood by the monitor resolver.
-        var suffix=Regex.Match(cmd,@"(?ix)\s+(?:on|to|over\s+(?:on|to)|in)\s+(?:my\s+|the\s+)?
-          (?:(?:left|right|middle|center|centre|main|primary|secondary|other|laptop|(?:portrait|vertical)(?:[ -]+(?:4\s*k|four\s+k))?)\s+(?:screen|monitor|display)
-          |(?:display|screen|monitor)\s+(?:(?:number\s+|\#\s*)?(?:one|two|three|four|five|six|seven|eight|[1-9]\d?)|(?:over\s+)?on\s+(?:the\s+|my\s+)?(?:left|right|middle|center|centre))
-          |laptop)[.!?]?\s*$");
+        var suffix=Regex.Match(cmd,@"(?i)\s+(?:on|to|over\s+(?:on|to)|in)\s+"+DisplayName+@"[.!?]?\s*$");
         return suffix.Success && RequestedMonitor(suffix.Value)!=null ? cmd[..suffix.Index].Trim() : cmd.Trim();
     }
+    // Every way to name one display that RequestedMonitor understands. An action and a click share it.
+    const string DisplayName=@"(?:(?:my|the)\s+)?(?:(?:left(?:most)?|right(?:most)?|middle|center|centre|main|primary|secondary|other|first|second|third|fourth|top|upper|lower|bottom|laptop|(?:portrait|vertical)(?:[ -]+(?:4\s*k|four\s+k))?)(?:[ -]hand)?\s+(?:screen|monitor|display)"+
+        @"|(?:display|screen|monitor)\s+(?:(?:number\s+|\#\s*)?(?:one|two|three|four|five|six|seven|eight|[1-9]\d?)|(?:over\s+)?on\s+(?:the\s+|my\s+)?(?:left|right|middle|center|centre))"+
+        @"|laptop)";
+    // "Scroll down on display 2" names a window and an action. The window comes from the whole request.
+    // This leaves the action, so a "right" in the display's name is never read as a direction.
+    // "To display 2" moves something there, so it stays.
+    internal static string WithoutDisplay(string text){
+        var words=Regex.Replace(text.Trim(),@"(?i)[\s,]+(?:please|for me)[.!?]*$","");
+        var lead=Regex.Match(words,@"(?i)^on\s+"+DisplayName+@"\s*,?\s+(?=\S)");
+        if(lead.Success && RequestedMonitor(lead.Value)!=null)return words[lead.Length..];
+        var action=RemoveDisplay(words);
+        return action.Length==words.Length || Regex.IsMatch(words[action.Length..],@"(?i)^\s+(?:over\s+)?to\b")?text:action;
+    }
+    internal static bool NamesDisplay(string text)=>RequestedMonitor(text)!=null;
     internal static string? DisplayMove(string cmd){
         if(Intent.IsDiscussion(cmd))return null;
         cmd=Words(Actions.CommandText(cmd));
@@ -25,38 +37,46 @@ public static partial class Desktop{
         if(shortForm!=cmd && Regex.IsMatch(shortForm,@"^(?:move|bring|put|send) (?:it|this|that|the window|this window|that window|the browser|this app|the app)$"))return cmd;
         return null;
     }
-    internal static string Place(IntPtr h,string q,CancellationToken ct){
+    internal static string Place(IntPtr h,string q,CancellationToken ct,Point? at=null){
         ct.ThrowIfCancellationRequested();
         if(!Viewable(h) || !Candidate(h))return "I could not verify a visible window to move.";
         var proc=ProcessName(Check(h));
         var screens=Monitors();var b=Bounds(h);
         var selected=SelectMonitor(q,screens,Dominant(screens,b));
         if(selected==null)return "Which display should I use?";
-        if(Dominant(screens,b)==selected){
+        bool stays=Dominant(screens,b)==selected;
+        if(stays && (at==null || IsZoomed(h))){
             return PlacementStillMatches(screens,Monitors(),b,selected)?"Already on display "+selected.Number+".":"The display layout changed. I couldn’t verify placement.";
         }
         var work=System.Windows.Forms.Screen.FromRectangle(selected.Bounds).WorkingArea;
-        bool zoom=IsZoomed(h);
+        bool zoom=IsZoomed(h);var fitted=Rectangle.Empty;
         ct.ThrowIfCancellationRequested();
+        // From the restore onward, every exit must ask for maximized again. A slow
+        // app handles both requests in order, even after this method gave up.
+        try{
         if(zoom){
             ShowWindowAsync(h,9);
             if(!SpinWait.SpinUntil(()=>!IsZoomed(h),650))return "Windows did not restore that window.";
             Thread.Sleep(100);b=Bounds(h);
         }
-        try{
         var sourceWork=System.Windows.Forms.Screen.FromRectangle(b).WorkingArea;
-        var fitted=FitOnDisplay(b,sourceWork,work);
+        fitted=FitOnDisplay(b,sourceWork,work);
         if(fitted.IsEmpty)return "The display has no usable work area.";
+        if(at is {} spot)fitted=Around(fitted,spot,work);
         ct.ThrowIfCancellationRequested();
         if(!screens.SequenceEqual(Monitors()))return "The display layout changed. Please choose the display again.";
         if(System.Windows.Forms.Screen.FromRectangle(selected.Bounds).WorkingArea!=work)return "The display work area changed. Please choose the display again.";
         if(ProcessName(Check(h))!=proc || !SetWindowPos(h,0,fitted.X,fitted.Y,fitted.Width,fitted.Height,0x14))return "Windows didn’t move that window.";
+        KeepInWorkArea(work,()=>Bounds(h),r=>SetWindowPos(h,0,r.X,r.Y,r.Width,r.Height,0x14),()=>{
+            ct.WaitHandle.WaitOne(50);ct.ThrowIfCancellationRequested();
+        },now=>!InputHeld() && Dominant(screens,now)==selected);
         }finally{if(zoom)ShowWindowAsync(h,3);}
         if(zoom && !SpinWait.SpinUntil(()=>IsZoomed(h),700))return "Windows did not restore maximized view.";
         ct.ThrowIfCancellationRequested();Thread.Sleep(120);
         bool moved=SpinWait.SpinUntil(()=>PlacementStillMatches(screens,Monitors(),Bounds(h),selected),650);
         if(!screens.SequenceEqual(Monitors()))return "The display layout changed. I couldn’t verify the new position.";
-        return moved?"Moved to display "+selected.Number+".":"I couldn’t verify the new position.";
+        if(moved && at!=null && stays && (Math.Abs(Bounds(h).X-fitted.X)>40 || Math.Abs(Bounds(h).Y-fitted.Y)>40))return "I couldn’t verify the new position.";
+        return moved?at!=null && stays?"Moved it there.":"Moved to display "+selected.Number+".":"I couldn’t verify the new position.";
     }
     internal static string LaunchDisplay(string q)=>RequestedMonitor(q)==null?"primary display":q;
     internal static bool PlacementStillMatches(Monitor[] original,Monitor[] current,Rectangle bounds,Monitor? expected)=>
@@ -129,7 +149,7 @@ public static partial class Desktop{
             return site?.Timeout() ?? " I could not verify a matching window to move.";
         }catch(OperationCanceledException){throw;}
         // The launch was already requested. Say so when placement yields.
-        catch(InputTakeoverException){throw new InputTakeoverException("I asked Windows to open "+name+". You took over before I could place its window. I stopped.");}
+        catch(InputTakeoverException e){throw new InputTakeoverException("I asked Windows to open "+name+", but stopped before placing its window. "+e.Message,e.Cause);}
         catch(InvalidOperationException e){return " Placement stopped. "+e.Message;}
         catch(Exception){return " I could not verify placement. Check the window before retrying.";}
     }

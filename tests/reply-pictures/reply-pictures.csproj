@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Draws the floating reply and the caption, and measures the pictures and the frames. Needs Windows. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>../../src/app.manifest</ApplicationManifest>
+    <Overlay Condition="'$(Overlay)'==''">../../src/OwnOverlay.cs</Overlay>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Overlay)" />
+    <Compile Include="../../src/FloatingReply.cs;../../src/ReplyStage.cs;../../src/ReplyCanvas.cs;../../src/ReplyPace.cs;../../src/ReplySurface.cs;../../src/ReplyMorph.cs;../../src/LabelSurface.cs" />
+    <Compile Include="../../src/ReplyStyle.cs;../../src/ReplyText.cs;../../src/ReplyMotion.cs;../../src/ReplyPlace.cs;../../src/ReplyTrip.cs" />
+  </ItemGroup>
+</Project>

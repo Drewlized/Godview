@@ -1,0 +1,164 @@
+Pause
+Resume
+Pause video
+Resume playback
+Stop music
+Skip intro
+Skip ad
+Skip to content
+Skip song
+Get started
+Get help
+Get directions
+Get the app
+Try it
+Try demo
+Start slideshow
+Start tour
+Start presentation
+End notes
+End of page
+List view
+List
+List items
+List of orders
+List price
+Listings
+Lower case
+Lower third
+Use template
+Use as background
+Use this template
+Set as background
+Set as default view
+Set as home page
+Set tone
+Give feedback
+Give it a try
+Go home
+Go back
+Go to top
+Go to profile
+Go to page
+Make bigger
+Make it bold
+Mark
+Mark up
+Tips
+Tips and tricks
+Order history
+Orders
+Reorder pages
+Reorder columns
+Reorder tabs
+Rent guide
+Rentals
+Offers
+Bids
+Bid history
+Memberships
+Subscriptions
+Subscription details
+Plan details
+Plans
+Trial balance
+Points
+Rewards
+Credits
+Address
+Addresses
+Cards
+Card view
+Limits
+Limit
+Spending limits
+Request history
+Requests
+Dispute history
+Disputes
+Deposits
+Deposit history
+Loans
+Borrowing
+Rollover effect
+Options
+Opt
+Settings
+Keys
+Key bindings
+Rotate
+Rotate left
+Rotate image
+Rotate page
+Scale
+Scale image
+Scale to fit
+Swap colors
+Swap axes
+Clusters
+Instances
+Databases
+Drainage map
+Suspended users
+Admin
+Members
+Unlock layer
+Index
+Free space
+Space
+Stories
+Timeline
+Profile
+Profile picture
+Online help
+Online
+Wave form
+Waveform
+Ring size
+Rings
+Votes
+Awards
+Admissions
+Hand tool
+Raise
+Contacts
+Applications
+Trust center
+Devices
+Boost bass
+Volume boost
+Premium features
+Free fonts
+Pro tips
+Prime video
+Monthly view
+Delivery details
+Track delivery
+Delivery options
+Return policy
+Returns
+Exchange rates
+Notify me
+Notifications
+Story
+Resize image
+Resize canvas
+Upgrade guide
+Upgrade notes
+Server list
+Drain guide
+Share price
+Autopay guide
+Extend selection
+Switch view
+Switch theme
+Switch account
+Freeze panes
+Freeze top row
+End call log
+Remember this
+Trusted sites
+Renewal date
+Raise hand
+Upvote
+Downvote

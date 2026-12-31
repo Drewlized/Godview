@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -12,11 +13,9 @@ namespace DrewOrbit;
 public sealed record Reply(string Text, Action? Confirm = null, string? Button = null);
 
 /// <summary>Only call Match for a final user utterance. Never pass model output or screen data here.</summary>
-public static class Actions
+public static partial class Actions
 {
-    public static string Help =>
-        "Try “open Notepad”, “open Downloads”, “open sound settings”, “what time is it?” or “set volume to 40%”. " +
-        "I’ll ask first for “minimize this window”, “search the web for auroras”, “copy hello”, or “type hello” in Notepad.";
+    public static string Help =>"You can say "+string.Join(", ",Abilities.Examples(Place.Anywhere,true).Select(s=>"“"+s+"”"))+". Ask “what can I say here?” for examples that fit the app in front.";
 
     public static Reply? Match(string text, IntPtr previousWindow)
     {
@@ -50,7 +49,7 @@ public static class Actions
         for(int i=0;i<5;i++){
             // A desktop suffix scopes a local text lookup. Removing it can
             // turn the remaining words into a query for the focused website.
-            if(cmd.EndsWith(" on my desktop",StringComparison.OrdinalIgnoreCase) && ScreenLookup.Parse(cmd)!=null)break;
+            if(cmd.EndsWith(" on my desktop",StringComparison.OrdinalIgnoreCase) && (ScreenLookup.Parse(cmd)!=null || OnMyDesktop.Matters(cmd)))break;
             var shorter=Regex.Replace(cmd,@",? (?:please|then|now|right now|for me|real quick|on my (?:pc|computer|desktop)|if you can|thanks|thank you|orbit)$","",flags);
             if(shorter==cmd)break;
             cmd=shorter;
@@ -60,6 +59,10 @@ public static class Actions
         cmd=Regex.Replace(cmd,@"^(open|launch|start) (?:the |my )?(?:app |application )?(.+?) (?:app|application|browser)$","$1 $2",flags);
         return RequestForm.Normalize(cmd.Trim());
     }
+
+    /// <summary>A question or advice, not a word that a page has. "Where is my order" is about the page.</summary>
+    internal static bool AsksWeb(string term) => Regex.IsMatch(term, @"^(?:how (?:to|do|does|did|can|many|much|long|old|far|tall|big)|what|why|when|who|where|(?:the )?(?:best |good |easy |quick )?(?:steps|ways?|tips|instructions|directions|recipes?|ideas) (?:for|to|on|of))\b(?: \S+){2,}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+        && !Regex.IsMatch(term, @"^(?:what|when|who|where)\b.*\bmy\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     // Building the plan is side-effect free, so tests can exercise the grammar without launching apps.
     internal static Reply? Plan(string text, IntPtr previousWindow, out Action? run)
@@ -142,7 +145,7 @@ public static class Actions
         if (focus.Success)
         {
             var target = Target.Read(previousWindow);
-            if (target == null) return new("Focus the window you want to change, then bring Orbit back with the shortcut.");
+            if (target == null) return new("Focus the window you want to change, then bring Godview back with the shortcut.");
             (string label, int mode) = focus.Groups[1].Value[..3] switch
             {
                 "min" => ("Minimize", 6), "max" => ("Maximize", 3), _ => ("Restore", 9)
@@ -180,18 +183,28 @@ public static class Actions
             return new(adjustment switch { "+" => "Volume up.", "-" => "Volume down.", "mute" => "Audio muted.", _ => "Audio unmuted." });
         }
 
+        // "Search how to …" leaves out the "for".
+        if (Regex.Match(raw, @"^search (?:up )?(?!for\b)(.+)$", RegexOptions.IgnoreCase) is { Success: true } question && AsksWeb(question.Groups[1].Value)) raw = "search for " + question.Groups[1].Value;
         var payload = Regex.Match(raw, @"^(search the web for|search for|search google for|google|copy to clipboard|copy to the clipboard|copy|type|insert|dictate)[: ,]+(.+)$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        if (!payload.Success) return null;
+        if (!payload.Success || Desktop.InsertsThing(text)) return null;
         string value = payload.Groups[2].Value.Trim();
+        if (payload.Groups[1].Value.Contains("google", StringComparison.OrdinalIgnoreCase) && PlainSpeech.Private(value)) return null;
+        // "Search for emails from Anna" is about mail, not the web.
+        if (payload.Groups[1].Value.Equals("search for", StringComparison.OrdinalIgnoreCase) && !AsksWeb(value) && PlainSpeech.Own(value)) return null;
+        if (Regex.IsMatch(payload.Groups[1].Value, "(?i)^(?:search|google)")) value = WithoutPlease(value);
         if (string.IsNullOrWhiteSpace(value)) return null;
+        // "Copy everything I do" and "type in your email address" are said to somebody.
+        if (Regex.IsMatch(payload.Groups[1].Value, "(?i)^copy") ? !CopyText.NamesContent(value) && !SaidLiterally.ToCopy(raw, value) : Regex.IsMatch(payload.Groups[1].Value, "(?i)^(?:type|insert|dictate)") && !SaidLiterally.ToType(value)) return null;
         if (value.Length > 800) return new("Please use 800 characters or fewer so you can review the full text.");
         foreach (char c in value)
             if (char.IsControl(c) || c is >= '\u202a' and <= '\u202e' or >= '\u2066' and <= '\u2069')
                 return new("I can only use plain, single-line text for that command.");
         string verb = payload.Groups[1].Value.ToLowerInvariant();
+        if (verb.StartsWith("copy", StringComparison.Ordinal) && CopyText.NamesContent(value))
+            return new("Select it first, then say “copy this”. To copy your own words, say “copy the following” and then the words.");
         if (verb.StartsWith("copy", StringComparison.Ordinal))
-            return new($"Replace your clipboard with this text?\n\n{value}", () => System.Windows.Clipboard.SetText(value), "Copy");
+            return new($"Replace your clipboard with this text?\n\n{value}", () => CopyText.Put(value), "Copy");
         if (verb.StartsWith("search", StringComparison.Ordinal) || verb == "google")
             return new($"Send this search to Google in your browser?\n\n{value}",
                 () => Open("https://www.google.com/search?q=" + Uri.EscapeDataString(value)), "Search");
@@ -199,13 +212,14 @@ public static class Actions
         value=SpokenRepair.Unquote(value);
         var editor = Target.Read(previousWindow);
         if (editor is not { IsEditor: true })
-            return new("For direct insertion, place the cursor in Notepad and reopen Orbit with the shortcut. Or say “copy” followed by your text.");
+            return new("For direct insertion, place the cursor in Notepad and reopen Godview with the shortcut. Or say “copy” followed by your text.");
         return new($"Insert at the cursor in {editor.Label}? Any selected text will be replaced.\n\n{value}",
             () => editor.Insert(value), "Insert");
     }
 
     private static void Open(string path)
     {
+        if (Intent.OpenSite?.Invoke(path, "") == true) return;
         using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
     }
 
@@ -256,7 +270,7 @@ public static class Actions
         if (Class(edit) is not ("Edit" or "RichEditD2DPT" or "RICHEDIT50W" or "RichEdit20W") ||
             !IsWindowEnabled(edit) || (GetWindowLong(edit, -16) & 0x824) != 4)
             throw new InvalidOperationException("Place the cursor in a writable Notepad document and try again.");
-        if (SendMessageTimeout(edit, 0xC2, 1, text, 2, 500, out _) == IntPtr.Zero)
+        if (SendMessageTimeout(edit, 0xC2, 1, text, 2, 2000, out _) == IntPtr.Zero)
             throw new InvalidOperationException("The editor didn’t confirm the insertion. Please check the document.");
     }
 
@@ -284,8 +298,11 @@ public static class Actions
         IntPtr h, uint msg, nuint wp, string lp, uint flags, uint timeout, out nuint result);
 
     // Windows Core Audio: use the default playback endpoint without synthesizing media keys.
+    // "Search for cats please" searches for cats. A title such as "Please Please" is left alone.
+    internal static string WithoutPlease(string term) =>
+        Regex.Replace(term, @"(?i)(?<=\w['’”""]?)(?<! please)[, ]+(?:please|thanks|thank you)[.!]*$", m => Regex.IsMatch(term[..m.Index], "(?i)^please$") ? m.Value : "");
     internal static int? SpokenNumber(string text)=>Volume.Percent(text);
-    internal static class Volume
+    internal static partial class Volume
     {
         internal static int? DirectLevel(string cmd)
         {
@@ -307,6 +324,13 @@ public static class Actions
             int decade = Array.IndexOf(tens, parts[0]);
             int ones = parts.Length == 1 ? 0 : Array.IndexOf(units, parts[1]);
             return decade >= 0 && parts.Length <= 2 && ones is >= 0 and <= 9 ? (decade + 2) * 10 + ones : null;
+        }
+
+        internal static int Current()
+        {
+            int now = 0;
+            WithEndpoint(endpoint => { endpoint.GetMasterVolumeLevelScalar(out float level); now = (int)Math.Round(level * 100); });
+            return now;
         }
 
         public static Reply Read()
@@ -341,11 +365,16 @@ public static class Actions
                 throw new InvalidOperationException("I couldn’t confirm the new volume. Check the speaker level.");
         }
 
+        /// <summary>How often Godview has muted or unmuted. The end of "mute for an hour" gives way to a later one.</summary>
+        internal static int Switches;
         public static void Apply(string? mode, int percent) => WithEndpoint(endpoint =>
         {
             if (mode is "mute" or "unmute")
+            {
                 ApplyMute(mode == "mute", value => endpoint.SetMute(value ? 1 : 0, IntPtr.Zero),
                     () => { endpoint.GetMute(out int muted); return muted != 0; });
+                System.Threading.Interlocked.Increment(ref Switches);
+            }
             else
             {
                 endpoint.GetMasterVolumeLevelScalar(out float level);
@@ -363,7 +392,10 @@ public static class Actions
             try
             {
                 devices = (IDevices)Activator.CreateInstance(Type.GetTypeFromCLSID(new("BCDE0395-E52F-467C-8E3D-C4579291692E"))!)!;
-                devices.GetDefaultAudioEndpoint(0, 1, out device);
+                // Windows answers "element not found" when nothing can play sound.
+                try { devices.GetDefaultAudioEndpoint(0, 1, out device); }
+                catch (COMException e) when (e.HResult == unchecked((int)0x80070490))
+                { throw new InvalidOperationException("Windows has no speaker or headphones connected right now, so there’s no volume to change."); }
                 var iid = typeof(IEndpoint).GUID;
                 device.Activate(ref iid, 23, IntPtr.Zero, out endpoint);
                 use(endpoint);

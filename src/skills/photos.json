@@ -1,0 +1,241 @@
+{
+  "format": 1,
+  "apps": [
+    "photos"
+  ],
+  "version": "Windows 11 Photos 2026.08",
+  "language": "en-US",
+  "sources": {
+    "names": {
+      "url": "https://github.com/Drewlized/Godview/actions/runs/52876168204",
+      "read": "2026-12-31"
+    }
+  },
+  "skills": [
+    {
+      "id": "photos.rotate",
+      "do": "Turn the picture",
+      "say": [
+        "(rotate|turn) [the|this|my] (photo|picture|image|it) [to the right|right|clockwise|around|sideways]",
+        "(the|this|my) (photo|picture|image) is (sideways|upside down)",
+        "(this|the|my|that) (photo|picture|image|pic) is (sideways|on its side|upside down|the wrong way|the wrong way around|turned)",
+        "(turn|rotate|put) (this|the|my|that|it) [photo|picture|image|pic] (around|the right way|the right way up|upright|straight up|on its side|to the right|right)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Rotate"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Rotate at the top, or press Ctrl+R.",
+      "source": "names",
+      "checked": "other",
+      "undo": "Three more turns.",
+      "tested": "github"
+    },
+    {
+      "id": "photos.info",
+      "do": "See the details of the picture",
+      "say": [
+        "+open((file info|photo info|picture info|image info|photo details|picture details|image details|details))",
+        "(when|where) was this (photo|picture) taken",
+        "how big is this (photo|picture|image)",
+        "(when|where) (did i take|was) (this|the|that) (photo|picture|image|pic) [taken|made|shot]",
+        "(show|tell|give) me (when this was taken|more about this picture|more about this photo|info about this photo|info about this picture|the date of this photo|the date of this picture)",
+        "(what|which) (camera|day|date) (was this taken with|was this taken|was this photo taken|was this picture taken|took this)",
+        "how (big|large) is (this|the|that) (photo|picture|image|file)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File info"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose the small i at the bottom, or press Alt+Enter.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "photos.scan-text",
+      "do": "Copy text out of the picture",
+      "say": [
+        "(copy|get|grab|read|scan|extract) [the] text (from|in|out of|off) (the|this|my) (photo|picture|image)",
+        "scan [the|for] text",
+        "(copy|get|grab|read|take|pull|extract) [out] [the|all the|all] (text|words|writing|letters|numbers) [out] (from|in|on|out of|off) (this|the|my|that|it) [photo|picture|image|pic]",
+        "what does (it|this|the sign|the text) say (in|on) (this|the) (photo|picture|image|pic)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Scan text"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Scan text at the bottom.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "photos.fit",
+      "do": "Show the whole picture",
+      "say": [
+        "(zoom to fit|fit [the|this] (photo|picture|image) [to the window|to the screen|in the window])",
+        "show [me] the (whole|entire|full) (photo|picture|image)",
+        "(make|get|have) (the|this|my) (whole|entire|full) (photo|picture|image|pic) (fit|show|visible) [on|in|to] [the|my] [screen|window]",
+        "(fit|squeeze) (this|the|it|the whole|the entire) [photo|picture|image|pic] (on|in|to|into) (the|my) (screen|window)",
+        "(see|show me|let me see) (all of it|the whole thing|all of the picture|all of the photo)",
+        "(i can't|i cannot|i can barely|i can hardly) see (the|this) (whole|entire|full) (photo|picture|image|pic)",
+        "(i can't|i cannot|i can barely|i can hardly) see all of (it|this picture|this photo|the picture|the photo)",
+        "(photo|picture|image|pic) is too big for (my|the) screen",
+        "(this|the) (photo|picture|image|pic) is too big for (my|the) (screen|window)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Zoom to fit"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Zoom to fit at the bottom.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "photos.zoom-100",
+      "do": "Show the picture at 100 percent",
+      "say": [
+        "(show|see|view|zoom) [the|this|my] [photo|picture|image|it] [at|in|to] (its real size|actual size|its actual size|full size|100 percent|its own size)",
+        "(show|see|view|let me see) (this|the|my|it|that) [photo|picture|image|pic] (at|in) (its|the) (real|actual|true|original|normal|full) size",
+        "(real|actual|original) size [please]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Zoom selection"], "role": "ComboBox", "then": {"see": ["800%"]}},
+        {"do": "press", "name": ["100%"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Open the zoom list at the bottom and choose 100%.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "photos.zoom-50",
+      "do": "Show the picture at 50 percent",
+      "say": [
+        "(show|see|view|zoom) [the|this|my] [photo|picture|image|it] [at|in|to] (half size|half its size|50 percent)",
+        "(zoom out|make it|show it|see it) (half as big|to half|half the size)",
+        "make (this|the) (photo|picture|image|pic) half as big"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Zoom selection"], "role": "ComboBox", "then": {"see": ["800%"]}},
+        {"do": "press", "name": ["50%"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Open the zoom list at the bottom and choose 50%.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "photos.zoom-200",
+      "do": "Show the picture at 200 percent",
+      "say": [
+        "(show|see|view|zoom) [the|this|my] [photo|picture|image|it] [at|in|to] (double size|twice its size|200 percent)",
+        "(zoom in|make it|show it|see it) (twice as big|two times|double|2 times bigger|two times bigger)",
+        "make (this|the) (photo|picture|image|pic) twice as big"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Zoom selection"], "role": "ComboBox", "then": {"see": ["800%"]}},
+        {"do": "press", "name": ["200%"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Open the zoom list at the bottom and choose 200%.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "photos.zoom-400",
+      "do": "Show the picture at 400 percent",
+      "say": [
+        "(show|see|view|zoom) [the|this|my] [photo|picture|image|it] [at|in|to] (four times its size|400 percent)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Zoom selection"], "role": "ComboBox", "then": {"see": ["800%"]}},
+        {"do": "press", "name": ["400%"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Open the zoom list at the bottom and choose 400%.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "photos.fullscreen",
+      "do": "Show the picture full screen",
+      "say": [
+        "(show|view|put|make|see) (the|this|my) (photo|picture|image) [in|on|to] [the] (full screen|fullscreen|whole screen)",
+        "(go|enter|switch to) (full screen|fullscreen)",
+        "(fill|use) (the|my) (whole|entire|full) screen (with|for) (this|the|my|it) [photo|picture|image|pic]",
+        "(show|make|put) (this|the|it) [photo|picture|image|pic] as big as (possible|my screen|the screen)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Fullscreen"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Fullscreen at the bottom, or press F11.",
+      "source": "names",
+      "checked": "other",
+      "undo": "Press Esc.",
+      "tested": "github"
+    },
+    {
+      "id": "photos.slideshow",
+      "do": "Start a slideshow",
+      "say": [
+        "(start|play|show|make|run) [me] (a|the) (slideshow|slide show)",
+        "(show|play) [me] [all] [the|my] (photos|pictures) (as a slideshow|one after another|one by one)",
+        "(play|show|run|go) [me] [through] [all] [the|my|these|all my|all the] (photos|pictures|images|pics) (one after another|one after the other|one by one|automatically|by themselves|in a row|like a slideshow|as a show)"
+      ],
+      "steps": [
+        {"do": "yours", "text": "Choose Start slideshow."}
+      ],
+      "how": "Choose Start slideshow at the bottom.",
+      "source": "names",
+      "checked": "other",
+      "undo": "Press Esc.",
+      "tested": "github"
+    },
+    {
+      "id": "photos.filmstrip",
+      "do": "Show or hide the row of small pictures",
+      "say": [
+        "+show((filmstrip|film strip|small pictures|thumbnails|other photos))",
+        "+hide((filmstrip|film strip|small pictures|thumbnails|other photos))",
+        "(hide|show|remove|close|open|get rid of|take away|bring back) [me] [the] (little|small|tiny|other) (pictures|photos|images|pics|ones) (at|on|along|below|underneath) [the] [bottom|side|picture]",
+        "(hide|show|remove|get rid of|bring back) the (row|strip|bar) [of] [small|little] [pictures|photos] [at the bottom]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Show Filmstrip", "Hide Filmstrip"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose the film strip at the bottom left, or press F.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "photos.edit",
+      "do": "Edit the picture",
+      "say": [
+        "(edit|crop|fix|improve|touch up|retouch|draw on) (the|this|my) (photo|picture|image)",
+        "(change|adjust) the (brightness|contrast|light|colors|colours|filter) of (the|this|my) (photo|picture|image)",
+        "(edit|crop|fix|improve|brighten|darken|retouch|touch up|cut|trim|clean up) [and] [edit|crop|fix|improve|brighten|darken] (this|the|my|that) (photo|picture|image|pic)",
+        "make (this|the|my|that) (photo|picture|image|pic) [a bit|a little] (brighter|darker|sharper|nicer|look better|black and white)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit at the top, or press Ctrl+E.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "photos.open",
+      "do": "Open another picture",
+      "say": [
+        "(open|load|show) [me] (a|another|a different) (photo|picture|image) [from] [my|the] [computer|pc]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open file"], "role": "Button", "then": {"title": ["Open"]}}
+      ],
+      "how": "Choose Open file at the bottom.",
+      "source": "names",
+      "checked": "other"
+    }
+  ]
+}

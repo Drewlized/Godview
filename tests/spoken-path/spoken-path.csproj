@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>spoken-path</AssemblyName>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>CS0649;CS0414;CS0169;CS0067;CA1416;CS0436;CS1998;MSB3277;MSB3270;NU1701</NoWarn>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <App Condition="'$(App)'==''">/tmp/appdll</App>
+    <Src>../../src</Src>
+    <DefineConstants Condition="Exists('../../src/AutoLevel.cs')">$(DefineConstants);FIXED</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs"/>
+    <Compile Include="Room.cs"/>
+    <Compile Include="Together.cs" Condition="Exists('$(Src)/StopEar.cs')"/>
+    <Compile Include="Stops.cs" Condition="Exists('$(Src)/RoomStop.cs')"/>
+    <Compile Include="Joined.cs" Condition="Exists('$(Src)/VoiceTrust.cs')"/>
+    <Compile Include="$(Src)/HeardOnce.cs" Condition="Exists('$(Src)/HeardOnce.cs')"/>
+    <Compile Include="$(Src)/Asked.cs" Condition="Exists('$(Src)/Asked.cs')"/>
+    <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
+    <Compile Include="$(IntermediateOutputPath)Fence.cs"/>
+    <Compile Include="$(Src)/HeardRequest.cs"/>
+    <Compile Include="$(Src)/SpeechCompletion.cs"/>
+    <Compile Include="$(Src)/NoiseRecovery.cs"/>
+    <Compile Include="$(Src)/SpeechDraft.cs"/>
+    <Reference Include="$(App)/Godview.dll"/>
+    <Reference Include="$(App)/NAudio.Core.dll"/><Reference Include="$(App)/NAudio.WinMM.dll"/>
+    <Reference Include="$(App)/SharpCompress.dll"/>
+    <Reference Include="$(App)/System.Speech.dll"/>
+    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.8"/>
+    <PackageReference Include="System.Drawing.Common" Version="10.0.0"/>
+    <PackageReference Include="Whisper.net" Version="1.9.6"/>
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.6"/>
+    <None Include="requests.txt;long.txt;short.txt;pc.txt;$(App)/smart-turn-v3.2-cpu.onnx;$(App)/catalog.tsv;$(App)/symbols.dat" CopyToOutputDirectory="PreserveNewest"/>
+  </ItemGroup>
+  <UsingTask TaskName="Take" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup><Root ParameterType="System.String" Required="true"/><Target ParameterType="System.String" Required="true"/></ParameterGroup>
+    <Task><Using Namespace="System.IO"/><Code Type="Fragment" Language="cs"><![CDATA[
+      string Cut(string file,string head){
+        var text=File.ReadAllText(Path.Combine(Root,"src",file)).Replace("\r\n","\n");
+        int a=text.IndexOf(head,StringComparison.Ordinal);
+        if(a<0)throw new Exception("Not found in "+file+": "+head);
+        if(head.StartsWith("const"))return text.Substring(a,text.IndexOf(';',a)-a+1)+"\n";
+        int body=text.IndexOf('{',a),arrow=text.IndexOf("=>",a,StringComparison.Ordinal);
+        if(arrow>0 && (body<0 || arrow<body)){int end=text.IndexOf(";\n",a,StringComparison.Ordinal);return text.Substring(a,end-a+2);}
+        int depth=0,i=body;
+        for(;;i++){if(text[i]=='{')depth++;if(text[i]=='}' && --depth==0)break;}
+        return text.Substring(a,i-a+1)+"\n";
+      }
+      var all="using System.Text.RegularExpressions;\nusing System.IO;\nnamespace DrewOrbit;\npartial class Popup{\n"+Cut("Popup.cs","const string GuardedAction=");
+      foreach(var head in File.ReadAllLines(Path.Combine(Root,"tests","spoken-path","live-methods.txt")))if(head.Trim()!=""){var p=head.Split(new[]{'|'},2);all+=Cut(p[0],p[1]);}
+      // No window, pointer or input exists here.
+      all=all.Replace("Desktop.PointNow()","null").Replace("Desktop.Name(previous)","\"\"").Replace("Desktop.Target(previous)","0");
+      File.WriteAllText(Target,all+"}\n");
+      File.WriteAllText(Path.Combine(Path.GetDirectoryName(Target),"Fence.cs"),File.ReadAllText(Path.Combine(Root,"src","CallbackFence.cs")).Replace("Desktop.PointNow()","null"));
+    ]]></Code></Task>
+  </UsingTask>
+  <Target Name="TakeSources" BeforeTargets="CoreCompile;BeforeCompile"><Take Root="../.." Target="$(IntermediateOutputPath)Taken.cs"/></Target>
+</Project>

@@ -1,0 +1,774 @@
+{
+  "format": 1,
+  "apps": [
+    "photoshop"
+  ],
+  "version": "Photoshop on Windows, 2026",
+  "language": "en-US",
+  "sources": {
+    "keys": {
+      "url": "https://helpx.adobe.com/content/dam/help/en/photoshop/using/default-keyboard-shortcuts/photoshop-keyboard-shortcuts.pdf",
+      "read": "2026-12-30"
+    },
+    "removebg": {
+      "url": "https://www.adobe.com/products/photoshop/remove-background.html",
+      "read": "2026-12-30"
+    },
+    "size": {
+      "url": "https://helpx.adobe.com/photoshop/using/resizing-image.pdf",
+      "read": "2026-12-30"
+    },
+    "list": {
+      "url": "https://www.ionos.com/digitalguide/websites/web-design/the-most-useful-photoshop-shortcuts.md",
+      "read": "2026-12-30"
+    }
+  },
+  "skills": [
+    {
+      "id": "photoshop.remove-background",
+      "do": "Remove the background",
+      "say": [
+        "(remove|erase|cut out|take out|take away|knock out) [the|this|my] background [(from|of|in) (this|the|my) (picture|image|photo|pic|layer)]",
+        "(get rid of|lose|drop|ditch|wipe out) [the|this|my] background",
+        "(get rid of|remove|erase|cut out|delete) (what is|what's|everything|the stuff|all the stuff) behind (him|her|them|it|this|me|the person|the subject|this (guy|person|man|woman|girl|dog|cat))",
+        "make the background (transparent|see through)",
+        "(cut|lift) (him|her|them|it|this|the person|the subject) out of the background"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Remove Background", "Remove background"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose the layer, then Remove Background under Quick Actions in the Properties panel.",
+      "source": "removebg",
+      "checked": "page",
+      "needs": "the picture layer chosen and the Properties panel or the Contextual Task Bar in view",
+      "undo": "Ctrl+Z",
+      "wrong": "Photoshop may not give Windows the name of this button. Then click it yourself."
+    },
+    {
+      "id": "photoshop.select-subject",
+      "do": "Select the main subject",
+      "say": [
+        "select [the] [main] (subject|person|people|object) [in (this|the) (picture|image|photo)]",
+        "(select|grab|outline) (the|this) (person|guy|woman|man|dog|cat|subject)",
+        "pick out the subject"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Select"], "role": "MenuItem"},
+        {"do": "press", "name": ["Subject"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Select menu, choose Subject.",
+      "source": "removebg",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Ctrl+D"
+    },
+    {
+      "id": "photoshop.levels",
+      "do": "Open Levels",
+      "say": [
+        "+open((levels|levels window|levels adjustment))",
+        "(adjust|change|fix|tweak) [the|my] levels",
+        "(this|the|my|it|(this|the|my) (picture|image|photo|pic)) is [a bit|a little|way|much] too (dark|bright) [so] (open|use|show|show me|bring up) levels"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+L", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+L.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture with the layer chosen",
+      "undo": "Esc leaves it as it was."
+    },
+    {
+      "id": "photoshop.curves",
+      "do": "Open Curves",
+      "say": [
+        "+open((curves|curves window|curves adjustment))",
+        "(adjust|change|fix|tweak) [the|my] curves"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+M", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+M.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open picture with the layer chosen",
+      "undo": "Esc leaves it as it was."
+    },
+    {
+      "id": "photoshop.hue",
+      "do": "Open Hue/Saturation",
+      "say": [
+        "+open((hue|hue saturation|hue and saturation|saturation) [window|adjustment|slider])",
+        "(change|adjust|tweak|shift) [the|my] (hue|saturation|hue and saturation)",
+        "make the colors (stronger|weaker|more vivid|less vivid)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+U", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+U and move the sliders.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture with the layer chosen",
+      "undo": "Esc leaves it as it was."
+    },
+    {
+      "id": "photoshop.black-white",
+      "do": "Open the Black & White adjustment",
+      "say": [
+        "(make|turn) (this|the|my) (picture|image|photo|pic|canvas|document) [into] (black and white|black n white|grayscale|greyscale|b and w)",
+        "(make|turn) (it|this) [into] (black and white|black n white|grayscale|greyscale|b and w)",
+        "+open(black and white adjustment)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Adjustments"], "role": "MenuItem"},
+        {"do": "press", "name": ["Black & White...", "Black & White"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Adjustments, then Black & White.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "an open color picture with the layer chosen",
+      "undo": "Esc leaves it as it was."
+    },
+    {
+      "id": "photoshop.desaturate",
+      "do": "Take out the color at once",
+      "say": [
+        "desaturate (it|this|(this|the|my) (picture|image|photo|pic|layer))",
+        "(take out|remove|strip|drain) [all] [the] color [from (this|the|my) (picture|image|photo|layer)]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+U", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+U.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture with the layer chosen",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "photoshop.invert",
+      "do": "Turn the colors into their opposites",
+      "say": [
+        "invert (this|the|my) (colors|colours|picture|image|photo|layer|mask)",
+        "invert colors",
+        "make it [look like] a negative",
+        "turn (this|the|my) (picture|image|photo|pic|canvas|document) into a negative"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+I", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+I. On a chosen mask it inverts the mask.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture with the layer chosen",
+      "undo": "Ctrl+I again"
+    },
+    {
+      "id": "photoshop.auto-tone",
+      "do": "Correct the tones automatically",
+      "say": [
+        "(do|run|apply|use) [an|the] auto tone",
+        "(fix|correct) the (tone|tones|lighting|light) automatically",
+        "auto (fix|correct) the (tone|tones|lighting)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+L", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+L.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture with the layer chosen",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "photoshop.image-size",
+      "do": "Open Image Size",
+      "say": [
+        "+open((image size|picture size|photo size))",
+        "(how big|how large|what size) is (this|the|my) (picture|image|photo|pic|canvas|document)",
+        "(what are|what is|show me|see) the (size|dimensions|resolution) of (this|the|my) (picture|image|photo|pic)",
+        "(resize|scale|shrink|enlarge|blow up) (this|the|my) (picture|image|photo|pic|document) [down|up]",
+        "(change|set) the (size|resolution|dimensions) of (this|the|my) (picture|image|photo|pic|document)",
+        "make (this|the|my) (picture|image|photo|pic) (smaller|bigger|larger)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Image Size...", "Image Size"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Image Size.",
+      "source": "size",
+      "checked": "page",
+      "needs": "an open picture"
+    },
+    {
+      "id": "photoshop.canvas-size",
+      "do": "Open Canvas Size",
+      "say": [
+        "+open(canvas size)",
+        "(resize|extend|enlarge|expand) (this|the|my) canvas",
+        "(change|set) the size of (this|the|my) canvas",
+        "make (this|the|my) canvas (bigger|larger|smaller|wider|taller)",
+        "(add|give me|make) [me] [some|more|extra|some more] (space|room) around (this|the|my) (picture|image|photo|pic)",
+        "[some|more|extra] (space|room) around (this|the|my) (picture|image|photo|pic)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Canvas Size...", "Canvas Size"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Canvas Size.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture"
+    },
+    {
+      "id": "photoshop.fill",
+      "do": "Open the Fill window",
+      "say": [
+        "+open(fill (window|dialog|options))",
+        "fill (this|the|my) selection [with (a color|color|something)]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+F5", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+F5 and choose what to fill with.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a selection or a chosen layer",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "photoshop.content-fill",
+      "do": "Open Fill, for Content-Aware",
+      "say": [
+        "(do|use|run|open|try) [a|the] content aware fill",
+        "fill (this|the|it) [selection|hole|gap|spot|area] with content aware",
+        "content aware fill (this|the|it) selection"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+F5", "then": {"unsure": true}}
+      ],
+      "how": "Select the spot, press Shift+F5, choose Content-Aware under Contents and then OK.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "a selection around the spot",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "photoshop.free-transform",
+      "do": "Start Free Transform",
+      "say": [
+        "(start|use|do|open) [a|the] free transform",
+        "free transform (this|the|my) (layer|selection|picture|image)",
+        "(resize|scale|rotate|transform|stretch) (this|the|my) (layer|selection|object)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+T", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+T, drag the corners and press Enter.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open picture with the layer chosen",
+      "undo": "Esc leaves it as it was."
+    },
+    {
+      "id": "photoshop.duplicate-layer",
+      "do": "Duplicate the layer",
+      "say": [
+        "(duplicate|copy|clone|double) (this|the|my) [current|selected] layer",
+        "make a [second|another] (copy|duplicate) of (this|the|my) layer",
+        "(put|copy) (this|the|my) selection (on|onto|to|into) [a|its own] new layer"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+J", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+J. With a selection, only that part is copied.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open picture with the layer chosen",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "photoshop.new-layer",
+      "do": "Add a new layer",
+      "say": [
+        "(add|make|create|insert|new|give me|start) [me] [a|an|another|one] [new|empty|blank|more|fresh] layer"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Layer"], "role": "MenuItem"},
+        {"do": "press", "name": ["New"], "role": "MenuItem"},
+        {"do": "press", "name": ["Layer...", "Layer"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Layer menu, choose New, then Layer.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "wrong": "The key Ctrl+Shift+N does it too, but GODVIEW does not press that one."
+    },
+    {
+      "id": "photoshop.group",
+      "do": "Group the layers",
+      "say": [
+        "group (these|the|my) [selected] layers",
+        "put (these|the|my) [selected] layers (in|into) a group"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+G", "then": {"unsure": true}}
+      ],
+      "how": "Choose the layers and press Ctrl+G.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the layers chosen in the Layers panel",
+      "undo": "Ctrl+Shift+G"
+    },
+    {
+      "id": "photoshop.ungroup",
+      "do": "Ungroup the layers",
+      "say": [
+        "ungroup [these|the|my|this] (layers|group|layer group)",
+        "(break up|split up|take apart) (this|the) [layer] group"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+G", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+G.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a chosen group",
+      "undo": "Ctrl+G"
+    },
+    {
+      "id": "photoshop.merge-layers",
+      "do": "Merge the chosen layers",
+      "say": [
+        "(merge|combine|join|mash|squash) (these|the|my) [selected|chosen] [two] layers (together|into one)",
+        "(merge|combine|join) (these|the selected|the chosen|my selected) [two] layers"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+E", "then": {"unsure": true}}
+      ],
+      "how": "Choose the layers and press Ctrl+E.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the layers chosen in the Layers panel",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "photoshop.merge-visible",
+      "do": "Merge all visible layers",
+      "say": [
+        "(merge|combine|join) [all] [the|my] visible [layers]",
+        "(merge|combine) (everything|all [the|my] layers) "
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+E", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+E.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open picture with layers",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "photoshop.flatten",
+      "do": "Flatten the image, by your own click",
+      "say": [
+        "flatten (this|the|my) [picture|image|photo|pic|canvas|document|layers]",
+        "flatten (it|everything|all [the] layers)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Layer"], "role": "MenuItem", "then": {"see": ["Flatten Image"]}},
+        {"do": "yours", "text": "Choose Flatten Image in the open menu."}
+      ],
+      "how": "In the Layer menu, choose Flatten Image. All layers become one.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture with layers",
+      "undo": "Ctrl+Z, until the file is closed",
+      "asks": "This joins all layers for good, so the last click is yours."
+    },
+    {
+      "id": "photoshop.deselect",
+      "do": "Drop the selection",
+      "say": [
+        "!deselect [everything|all|it|this|the selection]",
+        "(drop|clear|remove|lose|get rid of|undo|cancel) (the|this|my) selection",
+        "select nothing",
+        "(make|get) [the] marching ants (go away|stop|disappear)",
+        "get rid of [the] marching ants",
+        "(hide|remove) [the] marching ants"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+D", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+D.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a selection",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "photoshop.invert-selection",
+      "do": "Select the opposite",
+      "say": [
+        "(invert|inverse|flip|reverse|turn) (this|the|my) selection [around|round|the other way|the other way around|the other way round|inside out]",
+        "select (the opposite|everything else|the inverse|the rest)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+F7", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+F7.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a selection",
+      "undo": "Shift+F7 again"
+    },
+    {
+      "id": "photoshop.fit",
+      "do": "Fit the picture in the window",
+      "say": [
+        "fit [(this|the|my)] [picture|image|photo|pic|canvas|document|it] (on|to|in|into) [the|my] (screen|window)",
+        "[lemme] (show|see) [me] (this|the|my) (whole|entire|full) (picture|image|photo|pic|canvas|document)",
+        "zoom (to fit|out all the way)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+0", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+0.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open picture"
+    },
+    {
+      "id": "photoshop.actual-size",
+      "do": "Show the picture at 100%",
+      "say": [
+        "(zoom|go|set [the] zoom) to (100%|100 percent|a hundred percent|one hundred percent|actual size|real size)",
+        "(show|see) [me] (this|the|my) (picture|image|photo|pic|canvas|document) at (100%|100 percent|actual size|real size|full size)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+1", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+1.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open picture"
+    },
+    {
+      "id": "photoshop.screen-mode",
+      "do": "Change the screen mode",
+      "say": [
+        "(change|switch|cycle) [the] screen (mode|modes)",
+        "(go|make it) full screen",
+        "hide (the menus|everything around the picture)"
+      ],
+      "steps": [
+        {"do": "key", "key": "F", "then": {"unsure": true}}
+      ],
+      "how": "Press F. Each press goes to the next screen mode, and the last one brings the menus back.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open picture, with no text being typed"
+    },
+    {
+      "id": "photoshop.undo",
+      "do": "Undo the last step",
+      "say": [
+        "[oops] undo (it|that|this|the last (step|change|thing|edit))",
+        "take (that|it) back",
+        "(go|step) back (a|one) step",
+        "!undo"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Z.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+Shift+Z"
+    },
+    {
+      "id": "photoshop.redo",
+      "do": "Do the undone step again",
+      "say": [
+        "redo (it|that|this|the last (step|change|thing|edit))",
+        "bring (that|it) back again",
+        "(go|step) forward (a|one) step",
+        "!redo"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+Z.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture"
+    },
+    {
+      "id": "photoshop.layers-panel",
+      "do": "Show or hide the Layers panel",
+      "say": [
+        "(show|open|hide|close|toggle|bring up|pull up|bring back) [me] [the|my] (layers|layers list|layer list) [panel|window]",
+        "where (is|are|did|do|have) [the|my] (layers|layers list|layer list) [panel|window] [go|gone]",
+        "where'd [the|my] (layers|layers list|layer list) [panel|window] go",
+        "(give me|gimme|pop open|pop up|get me|get) [the|my] (layers|layers list|layer list) [panel|window]",
+        "[i] (can't|cannot) (find|see) [the|my] (layers|layers list|layer list) [panel|window]",
+        "[the|my] (layers|layers list|layer list) (panel|window) [is|are] (gone|missing)"
+      ],
+      "steps": [
+        {"do": "key", "key": "F7", "then": {"unsure": true}}
+      ],
+      "how": "Press F7.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "F7 again",
+      "wrong": "The same key hides the panel when it is already there."
+    },
+    {
+      "id": "photoshop.brush-panel",
+      "do": "Show or hide the brush settings",
+      "say": [
+        "(show|open|hide|close|toggle|bring up|pull up|bring back) [me] [the|my] (brush settings|brush panel|brush options) [panel|window]",
+        "where (is|are|did|do|have) [the|my] (brush settings|brush panel|brush options) [panel|window] [go|gone]",
+        "where'd [the|my] (brush settings|brush panel|brush options) [panel|window] go",
+        "(give me|gimme|pop open|pop up|get me|get) [the|my] (brush settings|brush panel|brush options) [panel|window]",
+        "[i] (can't|cannot) (find|see) [the|my] (brush settings|brush panel|brush options) [panel|window]",
+        "[the|my] (brush settings|brush panel|brush options) (panel|window) [is|are] (gone|missing)"
+      ],
+      "steps": [
+        {"do": "key", "key": "F5", "then": {"unsure": true}}
+      ],
+      "how": "Press F5.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "F5 again",
+      "wrong": "The same key hides the panel when it is already there."
+    },
+    {
+      "id": "photoshop.crop",
+      "do": "Take the Crop tool",
+      "say": [
+        "crop (this|the|my) (picture|image|photo|pic|canvas|document)",
+        "crop (it|this)",
+        "(cut|trim|chop|slice) [off] [the|some] (edges|sides|borders) [off] [(of|from) (this|the|my) (picture|image|photo|pic)]",
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (crop) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (crop) tool"
+      ],
+      "steps": [
+        {"do": "key", "key": "C", "then": {"unsure": true}}
+      ],
+      "how": "Press C, drag the edges and press Enter.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open picture, with no text being typed",
+      "undo": "Esc leaves the picture as it was."
+    },
+    {
+      "id": "photoshop.move",
+      "do": "Take the Move tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (move|move layer) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (move) tool",
+        "(move|drag) (this|the|my) layer"
+      ],
+      "steps": [
+        {"do": "key", "key": "V", "then": {"unsure": true}}
+      ],
+      "how": "Press V and drag.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open picture, with no text being typed"
+    },
+    {
+      "id": "photoshop.marquee",
+      "do": "Take the selection rectangle",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (marquee|rectangle selection|rectangular marquee|selection rectangle) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (marquee) tool",
+        "select (a rectangle|a square|with a rectangle)"
+      ],
+      "steps": [
+        {"do": "key", "key": "M", "then": {"unsure": true}}
+      ],
+      "how": "Press M and drag over the part.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open picture, with no text being typed"
+    },
+    {
+      "id": "photoshop.lasso",
+      "do": "Take the Lasso",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (lasso) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (lasso) tool",
+        "(select|draw a selection) (by hand|freehand)"
+      ],
+      "steps": [
+        {"do": "key", "key": "L", "then": {"unsure": true}}
+      ],
+      "how": "Press L and draw around the part.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open picture, with no text being typed"
+    },
+    {
+      "id": "photoshop.quick-select",
+      "do": "Take the quick selection tools",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (magic wand|quick selection|object selection|wand) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (magic wand|quick selection|object selection) tool"
+      ],
+      "steps": [
+        {"do": "key", "key": "W", "then": {"unsure": true}}
+      ],
+      "how": "Press W. It takes the one of the group that was used last.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open picture, with no text being typed"
+    },
+    {
+      "id": "photoshop.brush",
+      "do": "Take the Brush",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (brush|paintbrush|paint brush) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (brush|paintbrush) tool",
+        "(paint|draw) on (it|this|the picture|the image)"
+      ],
+      "steps": [
+        {"do": "key", "key": "B", "then": {"unsure": true}}
+      ],
+      "how": "Press B.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open picture, with no text being typed"
+    },
+    {
+      "id": "photoshop.eraser",
+      "do": "Take the Eraser",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (eraser|rubber) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (eraser) tool",
+        "(erase|rub out) (something|some stuff|stuff|things|parts|bits|a part|a bit)"
+      ],
+      "steps": [
+        {"do": "key", "key": "E", "then": {"unsure": true}}
+      ],
+      "how": "Press E.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open picture, with no text being typed"
+    },
+    {
+      "id": "photoshop.clone-stamp",
+      "do": "Take the Clone Stamp",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (clone stamp|clone|stamp) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (clone stamp|clone|stamp) tool"
+      ],
+      "steps": [
+        {"do": "key", "key": "S", "then": {"unsure": true}}
+      ],
+      "how": "Press S, then Alt-click the place to copy from.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open picture, with no text being typed"
+    },
+    {
+      "id": "photoshop.healing",
+      "do": "Take the healing brush",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (healing brush|spot healing brush|spot healing|patch|healing) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (healing|spot healing|healing brush|patch) tool",
+        "(fix|remove|heal) (a|the|this|some) (pimple|pimples|blemish|blemishes|spot|spots)"
+      ],
+      "steps": [
+        {"do": "key", "key": "J", "then": {"unsure": true}}
+      ],
+      "how": "Press J and paint over the spot. It takes the one of the group that was used last.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open picture, with no text being typed"
+    },
+    {
+      "id": "photoshop.type",
+      "do": "Take the Type tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (text|type|horizontal type) tool",
+        "(select|open|show me|find) [me] [the|a|an] (text|type) tool",
+        "(add|write|put|insert|slap|stick|throw) [some|a] (text|words|title) [(on|in|to|onto) (it|this|the picture|the image|the photo)]"
+      ],
+      "steps": [
+        {"do": "key", "key": "T", "then": {"unsure": true}}
+      ],
+      "how": "Press T, click in the picture and type.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open picture, with no text being typed"
+    },
+    {
+      "id": "photoshop.eyedropper",
+      "do": "Take the Eyedropper",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (eyedropper|color picker|colour picker|dropper) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (eyedropper|color picker) tool",
+        "(pick|pick up|sample|copy|grab|steal|match) (a|the|this|that) color [from (it|this|the picture|the image)]"
+      ],
+      "steps": [
+        {"do": "key", "key": "I", "then": {"unsure": true}}
+      ],
+      "how": "Press I and click the color.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open picture, with no text being typed"
+    },
+    {
+      "id": "photoshop.default-colors",
+      "do": "Set the colors to black and white",
+      "say": [
+        "(reset|restore) [the|my] [brush|foreground|default] colors",
+        "set [the|my] colors (back to|to) (black and white|normal|default)"
+      ],
+      "steps": [
+        {"do": "key", "key": "D", "then": {"unsure": true}}
+      ],
+      "how": "Press D.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open picture, with no text being typed"
+    },
+    {
+      "id": "photoshop.swap-colors",
+      "do": "Swap the front and back color",
+      "say": [
+        "(swap|switch|exchange|flip) [the|my] [two] [foreground and background|brush] colors [around]"
+      ],
+      "steps": [
+        {"do": "key", "key": "X", "then": {"unsure": true}}
+      ],
+      "how": "Press X.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open picture, with no text being typed",
+      "undo": "X again"
+    },
+    {
+      "id": "photoshop.liquify",
+      "do": "Open Liquify",
+      "say": [
+        "+open((liquify|liquify filter|liquify window))",
+        "(use|start) [the] liquify [filter]",
+        "liquify (it|this|the picture|this layer)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+X", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+X.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open picture with the layer chosen"
+    }
+  ]
+}

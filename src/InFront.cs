@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
@@ -17,6 +18,8 @@ internal static class OwnBar{
     [DllImport("user32.dll")] static extern bool ShowWindowAsync(nint h,int mode);
     [DllImport("user32.dll")] static extern bool ShowWindow(nint h,int mode);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(nint h);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(nint h,out Edges edges);
+    struct Edges{public int L,T,R,B;}
     const int Away=1500;
     static readonly object gate=new();
     static Window? window;
@@ -24,6 +27,13 @@ internal static class OwnBar{
     static long until;
     static bool waiting;
     internal static void Set(Window w){lock(gate){window=w;handle=new WindowInteropHelper(w).Handle;}}
+    // Windows looks through the bar's clear edges, so a click there reaches the app. UI Automation still
+    // answers with the bar, as if it covered the control. Only for a check that asks UI Automation: hiding the
+    // bar because somebody merely looks at a point would make it blink.
+    internal static nint Over(Point p){
+        nint bar;lock(gate)bar=window==null?0:handle;
+        return bar!=0 && IsWindowVisible(bar) && GetWindowRect(bar,out var r) && p.X>=r.L && p.X<r.R && p.Y>=r.T && p.Y<r.B?bar:0;
+    }
     // True when the window was in the way and is now hidden.
     internal static bool StepAside(nint top){
         Window owner;
@@ -73,7 +83,10 @@ public static partial class Desktop{
     // Names the program, never the window title or anything it shows.
     internal static string Covering(nint h,Point p,string what="That control"){
         var top=TopAt(p);
-        if(top==h || top==0)return what+" may be covered by something on the page, like a pop-up. Close it or name a visible control.";
+        // Windows names no window there, so nothing is known to cover it.
+        if(top==0)return Monitors().Any(m=>m.Bounds.Contains(p))?"I couldn’t check what is in front of that window, so I stopped."
+            :what+" is off the edge of the screen. Move that window onto one display.";
+        if(top==h)return what+" may be covered by something on the page, like a pop-up. Close it or name a visible control.";
         GetWindowThreadProcessId(top,out uint pid);
         if(pid==(uint)Environment.ProcessId)return what+" is covered by one of my own windows. Close it, then ask again.";
         return what+" is covered by "+Program(pid)+". Move that window, then ask again.";

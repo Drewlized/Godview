@@ -1,0 +1,125 @@
+# request | what must be true afterwards | what the test does first. Made by make.py.
+
+app | chrome-shop | chrome | chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop
+pause the video | see:player is paused | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+unpause the video | see:player is playing
+pause it | see:player is paused
+resume | see:player is playing
+pause | see:player is paused
+play | see:player is playing
+stop the video | see:player is paused
+keep playing the video | see:player is playing
+can you unpause the video for me | see:player is playing | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?stop;until Trail shop
+play the video | see:player is playing | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?stop;until Trail shop
+unpause the video | see:player is playing full | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?stop;until Trail shop;press Full screen
+pause that video | see:player is paused | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?native;until Trail shop
+ok now unpause it | see:player is playing
+hold the video for a second | see:player is paused
+continue the video | see:player is playing
+click pricing | title:(?i)Page pricing | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+click on the about us link | title:(?i)Page about | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+click on red mountain boots | title:(?i)Page boots | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+click the see details button | see:details shown | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+open small tent | title:(?i)Page tent | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?title;until Trail shop
+scroll down | scrolled | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+search for running shoes | title:(?i)Results for running shoes | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+search running shoes | title:(?i)Results for running shoes | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+search this site for running shoes | title:(?i)Results for running shoes | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+type running shoes in the search bar and press enter | title:(?i)Results for running shoes | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+search this page for running shoes | title:(?i)Results for running shoes | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?app;until Trail shop
+search for running shoes on this website | title:(?i)Results for running shoes | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?bare;until Trail shop
+type running shoes in the search bar | see:Search products = running shoes | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+click search | title:(?i)Results for running shoes
+type running shoes in the search bar | see:Search products = running shoes | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+press enter | title:(?i)Results for running shoes
+type running shoes in the search bar | see:Search products = running shoes | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+enter | title:(?i)Results for running shoes
+type running shoes in the search bar | see:Search products = running shoes | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+submit | title:(?i)Results for running shoes
+type running shoes in the search bar | see:Search products = running shoes | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+hit the search button | title:(?i)Results for running shoes
+type running shoes in the search bar | see:Search products = running shoes | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+search it | title:(?i)Results for running shoes
+type running shoes in the search bar | see:Search products = running shoes | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+click on the search button | title:(?i)Results for running shoes
+type running shoes in the search bar | see:Search products = running shoes | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+go ahead and search | title:(?i)Results for running shoes
+
+app | edge-shop | msedge | msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop
+pause the video | see:player is paused | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+unpause the video | see:player is playing
+pause it | see:player is paused
+resume | see:player is playing
+pause | see:player is paused
+play | see:player is playing
+stop the video | see:player is paused
+keep playing the video | see:player is playing
+can you unpause the video for me | see:player is playing | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?stop;until Trail shop
+play the video | see:player is playing | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?stop;until Trail shop
+unpause the video | see:player is playing full | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?stop;until Trail shop;press Full screen
+pause that video | see:player is paused | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?native;until Trail shop
+ok now unpause it | see:player is playing
+hold the video for a second | see:player is paused
+continue the video | see:player is playing
+click pricing | title:(?i)Page pricing | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+click on the about us link | title:(?i)Page about | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+click on red mountain boots | title:(?i)Page boots | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+click the see details button | see:details shown | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+open small tent | title:(?i)Page tent | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?title;until Trail shop
+scroll down | scrolled | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+search for running shoes | title:(?i)Results for running shoes | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+search running shoes | title:(?i)Results for running shoes | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+search this site for running shoes | title:(?i)Results for running shoes | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+type running shoes in the search bar and press enter | title:(?i)Results for running shoes | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+search this page for running shoes | title:(?i)Results for running shoes | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?app;until Trail shop
+search for running shoes on this website | title:(?i)Results for running shoes | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?bare;until Trail shop
+type running shoes in the search bar | see:Search products = running shoes | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+click search | title:(?i)Results for running shoes
+type running shoes in the search bar | see:Search products = running shoes | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+press enter | title:(?i)Results for running shoes
+type running shoes in the search bar | see:Search products = running shoes | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+enter | title:(?i)Results for running shoes
+type running shoes in the search bar | see:Search products = running shoes | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+submit | title:(?i)Results for running shoes
+type running shoes in the search bar | see:Search products = running shoes | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+hit the search button | title:(?i)Results for running shoes
+type running shoes in the search bar | see:Search products = running shoes | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+search it | title:(?i)Results for running shoes
+type running shoes in the search bar | see:Search products = running shoes | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+click on the search button | title:(?i)Results for running shoes
+type running shoes in the search bar | see:Search products = running shoes | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
+go ahead and search | title:(?i)Results for running shoes
+
+app | chrome-real | chrome | chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized https://en.wikipedia.org/wiki/Bicycle
+search for black holes | title:(?i)black hole | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized https://en.wikipedia.org/wiki/Bicycle;until Bicycle;wait
+search wikipedia for black holes | title:(?i)black hole | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized https://en.wikipedia.org/wiki/Bicycle;until Bicycle;wait
+type black holes in the search bar | see:Search Wikipedia = black holes | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized https://en.wikipedia.org/wiki/Bicycle;until Bicycle;wait
+click search | title:(?i)black hole
+pause the video | media:paused | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized https://media.w3.org/2010/05/sintel/trailer.mp4;until trailer;wait
+unpause the video | media:playing
+pause | media:paused
+resume | media:playing
+pause the video | see:^Play( |$) | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized https://www.youtube.com/watch?v=aqz-KE-bpKQ;until YouTube;wait
+unpause the video | see:^Pause( |$)
+pause | see:^Play( |$)
+resume the video | see:^Pause( |$)
+search for piano music | title:(?i)piano music | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized https://www.youtube.com/watch?v=aqz-KE-bpKQ;until YouTube;wait
+type piano music in the search bar | look | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized https://www.youtube.com/watch?v=aqz-KE-bpKQ;until YouTube;wait
+press enter | title:(?i)piano music
+
+app | edge-real | msedge | msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized https://en.wikipedia.org/wiki/Bicycle
+search for black holes | title:(?i)black hole | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized https://en.wikipedia.org/wiki/Bicycle;until Bicycle;wait
+search wikipedia for black holes | title:(?i)black hole | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized https://en.wikipedia.org/wiki/Bicycle;until Bicycle;wait
+type black holes in the search bar | see:Search Wikipedia = black holes | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized https://en.wikipedia.org/wiki/Bicycle;until Bicycle;wait
+click search | title:(?i)black hole
+pause the video | media:paused | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized https://media.w3.org/2010/05/sintel/trailer.mp4;until trailer;wait
+unpause the video | media:playing
+pause | media:paused
+resume | media:playing
+pause the video | see:^Play( |$) | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized https://www.youtube.com/watch?v=aqz-KE-bpKQ;until YouTube;wait
+unpause the video | see:^Pause( |$)
+pause | see:^Play( |$)
+resume the video | see:^Pause( |$)
+search for piano music | title:(?i)piano music | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized https://www.youtube.com/watch?v=aqz-KE-bpKQ;until YouTube;wait
+type piano music in the search bar | look | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized https://www.youtube.com/watch?v=aqz-KE-bpKQ;until YouTube;wait
+press enter | title:(?i)piano music

@@ -66,9 +66,11 @@ class Voice
     int controlSamples;
     Action? afterRead;
     static readonly string Dir=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString());
+    sealed class WhisperFactoryOptions { public bool UseGpu=true; }
     sealed class WhisperFactory : IDisposable {
         public bool Disposed;
-        public static WhisperFactory FromPath(string path)=>new();
+        public static WhisperFactory FromPath(string path,WhisperFactoryOptions options)=>
+            !options.UseGpu?new():throw new Exception("Expected CPU speech model");
         public void Dispose()=>Disposed=true;
     }
     Task<string> ReadWhisper(WhisperFactory model,float[] data,string lang,int context,CancellationToken ct,bool controls=false)
@@ -190,6 +192,31 @@ class Voice
             "single channel contributes half amplitude");
         Check(Math.Abs(new DrewOrbit.Input48().Convert(Stereo(12000,-12000),1)[^1]-12000f/32768)<0.00001f,
             "opposite channels do not cancel");
+        // A 40 ms onset can carry the only difference between two short commands.
+        foreach(int rightScale in new[]{-100,-95,-110,100,0}){
+            var burst=new byte[48000*4/10];
+            for(int frame=0;frame<1920;frame++){
+                short sample=(short)(6000*Math.Sin(frame*2*Math.PI*440/48000));
+                BitConverter.TryWriteBytes(burst.AsSpan(frame*4),sample);
+                BitConverter.TryWriteBytes(burst.AsSpan(frame*4+2),(short)(sample*rightScale/100));
+            }
+            var onset=new DrewOrbit.Input48().Convert(burst,1);
+            var pieces=new DrewOrbit.Input48();
+            Check(onset.SequenceEqual(pieces.Convert(burst.AsSpan(0,236),1).Concat(pieces.Convert(burst.AsSpan(236),1))),
+                "stereo onset is independent of packet boundaries "+rightScale);
+            double rms=Math.Sqrt(onset.Take(640).Average(x=>x*x));
+            double expected=6000/32768.0/Math.Sqrt(2)*(rightScale==0?.5:Math.Max(1,Math.Abs(rightScale)/100.0));
+            Check(rms/expected is >.85 and <1.05,$"40 ms stereo onset {rightScale}% amplitude retained {rms/expected:P1}");
+        }
+        var click=new byte[4800*4];
+        BitConverter.TryWriteBytes(click.AsSpan(),(short)12000);
+        BitConverter.TryWriteBytes(click.AsSpan(2),(short)-12000);
+        var transient=new DrewOrbit.Input48();
+        transient.Convert(click,1);
+        Check(transient.Convert(Stereo(12000,0),1)[80]==left[80],"one opposite impulse cannot select a channel");
+        var changing=new DrewOrbit.Input48();
+        changing.Convert(Stereo(12000,-12000),1);
+        Check(changing.Convert(Stereo(12000,0),1)[^1]==left[^1],"return to stereo after cancellation ends");
         var loud=new DrewOrbit.Input48().Convert(data,4);
         Check(loud.All(x=>Math.Abs(x)<=1) && loud[^1]==1,"gain is bounded");
         var health=new DrewOrbit.MicHealth("fixture",48000,7);

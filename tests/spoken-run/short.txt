@@ -1,0 +1,29 @@
+# Short words, over and over. Losing one now and then is what this looks for.
+Stop. | mic off
+New tab. | did:new tab
+Stop. | mic off
+Mute. | sound
+New tab. | did:new tab
+Stop. | mic off
+Go back. | did:went back
+Pause. |
+Stop. | mic off
+New tab. | did:new tab
+Cancel. | mic off
+Stop. | mic off
+Next. |
+New tab. | did:new tab
+Stop. | mic off
+Mute. | sound
+New tab. | did:new tab
+Stop. | mic off
+Minimize Chrome. | did:window Minimized
+Stop. | mic off
+New tab. | did:new tab
+Pause. |
+Minimize Chrome. | did:window Minimized
+Stop. | mic off
+New tab. | did:new tab
+Stop. | mic off
+Next. |
+Stop. | mic off

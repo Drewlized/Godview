@@ -1,0 +1,77 @@
+name: Live mode on real windows
+on:
+  push:
+    branches: [windows-tests/live-mode]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-live-mode
+  cancel-in-progress: true
+jobs:
+  live:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      # A pretend sound card, VB-CABLE (donationware), so that a program's sound can be heard. This computer is thrown away afterwards.
+      - run: |
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip -OutFile cable.zip
+          Expand-Archive cable.zip cable
+          $cert = (Get-AuthenticodeSignature (Get-ChildItem cable/*.cat | Select-Object -First 1)).SignerCertificate
+          $store = [Security.Cryptography.X509Certificates.X509Store]::new('TrustedPublisher','LocalMachine'); $store.Open('ReadWrite'); $store.Add($cert); $store.Close()
+          $p = Start-Process cable/VBCABLE_Setup_x64.exe '-i','-h' -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill(); 'The installer did not end by itself' }
+          Start-Service Audiosrv -ErrorAction SilentlyContinue; Start-Sleep 3
+          Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
+      - run: pwsh -NoProfile -File tests/live-mode/windows/LiveTrial.ps1 -DisposableSession
+  glide:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      # A pretend sound card, VB-CABLE (donationware), so that a program's sound can be heard. This computer is thrown away afterwards.
+      - run: |
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip -OutFile cable.zip
+          Expand-Archive cable.zip cable
+          $cert = (Get-AuthenticodeSignature (Get-ChildItem cable/*.cat | Select-Object -First 1)).SignerCertificate
+          $store = [Security.Cryptography.X509Certificates.X509Store]::new('TrustedPublisher','LocalMachine'); $store.Open('ReadWrite'); $store.Add($cert); $store.Close()
+          $p = Start-Process cable/VBCABLE_Setup_x64.exe '-i','-h' -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill(); 'The installer did not end by itself' }
+          Start-Service Audiosrv -ErrorAction SilentlyContinue; Start-Sleep 3
+          Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
+      - run: pwsh -NoProfile -File tests/live-mode/windows/LiveTrial.ps1 -DisposableSession -Glide
+  arena:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # A pretend sound card, VB-CABLE (donationware), so that a program's sound can be heard. This computer is thrown away afterwards.
+      - run: |
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip -OutFile cable.zip
+          Expand-Archive cable.zip cable
+          $cert = (Get-AuthenticodeSignature (Get-ChildItem cable/*.cat | Select-Object -First 1)).SignerCertificate
+          $store = [Security.Cryptography.X509Certificates.X509Store]::new('TrustedPublisher','LocalMachine'); $store.Open('ReadWrite'); $store.Add($cert); $store.Close()
+          $p = Start-Process cable/VBCABLE_Setup_x64.exe '-i','-h' -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill(); 'The installer did not end by itself' }
+          Start-Service Audiosrv -ErrorAction SilentlyContinue; Start-Sleep 3
+          Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
+      - run: pwsh -NoProfile -File tests/live-mode/windows/ArenaTrial.ps1 -DisposableSession

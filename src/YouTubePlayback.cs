@@ -58,7 +58,7 @@ public static partial class Desktop
         }
         return 0;
     }
-    static string ShortTitle(string title)=>Regex.Replace(title,@"\s+"," ").Trim() is string t && t.Length>78?t[..76]+"…":title;
+    internal static string ShortTitle(string title)=>Regex.Replace(title,@"\s+"," ").Trim() is string t && t.Length>78?t[..76]+"…":title;
     static bool SearchPage(AutomationElement doc,string terms){
         if(!VideoUri(Val(doc),out var uri) || uri.AbsolutePath!="/results")return false;
         var query=Regex.Match(uri.Query,@"[?&]search_query=([^&]+)").Groups[1].Value;
@@ -72,7 +72,9 @@ public static partial class Desktop
         var known=new[]{" (k)"," keyboard shortcut k"," (K)"," keyboard shortcut K"," (space)"};
         var labels=known.Select(s=>new PropertyCondition(AutomationElement.NameProperty,word+s)).Cast<Condition>().ToArray();
         return doc.FindFirst(TreeScope.Descendants,new AndCondition(
-            new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button),new OrCondition(labels)));
+            new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button),new OrCondition(labels)))
+            // YouTube in another language, or with another shortcut in the name.
+            ??PlayerButtons(doc).Where(b=>b.Seen.Says==(playing?"pause":"play")).OrderByDescending(b=>(long)b.Seen.Player.Width*b.Seen.Player.Height).Select(b=>b.Node).FirstOrDefault();
     }
     static string WatchId(AutomationElement doc)=>VideoId(Val(doc));
     internal static VideoResult VideoTask(IntPtr h,VideoGoal request,Pointing? pointer,Action guard,Action<string> report,CancellationToken ct,string[]? selection=null,VideoQueue? queue=null,Action? ownInput=null)
@@ -334,7 +336,7 @@ public static partial class Desktop
     static VideoResult Offer(List<Clip> choices,string url){
         if(choices.Count==0)return new("I couldn’t identify a video here. Which title do you want?");
         var top=choices.Take(2).ToArray();
-        return new(top.Length==1?"Do you mean “"+ShortTitle(top[0].Title)+"”?":"Which title or position do you mean?",choices.Take(10).Select(v=>v.Id).ToArray(),Queue:VideoQueue.From(choices,url));
+        return new("Do you mean “"+ShortTitle(top[0].Title)+"”?",choices.Take(10).Select(v=>v.Id).ToArray(),Queue:VideoQueue.From(choices,url));
     }
 }
 

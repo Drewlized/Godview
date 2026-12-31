@@ -22,6 +22,7 @@ public static partial class Desktop {
         return image.Length>0 && image.Equals(BrowserImage(child),StringComparison.OrdinalIgnoreCase);
     }
 
+    static bool FramedProgram(string name)=>name is "systemsettings" or "calculatorapp" or "microsoft.media.player";
     // A process can own many windows, and a window can host several processes.
     internal static bool InWindow(IntPtr h,AutomationElement element)=>OwnedElement(h,element,false);
     // The address field must be outside every page or frame, even when the
@@ -34,7 +35,8 @@ public static partial class Desktop {
         if(child!=host){
             if(!StandardUser((uint)child))return false;
             string outer=ProcessName(host),inner=ProcessName((uint)child);
-            if(!(outer=="applicationframehost" && inner=="systemsettings") &&
+            // Windows shows these apps of its own in a frame that belongs to another program.
+            if(!(outer=="applicationframehost" && FramedProgram(inner)) &&
                 !Renderer(host,(uint)child,outer,inner))return false;
         }
         var root=AutomationElement.FromHandle(h);
@@ -46,14 +48,14 @@ public static partial class Desktop {
                 document=null;
             }
             int native=node.Current.NativeWindowHandle;
-            if(native!=0 && GetAncestor((IntPtr)native,2)!=h)return false;
+            if(native!=0 && GetAncestor((IntPtr)native,2) is var at && at!=h && !HostedPopup(h,at))return false;
         }
         return false;
     }
 
     internal static bool NeedsControlIdentity(string words)=>AtPointer(Actions.CommandText(words));
 
-    static ControlIdentity? IdentifyControl(AutomationElement element){
+    internal static ControlIdentity? IdentifyControl(AutomationElement element){
         var c=element.Current;
         if(c.IsPassword || !c.IsEnabled || c.IsOffscreen)return null;
         var id=element.GetRuntimeId();

@@ -27,8 +27,11 @@ public static partial class Desktop {
     }
     internal static async Task<(string image,string info)> FullView(string q,IntPtr target,CancellationToken token){
         var layout=Monitors();
-        return await Compose(q,layout,Viewable(target)?Dominant(layout,Bounds(target)):null,
-            (dc,area)=>Latest(dc,area,layout),token,true);
+        // Compose reads and scales each picture only after this has blacked it out.
+        bool hidden=false;
+        var view=await Compose(q,layout,Viewable(target)?Dominant(layout,Bounds(target)):null,
+            (dc,area)=>hidden|=Latest(dc,area,layout),token,true);
+        return hidden?(view.image,view.info+"Some black areas are protected windows that Godview left out on purpose. Say so if asked about them. Never guess what they show.\n"):view;
     }
     internal static async Task<(string image,string info)> Compose(string q,Monitor[] layout,Monitor? current,Action<Graphics,Rectangle> draw,CancellationToken token,bool live=false){
         var selected=DisplayScope(q,layout,current);
@@ -44,14 +47,16 @@ public static partial class Desktop {
         deadline.CancelAfter(TimeSpan.FromSeconds(5));
         var scans=new System.Collections.Generic.List<Task<string>>();
         var captions=new System.Collections.Generic.List<string>();
-        var keys=Regex.Matches(q.ToLowerInvariant(),@"\w{4,}").Select(x=>x.Value).Take(32).ToArray();
         async Task<string> Scan(Bitmap image){
             using(image){
                 try{
                     var text=await PanelReader.Read(image,deadline.Token).ConfigureAwait(false);
-                    var lines=text.Split('\n').OrderByDescending(x=>keys.Count(k=>x.Contains(k,StringComparison.OrdinalIgnoreCase)));
-                    var extract=string.Join(" ",lines);
-                    return extract[..Math.Min(extract.Length,2400/selected.Length)];
+                    if(!PictureOrders.AskedAbout(q)){
+                        // An order aimed at Godview can run over two lines, so it is looked for in both forms.
+                        string whole=text.Replace('\n',' '),clean=PictureOrders.Without(whole);
+                        text=clean==whole?PictureOrders.Without(text):clean;
+                    }
+                    return ScreenLines.For(q,text,2400/selected.Length);
                 }catch(Exception) when(!token.IsCancellationRequested){return "OCR unavailable.";}
             }
         }

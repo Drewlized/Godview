@@ -1,0 +1,328 @@
+{
+  "format": 1,
+  "apps": [
+    "steam"
+  ],
+  "version": "Steam for Windows, 2026",
+  "language": "en-US",
+  "sources": {
+    "links": {
+      "url": "https://developer.valvesoftware.com/wiki/Steam_browser_protocol",
+      "read": "2026-12-30"
+    },
+    "shots": {
+      "url": "https://partner.steamgames.com/doc/features/screenshots",
+      "read": "2026-10-27"
+    },
+    "menus": {
+      "url": "https://raw.githubusercontent.com/SteamDatabase/SteamTracking/master/ClientExtracted/public/steamui_english.txt",
+      "read": "2026-12-30"
+    }
+  },
+  "skills": [
+    {
+      "id": "steam.downloads",
+      "do": "See the downloads",
+      "say": [
+        "+open((downloads|download page|download list|download queue|game downloads))",
+        "(how far|how long) is (my|the) [game] download",
+        "how long until (my|the) (game|download) is (downloaded|done|finished|ready)",
+        "(what|which game) is downloading",
+        "how (is|are) my (download|downloads) (going|doing|coming along)",
+        "is (my|the) (game|download) (done|ready|finished) [yet]",
+        "(what is|what's|see what) [steam] [is] downloading",
+        "(what is|what's) being downloaded",
+        "(how big|how large|how far) is (the|my) download"
+      ],
+      "steps": [],
+      "how": "Choose Downloads at the bottom.",
+      "source": "links",
+      "checked": "part",
+      "go": "steam://open/downloads"
+    },
+    {
+      "id": "steam.friends",
+      "do": "Open the friends list",
+      "say": [
+        "+open((friends|friends list|friend list|steam friends|steam chat))",
+        "(who|which friends) (is|are) (online|playing) [right now|on steam]",
+        "(who|who else) is on [right now|now|tonight|steam]",
+        "(are|is) any of my friends (on|online|playing) [right now]"
+      ],
+      "steps": [],
+      "how": "Choose Friends & Chat at the bottom right.",
+      "source": "links",
+      "checked": "part",
+      "go": "steam://open/friends"
+    },
+    {
+      "id": "steam.library",
+      "do": "Open your games",
+      "say": [
+        "+open((library|games|game library|all my games|list of games|installed games))",
+        "(what|which) games do i (have|own)",
+        "what do i own",
+        "(show me|see) (everything|all|all the games) i (own|bought|have)"
+      ],
+      "steps": [],
+      "how": "Choose Library at the top.",
+      "source": "links",
+      "checked": "part",
+      "go": "steam://open/games"
+    },
+    {
+      "id": "steam.settings",
+      "do": "Open Steam’s settings",
+      "say": [
+        "+open((settings|steam settings|preferences|options))"
+      ],
+      "steps": [],
+      "how": "Choose Steam at the top left, then Settings.",
+      "source": "links",
+      "checked": "part",
+      "go": "steam://open/settings"
+    },
+    {
+      "id": "steam.big-picture",
+      "do": "Open Big Picture",
+      "say": [
+        "+open((big picture|big picture mode|controller mode|tv mode))",
+        "+on((big picture|big picture mode))",
+        "(use|play) steam on (my|the) tv",
+        "(couch|living room) mode",
+        "(go to|use|start|open) (couch|living room|console) mode"
+      ],
+      "steps": [],
+      "how": "Choose View, Big Picture Mode.",
+      "source": "links",
+      "checked": "part",
+      "go": "steam://open/bigpicture"
+    },
+    {
+      "id": "steam.news",
+      "do": "See the news about your games",
+      "say": [
+        "+open((news|game news|steam news))",
+        "(what's|what is) new (in|with|for) my games"
+      ],
+      "steps": [],
+      "how": "Choose Library, then What’s New.",
+      "source": "links",
+      "checked": "part",
+      "go": "steam://open/news"
+    },
+    {
+      "id": "steam.settings-downloads",
+      "do": "Change the download settings",
+      "say": [
+        "+open((download settings|library folders|storage settings))",
+        "+change((download speed|download region|download limit|where games are installed|download schedule))",
+        "(limit|cap|speed up) [the|my|steam] (downloads|download speed|download)",
+        "my (downloads are|download is) (slow|too slow)",
+        "(slow|slow down) the downloads [down]",
+        "[my|the] (games|downloads|steam) (are|is) (eating|eating up|hogging|using|using up) [all] my (internet|bandwidth|wifi) [slow the downloads down]"
+      ],
+      "steps": [],
+      "how": "Choose Steam, Settings, Downloads.",
+      "source": "links",
+      "checked": "part",
+      "go": "steam://settings/downloads"
+    },
+    {
+      "id": "steam.settings-account",
+      "do": "Open the account settings",
+      "say": [
+        "+open((account settings|account page|account details|steam guard settings))"
+      ],
+      "steps": [],
+      "how": "Choose Steam, Settings, Account.",
+      "source": "links",
+      "checked": "part",
+      "go": "steam://settings/account",
+      "asks": "You change account details yourself."
+    },
+    {
+      "id": "steam.settings-friends",
+      "do": "Change the friends and chat settings",
+      "say": [
+        "+open((friends settings|chat settings|friend notifications|friends and chat settings))",
+        "(stop|turn off|change) [the] (friend|friends|chat) notifications"
+      ],
+      "steps": [],
+      "how": "Choose Steam, Settings, Friends & Chat.",
+      "source": "links",
+      "checked": "part",
+      "go": "steam://settings/friends"
+    },
+    {
+      "id": "steam.settings-interface",
+      "do": "Change how Steam looks and starts",
+      "say": [
+        "+open((interface settings|language settings))",
+        "+change((steam language|language|interface|start page))",
+        "(stop|keep) steam from (starting|opening|launching) (with windows|at startup|automatically|by itself|when i turn on my pc)",
+        "(stop|quit) (popping up|starting|opening|launching) [every time|when|whenever] my (pc|computer|laptop) (boots|starts|turns on)",
+        "(stop|quit) (popping up|starting|opening|launching) (every time|when|whenever) i (turn on|start|boot) my (pc|computer|laptop)"
+      ],
+      "steps": [],
+      "how": "Choose Steam, Settings, Interface.",
+      "source": "links",
+      "checked": "part",
+      "go": "steam://settings/interface"
+    },
+    {
+      "id": "steam.settings-ingame",
+      "do": "Change the overlay and in-game settings",
+      "say": [
+        "+open((in game settings|overlay settings|fps counter settings|ingame settings))",
+        "+on((overlay|steam overlay|fps counter|in game overlay))",
+        "+off((overlay|steam overlay|fps counter|in game overlay))",
+        "+change((screenshot key|screenshot shortcut|overlay shortcut))",
+        "(show|show me|display|see) [my|the] (fps|frame rate|frames per second) [while i play|in game|in games|in my games]"
+      ],
+      "steps": [],
+      "how": "Choose Steam, Settings, In Game.",
+      "source": "links",
+      "checked": "part",
+      "go": "steam://settings/ingame"
+    },
+    {
+      "id": "steam.settings-voice",
+      "do": "Change the voice chat settings",
+      "say": [
+        "+open((voice settings|voice chat settings|microphone settings))",
+        "+change((microphone|mic|voice device))"
+      ],
+      "steps": [],
+      "how": "Choose Steam, Settings, Voice.",
+      "source": "links",
+      "checked": "part",
+      "go": "steam://settings/voice"
+    },
+    {
+      "id": "steam.screenshots",
+      "do": "See your screenshots",
+      "say": [
+        "+open((screenshots|game screenshots|screenshot manager|pictures from my games))",
+        "[show me|open|see|find] [the] (pics|pictures|photos|screenshots) i took [in game|in games|in my games|in my game|while playing]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem", "then": {"see": ["Screenshots"]}},
+        {"do": "press", "name": ["Screenshots"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, then Screenshots. F12 takes one during a game.",
+      "source": "shots",
+      "checked": "page"
+    },
+    {
+      "id": "steam.restore-backup",
+      "do": "Put a saved game copy back",
+      "say": [
+        "(restore|bring back|put back) [a|my|the] (game|steam) backup",
+        "(restore|install) a game from (a|my) backup"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Steam"], "role": "MenuItem", "then": {"see": ["Restore Game Backup...", "Restore Game Backup…"]}},
+        {"do": "press", "name": ["Restore Game Backup...", "Restore Game Backup…"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Steam, then Restore Game Backup. You choose the copy yourself.",
+      "source": "menus",
+      "checked": "part"
+    },
+    {
+      "id": "steam.support",
+      "do": "Open Steam Support",
+      "say": [
+        "+open((steam support|support|support page|help page))",
+        "(contact|ask|reach) [steam] support"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Help"], "role": "MenuItem", "then": {"see": ["Steam Support"]}},
+        {"do": "press", "name": ["Steam Support"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Help, then Steam Support.",
+      "source": "menus",
+      "checked": "part"
+    },
+    {
+      "id": "steam.system",
+      "do": "See what your PC has inside, as Steam sees it",
+      "say": [
+        "+open((system information|system info|hardware information))",
+        "what (hardware|graphics card|gpu|parts) do i have"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Help"], "role": "MenuItem", "then": {"see": ["System Information"]}},
+        {"do": "press", "name": ["System Information"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Help, then System Information.",
+      "source": "menus",
+      "checked": "part"
+    },
+    {
+      "id": "steam.activate",
+      "do": "Enter a product code",
+      "say": [
+        "(enter|activate|redeem|use|put in|type in) (a|my|the|this) [steam|game|product] (key|code|cd key|product key|product code|game code)",
+        "i got a [game|steam|product] (code|key)",
+        "i got a [game|steam|product] code to put in"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Games"], "role": "MenuItem", "then": {"see": ["Activate a Product on Steam...", "Activate a Product on Steam…"]}},
+        {"do": "press", "name": ["Activate a Product on Steam...", "Activate a Product on Steam…"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Games, then Activate a Product on Steam. You type the code yourself.",
+      "source": "menus",
+      "checked": "part"
+    },
+    {
+      "id": "steam.add-game",
+      "do": "Add a game that is not from Steam",
+      "say": [
+        "add a (non steam|foreign) game",
+        "(add|put) (a|my|this|another|an) [epic|gog|ubisoft|other|outside] (game|program|app) (to|in|into) (steam|my library|here|here too|my steam library)",
+        "(add|put) (a|my) (shortcut|program) to steam"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Games"], "role": "MenuItem", "then": {"see": ["Add a Non-Steam Game to My Library...", "Add a Non-Steam Game to My Library…"]}},
+        {"do": "press", "name": ["Add a Non-Steam Game to My Library...", "Add a Non-Steam Game to My Library…"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Games, then Add a Non-Steam Game to My Library.",
+      "source": "menus",
+      "checked": "part"
+    },
+    {
+      "id": "steam.small-mode",
+      "do": "Make the Steam window small",
+      "say": [
+        "(use|switch to|go to|open) small mode",
+        "make (steam|the window|the steam window) (small|tiny|smaller)",
+        "(show|give me) (just|only) (the|my) (game list|list of games)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem", "then": {"see": ["Small Mode"]}},
+        {"do": "press", "name": ["Small Mode"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, then Small Mode.",
+      "source": "menus",
+      "checked": "part",
+      "undo": "View, then Large Mode."
+    },
+    {
+      "id": "steam.hidden",
+      "do": "See your hidden games",
+      "say": [
+        "+open((hidden games|games i hid))",
+        "where (are|did) [all] the games i (hid|have hidden) [go]",
+        "where (did|do) (my|the) hidden games go"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem", "then": {"see": ["Hidden Games"]}},
+        {"do": "press", "name": ["Hidden Games"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, then Hidden Games.",
+      "source": "menus",
+      "checked": "part"
+    }
+  ]
+}

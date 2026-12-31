@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles the app's real choice of the next step against the scripted window in Program.cs. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/SeenControls.cs" />
+  </ItemGroup>
+  <UsingTask TaskName="TakeEnd" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup><From Required="true" /><Start Required="true" /><Head Required="true" /><To Required="true" /></ParameterGroup>
+    <Task>
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        string text=System.IO.File.ReadAllText(From);
+        int at=text.IndexOf(Start,System.StringComparison.Ordinal);
+        if(at<0)Log.LogError(Start+" was not found in "+From);
+        else System.IO.File.WriteAllText(To,Head+text.Substring(at));
+      ]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="TakeNext" BeforeTargets="CoreCompile">
+    <TakeEnd From="../../src/Operator.cs" Start="    internal static bool Sequence(string goal)" To="$(IntermediateOutputPath)Next.g.cs"
+      Head="using System.Diagnostics%3B using System.Text.Json%3B using System.Text.RegularExpressions%3B namespace DrewOrbit%3B internal static partial class Operator{&#10;" />
+    <ItemGroup><Compile Include="$(IntermediateOutputPath)Next.g.cs" /></ItemGroup>
+  </Target>
+</Project>

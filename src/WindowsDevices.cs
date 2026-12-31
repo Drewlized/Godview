@@ -142,6 +142,11 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
         string action=request.Action;
         var players=(await hardware.Players(token)).Where(p=>request.Scope=="" || p.App.Equals(request.Scope,StringComparison.OrdinalIgnoreCase))
             .Select(p=>(Player:p,p.State)).ToArray();
+        if(request.Title!=""){
+            var match=new List<(IWindowsPlayer Player,PlayerState State)>();
+            foreach(var p in players)if(WindowsControl.Fits(request.Title,await p.Player.Title(token)))match.Add(p);
+            players=match.ToArray();
+        }
         if(players.Length==0)return null;
         var playing=players.Where(p=>p.State==PlayerState.Playing).Select(p=>p.Player).ToArray();
         if(action=="read"){
@@ -155,8 +160,52 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
         if(action=="play" && playing.Length>0)return playing[0].App+" is already playing.";
         if(action=="pause" && playing.Length==0)return "Nothing is playing"+(request.Scope==""?".":" in "+players[0].Player.App+".");
         var choices=playing.Length>0?playing:players.Select(p=>p.Player).ToArray();
-        if(choices.Length>1)return Which(action,choices,playing.Length>0);
-        var player=choices[0];string app=player.App;
+        // "Pause" with two apps playing means silence. Anything else goes to the one Windows lists first, the last one used.
+        if(choices.Length>1 && action=="pause"){
+            var said=new List<string>();
+            foreach(var each in choices)said.Add(await Send(each,action,token));
+            return string.Join(" ",said);
+        }
+        return await Send(choices.FirstOrDefault(p=>p.Can(action))??choices[0],action,token);
+    }
+    internal static bool Shows(string window,string media)
+    {
+        static string Plain(string s)=>System.Text.RegularExpressions.Regex.Replace(s.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
+        string title=Plain(media.EndsWith('…')?media[..^1]:media),shown=Plain(window);
+        if(title.Length<2)return false;
+        // The artist can stand behind the title: "Red Mountain by Anna".
+        return shown.Contains(title) || title.LastIndexOf(" by ",StringComparison.Ordinal) is >1 and var by && shown.Contains(title[..by]);
+    }
+    internal async Task<bool> Plays(string app,CancellationToken token)
+    {
+        try{return (await hardware.Players(token)).Any(p=>p.App==app && p.State==PlayerState.Playing);}catch(Exception)when(!token.IsCancellationRequested){return false;}
+    }
+    /// <summary>Nothing that this could change: no player at all, or nothing to pause.</summary>
+    internal async Task<bool> Silent(string action,CancellationToken token)
+    {
+        try{var all=await hardware.Players(token);return all.Count==0 || action=="pause" && all.All(p=>p.State!=PlayerState.Playing);}catch(Exception)when(!token.IsCancellationRequested){return true;}
+    }
+    /// <summary>Plays or pauses what this one app has loaded. Null when it has nothing, so the page's own button can be tried.</summary>
+    internal async Task<string?> Loaded(string app,string action,CancellationToken token,string? window=null)
+    {
+        IWindowsPlayer[] players;
+        try{players=(await hardware.Players(token)).Where(p=>p.App==app).ToArray();}catch(Exception)when(!token.IsCancellationRequested){return null;}
+        // A browser lists the tab that made sound last. With a window title, only what that window shows counts.
+        if(window!=null){
+            var shown=new List<IWindowsPlayer>();
+            foreach(var p in players)try{if(Shows(window,await p.Title(token)))shown.Add(p);}catch(Exception)when(!token.IsCancellationRequested){}
+            players=shown.ToArray();
+        }
+        if(players.Length==0)return null;
+        bool playing=players.Any(p=>p.State==PlayerState.Playing);
+        if(action=="play" && playing)return "It’s already playing.";
+        if(action=="pause" && !playing)return null; // Another app can be the one that is heard.
+        var one=players.FirstOrDefault(p=>(p.State==PlayerState.Playing)==(action=="pause") && p.Can(action));
+        return one==null?null:await Send(one,action,token);
+    }
+    async Task<string> Send(IWindowsPlayer player,string action,CancellationToken token)
+    {
+        string app=player.App;
         if(!player.Can(action))return app+" doesn’t offer that right now.";
         string before=action is "next" or "previous"?await player.Title(token):"";
         token.ThrowIfCancellationRequested();
@@ -164,6 +213,12 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
         bool? sent;
         try{sent=await player.Send(action);}catch(Exception){sent=null;}
         if(sent==false)return app+" didn’t accept that. I didn’t try again.";
+        if(action=="replay"){
+            if(sent==null)return "I asked "+app+" to start again from the beginning once, but couldn’t confirm it.";
+            // Paused, it would only stand at the beginning.
+            if(player.State!=PlayerState.Playing && player.Can("play")){token.ThrowIfCancellationRequested();try{await player.Send("play");}catch(Exception){}}
+            return "From the beginning"+(await player.Title(CancellationToken.None) is {Length:>0} title?": "+title+".":", in "+app+".");
+        }
         for(int i=0;i<20;i++){
             try{
                 if(action is "pause" or "play"){
@@ -175,14 +230,5 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
         }
         return action is "pause" or "play"?app+" didn’t confirm that it "+(action=="play"?"started":"paused")+". I asked once. Please check it before asking again.":
             "I asked "+app+" for the "+action+" track once, but couldn’t confirm that it changed. Please check it before asking again.";
-    }
-    static string Which(string action,IWindowsPlayer[] choices,bool playing)
-    {
-        string say=playing?" playing":" paused";
-        var apps=choices.Select(p=>p.App).Distinct().ToArray();
-        if(apps.Length==1)return $"{apps[0]} has {choices.Length} players{say}. Please choose the one you mean in its own window.";
-        string example=apps.Select(a=>action switch{"pause"=>"pause "+a,"play"=>"resume "+a,_=>action+" song on "+a})
-            .FirstOrDefault(x=>WindowsControl.Parse(x,_=>null)!=null)??"";
-        return "More than one app is"+say+": "+string.Join(" and ",apps)+"."+(example==""?" Please choose the one you mean in its own window.":" Say which one, for example “"+example+"”.");
     }
 }

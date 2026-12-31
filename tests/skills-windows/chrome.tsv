@@ -1,0 +1,66 @@
+# app	skill	start	words	expect
+chrome	browser.new-tab	1	open a new tab	title:^New Tab
+chrome	browser.reopen-tab	3 Ctrl+W	reopen the tab I just closed	title:Page one
+chrome	browser.next-tab	3	next tab	title:Page two
+chrome	browser.previous-tab	3 Ctrl+2	previous tab	title:Page one
+chrome	browser.last-tab	5	go to the last tab	title:Page five
+chrome	browser.tab-1	9 Ctrl+9	go to the first tab	title:Page one
+chrome	browser.tab-2	9 Ctrl+9	go to the second tab	title:Page two
+chrome	browser.tab-3	9 Ctrl+9	go to the third tab	title:Page three
+chrome	browser.tab-4	9 Ctrl+9	go to the fourth tab	title:Page four
+chrome	browser.tab-5	9 Ctrl+9	go to the fifth tab	title:Page five
+chrome	browser.tab-6	9 Ctrl+9	go to the sixth tab	title:Page six
+chrome	browser.tab-7	9 Ctrl+9	go to the seventh tab	title:Page seven
+chrome	browser.tab-8	9 Ctrl+9	go to the eighth tab	title:Page eight
+chrome	browser.tab-left	3 Ctrl+2	move this tab to the left	left:Page two<Page one
+chrome	browser.tab-right	3	move this tab to the right	left:Page two<Page one
+chrome	browser.new-window	1	open a new window	windows:1
+chrome	browser.bookmark	1	bookmark this page	title:^(Bookmark|Favorite) added|^Edit favorite
+chrome	browser.bookmark-all	3	bookmark all tabs	title:all tabs
+chrome	browser.bookmarks-bar	1	show the bookmarks bar	new:Bookmarks
+chrome	browser.bookmarks	1	open my bookmarks	title:bookmarks|favorites
+chrome	browser.history	1	show my history	title:history
+chrome	browser.downloads	1	show my downloads	title:download
+chrome	browser.find	1	open the find bar	focus:Find
+chrome	browser.find-what	1	find the word pancakes on this page	value:Find=pancakes
+chrome	browser.find-next	1 Ctrl+F "pancakes" Enter	go to the next match	+Result 3 of 3
+chrome	browser.find-previous	1 Ctrl+F "pancakes" Enter	go to the previous match	+Result 1 of 3
+chrome	browser.zoom-in	1	zoom in	+zoom 110
+chrome	browser.zoom-out	1	zoom out	+zoom 90
+chrome	browser.zoom-reset	1 Ctrl+0	reset the zoom	+zoom 100
+chrome	browser.full-screen	1	go full screen	full
+chrome	browser.reload	1	refresh the page	+loaded 2
+chrome	browser.reload-hard	1	hard refresh	+loaded 2
+chrome	browser.address-bar	1	go to the address bar	focus:Address and search bar
+chrome	browser.home	1	go to the home page	title:New Tab
+chrome	browser.save-page	1	save this page	title:^Save As
+chrome	browser.source	1	show the page source	title:view-source|page1.html
+chrome	browser.developer-tools	1	open the developer tools	+Elements
+chrome	browser.open-file	1	open a file in the browser	title:^Open$
+chrome	browser.top	1 End	scroll to the top	+at the top
+chrome	browser.bottom	1	scroll to the bottom	+at the bottom
+chrome	browser.caret	1	turn on caret browsing	title:caret browsing
+chrome	browser.profile	1	switch profile	+Open Guest profile
+chrome	browser.page-back	1 Enter ~800	go back a page	title:Page one
+chrome	browser.page-forward	1 Enter ~800 Alt+Left ~500	go forward a page	title:Page two
+chrome	chrome.task-manager	1	open the chrome task manager	title:Task Manager
+chrome	chrome.extensions	1	open my extensions	title:Extensions
+chrome	chrome.translate	1	translate this page	+Translate this page?
+chrome	chrome.theme	1	change the chrome theme	+Customize Chrome*
+chrome	chrome.split-view	3	open split view	title:Choose a tab
+chrome	chrome.help	1	open chrome help	title:Chrome Help
+chrome	chrome.reading-mode	1	open reading mode	+Reading mode*
+chrome	chrome.side-bookmarks	1	show my bookmarks at the side	+Search bookmarks
+chrome	chrome.settings	1	open chrome settings	title:Settings
+chrome	chrome.performance	1	open chrome performance	title:Performance
+chrome	chrome.set-search	1	make DuckDuckGo the main search engine	title:Search engine
+chrome	chrome.set-startup	1	continue where I left off when Chrome starts	title:On startup
+chrome	chrome.set-passwords	1	show me my saved passwords	title:Autofill
+chrome	chrome.set-privacy	1	open the privacy settings	title:^Settings
+chrome	chrome.set-look	1	change my home page	title:Appearance
+chrome	chrome.set-languages	1	change the browser language	title:Languages
+chrome	chrome.set-downloads	1	change where my downloads go	title:Settings.*Downloads
+chrome	chrome.set-system	1	turn off hardware acceleration	title:System
+chrome	chrome.set-default	1	make Chrome my default browser	title:Default browser
+chrome	chrome.set-access	1	turn on live captions	title:Accessibility
+chrome	chrome.print	1	save this page as a PDF	+Destination

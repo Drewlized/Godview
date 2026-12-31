@@ -26,12 +26,14 @@ public sealed partial class AudioSetup : Window
 {
     // WinMM indexes change when devices are unplugged. Save the Windows endpoint
     // ID and resolve it before each recording or playback, including after sleep.
-    sealed record Config(string Mic="", string Speakers="", float Gain=1,string Language="en",string WhisperModel="default",bool Cue=false);
+    sealed record Config(string Mic="", string Speakers="", float Gain=1,string Language="en",string WhisperModel="default",bool Cue=false,bool? RemovePcSound=null);
+    // Waits for --echo-check on a real PC. Only a choice the person made is saved, so a later version can turn it on for
+    // everybody who never touched the switch, and an "off" stays off.
+    const bool RemovesPcSound=false;
     sealed record Endpoint(int Index,string Id,string Name);
     internal sealed record HardwareRoute(string Microphone,string Speakers,string MicrophoneFingerprint,
         string SpeakerFingerprint,int MicrophoneIndex,int SpeakerIndex,string Language,string WhisperModel,float Gain);
-    static readonly string SettingsFile=Path.Combine(
-        AppPaths.LocalDataRoot,"DrewOrbit","audio.json");
+    static string SettingsFile=>AppPaths.Audio;
     static readonly object SettingsWriteGate=new();
     internal static double LastSettingsWriteMs {get;private set;}
 
@@ -129,6 +131,7 @@ public sealed partial class AudioSetup : Window
         var selected=ModelStatus(settings.WhisperModel,voice.Language)==""?settings.WhisperModel:"default";
         voice.WhisperModel=selected;
         ListeningCue.Enabled=settings.Cue;
+        voice.RemovePcSound=settings.RemovePcSound??RemovesPcSound;
         voice.Gain=Math.Clamp(settings.Gain,.25f,4);
         // Persist the stable endpoint IDs, but defer WinMM index discovery until the
         // first capture/playback worker. Startup and settings restoration must not enumerate
@@ -357,6 +360,7 @@ public sealed partial class AudioSetup : Window
             && RecognitionIds.Where(id=>id.EndsWith(".en")).All(id=>ModelStatus(id,"auto")!=""&&ModelStatus(id,"es")!="")
             && ModelStatus("unknown","en")!=""&&ModelStatus("default","auto")==""&&ModelInstaller.CheckManifest();
     }
+    readonly CheckBox pcSound=new(){Content=new TextBlock{Text="Take videos and music on this PC out of the microphone",TextWrapping=TextWrapping.Wrap},Margin=new Thickness(0,5,0,5),Foreground=white};
     readonly CheckBox cue=new(){Content="Play a soft sound when listening starts",Margin=new Thickness(0,10,0,5),Foreground=white};
     readonly ComboBox recognizer=new(){Height=36,FontSize=12,MaxDropDownHeight=315};
     readonly TextBlock modelHint=Text("",12,dim);
@@ -376,7 +380,7 @@ public sealed partial class AudioSetup : Window
         recognizer.Items.Clear();
         foreach(string id in RecognitionIds){
             string why=ModelStatus(id,lang);
-            string title=id=="default"?"Automatic · Orbit defaults":
+            string title=id=="default"?"Automatic · Godview picks":
                 (id=="large-v3-turbo"?"Turbo (large v3)":char.ToUpperInvariant(id[0])+id[1..].Replace(".en","").Replace("-"," "))+
                 (id.EndsWith(".en")?" · English only":" · Multilingual");
             bool downloadable=why.StartsWith("Not installed",StringComparison.Ordinal);
@@ -415,7 +419,7 @@ public sealed partial class AudioSetup : Window
     Action? restoreSpeaker;
     readonly List<float> samples=new();
     double displayed;
-    bool closed,settingsLoadFailed,settingsChanged,initializing=true;
+    bool closed,settingsLoadFailed,settingsChanged,chosePcSound,initializing=true;
     string? settingsLoadError;
     System.Windows.Controls.Primitives.Popup? choices;
 
@@ -426,14 +430,14 @@ public sealed partial class AudioSetup : Window
         StyleDropdown(language);
         Title="Audio · Godview";
         AutomationProperties.SetName(this,"Audio · Godview");
-        Width=424; SizeToContent=SizeToContent.Height; MaxHeight=SystemParameters.WorkArea.Height;
+        Width=424; SizeToContent=SizeToContent.Height;
         FontFamily=new FontFamily("Segoe UI Variable Text, Segoe UI"); Foreground=white; FontSize=14;
         WindowStyle=WindowStyle.None; AllowsTransparency=true; ResizeMode=ResizeMode.NoResize;
         Background=Brushes.Transparent; ShowInTaskbar=false; Topmost=true; UseLayoutRounding=true;
         WindowStartupLocation=WindowStartupLocation.CenterOwner;
-        var panel=new StackPanel{Margin=new Thickness(23,19,23,20)};
+        var panel=new StackPanel{Margin=new Thickness(23,0,17,0)};
         Content=new Border{Background=ink,CornerRadius=new CornerRadius(25),BorderThickness=new Thickness(1.4),
-            BorderBrush=Paint("344859"),Child=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto}};
+            BorderBrush=Paint("344859"),Child=new ScrollViewer{Margin=new Thickness(0,19,6,20),Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto}};
         var title=Text("Audio",24,white,true);
         title.MouseLeftButtonDown+=(_,_)=>DragMove();
         refresh.Click+=(_,_)=>RefreshEndpoints(mic.Id,speakers.Id);
@@ -531,6 +535,10 @@ public sealed partial class AudioSetup : Window
         cue.Checked+=(_,_)=>{if(!initializing)settingsChanged=true;};
         cue.Unchecked+=(_,_)=>{if(!initializing)settingsChanged=true;};
         panel.Children.Add(cue);
+        pcSound.IsChecked=voice.RemovePcSound;
+        pcSound.Checked+=(_,_)=>{if(!initializing)settingsChanged=chosePcSound=true;};
+        pcSound.Unchecked+=(_,_)=>{if(!initializing)settingsChanged=chosePcSound=true;};
+        panel.Children.Add(pcSound);
         recognizer.SelectionChanged+=(_,_)=>{
             if(!initializing)settingsChanged=true;
             modelHint.Text=ChosenModel=="default"?
@@ -753,6 +761,10 @@ public sealed partial class AudioSetup : Window
         foreach(var model in ModelDownloads.Models)
         {
             string id=model.Id;
+            if(id==ModelInstaller.Hush)
+                Note($"Helps to hear a short “stop” while a TV or another voice talks on. {Size(ModelInstaller.ComponentBytes(id))}, comes with the speech models. Without it, everything else works.");
+            if(id==ModelInstaller.Cohere)
+                Note($"Recommended for exact words in English. It downloads {Size(ModelInstaller.ComponentBytes(id))} and uses about 1.4 GB of memory while Godview runs. Godview starts using it by itself. Without it, Parakeet writes your words.");
             if(id=="kokoro-int8")
             {
                 Note("2. Optional voices. Windows System works without this pack. After installation, select a Kokoro voice in Settings and play a preview.");
@@ -890,7 +902,7 @@ public sealed partial class AudioSetup : Window
     }
     void Save()
     {
-        var settings=new Config(mic.Id,speakers.Id,(float)gain.Value,Voice.Languages[language.SelectedIndex],ChosenModel,cue.IsChecked==true);
+        var settings=new Config(mic.Id,speakers.Id,(float)gain.Value,Voice.Languages[language.SelectedIndex],ChosenModel,cue.IsChecked==true,chosePcSound?pcSound.IsChecked==true:ReadConfig().RemovePcSound);
         if(ModelStatus(settings.WhisperModel,settings.Language)!=""){PopulateModels(settings.WhisperModel);Notice("Model unavailable. Review the selection.",true);return;}
         if(changedVoice)
         {

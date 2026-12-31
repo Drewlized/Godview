@@ -20,20 +20,22 @@ public static partial class Desktop{
             term=current.Groups[1].Value;
         }
         if(!photos && !q.Contains("google"))return null;
-        return(term,photos);
+        return(Actions.WithoutPlease(term),photos);
     }
     internal static string GoogleInTab(IntPtr h,string text,bool photos,CancellationToken ct,Action<string> log){
-        ct.ThrowIfCancellationRequested();var page=WebPage(h);var original=Val(page);
+        ct.ThrowIfCancellationRequested();var page=FirstPage(h,ct,WebPage);var original=Val(page);
         var url="https://www.google.com/search?"+(photos?"udm=2&":"")+"q="+Uri.EscapeDataString(text);
         BrowserFocus(h,ct,log);ct.ThrowIfCancellationRequested();
         Send(Key(17),Key(76),Key(76,2),Key(17,2));
-        ct.WaitHandle.WaitOne(165);ct.ThrowIfCancellationRequested();RequireFocus(h);
+        ShortPause.Wait(()=>AutomationElement.FocusedElement is {} at && AddressField(h,page,at),400,ct); // It goes on as soon as the field is there.
+        ct.ThrowIfCancellationRequested();RequireFocus(h);
         var field=AutomationElement.FocusedElement;
         Check(h);
         if(field==null || !AddressField(h,page,field) || Val(page)!=original)throw Error("I couldn't confirm the browser address field.");
         log("verified address field");var activity=Measure();
         var keys=url.SelectMany(c=>new[]{Key(0,4,c),Key(0,6,c)}).ToArray();
         ct.ThrowIfCancellationRequested();activity.RequireUnchanged();Send(keys);
+        // The browser may still add its own suggestion to the address, so this pause stays.
         ct.WaitHandle.WaitOne(190);ct.ThrowIfCancellationRequested();RequireFocus(h);
         if(!AddressField(h,page,field)||Val(field)!=url || Val(page)!=original)throw Error("The typed address didn't match. I didn't submit it.");
         log("verified text");Send(Key(13),Key(13,2));

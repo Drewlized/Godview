@@ -1,0 +1,65 @@
+# app	skill	start	words	expect
+# The programs that come with Windows 11. Only for a computer with Windows 11 itself.
+notepad	notepad.new-tab	-	open a new tab	tabs:1
+notepad	notepad.new-window	-	open a new window	windows:1
+notepad	notepad.markdown-tab	-	open a new markdown tab	tabs:1
+notepad	notepad.open	-	open a text file	title:^Open
+notepad	notepad.recent	-	show the recent files	text:^(No recent files|Clear list)$
+notepad	notepad.page-setup	-	open the page setup	title:Page Setup
+notepad	notepad.find	- "abc"	open the find box	text:^Find( |$)
+notepad	notepad.replace	- "abc"	open find and replace	text:^Replace
+notepad	notepad.goto	-	go to a line	new:Go to line*
+notepad	notepad.time-date	-	insert the date and time	title:^\*.*\d+ [AP]M \d+
+notepad	notepad.font	-	change the font	+Family
+notepad	notepad.select-all	- "abc"	select everything	text:^(\d+) of \1 characters$
+notepad	notepad.word-wrap	-	turn off word wrap	tick:View>Word wrap=Off
+notepad	notepad.status-bar	-	hide the status bar	-0 characters
+notepad	notepad.zoom-in	note.txt	zoom in	taller:1
+notepad	notepad.zoom-out	note.txt	zoom out	taller:-1
+notepad	notepad.zoom-reset	note.txt Ctrl+Plus Ctrl+Plus ~500	reset the zoom	taller:-1
+notepad	notepad.style-title	note.md	make this line a title	saved:^# abc
+notepad	notepad.style-subtitle	note.md	make this line a subtitle	saved:^#+ abc
+notepad	notepad.style-heading	note.md	make this line a heading	saved:^#+ abc
+notepad	notepad.style-subheading	note.md	make this line a subheading	saved:^#+ abc
+notepad	notepad.style-body	head.md	make this normal text	saved:^abc
+notepad	notepad.bullets	note.md	make a bullet list	saved:^[-*+] abc
+notepad	notepad.numbers	note.md	make a numbered list	saved:^1[.)] abc
+notepad	notepad.link	note.md	insert a link	text:^(Insert link|Address|URL|Link text)
+notepad	notepad.settings	-	open the notepad settings	+App theme
+photos	photos.rotate	made-up.png	rotate this picture	+300 x 400
+photos	photos.info	made-up.png	show the picture details	new:Info
+photos	photos.scan-text	made-up.png	copy the text from this picture	id:OcrControl
+photos	photos.fit	made-up.png	show the whole picture	new:View actual size
+photos	photos.zoom-100	made-up.png	show the picture at actual size	value:Zoom selection=100%
+photos	photos.zoom-50	made-up.png	show the picture at half size	value:Zoom selection=50%
+photos	photos.zoom-200	made-up.png	zoom to 200 percent	value:Zoom selection=200%
+photos	photos.zoom-400	made-up.png	zoom to 400 percent	value:Zoom selection=400%
+photos	photos.fullscreen	made-up.png	show this picture full screen	full
+photos	photos.slideshow	made-up.png	start a slideshow	+Start slideshow
+photos	photos.filmstrip	made-up.png	show the filmstrip	+Hide Filmstrip
+photos	photos.edit	made-up.png	edit this picture	new:Revert
+photos	photos.open	-	open a picture	title:^Open
+paint	paint.new	-	start a new picture	title:^Untitled
+paint	paint.open	-	open a picture	title:^Open
+paint	paint.import	-	insert a picture	title:^Paste From
+paint	paint.properties	-	open the image properties	title:Image [Pp]roperties|Paint$ ; +Width*
+paint	paint.resize	-	resize the picture	new:Percentage
+paint	paint.crop	- Ctrl+A	crop the picture	
+paint	paint.background	made-up.png	remove the background	+Remove background
+paint	paint.rotate	made-up.png	rotate the picture	+300 × 400px
+paint	paint.rotate-left	made-up.png	rotate the picture to the left	+300 × 400px
+paint	paint.flip	made-up.png	mirror the picture	pixel:349,50=FF0000
+paint	paint.flip-down	made-up.png	flip the picture upside down	pixel:50,249=FF0000
+paint	paint.tool-pencil	-	use the pencil	on:Pencil
+paint	paint.tool-fill	-	use the paint bucket	on:Fill
+paint	paint.tool-text	-	pick the text tool	new:Text toolbar
+paint	paint.tool-eraser	-	use the eraser	on:Eraser
+paint	paint.tool-picker	-	pick the color picker	on:Color picker
+paint	paint.tool-magnifier	-	use the magnifier	on:Magnifier
+paint	paint.layers	-	show the layers	
+paint	paint.gridlines	-	show the gridlines	tick:View>Gridlines=On
+paint	paint.rulers	-	show the rulers	new:-100
+paint	paint.fullscreen	-	show the picture full screen	full
+paint	paint.fit	- Ctrl+PageUp ~500 Ctrl+PageUp ~500	show the whole picture	value:Zoom=101
+paint	paint.settings	-	open the paint settings	+App theme
+notepad	refuse:notepad.settings	- "abc" Ctrl+W ~1500	open the notepad settings	+Don't save ; -App theme

@@ -48,6 +48,7 @@ public static class Apps
         new("Adobe Creative Cloud", @"Adobe\Adobe Creative Cloud\ACC\Creative Cloud.exe", "creative cloud"),
         new("4K Video Downloader+", @"4KDownload\4kvideodownloaderplus\4kvideodownloaderplus.exe", "4K video downloader|four K video downloader"),
         new("FileZilla", @"FileZilla FTP Client\filezilla.exe"),
+        new("Visual Studio Code", @"Microsoft VS Code\Code.exe", "VS Code|V S Code|VSCode"),
         new("Rockstar Games Launcher", @"Rockstar Games\Launcher\LauncherPatcher.exe", "Rockstar|Rockstar Games"),
         new("Paint", "Microsoft.Paint_8wekyb3d8bbwe!App", "Microsoft Paint|MS Paint|M S Paint"),
         new("Clock", "Microsoft.WindowsAlarms_8wekyb3d8bbwe!App"),
@@ -83,24 +84,29 @@ public static class Apps
     {
         if(name=="G-Helper" || name.Length<2 || !Installed.Any(a=>a.Name==name))return false;
         string words=Regex.Replace(request.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
-        string app=Regex.Replace(name.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
-        return app.Length>=2 && (" "+words+" ").Contains(" "+app+" ") &&
+        // "Open 7-Zip" names 7-Zip File Manager as clearly as its full name does, when no other app is called that.
+        string[] names=[name,..new[]{AppNames.WithoutVersion(name),AppNames.Short(name)}.Where(n=>n.Length>0 && n!=name && Find(n)?.Name==name)];
+        return names.Select(n=>Regex.Replace(n.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim()).Any(app=>app.Length>=2 && (" "+words+" ").Contains(" "+app+" ")) &&
             !Regex.IsMatch(name,@"(?i)setup|driver|security|installer|uninstall|update|script|terminal|backup|recovery|reset|cleaner|hardware|firmware|password|shutdown|restart|utility|partition|antivirus|repair");
     }
     public static bool NeedsReview(string name)=>name=="G-Helper" || !Known.Any(a=>a.Name.Equals(name,StringComparison.OrdinalIgnoreCase));
     private static App[] Installed => Cache.Value.GetAwaiter().GetResult();
-    private static string Key(string input) => Regex.Replace(input.ToLowerInvariant(), @"[\s'.+\-’]", "");
+    private static string Key(string input) => AppNames.Key(input);
     private static App? Find(string name)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Length > 120 || name.Any(char.IsControl)) return null;
         string key = Key(name);
-        return Installed.FirstOrDefault(app => app.Names.Any(alias => Key(alias) == key));
+        return Installed.FirstOrDefault(app => app.Names.Any(alias => Key(alias) == key))
+            // "Paramount" for "Paramount+", but never "Notepad" for "Notepad++".
+            ?? (key.Contains('+') ? null : Installed.Where(app => app.Names.Any(alias => Key(alias) == key + "+")).Take(2).ToArray() is [var one] ? one : null)
+            // "GIMP" for "GIMP 3.2.8" and "7-Zip" for "7-Zip File Manager", when only one app is called that.
+            ?? (Installed.Where(app => AppNames.SameProgram(name, app.Name)).Take(2).ToArray() is [var only] ? only : null);
     }
 
     internal static bool SameExecutable(string expected,string? observed)=>
         !string.IsNullOrEmpty(observed) && Path.IsPathFullyQualified(expected) &&
         expected.EndsWith(".exe",StringComparison.OrdinalIgnoreCase) &&
-        expected.Equals(observed,StringComparison.OrdinalIgnoreCase);
+        (expected.Equals(observed,StringComparison.OrdinalIgnoreCase) || PersonalApps.SameApp(expected,observed));
     [DllImport("kernel32.dll")]
     private static extern Microsoft.Win32.SafeHandles.SafeProcessHandle OpenProcess(uint access,bool inherit,int pid);
     [DllImport("kernel32.dll",ExactSpelling=true,CharSet=CharSet.Unicode)]
@@ -155,6 +161,13 @@ public static class Apps
         if(matches.Length!=1 || matches[0]==Helper || NeedsReview(matches[0].Name)&&!NamedLaunch(matches[0].Name,text))return null;
         return matches[0].Name;
     }
+    /// <summary>The everyday name of the installed app with this program file, or null. Never waits for the list.</summary>
+    internal static string? NameOf(string path)
+    {
+        if (path.Length == 0 || !CatalogReady) return null;
+        var own = Installed.Where(a => !a.Packaged && SameExecutable(a.Target, path)).Take(2).ToArray();
+        return own.Length == 1 ? AppNames.WithoutVersion(own[0].Name) : null;
+    }
     internal static bool Has(string name)=>Find(name)!=null;
     internal static string? CanonicalName(string name)=>Find(name)?.Name;
     public static Reply? Match(string text)
@@ -172,6 +185,12 @@ public static class Apps
         return new(prompt, () => Open(app.Name), NeedsReview(app.Name) && !NamedLaunch(app.Name,text)?"Launch app":"Open");
     }
 
+    /// <summary>What an app can be called when somebody asks for it. Waits for nothing.</summary>
+    internal static IReadOnlyCollection<string> SpokenNames()=>Known.Concat(CatalogReady?Installed:[]).SelectMany(a=>a.Names.Append(a.Name)).Concat(Intent.Sites.Keys).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    /// <summary>Only what is really on this PC, for a name that has to be guessed.</summary>
+    internal static IReadOnlyCollection<string> HereNames()=>CatalogReady?Installed.SelectMany(a=>a.Names.Append(a.Name)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray():[];
+    /// <summary>An app that opens without a question. A guess is not enough for any other.</summary>
+    internal static bool OpensFreely(string name)=>Installed.Any(a=>!NeedsReview(a.Name) && a.Names.Append(a.Name).Contains(name,StringComparer.OrdinalIgnoreCase));
     internal static bool CatalogReady=>Cache.IsValueCreated && Cache.Value.IsCompletedSuccessfully;
     // Only an exact installed name that needs no question may open before the sentence ends.
     internal static string? EarlyName(string name){
@@ -181,6 +200,9 @@ public static class Apps
         var found=same.Length==1?InstalledIcon(same[0].Name):null;
         return found!=null && (Known.Any(a=>a.Name.Equals(found,StringComparison.OrdinalIgnoreCase)) || NamedLaunch(found,found))?found:null;
     }
+    // Exactly one installed app or known website has this name, and no longer name begins with it.
+    internal static bool OneName(string name)=>!Intent.Sites.Keys.Any(k=>k.StartsWith(name+" ",StringComparison.OrdinalIgnoreCase)) &&
+        !(CatalogReady && LongerName(name)) && (Intent.Sites.ContainsKey(name) || CatalogReady && EarlyName(name)!=null);
     internal static bool LongerName(string name)=>EarlyLaunch.Letters(name) is var said &&
         Installed.Any(a=>a.Names.Any(n=>EarlyLaunch.Letters(n) is var full && full.Length>said.Length && full.StartsWith(said,StringComparison.Ordinal)) &&
             !a.Names.Any(n=>EarlyLaunch.Letters(n)==said));
@@ -205,7 +227,8 @@ public static class Apps
     static void Launch(string exactName)
     {
         var app = Installed.FirstOrDefault(x => string.Equals(x.Name, exactName, StringComparison.OrdinalIgnoreCase))
-            ?? throw new InvalidOperationException("That app isn’t in Orbit’s local app list.");
+            ?? throw new InvalidOperationException("That app isn’t in my list of apps on this PC.");
+        if (app != Helper && !app.Packaged) app = app with { Target = PersonalApps.Current(app.Target) };
         if (app.Packaged)
         {
             // Windows activates an existing package instance if that app supports it.
@@ -256,6 +279,9 @@ public static class Apps
         using (var verified = VerifyHelper()) if (verified != null) result.Add(Helper);
         var roots = new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.LocalApplicationData }
             .Select(x => Environment.GetFolderPath(x)).Where(Path.IsPathFullyQualified).ToArray();
+        var own = new List<App>();
+        string[]? registered = null;
+        string[] homes = [Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)];
         dynamic? shell = null, folder = null, entries = null;
         try
         {
@@ -279,22 +305,29 @@ public static class Apps
                     {
                         // Additional Start menu apps are user-reviewed. Never accept a raw model path or shortcut arguments.
                         if(title.Length is <2 or >65 || !Regex.IsMatch(title,@"^[\p{L}\p{N} .()_+&'-]+$") ||
-                           Regex.IsMatch(title+" "+id,@"(?i)cmd\b|powershell|shellhost|terminal|console|script|prompt|regedit|wsl\b|python|admin|command|uninstall|remove|cleanup|setup|installer|reset|update|elevat|system32|management|repair|diagnostic|services|task manager|registry|control panel|runas|mshta|rundll|bash|developer|debug|scripting|server|activation|security|environment|automation|visual studio|code\b|system tools|driver|firmware|g-?helper|drew.?orbit"))continue;
+                           Regex.IsMatch(title+" "+PersonalApps.Plain(id,homes),@"(?i)cmd\b|powershell|shellhost|terminal|console|script|prompt|regedit|wsl\b|python|admin|command|uninstall|remove|cleanup|setup|installer|reset|update|elevat|system32|management|repair|diagnostic|services|task manager|registry|control panel|runas|mshta|rundll|bash|developer|debug|scripting|server|activation|security|environment|automation|visual studio|code\b|system tools|driver|firmware|g-?helper|drew.?orbit"))continue;
                         if(Regex.IsMatch(id,@"^[a-zA-Z0-9._-]+_[a-z0-9]{13}![a-zA-Z0-9._-]+$"))result.Add(new(title,id));
                         else if(item.ExtendedProperty("System.Link.TargetParsingPath") is string real && real.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)
                             && roots.Take(2).Any(root=>real.StartsWith(root+@"\",StringComparison.OrdinalIgnoreCase))
                             && !Regex.IsMatch(real,@"(?i)install|unins|setup|update|reset|powershell|terminal|cmd\.exe|bash|admin|helper|remove|repair|regedit|script|compiler|console|debug|system32")
                             && File.Exists(real) && string.IsNullOrWhiteSpace(item.ExtendedProperty("System.Link.Arguments") as string))
                             result.Add(new(title,real));
+                        // Most apps that install without an administrator are in AppData. The name of a Windows app stays with that app.
+                        else if(Known.FirstOrDefault(x=>x.Name.Equals(title,StringComparison.OrdinalIgnoreCase)) is var known && known?.Target.StartsWith("Microsoft",StringComparison.OrdinalIgnoreCase)!=true &&
+                            PersonalApps.Program(title,item.ExtendedProperty("System.Link.TargetParsingPath") as string,item.ExtendedProperty("System.Link.Arguments") as string,
+                                homes,registered??=PersonalApps.Registered(),PersonalApps.Newest) is string installed && File.Exists(installed))
+                            own.Add(known==null?new(title,installed):known with{Target=installed});
                         continue;
                     }
                     if (item.ExtendedProperty("System.Link.TargetParsingPath") is not string path) continue;
-                    if (roots.Any(root => string.Equals(Path.Combine(root, desktop.Target), path, StringComparison.OrdinalIgnoreCase)) && File.Exists(path))
+                    if (roots.Append(Path.Combine(roots[^1], "Programs")).Any(root => string.Equals(Path.Combine(root, desktop.Target), path, StringComparison.OrdinalIgnoreCase)) && File.Exists(path))
                         result.Add(desktop with { Target = path });
                 }
                 catch (COMException) { }
                 finally { if (item != null) Marshal.ReleaseComObject((object)item); }
             }
+            // The first of two equal names counts. An app in AppData never takes the place of one in Program Files or the Store.
+            result.AddRange(own);
         }
         catch (Exception e) { Debug.WriteLine($"AppsFolder unavailable: {e.Message}"); }
         finally
@@ -322,11 +355,11 @@ public static class Apps
                 var h = process.MainWindowHandle;
                 if (h == IntPtr.Zero || !IsWindowVisible(h)) continue;
                 if (IsIconic(h)) ShowWindowAsync(h, 9);
-                if (!SetForegroundWindow(h)) throw new InvalidOperationException($"{app.Name} is open, but Windows didn’t allow focus.");
+                if (!SetForegroundWindow(h)) throw StopReasons.Mark(new InvalidOperationException($"{app.Name} is open, but Windows kept another app in front. Click it once."), StopReason.WindowsRefused);
                 return true;
             }
             if (app != Helper || processes.Length == 0) return false;
-            if (!helperRunning) throw new InvalidOperationException("G-Helper is running but Orbit couldn’t verify it. Please use its tray icon.");
+            if (!helperRunning) throw new InvalidOperationException("G-Helper is running, but I couldn’t check that it’s the real one. Please use its tray icon.");
             OpenHiddenHelper();
             return true;
         }

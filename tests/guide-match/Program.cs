@@ -49,6 +49,14 @@ foreach(var area in new Rectangle[]{new(-1920,-50,1920,1040),new(0,0,320,180),ne
         positions++;
     }
 }
+// The same picture, twice as large, on a display with 200% scaling.
+var wide=new Rectangle(1920,-300,3840,2160);
+foreach(var target in new Point[]{new(3000,500),new(1920,-300),new(5759,1859)}){
+    var frame=GuideLayout.Frame(target,wide,wide,2);var tip=new Point(target.X-frame.Left,target.Y-frame.Top);
+    var plate=GuideLayout.Plate(tip,frame.Size,2);
+    Check(frame.Size==new Size(900,400) && wide.Contains(frame) && frame.Contains(target) && plate.Size==new Size(528,80) && !plate.Contains(tip));
+}
+Console.WriteLine("PASS guide size at 200% scaling");
 var display=new Rectangle(0,0,800,600);
 Check(GuideLayout.Frame(new(400,580),new(0,0,800,560),display).Contains(400,580));
 Check(GuideLayout.Frame(new(-1,0),display,display).IsEmpty);

@@ -1,0 +1,458 @@
+{
+  "format": 1,
+  "apps": [
+    "calculator"
+  ],
+  "version": "Windows 11 Calculator 11.26",
+  "language": "en-US",
+  "sources": {
+    "names": {
+      "url": "https://raw.githubusercontent.com/microsoft/calculator/main/src/Calculator/Resources/en-US/Resources.resw",
+      "read": "2026-12-31"
+    }
+  },
+  "skills": [
+    {
+      "id": "calculator.standard",
+      "do": "Use the ordinary calculator",
+      "say": [
+        "(switch|change|go|set it|get|take me) [back] to [the] (standard|normal|basic|simple|ordinary) (calculator|mode)",
+        "(open|show|use|start) [me] [the] (standard|normal|basic|simple|ordinary) (calculator|mode)",
+        "turn on [the] (standard|normal|basic|simple|ordinary) mode",
+        "[just] [use|give me|show me|back to|go back to] [the|a] (normal|ordinary|standard|simple|basic|regular) (calculator|mode)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}, "unless": {"see": ["Standard Calculator mode"]}},
+        {"do": "press", "name": ["Standard Calculator"], "role": "ListItem", "then": {"see": ["Standard Calculator mode"]}, "unless": {"see": ["Standard Calculator mode"]}}
+      ],
+      "how": "Open the menu and choose Standard.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.scientific",
+      "do": "Use the scientific calculator",
+      "say": [
+        "(switch|change|go|set it|get|take me) [back] to [the] (scientific|science) (calculator|mode)",
+        "(open|show|use|start) [me] [the] (scientific|science) (calculator|mode)",
+        "turn on [the] (scientific|science) mode",
+        "(give me|where is|where are) [the] (sine|cosine|tangent|sin|cos|logarithm|log|scientific buttons)",
+        "(give me|show me|use) [the] (sine|cosine|tangent|sin|cos|square root|roots|powers|logarithm|log|pi|sine and cosine|sin and cos)",
+        "where (are|is) the (sine|cosine|tangent|sine and cosine|square root|root|power|log|pi) (buttons|button|key|keys)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
+        {"do": "press", "name": ["Scientific Calculator"], "role": "ListItem", "then": {"see": ["Scientific Calculator mode"]}}
+      ],
+      "how": "Open the menu and choose Scientific.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.graphing",
+      "do": "Draw a graph of an equation",
+      "say": [
+        "(switch|change|go|set it|get|take me) [back] to [the] (graphing|graph|graphic) (calculator|mode)",
+        "(open|show|use|start) [me] [the] (graphing|graph|graphic) (calculator|mode)",
+        "turn on [the] (graphing|graph|graphic) mode",
+        "(draw|plot|graph|make) (a|an|the|my) (graph|equation|function)",
+        "(draw|plot|make|show|see) [me] (a|the) (graph|curve|plot) (of|for|from) (a|an|the|this|my) (function|equation|formula)",
+        "(graph|plot) (a|an|the|this|my) (function|equation|formula)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
+        {"do": "press", "name": ["Graphing Calculator"], "role": "ListItem", "then": {"see": ["Graphing Calculator mode"]}}
+      ],
+      "how": "Open the menu and choose Graphing.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.programmer",
+      "do": "Count in binary and hex",
+      "say": [
+        "(switch|change|go|set it|get|take me) [back] to [the] (programmer|programming|developer|binary|hex) (calculator|mode)",
+        "(open|show|use|start) [me] [the] (programmer|programming|developer|binary|hex) (calculator|mode)",
+        "turn on [the] (programmer|programming|developer|binary|hex) mode",
+        "(convert|change|turn) (decimal|a number|numbers|binary|hex) (to|into) (binary|hex|hexadecimal|octal|decimal)",
+        "(work|count|calculate|do math|do maths) (in|with) (hex|binary|hexadecimal|octal|hexadecimal numbers|binary numbers|hex numbers)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
+        {"do": "press", "name": ["Programmer Calculator"], "role": "ListItem", "then": {"see": ["Programmer Calculator mode"]}}
+      ],
+      "how": "Open the menu and choose Programmer.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.date",
+      "do": "Count the days between two dates",
+      "say": [
+        "(switch|change|go|set it|get|take me) [back] to [the] (date|date calculation) (calculator|mode)",
+        "(open|show|use|start) [me] [the] (date|date calculation) (calculator|mode)",
+        "turn on [the] (date|date calculation) mode",
+        "(count|calculate|work out|find) [the] (days|time|difference) between (two dates|dates)",
+        "how many days (are|is it) between two dates",
+        "(how many|count the|count how many|calculate the|work out the|work out how many) (days|weeks) [are there|there are] [are] between [two|these|some] (dates|days)",
+        "(find|calculate|work out|count) [the] (difference|time|days) between (two|these|some) (dates|days)",
+        "how (long|much time|far) is (it|there) between (two|these|some) (dates|days)",
+        "how long (until|till|since) (a|some|a certain) date"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
+        {"do": "press", "name": ["Date calculation Calculator", "Date Calculation Calculator"], "role": "ListItem", "then": {"see": ["Date calculation mode"]}}
+      ],
+      "how": "Open the menu and choose Date calculation.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.currency",
+      "do": "Convert currency",
+      "say": [
+        "(open|show|use|switch to|go to) [me] [the] (currency|currencies|money|dollars|euros) (converter|conversion)",
+        "(convert|change) (currency|currencies|money|dollars|euros)",
+        "how much is (this|it|that) in (euros|dollars|pounds|yen|another currency|my money|other money)",
+        "(turn|convert|change) (dollars|euros|money|yen) (into|to|in) (dollars|euros|yen|another currency|other money)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
+        {"do": "press", "name": ["Currency Converter"], "role": "ListItem", "then": {"see": ["Currency Converter mode"]}}
+      ],
+      "how": "Open the menu and choose Currency.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.volume",
+      "do": "Convert volume",
+      "say": [
+        "(open|show|use|switch to|go to) [me] [the] (volume|liters|litres|gallons|cups) (converter|conversion)",
+        "(convert|change) (volume|liters|litres|gallons|cups)",
+        "(turn|convert|change|make) (liters|litres|gallons|cups|pints|milliliters|ml|tablespoons) (into|to|in) (liters|litres|gallons|cups|pints|milliliters|ml|tablespoons)",
+        "how (many|much) (liters|gallons|cups|milliliters|pints|ml) (is|are|are in|in) (a|an|one|some) (liter|gallon|cup|pint|tablespoon)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
+        {"do": "press", "name": ["Volume Converter"], "role": "ListItem", "then": {"see": ["Volume Converter mode"]}}
+      ],
+      "how": "Open the menu and choose Volume.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.length",
+      "do": "Convert length",
+      "say": [
+        "(open|show|use|switch to|go to) [me] [the] (length|distance|meters|metres|inches|feet|miles|kilometers) (converter|conversion)",
+        "(convert|change) (length|distance|meters|metres|inches|feet|miles|kilometers)",
+        "(turn|convert|change|make) (inches|feet|miles|meters|metres|kilometers|centimeters|yards|cm|km) (into|to|in) (inches|feet|miles|meters|metres|kilometers|centimeters|yards|cm|km)",
+        "how (many|much) (inches|feet|meters|centimeters|kilometers|miles|cm|km) (is|are|are in|in) (a|an|one|some) (inch|foot|meter|centimeter|kilometer|mile|yard)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
+        {"do": "press", "name": ["Length Converter"], "role": "ListItem", "then": {"see": ["Length Converter mode"]}}
+      ],
+      "how": "Open the menu and choose Length.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.weight",
+      "do": "Convert weight and mass",
+      "say": [
+        "(open|show|use|switch to|go to) [me] [the] (weight|weight and mass|mass|pounds|kilos|kilograms|ounces) (converter|conversion)",
+        "(convert|change) (weight|weight and mass|mass|pounds|kilos|kilograms|ounces)",
+        "(turn|convert|change|make) (pounds|kilos|kilograms|ounces|grams|stones|lbs|kg) (into|to|in) (pounds|kilos|kilograms|ounces|grams|stones|lbs|kg)",
+        "how (many|much) (pounds|kilos|kilograms|ounces|grams|kg|lbs) (is|are|are in|in) (a|one|some) (pound|kilo|kilogram|ounce|gram|stone|pounds|kilos)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
+        {"do": "press", "name": ["Weight and mass Converter"], "role": "ListItem", "then": {"see": ["Weight and mass Converter mode"]}}
+      ],
+      "how": "Open the menu and choose Weight and mass.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.temperature",
+      "do": "Convert temperature",
+      "say": [
+        "(open|show|use|switch to|go to) [me] [the] (temperature|temperatures|celsius|fahrenheit|degrees) (converter|conversion)",
+        "(convert|change) (temperature|temperatures|celsius|fahrenheit|degrees)",
+        "[turn|convert|change|make] (celsius|fahrenheit|degrees celsius|degrees fahrenheit) (into|to|in) (celsius|fahrenheit|degrees celsius|degrees fahrenheit)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
+        {"do": "press", "name": ["Temperature Converter"], "role": "ListItem", "then": {"see": ["Temperature Converter mode"]}}
+      ],
+      "how": "Open the menu and choose Temperature.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.energy",
+      "do": "Convert energy",
+      "say": [
+        "(open|show|use|switch to|go to) [me] [the] (energy|calories|joules) (converter|conversion)",
+        "(convert|change) (energy|calories|joules)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
+        {"do": "press", "name": ["Energy Converter"], "role": "ListItem", "then": {"see": ["Energy Converter mode"]}}
+      ],
+      "how": "Open the menu and choose Energy.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.area",
+      "do": "Convert area",
+      "say": [
+        "(open|show|use|switch to|go to) [me] [the] (area|square meters|square feet|acres) (converter|conversion)",
+        "(convert|change) (area|square meters|square feet|acres)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
+        {"do": "press", "name": ["Area Converter"], "role": "ListItem", "then": {"see": ["Area Converter mode"]}}
+      ],
+      "how": "Open the menu and choose Area.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.speed",
+      "do": "Convert speed",
+      "say": [
+        "(open|show|use|switch to|go to) [me] [the] (speed|miles per hour|kilometers per hour) (converter|conversion)",
+        "(convert|change) (speed|miles per hour|kilometers per hour)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
+        {"do": "press", "name": ["Speed Converter"], "role": "ListItem", "then": {"see": ["Speed Converter mode"]}}
+      ],
+      "how": "Open the menu and choose Speed.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.time",
+      "do": "Convert time",
+      "say": [
+        "(open|show|use|switch to|go to) [me] [the] (time|hours|minutes|seconds) (converter|conversion)",
+        "(convert|change) (time|hours|minutes|seconds)",
+        "(turn|convert|change|make) (hours|minutes|seconds|days|weeks) (into|to|in) (hours|minutes|seconds|days|weeks)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
+        {"do": "press", "name": ["Time Converter"], "role": "ListItem", "then": {"see": ["Time Converter mode"]}}
+      ],
+      "how": "Open the menu and choose Time.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.power",
+      "do": "Convert power",
+      "say": [
+        "(open|show|use|switch to|go to) [me] [the] (power|watts|horsepower) (converter|conversion)",
+        "(convert|change) (power|watts|horsepower)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
+        {"do": "press", "name": ["Power Converter"], "role": "ListItem", "then": {"see": ["Power Converter mode"]}}
+      ],
+      "how": "Open the menu and choose Power.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.data",
+      "do": "Convert data",
+      "say": [
+        "(open|show|use|switch to|go to) [me] [the] (data|megabytes|gigabytes|file sizes|bytes) (converter|conversion)",
+        "(convert|change) (data|megabytes|gigabytes|file sizes|bytes)",
+        "(turn|convert|change|make) (megabytes|gigabytes|kilobytes|terabytes|bytes|mb|gb) (into|to|in) (megabytes|gigabytes|kilobytes|terabytes|bytes|mb|gb)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
+        {"do": "press", "name": ["Data Converter"], "role": "ListItem", "then": {"see": ["Data Converter mode"]}}
+      ],
+      "how": "Open the menu and choose Data.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.pressure",
+      "do": "Convert pressure",
+      "say": [
+        "(open|show|use|switch to|go to) [me] [the] (pressure|bar|psi) (converter|conversion)",
+        "(convert|change) (pressure|bar|psi)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
+        {"do": "press", "name": ["Pressure Converter"], "role": "ListItem", "then": {"see": ["Pressure Converter mode"]}}
+      ],
+      "how": "Open the menu and choose Pressure.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.angle",
+      "do": "Convert angle",
+      "say": [
+        "(open|show|use|switch to|go to) [me] [the] (angle|angles|radians) (converter|conversion)",
+        "(convert|change) (angle|angles|radians)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
+        {"do": "press", "name": ["Angle Converter"], "role": "ListItem", "then": {"see": ["Angle Converter mode"]}}
+      ],
+      "how": "Open the menu and choose Angle.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.history",
+      "do": "See what was calculated before",
+      "say": [
+        "+open((history|calculation history|previous calculations|last calculations|earlier results))",
+        "what did i (calculate|work out) before",
+        "(what|which numbers) (did i|have i) (calculate|calculated|work out|worked out|add up|added up|do|done) (before|earlier|last|so far|last time)",
+        "(show|see|open) [me] [the|my] (last|earlier|old|previous) (results|answers|sums|calculations)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open history flyout"], "role": "Button", "then": {"see": ["Clear all history", "There’s no history yet.", "Close history flyout"]}}
+      ],
+      "how": "Choose the clock at the top right, or press Ctrl+H.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.on-top",
+      "do": "Keep the calculator on top",
+      "say": [
+        "(keep|make|put|pin) (it|this|the calculator|calculator) [always] on top [of] [everything|other windows|the other windows]",
+        "(small|mini|compact) calculator"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Keep on top"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Switch to Standard and choose Keep on top next to the name.",
+      "source": "names",
+      "checked": "page",
+      "needs": "the standard calculator",
+      "asks": "Keep on top sounds like an answer in a window, so one question comes.",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.on-top-off",
+      "do": "Bring the calculator back to its full view",
+      "say": [
+        "(back|go back|return|leave|exit) [to] [the] (full view|normal view|mini calculator|small view|compact view)",
+        "(don't|do not|stop) (keep|keeping) (it|this|the calculator) on top"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Back to full view"], "role": "Button", "then": {"see": ["Open Navigation"]}}
+      ],
+      "how": "Choose Back to full view at the top.",
+      "source": "names",
+      "checked": "page"
+    },
+    {
+      "id": "calculator.settings",
+      "do": "Open the settings of the calculator",
+      "say": [
+        "+open((calculator settings|calculator options))",
+        "+change((calculator theme|calculator colors|calculator settings))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
+        {"do": "press", "name": ["Settings"], "role": "ListItem", "then": {"see": ["Appearance", "App theme"]}}
+      ],
+      "how": "Open the menu and choose Settings.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.memory-store",
+      "do": "Keep this number in memory",
+      "say": [
+        "(store|save|keep|remember|put) (this|this number|it|the result|the number) (in|to) [the] memory",
+        "memory store",
+        "(remember|keep|save|store|hold on to) (this number|that number|the number|this result|the answer) [for me|for later]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Memory store"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Memory store.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.memory-add",
+      "do": "Add this number to the memory",
+      "say": [
+        "add (this|this number|it|the result) to [the] memory"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Memory add"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Memory add.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.memory-subtract",
+      "do": "Take this number off the memory",
+      "say": [
+        "(subtract|take) (this|this number|it|the result) from [the] memory"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Memory subtract"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Memory subtract.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "calculator.memory-recall",
+      "do": "Bring back the number from memory",
+      "say": [
+        "(recall|use|get|bring back|show) [the] (memory|number from memory|stored number|saved number)",
+        "(what number did i save|what was the number i saved|give me the number i saved|bring back the number i saved|what is in memory|what's in memory)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Memory recall"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Memory recall.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    }
+  ]
+}

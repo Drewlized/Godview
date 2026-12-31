@@ -88,6 +88,10 @@ public static partial class Desktop{
             return (boxes[0],buttons[0]);
         }
         try{
+            // A narrow window keeps the field behind a button, and some pages show two. The general way knows both.
+            if(!fixture && Controls(doc,ControlType.Edit,ControlType.ComboBox).Count(e=>!e.Current.IsOffscreen && Regex.IsMatch(e.Current.Name??"",@"(?i)\b(?:search|find)\b"))!=1 |
+               Controls(doc,ControlType.Button).Count(e=>!e.Current.IsOffscreen && e.Current.IsEnabled && Regex.IsMatch(e.Current.Name??"",@"(?i)^search(?: wikipedia)?$"))!=1)
+                return InPage(h,term,ct);
             var initial=Discover();
             var field=initial.Box.GetRuntimeId();
             var button=initial.Submit.GetRuntimeId();
@@ -103,7 +107,7 @@ public static partial class Desktop{
             var value=(ValuePattern)Recheck(previous).Box.GetCurrentPattern(ValuePattern.Pattern);
             ct.ThrowIfCancellationRequested();
             value.SetValue(term);
-            if(ct.WaitHandle.WaitOne(120))ct.ThrowIfCancellationRequested();
+            ShortPause.Wait(()=>Val(initial.Box)==term,120,ct);
             var submit=Recheck(term).Submit;
             ct.ThrowIfCancellationRequested();
             Press(submit);
@@ -115,7 +119,9 @@ public static partial class Desktop{
                 CheckIdentity(page);
                 string url=Val(page);
                 if(url==original)continue;
-                if(!WikiResult(original,url,term))break;
+                // "black holes" opens the page "Black hole". Same site, same tab: that is the answer.
+                if(!WikiResult(original,url,term))
+                    return WikiUrl(url) && new Uri(url).Host==new Uri(original).Host && new Uri(url).AbsolutePath.StartsWith("/wiki/",StringComparison.Ordinal)?"Opened what Wikipedia has for “"+term+"”.":"I could not verify a Wikipedia search result.";
                 if(ct.WaitHandle.WaitOne(160))ct.ThrowIfCancellationRequested();
                 var settled=WikiDoc(h);
                 if(settled==null || !Automation.Compare(page,settled) || Val(settled)!=url)break;

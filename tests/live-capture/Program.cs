@@ -23,7 +23,11 @@ foreach(string mode in new[]{"reset","timeout","cancel","fault"}){
     var pending=capture.Read(Blocked,mode=="timeout"?TimeSpan.FromMilliseconds(50):limit,stop.Token);
     await started.Task.WaitAsync(limit);
     try{
-        if(mode=="reset")capture.Invalidate();
+        if(mode=="reset"){
+            capture.Invalidate();
+            Check(await pending.WaitAsync(TimeSpan.FromSeconds(2))==null && !release.IsSet,
+                "reset releases the wait while native capture is still blocked");
+        }
         if(mode=="cancel")stop.Cancel();
         if(mode is "cancel" or "timeout"){
             try{await pending;throw new Exception("Wait should end");}
@@ -242,12 +246,25 @@ Check(ScopeOf("find notes on screen 1 and 99").Last()=="display 99","missing pee
 Check(ScopeOf("find notes on the primary screen").Single()=="primary screen","direction remains scoped");
 Check(ScreenLookup.Parse("search this page for monitors 1 and 2")==null,"explicit page literal");
 
+// A capture that Windows never finishes.
+{
+    var stuck=new List<ManualResetEventSlim>();var capture=new LiveCapture();long later=Environment.TickCount64+20_000;
+    async Task Hang(){var held=new ManualResetEventSlim();stuck.Add(held);try{await capture.Read<object>(()=>{held.Wait();return new();},TimeSpan.FromMilliseconds(40),default);}catch(TimeoutException){}}
+    await Hang();Check(capture.Busy && !capture.Restart(Environment.TickCount64),"a slow capture gets ten seconds");
+    Check(await capture.Read(()=>new object(),TimeSpan.FromSeconds(1),default)==null,"nothing else is taken meanwhile");
+    Check(capture.Restart(later) && !capture.Busy && !capture.Restart(later),"then it is left behind, once");
+    Check(await capture.Read(()=>new object(),TimeSpan.FromSeconds(1),default)!=null,"and pictures work again");
+    await Hang();Check(capture.Restart(later),"a second time");await Hang();Check(capture.Restart(later),"and a third");
+    await Hang();Check(!capture.Restart(later) && capture.Busy,"but never more than three threads");
+    stuck[0].Set();for(int i=0;i<100 && !capture.Restart(later);i++)await Task.Delay(20);Check(!capture.Busy,"one that finishes after all makes room");
+    foreach(var held in stuck)held.Set();
+}
 void WindowTrial(int reject,bool afterCopy,string reason){
     int copies=0,blankTests=0;
     bool Signal(int condition)=>reject!=condition || (afterCopy && copies==0);
     string error="";
     try{
-        VisibleCapture.Copy(()=>Signal(1),()=>Signal(2),()=>Signal(3),()=>Signal(4),
+        VisibleCapture.Copy(()=>Signal(1),()=>Signal(2),()=>Signal(3)?null:VisibleCapture.Covered,()=>Signal(4),
             ()=>copies++,()=>{blankTests++;return reject==5;});
     }catch(InvalidOperationException ex){error=ex.Message;}
     Check(copies==(afterCopy || reject==0?1:0) && blankTests==(reject is 0 or 5?1:0) &&
@@ -257,10 +274,32 @@ WindowTrial(0,false,"");
 foreach(bool after in new[]{false,true}){
     WindowTrial(1,after,"moved");
     WindowTrial(2,after,"front");
-    WindowTrial(3,after,"entire");
-    WindowTrial(4,after,"read");
+    WindowTrial(3,after,"quarter");
+    WindowTrial(4,after,"belongs");
 }
 WindowTrial(5,true,"empty");
+// Each reason says what happened. Only a real cover asks for a window to be moved.
+Check(new[]{VisibleCapture.Unknown,VisibleCapture.Changed}.All(s=>!s.Contains("cover",StringComparison.OrdinalIgnoreCase) && !s.Contains("Move ")),"an unknown or changing view is not called covered");
+
+// Windows on top of each other hide the same pixels. Checked against a count of every pixel.
+{
+    long Counted(System.Drawing.Rectangle[] covers){
+        var hidden=new bool[60,60];long n=0;
+        foreach(var c in covers)for(int x=c.Left;x<c.Right;x++)for(int y=c.Top;y<c.Bottom;y++)if(!hidden[x,y]){hidden[x,y]=true;n++;}
+        return n;
+    }
+    var random=new Random(7);bool same=VisibleCapture.CoveredArea([])==0;
+    for(int i=0;i<2000;i++){
+        var covers=Enumerable.Range(0,random.Next(1,9)).Select(_=>new System.Drawing.Rectangle(random.Next(40),random.Next(40),random.Next(1,20),random.Next(1,20))).ToArray();
+        same&=VisibleCapture.CoveredArea(covers)==Counted(covers);
+    }
+    Check(same,"covered area equals the pixels really covered, 2000 layouts");
+    System.Drawing.Rectangle strip=new(0,0,15,100),other=new(50,0,15,100);
+    bool Shares(params System.Drawing.Rectangle[] covers)=>VisibleCapture.CoveredArea(covers)*4<=100*100;
+    Check(Shares(strip,strip) && Shares(strip,new(5,0,15,100)),"two windows over the same strip still leave most of the window in view");
+    Check(!Shares(strip,other) && !Shares(new System.Drawing.Rectangle(0,0,26,100)),"separate strips and one large cover are still refused");
+    Check(VisibleCapture.CoveredArea([new(-3000,-3000,60000,60000),new(-3000,-3000,60000,60000)])==3600000000,"very large displays do not overflow");
+}
 
 sealed class PausedScheduler:TaskScheduler{
     readonly Queue<Task> tasks=new();

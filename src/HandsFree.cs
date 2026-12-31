@@ -49,10 +49,10 @@ public partial class Popup
         var final=Actions.CommandText(refined).ToLowerInvariant();
         if(MatchesReview(first,expected) && MatchesReview(final,expected))
             ReviewWords(refined,true,true);
-        else CodeHint.Text="Say “approve this step”";
+        else CodeHint.Text=secondLook?"Say “yes” or “no”":"Say “approve this step”";
     }
     void Park(bool value){
-        ResetTurns();Desktop.DropPanels();HideGuide();floatingWords?.Hide();
+        ResetTurns();ForgetReplies();Desktop.DropPanels();HideGuide();floatingWords?.Hide();CutReply();DropReplyAsk();
         EndTurn();ClearNumbers();standby=value;earlyDone="";phrase++;
         liveCapture.Invalidate();moments.Clear();frameTarget=0;spokenPoint=null;ClearVideo();liveControls=null;
         CaptureLabel.Text=value?"Mic only":"";
@@ -71,7 +71,7 @@ public partial class Popup
         overlay.Show();shownAt=Now;
     }
     void CheckNumbers(){
-        if(mode==4 && reviewCode!=0 && Now>=expires){
+        if(mode==4 && Live && Now>=expires){
             EndTurn();Caption("Review expired. Ask again.");return;
         }
         CloseStaleNumbers();
@@ -89,6 +89,9 @@ public partial class Popup
         int? n=Actions.SpokenNumber(q);
         return n is >=1 and <=24?n-1:null;
     }
+    /// <summary>Words that belong to the numbers on the screen while they are shown.</summary>
+    internal static bool BoardCommand(string cmd)=>ChoiceIndex(cmd)!=null || cmd is "more numbers" or "next numbers" or "previous numbers" or "previous page" or "next page" or
+        "hide numbers" or "clear numbers" or "remove numbers" or "dismiss numbers";
     internal static bool NumberRequest(string q)=>Regex.IsMatch(q,@"^(?:(?:show|display|put up|give me|show me|turn on|bring up) (?:the |some |all )?)?(?:numbers|number labels|numbered controls|numbered buttons)(?: on (?:the |my )?screen)?$|^number (?:the |all |these )?(?:buttons|controls|options|links|everything|screen)$");
     async Task<string> Numbers(string cmd,IntPtr target,CancellationToken token){
         if(NumberRequest(cmd)){
@@ -99,6 +102,9 @@ public partial class Popup
             if(!Desktop.BoardValid(board))return "The window changed. Ask again.";
             liveCapture.Invalidate();
             numberBoard=board;
+            // Numbers asked for right after a name wasn't found: the choice teaches that name.
+            if(missedName!=null && Now-missedAt<60000)teachTarget=missedName;
+            missedName=null;
         }else if(cmd is "hide numbers" or "clear numbers" or "remove numbers" or "dismiss numbers"){
             ClearNumbers();return "Numbers hidden.";
         }else if(numberBoard!=null && cmd is ("next numbers" or "more numbers" or "previous numbers" or "next page" or "previous page")){
@@ -107,14 +113,18 @@ public partial class Popup
             var page=board.Page(numberPage);
             if(index>=page.Length)return "Choose a visible number.";
             var item=page[index];var learnFrom=teachTarget;ClearNumbers();
+            await HandOver(board.Window,token);
             var idle=await Desktop.ReadyForRequest(token);
             bool ordinary=await Task.Run(()=>Desktop.Choose(board,item),token);
             token.ThrowIfCancellationRequested();
             idle.RequireUnchanged();
             string id=item.Id.ToString();
             string desc=Desktop.Describe(board.Window,"click",id,0,0);
+            if(!ordinary && !check && Navigate.IsChecked==true && await Task.Run(()=>Desktop.AskPress(board.Window,id,"click "+item.Label,true),token) is {} risky)
+                return AskToPress(risky,"click "+item.Label,new(),new(),null);
             if(!ordinary || Navigate.IsChecked!=true){
                 await Review(cmd,desc,"Allow step",token);
+                await HandOver(board.Window,token);
                 idle=await Desktop.ReadyForRequest(token);
             }
             else {Thread(cmd,desc);idle.RequireUnchanged();}

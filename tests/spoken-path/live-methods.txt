@@ -1,0 +1,43 @@
+Live.cs|void DropDraft()
+Live.cs|void EndPauseRead()
+Live.cs|void EarlyDecode(
+Live.cs|async Task ReadPause(
+Live.cs|string NoSpeech=>
+Live.cs|internal static async Task<string> ConfirmTranscript(
+Live.cs|bool IsEcho(string words)
+Live.cs|static bool StopWords(string text)
+Live.cs|static bool KnownAction(string text)
+Live.cs|async Task HearOverSpeech(
+Live.cs|const int StopDeadlineMs
+Live.cs|bool StrongHold=>
+Live.cs|void ReleaseStopHold(
+Live.cs|void AbortUnresolved(
+Live.cs|async Task ExpireStopHold(
+Live.cs|void ResetTurns(
+Live.cs|async Task OtherLanguage(
+Live.cs|bool JustStopped=>
+Live.cs|void StopOverRoom(
+Live.cs|void OnWords(
+Live.cs|static bool StopsSound(
+Live.cs|void QueueSpeakerFinal(
+Live.cs|static bool CanResumeAfterPrefix(
+Live.cs|async Task CheckSpeaker(
+Live.cs|void HandleWords(
+Live.cs|async Task RecoverMissed(
+Live.cs|internal static bool StraySpeech(
+Live.cs|static bool SameSound(
+Live.cs|async Task<bool> StrayCounts(
+Live.cs|async Task<bool> ReadOnceCounts(
+Live.cs|static bool ShortRequest(
+Live.cs|static string RepairKind(
+Live.cs|static bool NeedsCompleteSpeech(
+Live.cs|internal static bool UnconfirmedAction(
+Live.cs|static bool ConflictingPolarity(
+Live.cs|internal static string ChooseSpeech(
+Live.cs|internal static string? SelectionConflict(
+Live.cs|internal static bool SuppressRepeat(
+Live.cs|static bool Plainly(string text)
+Live.cs|async Task FinalizeWords(
+Live.cs|static bool Sensitive(
+Popup.cs|bool HoldNegatedSpeech(
+PageConversation.cs|internal static string? SingleBrowserTurn(

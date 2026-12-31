@@ -1,0 +1,949 @@
+# app in front	request	skill, or none. How new wording did before any change is in docs/skills.md.
+excel	I want the header row to stay put when I scroll down	excel.freeze-top-row
+excel	freeze first row	excel.freeze-top-row
+excel	could you lock the top row please	excel.freeze-top-row
+excel	don't freeze the top row	none
+excel	unfreeze the top row	excel.unfreeze
+excel	freeze the top row and then sort by name	none
+excel	get rid of duplicate rows	excel.duplicates-remove
+excel	find duplicates	excel.duplicates-mark
+excel	are there any duplicates	none
+excel	sort this column alphabetically	excel.sort-asc
+excel	sort by highest to lowest	excel.sort-desc
+excel	make a pivot table	excel.pivot
+excel	make a bar chart from this	excel.chart
+excel	make a pie chart of my spending	none
+excel	print everything on one page	excel.fit-page
+excel	make it landscape	excel.landscape
+excel	hide row 5	none
+excel	delete this row	none
+excel	delete the sheet	none
+excel	what is the sum of column b	none
+excel	explain this formula	none
+excel	write a formula that adds these up	none
+excel	go to B12	none
+excel	go to cell B12	excel.goto
+excel	how do I add a drop down list	none
+excel	how do I freeze the top row	excel.freeze-top-row
+excel	format these cells as currency	excel.currency
+excel	show these as percentages	excel.percent
+excel	merge these cells	excel.merge
+excel	merge these two files	none
+excel	next sheet	excel.next-sheet
+excel	email this sheet to Anna	none
+excel	turn off the filter	excel.filter-off
+excel	filter for blue	none
+word	turn on track changes	word.track-on
+word	stop tracking changes	word.track-off
+word	accept all the changes	word.accept-all
+word	accept this change	none
+word	reject all changes	word.reject-all
+word	put page numbers at the bottom	none
+word	add page numbers	word.page-numbers
+word	make this double spaced	word.double-spacing
+word	double space the document	none
+word	make this bold	none
+word	make the text bigger	word.font-bigger
+word	make everything uppercase	none
+word	turn the page sideways	word.landscape
+word	go to page 7	word.goto
+word	find banana in this document	word.find
+word	check my spelling	word.editor
+word	write an essay about whales	none
+word	summarize this document	none
+word	how many words are in this	none
+word	delete this paragraph	none
+word	save this as a pdf	none
+word	read this to me	none
+word	what's another word for this	none
+word	find a synonym for this word	word.thesaurus
+word	start a new page	word.page-break
+word	print this	none
+powerpoint	start the presentation	powerpoint.start
+powerpoint	present from this slide	powerpoint.start-here
+powerpoint	next slide	powerpoint.next
+powerpoint	go back a slide	powerpoint.previous
+powerpoint	end the show	powerpoint.end
+powerpoint	add a new slide	powerpoint.new-slide
+powerpoint	delete this slide	none
+powerpoint	make the screen black	powerpoint.black
+powerpoint	add slide numbers	powerpoint.slide-numbers
+powerpoint	make a presentation about whales	none
+powerpoint	group these shapes	powerpoint.group
+powerpoint	duplicate this slide	powerpoint.duplicate
+powerpoint	show me all the slides	powerpoint.sorter
+powerpoint	how do I use presenter view	powerpoint.presenter
+powerpoint	skip two slides	none
+chrome	reopen the tab I just closed	browser.reopen-tab
+chrome	bring back my last tab	browser.reopen-tab
+chrome	close this tab	none
+chrome	close all tabs	none
+chrome	bookmark this page	browser.bookmark
+chrome	open my bookmarks	browser.bookmarks
+chrome	show my downloads	browser.downloads
+chrome	zoom in	browser.zoom-in
+chrome	make the text on this page bigger	browser.zoom-in
+chrome	refresh the page	browser.reload
+chrome	translate this page	chrome.translate
+chrome	translate this page to Spanish	none
+chrome	clear my cookies	none
+chrome	delete my history	none
+chrome	what does this page say about pricing	none
+chrome	summarize this page	none
+chrome	scroll down	none
+chrome	go to the top	browser.top
+chrome	fifth tab	none
+chrome	go to the third tab	browser.tab-3
+chrome	open a private window	none
+chrome	save my password for this site	none
+chrome	buy this	none
+chrome	make chrome dark	chrome.theme
+edge	mute this tab	edge.mute-tab
+edge	read this page out loud	edge.read-aloud
+edge	duplicate this tab	edge.duplicate
+youtube	turn on subtitles	youtube.captions
+youtube	play it at 1.5 speed	youtube.speed-1-5
+youtube	play at double speed	youtube.speed-2
+youtube	go back ten seconds	youtube.back-10
+youtube	go back 30 seconds	none
+youtube	skip ahead a little	youtube.forward-10
+youtube	full screen please	none
+youtube	make it full screen	youtube.full-screen
+youtube	next video	youtube.next
+youtube	show my watch history	youtube.history
+youtube	open watch later	youtube.watch-later
+youtube	like this video	none
+youtube	subscribe to this channel	none
+youtube	leave a comment saying nice	none
+youtube	search for lofi beats	youtube.search
+youtube	search Google for lofi beats	none
+youtube	what is this video about	none
+youtube	the video is blurry	youtube.quality
+youtube	why is this video so blurry	youtube.quality
+youtube	turn off autoplay	youtube.autoplay-off
+youtube	don't turn off autoplay	none
+youtube	play despacito	none
+youtube	restart the computer	none
+gmail	write a new email	gmail.compose
+gmail	write an email to Anna saying hi	none
+gmail	archive this	gmail.archive
+gmail	archive everything	none
+gmail	delete this email	none
+gmail	send it	none
+gmail	send this tomorrow	gmail.schedule
+gmail	snooze this email	gmail.snooze
+gmail	find emails from Anna	gmail.find-from
+gmail	show me unread emails	gmail.unread-list
+gmail	mark this as unread	gmail.unread
+gmail	mark all as read	none
+gmail	set up an out of office	gmail.away
+gmail	change my signature	gmail.signature
+gmail	open spam	gmail.spam
+gmail	empty the trash	none
+gmail	unsubscribe from this	none
+gmail	did Anna reply	none
+gmail	find emails about my password reset	gmail.find-about
+gmail	read me my emails	none
+docs	turn on suggesting mode	docs.suggest
+docs	how many words is this	docs.word-count
+docs	start voice typing	docs.voice
+docs	make this a heading 2	docs.heading-2
+docs	share this with Anna	none
+docs	download this as a pdf	docs.download
+docs	delete this document	none
+docs	center the title	docs.align-center
+docs	add a table of contents	docs.toc
+docs	add a table	docs.table
+docs	change the font to Arial	none
+spotify	shuffle	spotify.shuffle
+spotify	turn off shuffle	spotify.shuffle
+spotify	like this song	spotify.like
+spotify	play some jazz	none
+spotify	next song	none
+spotify	make a new playlist	spotify.new-playlist
+spotify	show my liked songs	spotify.open-liked
+spotify	delete this playlist	none
+spotify	search for Radiohead	spotify.find-music
+spotify	what song is this	none
+spotify	cancel my subscription	none
+discord	mute me	discord.mute
+discord	unmute me	discord.unmute
+discord	mute Anna	none
+discord	deafen me	discord.deafen
+discord	show me as invisible	discord.status-invisible
+discord	share my screen	discord.share
+discord	leave this server	none
+discord	send a message to Anna	none
+discord	message Anna Berg	discord.find
+discord	kick him	none
+discord	open voice settings	discord.voice-settings
+whatsapp	start a new chat	whatsapp.new-chat
+whatsapp	find the chat with Mom	whatsapp.search-for
+whatsapp	mute this group	whatsapp.mute
+whatsapp	delete this chat	none
+whatsapp	call Mom	none
+whatsapp	send hi to Mom	none
+outlook	reply to this	outlook.reply
+outlook	reply all	outlook.reply-all
+outlook	reply saying thanks	none
+outlook	forward this to Anna	none
+outlook	forward this email	outlook.forward
+outlook	open my calendar	outlook.open-calendar
+outlook	turn on automatic replies	outlook.away
+outlook	delete this email	none
+outlook	send	none
+explorer	show hidden files	explorer.hidden-on
+explorer	hide hidden files	explorer.hidden-off
+explorer	show file extensions	explorer.extensions-on
+explorer	rename this file	explorer.rename
+explorer	rename this file to report	none
+explorer	delete this file	none
+explorer	show the preview pane	explorer.preview
+explorer	show large icons	explorer.view-large
+explorer	show files as large icons	explorer.view-large
+explorer	go up a folder	explorer.up
+explorer	zip this folder	none
+explorer	how big is this folder	explorer.properties
+explorer	copy this to the desktop	none
+	my screen is too yellow	settings.night-light
+	how do I make text bigger on my screen	settings.text-bigger
+	I can't hear anything	settings.speakers
+	stop my computer from going to sleep	settings.screen-off
+	connect my headphones	settings.pair
+	what version of windows do I have	settings.specs
+	change my wallpaper	settings.wallpaper
+	my disk is almost full	settings.free-space
+	uninstall Chrome	none
+	scan my computer for viruses	settings.virus
+	change my PIN	settings.pin-code
+	turn off notifications for Discord	none
+	restart my computer	none
+	shut down	none
+	turn it up	none
+	what's the weather	none
+	factory reset my pc	settings.reset-pc
+	the clock is wrong	settings.clock
+	make firefox my default browser	settings.default-browser
+	sticky keys keeps popping up	none
+	the kids are too loud	none
+	the font on this poster is too small	none
+obs	start recording	obs.record
+obs	stop the recording	obs.record-stop
+obs	go live	obs.stream
+obs	where are my recordings saved	obs.output
+obs	add my webcam	obs.add-source
+obs	delete this scene	none
+steam	show my downloads	steam.downloads
+steam	open the friends list	steam.friends
+steam	install Portal 2	none
+steam	buy this game	none
+steam	uninstall this game	none
+steam	turn off the overlay	steam.settings-ingame
+zoom	mute me	zoom.mute
+zoom	mute everyone	none
+zoom	turn my camera off	zoom.camera-off
+zoom	share my screen	zoom.share
+zoom	raise my hand	zoom.hand
+zoom	leave the meeting	zoom.leave
+zoom	show everyone at once	zoom.gallery
+zoom	blur my background	zoom.blur-meeting
+zoom	record this meeting	none
+zoom	admit everyone	none
+zoom	remove him from the meeting	none
+teams	mute my mic	teams.mute
+teams	unmute me	teams.unmute
+teams	hang up	teams.leave
+teams	raise my hand	teams.hand
+teams	share my screen	teams.share
+teams	start a new chat	teams.new-chat
+teams	call Anna	none
+teams	show my calendar by week	teams.calendar-week
+teams	accept the call	none
+teams	send this	none
+chrome	in Excel, freeze the top row	excel.freeze-top-row
+chrome	mute me in Zoom	zoom.mute
+spotify	how do I share my screen in Discord	discord.share
+word	show hidden files in File Explorer	explorer.hidden-on
+word	search youtube for cats	none
+excel	In Word, turn on track changes	word.track-on
+chrome	how do I turn on dark mode in Outlook	outlook.dark
+notepad	make the text bigger	notepad.zoom-in
+notepad	freeze the top row	none
+notepad	the word count is wrong	none
+notepad	open settings	none
+notepad	word	none
+notepad	teams that won the world cup	none
+notepad	the edge of the table	none
+notepad	if I ask you to mute me, mute me in Zoom	none
+notepad	remind me to mute me in Zoom	none
+notepad	tomorrow at nine mute me in Zoom	none
+excel	keep my header visible	excel.freeze-top-row
+excel	pin the first row so it doesn't move	excel.freeze-top-row
+excel	put these in order from A to Z	excel.sort-asc
+excel	take out the repeats	excel.duplicates-remove
+excel	graph this for me	excel.chart
+excel	turn this into a graph	excel.chart
+excel	make sure it prints on a single page	excel.fit-page
+excel	get rid of the grid	excel.gridlines-off
+word	I want to see what I change	word.track-on
+word	number the pages	word.page-numbers
+word	flip the page to landscape	word.landscape
+word	give me another word for this	word.thesaurus
+word	run spell check	word.editor
+word	split it into two columns	word.columns
+powerpoint	run the slideshow	powerpoint.start
+powerpoint	go to the next one	none
+powerpoint	black out the screen	powerpoint.black
+powerpoint	put a number on each slide	powerpoint.slide-numbers
+chrome	I closed a tab by accident, bring it back	browser.reopen-tab
+chrome	what did I download	browser.downloads
+chrome	make this page easier to read	none
+youtube	slow this down a bit	youtube.slower
+youtube	speed it up	youtube.faster
+youtube	put the captions on	youtube.captions
+youtube	skip back a few seconds	youtube.back-10
+youtube	set the speed to two times	youtube.speed-2
+youtube	show the videos I liked	youtube.liked
+gmail	put this email away for later	gmail.snooze
+gmail	show me everything from Netflix	gmail.find-from
+gmail	turn on my vacation reply	gmail.away
+docs	count my words	docs.word-count
+docs	let me dictate	docs.voice
+spotify	put this song on repeat	spotify.repeat
+spotify	add this to my liked songs	spotify.like
+discord	shut my mic off	discord.mute
+discord	set me to do not disturb	discord.status-dnd
+zoom	stop my video	zoom.camera-off
+zoom	get me out of this call	zoom.leave
+teams	put my hand up	teams.hand
+explorer	show me the file endings	explorer.extensions-on
+	my laptop keeps falling asleep	settings.screen-off
+	the letters are too small	settings.text-bigger
+	hook up my new keyboard	settings.pair
+	why is my pc so slow to start	settings.startup
+	set a new background picture	settings.wallpaper
+	my mic doesn't work	settings.mic-choose
+obs	begin recording	obs.record
+steam	how long until my game is downloaded	steam.downloads
+whatsapp	look for Anna	whatsapp.search-for
+outlook	I'm on vacation, tell people	outlook.away
+excel	the titles disappear when I scroll, fix that	excel.freeze-top-row
+excel	stop freezing that row	excel.unfreeze
+excel	I need a new sheet	excel.new-sheet
+excel	put the biggest numbers at the top	excel.sort-desc
+excel	show only the filter buttons	none
+excel	highlight anything that appears twice	excel.duplicates-mark
+excel	make these dollars	excel.currency
+excel	cross these out	excel.strike
+excel	print just what I selected	excel.print-area
+word	stop marking my edits	word.track-off
+word	get rid of all the formatting	word.clear-character
+word	make a bullet list	word.bullets
+word	take me to page 12	word.goto
+word	hide the ribbon	word.ribbon
+word	insert today's date	word.date
+powerpoint	begin from where I am	powerpoint.start-here
+powerpoint	add another slide	powerpoint.new-slide
+powerpoint	copy this slide	powerpoint.duplicate
+chrome	show my bookmarks bar	browser.bookmarks-bar
+chrome	jump to the last tab	browser.last-tab
+chrome	take me back a page	browser.page-back
+chrome	what sites was I on yesterday	browser.history
+chrome	reset the zoom	browser.zoom-reset
+youtube	take the subtitles away	youtube.captions
+youtube	normal speed	youtube.speed-normal
+youtube	stop playing the next video automatically	youtube.autoplay-off
+youtube	play this from the beginning	youtube.restart
+gmail	which emails haven't I read	gmail.unread-list
+gmail	emails with attachments	gmail.with-attachments
+gmail	see what I sent	gmail.sent
+gmail	add my signature	gmail.signature
+docs	put a page break here	docs.break
+docs	show the old versions	docs.versions
+docs	turn this into a checklist	docs.checklist
+spotify	what's up next	spotify.open-queue
+spotify	go to my playlists	spotify.open-playlists
+discord	turn off the background noise	discord.noise
+discord	I'm away	discord.status-idle
+discord	who's online	discord.members
+zoom	turn my video back on	zoom.camera-on
+zoom	copy the invite link	zoom.copy-link
+teams	pop this chat out	teams.own-window
+teams	find the message from Anna	teams.find
+explorer	unhide the hidden files	explorer.hidden-on
+explorer	I want to see previews	explorer.preview
+	my mouse is way too slow	settings.mouse-speed
+	turn off those annoying notifications	settings.stop-notifications
+	pair my phone	none
+	how much memory do I have	settings.specs
+	the sound comes from the wrong speaker	settings.speakers
+discord	kill my mic real quick	discord.mute
+discord	drop out of this voice chat	discord.leave
+discord	who pinged me while I was gone	discord.mentions
+discord	look for that link somebody posted in here	discord.search-here
+discord	only send my voice when I hold a key	discord.push-to-talk
+discord	pull up the stuff people pinned	discord.pins
+discord	letters are way too tiny	discord.text-size
+discord	my stream looks blurry, bump the quality	discord.stream-quality
+discord	play a funny sound for everybody	discord.soundboard
+discord	make all this unread stuff go away on this server	discord.server-read
+discord	call my brother	none
+discord	leave the gaming server for good	none
+discord	delete what I just wrote	none
+discord	ban that guy	none
+spotify	I love this one, keep it	spotify.like
+spotify	what's coming after this	spotify.open-queue
+spotify	mix up the order	spotify.shuffle
+spotify	keep playing this same song forever	spotify.repeat
+spotify	don't let my friends see what I play	spotify.private
+spotify	take me to the songs I hearted	spotify.open-liked
+spotify	I need more bass	spotify.equalizer
+spotify	no gaps between songs, blend them	spotify.crossfade
+spotify	it sounds kinda low quality	spotify.quality
+spotify	where's all my saved stuff	spotify.open-library
+spotify	shut up that right side thing	spotify.now-playing-panel
+spotify	find that song in here	spotify.filter
+spotify	cancel premium	none
+spotify	delete my gym playlist	none
+spotify	send this song to Mike	none
+spotify	log me out	none
+steam	how's my download going	steam.downloads
+steam	who's on right now	steam.friends
+steam	what do I own	steam.library
+steam	games are eating my internet, slow the downloads down	steam.settings-downloads
+steam	quit popping up every time my pc boots	steam.settings-interface
+steam	show my fps while I play	steam.settings-ingame
+steam	couch mode	steam.big-picture
+steam	pics I took in game	steam.screenshots
+steam	I got a game code to put in	steam.activate
+steam	where did the games I hid go	steam.hidden
+steam	put my epic game in here too	steam.add-game
+steam	make steam tiny	steam.small-mode
+steam	refund this game	none
+steam	get rid of this game	none
+steam	add Mike as a friend	none
+steam	launch Portal 2	none
+zoom	kill my mic	zoom.mute
+zoom	I want to say something, hand up	zoom.hand
+zoom	let me see all the faces	zoom.gallery
+zoom	get me out of here	zoom.leave
+zoom	I don't want them to see my messy room	zoom.blur-meeting
+zoom	those buttons at the bottom keep vanishing	zoom.keep-controls
+zoom	put the words on screen as they talk	zoom.captions
+zoom	what's the id of this meeting	zoom.meeting-info
+zoom	who else is in here	zoom.participants
+zoom	stop dinging every time	zoom.settings-notifications
+zoom	make zoom dark	zoom.settings-general
+zoom	next page of people	zoom.people-next
+zoom	record this for me	none
+zoom	kick Bob out	none
+zoom	end it for everyone	none
+zoom	send Bob a thumbs up	none
+teams	kill my mic	teams.mute
+teams	hide my face	teams.camera-off
+teams	can't read the slides, blow them up	teams.share-bigger
+teams	everything in teams is too tiny	teams.zoom-in
+teams	take me back where I was	teams.back
+teams	only show me the unread ones	teams.filter
+teams	flip to next month	teams.month-next
+teams	I want to talk, hand up	teams.hand
+teams	drop out of this call	teams.leave
+teams	find that word in here	teams.find-here
+teams	put a beach behind me	teams.blur
+teams	what's on my schedule	teams.calendar
+teams	ring Anna	none
+teams	decline that meeting	none
+teams	delete this chat	none
+teams	let everybody in	none
+whatsapp	shush this group	whatsapp.mute
+whatsapp	remind me I haven't answered this	whatsapp.unread
+whatsapp	where did he say the address in this chat	whatsapp.search-here
+whatsapp	write to somebody new	whatsapp.new-chat
+whatsapp	pull up my talk with Anna	whatsapp.search-for
+whatsapp	this group is so noisy	whatsapp.mute
+whatsapp	go through my messages for something	whatsapp.search
+whatsapp	stick this chat up top	whatsapp.pin
+whatsapp	make it look like I didn't read this	whatsapp.unread
+whatsapp	get me to the options	whatsapp.settings
+whatsapp	look for a word in this chat	whatsapp.search-here
+whatsapp	ring mom	none
+whatsapp	block this person	none
+whatsapp	leave this group	none
+whatsapp	erase everything in this chat	none
+discord	get me outta this call	discord.leave
+discord	turn my webcam on so they can see me	discord.camera-on
+discord	where are the pins	discord.pins
+discord	jump back to where I left off	discord.oldest-unread
+discord	mark all of this as read	discord.server-read
+discord	set up push to talk	discord.push-to-talk
+discord	the text is too small	discord.text-size
+discord	find an old message in this channel	discord.search-here
+discord	nobody can hear me	discord.input
+discord	stop streaming	discord.stop-stream
+discord	throw in a gif	discord.gif
+discord	mute the server	none
+discord	turn her volume down	none
+discord	invite Mike to this server	none
+discord	pin this channel	none
+spotify	show me my library	spotify.open-library
+spotify	crank up the bass	spotify.equalizer
+spotify	turn on crossfade	spotify.crossfade
+spotify	play it on repeat	spotify.repeat
+spotify	save this tune	spotify.like
+spotify	what's the next song	spotify.open-queue
+spotify	open the search page	spotify.open-search
+spotify	I want better sound quality	spotify.quality
+spotify	hide that sidebar on the right	spotify.now-playing-panel
+spotify	select every song	spotify.select-all
+spotify	new playlist please	spotify.new-playlist
+spotify	go incognito	spotify.private
+spotify	skip this ad	none
+spotify	remove this song from the playlist	none
+spotify	turn it up	none
+spotify	follow this artist	none
+steam	is my game ready yet	steam.downloads
+steam	redeem a key	steam.activate
+steam	show hidden games	steam.hidden
+steam	steam is hogging my wifi	steam.settings-downloads
+steam	pause the download	none
+steam	move this game to my other drive	none
+steam	change my password	none
+steam	accept the friend request	none
+zoom	what's the meeting id	zoom.meeting-info
+zoom	change my display name	zoom.rename
+zoom	what did she just say	zoom.transcript
+zoom	turn on dark mode	zoom.settings-general
+zoom	the chat is too small	zoom.chat-bigger
+zoom	turn off notifications	zoom.settings-notifications
+zoom	rename Bob	none
+zoom	mute Bob	none
+zoom	delete the recording	none
+zoom	schedule a meeting with Bob	none
+teams	show me my calendar	teams.calendar
+teams	go back	teams.back
+teams	show only unread chats	teams.filter
+teams	make everything bigger	teams.zoom-in
+teams	mute the speakers	teams.speaker
+teams	mark everything as read	teams.all-read
+teams	mute Anna	none
+teams	cancel the meeting	none
+teams	delete this message	none
+teams	join the meeting	none
+whatsapp	silence this chat	whatsapp.mute
+whatsapp	keep this chat up top	whatsapp.pin
+whatsapp	mark as unread	whatsapp.unread
+whatsapp	text someone new	whatsapp.new-chat
+whatsapp	open my messages with Anna	whatsapp.search-for
+whatsapp	delete my account	none
+whatsapp	archive this chat	none
+whatsapp	forward this to mom	none
+whatsapp	turn off read receipts	none
+docs	how long is this thing	docs.word-count
+docs	number the pages	docs.page-numbers
+docs	turn it on its side	docs.setup
+docs	I need this as a word file	docs.download
+docs	check my spelling	docs.spelling
+docs	stick a table in here	docs.table
+docs	leave a note on this bit	docs.comment
+docs	bring back yesterday's version	docs.versions
+docs	who can see this doc	docs.share
+docs	drop a picture in	docs.image
+docs	zoom in a bit	browser.zoom-in
+docs	give Anna access to this	none
+docs	throw this doc away	none
+docs	accept all the suggestions	none
+docs	write a comment saying looks good	none
+docs	any typos in here	docs.spelling
+docs	show me everyone's comments	docs.comments
+docs	get rid of those comments on the side	docs.comments-hide
+docs	print it	docs.print
+docs	run off a copy of this doc	docs.copy
+docs	box around this paragraph	docs.borders
+docs	resolve all comments	none
+docs	delete the comments	none
+gmail	get this thing out of my inbox	gmail.archive
+gmail	hide this one till tomorrow	gmail.snooze
+gmail	what did I send	gmail.sent
+gmail	anything from my landlord	gmail.find-from
+gmail	shut up this thread	gmail.mute
+gmail	print this mail out	gmail.print
+gmail	write back to them	gmail.reply
+gmail	next mail please	gmail.next
+gmail	pass this mail on to someone	gmail.forward
+gmail	gmail is too bright	gmail.theme
+gmail	squeeze more mails on the screen	gmail.density
+gmail	bin this one	none
+gmail	report this as spam and block him	none
+gmail	forward this to my boss	none
+gmail	reply saying I'm in	none
+gmail	respond to everybody in here	gmail.reply-all
+gmail	put a star on it	gmail.star
+gmail	older one	gmail.next
+gmail	how do I get those keyboard shortcuts going	gmail.shortcuts-on
+gmail	paper copy of this mail	gmail.print
+gmail	unread ones on top please	gmail.inbox-type
+gmail	stick Bob in bcc	none
+gmail	star everything	none
+gmail	where did the junk go	gmail.spam
+outlook	what's on my calendar	outlook.open-calendar
+outlook	hit reply	outlook.reply
+outlook	flag this so I don't forget	outlook.flag
+outlook	show me this again tomorrow	outlook.snooze
+outlook	give this one a color	outlook.category
+outlook	print this out	outlook.print
+outlook	make me a new folder	outlook.folder-new
+outlook	send it tomorrow morning	outlook.schedule
+outlook	whole month please	outlook.view-month
+outlook	look for a mail	outlook.search
+outlook	junk this	none
+outlook	bin this mail	none
+outlook	accept the meeting	none
+outlook	reply all saying thanks	none
+outlook	stick this at the top	outlook.pin
+outlook	week view	outlook.view-week
+outlook	just the unread ones	outlook.filter
+outlook	put it in the archive	outlook.archive
+outlook	color code this mail	outlook.category
+outlook	attach my cv	outlook.attach
+outlook	send this on monday	outlook.schedule
+outlook	what are the hotkeys	outlook.shortcuts
+outlook	sweep everything away	none
+outlook	delete the folder	none
+youtube	crank this video up a notch	youtube.volume-up
+youtube	what'd she just say	youtube.back-10
+youtube	gimme the subtitles	youtube.captions
+youtube	make the player wider but not fullscreen	youtube.theater
+youtube	keep this video on repeat	youtube.loop
+youtube	this guy talks way too slow, speed him up	youtube.faster
+youtube	ugh skip this one	youtube.next
+youtube	take me to the comments	youtube.comments
+youtube	send this video to my mom	none
+youtube	thumbs up this video	none
+youtube	who made this video	none
+youtube	download this video	none
+youtube	get rid of the ads	none
+chrome	oops I didn't mean to close that tab	browser.reopen-tab
+chrome	which tab is hogging all my memory	chrome.task-manager
+chrome	pin this tab so I don't lose it	chrome.pin
+chrome	shut this tab up	chrome.mute-site
+chrome	stick this page in my reading list	chrome.reading-list-add
+chrome	throw this tab on my TV	chrome.cast
+chrome	the letters on this page are tiny	browser.zoom-in
+chrome	close everything except this tab	none
+chrome	wipe my history for good	none
+chrome	log me into my bank	none
+chrome	is this site safe	none
+edge	put my tabs down the side	edge.vertical-tabs
+edge	grab a screenshot of this page	edge.screenshot
+edge	I want two pages next to each other	edge.split-screen
+edge	shush this tab	edge.mute-tab
+edge	can you read this article to me	edge.read-aloud
+edge	give me another copy of this tab	edge.duplicate
+edge	kill all the clutter and just show the article	edge.immersive
+edge	what did I just download	browser.downloads
+edge	send this page to my phone	none
+edge	turn off copilot	none
+edge	sign me out of edge	none
+edge	order this for me	none
+youtube	make this video quieter	youtube.volume-down
+youtube	turn the volume down	none
+youtube	open shorts	youtube.shorts
+youtube	show me the transcript	youtube.transcript
+youtube	get me the link to this video	youtube.share
+youtube	exit theater mode	youtube.default-view
+chrome	put my tabs on the side	chrome.vertical-tabs
+chrome	open the site permissions	chrome.site-settings
+chrome	turn this page into an app	chrome.install-app
+chrome	take a screenshot of this page	none
+chrome	pin this app to the taskbar	none
+edge	pin this tab	none
+edge	turn off vertical tabs	edge.vertical-tabs
+edge	open the sleeping tabs settings	edge.performance
+chrome	put this video in a floating window	chrome.pip
+obs	hit record for me	obs.record
+obs	hold the recording for a sec	obs.record-pause
+obs	keep going with the recording	obs.record-resume
+obs	clip that	obs.replay-save
+obs	grab the last 30 seconds	obs.replay-save
+obs	turn on instant replay	obs.replay-start
+obs	use obs as my webcam in zoom	obs.vcam-start
+obs	hop over to the brb scene	obs.scene
+obs	flip to the gameplay scene	obs.scene
+obs	send the preview out now	obs.transition
+obs	am I dropping frames	obs.stats
+obs	is my stream choking	obs.stats
+obs	my audio is out of sync with my face cam	obs.advanced-audio
+obs	where'd my last recording go	obs.recordings
+obs	open that vod folder	obs.recordings
+obs	turn my mkv into an mp4	obs.remux
+obs	throw a game capture in there	obs.add-source
+obs	need this at 60 frames	obs.video
+obs	my docks are gone, bring them back	obs.docks-reset
+obs	unlock the panels so i can shuffle em	obs.docks-lock
+obs	put twitch chat inside obs	obs.browser-docks
+obs	i wanna see every scene at once	obs.multiview
+obs	switch to light mode	obs.appearance
+obs	stop showing obs over everything	obs.on-top
+obs	delete that last recording	none
+obs	remove this source	none
+obs	clear all the scenes	none
+obs	end my stream and shut down	none
+obs	record at 9 tonight	none
+obs	don't record yet	none
+obs	switch to chrome	none
+obs	what is a replay buffer	none
+obs	my mic is way too quiet	none
+excel	nail the first column down	excel.freeze-first-column
+excel	get me those little dropdown arrows on the headers	excel.filter
+excel	abc order please	excel.sort-asc
+excel	biggest numbers up top	excel.sort-desc
+excel	which ones are in here twice, color them	excel.duplicates-mark
+excel	throw out the doubles	excel.duplicates-remove
+excel	squish these into one big cell	excel.merge
+excel	break the merged cell apart again	excel.unmerge
+excel	gimme a graph of this	excel.chart
+excel	slap a dollar sign on these	excel.currency
+excel	lose the grid	excel.gridlines-off
+word	red pen mode on	word.track-on
+word	just take all their edits	word.accept-all
+word	flip the page on its side	word.landscape
+word	newspaper style columns	word.columns
+word	margins are way too fat	word.margins
+word	stick page numbers on this	word.page-numbers
+word	i need a fresh page here	word.page-break
+word	swap one word for another everywhere	word.replace
+word	give me a fancier word for this	word.thesaurus
+word	lines two apart please	word.double-spacing
+word	kill the bold and colors and all that	word.clear-character
+powerpoint	show time, from the top	powerpoint.start
+powerpoint	pick up the show from where i am	powerpoint.start-here
+powerpoint	get me out of this slideshow	powerpoint.end
+powerpoint	one back	powerpoint.previous
+powerpoint	black out the screen for a sec	powerpoint.black
+powerpoint	slap numbers on the slides	powerpoint.slide-numbers
+powerpoint	same transition everywhere	powerpoint.transition-all
+powerpoint	birds eye view of my slides	powerpoint.sorter
+powerpoint	stick these shapes together	powerpoint.group
+powerpoint	another slide please	powerpoint.new-slide
+powerpoint	red dot pointer thingy	powerpoint.laser
+powerpoint	i want to see my notes while i talk	powerpoint.presenter
+excel	add up this column	excel.autosum
+excel	total these numbers	excel.autosum
+excel	make the columns fit the text	excel.autofit-columns
+excel	wrap the text in this cell	excel.wrap-text
+excel	turn off text wrapping	excel.wrap-text-off
+excel	color these cells from red to green	excel.color-scale
+excel	get rid of all the conditional formatting	excel.rules-clear-sheet
+excel	lock this sheet so nobody can edit it	excel.protect-sheet
+excel	put a box around these cells	excel.border-outline
+excel	show two decimals	excel.two-decimals
+excel	add a sparkline here	excel.sparkline-line
+excel	delete these columns	none
+excel	unprotect the sheet	none
+excel	add up my expenses and email them to Anna	none
+excel	what does this total mean	none
+excel	color this cell red	none
+excel	add a column for the total	none
+word	center this heading	word.center
+word	add a table of contents	word.toc
+word	refresh the table of contents	word.toc-update
+word	put a footnote here	word.footnote
+word	leave a comment on this	word.comment
+word	stamp confidential across the pages	word.watermark
+word	add a header	word.header
+word	delete all comments	none
+word	remove the watermark	none
+word	center the picture and add a caption	none
+word	write a comment that says looks good to me	none
+word	add a table with sales by month	none
+powerpoint	center this picture	powerpoint.align-center
+powerpoint	center this title	powerpoint.text-center
+powerpoint	turn this into a pdf	powerpoint.pdf
+powerpoint	make this slide look nicer	powerpoint.designer
+powerpoint	turn on live captions	powerpoint.subtitles-on
+powerpoint	add a picture from my computer	powerpoint.picture
+powerpoint	animate this text	powerpoint.animate
+powerpoint	add a picture of a whale	none
+powerpoint	email this deck to Anna	none
+powerpoint	make a slide about penguins	none
+powerpoint	turn on my microphone	none
+excel	insert a slicer	excel.slicer
+photoshop	get rid of whats behind this guy	photoshop.remove-background
+photoshop	grab the person for me	photoshop.select-subject
+photoshop	this pic is too dark, open levels	photoshop.levels
+photoshop	flip the selection the other way round	photoshop.invert-selection
+photoshop	make a second copy of this layer	photoshop.duplicate-layer
+photoshop	how big is this image	photoshop.image-size
+photoshop	i need more room around the picture	photoshop.canvas-size
+photoshop	turn this pic black n white	photoshop.black-white
+photoshop	gimme the brush	photoshop.brush
+photoshop	where'd my layers go	photoshop.layers-panel
+photoshop	lemme see the whole picture	photoshop.fit
+photoshop	make the marching ants go away	photoshop.deselect
+illustrator	gimme the pen thing	illustrator.pen
+illustrator	stick these together as one group	illustrator.group
+illustrator	show me just the wireframe	illustrator.outline
+illustrator	lemme see the whole artboard at full size	illustrator.actual-size
+illustrator	turn the letters into shapes	illustrator.outlines
+illustrator	lock this so i dont move it	illustrator.lock
+illustrator	do that move again	illustrator.transform-again
+illustrator	mask it with the top shape	illustrator.clip
+illustrator	let me draw a circle	illustrator.ellipse
+illustrator	rulers please	illustrator.rulers
+illustrator	pop open the layers	illustrator.layers-panel
+illustrator	smush these two paths together	illustrator.join
+premiere	chop it here	premiere.cut
+premiere	slice the clip where the line is	premiere.cut
+premiere	make this clip go faster	premiere.speed
+premiere	i'm done, render it out to a file	premiere.export
+premiere	throw a crossfade in there	premiere.transition
+premiere	drop a marker	premiere.marker
+premiere	jump to the start of the timeline	premiere.start
+premiere	gimme the razor	premiere.razor
+premiere	bring in some footage	premiere.import
+premiere	where are my effects	premiere.effects-panel
+premiere	stop it snapping to everything	premiere.snap
+premiere	start the clip from here	premiere.mark-in
+resolve	take me to colour	resolve.color-page
+resolve	chop the clip right here	resolve.split
+resolve	i wanna export, go to deliver	resolve.deliver-page
+resolve	show me the whole timeline	resolve.zoom-fit
+resolve	make the preview full screen	resolve.cinema
+resolve	pop a marker here	resolve.marker
+resolve	back to editing	resolve.edit-page
+resolve	throw a cross dissolve on that cut	resolve.transition
+resolve	gimme the audio page	resolve.fairlight-page
+resolve	slow this clip down	resolve.retime
+resolve	forget the in and out points	resolve.clear-in-out
+resolve	show me my projects	resolve.projects
+blender	add a cube	none
+blender	render this	blender.render
+blender	i lost my model, show me everything	blender.frame-all
+blender	make it see through	blender.xray
+blender	go into edit mode	blender.edit-mode
+blender	i want to add something to the scene	blender.add
+blender	only show me this object	blender.isolate
+blender	play the animation	blender.play
+blender	search for a command	blender.search
+blender	make this panel huge	blender.maximize
+blender	show the last render again	blender.render-view
+blender	give me the wire view	blender.wireframe
+gimp	gimme the paintbrush	gimp.brush
+gimp	fit the pic on my screen	gimp.fit
+gimp	save it as a png	gimp.export
+gimp	swap the two colors	gimp.swap-colors
+gimp	i want to cut the edges off	gimp.crop
+gimp	select the opposite	gimp.invert-selection
+gimp	squash all the layers into one	gimp.merge-visible
+gimp	let me erase stuff	gimp.eraser
+gimp	where are the layers	gimp.layers
+gimp	put some text on it	gimp.text
+gimp	copy this layer	gimp.duplicate-layer
+gimp	make this layer smaller	gimp.scale
+photoshop	delete this layer	none
+photoshop	make the sky more dramatic	none
+photoshop	flatten the image and then save it	none
+photoshop	put a hat on this guy	none
+illustrator	delete this shape	none
+illustrator	draw me a logo	none
+illustrator	make it red	none
+illustrator	print this	none
+premiere	delete this clip	none
+premiere	edit my whole video for me	none
+premiere	cut it here and then add a transition	none
+premiere	make a trailer	none
+resolve	delete all the markers	none
+resolve	resolve this problem	none
+resolve	color grade it like a movie	none
+resolve	close the project	none
+blender	delete this object	none
+blender	make me a donut	none
+blender	quit blender	none
+gimp	delete this layer	none
+gimp	remove the background	none
+gimp	make it look like a painting	none
+gimp	close the image	none
+gimp	make the picture smaller	none
+premiere	cut this	premiere.cut
+premiere	go to the last clip	none
+premiere	mute this clip	none
+photoshop	remove the person behind this guy	none
+resolve	cut it	resolve.split
+blender	delete everything	none
+photoshop	i wanna draw on this	photoshop.brush
+photoshop	shrink this photo down	photoshop.image-size
+photoshop	mash these layers into one	photoshop.merge-layers
+photoshop	slap some text on it	photoshop.type
+illustrator	make these one thing	illustrator.group
+illustrator	need a new layer	illustrator.new-layer
+illustrator	convert the font to shapes	illustrator.outlines
+illustrator	line these up	illustrator.align-panel
+premiere	split it right there	premiere.cut
+premiere	slow mo this clip	premiere.speed
+premiere	get me an mp4 of this	premiere.export
+premiere	hop to the next cut	premiere.next-edit
+premiere	zoom in closer on the timeline	premiere.zoom-in
+premiere	unhook the audio from the video	premiere.link
+resolve	open the color tab	resolve.color-page
+resolve	go full screen	resolve.cinema
+resolve	cut the clip in half	resolve.split
+resolve	jump back to the beginning	resolve.start
+resolve	new node please	resolve.node
+resolve	fade between these clips	resolve.transition
+blender	let me edit the mesh	blender.edit-mode
+blender	hide everything except this object	blender.isolate
+blender	save a copy with another name	blender.save-as
+gimp	chop off the sides	gimp.crop
+gimp	pick up that color	gimp.color-picker
+gimp	oops undo that	gimp.undo
+gimp	fill it with the bucket	gimp.bucket
+gimp	turn it into a jpg	gimp.export
+handbrake	i want to crop this clip	handbrake.dimensions
+handbrake	can you sharpen my video	handbrake.filters
+handbrake	use a different video codec	handbrake.video
+handbrake	pick the audio tracks	handbrake.audio
+handbrake	put the subtitles on	handbrake.subtitles
+handbrake	show me the chapters	handbrake.chapters
+handbrake	change the movie title	handbrake.metadata
+handbrake	change the output format	handbrake.summary
+handbrake	make this video an mkv	handbrake.mkv
+handbrake	turn my movie into an mp4	handbrake.mp4
+handbrake	optimize this video for the web	handbrake.web
+handbrake	turn off web optimized	handbrake.web-off
+handbrake	leave out the chapter markers	handbrake.chapters-off
+handbrake	keep the chapters	handbrake.chapters-on
+handbrake	mirror this video	handbrake.flip
+handbrake	convert this video to 1080p	handbrake.fast-1080
+handbrake	use the best quality preset	handbrake.hq-1080
+handbrake	save this video in 720p	handbrake.fast-720
+handbrake	convert this clip to 480p	handbrake.fast-480
+handbrake	make this video small enough for discord	handbrake.discord
+handbrake	pick a video to convert	handbrake.open
+handbrake	open the preferences	handbrake.preferences
+handbrake	what is in the queue	handbrake.queue
+handbrake	show me the activity log	handbrake.log
+handbrake	put this video in the queue	handbrake.add
+handbrake	show me a preview	handbrake.preview
+handbrake	change where the video is saved	handbrake.where
+handbrake	start converting	handbrake.start
+handbrake	save these settings as my own preset	handbrake.save-preset
+handbrake	make this my default preset	handbrake.default-preset
+handbrake	undo my changes to the preset	handbrake.reload-preset
+handbrake	import an srt	handbrake.subtitle-import
+handbrake	is there a new version	handbrake.updates
+chrome	the page is loading	none
+chrome	the site is working	none
+chrome	the page is not frozen	none
+chrome	this page is stuck	none
+chrome	open the tab	none
+chrome	give me the tab	none
+chrome	open my page	none
+chrome	I just closed the tab	none
+chrome	remember this for later	none
+chrome	keep this for later	none
+firefox	shut this tab down	none
+npp	hide everything	none
+npp	close all	none
+chrome	this page is frozen, reload it	browser.reload
+chrome	I closed the wrong tab	browser.reopen-tab
+npp	make it small	none

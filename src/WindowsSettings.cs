@@ -41,6 +41,9 @@ internal static class WindowsSettings
         return Regex.Replace(q,@"(?: (?:again|please|now|for me|thanks|thank you))+$","");
     }
 
+    /// <summary>"Make the text bigger", which means the Text size page only while Windows Settings is in front.</summary>
+    internal static bool TextSize(string q)=>!q.Contains('?') && Regex.IsMatch(RequestWords(q),@"^(?:make (?:the |my )?(?:text|font|letters|writing) (?:a lot |much )?(?:bigger|larger|smaller)|(?:increase|decrease|reduce|change) the (?:text|font) size)$");
+
     // Without the word "settings", these names mean an app, a part of the desktop,
     // or something in the current app. Leave them to the existing routes.
     static readonly HashSet<string> OpenIsSomethingElse=new(){
@@ -99,16 +102,17 @@ internal static class WindowsSettings
         var match=Unique(pages,f=>Words(f)==rest);
         return match==null?null:new(match,change.Success);
     }
-    /// <summary>The pages when one request names two or more, such as "open Wi-Fi and Bluetooth settings". Then the caller asks.</summary>
+    /// <summary>The pages when one request names two or more, such as "open Wi-Fi and Bluetooth settings", in the order they were said.</summary>
     internal static Page[]? Several(string cmd,bool inBrowser)
     {
         if(cmd.Length>110 || Parse(cmd,inBrowser)!=null)return null;
         string q=RequestWords(cmd);
         var open=Regex.Match(q,Open);
-        if(!open.Success || Regex.IsMatch(q,@"\b(?:dont|not|never|then)\b") || cmd.IndexOfAny(new[]{'"','“','”'})>=0)return null;
+        if(!open.Success || Regex.IsMatch(q,@"\b(?:dont|not|never)\b") || cmd.IndexOfAny(new[]{'"','“','”'})>=0)return null;
         string rest=q[open.Length..];
         string named=Regex.IsMatch(rest,@"\bsettings?\b")?" settings":"";
-        var parts=Regex.Split(rest,@" (?:and|or) (?:the |my )?");
+        // The commas are gone here, so after the word "settings" a new name starts by itself.
+        var parts=Regex.Split(rest,@"(?: (?:and then|and|or|then) |(?<=\bsettings?) (?=\w+(?: \w+)? settings?\b))(?:(?:then |also )?(?:open|show me|show|go to) )?(?:the |my )?");
         if(parts.Length is <2 or >4)return null;
         var asked=parts.Select(p=>"open "+(Regex.IsMatch(p,@"\bsettings?\b")?p:p+named)).ToArray();
         // Over a website, one name that only Windows has makes the whole pair about Windows.
@@ -126,6 +130,22 @@ internal static class WindowsSettings
         if(index>=0)return index<pages.Length?pages[index]:null;
         string key=Key(q);
         return key.Length==0?null:Unique(pages.Where(p=>p.Phrases.Append(p.Title).Any(f=>Key(Words(f))==key)).ToArray(),_=>true);
+    }
+    /// <summary>In a browser, "privacy" or "notifications" may be the site's own page unless the person names Windows.</summary>
+    internal static bool MayMeanWebsite(Page page,string text)=>!Regex.IsMatch(Words(text),@"\b(?:windows|pc|computer|laptop)\b") &&
+        page.Phrases.Append(page.Title).Any(f=>WebsiteNames.Contains(Key(Words(f))));
+
+    /// <summary>The page for a topic, by its exact name or, failing that, the only page that covers every word of it.</summary>
+    internal static Page? Find(string topic)
+    {
+        string key=Key(Words(topic));
+        if(key.Length==0)return null;
+        var pages=Pages.Value;
+        if((Unique(pages,f=>Key(Words(f))==key)??Unique(pages.Where(p=>Key(Words(p.Title))==key).ToArray(),_=>true)) is {} exact)return exact;
+        string[] words=key.Split(' ');
+        // Match "apps" to "app", but never part of another word.
+        static string Stem(string w)=>w.Length>3 && w.EndsWith('s')?w[..^1]:w;
+        return Unique(pages,f=>words.All(w=>Key(Words(f)).Split(' ').Select(Stem).Contains(Stem(w))));
     }
     static Page? Unique(IReadOnlyList<Page> pages,Func<string,bool> fits){
         var found=pages.Where(p=>p.Phrases.Any(fits)).Take(2).ToArray();

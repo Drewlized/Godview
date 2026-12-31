@@ -24,7 +24,7 @@ public static partial class Desktop{
         BrowserFocus(h,ct);
         var idle=Measure();
         var root=AutomationElement.FromHandle(h);
-        var old=WebPage(h);
+        var old=FirstPage(h,ct,TabPage);
         var top=old.Current.BoundingRectangle.Top;
         var frame=root.Current.BoundingRectangle;
         var cache=tabProperties??=CreateTabProperties();
@@ -75,18 +75,18 @@ public static partial class Desktop{
         var key=string.Join(".",tab.GetRuntimeId());
         Guard();
         CheckRow(selected);
-        if(!Automation.Compare(old,WebPage(h)) || Val(old)!=originalUrl)throw Error("The original page changed.");
+        if(!Automation.Compare(old,TabPage(h)) || Val(old)!=originalUrl)throw Error("The original page changed.");
         if(!pick.Current.IsSelected){
             var p=ActionPoint(tab);
             if(!tab.Current.IsEnabled || tab.Current.IsOffscreen || TabName(tab.Current.Name)!=name ||
                Inside(tab) || TopAt(p)!=h || !Receives(tab,p))
                 return "The tab is covered or moved. I stopped.";
-            AnnounceIndependent(p,ct);
+            AnnounceIndependent(p,ct,area:tab.Current.BoundingRectangle);
             void Stable(){
                 Guard();CheckRow(selected);
                 if(Val(old)!=originalUrl || !tab.Current.IsEnabled || tab.Current.IsOffscreen || TabName(tab.Current.Name)!=name ||
                     Inside(tab) || TopAt(p)!=h ||
-                    !Receives(tab,p) || !Automation.Compare(old,WebPage(h)))throw Error("The tab changed. I stopped.");
+                    !Receives(tab,p) || !Automation.Compare(old,TabPage(h)))throw Error("The tab changed. I stopped.");
             }
             SelectBrowserTab(h,tab,pick,Stable,ct);
         }
@@ -95,14 +95,14 @@ public static partial class Desktop{
             Guard();
             if(!pick.Current.IsSelected || TabName(tab.Current.Name)!=name)continue;
             AutomationElement page;
-            try{page=WebPage(h);}catch(InvalidOperationException){continue;}
+            try{page=task.Query==null?TabPage(h):WebPage(h);}catch(InvalidOperationException){continue;}
             if(ix!=selected && Automation.Compare(page,old))continue;
             if(CurrentTabKey(h,page)!=key || !Name(h).Contains(name,StringComparison.OrdinalIgnoreCase))continue;
             var url=Val(page);
             void Recheck(){
                 Guard();
                 CheckRow(ix);
-                var now=WebPage(h);
+                var now=task.Query==null?TabPage(h):WebPage(h);
                 if(!pick.Current.IsSelected || !Automation.Compare(page,now) || Val(now)!=url || CurrentTabKey(h,now)!=key)
                     throw Error("The tab or page changed. I stopped.");
             }

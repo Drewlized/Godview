@@ -21,12 +21,17 @@ internal static class SpokenProbe{
     internal static TaskCompletionSource? Gate;
     internal static TaskCompletionSource Reached=new();
     internal static Action<Popup>? Fresh;
-    internal static void Act(string name){lock(Effects)Effects.Add(name);}
+    internal static Action<string>? After; // A richer imitation PC follows what was done.
+    internal static bool Sound;           // Another app plays while the person talks.
+    internal static void Act(string name){lock(Effects)Effects.Add(name);After?.Invoke(name);}
     internal static T Act<T>(string name,T result){Act(name);return result;}
     internal static T Model<T>(string name,T result){lock(Effects)Models.Add(name);return result;}
     internal static async Task Hold(CancellationToken token){
         if(Gate is {} gate){Reached.TrySetResult();await gate.Task.WaitAsync(token);}
     }
+    // Where the app list lacks a Windows program, Godview starts it by its file. That is the same app.
+    internal static string Opened(string path)=>path.Replace('/','\\').Split('\\')[^1].ToLowerInvariant() switch{
+        "notepad.exe"=>"app:Notepad","calc.exe"=>"app:Calculator","microsoft-edge:"=>"app:Microsoft Edge",_=>"path:"+path};
     internal static string Tab(int index)=>"tab:"+index switch{-1=>"last",-2=>"previous",-3=>"other",-4=>"next",_=>index.ToString()};
     internal static string Nav(string value)=>value switch{
         "next tab" or "previous tab" or "new tab"=>"tab:"+value[..^4],

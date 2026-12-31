@@ -10,6 +10,7 @@ namespace DrewOrbit;
 internal sealed class GuideOverlay:Forms.Form{
     readonly Point tip;
     readonly string title;
+    readonly double scale;
     readonly Forms.Timer timer=new(){Interval=9500};
     protected override bool ShowWithoutActivation=>true;
     protected override Forms.CreateParams CreateParams{
@@ -21,10 +22,14 @@ internal sealed class GuideOverlay:Forms.Form{
     internal static GuideOverlay? Create(Rectangle r,string label){
         var p=new Point(r.Left+r.Width/2,r.Top+r.Height/2);
         var screen=Forms.Screen.FromPoint(p);
-        var frame=GuideLayout.Frame(p,screen.WorkingArea,screen.Bounds);
-        return frame.IsEmpty?null:new GuideOverlay(frame,p,label);
+        // A display with too little room for the larger arrow gets the small one.
+        double scale=LabelSurface.ScaleAt(screen.Bounds);
+        var frame=GuideLayout.Frame(p,screen.WorkingArea,screen.Bounds,scale);
+        if(frame.IsEmpty && scale>1)frame=GuideLayout.Frame(p,screen.WorkingArea,screen.Bounds,scale=1);
+        return frame.IsEmpty?null:new GuideOverlay(frame,p,label,scale);
     }
-    GuideOverlay(Rectangle frame,Point p,string label){
+    GuideOverlay(Rectangle frame,Point p,string label,double scale){
+        this.scale=scale;
         FormBorderStyle=Forms.FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;
         StartPosition=Forms.FormStartPosition.Manual;AutoScaleMode=Forms.AutoScaleMode.None;
         BackColor=TransparencyKey=Color.Magenta;DoubleBuffered=true;
@@ -32,29 +37,48 @@ internal sealed class GuideOverlay:Forms.Form{
         tip=new(p.X-Left,p.Y-Top);title=label;
         timer.Tick+=(_,_)=>Close();timer.Start();
     }
+    // Close as soon as the page scrolls or the window moves, so the arrow never
+    // points at something else. A slow app cannot hold it past the timer.
+    protected override void OnShown(EventArgs e){base.OnShown(e);_=Follow(PointToScreen(tip));}
+    async Task Follow(Point target){
+        try{
+            var watch=await Task.Run(()=>GuideWatch.Begin(target));
+            int moved=0;
+            while(watch!=null && !IsDisposed){
+                await Task.Delay(moved>0?100:300);
+                if(IsDisposed)return;
+                // One odd answer can be a redraw. Two in a row mean it moved.
+                moved=await Task.Run(watch.Moved)?moved+1:0;
+                if(moved<2)continue;
+                if(!IsDisposed)Close();
+                return;
+            }
+        }catch(Exception ex){System.Diagnostics.Trace.WriteLine("Guide arrow watch ended: "+ex.GetType().Name);}
+    }
     protected override void Dispose(bool disposing){if(disposing)timer.Dispose();base.Dispose(disposing);}
-    internal static void Draw(Graphics g,Point tip,string title,Size? size=null){
+    internal static void Draw(Graphics g,Point tip,string title,Size? size=null,double scale=1){
+        int S(int length)=>GuideLayout.At(scale,length);
         g.SmoothingMode=SmoothingMode.AntiAlias;
         var frame=size??new Size(450,200);
-        if(frame.Width<120 || frame.Height<160)return;
-        var plate=GuideLayout.Plate(tip,frame);
+        if(frame.Width<S(120) || frame.Height<S(160))return;
+        var plate=GuideLayout.Plate(tip,frame,scale);
         int x=plate.X,y=plate.Y,w=plate.Width;
-        using var font=new Font("Segoe UI",14,FontStyle.Bold,GraphicsUnit.Pixel);
-        using var line=new Pen(Color.FromArgb(85,239,254),4);
+        using var font=new Font("Segoe UI",S(14),FontStyle.Bold,GraphicsUnit.Pixel);
+        using var line=new Pen(Color.FromArgb(85,239,254),S(4));
         using var cap=new AdjustableArrowCap(4,5);
         line.CustomEndCap=cap;
-        using var shadow=new Pen(Color.FromArgb(10,17,37),8);
-        var start=new Point(x+w/2,y+20);
-        var end=new Point(tip.X,tip.Y+(tip.Y>=frame.Height/2?-8:8));
+        using var shadow=new Pen(Color.FromArgb(10,17,37),S(8));
+        var start=new Point(x+w/2,y+S(20));
+        var end=new Point(tip.X,tip.Y+(tip.Y>=frame.Height/2?-S(8):S(8)));
         g.DrawLine(shadow,start,end);g.DrawLine(line,start,end);
         using var path=new GraphicsPath();
-        path.AddArc(x,y,40,40,90,180);path.AddArc(x+w-40,y,40,40,270,180);path.CloseFigure();
+        int round=S(40);path.AddArc(x,y,round,round,90,180);path.AddArc(x+w-round,y,round,round,270,180);path.CloseFigure();
         using var bg=new LinearGradientBrush(new Point(x,y),new Point(x+w,y),Color.FromArgb(8,44,62),Color.FromArgb(40,21,75));
-        using var edge=new Pen(Color.Aqua,2);g.FillPath(bg,path);g.DrawPath(edge,path);
+        using var edge=new Pen(Color.Aqua,S(2));g.FillPath(bg,path);g.DrawPath(edge,path);
         using var fmt=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter,FormatFlags=StringFormatFlags.NoWrap};
-        g.DrawString(title,font,Brushes.White,new RectangleF(x+10,y,w-20,40),fmt);
+        g.DrawString(title,font,Brushes.White,new RectangleF(x+S(10),y,w-S(20),S(40)),fmt);
     }
-    protected override void OnPaint(Forms.PaintEventArgs e)=>Draw(e.Graphics,tip,title,ClientSize);
+    protected override void OnPaint(Forms.PaintEventArgs e)=>Draw(e.Graphics,tip,title,ClientSize,scale);
 }
 public static partial class Desktop{
     internal static string? GuideLabel(string q){
@@ -66,28 +90,29 @@ public static partial class Desktop{
     }
 }
 public partial class Popup{
-    string? teachTarget;
+    string? teachTarget,missedName;
+    long missedAt;
     GuideOverlay? guideArrow;
     void HideGuide(){guideArrow?.Close();guideArrow=null;}
     async Task<string> PointGuide(string label,IntPtr h,CancellationToken ct){
         HideGuide();
-        if(label.Length<2)return await Numbers("show numbers",h,ct);
+        if(label.Length<2)return "What should I point at?";
         var board=await Desktop.ReadNumbers(h,ct);
         ct.ThrowIfCancellationRequested();
         if(board==null)return "I couldn’t list the controls in time. Please try again.";
         if(!Desktop.BoardValid(board))return "The window changed. Ask again.";
         var match=Desktop.MatchGuide(board.Items,label,
             check ? null : ()=>Lessons.Mine.Suggest(label,board.Items.Select(c=>c.Label).ToArray()));
-        if(match==null){
-            var msg=await Numbers("show numbers",h,ct);teachTarget=label;return msg;
-        }
+        // Several fit: an arrow can't do harm, so it goes to the best one.
+        match??=await Task.Run(()=>Desktop.BestGuide(board,label),ct);
+        if(match==null){missedName=label;missedAt=Now;return "I can’t see “"+label+"” in this window.";}
         bool fresh=await Task.Run(()=>Desktop.GuideStillValid(board,match),ct)
             .WaitAsync(TimeSpan.FromSeconds(2),ct);
         ct.ThrowIfCancellationRequested();
         if(!fresh || !Desktop.BoardValid(board))return Desktop.BoardValid(board)?Desktop.Covering(h,new Point(match.Bounds.Left+match.Bounds.Width/2,match.Bounds.Top+match.Bounds.Height/2)):"The window changed. Ask again.";
         guideArrow=GuideOverlay.Create(match.Bounds,match.Label);
         if(guideArrow==null)return "I found "+match.Label+" but couldn’t fit an arrow on that display.";
-        guideArrow.Show();
+        guideArrow.Show();replyAbout=match.Bounds;
         return "I marked "+match.Label+" with an arrow.";
     }
 }

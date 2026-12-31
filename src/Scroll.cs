@@ -29,7 +29,7 @@ public static partial class Desktop
     static readonly Regex ScrollRepeat=new(@"^(?:keep(?: on)? scrolling|carry on scrolling|continue scrolling|scroll again|scroll (?:some|a little|a bit) more|scroll (?:further|farther))$");
     internal static string? ScrollRequest(string text){
         if(text.Length>250 || Intent.IsDiscussion(text) || text.IndexOfAny(['"','“','”','«','»','\u0060'])>=0 || ScrollQuoted.IsMatch(text))return null;
-        string q=Words(Actions.CommandText(text));
+        string q=Words(Actions.CommandText(WithoutDisplay(text)));
         q=ScrollLead.Replace(q,"");
         q=ScrollRepeated.Replace(q,"$1");
         bool smooth=ScrollSmooth.IsMatch(q);
@@ -113,15 +113,25 @@ public static partial class Desktop
         return false;
     }
 
+    static Point CenterOf(Rectangle r)=>new(r.Left+r.Width/2,r.Top+r.Height/2);
+    // A window can hang off the edge, or lie across a gap between displays of different sizes. Its
+    // middle is then on no display, and nothing covers it. Use its largest part on one display.
+    internal static Rectangle ShownPart(Rectangle window,Rectangle[] displays){
+        var middle=CenterOf(window);
+        if(displays.Any(d=>d.Contains(middle)))return window;
+        var part=displays.Select(d=>Rectangle.Intersect(d,window)).OrderByDescending(r=>(long)r.Width*r.Height).FirstOrDefault();
+        return part.IsEmpty?window:part;
+    }
     static (AutomationElement Owner,Point Point) VisibleScroll(nint h,Rectangle bounds,CancellationToken token,bool horizontal=false){
-        var center=new Point(bounds.Left+bounds.Width/2,bounds.Top+bounds.Height/2);
+        bounds=ShownPart(bounds,Monitors().Select(m=>m.Bounds).ToArray());
+        var center=CenterOf(bounds);
         if(TopAt(center)!=h)throw Error(Covering(h,center,"The middle of that window"));
         var centerOwner=ScrollOwner(center,h,token,horizontal);
         bool browser=Browser(h);
         // Keep the existing native center route. In a browser a center hit is
         // insufficient: UIA can return one of two independent panes at a gutter.
         if(!browser && centerOwner!=null)return(centerOwner,center);
-        var root=browser?WebPage(h):AutomationElement.FromHandle(h);
+        var root=browser?FirstPage(h,token,ReadingPage):AutomationElement.FromHandle(h);
         var filter=new AndCondition(new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty,true),
             new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
             new PropertyCondition(AutomationElement.IsEnabledProperty,true));
@@ -147,19 +157,20 @@ public static partial class Desktop
             if(box.IsEmpty || box.Width<48 || box.Height<48)continue;
             if(browser){
                 if(deepest==null || ScrollAncestor(deepest,node,token))deepest=node;
-                else if(!ScrollAncestor(node,deepest,token))throw Error("I see two scrollable areas. Which panel do you mean?");
+                // Two separate panels: the one under the mouse, otherwise the larger one.
+                else if(!ScrollAncestor(node,deepest,token)){if(PreferPanel(node.Cached.BoundingRectangle,deepest.Current.BoundingRectangle))deepest=node;else continue;}
                 if(centerOwner!=null)continue;
             }
             var p=new Point((int)(box.X+box.Width*.5),(int)(box.Y+box.Height*.5));
             if(!OwnsScroll(node,p,h,token,horizontal))continue;
             if(choice!=null){
-                if(!browser)throw Error("I see two scrollable areas. Which panel do you mean?");
-                if(!ScrollAncestor(choice.Value.Owner,node,token))continue;
+                if(!ScrollAncestor(choice.Value.Owner,node,token) && !PreferPanel(box,choice.Value.Owner.Current.BoundingRectangle))continue;
             }
             choice=(node,p);
         }
         if(centerOwner!=null)return(centerOwner,center);
-        return choice??throw Error("No visible scrollable area in this window.");
+        if(choice==null && options.Count==0)throw new NoScrollPatternException();
+        return choice??throw Error(NothingScrolls);
     }
     // Never reduce page identity to a 32-bit hash. A tab change can
     // preserve the URL and reuse the same renderer window.
@@ -181,8 +192,9 @@ public static partial class Desktop
         using(cache.Activate())matches=root.FindAll(TreeScope.Descendants,filter);
         RequireScrollLease(token);
         var visible=matches.Cast<AutomationElement>().Where(x=>!x.Cached.IsOffscreen).ToArray();
-        var page=visible.FirstOrDefault(x=>x.Cached.ControlType==ControlType.Document &&
-            Uri.TryCreate(Val(x),UriKind.Absolute,out var uri) && uri.Scheme is "http" or "https");
+        var documents=visible.Where(x=>x.Cached.ControlType==ControlType.Document).ToArray();
+        var page=documents.FirstOrDefault(x=>Uri.TryCreate(Val(x),UriKind.Absolute,out var uri) && uri.Scheme is "http" or "https")
+            ??documents.FirstOrDefault(x=>ReadablePage(Val(x)));
         if(page==null || page.Current.IsOffscreen)throw Error("The scroll page is no longer visible.");
         var selected=StripTabs(visible.Where(x=>x.Cached.ControlType==ControlType.TabItem),
             BoxOf,BoxOf(page));
@@ -192,8 +204,7 @@ public static partial class Desktop
         var tab=string.Join(".",selected[0].GetRuntimeId());
         var document=string.Join(".",page.GetRuntimeId());
         var url=Val(page);
-        if(tab.Length==0 || document.Length==0 || !Uri.TryCreate(url,UriKind.Absolute,out var active) ||
-           active.Scheme is not ("http" or "https"))throw Error("I couldn't verify the active scroll page.");
+        if(tab.Length==0 || document.Length==0 || !ReadablePage(url))throw Error("I couldn't verify the active scroll page.");
         RequireScrollLease(token);
         return new(url,document,tab);
     }
@@ -220,14 +231,16 @@ public static partial class Desktop
             bool horizontal=repeat?previous!.Horizontal:value.StartsWith("scroll left",StringComparison.Ordinal)||value.StartsWith("scroll right",StringComparison.Ordinal);
             before?.Invoke();RequireScrollLease(token);BrowserFocus(h,token);RequireFocus(h);
             var idle=Measure();
-            var (owner,p)=VisibleScroll(h,bounds,token,horizontal);
-            var page=ScrollPage(h,owner,token);
-            var key=string.Join(".",owner.GetRuntimeId());
             bool up=repeat?previous!.Up:value.StartsWith("scroll up",StringComparison.Ordinal)||value.StartsWith("scroll left",StringComparison.Ordinal);
             bool small=value.Contains(" small"),smooth=value.Contains(" smooth");
             // A bare continuation keeps the last verified step size/cadence.
             // Explicit modifiers or a fresh direction select a new cadence.
             if(repeat && !small && !smooth){small=previous!.Small;smooth=previous.Smooth;}
+            AutomationElement owner;Point p;
+            try{(owner,p)=VisibleScroll(h,bounds,token,horizontal);}
+            catch(NoScrollPatternException){return PlainScroll(h,pid,bounds,idle,up,horizontal,small,smooth,repeat?previous:null,expired,token,before);}
+            var page=ScrollPage(h,owner,token);
+            var key=string.Join(".",owner.GetRuntimeId());
             var scroll=(ScrollPattern)owner.GetCurrentPattern(ScrollPattern.Pattern);
             // The compositor can round the last few pixels after UIA reports a
             // settled frame. Allow up to 4% of one viewport in the same pane.
@@ -320,6 +333,11 @@ public static partial class Desktop
         CheckOtherAxis();
         if(AxisPosition(scroll,horizontal)!=start || AxisSize(scroll,horizontal)!=size ||
             WindowFromPoint(point)!=renderer || GetAncestor(renderer,2)!=h)throw Error("Scroll target changed.");
+        // The reads above can take a second in a busy page. A click, key or spoken stop that
+        // came in meanwhile must win, so ask once more with nothing slow left before the scroll.
+        check?.Invoke(false);
+        RequireFocus(h);
+        if(WindowFromPoint(point)!=renderer || GetAncestor(renderer,2)!=h)throw Error("Scroll target changed.");
         RequireScrollLease(token);
         if(wheel){
             // Screen coordinates packed as signed 16-bit halves. No keys or

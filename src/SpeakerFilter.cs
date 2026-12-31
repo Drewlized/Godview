@@ -7,7 +7,7 @@ namespace DrewOrbit;
 
 internal static class SpeakerFilter
 {
-    static readonly string path=Path.Combine(AppPaths.LocalDataRoot,"Drew Orbit","speaker.dat");
+    static string path=>AppPaths.Data("speaker.dat");
     static readonly Lazy<SpeakerEmbeddingExtractor> model=new(()=>{
         var file=Path.Combine(AppContext.BaseDirectory,"wespeaker_en_voxceleb_resnet34.onnx");
         if(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)))!="6928C40C3B5C695352998C261CB6F2250C4E52A991E324C0F63C2E10FE7C31F8")
@@ -37,6 +37,8 @@ internal static class SpeakerFilter
         var p=profile;if(p==null)return true;
         try{return Score(p,Extract(samples))>=.52f;}catch{return false;}
     }
+    // Unlike Allow, this is false when no voice was trained.
+    internal static bool Matches(float[] samples)=>profile is {Length:>0} && Allow(samples);
     public static float[] Train(float[] data){
         if(data.Count(x=>Math.Abs(x)>.01f)<7000)throw new InvalidDataException("Too quiet. Speak for the full ten seconds.");
         int mid=data.Length/2;
@@ -49,11 +51,21 @@ internal static class SpeakerFilter
         File.WriteAllBytes(path+".tmp",ProtectedData.Protect(b,null,DataProtectionScope.CurrentUser));
         File.Move(path+".tmp",path,true);profile=p;
     }
-    public static void Load(){
-        if(!File.Exists(path))return;
-        try{
-            var b=ProtectedData.Unprotect(File.ReadAllBytes(path),null,DataProtectionScope.CurrentUser);
-            var p=new float[b.Length/4];Buffer.BlockCopy(b,0,p,0,b.Length);profile=p;
-        }catch{profile=[];}
+    public static void Load()=>profile=Read(()=>ProtectedData.Unprotect(File.ReadAllBytes(path),null,DataProtectionScope.CurrentUser));
+    /// <summary>Null when no voice was trained. Empty, which lets nobody through and says so, when there is one that can't be read.</summary>
+    internal static float[]? Read(Func<byte[]> bytes){
+        for(int i=0;;i++)
+            try{
+                var b=bytes();
+                var p=new float[b.Length/4];Buffer.BlockCopy(b,0,p,0,p.Length*4);
+                // Two voices can only be compared when each has the length one.
+                float power=p.Sum(x=>x*x);
+                return p.Length>0 && float.IsFinite(power) && Math.Abs(power-1)<.01f?p:[];
+            }
+            // Only a file that isn't there means that nobody trained a voice. File.Exists also says no when Windows refuses to look.
+            catch(Exception e)when(e is FileNotFoundException or DirectoryNotFoundException){return null;}
+            // A backup or a virus scanner can hold the file for a moment.
+            catch(IOException)when(i<4){System.Threading.Thread.Sleep(50);}
+            catch{return [];}
     }
 }

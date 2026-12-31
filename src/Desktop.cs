@@ -16,15 +16,20 @@ public static partial class Desktop
 {
     sealed record Item(AutomationElement Element, string Kind, string Label, System.Windows.Rect Rect)
     {
-        public string Full {get;init;}=""; // The whole name when Label is cut short.
+        public string Full {get;init;}=""; // Longer display excerpt when Label is cut short.
+        // Keep the UIA value local. A display excerpt cannot identify a control at dispatch.
+        public string? ObservedName {get;init;}
         public bool Cell {get;init;}
         public bool Selectable {get;init;}
+        public BorrowedName.From Source {get;init;} // Where the label comes from when the control has no name of its own (BorrowedName.cs).
         public string Caption {get;set;}=""; // Visible text used when the element's own name is not it.
     }
     sealed record View(IntPtr Window, uint Pid, string Title, Rectangle Bounds, uint Dpi, Monitor[] Layout, List<Item> Items)
     {
         public List<Item> Captions=new();
+        public PageMark? Page; // The website the controls came from.
         public bool DialogVisible;
+        public bool Cut; // Time or the count ran out before the whole window was read.
         public int DialogProbes;
         public Item? Reference;
         public (Item Link,string Url)? BoundLink;
@@ -36,6 +41,11 @@ public static partial class Desktop
         public List<(string Label,bool Off)> Unusable=new();
         public Item? Named;
         public string? NamedGoal;
+        // For a press without a question (PlainNames.cs): a password field was seen, the look reached
+        // every part of the window, and the names of its groups, panes, toolbars and pictures.
+        public bool Secret,Whole;
+        public bool Unnamed; // More controls without a name than were looked at: a second one with the same name can be among them.
+        public List<(string Name,System.Windows.Rect Rect)> Frames=new();public List<string> Below=new(); // Below: words that are scrolled out of view.
         public AutomationElement? ApprovedField;
         public string? DraftLabel;
         public object? DraftOwner;
@@ -114,7 +124,7 @@ public static partial class Desktop
         };
         var chosen=name switch {
             "middle" or "center" or "centre"=>MiddleMonitor(screens),
-            "laptop"=>screens.Length==1?primary:Edge(s=>s.Bounds.Left),
+            "laptop"=>screens.Length==1?primary:LaptopPanel.Find(screens) is (true,var panel)?panel:Edge(s=>s.Bounds.Left),
             "portrait" or "vertical"=>screens.Count(s=>s.Bounds.Height>s.Bounds.Width)==1?screens.First(s=>s.Bounds.Height>s.Bounds.Width):null,
             "primary" or "main"=>primary,"other"=>Other(currentScreen),"secondary"=>Other(primary),
             "left" or "leftmost"=>Edge(s=>s.Bounds.Left),"right" or "rightmost"=>Edge(s=>-s.Bounds.Right),
@@ -168,6 +178,12 @@ public static partial class Desktop
     }
 
     static InvalidOperationException Error(string reason) => new(reason);
+    static InvalidOperationException Error(string reason,StopReason cause) => StopReasons.Mark(new(reason),cause);
+    internal static string Program(StopReason cause,IntPtr target){
+        var h=cause is StopReason.NotInFront or StopReason.WindowsRefused?GetForegroundWindow():target;
+        try{return GetWindowThreadProcessId(h,out uint pid)!=0?ProcessName(pid):"unknown";}
+        catch(Exception e)when(e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){return "unknown";}
+    }
     static string Clean(string text, int max=90)
     {
         text=Regex.Replace(text,@"[\p{C}\s]+"," ").Trim();
@@ -230,6 +246,14 @@ public static partial class Desktop
         }
         return "Open windows: "+string.Join(" | ",Windows().Take(12).Select(h=>Tag(h)+Clean(Name(h),60)));
     }
+    // True when this window belongs to the app that was asked for, whatever its title says.
+    internal static bool BelongsTo(IntPtr h,string app){
+        try{
+            if(h==0 || string.IsNullOrWhiteSpace(app))return false;
+            GetWindowThreadProcessId(h,out uint pid);
+            return AppWindows.NamesWindow(Words(app),ProcessName(pid),Name(h),AutomationClass(h),Browser(h)) || ProgramNamed(app,pid);
+        }catch(Exception e)when(e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){return false;}
+    }
 
     static IntPtr Resolve(string text)
     {
@@ -238,7 +262,7 @@ public static partial class Desktop
         var all=Windows();
         var exact=all.Where(h=>Name(h).Equals(text,StringComparison.OrdinalIgnoreCase)).ToArray();
         var possible=exact.Length>0 ? exact : all.Where(h=>Name(h).Contains(text,StringComparison.OrdinalIgnoreCase)).ToArray();
-        return possible.Length==1 ? possible[0] : throw Error("Choose a single open window by title.");
+        return possible.Length>0 ? ChooseOne(possible) : throw Error("Choose a single open window by title.");
     }
 
     static string ProcessName(uint pid)
@@ -261,23 +285,26 @@ public static partial class Desktop
     }
     static uint Check(IntPtr h,bool reading=false)
     {
-        if(!Candidate(h) || !IsWindowEnabled(h) || IsHungAppWindow(h)) throw Error(WhyRefused(h));
+        if(!Candidate(h) || !IsWindowEnabled(h) || IsHungAppWindow(h)) throw Refused(h);
         GetWindowThreadProcessId(h,out uint pid);
-        if(!StandardUser(pid)) throw Error(WhyRefused(h));
+        if(!StandardUser(pid)) throw Refused(h);
         var b=new StringBuilder(200);
         GetClassName(h,b,b.Capacity);
+        QuickReading.For(b.ToString());
         if(!reading && ProcessName(pid) is ("code" or "cursor" or "devenv" or "codex"))
             throw Error("I can read that app, but can't operate development tools.");
-        if(ProcessName(pid) is "cmd" or "powershell" or "powershell_ise" or "pwsh" or "windowsterminal"
+        if(ProtectedApp(ProcessName(pid),b.ToString(),Name(h)))
+            throw Error("Godview cannot control terminals, system prompts or protected apps.",StopReason.Protected);
+        return pid;
+    }
+    static bool ProtectedApp(string process,string kind,string title)=>
+        process is "cmd" or "powershell" or "powershell_ise" or "pwsh" or "windowsterminal"
             or "openconsole" or "conhost" or "mintty" or "wezterm-gui" or "alacritty" or "wsl" or "bash"
             or "regedit" or "mmc" or "taskmgr" or "consent" or "credentialuibroker" or "useraccountcontrolsettings"
             or "runas" or "wt" or "logonui" or "mshta" or "cscript" or "wscript" or "rundll32"
             or "putty" or "keepass" or "1password" or "bitwarden"
-            || b.ToString() is "ConsoleWindowClass" or "CASCADIA_HOSTING_WINDOW_CLASS" or "VirtualConsoleClass"
-            || Regex.IsMatch(Name(h),@"(?i)^Run$|^Windows Security$|^Administrator:|\b(PowerShell|command prompt|terminal|devtools|user account control|regedit|registry editor|task manager)\b"))
-            throw Error("Godview cannot control terminals, system prompts or protected apps.");
-        return pid;
-    }
+            || kind is "ConsoleWindowClass" or "CASCADIA_HOSTING_WINDOW_CLASS" or "VirtualConsoleClass"
+            || TitleGuard.Protected(process,title);
 
     static Rectangle Bounds(IntPtr h)
     {
@@ -292,12 +319,43 @@ public static partial class Desktop
 
     // Vowel signs in scripts such as Devanagari are marks. Without them different
     // words look equal. Emoji variation selectors are marks too, but carry no text.
-    static string Words(string s)=>Regex.Replace(Composed(s).ToLowerInvariant(),@"(?:[^\p{L}\p{Mn}\p{Mc}\p{N}]|[\uFE00-\uFE0F])+"," ").Trim();
+    internal static string Words(string s)=>Regex.Replace(Composed(s).ToLowerInvariant(),@"(?:[^\p{L}\p{Mn}\p{Mc}\p{N}]|[\uFE00-\uFE0F])+"," ").Trim();
     static bool Mentions(string goal,string name)
     {
         string phrase=Words(name);
-        return phrase.Length>=2 && (" "+Words(goal)+" ").Contains(" "+phrase+" ",StringComparison.Ordinal);
+        string said=" "+Words(goal)+" ";
+        // Speech says "and" where the screen prints "&".
+        return phrase.Length>=2 && (said.Contains(" "+phrase+" ",StringComparison.Ordinal) ||
+            name.Contains('&') && said.Contains(" "+Words(name.Replace("&"," and "))+" ",StringComparison.Ordinal));
     }
+    // A page chooses its own labels and titles. One that is made only of words like "the", "this" or
+    // "open" stands in almost every request, so it names nothing unless the person calls it by name.
+    static readonly HashSet<string> joining=new(("a an the this that these those it its he she they them his her their i me my mine you your yours we us our and or but so if then than as at by for from in into of off on onto out over to up down with about here there "+
+        "is are was were be been am do does did done can could will would should shall may might must have has had not no yes please just now also too very really all right okay ok hey well lets let get got go going come click press tap hit select choose pick open show give take make put tell say want need like thing one what which who whose where when why how "+
+        "el la los las un una unos unas de del al y o en con por para que es se me mi tu su lo abre haz der die das ein eine einen dem den des und oder im am zu zum zur mit von auf ist es le les du et ou au aux dans avec pour ce cette il elle gli uno di da e che per nel").Split(' '),StringComparer.Ordinal);
+    internal static bool Named(string goal,string name){
+        if(!Mentions(goal,name))return false;
+        string phrase=Words(name);
+        return phrase.Split(' ').Any(w=>!joining.Contains(w)) ||
+            Regex.IsMatch(Words(goal),@"(?:^| )(?:the|my|called|named|labell?ed|says|saying) "+Regex.Escape(phrase)+@" (?:"+NamedThing+@")(?: |$)") || PressedByName(goal,phrase);
+    }
+    const string NamedThing="tab|button|link|menu|option|panel|page|window|app|field|box|list|section|view|filter|feed|folder|channel|chat|playlist|scene|song|movie|film|video|category|screen";
+    const string PointsOnly=@"^(?:(?:it|its|this|that|these|those|them|one|there|thing|the|a|an)(?: |$))+$";
+    // Words that only finish the verb: "open up", "show me", "find out", "go on", "show them how".
+    const string OnlyVerb="^(?:me|us|him|her|them|up|down|out|over|on|off|in|to|with|here|for me|for us|to me|to us|now|please|just|again|then|okay|ok|all right|how|what|who|where|when|why|which|whose)$";
+    // "Open YouTube and click You", "switch to For you", "go to All in the sidebar": when nothing else is
+    // left behind the verb, those words are the name. "Click it" and "click that one" point at something instead.
+    static bool PressedByName(string goal,string phrase)
+    {
+        if(Regex.IsMatch(phrase,PointsOnly))return false;
+        const string end=@"(?: (?:"+NamedThing+@"))?(?: (?:please|for me|now|again|(?:on|at|in|from) (?:the|my) (?:(?:top|bottom|upper|lower) )?(?:left|right|top|bottom|middle|side|corner|sidebar|list|menu|bar|page|screen)))*(?= (?:and|then)(?: |$)|$)";
+        string press=@"(?:click|press|tap|hit|select|choose|pick|go to|play|watch|listen to|put on)(?: on)?", open=@"(?:open|show|show me|view|see|find|bring up|pull up|switch to|switch over to|change to|go back to|get back to|take me to|take me back to|jump to|move to)";
+        string verb=Regex.IsMatch(phrase,OnlyVerb)?@"(?:click|press|tap|hit|select|choose|pick|go to|switch to)(?: on)?|(?:play|watch|listen to)(?= (?:her|him|us|them)(?: |$))":press+"|"+open;
+        return Regex.Split(goal,@"[,.;:!?\r\n]+").Any(part=>Regex.IsMatch(Words(part),@"(?:^| )(?:"+verb+@")(?: (?:the|my))? "+Regex.Escape(phrase)+end));
+    }
+    /// <summary>The label and the request have no telling word in common.</summary>
+    internal static bool Unrelated(string goal,string label)=>!SaidName(goal,label) &&
+        !Words(label).Split(' ').Intersect(Words(goal).Split(' ')).Any(w=>w.Length>0 && !joining.Contains(w));
     internal static bool AtPointer(string q)=>Regex.IsMatch(Words(q),@"^(?:(?:would|could|can|will) you |please |let s |just |okay |so )*(?:bring (?:this|that)(?: one)? up|(?:take|have) a look at (?:this|that)(?: one)?|pull (?:this|that) up|show me (?:this|that) one)(?: for me| please)?$") || Regex.IsMatch(Words(q),
         @"^(?:(?:hey |drew )?orbit |so |okay |please |just |go ahead and |i want you to |(?:could|can|would|will) you )*(?:click|tap|press|select|open|launch|start|hit|choose)(?: on)? (?:right )?(?:here|there|this|that|this one|that one|(?:this|that) (?:app|program|icon|application)|this button|that button|this link|that link|where i (?:am|m) (?:pointing|hovering)|(?:the (?:app|program|icon|application|button|one|link) )?under (?:the |my )?(?:mouse|cursor|pointer)|where (?:my|the) (?:mouse|cursor|pointer) is)(?: please| for me| right there| right here)?$");
     internal static bool Sensitive(string text)=>Regex.IsMatch(text,
@@ -336,13 +394,15 @@ public static partial class Desktop
         if(Intent.IsDiscussion(goal) || Regex.IsMatch(Words(goal),@"\b(?:never|without|except|avoid|not|don t)\b"))return false;
         if(kind=="Button" && Words(label) is ("captions" or "subtitles" or "theater mode" or "sidebar") && Mentions(goal,label))return true;
         if(kind=="Button" && PlaybackLabel(label) is {Length:>0} media && (pointed || PlaybackRequest(goal)==media))return true;
+        if(HarmlessControl(kind,label) && (pointed || DirectLabel(goal)==ControlName(label) || Mentions(goal,ControlName(label))))return true;
+        if(FormatsDisk(kind,label))return false;
         if(label.Length>70 || LastingEffect(label) || UnclearCommand(kind,label))return false;
         string name=ControlName(label);
-        bool named=DirectLabel(goal)==name || Mentions(goal,name);
+        bool named=DirectLabel(goal)==name || Named(goal,name) || SaidName(goal,label);
         if(toggle || kind=="CheckBox")return (pointed || named) && Regex.IsMatch(name,@"^(?:show |hide )?(?:captions|subtitles|sidebar|toolbar|tool bar|bookmarks bar|status bar|navigation pane|details pane|preview pane|ruler|line numbers|grid|gridlines|grid lines|word wrap|full screen|dark mode|light mode|theater mode|theatre mode)$");
         if(label.Contains('…') && !Regex.IsMatch(name,@"^(?:settings|options|preferences|find|search|more|filters)$"))return false;
         if(kind is "Edit" or "Document")
-            return pointed || Mentions(goal,label) || Regex.IsMatch(Words(goal),@"\b(?:find|search|enter|type|write|fill|put|edit|select|field|text box|note)\b");
+            return pointed || Named(goal,label) || Regex.IsMatch(Words(goal),@"\b(?:find|search|enter|type|write|fill|put|edit|select|field|text box|note)\b");
         if(kind is not ("Button" or "MenuItem" or "TabItem" or "Hyperlink" or "ListItem" or "TreeItem" or "ComboBox"))return false;
         if(name.Length<2)return false;
         // A user-chosen location or numbered target is stronger evidence than
@@ -350,7 +410,7 @@ public static partial class Desktop
         if(pointed && kind is ("Button" or "MenuItem") &&
            !Regex.IsMatch(name,@"\b(?:erase|drop|dispatch|mail|invite|add|create|new message|checkout|purchase|place|submit|book|reserve|buy|pay|charge|revoke|wipe|sign|enroll|checkout|complete|agree|dismiss|update|renew|sync|copy|paste|pin|leave|like|subscribe|withdraw|trash|report|upload|grant|reboot|power|sleep|terminate|install|change|edit profile|send|reset|reply|lock|approve|delete|remove|retry|try again|confirm|execute|redeem|commit|eject)\b"))
             return true;
-        bool called=pointed || named || Mentions(goal,label);
+        bool called=pointed || named || Named(goal,label);
         if(named && name is "zoom to fit" or "fit to window" or "fit to page" or "show transcript" or "hide transcript" or "show chat" or "hide chat" or "open sidebar" or "show navigation pane" or "show all" or "expand menu" or "minimize" or "maximize" or "restore down" or "watch trailer" or "watch video" or "play now" or "continue watching" or "show more" or "show less" or "read more" or "browse" or "open menu" or "more actions" or "previous video" or "next video" or "watch later playlist" or "skip ad" or "skip ads" or "skip intro" or "skip recap" or "skip credits" or "replay" or "expand all" or "collapse all" or "hide sidebar" or "show sidebar")return true;
         // For a grounded plan the next step may be an intermediate view the
         // speaker never named. Only reversible, unambiguous view buttons qualify.
@@ -372,6 +432,25 @@ public static partial class Desktop
         // navigation, media and view controls qualify for immediate invocation.
         return Regex.IsMatch(name,@"^(?:(?:show|view|go to|open|expand|collapse) )?(?:new window|new incognito tab|back to previous page|next page|previous page|refresh|reload|magnify|more options|customize and control google chrome|settings and more|sort options|show filters|search|find|filter|filters|sort|sort by|view|options|settings|preferences|history|library|home|menu|tools|display|audio|sound|video|general|advanced|details|information|next|previous|back|forward|more|expand|collapse|play|pause|all|new tab|zoom in|zoom out|newest|oldest|recent|latest|popular|relevance|today|this week|this month|this year|appearance|help|about|edit|insert|format|file|favorites|bookmarks|downloads|documents|pictures|overview|language|keyboard|mouse|accessibility|notifications|graphics|devices|shorts|music|videos|photos|full screen|fullscreen|theater mode|captions|subtitles|sidebar|playlist|contents|preview|comments|chapters|map|timeline|channels|trending|explore|recommended|feed|results|dashboard|navigation|navigation menu|zoom)(?: menu| panel| tab| list| options| by| page)?$");
     }
+    // Opening a menu changes nothing, whatever the menu is called: "Media", "Playback" or "Layer".
+    // An entry that says it opens and is closed now counts. On the menu bar itself an app may leave
+    // that out, and then a name that does something, such as "Donate", still asks.
+    internal static bool OpensMenu(string kind,string label,string goal,bool closed,bool onBar)=>
+        kind=="MenuItem" && (closed || onBar && !LastingEffect(label) && !UnclearCommand(kind,label)) && !SaidNot(goal);
+    static bool SaidNot(string goal)=>Intent.IsDiscussion(goal) || Regex.IsMatch(Words(goal),@"\b(?:never|without|except|avoid|not|don t)\b");
+    static bool ClosedMenu(Item item,string goal){
+        if(item.Kind!="MenuItem")return false;
+        bool closed=item.Element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out var p) &&
+            ((ExpandCollapsePattern)p).Current.ExpandCollapseState==ExpandCollapseState.Collapsed;
+        return OpensMenu(item.Kind,Shown(item),goal,closed,!closed && TreeWalker.ControlViewWalker.GetParent(item.Element)?.Current.ControlType==ControlType.MenuBar);
+    }
+    static bool ClassicMenu(AutomationElement a)=>a.Current.ControlType==ControlType.MenuItem && a.Current.FrameworkId=="Win32";
+    // A check box the person named is ticked at once and can be unticked. Agreements, permissions,
+    // protection and money keep their question.
+    // Switches that change what others see, what is protected or how this PC is reached. They always keep their question.
+    internal const string Exposes=@"\b(?:wi ?fi|bluetooth|network|internet|vpn|proxy|location|airplane|flight|online|offline|live|stream\w*|broadcast\w*|virtual|remote|shar\w*|public|private|privacy|visible|visibility|profile|like|favou?rite|auto ?save|lock\w*|arm\w*|power|mic|microphone|camera|webcam|factor|2fa|authenticat\w*|verif\w*|warrant\w*|track\w*|cookies?|telemetry|diagnostic\w*|updates?)\b";
+    internal static bool PlainTick(string label,string goal)=>label.Length is >0 and <=70 && !SaidNot(goal) && !Regex.IsMatch(Words(label),Exposes) && !LastingEffect(label) && !UnclearCommand("CheckBox",label) &&
+        !Regex.IsMatch(Words(label),@"\b(?:agree\w*|accept\w*|terms|conditions|consent\w*|policy|authori[sz]\w*|permi\w*|allow\w*|acknowledge\w*|confirm\w*|certify|declare|understand|years|age|trust\w*|protect\w*|secur\w*|firewall|antivirus|defender|encrypt\w*|admin\w*|password|remember|signed in|log ?in|sign|sync|backup|renew\w*|auto ?pay|pay\w*|charge|bill\w*|donat\w*|insurance|select all|all)\b");
     internal static bool OrdinaryOpen(string name,string goal)
     {
         if(name is not ("Google Chrome" or "Microsoft Edge" or "Notepad" or "Paint" or "Calculator" or "File Explorer" or "Settings" or "Clock" or "Photos" or "Snipping Tool" or "Downloads" or "Documents" or "Pictures" or "Desktop" or "Videos" or "Music" or "Sound settings" or "Display settings" or "Volume mixer" or "Mouse settings" or "Bluetooth settings" or "Network settings" or "Camera settings" or "Power settings"))return false;
@@ -414,14 +493,16 @@ public static partial class Desktop
         view.DraftOwner=evidence;
         return null;
     }
-    public static bool Automatic(IntPtr h,string action,string value,string goal)
+    /// <summary>Said: the person's own sentence, which is not the goal when that was made up from a label ("" when there is none).
+    /// Only a name that the person said can be pressed by the rule in PlainNames.cs.</summary>
+    public static bool Automatic(IntPtr h,string action,string value,string goal,string said)
     {
         try
         {
             if(action=="open")return OrdinaryOpen(value,goal);
-            if(action=="switch")return value.Length>=3 && Mentions(goal,value);
+            if(action=="switch")return value.Length>=3 && Named(goal,value);
             var view=RequireView(h);
-            if(Target(h)!=h && ((!AtPointer(goal) && RequestedMonitor(goal)==null) || RequestedTarget(goal,Target(h))!=h))return false;
+            if(Target(h)!=h && !FrontIsMenuOf(h) && ((!AtPointer(goal) && RequestedMonitor(goal)==null) || RequestedTarget(goal,Target(h))!=h))return false;
             if(action=="scroll")return value is "up" or "down";
             if(action=="key" && !value.Equals("enter",StringComparison.OrdinalIgnoreCase))
                 return value.ToLowerInvariant() is "pageup" or "pagedown" or "ctrl+f" or "tab" or "shift+tab" or "up" or "left" or "down" or "right" or "home" or "end" ||
@@ -449,11 +530,17 @@ public static partial class Desktop
             }
             if(action!="click" || string.IsNullOrEmpty(value))return false;
             var item=ResolveItem(h,value,0,0);
-            if(item==null || !Unchanged(item))return false;
             bool pointed=AtPointer(goal);
+            if(item!=null && !pointed)item=Follow(view,item)??item;
+            if(item==null || !Unchanged(item))return false;
             if(pointed && PointedTarget(h).Value!=value)return false;
             bool bounded=view.Named==item && view.NamedGoal==goal;
             if(item.Caption.Length>0 && LastingEffect(Named(item)))return false; // The app's own name still counts.
+            if(item.Source!=BorrowedName.From.Own){
+                if(BorrowedAsks(view,item))return false;
+                // "Add friend" on a plus is what it does to a thing, not its name. Only the whole text, said by the person, is.
+                if(!SaidWholeName(said,item.Label))return false;
+            }
             if(item.Cell && item.Selectable)
                 return bounded && OrdinaryClick("ListItem",Shown(item),"click "+Shown(item));
             if(item.Kind=="Image")return bounded && !LastingEffect(item.Label);
@@ -462,8 +549,12 @@ public static partial class Desktop
                (PlaybackLabel(item.Label)!=media || view.Items.Count(i=>i.Kind=="Button" && PlaybackLabel(i.Label)==media)!=1))return false;
             if(item.Kind is "ListItem" or "TreeItem" && !item.Element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out _))return false;
             bool toggle=item.Element.TryGetCurrentPattern(TogglePattern.Pattern,out _);
-            if(!OrdinaryClick(item.Kind,Shown(item),goal,pointed,toggle) &&
-               !(bounded && OrdinaryClick(item.Kind,Shown(item),"click "+Shown(item),false,toggle)))return false;
+            if(!(bounded && !pointed && NamedPress.Reversible(item.Kind,Named(item),goal,toggle,ProcessName(view.Pid),Browser(h) || PageApp(h))) &&
+               !(bounded && ClosedMenu(item,goal)) && !(bounded && !pointed && item.Kind=="CheckBox" && !Browser(h) && !PageApp(h) && PlainTick(Named(item),goal)) &&
+               !OrdinaryClick(item.Kind,Shown(item),goal,pointed,toggle) &&
+               !(bounded && OrdinaryClick(item.Kind,Shown(item),"click "+Shown(item),false,toggle)) &&
+               !(bounded && !pointed && !toggle && PlainNamePress(view,item,said)))return false;
+            if(!pointed && PlainStepAsks(view,item,goal))return false;
             if(pointed)
             {
                 if(!GetCursorPos(out var location) || !item.Rect.Contains(location.X,location.Y))return false;
@@ -476,13 +567,14 @@ public static partial class Desktop
     internal static volatile PointerPace Pace=PointerPace.Normal;
     internal static Action<Point,bool,CancellationToken>? PointerFeedback;
     // A caller with its own rule about the person's input passes it as ownCheck. It then replaces the general one.
-    internal static void AnnounceIndependent(Point target,CancellationToken token,Action? ownCheck=null){
+    internal static void AnnounceIndependent(Point target,CancellationToken token,Action? ownCheck=null,System.Windows.Rect? area=null){
         token.ThrowIfCancellationRequested();
+        ShowAction?.Invoke(new(ActionKind.Glide,target,ActionNote.Box(area)));
         if(PointerFeedback!=null)MovePointer(0,target,token,ownCheck);
         token.ThrowIfCancellationRequested();
     }
     internal static void RequirePointerIdle(bool held){
-        if(held)throw new InputTakeoverException("You took over the controls. I stopped.");
+        if(held)throw new InputTakeoverException("You used a mouse button, so I stopped.",StopReason.YourInput);
     }
     static readonly object pointerLock=new();
     static Point? lastPointer;
@@ -501,20 +593,23 @@ public static partial class Desktop
         Point mouse=Cursor()??throw new InputTakeoverException("I couldn’t check for a takeover. I stopped.");
         var watch=new PointerGlide.Watch(mouse,InputHeld());
         TripWatch.Begin(Measure());
-        Point start;
+        void Watched(){
+            token.ThrowIfCancellationRequested();
+            TripWatch.Read();
+            if(ownCheck!=null)ownCheck();
+            else if(watch.Check(Cursor(),InputHeld()) is string reason)throw new InputTakeoverException(reason);
+        }
+        // It may have set off already, while the place was still being checked. Then the rest of that trip is this one.
+        while(Leading(end)){Watched();token.WaitHandle.WaitOne(8);}
         // Continue from where the arrow was last seen. After a pause it leaves from the real mouse, where the person is
         // looking. "Click this" is already at the mouse, so it has no trip to show.
-        lock(pointerLock)start=Math.Abs((long)mouse.X-end.X)<=3 && Math.Abs((long)mouse.Y-end.Y)<=3?end:
-            lastPointer is Point last && Environment.TickCount64-lastPointerTime<6500 && layout.Any(m=>m.Bounds.Contains(last))?last:Project(layout,mouse);
+        Point start=TripStart(layout,mouse,end);
         var glide=Glide(layout,LabelSurface.ScaleAt,start,end,PointerFeedback==null?PointerPace.Instant:Pace);
         var clock=Stopwatch.StartNew();
         Point? previous=null;
         bool arrived=false;
         while(true){
-            token.ThrowIfCancellationRequested();
-            TripWatch.Read();
-            if(ownCheck!=null)ownCheck();
-            else if(watch.Check(Cursor(),InputHeld()) is string reason)throw new InputTakeoverException(reason);
+            Watched();
             double elapsed=clock.Elapsed.TotalMilliseconds;
             bool done=elapsed>=glide.Duration;
             var point=glide.At(elapsed);
@@ -556,10 +651,11 @@ public static partial class Desktop
     public static void Focus(IntPtr hwnd)
     {
         Check(hwnd);
+        if(FrontIsMenuOf(hwnd))return;
         if(IsIconic(hwnd)) ShowWindowAsync(hwnd,9);
         if(GetForegroundWindow()!=hwnd) SetForegroundWindow(hwnd);
         if(!SpinWait.SpinUntil(()=>GetForegroundWindow()==hwnd && !IsIconic(hwnd),500))
-            throw Error("Select the target app and try again. Orbit couldn’t focus it.");
+            throw Error("Windows kept another app in front. Click the app you want once, then ask again.",StopReason.WindowsRefused);
     }
 
     internal static void InspectPointer(IntPtr hwnd)
@@ -597,14 +693,26 @@ public static partial class Desktop
                 AutomationElement.ControlTypeProperty, AutomationElement.HasKeyboardFocusProperty, TogglePattern.ToggleStateProperty,
                 SelectionItemPattern.IsSelectedProperty,AutomationElement.IsDialogProperty,
                 AutomationElement.IsGridItemPatternAvailableProperty,AutomationElement.IsSelectionItemPatternAvailableProperty,
-                AutomationElement.NativeWindowHandleProperty})
+                AutomationElement.NativeWindowHandleProperty,AutomationElement.ClassNameProperty})
                 cache.Add(property);
-            var walker=TreeWalker.ControlViewWalker;
+            QuietAction.Meet(hwnd);
+            BorrowedName.Cache(cache);int borrowed=0;long spent=0;
+            // A few dozen at most: each one can cost a call into the other app.
+            // Together no longer than 0.3 seconds, or a slow app would have controls missing from the look.
+            (string,BorrowedName.From) Borrow(AutomationElement a,string kind){
+                if(preview || kind is not ("Button" or "SplitButton" or "MenuItem" or "TabItem" or "Hyperlink" or "CheckBox" or "RadioButton"))return ("",BorrowedName.From.Own);
+                if(spent>300 || borrowed++>=60){view.Unnamed=true;return ("",BorrowedName.From.Own);}
+                long from=timer.ElapsedMilliseconds;var name=BorrowedName.Of(a);spent+=timer.ElapsedMilliseconds-from;return name;
+            }
             var root=AutomationElement.FromHandle(hwnd);
             if(ProcessName(pid) is "chrome" or "msedge" or "firefox" or "brave" or "vivaldi" or "opera"){
                 using(cache.Activate()){
-                    var doc=root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document)).Cast<AutomationElement>().FirstOrDefault(d=>!d.Cached.IsOffscreen);
+                    // One search that ends at the first visible document.
+                    AutomationElement? Visible()=>root.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document),
+                        new PropertyCondition(AutomationElement.IsOffscreenProperty,false)));
+                    var doc=preview?Visible():FirstRead(Visible,d=>d!=null,QuietWait(ct));
                     if(doc!=null){
+                        view.Page=MarkPage(doc);
                         var types=new[]{ControlType.Button,ControlType.Hyperlink,ControlType.ComboBox,ControlType.Edit,ControlType.CheckBox,ControlType.RadioButton,ControlType.Image,ControlType.TabItem,ControlType.MenuItem,ControlType.TreeItem,ControlType.ListItem,ControlType.Slider,ControlType.Text,ControlType.SplitButton};
                         var roles=types.Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t));
                         var filter=new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
@@ -617,6 +725,7 @@ public static partial class Desktop
                             var c=a.Cached;var rect=c.BoundingRectangle;
                             if(!c.IsPassword && !c.IsEnabled && !string.IsNullOrWhiteSpace(c.Name) && Clickable(c.ControlType.ProgrammaticName.Replace("ControlType.","")))
                                 view.Unusable.Add((Clean(c.Name,300),true));
+                            if(c.IsPassword)view.Secret=true;
                             if(c.IsPassword||!c.IsEnabled||rect.IsEmpty||rect.Width<3||rect.Height<3||!area.Contains(rect.Left+rect.Width/2,rect.Top+rect.Height/2))continue;
                             if(a.GetCachedPropertyValue(AutomationElement.IsDialogProperty,true) is true){
                                 NoteDialog(view,a,rect);
@@ -632,9 +741,10 @@ public static partial class Desktop
                                 continue;
                             }
                             if(kind=="ListItem" && rect.Height>area.Height*.45)continue;
-                            string label=Clean(c.Name??"",72);
+                            string observedName=c.Name??"", label=Clean(observedName,72);
+                            var source=BorrowedName.From.Own;if(label.Length==0)(label,source)=Borrow(a,kind);
                             if(label.Length==0 && kind is not ("Edit" or "ComboBox" or "Image"))continue;
-                            items.Add(new(a,kind,label,rect){Full=label.EndsWith('…')?Clean(c.Name??"",300):""});
+                            items.Add(new(a,kind,label,rect){ObservedName=observedName,Source=source,Full=label.EndsWith('…')?Clean(observedName,300):""});
                         }
                         var rows=items.GroupBy(i=>((int)i.Rect.Left,(int)i.Rect.Top,(int)i.Rect.Width,(int)i.Rect.Height,i.Kind,i.Label)).Select(g=>g.First()).OrderBy(i=>i.Rect.Top).ThenBy(i=>i.Rect.Left);
                         view.Items.AddRange(rows);
@@ -645,34 +755,50 @@ public static partial class Desktop
                     }
                 }
             }
-            var pending=new Queue<AutomationElement>();
-            pending.Enqueue(AutomationElement.FromHandle(hwnd));
+            // An open menu is what the next step is about, so read it first and only once.
+            int limit=preview?550:1600;
+            var reader=new ChildReader(cache,()=>timer.ElapsedMilliseconds>=limit);
+            var pending=new Queue<(AutomationElement Element,bool Bulk,bool Menu,bool Root)>(); // A root has no cached properties.
+            var menus=preview?[]:OpenMenus(hwnd);
+            foreach(var menu in menus)
+                try{pending.Enqueue((AutomationElement.FromHandle(menu),Chromium(menu),true,true));}catch(ElementNotAvailableException){}
+            pending.Enqueue((root,Chromium(hwnd),false,true));
             int visited=0;
-            while(pending.Count>0 && timer.ElapsedMilliseconds<(preview?550:1600) && visited<1200)
+            while(pending.Count>0 && timer.ElapsedMilliseconds<limit && visited<1200)
             {
-                var parent=pending.Dequeue();
-                foreach(var a in Children(walker,parent,visited>0 && parent.Cached.ControlType==ControlType.Tab,cache))
+                ct.ThrowIfCancellationRequested();
+                var (parent,bulk,inMenu,isRoot)=pending.Dequeue();
+                foreach(var a in reader.Read(parent,!isRoot && parent.Cached.ControlType==ControlType.Tab,bulk))
                 {
                     ct.ThrowIfCancellationRequested();
-                    if(++visited>1200 || timer.ElapsedMilliseconds>=(preview?550:1600)) break;
+                    if(menus.Length>0 && a.Cached.NativeWindowHandle is var own && own!=0 && menus.Contains((IntPtr)own))continue;
+                    if(++visited>1200 || timer.ElapsedMilliseconds>=limit) break;
                     var c=a.Cached;
+                    if(c.IsPassword)view.Secret=true;
                     if(c.IsPassword) continue;
-                    string kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");
+                    // Windows has kinds that .NET does not know, such as the bar with buttons in File Explorer.
+                    string kind=c.ControlType?.ProgrammaticName.Replace("ControlType.","")??"Group";
                     if((c.IsOffscreen || !c.IsEnabled) && Clickable(kind) && !string.IsNullOrWhiteSpace(c.Name))view.Unusable.Add((Clean(c.Name,300),!c.IsOffscreen));
+                    // The frame around the short menu of Windows 11 says that it is off the screen. Its items know better.
+                    // The same goes for the area of File Explorer's toolbar, and of each menu that it opens.
+                    if(c.IsOffscreen && !(inMenu && kind is ("Window" or "Pane" or "Menu")) && c.ClassName!="InputSiteWindowClass"){if(!string.IsNullOrWhiteSpace(c.Name))view.Below.Add(Clean(c.Name,300));continue;}
+                    if(kind is not ("Text" or "Image" or "Separator") && !(kind=="Document" && view.Items.Count>0)){pending.Enqueue((a,Chromium(a,bulk),inMenu,false));}
                     if(c.IsOffscreen) continue;
-                    if(kind is not ("Text" or "Image" or "Separator") && !(kind=="Document" && view.Items.Count>0)) pending.Enqueue(a);
                     var rect=c.BoundingRectangle;
                     if(!c.IsEnabled || rect.IsEmpty || rect.Width<2 || rect.Height<2) continue;
                     if(a.GetCachedPropertyValue(AutomationElement.IsDialogProperty,true) is true){
                         NoteDialog(view,a,rect);
                         continue;
                     }
-                    string label=Clean(c.Name??"",72);
+                    string observedName=c.Name??"", label=Clean(observedName,72);
                     bool cell=a.GetCachedPropertyValue(AutomationElement.IsGridItemPatternAvailableProperty,true) is true;
                     if(kind=="Text") { if(label.Length>0){notes.Add(Clean(c.Name??"",300));view.Captions.Add(new(a,kind,Clean(c.Name??"",300),rect){Cell=cell});} continue; }
+                    if(label.Length>0 && kind is "Group" or "Pane" or "Image" or "ToolBar")view.Frames.Add((Clean(observedName,300),rect));
                     if(kind is "Group" or "Pane" or "TitleBar" or "Separator" or "Image" or "ToolBar" or "MenuBar") continue;
+                    var source=BorrowedName.From.Own;if(label.Length==0)(label,source)=Borrow(a,kind);
                     if(label.Length==0 && kind is not ("Edit" or "Document" or "ComboBox")) continue;
-                    view.Items.Add(new(a,kind,label,rect){Full=label.EndsWith('…')?Clean(c.Name??"",300):"",Cell=cell,
+                    if(menus.Length>0 && view.Items.Any(i=>i.Kind==kind && i.Label==label && i.Rect==rect)) continue; // Two menu windows, or a menu and its window, can list the same item.
+                    view.Items.Add(new(a,kind,label,rect){ObservedName=observedName,Source=source,Full=label.EndsWith('…')?Clean(observedName,300):"",Cell=cell,
                         Selectable=a.GetCachedPropertyValue(AutomationElement.IsSelectionItemPatternAvailableProperty,true) is true});
                     string stateText=c.HasKeyboardFocus?" [focused]":"";
                     if(a.GetCachedPropertyValue(TogglePattern.ToggleStateProperty,true) is ToggleState state)stateText+=" ["+state+"]";
@@ -680,6 +806,14 @@ public static partial class Desktop
                     if(stateText.Length>0)states[view.Items.Count]=stateText;
 
                 }
+            }
+            // Nothing was left unread, and neither limit cut the walk short.
+            view.Whole=pending.Count==0 && visited<=1200 && timer.ElapsedMilliseconds<1600;
+            view.Cut=pending.Count>0 || visited>=1200 || timer.ElapsedMilliseconds>=(preview?550:1600);
+            foreach(var a in ClassicMenuItems(hwnd,cache)){
+                ct.ThrowIfCancellationRequested();
+                string label=Clean(a.Cached.Name??"",72);var rect=a.Cached.BoundingRectangle;
+                if(label.Length>0 && !view.Items.Any(i=>i.Kind=="MenuItem" && i.Label==label && i.Rect==rect))view.Items.Add(new(a,"MenuItem",label,rect));
             }
         }
         catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException)
@@ -701,12 +835,30 @@ public static partial class Desktop
         return DescribeView(view,sb,notes,goal,states);
     }
 
+    // A website can change its own title: an unread count, a price or a song.
+    // The same loaded page at the same address is still the page that was inspected.
+    internal sealed record PageMark(string Address,string Document);
+    internal static bool SameView(string title,string now,PageMark? page,Func<PageMark?> current)=>
+        title==now || page!=null && page==current();
+    static PageMark? MarkPage(AutomationElement document){
+        try{
+            var address=Val(document);var id=string.Join(".",document.GetRuntimeId());
+            return id.Length>0 && Uri.TryCreate(address,UriKind.Absolute,out var uri) && uri.Scheme is "http" or "https"?new(address,id):null;
+        }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return null;}
+    }
+    static PageMark? CurrentPage(IntPtr h){
+        try{return Browser(h)?MarkPage(WebPage(h)):null;}
+        catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return null;}
+    }
+
     static View RequireView(IntPtr hwnd)
     {
         var view=current;
-        if(view==null || view.Window!=hwnd || view.Pid!=Check(hwnd) || Name(hwnd)!=view.Title || Bounds(hwnd)!=view.Bounds ||
+        if(view==null || view.Window!=hwnd || view.Pid!=Check(hwnd) || !SameView(view.Title,Name(hwnd),view.Page,()=>CurrentPage(hwnd)) || Bounds(hwnd)!=view.Bounds ||
             GetDpiForWindow(hwnd)!=view.Dpi || !view.Layout.SequenceEqual(Monitors()))
-            throw Error("The window changed since inspection. Try again.");
+            throw view!=null && view.Window==hwnd && view.Title!=Name(hwnd) && Bounds(hwnd)==view.Bounds?Error(TitleChanged,StopReason.TitleChanged):
+                view!=null && view.Window==hwnd && Bounds(hwnd)!=view.Bounds?Error("That window moved or changed size while I was working. Please ask again.",StopReason.TargetChanged):
+                Error("The window changed since inspection. Try again.");
         return view;
     }
 
@@ -725,9 +877,65 @@ public static partial class Desktop
     }
 
     internal static Point ActionPoint(AutomationElement node){
-        var r=node.Current.BoundingRectangle;
-        if(!node.Current.IsEnabled || node.Current.IsOffscreen || r.IsEmpty || r.Width<2 || r.Height<2)throw Error("The control is unavailable.");
-        return PhysicalActionPoint(r,node.TryGetClickablePoint(out var cp)?cp:null);
+        try{
+            var r=node.Current.BoundingRectangle;
+            if(!node.Current.IsEnabled || node.Current.IsOffscreen || r.IsEmpty || r.Width<2 || r.Height<2)throw Error("The control is unavailable.");
+            System.Windows.Point? hint=null;
+            try{if(node.TryGetClickablePoint(out var cp))hint=cp;}
+            // Something of an administrator lies over it. Take the middle; the checks right before the press say whether it is covered.
+            catch(System.ComponentModel.Win32Exception){}
+            var middle=PhysicalActionPoint(r,hint);
+            return OwnSpot(node,r,middle)??middle;
+        }catch(Exception e)when(GoneFromScreen(e)){throw Gone(node);}
+    }
+    // A control that was taken out of its window can still answer with its old name and size.
+    // Windows then finds no way from it up to the desktop and fails in its own words
+    // ("Value cannot be null. (Parameter 'element')"). Nothing is pressed, so say what happened.
+    internal static bool GoneFromScreen(Exception e)=>e is ElementNotAvailableException or ArgumentNullException;
+    internal static InvalidOperationException Gone(AutomationElement node){
+        bool button=false;
+        try{button=node.Current.ControlType==ControlType.Button;}catch(ElementNotAvailableException){}
+        return Error((button?"That button":"That control")+" is gone. I stopped.",StopReason.TargetChanged);
+    }
+    // The middle of a card or of a link over two lines often belongs to the page behind it. Then a spot counts that the
+    // page itself gives to this very control: one of its words or pictures, or another part of its box.
+    // When there is none, the middle stays, and the checks right before the press say that it is covered.
+    static Point? OwnSpot(AutomationElement node,System.Windows.Rect r,Point middle){
+        try{
+            if(ReceivesNow(node,middle))return middle;
+            bool Own(Point p){
+                if(p.X<r.Left || p.X>=r.Right || p.Y<r.Top || p.Y>=r.Bottom)return false;
+                TopAt(p);OwnBar.StepAside(OwnBar.Over(p));
+                var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
+                for(int i=0;hit!=null && i<12;i++){
+                    if(Automation.Compare(node,hit))return true;
+                    // A box to tick, a button or a link inside the control does something of its own.
+                    var kind=hit.Current.ControlType;
+                    if(kind!=ControlType.Text && kind!=ControlType.Image && kind!=ControlType.Group && kind!=ControlType.Pane && kind!=ControlType.Custom)return false;
+                    hit=TreeWalker.RawViewWalker.GetParent(hit);
+                }
+                return false;
+            }
+            var words=new System.Collections.Generic.List<Point>();
+            var walker=TreeWalker.ControlViewWalker;
+            void Look(AutomationElement parent,int depth){
+                int seen=0;
+                for(var part=walker.GetFirstChild(parent);part!=null && words.Count<5 && seen++<8;part=walker.GetNextSibling(part)){
+                    var kind=part.Current.ControlType;var box=part.Current.BoundingRectangle;
+                    if((kind==ControlType.Text || kind==ControlType.Image) && !part.Current.IsOffscreen && !box.IsEmpty && box.Width>=2 && box.Height>=2)
+                        words.Add(PhysicalActionPoint(box,null));
+                    else if(depth<3)Look(part,depth+1);
+                }
+            }
+            Look(node,0);
+            foreach(var p in words)if(Own(p))return p;
+            foreach(var (x,y) in new[]{(.25,.5),(.75,.5),(.5,.25),(.5,.75),(.12,.25),(.88,.75),(.12,.75),(.88,.25)}){
+                var p=new Point((int)(r.Left+r.Width*x),(int)(r.Top+r.Height*y));
+                if(Own(p))return p;
+            }
+        }
+        catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException or System.ComponentModel.Win32Exception){}
+        return null;
     }
     internal static Point PhysicalActionPoint(System.Windows.Rect r,System.Windows.Point? hint)
     {
@@ -752,22 +960,93 @@ public static partial class Desktop
             Thread.Sleep(40);
         }
     }
+    static bool SameMenuItem(AutomationElement a,AutomationElement b){
+        var one=a.Current;var two=b.Current;
+        return one.ControlType==ControlType.MenuItem && two.ControlType==ControlType.MenuItem && one.ProcessId==two.ProcessId &&
+            one.Name is {Length:>0} && one.Name==two.Name && !one.BoundingRectangle.IsEmpty && one.BoundingRectangle==two.BoundingRectangle;
+    }
     internal static bool ReceivesNow(AutomationElement node,Point p){
         if(!node.Current.IsEnabled || node.Current.IsOffscreen || !node.Current.BoundingRectangle.Contains(p.X,p.Y))return false;
-        TopAt(p);
+        TopAt(p);OwnBar.StepAside(OwnBar.Over(p));
         var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
+        var first=hit;
         for(int i=0;hit!=null && i<12;++i){
             if(Automation.Compare(node,hit))return true;
+            // Some programs answer with the whole menu bar for a point on one of its menus.
+            if(i==0 && node.Current.ControlType==ControlType.MenuItem && hit.Current.ControlType==ControlType.MenuBar &&
+               TreeWalker.ControlViewWalker.GetParent(node) is {} bar && Automation.Compare(bar,hit))return true;
+            // Programs made with an older Qt list an open menu twice, and Windows gives the two copies different numbers.
+            if(SameMenuItem(node,hit))return true;
             if(hit.Current.ControlType==ControlType.Button || hit.Current.ControlType==ControlType.Hyperlink)
                 // Words or a picture inside a link: the browser may answer with the link itself.
                 return (node.Current.ControlType==ControlType.Text || node.Current.ControlType==ControlType.Image) && Inside(node,hit);
             hit=TreeWalker.RawViewWalker.GetParent(hit);
         }
+        if(first!=null && (ToolbarOfExplorer(node,first,p) || InTitleRow(node,first,p) || MenuOfFirefox(node,first,p)))return true;
+        NoteInFront(p);
         return false;
     }
-    static bool Inside(AutomationElement node,AutomationElement owner){
+    // Firefox's menus are small windows of their own. Asked what is at a point in one, Windows names only the whole menu.
+    // A page can't make such a window, and what a page draws never counts, also not the page of an extension.
+    static bool MenuOfFirefox(AutomationElement node,AutomationElement menu,Point p){
+        var c=menu.Current;
+        if(c.ControlType!=ControlType.Group || c.ClassName is not {} kind || !kind.Split(' ').Contains("cui-widget-panel") || ProcessName((uint)c.ProcessId)!="firefox" || node.Current.ControlType!=ControlType.Button)return false;
+        var name=new StringBuilder(120);GetClassName(WindowFromPoint(p),name,name.Capacity);
+        if(name.ToString()!="MozillaDropShadowWindowClass")return false;
+        // An extension's own small window is one of these too, and what stands in it is a page.
         var up=TreeWalker.RawViewWalker.GetParent(node);
-        for(int i=0;up!=null && i<8;i++,up=TreeWalker.RawViewWalker.GetParent(up))
+        for(int i=0;up!=null && i<24;i++,up=TreeWalker.RawViewWalker.GetParent(up)){
+            if(up.Current.ControlType==ControlType.Document)return false;
+            if(Automation.Compare(up,menu))return true;
+        }
+        return false;
+    }
+    // Newer Windows programs put buttons where the title bar is. Asked what is at a point there, Windows names only the
+    // window itself, never the button. Anything in front of the button would be named instead. The press goes to the button by name.
+    static bool InTitleRow(AutomationElement node,AutomationElement hit,Point p){
+        var window=hit.Current;
+        if(window.ControlType!=ControlType.Window || window.ClassName is not ("XamlWindow" or "WinUIDesktopWin32WindowClass"))return false;
+        if(!node.Current.IsEnabled || node.Current.ControlType!=ControlType.Button && node.Current.ControlType!=ControlType.ComboBox && node.Current.ControlType!=ControlType.SplitButton)return false;
+        nint top=GetAncestor(WindowFromPoint(p),2);
+        return top!=0 && window.NativeWindowHandle==(int)top && p.Y-window.BoundingRectangle.Top<96*Math.Max(1,GetDpiForWindow(top)/96.0) && Inside(node,hit) &&
+            // A question that is open inside the window lies over this row too, and Windows still names only the window.
+            !UnderBox(node,hit);
+    }
+    // File Explorer's toolbar is a small window of its own. Asked what is at a point in it, Windows names only that
+    // whole area, never the button. Then the area has to be the one that holds this button, with nothing in front of it.
+    // In Paint, Photos and Notepad that area is the whole window, so a box with a question can lie over the button in it.
+    static bool UnderBox(AutomationElement node,AutomationElement area)=>
+        area.FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Window),new PropertyCondition(AutomationElement.IsOffscreenProperty,false)))
+            .Cast<AutomationElement>().Any(box=>!Inside(node,box));
+    // The toolbar itself, and the menus that it opens.
+    static bool ExplorerArea(string name)=>name is "InputSiteWindowClass" or "Microsoft.UI.Content.DesktopChildSiteBridge" or "Microsoft.UI.Content.PopupWindowSiteBridge";
+    static bool ToolbarOfExplorer(AutomationElement node,AutomationElement area,Point p){
+        string program=ProcessName((uint)node.Current.ProcessId);
+        if(program is not ("explorer" or "mspaint" or "photos" or "notepad" or "snippingtool") || !ExplorerArea(area.Current.ClassName))return false;
+        var name=new StringBuilder(120);GetClassName(WindowFromPoint(p),name,name.Capacity);
+        if(!ExplorerArea(name.ToString()))return false;
+        // The explanation of a button is a window that can reach over the button itself. Nothing in it can be pressed.
+        if(Inside(node,area))return program=="explorer" || area.Current.ClassName=="Microsoft.UI.Content.PopupWindowSiteBridge" || !UnderBox(node,area);
+        nint top=GetAncestor(WindowFromPoint(p),2);
+        if(!PopupOf(GetAncestor(top,3),top))return false;
+        if(FastDesk.TipOnly(top))return program=="explorer" || !UnderBox(node,AutomationElement.FromHandle(GetAncestor(top,3)));
+        // The buttons of the small panel at the end of the toolbar say that they belong to the toolbar. The panel holds them all the same.
+        var c=node.Current;
+        return AutomationElement.FromHandle(top).FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.NameProperty,c.Name),new PropertyCondition(AutomationElement.ControlTypeProperty,c.ControlType)))
+            .Cast<AutomationElement>().Any(a=>a.Current.BoundingRectangle==c.BoundingRectangle);
+    }
+    // What took the place of a control that counted as covered: kinds and window classes, never words from the screen.
+    internal static string LastInFront="";
+    static void NoteInFront(Point p){
+        try{
+            var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));var kinds=new System.Collections.Generic.List<string>();
+            for(int i=0;hit!=null && i<4;i++,hit=TreeWalker.RawViewWalker.GetParent(hit))kinds.Add(hit.Current.ControlType.ProgrammaticName.Replace("ControlType.","")+" "+hit.Current.ClassName);
+            LastInFront=string.Join(" < ",kinds)+" · window "+AutomationClass(TopAt(p));
+        }catch(Exception e)when(e is ElementNotAvailableException or System.Runtime.InteropServices.COMException or InvalidOperationException){LastInFront=e.GetType().Name;}
+    }
+    static bool Inside(AutomationElement node,AutomationElement owner,int levels=8){
+        var up=TreeWalker.RawViewWalker.GetParent(node);
+        for(int i=0;up!=null && i<levels;i++,up=TreeWalker.RawViewWalker.GetParent(up))
             if(Automation.Compare(up,owner))return true;
         return false;
     }
@@ -780,13 +1059,60 @@ public static partial class Desktop
         token.ThrowIfCancellationRequested();
         return unchanged(selected);
     }
+    // An ad or a new message can push a control a little. Same size, nearby.
+    internal static bool Nudged(double x,double y,double width,double height)=>
+        (x!=0 || y!=0 || width!=0 || height!=0) && Math.Abs(x)<=300 && Math.Abs(y)<=300 && Math.Abs(width)<=1 && Math.Abs(height)<=1;
+    static bool SmallMove(System.Windows.Rect from,System.Windows.Rect to)=>!from.IsEmpty && !to.IsEmpty &&
+        Nudged(to.Left-from.Left,to.Top-from.Top,to.Width-from.Width,to.Height-from.Height);
+    // A press that lasts, by the control's own name: Send, Delete, Buy or a password, a command
+    // that adds, books, prints or changes something, and a control without a name.
+    internal static bool PressLasts(string kind,string label)=>label.Length==0 || LastingEffect(label) || FormatsDisk(kind,label) || UnclearCommand(kind,label) ||
+        Regex.IsMatch(ControlName(label),@"\b(?:add|create|schedule|finish|complete|decline|leave|like|update|sync|import|export|print|sign|enroll|book|reserve|place|renew|change|retry|lock|pin|rename|move|archive|merge)\b",Meaning);
+    // Only before anything is sent, and only the very same control. Everything else about
+    // it must match, and the caller still checks the new place before the click. A choice
+    // made by position, nearby words or the pointer is never followed. Neither is a control
+    // whose press lasts: its press stops, so the next look finds it in its new place.
+    static Item? Follow(View view,Item item){
+        if(view.PointedAt!=null || view.Reference!=null || view.RankedPeers.Length>0 || view.TwinItems.Length>0 ||
+           item.Kind is "Image" or "Document" || item.Cell || item.Caption.Length>0 || PressLasts(item.Kind,Named(item)))return null;
+        try{
+            var rect=item.Element.Current.BoundingRectangle;
+            if(!SmallMove(item.Rect,rect) || !view.Bounds.Contains((int)(rect.Left+rect.Width/2),(int)(rect.Top+rect.Height/2)))return null;
+            // A recycled row can keep its name and lead somewhere else.
+            bool bound=view.BoundLink is {} link && ReferenceEquals(link.Link,item);
+            if(item.Kind=="Hyperlink" && (!bound || Val(item.Element)!=view.BoundLink!.Value.Url))return null;
+            int at=view.Items.FindIndex(i=>ReferenceEquals(i,item));
+            var moved=item with{Rect=rect};
+            if(at<0 || !Unchanged(moved))return null;
+            view.Items[at]=moved;
+            if(ReferenceEquals(view.Named,item))view.Named=moved;
+            if(bound)view.BoundLink=(moved,view.BoundLink!.Value.Url);
+            return moved;
+        }catch(ElementNotAvailableException){return null;}
+    }
+    // A programmer's word is good enough to find an icon, never to press it unasked. A label tied to it can name the field
+    // beside it. A link and a number on the board take any name that isn't known as lasting: a borrowed one must be known as harmless.
+    static bool BorrowedAsks(View view,Item item){
+        if(item.Source is BorrowedName.From.Id or BorrowedName.From.Label || view.Unnamed)return true;
+        if(item.Kind!="TabItem" && !OrdinaryClick("Button",item.Label,"click "+item.Label))return true;
+        var c=item.Element.Current;
+        return BorrowedRisk(item.Label,c.AutomationId??"",c.HelpText??"");
+    }
+    // The id and the rest of the help text can say more than the name does.
+    internal static bool BorrowedRisk(string label,string id,string help){
+        string flat=PlainFlat(Regex.Replace(id,@"[\d_\-]+"," ")),all=Clean(help,4000);
+        string rest=all.StartsWith(label,StringComparison.OrdinalIgnoreCase)?all[label.Length..]:all;
+        return new[]{label,flat,all}.Any(t=>t.Length>0 && (LastingEffect(t) || riskyId.IsMatch(PlainFlat(t)))) || Says(rest).Length>0;
+    }
     static bool Unchanged(Item item)
     {
         try{
             var c=item.Element.Current;
             return !c.IsPassword && c.IsEnabled && !c.IsOffscreen && c.BoundingRectangle==item.Rect &&
-                Clean(c.Name??"",72)==item.Label && (item.Full.Length==0 || Clean(c.Name??"",300)==item.Full) &&
-                c.ControlType.ProgrammaticName=="ControlType."+item.Kind;
+                (item.ObservedName is {} original ? (c.Name??"")==original :
+                    Clean(c.Name??"",72)==item.Label && (item.Full.Length==0 || Clean(c.Name??"",300)==item.Full)) &&
+                c.ControlType.ProgrammaticName=="ControlType."+item.Kind &&
+                (item.Source==BorrowedName.From.Own || BorrowedName.Of(item.Element,true)==(item.Label,item.Source));
         }catch(ElementNotAvailableException){return false;} // Removed, or scrolled out of a virtual list.
     }
     internal static (int X,int Y) Normalize(Rectangle b,Point point)
@@ -812,7 +1138,8 @@ public static partial class Desktop
                 if(type is "Edit" or "Hyperlink" or "Button" or "TabItem" or "MenuItem" or "ComboBox" or "ListItem" or "TreeItem"){
                     if(c.IsPassword || !c.IsEnabled || c.IsOffscreen || !c.BoundingRectangle.Contains(hit) ||
                        !InWindow(view.Window,element) || view.Items.Count>8192)return "";
-                    view.Items.Add(new(element,type,Clean(c.Name??"",72),c.BoundingRectangle));
+                    string observedName=c.Name??"";
+                    view.Items.Add(new(element,type,Clean(observedName,72),c.BoundingRectangle){ObservedName=observedName});
                     return view.Items.Count.ToString();
                 }
             element=TreeWalker.RawViewWalker.GetParent(element);
@@ -836,12 +1163,12 @@ public static partial class Desktop
         var p=ImagePoint(view.Bounds,x,y);
         if(TopAt(p)!=h)return "";
         var id=ItemAt(view,p);
-        if(id=="" || ResolveItem(h,id,0,0) is not Item item || !(Mentions(goal,item.Label) || DirectLabel(goal)==ControlName(item.Label) || item.Kind=="Button" && PlaybackRequest(goal) is {Length:>0} media && PlaybackLabel(item.Label)==media))return "";
+        if(id=="" || ResolveItem(h,id,0,0) is not Item item || !(Named(goal,item.Label) || DirectLabel(goal)==ControlName(item.Label) || item.Kind=="Button" && PlaybackRequest(goal) is {Length:>0} media && PlaybackLabel(item.Label)==media))return "";
         return id;
     }
     static string ControlName(string text)
     {
-        var name=Regex.Replace(Words(text),@" (?:keyboard shortcut )?(?:(?:ctrl|control|alt|shift|windows) )+(?:[a-z0-9]|f\d\d?|plus|minus|left|right|up|down|enter|tab|space|comma)$","");
+        var name=Regex.Replace(Words(text),@" (?:keyboard shortcut )?(?:(?:ctrl|control|alt|shift|windows) )+(?:[a-z0-9]|f\d\d?|plus|minus|left|right|up|down|enter|tab|space|comma|esc)$","");
         name=Regex.Replace(name,@" (?:tab|button|link|menu item|check box|checkbox|radio button|combo box|option|text field|edit field|text box)$","");
         return name switch {
             "more settings" or "additional options"=>"more options",
@@ -889,13 +1216,13 @@ public static partial class Desktop
         goal=FluentAction(goal);
         if(AtPointer(goal))return "";
         if(RequestedMonitor(goal)!=null){
-            const string display=@"(?:(?:the |my )?(?:(?:left|right|main|middle|center|centre|primary|portrait|vertical|laptop)(?: hand)? (?:monitor|display|screen)|laptop|(?:monitor|screen|display) (?:number )?(?:one|two|three|\d+)))";
-            goal=Regex.Replace(Words(goal),@"^on "+display+@" | on "+display+@"$","");
+            // "Click second monitor" can also mean a control with that name.
+            goal=Regex.Replace(Words(goal),@"^on "+DisplayName+@" |(?<!^(?:click|press|tap|hit|select|choose|pick)) on "+DisplayName+@"(?= please$| for me$|$)","");
         }
         if(NamedLink(goal) is {Length:>0} named)return named;
         if(PlaybackRequest(goal) is {Length:>0} playback)return playback;
         var m=Regex.Match(Words(goal),@"^(?:(?:hey |drew )?orbit |please |actually |okay |so |now |just |go ahead and |i (?:need|want) you to |i d like you to |(?:could|can|would|will) you )*(?:(?:click|press|tap|hit|select|choose|pick)(?: on)? |(?:switch to|take me to|bring up|go to|open) (?=.+ (?:tab|button|link|menu|panel|option)\b))(?:the )?(.+?)(?: please| for me| real quick| right now)?$");
-        if(!m.Success || Regex.IsMatch(m.Groups[1].Value,@"\b(?:then|after|and|before|or|except|not|don t|without|instead of)\b"))return "";
+        if(!m.Success || Regex.IsMatch(m.Groups[1].Value,@"\b(?:then|after|and|before|or|except|not|don t|without|instead of)\b"))return QuotedName(goal);
         var target=m.Groups[1].Value;
         var position=PositionIn(goal);
         if(position.Length>0){
@@ -923,10 +1250,10 @@ public static partial class Desktop
         if(match.Success){
             string clicked=match.Groups[1].Value;
             string whole=label.Length>0?label:LiteralName(goal);
-            if(whole.Length>0 && whole==Words(clicked))return true;
+            if(whole.Length>0 && (whole==Words(clicked) || ExactName(whole,clicked)))return true;
             if(clicked.Length>70 && clicked.EndsWith('…') && whole.StartsWith(Words(clicked)+" ",StringComparison.Ordinal))return true;
-            var plain=Regex.Replace(label,@" (?:menu|(?:(?:text|edit|entry|input) )?(?:field|box|input))$","");
-            if(plain!=label && LabelScore(plain,clicked)==4 || Places(label).Any(p=>LabelScore(p.Name,clicked)==4))return true;
+            var plain=Regex.Replace(label,@" (?:menu|(?:(?:text|edit|entry|input|tick) )?(?:field|box|input|toggle|switch))$","");
+            if(plain!=label && LabelScore(plain,clicked)==4 || NamedPress.ToolNamed(label,ControlName(clicked)) || Places(label).Any(p=>LabelScore(p.Name,clicked)==4))return true;
         }
         return label.Length>0 && match.Success && (LabelScore(label,match.Groups[1].Value)>0 ||
             PlaybackRequest(goal)==label && PlaybackLabel(match.Groups[1].Value)==label);
@@ -969,12 +1296,16 @@ public static partial class Desktop
         clarification="";
         string label=DirectLabel(goal);
         if(Intent.IsDiscussion(goal))return "";
-        if(label.Length==0)return LiteralName(goal).Length==0?"":LiteralTarget(RequireView(h),goal);
+        // A quoted name that holds "and", "not" or "don't" is found like a spoken one: as the whole name of one control.
+        if(label.Length==0 || label==QuotedName(goal) && LiteralName(goal).Length>0)return LiteralName(goal).Length==0?"":LiteralTarget(RequireView(h),goal);
         if(Regex.IsMatch(label,@"^(?:image|photo|picture|thumbnail)$")){
             var images=RequireView(h).Items.Where(i=>i.Kind=="Image").OrderByDescending(i=>i.Rect.Width*i.Rect.Height).ToArray();
-            if(images.Length==0){clarification="I couldn’t find an accessible image on this part of the page.";return "";}
+            // A drawn app lists no picture. The look at the screen can still find one.
+            if(images.Length==0)return "";
             if(images.Length>1 && images[0].Rect.Width*images[0].Rect.Height<images[1].Rect.Width*images[1].Rect.Height*2){
-                clarification="There are multiple pictures. Say show numbers to choose one.";return "";
+                var biggest=images.Where(i=>i.Rect.Width*i.Rect.Height*2>=images[0].Rect.Width*images[0].Rect.Height).ToArray();
+                if(Settle(RequireView(h),goal,biggest,out clarification) is not {} chosen)return "";
+                images[0]=chosen;
             }
             var v=RequireView(h);v.Named=images[0];v.NamedGoal=goal;
             return (v.Items.IndexOf(images[0])+1).ToString();
@@ -984,7 +1315,8 @@ public static partial class Desktop
         var namedLink=NamedLink(goal);
         if(namedLink.Length>0){
             var links=view.Items.Where(i=>i.Kind=="Hyperlink" && Words(i.Label)==namedLink).ToArray();
-            if(links.Length!=1){clarification=links.Length==0?"I could not verify a visible link with that title.":"Multiple links have that title. Which one?";return "";}
+            if(links.Length==0){clarification="I could not verify a visible link with that title.";return "";}
+            if(links.Length>1){if(Settle(view,goal,links,out clarification) is not {} chosen)return "";links=[chosen];}
             if(!Unchanged(links[0])){clarification="The link changed. Please choose again.";return "";}
             view.Named=links[0];view.NamedGoal=goal;
             return (view.Items.IndexOf(links[0])+1).ToString();
@@ -1007,6 +1339,21 @@ public static partial class Desktop
                     i.Element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out _)) && LabelScore(menu,Named(i))==4).ToArray();
                 if(menus.Length>0){ranked=menus.Select(i=>(i,score:4)).ToArray();high=4;}
             }
+            // "The newsletter box" is the check box Newsletter when no field has that name.
+            if(high<4 && Regex.Match(label,@"^(.{2,}) (?:box|tick ?box|toggle|switch)$") is {Success:true} ticked && !view.Items.Any(i=>Field(i) && LabelScore(ticked.Groups[1].Value,Named(i))==4)){
+                var boxes=view.Items.Where(i=>i.Kind=="CheckBox" && LabelScore(ticked.Groups[1].Value,Named(i))==4).ToArray();
+                if(boxes.Length>0){ranked=boxes.Select(i=>(i,score:4)).ToArray();high=4;}
+            }
+            // "The eraser tool" is the button Eraser.
+            if(high<4 && label.EndsWith(" tool",StringComparison.Ordinal)){
+                var tools=view.Items.Where(i=>i.Kind is "Button" or "RadioButton" or "CheckBox" or "MenuItem" or "TabItem" or "ListItem" && NamedPress.ToolNamed(label,ControlName(Named(i)))).ToArray();
+                if(tools.Length>0){ranked=tools.Select(i=>(i,score:4)).ToArray();high=4;}
+            }
+            // "The red color" is the entry Red.
+            if(high<4 && Regex.Match(label,"^((?:(?:light|dark|bright|pale|deep) )?(?:red|orange|yellow|green|blue|purple|violet|indigo|pink|brown|black|white|gr[ae]y|gold|silver|turquoise|teal|cyan|magenta|lime|navy|maroon|olive|beige|lavender|rose|tan)) colou?r$") is {Success:true} shade){
+                var shades=view.Items.Where(i=>i.Kind is "Button" or "RadioButton" or "ListItem" or "MenuItem" && ControlName(Named(i))==shade.Groups[1].Value).ToArray();
+                if(shades.Length>0){ranked=shades.Select(i=>(i,score:4)).ToArray();high=4;}
+            }
             var exact=ranked.Where(p=>p.score==4).Select(p=>p.i).ToArray();
             if(direction.Length==0 && exact.All(Field) && FieldTarget(view,goal,label,exact,out var field,out clarification))return field;
             if(high<4){
@@ -1021,8 +1368,8 @@ public static partial class Desktop
             }
             var signed=ranked.Where(p=>SameMarks(goal,Named(p.i))).ToArray();
             if(ranked.Length>0 && signed.Length==0){
-                clarification="I see a similar control, but its symbol is different. Which one do you want?";
-                return "";
+                if(Settle(view,goal,ranked.OrderByDescending(p=>p.score).Select(p=>p.i).ToArray(),out clarification,3,ask:true) is not {} chosen)return "";
+                signed=ranked.Where(p=>ReferenceEquals(p.i,chosen)).ToArray();
             }
             ranked=signed;
             if(ranked.Length>0)high=ranked.Max(p=>p.score);
@@ -1033,20 +1380,21 @@ public static partial class Desktop
         else if(media.Length==0){
             var fitting=matches.Where(i=>RoleFits(i,goal,label)).ToArray();
             if(fitting.Length==0){
-                clarification="I see something with that name, but it is a different kind of control. Should I use it?";
-                return "";
+                if(Settle(view,goal,matches,out clarification,high,ask:true) is not {} chosen)return "";
+                fitting=[chosen];
             }
             matches=fitting;
         }
         if(high==4)matches=Innermost(matches);
+        // "Checkout" beside "Check out": take the one written the way the request was heard.
+        if(high==4 && matches.Length>1 && matches.Where(i=>Spelled(label,Named(i))).ToArray() is {Length:>0} spelled)matches=spelled;
         bool spatial=direction is "leftmost" or "rightmost" or "left" or "right" or "top" or "bottom";
         var ordered=spatial?matches:matches.OrderBy(i=>Math.Round(i.Rect.Top/12)).ThenBy(i=>i.Rect.Left).ToArray();
         int index=spatial?DirectionalIndex(matches.Select(i=>i.Rect).ToArray(),direction):
             direction switch{"second"=>1,"third"=>2,"fourth"=>3,"last"=>ordered.Length-1,_=>0};
         if(index<0 || index>=matches.Length || matches.Length>1 && (direction.Length==0 || high<4 && matches.Select(i=>ControlName(i.Label)).Distinct().Count()>1)){
-            var options=matches.Select(i=>i.Label).Distinct().Take(3).ToArray();
-            clarification=options.Length>1?"Which control? "+string.Join(" or ",options)+"? Say “show numbers” to choose.":"I see "+matches.Length+" matches. Say “show numbers” to choose.";
-            return "";
+            if(Settle(view,goal,matches,out clarification,high) is not {} chosen)return "";
+            matches=ordered=[chosen];index=0;
         }
         var item=ordered[index];
         if(!Unchanged(item)){clarification="That control changed before I could use it.";return "";}
@@ -1099,11 +1447,13 @@ public static partial class Desktop
 
     static void RequireFocus(IntPtr hwnd)
     {
-        if(GetForegroundWindow()!=hwnd || IsIconic(hwnd)) throw new InputTakeoverException("The active window changed. Action stopped.");
+        if(GetForegroundWindow()!=hwnd && !FrontIsMenuOf(hwnd) || IsIconic(hwnd)) throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);
         foreach(int k in new[]{16,17,18,91,92})
-            if(GetAsyncKeyState(k)<0) throw new InputTakeoverException("Release modifier keys first.");
+            if(GetAsyncKeyState(k)<0) throw new InputTakeoverException(StopReasons.Held(k),StopReason.HeldKey);
     }
 
+    /// <summary>From the last check before a press on. Until then nothing can have happened, so looking again is safe.</summary>
+    internal static volatile bool Dispatched;
     public static void Execute(IntPtr hwnd,string action,string value,int x,int y,CancellationToken token=default,bool showPointer=false,object? draftOwner=null,Action<bool>? checkInput=null,object? expectedView=null)
     {
         token.ThrowIfCancellationRequested();
@@ -1116,16 +1466,27 @@ public static partial class Desktop
             CheckLink(); checkInput?.Invoke(false);
             token.ThrowIfCancellationRequested();
         }
-        void SelectOnce(SelectionItemPattern pattern,Action validate){
-            ControlTransition.Select(()=>pattern.Current.IsSelected,validate,pattern.Select,
+        // Look the control up before the last check, so nothing slow follows that check.
+        // In a window that is in front, focus arrives and later keys may rely on it.
+        QuietAction? Quiet(AutomationElement control,AutomationPattern kind){
+            if(GetForegroundWindow()==hwnd)return null;
+            // A classic radio button is chosen by the focus itself, so it keeps the ordinary action.
+            try{return control.Current.ControlType==ControlType.RadioButton?null:QuietAction.For(control,ActionPoint(control),kind);}
+            catch(Exception e)when(e is InvalidOperationException or ElementNotAvailableException or COMException){return null;}
+        }
+        void SelectOnce(AutomationElement control,SelectionItemPattern pattern,Action validate){
+            using var quiet=Quiet(control,SelectionItemPattern.Pattern);
+            ControlTransition.Select(()=>pattern.Current.IsSelected,validate,quiet!=null?quiet.Run:pattern.Select,
                 ()=>checkInput?.Invoke(true),token);
         }
-        void ToggleOnce(TogglePattern pattern,Action validate){
-            ControlTransition.Toggle(()=>pattern.Current.ToggleState,validate,pattern.Toggle,
+        void ToggleOnce(AutomationElement control,TogglePattern pattern,Action validate){
+            using var quiet=Quiet(control,TogglePattern.Pattern);
+            ControlTransition.Toggle(()=>pattern.Current.ToggleState,validate,quiet!=null?quiet.Run:pattern.Toggle,
                 ()=>checkInput?.Invoke(true),token);
         }
         if(action=="switch"){var target=Resolve(value);BeforeInput();Focus(target);return;}
         if(action is not ("click" or "scroll" or "type" or "key")) throw Error("Unsupported control request.");
+        Dispatched=action!="click";
         var view=RequireView(hwnd);
         uint pid=view.Pid;
         if(action=="type" && !ReferenceEquals(draftOwner,view.DraftOwner))
@@ -1137,6 +1498,7 @@ public static partial class Desktop
             if(item!=null)
             {
                 var a=item.Element;
+                item=Follow(view,item)??item;
                 if(!ReferenceStable(view,item) || !Unchanged(item))throw Error("That control or its nearby label changed. Inspect again.");
                 // Bind the action owner before any pointer announcement or focus change.
                 var owner=item.Kind=="Image"?TreeWalker.ControlViewWalker.GetParent(a):null;
@@ -1163,39 +1525,52 @@ public static partial class Desktop
                         throw Error("A matching control changed before activation. Inspect again.");
                     CheckLink();
                     if(item.Kind!="Image")RecheckPoint();
-                    token.ThrowIfCancellationRequested();
+                    LastLook();
+                    Dispatched=true;
+                }
+                // The checks before this can take several tries. A stop, the person's own input or
+                // another mail under the same title may have come in the meantime.
+                void LastLook(){
+                    if(Sensitive(item.Label) && view.Page is {} page && CurrentPage(hwnd) is var current && current!=page)
+                        throw Error(current==null?"I couldn’t check the page right before the click, so I didn’t click. Please ask again.":
+                            "The page changed before I clicked. Please ask again.",StopReason.TargetChanged);
+                    BeforeInput();
                 }
                 void CheckIndependentTarget(Action<Action>? activate=null)
                 {
-                    var p=ActionPoint(a);
+                    var p=BesideBubble(hwnd,a,ActionPoint(a));
                     void Validate()
                     {
                         token.ThrowIfCancellationRequested();
-                        if(!Settled(()=>ReferenceEquals(view,RequireView(hwnd)) && ReferenceStable(view,item) && Unchanged(item) &&
-                           TopAt(p)==hwnd && Receives(a,p),token))
+                        bool Ready()=>ReferenceEquals(view,RequireView(hwnd)) && ReferenceStable(view,item) && Unchanged(item) && OwnsPoint(hwnd,item,p);
+                        // The strict rule for a link under an empty layer runs only after every normal try was refused.
+                        if(!Settled(()=>Ready() && Receives(a,p),token) && !(Ready() && LinkUnderLayer(hwnd,a,p,view.DialogVisible,token)))
                             throw Error(Unchanged(item)?Covering(hwnd,p):"The target changed or is covered. I stopped.");
                         token.ThrowIfCancellationRequested();
                     }
                     Validate();
-                    AnnounceIndependent(p,token);
+                    AnnounceIndependent(p,token,area:item.Rect);
+                    // It may have moved while the pointer was on its way. One new look, then no more.
+                    if(Follow(view,item) is {} moved){item=moved;p=BesideBubble(hwnd,a,ActionPoint(a));Validate();AnnounceIndependent(p,token,area:item.Rect);}
                     void CommitCheck(){
                         CheckLink(); checkInput?.Invoke(false);
                         if(peers.Length>0 && !Ranked())throw Error("A matching control moved. Inspect again.");
                         Validate();
-                        CheckLink();
-                        token.ThrowIfCancellationRequested();
+                        LastLook();Dispatched=true;
                     }
                     if(activate==null)CommitCheck();
                     else activate(CommitCheck);
                 }
                 bool independent=showPointer && view.PointedAt==null;
                 if(independent && item.Kind is ("Button" or "Hyperlink") && a.TryGetCurrentPattern(InvokePattern.Pattern,out var invokeTarget)){
+                    using var quiet=Quiet(a,InvokePattern.Pattern);
                     CheckIndependentTarget(commit=>{
                         if(item.Kind=="Button" && !Sensitive(item.Label) && NativeButton(hwnd,a,token,commit))return;
                         if(item.Kind=="Button" && AccessibleButton(hwnd,item,commit,token,checkInput))return;
                         commit();
                         if(item.Kind=="Hyperlink" && view.BoundLink is {} expected){
                             // Chromium can cache an old href until the link receives accessibility focus.
+                            Dispatched=false; // Only the focus moves here.
                             if(!Automation.Compare(a,expected.Link.Element))throw Error("The link changed.");
                             a.SetFocus();
                             for(int i=0;i<6 && !a.Current.HasKeyboardFocus;i++)
@@ -1205,28 +1580,33 @@ public static partial class Desktop
                                 throw Error("The link changed or could not receive focus. I stopped.");
                             commit();
                         }
-                        ((InvokePattern)invokeTarget).Invoke();
+                        if(quiet!=null)quiet.Run();else PressThrough(hwnd,((InvokePattern)invokeTarget).Invoke,token);
                     });
                     checkInput?.Invoke(true);
                     token.ThrowIfCancellationRequested();
                     return;
                 }
                 if(independent && item.Kind=="CheckBox" && a.TryGetCurrentPattern(TogglePattern.Pattern,out var toggleTarget)){
-                    ToggleOnce((TogglePattern)toggleTarget,()=>CheckIndependentTarget());
+                    ToggleOnce(a,(TogglePattern)toggleTarget,()=>CheckIndependentTarget());
                     return;
                 }
                 if(independent && item.Kind is ("RadioButton" or "TabItem") && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var selectTarget)){
-                    SelectOnce((SelectionItemPattern)selectTarget,()=>CheckIndependentTarget());
+                    SelectOnce(a,(SelectionItemPattern)selectTarget,()=>CheckIndependentTarget());
                     return;
                 }
                 if(showPointer)
                 {
                     if(view.PointedAt is Point old && (!GetCursorPos(out var now) || Math.Abs(now.X-old.X)>5 || Math.Abs(now.Y-old.Y)>5))
-                        throw new InputTakeoverException("You moved the pointer. I stopped.");
+                        throw new InputTakeoverException("The mouse moved, so I stopped.",StopReason.YourInput);
                     Focus(hwnd);
                     var point=view.PointedAt??ActionPoint(a);
                     if(!OwnsPoint(hwnd,item,point))throw Error(Covering(hwnd,point));
-                    AnnounceIndependent(point,token);
+                    AnnounceIndependent(point,token,area:item.Rect);
+                    if(Follow(view,item) is {} moved){
+                        item=moved;point=ActionPoint(a);
+                        if(!OwnsPoint(hwnd,item,point) || !Receives(a,point))throw Error("The control is covered. Bring the app forward and try again.");
+                        AnnounceIndependent(point,token,area:item.Rect);
+                    }
                     announced=point;
                     token.ThrowIfCancellationRequested();
                     RequireFocus(hwnd);
@@ -1263,22 +1643,47 @@ public static partial class Desktop
                 }
                 if(item.Kind=="TabItem")
                 {
-                    if(!a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object tab)) throw Error("This tab cannot be selected.");
+                    if(!a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object tab)){
+                        // Ribbons of Windows' own older programs offer only the plain accessible action.
+                        if(AccessibleActivation(hwnd,item,37,ValidateClick,token,checkInput))return;
+                        throw Error("This tab cannot be selected.");
+                    }
                     token.ThrowIfCancellationRequested();
-                    SelectOnce((SelectionItemPattern)tab,ValidateClick);
+                    SelectOnce(a,(SelectionItemPattern)tab,ValidateClick);
                     return;
                 }
                 if(item.Kind is "Edit" or "Document") { Focus(hwnd); ValidateClick(); a.SetFocus(); checkInput?.Invoke(true); return; }
                 if(item.Kind is "MenuItem" or "ComboBox" && a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out object expand)){
                     var menu=(ExpandCollapsePattern)expand;
                     if(menu.Current.ExpandCollapseState==ExpandCollapseState.Expanded)throw Error("That is already open.");
-                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){ValidateClick();menu.Expand();checkInput?.Invoke(true);return;}
+                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){
+                        using var quiet=Quiet(a,ExpandCollapsePattern.Pattern);
+                        ValidateClick();
+                        if(quiet!=null)quiet.Run();else if(ClassicMenu(a))MenuInput.Around(true,menu.Expand);else PressThrough(hwnd,menu.Expand,token);
+                        checkInput?.Invoke(true);return;
+                    }
                 }
-                if(a.TryGetCurrentPattern(TogglePattern.Pattern,out object toggle)) { ToggleOnce((TogglePattern)toggle,ValidateClick); return; }
+                if(a.TryGetCurrentPattern(TogglePattern.Pattern,out object toggle)) { ToggleOnce(a,(TogglePattern)toggle,ValidateClick); return; }
                 if((item.Kind is "ListItem" or "TreeItem" || item.Cell || item.Selectable && item.Kind=="DataItem") && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object selectItem))
-                { SelectOnce((SelectionItemPattern)selectItem,ValidateClick); return; }
-                if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) { ValidateClick(); ((InvokePattern)invoke).Invoke(); checkInput?.Invoke(true); return; }
-                if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object select)) { SelectOnce((SelectionItemPattern)select,ValidateClick); return; }
+                { SelectOnce(a,(SelectionItemPattern)selectItem,ValidateClick); return; }
+                if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) {
+                    using var quiet=Quiet(a,InvokePattern.Pattern);
+                    ValidateClick();
+                    if(quiet!=null)quiet.Run();else if(ClassicMenu(a))MenuInput.Around(true,((InvokePattern)invoke).Invoke);else PressThrough(hwnd,((InvokePattern)invoke).Invoke,token);
+                    checkInput?.Invoke(true); return;
+                }
+                if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object select)) { SelectOnce(a,(SelectionItemPattern)select,ValidateClick); return; }
+                // A button that only opens its menu, such as the three dots in Chrome.
+                if(item.Kind is "Button" or "SplitButton" or "Hyperlink" && a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out object opens)){
+                    var menu=(ExpandCollapsePattern)opens;
+                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Expanded)throw Error("That is already open.");
+                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){
+                        using var quiet=Quiet(a,ExpandCollapsePattern.Pattern);
+                        ValidateClick();
+                        if(quiet!=null)quiet.Run();else menu.Expand();
+                        checkInput?.Invoke(true);return;
+                    }
+                }
                 if(showPointer)throw Error("This control has no independent action.");
                 var b=Bounds(hwnd);
                 (x,y)=Normalize(b,new Point((int)(item.Rect.Left+item.Rect.Width/2),(int)(item.Rect.Top+item.Rect.Height/2)));
@@ -1326,14 +1731,15 @@ public static partial class Desktop
                 if(!ReferenceEquals(view,RequireView(hwnd)) || focus.Current.Name!=label || !focus.TryGetCurrentPattern(ValuePattern.Pattern,out var pattern) ||
                    ((ValuePattern)pattern).Current.Value!="")throw Error("Draft field changed before writing.");
                 token.ThrowIfCancellationRequested();
-                BeforeInput();Send(keys);
+                BeforeInput();if(!PutInto(hwnd,focus,value))Send(keys);
                 DraftEvidence.ReadBack(()=>{
                     RequireFocus(hwnd);
                     var current=AutomationElement.FocusedElement;
                     if(current==null||!Automation.Compare(current,focus)||current.Current.IsPassword||current.Current.Name!=label)return null;
                     return ((ValuePattern)pattern).Current.Value;
                 },value,token);
-            }else {BeforeInput();Send(keys);}
+            }else {BeforeInput();if(!PutInto(hwnd,focus,value))Send(keys);}
+            ShowTyping(hwnd);
             return;
         }
         var (vk,modifier)=value.ToLowerInvariant() switch
@@ -1356,10 +1762,13 @@ public static partial class Desktop
     {
         [FieldOffset(0)] public int Type;
         [FieldOffset(8)] public ushort Vk;
+        [FieldOffset(8)] public int MouseX;
+        [FieldOffset(12)] public int MouseY;
         [FieldOffset(10)] public ushort Scan;
         [FieldOffset(12)] public int KeyFlags;
         [FieldOffset(16)] public int Wheel;
         [FieldOffset(20)] public int MouseFlags;
+        [FieldOffset(24)] public nint Extra; // Of a key.
     }
     static Input Key(int vk,int flags=0,ushort scan=0)=>new(){Type=1,Vk=(ushort)vk,Scan=scan,KeyFlags=flags};
     static Input Mouse(int flags,int delta=0)=>new(){MouseFlags=flags,Wheel=delta};

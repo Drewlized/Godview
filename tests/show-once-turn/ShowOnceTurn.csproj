@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <NoWarn>CA1416</NoWarn>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/PageSays.cs" />
+    <Compile Include="../../src/Conditions.cs" Condition="Exists('../../src/Conditions.cs')" />
+    <Compile Include="../../src/JobTurn.cs;../../src/JobEase.cs;../../src/JobEaseTurn.cs;../../src/RoutineTurn.cs;../../src/Routine.cs;../../src/ShownJob.cs;../../src/JobRecorder.cs;../../src/JobStore.cs;../../src/JobPlayer.cs;../../src/JobResume.cs;../../src/JobWake.cs;../../src/JobSlots.cs;../../src/JobFiles.cs;../../src/ExplorerJobs.cs;../../src/ExplorerRequest.cs;../../src/InsideRequest.cs;../../src/DirectJobs.cs;../../src/FileRequest.cs;../../src/FileFinder.cs;../../src/InspectionGuard.cs" />
+  </ItemGroup>
+</Project>

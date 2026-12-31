@@ -6,6 +6,11 @@ namespace DrewOrbit;
 public static partial class Desktop{
     internal static bool UpdateCheck(string q)=>Actions.CommandText(q).TrimEnd('.','?','!').ToLowerInvariant() is
         "check for update" or "click check for update" or "click on check for update" or "press check for updates" or "check for updates" or "check for windows updates" or "check for windows update" or "click check for updates" or "click on check for updates" or "see if there are any windows updates";
+    // The scan button can only be pressed there. From anywhere else the page has to open first.
+    internal static bool InSettings(IntPtr h){
+        try{return h!=0 && IsSettings(ProcessName(Check(h)),Name(h));}
+        catch(InvalidOperationException){return false;}
+    }
     internal static bool UpdateButton(string name,bool enabled,bool visible,bool toggle)=>enabled&&visible&&!toggle&&
         string.Equals(name.Trim(),"Check for updates",StringComparison.OrdinalIgnoreCase);
     internal static string ScanWindows(IntPtr h,CancellationToken token){

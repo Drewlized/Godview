@@ -1,0 +1,118 @@
+using DrewOrbit;
+
+// The window, the picture and the planner are scripted. Only their use is counted.
+int failed=0,passed=0;
+void Check(bool ok,string what){if(ok)passed++;else{failed++;Console.WriteLine("FAIL "+what);}}
+const string Goal="switch to the Tools tab then click Filters";
+SeenControl home=new(1,"TabItem","Home",true),tools=new(2,"TabItem","Tools"),filters=new(3,"Button","Filters");
+async Task<Proposal?> Next(string goal,List<string> steps,params SeenControl[][] views){
+    Fake.Views=new(views);Fake.Pictures=Fake.Catalogs=Fake.Plans=Fake.Reads=0;Fake.During=null;
+    return await Operator.Next(new Brain(),goal,1,steps,default);
+}
+bool Cheap()=>Fake.Pictures==0 && Fake.Catalogs==0 && Fake.Plans==0;
+
+var step=await Next(Goal,[],[home,tools,filters]);
+Check(step is {Action:"click",Value:"2"} && step.View==Fake.Last,"the named tab is chosen from the view just read");
+Check(Cheap(),$"choosing the tab takes no picture and no app list, took {Fake.Pictures} and {Fake.Catalogs}");
+step=await Next(Goal,["Click TabItem Tools"],[home with{Selected=false},tools with{Selected=true},filters with{Id=9}]);
+Check(step is {Action:"click",Value:"9"} && step.View==Fake.Last && Cheap(),"the named control is found again after the switch, just as cheaply");
+step=await Next(Goal,["Click TabItem Tools"],[home,tools,filters],[home with{Selected=false},tools with{Selected=true},filters with{Id=7}]);
+Check(step is {Action:"click",Value:"7"} && Fake.Reads==2 && step.View==Fake.Last && Cheap(),"a tab that opens late is waited for, and its new view is used");
+step=await Next(Goal,[],[home,tools,tools with{Id=4}]);
+Check(step is {Action:"stop"} && Cheap(),"two tabs with that name still ask, without a picture");
+step=await Next(Goal,["Click TabItem Tools"],[tools with{Selected=true},filters,filters with{Id=4}]);
+Check(step is {Action:"stop"} && Cheap(),"two controls with that name still ask");
+step=await Next(Goal,[],[home]);
+Check(Fake.Pictures==1 && Fake.Catalogs==1 && Fake.Plans==1,"no such tab still gets the full look");
+step=await Next("open the menu and then show the help page",[],[home]);
+Check(Fake.Pictures==1 && Fake.Plans==1,"another request still gets the full look");
+step=await Next(Goal,["Click TabItem Tools","Click Button Filters"],[tools with{Selected=true},filters]);
+Check(Fake.Pictures==1 && Fake.Plans==1,"later steps still get the full look");
+
+// Stop during a slow read of the window. The read itself has to notice, not only the one waiting for it.
+foreach(var (what,goal,steps,at) in new (string,string,List<string>,int)[]{("the first read",Goal,[],1),("a wait for the tab",Goal,["Click TabItem Tools"],2),("a second look for a link","click Filters",[],2)}){
+    using var stop=new CancellationTokenSource();
+    Fake.Views=new([[home,tools,filters],[home,tools,filters],[home,tools,filters]]);Fake.Pictures=Fake.Catalogs=Fake.Plans=Fake.Reads=0;Fake.Link=what.Contains("link");
+    var noticed=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+    Fake.During=token=>{if(Fake.Reads!=at)return;stop.Cancel();noticed.TrySetResult(token.IsCancellationRequested);token.ThrowIfCancellationRequested();};
+    bool stopped=false;
+    try{await Operator.Next(new Brain(),goal,1,steps,stop.Token);}catch(OperationCanceledException){stopped=true;}
+    bool heard=await Task.WhenAny(noticed.Task,Task.Delay(3000))==noticed.Task && noticed.Task.Result;
+    await Task.Delay(50);
+    Check(stopped && heard && Fake.Pictures==0 && Fake.Catalogs==0,$"stop reaches {what}, heard={heard}");
+    Fake.Link=false;
+}
+Console.WriteLine(failed==0?$"All {passed} passed.":$"{failed} failed, {passed} passed.");
+return failed==0?0:1;
+
+static class Fake{
+    internal static Queue<SeenControl[]> Views=new();
+    internal static int Pictures,Catalogs,Plans,Reads;
+    internal static bool Link;
+    internal static object? Last;
+    internal static Action<CancellationToken>? During;
+}
+namespace System.Windows.Automation{public static class SelectionItemPattern{public static readonly object IsSelectedProperty=new();}}
+namespace DrewOrbit{
+    internal sealed record Proposal(string Action,string Value,int X,int Y){public string? Image{get;init;}public object? View{get;init;}public bool Chosen{get;init;}public string To{get;init;}="";}
+    // None of these takes part in the choice of a tab and a control that are both named.
+    static class LongerJobs{internal static bool On=>false;}
+    internal sealed class LongTask{
+        internal static string Mark(string tree,string? image)=>"";internal void Saw(string mark){}internal bool? Changed=>null;internal bool NeedsProof=>false;
+        internal List<string> Log()=>[];internal bool Doubt(string s)=>false;internal bool MayRepeat(string a,string b,string c)=>false;
+    }
+    sealed record MouseWords(string Act,bool Whole){internal static MouseWords? Read(string s)=>null;internal static bool Several(string s)=>false;}
+    static class Took{internal static void Note(string s){}}
+    static class SkillHint{internal static string Text=>"";}
+    static class SmallIcon{
+        internal static bool Together=>false;internal static string Named(string s)=>"";internal static object? Placed(string s)=>null;
+        internal static Task<Proposal?> Find(Brain b,nint h,string goal,string image,SeenControls seen,CancellationToken t,Task<Proposal?>? words=null)=>Task.FromResult<Proposal?>(null);
+    }
+    static class PaintSketch{internal static string ModelRules=>"";internal static System.Drawing.PointF[][]? FromModel(string s)=>null;}
+    static class PlanAgain{
+        internal sealed class Time{}internal const string Which="";
+        internal static string? Without(string a,string b,string c)=>null;internal static string Label(string a,string b)=>"";internal static bool Better(string a,string b,string c)=>false;
+        internal static Task<bool> OutOfPlace(Brain b,string goal,string label,CancellationToken t,Time time)=>Task.FromResult(false);
+        internal static bool Uninvited(string a,string b)=>false;internal static string Whole(string plan,string tree,string goal,List<string> steps)=>plan;
+    }
+    public sealed class Brain{public Task<string> Plan(string rules,string prompt,string? image,CancellationToken t,string goal){Fake.Plans++;return Task.FromResult("{\"action\":\"stop\",\"value\":\"planner\"}");}}
+    public sealed class DraftEvidence{public string? Context;public void Observe(string s){}}
+    static class Intent{internal static bool IsDiscussion(string s)=>false;}
+    static class Actions{internal static string CommandText(string s)=>s;}
+    static class Apps{internal static string Catalog(string s){Fake.Catalogs++;return "";}}
+    static class ScreenText{internal static Task<string?> Observe(string image,CancellationToken t,string goal,params object?[] more)=>Task.FromResult<string?>(null);}
+    static partial class Operator{
+        const string Rules="";
+        static readonly Func<nint,string,string,CancellationToken,Task<Proposal?>>? Locate=null;
+        static string Guide(string goal,string? view=null)=>"";
+        static string Capture(nint h,bool native=false){Fake.Pictures++;return "picture";}
+    }
+    public static partial class Desktop{
+        internal sealed class Element(bool selected){internal object GetCachedPropertyValue(object p,bool ignore)=>selected;}
+        sealed record Item(string Kind,string Label,Element Element);
+        sealed record View(List<Item> Items);
+        internal static string Agreed(nint h,string goal)=>"";
+        internal static string Listed(nint h,string value)=>"";
+        static string InspectCore(nint h,bool preview,string goal,out SeenControls seen,CancellationToken ct=default){
+            Fake.Reads++;Fake.During?.Invoke(ct);
+            var items=Fake.Views.Count>1?Fake.Views.Dequeue():Fake.Views.Peek();
+            Fake.Last=new object();seen=new(Fake.Last,items);
+            return "1 Button a\n2 Button b\n3 Button c";
+        }
+        internal static void InspectPointer(nint h){}
+        internal static bool NothingBeside(string s)=>false;
+        internal static bool ShowControl(nint h,string label,CancellationToken t)=>false;
+        internal static Proposal? DirectMouse(nint h,MouseWords w)=>null;
+        internal static (string,int,int) PointedTarget(nint h)=>("",0,0);
+        internal static string GroundPoint(nint h,int x,int y,string goal)=>"";
+        internal static bool AtPointer(string s)=>false;
+        internal static bool Sensitive(string s)=>false;
+        internal static string TabName(string s)=>s;
+        internal static bool ClickComplete(string goal,string done)=>false;
+        internal static string DirectLabel(string goal)=>Fake.Link?"filters":"";
+        internal static string DirectClick(nint h,string goal,out string clarify){clarify="";return "";}
+        internal static bool Browser(nint h)=>Fake.Link;
+        internal static string WindowList()=>"";
+        internal static string Describe(nint h,string action,string value,int x,int y)=>"";
+    }
+}

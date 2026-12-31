@@ -99,7 +99,7 @@ public static partial class Desktop
         }catch(Exception ex)when(ex is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){return null;}
     }
 
-    internal sealed record LinkOutcome(string Message,string? Clipboard=null, PageStep? Step=null,PageChoice? Choices=null);
+    internal sealed record LinkOutcome(string Message,string? Clipboard=null, PageStep? Step=null,PageChoice? Choices=null,Desktop.Doubt? Several=null);
     internal sealed record WebLink(AutomationElement Node,string Title,string Url,System.Windows.Rect Box,string Id)
     {
         internal bool Video=>Regex.IsMatch(Url,@"(?i)/(?:watch|videos?|shorts|live|clips?|embed|reels?)(?:[/?#]|$)|\.(?:mp4|webm|mov)(?:[?#]|$)|^https?://(?:www\.)?(?:youtu\.be|vimeo\.com)/") ||
@@ -299,6 +299,7 @@ public static partial class Desktop
         // whatever happens to be under the user's pointer a moment later.
         var point=replyTo==null && anchor?.Window==h?anchor.Cursor:(System.Drawing.Point?)null;
         string[]? choices=null;
+        WebLink[]? several=null;Doubt? unsure=null;
         List<WebLink> CurrentLinks(){
             var current=PageCandidates(page,ct);
             return request.Detail==null?current:FilterMedia(page,current,request.Detail,ct);
@@ -318,13 +319,14 @@ public static partial class Desktop
             if(attempt>0){if(ct.WaitHandle.WaitOne(130))ct.ThrowIfCancellationRequested();CheckPage();}
             links=CurrentLinks();
             CheckChoices(links);
-            chosen=ChoosePageLink(links,request,point,out why,items=>choices=ChoiceKeys(items));
+            chosen=ChoosePageLink(links,request,point,out why,items=>{choices=ChoiceKeys(items);several=items;});
+            if(chosen==null && several!=null && BestLink(h,request,several,out unsure) is {} best){chosen=best;why="";}
             if(chosen!=null || why.Contains("several"))break;
         }
         if(chosen==null){
             CheckPage();
             if(request.Detail!=null && choices==null)why="I couldn't verify those details on any visible video.";
-            return new(why,Choices:choices is {Length:>1 and <=100} && tab!="" && !request.Point
+            return new(why,Several:unsure,Choices:choices is {Length:>1 and <=100} && tab!="" && !request.Point
                 ?new PageChoice(h,tab,origin,page.GetRuntimeId(),request,choices,Environment.TickCount64):null);
         }
         var a=chosen.Node;
@@ -334,6 +336,15 @@ public static partial class Desktop
         var dest=new Uri(chosen.Url);
         bool anchored=point.HasValue && chosen.Box.Contains(point.Value.X,point.Value.Y) && request.Index==0 && request.Title=="";
         var p=anchored?point!.Value:ActionPoint(a);
+        // The very same link, pushed a little by the page. Validate still checks its new place.
+        bool Followed(){
+            if(anchored || request.Point || request.Copies)return false;
+            CheckPage();
+            var box=a.Current.BoundingRectangle;
+            if(!SmallMove(chosen.Box,box) || a.Current.Name!=chosen.Title || Val(a)!=chosen.Url)return false;
+            chosen=chosen with{Box=box};p=ActionPoint(a);
+            return true;
+        }
         void Validate(){
             CheckPage();
             if(anchored || request.Point)anchor!.CheckClick(h);
@@ -357,7 +368,7 @@ public static partial class Desktop
                 Val(sibling.Node)!=sibling.Url))throw Error("The video title changed. I stopped.");
             ct.ThrowIfCancellationRequested();
         }
-        if(!request.Copies && (string.IsNullOrWhiteSpace(name) || LastingEffect(name) || Sensitive(Uri.UnescapeDataString(dest.AbsolutePath)) ||
+        if(!request.Copies && (string.IsNullOrWhiteSpace(name) || LastingEffect(name) || Binds("Hyperlink",name) || Sensitive(Uri.UnescapeDataString(dest.AbsolutePath)) ||
             Regex.IsMatch(Uri.UnescapeDataString(dest.PathAndQuery),@"(?i)(?:^|[/?&=_.-])(?:logout|unsubscribe|delete|checkout|purchase|approve|confirm|download|authorize|signout|install)(?:$|[/&=_.?-])")))
             return new("I couldn’t verify this as an ordinary navigation link. I left it alone.");
         if(!request.Copies && !a.TryGetCurrentPattern(InvokePattern.Pattern,out _))return new("This link doesn’t expose an accessible click.");
@@ -388,6 +399,7 @@ public static partial class Desktop
             ct.ThrowIfCancellationRequested();
             const int side=17;
             using var image=new System.Drawing.Bitmap(side,side);
+            HiddenCover.Settle();
             using(var graphics=System.Drawing.Graphics.FromImage(image))
                 graphics.CopyFromScreen(p.X-side/2,p.Y-side/2,0,0,image.Size);
             var pixels=new int[side*side];
@@ -407,7 +419,8 @@ public static partial class Desktop
                 Validate();
                 if(activationPixels!=null){
                     if(!a.Current.HasKeyboardFocus)throw Error("The link lost focus.");
-                    if(!activationPixels.SequenceEqual(DispatchPixels()))
+                    // A link over a video or a moving picture never looks the same twice. Then the page itself has to name this very link, twice.
+                    if(!activationPixels.SequenceEqual(DispatchPixels()) && !(TopAt(p)==h && ReceivesNow(a,p) && !ct.WaitHandle.WaitOne(60) && TopAt(p)==h && ReceivesNow(a,p)))
                         throw Error("The link changed or is covered. I stopped.");
                 }
                 ct.ThrowIfCancellationRequested();
@@ -429,7 +442,10 @@ public static partial class Desktop
         if(request.Copies){checkpoint?.Invoke();Validate();if(replyTo!=null)CheckChoices(PageCandidates(page,ct));}
         if(request.Operation=="label")return string.IsNullOrWhiteSpace(name)?new("The link has no readable label."):new("Copied the link text.",name);
         if(request.Operation=="address")return new("Copied the link address.",chosen.Url);
-        AnnounceIndependent(p,ct,independent?()=>GuardLinkInput(start,bounds,true,false):null);
+        Action? resting=independent?()=>GuardLinkInput(start,bounds,true,false):null;
+        if(Followed())Validate();
+        AnnounceIndependent(p,ct,resting,chosen.Box);
+        if(Followed()){Validate();AnnounceIndependent(p,ct,resting,chosen.Box);}
         activationPixels=DispatchPixels();
         VerifySelection();
         checkpoint?.Invoke();

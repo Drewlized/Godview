@@ -19,14 +19,16 @@ public partial class Popup{
     // then passes every normal check as if it had just been asked.
     string? HistoryTurn(ref string request){
         string? command=TaskHistoryRules.Command(Actions.CommandText(request));
-        if(command==null)return null;
+        var past=command==null?TaskRecall.Read(Actions.CommandText(request),DateTimeOffset.UtcNow,TimeZoneInfo.Local):null;
+        if(command==null && past==null)return null;
         try{
             if(command=="on"){
                 pastTasks.TurnOn();
-                return "Task history is on. For 7 days it keeps what you asked for, including search words, with the apps I opened and the buttons I pressed. It is encrypted on this PC for your Windows account. Words you ask me to type, write or send are left out. Requests that mention things like passwords, bank details or email addresses are skipped.";
+                return "Task history is on. For 7 days it keeps what you asked for, with the apps I opened and the names of common buttons I pressed, like Save or Next. It is encrypted on this PC for your Windows account. Words you search for or ask me to type, write or send are left out. Requests that mention things like passwords, bank details or email addresses are skipped.";
             }
             if(command=="off"){pastTasks.TurnOff();return "Task history is off and deleted.";}
             if(!pastTasks.Enabled)return "Task history is off. Say “turn on task history” to start saving it on this PC.";
+            if(past!=null)return TaskRecall.Answer(past,pastTasks.List(),DateTimeOffset.UtcNow,TimeZoneInfo.Local);
             if(command=="clear"){pastTasks.Clear();return "Task history cleared.";}
             var items=pastTasks.List();
             if(command=="show")return TaskHistoryRules.Describe(items,DateTimeOffset.UtcNow);
@@ -41,10 +43,17 @@ public partial class Popup{
         }
     }
 
+    // Entries past their 7 days leave the disk even if history is never opened again.
+    void HistoryPrune(){
+        if(check || fieldMode)return;
+        try{pastTasks.Prune();}
+        catch(Exception ex) when(StorageProblem(ex)){Flow(0,"task history unavailable");}
+    }
+
     void HistoryBegin(int turn,string request){
         if(check || fieldMode || !pastTasks.Enabled || Sensitive(request) || Intent.IsDiscussion(request) ||
            !Regex.IsMatch(Actions.CommandText(request),@"(?i)^(?:please )?"+GuardedAction+@"\b"))return;
-        try{if(pastTasks.Begin(request) is Guid id)recordedTurns[turn]=id;}
+        try{if(pastTasks.Begin(request,asSaid.Said is {} said && Sensitive(said)?"":asSaid.Said) is Guid id)recordedTurns[turn]=id;}
         catch(Exception ex) when(StorageProblem(ex)){Flow(turn,"task history unavailable");}
     }
     void HistoryChange(int turn,Action<Guid> change){

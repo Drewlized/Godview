@@ -1,0 +1,54 @@
+# app	skill	start	words	expect
+# The rows without an expectation show what changes, so that one can be written.
+vlc	vlc.open-file	-	open a video from my computer	title:^Select one or more files
+vlc	vlc.open-files	-	open several videos	title:^Open Media
+vlc	vlc.open-folder	-	play a whole folder	title:^Open Folder
+vlc	vlc.open-disc	-	play a dvd	title:^Open Media
+vlc	vlc.open-url	-	play a video from a link	title:^Open Media
+vlc	vlc.open-camera	-	open my capture card	title:^Open Media
+vlc	vlc.convert	-	convert a video to mp3	title:^Open Media
+vlc	vlc.effects	-	open the effects and filters	new:Adjustments and Effects
+vlc	vlc.equalizer	-	open the equalizer	new:Adjustments and Effects ; +Preset
+vlc	vlc.video-effects	-	change the brightness	+Image adjust
+vlc	vlc.sync	-	fix the audio sync	new:Adjustments and Effects ; +Audio track synchronization:
+vlc	vlc.info	clip.y4m	open the media info	title:Media Information
+vlc	vlc.codec	clip.y4m	what codec is this	title:Media Information
+vlc	vlc.bookmarks	clip.y4m	add a bookmark	title:^Edit Bookmarks
+vlc	vlc.messages	-	open the messages	title:^Messages
+vlc	vlc.plugins	-	open the plugins	title:^Plugins and extensions
+vlc	vlc.customize	-	customize the toolbar	title:^Toolbars Editor
+vlc	vlc.preferences	-	open vlc settings	title:Preferences
+vlc	vlc.subtitle-style	-	change the subtitle size	title:Preferences ; +Subtitle*
+vlc	vlc.hotkeys	-	change the hotkeys	title:Preferences ; state:Hotkeys=[On]
+vlc	vlc.video-settings	-	open the video settings	title:Preferences ; state:Video=[On]
+vlc	vlc.audio-settings	-	open the audio settings	title:Preferences ; state:Audio=[On]
+vlc	vlc.codec-settings	-	open the codec settings	title:Preferences ; +Input*
+vlc	vlc.playlist	-	show the playlist	new:Playlist
+vlc	vlc.on-top	-	keep vlc on top	topmost
+vlc	vlc.minimal	-	use the minimal interface	-Playback
+vlc	vlc.status-bar	-	show the status bar	kind:StatusBar
+vlc	vlc.advanced-controls	-	show the advanced controls	
+vlc	vlc.faster	clip.y4m	play it faster	text:^1\.\d+x
+vlc	vlc.slower	clip.y4m	play it slower	text:^0\.\d+x
+vlc	vlc.speed-normal	clip.y4m Minus ~600	play at normal speed	new:1.00x
+vlc	vlc.faster-fine	clip.y4m	play it a little faster	text:^1\.\d+x
+vlc	vlc.slower-fine	clip.y4m	play it a little slower	text:^0\.\d+x
+vlc	vlc.jump-forward	clip.y4m Space ~800	skip ahead	slide:200,450
+vlc	vlc.jump-back	clip.y4m Alt+Right ~600 Space ~800	skip back a bit	slide:-450,-200
+vlc	vlc.goto	clip.y4m	go to a specific time	title:^Go to Time
+vlc	vlc.stop	clip.y4m	stop the video	title:^VLC media player$
+vlc	vlc.subtitle-file	clip.y4m	add a subtitle file	title:^Open subtitles
+vlc	vlc.snapshot	clip.y4m	take a snapshot of the video	file:vlcsnap*
+vlc	vlc.wallpaper	clip.y4m	use this video as wallpaper	
+vlc	vlc.fit-window	clip.y4m	fit the video to the window	
+vlc	vlc.aspect-wide	clip.y4m	change the aspect ratio to 16:9	bright:60,340
+vlc	vlc.aspect-old	clip.y4m	change the aspect ratio to 4:3	
+vlc	vlc.aspect-default	clip.y4m A ~500	reset the aspect ratio	dark:60,340 ; bright:200,340
+vlc	vlc.zoom-double	clip.y4m	show the video at double size	dark:500,150 ; bright:370,340 ; dark:200,340
+vlc	vlc.zoom-original	clip.y4m	show the video at original size	dark:500,150 ; bright:440,340 ; dark:370,340
+vlc	vlc.zoom-half	clip.y4m	show the video at half size	dark:500,150 ; bright:470,340 ; dark:430,340
+vlc	vlc.visual	tone.wav	turn on the visualizer	text:^VLC \(
+vlc	vlc.visual-off	tone.wav	turn off the visualizer	+Disable
+vlc	vlc.fullscreen	clip.y4m	make the video full screen	full
+vlc	vlc.updates	-	check for updates	title:updates
+vlc	vlc.about	-	which version of vlc is this	title:^About

@@ -1,0 +1,2 @@
+# How MeantWeights.cs was made
+`data.py` reads the public sets (Cornell film dialogues, Creative Commons YouTube transcripts, MASSIVE en-US, CLINC150) from its own folder. They are not stored here. `train.py .3 40000 final.json blind` fits a sparse logistic regression on words and word pairs, `write.py final.json` writes the C# file. The .txt files here are made-up lines and part of the training. `../lines/` was never trained on.

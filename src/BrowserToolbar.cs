@@ -60,7 +60,7 @@ public static partial class Desktop
         if(verb is not ("reload" or "forward") || !Browser(h))throw Error("Bring the browser tab you want to the front.");
         BrowserFocus(h,ct);
         var idle=Measure();
-        var before=WebPage(h);
+        var before=FirstPage(h,ct,ReadingPage);
         var original=Val(before);
         var bounds=Bounds(h);
         string tab=CurrentTabKey(h,before);
@@ -75,7 +75,7 @@ public static partial class Desktop
         void CheckTab(){
             ct.ThrowIfCancellationRequested();
             RequireFocus(h);
-            var page=WebPage(h);
+            var page=ReadingPage(h);
             if(Bounds(h)!=bounds || !SameDocument(page) || Val(page)!=original || CurrentTabKey(h,page)!=tab)
                 throw Error("The page or tab changed. I stopped before acting.");
             idle.RequireUnchanged(); guard();ct.ThrowIfCancellationRequested();
@@ -94,7 +94,7 @@ public static partial class Desktop
                 idle.RequireUnchanged();guard();ct.ThrowIfCancellationRequested();
             }
             Commit();
-            AnnounceIndependent(p,ct);
+            AnnounceIndependent(p,ct,area:rect);
             if(!AccessibleButton(h,new Item(button,"Button",name,rect),Commit,ct,null)){
                 if(!button.TryGetCurrentPattern(InvokePattern.Pattern,out var invoke))throw Error("That browser control can’t be activated.");
                 Commit();((InvokePattern)invoke).Invoke();
@@ -106,7 +106,7 @@ public static partial class Desktop
             if(verb!="reload")throw Error("I couldn’t find the browser’s Forward control.");
             if(!before.Current.IsEnabled || IsIconic(h))throw Error("This tab isn’t ready to refresh.");
             CheckTab();
-            if(GetForegroundWindow()!=h || InputHeld())throw new InputTakeoverException("Browser focus changed. I stopped before reloading.");
+            if(GetForegroundWindow()!=h || InputHeld())throw GetForegroundWindow()!=h?new InputTakeoverException(OtherWindow,StopReason.NotInFront):new InputTakeoverException(StopReasons.Held(HeldKey()),StopReason.HeldKey);
             guard();ct.ThrowIfCancellationRequested();
             try{Send(Key(0x74),Key(0x74,2));}
             catch{Send(Key(0x74,2));throw;}
@@ -119,12 +119,12 @@ public static partial class Desktop
             RequireFocus(h);
             idle.RequireInput(Measure(),true);
             try{
-                var page=WebPage(h);var url=Val(page);
+                var page=ReadingPage(h);var url=Val(page);
                 if(CurrentTabKey(h,page)!=tab)break;
                 if(verb=="reload" ? SameDocument(page) || original!=url : original==url)continue;
                 if(string.IsNullOrWhiteSpace(page.Current.Name) || Regex.IsMatch(page.Current.Name,@"(?i)site can.t be reached|privacy error|access denied|page not found|form resubmission"))break;
                 if(ct.WaitHandle.WaitOne(115))ct.ThrowIfCancellationRequested();
-                var stable=WebPage(h);
+                var stable=ReadingPage(h);
                 if(!Automation.Compare(page,stable) || Val(stable)!=url || CurrentTabKey(h,stable)!=tab ||
                     BrowserButtons(h,stable.Current.BoundingRectangle.Top,"busy").Length>0)continue;
                 RequireFocus(h);ct.ThrowIfCancellationRequested();

@@ -116,6 +116,56 @@
         "result": "All speech turn checks and 131 correction checks pass.",
         "limitations": "Synthetic speech and text only.",
         "evidence": "docs/verification/listening-and-reading.md"
+      },
+      {
+        "revision": "d627ef968048e46003889dd454ef21e4e1812c3f",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "Windows 248 and targeting 76 passed 445 offline checks including ambiguous target boundaries, disagreeing replies and delayed approval across replaced questions.",
+        "limitations": "Supplied readings and synthetic audio buffers. Shared speech recognition errors and physical microphone behavior are unmeasured here.",
+        "evidence": "docs/verification/endpoint-and-pointer.md#control-labels-and-spoken-confirmations"
+      },
+      {
+        "revision": "f4da706bf07a57252c37c9fa8ea0b3a14f9d38f0",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "Windows 249 and targeting 77 passed 446 offline checks. OnWords discarded a matching pause preview while a question was pending.",
+        "limitations": "No physical microphone or sub-300 ms acoustic evidence.",
+        "evidence": "docs/verification/endpoint-and-pointer.md#control-labels-and-spoken-confirmations"
+      },
+      {
+        "revision": "7a1ad9664969e3ed5c53f640865a2db9cf5e8a5e",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "Windows 250 passed 448 offline checks and integrated audio regression. OtherLanguage rejected queued approval for a replacement and allowed a current refusal.",
+        "limitations": "Tests supply English words to the multilingual callback. No language accuracy or microphone claim.",
+        "evidence": "docs/verification/endpoint-and-pointer.md#control-labels-and-spoken-confirmations"
+      },
+      {
+        "revision": "a24966df8a3c352d04d3f5544bd2f3c50c0ab0da",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "The original replay reached 355, then failed the guard assertion at clip 363.",
+        "limitations": "A shared word incorrectly bypassed the incomplete phrase check.",
+        "evidence": "docs/verification/stream-and-input-replay.md#paired-speech-replay"
+      },
+      {
+        "revision": "2832a8221c69564c9df48d1523e3bdb3904bbc3a",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "[Targeting 83 offline](https://github.com/Drewlized/Godview/actions/runs/52891348434/job/163743835932) passed 475 checks at [2832a82](https://github.com/Drewlized/Godview/commit/2832a8221c69564c9df48d1523e3bdb3904bbc3a). All 14 supplied pairs including clip 363 took the expected hold branch without dispatch. Four stamped interruption cases canceled before queue advancement. These are synthetic turns. [Windows 264](https://github.com/Drewlized/Godview/actions/runs/52891348466) is separate and includes the audio harness.",
+        "limitations": "Supplied text pairs. Physical interruption remains unmeasured.",
+        "evidence": "docs/verification/stream-and-input-replay.md#paired-speech-replay"
       }
     ]
   },
@@ -265,6 +315,37 @@
         "result": "A window picture is allowed with covers up to a quarter of its area. Those parts are blacked out and must stay unchanged during the copy.",
         "limitations": "Masking was tested on a bitmap, not a real screen copy.",
         "evidence": "docs/verification/named-controls.md"
+      },
+      {
+        "revision": "75b92043d8d96075619d327b4c15c766e26f10b6",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "425 offline checks including five-second reference coverage and title changes at 5 through 10 fps.",
+        "limitations": "Synthetic regular sampling with twelve retained frames. Jitter and real display load remain open.",
+        "evidence": "docs/verification/endpoint-and-pointer.md#foreground-capture-and-pointer-history"
+      },
+      {
+        "revision": "d02a7f3f1f401ced77a7e8506d88393059a54a1e",
+        "scope": "fixture",
+        "checks": [
+          "Independent Windows pointer run 52838354315 with --measure-window-capture"
+        ],
+        "result": "WinForms and WPF rejected pre-move snapshots and recovered. At the 10 fps target delivered rates were 9.65 and 9.78 fps and p95 frame ages 63 and 62 ms.",
+        "limitations": "Separate serial captures of small windows, without full concurrent listening or mixed-DPI hardware.",
+        "evidence": "docs/verification/endpoint-and-pointer.md#foreground-capture-and-pointer-history"
+      },
+      {
+        "revision": "49360d5dc8900171e3a5c18001e1d157da5b2081",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1",
+          "dotnet run --project tests/live-capture -c Release"
+        ],
+        "result": "[Targeting 84](https://github.com/Drewlized/Godview/actions/runs/52893468309) and [Windows 266](https://github.com/Drewlized/Godview/actions/runs/52893468267) queued on this revision. All four changed files matched the published source. Execution of the new cases is pending.",
+        "limitations": "Supplied target transitions. Physical switch latency and missed between-tick transitions remain open.",
+        "evidence": "docs/verification/stream-and-input-replay.md#foreground-switches-during-capture"
       }
     ]
   },
@@ -475,6 +556,27 @@
         "result": "WinForms and WPF each blocked cancellation, movement and coverage. Both recorded zero decoy hits, one stable button, one stable checkbox and unchanged system cursor.",
         "limitations": "One disposable hosted session. No real multi-display takeover, drag or release or pixel comparison.",
         "evidence": "docs/verification/endpoint-and-pointer.md"
+      },
+      {
+        "revision": "faebef0d8655bd1d7d4d1af582a314cd75a223a4",
+        "scope": "fixture",
+        "checks": [
+          "Independent Windows pointer 9 on WinForms and WPF with --measure-window-capture",
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "Hosted WinForms and WPF both refused a suffix-only change after 335 identical characters, as well as moved, covered and canceled targets. No decoy activations. Stable button and toggle succeeded once per framework. Windows 253 passed 448 offline checks.",
+        "limitations": "These are independent button invocations on hosted WinForms and WPF windows. A provider can reuse an identical name, role and bounds. This does not measure queued speech, physical takeover or the final native race.",
+        "evidence": "docs/verification/queued-control-identity.md#full-accessibility-name-before-activation"
+      },
+      {
+        "revision": "1db934af67098cd27b1bd6e2886f8463b032dfbf",
+        "scope": "fixture",
+        "checks": [
+          "Independent Windows pointer 13 with --measure-window-capture"
+        ],
+        "result": "[Pointer 13](https://github.com/Drewlized/Godview/actions/runs/52888730368/job/163735256954) passed on Windows. All three stable reads and all three fresh reads were accepted. All three same-label replacements were refused across a WinForms button, WPF button and WPF hyperlink. Both suites also reported zero decoy activations and an unchanged OS cursor.",
+        "limitations": "Completed identity task at fixture coordinates. Full spoken queue and physical takeover remain open.",
+        "evidence": "docs/verification/stream-and-input-replay.md#queued-control-identity"
       }
     ]
   },
@@ -547,6 +649,36 @@
         "result": "409 offline checks. Production selected two threads on four logical CPUs. 12/12 stops, 0/24 false stops, 691.5 ms warm success p95 on this host.",
         "limitations": "The earlier same-host CPU benefit needs replication. Synthetic English, one voice. This is not a cue-to-quiescence measurement.",
         "evidence": "docs/verification/endpoint-and-pointer.md"
+      },
+      {
+        "revision": "e3930cea94d98c31ed4597e3c6c5ea626f6fb3e2",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/interrupt-replay/Run.ps1 -CompareThreads"
+        ],
+        "result": "Five passes each canceled 12/12 intended interruptions and 0/24 controls. Production endpoint p95 was 536.9 and 590.6 ms versus 855.6 and 1097.7 ms at five threads.",
+        "limitations": "One four-processor hosted VM. Warm successful blank endpoints only.",
+        "evidence": "docs/verification/endpoint-and-pointer.md#repeated-endpoint-cpu-comparison"
+      },
+      {
+        "revision": "7a1ad9664969e3ed5c53f640865a2db9cf5e8a5e",
+        "scope": "fixture",
+        "checks": [
+          "Inspect startup-evidence.json from Windows 247 through 250, three starts per baseline and candidate job."
+        ],
+        "result": "All 24 starts exited cleanly. Candidate medians for tray readiness ranged from 746.12 to 1107.92 ms and working sets from 130.8 to 132.24 MiB.",
+        "limitations": "Separate four-logical-processor hosts, no active listening or external inference. Repeat on the same host.",
+        "evidence": "docs/verification/endpoint-and-pointer.md#tray-startup-and-idle-samples"
+      },
+      {
+        "revision": "f010760f0d205c702c8e22361998b6fe39899c8b",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/inference-load/Run.ps1"
+        ],
+        "result": "[Inference 58](https://github.com/Drewlized/Godview/actions/runs/52887984294/job/163732792486) passed on Windows. The loopback plan retained target 12. The stream checks preserved a leading negation with a standalone finish and trailing usage and rejected five invalid or incomplete streams.",
+        "limitations": "Loopback and synthetic data. No live throughput measurement.",
+        "evidence": "docs/verification/stream-and-input-replay.md#streamed-action-fragments"
       }
     ]
   },
@@ -575,6 +707,16 @@
         "result": "A missing window picture is reported to the planner. Partly covered WinForms and WPF buttons are clicked at an exposed point. 30 checks pass.",
         "limitations": "Private desktop and an HTTP stub. No real model, no successful capture, and dialogs that appear after planning are not rechecked.",
         "evidence": "docs/verification/browser-obstructions.md"
+      },
+      {
+        "revision": "6e9fedc470d6d765933284bc57438bd7fe38bc14",
+        "scope": "fixture",
+        "checks": [
+          "Independent Windows pointer workflow 52844949364 with --measure-window-capture"
+        ],
+        "result": "Windows pointer trial 8 passed on both WinForms and WPF. Original label retained, in-place replacement withheld from old image, fresh label accepted. Windows offline passed 439 checks.",
+        "limitations": "Two small disposable windows, same geometry and changed visible text. No measured accuracy on animations, offscreen accessibility labels or visually identical replacements.",
+        "evidence": "docs/verification/endpoint-and-pointer.md#control-labels-and-spoken-confirmations"
       }
     ]
   },
@@ -718,6 +860,68 @@
         "result": "421 offline checks pass. Matching readings run without a question. Different readings ask by name, and yes, no, a repeat, another request and late speech are covered.",
         "limitations": "Supplied words and synthetic buffers. No real microphone.",
         "evidence": "docs/verification/endpoint-and-pointer.md"
+      },
+      {
+        "revision": "591d63dc83117aa876854dcf2c2b31c410a113cb",
+        "scope": "fixture",
+        "checks": [
+          "Live speech model comparison run 52793108337 with --final models/final"
+        ],
+        "result": "On 60 marked synthetic clips, Zipformer lost 19 markers. Parakeet restored 11, including 9 exact references. Both lost 8.",
+        "limitations": "Marker counts include corrections. No live microphone, speaker profile or dispatch.",
+        "evidence": "docs/verification/endpoint-and-pointer.md#negation-in-paired-recordings"
+      },
+      {
+        "revision": "20430f8e177ba372a30af7c0fe601ff47d177290",
+        "scope": "fixture",
+        "checks": [
+          "node tools/paired-speech.cjs --self-test",
+          "node tools/paired-speech.cjs stream-compare.json --legacy on comparison 2 artifact 18262175566"
+        ],
+        "result": "Two independent rescoring passes found 11 Zipformer and 5 Nemotron false exact matches in 1,280 saved readings of 640 clips. Comparison 3 adds paired readings for replay.",
+        "limitations": "Rescoring an existing corpus cannot measure recognition changes or dispatch. Verify the new Windows artifact separately.",
+        "evidence": "docs/verification/endpoint-and-pointer.md#exact-speech-matches-and-paired-replay-data"
+      },
+      {
+        "revision": "20430f8e177ba372a30af7c0fe601ff47d177290",
+        "scope": "fixture",
+        "checks": [
+          "node tools/paired-speech.cjs stream-compare.json on artifact 18284214253"
+        ],
+        "result": "Zipformer and Parakeet shared 9 marker misses on 60 marked synthetic references, six corrections and three prohibitions.",
+        "limitations": "Model comparison alone does not demonstrate dispatch.",
+        "evidence": "docs/verification/stream-and-input-replay.md#paired-speech-replay"
+      },
+      {
+        "revision": "6a2376ee76c4d01973599b10734126e9df688b97",
+        "scope": "fixture",
+        "checks": [
+          "python tests/p0-02/check.py"
+        ],
+        "result": "[Windows 264](https://github.com/Drewlized/Godview/actions/runs/52891348466) includes the startup repair and the later clip 363 correction. The generated fixture passed source comparison. Executable checks are pending.",
+        "limitations": "Generated-source parity checked locally. Device callbacks and model loading use fixtures.",
+        "evidence": "docs/verification/stream-and-input-replay.md#capture-during-model-startup"
+      },
+      {
+        "revision": "98b471236d8c02e4a42d2d4cdff6dda166b5225a",
+        "scope": "fixture",
+        "checks": [
+          "node tools/paired-speech.cjs --self-test",
+          "node tools/paired-speech.cjs stream-compare.json on artifact 18284214253"
+        ],
+        "result": "Independent Python replay matched 168 synthetic readings. Zipformer read unmute as mute 9/12 times and Nemotron 4/12.",
+        "limitations": "No final control readings in comparison 3. These are raw model readings without desktop actions.",
+        "evidence": "docs/verification/stream-and-input-replay.md#short-speech-controls"
+      },
+      {
+        "revision": "b03baa8e95ce331ce515040fc57ee028af43f799",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "Queued microphone callback cases added. Windows 269 pending.",
+        "limitations": "Dispatcher ordering and physical reconnect await execution.",
+        "evidence": "docs/verification/stream-and-input-replay.md#microphone-reconnect-feedback"
       }
     ]
   },

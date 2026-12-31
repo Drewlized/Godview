@@ -128,6 +128,7 @@ public static partial class Desktop{
     private static partial Regex UnclearSpanishTab();
 
     internal static int RelativeTab(string raw){
+        raw=WithoutDisplay(raw);
         if(raw.Contains("pesta",StringComparison.OrdinalIgnoreCase)){
             var words=TabWords(raw);
             var match=SpanishRelativeTab().Match(words);
@@ -236,9 +237,9 @@ public static partial class Desktop{
         var root=AutomationElement.FromHandle(h);
         var frame=root.Current.BoundingRectangle;
         ct.ThrowIfCancellationRequested();
-        var doc=Controls(root,ControlType.Document).FirstOrDefault(x=>!x.Current.IsOffscreen);
-        ct.ThrowIfCancellationRequested();
         bool browser=Browser(h);
+        var doc=browser && !test?FirstRead(()=>MainDocument(root),x=>x!=null && Val(x).Length>0,QuietWait(ct)):MainDocument(root);
+        ct.ThrowIfCancellationRequested();
         if(browser && !test && !SupportedTabDirection(NativeStyle(h,-20)))
             return "I can't confirm tab order in this mirrored window.";
         if(browser && doc==null && !test)return "I couldn't separate the browser tabs from the page yet.";
@@ -300,7 +301,7 @@ public static partial class Desktop{
             var oldDocument=doc!.GetRuntimeId();
             string oldUrl=Val(doc);
             void VerifyOrder(){
-                var livePage=WebPage(h);
+                var livePage=TabPage(h);
                 if(!oldDocument.SequenceEqual(livePage.GetRuntimeId()) || Val(livePage)!=oldUrl)
                     throw Error("The original tab document changed. I stopped.");
                 // Query the live strip, not the page or the discovery cache.
@@ -320,17 +321,29 @@ public static partial class Desktop{
             idle.RequireInput(Measure(),false);
             return ActivateTab(h,tab,(SelectionItemPattern)pattern,ct,Recheck,"Showing tab "+(ix+1)+": "+ShortTitle(name)+".",(name,b),VerifyOrder,oldDocument);
         }
+        Activity ready=default;
         if(!test){
             Recheck();
-            Focus(h);if(TopAt(p)!=h)throw Error(Covering(h,p,"That tab"));
+            Focus(h);ready=Measure();
+            // Reading the tabs can take a second. A click or key since the request must win here too.
+            // Moving the mouse on another display still doesn't stop it.
+            if(!idle.SameInput(ready) && !SeparateMotion(idle with{Window=ready.Window},ready,Bounds(h),InputHeld(),MovementAt(ready)))idle.RequireInput(ready,false);
+            if(TopAt(p)!=h)throw Error(Covering(h,p,"That tab"));
             RequireFocus(h);if(!Receives(tab,p))return Covering(h,p,"That tab");
-            AnnounceIndependent(p,ct);
+            AnnounceIndependent(p,ct,area:b);
             Recheck();RequireFocus(h);
             if(TopAt(p)!=h || !Receives(tab,p))return Covering(h,p,"That tab");
         }
         ct.ThrowIfCancellationRequested();
         if(TabName(tab.Current.Name)!=name || tab.Current.BoundingRectangle!=b)return "The tab moved.";
-        var item=(SelectionItemPattern)pattern;ct.ThrowIfCancellationRequested();if(!test)RequireFocus(h);item.Select();
+        var item=(SelectionItemPattern)pattern;
+        if(!test){
+            // A click or a spoken stop during the arrow's trip or the reads above must win.
+            before?.Invoke();
+            GuardLinkInput(ready,Bounds(h),true,false);RequireFocus(h);
+            if(TopAt(p)!=h)return Covering(h,p,"That tab");
+        }
+        ct.ThrowIfCancellationRequested();item.Select();
         return SpinWait.SpinUntil(()=>item.Current.IsSelected,1300)?"Showing tab "+(ix+1)+": "+ShortTitle(name)+".":"The tab did not switch.";
     }
     static string ActivateTab(nint h,AutomationElement tab,SelectionItemPattern selected,CancellationToken ct,Action? before,string message,
@@ -354,7 +367,7 @@ public static partial class Desktop{
         CheckTarget();
         bool switching=!selected.Current.IsSelected;
         if(switching){
-            AnnounceIndependent(p,ct);
+            AnnounceIndependent(p,ct,area:box);
             SelectBrowserTab(h,tab,selected,Guard,ct);
         }else verifyOrder?.Invoke();
         // Read immediately when the provider has already committed. Keep
@@ -364,7 +377,7 @@ public static partial class Desktop{
             ct.ThrowIfCancellationRequested();
             idle.RequireInput(Measure(),true);RequireFocus(h);
             if(!selected.Current.IsSelected)continue;
-            var doc=Controls(AutomationElement.FromHandle(h),ControlType.Document).FirstOrDefault(d=>!d.Current.IsOffscreen);
+            var doc=MainDocument(AutomationElement.FromHandle(h));
             if(doc==null || (oldDocument!=null && switching==oldDocument.SequenceEqual(doc.GetRuntimeId())))continue;
             if(key!=CurrentTabKey(h,doc) || TabName(tab.Current.Name)!=title || !selected.Current.IsSelected)continue;
             idle.RequireInput(Measure(),true);RequireFocus(h);ct.ThrowIfCancellationRequested();

@@ -15,16 +15,20 @@ public static partial class Desktop
     static bool ExactFocus(AutomationElement e)=>e.Current.HasKeyboardFocus &&
         AutomationElement.FocusedElement is {} focused && Automation.Compare(e,focused);
     static bool AddressField(IntPtr h,AutomationElement page,AutomationElement e,bool focused=true){
-        if(e.Current.ControlType!=ControlType.Edit || !Regex.IsMatch(e.Current.Name??"",
-            @"\A(?:address and search bar|address bar|search or enter address|search or enter web address|barra de direcciones y de búsqueda)\z",
+        // Firefox calls its address bar a combo box, and names the search engine in it.
+        if(e.Current.ControlType!=ControlType.Edit && e.Current.ControlType!=ControlType.ComboBox || !Regex.IsMatch(e.Current.Name??"",
+            @"\A(?:address and search bar|address bar|search or enter address|search with [^\r\n]{1,40} or enter address|search or enter web address|barra de direcciones y de búsqueda)\z",
             RegexOptions.IgnoreCase|RegexOptions.CultureInvariant) || !UsableText(e))return false;
         var rect=e.Current.BoundingRectangle;
         var area=page.Current.BoundingRectangle;
         if(page.Current.ControlType!=ControlType.Document || page.Current.IsOffscreen || area.IsEmpty ||
            area.Width<2 || area.Height<2 || rect.Width<2 || rect.Height<2 || rect.Bottom>area.Top ||
            !Browser(h) || !InWindow(h,page) || !OwnedElement(h,e,true))return false;
+        // Keys go to the focus, so exact focus is the proof. Chrome can name another part of its toolbar at that point, and its
+        // list of suggestions can lie over it. Without the focus, the point has to answer.
+        if(focused)return ExactFocus(e);
         var p=ActionPoint(e);
-        return TopAt(p)==h && Receives(e,p) && (!focused || ExactFocus(e));
+        return TopAt(p)==h && Receives(e,p);
     }
     static AutomationElement? TubeField(AutomationElement page){
         var fields=Controls(page,ControlType.Edit,ControlType.ComboBox).Where(e=>UsableText(e) &&
@@ -32,8 +36,7 @@ public static partial class Desktop
         // Chrome may expose both a container and the editable child.
         var edits=fields.Where(e=>e.Current.ControlType==ControlType.Edit).ToArray();
         if(edits.Length>0)fields=edits;
-        if(fields.Length>1)throw Error("There are multiple search fields. Which one do you mean?");
-        return fields.SingleOrDefault();
+        return fields.Length==0?null:BestField(fields);
     }
     static AutomationElement? SubmitNear(AutomationElement page,AutomationElement field){
         var r=field.Current.BoundingRectangle;
@@ -80,14 +83,15 @@ public static partial class Desktop
         if(!Valid(true))throw Error("The browser didn't focus the search field.");
         ct.ThrowIfCancellationRequested();guard();RequireFocus(h);
         ((ValuePattern)box.GetCurrentPattern(ValuePattern.Pattern)).SetValue(value);
-        if(ct.WaitHandle.WaitOne(125))ct.ThrowIfCancellationRequested();
+        // The browser may still add its own suggestion to an address. A page's field needs no fixed pause.
+        ShortPause.Wait(()=>!address && Val(box)==value && Valid(true),125,ct);
         var submit=address?null:SubmitNear(doc,box);
         Verify();
         if(submit!=null && !OwnedElement(h,submit,false,doc))throw Error("The search button changed.");
         if(Val(box)!=value || !Valid(true))throw Error("Search text or focus changed. I didn't submit.");
         ct.ThrowIfCancellationRequested();guard();RequireFocus(h);
         if(submit!=null){Press(submit);return;}
-        if(ownInput==null)throw Error("Search text is ready. I could not verify a submit button.");
+        if(ownInput==null){RequireFocus(h);Send(Key(13),Key(13,2));return;}
         Send(Key(13),Key(13,2));ownInput();
     }
 }

@@ -119,7 +119,7 @@ internal static class Feature{
             for(int tries=0;;tries++)try{File.AppendAllText("verification.txt",text+Environment.NewLine);return;}catch(IOException) when(tries<50){Thread.Sleep(40);}
         }
         foreach(var (phase,folder,abrupt) in new[]{
-            ("history-first","history",true),("history-second","history",true),("history-third","history",true),("history-fourth","history",false),("history-outcomes","outcomes",false),
+            ("history-first","history",true),("history-second","history",true),("history-third","history",true),("history-fourth","history",false),("history-outcomes","outcomes",false),("history-parts","parts",false),
             ("watch","watch",false),("watch-close","watch",false),
             ("hold","hold",false),("hold-fallback","hold",false),("hold-close","hold",false),("early","early",false),("bar","bar",false)}){
             if(!phase.StartsWith(only))continue;
@@ -233,6 +233,7 @@ public partial class Popup{
                 case "history-second":await HistorySecond();break;
                 case "history-third":await HistoryThird();break;
                 case "history-fourth":await HistoryFourth();break;
+                case "history-parts":await HistoryParts();break;
                 case "history-outcomes":await HistoryOutcomes();break;
                 case "watch":await WatchPhase();break;
                 case "watch-close":await WatchClose();break;
@@ -330,6 +331,18 @@ public partial class Popup{
             Expect(before!="" && Acts()=="","not repeated after "+key,before+" / "+Acts()+" / "+reply);
         }
     }
+    // A task in several parts: what the first part did must never be done twice.
+    async Task HistoryParts(){
+        await Ask("turn on task history");
+        foreach(var (first,step,shown) in new[]{("click Add to basket","click|Hyperlink:Add to basket","click:Hyperlink:Add to basket"),("click Next","click|Button:Next","click:Button:Next"),("press enter","key|enter","key:enter"),("press tab","key|tab","key:tab")}){
+            await Ask("clear task history");
+            Script(step,"error");await Ask(first+" and then scroll down");
+            string before=Acts(),saved=Opened(),told=Answer.Text;
+            Script("scroll|down","scroll|down");string reply=await Ask("resume my last task");
+            Expect(!Acts().Contains(shown),"not repeated: "+first,"["+before+"] "+told+" / ["+Acts()+"] "+reply);
+            Expect(before!="","the first part ran: "+first,before);
+        }
+    }
     async Task HistoryOutcomes(){
         await Ask("turn on task history");
         async Task<string> Shown(){string s=await Ask("show task history");return s.Split('\n')[0];}
@@ -401,7 +414,7 @@ public partial class Popup{
             await Ask("Tell me when Done appears");await Until(()=>Feature.Reads>0);await Until(()=>watches.Count==0);
             Expect(guide!=null && Feature.Reads>0 && Feature.Exposed.Count==0,"every GODVIEW window is hidden while reading",string.Join(", ",Feature.Exposed));
             var after=Feature.Windows();
-            Expect(after.All(w=>w.mode==0 || w.name.Contains("Godview glow")),"and all are restored",string.Join(", ",after.Select(w=>w.name+"="+w.mode)));
+            Expect(after.All(w=>w.mode==0 || w.name.Contains("Godview glow") || w.name.Contains("Godview words")),"and all are restored",string.Join(", ",after.Select(w=>w.name+"="+w.mode)));
             tip.IsOpen=false;
         }
 
@@ -573,8 +586,10 @@ public partial class Popup{
         Script("wait");Run(SafeTask);await Until(()=>Feature.Plan.Count==0);var running=session;
         await Refused("a task is running","Finish or stop the current task first.");
         Expect(session==running && running!=null,"the task keeps running");EndTurn();await Task.Delay(50);
-        Options.Visibility=Visibility.Visible;await Refused("options are open","");Options.Visibility=Visibility.Collapsed;
-        modal=true;await Refused("a dialog is open","");modal=false;
+        Options.Visibility=Visibility.Visible;FakeMic.Starts=0;PressKey();await Until(()=>FakeMic.Open==1);
+        Expect(FakeMic.Starts==1 && hold.Active,"open settings do not block the key",PillText.Text);
+        Feature.Held=false;await Quiet("release with settings open");Options.Visibility=Visibility.Collapsed;
+        modal=true;await Refused("a dialog is open","Close the open GODVIEW window first.");modal=false;
 
         // Live voice is the usual choice: holding must not turn it on.
         Follow.IsChecked=true;FakeMic.Starts=0;PressKey();await Until(()=>FakeMic.Open==1);

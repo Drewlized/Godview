@@ -129,7 +129,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
     async Task Verify()
     {
         string result=Path.GetFullPath("verification.txt");
-        File.WriteAllText(result,"Drew Orbit • local checks\n");
+        File.WriteAllText(result,"Godview • local checks\n");
         void Log(string text)=>File.AppendAllText(result,text+Environment.NewLine);
         void Assert(bool valid,string name)
         {
@@ -512,6 +512,33 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                     "Window schedule follows 5 and 10 fps settings with 12 ms setup");
                 Assert(LiveCapture.DelayMs(10,130)==100 && LiveCapture.DelayMs(5,200)==200,
                     "Overruns do not enqueue catch-up window captures");
+                var foregroundProbe=new LiveCapture();
+                foregroundProbe.ObserveTarget(101);
+                var captureStarted=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var allowCapture=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var captureLimit=TimeSpan.FromSeconds(5);
+                var delayedView=foregroundProbe.Read(()=>{
+                    captureStarted.SetResult();
+                    if(!allowCapture.Task.Wait(captureLimit))throw new TimeoutException();
+                    return "old";
+                },captureLimit,default);
+                try{
+                    await captureStarted.Task.WaitAsync(captureLimit);
+                    long firstView=foregroundProbe.Generation;
+                    Assert(!foregroundProbe.ObserveTarget(101) && firstView==foregroundProbe.Generation && !delayedView.IsCompleted,
+                        "A stable window keeps its in-flight capture");
+                    foregroundProbe.ObserveTarget(202);
+                    foregroundProbe.ObserveTarget(101);
+                    Assert(await delayedView.WaitAsync(TimeSpan.FromSeconds(2))==null &&
+                        foregroundProbe.Generation==firstView+2 && foregroundProbe.Busy &&
+                        await foregroundProbe.Read(()=>"overlap",captureLimit,default)==null,
+                        "Switching away and back discards the pending view without overlapping captures");
+                }finally{allowCapture.TrySetResult();}
+                var retirementWatch=Stopwatch.StartNew();
+                while(foregroundProbe.Busy && retirementWatch.Elapsed<captureLimit)await Task.Delay(10);
+                Assert(!foregroundProbe.Busy &&
+                    await foregroundProbe.Read(()=>"fresh",captureLimit,default)=="fresh" && foregroundProbe.ObserveTarget(0),
+                    "A retired capture allows a fresh view and loss of target invalidates it");
                 var stats=new LiveCapture.WindowStats();
                 stats.Tick(100,false);stats.Published(42);
                 stats.Tick(300,true);stats.Tick(500,false);stats.Published(31);
@@ -572,6 +599,8 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             Assert(Desktop.AtPointer("Open here") && Desktop.AtPointer("Could you click on that button?") && !Desktop.AtPointer("Don't click here"),"Direct pointer phrases");
             Assert(Desktop.OrdinaryClick("Button","Watch trailer","open this",true) && !Desktop.OrdinaryClick("Button","Delete","click here",true) && !Desktop.OrdinaryClick("Button","Subscribe","click here",true),"Explicit harmless pointer targets and protected actions");
             Assert(NumberRequest("show numbers") && ChoiceIndex("select number twelve")==11 && ChoiceIndex("24")==23 && ChoiceIndex("25")==null && ChoiceIndex("I have 3")==null,"Numbered voice selection");
+            Assert(BoardCommand("previous page") && BoardCommand("click three") && !BoardCommand("go back") && !BoardCommand("show numbers") &&
+                Desktop.NavigationGoal("previous page","Example - Google Chrome")=="back","With numbers shown, “previous page” turns their page, not the browser’s");
             Assert(CodeMatches("approve this step",42,301,350) && !CodeMatches("approve this step",42,352,350) && !CodeMatches("confirm 43",42,301,350) && !CodeMatches("yes",42,301,350),"Only exact unexpired voice review");
             Assert(await turnSense.Value!=null,"Local Smart Turn v3.2 loaded and checksum verified");
             var yt=VideoGoal.Read("Oh, play that one with the title of Me at the zoo.",true);
@@ -667,8 +696,8 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(chooser.SelectSize("Open it",true,false,false)==ModelSafety.Qwen4 &&
                     chooser.SelectSize("Compare",false,true,true)==ModelSafety.Qwen4 && M4Q.Tag.ToString()==ModelSafety.Qwen4,"Qwen4 selection for routing and screen understanding");
                 chooser.SetProfile("Balanced",ModelSafety.Qwen4);
-                Assert(chooser.SelectSize("Open it",true,false,false)=="4B" && chooser.SelectSize("Compare",false,true,true)=="27B","Adaptive profile independent from manual Qwen4");
-                Assert(chooser.Available("27B",x=>x=="4B")=="4B" && chooser.Available("27B",x=>true)=="27B" && chooser.Available("27B",x=>false)=="27B","Balanced answers with the everyday model when the large one is not installed");
+                Assert(chooser.SelectSize("Open it",true,false,false)=="4B" && chooser.SelectSize("Compare",false,true,true)=="4B","Balanced stays on the everyday model, independent from manual Qwen4");
+                Assert(chooser.Available("27B",x=>x=="4B")=="4B" && chooser.Available("27B",x=>true)=="4B" && chooser.Available("27B",x=>x=="27B")=="4B" && (chooser.LargeAllowed=true) && chooser.SelectSize("Compare",false,true,true)=="27B" && chooser.Available("27B",x=>true)=="27B" && chooser.Available("27B",x=>false)=="27B","Balanced answers with the everyday model when the large one is not installed");
             }
             Assert(ModelSafety.Required(ModelSafety.Q4Suffix).Length==3 && ModelSafety.Required("-other").Length==0 &&
                 !await ModelSafety.Verify("-unknown"),"Qwen4 split model and projector trust list");
@@ -677,10 +706,10 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             try{
                 brain.SetProfile("Balanced","8B");
                 ModelInfo();
-                Assert(LocalPlan.Text.Contains("Windows runtime + 4B + 27B") &&
+                Assert(LocalPlan.Text.Contains("Windows runtime + 4B with") && !LocalPlan.Text.Contains("27B") &&
                     SetUpLocal.Content.ToString()=="Set up and start Balanced" &&
                     InstallLocalModel.Content.ToString()=="Install or verify 4B only",
-                    "Balanced setup exposes both models and distinguishes a partial repair");
+                    "Balanced setup needs only the everyday model and distinguishes a partial repair");
                 using var fakeInstall=new CancellationTokenSource();
                 aiModelInstall=fakeInstall;
                 SetInstallationControls(SetUpLocal);
@@ -829,6 +858,10 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 "The question names what was heard");
             Assert(HeardRequest.Negative("please don't close it") && HeardRequest.Negative("Do not delete this") && !HeardRequest.Negative("close it without saving"),
                 "Only a real refusal counts as one");
+            Assert(Asks("close tab one two","close tab 12") && Asks("remove -2","remove 2") &&
+                Asks("delete file 1.2","delete file 12") && !Asks("close power point","close PowerPoint") && !Asks("close this tab now","close this tab") &&
+                Asks("delete a","delete") && Asks("delete my notes","delete notes"),
+                "Different numeric, named and possessive targets cannot silently agree");
             var beforeShortAction=(issuedAt,lastLive,pendingTurns.Count);
             await FinalizeWords("close this tab",new float[4799],phrase,default,null,speechEpoch);
             Assert(beforeShortAction==(issuedAt,lastLive,pendingTurns.Count) && heardOpen?.Words=="close this tab","An unsure close asks and does nothing yet");
@@ -839,6 +872,83 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 await FinalizeWords("yes",new float[4799],phrase,default,null,speechEpoch);
                 Assert(!pendingTurns.Any(t=>t.Item1.Contains("close")),"A yes without a question closes nothing");
                 ResetTurns();
+                // Pairs of readings from a recording. None of them asks for a repeat.
+                workingText=priorSpeech="open paint";
+                foreach(var (live,full,waits) in new[]{
+                    ("UNDU ONE WOULD","He asked unnecessary one with the",""),("open the folder","Open the folder with the",""),("open the folder","Open the folder with the arrow.","Open the folder with the arrow."),
+                    ("SEND","Do not click send.","Do not click send."),("DO NOT CLICK SEND","Click send.",""),
+                    ("CLICK SAVE","Don't click the blue one, click Save.","click Save."),("click on the","Click the red button.","Click the red button."),
+                    ("mute","Unmute.","Unmute."),("unmute","Mute.","mute the computer"),("volume up","lower volume","turn the volume down")
+                }){
+                    await FinalizeWords(live,new float[4800],++phrase,default,null,speechEpoch,busy,()=>Task.FromResult(full));
+                    Assert(string.Join("|",pendingTurns.Select(t=>t.Item1))==waits && heardOpen==null && session==busy && !busy.IsCancellationRequested,
+                        "Two readings beside a running task: "+live+" / "+full);
+                    ResetTurns();priorSpeech="open paint";
+                }
+                Assert(HeardRequest.WithLostNo("prison as a corn","And ever delete that file.")=="Never delete that file." &&
+                    HeardRequest.WithLostNo("KNOW THE BLUE BUTT","Know the blue button.")=="No, the blue button." &&
+                    HeardRequest.WithLostNo("know the link","Do you know the link?")=="Do you know the link?","A lost N is put back");
+                Assert(HeardRequest.OnlyRefusesInput("Please don't press Enter") && !HeardRequest.RefusesInput("Type do not click send") &&
+                    !HeardRequest.RefusesInput("Don't forget to unmute") && !HeardRequest.OnlyRefusesInput("Don't click that, click Save."),"Only a refusal is taken for one");
+                workingText=priorSpeech="";
+                {
+                    AskHeard("close this tab",null,phrase);
+                    var previewCancel=new CancellationTokenSource();
+                    var previewToken=previewCancel.Token;
+                    draft=new SpeechDraft("yes",Task.FromResult("yes"),previewCancel);
+                    OnWords("yes",false,[],default);
+                    Assert(previewToken.IsCancellationRequested && draft==null && heardOpen!=null &&
+                        pendingTurns.Count==0,"A matching pause preview cannot supply confirmation");
+                    AnswerHeard("no",phrase);
+                    ResetTurns();
+                }
+                foreach(var (initial,confirmed) in new[]{("no","yes"),("yes","no"),("open Paint","yes")}){
+                    AskHeard("close this tab",null,phrase);
+                    draft=new SpeechDraft(initial,Task.FromResult(confirmed),new CancellationTokenSource());
+                    await FinalizeWords(initial,new float[4800],phrase,default,null,speechEpoch,busy);
+                    Assert((heardOpen==null || initial=="open Paint") && pendingTurns.Count==0 && session==busy,
+                        "Conflicting answer cannot accept a pending close: "+initial+" / "+confirmed);
+                }
+                {
+                    AskHeard("close this tab",null,phrase);
+                    var waitingAnswer=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    draft=new SpeechDraft("yes",waitingAnswer.Task,new CancellationTokenSource());
+                    var answering=FinalizeWords("yes",new float[4800],phrase,default,null,speechEpoch,busy);
+                    AskHeard("delete the note",null,phrase);
+                    var replacement=heardOpen;
+                    waitingAnswer.SetResult("yes");
+                    await answering.WaitAsync(TimeSpan.FromSeconds(3));
+                    Assert(replacement!=null && ReferenceEquals(replacement,heardOpen) && pendingTurns.Count==0,
+                        "A delayed yes cannot approve a replacement question");
+                    var waitForVoice=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    speakerPending++;
+                    var queuedAnswer=CheckSpeaker(waitForVoice.Task,"yes",[],default,speechEpoch,null,null,
+                        matching,false,busy,null,holdRevision);
+                    AskHeard("delete the note",null,phrase);
+                    var reissued=heardOpen;
+                    waitForVoice.SetResult();
+                    await queuedAnswer.WaitAsync(TimeSpan.FromSeconds(3));
+                    Assert(!ReferenceEquals(replacement,reissued) && ReferenceEquals(heardOpen,reissued) && pendingTurns.Count==0,
+                        "Queued consent cannot transfer to an identical reissued question");
+                    var beforeDecode=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    int delivered=matching,queued=speakerPending;
+                    bool decodedReply=false;
+                    speakerPending++;
+                    var multilingual=OtherLanguage(beforeDecode.Task,new float[4800],default,speechEpoch,busy,
+                        voice.Language,false,null,(_,_)=>{decodedReply=true;return Task.FromResult("yes");});
+                    AskHeard("close this tab",null,phrase);
+                    var nextQuestion=heardOpen;
+                    beforeDecode.SetResult();
+                    await multilingual.WaitAsync(TimeSpan.FromSeconds(3));
+                    Assert(decodedReply && speakerPending==queued && delivered==matching && nextQuestion!=null &&
+                        !ReferenceEquals(nextQuestion,reissued) && ReferenceEquals(heardOpen,nextQuestion) && pendingTurns.Count==0,
+                        "Queued multilingual approval cannot transfer to a new question");
+                    speakerPending++;
+                    await OtherLanguage(Task.CompletedTask,new float[4800],default,speechEpoch,busy,
+                        voice.Language,false,null,(_,_)=>Task.FromResult("no"));
+                    Assert(speakerPending==queued && heardOpen==null && pendingTurns.Count==0 && session==busy,
+                        "A current multilingual refusal still dismisses the question");
+                }
                 foreach(var (reply,runs) in new[]{("yes",true),("close this tab",true),("open Paint",false)}){
                     await FinalizeWords("close this tab",new float[4799],phrase,default,null,speechEpoch);
                     Assert(pendingTurns.Count==0 && heardOpen!=null,"Asked while busy: "+reply);
@@ -851,12 +961,43 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(heardOpen==null,"Speech from before the question cannot answer it");
                 session=null;State(0,"Ready");ResetTurns();ClearCard();
             }
+            Assert(new[]{("yeah, close it","Close Spotify"),("close it","Close Spotify"),("yes, close Spotify","Close Spotify"),("yeah go ahead and close it","Quit Spotify"),
+                    ("sure, go ahead","Close Spotify"),("yep, do it","Close Spotify"),("yes, turn it off","Turn off the Wi-Fi"),("yeah, press it","Press Enter"),("yes, ninety","Turn it up to ninety")}.All(x=>HeardRequest.Agrees(x.Item1,x.Item2)) &&
+                !new[]{("yeah, close Notepad","Close Spotify"),("close this window","Close Spotify"),("close Spotify","Close Spotify"),("don't close it","Close Spotify"),("no, close it later","Close Spotify"),("close it?","Close Spotify"),
+                    ("yeah, open it","Close Spotify"),("yeah","Close Spotify"),("okay","Close Spotify"),("yes, turn off the Wi-Fi","Turn off the Wi-Fi and the Bluetooth"),("turn it down","Turn it up to ninety")}.Any(x=>HeardRequest.Agrees(x.Item1,x.Item2)),
+                "Only words from the question itself agree to it");
+            using(var busy=new CancellationTokenSource()){
+                session=busy;State(2,"Acting");
+                AskHeard("close Spotify",null,phrase);
+                await FinalizeWords("yeah close it",new float[4799],phrase,default,null,speechEpoch);
+                Assert(heardOpen==null && pendingTurns.Count==1 && pendingTurns.Peek().Item1=="close Spotify","Agreeing with it closes the app that was asked about");
+                session=null;State(0,"Ready");ResetTurns();ClearCard();
+            }
             // "Don't close this" in either reading never closes anything by itself.
             var refusedAction=(issuedAt,lastLive,pendingTurns.Count);
             var sessionBefore=session;
             await FinalizeWords("don't close this",new float[4799],phrase,default,null,speechEpoch);
             Assert(refusedAction==(issuedAt,lastLive,pendingTurns.Count) && heardOpen==null && session==sessionBefore,"A refused close does nothing");
             Assert(ConflictingPolarity("don't close this","close this") && HeardRequest.Negative("Don't close this."),"A refusal heard in only one reading is caught either way");
+            Assert(new[]{"don't close it","No no, don’t close it","wait, do not delete that","I said don't close Chrome","never remove this","please don't you dare close it"}.All(HeardRequest.Refuses) &&
+                !new[]{"close it","why don't you close it","don't forget to close it","type don't close it","close this tab, I don't need it","close Chrome, not Edge","open Notepad and don't close it"}.Any(HeardRequest.Refuses),
+                "A refused close is told apart from a request that contains the same words");
+            foreach(var (early,late,running) in new[]{("don't close it","don't close it","close this tab"),("no no don't close it","No no, don't close it.","close this tab"),
+                ("don't close it","close it","close this tab"),("close it","don't close it","close this tab"),("don't close spotify","Don't close Spotify.","close Spotify"),
+                ("don't close spotify","Don't close Spotify.","open Paint")}){
+                negativeUntil=0;ResetTurns();
+                using var closing=new CancellationTokenSource();session=closing;State(2,"Acting");priorSpeech=running;
+                bool stops=running!="open Paint";
+                bool ended=TakenBack(late,early,late,phrase);
+                Assert(ended==stops && closing.IsCancellationRequested==stops && (session==null)==stops && pendingTurns.Count==0,"A close under way ends for: "+early+" / "+late);
+                session=null;State(0,"Ready");ResetTurns();
+            }
+            AskHeard("close Chrome",null,phrase);
+            await FinalizeWords("no don't close it",new float[4799],phrase,default,null,speechEpoch);
+            Assert(heardOpen==null && pendingTurns.Count==0,"A longer no ends the question");
+            await FinalizeWords("yes",new float[4799],phrase,default,null,speechEpoch);
+            Assert(!pendingTurns.Any(t=>t.Item1.Contains("close",StringComparison.OrdinalIgnoreCase)),"A later yes closes nothing");
+            ResetTurns();ClearCard();
             negativeUntil=0;
             await FinalizeWords("don't close",new float[4799],phrase,default,null,speechEpoch);
             Assert(HoldNegatedSpeech("this tab",true),"A withheld negative fragment still protects the following target");
@@ -963,11 +1104,11 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 pendingTurns.Enqueue(("synthetic follow-up",null,Now,phrase));
                 int pendingBeforeOverflow=speakerPending;
                 try{
-                    speakerPending=4;
+                    speakerPending=MostReading;
                     OnWords("no wait",false,[],default);
                     QueueSpeakerFinal("no wait",[],default,false,SpokenRepair.Interrupts("no wait"));
                     Assert(overloadOwner.IsCancellationRequested && session==null && pendingTurns.Count==0 &&
-                        possibleStop==null && speakerPending==4,
+                        possibleStop==null && speakerPending==MostReading,
                         "A full speaker queue cannot drop a correction and continue the old action");
                 }finally{speakerPending=pendingBeforeOverflow;}
             }
@@ -1004,6 +1145,28 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             }
             Assert(!typeof(InvalidOperationException).IsAssignableFrom(typeof(InputTakeoverException)),
                 "Loops that retry transient reads cannot swallow a takeover");
+            using(var reconnectMic=new CancellationTokenSource()){
+                var priorMic=live;
+                live=reconnectMic;
+                string priorText=heard;
+                try{
+                    long oldAttempt=Interlocked.Increment(ref captureAttempt);
+                    int publishedUpdates=0;
+                    var delayedGap=PostCaptureUpdate(oldAttempt,reconnectMic,()=>{publishedUpdates++;Lagging(0,320);});
+                    long newAttempt=Interlocked.Increment(ref captureAttempt);
+                    heard="replacement speech";
+                    await delayedGap;
+                    Assert(publishedUpdates==0 && heard=="replacement speech",
+                        "A retired microphone gap cannot discard replacement speech");
+                    await PostCaptureUpdate(newAttempt,reconnectMic,()=>publishedUpdates++);
+                    var delayedReady=PostCaptureUpdate(newAttempt,reconnectMic,()=>publishedUpdates++);
+                    reconnectMic.Cancel();
+                    await delayedReady;
+                    Assert(publishedUpdates==1,"Only the current microphone attempt reports readiness");
+                }finally{
+                    live=priorMic;heard=priorText;Interlocked.Increment(ref captureAttempt);
+                }
+            }
             // Drive the real request loop. Pointer state is unreadable on a private
             // desktop, so the real input guard fails closed on the begun request.
             // Compare it with an ordinary failure, which keeps its follow-up.
@@ -1158,20 +1321,28 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 bool single=posted.Count==1;
                 posted.Dequeue()();
                 Assert(single && rendered==1,"501 queued pointer samples render the latest hotspot once");
-                frames.Offer(new(5,8),true,default);
+                frames.Offer(new(5,8),false,default);
                 frameClock+=101;
                 posted.Dequeue()();
-                Assert(rendered==1,"Frames older than 100 ms cannot show a stale destination");
+                Assert(rendered==1,"Frames older than 100 ms cannot show a stale way");
+                frames.Offer(new(5,8),true,default);
+                frameClock+=701;
+                posted.Dequeue()();
+                Assert(rendered==1,"An arrival older than 700 ms cannot show a stale destination");
+                frames.Offer(new(-73,44),true,default);
+                frameClock+=400;
+                posted.Dequeue()();
+                Assert(rendered==2,"A press during a busy moment still gets its mark");
                 using var stoppedMotion=new CancellationTokenSource();
                 frames.Offer(new(5,8),true,stoppedMotion.Token);
                 stoppedMotion.Cancel();
                 posted.Dequeue()();
-                Assert(rendered==1,"Cancel after enqueue suppresses the pending pointer frame");
+                Assert(rendered==2,"Cancel after enqueue suppresses the pending pointer frame");
                 frames.Offer(new(10,20),false,default);
                 frames.Close();
                 posted.Dequeue()();
                 frames.Offer(new(30,40),true,default);
-                Assert(rendered==1 && posted.Count==0,"Closing the pointer rejects queued and later samples");
+                Assert(rendered==2 && posted.Count==0,"Closing the pointer rejects queued and later samples");
             }
             var free=new Remote(Remote.Router,Remote.Auto,true,false,"placeholder");
             Assert(free.Valid && !new Remote(Remote.Router,"paid",true,false,"placeholder").Valid && Remote.Bundled().All(x=>new Remote(Remote.Router,x.Id,x.Vision,false,"x").Valid),"Only free OpenRouter routes");
@@ -1236,6 +1407,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             ShowModels(this,new());await Render("models");OnlineSettings(this,new());await Render("providers");GooglePage(this,new());await Render("gemini");ProviderPage(Remote.Claude);await Render("claude");ProviderPage(Remote.OpenAI);await Render("openai");ShowStyle(this,new());await Render("appearance");
             CloseOptions();
             Mini(this,new());await Render("mini");
+            SmallOrb.Showcase=true;
             for(int model=0;model<12;model++){
                 design=model;miniStyle=model==0?0:model==2?2:1;theme=model==2?4:model==3?3:0;SetLook();
                 await Task.Delay(300);
@@ -1251,7 +1423,18 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                     await Render("mini-held");SmallOrb.DemoHold=false;await Task.Delay(650);
                 }
             }
-            design=miniStyle=theme=0;SetLook();Mini(this,new());
+            design=miniStyle=theme=0;SetLook();SmallOrb.Showcase=false;
+            if(!SmallOrb.Still){
+                // An idle bar comes to rest and stops drawing. Listening starts it again at once.
+                for(int i=0;i<60 && !SmallOrb.Resting;i++)await Task.Delay(100);
+                long idle=SmallOrb.Frames;await Task.Delay(1000);
+                Assert(SmallOrb.Resting && SmallOrb.Frames==idle,"Idle orb stops drawing");
+                await Render("mini-resting");
+                State(1,"Mic on");await Task.Delay(400);
+                Assert(!SmallOrb.Resting && SmallOrb.Frames>idle+3,"Listening moves the orb again");
+                State(0);
+            }
+            Mini(this,new());
             using(var working=new CancellationTokenSource()){
                 session=working;State(2,"Acting");
                 HandleWords("yeah",false,[],default);HandleWords("okay",true,[],default);
@@ -1264,17 +1447,34 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(pendingTurns.Count==1 && !working.IsCancellationRequested,"Follow-up queues while acting");
                 HandleWords("open paint",true,[],default);
                 HandleWords("open calculator",true,[],default);
+                foreach(string more in new[]{"Excel","PowerPoint","Outlook","Firefox","Discord"})HandleWords("open "+more,true,[],default);
                 var lastAccepted=lastLive;
                 var acceptedAt=issuedAt;
                 HandleWords("open notepad",true,[],default);
-                Assert(pendingTurns.Count==3 && lastLive==lastAccepted && issuedAt==acceptedAt,
+                Assert(pendingTurns.Count==MostQueued && lastLive==lastAccepted && issuedAt==acceptedAt,
                     "Full queue does not mark declined request as issued");
                 pendingTurns.Dequeue(); // Simulate a freed slot without launching an application.
                 HandleWords("open notepad",true,[],default);
-                Assert(pendingTurns.Count==3 && pendingTurns.Last().words.Contains("notepad",StringComparison.OrdinalIgnoreCase),
+                Assert(pendingTurns.Count==MostQueued && pendingTurns.Last().words.Contains("notepad",StringComparison.OrdinalIgnoreCase),
                     "A new endpoint can retry the declined request immediately");
                 HandleWords("stop",true,[],default);
                 Assert(working.IsCancellationRequested && pendingTurns.Count==0,"Stop clears pending input and cancels work");
+            }
+            using(var steered=new CancellationTokenSource())
+            using(var steeredMic=new CancellationTokenSource()){
+                session=steered;live=steeredMic;State(2,"Acting");
+                Assert(SteerTyped("open calculator") && session==steered && pendingTurns.Count==1,"A typed follow-up joins the running task");
+                Assert(MuteMic() && !Live && steeredMic.IsCancellationRequested && session==steered && pendingTurns.Count==1,
+                    "Switching the microphone off keeps the task and its follow-up");
+                bool wasMini=mini;mini=true;Input.Clear();live=steeredMic;
+                session=new CancellationTokenSource();var pressed=session.Token;State(2,"Acting");
+                TalkClick(this,new());
+                Assert(pressed.IsCancellationRequested && session==null && !Live && pendingTurns.Count==0,"One press of the mini bar button stops the task and live voice");
+                mini=wasMini;session=steered;State(2,"Acting");Assert(SteerTyped("open calculator"),"Follow-up before a review");
+                State(4,"Review");consent=new();var unapproved=consent.Task;
+                Assert(SteerTyped("approve this step") && !unapproved.IsCompleted && session==steered,"Typed words never approve a step");
+                Assert(Steering.EndsTask("Stop the task.") && Steering.EndsTask("cancel everything") && !Steering.EndsTask("stop the music"),"Only words about the task stop it");
+                Assert(SteerTyped("stop") && steered.IsCancellationRequested && session==null && pendingTurns.Count==0,"Typed stop ends the task and its follow-ups");
             }
             using(var retractOwner=new CancellationTokenSource()){
                 session=retractOwner;State(2,"Acting");

@@ -1,0 +1,179 @@
+# Sentences written by someone who had not seen the splitting rules.
+# sentence => part 1 | part 2     or     sentence => -   (stays whole)
+# Expectations are never changed because the app disagrees.
+
+# ---- should split: two parts ----
+hey can you open chrome and then turn the volume up please => open Chrome | turn the volume up
+okay so open up spotify and like hit play for me => open Spotify | play
+can you minimize discord and bring up excel => minimize Discord | bring up Excel
+um close steam and then open obs studio => close Steam | open OBS Studio
+could you please turn off bluetooth and also turn the brightness down a bit => turn off Bluetooth | turn the brightness down a bit
+open word then type hello everyone => open Word | type hello everyone
+take a screenshot and then open paint => take a screenshot | open Paint
+open paint and paste it => open Paint | paste it
+i want you to open youtube and then mute the sound => open YouTube | mute the sound
+pause the music and set a timer for ten minutes => pause the music | set a timer for ten minutes
+can you go to netflix and maximize the window => go to Netflix | maximize the window
+open the calculator and also notepad => open the calculator | open Notepad
+open outlook and excel please => open Outlook | open Excel
+close word and excel => close Word | close Excel
+turn wifi off and then back on => turn Wi-Fi off | turn Wi-Fi back on
+turn on the wifi and the bluetooth => turn on the Wi-Fi | turn on the Bluetooth
+open my downloads folder and the documents folder too => open my downloads folder | open the documents folder
+alright computer save this and close word => save this | close Word
+select all and copy it please => select all | copy it
+copy this and then paste it in notepad => copy this | paste it in Notepad
+open a new tab and go to gmail => open a new tab | go to Gmail
+close this tab and scroll down a bit => close this tab | scroll down a bit
+next song and turn it up a little => next song | turn it up a little
+skip this song and lower the volume please => skip this song | lower the volume
+google the weather in chicago and then open spotify => google the weather in Chicago | open Spotify
+can you search youtube for lofi beats and also turn the brightness down => search YouTube for lofi beats | turn the brightness down
+search google for cheap flights to denver then open a new tab => search Google for cheap flights to Denver | open a new tab
+open edge and search for pizza places near me => open Edge | search for pizza places near me
+open up chrome and look up how to tie a tie => open Chrome | look up how to tie a tie
+set the volume to 30 and play the music => set the volume to 30 | play the music
+set brightness to fifty percent and volume to twenty => set brightness to fifty percent | set volume to twenty
+could you turn the volume down and you know make the screen brighter => turn the volume down | make the screen brighter
+open discord and mute the sound real quick => open Discord | mute the sound
+remind me in 20 minutes to check the oven and also open spotify => remind me in 20 minutes to check the oven | open Spotify
+set a timer for five minutes and then pause the video => set a timer for five minutes | pause the video
+go to reddit and scroll down => go to Reddit | scroll down
+open the display settings and turn the brightness all the way up => open the display settings | turn the brightness all the way up
+open bluetooth settings and turn on bluetooth => open Bluetooth settings | turn on Bluetooth
+yeah hi um could you maybe open file explorer and then maximize it => open File Explorer | maximize it
+undo that and save the file => undo that | save the file
+open the latest download and maximize it => open the latest download | maximize it
+show the desktop and then take a screenshot please => show the desktop | take a screenshot
+press enter and then scroll down => press enter | scroll down
+press control s and then close notepad => press control s | close Notepad
+type thanks for your help and then press enter => type thanks for your help | press enter
+switch to the next tab and scroll to the top => switch to the next tab | scroll to the top
+i'm done with steam so close it and open spotify instead => close Steam | open Spotify
+it's too loud in here turn it down and pause the song => turn it down | pause the song
+open command and conquer and turn the volume up => open Command and Conquer | turn the volume up
+close command and conquer and open discord please => close Command and Conquer | open Discord
+hey uh open photos then make it full screen => open Photos | make it full screen
+mute the pc and turn the brightness to zero => mute the PC | turn the brightness to zero
+open the windows update settings and also the sound settings => open the Windows update settings | open the sound settings
+turn on wifi open chrome => turn on Wi-Fi | open Chrome
+open spotify play the music => open Spotify | play the music
+could you please please open steam and also like minimize chrome => open Steam | minimize Chrome
+can you stop the music and then open youtube => stop the music | open YouTube
+go to amazon and then also open up a new tab => go to Amazon | open a new tab
+
+# ---- should split: three parts ----
+open chrome go to youtube and turn the volume up => open Chrome | go to YouTube | turn the volume up
+hey can you like close discord open spotify and hit play => close Discord | open Spotify | play
+open word excel and outlook please => open Word | open Excel | open Outlook
+close steam discord and spotify => close Steam | close Discord | close Spotify
+okay so first open chrome then go to gmail and after that maximize the window => open Chrome | go to Gmail | maximize the window
+take a screenshot open paint and paste it please => take a screenshot | open Paint | paste it
+select all copy it and then open notepad => select all | copy it | open Notepad
+um can you turn off the wifi turn off bluetooth and lower the brightness => turn off the Wi-Fi | turn off Bluetooth | lower the brightness
+pause the music mute the sound and show me the desktop => pause the music | mute the sound | show me the desktop
+open notepad and type buy milk and then save it => open Notepad | type buy milk | save it
+set a timer for 25 minutes open word and turn the volume down please => set a timer for 25 minutes | open Word | turn the volume down
+open obs studio and also discord and then turn the volume to 50 => open OBS Studio | open Discord | turn the volume to 50
+can you save this close word and then open up youtube for me => save this | close Word | open YouTube
+new tab go to facebook and scroll down a little => new tab | go to Facebook | scroll down a little
+close this tab then close the next one too and minimize chrome => close this tab | close the next one | minimize Chrome
+i need excel open and the calculator and also can you mute the sound => open Excel | open the calculator | mute the sound
+could you open edge and then go to wikipedia and also turn the brightness up => open Edge | go to Wikipedia | turn the brightness up
+please open steam and maximize it and turn the sound up => open Steam | maximize it | turn the sound up
+alright let's go open command and conquer close chrome and turn the volume all the way up => open Command and Conquer | close Chrome | turn the volume all the way up
+open spotify and play the next song and then minimize it => open Spotify | play the next song | minimize it
+hey so um open my pictures folder and like maximize it and then take a screenshot => open my pictures folder | maximize it | take a screenshot
+go to youtube search for funny cats and make it louder => go to YouTube | search for funny cats | make it louder
+press escape close the tab and open a new one => press escape | close the tab | open a new tab
+copy that open word and paste it in there => copy that | open Word | paste it in there
+can you google best pasta recipe and then open notepad and then also turn the music on => google best pasta recipe | open Notepad | turn the music on
+turn on bluetooth open spotify and play some music please => turn on Bluetooth | open Spotify | play some music
+turn bluetooth on wifi off and brightness up => turn Bluetooth on | turn Wi-Fi off | turn brightness up
+okay minimize word minimize excel and bring up outlook => minimize Word | minimize Excel | bring up Outlook
+
+# ---- should split: four and five parts ----
+open chrome open spotify open discord and mute the volume => open Chrome | open Spotify | open Discord | mute the volume
+can you open word and excel and then also spotify and turn the volume down a bit => open Word | open Excel | open Spotify | turn the volume down a bit
+um so close steam close discord open word and then set a timer for one hour please => close Steam | close Discord | open Word | set a timer for one hour
+take a screenshot then open paint then paste it and then save it => take a screenshot | open Paint | paste it | save it
+open notepad type hello there press enter and save it => open Notepad | type hello there | press enter | save it
+turn off the wifi turn off bluetooth turn down the brightness and mute the sound => turn off the Wi-Fi | turn off Bluetooth | turn down the brightness | mute the sound
+open edge go to twitter scroll down and take a screenshot => open Edge | go to Twitter | scroll down | take a screenshot
+okay gaming time close word close outlook open discord and then open steam and turn the volume up => close Word | close Outlook | open Discord | open Steam | turn the volume up
+can you please open chrome go to youtube search for relaxing music turn the volume to 40 and dim the screen => open Chrome | go to YouTube | search for relaxing music | turn the volume to 40 | dim the screen
+select all copy open a new tab paste and press enter => select all | copy | open a new tab | paste | press enter
+open outlook word excel and chrome and then you know turn off bluetooth => open Outlook | open Word | open Excel | open Chrome | turn off Bluetooth
+pause the video minimize chrome open calculator and also turn the brightness up please => pause the video | minimize Chrome | open calculator | turn the brightness up
+save this close excel show the desktop and then lower the volume => save this | close Excel | show the desktop | lower the volume
+so i'm about to start working open word open spotify hit play and set the volume to like 20 => open Word | open Spotify | play | set the volume to 20
+
+# ---- stays whole: don't, conditions, choices, corrections, later ----
+please close all this chrome stuff no wait just show the desktop and mute the volume => -
+close everything in the tab i mean just close the tab and go to youtube => -
+hey close everything i mean close chrome close word and open steam => -
+don't open chrome and don't turn the volume up => -
+open chrome but don't play anything => -
+can you close word and please don't save it => -
+if spotify is open close it and open discord => -
+if it's after nine turn the brightness down and mute the sound => -
+open word unless excel is already open and then mute the sound => -
+open chrome or edge whichever is faster => -
+should i open word or notepad and then type it there => -
+turn the volume up or down i don't care just make it sound right => -
+open spotify no wait open youtube => -
+open excel and uh actually never mind open word => -
+turn the volume up i mean down and open chrome => -
+tomorrow morning open outlook and turn the volume up => -
+when the download is done open it and mute the sound => -
+at eight o'clock open spotify and play some music => -
+when the timer goes off pause the music and open discord => -
+after this video ends close chrome and turn off bluetooth => -
+later tonight can you turn the brightness down and turn off the wifi => -
+wait until the song is over and then close spotify => -
+close all the apps except chrome and spotify => -
+
+# ---- stays whole: text to type or search for ----
+type open the door and close the window => -
+type i will close the deal and then open the champagne => -
+search google for how to copy and paste on a mac => -
+google salt and pepper shakers => -
+search youtube for tom and jerry => -
+look up how to turn off wifi and bluetooth on an iphone => -
+search for rock and roll music on youtube => -
+write down pick up the kids and buy milk => -
+search google for how to open and close a business account => -
+can you like google what happens when you mute and unmute really fast => -
+remind me to close the garage and turn off the lights in an hour => -
+remind me in an hour to save my work and close excel => -
+type dear john thank you for the coffee and the cake => -
+
+# ---- stays whole: names, one thing ----
+open command and conquer => -
+can you please start up command and conquer for me => -
+go to the bed bath and beyond website please => -
+set a timer for one hour and thirty minutes => -
+can you um open like google chrome please => -
+turn the volume all the way down please you know it's really late and people are sleeping => -
+
+# ---- stays whole: questions and stories ----
+how do i open word and turn on dark mode => -
+what happens if i close steam and open discord => -
+can i open excel and word at the same time => -
+why does chrome close when i open spotify and play music => -
+did you open spotify and turn the volume up => -
+yesterday i opened chrome and closed word and the whole thing crashed => -
+my brother always opens steam and turns the volume up it's so annoying => -
+i was trying to open paint and paste a picture but it didn't work => -
+
+# ---- stays whole: one part is not a fixed request ----
+open spotify and tell me a joke => -
+open outlook and send an email to sarah that i'm running late => -
+open amazon and buy me some batteries => -
+open paint and draw a cat => -
+close everything and shut down the computer => -
+open my downloads folder and delete all the old files => -
+turn the volume down and explain how black holes work => -
+save this and email it to my boss => -
+open word and write me a letter to my landlord about the heating => -
+open excel and make a budget for next month => -

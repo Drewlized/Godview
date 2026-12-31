@@ -1,0 +1,260 @@
+Open Chrome.
+Mute.
+Volume down.
+Next song.
+Take a screenshot.
+Close this window.
+Pause the music.
+Minimize everything.
+Open Notepad.
+Scroll down.
+Lock my computer.
+New tab.
+Undo that.
+Start recording.
+Open Downloads.
+Louder.
+Full screen.
+Save it.
+Play some jazz.
+Stop talking.
+Launch Steam.
+Open Task Manager.
+Brightness to fifty.
+Turn off Bluetooth.
+What time is it?
+Refresh the page.
+Select all.
+Copy this.
+Paste it here.
+Go to YouTube.
+Close all tabs.
+Open Discord.
+Switch to OBS.
+Restart the PC.
+Skip this one.
+Zoom in.
+Set volume to thirty.
+Empty the recycle bin.
+Open Settings.
+Check my email.
+Print this.
+Dark mode on.
+Read that again.
+Shut down.
+Mute my mic.
+Open Word.
+Show the desktop.
+Close Spotify.
+Previous track.
+Scroll to the bottom.
+Press Enter.
+Open File Explorer.
+Unmute Discord.
+Go live.
+Maximize it.
+Any new messages?
+Weather tomorrow?
+Reopen that tab.
+Snap it left.
+Cancel the timer.
+Can you open the budget spreadsheet I was working on yesterday?
+Move this window to my second monitor.
+Create a new folder on the desktop called Holiday Photos.
+Rename this file to invoice March.
+Turn the volume of the game down but leave Discord alone.
+Search YouTube for how to fix a leaking tap.
+Open Netflix and put on the next episode of what I was watching.
+Find the PDF my accountant sent me last week.
+Set my default browser to Firefox.
+Switch my audio output to the headphones.
+Connect to the living room speaker.
+Show me which programs are using the most memory.
+Uninstall that Candy Crush thing.
+Check if there are any Windows updates.
+Go to Amazon and search for a USB microphone.
+Play the new Kendrick album on Spotify.
+Add this song to my gym playlist.
+Change my wallpaper to the picture of the lake.
+Start my stream in OBS with the gaming scene.
+Switch to the be right back scene.
+Hide my webcam in OBS.
+Set the stream title to Friday night ranked with friends.
+Open Photoshop and start a new canvas, 1920 by 1080.
+Make the text on this page bigger.
+Turn on night light.
+Zip up the folder with the wedding pictures.
+How much space is left on my C drive?
+Delete everything in the downloads folder older than a month.
+Put Chrome on the left and Word on the right.
+Open an incognito window.
+Bookmark this page for later.
+Launch Fortnite.
+Is my graphics driver up to date?
+Close whatever is making that noise.
+Join my ten o'clock Zoom meeting.
+Turn my camera off in Teams.
+Send Maria a message on WhatsApp saying I'm running late.
+Write an email to my landlord about the broken heater.
+Open the calculator and work out 18 percent of 240.
+Set a timer for twelve minutes.
+Remind me to call the dentist at three.
+Go to the BBC website.
+Skip ahead thirty seconds in this video.
+Turn on subtitles.
+Put this video in picture in picture.
+Set playback speed to one and a half.
+Open the last file I saved in Excel.
+Bold the first line and make it a heading.
+Find and replace colour with color in this document.
+Export this as a PDF to my desktop.
+Open VS Code in the website folder.
+Run the command prompt as administrator.
+What's my IP address?
+Forget the coffee shop Wi-Fi network.
+Turn off notifications until five o'clock.
+Set the power plan to high performance.
+Open device manager, my mouse is acting up.
+Clip the last thirty seconds of that game.
+Open my Twitch dashboard and check the chat.
+Get me the latest version of VLC.
+Scan the computer for viruses.
+Sign me out of Facebook.
+Clear my browsing history from today.
+Open Gmail and read me the newest one.
+Go to the third tab.
+Click on the blue button that says continue.
+Type hello everyone welcome back to the stream.
+Open the Epic Games store and see what's free this week.
+Move all the screenshots into the pictures folder.
+Set my mouse speed a little slower.
+Open Chrome, go to Gmail, and look for anything from the school about the trip next week.
+When this download finishes, shut the computer down, but only if nothing else is running.
+Take a screenshot of this, crop out the taskbar, and save it on the desktop as bug report.
+Close everything except Spotify and Discord, then launch Valorant and turn on do not disturb.
+Look up three cheap hotels in Lisbon for the second weekend of May and put them in a Word document with the prices.
+Go to my downloads, find the newest zip, extract it to the projects folder and then open the read me file.
+Can you open OBS, check that my microphone is picking up sound, switch to the starting soon scene, and then start the stream?
+I need to write a letter to my insurance company saying the water damage happened on the fourth and I still haven't heard back, so keep it polite but firm.
+Open YouTube, search for lo-fi beats, play the first one, and turn the volume down to about twenty.
+Find all the photos from last summer, copy them to the USB stick, and tell me when it's done so I can pull it out.
+Read this article for me and give me the main points in, like, five sentences because I don't have time to go through it.
+Put the browser on the left half, my notes on the right half, and make the notes a bit bigger so I can read them.
+Every morning at eight open my email, my calendar and the news, but not on weekends.
+Go to the settings and find why my microphone keeps switching to the webcam one, and make it stay on the Blue Yeti.
+Make a new spreadsheet with columns for date, shop, amount and category, then add today, Tesco, forty two pounds, groceries.
+Search for that movie with the guy who wakes up on the same day over and over, and see if it's on Netflix or Prime.
+First save this document, then email it to Daniel with the subject final draft, and after that close Word.
+If my battery goes under twenty percent, dim the screen, close the game, and give me a warning.
+I want you to go through my desktop and sort everything into folders, pictures with pictures, documents with documents, and leave the shortcuts where they are.
+Open the Nvidia app, check if there is a new driver, install it, and don't restart until I tell you.
+Translate this paragraph into Spanish, paste it under the English one, and make it italic.
+Compare these two laptops I have open in the tabs and tell me which one is better for video editing under a thousand dollars.
+Go on Twitch, find somebody small who is playing Elden Ring right now, and open the stream on my other screen.
+Start a timer for twenty five minutes, block Twitter and Reddit while it runs, and then remind me to take a break.
+Open Premiere, import the clips from the folder called Saturday, and put them on the timeline in order of when they were filmed.
+Turn the game volume to forty, music to fifteen, and make sure my mic isn't too loud because people were complaining.
+Look at the error on my screen, search for what it means, and tell me in normal words how to fix it.
+Log in to the electricity website, download last month's bill, and put it in the bills folder with the month in the name.
+I was looking at a site yesterday about standing desks, I think it was in the afternoon, can you find it in my history and open it again?
+Play the podcast I was listening to last night from where I stopped, and stop it automatically after half an hour.
+Record my screen for the next five minutes, include my voice, and then save it in the videos folder.
+Check what's starting up with Windows and turn off everything I don't need, but ask me before you touch the antivirus.
+Write a reply to this comment saying thanks for watching, the next part comes out on Sunday, and add a little heart at the end.
+Go to Google Maps, get directions from here to the airport leaving at six in the morning, and send the link to my phone.
+Fill in this form with my name and address, leave the phone number empty, and don't press submit yet.
+Open the presentation, go to slide seven, change the title to results so far, and make the picture bigger.
+Set up a second desktop with my work stuff on it, so Outlook, Teams and Excel, and keep this one for games.
+Get rid of the duplicate songs in my music folder, but keep the ones with the better quality.
+Before I go live, change the category to just chatting, set the title to coffee and questions, and post the link in my Discord.
+Copy the address from this email, look it up on the map, and tell me how long it takes by bike.
+How tall is the Eiffel Tower?
+Who won the Champions League last year?
+How long do I boil an egg if I want it soft?
+What's this on my screen?
+What's the capital of Australia, is it Sydney or Canberra?
+Can I freeze cooked rice?
+What does ubiquitous mean?
+How many ounces are in a pound?
+Explain photosynthesis like I'm ten.
+What's the square root of 289?
+Is it going to rain this afternoon?
+What can I make with eggs, spinach and some old bread?
+Why is the sky red in the evening?
+How do I get red wine out of a white shirt?
+What year did the Berlin Wall fall?
+Who's playing tonight in the NBA?
+What's a good present for a nine year old who likes dinosaurs?
+How do you say good night in Portuguese?
+Should I use baking soda or baking powder for pancakes?
+What does this error message mean?
+How far is the moon from Earth?
+Who wrote Wuthering Heights?
+Is this email a scam, do you think?
+What's the difference between a virus and a bacteria?
+How many calories are in an avocado?
+What time is it in Tokyo right now?
+Give me three ideas for a birthday dinner.
+What's the best way to learn guitar on my own?
+Do I need to rinse chicken before cooking it?
+Who is the guy in this video?
+What's the plot of Hamlet in two sentences?
+How do I calculate the area of a circle?
+What's fifteen dollars in euros?
+Is it safe to take the train in Naples at night?
+How do I ask my boss for a raise without sounding greedy?
+What were the main causes of the First World War?
+How old is Tom Hanks?
+When does the next Formula One race start?
+What's the healthiest oil for frying?
+How do I stop my cat from scratching the sofa?
+Which planet has the most moons?
+Can you check my homework, number four looks wrong?
+What are the ingredients for a carbonara?
+How long does it take to get to Mars?
+Is a tomato a fruit or a vegetable?
+What do you think of this outfit on the page?
+How do I balance this chemical equation?
+Which one should I buy, the PS5 or the Xbox?
+What's a good weapon to use against the first boss in Elden Ring?
+How much sleep does a teenager need?
+No, not that one, the other one.
+Do that again but louder.
+Um, can you, uh, open the thing with the photos?
+Yo, throw on some Drake.
+Ugh, why is this so slow, do something.
+Actually never mind, put it back how it was.
+Hey, you there?
+Be a dear and shut that ad up.
+I said Firefox, not Firebox.
+Okay so I kinda want something chill to listen to while I cook.
+You're a lifesaver, now do the same for the other folder.
+This stupid printer again, fix it please.
+It's too bright in here, my eyes are killing me.
+A bit more. A bit more. Okay, stop.
+What did you just say?
+Same thing but for next Tuesday.
+I can't find my mouse cursor anywhere.
+Kill that pop-up, will you?
+Bro, my game froze, get me out of it.
+Tell me something I don't know, I'm bored.
+Wait, wait, don't send it yet.
+Would you mind terribly opening my, um, what's it called, Excel?
+Make it, like, half as loud.
+Not there, on the big screen.
+Gimme the news, short version.
+Did you actually save that or are you just saying it?
+Let's get this party started, put my stream playlist on.
+I dunno, pick a movie for me, something funny.
+Good morning, what have I got today?
+Shorter please, and in English.
+You opened the wrong one again, come on.
+Could you maybe possibly make the letters bigger, I don't have my glasses.
+Where the hell did my document go?
+Godview, are you even listening to me?
+Try that one more time.
+Change it to six instead of five.
+Oh and also turn the lights thing off, the keyboard ones.
+My sound's gone, can you have a look?
+Alright, I'm off to bed, wrap everything up for me.
+The one from before, what was it called, bring that back up.

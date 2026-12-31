@@ -17,27 +17,57 @@ public static partial class Desktop {
         return text.Contains("first")?"first":text.Contains("bottom")?"bottom":null;
     }
     internal static bool Domain(string host,string domain)=>host==domain||host.EndsWith("."+domain,StringComparison.OrdinalIgnoreCase);
+    // The window a request named by its display, and the app in front when it was asked.
+    // It may bring that one window forward once. Other work never sees it.
+    internal sealed class NamedTarget(IntPtr window,IntPtr front){
+        internal IntPtr Window=>window;
+        internal IntPtr Front=>front; // 0 when Orbit itself was in front.
+        internal bool Used;
+    }
+    internal static readonly AsyncLocal<NamedTarget?> DisplayTarget=new();
+    internal static NamedTarget? NameTarget(string q,IntPtr target){
+        if(AtPointer(q) || RequestedMonitor(q)==null)return null;
+        var front=GetForegroundWindow();
+        GetWindowThreadProcessId(front,out uint owner);
+        return new(target,owner==Environment.ProcessId?0:front);
+    }
+    // Never while the person types or clicks, and never after they switched to another app.
+    internal static bool BringForward(bool sameFront,bool minimized,bool held,uint sinceInput)=>
+        sameFront && !minimized && !held && sinceInput>=700;
     internal static void BrowserFocus(IntPtr h,CancellationToken ct,Action<string>? log=null){
         ct.ThrowIfCancellationRequested();
+        NamedTarget? named=null;
         if(GetForegroundWindow()!=h){
             var foreground=GetForegroundWindow();
             GetWindowThreadProcessId(foreground,out uint owner);
-            log?.Invoke("focus wait "+(owner==Environment.ProcessId?"Orbit":foreground==0?"transition":"other window"));
+            log?.Invoke("focus wait "+(owner==Environment.ProcessId?"Godview":foreground==0?"transition":"other window"));
             if(owner==Environment.ProcessId && !IsIconic(h))SetForegroundWindow(h);
+            named=DisplayTarget.Value is {Used:false} request && request.Window==h?request:null;
             for(int i=0;i<24&&GetForegroundWindow()!=h;i++){
+                if(named is {Used:false}){
+                    var now=Measure();
+                    if(BringForward(named.Front==0 || now.Window==named.Front,IsIconic(h),InputHeld(),unchecked((uint)Environment.TickCount-now.At))){
+                        named.Used=true;i=Math.Min(i,14);
+                        log?.Invoke("focus requested for the named display");SetForegroundWindow(h);
+                    }
+                }
                 ct.WaitHandle.WaitOne(50);ct.ThrowIfCancellationRequested();
             }
         }
+        if(named!=null && GetForegroundWindow()!=h)throw named.Used
+            ?new InputTakeoverException("Windows kept another app in front. Click the browser on that display once, then ask again.",StopReason.WindowsRefused)
+            :new InputTakeoverException("You’re using another app, so I left it in front. Ask again when you’re ready.",StopReason.NotInFront);
         RequireFocus(h);log?.Invoke("focus verified");
     }
     internal static string FollowResult(IntPtr h,string goal,CancellationToken ct,Action<string>? log=null,bool fixture=false,PageStep? recovery=null,Action<PageStep>? record=null,bool plainBack=false){
         ct.ThrowIfCancellationRequested();
-        var initial=WebPage(h);string original=Val(initial);
+        AutomationElement Here()=>goal=="back"?ReadingPage(h):WebPage(h);
+        var initial=FirstPage(h,ct,_=>Here());string original=Val(initial);
         if(!fixture)BrowserFocus(h,ct,log);
         var bounds=Bounds(h);
         var currentUrl=new Uri(original);
         var tabKey=fixture || (record==null && recovery==null)?"":CurrentTabKey(h,initial);
-        bool StillCurrent()=>recovery==null || goal=="back" && !fixture && recovery.Matches(h,Check(h),CurrentTabKey(h,WebPage(h)),Val(WebPage(h)),Environment.TickCount64);
+        bool StillCurrent()=>recovery==null || goal=="back" && !fixture && recovery.Matches(h,Check(h),CurrentTabKey(h,Here()),Val(Here()),Environment.TickCount64);
         // "Go back" still means the browser's Back after the saved step expires. "Undo that" does not.
         if(plainBack && !StillCurrent())recovery=null;
         if(!StillCurrent())throw Error("The page or tab changed. I left it alone.");
@@ -51,7 +81,7 @@ public static partial class Desktop {
             if(!Domain(currentUrl.Host,"google.com")||currentUrl.AbsolutePath!="/search")throw Error("Please bring the Google results into view.");
             for(int attempt=0;attempt<3;attempt++){
                 ct.ThrowIfCancellationRequested();
-                page=WebPage(h);
+                page=Here();
                 if(Val(page)!=original || Bounds(h)!=bounds)throw Error("The browser moved or changed pages.");
                 var area=page.Current.BoundingRectangle;
                 var cache=new CacheRequest();
@@ -92,11 +122,11 @@ public static partial class Desktop {
         }
         if(Bounds(h)!=bounds || Val(page)!=original || target.Current.BoundingRectangle!=rect || target.Current.IsOffscreen || target.Current.Name!=name || expected!=null && Val(target)!=expected.OriginalString)throw Error("The target changed before the click.");
         ct.ThrowIfCancellationRequested();
-        if(!fixture){RequireFocus(h);if(!Receives(target,pt) || TopAt(pt)!=h)throw Error("The browser target moved or is covered.");AnnounceIndependent(pt,ct);}
+        if(!fixture){RequireFocus(h);if(!Receives(target,pt) || TopAt(pt)!=h)throw Error("The browser target moved or is covered.");AnnounceIndependent(pt,ct,area:rect);}
         log?.Invoke($"dispatch {pt} host={expected?.Host??"back"}");
         if(!fixture){
             RequireFocus(h);
-            if(!StillCurrent() || Bounds(h)!=bounds || Val(WebPage(h))!=original ||
+            if(!StillCurrent() || Bounds(h)!=bounds || Val(Here())!=original ||
                !target.Current.IsEnabled || target.Current.Name!=name || target.Current.BoundingRectangle!=rect ||
                expected!=null && Val(target)!=expected.OriginalString || !Receives(target,pt) || TopAt(pt)!=h)
                 throw Error("The browser target changed. I stopped.");
@@ -107,7 +137,7 @@ public static partial class Desktop {
             ct.ThrowIfCancellationRequested();
             if(!fixture)RequireFocus(h);
             if(!StillCurrent() || !target.Current.IsEnabled || target.Current.Name!=name || target.Current.BoundingRectangle!=rect ||
-               Val(WebPage(h))!=original || !Receives(target,pt) || TopAt(pt)!=h)
+               Val(Here())!=original || !Receives(target,pt) || TopAt(pt)!=h)
                 throw Error("Back is no longer available on this page.");
         }
         if(goal!="back" || !AccessibleButton(h,new Item(target,"Button",name,rect),CheckBack,ct,null))Press(target);
@@ -115,7 +145,7 @@ public static partial class Desktop {
             ct.WaitHandle.WaitOne(160);ct.ThrowIfCancellationRequested();
             if(!fixture)RequireFocus(h);
             try{
-                var after=WebPage(h);var url=Val(after);
+                var after=Here();var url=Val(after);
                 if(url==original || string.IsNullOrWhiteSpace(after.Current.Name))continue;
                 var u=new Uri(url);
                 if(expected!=null && (u.Host!=intendedHost || expected.Host==intendedHost && u.AbsolutePath.TrimEnd('/')!=expected.AbsolutePath.TrimEnd('/')))continue;
@@ -129,7 +159,7 @@ public static partial class Desktop {
                     }catch(InvalidOperationException) when(goal=="back" && tabKey!=""){
                         if(ct.WaitHandle.WaitOne(175))ct.ThrowIfCancellationRequested();
                         RequireFocus(h);
-                        var refreshed=WebPage(h);
+                        var refreshed=Here();
                         if(Val(refreshed)!=url || CurrentTabKey(h,refreshed)!=tabKey || Bounds(h)!=bounds)continue;
                         log?.Invoke("Back verified by stable URL and selected tab. Image unavailable.");
                     }

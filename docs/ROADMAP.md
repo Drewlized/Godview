@@ -6,25 +6,25 @@ Check this page before work. Update the evidence record after verification and r
 
 ## P0
 
-- [ ] **P0-01 · Trace silent failures** — In progress · [Evidence](../docs/verification/inspection-and-toggle.md)
-- [ ] **P0-02 · Microphone and English recognition** — In progress · [Evidence](../docs/verification/microphone-packet-gaps.md)
+- [ ] **P0-01 · Trace silent failures** — In progress · [Evidence](../docs/verification/inspection-and-toggle.md) · [Latest record](../docs/verification/recovered-voice-fixes.md)
+- [ ] **P0-02 · Microphone and English recognition** — In progress · [Evidence](../docs/verification/microphone-packet-gaps.md) · [Latest record](../docs/verification/stream-and-input-replay.md#microphone-reconnect-feedback)
 - [ ] **P0-03 · Noise, echo and speaker filtering** — In progress · [Evidence](../docs/verification/echo-correlation.md)
-- [ ] **P0-04 · Turn boundaries and concurrent tasks** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md)
-- [ ] **P0-05 · Conversational intent** — In progress · [Evidence](../docs/verification/negative-commands.md)
-- [ ] **P0-06 · Screen freshness and coverage** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md)
-- [ ] **P0-07 · Accurate targeting** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md)
-- [ ] **P0-08 · Video and content cards** — In progress · [Evidence](../docs/verification/card-retry.md)
+- [ ] **P0-04 · Turn boundaries and concurrent tasks** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md) · [Latest record](../docs/verification/stream-and-input-replay.md#paired-speech-replay)
+- [ ] **P0-05 · Conversational intent** — In progress · [Evidence](../docs/verification/negative-commands.md) · [Latest record](../docs/verification/spoken-corrections.md)
+- [ ] **P0-06 · Screen freshness and coverage** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md) · [Latest record](../docs/verification/stream-and-input-replay.md#foreground-switches-during-capture)
+- [ ] **P0-07 · Accurate targeting** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md) · [Latest record](../docs/verification/stream-and-input-replay.md#queued-control-identity)
+- [ ] **P0-08 · Video and content cards** — In progress · [Evidence](../docs/verification/card-retry.md) · [Latest record](../docs/verification/recovered-voice-fixes.md)
 - [ ] **P0-09 · Browser scope** — In progress · [Evidence](../docs/verification/display-search-routing.md)
-- [ ] **P0-10 · Browser history and tabs** — In progress · [Evidence](../docs/verification/tab-identity.md)
+- [ ] **P0-10 · Browser history and tabs** — In progress · [Evidence](../docs/verification/tab-identity.md) · [Latest record](../docs/verification/vertical-tabs.md)
 - [ ] **P0-11 · Smooth scrolling** — In progress · [Evidence](../docs/verification/scroll-settlement.md)
-- [ ] **P0-12 · Launching and window placement** — In progress · [Evidence](../docs/verification/window-placement.md)
+- [ ] **P0-12 · Launching and window placement** — In progress · [Evidence](../docs/verification/window-placement.md) · [Latest record](../docs/verification/type-freely-and-start-early.md)
 - [ ] **P0-13 · Independent pointer** — In progress · [Evidence](../docs/verification/endpoint-and-pointer.md)
 - [ ] **P0-14 · Takeover and recovery** — In progress · [Evidence](../docs/verification/input-takeover.md)
 - [ ] **P0-15 · Windows actions** — Open
-- [ ] **P0-16 · Load and response time** — In progress · [Evidence](../docs/verification/visual-context-and-timing.md)
-- [ ] **P0-17 · Permissions and task continuation** — In progress · [Evidence](../docs/verification/risky-labels.md)
+- [ ] **P0-16 · Load and response time** — In progress · [Evidence](../docs/verification/visual-context-and-timing.md) · [Latest record](../docs/verification/stream-and-input-replay.md#streamed-action-fragments)
+- [ ] **P0-17 · Permissions and task continuation** — In progress · [Evidence](../docs/verification/risky-labels.md) · [Latest record](../docs/verification/type-freely-and-start-early.md)
 - [ ] **P0-18 · Voice and appearance settings** — In progress · [Evidence](../docs/verification/windows-motion.md)
-- [ ] **P0-20 · General visual understanding** — In progress · [Evidence](../docs/verification/visual-context-and-timing.md)
+- [ ] **P0-20 · General visual understanding** — In progress · [Evidence](../docs/verification/visual-context-and-timing.md) · [Latest record](../docs/verification/endpoint-and-pointer.md#control-labels-and-spoken-confirmations)
 
 ## P1
 
@@ -38,6 +38,6 @@ Check this page before work. Update the evidence record after verification and r
 
 ## P2
 
-- [ ] **P2-01 · Model options** — In progress · [Evidence](../docs/verification/cut-off-replies.md)
+- [ ] **P2-01 · Model options** — In progress · [Evidence](../docs/verification/cut-off-replies.md) · [Latest record](../docs/verification/local-model-setup.md)
 - [ ] **P2-02 · Broader workflows** — Open
 - [ ] **P2-03 · Local model adaptation** — Open

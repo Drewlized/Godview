@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><EnableDefaultItems>false</EnableDefaultItems></PropertyGroup>
+  <ItemGroup><Compile Include="Program.cs"/><Compile Include="$(IntermediateOutputPath)Reader.cs"/></ItemGroup>
+  <!-- Only the reader. The rest of the file belongs to the window. -->
+  <Target Name="Take" BeforeTargets="BeforeCompile;CoreCompile"><WriteLinesToFile File="$(IntermediateOutputPath)Reader.cs" Overwrite="true" Lines="$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../src/ExactWords.cs').Replace('public partial class Popup','#if WINDOW%0apublic partial class Popup').Replace(';','%3B'))%0a#endif"/></Target>
+</Project>

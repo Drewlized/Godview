@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <NoWarn>CA1416</NoWarn>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs;../../src/FileRequest.cs;../../src/FileFinder.cs;../../src/WindowsSettings.cs;../../src/WindowsControls.cs"/>
+    <EmbeddedResource Include="../../src/settings.tsv" LogicalName="settings.tsv"/>
+    <None Include="../../src/FileFinder.cs" Link="FileFinder.cs" CopyToOutputDirectory="PreserveNewest"/>
+  </ItemGroup>
+</Project>

@@ -25,7 +25,7 @@ public static partial class Desktop{
     }
     /// <param name="request">Only the part that names the tab, never a title or search text.</param>
     internal static TabWay WayToTab(string request){
-        string words=Words(Actions.CommandText(request));
+        string words=Words(Actions.CommandText(WithoutDisplay(request)));
         return UprightTab(words)!=0?TabWay.Upright:SidewaysTabWords().IsMatch(words)?TabWay.Sideways:TabWay.Any;
     }
     /// <summary>Why the direction doesn't fit this layout, or null when it does.</summary>

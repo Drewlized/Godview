@@ -1,0 +1,600 @@
+{
+  "format": 1,
+  "apps": [
+    "explorer"
+  ],
+  "version": "File Explorer in Windows 11",
+  "language": "en-US",
+  "sources": {
+    "keys": {
+      "url": "https://support.microsoft.com/en-us/help/12445/windows-keyboard-shortcuts",
+      "read": "2026-12-30"
+    },
+    "page": {
+      "url": "https://support.microsoft.com/en-gb/windows/file-explorer-in-windows-ef370130-1cca-9dc5-e0df-2f7416fe1cb1",
+      "read": "2026-12-29"
+    }
+  },
+  "skills": [
+    {
+      "id": "explorer.extensions-on",
+      "do": "Show file name extensions",
+      "say": [
+        "+show((file extensions|file name extensions|filename extensions|extensions|file endings|file types))",
+        "see [the|my] (file extensions|file name extensions|filename extensions|extensions|file endings|file types)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
+        {"do": "press", "name": ["Show"], "role": "MenuItem"},
+        {"do": "set", "name": ["File name extensions"], "role": "MenuItem", "on": true}
+      ],
+      "mouse": true,
+      "how": "Choose View, Show, then File name extensions.",
+      "source": "page",
+      "checked": "page",
+      "undo": "Choose File name extensions again.",
+      "tested": "github"
+    },
+    {
+      "id": "explorer.extensions-off",
+      "do": "Hide file name extensions",
+      "say": [
+        "+hide((file extensions|file name extensions|filename extensions|extensions|file endings|file types))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
+        {"do": "press", "name": ["Show"], "role": "MenuItem"},
+        {"do": "set", "name": ["File name extensions"], "role": "MenuItem", "on": false}
+      ],
+      "mouse": true,
+      "how": "Choose View, Show, then File name extensions to remove the check.",
+      "source": "page",
+      "checked": "page",
+      "undo": "Choose File name extensions again.",
+      "tested": "github"
+    },
+    {
+      "id": "explorer.hidden-on",
+      "do": "Show hidden files",
+      "say": [
+        "+show((hidden files|hidden items|hidden folders|invisible files|hidden files and folders))",
+        "see [the|my] (hidden files|hidden items|hidden folders|invisible files|hidden files and folders)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
+        {"do": "press", "name": ["Show"], "role": "MenuItem"},
+        {"do": "set", "name": ["Hidden items"], "role": "MenuItem", "on": true}
+      ],
+      "mouse": true,
+      "how": "Choose View, Show, then Hidden items.",
+      "source": "page",
+      "checked": "page",
+      "undo": "Choose Hidden items again.",
+      "tested": "github"
+    },
+    {
+      "id": "explorer.hidden-off",
+      "do": "Hide hidden files",
+      "say": [
+        "+hide((hidden files|hidden items|hidden folders|invisible files|hidden files and folders))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
+        {"do": "press", "name": ["Show"], "role": "MenuItem"},
+        {"do": "set", "name": ["Hidden items"], "role": "MenuItem", "on": false}
+      ],
+      "mouse": true,
+      "how": "Choose View, Show, then Hidden items to remove the check.",
+      "source": "page",
+      "checked": "page",
+      "undo": "Choose Hidden items again.",
+      "tested": "github"
+    },
+    {
+      "id": "explorer.checkboxes-on",
+      "do": "Show check boxes on files",
+      "say": [
+        "+show((check boxes|checkboxes|item check boxes|item checkboxes))",
+        "see [the|my] (check boxes|checkboxes|item check boxes|item checkboxes)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
+        {"do": "press", "name": ["Show"], "role": "MenuItem"},
+        {"do": "set", "name": ["Item check boxes"], "role": "MenuItem", "on": true}
+      ],
+      "mouse": true,
+      "how": "Choose View, Show, then Item check boxes.",
+      "source": "page",
+      "checked": "page",
+      "undo": "Choose Item check boxes again.",
+      "tested": "github"
+    },
+    {
+      "id": "explorer.checkboxes-off",
+      "do": "Hide check boxes on files",
+      "say": [
+        "+hide((check boxes|checkboxes|item check boxes|item checkboxes))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
+        {"do": "press", "name": ["Show"], "role": "MenuItem"},
+        {"do": "set", "name": ["Item check boxes"], "role": "MenuItem", "on": false}
+      ],
+      "mouse": true,
+      "how": "Choose View, Show, then Item check boxes to remove the check.",
+      "source": "page",
+      "checked": "page",
+      "undo": "Choose Item check boxes again.",
+      "tested": "github"
+    },
+    {
+      "id": "explorer.navigation-on",
+      "do": "Show the folder list at the left",
+      "say": [
+        "+show((navigation pane|folder tree|left pane|left panel|folder list))",
+        "see [the|my] (navigation pane|folder tree|left pane|left panel|folder list)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
+        {"do": "press", "name": ["Show"], "role": "MenuItem"},
+        {"do": "set", "name": ["Navigation pane"], "role": "MenuItem", "on": true}
+      ],
+      "mouse": true,
+      "how": "Choose View, Show, then Navigation pane.",
+      "source": "page",
+      "checked": "page",
+      "undo": "Choose Navigation pane again.",
+      "tested": "github"
+    },
+    {
+      "id": "explorer.navigation-off",
+      "do": "Hide the folder list at the left",
+      "say": [
+        "+hide((navigation pane|folder tree|left pane|left panel|folder list))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
+        {"do": "press", "name": ["Show"], "role": "MenuItem"},
+        {"do": "set", "name": ["Navigation pane"], "role": "MenuItem", "on": false}
+      ],
+      "mouse": true,
+      "how": "Choose View, Show, then Navigation pane to remove the check.",
+      "source": "page",
+      "checked": "page",
+      "undo": "Choose Navigation pane again.",
+      "tested": "github"
+    },
+    {
+      "id": "explorer.compact",
+      "do": "Put the files closer together",
+      "say": [
+        "+on((compact view|compact mode))",
+        "+off((compact view|compact mode))",
+        "(make|put) [the] (files|list|rows|items) (closer together|closer|more compact|tighter)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
+        {"do": "press", "name": ["Show"], "role": "MenuItem"},
+        {"do": "press", "name": ["Compact view"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "mouse": true,
+      "how": "Choose View, Show, then Compact view. Do it again to go back.",
+      "source": "page",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "explorer.preview",
+      "do": "Show or hide the preview pane",
+      "say": [
+        "(show|hide|toggle|open|close|turn on|turn off|see) [me] [the] (previews|preview|preview pane|file preview|preview panel)",
+        "(see|show me|show) what is in [the|a] (file|files) [without opening it|without opening them]",
+        "(see|show me|look at|let me see|peek at) (what is|what's) (in|inside) (this|the|that|it) [file|document] [without opening it]",
+        "(peek|look) (in|into|inside) (this|the|that) (file|document) [without opening it]",
+        "preview (this|the|that|it) [file|document|picture]",
+        "(see|look at|view|show me|open) (the|this) file on the side [before i open it|without opening it]",
+        "(see|show me) [a preview of] (the|this|it) [file] before i open it"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
+        {"do": "press", "name": ["Preview pane"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "View > Preview pane.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Alt+P",
+      "tested": "github"
+    },
+    {
+      "id": "explorer.details",
+      "do": "Show or hide the details pane",
+      "say": [
+        "(show|hide|toggle|open|close|turn on|turn off) [me] [the] (details|details pane|file details|details panel|info pane)",
+        "(show|see|give) [me] more (info|information|details) (about|on|of) (this|the|that|it) [file|folder|picture] [on the side|at the side|on the right]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
+        {"do": "press", "name": ["Details pane"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "View > Details pane.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Alt+Shift+P",
+      "tested": "github"
+    },
+    {
+      "id": "explorer.view-extra-large",
+      "do": "Show files as extra large icons",
+      "say": [
+        "(show|view|display|see|list) [me] [the|my|these|all] (files|items|folders|folder|pictures|photos|everything|it) (as|in|with) (extra large icons|huge icons|very large icons)",
+        "(change|switch|set|turn) [the|to] [view] [to|into] (extra large icons|huge icons|very large icons)",
+        "use (extra large icons|huge icons|very large icons)",
+        "make (the|these|my|all|all the) (icons|pictures|photos|thumbnails|files) [in this folder|in here|here] (really|very|extra|super|as) (big|large|huge) [as possible]",
+        "(show|give) me (huge|very big|really big|giant) (icons|pictures|thumbnails|previews)",
+        "make (those|them) [icons|pictures|photos|thumbnails] (huge|enormous|giant|really big|very big|extra large)",
+        "make (the|these|my|all|all the) (icons|pictures|photos|thumbnails) (huge|enormous|giant)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
+        {"do": "press", "name": ["Extra large icons"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "View > Extra large icons.",
+      "source": "keys",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "explorer.view-large",
+      "do": "Show files as large icons",
+      "say": [
+        "(show|view|display|see|list) [me] [the|my|these|all] (files|items|folders|folder|pictures|photos|everything|it) (as|in|with) (large icons|big icons|thumbnails|large thumbnails)",
+        "(change|switch|set|turn) [the|to] [view] [to|into] (large icons|big icons|thumbnails|large thumbnails)",
+        "use (large icons|big icons|thumbnails|large thumbnails)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
+        {"do": "press", "name": ["Large icons"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "View > Large icons.",
+      "source": "keys",
+      "checked": "part"
+    },
+    {
+      "id": "explorer.view-medium",
+      "do": "Show files as medium icons",
+      "say": [
+        "(show|view|display|see|list) [me] [the|my|these|all] (files|items|folders|folder|pictures|photos|everything|it) (as|in|with) (medium icons|medium thumbnails)",
+        "(change|switch|set|turn) [the|to] [view] [to|into] (medium icons|medium thumbnails)",
+        "use (medium icons|medium thumbnails)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
+        {"do": "press", "name": ["Medium icons"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "View > Medium icons.",
+      "source": "keys",
+      "checked": "part"
+    },
+    {
+      "id": "explorer.view-small",
+      "do": "Show files as small icons",
+      "say": [
+        "(show|view|display|see|list) [me] [the|my|these|all] (files|items|folders|folder|pictures|photos|everything|it) (as|in|with) (small icons)",
+        "(change|switch|set|turn) [the|to] [view] [to|into] (small icons)",
+        "use (small icons)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
+        {"do": "press", "name": ["Small icons"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "View > Small icons.",
+      "source": "keys",
+      "checked": "part"
+    },
+    {
+      "id": "explorer.view-list",
+      "do": "Show files as list view",
+      "say": [
+        "(show|view|display|see|list) [me] [the|my|these|all] (files|items|folders|folder|pictures|photos|everything|it) (as|in|with) (a list|list|list view|the list view)",
+        "(change|switch|set|turn) [the|to] [view] [to|into] (a list|list|list view|the list view)",
+        "use (a list|list|list view|the list view)",
+        "[just|only] show [me] [just|only] [the] (names|file names) [in a list|as a list]",
+        "(put|show) (them|these|the files|everything|it) in [just] [a] [simple] list"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
+        {"do": "press", "name": ["List"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "View > List.",
+      "source": "keys",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "explorer.view-details-view",
+      "do": "Show files as a table",
+      "say": [
+        "(show|view|display|see|list) [me] [the|my|these|all] (files|items|folders|folder|pictures|photos|everything|it) (as|in|with) (details|details view|the details view|columns|a table)",
+        "(change|switch|set|turn) [the|to] [view] [to|into] (details|details view|the details view|columns|a table)",
+        "use (details|details view|the details view|columns|a table)",
+        "(show|see) [me] [the|my] (dates|sizes|dates and sizes|sizes and dates) [of|for] [these|the|my|all] [files]",
+        "(show|see) [me] (when these files were changed|how big these files are|the date and size)",
+        "show [me] [the|my|all] files with [their|the] (dates|sizes|dates and sizes|sizes and dates|details)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
+        {"do": "press", "name": ["Details"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "View > Details.",
+      "source": "keys",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "explorer.view-tiles",
+      "do": "Show files as tiles",
+      "say": [
+        "(show|view|display|see|list) [me] [the|my|these|all] (files|items|folders|folder|pictures|photos|everything|it) (as|in|with) (tiles|tile view)",
+        "(change|switch|set|turn) [the|to] [view] [to|into] (tiles|tile view)",
+        "use (tiles|tile view)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
+        {"do": "press", "name": ["Tiles"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "View > Tiles.",
+      "source": "keys",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "explorer.view-content",
+      "do": "Show files as content",
+      "say": [
+        "(show|view|display|see|list) [me] [the|my|these|all] (files|items|folders|folder|pictures|photos|everything|it) (as|in|with) (content|content view)",
+        "(change|switch|set|turn) [the|to] [view] [to|into] (content|content view)",
+        "use (content|content view)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "Button", "then": {"see": ["Show"]}},
+        {"do": "press", "name": ["Content"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "View > Content.",
+      "source": "keys",
+      "checked": "part"
+    },
+    {
+      "id": "explorer.new-tab",
+      "do": "Open a new tab",
+      "say": [
+        "(open|make|create|add|start) [me] [a|an|another] [new] [explorer|folder] tab",
+        "(open|start|make) (another|a second|one more|a new) [explorer|folder] tab [here|in here|in this window|in file explorer]",
+        "(give|get) me (a second|another|one more|a new) tab"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Add New Tab"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+T.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "explorer.new-window",
+      "do": "Open a new window",
+      "say": [
+        "(open|make|create|start) [me] [a|an|another] [new] [explorer|folder|file explorer] window"
+      ],
+      "steps": [
+        {"do": "yours", "text": "Press Ctrl+N."}
+      ],
+      "how": "Press Ctrl+N.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "explorer.up",
+      "do": "Go up one folder",
+      "say": [
+        "(go|move|jump|take me) up [one|a] [folder|level|directory]",
+        "(go to|open|show) [the] (parent|folder above|parent folder|containing folder)",
+        "(go|take me|move) (back up|up) [one|a] [folder|level] [from here]",
+        "(go|take me) [back] to [the] folder above [this|it]",
+        "(what|which) folder is this in",
+        "(go|take me|move|step) (back|back up|up) to the folder (before|above|over|around) (this one|this|it)",
+        "(go|take me|step) out of this folder"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Up to"], "role": "Button", "match": "starts", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Up.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "explorer.back",
+      "do": "Go back to the folder before",
+      "say": [
+        "go back [to the (previous|last) folder|a folder|one folder]",
+        "[go to|open] [the] previous folder"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Back"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Left.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "explorer.forward",
+      "do": "Go forward to the next folder",
+      "say": [
+        "go forward [to the next folder|a folder|one folder|again]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Forward"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Right.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "explorer.properties",
+      "do": "See the properties of this file",
+      "say": [
+        "(show|open|see|view|check) [me] [the|this] (properties|file properties|folder properties) [of this|for this|of this file|of this folder|of it]",
+        "(how big|how large|what size) is (this|the) (file|folder)",
+        "(how much space|how many megabytes|how many gigabytes) (does|is) (this|the) (file|folder) (take|use|take up)",
+        "how (big|large) is (this|it|this file|this folder|that)",
+        "(show|tell) me (the size of this file|the size of this folder|how big this file is|how big this folder is|how big this is)",
+        "when was (this|this file|this folder) (made|created|changed|modified)",
+        "(info|information|details) about this (file|folder)",
+        "(show me|tell me|see) when (this|the) (file|folder) was (made|created|changed|modified)",
+        "how many (gigabytes|megabytes|gb|mb) is (this|the) (file|folder)",
+        "how (heavy|big|large) is (this|the) (file|folder)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["More options", "See more"], "role": "Button", "then": {"see": ["Properties"]}},
+        {"do": "press", "name": ["Properties"], "role": "Button", "then": {"title": ["Properties"]}}
+      ],
+      "how": "Select it and press Alt+Enter, or choose the three dots, Properties.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the file selected",
+      "tested": "github"
+    },
+    {
+      "id": "explorer.rename",
+      "do": "Rename this file",
+      "say": [
+        "rename (this|the|it|that|these|the selected) [file|folder|files|picture|item]",
+        "(change|edit) [the] name of (this|the) (file|folder|picture)",
+        "give (this|the) (file|folder) (a new|another|a different) name",
+        "give (this|the|that|it) [file|picture|photo|image|document|item|one|folder] (a new|another|a different|a better) name",
+        "call (this|it) something else",
+        "change (what this file is called|what this is called|what it is called|its name|the name)",
+        "(name|call) (this|the|that) (file|folder|picture|photo|document) (something else|something different|differently)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Rename"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Select it, press F2, type the name, then Enter.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the file selected",
+      "undo": "Ctrl+Z",
+      "tested": "github"
+    },
+    {
+      "id": "explorer.refresh",
+      "do": "Refresh the folder",
+      "say": [
+        "(refresh|reload|update) (this|the|it) [folder|window|list|files]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Refresh"], "role": "Button", "match": "starts", "then": {"unsure": true}}
+      ],
+      "how": "Press F5.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "explorer.address",
+      "do": "Go to the address bar",
+      "say": [
+        "(go to|click|select|focus|jump to|edit|copy) [the] (address bar|path|folder path|address)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Address Bar"], "role": "Edit", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+D. The path is selected, so you can copy or type.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "explorer.search",
+      "do": "Search in this folder",
+      "say": [
+        "(search|look|find something|find a file) (in|inside|within) (this|the) (folder|drive|directory)",
+        "search (this|the) (folder|drive|directory)",
+        "(search|look) [for] [something|a file|files|a document|a picture] (here|in here|in this folder|in this place)",
+        "(find|look for|search for) (something|a file|a document|a picture|files) (here|in here|in this folder|in the folder)",
+        "(find|look for|search for) [me] (a|some|my) (file|files|document|picture|photo) in (this|the) folder"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Search"], "role": "Edit", "match": "starts", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+F and type a part of the name.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "explorer.expand",
+      "do": "Show where this folder is in the tree",
+      "say": [
+        "(expand|show) (this|the) (folder|current folder) in the (tree|navigation pane|folder list)",
+        "expand (all [the] folders|the navigation pane|the tree)"
+      ],
+      "steps": [
+        {"do": "yours", "text": "Press Ctrl+Shift+E."}
+      ],
+      "how": "Press Ctrl+Shift+E.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "explorer.full-screen",
+      "do": "Make the window full screen",
+      "say": [
+        "(make|put|turn|go|show) [this|the|it] [window|explorer|folder] [into|in|to] (full screen|fullscreen) [mode]",
+        "(enter|exit|leave|toggle) (full screen|fullscreen) [mode]"
+      ],
+      "steps": [
+        {"do": "yours", "text": "Press F11."}
+      ],
+      "how": "Press F11. It works both ways.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "F11"
+    },
+    {
+      "id": "explorer.options",
+      "do": "Open the folder options",
+      "say": [
+        "+open((folder options|file explorer options|explorer options|view options))",
+        "(change|set|adjust) [the|my] (folder options|folder settings|file explorer settings|explorer settings|how folders open|how file explorer works)",
+        "+open((folder settings|file explorer settings|explorer settings|file explorer preferences))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["More options", "See more"], "role": "Button", "then": {"see": ["Options"]}},
+        {"do": "press", "name": ["Options"], "role": "Button", "then": {"title": ["Folder Options"]}}
+      ],
+      "how": "Choose the three dots at the top, then Options.",
+      "source": "page",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "explorer.quick-access",
+      "do": "Pin this folder to Quick access",
+      "say": [
+        "(pin|add) (this|the|it) [folder] (to|in) [the] (quick access|sidebar|favorites|home)",
+        "keep this folder in [the] (sidebar|quick access)",
+        "(keep|put|pin|stick|add) (this|the|it) [folder] (on the left|at the left|on the side|at the side|to the left|to the side|in the sidebar)",
+        "(always|i always want to) (show|have|see) this folder (on the left|on the side|at the side)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["More options", "See more"], "role": "Button", "then": {"see": ["Pin to Quick access"]}},
+        {"do": "press", "name": ["Pin to Quick access"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Right-click the folder and choose Pin to Quick access.",
+      "source": "page",
+      "checked": "part",
+      "undo": "Right-click it and choose Unpin from Quick access.",
+      "tested": "github"
+    }
+  ]
+}

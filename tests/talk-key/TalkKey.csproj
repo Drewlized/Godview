@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The app's real recording of one spoken request, against a pretend microphone in Program.cs. No sound is recorded. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>$(NoWarn);CS8669</NoWarn>
+  </PropertyGroup>
+  <ItemGroup><Compile Include="Program.cs;../../src/PacketOrder.cs;../../src/Input48.cs" /></ItemGroup>
+  <Target Name="TakeCapture" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <Taken>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../src/Voice.cs')), '    async Task&lt;float\[\]&gt; Capture\([\s\S]*?(?=\n    // Leave capacity for capture)').Value)</Taken>
+      <Lead>using System.Runtime.InteropServices%3B using NAudio.Wave%3B namespace DrewOrbit%3B sealed partial class Voice{</Lead>
+    </PropertyGroup>
+    <Error Condition="'$(Taken)' == ''" Text="Voice.Capture was not found in src." />
+    <WriteLinesToFile File="$(IntermediateOutputPath)Capture.g.cs" Overwrite="true" Lines="$(Lead);$([MSBuild]::Escape($(Taken)));}" />
+    <ItemGroup><Compile Include="$(IntermediateOutputPath)Capture.g.cs" /></ItemGroup>
+  </Target>
+</Project>
