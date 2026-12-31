@@ -33,10 +33,35 @@ public static partial class Desktop {
     }
     // One CJK character can be a whole word. One Latin letter is too little to act on.
     static bool TooShort(string name)=>name.Length==0 || name.Length==1 && name[0]<'\u2E80';
-    static bool ExactName(string requested,string label)=>requested==ControlName(label) || requested==Words(label) || Aliases(label).Contains(requested);
+    static bool Spelled(string requested,string label)=>requested==ControlName(label) || requested==Words(label) || Aliases(label).Contains(requested);
+    static bool ExactName(string requested,string label)=>Spelled(requested,label) || SameJoined(requested,label);
+    // Speech writes "login", "check out" and "whats new" where the screen says "Log in", "Checkout" and "What's new".
+    // One missing or extra space, or an apostrophe, is the same name. Five letters or more, so "a b" is never "ab",
+    // and "we at her" is never "Weather".
+    static bool SameJoined(string requested,string label){
+        // "PayNow" hides its risky word from the rules that read the label, so it must be found the careful way.
+        if(LastingEffect(requested) && !LastingEffect(label))return false;
+        string shown=ControlName(label.Replace("'","").Replace("\u2019",""));
+        var (longer,shorter)=requested.Length>=shown.Length?(requested,shown):(shown,requested);
+        if(shorter.Length<5 || longer.Length>shorter.Length+1)return false;
+        if(longer==shorter)return true;
+        for(int i=0;i<longer.Length;i++)if(longer[i]==' ' && longer.Remove(i,1)==shorter)return true;
+        return false;
+    }
+    // The request names this control in the words speech uses for it: "okay", "login", "privacy and security".
+    // A risky word in the spoken name must be readable on the control too. "PayNow" and "De&lete" hide theirs,
+    // so they are not named this way and keep their question. Words after the name are not part of it.
+    static bool SaidName(string goal,string label){
+        string asked=DirectLabel(goal);
+        if(asked.Length==0)asked=LiteralName(goal);
+        return asked.Length>0 && ExactName(asked,label) && (!LastingEffect(asked) || LastingEffect(label));
+    }
     static IEnumerable<string> Aliases(string label){
         if(Marks(label).Length>0)yield return Words(mark.Replace(Signs(label),m=>m.Value switch{"+"=>" plus ","-"=>" minus ",_=>m.Value}));
         if(label.Contains('&'))yield return Words(label.Replace("&","")); // An access key left in the name.
+        if(label.Contains('&'))yield return ControlName(label.Replace("&"," and ")); // Speech says "and" for "&".
+        // Speech writes the word out. Only the whole name counts, so "Okay, got it" is still found by its first word.
+        if(Words(label) is "ok" or "okay")yield return Words(label)=="ok"?"okay":"ok";
         // East Asian menus print the access key after the name.
         var bare=Regex.Replace(label,@"(?<=[\u2E80-\uD7FF\uF900-\uFAFF])\s*\(&?[A-Za-z0-9]\)","");
         if(bare!=label)yield return Words(bare);
@@ -54,17 +79,18 @@ public static partial class Desktop {
         return true;
     }
 
-    // A request that is nothing but one visible name, such as "Terms and conditions".
-    // The words that normally mark a second step are allowed only as part of it.
+    // A request that is nothing but one visible name, such as "Terms and conditions" or "Not interested".
+    // The words that normally mark a second step or a refusal are allowed only as the whole name of one control.
     static string LiteralName(string goal){
         var m=Regex.Match(Words(Actions.CommandText(goal)),@"^(?:click|press|tap|hit|select|choose|pick)(?: on)? (?:the )?(.+?)(?: button| link| tab)?$");
-        return m.Success && Regex.IsMatch(m.Groups[1].Value,@"\b(?:and|or|before|after)\b") &&
-            !Regex.IsMatch(m.Groups[1].Value,@"\b(?:then|except|not|never|don t|without|instead)\b")?m.Groups[1].Value:"";
+        return m.Success && Regex.IsMatch(m.Groups[1].Value,@"\b(?:and|or|before|after|then|except|not|don t|without|instead)\b")?m.Groups[1].Value:"";
     }
     static string LiteralTarget(View view,string goal){
         string name=LiteralName(goal);
         if(name.Length==0)return "";
-        var found=view.Items.Where(i=>Clickable(i.Kind) && Words(Named(i))==name && SameMarks(goal,Named(i))).Take(2).ToArray();
+        var found=view.Items.Where(i=>Clickable(i.Kind) && ExactName(name,Named(i)) && SameMarks(goal,Named(i))).Take(4).ToArray();
+        // "Log in or sign up" beside "Login or sign up": take the one written the way the request was heard.
+        if(found.Length>1 && found.Where(i=>Spelled(name,Named(i))).ToArray() is {Length:>0} spelled)found=spelled;
         return found.Length==1 && Unchanged(found[0])?Choose(view,goal,found[0],null):"";
     }
     static string Choose(View view,string goal,Item item,Item? reference){
@@ -115,8 +141,8 @@ public static partial class Desktop {
         var beside=wanted.Length==0?[]:fields.Select(f=>(Field:f,Caption:CaptionOf(view,f,captions)))
             .Where(p=>p.Caption!=null && wanted.Contains(p.Caption)).ToArray();
         if(beside.Length>1 && named.Length!=1){
-            why="More than one field goes with that label. Say “show numbers” to choose.";
-            return true;
+            if(Settle(view,goal,beside.Select(b=>b.Field).ToArray(),out why) is {} chosen)beside=beside.Where(b=>ReferenceEquals(b.Field,chosen)).ToArray();
+            else return true;
         }
         if(beside.Length==1){
             var (field,caption)=beside[0];
@@ -124,8 +150,12 @@ public static partial class Desktop {
             // caption only when the other field visibly has a different one.
             var other=named.Where(n=>!ReferenceEquals(n,field)).ToArray();
             if(other.Length>0 && !(other.Length==1 && CaptionOf(view,other[0],captions) is {} seen && Words(seen.Label)!=name)){
-                why="More than one field has that name. Say “show numbers” to choose.";
-                return true;
+                if(Settle(view,goal,[field,..other],out why) is not {} chosen)return true;
+                if(!ReferenceEquals(chosen,field)){
+                    id=Unchanged(chosen)?Choose(view,goal,chosen,null):"";
+                    if(id=="")why="That field changed before I could use it.";
+                    return true;
+                }
             }
             if(field.Label.Length==0 || !ExactName(name,field.Label))field.Caption=caption!.Label;
             id=Choose(view,goal,field,caption);
@@ -135,8 +165,9 @@ public static partial class Desktop {
         if(!asked)return false;
         if(named.Length==0)named=fields.Where(f=>LabelScore(name,Named(f))>0).ToArray();
         if(named.Length==0)return false;
-        if(named.Length>1)why="More than one field has that name. Say “show numbers” to choose.";
-        else if(!Unchanged(named[0]))why="That field changed before I could use it.";
+        if(named.Length>1 && Settle(view,goal,named,out why) is {} best)named=[best];
+        if(named.Length>1)return true;
+        if(!Unchanged(named[0]))why="That field changed before I could use it.";
         else id=Choose(view,goal,named[0],null);
         return true;
     }
@@ -176,7 +207,10 @@ public static partial class Desktop {
             var found=named.Select(i=>(Item:i,Place:row?RowLabel(view,i,place):Container(view,i,place)??RowLabel(view,i,place)))
                 .Where(p=>p.Place!=null).ToArray();
             if(found.Length==0)continue;
-            if(found.Length>1){why="More than one control there has that name. Say “show numbers” to choose.";return true;}
+            if(found.Length>1){
+                if(Settle(view,goal,found.Select(f=>f.Item).ToArray(),out why) is not {} chosen)return true;
+                found=found.Where(f=>ReferenceEquals(f.Item,chosen)).ToArray();
+            }
             id=Choose(view,goal,found[0].Item,found[0].Place);
             if(!ReferenceStable(view,found[0].Item) || !Unchanged(found[0].Item)){id="";why="That part of the window changed. Please try again.";}
             return true;
@@ -206,8 +240,9 @@ public static partial class Desktop {
             found.Add(owner);
         }
         if(found.Count==0)return false;
-        if(found.Count>1)why="I see "+found.Count+" cells with that text. Name the row too.";
-        else if(!found[0].Selectable)why="I found that cell, but the app gives me no way to select it.";
+        if(found.Count>1 && Settle(view,goal,found.ToArray(),out why) is {} best)found=[best];
+        if(found.Count>1)return true;
+        if(!found[0].Selectable)why="I found that cell, but the app gives me no way to select it.";
         else if(!Unchanged(found[0]))why="That cell changed before I could use it.";
         else id=Choose(view,goal,found[0],null);
         return true;
@@ -243,16 +278,44 @@ public static partial class Desktop {
 
     // An open menu is a separate, captionless window. UI Automation lists it under
     // the app window that owns it, but the window at that point is the menu.
+    // Qt programs such as OBS open a menu without saying whose it is. The process is compared below.
+    static bool LooseMenu(IntPtr h,IntPtr top)=>GetAncestor(top,3)==top && AutomationClass(top).Contains("QWindowPopup",StringComparison.Ordinal) && GetForegroundWindow() is var front && (front==h || front==top);
     static bool PopupOf(IntPtr h,IntPtr top){
-        if(top==IntPtr.Zero || top==h || !IsWindowVisible(top) || GetAncestor(top,3)!=h || (NativeStyle(top,-16)&0x00C00000)==0x00C00000)return false;
+        if(top==IntPtr.Zero || top==h || !IsWindowVisible(top) || GetAncestor(top,3)!=h && FastDesk.OwnerOf(top)!=h && !QtMenu(top) && !LooseMenu(h,top) || (NativeStyle(top,-16)&0x00C00000)==0x00C00000)return false;
         GetWindowThreadProcessId(h,out uint owner);
         GetWindowThreadProcessId(top,out uint pid);
         return pid==owner;
     }
+    // Programs made with Qt, such as OBS, open menus that Windows does not list under any window.
+    [GeneratedRegex(@"^Qt\d+QWindowPopup")] private static partial Regex QtPopup();
+    static bool QtMenu(IntPtr top){
+        var name=new StringBuilder(120);GetClassName(top,name,name.Capacity);
+        return GetAncestor(top,3)==top && QtPopup().IsMatch(name.ToString());
+    }
+    // An older menu is a window of its own. Read through the program's window, its items are called hidden.
+    static List<AutomationElement> ClassicMenuItems(IntPtr h,CacheRequest cache){
+        var menus=new List<IntPtr>();var items=new List<AutomationElement>();
+        EnumWindows((w,_)=>{if(AutomationClass(w)=="#32768" && PopupOf(h,w))menus.Add(w);return menus.Count<6;},IntPtr.Zero);
+        if(menus.Count==0)return items;
+        try{
+            using(cache.Activate())
+                foreach(var w in menus)
+                    foreach(AutomationElement a in AutomationElement.FromHandle(w).FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.MenuItem),
+                        new PropertyCondition(AutomationElement.IsOffscreenProperty,false),new PropertyCondition(AutomationElement.IsEnabledProperty,true))))items.Add(a);
+        }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){}
+        return items;
+    }
     // Receives still has to confirm that the point reaches this exact control.
     static bool OwnsPoint(IntPtr h,Item item,Point point){
         var top=TopAt(point);
-        return top==h || item.Kind=="MenuItem" && PopupOf(h,top);
+        if(top==h)return true;
+        if(item.Kind!="MenuItem"){
+            // The end of File Explorer's toolbar opens as a small window with buttons in it.
+            GetWindowThreadProcessId(h,out uint pid);
+            // So does the find bar of Edge, with its field.
+            if(!(item.Kind=="Button" && ProcessName(pid)=="explorer" || item.Kind=="Edit" && ProcessName(pid)=="msedge"))return false;
+        }
+        return PopupOf(h,top);
     }
 
     // Some WinForms tab strips list their tabs only when read from the end.

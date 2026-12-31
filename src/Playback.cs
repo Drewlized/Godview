@@ -43,7 +43,7 @@ public partial class Popup
             if(goal.Terms.Length>220 || goal.Terms.Any(char.IsControl))return "Please use a shorter video title.";
             var url=goal.Mode=="home" || visibleOnly?"https://www.youtube.com/":Desktop.TubeUrl(goal.Terms);
             videoAt=Now;
-            using(Process.Start(new ProcessStartInfo(url){UseShellExecute=true})){}
+            if(Intent.OpenSite?.Invoke(url,q)!=true)using(Process.Start(new ProcessStartInfo(url){UseShellExecute=true})){}
             for(int i=0;i<50;i++){
                 await Task.Delay(220,token);
                 h=Desktop.FindVideoWindow();
@@ -79,6 +79,12 @@ public partial class Popup
             token.ThrowIfCancellationRequested();
             videoAt=Now;
             videoQueue=result.Queue;
+            // Several videos could be meant. Name the best one and wait for a yes. "The second one" and a title still work.
+            if(result.Id==null && result.Message.StartsWith("Do you mean ",StringComparison.Ordinal) && result.Queue is {Entries.Length:>0} list){
+                var things=list.Entries.Take(10).Select(v=>new Candidate(Desktop.ShortTitle(v.Title),"",System.Drawing.Rectangle.Empty)).ToArray();
+                AskPick(things,Enumerable.Range(0,things.Length).ToArray(),0,new ChoiceClues("",null,null,default),(n,ct,_)=>Playback(new VideoGoal("index","",n+1),"play video "+(n+1),h,null,ct));
+                videoTitleUntil=Now+20000;
+            }
             if(goal.Mode is "point" or "search" or "play" && result.Id==null && (result.Options!=null || result.Message.Contains("Which title")))videoTitleUntil=Now+20000;
 
             return result.Message;

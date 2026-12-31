@@ -135,6 +135,7 @@ public static partial class Desktop{
             if(!OpenAt(h,corner))return null;
         var image=new Bitmap(area.Width,area.Height,PixelFormat.Format24bppRgb);
         try{
+            HiddenCover.Settle();
             using(var g=Graphics.FromImage(image))g.CopyFromScreen(area.Location,Point.Empty,area.Size);
             var bits=image.LockBits(new(Point.Empty,image.Size),ImageLockMode.ReadOnly,PixelFormat.Format24bppRgb);
             var rows=new byte[image.Width*3*image.Height];

@@ -14,18 +14,28 @@ public partial class Popup
     readonly DispatcherTimer cardTimer=new();
     bool cardNote,cardReview,cardReady,boxPlaced;
     Action? cardAction;
-    bool CardOpen=>mini && (cardNote || cardReview || boxOpen);
+    bool CardOpen=>mini && (cardNote || cardReview || boxOpen || newsOpen);
     double SmallHeight=>(miniStyle==2?135:miniStyle==0?249:259)+(CardOpen?CardRoom+(boxOpen?64:0):0);
 
+    // A running task reports its steps. They never take away a question that still waits for yes or no.
+    bool HeardWaits=>heardOpen is {} open && cardNote && cardAction!=null && Now-open.Asked<=HeardMs;
     void CardFor(string question,string answer){
-        cardAction=null;
+        if(HeardWaits && mode!=4)return;
+        heardOpen=null;cardAction=null;
         cardReview=mode==4;
-        bool spoken=Speak.IsChecked==true;
+        bool spoken=Speak.IsChecked==true && !Quiet;
+        shown=(question,answer,spoken);
         cardNote=!cardReview && SmallBar.NeedsCard(answer,spoken);
+        // The answer floats. A question keeps its card, so that it can be read in peace.
+        if(cardNote && !SmallBar.Asks(answer) && FloatReply(answer))cardNote=false;
+        else if(!Live && !cardNote && !cardReview)FloatReply(answer);
         if(cardReview || cardNote)FillCard(question,answer,SmallBar.Lifetime(answer,spoken));
         SyncCard();
     }
     void FillCard(string title,string text,int lifetime){
+        heardOpen=null;cardAction=null; // Another card ends the question.
+        CloseNews();
+        startCard=null;
         CardTitle.Text=title;CardTitle.ToolTip=title;
         CardText.Text=text.Trim();CardScroll.ScrollToTop();
         CardAction.Visibility=Visibility.Collapsed;
@@ -41,21 +51,23 @@ public partial class Popup
     // One message with one button, for a problem that needs a settings page.
     void Notice(string title,string text,string button,Action action){
         if(mode==4){Caption("Answer the question first.");return;} // Never replace the words beside an Approve button.
-        cardReview=false;cardNote=true;
+        cardReview=false;cardNote=true;ownShown=false;
         FillCard(title,text,45000);
         cardAction=action;CardAction.Content=button;CardAction.Visibility=Visibility.Visible;
         Caption(text);SyncCard();
     }
-    void ClearCard(){cardTimer.Stop();cardNote=false;cardAction=null;SyncCard();}
+    void ClearCard(bool invoking=false){if(!invoking)heardOpen=null;cardTimer.Stop();cardNote=ownShown=false;cardAction=null;startCard=null;SyncCard();}
     void CloseCard(object s,RoutedEventArgs e){
-        if(cardNote || !boxOpen){ClearCard();return;}
+        if(newsOpen){CloseNews();return;}
+        if(cardNote || !boxOpen){DropWindowsQuestion();StartDeclined();ClearCard();return;} // Closing the card is a no.
         Input.Clear();
         if(Desktop.Typing.Open)_=FinishTyping();else ShowBox(false);
     }
-    void CardActionClick(object s,RoutedEventArgs e){var action=cardAction;ClearCard();action?.Invoke();}
+    void CardActionClick(object s,RoutedEventArgs e){var action=cardAction;ClearCard(invoking:true);action?.Invoke();}
     void CaptionClick(object s,MouseButtonEventArgs e){
+        if(HideSetupLine())return;
         if(mode==4 || PillText.ToolTip is not string {Length:>SmallBar.Caption} full)return;
-        if(cardReview)return;
+        if(cardReview || HeardWaits)return;
         cardNote=true;
         FillCard("",full,SmallBar.Lifetime(full,false));SyncCard();
     }
@@ -65,12 +77,13 @@ public partial class Popup
         bool open=CardOpen;
         CardClose.Visibility=VisibleIf(!cardReview);
         CardScroll.Visibility=VisibleIf(cardNote || cardReview);
+        if(newsPane!=null)newsPane.Visibility=VisibleIf(newsOpen);
         // With only the text box open, the title line carries the caption.
-        if(boxOpen && !cardNote && !cardReview){
+        if(boxOpen && !cardNote && !cardReview && !newsOpen){
             CardAction.Visibility=Visibility.Collapsed;
             CardTitle.Text=Now<quietUntil?PillText.Text:"Type to Godview";
         }
-        if(open)CaptionPill.Visibility=Visibility.Collapsed;
+        if(open){CaptionPill.Visibility=Visibility.Collapsed;ShowNewsLine(false);}
         bool shown=SmallCard.Visibility==VisibleIf(open);
         if(shown && boxPlaced==boxOpen)return;
         boxPlaced=boxOpen;
@@ -97,20 +110,23 @@ public partial class Popup
     }
     void ShowBar(){
         if(modal)return;
+        EndOpening();
         previous=Desktop.Target(previous);
         if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
         if(!IsVisible){
             SetMini(true);
             bool activate=ShowActivated;
             try{ShowActivated=false;Show();}finally{ShowActivated=activate;}
+            MenuArrives(OpeningScore.MenuMoment.Show);
         }
-        if(!Live && session==null)Caption("Right-click for the menu and settings.");
+        if(!Live && session==null)Caption("Right-click for settings.");
     }
     void AskForVoiceSetup(){
         if(mode==4){Caption("Answer the question first.");return;}
         if(!mini && IsVisible){ShowAudio(true);return;} // Pressed inside the open menu.
         ShowBar();
-        Notice("Voice","Voice isn’t set up yet. It needs the speech models.","Set up voice",()=>ShowAudio(true));
+        if(startFilesOn){setupHidden=false;NoteCard("My speech files are still coming. You can type to me now.");return;}
+        Notice("Voice","Voice isn’t set up yet. It needs the speech models.","Set up voice",()=>GetFiles(false,false));
     }
     // Going back to another app folds the menu away. Unsent text and open
     // settings stay where they are.

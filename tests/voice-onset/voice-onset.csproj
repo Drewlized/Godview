@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/VoiceOnset.cs" />
+  </ItemGroup>
+  <!-- Runs the app's own checkpoint, taken from Live.cs, because Popup needs WPF. -->
+  <Target Name="Checkpoint" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <Source>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../src/Live.cs'))</Source>
+      <Body>$([System.Text.RegularExpressions.Regex]::Match($(Source), '    async Task TaskCheckpoint\([^{]*\{[\s\S]*?\n    \}').Value)</Body>
+    </PropertyGroup>
+    <Error Condition="'$(Body)' == ''" Text="TaskCheckpoint was not found in Live.cs" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)Checkpoint.cs" Overwrite="true" Lines="$([MSBuild]::Escape('namespace DrewOrbit%3B partial class Host{internal '));$([MSBuild]::Escape($(Body)));}" />
+    <ItemGroup><Compile Include="$(IntermediateOutputPath)Checkpoint.cs" /></ItemGroup>
+  </Target>
+</Project>

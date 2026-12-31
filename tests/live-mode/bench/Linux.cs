@@ -73,6 +73,13 @@ sealed unsafe class Screen:ILiveEyes,IMouseWire,ILiveKeys,IDisposable
         if(to is {} p)XTestFakeMotionEvent(hands,-1,p.X,p.Y,0);
         if(press is bool down)XTestFakeButtonEvent(hands,right?3u:1u,down?1:0,0);
         XSync(hands,0);return true;}}
+    // Live mode looks at the place of the mouse itself, so these stay quiet.
+    public IDisposable? Listen(Point at)=>null;
+    public Point? Taken()=>null;
+    public bool Pressed(bool right)=>false;
+    public bool Dragging(nint window)=>false;
+    public void Cancel(nint window){}
+    nint IMouseWire.Under(Point p)=>Front();
     public void Wait(int ms)=>Thread.Sleep(ms);
     public bool Press(char key){
         nuint sym=key switch{'←'=>0xff51,'↑'=>0xff52,'→'=>0xff53,'↓'=>0xff54,_=>char.ToLowerInvariant(key)};

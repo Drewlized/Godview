@@ -17,6 +17,8 @@ internal interface IFiles
     Task<(FoundFile[] Files,bool Partial)> Find(FileRequest request,CancellationToken token);
     /// <summary>Opens one file with its usual app, or says why not. Nothing here moves, changes or deletes a file.</summary>
     string? Open(FoundFile file);
+    /// <summary>Why this file can't be used now, or null.</summary>
+    string? Problem(FoundFile file)=>null;
 }
 
 /// <summary>
@@ -63,7 +65,7 @@ internal sealed class PcFiles:IFiles
         return (files.Select((f,i)=>f with{Downloaded=known[i]}).ToArray(),all);
     }
 
-    static string Downloads()=>Registered("{374DE290-123F-4565-9164-39C4925E467B}")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads");
+    internal static string Downloads()=>Registered("{374DE290-123F-4565-9164-39C4925E467B}")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads");
     static string? Registered(string name)
     {
         try{return OperatingSystem.IsWindows()?Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders",name,null) as string:null;}
@@ -175,6 +177,7 @@ internal sealed class PcFiles:IFiles
         if(!Local(file.Path) || !FileRequest.CanOpen(file.Path))return "I only open documents, pictures, sound and video that are on this PC.";
         return Describe(file.Path) is {} now && now.Created==file.Created?null:"That file has moved or changed since I listed it. Ask me again and I’ll look for it.";
     }
+    public string? Problem(FoundFile file)=>Refusal(file);
     public string? Open(FoundFile file)
     {
         if(Refusal(file) is {} problem)return problem;

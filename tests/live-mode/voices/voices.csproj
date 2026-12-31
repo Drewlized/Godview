@@ -4,7 +4,14 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- The second listener for "stop", when this version of the app has it. -->
+    <Second Condition="'$(Second)'==''">../../../src</Second>
+    <DefineConstants Condition="Exists('$(Second)/RoomStop.cs')">$(DefineConstants);ROOM</DefineConstants>
   </PropertyGroup>
+  <ItemGroup Condition="Exists('$(Second)/RoomStop.cs')">
+    <Compile Include="$(Second)/RoomStop.cs;$(Second)/MainVoice.cs;$(Second)/HushModel.cs;$(Second)/NearVoice.cs"/>
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" Version="1.28.0"/>
+  </ItemGroup>
   <ItemGroup>
     <Compile Include="../../../src/LiveGlide.cs;../../../src/LiveGlideEar.cs;../../../src/LiveMode.cs;../../../src/LiveModeLoop.cs;../../../src/LiveModePlan.cs;../../../src/LiveModeHearing.cs;../../../src/LiveModeSight.cs;../../../src/LiveModePairs.cs;../../../src/LiveModeBeat.cs;../../../src/MouseGesture.cs;../../../src/InspectionGuard.cs"/>
     <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.8"/>

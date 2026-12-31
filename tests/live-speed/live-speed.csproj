@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- Live mode's own files. The folder "live" is there in the version for a PC that doesn't have live mode yet. -->
+    <Live>../../src</Live>
+    <Live Condition="Exists('live/LiveModeLoop.cs')">live</Live>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs;Watching.cs;$(Live)/LiveMode.cs;$(Live)/LiveModeLoop.cs;$(Live)/LiveModePlan.cs;$(Live)/LiveModeHearing.cs;$(Live)/LiveModeSight.cs;$(Live)/LiveModePairs.cs;$(Live)/LiveModeBeat.cs;$(Live)/LiveGlide.cs;$(Live)/MouseGesture.cs;$(Live)/InspectionGuard.cs"/>
+    <!-- Only so that LiveModeHearing.cs builds. Nothing of it is used here, and no model is loaded. -->
+    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.8"/>
+  </ItemGroup>
+</Project>

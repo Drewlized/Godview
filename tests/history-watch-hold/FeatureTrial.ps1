@@ -3,7 +3,7 @@
 # startup and its real window procedure, on a private desktop with a temporary profile.
 # No microphone, speaker, screen capture, model, program, tray icon or shortcut is used:
 # those calls are replaced by recorders. Windows encryption and window affinity are real.
-param([ValidateSet('All','history','watch','hold','early','bar')][string]$Only='All',[string]$Source,[switch]$Trace)
+param([ValidateSet('All','history','watch','hold','early','bar')][string]$Only='All',[string]$Source,[switch]$Trace,[switch]$Parts)
 $ErrorActionPreference='Stop'
 $project=(Resolve-Path "$PSScriptRoot/../..").Path
 if(!$Source){$Source=Join-Path $project 'src'}
@@ -30,6 +30,8 @@ try{
     Set-Once 'Popup.cs' '    if(args.Contains("--virtual-pointer-target"))' '    if(args.Contains("--phase")){StartPhase();return;} if(args.Contains("--verify-typed-paint")){try{Feature.Control();}catch(Exception e){File.WriteAllText("trace.txt","controller: "+e);}return;}
     if(args.Contains("--virtual-pointer-target"))'
     $s=Get-Code 'Popup.cs'
+    # The trial has no speech models to load after the start.
+    $s=[regex]::Replace($s,'(clock\.Start\(\);)\r?\n(?:\s+PrepareMenuLight\(\);\r?\n)?\s+GetReadyToHear\(\);(?:\r?\n\s+PlayOpeningSoon\(\);)?','$1')
     $end=[regex]::Matches($s,'clock\.Start\(\);(\r?\n    \}\r?\n    async Task Prepare\(\))')
     if($end.Count -ne 1){throw 'Update the trial: end of startup'}
     $code['Popup.cs']=$s.Insert($end[0].Groups[1].Index,'await RunPhase();')
@@ -38,7 +40,7 @@ try{
     Set-Once 'Popup.cs' '[DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h,int id);' 'static bool UnregisterHotKey(IntPtr h,int id)=>Feature.Unregister(id);'
     Set-Once 'Popup.cs' 'Text=Edition.Name,Visible=true' 'Text="Godview",Visible=false'
     Set-Once 'HoldToTalkTurn.cs' '[DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);' 'static short GetAsyncKeyState(int key)=>Feature.Key(key);'
-    Set-Once 'ScreenWatchTurn.cs' 'tray?.ShowBalloonTip(6000,"Godview",message,Forms.ToolTipIcon.Info)' 'Feature.Balloon(message)'
+    Set-Once 'CallTurn.cs' 'tray?.ShowBalloonTip(6000,"Godview",message.Length>240?message[..240]+"…":message,Forms.ToolTipIcon.Info)' 'Feature.Balloon(message)'
     # Watch: the reader is supplied by the trial, and waiting runs a hundred times faster.
     Set-Once 'ScreenWatchTurn.cs' 'Desktop.WordsVisible(label,limit.Token)' 'Feature.Read(label,limit.Token)'
     Set-Once 'ScreenWatchTurn.cs' 'await Task.Delay(wait,token)' 'await Feature.Wait(wait,token)'
@@ -66,6 +68,10 @@ try{
     Set-Stub 'PageLinks.cs' 'internal static PageRequest? MatchPageTitle(nint h,string title,CancellationToken ct)' 'return null;'
     # Planning and effects.
     Set-Stub 'Operator.cs' 'public static async Task<Proposal> Next(' 'return await Feature.Next(token);'
+    # The second look at a step reads the real window. It has its own tests.
+    Set-Stub 'SecondCheckTurn.cs' 'SecondLook(string goal,IntPtr window,' 'await Task.CompletedTask;return (null,false);'
+    # Requests in several parts have their own test. -Parts keeps them, and adds the checks where both meet.
+    if(!$Parts){Set-Stub 'SeveralTurn.cs' 'async Task<string?> SplitRequest(' 'await Task.CompletedTask;return null;'}
     Set-Stub 'Desktop.cs' 'public static bool Automatic(' 'return true;'
     Set-Stub 'Desktop.cs' 'public static string Describe(IntPtr hwnd' 'return Feature.Describe(action,value);'
     Set-Stub 'Desktop.cs' 'public static void Execute(IntPtr hwnd' 'token.ThrowIfCancellationRequested();checkInput?.Invoke(false);Feature.Act(action+":"+value);return;'
@@ -94,8 +100,8 @@ try{
         $build=dotnet publish DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o app
         if($LASTEXITCODE){$build | Select-String 'error' | Select-Object -First 20 | Out-Host;throw 'Build failed'}
         $log=@()
-        foreach($group in $(if($Only -eq 'All'){'history','watch','hold','early','bar'}else{$Only})){
-            Set-Content only.txt $group -NoNewline
+        foreach($group in $(if($Parts){'history'}elseif($Only -eq 'All'){'history','watch','hold','early','bar'}else{$Only})){
+            Set-Content only.txt $(if($Parts){'history-parts'}else{$group}) -NoNewline
             $before=@(Get-ChildItem -Directory run-*).FullName
             powershell.exe -NoProfile -File ./PrivateDesktop.ps1 | Out-Null
             $run=Get-ChildItem -Directory run-* | Where-Object FullName -notin $before

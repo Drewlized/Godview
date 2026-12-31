@@ -106,13 +106,14 @@ internal static class Art
         {
             await GraphicsGuard.Started.WaitAsync(token).ConfigureAwait(false);
             if (GraphicsGuard.Paused) throw new IOException(CardResting);
+            if (CardWatch.Aside) throw new IOException("Another program needs the graphics card, and making images needs it too. I can make them when that program is closed.");
             await Task.Run(() => Verify(token), token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             var (w,h) = Regex.IsMatch(prompt, @"(?i)\b(?:phone wallpaper|vertical|portrait orientation|9[: ]16)\b") ? (720,1280) :
                         Regex.IsMatch(prompt, @"(?i)\b(?:widescreen|horizontal|panoram\w*|wallpaper|16[: ]9|landscape orientation)\b") ? (1280,720) :
                         (1024,1024);
-            string name = $"Orbit {DateTime.Now:yyyy-MM-dd HHmmss} {Guid.NewGuid().ToString("N")[..8]}.png";
-            scratch = Directory.CreateTempSubdirectory("Orbit-art-").FullName;
+            string name = $"Godview {DateTime.Now:yyyy-MM-dd HHmmss} {Guid.NewGuid().ToString("N")[..8]}.png";
+            scratch = Directory.CreateTempSubdirectory("Godview-art-").FullName;
             string raw = Path.Combine(scratch, "frame.png");
             string promptPath = Path.Combine(scratch, "description.txt");
             await File.WriteAllTextAsync(promptPath, prompt, new UTF8Encoding(false), token).ConfigureAwait(false);
@@ -132,7 +133,7 @@ internal static class Art
             start.Environment.Remove("GGML_BACKEND_PATH");
             start.Environment["HF_HUB_OFFLINE"] = "1";
             start.Environment["HTTP_PROXY"] = start.Environment["HTTPS_PROXY"] = "http://127.0.0.1:1";
-            using var turn = await GraphicsTurn.Take(token).ConfigureAwait(false);
+            using var turn = await GraphicsTurn.Take(token, others: TimeSpan.FromSeconds(45)).ConfigureAwait(false);
             // Nothing else can load from here on, so two models never share the card.
             if (makeRoom != null) await makeRoom().ConfigureAwait(false);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -141,6 +142,7 @@ internal static class Art
             token.ThrowIfCancellationRequested();
             if (GraphicsGuard.Paused) throw new IOException(CardResting);
             using var gpu = Process.Start(start) ?? throw new IOException("Could not start the local image worker.");
+            bool stuck = false;
             // Drain both streams to avoid blocking a long render, without retaining the prompt in a log.
             var stdout = gpu.StandardOutput.BaseStream.CopyToAsync(Stream.Null);
             var stderr = gpu.StandardError.BaseStream.CopyToAsync(Stream.Null);
@@ -151,12 +153,13 @@ internal static class Art
             catch (OperationCanceledException)
             {
                 if (!gpu.HasExited) try { gpu.Kill(true); } catch (InvalidOperationException) { }
-                await gpu.WaitForExitAsync().ConfigureAwait(false);
+                stuck = !await ModelRetirement.Within(gpu.WaitForExitAsync(), 5000).ConfigureAwait(false);
+                if (stuck) GraphicsGuard.EngineLost();
                 token.ThrowIfCancellationRequested();
                 if (GraphicsGuard.Paused) throw new IOException(CardResting);
                 throw new TimeoutException("The image took too long. Try again after closing other GPU apps.");
             }
-            finally { await Task.WhenAll(stdout,stderr).ConfigureAwait(false); }
+            finally { if (!stuck) await Task.WhenAll(stdout,stderr).ConfigureAwait(false); }
             token.ThrowIfCancellationRequested();
             if (gpu.ExitCode != 0 || !File.Exists(raw)) throw new IOException("The image worker stopped. Free some GPU memory and try again.");
             using (var png = File.OpenRead(raw))

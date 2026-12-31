@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
+  <ItemGroup><Compile Include="Program.cs"/><Compile Include="../../src/ScreenNotes.cs"/><Compile Include="../../src/Spot.cs"/><Compile Include="../../src/SpotCopies.cs"/><Compile Include="../../src/SpotPlace.cs"/><Compile Include="../../src/SpotSheet.cs"/><Compile Include="../../src/SpotWords.cs"/><Compile Include="../../src/ScreenSecrets.cs"/><Compile Include="../../src/ScreenQuestion.cs"/><Compile Include="../../src/ScreenFacts.cs"/></ItemGroup>
+</Project>

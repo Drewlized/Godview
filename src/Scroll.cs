@@ -147,19 +147,20 @@ public static partial class Desktop
             if(box.IsEmpty || box.Width<48 || box.Height<48)continue;
             if(browser){
                 if(deepest==null || ScrollAncestor(deepest,node,token))deepest=node;
-                else if(!ScrollAncestor(node,deepest,token))throw Error("I see two scrollable areas. Which panel do you mean?");
+                // Two separate panels: the one under the mouse, otherwise the larger one.
+                else if(!ScrollAncestor(node,deepest,token)){if(PreferPanel(node.Cached.BoundingRectangle,deepest.Current.BoundingRectangle))deepest=node;else continue;}
                 if(centerOwner!=null)continue;
             }
             var p=new Point((int)(box.X+box.Width*.5),(int)(box.Y+box.Height*.5));
             if(!OwnsScroll(node,p,h,token,horizontal))continue;
             if(choice!=null){
-                if(!browser)throw Error("I see two scrollable areas. Which panel do you mean?");
-                if(!ScrollAncestor(choice.Value.Owner,node,token))continue;
+                if(!ScrollAncestor(choice.Value.Owner,node,token) && !PreferPanel(box,choice.Value.Owner.Current.BoundingRectangle))continue;
             }
             choice=(node,p);
         }
         if(centerOwner!=null)return(centerOwner,center);
-        return choice??throw Error("No visible scrollable area in this window.");
+        if(choice==null && options.Count==0)throw new NoScrollPatternException();
+        return choice??throw Error(NothingScrolls);
     }
     // Never reduce page identity to a 32-bit hash. A tab change can
     // preserve the URL and reuse the same renderer window.
@@ -220,14 +221,16 @@ public static partial class Desktop
             bool horizontal=repeat?previous!.Horizontal:value.StartsWith("scroll left",StringComparison.Ordinal)||value.StartsWith("scroll right",StringComparison.Ordinal);
             before?.Invoke();RequireScrollLease(token);BrowserFocus(h,token);RequireFocus(h);
             var idle=Measure();
-            var (owner,p)=VisibleScroll(h,bounds,token,horizontal);
-            var page=ScrollPage(h,owner,token);
-            var key=string.Join(".",owner.GetRuntimeId());
             bool up=repeat?previous!.Up:value.StartsWith("scroll up",StringComparison.Ordinal)||value.StartsWith("scroll left",StringComparison.Ordinal);
             bool small=value.Contains(" small"),smooth=value.Contains(" smooth");
             // A bare continuation keeps the last verified step size/cadence.
             // Explicit modifiers or a fresh direction select a new cadence.
             if(repeat && !small && !smooth){small=previous!.Small;smooth=previous.Smooth;}
+            AutomationElement owner;Point p;
+            try{(owner,p)=VisibleScroll(h,bounds,token,horizontal);}
+            catch(NoScrollPatternException){return PlainScroll(h,pid,bounds,idle,up,horizontal,small,smooth,repeat?previous:null,expired,token,before);}
+            var page=ScrollPage(h,owner,token);
+            var key=string.Join(".",owner.GetRuntimeId());
             var scroll=(ScrollPattern)owner.GetCurrentPattern(ScrollPattern.Pattern);
             // The compositor can round the last few pixels after UIA reports a
             // settled frame. Allow up to 4% of one viewport in the same pane.

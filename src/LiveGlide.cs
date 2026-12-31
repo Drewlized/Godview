@@ -54,9 +54,11 @@ internal sealed record GlideRequest(string Kind,int Way,string Name,double Pace)
 /// <param name="Speed">Times the speed before the sentence.</param>
 /// <param name="Way">1 or -1 for a named direction, 2 for the other way round, 0 for no change.</param>
 /// <param name="Nudge">Small steps of their own. "More" goes on in the direction it moves, so it has no fixed sign.</param>
-internal sealed record GlideSteer(double Speed=1,int Way=0,int Nudge=0,bool Relative=true,bool? Moves=null,bool Stop=false,bool Done=false)
+internal sealed record GlideSteer(double Speed=1,int Way=0,int Nudge=0,bool Relative=true,bool? Moves=null,bool Stop=false,bool Done=false,bool Maybe=false)
 {
     internal static readonly GlideSteer Nothing=new();
+    /// <summary>It waits because of a sound that nobody could read. If nothing more comes, it goes on by itself.</summary>
+    static readonly GlideSteer Doubt=new(Moves:false,Maybe:true);
     const string Small=@"(?:just )?(?:(?:a )?(?:tiny |little |wee )?(?:little|bit|touch|tad|hair|smidge|smidgen|notch|step)(?: bit)?|one (?:notch|step|line)|(?:a )?(?:couple|few)(?: of)? (?:lines|notches|steps)|slightly|some)";
     const string Big=@"(?:(?:a )?(?:whole )?lot|much|way|far)";
     const string Verb=@"(?:(?:(?:start|keep(?: on)?|try) )?(?:(?:go|scroll|move|head|zoom|slide|pull|keep|come|coming|get|make|turn|bring|take|do|drag|push|nudge|bump|crank|ramp|ease|creep|back|send|speed|slow|going|scrolling|moving|zooming|turning|sliding|dragging|pulling)(?: (?:it|this|that))?)(?: (?:back|on|over|all the way))?|start|keep) ";
@@ -88,6 +90,7 @@ internal sealed record GlideSteer(double Speed=1,int Way=0,int Nudge=0,bool Rela
     /// <summary>Null when it isn't about the movement, such as somebody who reads aloud or talks to someone else.</summary>
     /// <param name="final">False while the sentence goes on. Then its last words may still be unfinished.</param>
     internal static GlideSteer? Read(string words,bool final,string kind){
+        if(words==GlideWords.Unknown)return Doubt;
         string rest=Regex.Replace(SpokenOrder.Plain(words),@"\b(that|there|it|let)s\b|\bdont\b|\byoure\b",m=>m.Value switch{"dont"=>"don t","youre"=>"you re",_=>m.Groups[1].Value+" s"});
         if(rest=="")return null;
         if(rest.Split(' ').Length>12)return null;
@@ -161,6 +164,8 @@ internal sealed class GlideWords(string kind)
 {
     /// <summary>A short sound that could have been anything. Nobody could read it, so it counts as "wait".</summary>
     internal const string Unknown="?";
+    /// <summary>The same, but something in it sounded like "stop". Then it waits until the person says more.</summary>
+    internal const string Likely="?!";
     const string Pause="wait";
     // What speech models write for "stop", "wait", "enough", "hold on" and "that's good". Words that are common in ordinary talk aren't here.
     const string Like=@"(?:un)?st[ao][bp]+(?:it|er|ed|ing|s)?|stu[bmp]*|sto|snob|snub|daub|wait|wade|weight|pause|paws|enough|enuf|hold on|cold on|old on|halt|cancel|quit|that s good|that s enough|that good|freeze|whoa|woah";
@@ -182,10 +187,16 @@ internal sealed class GlideWords(string kind)
     internal static bool Near(string words)=>Plain(words) is var one && Regex.IsMatch(one,"^(?:s(?:t[aeiou]|c[aou]|l[ao]p|n[aou])[a-z]{1,3}|white|way|wave)$") && !Stops(one) && !Kinds.Any(k=>Orders(GlideSteer.Meant(one,k),k));
     /// <summary>No word at all, or one that sounds a little like "stop".</summary>
     internal static bool Doubtful(string words)=>Plain(words).Replace(" ","") is var one && (one.Length<=1 || Count(Plain(words))==1 && Regex.IsMatch(one,"^(?:s[tcpkn]|[sdt]h?[aou][mnpbf])"));
+    /// <summary>One or two short words. "Yeah" and "okay" are what the reader likes to hear in any video, so they don't count.</summary>
+    internal static bool Brief(string words)=>Plain(words) is var said && Count(said)<=2 && said.Length<=10 && !Regex.IsMatch(said,"^(?:yeah|okay|o k|ok|mm.*)$");
     internal static bool Short(string words)=>Count(Plain(words))<=4;
+    // What the readers make of a "stop" they didn't catch: stuff, still, stalk, scope, snap, start, dop, shot.
+    static readonly Regex Alike=new(@"\b(?:s[tckpn][a-z]{1,6}|sh?[aou][bptd]|[dt][aou][pb]{1,2})\b",RegexOptions.CultureInvariant);
+    internal static bool CouldBeStop(string words)=>Plain(words) is var said && Count(said)<=3 && Alike.IsMatch(said);
     /// <summary>The words that count now, or null when they bring nothing new.</summary>
     internal string? Take(string words,bool final,bool early){
-        if(words==Unknown){halted=true;return quick=Pause;}
+        if(words==Likely){halted=true;return quick=Pause;}
+        if(words==Unknown){halted=true;return quick=quick==Pause?Pause:Unknown;}
         string plain=Plain(words),meant=GlideSteer.Meant(plain,kind);
         if(early){
             if(Orders(meant,kind)){halted=GlideSteer.Read(meant,true,kind) is {Moves:false} or {Stop:true} or {Done:true};return quick=meant;}
@@ -194,6 +205,7 @@ internal sealed class GlideWords(string kind)
         }
         string now=final?meant:plain;
         if(quick!=""){
+            if(quick==Unknown && CouldBeStop(plain))quick=Pause;
             // The ordinary way is a little behind, and says the same words again from their beginning.
             if(!final && quick.StartsWith(plain,StringComparison.Ordinal))return null;
             // It may also have heard a short order less well. A longer sentence was no order, and takes it back.
@@ -203,8 +215,22 @@ internal sealed class GlideWords(string kind)
         }
         else if(!Orders(now,kind) && (Stops(plain) || final && EndsWithStop(plain)))now=Pause;
         if(final){quick="";halted=false;}
-        return now;
+        return now==Unknown?null:now; // It already waits for that, or has gone on.
     }
+}
+
+/// <summary>
+/// A pause for a sound that nobody could read. A real "stop" is mostly recognized a moment later, and then it stays. Otherwise the
+/// movement goes on by itself, but only once: whoever says something again soon after means it.
+/// </summary>
+internal sealed class DoubtfulPause
+{
+    internal const int Lasts=1200,Again=4000;
+    long at=-1,went=-Again;
+    internal void Starts(long now){if(at<0 && now-went>=Again)at=now;}
+    internal void Ends()=>at=-1;
+    /// <summary>True once, when it is time to go on.</summary>
+    internal bool Over(long now){if(at<0 || now-at<Lasts)return false;at=-1;went=now;return true;}
 }
 
 /// <summary>What is moved. Everything about the window itself is checked by the loop before each step.</summary>
@@ -229,13 +255,15 @@ internal sealed partial class LiveLoop
         // Before the sentence that is being said now, so that a sentence which turns into something else can be taken back.
         sealed record State(double Speed,int Way,bool Moves);
         State now=new(want.Pace,want.Way,true),before=new(want.Pace,want.Way,true);
-        long sentence=long.MinValue,at=-1,rested=-1,doneAt=-1;double owed,nudge,stepped;int limit;
+        long sentence=long.MinValue,at=-1,rested=-1,doneAt=-1;double owed,nudge,stepped;int limit;readonly DoubtfulPause doubt=new();
         // Points or percent a second, clicks a second for zooming.
         readonly double pace=want.Kind switch{"scroll"=>55,"zoom"=>1.2,"slider"=>8,_=>6},small=want.Kind switch{"scroll"=>110,"zoom"=>1,"slider"=>3,_=>4};
         internal override void Heard(LiveWords words){
             if(words.Began!=sentence){sentence=words.Began;before=now;stepped=0;}
             doneAt=-1;
             var steer=GlideSteer.Read(words.Text,words.Final,want.Kind);
+            if(steer is {Maybe:true}){if(now.Moves){now=now with{Moves=false};doubt.Starts(Loop.Now);}return;}
+            doubt.Ends();
             // Somebody reads aloud or talks to someone else. Whatever its first words did is taken back.
             if(steer==null){now=before;Step(0);return;}
             if(steer.Stop){Loop.over=new("Stopped.",true);return;}
@@ -250,6 +278,7 @@ internal sealed partial class LiveLoop
             long t=Loop.Now;double passed=at<0?0:Math.Min(100,t-at)/1000.0;at=t;
             if(doneAt>=0 && t-doneAt>=Settle){Loop.over=new("Okay, I left it there.",true);return;}
             if(Loop.hold?.Invoke()==true)return;
+            if(doubt.Over(t)){now=now with{Moves=true};before=before with{Moves=true};Loop.note?.Invoke("nothing more came, so it goes on");}
             if(now.Moves && limit!=now.Way){owed+=now.Way*pace*now.Speed*passed;Loop.useful=t;rested=-1;}
             else{
                 if(rested<0)rested=t;

@@ -47,3 +47,11 @@
 43	repair	Open the sixth tab, not the sixth, the fifth.	tab:5
 44	asks	Open the fifth tab, not the second, the third.	none
 45	desktop-everyday	Check for Windows updates.	path:ms-settings:windowsupdate
+46	desktop-replies	Close Spotify. || No no, don't close it. || Yes.	none
+47	desktop-replies	Close Spotify. || Yeah, close it.	window:close:spotify
+48	desktop-replies	Close Spotify. || Yeah, close Notepad. || No.	none
+49	desktop-replies	Turn off the Wi-Fi. || Yes, turn it off.	radio:wifi:off
+50	desktop-replies	Turn off the Wi-Fi and the Bluetooth. || Yes, turn off the Wi-Fi.	none
+51	desktop-replies	Turn it up to ninety. || Yeah, turn it up.	volume:90
+52	desktop-replies	Turn it up to ninety. || That's enough. || Yes.	none
+54	desktop-replies	Close this tab, I don't need it anymore.	tab:close

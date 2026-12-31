@@ -14,8 +14,8 @@ public static class PublicLibrary{
     public sealed record Query(string Topic,bool Github,bool Explicit,bool Refresh);
     public sealed record Entry(string Name,string Text,string Link,DateTime Retrieved);
     static readonly HttpClient client=new(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){Timeout=TimeSpan.FromSeconds(6),MaxResponseContentBufferSize=1024*1024};
-    static PublicLibrary(){client.DefaultRequestHeaders.UserAgent.ParseAdd("DrewOrbit/1.0 (personal desktop reference lookup)");}
-    static string Folder=>Path.Combine(AppPaths.LocalDataRoot,"Drew Orbit","References");
+    static PublicLibrary(){client.DefaultRequestHeaders.UserAgent.ParseAdd("Godview/1.0 (personal desktop reference lookup)");}
+    static string Folder=>AppPaths.Data("References");
     public static Query? Parse(string q){
         q=q.Trim().TrimEnd('?','!','.');
         var m=Regex.Match(q,@"(?i)^(?:(?:please|can you|could you|would you|orbit) )*(?<verb>look up|research|check wikipedia for|search github for|find on github|tell me about|what is|what are|who was|who is|explain|define|what's|refresh research on) (?:the )?(?<topic>.{2,110}?)(?: (?<site>on github|online|on wikipedia))?$");

@@ -13,7 +13,7 @@ namespace DrewOrbit;
 /// Every part must be understood. If one is not, the whole sentence keeps its existing route,
 /// so a request is never carried out by half without the person knowing.
 /// </summary>
-internal sealed record WindowsPlan(WindowsControl[] Controls,WindowsSettings.Request? Page,string? Question=null)
+internal sealed record WindowsPlan(WindowsControl[] Controls,WindowsSettings.Request? Page,string? Question=null,WindowsSettings.Page? Next=null)
 {
     const string Device=@"(?:wifi|bluetooth)";
 
@@ -35,7 +35,7 @@ internal sealed record WindowsPlan(WindowsControl[] Controls,WindowsSettings.Req
         var parts=Regex.Split(q,@"\s*,?\s+(?:and then|and also|and|then|plus)\s+|\s*[,;]\s+",RegexOptions.IgnoreCase).Where(x=>x.Trim().Length>0).ToArray();
         if(parts.Length is <2 or >3)return null;
         var controls=new List<WindowsControl>();
-        WindowsSettings.Request? page=null;string? extra=null;
+        WindowsSettings.Request? page=null;WindowsSettings.Page? extra=null;
         string lead="",device="";
         foreach(string raw in parts){
             string part=WindowsSettings.RequestWords(Regex.Replace(raw,@"(?i)^\s*(?:both|also|then) ",""));
@@ -51,15 +51,15 @@ internal sealed record WindowsPlan(WindowsControl[] Controls,WindowsSettings.Req
             if(control==null && opened==null)return null;
             if(control!=null){controls.Add(control);if(control.Kind is "wifi" or "bluetooth")device=control.Kind;}
             else if(page==null)page=opened;
-            else if(page.Page!=opened!.Page)extra=opened.Page.Title;
+            else if(page.Page!=opened!.Page)extra??=opened.Page;
             if(opened?.Page.Uri is "ms-settings:bluetooth")device="bluetooth";
             if(opened?.Page.Uri is "ms-settings:network-wifi")device="wifi";
             var verb=Regex.Match(part,@"^(?:(?:turn|switch|shut) (?:back )?(?:on|off)|enable|disable|restart|open|show me|show|go to|pause) ");
             if(verb.Success)lead=verb.Value;
         }
         var plan=Of(controls,page);
-        // Settings has one window. A second page would replace the first before anyone read it.
-        return extra==null || plan.Question!=null?plan:plan with{Question=$"Settings shows one page at a time. Which one first, {page!.Page.Title} or {extra}?"};
+        // Settings has one window. A second page would replace the first before anyone read it, so it waits for its name.
+        return extra==null || plan.Question!=null?plan:plan with{Next=extra};
     }
 
     internal static WindowsPlan Of(IEnumerable<WindowsControl> controls,WindowsSettings.Request? page)
@@ -228,7 +228,7 @@ Examples:
         if(kept.Count>1 && (kept.Any(x=>x.StartsWith("problem ",StringComparison.Ordinal)) || kept.Count(x=>x.StartsWith("settings ",StringComparison.Ordinal))>1))return null;
         bool problem=kept[0].StartsWith("problem ",StringComparison.Ordinal);
         // A question or a report never acts. "Why is there no sound" may still open its checklist, which only asks.
-        if(SpokenRepair.IsConversation(text) && !(problem && Regex.IsMatch(said,@"^(?:why|is|are)\b")))return null;
+        if((SpokenRepair.IsConversation(text) || PlainSpeech.Talk(text)) && !(problem && Regex.IsMatch(said,@"^(?:why|is|are)\b")))return null;
         if(problem)return kept[0];
         if(kept.Any(x=>!Requests(text,x)))return null;
         if(!Covers(text,kept.Count) && !kept.Any(x=>x.EndsWith(" restart",StringComparison.Ordinal)))return null;
@@ -266,6 +266,9 @@ Examples:
             case "music":
                 return rest is "play" or "pause" or "next" or "previous" or "what" && Said(Mentions[kind]) && !Said(@"\bnot\b")?item:null;
             case "settings":
+                // "Open up pet" names no page. "Open" alone let every answer through.
+                if(Said(@"\b(?:open|launch|start) (?:up )?(?:my |the )?\w+(?: \w+)?$") && !Said(@"\bsettings?\b") &&
+                   !Topics.Value.IsMatch(Regex.Replace(said,@"\b(?:open|launch|start)\b"," ")))return null;
                 return Said(Asks) && WindowsSettings.Find(rest) is {} page?"settings "+page.Title.ToLowerInvariant():null;
             case "problem":
                 return WindowsProblems.All.Value.Any(p=>p.Id==rest) && Mentions.TryGetValue(rest,out var about) && Said(about)?item:null;

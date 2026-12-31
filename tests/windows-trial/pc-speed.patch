@@ -1,0 +1,2689 @@
+From 2d5e12479a3478e1923f8464499cf489108e81c0 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 06:16:49 +0000
+Subject: [PATCH] A silent test of how fast live mode reacts
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01J1NaA6uikiauBAPGFKHw5L
+---
+ tests/live-speed/Program.cs              | 175 +++++++++++
+ tests/live-speed/Watching.cs             | 154 +++++++++
+ tests/live-speed/live-speed.csproj       |  22 ++
+ tests/live-speed/live/InspectionGuard.cs |  64 ++++
+ tests/live-speed/live/LiveGlide.cs       | 303 ++++++++++++++++++
+ tests/live-speed/live/LiveMode.cs        |  45 +++
+ tests/live-speed/live/LiveModeBeat.cs    | 260 ++++++++++++++++
+ tests/live-speed/live/LiveModeHearing.cs | 253 +++++++++++++++
+ tests/live-speed/live/LiveModeLoop.cs    | 375 ++++++++++++++++++++++
+ tests/live-speed/live/LiveModePairs.cs   | 156 ++++++++++
+ tests/live-speed/live/LiveModePlan.cs    | 123 ++++++++
+ tests/live-speed/live/LiveModeSight.cs   | 265 ++++++++++++++++
+ tests/live-speed/live/MouseGesture.cs    | 380 +++++++++++++++++++++++
+ 13 files changed, 2575 insertions(+)
+ create mode 100644 tests/live-speed/Program.cs
+ create mode 100644 tests/live-speed/Watching.cs
+ create mode 100644 tests/live-speed/live-speed.csproj
+ create mode 100644 tests/live-speed/live/InspectionGuard.cs
+ create mode 100644 tests/live-speed/live/LiveGlide.cs
+ create mode 100644 tests/live-speed/live/LiveMode.cs
+ create mode 100644 tests/live-speed/live/LiveModeBeat.cs
+ create mode 100644 tests/live-speed/live/LiveModeHearing.cs
+ create mode 100644 tests/live-speed/live/LiveModeLoop.cs
+ create mode 100644 tests/live-speed/live/LiveModePairs.cs
+ create mode 100644 tests/live-speed/live/LiveModePlan.cs
+ create mode 100644 tests/live-speed/live/LiveModeSight.cs
+ create mode 100644 tests/live-speed/live/MouseGesture.cs
+
+diff --git a/tests/live-speed/Program.cs b/tests/live-speed/Program.cs
+new file mode 100644
+index 0000000..7492c3e
+--- /dev/null
++++ b/tests/live-speed/Program.cs
+@@ -0,0 +1,175 @@
++using System;
++using System.Collections.Generic;
++using System.Diagnostics;
++using System.Drawing;
++using System.IO;
++using System.Linq;
++using System.Runtime.InteropServices;
++using System.Threading;
++using Forms=System.Windows.Forms;
++
++namespace DrewOrbit;
++
++// How fast live mode reacts on this PC, and how much of the processor and the graphics card it takes. It opens one small window of its own that
++// never takes the front. Live mode's own loop watches it. The mouse is a made-up one, so the real mouse, the keyboard and the sound aren't used.
++// No model is loaded, no picture is saved and nothing in Windows changes. Esc ends it, and it ends on its own within 75 seconds.
++static class SpeedTrial
++{
++    const int Longest=75_000;
++    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
++    [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
++    static readonly object gate=new();static StreamWriter? file;
++    static void Log(string text){lock(gate){Console.WriteLine(text);file?.WriteLine(text);file?.Flush();}}
++    static double Clock()=>(DateTime.UtcNow-DateTime.UnixEpoch).TotalMilliseconds;
++    static readonly System.Globalization.CultureInfo Plain=System.Globalization.CultureInfo.InvariantCulture;
++
++    [STAThread] static int Main(string[] args){
++        System.Globalization.CultureInfo.CurrentCulture=Plain;
++        Forms.Application.SetHighDpiMode(Forms.HighDpiMode.PerMonitorV2);
++        if(args.Length>0 && args[0]=="--window"){ShowWindow();return 0;}
++        file=new StreamWriter("result.txt",false);
++        // 5 to 7: ordinary use, also with quiet hours. Everything else is a full-screen program, a presentation or a locked PC.
++        if(SHQueryUserNotificationState(out int state)!=0 || state is not (5 or 6 or 7)){Log($"NOT STARTED A full-screen program is open or the PC is locked ({state})");return 3;}
++        using var window=Process.Start(new ProcessStartInfo(Environment.ProcessPath!,"--window"){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true})!;
++        void End(string why,int code){Log(why);try{window.Kill();}catch(Exception){}Environment.Exit(code);}
++        // Only asks whether Esc is down. The key still goes to the program the person is using.
++        new Thread(()=>{
++            for(long end=Environment.TickCount64+Longest;;Thread.Sleep(15)){
++                if(GetAsyncKeyState(27)<0)End("STOPPED Esc",2);
++                if(Environment.TickCount64>end)End("STOPPED It took too long",2);
++            }
++        }){IsBackground=true}.Start();
++        int bad=0;
++        try{bad=Measure(window);}catch(Exception e){bad++;Log("FAIL "+e.ToString().ReplaceLineEndings(" "));}
++        End((bad==0?"PASS":"FAIL")+" speed trial",bad==0?0:1);
++        return 1;
++    }
++    sealed class Silent:ILiveEars{public int Hear(float[] into,out long at){at=0;return 0;}}
++    sealed class PretendHand(Action moved):IGlideHand{public double Least=>1;public bool Presses=>false;public bool Move(double by){moved();return true;}public void Dispose(){}}
++    static int Measure(Process window){
++        nint h=0;var news=new List<(string What,double At)>();
++        new Thread(()=>{while(window.StandardOutput.ReadLine() is {} l){if(l.StartsWith("window "))h=nint.Parse(l[7..]);else{var p=l.Split(' ');lock(news)news.Add((p[0],double.Parse(p[1],Plain)));}}}){IsBackground=true}.Start();
++        void Say(string text){lock(window){window.StandardInput.WriteLine(text);window.StandardInput.Flush();}}
++        for(int i=0;i<800 && Volatile.Read(ref h)==0;i++)Thread.Sleep(10);
++        if(h==0)throw new Exception("The test window didn’t open.");
++        Log($"SETUP {Environment.OSVersion.VersionString} · processors {Environment.ProcessorCount}");
++        Thread.Sleep(1500);
++        using var load=new Load();if(load.NoGraphics!=null)Log("NOT TESTED graphics card · its counters can’t be read: "+load.NoGraphics);
++        using var eyes=new OwnWindowEyes(h);int bad=0;
++        // The same PC without live mode, with the same window drawing the same things, before and after.
++        (double Own,double Whole,double? Card) Part(string what,int ms,Action? work=null){
++            Say(what);Thread.Sleep(600);load.Begin();long until=Environment.TickCount64+ms;work?.Invoke();
++            int left=(int)(until-Environment.TickCount64);if(left>0)Thread.Sleep(left);return load.End();
++        }
++        string Busy((double Own,double Whole,double? Card) with,(double Own,double Whole,double? Card) without)=>
++            $"live mode takes {with.Own:0}% of one core ({with.Own/Environment.ProcessorCount:0.0}% of the processor) · whole PC {without.Whole:0.0}% without it, {with.Whole:0.0}% with it"+
++            (with.Card is {} a && without.Card is {} b?$" · graphics card {b:0.0}% without it, {a:0.0}% with it":" · graphics card not known");
++        // ---- A button that becomes ready again and again
++        {
++            var calm=Part("buttons",6000);
++            eyes.Looks.Clear();lock(eyes.Lists)eyes.Lists.Clear();var presses=new List<double>();int wrong=0;long looks=0;lock(news)news.Clear();
++            var mouse=new PretendMouse(h,p=>{lock(presses)presses.Add(Clock());},_=>Say("press"));
++            var plan=LivePlan.Read("""{"do":"repeat","start":"","press":"Next","me":"Max","order":"stop","then":"Leave"}""","Keep pressing Next until a voice tells Max to stop, then press Leave.")!;
++            string ended="";
++            var busy=Part("buttons",15000,()=>{
++                using var stop=new CancellationTokenSource(15000);var loop=new LiveLoop(plan,eyes,new Silent(),null,mouse,_=>false);
++                ended=loop.Run(stop.Token).GetAwaiter().GetResult().Text;looks=loop.Looks;
++            });
++            Thread.Sleep(200);var react=new List<double>();double[] ready;lock(news)ready=news.Where(n=>n.What=="ready").Select(n=>n.At).ToArray();
++            foreach(double at in ready){double next=ready.FirstOrDefault(r=>r>at,double.MaxValue);var hit=presses.Where(p=>p>=at && p<next).ToArray();if(hit.Length>0)react.Add(hit[0]-at);}
++            lock(news)wrong=news.Count(n=>n.What=="wrong");
++            bool good=react.Count>=5 && wrong==0;if(!good)bad++;
++            Log($"{(good?"PASS":"FAIL")} From “the button is ready” to the press · {Spread(react)} · {react.Count} of {ready.Length} times, {wrong} presses while it was off · {looks/15.0:0} looks a second{(ended=="Stopped."?"":" · ended: "+ended)}");
++            Log($"NOTE a picture: {Spread(eyes.Looks)} · the list of buttons: {Spread(eyes.Lists)} · asking what is under the mouse: {Spread(eyes.Asks)}");
++            Log("LOAD while it waits for a button · "+Busy(busy,calm));
++        }
++        // ---- Things that move, watched picture by picture
++        {
++            var calm=Part("cups",6000);eyes.Looks.Clear();long looks=0;string ended="";
++            var plan=LivePlan.Read("""{"do":"follow","start":"","thing":"coin","among":"cups","cue":"guess"}""","Follow the coin under the cups and pick the right cup when it says guess.")!;
++            var busy=Part("cups",10000,()=>{
++                using var stop=new CancellationTokenSource(10000);var loop=new LiveLoop(plan,eyes,new Silent(),null,new PretendMouse(h,_=>{},_=>{}),_=>false);
++                ended=loop.Run(stop.Token).GetAwaiter().GetResult().Text;looks=loop.Looks;
++            });
++            bool good=looks>150;if(!good)bad++;
++            Log($"{(good?"PASS":"FAIL")} It follows moving things · {looks/10.0:0} looks a second · a picture: {Spread(eyes.Looks)}{(ended=="Stopped."?"":" · ended: "+ended)}");
++            Log("LOAD while it follows moving things · "+Busy(busy,calm));
++        }
++        // ---- "Wait" while something scrolls. The words come as text, because no model listens here.
++        {
++            var calm=Part("still",4000);var moves=new List<double>();var wait=new List<double>();var on=new List<double>();
++            var busy=Part("still",12000,()=>{
++                using var stop=new CancellationTokenSource(12000);
++                var loop=new LiveLoop(LivePlan.For(GlideRequest.Read("scroll slowly while I read")!),eyes,new Silent(),null,new PretendMouse(h,_=>{},_=>{}),_=>false){Hand=new PretendHand(()=>{lock(moves)moves.Add(Clock());})};
++                var run=loop.Run(stop.Token);int id=0;Thread.Sleep(600);
++                for(int i=0;i<12 && !run.IsCompleted;i++){
++                    double at=Clock();loop.Tell(new("wait",true,id++,0));Thread.Sleep(420);lock(moves)wait.Add(moves.Where(m=>m>=at).DefaultIfEmpty(at).Max()-at);
++                    at=Clock();loop.Tell(new("keep going",true,id++,0));Thread.Sleep(420+i*7);lock(moves)on.Add(moves.Where(m=>m>=at).DefaultIfEmpty(at+9999).Min()-at);
++                }
++                stop.Cancel();run.GetAwaiter().GetResult();
++            });
++            bool good=wait.Count>=10 && wait.Max()<200 && on.Max()<400;if(!good)bad++;
++            Log($"{(good?"PASS":"FAIL")} From the word “wait” to standing still · {Spread(wait)} · from “keep going” to moving · {Spread(on)}");
++            Log("LOAD while something moves slowly · "+Busy(busy,calm));
++        }
++        Say("bye");using var me=Process.GetCurrentProcess();Log($"NOTE this test used {me.PeakWorkingSet64/1048576} MB of memory");
++        return bad;
++    }
++    static string Spread(List<double> all){
++        lock(all){
++            if(all.Count==0)return "none";
++            var s=all.Order().ToArray();return $"middle {s[s.Length/2]:0.0} ms, 95% within {s[(int)(s.Length*.95)]:0.0} ms, longest {s[^1]:0.0} ms";
++        }
++    }
++
++    // ---- The small window: on top, never active, in the lower right corner
++    sealed class QuietForm:Forms.Form{
++        internal QuietForm(){DoubleBuffered=true;}
++        protected override bool ShowWithoutActivation=>true;
++        protected override Forms.CreateParams CreateParams{get{var p=base.CreateParams;p.ExStyle|=0x08000008;return p;}}
++        // A click on it doesn't bring it to the front either.
++        protected override void WndProc(ref Forms.Message m){if(m.Msg==0x21){m.Result=3;return;}base.WndProc(ref m);}
++    }
++    static void ShowWindow(){
++        var place=Forms.Screen.PrimaryScreen!.WorkingArea;var size=new Size(Math.Min(640,place.Width/2),Math.Min(420,place.Height/2));
++        using var form=new QuietForm{Text="GODVIEW speed test · Esc stops it",StartPosition=Forms.FormStartPosition.Manual,BackColor=Color.WhiteSmoke,ForeColor=Color.Black,Bounds=new(new Point(place.Right-size.Width-20,place.Bottom-size.Height-20),size)};
++        int w=form.ClientSize.Width,h=form.ClientSize.Height;
++        var next=new Forms.Button{Text="Next",Bounds=new(w/8,h/4,w/4,h/6),Enabled=false};var leave=new Forms.Button{Text="Leave",Bounds=new(w*5/8,h/4,w/4,h/6)};
++        form.Controls.AddRange([next,leave]);
++        string job="still";var random=new Random(5);var clock=Stopwatch.StartNew();
++        void Out(string what){Console.WriteLine(what+" "+Clock().ToString("0.0",Plain));Console.Out.Flush();}
++        var ready=new Forms.Timer();ready.Tick+=(_,_)=>{ready.Stop();if(job!="buttons")return;next.Enabled=true;next.Update();Out("ready");};
++        void Again(){next.Enabled=false;ready.Interval=250+random.Next(500);ready.Start();}
++        // Three gray cups that change places, one pair every second.
++        int[] at=[0,1,2];int a=0,b=1;double turn=0;
++        var draw=new Forms.Timer{Interval=16};
++        draw.Tick+=(_,_)=>{
++            if(job!="cups")return;
++            double t=clock.ElapsedMilliseconds/1000.0;
++            if(Math.Floor(t)!=turn){(at[a],at[b])=(at[b],at[a]);turn=Math.Floor(t);a=random.Next(3);b=(a+1+random.Next(2))%3;}
++            form.Invalidate();
++        };
++        form.Paint+=(_,e)=>{
++            if(job!="cups")return;
++            double part=Math.Clamp((clock.ElapsedMilliseconds/1000.0-turn-.3)/.6,0,1);part=part*part*(3-2*part);
++            for(int i=0;i<3;i++){
++                double X(int place)=>w*(.12+.3*place);double x=X(at[i]),y=h*.6;
++                if(i==a || i==b){double to=X(at[i==a?b:a]);x+=(to-x)*part;y+=(i==a?-1:1)*Math.Sin(part*Math.PI)*h*.12;}
++                e.Graphics.FillRectangle(Brushes.DimGray,(float)x,(float)y,w*.14f,h*.2f);
++            }
++        };
++        form.Shown+=(_,_)=>{Console.WriteLine("window "+form.Handle);Console.Out.Flush();draw.Start();};
++        // Closes with the program that opened it, whatever happens to that one.
++        new Thread(()=>{
++            while(Console.In.ReadLine() is {} line)
++                form.BeginInvoke(()=>{
++                    if(line=="bye"){form.Close();return;}
++                    if(line=="press"){if(job=="buttons"){if(next.Enabled)Again();else Out("wrong");}return;}
++                    job=line;next.Visible=leave.Visible=job!="cups";ready.Stop();next.Enabled=false;
++                    if(job=="buttons")Again();form.Invalidate();
++                });
++            Environment.Exit(0);
++        }){IsBackground=true}.Start();
++        Forms.Application.Run(form);
++    }
++}
+diff --git a/tests/live-speed/Watching.cs b/tests/live-speed/Watching.cs
+new file mode 100644
+index 0000000..f1837f8
+--- /dev/null
++++ b/tests/live-speed/Watching.cs
+@@ -0,0 +1,154 @@
++using System;
++using System.Collections.Generic;
++using System.Drawing;
++using System.Runtime.InteropServices;
++using System.Threading;
++using System.Windows.Automation;
++
++namespace DrewOrbit;
++
++/// <summary>
++/// The picture and the controls of the test's own window, with the same calls as live mode's LiveWindowEyes. Two of live mode's rules are left
++/// out: that the window must be in front, so that this test never takes the front, and those for other people's windows, because it only watches its own.
++/// </summary>
++sealed unsafe class OwnWindowEyes:ILiveEyes,IDisposable
++{
++    [StructLayout(LayoutKind.Sequential)] struct Rect{public int Left,Top,Right,Bottom;}
++    [StructLayout(LayoutKind.Sequential)] struct DibHeader{public int Size,Width,Height;public short Planes,Bits;public int Compression,ImageSize,X,Y,Used,Important;}
++    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(nint h,int attribute,out Rect value,int length);
++    [DllImport("user32.dll")] static extern nint WindowFromPoint(Point p);
++    [DllImport("user32.dll")] static extern nint GetAncestor(nint h,uint how);
++    [DllImport("gdi32.dll",CharSet=CharSet.Unicode)] static extern nint CreateDC(string driver,string? device,string? port,nint mode);
++    [DllImport("gdi32.dll")] static extern nint CreateCompatibleDC(nint dc);
++    [DllImport("gdi32.dll")] static extern bool DeleteDC(nint dc);
++    [DllImport("gdi32.dll")] static extern bool DeleteObject(nint o);
++    [DllImport("gdi32.dll")] static extern nint SelectObject(nint dc,nint o);
++    [DllImport("gdi32.dll")] static extern bool BitBlt(nint to,int x,int y,int w,int h,nint from,int sx,int sy,uint how);
++    [DllImport("gdi32.dll")] static extern bool GdiFlush();
++    [DllImport("gdi32.dll")] static extern nint CreateDIBSection(nint dc,DibHeader* header,uint use,out byte* bits,nint section,uint offset);
++    readonly nint window,screen,memory;nint picture,before;byte* bits;Size size;
++    readonly AutomationElement root;readonly CacheRequest cache=new();readonly Condition wanted;
++    internal readonly List<double> Looks=new(),Lists=new(),Asks=new();
++
++    internal OwnWindowEyes(nint window){
++        this.window=window;screen=CreateDC("DISPLAY",null,null,0);memory=CreateCompatibleDC(screen);root=AutomationElement.FromHandle(window);
++        foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty,AutomationElement.IsEnabledProperty})cache.Add(p);
++        cache.AutomationElementMode=AutomationElementMode.None;
++        wanted=new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
++            new OrCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Text)));
++    }
++    static void Time(List<double> into,long from){lock(into)into.Add(System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds);}
++    Rectangle? Area()=>DwmGetWindowAttribute(window,9,out var r,Marshal.SizeOf<Rect>())==0 && r.Right>r.Left && r.Bottom>r.Top?Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom):null;
++    public bool Look(LiveFrame into){
++        long t=System.Diagnostics.Stopwatch.GetTimestamp();
++        if(Area() is not {} area || size!=area.Size && !Resize(area.Size))return false;
++        if(!BitBlt(memory,0,0,area.Width,area.Height,screen,area.X,area.Y,0x00CC0020))return false; // SRCCOPY
++        GdiFlush();
++        into.Size(area.Width,area.Height);into.Origin=area.Location;into.At=Environment.TickCount64;
++        new ReadOnlySpan<byte>(bits,area.Width*area.Height*4).CopyTo(into.Pixels);
++        Time(Looks,t);return Area()==area;
++    }
++    bool Resize(Size to){
++        Drop();var header=new DibHeader{Size=40,Width=to.Width,Height=-to.Height,Planes=1,Bits=32};
++        picture=CreateDIBSection(memory,&header,0,out bits,0,0);if(picture==0)return false;
++        before=SelectObject(memory,picture);size=to;return true;
++    }
++    void Drop(){if(picture==0)return;SelectObject(memory,before);DeleteObject(picture);picture=0;size=default;}
++    public IReadOnlyList<LiveControl>? Controls(){
++        long t=System.Diagnostics.Stopwatch.GetTimestamp();
++        if(Area() is not {} area)return null;
++        var list=new List<LiveControl>();
++        using(cache.Activate())
++            foreach(AutomationElement e in root.FindAll(TreeScope.Descendants,wanted)){
++                var c=e.Cached;var p=c.BoundingRectangle;if(p.IsEmpty)continue;
++                var place=new Rectangle((int)p.X,(int)p.Y,(int)p.Width,(int)p.Height);place.Offset(-area.X,-area.Y);
++                list.Add(new(c.ControlType.ProgrammaticName.Replace("ControlType.",""),c.Name??"",place,c.IsEnabled));
++            }
++        Time(Lists,t);return Area()==area?list:null;
++    }
++    public bool Reaches(Point at)=>GetAncestor(WindowFromPoint(at),2)==window;
++    public IReadOnlyList<LiveControl>? Under(Point at){
++        long t=System.Diagnostics.Stopwatch.GetTimestamp();
++        try{
++            var list=new List<LiveControl>();var e=AutomationElement.FromPoint(new(at.X,at.Y));
++            for(int i=0;i<14 && e!=null;i++,e=TreeWalker.ControlViewWalker.GetParent(e)){
++                var c=e.Current;if(c.ControlType==ControlType.Window)break;
++                list.Add(new(c.ControlType.ProgrammaticName.Replace("ControlType.",""),c.Name??"",default,c.IsEnabled));
++            }
++            Time(Asks,t);return list;
++        }catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or COMException or TimeoutException){return null;}
++    }
++    public void Dispose(){Drop();DeleteDC(memory);DeleteDC(screen);}
++}
++
++/// <summary>A mouse that exists only in this program. Its presses go to the test's window as a line of text, so the person's own mouse never moves.</summary>
++sealed class PretendMouse(nint window,Action<Point> pressed,Action<Point> clicked):IMouseWire
++{
++    readonly object gate=new();Point at=new(-30000,-30000);bool down;Point from;
++    internal void Start(Point p){lock(gate)at=p;}
++    public Point? Where(){lock(gate)return at;}
++    public bool Down(bool right){lock(gate)return down && !right;}
++    public bool Others(bool? holding)=>false;
++    public nint Front()=>window;
++    public bool Send(Point? to,bool? press,bool right){
++        lock(gate){
++            if(to is {} p)at=p;
++            if(press==true){down=true;from=at;pressed(at);}
++            if(press==false && down){down=false;if(at==from)clicked(at);}
++        }
++        return true;
++    }
++    public void Wait(int ms)=>Thread.Sleep(ms);
++    public long Now=>Environment.TickCount64;
++    public IDisposable? Listen(Point p)=>null;
++    public nint Under(Point p)=>window;
++    public void Cancel(nint w){}
++    public Point? Taken()=>null;
++    public bool Pressed(bool right)=>false;
++    public bool Dragging(nint w)=>false;
++}
++
++/// <summary>How busy the processor and the graphics card are, from the same counters that Task Manager shows.</summary>
++sealed class Load:IDisposable
++{
++    [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long idle,out long kernel,out long user);
++    [DllImport("pdh.dll",CharSet=CharSet.Unicode)] static extern uint PdhOpenQueryW(string? source,nint user,out nint query);
++    [DllImport("pdh.dll",CharSet=CharSet.Unicode)] static extern uint PdhAddEnglishCounterW(nint query,string path,nint user,out nint counter);
++    [DllImport("pdh.dll")] static extern uint PdhCollectQueryData(nint query);
++    [DllImport("pdh.dll",CharSet=CharSet.Unicode)] static extern uint PdhGetFormattedCounterArrayW(nint counter,uint format,ref uint bytes,out uint count,nint items);
++    [DllImport("pdh.dll")] static extern uint PdhCloseQuery(nint query);
++    readonly nint query,counter;long idle,all;TimeSpan own;readonly System.Diagnostics.Process me=System.Diagnostics.Process.GetCurrentProcess();readonly System.Diagnostics.Stopwatch watch=new();
++    internal string? NoGraphics;
++    internal Load(){
++        uint r=PdhOpenQueryW(null,0,out query);if(r==0)r=PdhAddEnglishCounterW(query,@"\GPU Engine(*)\Utilization Percentage",0,out counter);
++        if(r!=0)NoGraphics="0x"+r.ToString("x8");
++    }
++    internal void Begin(){
++        me.Refresh();own=me.TotalProcessorTime;GetSystemTimes(out idle,out long k,out long u);all=k+u;watch.Restart();
++        if(NoGraphics==null)PdhCollectQueryData(query);
++    }
++    /// <summary>In percent: this program of one processor core, everything on the PC of all cores, and the busiest part of the graphics card for everything on the PC.</summary>
++    internal (double Own,double Whole,double? Card) End(){
++        double ms=watch.ElapsedMilliseconds;me.Refresh();GetSystemTimes(out long i,out long k,out long u);
++        return ((me.TotalProcessorTime-own).TotalMilliseconds/ms*100,100.0*(1-(double)(i-idle)/Math.Max(1,k+u-all)),NoGraphics==null?Card():null);
++    }
++    double? Card(){
++        if(PdhCollectQueryData(query)!=0)return null;
++        uint bytes=0;const uint asDouble=0x200;PdhGetFormattedCounterArrayW(counter,asDouble,ref bytes,out _,0);
++        if(bytes==0)return null;
++        nint at=Marshal.AllocHGlobal((int)bytes);
++        try{
++            if(PdhGetFormattedCounterArrayW(counter,asDouble,ref bytes,out uint n,at)!=0)return null;
++            // One line for each program and part of the card. The parts work beside each other, so the busiest one counts, as in Task Manager.
++            var parts=new Dictionary<string,double>();
++            for(int i=0;i<n;i++){
++                // A pointer to the name, a state, and the value.
++                string name=Marshal.PtrToStringUni(Marshal.ReadIntPtr(at,i*24))??"";int state=Marshal.ReadInt32(at,i*24+8);if(state is not (0 or 1))continue;
++                int luid=name.IndexOf("luid_",StringComparison.Ordinal);string part=luid<0?name:name[luid..];
++                parts[part]=parts.GetValueOrDefault(part)+BitConverter.Int64BitsToDouble(Marshal.ReadInt64(at,i*24+16));
++            }
++            double most=0;foreach(double v in parts.Values)most=Math.Max(most,v);return most;
++        }finally{Marshal.FreeHGlobal(at);}
++    }
++    public void Dispose(){if(query!=0)PdhCloseQuery(query);}
++}
+diff --git a/tests/live-speed/live-speed.csproj b/tests/live-speed/live-speed.csproj
+new file mode 100644
+index 0000000..97a8c04
+--- /dev/null
++++ b/tests/live-speed/live-speed.csproj
+@@ -0,0 +1,22 @@
++<Project Sdk="Microsoft.NET.Sdk">
++  <PropertyGroup>
++    <OutputType>Exe</OutputType>
++    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
++    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
++    <SelfContained>false</SelfContained>
++    <UseWindowsForms>true</UseWindowsForms>
++    <UseWPF>true</UseWPF>
++    <Nullable>enable</Nullable>
++    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
++    <EnableWindowsTargeting>true</EnableWindowsTargeting>
++    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
++    <!-- Live mode's own files. The folder "live" is there in the version for a PC that doesn't have live mode yet. -->
++    <Live>../../src</Live>
++    <Live Condition="Exists('live/LiveModeLoop.cs')">live</Live>
++  </PropertyGroup>
++  <ItemGroup>
++    <Compile Include="Program.cs;Watching.cs;$(Live)/LiveMode.cs;$(Live)/LiveModeLoop.cs;$(Live)/LiveModePlan.cs;$(Live)/LiveModeHearing.cs;$(Live)/LiveModeSight.cs;$(Live)/LiveModePairs.cs;$(Live)/LiveModeBeat.cs;$(Live)/LiveGlide.cs;$(Live)/MouseGesture.cs;$(Live)/InspectionGuard.cs"/>
++    <!-- Only so that LiveModeHearing.cs builds. Nothing of it is used here, and no model is loaded. -->
++    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.8"/>
++  </ItemGroup>
++</Project>
+diff --git a/tests/live-speed/live/InspectionGuard.cs b/tests/live-speed/live/InspectionGuard.cs
+new file mode 100644
+index 0000000..4a1e790
+--- /dev/null
++++ b/tests/live-speed/live/InspectionGuard.cs
+@@ -0,0 +1,64 @@
++using System;
++using System.Text.RegularExpressions;
++
++namespace DrewOrbit;
++// Deliberately not an InvalidOperationException. Verification loops retry that
++// type after transient UI Automation reads and must never retry past a takeover.
++internal sealed class InputTakeoverException(string reason,StopReason cause=StopReason.Other):Exception(reason){
++    internal StopReason Cause=>cause;
++}
++
++// What really stopped a task. The log keeps the reason, the time and the program's
++// name. It never keeps a title, an address, typed words or which key was held.
++internal enum StopReason{Other,YourInput,UnknownInput,HeldKey,TitleChanged,TargetChanged,Covered,NotInFront,WindowsRefused,PageType,PageNotReady,Administrator,Protected,AppBusy}
++internal static class StopReasons{
++    // Kept on the exception, because retry loops and tests depend on its exact type.
++    internal static InvalidOperationException Mark(InvalidOperationException error,StopReason cause){error.Data[nameof(StopReason)]=cause;return error;}
++    internal static StopReason Of(Exception error)=>
++        error is InputTakeoverException {Cause:not StopReason.Other} takeover?takeover.Cause:
++        error.Data[nameof(StopReason)] is StopReason cause?cause:
++        Regex.IsMatch(error.Message,@"(?i)\bcovered\b")?StopReason.Covered:
++        Regex.IsMatch(error.Message,@"(?i)\b(?:moved|changed)\b")?StopReason.TargetChanged:StopReason.Other;
++    internal static string Label(StopReason cause)=>cause switch{
++        StopReason.YourInput=>"mouse or button used",
++        StopReason.UnknownInput=>"input without mouse movement",
++        StopReason.HeldKey=>"key or button held",
++        StopReason.TitleChanged=>"title changed",
++        StopReason.TargetChanged=>"page or control changed",
++        StopReason.Covered=>"covered",
++        StopReason.NotInFront=>"another app in front",
++        StopReason.WindowsRefused=>"Windows refused to change apps",
++        StopReason.PageType=>"browser's own page",
++        StopReason.PageNotReady=>"page not ready",
++        StopReason.Administrator=>"administrator app",
++        StopReason.Protected=>"protected app",
++        StopReason.AppBusy=>"app not accepting input",
++        _=>"other"
++    };
++    internal static string Line(StopReason cause,string program,DateTime at)=>
++        $"stopped · {Label(cause)} · {(Regex.IsMatch(program,@"^[\w .+-]{1,40}$")?program:"unknown")} · {at:HH:mm:ss}";
++    // Letters and digits are never named, so a message can't repeat what someone types.
++    internal static string Held(int key)=>key switch{
++        1=>"The left mouse button",2=>"The right mouse button",4=>"The middle mouse button",5 or 6=>"A side mouse button",
++        8=>"Backspace",9=>"Tab",13=>"Enter",16 or 160 or 161=>"Shift",17 or 162 or 163=>"Ctrl",18 or 164 or 165=>"Alt",
++        20=>"Caps Lock",27=>"Esc",32=>"Space",91 or 92=>"The Windows key",>=112 and <=135=>"F"+(key-111),_=>"A key"
++    }+" is held down. Release it, then ask again.";
++    internal const string UnknownSource=" If that wasn’t you, another program sent it.";
++    internal static InputTakeoverException Input(bool moved,int held,bool? dispatched){
++        string end=dispatched switch{true=>" The action may have completed. I stopped before the next step.",false=>" I stopped before the next step.",_=>" I stopped."};
++        return held>0?new(Held(held)+(dispatched==true?" The action may have completed.":""),StopReason.HeldKey):
++            moved?new("The mouse moved."+end,StopReason.YourInput):
++            new("A key press, click or scroll came in while the mouse stayed still."+end+UnknownSource,StopReason.UnknownInput);
++    }
++}
++
++internal static class InspectionGuard{
++    internal static void RequirePointer(System.Drawing.Point expected,System.Drawing.Point? observed){
++        if(observed!=expected)
++            throw new InputTakeoverException("The pointer moved or became unavailable. I stopped.",StopReason.YourInput);
++    }
++    internal static void RequireSame(object? expected,object? actual){
++        if(expected!=null && !ReferenceEquals(expected,actual))
++            throw new InvalidOperationException("The controls changed. Inspect the window again.");
++    }
++}
+diff --git a/tests/live-speed/live/LiveGlide.cs b/tests/live-speed/live/LiveGlide.cs
+new file mode 100644
+index 0000000..1b4f0e6
+--- /dev/null
++++ b/tests/live-speed/live/LiveGlide.cs
+@@ -0,0 +1,303 @@
++using System;
++using System.Collections.Generic;
++using System.Linq;
++using System.Text.RegularExpressions;
++using System.Threading;
++
++namespace DrewOrbit;
++
++/// <summary>
++/// Something that keeps moving slowly while the person talks: scrolling, zooming, a slider or the volume. "Faster", "a bit
++/// more", "back a little" and "stop" take effect while the words are still being said. No model is asked.
++/// </summary>
++/// <param name="Kind">scroll, zoom, slider or volume.</param>
++/// <param name="Way">1 is down for scrolling, and more, in or louder for the others.</param>
++internal sealed record GlideRequest(string Kind,int Way,string Name,double Pace)
++{
++    const string Lead=@"^(?:(?:um+|uh+|hey|okay|ok|so|now|please|just|godview|can you|could you|would you|will you|let s|i want you to|i d like you to) )+";
++    const string Adverb=@"(?:(?<very>very|really|super) )?(?<slow>slowly|slow|gently|gradually|smoothly)|(?<fast>quickly|fast)|bit by bit|little by little|automatically|by itself|on its own|for me|please|now";
++    const string Until=@"(?:and )?(?:until|till|(?:and )?stop when) (?:i (?:say|tell you|ask you|said)(?: you)?(?: to)?(?: (?:stop|enough|so|when|to stop))?|(?:it|this|that) (?:looks|sounds|feels|is|s) (?:about |just )?(?:right|good|nice|okay|ok|fine|perfect|better|big enough|small enough|loud enough|quiet enough|bright enough|dark enough)|i m (?:done|finished|happy)|the (?:end|bottom|top))";
++    const string While=@"(?:while|as|so) i (?:can )?(?:read|m reading|am reading|follow|look|watch|listen|m looking)(?: (?:it|this|that|along|at it|the (?:page|article|text)))?";
++    static readonly Regex More=new(@"^(?:"+Until+"|"+While+"|"+Adverb+@")(?: |$)");
++    static readonly Regex Talk=new(@"\b(?:don t|do not|never|how|why|what|did|does|if|example|means?)\b");
++    static readonly (string Kind,Regex Start)[] Starts=[
++        ("scroll",new(@"^(?<go>keep(?: on)? |start |carry on )?(?<auto>auto )?(?:scroll|scrolling|autoscroll)(?: (?<on>on))?(?: (?:through )?(?:the|this) (?:page|article|text|document|window|screen|list|website))?(?: (?<way>up|down))?(?: (?:the|this) (?:page|article|text|document|window|screen|list|website))?(?: |$)")),
++        ("zoom",new(@"^(?<go>keep(?: on)? |start |carry on )?(?:zoom|zooming)(?: (?:the|this) (?:page|text|picture|window))?(?: (?<way>in|out))?(?: (?:on )?(?:the|this|it) ?(?:page|text|picture|window)?)?(?: |$)")),
++        ("volume",new(@"^(?<go>keep(?: on)? |start |carry on )?(?:(?:turn|turning|bring|bringing|fade|fading|move|moving) (?:the |my )?(?:volume|sound|audio|music) (?<way>up|down)|(?:turn|turning|bring|bringing) (?<way>up|down) (?:the |my )?(?:volume|sound|audio|music)|(?<way>raise|raising|increase|increasing|lower|lowering|reduce|reducing|decrease|decreasing) (?:the |my )?(?:volume|sound|audio))(?: |$)")),
++        ("slider",new(@"^(?<go>keep(?: on)? |start |carry on )?(?:drag|dragging|move|moving|slide|sliding|turn|turning|push|pushing) (?:(?:the|my) (?<name>[a-z][a-z ]{1,30}?) (?:slider|knob|dial)|(?<name>this|that)(?: (?:slider|knob|dial)))(?: (?:to the )?(?<way>up|down|left|right))?(?: |$)"))];
++    /// <summary>Null when it isn't a request to keep something moving. Every word has to fit, so nothing else is taken for one.</summary>
++    internal static GlideRequest? Read(string request){
++        if(request.Length>200)return null;
++        string said=Regex.Replace(SpokenOrder.Plain(request),Lead,"");
++        if(Regex.Match(said,@"^(?:slowly|gently|gradually|smoothly) ") is {Success:true} early)said=said[early.Length..]+" slowly";
++        foreach(var (kind,start) in Starts){
++            var m=start.Match(said);if(!m.Success)continue;
++            string rest=said[m.Length..].Trim();bool keeps=m.Groups["go"].Success || m.Groups["auto"].Success || said.StartsWith("autoscroll",StringComparison.Ordinal),slowly=false;double pace=1;
++            while(rest!=""){
++                var next=More.Match(rest);if(!next.Success)return null;
++                if(next.Groups["slow"].Success){slowly=true;pace=next.Groups["very"].Success?.35:.6;}
++                else if(next.Groups["fast"].Success)pace=2;
++                else if(Regex.IsMatch(next.Value,@"^(?:and |until|till|stop when|while|as |so )"))keeps=true;
++                rest=rest[next.Length..].Trim();
++            }
++            // "Scroll down slowly" is one careful step already. The others have no slow step, so there "slowly" is enough.
++            if(!keeps && !(slowly && kind!="scroll") || Talk.IsMatch(Regex.Replace(said,Until,"")))return null;
++            string way=m.Groups["way"].Value;
++            int to=kind=="scroll"?(way=="up"?-1:1):way is "down" or "left" or "out" or "lower" or "lowering" or "reduce" or "reducing" or "decrease" or "decreasing"?-1:1;
++            return new(kind,to,m.Groups["name"].Value,pace);
++        }
++        return null;
++    }
++}
++
++/// <summary>What one sentence, or the part of it that was said so far, does to something that is moving.</summary>
++/// <param name="Speed">Times the speed before the sentence.</param>
++/// <param name="Way">1 or -1 for a named direction, 2 for the other way round, 0 for no change.</param>
++/// <param name="Nudge">Small steps of their own. "More" goes on in the direction it moves, so it has no fixed sign.</param>
++internal sealed record GlideSteer(double Speed=1,int Way=0,int Nudge=0,bool Relative=true,bool? Moves=null,bool Stop=false,bool Done=false,bool Maybe=false)
++{
++    internal static readonly GlideSteer Nothing=new();
++    /// <summary>It waits because of a sound that nobody could read. If nothing more comes, it goes on by itself.</summary>
++    static readonly GlideSteer Doubt=new(Moves:false,Maybe:true);
++    const string Small=@"(?:just )?(?:(?:a )?(?:tiny |little |wee )?(?:little|bit|touch|tad|hair|smidge|smidgen|notch|step)(?: bit)?|one (?:notch|step|line)|(?:a )?(?:couple|few)(?: of)? (?:lines|notches|steps)|slightly|some)";
++    const string Big=@"(?:(?:a )?(?:whole )?lot|much|way|far)";
++    const string Verb=@"(?:(?:(?:start|keep(?: on)?|try) )?(?:(?:go|scroll|move|head|zoom|slide|pull|keep|come|coming|get|make|turn|bring|take|do|drag|push|nudge|bump|crank|ramp|ease|creep|back|send|speed|slow|going|scrolling|moving|zooming|turning|sliding|dragging|pulling)(?: (?:it|this|that))?)(?: (?:back|on|over|all the way))?|start|keep) ";
++    const string Lead="(?:"+Verb+")?";
++    const string Dirs=@"up|down|left|right|higher|lower|louder|quieter|softer|bigger|smaller|larger|closer|in|out|less|brighter|darker";
++    const string Toward=@"(?:to|toward|towards) the (?<dir>top|bottom|end|start|beginning|left|right)";
++    const string Is=@"(?:(?:that|it|this|you|we) (?:s|is|re|are|was|were)(?: going| still| moving)? )?";
++    const string Moment=@"(?:second|moment|sec|minute|bit)";
++    static readonly (string What,Regex Form)[] Forms=new (string,string)[]{
++        ("stop",@"(?:stop|halt|cancel|abort)(?: (?:it|that|this|there|here|right there|now|scrolling|zooming|moving|everything))?|(?:that s |that is )?enough(?: (?:scrolling|zooming|moving|of that))?|no more|i m (?:done|finished)|that ll do|that will do|quit(?: (?:it|that|scrolling|zooming|moving))?|cut it out|knock it off|end it(?: (?:there|here|now))?"),
++        ("go",@"going|(?:don t|do not|never) stop|keep (?:going|scrolling|moving|zooming|it going|on)|go (?:on|ahead)|carry on|(?:you can )?(?:continue|resume|proceed)|(?:i m (?:done|finished|good) |okay )?(?:with (?:that|this|it)(?: (?:part|bit|page))? )(?:carry on|go on|keep going|continue)|(?:i m )?ready(?: to go on)?|start (?:again|moving|scrolling)"),
++        ("done",@"(?:(?:that|it|this) (?:s|is|looks|sounds|works) |looks |sounds )(?:about |just |pretty |really )?(?:right|good|great|fine|perfect|okay|ok|nice|it|the one|for me|lovely|ideal)|(?:that|this) works|perfect|just right|there (?:we|you) go|beautiful|lovely|excellent|we re good|that s the (?:one|spot|volume|size|level|zoom|look)(?: i (?:want|wanted|like))?|(?:leave|keep) it (?:like (?:that|this)|(?:right )?(?:there|here|at that))"),
++        ("wait",@"(?:(?:wait|pause|hold (?:on|it|up)|hold|hang on|hang tight|freeze|stay|sit tight)(?: (?:it|right there|right here|there|here))?|give me (?:a|one|just a)(?: little)? "+Moment+"|(?:one|just a) "+Moment+@"|(?:right )?there)(?: for (?:a|one|just a) "+Moment+"| (?:a|one) "+Moment+@"| (?:let me|while i|so i can|i need to|i want to)(?: \w+){1,5}$)?"),
++        ("toofar",Is+@"(?:"+Small+@" )?too (?:far|much)|(?:that|it) (?:s|is|was) (?:"+Small+@" )?much|(?:you |it |we )?(?:overshot|passed|missed|went (?:"+Small+@" )?(?:past|over|too far))(?: (?:it|that|the mark))?(?: "+Small+")?"),
++        ("too",Is+@"(?:still )?(?:"+Small+" |"+Big+@" )?too (?<too>loud|quiet|soft|big|small|high|low|bright|dark)"),
++        ("slower",Lead+@"(?:(?<small>"+Small+")|(?<big>"+Big+@"))? ?(?:slower|gentler|more (?:slowly|gently|gradually))(?: (?<small>"+Small+@"))?|slow(?: it)? down(?: (?:(?<small>"+Small+")|(?<big>"+Big+@")))?|slowly|gently|(?:ease (?:off|up)|slow it|take it (?:easy|slow(?:ly)?)|easy does it)(?: (?<small>"+Small+"))?|"+Is+@"(?:(?<small>"+Small+")|(?<big>"+Big+@"))? ?too (?:fast|quick)|not (?:so|that|too|as) (?:fast|quick(?:ly)?)|easy|(?:i )?can t keep up|you re (?:flying|racing|rushing)|creep it along"),
++        ("faster",Lead+@"(?:(?:up|along|down) )?(?:(?<small>"+Small+")|(?<big>"+Big+@"))? ?(?:faster|quicker|more quickly)(?: than (?:that|this))?(?: (?<small>"+Small+@"))?|(?:i read|i m) faster than (?:that|this)|speed(?: it| things)? up(?: (?:(?<small>"+Small+")|(?<big>"+Big+@")))?|hurry(?: (?:it )?(?:up|along))?|pick (?:up the (?:pace|speed)|it up)|(?:move|step|get) (?:it|this) (?:along|moving)|step on it|"+Is+@"(?:(?<small>"+Small+")|(?<big>"+Big+@"))? ?(?:too slow|crawling|dragging)|not (?:so|that|too) slow(?:ly)?|(?:don t )?take all day(?: (?:with|on) it)?"),
++        ("nudgeback",Lead+@"back(?:wards)? (?:"+Small+")|"+Lead+Small+@" back(?:wards)?"),
++        ("nudge",Lead+@"(?:"+Small+@") (?:more|further|farther)|one more(?: (?:notch|step|bit|line))?"),
++        ("nudgeway",Lead+"(?:"+Small+@") (?:more )?(?:to the )?(?<dir>"+Dirs+")|"+Lead+"(?:to the )?(?<dir>"+Dirs+") (?:"+Small+")"),
++        ("reverse",Lead+"(?:"+Is+@")?(?:going |go )?(?:in )?(?:the )?(?:other|opposite|wrong) (?:way|direction)(?: round| around)?|reverse(?: (?:it|that|direction))?|(?:go )?back(?:wards)?|(?:turn|flip|switch)(?: (?:it|that))? (?:around|round)"),
++        ("way",Lead+@"(?:back )?(?:to the )?(?<dir>"+Dirs+@")(?: again)?(?: (?:to|toward|towards) the (?:top|bottom|end|start|beginning))?|"+Lead+Toward+"|crank it"),
++        ("more",Lead+@"more|go|again"),
++        ("",@"please|now|okay|ok|hey|godview|um+|uh+|oh|ooh|whoa|woah|no|nope|yeah|yep|yes|and|then|so|just|well|thanks|thank you|right|good|great|nice|alright|all right|actually|instead|sorry|this time")
++    }.Select(f=>(f.Item1,new Regex(@"^(?:"+f.Item2+@")(?= |$)",RegexOptions.CultureInvariant))).ToArray();
++    // An unfinished sentence often ends in the middle of one of these.
++    static readonly Regex Opening=new(@"^(?:(?:that|it|this|you|i)(?: (?:s|is|m|re|looks|sounds|was))?(?: (?:about|just|pretty|still|a|way|much|little|bit|too))*|(?:go|scroll|move|make it|make|turn it|turn|bring it|take it|zoom|keep|come|get|hold|hang|slow|slow it|speed|speed it|leave|leave it|don|don t|do|do not|never|not|not so|not that|not too|the|the other|to|to the|too|other|one|just|carry|all)(?: (?:"+Small+@"|a|a little|way|much|a lot))?|"+Small+"(?: too)?|"+Big+@"(?: too)?|a|a tiny|a whole|give me(?: a)?|let me|cut it?|knock it?|quit|pick(?: up| it)?(?: the)?|ease|i can t(?: keep)?|"+Verb.TrimEnd()+")$");
++
++    /// <summary>Null when it isn't about the movement, such as somebody who reads aloud or talks to someone else.</summary>
++    /// <param name="final">False while the sentence goes on. Then its last words may still be unfinished.</param>
++    internal static GlideSteer? Read(string words,bool final,string kind){
++        if(words==GlideWords.Unknown)return Doubt;
++        string rest=Regex.Replace(SpokenOrder.Plain(words),@"\b(that|there|it|let)s\b|\bdont\b|\byoure\b",m=>m.Value switch{"dont"=>"don t","youre"=>"you re",_=>m.Groups[1].Value+" s"});
++        if(rest=="")return null;
++        if(rest.Split(' ').Length>12)return null;
++        var all=new GlideSteer();bool any=false;string earlier="";
++        while(rest!=""){
++            Match? hit=null;string what="";
++            foreach(var (w,form) in Forms){
++                var m=form.Match(rest);
++                // The longest one counts, so "slow down" isn't "down". Of two equal ones the first in the list.
++                if(m.Success && (hit==null || m.Length>hit.Length)){hit=m;what=w;}
++            }
++            // "There" is where a slider should stay. While reading it is only a word.
++            if(what=="wait" && kind!="slider" && hit!.Value=="there")hit=null;
++            if(hit==null || kind=="scroll" && what is "way" or "nudgeway" && hit.Groups["dir"].Value is not ("" or "up" or "down" or "lower" or "higher" or "top" or "bottom" or "end" or "start" or "beginning")){
++                if(!final && (any && !rest.Contains(' ') || Opening.IsMatch(rest)))return all;
++                return null;
++            }
++            // "Too far, back a little" is one step back, not two.
++            if(!(what=="nudgeback" && earlier=="toofar"))all=all.And(what,hit,kind);
++            if(what!=""){any=true;earlier=what;}
++            rest=rest[hit.Length..].Trim();
++        }
++        return any || !final?all:null;
++    }
++    // While something moves, only a few words are likely. So a short sentence that sounds like one of them is taken for it.
++    static readonly (Regex Heard,string Meant)[] Sounds=new (string,string)[]{
++        ("(?:[bvpfm]ast(?:er|a|o|ers)|bastard|foster|pastor|fast her)","faster"),("(?:slow|slur|solo)(?:er|her|ers|wer)","slower"),("(?:flow|slowed|snow|slow) down","slow down"),
++        ("(?:wade|weight|way?t|weit)","wait"),("(?:st[oa]b(?: it)?|snob|stopped|stops)","stop"),("(?:quiet her|quite her|quieters)","quieter"),("loud her","louder")
++    }.Select(f=>(new Regex(@"(?<=^|^(?:a|a bit|a little|much|a lot|bit) )"+f.Item1+@"(?= please$|$)",RegexOptions.CultureInvariant),f.Item2)).ToArray();
++    /// <summary>Only for a sentence that has ended. The first word of a longer one may sound like anything.</summary>
++    internal static string Meant(string words,string kind){
++        string said=SpokenOrder.Plain(words);
++        if(said.Split(' ').Length>4)return said;
++        said=Regex.Replace(said,@"\b(going|little|more|back|faster|slower)s$","$1");
++        said=Regex.Replace(said,@"^(?:s (?=a |that )|the (?=\w+er$))","");
++        if(kind=="zoom")said=Regex.Replace(said,@"^(?:[zsjbl]\w{1,4}|ze them|some) ?(ou[td]|aud|in)$",m=>"zoom "+(m.Groups[1].Value=="in"?"in":"out"));
++        foreach(var (heard,meant) in Sounds)said=heard.Replace(said,meant);
++        return said;
++    }
++    GlideSteer And(string what,Match m,string kind){
++        double By(double normal)=>m.Groups["big"].Success?normal*normal:m.Groups["small"].Success?Math.Sqrt(normal):normal;
++        int Dir(string d)=>kind=="scroll"?d is "" or "down" or "lower" or "bottom" or "end"?1:-1:
++            d is "" or "up" or "right" or "higher" or "louder" or "bigger" or "larger" or "closer" or "in" or "brighter" or "top" or "end"?1:-1;
++        switch(what){
++            case "stop":return this with{Stop=true};
++            // A page has no place where it is right. "That's good" may mean the speed, but it may also mean enough.
++            case "done":return kind!="scroll"?this with{Done=true}:Regex.IsMatch(m.Value,"^(?:that|it|this) (?:s|is) (?:just |pretty |really )?(?:good|enough)")?this with{Moves=false}:this;
++            case "wait":return this with{Moves=false};
++            case "go":case "more":return this with{Moves=true};
++            case "faster":return this with{Speed=Speed*By(1.7),Moves=true};
++            case "slower":return this with{Speed=Speed/By(1.7),Moves=true};
++            case "reverse":return this with{Way=Way switch{0=>2,2=>0,_=>-Way},Moves=true};
++            case "way":return this with{Way=Dir(m.Groups["dir"].Value),Moves=true};
++            case "nudge":return Step(1,true);
++            case "nudgeback":case "toofar":return Step(-1,true);
++            case "nudgeway":return Step(Dir(m.Groups["dir"].Value),false);
++            case "too":return Step(m.Groups["too"].Value is "loud" or "big" or "high" or "bright"?-1:1,false);
++        }
++        return this;
++        // A slider that gets a last small step waits there. A page goes on.
++        GlideSteer Step(int by,bool relative)=>this with{Nudge=Nudge+by,Relative=relative,Moves=kind=="scroll"?Moves:false};
++    }
++}
++
++/// <summary>
++/// Joins the ways the same words arrive: the ordinary one, and the quick one that reads a short order the moment the voice falls
++/// quiet. "Stop" is the one word that must never be missed, so everything that sounds like it makes it wait. A wrong pause costs
++/// little: "keep going" goes on, and a sentence that goes on as ordinary talk does so by itself.
++/// </summary>
++internal sealed class GlideWords(string kind)
++{
++    /// <summary>A short sound that could have been anything. Nobody could read it, so it counts as "wait".</summary>
++    internal const string Unknown="?";
++    /// <summary>The same, but something in it sounded like "stop". Then it waits until the person says more.</summary>
++    internal const string Likely="?!";
++    const string Pause="wait";
++    // What speech models write for "stop", "wait", "enough", "hold on" and "that's good". Words that are common in ordinary talk aren't here.
++    const string Like=@"(?:un)?st[ao][bp]+(?:it|er|ed|ing|s)?|stu[bmp]*|sto|snob|snub|daub|wait|wade|weight|pause|paws|enough|enuf|hold on|cold on|old on|halt|cancel|quit|that s good|that s enough|that good|freeze|whoa|woah";
++    static readonly Regex Whole=new(@"^(?:(?:please|okay|ok|hey|no|oh|uh|um|now|just|but|and|the|a|i|it|he|god ?view) ){0,3}(?:"+Like+@")(?: (?:it|that|this|now|please|there|on|a|second|moment|here)){0,3}$",RegexOptions.CultureInvariant);
++    static readonly Regex Tail=new(@"(?:^| )(?:st[ao]p+(?: it| now| please)?|wait|enough|hold on|pause|that s good|that s enough)$",RegexOptions.CultureInvariant);
++    static readonly Regex Other=new(@"\b(?:don t|do not|not|never|can t|won t|didn t|doesn t|without|how|when|where|why|if|until|who|let|bus|train|next|last|full|non|to|the|a) (?:\w+ )?$",RegexOptions.CultureInvariant);
++    static readonly string[] Kinds=["scroll","zoom","slider","volume"];
++    string quick="";bool halted;
++    static string Plain(string words)=>Regex.Replace(SpokenOrder.Plain(words),@"^(?:o k(?:ay)?|o|kay|k)(?= )","okay");
++    static bool Stops(string plain)=>Whole.IsMatch(plain);
++    static bool EndsWithStop(string plain)=>Tail.Match(plain) is {Success:true} m && !Other.IsMatch(plain[..m.Index]+" ");
++    static int Count(string plain)=>plain==""?0:plain.Split(' ').Length;
++    static bool Orders(string words,string kind)=>GlideSteer.Read(words,true,kind) is {} g && g!=GlideSteer.Nothing;
++    /// <summary>Clearly "stop" or one of the others at the end, for sound that is read over music, again and again.</summary>
++    internal static bool Halts(string words)=>EndsWithStop(Plain(words));
++    /// <summary>Clear enough to act on. Anything else that is short is worth a second, more careful reading.</summary>
++    internal static bool Clear(string words)=>Plain(words) is var plain && (Stops(plain) || EndsWithStop(plain) || Kinds.Any(k=>Orders(GlideSteer.Meant(plain,k),k)));
++    /// <summary>One word that begins like "stop", or is close to "wait".</summary>
++    internal static bool Near(string words)=>Plain(words) is var one && Regex.IsMatch(one,"^(?:s(?:t[aeiou]|c[aou]|l[ao]p|n[aou])[a-z]{1,3}|white|way|wave)$") && !Stops(one) && !Kinds.Any(k=>Orders(GlideSteer.Meant(one,k),k));
++    /// <summary>No word at all, or one that sounds a little like "stop".</summary>
++    internal static bool Doubtful(string words)=>Plain(words).Replace(" ","") is var one && (one.Length<=1 || Count(Plain(words))==1 && Regex.IsMatch(one,"^(?:s[tcpkn]|[sdt]h?[aou][mnpbf])"));
++    /// <summary>One or two short words. "Yeah" and "okay" are what the reader likes to hear in any video, so they don't count.</summary>
++    internal static bool Brief(string words)=>Plain(words) is var said && Count(said)<=2 && said.Length<=10 && !Regex.IsMatch(said,"^(?:yeah|okay|o k|ok|mm.*)$");
++    internal static bool Short(string words)=>Count(Plain(words))<=4;
++    // What the readers make of a "stop" they didn't catch: stuff, still, stalk, scope, snap, start, dop, shot.
++    static readonly Regex Alike=new(@"\b(?:s[tckpn][a-z]{1,6}|sh?[aou][bptd]|[dt][aou][pb]{1,2})\b",RegexOptions.CultureInvariant);
++    internal static bool CouldBeStop(string words)=>Plain(words) is var said && Count(said)<=3 && Alike.IsMatch(said);
++    /// <summary>The words that count now, or null when they bring nothing new.</summary>
++    internal string? Take(string words,bool final,bool early){
++        if(words==Likely){halted=true;return quick=Pause;}
++        if(words==Unknown){halted=true;return quick=quick==Pause?Pause:Unknown;}
++        string plain=Plain(words),meant=GlideSteer.Meant(plain,kind);
++        if(early){
++            if(Orders(meant,kind)){halted=GlideSteer.Read(meant,true,kind) is {Moves:false} or {Stop:true} or {Done:true};return quick=meant;}
++            if(!Stops(plain) && !EndsWithStop(plain))return null;
++            halted=true;return quick=Pause;
++        }
++        string now=final?meant:plain;
++        if(quick!=""){
++            if(quick==Unknown && CouldBeStop(plain))quick=Pause;
++            // The ordinary way is a little behind, and says the same words again from their beginning.
++            if(!final && quick.StartsWith(plain,StringComparison.Ordinal))return null;
++            // It may also have heard a short order less well. A longer sentence was no order, and takes it back.
++            if((EndsWithStop(plain) || Count(plain)<=(halted?5:Math.Max(2,Count(quick)))) && !Orders(now,kind))now=quick;
++            // One bare word at the end of something like "stop" is no order to go on. "Keep going" is.
++            else if(halted && Regex.IsMatch(plain,"^(?:go|more|again|on|start|got|top)$"))now=quick;
++        }
++        else if(!Orders(now,kind) && (Stops(plain) || final && EndsWithStop(plain)))now=Pause;
++        if(final){quick="";halted=false;}
++        return now==Unknown?null:now; // It already waits for that, or has gone on.
++    }
++}
++
++/// <summary>
++/// A pause for a sound that nobody could read. A real "stop" is mostly recognized a moment later, and then it stays. Otherwise the
++/// movement goes on by itself, but only once: whoever says something again soon after means it.
++/// </summary>
++internal sealed class DoubtfulPause
++{
++    internal const int Lasts=1200,Again=4000;
++    long at=-1,went=-Again;
++    internal void Starts(long now){if(at<0 && now-went>=Again)at=now;}
++    internal void Ends()=>at=-1;
++    /// <summary>True once, when it is time to go on.</summary>
++    internal bool Over(long now){if(at<0 || now-at<Lasts)return false;at=-1;went=now;return true;}
++}
++
++/// <summary>What is moved. Everything about the window itself is checked by the loop before each step.</summary>
++internal interface IGlideHand:IDisposable
++{
++    /// <summary>The smallest step worth sending, in points for scrolling, in percent for a slider or the volume, in clicks for zooming.</summary>
++    double Least {get;}
++    /// <summary>Whether a step is real keyboard input, which mustn't be taken for the person's.</summary>
++    bool Presses {get;}
++    /// <summary>Moves by this much. False when it is already as far as it goes that way.</summary>
++    bool Move(double by);
++}
++
++internal sealed partial class LiveLoop
++{
++    internal IGlideHand? Hand {get;init;}
++    LiveEnd? over;
++    /// <summary>Keeps something moving at one speed, and changes that the moment the person says so.</summary>
++    sealed class GlideSkill(LiveLoop loop,GlideRequest want):LiveSkill(loop)
++    {
++        const long Settle=350,Rest=120_000;const double Slowest=.12,Fastest=9;
++        // Before the sentence that is being said now, so that a sentence which turns into something else can be taken back.
++        sealed record State(double Speed,int Way,bool Moves);
++        State now=new(want.Pace,want.Way,true),before=new(want.Pace,want.Way,true);
++        long sentence=long.MinValue,at=-1,rested=-1,doneAt=-1;double owed,nudge,stepped;int limit;readonly DoubtfulPause doubt=new();
++        // Points or percent a second, clicks a second for zooming.
++        readonly double pace=want.Kind switch{"scroll"=>55,"zoom"=>1.2,"slider"=>8,_=>6},small=want.Kind switch{"scroll"=>110,"zoom"=>1,"slider"=>3,_=>4};
++        internal override void Heard(LiveWords words){
++            if(words.Began!=sentence){sentence=words.Began;before=now;stepped=0;}
++            doneAt=-1;
++            var steer=GlideSteer.Read(words.Text,words.Final,want.Kind);
++            if(steer is {Maybe:true}){if(now.Moves){now=now with{Moves=false};doubt.Starts(Loop.Now);}return;}
++            doubt.Ends();
++            // Somebody reads aloud or talks to someone else. Whatever its first words did is taken back.
++            if(steer==null){now=before;Step(0);return;}
++            if(steer.Stop){Loop.over=new("Stopped.",true);return;}
++            if(steer.Done){doneAt=words.Final?Loop.Now-Settle:Loop.Now;now=now with{Moves=false};return;}
++            now=new(Math.Clamp(before.Speed*steer.Speed,Slowest,Fastest),steer.Way switch{0=>before.Way,2=>-before.Way,_=>steer.Way},steer.Moves??before.Moves);
++            Step(steer.Nudge*small*(steer.Relative?before.Way:1));
++            limit=0;
++            Loop.note?.Invoke($"speed {now.Speed:0.00}, way {now.Way}, {(now.Moves?"moves":"waits")}, step {stepped:0}");
++            void Step(double total){nudge+=total-stepped;stepped=total;}
++        }
++        internal override void See(LiveFrame frame,CancellationToken token){
++            long t=Loop.Now;double passed=at<0?0:Math.Min(100,t-at)/1000.0;at=t;
++            if(doneAt>=0 && t-doneAt>=Settle){Loop.over=new("Okay, I left it there.",true);return;}
++            if(Loop.hold?.Invoke()==true)return;
++            if(doubt.Over(t)){now=now with{Moves=true};before=before with{Moves=true};Loop.note?.Invoke("nothing more came, so it goes on");}
++            if(now.Moves && limit!=now.Way){owed+=now.Way*pace*now.Speed*passed;Loop.useful=t;rested=-1;}
++            else{
++                if(rested<0)rested=t;
++                if(t-rested<Rest)Loop.useful=t;
++                else{Loop.over=new("Nothing more came for two minutes, so I stopped.",true);return;}
++            }
++            if(nudge!=0){
++                double part=Math.Sign(nudge)*Math.Min(Math.Abs(nudge),Math.Max(Loop.Hand!.Least,small*4*passed));
++                nudge-=part;owed+=part;
++            }
++            if(Math.Abs(owed)<Loop.Hand!.Least)return;
++            Loop.Guard(token);
++            double by=Math.Truncate(owed/Loop.Hand.Least)*Loop.Hand.Least;owed-=by;
++            bool moved=Loop.Hand.Move(by);
++            if(Loop.Hand.Presses)Loop.Acted();
++            if(moved){Loop.presses++;return;}
++            owed=nudge=0;
++            if(want.Kind=="scroll"){Loop.over=new(by>0?"That’s the end of the page.":"That’s the top of the page.",true);return;}
++            limit=Math.Sign(by);Loop.note?.Invoke("as far as it goes");
++        }
++    }
++}
+diff --git a/tests/live-speed/live/LiveMode.cs b/tests/live-speed/live/LiveMode.cs
+new file mode 100644
+index 0000000..8ab5945
+--- /dev/null
++++ b/tests/live-speed/live/LiveMode.cs
+@@ -0,0 +1,45 @@
++using System;
++using System.Collections.Generic;
++using System.Drawing;
++
++namespace DrewOrbit;
++
++// Live mode keeps watching, listening and acting in one window until the job is done or it is told to stop.
++// This file holds what it needs from the computer, so that everything else runs and is tested without Windows.
++
++/// <summary>One picture of the chosen window, four bytes a pixel (blue, green, red, unused). Reused between looks.</summary>
++internal sealed class LiveFrame
++{
++    internal byte[] Pixels=[];
++    internal int Width,Height;
++    /// <summary>Where the picture's upper left corner is on the screen.</summary>
++    internal Point Origin;
++    /// <summary>When the picture was taken, on the loop's clock.</summary>
++    internal long At;
++    internal void Size(int width,int height){
++        if(Pixels.Length!=width*height*4)Pixels=new byte[width*height*4];
++        Width=width;Height=height;
++    }
++}
++/// <summary>A control or a text that the window lists, with its place in the picture.</summary>
++internal sealed record LiveControl(string Kind,string Name,Rectangle Place,bool Enabled=true)
++{
++    internal bool Pressable=>Kind is "Button" or "Hyperlink" or "Image" or "ListItem" or "CheckBox" or "RadioButton" or "TabItem" or "MenuItem";
++}
++internal interface ILiveEyes
++{
++    /// <summary>Takes a picture of the chosen window only. False when it can't be seen.</summary>
++    bool Look(LiveFrame into);
++    /// <summary>What the window lists now, or null when that couldn't be read. May take a while, so it runs beside the loop.</summary>
++    IReadOnlyList<LiveControl>? Controls();
++    /// <summary>Whether a click on this spot of the screen would reach the chosen window and nothing on top of it.</summary>
++    bool Reaches(Point at);
++    /// <summary>The control on this spot of the screen and those it lies in, read this very moment. Null when the window doesn't answer.
++    /// A password field has the kind "Password".</summary>
++    IReadOnlyList<LiveControl>? Under(Point at);
++}
++internal interface ILiveEars
++{
++    /// <summary>Sound the chosen window's program played since the last call, 16,000 samples a second, and when its last sample was played.</summary>
++    int Hear(float[] into,out long at);
++}
+diff --git a/tests/live-speed/live/LiveModeBeat.cs b/tests/live-speed/live/LiveModeBeat.cs
+new file mode 100644
+index 0000000..3d962fc
+--- /dev/null
++++ b/tests/live-speed/live/LiveModeBeat.cs
+@@ -0,0 +1,260 @@
++using System;
++using System.Collections.Generic;
++using System.Drawing;
++using System.Linq;
++using System.Threading;
++
++namespace DrewOrbit;
++
++/// <summary>Presses one key and lets it go. Only for keys that the window itself labels, see <see cref="KeyLabels"/>.</summary>
++internal interface ILiveKeys
++{
++    /// <summary>False when the key can't be pressed on its own, for example because it needs Shift.</summary>
++    bool Press(char key);
++}
++
++/// <summary>Finds keys that a window draws with one letter, digit, sign or arrow on each. Pure code.</summary>
++internal static class KeyLabels
++{
++    internal sealed record Label(char Key,Rectangle Place);
++    // Nothing that sends, deletes, leaves or combines can be pressed. Space isn't here either, because no label shows it as one sign.
++    internal static bool Allowed(char key)=>key is >='A' and <='Z' or >='0' and <='9' or ';' or ',' or '.' or '/' or '\'' or '[' or ']' or '-' or '=' or '←' or '↑' or '→' or '↓';
++    /// <summary>At least three different labels, none of them twice. Otherwise nothing, because then it isn't clear what they are.</summary>
++    internal static IReadOnlyList<Label> Find(IReadOnlyList<LiveControl> items){
++        var all=items.Where(i=>i.Enabled && i.Name.Trim().Length==1).Select(i=>new Label(char.ToUpperInvariant(i.Name.Trim()[0]),i.Place)).Where(l=>Allowed(l.Key))
++            .DistinctBy(l=>(l.Key,(l.Place.X+l.Place.Width/2)/6,(l.Place.Y+l.Place.Height/2)/6)).ToList();
++        // A lone "5" elsewhere on the page is not a key. Keys stand close to the row that has the most of them.
++        var row=all.Select(l=>all.Where(o=>Math.Abs(Middle(o)-Middle(l))<=4).ToList()).MaxBy(r=>r.Count);
++        if(row==null || row.Count<3)return [];
++        int y=Middle(row[0]),left=row.Min(l=>l.Place.Left),right=row.Max(l=>l.Place.Right),step=(right-left)/Math.Max(1,row.Count-1);
++        var near=all.Where(l=>Math.Abs(Middle(l)-y)<=step*2 && l.Place.Right>=left-step && l.Place.Left<=right+step).ToList();
++        return near.Select(l=>l.Key).Distinct().Count()==near.Count?near.OrderBy(l=>l.Place.X).ToList():[];
++        static int Middle(Label l)=>l.Place.Y+l.Place.Height/2;
++    }
++}
++
++/// <summary>
++/// Watches marks that travel down to a row of labelled keys and says when each one arrives. It works out from the picture
++/// alone where the keys begin, how fast the marks travel, and whose marks they are: when a key lights up by itself, that
++/// color belongs to somebody else. Lines across all keys ask for what the other one played last, in the same order.
++/// </summary>
++internal sealed class BeatWatcher(Action<string>? note=null)
++{
++    const int Bright=80,Shortest=9,Late=70,Sure=3;
++    /// <summary>How long before the arrival a press is sent, for the way through the screen and the keyboard.</summary>
++    internal int Lead=30;
++    sealed class Lane(KeyLabels.Label key){
++        internal readonly KeyLabels.Label Key=key;internal readonly int X=key.Place.X+key.Place.Width/2;
++        internal float[] Floor=[];internal readonly List<Mark> Marks=[];
++        internal (double B,double G,double R) Rest=(-1,0,0);internal long LitAt=long.MinValue/2,OddSince=-1,PressedAt=long.MinValue/2;internal bool Lit;
++    }
++    internal sealed class Mark{
++        internal readonly List<(long At,double Y)> Path=[];internal (int B,int G,int R) Color;internal long Due=-1,Seen;internal bool Done,Told;internal double From;
++        internal double Speed; // Pixels a millisecond, 0 until it is known.
++    }
++    sealed class Owner((int B,int G,int R) color){internal (int B,int G,int R) Color=color;internal int Mine,Theirs;}
++    Lane[] lanes=[];int[] acrossX=[];float[][] acrossFloor=[];readonly List<Mark> lines=[];
++    readonly List<Owner> owners=[];readonly List<(int Lane,long At,double Way)> heard=[];double way,firstWay;int echoed;bool played;
++    long lookedAt,gapAt=long.MinValue/2;int line=-1,top,width,height;double speed;
++    internal bool Ready=>line>0;
++    internal int Line=>line;
++    /// <summary>When something last travelled towards the keys.</summary>
++    internal long MovedAt {get;private set;}=long.MinValue/2;
++    internal IReadOnlyList<int> Heard=>heard.Select(h=>h.Lane).ToList();
++
++    internal void Keys(IReadOnlyList<KeyLabels.Label> now){
++        if(now.Count==0)return; // Between two rounds. The colors stay known.
++        if(now.Count==lanes.Length && now.Zip(lanes).All(p=>p.First.Key==p.Second.Key.Key && Math.Abs(p.First.Place.X-p.Second.Key.Place.X)<=2 && Math.Abs(p.First.Place.Y-p.Second.Key.Place.Y)<=2))return;
++        lanes=now.Select(k=>new Lane(k)).ToArray();line=-1;lines.Clear();heard.Clear();echoed=0;played=false;
++        int left=lanes[0].X,right=lanes[^1].X,n=24;
++        acrossX=Enumerable.Range(0,n).Select(i=>left+(right-left)*i/(n-1)).ToArray();
++        note?.Invoke("keys "+string.Join(" ",now.Select(k=>k.Key)));
++    }
++    static (int B,int G,int R) At(LiveFrame f,int x,int y){int o=(y*f.Width+x)*4;return (f.Pixels[o],f.Pixels[o+1],f.Pixels[o+2]);}
++    static int Light(LiveFrame f,int x,int y){var (b,g,r)=At(f,x,y);return Math.Max(b,Math.Max(g,r));}
++    static int Apart((int B,int G,int R) a,(int B,int G,int R) b)=>Math.Abs(a.B-b.B)+Math.Abs(a.G-b.G)+Math.Abs(a.R-b.R);
++
++    /// <summary>The upper edge of the keys: from every label up to where its surface ends. Most of them must agree.</summary>
++    int KeyTop(LiveFrame f){
++        var tops=new List<int>();
++        foreach(var lane in lanes){
++            int y=lane.Key.Place.Top-3;
++            if(lane.X<4 || lane.X>=f.Width-4 || y>=f.Height || y<8)continue;
++            int least=Math.Max(8,y-f.Height/3);var last=At(f,lane.X,y);
++            for(;y>least;y--){var c=At(f,lane.X,y-2);if(Apart(c,last)>90)break;last=At(f,lane.X,y);}
++            if(y>least)tops.Add(y);
++        }
++        var best=tops.Select(t=>tops.Where(o=>Math.Abs(o-t)<=3).ToList()).MaxBy(g=>g.Count);
++        return best!=null && best.Count>=3 && best.Count*2>=lanes.Length?(int)best.Average():-1;
++    }
++    /// <summary>Takes the next picture. Returns the places in the row of keys that have to be pressed now.</summary>
++    internal List<KeyLabels.Label> Look(LiveFrame f){
++        var press=new List<KeyLabels.Label>();
++        if(lanes.Length==0)return press;
++        if(width!=f.Width || height!=f.Height){width=f.Width;height=f.Height;line=-1;}
++        if(line<0){
++            line=KeyTop(f);if(line<0)return press;
++            top=Math.Max(0,line-f.Height*6/10);
++            foreach(var l in lanes){l.Floor=Start(l.X,true);l.Marks.Clear();l.Rest=(-1,0,0);}
++            acrossFloor=acrossX.Select(x=>Start(x,false)).ToArray();
++            note?.Invoke($"keys begin at {line}");
++            return press;
++            float[] Start(int x,bool three)=>Enumerable.Range(top,line-top).Select(y=>(float)(three?Three(x,y):Light(f,x,y))).ToArray();
++        }
++        long at=f.At;int count=line-top;
++        if(at-lookedAt>45){gapAt=at;if(speed>0)note?.Invoke($"no picture for {at-lookedAt} ms");}
++        way+=speed*Math.Min(50,at-lookedAt); // How far everything has travelled so far. It is the same way at any pace.
++        lookedAt=at;
++        foreach(var lane in lanes)SeeKey(f,lane,at);
++        // Marks above each key
++        foreach(var lane in lanes){
++            var found=new List<(double Y,(int,int,int) Color)>();int run=0;
++            for(int i=0;i<=count;i++){
++                bool on=false;
++                if(i<count){float v=Three(lane.X,top+i);on=v-lane.Floor[i]>Bright;lane.Floor[i]=Math.Min(v,lane.Floor[i]+.12f);}
++                if(on){run++;continue;}
++                // The part right above the keys shows sparks and glow, so an edge there isn't used.
++                if(run>=Shortest && i<count-5)found.Add((top+i,Mean(lane.X,top+i-Math.Min(run,12),Math.Min(run,12)-2)));
++                run=0;
++            }
++            Follow(lane.Marks,found,at);
++        }
++        // Lines across all keys
++        {
++            var found=new List<(double,(int,int,int))>();int run=0;Span<float> more=stackalloc float[acrossX.Length];
++            for(int i=0;i<=count;i++){
++                bool on=false;
++                if(i<count){
++                    for(int k=0;k<acrossX.Length;k++){float v=Light(f,acrossX[k],top+i);more[k]=v-acrossFloor[k][i];acrossFloor[k][i]=Math.Min(v,acrossFloor[k][i]+.12f);}
++                    more.Sort();on=more[acrossX.Length/4]>42;
++                }
++                if(on){run++;continue;}
++                if(run is >0 and <Shortest && i<count-5)found.Add((top+i-run/2.0,(0,0,0)));
++                run=0;
++            }
++            Follow(lines,found,at);
++        }
++        var known=lanes.SelectMany(l=>l.Marks).Concat(lines).Where(m=>m.Speed>0 && at-m.Seen<60).Select(m=>m.Speed).Order().ToList();
++        if(known.Count>0){speed=known[known.Count/2];MovedAt=at;}
++        foreach(var m in lines){
++            if(!Arrives(m))continue;
++            m.Done=true;
++            if(at-m.Due>120)continue;
++            if(Next(way+speed*(m.Due-at)) is int n)Press(lanes[n]);
++            else note?.Invoke("a line, but nothing left to repeat");
++        }
++        foreach(var lane in lanes)foreach(var m in lane.Marks){
++            if(!Arrives(m))continue;
++            var who=owners.Where(o=>Apart(o.Color,m.Color)<110).MinBy(o=>Apart(o.Color,m.Color));
++            if(who==null)owners.Add(who=new(m.Color));
++            if(who.Theirs>=Sure && who.Theirs>who.Mine){
++                if(at<m.Due+Late)continue;
++                m.Done=true;
++                // The same key again while it was still lit: the light doesn't show that, the mark does.
++                if(!played && Math.Abs(lane.LitAt-m.Due)>90 && heard.Count>0 && !heard.Any(h=>lanes[h.Lane]==lane && Math.Abs(h.At-m.Due)<=90)){
++                    int n=heard.FindIndex(h=>h.At>m.Due);heard.Insert(n<0?heard.Count:n,(Array.IndexOf(lanes,lane),m.Due,way-speed*(at-m.Due)));
++                }
++                continue;
++            }
++            if(who.Mine>=Sure && who.Mine>who.Theirs){m.Done=true;if(at-m.Due<=120)Press(lane);continue;}
++            // Not sure yet whose color this is. Wait a moment longer: somebody else's key lights up without me.
++            if(lane.LitAt>=m.Due-60){who.Theirs++;m.Done=true;note?.Invoke($"{lane.Key.Key} played by itself");continue;}
++            if(at<m.Due+Late+(at-gapAt<200?50:0))continue;
++            who.Mine++;m.Done=true;if(at-m.Due<=160)Press(lane);
++        }
++        return press;
++
++        // Which key the next line asks for. The distances between the lines are those of the phrase, so a line that was
++        // missed doesn't shift all the others. When they don't fit, it simply takes the next key.
++        int? Next(double here){
++            if(echoed>=heard.Count)return null;
++            if(echoed==0)firstWay=here;
++            else{
++                double gone=here-firstWay;double Off(int k)=>Math.Abs(heard[k].Way-heard[0].Way-gone);
++                int best=echoed;for(int k=echoed+1;k<heard.Count;k++)if(Off(k)<Off(best))best=k;
++                if(Off(echoed)>20 && Off(best)*2<Off(echoed)){note?.Invoke($"missed {best-echoed} of the lines");echoed=best;}
++            }
++            return heard[echoed++].Lane;
++        }
++        // It came from further up, and was seen until it was almost there.
++        bool Arrives(Mark m)=>!m.Done && m.Due>=0 && at>=m.Due-Lead && m.Path.Count>0 && m.Path[^1].Y-m.From>=40 && m.Path[^1].Y>=line-Math.Max(24,.09*height);
++        // The same key twice in a moment is one mark that was seen as two.
++        void Press(Lane lane){if(at-lane.PressedAt<80)return;lane.PressedAt=at;played=true;press.Add(lane.Key);}
++        float Three(int x,int y)=>Math.Min(Light(f,x,y),Math.Min(Light(f,Math.Max(0,x-9),y),Light(f,Math.Min(f.Width-1,x+9),y)));
++        (int,int,int) Mean(int x,int y,int n){int b=0,g=0,r=0;n=Math.Max(1,n);for(int i=0;i<n;i++){var c=At(f,x,y+i);b+=c.B;g+=c.G;r+=c.R;}return (b/n,g/n,r/n);}
++    }
++    void SeeKey(LiveFrame f,Lane lane,long at){
++        // Just above the label, inside the key.
++        double b=0,g=0,r=0;int n=0,y0=lane.Key.Place.Top-4;
++        for(int y=y0-6;y<=y0;y+=2)for(int x=lane.X-6;x<=lane.X+6;x+=3)if(x>=0 && x<f.Width && y>line && y<f.Height){var c=At(f,x,y);b+=c.B;g+=c.G;r+=c.R;n++;}
++        if(n==0)return;
++        b/=n;g/=n;r/=n;
++        if(lane.Rest.B<0){lane.Rest=(b,g,r);return;}
++        double far=Math.Abs(b-lane.Rest.B)+Math.Abs(g-lane.Rest.G)+Math.Abs(r-lane.Rest.R);
++        if(far<50){lane.Rest=(lane.Rest.B*.95+b*.05,lane.Rest.G*.95+g*.05,lane.Rest.R*.95+r*.05);lane.Lit=false;lane.OddSince=-1;return;}
++        if(lane.OddSince<0)lane.OddSince=at;
++        // It stays like this, so this is how it looks now.
++        if(at-lane.OddSince>1500){lane.Rest=(b,g,r);lane.Lit=false;lane.OddSince=-1;return;}
++        if(lane.Lit)return;
++        lane.Lit=true;
++        if(at-lane.PressedAt<260)return; // That was me.
++        // After a pause, or after my turn, it is a new phrase.
++        if(played || heard.Count>0 && at-heard[^1].At>5000){heard.Clear();echoed=0;played=false;}
++        // Many keys at once: the whole page changed, for example at the start of a round. Nobody played that.
++        if(heard.Count(h=>at-h.At<150)>=3){heard.RemoveAll(h=>at-h.At<150);foreach(var l in lanes){l.Rest=(-1,0,0);l.Lit=false;l.OddSince=-1;l.LitAt=long.MinValue/2;}return;}
++        lane.LitAt=at;
++        if(heard.Count<200)heard.Add((Array.IndexOf(lanes,lane),at,way));
++    }
++    void Follow(List<Mark> marks,List<(double Y,(int,int,int) Color)> found,long at){
++        foreach(var m in marks){
++            if(m.Path.Count==0 || found.Count==0)continue;
++            var (t,y)=m.Path[^1];double v=m.Speed>0?m.Speed:speed,guess=y+v*(at-t),reach=Math.Max(6,line/90.0)+(m.Speed>0?0:.4*(at-t));
++            // A slow computer can let the marks wait for a moment, so it may also be less far than expected.
++            // It has reached the edge, where nothing can be seen any more. What is there now is the next one.
++            if(guess>line-5)continue;
++            int best=-1;for(int i=0;i<found.Count;i++)if(found[i].Y>=Math.Min(y-3,guess-reach) && found[i].Y<=guess+reach && (best<0 || Math.Abs(found[i].Y-guess)<Math.Abs(found[best].Y-guess)))best=i;
++            if(best<0)continue;
++            // The page itself stood still for a moment. What was before it says nothing about the pace.
++            if(m.Speed>0 && at-t>30 && found[best].Y<guess-4)m.Path.Clear();
++            m.Path.Add((at,found[best].Y));m.Color=found[best].Color;m.Seen=at;found.RemoveAt(best);
++            // The pace can change on the way, so only the last moments count.
++            m.Path.RemoveAll(p=>at-p.At>200);
++            if(m.Speed>0 && (m.Path.Count<5 || at-m.Path[0].At<60)){m.Due=at+(long)((line-m.Path[^1].Y)/m.Speed);continue;}
++            if(m.Path.Count<5 || at-m.Path[0].At<60)continue;
++            double mt=m.Path.Average(p=>(double)p.At),my=m.Path.Average(p=>p.Y),over=m.Path.Sum(p=>(p.At-mt)*(p.At-mt));
++            double slope=over==0?0:m.Path.Sum(p=>(p.At-mt)*(p.Y-my))/over;
++            // Standing still or rising: a sign, a number or a spark, not a mark on its way.
++            if(slope<.03){m.Speed=0;m.Due=-1;continue;}
++            m.Speed=slope;m.Due=at+(long)((line-(my+slope*(at-mt)))/slope);
++        }
++        foreach(var m in marks)if(!m.Done && m.Due>=0 && at>m.Due+200 && m.Seen>0 && !m.Told){m.Told=true;note?.Invoke($"let one pass: from {m.From-line:0}, last {m.Path[^1].Y-line:0} seen {m.Due-m.Seen} before, {m.Path.Count} looks, pace {m.Speed:0.000}");}
++        marks.RemoveAll(m=>m.Due<0?at-m.Seen>120:at>Math.Max(m.Due+250,m.Done?m.Seen+100:m.Due+250) || at-m.Seen>120 && m.Due-m.Seen>250);
++        foreach(var (y,color) in found){var m=new Mark{Color=color,Seen=at,From=y};m.Path.Add((at,y));marks.Add(m);}
++    }
++}
++
++internal sealed partial class LiveLoop
++{
++    readonly ILiveKeys? keys;
++    /// <summary>One key that the window shows, if everything is still as it should be. A press that would come too late is left out.</summary>
++    bool Key(char key,CancellationToken token){
++        Guard(token);
++        if(keys==null || hold?.Invoke()==true)return false;
++        if(!KeyLabels.Allowed(key))throw new InputTakeoverException("That key isn’t one I press in live mode, so I stopped.",StopReason.Other);
++        if(!keys.Press(key))throw new InputTakeoverException($"Windows can’t press “{key}” on its own, so I stopped.",StopReason.Other);
++        Acted();presses++;useful=Now;note?.Invoke("key "+key);return true;
++    }
++    /// <summary>Plays along: presses each key when its mark arrives.</summary>
++    sealed class BeatSkill(LiveLoop loop):LiveSkill(loop)
++    {
++        readonly BeatWatcher watcher=new(loop.note){Lead=loop.plan.Keys?30:60}; // The mouse needs a moment to get there.
++        Listed? last;
++        internal override void See(LiveFrame frame,CancellationToken token){
++            var now=Loop.listed;
++            if(!ReferenceEquals(now,last)){last=now;watcher.Keys(KeyLabels.Find(now.Items));}
++            var due=watcher.Look(frame);
++            if(watcher.MovedAt==frame.At)Loop.useful=Loop.Now;
++            foreach(var k in due)if(Loop.plan.Keys)Loop.Key(k.Key,token);else Loop.Click(k.Place,"",token);
++        }
++    }
++}
+diff --git a/tests/live-speed/live/LiveModeHearing.cs b/tests/live-speed/live/LiveModeHearing.cs
+new file mode 100644
+index 0000000..6aa9ef2
+--- /dev/null
++++ b/tests/live-speed/live/LiveModeHearing.cs
+@@ -0,0 +1,253 @@
++using System;
++using System.Collections.Generic;
++using System.Linq;
++using System.Text.RegularExpressions;
++using SherpaOnnx;
++
++namespace DrewOrbit;
++
++/// <summary>Words from the PC's own sound. They are information. They never start, approve or change what GODVIEW may do.</summary>
++/// <param name="Began">When the voice began, on the loop's clock.</param>
++internal sealed record LiveWords(string Text,bool Final,long Began,long At);
++
++/// <summary>Finds voices in the sound of one program and turns them into words, with the moment each voice began.</summary>
++internal sealed class LiveHearing:IDisposable
++{
++    readonly OnlineRecognizer recognizer;
++    readonly OnlineStream stream;
++    readonly OnsetClock onset=new();
++    string last="";
++    internal LiveHearing(string folder){
++        string File(string part)=>System.IO.Directory.GetFiles(folder,part+"*.onnx").OrderByDescending(f=>f.Contains("int8")).First();
++        var config=new OnlineRecognizerConfig();
++        config.ModelConfig.Transducer.Encoder=File("encoder");
++        config.ModelConfig.Transducer.Decoder=File("decoder");
++        config.ModelConfig.Transducer.Joiner=File("joiner");
++        config.ModelConfig.Tokens=System.IO.Path.Combine(folder,"tokens.txt");
++        config.ModelConfig.NumThreads=2;
++        config.EnableEndpoint=1;
++        config.Rule1MinTrailingSilence=1.6f;config.Rule2MinTrailingSilence=.5f;config.Rule3MinUtteranceLength=20;
++        recognizer=new(config);stream=recognizer.CreateStream();
++    }
++    /// <summary>Takes the next sound. <paramref name="at"/> is when its last sample was played.</summary>
++    internal IEnumerable<LiveWords> Push(float[] sound,long at){
++        onset.Push(sound,at);
++        stream.AcceptWaveform(16000,sound);
++        var heard=new List<LiveWords>();
++        while(recognizer.IsReady(stream)){
++            recognizer.Decode(stream);
++            string text=recognizer.GetResult(stream).Text.Trim().ToLowerInvariant();
++            bool end=recognizer.IsEndpoint(stream);
++            if(text!="" && (text!=last || end))heard.Add(new(text,end,onset.Began,at));
++            last=text;
++            if(end){recognizer.Reset(stream);last="";}
++        }
++        return heard;
++    }
++    public void Dispose(){stream.Dispose();recognizer.Dispose();}
++}
++
++/// <summary>When the current voice began. The words come a little later than the voice, so the loudness is what counts.</summary>
++internal sealed class OnsetClock
++{
++    const int Slice=160; // 10 ms
++    readonly List<(long At,double Loud)> recent=new();
++    readonly float[] rest=new float[Slice];int filled;
++    double floor=.0004;long lastLoud=long.MinValue/2;
++    internal long Began {get;private set;}
++    bool open;
++    internal void Push(float[] sound,long at){
++        for(int i=0;i<sound.Length;i++){
++            rest[filled++]=sound[i];
++            if(filled<Slice)continue;
++            filled=0;double sum=0;foreach(var v in rest)sum+=v*v;
++            Slice10(Math.Sqrt(sum/Slice),at-(sound.Length-1-i)/16);
++        }
++    }
++    void Slice10(double loud,long at){
++        floor=Math.Clamp(floor+(loud-floor)*(loud<floor?.2:.002),.0001,.02);
++        bool voice=loud>Math.Max(.003,floor*3);
++        if(voice){
++            // A new voice needs a real pause before it, or it is the next word of the same one.
++            if(!open && at-lastLoud>=250){Began=at-10;}
++            open=true;lastLoud=at;
++        }
++        else if(at-lastLoud>=250)open=false;
++    }
++}
++
++/// <summary>
++/// Decides from a sentence whether someone gives this order to "me". A quote, a "don't", an order to somebody else and
++/// a sentence that only contains the word are not orders. When in doubt it says no.
++/// </summary>
++internal static class SpokenOrder
++{
++    static readonly Dictionary<string,string> Kinds=new(){
++        ["stop"]=@"stop|halt|cease|quit|pause|freeze|hold (?:it|on|up|off)|wait|that (?:s|is) (?:far |quite |more than )?enough|far enough|enough|that (?:ll|will) do|cut it out|knock it off|cancel",
++        ["go"]=@"go (?:right )?ahead|go for it|go on|go again|get going|get started|go|start|begin|continue|carry on|keep going|resume|proceed",
++    };
++    const string Filler="please|now|okay|ok|hey|hi|alright|right|oh|no|wait|whoa|woah|just|and|so|well|then|quick|quickly|immediately|you|can|could|would|will|may|must|should|need|to|have|everyone|everybody|guys|all|actually|uh|um|er|hmm|yes|yeah|yep|good|great|perfect|fine|listen|look|sorry|seriously|ready|steady|set|one|two|three|four|five";
++    // Whole phrases that lead up to an order without saying anything about somebody else.
++    const string Preamble=@"i (?:need|want|would like|d like|beg|am asking|m asking) you to|you (?:ve )?(?:got to|gotta)|that (?:s|is) (?:it|all|far enough|enough)|(?:it s )?your turn|you re (?:up|on|done)|i m (?:ready|done)|we re (?:all )?(?:ready|done|set)|that (?:ll|will) do|for (?:goodness|god s|heaven s) sake|thank you|thanks|on your marks?|get (?:ready|set)|do me a favou?r|not (?:any ?more|again)";
++    static readonly Regex Refused=new(@"\b(?:don t|do not|dont|never|not|no need to|no reason to|without|(?:won|can|didn|doesn|isn|shouldn|mustn|wouldn|couldn|haven|hasn|hadn|wasn|aren|ain) ?t|cannot|nobody|no one|hardly|barely|almost|nearly|instead of|rather than|before you|until (?:i|we|you|they|he|she)|till (?:i|we|you)|unless|if|when|whenever|once|as soon as|(?:should|could|would|must) have|used to|why did|did)\b");
++    const string Speech=@"said|says|say|saying|told|tells|tell|telling|asked|asks|ask|asking|called|calls|yell(?:s|ed|ing)?|shout(?:s|ed|ing)?|scream(?:s|ed|ing)?|whisper(?:s|ed|ing)?|cried|repl(?:ied|ies)|announced|warned|begged|ordered";
++    static readonly Regex Reported=new(@"\b(?:"+Speech+@"|wrote|writes|written|reads|read|heard|hear|quote|quoted|word|words|sign|song|sings?|sang|singing|line|lyrics|title|titled|script|character|means|meant|spells|spelled|pretend|imagine|remember)\b");
++    // "Stop anna, he said" and "stop, that's what she told me": the quote is only given away at the end.
++    static readonly Regex ReportedAfter=new(@"\b(?:he|she|they|we|people|somebody|someone|everybody|everyone|the \w+) (?:just |always |then |had )?(?:"+Speech+@")\b|\b(?:said|says|yelled|shouted|cried) (?:he|she|they|the|my|her|his)\b|\b(?:i|you) (?:yelled|shouted|screamed|told (?:him|her|them))\b");
++    static readonly Regex Condition=new(@"\b(?:if|when|whenever|once|unless|as soon as|every time)\b(?! (?:you|we) (?:re|are) ready)");
++    const string Soon=@"$|now\b|please\b|right (?:now|away|this)\b|immediately\b|at once\b|okay\b|ok\b|thanks\b|thank\b|everyone\b|everybody\b|guys\b|all of you\b";
++    // What may follow the order without turning it into a remark about something else. "Stop that" is an order to me,
++    // "stop that car" and "stop there on the way home" are not.
++    const string AfterStop="(?:"+Soon+@"|(?:it|that|this|there|here|right there|right here)(?= (?:"+Soon+@"|is|s|isn|was|looks?|before|or|and|you|we|i|no|stop|wait|enough|don|clicking|pressing|for (?:a|one|now))\b|$)|right$|for (?:a|one|just|now|today|the moment)\b|everything\b|working\b|and\b|or\b|before\b|because\b|we\b|i\b|you\b|stop\b|wait\b|halt\b|hold\b|enough\b|no\b|something\b|(?:a|one|just a) (?:moment|minute|second|sec|bit)\b|what you\b|doing (?:that|this|it|what)\b|(?:clicking|pressing|tapping|hitting|pushing)\b|don t (?!stop|wait|quit)|do not (?!stop|wait|quit)|that s\b|there s\b|it s\b|the (?:job|work|machine|run)\b|the \w+ (?:is|are|s|looks?)\b)";
++    const string AfterGo="(?:"+Soon+@"|(?:it|this|that)(?= (?:"+Soon+@")|$)|go\b|start\b|then$|again\b|whenever you|when you|if you re ready|we re (?:all )?(?:ready|set)\b|you can\b|you re (?:up|on|good|clear)\b|i m ready\b|(?:and |clicking |pressing )?(?:click|press|tap|hit|push)\b|(?:clicking|pressing|tapping)\b)";
++
++    internal static string Plain(string words)=>Regex.Replace(Regex.Replace(words.ToLowerInvariant().Replace("’","'"),@"[^\p{L}\p{N}]+"," ").Trim(),@"\s+"," ");
++
++    /// <param name="me">The name I go by, or empty when anyone who gives the order means me.</param>
++    /// <param name="work">What I'm doing, such as "print", so that "stop printing" counts.</param>
++    internal static bool IsFor(string sentence,string order,string me,string work=""){
++        // Some recognisers leave the apostrophe out.
++        string text=Regex.Replace(Plain(sentence),@"\b(that|there|it|what|let)s\b|\b(you|we)re\b|\b(do|wo|ca|did|does|is|should|would|could)nt\b",
++            m=>m.Groups[1].Success?m.Groups[1].Value+" s":m.Groups[2].Success?m.Groups[2].Value+" re":m.Groups[3].Value+"n t");
++        text=Regex.Replace(text,@"\bplea(?:s|d|sed)?\b","please"); // Recognised a little short.
++        string kind=Plain(order);bool go=kind=="go",stop=!go;
++        if(!Kinds.TryGetValue(kind,out var verbs))verbs=Regex.Escape(kind);
++        me=Plain(me);
++        if(me!="")text=NameIn(text,me,kind=="stop");
++        // "Save" becomes "saving", "click" becomes "clicking".
++        var stems=Plain(work).Split(' ').Where(w=>w.Length>3).Select(w=>Regex.Escape(w.EndsWith('e') || w.Length>4?w[..^1]:w)).ToList();
++        string doing=stems.Count==0?"(?!)":$@"(?:the |all (?:the |that )?)?(?:{stems[0]}|(?:{string.Join('|',stems)})\w*ing\b)";
++        // "Don't click any more" is another way to say stop.
++        if(kind=="stop")verbs=$@"(?:don t|do not) (?:\w+ing |{(stems.Count==0?"click":stems[0])}\w* |(?:click|press|tap|hit|push|touch|do) )(?:it |that |this |anything |\w+ )?(?:any ?more|again|any further)|no more (?:clicking|pressing|tapping)|{verbs}";
++        foreach(Match hit in Regex.Matches(text,$@"\b(?:{verbs})\b")){
++            string before=text[..hit.Index].Trim(),after=text[(hit.Index+hit.Length)..].Trim();
++            string tail=Regex.Replace(after,@"\bmyname\b"," ").Trim();tail=Regex.Replace(tail,@"\s+"," ");
++            // "I said stop" is an order said twice, as long as nothing else is told.
++            if(Regex.IsMatch(tail,"^(?:"+Soon+")"))before=Regex.Replace(before,@"\bi (?:said|say|am telling you to|m telling you to)$","").Trim();
++            string scope=Regex.Replace(before,@"\b(?:"+Preamble+@")\b"," ");
++            if(Refused.IsMatch(scope) || Reported.IsMatch(scope) || ReportedAfter.IsMatch(tail) || Condition.IsMatch(tail))continue;
++            bool named=me!="" && (Regex.IsMatch(before,@"\bmyname\b") || Regex.IsMatch(after,@"\bmyname\b"));
++            if(!named && me!="")continue;
++            // "Hold on... okay, go." What was said before the "okay" is over.
++            string over=go?@"|(?:stop|hold (?:on|it|off|up)|pause)(?=.*\b(?:okay|ok|alright|right|now|no)\b)":"";
++            // Everything before the order has to be my name or a filler. "Sam stop" and "the bus will stop" are not for me.
++            string left=Regex.Replace(scope,@"\b(?:myname|"+Filler+"|"+verbs+over+@")\b"," ").Trim();
++            if(left!="" && !(stop && Regex.IsMatch(before,@"^(?:(?:"+Filler+@") )*myname and \w+$"))){
++                // "Nova, the paper is wrong. Stop." My name opened the sentence, and the order stands at its end.
++                if(!(stop && named && tail=="" && hit.Value is "stop" or "halt" && Regex.IsMatch(before,@"^(?:(?:"+Filler+@")\s)*myname\b(?! (?:is|was|has|had|s|and|will|always|gets?|wants?|makes?)\b)")
++                    && Regex.IsMatch(before,@"\b(?:is|are|s|re|m|was|were|looks?|got|went|goes|has|have|see|broke|broken|jammed|wrong|done|finished|enough)\b")
++                    && !Regex.IsMatch(before,@"\b(?:where|how|what|who|which|why)\b")
++                    && !Regex.IsMatch(before,@"\b(?:the|a|an|to|will|ll|would|d|can|could|may|might|must|should|and|or|of|at|every|each|next|last|first|second|only|bus|tram|train|truck|pit|rest|full|non|my|your|his|her|our|their|this|that|same|no|i|he|she|it|they|we|you|me|him|them|us|people|always|just|finally)$")))continue;
++            }
++            // "You have to go, Nova" sends someone home. "You can go" and "go ahead" do not.
++            if(hit.Value=="go" && Regex.IsMatch(before,@"\b(?:to|must|should|will|would|could)$"))continue;
++            if(!Regex.IsMatch(tail,"^"+(go?AfterGo:AfterStop)) && !(stop && Regex.IsMatch(tail,"^"+doing))
++                && !(go && stems.Count>0 && Regex.IsMatch(tail,$@"^(?:and |with )?{doing}")) && !(stop && hit.Value=="wait" && Regex.IsMatch(tail,@"^for (?:me|us|it|my)\b")))continue;
++            // "Nova, stop? No, keep going." The last word counts.
++            if(Regex.IsMatch(tail,@"\b(?:keep|continue|carry on|never mind|don t stop|do not stop|just kidding|not you|i meant|i mean)\b"))continue;
++            if(stop && Regex.IsMatch(tail,@"\bgo(?: on| ahead)?$"))continue;
++            if(go && Regex.IsMatch(tail,@"\b(?:stop|wait|hold (?:on|it|off)|not|no|don t|do not)\b"))continue;
++            return true;
++        }
++        return false;
++    }
++    /// <summary>Whether a sentence that isn't over yet turns to me, and what I should do is still to come: "nova", "nova please".</summary>
++    internal static bool Addressed(string sentence,string me){
++        me=Plain(me);if(me=="")return false;
++        string text=NameIn(Plain(sentence),me,false);
++        return Regex.IsMatch(text,@"\bmyname(?: \w+){0,2}$") && !Refused.IsMatch(text) && !Reported.IsMatch(text) && !Regex.IsMatch(text,@"\b(?:keep|continue|carry on)\b");
++    }
++    // Speech recognition writes unusual names in its own way, such as "no va" or "nover".
++    // Stopping once too often does no harm, so for "stop" a name may also begin with another sound, such as "zova".
++    static string NameIn(string text,string me,bool loose){
++        var words=text.Split(' ').ToList();string sound=Sound(me);
++        for(int i=0;i<words.Count;i++){
++            if(i+1<words.Count && me.Length>3 && (words[i]+words[i+1]==me || me.Length>5 && Sound(words[i]+words[i+1])==sound)){words[i]="myname";words.RemoveAt(i+1);continue;}
++            if(words[i]==me || words[i].Length>2 && Sound(words[i])==sound || me.Length>3 && Math.Abs(words[i].Length-me.Length)<=1 && (loose || words[i][0]==me[0]) && Distance(words[i],me)<=1)words[i]="myname";
++        }
++        return string.Join(' ',words);
++    }
++    // One spelling for names that sound the same: Marcus and Markus, Priya and Pria, Sarah and Sara, Tom and Thom.
++    static string Sound(string name)=>Regex.Replace(Regex.Replace(name.Replace("ph","f").Replace("ck","k").Replace('c','k').Replace('y','i').Replace('z','s'),"(?<=.)h",""),@"(.)\1+","$1");
++    internal static int Distance(string a,string b){
++        var row=Enumerable.Range(0,b.Length+1).ToArray();
++        for(int i=1;i<=a.Length;i++){
++            int corner=row[0];row[0]=i;
++            for(int j=1;j<=b.Length;j++){int next=Math.Min(Math.Min(row[j],row[j-1])+1,corner+(a[i-1]==b[j-1]?0:1));corner=row[j];row[j]=next;}
++        }
++        return row[^1];
++    }
++}
++
++/// <summary>
++/// Which one of several things seen in a row someone means: 0 is the one on screen when they began to speak, -1 the one
++/// before it, 2 the second after it. If they change their mind, the last wish counts. Null when they name none.
++/// </summary>
++internal static class SpokenReference
++{
++    const string Seen="pictures?|photos?|photographs?|pics?|images?|slides?|cards?|frames?|shots?";
++    const string One="(?:one|picture|photo|photograph|pic|image|slide|card|frame|shot)";
++    const string Count="one|two|three|four|five|1|2|3|4|5|(?:a )?couple(?: of)?";
++    const string Thing=$"(?: (?<thing>{Seen}|ones?)| (?:steps?|items?|places?|spots?|more|further))?";
++    // What may come after "the previous" or "back" when no picture word follows. "The next week" and "back home" are something else.
++    const string Free=@"(?= ?(?:$|(?:please|no|nope|not|wait|sorry|actually|i|and|but|or|is|was|looks?|looked|instead|again|now|then|better|thanks|thank|okay|ok|right|uh|um|yes)\b))";
++    const string Current=$"(?:this|the current|the present)(?: {One})?";
++    // Someone who points says little else. "I'll be" and "nobody told me about" are not on this list.
++    static readonly Regex Pointing=new($@"^(?:(?:no|nope|not|wait|actually|sorry|i|d|ll|mean|meant|want|like|liked|love|need|prefer|think|take|pick|choose|show|give|me|us|go|going|step|jump|move|skip|see|use|keep|make|it|is|it s|s|to|the|a|and|then|please|okay|ok|um|uh|er|hmm|well|oh|yes|yeah|let|lets|can|could|would|you|we|just|maybe|rather|now|hey|hold|stop|on|from|was|that|this|by|again|for|first|instead|{Seen}|ones?) ?)*$");
++    static int Number(string word)=>word.Contains("couple",StringComparison.Ordinal)?2:word switch{"one" or "1"=>1,"two" or "2" or "second"=>2,"three" or "3" or "third"=>3,"four" or "4" or "fourth"=>4,_=>5};
++    static int Way(Match m)=>m.Groups["way"].Value=="before"?-1:1;
++    static int Beyond(Match m)=>m.Groups["prev"].Success?-1:m.Groups["next"].Success?1:0;
++
++    static readonly (Regex Form,Func<Match,int> Offset,bool Weak)[] Forms=[
++        // "The one before the previous one", "two after this", "the picture right before it".
++        (new($@"\b(?:(?<n>{Count}|second|third|fourth|fifth)(?<!\b(?:a|one) second){Thing}|(?:the )?{One}) (?:that came |that was )?(?:just |right |immediately |directly )?(?<way>before|after|previous to|prior to)(?: (?:{Current}|(?<that>that|it)(?: {One})?|(?:the )?(?:(?<prev>previous|last)|(?<next>next))(?: {One})?|(?:the )?{One} (?:(?<prev>before)|(?<next>after))(?: (?:this|that|it))?)\b|{Free})"),
++            m=>(m.Groups["n"].Success?Number(m.Groups["n"].Value):1)*Way(m)+Beyond(m),false),
++        (new($@"\b(?<n>{Count}|second|third|fourth|fifth)(?<!\b(?:a|one) second){Thing} (?:back(?:wards?)?|earlier|ago|previous|prior)\b"),m=>-Number(m.Groups["n"].Value),true),
++        (new($@"\b(?:(?:go|going|step|jump|move|skip) )?back(?:wards?)?(?: by)? (?<n>{Count}){Thing}\b"),m=>-Number(m.Groups["n"].Value),true),
++        (new($@"\b(?<n>{Count}|second|third|fourth|fifth)(?<!\b(?:a|one) second){Thing} (?:ahead|later|forwards?|onward|further|next|(?<!\bone )on)\b"),m=>Number(m.Groups["n"].Value),true),
++        (new($@"\b(?:(?:(?:go|going|step|jump|move|skip) )?(?:forwards?|ahead)(?: by)?|skip) (?<n>{Count}){Thing}\b"),m=>Number(m.Groups["n"].Value),true),
++        (new($@"\b(?:the )?{One} (?:that |which )?(?:(?:we|i|you) (?:just |only just )(?:saw|had|seen|showed|looked at|passed|skipped)|(?:we|i|you) (?:saw|had|showed|looked at) (?:just )?(?:before|a (?:second|moment) ago)|that just (?:went|passed|disappeared|was))\b"),_=>-1,false),
++        (new($@"\b(?:the )?{One} (?:(?:that s |that is |which is )?(?:showing|shown|(?:up )?on (?:the |my )?screen|up (?:right )?now|in front of (?:me|us|you))|(?:you|we|i) (?:see|(?:re|m|are|am) (?:showing|seeing|looking at|on)))\b"),_=>0,false),
++        (new($@"\b(?:the )?(?:previous|preceding|prior|last|earlier) {One}\b"),_=>-1,false),
++        (new($@"\b(?:the )?(?:(?:next|following|upcoming) {One}|{One} (?:coming up|coming next|that comes next|that follows))\b"),_=>1,false),
++        (new($@"\b(?:the )?(?:previous|preceding){Free}"),_=>-1,true),
++        (new($@"\b(?:the )?(?:next|following){Free}"),_=>1,true),
++        (new($@"\b(?:just |right )?(?<way>before|after) (?:{Current}|that|it)\b{Free}"),Way,true),
++        (new($@"\b(?:(?:go|step|jump|move) )?back(?:wards)?{Free}"),_=>-1,true),
++        (new($@"\b(?:go|step|jump|move) forwards?{Free}"),_=>1,true),
++        (new($@"\b(?:(?:this|that|the current|the same) {One}\b(?! (?:time|day|night|week|month|year|guy|person|thing)\b)|(?:this|that) (?:is|s) (?:the {One}|my favou?rite|it$))"),_=>0,false),
++        (new($@"\b(?:this|that|right (?:here|there))(?= ?$| (?:please|no|wait|here|there|right|now|sorry|actually|instead)\b)"),_=>0,true),
++    ];
++    internal static int? Find(string sentence){
++        // "Back to pictures" is how speech recognition writes "back two pictures".
++        string text=Regex.Replace(SpokenOrder.Plain(sentence),@"\b(?:to|too)(?= (?:pictures|photos|images|slides|cards|frames|ones|items|steps|back|ahead|before|after|later|earlier)\b)|(?<=\bback )(?:to|too)$","two");
++        text=Regex.Replace(text,@"\bfor(?= (?:pictures|photos|images|slides|back|ahead)\b)","four");
++        text=Regex.Replace(Regex.Replace(text,@"\bpreviews(?= )","previous"),@"(?<=\b(?:previous|next|this|that|last) )won\b","one");
++        var found=new List<(int At,int End,int Offset,Match Words,bool Weak,bool Refused)>();
++        foreach(var (form,offset,weak) in Forms)
++            foreach(Match m in form.Matches(text)){
++                // "Two before that one" is one wish. An earlier form already took these words.
++                if(found.Any(f=>m.Index<f.End && m.Index+m.Length>f.At))continue;
++                // "This one is nicer than the previous one" and "not that one" name a picture without wanting it.
++                bool refused=Regex.IsMatch(text[..m.Index].TrimEnd(),@"\b(?:not|isn t|instead of|rather than|than|forget|never mind|(?:looks?|looked|just|exactly) like|same as|similar to|(?:don t|do not|didn t) (?:want|like|mean|need|take|use|pick|choose|show me))$");
++                found.Add((m.Index,m.Index+m.Length,offset(m),m,weak && !m.Groups["thing"].Success,refused));
++            }
++        int? wish=null;int end=0,named=0;bool any=false;
++        foreach(var f in found.OrderBy(f=>f.At)){
++            string between=text[end..f.At];
++            if(f.Weak && !Pointing.IsMatch(between.Trim()))continue;
++            int at=f.Offset;
++            // "Before that" counts from the one just named. A bare "the one before" does so only when it would otherwise
++            // repeat what was just taken back.
++            bool open=f.Words.Groups["way"].Success && !Regex.IsMatch(f.Words.Value,@"\b(?:this|current|present|previous|last|next)\b") && Beyond(f.Words)==0;
++            if(any && open && (f.Words.Groups["that"].Success || at==named))at+=named;
++            any=true;named=at;
++            if(!f.Refused &&
++                // "Go back two, keep that one": the last words only point at what was already named. After "no" or
++                // "actually" they are a new wish.
++                (wish is null or 0 || at!=0 || f.Offset!=0 || Regex.IsMatch(between,@"\b(?:no|nope|now|wait|actually|sorry|instead|rather|mean|meant|make it|better|changed my mind|scratch that|correction)\b")))wish=at;
++            end=f.End;
++        }
++        return wish;
++    }
++}
+diff --git a/tests/live-speed/live/LiveModeLoop.cs b/tests/live-speed/live/LiveModeLoop.cs
+new file mode 100644
+index 0000000..53192fb
+--- /dev/null
++++ b/tests/live-speed/live/LiveModeLoop.cs
+@@ -0,0 +1,375 @@
++using System;
++using System.Collections.Generic;
++using System.Drawing;
++using System.Linq;
++using System.Text.RegularExpressions;
++using System.Threading;
++using System.Threading.Tasks;
++
++namespace DrewOrbit;
++
++/// <summary>Why live mode ended, in words for the person.</summary>
++internal sealed record LiveEnd(string Text,bool Done,InputTakeoverException? Takeover=null);
++
++/// <summary>
++/// Watches, listens and acts in one window. The picture sets the pace. Sound and the list of controls arrive beside it.
++/// Every click goes through the mouse work's button holder, and the person's own hand always wins.
++/// </summary>
++internal sealed partial class LiveLoop
++{
++    const int Pace=15;                    // About 60 looks a second at most.
++    const long Longest=30*60_000;         // Then it asks again instead of going on forever.
++    const long Idle=60_000;               // Nothing of the job seen for a minute: it is over.
++    readonly ILiveEyes eyes;readonly ILiveEars ears;readonly LiveHearing? hearing;readonly IMouseWire mouse;readonly LivePlan plan;
++    readonly Func<string,bool> risky;readonly Action<string>? note;readonly Func<bool>? hold;readonly Func<uint>? lastInput;
++    readonly LiveFrame frame=new();
++    readonly object gate=new();readonly Queue<LiveWords> words=new();
++    volatile Listed listed=new([],-1);volatile bool deaf;
++    nint front;Point pointer;long started,useful,actedAt;uint inputAt;int presses,unanswered;
++    sealed record Listed(IReadOnlyList<LiveControl> Items,long At);
++
++    /// <param name="risky">Whether a control's name means something that needs a question of its own. Such a control is never pressed here.</param>
++    /// <param name="hold">True while GODVIEW checks whether the person just said stop. It keeps looking and listening then, but presses nothing.</param>
++    /// <param name="lastInput">When Windows last got any input. It also notices the scroll wheel and a key that was only tapped.</param>
++    internal LiveLoop(LivePlan plan,ILiveEyes eyes,ILiveEars ears,LiveHearing? hearing,IMouseWire mouse,Func<string,bool> risky,Action<string>? note=null,Func<bool>? hold=null,ILiveKeys? keys=null,Func<uint>? lastInput=null){
++        this.plan=plan;this.eyes=eyes;this.ears=ears;this.hearing=hearing;this.mouse=mouse;this.risky=risky;this.note=note;this.hold=hold;this.keys=keys;this.lastInput=lastInput;
++    }
++    internal int Presses=>presses;
++    internal long Looks {get;private set;}
++    long Now=>mouse.Now;
++
++    internal async Task<LiveEnd> Run(CancellationToken token){
++        foreach(string name in plan.Names())
++            if(risky(name))return new($"“{name}” is something I ask about every time, so I can’t press it in live mode.",false);
++        using var life=CancellationTokenSource.CreateLinkedTokenSource(token);
++        front=mouse.Front();pointer=mouse.Where()??throw new InputTakeoverException("I couldn’t check for a takeover. I stopped.");
++        started=useful=actedAt=Now;inputAt=lastInput?.Invoke()??0;
++        // Something that only keeps moving presses no control, so it needs no list of them.
++        var side=new List<Task>{plan.Glide!=null?Task.CompletedTask:Task.Run(()=>ReadControls(life.Token),CancellationToken.None)};
++        if(hearing!=null)side.Add(Task.Run(()=>Listen(life.Token),CancellationToken.None));
++        try{return await Task.Run(()=>Work(life.Token),CancellationToken.None);}
++        catch(InputTakeoverException e){return new(e.Message,false,e);}
++        catch(OperationCanceledException){return new("Stopped.",false);}
++        finally{
++            life.Cancel();
++            // A window that hangs can keep the list of controls waiting for long. Nothing is pressed any more, so don't wait for that.
++            await Task.WhenAny(side[0],Task.Delay(1000));
++            if(side.Count>1)try{await side[1];}catch{}
++        }
++    }
++    LiveEnd Work(CancellationToken token){
++        if(plan is {Do:"beat",Keys:true} && keys==null)return new("I can’t press keys here.",false);
++        if(plan.Start!=""){
++            bool begun=false;
++            for(long end=Now+15000;!begun && Now<end;mouse.Wait(30)){
++                Guard(token);
++                if(!eyes.Look(frame))throw new InputTakeoverException("I can’t see the window any more, so I stopped.",StopReason.NotInFront);
++                if(Named(plan.Start) is {} first)begun=Click(first,token);
++            }
++            if(!begun)return new($"I don’t see “{plan.Start}” in this window.",false);
++        }
++        LiveSkill skill=plan.Glide is {} glide?new GlideSkill(this,glide):plan.Do switch{"repeat"=>new RepeatSkill(this),"recall"=>new RecallSkill(this),"match"=>new MatchSkill(this),"beat"=>new BeatSkill(this),_=>new FollowSkill(this)};
++        while(true){
++            long began=Now;
++            Guard(token);
++            if(!eyes.Look(frame))throw new InputTakeoverException("I can’t see the window any more, so I stopped.",StopReason.NotInFront);
++            Looks++;
++            while(true){
++                LiveWords? next;lock(gate)next=words.Count>0?words.Dequeue():null;
++                if(next==null)break;
++                note?.Invoke($"heard{(next.Final?"":" so far")}: {next.Text}");
++                skill.Heard(next);
++            }
++            if(over==null)skill.See(frame,token);
++            if(over!=null)return over;
++            if(Now-useful>Idle)return new(presses>1?"It looks finished, so I stopped.":"Nothing I was waiting for happened, so I stopped.",presses>1);
++            if(Now-started>Longest)return new("I’ve been at it for half an hour, so I stopped. Ask again to go on.",false);
++            int left=(int)(Pace-(Now-began));if(left>0)mouse.Wait(left);
++        }
++    }
++    /// <summary>Everything that ends live mode at once. Called before every look and every press.</summary>
++    void Guard(CancellationToken token){
++        token.ThrowIfCancellationRequested();
++        if(mouse.Front()!=front)throw new InputTakeoverException("Another window came to the front, so I stopped.",StopReason.NotInFront);
++        if(!MouseGesture.Near(mouse.Where(),pointer))throw new InputTakeoverException("You moved the mouse, so I stopped.",StopReason.YourInput);
++        if(deaf)throw new InputTakeoverException("I can’t hear the window any more, so I stopped.");
++        if(mouse.Others(null))throw new InputTakeoverException("You pressed a key or button, so I stopped.",StopReason.HeldKey);
++        if(lastInput==null || lastInput() is var input && input==inputAt)return;
++        // A mouse on a table trembles a little. Input that leaves it exactly in place is the wheel or a tapped key.
++        // Its time tells whether it was GODVIEW's own click. Windows' clock moves in steps of 16 ms.
++        if((int)(input-(uint)actedAt)>16 && mouse.Where()==pointer)throw new InputTakeoverException("You used the scroll wheel or a key, so I stopped.",StopReason.UnknownInput);
++        inputAt=input;pointer=mouse.Where()??pointer;
++    }
++    /// <summary>What GODVIEW just sent itself isn't the person.</summary>
++    void Acted(){actedAt=Now;inputAt=lastInput?.Invoke()??0;}
++    void ReadControls(CancellationToken token){
++        while(!token.IsCancellationRequested){
++            long at=Now;
++            try{if(eyes.Controls() is {} read)listed=new(read,at);}catch(Exception e) when(e is not OutOfMemoryException){note?.Invoke("controls: "+e.GetType().Name);}
++            token.WaitHandle.WaitOne((int)Math.Clamp(Now-at,40,400)); // Never more than half of the time.
++        }
++    }
++    void Listen(CancellationToken token){
++        var block=new float[1600];
++        while(!token.IsCancellationRequested){
++            int n;long at;
++            // Without hearing it could miss the order to stop, so any failure ends it.
++            try{
++                n=ears.Hear(block,out at);
++                if(n==0){token.WaitHandle.WaitOne(10);continue;}
++                foreach(var w in hearing!.Push(block[..n],at))Tell(w);
++            }catch(Exception e) when(e is not OutOfMemoryException){note?.Invoke("hearing: "+e.GetType().Name);deaf=true;return;}
++        }
++    }
++    /// <summary>Words that were heard. Also the way in for tests.</summary>
++    internal void Tell(LiveWords said){lock(gate)words.Enqueue(said);}
++    // A button may also show its key, such as "Next (N)". Any other word more makes it another button.
++    static readonly Regex Shortcut=new(@"^(?:enter|return|space|spacebar|esc|tab|f\d+|\d|\p{L})$");
++    /// <summary>The one control with this name. Null when there is none, or more than one that fits equally well.</summary>
++    LiveControl? Named(string name){
++        string want=SpokenOrder.Plain(name);
++        var fits=listed.Items.Where(c=>c.Pressable && c.Name!="").Select(c=>(c,Name:SpokenOrder.Plain(c.Name))).ToList();
++        foreach(var same in new Func<string,bool>[]{n=>n==want,n=>n.StartsWith(want+" ",StringComparison.Ordinal) && Shortcut.IsMatch(n[(want.Length+1)..])}){
++            var hit=fits.Where(f=>same(f.Name)).ToList();
++            if(hit.Count==1)return hit[0].c;
++            if(hit.Count>1)return null;
++        }
++        return null;
++    }
++    bool Click(LiveControl control,CancellationToken token)=>Click(control.Place,control.Name,token);
++    /// <summary>Clicks if the place still shows what was meant. False when nothing was pressed. Then the job looks again and decides anew.</summary>
++    bool Click(Rectangle place,string name,CancellationToken token){
++        if(name!="" && risky(name))throw new InputTakeoverException($"“{name}” needs your answer first, so I stopped.",StopReason.Other);
++        Guard(token);
++        if(hold?.Invoke()==true)return false;
++        Point origin=frame.Origin;var size=new Size(frame.Width,frame.Height);
++        var at=new Point(origin.X+place.X+place.Width/2,origin.Y+place.Y+place.Height/2);
++        var wire=new Watched(mouse,pointer,lastInput,inputAt,actedAt);
++        try{MouseGesture.Click(wire,at,1,false,Ready,token,Beside(),Still);}
++        catch(HeldBackException e){
++            Acted();note?.Invoke("not clicked: "+e.Message);
++            if(e.Silent && ++unanswered>=3)throw new InputTakeoverException("The window doesn’t say what is under the mouse, so I stopped.",StopReason.TargetChanged);
++            return false;
++        }
++        Acted();presses++;useful=Now;unanswered=0;
++        if(wire.Ended is {} taken)throw taken;
++        // The mouse is back where the person left it. If it isn't, the person moved it in that very moment.
++        if(!MouseGesture.Near(mouse.Where(),pointer))throw new InputTakeoverException("You moved the mouse, so I stopped.",StopReason.YourInput);
++        pointer=mouse.Where()??pointer;
++        note?.Invoke($"clicked {(name==""?"a picture":name)} at {place.X+place.Width/2},{place.Y+place.Height/2}");
++        return true;
++        // The last look, with the mouse already there.
++        void Ready(){
++            // GODVIEW sends nothing during these checks, so any input now is the person's. A quick tap is over before the next look.
++            uint input=lastInput?.Invoke()??0;
++            if(mouse.Front()!=front)throw new InputTakeoverException("Another window came to the front, so I stopped.",StopReason.NotInFront);
++            if(!eyes.Look(frame))throw new InputTakeoverException("I can’t see the window any more, so I stopped.",StopReason.NotInFront);
++            if(!eyes.Reaches(at))throw new InputTakeoverException("Something covers the place I wanted to click, so I stopped.",StopReason.Covered);
++            if(frame.Origin!=origin || frame.Width!=size.Width || frame.Height!=size.Height)throw new HeldBackException("the window moved");
++            Right(false);
++            if(hold?.Invoke()==true)throw new HeldBackException("a possible stop is checked");
++            if(lastInput!=null && lastInput()!=input){
++                // The mouse may tremble. More than that is seen as a movement.
++                if(mouse.Where()==at)throw new InputTakeoverException("You used the scroll wheel or a key, so I stopped.",StopReason.UnknownInput);
++            }
++        }
++        // Once more, with the button already down. A page can change in the few milliseconds after the last look, and a "Buy" can slide in.
++        // A button acts when it is let go on it. So the mouse goes beside it first, and nothing has been clicked.
++        void Still(HeldButton button){
++            try{
++                if(!eyes.Reaches(at))throw new InputTakeoverException("Something covers the place I wanted to click, so I stopped.",StopReason.Covered);
++                Right(true);
++                if(hold?.Invoke()==true)throw new HeldBackException("a possible stop is checked");
++            }catch(Exception e) when(e is HeldBackException or InputTakeoverException){
++                note?.Invoke("let go beside it: "+e.Message);
++                if(Free() is {} free)button.LetGoAt(free);
++                throw;
++            }
++        }
++        IEnumerable<Point> Around(){
++            const int off=14;int x=place.X+place.Width/2,y=place.Y+place.Height/2;
++            foreach(var p in new Point[]{new(x,place.Bottom+off),new(x,place.Top-off),new(place.Right+off,y),new(place.Left-off,y),new(x,place.Bottom+off*5),new(x,place.Top-off*5),new(place.Right+off*5,y),new(place.Left-off*5,y)})
++                if(p.X>=4 && p.Y>=4 && p.X<size.Width-4 && p.Y<size.Height-4)yield return new(origin.X+p.X,origin.Y+p.Y);
++            if(!Rectangle.Inflate(place,2,2).Contains(pointer.X-origin.X,pointer.Y-origin.Y))yield return pointer;
++        }
++        // Before the press the list is good enough, and it costs no time.
++        Point? Beside(){
++            var all=Around().ToList();var items=listed.Items;
++            foreach(var p in all)if(!items.Any(c=>(c.Pressable || c.Kind=="Edit") && c.Place.Contains(p.X-origin.X,p.Y-origin.Y)))return p;
++            return all.Count>0?all[^1]:null;
++        }
++        // Now something else is there and may be larger, so each place is asked for. Not for long, because the button is down.
++        Point? Free(){
++            long end=Now+250;
++            foreach(var p in Around()){
++                if(Now>end)break;
++                if(eyes.Reaches(p) && eyes.Under(p) is {} there && !there.Any(c=>c.Pressable || c.Kind is "Password" or "Edit"))return p;
++            }
++            return null;
++        }
++        void Right(bool down){
++            var there=eyes.Under(at)??throw new HeldBackException("no answer",true);
++            if(name!="" && !Meant(there)){
++                if(there.Any(c=>c.Pressable))throw new HeldBackException("another control is there now");
++                // Some windows name no control for a spot, only in their list.
++                there=[..there,..(eyes.Controls()??throw new HeldBackException("no answer",true)).Where(c=>Rectangle.Inflate(c.Place,1,1).Contains(at.X-origin.X,at.Y-origin.Y))];
++                if(!Meant(there))throw new HeldBackException("something else is there now");
++            }
++            if(there.Any(c=>c.Kind=="Password") || there.FirstOrDefault(c=>c.Pressable && c.Name!="" && risky(c.Name)) is {} asks && asks!=null)
++                throw new InputTakeoverException("What is there now needs your answer first, so I stopped.",StopReason.Other);
++            // Some buttons turn gray the moment they are pressed. That is still the same button.
++            bool Meant(IReadOnlyList<LiveControl> there)=>there.Any(c=>c.Pressable && (down || c.Enabled) && c.Name.Trim()==name.Trim());
++        }
++    }
++    /// <summary>
++    /// The mouse during one click. A movement of GODVIEW's own would cover up what the person did just before it, so this looks once more
++    /// directly before each one. A release is always sent, and the click ends live mode afterwards.
++    /// </summary>
++    sealed class Watched(IMouseWire inner,Point left,Func<uint>? lastInput,uint inputAt,long sentAt):IMouseWire
++    {
++        internal InputTakeoverException? Ended {get;private set;}
++        public bool Send(Point? to,bool? press,bool right){
++            var now=inner.Where();
++            if(!MouseGesture.Near(now,left))Ended??=new("You moved the mouse, so I stopped.",StopReason.YourInput);
++            else if(lastInput?.Invoke() is uint input && input!=inputAt && (int)(input-(uint)sentAt)>16 && now==left)
++                Ended??=new("You used the scroll wheel or a key, so I stopped.",StopReason.UnknownInput);
++            var theirs=inner.Taken();
++            if(theirs!=null)Ended??=new("You moved the mouse, so I stopped.",StopReason.YourInput);
++            // The gesture may still put the mouse back to where the person has it.
++            if(Ended!=null && press!=false && (theirs==null || to!=theirs))throw Ended;
++            bool sent=inner.Send(to,press,right);
++            left=to??now??left;sentAt=inner.Now;inputAt=lastInput?.Invoke()??0;
++            return sent;
++        }
++        public Point? Where()=>inner.Where();
++        public bool Down(bool right)=>inner.Down(right);
++        public bool Others(bool? holding)=>inner.Others(holding);
++        public nint Front()=>inner.Front();
++        public void Wait(int ms)=>inner.Wait(ms);
++        public long Now=>inner.Now;
++        public IDisposable? Listen(Point at)=>inner.Listen(at);
++        public Point? Taken()=>inner.Taken();
++        public bool Pressed(bool right)=>inner.Pressed(right);
++        public nint Under(Point p)=>inner.Under(p);
++        public void Cancel(nint window)=>inner.Cancel(window);
++        public bool Dragging(nint window)=>inner.Dragging(window);
++    }
++    sealed class HeldBackException(string why,bool silent=false):Exception(why){internal bool Silent=>silent;}
++
++    abstract class LiveSkill(LiveLoop loop)
++    {
++        protected readonly LiveLoop Loop=loop;
++        internal abstract void See(LiveFrame frame,CancellationToken token);
++        internal virtual void Heard(LiveWords words){}
++    }
++
++    /// <summary>Presses one control whenever it is ready, until a voice gives me the order.</summary>
++    sealed class RepeatSkill(LiveLoop loop):LiveSkill(loop)
++    {
++        const int Settle=180;  // A "don't" or "never mind" can still follow.
++        long pressedAt=-1,orderAt=-1,goneAt=-1,waitUntil=-1,waitFor=-1;bool ordered,wasOff;string about="";
++        internal override void Heard(LiveWords words){
++            bool order=SpokenOrder.IsFor(words.Text,Loop.plan.Order,Loop.plan.Me,Loop.plan.Press);
++            if(order && orderAt<0 && about!="done "+words.Began){orderAt=Loop.Now;about=words.Began.ToString();}
++            else if(!order && orderAt>=0 && about==words.Began.ToString())orderAt=-1;
++            // Someone says my name. Hear them out before the next press, but not for long.
++            if(!order && !words.Final && SpokenOrder.Addressed(words.Text,Loop.plan.Me)){if(waitFor!=words.Began){waitFor=words.Began;waitUntil=Loop.Now+1200;}}
++            else if(waitFor==words.Began)waitUntil=-1;
++        }
++        internal override void See(LiveFrame frame,CancellationToken token){
++            var now=Loop.listed;
++            if(now.At<=pressedAt+20)return;
++            var press=Loop.Named(Loop.plan.Press);
++            if(press!=null)Loop.useful=Loop.Now;
++            var then=Loop.plan.Then==""?null:Loop.Named(Loop.plan.Then);
++            // Gone for a moment can be a page that draws itself anew. Only gone for longer means that the whole thing ended.
++            if(press!=null && then is not {Enabled:false})goneAt=-1;else if(goneAt<0)goneAt=Loop.Now;
++            if(goneAt>=0 && Loop.Now-goneAt>=400)wasOff=true;
++            if(orderAt>=0 && Loop.Now-orderAt>=Settle){
++                if(then is {Enabled:true} && !Loop.Click(then,token))return; // It tries again at the next look.
++                Loop.note?.Invoke("that order is for me");
++                ordered=true;wasOff=false;goneAt=-1;orderAt=-1;about="done "+about;pressedAt=Loop.Now;
++                return;
++            }
++            // After the order it waits until the whole thing starts again.
++            if(ordered){if(wasOff && press is {Enabled:true} && then is not {Enabled:false}){ordered=false;}else return;}
++            if(orderAt>=0 || Loop.Now<waitUntil || press is not {Enabled:true})return;
++            if(Loop.Click(press,token))pressedAt=Loop.Now;
++        }
++    }
++
++    /// <summary>Remembers the pictures it saw and finds the one a voice meant.</summary>
++    /// <summary>Several pictures of one size that can be pressed, each at a place of its own. What was there during the pictures is no choice.</summary>
++    internal static List<LiveControl> Choices(IReadOnlyList<LiveControl> items,HashSet<Rectangle> standing){
++        var big=new List<LiveControl>();
++        // A picture inside a button of the same size is listed twice, and so is one inside another picture.
++        foreach(var c in items.Where(c=>c.Pressable && c.Enabled && c.Place.Width>=48 && c.Place.Height>=36 && c.Place.Height>c.Place.Width/4 && !standing.Contains(c.Place)))
++            if(!big.Any(o=>o.Place.IntersectsWith(Rectangle.Inflate(c.Place,-c.Place.Width/6,-c.Place.Height/6))))big.Add(c);
++        return big.Select(c=>big.Where(o=>Math.Abs(o.Place.Width-c.Place.Width)<=c.Place.Width/10 && Math.Abs(o.Place.Height-c.Place.Height)<=c.Place.Height/10).ToList()).Where(g=>g.Count>1).MaxBy(g=>g.Count)??[];
++    }
++    sealed class RecallSkill(LiveLoop loop):LiveSkill(loop)
++    {
++        readonly PictureMemory memory=new();HashSet<Rectangle> standing=[],latest=[];LiveWords? wish;long wanted=-1,settled=-1,choseAt=-1,offered=-1;
++        internal override void Heard(LiveWords words){
++            if(words.Began<choseAt)return;
++            // The first voice sets the starting picture. A correction counts from the same one.
++            if(wish==null || wish.Text.Length<=words.Text.Length || words.Began-wish.At>200){
++                if(wanted<0)wanted=words.Began;
++                wish=wish!=null && words.Began!=wish.Began?words with{Text=wish.Text+" "+words.Text}:words;
++            }
++            settled=Loop.Now;
++        }
++        internal override void See(LiveFrame frame,CancellationToken token){
++            var now=Loop.listed;
++            if(memory.Look(new(frame))){
++                Loop.note?.Invoke($"picture {memory.All.Count} from {memory.All[^1].From-Loop.started} ms");
++                // The list can be ahead of the picture and already hold the choices, so the one from a picture earlier counts.
++                standing=latest;latest=now.Items.Select(i=>i.Place).ToHashSet();
++            }
++            if(memory.All.Count<3 || now.At<=memory.All[^1].From+60 || now.At<=choseAt+100)return;
++            var choices=Choices(now.Items,standing);
++            if(choices.Count<2){offered=-1;return;}
++            Loop.useful=Loop.Now;
++            // The list of controls can be ahead of the picture. Wait until both show the choices.
++            if(offered<0)offered=Loop.Now;
++            if(Loop.Now-offered<150 || memory.Changing)return;
++            if(wish==null || Loop.Now-settled<(wish.Final?0:450))return;
++            int grid=memory.All.Count-1,anchor=memory.At(wanted);
++            if(anchor>=grid)anchor=grid-1;
++            int offset=SpokenReference.Find(wish.Text) is {} found?found:int.MinValue,target=offset==int.MinValue?-1:anchor+offset;
++            // A remark that means none of the pictures is no wish. Keep listening.
++            if(offset==int.MinValue){Loop.note?.Invoke($"“{wish.Text}” means no picture");wish=null;wanted=-1;return;}
++            Loop.note?.Invoke($"“{wish.Text}” began {wanted-Loop.started} ms: picture {anchor+1}, {offset:+0;-0;0}");
++            if(target<0 || target>=grid){Loop.note?.Invoke("that picture was never shown");Forget(grid);return;}
++            var area=PictureMatch.Changing(memory.All.Take(grid).Select(s=>s.View).ToList());
++            if(area.IsEmpty){Forget(grid);return;}
++            int hit=PictureMatch.Find(memory.All[target].View,area,frame,choices.Select(c=>c.Place).ToList(),out var far);
++            Loop.note?.Invoke($"choices {string.Join(" ",choices.Select(c=>$"{c.Kind} {c.Place.X},{c.Place.Y},{c.Place.Width}x{c.Place.Height}"))}");
++            Loop.note?.Invoke($"area {area}, distances {string.Join(" ",far.Select(f=>f.ToString("0")))}");
++            if(hit>=0 && !Loop.Click(choices[hit],token))return; // It tries again at the next look.
++            Forget(grid);
++        }
++        void Forget(int grid){memory.Forget(grid+1);wish=null;wanted=-1;choseAt=Loop.Now;}
++    }
++
++    /// <summary>Keeps an eye on one thing among lookalikes.</summary>
++    sealed class FollowSkill(LiveLoop loop):LiveSkill(loop)
++    {
++        readonly LookalikeTracker tracker=new(){Note=loop.note};
++        HashSet<string> during=[];long chose=-1,lost=-1;int changes;
++        internal override void See(LiveFrame frame,CancellationToken token){
++            tracker.Look(new(frame));
++            var now=Loop.listed;long at=Loop.Now;
++            if(tracker.Moving){Loop.useful=at;during=[..now.Items.Select(i=>i.Name)];return;}
++            if(now.At<=Math.Max(chose,tracker.MovedAt)+60 || chose>=tracker.MovedAt || tracker.Changes==changes)return;
++            // The window may show the word all the time in its help. Only a text that wasn't there during the moves counts.
++            bool cue=Loop.plan.Cue==""?at-tracker.MovedAt>1500:
++                now.Items.Any(i=>!during.Contains(i.Name) && SpokenOrder.Plain(i.Name).Split(' ').Contains(SpokenOrder.Plain(Loop.plan.Cue)));
++            if(!cue)return;
++            if(tracker.Target is not {} spot){if(lost!=tracker.MovedAt){lost=tracker.MovedAt;Loop.note?.Invoke("I don’t know where it is, so I don’t choose");}return;}
++            if(!tracker.InPlace)return;
++            int b=SmallView.Block;
++            if(Loop.Click(new Rectangle(spot.X*b,spot.Y*b,spot.Width*b,spot.Height*b),"",token)){changes=tracker.Changes;chose=Loop.Now;}
++        }
++    }
++}
+diff --git a/tests/live-speed/live/LiveModePairs.cs b/tests/live-speed/live/LiveModePairs.cs
+new file mode 100644
+index 0000000..3125590
+--- /dev/null
++++ b/tests/live-speed/live/LiveModePairs.cs
+@@ -0,0 +1,156 @@
++using System;
++using System.Collections.Generic;
++using System.Drawing;
++using System.Linq;
++using System.Text.RegularExpressions;
++using System.Threading;
++
++namespace DrewOrbit;
++
++/// <summary>
++/// What belongs to whom. It learns pairs that the window shows side by side, such as a name with a thing under it, keeps
++/// them when they are gone, and takes changes that a voice asks for. It only ever answers with one of the buttons on
++/// screen, and with none when it isn't sure.
++/// </summary>
++internal sealed class PairMemory
++{
++    /// <summary>The first word is what was shown. The others are what a voice said about it later, newest last.</summary>
++    readonly Dictionary<string,(string Shown,List<string> Now)> pairs=new();
++    readonly List<(long From,long To,string[] Names)> called=new();
++    HashSet<(string,string)> onBoard=[];
++    internal Action<string>? Note;
++    internal int Count=>pairs.Count;
++
++    static List<LiveControl> Texts(IReadOnlyList<LiveControl> items){
++        var press=items.Where(i=>i.Pressable).Select(i=>i.Place).ToList();
++        var texts=new List<LiveControl>();
++        foreach(var t in items){
++            if(t.Kind!="Text" || t.Name.Trim()=="")continue;
++            var middle=new Point(t.Place.X+t.Place.Width/2,t.Place.Y+t.Place.Height/2);
++            // The writing on a button is the button. A heading and the words in it are one text.
++            if(press.Any(p=>p.Contains(middle)) || texts.Any(o=>o.Name.Trim()==t.Name.Trim() && o.Place.IntersectsWith(t.Place)))continue;
++            texts.Add(t);
++        }
++        return texts;
++    }
++    /// <summary>Texts right under each other, in at least two columns that are laid out alike.</summary>
++    static List<(LiveControl Name,LiveControl Thing)> Shown(List<LiveControl> texts){
++        static int Middle(LiveControl t)=>t.Place.X+t.Place.Width/2;
++        var free=texts.OrderBy(t=>t.Place.Y).ToList();var found=new List<(LiveControl Name,LiveControl Thing)>();
++        while(free.Count>0){
++            var top=free[0];free.RemoveAt(0);
++            var under=free.FirstOrDefault(t=>t.Place.Y>=top.Place.Bottom-2 && Math.Abs(Middle(t)-Middle(top))<=6 && t.Place.Y-top.Place.Bottom<=6*Math.Max(top.Place.Height,12));
++            if(under==null)continue;
++            free.Remove(under);found.Add((top,under));
++        }
++        return found.Where(p=>found.Count(o=>Math.Abs((o.Thing.Place.Y-o.Name.Place.Y)-(p.Thing.Place.Y-p.Name.Place.Y))<=3
++            && Math.Abs(o.Name.Place.Height-p.Name.Place.Height)<=3 && Math.Abs(o.Name.Place.Y-p.Name.Place.Y)<=3 && Math.Abs(Middle(o.Name)-Middle(p.Name))>20)>=1).ToList();
++    }
++    /// <summary>Takes in what the window lists now. True when it shows pairs.</summary>
++    internal bool Look(IReadOnlyList<LiveControl> items,long at){
++        var texts=Texts(items);var shown=Shown(texts);
++        foreach(var (name,thing) in shown){
++            string key=SpokenOrder.Plain(name.Name),value=thing.Name.Trim();
++            // A pair that is still up is no news. A voice may have changed it meanwhile.
++            if(key=="" || onBoard.Contains((key,value)))continue;
++            pairs[key]=(value,[value]);Note?.Invoke($"{key} has {value}");
++        }
++        onBoard=shown.Select(p=>(SpokenOrder.Plain(p.Name.Name),p.Thing.Name.Trim())).ToHashSet();
++        var paired=shown.SelectMany(p=>new[]{p.Name,p.Thing}).ToHashSet();
++        var now=texts.Where(t=>!paired.Contains(t)).SelectMany(t=>Named(t.Name)).Distinct().Order().ToArray();
++        if(called.Count>0 && called[^1].Names.SequenceEqual(now))called[^1]=called[^1] with{To=at};
++        else called.Add((at,at,now));
++        if(called.Count>200)called.RemoveRange(0,100);
++        return shown.Count>0;
++    }
++    IEnumerable<string> Named(string text){
++        string words=" "+SpokenOrder.Plain(text)+" ";
++        return pairs.Keys.Where(k=>words.Contains(" "+k+" ",StringComparison.Ordinal));
++    }
++    // "Don't change it" changes nothing. A remark about something else has no thing in it that can be chosen later.
++    static readonly Regex Refused=new(@"\b(?:don t|do not|dont|never|nobody|no one|without|if|unless)\b");
++    static readonly Regex Swapped=new(@"\b(?:swap|swaps|swapped|switch|switched|exchange|trade|traded|change places|other way (?:a)?round)\b");
++    static readonly Regex Restored=new(@"\b(?:original(?:ly)?|restore|restored|undo|back to (?:the )?(?:first|old|earlier|previous)|(?:change|put|switch|turn) (?:it|that|mine|them|this) back|as (?:it was )?before)\b");
++    /// <summary>A whole sentence from the PC's sound. It can only change what belongs to a name that is known already.</summary>
++    internal void Heard(LiveWords words){
++        string said=SpokenOrder.Plain(words.Text);
++        if(!words.Final || Refused.IsMatch(said))return;
++        // Whoever is named in the sentence, or else whoever the window named while the voice spoke.
++        var who=Named(said).ToArray();
++        if(who.Length==0)who=called.Where(c=>c.Names.Length>0 && c.To>=words.Began-300 && c.From<=words.Began+1200)
++            .OrderBy(c=>Math.Min(c.To,words.Began+1200)-Math.Max(c.From,words.Began-300)).LastOrDefault().Names??[];
++        if(who.Length==2 && Swapped.IsMatch(said)){
++            (pairs[who[0]],pairs[who[1]])=(pairs[who[0]] with{Now=pairs[who[1]].Now},pairs[who[1]] with{Now=pairs[who[0]].Now});
++            Note?.Invoke($"{who[0]} and {who[1]} swapped");
++        }
++        else if(Restored.IsMatch(said)){
++            foreach(string w in who)pairs[w]=pairs[w] with{Now=[pairs[w].Shown]};
++            if(who.Length>0)Note?.Invoke($"{string.Join(" and ",who)} back to the first one");
++        }
++        else if(who.Length==1){pairs[who[0]].Now.Add(said);Note?.Invoke($"{who[0]} may have changed: {said}");}
++    }
++    /// <summary>The button that fits what the window shows now, and what it fits. Null when none does, or more than one.</summary>
++    internal (LiveControl Button,string For)? Choose(IReadOnlyList<LiveControl> items){
++        var texts=Texts(items);
++        if(Shown(texts).Count>0 && !items.Any(i=>i.Pressable && i.Enabled))return null;
++        // A window's own buttons, such as Minimize and Close, can be a group too. Only one group may have the answer.
++        var hits=Groups(items).Select(g=>Choose(texts,g)).Where(h=>h!=null).DistinctBy(h=>h!.Value.Button).ToList();
++        return hits.Count==1?hits[0]:null;
++    }
++    (LiveControl Button,string For)? Choose(List<LiveControl> texts,List<LiveControl> options){
++        // One known name is on screen: what belongs to it?
++        var asked=texts.Select(t=>SpokenOrder.Plain(t.Name)).Where(pairs.ContainsKey).Distinct().ToList();
++        if(asked.Count==1)
++            for(int i=pairs[asked[0]].Now.Count-1;i>=0;i--)
++                if(Fits(options,pairs[asked[0]].Now[i],i==0) is {} hit)return (hit,asked[0]);
++        // A sign that also stands on exactly one of the buttons.
++        var signs=texts.SelectMany(t=>options.Where(o=>o.Name.Trim()==t.Name.Trim())).ToList();
++        return signs.Count==1?(signs[0],signs[0].Name.Trim()):null;
++    }
++    /// <summary>Several buttons of about one size that can be pressed.</summary>
++    static IEnumerable<List<LiveControl>> Groups(IReadOnlyList<LiveControl> items){
++        var all=items.Where(i=>i.Pressable && i.Enabled && i.Name.Trim()!="" && i.Place.Width>=24 && i.Place.Height>=24).ToList();
++        return all.Select(a=>all.Where(b=>Math.Abs(a.Place.Height-b.Place.Height)<=6 && Math.Abs(a.Place.Width-b.Place.Width)<=Math.Max(a.Place.Width,b.Place.Width)*2/5).ToList())
++            .Where(g=>g.Count>1 && g.Select(o=>o.Name.Trim()).Distinct().Count()==g.Count);
++    }
++    static LiveControl? Fits(List<LiveControl> options,string value,bool shown){
++        string words=SpokenOrder.Plain(value);
++        var same=options.Where(o=>shown?o.Name.Trim()==value || words!="" && SpokenOrder.Plain(o.Name)==words:false).ToList();
++        if(same.Count==1)return same[0];
++        if(words=="" || shown)return null;
++        // In a sentence the last thing named counts. A long word may be written with one letter wrong.
++        var said=words.Split(' ');(int At,LiveControl Option)? best=null;bool twice=false;
++        foreach(var o in options){
++            var name=SpokenOrder.Plain(o.Name).Split(' ');if(name[0]=="")continue;
++            for(int i=said.Length-name.Length;i>=0;i--){
++                if(!name.Select((n,k)=>Close(said[i+k],n)).All(x=>x))continue;
++                if(best==null || i>best.Value.At){best=(i,o);twice=false;}else if(i==best.Value.At)twice=true;
++                break;
++            }
++        }
++        return twice?null:best?.Option;
++        static bool Close(string a,string b)=>a==b || a==b+"s" || b==a+"s" || b.Length>=5 && a.Length>=4 && SpokenOrder.Distance(a,b)<=1;
++    }
++}
++internal sealed partial class LiveLoop
++{
++    /// <summary>Presses the button that fits the sign on screen, or what belongs to the name on screen.</summary>
++    sealed class MatchSkill(LiveLoop loop):LiveSkill(loop)
++    {
++        readonly PairMemory memory=new(){Note=loop.note};
++        long read=-1,pressedAt=-1;string pressed="";
++        internal override void Heard(LiveWords words)=>memory.Heard(words);
++        internal override void See(LiveFrame frame,CancellationToken token){
++            var now=Loop.listed;
++            if(now.At<=read || now.At<=pressedAt+20)return;
++            read=now.At;
++            if(memory.Look(now.Items,now.At))Loop.useful=Loop.Now;
++            var choice=memory.Choose(now.Items);
++            // After a press it waits until the window has moved on. If nothing happened for long, the press was lost.
++            if(choice is not {} c){pressed="";return;}
++            if(c.For==pressed && Loop.Now-pressedAt<1500)return;
++            Loop.note?.Invoke($"for {c.For}");
++            if(Loop.Click(c.Button,token)){pressed=c.For;pressedAt=Loop.Now;}
++        }
++    }
++}
+diff --git a/tests/live-speed/live/LiveModePlan.cs b/tests/live-speed/live/LiveModePlan.cs
+new file mode 100644
+index 0000000..08fc036
+--- /dev/null
++++ b/tests/live-speed/live/LiveModePlan.cs
+@@ -0,0 +1,123 @@
++using System;
++using System.Collections.Generic;
++using System.Linq;
++using System.Text.Json;
++using System.Text.RegularExpressions;
++
++namespace DrewOrbit;
++
++/// <summary>
++/// What live mode was asked to do, in a few fixed words. The model fills it in once, before anything starts. After that
++/// it isn't asked again, and nothing heard or seen can change it.
++/// </summary>
++internal sealed record LivePlan(string Do,string Start,string Press,string Me,string Order,string Then,string Thing,string Among,string Cue)
++{
++    /// <summary>Whether the person spoke of pressing letters or keys. Otherwise the mouse is used. The model has no say in this.</summary>
++    internal bool Keys {get;init;}
++    /// <summary>Something that keeps moving while the person talks. It never comes from the model.</summary>
++    internal GlideRequest? Glide {get;init;}
++    internal static LivePlan For(GlideRequest glide)=>new("glide","","","","","","","",""){Glide=glide};
++    internal const string Instructions=
++        "You turn a request into one short plan for a helper that watches one window, hears its sound and reacts fast. "+
++        "It can do only these jobs:\n"+
++        "repeat: press the same control again and again until a voice gives an order. "+
++        "Fields: press = the name written on that control, me = the name the voice calls the helper by, "+
++        "order = what the voice orders, then = the name written on the control to press when the order comes. Names of controls, not of keys.\n"+
++        "recall: a slideshow. Pictures, slides or photos are shown one at a time. A voice means one of them, for example this one or the previous one, and it must be picked afterwards.\n"+
++        "follow: several lookalike objects are on the screen together and swap places. One of them has to be tracked with the eyes and picked at the end. No voice is needed. "+
++        "Fields: thing = one word for what is hidden or marked, among = one word for the lookalike objects, cue = one word that the window shows when it is time to pick.\n"+
++        "match: a sign is shown and the button with the same sign has to be pressed, or it is shown what belongs to whom, and later the right one has to be pressed for each. Often both in one request, with several rounds. A voice may change what belongs to whom. All of it is done by pressing buttons.\n"+
++        "beat: play along in time. Marks, notes or arrows travel towards a row of labelled keys, and each key must be pressed when its mark arrives. It can also repeat what a partner played before. Not for recognizing a melody or adding sounds to a film.\n"+
++        "none: the request needs anything else, such as dragging, drawing, typing, comparing melodies, making a plan, or moving through menus.\n"+
++        "start = the name of the button to press once at the beginning. Use \"\" for anything the request doesn't say. "+
++        "Copy words from the request and never invent any. A request can have numbered steps, extra rules and a game's name around the job. That changes nothing. Choose none only when no job fits. Reply with JSON only.\n"+
++        "Examples:\n"+
++        "\"Press Deal as soon as it lights up, and hit Leave the moment the dealer calls Max to stop\" -> {\"do\":\"repeat\",\"start\":\"\",\"press\":\"Deal\",\"me\":\"Max\",\"order\":\"stop\",\"then\":\"Leave\"}\n"+
++        "\"Click Begin. A guide shows paintings and at some point says that one, or the one before. Pick the painting from the wall afterwards\" -> {\"do\":\"recall\",\"start\":\"Begin\"}\n"+
++        "\"Three hats swap places and a coin is under one of them. Choose the right hat when it says guess\" -> {\"do\":\"follow\",\"start\":\"\",\"thing\":\"coin\",\"among\":\"hats\",\"cue\":\"guess\"}\n"+
++        "\"Press Open. 1. Learn which key each guest has. 2. Signs come up, press the button with the same sign. 3. A voice may give two guests each other's key. 4. At the end press the right key for every guest\" -> {\"do\":\"match\",\"start\":\"Open\"}\n"+
++        "\"Hit Go. Arrows drop down the screen, tap the matching key when each one lands on the row at the bottom\" -> {\"do\":\"beat\",\"start\":\"Go\"}\n"+
++        "\"Listen to the guests and plan a table and a time for each of them\" -> {\"do\":\"none\"}\n"+
++        "\"Open Settings, then Sound, then Output\" -> {\"do\":\"none\"}\n"+
++        "\"Hit the drum on every beat of the song\" -> {\"do\":\"none\"}";
++    static readonly (string Do,string[] Fields)[] Jobs=[("none",[]),("repeat",["start","press","me","order","then"]),("recall",["start"]),("match",["start"]),("beat",["start"]),("follow",["start","thing","among","cue"])];
++    /// <summary>The only shapes the model can answer in, one for each job.</summary>
++    internal static object Format{get{
++        object Job((string Do,string[] Fields) job){
++            var parts=new Dictionary<string,object>{["do"]=new Dictionary<string,object>{["const"]=job.Do}};
++            foreach(string f in job.Fields)parts[f]=f=="order"?new Dictionary<string,object>{["type"]="string",["enum"]=new[]{"stop","go"}}:
++                new Dictionary<string,object>{["type"]="string",["minLength"]=f is "press" or "among"?1:0,["maxLength"]=40};
++            return new{type="object",properties=parts,required=(string[])["do",..job.Fields],additionalProperties=false};
++        }
++        return new{type="json_schema",json_schema=new{name="live",strict=true,schema=new{anyOf=Jobs.Select(Job).ToArray()}}};
++    }}
++    /// <summary>
++    /// Reads an answer. Null when it is not a plan that can be carried out, or when it names something the request doesn't.
++    /// The model can choose among the person's words, never add its own.
++    /// </summary>
++    internal static LivePlan? Read(string json,string request){
++        try{
++            using var doc=JsonDocument.Parse(json);
++            var root=doc.RootElement;
++            if(root.ValueKind!=JsonValueKind.Object)return null;
++            string Get(string name)=>root.TryGetProperty(name,out var v) && v.ValueKind==JsonValueKind.String?Regex.Replace(v.GetString()!,@"[\p{C}\s]+"," ").Trim():"";
++            string said=" "+SpokenOrder.Plain(request)+" ";
++            bool Said(string words)=>words=="" || words.Length<=40 && SpokenOrder.Plain(words) is {Length:>0} w && (said.Contains(" "+w+" ",StringComparison.Ordinal) || w.EndsWith('s') && said.Contains(" "+w[..^1]+" ",StringComparison.Ordinal));
++            var plan=new LivePlan(Get("do"),Get("start"),Get("press"),Get("me"),Get("order"),Get("then"),Get("thing"),Get("among"),Get("cue"));
++            // A name for me, a cue or a second control can be left out. What is pressed again and again can't.
++            if(!Said(plan.Start))plan=plan with{Start=""};
++            if(!Said(plan.Press) || !Said(plan.Then) || !Said(plan.Among))return null;
++            if(!Said(plan.Thing))plan=plan with{Thing=""};
++            // Someone who gives the order isn't the one it is for: "until the lady says stop".
++            if(!Said(plan.Me) || plan.Me!="" && !Regex.IsMatch(said,$@"\b(?:tells?|told|telling|calls?|asks?|asking|orders?|to|for|you are|you re|i am|i m|my name is|your name is|named|as) (?:out )?{Regex.Escape(SpokenOrder.Plain(plan.Me))}\b"))plan=plan with{Me=""};
++            if(!Said(plan.Cue))plan=plan with{Cue=""};
++            if(Same(plan.Press,plan.Start))plan=plan with{Start=""}; // The same control again and again needs no first press.
++            if(Same(plan.Then,plan.Press) || Same(plan.Then,plan.Start))plan=plan with{Then=""};
++            bool Same(string a,string b)=>SpokenOrder.Plain(a)==SpokenOrder.Plain(b);
++            return plan.Do switch{
++                "repeat" when plan.Press!="" && plan.Order is "stop" or "go" && !Same(plan.Press,"start") && !Key(plan.Press) && !Key(plan.Then) && Ordered(said,plan.Order)=>plan,
++                "match" when Matched.IsMatch(said) && !Handwork.IsMatch(said)=>plan,
++                "recall" when Heard.IsMatch(said)=>plan,
++                "beat" when Travels.IsMatch(said)=>plan with{Keys=Regex.IsMatch(said,@"\b(?:letters?|keys?|keyboard)\b")},
++                "follow" when plan.Among!=""=>plan,
++                _=>null};
++        }catch(JsonException){return null;}
++    }
++    // Playing along needs something that arrives somewhere, such as "when a note reaches the keys". They come from above only.
++    static readonly Regex Travels=new(@"\b(?:when|as|once|moment|time|each|every)\b.{0,50}\b(?:reach(?:es)?|lands?|arrives?|touch(?:es)?|hits?|gets? to|falls? on|drops? on)\b.{0,25}\b(?:keys?|letters?|it|its|line|bottom|row|squares?|buttons?|pads?)\b");
++    // Waiting for a voice only makes sense when the request speaks of one.
++    static readonly Regex Heard=new(@"\b(?:hear|heard|hears|listen|listening|voice|voices|told|tells?|says?|said|speaks?|speaker|spoken|calls?|audio|sound)\b");
++    // Matching is only done when the request speaks of it.
++    static readonly Regex Matched=new(@"\b(?:match|matches|matching|matched|same|pairs?|belongs?|goes with|remember|memori[sz]e|which \w+ (?:each|every)|(?:right|correct) \w+ (?:for|to) (?:each|every)|swap|swapped)\b");
++    // It only presses buttons. A request that also needs typing or dragging isn't done by half.
++    static readonly Regex Handwork=new(@"\b(?:type|types|typing|write|writing|fill (?:in|out)|cells?|spreadsheet|drag|drags|dragging|draw|draws|drawing)\b");
++    // The order has to be in the request as something that is said, such as "until she says stop".
++    static bool Ordered(string said,string order)=>Regex.IsMatch(said,
++        $@"\b(?:hear|hears|told|tells?|says?|said|calls?|asks?|orders?|voice)\b.{{0,40}}\b{(order=="go"?"(?:go|start|begin|continue|resume)":"(?:stop|halt|quit|pause|wait|enough)")}\b");
++    /// <summary>Whether the person named live mode itself.</summary>
++    internal static bool Asked(string request)=>Regex.IsMatch(SpokenOrder.Plain(request),@"\blive mode\b");
++    /// <summary>Whether a request may be one for live mode at all. Only then is the model asked for a plan, so nothing else gets slower.</summary>
++    internal static bool Likely(string request){
++        string said=SpokenOrder.Plain(request);
++        if(Asked(request))return true;
++        if(!Regex.IsMatch(said,@"\b(?:click|clicking|press|pressing|tap|tapping|hit|hitting|pick|choose|select|find|play|point)\b"))return false;
++        return Heard.IsMatch(said) && Regex.IsMatch(said,@"\b(?:until|till|when|whenever|once|while|as soon as|the moment|listen|afterwards|then)\b") ||
++            Regex.IsMatch(said,@"\b(?:follow|track|keep (?:an eye|your eyes|watching)|watch|remember|memori[sz]e|match|matching|swap|swaps|swapped|shuffle|shuffles|shuffled|changes? places)\b") ||
++            Travels.IsMatch(said);
++    }
++    static bool Key(string name)=>Regex.IsMatch(SpokenOrder.Plain(name),@"^(?:space|spacebar|enter|return|tab|esc|escape|shift|ctrl|control|alt|key|arrow|up|down|left|right|backspace|delete)$");
++    internal bool Listens=>Do is "repeat" or "recall" or "match";
++    /// <summary>Every control the plan may press by name. Nothing else is ever pressed by name.</summary>
++    internal IEnumerable<string> Names(){foreach(string n in new[]{Start,Press,Then})if(n!="")yield return n;}
++    /// <summary>What the person agrees to before it starts.</summary>
++    internal string Question(string window){
++        string first=Start==""?"":$"press “{Start}” once, then ";
++        string rest=Do switch{
++            "repeat"=>$"keep pressing “{Press}” until a voice in this window tells {(Me==""?"me":Me)} to {(Order=="go"?"go on":"stop")}"+(Then==""?"":$", then press “{Then}”"),
++            "match"=>"remember what belongs to whom, take changes that a voice in this window asks for, and click the button that fits what is shown",
++            "recall"=>"watch the pictures, listen for which one is meant, and click that one",
++            "beat"=>(Keys?"press the letters, digits or arrow keys that this window shows on its keys":"click the keys that this window shows")+", each one when its mark arrives",
++            _=>$"watch the {(Thing==""?Among:Thing)}, follow it among the {Among}, and click it when it’s time"};
++        return $"In “{window}”, I’ll {first}{rest}. If it starts again, so do I. I only use this window, and I stop when you say stop, press Esc, use the mouse or switch windows.";
++    }
++}
+diff --git a/tests/live-speed/live/LiveModeSight.cs b/tests/live-speed/live/LiveModeSight.cs
+new file mode 100644
+index 0000000..8d961d6
+--- /dev/null
++++ b/tests/live-speed/live/LiveModeSight.cs
+@@ -0,0 +1,265 @@
++using System;
++using System.Collections.Generic;
++using System.Drawing;
++using System.Linq;
++
++namespace DrewOrbit;
++
++/// <summary>A small copy of the window, one pixel for every block of <see cref="Block"/>. Three bytes a pixel.</summary>
++internal sealed class SmallView
++{
++    internal const int Block=4;
++    internal readonly int Width,Height;internal readonly byte[] Pixels;internal readonly long At;
++    internal SmallView(LiveFrame f){
++        Width=f.Width/Block;Height=f.Height/Block;Pixels=new byte[Width*Height*3];At=f.At;
++        var from=f.Pixels;int stride=f.Width*4;
++        for(int y=0,o=0;y<Height;y++)for(int x=0;x<Width;x++,o+=3){
++            int b=0,g=0,r=0;
++            // Four of the sixteen pixels are enough to smooth an edge.
++            for(int j=1;j<Block;j+=2)for(int i=1;i<Block;i+=2){int p=(y*Block+j)*stride+(x*Block+i)*4;b+=from[p];g+=from[p+1];r+=from[p+2];}
++            Pixels[o]=(byte)(b/4);Pixels[o+1]=(byte)(g/4);Pixels[o+2]=(byte)(r/4);
++        }
++    }
++    /// <summary>How many pixels differ clearly, and the area they lie in.</summary>
++    internal (int Count,Rectangle Area) Difference(SmallView other,int least=26){
++        int count=0,left=Width,top=Height,right=-1,bottom=-1;
++        for(int y=0,o=0;y<Height;y++)for(int x=0;x<Width;x++,o+=3){
++            if(Math.Abs(Pixels[o]-other.Pixels[o])<least && Math.Abs(Pixels[o+1]-other.Pixels[o+1])<least && Math.Abs(Pixels[o+2]-other.Pixels[o+2])<least)continue;
++            count++;if(x<left)left=x;if(x>right)right=x;if(y<top)top=y;if(y>bottom)bottom=y;
++        }
++        return (count,count==0?Rectangle.Empty:Rectangle.FromLTRB(left,top,right+1,bottom+1));
++    }
++}
++
++/// <summary>Remembers what the window showed, one entry for every time the picture in it changed and stood still again.</summary>
++internal sealed class PictureMemory
++{
++    internal sealed record Seen(SmallView View,long From);
++    readonly List<Seen> seen=new();
++    SmallView? before;long changedAt=-1;
++    internal IReadOnlyList<Seen> All=>seen;
++    internal bool Changing=>changedAt>=0;
++    /// <summary>True when a new still picture was added.</summary>
++    internal bool Look(SmallView now){
++        if(before==null || seen.Count==0 || before.Width!=now.Width || before.Height!=now.Height){before=now;seen.Clear();seen.Add(new(now,now.At));return true;}
++        int moved=now.Difference(before).Count;before=now;
++        int all=now.Width*now.Height;
++        // A blinking cursor or a progress bar is not a new picture.
++        if(moved>all/60){if(changedAt<0)changedAt=now.At;return false;}
++        if(changedAt<0)return false;
++        long from=changedAt;changedAt=-1;
++        if(now.Difference(seen[^1].View).Count<=all/60)return false;
++        seen.Add(new(now,from));
++        if(seen.Count>60)seen.RemoveAt(0);
++        return true;
++    }
++    internal int At(long moment){for(int i=seen.Count-1;i>=0;i--)if(seen[i].From<=moment)return i;return -1;}
++    /// <summary>Forget everything before this entry.</summary>
++    internal void Forget(int before){if(before>0)seen.RemoveRange(0,Math.Min(before,seen.Count));}
++}
++
++/// <summary>Finds a picture seen earlier among several smaller or larger ones on the screen now.</summary>
++internal static class PictureMatch
++{
++    const int W=36,H=24;
++    /// <summary>
++    /// Where one picture after another was shown. It leaves out frames, page numbers and progress marks around it, and
++    /// moments when the whole page changed instead of the picture.
++    /// </summary>
++    internal static Rectangle Changing(IReadOnlyList<SmallView> views){
++        var parts=new List<Rectangle>();
++        for(int i=1;i<views.Count;i++)if(Dense(views[i],views[i-1]) is {IsEmpty:false} d)parts.Add(d);
++        if(parts.Count==0)return Rectangle.Empty;
++        // The same place again and again is where the pictures are. Two pictures that are partly alike give a smaller one.
++        static bool Same(Rectangle a,Rectangle b)=>Math.Abs(a.Left-b.Left)<=4 && Math.Abs(a.Top-b.Top)<=4 && Math.Abs(a.Right-b.Right)<=4 && Math.Abs(a.Bottom-b.Bottom)<=4;
++        return parts.Select(p=>parts.Where(o=>Same(p,o)).ToList()).OrderByDescending(g=>g.Count).ThenByDescending(g=>g[0].Width*g[0].Height).First().Aggregate(Rectangle.Union);
++    }
++    /// <summary>The rows and columns in which much of the picture changed.</summary>
++    static Rectangle Dense(SmallView a,SmallView b){
++        var columns=new int[a.Width];var rows=new int[a.Height];
++        for(int y=0,o=0;y<a.Height;y++)for(int x=0;x<a.Width;x++,o+=3)
++            if(Math.Abs(a.Pixels[o]-b.Pixels[o])>=26 || Math.Abs(a.Pixels[o+1]-b.Pixels[o+1])>=26 || Math.Abs(a.Pixels[o+2]-b.Pixels[o+2])>=26){columns[x]++;rows[y]++;}
++        var (top,bottom)=Span(rows);var (left,right)=Span(columns);
++        return right<=left || bottom<=top?Rectangle.Empty:Rectangle.FromLTRB(left,top,right,bottom);
++        // The longest stretch without a gap. Small marks beside the picture are separate stretches.
++        static (int From,int To) Span(int[] counts){
++            int least=Math.Max(1,counts.Max()/8),best=0,at=0,from=0,gap=0;(int,int) result=(0,0);
++            for(int i=0;i<=counts.Length;i++){
++                if(i<counts.Length && counts[i]>=least){if(at==0)from=i;at=i-from+1;gap=0;}
++                else if(at>0 && (++gap>2 || i==counts.Length)){if(at>best){best=at;result=(from,from+at);}at=0;gap=0;}
++            }
++            return result;
++        }
++    }
++    static byte Pixel(LiveFrame f,double x,double y,int c)=>f.Pixels[(Math.Clamp((int)y,0,f.Height-1)*f.Width+Math.Clamp((int)x,0,f.Width-1))*4+c];
++    /// <summary>The same for places in one picture: what differs between them, as fractions of their size.</summary>
++    static RectangleF ChangingInside(LiveFrame f,IReadOnlyList<Rectangle> places){
++        const int n=64;int left=n,top=n,right=-1,bottom=-1;
++        for(int y=0;y<n;y++)for(int x=0;x<n;x++){
++            bool differs=false;
++            for(int k=1;k<places.Count && !differs;k++)for(int c=0;c<3 && !differs;c++)
++                differs=Math.Abs(Pixel(f,places[0].X+(x+.5)*places[0].Width/n,places[0].Y+(y+.5)*places[0].Height/n,c)-Pixel(f,places[k].X+(x+.5)*places[k].Width/n,places[k].Y+(y+.5)*places[k].Height/n,c))>=26;
++            if(!differs)continue;
++            left=Math.Min(left,x);right=Math.Max(right,x);top=Math.Min(top,y);bottom=Math.Max(bottom,y);
++        }
++        return right<0?new(0,0,1,1):RectangleF.FromLTRB((float)left/n,(float)top/n,(right+1f)/n,(bottom+1f)/n);
++    }
++    /// <summary>Which place shows the picture. -1 when none is clearly the best.</summary>
++    internal static int Find(SmallView view,Rectangle area,LiveFrame now,IReadOnlyList<Rectangle> places,out double[] far){
++        var inside=ChangingInside(now,places);var a=area;
++        far=places.Select(p=>{
++            // The two cut-outs are never exactly alike. Slide and stretch one a little until they fit best.
++            double best=255;(float X,float Y,float W,float H) at=(inside.X,inside.Y,inside.Width,inside.Height);
++            foreach(float step in new[]{.05f,.025f,.012f})for(bool better=true;better;){
++                better=false;var from=at;
++                foreach(var (dx,dy,dw,dh) in new[]{(0,0,0,0),(1,0,0,0),(-1,0,0,0),(0,1,0,0),(0,-1,0,0),(0,0,1,0),(0,0,-1,0),(0,0,0,1),(0,0,0,-1),(-1,0,1,0),(1,0,-1,0),(0,-1,0,1),(0,1,0,-1)}){
++                    var t=(from.X+dx*step,from.Y+dy*step,from.W+dw*step,from.H+dh*step);
++                    if(Math.Abs(t.Item1-inside.X)>.15 || Math.Abs(t.Item2-inside.Y)>.15 || Math.Abs(t.Item3-inside.Width)>.2 || Math.Abs(t.Item4-inside.Height)>.2)continue;
++                    double d=Far(p,new(t.Item1,t.Item2,t.Item3,t.Item4));
++                    if(d<best-.05){best=d;at=t;better=true;}
++                }
++            }
++            return best;
++        }).ToArray();
++        double Far(Rectangle p,RectangleF inside){
++            double sum=0;
++            for(int y=0;y<H;y++)for(int x=0;x<W;x++){
++                int o=(Math.Clamp((int)(a.Y+(y+.5)*a.Height/H),0,view.Height-1)*view.Width+Math.Clamp((int)(a.X+(x+.5)*a.Width/W),0,view.Width-1))*3;
++                double px=p.X+(inside.X+inside.Width*(x+.5)/W)*p.Width,py=p.Y+(inside.Y+inside.Height*(y+.5)/H)*p.Height;
++                for(int c=0;c<3;c++)sum+=Math.Abs(view.Pixels[o+c]-Pixel(now,px,py,c));
++            }
++            return sum/(W*H*3);
++        }
++        int best=0;for(int i=1;i<far.Length;i++)if(far[i]<far[best])best=i;
++        var d=far;double second=Enumerable.Range(0,d.Length).Where(i=>i!=best).Select(i=>d[i]).DefaultIfEmpty(255).Min();
++        return far[best]<30 && far[best]<second*.8?best:-1;
++    }
++}
++
++/// <summary>
++/// Keeps an eye on one of several lookalike objects that stand in a row and change places. It learns the places while
++/// everything stands still. An object that leaves alone and comes back was shown to us: that is the one. When two leave
++/// together, they change places. It says so when it can no longer be sure.
++/// </summary>
++internal sealed class LookalikeTracker
++{
++    const double Empty=.6,Full=.25;const long Memory=5000,Together=90;
++    sealed class Spot(Rectangle place,bool[] solid,byte[] there,byte[] behind){
++        internal readonly Rectangle Place=place;internal long OpenAt=-1;internal bool Refilled;internal double Gone;
++        /// <summary>How much of the object is gone and shows what is behind it. Something passing in front doesn't count.</summary>
++        internal double Missing(SmallView v){
++            int all=0,gone=0;
++            for(int y=0,i=0;y<Place.Height;y++)for(int x=0;x<Place.Width;x++,i++){
++                if(!solid[i])continue;
++                all++;int o=((Place.Y+y)*v.Width+Place.X+x)*3;
++                bool Near(byte[] b)=>Math.Abs(v.Pixels[o]-b[i*3])<34 && Math.Abs(v.Pixels[o+1]-b[i*3+1])<34 && Math.Abs(v.Pixels[o+2]-b[i*3+2])<34;
++                if(Near(behind) && !Near(there))gone++;
++            }
++            return all==0?0:(double)gone/all;
++        }
++    }
++    readonly List<SmallView> recent=new();
++    Spot[] spots=[];SmallView? before;int target=-1;long stillSince=-1,learned=-1,strange=-1,movedAt=-1;
++    internal Action<string>? Note;
++    /// <summary>Where the thing is now, in pixels of the small view. Null when it isn't known.</summary>
++    internal Rectangle? Target=>target>=0?spots[target].Place:null;
++    internal int Places=>spots.Length;
++    internal bool Moving=>spots.Any(s=>s.OpenAt>=0);
++    internal long MovedAt=>movedAt;
++    /// <summary>How often two of them changed places so far.</summary>
++    internal int Changes {get;private set;}
++    /// <summary>Whether the object can be seen standing in its place right now.</summary>
++    internal bool InPlace=>target>=0 && spots[target].Gone<Full;
++
++    internal void Look(SmallView v){
++        bool still=before!=null && before.Width==v.Width && before.Height==v.Height && v.Difference(before,14).Count<v.Width*v.Height/2500;
++        before=v;
++        if(!still)stillSince=-1;else if(stillSince<0)stillSince=v.At;
++        Follow(v);
++        if(!still || v.At-stillSince<50 || v.At-learned<90)return;
++        learned=v.At;
++        recent.RemoveAll(r=>v.At-r.At>Memory);recent.Add(v);
++        bool fits=spots.Length>0 && spots.Count(s=>s.Gone<Full)>=spots.Length-1;
++        if(fits)strange=-1;else if(strange<0)strange=v.At;
++        var row=Row(v);
++        if(row.Count<2 || fits && row.Count<=spots.Length || !fits && spots.Length>0 && v.At-strange<700 && row.Count<=spots.Length)return;
++        spots=row.Select(r=>Learn(v,r)).ToArray();target=-1;strange=-1;
++        Note?.Invoke($"{spots.Length} lookalikes at {string.Join(" ",row.Select(r=>r.X+r.Width/2))}");
++        // It may have been shown a moment ago, before all of them could be seen.
++        foreach(var r in recent){
++            var gone=spots.Select(s=>s.Missing(r)).ToArray();
++            if(gone.Count(g=>g>Empty)==1 && gone.Count(g=>g<Full)==gone.Length-1)Shown(Array.FindIndex(gone,g=>g>Empty));
++        }
++    }
++    void Shown(int place){if(target!=place){target=place;Note?.Invoke($"it is under number {place+1}");}}
++    void Follow(SmallView v){
++        foreach(var s in spots){
++            s.Gone=s.Missing(v);
++            if(s.OpenAt<0 && s.Gone>Empty){s.OpenAt=v.At;s.Refilled=false;movedAt=v.At;}
++            else if(s.OpenAt>=0){if(s.Gone<Full)s.Refilled=true;else if(s.Gone>Empty)s.Refilled=false;}
++        }
++        while(true){
++            var back=spots.Where(s=>s.OpenAt>=0 && s.Refilled).ToList();
++            if(back.Count==0)return;
++            var first=back.MinBy(s=>s.OpenAt)!;
++            var with=spots.Where(s=>s!=first && s.OpenAt>=0 && Math.Abs(s.OpenAt-first.OpenAt)<=Together).ToList();
++            if(with.Any(s=>!s.Refilled) && v.At-first.OpenAt<4000)return; // Its partner is still on the way.
++            int a=Array.IndexOf(spots,first);
++            movedAt=v.At;
++            if(with.Count==0)Shown(a);
++            else if(with.Count==1){
++                Changes++;
++                int b=Array.IndexOf(spots,with[0]);
++                if(target==a)target=b;else if(target==b)target=a;
++                Note?.Invoke($"{a+1} and {b+1} changed places, it is under {target+1}");
++            }
++            else if(target<0 || first==spots[target] || with.Contains(spots[target])){target=-1;Note?.Invoke("too many moved at once, I lost it");}
++            first.OpenAt=-1;foreach(var s in with)s.OpenAt=-1;
++        }
++    }
++    static Spot Learn(SmallView v,Rectangle r){
++        var solid=new bool[r.Width*r.Height];byte[] there=new byte[solid.Length*3],behind=new byte[solid.Length*3];
++        for(int y=0,i=0;y<r.Height;y++){
++            int left=((r.Y+y)*v.Width+Math.Max(0,r.X-2))*3,right=((r.Y+y)*v.Width+Math.Min(v.Width-1,r.Right+1))*3;
++            for(int x=0;x<r.Width;x++,i++){
++                int o=((r.Y+y)*v.Width+r.X+x)*3;bool differs=false;
++                for(int c=0;c<3;c++){
++                    there[i*3+c]=v.Pixels[o+c];
++                    behind[i*3+c]=(byte)(v.Pixels[left+c]+(v.Pixels[right+c]-v.Pixels[left+c])*(x+1)/(r.Width+1));
++                    differs|=Math.Abs(there[i*3+c]-behind[i*3+c])>=40;
++                }
++                solid[i]=differs;
++            }
++        }
++        return new(r,solid,there,behind);
++    }
++    /// <summary>The largest group of equally big things that stand side by side at the same height.</summary>
++    internal static List<Rectangle> Row(SmallView v){
++        int w=v.Width,h=v.Height;var p=v.Pixels;
++        // Surfaces first: neighbours with almost the same color belong together. Big surfaces are the background.
++        var area=Fill((a,b)=>Math.Abs(p[a*3]-p[b*3])<=7 && Math.Abs(p[a*3+1]-p[b*3+1])<=7 && Math.Abs(p[a*3+2]-p[b*3+2])<=7,_=>true,out var sizes,out _);
++        bool Back(int i)=>sizes[area[i]]>w*h/40;
++        Fill((_,_)=>true,i=>!Back(i),out var counts,out var boxes);
++        var things=boxes.Where((b,i)=>b.Width>=8 && b.Height>=8 && b.Width<w/5 && b.Height<h/2 && counts[i]>b.Width*b.Height/3).ToList();
++        var best=new List<Rectangle>();
++        foreach(var t in things){
++            var same=things.Where(o=>Math.Abs(o.Width-t.Width)<=Math.Max(2,t.Width/7) && Math.Abs(o.Height-t.Height)<=Math.Max(2,t.Height/7) && Math.Abs(o.Y-t.Y)<=2).OrderBy(o=>o.X).ToList();
++            if(same.Count>=2 && (same.Count*t.Height*t.Width>best.Sum(b=>b.Width*b.Height)))best=same;
++        }
++        return best;
++        int[] Fill(Func<int,int,bool> join,Func<int,bool> take,out List<int> count,out List<Rectangle> box){
++            var id=new int[w*h];Array.Fill(id,-1);count=[];box=[];var todo=new Stack<int>();
++            for(int s=0;s<id.Length;s++){
++                if(id[s]>=0 || !take(s))continue;
++                int n=count.Count,c=0,l=w,t=h,r=0,b=0;id[s]=n;todo.Push(s);
++                while(todo.Count>0){
++                    int i=todo.Pop(),x=i%w,y=i/w;c++;l=Math.Min(l,x);r=Math.Max(r,x);t=Math.Min(t,y);b=Math.Max(b,y);
++                    if(x>0)Try(i,i-1);if(x<w-1)Try(i,i+1);if(y>0)Try(i,i-w);if(y<h-1)Try(i,i+w);
++                }
++                count.Add(c);box.Add(Rectangle.FromLTRB(l,t,r+1,b+1));
++                void Try(int from,int to){if(id[to]<0 && take(to) && join(from,to)){id[to]=n;todo.Push(to);}}
++            }
++            return id;
++        }
++    }
++}
+diff --git a/tests/live-speed/live/MouseGesture.cs b/tests/live-speed/live/MouseGesture.cs
+new file mode 100644
+index 0000000..d694b45
+--- /dev/null
++++ b/tests/live-speed/live/MouseGesture.cs
+@@ -0,0 +1,380 @@
++using System;
++using System.Collections.Generic;
++using System.Drawing;
++using System.Linq;
++using System.Threading;
++using System.Threading.Tasks;
++
++namespace DrewOrbit;
++
++/// <summary>The few things a gesture needs from Windows, so that it can be tested without any.</summary>
++internal interface IMouseWire
++{
++    Point? Where();
++    /// <summary>Whether Windows sees this button as down.</summary>
++    bool Down(bool right);
++    /// <summary>Any other key or button than the one the gesture holds.</summary>
++    bool Others(bool? holding);
++    nint Front();
++    /// <summary>Moves first, then presses or releases, as one call. False when Windows refused it.</summary>
++    bool Send(Point? to,bool? press,bool right);
++    void Wait(int ms);
++    long Now {get;}
++    /// <summary>Starts to listen for the person's own mouse. Every one of their movements counts, also one that GODVIEW's next step would cover.</summary>
++    IDisposable? Listen(Point at);
++    /// <summary>The window at that place, or 0 when Windows doesn't say, for example while the PC is locked.</summary>
++    nint Under(Point p);
++    /// <summary>Tells the program behind this window to end its drag without a drop. No key is pressed, so no other window gets it.</summary>
++    void Cancel(nint window);
++    /// <summary>Where the person has the mouse, once they used it since Listen. Otherwise null.</summary>
++    Point? Taken();
++    /// <summary>Whether the person pressed or let go of this same button on their own mouse since Listen. The wheel and the other buttons end nothing.</summary>
++    bool Pressed(bool right);
++    /// <summary>Whether Windows' own drag is running in the program behind this window. Only then does Esc have something to end.</summary>
++    bool Dragging(nint window);
++}
++
++/// <summary>There is one mouse. Whoever moves it for GODVIEW holds this until they are done.</summary>
++internal static class OneMouse
++{
++    static readonly object gate=new();static object? user;
++    internal static IDisposable Take(){
++        lock(gate){
++            if(user!=null)throw new InvalidOperationException("I’m already using the mouse for something else.");
++            var turn=new Turn();user=turn;return turn;
++        }
++    }
++    sealed class Turn:IDisposable{public void Dispose(){lock(gate)if(user==this)user=null;}}
++}
++
++/// <summary>
++/// Adds up what the person's own mouse did between GODVIEW's steps. Looking only at the position misses a slow movement,
++/// because each step puts the pointer back on its way. A desk that shakes moves a mouse to and fro, which adds up to nothing.
++/// </summary>
++internal sealed class MouseTally(Point at)
++{
++    internal const int Enough=8;
++    readonly object gate=new();
++    Point last=at;long x,y;Point? taken;int pressed;
++    internal void Own(Point p){lock(gate)last=p;}
++    /// <param name="which">1 for the left button and 2 for the right one. Neither for the wheel and all others.</param>
++    internal void Theirs(int dx,int dy,bool button,int which=1){
++        lock(gate){
++            if(button)pressed|=which;
++            x+=dx;y+=dy;last=new(last.X+dx,last.Y+dy);
++            if(taken!=null || button || Math.Abs(x)>Enough || Math.Abs(y)>Enough)taken=last;
++        }
++    }
++    internal Point? Taken{get{lock(gate)return taken;}}
++    internal bool Pressed(int which){lock(gate)return (pressed&which)!=0;}
++}
++
++/// <summary>Where GODVIEW left the pointer, and whether the person has taken it since.</summary>
++internal sealed class Hand(Point at)
++{
++    internal Point At=at;
++    internal bool Theirs;
++}
++
++/// <summary>
++/// Holds a mouse button and lets go exactly once, whatever happens: the end, stop, the person's own mouse, an error,
++/// a program that hangs, or GODVIEW closing. Every movement goes through here, so none can follow the release.
++/// </summary>
++internal sealed class HeldButton:IDisposable
++{
++    readonly IMouseWire wire;
++    readonly bool right;
++    Point? safe;
++    readonly object gate=new();
++    readonly CancellationTokenRegistration stop;
++    readonly Timer watchdog;
++    readonly EventHandler closing;
++    readonly UnhandledExceptionEventHandler crashing;
++    readonly Hand hand;
++    nint began;
++    static object? debt; // The release that Windows hasn't taken yet. A newer press ends an older debt.
++    bool held,dragging,ended;
++
++    /// <param name="safe">Where an unfinished drag is let go: back where it began, so nothing lands on the way.
++    /// Null for drawing, where the line just ends.</param>
++    internal HeldButton(IMouseWire wire,Hand hand,bool right,Point? safe,int longestMs,CancellationToken token){
++        this.wire=wire;this.hand=hand;this.right=right;this.safe=safe;
++        if(safe is {} start)began=wire.Under(start);
++        closing=(_,_)=>Abort();
++        crashing=(_,_)=>Abort();
++        watchdog=new(_=>Abort(),null,Timeout.Infinite,Timeout.Infinite);
++        AppDomain.CurrentDomain.ProcessExit+=closing;
++        AppDomain.CurrentDomain.UnhandledException+=crashing;
++        try{
++            lock(gate){
++                token.ThrowIfCancellationRequested();
++                Volatile.Write(ref debt,null);
++                // A refused press never went down, so nothing is owed. A release then could only end a press of the person's own.
++                if(!wire.Send(null,true,right))throw new InvalidOperationException("Windows blocked that action.");
++                held=true;
++            }
++            watchdog.Change(longestMs,Timeout.Infinite);
++            stop=token.Register(Abort);
++        }catch{Dispose();throw;}
++    }
++    /// <summary>Moves with the button down. It stops when the pointer is not where it was left, because then the person moved it.</summary>
++    internal void Move(Point to){
++        lock(gate){
++            RequireMine();
++            if(!wire.Send(to,null,right))throw new InvalidOperationException("Windows blocked that action.");
++            hand.At=to;
++            // Lists start a drag after a few pixels. Before that there is nothing to cancel, and Esc could close a dialog.
++            if(safe is {} start && (Math.Abs(to.X-start.X)>4 || Math.Abs(to.Y-start.Y)>4))dragging=true;
++        }
++    }
++    internal void Check(){lock(gate)RequireMine();}
++    /// <summary>Another place to let go if this press isn't finished. A button acts when it is let go on it, so beside it nothing happens.</summary>
++    internal void LetGoAt(Point beside){var window=wire.Under(beside);lock(gate){safe=beside;began=window;}}
++    void RequireMine(){
++        if(!held)throw new OperationCanceledException("The drag was stopped.");
++        const string moved="You moved the mouse, so I let go and stopped.";
++        if(!MouseGesture.Near(wire.Where(),hand.At))throw new InputTakeoverException(moved,StopReason.YourInput);
++        if(!wire.Down(right))throw new InputTakeoverException("You used the mouse button, so I stopped.",StopReason.YourInput);
++        if(wire.Others(right))throw new InputTakeoverException("You pressed a key or button, so I let go and stopped.",StopReason.HeldKey);
++        // Last, so that nothing slow lies between this and GODVIEW's own step.
++        if(wire.Taken()!=null)throw new InputTakeoverException(moved,StopReason.YourInput);
++    }
++    /// <summary>The intended end: let go right here, if everything is still as it should be.</summary>
++    internal void Finish(){
++        // The place and the release are one call. A nudge of the mouse in between can't move the drop.
++        lock(gate){
++            RequireMine();held=false;
++            var at=hand.At;nint place=dragging?wire.Under(at):0;
++            for(int i=0;i<4 && (!dragging || wire.Under(at)==place);i++)if(Up(()=>at,1))return;
++            // Not taken, for example because the PC was just locked. Nobody knows what lies there later, so nothing is dropped.
++            Undrag();
++            if(!Up(()=>null,3))Owe();
++            throw new InvalidOperationException("Windows didn’t let me finish that with the mouse, so I stopped.");
++        }
++    }
++    /// <summary>
++    /// Any other end. A drag is always ended with Esc first, so the release drops nothing, whatever lies there by now. The release
++    /// still goes back to the start when that is free, for a program that drags in its own way and doesn't listen to Esc.
++    /// </summary>
++    internal void Abort(){
++        lock(gate){
++            if(!held)return;
++            held=false;
++            var at=hand.At;
++            var now=wire.Where();
++            bool took=wire.Taken()!=null;
++            // A step of ours can have covered their movement. Then this is where it was going.
++            if(took && (now==null || MouseGesture.Near(now,at)))now=wire.Taken();
++            Undrag();
++            bool back=false;
++            // Looked at again before every try, because a try can come after something else has moved there.
++            Point? Back(){back=safe is {} begin && (began==0 && !dragging || began!=0 && wire.Under(begin)==began);return back?safe:null;}
++            if(!Up(Back,4)){Owe();return;}
++            if(back)hand.At=safe!.Value;
++            // The person moved it. Give it back where they have it, not where the drag began.
++            if(now is {} theirs && (took || !MouseGesture.Near(theirs,at))){
++                hand.Theirs=true;
++                if(back || took)wire.Send(theirs,null,right);
++            }
++        }
++    }
++    void Undrag(){
++        // A program can start its drag a moment late, so this is asked again before a late release.
++        if(!dragging || !wire.Dragging(began))return;
++        wire.Cancel(began);
++        wire.Wait(60);
++        ended=true;
++    }
++    // True when the button is up. A locked PC says that no button is down, so only a release that Windows really took counts.
++    bool Up(Func<Point?> to,int tries){
++        for(int i=0;i<tries;i++){
++            if(!wire.Send(to(),false,right) || wire.Where()==null)continue;
++            // Windows can take a few ms to show it. Another release is only right when this one had no effect.
++            for(int look=0;look<10;look++){
++                if(!wire.Down(right) || wire.Pressed(right))return true;
++                wire.Wait(5);
++            }
++        }
++        return false;
++    }
++    // A locked PC or an administrator question takes no input. The release is still owed, however long that lasts.
++    // It names no place, so it never pulls the pointer away. Only for a program that drags in its own way and doesn't know Esc,
++    // the release goes back to where the item was, and the pointer is given back at once.
++    void Owe(){
++        var mine=new object();Volatile.Write(ref debt,mine);
++        _=Task.Run(()=>{
++            using var listening=wire.Listen(hand.At);
++            for(int sent=0,round=0;sent<300 && Volatile.Read(ref debt)==mine;round++){
++                // Their own click has already ended what GODVIEW held.
++                if(wire.Pressed(right))return;
++                Undrag();
++                Point? start=dragging && !ended && safe is {} begin && began!=0 && wire.Under(begin)==began?safe:null,theirs=wire.Where();
++                if(wire.Send(start,false,right) && wire.Where()!=null){
++                    if(start!=null && theirs!=null)wire.Send(theirs,null,right);
++                    sent++;
++                    for(int look=0;look<10;look++){
++                        if(!wire.Down(right))return;
++                        wire.Wait(5);
++                    }
++                }
++                // Quick at first. A button that stays down is asked for again and again, but slowly.
++                wire.Wait(sent>=3?2000:round>=100?500:100);
++            }
++        });
++    }
++    public void Dispose(){
++        Abort();
++        watchdog.Dispose();
++        stop.Dispose();
++        AppDomain.CurrentDomain.ProcessExit-=closing;
++        AppDomain.CurrentDomain.UnhandledException-=crashing;
++    }
++}
++
++/// <summary>
++/// Double-click, right-click, drag and drawing. These need the real mouse, so GODVIEW borrows it for a moment, watches it
++/// on every step and puts it back. If the person moves it, it stays theirs. Pure code.
++/// </summary>
++internal static class MouseGesture
++{
++    internal const int Slack=3;
++    internal static bool Near(Point? a,Point b)=>a is {} p && Math.Abs((long)p.X-b.X)<=Slack && Math.Abs((long)p.Y-b.Y)<=Slack;
++
++    /// <summary>One or two clicks in one place. <paramref name="check"/> looks at the target again with the mouse already there.</summary>
++    /// <param name="beside">Where the button is let go when the click isn't finished: stopped, or no longer right. Null is on the spot.</param>
++    /// <param name="again">Looks once more while the button is down, directly before it is let go. When it throws, nothing gets a click.</param>
++    internal static void Click(IMouseWire wire,Point at,int count,bool right,Action check,CancellationToken token,Point? beside=null,Action<HeldButton>? again=null){
++        Borrow(wire,at,check,token,(front,hand)=>{
++            for(int i=0;i<count;i++){
++                if(i>0)Rest(wire,at,front,70,token);
++                using var button=new HeldButton(wire,hand,right,beside,1500,token);
++                AwaitDown(wire,button,right);
++                Pause(wire,button,front,25,token);
++                if(again!=null){again(button);Pause(wire,button,front,0,token);}
++                button.Finish();
++            }
++        });
++    }
++    /// <summary>Takes something from one place to another. <paramref name="target"/> must still be right just before letting go.</summary>
++    internal static void Drag(IMouseWire wire,Point from,Point to,Action check,Func<Task<bool>> target,CancellationToken token){
++        Borrow(wire,from,check,token,(front,hand)=>{
++            var path=Path(from,to);
++            using var button=new HeldButton(wire,hand,false,from,path.Count*Longest+6000,token);
++            AwaitDown(wire,button,false);
++            Pause(wire,button,front,90,token); // Lists only start a drag after a short hold.
++            foreach(var p in path)Step(wire,button,p,front,token);
++            // Apps decide where something will land on a move, so make a tiny one on the target and give them a moment.
++            Step(wire,button,new(to.X+1,to.Y),front,token);
++            Step(wire,button,to,front,token);
++            Pause(wire,button,front,220,token);
++            // The app may be slow to answer. Keep watching the person's mouse meanwhile, and don't wait long.
++            var answer=target();
++            for(long end=wire.Now+1500;!answer.IsCompleted && wire.Now<end;)Pause(wire,button,front,10,token);
++            if(!answer.IsCompletedSuccessfully || !answer.Result)throw new InvalidOperationException("The place to drop it changed, so I put it back.");
++            Pause(wire,button,front,0,token);
++            button.Finish();
++        });
++    }
++    /// <summary>Draws lines, lifting between them. An interrupted line ends where it is. <paramref name="drawn"/> runs after each one.</summary>
++    internal static void Strokes(IMouseWire wire,IReadOnlyList<Point[]> lines,Action check,Action<int>? drawn,CancellationToken token){
++        if(lines.Count==0 || lines.Any(l=>l.Length<2))throw new ArgumentException("A line needs two points.");
++        Borrow(wire,lines[0][0],check,token,(front,hand)=>{
++            for(int n=0;n<lines.Count;n++){
++                var points=lines[n];
++                if(n>0){
++                    // With the button up, so this leaves no mark.
++                    foreach(var p in Path(hand.At,points[0],60)){
++                        Rest(wire,hand.At,front,0,token);
++                        if(!wire.Send(p,null,false))throw new InvalidOperationException("Windows blocked that action.");
++                        hand.At=p;wire.Wait(Beat);
++                    }
++                    Rest(wire,hand.At,front,20,token);
++                }
++                var path=new List<Point>();
++                for(int i=1;i<points.Length;i++)path.AddRange(Path(points[i-1],points[i],14));
++                using(var button=new HeldButton(wire,hand,false,null,path.Count*Longest+3000,token)){
++                    AwaitDown(wire,button,false);
++                    foreach(var p in path)Step(wire,button,p,front,token);
++                    Pause(wire,button,front,15,token);
++                    button.Finish();
++                }
++                drawn?.Invoke(n);
++            }
++        });
++    }
++
++    const int Beat=8,Longest=24; // Windows can stretch a short wait to two of its ticks.
++    static void Borrow(IMouseWire wire,Point start,Action check,CancellationToken token,Action<nint,Hand> work){
++        token.ThrowIfCancellationRequested();
++        if(wire.Others(null))throw new InputTakeoverException("A key or mouse button is held down, so I didn’t start.",StopReason.HeldKey);
++        using var turn=OneMouse.Take();
++        var front=wire.Front();
++        var home=wire.Where()??throw new InputTakeoverException("I couldn’t check for a takeover. I stopped.");
++        var hand=new Hand(start);
++        bool mine=false;
++        using var listening=wire.Listen(home);
++        try{
++            if(!wire.Send(start,null,false))throw new InvalidOperationException("Windows blocked that action.");
++            mine=true;
++            wire.Wait(30);
++            if(wire.Taken()!=null || !Near(wire.Where(),start))throw new InputTakeoverException("You moved the mouse, so I stopped.",StopReason.YourInput);
++            check();
++            Rest(wire,start,front,0,token);
++            work(front,hand);
++        }
++        finally{
++            // If the person has the mouse, it stays where they put it, also when a step of ours had covered that.
++            if(mine && !hand.Theirs && wire.Taken() is {} theirs)wire.Send(theirs,null,false);
++            else
++            if(mine && !hand.Theirs && wire.Taken()==null && Near(wire.Where(),hand.At) && !wire.Others(null))wire.Send(home,null,false);
++        }
++    }
++    static void Rest(IMouseWire wire,Point at,nint front,int ms,CancellationToken token){
++        long end=wire.Now+ms;
++        do{
++            if(ms>0)wire.Wait(Beat);
++            token.ThrowIfCancellationRequested();
++            if(wire.Taken()!=null || !Near(wire.Where(),at))throw new InputTakeoverException("You moved the mouse, so I stopped.",StopReason.YourInput);
++            if(wire.Others(null))throw new InputTakeoverException("You pressed a key or button, so I stopped.",StopReason.HeldKey);
++            RequireFront(wire,front);
++        }while(wire.Now<end);
++    }
++    static void Pause(IMouseWire wire,HeldButton button,nint front,int ms,CancellationToken token){
++        long end=wire.Now+ms;
++        do{
++            if(ms>0)wire.Wait(Beat);
++            token.ThrowIfCancellationRequested();
++            button.Check();
++            RequireFront(wire,front);
++        }while(wire.Now<end);
++    }
++    static void Step(IMouseWire wire,HeldButton button,Point to,nint front,CancellationToken token){
++        token.ThrowIfCancellationRequested();
++        RequireFront(wire,front);
++        button.Move(to);
++        wire.Wait(Beat);
++    }
++    static void RequireFront(IMouseWire wire,nint front){
++        if(wire.Front()!=front)throw new InputTakeoverException("Another window came to the front, so I stopped.",StopReason.NotInFront);
++    }
++    static void AwaitDown(IMouseWire wire,HeldButton button,bool right){
++        for(int i=0;i<12 && !wire.Down(right);i++)wire.Wait(5);
++        button.Check();
++    }
++    /// <summary>Windows counts 65,536 steps over all displays together. Rounded up, so it lands on the exact pixel.</summary>
++    internal static (int X,int Y) Absolute(Point p,Rectangle all)=>(
++        (int)Math.Ceiling(((double)p.X-all.Left)*65536/Math.Max(1,all.Width)),
++        (int)Math.Ceiling(((double)p.Y-all.Top)*65536/Math.Max(1,all.Height)));
++    /// <summary>Points on the way, slow at both ends. The last one is the target itself.</summary>
++    internal static List<Point> Path(Point from,Point to,int stride=0){
++        double dx=(double)to.X-from.X,dy=(double)to.Y-from.Y,length=Math.Sqrt(dx*dx+dy*dy);
++        int n=stride>0?(int)Math.Clamp(Math.Ceiling(length/stride),1,400):(int)Math.Clamp(18+length/16,18,110);
++        var path=new List<Point>(n);
++        for(int i=1;i<=n;i++){
++            double t=(double)i/n;
++            if(stride==0)t=t*t*(3-2*t);
++            path.Add(i==n?to:new((int)Math.Round(from.X+dx*t),(int)Math.Round(from.Y+dy*t)));
++        }
++        return path;
++    }
++}

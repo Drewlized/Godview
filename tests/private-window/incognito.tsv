@@ -1,0 +1,56 @@
+# Chromium 158: language, window name format, profile button
+af	$1 (Incognito)	Incognito
+am	$1 (ማንነትን የማያሳውቅ)	ማንነት የማያሳውቅ
+ar	$1 (التصفح المتخفي)	نافذة واحدة للتصفُّح المتخفي
+bg	$1 (Инкогнито)	„Инкогнито“
+bn	$1(ছদ্মবেশী)	ছদ্মবেশী মোড
+ca	$1 (Incògnit)	Incògnit
+cs	$1 (Anonymní režim)	Anonymní
+da	$1 (Inkognito)	Inkognito
+de	$1 (anonym)	Inkognito
+el	$1 (Ανώνυμη περιήγηση)	Ανώνυμη περιήγηση
+en-GB	$1 (Incognito)	Incognito
+en-US	$1 (Incognito)	Incognito
+es-419	$1 (Incógnito)	Incógnito
+es	$1 (incógnito)	Incógnito
+et	$1 (Inkognito)	Inkognito
+fa	$1 (ناشناس)	حالت ناشناس
+fi	$1 (Incognito)	Incognito
+fil	$1 (Incognito)	Incognito
+fr	$1 (Navigation privée)	Navigation privée
+gu	$1 (છૂપી)	છૂપો મોડ
+he	$1 (גלישה בסתר)	אנונימי
+hi	$1 (गुप्त)	गुप्त
+hr	$1 (Anonimno)	Anonimno
+hu	$1 (Inkognitó mód)	Inkognitó
+id	$1 (Samaran)	Samaran
+it	$1 (In incognito)	In incognito
+ja	$1（シークレット モード）	シークレット
+kn	$1 (ಅದೃಶ್ಯ)	ಅಜ್ಞಾತ
+ko	$1 (시크릿 모드)	시크릿 모드
+lt	„$1“ (Inkognito)	Inkognito režimas
+lv	$1 (Inkognito režīms)	Inkognito
+ml	$1 (ആള്‍മാറാട്ടം)	അദൃശ്യ മോഡ്
+mr	$1 (गुप्त)	गुप्त
+ms	$1 (Inkognito)	Inkognito
+nb	$1 (Inkognito)	Inkognito
+nl	$1 (Incognito)	Incognito
+pl	$1 (Incognito)	Incognito
+pt-BR	$1 (Modo anônimo)	Anônima
+pt-PT	$1 (Navegação anónima)	Navegação anónima
+ro	$1 (Incognito)	Incognito
+ru	$1 (инкогнито)	Окно в режиме инкогнито
+sk	$1 (Inkognito)	Inkognito
+sl	$1 (anonimni način)	Anonimni način
+sr	$1 (без архивирања)	Без архивирања
+sv	$1 (Inkognito)	Inkognito
+sw	$1 (Hali fiche)	Dirisha fiche
+ta	$1 (மறைநிலை)	மறைநிலைச் சாளரம்
+te	$1 (అజ్ఞాతంగా)	అజ్ఞాతం
+th	$1 (โหมดไม่ระบุตัวตน)	ไม่ระบุตัวตน
+tr	$1 (Gizli mod)	Gizli mod
+uk	$1 (Анонімний перегляд)	Вікно в режимі анонімного перегляду
+ur	$1 (پوشیدگی)	پوشیدگی
+vi	$1 (Ẩn danh)	Ẩn danh
+zh-CN	$1（无痕）	无痕模式
+zh-TW	$1 (無痕模式)	無痕視窗

@@ -34,13 +34,18 @@ public static partial class Desktop{
         cmd=Regex.Replace(cmd,@"(?i)^could you (?=search this (?:site|page|website) for )","");
         cmd=Regex.Replace(cmd,@"(?i)^busca (.+) en esta página$","search this page for $1");
         cmd=Regex.Replace(cmd,@"(?i)^¿podrías buscar en este sitio (.+)$","search this site for $1");
-        var m=Regex.Match(cmd,@"(?i)^(?:(?:on|in|using|inside) (?:this|the current) (?:page|site|website|tab)[, ]+)?(?:search(?: here| this site| this page| this website)?(?: for)?|look for|look up|find) (.{1,160}?)(?: (?:on|in) (?:this|the current) (?:page|site|website|tab))?$");
+        var m=Regex.Match(cmd,@"(?i)^(?:(?:on|in|using|inside) (?:this|the current) (?:page|site|website|tab)[, ]+)?(?:search(?: up)?(?: here| this site| this page| this website)?(?: for)?|look for|look up|find(?! out\b)(?: me)?) (?!and\b|(?:my|the|all) (?:e?mails?|inbox|messages)\b|(?:e-?mails?|mail|inbox|messages) (?:for|from|about)\b)(.{1,160}?)(?: (?:on|in) (?:this|the current) (?:page|site|website|tab))?$");
         if(!m.Success || Regex.IsMatch(m.Groups[1].Value,@"(?i)\b(?:another tab|new tab|in the .{1,48} tab|actually|and (?:then|open|click|send|submit)|then (?:click|open|press|submit)|address bar|search on google|on youtube|on google|on wikipedia|on github|password|pin code|token|private|secret|my screen|my desktop|clipboard|in my files|the web)\b|[\p{Cc}\p{Cf}@]"))return null;
         if(Regex.IsMatch(m.Groups[1].Value,@"(?i)^(?:google|bing|github|youtube|wikipedia)(?: for |$)"))return null;
         var term=m.Groups[1].Value;
+        // "Search how to report a lost card" asks the web, unless the person names this page.
+        if(!Regex.IsMatch(cmd,@"(?i)\b(?:here|this|current)\b") && Actions.AsksWeb(term))return null;
+        // "Find my next appointment with Anna" and "find a recipe and send it" are not for the box on this page.
+        if(!Regex.IsMatch(cmd,@"(?i)\b(?:here|this (?:page|site|website|tab)|current)\b") && (PlainSpeech.Own(term) || !Regex.IsMatch(cmd,@"(?i)\bsearch(?: up)? for\b") && (PlainSpeech.ForTheWeb(term) || Regex.IsMatch(term,@"(?i)\b(?:music|songs?)\b(?! (?:videos?|store))"))))return null;
         if(Regex.IsMatch(term,@"(?i)\binstead of\b") && !Regex.IsMatch(term,"^(?:“[^“”]+”|\"[^\"]+\")$"))return null;
         return Actions.WithoutPlease(term);
     }
+    internal static bool OnThisPage(string cmd)=>Regex.IsMatch(cmd,@"(?i)\b(?:this|the current) (?:page|tab|website|site)\b|^search here\b");
     internal static bool SearchFocus(string q)=>Regex.IsMatch(Words(Actions.CommandText(q)),@"^(?:go to|select|click|hit|focus|press|tap|activate)(?: on)? (?:the |this )?(?:website |page |wikipedia )?search (?:box|bar|field|input)$");
     // Chrome describes a page only after someone asks for it, so the first read after it
     // starts can be empty. Waits up to 600 ms, only before anything is sent, and stops
@@ -113,15 +118,14 @@ public static partial class Desktop{
         AutomationElement[] Fields(){
             return Controls(doc,ControlType.Edit,ControlType.ComboBox).Where(e=>
                 UsableText(e) && (SearchName(e.Current.Name) || Regex.IsMatch(e.Current.Name+" "+e.Current.AutomationId+" "+e.Current.HelpText,
-                    @"(?i)\b(search|find|query|buscar|rechercher|suchen)\b|searchbox|searchinput|search[-_]?(?:field|query|text|input)"))).Take(2).ToArray();
+                    @"(?i)\b(search|find|query|buscar|rechercher|suchen)\b|searchbox|searchinput|search[-_]?(?:field|query|text|input)"))).Take(8).ToArray();
         }
         AutomationElement? box=null;
         for(int attempt=0;attempt<6;attempt++){
             ct.ThrowIfCancellationRequested();
             if(Val(doc)!=original || doc.Current.IsOffscreen)throw Error("The page changed before I found the search box.");
             var fields=Fields();
-            if(fields.Length>1)return "I found multiple search fields. Which one should I use?";
-            if(fields.Length==1){box=fields[0];break;}
+            if(fields.Length>0){box=BestField(fields);break;}
             if(attempt<5)ct.WaitHandle.WaitOne(160);
         }
         if(box==null)return "I found no accessible search field on this page. I left the tab unchanged.";
@@ -137,14 +141,14 @@ public static partial class Desktop{
             if(!document.SequenceEqual(live.GetRuntimeId()) || Val(live)!=original || CurrentTabKey(h,live)!=tab)
                 throw Error("The search tab or document changed.");
             var current=Fields();
-            if(current.Length!=1 || !current[0].GetRuntimeId().SequenceEqual(field) ||
+            if(!current.Any(f=>f.GetRuntimeId().SequenceEqual(field)) ||
                box.Current.BoundingRectangle!=rect || Val(box)!=expected || (focused && !box.Current.HasKeyboardFocus))
                 throw Error("The search field changed.");
             if(TopAt(point)!=h || !Receives(box,point))throw Error(Covering(h,point,"The search field"));
             RequireFocus(h);ct.ThrowIfCancellationRequested();
         }
         ValidateField(initial,false);
-        AnnounceIndependent(point,ct);guard?.Invoke();
+        AnnounceIndependent(point,ct,area:rect);guard?.Invoke();
         ValidateField(initial,false);
         box.SetFocus();
         for(int retry=0;retry<16 && !box.Current.HasKeyboardFocus;retry++){
@@ -163,7 +167,8 @@ public static partial class Desktop{
         var writer=(ValuePattern)box.GetCurrentPattern(ValuePattern.Pattern);
         ct.ThrowIfCancellationRequested();
         writer.SetValue(text);
-        ct.WaitHandle.WaitOne(140);ct.ThrowIfCancellationRequested();RequireFocus(h);
+        // The page reports the text only after it has taken it.
+        ShortPause.Wait(()=>Val(box)==text && box.Current.HasKeyboardFocus,140,ct);ct.ThrowIfCancellationRequested();RequireFocus(h);
         if(Val(doc)!=original || Val(box)!=text || !box.Current.HasKeyboardFocus)throw Error("I couldn’t verify the search field after typing.");
         guard?.Invoke();
         ValidateField(text,true);
@@ -236,19 +241,19 @@ public static partial class Desktop{
         if(ix<0||ix>=visible.Count)return "That link isn’t visible on this page.";
         var a=visible[ix];var name=a.Cached.Name;
         var cachedUrl=a.GetCachedPropertyValue(ValuePattern.ValueProperty,true) as string;
-        if(LastingEffect(name) || cachedUrl!=Val(a) || !Uri.TryCreate(cachedUrl,UriKind.Absolute,out var dest)||dest.Scheme is not ("https" or "http") || Sensitive(dest.AbsolutePath))return "I couldn’t verify a normal web link there.";
+        if(LastingEffect(name) || Binds("Hyperlink",name) || cachedUrl!=Val(a) || !Uri.TryCreate(cachedUrl,UriKind.Absolute,out var dest)||dest.Scheme is not ("https" or "http") || Sensitive(dest.AbsolutePath))return "I couldn’t verify a normal web link there.";
         var r=a.Cached.BoundingRectangle;
         if(!test){
             ct.ThrowIfCancellationRequested();BrowserFocus(h,ct);
             var p=ActionPoint(a); // A link over two lines has other text in the middle of its box.
             if(TopAt(p)!=h)throw Error(Covering(h,p,"That link"));
-            RequireFocus(h);if(!Receives(a,p))throw Error(Covering(h,p,"That link"));AnnounceIndependent(p,ct);
+            RequireFocus(h);if(!Receives(a,p))throw Error(Covering(h,p,"That link"));AnnounceIndependent(p,ct,area:r);
             // The page may have pushed this same link a little. Everything is checked again below.
             var place=a.Current.BoundingRectangle;
             if(SmallMove(r,place) && area.Contains(place.Left+place.Width/2,place.Top+place.Height/2)){
                 r=place;p=ActionPoint(a);
                 if(TopAt(p)!=h || !Receives(a,p))throw Error(Covering(h,p,"That link"));
-                AnnounceIndependent(p,ct);
+                AnnounceIndependent(p,ct,area:r);
             }
         }
         ct.ThrowIfCancellationRequested();

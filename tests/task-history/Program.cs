@@ -148,6 +148,15 @@ try{
     }
     store.Clear();
     Check(store.List().Count==0,"clearing recovers from damage");
+    foreach(var (own,seen) in new (string?,string)[]{(null,"open Calculator"),("Hey, can you please open the calculator for me?","Hey, can you please open the calculator for me?"),
+        ("I was reading about my rash, so open the calculator","open Calculator (shortened)"),("","open Calculator (shortened)"),
+        ("My chest hurts, so open the calculator","open Calculator (shortened)"),("My PIN is 4321, open the calculator","open Calculator (shortened)"),("Um, open the, open the calculator, please.","Um, open the, open the calculator, please.")}){
+        store.Clear();store.Begin("open Calculator",own);var kept=store.List()[0];
+        Check(kept.Request=="open Calculator" && kept.Whole && kept.Shown==seen,"shown as said: "+kept.Shown);
+        Check(TaskHistoryRules.Describe(store.List(),kept.Updated).Contains(seen),"listed as said");
+        store.Trace(kept.Id);Check(TaskHistoryRules.Resume(store.List()[0],kept.Updated).Request=="open Calculator","the short form runs again");
+    }
+    store.Clear();
     using(new FileStream(path+".lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){
         bool busy=false;
         try{store.Begin("open paint");}catch(IOException){busy=true;}

@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Linq;
 using Forms=System.Windows.Forms;
 namespace DrewOrbit;
 internal sealed class FollowCaption:LabelSurface{
@@ -12,15 +13,26 @@ internal sealed class FollowCaption:LabelSurface{
         int i=words.LastIndexOf(' ',82);
         return words[..(i>=48?i:82)]+"…";
     }
-    internal void Present(string words,int state){
-        var area=Forms.Screen.PrimaryScreen?.WorkingArea??Rectangle.Empty;
+    readonly CaptionPlace place=new();
+    internal void Present(string words,int state,nint window,Rectangle? keepClear=null){
+        var screens=Forms.Screen.AllScreens;
+        string name=place.Choose(window==0?null:Forms.Screen.FromHandle(window).DeviceName,
+            Forms.Screen.PrimaryScreen?.DeviceName??"",screens.Select(s=>s.DeviceName).ToArray(),Visible,state);
+        var area=screens.FirstOrDefault(s=>s.DeviceName==name)?.WorkingArea??Rectangle.Empty;
         if(area.Width<150 || area.Height<110)throw new InvalidOperationException();
+        if(FullScreen.Hidden(area,Quiet)){Hide();return;}
         string text=Short(words,state);
         double scale=ScaleAt(area);
         using var image=Render(text,(int)Math.Round(18*scale),Color.White,false,Math.Min((int)(510*scale),area.Width-20),state);
         if(image.Height>area.Height-24)return;
         area.Inflate(-10,-10);
-        ShowLayer(image,FixedOrigin(area,image.Size,scale),5200,false,area);
+        var at=FixedOrigin(area,image.Size,scale);
+        // Above an answer that is being written there, or not at all.
+        if(keepClear is {} answer && answer.IntersectsWith(new(at,image.Size))){
+            at.Y=answer.Top-image.Height-(int)(8*scale);
+            if(at.Y<area.Top){Hide();return;}
+        }
+        ShowLayer(image,at,5200,false,area);
     }
     internal static void Draw(Graphics g,int w,int mode,string text){
         using var image=Render(text,18,Color.White,false,w,mode);
@@ -47,10 +59,13 @@ public partial class Popup{
         }
         if(!captionTimer.IsEnabled){captionTimer.Interval=TimeSpan.FromMilliseconds(wait+10);captionTimer.Start();}
     }
-    bool CaptionsAllowed=>mini && Live && !check && !standby && mode!=4 && IsVisible && !modal;
+    bool CaptionsAllowed=>Live && !check && !standby && mode!=4 && IsVisible && !modal;
     void ShowWords(string text,int state){
-        
-        try{(floatingWords??=new FollowCaption()).Present(text,state);}
+        // Words that are only heard change nothing yet. They can come from a TV. The answer
+        // ends when a request is accepted, or on stop.
+        if(state!=1 && FloatReply(text))return;
+        if(!mini)return; // The open window shows them itself.
+        try{(floatingWords??=new FollowCaption()).Present(text,state,Desktop.Target(previous),floating?.Where);}
         catch(Exception e)when(e is InvalidOperationException or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException){
             floatingWords?.Dispose();floatingWords=null;Flow(phrase,"floating caption unavailable");
         }

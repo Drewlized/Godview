@@ -23,4 +23,18 @@ internal static class PrivateText{
     // A key or a code often stands alone, without a word that says what it is.
     static readonly Regex Key=new(@"(?<![\w-])(?:sk|pk|rk|ghp|gho|ghs|github_pat|glpat|xox[abprs]|AKIA|AIza|hf|eyJ)[\w-]{12,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\A\s*(?=\S*\d)(?=\S*[A-Za-z])(?!\S*(?:://|[\\/]))\S{12,}\s*\z|\A\s*(?!(?:19|20)\d\d\s*\z)(?:\d[ -]?){4,8}\s*\z",RegexOptions.CultureInvariant);
     internal static bool KeepOffClipboardHistory(string text)=>Mentions(text) || Key.IsMatch(text);
+
+    // Subjects that say something about a person: health, law, money and relationships.
+    static readonly Regex Topic=new(@"\b(?:"+
+        // Health
+        @"symptoms?|diagnos\w+|diseases?|disorders?|infections?|cancer|tumou?rs?|hiv|aids|stds|std tests?|stis|herpes|chlamydia|diabet\w+|epilep\w+|lupus|dementia|alzheimer\w*|autis\w+|adhd|bipolar|schizophreni\w+|depress(?:ed|ion)|anxiety|panic attacks?|suicid\w+|self harm|eating disorders?|anorexi\w+|bulimi\w+|therap(?:y|ists?)|psychiatr\w+|counsell?(?:ing|ors?)|"+
+        @"medications?|medicines?|antidepressants?|prescriptions?|side effects?|dosages?|overdos\w+|surger(?:y|ies)|clinics?|hospitals?|doctors?|pregnan\w+|abortions?|miscarriages?|fertility|ivf|contracepti\w+|birth control|erectile|menopaus\w+|addict\w*|alcoholi\w+|rehab|withdrawal symptoms?|biops\w+|blood tests?|test results|"+
+        // Law
+        @"lawyers?|attorneys?|solicitors?|lawsuits?|arrest(?:ed)?|warrants?|bail|probation|criminal records?|expung\w+|immigration|asylum|deport\w+|visa status|restraining orders?|custody|evict\w+|harass\w+|assault\w*|"+
+        // Money
+        @"bankrupt\w*|debts?|loans?|credit scores?|foreclos\w+|repossess\w+|payday|garnish\w+|salary|salaries|severance|unemploy\w+|food stamps|benefits claim|laid off|"+
+        // Relationships and identity
+        @"divorc\w+|affairs?|infidelity|cheat(?:ing|ed)? on|(?:cheating|abusive|controlling) (?:husband|wife|partner|boyfriend|girlfriend|spouse)|break ?up with|marriage counsell?\w+|domestic (?:violence|abuse)|abus(?:e|ed|ive)|dating sites?|escorts?|porn\w*|sexual\w*|sex|gay|lesbian|transgender|coming out"+
+        @")\b",Options);
+    internal static bool Private(string text)=>Mentions(text) || Topic.IsMatch(text);
 }

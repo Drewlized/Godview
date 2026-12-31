@@ -37,23 +37,34 @@ internal static class ScreenText
             right=X(w.Bounds.Right,width),bottom=X(w.Bounds.Bottom,height)
         }).ToArray();
     }
-    internal static async Task<string> Observe(string encoded,CancellationToken token,string goal=""){
+    internal static async Task<string> Observe(string encoded,CancellationToken token,string goal="",bool shapes=false){
         using var bytes=new MemoryStream(Convert.FromBase64String(encoded));
         using var frame=new System.Drawing.Bitmap(bytes);
         var words=new List<DetailReader.Word>();
         await DetailReader.Read(frame,"",token,observations:words).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         var scene=JsonSerializer.Serialize(SceneWords(words,frame.Width,frame.Height,goal));
-        return words.Count>MostWords?scene+$" Only {MostWords} of {words.Count} words are listed. The rest are in the picture.":scene;
+        if(words.Count>MostWords)scene+=$" Only {MostWords} of {words.Count} words are listed. The rest are in the picture.";
+        return shapes?scene+Shapes(frame,words):scene;
     }
-    internal static async Task<(string text,int x,int y)> Read(string encoded,string label,CancellationToken token=default){
+    // Drawn buttons and boxes that the app does not describe. The words are only what stands nearest.
+    static string Shapes(System.Drawing.Bitmap frame,List<DetailReader.Word> words){
+        var (gray,w,h)=Desktop.Gray(frame);
+        var found=PictureShapes.Find(gray,w,h,words.Select(o=>(o.Text,o.Bounds)).ToArray());
+        if(found.Icons.Count+found.Boxes.Count==0)return "";
+        object Place(PictureShapes.Shape s)=>new{x=(s.Box.Left+s.Box.Width/2)*1000/w,y=(s.Box.Top+s.Box.Height/2)*1000/h,nearestWords=s.Words.Length>48?s.Words[..48]:s.Words};
+        return " Drawn shapes without a name, by center: "+JsonSerializer.Serialize(new{icons=found.Icons.Select(Place),textBoxes=found.Boxes.Select(Place)});
+    }
+    internal static async Task<(string text,int x,int y)> Read(string encoded,string label,CancellationToken token=default)=>
+        (await ReadAll(encoded,label,token).ConfigureAwait(false)).Found;
+    static async Task<((string text,int x,int y) Found,System.Drawing.RectangleF[]? Twins)> ReadAll(string encoded,string label,CancellationToken token){
         token.ThrowIfCancellationRequested();
         using var bytes=new MemoryStream(Convert.FromBase64String(encoded));
         using var frame=new System.Drawing.Bitmap(bytes);
         var result=await DetailReader.Read(frame,label,token).ConfigureAwait(false);
         if(label.Length<2 && string.IsNullOrWhiteSpace(result.Text))
             result=await DetailReader.Read(frame,label,token,true).ConfigureAwait(false);
-        return result.Normalized(frame.Size);
+        return (result.Normalized(frame.Size),result.Twins);
     }
     internal static async Task<Proposal?> Locate(IntPtr h,string goal,string image,CancellationToken token){
         var label=Desktop.DirectLabel(goal);
@@ -61,8 +72,11 @@ internal static class ScreenText
         try{
             image=Operator.Capture(h,true);
             using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);deadline.CancelAfter(3600);
-            var result=await Read(image,label,deadline.Token).WaitAsync(deadline.Token);
-            if(result.x==-2)return new Proposal("stop","I see more than one match. Say “show numbers” to choose.",0,0);
+            var (result,twins)=await ReadAll(image,label,deadline.Token).WaitAsync(deadline.Token);
+            if(result.x==-2){
+                if(twins==null || Desktop.SettleText(h,goal,label,twins) is not {} spot)return new Proposal("stop","I see “"+label+"” in more than one place. Point at the one you want and say “click this”.",0,0);
+                result=(result.text,spot.X,spot.Y);
+            }
             if(result.x<0)return null;
             var id=Desktop.GroundPoint(h,result.x,result.y,goal);
             return id!=""?new Proposal("click",id,0,0):new Proposal("click","",result.x,result.y){Image=image};
@@ -74,13 +88,14 @@ internal static class ScreenText
         var root=AutomationElement.FromHandle(h);
         var field=AutomationElement.FocusedElement;
         if(field==null || field.Current.IsPassword || !Desktop.InWindow(h,field) ||
-            !field.TryGetCurrentPattern(TextPattern.Pattern,out var p))return "";
+            !field.TryGetCurrentPattern(TextPattern.Pattern,out var p) && Desktop.ClassicSelection(field) is not {Length:>0})return "";
         var ancestor=field;
         for(int depth=0;ancestor!=null && depth<80 && !ancestor.Equals(root);depth++){
             token.ThrowIfCancellationRequested();
             ancestor=TreeWalker.RawViewWalker.GetParent(ancestor);
         }
         if(ancestor==null || !ancestor.Equals(root))return "";
+        if(p==null)return Desktop.ClassicSelection(field) is {} marked?marked[..Math.Min(marked.Length,6000)].Trim():"";
         return string.Join(" ",((TextPattern)p).GetSelection().Select(s=>{
             token.ThrowIfCancellationRequested();
             return s.GetText(6000);

@@ -66,7 +66,7 @@ internal static class FieldTrial {
                 if(ends!=1)throw new Exception("endpoint count "+ends);
                 requests[i]=await v.Decode(audio,ct);Log($"speech {i} partial at audio {first}ms endpoint gap {(audio.Length-length)/16}ms final {requests[i]}");
             }
-            var profile=Path.Combine(Path.GetTempPath(),"Orbit-trial-"+Guid.NewGuid().ToString("N"));
+            var profile=Path.Combine(Path.GetTempPath(),"Godview-trial-"+Guid.NewGuid().ToString("N"));
             var info=new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),@"Google\Chrome\Application\chrome.exe"),$"--user-data-dir=\"{profile}\" --no-first-run --no-default-browser-check --mute-audio --disable-background-networking --disable-sync --force-renderer-accessibility --window-size=1240,860 https://www.google.com/search?q=Facebook&hl=en"){UseShellExecute=false};
             using var browser=Process.Start(info)!;
             try{
@@ -102,7 +102,7 @@ internal static class FieldTrial {
             var shape=Desktop.PaintGoal(requests[6]);if(shape!="circle")throw new Exception("Shape route");
             Log(await app.Replay(requests[6],Desktop.Target(0),Log,false));
             var paint=Desktop.Target(0);
-            if(!Desktop.Name(paint).Contains("Orbit circle"))throw new Exception("Paint changed");
+            if(!Desktop.Name(paint).Contains("Godview circle"))throw new Exception("Paint changed");
             string path=Path.GetFullPath("paint-shot.png");
             Log(Desktop.Shot("take a screenshot of the active window",paint,ct,path));
             Log("end");

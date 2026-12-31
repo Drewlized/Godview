@@ -68,6 +68,21 @@ internal sealed record MouseWords(string Act,string Name,string Rest)
     internal static string Extension(string label)=>Regex.Match(label.Trim(),@"\.([A-Za-z][A-Za-z0-9]{0,7}|7z)$").Groups[1].Value;
     /// <summary>Whether double-clicking this can only show something. Null when the name doesn't tell.</summary>
     internal static bool? OnlyShows(string label)=>Extension(label) is {Length:>0} ext?Shows.Contains(ext):null;
+    /// <summary>
+    /// The file behind a name in File Explorer, which hides most endings. "invoice.pdf" can be invoice.pdf.exe.
+    /// Null when nothing or more than one thing fits, so the name proves nothing.
+    /// </summary>
+    internal static string? RealName(string shown,IEnumerable<string> entries){
+        string name=shown.Trim();
+        var fit=name.Length==0?[]:entries.Where(e=>e.Equals(name,StringComparison.OrdinalIgnoreCase) ||
+            e.LastIndexOf('.') is >0 and var dot && e[..dot].Equals(name,StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+        return fit.Length==1?fit[0]:null;
+    }
+    /// <summary>"All the photos except beach", "but leave beach". Which one is meant is easily read wrong.</summary>
+    internal static bool LeavesOut(string goal)=>Regex.IsMatch(goal,@"\b(?:except\w*|exclud\w*|besides|without|apart from|aside from|other than|rather than|instead of|minus|not|never|leav(?:e|es|ing)|keep|skip|ignore|omit|spare|but|stays?|remains?)\b|\b(?:everything|all|every\w*)\b.*\bsave\b|n['’]t\b|\b(?:dont|wont)\b",Options);
+    /// <summary>A name that stands for people, another computer, paper or the internet. Already plain words.</summary>
+    internal static bool SendsAway(string place)=>Regex.IsMatch(place,@"\b(?:one ?drive|drop ?box|google drive|my drive|proton drive|\w*cloud|sync(?:thing)?|shared|printer|fax|everyone|drafts?|group|family|team|chat|channel|contacts?|usb|startup|send to)\b",Options);
     /// <summary>More than one item was asked for, so one yes may cover the rest of them.</summary>
-    internal static bool Several(string goal)=>Regex.IsMatch(goal,@"\b(?:all|every|each|both|two|three|four|five|six|seven|eight|nine|ten|twelve|\d+|files|photos|pictures|images|songs|items|folders|documents)\b",Options);
+    internal static bool Several(string goal)=>Regex.IsMatch(goal,@"\b(?:all|every|each|both|files|photos|pictures|images|songs|items|folders|documents|videos|pdfs|"+
+        @"(?:two|three|four|five|six|seven|eight|nine|ten|twelve|\d+) (?:\w+ ){0,2}(?:files|photos|pictures|images|songs|items|folders|documents|videos|pdfs|of them)|(?:the )?(?:first|last|next) (?:two|three|four|five|six|seven|eight|nine|ten|\d+))\b",Options);
 }

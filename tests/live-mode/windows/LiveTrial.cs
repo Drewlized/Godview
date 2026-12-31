@@ -107,6 +107,12 @@ static partial class LiveTrial
             }
             if(args[0]=="--moving")Moving(args[1],new(int.Parse(args[2]),int.Parse(args[3]),int.Parse(args[4]),int.Parse(args[5])));
             if(args[0]=="--glide")GlideWindow();
+            if(args[0]=="--slide")SlideWindow();
+            if(args[0]=="slide"){
+                AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("ONLY-FIXTURE"));
+                Task.Run(SlideAll).GetAwaiter().GetResult();
+                Log($"{passed} passed, {failed} failed, {skipped} not tested");Log((failed==0?"PASS":"FAIL")+" slide trial");return failed;
+            }
             if(args[0]=="glide"){
                 AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("ONLY-FIXTURE"));
                 Task.Run(GlideAll).GetAwaiter().GetResult();

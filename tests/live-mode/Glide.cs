@@ -55,7 +55,7 @@ static class GlideChecks
             foreach(string s in new[]{"o k stop","SNOB","stab it","please stob","o kay king stop","weight","cold on","that's good",GlideWords.Unknown,"daub"})foreach(bool early in new[]{true,false})
                 if(early || s!=GlideWords.Unknown)check(GlideSteer.Read(new GlideWords("scroll").Take(s,!early,early)??"",true,"scroll") is {Moves:false} or {Stop:true},$"could be “stop”, so it waits: {s} ({(early?"quick":"ordinary")})");
             w=new("scroll");w.Take(GlideWords.Unknown,false,true);
-            check(w.Take("go",false,false)=="wait" && w.Take("keep going",true,false)=="keep going","after a pause one bare “go” isn't enough, “keep going” is");
+            check((w.Take("go",false,false) is null or "wait") && w.Take("keep going",true,false)=="keep going","after a pause one bare “go” isn't enough, “keep going” is");
             foreach(string s in new[]{"there","so","yeah, we're good.","That's okay.","look here","the river","come on","good","no","step"})
                 check(new GlideWords("scroll").Take(s,false,true)==null,"ordinary words don't pause it by themselves: "+s);
             foreach(string s in new[]{"","s","staff","Dumb.","sc"})check(GlideWords.Doubtful(s),$"no real word, so by itself it may have been “stop”: “{s}”");
@@ -71,6 +71,28 @@ static class GlideChecks
                 double p=h.Place;say("go back a little");Thread.Sleep(300);back=h.Place-p;Thread.Sleep(600);on=h.Pace(400);w.Stop!.Cancel();});
             check(Math.Abs(after/before-1)<.25,$"reading aloud changes nothing: {before:0} then {after:0}");
             check(back<-40 && on>30,$"“go back a little” goes back and then on: {back:0}, then {on:0} a second");
+        });
+        {
+            foreach(string t in new[]{"stuff.","still","Scalp","snap","he stopped","start","dop","Shot."})check(GlideWords.CouldBeStop(t),"may have been “stop”: "+t);
+            foreach(string t in new[]{"","yeah","oh","that","dark","no more","mm-hmm.","so i am here","I start to like this song"})check(!GlideWords.CouldBeStop(t),"wasn't “stop”: "+t);
+            var w=new GlideWords("scroll");
+            check(w.Take(GlideWords.Unknown,false,true)==GlideWords.Unknown && w.Take("that",false,false)==null && w.Take("that",true,false)==null,"a word that is no order leaves a doubtful pause as it is");
+            w=new("scroll");w.Take(GlideWords.Unknown,false,true);check(w.Take("stuff",false,false)=="wait","a word like “stop” right after it makes it last");
+            w=new("scroll");w.Take(GlideWords.Unknown,false,true);check(w.Take(GlideWords.Likely,false,true)=="wait","so does the second, careful reading");
+        }
+        Test(async()=>{
+            double a=0,b=0,c=0,d=0;
+            void Doubt(World w,long id)=>w.Loop!.Tell(new(GlideWords.Unknown,false,id,0));
+            var (_,h)=await Play("scroll slowly while I read",new(1),(say,h,w)=>{
+                Thread.Sleep(700);Doubt(w,50);Thread.Sleep(700);a=h.Pace(500);Thread.Sleep(1300);b=h.Pace(500);
+                // Said again soon after it went on by itself: now it stays.
+                Doubt(w,51);Thread.Sleep(2200);c=h.Pace(500);say("keep going");Thread.Sleep(700);d=h.Pace(500);w.Stop!.Cancel();});
+            check(a==0 && b>20 && c==0 && d>20,$"a doubtful pause goes on by itself, the second one soon after stays, “keep going” goes on: {a:0} {b:0} {c:0} {d:0}");
+        });
+        Test(async()=>{
+            double a=0;
+            var (_,h)=await Play("scroll slowly while I read",new(1),(say,h,w)=>{Thread.Sleep(600);w.Loop!.Tell(new(GlideWords.Unknown,false,50,0));Thread.Sleep(300);w.Loop!.Tell(new("wait",false,50,0));Thread.Sleep(2000);a=h.Pace(500);w.Stop!.Cancel();});
+            check(a==0,$"a pause that turned out to be meant doesn't go on: {a:0}");
         });
         Test(async()=>{
             double p1=0,p2=0,p3=0,p4=0;

@@ -32,6 +32,7 @@ public static partial class Desktop{
         var a=matches[0];var name=Words(a.Current.Name);
         if(Sensitive(name) || pointing && !Regex.IsMatch(name,@"\b(?:zoom|volume|opacity|size|brightness|seek|position|contrast|speed|progress|scale)\b"))return "I couldn’t verify the slider label.";
         if(name.Contains("volume") && percent>=80)return "I left the volume unchanged at that high setting.";
+        if(name.Contains("brightness") && percent<10)return "I left the brightness unchanged. The screen could be too dark to read.";
         var r=(RangeValuePattern)a.GetCurrentPattern(RangeValuePattern.Pattern);var range=r.Current;
         if(range.IsReadOnly)return "That slider is read-only.";
         double target=SliderValue(range.Minimum,range.Maximum,percent,range.SmallChange);

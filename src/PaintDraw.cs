@@ -47,11 +47,19 @@ public static partial class Desktop
         ready();
         Focus(h);
         // A fill tool or a selection would change much more than one line. In your own picture the pencil must be certain.
-        bool pencil=PickInPaint(h,["Pencil","Brushes","Brush"],token);
+        bool pressed=false;
+        // Classic Paint moves the focus into its own toolbar when a button is pressed without the mouse. A real click doesn't.
+        void Press(Point p){
+            if(!pressed)AnnounceIndependent(p,token);
+            pressed=true;ready();
+            MouseGesture.Click(new WindowsMouse(ready),p,1,false,()=>{RequireFocus(h);if(TopAt(p)!=h)throw Error(Covering(h,p,"Paint’s toolbar"));},token);
+            if(token.WaitHandle.WaitOne(120))token.ThrowIfCancellationRequested();
+        }
+        bool pencil=PickInPaint(h,["Pencil","Brushes","Brush"],Press,token);
         if(sketch.Here && !pencil)throw Error("I couldn’t choose the pencil in Paint, so I didn’t touch your picture. Choose it once and ask again.");
-        bool color=PickInPaint(h,PaintSketch.InkNames(sketch.Ink),token);
+        bool color=PickInPaint(h,PaintSketch.InkNames(sketch.Ink),Press,token) || PickFromPalette(h,sketch.Ink,Press);
         trace?.Invoke($"paint tool {(pencil?"chosen":"unknown")}, color {(color?"chosen":"unknown")}");
-        if(token.WaitHandle.WaitOne(150))token.ThrowIfCancellationRequested();
+        if(token.WaitHandle.WaitOne(pressed?450:150))token.ThrowIfCancellationRequested(); // A button's tip can cover the canvas for a moment.
         RequireFocus(h);
         var area=Bounds(h);
         Rectangle room;
@@ -101,7 +109,7 @@ public static partial class Desktop
     static Bitmap Screen(Rectangle area){
         using var own=OwnOverlay.LeaveOut();
         var picture=new Bitmap(area.Width,area.Height,System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-        try{using var g=Graphics.FromImage(picture);g.CopyFromScreen(area.Location,Point.Empty,area.Size);return picture;}
+        try{using var g=Graphics.FromImage(picture);HiddenCover.Settle();g.CopyFromScreen(area.Location,Point.Empty,area.Size);return picture;}
         catch{picture.Dispose();throw;}
     }
     // GetPixel takes seconds for a whole window. This copies the picture once.
@@ -115,8 +123,8 @@ public static partial class Desktop
         internal Color At(int x,int y)=>Color.FromArgb(data[y*width+x]);
     }
 
-    // Chooses a tool or a color by its exact name, without the mouse. False when it isn't there or didn't take.
-    static bool PickInPaint(IntPtr h,string[] names,CancellationToken token){
+    // Chooses a tool or a color by its exact name. False when it isn't there or didn't take.
+    static bool PickInPaint(IntPtr h,string[] names,Action<Point> press,CancellationToken token){
         try{
             var root=AutomationElement.FromHandle(h);
             foreach(string name in names){
@@ -133,10 +141,29 @@ public static partial class Desktop
                         var button=(TogglePattern)toggle;
                         if(button.Current.ToggleState!=ToggleState.On)button.Toggle();
                         if(Settled(()=>button.Current.ToggleState==ToggleState.On,token))return true;
-                    }else if(e.TryGetCurrentPattern(InvokePattern.Pattern,out var press)){((InvokePattern)press).Invoke();return true;}
+                    }else if(e.TryGetCurrentPattern(InvokePattern.Pattern,out _)){
+                        var r=e.Current.BoundingRectangle;
+                        if(r.IsEmpty || r.Width<6 || r.Height<6)continue;
+                        press(new((int)(r.X+r.Width/2),(int)(r.Y+r.Height/2)));return true;
+                    }
                 }
             }
         }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){}
         return false;
+    }
+    // Classic Paint doesn't name the squares of its palette. They lie between "Color 2" and "Edit colors".
+    static bool PickFromPalette(IntPtr h,string ink,Action<Point> press){
+        try{
+            System.Windows.Rect? Of(string name)=>AutomationElement.FromHandle(h).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,name)) is {} e && !e.Current.BoundingRectangle.IsEmpty?e.Current.BoundingRectangle:null;
+            if(Of("Color 1") is not {} first || Of("Color 2") is not {} second || Of("Edit colors") is not {} last || last.Left-second.Right<40)return false;
+            var squares=Rectangle.FromLTRB((int)second.Right,(int)second.Top,(int)last.Left,(int)second.Bottom);
+            if(!Bounds(h).Contains(squares))return false;
+            Point? at;
+            using(var picture=Screen(squares)){var data=new PaintPixels(picture);at=PaintSketch.Swatch(squares.Width,squares.Height,data.At,ink);}
+            if(at is not {} spot)return false;
+            press(new((int)(first.X+first.Width/2),(int)(first.Y+first.Height/2))); // The pencil draws with the first color.
+            press(new(squares.X+spot.X,squares.Y+spot.Y));
+            return true;
+        }catch(Exception e)when(e is ElementNotAvailableException or COMException){return false;}
     }
 }

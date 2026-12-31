@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Extensions.Time.Testing;
 
 namespace DrewOrbit;
@@ -13,8 +14,24 @@ static class GraphicsGuard{
     internal static Task Started=>Task.CompletedTask;
     internal static bool Paused=>Pause.Paused;
     internal static string Notice=>Pause.Reason+", so I'm leaving the card alone.";
-    internal static string AskAgain=>Notice+" Please ask again.";
+    internal static string Stopped=>Notice+" Until then I answer on the processor.";
     internal static void EngineLost()=>Pause.Report(GraphicsSign.EngineLost);
+}
+static class CardWatch{
+    internal static readonly CardRoom Room=new(GraphicsGuard.Clock);
+    internal static int Placings,Closings;
+    internal static bool Aside=>Room.Aside;
+    internal const string Notice="Another program needs the graphics card.";
+    internal static event Action<CardNeed>? Changed;
+    internal static int? Before=16000;
+    internal static int? Free(string card)=>Before;
+    internal static void Placed(string card,long bytes,int? free){Placings++;Room.Placed(bytes,free);}
+    internal static void Closed()=>Closings++;
+    internal static void Leave()=>Room.Leave();
+    internal static void Look(int? free){
+        var need=Room.Look(free);bool back=Room.Return(free);
+        if(need!=CardNeed.None || back)Changed?.Invoke(need);
+    }
 }
 static class AdapterBudget{
     internal static int? Free=16000;
@@ -41,7 +58,9 @@ sealed class VerifiedModelFiles(string name):IDisposable{
 }
 static class ModelRetirement{
     internal static async Task<string> Discover(Process p,CancellationToken ct,TimeSpan t){var s=await p.StandardOutput.ReadToEndAsync(ct);await p.WaitForExitAsync(ct);return s;}
-    internal static async Task Stop(Process p,VerifiedModelFiles? pins){if(!p.HasExited)p.Kill();await p.WaitForExitAsync();}
+    internal static bool Stuck; // Killed, but Windows never reports the end.
+    internal static async Task<bool> Within(Task ending,int ms)=>await Task.WhenAny(ending,Task.Delay(ms))==ending;
+    internal static async Task Stop(Process p,VerifiedModelFiles? pins){if(Stuck){p.Kill();await Task.Delay(-1);}if(!p.HasExited)p.Kill();await p.WaitForExitAsync();}
 }
 static class EngineJob{internal static bool Bind(Process p)=>true;}
 static class PortOwner{internal static bool IsOther(int a,int b,DateTime c)=>false;}
@@ -58,6 +77,8 @@ static class Engine{
     internal static string Dir="";
     static string Log=>Path.Combine(Dir,"log");
     internal static string[] Started=>File.Exists(Log)?File.ReadAllLines(Log):[];
+    const string Once=", then ok"; // Only the first question fails.
+    internal static int Asked=>File.Exists(Path.Combine(Dir,"asked"))?File.ReadAllText(Path.Combine(Dir,"asked")).Length:0;
     internal static void Behave(string how)=>File.WriteAllText(Path.Combine(Dir,"how"),how);
     internal static int Run(string[] args){
         Dir=Environment.GetEnvironmentVariable("STAND_DIR")!;
@@ -65,25 +86,53 @@ static class Engine{
         if(args.Contains("--list-devices")){File.AppendAllText(Log,"scan\n");Console.WriteLine("  Vulkan0: NVIDIA Test (16000 MiB, 16000 MiB free)");return 0;}
         string card=args[Array.IndexOf(args,"-dev")+1],model=args[Array.IndexOf(args,"-m")+1];
         File.AppendAllText(Log,$"{model} {card} {(args.Contains("99")?"full":"other")} [{Environment.GetEnvironmentVariable("GGML_VK_VISIBLE_DEVICES")}]\n");
+        File.WriteAllText(Path.Combine(Dir,"slots"),args[Array.IndexOf(args,"-np")+1]);
         // A second engine alive at the same time is what must never happen.
         FileStream? alone=null;
         try{alone=new FileStream(Path.Combine(Dir,"alive"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);}
         catch(IOException){File.AppendAllText(Log,"OVERLAP\n");}
         if(How()=="fail to load")return 3;
         Thread.Sleep(200);
-        var http=new HttpListener();http.Prefixes.Add($"http://127.0.0.1:{args[Array.IndexOf(args,"--port")+1]}/");http.Start();
+        // Not HttpListener: on Linux it can crash when a connection arrives while it starts.
+        var http=new System.Net.Sockets.TcpListener(IPAddress.Loopback,int.Parse(args[Array.IndexOf(args,"--port")+1]));http.Start();
+        var open=new List<System.Net.Sockets.TcpClient>();
         while(true){
-            var c=http.GetContext();string path=c.Request.Url!.AbsolutePath,reply="{}";
+            var c=http.AcceptTcpClient();string? path=Request(c.GetStream());string reply="{}";int status=200;
+            if(path==null){c.Dispose();continue;}
             if(path=="/props")reply=$"{{\"is_sleeping\":{(How()=="resting"?"true":"false")}}}";
             if(path.EndsWith("completions")){
-                if(How()=="die")Environment.Exit(134);
-                if(How()=="hang"){continue;}
-                if(How()=="refuse"){c.Response.StatusCode=400;}
-                if(How()=="compute error"){c.Response.StatusCode=500;reply="{\"error\":{\"code\":500,\"message\":\"Compute error.\"}}";}
-                else if(How()=="late compute error")reply="data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}\n\ndata: {\"error\":{\"message\":\"Compute error.\"}}\n\n";
+                File.AppendAllText(Path.Combine(Dir,"asked"),"x");
+                string how=How();
+                if(how.EndsWith(Once)){how=how[..^Once.Length];Behave("ok");}
+                if(how=="die")Environment.Exit(134);
+                if(how=="hang"){open.Add(c);continue;}
+                if(how=="slow")Thread.Sleep(900);
+                if(how=="stall"){c.GetStream().Write(Encoding.UTF8.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\ndata: {\"choices\":[{\"delta\":{\"content\":\"Hello there, this is long.\"}}]}\n\n"));open.Add(c);continue;}
+                if(how=="refuse"){status=400;}
+                if(how=="compute error"){status=500;reply="{\"error\":{\"code\":500,\"message\":\"Compute error.\"}}";}
+                else if(how=="late compute error")reply="data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}\n\ndata: {\"error\":{\"message\":\"Compute error.\"}}\n\n";
                 else reply="data: {\"choices\":[{\"delta\":{\"content\":\"Hello.\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
             }
-            var bytes=Encoding.UTF8.GetBytes(reply);c.Response.OutputStream.Write(bytes);c.Response.Close();
+            var bytes=Encoding.UTF8.GetBytes($"HTTP/1.1 {status} Reply\r\nContent-Length: {Encoding.UTF8.GetByteCount(reply)}\r\nConnection: close\r\n\r\n{reply}");
+            try{c.GetStream().Write(bytes);}catch(IOException){} // The caller gave up.
+            c.Dispose();
         }
+    }
+    // Reads one whole request and returns its path, or null when the caller left.
+    static string? Request(Stream stream){
+        var all=new MemoryStream();var part=new byte[65536];
+        try{
+            while(true){
+                int n=stream.Read(part);if(n==0)return null;
+                all.Write(part,0,n);
+                string text=Encoding.Latin1.GetString(all.GetBuffer(),0,(int)all.Length);
+                int head=text.IndexOf("\r\n\r\n",StringComparison.Ordinal);if(head<0)continue;
+                string top=text[..head],body=text[(head+4)..];
+                var length=System.Text.RegularExpressions.Regex.Match(top,@"(?i)\ncontent-length: *(\d+)");
+                if(length.Success?body.Length<int.Parse(length.Groups[1].Value):top.Contains("chunked",StringComparison.OrdinalIgnoreCase) && !body.EndsWith("0\r\n\r\n",StringComparison.Ordinal))continue;
+                if(System.Text.RegularExpressions.Regex.Match(body,"\"id_slot\":(\\d+)") is {Success:true} slot)File.WriteAllText(Path.Combine(Dir,"slot"),slot.Groups[1].Value);
+                return top.Split(' ')[1].Split('?')[0];
+            }
+        }catch(IOException){return null;}
     }
 }

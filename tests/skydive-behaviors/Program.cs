@@ -15,7 +15,7 @@ void Check(string id,bool ok,string what){used.Add(id);if(ok)passed++;else{faile
 void Gap(string id,bool works,string what){used.Add(id);if(works)closed++;else gaps++;Console.WriteLine($"{(works?"NOW ":"GAP ")} {id} {what}");}
 
 string folder=Path.GetFullPath(args.Length>0?args[0]:".");
-string dll=Path.Combine(folder,"DrewOrbit.dll");
+string dll=Path.Combine(folder,"Godview.dll");
 // Types that touch WPF need its assemblies, even though no window is made.
 string shared=Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(object).Assembly.Location)!,"..","..","Microsoft.WindowsDesktop.App",Environment.Version.ToString()));
 string[] places=[folder,args.Length>1?Path.GetFullPath(args[1]):shared,shared];
@@ -128,7 +128,8 @@ using(var file=File.OpenRead(dll))using(var pe=new PEReader(file)){
     // A2. The limit is written in the reply that the person sees.
     var texts=new List<string>();
     for(var h=MetadataTokens.UserStringHandle(0);;){h=data.GetNextHandle(h);if(h.IsNil)break;texts.Add(data.GetUserString(h));}
-    Check("A2",!texts.Any(t=>t.StartsWith("Stopped at eight steps")),"a task ends at eight steps again");
+    // Eight steps is still the end while longer jobs are switched off.
+    Check("A2",texts.Any(t=>t.StartsWith("That is the most I do for one job")),"a task always ends at eight steps again");
 }
 // A1. What the general planner can choose.
 var rules=(string)Of("Operator").GetField("Rules",Any)!.GetRawConstantValue()!;

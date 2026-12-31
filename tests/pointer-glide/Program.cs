@@ -72,7 +72,7 @@ Says(PointerPace.Normal, PointerPace.Slow, "set the pointer speed back to normal
 Says(PointerPace.Fast, PointerPace.Slow, "make the mouse fast", "set mouse speed to fast", "move your pointer quickly");
 Says(PointerPace.Instant, PointerPace.Slow, "make the mouse instant", "use an instant pointer", "set the pointer speed to instant", "make the mouse jump");
 Says(PointerPace.Slow, PointerPace.Normal, "make the mouse slower", "make the mouse a bit slower", "slow down the mouse", "slow the pointer down", "could you slow down the mouse a little?", "the mouse moves too fast", "the mouse is moving way too fast",
-    "you move the mouse too quickly", "don't move the mouse so fast", "please make the cursor move slower", "reduce the pointer speed", "use a slower mouse");
+    "you move the mouse too quickly", "don't move the mouse so fast", "stop moving the mouse so fast", "please make the cursor move slower", "reduce the pointer speed", "use a slower mouse");
 Says(PointerPace.Fast, PointerPace.Normal, "make the mouse faster", "make the mouse snappier", "speed up the pointer", "speed the mouse up", "the pointer is too slow", "increase the pointer speed", "move the mouse faster");
 Says(PointerPace.Slow, PointerPace.Slow, "make the mouse slower"); Says(PointerPace.Instant, PointerPace.Instant, "make the pointer faster");
 Says(null, PointerPace.Normal, "open mouse settings", "change the mouse speed", "make my mouse faster", "my mouse is too slow", "set the Windows mouse speed to fast", "make the mouse pointer bigger", "move the mouse to the left screen", "move the mouse slowly to the search box",

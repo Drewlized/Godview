@@ -18,6 +18,7 @@ public partial class Popup{
     bool clickOnly;
     TaskCompletionSource? pausedTask,possibleStop,consent;
     Task? checkingEndpoint;
+    bool TakenBack(string words,string streaming,string decoded,int id)=>false; // tests/heard-replies reads the real rule.
     Task speakerTail=Task.CompletedTask;
     object? liveControls,spokenPoint;
     object? interruptedTask; // Used once "continue" after a takeover is merged.
@@ -30,7 +31,9 @@ public partial class Popup{
     readonly List<(string Words,bool Mic,int Turn)> runs=[];
     static bool StopWords(string words)=>words.Trim().TrimEnd('.','!').ToLowerInvariant() is "stop" or "cancel" or "never mind" or "stop listening";
     void AbortUnresolved(TaskCompletionSource waiting,string reason)=>pendingTurns.Clear();
+    void CutReply(){}
     void Caption(string text)=>caption=text;
+    void NotHeard(HearReason why,string? words=null)=>caption=BarStory.Text(why);
     void Flow(int id,string stage){}
     void State(int value,string label)=>mode=value;
     void DropDraft(){} void RefreshPill(){} void SyncEdges(){} void Typing(object? a,object? b){}
@@ -93,13 +96,13 @@ public partial class Popup{
             Check(p.cancels==1 && p.session==null && !p.Live && p.pendingTurns.Count==0 && p.runs.Count==0,"stop ends everything: "+word);
         }
         {
-            var p=Working();for(int i=0;i<4;i++)p.Send("open item "+i);
-            Check(p.Kept && p.pendingTurns.Count==3 && p.caption.Contains("didn’t add"),"a full queue says so");
+            var p=Working();for(int i=0;i<9;i++)p.Send("open item "+i);
+            Check(p.Kept && p.pendingTurns.Count==8 && p.caption==BarStory.Text(HearReason.QueueFull),"a full queue says so");
             p.Now=11*60*1000;await p.FinishWithSpeech(p.session!);
-            Check(p.runs.Count==0 && p.caption.Contains("expired"),"typed requests also expire");
+            Check(p.runs.Count==0 && p.caption==BarStory.Text(HearReason.QueueExpired),"typed requests also expire");
         }
         {
-            var p=Working();p.QueueSpeech("open Paint",null,5);p.Now=10000;p.Send("open Notepad");p.Now=16000;
+            var p=Working();p.QueueSpeech("close this tab",null,5);p.Now=10000;p.Send("open Notepad");p.Now=16000;
             await p.FinishWithSpeech(p.session!);
             Check(p.runs.Count==0,"stale speech still expires, together with what followed it");
         }
@@ -182,7 +185,7 @@ public partial class Popup{
             var p=Working();p.QueueSpeech("open Paint",null,5);p.SubmitSpeech(word,null,6);
             Check(p.cancels==1 && p.session==null && p.runs.Count==0,"spoken stop: "+word);
         }
-        foreach(string other in new[]{"stop the music","pause the music","end the call","quit Chrome","cancel my order","cancel my subscription","stop the video","stop the timer","cancel the meeting","end the recording","stop sharing my screen","don't stop the task",
+        foreach(string other in new[]{"stop the music","stop moving the mouse so fast","pause the music","end the call","quit Chrome","cancel my order","cancel my subscription","stop the video","stop the timer","cancel the meeting","end the recording","stop sharing my screen","don't stop the task",
             "don't stop","open the stop page","how do I stop the task in Task Manager","what does abort mean","stop at the second tab","end of the page","quit Photoshop","halt the download","cancel the print job for the report","enough about that, open Paint","stop playing"})
             Check(!Steering.EndsTask(other),"not a stop for the task: "+other);
         foreach(string both in new[]{"stop that and open Notepad","stop, open Notepad","cancel that. Open Notepad","stop the task and then open Notepad","abort, then open Notepad"}){
@@ -340,9 +343,25 @@ public partial class Popup{
             using var stop=new CancellationTokenSource();var waiting=h.Wait(stop.Token);stop.Cancel();
             bool ended=false;try{await waiting;}catch(OperationCanceledException){ended=true;}
             Check(ended,"stop ends a held task");
+            h=Asked();Look(h,2000,2050);h.Begin(100,100,2000);
+            Check(h.Watch(9000,100,100,false,false,false,true,false,9000,true)==null && h.Watch(9000,100,100,false,false,false,true,false,9300,true)==null,"a key that still waits at the box is not input elsewhere");
+            Look(h,9000,9310);Check(Look(h,9000,9440)!=null,"without one it is");
+            h=Asked();Look(h,2090,2100,keys:true);
+            Check(h.Watch(2300,140,100,false,false,false,true,true,2310)==null && h.Release(2300,140,100) && Ready(h),"a shortcut without the box lets the task go on when its keys are up");
+            Check(h.Cover(2300,140,100)==(1000u,140,100) && h.Cover(2400,140,100).At==2400,"its keys are not a takeover, a moved pointer and later input are");
+            h=Asked();Look(h,2090,2100);Check(!h.Release(2300,100,100) && h.Holding,"input after the shortcut stops it");
             Check(!new TypingHold().Request(5,10),"without a known last input, typing stays a takeover");
             var held=new TypingHold();held.Quiet(1000,false);held.Quiet(1900,true);held.Request(5,2000);
             Check(held.Cover(2000,100,100).At==1000,"the shortcut's own keys are not the last input");
+            // The microphone's shortcut: M is 77. Ctrl is 17 and 162, Alt 18 and 164.
+            string Release(params (int[] Keys,uint At,int X)[] looks){var r=new ShortcutRelease(77);for(int i=0;i<looks.Length;i++)if(r.Foreign(looks[i].Keys,looks[i].At,looks[i].X,0))return "stop "+i;return "goes on";}
+            int[] all=[17,18,77,162,164],mods=[17,18,162,164],ctrl=[17,162];
+            Check(Release((all,1,0),(all,1,0),(mods,2,0),(mods,2,0),(ctrl,3,0),(ctrl,3,0))=="goes on","the shortcut's own keys come up one after the other");
+            Check(Release((all,1,0),(all,40,0),(all,80,0),(all,120,0),(mods,130,0),(ctrl,140,0))=="goes on","held down, its letter repeats");
+            Check(Release((all,1,0),(mods,2,0),(ctrl,3,0),([17,83,162],50,0))=="stop 3","Ctrl stays down and S is pressed");
+            Check(Release((all,1,0),(ctrl,3,0),(ctrl,3,0),(ctrl,50,0),(ctrl,50,0))=="stop 4","S was gone before anyone looked, or it was the wheel");
+            Check(Release((all,1,0),(mods,2,0),(mods,30,0),(ctrl,30,0),(ctrl,30,0))=="goes on","a key that came up between two looks");
+            Check(Release((all,1,0),(ctrl,3,0),(ctrl,50,9),(ctrl,50,9))=="goes on","a moved pointer has its own check");
             uint near=uint.MaxValue-100;var wrap=new TypingHold();wrap.Quiet(near,false);wrap.Request(5,near+50);wrap.Begin(1,1,near+50);wrap.Key(unchecked(near+300));
             Check(wrap.Release(unchecked(near+300),100,100) && wrap.Cover(unchecked(near+300),100,100).At==near,"the Windows clock may wrap");
         }

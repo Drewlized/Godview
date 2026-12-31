@@ -261,8 +261,13 @@ internal static class ModelRetirement
             if(scan.ExitCode!=0)throw new IOException("Device discovery failed.");
             return await output.ConfigureAwait(false)+"\n"+await errors.ConfigureAwait(false);
         }
-        finally{await Stop(scan,null).ConfigureAwait(false);}
+        finally{await Within(Stop(scan,null),2000).ConfigureAwait(false);}
     }
+
+    // A program that is stuck inside the graphics driver ends only when Windows lets go of it.
+    // Waiting longer would hold up every later load. False when it is still there.
+    internal static async Task<bool> Within(Task ending,int ms)=>
+        await Task.WhenAny(ending,Task.Delay(ms)).ConfigureAwait(false)==ending;
 
     internal static async Task Stop(System.Diagnostics.Process worker,VerifiedModelFiles? pins)
     {

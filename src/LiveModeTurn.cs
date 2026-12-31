@@ -11,7 +11,7 @@ namespace DrewOrbit;
 public partial class Popup
 {
     static readonly bool LiveModeOn=Environment.GetEnvironmentVariable("ORBIT_LIVE_MODE")=="1";
-    bool liveModeRuns;
+
 
     /// <summary>One plan, one click to agree, and then it watches, listens and acts until the job is done or something stops it.
     /// Null when the request isn't one of its jobs, so that it goes the usual way.</summary>

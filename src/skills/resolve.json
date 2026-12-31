@@ -1,0 +1,665 @@
+{
+  "format": 1,
+  "apps": [
+    "resolve"
+  ],
+  "version": "DaVinci Resolve on Windows, with its own keyboard layout",
+  "language": "en-US",
+  "sources": {
+    "guide": {
+      "url": "https://documents.blackmagicdesign.com/UserManuals/DaVinci-Resolve-17-Beginners-Guide.pdf",
+      "read": "2026-12-30"
+    },
+    "keys": {
+      "url": "https://documents.blackmagicdesign.com/UserManuals/DaVinci-Resolve-15-Keyboard-Shortcuts.pdf",
+      "read": "2026-12-30"
+    },
+    "list": {
+      "url": "https://pixflow.net/blog/wp-content/uploads/2026/05/DaVinci-Resolve-Keyboard-ShortcutsvCheat-Sheet.pdf",
+      "read": "2026-12-30"
+    }
+  },
+  "skills": [
+    {
+      "id": "resolve.media-page",
+      "do": "Go to the Media page",
+      "say": [
+        "(go|switch|jump|change|back|take me|bring me) [back] to [the] (media) [page|tab]",
+        "(open|show|show me|bring up|give me|gimme|get me|pull up) [the] (media) (page|tab|room|workspace)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+2", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+2.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open project and no text being typed"
+    },
+    {
+      "id": "resolve.cut-page",
+      "do": "Go to the Cut page",
+      "say": [
+        "(go|switch|jump|change|back|take me|bring me) [back] to [the] (cut) [page|tab]",
+        "(open|show|show me|bring up|give me|gimme|get me|pull up) [the] (cut) (page|tab|room|workspace)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+3", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+3.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open project and no text being typed"
+    },
+    {
+      "id": "resolve.edit-page",
+      "do": "Go to the Edit page",
+      "say": [
+        "(go|switch|jump|change|back|take me|bring me) [back] to [the] (edit|editing) [page|tab]",
+        "(open|show|show me|bring up|give me|gimme|get me|pull up) [the] (edit|editing) (page|tab|room|workspace)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+4", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+4.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open project and no text being typed"
+    },
+    {
+      "id": "resolve.fusion-page",
+      "do": "Go to the Fusion page",
+      "say": [
+        "(go|switch|jump|change|back|take me|bring me) [back] to [the] (fusion|effects) [page|tab]",
+        "(open|show|show me|bring up|give me|gimme|get me|pull up) [the] (fusion|effects) (page|tab|room|workspace)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+5", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+5.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open project and no text being typed"
+    },
+    {
+      "id": "resolve.color-page",
+      "do": "Go to the Color page",
+      "say": [
+        "(go|switch|jump|change|back|take me|bring me) [back] to [the] (color|colour|grading|color grading) [page|tab]",
+        "(open|show|show me|bring up|give me|gimme|get me|pull up) [the] (color|colour|grading|color grading) (page|tab|room|workspace)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+6", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+6.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open project and no text being typed"
+    },
+    {
+      "id": "resolve.fairlight-page",
+      "do": "Go to the Fairlight page, for sound",
+      "say": [
+        "(go|switch|jump|change|back|take me|bring me) [back] to [the] (fairlight|audio|sound) [page|tab]",
+        "(open|show|show me|bring up|give me|gimme|get me|pull up) [the] (fairlight|audio|sound) (page|tab|room|workspace)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+7", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+7.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open project and no text being typed"
+    },
+    {
+      "id": "resolve.deliver-page",
+      "do": "Go to the Deliver page, for export",
+      "say": [
+        "(go|switch|jump|change|back|take me|bring me) [back] to [the] (deliver|delivery|export|render) [page|tab]",
+        "(open|show|show me|bring up|give me|gimme|get me|pull up) [the] (deliver|delivery|export|render) (page|tab|room|workspace)",
+        "export (it|this|the video|my video|the movie|the timeline)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+8", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+8, choose the settings, then Add to Render Queue and Render.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open project and no text being typed"
+    },
+    {
+      "id": "resolve.projects",
+      "do": "Open the Project Manager",
+      "say": [
+        "+open((project manager|projects|project list|list of projects))",
+        "(open|switch to) (another|a different) project"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+1", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+1.",
+      "source": "guide",
+      "checked": "page",
+      "needs": "an open project and no text being typed"
+    },
+    {
+      "id": "resolve.preferences",
+      "do": "Open DaVinci Resolve’s preferences",
+      "say": [
+        "+open((preferences|resolve settings|program settings))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Comma", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Comma.",
+      "source": "guide",
+      "checked": "page"
+    },
+    {
+      "id": "resolve.project-settings",
+      "do": "Open the project settings",
+      "say": [
+        "+open(project settings)",
+        "change the (frame rate|resolution) of (the|this|my) project"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+9", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+9.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open project and no text being typed"
+    },
+    {
+      "id": "resolve.split",
+      "do": "Cut the clip at the playhead",
+      "say": [
+        "(cut|split|slice|chop|blade|break) (the clip|this clip|the video|my clip|the footage|the layer) [up] [in two|in half] [here|right here|at the playhead|where the (playhead|line) is|at this point|now]",
+        "(cut|split|slice|chop|break) (it|this) [up] (here|right here|at the playhead|where the (playhead|line) is|at this point)",
+        "(cut|split|slice|chop) (here|right here|at the playhead)",
+        "(make|add|put) (a|an) (cut|split|edit) [here|right here|at the playhead|where the (playhead|line) is|at this point|now]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+B", "then": {"unsure": true}}
+      ],
+      "how": "Put the playhead where you want it and press Ctrl+B.",
+      "source": "guide",
+      "checked": "page",
+      "needs": "the Edit page open and the timeline clicked once",
+      "undo": "Ctrl+Z",
+      "wrong": "On the Color page the same key goes to another version of the grade."
+    },
+    {
+      "id": "resolve.blade",
+      "do": "Take the Blade",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (blade|razor|cutting) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (blade|razor) tool"
+      ],
+      "steps": [
+        {"do": "key", "key": "B", "then": {"unsure": true}}
+      ],
+      "how": "Press B and click where you want to cut. A brings the arrow back.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "the Edit page open, the timeline clicked once and no text being typed"
+    },
+    {
+      "id": "resolve.arrow",
+      "do": "Take the arrow again",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (selection|arrow|normal|pointer) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (selection|arrow) tool"
+      ],
+      "steps": [
+        {"do": "key", "key": "A", "then": {"unsure": true}}
+      ],
+      "how": "Press A.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "the Edit page open, the timeline clicked once and no text being typed"
+    },
+    {
+      "id": "resolve.trim",
+      "do": "Take the Trim tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (trim|trimming|trim edit) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (trim) tool",
+        "(go into|switch to|enter) trim mode"
+      ],
+      "steps": [
+        {"do": "key", "key": "T", "then": {"unsure": true}}
+      ],
+      "how": "Press T.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "the Edit page open, the timeline clicked once and no text being typed"
+    },
+    {
+      "id": "resolve.transition",
+      "do": "Add the default transition",
+      "say": [
+        "(add|put|insert|apply|throw|drop) [in] [a|the|some] [default|video] (transition|cross dissolve|dissolve|crossfade) [here|right here|at the playhead|where the (playhead|line) is|at this point|now]",
+        "(add|put|apply|throw|drop|stick|use) [a|the] [default|video] (transition|cross dissolve|dissolve|crossfade) (to|on|in|between) (this|the|these|that|those) (cut|clip|clips|edit)",
+        "(fade|dissolve) between (these|the|those) [two] clips"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+T", "then": {"unsure": true}}
+      ],
+      "how": "Select the cut and press Ctrl+T.",
+      "source": "guide",
+      "checked": "page",
+      "needs": "the Edit page open and the timeline clicked once",
+      "undo": "Ctrl+Z",
+      "wrong": "On the Color page the same key starts tracking."
+    },
+    {
+      "id": "resolve.zoom-fit",
+      "do": "Fit the whole timeline",
+      "say": [
+        "(fit|squeeze) [the|my] [whole|entire] timeline (in|into|on|to) [the|my] (window|screen|view)",
+        "(show|see) [me] [the|my] (whole|entire|full) timeline",
+        "zoom (to fit|out all the way)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+Z.",
+      "source": "guide",
+      "checked": "page",
+      "needs": "the Edit page open, the timeline clicked once and no text being typed"
+    },
+    {
+      "id": "resolve.zoom-in",
+      "do": "Zoom in on the timeline",
+      "say": [
+        "zoom in [on (the|my) timeline] [a bit|a little|more|closer]",
+        "make the timeline (bigger|longer|wider)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Plus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl and the plus key.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "the Edit page open and the timeline clicked once",
+      "undo": "Ctrl and minus"
+    },
+    {
+      "id": "resolve.zoom-out",
+      "do": "Zoom out of the timeline",
+      "say": [
+        "zoom out [(on|of) (the|my) timeline] [a bit|a little|more|further]",
+        "make the timeline (smaller|shorter|narrower)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Minus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl and the minus key.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "the Edit page open and the timeline clicked once",
+      "undo": "Ctrl and plus"
+    },
+    {
+      "id": "resolve.snap",
+      "do": "Switch snapping on or off",
+      "say": [
+        "(turn on|turn off|switch on|switch off|toggle|enable|disable|stop) [the] (snap|snapping)",
+        "turn [the] (snap|snapping) (on|off)",
+        "stop (it|this|the clips|clips|everything) [from] snapping [to everything|together|to things]"
+      ],
+      "steps": [
+        {"do": "key", "key": "N", "then": {"unsure": true}}
+      ],
+      "how": "Press N.",
+      "source": "guide",
+      "checked": "page",
+      "needs": "the Edit page open, the timeline clicked once and no text being typed",
+      "undo": "N again",
+      "wrong": "The same key does both, so look whether it was on before."
+    },
+    {
+      "id": "resolve.linked",
+      "do": "Switch linked selection on or off",
+      "say": [
+        "(turn on|turn off|toggle|enable|disable) [the] linked selection",
+        "(move|select) [the] (video|picture) without [the] (audio|sound)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+L", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+L.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "the Edit page open and the timeline clicked once",
+      "undo": "Ctrl+Shift+L again"
+    },
+    {
+      "id": "resolve.marker",
+      "do": "Add a marker",
+      "say": [
+        "(add|put|set|drop|make|place|pop|leave|stick) [me] [a|another] [new] marker [here|right here|at the playhead|where the (playhead|line) is|at this point|now]",
+        "mark this (spot|place|moment|frame)"
+      ],
+      "steps": [
+        {"do": "key", "key": "M", "then": {"unsure": true}}
+      ],
+      "how": "Press M.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "the Edit page open, the timeline clicked once and no text being typed",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "resolve.next-marker",
+      "do": "Go to the next marker",
+      "say": [
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the] next marker",
+        "next marker"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Down", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift and the Down arrow.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "the Edit page open and the timeline clicked once"
+    },
+    {
+      "id": "resolve.previous-marker",
+      "do": "Go to the marker before",
+      "say": [
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the] previous marker",
+        "previous marker"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Up", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift and the Up arrow.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "the Edit page open and the timeline clicked once"
+    },
+    {
+      "id": "resolve.mark-in",
+      "do": "Mark the in point",
+      "say": [
+        "(set|mark|make|put|add) [an|the|my] (in|in point|start point) [here|right here|at the playhead|where the (playhead|line) is|at this point|now]",
+        "(start|begin) (the clip|the video|the export|it) (here|from here|at this point)"
+      ],
+      "steps": [
+        {"do": "key", "key": "I", "then": {"unsure": true}}
+      ],
+      "how": "Press I.",
+      "source": "guide",
+      "checked": "page",
+      "needs": "the Edit page open, the timeline clicked once and no text being typed",
+      "undo": "Alt+I"
+    },
+    {
+      "id": "resolve.mark-out",
+      "do": "Mark the out point",
+      "say": [
+        "(set|mark|make|put|add) [an|the|my] (out|out point|end point) [here|right here|at the playhead|where the (playhead|line) is|at this point|now]",
+        "(end|finish) (the clip|the video|the export|it) (here|at this point)"
+      ],
+      "steps": [
+        {"do": "key", "key": "O", "then": {"unsure": true}}
+      ],
+      "how": "Press O.",
+      "source": "guide",
+      "checked": "page",
+      "needs": "the Edit page open, the timeline clicked once and no text being typed",
+      "undo": "Alt+O"
+    },
+    {
+      "id": "resolve.clear-in-out",
+      "do": "Clear the in and out points",
+      "say": [
+        "(clear|remove|reset|forget|get rid of) [the|my] (in and out|in and out points|in out points|ins and outs)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+X", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+X.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "the Edit page open and the timeline clicked once"
+    },
+    {
+      "id": "resolve.play",
+      "do": "Play or stop",
+      "say": [
+        "(play|preview) (it|this|the video|the timeline|my video|the clip) [from here]",
+        "(stop|pause) (the video|playback|playing|the playback)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Space", "then": {"unsure": true}}
+      ],
+      "how": "Press the space bar.",
+      "source": "guide",
+      "checked": "page",
+      "needs": "no text being typed",
+      "undo": "Space again",
+      "wrong": "The same key plays and stops."
+    },
+    {
+      "id": "resolve.loop",
+      "do": "Switch looping on or off",
+      "say": [
+        "(turn on|turn off|toggle|enable|disable) [the] (loop|looping)",
+        "(loop|repeat) (it|this|the video|playback)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Slash", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl and the slash key.",
+      "source": "keys",
+      "checked": "part",
+      "undo": "Ctrl and slash again"
+    },
+    {
+      "id": "resolve.start",
+      "do": "Go to the start of the timeline",
+      "say": [
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the|my] [very] (start|beginning) [of (the|this|my) (timeline|video|movie)]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Home", "then": {"unsure": true}}
+      ],
+      "how": "Press Home.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "the Edit page open and the timeline clicked once"
+    },
+    {
+      "id": "resolve.end",
+      "do": "Go to the end of the timeline",
+      "say": [
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the|my] [very] end [of (the|this|my) (timeline|video|movie)]"
+      ],
+      "steps": [
+        {"do": "key", "key": "End", "then": {"unsure": true}}
+      ],
+      "how": "Press End.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "the Edit page open and the timeline clicked once"
+    },
+    {
+      "id": "resolve.next-edit",
+      "do": "Go to the next cut",
+      "say": [
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the] next (cut|edit|edit point|clip)",
+        "next (cut|edit|clip)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Down", "then": {"unsure": true}}
+      ],
+      "how": "Press the Down arrow.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "the Edit page open and the timeline clicked once"
+    },
+    {
+      "id": "resolve.previous-edit",
+      "do": "Go to the cut before",
+      "say": [
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the] previous (cut|edit|edit point|clip)",
+        "previous (cut|edit|clip)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Up", "then": {"unsure": true}}
+      ],
+      "how": "Press the Up arrow.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "the Edit page open and the timeline clicked once"
+    },
+    {
+      "id": "resolve.cinema",
+      "do": "Show the picture full screen",
+      "say": [
+        "(make|show|open|put|watch|see) [me] (it|the picture|the video|the viewer|the preview) [in] full screen",
+        "(go|enter|leave|exit) full screen",
+        "+open((cinema viewer|full screen viewer))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+F", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+F. Esc brings the window back.",
+      "source": "guide",
+      "checked": "page",
+      "undo": "Esc"
+    },
+    {
+      "id": "resolve.new-timeline",
+      "do": "Make a new timeline",
+      "say": [
+        "+make((timeline|sequence))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+N", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+N and give it a name.",
+      "source": "guide",
+      "checked": "page",
+      "needs": "the Media, Cut or Edit page open",
+      "wrong": "On the Color page the same key goes to another version of the grade."
+    },
+    {
+      "id": "resolve.retime",
+      "do": "Open the speed controls of the clip",
+      "say": [
+        "+open((retime controls|speed controls))",
+        "(change|set|adjust) the speed [of (it|this|the clip|this clip|the video|my clip|the footage)]",
+        "(speed up|slow down) (it|this|the clip|this clip|the video|my clip|the footage)",
+        "(speed|slow) (it|this|the clip|this clip|the video|my clip|the footage) (up|down)",
+        "(slow mo|slowmo) (it|this|the clip|this clip|the video|my clip|the footage)",
+        "(put|make|play) (it|this|the clip|this clip|the video|my clip|the footage) [in] (slow motion|slow mo)",
+        "make (it|this|the clip|this clip|the video|my clip|the footage) [go|play|run] (faster|slower|quicker)",
+        "play (it|this|the clip|this clip|the video|my clip|the footage) (faster|slower)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+R", "then": {"unsure": true}}
+      ],
+      "how": "Select the clip and press Ctrl+R. Then choose the speed from the arrow on the clip.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "the Edit page open and a selected clip",
+      "undo": "Ctrl+R again hides the controls."
+    },
+    {
+      "id": "resolve.enable",
+      "do": "Switch the clip on or off",
+      "say": [
+        "(enable|disable|toggle|turn off|turn on|hide) (this|the|my) clip",
+        "turn (this|the|my) clip (on|off)"
+      ],
+      "steps": [
+        {"do": "key", "key": "D", "then": {"unsure": true}}
+      ],
+      "how": "Select the clip and press D.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "the Edit page open, a selected clip and no text being typed",
+      "undo": "D again"
+    },
+    {
+      "id": "resolve.node",
+      "do": "Add a serial node",
+      "say": [
+        "(add|make|create|new|insert) [me] [a|an|another] [new] [serial] node",
+        "add a node after this"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+S", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+S.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "the Color page open",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "resolve.bypass",
+      "do": "See the picture with or without the grades",
+      "say": [
+        "(turn off|turn on|bypass|hide|show|toggle|disable|enable) (all [the] grades|all [the] grading|the grades|the grading|the color grade|the grade)",
+        "(show|compare) [me] before and after"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+D", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+D.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "the Color page open and no text being typed",
+      "undo": "Shift+D again"
+    },
+    {
+      "id": "resolve.undo",
+      "do": "Undo the last change",
+      "say": [
+        "[oops] undo (it|that|this|the last (step|change|thing|edit|cut))",
+        "take that back",
+        "!undo"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Z.",
+      "source": "keys",
+      "checked": "part",
+      "undo": "Ctrl+Shift+Z"
+    },
+    {
+      "id": "resolve.redo",
+      "do": "Do the undone change again",
+      "say": [
+        "redo (it|that|this|the last (step|change|thing|edit|cut))",
+        "!redo"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+Z.",
+      "source": "keys",
+      "checked": "part"
+    },
+    {
+      "id": "resolve.save",
+      "do": "Save the project",
+      "say": [
+        "save (it|this|the project|my project|this project|my work)",
+        "!save"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+S", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+S.",
+      "source": "keys",
+      "checked": "part"
+    }
+  ]
+}

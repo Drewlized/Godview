@@ -9,7 +9,7 @@
     <Godview Condition="'$(Godview)'==''">../..</Godview>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs"/>
+    <Compile Include="$(Godview)/src/StepLog.cs"/><Compile Include="$(Godview)/src/HeardOnce.cs"/><Compile Include="$(Godview)/src/CloseName.cs"/><Compile Include="Program.cs"/>
     <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
     <Compile Include="$(IntermediateOutputPath)VoiceTrust.cs"/>
     <Compile Include="$(Godview)/src/AssistantAddress.cs"/>
@@ -19,16 +19,36 @@
     <Compile Include="$(Godview)/src/QueuedControl.cs"/>
     <Compile Include="$(Godview)/src/SpeechCompletion.cs"/>
     <Compile Include="$(Godview)/src/SpeechDraft.cs"/>
-    <Compile Include="$(Godview)/src/SpokenRepair.cs"/>
+    <Compile Include="$(Godview)/src/PlainSpeech.cs" /><Compile Include="$(Godview)/src/SpokenRepair.cs"/>
     <Compile Include="$(Godview)/src/SpokenDictation.cs"/>
-    <Compile Include="$(Godview)/src/HeardRequest.cs"/>
+    <Compile Include="$(Godview)/src/HeardRequest.cs"/><Compile Include="$(Godview)/src/Beside.cs"/>
+    <Compile Include="$(Godview)/src/VoiceOnset.cs"/>
     <Compile Include="$(Godview)/src/WindowsTurn.cs"/>
+    <Compile Include="$(Godview)/src/OwnQuestion.cs"/>
+    <Compile Include="$(Godview)/src/DirectYes.cs;$(Godview)/src/OnMyDesktop.cs;$(Godview)/src/UndoRequest.cs;$(Godview)/src/UndoRecord.cs;$(Godview)/src/UndoFiles.cs;$(Godview)/src/FileNumber.cs;$(Godview)/src/RecycleOnly.cs"/>
+    <Compile Include="$(Godview)/src/AttachRequest.cs"/>
+    <Compile Include="$(Godview)/src/ShotRequest.cs"/>
+    <Compile Include="$(Godview)/src/WindowChoice.cs"/>
+    <Compile Include="$(Godview)/src/WindowCard.cs"/>
+    <Compile Include="$(Godview)/src/SecretWords.cs"/>
+    <Compile Include="$(Godview)/src/DirectJobs.cs"/>
     <Compile Include="$(Godview)/src/WindowsControls.cs"/>
     <Compile Include="$(Godview)/src/WindowsProblems.cs"/>
     <Compile Include="$(Godview)/src/WindowsPlan.cs"/>
     <Compile Include="$(Godview)/src/FileRequest.cs"/>
     <Compile Include="$(Godview)/src/StopRequest.cs"/>
+    <Compile Include="$(Godview)/src/StillOpen.cs"/>
+    <Compile Include="$(Godview)/src/BestChoice.cs"/>
     <Compile Include="$(Godview)/src/Steering.cs"/>
+    <Compile Include="$(Godview)/src/StepLog.cs"/>
+    <Compile Include="$(Godview)/src/HeardOnce.cs"/>
+    <Compile Include="$(Godview)/src/AutoLevel.cs"/>
+    <Compile Include="$(Godview)/src/AppPaths.cs;$(Godview)/src/OldName.cs"/>
+    <Compile Include="$(Godview)/src/MeantForMe.cs"/>
+    <Compile Include="$(Godview)/src/NearVoice.cs"/>
+    <Compile Include="$(Godview)/src/MeantWeights.cs"/>
+    <Compile Include="$(Godview)/src/BarStory.cs"/>
+    <Compile Include="$(Godview)/src/CloseName.cs"/>
     <Compile Include="$(Godview)/src/WindowsSettings.cs"/>
     <EmbeddedResource Include="$(Godview)/src/settings.tsv" LogicalName="settings.tsv"/>
     <EmbeddedResource Include="$(Godview)/src/windows-problems.json" LogicalName="windows-problems.json"/>
@@ -62,7 +82,7 @@
           "static bool StopWords(string text)",
           "static bool StopsSound(",
           "static bool KnownAction(string text)",
-          "void DropDraft()",
+          "void DropDraft()", "void EndPauseRead()",
           "string NoSpeech=>",
           "internal static async Task<string> ConfirmTranscript(",
           "void ReleaseStopHold(",
@@ -81,17 +101,22 @@
           "internal static string ChooseSpeech(",
           "async Task FinalizeWords(",
           "const int StopDeadlineMs",
-          "bool StrongHold=>"})all+=Cut("Live.cs",head);
+          "bool StrongHold=>","bool JustStopped=>","void StopOverRoom("})all+=Cut("Live.cs",head);
       // The simulated clock drives how long a sound is remembered.
       File.WriteAllText(Path.Combine(Path.GetDirectoryName(Target),"VoiceTrust.cs"),File.ReadAllText(Path.Combine(Root,"src","VoiceTrust.cs")).Replace("Environment.TickCount64","Clock.Now"));
       all+=Cut("Live.cs","async Task OtherLanguage(")+Cut("HandsFree.cs","bool ReviewWords(")+Cut("HandsFree.cs","async Task CheckReview(")+Cut("HandsFree.cs","static bool CodeMatches(")+
-        Cut("HandsFree.cs","bool MatchesReview(")+Cut("SteeringTurn.cs","void KeepTaskWithMic(")+Cut("SteeringTurn.cs","void ForgetHearing(")+Cut("FilesTurn.cs","async Task<string?> FileReply(")+Cut("FilesTurn.cs","async Task<string> OpenFile(")+Cut("EverydayTurn.cs","sealed record EverydayAsk(")+Cut("Popup.cs","bool HoldNegatedSpeech(")+Cut("Popup.cs","const string ClickHint")+Cut("Popup.cs","bool clickOnly;")+Cut("CloseRequest.cs","async Task<string?> CloseReply(")+Cut("Popup.cs","async Task Review(");
+        Cut("HandsFree.cs","bool MatchesReview(")+Cut("SteeringTurn.cs","void KeepTaskWithMic(")+Cut("SteeringTurn.cs","void ForgetHearing(")+Cut("FilesTurn.cs","async Task<string?> FileReply(")+Cut("FilesTurn.cs","async Task<string> OpenFile(")+Cut("EverydayTurn.cs","sealed record EverydayAsk(")+Cut("Popup.cs","bool HoldNegatedSpeech(")+Cut("Popup.cs","const string ClickHint")+Cut("Popup.cs","bool clickOnly;")+Cut("CloseRequest.cs","async Task<string?> CloseReply(")+Cut("Popup.cs","async Task Review(")+Cut("Popup.cs","async Task Ask(string question");
       // Push to talk: the answer is taken when the microphone closes, before the mode changes.
       foreach(var wired in new[]{"voice.Transcribing+=()=>{EndSpokenTurn();","OpenSpokenTurn();","with{Click=SpokenTurnNeedsClick}"})
         if(File.ReadAllText(Path.Combine(Root,"src","Popup.cs")).IndexOf(wired,StringComparison.Ordinal)<0)throw new Exception("Popup.cs no longer has "+wired);
       // The one line in Run that decides whether a reply can approve by itself.
       var popup=File.ReadAllText(Path.Combine(Root,"src","Popup.cs"));int line=popup.IndexOf("var windowsAsked=",StringComparison.Ordinal);
       var separate="WindowsOpen TakeReply(bool fromMic,int turn){"+popup.Substring(line,popup.IndexOf('\n',line)-line)+"return windowsAsked;}\n";
+      // The part of Run that decides whether words may close Settings.
+      int gate=popup.IndexOf("if(Options.IsVisible){",StringComparison.Ordinal),close=popup.IndexOf("Flow(turn,\"settings closed for a request\");",gate,StringComparison.Ordinal);
+      separate+=Cut("Live.cs","static bool AsksForSomething(")+"bool PastSettings(string? text,bool fromMic,int turn){WindowsOpen windowsAsked=new(null,0,null,false);"+popup.Substring(gate,close-gate).Replace("return;","return false;")+"}return true;}\n";
+      // The real rules for a repeated request and for stray speech, beside the stand-ins that the other checks use.
+      all+=Cut("Live.cs","internal static bool SuppressRepeat(").Replace("SuppressRepeat(","RealRepeat(")+Cut("Live.cs","internal static bool StraySpeech(").Replace("StraySpeech(","RealStray(")+Cut("Live.cs","static bool SameSound(")+Cut("Live.cs","async Task RecoverMissed(")+Cut("Live.cs","static bool ShortRequest(string text)=>")+Cut("Live.cs","async Task<bool> ReadOnceCounts(")+Cut("Live.cs","async Task<bool> StrayCounts(");
       File.WriteAllText(Target,all+separate+"}\n");
     ]]></Code></Task>
   </UsingTask>

@@ -58,7 +58,7 @@ public static partial class Desktop
         }
         return 0;
     }
-    static string ShortTitle(string title)=>Regex.Replace(title,@"\s+"," ").Trim() is string t && t.Length>78?t[..76]+"…":title;
+    internal static string ShortTitle(string title)=>Regex.Replace(title,@"\s+"," ").Trim() is string t && t.Length>78?t[..76]+"…":title;
     static bool SearchPage(AutomationElement doc,string terms){
         if(!VideoUri(Val(doc),out var uri) || uri.AbsolutePath!="/results")return false;
         var query=Regex.Match(uri.Query,@"[?&]search_query=([^&]+)").Groups[1].Value;
@@ -334,7 +334,7 @@ public static partial class Desktop
     static VideoResult Offer(List<Clip> choices,string url){
         if(choices.Count==0)return new("I couldn’t identify a video here. Which title do you want?");
         var top=choices.Take(2).ToArray();
-        return new(top.Length==1?"Do you mean “"+ShortTitle(top[0].Title)+"”?":"Which title or position do you mean?",choices.Take(10).Select(v=>v.Id).ToArray(),Queue:VideoQueue.From(choices,url));
+        return new("Do you mean “"+ShortTitle(top[0].Title)+"”?",choices.Take(10).Select(v=>v.Id).ToArray(),Queue:VideoQueue.From(choices,url));
     }
 }
 

@@ -10,8 +10,8 @@ using System.Windows.Media.Imaging;
 namespace DrewOrbit;
 // The real window: only the small bar opens by itself, the menu opens in a corner, and an approval is always visible.
 public partial class Popup{
-    [StructLayout(LayoutKind.Sequential)] struct Edges{internal int L,T,R,B;}
-    [DllImport("user32.dll",EntryPoint="GetWindowRect")] static extern bool EdgesOf(nint h,out Edges r);
+    [StructLayout(LayoutKind.Sequential)] struct BarEdges{internal int L,T,R,B;}
+    [DllImport("user32.dll",EntryPoint="GetWindowRect")] static extern bool EdgesOf(nint h,out BarEdges r);
     async Task Picture(string file){
         await Task.Delay(450);
         UpdateLayout();
@@ -65,6 +65,8 @@ public partial class Popup{
         TaskAction("--settings");await Picture("settings");
         Expect(!mini && PaceGrid.Children.Count==4,"settings hold the four pointer speeds",PaceGrid.Children.Count);
         CloseOptions();SetMini(true);
+        // Windows without animations starts at the fastest pace.
+        SavePace(PointerPace.Normal);
         string said=await Ask("move the mouse slower");
         Expect(Desktop.Pace==PointerPace.Slow,"the pointer slows down by voice",said);
     }

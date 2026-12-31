@@ -151,8 +151,8 @@ public static partial class Desktop
         public void Dispose(){own.Dispose();Drop();DeleteDC(memory);DeleteDC(screen);}
     }
     /// <summary>Single keys for live mode: letters, digits, signs and arrows that need no Shift. Nothing else can be pressed through this.</summary>
-    internal static ILiveKeys LiveKeys()=>new WindowsKeys();
-    sealed class WindowsKeys:ILiveKeys
+    internal static ILiveKeys LiveKeys()=>new LiveKeyboard();
+    sealed class LiveKeyboard:ILiveKeys
     {
         [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern short VkKeyScanExW(char key,nint layout);
         [DllImport("user32.dll")] static extern uint MapVirtualKeyEx(uint code,uint kind,nint layout);

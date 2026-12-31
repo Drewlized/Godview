@@ -93,11 +93,14 @@ static class Stops
     /// there after two seconds counts as one that needs "keep going", which is then given.
     /// </summary>
     static void Flow(OnlineRecognizer hear,float[] sound,string name){
-        using var s=hear.CreateStream();var quick=new QuickWord(hear,Careful);var join=new GlideWords("scroll");string last="";
-        bool moves=true,before=true;int since=0;int lasting=0,blips=0,ends=0,changes=0;double speed=1,stood=0;string why="";var log=new List<string>();
+        using var s=hear.CreateStream();using var second=new Second();var quick=new QuickWord(hear,Careful,second.Filter);var join=new GlideWords("scroll");string last="";
+        bool moves=true,before=true;int since=0;var doubt=new DoubtfulPause();int alone=0;int lasting=0,blips=0,ends=0,changes=0;double speed=1,stood=0;string why="";var log=new List<string>();
         void Told(string? told,int now,string way,string heard){
             if(told==null)return;var g=GlideSteer.Read(told,true,"scroll");bool old=moves;
-            if(g==null){moves=before;if(speed!=1){speed=1;}}
+            if(g is {Maybe:true}){if(moves){moves=false;doubt.Starts(now/16);}}
+            else doubt.Ends();
+            if(g is {Maybe:true}){}
+            else if(g==null){moves=before;if(speed!=1){speed=1;}}
             else if(g.Stop){ends++;log.Add($"{now/16000.0:0.0}{way} ENDS {heard.ToLowerInvariant()}");moves=before=true;join=new("scroll");hear.Reset(s);last="";return;}
             else{moves=g.Moves??before;if(g.Speed!=1 || g.Way!=0 || g.Nudge!=0){if(speed==1){changes++;log.Add($"{now/16000.0:0.0}{way} CHANGES {heard.ToLowerInvariant()}");}speed=2;}}
             if(old && !moves){since=now;why=way+" "+heard.ToLowerInvariant();}
@@ -108,11 +111,13 @@ static class Stops
             s.AcceptWaveform(16000,x);while(hear.IsReady(s))hear.Decode(s);
             string text=hear.GetResult(s).Text.Trim();
             foreach(string soon in quick.Push(x))Told(join.Take(soon,false,true),now,"q",soon);
+            if(second.Push(x))Told(join.Take(GlideWords.Unknown,false,true),now,"r","second");
             if(text!="" && text!=last){last=text;Told(join.Take(text,false,false),now,"p",text);}
             if(hear.IsEndpoint(s)){if(last!=""){quick.Ended(last);Told(join.Take(last,true,false),now,"f",last);before=moves;speed=1;}last="";hear.Reset(s);}
+            if(doubt.Over(now/16)){moves=before=true;alone++;log.Add($"{since/16000.0:0.0} ALONE {why}");}
             if(!moves){stood+=.032;if(now-since>32000){lasting++;log.Add($"{since/16000.0:0.0} LASTS {why}");moves=before=true;join=new("scroll");}}
         }
-        Console.WriteLine($"FLOW\t{name}\t{sound.Length/960000.0:0.00}\t{lasting}\t{ends}\t{blips}\t{changes}\t{stood:0.0}\t{string.Join(" | ",log)}\t{Heard()}");
+        Console.WriteLine($"FLOW\t{name}\t{sound.Length/960000.0:0.00}\t{lasting}\t{ends}\t{blips}\t{changes}\t{stood:0.0}\t{alone} · {string.Join(" | ",log)}\t{Heard()}");
     }
     /// <summary>One-second recordings of real people who each say one word.</summary>
     static void Words(OnlineRecognizer hear,string folder,string which,int part,int parts,string? musicFolder){
@@ -121,12 +126,13 @@ static class Stops
             int k=0;
             foreach(string file in Directory.GetFiles(Path.Combine(folder,word),"*.wav").Order()){
                 k++;if(k%2!=(which=="learn"?0:1) || k/2>=(word=="stop"?200:20))continue;
-                foreach(string room in word=="stop"?new[]{"normal","quiet","music 5 dB under"}:new[]{"normal"}){
+                if(Environment.GetEnvironmentVariable("ONLY") is {} just && !just.Split(',').Contains(word))continue;
+                foreach(string room in Environment.GetEnvironmentVariable("ROOMS") is {} rooms?rooms.Split(','):word=="stop"?new[]{"normal","quiet","music 5 dB under"}:new[]{"normal"}){
                     if(n++%parts!=part)continue;
-                    var clip=Wav(file);double g=(room=="quiet"?.018:.09)/Math.Max(1e-5,Loud(clip));var sound=Noise(24000+clip.Length+32000,n);
-                    for(int i=0;i<clip.Length;i++)sound[24000+i]+=(float)(clip[i]*g);
+                    var clip=Wav(file);double g=(room=="quiet"?.018:.09)/Math.Max(1e-5,Loud(clip));var sound=Noise(48000+clip.Length+32000,n);
+                    for(int i=0;i<clip.Length;i++)sound[48000+i]+=(float)(clip[i]*g);
                     if(room.StartsWith("music")){var y=songs[n%songs.Length];int o=n*7919%(y.Length-sound.Length);double q=.0506/Math.Max(1e-5,Loud(y[o..(o+sound.Length)]));for(int i=0;i<sound.Length;i++)sound[i]+=(float)(y[o+i]*q);}
-                    Console.WriteLine($"WORD\t{room}\t{word}\t{Path.GetFileNameWithoutExtension(file)}\t"+Play(hear,sound,"scroll",24000,24000+clip.Length));
+                    Console.WriteLine($"WORD\t{room}\t{word}\t{Path.GetFileNameWithoutExtension(file)}\t"+Play(hear,sound,"scroll",48000,48000+clip.Length));
                 }
             }
         }
@@ -142,20 +148,50 @@ static class Stops
         long t=Stopwatch.GetTimestamp();using var s=reader.CreateStream();s.AcceptWaveform(16000,sound);reader.Decode(s);
         took+=Stopwatch.GetElapsedTime(t).TotalMilliseconds;reads++;string text=s.Result.Text.Trim();careful.Add(text.ToLowerInvariant());return Task.FromResult(text);
     }
+    /// <summary>The app's second listener for "stop", beside the quick one. Only with ROOM=1 and the Hush model in HUSH.</summary>
+    sealed class Second:IDisposable
+    {
+        internal readonly Func<float[],float[]?>? Filter;
+#if ROOM
+        readonly NearVoice near=new(){Usual=()=>.09f};readonly RoomStop? room;int before;static MainVoice? voice;
+        internal Second(){
+            string? how=Environment.GetEnvironmentVariable("ROOM");
+            if(how=="2"){voice??=new MainVoice(Environment.GetEnvironmentVariable("HUSH")!);voice.Reset();Filter=voice.Clean;return;}
+            if(how!="1")return;
+            bool there=false;RoomStop.Wanted=()=>true;
+            room=new(()=>{var v=new MainVoice(Environment.GetEnvironmentVariable("HUSH")!);there=true;return v;},(x,_)=>Careful(x).Result);
+            // The app loads it long before. Here the sound runs faster than the clock.
+            room.Push(new float[512],0,true,.09);while(!Volatile.Read(ref there))Thread.Sleep(2);Thread.Sleep(20);room.Push(new float[512],0,true,.09);room.Forget();
+        }
+        internal bool Push(float[] x){
+            if(room==null)return false;
+            double rms=Math.Sqrt(x.Sum(v=>(double)v*v)/x.Length);near.Hear(x,rms);
+            room.Push(x,rms,near.Behind,near.Voice);room.Reading.Wait();
+            bool said=room.Heard!=before;before=room.Heard;return said;
+        }
+        public void Dispose()=>room?.Dispose();
+#else
+        internal bool Push(float[] x)=>false;
+        public void Dispose(){}
+#endif
+    }
     static string Heard(){string all=string.Join(" / ",careful);careful.Clear();return all;}
     internal static void Cost(){if(reads>0)Console.WriteLine($"COST\t{reads}\t{took/reads:0}");}
     static float[] Noise(int n,int seed){var r=new Random(seed);var x=new float[n];double low=0;for(int i=0;i<n;i++){low+=((r.NextDouble()-.5)*.012-low)*.3;x[i]=(float)low;}return x;}
     /// <summary>One recording in pieces of 32 ms, as the app hears it. Gives what the movement did and when.</summary>
     static string Play(OnlineRecognizer hear,float[] sound,string kind,int from,int to){
-        using var s=hear.CreateStream();var quick=new QuickWord(hear,Careful);var join=new GlideWords(kind);string last="";
-        bool moves=true,before=true,ended=false,did=false;double speed=1,at=-1;var log=new List<string>();var raw=new List<string>();double stood=0;
+        using var s=hear.CreateStream();using var second=new Second();var quick=new QuickWord(hear,Careful,second.Filter);var join=new GlideWords(kind);string last="";
+        bool moves=true,before=true,ended=false,did=false;double speed=1,at=-1;var log=new List<string>();var raw=new List<string>();double stood=0;var doubt=new DoubtfulPause();bool went=false;
         void Told(string? told,int now,string way){
             if(told==null || ended)return;
             var g=GlideSteer.Read(told,true,kind);bool old=moves;
-            if(g==null){moves=before;speed=1;}
+            if(g is {Maybe:true}){if(moves){moves=false;doubt.Starts(now/16);}}
+            else doubt.Ends();
+            if(g is {Maybe:true}){}
+            else if(g==null){moves=before;speed=1;}
             else if(g.Stop){ended=true;moves=false;}
             else{moves=g.Moves??before;if(g!=GlideSteer.Nothing && g.Moves!=false)did=true;speed=g.Speed;}
-            log.Add($"{(now-to)/16}{way}:{told.ToLowerInvariant()}{(moves?"":"#")}");
+            log.Add($"{(now-to)/16}{way}:{told.ToLowerInvariant()}{(moves?"":"#")}");if(!moves)went=false;
             if(old && !moves)at=(now-to)/16.0;
         }
         const int Piece=512;int quiet=0;
@@ -164,10 +200,14 @@ static class Stops
             s.AcceptWaveform(16000,x);while(hear.IsReady(s))hear.Decode(s);
             string text=hear.GetResult(s).Text.Trim();
             foreach(string soon in quick.Push(x)){raw.Add(soon.ToLowerInvariant());Told(join.Take(soon,false,true),now,"q");}
+            if(second.Push(x)){raw.Add("(second)");Told(join.Take(GlideWords.Unknown,false,true),now,"r");}
             if(text!="" && text!=last){last=text;Told(join.Take(text,false,false),now,"p");}
             if(hear.IsEndpoint(s)){if(last!=""){quick.Ended(last);raw.Add("="+last.ToLowerInvariant());Told(join.Take(last,true,false),now,"f");before=moves;}last="";hear.Reset(s);}
+            if(!ended && doubt.Over(now/16)){moves=before=true;went=true;log.Add($"{(now-to)/16} goes on");}
             if(!moves)stood+=.032;
+            // What the music did before the word says nothing about the word.
+            if(from>0 && now>=from && now<from+Piece && (ended || !moves)){moves=before=true;ended=false;join=new(kind);doubt=new();log.Add("(on again)");}
         }
-        return $"{(ended?"stop":!moves?"pause":did?"other":"none")}\t{at:0}\t{stood:0.0}\t{string.Join(" | ",log.TakeLast(9))}\t{string.Join(" / ",raw)}\t{Heard()}";
+        return $"{(ended?"stop":!moves?"pause":went?"went":did?"other":"none")}\t{at:0}\t{stood:0.0}\t{string.Join(" | ",log.TakeLast(9))}\t{string.Join(" / ",raw)}\t{Heard()}";
     }
 }

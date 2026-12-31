@@ -43,7 +43,8 @@ internal interface IWindowsHardware
     string Sound();
     void Unmute();
     /// <summary>Minimizes every window, or puts those windows back. Closes nothing.</summary>
-    void ShowDesktop(bool show);
+    /// <summary>What was seen afterwards.</summary>
+    Task<string> ShowDesktop(bool show,CancellationToken token);
 }
 
 internal sealed class WindowsHardware:IWindowsHardware
@@ -67,7 +68,8 @@ internal sealed class WindowsHardware:IWindowsHardware
     }
     public string Sound()=>Actions.Volume.Read().Text;
     public void Unmute()=>Actions.Volume.Apply("unmute",0);
-    public void ShowDesktop(bool show)
+    public Task<string> ShowDesktop(bool show,CancellationToken token)=>Desktop.DesktopSeen(show,()=>MinimizeAll(show),token);
+    static void MinimizeAll(bool show)
     {
         dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application",true)!)!;
         try{if(show)shell.MinimizeAll();else shell.UndoMinimizeALL();}
@@ -156,7 +158,10 @@ internal sealed class WindowsHardware:IWindowsHardware
     public async Task<IReadOnlyList<IWindowsPlayer>> Players(CancellationToken token)
     {
         var manager=await GlobalSystemMediaTransportControlsSessionManager.RequestAsync().AsTask(token);
-        return manager.GetSessions().Select(s=>new Player(s)).ToArray();
+        // The one that the media keys would reach comes first.
+        string? now=null;
+        try{now=manager.GetCurrentSession()?.SourceAppUserModelId;}catch(Exception e)when(e is COMException or InvalidOperationException){}
+        return manager.GetSessions().OrderByDescending(s=>now!=null && s.SourceAppUserModelId==now).Select(s=>new Player(s)).ToArray();
     }
     sealed class Player(GlobalSystemMediaTransportControlsSession session):IWindowsPlayer
     {
@@ -165,14 +170,15 @@ internal sealed class WindowsHardware:IWindowsHardware
             PlaybackStatus.Playing=>PlayerState.Playing,PlaybackStatus.Paused=>PlayerState.Paused,
             PlaybackStatus.Stopped or PlaybackStatus.Closed=>PlayerState.Stopped,_=>PlayerState.Other};
         public bool Can(string action)=>session.GetPlaybackInfo()?.Controls is {} c && action switch{
-            "play"=>c.IsPlayEnabled,"pause"=>c.IsPauseEnabled,"next"=>c.IsNextEnabled,_=>c.IsPreviousEnabled};
+            "play"=>c.IsPlayEnabled,"pause"=>c.IsPauseEnabled,"next"=>c.IsNextEnabled,"replay"=>c.IsPlaybackPositionEnabled,_=>c.IsPreviousEnabled};
         public async Task<string> Title(CancellationToken token){
             var media=await session.TryGetMediaPropertiesAsync().AsTask(token);
             string title=Plain(media?.Title),artist=Plain(media?.Artist);
             return title==""?"":artist==""?title:title+" by "+artist;
         }
         public Task<bool> Send(string action)=>(action switch{
-            "play"=>session.TryPlayAsync(),"pause"=>session.TryPauseAsync(),"next"=>session.TrySkipNextAsync(),_=>session.TrySkipPreviousAsync()}).AsTask();
+            "play"=>session.TryPlayAsync(),"pause"=>session.TryPauseAsync(),"next"=>session.TrySkipNextAsync(),
+            "replay"=>session.TryChangePlaybackPositionAsync(session.GetTimelineProperties()?.StartTime.Ticks??0),_=>session.TrySkipPreviousAsync()}).AsTask();
     }
     // Titles come from web pages and files. Show them as short, plain text only.
     internal static string Plain(string? text)

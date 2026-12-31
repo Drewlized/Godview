@@ -8,6 +8,7 @@ public static partial class Desktop {
     internal static bool OverlapsWindow(nint overlay,nint target) =>
         target!=0 && target!=overlay && IsWindowVisible(target) && !IsIconic(target)
         && Overlap(Bounds(overlay),Bounds(target))>0;
+    internal static bool InFront(nint window)=>GetForegroundWindow()==window;
 }
 internal sealed class ClearView : IDisposable {
     private Window? window;
@@ -15,15 +16,19 @@ internal sealed class ClearView : IDisposable {
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool ShowWindow(nint h,int mode);
     ClearView(Window? w){
         window=w;
-        if(w!=null){handle=new WindowInteropHelper(w).Handle;ShowWindow(handle,0);}
+        if(w!=null){handle=new WindowInteropHelper(w).Handle;ShowWindow(handle,0);HiddenCover.Note();}
     }
     public static async Task<ClearView> Begin(Window window,nint target,CancellationToken token){
         token.ThrowIfCancellationRequested();
         bool overlaps=window.IsVisible && window.Opacity>0 &&
             Desktop.OverlapsWindow(new WindowInteropHelper(window).Handle,target);
+        bool front=overlaps && Desktop.InFront(new WindowInteropHelper(window).Handle);
         var view=new ClearView(overlaps?window:null);
         try {
-            if(overlaps)await Task.Delay(85,token);
+            // Hiding takes effect at once for clicks and control reads, so only two things
+            // still wait: Windows choosing the next window in front, and copies of the
+            // screen, which wait in HiddenCover.Settle.
+            if(overlaps && front)await Task.Delay(85,token);
             return view;
         } catch {view.Dispose();throw;}
     }

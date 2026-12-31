@@ -6,16 +6,31 @@ const backlog=read('docs/BACKLOG.md');
 const rows=[...backlog.matchAll(/^\| (P[0-2]-\d+) \| ([^|]+) \| (.+) \|\r?$/gm)]
   .map(m=>({id:m[1],title:m[2].trim(),acceptance:m[3].trim()}));
 const evidence=JSON.parse(read('docs/roadmap-evidence.json'));
+function evidenceLinks(record){
+  const latest=record.additionalEvidence?.findLast(entry=>entry.evidence)?.evidence;
+  return [...new Set([record.evidence,latest].filter(Boolean))];
+}
 function validate(items,records){
   const ids=new Set(items.map(x=>x.id));
   if(ids.size!==items.length || ids.size===0)throw Error('Missing or duplicate backlog IDs');
   for(const [id,r] of Object.entries(records)){
     if(!ids.has(id))throw Error('Unknown evidence ID '+id);
     if(!['open','in-progress','verified'].includes(r.status))throw Error('Invalid status '+id);
+    if(r.additionalEvidence!==undefined && !Array.isArray(r.additionalEvidence))
+      throw Error('Invalid additional evidence list for '+id);
+    for(const entry of [r,...(r.additionalEvidence||[])]){
+      // Some legacy measurements are self-contained. Check every supplied file link.
+      if(entry.evidence===undefined)continue;
+      const ref=entry.evidence;
+      if(typeof ref!=='string' || !ref || /[()\\\s]/.test(ref))throw Error('Invalid evidence link for '+id);
+      const file=path.resolve(root,ref.split('#')[0]);
+      if(!file.startsWith(root+path.sep) || !fs.statSync(file,{throwIfNoEntry:false})?.isFile())
+        throw Error('Missing repository evidence file for '+id+': '+ref);
+    }
     if(r.status==='verified'){
       if(r.scope!=='integrated' || !/^[a-f0-9]{40}$/.test(r.revision||'') ||
          !Array.isArray(r.checks) || !r.checks.length || r.checks.some(x=>typeof x!=='string'||!x.trim()) ||
-         !r.result || !r.limitations || !r.evidence || !fs.existsSync(path.resolve(root,r.evidence.split('#')[0])))
+         !r.result || !r.limitations || !r.evidence)
         throw Error('Verified item requires integrated scope, revision, checks, result, limitations and an existing evidence file: '+id);
     }
   }
@@ -30,7 +45,9 @@ for(const priority of ['P0','P1','P2']){
   for(const r of group){
     const e=evidence[r.id]||{status:'open'};
     output+='- ['+(e.status==='verified'?'x':' ')+'] **'+r.id+' · '+r.title+'** — '+states[e.status];
-    if(e.evidence)output+=' · [Evidence](../'+e.evidence+')';
+    const [primary,latest]=evidenceLinks(e);
+    if(primary)output+=' · [Evidence](../'+primary+')';
+    if(latest)output+=' · [Latest record](../'+latest+')';
     output+='\n';
   }
   output+='\n';
@@ -47,6 +64,11 @@ if(process.argv.includes('--check')){
   assert.throws(()=>validate(test,{'P0-02':{status:'open'}}));
   assert.throws(()=>validate([...test,...test],{}));
   validate(test,{'P0-01':{status:'in-progress'}});
+  const record={status:'in-progress',evidence:'docs/BACKLOG.md',additionalEvidence:[{evidence:'docs/GOAL.md#priority'},{result:'inline'}]};
+  assert.deepStrictEqual(evidenceLinks(record),['docs/BACKLOG.md','docs/GOAL.md#priority']);
+  assert.deepStrictEqual(evidenceLinks({...record,evidence:'docs/GOAL.md#priority'}),['docs/GOAL.md#priority']);
+  for(const evidence of ['docs/does-not-exist.md','../outside.md','docs','',false])
+    assert.throws(()=>validate(test,{'P0-01':{...record,additionalEvidence:[{evidence}]}}),/evidence/);
   console.log('Roadmap validation self-tests passed');
 }else{
   fs.writeFileSync(target,output);

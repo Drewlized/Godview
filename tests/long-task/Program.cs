@@ -2,6 +2,7 @@ using DrewOrbit;
 
 // Usage: dotnet run --project tests/long-task
 // Runs whole jobs against a made-up window. No model, window or input is used.
+LongerJobs.On = true;
 int failed = 0, passed = 0;
 void Check(bool ok, string name) { if (ok) passed++; else failed++; Console.WriteLine((ok ? "PASS " : "FAIL ") + name); }
 const string Next = "Click Button “Next” in Photos", Save = "Click Button “Save” in Photos";
@@ -55,11 +56,25 @@ Check(LongTask.Mark(Tree(rows), "x") == LongTask.Mark(Tree(rows), "y"), "The pic
 Check(LongTask.Mark("1 Pane Game\n", "x") != LongTask.Mark("1 Pane Game\n", "y"), "The picture matters when there are almost none");
 Check(LongTask.Mark(Tree(rows), null) == LongTask.Mark(Tree(rows).Replace("other (3)", "other (4)"), null), "Another window's title is not a change");
 Check(LongTask.Mark(Tree(rows + "Text: 10:41"), null) == LongTask.Mark(Tree(rows + "Text: 10:42"), null), "A clock is not a change");
+bool Moved(string act, string before, string after) { var j = new LongTask(); j.Saw(LongTask.Mark(before, null)); j.Did(act, "x"); j.Saw(LongTask.Mark(after, null)); return j.Changed == true; }
+Check(!Moved("drag", Tree(rows), Tree(rows.Replace("Dog [row", "Dog [focused] [selected] [row"))), "A drag that only selected the row moved nothing");
+Check(Moved("key", Tree(rows), Tree(rows.Replace("Dog [row", "Dog [selected] [row"))), "The Down key that selects the next row did something");
+Check(!Moved("click", Tree(rows), "Target: Photos\nSome controls unavailable. Use the image.\n"), "A window that can't be read is not progress");
+LongerJobs.On = false;
+{
+    var j = new LongTask(); int n = 0; string end = "";
+    for (; n < 40; n++) { j.Saw("view " + n); if (j.Refuse("click", "Click " + n) is { } why) { end = why; break; } j.Did("click", "Click " + n); }
+    Check(n == 8 && end.StartsWith("Stopped at eight steps") && !j.NeedsProof, "Switched off, a job ends at eight steps as before");
+    j = new(); j.Saw("a"); j.Did("click", Next); j.Saw("b"); Check(!j.MayRepeat("click", "1", Next) && j.MayRepeat("scroll", "down", Next), "Switched off, nothing but scrolling repeats");
+}
+LongerJobs.On = true;
 Check(LongTask.Mark(Tree(rows), null) != LongTask.Mark(Tree(rows.Replace("Dog [row", "Dog [selected] [row")), null), "A new selection is a change");
-Check(LongTask.Mark(Tree(rows), null).Length == 64, "Only a fingerprint is kept, not what the window says");
+Check(LongTask.Mark(Tree(rows), null)is { Length: 129 } mark && !mark.Contains("Dog"), "Only a fingerprint is kept, not what the window says");
 
 // What the planner and the person are told.
 {
+    Check(LongTask.Unfinished(["Click Library."], "Why.") == "I did one step: Click Library. The rest isn’t done. Why.", "A model that fails after one step");
+    Check(LongTask.Unfinished(["A", "B", "C", "D"], "Why.") == "I did 4 steps. The last ones: B; C; D. The rest isn’t done. Why.", "And after several");
     var job = new LongTask(); job.Saw("a"); job.Did("click", Next); job.Saw("a");
     Check(job.Log()[0] == Next + " (nothing visible changed)", "The planner hears that a step showed nothing");
     Check(job.Doubt("Photo 9 is left.") && job.Log()[^1].Contains("Photo 9") && !job.Doubt("Still."), "One second try after a doubtful finish, then it says so");

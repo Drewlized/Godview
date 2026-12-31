@@ -2,13 +2,72 @@ name: Live mode on real windows
 on:
   push:
     branches: [windows-tests/live-mode]
-  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: windows-tests-live-mode
+  group: live-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  slide:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: pwsh -NoProfile -File tests/live-mode/windows/LiveTrial.ps1 -DisposableSession -Slide
+  live-speed:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Mouse actions
+        run: dotnet run -c Release --project tests/mouse-actions
+      - name: The silent speed test in this version
+        if: always()
+        shell: pwsh
+        run: |
+          dotnet build -c Release tests/live-speed; if ($LASTEXITCODE) { throw 'Build failed' }
+          dotnet run --no-build -c Release --project tests/live-speed; "exit $LASTEXITCODE"
+          Get-ChildItem . -Recurse -Filter result.txt | ForEach-Object { "== $_"; Get-Content $_ }
+      - name: The same on plain main, the version for a real PC
+        if: always()
+        shell: pwsh
+        run: |
+          git fetch -q --depth 1 https://github.com/Drewlized/Godview main; git worktree add -q --detach ../plain FETCH_HEAD; $p = "$PWD/tests/windows-trial/pc-speed.patch"; Set-Location ../plain
+          git apply $p; if ($LASTEXITCODE) { throw 'The patch does not fit main' }; git log -1 --format='main is %h'; git status --short
+          dotnet build -c Release tests/live-speed; if ($LASTEXITCODE) { throw 'Build failed' }
+          dotnet run --no-build -c Release --project tests/live-speed; "exit $LASTEXITCODE"
+          Get-ChildItem . -Recurse -Filter result.txt | ForEach-Object { "== $_"; Get-Content $_ }
+  live:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      # A pretend sound card, VB-CABLE (donationware), so that a program's sound can be heard. This computer is thrown away afterwards.
+      - run: |
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip -OutFile cable.zip
+          Expand-Archive cable.zip cable
+          $cert = (Get-AuthenticodeSignature (Get-ChildItem cable/*.cat | Select-Object -First 1)).SignerCertificate
+          $store = [Security.Cryptography.X509Certificates.X509Store]::new('TrustedPublisher','LocalMachine'); $store.Open('ReadWrite'); $store.Add($cert); $store.Close()
+          $p = Start-Process cable/VBCABLE_Setup_x64.exe '-i','-h' -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill(); 'The installer did not end by itself' }
+          Start-Service Audiosrv -ErrorAction SilentlyContinue; Start-Sleep 3
+          Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
+      - run: pwsh -NoProfile -File tests/live-mode/windows/LiveTrial.ps1 -DisposableSession
   glide:
     runs-on: windows-2025
     timeout-minutes: 20
@@ -30,3 +89,62 @@ jobs:
           Start-Service Audiosrv -ErrorAction SilentlyContinue; Start-Sleep 3
           Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
       - run: pwsh -NoProfile -File tests/live-mode/windows/LiveTrial.ps1 -DisposableSession -Glide
+  arena:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: pwsh -NoProfile -File tests/live-mode/windows/ArenaTrial.ps1 -DisposableSession
+  own-checks:
+    # The app's own checks (--verify), of this version and of main for comparison.
+    name: own-checks-live-${{ matrix.live }}
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        live: ['off', '1']
+    env:
+      ORBIT_LIVE_MODE: ${{ matrix.live == '1' && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          if ($false) { git rm -rqf src; git checkout -q 20430f8e177ba372a30af7c0fe601ff47d177290 -- src; if ($LASTEXITCODE) { throw 'No main' } }
+          function Check($name) {
+            dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o "artifacts/$name"
+            if ($LASTEXITCODE) { throw 'Build failed' }
+            New-Item -ItemType Directory -Force "out/$name" | Out-Null
+            $p = Start-Process (Resolve-Path "artifacts/$name/Godview.exe") -ArgumentList '--verify' -WorkingDirectory "out/$name" -PassThru; $null = $p.Handle
+            if (!$p.WaitForExit(480000)) { $p.Kill($true); 'TIMEOUT' }
+            $t = @(Get-Content "out/$name/verification.txt")
+            "== $name exit $($p.ExitCode), passed $(@($t -match '^PASS').Count), failed $(@($t -match '^(FAIL|WRONG)').Count), complete $($t -contains 'COMPLETE')"
+            $t | Where-Object { $_ -notmatch '^PASS' } | Select-Object -First 80
+            '-- last lines'; $t | Select-Object -Last 4
+            return
+          }
+          $first = Check 'as-is'; $first
+          if ($first -match 'complete True') { exit 0 }
+          # The first failure ends the checks. Go on after each one to see them all.
+          $f = 'src/Verify.cs'; $s = [IO.File]::ReadAllText("$PWD/$f"); $old = 'if(!valid)throw new Exception(name);'
+          if (!$s.Contains($old)) { throw 'The check has another form' }
+          [IO.File]::WriteAllText("$PWD/$f", $s.Replace($old, 'if(!valid){Log("WRONG  "+name);Environment.ExitCode=1;return;}'))
+          Check 'all'; exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: own-checks-live-${{ matrix.live }}
+          path: out/
+          retention-days: 14
+

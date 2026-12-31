@@ -52,12 +52,13 @@ public partial class Popup
         if(glide is {} moving){
             if(IsEcho(words) && !StopWords(words))return true;
             // Any other way to say stop goes to the ordinary stop as well.
-            if(!StopWords(words)){if(glideWords.Take(words,final,quick) is not {} said)return true;words=said;}
+            if(!StopWords(words)){if(glideWords.Take(words,final,quick) is not {} said){if(final)Ended();return true;}words=said;}
             glideTail=Now;
             if(StopWords(words))words="stop";
             moving.Tell(new(words,final,glideSentence,Environment.TickCount64));
-            if(final){glideSentence++;glideTail=0;heard="";}
+            if(final)Ended();
             return true;
+            void Ended(){glideSentence++;glideTail=0;heard="";}
         }
         // The rest of the word that ended it is no new request.
         if(glideTail==0 || Now-glideTail>2500){glideTail=0;return false;}

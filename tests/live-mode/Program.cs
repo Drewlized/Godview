@@ -7,6 +7,7 @@ int passed=0,failed=0;
 void Check(bool ok,string what){if(ok)passed++;else{failed++;Console.WriteLine("FAIL  "+what);}}
 
 if(args is ["sentences",var file]){GlideChecks.Sentences(file);return 0;}
+if(args is ["soak",..])return Soak.Run(args.Length>1?double.Parse(args[1]):60,args.Length>2?int.Parse(args[2]):1,Desktop.LiveRisk);
 if(args.Contains("glide")){
     await GlideChecks.Run(Check,(plan,world,hand)=>new LiveLoop(plan,world,world,null,world,_=>false,note:Environment.GetEnvironmentVariable("NOTE")!=null?Console.WriteLine:null,hold:()=>world.Holding,lastInput:()=>world.Input){Hand=hand});
     Console.WriteLine($"{passed} passed, {failed} failed");return failed;
@@ -205,6 +206,8 @@ for(int trial=0;trial<12;trial++){
     if(Environment.GetEnvironmentVariable("SHOW")=="1" && (hit<want || left.Count>0)){Console.WriteLine("  wanted "+string.Join(" ",notes.Select(m=>$"{m.Kind}{m.Lane}@{m.At:0}")));Console.WriteLine("  pressed "+string.Join(" ",pressed.Select(m=>$"{m.Lane}@{m.At:0}"))+" v "+string.Join(" ",tempo));}
 }
 
+// This version lets only one job use the mouse at a time.
+static async Task<T[]> OneByOne<T>(int first,int count,Func<int,Task<T>> one){var got=new T[count];for(int i=0;i<count;i++)got[i]=await one(first+i);return got;}
 // ---- The loop: it presses what it may, and everything that must stop it does
 LiveControl Deal(bool on=true)=>new("Button","Deal",new(100,100,80,40),on);LiveControl Leave=new("Button","Leave",new(300,100,80,40));
 var deal=LivePlan.Read(Json(),ask)!;
@@ -272,19 +275,19 @@ foreach(var (what,act) in new(string,Action<World>)[]{("stop",w=>w.Stop!.Cancel(
     Check(n==1 && w.Downs==n && !w.IsDown,"matching ends on "+what);
 }
 {
-    var pushes=await Task.WhenAll(Enumerable.Range(20,40).Select(i=>Task.Run(async()=>{
+    var pushes=await OneByOne(20,40,async i=>{
         long from=Environment.TickCount64;var (end,w)=await Play(deal,w=>w.Countdown=i,limit:3500);
-        return (More:w.Downs-w.DownsThen,Took:Environment.TickCount64-from,end.Text,w.IsDown);})));
+        return (More:w.Downs-w.DownsThen,Took:Environment.TickCount64-from,end.Text,w.IsDown);});
     Check(pushes.All(p=>p.Took<3400 && p.More==0 && !p.IsDown && p.Text.Contains("moved the mouse")),
         $"one short push of the mouse ends it, whenever it comes: missed {pushes.Count(p=>p.Took>=3400)} of {pushes.Length}, pressed on {pushes.Count(p=>p.More>0)} times, "+string.Join(" / ",pushes.Select(p=>p.Text).Distinct()));
 }
 {
     // GODVIEW's own clicks hide a turn that comes just before or during them. Here it clicks nearly without a pause, which is the hardest case.
-    var turns=await Task.WhenAll(Enumerable.Range(0,20).Select(i=>Task.Run(async()=>{
+    var turns=await OneByOne(0,20,async i=>{
         int n=0;long from=0;
         var (end,w)=await Play(deal,w=>{Thread.Sleep(150+i*13);n=w.Downs;from=Environment.TickCount64;w.Turning=true;});
         return (More:w.Downs-n,Took:Environment.TickCount64-from,end.Text);
-    })));
+    });
     Console.WriteLine($"      the scroll wheel: {string.Join(" ",turns.Select(t=>t.More).Order())} more clicks, longest {turns.Max(t=>t.Took)} ms");
     Check(turns.All(t=>t.Text.Contains("wheel")) && turns.Max(t=>t.Took)<2000,"the scroll wheel ends it");
 }
@@ -292,6 +295,24 @@ foreach(var (what,act) in new(string,Action<World>)[]{("stop",w=>w.Stop!.Cancel(
 {
     var (_,w)=await Play(deal,w=>{Thread.Sleep(200);w.Swapped=[new("Button","Next page",new(100,100,80,40))];Thread.Sleep(60);int n=w.Clicks.Count;Thread.Sleep(300);w.After=w.Clicks.Count-n;w.Swapped=null;Thread.Sleep(200);w.More=w.Clicks.Count>n;w.Stop!.Cancel();});
     Check(w.After==0 && w.More,"another button in its place isn't pressed, and it goes on when the right one is back");
+}
+{
+    // "Buy now" slides in right after a look has said that all is well: the last one before the press, or the one while the button is down.
+    foreach(int which in new[]{1,2}){
+        int looks=0;
+        var (_,w)=await Play(deal,w=>{w.AfterLook=()=>{if(++looks==which)w.Items=[new("Button","Buy now",new(100,100,80,40))];};Thread.Sleep(500);w.Stop!.Cancel();},_=>false);
+        Check(w.Downs==1 && w.Clicks.Count==0 && w.Beside==1 && !w.IsDown,$"something that slides in after look {which} gets no click: {w.Downs} presses, {w.Clicks.Count} clicks, {w.Beside} let go beside it");
+    }
+    // A button as large as half of the window. The first places beside the old one are still on it.
+    {
+        int looks=0;
+        var (_,w)=await Play(deal,w=>{w.AfterLook=()=>{if(++looks==1)w.Items=[new("Button","Buy now",new(0,40,640,150))];};Thread.Sleep(400);},Desktop.LiveRisk);
+        Check(w.Downs==1 && w.Clicks.Count==0 && w.Beside==1,$"a large one gets no click either: {w.Clicks.Count} clicks, {w.Beside} let go beside it");
+    }
+    {
+        var (_,w)=await Play(deal,w=>{w.OnDown=()=>w.Stop!.Cancel();Thread.Sleep(400);});
+        Check(w.Downs==1 && w.Clicks.Count==0 && w.Beside==1 && !w.IsDown,$"a stop while the button is down ends that press without a click: {w.Clicks.Count}");
+    }
 }
 {
     var (end,w)=await Play(match,w=>{w.Items=[Text("▲",320,120),..Keys("●","▲")];w.Swapped=[new("Button","▲",new(0,0,640,400)),new("Button","Buy now",new(0,0,640,400))];Thread.Sleep(400);},Desktop.LiveRisk);
@@ -321,13 +342,15 @@ static (long,int) Now((string What,Action<World> Do) way,World w){
 // A press follows from a picture that is some milliseconds old. When the picture is lost in that very moment, this one press still comes.
 // Everything the person does to stop it is asked again right before each press, so there is none after that.
 static int Late(string way)=>way=="the window is gone"?1:0;
+using var mouse=new SemaphoreSlim(1);
 var tests=new List<Task<(string What,bool Quiet,bool Up,long Took,string Text)>>();
 foreach(var way in ways)for(int i=0;i<30;i++){
     int after=60+random.Next(400);
     tests.Add(Task.Run(async()=>{
         long from=0;int presses=0;
+        await mouse.WaitAsync();
         var (end,w)=await Play(deal,w=>{Thread.Sleep(after);(from,presses)=Now(way,w);});
-        long took=Environment.TickCount64-from;await Task.Delay(120);
+        long took=Environment.TickCount64-from;mouse.Release();await Task.Delay(120);
         // A press that was already on its way when the person acted may still have been counted by one.
         return (way.What,w.Downs<=presses+Late(way.What),!w.IsDown,took,end.Text);
     }));
@@ -369,22 +392,33 @@ sealed class World:ILiveEyes,ILiveEars,IMouseWire,ILiveKeys
     internal void Nudge()=>at.Offset(25,10);
     public bool Look(LiveFrame f){if(Blind)return false;f.Size(640,400);f.At=Now;Draw?.Invoke(f);return true;}
     public IReadOnlyList<LiveControl>? Controls()=>Items;
-    public IReadOnlyList<LiveControl>? Under(Point at)=>Dead?null:(Swapped??Items).Where(i=>i.Place.Contains(at)).ToList();
+    public IReadOnlyList<LiveControl>? Under(Point at){var there=Dead?null:(Swapped??Items).Where(i=>i.Place.Contains(at)).ToList();AfterLook?.Invoke();return there;}
     internal readonly List<char> Typed=[];internal Action<LiveFrame>? Draw;
     public bool Press(char key){lock(Gate){Typed.Add(key);Downs++;return true;}}
-    public bool Reaches(Point at)=>!Covered;
+    public bool Reaches(Point at){LastMoment?.Invoke();return !Covered;}
     public int Hear(float[] into,out long when){when=Now;return 0;}
     public Point? Where(){lock(Gate)return at;}
     public bool Down(bool right){lock(Gate)return IsDown && !right;}
-    internal int Countdown=-1,DownsThen;
+    internal int Countdown=-1,DownsThen;internal Action? OnDown,LastMoment,AfterLook;internal Action<string>? OnClick;LiveControl? pressed;internal int Beside;
     // One short push, right after the last look at the mouse and before GODVIEW's own next movement.
     public bool Others(bool? holding){lock(Gate){bool held=Key || holding==null && IsDown;if(Countdown>0 && --Countdown==0){DownsThen=Downs;Nudge();}return held;}}
     public nint Front(){lock(Gate)return Window;}
     public bool Send(Point? to,bool? press,bool right){lock(Gate){
         if(to is {} p)at=p;
-        if(press==true){IsDown=true;Downs++;}
-        if(press==false){IsDown=false;Clicks.Add(Items.FirstOrDefault(i=>i.Place.Contains(at))?.Name??"nothing");}
+        // As in Windows and on pages: only a control that was pressed and let go is clicked, and beside it nothing is.
+        LiveControl? Hit()=>(Swapped??Items).FirstOrDefault(i=>i.Place.Contains(at));
+        if(press==true){IsDown=true;Downs++;pressed=Hit();OnDown?.Invoke();}
+        if(press==false && IsDown){
+            IsDown=false;var hit=Hit();
+            if(hit?.Name!=pressed?.Name || hit?.Place!=pressed?.Place)Beside++;else{Clicks.Add(hit?.Name??"nothing");OnClick?.Invoke(hit?.Name??"nothing");}
+        }
         return true;}}
     public void Wait(int ms)=>Thread.Sleep(ms);
+    public IDisposable? Listen(Point at)=>null;
+    public Point? Taken()=>null;
+    public bool Pressed(bool right)=>false;
+    nint IMouseWire.Under(Point p)=>1;
+    public void Cancel(nint window){}
+    public bool Dragging(nint window)=>false;
     public long Now=>Environment.TickCount64;
 }

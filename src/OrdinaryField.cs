@@ -35,7 +35,7 @@ public static partial class Desktop
             if(((ValuePattern)pattern).Current.IsReadOnly)return false;
         }else if(kind!=ControlType.Edit && ProcessName(pid) is not ("winword" or "wordpad"))return false;
         // Typing over selected text would delete it.
-        if(field.TryGetCurrentPattern(TextPattern.Pattern,out var words) && ((TextPattern)words).GetSelection().Any(r=>r.GetText(1).Length>0))return false;
+        if(HasSelection(field)==true)return false;
         string name=field.Current.Name??"";
         return OrdinaryField(ProcessName(pid),name,name+" "+field.Current.HelpText+" "+field.Current.AutomationId,value);
     }

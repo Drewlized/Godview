@@ -121,7 +121,12 @@ internal static partial class Obstruction {
         using var input=JsonDocument.Parse(text);
         return input.RootElement.GetProperty("currentView").GetString()!;
     }
+    internal static bool NoPicture;
     static void CheckUnpictured(nint h){
+        NoPicture=true;
+        try{CheckWithoutPicture(h);}finally{NoPicture=false;}
+    }
+    static void CheckWithoutPicture(nint h){
         File.Delete("clicks");
         string reason="";
         try{Operator.Capture(h);}catch(InvalidOperationException e){reason=e.Message;}

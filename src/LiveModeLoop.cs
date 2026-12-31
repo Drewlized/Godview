@@ -145,7 +145,7 @@ internal sealed partial class LiveLoop
         Point origin=frame.Origin;var size=new Size(frame.Width,frame.Height);
         var at=new Point(origin.X+place.X+place.Width/2,origin.Y+place.Y+place.Height/2);
         var wire=new Watched(mouse,pointer,lastInput,inputAt,actedAt);
-        try{MouseGesture.Click(wire,at,1,false,Ready,token);}
+        try{MouseGesture.Click(wire,at,1,false,Ready,token,Beside(),Still);}
         catch(HeldBackException e){
             Acted();note?.Invoke("not clicked: "+e.Message);
             if(e.Silent && ++unanswered>=3)throw new InputTakeoverException("The window doesn’t say what is under the mouse, so I stopped.",StopReason.TargetChanged);
@@ -166,6 +166,48 @@ internal sealed partial class LiveLoop
             if(!eyes.Look(frame))throw new InputTakeoverException("I can’t see the window any more, so I stopped.",StopReason.NotInFront);
             if(!eyes.Reaches(at))throw new InputTakeoverException("Something covers the place I wanted to click, so I stopped.",StopReason.Covered);
             if(frame.Origin!=origin || frame.Width!=size.Width || frame.Height!=size.Height)throw new HeldBackException("the window moved");
+            Right(false);
+            if(hold?.Invoke()==true)throw new HeldBackException("a possible stop is checked");
+            if(lastInput!=null && lastInput()!=input){
+                // The mouse may tremble. More than that is seen as a movement.
+                if(mouse.Where()==at)throw new InputTakeoverException("You used the scroll wheel or a key, so I stopped.",StopReason.UnknownInput);
+            }
+        }
+        // Once more, with the button already down. A page can change in the few milliseconds after the last look, and a "Buy" can slide in.
+        // A button acts when it is let go on it. So the mouse goes beside it first, and nothing has been clicked.
+        void Still(HeldButton button){
+            try{
+                if(!eyes.Reaches(at))throw new InputTakeoverException("Something covers the place I wanted to click, so I stopped.",StopReason.Covered);
+                Right(true);
+                if(hold?.Invoke()==true)throw new HeldBackException("a possible stop is checked");
+            }catch(Exception e) when(e is HeldBackException or InputTakeoverException){
+                note?.Invoke("let go beside it: "+e.Message);
+                if(Free() is {} free)button.LetGoAt(free);
+                throw;
+            }
+        }
+        IEnumerable<Point> Around(){
+            const int off=14;int x=place.X+place.Width/2,y=place.Y+place.Height/2;
+            foreach(var p in new Point[]{new(x,place.Bottom+off),new(x,place.Top-off),new(place.Right+off,y),new(place.Left-off,y),new(x,place.Bottom+off*5),new(x,place.Top-off*5),new(place.Right+off*5,y),new(place.Left-off*5,y)})
+                if(p.X>=4 && p.Y>=4 && p.X<size.Width-4 && p.Y<size.Height-4)yield return new(origin.X+p.X,origin.Y+p.Y);
+            if(!Rectangle.Inflate(place,2,2).Contains(pointer.X-origin.X,pointer.Y-origin.Y))yield return pointer;
+        }
+        // Before the press the list is good enough, and it costs no time.
+        Point? Beside(){
+            var all=Around().ToList();var items=listed.Items;
+            foreach(var p in all)if(!items.Any(c=>(c.Pressable || c.Kind=="Edit") && c.Place.Contains(p.X-origin.X,p.Y-origin.Y)))return p;
+            return all.Count>0?all[^1]:null;
+        }
+        // Now something else is there and may be larger, so each place is asked for. Not for long, because the button is down.
+        Point? Free(){
+            long end=Now+250;
+            foreach(var p in Around()){
+                if(Now>end)break;
+                if(eyes.Reaches(p) && eyes.Under(p) is {} there && !there.Any(c=>c.Pressable || c.Kind is "Password" or "Edit"))return p;
+            }
+            return null;
+        }
+        void Right(bool down){
             var there=eyes.Under(at)??throw new HeldBackException("no answer",true);
             if(name!="" && !Meant(there)){
                 if(there.Any(c=>c.Pressable))throw new HeldBackException("another control is there now");
@@ -175,13 +217,9 @@ internal sealed partial class LiveLoop
             }
             if(there.Any(c=>c.Kind=="Password") || there.FirstOrDefault(c=>c.Pressable && c.Name!="" && risky(c.Name)) is {} asks && asks!=null)
                 throw new InputTakeoverException("What is there now needs your answer first, so I stopped.",StopReason.Other);
-            if(hold?.Invoke()==true)throw new HeldBackException("a possible stop is checked");
-            if(lastInput!=null && lastInput()!=input){
-                // The mouse may tremble. More than that is seen as a movement.
-                if(mouse.Where()==at)throw new InputTakeoverException("You used the scroll wheel or a key, so I stopped.",StopReason.UnknownInput);
-            }
+            // Some buttons turn gray the moment they are pressed. That is still the same button.
+            bool Meant(IReadOnlyList<LiveControl> there)=>there.Any(c=>c.Pressable && (down || c.Enabled) && c.Name.Trim()==name.Trim());
         }
-        bool Meant(IReadOnlyList<LiveControl> there)=>there.Any(c=>c.Pressable && c.Enabled && c.Name.Trim()==name.Trim());
     }
     /// <summary>
     /// The mouse during one click. A movement of GODVIEW's own would cover up what the person did just before it, so this looks once more
@@ -195,7 +233,10 @@ internal sealed partial class LiveLoop
             if(!MouseGesture.Near(now,left))Ended??=new("You moved the mouse, so I stopped.",StopReason.YourInput);
             else if(lastInput?.Invoke() is uint input && input!=inputAt && (int)(input-(uint)sentAt)>16 && now==left)
                 Ended??=new("You used the scroll wheel or a key, so I stopped.",StopReason.UnknownInput);
-            if(Ended!=null && press!=false)throw Ended;
+            var theirs=inner.Taken();
+            if(theirs!=null)Ended??=new("You moved the mouse, so I stopped.",StopReason.YourInput);
+            // The gesture may still put the mouse back to where the person has it.
+            if(Ended!=null && press!=false && (theirs==null || to!=theirs))throw Ended;
             bool sent=inner.Send(to,press,right);
             left=to??now??left;sentAt=inner.Now;inputAt=lastInput?.Invoke()??0;
             return sent;
@@ -206,6 +247,12 @@ internal sealed partial class LiveLoop
         public nint Front()=>inner.Front();
         public void Wait(int ms)=>inner.Wait(ms);
         public long Now=>inner.Now;
+        public IDisposable? Listen(Point at)=>inner.Listen(at);
+        public Point? Taken()=>inner.Taken();
+        public bool Pressed(bool right)=>inner.Pressed(right);
+        public nint Under(Point p)=>inner.Under(p);
+        public void Cancel(nint window)=>inner.Cancel(window);
+        public bool Dragging(nint window)=>inner.Dragging(window);
     }
     sealed class HeldBackException(string why,bool silent=false):Exception(why){internal bool Silent=>silent;}
 

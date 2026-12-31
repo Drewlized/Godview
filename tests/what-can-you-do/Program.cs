@@ -7,7 +7,7 @@ int failed = 0, passed = 0;
 void Check(bool ok, string name) { if (ok) passed++; else failed++; Console.WriteLine((ok ? "PASS " : "FAIL ") + name); }
 string folder = Path.GetFullPath(args[0]);
 AssemblyLoadContext.Default.Resolving += (c, n) => { string f = Path.Combine(folder, n.Name + ".dll"); return File.Exists(f) ? c.LoadFromAssemblyPath(f) : null; };
-var app = Assembly.LoadFrom(Path.Combine(folder, "DrewOrbit.dll"));
+var app = Assembly.LoadFrom(Path.Combine(folder, "Godview.dll"));
 const BindingFlags Any = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, Own = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 Type T(string name) => app.GetType("DrewOrbit." + name, true)!;
 object? Call(string type, string name, params object?[] a) => T(type).GetMethod(name, Any)!.Invoke(null, a);
@@ -17,6 +17,12 @@ string[] places = Enum.GetNames(T("Place"));
 var all = ((Array)T("Abilities").GetField("All", Any)!.GetValue(null)!).Cast<object>().ToArray();
 string Say(object a) => (string)Part(a, "Say")!;
 var works = T("Ability").GetMethod("Works", Own)!;
+
+// New parts are off until the person turns them on, and then their examples are not offered.
+var newWatch = T("NewParts").GetField("Watch", Any)!;
+object watchExample = all.Single(a => Say(a) == "tell me when the download is done");
+Check(works.Invoke(watchExample, null) is false, "Watching is not offered while it is off");
+newWatch.SetValue(null, true);
 
 // Every example must be accepted by the rule that will handle it.
 var elsewhere = new HashSet<string>();
@@ -71,7 +77,7 @@ foreach (var (q, place, want) in new[] { ("crank the audio way up to eleven", "A
     ("shrink all the windows except one", "Anywhere", "minimize this window"), ("repair the network adapter", "Anywhere", "my internet is not working"), ("replace my wallpaper with a beach", "Anywhere", "open background settings"),
     ("add a tab group", "Browser", "open a new tab"), ("freeze the playback", "YouTube", "pause the video") })
     Check(Near(q, place, false) == want, $"“{q}” is closest to “{want}”, got “{Near(q, place, false)}”");
-foreach (var (q, place, want) in new[] { ("highlight the first paragraph of text", "Text", "select all"), ("click the blue link", "Browser", windows ? "show numbers" : "open the second link"), ("tell me once the upload is done", "Anywhere", "tell me when Done appears") })
+foreach (var (q, place, want) in new[] { ("highlight the first paragraph of text", "Text", "select all"), ("click the blue link", "Browser", "open the second link"), ("tell me once the upload is done", "Anywhere", "tell me when Done appears") })
     Check(Near(q, place, true) == want, $"After a failed step, “{q}” is closest to “{want}”, got “{Near(q, place, true)}”");
 Check(Near("add a tab group", "Text", false) != "open a new tab", "A browser example is not suggested in Word");
 Check(Near("crank the audio way up to eleven", "Anywhere", false, false) == null, "Nothing that needs automatic actions is suggested while they are off");
