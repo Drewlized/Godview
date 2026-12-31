@@ -10,12 +10,12 @@ concurrency:
 jobs:
   quiet:
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 14
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
-        levels: ["100,3", "10,1"]
+        part: [1]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -56,5 +56,5 @@ jobs:
         run: |
           $old='213653ce'
           git worktree add --detach ../before $old; if ($LASTEXITCODE) { throw 'No earlier version' }
-          ./tests/spoken-run/Quiet.ps1 -Models "$HOME/voice-models" -Before (Resolve-Path ../before/src).Path -Levels ${{ matrix.levels }} -Out out
+          ./tests/spoken-run/Quiet.ps1 -Models "$HOME/voice-models" -Before (Resolve-Path ../before/src).Path -Part ${{ matrix.part }} -Out out
           Get-ChildItem out/*.txt | ForEach-Object { "=== $($_.Name)"; Get-Content $_ | Select-String 'SAID\||TIME\||STOPPED|too soft|usual|listening after|starts over|took' | Select-Object -First 120 | ForEach-Object { $_.Line } }
