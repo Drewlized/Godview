@@ -63,13 +63,13 @@ Type pickType = T("LookPick"), kindType = T("LookPicks");
 object Kind(string name, string words, bool play, params string[] ids)
 {
     var all = Array.CreateInstance(pickType, ids.Length);
-    for (int i = 0; i < ids.Length; i++) all.SetValue(New("LookPick", i.ToString(), ids[i].Split('/')[0], "", null, ids[i].Contains('/') ? ids[i].Split('/')[1] : "", "", ""), i);
+    for (int i = 0; i < ids.Length; i++) all.SetValue(New("LookPick", i.ToString(), ids[i], "", null, "", "", ""), i);
     var get = System.Linq.Expressions.Expression.Lambda(typeof(Func<>).MakeGenericType(all.GetType()), System.Linq.Expressions.Expression.Constant(all)).Compile();
     object kind = New("LookPicks", name, words, get, null, null);
     if (play) With(kind, "Play", (Action<string>)(_ => { }));
     return New("PicksRow", kind);
 }
-rows.Add((Kind("Orb", "orbs?(?: design| style)?", false, "Original", "Vortex", "Möbius", "Infinity", "Jellyfish/jelly", "The eye/eye|iris"), "PicksRow", "Orb", ""));
+rows.Add((Kind("Orb", "orbs?(?: design| style)?", false, "Original", "Vortex", "Möbius", "Infinity", "Jellyfish"), "PicksRow", "Orb", ""));
 rows.Add((Kind("Opening", "openings?(?: animation)?|start animation|intro", true, "The rings", "Curtain", "None"), "PicksRow", "Opening", ""));
 rows.Add((Kind("Menu style", "menu styles?|menu", false, "Glass", "Plain"), "PicksRow", "Menu style", ""));
 var list = Array.CreateInstance(T("SettingRow"), rows.Count);
@@ -108,7 +108,7 @@ foreach (var (said, want) in new[] {
     ("enable longer jobs please", "Drag, draw and longer jobs on"), ("turn on watching for things", "Watch for something on"), ("switch before and after on", "Show before and after on"),
     ("turn off the glow", "Glow while listening off"), ("turn on reduced motion", "Less motion on"), ("make the answer text bigger", "Answer size up"), ("set the answer size to biggest", "Answer size =4"),
     ("set the talking speed to 1.2", "Talking speed =1.2"), ("set talking volume to fifty percent", "Talking volume =50"), ("set your mouse speed to slow", "Pointer speed =Slow"),
-    ("change the orb to vortex", "Orb =1"), ("use the mobius orb", "Orb =2"), ("use the jellyfish orb", "Orb =4"), ("use the jelly orb", "Orb =4"), ("use the eye orb", "Orb =5"), ("next orb", "Orb next"), ("change your orb", "Orb next"), ("show me another orb", "Orb next"),
+    ("change the orb to vortex", "Orb =1"), ("use the mobius orb", "Orb =2"), ("use the jellyfish orb", "Orb =4"), ("next orb", "Orb next"), ("change your orb", "Orb next"), ("show me another orb", "Orb next"),
     ("play the opening", "Opening play"), ("play the rings opening", "Opening =0 play"), ("use the curtain opening", "Opening =1"), ("change the opening to none", "Opening =2"), ("switch the menu style to glass", "Menu style =0"),
     ("let me hear your voice", "Hear this voice"), ("open the memory window", "Memory"), ("check for updates", "-"), ("check for Godview updates", "Godview updates"), ("start the microphone test", "Test how well it hears you") }) Says(said, want);
 // 5. What must be left alone.

@@ -89,18 +89,26 @@ float4 eye(float2 p,float2 pixel){
     return float4(aces(c*1.02),open);}
 float4 eyeOrb(float4 at:SV_POSITION):SV_TARGET{float2 p=spot(at.xy);float4 c=eye(place2(p),at.xy);return finish(c.rgb,c.a,p,at.xy);}
 
+// n3 for the star cloud, which needs it 210 times for each point. StarNoise.cs works out h3 at the whole places, and the
+// card smooths between them, so one look takes the place of eight h3. From: the place where that part of the table begins.
+Texture3D<float> whole:register(t2);
+SamplerState linearSampler:register(s0);
+float known(float3 x,float3 from){float3 i=floor(x),f=frac(x);f=f*f*(3-2*f);return whole.SampleLevel(linearSampler,(i-from+f+.5)/float3(34,34,50),0);}
+float still(float3 x){return known(x,-4.);}
 // A cloud of stars held in a glass ball.
 float4 starCloud(float2 p,float2 pixel){
     float r0=.66+.02*level;float r=length(p);float3 c=((float3)(0));float al=0.;
     if(r<r0){float zz=sqrt(r0*r0-r*r);float3 n=float3(p,zz)/r0;float T=1.;
         float sw=t*.16*(1.+2.*thinking);
+        // Two of the noises drift with time. Their parts of the table move along.
+        float drift1=t*.07,drift2=8.-t*.06;float3 from1=floor(drift1)-float3(3,3,37),from2=floor(drift2)-float3(3,3,45);
         for(int i=0;i<30;i++){float z=lerp(zz,-zz,(float(i)+h1(dot(pixel,float2(.071,.0113))))/30.);
             float3 q=float3(p,z)/r0;
             float rr=length(q);q.xy=turn(q.xy,.4);float ry=length(q.xz);q.xz=turn(q.xz,sw+1.7*(1.-ry)*(1.+thinking));
-            float3 w=q*2.3;w+=1.1*float3(n3(w+t*.07),n3(w+4.),n3(w+8.-t*.06));float d=fb3(w*1.25);
+            float3 w=q*2.3;w+=1.1*float3(known(w+drift1,from1),still(w+4.),known(w+drift2,from2));float3 v=w*1.25;float d=.55*still(v)+.28*still(v*2.1+3.)+.17*still(v*4.3+9.);
             float arm=exp(-abs(q.y+.16*sin(q.x*3.+t*.2))*2.1);
             d=1.25*smoothstep(.47,.80,d*.80+.22*arm)*smoothstep(1.,.72,rr)*(1.+.8*level);
-            float hu=n3(w*.62+3.);
+            float hu=still(w*.62+3.);
             float3 k=lerp(float3(1.3,.18,.55),float3(.12,.62,1.25),smoothstep(.36,.62,hu));
             k=lerp(k,float3(1.5,.62,.16),smoothstep(.5,.0,rr)*.85);k*=k*.9+.1;
             k=lerp(k,float3(.15,1.25,.9)*(.5+hu),listening*.5);
@@ -153,7 +161,6 @@ float4 moved(float2 p){if(held>.001)p=p*(1+.05*held)-float2(dx,-dy)*held*.13;ret
 float4 grain(Light i):SV_TARGET{float d=dot(i.shape,i.shape);if(d>1)discard;return i.energy*exp(-d*4.5)*(1-d);}
 float4 thread(Light i):SV_TARGET{float d=i.shape.x*i.shape.x;return i.energy*exp(-4.75*d)*(1-d);}
 Texture2D<float4> tex:register(t0);
-SamplerState linearSampler:register(s0);
 float4 glow(float4 at:SV_POSITION):SV_TARGET{
     float2 u=at.xy/resolution,q=.25/resolution;float4 e=0;
     [unroll]for(int i=0;i<4;i++)e+=.25*tex.SampleLevel(linearSampler,u+q*float2((i&1)?1:-1,(i&2)?1:-1),samples-1);

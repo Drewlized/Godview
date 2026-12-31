@@ -216,9 +216,15 @@ public partial class Popup{
         });
         yield return ("stop with the button",3,()=>DayStop("stop with the button",false));
         yield return ("settings",2,async()=>{
-            TaskAction("--settings");bool open=await DayUntil(()=>Options.IsVisible,3000);
-            foreach(int page in new[]{1,2,3,0}){Switch(page);await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);}
-            CloseOptions();SetMini(true);DayResult("settings",open && !Options.IsVisible && mini);
+            // The panel, page by page, and then the full menu behind it.
+            TaskAction("--settings");bool open=await DayUntil(()=>PanelOpen,3000);
+            if(open)foreach(var page in PanelPages()){panel?.Go(page.Name);await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);}
+            panel?.Leave();bool left=await DayUntil(()=>panel==null,3000);
+            FullMenu(1);bool full=Options.IsVisible;
+            foreach(int page in new[]{2,3,0}){Switch(page);await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);}
+            CloseOptions();SetMini(true);
+            bool good=open && left && full && !Options.IsVisible && mini;
+            DayResult("settings",good,good?null:$"panel opened {open}, closed {left}, full menu {full}, closed {!Options.IsVisible}, small bar {mini}");
         });
         yield return ("engine after a rest",2,async()=>{
             StandIn.Behave("resting");Brain.RestAfterMs=0;

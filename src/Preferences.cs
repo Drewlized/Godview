@@ -70,6 +70,20 @@ public partial class Popup
             : "";
         Examples.Text="Live voice sees all displays. Esc stops capture.";
         AudioSetup.Restore(voice);
+        if(!persistenceCloseGuardAttached)
+        {
+            Closing+=(_,args)=>{
+                if(loaded && !check && !fieldMode && !Save())
+                {
+                    args.Cancel=true;
+                    if(!Options.IsVisible)Settings(this,new RoutedEventArgs());
+                }
+            };
+            persistenceCloseGuardAttached=true;
+        }
+        RestorePace(p);RestoreReply(p);RestoreOpening(p);RestoreShortcut(p);RestoreCalls(p);RestorePower(p);voice.Loudness=p.VoiceLoudness;SetLook();GlowButtons(); SoundIcon();
+        // Everything above sets controls too. Only what the person changes from here on may replace a damaged file.
+        preferencesRecoveryAuthorized=false;
         if(preferencesLoadFailed && !preferencesRecoveryTrackingAttached)
         {
             // Track actual user changes after Restore has populated controls. Navigation and Done
@@ -86,18 +100,6 @@ public partial class Popup
                 (RoutedPropertyChangedEventHandler<double>)AuthorizePreferenceRecovery, true);
             preferencesRecoveryTrackingAttached=true;
         }
-        if(!persistenceCloseGuardAttached)
-        {
-            Closing+=(_,args)=>{
-                if(loaded && !check && !fieldMode && !Save())
-                {
-                    args.Cancel=true;
-                    if(!Options.IsVisible)Settings(this,new RoutedEventArgs());
-                }
-            };
-            persistenceCloseGuardAttached=true;
-        }
-        RestorePace(p);RestoreReply(p);RestoreOpening(p);RestoreCalls(p);RestorePower(p);RestoreShortcut(p);voice.Loudness=p.VoiceLoudness;SetLook();GlowButtons(); SoundIcon();
     }
     static string SavedModel(Pref p)=>p.Version<4 && p.Model=="2B"?"8B":
         p.Model is "2B" or "4B" or "27B" or ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu?p.Model:"8B";
@@ -185,7 +187,7 @@ public partial class Popup
             if(preferencesLoadFailed && File.Exists(PrefFile))
                 recoveryBackup=PreserveCorruptPreferences(PrefFile);
             var speaker=savedVoiceUnavailable?savedVoiceIdentity:voice.Selected;
-            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,savedMouseSpeed,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true,FollowWindowsMotion.IsChecked==true,chosenPace?.ToString(),replyChoice,savedShortcut,voice.Loudness,openingChoice,quietCalls,saveBattery);
+            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,savedMouseSpeed,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true,FollowWindowsMotion.IsChecked==true,chosenPace?.ToString(),replyChoice,savedShortcut,voice.Loudness,openingChoice,QuietCalls:quietCalls,SaveBattery:saveBattery);
             AtomicWritePreferences(PrefFile,JsonSerializer.Serialize(prefs));
             if(recoveryBackup!=null)
             {

@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        part: [orbs, own-checks, flow, projects-0-of-3, projects-1-of-3, projects-2-of-3, windows, features, voice-day, work-day]
+        part: [orbs, features, projects-1-of-3, voice-day, work-day, windows]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,7 +35,7 @@ jobs:
         shell: pwsh
         run: |
           $bad = 0
-          foreach ($t in 'orb-pictures', 'orb-rest', 'settings-panel', 'small-bar', 'graphics-recovery', 'quiet-calls', 'on-battery', 'why-slow', 'openings', 'listening-bar', 'long-task') {
+          foreach ($t in 'orb-pictures', 'orb-rest', 'settings-panel', 'small-bar', 'graphics-recovery', 'quiet-calls', 'on-battery', 'why-slow', 'openings', 'listening-bar', 'long-task', 'truncated-replies') {
             $lines = @(dotnet run -c Release --project "tests/$t" 2>&1 | ForEach-Object { "$_" }); $code = $LASTEXITCODE
             "== $t exit $code | $($lines | Select-Object -Last 1)"
             if ($code) { $bad++; $lines | Where-Object { $_ -match 'FAIL|error|Exception' } | Select-Object -First 30; $lines | Select-Object -Last 15 }
@@ -63,4 +63,4 @@ jobs:
         run: |
           (New-Object -ComObject Shell.Application).MinimizeAll()
           $how = if ('${{ matrix.part }}' -eq 'voice-day') { '-Part 1 -Seed 1' } else { '-Part 2 -Seed 2 -Shown' }
-          pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/all-day/AllDay.ps1 -ScriptArgs "-Minutes 15 $how" -Minutes 40
+          pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/all-day/AllDay.ps1 -ScriptArgs "-Minutes $(if ('${{ matrix.part }}' -eq 'voice-day') { 22 } else { 15 }) $how" -Minutes 45

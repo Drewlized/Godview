@@ -60,9 +60,10 @@ public static partial class Desktop
     static string CurrentTabKey(nint h,AutomationElement page)
     {
         try{
-            var tab=StripTabs(Controls(AutomationElement.FromHandle(h),ControlType.TabItem).Where(t=>!t.Current.IsOffscreen),
-                    BoxOf,BoxOf(page))
-                .SingleOrDefault(t=>t.GetCurrentPropertyValue(SelectionItemPattern.IsSelectedProperty) is true);
+            AutomationElement[] tabs;
+            using((tabProperties??=CreateTabProperties()).Activate())tabs=Controls(AutomationElement.FromHandle(h),ControlType.TabItem); // Read just now, in one request.
+            var tab=StripTabs(tabs.Where(t=>!t.Cached.IsOffscreen),t=>BoxOf(t.Cached.BoundingRectangle),BoxOf(page))
+                .SingleOrDefault(t=>t.GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty) is true);
             return tab==null?"":string.Join(".",tab.GetRuntimeId());
         }catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){return "";}
     }

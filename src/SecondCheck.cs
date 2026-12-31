@@ -91,7 +91,8 @@ internal static class SecondCheck
                 // The words themselves, not a part of a longer word.
                 return (" "+string.Join(' ',q.All)+" ").Contains(" "+string.Join(' ',Split(step.Target))+" ",StringComparison.Ordinal)?fine:Ask(step,"untraced");
             case "click":
-                if(Risky(step))return Ask(step,"risky");
+                // "The format menu" is the menu in an editor. Formatting a disk is never asked for as a menu.
+                if(Risky(step) && !(step.Kind=="MenuItem" && string.Join(' ',Split(step.Target))=="format" && System.Text.RegularExpressions.Regex.IsMatch(q.Plain,@"(?i)\bformat menu\b")))return Ask(step,"risky");
                 if(step.Kind is "Button" or "Hyperlink" or "CheckBox" or "RadioButton" && done.Contains(step.Target,StringComparer.OrdinalIgnoreCase) && !q.Repeats(target))
                     return new(Look.Ask,$"Press {Quote(step.Target)} again?","Press","repeat");
                 if(target.Length==0 || !q.English || q.Points || target.Any(q.Says))return fine;

@@ -54,6 +54,9 @@ public partial class Popup
     readonly SemaphoreSlim decodeLock=new(1);
     CancellationTokenSource? live;
     bool Live=>live!=null;
+    // "request → answer". Use LastFor(request) to explain a request, because the answer can hold a page's words.
+    string LastFor(string request)=>LastExchange.For(request,recent,recentPlain);
+    bool recentPlain;
     string recent="",heard="",echo="",earlyDone="",lastLive="";
     long echoEnd,quietUntil,seenAt,issuedAt;
     int phrase;
@@ -367,6 +370,7 @@ public partial class Popup
             if(check)CaptureLive();
             void Ready(){
                 if(engineLoad.IsCompletedSuccessfully){
+                    engineLoad.Result.Hushed=Hushed;
                     // These run on the reading thread.
                     engineLoad.Result.TooLoud=()=>_=Dispatcher.InvokeAsync(()=>{if(live==mic){Flow(phrase,"microphone too loud");MicrophoneTooLoud();}});
                     engineLoad.Result.Lag=(waiting,gone)=>_=Dispatcher.InvokeAsync(()=>{if(live==mic)Lagging(waiting,gone);});
@@ -443,6 +447,7 @@ public partial class Popup
             await Task.Delay(LiveCapture.DelayMs(PictureRate,Now-start),token);
         }}catch(OperationCanceledException)when(token.IsCancellationRequested){}
     }
+    nint sawFront; // For "it": which window is in front, told on once for each change.
     async void CaptureLive()
     {
         if(live==null || mode==4 || standby || numberBoard!=null){windowStats.Reset();return;}
@@ -456,6 +461,7 @@ public partial class Popup
         var h=Desktop.Target(previous);
         if(h!=frameTarget)moments.Clear();
         if(h==0){frameTarget=0;CaptureLabel.Text="No window";return;}
+        if(h!=sawFront){sawFront=h;_=Task.Run(()=>conversation.Saw(h,Desktop.ReadWindow));}
         previous=h;
         if(!LivePictures.Due(NeedsFirstPicture(h),heard.Length>0 && Now-seenAt<4000,Now,Interlocked.Read(ref soundAt))){windowStats.Reset();return;}
         long generation=liveCapture.Generation;
@@ -679,6 +685,7 @@ public partial class Popup
     }
     void OnWords(string words,bool final,float[] samples,CancellationToken token)
     {
+        HearCalm(final,samples);
         if(token.IsCancellationRequested)return;
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
         Hearing(words,final);WordDuringOpening(words);if(!ExactOn)BarHears(Tidy(words));
@@ -849,6 +856,7 @@ public partial class Popup
     void HandleWords(string words,bool final,float[] samples,CancellationToken token,Action<Task>? track=null,CancellationTokenSource? owner=null)
     {
         if(token.IsCancellationRequested)return;
+        if(final)BindCalm(samples);
         // A prefix can still become a noun or discussion. Only mute speech on barge-in.
         if(!final && StopWords(words) && mode!=3)return;
         if(standby){

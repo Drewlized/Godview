@@ -10,7 +10,7 @@
   <Target Name="TakePref" BeforeTargets="CoreCompile;BeforeCompile">
     <PropertyGroup><Body>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../src/Preferences.cs')),'internal sealed record Pref\([^\r\n]*\);').Value)</Body></PropertyGroup>
     <Error Condition="'$(Body)' == ''" Text="Pref was not found in Preferences.cs"/>
-    <WriteLinesToFile File="$(IntermediateOutputPath)Pref.cs" Overwrite="true" Lines="$([MSBuild]::Escape('namespace DrewOrbit%3B public sealed record ReplyChoice(string Look=&quot;Trail&quot;)%3B public sealed record OpeningChoice()%3B public partial class Popup{'));$([MSBuild]::Escape($(Body)));}"/>
+    <WriteLinesToFile File="$(IntermediateOutputPath)Pref.cs" Overwrite="true" Lines="$([MSBuild]::Escape('namespace DrewOrbit%3B public sealed record ReplyChoice(string Look=&quot;Trail&quot;)%3B public sealed record OpeningChoice(string Start=&quot;threads&quot;)%3B public partial class Popup{'));$([MSBuild]::Escape($(Body)));}"/>
     <ItemGroup><Compile Include="$(IntermediateOutputPath)Pref.cs"/></ItemGroup>
   </Target>
   <ItemGroup>

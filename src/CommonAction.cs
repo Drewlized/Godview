@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Automation;
 
 namespace DrewOrbit;
 
@@ -62,7 +63,6 @@ public partial class Popup
         var seen=await Task.Run(()=>Desktop.ReadKeyTarget(target),token).WaitAsync(TimeSpan.FromSeconds(4),token);
         if(!wanted.Fits(seen.App))return null;
         if(wanted.Not(seen.App) is {} no)return no;
-        if(wanted.Kind==CommonAction.Do.Bookmark && CommonAction.OwnKeys(Desktop.Name(target)))return "The bookmark keys do something else on this page, so I pressed nothing.";
         bool leave=wanted.Kind==CommonAction.Do.LeaveFullScreen,screen=leave || wanted.Kind==CommonAction.Do.FullScreen;
         // F11 goes both ways, so look first.
         if(screen && Desktop.FillsScreen(target)!=leave)return leave?seen.App+" isn’t in full screen.":seen.App+" is in full screen already.";
@@ -70,10 +70,10 @@ public partial class Popup
         string ask=wanted.Kind switch{CommonAction.Do.Print=>$"Open the print window in {seen.App}?",CommonAction.Do.Bookmark=>$"Bookmark this page in {seen.App}?",_=>leave?$"Take {seen.App} out of full screen?":$"Make {seen.App} full screen?"};
         return await Everyday(q,null,ask,"Continue",async ct=>{
             await TaskCheckpoint(ct);State(2,"Acting");
+            if(wanted.Kind==CommonAction.Do.Bookmark)return await Task.Run(()=>Desktop.BookmarkPage(key,seen,ct,RequireReadyToDispatch),ct);
             string said=await Task.Run(()=>Desktop.PressKey(key,seen,false,ct,RequireReadyToDispatch),ct);
             if(!said.StartsWith("Pressed ",StringComparison.Ordinal))return said;
             if(wanted.Kind==CommonAction.Do.Print)return $"I asked {seen.App} for its print window. Nothing prints until you choose Print there.";
-            if(wanted.Kind==CommonAction.Do.Bookmark)return $"I pressed the bookmark keys in {seen.App}. It shows where the page is saved.";
             for(int i=0;i<30 && Desktop.FillsScreen(target)==leave;i++)await Task.Delay(50,ct);
             return Desktop.FillsScreen(target)==leave?$"I pressed F11, but {seen.App} didn’t change.":leave?seen.App+" is out of full screen.":seen.App+" is in full screen. Say “take "+seen.App+" out of full screen” to go back.";
         },token);
@@ -82,6 +82,57 @@ public partial class Popup
 
 public static partial class Desktop
 {
+    /// <summary>
+    /// A page can catch Ctrl+D. With the keyboard in the browser's own address bar the browser gets it, so it goes there first,
+    /// and the keys count only when the browser shows its box.
+    /// </summary>
+    internal static string BookmarkPage(KeyRequest key,KeyTarget seen,CancellationToken ct,Action guard)
+    {
+        Focus(seen.Handle);RequireFocus(seen.Handle);ct.ThrowIfCancellationRequested();
+        bool bar=ToAddress(seen.Handle,ct);
+        if(!bar && CommonAction.OwnKeys(Name(seen.Handle)))return "The bookmark keys do something else on this page, so I pressed nothing.";
+        string said=PressKey(key,bar?ReadKeyTarget(seen.Handle):seen,false,ct,()=>{
+            guard();
+            if(bar && !InBrowser(seen.Handle,true))throw Error("The keyboard left the address bar, so I pressed nothing.");
+        });
+        if(!said.StartsWith("Pressed ",StringComparison.Ordinal))return said;
+        for(int i=0;i<30;i++){
+            if(InBrowser(seen.Handle,false))return $"{seen.App} shows its bookmark box. Choose where the page is saved, or press Done.";
+            if(ct.WaitHandle.WaitOne(50))ct.ThrowIfCancellationRequested();
+        }
+        return $"I pressed the bookmark keys in {seen.App}, but I didn’t see its bookmark box. The page may not be saved.";
+    }
+    // Chrome, Edge, Brave and Opera, then Firefox.
+    static bool IsAddress(AutomationElement a)=>a.Current.ClassName=="OmniboxViewViews" || a.Current.AutomationId=="urlbar-input";
+    // The keyboard is in the browser itself, not in the page: in its address bar, or in anything else there.
+    static bool InBrowser(nint h,bool address)
+    {
+        try{
+            var f=AutomationElement.FocusedElement;
+            GetWindowThreadProcessId(h,out uint pid);
+            if(f==null || f.Current.ProcessId!=pid || IsAddress(f)!=address || address && GetForegroundWindow()!=h)return false;
+            // The window itself has the keyboard while nothing in it does.
+            if(!address && f.Current.ControlType==ControlType.Window)return false;
+            for(int i=0;f!=null && i<40;i++,f=TreeWalker.RawViewWalker.GetParent(f))if(f.Current.ControlType==ControlType.Document)return false;
+            return true;
+        }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return false;}
+    }
+    static bool ToAddress(nint h,CancellationToken ct)
+    {
+        try{
+            if(InBrowser(h,true))return true;
+            var bar=AutomationElement.FromHandle(h).FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),
+                new PropertyCondition(AutomationElement.IsOffscreenProperty,false),new OrCondition(new PropertyCondition(AutomationElement.ClassNameProperty,"OmniboxViewViews"),
+                new PropertyCondition(AutomationElement.AutomationIdProperty,"urlbar-input"))));
+            if(bar==null)return false;
+            ct.ThrowIfCancellationRequested();RequireFocus(h);bar.SetFocus();
+            for(int i=0;i<15;i++){
+                if(InBrowser(h,true))return true;
+                if(ct.WaitHandle.WaitOne(20))ct.ThrowIfCancellationRequested();
+            }
+        }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException && !ct.IsCancellationRequested){}
+        return false;
+    }
     [DllImport("user32.dll")] static extern bool LockWorkStation();
     internal static bool LockPc()=>LockWorkStation();
     /// <summary>A maximized window leaves the taskbar or sticks out over the edge. Only full screen is exactly the display.</summary>
