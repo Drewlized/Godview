@@ -124,6 +124,16 @@ static class AcrossTalk
             Fresh("excel");File.WriteAllText(At("Desktop","Letter.pdf"),"old");await p.Say("Put this table in my Word document, save it as a PDF on my desktop and open the folder.");await p.Say("Okay.");await p.Say("Yes.");await p.Say("Undo that.");check(doc.Text==text,"also when it had to ask twice: "+p.Said);
             Names("City|Street","Rome|One","Paris|Two","Oslo|Three");await p.Say("Put this table in my Word document and rename these files from the names in this sheet.");check(doc.Text.Contains("Rome") && p.Asking,"a question after a part that is done: "+p.Said);await p.Say("No.");check(p.Said.EndsWith("Okay. Nothing more was changed."),"no says that something was done: "+p.Said);
             Fresh("excel");p.StopAfter=1;await p.Say("Put this table in my Word document, save it as a PDF on my desktop and open the folder.");check(!File.Exists(At("Desktop","Letter.pdf")) && pc.Did.Count==0,"stop works between the parts: "+p.Shown);
-        }finally{Office.On=was;DirectTurns.Excel=(_,_)=>new ExcelApp();UndoLog.Clear();}
+
+            // With only LibreOffice switched on, an open Microsoft program is never used.
+            Office.Libre=true;Office.Microsoft=false;
+            Fresh("excel");await p.Say("Put this table in my Word document.");check(doc.Text==text && p.Said=="(not mine)","real Excel in front is left alone: "+p.Said);
+            Fresh("excel");await p.Say("Sort by Price highest first.");check(xl.At[(2,1)]=="Desk","its own direct jobs stay: "+p.Said);
+            Fresh("soffice.bin");Desktop.Title="Budget.ods — LibreOffice Calc";await p.Say("Put this table in my document.");check(doc.Text.Contains(cells),"from Calc it works: "+p.Said);
+            Fresh("soffice.bin");Desktop.Open=["winword"];await p.Say("Put this table in my Word document.");check(doc.Text==text && p.Said=="(not mine)","Word is named and open: "+p.Said);
+            Fresh("soffice.bin");Desktop.Open=["winword"];await p.Say("Put this table in my document.");check(doc.Text.Contains(cells),"Word is open and not named: "+p.Said);
+            Desktop.Title="Letter.odt — LibreOffice Writer";Fresh("soffice.bin");Desktop.Open=["excel"];await p.Say("Put the table from my spreadsheet here.");check(doc.Text==text && p.Said=="(not mine)","Excel is open, so it isn't clear which sheet: "+p.Said);
+            Desktop.Open=[];Desktop.Title="";
+        }finally{Desktop.Open=[];Desktop.Title="";Office.On=was;DirectTurns.Excel=(_,_)=>new ExcelApp();UndoLog.Clear();}
     }
 }

@@ -126,14 +126,16 @@ internal sealed class CalcApp:ISheets
         var formulas=List((object?)cells.getFormulaArray());var values=Rows((object?)cells.getDataArray());
         return formulas.Select((row,r)=>List(row).Select((f,c)=>{
             string text=f as string??"";
-            if(text.StartsWith('='))return Outside(text,s=>s.Replace(';',','));
+            // Calc's own words, letter for letter, so that an undo gives back the same formula.
+            if(text.StartsWith('='))return text;
             // Dates and percent come as they look. The number behind it is exact.
             return values[r][c] is double n?n.ToString("R",CultureInfo.InvariantCulture):ExcelJobs.Stored(values[r][c],text,false);
         }).ToArray()).ToArray();
     });
     /// <summary>Changes a formula everywhere except inside quotes.</summary>
     static string Outside(string formula,Func<string,string> change)=>Regex.Replace(formula,"(?<kept>\"(?:[^\"]|\"\")*\"|'(?:[^']|'')*')|[^\"']+|[\"']",m=>m.Groups["kept"].Success?m.Value:change(m.Value));
-    // LibreOffice takes formulas from other programs with semicolons, and a dot after the name of a sheet.
+    public string Spelled(string formula)=>formula.StartsWith('=')?Outside(formula,s=>s.Replace(';',',')):formula;
+    // LibreOffice takes spoken formulas with semicolons, and a dot after the name of a sheet.
     static string Theirs(string cell)=>cell.StartsWith('=')?Outside(cell,s=>s.Replace(',',';').Replace('!','.')):cell;
     /// <summary>The same formula for another cell. What has a $ stays.</summary>
     internal static string Move(string formula,int rows,int cols)=>rows==0 && cols==0?formula:Outside(formula,s=>Regex.Replace(s,@"(?<![A-Za-z0-9_.$])(\$?)([A-Za-z]{1,3})(\$?)(\d{1,7})(?![A-Za-z0-9_(])",m=>{
@@ -164,15 +166,27 @@ internal sealed class CalcApp:ISheets
     public void PutBack(SheetView view,Area area,string[][] formulas)=>Calls.Do(()=>{
         dynamic cells=Range(view,area);
         // All at once it would read "'007" as a number again, so text goes in as text afterwards.
-        cells.setFormulaArray(Grid(area,(r,c)=>formulas[r][c].StartsWith('\'')?"":Theirs(formulas[r][c])));
+        cells.setFormulaArray(Grid(area,(r,c)=>formulas[r][c].StartsWith('\'')?"":formulas[r][c]));
         for(int r=0;r<area.Rows;r++)for(int c=0;c<area.Cols;c++)if(formulas[r][c].StartsWith('\''))cells.getCellByPosition(c,r).setString(formulas[r][c][1..]);
     });
-    public bool BreaksRule(SheetView view,Area area)=>Calls.Do(()=>{
+    static IEnumerable<object> Alike(object cells){dynamic blocks=((dynamic)cells).getCellFormatRanges();for(int i=0,n=Whole((object?)blocks.getCount());i<n;i++)yield return (object)blocks.getByIndex(i);}
+    public SheetLook[] Looks(SheetView view,Area area)=>Calls.Do(()=>Alike((object)Range(view,area)).Select(o=>new SheetLook(Of(((dynamic)o).getRangeAddress()),Whole(Get((dynamic)o,"NumberFormat")))).ToArray());
+    public void Dress(SheetView view,SheetLook[] looks)=>Calls.Do(()=>{
+        if(looks.Length==0)return;
+        dynamic sheet=Sheet(view);
+        // For a mixed range it tells only the look of the first cell, so each one is simply set.
+        foreach(var one in looks)Range(sheet,one.At).setPropertyValue("NumberFormat",one.Form);
+    });
+    // Each block of cells with the same look has one rule.
+    public bool BreaksRule(SheetView view,Area area)=>Calls.Do(()=>Alike((object)Range(view,area)).Any(Breaks));
+    static bool Breaks(object block)
+    {
         // Calc checks its rules only when a person types, and has no question for it. The plain kinds are checked here.
-        dynamic cells=Range(view,area);
+        dynamic cells=block;
         if(Get(cells,"Validation") is not {} found)return false;
         dynamic rule=found;int type=Whole(Get(rule,"Type"));
-        if(type is not (1 or 2 or 5 or 6))return false;
+        // Without its error message a rule only advises.
+        if(type is not (1 or 2 or 5 or 6) || !Yes(Get(rule,"ShowErrorMessage")))return false;
         string a=Text((object?)rule.getFormula1()),b=Text((object?)rule.getFormula2());int how=Whole((object?)rule.getOperator());
         foreach(object?[] row in Rows((object?)cells.getDataArray()))foreach(object? value in row){
             if(value==null)continue;
@@ -189,7 +203,7 @@ internal sealed class CalcApp:ISheets
             if(how switch{1=>n!=low,2=>n==low,3=>n<=low,4=>n<low,5=>n>=low,6=>n>low,7=>two && (n<low || n>high),8=>two && n>=low && n<=high,_=>false})return true;
         }
         return false;
-    });
+    }
     public void Clear(SheetView view,Area area)=>Calls.Do(()=>{Range(view,area).clearContents(Filled);});
     public void CopyDown(SheetView view,Area from,Area all)=>Calls.Do(()=>{
         dynamic sheet=Sheet(view);int have=from.Rows;

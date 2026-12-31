@@ -36,6 +36,11 @@ internal interface ISheets
     string[][] Formulas(SheetView view,Area area);
     void Put(SheetView view,Area area,Entry entry);
     void PutBack(SheetView view,Area area,string[][] formulas);
+    /// <summary>How numbers look, as blocks of cells with the same form. Typing "20%" or a date changes that too.</summary>
+    SheetLook[] Looks(SheetView view,Area area)=>[];
+    void Dress(SheetView view,SheetLook[] looks){}
+    /// <summary>A formula the way the program shows it.</summary>
+    string Spelled(string formula)=>formula;
     /// <summary>True when a rule on the cells does not allow what is in them now.</summary>
     bool BreaksRule(SheetView view,Area area);
     void Clear(SheetView view,Area area);
@@ -62,6 +67,8 @@ internal interface ISheets
     string? Stamp(string path)=>null;
     void Pdf(SheetView view,string path,bool replace)=>throw new InvalidOperationException("I can’t make a PDF here.");
 }
+/// <summary>Cells whose numbers look the same. Form is the program's own number for it.</summary>
+internal readonly record struct SheetLook(Area At,int Form);
 /// <summary>One chart on a sheet. Chosen is the one that the person clicked.</summary>
 internal sealed record SheetChart(string Name,string Title,bool Chosen);
 
@@ -173,7 +180,7 @@ internal sealed partial class ExcelJobs(ISheets excel,nint front)
     {
         var cell=area with{Row2=area.Row1,Col2=area.Col1};
         string f=excel.Formulas(view,cell)[0][0];
-        return DirectStep.Answer(f.StartsWith('=')?$"The formula in {cell} is {Quote(f,300)}.":Empty(f)?$"{cell} is empty.":$"{cell} has no formula. It is {Quote(excel.Texts(view,cell)[0][0],200)}.");
+        return DirectStep.Answer(f.StartsWith('=')?$"The formula in {cell} is {Quote(excel.Spelled(f),300)}.":Empty(f)?$"{cell} is empty.":$"{cell} has no formula. It is {Quote(excel.Texts(view,cell)[0][0],200)}.");
     }
     DirectStep Stat(SheetJob job,SheetView view)=>Where(job.At!,view,area=>{
         string said=job.Text switch{"SUM"=>"sum","AVERAGE"=>"average","MAX"=>"highest value","MIN"=>"lowest value","MEDIAN"=>"median",_=>"number of filled cells"};
@@ -257,7 +264,7 @@ internal sealed partial class ExcelJobs(ISheets excel,nint front)
         var before=excel.Formulas(view,area);
         int full=before.Sum(r=>r.Count(c=>!Empty(c)));
         string? question=null;
-        if(full>0)question=area.Count==1?$"{area} already has {(before[0][0].StartsWith('=')?"the formula "+Quote(before[0][0]):Quote(excel.Texts(view,area)[0][0]))}. {summary}":
+        if(full>0)question=area.Count==1?$"{area} already has {(before[0][0].StartsWith('=')?"the formula "+Quote(excel.Spelled(before[0][0])):Quote(excel.Texts(view,area)[0][0]))}. {summary}":
             $"{Cells(full)} in {area} already {(full==1?"has":"have")} something in {(full==1?"it":"them")}. {summary}";
         return new(){Question=question,Summary=summary,Button=button,Run=gate=>{
             var run=new JobRun(asked,gate);string text="";
@@ -283,7 +290,7 @@ internal sealed partial class ExcelJobs(ISheets excel,nint front)
     /// <summary>Puts one entry in, then looks at what is really there. A result that breaks a rule is taken back.</summary>
     bool Put(JobRun run,SheetView view,Area area,Entry entry,string[][] before,string kind="cells")
     {
-        excel.Put(view,area,entry);
+        looks=excel.Looks(view,area);excel.Put(view,area,entry);
         return Checked(run,view,area,kind,before,after=>Judge(view,area,entry,after),"so I put the old content back");
     }
     string? Judge(SheetView view,Area area,Entry entry,string[][] after)
@@ -292,6 +299,8 @@ internal sealed partial class ExcelJobs(ISheets excel,nint front)
         if(excel.BreaksRule(view,area))return "a rule on that cell doesn’t allow it";
         return entry.Text!="" && after.Any(r=>r.Any(Empty))?excel.Program+" didn’t take it":null;
     }
+    // Read right before each change, because the change itself can give the cells another look.
+    SheetLook[] looks=[];
     /// <summary>
     /// The cells are different from here on. Whatever goes wrong in the check, the report says that they changed
     /// and keeps the old ones.
@@ -299,11 +308,11 @@ internal sealed partial class ExcelJobs(ISheets excel,nint front)
     bool Checked(JobRun run,SheetView view,Area area,string kind,string[][] before,Func<string[][],string?> judge,string taken)
     {
         string name=area.ToString();
-        var change=new JobChange(kind,view.Key,To(view,area),before);
+        var change=new JobChange(kind,view.Key,To(view,area),before){Looks=looks};
         try{
             var after=excel.Formulas(view,area);
             change=change with{After=after};
-            if(judge(after) is {} wrong){excel.PutBack(view,area,before);run.Failed(name,wrong+", "+taken);return false;}
+            if(judge(after) is {} wrong){excel.PutBack(view,area,before);excel.Dress(view,looks);run.Failed(name,wrong+", "+taken);return false;}
             run.Done(name,change);
             return true;
         }catch(InvalidOperationException e){run.Failed(name,"it did change, but I couldn’t check it. "+e.Message.TrimEnd('.'),change);return false;}
@@ -386,7 +395,7 @@ internal sealed partial class ExcelJobs(ISheets excel,nint front)
             int n=0;
             foreach(var part in Blocks(area)){
                 if(part.Row1!=area.Row1 && !run.Next(part.ToString()))continue;
-                excel.Clear(view,part);
+                looks=excel.Looks(view,part);excel.Clear(view,part);
                 if(Checked(run,view,part,"clear",Slice(before,area,part),after=>after.Any(r=>r.Any(c=>!Empty(c)))?excel.Program+" kept some of it":null,"so I put the rest back"))n+=(int)part.Count;
             }
             return n==0?"":$"Cleared {Cells(n)} in {area}."+kept;
@@ -404,7 +413,7 @@ internal sealed partial class ExcelJobs(ISheets excel,nint front)
             foreach(var part in Blocks(rest)){
                 if(part.Row1!=rest.Row1 && !run.Next(part.ToString()))continue;
                 // Each block continues from the row above it, which already has the formula.
-                excel.CopyDown(view,top with{Row1=part.Row1-1,Row2=part.Row1-1},part with{Row1=part.Row1-1});
+                looks=excel.Looks(view,part);excel.CopyDown(view,top with{Row1=part.Row1-1,Row2=part.Row1-1},part with{Row1=part.Row1-1});
                 if(Checked(run,view,part,"cells",Slice(before,rest,part),_=>null,""))n+=(int)part.Count;
                 // The next block copies the row above it, so it needs this one.
                 else break;
@@ -504,7 +513,7 @@ internal sealed partial class ExcelJobs(ISheets excel,nint front)
                 var run=new JobRun($"sort by {name}",gate);string area=view.Data.ToString();
                 if(run.Next(area))try{
                     var before=keep?excel.Formulas(view,view.Data):null;
-                    excel.Sort(view,column.Col1,down);
+                    looks=keep?excel.Looks(view,view.Data):[];excel.Sort(view,column.Col1,down);
                     if(keep)Checked(run,view,view.Data,"sort",before!,_=>null,"");
                     else run.Done(area,new("sort",view.Key,To(view,view.Data)));
                 }catch(InvalidOperationException e){run.Failed(area,e.Message.TrimEnd('.'));}
@@ -548,7 +557,7 @@ internal sealed partial class ExcelJobs(ISheets excel,nint front)
         if(excel.Find(change.From,change.To[..at]) is not {} view)return "that workbook isn’t open";
         if(excel.Blocked(view,area) is {} why)return why.TrimEnd('.');
         if(!Alike(excel.Formulas(view,area),after))return "the cells changed since then";
-        excel.PutBack(view,area,before);
+        excel.PutBack(view,area,before);excel.Dress(view,change.Looks);
         return Alike(excel.Formulas(view,area),before)?null:excel.Program+" didn’t take the old cells back";
     }
 }

@@ -25,7 +25,7 @@ internal sealed record OfficeUndo(string Did,Func<string?>? Back=null,string Why
 /// "made" is a new file, To, that was made from the document From.
 /// "office" is a change in Word or PowerPoint, and Undo says how it goes back.
 /// </summary>
-internal sealed record JobChange(string Kind,string From,string To,string[][]? Before=null,string[][]? After=null,string? Stamp=null){internal OfficeUndo? Undo{get;init;}}
+internal sealed record JobChange(string Kind,string From,string To,string[][]? Before=null,string[][]? After=null,string? Stamp=null){internal OfficeUndo? Undo{get;init;}internal SheetLook[] Looks{get;init;}=[];}
 /// <summary>What was asked, and what became of every part of it. Stopped means the person ended it early.</summary>
 internal sealed record JobReport(string Asked,JobPart[] Items,JobChange[] Changes,bool Stopped=false,string Text="")
 {

@@ -54,7 +54,7 @@ static class CalcChecks
         Do("put today's date in E2");same(((double)((dynamic)At(2,5)).getValue()).ToString(),DateTime.Today.ToOADate().ToString(),"today");check(Shown(2,5).Contains('/') || Shown(2,5).Contains('.') || Shown(2,5).Contains('-'),"and it looks like a date: "+Shown(2,5));Back();
         // Text that looks like something else comes back as text.
         ((dynamic)At(6,1)).setString("007");((dynamic)At(6,2)).setString("=not a formula");((dynamic)At(6,3)).setFormula("=IF(B2>1;\"a;b\";0)");string odd=All();Do("clear A6 to C6");check(Shown(6,1)=="" && Shown(6,3)=="","cleared");same(Back(),"back","undo of a clear");same(All(),odd,"text, code and formula are the same again");
-        check(calc.Formulas(View,Area.Parse("C6")!.Value)[0][0]=="=IF(B2>1,\"a;b\",0)","a formula is read with commas, words in it stay: "+calc.Formulas(View,Area.Parse("C6")!.Value)[0][0]);same(Shown(6,3),"a;b","and it still works");
+        check(calc.Spelled(calc.Formulas(View,Area.Parse("C6")!.Value)[0][0])=="=IF(B2>1,\"a;b\",0)","a formula is read with commas, words in it stay: "+calc.Formulas(View,Area.Parse("C6")!.Value)[0][0]);same(Shown(6,3),"a;b","and it still works");
         // Formulas
         Fresh();said=Do("put the sum of the Price column in B6");same(Shown(6,2),"182.5","a sum: "+said);check(Inside(6,2)=="=SUM(B2:B4)","as a formula: "+Inside(6,2));Back();same(All(),start,"and gone");
         said=Do("add a column called Tax with Price times 0.2");check(Shown(1,4)=="Tax" && Shown(2,4)=="0.5" && Shown(4,4)=="6" && Inside(4,4).Contains("B4"),"a column of formulas: "+said+" "+All());Undone("a column");
@@ -79,8 +79,21 @@ static class CalcChecks
         Fresh();Sheet.getCellRangeByPosition(0,5,1,5).merge(true);check(Do("put 5 in A6").Contains("merged"),"merged cells are left alone");
         Fresh();Sheet.protect("");check(Do("put 5 in A6").Contains("protected"),"a protected sheet too");Sheet.unprotect("");
         Fresh();Sheet.getCellRangeByPosition(4,0,4,2).setArrayFormula("=B2:B4*2");check(Do("put 5 in E1").Contains("array"),"and an array formula: "+Inside(1,5));
-        Fresh();dynamic rule=((dynamic)At(6,2)).getPropertyValue("Validation");rule.setPropertyValue("Type",1);rule.setOperator(7);rule.setFormula1("1");rule.setFormula2("10");((dynamic)At(6,2)).setPropertyValue("Validation",rule);
+        Fresh();dynamic rule=((dynamic)At(6,2)).getPropertyValue("Validation");rule.setPropertyValue("Type",1);rule.setPropertyValue("ShowErrorMessage",true);rule.setOperator(7);rule.setFormula1("1");rule.setFormula2("10");((dynamic)At(6,2)).setPropertyValue("Validation",rule);
         said=Do("put 50 in B6");check(Shown(6,2)=="" && said.Contains("rule"),"a rule on the cell: "+said);Do("put 5 in B6");same(Shown(6,2),"5","and what it allows");
+        // The rule belongs to one of several cells, and one without its message only advises.
+        Fresh();((dynamic)At(3,2)).setPropertyValue("Validation",rule);said=Do("put 50 in B2 to B4");same(All(),start,"a rule on one of three cells: "+said);check(said.Contains("rule"),"and it says so: "+said);
+        rule.setPropertyValue("ShowErrorMessage",false);((dynamic)At(3,2)).setPropertyValue("Validation",rule);Do("put 50 in B3");same(Shown(3,2),"50","a rule that only advises");rule.setPropertyValue("ShowErrorMessage",true);
+        // Broken and unusual formulas survive an undo letter for letter, also when nobody named them.
+        foreach(string f in new[]{"=#REF!.A1+1","=SUM(#REF!)","=SUM(B2:B4!A2:C2)","=IF(B2>1;\"a,b!c\";0)","=SUM({1;2|3;4})"}){
+            Fresh();((dynamic)At(3,2)).setFormula(f);string kept=Inside(3,2);Do("sort by Item");same(Back(),"back","undo of a sort around "+f);same(Inside(3,2),kept,"the formula is the same: "+f);
+            Do("put 5 in B3");same(Back(),"back","undo over "+f);same(Inside(3,2),kept,"and again: "+f);
+        }
+        // The look of a number comes back with it.
+        Fresh();foreach(string typed in new[]{"today's date","20%","$20","9:30"}){Do($"put {typed} in B2");same(Back(),"back","undo of "+typed);same(Shown(2,2),"2.5","it looks as before "+typed);}
+        dynamic euro=Doc.getNumberFormats();int form=(int)euro.addNew("0.00\" kg\"",Doc.getPropertyValue("CharLocale"));((dynamic)At(2,2)).setPropertyValue("NumberFormat",form);string looks=Shown(2,2);
+        Do("sort by Price highest first");same(Shown(4,2),looks,"a sort takes the look along");Back();same(Shown(2,2),looks,"and undo brings it back");same(Shown(4,2),"30","to the right cell");
+        Do("put 20% in B2 to B4");Back();same(Shown(2,2)+" "+Shown(3,2)+" "+Shown(4,2),looks+" 150 30","each cell its own look");
         // Undo leaves later work alone.
         Fresh();Do("put 25 in B3");((dynamic)At(3,2)).setValue(26.0);same(Back(),"the cells changed since then","a later change stays");same(Shown(3,2),"26","as the person left it");
         // A second window of the same file, which is what a running slide show is too.
