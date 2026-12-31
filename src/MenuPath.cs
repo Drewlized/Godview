@@ -84,6 +84,15 @@ public static partial class Desktop
         if(menu!="" && (ask.Steps.Length>1 || menu!=ask.Steps[0]) && MenuRequest.Fits(menu,label)<2)above=above.Append(menu);
         return above.Select(m=>m.TrimStart(MenuRequest.Own)).FirstOrDefault(m=>!m.StartsWith('@') && MenuActs(m))??"";
     }
+    /// <summary>Whether the first menu could be a button that does something at once, such as "Merge" or "Order". It is only pressed when it says itself that it opens. The place of a real menu bar always opens.</summary>
+    internal static bool MenuActsAtOnce(string kind,string name,bool page)
+    {
+        if(kind is "TabItem" or "ComboBox")return false;
+        if(kind is not "Hyperlink" && (kind!="MenuItem" || page) && UnclearCommand("Button",name))return true;
+        // A link with these names leads to a page. On a button "Order" and "Payment" can already be the order.
+        string calm="account|profile|user|settings|security|privacy|billing|payments|orders|share"+(kind is "Button" or "SplitButton" || kind=="MenuItem" && page?"":"|payment|order");
+        return LastingEffect(name) && !Regex.IsMatch(name,$"(?i)^(?:my )?(?:{calm})$");
+    }
     static bool MenuActs(string menu)
     {
         string name=MenuRequest.Label(menu);
@@ -429,7 +438,7 @@ public static partial class Desktop
                 MenuAnswer? answer=null;
                 for(int i=0;root!=null && i<3;i++){
                     if(!root.Enabled)return answer??new($"“{Shown(root)}” is turned off right now.");
-                    if(LastingEffect(root.Name) && !Regex.IsMatch(root.Name,@"(?i)^(?:my )?(?:account|profile|user|settings|security|privacy|billing|payments?|orders?|share)$") && root.Kind is not ("TabItem" or "ComboBox") && Opens(root)==null)return answer;
+                    if(MenuActsAtOnce(root.Kind,root.Name,page) && Opens(root)==null)return answer;
                     missing=false;
                     Open(root,ask.Steps[1]);
                     var now=Follow(1);

@@ -108,9 +108,12 @@ public static partial class Desktop
             if(field)selection=HasSelection(a)??true;
             if(type==ControlType.Button || type==ControlType.SplitButton || type==ControlType.CheckBox || type==ControlType.RadioButton || type==ControlType.Hyperlink || type==ControlType.MenuItem || type==ControlType.ListItem)
                 button=Clean(a.Current.Name??"",60) is {Length:>0} label?label:"this control";
+            // Pages and drawn programs make buttons out of anything. Only a name that sends, deletes or ends something asks there.
+            else if((type==ControlType.Custom || type==ControlType.Group || type==ControlType.Image || type==ControlType.Text) && Clean(a.Current.Name??"",60) is var drawn && SpaceActs(drawn))button=drawn;
         }
         return new(h,pid,process=="explorer"?"File Explorer":AppLabel(process,Name(h),pid),id,field,secret,selection,process=="explorer",button);
     }
+    internal static bool SpaceActs(string name)=>name.Length is >0 and <=40 && (LastingEffect(name) || UnclearCommand("Button",name));
     // "Letter - Word" is Word. The page or document name itself stays out of the question.
     internal static string AppLabel(string process,string title,uint pid=0)=>
         process switch{"chrome"=>"Chrome","msedge"=>"Edge","firefox"=>"Firefox","brave"=>"Brave","winword"=>"Word","excel"=>"Excel","powerpnt"=>"PowerPoint","notepad"=>"Notepad","mspaint"=>"Paint","calculatorapp" or "calculator" or "win32calc"=>"Calculator",
