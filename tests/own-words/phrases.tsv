@@ -1,0 +1,154 @@
+talk quieter	Loudness -20
+talk a little quieter	Loudness -10
+Can you talk a lot quieter?	Loudness -40
+please speak more softly	Loudness -20
+you're too loud	Loudness -20
+your voice is too loud	Loudness -20
+lower your voice	Loudness -20
+turn your voice down	Loudness -20
+speak up	Loudness 20
+talk louder please	Loudness 20
+set your voice to 50 percent	Loudness =50
+set your voice volume to forty	Loudness =40
+hey godview, talk slower	Pace -1
+you talk too fast	Pace -1
+speak a bit faster	Pace 1
+talk at normal speed	Pace =100
+use another voice	Voice
+change your voice	Voice
+use a british voice	Voice british
+change your voice to Emma	Voice emma
+stop reading things out loud	Aloud off
+stop reading your answers	Aloud off
+don't read things out loud anymore	Aloud off
+turn off your voice	Aloud off
+mute yourself	Aloud off
+read your replies out loud	Aloud on
+answer out loud	Aloud on
+use the other microphone	Microphone
+switch microphones	Microphone
+use the headset microphone	Microphone headset
+switch my mic to the webcam	Microphone webcam
+use the windows default microphone	Microphone windows default
+my microphone is too loud	MicrophoneLevel -1
+turn my mic down	MicrophoneLevel -1
+turn up the microphone	MicrophoneLevel 1
+set my microphone to 60 percent	MicrophoneLevel =60
+stop beeping	Cue off
+turn the chime on	Cue on
+always listen	KeepListening on
+only listen when I press the button	KeepListening off
+turn off the moving glow	GlowMoves off
+fewer animations	LessMotion on
+turn your animations back on	LessMotion off
+hide the orb	Orb off
+bring back the orb	Orb on
+make the bar white	Light on
+make your bar dark	Light off
+keep the bar on top	OnTop on
+stop staying on top	OnTop off
+keep my timers after a restart	KeepTimers on
+give me shorter answers	Answers short
+your answers are too long	Answers short
+answer in more detail	Answers long
+give me normal answers	Answers normal
+ask me before you do anything	AskFirst on
+stop asking me every time	AskFirst off
+act without asking	AskFirst off
+turn off your memory	Memory off
+turn your memory back on	Memory on
+use the small AI	Model Gaming
+use your gaming profile	Model Gaming
+use the everyday model	Model Balanced
+use the very large model	LargeModel on
+stop using the large model	LargeModel off
+use an online AI	Open online
+use ChatGPT for your answers	Open online
+change my API key	Open key
+add an OpenAI API key	Open key
+turn on hand tracking	Open hands
+learn my voice	Open training
+change the shortcut	Open shortcut
+what can I change?	List
+what can you change?	List
+what settings can I change	List
+what can I change about you?	List
+put it back	Back
+change it back	Back
+change it back to how it was	Back
+undo that change	Back
+turn the volume down	-
+turn it down	-
+talk to me about dogs	-
+read this page out loud	-
+read it aloud	-
+stop reading	-
+stop	-
+use the other window	-
+use Chrome	-
+what can you do?	-
+what can I say here?	-
+is your voice too loud?	-
+why do you talk so fast	-
+put the file back	-
+change the background	-
+change the volume to 50	-
+turn on the lights	-
+open ChatGPT	-
+use ChatGPT	-
+go back	-
+turn off the sound	-
+mute the sound	-
+write a shorter answer in the document	-
+type talk quieter	-
+search for a quieter keyboard	-
+play the voice memo	-
+use voice search	-
+make the text bigger	-
+make it dark	-
+turn on dark mode	-
+keep listening	-
+set my microphone up	-
+open microphone settings	-
+don't change your voice	-
+how do I turn off your voice	-
+read my messages out loud	-
+read the text out loud	-
+read the answers to me	-
+read everything out loud	-
+stop reading everything out loud	Aloud off
+only show your answers	Aloud off
+text only	-
+only show answers	-
+turn off speech	-
+turn off the voice	Aloud off
+turn on your voice	Aloud on
+remove the circle	-
+hide your circle	Orb off
+use a simple bar	-
+use the plain bar	Orb off
+turn off animations	-
+turn off your animations	LessMotion on
+reduce motion	-
+write short answers	-
+stay on top	-
+always stay on top	-
+switch to light mode	-
+use small mode	-
+switch to the gaming profile	-
+gaming mode	-
+turn on gaming mode	-
+switch to the light AI	Model Gaming
+switch the microphone to headset in Discord	-
+switch the microphone to headset	Microphone headset
+use passive voice	-
+use my own voice	-
+use google voice	-
+use gaming mode	Model Gaming
+turn the voice off	Aloud off
+turn the voice back on	Aloud on
+read replies out loud	Aloud on
+read all replies aloud	Aloud on
+always read everything out loud	Aloud on
+read everything out loud from now on	Aloud on
+turn off gaming mode	-

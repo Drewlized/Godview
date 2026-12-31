@@ -37,8 +37,8 @@ public static partial class Desktop
     internal static FoundWindow? FrontToClose(nint h)
     {
         if(h==0 || !Candidate(h))return null;
-        uint pid=Check(h);string process=ProcessName(pid);
-        return CloseRequest.Known(process) || IsSettings(process,Name(h))?null:new(h,pid,AutomationClass(h),AppLabel(process,Name(h)),1,false);
+        uint pid=CheckToClose(h);string process=ProcessName(pid);
+        return CloseRequest.Known(process) || IsSettings(process,Name(h))?null:new(h,pid,AutomationClass(h),AppLabel(process,Name(h),pid),1,false);
     }
 }
 public partial class Popup

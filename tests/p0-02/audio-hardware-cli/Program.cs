@@ -20,7 +20,7 @@ internal static class Program
             string path = Path.Combine(app, name.Name + ".dll");
             return File.Exists(path) ? loader.LoadFromAssemblyPath(path) : null;
         };
-        var assembly = context.LoadFromAssemblyPath(Path.Combine(app, "DrewOrbit.dll"));
+        var assembly = context.LoadFromAssemblyPath(Path.Combine(app, "Godview.dll"));
         // A regression must fail before even enumerating WinMM endpoints on the runner.
         NativeLibrary.SetDllImportResolver(assembly, GuardAudio);
         NativeLibrary.SetDllImportResolver(context.LoadFromAssemblyName(new AssemblyName("NAudio.WinMM")), GuardAudio);
@@ -31,9 +31,9 @@ internal static class Program
             var isolate = paths.GetMethod("UseIsolatedLocalDataRoot", PrivateStatic)
                 ?? throw new MissingMethodException("AppPaths.UseIsolatedLocalDataRoot");
             isolate.Invoke(null, [root.FullName]);
-            string preferences = RequirePath("DrewOrbit.Popup", "PrefFile", "Drew Orbit", "preferences.json");
-            string audio = RequirePath("DrewOrbit.AudioSetup", "SettingsFile", "DrewOrbit", "audio.json");
-            var entry = assembly.EntryPoint ?? throw new MissingMethodException("DrewOrbit entry point");
+            string preferences = RequirePath("DrewOrbit.Popup", "PrefFile", "Godview", "preferences.json");
+            string audio = RequirePath("DrewOrbit.AudioSetup", "SettingsFile", "Godview", "audio.json");
+            var entry = assembly.EntryPoint ?? throw new MissingMethodException("Godview entry point");
             var voices = (string[]?)assembly.GetType("DrewOrbit.Voice", throwOnError: true)!
                 .GetProperty("Voices")?.GetValue(null) ?? throw new MissingMemberException("Voice.Voices");
             byte[] saved = JsonSerializer.SerializeToUtf8Bytes(new { Speaker = voices.First(), Rate = 1.0 });
@@ -52,7 +52,7 @@ internal static class Program
             string RequirePath(string type, string field, string folder, string file)
             {
                 string expected = Path.Combine(root.FullName, folder, file);
-                var actual = assembly.GetType(type, throwOnError: true)!.GetField(field, PrivateStatic)?.GetValue(null);
+                var actual = assembly.GetType(type, throwOnError: true)!.GetProperty(field, PrivateStatic)?.GetValue(null);
                 if (!string.Equals(actual as string, expected, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException($"Refusing to write outside the isolated fixture for {field}.");
                 Directory.CreateDirectory(Path.GetDirectoryName(expected)!);

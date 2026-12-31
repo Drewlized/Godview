@@ -121,10 +121,11 @@ float3 surface(float a,float h,float ply){
     return p*radius();
 }
 struct VOut{ float4 pos:SV_POSITION; float4 energy:COLOR0; float2 shape:TEXCOORD0; };
-VOut strands(uint id:SV_VertexID,uint layer:SV_InstanceID){
-    VOut o;
-    float offset=(id&1)*2.-1.;
-    float a=(id>>1)*(TAU/384);
+// Both edges of a strand share its middle, so each middle is worked out once, before the drawing.
+struct Middle{float2 p,across;float3 energy;float width;};
+Middle middle(uint at,uint layer){
+    Middle o;
+    float a=at*(TAU/384);
     float2 p,d;
     float light,width,cover=0,orbit=0;
     float small=saturate(floating);
@@ -154,10 +155,22 @@ VOut strands(uint id:SV_VertexID,uint layer:SV_InstanceID){
         if(j>0)orbit+=.69*exp(-22*age);
         light=0;width=lerp(.0063,.011,small)*(1-.18*j);
     }
-    p+=normalize(float2(d.y,-d.x)+.00000001)*offset*width;
+    o.p=p;o.across=normalize(float2(d.y,-d.x)+.00000001);
+    o.energy=float3(light,cover,orbit);o.width=width;
+    return o;
+}
+RWStructuredBuffer<Middle> middlesOut:register(u0);
+StructuredBuffer<Middle> middles:register(t1);
+[numthreads(77,1,1)]
+void strandMiddles(uint3 id:SV_DispatchThreadID){middlesOut[id.y*385+id.x]=middle(id.x,id.y);}
+VOut strands(uint id:SV_VertexID,uint layer:SV_InstanceID){
+    VOut o;
+    Middle m=middles[layer*385+(id>>1)];
+    float offset=(id&1)*2.-1.;
+    float2 p=m.p+m.across*offset*m.width;
     o.pos=float4(p*float2(9./14.,-1),0,1);
-    o.energy=float4(light,cover,orbit,0);
-    o.shape=float2(offset,cos(a*100));
+    o.energy=float4(m.energy,0);
+    o.shape=float2(offset,0);
     return o;
 }
 float4 shine(VOut i):SV_TARGET{
@@ -257,7 +270,7 @@ float4 composite(float4 position:SV_POSITION):SV_TARGET{
     }
     float window=smoothstep(.0,.19,1.-abs(p.y))*smoothstep(.0,.21,1.55-abs(p.x));
     alpha=saturate(max(alpha,max(rgb.r,max(rgb.g,rgb.b))))*window;
-    float3 ink=float3(8,13,21)/255.;
+    float3 ink=0; // The window is solid black.
     if(heat>0){
         float energy=max(rgb.r,max(rgb.g,rgb.b));
         float ember=smoothstep(.54,1.36,energy);

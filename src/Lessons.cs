@@ -9,7 +9,7 @@ namespace DrewOrbit;
 // Explicitly taught vocabulary only. No raw transcripts or screen history.
 internal sealed class Lessons(string file){
     static readonly object gate=new();
-    internal static readonly Lessons Mine=new(Path.Combine(AppPaths.LocalDataRoot,"Drew Orbit","vocabulary.bin"));
+    internal static readonly Lessons Mine=new(AppPaths.Data("vocabulary.bin"));
     static readonly Regex learn=new(@"^(?:orbit )?(?:remember (?:that )?)?when i say (.{2,55}?) i mean (.{2,95})$");
     static string Clean(string s)=>Regex.Replace(Regex.Replace(s.ToLowerInvariant(),@"[^\p{L}\p{N} ]"," "),@"\s+"," ").Trim();
     Dictionary<string,string> Read(){

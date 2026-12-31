@@ -3,7 +3,7 @@ using System.Reflection;
 // Usage: PrivateText <published app folder>
 // Reads the compiled application's rules. Nothing is searched or opened.
 int passed=0;
-var app=Assembly.LoadFrom(Path.GetFullPath(Path.Combine(args[0],"DrewOrbit.dll")));
+var app=Assembly.LoadFrom(Path.GetFullPath(Path.Combine(args[0],"Godview.dll")));
 object? Call(string type,string name,params object?[] a)=>
     app.GetType("DrewOrbit."+type,true)!.GetMethods(BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public).First(m=>m.Name==name).Invoke(null,a);
 bool Is(string name,params object?[] a)=>(bool)Call("PrivateText",name,a)!;

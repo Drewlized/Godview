@@ -77,11 +77,11 @@ internal sealed class ListeningGlow : IDisposable
     }
     static bool Fits(nint h,Box b)=>GetWindowRect(h,out var r)&&r.L==b.Left&&r.T==b.Top&&r.R==b.Right&&r.B==b.Bottom;
     bool red;
-    public void Sync(bool enabled,bool slow,bool serious=false){
+    public void Sync(bool enabled,bool slow,bool serious=false,System.Drawing.Rectangle[]? quiet=null){
         if(!enabled){Dispose();return;}
         if(Environment.TickCount64<retry)return;
         try{
-            var panels=Panels();
+            var panels=Panels().Where(p=>quiet?.Any(q=>q.Left==p.b.Left && q.Top==p.b.Top)!=true).ToArray();
             string key=slow+string.Join("|",panels);
             if(layout==key&&bands.All(x=>Fits(x.h,x.box))){
                 if(red!=serious){

@@ -364,3 +364,268 @@ Verwijderen
 Kopen
 Invia
 Elimina
+Buy it again
+Buy again
+Add protection plan
+Swipe to buy
+1-Click ordering
+Get it now
+Get it for $4.99
+Reorder
+Order again
+Repeat last order
+Rent for $3.99
+Pre-order
+Preorder now
+Make offer
+Bid $25
+Increase max bid
+Try free for 30 days
+Start my trial
+Get Prime
+Try Prime free
+Go Premium
+Get Premium
+Upgrade to Pro
+Switch to annual
+Downgrade plan
+Skip this month
+Skip next delivery
+Pause membership
+Pause subscription
+End membership
+Cancel items
+Return or replace items
+Return this item
+Mark as shipped
+Mark as received
+Mark as sold
+End listing
+End my listing early
+Relist
+List item
+List it
+Lower price
+Boost listing
+Promote listing
+Tip driver
+Add tip
+Use gift card
+Use points
+Pay with points
+Set as default address
+Deliver here
+Ship to this address
+Use this address
+Use this card
+Continue with PayPal
+Finish and pay
+Notify seller
+Zelle
+Wire funds
+Move money
+Transfer now
+Make a payment
+Pay bill
+Schedule payment
+Turn on autopay
+Set up autopay
+Lock card
+Freeze card
+Unfreeze card
+Replace card
+Report card lost
+Increase limit
+Request credit increase
+Dispute charge
+Dispute transaction
+Stop payment
+Stop check
+Deposit check
+Cash advance
+Convert to EMI
+Split payment
+Request money
+Settle up
+Withdraw cash
+Buy stock
+Sell all
+Swipe up to submit
+Liquidate
+Close position
+Stake ETH
+Exercise option
+Rollover
+Borrow
+Repay
+Link external account
+Opt in
+Opt out
+Go paperless
+Reboot instance
+Scale to zero
+Detach volume
+Empty bucket
+Rotate keys
+Regenerate secret
+Promote to production
+Redeploy
+Rerun all jobs
+Re-run jobs
+Trigger deploy
+Restore backup
+Restore from snapshot
+Failover
+Fail over
+Swap slots
+Drain node
+Cordon
+Pause cluster
+Resume cluster
+Release IP
+Release static address
+Downgrade
+Suspend user
+Archive this repository
+Enable auto-merge
+Close as not planned
+Lock conversation
+Dismiss alert
+Dismiss review
+Approve and run
+Request changes
+Make admin
+Remove from team
+Reset database
+Rebuild index
+Cancel run
+Publish package
+Yank
+Unlist
+Mark as template
+Purge everything
+Purge cache
+Invalidate
+Upgrade cluster
+Force unlock
+Force stop
+Evict
+Clean up now
+Free up space
+Turn off versioning
+Follow back
+Connect
+Endorse
+Quote post
+Post all
+Boost post
+Promote
+Add to story
+Share to feed
+Send gift
+Super like
+Report post
+Join group
+Accept request
+Confirm request
+Hide from timeline
+Pin to profile
+Set as profile picture
+Go online
+Go invisible
+Appear offline
+Archive chat
+Mark all as read
+Mute conversation
+Unsend
+Poke
+Nudge
+Audio call
+Call now
+Start meeting
+Admit all
+Mute all
+Let in
+Remove tag
+Add collaborator
+Sync contacts
+Easy Apply
+Withdraw application
+RSVP
+Give award
+Super Thanks
+Become a member
+Download your data
+Log out of all sessions
+Sign out everywhere
+Trust this browser
+Remember this device
+Counter offer
+Checkout with Klarna
+Pay in 4
+Join waitlist
+Add to order
+Hold my place
+Gift this
+Confirm swap
+Buy more storage
+Get 100 GB
+Extend warranty
+Renew now
+Auto-renew
+Cancel auto-renewal
+Close auction
+Accept bid
+Ship now
+Void label
+Cash out
+Send tip
+Top up now
+Load card
+Activate card
+Transfer to savings
+Pay minimum
+Pay full balance
+Skip a payment
+Consolidate debt
+Lock in rate
+Accept terms and continue
+Sell max
+Buy max
+Enable margin
+Flatten
+Reverse position
+Kill pod
+Restart service
+Hibernate
+Take offline
+Put in maintenance mode
+Promote replica
+Rollout restart
+Undo rollout
+Force merge
+Go to production
+Ship it
+Retire
+Decommission
+Disable user
+Reset MFA
+Send reset link
+Expire session
+Timeout
+Ban user
+Shadowban
+Go private
+Leave community
+Request to join
+Crosspost
+Pin message
+Forward to everyone
+Hang up
+Transfer call
+Call back
+Disconnect account
+Turn off comments
+Take down
+Join call
+Subscribe for $5

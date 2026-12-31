@@ -27,7 +27,7 @@ internal static class Program
             string candidate = Path.Combine(appDir, name.Name + ".dll");
             return File.Exists(candidate) ? context.LoadFromAssemblyPath(candidate) : null;
         };
-        var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(appDir, "DrewOrbit.dll"));
+        var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(appDir, "Godview.dll"));
         popupType = assembly.GetType("DrewOrbit.Popup", throwOnError: true)!;
         ConfigureIsolatedLocalDataRoot(assembly,local);
         string audioFile=AudioSettingsFile(assembly);
@@ -67,7 +67,7 @@ internal static class Program
 
     static void InstallVoiceFixture(string local)
     {
-        string root=Path.Combine(local,"Drew Orbit","Models","voice","kokoro-multi-lang-v1_0");
+        string root=Path.Combine(local,"Godview","Models","voice","kokoro-multi-lang-v1_0");
         Directory.CreateDirectory(Path.Combine(root,"espeak-ng-data"));
         foreach(string name in new[]{"model.onnx","voices.bin","tokens.txt"})
             File.WriteAllText(Path.Combine(root,name),"UI acceptance fixture");
@@ -416,7 +416,7 @@ internal static class Program
     static string AudioSettingsFile(Assembly assembly)
     {
         var type=assembly.GetType("DrewOrbit.AudioSetup",throwOnError:true)!;
-        var field=type.GetField("SettingsFile",BindingFlags.Static|BindingFlags.NonPublic)
+        var field=type.GetProperty("SettingsFile",BindingFlags.Static|BindingFlags.NonPublic)
             ??throw new MissingFieldException("AudioSetup.SettingsFile");
         return (string)(field.GetValue(null)??throw new InvalidOperationException("Audio settings path missing."));
     }

@@ -55,7 +55,7 @@ jobs:
           Copy-Item tests/card-consensus/CardOcrFixture.cs.txt "$dest/CardOcrFixture.cs"
           dotnet publish "$dest/DrewOrbit.csproj" -p:StartupObject=DrewOrbit.CardOcrFixture -p:OutputType=Exe -c Release -r win-x64 --self-contained false -o artifacts/ocr
           if ($LASTEXITCODE) { throw 'OCR fixture build failed' }
-          & ./artifacts/ocr/DrewOrbit.exe
+          & ./artifacts/ocr/Godview.exe
           if ($LASTEXITCODE) { throw 'OCR fixture failed' }
       - name: Chrome card-consensus
         if: matrix.suite == 'visual'
@@ -78,7 +78,7 @@ jobs:
           dotnet build tests/tab-identity/Chrome.csproj -c Release
           if ($LASTEXITCODE) { throw 'Browser harness build failed.' }
           $session = (Get-Process -Id $PID).SessionId
-          if (Get-Process chrome,DrewOrbit -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session) {
+          if (Get-Process chrome,Godview,DrewOrbit -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session) {
             throw 'Existing session detected. No windows were touched.'
           }
           # Keep the browser at standard user integrity so Desktop.Check runs unchanged.
@@ -87,7 +87,7 @@ jobs:
           $account = New-LocalUser -Name $name -Password (ConvertTo-SecureString $password -AsPlainText -Force)
           try {
             Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $account
-            $password | dotnet tests/tab-identity/bin/Release/net10.0-windows/Chrome.dll artifacts/program/DrewOrbit.dll $chrome $name
+            $password | dotnet tests/tab-identity/bin/Release/net10.0-windows/Chrome.dll artifacts/program/Godview.dll $chrome $name
             if ($LASTEXITCODE) { throw "Chrome tab checks failed: $LASTEXITCODE" }
           } finally {
             Remove-LocalUser -SID $account.SID
@@ -102,7 +102,7 @@ jobs:
         run: ./tests/site-search/Chrome.ps1 -DisposableSession -AllowSingleDisplay
       - name: Verify orchestration on combined assembly
         if: matrix.suite == 'offline'
-        run: dotnet run --file tests/orchestration/p1-05/Orchestration.cs -- artifacts/program/DrewOrbit.dll
+        run: dotnet run --file tests/orchestration/p1-05/Orchestration.cs -- artifacts/program/Godview.dll
       - name: Original offline suite
         if: matrix.suite == 'offline'
         id: offline

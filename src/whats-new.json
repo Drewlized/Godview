@@ -1,0 +1,39 @@
+[
+  {"update":"8","things":[
+    {"say":"Add milk and eggs to my shopping list","does":"Keeps lists and notes for you on this PC.","scene":"answer","shows":"Milk and eggs are on your shopping list.","best":true},
+    {"say":"Traffic to the airport","does":"Opens the way there in Google Maps.","scene":"answer","shows":"Here is the way to the airport.","best":true}
+  ]},
+  {"update":"7","things":[
+    {"say":"Click the moon icon","does":"Finds small icons that have no name.","scene":"click","shows":"Moon","best":true},
+    {"say":"Insert a table","does":"Uses the menus and buttons of more programs, such as LibreOffice.","scene":"click","shows":"Table","best":true}
+  ]},
+  {"update":"5b","things":[
+    {"say":"Undo that","does":"Takes back the last job, such as a move, a new folder or a change in Excel.","scene":"file","shows":"Taxes","best":true},
+    {"say":"What did you do?","does":"Tells you which jobs were done, and when.","scene":"answer","shows":"I made the folder Taxes.","best":true},
+    {"say":"What's 15 percent of 80?","does":"Answers sums, units, spelling and the time at once.","scene":"answer","shows":"12.","best":true},
+    {"say":"Shhh","does":"Silences only the voice. The job goes on.","scene":"stop","shows":"Talking"},
+    {"say":"Why was that slow?","does":"Tells you what took so long.","scene":"answer","shows":"The AI model had to load first."}
+  ]},
+  {"update":"5","things":[
+   {"say":"Use the jellyfish orb","does":"Changes the moving circle. There are five new ones.","scene":"answer","shows":"Orb: Jellyfish.","best":true},
+   {"say":"Play the opening","does":"Shows the picture that starts Godview. There are nine.","scene":"answer","shows":"Playing the threads.","best":true},
+   {"say":"Next menu style","does":"Changes how the window opens and closes.","scene":"answer","shows":"Menu style: Liquid.","best":true},
+   {"say":"Click Export and then Save","does":"Shows where it goes and what it presses.","scene":"click","shows":"Export"},
+   {"say":"What can I change?","does":"Tells you which settings you can change by talking.","scene":"answer","shows":"Answers, voice, mouse, look and more."}
+ ]},
+ {"update":"4","things":[
+    {"say":"Open Notepad, then make it bigger","does":"Knows what “it”, “there” and “again” mean.","scene":"grow","shows":"Notepad","best":true},
+    {"say":"Move this over there","does":"Point at a window at “this” and at the new place at “there”.","scene":"move","best":true},
+    {"say":"Make a folder called Taxes","does":"Works in File Explorer without clicking.","scene":"file","shows":"Taxes","best":true},
+    {"say":"Go on","does":"Continues an answer that was cut off.","scene":"answer","shows":"And the second reason is the price."}
+  ]},
+  {"update":"3","things":[
+    {"say":"Click Library and scrap that","does":"Clicks nothing, because you took it back.","scene":"stop","shows":"Library","best":true},
+    {"say":"Click Options","does":"Goes on at once when the button opens a box.","scene":"click","shows":"Options","best":true}
+  ]},
+  {"update":"2","things":[
+    {"say":"Set a timer for five minutes","does":"Counts down and tells you when it is over.","scene":"timer","shows":"5:00","best":true},
+    {"say":"Find the PDF I downloaded yesterday","does":"Looks through your files for you.","scene":"file","shows":"Invoice.pdf","best":true},
+    {"say":"Open Chrome and turn the volume down","does":"Does several things from one sentence.","scene":"several","shows":"Chrome|Volume down","best":true}
+  ]}
+]

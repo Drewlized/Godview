@@ -7,7 +7,7 @@ int failed = 0, passed = 0;
 void Check(bool ok, string name) { if (ok) passed++; else failed++; Console.WriteLine((ok ? "PASS " : "FAIL ") + name); }
 string folder = Path.GetFullPath(args[0]);
 AssemblyLoadContext.Default.Resolving += (c, n) => { string f = Path.Combine(folder, n.Name + ".dll"); return File.Exists(f) ? c.LoadFromAssemblyPath(f) : null; };
-var app = Assembly.LoadFrom(Path.Combine(folder, "DrewOrbit.dll"));
+var app = Assembly.LoadFrom(Path.Combine(folder, "Godview.dll"));
 const BindingFlags Any = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
 object? Call(string type, string name, params object?[] a)
 {
@@ -39,7 +39,7 @@ string? Not(string q, string where) => (string?)Call("CommonAction", "Read", q)!
 Check(new[] { "Chrome", "Edge", "Word", "Excel", "Notepad", "Photos", "Outlook", "Acrobat", "WordPad" }.All(a => Fits("print this", a)) && new[] { "File Explorer", "Discord", "Code", "Windowsterminal", "Spotify", "LibreOffice" }.All(a => !Fits("print this", a)), "printing only where Ctrl+P prints, elsewhere the ordinary way");
 Check(Fits("bookmark this", "Chrome") && new[] { "File Explorer", "Word", "Discord" }.All(a => !Fits("bookmark this", a)), "Ctrl+D only in a browser. In File Explorer it deletes");
 Check(new[] { "Budget - Google Sheets - Google Chrome", "Deck - Google Slides", "Book 3.xlsx - Google Chrome", "Book - Microsoft Excel Online - Google Chrome", "Untitled – Figma", "Poster - Canva - Google Chrome" }.All(t => (bool)Call("CommonAction", "OwnKeys", t)!) && new[] { "Best pizza dough - Google Chrome", "How to use Excel tables - YouTube", "Google Search", "" }.All(t => !(bool)Call("CommonAction", "OwnKeys", t)!), "Ctrl+D is something else in a web spreadsheet or drawing");
-Check(new[] { ("olk", "Outlook"), ("microsoft.photos", "Photos"), ("acrord32", "Acrobat"), ("wordpad", "WordPad") }.All(p => (string?)Call("Desktop", "AppLabel", p.Item1, "") == p.Item2), "names of apps that print");
+Check(new[] { ("olk", "Outlook"), ("microsoft.photos", "Photos"), ("acrord32", "Acrobat"), ("wordpad", "WordPad") }.All(p => (string?)Call("Desktop", "AppLabel", p.Item1, "", 0u) == p.Item2), "names of apps that print");
 Check(Not("make chrome full screen", "Edge") is { } other && other.Contains("Edge is in front, not Chrome") && Not("make the browser full screen", "Edge") == null, "the browser that was named");
 
 // Copying: words that name something on screen never replace the clipboard with themselves.
