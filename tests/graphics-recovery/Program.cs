@@ -73,6 +73,7 @@ if(OperatingSystem.IsWindows()){
     File.Copy(Environment.ProcessPath!,Path.Combine(dir,"llama-server.exe"));
 }else File.CreateSymbolicLink(Path.Combine(dir,"llama-server.exe"),Environment.ProcessPath!);
 Brain.ReturnAfterMs=Brain.RestAfterMs=300;
+var began=System.Diagnostics.Stopwatch.StartNew();System.Diagnostics.Trace.Listeners.Add(new Told());
 Engine.Behave("ok");
 Brain.Clock=GraphicsGuard.Clock;Brain.LongestRest=TimeSpan.Zero;
 long asleep=0;EngineRest.AsleepMs=()=>Interlocked.Read(ref asleep);
@@ -363,7 +364,12 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     // An engine that can't read ahead isn't asked all day.
     brain.Rules=()=>[(EngineSlots.Router,"r")];await Card();await Task.Delay(300);brain.Release();Engine.Behave("refuse");asked=Engine.Asked;await brain.Prepare();await Task.Delay(300);
     for(int i=0;i<4;i++){await Ask();await Task.Delay(1700);}
-    Check(Engine.Asked==asked+6,"two failed readings are enough for one engine, "+(Engine.Asked-asked));Engine.Behave("ok");brain.Rules=null;
+    Check(Engine.Asked==asked+6,"two failed readings are enough for one engine, "+(Engine.Asked-asked));Engine.Behave("ok");
+    await Card();await Task.Delay(1900);brain.Release();asked=Engine.Asked;Engine.Behave("refuse, then ok");await brain.Prepare();
+    Check(await Soon(()=>Engine.Asked==asked+3),"after one failed reading the rules are read again, before anybody asks, "+(Engine.Asked-asked));brain.Rules=null;
+    await Card();Brain.AgainMs=300;brain.Listening=()=>true;GraphicsGuard.Pause.Report(Bad);await Soon(()=>brain.Ready);before=Loads();Engine.Behave("fail to load");Engine.End();
+    await Soon(()=>Loads()==before+1);Engine.Behave("ok");Check(await Soon(()=>brain.Ready) && Loads()==before+2,"a lost engine that fails to start once is started again, "+(Loads()-before));
+    await Card();
 
     // A short rest after three failures.
     GraphicsGuard.Pause.Report(Bad);for(int i=0;i<80;i++)GraphicsGuard.Pause.Report(Bad);
@@ -384,3 +390,5 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
 brain.Dispose();await Task.Delay(300);await CheckedModels.Forget();Directory.Delete(dir,true);
 Console.WriteLine(passed+" checks passed.");
 return 0;
+
+sealed class Told:System.Diagnostics.TraceListener{static readonly System.Diagnostics.Stopwatch at=System.Diagnostics.Stopwatch.StartNew();public override void Write(string? m)=>Console.Write(m);public override void WriteLine(string? m)=>Console.WriteLine($"TRACE {at.Elapsed.TotalSeconds:0.00} {m?.ReplaceLineEndings(" | ")[..Math.Min(900,m.ReplaceLineEndings(" | ").Length)]}");}

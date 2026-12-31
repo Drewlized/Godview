@@ -214,6 +214,8 @@ internal sealed class Brain : IDisposable
     // Without this, the first request after every start waits until the engine has read its rules: ten seconds on a processor.
     async Task ReadRules(int expected){
         var stop=new CancellationTokenSource(); // Not disposed, because a request may cancel it at that very moment.
+        bool failed=false;
+        Debug.WriteLine($"READ {expected}: gen {generation} read {rulesRead} failed {rulesFailed} client {client!=null} rules {Rules!=null} reading {reading!=null} asked {asked} card {placed.Card} active {ActiveModel}");
         try{
             HttpClient http;bool card;string chat;
             lock(lifecycle){
@@ -228,17 +230,30 @@ internal sealed class Brain : IDisposable
             }
             var rules=Rules();if(rules.Length==0)return; // On battery.
             foreach(var (slot,text) in rules.Append((Slot:EngineSlots.Chat,Text:chat))){
-                if(!await EngineRest.Read(http,text,slot,card?4000:400,stop.Token).ConfigureAwait(false)){rulesFailed.Times++;return;}
+                if(!await EngineRest.Read(http,text,slot,card?4000:400,stop.Token).ConfigureAwait(false)){Debug.WriteLine("READ refused");rulesFailed.Times++;failed=true;return;}
             }
-            Volatile.Write(ref rulesRead,expected);
-        }catch(Exception e)when(e is not OutOfMemoryException){if(!stop.IsCancellationRequested)rulesFailed.Times++;Debug.WriteLine(e);} // The request reads them itself, as before.
-        finally{Interlocked.CompareExchange(ref reading,null,stop);}
+            Volatile.Write(ref rulesRead,expected);Debug.WriteLine("READ done");
+        }catch(Exception e)when(e is not OutOfMemoryException){if(!stop.IsCancellationRequested){rulesFailed.Times++;failed=true;}Debug.WriteLine(e);} // The request reads them itself, as before.
+        finally{
+            Interlocked.CompareExchange(ref reading,null,stop);
+            if(failed)_=ReadLater(); // One lost connection shall not cost the first request ten seconds.
+        }
     }
     /// <summary>With the microphone on, the next question can come at any time. So the engine doesn't wait for it to start again.</summary>
-    void BeReady(){
+    void BeReady(bool again=false){
         if(Online!=null || Listening?.Invoke()!=true || Volatile.Read(ref asked)>0 || Health.Resting)return;
-        _=Task.Run(async()=>{try{await Prepare().ConfigureAwait(false);}catch(Exception e)when(e is not OutOfMemoryException){Debug.WriteLine(e);}});
+        _=Task.Run(async()=>{
+            try{await Prepare().ConfigureAwait(false);}
+            catch(Exception e)when(e is not OutOfMemoryException){
+                Debug.WriteLine(e);
+                // Nobody would notice before the next question. One more try, unless the files are the problem.
+                if(again || e is OperationCanceledException or FileNotFoundException or InvalidDataException or UnauthorizedAccessException)return;
+                await Task.Delay(AgainMs).ConfigureAwait(false);
+                if(!Ready)BeReady(true);
+            }
+        });
     }
+    internal static int AgainMs=2000;
     // An engine can end while nobody asks anything. Without this, the next question would find out.
     void WatchEnd(Process worker,int request){
         try{
