@@ -1,0 +1,239 @@
+kind	id	name	action	keys	words	focus	confirmation	source
+app	chrome	Chrome	Open a blank tab	Ctrl+T	new tab|open a new tab	any	none	https://support.google.com/chrome/answer/157179
+app	chrome	Chrome	Select the address bar	Ctrl+L	address bar|go to the address bar	any	none	https://support.google.com/chrome/answer/157179
+app	chrome	Chrome	Find text on this page	Ctrl+F	find on page|search the page	page	none	https://support.google.com/chrome/answer/157179
+app	chrome	Chrome	Toggle full screen	F11	full screen|toggle full screen	any	none	https://support.google.com/chrome/answer/157179
+app	chrome	Chrome	Close the current tab	Ctrl+W	close tab|close this tab	any	close	https://support.google.com/chrome/answer/157179
+app	edge	Edge	Open a blank tab	Ctrl+T	new tab|open a new tab	any	none	https://support.microsoft.com/en-us/help/4531783/microsoft-edge-keyboard-shortcuts
+app	edge	Edge	Select the address bar	Ctrl+L	address bar|go to the address bar	any	none	https://support.microsoft.com/en-us/help/4531783/microsoft-edge-keyboard-shortcuts
+app	edge	Edge	Find text on this page	Ctrl+F	find on page|search the page	page	none	https://support.microsoft.com/en-us/help/4531783/microsoft-edge-keyboard-shortcuts
+app	edge	Edge	Toggle full screen	F11	full screen|toggle full screen	any	none	https://support.microsoft.com/en-us/help/4531783/microsoft-edge-keyboard-shortcuts
+app	edge	Edge	Close the current tab	Ctrl+W	close tab|close this tab	any	close	https://support.microsoft.com/en-us/help/4531783/microsoft-edge-keyboard-shortcuts
+app	firefox	Firefox	Open a blank tab	Ctrl+T	new tab|open a new tab	any	none	https://support.mozilla.org/en-US/kb/keyboard-shortcuts-perform-firefox-tasks-quickly
+app	firefox	Firefox	Select the address bar	Ctrl+L	address bar|go to the address bar	any	none	https://support.mozilla.org/en-US/kb/keyboard-shortcuts-perform-firefox-tasks-quickly
+app	firefox	Firefox	Find text on this page	Ctrl+F	find on page|search the page	page	none	https://support.mozilla.org/en-US/kb/keyboard-shortcuts-perform-firefox-tasks-quickly
+app	firefox	Firefox	Toggle full screen	F11	full screen|toggle full screen	any	none	https://support.mozilla.org/en-US/kb/keyboard-shortcuts-perform-firefox-tasks-quickly
+app	firefox	Firefox	Close the current tab	Ctrl+W	close tab|close this tab	any	close	https://support.mozilla.org/en-US/kb/keyboard-shortcuts-perform-firefox-tasks-quickly
+app	opera	Opera	Open a blank tab	Ctrl+T	new tab|open a new tab	any	none	https://help.opera.com/en/latest/shortcuts/
+app	opera	Opera	Select the address bar	Ctrl+L	address bar|go to the address bar	any	none	https://help.opera.com/en/latest/shortcuts/
+app	opera	Opera	Find text on this page	Ctrl+F	find on page|search the page	page	none	https://help.opera.com/en/latest/shortcuts/
+app	opera	Opera	Toggle full screen	F11	full screen|toggle full screen	any	none	https://help.opera.com/en/latest/shortcuts/
+app	opera	Opera	Close the current tab	Ctrl+W	close tab|close this tab	any	close	https://help.opera.com/en/latest/shortcuts/
+app	explorer	File Explorer	Search the folder	Ctrl+E	search|find files	any	none	https://support.microsoft.com/en-us/help/12445/windows-keyboard-shortcuts
+app	explorer	File Explorer	Move to the parent folder	Alt+Up	up a folder|go up	any	none	https://support.microsoft.com/en-us/help/12445/windows-keyboard-shortcuts
+app	explorer	File Explorer	Create a folder	Ctrl+Shift+N	new folder|make a folder	folder	none	https://support.microsoft.com/en-us/help/12445/windows-keyboard-shortcuts
+app	explorer	File Explorer	Remove selected files	Delete	delete selection|delete these files	file selection	delete	https://support.microsoft.com/en-us/help/12445/windows-keyboard-shortcuts
+app	settings	Windows Settings	Go back one page	Backspace	go back|previous page	settings page outside text fields	none	https://support.microsoft.com/en-us/help/12445/windows-keyboard-shortcuts
+app	settings	Windows Settings	Move focus forward	Tab	next control|move ahead	any	none	https://support.microsoft.com/en-us/help/12445/windows-keyboard-shortcuts
+app	settings	Windows Settings	Move focus backward	Shift+Tab	previous control|move back	any	none	https://support.microsoft.com/en-us/help/12445/windows-keyboard-shortcuts
+app	calculator	Calculator	Use standard mode	Alt+1	standard mode|basic calculator	any	end	https://support.microsoft.com/en-us/windows/keyboard-shortcuts-in-apps-139014e7-177b-d1f3-eb2e-7298b2599a34
+app	calculator	Calculator	Use scientific mode	Alt+2	scientific mode|scientific calculator	any	end	https://support.microsoft.com/en-us/windows/keyboard-shortcuts-in-apps-139014e7-177b-d1f3-eb2e-7298b2599a34
+app	calculator	Calculator	Toggle calculation history	Ctrl+H	history|show history	standard or scientific	none	https://support.microsoft.com/en-us/windows/keyboard-shortcuts-in-apps-139014e7-177b-d1f3-eb2e-7298b2599a34
+app	paint	Paint	Toggle the ruler	Ctrl+R	ruler|toggle ruler	any	none	https://support.microsoft.com/en-us/windows/keyboard-shortcuts-in-apps-139014e7-177b-d1f3-eb2e-7298b2599a34
+app	paint	Paint	Toggle grid lines	Ctrl+G	grid|toggle grid	any	none	https://support.microsoft.com/en-us/windows/keyboard-shortcuts-in-apps-139014e7-177b-d1f3-eb2e-7298b2599a34
+app	paint	Paint	Open image properties	Ctrl+E	image properties|show image properties	any	none	https://support.microsoft.com/en-us/windows/keyboard-shortcuts-in-apps-139014e7-177b-d1f3-eb2e-7298b2599a34
+app	photos	Microsoft Photos	View the next photo	Right	next photo|next	photo viewer	none	https://support.microsoft.com/en-us/windows/keyboard-shortcuts-in-apps-139014e7-177b-d1f3-eb2e-7298b2599a34
+app	photos	Microsoft Photos	View the preceding photo	Left	previous photo|go back	photo viewer	none	https://support.microsoft.com/en-us/windows/keyboard-shortcuts-in-apps-139014e7-177b-d1f3-eb2e-7298b2599a34
+app	photos	Microsoft Photos	Toggle video playback	Space	play|pause	video player	none	https://support.microsoft.com/en-us/windows/keyboard-shortcuts-in-apps-139014e7-177b-d1f3-eb2e-7298b2599a34
+app	sticky-notes	Sticky Notes	Start a note	Ctrl+N	new note|make a note	note	none	https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-sticky-notes-3a34da04-0fd9-4a34-9434-b24627972426
+app	sticky-notes	Sticky Notes	Show the list of notes	Ctrl+H	list notes|show notes	note	none	https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-sticky-notes-3a34da04-0fd9-4a34-9434-b24627972426
+app	sticky-notes	Sticky Notes	Delete this note	Ctrl+D	delete note|remove this note	note	delete	https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-sticky-notes-3a34da04-0fd9-4a34-9434-b24627972426
+app	snipping-tool	Snipping Tool	Start a capture	Ctrl+N	new snip|take a screenshot	any	close	https://support.microsoft.com/en-us/windows/use-snipping-tool-to-capture-screenshots-00246869-1843-655f-f220-97299b865f6b
+app	snipping-tool	Snipping Tool	Copy the capture	Ctrl+C	copy snip|copy image	captured snip	none	https://support.microsoft.com/en-us/windows/use-snipping-tool-to-capture-screenshots-00246869-1843-655f-f220-97299b865f6b
+app	snipping-tool	Snipping Tool	Save the capture	Ctrl+S	save snip|save screenshot	captured snip	none	https://support.microsoft.com/en-us/windows/use-snipping-tool-to-capture-screenshots-00246869-1843-655f-f220-97299b865f6b
+app	word	Word	Toggle bold	Ctrl+B	bold|toggle bold	text editor	none	https://support.microsoft.com/en-us/office/keyboard-shortcuts-in-word-95ef89dd-7142-4b50-afb2-f762f663ceb2
+app	word	Word	Toggle italics	Ctrl+I	italics|italicize	text editor	none	https://support.microsoft.com/en-us/office/keyboard-shortcuts-in-word-95ef89dd-7142-4b50-afb2-f762f663ceb2
+app	word	Word	Toggle underline	Ctrl+U	underline|toggle underline	text editor	none	https://support.microsoft.com/en-us/office/keyboard-shortcuts-in-word-95ef89dd-7142-4b50-afb2-f762f663ceb2
+app	word	Word	Find text	Ctrl+F	search|find text	any	none	https://support.microsoft.com/en-us/office/keyboard-shortcuts-in-word-95ef89dd-7142-4b50-afb2-f762f663ceb2
+app	excel	Excel	Open cell formatting	Ctrl+1	format cells|cell format	worksheet	none	https://support.microsoft.com/en-us/office/keyboard-shortcuts-in-excel-1798d9d5-842a-42b8-9c99-9b7213f0040f
+app	excel	Excel	Move to the next sheet	Ctrl+PageDown	next sheet|next worksheet	worksheet	none	https://support.microsoft.com/en-us/office/keyboard-shortcuts-in-excel-1798d9d5-842a-42b8-9c99-9b7213f0040f
+app	excel	Excel	Move to the previous sheet	Ctrl+PageUp	previous sheet|previous worksheet	worksheet	none	https://support.microsoft.com/en-us/office/keyboard-shortcuts-in-excel-1798d9d5-842a-42b8-9c99-9b7213f0040f
+app	excel	Excel	Find text	Ctrl+F	search|find text	any	none	https://support.microsoft.com/en-us/office/keyboard-shortcuts-in-excel-1798d9d5-842a-42b8-9c99-9b7213f0040f
+app	powerpoint	PowerPoint	Advance one animation or slide	Right	next|move forward	slide show	none	https://support.microsoft.com/en-us/topic/use-keyboard-shortcuts-to-deliver-powerpoint-presentations-1524ffce-bd2a-45f4-9a7f-f18b992b93a0
+app	powerpoint	PowerPoint	Step back one animation or slide	Left	previous|move back	slide show	none	https://support.microsoft.com/en-us/topic/use-keyboard-shortcuts-to-deliver-powerpoint-presentations-1524ffce-bd2a-45f4-9a7f-f18b992b93a0
+app	powerpoint	PowerPoint	End the presentation	Esc	end presentation|exit slide show	slide show	end	https://support.microsoft.com/en-us/topic/use-keyboard-shortcuts-to-deliver-powerpoint-presentations-1524ffce-bd2a-45f4-9a7f-f18b992b93a0
+app	powerpoint	PowerPoint	Present from the first slide	F5	start presentation|present from beginning	slide editor	none	https://support.microsoft.com/en-us/topic/use-keyboard-shortcuts-to-deliver-powerpoint-presentations-1524ffce-bd2a-45f4-9a7f-f18b992b93a0
+app	outlook	Outlook	Open a reply	Ctrl+R	reply|reply to sender	message	none	https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd
+app	outlook	Outlook	Open a group reply	Ctrl+Shift+R	reply all|reply to everyone	message	none	https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd
+app	outlook	Outlook	Send this draft	Ctrl+Enter	send|send message	draft	send	https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd
+app	outlook	Outlook	Start an email	Ctrl+Shift+M	new email|compose	any	none	https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd
+app	onenote	OneNote	Toggle bold	Ctrl+B	bold|toggle bold	text editor	none	https://support.microsoft.com/en-us/office/keyboard-shortcuts-in-onenote-44b8b3f4-c274-4bcc-a089-e80fdcc87950
+app	onenote	OneNote	Toggle italics	Ctrl+I	italics|italicize	text editor	none	https://support.microsoft.com/en-us/office/keyboard-shortcuts-in-onenote-44b8b3f4-c274-4bcc-a089-e80fdcc87950
+app	onenote	OneNote	Toggle underline	Ctrl+U	underline|toggle underline	text editor	none	https://support.microsoft.com/en-us/office/keyboard-shortcuts-in-onenote-44b8b3f4-c274-4bcc-a089-e80fdcc87950
+app	onenote	OneNote	Start another page	Ctrl+N	new page|add a page	any	none	https://support.microsoft.com/en-us/office/keyboard-shortcuts-in-onenote-44b8b3f4-c274-4bcc-a089-e80fdcc87950
+app	teams	Teams	Toggle microphone	Ctrl+Shift+M	toggle mic|toggle microphone	meeting	send	https://support.microsoft.com/office/2e8e2a70-e8d8-4a19-949b-4c36dd5292d2
+app	teams	Teams	Toggle camera	Ctrl+Shift+O	toggle video|toggle camera	meeting	send	https://support.microsoft.com/office/2e8e2a70-e8d8-4a19-949b-4c36dd5292d2
+app	teams	Teams	Leave the call	Ctrl+Shift+H	hang up|leave call	call	end	https://support.microsoft.com/office/2e8e2a70-e8d8-4a19-949b-4c36dd5292d2
+app	teams	Teams	Go to search	Ctrl+E	search|focus search	any	none	https://support.microsoft.com/office/2e8e2a70-e8d8-4a19-949b-4c36dd5292d2
+app	zoom	Zoom Workplace	Toggle microphone	Alt+A	toggle mic|toggle microphone	meeting	send	https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0067050
+app	zoom	Zoom Workplace	Toggle camera	Alt+V	toggle camera|toggle video	meeting	send	https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0067050
+app	zoom	Zoom Workplace	Raise or lower hand	Alt+Y	toggle hand|raise or lower hand	meeting	send	https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0067050
+app	zoom	Zoom Workplace	Open leave options	Alt+Q	leave meeting|leave call	meeting	end	https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0067050
+app	spotify	Spotify	Toggle playback	Space	play|pause	player	none	https://support.spotify.com/us/article/Keyboard-shortcuts/
+app	spotify	Spotify	Skip forward one track	Ctrl+Right	next|next song	player	end	https://support.spotify.com/us/article/Keyboard-shortcuts/
+app	spotify	Spotify	Restart or go back a track	Ctrl+Left	previous|previous song	player	end	https://support.spotify.com/us/article/Keyboard-shortcuts/
+app	spotify	Spotify	Search music	Ctrl+K	search|find music	any	none	https://support.spotify.com/us/article/Keyboard-shortcuts/
+app	discord	Discord	Jump to a conversation	Ctrl+K	quick switcher|find conversation	any	none	https://support.discord.com/hc/en-us/articles/225977308
+app	discord	Discord	Search messages	Ctrl+F	search|find message	channel	none	https://support.discord.com/hc/en-us/articles/115000468588-How-to-Use-Search-on-Discord
+app	discord	Discord	Move to the next channel	Alt+Down	next channel|channel down	server	none	https://support.discord.com/hc/en-us/articles/225977308
+app	slack	Slack	Jump to a conversation	Ctrl+K	jump to conversation|quick switcher	any	none	https://slack.com/help/articles/201374536-Slack-keyboard-shortcuts
+app	slack	Slack	View unread messages	Ctrl+Shift+A	all unreads|show unread	any	none	https://slack.com/help/articles/201374536-Slack-keyboard-shortcuts
+app	slack	Slack	Move to the previous conversation	Alt+Up	previous conversation|previous channel	any	none	https://slack.com/help/articles/201374536-Slack-keyboard-shortcuts
+app	acrobat	Adobe Acrobat Reader	Find text	Ctrl+F	search|find text	any	none	https://helpx.adobe.com/acrobat/using/keyboard-shortcuts.html
+app	acrobat	Adobe Acrobat Reader	Toggle full screen	Ctrl+L	full screen|toggle full screen	document	none	https://helpx.adobe.com/acrobat/using/keyboard-shortcuts.html
+app	acrobat	Adobe Acrobat Reader	Fit the page	Ctrl+0	fit page|show whole page	document	none	https://helpx.adobe.com/acrobat/using/keyboard-shortcuts.html
+app	photoshop	Photoshop	Start a document	Ctrl+N	new document|new file	any	none	https://helpx.adobe.com/content/dam/help/en/photoshop/using/default-keyboard-shortcuts/photoshop-keyboard-shortcuts.pdf
+app	photoshop	Photoshop	Browse for a document	Ctrl+O	open file|open document	any	none	https://helpx.adobe.com/content/dam/help/en/photoshop/using/default-keyboard-shortcuts/photoshop-keyboard-shortcuts.pdf
+app	photoshop	Photoshop	Undo an edit	Ctrl+Z	undo|undo change	document	delete	https://helpx.adobe.com/content/dam/help/en/photoshop/using/default-keyboard-shortcuts/photoshop-keyboard-shortcuts.pdf
+app	illustrator	Illustrator	Start a document	Ctrl+N	new document|new file	any	none	https://helpx.adobe.com/illustrator/using/default-keyboard-shortcuts.html
+app	illustrator	Illustrator	Browse for a document	Ctrl+O	open file|open document	any	none	https://helpx.adobe.com/illustrator/using/default-keyboard-shortcuts.html
+app	illustrator	Illustrator	Undo an edit	Ctrl+Z	undo|undo change	document	delete	https://helpx.adobe.com/illustrator/using/default-keyboard-shortcuts.html
+app	indesign	InDesign	Start a document	Ctrl+N	new document|new file	any	none	https://helpx.adobe.com/indesign/using/default-keyboard-shortcuts.html
+app	indesign	InDesign	Browse for a document	Ctrl+O	open file|open document	any	none	https://helpx.adobe.com/indesign/using/default-keyboard-shortcuts.html
+app	indesign	InDesign	Undo an edit	Ctrl+Z	undo|undo change	document	delete	https://helpx.adobe.com/indesign/using/default-keyboard-shortcuts.html
+app	premiere	Premiere Pro	Toggle playback	Space	play|pause	timeline	none	https://helpx.adobe.com/premiere-pro/using/default-keyboard-shortcuts-cc.html
+app	premiere	Premiere Pro	Mark the beginning	I	mark in|set in point	timeline	none	https://helpx.adobe.com/premiere-pro/using/default-keyboard-shortcuts-cc.html
+app	premiere	Premiere Pro	Mark the end	O	mark out|set out point	timeline	none	https://helpx.adobe.com/premiere-pro/using/default-keyboard-shortcuts-cc.html
+app	after-effects	After Effects	Open composition settings	Ctrl+K	composition settings|edit composition settings	composition	none	https://helpx.adobe.com/after-effects/using/keyboard-shortcuts-reference.html
+app	after-effects	After Effects	Create a composition	Ctrl+N	new composition|make composition	any	none	https://helpx.adobe.com/after-effects/using/keyboard-shortcuts-reference.html
+app	after-effects	After Effects	Import a file	Ctrl+I	import|bring in file	any	none	https://helpx.adobe.com/after-effects/using/keyboard-shortcuts-reference.html
+app	blender	Blender	Search commands	F3	search|menu search	editor	none	https://github.com/blender/blender/blob/main/scripts/presets/keyconfig/keymap_data/blender_default.py
+app	blender	Blender	Render the current frame	F12	render|render frame	editor	none	https://github.com/blender/blender/blob/main/scripts/presets/keyconfig/keymap_data/blender_default.py
+app	blender	Blender	Toggle animation playback	Space	play|pause	timeline	none	https://github.com/blender/blender/blob/main/scripts/presets/keyconfig/keymap_data/blender_default.py
+app	gimp	GIMP	Start a document	Ctrl+N	new document|new file	any	none	https://docs.gimp.org/3.0/en/key-reference.html
+app	gimp	GIMP	Browse for a document	Ctrl+O	open file|open document	any	none	https://docs.gimp.org/3.0/en/key-reference.html
+app	gimp	GIMP	Undo an edit	Ctrl+Z	undo|undo change	document	delete	https://docs.gimp.org/3.0/en/key-reference.html
+app	resolve	DaVinci Resolve 15	Toggle playback	Space	play|pause	timeline	none	https://documents.blackmagicdesign.com/UserManuals/DaVinci-Resolve-15-Keyboard-Shortcuts.pdf
+app	resolve	DaVinci Resolve 15	Mark the beginning	I	mark in|set in point	timeline	none	https://documents.blackmagicdesign.com/UserManuals/DaVinci-Resolve-15-Keyboard-Shortcuts.pdf
+app	resolve	DaVinci Resolve 15	Mark the end	O	mark out|set out point	timeline	none	https://documents.blackmagicdesign.com/UserManuals/DaVinci-Resolve-15-Keyboard-Shortcuts.pdf
+app	vlc	VLC	Toggle playback	Space	play|pause	player	none	https://docs.videolan.me/vlc-user/desktop/3.0/en/basic/hotkeys.html
+app	vlc	VLC	Toggle full screen	F	full screen|toggle full screen	player	none	https://docs.videolan.me/vlc-user/desktop/3.0/en/basic/hotkeys.html
+app	vlc	VLC	Skip to the next item	N	next|next track	player	end	https://docs.videolan.me/vlc-user/desktop/3.0/en/basic/hotkeys.html
+app	vlc	VLC	Return to the previous item	P	previous|previous track	player	end	https://docs.videolan.me/vlc-user/desktop/3.0/en/basic/hotkeys.html
+app	vscode	Visual Studio Code	Find text	Ctrl+F	search|find text	editor	none	https://code.visualstudio.com/shortcuts/keyboard-shortcuts-windows.pdf
+app	vscode	Visual Studio Code	Find a file	Ctrl+P	quick open|find file	any	none	https://code.visualstudio.com/shortcuts/keyboard-shortcuts-windows.pdf
+app	vscode	Visual Studio Code	Search commands	Ctrl+Shift+P	command palette|find command	any	none	https://code.visualstudio.com/shortcuts/keyboard-shortcuts-windows.pdf
+app	vscode	Visual Studio Code	Search files	Ctrl+Shift+F	search files|find across files	any	none	https://code.visualstudio.com/shortcuts/keyboard-shortcuts-windows.pdf
+app	visual-studio	Visual Studio	Find text	Ctrl+F	search|find text	editor	none	https://learn.microsoft.com/en-us/visualstudio/ide/default-keyboard-shortcuts-in-visual-studio
+app	visual-studio	Visual Studio	Search files	Ctrl+Shift+F	search files|find in files	any	none	https://learn.microsoft.com/en-us/visualstudio/ide/default-keyboard-shortcuts-in-visual-studio
+app	visual-studio	Visual Studio	Jump to definition	F12	go to definition|show definition	code symbol	none	https://learn.microsoft.com/en-us/visualstudio/ide/default-keyboard-shortcuts-in-visual-studio
+app	terminal	Windows Terminal	Start a terminal tab	Ctrl+Shift+T	new tab|open new tab	any	none	https://learn.microsoft.com/en-us/windows/terminal/customize-settings/actions
+app	terminal	Windows Terminal	Search terminal output	Ctrl+Shift+F	search|find text	any	none	https://learn.microsoft.com/en-us/windows/terminal/customize-settings/actions
+app	terminal	Windows Terminal	Close the active pane	Ctrl+Shift+W	close pane|close terminal pane	pane	close	https://learn.microsoft.com/en-us/windows/terminal/customize-settings/actions
+app	thunderbird	Thunderbird	Open a reply	Ctrl+R	reply|reply to sender	message	none	https://support.mozilla.org/en-US/kb/keyboard-shortcuts-thunderbird
+app	thunderbird	Thunderbird	Open a group reply	Ctrl+Shift+R	reply all|reply to everyone	message	none	https://support.mozilla.org/en-US/kb/keyboard-shortcuts-thunderbird
+app	thunderbird	Thunderbird	Send this draft	Ctrl+Enter	send|send message	draft	send	https://support.mozilla.org/en-US/kb/keyboard-shortcuts-thunderbird
+app	thunderbird	Thunderbird	Start an email	Ctrl+M	new message|new email	any	none	https://support.mozilla.org/en-US/kb/keyboard-shortcuts-thunderbird
+app	libreoffice-writer	LibreOffice Writer	Find text	Ctrl+F	search|find text	any	none	https://help.libreoffice.org/latest/en-US/text/shared/04/01010000.html
+app	libreoffice-writer	LibreOffice Writer	Browse for a file	Ctrl+O	open|open file	any	none	https://help.libreoffice.org/latest/en-US/text/shared/04/01010000.html
+app	libreoffice-writer	LibreOffice Writer	Open help	F1	help|show help	any	none	https://help.libreoffice.org/latest/en-US/text/shared/04/01010000.html
+app	libreoffice-calc	LibreOffice Calc	Find text	Ctrl+F	search|find text	any	none	https://help.libreoffice.org/latest/en-US/text/shared/04/01010000.html
+app	libreoffice-calc	LibreOffice Calc	Browse for a file	Ctrl+O	open|open file	any	none	https://help.libreoffice.org/latest/en-US/text/shared/04/01010000.html
+app	libreoffice-calc	LibreOffice Calc	Open help	F1	help|show help	any	none	https://help.libreoffice.org/latest/en-US/text/shared/04/01010000.html
+app	libreoffice-impress	LibreOffice Impress	Find text	Ctrl+F	search|find text	any	none	https://help.libreoffice.org/latest/en-US/text/shared/04/01010000.html
+app	libreoffice-impress	LibreOffice Impress	Browse for a file	Ctrl+O	open|open file	any	none	https://help.libreoffice.org/latest/en-US/text/shared/04/01010000.html
+app	libreoffice-impress	LibreOffice Impress	Open help	F1	help|show help	any	none	https://help.libreoffice.org/latest/en-US/text/shared/04/01010000.html
+app	notepad-plus-plus	Notepad++	Find text	Ctrl+F	search|find text	any	none	https://npp-user-manual.org/docs/shortcuts/
+app	notepad-plus-plus	Notepad++	Open replacement options	Ctrl+H	replace|find and replace	any	none	https://npp-user-manual.org/docs/shortcuts/
+app	notepad-plus-plus	Notepad++	Jump to a line	Ctrl+G	go to line|jump to line	any	none	https://npp-user-manual.org/docs/shortcuts/
+app	audacity	Audacity	Toggle pause	P	pause|resume	track panel	none	https://manual.audacityteam.org/man/keyboard_shortcut_reference.html
+app	audacity	Audacity	Start or end playback	Space	toggle playback|play or finish	track panel	end	https://manual.audacityteam.org/man/keyboard_shortcut_reference.html
+app	audacity	Audacity	Zoom in	Ctrl+1	zoom in|look closer	track panel	none	https://manual.audacityteam.org/man/keyboard_shortcut_reference.html
+site	youtube	YouTube	Toggle playback	K	play|pause	player	none	https://support.google.com/youtube/answer/7631406
+site	youtube	YouTube	Toggle full screen	F	full screen|toggle full screen	player	none	https://support.google.com/youtube/answer/7631406
+site	youtube	YouTube	Skip to the next video	Shift+N	next|next video	player	end	https://support.google.com/youtube/answer/7631406
+site	youtube	YouTube	Toggle sound	M	toggle sound|toggle mute	player	none	https://support.google.com/youtube/answer/7631406
+site	youtube	YouTube	Focus search	Slash	search|find videos	page	none	https://support.google.com/youtube/answer/7631406
+site	youtube	YouTube	Toggle captions	C	captions|toggle captions	player with captions	none	https://support.google.com/youtube/answer/7631406
+site	gmail	Gmail	Focus mail search	Slash	search|search mail	page with shortcuts enabled	none	https://support.google.com/mail/answer/6594
+site	gmail	Gmail	Start a reply	R	reply|reply to sender	open message with shortcuts enabled	none	https://support.google.com/mail/answer/6594
+site	gmail	Gmail	Start an email	C	compose|new email	page with shortcuts enabled	none	https://support.google.com/mail/answer/6594
+site	gmail	Gmail	Send this draft	Ctrl+Enter	send|send email	draft	send	https://support.google.com/mail/answer/6594
+site	meet	Google Meet	Toggle microphone	Ctrl+D	toggle mic|toggle microphone	meeting	send	https://support.google.com/meet/answer/9298571
+site	meet	Google Meet	Toggle video	Ctrl+E	toggle camera|toggle video	meeting	send	https://support.google.com/meet/answer/9298571
+site	meet	Google Meet	Raise or lower hand	Ctrl+Alt+K	toggle hand|raise or lower hand	meeting	send	https://support.google.com/meet/answer/9298571
+site	drive	Google Drive	Focus search	Slash	search|search drive	file list	none	https://support.google.com/drive/answer/2563044
+site	drive	Google Drive	Preview selected file	Space	preview|preview file	file selection	none	https://support.google.com/drive/answer/2563044
+site	drive	Google Drive	Begin renaming	F2	rename|rename file	file selection	none	https://support.google.com/drive/answer/2563044
+site	docs	Google Docs	Toggle bold	Ctrl+B	bold|toggle bold	text editor	publish	https://support.google.com/docs/answer/179738
+site	docs	Google Docs	Toggle italics	Ctrl+I	italics|italicize	text editor	publish	https://support.google.com/docs/answer/179738
+site	docs	Google Docs	Toggle underline	Ctrl+U	underline|toggle underline	text editor	publish	https://support.google.com/docs/answer/179738
+site	docs	Google Docs	Find text	Ctrl+F	search|find text	document	none	https://support.google.com/docs/answer/179738
+site	docs	Google Docs	Start a comment	Ctrl+Alt+M	add comment|comment	document	none	https://support.google.com/docs/answer/179738
+site	slides	Google Slides	Toggle bold	Ctrl+B	bold|toggle bold	text editor	publish	https://support.google.com/docs/answer/1696717
+site	slides	Google Slides	Toggle italics	Ctrl+I	italics|italicize	text editor	publish	https://support.google.com/docs/answer/1696717
+site	slides	Google Slides	Toggle underline	Ctrl+U	underline|toggle underline	text editor	publish	https://support.google.com/docs/answer/1696717
+site	slides	Google Slides	Insert a slide	Ctrl+M	new slide|add slide	slide editor	publish	https://support.google.com/docs/answer/1696717
+site	sheets	Google Sheets	Find text	Ctrl+F	search|find text	worksheet	none	https://support.google.com/docs/answer/181110
+site	sheets	Google Sheets	Open replacement options	Ctrl+H	replace|find and replace	worksheet	none	https://support.google.com/docs/answer/181110
+site	sheets	Google Sheets	Show shortcuts	Ctrl+Slash	shortcuts|keyboard help	worksheet	none	https://support.google.com/docs/answer/181110
+site	calendar	Google Calendar	Jump to today	T	today|go to today	calendar with shortcuts enabled	none	https://support.google.com/calendar/answer/37034
+site	calendar	Google Calendar	Switch to week view	W	week view|show week	calendar with shortcuts enabled	none	https://support.google.com/calendar/answer/37034
+site	calendar	Google Calendar	Switch to month view	M	month view|show month	calendar with shortcuts enabled	none	https://support.google.com/calendar/answer/37034
+site	calendar	Google Calendar	Focus search	Slash	search|search events	calendar with shortcuts enabled	none	https://support.google.com/calendar/answer/37034
+site	keep	Google Keep	Start a note	C	new note|make a note	notes list	none	https://support.google.com/keep/answer/6252801
+site	keep	Google Keep	Focus note search	Slash	search|find notes	notes list	none	https://support.google.com/keep/answer/6252801
+site	keep	Google Keep	Move to next note	J	next note|next	notes list	none	https://support.google.com/keep/answer/6252801
+site	photos	Google Photos	View the preceding picture	Left	previous|previous photo	photo viewer	none	https://photos.google.com/shortcuts
+site	photos	Google Photos	View the following picture	Right	next|next photo	photo viewer	none	https://photos.google.com/shortcuts
+site	photos	Google Photos	Toggle picture details	I	photo info|toggle details	photo viewer	none	https://photos.google.com/shortcuts
+site	forms	Google Forms	Add a question	Ctrl+Shift+Enter	new question|add question	form editor	publish	https://support.google.com/docs/answer/6026976
+site	forms	Google Forms	Show shortcuts	Ctrl+Slash	keyboard help|show shortcuts	form editor	none	https://support.google.com/docs/answer/6026976
+site	forms	Google Forms	Undo a change	Ctrl+Z	undo|undo change	form editor	delete	https://support.google.com/docs/answer/6026976
+site	outlook	Outlook on the web	Open a reply	Ctrl+R	reply|reply to sender	message with Outlook shortcuts	none	https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd
+site	outlook	Outlook on the web	Open a group reply	Ctrl+Shift+R	reply all|reply to everyone	message with Outlook shortcuts	none	https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd
+site	outlook	Outlook on the web	Send this draft	Ctrl+Enter	send|send message	draft with Outlook shortcuts	send	https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd
+site	word	Word for the web	Toggle bold	Ctrl+B	bold|toggle bold	text editor	publish	https://support.microsoft.com/en-us/office/keyboard-shortcuts-in-word-95ef89dd-7142-4b50-afb2-f762f663ceb2
+site	word	Word for the web	Toggle italics	Ctrl+I	italics|italicize	text editor	publish	https://support.microsoft.com/en-us/office/keyboard-shortcuts-in-word-95ef89dd-7142-4b50-afb2-f762f663ceb2
+site	word	Word for the web	Toggle underline	Ctrl+U	underline|toggle underline	text editor	publish	https://support.microsoft.com/en-us/office/keyboard-shortcuts-in-word-95ef89dd-7142-4b50-afb2-f762f663ceb2
+site	excel	Excel for the web	Toggle bold	Ctrl+B	bold|toggle bold	cell selection	publish	https://support.microsoft.com/en-us/office/keyboard-shortcuts-in-excel-1798d9d5-842a-42b8-9c99-9b7213f0040f
+site	excel	Excel for the web	Toggle italics	Ctrl+I	italics|italicize	cell selection	publish	https://support.microsoft.com/en-us/office/keyboard-shortcuts-in-excel-1798d9d5-842a-42b8-9c99-9b7213f0040f
+site	excel	Excel for the web	Toggle underline	Ctrl+U	underline|toggle underline	cell selection	publish	https://support.microsoft.com/en-us/office/keyboard-shortcuts-in-excel-1798d9d5-842a-42b8-9c99-9b7213f0040f
+site	teams	Teams for the web	Toggle microphone	Ctrl+Shift+M	toggle mic|toggle microphone	meeting	send	https://support.microsoft.com/office/2e8e2a70-e8d8-4a19-949b-4c36dd5292d2
+site	teams	Teams for the web	Toggle camera	Ctrl+Shift+O	toggle video|toggle camera	meeting	send	https://support.microsoft.com/office/2e8e2a70-e8d8-4a19-949b-4c36dd5292d2
+site	teams	Teams for the web	Leave the call	Ctrl+Shift+H	hang up|leave call	call	end	https://support.microsoft.com/office/2e8e2a70-e8d8-4a19-949b-4c36dd5292d2
+site	github	GitHub	Focus search	Slash	search|find on github	page	none	https://docs.github.com/en/get-started/accessibility/keyboard-shortcuts
+site	github	GitHub	Find a repository file	T	find file|go to file	repository	none	https://docs.github.com/en/get-started/accessibility/keyboard-shortcuts
+site	github	GitHub	Jump to a line	L	go to line|jump to line	file viewer	none	https://docs.github.com/en/get-started/accessibility/keyboard-shortcuts
+site	github	GitHub	Submit a comment	Ctrl+Enter	submit comment|post comment	comment editor	publish	https://docs.github.com/en/get-started/accessibility/keyboard-shortcuts
+site	gitlab	GitLab	Focus search	Slash	search|search gitlab	page	none	https://docs.gitlab.com/user/shortcuts/
+site	gitlab	GitLab	Show shortcuts	Shift+Slash	keyboard help|show shortcuts	page	none	https://docs.gitlab.com/user/shortcuts/
+site	gitlab	GitLab	Submit a comment	Ctrl+Enter	post comment|submit comment	comment editor	publish	https://docs.gitlab.com/user/shortcuts/
+site	slack	Slack web	Send a message	Ctrl+Enter	send|send message	composer configured for Ctrl+Enter	send	https://slack.com/help/articles/201374536-Slack-keyboard-shortcuts
+site	slack	Slack web	Insert a line break	Shift+Enter	new line|line break	message composer	none	https://slack.com/help/articles/201374536-Slack-keyboard-shortcuts
+site	slack	Slack web	Edit your previous message	Up	edit last message|edit previous message	empty composer with edit enabled	none	https://slack.com/help/articles/201374536-Slack-keyboard-shortcuts
+site	discord	Discord web	Jump to a conversation	Ctrl+K	quick switcher|find conversation	page	none	https://support.discord.com/hc/en-us/articles/225977308
+site	discord	Discord web	Search messages	Ctrl+F	search|find message	channel	none	https://support.discord.com/hc/en-us/articles/115000468588-How-to-Use-Search-on-Discord
+site	discord	Discord web	Move to the next channel	Alt+Down	next channel|channel down	server	none	https://support.discord.com/hc/en-us/articles/225977308
+site	notion	Notion	Toggle bold	Ctrl+B	bold|toggle bold	text editor	publish	https://www.notion.com/help/keyboard-shortcuts
+site	notion	Notion	Toggle italics	Ctrl+I	italics|italicize	text editor	publish	https://www.notion.com/help/keyboard-shortcuts
+site	notion	Notion	Toggle underline	Ctrl+U	underline|toggle underline	text editor	publish	https://www.notion.com/help/keyboard-shortcuts
+site	trello	Trello	Focus search	Slash	search|find cards	board	none	https://support.atlassian.com/trello/docs/keyboard-shortcuts/
+site	trello	Trello	Open filters	F	filter|filter cards	board	none	https://support.atlassian.com/trello/docs/keyboard-shortcuts/
+site	trello	Trello	Toggle cards assigned to you	Q	my cards|toggle my cards	board	none	https://support.atlassian.com/trello/docs/keyboard-shortcuts/
+site	jira	Jira	Focus search	Slash	search|find issues	page with shortcuts enabled	none	https://support.atlassian.com/jira-software-cloud/docs/use-keyboard-shortcuts/
+site	jira	Jira	Open creation form	C	create issue|new issue	page with shortcuts enabled	none	https://support.atlassian.com/jira-software-cloud/docs/use-keyboard-shortcuts/
+site	jira	Jira	Show shortcuts	Shift+Slash	show shortcuts|keyboard help	page with shortcuts enabled	none	https://support.atlassian.com/jira-software-cloud/docs/use-keyboard-shortcuts/
+site	confluence	Confluence	Toggle bold	Ctrl+B	bold|toggle bold	text editor	publish	https://support.atlassian.com/confluence-cloud/docs/keyboard-shortcuts/
+site	confluence	Confluence	Toggle italics	Ctrl+I	italics|italicize	text editor	publish	https://support.atlassian.com/confluence-cloud/docs/keyboard-shortcuts/
+site	confluence	Confluence	Toggle underline	Ctrl+U	underline|toggle underline	text editor	publish	https://support.atlassian.com/confluence-cloud/docs/keyboard-shortcuts/
+site	netflix	Netflix	Toggle playback	Space	play|pause	player	none	https://help.netflix.com/en/node/24855
+site	netflix	Netflix	Enter full screen	F	full screen|go full screen	player	none	https://help.netflix.com/en/node/24855
+site	netflix	Netflix	Exit full screen	Esc	exit full screen|leave full screen	full screen player	none	https://help.netflix.com/en/node/24855
+site	netflix	Netflix	Toggle sound	M	toggle mute|toggle sound	player	none	https://help.netflix.com/en/node/24855
+site	twitch	Twitch	Toggle playback	Space	play|pause	player	none	https://help.twitch.tv/s/article/keyboard-shortcuts
+site	twitch	Twitch	Toggle full screen	F	full screen|toggle full screen	player	none	https://help.twitch.tv/s/article/keyboard-shortcuts
+site	twitch	Twitch	Toggle sound	M	toggle mute|toggle sound	player	none	https://help.twitch.tv/s/article/keyboard-shortcuts
+site	duckduckgo	DuckDuckGo	Highlight next result	J	next|next result	results with shortcuts enabled	none	https://duckduckgo.com/duckduckgo-help-pages/features/keyboard-shortcuts/
+site	duckduckgo	DuckDuckGo	Highlight previous result	K	previous|previous result	results with shortcuts enabled	none	https://duckduckgo.com/duckduckgo-help-pages/features/keyboard-shortcuts/
+site	duckduckgo	DuckDuckGo	Focus search	Slash	search|search again	results with shortcuts enabled	none	https://duckduckgo.com/duckduckgo-help-pages/features/keyboard-shortcuts/
+site	dropbox	Dropbox	Move to previous file	Up	previous|previous file	file list	none	https://help.dropbox.com/view-edit/keyboard-shortcuts
+site	dropbox	Dropbox	Move to next file	Down	next|next file	file list	none	https://help.dropbox.com/view-edit/keyboard-shortcuts
+site	dropbox	Dropbox	Open selected file	Enter	open|open selected file	file selection	none	https://help.dropbox.com/view-edit/keyboard-shortcuts
+site	spotify	Spotify web player	Toggle playback	Space	play|pause	player	none	https://support.spotify.com/us/article/Keyboard-shortcuts/
+site	spotify	Spotify web player	Toggle sound	M	toggle mute|toggle sound	player	none	https://support.spotify.com/us/article/Keyboard-shortcuts/
+site	spotify	Spotify web player	Show queue	Shift+Alt+Q	queue|show queue	player	none	https://support.spotify.com/us/article/Keyboard-shortcuts/
+site	figma	Figma	Show shortcuts	Ctrl+Shift+Slash	shortcuts|keyboard help	canvas	none	https://help.figma.com/hc/en-us/articles/360041051154-Use-the-keyboard-shortcuts-modal
+site	powerpoint	PowerPoint for the web	Advance one animation or slide	Right	next|move forward	slide show	none	https://support.microsoft.com/en-us/topic/use-keyboard-shortcuts-to-deliver-powerpoint-presentations-1524ffce-bd2a-45f4-9a7f-f18b992b93a0
+site	powerpoint	PowerPoint for the web	Step back one animation or slide	Left	previous|move back	slide show	none	https://support.microsoft.com/en-us/topic/use-keyboard-shortcuts-to-deliver-powerpoint-presentations-1524ffce-bd2a-45f4-9a7f-f18b992b93a0
+site	powerpoint	PowerPoint for the web	End the presentation	Esc	end presentation|exit slide show	slide show	end	https://support.microsoft.com/en-us/topic/use-keyboard-shortcuts-to-deliver-powerpoint-presentations-1524ffce-bd2a-45f4-9a7f-f18b992b93a0
