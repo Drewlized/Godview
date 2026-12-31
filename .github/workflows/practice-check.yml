@@ -1,0 +1,56 @@
+name: Offline GODVIEW browser trials
+on:
+  push:
+    branches: [astra/practice-pages]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: pr34
+            revision: 04ad16c1b313b4e27c5fec97d90c51811ee4dff5
+          - id: pr36
+            revision: 939367ceaf88b4ce6faaa24c1084989959877201
+          - id: pr37
+            revision: 66751292050598b52914cd1d94aa706df6cf65e4
+          - id: pr39
+            revision: 12ae2324c7ab43ce50d76de587e633c60f2d48e7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tests/practice
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.revision }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compile disposable entry point
+        run: |
+          Copy-Item tests/practice/windows/Probe.cs candidate/src/PracticeProbe.cs
+          dotnet build candidate/src -p:EnableWindowsTargeting=true -p:StartupObject=DrewOrbit.PracticeProbe -o out
+      - name: Run in foreground Chrome
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          EXTRA: ${{ matrix.id == 'pr34' && 'yes' || 'no' }}
+          LIMIT: ${{ matrix.id == 'pr34' && '240' || '200' }}
+        run: |
+          $env:CHROME = (Get-Command chrome.exe -ErrorAction SilentlyContinue).Source
+          if (!$env:CHROME) { $env:CHROME = "C:\Program Files\Google\Chrome\Application\chrome.exe" }
+          if (!(Test-Path $env:CHROME)) { throw "Missing Chrome" }
+          New-NetFirewallRule -DisplayName BlockGodviewOutbound -Direction Outbound -Action Block -Program (Resolve-Path out/Godview.exe).Path
+          ./tests/practice/windows/run.ps1
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.id }}
+          path: results.jsonl
+          retention-days: 3

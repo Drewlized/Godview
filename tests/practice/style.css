@@ -1,0 +1,12 @@
+body {max-width: 760px; margin: 4vh auto; padding: 1rem; background: #f3f6f3; color: #193e39; font: 17px/1.5 system-ui}
+header {letter-spacing: .15em; text-transform: uppercase}
+main, aside, dialog {background: white; padding: 1rem; border: 1px solid #bccbc6; border-radius: 12px}
+button, input {font: inherit; padding: .45rem .8rem; margin: .3rem; border: 1px solid #65867d; border-radius: 6px}
+button {background: #175b50; color: white; cursor: pointer}
+button:hover {background: #113831}
+label, output {display: block; padding: .5rem}
+article, td {padding: .4rem; border-bottom: 1px solid #d3dfdc}
+table, video {width: 100%}
+video {max-height: 240px; background: #162840}
+aside {position: fixed; bottom: 0; right: 0}
+ol {max-height: 9rem; overflow: auto; overflow-wrap: anywhere}
