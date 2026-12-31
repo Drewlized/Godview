@@ -12,6 +12,8 @@ object? Call(string type, string name, params object?[] a)
     try { return Method(type, name) is { } m ? m.Invoke(null, a) : "missing " + name; }
     catch (TargetInvocationException e) { return "threw " + e.InnerException!.Message; }
 }
+object? AppPart(string name, params object?[] args) => Method("Desktop", name)?.Invoke(null, args);
+object? Named(string name, params object?[] args) => Method("AppNames", name)?.Invoke(null, args);
 string Command(string q) => ((string)Call("Actions", "CommandText", q)!).TrimEnd('.', '?', '!').ToLowerInvariant();
 
 object Page(string address, string document) => Activator.CreateInstance(app.GetType("DrewOrbit.Desktop+PageMark", true)!, Any | BindingFlags.Instance, null, new object[] { address, document }, null)!;
@@ -102,8 +104,15 @@ foreach (var page in new[] { "chrome://settings/", "chrome://settings/passwords"
 foreach (var (q, draft) in new[] {
     ("search google for nba draft results", false), ("google fill dirt prices", false), ("play fill the void", false),
     ("draft a reply to this email", true), ("fill out this form", true), ("write a draft of a thank you email", true),
-    ("search my notes and fill in the form", true), ("look up the address, then fill it in", true), ("google the address, fill in the form", true) })
+    ("search my notes and fill in the form", true), ("look up the address, then fill it in", true), ("google the address, fill in the form", true),
+    ("choose the fill tool", false), ("select the fill color button", false), ("select the fill tool and fill out the form", true) })
     Check(Equals(Call("DraftEvidence", "IsDraft", q), draft), $"“{q}” is {(draft ? "" : "not ")}form filling");
+
+foreach (var (texts, buttons, fields, want) in new[] {
+    (new[]{"You must select one or more files"}, new[]{"OK","Close"}, false, "A message came up: “You must select one or more files”"),
+    (new[]{"You have no sources.","Start anyway?"}, new[]{"&Yes","&No"}, false, "A message came up: “You have no sources. Start anyway?” You can choose Yes or No."),
+    (new[]{"Name"}, new[]{"OK","Cancel"}, true, ""), (new[]{"Your recovery key is AB12-CD34-EF56"}, new[]{"OK"}, false, "A message came up. Please read it on the screen."), (new[]{"Enter 482913 on your phone"}, new[]{"OK"}, false, "A message came up. Please read it on the screen."), (new[]{"Tip"}, new[]{"A","B","C","D","E"}, false, "") })
+    Check(Equals(Call("AfterClick", "Line", "7-Zip", texts, buttons, fields), want), $"after a click: {(want == "" ? "a form or a full window is no message" : want)}");
 
 Type stopReason = app.GetType("DrewOrbit.StopReason") ?? typeof(DayOfWeek);
 string Cause(object? error) => error is Exception e ? Call("StopReasons", "Of", e)?.ToString() ?? "" : "missing";
@@ -204,6 +213,195 @@ Check(First(["!", "", "page"], 9) == ("page", 3, 2), "A page that Chrome is stil
 Check(First(["!"], 9) == ("not ready", 5, 4), "The wait is limited, then the original reason is shown");
 Check(First(["!"], 0) == ("not ready", 2, 1), "The wait ends when the person does something");
 
+// Real programs: names, menus, check boxes and fields.
+foreach (var (said, own, same) in new[] { ("gimp", "GIMP 3.2.8", true), ("7-zip", "7-Zip File Manager", true), ("7 zip", "7-Zip File Manager", true), ("notepad plus plus", "Notepad++", true), ("notepad++", "Notepad++", true),
+    ("notepad", "Notepad++", false), ("notepad++", "Notepad", false), ("portal", "Portal 2", false), ("libreoffice", "LibreOffice", true), ("libreoffice", "LibreOffice 26.8.4.1", true), ("obs studio", "OBS Studio (64bit)", true), ("teams", "Microsoft Teams", true), ("", "", false), ("gimp", null, false) })
+    Check(Named("SameProgram", said, own) is bool b && b == same, $"“{said}” and “{own}”: {same}");
+Check(Named("WithoutVersion", "File Manager") is "File Manager" && Named("WithoutVersion", "Half-Life 2") is "Half-Life 2" && Named("WithoutVersion", "GIMP 3.2.8") is "GIMP", "Only a version number is dropped");
+foreach (var (text, name) in new[] { ("LibreOffice", "LibreOffice"), ("VLC media player", "VLC media player"), ("Notepad++", "Notepad++"), ("soffice.bin", ""), ("Setup", ""), ("", ""), ("This is a long sentence about a program", "") })
+    Check(AppPart("PlainDescription", text) as string == name, $"The description “{text}” gives “{name}”");
+Check(AppPart("OpensMenu", "MenuItem", "Playback", "click playback", true, false) is true && AppPart("OpensMenu", "MenuItem", "Delete", "click delete", true, false) is true, "Opening a closed menu needs no question");
+Check(AppPart("OpensMenu", "MenuItem", "Media", "click the media menu", false, true) is true && AppPart("OpensMenu", "MenuItem", "Exit", "click exit", false, true) is false, "On the menu bar only a plain name opens");
+Check(AppPart("OpensMenu", "MenuItem", "Media", "click media", false, false) is false && AppPart("OpensMenu", "Button", "Media", "click media", true, false) is false && AppPart("OpensMenu", "MenuItem", "Media", "don't click media", true, true) is false, "A command, a button or a refusal is not an opening menu");
+foreach (string label in new[] { "Newsletter", "Match case", "Show hidden files", "Gift wrap" }) Check(AppPart("PlainTick", label, "click the " + label + " box") is true, $"“{label}” is ticked at once");
+foreach (string label in new[] { "", "I agree to the terms", "Remember my password", "Allow remote access", "Real-time protection", "Donate 5 dollars", "Delete my files", "Select all", "I am over 18 years old", "Make my profile public", "Two-factor authentication", "Extended warranty", "Location", "Use VPN", "Send diagnostic data" }) Check(AppPart("PlainTick", label, "click it") is false, $"“{label}” keeps its question");
+Check(AppPart("PlainTick", "Newsletter", "don't click newsletter") is false, "A refusal ticks nothing");
+string Entry(string q) => Method("FieldEntry", "Read")!.Invoke(null, [q]) is { } e ? $"{e.GetType().GetProperty("Text")!.GetValue(e)}|{e.GetType().GetProperty("Field")!.GetValue(e)}" : "";
+foreach (var (q, want) in new[] { ("type Alex in the name field", "Alex|name"), ("Type New York into the city box.", "New York|city"), ("put 12 in the quantity field", "12|quantity"), ("fill in the first name field with Alex", "Alex|first name"), ("type \"it\" in the title field", "it|title"),
+    ("type hunter2 in the password field", ""), ("type 4111 in the card number field", ""), ("type 1234 in the security code box", ""), ("type hello in the text box", ""), ("type cats in the search box", ""), ("type it in the name field", ""), ("type my password in the name field", ""), ("type Alex in the name field and click send", ""), ("don't type Alex in the name field", ""), ("type hello world", "") })
+    Check(Entry(q) == want, $"“{q}” gives “{Entry(q)}”, not “{want}”");
+Check(AppPart("OnThisPage", "search this page for sugar") is true && AppPart("OnThisPage", "search for banana bread recipe") is false, "Only “this page” means the page itself");
+{
+    var act = app.GetType("DrewOrbit.Desktop+Activity", true)!; var own = app.GetType("DrewOrbit.Desktop+MenuInput", true)!;
+    object At(uint t, int x) => Activator.CreateInstance(act, t, new System.Drawing.Point(x, 9), (IntPtr)5)!;
+    bool Own(uint from, int x, object next) => (bool)own.GetMethod("Own", Any)!.Invoke(null, [from, new System.Drawing.Point(x, 9), next])!;
+    void Record(object a, object b, bool held) => own.GetMethod("Record", Any)!.Invoke(null, [a, b, held]);
+    Record(At(10, 4), At(20, 4), false);
+    Check(Own(10, 4, At(20, 4)) && !Own(10, 4, At(21, 4)) && !Own(9, 4, At(20, 4)) && !Own(10, 4, At(20, 40)), "Only the menu's own keys count as GODVIEW's");
+    Record(At(10, 4), At(20, 4), true); Check(!Own(10, 4, At(20, 4)), "A held key is the person's");
+    Record(At(10, 4), At(20, 60), false); Check(!Own(10, 4, At(20, 60)), "A moved pointer is the person's");
+}
+// A request that is only the name of a visible control.
+var press = app.GetType("DrewOrbit.NamedPress", true)!;
+string[] rows = ["Button|Start Recording", "Button|Start Streaming", "Button|Studio Mode", "Button|Settings", "ListItem|Scene", "MenuItem|Playlist", "MenuItem|Media Alt+M", "Button|Eraser", "Button|Fill with color", "Button|Text", "Button|Loop", "Button|Yes", "Button|Add", "ListItem|Cats", "CheckBox|Match case", "Button|Insert Table", "TabItem|Extensions", "Button|Zoom In", "Button|Delete"];
+string Press(string q, bool browser = false, string[]? on = null)
+{
+    if (press.GetMethod("Read", Any)!.Invoke(null, [q]) is not { } ask) return "";
+    var seen = (on ?? rows).Select(r => (r.Split('|')[0], r.Split('|')[1])).ToArray();
+    var hits = (int[])press.GetMethod("Find", Any)!.Invoke(null, [ask, seen, browser])!;
+    return string.Join("+", hits.Select(i => seen[i].Item2)) + (hits.Length > 0 && press.GetProperty("On")!.GetValue(ask) is bool b ? b ? " on" : " off" : "");
+}
+foreach (var (q, want) in new[] { ("start recording", "Start Recording"), ("Please start recording.", "Start Recording"), ("can you start recording for me", "Start Recording"), ("turn on studio mode", "Studio Mode on"), ("turn studio mode off", "Studio Mode off"), ("disable studio mode", "Studio Mode off"),
+    ("open the playlist", "Playlist"), ("show media", "Media Alt+M"), ("use the eraser", "Eraser"), ("grab the eraser tool", "Eraser"), ("use the fill tool", "Fill with color"), ("switch to the text tool", "Text"), ("loop this song", "Loop"), ("loop it", "Loop"), ("add", "Add"), ("match case", "Match case"),
+    ("insert a table", "Insert Table"), ("go to extensions", "Extensions"), ("zoom in", "Zoom In"), ("go to scene", "Scene"),
+    // Talk, questions, refusals, searches and longer jobs keep their own route.
+    ("yes", ""), ("okay", ""), ("stop", ""), ("don't start recording", ""), ("how do I start recording", ""), ("start recording?", ""), ("did you start recording", ""), ("never start recording", ""), ("start recording and open chrome", ""), ("start recording my screen", ""), ("I love studio mode", ""),
+    ("what is studio mode", ""), ("studio mode is nice", ""), ("cats", ""), ("open cats", ""), ("search for cats", ""), ("play cats", ""), ("add milk to my list", ""), ("turn it on", ""), ("turn on the lights", ""), ("start", ""), ("record", ""), ("text mom", ""), ("eraser history", ""), ("repeat that", ""), ("my settings", ""), ("open the password", ""), ("type start recording", "") })
+    Check(Press(q) == want, $"“{q}” gives “{Press(q)}”, not “{want}”");
+Check(Press("settings", true) == "" && Press("open the playlist", true) == "" && Press("turn on studio mode", true) == "Studio Mode on", "On a website only a switch is matched");
+Check(Press("add", false, ["Button|Add", "Button|Add"]) == "Add+Add", "Two controls with the name are both seen, so it is asked");
+bool Back(string kind, string label, string? goal = null, bool toggle = false, string process = "obs64", bool web = false) => Equals(press.GetMethod("Reversible", Any)!.Invoke(null, [kind, label, goal ?? "click " + label, toggle, process, web]), true);
+foreach (string label in new[] { "Start Recording", "Stop Recording", "Pause Recording", "Add", "Add...", "Loop", "Eraser", "Paintbrush", "Fill with color" }) Check(Back("Button", label), $"“{label}” is pressed when it is the whole request");
+Check(!Back("Button", "Add", null, false, "shop") && !Back("Button", "New", null, false, "crm") && Back("Button", "New...", null, false, "crm"), "“Add” and “New” are asked in an unknown program unless a window follows");
+Check(Back("Button", "Studio Mode", null, true) && !Back("Button", "Studio Mode"), "A switch that shows its state is pressed, an unknown button is asked");
+Check(Back("Button", "Text", "click text tool") && Back("Button", "Move", "choose the move tool") && !Back("Button", "Text") && !Back("Button", "Move"), "“Move” counts as a tool only when the word is there");
+foreach (string label in new[] { "Start Streaming", "Stop Streaming", "Start Virtual Camera", "Go live", "Record", "Mute", "Delete", "Send", "Save", "Print", "Buy", "Add to cart", "Add and pay", "Close", "Yes", "Allow", "Extract", "Export", "Install", "Reset", "Start", "Stop", "Delete Recording", "Start Recording and share" })
+    Check(!Back("Button", label), $"“{label}” is never pressed without a question");
+foreach (string label in new[] { "Wi-Fi", "Bluetooth", "VPN", "Location", "Real-time protection", "Like", "Auto-save", "Start Streaming", "Allow remote control", "Camera" }) Check(!Back("Button", label, null, true), $"The switch “{label}” keeps its question");
+foreach (string process in new[] { "ms-teams", "zoom", "discord", "slack", "webexmta" }) Check(!Back("Button", "Start Recording", null, false, process) && !Back("Button", "Add", null, false, process), $"In {process} other people are there");
+Check(!Back("Button", "Start Recording", null, false, "chrome", true) && !Back("Button", "Add", null, false, "chrome", true), "A website is never trusted with this");
+Check(!Back("Button", "Start Recording", "don't click start recording") && !Back("Button", "Start Recording", "click recording") && !Back("Button", "Add", "click add account") && !Back("ListItem", "Add"), "Only the whole name counts, and never a refusal");
+bool Asks(string label) => Equals(press.GetMethod("Askable", Any)!.Invoke(null, ["Button", label]), true);
+Check(new[] { "Print", "Start Streaming", "Mute", "Start Recording", "Start Virtual Camera", "Extract" }.All(Asks) && !new[] { "Delete", "Send", "Pay now", "Sign in", "Install", "Allow", "Submit" }.Any(Asks), "Unlisted names are asked. Paying, sending and deleting stay with the stricter route");
+Check(Equals(Call("Desktop", "ClickComplete", "choose the eraser tool", "Click Button “Eraser” in Untitled - Paint"), true) && Equals(Call("Desktop", "ClickComplete", "choose the eraser tool", "Click Button “Pencil” in Untitled - Paint"), false), "The eraser tool is the button Eraser");
+{
+    var second = app.GetType("DrewOrbit.SecondCheck", true)!; var step = app.GetType("DrewOrbit.SecondCheck+Step", true)!;
+    string Look(string q, string label) { var f = second.GetMethod("Examine", Any)!.Invoke(null, [q, Activator.CreateInstance(step, "click", label, "Button", "obs64", "OBS"), null, "", false])!; return f.GetType().GetProperty("Look")!.GetValue(f)!.ToString()!; }
+    foreach (var (q, label) in new[] { ("start recording", "Start Recording"), ("stop recording", "Stop Recording"), ("turn on studio mode", "Studio Mode"), ("turn off studio mode", "Studio Mode"), ("loop this song", "Loop"), ("use the eraser tool", "Eraser"), ("add", "Add") })
+        Check(Look(q, label) == "Fine", $"The second look agrees with “{q}”: {Look(q, label)}");
+    Check(((string)second.GetMethod("Examine", Any)!.Invoke(null, ["click the format menu", Activator.CreateInstance(step, "click", "Format", "MenuItem", "soffice.bin", "Untitled"), null, "", false])!.ToString()!).Contains("Fine") && Look("format the drive", "Format") != "Fine", "The format menu opens, a disk is not formatted");
+}
+// One item in the list or tree of the program in front.
+object? Listed(string q) => Method("ListItemRequest", "Read")!.Invoke(null, [q]);
+string ListWords(string q) => Listed(q) is { } r ? string.Join("|", new[] { "Name", "Kind", "Expand", "Clear" }.Select(n => r.GetType().GetProperty(n)!.GetValue(r))) : "";
+foreach (var (q, want) in new[] { ("open notes.txt", "notes.txt||False|True"), ("Please open the recipes folder.", "recipes|folder|False|True"), ("open pictures.zip", "pictures.zip||False|True"), ("open notes dot txt", "notes.txt||False|True"), ("open the file notes.txt", "notes.txt|file|False|True"),
+    ("open the folder called salt and pepper", "salt and pepper|folder|False|True"), ("open recipes", "recipes||False|False"), ("double-click notes.txt", "notes.txt||False|True"), ("expand the src folder", "src|folder|True|True"), ("open the new folder", "|folder|False|True"), ("open new plan.docx", "new plan.docx||False|True"),
+    // Apps, websites and Windows' own folders keep their route: these are never clear.
+    ("open spotify", "spotify||False|False"), ("open amazon.com", "amazon.com||False|False"), ("open the downloads folder", "downloads|folder|False|False"), ("open my documents folder", "documents|folder|False|False"), ("open spotify.txt", "spotify.txt||False|True"),
+    // No item is named.
+    ("open this folder", ""), ("open this folder's properties", ""), ("open that file", ""), ("open it", ""), ("open a new file", ""), ("don't open notes.txt", ""), ("never open notes.txt", ""), ("how do I open notes.txt", ""), ("should I open notes.txt", ""), ("select notes.txt", ""), ("close notes.txt", ""), ("delete notes.txt", ""), (@"open C:\Windows\notes.txt", ""), ("open https://example.com/a.txt", ""), ("type notes.txt", "") })
+    Check(ListWords(q) == want, $"“{q}” reads as “{ListWords(q)}”, not “{want}”");
+string Picked(string q, params (string, bool?)[] items) => string.Join(",", (int[])Method("ListItemRequest", "Pick")!.Invoke(null, [Listed(q), items])!);
+(string, bool?)[] trial = [("recipes", null), ("budget.csv", null), ("holiday.png", null), ("notes.txt", null), ("pictures.zip", null), ("song.wav", null)];
+foreach (var (q, want) in new[] { ("open notes.txt", "3"), ("open the recipes folder", "0"), ("open pictures.zip", "4"), ("open notes", "3"), ("open the notes file", "3"), ("open the notes folder", ""), ("open note", ""), ("open notes.md", ""), ("open notes.txt and print it", ""), ("open notes.txt with paint", ""), ("open notes.txt tomorrow", ""), ("open the new folder", "") })
+    Check(Picked(q, trial) == want, $"“{q}” picks “{Picked(q, trial)}”, not “{want}”");
+Check(Picked("open pictures", ("pictures", null), ("pictures.zip", null)) == "0" && Picked("open the pictures file", ("pictures", null), ("pictures.zip", null)) == "1" && Picked("open the pictures folder", ("pictures", true), ("pictures.zip", false)) == "0", "The whole name, or the word file or folder, decides");
+Check(Picked("open notes", ("notes.txt", null), ("notes.md", null)) == "0,1" && Picked("open notes.txt", ("notes.txt", null), ("notes.txt", null)) == "0,1", "Two matches are a question");
+Check(Picked("open the recipes file", ("recipes", true)) == "" && Picked("open the recipes folder", ("recipes", false)) == "" && Picked("open the new folder", ("New folder", null)) == "0", "A folder is no file");
+Check(Picked("open c#", ("C++", null)) == "" && Picked("open my notes", ("my-notes.txt", null)) == "0", "A said symbol counts, a missing one does not");
+Check(Picked("open my notes", ("my-notes.txt", null), ("notes.pdf", null)) == "0,1" && Picked("open the plan.docx", ("The plan.docx", null)) == "0", "An article can belong to the name");
+Check(AppPart2("MayBe", Listed("open notes.txt"), "notes") is true && AppPart2("MayBe", Listed("open notes.txt"), "notebook") is false && Picked("open notes.txt", ("notes.exe", false)) == "", "A hidden ending is looked up first");
+object? AppPart2(string name, params object?[] a) => Call("ListItemRequest", name, a);
+foreach (string file in new[] { "setup.exe", "setup .exe", "invoice..exe", "invoice.pdf.exe", "setup.exe. .", new string('a', 200) + ".exe", "patch.msu", "play.wsb", "query.iqy", "sheet.slk", "tool.vsix", "letter.docm", "budget.xlsm" }) Check(Equals(AppPart2("Runs", file), true), $"“{file}” is asked before it opens");
+Check(AppPart2("Question", "invoice", false, true, "invoice" + new string(' ', 95) + ".exe") is string, "A program with a long name is asked, also when its ending is cut off on the screen");
+foreach (string file in new[] { "notes.txt", "budget.xlsx", "exe", "my exe notes", "party letter.odt" }) Check(Equals(AppPart2("Runs", file), false), $"“{file}” opens at once");
+foreach (string file in new[] { "setup.exe", "Setup.EXE", "run.bat", "clean.ps1", "app.msi", "Game.lnk", "photo.jpg.exe", "a.vbs", "disk.iso", "site.url", "key.reg", "setup.exe." })
+    Check(AppPart2("Question", file, false, false, "") is string and not "", $"“{file}” asks first");
+foreach (string file in new[] { "notes.txt", "pictures.zip", "song.wav", "exe", "report v1.2" }) Check(AppPart2("Question", file, null, false, "") is null, $"“{file}” opens at once");
+Check(AppPart2("Question", "setup", null, true, "") is string && AppPart2("Question", "recipes", true, true, "") is null && AppPart2("Question", "tools.exe", true, true, "") is null, "An unknown kind in File Explorer asks, a folder never does");
+Check(AppPart2("InDialog", "Open", false, false, "a.txt") is "" && AppPart2("InDialog", "Save", false, true, "recipes") is "", "An open dialog opens, and folders always do");
+Check(AppPart2("InDialog", "&Save", false, false, "a.txt") is "no" && AppPart2("InDialog", "", false, false, "a.txt") is "no" && AppPart2("InDialog", "Select Folder", false, false, "a") is "no", "A save dialog never takes an existing file");
+Check(AppPart2("InDialog", "Open", true, false, "a.txt") is string { Length: > 5 } && AppPart2("InDialog", "Attach", false, false, "a.txt") is string { Length: > 5 }, "A file for a website or a message asks first");
+Check(AppPart2("Line", "notes.txt", "", "") is string none && !none.StartsWith("Opened") && AppPart2("Line", "notes.txt", "front", "notes - Notepad") is "Opened “notes.txt”." && AppPart2("Line", "a.xyz", "message", "Pick an app") is string note && !note.StartsWith("Opened"), "Only a visible change counts as opened");
+// Things to insert are not words to type.
+foreach (var (q, typed) in new[] { ("insert a table", ""), ("insert a picture", ""), ("Insert a page break here.", ""), ("insert a new row", ""), ("insert two columns", ""), ("insert a table with 3 rows and 4 columns", ""), ("insert \"a table\"", "a table"), ("insert hello world", "hello world"), ("type a table", "a table"), ("insert a table lamp costs ten dollars", "a table lamp costs ten dollars") })
+    Check((Call("Desktop", "Dictated", q) as string ?? "") == typed, $"“{q}” types “{Call("Desktop", "Dictated", q)}”, not “{typed}”");
+foreach (var (kind, title, takes) in new[] { ("Scintilla", "new 1 - Notepad++", true), ("SALFRAME", "Untitled 1 — LibreOffice Writer", true), ("SALFRAME", "Untitled 1 — LibreOffice Calc", false), ("KiTTY", "Prompt", false) })
+    Check(Equals(Call("PictureProof", "EditorWindow", kind, title), takes), $"“{title}” takes typed text without a text box: {takes}");
+// Menus of programs whose buttons have no names.
+foreach (var (own, variable, windows, english) in new[] { ("", "", 1033, true), ("", "", 2057, true), ("", "", 1031, false), ("(language \"de\")", "", 1033, false), ("(theme \"x\")\n(language \"en_US\")\n", "", 1031, true), ("(language \"\")", "", 3082, false),
+    ("", "de_DE.UTF-8", 1033, false), ("", "en_GB.UTF-8", 1031, true), ("", "C", 1031, true), ("# (language \"de\")", "", 1033, true), ("(language \"enm\")", "", 1033, false) })
+    Check(Equals(Call("MenuWalk", "GimpEnglish", new[] { own }, new[] { variable }, windows), english), $"GIMP with “{own}”, “{variable}” and Windows {windows} is English: {english}");
+Check(Equals(Call("MenuWalk", "GimpEnglish", new[] { "(language \"en\")", "(language \"fr\")" }, new[] { "" }, 1033), false), "Two GIMP settings that differ are no proof");
+foreach (var (name, label) in new[] { ("Media Alt+M", "media"), ("Pause", "pause"), ("Play", "play"), ("Playlist Ctrl+L", "playlist"), ("Fullscreen Interface F11", "fullscreen interface"), ("&Stop", "stop"), ("Next N", "next"), ("Open File... Ctrl+O", "open file") })
+    Check(Call("MenuWalk", "Label", name) is string got && got == label, $"The entry “{name}” is called “{Call("MenuWalk", "Label", name)}”, not “{label}”");
+// Everyday commands in programs without a route of their own.
+string Wants(string q) => Method("ProgramCommand", "Read")!.Invoke(null, [q]) is { } c ? $"{c.GetType().GetProperty("Act")!.GetValue(c)}:{c.GetType().GetProperty("Text")!.GetValue(c)}".TrimEnd(':') : "";
+foreach (var (q, want) in new[] { ("zoom in", "ZoomIn"), ("Zoom out a little please", "ZoomOut"), ("reset the zoom", "ZoomReset"), ("make the text bigger", "TextBigger"), ("make the text a bit smaller", "TextSmaller"),
+    ("find milk", "Find:milk"), ("find the word milk", "Find:milk"), ("Find the phrase New York in this document.", "Find:New York"), ("search this document for butter and eggs", "Find:butter and eggs"),
+    ("make a new tab", "NewTab"), ("open another tab", "NewTab"), ("make a new file", "NewFile"), ("create a blank document", "NewFile"), ("new picture", "NewPicture"),
+    ("select all and copy it", "CopyAll"), ("save this as party letter", "SaveAs:party letter"), ("Save it as My Drawing", "SaveAs:My Drawing"), ("save it as soon as you can", ""), ("save this as quickly as possible", ""), ("save it as usual", ""), ("save it as quick notes", "SaveAs:quick notes"), ("save it as early draft", "SaveAs:early draft"), ("save it as \"soon\"", "SaveAs:soon"), ("save the document as \"pdf\"", "SaveAs:pdf"),
+    ("save this as a PDF", "ExportPdf"), ("export it as a PDF", "ExportPdf"), ("export it", "Export"), ("make this bold", "Bold"), ("italicize the text", "Italic"), ("underline that", "Underline"), ("center it", "Center"), ("align the text to the right", "AlignRight"),
+    ("print this", "Print"), ("print it", "Print"), ("close this tab", "CloseTab"), ("turn on word wrap", "WrapOn"), ("turn word wrap off", "WrapOff"),
+    ("pause", "Pause"), ("pause the video", "Pause"), ("play", "Play"), ("resume", "Play"), ("stop the music", "StopPlaying"), ("next song", "NextItem"), ("previous track", "PreviousItem"), ("go full screen", "FullScreen"), ("make it fullscreen", "FullScreen"), ("exit full screen", "LeaveFullScreen"),
+    ("open the playlist", "Playlist"), ("loop this song", "Repeat"), ("make it black and white", "BlackAndWhite"), ("flip the picture", "FlipAcross"), ("flip it upside down", "FlipDown"), ("choose the eraser tool", "Tool:eraser"), ("pick the paintbrush", "Tool:paintbrush"), ("use the fill tool", "Tool:bucket fill"),
+    ("go up one folder", "UpFolder"), ("sort by size", "SortBy:size"), ("extract this", "Extract"), ("sort by price", ""), ("open the file menu", "Menu:file"), ("click the image menu", "Menu:image"), ("stop", ""), ("play some jazz", ""), ("play the song file", ""), ("don't pause", ""), ("how do I go full screen", ""), ("open the media menu", ""), ("pause for ten seconds", "") })
+    Check(Wants(q) == want, $"“{q}” gives “{Wants(q)}”, not “{want}”");
+foreach (string q in new[] { "don't zoom in", "how do I zoom in", "how do I make this bold?", "should I print this?", "never save this as party letter", "make it bigger", "make it bold and send it", "find my downloads", "find me a restaurant", "find a recipe for pancakes", "find notes.txt",
+    "find the budget file", "find out who won", "find the settings", "find it", "find milk and replace it with bread", "find cheap flights online", "search for pancakes", "open a new window", "make a new folder", "make a new file called holiday", "save this", "save it", "save this as a template",
+    "save this as a word document", "save this as letter on the desktop", "save this as a/b", "save this as letter and close it", "save this as con", "print 5 copies", "print this on the kitchen printer", "undo that", "select all", "copy it", "close this window", "close the settings tab", "center the window", "export my contacts", "print this and close it" })
+    Check(Wants(q) == "", $"“{q}” is left to its own route, not “{Wants(q)}”");
+var acts = app.GetType("DrewOrbit.ProgramAct", true)!;
+object Act(string name) => Enum.Parse(acts, name);
+string Keys(string process, string act, string title = "", bool tabs = false) => Method("ProgramCommand", "Known")!.Invoke(null, [process, title, Act(act), tabs]) is { } k ? (string)k.GetType().GetProperty("Name")!.GetValue(k)! : "";
+const string Writer = "Untitled 1 — LibreOffice Writer", Calc = "Untitled 1 — LibreOffice Calc";
+foreach (var (process, act, title, keys) in new[] { ("notepad", "ZoomIn", "", "Ctrl+Plus"), ("notepad", "Find", "", "Ctrl+F"), ("notepad", "NewTab", "", ""), ("notepad", "Bold", "", ""), ("notepad", "SaveAs", "", "Ctrl+Shift+S"),
+    ("notepad++", "Bold", "", ""), ("notepad++", "SaveAs", "", "Ctrl+Alt+S"), ("notepad++", "ZoomIn", "", "Ctrl+Num +"), ("notepad++", "CloseTab", "", "Ctrl+W"), ("mspaint", "ZoomIn", "", "Ctrl+Page Up"), ("mspaint", "Find", "", ""), ("mspaint", "Center", "", ""), ("mspaint", "CloseTab", "", ""),
+    ("soffice.bin", "Bold", Writer, "Ctrl+B"), ("soffice.bin", "Center", Writer, "Ctrl+E"), ("soffice.bin", "TextBigger", Writer, "Ctrl+]"), ("soffice.bin", "TextBigger", Calc, ""), ("soffice.bin", "ZoomIn", Calc, ""), ("soffice.bin", "CloseTab", Writer, ""), ("soffice.bin", "Bold", "Welcome to LibreOffice!", ""),
+    ("gimp-3", "ZoomIn", "", ""), ("gimp-3", "Export", "", "Ctrl+Shift+E"), ("gimp-3", "Print", "", ""), ("vlc", "Find", "", ""), ("vlc", "Print", "", ""), ("vlc", "NewFile", "", ""), ("obs64", "Find", "", ""), ("obs64", "Center", "", ""), ("7zfm", "NewFile", "", ""), ("7zfm", "Find", "", ""), ("unknown", "Find", "", ""), ("unknown", "Print", "", "") })
+    Check(Keys(process, act, title) == keys, $"{act} in {process} {title} is “{Keys(process, act, title)}”, not “{keys}”");
+Check(Keys("notepad", "NewTab", "", true) == "Ctrl+N", "Notepad with tabs opens one");
+string Printed(string text) => Method("Chord", "Read")!.Invoke(null, [text]) is { } k ? $"{k.GetType().GetProperty("Key")!.GetValue(k)} {k.GetType().GetProperty("Ctrl")!.GetValue(k)} {k.GetType().GetProperty("Shift")!.GetValue(k)} {k.GetType().GetProperty("Alt")!.GetValue(k)}" : "";
+foreach (var (text, want) in new[] { ("Ctrl+N", "78 True False False"), ("Ctrl+Shift+S", "83 True True False"), ("Ctrl+Alt+S", "83 True False True"), ("Ctrl+Plus", "187 True False False"), ("Ctrl++", "187 True False False"), ("Ctrl+Num +", "107 True False False"), ("F12", "123 False False False"), ("Ctrl+PgUp", "33 True False False"),
+    ("N", ""), ("Shift+S", ""), ("Alt+F4", ""), ("Alt+Enter", ""), ("Enter", ""), ("Del", ""), ("Shift+[Grey +]", ""), ("Strg+N", ""), ("", "") })
+    Check(Printed(text) == want, $"The printed shortcut “{text}” is “{Printed(text)}”, not “{want}”");
+bool Fits(string act, string label) => (bool)Method("ProgramCommand", "EntryFits")!.Invoke(null, [Act(act), label, ""])!;
+foreach (var (act, label, fits) in new[] { ("SaveAs", "Save &As...\tCtrl+Shift+S", true), ("Print", "&Print...\tCtrl+P", true), ("Print", "Print", false), ("Print", "Print Setup...", false), ("Print", "Print Now!", false), ("Find", "&Find...\tCtrl+F", true), ("Find", "Find Next\tF3", false), ("Find", "Find in Files...", false),
+    ("NewFile", "&New\tCtrl+N", true), ("NewFile", "New Window\tCtrl+Shift+N", false), ("ZoomIn", "Zoom &In (Ctrl+Mouse Wheel Up)\tCtrl+Num +", true), ("ZoomIn", "Zoom Out", false), ("WrapOn", "&Word Wrap", true), ("CloseTab", "Close All", false) })
+    Check(Fits(act, label) == fits, $"The menu entry “{label}” for {act}: {fits}");
+bool Free(string name, params string[] files) => !(bool)Method("ProgramCommand", "Taken")!.Invoke(null, [files, name])!;
+Check(Free("party letter", "party.odt", "party letter 2.odt") && !Free("party letter", "Party Letter.odt") && !Free("party letter", "party letter") && !Free("list.txt", "LIST.TXT") && !Free("list.txt", "list"), "A name that is there with any ending is taken");
+Check(Method("ProgramCommand", "Percent")!.Invoke(null, [new[] { "Ln 1", " 100%", "CPU: 8.2%" }]) is 100 && Method("ProgramCommand", "Percent")!.Invoke(null, [new[] { "50%", "100%" }]) is null, "Only a single zoom level is trusted");
+string? Differs(string process, string q) { var key = Method("KeyRequest", "Read")!.Invoke(null, [q])!; key = key.GetType().GetField("Item1")!.GetValue(key)!; return (string?)Method("ProgramCommand", "OtherMeaning")!.Invoke(null, [process, key, q]); }
+Check(Differs("7zfm", "undo that") != null && Differs("obs64", "save it") != null && Differs("obs64", "undo that") == null && Differs("notepad", "save it") == null && Differs("7zfm", "press ctrl z") == null, "Undo and save are not pressed where the key does something else");
+foreach (string name in new[] { "chrome", "firefox", "explorer", "excel", "applicationframehost" }) Check(Method("ProgramCommand", "OwnRoute")!.Invoke(null, [name]) is true, $"{name} keeps its own route");
+// Browser shortcuts, a program's own search field, and scrolling without a scroll pattern.
+string Browse(string q) => Method("BrowserCommand", "Read")!.Invoke(null, [q]) is { } e ? $"{e.GetType().GetProperty("Kind")!.GetValue(e)}|{e.GetType().GetProperty("Browser")!.GetValue(e)}" : "";
+foreach (var (q, want) in new[] { ("open a private window", "private|"), ("Open a new incognito tab, please.", "private|"), ("can you open an InPrivate window", "private|"), ("go incognito", "private|"), ("open a private window in Firefox", "private|firefox"), ("open an incognito chrome window", "private|chrome"),
+    ("open an edge inprivate window", "private|msedge"), ("bookmark this page", "bookmark|"), ("add this page to my favorites", "bookmark|"), ("bookmark it", "bookmark|"), ("print this page", "print|"), ("print it", "print|"),
+    ("don't open a private window", ""), ("never print this page", ""), ("how do I open a private window", ""), ("what is a private window?", ""), ("is this a private window?", ""), ("open youtube in a private window", ""), ("open a new window", ""), ("open a new tab", ""), ("close the private window", ""), ("open private messages", ""),
+    ("add this to my favorites", ""), ("favorite this", ""), ("open my bookmarks", ""), ("remove this bookmark", ""), ("print two copies of this page", ""), ("print this page and close it", ""), ("print hello", ""), ("open the print queue", ""), ("should I bookmark this page?", "") })
+    Check(Browse(q) == want, $"“{q}” gives “{Browse(q)}”, not “{want}”");
+object? Browser(string name, params object?[] args) => Method("BrowserCommand", name)!.Invoke(null, args);
+Check(Browser("Shortcut", "private", "firefox")?.ToString() == "(P, True)" && new[] { "chrome", "msedge", "brave" }.All(b => Browser("Shortcut", "private", b)?.ToString() == "(N, True)"), "Firefox has its own private window shortcut");
+Check(new[] { "chrome", "msedge", "brave", "firefox" }.All(b => Browser("Shortcut", "bookmark", b)?.ToString() == "(D, False)" && Browser("Shortcut", "print", b)?.ToString() == "(P, False)") && Browser("Shortcut", "private", "notepad") is null && Browser("Shortcut", "print", "iexplore") is null, "Only known browsers get a shortcut");
+Check(Browser("Sign", "bookmark", "Favorite added") is "added" && Browser("Sign", "bookmark", "Bookmark added") is "added" && Browser("Sign", "bookmark", "Edit bookmark") is "open" && Browser("Sign", "bookmark", "Bookmark this page (Ctrl+D)") is "" && Browser("Sign", "bookmark", "Kitchen notes") is "" && Browser("Sign", "print", "Print") is "open" && Browser("Sign", "print", "Print queue") is "", "Only the browser's own box counts as a sign");
+Check(Browser("Reply", "private", "Firefox", "private") is "Opened a private window in Firefox." && Browser("Reply", "private", "Chrome", "new") is string maybe && maybe.Contains("couldn’t confirm") && Browser("Reply", "print", "Edge", "open") is string printing && printing.Contains("printed nothing"), "Each reply says what was seen");
+Check(AppPart("WindowGoal", "reopen the tab I closed")?.ToString()?.Contains("reopen") == true, "Reopening a tab keeps its own route");
+string InProgram(string q) => Method("ProgramSearch", "Read")!.Invoke(null, [q]) is { } e ? $"{e.GetType().GetProperty("Text")!.GetValue(e)}|{e.GetType().GetProperty("Place")!.GetValue(e)}" : "";
+foreach (var (q, want) in new[] { ("search for mouse", "mouse|plain"), ("Search for mouse in settings.", "mouse|settings"), ("search settings for night light", "night light|settings"), ("search here for invoices", "invoices|here"), ("find Alex in this app", "Alex|here"), ("search for report in here please", "report|here"), ("search this program for tabs", "tabs|here"),
+    ("find mouse", ""), ("search the web for mouse", ""), ("search for mouse on google", ""), ("search google for mouse", ""), ("search for cats on youtube", ""), ("search for it", ""), ("search for mouse and open it", ""), ("search for the invoice in my downloads", ""), ("search this page for sugar", ""), ("don't search for mouse", ""), ("how do I search for mouse here", ""),
+    ("should I search for mouse in settings?", ""), ("search for sugar on this page", "") })
+    Check(InProgram(q) == want, $"“{q}” gives “{InProgram(q)}”, not “{want}”");
+bool Means(string q, bool settings, string title) => (bool)app.GetType("DrewOrbit.ProgramSearch", true)!.GetMethod("Means", Any | BindingFlags.Instance)!.Invoke(Method("ProgramSearch", "Read")!.Invoke(null, [q]), [settings, title])!;
+Check(Means("search for mouse", true, "Settings") && !Means("search for mouse", false, "Inbox - Mail") && Means("search for mouse here", false, "Inbox - Mail") && !Means("search for mouse in settings", false, "Inbox - Mail") && Means("search for mouse in settings", false, "Settings - Editor"), "A plain search stays on the web outside Settings");
+bool Box(string name, string help = "", string id = "") => (bool)Method("ProgramSearch", "Field")!.Invoke(null, [name, help, id])!;
+Check(Box("Search box, Find a setting") && Box("Search") && Box("Search Mail") && Box("", "", "SearchBox") && !Box("Research notes") && !Box("Address and search bar") && !Box("Find and replace") && !Box("Name", "", "searchField") && !Box("Search password"), "Only a search field is one");
+Check(Named2("SettingsField", "Search box, Find a setting") && !Named2("SettingsField", "Search") && Named2("BackButton", "Back") && Named2("BackButton", "Back (Alt + Left Arrow)") && !Named2("BackButton", "Backup") && !Named2("BackButton", "Back up now") && !Named2("BackButton", "Feedback"), "Settings' own field and a real Back button");
+bool Named2(string rule, string name) => (bool)Method("ProgramSearch", rule)!.Invoke(null, [name])!;
+Check(Named2("Back", "go back") && Named2("Back", "Go back, please") && !Named2("Back", "don't go back") && !Named2("Back", "go back to the start") && !Named2("Back", "how do I go back") && !Named2("Back", "back up my files"), "Only going back");
+string Way(string process, string kind, bool horizontal, bool value, bool pointer, string focus) => AppPart("PlainScrollWay", process, kind, horizontal, value, pointer, focus)!.ToString()!;
+Check(Way("firefox", "MozillaWindowClass", false, false, true, "Edit") == "Pointer" && Way("firefox", "MozillaWindowClass", false, false, false, "Hyperlink") == "Key" && Way("firefox", "MozillaWindowClass", false, false, false, "Edit") == "Taken" && Way("firefox", "MozillaWindowClass", false, false, false, "") == "Taken" && Way("firefox", "MozillaWindowClass", true, false, false, "Page") == "None", "Firefox scrolls by a real wheel turn or a page key");
+Check(Way("notepad++", "Notepad++", false, false, false, "") == "Message" && Way("obs64", "Qt", false, true, false, "") == "None" && Way("vlc", "Qt", false, false, true, "Page") == "None" && Way("chrome", "Chrome_WidgetWin_1", false, false, true, "Page") == "None", "A wheel never changes a value or a volume");
+foreach (string kind in new[] { "Edit", "ComboBox", "List", "ListItem", "Slider", "RadioButton", "MenuItem", "Document", "TreeItem" }) Check(AppPart("PageKeysScroll", kind) is false, $"Page Down isn't sent to a {kind}");
+bool? Moved(double[] a, double[] b, bool up) => (bool?)AppPart("PlainMoved", a, b, up);
+Check(Moved([100, 300], [100, 40], false) == true && Moved([100], [360], true) == true && Moved([100, 300], [100, 300.5], false) == false && Moved([100], [360], false) == null && Moved([], [], false) == null && Moved([100, 5], [double.NaN, 5], false) == null, "Only real movement counts as scrolled");
+Check(AppPart("PlainScrolled", true, "down") is "Scrolled down." && AppPart("PlainScrolled", null, "down") is string unseen && unseen.Contains("can’t see"), "An unseen scroll is not called done");
+foreach (var (q, want) in new[] { ("which version of windows do I have", true), ("What version of Windows is this?", true), ("what's my windows version?", true), ("tell me which windows version I have", true), ("what windows do I have open", false), ("which version of windows should I buy", false), ("update my windows version", false), ("which version of chrome do I have", false) })
+    Check(Method("WindowsVersion", "Asked")!.Invoke(null, [q]) is bool asked && asked == want, $"“{q}”: {want}");
+object? Version(params object?[] args) => Method("WindowsVersion", "Say")!.Invoke(null, args);
+Check(Version("Windows 10 Pro", "24H2", "26100", "2454") is "You have Windows 11 Pro, version 24H2 (build 26100.2454)." && Version("Windows 10 Home", "22H2", "19045", "") is "You have Windows 10 Home, version 22H2 (build 19045)." && Version("Windows Server 2025 Datacenter", "24H2", "26100", "1") is string server && server.Contains("Server 2025") && Version("", "", "", "") is null, "The Windows version comes from this PC");
+Check(Method("WindowsSettings", "TextSize")!.Invoke(null, ["make the text bigger"]) is true && Method("WindowsSettings", "TextSize")!.Invoke(null, ["don't make the text bigger"]) is false && Method("WindowsSettings", "TextSize")!.Invoke(null, ["make it bigger"]) is false && Method("WindowsSettings", "Parse")!.Invoke(null, ["open text size settings", false, null])?.ToString()?.Contains("easeofaccess-display") == true, "Text size has a page of its own");
 Console.WriteLine(failed == 0 ? "All request rule checks passed." : failed + " failed.");
 return failed;
 

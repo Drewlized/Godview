@@ -14,7 +14,7 @@ $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 if($Stop){
     $mine=(Join-Path $root 'artifacts\fast-helper-').Replace('/','\')
-    $found=@(Get-Process Godview -ErrorAction SilentlyContinue | Where-Object {$_.Path -and $_.Path.StartsWith($mine,[StringComparison]::OrdinalIgnoreCase)})
+    $found=@(Get-Process DrewOrbit -ErrorAction SilentlyContinue | Where-Object {$_.Path -and $_.Path.StartsWith($mine,[StringComparison]::OrdinalIgnoreCase)})
     $found | Stop-Process -Force
     "Stopped $($found.Count) test program(s)."
     exit
@@ -37,6 +37,6 @@ try{
 }finally{
     $env:ORBIT_FAST_HELPER=$before
     # The launcher leaves its process behind after a timeout. Stop only ours.
-    Get-Process Godview -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq (Join-Path $work 'app/Godview.exe').Replace('/','\')} | ForEach-Object {Stop-Process -Id $_.Id}
+    Get-Process DrewOrbit -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq (Join-Path $work 'app/DrewOrbit.exe').Replace('/','\')} | ForEach-Object {Stop-Process -Id $_.Id}
     Pop-Location
 }

@@ -10,6 +10,16 @@ public static partial class Desktop{
     internal sealed partial record Pointing{
         internal Task<ControlIdentity?>? QueuedControl {get;init;}
 
+        // Hit testing uses the original cursor. Even a one-pixel drift can leave
+        // a small target while that original hit still returns the same control.
+        bool WithinQueuedControl(System.Drawing.Point current){
+            if(QueuedControl==null)return true;
+            if(!QueuedControl.IsCompletedSuccessfully || QueuedControl.Result is not {} c)return false;
+            double right=c.Left+c.Width,bottom=c.Top+c.Height;
+            bool Inside(System.Drawing.Point p)=>p.X>=c.Left && p.X<right && p.Y>=c.Top && p.Y<bottom;
+            return double.IsFinite(right) && double.IsFinite(bottom) && Inside(Cursor) && Inside(current);
+        }
+
         // A timed-out UIA call may still be running. It retains its slot until exit.
         static readonly SemaphoreSlim readers=new(2,2);
         internal async Task<ControlIdentity?> ObserveControl(CancellationToken token){

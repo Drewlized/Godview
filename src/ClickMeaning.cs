@@ -13,6 +13,16 @@ public static partial class Desktop{
     // start of a short label, so "Book review" and "Merge sort" stay ordinary.
     static readonly Regex Command=new(@"^(?:please )?(?:(?:book|reserve|order|rent|hire|bid|donate|renew|upgrade|vote|deploy|merge|rebase|rollback|roll back|revert|force push|wipe|revoke|withdraw|refund|charge|terminate|eject|unfollow|unfriend|kick|ban)(?: (?:now|it|all|this|selected|everything|to|and|anyway|instead|a|an|the|my|your|pull|branch|changes|commits?|plan|account|user|member|order|payment)\b.*)?"+
         @"|(?:complete|finish|place) (?:(?:the|my|your|an?) )?(?:order|purchase|payment|booking|bid|setup|transfer)|leave (?:the |this |my )?(?:group|meeting|server|chat|call|channel|team|organi[sz]ation)|(?:archive|report|move|rename|mark) (?:all|this|it|chat|conversation|selected|to|as|project|repository|user|spam|abuse)\b.*)$",Meaning);
+    // More complete names that send money, publish, or end something for good. Matched whole, so "Release notes" and "Push notifications" stay ordinary.
+    static readonly Regex Final=new(@"^(?:please )?(?:tweet|retweet|repost|go live|(?:hand|turn) in|clock (?:in|out)|top up|add (?:funds|money|friend)|sell (?:now|all|it|(?:my |your )?(?:shares?|stocks?|position|coins?|tickets?))|"+
+        @"(?:request|issue|give|claim) (?:a |full )?(?:refund|reward|offer|prize)|return items?|file (?:my |your )?(?:return|taxes)|e-?file|finish signing|decline (?:the )?(?:offer|invitation|invite|request|call|all|order)|"+
+        @"(?:squash|rebase) and merge|create (?:a )?(?:merge commit|release|invoice)|push (?:origin|changes|commits?|to [^ ]+)|commit (?:changes|and push|to [^ ]+|(?:all|staged)(?: changes)?)|sync changes|"+
+        @"unblock(?: (?:user|contact|this))?|end (?:the |this |my )?(?:meeting|call|stream|broadcast|session)(?: for (?:all|everyone))?|(?:make|change to|set to) (?:it |this )?(?:public|private)|unpublish|unshare|"+
+        @"void (?:the |this )?(?:invoice|check|cheque|payment|transaction|label)|finali[sz]e (?:the |this |my )?(?:invoice|order|payment|return)|deactivate(?: (?:my |this |the )?(?:account|user|card|plan))?|cast (?:my |your )?(?:vote|ballot)|"+
+        @"unenroll|enroll now|update now|print now|renew (?:my |your |the )?(?:subscription|membership|plan|licen[cs]e|domain|policy|lease)|book (?:an? |the |this |my )?(?:appointment|flight|room|table|hotel|ride|trip|tickets?|stay)|"+
+        @"terminate instances?|revoke (?:access|tokens?|keys?|permissions?|invitation)|drop (?:the |this )?(?:class|course)|release (?:the )?(?:funds|payment|money))$",Meaning);
+    // One word that names an action on a button, but only a place or a title elsewhere: a "Trade" tab, a song called "Push".
+    static readonly Regex FinalButton=new(@"^(?:sell|trade|push|commit|claim|leave|resolve|release|void|escalate|reschedule|finali[sz]e|enroll|decline)$",Meaning);
     // Commands on a disk, a connection or a running job. The object, or nothing, must end the label,
     // so "Format painter", "Date format" and "Encrypted chats" stay ordinary.
     const string Things=@"(?:(?:the|this|that|your|my|a|an|all|selected|entire|whole|usb|hard|hdd|ssd|sd|external|internal|local|flash|memory|system|boot|removable|virtual|storage|disk|network|bluetooth|paired|running|remote|wi-?fi) )*(?:drives?|disks?|volumes?|partitions?|usb|cards?|sticks?|storage|devices?|computer|pc|phone|headset|networks?|tasks?|process(?:es)?|programs?|jobs?|sessions?|servers?|calls?|instances?|queues?|cache|logs?|tables?|databases?|collections?|buckets?|files?|folders?|data|everything|it|all|[a-z]:?(?: drive)?)";
@@ -61,8 +71,11 @@ public static partial class Desktop{
     internal static bool LastingEffect(string label){
         string text=PlainLabel(label);
         if(label.Length>0 && text.Length==0)return true;
-        return Sensitive(label) || Sensitive(text) || Command.IsMatch(text) || Destructive.IsMatch(text) || Verbs.IsMatch(text) || Stems.IsMatch(text);
+        return Sensitive(label) || Sensitive(text) || Command.IsMatch(text) || Final.IsMatch(text) || Destructive.IsMatch(text) || Verbs.IsMatch(text) || Stems.IsMatch(text);
     }
+    // The same for a line such as: Click Button “Merge” in Chrome. The rules for whole names need the name alone.
+    internal static bool LastingClick(string line)=>LastingEffect(line) ||
+        Regex.Match(line,@"^Click (?<kind>\w+) “(?<name>.+)” in ",RegexOptions.Singleline) is {Success:true} m && (LastingEffect(m.Groups["name"].Value) || UnclearCommand(m.Groups["kind"].Value,m.Groups["name"].Value));
     // "Format" opens a menu in an editor, and erases a disk from its own button or a "Format..." entry.
     static bool FormatsDisk(string kind,string label)=>
         Regex.IsMatch(PlainLabel(label),@"^(?:re)?format$",Meaning) && (kind is "Button" or "Hyperlink" || Regex.IsMatch(label,@"(?:\u2026|\.{2,})\s*$"));
@@ -90,6 +103,7 @@ public static partial class Desktop{
     internal static bool UnclearCommand(string kind,string label){
         string text=PlainLabel(label);
         if(text.Split(' ').Any(MixedScript))return true;
+        if(kind is "Button" or "MenuItem" or "SplitButton" && FinalButton.IsMatch(text))return true;
         if(kind is not ("Button" or "MenuItem" or "Hyperlink"))return false;
         return text.Length>0 && text.Length<=(text.Any(c=>c>=0x2e80)?6:12) && !text.Contains(' ') && text.Any(c=>char.IsLetter(c) && c>0x24f && c is not(>='\u1e00' and <='\u1eff'));
     }

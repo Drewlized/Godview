@@ -11,7 +11,7 @@ public sealed class OrbitField : Image
 {
     // Every setting can change the picture, so each one wakes a resting orb.
     float input;int theme,design,mode;
-    bool acting,serious,held,demoHold,halo=true,reduced,still,floating,transparentPanel,showcase,parked;
+    bool acting,serious,held,demoHold,halo=true,reduced,still,floating,transparentPanel,showcase,parked,saving;
     void Set<T>(ref T field,T value) where T:struct,IEquatable<T>{
         if(field.Equals(value))return;
         field=value;gate.Wake();
@@ -48,6 +48,8 @@ public sealed class OrbitField : Image
     internal bool Parked {get=>parked;set=>Set(ref parked,value);}
     // One of many small pictures. It keeps no graphics memory while it stands still.
     internal bool Tile {get;set;}
+    // On battery.
+    internal bool Saving {get=>saving;set=>Set(ref saving,value);}
     public int Mode {get=>mode;set=>Set(ref mode,value);}
     readonly OrbRest rest=new();
     readonly RenderGate gate;
@@ -130,7 +132,7 @@ public sealed class OrbitField : Image
     protected override void OnDpiChanged(DpiScale before,DpiScale after){base.OnDpiChanged(before,after);gate.Wake();}
     // The new orbs calculate more for each point. While the AI works on the same card, and for the
     // eye's looks at rest, half as many pictures are enough.
-    double Pause=>Reduced?1/24d:software || OrbLooks.Own(Drawn) && (Mode==2 || !OrbRest.Moving(Mode,Held||DemoHold,Showcase,Parked))?1/30d:1/60d;
+    double Pause=>OrbRest.Pause(Reduced,software || OrbLooks.Own(Drawn) && (Mode==2 || !OrbRest.Moving(Mode,Held||DemoHold,Showcase,Parked)),Saving);
     void Tick(object? sender,EventArgs e){
         double now=clock.Elapsed.TotalSeconds;
         // Windows Presentation Foundation can announce the same refresh twice.
@@ -152,9 +154,9 @@ public sealed class OrbitField : Image
         }
         if(!pace.Due(Pause) || renderer?.Waiting==Gpu.Ahead)return;
         // Reading a new orb's program takes a moment, so that happens beside the window.
-        if(OrbLooks.Own(Drawn) && !Gpu.Ready(Drawn,gate.Wake)){gate.Begin();if(!Gpu.Ready(Drawn,gate.Wake))gate.Rest();return;}
+        if(!Gpu.Ready(Drawn,gate.Wake)){gate.Begin();if(!Gpu.Ready(Drawn,gate.Wake))gate.Rest();return;}
         Watch();
-        float dt=(float)Math.Min(.055,pace.Draw());
+        float dt=(float)Math.Min(Saving?.07:.055,pace.Draw());
         gate.Begin();
         var dpi=VisualTreeHelper.GetDpi(this);
         var stillFrame=new StillFrame(Input,Mode,Theme,Design,Acting,Serious,Halo,Floating,TransparentPanel,
