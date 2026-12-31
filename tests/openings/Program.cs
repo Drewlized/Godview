@@ -126,6 +126,23 @@ foreach(var o in Openings.All){
     var tall=OpeningPath.Views([new(0,0,1080,1920,1)],0);Check(tall[0].At(1080,0).X<1,"a display on its side fits the whole circle: "+tall[0].At(1080,0).X);
 }
 
+// How much of the graphics card
+{
+    Check(OpeningPace.Every(60,false)==1 && OpeningPace.Every(75,false)==1 && OpeningPace.Every(144,false)==2 && OpeningPace.Every(165,false)==3 && OpeningPace.Every(240,false)==4 && OpeningPace.Every(0,false)==1 && OpeningPace.Every(1,false)==1,"never more than 75 pictures a second");
+    Check(OpeningPace.Every(60,true)==2 && OpeningPace.Every(144,true)==4 && OpeningPace.Every(240,true)==4,"half of them while the AI needs the card");
+    Check(OpeningPace.Sharp(1920,1080,true)==1 && OpeningPace.Sharp(3840,2160,true)==.5 && OpeningPace.Sharp(1080,1920,false)<.6 && OpeningPace.Sharp(800,600,false)==1,"no more pixels than one can see");
+    Check(Enumerable.Range(0,8).All(n=>OpeningPace.Turn(n,0,false)!=OpeningPace.Turn(n,1,false) && OpeningPace.Turn(n,0,true)),"the side displays take turns");
+    double budget=OpeningPace.Budget(60,[.34,.34]);Check(Math.Abs(budget*60*(1+.34)-250)<.01 && budget is >3 and <3.2,"all displays together stay within a quarter: "+budget);
+    Check(OpeningPace.Begin(0,0,false)==OpeningPace.How.Whole && OpeningPace.Begin(.1,.9,false)==OpeningPace.How.Gentle && OpeningPace.Begin(.5,.9,false)==OpeningPace.How.Short && OpeningPace.Begin(0,0,true)==OpeningPace.How.Short,"whole, gentle or short");
+    (string,double)[] seen=[("pid_10_luid_0x00000000_0x0000AB12_phys_0_eng_0_engtype_3D",30),("pid_11_luid_0x00000000_0x0000AB12_phys_0_eng_0_engtype_3D",25),("pid_12_luid_0x00000000_0x0000AB12_phys_0_eng_5_engtype_Compute_0",60),
+        ("pid_7_luid_0x00000000_0x0000AB12_phys_0_eng_0_engtype_3D",90),("pid_10_luid_0x00000000_0x0000FFFF_phys_0_eng_0_engtype_3D",99),("pid_10_luid_0x00000000_0x0000AB12_phys_0_eng_3_engtype_VideoDecode",99),("pid_10_luid_0x00000000_0x0000ab12_phys_0_eng_1_engtype_Copy",99),("_Total",99),("pid_x",9)];
+    var use=OpeningPace.Read(seen,"luid_0x00000000_0x0000AB12",7,id=>id==12);
+    Check(Math.Abs(use.Others-.55)<1e-9 && Math.Abs(use.Engine-.60)<1e-9,"others and the AI apart, without this program, films and copies: "+use);
+    Check(OpeningPace.Read([],"",7,_=>false)==(0,0),"nothing to count");
+    foreach(var o in Openings.All)Check(o.Stands>o.Hit && o.Stands<=o.Land && o.ShortFrom>o.Hit && o.Over-o.ShortFrom<3,$"{o.Id}: a short version: {o.Stands}, {o.Over-o.ShortFrom:0.0} s");
+    var whole=new short[96000*2];Array.Fill(whole,(short)1000);var tail=OpeningScore.Tail(whole,1);Check(tail.Length==96000 && tail[0]==0 && tail[^1]==1000 && OpeningScore.Tail(whole,9).Length==0,"the end of the sound");
+}
+
 // Sounds
 foreach(var o in Openings.All){
     var clock=Stopwatch.StartNew();var pcm=OpeningScore.Render(o);double ms=clock.Elapsed.TotalMilliseconds;

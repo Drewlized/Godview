@@ -44,6 +44,7 @@ public partial class Popup{
             if((OpeningStage.OnBattery?"on battery":OpeningStage.Hindered(ReducedMotion)) is {} why){System.Diagnostics.Trace.WriteLine("Opening: "+why);return;}
             openingChoice=openingChoice with{Last=next.Id};
             ShowWithOpening(PlayOpening(next,openingChoice.Sound));
+            if(openingChoice.Start==Openings.Mix)Save(); // So the next start brings another one, also after a crash.
         }catch(Exception e){System.Diagnostics.Trace.WriteLine("Opening: "+e.GetType().Name);opening=null;} // Never in the way of the start.
     }
     static OpeningStage PlayOpening(Opening next,bool sound){
