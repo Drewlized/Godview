@@ -10,13 +10,14 @@ namespace DrewOrbit;
 // talks. This only shows words. It never starts, stops or approves anything.
 internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float[] Times)> read)
 {
-    const int Step=1600,Shortest=6400,Longest=16000*20;
+    // Sound comes in packets of 512. A step that is no whole number of them would wait for one more.
+    const int Step=3*512,Shortest=6400,Longest=16000*20;
     // A word shows once two readings, this far apart, agree on it and on everything before it. A single
     // reading of a sentence that goes on is often a guess ("in store" for "install").
-    const int Apart=3200;
+    const int Apart=2*Step;
     // A PC that reads quickly reads so often that a wrong guess can stand that long too. There the words that are most
     // often misread, the first three and the short ones, stand half as long again before they show.
-    const int Wary=4800;
+    const int Wary=3*Step;
     bool quick;
     // The shorter the pause between readings, the sooner a word shows. A PC that is busy with something
     // else reads slowly. Then at most a third of the time goes to this, and the answer is not held up.
