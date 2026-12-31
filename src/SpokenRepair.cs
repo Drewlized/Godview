@@ -21,7 +21,7 @@ internal static partial class SpokenRepair{
     internal readonly record struct Turn(Kind Kind,string Text);
 
     const RegexOptions Opt=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
-    const string Verb=@"(?:(?!(?:play store|start menu|search bar|focus assist|google (?:chrome|maps|drive|docs|play|photos|calendar))\b)(?:open|launch|start|show|close|exit|quit|switch|go|scroll|click|press|tap|select|choose|pick|play|pause|resume|stop|skip|mute|unmute|turn|set|raise|lower|increase|decrease|adjust|change|search|google|look|find|type|write|dictate|insert|enter|copy|paste|move|drag|drop|minimi[sz]e|maximi[sz]e|restore|reload|refresh|zoom|bring|pull|take|visit|rename|save|delete|remove|send|create|make|draw|read|undo|redo|hide|run|reopen|navigate|jump|head|put|swap|flip|focus|use|cancel|download|upload|install|enable|disable|volume(?= (?:up|down|to|at|\d))))";
+    const string Verb=@"(?:(?!(?:play store|start menu|search bar|focus assist|google (?:chrome|maps|drive|docs|play|photos|calendar))\b)(?:open|launch|start|show|close|exit|quit|switch|go|scroll|click|press|tap|hit|select|choose|pick|play|pause|resume|stop|skip|mute|unmute|turn|set|raise|lower|increase|decrease|adjust|change|search|google|look|find|type|write|dictate|insert|enter|copy|paste|move|drag|drop|minimi[sz]e|maximi[sz]e|restore|reload|refresh|zoom|bring|pull|take|visit|rename|save|delete|remove|send|create|make|draw|read|undo|redo|hide|run|reopen|navigate|jump|head|put|swap|flip|focus|use|cancel|download|upload|install|enable|disable|volume(?= (?:up|down|to|at|\d))))";
     const string Dictation=@"(?:type|dictate|insert|write|enter|copy|paste|rename|say|send)";
     const string Lookup=@"(?:search|google|look (?:up|for)|find)";
     const string Polite=@"(?:please |just |kindly |go ahead and |(?:can|could|would|will) you (?:please |just )?|i (?:want|need|would like) (?:you )?to |i'd like (?:you )?to |let's |first,? )*";
@@ -34,6 +34,7 @@ internal static partial class SpokenRepair{
     // Punctuation separates only when it ends a word, so ".NET" and "-2" stay whole.
     const string Gap=@"(?:[,.;:!?\u2026\u2014\u2013]+(?=\s|$)\s*|\s+[\u2014\u2013-]+(?:\s+|$)|\s+)";
     static readonly Regex Leading=new(@"^(?<edit>(?:"+EditWord+Gap+@")*(?:"+EditWord+@"|instead))(?=[\s,.;:!?\u2026\u2014\u2013]|$)",Opt);
+    static readonly Regex ForMe=new(@"\s+for (?:me|us)(?=(?:[\s,.;\u2026\u2014-]+"+EditWord+@")*[\s,.;\u2026\u2014-]+"+Correcting+@"[\s,.;\u2026\u2014-]+\w)",Opt);
     static readonly Regex Explicit=new(@"^(?:actually|no[, ]+i meant|correction|scratch that|instead)\b",Opt);
     static readonly Regex Inner=new(@"(?<gap>\s*[,.;:!?\u2026\u2014\u2013]+\s*|\s+-+\s+|\s+)(?<edit>(?:(?:or|but) )?(?:"+EditWord+Gap+@")*"+EditWord+@")(?=[\s,.;:!?\u2026\u2014\u2013]|$)",Opt|RegexOptions.RightToLeft);
     static readonly Regex Strong=new(@"\b(?:no+,? (?:wait|sorry|actually|i mean)|(?:wait|hold on|actually|sorry),? no|i mean|i meant|or rather|scratch that|strike that)\b",Opt);
@@ -123,6 +124,8 @@ internal static partial class SpokenRepair{
         var same=new Turn(Kind.Same,words);
         if(string.IsNullOrWhiteSpace(words) || words.Length>400 || words.IndexOfAny(['\r','\n','\0'])>=0)return same;
         var (text,spans)=Mask(words.Trim().Replace('\u2019','\''));
+        // "Tap courses for me, no, documents" replaces the courses, not "me".
+        if(!Is(text,"^"+Polite+"(?:"+Dictation+"|"+Lookup+"|"+Media+@")\b"))text=ForMe.Replace(text,"");
         Turn Done(Kind kind,string value){
             value=Restore(value.Trim(),spans);
             return kind==Kind.Rewritten && value==words.Trim().Replace('\u2019','\'')?same:new(kind,value);
@@ -395,7 +398,7 @@ internal static partial class SpokenRepair{
         if(Regex.Match(part,@"^(?<name>[^,]+), (?<place>(?:on|in|from) .+)$",Opt) is {Success:true} moved){part=moved.Groups["name"].Value;place=" "+moved.Groups["place"].Value;}
         if(part.Contains(',') || part.Split(' ').Length>6 || Is(part,@"\bones?\b"))return null;
         var named=Regex.Match(clause,@"^(?<lead>.* (?:for|about|called|named|titled) )(?<old>.+?)(?<place> (?:on|in) (?:youtube|google|wikipedia|github|reddit|amazon|bing|spotify|netflix|this \w+|the (?:web|internet|page|site)))?$",Opt);
-        var direct=Regex.Match(clause,"^(?<lead>"+Polite+@"(?:open(?: up)?|launch|start|show(?: me)?|close|switch(?: over)?(?: to)?|go(?: over| back)? to|visit|play|select|click(?: on)?|pull up|bring up|take me to|look up|google) (?:the |my )?)(?<old>(?:(?! (?:on|in|into|at|from|with|onto) ).)+)$",Opt);
+        var direct=Regex.Match(clause,"^(?<lead>"+Polite+@"(?:open(?: up)?|launch|start|show(?: me)?|close|switch(?: over)?(?: to)?|go(?: over| back)? to|visit|play|select|choose|(?:click|press|tap|hit)(?: on)?|jump(?: over)? to|pull up|bring up|take me to|look up|google) (?:the |my )?)(?<old>(?:(?! (?:on|in|into|at|from|with|onto) ).)+)$",Opt);
         var m=named.Success?named:direct;
         if(!m.Success)return null;
         string lead=m.Groups["lead"].Value;

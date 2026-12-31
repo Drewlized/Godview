@@ -6,8 +6,18 @@ using System.Text.RegularExpressions;
 // Runs whole made-up tasks: the app's own prompts, a real local model, then the app's own rules.
 // Desktop.Automatic needs Windows, so Allowed below repeats its order with the app's own pure rules.
 var app = new App(args[0], Environment.GetEnvironmentVariable("WINDOWS_DESKTOP_DLLS"));
+if (args.Contains("--everyday")) { Everyday.Rules(app, args[2], args[3], args[4]); return; }
+if (args.Contains("--moves")) { Moves.Run(app, args[1], args.Contains("--before"), args.Contains("--list")); return; }
+if (args.Contains("--second-plans")) { SecondPlans.Rules(app, args[2..]); return; }
+if (app.Has("PictureCover", "Claimed")) app.T("PictureCover").GetField("Judging", (System.Reflection.BindingFlags)(-1) & ~System.Reflection.BindingFlags.DeclaredOnly)!.SetValue(null, TimeSpan.FromMinutes(4)); // This computer may have no graphics card.
+if (args.Contains("--cover")) { await Pictures.Cover(app, args[3], args[1] == "-" ? null : app.Brain(args[1], args[2])); return; }
+if (args.Contains("--second-check")) { Seconds.Run(app, args[2], args.Length > 3 ? args[3] : null, (goal, action, kind, target) => { goalNow = goal; return Allowed(action, kind, target); }); return; }
+if (args.Contains("--answers")) { Environment.ExitCode = await Answers.Run(app, args[1], args[2], args[3], args.Contains("--open")); return; } // args[1] "-": a stand-in for the engine. args[3]: windows.json
 var brain = app.Brain(args[1], args[2]);
+if (app.Has("PlanAgain", "OutOfPlace")) app.T("PlanAgain").GetField("Patience", (System.Reflection.BindingFlags)(-1))!.SetValue(null, TimeSpan.FromMinutes(4)); // This computer may have no graphics card.
+if (args.Contains("--fits")) { await SecondPlans.Fits(app, brain, args[4..]); return; }
 if (args.Contains("--after")) { await After.Run(app, brain, args[4]); return; }
+if (args.Contains("--remarks")) { await Remarks.Run(app, brain, args[4], (action, kind, target, said) => { goalNow = said; return Allowed(action, kind, target); }); return; }
 if (args.Contains("--pictures")) { await Pictures.Run(app, args[1], args[2], args[3], args[4]); return; } // args[3]: the folder from pictures.py
 string filter = args.Length > 5 ? args[5] : "";
 using var doc = JsonDocument.Parse(File.ReadAllText(args[3]));
