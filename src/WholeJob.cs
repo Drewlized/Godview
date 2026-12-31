@@ -48,6 +48,9 @@ internal static class WholeJob
     static readonly Regex save=new("^"+Polite+@"save(?: (?:it|this|that|them|(?:the|my|this) (?:file|picture|drawing|image|document|doc|note|list|letter|text|sheet)))?(?<rest>(?: .+)?)$",Loose);
     static readonly Regex saveAs=new(@" (?:as|named|called|with the name|under the name)(?: of)? (?<name>.+)$",Loose);
     static readonly Regex savePlace=new(@" (?:in|on|to|into|onto)(?: (?:my|the))? (?<place>"+Places+@")(?: folder)?(?= |$)",Loose);
+    /// <summary>"With the details from my note": the words come from another window.</summary>
+    internal static readonly Regex Note=new(@"\b(?:from|with|using) (?:my|the|this|that) (?:(?:\w+ ){0,2}?)(?<what>notes?|note ?pad|document|word)\b|\bfrom (?<what>notepad|word)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    internal static bool FromNote(string goal)=>Note.IsMatch(goal);
     internal sealed record Saving(string Name,string Place,bool Last);
     /// <summary>"Save it on my desktop as Packing list". Null when the request doesn't ask to save, or names a place that isn't known here.</summary>
     internal static Saving? Save(string text){
@@ -181,7 +184,7 @@ internal static class WholeJob
         Regex.Match(parts[2],@"^(?:turn|switch) (?<way>on|off) (?:the |my )?(?<name>.+)$|^(?:turn|switch) (?:the |my )?(?<name>.+) (?<way>on|off)$",Loose) is {Success:true} m && !Regex.IsMatch(m.Groups["name"].Value,"^(?:it|this|that|them)$",Loose)?
         (m.Groups["name"].Value,m.Groups["way"].Value.Equals("on",StringComparison.OrdinalIgnoreCase)):null;
     /// <summary>The frame of a window and of a browser is not part of a job. A small model likes to press the first button it sees.</summary>
-    internal static string WithoutFrame(string tree,string goal,bool browser)=>Regex.Replace(tree,@"(?m)^\d+ (?:Button|MenuItem|SplitButton|TabItem) (?<name>Minimize|Maximize|Restore|(?<=MenuItem )System(?= \[row 1/)"+
+    internal static string WithoutFrame(string tree,string goal,bool browser)=>Regex.Replace(tree,@"(?m)^\d+ (?:Button|MenuItem|SplitButton|TabItem) (?<name>Minimize|Maximize|Restore|(?<=MenuItem )System(?= \[row 1/)|(?<=Button )Close(?= \[row 1/)"+
         (browser?@"|New Tab|File|View site information|Extensions|Bookmark this tab|You|Chrome|Google Chrome|Search tabs|Tab search|Side panel|Customize and control Google Chrome|Settings and more|Not secure":"")+@")\b(?=\s*(?:\[|\r?$)).*\r?\n?",
         // "Go to System" means the page in Settings, never the menu of the window itself.
         m=>m.Groups["name"].Value!="System" && Regex.IsMatch(goal,@"\b"+Regex.Escape(m.Groups["name"].Value)+@"\b",Loose)?m.Value:"");
@@ -229,6 +232,69 @@ internal static class WholeJob
         // A size after the color is no other color.
         return all.Where(s=>groups.Contains(s.Group) && Named(goal,s.Kind,s.Label)).Select(s=>s.Label.Trim()).FirstOrDefault();
     }
+    internal sealed record Choice(string Id,string Kind,string Label,bool On);
+    static readonly Regex pick=new("^"+Polite+@"(?<verb>choose|select|pick|tick|check|press|click|tap|hit|push)(?: on)? (?<what>.+)$",Loose);
+    /// <summary>
+    /// "Choose size large and color blue, tick gift wrap": the next thing by its own name, in the order of the request, without asking the model, which needs a minute for each.
+    /// Null when the next part is anything else, or fits none or several. An empty Id means that every part is done, and Label says it.
+    /// </summary>
+    internal static Choice? NextNamed(string goal,IReadOnlyCollection<Choice> shown,IEnumerable<string> pressed){
+        var parts=Parts(goal);
+        if(parts.Length==0)return null;
+        static string Bare(string s)=>Key(Regex.Replace(s,@" (?:on|in|from|of) (?:this|the|that) (?:page|window|site|website|form|screen|list|menu)$| here$","",Loose)).Trim();
+        static IEnumerable<string> Ways(string s){
+            string a=Regex.Replace(s,"^(?:the|a|an) ",""),b=Regex.Replace(a,"^(?:size|colou?r|option|button|box) ",""),c=Regex.Replace(b," (?:button|box|checkbox|check box|option|size|colou?r)$","");
+            return new[]{s,a,b,c}.Where(w=>w.Length>0).Distinct();
+        }
+        var done=pressed.Select(p=>Key(p).Trim()).ToHashSet();var taken=new HashSet<string>();var said=new List<string>();var before=new List<string>();
+        foreach(string part in parts){
+            if(pick.Match(part) is not {Success:true} m)return null;
+            // "Press Ctrl and S" is keys. No control has that name, so it falls out below.
+            string whole=Bare(m.Groups["what"].Value);bool looks=m.Groups["verb"].Value.Equals("check",StringComparison.OrdinalIgnoreCase),turns=m.Groups["verb"].Value.ToLowerInvariant() is not ("press" or "click" or "tap" or "hit" or "push");
+            (Choice? One,string Name,bool Done) Find(string words){
+                foreach(string way in Ways(words)){
+                    // A link or an entry of the same name counts, too. Then only the model can tell which one is meant.
+                    var fits=shown.Where(s=>s.Kind is not ("Text" or "Image" or "Group" or "Pane") && Key(s.Label).Trim()==way).ToArray();
+                    if(fits.Length>1 || fits.Length==1 && fits[0].Kind is not ("Button" or "CheckBox" or "RadioButton"))return (null,"",false);
+                    // "Check the price" is looking. Only a box is checked.
+                    if(looks && fits.Length==1 && fits[0].Kind!="CheckBox")return (null,"",false);
+                    if(done.Contains(way))return (fits.FirstOrDefault(),fits.Length==1?fits[0].Label.Trim():way,true);
+                    if(fits.Length==1)return (fits[0],fits[0].Label.Trim(),false);
+                }
+                return (null,"",false);
+            }
+            var names=Find(whole) is {Name:not ""}?[whole]:Regex.Split(whole," and ").Select(n=>n.Trim()).ToArray();
+            foreach(string name in names){
+                var (one,label,over)=Find(name);
+                if(label=="" || !taken.Add(Key(label)))return null; // The same name twice is a count, not a name.
+                if(over){said.Add("“"+label+"”");continue;}
+                // Pressing a ticked box would take the tick away.
+                if(one!.On && one.Kind!="Button"){if(!turns)return null;before.Add("“"+label+"”");continue;}
+                return one;
+            }
+        }
+        return new("","",(said.Count>0?$"I pressed {string.Join(", ",said)}.":"")+(before.Count>0?$" {string.Join(", ",before)} {(before.Count==1?"was":"were")} chosen already.":"")+(Limited(goal)?" I left out what you said not to do.":"") is var text?text.Trim():"",false);
+    }
+    static readonly Regex writes=new("^"+Polite+@"(?:write|type|note|jot|put|enter|add)\b(?! (?:it |that |this |them )?(?:in|into|to) (?:the |a )?(?:cart|basket|folder|bin))",Loose);
+    /// <summary>"Find …, open Notepad and write … there": nothing comes after the writing, except saving. What was written has the number or the lines that were asked for.</summary>
+    internal static bool EndsWithWriting(string goal,string written){
+        if(Limited(goal))return false;
+        var parts=Parts(goal).Select(p=>Regex.Replace(p,@"\s+and save\b.*$","",Loose)).Where(p=>!Regex.IsMatch(p,"^"+Polite+@"(?:save|name|call)\b",Loose)).ToArray();
+        if(parts.Length==0 || !writes.IsMatch(parts[^1]) || parts[..^1].Any(p=>!Regex.IsMatch(p,"^"+Polite+@"(?:open|start|launch|find|look|read|check|get|see|work out|calculate|figure out|go to)\b",Loose)))return false;
+        string all=Plain(goal);
+        // "… in bold", "… and maximize it": the words alone are not all of it. And "the price is not shown" is no price.
+        if(Regex.IsMatch(all,@"\b(?:bold|italics?|underlin\w*|highlight\w*|colou?r\w*|font|cent(?:er|re)\w*|middle|headings?|bigger|smaller|larger|(?:maxi|mini)mi[sz]e|full ?screen|print|read (?:it|that|this)|while|translate)\b",Loose))return false;
+        if(Regex.IsMatch(written,@"\b(?:not (?:shown|found|given|available|visible|known|listed|specified)|unknown|unavailable|n/a|(?:can|could)(?:['’]t|not| not) (?:find|see|read|tell))\b",Loose))return false;
+        if(Regex.IsMatch(all,@"\b(?:numbers?|prices?|how (?:much|many|high|old|long|far)|date|total|sum|answer|times|plus|minus)\b",Loose) && !written.Any(char.IsDigit))return false;
+        // "Five things": as many lines, or as many parts in one line.
+        if(Regex.Match(all,@"\b(?<n>[2-9]|two|three|four|five|six|seven|eight|nine|ten) (?:things|items|lines|names|ideas|points|reasons)\b",Loose) is {Success:true} m){
+            int n=int.TryParse(m.Groups["n"].Value,out int d)?d:Array.IndexOf("two three four five six seven eight nine ten".Split(' '),m.Groups["n"].Value.ToLowerInvariant())+2;
+            return written.Split('\n').Count(l=>l.Trim()!="")==n;
+        }
+        return written.Trim().Length>0;
+    }
+    /// <summary>Whether these words are in the text now, however the program breaks its lines.</summary>
+    internal static bool Stands(string? page,string written)=>page!=null && Regex.Replace(page,@"\s+"," ").Contains(Regex.Replace(written,@"\s+"," ").Trim(),StringComparison.Ordinal);
     internal static string Missing(string[] names)=>names.Length==0?"":" The request names these, and they were not pressed yet: "+string.Join(", ",names.Select(n=>"“"+n+"”"))+".";
 
     /// <summary>"The details from my note" and a form: the person named both ends.</summary>

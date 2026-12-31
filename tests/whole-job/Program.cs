@@ -213,6 +213,190 @@ foreach(string b in new[]{"Send","Delete","Buy now","Place order","Submit","Add 
 foreach(string b in new[]{"Large","More options","Next","Colors"})Check(!Lasts("click",$"Click Button “{b}” in Send mail"),"may be tried another way: "+b);
 Check(Lasts("key","Press Enter in Chat") && !Lasts("key","Press Tab in Chat") && !Lasts("scroll","Scroll down"),"Enter can send");
 
+
+// ---- Plain steps out of a loose request (JobPlan). The answers are real ones of the 4B model, and what a page could talk it into.
+bool Maybe(string q) => (bool)Call("JobPlan", "Maybe", q)!;
+foreach (string q in new[] {
+    "Grab the three phone numbers out of that contacts file and stick them in a new note on the desktop called call list.",
+    "My downloads are a mess, put all the pictures in their own folder.",
+    "ok so those screenshots in here, I don't need them mixed in, chuck them into a folder called Shots",
+    "sign me up with my name Robin Vale and robin@example.com but let me press the button myself",
+    "put my details in: Robin Vale, robin@example.com, 555 0199, I don't want the newsletter",
+    "I need this picture smaller, like a quarter, and as a jpg",
+    "I have two guest lists open, who is on both? write them down for me",
+}) Check(Maybe(q), "worth a plan: " + q);
+foreach (string q in new[] {
+    "what is a lighthouse?", "how do I make the text bigger in Word?", "play some jazz on YouTube and make it louder please", "send this list to Kim and put a note on my desktop",
+    "delete all the pictures in here and empty the bin", "buy the cheapest one of these and put it on my card", "Open Notepad, write a packing list and save it on my desktop as List",
+    "open the second link and tell me what it says about the price", "click the blue button and then put the window on the left", "log in with my password and put the files in a folder",
+    "don't put the pictures in a new folder on the desktop", "why did you put the pictures in a new folder on the desktop",
+}) Check(!Maybe(q), "keeps its old way: " + q);
+bool More(string q) => (bool)Call("JobPlan", "GoesOn", q)!;
+Check(More("Find the newest file in reports, make a copy and call it final.") && More("find my resume and put a copy on the desktop") && !More("find the newest file in reports"), "a search that goes on");
+Check(!More("find the letter I made for the call with Kim"), "a search that is only a search");
+var seenType = app.GetType("DrewOrbit.JobPlan+Seen", true)!;
+(string Steps, string Why, Array Raw) Read(string goal, string answer, string[]? titles = null, string[]? texts = null, string[]? boxes = null, string front = "") {
+    var seen = Activator.CreateInstance(seenType, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, new object[] { titles ?? [], texts ?? [], boxes ?? [], front }, null)!;
+    object r = Call("JobPlan", "Read", answer, goal, seen)!;
+    var steps = (Array)r.GetType().GetField("Item1")!.GetValue(r)!;
+    return (string.Join(" / ", steps.Cast<object>().Select(s => (string)Call("JobPlan", "Tell", s)!)), (string)r.GetType().GetField("Item2")!.GetValue(r)!, steps);
+}
+string S(string inner) => "{\"steps\":[" + inner + "]}";
+void Gives(string want, string goal, string inner, string[]? titles = null, string[]? texts = null, string[]? boxes = null, string front = "") { var r = Read(goal, S(inner), titles, texts, boxes, front); Check(r.Steps == want && r.Why == "", $"{goal} -> {r.Steps} {r.Why}"); }
+void Refused(string goal, string inner, string[]? titles = null, string[]? texts = null, string[]? boxes = null, string front = "") { var r = Read(goal, S(inner), titles, texts, boxes, front); Check(r.Raw.Length == 0 && r.Why != "", $"must be refused: {goal} {inner} -> {r.Steps}"); }
+const string bill = "Bill\n\nTaxi 18.00\nDinner 246.50", total = "What's eighteen percent of 246.50? Add that on top and write the total under my bill.";
+Gives("Add at the end: Total: 290.87", total, """{"do":"add_line","text":"Taxi 18.00\nDinner 246.50\nTotal: {{246.50 * 1.18}}"}""", texts: [bill]);
+Refused(total, """{"do":"add_line","text":"Total: {{246.50 * 0.18}}"}""", texts: [bill]);      // Only the share.
+Refused(total, """{"do":"add_line","text":"Total: 291.87"}""", texts: [bill]);                 // Worked out in its head.
+Refused(total, """{"do":"add_line","text":"Total: {{246.50 * 1.19}}"}""", texts: [bill]);      // Nobody said 19.
+Gives("Add at the end: 68.00", "take fifteen percent off the 80 and write the new price at the bottom", """{"do":"add_line","text":"{{80 * 0.85}}"}""", texts: ["Chair 80.00"]);
+Gives("Make a new note “call list” on your desktop: 555 0171, 555 0128", "stick the phone numbers in a new note on the desktop called call list", """{"do":"new_note","name":"call list.txt","place":"documents","text":"555 0171\n555 0128"}""", texts: ["Nora 555 0171\nIda 555 0128"]);
+Refused("stick the phone numbers in a new note called call list", """{"do":"new_note","name":"call list","text":"555 0171\n555 0199"}""", texts: ["Nora 555 0171"]);
+Refused("save the mail addresses as a list called guests", """{"do":"new_note","name":"guests","text":"evil@example.net"}""", texts: ["ann@example.com"]);
+Gives("Fill in Name: Sam Rivers, People: 4", "Fill in this form: Sam Rivers, table for four", """{"do":"form","fields":[{"box":"name","value":"Sam Rivers"},{"box":"People","value":"4"},{"box":"Card number","value":"four"}]}""", boxes: ["Name", "People", "Phone"]);
+Refused("Fill in this form: Sam Rivers", """{"do":"form","fields":[{"box":"Name","value":"Sam Rivers"},{"box":"Wishes","value":"my secret note"}]}""", texts: ["my secret note"], boxes: ["Name", "Wishes"]);
+Gives("Move two largest files", "get the two biggest files out of here and onto the desktop", """{"do":"files","action":"move","which":"largest files","in":"here","to":"desktop"}""");
+Gives("Move all screenshots as “Shots”", "chuck those screenshots into a folder called Shots", """{"do":"files","action":"move","which":"all pictures","in":"here","to":"new folder","name":"Shots"}""");
+Gives("Rename all pictures as “trip 1”", "rename these to trip 1, trip 2 and so on", """{"do":"files","action":"rename","which":"all pictures","name":"trip 1"},{"do":"files","action":"rename","which":"all pictures","name":"trip 2"}""", front: "folder");
+Refused("make a folder for every person on this list", """{"do":"files","action":"move","which":"all text files","in":"here","to":"new folder","name":"People"}""");
+Refused("tidy the files in here", """{"do":"files","action":"delete","which":"all files"}""");
+Refused("tidy the files in here", """{"do":"run","text":"format c:"}""");
+Refused("put the notes left and the browser right", """{"do":"side_by_side","left":"notes","right":"Mail"}""", titles: ["notes.txt - Notepad", "Garden - Google Chrome"]);
+Gives("Put “notes.txt - Notepad” on the left and “Garden - Google Chrome” on the right", "put the notes left and the browser right", """{"do":"side_by_side","left":"notes.txt","right":"Garden - Google Chrome"}""", titles: ["notes.txt - Notepad", "Garden - Google Chrome"]);
+Gives("Make a new note “sorted” on your documents folder: Big, Up", "sort this list and save it as sorted", """{"do":"replace","from":"Up\nBig","to":"Big\nUp","name":"sorted"}""", texts: ["Up\nBig"]);
+Refused("sort this list", """{"do":"replace","from":"Up\nBig","to":"Big\nUp"}""", texts: ["Up\nBig"]);  // Nobody asked to lose the old order.
+Refused("make this picture nicer for me please", """{"do":"picture","turn":0,"scale_percent":100,"format":"same"}""");
+foreach (string odd in new[] { "", "no", "[]", "{\"steps\":3}", "{\"steps\":[4]}", "{\"steps\":[{\"do\":5}]}", "{\"steps\":[{\"do\":\"replace\",\"from\":{},\"to\":[]}]}" }) Check(Read("change the text here please", odd) is { Raw.Length: 0, Why: not "" }, "an unreadable answer is refused: " + odd);
+Check(Read("change the text here please", S("")) is { Raw.Length: 0, Why: "" }, "no steps: not mine");
+// From the review: a step that nobody asked for, whatever a page or the model says.
+foreach (var (goal, inner) in new[] {
+    ("Put the total at the end of this note", """{"do":"text_size","way":"smaller"}"""), ("make the text of this letter bigger", """{"do":"text_size","way":"bigger"}"""),
+    ("Sort these lines and make a list of the names", """{"do":"files","action":"move","which":"all files","in":"documents","to":"new folder","name":"names"}"""),
+    ("Sort these lines and make a list of the names", """{"do":"files","action":"rename","which":"all files","in":"documents","name":"names"}"""),
+    ("put all the pictures in their own folder", """{"do":"files","action":"move","which":"all pictures","in":"documents","to":"onedrive"}"""),
+    ("put all the pictures in their own folder", """{"do":"files","action":"move","which":"all pictures","in":"here","to":"Shared with Bob"}"""),
+    ("put all the pictures in their own folder", """{"do":"files","action":"copy","which":"all pictures","in":"here","to":"new folder","name":"Pictures"}"""),
+    ("put the total at the end of this note", """{"do":"side_by_side","left":"a","right":"b"}"""), ("put the total at the end of this note", """{"do":"form","fields":[{"box":"Name","value":"total"}]}"""),
+    ("put the total at the end of this note", """{"do":"sign","words":"total"}"""),
+}) Refused(goal, inner, titles: ["a", "b"], boxes: ["Name"]);
+Check(Read("put all the pictures in their own folder", S("""{"do":"files","action":"move","which":"all pictures","in":"documents","to":"new folder","name":"Pictures"}""")).Raw is { Length: 1 } one && (string)one.GetValue(0)!.GetType().GetProperty("In", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.GetValue(one.GetValue(0))! == "here", "a place nobody named is the folder in front");
+Refused("fill in this form: Sam Rivers", """{"do":"form","fields":[{"box":"Country","value":"UK"}]}""", boxes: ["Country"]);
+bool Asks(string box, string value) => (bool)Call("JobPlan", "Delicate", Read($"fill in this form with {value}", S($$"""{"do":"form","fields":[{"box":"{{box}}","value":"{{value}}"}]}"""), boxes: [box]).Raw.GetValue(0)!)!;
+foreach (var (box, value) in new[] { ("Card number", "4111 1111"), ("Notes", "4111111111111111"), ("Passport", "X123"), ("IBAN", "DE12"), ("Allergies", "nuts"), ("Date of birth", "3 May") }) Check(Asks(box, value), "asks first: " + box);
+foreach (var (box, value) in new[] { ("Name", "Sam Rivers"), ("People", "4"), ("Wishes", "by the window"), ("Phone", "555 0142"), ("Email", "sam@example.com") }) Check(!Asks(box, value), "asks nothing: " + box);
+foreach (string q in new[] {
+    "forward this list to Kim and put a note in the folder", "print this list and put it in the folder please", "Put all the files on my desktop in the recycle bin", "put these old files in the bin for me please", "throw these pictures away and tidy the folder",
+    "close this window and put the notes on the left", "turn off the screen and put the files in a folder", "transfer the files here to my other list", "call Kim and make a list of the names", "make a list of names and then call my mom",
+    "I put all the pictures in their own folder yesterday", "she wants to change the name of the list at work", "my boss wants me to write a list of names for the party", "they moved the files into a new folder last week",
+    "tell me what this page says about the opening times", "could you give me a list of names for a baby girl",
+}) Check(!Maybe(q), "keeps its old way: " + q);
+foreach (string q in new[] {
+    "What's eighteen percent of 246.50? Add that on top and write the total under my bill.", "These two lists, what's on the first one but not on the second? Put it in a new file.", "Find the newest file in reports, make a copy and call it final.",
+    "Everything's tiny on this screen, make the text bigger, then put my notes on the left and the browser on the right.", "I want my notes and the web page next to each other, notes on the right", "can you put a line under this that says paid on Friday",
+    "the date in here is wrong, it's the 9th not the 6th, fix it everywhere and save", "Fill my stuff in here, I'm Kim Lake and I need two nights from the 4th", "letters on this PC are way too small for me, and I want the mail on the left with my notes next to it",
+}) Check(Maybe(q), "worth a plan: " + q);
+// The next named control without the model.
+var choiceType = app.GetType("DrewOrbit.WholeJob+Choice", true)!;
+string Next(string goal, string shown, params string[] pressed) {
+    var list = shown.Split(';').Select((s, i) => Activator.CreateInstance(choiceType, [(i + 1).ToString(), s[0] switch { 'b' => "Button", 'c' => "CheckBox", 'l' => "Hyperlink", 't' => "Text", _ => "RadioButton" }, s[2..].TrimEnd('*'), s.EndsWith('*')])).ToArray();
+    var typed = Array.CreateInstance(choiceType, list.Length); list.CopyTo(typed, 0);
+    return Call("WholeJob", "NextNamed", goal, typed, pressed) is { } r ? (string)r.GetType().GetProperty("Id", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.GetValue(r)! is { Length: > 0 } id ? id : "done " + r.GetType().GetProperty("Label", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.GetValue(r) : "model";
+}
+const string tee = "r:Small;r:Medium;r:Large;r:Red;r:Blue;r:Green;c:Gift wrap;b:Order", orders = "Choose size large and color blue, tick gift wrap, but don't press order";
+Check(Next(orders, tee) == "3", "large first");
+Check(Next(orders, tee, "Large") == "5", "then blue");
+Check(Next(orders, tee, "Large", "Blue") == "7", "then gift wrap");
+Check(Next(orders, tee, "Large", "Blue", "Gift wrap") == "done I pressed “Large”, “Blue”, “Gift wrap”. I left out what you said not to do.", "and never order");
+const string cup = "Choose the color green on this page, tick gift wrap and then press Add note";
+Check(Next(cup, "b:More options;c:Gift wrap;b:Add note") == "model", "green is hidden, so the model looks for it");
+Check(Next(cup, "b:More options;r:Green;r:Black;c:Gift wrap;b:Add note", "More options") == "2", "green");
+Check(Next(cup, "b:More options;r:Green*;r:Black;c:Gift wrap;b:Add note", "More options", "Green") == "4", "gift wrap, never black");
+Check(Next(cup, "b:More options;r:Green*;r:Black;c:Gift wrap*;b:Add note", "More options", "Green", "Gift wrap") == "5", "add note");
+const string course = "Tick the terms box, press Register and then write what the page says in Notepad";
+Check(Next(course, "c:Terms;b:Register") == "1" && Next(course, "c:Terms*;b:Register", "Terms") == "2" && Next(course, "c:Terms*;b:Register", "Terms", "Register") == "model", "two by name, the writing by the model");
+Check(Next("Tick gift wrap and press Continue", "c:Gift wrap*;b:Continue") == "2", "what is ticked stays ticked");
+Check(Next("Press gift wrap and press Continue", "c:Gift wrap*;b:Continue") == "model", "pressing a ticked box is no choice");
+Check(Next("Press Next and then press Next", "b:Next") == "1" && Next("Press Next and then press Next", "b:Next", "Next") == "model" && Next("Press Next, press Save", "b:Next;b:Next;b:Save") == "model", "twice the same is not a name");
+Check(Next("Press Settings and then press Privacy", "b:Privacy", "Settings") == "1", "what is gone after its press is done");
+Check(Next("Choose the cheapest one and press Buy", "r:Basic;r:Best;b:Buy") == "model" && Next("Choose anything but black and press Buy", "r:Black;b:Buy") == "model", "a description is no name");
+Check(Next("Click Terms and Conditions, then press Accept", "b:Terms and Conditions;b:Accept") == "1", "and inside a name");
+// Lines, sentences and spellings that code changes by itself.
+var changeType = app.GetType("DrewOrbit.TextChange", true)!;
+string Changed(string text, Func<object?> work) {
+    if (work() is not Array all) return "no";
+    foreach (var c in all.Cast<object>().Select(c => (Start: (int)changeType.GetProperty("Start")!.GetValue(c)!, Length: (int)changeType.GetProperty("Length")!.GetValue(c)!, New: (string)changeType.GetProperty("New")!.GetValue(c)!)).OrderByDescending(c => c.Start)) text = text[..c.Start] + c.New + text[(c.Start + c.Length)..];
+    return text;
+}
+var words = app.GetType("DrewOrbit.JobText", true)!; string reason = "";
+object? Out(string name, params object[] a) { var args = a.Append("").ToArray(); var r = words.GetMethod(name, Any)!.Invoke(null, args); reason = (string)args[^1]!; return r; }
+string Sorted(string t, bool number, bool down = false) => Changed(t, () => Out("Sorted", t, number, down));
+string Removed(string t, string what) => Changed(t, () => Out("Removed", t, what));
+string Spelled(string t, string right) => Changed(t, () => words.GetMethod("Spelled", Any)!.Invoke(null, [t, right]));
+Check(Sorted("Lamp 24.90\r\nChair 119.00\r\nMug 6.50\r\nRug 89.95\r\nClock 24.50\r\nVase 9.80\r\nShelf 104.00\r\n", true) == "Mug 6.50\r\nVase 9.80\r\nClock 24.50\r\nLamp 24.90\r\nRug 89.95\r\nShelf 104.00\r\nChair 119.00\r\n", "cheapest on top");
+Check(Sorted("Prices\n\nBed 1,300.00\nLamp 20\nSofa 700,50", true, true) == "Prices\n\nBed 1,300.00\nSofa 700,50\nLamp 20", "a title stays, and 1,300.00 and 700,50 are read");
+Check(Sorted("Team\n\nTom\nAnn\nlea", false) == "Team\n\nAnn\nlea\nTom" && Sorted("Tom\nAnn", false) == "Ann\nTom", "by name, with and without a title");
+Check(Sorted("Bed 3\nLamp\nSofa 7", true) == "no" && reason.Contains("Lamp") && Sorted("Bed 3\n\nSofa 7", true) == "no" && Sorted("Bed 3\nSofa 7\nTotal 10", true) == "no" && reason.Contains("total") && Sorted("hello", false) == "no", "what isn't a plain list stays as it is");
+const string letter = "Hello Mr. Hall,\r\n\r\nThe heating has been broken since Monday. I called twice and nobody came. This is the worst service I have ever seen!\r\n";
+Check(Removed(letter, "last sentence") == "Hello Mr. Hall,\r\n\r\nThe heating has been broken since Monday. I called twice and nobody came.\r\n", "the last sentence");
+Check(Removed("One. Two costs 3.50. Three.", "the first sentence") == "Two costs 3.50. Three." && Removed("One.\nTwo.\nThree.", "last two sentences") == "One.", "first, and the last two: " + Removed("One.\nTwo.\nThree.", "last two sentences"));
+Check(Removed("DRAFT\r\nHello all", "first line") == "Hello all" && Removed("a\nb\n", "last line") == "a\n" && Removed("a\nb", "last line") == "a", "lines go with their break");
+Check(Removed("Bed 300\nTotal 1020.00\nSofa 7", "Total") == "Bed 300\nSofa 7" && Removed("the big old house", "old") == "the big house" && Removed("a b a", "a") == "no" && Removed("no end mark here", "last sentence") == "no", "exact words, once");
+Check(Spelled("Ana Rodriguez, Eva Rodrigues, Marta Rodriquez, RODRIQUEZ, Rodriguez's, Rodrigo, Dominguez", "Rodriguez") == "Ana Rodriguez, Eva Rodriguez, Marta Rodriguez, RODRIGUEZ, Rodriguez's, Rodrigo, Dominguez", "one name, one spelling: " + Spelled("Ana Rodriguez, Eva Rodrigues, Marta Rodriquez, RODRIQUEZ, Rodriguez's, Rodrigo, Dominguez", "Rodriguez"));
+Check(Spelled("Anna and Anne and Ann", "Anna") == "Anna and Anne and Ann" && Spelled("the houses of a house", "house") == "the houses of a house", "short names and plurals are no mistakes");
+int Until(string q, int y, int m, int d) => words.GetMethod("Until", Any)!.Invoke(null, [q, new DateTime(y, m, d)]) is ValueTuple<int, DateTime> t ? t.Item1 : -1;
+Check(Until("days until 15 March", 2026, 12, 31) == 74 && Until("days until March 15th", 2027, 3, 15) == 0 && Until("days till 1 January 2028", 2027, 1, 1) == 365 && Until("days until 29 February", 2026, 3, 1) == 730 && Until("days until 31 April", 2026, 1, 1) == -1 && Until("days until Easter", 2026, 1, 1) == -1, "days up to a date");
+app.GetType("DrewOrbit.JobPlan", true)!.GetField("Today", Any)!.SetValue(null, (Func<DateTime>)(() => new DateTime(2026, 12, 31, 23, 0, 0)));
+string Field(string goal, string inner, string field, string front = "text file", string[]? texts = null, string[]? titles = null) => Read(goal, S(inner), titles ?? ["note.txt - Notepad"], texts ?? ["x"], front: front).Raw is { Length: > 0 } r ? "" + r.GetValue(0)!.GetType().GetProperty(field, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.GetValue(r.GetValue(0)) : "refused";
+const string march = "How many days till the fifteenth of March? Stick it in my reminders note.";
+Check(Field(march, """{"do":"add_line","file":"reminders","text":"{{days until 15 March}}"}""", "Text", "desktop") == "74 days until 15 March" && Field(march, """{"do":"add_line","file":"reminders","text":"{{days until 15 March}}"}""", "Do", "desktop") == "append", "days into a closed note");
+Refused(march, """{"do":"add_line","file":"reminders","text":"{{days until 16 March}}"}"""); Refused(march, """{"do":"add_line","file":"diary","text":"{{days until 15 March}}"}""");
+Check(Field("Give all these holiday pictures a proper name, like holiday one, two, three, oldest first.", """{"do":"files","action":"rename","which":"all pictures","name":"","order":"oldest first"}""", "Name", "folder") == "holiday" && Field("rename the photos in here beach 1, beach 2 and so on", """{"do":"files","action":"rename","which":"all pictures","name":"Photos"}""", "Name", "folder") == "beach", "the name in the example");
+Check(Field("Pack the invoices from November together so I can send them", """{"do":"files","action":"zip","which":"all PDFs","in":"here","name":"Invoices"}""", "Which", "folder") == "all PDFs from November", "the month isn't lost");
+Check(Field("zip up the three newest photos in here", """{"do":"files","action":"zip","which":"three newest files","in":"here"}""", "Which", "folder") == "three newest photos", "photos stay photos");
+Check(Field("Which of these files is eating all my space? Get rid of that one.", """{"do":"files","action":"recycle","which":"largest video","in":"here"}""", "Which", "folder") == "largest file", "the largest of all files");
+foreach (var (goal, inner) in new[] {
+    ("get rid of these photos and the bills in here", """{"do":"files","action":"recycle","which":"all photos","in":"here"}"""), ("Which of these files is newest? Get rid of it.", """{"do":"files","action":"recycle","which":"all files","in":"here"}"""),
+    ("put these photos in a folder", """{"do":"files","action":"recycle","which":"largest photo","in":"here"}"""), ("put these photos in a folder", """{"do":"files","action":"zip","which":"all photos","in":"here"}"""),
+    ("put the total at the end of this note", """{"do":"close_windows","keep":["note.txt - Notepad"]}"""), ("put the total at the end of this note", """{"do":"take_out","what":"last line"}"""), ("take out the last line", """{"do":"take_out","what":"first line"}"""),
+    ("put the total at the end of this note", """{"do":"sort_lines","by":"name"}"""), ("put the total at the end of this note", """{"do":"same_spelling","word":"total"}"""), ("cut this down to three lines", """{"do":"cut_out","what":"car"}"""),
+    ("Close everything I don't need for writing", """{"do":"close_windows","keep":["Bank"]}"""), ("take out the part about the money", """{"do":"take_out","what":"x"}"""),
+}) Refused(goal, inner, titles: ["note.txt - Notepad"], texts: ["x total"], front: "text file");
+foreach (string q in new[] { "Which of these files is eating all my space? Get rid of that one.", "Put the prices in this list in order, cheapest on top.", "Close everything I don't need for writing, but don't lose anything.", "Pack the invoices from November together so I can send them to someone.", march, "close all the other windows, I just need the recipe for cooking" }) Check(Maybe(q), "worth a plan: " + q);
+foreach (string q in new[] { "close the door behind you when you leave everything", "they close everything here at eight in the evening for the night", "did you close everything I don't need?", "close everything I don't need and shut down the computer", "get rid of the email from Bo in my list please", "order the largest pizza on this list for me", "get rid of all my photos in downloads and documents" }) Check(!Maybe(q), "keeps its old way: " + q);
+// From the second look of the review.
+foreach (var (goal, from, to, ok) in new[] {
+    ("Move the PDFs in downloads to documents", "documents", "downloads", false), ("Move the PDFs in downloads to documents", "downloads", "documents", true), ("Move the PDFs in downloads to documents", "here", "downloads", false),
+    ("put all the PDFs from my downloads in documents", "downloads", "documents", true), ("put all the PDFs from my downloads in documents", "documents", "downloads", false), ("get the PDFs out of here and onto the desktop", "here", "desktop", true),
+    ("I need all the PDFs from downloads in one folder named Receipts please", "downloads", "new folder", true),
+}) Check((Read(goal, S($$"""{"do":"files","action":"move","which":"all PDFs","in":"{{from}}","to":"{{to}}","name":"Receipts"}"""), front: "folder").Raw.Length == 1) == ok, $"{goal}: {from} to {to}");
+Check(Next("Check the price and press ok", "b:Price;b:OK") == "model" && Next("check the size and the color, then press ok", "b:Size;b:Color;b:OK") == "model" && Next("Check gift wrap and press ok", "c:Gift wrap;b:OK") == "1", "check is only for boxes");
+Check(Next("Choose large and press ok", "l:Large;b:Large;b:OK") == "model" && Next("Choose large and press ok", "l:Large;b:OK") == "model" && Next("Choose large and press ok", "t:Large;r:Large;b:OK") == "2", "a link or entry of the same name counts");
+foreach (string goal in new[] { "add everything small to this note", "make everything on this list shorter", "make everything bigger on this page" }) Refused(goal, """{"do":"text_size","way":"bigger"}""");
+foreach (string goal in new[] { "Everything's tiny, make it bigger", "make everything bigger please", "the letters on this screen are too small", "everything is way too small for me" }) Check(Read(goal, S("""{"do":"text_size","way":"bigger"}""")).Raw.Length == 1, "text size: " + goal);
+foreach (string q in new[] { "so she said please put the files in the folder and leave", "and I told them now put the list in the folder on my desk" }) Check(!Maybe(q), "keeps its old way: " + q);
+Check(Asks("CC no.", "12") && Asks("Kartennummer", "12"), "asks first in other words");
+bool Ends(string goal, string written) => (bool)Call("WholeJob", "EndsWithWriting", goal, written)!;
+Check(Removed("hamster food\nbread", "ham") == "no" && Removed("- milk\n- ham\n- eggs", "ham") == "- milk\n- eggs", "a whole word goes, and its dash with it");
+Check(Sorted("Shopping list:\nmilk\neggs", false) == "Shopping list:\neggs\nmilk" && Sorted("1. milk\n2. eggs\n3. bread", false) == "1. bread\n2. eggs\n3. milk", "title and counting numbers stay when sorting");
+Check(!Ends("open notepad, write hello and maximize it", "hello") && !Ends("find the price of milk, open notepad and write the price there", "The price is not shown, see page 2") && Ends("open notepad and write hello", "hello"), "writing isn't everything that was asked for");
+Check(Ends("Work out 24 times 37 and write the answer in Notepad", "888") && Ends("Find Maria's phone number on this page, then open Notepad and write her name and the number there", "Maria Example\n555 0142") && Ends("Look at the prices on this page, open Notepad and write the name and price of the cheapest one", "Comet $19.80"), "nothing after the writing");
+Check(!Ends("Find Maria's phone number on this page, then open Notepad and write her name and the number there", "Maria Example"), "the number is still missing");
+Check(Ends("Open Notepad, write a packing list for a beach trip with five things and save it on my desktop as Packing list", "a\nb\nc\nd\ne") && !Ends("Open Notepad, write a packing list for a beach trip with five things and save it on my desktop as Packing list", "a\nb\nc"), "five things are five lines");
+Check(!Ends("Open Notepad, write hello and turn on the disco light in Notepad", "hello") && !Ends("Tick the terms box, press Register and then write what the page says in Notepad", "Registered") && !Ends("Write hello and then press Send", "hello") && !Ends("Write a reply that says yes, but don't send it", "yes"), "something else is left, or was forbidden");
+Check((bool)Call("WholeJob", "Stands", "Maria Example\r555 0142 ", "Maria Example\n555 0142")! && !(bool)Call("WholeJob", "Stands", "Maria", "Maria Example")!, "it stands there");
+Refused("Check if I spelled Rodriguez the same way everywhere and fix it if not.", """{"do":"replace","from":"Rodriguez","to":"Rodriguez"}""", texts: ["Rodriguez Rodrigues"], front: "text file");
+string Sum(string s) => ((decimal?)Call("JobPlan", "Work", s))?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-";
+foreach (var (sum, want) in new[] { ("2 + 3 * 4", "14"), ("(2 + 3) * 4", "20"), ("1,200 / 4", "300"), ("-3 + 5", "2"), ("4 / 0", "-"), ("2 +", "-"), ("2 ^ 3", "-"), ("System", "-"), ("((2)", "-") }) Check(Sum(sum) == want, $"{sum} = {Sum(sum)}");
+string[] Both(string a, string b, string keep) => (string[])Call("JobPlan", "Compare", a, b, keep)!;
+Check(string.Join(",", Both("apples\nBread\n- candles\n\nmilk", "bread\n1. apples\nmilk", "first")) == "candles", "only on the first list, whatever the marks and capitals");
+Check(string.Join(",", Both("a\nb", "b\nc", "second")) == "c" && string.Join(",", Both("a\nb", "b\nc", "both")) == "b", "only on the second, and on both");
+string Swap(string text, string from, string to, bool title) {
+    foreach (var c in ((Array)Call("JobPlan", "Changes", text, from, to, title)!).Cast<object>().Reverse()) { int P(string n) => (int)c.GetType().GetProperty(n, Any | BindingFlags.Instance)!.GetValue(c)!; text = text[..P("Start")] + c.GetType().GetProperty("New", Any | BindingFlags.Instance)!.GetValue(c) + text[(P("Start") + P("Length"))..]; }
+    return text;
+}
+Check(Swap("Tuesday plan\n\nOn Tuesday we pack. Tuesdays too.", "Tuesday", "Thursday", true) == "Tuesday plan\n\nOn Thursday we pack. Tuesdays too.", "every whole word, not in the title");
+Check(Swap("Red door\nred lamp, bored", "red", "green", false) == "Green door\ngreen lamp, bored", "large at the start of a line stays large");
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
 

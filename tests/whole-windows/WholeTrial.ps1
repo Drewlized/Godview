@@ -35,6 +35,7 @@ Update-Source Brain.cs 'if(Online==null)wanted=Suited(chosen);' 'wanted="4B";'
 Update-Source Brain.cs 'var patience=timeout??TimeSpan.FromSeconds(100);' 'var patience=TimeSpan.FromMinutes(10);'
 Update-Source Brain.cs 'deadline.CancelAfter(patience);' '{}'
 Update-Source Brain.cs '=> Generate(prompt,picture,_=>{},token,instructions,goal:goal);' '=> Popup.TrialPlan(instructions,prompt,picture,()=>Generate(prompt,picture,_=>{},token,instructions,goal:goal));'
+Update-Source Brain.cs '=> Generate(prompt,null,_=>{},token,instructions,goal:goal,shape:new(900,Format:new {type="json_object"},Slot:EngineSlots.Planner));' '=> Popup.TrialPlan(instructions,prompt,null,()=>Generate(prompt,null,_=>{},token,instructions,goal:goal,shape:new(900,Format:new {type="json_object"},Slot:EngineSlots.Planner)));'
 Push-Location $work
 $server=$null
 try{

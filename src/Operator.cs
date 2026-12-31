@@ -403,6 +403,9 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
                     if(token.WaitHandle.WaitOne(200))token.ThrowIfCancellationRequested();
                     tree=Desktop.InspectFor(h,goal,out seen);
                 }
+                // Named in the request and there to press: no model is needed to find it. Every check of a step still follows.
+                if(direct==null && mouse==null && job?.Taken is {} taken && WholeJob.NextNamed(goal,Desktop.Choices(h),taken) is {} named)
+                    direct=named.Id!=""?new Proposal("click",named.Id,0,0):taken.Count>0?new Proposal("done",named.Label,0,0):null;
                 if(direct==null)
                     try { image=Capture(h); } catch(InvalidOperationException e) { unseen=e.Message; }
                     // Windows refuses to copy a locked or protected desktop.

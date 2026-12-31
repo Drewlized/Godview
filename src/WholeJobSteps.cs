@@ -76,7 +76,7 @@ public static partial class Desktop
     internal static IntPtr SwitchTo(string value){try{return Resolve(value);}catch(Exception e)when(TextGone(e)){return 0;}}
     /// <summary>The text of the other editor windows, when the request names a note or a document.</summary>
     internal static (IntPtr Window,string Title,string Text)[] NamedNotes(string goal,IntPtr front){
-        var asks=Regex.Match(goal,@"\b(?:from|with|using) (?:my|the|this|that) (?:(?:\w+ ){0,2}?)(?<what>notes?|note ?pad|document|word)\b|\bfrom (?<what>notepad|word)\b",RegexOptions.IgnoreCase);
+        var asks=WholeJob.Note.Match(goal);
         if(!asks.Success)return [];
         bool word=Regex.IsMatch(asks.Groups["what"].Value,"^(?:document|word)$",RegexOptions.IgnoreCase);
         var found=new List<(IntPtr,string,string)>();
@@ -174,6 +174,17 @@ public static partial class Desktop
         }
         catch(Exception e)when(TextGone(e)){return [];}
     }
+    /// <summary>The same with their numbers, and whether each is chosen already.</summary>
+    internal static WholeJob.Choice[] Choices(IntPtr h){
+        try{
+            return [..RequireView(h).Items.Select((i,n)=>(Item:i,Id:(n+1).ToString())).Select(x=>{
+                bool on=false;
+                if(x.Item.Kind is "CheckBox" or "RadioButton")try{on=x.Item.Element.TryGetCurrentPattern(TogglePattern.Pattern,out var t) && ((TogglePattern)t).Current.ToggleState==ToggleState.On || x.Item.Element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var s) && ((SelectionItemPattern)s).Current.IsSelected;}catch(Exception e)when(TextGone(e)){}
+                return new WholeJob.Choice(x.Id,x.Item.Kind,Shown(x.Item),on);
+            })];
+        }
+        catch(Exception e)when(TextGone(e)){return [];}
+    }
     /// <summary>The window in front stays the same for a moment. While a menu closes or a program ends, Windows changes it by itself.</summary>
     internal static async System.Threading.Tasks.Task FrontSettles(CancellationToken token){
         nint last=GetForegroundWindow();int same=0;
@@ -231,6 +242,9 @@ public static partial class Desktop
     /// Saves the open document. With a name it becomes a new file there, and an existing file is never replaced.
     /// Without a name it is the app's own Save, for a document that has a file already.
     /// </summary>
+    static string FocusName(){
+        try{return AutomationElement.FocusedElement is {} f?Clean(f.Current.Name??"",40):"";}catch(Exception e)when(TextGone(e)){return "";}
+    }
     internal static (bool Saved,string Text) SaveNow(IntPtr h,string name,string place,Action ready,CancellationToken token){
         uint pid=Check(h);string process=ProcessName(pid);
         if(!Saves(h))return (false,"I can save in Notepad, Paint, Word, Excel and PowerPoint for now. Please save this one yourself.");
@@ -289,11 +303,22 @@ public static partial class Desktop
             // Paint shows a name that is set from outside and then saves under its own. Real keys count everywhere.
             ready();if(GetForegroundWindow()!=dialog)throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);
             bool inBox=false;
-            for(int i=0;i<15 && !inBox;i++){
-                try{if(i%5==0)box.SetFocus();inBox=AutomationElement.FocusedElement is {} f && Automation.Compare(f,box);}catch(Exception e)when(TextGone(e)){}
+            for(int i=0;i<40 && !inBox;i++){
+                // The window may have built its boxes anew after it went to the other folder.
+                if(i>0 && i%10==0)try{
+                    if(AutomationElement.FromHandle(dialog).FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.AutomationIdProperty,"1001"),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit))) is {} fresh && fresh.TryGetCurrentPattern(ValuePattern.Pattern,out var p)){box=fresh;words=p;}
+                }catch(Exception e)when(TextGone(e)){}
+                // Alt and N is the key of this box in every language that Windows' own test computers have. It helps where setting the focus from outside does nothing.
+                if(i is 12 or 28){ready();if(GetForegroundWindow()!=dialog)throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);Send(Key(18),Key(78),Key(78,2),Key(18,2));}
+                try{
+                    if(i%5==0 && i is not (15 or 30))box.SetFocus();
+                    if(AutomationElement.FocusedElement is {} f && InWindow(dialog,f))
+                        if(Automation.Compare(f,box))inBox=true;
+                        else if(f.Current.ControlType==ControlType.Edit && f.Current.AutomationId=="1001" && f.TryGetCurrentPattern(ValuePattern.Pattern,out var own)){box=f;words=own;inBox=true;}
+                }catch(Exception e)when(TextGone(e)){}
                 if(!inBox && token.WaitHandle.WaitOne(80))token.ThrowIfCancellationRequested();
             }
-            if(!inBox)return (false,"I can’t get into the name box of the save window. Please finish it there.");
+            if(!inBox)return (false,$"I can’t get into the name box of the save window{(FocusName() is {Length:>0} at?$", “{at}” has the cursor":"")}. Please finish it there.");
             ready();if(GetForegroundWindow()!=dialog)throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);
             Press(65,true);
             Send(full.SelectMany(c=>new[]{Key(0,4,c),Key(0,6,c)}).ToArray());

@@ -120,6 +120,8 @@ public partial class Popup
     async Task<string> Understand(string q,IntPtr target,int request,SpeechTurn spoken,CancellationToken token,Desktop.Pointing? point,int traceId=0,Intent? resolved=null)
     {
         bool auto=Navigate.IsChecked==true;
+        // Every fixed route has passed by now. Before the model sorts the request as one thing, a few plain steps may do all of it.
+        if(!check && request==0 && resolved==null && !(DraftEvidence.IsDraft(q) || DrewOrbit.Art.Prompt(q)!=null) && await PlanTurn(q,target,token,traceId) is string plainly)return plainly;
         bool visual=Regex.IsMatch(q,@"(?i)\b(what (?:do|can) you see|what(?: is|[’']s) (?:this|that|on (?:my |the )?(?:screen|display|monitor))|can you (?:see|read) (?:it|this|that|my screen))\b") && !Regex.IsMatch(q,@"(?i)\b(click|press|open|type|switch|scroll)\b");
         var intent=request==1 || visual || (Live && VisualMemory.AskAboutPoint(q) && !Intent.IsDiscussion(q)) || Desktop.DisplayQuestion(q)?new Intent("see"):
             !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved??(LongerJobs.On && !check && request==0 && WholeJob.Is(q)?new Intent("control"):await RouteSpoken(q,target,token));
