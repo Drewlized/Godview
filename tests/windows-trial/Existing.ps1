@@ -27,7 +27,7 @@ $groups=@{
   features=@('FeatureTrial','Takeover','WindowsFaults','Setup','FastHelper')
 }
 # Projects that need the built app. Everything else runs without arguments.
-$folderArg='everyday-requests','heard-replies','private-text','request-rules','what-can-you-do','audio-hardware-cli','preferences-ui-acceptance','skydive-behaviors','fixed-phrases','no-numbers','two-things','risky-names','odd-input','own-words','quick-route','bookmark-page','unsaved-tab','quick-actions','quick-windows','own-settings','risky-press'
+$folderArg='everyday-requests','heard-replies','private-text','request-rules','what-can-you-do','audio-hardware-cli','preferences-ui-acceptance','skydive-behaviors','fixed-phrases','no-numbers','two-things','risky-names','odd-input','own-words','quick-route','bookmark-page','unsaved-tab','quick-actions','quick-windows','own-settings','risky-press','page-says-turn'
 $dllArg='explorer-tabs','spoken-apps','display-sheet-integration','window-placement','clipboard-mark','desktop'
 # Need models, recordings or a second account. Listed as skipped, never as passed.
 $skip='explorer-tabs','busy-listening','personal-apps','reply-pictures','stream-compare','paced','wasapi','tab-identity','inference-load','two-things-unseen','real-session','spoken-path','quick-voice','engine-rest','windows-intent','near-voice-alone','bookmark-page','unsaved-tab'
@@ -63,7 +63,7 @@ if($groups.ContainsKey($Group)){
   foreach($p in Get-ChildItem tests -Recurse -Filter *.csproj | Where-Object FullName -notmatch '\\(bin|obj)\\' | Sort-Object FullName){
     $n=$p.Directory.Name
     if($Group -match '^projects-(\d)-of-(\d)$' -and ($script:at++ % [int]$Matches[2]) -ne [int]$Matches[1]){continue}
-    if($Group -eq 'projects-screen' -and $n -notin 'odd-input','page-says-turn','screen-answers','second-check','second-check-turn','early-answer','private-text','everyday-requests','due-action','voice-trust','own-words'){continue}
+    if($Group -eq 'projects-screen' -and $n -notin 'odd-input','page-says-turn','screen-answers','second-check','second-check-turn','early-answer','private-text','everyday-requests','due-action','voice-trust','own-words','spoken-repair'){continue}
     if($skip -contains $n){$rows+="$n`tSKIPPED`t0`tneeds models, recordings or a second account";continue}
     $a=@('run','-c','Release','--project',"`"$($p.FullName)`"")
     if($folderArg -contains $n){$a+='--',"`"$appDir`""}elseif($dllArg -contains $n){$a+='--',"`"$dll`""}elseif($n -eq 'hidden-cover'){$a+='--','src'}

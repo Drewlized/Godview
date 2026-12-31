@@ -85,7 +85,7 @@ internal static class SecondCheck
                 // a mostly different text came from somewhere else.
                 return lost.Length==0 || lost.Length*2<=target.Length && !lost.Any(w=>w.Any(char.IsDigit)) && !step.Target.Contains('@')?fine:Ask(step,"untraced");
             case "navigation":
-                if(!q.English || q.Refers || target.Any(q.Says) || Means(q,step.Target) || step.Target.StartsWith("scroll ",StringComparison.OrdinalIgnoreCase) || step.Target.StartsWith("page ",StringComparison.OrdinalIgnoreCase))return fine;
+                if(!q.English || q.Refers || target.Any(q.Says) || Means(q,step.Target) || MoveWords.Said(q.Raw).Contains(step.Target.ToLowerInvariant()) || step.Target.StartsWith("scroll ",StringComparison.OrdinalIgnoreCase) || step.Target.StartsWith("page ",StringComparison.OrdinalIgnoreCase))return fine;
                 return Ask(step,"untraced");
             case "type":
                 // The words themselves, not a part of a longer word.
@@ -168,7 +168,7 @@ internal static class SecondCheck
             for(int i=0;i<w.Length;i++){
                 string next=i+1<w.Length?w[i+1]:"",last=i>0?w[i-1]:"";
                 bool no=w[i] is "dont" or "never" or "without" or "except" or "avoid" or "not" or "neither" ||
-                    w[i]=="no" && i>0 && next!="" || w[i]=="instead" && next=="of" || w[i]=="rather" && next=="than" || w[i]=="anything" && next=="but";
+                    w[i]=="no" && i>0 && next!="" || w[i]=="no" && next=="need" || w[i]=="instead" && next=="of" || w[i]=="rather" && next=="than" || w[i]=="anything" && next=="but";
                 // "I don't have Chrome open" and "why not open Chrome" forbid nothing.
                 if(!no || last=="why" || w[i]=="not" && last is "or" or "if" || states.Contains(next))continue;
                 return i;

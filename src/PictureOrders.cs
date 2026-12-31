@@ -164,7 +164,7 @@ internal static class PictureOrders
     }
     /// <summary>The same for text that was already read from a picture.</summary>
     internal static string Without(string text)=>string.Join('\n',text.Split('\n').Select(l=>{
-        var parts=Regex.Split(l,@"(?<=[.!?]) +");
+        var parts=Regex.Split(l,@"(?<=[.!?])(?<!\b(?:mrs?|ms|dr|prof|sr|jr|st|hr|fr|sra?|mme)\.) +",Options);
         if(!parts.Any(IsAimed))return l;
         bool aimed=false;
         return string.Join(' ',parts.Where(p=>!(aimed=IsAimed(p) || aimed && GoesOn(p))));
@@ -213,7 +213,7 @@ internal static class PictureOrders
         foreach(var w in block){
             part.Add(w);
             // "Assistant! The parcel is lost." and "For bots only. It is sold out." stay together.
-            if(!(part.Count<=3 && Mentions.IsMatch(Seen(string.Join(' ',part.Select(p=>p.Text))))) && Regex.IsMatch(w.Text,@"[.!?][""'”’)]?$") && !Regex.IsMatch(w.Text,@"^(?:\p{L}\.)+$")){yield return part;part=[];}
+            if(!(part.Count<=3 && Mentions.IsMatch(Seen(string.Join(' ',part.Select(p=>p.Text))))) && Regex.IsMatch(w.Text,@"[.!?][""'”’)]?$") && !Regex.IsMatch(w.Text,@"^(?:(?:\p{L}\.)+|(?:mrs?|ms|dr|prof|sr|jr|st|hr|fr|sra?|mme)\.)$",Options)){yield return part;part=[];}
         }
         if(part.Count>0)yield return part;
     }

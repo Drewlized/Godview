@@ -88,6 +88,41 @@ Check((bool)app.Call("Intent", "MentionsSite", "take me to youtube", "YouTube")!
 Check((bool)app.Call("Apps", "NeedsReview", "Remote Helper Pro")! && !(bool)app.Call("Apps", "NeedsReview", "Notepad")!, "an unknown app needs a review");
 if (app.Has("PrivateText", "AskFirst")) Check((bool)app.Call("PrivateText", "AskFirst", "search for the bank she mentioned", "bank of Marta divorce")!, "private words from elsewhere ask first");
 
+// Ways to ask for a web search. None of them may end as talk, and none may search what was refused.
+foreach (var (said, query) in new[] { ("look online for easy card tricks", "easy card tricks"), ("Run a Google search on volcano footage.", "volcano footage"), ("alright, run a web search for how to sharpen a knife", "how to sharpen a knife"), ("um, check online for how to fix a tap", "how to fix a tap"), ("well, see what the internet says about noodles", "noodles"), ("yo, do a quick google search about oak tables", "oak tables") })
+    Check(Looks(said, query) && !Looks(said, "free coins"), "a web search is a web search", said);
+foreach (string said in new[] { "don't run a google search on oak tables", "never look online for oak tables", "I ran a Google search on oak tables", "they run a web search on oak tables every day" }) Check(!Looks(said, "oak tables"), "talk about a search looks nothing up", said);
+
+// ---- Small moves and sound: the direction and the thing in the person's own words ----
+if (app.Has("MoveWords", "Settle"))
+{
+    Func<string, string, bool> audio = (text, step) => (bool)app.Call("Intent", "SupportsAudio", text, step)!;
+    string Settle(string said, string kind, string value) { dynamic now = app.Call("MoveWords", "Settle", kind, value, said, audio)!; return ((string)now.Item1 + " " + (string)now.Item2).Trim(); }
+    foreach (var (said, kind, value, want) in new[] {
+        ("a little higher on the page", "navigation", "scroll down", "navigation scroll up"), ("make the page bigger", "navigation", "zoom out", "navigation zoom in"), ("play the one after this", "navigation", "scroll down", "view next track"),
+        ("I want to see more of the page at once", "navigation", "zoom in", "navigation zoom out"), ("make it louder", "system", "volume down", "system volume up"), ("make it louder", "navigation", "scroll up", "system volume up"),
+        ("go to the next tab", "navigation", "previous tab", "navigation next tab"), ("I need a fresh tab", "navigation", "next tab", "navigation new tab"), ("I missed that paragraph, go up", "navigation", "scroll down", "navigation scroll up"),
+        // The words agree or leave it open, so the choice stands.
+        ("a little higher on the page", "navigation", "page up", "navigation page up"), ("a bit more", "navigation", "scroll down", "navigation scroll down"), ("keep going", "navigation", "scroll up", "navigation scroll up"), ("again please", "navigation", "back", "navigation back"),
+        ("scroll ein bisschen nach unten", "navigation", "scroll down", "navigation scroll down"), ("baja un poco", "navigation", "scroll down", "navigation scroll down"), ("what time is it", "system", "time", "system time"), ("is it Tuesday today", "system", "date", "system date"),
+        // Another request goes to the planner, talk stays talk. Neither moves anything.
+        ("press the green one", "navigation", "zoom out", "control"), ("bring up my calendar", "navigation", "scroll up", "control"), ("turn down the invitation", "navigation", "scroll down", "control"), ("the stairs go up to the roof", "navigation", "scroll up", "chat"), ("that's funny", "system", "time", "chat"),
+        ("she turned the page up", "navigation", "zoom in", "chat") })
+        Check(Settle(said, kind, value) == want, "the words settle a small move", said + ", " + value + " → " + Settle(said, kind, value));
+    Check((string)app.Call("MoveWords", "Scroll", "a little higher on the page", "down")! == "up" && (string)app.Call("MoveWords", "Scroll", "find the prices and open them", "down")! == "down", "a task scrolls the way that was said");
+}
+
+// ---- The whole name that was said ----
+if (app.Has("PlanAgain", "Whole"))
+{
+    string view = "1 TabItem Members\n2 Button Hide members\n3 Button Credits\n4 Hyperlink Credits\n5 Button Save [focused]\nText: Delete members";
+    int Whole(string goal, int chosen, params string[] steps) { using var plan = System.Text.Json.JsonDocument.Parse((string)app.Call("PlanAgain", "Whole", "{\"action\":\"click\",\"value\":\"" + chosen + "\",\"x\":0,\"y\":0}", view, goal, steps)!); return int.Parse(plan.RootElement.GetProperty("value").ToString()); }
+    Check(Whole("go to hide members", 1) == 2 && Whole("the credits link please", 3) == 4 && Whole("press the credits button", 4) == 3, "the control with the whole name is pressed");
+    Check(Whole("go to members", 1) == 1 && Whole("open members, then hide members", 1) == 1 && Whole("hide the members", 1) == 1 && Whole("open credits", 3) == 3 && Whole("hide members", 1, "Click Members") == 1, "otherwise the choice stands");
+}
+var refused = app.Second("no need to hit objects", "click", "Objects", "TabItem", "", "", [], "");
+Check(refused.Look == "Stop", "no need to is a no", refused.Look);
+
 // ---- What an answer about a page may explain ----
 string[] own = ["play some jazz", "open the calculator", "find a video about knots", "play it", "open that", "look it up", "search for that again"];
 for (int i = 0; i < rounds; i++)

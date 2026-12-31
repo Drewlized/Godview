@@ -129,8 +129,9 @@ public partial class Popup
         token.ThrowIfCancellationRequested();
         if(result==null || result.Other)return null;
         if(pointed==null)PointAnswer(result.Area,window,result.Label);
-        screenTopic=new(q,result.Text,window,Now,result.Area,result.Label);
-        brain.RememberScreen(q,result.Text);
+        string own=PictureClaims.Own(result.Text);
+        screenTopic=new(q,own,window,Now,result.Area,result.Label);
+        brain.RememberScreen(q,own);
         return result.Text;
     }
     async Task<ScreenResult?> AnswerFrom(string q,IntPtr window,Desktop.Pointing? point,Action<string,Rectangle,string> show,CancellationToken token){

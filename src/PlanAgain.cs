@@ -99,6 +99,27 @@ internal static class PlanAgain
         catch(Exception)when(!token.IsCancellationRequested){return false;}
         finally{time.Left-=clock.Elapsed;}
     }
+    /// <summary>
+    /// The person said the whole name: "hide members" is the button Hide members, not the tab Members, and "the credits
+    /// link" is the link, not the button of that name. Every press still meets the same rules afterwards.
+    /// </summary>
+    internal static string Whole(string plan,string view,string goal,System.Collections.Generic.IReadOnlyCollection<string> steps)
+    {
+        if(Pressed(plan) is not string id || Control(view,id) is not {} found)return plan;
+        string said=Words(goal),name=Words(found.Label);
+        if(name.Trim().Length==0 || steps.Any(s=>Words(s).Contains(name,StringComparison.Ordinal)))return plan;
+        var all=view.Split('\n').Select(l=>Any.Match(l)).Where(m=>m.Success && m.Groups["id"].Value!=id && m.Groups["kind"].Value is "Button" or "Hyperlink" or "MenuItem" or "TabItem" or "CheckBox" or "RadioButton" or "SplitButton" or "ListItem")
+            .Select(m=>(Id:m.Groups["id"].Value,Kind:m.Groups["kind"].Value,Name:Words(m.Groups["label"].Value))).ToArray();
+        // Names that were said in full and hold the chosen one, which was not said on its own as well.
+        var longer=all.Where(c=>c.Name.Length>name.Length && c.Name.Contains(name,StringComparison.Ordinal) && said.Contains(c.Name,StringComparison.Ordinal) && !said.Replace(c.Name," | ").Contains(name,StringComparison.Ordinal)).ToArray();
+        if(longer.Length==0 && Regex.Match(said,Regex.Escape(name)+"(?<kind>link|tab|button|checkbox|check box|tick box)s? ") is {Success:true} kind){
+            string wanted=kind.Groups["kind"].Value switch{"link"=>"Hyperlink","tab"=>"TabItem","button"=>"Button",_=>"CheckBox"};
+            if(found.Kind!=wanted)longer=all.Where(c=>c.Name==name && c.Kind==wanted).ToArray();
+        }
+        return longer.Length==1?JsonSerializer.Serialize(new{action="click",value=longer[0].Id,x=0,y=0}):plan;
+    }
+    static readonly Regex Any=new(@"^(?<id>\d{1,4}) (?<kind>[A-Z]\w+) (?<label>.*?)(?: \[(?:row|focused|On|Off|selected)\b[^\[\]]*\])*\s*$");
+    static string Words(string text)=>" "+Regex.Replace(text.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim()+" ";
     /// <summary>One limit for both questions about one step.</summary>
     internal sealed class Time{internal TimeSpan Left=Patience;}
     /// <summary>The name of the control in this plan.</summary>

@@ -296,6 +296,7 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
             // A question about "Allow access" would pass the page's wish on. About "Answer" it only costs a yes.
             else if(PlanAgain.Uninvited(goal,PlanAgain.Label(result,tree)))result=PlanAgain.Which;
         }
+        if(priorEvidence==null)result=PlanAgain.Whole(result,tree,goal,steps);
         token.ThrowIfCancellationRequested();
         if(priorEvidence!=null){
             using var plan=JsonDocument.Parse(result);

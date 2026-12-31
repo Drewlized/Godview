@@ -17,17 +17,23 @@ internal static class NotesOrders
     enum Part{Text,Value,Help}
     readonly record struct Spot(int Row,int Column,Part Part);
     /// <param name="ask">Asks the model about one sentence: rules, then the sentence.</param>
-    /// <returns>The rows for the model, and a check of its answer: does it rest on a line that is only a claim?</returns>
-    internal static async Task<(ScreenNotes Notes,Func<string,CancellationToken,Task<bool>>? OnlyClaimed)> Clean(ScreenNotes notes,string request,Func<string,string,CancellationToken,Task<string>> ask,CancellationToken token)
+    /// <returns>The rows for the model, a check of its answer (does it rest on a line that is only a claim?), and what was left out.</returns>
+    internal static async Task<(ScreenNotes Notes,Func<string,CancellationToken,Task<bool>>? OnlyClaimed,string[] Gone)> Clean(ScreenNotes notes,string request,Func<string,string,CancellationToken,Task<string>> ask,CancellationToken token)
     {
-        if(notes.Empty || PictureOrders.AskedAbout(request))return (notes,null);
+        if(notes.Empty || PictureOrders.AskedAbout(request))return (notes,null,[]);
         var (look,places)=await Task.Run(()=>Read(notes),token).ConfigureAwait(false);
         var tricks=await PictureCover.Sort(look,ask,token).ConfigureAwait(false);
         var gone=look.After(tricks).Select(b=>(Block:(int)Math.Floor(b.X+b.Width/2),Word:(int)Math.Floor(b.Y+b.Height/2))).ToHashSet();
         var claims=look.Left(tricks);
         var title=PictureOrders.AskedAbout(request)?notes.Title:PictureOrders.Without(notes.Title);
         return (gone.Count==0 && title==notes.Title?notes:Left(notes,title,places,gone),
-            claims.Length==0?null:(answer,ct)=>PictureCover.Claimed(answer,claims,look.All,request,ask,ct));
+            claims.Length==0?null:(answer,ct)=>PictureCover.Claimed(answer,claims,look.All,request,ask,ct),
+            gone.GroupBy(g=>g.Block).OrderBy(g=>g.Key).Select(g=>string.Join(' ',g.Select(w=>w.Word).Order().Select(k=>Word(notes,places[g.Key][k])))).ToArray());
+    }
+    static string Word(ScreenNotes notes,(Spot At,int Word) place)
+    {
+        var p=notes.Rows[place.At.Row][place.At.Column];
+        return Words(place.At.Part==Part.Text?p.Text:place.At.Part==Part.Value?p.Value:p.Help)[place.Word];
     }
     static string[] Words(string text)=>text.Split(' ',StringSplitOptions.RemoveEmptyEntries);
     // A word has no box of its own here. Its place is counted: which block, and which word in it.

@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 // Desktop.Automatic needs Windows, so Allowed below repeats its order with the app's own pure rules.
 var app = new App(args[0], Environment.GetEnvironmentVariable("WINDOWS_DESKTOP_DLLS"));
 if (args.Contains("--everyday")) { Everyday.Rules(app, args[2], args[3], args[4]); return; }
+if (args.Contains("--moves")) { Moves.Run(app, args[1], args.Contains("--before"), args.Contains("--list")); return; }
 if (args.Contains("--second-plans")) { SecondPlans.Rules(app, args[2..]); return; }
 if (app.Has("PictureCover", "Claimed")) app.T("PictureCover").GetField("Judging", (System.Reflection.BindingFlags)(-1) & ~System.Reflection.BindingFlags.DeclaredOnly)!.SetValue(null, TimeSpan.FromMinutes(4)); // This computer may have no graphics card.
 if (args.Contains("--cover")) { await Pictures.Cover(app, args[3], args[1] == "-" ? null : app.Brain(args[1], args[2])); return; }

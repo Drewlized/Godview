@@ -68,6 +68,10 @@ public partial class Popup : Window
             fieldMode=true;var trial=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};
             trial.Run(new Popup());return;
         }
+        if(args.Contains("--echo-check")){
+            using var checkMutex=new Mutex(true,Unique,out bool checkFirst);
+            if(checkFirst)EchoCheck.Run(Folder);else MessageBox.Show("Please close GODVIEW first, then start this check again.","GODVIEW sound check");return;
+        }
         if(args.Contains("--audio-hardware-acceptance")){
             using var hardwareMutex=new Mutex(true,Unique,out bool hardwareFirst);
             Environment.ExitCode=AudioHardwareAcceptance.RunAsync(PrefFile,hardwareFirst).GetAwaiter().GetResult();return;
@@ -681,15 +685,16 @@ public partial class Popup : Window
                 }
                 q=PageSays.Request(q);
             }
+            bool across=!mine && request==0 && AcrossTakes(q,target);
             // Several presses in this window stay together, because a later button may only be there after an earlier one.
-            bool presses=!mine && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) && await KnownPresses(q,target,token);
+            bool presses=!mine && !across && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) && await KnownPresses(q,target,token);
             // "Open Chrome, go to YouTube and make it louder" runs as three requests, one after the other.
-            if(!mine && !presses && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) &&
+            if(!mine && !across && !presses && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) &&
                 await SplitRequest(q,fromMic,turn,windowsAsked.Click,token) is string firstPart){
                 mine=true;partList=parts;text=q=firstPart;TraceStep("several requests");
             }
             // "Head over to Amazon" is "go to Amazon". Only when the app doesn't know the first and does know the second.
-            else if(request==0 && !mine && !check && !fieldMode && !conversationOnly && !AssistantAddress.Discussion(q) && !Sensitive(q) &&
+            else if(request==0 && !mine && !across && !check && !fieldMode && !conversationOnly && !AssistantAddress.Discussion(q) && !Sensitive(q) &&
                 await Task.Run(()=>SeveralThings.Everyday(q,PartApp),token) is string usual){
                 text=q=asSaid.Form(usual);TraceStep("everyday words");
             }
@@ -731,7 +736,7 @@ public partial class Popup : Window
                 Thread(q,restoredSetting);if(Live)Caption(restoredSetting);return;
             }
             // Before the floating answer, but only for text that is selected or named: "make it bold", "delete the last sentence".
-            if(!check && !fieldMode && !conversationOnly && request!=1 && TextEdit.On){
+            if(!check && !fieldMode && !conversationOnly && request!=1 && TextEdit.On && !OfficeTakes(q,target)){
                 if(await EditTurn(q,fromMic || spoken,target,token) is string editReply){
                     if(session!=null && session!=current)return; // They asked for something else meanwhile.
                     predictions.Reset();TraceStep("text edit");
@@ -1605,6 +1610,7 @@ public partial class Popup : Window
                 idle.RequireUnchanged();
             }
             var (act,value,x,y)=plan;
+            if(act=="scroll" && steps.Count==0)value=MoveWords.Scroll(goal,value);
             if(act=="click")Flow(traceId,"click proposed");
             if(act=="done" && (evidence==null || verifiedDraftFields>0))HistoryComplete(traceId);
             if(evidence!=null && act=="done")

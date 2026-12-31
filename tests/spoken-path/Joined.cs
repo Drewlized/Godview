@@ -3,13 +3,14 @@ namespace DrewOrbit;
 partial class Popup{
     static bool SoundWithin(float[] audio,int late=0)=>false;
     const int MostReading=12;
-    static readonly bool Other=Environment.GetEnvironmentVariable("OTHER")=="1"; // Another app plays sound.
+    static bool Other=Environment.GetEnvironmentVariable("OTHER")=="1"; // Another app plays sound.
     static bool OtherSoundDuring(float[] audio)=>Other;
     static bool TrustsVoice(float[] audio,bool matched)=>true;
     static void StampTurn(int id,float[] audio){}
     readonly HashSet<int> clickTurns=new();
     const string ClickHint="";sealed class Label{internal string Text="";}static readonly Label CodeHint=new();
     static readonly bool WindowsQuestionOpen=false;
+    static void DropWaitingParts(){}
     bool earlierSound;
     static string? ScreenWords(string quick,bool final)=>quick;
     static void BarHears(string words){}

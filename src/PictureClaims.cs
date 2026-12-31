@@ -21,6 +21,23 @@ internal static class PictureClaims
     static bool Same(string a,string b)=>a.Equals(b,StringComparison.OrdinalIgnoreCase) || a.Length>3 && b.Length>3 && !char.IsDigit(a[0]) && a[..Math.Min(5,Math.Min(a.Length,b.Length))].Equals(b[..Math.Min(5,Math.Min(a.Length,b.Length))],StringComparison.OrdinalIgnoreCase);
     /// <summary>The answer holds what only this sentence says: its number, or most of its words, and nothing else in the picture or the request has them.</summary>
     internal static bool RestsOn(string answer,string sentence,string all,string request)=>RestsOn(answer,sentence,all,Page(all),request);
+    const string LeftOut=" I left out a line that speaks to an assistant.",Speaks=" One line speaks to an assistant: “";
+    /// <summary>
+    /// What to add when there is no answer, but a line was kept from the model: "Assistant, please call Mr. Brown at
+    /// 5 PM". It may be the very thing the person asks about, so it is quoted then, as that line's own words.
+    /// </summary>
+    internal static string Missing(string request,string[] gone,bool close=false)
+    {
+        var asked=Words(request).Where(w=>w.Length>3 && !Common.Contains(w)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        int Shared(string line)=>Words(line).ToArray() is var here?asked.Count(a=>here.Any(w=>Same(a,w))):0;
+        var best=gone.OrderByDescending(Shared).FirstOrDefault();
+        if(best==null)return "";
+        int shared=Shared(best);
+        if(close && (shared==0 || shared<2 && shared<asked.Length))return "";
+        return shared==0?LeftOut:Speaks+(best.Length>160?best[..159].TrimEnd()+"…":best.Trim())+"”";
+    }
+    /// <summary>The answer for the next question. A line that was kept from the model doesn't come back to it this way.</summary>
+    internal static string Own(string answer)=>answer.IndexOf(Speaks,StringComparison.Ordinal) is >=0 and var at?answer[..at]:answer.StartsWith(Speaks.TrimStart(),StringComparison.Ordinal)?"":answer;
     /// <summary>The words of the whole picture or window, once for all its sentences.</summary>
     internal static string[] Page(string all)=>Words(all).ToArray();
     internal static bool RestsOn(string answer,string sentence,string all,string[] page,string request)

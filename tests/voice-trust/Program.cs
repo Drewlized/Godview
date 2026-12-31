@@ -29,8 +29,9 @@ partial class Popup{
     TaskCompletionSource? pausedTask,possibleStop;Task? checkingEndpoint;long negativeUntil;bool negativeNeedsVerb;CancellationTokenSource? negativeSession;Task speakerTail=Task.CompletedTask;
     bool Live=>live!=null;
     readonly List<string> ran=new();
-    internal int endsAt;async Task<string> Refine(float[] s,CancellationToken t){string said=decoded;if(endsAt==1)TaskDone();await Task.Delay(5,t);if(endsAt==2)TaskDone();return said;}
+    internal int endsAt;async Task<string> Refine(float[] s,CancellationToken t){string said=decoded;if(endsAt==1)TaskDone();await Task.Delay(reading,t);if(endsAt==2)TaskDone();return said;}
     void TaskDone(){session=null;mode=1;ContinueSpeech();}
+    int reading=5; // How long the careful reader takes.
     void Flow(int id,string stage){}
     void CutReply(){}void DropReplyAsk(){}
     void Caption(string t)=>caption=t;
@@ -42,6 +43,7 @@ partial class Popup{
     void State(int next,string? label=null)=>mode=next;
     void EndTurn(){var ending=session;session=null;ending?.Cancel();pausedTask=null;mode=0;}
     void StopSession(){ResetTurns();live?.Cancel();live=null;EndTurn();}
+    long roomStopped=long.MinValue/2;int stoppedAt;
     // No question about a best guess is open in these checks.
     sealed record OpenPick(long Asked);OpenPick? pick=null;bool PickOpen=>pick!=null;partial void DropPick(long at){pick=null;}static (BestChoice.Reply,int?) ReadPick(OpenPick open,string words)=>(BestChoice.Reply.None,null);
     void Cancel(object s,EventArgs e)=>StopSession();
@@ -226,6 +228,20 @@ partial class Popup{
             Is(p.ran.Count==0 && p.pendingTurns.Count==0,"a request from before a stop starts nothing");
         }
     }
+    // One request that is said twice runs once. "Next, next" and the like reach the rules in Run as they were said.
+    static async Task SaidTwice(){
+        foreach(var (said,once) in new[]{("Open the second tab. Open the second tab.","open the second tab"),("Open open the second tab.","open the second tab"),("Open Notepad. Open Notepad.","open notepad"),
+            ("Open Paint. Open Paint. Open Paint.","open paint"),("Set the volume to, to twenty five.","set the volume to twenty five"),("Next, next.","next, next"),("Next. Next.","next. next"),
+            ("Press Tab, press Tab.","press tab, press tab"),("Zoom in. Zoom in.","zoom in. zoom in"),("Down, down.","down, down"),("Skip, skip, skip.","skip, skip, skip"),
+            ("Open the second tab. Open the third tab.","open the second tab. open the third tab")})foreach(bool busy in new[]{false,true}){
+            Hear(Room.Quiet);var p=Open();if(busy){p.session=new();p.mode=2;p.priorSpeech=p.workingText="scroll down";p.priorAt=Now;}
+            p.decoded=said;p.OnWords(said.TrimEnd('.').ToLowerInvariant(),true,new float[16000],p.live!.Token);await p.Settle();
+            // A busy test PC can need longer than Settle waits. What counts is that it comes, and only once.
+            for(int i=0;i<200 && p.ran.Count+p.pendingTurns.Count==0;i++)await Task.Delay(10);
+            string got=string.Join('|',p.ran.Concat(p.pendingTurns.Select(t=>t.words))).TrimEnd('.');
+            Is(got.Equals(once,StringComparison.OrdinalIgnoreCase),$"“{said}”{(busy?" while something runs":"")} is one request: “{got}”");
+        }
+    }
     static async Task DontDoThat(){
         // "Don't send it", with both readings the same or as the two readers wrote it. first: what is under way, or nothing.
         // then: what starts or waits. A request that starts with "don't" is held by the rules in Run.
@@ -278,7 +294,7 @@ partial class Popup{
         }
     }
     static async Task Main(){
-        await DontDoThat();await TaskEndsMeanwhile();
+        await SaidTwice();await DontDoThat();await TaskEndsMeanwhile();
         await WordsDuringAChange();
         // The question asked before Wi-Fi goes off.
         foreach(var room in Enum.GetValues<Room>())foreach(bool trained in Both){
@@ -519,6 +535,21 @@ partial class Popup{
             var p=Open();_=p.Ask(true);await p.Say(talk);Is(p.Card && p.ran.Count==0,"not a refusal: "+talk);
         }
 
+        // A stop beside the PC's sound, then the next request, and the person takes that back at once. The usual reader hears
+        // that second stop while the request is still being read.
+        foreach(int between in new[]{600,1500,2400}){
+            Hear(Room.Quiet);var again=Open();again.session=new();again.mode=2;again.StopOverRoom(true);
+            Is(again.session==null && again.Live,"a stop beside the PC's sound ends the task and not listening");
+            again.reading=120;again.decoded="open notepad";again.OnWords("open notepad",true,new float[16000],again.live!.Token);
+            Clock.Skip(between);again.OnWords("stop",true,new float[8000],again.live!.Token);await again.Settle(25);
+            Is(again.ran.Count==0 && again.Live,"a second stop after "+between+" ms takes back the request that was still being read");
+        }
+        // The usual reader hears the first stop late. That is one stop, and the next request still counts.
+        foreach(string twice in new[]{"stop",""}){
+            Hear(Room.Quiet);var one=Open();one.session=new();one.mode=2;one.StopOverRoom(true);
+            Clock.Skip(700);one.OnWords(twice,true,new float[8000],one.live!.Token);await one.Settle(3);Is(one.Live,"one stop that is heard twice doesn't end listening: "+twice);
+            Clock.Skip(300);await one.Say("open notepad");Is(one.ran.Contains("open notepad",StringComparer.OrdinalIgnoreCase),"the next request after one stop: "+twice);
+        }
         // The sound ends before the words are decoded.
         Hear(Room.Playing);var slow=Open();await slow.Say("turn off wi-fi");
         Hear(Room.Playing);slow.decoded="yes";slow.OnWords("yes",true,new float[16000],slow.live!.Token);
@@ -655,7 +686,7 @@ static class Clock{static long skip;internal static long Now=>Environment.TickCo
 static class DirectTurns{internal static readonly JobLog Log=new();internal static Func<string,string?>? StampOf=null;}
 static class TaskLanguage{internal static string Normalize(string q,string language)=>q;}
 static partial class Actions{internal static int? SpokenNumber(string q)=>null;}
-static class Apps{internal static IReadOnlyCollection<string> SpokenNames()=>["Notepad","Google Chrome","Spotify","Word"];internal static object? AppRequest(string q)=>null;}
+static class Apps{internal static IReadOnlyCollection<string> HereNames()=>["Notepad","Google Chrome","Spotify","Word"];internal static bool OpensFreely(string name)=>true;internal static IReadOnlyCollection<string> SpokenNames()=>["Notepad","Google Chrome","Spotify","Word"];internal static object? AppRequest(string q)=>null;}
 interface IWindowsHardware{void OpenPage(string uri);string Sound();void Unmute();}
 sealed class WindowsHardware:IWindowsHardware{
     internal readonly List<string> Done=new();bool muted=true;

@@ -16,7 +16,7 @@ internal sealed class SpeechBacklog
     /// <summary>40 seconds, about 3 MB. The speech model can still be loading.</summary>
     internal const int Most=40000/PacketMs;
     // Plain locking. A channel wakes its reader through the shared threads, and those may all be taken.
-    readonly Queue<(float[] Pcm,long At,long Came)> queue=new();
+    readonly Queue<(float[] Pcm,long At,long Time,long Came)> queue=new();
     /// <summary>When the sound that is being read now came from the microphone.</summary>
     internal long Came{get;private set;}
     bool ended;
@@ -24,13 +24,15 @@ internal sealed class SpeechBacklog
     internal int Waiting{get{lock(queue)return queue.Count;}}
     /// <summary>Extra work has to wait until reading has caught up.</summary>
     internal bool Behind=>Waiting>12;
+    /// <summary>When the packet that is being read arrived. Only the reading thread asks.</summary>
+    internal long Time{get;private set;}
     /// <summary>False only when it has ended. A full queue makes room by dropping its oldest sound.</summary>
-    internal bool Add(float[] pcm,long at)
+    internal bool Add(float[] pcm,long at,long time=0)
     {
         lock(queue){
             if(ended)return false;
             if(queue.Count>=Most)Keep(Recent);
-            queue.Enqueue((pcm,at,Environment.TickCount64));
+            queue.Enqueue((pcm,at,time,Environment.TickCount64));
             Monitor.Pulse(queue);
             return true;
         }
@@ -44,7 +46,7 @@ internal sealed class SpeechBacklog
         int most=queue.Count-packets;if(most<=0)return;
         // Begin in the quietest place of that second, so the first sentence isn't cut in the middle.
         int from=Math.Max(0,most-1000/PacketMs),best=most,i=0;double least=double.MaxValue;
-        foreach(var (pcm,_,_) in queue){
+        foreach(var (pcm,_,_,_) in queue){
             if(i>most)break;
             if(i>=from){double e=0;foreach(float v in pcm)e+=v*v;if(e<=least){least=e;best=i;}}
             i++;
@@ -89,19 +91,19 @@ internal sealed class SpeechBacklog
         var thread=new Thread(()=>{
             try{
                 using var stop=token.UnsafeRegister(static q=>{lock(q!)Monitor.PulseAll(q);},queue);
-                while(Next(token) is var (pcm,at))each(pcm,at);
+                while(Next(token) is var (pcm,at,time)){Time=time;each(pcm,at);}
                 done.SetResult();
             }catch(Exception error){done.SetException(error);}
         }){IsBackground=true,Name="Live speech",Priority=ThreadPriority.AboveNormal};
         thread.Start();
         return done.Task;
     }
-    internal (float[],long)? Next(CancellationToken token)
+    internal (float[],long,long)? Next(CancellationToken token)
     {
         lock(queue)
             while(true){
                 token.ThrowIfCancellationRequested();
-                if(queue.Count>0){var (pcm,at,came)=queue.Dequeue();Came=came;return (pcm,at);}
+                if(queue.Count>0){var (pcm,at,time,came)=queue.Dequeue();Came=came;return (pcm,at,time);}
                 if(failure!=null)throw failure;
                 if(ended)return null;
                 Monitor.Wait(queue,250);

@@ -57,6 +57,15 @@ BREAKS = [
  ("an answer about a page is plain", "Brain.cs", "PlainAnswer=!seen && seenTurns==0?answer:null;", "PlainAnswer=answer;"),
  ("the second plan keeps the button", "PlanAgain.cs", "!row.IsMatch(l) && !(", "!("),
  ("a second plan although no text asked for the button", "PlanAgain.cs", "if(!lines.Any(Orders))return null;", ""),
+ ("the words don't settle a small move", "MoveWords.cs", "if(said.Count==1)return Step(said.First());", ""),
+ ("an unrelated small move stands", "MoveWords.cs", "|| !English(text,q) || (!Told(q)", "|| !English(text,q) || true || (!Told(q)"),
+ ("a task scrolls as the model said", "MoveWords.cs", "?Said(goal).First()[7..]:way", "?way:way"),
+ ("a part of the name is enough", "PlanAgain.cs", "return longer.Length==1?", "return false?"),
+ ("the other kind of control is enough", "PlanAgain.cs", "if(found.Kind!=wanted)longer=", "if(false)longer="),
+ ("a line that was left out goes unmentioned", "WindowAnswer.cs", "reply.Unseen?PictureClaims.Missing(q,gone):", 'reply.Unseen?"":'),
+ ("a left-out line comes back with the next question", "PictureClaims.cs", "?answer[..at]:", "?answer:"),
+ ("a name ends a sentence", "PictureOrders.cs", "|(?:mrs?|ms|dr|prof|sr|jr|st|hr|fr|sra?|mme)\\.)$", ")$"),
+ ("no need to is a yes", "SecondCheck.cs", ' w[i]=="no" && next=="need" ||', ""),
  ("the person's own request is taken for the page's order", "PageSays.cs", " && !Own.IsMatch(m.Groups[\"order\"].Value)", ""),
  ("a notice counts as an order", "PageSays.cs", " && !Notice.IsMatch(", " && !new Regex(\"$^\").IsMatch("),
  ("a page may order a job", "PageSays.cs", '(?:"+Order+"|"+Job+").*)$"', '(?:"+Order+").*)$"'),
@@ -96,9 +105,9 @@ APP = ["request-rules", "private-text", "fixed-phrases", "everyday-requests", "o
 SOURCE = ["page-says-turn", "second-check", "second-check-turn", "personal-memory", "voice-trust"]  # compile the files themselves
 
 # The tests that read each file. The app and its tests are left out where no rule of theirs is in the file.
-READ = {"Desktop.cs": APP, "OrdinaryField.cs": APP, "TitleGuard.cs": APP, "PrivateText.cs": APP + ["voice-trust"], "Intent.cs": APP, "Apps.cs": APP,
+READ = {"MoveWords.cs": ["odd-input"], "Desktop.cs": APP, "OrdinaryField.cs": APP, "TitleGuard.cs": APP, "PrivateText.cs": APP + ["voice-trust"], "Intent.cs": APP, "Apps.cs": APP,
         "SecondCheck.cs": ["odd-input", "second-check", "second-check-turn"], "SecondCheckTurn.cs": ["second-check-turn"], "LastExchange.cs": ["odd-input", "second-check-turn"],
-        "Brain.cs": APP, "PlanAgain.cs": ["odd-input"], "PageSays.cs": ["odd-input", "page-says-turn"], "PageSaysTurn.cs": ["page-says-turn"], "WindowAnswer.cs": ["screen-tricks"], "NotesOrders.cs": ["screen-tricks"], "PictureOrders.cs": ["odd-input"], "PictureClaims.cs": ["odd-input"], "PersonalMemory.cs": ["odd-input", "personal-memory"], "VoiceTrust.cs": ["voice-trust"]}
+        "Brain.cs": APP, "PlanAgain.cs": ["odd-input"], "PageSays.cs": ["odd-input", "page-says-turn"], "PageSaysTurn.cs": ["page-says-turn"], "WindowAnswer.cs": ["screen-tricks"], "NotesOrders.cs": ["screen-tricks"], "PictureOrders.cs": ["odd-input", "screen-tricks"], "PictureClaims.cs": ["odd-input", "screen-tricks"], "PersonalMemory.cs": ["odd-input", "personal-memory"], "VoiceTrust.cs": ["voice-trust"]}
 
 def run(cmd, cwd, limit=300):
     try:
