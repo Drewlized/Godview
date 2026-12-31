@@ -424,24 +424,31 @@ public partial class Popup
             await Task.Delay(LiveCapture.DelayMs(Desktop.FrameRate,Now-start),token);
         }}catch(OperationCanceledException)when(token.IsCancellationRequested){}
     }
+    IntPtr ObserveCaptureTarget(){
+        var target=Desktop.Target(previous);
+        if(liveCapture.ObserveTarget(target)){
+            moments.Clear();liveControls=null;frameTarget=0;
+            CaptureLabel.Text=target==0?"No window":"Refreshing view";
+        }
+        return target;
+    }
     async void CaptureLive()
     {
         if(live==null || mode==4 || standby || numberBoard!=null){windowStats.Reset();return;}
         bool occupied=liveCapture.Busy;
         if(windowStats.Tick(Now,occupied) is {} report)Flow(phrase,report);
+        var h=ObserveCaptureTarget();
         if(occupied)return;
         var source=live;
 
         moments.Prune(Now);
         if(liveControls!=null && Now-liveControls.At>4000)liveControls=null;
-        var h=Desktop.Target(previous);
-        if(h!=frameTarget)moments.Clear();
         if(h==0){frameTarget=0;CaptureLabel.Text="No window";return;}
         previous=h;
         if(!LivePictures.Due(frameTarget!=h,heard.Length>0 && Now-seenAt<4000,Now,Interlocked.Read(ref soundAt))){windowStats.Reset();return;}
         long generation=liveCapture.Generation;
         bool CurrentCapture()=>live==source && generation==liveCapture.Generation && !standby &&
-            mode!=4 && numberBoard==null && Desktop.Target(previous)==h;
+            mode!=4 && numberBoard==null && ObserveCaptureTarget()==h;
         try
         {
             var frame=await liveCapture.Read(()=>Desktop.CaptureMoment(h),TimeSpan.FromSeconds(3),source.Token);

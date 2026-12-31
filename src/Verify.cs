@@ -512,6 +512,33 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                     "Window schedule follows 5 and 10 fps settings with 12 ms setup");
                 Assert(LiveCapture.DelayMs(10,130)==100 && LiveCapture.DelayMs(5,200)==200,
                     "Overruns do not enqueue catch-up window captures");
+                var foregroundProbe=new LiveCapture();
+                foregroundProbe.ObserveTarget(101);
+                var captureStarted=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var allowCapture=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var captureLimit=TimeSpan.FromSeconds(5);
+                var delayedView=foregroundProbe.Read(()=>{
+                    captureStarted.SetResult();
+                    if(!allowCapture.Task.Wait(captureLimit))throw new TimeoutException();
+                    return "old";
+                },captureLimit,default);
+                try{
+                    await captureStarted.Task.WaitAsync(captureLimit);
+                    long firstView=foregroundProbe.Generation;
+                    Assert(!foregroundProbe.ObserveTarget(101) && firstView==foregroundProbe.Generation && !delayedView.IsCompleted,
+                        "A stable window keeps its in-flight capture");
+                    foregroundProbe.ObserveTarget(202);
+                    foregroundProbe.ObserveTarget(101);
+                    Assert(await delayedView.WaitAsync(TimeSpan.FromSeconds(2))==null &&
+                        foregroundProbe.Generation==firstView+2 && foregroundProbe.Busy &&
+                        await foregroundProbe.Read(()=>"overlap",captureLimit,default)==null,
+                        "Switching away and back discards the pending view without overlapping captures");
+                }finally{allowCapture.TrySetResult();}
+                var retirementWatch=Stopwatch.StartNew();
+                while(foregroundProbe.Busy && retirementWatch.Elapsed<captureLimit)await Task.Delay(10);
+                Assert(!foregroundProbe.Busy &&
+                    await foregroundProbe.Read(()=>"fresh",captureLimit,default)=="fresh" && foregroundProbe.ObserveTarget(0),
+                    "A retired capture allows a fresh view and loss of target invalidates it");
                 var stats=new LiveCapture.WindowStats();
                 stats.Tick(100,false);stats.Published(42);
                 stats.Tick(300,true);stats.Tick(500,false);stats.Published(31);
