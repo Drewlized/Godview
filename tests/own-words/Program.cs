@@ -140,7 +140,7 @@ foreach (object r in (Array)Call("SettingWays", "More", (Func<string, object>)(_
 var everything = Array.CreateInstance(T("SettingRow"), full.Count); for (int i = 0; i < full.Count; i++) everything.SetValue(full[i], i);
 string Who(string said)
 {
-    if (Call("CallRule", "Change", said) is bool quiet) return "Stay quiet during calls " + (quiet ? "on" : "off");
+    if (Call("QuietTime", "Change", said) is { } wish && (bool)Part(wish, "Calls")! != (bool)Part(wish, "Full")!) return ((bool)Part(wish, "Calls")! ? "Stay quiet during calls " : "Stay quiet in full screen ") + ((bool)Part(wish, "Quiet")! ? "on" : "off");
     if (Call("OpeningRequest", "Read", said) is { } o) { string k = Part(o, "Kind")!.ToString()!, v = (string)Part(o, "Value")!; return k switch { "Next" => "Opening next", "Sound" => "Opening and window sounds " + v, "Start" => "Opening =" + v, "Menu" => v == "next" ? "Menu style next" : "Menu style =" + v, _ => "Opening " + k }; }
     if (T("ReplyChange").GetMethod("Read", Any)!.Invoke(null, [said, false, false, false, false]) is { } a) { string k = Part(a, "Kind")!.ToString()!, v = (string)Part(a, "Value")!; return k switch { "Bigger" => "Answer size up", "Smaller" => "Answer size down", "NormalSize" => "Answer size =1", "Faster" => "Writing speed up", "Slower" => "Writing speed down", "NormalSpeed" => "Writing speed =1", "Style" => "Answer style =" + v, "Color" => "Answer color =" + char.ToUpper(v[0]) + v[1..], _ => "Answer " + k }; }
     if (Call("SettingsWords", "Read", said, false) is { } page) return "Page " + Part(page, "Page");

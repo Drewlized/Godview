@@ -137,11 +137,28 @@ foreach(string s in new[]{"read it aloud","say it out loud","What's the weather?
 foreach(string s in new[]{"what does this say","don't say it out loud","please don't read it aloud","how do I make Word read aloud","he laughed out loud","read this page","never read it aloud","say hello to Loud"})
     Check(!CallRule.Aloud(s),"“"+s+"” is not a wish for sound");
 foreach(string s in new[]{"you can talk during calls","You can talk during calls.","okay, talk while I'm in a call","speak during my calls please"})
-    Check(CallRule.Change(s)==false,"“"+s+"” switches it off");
+    Check(QuietTime.Change(s) is {Quiet:false,Calls:true,Full:false},"“"+s+"” switches it off");
 foreach(string s in new[]{"stay quiet during calls","Please be quiet when I'm in a call","don’t talk during calls","answer in text during calls"})
-    Check(CallRule.Change(s)==true,"“"+s+"” switches it on");
+    Check(QuietTime.Change(s) is {Quiet:true,Calls:true,Full:false},"“"+s+"” switches it on");
 foreach(string s in new[]{"can you talk during calls?","you can talk during calls?","stay quiet","call mom","talk","mute the call","what happens if you talk during calls"})
-    Check(CallRule.Change(s)==null,"“"+s+"” changes nothing");
+    Check(QuietTime.Change(s)==null,"“"+s+"” changes nothing");
+
+// Games, films and calls in other words.
+string Said(string s)=>QuietTime.Change(s) is {} w?(w.Quiet?"quiet":"loud")+(w.Calls?" calls":"")+(w.Full?" full":""):"nothing";
+foreach(string file in args)foreach(string s in File.ReadLines(file))Console.WriteLine(s+"  =>  "+Said(s));
+foreach(string s in new[]{"don't talk while I'm gaming","stay quiet when I'm in a game","be quiet during movies","answer in text while I'm playing","no talking during games","when I'm watching a movie, answer in text","stop talking when I'm playing a game","please be silent in full screen","shut up when I'm on a call","don't speak while I'm in a meeting","keep quiet during my calls","reply in text only when I'm on the phone","don't say anything out loud during a game","stay quiet during calls and games","never talk over a movie","don't interrupt me when I'm gaming","while I'm on a call write the answers","if I'm watching something just answer in text","no voice while I'm on a call please","hey godview don't talk to me when I'm playing a video game","when I'm in a zoom meeting stay silent","be quiet whenever a movie is on","quit talking while I'm watching youtube","only write your answers when I'm gaming","don't read answers out loud during meetings","stay quiet when I'm streaming a game","stay silent while I'm playing elden ring","don't speak during a teams meeting","quiet please while the film is running","don't read things to me when I'm in a match","keep it down during my show","be silent when I'm presenting"})Check(Said(s).StartsWith("quiet"),"“"+s+"” gives "+Said(s));
+foreach(string s in new[]{"you can talk in games","talk to me while I'm playing","it's okay to talk during movies","speak up in games again","you can talk while I'm in a meeting","use your voice when I'm gaming","you don't have to be quiet in games anymore","let me hear you during games again","you may speak while I watch netflix","no need to be quiet when I'm on the phone","stop being quiet during meetings","answer me out loud even when I'm gaming"})Check(Said(s).StartsWith("loud"),"“"+s+"” gives "+Said(s));
+foreach(string s in new[]{"stay quiet","stop talking","mute the call","mute the game","turn on game mode","quiet the game down","turn down the game","pause the movie","open my games","play a game","call mom","don't talk","close the game","full screen","go full screen","turn on do not disturb","be quiet for an hour","write an email while I'm in a meeting","remind me to be quiet in the meeting","type don't talk during the movie","tell Sam not to talk during the movie","search for how to stay quiet in games","can you talk during games?","answer the call","keep playing","what happens if you talk during games","write in text that I'm in a meeting","stop the video when I'm on a call","say hello in the game","talk to Sam in the game chat","turn the sound off during the movie","read this out loud during the meeting","don't talk while the music is playing","keep the game quiet while I'm on a call"})Check(Said(s)=="nothing","“"+s+"” gives "+Said(s));
+Check(Said("stay quiet during calls and games")=="quiet calls full" && Said("don't talk while I'm gaming")=="quiet full" && Said("shut up when I'm on a call")=="quiet calls","calls and full screens are told apart");
+// The one rule.
+{
+    QuietTime.State game=new(Full:true),call=new(Call:true),both=new(true,true),plain=new();
+    Check(!QuietTime.Written(plain) && !QuietTime.Written(game) && QuietTime.Written(call) && QuietTime.Written(both),"in a game it speaks unless that was switched off, in a call it writes");
+    Check(QuietTime.Written(game with{TextInFull=true}) && !QuietTime.Written(call with{TextInCalls=false}) && !QuietTime.Written(call with{Aloud=true}),"the two wishes, and asking for sound");
+    Check(QuietTime.Fills(plain) && !QuietTime.Fills(game) && !QuietTime.Fills(call) && !QuietTime.Fills(game with{Aloud=true}),"nothing is said that nobody asked for");
+    Check(QuietTime.Focus(plain,false) && !QuietTime.Focus(game,false) && QuietTime.Focus(game,true) && QuietTime.Focus(call,false),"the talk key leaves the keyboard to the game");
+    Check(!QuietTime.Opens(game,true) && QuietTime.Opens(game,false) && QuietTime.Opens(plain,true) && QuietTime.Opens(call,true),"what was planned for later opens no window over a game");
+}
 
 // The words must be readable when they are not spoken.
 string longReply="The meeting notes say that the delivery moves to Thursday and that Sam sends the new list before noon tomorrow.";

@@ -15,6 +15,6 @@
     <ItemGroup><Compile Include="$(IntermediateOutputPath)Pref.cs"/></ItemGroup>
   </Target>
   <ItemGroup>
-    <Compile Include="Program.cs;Stand.cs;../../src/CallTurn.cs;../../src/PartHealth.cs;../../src/CallRule.cs;../../src/SmallBar.cs"/>
+    <Compile Include="Program.cs;Stand.cs;../../src/CallTurn.cs;../../src/PartHealth.cs;../../src/CallRule.cs;../../src/QuietTime.cs;../../src/SmallBar.cs"/>
   </ItemGroup>
 </Project>

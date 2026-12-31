@@ -57,6 +57,7 @@ internal static class SettingWays
         new("Google Sheets","(?:working (?:directly )?in )?google sheets?",On:"work directly in google sheets?",Off:"(?:dont|do not|stop) work(?:ing)? directly in google sheets?"),
         new("Word and PowerPoint","(?:working (?:directly )?in )?(?:(?:microsoft )?word and power ?point|microsoft office)",On:"work directly in (?:microsoft )?(?:word and power ?point|office)",Off:"(?:dont|do not|stop) work(?:ing)? directly in (?:microsoft )?(?:word and power ?point|office)"),
         new("Stay quiet during calls","quiet (?:during|in|on) calls|(?:godviews? |your )call mode",On:"answer in text (?:when|while) (?:i am|im) (?:on|in) a call",Off:"talk (?:to me )?(?:when|while) (?:i am|im) (?:on|in) a call"),
+        new("Stay quiet in full screen","quiet (?:during|in) (?:games|movies|films|games and (?:movies|films)|full ?screen)"),
         new("Do less on battery","less on battery|your battery saving",On:"(?:do less|slow down|go easy) (?:when|while|if) (?:i am|im|this is|the laptop is) on battery|(?:do less|go easy) on (?:the |my )?battery|save (?:my )?battery yourself|use less battery|use less power(?: on battery)?",Off:"(?:run|work) at full speed on battery|(?:dont|do not) (?:slow down|do less) on battery|full speed on battery|(?:dont|do not) hold back on battery|(?:be|stay) fast on battery"),
         new("Particles","particles?|sparkles?|orb (?:dust|sparks?)",On:"(?:add|give the orb) (?:some )?(?:particles|sparkles)(?: to (?:the|your) orb)?",Off:"(?:the |your )?orb without (?:particles|sparkles|dust)"),
         new("Orb glow","orb glow|glow (?:of|around) (?:the|your) orb|(?:window |menu )?border glow|shine (?:of|around) (?:the|your) orb",On:"(?:make|let) (?:the |your )?orb (?:glow|shine)",Off:"(?:make|let) (?:the |your )?orb (?:stop glowing|not glow|not shine)|(?:dont|do not) (?:make|let) the orb glow"),
@@ -169,7 +170,7 @@ internal static class SettingWays
         ChoiceRow Of(string name,string words,string[] options)=>new(name,options,()=>(string)get(name),v=>set(name,v)){Words=words};
         SliderRow Slide(string name,string words,double most,Func<double,string> say)=>new(name,0,most,1,say,()=>(double)get(name),v=>set(name,v)){Words=words};
         return [
-            On("Stay quiet during calls","(?:being |staying )?quiet (?:during|in|on) calls"),On("Do less on battery","(?:saving|doing less on) (?:the )?battery|battery saving"),On("Particles","particles|sparkles"),On("Orb glow","glow of the orb"),
+            On("Stay quiet during calls","(?:being |staying )?quiet (?:during|in|on) calls"),On("Stay quiet in full screen","(?:being |staying )?quiet (?:during|in) (?:games|movies|films|full ?screen)"),On("Do less on battery","(?:saving|doing less on) (?:the )?battery|battery saving"),On("Particles","particles|sparkles"),On("Orb glow","glow of the orb"),
             Of(ColorRow,"(?:colou?r |light )?palette",Colors),Of(ThemeRow,"(?:window|menu) (?:theme|background|colou?r)|theme|background of the menu",Themes),
             Of(ShapeRow,"(?:bar|mini view|small bar) (?:shape|style)|shape of the bar|mini view",Shapes),
             Of(AnswerColorRow,"answer text|(?:answers?|repl(?:y|ies)|answer text) colou?rs?|colou?r of (?:the |your )?(?:answers|replies)",[Default,..ReplyStyle.Colors.Select(c=>char.ToUpperInvariant(c.Name[0])+c.Name[1..])]),

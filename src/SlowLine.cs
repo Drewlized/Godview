@@ -111,7 +111,7 @@ public partial class Popup{
             string line=SlowLine.Words(stage,note,request,!windowsPrivate && !Sensitive(request));
             Flow(traceId,"slow job line");
             Caption(line);
-            if(Speak.IsChecked==true && voice.Language=="en" && !voice.RecentOutput && !await InCallNow())await SayLine(line,job,Over);
+            if(Speak.IsChecked==true && voice.Language=="en" && !voice.RecentOutput && !await InCallNow() && QuietTime.Fills(Occasion))await SayLine(line,job,Over);
         }catch(Exception e){System.Diagnostics.Trace.WriteLine("Slow line: "+e.GetType().Name);}
     }
     async Task SayLine(string line,CancellationTokenSource job,Func<bool> over){

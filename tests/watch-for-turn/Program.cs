@@ -31,6 +31,7 @@ foreach(bool recovers in new[]{false,true}){
     Check(p.waitBoard.Rows is [{Title:"Opening it when you pause"}],"the sign says so");
     Desktop.Still=1500;await p.Pass(2);Check(p.Ran.Count==0,"one and a half seconds is no pause");
     p.Free=false;Desktop.Still=5000;await p.Pass(2);Check(p.Ran.Count==0,"not during a task");
+    p.Free=true;p.Playing=true;await p.Pass(2);Check(e.Did.Count==0,"not over a full-screen game");p.Playing=false;
     p.Free=true;await p.Pass(1);Check(e.Did is ["folder /made-up/Downloads"] && p.Reply=="Here’s the folder." && p.Watching==0 && !p.waitBoard.IsVisible && !p.ClockRuns,"then it opens the folder, once, and all is over: "+string.Join("|",e.Did)+p.Reply);
     await p.Pass(5);Check(e.Did.Count==1,"never twice");
 }

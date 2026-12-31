@@ -11,7 +11,7 @@ using System.Windows.Controls;
 namespace DrewOrbit;
 public partial class Popup
 {
-    internal sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null,bool? FollowWindowsMotion=null,string? PointerPace=null,ReplyChoice? Floating=null,string? OpenKeys=null,int VoiceLoudness=100,OpeningChoice? Opening=null,bool? LargeAi=null,bool AiChosen=false,string StartNo="",double BarScale=1,bool QuietCalls=true,bool SaveBattery=true,bool MemoryOff=false);
+    internal sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null,bool? FollowWindowsMotion=null,string? PointerPace=null,ReplyChoice? Floating=null,string? OpenKeys=null,int VoiceLoudness=100,OpeningChoice? Opening=null,bool? LargeAi=null,bool AiChosen=false,string StartNo="",double BarScale=1,bool QuietCalls=true,bool QuietScreens=false,bool SaveBattery=true,bool MemoryOff=false);
     private static readonly object PreferenceWriteGate=new();
     bool savedReferencePreference;
     bool updatingVoicePicker;
@@ -190,7 +190,7 @@ public partial class Popup
             var speaker=savedVoiceUnavailable?savedVoiceIdentity:voice.Selected;
             // This file is plain text. The style still counts until Godview closes.
             bool secret=SecretRule.Found(ReplyStyle.Text) && SecretRule.Valued(ReplyStyle.Text);
-            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,savedMouseSpeed,secret?"":ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true,FollowWindowsMotion.IsChecked==true,chosenPace?.ToString(),replyChoice,savedShortcut,voice.Loudness,openingChoice,largeAi,aiChosen,string.Join(",",startNo),barScale,QuietCalls:quietCalls,SaveBattery:saveBattery,MemoryOff:memoryOff);
+            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,savedMouseSpeed,secret?"":ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true,FollowWindowsMotion.IsChecked==true,chosenPace?.ToString(),replyChoice,savedShortcut,voice.Loudness,openingChoice,largeAi,aiChosen,string.Join(",",startNo),barScale,QuietCalls:quietCalls,QuietScreens:quietScreens,SaveBattery:saveBattery,MemoryOff:memoryOff);
             AtomicWritePreferences(PrefFile,JsonSerializer.Serialize(prefs));
             if(recoveryBackup!=null)
             {

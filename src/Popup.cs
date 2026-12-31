@@ -272,8 +272,14 @@ public partial class Popup : Window
         // Take the final size first, so the menu never flashes up before the bar.
         if(!talk){menuOpened=Now;PressedSince();} // Presses before this one don't count.
         SetMini(talk);
-        if(!IsVisible) {Show(); if(!MenuArrives(talk?Moment.Show:Moment.Open,talk,!talk))Fade(PanelRoot);}
-        Activate();
+        // A shortcut for talking must not take the keyboard from a full-screen game.
+        bool front=QuietTime.Focus(Occasion with{Full=FullFront()},!talk);
+        if(!IsVisible) {
+            bool activate=ShowActivated;
+            try{ShowActivated=front && activate;Show();}finally{ShowActivated=activate;}
+            if(!MenuArrives(talk?Moment.Show:Moment.Open,talk,!talk))Fade(PanelRoot);
+        }
+        if(front)Activate();
         if(talk) {CloseOptions();if(!Live)Run(null);}
         else Input.Focus();
     }

@@ -31,6 +31,13 @@ public static partial class Desktop{
         },0);
         return FullScreen.On(displays,list);
     }
+    /// <summary>The window in front, or null for none and for one of GODVIEW.</summary>
+    internal static Rectangle? FrontBox(){
+        var front=GetForegroundWindow();
+        if(front==0)return null;
+        GetWindowThreadProcessId(front,out uint pid);
+        return pid==Environment.ProcessId?null:ReplyBoxOf(front);
+    }
     /// <summary>Godview's own top-most windows, seen or put away here.</summary>
     internal static List<(nint Window,Rectangle Box,bool Wpf)> OwnOnTop(){
         var found=new List<(nint,Rectangle,bool)>();
@@ -86,6 +93,7 @@ public partial class Popup{
                 var began=films.Look(await Task.Run(()=>Desktop.FullScreens(displays)));
                 if(closed)return;
                 if(began.Length>0 && !TalksToGodview)ClearFor(began);
+                fullFront=FullFront();
                 if(films.Now.Length>0 || quietDisplays.Length>0 || putAway.Count>0)KeepOffFilms();
             }catch(Exception e) when(e is InvalidOperationException or Win32Exception or ExternalException or ArgumentException){Trace.WriteLine("Full-screen check: "+e.GetType().Name);}
             await Lights;
@@ -93,6 +101,8 @@ public partial class Popup{
             await Task.WhenAny(frontChanged.Task,Task.Delay(films.Ending?120:films.Now.Length>0 || quietDisplays.Length>0 || putAway.Count>0?400:1000));
         }
     }
+    // The person works on the display with the game or film, and not on another one.
+    bool FullFront()=>films.Now.Length>0 && (Desktop.FrontBox() is {} front?FullScreen.Hidden(front,films.Now):fullFront);
     // What was already there when the game or film began goes for good. It belonged to an earlier moment.
     void ClearFor(Rectangle[] began){
         if(floating?.Where is {} reply && FullScreen.Hidden(reply,began))floating.Drop();

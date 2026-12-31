@@ -23,8 +23,13 @@ public partial class Popup
     (string Question,string Answer,bool Spoken)? shown;
 
     /// <summary>A spoken reply is held back now.</summary>
-    bool Quiet=>CallQuiet || voicePart.Resting && !check && !fieldMode;
+    bool Quiet=>CallQuiet || ScreenQuiet || voicePart.Resting && !check && !fieldMode;
     bool CallQuiet=>quietCalls && !aloud && !check && !fieldMode && calls.In(Now);
+
+    // Set by the watch for full-screen games and films, and by the setting.
+    volatile bool fullFront,quietScreens;
+    QuietTime.State Occasion=>new(fullFront && !check && !fieldMode,CallQuiet,quietScreens,true,aloud);
+    bool ScreenQuiet=>QuietTime.Written(Occasion with{Call=false});
 
     void WatchCalls(){
         QuietCalls.Click+=(_,_)=>quietCalls=QuietCalls.IsChecked==true;
@@ -87,7 +92,7 @@ public partial class Popup
         return false;
     }
 
-    async Task PlayCue(CancellationToken token){if(!await InCallNow())await ListeningCue.Play(voice,token);}
+    async Task PlayCue(CancellationToken token){if(!await InCallNow() && !ScreenQuiet)await ListeningCue.Play(voice,token);}
     async void Chime(SystemSound sound){if(!await InCallNow())sound.Play();}
     // A Windows notification makes a sound too. In a call the words stay beside the bar instead,
     // unless Windows' notification is the only place where they would be seen.
@@ -100,9 +105,10 @@ public partial class Popup
     }
 
     string? CallTurn(string q){
-        if(CallRule.Change(q) is not bool quiet)return null;
-        QuietCalls.IsChecked=quietCalls=quiet;
+        if(QuietTime.Change(q) is not {} wish)return null;
+        if(wish.Calls)QuietCalls.IsChecked=quietCalls=wish.Quiet;
+        if(wish.Full)quietScreens=wish.Quiet;
         MarkPreferenceRecoveryAuthorized();
-        return (quiet?"Okay. During a call I’ll answer in text.":"Okay. I’ll talk during calls too.")+(Save()?"":" I couldn’t save it, so it lasts until Godview closes.");
+        return QuietTime.Says(wish)+(Save()?"":" I couldn’t save it, so it lasts until Godview closes.");
     }
 }

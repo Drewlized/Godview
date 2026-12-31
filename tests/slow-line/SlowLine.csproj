@@ -9,7 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs;Stand.cs"/>
-    <Compile Include="$(Godview)/src/SlowLine.cs"/>
+    <Compile Include="$(Godview)/src/SlowLine.cs;$(Godview)/src/QuietTime.cs"/>
     <Compile Include="$(Godview)/src/SmallBar.cs"/>
   </ItemGroup>
 </Project>

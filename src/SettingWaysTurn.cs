@@ -15,6 +15,7 @@ public partial class Popup
     double barScale=1; // 1 is the bar as it always was.
     object ReadMore(string name)=>name switch{
         "Stay quiet during calls"=>quietCalls,
+        "Stay quiet in full screen"=>quietScreens,
         "Do less on battery"=>saveBattery,
         "Particles"=>Spark.IsChecked==true,
         "Orb glow"=>Edge.IsChecked==true,
@@ -27,6 +28,7 @@ public partial class Popup
     void SetMore(string name,object to){
         switch(name){
             case "Stay quiet during calls":QuietCalls.IsChecked=quietCalls=(bool)to;Keep();return;
+            case "Stay quiet in full screen":quietScreens=(bool)to;Keep();return;
             case "Do less on battery":SaveBattery.IsChecked=saveBattery=(bool)to;ShowPower();Keep();return;
             case "Particles":Spark.IsChecked=(bool)to;break;
             case "Orb glow":Edge.IsChecked=(bool)to;break;

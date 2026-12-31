@@ -43,6 +43,7 @@ namespace DrewOrbit{
         internal event EventHandler? Closed;internal void Shut()=>Closed?.Invoke(this,EventArgs.Empty);
         internal readonly List<string> Told=[],Ran=[],Captions=[];internal WindowsOpen? Open;internal string? Reply;
         bool FreeForWaiting=>Free;
+        internal bool Playing;QuietTime.State Occasion=>new(Full:Playing); // A game fills the screen.
         // The same steps as in DelayTurn.cs.
         void ShowWaiting(){if(WaitingRows.Count==0 || SignBroken || mode==2){waitBoard!.Hide();waitBoard.Rows=[];return;}waitBoard!.Rows=WaitingRows;waitBoard.IsVisible=true;}
         internal void Press(int row)=>Check(DropWatchFor(waitBoard!.Rows[row]));static void Check(bool ok){if(!ok)throw new Exception("not a watch");}

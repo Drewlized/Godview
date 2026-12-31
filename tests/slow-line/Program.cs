@@ -167,6 +167,10 @@ Case("no voice",async()=>{
     var p=new Popup();p.voice.Broken=true;var job=p.Job("why",async t=>{await Task.Delay(2500,t);p.voice.Broken=false;return "Because.";});await job;
     Check(Lines(p,"Because.").Length==1 && p.voice.Did("ended","Because."),"A voice that fails on the line changes nothing else");
 });
+Case("in a game",async()=>{
+    var p=new Popup{Playing=true};await p.Job("why",t=>After(2600,"Because.",t));
+    Check(!p.voice.Did("asked","Thinking about it.") && p.voice.Did("ended","Because."),"Over a full-screen game only the answer is spoken, not the line before it");
+});
 Case("only shown answers",async()=>{
     var p=new Popup();await p.Job("copy it",t=>After(1900,"Copied.",t),read:false);await Task.Delay(900);
     Check(p.voice.Did("cut","Thinking about it.") && !p.voice.Did("asked","Copied."),"An answer that is only shown also ends the line");

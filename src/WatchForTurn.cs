@@ -192,7 +192,7 @@ public partial class Popup{
     // Showing or opening never lands in the middle of the person's own work.
     bool WatchHandsStill{
         get{
-            if(!FreeForWaiting)return false;
+            if(!FreeForWaiting || !QuietTime.Opens(Occasion,true))return false;
             try{return unchecked((uint)Environment.TickCount-Desktop.Measure().At)>=WatchStillMs;}
             catch(InputTakeoverException){return false;}
         }

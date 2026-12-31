@@ -11,6 +11,7 @@ namespace DrewOrbit;
 // A stand-in for the window. src/SlowLine.cs runs on it unchanged.
 public partial class Popup{
     Task<bool> InCallNow()=>Task.FromResult(false); // Quiet calls have their own test.
+    internal bool Playing;QuietTime.State Occasion=>new(Full:Playing); // A game fills the screen.
     internal sealed class Box{public string Text="";public bool? IsChecked=true;}
     internal sealed class Mouth{
         readonly SemaphoreSlim audio=new(1);

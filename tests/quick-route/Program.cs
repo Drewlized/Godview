@@ -69,5 +69,9 @@ foreach(var (address,ok) in new[]{("https://www.google.com/search?q=weather%20pa
 foreach(var (program,own) in new[]{("chrome",true),("msedge",true),("firefox",true),("brave",true),("OUTLOOK",true),("olk",true),("thunderbird",true),("explorer",false),("winword",false),("notepad",false),("spotify",false),("",false)})
     Check(Call("Desktop","TrashOf",program) is bool b && b==own,"With "+program+" in front, the trash is "+(own?"its own":"the Recycle Bin"));
 if(without>0)Console.WriteLine(without+" lines have no quick answer");
+// How it behaves during games and calls. No rule that comes before may take these.
+foreach(string q in args.Length>1?File.ReadAllLines(args[1]):["don't talk while I'm gaming","when I'm watching a movie, answer in text","shut up when I'm on a call","you can talk in games again","be silent when I'm presenting","stay quiet during calls and games"])
+    if(Call("QuietTime","Change",Call("Actions","CommandText",q)) is not {})Check(args.Length>1,$"“{q}” is understood");
+    else Check((Earlier(q)??(Call("SystemJob","Read",q)!=null?"a system job":Call("VolumeRequest","Read",q)!=null?"the volume":null)) is not {} taken,$"“{q}” is taken before by {Earlier(q)??"a system job or the volume"}");
 Console.WriteLine(failed==0?$"ALL {passed} PASSED":$"{failed} FAILED, {passed} passed");
 Environment.Exit(failed==0?0:1);

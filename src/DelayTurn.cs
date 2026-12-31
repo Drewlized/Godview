@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -18,7 +19,9 @@ namespace DrewOrbit;
 public partial class Popup
 {
     /// <summary>An action that may wait. A question means that it needs a yes. Without Do, the normal route runs it.</summary>
-    sealed record DelayedAct(string? Question,Func<string,IntPtr,CancellationToken,Task<string>>? Do);
+    sealed record DelayedAct(string? Question,Func<string,IntPtr,CancellationToken,Task<string>>? Do,bool Front=false);
+    // Would open a window, and a game or film fills the screen. It waits, and is told as missed when that lasts too long.
+    readonly HashSet<Guid> heldBack=[];
     readonly WaitingList waiting=new();
     readonly WaitingStore waitingFile=new(Path.Combine(Folder,"waiting.bin"),
         data=>ProtectedData.Protect(data,null,DataProtectionScope.CurrentUser),
@@ -125,6 +128,7 @@ public partial class Popup
                 waiting.Remove(item);changed=true;
                 TellWaiting(asked?$"I didn’t do “{item.Title}”, because there was no answer.":$"I didn’t do “{item.Title}”. It was due {Clock(item.Due)}, and the PC was asleep, locked or busy then.");
             }
+            else if(step==WaitingStep.Run && heldBack.Contains(item.Id) && !QuietTime.Opens(Occasion,true))continue;
             else if(step==WaitingStep.Run){StartWaiting(item);break;}
             if(item.State==WaitingState.Ringing && item.Sounds<5 && (now-item.Since).TotalSeconds>=item.Sounds*4){item.Sounds++;Chime(System.Media.SystemSounds.Exclamation);}
         }
@@ -151,6 +155,8 @@ public partial class Popup
         if(!waiting.Has(item) || !FreeForWaiting)return;
         // Somebody chose another level since then. That one stays.
         if(ReferenceEquals(act,LeftAlone)){waiting.Remove(item);held.RemoveAll(h=>h.Item==item);WaitingChanged();return;}
+        if(act!=null && !QuietTime.Opens(Occasion,act.Front)){heldBack.RemoveWhere(id=>waiting.Items.All(i=>i.Id!=id));heldBack.Add(item.Id);return;}
+        heldBack.Remove(item.Id);
         if(act==null){
             waiting.Remove(item);WaitingChanged();
             TellWaiting($"It’s time for “{item.Title}”, but that isn’t available now. Nothing was changed.");return;
@@ -195,7 +201,7 @@ public partial class Popup
         // The "not" in "do not disturb" is part of its name.
         if(SystemJob.Read(cmd) is {Kind:SystemJob.Do.Quiet,Reads:false} quiet)return new(null,(said,target,ct)=>RunSystem(quiet,said,target,ct));
         if(Intent.IsDiscussion(q) || Sensitive(q) || WindowsControl.OnlyAsks(q))return null;
-        if(DesktopRequest.Read(q) is bool show)return new(null,(_,_,ct)=>windows.ShowDesktop(show,ct));
+        if(DesktopRequest.Read(q) is bool show)return new(null,(_,_,ct)=>windows.ShowDesktop(show,ct),true);
         if(VolumeRequest.Read(q) is {} volume){
             int now=Actions.Volume.Current();
             return new(volume.Question(now),(_,_,_)=>{Actions.Volume.Apply(null,volume.Target(Actions.Volume.Current()));return Task.FromResult(Actions.Volume.Read().Text);});
@@ -213,12 +219,12 @@ public partial class Popup
                 if(plan.Page==null && plan.Controls is [{Kind:"media",Scope:"",Action:not "replay"} song] && VideoContext(target))
                     return await Playback(new VideoGoal(song.Action=="play"?"resume":song.Action),said,target,null,ct);
                 return await RunWindowsPlan(plan,target,ct)??"No music app is offering controls right now. Nothing was changed.";
-            });
+            },plan.Page!=null);
         }
-        if(WindowsSettings.Parse(cmd,false) is {} page)return new(null,(_,_,_)=>{windows.OpenPage(page.Page.Uri);return Task.FromResult(WindowsSettings.Opening(page));});
-        if(Regex.IsMatch(cmd,@"(?i)^(?:open|show) (?:the |my )?(?:downloads|documents|pictures|music|videos|desktop|file explorer|google chrome|chrome)(?: folder)?$") || Desktop.Destination(cmd)!=null)return new(null,null);
+        if(WindowsSettings.Parse(cmd,false) is {} page)return new(null,(_,_,_)=>{windows.OpenPage(page.Page.Uri);return Task.FromResult(WindowsSettings.Opening(page));},true);
+        if(Regex.IsMatch(cmd,@"(?i)^(?:open|show) (?:the |my )?(?:downloads|documents|pictures|music|videos|desktop|file explorer|google chrome|chrome)(?: folder)?$") || Desktop.Destination(cmd)!=null)return new(null,null,true);
         string? app=await Task.Run(()=>Apps.AppRequest(cmd),token).WaitAsync(TimeSpan.FromSeconds(3),token);
-        return app==null || app=="G-Helper" || Apps.NeedsReview(app) && !Apps.NamedLaunch(app,cmd)?null:new(null,null);
+        return app==null || app=="G-Helper" || Apps.NeedsReview(app) && !Apps.NamedLaunch(app,cmd)?null:new(null,null,true);
     }
 
     async Task<string?> DelayTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token,(string Text,DelayedAct Act)? dueNow=null)

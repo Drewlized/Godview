@@ -25,6 +25,7 @@ public partial class Popup{
     const int WheneverGapMs=10000,WheneverPatienceMs=300000;
     readonly List<WheneverRule> whenever=new();
     readonly List<(WheneverRule Rule,string Act,string Path,long Until)> wheneverDue=new();
+    readonly HashSet<string> wheneverFront=new(StringComparer.Ordinal); // Acts that were seen to open a window.
     readonly Dictionary<string,WheneverApp> wheneverApps=new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<Guid,long> wheneverDone=new();
     readonly BoundedReader wheneverReader=new();
@@ -149,8 +150,11 @@ public partial class Popup{
             }
             // One thing at a time, and never in the middle of a task, a sentence or the person's own typing.
             if(wheneverDue.Count==0 || !FreeForWaiting)return;
-            var due=wheneverDue[0];wheneverDue.RemoveAt(0);
-            await DoWhenever(due.Rule,due.Act,due.Path);
+            // What would open a window waits while a game or film fills the screen.
+            int next=wheneverDue.FindIndex(d=>QuietTime.Opens(Occasion,wheneverFront.Contains(d.Act)));
+            if(next<0)return;
+            var due=wheneverDue[next];wheneverDue.RemoveAt(next);
+            await DoWhenever(due.Rule,due.Act,due.Path,due.Until);
         }catch(Exception e) when(e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception or TimeoutException){} // That was no look, and says nothing.
         finally{wheneverBusy=false;}
     }
@@ -186,7 +190,7 @@ public partial class Popup{
             }
         }
     }
-    async Task DoWhenever(WheneverRule rule,string words,string path){
+    async Task DoWhenever(WheneverRule rule,string words,string path,long until){
         DelayedAct? act=null;
         if(rule.Kind==WheneverKind.Download && DownloadAct(words) is {} then){
             var now=WatchClock();
@@ -195,11 +199,12 @@ public partial class Popup{
             act=new(then==WatchThen.File?$"Open “{(path==""?"it":Path.GetFileName(path))}”?":null,async(_,_,token)=>{
                 RequireReadyToDispatch();State(2,"Opening");
                 return await Task.Run(()=>WatchForOpen(run,new(WatchEnd.Done,"",path),token),token).WaitAsync(TimeSpan.FromSeconds(12),token);
-            });
+            },true);
         }else try{act=await ReadDelayed(words,CancellationToken.None);}catch(Exception){}
         if(act==null){TellWaiting($"{rule.Happened}, but I can’t {words} now. Nothing was changed.");return;}
         // It may have been stopped, or something else may have started, while that was read.
         if(!whenever.Contains(rule))return;
+        if(!QuietTime.Opens(Occasion,act.Front)){wheneverFront.Add(words);wheneverDue.Add((rule,words,path,until));return;}
         if(!FreeForWaiting){wheneverDue.Insert(0,(rule,words,path,Now+WheneverPatienceMs));return;}
         if(act.Question==null && Navigate.IsChecked==true){
             if(!IsVisible)TellWaiting($"{rule.Happened}: {words}.");

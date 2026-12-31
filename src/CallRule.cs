@@ -37,17 +37,6 @@ internal static class CallRule
     static readonly Regex aloud=new(@"(?:^|[,.;:!?]\s*|\b(?:and|then|please|just|you|but|also|godview|orbit)\s+)(?:say|read|speak|tell|answer|reply)\b[^.?!]{0,60}?\b(?:out loud|aloud)\b",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     internal static bool Aloud(string words)=>aloud.IsMatch(words);
-
-    /// <summary>"Stay quiet during calls" gives true, "you can talk during calls" gives false.</summary>
-    internal static bool? Change(string words){
-        if(words.TrimEnd().EndsWith('?'))return null;
-        string said=Regex.Replace(words.ToLowerInvariant().Replace('’','\''),@"[^\p{L}']+"," ").Trim();
-        said=Regex.Replace(said,@"^(?:(?:hey|okay|ok|please|godview|orbit|actually|just) )+| (?:please|again|from now on)$","");
-        const string calls=@" (?:during|in|on|while i'?m (?:in|on)|when i'?m (?:in|on)) (?:a |my |the |all )?calls?";
-        if(Regex.IsMatch(said,"^(?:you (?:can|may|should) |feel free to |it's (?:ok|okay|fine) to )?(?:talk|speak|speak up)"+calls+"$"))return false;
-        if(Regex.IsMatch(said,"^(?:you should )?(?:(?:stay|be|keep) (?:quiet|silent)|(?:don't|do not|never) (?:talk|speak)|(?:only )?answer in text)"+calls+"$"))return true;
-        return null;
-    }
 }
 
 // Remembers when a call was last seen. Without a new sighting it runs out by itself, so a
