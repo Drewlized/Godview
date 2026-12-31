@@ -150,6 +150,14 @@ internal static class RealTrial
             // The page itself says how far it is scrolled.
             case "scrolled":return AutomationElement.FromHandle(front).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty,true)).Cast<AutomationElement>()
                 .Any(a=>((ScrollPattern)a.GetCurrentPattern(ScrollPattern.Pattern)).Current.VerticalScrollPercent>0);
+            // File Explorer itself says how many items are selected in its windows.
+            case "picked":return Quick(()=>{
+                dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;int most=0;
+                foreach(dynamic w in shell.Windows())try{most=Math.Max(most,(int)w.Document.SelectedItems().Count);}catch(Exception){}
+                return most;
+            },4000)>=int.Parse(value);
+            // What the program itself puts on the clipboard for its selection.
+            case "copies":Front(who);Keys(17,67);System.Threading.Thread.Sleep(700);{string got="";var t=new System.Threading.Thread(()=>{try{got=Clipboard.GetText();}catch(Exception){}});t.SetApartmentState(System.Threading.ApartmentState.STA);t.Start();t.Join(3000);return Is(got);}
             case "dark":return Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1) is 0;
             case "fewer":return WindowsOf(who).Length<HadWindows;
             default:return false;
