@@ -31,12 +31,16 @@ internal sealed record ValueAsk(string What,ValueRule Rule,decimal Limit=0,strin
         page=new(@"^(?:the|this|that|my) (?:whole )?(?:page|site|website|web ?page|window|screen) "+Have+AnyWay+"$",Options),
         // Never watched, whatever the window is.
         secret=new(@"\b(?:pass ?(?:word|code|phrase)|pin|cvv|cvc|security|verification|code|balance|account|bank)\b",Options),
+        // Numbers that belong to a person or a card. "The price of the graphics card" is none of them.
+        owned=new(@"\b(?:cards?|credit|debit|ssn|social|routing|iban|sort|passport|licen[sc]e|keys?|serial|tax|member(?:ship)?|policy|insurance|phone|mobile|id|identity|driver'?s?|customer|reference|tracking)\b",Options),
+        // "When the price dropped" asks about earlier. "When it has dropped" waits.
+        earlier=new(@"^(?!.*\b(?:is|are|has|have|gets?|been|goes|go)\b).*\b(?:changed|updated|moved|dropped|decreased|reduced|increased|climbed|reached|came down)\b",Options),
         noSubject=new("^(?:it|this|that|here|there|(?:the |this |that )?(?:page|site|website|window|screen|item|product|thing|one|listing|article))$",Options);
 
     /// <summary>Null when the words name no price or number. A problem only for what can't be watched.</summary>
     internal static (ValueAsk? Ask,string? Problem) Read(string happens){
         string s=Regex.Replace(happens.Trim().Replace('’','\''),@"(?<=[\p{L}\d])'s (?=[\p{L}])",m=>Regex.IsMatch(happens[..m.Index],@"^(?:it|this|that|the \w+)$",Options)?" is ":m.Value,Options);
-        if(s.Length>140 || Regex.IsMatch(s,@"\b(?:was|were|did|had|used to)\b",Options))return default; // About earlier.
+        if(s.Length>140 || Regex.IsMatch(s,@"\b(?:was|were|did|had|used to)\b",Options) || earlier.IsMatch(s))return default; // About earlier.
         if(page.IsMatch(s))return (null,Many);
         var m=limit.Match(s);
         if(m.Success && (m.Groups["way"].Success || m.Groups["or"].Success) && NumberOf(m.Groups["n"].Value) is {} n){
@@ -61,7 +65,7 @@ internal sealed record ValueAsk(string What,ValueRule Rule,decimal Limit=0,strin
         // "Tell me when it is up", "when that is down", "when this moves": a server, a friend, anything. No number is meant.
         if(what=="" && (rule is ValueRule.Down or ValueRule.Up) && Regex.IsMatch(m.Value,@"\b(?:is|are|'s|has been|gets) (?:now |finally )?(?:up|down|less|more|bigger|smaller)$",Options))return default;
         if(subject=="")subject=m.Groups["before"].Value;
-        if(secret.IsMatch(m.Value))return default;
+        if(secret.IsMatch(m.Value) || what is "number" or "value" or "count" or "" && owned.IsMatch(m.Value))return default;
         if(noSubject.IsMatch(subject))subject="";
         return (new(what,rule,n,said,subject,m.Groups["this"].Success || what=="" ),null);
     }
@@ -97,7 +101,10 @@ internal sealed record ValueAsk(string What,ValueRule Rule,decimal Limit=0,strin
 /// <summary>One piece of text in the watched window. It is looked at and forgotten. Id is Windows' own number of the piece.</summary>
 internal sealed record SeenText(string Text,double X,double Y,double W,double H,string Id="");
 /// <summary>A number as it stands there. Around is the text with its numbers taken out, as a number of its own.</summary>
-internal sealed record SeenNumber(string Shown,decimal? Value,string Unit,string Id,int At,double X,double Y,double W,double H,string Around);
+/// By says which words stand beside it: they tell this lamp from the next one. They stay in memory only while it is watched.
+internal sealed record SeenNumber(string Shown,decimal? Value,string Unit,string Id,int At,double X,double Y,double W,double H,string Around){
+    internal (char Side,string Words)[] By{get;init;}=[];
+}
 
 internal static class ValueText{
     const RegexOptions Options=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
@@ -132,7 +139,7 @@ internal static class ValueText{
         }
         return done;
     }
-    static string Around(string text)=>Regex.Replace(Regex.Replace(text.ToLowerInvariant(),@"\d[\d,.'\u00A0 ]*","#"),@"\s+"," ").Trim();
+    internal static string Around(string text)=>Regex.Replace(Regex.Replace(text.ToLowerInvariant(),@"\d[\d,.'\u00A0 ]*","#"),@"\s+"," ").Trim();
     internal static IEnumerable<SeenNumber> Numbers(SeenText t,bool moneyOnly,bool pairs){
         if(t.Text.Length>200)yield break;
         int at=0;string around=Around(t.Text);
@@ -160,8 +167,32 @@ internal static class ValuePick{
         Math.Min(label.X+label.W,n.X+n.W)-Math.Max(label.X,n.X)>0 && (n.Y>=label.Y+label.H-4 && n.Y-(label.Y+label.H)<=Math.Max(label.H,n.H)*1.6 || label.Y>=n.Y+n.H-4 && label.Y-(n.Y+n.H)<=Math.Max(label.H,n.H)*0.8);
     static SeenNumber Word(SeenText t,string label)=>new(t.Text,null,"word",t.Id,0,t.X,t.Y,t.W,t.H,label);
 
+    // Words that stand beside every price say nothing about which one it is.
+    static readonly Regex general=new(@"\b(?:price|cost|total|subtotal|value|number|score|status|now|only|from|for|each|sale|usd|eur|gbp|chf|the|is|current|today|new|our|your)\b|[^\p{L}]+",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    static bool Says(string words)=>general.Replace(words,"").Length>=3;
+    static (char Side,double Gap)? Beside(SeenText t,SeenNumber n){
+        if(SameLine(t,n.Y,n.H))return t.X+t.W<=n.X+4?('l',Math.Max(0,n.X-t.X-t.W)):t.X>=n.X+n.W-4?('r',t.X-n.X-n.W):null;
+        bool under=Math.Min(t.X+t.W,n.X+n.W)-Math.Max(t.X,n.X)>0 || Math.Abs(t.X-n.X)<=40;
+        return !under?null:t.Y+t.H<=n.Y+4?('a',Math.Max(0,n.Y-t.Y-t.H)):t.Y>=n.Y+n.H-4?('b',Math.Max(0,t.Y-n.Y-n.H)):null;
+    }
+    static bool Own(SeenText t,SeenNumber n)=>t.X==n.X && t.Y==n.Y;
+    // The name of a thing is what stands nearest to its price, and only once in the window.
+    static SeenNumber With(List<SeenText> all,SeenNumber n){
+        if(Says(n.Around) && all.Count(t=>ValueText.Around(t.Text)==n.Around)==1)return n;
+        var words=all.Where(t=>!Own(t,n) && t.Text.Length<=200).Select(t=>(T:t,W:ValueText.Around(t.Text))).Where(p=>Says(p.W)).ToArray();
+        var by=words.Where(p=>words.Count(o=>o.W==p.W)==1).Select(p=>(p.W,B:Beside(p.T,n))).Where(p=>p.B is {Gap:<=400} b && (b.Side is 'l' or 'r' || b.Gap<=160)).OrderBy(p=>p.B!.Value.Gap).ToArray();
+        return n with{By=by.Where(p=>p.B!.Value.Gap<=by[0].B!.Value.Gap*1.5+8).Select(p=>(p.B!.Value.Side,p.W)).ToArray()};
+    }
+    // The same words on the same side, and no other price in between.
+    static bool Fits(List<SeenText> all,SeenNumber n,SeenNumber was)=>was.By.All(by=>all.Any(t=>!Own(t,n) && ValueText.Around(t.Text)==by.Words && Beside(t,n) is {} at && at.Side==by.Side &&
+        !all.Any(o=>!Own(o,n) && !ReferenceEquals(o,t) && !ValueText.Other(o.Text) && Beside(o,n) is {} there && there.Side==at.Side && there.Gap<at.Gap && ValueText.Numbers(o,was.Unit is not ("" or "%"),was.Value==null).Any(x=>x.Unit==was.Unit))));
+
     internal static (SeenNumber? Number,string Problem) Find(IReadOnlyList<SeenText> seen,string title,ValueAsk ask,(double X,double Y)? mouse){
         var all=ValueText.Joined(seen);
+        var (number,problem)=Meant(all,title,ask,mouse);
+        return (number==null || ask.Words?number:With(all,number),problem);
+    }
+    static (SeenNumber? Number,string Problem) Meant(List<SeenText> all,string title,ValueAsk ask,(double X,double Y)? mouse){
         if(ask.Words)return Status(all,ask,mouse);
         bool cash=ask.MoneyOnly;
         var numbers=all.SelectMany(t=>ValueText.Numbers(t,cash,ask.What=="score").Select(n=>(Text:t,N:n))).ToList();
@@ -224,10 +255,16 @@ internal static class ValuePick{
             numbers=all.Where(t=>t.Text.Length<=80).Select(t=>Word(t,was.Around)).ToArray();
         }else numbers=all.SelectMany(t=>ValueText.Numbers(t,was.Unit is not ("" or "%"),was.Value==null)).Where(n=>n.Unit==was.Unit && (n.Value==null)==(was.Value==null)).ToArray();
         // A list can use the same row for something else, so the words around it have to be the same too.
-        var same=numbers.Where(n=>n.Around==was.Around && n.At==was.At).ToArray();
-        if(was.Id!="" && same.FirstOrDefault(n=>n.Id==was.Id) is {} own)return own;
-        if(!ask.Words && was.Around.Any(char.IsLetter) && same.Length==1)return same[0];
-        var near=same.Where(n=>Math.Abs(n.X-was.X)<=40 && Math.Abs(n.Y-was.Y)<=30 && n.H>=was.H*0.75 && n.H<=was.H*1.34).ToArray();
+        // A page or a list can also put another thing into the same place and keep the Id, so its name has to stand beside it as before.
+        var same=numbers.Where(n=>n.Around==was.Around && n.At==was.At && (ask.Words || Fits(all,n,was))).Select(n=>n with{By=was.By}).ToArray();
+        bool Size(SeenNumber n)=>n.H>=was.H*0.75 && n.H<=was.H*1.34;
+        bool Near(SeenNumber n)=>Math.Abs(n.X-was.X)<=40 && Math.Abs(n.Y-was.Y)<=30 && Size(n);
+        // With no name anywhere, only the same piece in the same place counts.
+        bool named=ask.Words || was.By.Length>0 || Says(was.Around);
+        if(was.Id!="" && same.FirstOrDefault(n=>n.Id==was.Id && (named || Near(n))) is {} own)return own;
+        if(!named)return null;
+        if(!ask.Words && same.Length==1 && (Says(was.Around) || Size(same[0])))return same[0];
+        var near=same.Where(Near).ToArray();
         return near.Length==1?near[0]:null;
     }
 }

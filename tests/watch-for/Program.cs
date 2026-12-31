@@ -246,6 +246,25 @@ Is(Again([],lamp),null,"nothing");
     Is(Again([T("Green jacket $20.00",10,50,200,20,"r1"),T("Red jacket $45.00",10,80,200,20,"r2")],red)?.Shown,"$45.00","the row moved");
     Is(Again([T("Green jacket $20.00",10,50,200,20,"r1")],red),null,"another thing in its row");
 }
+{ // The next lamp is never taken for this one: scrolled by one row, sorted, and rows that are used again with their Ids.
+    SeenText[] Rows(params (string Name,string Price)[] r)=>[..r.SelectMany((x,i)=>new[]{T(x.Name,100,100+i*80,200,20,"n"+i),T(x.Price,100,124+i*80,60,20,"p"+i),T("Add to cart",100,148+i*80,80,20,"c"+i)})];
+    var lamp1=("Oak lamp","$20.99");var lamp2=("Pine lamp","$27.99");var lamp3=("Ash lamp","$31.00");
+    foreach(bool under in new[]{false,true}){
+        SeenText[] Set(params (string Name,string Price)[] r)=>!under?Rows(r):[..r.SelectMany((x,i)=>new[]{T(x.Price,100,100+i*80,60,20,"p"+i),T(x.Name,100,124+i*80,200,20,"n"+i)})];
+        var was=Pick(Set(lamp1,lamp2,lamp3),"tell me when it changes","$20.99",(110,under?110:134))!;
+        Is(Again(Set(lamp2,lamp3),was),null,"scrolled by one row, name under it="+under);Is(Again(Set(lamp3,lamp2),was),null,"gone after sorting");
+        Is(Again(Set(lamp3,lamp1,lamp2),was)?.Shown,"$20.99","sorted, and still found");Is(Again(Set(lamp2,("Oak lamp","$18.00"),lamp3),was)?.Shown,"$18.00","sorted and cheaper");
+        Is(Again(Set(("Oak lamp","$18.00"),lamp2,lamp3),was)?.Shown,"$18.00","cheaper");
+    }
+    SeenText[] One(string name,string price)=>[T(name,10,10,300,30,"h"),T("Price: "+price,10,60,120,20,"p"),T("In stock",10,90,80,20,"s")];
+    var one=Pick(One("Oak lamp","$20.99"),Changes,"$20.99")!;Is(Again(One("Pine desk","$90.00"),one),null,"another product at the same address");Is(Again(One("Oak lamp","$19.00"),one)?.Shown,"$19.00","the same product");
+    // A price that drops often brings the old one along.
+    Is(Again([T("Practice lamp",10,10,300,30,"h"),T("Was $49.99",10,46,90,12,"w"),T("$39.99",80,60,120,32,"x")],lamp with{By=[('a',"practice lamp")]})?.Shown,"$39.99","with the old price in between");
+    var bare=Pick([T("$5.00",10,10,60,20,"z")],Changes,"$5.00")!;Is(Again([T("$4.00",10,10,60,20,"z")],bare)?.Shown,"$4.00","nothing beside it, same place");Is(Again([T("$4.00",10,300,60,20,"z")],bare),null,"nothing beside it, another place");
+}
+foreach(string q in new[]{"tell me when the card number changes","tell me when my credit card number changes","tell me when the SSN number changes","tell me when the routing number changes","tell me when the passport number changes","tell me when the license key number changes","tell me when my phone number changes","tell me when that ID number changes",
+    "write an email about when the price drops","show me when the price dropped","tell me when the price dropped","show me when the price changed","write a note about when the score goes up","tell me when the price changed"})Is(WatchAsk.Read(q),(null,null),"left alone: "+q);
+Number("tell me when the price of the graphics card drops","price",ValueRule.Down,subject:"graphics card");Is(WatchAsk.Read("buy it when the price drops"),(null,WatchAsk.OnlyTell),"refused: buy it");
 // When it is told
 WindowSight At(string s,bool readable=true)=>new(true,readable,Number:s==""?null:ValueText.Numbers(T(s,10,10,80,20,"p"),false,true).Single());
 string? Told(string q,params string[] looks){var w=new ValueWatch(WatchAsk.Read(q).Ask!.Value!,At(looks[0]).Number!);if(w.Not is {} no)return no;foreach(string s in looks[1..])if(w.Look(At(s)) is {} news)return news.Text;return null;}

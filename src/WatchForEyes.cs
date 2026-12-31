@@ -253,7 +253,8 @@ public static partial class Desktop{
         var r=AutomationElement.FromHandle(h).Current.BoundingRectangle;
         return all.Select(t=>t with{X=t.X-r.X,Y=t.Y-r.Y}).ToList();
     }
-    static string WatchPage(string address)=>Uri.TryCreate(JobRules.Address(address) is {Length:>0} a?a:address,UriKind.Absolute,out var u)?u.GetLeftPart(UriPartial.Query):address;
+    // Whole, because "shop/#/lamp" and "shop/#/desk" are two pages.
+    static string WatchPage(string address)=>address.Trim();
     static (WindowSight?,string) WatchValueFirst(WatchPlace place,ValueAsk ask,CancellationToken token){
         var h=place.Window;string why="I can’t read that window.";
         (double,double)? mouse=null;

@@ -110,6 +110,8 @@ internal sealed record WatchAsk(WatchKind Kind,string Who,string App,string What
             var (number,why)=ValueAsk.Read(happens);
             if(number==null && Regex.Match(happens,"^(?<event>.+?)"+InApp+"$",Options) is {Success:true} inApp && inApp.Groups["app"].Success){(number,why)=ValueAsk.Read(inApp.Groups["event"].Value);app1=inApp.Groups["app"].Value;}
             if(number==null)return (null,why);
+            // "Write an email about when the price drops", "show me when it goes up": the end of another request. "Buy it when the price drops" is refused.
+            if(loose && !Regex.IsMatch(act,@"\b(?:it|this|that|them|one|some)$|^\p{L}+$|^(?:click|press|buy|order|pay)\b",Options))return default;
             return Ending(act,WatchKind.Value) is {Do:WatchThen.Tell}?(new(WatchKind.Value,"",app1,"",WatchThen.Tell,"",span,shortened,number),null):(null,OnlyTell);
         }
         var (kind,who,app,what)=known;
