@@ -65,7 +65,10 @@ static class UnsavedTab
                 var desktop = app.GetType("DrewOrbit.Desktop", true)!; const BindingFlags any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
                 if (desktop.GetMethod("ApplyNamed", any) is not { } apply) return null;
                 var name = new StringBuilder(200); GetClassName(window, name, 200); GetWindowThreadProcessId(window, out uint pid);
-                object request = Activator.CreateInstance(apply.GetParameters()[0].ParameterType, any, null, ["close", "chrome", null], null)!;
+                // Later versions know more about a request, and all of that can stay empty here.
+                object?[] known = ["close", "chrome"];
+                var make = apply.GetParameters()[0].ParameterType.GetConstructors(any).MaxBy(c => c.GetParameters().Length)!;
+                object request = make.Invoke(make.GetParameters().Select((p, i) => i < known.Length ? known[i] : p.HasDefaultValue ? p.DefaultValue : null).ToArray());
                 object found = Activator.CreateInstance(apply.GetParameters()[1].ParameterType, any, null, [window, pid, name.ToString(), "Chrome", 1, true], null)!;
                 try { return apply.Invoke(null, [request, found, CancellationToken.None, (Action)(() => { })])!.ToString(); } catch (TargetInvocationException e) { return "refused: " + e.InnerException!.Message; }
             }
