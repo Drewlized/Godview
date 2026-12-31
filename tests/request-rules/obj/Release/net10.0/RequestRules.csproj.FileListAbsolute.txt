@@ -1,0 +1,15 @@
+/tmp/w31/tests/request-rules/bin/Release/net10.0/RequestRules
+/tmp/w31/tests/request-rules/bin/Release/net10.0/RequestRules.deps.json
+/tmp/w31/tests/request-rules/bin/Release/net10.0/RequestRules.runtimeconfig.json
+/tmp/w31/tests/request-rules/bin/Release/net10.0/RequestRules.dll
+/tmp/w31/tests/request-rules/bin/Release/net10.0/RequestRules.pdb
+/tmp/w31/tests/request-rules/obj/Release/net10.0/RequestRules.GeneratedMSBuildEditorConfig.editorconfig
+/tmp/w31/tests/request-rules/obj/Release/net10.0/RequestRules.AssemblyInfoInputs.cache
+/tmp/w31/tests/request-rules/obj/Release/net10.0/RequestRules.AssemblyInfo.cs
+/tmp/w31/tests/request-rules/obj/Release/net10.0/RequestRules.csproj.CoreCompileInputs.cache
+/tmp/w31/tests/request-rules/obj/Release/net10.0/RequestRules.sourcelink.json
+/tmp/w31/tests/request-rules/obj/Release/net10.0/RequestRules.dll
+/tmp/w31/tests/request-rules/obj/Release/net10.0/refint/RequestRules.dll
+/tmp/w31/tests/request-rules/obj/Release/net10.0/RequestRules.pdb
+/tmp/w31/tests/request-rules/obj/Release/net10.0/RequestRules.genruntimeconfig.cache
+/tmp/w31/tests/request-rules/obj/Release/net10.0/ref/RequestRules.dll

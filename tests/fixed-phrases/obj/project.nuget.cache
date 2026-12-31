@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "dgSpecHash": "yzjrJ4fWe8s=",
+  "success": true,
+  "projectFilePath": "/tmp/w31/tests/fixed-phrases/FixedPhrases.csproj",
+  "expectedPackageFiles": [
+    "/root/.nuget/packages/microsoft.win32.systemevents/10.0.0/microsoft.win32.systemevents.10.0.0.nupkg.sha512",
+    "/root/.nuget/packages/system.drawing.common/10.0.0/system.drawing.common.10.0.0.nupkg.sha512"
+  ],
+  "logs": []
+}

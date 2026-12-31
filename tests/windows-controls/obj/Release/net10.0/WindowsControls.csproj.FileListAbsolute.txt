@@ -1,0 +1,15 @@
+/tmp/w31/tests/windows-controls/bin/Release/net10.0/WindowsControls
+/tmp/w31/tests/windows-controls/bin/Release/net10.0/WindowsControls.deps.json
+/tmp/w31/tests/windows-controls/bin/Release/net10.0/WindowsControls.runtimeconfig.json
+/tmp/w31/tests/windows-controls/bin/Release/net10.0/WindowsControls.dll
+/tmp/w31/tests/windows-controls/bin/Release/net10.0/WindowsControls.pdb
+/tmp/w31/tests/windows-controls/obj/Release/net10.0/WindowsControls.GeneratedMSBuildEditorConfig.editorconfig
+/tmp/w31/tests/windows-controls/obj/Release/net10.0/WindowsControls.AssemblyInfoInputs.cache
+/tmp/w31/tests/windows-controls/obj/Release/net10.0/WindowsControls.AssemblyInfo.cs
+/tmp/w31/tests/windows-controls/obj/Release/net10.0/WindowsControls.csproj.CoreCompileInputs.cache
+/tmp/w31/tests/windows-controls/obj/Release/net10.0/WindowsControls.sourcelink.json
+/tmp/w31/tests/windows-controls/obj/Release/net10.0/WindowsControls.dll
+/tmp/w31/tests/windows-controls/obj/Release/net10.0/refint/WindowsControls.dll
+/tmp/w31/tests/windows-controls/obj/Release/net10.0/WindowsControls.pdb
+/tmp/w31/tests/windows-controls/obj/Release/net10.0/WindowsControls.genruntimeconfig.cache
+/tmp/w31/tests/windows-controls/obj/Release/net10.0/ref/WindowsControls.dll

@@ -36,7 +36,7 @@ jobs:
         shell: pwsh
         run: |
           pip install -q pywin32 psutil
-          if ('${{ matrix.part }}' -eq 'real-before') { foreach ($f in 'ClickMeaning', 'DirectInput', 'Popup') { Copy-Item "tests/windows-trial/before/$f.cs.txt" "src/$f.cs" -Force } }
+          if ('${{ matrix.part }}' -eq 'real-before') { foreach ($f in 'ClickMeaning', 'DirectInput', 'DraftEvidence', 'Popup') { Copy-Item "tests/windows-trial/before/$f.cs.txt" "src/$f.cs" -Force } }
           python tests/windows-trial/spoken/apply.py src scratch
           if ($LASTEXITCODE) { throw 'The test hook does not fit this version' }
           dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program

@@ -1,0 +1,15 @@
+/tmp/w31/tests/everyday-requests/bin/Release/net10.0/EverydayRequests
+/tmp/w31/tests/everyday-requests/bin/Release/net10.0/EverydayRequests.deps.json
+/tmp/w31/tests/everyday-requests/bin/Release/net10.0/EverydayRequests.runtimeconfig.json
+/tmp/w31/tests/everyday-requests/bin/Release/net10.0/EverydayRequests.dll
+/tmp/w31/tests/everyday-requests/bin/Release/net10.0/EverydayRequests.pdb
+/tmp/w31/tests/everyday-requests/obj/Release/net10.0/EverydayRequests.GeneratedMSBuildEditorConfig.editorconfig
+/tmp/w31/tests/everyday-requests/obj/Release/net10.0/EverydayRequests.AssemblyInfoInputs.cache
+/tmp/w31/tests/everyday-requests/obj/Release/net10.0/EverydayRequests.AssemblyInfo.cs
+/tmp/w31/tests/everyday-requests/obj/Release/net10.0/EverydayRequests.csproj.CoreCompileInputs.cache
+/tmp/w31/tests/everyday-requests/obj/Release/net10.0/EverydayRequests.sourcelink.json
+/tmp/w31/tests/everyday-requests/obj/Release/net10.0/EverydayRequests.dll
+/tmp/w31/tests/everyday-requests/obj/Release/net10.0/refint/EverydayRequests.dll
+/tmp/w31/tests/everyday-requests/obj/Release/net10.0/EverydayRequests.pdb
+/tmp/w31/tests/everyday-requests/obj/Release/net10.0/EverydayRequests.genruntimeconfig.cache
+/tmp/w31/tests/everyday-requests/obj/Release/net10.0/ref/EverydayRequests.dll

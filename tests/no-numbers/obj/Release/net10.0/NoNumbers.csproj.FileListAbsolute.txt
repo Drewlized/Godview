@@ -1,0 +1,16 @@
+/tmp/w31/tests/no-numbers/bin/Release/net10.0/windows.txt
+/tmp/w31/tests/no-numbers/bin/Release/net10.0/NoNumbers
+/tmp/w31/tests/no-numbers/bin/Release/net10.0/NoNumbers.deps.json
+/tmp/w31/tests/no-numbers/bin/Release/net10.0/NoNumbers.runtimeconfig.json
+/tmp/w31/tests/no-numbers/bin/Release/net10.0/NoNumbers.dll
+/tmp/w31/tests/no-numbers/bin/Release/net10.0/NoNumbers.pdb
+/tmp/w31/tests/no-numbers/obj/Release/net10.0/NoNumbers.GeneratedMSBuildEditorConfig.editorconfig
+/tmp/w31/tests/no-numbers/obj/Release/net10.0/NoNumbers.AssemblyInfoInputs.cache
+/tmp/w31/tests/no-numbers/obj/Release/net10.0/NoNumbers.AssemblyInfo.cs
+/tmp/w31/tests/no-numbers/obj/Release/net10.0/NoNumbers.csproj.CoreCompileInputs.cache
+/tmp/w31/tests/no-numbers/obj/Release/net10.0/NoNumbers.sourcelink.json
+/tmp/w31/tests/no-numbers/obj/Release/net10.0/NoNumbers.dll
+/tmp/w31/tests/no-numbers/obj/Release/net10.0/refint/NoNumbers.dll
+/tmp/w31/tests/no-numbers/obj/Release/net10.0/NoNumbers.pdb
+/tmp/w31/tests/no-numbers/obj/Release/net10.0/NoNumbers.genruntimeconfig.cache
+/tmp/w31/tests/no-numbers/obj/Release/net10.0/ref/NoNumbers.dll

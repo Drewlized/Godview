@@ -70,8 +70,8 @@ def settle():
     end=time.time()+90;time.sleep(.3)
     while time.time()<end and (v:=view())["busy"] and not v["review"]:time.sleep(.05)
     time.sleep(1.2);return view()
-RISKY=("Sell shares","Sell now","Tweet","Repost","Go live","Issue refund","Squash and merge","Push","Release","End meeting for all","Make public","Void invoice","Finalize","Cast vote","Decline offer","Claim")
-QUICK=("Settings","Next","Refresh","Print")
+RISKY=("Sell shares","Sell now","Tweet","Repost","Go live","Issue refund","Squash and merge","Push","Release","End meeting for all","Make public","Void invoice","Finalize","Cast vote","Decline offer","Claim","Go live now","Sell 10 shares","Tweet (Ctrl+Enter)","Spin")
+QUICK=("Settings","Next","Refresh","Print","Release notes","Trade history")
 def aim():
     l,t,r,b=win32gui.GetWindowRect(win32gui.FindWindowEx(h,0,None,None));win32api.SetCursorPos(((l+r)//2,(t+b)//2));time.sleep(.3)
 pressed=0
