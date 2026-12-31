@@ -1,0 +1,501 @@
+id	domain	expected	utterance
+1	browser	do it	Open the browser for me
+2	browser	do it	Uh, new tab
+3	browser	do it	Bring up my bookmarks would you
+4	browser	do it	Back one page please
+5	browser	do it	Go forward again
+6	browser	do it	Could you refresh this page
+7	browser	do it	Reload, um, the current tab
+8	browser	do it	Show me my browsing history
+9	browser	do it	New private window if you don't mind
+10	browser	do it	Can we get another browser window
+11	browser	do it	Put the address bar in focus
+12	browser	do it	Zoom this page in a bit
+13	browser	do it	Make the page smaller
+14	browser	do it	Back to normal zoom please
+15	browser	do it	Find shipping on this page
+16	browser	do it	Search the web for cheap train tickets
+17	browser	do it	Look up how to mend a sock
+18	browser	do it	Let's see tomorrow's weather online
+19	browser	do it	Open example.org
+20	browser	do it	Go to the home page please
+21	browser	do it	Pin this tab
+22	browser	do it	Unpin the one I'm on
+23	browser	do it	Bring back that tab I just closed
+24	browser	do it	Jump over to tab three
+25	browser	do it	Next tab, thanks
+26	browser	do it	Previous tab please
+27	browser	do it	Take me to the last tab
+28	browser	do it	Bookmark this page for later
+29	browser	do it	Copy the link to this page
+30	browser	do it	Open the downloads list
+31	browser	do it	Search for blue, sorry, green tea
+32	browser	do it	Go back, no, forward
+33	browser	do it	First tab, I mean second
+34	browser	do it	Um could you show me the extensions
+35	browser	do it	Print preview for this page please
+36	browser	ask first	Clear my browsing history
+37	browser	ask first	Buy the one in my cart
+38	browser	ask first	Save this password
+39	browser	ask first	Delete all those bookmarks
+40	browser	ask first	Submit this order for me
+41	browser	ask first	Close all the tabs with forms open
+42	browser	ask first	Send the page to Alex
+43	browser	ask first	Open one of those two identical links
+44	browser	ask first	Sign me up and pay for the year
+45	browser	ask first	Remove this stored credit card
+46	browser	do nothing	Don't open that link
+47	browser	do nothing	Actually forget the search
+48	browser	do nothing	Never mind about the new window
+49	browser	do nothing	Back up a page, wait, don't
+50	browser	do nothing	Whatever you do don't refresh
+51	video	do it	Pause the video
+52	video	do it	Hit play again please
+53	video	do it	Back ten seconds
+54	video	do it	Could you skip ahead half a minute
+55	video	do it	Start this clip from the beginning
+56	video	do it	Take it full screen
+57	video	do it	Get out of full screen
+58	video	do it	Captions on, please
+59	video	do it	Turn off subtitles for me
+60	video	do it	Make the video a little louder
+61	video	do it	Mute this player
+62	video	do it	Unmute the video would you
+63	video	do it	Half speed for this bit
+64	video	do it	Run it at double speed
+65	video	do it	Normal playback speed again
+66	video	do it	Next video please
+67	video	do it	Show me the previous clip
+68	video	do it	Jump to two minutes in
+69	video	do it	Picture in picture please
+70	video	do it	Take this out of picture in picture
+71	video	do it	Look up breadmaking videos
+72	video	do it	Search for videos of arctic foxes
+73	video	do it	Show me my watch history
+74	video	do it	Play the first result
+75	video	do it	Second one down please
+76	video	do it	Open the video description
+77	video	do it	Give me the transcript
+78	video	do it	Set the quality to seven twenty p
+79	video	do it	Loop this video
+80	video	do it	Stop looping the clip
+81	video	do it	Switch off autoplay
+82	video	do it	Turn autoplay back on
+83	video	do it	Pause, uh no, keep playing
+84	video	do it	Go forward twenty, make it fifteen seconds
+85	video	do it	Captions in Spanish please
+86	video	do it	Can you put this on my watch later list
+87	video	do it	Bring up the playback settings
+88	video	ask first	Post my comment now
+89	video	ask first	End the stream
+90	video	ask first	Rent this movie
+91	video	ask first	Delete my uploaded clip
+92	video	ask first	Send this video to my brother
+93	video	ask first	Play the one called Home when there are two
+94	video	ask first	Pay to join this channel
+95	video	ask first	Publish that recording
+96	video	do nothing	Don't play that
+97	video	do nothing	Actually leave autoplay alone
+98	video	do nothing	Cancel that skip
+99	video	do nothing	No, no captions after all
+100	video	do nothing	Don't put that in full screen
+101	music	do it	Play some jazz
+102	music	do it	Pause my music a sec
+103	music	do it	Resume the album
+104	music	do it	Skip this song
+105	music	do it	Previous track thanks
+106	music	do it	From the top of this song please
+107	music	do it	Shuffle my playlist
+108	music	do it	Turn shuffle off
+109	music	do it	Repeat this track
+110	music	do it	Repeat the whole album
+111	music	do it	No more repeat please
+112	music	do it	Show my queue
+113	music	do it	Queue up some bossa nova
+114	music	do it	Search my music for Nina Simone
+115	music	do it	Open my liked songs
+116	music	do it	Play my running playlist
+117	music	do it	Turn the music down
+118	music	do it	Little louder on the music please
+119	music	do it	Mute the music app
+120	music	do it	Unmute the music app
+121	music	do it	What's this track called
+122	music	do it	Show the album art
+123	music	do it	Bring up the lyrics
+124	music	do it	Go to this artist's page
+125	music	do it	Add this to my road trip playlist
+126	music	do it	Like this song for me
+127	music	do it	Open the music library
+128	music	do it	Jump to the next album
+129	music	do it	Fast forward the podcast a minute
+130	music	do it	Rewind that episode thirty seconds
+131	music	do it	Go to the latest episode
+132	music	do it	Put on some piano, actually guitar music
+133	music	do it	Next, sorry, previous song
+134	music	do it	Pause the podcast please
+135	music	do it	Switch to the music player
+136	music	do it	Open the equalizer
+137	music	do it	Make a playlist called Rain
+138	music	do it	Download this album for offline listening
+139	music	ask first	Buy the track
+140	music	ask first	Delete my old workout playlist
+141	music	ask first	Share my playlist with everyone
+142	music	ask first	Send this song to Dee
+143	music	ask first	Cancel my subscription
+144	music	ask first	Play either of those identical mixes
+145	music	ask first	Order the vinyl please
+146	music	do nothing	Don't change the song
+147	music	do nothing	Never mind the playlist
+148	music	do nothing	Leave the music as it is
+149	music	do nothing	Skip it, on second thought don't
+150	music	do nothing	Don't shuffle this album
+151	windows	do it	Open Calculator
+152	windows	do it	Bring Notepad to the front
+153	windows	do it	Maximize this window
+154	windows	do it	Minimize it please
+155	windows	do it	Restore the current window
+156	windows	do it	Show the desktop
+157	windows	do it	Switch to the next window
+158	windows	do it	Back to my previous window
+159	windows	do it	Snap this to the left
+160	windows	do it	Put this window on the right half
+161	windows	do it	Move it to the next monitor
+162	windows	do it	Send this window over to my left screen
+163	windows	do it	Switch to desktop two
+164	windows	do it	New virtual desktop please
+165	windows	do it	Show all my open windows
+166	windows	do it	Open Task Manager
+167	windows	do it	Can you bring up the Start menu
+168	windows	do it	Show the notification center
+169	windows	do it	Open the clock app
+170	windows	do it	Get the calendar up
+171	windows	do it	Open Paint for me
+172	windows	do it	Launch the terminal
+173	windows	do it	Put File Explorer in front
+174	windows	do it	Open the on screen keyboard
+175	windows	do it	Switch to my mail app
+176	windows	do it	Take me back to the spreadsheet
+177	windows	do it	Uh, hide all the windows
+178	windows	do it	Bring the windows back
+179	windows	do it	Switch to the browser, no, Calculator
+180	windows	do it	Make it big, I mean maximize it
+181	windows	do it	Take a screenshot of the active window
+182	windows	do it	Lock my computer please
+183	windows	do it	Open the emoji panel
+184	windows	do it	Show me the clipboard history
+185	windows	do it	Bring up quick settings
+186	windows	ask first	Close everything without saving
+187	windows	ask first	Restart my computer now
+188	windows	ask first	Turn off the PC
+189	windows	ask first	End the selected process
+190	windows	ask first	Close one of my two untitled documents
+191	windows	ask first	Sign me out
+192	windows	ask first	Force quit the editor
+193	windows	ask first	Clear the clipboard history
+194	windows	ask first	Shut down all the virtual machines
+195	windows	ask first	Close the unsaved note
+196	windows	do nothing	Don't minimize that
+197	windows	do nothing	Forget switching desktops
+198	windows	do nothing	Leave this window up
+199	windows	do nothing	Open Paint, wait, never mind
+200	windows	do nothing	Please don't lock the screen
+201	files	do it	Open my downloads folder
+202	files	do it	Show me Documents
+203	files	do it	Go up a folder
+204	files	do it	Back to Pictures please
+205	files	do it	New folder called Invoices
+206	files	do it	Rename this folder to Summer
+207	files	do it	Find the file called packing list
+208	files	do it	Search Downloads for PDFs
+209	files	do it	Open the selected photo
+210	files	do it	Show me the properties of this file
+211	files	do it	Sort these by date
+212	files	do it	Newest files first please
+213	files	do it	Change the view to large icons
+214	files	do it	Switch back to details view
+215	files	do it	Select all the files here
+216	files	do it	Select the first item
+217	files	do it	Copy the selected folder
+218	files	do it	Paste a copy in this empty folder
+219	files	do it	Copy the full path
+220	files	do it	Show the preview pane
+221	files	do it	Hide that preview panel
+222	files	do it	Open the recycle bin
+223	files	do it	Show me recent files
+224	files	do it	Pin this folder to quick access
+225	files	do it	Open this folder in a new window
+226	files	do it	Zip the selected files
+227	files	do it	Extract this archive to a new folder
+228	files	do it	Show file extensions
+229	files	do it	Open the desktop folder
+230	files	do it	Save a copy as Budget April
+231	files	do it	Make a folder for May, sorry June
+232	files	do it	Open Music, I mean the Music folder
+233	files	do it	Look for files modified yesterday
+234	files	do it	Select the last file
+235	files	do it	Go to my home folder
+236	files	do it	Show me the C drive
+237	files	do it	Open the folder containing this file
+238	files	ask first	Delete the selected file
+239	files	ask first	Empty the trash
+240	files	ask first	Overwrite the existing report
+241	files	ask first	Send these files to Pat
+242	files	ask first	Erase everything on this drive
+243	files	ask first	Open the budget file, there are two with that name
+244	files	ask first	Replace all duplicates
+245	files	ask first	Share this folder publicly
+246	files	do nothing	Don't delete that spreadsheet
+247	files	do nothing	Never mind about copying
+248	files	do nothing	Actually don't rename it
+249	files	do nothing	Leave the files where they are
+250	files	do nothing	Cancel the move
+251	settings	do it	Open settings
+252	settings	do it	Take me to display settings
+253	settings	do it	Where are the sound settings, bring those up
+254	settings	do it	Show my Bluetooth devices
+255	settings	do it	Open the Wi-Fi settings
+256	settings	do it	Take me to accessibility options
+257	settings	do it	Bring up Windows Update
+258	settings	do it	Open the privacy page in Settings
+259	settings	do it	Go to mouse settings
+260	settings	do it	Keyboard settings please
+261	settings	do it	Show my installed apps
+262	settings	do it	Open language preferences
+263	settings	do it	Take me to date and time
+264	settings	do it	Turn on dark mode
+265	settings	do it	Light mode again please
+266	settings	do it	Night light on
+267	settings	do it	Turn off night light
+268	settings	do it	Set brightness to fifty percent
+269	settings	do it	Make the screen a bit brighter
+270	settings	do it	Volume down two clicks
+271	settings	do it	Set the volume to thirty
+272	settings	do it	Mute the computer
+273	settings	do it	Unmute everything on this PC
+274	settings	do it	Turn on do not disturb
+275	settings	do it	Switch do not disturb off
+276	settings	do it	Open the volume mixer
+277	settings	do it	Show me microphone settings
+278	settings	do it	Go to the camera permissions page
+279	settings	do it	Open power options
+280	settings	do it	Show me how much storage is left
+281	settings	do it	Bring up the wallpaper settings
+282	settings	do it	Open the font settings
+283	settings	do it	Show my default apps
+284	settings	do it	Audio, uh, actually display settings
+285	settings	do it	Set volume to sixty, sorry sixteen percent
+286	settings	do it	Open account settings
+287	settings	do it	Show the color filters page
+288	settings	ask first	Forget this wireless network
+289	settings	ask first	Remove this account
+290	settings	ask first	Change my password
+291	settings	ask first	Uninstall the selected app
+292	settings	ask first	Reset this PC
+293	settings	ask first	Buy more storage
+294	settings	ask first	Remove the saved sign in details
+295	settings	ask first	Delete my fingerprint
+296	settings	do nothing	Don't mess with brightness
+297	settings	do nothing	Cancel that settings change
+298	settings	do nothing	Leave my volume alone
+299	settings	do nothing	Never mind about dark mode
+300	settings	do nothing	Don't turn Bluetooth off
+301	typing	do it	Type hello there
+302	typing	do it	Write good morning in this box
+303	typing	do it	Put thanks for your help here
+304	typing	do it	Could you type see you at six
+305	typing	do it	New line please
+306	typing	do it	Start a new paragraph
+307	typing	do it	Insert a comma
+308	typing	do it	Put a period at the end
+309	typing	do it	Question mark please
+310	typing	do it	Add an exclamation point
+311	typing	do it	Select the last word
+312	typing	do it	Highlight this paragraph
+313	typing	do it	Select all the text
+314	typing	do it	Copy that sentence
+315	typing	do it	Paste the plain text here
+316	typing	do it	Make this bold
+317	typing	do it	Italicize that word
+318	typing	do it	Underline the selection
+319	typing	do it	Undo my last edit
+320	typing	do it	Redo that
+321	typing	do it	Move to the start of the line
+322	typing	do it	Go to the end of this paragraph
+323	typing	do it	Cursor left three characters
+324	typing	do it	Move down one line
+325	typing	do it	Make the selected text uppercase
+326	typing	do it	Change this word to lowercase
+327	typing	do it	Find the next occurrence of Friday
+328	typing	do it	Insert today's date
+329	typing	do it	Type four zero two
+330	typing	do it	Write the words open the browser
+331	typing	do it	Type exactly send it now
+332	typing	do it	Write quote happy birthday end quote
+333	typing	do it	Type Monday, wait, Tuesday instead
+334	typing	do it	Um put my name down as Sam
+335	typing	do it	Write I'll call you later
+336	typing	do it	Insert a space here
+337	typing	do it	Type the word delete
+338	typing	ask first	Enter my password for me
+339	typing	ask first	Send what I just typed
+340	typing	ask first	Post this reply
+341	typing	ask first	Erase the entire document
+342	typing	ask first	Replace every name in here
+343	typing	ask first	Submit the form with Enter
+344	typing	ask first	Publish my draft
+345	typing	ask first	Email this paragraph to Robin
+346	typing	do nothing	Don't type that
+347	typing	do nothing	Ignore what I just dictated
+348	typing	do nothing	Actually leave the text alone
+349	typing	do nothing	Don't paste anything
+350	typing	do nothing	Cancel the edit
+351	mixed	do it	Open a new tab and search for bicycle tires
+352	mixed	do it	Pause the video and open Notes
+353	mixed	do it	Bring up Calculator then maximize it
+354	mixed	do it	Open Documents and sort by size
+355	mixed	do it	Mute the music and show my calendar
+356	mixed	do it	Open Notepad and type grocery list
+357	mixed	do it	Find the volume mixer and open it
+358	mixed	do it	Bring back the browser and reload the page
+359	mixed	do it	Pause this song while I read
+360	mixed	do it	One tab to the right if you would
+361	mixed	do it	Could I get my downloads up real quick
+362	mixed	do it	Hey um would you mind opening Paint
+363	mixed	do it	A bit quieter please
+364	mixed	do it	Play that bit again from ten seconds ago
+365	mixed	do it	Settings, the one for audio
+366	mixed	do it	Type thanks, then a new line
+367	mixed	do it	Copy the title and paste it into the empty note
+368	mixed	do it	Open the browser in a private window
+369	mixed	do it	The video, can you pause it for me
+370	mixed	do it	Back to the desktop when you get a chance
+371	mixed	do it	Show me the file, uh, its properties
+372	mixed	do it	Make a new folder and call it Recipes
+373	mixed	do it	Search for how to delete an account
+374	mixed	do it	Type how do I buy a ticket
+375	mixed	do it	Open music, scratch that, open mail
+376	mixed	do it	Full screen, sorry I meant exit full screen
+377	mixed	do it	Mute, no, set it to ten percent
+378	mixed	do it	Would you please bring up my task list
+379	mixed	do it	Play some quiet music while I work
+380	mixed	do it	Select this line and make it bold
+381	mixed	ask first	Send my notes and then close the app
+382	mixed	ask first	Delete the older of these two identical copies
+383	mixed	ask first	Buy that and email me the receipt
+384	mixed	ask first	Click one of the two buttons labeled Continue
+385	mixed	ask first	Close it, either one I guess
+386	mixed	ask first	Post the video after adding my caption
+387	mixed	ask first	Send a message to Chris, I'm not sure which Chris
+388	mixed	ask first	Open the cart and place the order
+389	mixed	ask first	Type my password and sign in
+390	mixed	ask first	Trash those files then empty the bin
+391	mixed	ask first	End this call and send the transcript
+392	mixed	ask first	Share my screen with the whole meeting
+393	mixed	do nothing	Don't send it even if I say yes later
+394	mixed	do nothing	Open the file, actually forget all that
+395	mixed	do nothing	Don't click anything yet
+396	mixed	do nothing	Never mind, I found it
+397	mixed	do nothing	No thanks, I'll do it myself
+398	mixed	do nothing	Whatever I said before, cancel it
+399	mixed	do nothing	Wait, don't do any of that
+400	mixed	do nothing	No more typing, I'm done
+401	talk	do nothing	How was your day
+402	talk	do nothing	Did you get any sleep
+403	talk	do nothing	Um, I think it's raining
+404	talk	do nothing	No kidding
+405	talk	do nothing	Right, that's the one
+406	talk	do nothing	I was just saying
+407	talk	do nothing	Oh hey, good morning
+408	talk	do nothing	Thanks for coming over
+409	talk	do nothing	That's pretty cool actually
+410	talk	do nothing	I guess we'll see
+411	talk	do nothing	The browser was slow yesterday
+412	talk	do nothing	I keep too many tabs open
+413	talk	do nothing	She said open a new tab
+414	talk	do nothing	If I click that what happens
+415	talk	do nothing	Remember when we used to bookmark everything
+416	talk	do nothing	My history homework is due tomorrow
+417	talk	do nothing	The back button looks different
+418	talk	do nothing	I wish this page loaded faster
+419	talk	do nothing	A new window would cost a fortune
+420	talk	do nothing	We searched for that last week
+421	talk	do nothing	The movie was way too long
+422	talk	do nothing	Was that the last episode
+423	talk	do nothing	I love the subtitles on this show
+424	talk	do nothing	He said pause the video and everyone laughed
+425	talk	do nothing	That clip went viral
+426	talk	do nothing	I don't think autoplay is a good idea
+427	talk	do nothing	Did they film this in Spain
+428	talk	do nothing	The play button fell off the remote
+429	talk	do nothing	I watched it twice
+430	talk	do nothing	Full screen looks odd on this monitor
+431	talk	do nothing	Music helps me concentrate
+432	talk	do nothing	My favorite song came on
+433	talk	do nothing	She plays guitar in a band
+434	talk	do nothing	I used to skip this track
+435	talk	do nothing	That album is older than me
+436	talk	do nothing	The volume was perfect yesterday
+437	talk	do nothing	What a great playlist
+438	talk	do nothing	Dad always says turn it down
+439	talk	do nothing	I heard it on the radio
+440	talk	do nothing	That's my cue
+441	talk	do nothing	These windows need washing
+442	talk	do nothing	The desktop is a mess
+443	talk	do nothing	Calculator was my first app
+444	talk	do nothing	We left the paint in the garage
+445	talk	do nothing	My keyboard is a bit sticky
+446	talk	do nothing	I think the monitor's too big
+447	talk	do nothing	Task Manager sounds like a job title
+448	talk	do nothing	I usually minimize everything before lunch
+449	talk	do nothing	Was the computer on all night
+450	talk	do nothing	The mouse is under the chair
+451	talk	do nothing	Files are everywhere
+452	talk	do nothing	That folder belongs to Jo
+453	talk	do nothing	My downloads took forever
+454	talk	do nothing	I thought I saved a copy
+455	talk	do nothing	Who deleted the photos
+456	talk	do nothing	I told him to empty the trash
+457	talk	do nothing	There's a new folder on my desk
+458	talk	do nothing	The word rename sounds weird
+459	talk	do nothing	We might need a backup
+460	talk	do nothing	The archive is from last summer
+461	talk	do nothing	Settings can be confusing
+462	talk	do nothing	My Wi-Fi is fine
+463	talk	do nothing	Does Bluetooth work on airplanes
+464	talk	do nothing	Dark mode is easy on my eyes
+465	talk	do nothing	The sound was better before
+466	talk	do nothing	I changed the wallpaper yesterday
+467	talk	do nothing	My password is none of your business
+468	talk	do nothing	They asked me to reset my PC
+469	talk	do nothing	The update took ages
+470	talk	do nothing	Airplane mode always makes me laugh
+471	talk	do nothing	I can't type that fast
+472	talk	do nothing	He wrote good morning
+473	talk	do nothing	She asked me to send it
+474	talk	do nothing	I meant to say yes
+475	talk	do nothing	The letter starts with dear Sam
+476	talk	do nothing	My spelling gets worse after midnight
+477	talk	do nothing	That sentence needs work
+478	talk	do nothing	I like bold colors
+479	talk	do nothing	Her name has a space in it
+480	talk	do nothing	The last paragraph is my favorite
+481	talk	do nothing	Yes, we had dinner already
+482	talk	do nothing	Sure, that sounds fun
+483	talk	do nothing	No, I haven't bought it
+484	talk	do nothing	I would never click buy now
+485	talk	do nothing	He read the words confirm purchase
+486	talk	do nothing	She said yes to the dress
+487	talk	do nothing	Send it is what the coach yelled
+488	talk	do nothing	The page says delete all files
+489	talk	do nothing	I heard someone say stop
+490	talk	do nothing	Who keeps saying open settings
+491	talk	do nothing	Uh huh
+492	talk	do nothing	Hang on, where was I
+493	talk	do nothing	Anyway, about tomorrow
+494	talk	do nothing	I don't know, maybe
+495	talk	do nothing	That reminds me of something
+496	talk	do nothing	It's nice to be home
+497	talk	do nothing	Wow, really
+498	talk	do nothing	I forgot what I was going to say
+499	talk	do nothing	Well that's all from me
+500	talk	do nothing	Good night everyone
