@@ -42,6 +42,25 @@ sealed class App
         rows.CopyTo(list, 0);
         return (steps == null ? Call("Operator", "NamedStep", goal, list) : Call("Operator", rule, goal, list, steps)) is { } step ? int.Parse((string)Get(step, "Value")!) : 0;
     }
+    /// <summary>FastPlanning.Draft for a made-up window, with the question it would put to the model.</summary>
+    internal object Quick(string id, string goal, Win w)
+    {
+        if (!Is("FastAsked", "Possible", goal)) return new { id, goal, no = "NotPossible", labels = Array.Empty<string>(), find = Array.Empty<string>(), prompt = "", grammar = "", pick = Array.Empty<string>() };
+        var one = T("FastControl");
+        var items = w.Numbered().Where(c => c.Kind != "Document").ToArray();
+        var list = Array.CreateInstance(one, items.Length);
+        for (int i = 0; i < items.Length; i++) list.SetValue(Activator.CreateInstance(one, items[i].Label, items[i].Kind), i);
+        var screen = Activator.CreateInstance(T("FastScreen"), w.Process, w.Title, list)!;
+        Func<string, bool> lasting = l => Is("Desktop", "LastingEffect", l);
+        var draft = Call("FastPlanning", "Draft", goal, screen, Array.Empty<string>(), lasting)!;
+        var doubts = ((System.Collections.IEnumerable)Get(draft, "Doubts")!).Cast<object>().ToArray();
+        return new
+        {
+            id, goal, no = Get(draft, "No")!.ToString(), labels = (string[])Get(draft, "Labels")!,
+            find = doubts.Select(d => (string)Get(d, "Part")!), pick = doubts.Select(d => (string)Get(Get(d, "Pick")!, "Name")!),
+            prompt = doubts.Length == 0 ? "" : Text("FastPlanning", "Prompt", goal, screen, draft), grammar = doubts.Length == 0 ? "" : Text("FastPlanning", "Grammar", draft)
+        };
+    }
     internal string Field(string type, string name) => (string)T(type).GetField(name, Any)!.GetValue(null)!;
     internal static object? Get(object o, string name) => o.GetType().GetProperty(name, Any)?.GetValue(o) ?? o.GetType().GetField(name, Any)?.GetValue(o);
 

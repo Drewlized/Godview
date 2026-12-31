@@ -56,6 +56,18 @@ if (args.Contains("--filters"))
     }
     return;
 }
+if (args.Contains("--quick"))
+{
+    // What the quick press path makes of each request in its first window: pressed by the rules, a question for the
+    // model, or handed on to the router. One JSON line each, so that the question can be asked with and without an add-on.
+    foreach (var make in set)
+    {
+        var scene = make();
+        if (filter != "" && !Regex.IsMatch(scene.Id, filter)) continue;
+        Console.WriteLine(JsonSerializer.Serialize(app.Quick(scene.Id, scene.Goal, scene.Now())));
+    }
+    return;
+}
 if (args.FirstOrDefault(a => a.StartsWith("--say=")) is string say)
 {
     // Other sentences in the first window of a task: scene id, tab, sentence.
