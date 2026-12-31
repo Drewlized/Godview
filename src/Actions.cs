@@ -259,11 +259,12 @@ public static class Actions
     }
 
     // EM_REPLACESEL is directed at one verified editor. No simulated keystrokes, Enter, or clipboard changes.
-    internal static void ReplaceSelection(IntPtr edit, string text)
+    internal static void ReplaceSelection(IntPtr edit, string text, Action? beforeSend = null)
     {
         if (Class(edit) is not ("Edit" or "RichEditD2DPT" or "RICHEDIT50W" or "RichEdit20W") ||
             !IsWindowEnabled(edit) || (GetWindowLong(edit, -16) & 0x824) != 4)
             throw new InvalidOperationException("Place the cursor in a writable Notepad document and try again.");
+        beforeSend?.Invoke();
         if (SendMessageTimeout(edit, 0xC2, 1, text, 2, 2000, out _) == IntPtr.Zero)
             throw new InvalidOperationException("The editor didn’t confirm the insertion. Please check the document.");
     }

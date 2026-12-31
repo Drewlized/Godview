@@ -63,11 +63,23 @@ internal static class VirtualPointerTest
                 decoy.Visibility=Wpf.Visibility.Visible;ReplaceLink();window.UpdateLayout();
                 File.WriteAllText("pointer-ready-9","swapped");step++;return;
             }
+            if(step==12){
+                toggle.Visibility=Wpf.Visibility.Hidden;
+                foreach(string name in new[]{"First note","Second note"}){
+                    var field=new Controls.TextBox { Width=150, Height=32 };
+                    Uia.AutomationProperties.SetName(field,name);
+                    Controls.Canvas.SetLeft(field,name=="First note"?30:210);
+                    Controls.Canvas.SetTop(field,90);
+                    panel.Children.Add(field);
+                }
+                window.UpdateLayout();pump.Stop();
+                File.WriteAllText("pointer-ready-12","fields");return;
+            }
             if(step==10 || step==11){
                 links.Visibility=Wpf.Visibility.Hidden;
                 decoy.Width=330;decoy.Content=step==10?"Show recent projects":"Open project details";
                 window.UpdateLayout();
-                File.WriteAllText($"pointer-ready-{step}","wide");if(step++==11)pump.Stop();return;
+                File.WriteAllText($"pointer-ready-{step}","wide");step++;return;
             }
             if(step==7){
                 window.Left+=24;
@@ -121,10 +133,17 @@ internal static class VirtualPointerTest
                 button.Visible=false;decoy.Text="Replacement";decoy.Visible=true;decoy.BringToFront();form.Update();
                 File.WriteAllText("pointer-ready-9","swapped");step++;return;
             }
+            if(step==12){
+                checkbox.Visible=false;
+                foreach(string name in new[]{"First note","Second note"})
+                    form.Controls.Add(new Forms.TextBox { AccessibleName=name, Width=150, Location=new Point(name=="First note"?30:210,90) });
+                form.Update();pump.Stop();
+                File.WriteAllText("pointer-ready-12","fields");return;
+            }
             if(step==10 || step==11){
                 decoy.Width=330;decoy.Text=step==10?"Show recent projects":"Open project details";
                 form.Update();
-                File.WriteAllText($"pointer-ready-{step}","wide");if(step++==11)pump.Stop();return;
+                File.WriteAllText($"pointer-ready-{step}","wide");step++;return;
             }
             if(step==7){
                 form.Left+=24;
@@ -263,6 +282,69 @@ internal static class VirtualPointerTest
                new CancellationToken(true))!="")
             throw new Exception("Stale or canceled wide control hint accepted");
         File.AppendAllText(log,$"\nWIDE width={wideAfter.Bounds.Width} stable=1 stale-refused=1 fresh=1");
+        change(12);
+        MeasureKeyboard(handle,log);
+    }
+
+    // Swap focus inside the final input callback, including WPF fields sharing a window handle.
+    static void MeasureKeyboard(IntPtr handle,string log){
+        var root=Uia.AutomationElement.FromHandle(handle);
+        Uia.AutomationElement Field(string name)=>root.FindFirst(Uia.TreeScope.Descendants,
+            new Uia.PropertyCondition(Uia.AutomationElement.NameProperty,name)) ?? throw new Exception("Missing "+name);
+        var first=Field("First note");
+        var second=Field("Second note");
+        Uia.ValuePattern Value(Uia.AutomationElement field)=>(Uia.ValuePattern)field.GetCurrentPattern(Uia.ValuePattern.Pattern);
+        string Read(Uia.AutomationElement field)=>Value(field).Current.Value;
+        void Focus(Uia.AutomationElement field){
+            field.SetFocus();
+            if(!SpinWait.SpinUntil(()=>Uia.AutomationElement.FocusedElement is {} f && Uia.Automation.Compare(f,field),1500))
+                throw new Exception("Fixture did not change focus");
+        }
+        void Expect(string expected){
+            if(!SpinWait.SpinUntil(()=>Read(first)==expected,1500) || Read(second)!="")
+                throw new Exception("Unexpected keyboard delivery");
+        }
+        foreach(string action in new[]{"type","key"}){
+            Focus(first);
+            Desktop.Inspect(handle);
+            bool moved=false,blocked=false;
+            try{
+                Desktop.Execute(handle,action,action=="type"?"wrong":"space",0,0,checkInput:done=>{
+                    if(!done){Focus(second);moved=true;}
+                });
+            }catch(InvalidOperationException ex)when(moved && ex.Message=="The input field changed."){blocked=true;}
+            if(!blocked)throw new Exception("Redirected "+action+" was not refused");
+            Expect("");
+        }
+        Focus(first);
+        Desktop.Inspect(handle);
+        var owner=new DraftEvidence();
+        if(Desktop.BindDraft(handle,owner,"type example","example")!=null)throw new Exception("Draft binding failed");
+        bool changed=false,refused=false;
+        try{
+            Desktop.Execute(handle,"type","example",0,0,draftOwner:owner,checkInput:done=>{
+                if(!done){Value(first).SetValue("mine");changed=true;}
+            });
+        }catch(InvalidOperationException ex)when(changed && ex.Message=="Draft field changed before writing."){refused=true;}
+        if(!refused)throw new Exception("Changed draft was not preserved");
+        Expect("mine");
+        Value(first).SetValue("");
+        Focus(first);
+        Desktop.Inspect(handle);
+        using var cancel=new CancellationTokenSource();
+        try{
+            Desktop.Execute(handle,"type","late",0,0,cancel.Token,checkInput:_=>cancel.Cancel());
+            throw new Exception("Canceled typing was not refused");
+        }catch(OperationCanceledException)when(cancel.IsCancellationRequested){}
+        Expect("");
+        Desktop.Execute(handle,"type","ok",0,0);
+        Expect("ok");
+        Desktop.Inspect(handle);
+        Desktop.Execute(handle,"key","space",0,0);
+        Expect("ok ");
+        if(!Desktop.InsertFocused(handle,"again",default))throw new Exception("Focused dictation refused");
+        Expect("ok again");
+        File.AppendAllText(log,"\nKEYBOARD redirected-refused=2 draft-preserved=1 canceled=1 recovered=3 decoy=0");
     }
 
     // Same offset and size as a wide command. Compare equal regions so neither

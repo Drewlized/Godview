@@ -1440,22 +1440,25 @@ public static partial class Desktop
             var kind=focus.Current.ControlType;
             if(kind!=ControlType.Edit && kind!=ControlType.Document && kind!=ControlType.ComboBox)
                 throw Error("Select an editable text field first.");
-            var keys=value.SelectMany(ch=>new[]{Key(0,4,ch),Key(0,6,ch)}).ToArray();
             if(!Automation.Compare(focus,AutomationElement.FocusedElement) || !InWindow(hwnd,focus)) throw Error("The input field changed.");
             token.ThrowIfCancellationRequested();
             RequireFocus(hwnd);
+            BeforeInput();
             if(view.DraftLabel is {} label){
                 if(!ReferenceEquals(view,RequireView(hwnd)) || focus.Current.Name!=label || !focus.TryGetCurrentPattern(ValuePattern.Pattern,out var pattern) ||
                    ((ValuePattern)pattern).Current.Value!="")throw Error("Draft field changed before writing.");
                 token.ThrowIfCancellationRequested();
-                BeforeInput();if(!PutInto(hwnd,focus,value))Send(keys);
+                TypeInto(hwnd,focus,value,token,verifyDraft:()=>{
+                    if(focus.Current.Name!=label || ((ValuePattern)pattern).Current.Value!="")
+                        throw Error("Draft field changed before writing.");
+                });
                 DraftEvidence.ReadBack(()=>{
                     RequireFocus(hwnd);
                     var current=AutomationElement.FocusedElement;
                     if(current==null||!Automation.Compare(current,focus)||current.Current.IsPassword||current.Current.Name!=label)return null;
                     return ((ValuePattern)pattern).Current.Value;
                 },value,token);
-            }else {BeforeInput();if(!PutInto(hwnd,focus,value))Send(keys);}
+            }else TypeInto(hwnd,focus,value,token);
             ShowTyping(hwnd);
             return;
         }
@@ -1470,7 +1473,13 @@ public static partial class Desktop
         RequireFocus(hwnd);
         if(!Automation.Compare(focus,AutomationElement.FocusedElement))throw Error("The input field changed.");
         int ext=vk is >=33 and <=40 or 46?1:0;
-        BeforeInput();if(modifier==0) Send(Key(vk,ext),Key(vk,ext|2));
+        BeforeInput();
+        var nativeFocus=KeyboardFocus(hwnd,token);
+        if(!InWindow(hwnd,focus) || focus.Current.IsPassword || !focus.Current.IsEnabled || focus.Current.IsOffscreen ||
+           (view.ApprovedSearch!=null && SearchText(focus)!=view.ApprovedSearch))
+            throw Error("The input field changed.",StopReason.TargetChanged);
+        CheckKeyboardTarget(hwnd,focus,nativeFocus,token);
+        if(modifier==0) Send(Key(vk,ext),Key(vk,ext|2));
         else Send(Key(modifier,0),Key(vk,ext),Key(vk,ext|2),Key(modifier,2));
     }
 

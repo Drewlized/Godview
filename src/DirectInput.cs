@@ -32,22 +32,54 @@ public static partial class Desktop{
         }else if(a.Current.ControlType!=ControlType.Edit && ProcessName(pid) is not ("notepad" or "winword" or "wordpad"))return false;
         if(a.TryGetCurrentPattern(TextPattern.Pattern,out var pattern) && ((TextPattern)pattern).GetSelection().Any(r=>r.GetText(1).Length>0))return false;
         if(look)return true; // Only asked whether the cursor is in a text box.
-        var keys=text.SelectMany(ch=>new[]{Key(0,4,ch),Key(0,6,ch)}).ToArray();
-        ct.ThrowIfCancellationRequested();RequireFocus(h);
-        if(!InWindow(h,a) || !Automation.Compare(a,AutomationElement.FocusedElement))throw Error("Focus changed before typing.");
-        if(!PutInto(h,a,text))Send(keys);
+        TypeInto(h,a,text,ct,dictatedLabel:label);
         return true;
     }
-    // Windows 11's Notepad turns letters into other letters when many keys arrive at once, even eight of them. Its box
-    // takes the whole text as one message, which replaces what is selected, as typing would. Other apps get keys.
-    static bool PutInto(IntPtr h,AutomationElement box,string text){
+
+    // A provider or an input callback can wait while the user switches fields.
+    // Check both UIA (including controls sharing one HWND) and the native focus.
+    static IntPtr KeyboardFocus(IntPtr h,CancellationToken ct){
+        ct.ThrowIfCancellationRequested();
+        RequireFocus(h);
         var gui=new FocusInfo{Size=Marshal.SizeOf<FocusInfo>()};
-        if(!GetGUIThreadInfo(GetWindowThreadProcessId(h,out _),ref gui) || gui.Focus==0)return false;
-        var kind=new StringBuilder(64);GetClassName(gui.Focus,kind,kind.Capacity);
-        if(kind.ToString()!="RichEditD2DPT")return false;
-        // The box that Windows sends the keys to must be the one that was checked.
-        if(GetAncestor(gui.Focus,2)!=h || box.Current.NativeWindowHandle is var n && n!=0 && n!=gui.Focus)throw Error("The input field changed.");
-        Actions.ReplaceSelection(gui.Focus,text);return true;
+        if(!GetGUIThreadInfo(0,ref gui) || gui.Active!=h || gui.Focus==0 || gui.Menu!=0 ||
+           GetAncestor(gui.Focus,2)!=h || GetForegroundWindow()!=h)
+            throw Error("Focus changed before input.",StopReason.TargetChanged);
+        return gui.Focus;
+    }
+    static void CheckKeyboardTarget(IntPtr h,AutomationElement box,IntPtr expected,CancellationToken ct){
+        ct.ThrowIfCancellationRequested();
+        var current=AutomationElement.FocusedElement;
+        if(current==null || !Automation.Compare(box,current) || KeyboardFocus(h,ct)!=expected)
+            throw Error("The input field changed.",StopReason.TargetChanged);
+        ct.ThrowIfCancellationRequested();
+    }
+    static void TypeInto(IntPtr h,AutomationElement box,string text,CancellationToken ct,string? dictatedLabel=null,Action? verifyDraft=null){
+        var focus=KeyboardFocus(h,ct);
+        var kind=new StringBuilder(64);GetClassName(focus,kind,kind.Capacity);
+        bool rich=kind.ToString()=="RichEditD2DPT";
+        if(!InWindow(h,box) || box.Current.IsPassword || !box.Current.IsEnabled || box.Current.IsOffscreen ||
+           (box.TryGetCurrentPattern(ValuePattern.Pattern,out var value) && ((ValuePattern)value).Current.IsReadOnly))
+            throw Error("The input field is no longer writable.");
+        if(dictatedLabel!=null && (box.Current.Name??"")!=dictatedLabel)throw Error("The input field changed.");
+        if(dictatedLabel!=null && box.TryGetCurrentPattern(TextPattern.Pattern,out var pattern) &&
+           ((TextPattern)pattern).GetSelection().Any(r=>r.GetText(1).Length>0))
+            throw Error("Text was selected before typing.");
+        void Ready(){
+            ct.ThrowIfCancellationRequested();
+            verifyDraft?.Invoke();
+            CheckKeyboardTarget(h,box,focus,ct);
+        }
+        // Windows 11 Notepad can scramble batched keys. Address its verified editor directly.
+        if(rich){
+            int n=box.Current.NativeWindowHandle;
+            if(n!=0 && n!=focus)throw Error("The input field changed.");
+            Actions.ReplaceSelection(focus,text,Ready);
+        }else{
+            var keys=text.SelectMany(ch=>new[]{Key(0,4,ch),Key(0,6,ch)}).ToArray();
+            Ready();
+            Send(keys);
+        }
     }
     [StructLayout(LayoutKind.Sequential)] struct FocusInfo{public int Size,Flags;public IntPtr Active,Focus,Capture,Menu,MoveSize,Caret;public int Left,Top,Right,Bottom;}
     [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread,ref FocusInfo info);
