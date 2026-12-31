@@ -56,6 +56,7 @@ public partial class Popup
             if(panel==opened){panel=null;panelWatch.Stop();}
         };
         opened.Show();PlacePanel(opened);opened.Activate();
+        if(!GraphicsGuard.Paused)Gpu.ReadAll();
         panelWatch.Start();
     }
     void PlacePanel(Window opened){

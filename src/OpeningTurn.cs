@@ -10,7 +10,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Moment=DrewOrbit.OpeningScore.MenuMoment;
-using Pixels=System.Drawing.Rectangle;
+using PixelBox=System.Drawing.Rectangle;
 
 namespace DrewOrbit;
 
@@ -37,14 +37,16 @@ public partial class Popup{
         try{
             // Whether the graphics driver failed today is known a moment after the start, and the first picture waits for it.
             await GraphicsGuard.Started;
+            bool quiet=openingWaits && openingChoice.Sound && await InCallNow(); // In a call only the picture plays.
             if(!openingWaits)return;openingWaits=false; // A request came first.
             // Something was asked in the meantime.
             if(Dispatcher.HasShutdownStarted || opening!=null || !IsVisible || !mini || modal || Live || session!=null || mode!=0)return;
             if(Openings.Next(openingChoice.Start,openingChoice.Last,Random.Shared.Next()) is not {} next)return;
             if((OpeningStage.OnBattery?"on battery":OpeningStage.Hindered(ReducedMotion)) is {} why){System.Diagnostics.Trace.WriteLine("Opening: "+why);return;}
             openingChoice=openingChoice with{Last=next.Id};
-            ShowWithOpening(PlayOpening(next,openingChoice.Sound));
-            if(openingChoice.Start==Openings.Mix)Save(); // So the next start brings another one, also after a crash.
+            ShowWithOpening(PlayOpening(next,openingChoice.Sound && !quiet));
+            // So the next start brings another one, also after a crash. The opening plays by now, so a problem here must not reach the catch below.
+            if(openingChoice.Start==Openings.Mix)try{Save();}catch(Exception e){System.Diagnostics.Trace.WriteLine("Opening not saved: "+e.GetType().Name);}
         }catch(Exception e){System.Diagnostics.Trace.WriteLine("Opening: "+e.GetType().Name);opening=null;} // Never in the way of the start.
     }
     static OpeningStage PlayOpening(Opening next,bool sound){
@@ -140,20 +142,20 @@ public partial class Popup{
     }
 
     // --- The window and the small bar
-    static Pixels OnScreen(FrameworkElement e){
+    static PixelBox OnScreen(FrameworkElement e){
         var a=e.PointToScreen(new(0,0));var z=e.PointToScreen(new(e.ActualWidth,e.ActualHeight));
-        return Pixels.FromLTRB((int)Math.Round(a.X),(int)Math.Round(a.Y),(int)Math.Round(z.X),(int)Math.Round(z.Y));
+        return PixelBox.FromLTRB((int)Math.Round(a.X),(int)Math.Round(a.Y),(int)Math.Round(z.X),(int)Math.Round(z.Y));
     }
-    (Pixels Bar,Pixels Orb,Pixels Whole)? barSpot;Pixels? menuSpot;
+    (PixelBox Bar,PixelBox Orb,PixelBox Whole)? barSpot;PixelBox? menuSpot;
     // Where the bar and the menu are, or would be on this display.
     void SeeSpots(){
         if(!IsVisible || PanelRoot.ActualWidth<1)return;
         if(!mini){menuSpot=OnScreen(PanelRoot);return;}
         if(MiniBar.ActualWidth<1 || MiniArt.ActualWidth<1)return;
-        var bar=OnScreen(MiniBar);var orb=OnScreen(MiniArt);barSpot=(bar,orb,Pixels.Union(bar,orb));
+        var bar=OnScreen(MiniBar);var orb=OnScreen(MiniArt);barSpot=(bar,orb,PixelBox.Union(bar,orb));
     }
     // Without a bar on the screen the light comes from the nearest corner of the display.
-    static Pixels Corner(Pixels window,Pixels area){
+    static PixelBox Corner(PixelBox window,PixelBox area){
         int x=window.X+window.Width/2<area.X+area.Width/2?area.Left:area.Right,y=window.Y+window.Height/2<area.Y+area.Height/2?area.Top:area.Bottom;
         return new(x-20,y-20,40,40);
     }
@@ -162,7 +164,7 @@ public partial class Popup{
         UpdateLayout();SeeSpots();
         double k=VisualTreeHelper.GetDpi(this).DpiScaleX;var here=OnScreen(PanelRoot);
         var area=System.Windows.Forms.Screen.FromRectangle(here).WorkingArea;
-        Pixels At(double x,double y,double w,double h)=>new((int)(area.X+area.Width/2d+x*k),(int)(area.Y+y*k),(int)(w*k),(int)(h*k));
+        PixelBox At(double x,double y,double w,double h)=>new((int)(area.X+area.Width/2d+x*k),(int)(area.Y+y*k),(int)(w*k),(int)(h*k));
         // A place from another display is of no use.
         var bar=barSpot is {} b && area.Contains(b.Whole)?b:(At(-100,159,200,36),At(-119,14,238,153),At(-119,14,238,181));
         // The window can be larger than when it was last seen, for example on another display.
@@ -205,8 +207,8 @@ public partial class Popup{
     static Brush Barely(){var b=new SolidColorBrush(Color.FromArgb(2,0,0,0));b.Freeze();return b;}
     void ShowAllOfMenu(){PanelRoot.OpacityMask=null;PanelRoot.Opacity=1;Background=null;}
     // A picture of the menu or the bar goes away. The window itself is already changed or hidden.
-    readonly record struct Before(ImageSource Picture,Pixels Where);
-    BitmapSource PictureOfMenu(Pixels where){
+    readonly record struct Before(ImageSource Picture,PixelBox Where);
+    BitmapSource PictureOfMenu(PixelBox where){
         double k=VisualTreeHelper.GetDpi(this).DpiScaleX;
         var picture=new RenderTargetBitmap(where.Width,where.Height,96*k,96*k,PixelFormats.Pbgra32);picture.Render(PanelRoot);picture.Freeze();return picture;
     }
@@ -227,7 +229,7 @@ public partial class Popup{
             MenuOverlay.Spots? Find(){
                 if(IsVisible && mini)return Spots() is {} s?s with{Panel=was.Where}:null;
                 if(corner){var to=Corner(was.Where,area);return new(was.Where,to,to,to);}
-                Pixels At(double x,double y,double w,double h)=>new((int)(area.X+area.Width/2d+x*k),(int)(area.Y+y*k),(int)(w*k),(int)(h*k));
+                PixelBox At(double x,double y,double w,double h)=>new((int)(area.X+area.Width/2d+x*k),(int)(area.Y+y*k),(int)(w*k),(int)(h*k));
                 var b=barSpot is {} seen && area.Contains(seen.Whole)?seen:(At(-100,159,200,36),At(-119,14,238,153),At(-119,14,238,181));
                 return new(was.Where,b.Item1,b.Item2,b.Item3);
             }
@@ -237,10 +239,12 @@ public partial class Popup{
     }
     MenuOverlay NewMenuLight(){var light=new MenuOverlay();Closed+=(_,_)=>light.Dispose();return light;}
     static readonly Dictionary<(string,Moment),short[]?> menuSounds=new();
-    void MenuSound(MenuStyle style,Moment moment){
+    async void MenuSound(MenuStyle style,Moment moment){
         // Not into an open microphone.
         if(!openingChoice.Sound || Live || mode is 1 or 3)return;
         if(!menuSounds.TryGetValue((style.Id,moment),out var pcm))menuSounds[(style.Id,moment)]=pcm=OpeningScore.Render(style,moment);
-        if(pcm!=null)OpeningSound.Play(pcm);
+        if(pcm==null || await InCallNow())return;
+        // The microphone may have opened during that look.
+        if(openingChoice.Sound && !Live && mode is not (1 or 3))OpeningSound.Play(pcm);
     }
 }

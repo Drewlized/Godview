@@ -128,9 +128,73 @@ FastPlan Three()=>Plan(new FastStep("Library","Albums"),new FastStep("Albums","R
 {
     var desk=new Desk();desk.Show("Library",R(10,10,80,20));
     // Moves during the last pause before the press.
-    int holds=0;desk.OnHold=()=>{if(++holds==3)desk.Move("Library",R(10,400,80,20));return Task.CompletedTask;};
+    int holds=0;desk.OnHold=()=>{if(++holds==2)desk.Move("Library",R(10,400,80,20));return Task.CompletedTask;};
     Go(desk,Plan(new FastStep("Library")));
     Check(desk.Boxes.SequenceEqual([R(10,400,80,20)]),"a control that moves at the last moment is found again first");
+}
+foreach(int may in new[]{0,60,100,300}){
+    var desk=new Desk{MayMs=may};desk.Show("Library",R(10,10,80,20));
+    Go(desk,Plan(new FastStep("Library","",false)));
+    Check(desk.Pressed.Count==1 && desk.PressedAt[0]>=Math.Max(FastLoop.SteadyMs,may) && desk.PressedAt[0]<Math.Max(FastLoop.SteadyMs,may)+60,$"the app's checks of {may} ms run while the button settles: pressed after {desk.PressedAt[0]} ms");
+}
+foreach(int ms in new[]{60,150,300,500})foreach(int step in new[]{20,30,50,70,110}){
+    // Sliding all through the app's own checks, for longer than two refusals would last.
+    var desk=new Desk{MayMs=ms};desk.Show("Library",R(10,10,80,20));
+    for(int i=1;i*step<=1000;i++){int y=10+i*10;desk.Clock.At(i*step,()=>desk.Move("Library",R(10,y,80,20)));}
+    int last=10+1000/step*10;
+    var r=Go(desk,Plan(new FastStep("Library","",false)));
+    Check(desk.Boxes.SequenceEqual([R(10,last,80,20)]) && desk.PressedAt[0]>=1000/step*step+FastLoop.SteadyMs,$"checks of {ms} ms, one that moves every {step} ms is pressed once, where it stops: {r.Why} at {(desk.PressedAt.Count>0?desk.PressedAt[0]:-1)}");
+}
+// The next button shows that the press worked.
+foreach(bool tells in new[]{false,true})foreach(bool busy in new[]{false,true}){
+    var desk=new Desk{Tells=tells};desk.Show("Library",R(10,10,80,20));desk.On["Albums"]=desk.Change;
+    desk.On["Library"]=()=>{long t=desk.Clock.Now;desk.Clock.At(t+80,()=>desk.Show("Albums",R(200,10,80,20)));if(busy)for(int i=1;i<60;i++)desk.Clock.At(t+i*50,desk.Change);};
+    var r=Go(desk,Plan(new FastStep("Library","",false),new FastStep("Albums","",false)));
+    long between=desk.PressedAt[1]-desk.PressedAt[0];
+    Check(r.Finished && desk.Pressed.SequenceEqual(["Library","Albums"]) && (tells?between<=80+2*FastLoop.Gap+FastLoop.SteadyMs+20:between>=80+FastLoop.StillMs),$"a button that a press brings up{(busy?", in a window that keeps changing":"")}{(tells?"":", when the window can't tell")}: pressed {between} ms later");
+}
+{
+    // The page is still loading. It brings up its own Albums, and only later what Library does.
+    var desk=new Desk{Web=true,MayMs=60};desk.Show("Library",R(10,10,80,20));desk.On["Albums"]=desk.Change;
+    for(int i=1;i<=6;i++)desk.Clock.At(i*50,desk.Change);
+    desk.On["Library"]=()=>{long t=desk.Clock.Now;for(int i=1;i<12;i++)desk.Clock.At(t+i*50,desk.Change);
+        desk.Clock.At(t+100,()=>desk.Show("Albums",R(200,10,80,20)));desk.Clock.At(t+600,()=>desk.Move("Albums",R(200,300,80,20)));};
+    var r=Go(desk,Plan(new FastStep("Library","",false),new FastStep("Albums","",false)));
+    Check(r.Finished && desk.Boxes[1]==R(200,300,80,20),"a page that is still loading brings up its own button: it waits until the page is still");
+}
+{
+    // A page that was still: the new button comes from the press.
+    var desk=new Desk{Web=true,MayMs=200};desk.Show("Library",R(10,10,80,20));desk.On["Albums"]=desk.Change;
+    desk.On["Library"]=()=>{long t=desk.Clock.Now;desk.Clock.At(t+80,()=>desk.Show("Albums",R(200,10,80,20)));for(int i=1;i<60;i++)desk.Clock.At(t+i*50,desk.Change);};
+    var r=Go(desk,Plan(new FastStep("Library","",false),new FastStep("Albums","",false)));
+    Check(r.Finished && desk.PressedAt[1]-desk.PressedAt[0]<=80+2*FastLoop.Gap+200+20,$"on a page that was still, it goes on at once: {desk.PressedAt[1]-desk.PressedAt[0]} ms");
+}
+{
+    // It was there all along, so it shows nothing. What the first press changes comes first.
+    var desk=new Desk();desk.Show("Library",R(10,10,80,20));desk.On["Albums"]=desk.Change;desk.Show("Albums",R(200,10,80,20));
+    desk.On["Library"]=()=>{long t=desk.Clock.Now;desk.Clock.At(t+20,desk.Change);desk.Clock.At(t+120,()=>desk.Move("Albums",R(200,300,80,20)));};
+    Go(desk,Plan(new FastStep("Library","",false),new FastStep("Albums","",false)));
+    Check(desk.Boxes.Count==2 && desk.Boxes[1]==R(200,300,80,20) && desk.PressedAt[1]-desk.PressedAt[0]>=120+FastLoop.StillMs,"a button that was there before is pressed only when the window is still");
+}
+{
+    // It shows up, slides on and stops.
+    var desk=new Desk{MayMs=60};desk.Show("Library",R(10,10,80,20));desk.On["Albums"]=desk.Change;
+    desk.On["Library"]=()=>{long t=desk.Clock.Now;desk.Clock.At(t+50,()=>desk.Show("Albums",R(200,10,80,20)));for(int i=1;i<=6;i++){int y=10+i*20;desk.Clock.At(t+50+i*40,()=>desk.Move("Albums",R(200,y,80,20)));}};
+    var r=Go(desk,Plan(new FastStep("Library","",false),new FastStep("Albums","",false)));
+    Check(r.Finished && desk.Boxes[1]==R(200,130,80,20) && desk.PressedAt[1]-desk.PressedAt[0]>=290+FastLoop.SteadyMs,"a button that comes up sliding is pressed once, where it stops");
+}
+{
+    var desk=new Desk{MayMs=60};desk.Show("Library",R(10,10,80,20));desk.On["Albums"]=desk.Change;
+    desk.On["Library"]=()=>{long t=desk.Clock.Now;desk.Clock.At(t+50,()=>desk.Show("Albums",R(200,10,80,20)));desk.Clock.At(t+130,()=>desk.Hide("Albums"));};
+    var r=Go(desk,Plan(new FastStep("Library","",false),new FastStep("Albums","",false)));
+    Check(!r.Finished && desk.Pressed.SequenceEqual(["Library"]),$"one that shows for a moment and goes is not pressed: {r.Why}");
+}
+{
+    // Two of them: nobody knows which one is meant.
+    var desk=new Desk();desk.Show("Library",R(10,10,80,20));desk.On["Albums"]=desk.Change;
+    desk.On["Library"]=()=>{desk.Show("Albums",R(200,10,80,20));desk.Show("Albums",R(200,300,80,20));};
+    var r=Go(desk,Plan(new FastStep("Library","",false),new FastStep("Albums","",false)));
+    Check(!r.Finished && desk.Pressed.SequenceEqual(["Library"]),$"two of the same that come up are left alone: {r.Why}");
 }
 {
     var desk=new Desk{Allowed=false};desk.Show("Library",R(10,10,80,20));
