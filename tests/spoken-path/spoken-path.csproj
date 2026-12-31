@@ -19,6 +19,7 @@
     <Compile Include="Stops.cs" Condition="Exists('$(Src)/RoomStop.cs')"/>
     <Compile Include="Joined.cs" Condition="Exists('$(Src)/VoiceTrust.cs')"/>
     <Compile Include="$(Src)/HeardOnce.cs" Condition="Exists('$(Src)/HeardOnce.cs')"/>
+    <Compile Include="$(Src)/Asked.cs" Condition="Exists('$(Src)/Asked.cs')"/>
     <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
     <Compile Include="$(IntermediateOutputPath)Fence.cs"/>
     <Compile Include="$(Src)/HeardRequest.cs"/>

@@ -46,6 +46,7 @@
     <Compile Include="$(Godview)/src/AutoLevel.cs"/>
     <Compile Include="$(Godview)/src/AppPaths.cs;$(Godview)/src/OldName.cs"/>
     <Compile Include="$(Godview)/src/MeantForMe.cs"/>
+    <Compile Include="$(Godview)/src/Asked.cs"/>
     <Compile Include="$(Godview)/src/NearVoice.cs"/>
     <Compile Include="$(Godview)/src/MeantWeights.cs"/>
     <Compile Include="$(Godview)/src/BarStory.cs"/>

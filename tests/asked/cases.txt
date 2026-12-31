@@ -728,7 +728,7 @@ talk	in the movie they open the box
 talk	open source software is great
 talk	play is important for children
 talk	closing time is at nine
-~talk	turn down for what
+talk	turn down for what
 talk	it opens at nine
 talk	the shop closes at six
 talk	my window is broken
@@ -852,7 +852,7 @@ talk	should we open a window or is it too cold now
 talk	should we close the deal now
 talk	shall we dance
 talk	shall we play chess sometime
-~talk	once you can walk, run
+talk	once you can walk, run
 talk	when you're done growing, stop eating so much
 talk	I closed it already, leave me alone
 talk	I'm fine, go to bed
@@ -860,7 +860,7 @@ talk	the dog barks, let him out later
 talk	sad story, move on
 ~talk	that's life, keep going
 talk	you are funny, keep it up
-~talk	good job, keep it up
+talk	good job, keep it up
 talk	thanks, call me later
 talk	I'm hungry, order something Tom
 talk	kids, stop it
@@ -877,7 +877,7 @@ talk	is this good, delete or keep
 talk	what does it mean, end task
 talk	why does it say, restart now
 talk	how come it asks, save changes
-~talk	what's the point, open source software
+talk	what's the point, open source software
 talk	why don't you like music
 talk	why don't they fix the elevator
 talk	why don't you move to a warmer city
@@ -1114,11 +1114,11 @@ talk	when the music stops everybody sits down
 talk	whenever I open the fridge the dog wakes up
 talk	opening a restaurant is hard work
 talk	sharing is caring
-~talk	save the date cards are expensive
-~talk	play dough dries out quickly
+talk	save the date cards are expensive
+talk	play dough dries out quickly
 talk	closing time is at ten
-~talk	run of the mill movies bore me
-~talk	ha, close enough
+talk	run of the mill movies bore me
+talk	ha, close enough
 talk	that was close
 talk	long story short, we missed the train
 talk	the neighbours have a new trampoline
@@ -1159,7 +1159,7 @@ talk	should we paint the kitchen green
 talk	can dogs see screens
 talk	playing chess helps me relax
 talk	updates always come at the worst time
-~talk	scroll wheels wear out
+talk	scroll wheels wear out
 talk	fine, whatever
 # Written before the check, never changed: requests
 ask	put cheese on the grocery list
@@ -1385,6 +1385,374 @@ ask	next month
 ask	edit menu, find
 ask	hey so I was wondering if you could open my notes
 ask	uh go to the uh the top of the page
+# First reviewer, round 32: what else lasts, and advice
+talk	is it possible to turn off the computer from here
+talk	would it be okay to clear the history
+talk	did you finish? Cancel the meeting
+talk	my mom is here, turn off the pc
+talk	she already paid, transfer the money
+talk	you might want to delete that
+talk	you should delete the old one
+talk	you need to send the form before friday
+talk	you could buy the red one
+talk	how about we sell the house
+talk	what about buying a new one
+talk	I want to delete my account but I don't know how
+talk	I need you to delete it when I say so
+# First reviewer, round 32: asked plainly
+ask	you can delete that now
+ask	can you remove this account
+ask	could you cancel my order
+ask	please clear the history
+ask	turn off the computer
+ask	I want to cancel this order
+ask	if you can, remove this page
+ask	this email is fine, send it
+ask	I don't need this anymore, remove it
+ask	remove the last word
+ask	move this file to the trash
+# Second reviewer, 31 December: talk
+talk	my sister always opens the window at night
+talk	I closed the account last week
+talk	he told me to delete everything and I said no
+talk	the door is open again
+talk	we should probably cancel the trip at some point
+talk	she keeps sending me pictures of her cat
+talk	I hate it when they play that song
+talk	nobody ever calls me back
+talk	you should have seen him try to park
+talk	dad used to turn the radio off during dinner
+talk	they're going to move the office to Leeds
+talk	I wonder if she'll buy the house
+talk	that shop opens at nine
+talk	the update broke my printer
+talk	I was about to send it when you walked in
+talk	yesterday I scrolled for like two hours
+talk	turn left at the church and you'll see it, she said
+talk	the movie starts slow but gets better
+talk	I don't think we need to print it
+talk	it won't let me log in and I'm sick of it
+talk	if it rains tomorrow we'll stay home
+talk	let me think about that for a second
+talk	just talking to my wife, ignore me
+talk	no no I meant the other guy
+talk	could be worse I guess
+talk	open minded people are rare
+talk	click bait everywhere these days
+talk	play dates are exhausting
+talk	close friends of mine live there
+talk	search parties found him at dawn
+talk	save your breath, he won't listen
+talk	delete that from your memory, I told him
+talk	copy that, over and out
+talk	send my love to your mum
+talk	move over, I can't see the screen
+talk	stop it, that tickles
+talk	turn around, there's something on your back
+talk	put your shoes on, we're late
+talk	pass me the salt
+talk	get out of the car, honey
+talk	turn the oven off please, the cake is burning
+talk	close the door behind you
+talk	hold on, someone's at the door
+talk	can you pick up the kids at four
+talk	could you hand me that cup
+talk	would you like some tea
+talk	do you want to go out tonight
+talk	have you eaten yet
+talk	shall we order pizza or cook
+talk	what do you think, should I wear the blue one
+talk	who left the lights on in the bathroom
+talk	why did you close the window, it's hot
+talk	did you send the invoice to Mark yesterday
+talk	are you playing football on Sunday
+talk	I can't believe they deleted the whole thread
+talk	he goes, open the box, and I'm like, no way
+talk	the teacher said write your name at the top
+talk	apparently you have to restart it twice
+talk	that button doesn't do anything
+talk	Chrome is eating all my memory
+talk	the volume is way too low in this video
+talk	it says click here to continue but nothing happens
+talk	someone should really tidy up this desktop
+talk	I used to play the guitar in a band
+talk	last time I pressed send it crashed
+talk	we play cards every Friday
+talk	my boss wants me to write a report by Monday
+~talk	I'd rather watch a movie than work
+talk	good morning everyone, let's get started
+talk	next slide please, says the guy every time
+# Second reviewer: the verb counts, not a name
+ask	I forgot my password, open the reset page
+ask	it's too long, open the last post
+ask	I'm lost, show me the answer
+ask	I'm hungry, show my orders
+ask	she's in there, open the share menu
+ask	it's blurry, open the format menu
+ask	that was fast, show me the order
+ask	I need the address, open her reply
+ask	this is boring, open the subscribe page
+ask	I'm confused, scroll to the answers
+ask	we got mail, open the sent folder
+ask	it's done, open the post office page
+ask	it's in there, show the blocked list
+ask	too many tabs, close the reset one
+ask	I'm bored, play Return to Sender
+ask	it's loud, stop the postman song
+ask	do you like jazz, play some
+ask	is it raining, open the weather app
+ask	did it work, show me
+ask	who sang this, play it again
+ask	how did I do, open the results
+ask	what a day, play something calm
+ask	isn't it late, dim the screen
+ask	have you got a minute, open my mail
+ask	is the kitchen light on, open the home app
+ask	were we in Rome, show me the photos
+ask	is this your best, make it bigger
+ask	are you there, open Chrome
+ask	are you listening, turn the volume down
+ask	was that a bug, reload the page
+ask	why is it so dark, turn the brightness up
+ask	who closed my window, open it again
+ask	did you close it, open it again
+ask	why did you close that, open it again
+# Second reviewer: requests
+ask	I can't hear it, louder please
+ask	it's too dark, brighten the screen
+ask	mind opening Spotify for me
+ask	any chance you could close these tabs
+ask	time to shut Chrome
+ask	get me to my inbox
+ask	let's have a look at the calendar
+ask	let's see what's in downloads
+ask	I want this in bold
+ask	this should be bold
+ask	make that a bit bigger would you
+ask	go ahead and submit it
+ask	alright now close it
+ask	yeah do that again
+ask	okay so open Excel and start a new sheet
+ask	um can you like scroll down a little
+ask	hey could you maybe turn that off
+ask	I was wondering if you could open my notes
+ask	do me a favor and mute this
+ask	would it be possible to zoom in
+ask	if you could open the settings that would be great
+ask	when you're done close the window
+ask	before you do anything save this
+ask	first save it then close it
+ask	I think you should open the other one
+ask	actually open the second one
+ask	not that one, the one below it
+ask	no, the other tab
+ask	wrong window, go back
+ask	oops undo that
+ask	that's not what I wanted, undo it
+ask	this song sucks, skip it
+ask	I'm bored, put something on
+ask	I'm hungry, find a pizza place nearby
+ask	I have a meeting at three, put it in my calendar
+ask	she sent me a file, find it
+ask	there's a typo in the title, fix it
+ask	the text is too small, make it bigger
+ask	these are too loud, turn them down
+ask	where did my downloads go, show me the folder
+ask	can you see the button in the corner, click it
+ask	don't close it, just minimize it
+ask	don't send it yet, save it as a draft
+ask	instead of Chrome use Edge
+ask	Spotify, play my liked songs
+ask	lights off, I mean dark mode
+ask	downloads folder please
+ask	new tab
+ask	dark mode on
+ask	next one
+ask	page down
+ask	to the top
+ask	I would appreciate it if you closed that ad
+ask	you can close that now
+ask	you may delete the first one
+ask	please don't let me forget the milk, add it to my list
+ask	how about we open the budget file
+ask	why not play some Beatles
+ask	want you to rename this file to budget
+ask	gonna need you to open the terminal
+ask	wanna watch something funny, open YouTube
+# Second reviewer: questions
+know	it's cold in here, what's the weather
+know	we're running late, how long to the airport
+know	what does this button do
+know	what's this error about
+know	is there an email from Tom
+know	did Anna write back
+know	how do I turn on dark mode
+know	why is my computer so slow
+# To know how, not to have it done
+talk	tell me how to delete a page
+talk	show me how to delete a page
+talk	explain how to restart the router
+talk	I need to know how to delete my account
+talk	could you delete my account if I asked
+talk	please stop opening windows
+talk	I want to know what happens if I close it
+# A no that is only about a part
+ask	open the file but don't print it
+ask	play the song but not too loud
+ask	not now, open it later
+# Words to somebody in the room
+talk	can you close the front door
+talk	close the window, there's a draft
+talk	could you hand me the scissors
+talk	put the kettle on
+talk	turn the lights off in the hallway, honey
+talk	stop pulling the dog's tail
+talk	can you check on the baby
+talk	open your mouth
+talk	close your eyes
+talk	bring me a glass of water
+talk	take your shoes off
+talk	sit still for a second
+talk	wait for me downstairs
+talk	don't touch that, it's hot
+talk	get off the couch
+talk	finish your dinner
+talk	can you help me carry this
+talk	come here for a second
+talk	could you move your car
+talk	give your brother a turn
+talk	set the table please
+talk	go wash your hands
+talk	turn down the heat, it's boiling in here
+talk	leave the light on for me
+talk	open the wine
+talk	watch your step
+talk	look at me when I talk to you
+talk	keep an eye on the soup
+talk	drop me off at the station
+talk	can you get the door
+talk	could you grab my jacket from the car
+talk	can you close that window, it's freezing
+talk	shut the window please, the rain is coming in
+~talk	hold this for a moment
+talk	pull the curtain a bit
+talk	turn on the lamp next to you
+talk	put the milk back in the fridge
+talk	can you open this jar for me
+~talk	press harder, it's stuck
+talk	move the chair to the left
+talk	take the dog out before lunch
+~talk	stop kicking the table
+~talk	can you turn the page for me, my hands are wet
+talk	answer the door
+talk	pick up your toys
+talk	switch seats with me
+talk	bring the laptop to the living room
+talk	check if the oven is off
+talk	don't slam it
+talk	let the cat in
+~talk	can you call grandma back later
+talk	give me a hand with this box
+talk	wake your sister up
+talk	lock the car
+~talk	throw that away
+talk	hang up your coat
+~talk	save some cake for me
+talk	send the kids upstairs
+talk	cut the bread
+talk	fold the laundry
+talk	come and look at this
+talk	can you hear me from there
+talk	get your feet off the table
+talk	wipe the counter
+talk	play nice you two
+~talk	drop it, both of you
+talk	turn left here
+talk	stop the car
+talk	start the engine
+talk	run a bath for the baby
+# The same words for the computer
+ask	can you close the window
+ask	close this window and open the other one
+ask	turn off the night light
+ask	turn the lights to dark mode
+ask	open the kitchen timer
+ask	put the salt on my shopping list
+ask	add dog food to the shopping list
+ask	show me pictures of the baby
+ask	open the folder called garage
+ask	search for a new couch
+ask	look up how to fix a tap
+ask	play the song about the wine
+ask	find the recipe for soup
+ask	turn the heat map on
+ask	bring the browser to the front
+ask	move this to the left screen
+ask	take a screenshot
+ask	close the car website
+ask	open the bakery page
+ask	get me the weather for the weekend
+ask	check my mail
+ask	keep the window on top
+ask	leave full screen
+ask	turn it down
+ask	close that window behind it
+ask	can you open the other window
+ask	turn off the light theme
+ask	turn on dark mode, it's freezing my eyes
+ask	open the photo of the jacket
+ask	put milk on the list
+ask	pull up the map
+ask	turn the page
+ask	move the browser to the left
+ask	stop the music
+ask	start the video
+ask	save the document
+ask	send this to the printer
+ask	cut this sentence
+ask	wipe the search box
+ask	drop the sound a little
+ask	answer the call
+ask	pick up where the video stopped
+ask	switch tabs
+ask	bring up my notes
+ask	check the weather for the ski trip
+ask	lock the screen
+ask	give me the latest news
+ask	get rid of this banner
+ask	run the slideshow
+ask	hang up the call
+ask	fold the sidebar in
+ask	throw this tab away
+ask	come back to the first page
+ask	let me see the photos
+ask	turn left on the map
+ask	press harder is the name of the song, play it
+ask	play the next one
+ask	wake me at six
+ask	take me to the kitchen department
+ask	open the coat from the shop page
+ask	look at the second tab
+ask	shut the window with the video
+ask	put the picture in the middle
+# Words that fit both: Beside is true
+beside	close the window
+beside	turn it off
+beside	stop it
+beside	open it
+beside	turn the lights off
+beside	leave it
+beside	give me that
+# Only for the computer: Beside is false
+screen	close this tab
+screen	scroll down
+screen	open Chrome
+screen	mute
+screen	turn the volume down
+screen	play the next song
+screen	close the browser window
+screen	zoom in
+screen	open the settings
 # Only wants to know something
 know	when is the next full moon
 know	when does the pharmacy close
@@ -1405,7 +1773,6 @@ know	is it going to rain
 know	are there any new messages
 know	does this page have a contact form
 know	which song is this
-know	why is my computer so slow
 know	can you tell me how old the moon is
 know	do I have anything planned on Friday
 know	how much space is left on this drive
