@@ -62,6 +62,7 @@ public partial class Popup : Window
             return;
         }
 #endif
+    if(args is [MouseGuard.Argument]){Desktop.GuardMouse();return;}
     if(args.Contains("--virtual-pointer-target")){VirtualPointerTest.Target();return;}
     if(args.Contains("--verify-virtual-pointer")){VirtualPointerTest.Run();return;}
         if(args.Contains("--verify-navigation") || args.Contains("--verify-typed-paint")){
