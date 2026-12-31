@@ -73,7 +73,7 @@ partial class Popup{
         var p=new Popup();var mic=new CancellationTokenSource();p.live=mic;var token=mic.Token;
         var clean=new MicrophoneFilter(voice.OutputReference);var random=new Random(seed);
 #if FIXED
-        var auto=new AutoLevel(Known);engine.Level=auto;
+        var auto=new AutoLevel(Known){SetLow=Environment.GetEnvironmentVariable("SETLOW")!="0"};engine.Level=auto;
         if(Exactly){ExactWords.Wanted=null;ExactWords.Clock=()=>Clock.Now;engine.Exact.Shown=w=>p.Screen.Add((Clock.Now,w));}else engine.Exact.Shown=null;
         engine.Lost=(why,words)=>desk.Post(_=>{if(p.session==null && p.heard=="")p.NotHeard(why,words);},null);
 #endif

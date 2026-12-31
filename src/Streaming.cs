@@ -284,6 +284,8 @@ internal sealed class Streaming : IDisposable
     internal static volatile bool Half;
     // The sentence now given out holds the stop that was already heard over the room.
     internal static volatile bool Stopped;
+    // Whether Windows has the microphone turned down. It can change at any moment.
+    internal static Func<bool> SetLow=()=>true;
     internal static async Task Listen(Task<Streaming> load,Voice voice,Action<string,bool,float[]> callback,Action<float> meter,CancellationToken token,Action<float[]?>? pause=null,Action? ready=null)
     {
         var route=voice.CaptureRoute();
@@ -321,6 +323,7 @@ internal sealed class Streaming : IDisposable
             var order=new PacketOrder(mic.NumberOfBuffers);
             var clean=new MicrophoneFilter(voice.OutputReference);
             var loudness=engine?.Level is {} known && known.Device==deviceName?known:AutoLevel.For(deviceName);
+            loudness.SetLow=SetLow();long nextLevel=Environment.TickCount64+5000;
             // Everything this PC plays is known here, so it can be taken out of the microphone.
             bool removes=voice.RemovePcSound;
             var room=removes?new RoomSound():null;using var speakers=room==null?null:new Loudspeakers(room);
@@ -443,6 +446,7 @@ internal sealed class Streaming : IDisposable
                     if(!behind && waiting>3000){behind=true;reader.Lag?.Invoke(waiting,0);}
                     else if(behind && waiting<1000){behind=false;reader.Lag?.Invoke(waiting,0);}
                     if(now>=nextCheck){CheckDevice();nextCheck=now+250;}
+                    if(now>=nextLevel){nextLevel=now+5000;_=Task.Run(()=>loudness.SetLow=SetLow());}
                     // Before anything looks at the loudness. Without it, the filter removes echo by itself.
                     bool removed=echo?.Process(pcm,new(at,queue.Time))==true;
                     loudness.Apply(pcm,at!=0 || echo?.Playing==true);
