@@ -91,7 +91,12 @@ sealed class MemoryWindow : Window
     void AddButton(Panel panel, string label, Func<Task> action)
     {
         var button = new Button { Content = label, Padding = new Thickness(10,5,10,5), Margin = new Thickness(0,0,6,4) };
-        button.Click += async (_, _) => await Run(action); panel.Children.Add(button);
+        button.Click += async (_, _) => {
+            // A routed event queued before a failed refresh can arrive after the
+            // edit gate reopens. Only the separate reload button may run then.
+            if (button.IsEnabled) await Run(action);
+        };
+        panel.Children.Add(button);
     }
 
     // Serialize an edit with its refresh. Only captured data crosses to a worker.
@@ -139,7 +144,7 @@ sealed class MemoryWindow : Window
             displayed = values;
             list.ItemsSource = values;
             status.Text = values.Count == 1 ? "1 saved entry" : values.Count + " saved entries";
-            buttons.IsEnabled = list.IsEnabled = true;
+            buttons.IsEnabled = list.IsEnabled = purpose.IsEnabled = input.IsEnabled = true;
             reload.Visibility = Visibility.Collapsed;
             if (pendingReceipt != null) status.Text = pendingReceipt + " " + status.Text;
             pendingReceipt = null;
@@ -148,7 +153,7 @@ sealed class MemoryWindow : Window
         {
             if (closed) return;
             // A committed change must never be replayed by the retry button.
-            buttons.IsEnabled = list.IsEnabled = false;
+            buttons.IsEnabled = list.IsEnabled = purpose.IsEnabled = input.IsEnabled = false;
             reload.Visibility = Visibility.Visible;
             status.Text = (pendingReceipt == null ? "Couldn’t load entries. " :
                 pendingReceipt + " The list could not refresh. Reload entries instead of repeating the change. ") + Explain(ex);
