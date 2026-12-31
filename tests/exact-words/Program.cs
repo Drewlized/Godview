@@ -54,4 +54,16 @@ foreach(bool behind in new[]{false,true}){
     double share=busy/(until-6000d);
     Check(behind?share<.45:share<.95,$"after 6 s of talk, {(behind?"with":"without")} another voice, reading takes {share:0%} of the time");
 }
+foreach(var (x,y) in new[]{("light","lights"),("notifications","notification"),("open","opened")})Check(ExactWords.Near(x,y),$"\"{x}\" and \"{y}\" are nearly the same");
+foreach(var (x,y) in new[]{("can","can't"),("do","don't"),("do","does"),("20","205"),("close","open"),("light","lightroom"),("on","one")})Check(!ExactWords.Near(x,y),$"\"{x}\" and \"{y}\" are not");
+{
+    // The readings change between "light" and "lights", and once to another word. Only the other word shows.
+    long at=0;ExactWords.Clock=()=>at;string end="lights";var said=new List<string>();
+    var eye=new ExactWords(_=>("",[" turn"," off"," the"," "+end," now"],[.1f,.3f,.5f,.7f,.9f])){Shown=said.Add};var talk=new List<float>();
+    void Talk(float seconds,Func<int,string> word){int k=0;for(float n=0;n<seconds;n+=.032f){end=word(k++/8);talk.AddRange(new float[512]);at+=200;eye.Hear(talk,true);eye.Reading?.Wait();}}
+    Talk(1.6f,_=>"lights");Check(said[^1].Contains("lights"),"\"lights\" shows: "+said[^1]);
+    int from=said.Count;Talk(1.6f,k=>k%2==0?"light":"lights");Check(said.Skip(from).All(x=>!x.Split(' ').Contains("light")),"and never gives way while the readings change");
+    from=said.Count;Talk(.8f,_=>"fan");Check(said[^1].Contains("the fan"),"another word replaces it: "+said[^1]);
+    eye.End();
+}
 Console.WriteLine(bad==0?"ALL PASSED":bad+" FAILED");return bad;
