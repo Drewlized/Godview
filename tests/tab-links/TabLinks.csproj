@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+  <ItemGroup><Compile Include="../../src/TabLinks.cs" /></ItemGroup>
+  <!-- The rules for private pages stand in one file with code that needs Windows. Only the first part is taken, as it is. -->
+  <Target Name="PrivatePages" BeforeTargets="CoreCompile">
+    <Exec Command="sed -e &apos;/^public static partial class Desktop/,$d&apos; -e &apos;/System.Windows.Automation/d&apos; ../../src/WatchForGuards.cs &gt; $(IntermediateOutputPath)WatchPages.cs" />
+    <ItemGroup><Compile Include="$(IntermediateOutputPath)WatchPages.cs" /></ItemGroup>
+  </Target>
+</Project>

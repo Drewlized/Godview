@@ -137,6 +137,7 @@ public partial class Popup
         }
         if(open.CloseWhat && await CloseReply(q,cmd,target,token,open.Click) is string closing)return closing;
         if(await ShotTurn(q,cmd,target,open,token) is string shot)return shot;
+        if(await TabLinksTurn(q,cmd,target,token) is string links)return links;
         if(await PaperTurn(q,cmd,open.Click,token) is string paper)return paper;
         if(await AttachTurn(q,cmd,target,open,token) is string attached)return attached;
         if(open.Files is {} list && await FileReply(q,cmd,list,token,open.Click) is string reply)return reply;
