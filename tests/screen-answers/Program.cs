@@ -400,5 +400,16 @@ Is(SmallIcon.Question("star icon",false,true)=="There is more than one star icon
         ("when was she born","On 4 March 2019.",["Marie Lund | Sales | 4 March 2019"],true),
     })Is(ScreenDoubts.Any(Page(rows),ask,said)==doubt,(doubt?"in doubt: ":"no doubt: ")+ask+" / "+said);
 }
+{
+    // Cards below each other, and only one of them says what it pays.
+    ScreenNotes.Control T(string text,int x,int y,int h=16,string kind="Text")=>new(kind,text,"","",false,null,false,new(x,y,8*text.Length,h),false);
+    ScreenNotes jobs=ScreenNotes.Build("Jobs",new(0,0,1000,800),[T("Night baker",40,40,20),T("Crumb Works",60,70),T("Full-time",260,70),T("Pastry lead",40,120,20),T("$41,000 - $48,000",700,120),T("Oven House",60,150),T("Contract",260,150),T("Shop helper",40,200,20),T("Crumb Works",60,230),T("Part-time",260,230)],[]);
+    Is(ScreenQuestion.NextDoor(jobs,"what does the night baker job pay","The night baker job pays $41,000 to $48,000.") && !ScreenQuestion.NextDoor(jobs,"what does the pastry lead job pay","It pays $41,000 to $48,000.") &&
+        !ScreenQuestion.NextDoor(jobs,"what does the night baker job pay","It doesn’t say. Only the pastry lead has a pay, $41,000 to $48,000."),"the pay of the next job");
+    ScreenNotes bill=ScreenNotes.Build("Bill",new(0,0,1000,800),[T("Invoice Harrow",40,40),T("for the roof",60,70),T("Labour",40,100),T("$900",700,100),T("two days",60,130),T("Total",40,160),T("$1,240",700,160),T("with tax",60,190)],[]);
+    Is(!ScreenQuestion.NextDoor(bill,"how much is the harrow invoice","It comes to $1,240."),"the total belongs to the invoice");
+    ScreenNotes people=ScreenNotes.Build("Users",new(0,0,1000,800),[T("Users",40,40,20),T("1-18 of 413 people",40,70),T("Anna",40,120),T("Admin",240,120),T("Ben",40,150),T("Owner",240,150)],[]);
+    Is(ScreenFacts.For(people,"how many people are there",new(2026,5,12))=="There are 413 people in all, 1 to 18 of them in view.\n" && ScreenFacts.For(people,"how many admins are there",new(2026,5,12)).StartsWith("Only 1-18 of 413"),"all of them and those in view: "+ScreenFacts.For(people,"how many people are there",new(2026,5,12)));
+}
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed==0?0:1;

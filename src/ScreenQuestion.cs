@@ -214,6 +214,7 @@ Then go on with answer| after yes, or with none| after no.
             if(own.Length!=1 || !Has(own[0][..1],word) && !Has(own[0][..1],word+"s"))continue;
             var mine=own[0];
             bool Alike(ScreenNotes.Piece[] l)=>l!=mine && l[0].Pane==mine[0].Pane && l[0].Kind==mine[0].Kind && (Math.Abs(l[0].Box.Left-mine[0].Box.Left)<=14 || Math.Abs(l[0].Box.Top-mine[0].Box.Top)<=4) && (l.Length>1 && mine.Length>1 && (Math.Abs(l[0].Box.Top-mine[0].Box.Top)<=4 || l.Skip(1).Any(p=>mine.Skip(1).Any(o=>Math.Abs(p.Box.Left-o.Box.Left)<=14 || Math.Abs(p.Box.Right-o.Box.Right)<=6 || Math.Abs(p.Box.Left+p.Box.Right-o.Box.Left-o.Box.Right)<=20))) || l[0].Kind is "Button" or "ListItem");
+            if(NextCard(lines,mine,q,text))return true;
             foreach(Match m in Regex.Matches(text,@"\d+(?:[.,:]\d+)*|(?<=[\p{L}\d,] )\p{Lu}[\p{L}]{3,}")){
                 if(Regex.IsMatch(q,@"\b"+Regex.Escape(m.Value)+@"\b",I) || notes.Title.Contains(m.Value,StringComparison.OrdinalIgnoreCase))continue;
                 var there=lines.Where(l=>Has(l,m.Value)).ToArray();
@@ -226,6 +227,19 @@ Then go on with answer| after yes, or with none| after no.
             }
         }
         return false;
+    }
+    // A list of cards, each with a heading and lines below it. The pay in the heading of the next job is not the pay of this one.
+    static bool NextCard(ScreenNotes.Piece[][] lines,ScreenNotes.Piece[] mine,string q,string text){
+        var top=mine[0];
+        bool Head(ScreenNotes.Piece[] l)=>l[0].Pane==top.Pane && l[0].Kind==top.Kind && Math.Abs(l[0].Box.Left-top.Box.Left)<=4 && Math.Abs(l[0].Box.Height-top.Box.Height)<=1 && l[0].Text.Any(char.IsLetter);
+        var heads=Enumerable.Range(0,lines.Length).Where(i=>Head(lines[i])).ToArray();
+        // Under every heading something else follows. A list of names and numbers is none of this, and neither is an invoice with its total.
+        if(heads.Length<3 || heads.Zip(heads.Skip(1)).Any(x=>x.Second-x.First<2))return false;
+        return Regex.Matches(text,@"[£$€]\s?(?<n>\d[\d.,]*\d|\d)|(?<n>\d[\d.,]*\d|\d)\s?(?:%|[£$€])").Select(m=>m.Groups["n"].Value).Where(n=>!q.Contains(n)).ToArray() is {Length:>0} told && told.All(n=>{
+            var there=lines.Where(l=>l.Any(p=>Regex.IsMatch(p.Text+" "+p.Value,@"(?<![\d.,])"+Regex.Escape(n)+@"(?!\d|[.,]\d)"))).ToArray();
+            return there.Length>0 && there.All(l=>l!=mine && Head(l) && !Regex.IsMatch(l[0].Text,@"\b(?:sub-?total|total|sum|price|costs?|amount|balance|due|pay|salary|fee|rate)\b",I)) &&
+                !there.Any(l=>Regex.Matches(l[0].Text,@"\p{L}{4,}").Any(w=>!mine[0].Text.Contains(w.Value,StringComparison.OrdinalIgnoreCase) && Regex.IsMatch(text,@"\b"+Regex.Escape(w.Value)+@"\b",I)));
+        });
     }
     // While the words still come: what has to be checked is not said before it is.
     internal static bool Holds(string prompt,Reply part,string q,ScreenNotes notes,bool placed)=>
