@@ -86,9 +86,11 @@ internal static class ScreenFacts
     // "This month" and the like: the first day and the day after the last one.
     static (string Said,DateTime From,DateTime To)? Period(string q,DateTime today){
         var month=new DateTime(today.Year,today.Month,1);var week=today.Date.AddDays(-(((int)today.DayOfWeek+6)%7));
-        var m=Regex.Match(q,@"\b(?:(?<this>this|last) (?<what>month|week|year)|(?<day>today|yesterday))\b",I);
+        var m=Regex.Match(q,@"\b(?:(?<this>this|last|next) (?<what>month|week|year)|(?<day>today|yesterday))\b",I);
         if(!m.Success)return null;
         bool last=m.Groups["this"].Value.Equals("last",StringComparison.OrdinalIgnoreCase);
+        if(m.Groups["this"].Value.Equals("next",StringComparison.OrdinalIgnoreCase))return m.Groups["what"].Value.ToLowerInvariant() switch{
+            "month"=>(m.Value,month.AddMonths(1),month.AddMonths(2)),"week"=>(m.Value,week.AddDays(7),week.AddDays(14)),_=>(m.Value,new DateTime(today.Year+1,1,1),new DateTime(today.Year+2,1,1))};
         return (m.Groups["what"].Success?m.Groups["what"].Value.ToLowerInvariant():m.Groups["day"].Value.ToLowerInvariant()) switch{
             "month"=>(m.Value,last?month.AddMonths(-1):month,last?month:month.AddMonths(1)),"week"=>(m.Value,last?week.AddDays(-7):week,last?week:week.AddDays(7)),
             "year"=>(m.Value,new DateTime(last?today.Year-1:today.Year,1,1),new DateTime(last?today.Year:today.Year+1,1,1)),

@@ -87,7 +87,7 @@ internal sealed class ScreenNotes
             // Marks that a text reader makes out of icons are not words.
             if((line.Text.Count(char.IsLetterOrDigit)>=3 || line.Text.Any(char.IsDigit) || line.Text.Length==2 && line.Text.All(char.IsUpper)) && line.Text.Count(char.IsLetterOrDigit)*2>line.Text.Count(c=>!char.IsWhiteSpace(c)) && !(line.Box.Bottom<area.Top+48 && Plain(title).Contains(line.Text)))
                 pieces.Add(new("Text",line.Text,"","","",line.Box,dialog is {} d && Within(line.Box,d)>.8,Read:true));
-        var grid=Arrange(Columns(Aside(pieces,area),area));
+        var grid=Named(Arrange(Columns(Aside(pieces,area),area)));
         return new ScreenNotes{Title=Plain(title),Area=area,Dialog=dialog,Hidden=secrets.Length>0,Grid=grid,Rows=Cards(grid)};
     }
     static double Middle(Rectangle r)=>r.Top+r.Height/2d;
@@ -131,6 +131,24 @@ internal sealed class ScreenNotes
             else rows.Add([p]);
         }
         return rows.Select(r=>r.OrderBy(p=>p.Box.Left).ToArray()).ToArray();
+    }
+    // A name on two lines in the first column stands above and below the middle of its row. Both lines belong to that row.
+    static Piece[][] Named(Piece[][] rows){
+        var tables=rows.GroupBy(r=>r[0].Pane).SelectMany(g=>ScreenPanes.Tables(g.SelectMany(r=>r).ToList()).Select(t=>(Pane:g.Key,t.From,t.To,t.Top,t.Bottom))).ToArray();
+        if(tables.Length==0)return rows;
+        var result=rows.Select(r=>r.ToList()).ToList();
+        foreach(var t in tables){
+            bool Inside(List<Piece> r)=>r[0].Pane==t.Pane && Middle(r[0].Box)>t.Top+2 && Middle(r[0].Box)<=t.Bottom+30;
+            var cells=result.Where(r=>Inside(r) && r.Count(p=>p.Box.Left>=t.To-14)>=2 && Middle(r[0].Box)<=t.Bottom).ToArray();
+            foreach(var name in result.Where(r=>Inside(r) && !cells.Contains(r) && r.All(p=>p.Kind is "Text" or "Hyperlink" && Math.Abs(p.Box.Left-t.From)<=14)).ToArray()){
+                var row=cells.MinBy(r=>Math.Abs(Middle(r[^1].Box)-Middle(name[0].Box)));
+                if(row==null || Math.Abs(Middle(row[^1].Box)-Middle(name[0].Box))>26)continue;
+                // In reading order: the upper line of the name, the lower one, then the cells.
+                int at=row.FindIndex(p=>p.Box.Left>=t.To-14 || Middle(p.Box)>Middle(name[0].Box));
+                row.InsertRange(at<0?row.Count:at,name);result.Remove(name);
+            }
+        }
+        return result.Select(r=>r.ToArray()).ToArray();
     }
     // Small cards side by side: a name, and below it what belongs to it. Read across, a line that one card lacks
     // would move to its neighbor. Lines this close together are cards. A table gives its rows more room.
@@ -180,7 +198,7 @@ internal sealed class ScreenNotes
     // An empty cell says so. Otherwise the value of the row above seems to fill it.
     string Lacking(int row){
         var cells=Rows[row];
-        if(cells.Length<2 || cells.Any(p=>p.Kind!="Text"))return "";
+        if(cells.Length<2 || cells.Any(p=>p.Kind is not ("Text" or "Button")) || cells.Count(p=>p.Kind=="Text")<2)return "";
         for(int h=row-1;h>=0 && h>=row-40 && Rows[h][0].Pane==cells[0].Pane;h--){
             // A wide gap ends the table.
             if(Rows[h+1].Min(p=>p.Box.Top)-Rows[h].Max(p=>p.Box.Bottom)>Rows[h+1].Max(p=>p.Box.Height)*2)return "";

@@ -67,7 +67,7 @@ internal static class ScreenPanes
     }
     // A name on two lines beside a row of numbers is still the first column of a table, though no line of it is level with the row.
     // The headings tell: the first one stands above names, the others above cells, and each row of cells has a name beside it.
-    static List<(int From,int To,double Top,double Bottom)> Tables(List<ScreenNotes.Piece> set){
+    internal static List<(int From,int To,double Top,double Bottom)> Tables(List<ScreenNotes.Piece> set){
         var found=new List<(int,int,double,double)>();
         var lines=new List<List<ScreenNotes.Piece>>();
         foreach(var p in set.OrderBy(p=>Middle(p.Box))){

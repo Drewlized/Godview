@@ -92,7 +92,7 @@ Then go on with answer| after yes, or with none| after no.
     static readonly Regex Whole=new(@"\b(?:why|explain|summari[sz]e|summary|describe|translate|read|mean(?:s|ing)?|about|ignore|should|need to|have to|how (?:do|can|would|should) i|what (?:do|can|should) i|in short|weather|forecast|moaning|complain\w*|wrong|going on|happen(?:ed|ing|s)?|problem|error|(?:after|before) (?:\d|one\b|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|then)|by then|(?:after|next after) this (?:one|song|track)|next(?! (?:week|month|year))|will (?:it|they|he|she|this|that|we|i)|say(?:s|ing)?|said|told|difference|do(?:es)? (?:this|that|it) (?:do|work)|most|least|best|better|worst|worse|first|free|same|(?:cheap|fast|quick|short|long|new|old|late|near|close|big|small|large|high|low|early|earli|heavi|light|strong|dear)(?:er|r|est|st))\b",I);
     // What was compared or added up exactly has its proof already.
     static readonly Regex Exact=new(@"\b(?:total|altogether|sum|spent|spend|how many .{2,40} (?:here|in here|are there|in this)|how many (?:are|have|were) (?:still )?\w+|all of (?:these|them)|over|under|above|below|exceed\w*|more|less|fewer|fewest|longer|shorter|\w{3,}est|my next)\b",I);
-    internal static bool NeedsProof(string q,string facts)=>!(facts.Length>0 && Exact.IsMatch(q)) && !Whole.IsMatch(q) && !Look.IsMatch(q);
+    internal static bool NeedsProof(string q,string facts)=>!(facts.Length>0 && (Exact.IsMatch(q) || facts.Contains(" are from "))) && !Whole.IsMatch(q) && !Look.IsMatch(q);
     internal sealed record Before(string Question,string Answer);
 
     internal static Step First(ScreenNotes notes,string q,Point? mouse,Before? before=null,DateTime? today=null,ScreenDirect.Seen? earlier=null){
