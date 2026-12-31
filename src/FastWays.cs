@@ -18,7 +18,7 @@ public static partial class Desktop{
     internal sealed partial class FastDesk:IFastWays{
         const int SurveyMs=4000,MostRead=4000;
         // Has its own switch. Without it a step that is not found goes back at once, as before.
-        internal static readonly bool WaysOn=Environment.GetEnvironmentVariable("ORBIT_ANOTHER_WAY")=="1";
+        internal static readonly bool WaysOn=Environment.GetEnvironmentVariable("ORBIT_ANOTHER_WAY")!="0";
         internal IFastWays? Ways=>WaysOn?this:null;
         // True while a menu or tab is opened only to look. The reason for that press is the search itself.
         internal bool Looking{get;private set;}

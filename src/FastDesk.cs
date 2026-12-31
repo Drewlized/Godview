@@ -44,8 +44,8 @@ public static partial class Desktop{
         bool Passes(Exception e){if(!Passing(e))return false;Trouble=e.GetType().Name+": "+e.Message;return true;}
 
         internal static FastDesk? For(nint h,Activity idle,FastHost host)=>h!=0?new(h,idle,host):null;
-        // Requests such as "click Library, then Photos", done without an AI model. Has its own switch.
-        internal static readonly bool PressesOn=Environment.GetEnvironmentVariable("ORBIT_DIRECT_PRESSES")=="1";
+        // Requests such as "click Library, then Photos", done without an AI model. ORBIT_DIRECT_PRESSES=0 switches it off.
+        internal static readonly bool PressesOn=Environment.GetEnvironmentVariable("ORBIT_DIRECT_PRESSES")!="0";
         // Skills: steps that are written down beforehand.
         // On for the ones that were seen working in the real program. ORBIT_SKILLS=0 switches all of it off.
         internal static readonly bool SkillsOn=Environment.GetEnvironmentVariable("ORBIT_SKILLS")!="0";
