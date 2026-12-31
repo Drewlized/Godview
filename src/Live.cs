@@ -372,6 +372,7 @@ public partial class Popup
             if(!check){_=ObserveWindow(token);_=FollowMouse(token);}
             RefreshPill();CheckNumbers();
             _=Task.Run(voice.LoadCommandModel);
+            Streaming.SetLow=()=>MicrophoneNow().Level<LowLevel;
             if(check)CaptureLive();
             void Ready(long attemptId){
                 if(engineLoad.IsCompletedSuccessfully){

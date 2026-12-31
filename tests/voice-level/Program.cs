@@ -21,6 +21,8 @@ float Lift(AutoLevel l,double set,double seconds,Func<int,double> loud){var r=ne
 double Words(int i)=>i%100<50 && i%8<6?.06:0;
 Check(Lift(new(),1,8,_=>0)==1 && Lift(new(),1,8,Words)==1,"a normal microphone stays as it is");
 Check(Lift(new(),1,20,i=>i%100<60?.004:0)==1,"a quiet TV beside a normal microphone isn't lifted");
+Check(Lift(new(){SetLow=false},.1,20,_=>0)==1 && Lift(new(.06f){SetLow=false},.1,20,i=>i%100<60?.04:0)==1,"nor is anything in a very quiet room, when Windows has the microphone up");
+Check(Lift(new(.006f){SetLow=false},.1,4,_=>0)>7,"a voice that is known to be soft is lifted all the same");
 Check(Lift(new(),.1,4,_=>0) is >8 and <40 && Lift(new(),.1,20,Words) is >4 and <12,"at ten percent the voice comes up to its usual level");
 var knocked=new AutoLevel();Lift(knocked,.1,4,_=>0);Lift(knocked,.1,.1,_=>.6);Check(Lift(knocked,.1,3,_=>0)>8,"a door that slams doesn't keep it soft");
 Check(Lift(new(.06f),1,20,Words)==1 && Lift(new(.06f),.1,4,_=>0)>4,"a slider that was turned down since is noticed, although the voice is known");
