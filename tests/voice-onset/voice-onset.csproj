@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/VoiceOnset.cs" />
+    <Compile Include="../../src/VoiceOnset.cs;../../src/LateRequest.cs" />
   </ItemGroup>
   <!-- Runs the app's own checkpoint, taken from Live.cs, because Popup needs WPF. -->
   <Target Name="Checkpoint" BeforeTargets="CoreCompile">

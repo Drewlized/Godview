@@ -73,6 +73,9 @@ sealed class Watch(Func<int> ours,bool processor,string? pretend,int coolSeconds
 
     string? Now(bool heat){
         if(SHQueryUserNotificationState(out int state)==0 && state is 2 or 3 or 4)return "a game, a film or a presentation fills a screen.";
+        // Windows doesn't call every game full screen. Godview's own look at the windows finds those without a border too.
+        try{if(Desktop.FullScreens([..System.Windows.Forms.Screen.AllScreens.Select(s=>s.Bounds)]).Length>0)return "a game, a film or a presentation fills a screen.";}
+        catch(Exception e)when(e is InvalidOperationException or System.ComponentModel.Win32Exception){return "the windows can't be looked at.";}
         if(!processor && (!GetSystemPowerStatus(out var power) || power.Plugged!=1))return "the PC runs on its battery.";
         if(processor && pretend==null)return null;
         if(last is not {} now || Environment.TickCount64-now.At>4000)return "the graphics card gives no readings any more.";

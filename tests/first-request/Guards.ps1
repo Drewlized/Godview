@@ -32,10 +32,18 @@ End-Part $p 3 'another AI engine' 'another AI engine starts'
 Check (!$other.HasExited) '  and that one was left alone';$other.Kill();$other.WaitForExit()
 
 # A window over the whole screen, like a game.
-$game="Add-Type -AssemblyName System.Windows.Forms;`$f=New-Object Windows.Forms.Form;`$f.FormBorderStyle='None';`$f.WindowState='Maximized';`$f.TopMost=`$true;`$f.Add_Shown({`$f.Activate()});[Windows.Forms.Application]::Run(`$f)"
+# The first look of a program that was started hidden stays hidden, so it is shown twice.
+$game=@'
+Add-Type -AssemblyName System.Windows.Forms
+$f=New-Object Windows.Forms.Form;$f.Text='Made-up game';$f.FormBorderStyle='None';$f.StartPosition='Manual'
+$f.Bounds=[Windows.Forms.Screen]::PrimaryScreen.Bounds;$f.TopMost=$true
+$f.Add_Shown({$f.Hide();$f.Show();$f.Activate()})
+[Windows.Forms.Application]::Run($f)
+'@
+Set-Content "$env:TEMP\game.ps1" $game
 (New-Object -ComObject Shell.Application).MinimizeAll();Start-Sleep 1
 $p=Start-Part '40*400';$null=Wait-Engine
-$g=Start-Process powershell "-NoProfile -WindowStyle Hidden -Command `"$game`"" -PassThru
+$g=Start-Process powershell "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$env:TEMP\game.ps1`"" -PassThru
 End-Part $p 3 'fills a screen' 'a game fills the screen'
 End-Part (Start-Part '40*400') 2 'fills a screen' 'a game is open: it does not start'
 $g.Kill();$g.WaitForExit()

@@ -66,6 +66,7 @@ namespace DrewOrbit{
     partial class Host{
         internal readonly VoiceOnset onset=new();
         internal TaskCompletionSource? pausedTask,possibleStop;
+        internal readonly RequestMoment moment=new(()=>0);
         internal Task? checkingEndpoint=null;
         internal CancellationTokenSource? session=new(),holdOwner,live=new();
         internal bool micMuted;

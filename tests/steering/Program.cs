@@ -17,6 +17,7 @@ public partial class Popup{
     const string ClickHint="Another app is playing sound. Click to approve.";
     bool clickOnly;
     TaskCompletionSource? pausedTask,possibleStop,consent;
+    readonly RequestMoment moment=new(()=>0);
     Task? checkingEndpoint;
     bool TakenBack(string words,string streaming,string decoded,int id)=>false; // tests/heard-replies reads the real rule.
     Task speakerTail=Task.CompletedTask;

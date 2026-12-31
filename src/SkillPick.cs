@@ -129,6 +129,7 @@ internal static class SkillPick
             string sure=(await Ask(CheckInstructions,CheckPrompt(request,picked,app),CheckGrammar))?.Trim()??"";
             if(sure!="yes")return Not(sure=="no"?PickNo.Unsure:PickNo.BadAnswer,picked);
         }
+        catch(LateRequestException){throw;}
         catch(OperationCanceledException) when(!token.IsCancellationRequested){return Not(PickNo.TooSlow,picked);}
         catch(Exception) when(!token.IsCancellationRequested){return Not(PickNo.Failed,picked);}
         finally{end.Cancel();}

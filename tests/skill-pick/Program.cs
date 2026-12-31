@@ -99,6 +99,10 @@ Check(SkillPick.Possible("what was I watching yesterday") && SkillPick.Possible(
 await Pick(Says("0"),"make\nit\u0000 \u2028 bigger");
 Check(seen[0].Prompt=="make it bigger","line breaks don't reach the model");
 Check(SkillPick.Grammar(3)=="root ::= \"0\" | \"1\" | \"2\" | \"3\"\n","the grammar has only the numbers");
+{
+    bool old=false;try{await SkillPick.Pick(request,["excel"],(_,_,_,_)=>throw new LateRequestException(RequestMoment.Slept),Still(),default);}catch(LateRequestException){old=true;}
+    Check(old,"a pick for a request from before the PC slept ends the request");
+}
 Check((await SkillPick.Pick(request,["no such app"],Says("1","yes"),Still(),default)).No==PickNo.NotForThis && calls==0,"an app without skills asks no model");
 
 // 8. The hint for the planner.
