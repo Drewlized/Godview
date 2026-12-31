@@ -26,7 +26,7 @@ public partial class Popup{
         HwndSource.FromHwnd(handle)?.AddHook(HoldMessage);
         holdTimer.Tick+=(_,_)=>PollHold();
         Closed+=(_,_)=>{holdTimer.Stop();voice.Held=false;UnregisterHotKey(handle,HoldKeyId);};
-        tray?.ContextMenuStrip?.Items.Insert(0,new System.Windows.Forms.ToolStripMenuItem($"Hold Ctrl + Alt + {label} to talk"){Enabled=false});
+        TrayLine(menu=>menu.Items.Insert(0,new System.Windows.Forms.ToolStripMenuItem($"Hold Ctrl + Alt + {label} to talk"){Enabled=false}));
     }
 
     IntPtr HoldMessage(IntPtr hwnd,int message,IntPtr w,IntPtr l,ref bool handled){

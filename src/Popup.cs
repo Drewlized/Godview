@@ -93,6 +93,7 @@ public partial class Popup : Window
         Directory.CreateDirectory(Folder);
         var app=new Application { ShutdownMode=ShutdownMode.OnMainWindowClose };
         bool hidden=!check && operation=="show" && args.Contains("--tray");
+        if(!check)MakeAhead();
         hearSoon=!check && !hidden;
         if(!check && operation=="show" && !hidden)MayOpenWithOpening();
         var window=new Popup();
@@ -148,7 +149,7 @@ public partial class Popup : Window
         Left=check?-5000:area.Left+(area.Width-Width)/2;
         Top=check?0:area.Top+14;
         if(!check && !fieldMode)SourceInitialized+=(_,_)=>PollDock(initial:true);
-        IsVisibleChanged+=(_,_)=>{if(IsVisible && loaded && !check){QuickClock();clock.Start();if(trayStartup){trayStartup=false;ShowActivated=true;GetReadyToHear();}}SyncEdges();};
+        IsVisibleChanged+=(_,_)=>{if(IsVisible && loaded && !check){QuickClock();clock.Start();if(trayStartup){trayStartup=false;ShowActivated=true;GetReadyToHear();RehearseSoon();}}SyncEdges();};
         Loaded+=Start;
         Closed+=(_,_)=>{listeningGlow.Dispose(); StopSession(); network?.Cancel(); preview?.Cancel(); if(!fieldMode)Save(); tray?.Dispose(); clock.Stop(); voice.Dispose(); brain.Dispose(); steps?.Close();};
         Deactivated+=(_,_)=>Dispatcher.BeginInvoke(()=> {if(IsVisible && !modal) previous=Desktop.Target(previous);FoldMenu();});
@@ -184,16 +185,7 @@ public partial class Popup : Window
         {
             foreach(var key in Edition.OpenKeys){combo=key.Label;if(hot=RegisterHotKey(handle,1,0x4003,key.Code))break;}
             Title=Edition.Name;
-            var icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)??System.Drawing.SystemIcons.Application;
-            tray=new Forms.NotifyIcon{Icon=icon,Text=Edition.Name,Visible=true,ContextMenuStrip=new Forms.ContextMenuStrip()};
-            tray.MouseClick+=(_,e)=>{if(e.Button==Forms.MouseButtons.Left)Reveal(false);};
-            tray.ContextMenuStrip.Items.Add("Open menu",null,(_,_)=>Reveal(false));
-            tray.ContextMenuStrip.Items.Add("Show small bar",null,(_,_)=>ShowBar());
-            tray.ContextMenuStrip.Items.Add("Talk",null,(_,_)=>Reveal(true));
-            tray.ContextMenuStrip.Items.Add("Stop",null,(_,_)=>TaskAction("--stop"));
-            tray.ContextMenuStrip.Items.Add("Stop and hide",null,(_,_)=>TaskAction("--hide"));
-            tray.ContextMenuStrip.Items.Add("Settings",null,(_,_)=>TaskAction("--settings"));
-            tray.ContextMenuStrip.Items.Add("Quit",null,(_,_)=>Close());
+            if(trayStartup)MakeTray(); // Then the icon is all there is to see.
         }
         else hot=true;
         SetupHoldToTalk();SetupSteering();
@@ -237,8 +229,9 @@ public partial class Popup : Window
             return;
         }
         clock.Start();
+        _=Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,MakeTray);
         PrepareMenuLight();
-        GetReadyToHear();
+        GetReadyToHear();RehearseSoon();
         PlayOpeningSoon();
         ReportStart();
     }
