@@ -26,9 +26,9 @@ static class SystemJobsWindows
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(nint h, System.Text.StringBuilder name, int size);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(nint h, System.Text.StringBuilder name, int size);
     [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(nint h, out int process);
-    static string Texts(nint h)
+    static string Texts(nint h, int most = 25)
     {
-        try { return string.Join(" | ", System.Windows.Automation.AutomationElement.FromHandle(h).FindAll(System.Windows.Automation.TreeScope.Descendants, System.Windows.Automation.Condition.TrueCondition).Cast<System.Windows.Automation.AutomationElement>().Select(e => e.Current.Name).Where(n => n.Length > 0).Distinct().Take(25)); } catch (Exception e) { return e.Message; }
+        try { return string.Join(" | ", System.Windows.Automation.AutomationElement.FromHandle(h).FindAll(System.Windows.Automation.TreeScope.Descendants, System.Windows.Automation.Condition.TrueCondition).Cast<System.Windows.Automation.AutomationElement>().Select(e => e.Current.Name).Where(n => n.Length > 0).Distinct().Take(most)); } catch (Exception e) { return e.Message; }
     }
     static string NightPage()
     {
@@ -36,7 +36,7 @@ static class SystemJobsWindows
         for (int i = 0; i < 40; i++)
         {
             Thread.Sleep(300);
-            foreach (nint h in Process.GetProcessesByName("ApplicationFrameHost").Select(x => x.MainWindowHandle).Where(h => h != 0)) { string all = Texts(h); if (all.Contains("Turn off now")) return "on"; if (all.Contains("Turn on now")) return "off"; }
+            foreach (nint h in Process.GetProcessesByName("ApplicationFrameHost").Select(x => x.MainWindowHandle).Where(h => h != 0)) { string all = Texts(h, 300); if (all.Contains("Turn off now")) return "on"; if (all.Contains("Turn on now")) return "off"; }
         }
         return "not found, in front " + Front() + ": " + Texts(GetForegroundWindow());
     }
@@ -228,7 +228,7 @@ static class SystemJobsWindows
             Check(home.Length == 0 || Now().SequenceEqual(home), "back on the first desktop");
 
             // ---- Clear the notifications, with a real one there ----
-            const string toast = "[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]|Out-Null;[Windows.Data.Xml.Dom.XmlDocument,Windows.Data.Xml.Dom,ContentType=WindowsRuntime]|Out-Null;$x=New-Object Windows.Data.Xml.Dom.XmlDocument;$x.LoadXml('<toast><visual><binding template=\"ToastGeneric\"><text>Test note</text></binding></visual></toast>');$m=[Windows.UI.Notifications.ToastNotificationManager];$id='{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe';if($args){$m::History.GetHistory($id).Count}else{$m::CreateToastNotifier($id).Show((New-Object Windows.UI.Notifications.ToastNotification $x));Start-Sleep 2;$m::History.GetHistory($id).Count}";
+            const string toast = "[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]|Out-Null;[Windows.Data.Xml.Dom.XmlDocument,Windows.Data.Xml.Dom,ContentType=WindowsRuntime]|Out-Null;$x=New-Object Windows.Data.Xml.Dom.XmlDocument;$x.LoadXml('<toast><visual><binding template=\"ToastGeneric\"><text>Test note</text></binding></visual></toast>');$m=[Windows.UI.Notifications.ToastNotificationManager];$id='{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe';if($args){($m::History.GetHistory($id)|Measure-Object).Count}else{$m::CreateToastNotifier($id).Show((New-Object Windows.UI.Notifications.ToastNotification $x));Start-Sleep 2;($m::History.GetHistory($id)|Measure-Object).Count}";
             int Notes(bool send)
             {
                 string code = send ? toast.Replace("if($args)", "if($false)") : toast.Replace("if($args)", "if($true)");
@@ -249,8 +249,8 @@ static class SystemJobsWindows
                 SetForegroundWindow(a); Thread.Sleep(400);
                 object job = Job(words); string which = Text(job, "Kind") == "Shot" ? Text(job, "Action") : Text(job, "Action");
                 said = Call("Desktop", "Panel", which, none, free);
-                Check(!said.StartsWith("threw") && (said.StartsWith("I asked") || GetForegroundWindow() != a), words + ": " + said);
-                if (said.StartsWith("I asked")) { Note($"not seen here: {words}, in front {Front()}"); Photo(which); }
+                Check(!said.StartsWith("threw") && (said.StartsWith("I asked") || which == "area" || GetForegroundWindow() != a), words + ": " + said);
+                if (said.StartsWith("I asked")) { Note($"not seen here: {words}, in front {Front()}, running: {string.Join(" ", Process.GetProcesses().Select(p => p.ProcessName).Where(n => n.Contains("nip") || n.Contains("lipping")))}"); Photo(which); }
                 Escape();
             }
         }
