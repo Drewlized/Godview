@@ -79,9 +79,8 @@ public static partial class Desktop{
     internal static bool JobForward(IntPtr h,Action<bool> input){
         try{Focus(h);return true;}
         catch(InvalidOperationException e) when(StopReasons.Of(e)==StopReason.WindowsRefused){}
-        var top=AutomationElement.FromHandle(h);
         input(false);
-        try{top.SetFocus();}catch(Exception e) when(JobGone(e)){}finally{input(true);}
+        try{AutomationElement.FromHandle(h).SetFocus();}catch(Exception e) when(JobGone(e)){}finally{input(true);}
         return SpinWait.SpinUntil(()=>GetForegroundWindow()==h && !IsIconic(h),500);
     }
     internal static void JobEscape(IntPtr h,Action<Action> escape)=>escape(()=>{RequireFocus(h);Send(Key(27),Key(27,2));});
@@ -200,10 +199,12 @@ internal sealed class JobHands:IJobWorld{
         if(Desktop.InputHeld() || !idle.SameInput(Desktop.Measure()))throw new InputTakeoverException("You took over. I stopped.");
     }
     // Bringing a window forward can count as input. The person's hand on the mouse, or a held key, still wins.
+    long coming;
     void Coming(bool done){
-        if(!done){Quiet();ready();return;}
+        if(!done){Quiet();ready();coming=Environment.TickCount64;return;}
         var now=Desktop.Measure();
-        if(Desktop.InputHeld() || now.Cursor!=idle.Cursor)throw new InputTakeoverException("You took over. I stopped.");
+        // An app that hangs can take seconds, and what the person did in that time can't be told apart.
+        if(Environment.TickCount64-coming>300 || Desktop.InputHeld() || now.Cursor!=idle.Cursor)throw new InputTakeoverException("You took over. I stopped.");
         idle=now;
     }
     public async Task Hold(CancellationToken token){token.ThrowIfCancellationRequested();Quiet();await checkpoint(token);token.ThrowIfCancellationRequested();Quiet();}

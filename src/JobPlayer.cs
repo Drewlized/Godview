@@ -93,6 +93,13 @@ internal sealed class ShownRun(ShownJob job,string[]? files=null,string item="")
         s.Do is JobDo.Press or JobDo.Set or JobDo.Fill && Renamed.TryGetValue(Key(s.App,s.Role,s.Name),out var name)?s with{Name=name,Id=""}:s;
     internal int Number{get;set;}=1;internal int Total{get;set;}=1;
     internal ShownJob Job=>job;
+    // The person changed a step while this repeat waits. That step is done anew, everything before it stays done.
+    internal bool Put(int at,JobStep step){
+        if(at<0 || at>=job.Steps.Count)return false;
+        job=job with{Steps=job.Steps.Select((s,i)=>i==at?step:s).ToList()};
+        if(at==At){Again();Reset();}
+        return true;
+    }
     // Where the files are now. Kept only in memory.
     internal IReadOnlyList<string> Paths=>files;
     internal int At{get;private set;}

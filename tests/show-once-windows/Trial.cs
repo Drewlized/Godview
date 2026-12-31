@@ -22,7 +22,7 @@ public partial class Popup{
         readonly TcpListener door=new(IPAddress.Loopback,0);
         internal readonly ConcurrentQueue<string> Hits=new();
         internal volatile int Count=3;
-        internal volatile bool Gone,Swapped,Renamed;
+        internal volatile bool Gone,Swapped,Renamed,Moved;
         internal volatile int Slow;
         internal string At=>"http://127.0.0.1:"+((IPEndPoint)door.LocalEndpoint).Port;
         internal PracticePages(){door.Start();_=Task.Run(async()=>{while(true){try{var c=await door.AcceptTcpClientAsync();_=Task.Run(()=>Serve(c));}catch(Exception e) when(e is SocketException or ObjectDisposedException or InvalidOperationException){return;}}});}
@@ -49,6 +49,7 @@ public partial class Popup{
                 "/lists"=>Button(Renamed?"Sort list by name":"Sort by name","'listed'"),
                 "/far"=>"<div style='height:1300px'>A long page.</div>"+Button("Make summary","'summary'"),
                 "/filters"=>"<button id=f aria-expanded=false onclick=\"d.hidden=!d.hidden;f.setAttribute('aria-expanded',!d.hidden)\">Filters</button><div id=d hidden><p>"+Button("Use filters","'filtered'")+"</div>",
+                "/days"=>string.Concat(new[]{"Monday","Thursday","Friday"}.Select(d=>$"<button onclick=\"day='{d}'\">{d}</button> "))+"<script>var day=''</script><p><label>Title <input id=t></label><p>"+Button(Moved?"Present it":"Show plan","'plan '+day+' '+t.value"),
                 "/first"=>"<a href=/later>Open the list</a><p>"+Button("Make list","'wrong page'"),
                 "/later"=>Button("Make list","'right page'"),
                 "/update"=>Button("Send update","'sent'"),
@@ -499,6 +500,50 @@ public partial class Popup{
                 for(int i=0;i<20 && await Person("title","July")=="";i++)await Task.Delay(200);
                 Check(await Person("title","July")!="","Notepad has the other file",await Person("titles"));
                 await Person("close","July");
+            });
+            // --- Living with taught jobs
+            await Part("33 Other words, and another day",async()=>{
+                foreach(string made in jobs.List().Where(j=>j.Name=="weekly plan").Select(j=>j.Name).ToList())jobs.Delete(jobs.Find(made)!.Id);
+                await Page("days");
+                await Teach("weekly plan",async()=>{await Person("click",browser,"Button","Thursday");await Person("click",browser,"Edit","Title");await Person("type","Plan Thursday");await Person("click",browser,"Button","Show plan");},"Go http://127.0.0.1/days > Press Thursday > Fill Title > Press Show plan","keep them");
+                pages.Hits.Clear();await Page("blank");
+                string reply=await Say("can you handle the weekly plans");
+                if(reply.Contains("Do you mean")){Check(pages.Hits.Count==0,"it asks before it starts",reply);reply=await Say("yes");}
+                Finished(reply);Check(await Hit("plan Thursday Plan Thursday"),"started in other words",string.Join(", ",pages.Hits));
+                pages.Hits.Clear();await Page("blank");
+                Finished(await Say("The same, but for Friday"));
+                Check(await Hit("plan Friday Plan Friday") && !pages.Hits.Any(h=>h.Contains("Thursday")),"Friday on the button and in the field",string.Join(", ",pages.Hits));
+                pages.Hits.Clear();await Page("blank");
+                Finished(await Do("weekly plan"));Check(await Hit("plan Thursday Plan Thursday"),"the job itself is still for Thursday",string.Join(", ",pages.Hits));
+            });
+            await Part("34 One step by voice",async()=>{
+                if(jobs.Find("weekly plan")==null){Skip("needs the job of part 33");return;}
+                string reply=await Say("step 2 of my weekly plan job should press Monday");
+                Check(reply.Contains("Press “Monday”? Now it is: Press “Thursday”"),"it says both",reply);
+                reply=await Say("yes");Check(reply.Contains("Step 2 is now: Press “Monday”"),"changed",reply);
+                pages.Hits.Clear();await Page("blank");Finished(await Do("weekly plan"));Check(await Hit("plan Monday Plan Thursday"),"it presses Monday now",string.Join(", ",pages.Hits));
+                await Page("days");
+                reply=await Say("let me show you step 2 of my weekly plan job");Check(reply.Contains("Do only step 2") && jobSign?.InSight==true,"only that step is shown, with the sign",reply);
+                await Task.Delay(400);await Person("click",browser,"Button","Friday");await Task.Delay(500);
+                reply=await Say("done");Check(reply.Contains("in place of step 2") && reply.Contains("Press “Friday”"),"it asks before it takes its place",reply);
+                reply=await Say("yes");Check(jobWatch==null && jobs.Find("weekly plan")!.Steps is {Count:4} s && s[1].Name=="Friday","in the same place",reply);
+                pages.Hits.Clear();await Page("blank");Finished(await Do("weekly plan"));Check(await Hit("plan Friday Plan Thursday"),"it presses Friday now",string.Join(", ",pages.Hits));
+            });
+            await Part("35 A new name where it stopped",async()=>{
+                if(jobs.Find("weekly plan")==null){Skip("needs the job of part 33");return;}
+                pages.Moved=true;pages.Hits.Clear();await Page("blank");
+                string reply=await Do("weekly plan");Check(reply.Contains("can’t find “Show plan”") && pages.Hits.Count==0,"it stops at the button that is gone",reply);
+                reply=await Say("it's called Present it now");Check(reply.Contains("Press “Present it”?"),"it asks",reply);
+                reply=await Say("yes");Check(reply.Contains("Say “continue”") && pages.Hits.Count==0,"kept, and nothing pressed yet",reply);
+                Finished(await Say("continue"));Check(await Hit("plan Friday Plan Thursday"),"and it goes on from there",string.Join(", ",pages.Hits));
+                pages.Moved=false;
+            });
+            await Part("36 The list from Settings",async()=>{
+                OpenTaughtJobs(this,new());await Task.Delay(900);
+                Check(jobsWindow is {IsVisible:true},"the button opens the list");
+                await Say("rename my weekly plan job to day plan");Check(jobs.Find("day plan")!=null,"renamed by voice");
+                string reply=await Say("delete my day plan job");Check(reply.Contains("can’t be brought back"),"deleting asks",reply);
+                await Say("yes");Check(jobs.Find("day plan")==null,"deleted");jobsWindow?.Close();
             });
             await Part("23 A reminder rings on time",async()=>{
                 long asked=Now;string reply=await Say("remind me in one minute to stretch");

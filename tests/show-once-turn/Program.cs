@@ -316,4 +316,46 @@ async Task<Popup> Taught(params JobStep[] steps){
     foreach(var (file,lines) in new[]{("Popup.cs",new[]{"await JobTurn(q,target,windowsAsked,token)","await SayJob(q,jobReply,token)","with{Job=null}","ForgetJobs();","OpenJobs()"}),("WindowsTurn.cs",["JobOpen? Job=null","await JobAnswer(q,open.Job,token)"]),("Live.cs",["if(JobListening)return;"]),("JobRecorder.cs",["void Ask(string what)"])})
         foreach(var line in lines)Check(File.ReadAllText(Path.Combine(root,"src",file)).Contains(line),file+" has "+line);
 }
+{ // Other words for a job, and a yes that is remembered
+    var p=await Taught(Press("Refresh"),Press("Close"));await p.Turn("rename my report job to weekly number report");
+    Has(await p.Turn("can you handle the weekly numbers"),"Do you mean the job “weekly number report”?","it asks");Is(JobHands.Did.Count,0,"nothing yet");Has(await p.Turn("no"),"did nothing","no");Is(await p.Turn("yes"),null,"a later yes");
+    await p.Turn("can you handle the weekly numbers");Has(await p.Turn("yes"),"I did all 2 steps","yes starts it");Is(p.Store.List()[0].Also?[0],"weekly numbers","and is remembered");
+    Has(await p.Turn("can you handle the weekly numbers"),"I did all 2 steps","the next time it asks nothing");Has(await p.Turn("do my number report weekly job"),"I did all 2 steps","the same words in another order");
+    await p.Turn("do my weekly report job");p.Clock+=46000;Is(await p.Turn("yes"),null,"a late yes means nothing");
+    foreach(string q in new[]{"open chrome","start the music","make a report","what is the weekly number","do the dishes"})Is(await p.Turn(q),null,"not about a job: "+q);
+    await p.Turn("can you handle the weekly numbers",true);Check(p.Reviews[^1].Contains("Start “weekly number report”?"),"over other sound it needs a click: "+p.Reviews[^1]);
+    JobHands.Risky=s=>s.Name=="Refresh";Has(await p.Turn("do my number report weekly job"),"Refresh","a risky step still asks");Is(p.Waiting,"Run Approve","waits");await p.Turn("no");
+}
+{ // "The same, but for Friday"
+    var p=await Taught(Press("Thursday") with{Role="TabItem"},Fill("Title"),Press("Send"));await p.Turn("ask me");JobHands.Risky=s=>s.Name=="Send";
+    var j=p.Store.Find("report")!;p.Store.Change(j,j with{Steps=[j.Steps[0],j.Steps[1] with{Words="Plan Thursday"},j.Steps[2]]});
+    Has(await p.Turn("do my report job"),"Send","sending asks");await p.Turn("yes");JobHands.Did.Clear();JobHands.Fields.Clear();
+    Has(await p.Turn("The same, but for Friday."),"Send","it still asks before it sends");Is(string.Join("|",JobHands.Did),"Press Friday|Fill Title=Plan Friday","Friday everywhere");Has(await p.Turn("yes"),"for “Friday”","done");
+    Is(p.Store.Find("report")!.Steps[0].Name,"Thursday","the job stays as it was shown");
+    JobHands.Fields.Clear();JobHands.Did.Clear();await p.Turn("do my report job with Monday instead of Thursday");Is(JobHands.Did[1],"Fill Title=Plan Monday","instead of");await p.Turn("no");
+    JobHands.Fields.Clear();JobHands.Did.Clear();Has(await p.Turn("do my report job, but with Monday instead of Tuesday"),"“Tuesday” isn’t in “report”","what isn’t there");Is(JobHands.Did.Count,0,"and nothing is done");
+    JobHands.Risky=_=>false;Has(await p.Turn("the same for Monday and Tuesday"),"for all 2","two days, two times");Check(JobHands.Did.Contains("Fill Title=Plan Monday") && JobHands.Did.Contains("Press Tuesday"),string.Join("|",JobHands.Did));
+    p=await Taught(Fill("Customer"),Press("Show"));await p.Turn("ask me");Has(await p.Turn("the same but for Friday"),"Should I put “Friday” in “Customer”?","a day in a field for people");Is(JobHands.Did.Count,0,"nothing yet");Has(await p.Turn("yes"),"I did all 2 steps","yes");Is(JobHands.Did[0],"Fill Customer=Friday","there");
+}
+{ // One step, by voice
+    var p=await Taught(Press("Refresh"),Press("Save"),Press("Close"));
+    Has(await p.Turn("step 2 should press Export"),"Change step 2 of “report” to: Press “Export”? Now it is: Press “Save”.","it says both");Is(p.Store.Find("report")!.Steps[1].Name,"Save","not yet");
+    Has(await p.Turn("no"),"stays as it was","no");await p.Turn("change step two of my report job to press Export");Has(await p.Turn("yes"),"Step 2 is now: Press “Export”","yes");Is(p.Store.Find("report")!.Steps[1].Name,"Export","kept");
+    Has(await p.Turn("remove the last step"),"Remove step 3 of “report”: Press “Close”?","remove asks");Has(await p.Turn("yes"),"has 2 steps now","gone");Has(await p.Turn("step 9 should press Export"),"has 2 steps","no such step");
+    Has(await p.Turn("step 1 should press Buy now"),"I never pay","never paying");Has(await p.Turn("in my sales job, step 1 should press Export"),"I don’t know a job called “sales”","another job");
+    JobWatch.Next=()=>Draft(Press("File"),Press("Export as"));Has(await p.Turn("let me show you step 2 again"),"Do only step 2","shown again");Check(p.Watching && JobSign.Last!.InSight,"with the sign");
+    Has(await p.Turn("done"),"Put these 2 steps in place of step 2 of “report”: Press “File”, then Press “Export as”?","it asks");Check(!p.Watching && p.Store.Find("report")!.Steps.Count==2,"not yet");Has(await p.Turn("yes"),"has 3 steps now","it says how many");Is(string.Join("|",p.Store.Find("report")!.Steps.Select(s=>s.Name)),"Refresh|File|Export as","in its place");Check(p.Store.List().Count==1,"no second job");
+    Is(await p.Turn("what time is it"),null,"something else");Is(await p.Turn("step 2 should press Export"),null,"later it means nothing without the name");Has(await p.Turn("let me show you step 1 of my report job"),"Do only step 1","with the name it does");await p.Turn("forget it");Check(!p.Watching && p.Store.Find("report")!.Steps[0].Name=="Refresh","dropped");
+    JobWatch.Next=()=>Draft(Press("New"));await p.Turn("watch me do this");Has(await p.Turn("done"),"What should I call","the next one is a job of its own");await p.Turn("don't save it");
+    // Where a repeat stopped.
+    var plain=JobHands.See;p=await Taught(Press("Refresh"),Press("Save"),Press("Close"));
+    try{
+        JobHands.See=s=>s.Name=="Save"?new(JobSight.None):plain(s);
+        Has(await p.Turn("do my report job"),"I can’t find “Save”","stuck");Has(await p.Turn("it's called Store now"),"Change step 2 of “report” to: Press “Store”?","its new name");Has(await p.Turn("yes"),"Say “continue” to go on with this step","kept, and it waits");Is(JobHands.Did.Count,1,"nothing pressed by itself");
+        Has(await p.Turn("continue"),"I did all 3 steps","goes on");Is(string.Join("|",JobHands.Did),"Press Refresh|Press Store|Press Close","each step once");Is(p.Store.Find("report")!.Steps[1].Name,"Store","for good");
+    }finally{JobHands.See=plain;}
+    await p.Turn("step 1 should press Start");p.Clock+=61000;Is(await p.Turn("yes"),null,"a late yes changes nothing");Is(p.Store.Find("report")!.Steps[0].Name,"Refresh","as it was");
+    await p.Turn("step 1 of my report job should press Start",true);Check(p.Reviews[^1].Contains("Change a step of “report”?"),"over other sound it needs a click: "+p.Reviews[^1]);
+    NewParts.Jobs=false;try{Is(await p.Turn("step 1 of my report job should press Start"),null,"switched off");Is(await p.Turn("handle my reports"),null,"switched off too");}finally{NewParts.Jobs=true;}
+}
 Console.WriteLine($"PASS {passed} show once turn checks");

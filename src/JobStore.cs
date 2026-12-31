@@ -85,5 +85,5 @@ internal sealed class JobStore(string path,Func<byte[],byte[]> protect,Func<byte
         foreach(string copy in Directory.GetFiles(Path.GetDirectoryName(path)!,Path.GetFileName(path)+".*.tmp"))File.Delete(copy);
         File.Delete(path);
     }
-    internal static bool Equal(ShownJob a,ShownJob b)=>a.Id==b.Id && a.Name==b.Name && a.Saved==b.Saved && a.Steps.SequenceEqual(b.Steps);
+    internal static bool Equal(ShownJob a,ShownJob b)=>a.Id==b.Id && a.Name==b.Name && a.Saved==b.Saved && a.Steps.SequenceEqual(b.Steps) && (a.Also??[]).SequenceEqual(b.Also??[]);
 }

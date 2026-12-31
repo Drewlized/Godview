@@ -25,6 +25,7 @@ internal static class NewParts{
     static void Keep(string name,bool on){if(on)File.WriteAllText(Of(name),"on");else File.Delete(Of(name));}
 }
 public partial class Popup{
+    void OpenTaughtJobs(object sender,System.Windows.RoutedEventArgs e)=>OpenJobs();
     void SetupNewParts(){
         if(!check)NewParts.Load(Folder);
         Switch(WatchForSwitch,NewParts.Watch,on=>{NewParts.Watch=on;if(!on)StopWatchFor();});

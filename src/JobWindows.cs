@@ -94,7 +94,8 @@ internal sealed class JobsWindow:Window{
     readonly ListBox jobs=new(),steps=new();
     readonly TextBox name=new(){MaxLength=JobRules.MaxName,Padding=new(4)},words=new(){MaxLength=JobRules.MaxWords,Padding=new(4)};
     readonly TextBlock status=new(){TextWrapping=TextWrapping.Wrap,Margin=new(0,10,0,0)};
-    readonly StackPanel wording=new();
+    readonly StackPanel wording=new(),also=new();
+    readonly TextBlock alsoText=new(){TextWrapping=TextWrapping.Wrap,Margin=new(0,8,0,0)};
     ShownJob? open;
 
     internal JobsWindow(JobStore store){
@@ -123,6 +124,7 @@ internal sealed class JobsWindow:Window{
         var rename=new DockPanel{Margin=new(0,8,0,0)};
         var set=new Button{Content="Rename",Padding=new(10,5,10,5),Margin=new(6,0,0,0)};set.Click+=(_,_)=>Try(()=>Save(Chosen() with{Name=JobPhrases.Name(name.Text)??throw new InvalidOperationException("Use a short name, such as “report”.")},"Renamed."));
         DockPanel.SetDock(set,Dock.Right);rename.Children.Add(set);rename.Children.Add(name);right.Children.Add(rename);
+        also.Children.Add(alsoText);Add(also,"Forget those words",()=>Save(Chosen() with{Also=null},"Only its name starts it now."));right.Children.Add(also);
         wording.Children.Add(new TextBlock{Text="Words to type. Leave it empty to be asked each time.",Margin=new(0,10,0,3)});wording.Children.Add(words);
         Add(wording,"Save words",()=>{
             int i=Step();
@@ -178,6 +180,8 @@ internal sealed class JobsWindow:Window{
     void ShowSteps(){
         open=(jobs.SelectedItem as ListBoxItem)?.Tag as ShownJob;
         steps.Items.Clear();name.Text=open?.Name??"";
+        also.Visibility=open?.Also is {Count:>0}?Visibility.Visible:Visibility.Collapsed;
+        alsoText.Text="You also call it "+string.Join(", ",(open?.Also??[]).Select(n=>"“"+n+"”"))+".";
         if(open!=null)foreach(string line in JobRules.List(open).Split('\n'))steps.Items.Add(new ListBoxItem{Content=new TextBlock{Text=line,TextWrapping=TextWrapping.Wrap}});
         ShowWords();
     }

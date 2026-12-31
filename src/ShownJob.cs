@@ -19,7 +19,8 @@ internal enum JobDo{Press,Open,Set,Fill,Key,Go,Show,Yours,File,Say}
 // On, for a press: whether it opened (true) or closed (false) a menu or a part of the page.
 internal sealed record JobStep(JobDo Do,string App,string AppName,string Role="",string Name="",string Id="",
     string Place="",string? Words=null,bool? On=null,string Site="",FileStep? File=null,string Slot="",bool Starts=false,string Mark="",string Box="");
-internal sealed record ShownJob(Guid Id,string Name,DateTimeOffset Saved,List<JobStep> Steps);
+// Also: other words the person starts it with, after they said yes to them once.
+internal sealed record ShownJob(Guid Id,string Name,DateTimeOffset Saved,List<JobStep> Steps,List<string>? Also=null);
 
 internal static class JobRules{
     internal const int MaxSteps=60,MaxJobs=50,MaxName=60,MaxWords=800;
@@ -166,7 +167,10 @@ internal static class JobRules{
 
     // A control that was probably only given another name: "Export" and "Export all" are not, "Sort by name" and "Sort list by name" are.
     // It is never used without asking, so this only decides what is worth a question.
-    static readonly HashSet<string> turns=[.."no not dont never without all every everything none on off in out up down next previous back forward first last left right start stop begin end open close show hide add remove enable disable new old more less cancel delete discard erase clear send forever permanently as copy exit quit later now and or undo redo lock unlock".Split(' ')];
+    static readonly HashSet<string> turns=[..("no not dont never without all every everything none on off in out up down next previous back forward first last left right start stop begin end open close show hide add remove enable disable new old more less cancel delete discard erase clear send forever permanently as copy exit quit later now and or undo redo lock unlock import export upload download "+
+        "monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december today tomorrow yesterday").Split(' ')];
+    internal static bool Turns(string word)=>turns.Contains(word);
+    internal static int Distance(string a,string b)=>Apart(a,b);
     static readonly HashSet<string> namedOnce=["Button","Hyperlink","CheckBox","RadioButton","TabItem","MenuItem","SplitButton","ComboBox","Edit"];
     internal static bool Alike(string role,string shown,string now){
         if(!namedOnce.Contains(role) || Pays(now) || PrivateName(now) || now.Length>100)return false;
@@ -228,7 +232,7 @@ internal static class JobRules{
 
     // A damaged or hand-made file must not bring in a step that recording would never write.
     internal static bool Valid(ShownJob? job)=>job!=null && job.Id!=Guid.Empty && JobPhrases.Name(job.Name)==job.Name &&
-        job.Steps is {Count:>0 and <=MaxSteps} && job.Steps.All(Valid) && (job.Steps.All(s=>s.Do==JobDo.Say) || job.Steps.All(s=>s.Do!=JobDo.Say));
+        job.Steps is {Count:>0 and <=MaxSteps} && (job.Also==null || job.Also.Count<=JobCall.MaxAlso && job.Also.All(n=>JobPhrases.Name(n)==n)) && job.Steps.All(Valid) && (job.Steps.All(s=>s.Do==JobDo.Say) || job.Steps.All(s=>s.Do!=JobDo.Say));
     static bool Valid(JobStep? s)=>s!=null && Enum.IsDefined(s.Do) && s.App!=null && s.AppName!=null && s.Role!=null && s.Name!=null && s.Id!=null && s.Place!=null && s.Site!=null &&
         s.Name.Length<=300 && s.AppName.Length<=80 && (s.Words==null || s.Do==JobDo.Fill && Typeable(s.Words)) &&
         s.Mark!=null && (s.Mark=="" || Regex.IsMatch(s.Mark,"^[0-9a-f]{8}$")) && s.Box!=null && (s.Box is "" or Main || Regex.IsMatch(s.Box,"^[0-9a-f]{8}$")) && (s.Site=="" || Site(s.Site)) && (s.Do!=JobDo.Go || s.Site!="") && (s.Site=="" || s.Do is not (JobDo.Show or JobDo.Yours)) && (s.Do!=JobDo.Set || s.On!=null) &&
