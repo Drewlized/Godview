@@ -149,6 +149,19 @@ internal static class QuickDates
         if(Regex.IsMatch(s,"^"+Ask+@"(?:what month is it|what's the month|what is the month)"+Now+"$",Opt))return $"It’s {now.ToString("MMMM",En)}.";
         if(Regex.IsMatch(s,"^"+Ask+@"(?:what week (?:is it|are we in)|what week of the year is it|what week number is it|what's the week number|what is the week number|what's the current week number|week number|which week is it)"+Now+"$",Opt))return $"It’s week {ISOWeek.GetWeekOfYear(now)}.";
         if(Regex.IsMatch(s,"^"+Ask+@"(?:when do (?:the|our) clocks (?:change|go (?:forward|back|forwards|backwards))|when (?:does|is) daylight savings?(?: time)?(?: (?:start|end|begin|over))?|when does the time change|when do we change the clocks)(?: next| again| this year)?$",Opt))return Clocks(now,here);
+        var left=Regex.Match(s,"^"+Ask+@"how many days (?:(?<a>are there in|are in|does|has|in)|(?:are |is )?(?:left|remain(?:ing)?|until the end)(?: of| in)) (?:(?<t>this|the|next|last) (?<u>month|year)|(?<mo>"+string.Join("|",Months)+")(?: (?<y>\\d{4}))?)(?: have)?$",Opt);
+        if(left.Success){
+            bool whole=left.Groups["a"].Success;string at=left.Groups["t"].Value;
+            if(!whole && at is not ("this" or "the"))return null;
+            if(left.Groups["u"].Value=="year"){
+                int y=now.Year+(at=="next"?1:at=="last"?-1:0),all=DateTime.IsLeapYear(y)?366:365;
+                return whole?$"{y} has {all} days.":$"{all-now.DayOfYear} day{(all-now.DayOfYear==1?"":"s")} left in {y}.";
+            }
+            var mo=left.Groups["mo"].Success?new DateTime(left.Groups["y"].Success?Math.Clamp(int.Parse(left.Groups["y"].Value,CultureInfo.InvariantCulture),1,9998):now.Year,Array.IndexOf(Months,left.Groups["mo"].Value)+1,1):new DateTime(now.Year,now.Month,1).AddMonths(at=="next"?1:at=="last"?-1:0);
+            int days=DateTime.DaysInMonth(mo.Year,mo.Month);
+            // February differs, so its year is said too.
+            return whole?$"{mo.ToString(mo.Month==2?"MMMM yyyy":"MMMM",En)} has {days} days.":$"{days-now.Day} day{(days-now.Day==1?"":"s")} left in {mo.ToString("MMMM",En)}.";
+        }
         var m=Regex.Match(s,"^"+Ask+@"(?:(?:what|which) (?:day|date|day of the week)(?: of the week)? (?:is|was|will|does|did) (?:it (?:be |on )?)?|(?:what's|what is|what was) the (?:date|day)(?: of| on| for)? |(?:what's|what is) |when(?:'s| is| was) |what day of the week (?:is|was) )(?<d>.+?)(?: (?:be|fall|land|be on|on|fall on|land on))*$",Opt);
         if(!m.Success)return null;
         string d=m.Groups["d"].Value;
@@ -160,7 +173,7 @@ internal static class QuickDates
             d=of.Groups["d"].Value;
         }
         bool past=Regex.IsMatch(s,@"\b(?:was|did)\b",Opt),when=Regex.IsMatch(s,@"^"+Ask+"when",Opt);
-        if(when && !Holiday(d,now.Year,out _,out _))return null;
+        if(when && !Holiday(d,now.Year,out _,out _) && !Regex.IsMatch(d,@"^(?:the )?(?:1st|2nd|3rd|4th|5th|last) (?:day|"+string.Join("|",Days)+") (?:of|in) ",Opt))return null;
         if(Day(d,now.Date,past) is not {} day)return null;
         string name=Shown(d);
         string verb=day.Date<now.Date?"was":"is";
@@ -182,6 +195,8 @@ internal static class QuickDates
         d=Regex.Replace(d,@"\b("+string.Join("|",Months.Concat(Days))+@"|christmas|halloween|thanksgiving|easter|valentine|st|patrick|patricks|labor|memorial|independence|juneteenth|veterans|eve|cinco|mayo|fools?|father|mother|black|new|year|day)\b",x=>char.ToUpperInvariant(x.Value[0])+x.Value[1..],Opt);
         return char.ToUpperInvariant(d[0])+d[1..];
     }
+    /// <summary>The coming day that words like "friday", "march 3rd" or "the twenty first of may" name, or null.</summary>
+    internal static DateTime? Ahead(string said,DateTime today)=>Day(Digits(said),today,false);
     // The day a phrase names. "Was" looks back, everything else looks ahead.
     static DateTime? Day(string d,DateTime today,bool past)
     {
@@ -202,6 +217,21 @@ internal static class QuickDates
             if(w=="last" || past && w=="")return today.AddDays(gap==0?-7:gap-7);
             // "Next Friday" means the one of next week for most people, and the date in the answer shows which.
             return today.AddDays(w=="next" && gap+(int)today.DayOfWeek<7 && gap>0?gap+7:gap==0?7:gap);
+        }
+        // "The third Monday of this month", "the last day of March".
+        m=Regex.Match(d,@"^(?:the )?(?<n>1st|2nd|3rd|4th|5th|last) (?<d>day|"+string.Join("|",Days)+@") (?:of|in) (?:(?<x>this|the|next|last) month|(?<mo>"+string.Join("|",Months)+")(?: (?<y>\\d{4}))?)$",Opt);
+        if(m.Success){
+            var first=m.Groups["mo"].Success?new DateTime(m.Groups["y"].Success?Math.Clamp(int.Parse(m.Groups["y"].Value,CultureInfo.InvariantCulture),1,9998):today.Year,Array.IndexOf(Months,m.Groups["mo"].Value)+1,1):
+                new DateTime(today.Year,today.Month,1).AddMonths(m.Groups["x"].Value switch{"next"=>1,"last"=>-1,_=>0});
+            DateTime? In(DateTime f){
+                int count=DateTime.DaysInMonth(f.Year,f.Month);
+                var fit=Enumerable.Range(0,count).Select(i=>f.AddDays(i)).Where(x=>m.Groups["d"].Value=="day" || x.DayOfWeek==(DayOfWeek)Array.IndexOf(Days,m.Groups["d"].Value)).ToArray();
+                int n=m.Groups["n"].Value=="last"?fit.Length:m.Groups["n"].Value[0]-'0';
+                return n>fit.Length?null:fit[n-1];
+            }
+            var found=In(first);
+            // A month without a year is the coming one, or the past one after "was".
+            return found is {} f1 && m.Groups["mo"].Success && !m.Groups["y"].Success && (past?f1>today:f1<today)?In(first.AddYears(past?-1:1)):found;
         }
         if(Holiday(d,today.Year,out var feast,out _)){
             if(past)return feast<=today?feast:Again(d,today.Year-1);

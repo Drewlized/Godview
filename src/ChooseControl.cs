@@ -195,7 +195,7 @@ public partial class Popup
     }
     // Words spoken before the question was asked can't be its answer.
     partial void DropPick(long spokenAt){if(spokenAt<=pick?.Asked)pick=null;}
-    bool PickOpen=>pick!=null && Now<pick.Until;
+    bool PickOpen=>pick is {} open && Now<open.Until;
 
     string AskPick(Candidate[] things,int[] order,int at,ChoiceClues clues,Func<int,CancellationToken,int,Task<string>> run)
     {
@@ -233,8 +233,9 @@ public partial class Popup
         };
     }
     // Yes only says which one. Everything that asks before it acts still asks.
-    // Steps: what this task has already done.
-    async Task<string> AskDoubt(Desktop.Doubt found,List<string> steps,List<string> pressed,LongTask job,CancellationToken now,int id)
+    // Steps: what this task has already done. Goal and intended are those of the task: found.Goal can be made up from a
+    // label ("click settings"), and a made-up sentence must never count as the person's own.
+    async Task<string> AskDoubt(Desktop.Doubt found,string goal,string? intended,List<string> steps,List<string> pressed,LongTask job,CancellationToken now,int id)
     {
         long asked=job.Now;
         // Save, delete and the like go through the usual approval below, which never presses them by itself. A question first would only be a second one.
@@ -245,7 +246,7 @@ public partial class Popup
             var thing=found.Things[n];
             if(!Desktop.Viewable(found.Window))return "That window isn’t available anymore.";
             Desktop.Decide(new(found.Window,found.Goal,thing.Kind,thing.Name,thing.Box,thing.Kind==""?new Point(thing.Box.Left+thing.Box.Width/2,thing.Box.Top+thing.Box.Height/2):null));
-            try{Attach(2);return await Operate(found.Goal,found.Window,token,trace,done:steps,before:pressed,going:job);}
+            try{Attach(2);return await Operate(goal,found.Window,token,trace,intended,done:steps,before:pressed,going:job);}
             finally{Desktop.Decide(null);}
         }
     }

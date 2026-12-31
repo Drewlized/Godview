@@ -106,6 +106,7 @@ foreach(var o in Openings.All.Where(o=>only==null || o.Id==only)){
 tiles?.Save(tilesFile!,ImageFormat.Png);
 if(only is null or "menus"){var thread=new Thread(()=>MenuPictures.Run(save,Check));thread.SetApartmentState(ApartmentState.STA);thread.Start();thread.Join();}
 if(args.Contains("--stage"))StageCheck.Run(save,Check);
+if(args.Contains("--menus"))MenuSpeed.Run(Check);
 if(args.Contains("--cost"))CostCheck.Run(save,Option("--opening"),Check);
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed==0?0:1;

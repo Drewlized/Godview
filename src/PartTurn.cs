@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Threading;
 
@@ -21,6 +22,14 @@ public partial class Popup
     internal static string Soon(TimeSpan wait)=>wait.TotalSeconds switch{<=10=>"in a few seconds",<=90=>$"in about {Math.Ceiling(wait.TotalSeconds/10)*10:0} seconds",_=>$"in about {Math.Ceiling(wait.TotalMinutes):0} minutes"};
     static readonly int[] MicRests=[15000,30000,60000,120000,300000];
     internal static int MicWait(int attempt)=>attempt<MicRetries.Length?MicRetries[attempt]:MicRests[Math.Min(attempt-MicRetries.Length,MicRests.Length-1)];
+    TaskCompletionSource? micAgain;
+    // True when the PC woke up meanwhile. Then the microphone is tried at once, and quickly again.
+    async Task<bool> MicPause(int wait,CancellationToken token){
+        var again=micAgain=new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pause=Task.Delay(wait,token);
+        if(await Task.WhenAny(pause,again.Task)==again.Task)return true;
+        await pause;return false;
+    }
     // The microphone works, but what reads it may not. Missing files can't be repaired by trying again.
     static bool MicMayReturn(Exception ex)=>ex is not (FileNotFoundException or InvalidDataException or UnauthorizedAccessException or OutOfMemoryException);
     async Task<Streaming> FreshRecognizer(Streaming old){

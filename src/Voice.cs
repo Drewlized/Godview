@@ -185,6 +185,9 @@ public sealed class Voice : IDisposable
         return (binding.Token,Current,Resolve);
     }
     public float Gain { get; set; } = 1f;
+    /// <summary>Take what this PC plays out of the microphone. Off: only GODVIEW's own voice, as before.
+    /// Off until it has been tried on a real PC with a real voice.</summary>
+    internal bool RemovePcSound { get; set; }
     public double Speed { get; set; } = 1.0;
     int loudness=100;
     /// <summary>In percent, for its own voice only. It also changes a sentence that is being spoken.</summary>
@@ -352,6 +355,7 @@ public sealed class Voice : IDisposable
                     Interlocked.Exchange(ref lastPacket,Environment.TickCount64);
                     var pcm = MemoryMarshal.Cast<byte, short>(e.Buffer.AsSpan(0, e.BytesRecorded));
                     float gain = Math.Clamp(Gain, .25f, 4f);
+                    MicLevel.Mine.Offer(e.Buffer,e.BytesRecorded,gain);
                     if(converter!=null)
                     {
                         if(e.BytesRecorded%4!=0)throw new IOException("Incomplete stereo frame.");
@@ -477,6 +481,15 @@ public sealed class Voice : IDisposable
             return stream.Result.Text.Trim();
         }
     }
+    // The most accurate reader writes the final words once it is installed. Parakeet reads until then.
+    static readonly FinalWords finalWords=new(()=>ModelInstaller.ComponentPresent(ModelInstaller.Cohere),()=>{
+        if(!ModelInstaller.VerifyCohere())throw new System.IO.InvalidDataException("The Cohere speech model failed SHA-256 verification. Verify it in Audio settings.");
+        return new CohereReader(AssetPath("cohere-nano"),FinalDecoderThreads(Environment.ProcessorCount));
+    },FinalSpeech,text=>RepeatedPhrase(text) || DenseLoop(text),StopRequest.Is);
+    /// <summary>Loads the most accurate reader in the background, if it is installed. Safe to call at any time.</summary>
+    internal static Task PrepareFinalWords()=>finalWords.Prepare();
+    /// <summary>A stop over a TV or another voice: the most accurate reader first, then the usual one. Null until Hush is installed.</summary>
+    internal static RoomStop? MakeRoomStop()=>!ModelInstaller.ComponentPresent(ModelInstaller.Hush)?null:new(()=>new MainVoice(AssetPath(HushModel.File)),finalWords.Read,FinalSpeech);
     /// <summary>The careful reader's words and their times for a sentence that isn't finished. Empty while a finished one is being read.</summary>
     internal static (string Text,string[] Tokens,float[] Times) ReadSoFar(float[] data)
     {
@@ -498,11 +511,14 @@ public sealed class Voice : IDisposable
         if(data.All(sample=>sample==0f))return "";
         if(Language!="en" || WhisperModel!="default")return await Whisper(data,ct);
         try{
-            var full=await Task.Run(()=>FinalSpeech(data,ct),ct);
+            var full=await Task.Run(()=>finalWords.Read(data,ct),ct);
             ct.ThrowIfCancellationRequested();
             if(string.IsNullOrWhiteSpace(full))return "";
             // A verifier can veto a primary hypothesis but cannot supply a new
             // command. Include the observed clothes -> Close this substitution.
+            // "Mute, mute." needs the same second look as "Mute.".
+            string once=Regex.Replace(full,@"(?i)^\W*(\w+)(?:\W+\1\b)+\W*$","$1.");
+            if(once!=full && (AudioControlAgreement.IsCandidate(once) || BareClose(once)))full=once;
             bool volume=AudioControlAgreement.IsCandidate(full);
             if(volume || BareClose(full) || Regex.IsMatch(full,@"(?i)^close (?:this|it)[.,!]*$"))
             {
@@ -746,6 +762,7 @@ public sealed class Voice : IDisposable
     public Task WarmupAsync() => Task.Run(() =>
     {
         try{_=Recognizer();}catch{}
+        _=PrepareFinalWords();
         if (shutdown.IsCancellationRequested || SystemVoice || PiperChoices.ContainsKey(Selected)) return;
         try { _ = kokoro.Value; }
         catch (Exception) { /* SpeakAsync reports selected model initialization failure. */ }

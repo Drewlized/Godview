@@ -1,4 +1,21 @@
 [
+  {"update":"12","things":[
+    {"say":"Press Export","does":"Presses a button with a clear name at once, without asking first.","scene":"click","shows":"Export","best":true}
+  ]},
+  {"update":"11","things":[
+    {"say":"Find the nearest pharmacy","does":"Goes straight to Google, also with another page in front.","scene":"answer","shows":"Here are pharmacies near you.","best":true}
+  ]},
+  {"update":"10","things":[
+    {"say":"Search for invoices","does":"Looks in the folder that is in front.","scene":"file","shows":"Invoices","best":true}
+  ]},
+  {"update":"9","things":[
+    {"say":"Make the bar smaller","does":"Changes any setting in plain words.","scene":"answer","shows":"The bar is small now.","best":true},
+    {"say":"My microphone is too loud","does":"Sets the level of your microphone.","scene":"answer","shows":"Your microphone is at 70 percent now.","best":true}
+  ]},
+  {"update":"8","things":[
+    {"say":"Add milk and eggs to my shopping list","does":"Keeps lists and notes for you on this PC.","scene":"answer","shows":"Milk and eggs are on your shopping list.","best":true},
+    {"say":"Traffic to the airport","does":"Opens the way there in Google Maps.","scene":"answer","shows":"Here is the way to the airport.","best":true}
+  ]},
   {"update":"7","things":[
     {"say":"Click the moon icon","does":"Finds small icons that have no name.","scene":"click","shows":"Moon","best":true},
     {"say":"Insert a table","does":"Uses the menus and buttons of more programs, such as LibreOffice.","scene":"click","shows":"Table","best":true}

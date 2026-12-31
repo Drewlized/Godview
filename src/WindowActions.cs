@@ -68,19 +68,20 @@ public static partial class Desktop{
             // A bubble gives the front back a moment later.
             if(GetForegroundWindow()!=target)SpinWait.SpinUntil(()=>ct.IsCancellationRequested || GetForegroundWindow()==target,300);
             RequireFocus(target);ct.ThrowIfCancellationRequested();
+            string? page=browser?PageId(target):null,tab=browser && page==null?FrontTab(target):null;
+            RequireFocus(target);ct.ThrowIfCancellationRequested();
             if(Name(target)!=title || Check(target)!=pid)return "The tab changed.";
             Send(Key(17,0),Key(87,0),Key(87,2),Key(17,2));
-            if(browser){
-                bool asks=false;
-                SpinWait.SpinUntil(()=>ct.IsCancellationRequested || !IsWindow(target) || (asks=BrowserAsks(target)) || Name(target)!=title,500);
-                if(asks && IsWindow(target))return TabAsks;
-            }
-            return "Requested tab close.";
+            bool asks=false;
+            // A page can change its own name, as in "(1) Inbox". The name counts only when the page can't be told apart.
+            bool Gone()=>!IsWindow(target) || (page!=null?PageId(target) is {} now && now!=page:Name(target)!=title || tab!=null && FrontTab(target) is {} next && next!=tab);
+            bool closed=Until(()=>browser && IsWindow(target) && (asks=BrowserAsks(target)) || Gone(),700,ct);
+            return asks && IsWindow(target)?TabAsks:Outcome.TabClosed(closed || Name(target)!=title && PageId(target)==null);
         }
         if(Check(target)!=pid || Name(target)!=title || !RequestClose(target,0x10,0,0))return "The window changed or blocked closing.";
-        bool closed=SpinWait.SpinUntil(()=>ct.IsCancellationRequested || !IsWindowVisible(target) || !Candidate(target),1000);
+        bool shut=SpinWait.SpinUntil(()=>ct.IsCancellationRequested || !IsWindowVisible(target) || !Candidate(target),1000);
         ct.ThrowIfCancellationRequested();
-        return closed?(settings?"Closed Settings.":"Window closed."):"I requested a normal close. The app may be waiting for you.";
+        return shut?(settings?"Closed Settings.":"Window closed."):"I requested a normal close. The app may be waiting for you.";
     }
-    static string AutomationClass(IntPtr h){var b=new System.Text.StringBuilder(200);GetClassName(h,b,b.Capacity);return b.ToString();}
+    internal static string AutomationClass(IntPtr h){var b=new System.Text.StringBuilder(200);GetClassName(h,b,b.Capacity);return b.ToString();}
 }

@@ -8,6 +8,11 @@ using DrewOrbit;
 // path that could open the full menu by itself. It does not open a window.
 int passed=0;
 void Check(bool ok,string what){if(!ok)throw new Exception("FAILED: "+what);passed++;}
+// The menu stays when Windows leaves another program (5) in front, and goes when the person does. GODVIEW is 9.
+Check(!SmallBar.LeftMenu(5,5,false,0,9),"the menu stays over the program that was left in front");
+Check(!SmallBar.LeftMenu(5,5,true,9,9) && !SmallBar.LeftMenu(5,9,false,0,9) && !SmallBar.LeftMenu(5,0,false,0,9),"a press in the menu, or no window in front, is not leaving");
+Check(SmallBar.LeftMenu(5,5,true,5,9) && SmallBar.LeftMenu(5,7,false,0,9),"a press outside and another program by keyboard are");
+
 
 foreach(var text in new[]{"Thinking…","Reading controls on Display 1…","Checking the result…\nClick Button “Save”?","Opening Notepad.","Clicked Save.","No action taken.",""})
     foreach(var spoken in new[]{true,false})Check(!SmallBar.NeedsCard(text,spoken),"stays on the bar: "+text);

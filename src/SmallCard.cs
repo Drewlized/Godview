@@ -36,6 +36,7 @@ public partial class Popup
     void FillCard(string title,string text,int lifetime){
         heardOpen=null;cardAction=null; // Another card ends the question.
         CloseNews();
+        startCard=null;
         CardTitle.Text=title;CardTitle.ToolTip=title;
         CardText.Text=text.Trim();CardScroll.ScrollToTop();
         CardAction.Visibility=Visibility.Collapsed;
@@ -51,15 +52,15 @@ public partial class Popup
     // One message with one button, for a problem that needs a settings page.
     void Notice(string title,string text,string button,Action action){
         if(mode==4){Caption("Answer the question first.");return;} // Never replace the words beside an Approve button.
-        cardReview=false;cardNote=true;
+        cardReview=false;cardNote=true;ownShown=false;
         FillCard(title,text,45000);
         cardAction=action;CardAction.Content=button;CardAction.Visibility=Visibility.Visible;
         Caption(text);SyncCard();
     }
-    void ClearCard(bool invoking=false){if(!invoking)heardOpen=null;cardTimer.Stop();cardNote=false;cardAction=null;SyncCard();}
+    void ClearCard(bool invoking=false){if(!invoking)heardOpen=null;cardTimer.Stop();cardNote=ownShown=false;cardAction=null;startCard=null;SyncCard();}
     void CloseCard(object s,RoutedEventArgs e){
         if(newsOpen){CloseNews();return;}
-        if(cardNote || !boxOpen){DropWindowsQuestion();ClearCard();return;} // Closing the card is a no.
+        if(cardNote || !boxOpen){DropWindowsQuestion();StartDeclined();ClearCard();return;} // Closing the card is a no.
         Input.Clear();
         if(Desktop.Typing.Open)_=FinishTyping();else ShowBox(false);
     }
@@ -125,7 +126,8 @@ public partial class Popup
         if(mode==4){Caption("Answer the question first.");return;}
         if(!mini && IsVisible){ShowAudio(true);return;} // Pressed inside the open menu.
         ShowBar();
-        Notice("Voice","Voice isn’t set up yet. It needs the speech models.","Set up voice",()=>ShowAudio(true));
+        if(startFilesOn){setupHidden=false;NoteCard("My speech files are still coming. You can type to me now.");return;}
+        Notice("Voice","Voice isn’t set up yet. It needs the speech models.","Set up voice",()=>GetFiles(false,false));
     }
     // Going back to another app folds the menu away. Unsent text and open
     // settings stay where they are.
@@ -139,18 +141,27 @@ public partial class Popup
     }
     long menuOpened=-10000;
     System.Windows.Threading.DispatcherTimer? menuWatch;
+    uint menuFront;long menuWatched;
+    // The lowest bit is a press since the last look. A tap on a touchpad can be shorter than the time between two looks.
+    static bool PressedSince(){bool any=false;foreach(int key in new[]{1,2,4})any|=GetAsyncKeyState(key)!=0;return any;}
     void WatchMenu(){
         if(menuWatch==null){
             menuWatch=new(){Interval=TimeSpan.FromMilliseconds(50)};
             menuWatch.Tick+=(_,_)=>{
                 if(mini || !IsVisible || IsActive){menuWatch.Stop();return;}
-                if(new[]{1,2,4}.All(key=>GetAsyncKeyState(key)>=0) || !DockArea.GetCursorPos(out var p))return;
-                WindowOwner(WindowUnder(p),out uint process);
-                if(process==(uint)Environment.ProcessId)return;
-                menuWatch.Stop();menuOpened=-10000;FoldMenu();
+                // Every key is asked, so an old press never counts later.
+                bool pressed=PressedSince();
+                WindowOwner(GetForegroundWindow(),out uint front);
+                uint under=0;if(pressed && DockArea.GetCursorPos(out var p))WindowOwner(WindowUnder(p),out under);
+                // Nobody came to it: after half a minute without work and without the mouse on it, it goes by itself.
+                if(mode is 2 or 4 || IsMouseOver)menuWatched=Now;
+                if(!SmallBar.LeftMenu(menuFront,front,pressed,under,(uint)Environment.ProcessId) && Now-menuWatched<30_000)return;
+                menuOpened=-10000;FoldMenu();
+                if(front!=0)menuFront=front;menuWatched=Now;
             };
             Closed+=(_,_)=>menuWatch.Stop();
         }
+        WindowOwner(GetForegroundWindow(),out menuFront);menuWatched=Now;
         menuWatch.Start();
     }
 }

@@ -65,6 +65,7 @@ public sealed class Graphics:IDisposable{Bitmap b=null!;public static Graphics F
 namespace DrewOrbit{
 using System.Drawing;using System.Windows.Automation;
 public static partial class Desktop{
+    static void NoteInFront(System.Drawing.Point p){} // Only for the log.
     internal static AutomationElement Page=new();internal static string OnScreen="";internal static Rectangle Foreign;internal static Action<int>? OnAsk;internal static int Reads;
     internal static bool Browser(nint h)=>true;internal static bool InWindow(nint h,AutomationElement e)=>true;
     static bool Sensitive(string s)=>s.Contains("password");static bool LastingEffect(string s)=>s.StartsWith("Delete");static bool UnclearCommand(string k,string s)=>false;

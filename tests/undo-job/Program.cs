@@ -141,6 +141,13 @@ Check(UndoText.Blocked("Dear ","Anna","Dear Anna")==null && UndoText.Blocked("",
 Check(UndoText.Blocked("","hi","")!=null,"a sent message is not called undone");
 Check(UndoText.Blocked("Dear ","Anna","Dear Anna!")!=null && UndoText.Blocked("Dear ","Anna","Dear Ann")!=null && UndoText.Blocked("old","new","new")!=null && UndoText.Blocked("abc","xy","axybd")!=null,"text changed since is left alone");
 
+// A job that changed a text and saved it: the text goes back first, then it is saved again.
+UndoLog.Clear();var order=new List<string>();UndoLog.Begin("save job");
+UndoLog.Last(new("setting","saved the file"){Back=_=>Task.FromResult<string?>(null)});Check(UndoLog.Newest().Job==null,"saving alone leaves nothing to undo");
+foreach(string part in new[]{"title","line"})UndoLog.Add(new("text",part){Back=_=>{order.Add(part);return Task.FromResult<string?>(null);}});
+UndoLog.Last(new("setting","saved the file"){Back=_=>{order.Add("saved");return Task.FromResult<string?>(null);}});
+r=await Undo();Check(string.Join(",",order)=="line,title,saved" && UndoLog.Newest().Job==null,"one undo takes back every part of a job and saves last");
+
 #if DIRECT
 await Direct.Run(Check,P,Fresh,Tree,()=>Undo());
 #endif

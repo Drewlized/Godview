@@ -56,14 +56,14 @@ public static partial class Desktop
     }
     internal static string CloseQuestion(string name,int count,bool browser)=>
         (count>1?$"Close the front {name} window? {count} are open.":$"Close {name}?")+(browser?" All tabs in that window will close.":"");
-    static void SameWindow(FoundWindow w)
+    static void SameWindow(FoundWindow w,bool closes)
     {
-        if(!Candidate(w.Handle) || Check(w.Handle)!=w.Process || AutomationClass(w.Handle)!=w.Class)throw Error("That window changed. I left it alone.");
+        if(!Candidate(w.Handle) || (closes?CheckToClose(w.Handle):Check(w.Handle))!=w.Process || AutomationClass(w.Handle)!=w.Class)throw Error("That window changed. I left it alone.");
     }
     internal static WindowOutcome ApplyNamed(NamedWindow request,FoundWindow w,CancellationToken ct,Action guard)
     {
         var h=w.Handle;
-        SameWindow(w);ct.ThrowIfCancellationRequested();guard();
+        SameWindow(w,request.Kind=="close");ct.ThrowIfCancellationRequested();guard();
         bool Wait(Func<bool> done){
             for(int i=0;i<30;i++){if(done())return true;if(ct.WaitHandle.WaitOne(50))ct.ThrowIfCancellationRequested();}
             return false;
@@ -130,8 +130,7 @@ public partial class Popup
             // Explorer and Notepad have their own new tab button. Leave those to the visible controls.
             if(browser==0)return null;
             await TaskCheckpoint(token);RequireReadyToDispatch();State(2,"Navigating");
-            await Task.Run(()=>Desktop.Navigate(browser,"new tab",token),token);
-            return "Opened a new tab.";
+            return await Task.Run(()=>Desktop.NavigateSeen(browser,"new tab",token),token);
         }
         if(WindowsControl.OnlyAsks(q) || Desktop.NamedWindowGoal(q) is not {} request)return null;
         return await NamedWindowStep(q,request,target,token,click);

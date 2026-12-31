@@ -78,6 +78,7 @@ internal static class ModelSafety
 
     internal static async Task Install(string suffix,CancellationToken ct=default,Action<ModelInstaller.Progress>? progress=null)
     {
+        await CheckedModels.Forget(suffix).ConfigureAwait(false); // An open file can't be replaced.
         string[] required=Required(suffix);
         if(required.Length==0)throw new ArgumentException("Unknown local model profile.",nameof(suffix));
         var pinned=Pinned();
@@ -222,26 +223,6 @@ internal static class ModelSafety
         }
         catch(OperationCanceledException) when(!ct.IsCancellationRequested){return false;}
     }
-}
-
-internal sealed class VerifiedModelFiles(FileStream[] handles):IDisposable
-{
-    FileStream[]? owned=handles;
-    FileStream[] Files=>Volatile.Read(ref owned)??throw new ObjectDisposedException(nameof(VerifiedModelFiles));
-    internal string ModelPath=>Files[0].Name;
-    internal string ProjectorPath=>Files[^1].Name;
-    internal long TotalBytes=>Files.Sum(file=>file.Length);
-    // llama.cpp discovers split siblings next to the first shard.
-    internal bool ShardsTogether{
-        get{
-            var files=Files;
-            var directory=Path.GetDirectoryName(files[0].Name);
-            return files.Skip(1).Take(files.Length-2).All(file=>
-                string.Equals(directory,Path.GetDirectoryName(file.Name),StringComparison.Ordinal));
-        }
-    }
-    internal VerifiedModelFiles Transfer()=>new(Interlocked.Exchange(ref owned,null)??throw new ObjectDisposedException(nameof(VerifiedModelFiles)));
-    public void Dispose(){var release=Interlocked.Exchange(ref owned,null);if(release is null)return;foreach(var handle in release)handle.Dispose();}
 }
 
 internal static class ModelRetirement

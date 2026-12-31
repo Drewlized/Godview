@@ -86,9 +86,24 @@ static class Program{
         NewAbilities.Add(new("One","Changed.","first",()=>a,v=>a=v));Is(NewAbilities.All.Count==2,"new abilities: adding twice keeps one");
         Is(NewAbilities.Rows().OfType<SwitchRow>().All(r=>r.AskOn is {Only:false} && r.Hint!=""),"new abilities: each has a sentence and asks before it goes on");
     }
+    // As Godview uses it: losing the focus closes it, and closing takes the focus. Without motion both happen in one go.
+    static void Focus(){
+        foreach(bool still in new[]{true,false}){
+            bool closed=false;string fault="";
+            var behind=new Window{Width=80,Height=60,Left=0,Top=0};behind.Show();
+            var p=new SettingsPanel([new("One",()=>"",[new SwitchRow("One switch",()=>true,_=>{})])],()=>"",false,still);
+            p.Deactivated+=(_,_)=>{try{p.Leave();}catch(InvalidOperationException e){fault=e.Message;}};p.Closed+=(_,_)=>closed=true;
+            p.Show();p.Activate();Wait(80);
+            try{p.Escape();}catch(InvalidOperationException e){fault=e.Message;}
+            Wait(400);Is(closed && fault=="","it closes once, "+(still?"without":"with")+" motion "+fault);
+            behind.Close();
+        }
+    }
     [STAThread] static int Main(string[] args){
         string? folder=args.Length>0?Path.GetFullPath(args[0]):null;if(folder!=null)Directory.CreateDirectory(folder);
         Words();Keys();
+        // As in the app: what waits goes on in this thread.
+        System.Threading.SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
         bool aloud=true,timers=false;string voice="b",pace="Normal",answer="",trouble="";string keys="Ctrl + Alt + O";double speed=1,half=0;int saves=0,ran=0;
         Setting<bool>? later=null;
@@ -151,6 +166,7 @@ static class Program{
         }
         foreach(var layout in new[]{SettingsLayout.List,SettingsLayout.Side})Tiles(layout,folder);
         Switches();
+        Focus();
         Console.WriteLine($"{passed} passed, {failed} failed");
         return failed==0?0:1;
     }

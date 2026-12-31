@@ -44,11 +44,11 @@ public partial class Popup{
     readonly DispatcherTimer dockPoll=new(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(60)};
     (DockArea area,double width,double height)? dockLast;
     void SetupDock(){
-        dockPoll.Tick+=(_,_)=>PollDock();
-        IsVisibleChanged+=(_,_)=>{if(IsVisible){dockLast=null;PollDock();dockPoll.Start();}else dockPoll.Stop();};
-        DpiChanged+=(_,_)=>dockLast=null;
+        dockPoll.Tick+=(_,_)=>{PollDock();PaceDock();};
+        IsVisibleChanged+=(_,_)=>{if(IsVisible){dockLast=null;PollDock();DockSoon();}else dockPoll.Stop();};
+        DpiChanged+=(_,_)=>{dockLast=null;DockSoon();};
         Closed+=(_,_)=>dockPoll.Stop();
-        if(IsVisible){PollDock();dockPoll.Start();}
+        if(IsVisible){PollDock();DockSoon();}
         WatchFilms();
     }
     void PollDock(bool initial=false){
@@ -65,17 +65,17 @@ public partial class Popup{
         // Native window resizes feed back into WPF Width and Height. Never reuse
         // those scaled values as the natural size on the next monitor.
         if(designWidth==0)designWidth=Width;
-        double designHeight=mini?SmallHeight:552;
-        if(dockLast==(area,designWidth,designHeight) && dockCorner==!mini)return false;
+        double designHeight=mini?SmallHeight:552,scale=mini?barScale:1;
+        if(dockLast==(area,designWidth*scale,designHeight*scale) && dockCorner==!mini)return false;
         var h=new WindowInteropHelper(this).Handle;
         if(h==0)return false;
-        var (box,fit)=area.Place(designWidth,designHeight,!mini);dockCorner=!mini;
+        var (box,fit)=area.Place(designWidth*scale,designHeight*scale,!mini);dockCorner=!mini;fit*=scale;
         MaxWidth=fit<1?designWidth*fit:double.PositiveInfinity;
         MaxHeight=fit<1?designHeight*fit:double.PositiveInfinity;
         Width=designWidth*fit;
         Height=designHeight*fit;
-        PanelRoot.LayoutTransform=fit<1?new System.Windows.Media.ScaleTransform(fit,fit):System.Windows.Media.Transform.Identity;
-        dockLast=(area,designWidth,designHeight);
+        PanelRoot.LayoutTransform=fit!=1?new System.Windows.Media.ScaleTransform(fit,fit):System.Windows.Media.Transform.Identity;
+        dockLast=(area,designWidth*scale,designHeight*scale);
         // Physical pixels, no activation, preserve z-order and owner.
         if(DockMove(h,0,box.X,box.Y,box.Width,box.Height,0x214)){MakeWay();waitBoard?.Corner();return true;}
         dockLast=null;

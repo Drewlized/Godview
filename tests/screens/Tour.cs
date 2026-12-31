@@ -169,6 +169,12 @@ static class ScreenTour{
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(nint h);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern nint FindWindowW(string? kind,string? title);
     internal static void Other(){var h=FindWindowW(null,"System Properties");if(h==0)h=FindWindowW("Shell_TrayWnd",null);SetForegroundWindow(h);}
+    [DllImport("user32.dll")] static extern void mouse_event(uint f,int x,int y,int d,nint e);
+    [DllImport("user32.dll")] static extern void keybd_event(byte key,byte scan,uint f,nint e);
+    internal static async Task Press(int x,int y,int held=120){SetCursorPos(x,y);await Task.Delay(120);mouse_event(2,0,0,0,0);if(held>0)await Task.Delay(held);mouse_event(4,0,0,0,0);}
+    internal static async Task AltTab(){keybd_event(0x12,0,0,0);await Task.Delay(40);keybd_event(9,0,0,0);await Task.Delay(40);keybd_event(9,0,2,0);await Task.Delay(120);keybd_event(0x12,0,2,0);await Task.Delay(500);}
+    internal static System.Diagnostics.Process? Start(string name){try{return System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(name){UseShellExecute=true});}catch(Exception e){Note("  "+name+" did not start: "+e.Message);return null;}}
+    internal static void Bring(System.Diagnostics.Process? p){try{p?.Refresh();if(p is {HasExited:false} && p.MainWindowHandle!=0)SetForegroundWindow(p.MainWindowHandle);}catch(InvalidOperationException){}}
     internal static void Front(string why){var h=GetForegroundWindow();var b=new StringBuilder(200);GetWindowTextW(h,b,200);GetWindowThreadProcessId(h,out uint p);string who="";try{who=System.Diagnostics.Process.GetProcessById((int)p).ProcessName;}catch{}Note($"  {why} \"{b}\" of {who}");}
     internal static void Ink(FrameworkElement words,string label){
         var a=words.PointToScreen(new(0,0));var z=words.PointToScreen(new(40,18));using var b=new Bitmap((int)(z.X-a.X),(int)(z.Y-a.Y));
@@ -239,13 +245,27 @@ public partial class Popup{
         await Try("box",async()=>{ShowBox(true);await Shot("bar-typing");ShowBox(false);});
         await Try("news",async()=>{OpenNews(WhatsNew.Latest(WhatsNew.All()).ToArray());await Shot("bar-news");CloseNews();});
         await Try("behind",async()=>{
-            // Opened while another program is in front, as by voice. It has to stay, and to fold on a press elsewhere.
-            for(int i=0;i<4;i++){
-                ScreenTour.Other();await Task.Delay(400);ScreenTour.Front("in front before the menu opens:");Reveal(false);string seen="";
-                for(int k=0;k<8;k++){await Task.Delay(200);seen+=(mini?"folded":"open")+(IsActive?" active, ":", ");}
-                ScreenTour.Note($"  opened behind, try {i+1}: {seen}watch {menuWatch?.IsEnabled==true}");if(mini)ScreenTour.Look("the menu folded by itself while another program was in front");
-                SetMini(true);await Task.Delay(300);
-            }});
+            // Opened while another program is in front, as by voice. Something else takes the front right away.
+            using var a=ScreenTour.Start("notepad.exe");using var b=ScreenTour.Start("charmap.exe");await Task.Delay(1500);
+            async Task Opened(string how,Func<Task> leave,bool folds,int slack=700){
+                SetMini(true);await Task.Delay(300);ScreenTour.Bring(b);await Task.Delay(100);ScreenTour.Bring(a);await Task.Delay(100);
+                Reveal(false);await Task.Delay(60);ScreenTour.Bring(a);await Task.Delay(500);
+                bool stayed=!mini,watched=menuWatch?.IsEnabled==true;ScreenTour.Front("before "+how);await leave();await Task.Delay(slack);
+                ScreenTour.Note($"  behind, {how}: stayed {stayed}, watched {watched}, folded after {mini}");ScreenTour.Front("after "+how);
+                if(!stayed)ScreenTour.Look($"behind, {how}: the menu folded at once");if(!watched)ScreenTour.Look($"behind, {how}: not tried, the menu got the front");
+                if(watched && mini!=folds)ScreenTour.Look($"behind, {how}: {(folds?"the menu stays stuck on top":"the menu folded")}");
+            }
+            var w=on.WorkingArea;int x=w.X+w.Width/4,y=w.Y+w.Height*3/5;
+            await Opened("press elsewhere",()=>ScreenTour.Press(x,y),true);
+            await Opened("very short tap",()=>ScreenTour.Press(x,y,0),true);
+            await Opened("press on the menu",()=>{var at=PointToScreen(new(ActualWidth/2,ActualHeight*.62));return ScreenTour.Press((int)at.X,(int)at.Y);},false);
+            ScreenTour.SetCursorPos(x,y);
+            await Opened("another program by keyboard",ScreenTour.AltTab,true);
+            await Opened("nothing happens",()=>Task.CompletedTask,false,2500);
+            await Opened("nobody comes for half a minute",()=>{menuWatched-=30_000;return Task.CompletedTask;},true);
+            foreach(var p in new[]{a,b})try{p?.Kill();}catch{}
+            SetMini(true);await Task.Delay(300);});
+        await NewScenes(on,Shot,Try);
         Reveal(false);await Shot("window",whole:true);if(mini)ScreenTour.Look("the menu folded by itself");
         await Try("answer",async()=>{
             Thread("How many people live in the ten largest cities of the world, and which one grows fastest?","Tokyo is still the largest with about 37 million people, followed by Delhi with about 33 million and Shanghai with about 29 million. Delhi grows fastest.\n\nThe others are Dhaka, São Paulo, Cairo, Mexico City, Beijing, Mumbai and Osaka.");
@@ -282,6 +302,68 @@ public partial class Popup{
             }});
         SetMini(true);Deactivated-=Away;
         void Away(object? o,EventArgs e)=>ScreenTour.Front("the menu lost the front to");
+    }
+    // How long a window keeps the person waiting: until its first picture, and the longest stop while it moves.
+    async Task Smooth(string name,Action open,Func<Task>? then=null){
+        var clock=System.Diagnostics.Stopwatch.StartNew();var at=new List<double>();TimeSpan last=default;
+        void Tick(object? o,EventArgs e){var t=((RenderingEventArgs)e).RenderingTime;if(t!=last){last=t;at.Add(clock.Elapsed.TotalMilliseconds);}}
+        CompositionTarget.Rendering+=Tick;double took;
+        try{open();took=clock.Elapsed.TotalMilliseconds;await Task.Delay(750);}finally{CompositionTarget.Rendering-=Tick;}
+        double gap=0;for(int i=1;i<at.Count;i++)gap=Math.Max(gap,at[i]-at[i-1]);
+        ScreenTour.Note($"  speed {name}: call {took:0} ms, first picture {(at.Count>0?at[0]:-1):0} ms, longest stop {gap:0} ms, {at.Count} pictures");
+        if(took>150 || gap>150)ScreenTour.Look($"{name} is slow: call {took:0} ms, longest stop {gap:0} ms");
+        if(then!=null)await then();
+    }
+    async Task NewScenes(F.Screen on,Func<string,bool,bool,int,Task> shoot,Func<string,Func<Task>,Task> Try){
+        Task Shot(string s,bool inside=true,int wait=500)=>shoot(s,inside,false,wait);
+        const string file="Quarterly budget 2026 with the numbers from the second meeting, final version (3).xlsx";
+        async Task Card(string name,string title,string text,string button)=>await Try(name,async()=>{ClearCard();await Task.Delay(120);await Smooth(name,()=>Notice(title,text,button,()=>{}));await Shot(name);
+            if(CardScroll.ScrollableHeight>1){ScreenTour.Note($"  {name}: the words scroll, {CardScroll.ScrollableHeight:0} more");CardScroll.ScrollToEnd();await Shot(name+"-end",wait:200);}ClearCard();});
+        SetMini(true);
+        await Card("card-microphone","Microphone","Your microphone is set too low, so I can’t make out your words.","Turn it up");
+        await Card("card-level","","Set your microphone to 85%? It is at 20% in Windows, and other apps hear the change too.","Set it");
+        await Card("card-large","","Use the very large AI for hard questions? It needs about 14 GB of disk and most of a 16 GB graphics card, and only answers if it’s on this PC.","Use it");
+        await Card("card-long","What did you mean with the second one?",string.Join(" ",Enumerable.Repeat("I found more than one folder with that name, and each of them has files from this week.",7))+" Which one should I open?","Show the folders");
+        async Task Question(string name,string q,string text,string button)=>await Try(name,async()=>{
+            ClearCard();using var stop=new CancellationTokenSource();Task asked=Task.CompletedTask;
+            await Smooth(name,()=>asked=Ask(q,text,button,stop.Token,true));await Shot(name);
+            if(CardScroll.ScrollableHeight>1){CardScroll.ScrollToEnd();await Shot(name+"-end",wait:200);}
+            await Try(name+" in the menu",async()=>{SetMini(false);await Shot(name+"-menu",wait:700);SetMini(true);await Task.Delay(500);});
+            stop.Cancel();try{await asked;}catch(OperationCanceledException){}
+            consent=null;ConfirmRow.Visibility=Visibility.Collapsed;State(0);ClearCard();Home();ClearCard();});
+        await Question("ask-attach","Attach the budget file to this mail for Alexandra Montgomery-Fitzgerald, please",$"Attach “{file}” to “Re: Re: Numbers for the meeting on Thursday, second try - Alexandra Montgomery-Fitzgerald - Outlook”?","Attach");
+        await Question("ask-word","Delete it","Delete “Reports_2026_final_version_with_all_changes_accepted_and_without_the_old_pages_reviewed_twice.docx” from “C:\\Users\\Someone\\Documents\\Reports\\2026\\December”?","Delete");
+        // Two at once: a card while the news are open, a card while the text box is open, one card right after another, and the list of timers.
+        await Try("two-news",async()=>{OpenNews(WhatsNew.Latest(WhatsNew.All()).ToArray());await Task.Delay(400);await Smooth("card over news",()=>Notice("Microphone","Your microphone is set too low, so I can’t make out your words.","Turn it up",()=>{}));await Shot("two-news");ClearCard();CloseNews();});
+        await Try("two-box",async()=>{ShowBox(true);Input.Text="Write to Alexandra that the numbers for Thursday are ready and ask if the second room is free";await Task.Delay(300);await Smooth("card with the text box",()=>Notice("","Use the very large AI for hard questions? It needs about 14 GB of disk and most of a 16 GB graphics card, and only answers if it’s on this PC.","Use it",()=>{}));await Shot("two-box");ClearCard();Input.Clear();ShowBox(false);});
+        await Try("two-cards",async()=>{Notice("Microphone","Your microphone is set too low, so I can’t make out your words.","Turn it up",()=>{});await Task.Delay(350);await Smooth("second card",()=>Notice("","Set your microphone to 85%? It is at 20% in Windows, and other apps hear the change too.","Set it",()=>{}));await Shot("two-cards");ClearCard();});
+        await Try("two-answer",async()=>{const string talk="Your three meetings today are at ten, at half past one and at four. The one at ten moved to the small room. Alexandra asked for the numbers before it, and the budget file from Tuesday has them on its second page.";
+            replyChoice=replyChoice with{Look="Trail"};FloatReply(talk,true);await Task.Delay(900);Notice("Microphone","Your microphone is set too low, so I can’t make out your words.","Turn it up",()=>{});await Shot("two-answer",false,2500);
+            if(floating?.Where is {} words && SmallCard.IsVisible){var a=SmallCard.PointToScreen(new(0,0));var z=SmallCard.PointToScreen(new(SmallCard.ActualWidth,SmallCard.ActualHeight));var card=Rectangle.FromLTRB((int)a.X,(int)a.Y,(int)z.X,(int)z.Y);if(card.IntersectsWith(words))ScreenTour.Look($"two-answer: the answer {words} lies over the card {card}");}
+            floating?.Drop();ClearCard();await Task.Delay(300);});
+        foreach(string look in new[]{"Trail","Ink"})await Try("long-"+look,async()=>{
+            replyChoice=replyChoice with{Look=look};string talk=string.Join(" ",Enumerable.Repeat("The river is about 6,650 kilometers long and runs through eleven countries before it reaches the sea near Alexandria.",6));
+            await Smooth("long answer "+look,()=>FloatReply(talk,true));ScreenTour.Note($"  long answer {look} at {floating?.Where}");await Shot("long-"+look,false,1500);await Shot("long-"+look+"-later",false,6000);floating?.Drop();await Task.Delay(300);});
+        await Try("teach",async()=>{
+            var w=on.WorkingArea;double scale=LabelSurface.ScaleAt(on.Bounds);Rectangle At(double x,double y,int wide,int high)=>new((int)(w.X+w.Width*x),(int)(w.Y+w.Height*y),(int)(wide*scale),(int)(high*scale));
+            var parts=new Dictionary<int,Rectangle>{[1]=At(.02,.3,90,30),[2]=At(.45,.45,120,34),[3]=At(.9,.35,80,30),[4]=At(.5,.93,100,28),[5]=At(.3,.6,60,26)};
+            TeachTarget On(int c)=>new(c,0,0);
+            var marks=new TeachMark[]{new("circle",[On(1)],"Click here first to open the list of all styles"),new("arrow",[On(2)],"Then this one"),new("box",[On(3)],"The size of the letters is over here"),new("circle",[On(4)],"And save it at the end"),new("arrow",[On(5),On(2)],"Drag it over there")};
+            var shapes=TeachLayout.Arrange(marks,parts,w,w,scale,t=>TeachOverlay.Measure(t,scale),[],"cyan",true);
+            ScreenTour.Note($"  teach: {shapes.Length} of {marks.Length} drawn");
+            for(int a=0;a<shapes.Length;a++){if(!shapes[a].Plate.IsEmpty && !w.Contains(shapes[a].Plate))ScreenTour.Look($"teach: \"{shapes[a].Caption}\" {shapes[a].Plate} leaves the screen");for(int b=a+1;b<shapes.Length;b++)if(shapes[a].Plate.IntersectsWith(shapes[b].Plate))ScreenTour.Look($"teach: \"{shapes[a].Caption}\" lies over \"{shapes[b].Caption}\"");}
+            using var o=new TeachOverlay(shapes,w,scale);await Smooth("drawing",()=>o.Present());await Shot("teach",false,300);o.Close();});
+        await Try("area",async()=>{
+            var all=F.SystemInformation.VirtualScreen;using var b=new Bitmap(all.Width,all.Height);using(var g=Graphics.FromImage(b))g.CopyFromScreen(all.Location,Point.Empty,all.Size);
+            using var stop=new CancellationTokenSource();Task<Rectangle?>? pick=null;await Smooth("picture of a part",()=>pick=AreaPick.Pick(b,all,stop.Token));await shoot("area",false,true,300);stop.Cancel();try{await pick!;}catch(OperationCanceledException){}});
+        SetMini(true);ClearCard();replyChoice=replyChoice with{Look="Trail"};
+        await Try("speed",async()=>{
+            await Smooth("news",()=>OpenNews(WhatsNew.Latest(WhatsNew.All()).ToArray()));CloseNews();await Task.Delay(200);
+            await Smooth("text box",()=>ShowBox(true));ShowBox(false);await Task.Delay(200);
+            for(int i=0;i<2;i++){await Smooth("menu opens",()=>Reveal(false));await Smooth("menu closes",()=>SetMini(true));}
+            for(int i=0;i<2;i++){await Smooth("settings open",()=>ShowPanel(""));if(panel!=null)foreach(string page in new[]{"Voice","Look","Opening","Orb","New abilities","More"})await Smooth("page "+page,()=>panel?.Go(page));await Smooth("settings close",()=>panel?.Leave());}
+            foreach(var (name,make) in new (string,Func<Window>)[]{("audio",()=>new AudioSetup(voice)),("hand control",()=>new Gestures()),("memory",()=>new MemoryWindow(Path.Combine(ScreenTour.Folder,"tour.bin")))}){Window? w=null;await Smooth(name,()=>{w=make();w.Owner=this;OwnPlaces.Keep(w);w.Show();});w?.Close();await Task.Delay(200);}});
+        SetMini(true);
     }
     static IEnumerable<DependencyObject> Inside(DependencyObject from){
         yield return from;int n=VisualTreeHelper.GetChildrenCount(from);for(int i=0;i<n;i++)foreach(var more in Inside(VisualTreeHelper.GetChild(from,i)))yield return more;
