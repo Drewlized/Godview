@@ -60,11 +60,15 @@ internal sealed record MenuRequest(string[] Steps,string? Point=null,string Near
         q=Regex.Replace(q,@"(?<=\S)(?: thing)(?= (?:under|in|from) )|(?<=(?:then|and) .+) again$","",Options);
         // "Take a snapshot, that's in the video menu" and "under tools there's a wizard, start that" are said the other way round.
         var behind=Regex.Match(q,@"^(?<leaf>[^,]+), (?:it's|it is|that's|that is|which is|should be) (?:in|under|on) (?:the )?(?<a>[^,]+?)(?<m> menu)?(?:, (?<b>[^,]+))?$",Options);
-        if(behind.Success && (behind.Groups["m"].Success || Regex.IsMatch(behind.Groups["a"].Value,Known,Options)) && !Regex.IsMatch(behind.Groups["leaf"].Value,@"^(?:i|we|he|she|they|it|there|that|this|my|the)\b|\b(?:is|are|was|were)\b",Options))
+        // "Soup, that's on the lunch menu" is no program's menu.
+        if(behind.Success && Regex.IsMatch(behind.Groups["a"].Value,Known,Options) && !Regex.IsMatch(behind.Groups["leaf"].Value,@"^(?:i|we|he|she|they|it|there|that|this|my|the)\b|\b(?:is|are|was|were)\b",Options))
             q="in the "+behind.Groups["a"].Value+" menu"+(behind.Groups["b"].Success?", under "+behind.Groups["b"].Value:"")+", choose "+Regex.Replace(behind.Groups["leaf"].Value,$"^(?:{Verb}|grab|get|bring me) ","",Options);
         var there=Regex.Match(q,@"^(?:in|under) (?:the )?(?<a>[^,]+?)(?<m> menu)?,? there(?:'s| is| should be) (?:an? |the )?(?<leaf>[^,]+?)(?:,| and) (?:start|open|click|choose|pick|press|run|select|launch|show|use)(?: on)? (?:that|it|this)(?: one)?$",Options);
-        if(there.Success && (there.Groups["m"].Success || Regex.IsMatch(there.Groups["a"].Value,Known,Options)))q="in the "+there.Groups["a"].Value+" menu, choose "+there.Groups["leaf"].Value;
+        // "In the file there's a mistake, open it" speaks of a file.
+        if(there.Success && there.Groups["m"].Success && Regex.IsMatch(there.Groups["a"].Value,Known,Options))q="in the "+there.Groups["a"].Value+" menu, choose "+there.Groups["leaf"].Value;
         if(Regex.IsMatch(q,@"\b(?:don't|do not|never|without|instead of|except|unless|if|when|how (?:do|to|can|would)|what|why|which|where|or)\b",Options) || Regex.IsMatch(q,@"^(?:type|write(?![- ]?click)|say|search|tell me|send)\b",Options))return null;
+        // "More options, hide the rest" and "the dots, move them left" are talk. With "open", "menu" or "button" they are a request.
+        if(Regex.IsMatch(q,@"^(?:the )?(?:more )?options\b(?! (?:menu|button|icon)\b)",Options) || Regex.IsMatch(q,$@"^{Dots}.*\b(?:them|these|those)\b",Options))return null;
         // Two menus, or something else after the entry, are several requests.
         // "Right-click the message and delete it": what follows is the entry, in the words of a command.
         var act=Regex.Match(q,$@"^(?<at>(?:right|write)[- ]?(?:click|tap)(?: on)? [^,]+?|(?:(?:click|open|press|hit|use|tap)(?: on)? )?{Dots}(?: (?:next to|for|of|on|beside|by) [^,]+?)?)(?:,? and then|,? and|,? then|,) (?<do>{Act}\b(?! (?:me|us|him|them)\b)[^,]*?)$",Options);

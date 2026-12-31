@@ -97,3 +97,15 @@ go to effects, blurs, gaussian blur | effects > blurs > gaussian blur unsure
 click tracks, add new, mono track | tracks > add new > mono track unsure
 go to insert, then table | insert > table unsure
 under view turn on the ruler | view > ruler on unsure
+# Talk that only sounds like a menu.
+soup, that's on the lunch menu | none
+the meeting, that's in the calendar menu | none
+in the file there's a mistake, open it | none
+more options, hide the rest | none
+options for dinner, order pizza | none
+the dots, move them left | none
+the file menu is too long | none
+in the file menu there's a wizard, open it | file > wizard
+take a snapshot, that's in the video menu | video > take a snapshot
+open more options and choose rename | @more > rename
+the options menu, rename | @more > rename
