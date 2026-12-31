@@ -24,6 +24,11 @@ internal static class SkillFinder
     static readonly Regex Here=new(@" +(?:in|on|from|for|of) (?:this|the current|the) (?:app|program|page|window|document|doc|sheet|spreadsheet|workbook|file|presentation|deck|video|meeting|call|website|site) *$",Plain);
     // Why somebody wants it changes nothing about what to do.
     static readonly Regex Reason=new(@" +(?:so(?: that)? (?:i|it|they|we|that|nobody|everyone|people)(?:'s| |'m)|because |since (?:i|it) |by accident|by mistake|accidentally|as (?:it|this) is).*$",Plain);
+    // "This page I'm looking at" is this page.
+    static readonly Regex InFront=new(@"(?<= (?:this|the|that|current) [a-z ]{2,24}?) (?:(?:that|which) )?(?:i'm|i am|we're|we are) (?:(?:currently|right now|just) )?(?:looking at|on|viewing|reading|watching|listening to|working on|playing)(?= |$)",Plain);
+    // "My eyes are bad. Could you make it bigger?" asks for the last part. Not when the first part takes something back.
+    static readonly Regex Story=new(@"^(?<first>[^.!?]{3,200}[.!]) +(?<ask>(?:please|(?:can|could|would|will) you) [^.!?]+[.!?]?)$",RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
+    static readonly Regex TakesBack=new(@"(?i)\b(?:no|not|don'?t|never|wait|stop|cancel|forget|said|says|wrote|asked|told|after|when|if|before|until|tomorrow|later)\b|n['’]t\b");
     // Words that turn a request around. When only one side has them, it is another request.
     static readonly Regex Turns=new(@"^(?:on|off|up|down|in|out|show|hide|unhide|start|stop|begin|end|next|previous|last|first|top|bottom|left|right|open|close|add|remove|delete|clear|undo|redo|mute|unmute|pin|unpin|lock|unlock|freeze|unfreeze|accept|decline|reject|raise|lower|increase|decrease|bigger|smaller|all|new|old|everyone|everybody|read|unread|forward|back|enable|disable|leave|join|send|archive|second|third|fourth|fifth|sixth|seventh|eighth|other|another|every|\d+)$",Plain);
 
@@ -54,6 +59,7 @@ internal static class SkillFinder
     internal static SkillFound? Find(string text,string[] front,Skill[]? skills=null)
     {
         if(text.Length is <3 or >300 || text.Any(char.IsControl))return null;
+        if(Story.Match(text.Trim()) is {Success:true} story && !TakesBack.IsMatch(story.Groups["first"].Value) && !SeveralSteps(story.Groups["ask"].Value))text=story.Groups["ask"].Value;
         var book=Book(skills??SkillBook.All);
         var said=SkillWords.Read(text);
         bool asks=false;
@@ -61,10 +67,12 @@ internal static class SkillFinder
         if(said.Empty)return null;
         // A named app comes first. "In Excel, freeze the top row" is about Excel, whatever is in front.
         var tries=new List<(string App,SkillWords Said)>();
+        // "In VLC so that it fills the screen": the reason stands behind the name.
+        foreach(var words in Reason.Match(said.Plain) is {Success:true,Index:>0} why?new[]{said,said.Without(why)}:[said])
         foreach(var (app,before,after) in names){
-            if(after.Match(said.Plain) is {Success:true} a)tries.Add((app,said.Without(a)));
+            if(after.Match(words.Plain) is {Success:true} a)tries.Add((app,words.Without(a)));
             // "Word count" begins with a name and is not about it, so the preposition decides unless nothing else fits.
-            if(before.Match(said.Plain) is {Success:true} b)tries.Add((app,said.Without(b)));
+            if(before.Match(words.Plain) is {Success:true} b)tries.Add((app,words.Without(b)));
         }
         foreach(var (app,rest) in tries)if(Exact(book[app],app,rest,asks) is {} named)return named;
         foreach(string app in front)if(book.TryGetValue(app,out var here) && Exact(here,app,said,asks) is {} found)return found;
@@ -96,6 +104,7 @@ internal static class SkillFinder
         var forms=new List<SkillWords>{said};
         if(Here.Match(said.Plain) is {Success:true} here && here.Index>0)forms.Add(said.Without(here));
         if(Reason.Match(said.Plain) is {Success:true,Index:>0} reason)forms.Add(said.Without(reason));
+        forms.AddRange(forms.ToArray().Where(f=>InFront.IsMatch(f.Plain)).Select(f=>f.Leave(InFront.Match(f.Plain))));
         // "Would you mind freezing" and "the shortcut for freezing".
         forms.AddRange(forms.ToArray().SelectMany(f=>f.Bare()));
         foreach(var form in forms){

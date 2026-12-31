@@ -325,7 +325,8 @@
       "how": "Choose Tools, Preferences, Hotkeys.",
       "source": "prefs",
       "checked": "part",
-      "wrong": "Nothing changes until you choose Save."
+      "wrong": "Nothing changes until you choose Save.",
+      "tested": "github"
     },
     {
       "id": "vlc.video-settings",
@@ -343,7 +344,8 @@
       "how": "Choose Tools, Preferences, Video.",
       "source": "prefs",
       "checked": "part",
-      "wrong": "Nothing changes until you choose Save."
+      "wrong": "Nothing changes until you choose Save.",
+      "tested": "github"
     },
     {
       "id": "vlc.audio-settings",
@@ -360,7 +362,8 @@
       "how": "Choose Tools, Preferences, Audio.",
       "source": "prefs",
       "checked": "part",
-      "wrong": "Nothing changes until you choose Save."
+      "wrong": "Nothing changes until you choose Save.",
+      "tested": "github"
     },
     {
       "id": "vlc.codec-settings",
@@ -492,7 +495,8 @@
       "how": "Choose Playback, Speed, Slower.",
       "source": "menus",
       "checked": "page",
-      "needs": "an open file"
+      "needs": "an open file",
+      "tested": "github"
     },
     {
       "id": "vlc.speed-normal",
@@ -508,7 +512,8 @@
       "how": "Choose Playback, Speed, Normal Speed.",
       "source": "menus",
       "checked": "page",
-      "needs": "an open file"
+      "needs": "an open file",
+      "tested": "github"
     },
     {
       "id": "vlc.faster-fine",
@@ -538,7 +543,8 @@
       "how": "Choose Playback, Speed, Slower (fine).",
       "source": "menus",
       "checked": "page",
-      "needs": "an open file"
+      "needs": "an open file",
+      "tested": "github"
     },
     {
       "id": "vlc.jump-forward",
@@ -553,7 +559,8 @@
       "how": "Choose Playback, Jump Forward.",
       "source": "menus",
       "checked": "page",
-      "needs": "an open file"
+      "needs": "an open file",
+      "tested": "github"
     },
     {
       "id": "vlc.jump-back",
@@ -568,7 +575,8 @@
       "how": "Choose Playback, Jump Backward.",
       "source": "menus",
       "checked": "page",
-      "needs": "an open file"
+      "needs": "an open file",
+      "tested": "github"
     },
     {
       "id": "vlc.goto",
@@ -624,7 +632,9 @@
       "do": "Take a picture of the video",
       "say": [
         "(take|make|grab|get|save) [me] a (snapshot|still|screenshot|picture|frame) (of|from) (the|this|my) (video|movie|film|clip|picture)",
-        "(take|make|grab) a (snapshot|video snapshot|video still)"
+        "(take|make|grab) a (snapshot|video snapshot|video still)",
+        "(take|make|snap|grab|capture|save) [me] (a|the) (picture|photo|still|image|frame|screenshot) (of|from) (this|the|the current|the current video) (scene|frame|video|video scene|picture|movie)",
+        "(save|capture|grab|snap) (this|the current) (scene|frame|picture)"
       ],
       "steps": [
         {"do": "key", "key": "Shift+S", "then": {"unsure": true}}
@@ -632,7 +642,8 @@
       "how": "Choose Video, Take Snapshot. The picture goes to your Pictures folder.",
       "source": "menus",
       "checked": "page",
-      "needs": "an open video"
+      "needs": "an open video",
+      "tested": "github"
     },
     {
       "id": "vlc.wallpaper",
@@ -794,7 +805,10 @@
       "do": "Show the video full screen or go back",
       "say": [
         "(make|put|get|show|play|watch) (vlc|it|this|the video|the movie|the film) [in|into|on|to] [a|the] (full screen|fullscreen)",
-        "(go|enter|switch to|turn on) (full screen|fullscreen)"
+        "(go|enter|switch to|turn on) (full screen|fullscreen)",
+        "(enable|turn on|activate|start|use) [the] full screen mode",
+        "(enable|turn on|activate) fullscreen [mode]",
+        "(fill|make the video fill|make it fill) [up] the (whole|entire) screen [with the video]"
       ],
       "steps": [
         {"do": "key", "key": "F", "then": {"unsure": true}}

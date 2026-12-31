@@ -8,6 +8,8 @@ try{Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop}catc
 $A=[Windows.Automation.AutomationElement];$S=[Windows.Automation.TreeScope];$T=[Windows.Automation.ControlType];$any=[Windows.Automation.Condition]::TrueCondition
 $known=@{
     handbrake=@('HandBrake.HandBrake',"$env:ProgramFiles\HandBrake\HandBrake.exe","`"$env:PUBLIC\clip.y4m`"")
+    chromeset=@('',"$env:ProgramFiles\Google\Chrome\Application\chrome.exe",'--force-renderer-accessibility --no-first-run --no-default-browser-check --start-maximized chrome://settings/')
+    edgeset=@('',"${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",'--force-renderer-accessibility --no-first-run --start-maximized edge://settings/')
     '7zip'=@('7zip.7zip',"$env:ProgramFiles\7-Zip\7zFM.exe",'')
     reader=@('Adobe.Acrobat.Reader.64-bit',"$env:ProgramFiles\Adobe\Acrobat DC\Acrobat\Acrobat.exe",'')
     brave=@('Brave.Brave',"$env:ProgramFiles\BraveSoftware\Brave-Browser\Application\brave.exe",'about:blank')
@@ -49,7 +51,10 @@ foreach($key in $Program.Split('+')){
     if($arg){$p=Start-Process $exe $arg -PassThru}else{$p=Start-Process $exe -PassThru}
     Start-Sleep 20
     $name=[IO.Path]::GetFileNameWithoutExtension($exe)
-    foreach($w in Windows-Of $name){"=== window $($w.Current.ClassName)";$script:left=500;Tree $w 0 14}
+    # A browser opens its own pages only when they are typed.
+    if($key -like '*set'){Add-Type -AssemblyName System.Windows.Forms;[Windows.Forms.SendKeys]::SendWait('{ESC}');Start-Sleep 1;[Windows.Forms.SendKeys]::SendWait('^l');Start-Sleep 1;[Windows.Forms.SendKeys]::SendWait("$($arg.Split(' ')[-1]){ENTER}");Start-Sleep 8}
+    foreach($w in Windows-Of $name){"=== window $($w.Current.ClassName)";$script:left=$(if($key -like '*set'){1500}else{500});Tree $w 0 $(if($key -like '*set'){45}else{14})}
+    if($key -like '*set'){Get-Process $name -ErrorAction SilentlyContinue|Stop-Process -Force;continue}
     $seen=@{}
     foreach($w in @(Windows-Of $name)){
         try{$menus=@($w.FindAll($S::Descendants,[Windows.Automation.PropertyCondition]::new($A::ControlTypeProperty,$T::MenuItem)))}catch{$menus=@()}

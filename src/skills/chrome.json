@@ -26,6 +26,10 @@
       "url": "https://raw.githubusercontent.com/chromium/chromium/159.0.8154.59/chrome/app/generated_resources.grd",
       "read": "2026-12-30"
     },
+    "settings-strings": {
+      "url": "https://raw.githubusercontent.com/chromium/chromium/159.0.8154.59/chrome/app/settings_strings.grdp",
+      "read": "2026-12-31"
+    },
     "shortcuts": {
       "url": "https://raw.githubusercontent.com/chromium/chromium/159.0.8154.59/chrome/browser/ui/accelerator_table.cc",
       "read": "2026-12-30"
@@ -65,7 +69,9 @@
       "id": "chrome.extensions",
       "do": "Manage the extensions",
       "say": [
-        "(open|show|see|view|manage|check|edit|list|go to|turn off|remove) [me] [the|my|all my] (extensions|chrome extensions|browser extensions|extension list|add ons|addons)"
+        "(open|show|see|view|manage|check|edit|list|go to|turn off|remove) [me] [the|my|all my] (extensions|chrome extensions|browser extensions|extension list|add ons|addons)",
+        "(what|which) (add ons|addons|extensions|plugins|plug ins) (do i have|have i got|are installed|did i install|are on)",
+        "(remove|delete|turn off|manage|see|show me) [an|my|the|all] [my] (add on|addon|extension|add ons|addons|extensions|plugins)"
       ],
       "steps": [
         {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
@@ -456,6 +462,223 @@
       "source": "strings",
       "checked": "part",
       "asks": "What is deleted is your own choice and click."
+    },
+    {
+      "id": "chrome.set-search",
+      "do": "Choose another search engine",
+      "say": [
+        "+change((search engine|default search engine|main search engine|search engine i use))",
+        "(make|set|use) (google|bing|duckduckgo|yahoo|ecosia|brave search|another one|another search engine) (the|my|as my|as the|as) (default|main|standard|normal|usual) (search engine|search|search thing|search thingy|search page) [when i look stuff up|when i search|when i look things up] [on the internet|online]",
+        "(search|look things up) with (bing|duckduckgo|google|ecosia|yahoo) [instead of google|instead|from now on|by default]",
+        "+open((search engine settings|settings for the search engine))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["Settings"], "role": "MenuItem", "then": {"title": ["Settings"]}},
+        {"do": "press", "name": ["Search engine"], "role": "MenuItem", "then": {"title": ["Search engine"]}},
+        {"do": "yours", "text": "Choose Change beside the search engine, pick the one you want, and set it as default."}
+      ],
+      "how": "Choose the three dots, Settings, then Search engine.",
+      "source": "settings-strings",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "chrome.set-startup",
+      "do": "Choose what opens when Chrome starts",
+      "say": [
+        "(change|choose|set|pick) (what opens|what chrome opens|which page opens|which pages open|what pages open) when (chrome starts|i start chrome|i open chrome|the browser starts|i open the browser)",
+        "(open|bring back|keep|restore) (my old tabs|my tabs|the same tabs|my last tabs|the tabs from last time) when (chrome starts|i start chrome|i open chrome|the browser starts|i open the browser)",
+        "(continue|start) where i left off [in chrome|when chrome starts|when i open chrome]",
+        "+open((startup settings of chrome|chrome startup settings|on startup settings))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["Settings"], "role": "MenuItem", "then": {"title": ["Settings"]}},
+        {"do": "press", "name": ["On startup"], "role": "MenuItem", "then": {"title": ["On startup"]}},
+        {"do": "yours", "text": "Choose Open the New Tab page, Continue where you left off, or Open a specific page."}
+      ],
+      "how": "Choose the three dots, Settings, then On startup.",
+      "source": "settings-strings",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "chrome.set-passwords",
+      "do": "Go to the saved passwords",
+      "say": [
+        "(show|see|view|find|open|manage|check|look at|look up) [me] [the|my|all my] [saved] (passwords|logins|login information|password list|password manager) [saved] [in chrome|in the browser|chrome saved|the browser saved]",
+        "where are my [saved] passwords",
+        "where (does|did) (chrome|the browser) (keep|save) my passwords",
+        "(take me|go) to my [saved] passwords",
+        "what is my [saved] password for (a|this) (site|website)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["Settings"], "role": "MenuItem", "then": {"title": ["Settings"]}},
+        {"do": "press", "name": ["Autofill and passwords"], "role": "MenuItem", "then": {"title": ["Autofill and passwords"]}},
+        {"do": "yours", "text": "Choose Google Password Manager. Windows asks for your PIN before a password shows."}
+      ],
+      "how": "Choose the three dots, Settings, Autofill and passwords, then Google Password Manager.",
+      "source": "settings-strings",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "chrome.set-privacy",
+      "do": "Open the privacy and security settings",
+      "say": [
+        "+open((privacy settings|security settings|privacy and security|privacy and security settings|cookie settings|cookies settings|safe browsing settings|browser privacy settings))",
+        "(turn on|enable|turn off|disable) [the] (do not track|safe browsing|enhanced protection|cookies|third party cookies) [feature|setting]",
+        "(delete|remove|clear|get rid of) (the|all the|all) cookies (of|from|for) (a|one|this|that) (site|website)",
+        "(warn|protect) me (about|from|against) (dangerous|unsafe|harmful|bad) (sites|websites|pages)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["Settings"], "role": "MenuItem", "then": {"title": ["Settings"]}},
+        {"do": "yours", "text": "Choose Privacy and security at the left. Security has safe browsing, Third-party cookies has cookies and Do Not Track, and Site settings has one site at a time."}
+      ],
+      "how": "Choose the three dots, Settings, then Privacy and security.",
+      "source": "settings-strings",
+      "checked": "part"
+    },
+    {
+      "id": "chrome.set-look",
+      "do": "Change the text size of every page, the home button and the colors",
+      "say": [
+        "+change((default font size|font size|default text size|text size|browser font|font of the browser|fonts in chrome|home page|homepage|start page))",
+        "make the [default] (font size|text size|text|font) (bigger|larger|smaller|the largest|as big as possible) (on every page|on all pages|on every site|on all sites|everywhere|by default)",
+        "(set|make|choose) (a|this|another|my) [page|site|website] [as] [my|the] (home page|homepage|start page)",
+        "(show|add|hide|put back|bring back) the home button",
+        "+open((appearance settings|chrome appearance settings|look settings))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["Settings"], "role": "MenuItem", "then": {"title": ["Settings"]}},
+        {"do": "press", "name": ["Appearance"], "role": "MenuItem", "then": {"title": ["Appearance"]}},
+        {"do": "yours", "text": "Set the size beside Font size, or turn on Show home button and type your home page."}
+      ],
+      "how": "Choose the three dots, Settings, then Appearance.",
+      "source": "settings-strings",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "chrome.set-languages",
+      "do": "Change the languages and the spell check",
+      "say": [
+        "+change((browser language|language of chrome|language of the browser|chrome language|spell check languages))",
+        "(turn on|turn off|enable|disable) [the] (spell check|spell checker|spelling check|spellcheck)",
+        "+open((language settings|languages settings|spell check settings|chrome language settings))",
+        "(use|put|set) (chrome|the browser) in another language"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["Settings"], "role": "MenuItem", "then": {"title": ["Settings"]}},
+        {"do": "press", "name": ["Languages"], "role": "MenuItem", "then": {"title": ["Languages"]}},
+        {"do": "yours", "text": "Add a language, choose the one Chrome shows, or switch the spell check."}
+      ],
+      "how": "Choose the three dots, Settings, then Languages.",
+      "source": "settings-strings",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "chrome.set-downloads",
+      "do": "Choose where downloads are saved",
+      "say": [
+        "+change((download folder|downloads folder|download location|place where downloads go|folder for downloads))",
+        "(choose|pick|set|change) where (downloads|my downloads|files|downloaded files) (go|are saved|get saved|end up)",
+        "(save|put) my downloads (somewhere else|in another folder|in a different folder|on another disk)",
+        "(ask|always ask) [me] where to save (files|downloads|each file|every file)",
+        "+open((download settings|downloads settings))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["Settings"], "role": "MenuItem", "then": {"title": ["Settings"]}},
+        {"do": "press", "name": ["Downloads"], "role": "MenuItem", "then": {"title": ["Downloads"]}},
+        {"do": "yours", "text": "Choose Change beside Location, or turn on the question where to save each file."}
+      ],
+      "how": "Choose the three dots, Settings, then Downloads.",
+      "source": "settings-strings",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "chrome.set-system",
+      "do": "Open Chrome’s system settings",
+      "say": [
+        "(turn on|turn off|enable|disable|switch off|switch on) [the] (hardware acceleration|graphics acceleration)",
+        "(stop|keep) (chrome|the browser) [from] running in the background",
+        "(stop|don't let) (chrome|the browser) (run|running) (in the background|after i close it|when it is closed)",
+        "+open((chrome system settings|system settings of chrome|hardware acceleration settings))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["Settings"], "role": "MenuItem", "then": {"title": ["Settings"]}},
+        {"do": "press", "name": ["System"], "role": "MenuItem", "then": {"title": ["System"]}},
+        {"do": "yours", "text": "Switch what you want on this page. Chrome asks for a restart after a change of graphics acceleration."}
+      ],
+      "how": "Choose the three dots, Settings, then System.",
+      "source": "settings-strings",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "chrome.set-default",
+      "do": "Make Chrome the standard browser",
+      "say": [
+        "(make|set) (chrome|google chrome|this) [as|to be] (my|the|as my|as the) (default|main|standard|normal|usual) browser",
+        "open [all] [my] links in chrome (from now on|by default|always)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["Settings"], "role": "MenuItem", "then": {"title": ["Settings"]}},
+        {"do": "press", "name": ["Default browser"], "role": "MenuItem", "then": {"title": ["Default browser"]}},
+        {"do": "yours", "text": "Choose Make default. Windows then asks which browser you want."}
+      ],
+      "how": "Choose the three dots, Settings, Default browser, then Make default.",
+      "source": "settings-strings",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "chrome.set-access",
+      "do": "Open Chrome’s settings for easier use",
+      "say": [
+        "+open((accessibility settings|chrome accessibility settings|live caption settings))",
+        "(turn on|turn off|enable|disable|show|hide) [the] (live captions|live caption|captions for all videos|captions for everything)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["Settings"], "role": "MenuItem", "then": {"title": ["Settings"]}},
+        {"do": "press", "name": ["Accessibility"], "role": "MenuItem", "then": {"title": ["Accessibility"]}},
+        {"do": "yours", "text": "Switch Live Caption or the other help you want."}
+      ],
+      "how": "Choose the three dots, Settings, then Accessibility.",
+      "source": "settings-strings",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "chrome.print",
+      "do": "Open the print window, also for a PDF",
+      "say": [
+        "(print|print out) (this|the|this web) [page|site|website|web page]",
+        "(save|turn|make|export|convert|download) (this|the|this web) (page|site|website|web page|webpage) (as|into|to|in) [a|an] pdf [file]",
+        "(make|create|give me) [me] a pdf (of|from) (this|the) (page|site|website|web page|webpage)",
+        "+open((print window|print page|print preview|print dialog))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["Print"], "role": "MenuItem", "then": {"see": ["Destination"]}},
+        {"do": "yours", "text": "Choose the printer, or Save as PDF as the destination, then press the blue button."}
+      ],
+      "how": "Choose the three dots, then Print. Save as PDF is one of the destinations.",
+      "source": "strings",
+      "checked": "part",
+      "asks": "What is printed is your own choice and click.",
+      "tested": "github"
     }
   ]
 }

@@ -50,7 +50,11 @@
       "say": [
         "(mute|unmute|silence|shush|hush) (this|the|my) [current] (tab|page|site|website)",
         "(turn off|turn on) [the] sound (for|of|in) (this|the) (tab|page|site)",
-        "shut (this|the) (tab|page|site|website) up"
+        "shut (this|the) (tab|page|site|website) up",
+        "[be quiet] (mute|silence|quiet|shut up) (this|the|that) (tab|page|site|website)",
+        "(stop|turn off|kill) the (sound|noise|music|audio) (in|on|of|from) (this|the|that) (tab|page|site|website)",
+        "(shut|quiet) (this|the|that) (tab|page|site) up",
+        "(make|get) (this|the|that) (tab|page|site) (quiet|silent|be quiet)"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+M", "then": {"unsure": true}}
@@ -154,7 +158,8 @@
       "do": "Take a screenshot of this page",
       "say": [
         "(take|make|grab|get) [me] a (screenshot|screen shot|web capture|capture|picture) of (this|the) [web] (page|site|website)",
-        "+open((web capture|edge screenshot tool))"
+        "+open((web capture|edge screenshot tool))",
+        "(take|make|grab) [me] a (picture|photo|screenshot|capture) of (this|the|the whole|this whole) (page|site|website|web page)"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+Shift+S", "then": {"unsure": true}}

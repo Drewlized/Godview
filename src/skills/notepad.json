@@ -17,7 +17,8 @@
       "do": "Open a new tab",
       "say": [
         "(open|make|start|create|add) [me] a new (tab|note|text file|document)",
-        "new (tab|note|document)"
+        "new (tab|note|document)",
+        "(open|start|make|create|begin|give me) (another|a second|one more|a new|a blank|an empty) (note|tab|document) [in a new tab|in another tab|next to this one|in here]"
       ],
       "steps": [
         {"do": "press", "name": ["File"], "role": "MenuItem"},
@@ -63,7 +64,8 @@
       "id": "notepad.open",
       "do": "Open a text file",
       "say": [
-        "(open|load) (a|another|my) (file|text file) [from] [my|the] [computer|pc|disk]"
+        "(open|load) (a|another|my) (file|text file) [from] [my|the] [computer|pc|disk]",
+        "(open|load|get) (an old|one of my|a saved) (note|text file|file|text)"
       ],
       "steps": [
         {"do": "press", "name": ["File"], "role": "MenuItem"},
@@ -78,7 +80,11 @@
       "id": "notepad.recent",
       "do": "See the files opened last",
       "say": [
-        "+show((recent files|last files|recent notes|recently opened files))"
+        "+show((recent files|last files|recent notes|recently opened files))",
+        "(open|show|get|bring up) [me] [the|my] (file|note|files|notes|document|thing) (i had open|i opened|i was working on|i worked on|i used|i was writing) (last|last time|before|earlier|yesterday|recently)",
+        "(what|which) (files|notes) did i (open|have open|use) (last|before|recently)",
+        "(what|which) (was|is) (that|the) (note|file) i had open (yesterday|before|earlier|last|last time|last week)",
+        "(where is|find|get back|bring back|open) (that|the) (note|file) (i had open|from before|from yesterday|i was working on|i closed) [yesterday|before|earlier]"
       ],
       "steps": [
         {"do": "press", "name": ["File"], "role": "MenuItem"},
@@ -110,7 +116,8 @@
       "do": "Find a word",
       "say": [
         "+open((find box|find bar|search box|search bar))",
-        "(find|search for|look for) (a word|text|something) [in this file|in this note|here]"
+        "(find|search for|look for) (a word|text|something) [in this file|in this note|here]",
+        "(look for|find|search for|search) [me] (a word|a certain word|some text|some words|text|something) [in|in here|here|in this|in the] [note|file|text]"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+F", "then": {"unsure": true}}
@@ -126,7 +133,8 @@
       "say": [
         "(find and replace|search and replace) [words|text]",
         "replace (words|text|a word)",
-        "+open((replace|replace box|find and replace))"
+        "+open((replace|replace box|find and replace))",
+        "(replace|swap|change|switch) (a word|one word|words|some words|a name|the word) [for|with|to|into] [another|another one|another word|something else|other words] [everywhere|in the whole text|in the whole file|in this file]"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+H", "then": {"unsure": true}}
@@ -142,7 +150,8 @@
       "do": "Go to a line",
       "say": [
         "(go|jump) to (a|a certain|another|a specific) line",
-        "+open((go to line|go to window))"
+        "+open((go to line|go to window))",
+        "(go|jump|take me|move) to (a|some|a certain|a specific|the right) line [number]"
       ],
       "steps": [
         {"do": "press", "name": ["Edit"], "role": "MenuItem"},
@@ -157,7 +166,9 @@
       "id": "notepad.time-date",
       "do": "Put the date and time here",
       "say": [
-        "(insert|add|put|write|type) [in] [the] [current] (date|time|date and time|time and date) [here]"
+        "(insert|add|put|write|type) [in] [the] [current] (date|time|date and time|time and date) [here]",
+        "(insert|add|put|write|type|stamp) [in] [the|today's|todays|current|what] [current] (date|time|date and time|time and date|day|day it is|time it is) [and time] [in|in here|here|into this note|in this note|in this file|for me]",
+        "(put|write|add|insert|type) (the|today's|the current|the date and|the time and) (time|date|day) (in|into|on|to) (my|this|the) (note|file|text|page|document)"
       ],
       "steps": [
         {"do": "press", "name": ["Edit"], "role": "MenuItem"},
@@ -173,7 +184,10 @@
       "id": "notepad.font",
       "do": "Change the font",
       "say": [
-        "(change|set|pick|choose|adjust) [the|my] (font|text size|letter size|font size|typeface)"
+        "(change|set|pick|choose|adjust) [the|my] (font|text size|letter size|font size|typeface)",
+        "(use|pick|choose|give me|set) (another|a different|a new|a nicer|a better) font",
+        "(increase|decrease|raise|lower|change) [the|my] (font size|size of the font|size of the letters|text size)",
+        "(use|have|get|pick|choose|change to|try) (different|other|nicer|prettier) (letters|fonts|lettering)"
       ],
       "steps": [
         {"do": "press", "name": ["Edit"], "role": "MenuItem"},
@@ -203,7 +217,8 @@
       "id": "notepad.select-all",
       "do": "Select everything",
       "say": [
-        "select (all|everything|all the text|the whole text|the whole note)"
+        "select (all|everything|all the text|the whole text|the whole note)",
+        "(mark|highlight|select) (all|everything|all of it|all the text|the whole text|the whole note|the whole thing|the entire text|all text|the lot)"
       ],
       "steps": [
         {"do": "press", "name": ["Edit"], "role": "MenuItem"},
@@ -229,14 +244,16 @@
       "how": "Choose View, Word wrap.",
       "source": "names",
       "checked": "other",
-      "undo": "The same menu entry again."
+      "undo": "The same menu entry again.",
+      "tested": "github"
     },
     {
       "id": "notepad.status-bar",
       "do": "Show or hide the bar at the bottom",
       "say": [
         "+show((status bar|statusbar|line numbers|word count|character count))",
-        "+hide((status bar|statusbar))"
+        "+hide((status bar|statusbar))",
+        "(how many|show me how many) (words|letters|characters|lines) (are there|are in here|does this have|do i have|have i written|i have|i wrote)"
       ],
       "steps": [
         {"do": "press", "name": ["View"], "role": "MenuItem"},
@@ -266,7 +283,14 @@
       "id": "notepad.zoom-in",
       "do": "Make the text look bigger",
       "say": [
-        "(zoom in|make it bigger|enlarge [the] (text|view)|make [the] (view|page) bigger)"
+        "(zoom in|make it bigger|enlarge [the] (text|view)|make [the] (view|page) bigger)",
+        "(zoom in|make it bigger|make this bigger) [a bit|a little|more]",
+        "make (the|this|these|my) (text|letters|words|writing|note) [look] [a bit|a little|much] (bigger|larger)",
+        "(the|these) (letters|words) (are|is) too (small|tiny)",
+        "(the|this) (text|writing) is too (small|tiny)",
+        "(bigger|larger) (letters|text) [please]",
+        "(i can't|i cannot|i can barely|i can hardly) read (this|it|the text|the letters) [make it bigger|make the text bigger|make the text larger|make the letters bigger]",
+        "(the|these|this) (letters|words|text) (are|is) [way|much|far|a bit] too (small|tiny) [now|to read]"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+Plus", "then": {"unsure": true}}
@@ -280,7 +304,12 @@
       "id": "notepad.zoom-out",
       "do": "Make the text look smaller",
       "say": [
-        "(zoom out|make it smaller|make [the] (view|page) smaller)"
+        "(zoom out|make it smaller|make [the] (view|page) smaller)",
+        "(zoom out|make it smaller|make this smaller) [a bit|a little|more]",
+        "make (the|this|these|my) (text|letters|words|writing|note) [look] [a bit|a little|much] smaller",
+        "(the|these) (letters|words) are too (big|large|huge)",
+        "(the|this) (text|writing) is too (big|large|huge)",
+        "(the|these|this) (letters|words|text) (are|is) [way|much|far|a bit] too (big|large|huge) [now]"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+Minus", "then": {"unsure": true}}
@@ -294,7 +323,9 @@
       "id": "notepad.zoom-reset",
       "do": "Show the text at its normal size",
       "say": [
-        "(reset [the] zoom|(normal|default|original) (zoom|size)|zoom [back] to 100 percent)"
+        "(reset [the] zoom|(normal|default|original) (zoom|size)|zoom [back] to 100 percent)",
+        "(put|set|make|bring) (the|this|it) [text|zoom|letters|size] back to normal [size]",
+        "normal (text|letter) size"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+0", "then": {"unsure": true}}
@@ -313,7 +344,7 @@
       "steps": [
         {"do": "press", "name": ["Headings"], "role": "Button", "then": {"see": ["Subheading"]}},
         {"do": "set", "name": ["Title"], "role": "ListItem", "on": true},
-        {"do": "key", "key": "Esc", "then": {"unsure": true}}
+        {"do": "key", "key": "Enter", "then": {"unsure": true}}
       ],
       "how": "Choose Headings, Title.",
       "source": "names",
@@ -328,7 +359,7 @@
       "steps": [
         {"do": "press", "name": ["Headings"], "role": "Button", "then": {"see": ["Subheading"]}},
         {"do": "set", "name": ["Subtitle"], "role": "ListItem", "on": true},
-        {"do": "key", "key": "Esc", "then": {"unsure": true}}
+        {"do": "key", "key": "Enter", "then": {"unsure": true}}
       ],
       "how": "Choose Headings, Subtitle.",
       "source": "names",
@@ -343,7 +374,7 @@
       "steps": [
         {"do": "press", "name": ["Headings"], "role": "Button", "then": {"see": ["Subheading"]}},
         {"do": "set", "name": ["Heading"], "role": "ListItem", "on": true},
-        {"do": "key", "key": "Esc", "then": {"unsure": true}}
+        {"do": "key", "key": "Enter", "then": {"unsure": true}}
       ],
       "how": "Choose Headings, Heading.",
       "source": "names",
@@ -358,7 +389,7 @@
       "steps": [
         {"do": "press", "name": ["Headings"], "role": "Button", "then": {"see": ["Subheading"]}},
         {"do": "set", "name": ["Subheading"], "role": "ListItem", "on": true},
-        {"do": "key", "key": "Esc", "then": {"unsure": true}}
+        {"do": "key", "key": "Enter", "then": {"unsure": true}}
       ],
       "how": "Choose Headings, Subheading.",
       "source": "names",
@@ -373,7 +404,7 @@
       "steps": [
         {"do": "press", "name": ["Headings"], "role": "Button", "then": {"see": ["Subheading"]}},
         {"do": "set", "name": ["Body"], "role": "ListItem", "on": true},
-        {"do": "key", "key": "Esc", "then": {"unsure": true}}
+        {"do": "key", "key": "Enter", "then": {"unsure": true}}
       ],
       "how": "Choose Headings, Body.",
       "source": "names",
@@ -388,7 +419,7 @@
       "steps": [
         {"do": "press", "name": ["Lists"], "role": "Button", "then": {"see": ["Bulleted list"]}},
         {"do": "set", "name": ["Bulleted list"], "role": "ListItem", "on": true},
-        {"do": "key", "key": "Esc", "then": {"unsure": true}}
+        {"do": "key", "key": "Enter", "then": {"unsure": true}}
       ],
       "how": "Choose Lists, Bulleted list.",
       "source": "names",
@@ -403,7 +434,7 @@
       "steps": [
         {"do": "press", "name": ["Lists"], "role": "Button", "then": {"see": ["Bulleted list"]}},
         {"do": "set", "name": ["Numbered list"], "role": "ListItem", "on": true},
-        {"do": "key", "key": "Esc", "then": {"unsure": true}}
+        {"do": "key", "key": "Enter", "then": {"unsure": true}}
       ],
       "how": "Choose Lists, Numbered list.",
       "source": "names",

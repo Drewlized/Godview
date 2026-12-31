@@ -263,7 +263,8 @@
         "(convert|save|make|export) [the|this|my] (video|movie|clip|file) (in|to|as) (1080p|full hd)"
       ],
       "steps": [
-        {"do": "press", "name": ["Presets"], "role": "MenuItem"},
+        {"do": "press", "name": ["Presets"], "role": "MenuItem", "then": {"see": ["Add Preset"]}},
+        {"do": "press", "name": ["Presets"], "role": "MenuItem", "in": "Presets"},
         {"do": "press", "name": ["General"], "role": "MenuItem"},
         {"do": "press", "name": ["Fast 1080p30"], "role": "MenuItem", "then": {"unsure": true}}
       ],
@@ -279,7 +280,8 @@
         "(use|pick|choose|select|set|switch to) [the] (high quality|hq|hq 1080p|best quality) preset"
       ],
       "steps": [
-        {"do": "press", "name": ["Presets"], "role": "MenuItem"},
+        {"do": "press", "name": ["Presets"], "role": "MenuItem", "then": {"see": ["Add Preset"]}},
+        {"do": "press", "name": ["Presets"], "role": "MenuItem", "in": "Presets"},
         {"do": "press", "name": ["General"], "role": "MenuItem"},
         {"do": "press", "name": ["HQ 1080p30 Surround"], "role": "MenuItem", "then": {"unsure": true}}
       ],
@@ -296,7 +298,8 @@
         "(convert|save|make|export) [the|this|my] (video|movie|clip|file) (in|to|as) 720p"
       ],
       "steps": [
-        {"do": "press", "name": ["Presets"], "role": "MenuItem"},
+        {"do": "press", "name": ["Presets"], "role": "MenuItem", "then": {"see": ["Add Preset"]}},
+        {"do": "press", "name": ["Presets"], "role": "MenuItem", "in": "Presets"},
         {"do": "press", "name": ["General"], "role": "MenuItem"},
         {"do": "press", "name": ["Fast 720p30"], "role": "MenuItem", "then": {"unsure": true}}
       ],
@@ -313,7 +316,8 @@
         "(convert|save|make|export) [the|this|my] (video|movie|clip|file) (in|to|as) 480p"
       ],
       "steps": [
-        {"do": "press", "name": ["Presets"], "role": "MenuItem"},
+        {"do": "press", "name": ["Presets"], "role": "MenuItem", "then": {"see": ["Add Preset"]}},
+        {"do": "press", "name": ["Presets"], "role": "MenuItem", "in": "Presets"},
         {"do": "press", "name": ["General"], "role": "MenuItem"},
         {"do": "press", "name": ["Fast 480p30"], "role": "MenuItem", "then": {"unsure": true}}
       ],
@@ -330,7 +334,8 @@
         "make [the|this|my] (video|movie|clip|file) small enough for (discord|social media|email)"
       ],
       "steps": [
-        {"do": "press", "name": ["Presets"], "role": "MenuItem"},
+        {"do": "press", "name": ["Presets"], "role": "MenuItem", "then": {"see": ["Add Preset"]}},
+        {"do": "press", "name": ["Presets"], "role": "MenuItem", "in": "Presets"},
         {"do": "press", "name": ["Web"], "role": "MenuItem"},
         {"do": "press", "name": ["Social 25 MB 1 Minute 720p60"], "role": "MenuItem", "then": {"unsure": true}}
       ],

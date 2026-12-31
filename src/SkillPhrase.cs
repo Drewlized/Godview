@@ -224,8 +224,8 @@ internal sealed class SkillPhrase
 /// <summary>A request with its politeness removed. Plain and Original have the same length, letter for letter.</summary>
 internal sealed record SkillWords(string Original,string Plain)
 {
-    static readonly Regex Before=new(@"^ *(?:hey|hi|hello|ok|okay|alright|so|well|um+|uh+|oh|now|then|and|also|please|just|actually|orbit|god ?view|(?:can|could|would|will) (?:you|we)|(?:do|would) you mind|mind|make sure(?: that)?(?: it| to| you)?|i think you should|i'd rather|are you able to|i(?:'d| would) like (?:you )?to|i(?:'d| would) love to|i (?:want|need|wanna|have)(?: you)?(?: to)?|i'm trying to|i am trying to|help me(?: to)?|let me|let's|lets|go ahead and|try to|quickly|kindly|for me) +",RegexOptions.CultureInvariant);
-    static readonly Regex After=new(@" +(?:please|now|right now|for me|thanks|thank you|real quick|quickly|if you can|if possible|if you don't mind|then|though|too|as well|god ?view|orbit|will you|would you|can you) *$",RegexOptions.CultureInvariant);
+    static readonly Regex Before=new(@"^ *(?:hey|hi|hello|ok|okay|alright|so|well|um+|uh+|oh|now|then|and|also|please|just|actually|orbit|god ?view|computer(?= +(?:can|could|would|will|please) )|(?:can|could|would|will) (?:you|we)|(?:do|would) you mind|mind|make sure(?: that)?(?: it| to| you)?|i think you should|i'd rather|are you able to|i(?:'d| would) like (?:you )?to|i(?:'d| would) love to|i (?:want|need|wanna|have)(?: you)?(?: to)?|i'm trying to|i am trying to|help me(?: to)?|let me|let's|lets|go ahead and|try to|quickly|kindly|for me) +",RegexOptions.CultureInvariant);
+    static readonly Regex After=new(@" +(?:please|now|right now|for me|thanks|thank you|real quick|(?<!\b(?:too|so|very|really|more) )quickly|if you can|if possible|if you don't mind|then|though|too|as well|god ?view|orbit|will you|would you|can you) *$",RegexOptions.CultureInvariant);
     static readonly Regex Ing=new(@"^( *)([a-z]{2,}?)ing(?= )",RegexOptions.CultureInvariant);
 
     internal static SkillWords Read(string text)
@@ -254,6 +254,8 @@ internal sealed record SkillWords(string Original,string Plain)
         return s;
     }
     internal SkillWords Without(Match m)=>m.Index<=Plain.TakeWhile(c=>c==' ').Count()?Part(m.Index+m.Length,Plain.Length).Trimmed():Part(0,m.Index).Trimmed();
+    /// <summary>Without a part in the middle.</summary>
+    internal SkillWords Leave(Match m)=>new SkillWords(Original[..m.Index]+Original[(m.Index+m.Length)..],Plain[..m.Index]+Plain[(m.Index+m.Length)..]).Trimmed();
     internal bool Empty=>Plain.Trim(' ').Length==0;
 
     /// <summary>"Freezing the top row" asks for the same as "freeze the top row". Null when there is no such ending.</summary>

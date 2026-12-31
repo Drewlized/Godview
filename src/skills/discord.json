@@ -156,7 +156,8 @@
         "(leave|exit|quit|end|get out of|get me out of|get outta|get me outta|disconnect from) [this|the|my] (call|voice|voice channel|voice chat|voice call)",
         "(drop|get|step) out of (this|the) (call|voice|voice channel|voice chat)",
         "hang up [the call|on them]",
-        "disconnect me [from voice|from the call]"
+        "disconnect me [from voice|from the call]",
+        "leave (a|the|this|my) [voice] (channel|call|chat)"
       ],
       "steps": [
         {"do": "press", "name": ["Disconnect"], "role": "Button", "then": {"gone": ["Disconnect"]}}
@@ -395,7 +396,8 @@
       "id": "discord.upload",
       "do": "Attach a file",
       "say": [
-        "(attach|upload|share|add) [a|the|some|my] (file|files|photo|picture|image|video|document) [here|to this channel|to this chat]"
+        "(attach|upload|share|add) [a|the|some|my] (file|files|photo|picture|image|video|document) [here|to this channel|to this chat]",
+        "(upload|attach|send|share) (a|my|this|some) (file|picture|photo|image|video|document) [to discord]"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+Shift+U", "then": {"see": ["File name:"]}}

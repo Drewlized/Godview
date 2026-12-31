@@ -19,7 +19,11 @@
         "make (the text|text|words|letters|fonts|the font|everything|all text) (bigger|larger|smaller) (everywhere|on my computer|on my pc|on my screen|on the screen|in windows)",
         "(change|increase|decrease|set) [the] (windows|system) (text size|font size)",
         "(i can't read|it's hard to read|it is hard to read) [the] (small|tiny|little) text",
-        "the (text|font|letters) (is|are) too (small|big|tiny)"
+        "the (text|font|letters) (is|are) too (small|big|tiny)",
+        "(the|my|all|all the) (text|letters|words|fonts|font|writing) (is|are) [way|much|far] too (small|tiny|big|hard to read) [to read] (everywhere|on my screen|on my computer|on my pc|in windows)",
+        "(everything|the text|all the text) on (my|the|this) (screen|computer|pc|laptop) is [way|much|far] too (small|tiny) to read",
+        "(bigger|larger) (text|letters|fonts) (everywhere|on my computer|in windows|on my screen)",
+        "(i can't|i cannot|i can barely|i can hardly) read (the letters|the text|the words|anything|what is) on (my|the) (screen|computer|pc|laptop)"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Text size preview"]}, "wait": 8000}
@@ -36,7 +40,8 @@
       "do": "Make everything bigger on the screen",
       "say": [
         "(everything|icons|the icons|windows|everything on my screen|my screen) (is|are|looks|look) too (small|big|tiny|large)",
-        "(change|set|increase|decrease) [the|my] (scale|scaling|display scale|screen scale|display scaling|screen scaling)"
+        "(change|set|increase|decrease) [the|my] (scale|scaling|display scale|screen scale|display scaling|screen scaling)",
+        "make (the icons|icons|the windows) [on my screen|on my desktop] (bigger|larger|smaller)"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Scale & layout"]}, "wait": 8000}
@@ -121,7 +126,9 @@
         "(change|switch|choose|set|pick|select) [the|my|which] (sound|audio|speakers|speaker|headphones|output|headset) (output|device|to my headphones|to my speakers|to headphones|to speakers|comes out of|to use|to the tv)",
         "(the sound|sound|audio) (comes out of|comes from|is coming from|goes to|is coming out of) the wrong (speaker|speakers|device|place|headphones)",
         "i (can't hear|don't hear) (anything|any sound|sound|my computer)",
-        "(there's|there is) no (sound|audio)"
+        "(there's|there is) no (sound|audio)",
+        "(play|send|put) [the|my|all] (sound|audio|music) (through|to|on|over|out of) [the|my] (headphones|speakers|headset|earbuds|tv|monitor)",
+        "(sound|the sound|my sound|audio) (comes out of|is coming out of|is coming from) the wrong (place|speaker|speakers|device)"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Choose where to play sound"]}, "wait": 8000}
@@ -140,7 +147,9 @@
         "(change|switch|choose|set|pick|select) [the|my|which] (microphone|mic|input device)",
         "(test|check) (my|the) (microphone|mic)",
         "(nobody|no one|people|they) (can hear|can't hear|cannot hear) me",
-        "my (microphone|mic) (isn't|is not|doesn't|is too|does not) (working|work|quiet|loud)"
+        "my (microphone|mic) (isn't|is not|doesn't|is too|does not) (working|work|quiet|loud)",
+        "(use|switch to) (another|a different|my other|the other|my headset) (microphone|mic)",
+        "(is my mic|is my microphone|does my mic|does my microphone) (working|work|on)"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Microphone test", "Input settings"]}, "wait": 8000}
@@ -158,7 +167,9 @@
       "say": [
         "(change|set|lower|raise|adjust) [the] volume (of|for) (one app|each app|a single app|different apps|one program)",
         "(make|turn) one app (quieter|louder|down|up)",
-        "+open((volume mixer|sound mixer))"
+        "+open((volume mixer|sound mixer))",
+        "(this|the|one) app is too (loud|quiet)",
+        "(make|turn) (one app|this app|that app|just one app) [down|up] [louder|quieter]"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Volume mixer"]}, "wait": 8000}
@@ -175,7 +186,10 @@
       "do": "Choose which apps may send notifications",
       "say": [
         "(stop|turn off|disable|block|silence|manage|change) [the|my|all|all the|these|those] [annoying|stupid] (notifications|pop ups|popups|notification sounds|windows notifications|app notifications)",
-        "(too many|i get too many|i hate these) notifications"
+        "(too many|i get too many|i hate these) notifications",
+        "(too many|i get too many|i am getting too many) (notifications|pop ups|popups)",
+        "(stop|block) (an app|apps|this app|that app) from (sending|showing) [me] (notifications|messages|pop ups|popups)",
+        "(which|what) apps (can|may) (send|show) me (notifications|pop ups)"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Notifications from apps and other senders"]}, "wait": 8000}
@@ -211,7 +225,11 @@
         "(change|set|choose|pick) when [the|my] (screen|computer|pc|laptop|monitor) (turns off|goes to sleep|sleeps|goes off)",
         "(stop|keep|prevent) [the|my] (screen|computer|pc|laptop|monitor) from (turning off|going to sleep|sleeping|going off)",
         "keep [the|my] (screen|computer|pc|laptop) (on|awake)",
-        "[the|my] (screen|computer|pc|laptop) (keeps falling asleep|keeps going to sleep|keeps turning off|turns off too fast|goes to sleep too fast)"
+        "[the|my] (screen|computer|pc|laptop) (keeps falling asleep|keeps going to sleep|keeps turning off|turns off too fast|goes to sleep too fast)",
+        "(my|the) (screen|display|monitor|computer|laptop|pc) (turns off|goes off|goes black|goes dark|goes to sleep|falls asleep|sleeps|shuts off|times out) (too|way too|so) (fast|quickly|soon|early|often)",
+        "(keep|leave) [my|the] (screen|display|monitor|computer|laptop) (on|awake) [longer|all the time|for longer]",
+        "make (my|the) (screen|display|monitor|computer|laptop) stay (on|awake) [longer]",
+        "(my|the) (screen|display|monitor|computer|laptop|pc) (goes to sleep|falls asleep|turns off|goes dark|goes black) (too|way too|so) (quickly|quick|fast|soon|early)"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Screen timeout", "Screen, sleep, & hibernate timeouts", "Screen and sleep"]}, "wait": 8000}
@@ -230,7 +248,9 @@
         "make [the|my] battery last longer",
         "(save|preserve) [the|my|some] battery",
         "+on((battery saver|energy saver))",
-        "(what|which app) (uses|is using|drains|is draining) [up] [the|my] battery"
+        "(what|which app) (uses|is using|drains|is draining) [up] [the|my] battery",
+        "my battery (runs out|dies|is dying|drains|is draining|goes down|is empty) (too|so|very|really) (fast|quickly|quick|soon)",
+        "(what is|what's) (eating|using|draining|killing) my battery"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Energy saver", "Battery saver"]}, "wait": 8000}
@@ -248,7 +268,11 @@
       "say": [
         "(free|clear|make|get) [up] [some|more] (space|disk space|storage|room) [on my|on the] [computer|pc|drive|disk|c drive|laptop]",
         "(my|the) (disk|drive|computer|storage|c drive|pc) is [almost|nearly] full",
-        "(what|what is|what's) (takes up|taking up|using) [all] [my|the|so much] (space|disk space|storage)"
+        "(what|what is|what's) (takes up|taking up|using) [all] [my|the|so much] (space|disk space|storage)",
+        "(i am|i'm|my computer is|my pc is|my laptop is|my disk is|my drive is) [running|almost|nearly] (out of|low on) (space|storage|disk space|room) [on my computer|on my pc|on my laptop|on my disk]",
+        "(what is|what's|what) (taking up|takes up|using|filling up) [all] [the|my] (space|storage|disk space|room) [on my computer|on my pc|on my disk]",
+        "(there is|there's) no (space|storage|room) [left] [on my computer|on my pc|on my disk]",
+        "(how much) (space|storage|disk space|room) (do i have|is) [left|free] [on my computer|on my pc]"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Temporary files", "Cleanup recommendations"]}, "wait": 8000}
@@ -317,7 +341,9 @@
       "say": [
         "(change|edit|set) [the] name of (my|this) (computer|pc|laptop)",
         "(rename|give a new name to) (my|this) (computer|pc|laptop)",
-        "(what|what's|what is) (my|this) (computer|pc|computer's|pc's) (called|name)"
+        "(what|what's|what is) (my|this) (computer|pc|computer's|pc's) (called|name)",
+        "(what is|what's) (this|my) (computer|pc|laptop) called",
+        "call (this|my) (computer|pc|laptop) something else"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Rename this PC"]}, "wait": 8000}
@@ -335,7 +361,12 @@
       "say": [
         "(how much|what) (ram|memory|processor|cpu|graphics card) (do i have|does my computer have|does my pc have|is in my pc|does this pc have)",
         "(what|which) (version|build) of windows (do i have|is this|am i on|am i running)",
-        "(show|see) [me] [the|my] [pc|computer] (specs|specifications|hardware)"
+        "(show|see) [me] [the|my] [pc|computer] (specs|specifications|hardware)",
+        "(what|which) (windows|version of windows|windows version) (do i have|am i using|am i on|is this)",
+        "(what is|what's) (inside|in) (my|this) (computer|pc|laptop)",
+        "how (fast|good|powerful) is (my|this) (computer|pc|laptop)",
+        "what (kind|sort|type|model) of (computer|pc|laptop|windows) (is this|do i have|have i got|am i using)",
+        "what (computer|pc|laptop) (is this|do i have)"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Device specifications"]}, "wait": 8000}
@@ -353,7 +384,10 @@
       "say": [
         "(is|check if) [my] windows (up to date|updated)",
         "(check|look) for [new|windows] updates",
-        "(install|get) [the] [latest|newest] (windows updates|updates)"
+        "(install|get) [the] [latest|newest] (windows updates|updates)",
+        "(is|are) there [any] [new] (windows updates|updates for windows|updates for my pc|updates for my computer)",
+        "(update|upgrade) (windows|my pc|my computer|my laptop)",
+        "is my (computer|pc|laptop) up to date"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Check for updates", "Update history"]}, "wait": 8000}
@@ -403,7 +437,8 @@
       "do": "Choose when Windows may not restart",
       "say": [
         "(change|set|choose) [the|my] active hours",
-        "(stop|don't let|keep) [my] (pc|computer|windows) (restarting|restart|from restarting) (while|when) (i'm|i am) (working|gaming|using it)"
+        "(stop|don't let|keep) [my] (pc|computer|windows) (restarting|restart|from restarting) (while|when) (i'm|i am) (working|gaming|using it)",
+        "(stop|keep) (my|the) (computer|pc|laptop|windows) [from] (restarting|rebooting) (by itself|on its own|in the middle of the day|during the day|while i work)"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Active hours"]}, "wait": 8000}
@@ -420,7 +455,9 @@
       "do": "Connect a Bluetooth device",
       "say": [
         "(pair|connect|add|hook up) [a|my|the|some|new] [new|wireless|bluetooth] (headphones|headset|earbuds|airpods|speaker|mouse|keyboard|controller|gamepad|bluetooth device)",
-        "my (headphones|earbuds|airpods|headset|controller) (won't|don't|doesn't|will not) (connect|pair)"
+        "my (headphones|earbuds|airpods|headset|controller) (won't|don't|doesn't|will not) (connect|pair)",
+        "(connect|pair|hook up|link|add) (my|a|the|some) [new] [bluetooth|wireless] (headphones|headset|earbuds|airpods|speaker|speakers|mouse|keyboard|controller|gamepad|watch|device)",
+        "(my|the) [bluetooth|wireless] (headphones|headset|earbuds|airpods|speaker|mouse|keyboard|controller) (won't|don't|doesn't|do not|does not|can't) (connect|pair|show up)"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Add device"]}, "wait": 8000}
@@ -456,7 +493,10 @@
         "(my|the) (mouse|cursor|pointer) is [way|much|a bit] too (fast|slow|sensitive)",
         "make [the|my] (mouse|cursor|pointer) (faster|slower|move faster|move slower|less sensitive|more sensitive)",
         "(change|set|adjust|increase|decrease) [the|my] (mouse|pointer|cursor) (speed|sensitivity)",
-        "(swap|switch) [the|my] mouse buttons"
+        "(swap|switch) [the|my] mouse buttons",
+        "(my|the) (mouse|cursor|pointer) (is|moves|goes) [way|much|far|a bit] too (fast|slow|slowly|quick|quickly)",
+        "(speed up|slow down) [the|my] (mouse|cursor|pointer)",
+        "(change|set|adjust) [the|my] (mouse speed|cursor speed|pointer speed|mouse sensitivity)"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Mouse pointer speed"]}, "wait": 8000}
@@ -518,7 +558,8 @@
       "do": "Reset the network",
       "say": [
         "reset [the|my] (network|internet|network settings|network adapter|connection)",
-        "my (internet|wi fi|wifi) (keeps dropping|keeps disconnecting|is broken|stopped working)"
+        "my (internet|wi fi|wifi) (keeps dropping|keeps disconnecting|is broken|stopped working)",
+        "my (internet|wi fi|wifi|connection|network) (keeps cutting out|keeps dropping|keeps stopping|keeps going out|is acting up)"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Network reset"]}, "wait": 8000}
@@ -536,7 +577,9 @@
       "do": "Change the desktop picture",
       "say": [
         "(change|set|pick|choose|update) [the|my|a new|a] (wallpaper|desktop picture|desktop background|background picture|background image|background)",
-        "(put|use) a (picture|photo) (as|on) my (background|desktop|wallpaper)"
+        "(put|use) a (picture|photo) (as|on) my (background|desktop|wallpaper)",
+        "(put|set|use) [a|my|another|a different] (picture|photo|image) (on|as|for) [my|the] (desktop|background|desktop background|wallpaper)",
+        "(give me) (a new|another|a different) (wallpaper|background|desktop background|desktop picture)"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Personalize your background"]}, "wait": 8000}
@@ -586,7 +629,8 @@
       "do": "Move the Start button to the left",
       "say": [
         "(move|put) [the] (start button|start menu|taskbar icons|taskbar|taskbar buttons) [back] (to|on|in) the (left|middle|center)",
-        "(center|centre) [the|my] taskbar [icons]"
+        "(center|centre) [the|my] taskbar [icons]",
+        "(put|move|bring|get) [the|my] (start button|start menu|start|start icon|taskbar icons|taskbar|windows button) [back] [again] (to|on|in) the (left|middle|center|corner) [side|corner] [again|where it was|like before]"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Taskbar items"]}, "wait": 8000}
@@ -638,7 +682,8 @@
       "do": "Remove an app from this PC",
       "say": [
         "(uninstall|remove|delete|get rid of) (an app|a program|apps|programs|an application|a game|software|some apps)",
-        "(see|show|list) [me] [all] [the|my] installed (apps|programs|software)"
+        "(see|show|list) [me] [all] [the|my] installed (apps|programs|software)",
+        "(uninstall|remove|delete|get rid of) (an|a|some) (app|apps|program|programs|game|games) [i don't use|i do not use|i don't need|from my pc|from my computer]"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Filter by:"]}, "wait": 8000}
@@ -657,7 +702,9 @@
       "say": [
         "(change|set|pick|choose|make) [the|my|a|a new] default (browser|web browser|app|apps|program|programs|pdf reader|mail app|email app|music player|video player)",
         "make (chrome|edge|firefox|brave) [the|my] default [browser]",
-        "(links|pdfs|files|photos) (open|are opening|keep opening) in the wrong (app|program|browser)"
+        "(links|pdfs|files|photos) (open|are opening|keep opening) in the wrong (app|program|browser)",
+        "(open|start) links in (another|a different|my other) browser",
+        "(links|my links|websites) (open|keep opening|always open) in the wrong browser"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Set defaults for applications"]}, "wait": 8000}
@@ -676,7 +723,11 @@
         "(stop|prevent|keep) (apps|programs|an app|things|a program|all apps) from (starting|opening|launching|running) (at startup|when i turn on my pc|when windows starts|automatically|on startup|by themselves|with windows)",
         "[why] is my (computer|pc|laptop) so slow to (start|boot|start up)",
         "(my|the) (computer|pc|laptop) (starts|boots|is starting|takes too long to start) [too|so] [slow|slowly|slow]",
-        "(choose|change|see|manage) [which|what|the] (apps start|programs start|apps open|startup apps) [with windows|at startup|when i turn on my pc]"
+        "(choose|change|see|manage) [which|what|the] (apps start|programs start|apps open|startup apps) [with windows|at startup|when i turn on my pc]",
+        "(stop|prevent|keep) (apps|programs|things|an app|a program|everything|all apps|all programs|stuff|so many apps|so many programs) from (starting|opening|launching|running|starting up|opening up|popping up) (when|every time|as soon as) (i|my computer|my pc|my laptop|the computer|windows) [start|starts|turn on|turns on|log in|boot|boots] [my|the] [computer|pc|laptop|up]",
+        "(which|what) (apps|programs) (start|open|run) (with windows|when my computer starts|when my pc starts|when i turn on my computer|when i start my computer|at startup)",
+        "my (computer|pc|laptop) (starts|boots|starts up) (too|so|very|really) (slow|slowly)",
+        "(too many|many|a lot of) (apps|programs|things) (open|start|launch|pop up|run|come up) when (i start|i turn on|i boot|i switch on) (my|the) (computer|pc|laptop)"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Sort by:"]}, "wait": 8000}
@@ -693,7 +744,8 @@
       "do": "Change the PIN or face sign-in",
       "say": [
         "(change|set|set up|add|reset|make) [the|my|a|a new] [windows] (pin|sign in pin|login pin|fingerprint|face id|face sign in|face login)",
-        "(stop|don't) (asking|ask) [me] for [a|my|the] (pin|password) [when it wakes up|after sleep|every time]"
+        "(stop|don't) (asking|ask) [me] for [a|my|the] (pin|password) [when it wakes up|after sleep|every time]",
+        "(change|set|make) (how i sign in|how i log in|my sign in|my login)"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Ways to sign in"]}, "wait": 8000}
@@ -727,7 +779,8 @@
       "do": "Set the clock and time zone",
       "say": [
         "(my|the) (clock|time|computer clock|time zone|date) is [wrong|off|incorrect]",
-        "(change|set|fix|correct|update) [the|my] (time|clock|time zone|timezone|date|date and time|computer clock)"
+        "(change|set|fix|correct|update) [the|my] (time|clock|time zone|timezone|date|date and time|computer clock)",
+        "(my|the) (computer|pc|laptop|windows) (shows|has|says) the wrong (time|date|clock|time zone)"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Time zone"]}, "wait": 8000}
@@ -744,7 +797,8 @@
       "do": "Add or switch the keyboard language",
       "say": [
         "(add|install|change|switch|remove) [a|the|my|another] [new] (language|keyboard layout|keyboard language|input language|typing language|display language|windows language)",
-        "(my|the) keyboard types the wrong (letters|characters|symbols)"
+        "(my|the) keyboard types the wrong (letters|characters|symbols)",
+        "(my|the) keyboard (types|is typing|writes) (the wrong letters|wrong letters|in the wrong language|the wrong characters)"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Preferred languages"]}, "wait": 8000}
@@ -777,7 +831,10 @@
       "say": [
         "make [the|my] (mouse pointer|cursor|pointer|mouse cursor|mouse arrow) (bigger|larger|smaller|easier to see|a different color|another color)",
         "i (can't|can never|cannot) (find|see) [the|my] (mouse|cursor|pointer|mouse pointer)",
-        "i (lose|keep losing) [the|my] (cursor|mouse|pointer)"
+        "i (lose|keep losing) [the|my] (cursor|mouse|pointer)",
+        "(i can't|i can never|i cannot) (find|see) [the|my] (mouse|cursor|pointer|mouse pointer|mouse arrow) [on the screen]",
+        "(the|my) (mouse|cursor|pointer|mouse pointer|mouse arrow|arrow) is [way|much] too (small|tiny|hard to see)",
+        "(give me) a (bigger|larger) (mouse pointer|pointer|cursor|mouse arrow)"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Mouse pointer style"]}, "wait": 8000}
@@ -831,7 +888,9 @@
       "do": "Use strong contrast",
       "say": [
         "(turn on|turn off|use) [a|the] (contrast theme|high contrast|high contrast mode|contrast themes)",
-        "(make|give) [the|my] (screen|text|windows) (more|higher) contrast"
+        "(make|give) [the|my] (screen|text|windows) (more|higher) contrast",
+        "(the|my) (text|screen|windows) (is|are) hard to read",
+        "(give me) (more|higher) contrast"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Theme preview"]}, "wait": 8000}
@@ -957,7 +1016,9 @@
         "(check|scan|look) [my|this|the] [pc|computer|laptop] for (viruses|malware|a virus|virus)",
         "(is|am) (my computer|my pc|i) (infected|protected|safe|safe from viruses)",
         "(do i have|is there) a virus [on my pc|on my computer]",
-        "(run|start) a (virus scan|malware scan|virus check)"
+        "(run|start) a (virus scan|malware scan|virus check)",
+        "(do i have|does my computer have|does my pc have|is there) (a virus|viruses|malware) [on my computer|on my pc]",
+        "(scan|check) (my|this|the) (computer|pc|laptop) [for viruses]"
       ],
       "steps": [
         {"do": "wait", "then": {"see": ["Protection areas"]}, "wait": 8000}
@@ -1300,7 +1361,11 @@
       "id": "settings.dnd-on",
       "do": "Turn on Do Not Disturb in Windows",
       "say": [
-        "(turn on|enable|switch on|use) [the] (do not disturb|dnd) [mode] [in windows|on my pc|on my computer]"
+        "(turn on|enable|switch on|use) [the] (do not disturb|dnd) [mode] [in windows|on my pc|on my computer]",
+        "(stop|pause|hold) [all] [my|the] (notifications|pop ups|popups) (for a while|while i work|for an hour|until later)",
+        "(stop bothering|don't bother|do not bother) me with (notifications|pop ups|popups|messages)",
+        "(mute|quiet|hold) [all] [the|my] notifications",
+        "(stop|quit) (bugging|annoying|disturbing|interrupting|bothering) me with [all these|these|the|so many] (notifications|pop ups|popups|messages)"
       ],
       "steps": [
         {"do": "set", "name": ["Do not disturb"], "role": "Button", "on": true}
@@ -1317,7 +1382,11 @@
       "id": "settings.dnd-off",
       "do": "Turn off Do Not Disturb in Windows",
       "say": [
-        "(turn off|disable|switch off|stop using) [the] (do not disturb|dnd) [mode] [in windows|on my pc|on my computer]"
+        "(turn off|disable|switch off|stop using) [the] (do not disturb|dnd) [mode] [in windows|on my pc|on my computer]",
+        "(show|give|send) me [my|the] notifications again",
+        "(let|allow) [the|my] notifications [through|in] again",
+        "(turn|switch) [the|my] notifications back on",
+        "unmute [the|my] notifications"
       ],
       "steps": [
         {"do": "set", "name": ["Do not disturb"], "role": "Button", "on": false}
@@ -1573,7 +1642,12 @@
       "do": "Make Windows dark",
       "say": [
         "(make|turn) (windows|my pc|my computer) dark [mode]",
-        "(use|switch to|turn on|enable) (the dark theme|dark mode) (in windows|on windows|for windows|on my pc|on my computer|everywhere|for everything|in all apps)"
+        "(use|switch to|turn on|enable) (the dark theme|dark mode) (in windows|on windows|for windows|on my pc|on my computer|everywhere|for everything|in all apps)",
+        "(make|turn) (everything|windows|my computer|my pc|the whole computer|my laptop|the screen|all windows) (dark|black)",
+        "(give me|use|switch to|go to|change to|put on) [a|the] dark (mode|theme|look) [everywhere|for everything|for windows|please]",
+        "make (it|everything) dark everywhere",
+        "(have|get) (windows|everything|my computer) (dark|in dark|black)",
+        "(windows to be|everything to be) dark"
       ],
       "steps": [
         {"do": "press", "name": ["Choose your mode"], "role": "ComboBox"},
@@ -1592,7 +1666,9 @@
       "do": "Make Windows light",
       "say": [
         "(make|turn) (windows|my pc|my computer) light [mode]",
-        "(use|switch to|turn on|enable) (the light theme|light mode) (in windows|on windows|for windows|on my pc|on my computer|everywhere|for everything|in all apps)"
+        "(use|switch to|turn on|enable) (the light theme|light mode) (in windows|on windows|for windows|on my pc|on my computer|everywhere|for everything|in all apps)",
+        "(make|turn) (everything|windows|my computer|my pc|the whole computer|my laptop|all windows) (light|white|bright) [again]",
+        "(give me|use|switch to|go to|change to|put on) [a|the] light (mode|theme|look) [everywhere|for everything|for windows|please]"
       ],
       "steps": [
         {"do": "press", "name": ["Choose your mode"], "role": "ComboBox"},

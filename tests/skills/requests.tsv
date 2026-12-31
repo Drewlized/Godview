@@ -267,7 +267,7 @@ word	show hidden files in File Explorer	explorer.hidden-on
 word	search youtube for cats	none
 excel	In Word, turn on track changes	word.track-on
 chrome	how do I turn on dark mode in Outlook	outlook.dark
-notepad	make the text bigger	none
+notepad	make the text bigger	notepad.zoom-in
 notepad	freeze the top row	none
 notepad	the word count is wrong	none
 notepad	open settings	none
@@ -931,3 +931,19 @@ handbrake	make this my default preset	handbrake.default-preset
 handbrake	undo my changes to the preset	handbrake.reload-preset
 handbrake	import an srt	handbrake.subtitle-import
 handbrake	is there a new version	handbrake.updates
+chrome	the page is loading	none
+chrome	the site is working	none
+chrome	the page is not frozen	none
+chrome	this page is stuck	none
+chrome	open the tab	none
+chrome	give me the tab	none
+chrome	open my page	none
+chrome	I just closed the tab	none
+chrome	remember this for later	none
+chrome	keep this for later	none
+firefox	shut this tab down	none
+npp	hide everything	none
+npp	close all	none
+chrome	this page is frozen, reload it	browser.reload
+chrome	I closed the wrong tab	browser.reopen-tab
+npp	make it small	none

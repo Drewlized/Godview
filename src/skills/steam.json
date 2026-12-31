@@ -29,7 +29,10 @@
         "how long until (my|the) (game|download) is (downloaded|done|finished|ready)",
         "(what|which game) is downloading",
         "how (is|are) my (download|downloads) (going|doing|coming along)",
-        "is (my|the) (game|download) (done|ready|finished) [yet]"
+        "is (my|the) (game|download) (done|ready|finished) [yet]",
+        "(what is|what's|see what) [steam] [is] downloading",
+        "(what is|what's) being downloaded",
+        "(how big|how large|how far) is (the|my) download"
       ],
       "steps": [],
       "how": "Choose Downloads at the bottom.",

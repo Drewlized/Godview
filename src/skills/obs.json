@@ -361,7 +361,9 @@
       "say": [
         "+open((audio settings|sound settings))",
         "+change((microphone|mic|audio device|audio devices|desktop audio|mic device|monitoring device|sample rate|audio settings))",
-        "(obs|it) (can't|cannot|doesn't|does not|won't) hear (me|my mic|my microphone)"
+        "(obs|it) (can't|cannot|doesn't|does not|won't) hear (me|my mic|my microphone)",
+        "(add|connect|use|set up) (another|a second|more|multiple|two|several) (sound|audio) (device|devices|source|sources|input|inputs)",
+        "(add|connect|use|set up) (another|a second|two|multiple) (mic|microphone|mics|microphones)"
       ],
       "steps": [
         {"do": "press", "name": ["Settings"], "role": "Button", "then": {"title": ["Settings"]}},
@@ -464,7 +466,10 @@
       "say": [
         "(add|insert|create|new|put in|throw in) [me] [a|an|my|the|another] [new] (source|webcam|camera|face cam|facecam|image|picture|logo|overlay|display capture|window capture|game capture|text|browser source|screen capture|media source|video file|capture card|alert box) [to|in|on] [the|this|my] [scene|stream]",
         "(throw|put|drop|stick) [a|an|my|the|another] (source|webcam|camera|face cam|facecam|image|picture|logo|overlay|display capture|window capture|game capture|text|browser source|screen capture|media source|video file|capture card|alert box) (in|on|in there|on there|in here|on screen|on the stream|in the scene)",
-        "(capture|show) [my|the|a] (screen|desktop|game|browser window) (in|on) [this|the|my] scene"
+        "(capture|show) [my|the|a] (screen|desktop|game|browser window) (in|on) [this|the|my] scene",
+        "(record|capture|show) [only|just] (a|one|a specific|a certain|one specific|a single) (window|program|app|game)",
+        "(record|capture|show) (specific|certain) window",
+        "(record|show|add|capture) (my|the|a) (webcam|camera|second screen|other screen|whole screen)"
       ],
       "steps": [
         {"do": "press", "name": ["Add"], "role": "Button", "in": "Sources", "then": {"see": ["Recently Created", "Display Capture"]}},

@@ -66,7 +66,8 @@
         "!shuffle [this|the|my] [playlist|songs|music|album|queue]",
         "(stop|toggle) (shuffling|shuffle)",
         "(mix|shake|jumble) up (the|my|these) (order|songs|playlist)",
-        "(play|put) (it|this|them|these|the songs|my playlist) (in random order|in a random order|randomly|on shuffle)"
+        "(play|put) (it|this|them|these|the songs|my playlist) (in random order|in a random order|randomly|on shuffle)",
+        "(put|play) (this|the|my) [current] (playlist|album|music|songs) (on|in) shuffle"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+S", "then": {"unsure": true}}
@@ -86,7 +87,9 @@
         "(repeat|loop) (this|the|my) [song|playlist|album|track]",
         "(stop|toggle) (repeating|repeat|looping)",
         "(play|put) (this|this song|the song|it) (on repeat|on loop|over and over)",
-        "keep playing (this|this song|the same song|this same song|this one) [forever|again and again|over and over]"
+        "keep playing (this|this song|the same song|this same song|this one) [forever|again and again|over and over]",
+        "(put|play|keep) (this|the|the current) (song|track|album|playlist) on repeat",
+        "(repeat|loop) (this|the|the current) (song|track|album|playlist)"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+R", "then": {"unsure": true}}
@@ -105,7 +108,8 @@
         "(unlike|remove) (this|this song) [from liked songs|from my liked songs]",
         "(save|like|keep) this (tune|track|one)",
         "i (love|like) this (one|song) [keep it|save it|add it|so much]",
-        "(keep|remember) this song"
+        "(keep|remember) this song",
+        "(save|add|put) (this|the|the current) (song|track|one) (in|to|into) [my] (favorites|favourites|liked songs|likes)"
       ],
       "steps": [
         {"do": "key", "key": "Shift+Alt+B", "then": {"unsure": true}}
