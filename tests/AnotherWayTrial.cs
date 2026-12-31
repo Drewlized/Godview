@@ -38,7 +38,8 @@ internal static class AnotherWayTrial{
         new("w-oddmenu","in a menu that nothing points to",Press("Word count"),"Word count"),
         new("w-more","under a “More” button",Press("Sort by date"),"Sort by date"),
         new("w-tab2","in the second tab",Press("Play chime"),"Play chime"),
-        new("w-tab4","in the fourth tab",Press("Try microphone"),"Try microphone"),
+        // Starting a microphone is the person's own by a rule of the app. Until 31 December this case wrongly wanted a press.
+        new("w-tab4","starts the microphone, in the fourth tab",Press("Try microphone"),Says:"yours to do"),
         new("w-scroll","further down in the window",Press("Show details"),"Show details"),
         new("w-greysoon","greyed out for two seconds more",Press("Library",wait:1500),"Library"),
         new("w-grey","greyed out for good",Press("Library"),Says:"greyed out"),
@@ -103,6 +104,7 @@ internal static class AnotherWayTrial{
         new("wn-drop","under a button of a toolbar that opens a list",Press("By size"),"By size"),
         new("wn-tabs","in a tab inside another tab",Press("Usual colors"),"Usual colors"),
         new("wn-rows","row 88 of a table",Press("Invoice 88","ListItem"),"Invoice 88"),
+        new("wn-fourth","in the fourth tab, and allowed",Press("Louder"),"Louder"),
         new("wn-tick","grey until a box is ticked",Press("Continue"),Says:"greyed out"),
         new("wn-top","above, in a window that is scrolled down",Press("First part"),"First part"),
         new("wn-many","in none of ten menus",Press("Crop picture"),Says:"couldn’t find"),
@@ -190,6 +192,10 @@ internal static class AnotherWayTrial{
                 foreach(var n in notes.Read())Log($"  note {n.What} {n.Label} {(n.Why==FastWhy.None?"":n.Why)}");
                 var view=await desk.Survey(default);
                 foreach(var x in view?.Controls.Where(x=>steps.Any(s=>s.Name!=null && Ways.Named(s,x)))??[])Log($"  there: {x.Kind} “{x.Name}” {x.Box} shown {x.Shown}, window {desk.Area}");
+                if(c.Id is "en-select" or "w-overflow")Overlay(app.Window,c.Id=="en-select"?ControlType.ComboBox:ControlType.MenuItem,c.Want);
+                if(c.Id=="r-settings")foreach(AutomationElement e in AutomationElement.FromHandle(app.Window).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit))){
+                    var x=e.Current;Log($"  edit “{x.Name}” help “{x.HelpText}” id “{x.AutomationId}” class {x.ClassName} program {Process.GetProcessById(x.ProcessId).ProcessName} enabled {x.IsEnabled} offscreen {x.IsOffscreen} secret {x.IsPassword}");
+                }
                 if(c.Id=="r-settings" && view?.Controls.FirstOrDefault(x=>x.Kind=="Edit" && x.Shown) is {} box){
                     var fill=new KnownStep(KnownDo.Fill,[box.Name],"Edit",Text:"Colors",Wait:1200);
                     var at=await desk.Find(new([box.Name],"Edit"),default);var now=await desk.State(fill,at,default);
@@ -202,6 +208,34 @@ internal static class AnotherWayTrial{
             if(ways)foreach(string d in did)Log("  did "+d);
             return new(false,false,0,e.GetType().Name+" "+e.Message);
         }
+    }
+
+    // What lies at the place of a name in an unfolded list. Only for a failure, after the trial itself.
+    [DllImport("user32.dll")] static extern nint WindowFromPoint(Point p);
+    [DllImport("user32.dll")] static extern nint GetAncestor(nint h,uint how);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(nint h,out uint pid);
+    [DllImport("user32.dll")] static extern nint GetWindow(nint h,uint how);
+    [DllImport("user32.dll",EntryPoint="GetWindowLongW")] static extern int Style(nint h,int which);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(nint h,StringBuilder s,int n);
+    static void Overlay(nint window,ControlType kind,string want){
+        try{
+            var root=AutomationElement.FromHandle(window);
+            foreach(AutomationElement box in root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,kind))){
+                if(!box.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out var p))continue;
+                ((ExpandCollapsePattern)p).Expand();Thread.Sleep(900);
+                Log($"  opened {box.Current.Name}: {((ExpandCollapsePattern)p).Current.ExpandCollapseState}, thread {GetWindowThreadProcessId(window,out uint mine)} program {mine}");
+                foreach(var from in new[]{root,AutomationElement.RootElement})foreach(AutomationElement a in from.FindAll(from==root?TreeScope.Descendants:TreeScope.Children,new PropertyCondition(AutomationElement.NameProperty,want))){
+                    var r=a.Current.BoundingRectangle;Log($"  “{want}” {a.Current.ControlType.ProgrammaticName} {r} offscreen {a.Current.IsOffscreen} patterns {string.Join(" ",a.GetSupportedPatterns().Select(x=>x.ProgrammaticName))}");
+                    if(r.IsEmpty)continue;
+                    var at=new Point((int)(r.Left+r.Width/2),(int)(r.Top+r.Height/2));nint top=GetAncestor(WindowFromPoint(at),2);
+                    var name=new StringBuilder(100);GetClassName(top,name,100);
+                    Log($"    there: window {name}, same {top==window}, thread {GetWindowThreadProcessId(top,out uint pid)} program {pid}, style {Style(top,-16):x}, more {Style(top,-20):x}, owner is the window {GetWindow(top,4)==window}, root owner {GetAncestor(top,3)==window}");
+                    var hit=AutomationElement.FromPoint(new(at.X,at.Y));
+                    for(int i=0;i<6 && hit!=null;i++,hit=TreeWalker.RawViewWalker.GetParent(hit))Log($"    {hit.Current.ControlType.ProgrammaticName} “{hit.Current.Name}” {hit.Current.ClassName}");
+                }
+                return;
+            }
+        }catch(Exception e){Log("  overlay: "+e.GetType().Name+" "+e.Message);}
     }
 
     sealed class App:IDisposable{
@@ -353,6 +387,7 @@ internal static class AnotherWayTrial{
             case "wn-rows":
                 var rows=new Forms.ListView{Bounds=new(30,30,500,300),View=Forms.View.Details,FullRowSelect=true};rows.Columns.Add("Name",300);for(int i=1;i<=120;i++)rows.Items.Add("Invoice "+i);
                 rows.SelectedIndexChanged+=(_,_)=>{if(rows.SelectedItems.Count>0)Did(rows.SelectedItems[0].Text);};form.Controls.Add(rows);break;
+            case "wn-fourth":Tabs(("General",p=>Make("Library",on:p)),("Display",p=>Make("Bigger text",on:p)),("Mouse",p=>Make("Slower",on:p)),("Sound",p=>Make("Louder",on:p)));break;
             case "wn-tick":var go=Make("Continue");go.Enabled=false;var agree=new Forms.CheckBox{Text="I read the text",Bounds=new(40,130,200,30)};agree.CheckedChanged+=(_,_)=>{Note("ticked");go.Enabled=true;};form.Controls.Add(agree);break;
             case "wn-top":
                 var tall=new Forms.Panel{Bounds=new(20,20,380,300),AutoScroll=true};form.Controls.Add(tall);Make("First part",20,20,tall);for(int i=1;i<14;i++)Make("Part "+(i+1),20,20+i*70,tall);

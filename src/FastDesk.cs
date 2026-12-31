@@ -207,6 +207,12 @@ public static partial class Desktop{
             }
             using(cache.Activate())
                 foreach(AutomationElement a in roots.SelectMany(root=>root.FindAll(TreeScope.Descendants,filter).Cast<AutomationElement>()))Take(a);
+            if(wide && small.Length>0 && !Browser(window)){
+                var parts=filter.GetConditions();
+                var away=new AndCondition([new PropertyCondition(AutomationElement.IsOffscreenProperty,true),..parts.Skip(1)]);
+                using(cache.Activate())foreach(AutomationElement a in roots.SelectMany(root=>root.FindAll(TreeScope.Descendants,away).Cast<AutomationElement>()).Take(200))
+                    if(a.Cached.ControlType!=ControlType.Text && Peeks(Clean(a.Cached.Name??"",300),a.Cached.BoundingRectangle))Take(a);
+            }
             // A menu can be listed under its window and on its own.
             if(wide)controls=controls.Distinct().ToList();
             if(strips.Count>0){
