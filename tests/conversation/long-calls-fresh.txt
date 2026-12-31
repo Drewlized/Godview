@@ -1,0 +1,336 @@
+# Written after the repairs for long-calls.txt and before any of them was run. Same marks.
+
+== the delivery
+open Notepad > app:Notepad
+make that big > maximize:Notepad
+type parcel at three > type:parcel at three
+somebody's calling > -
+hello, yes that's me > -
+second floor, on the left > -
+no, the left > -
+okay I'll come down > -
+!wait 180
+I'm back > -
+which monitor is Notepad on > ?screen 1
+put it on the other one > move:Notepad:2
+what's a tracking number > -
+google that > search:Google:what's a tracking number/search:Google:a tracking number/search:Google:tracking number
+okay got it > -
+back to my notes > show:Notepad/app:Notepad
+bring it back over here > move:Notepad:1
+did he say three or four > -
+three I think > -
+and close Notepad > close:Notepad/?Close Notepad
+hmm no, wait > -
+minimize it instead > minimize:Notepad/app:Notepad
+turn on YouTube > site:YouTube
+search for moving tips > search:YouTube:moving tips
+sorry, moving box tips > search:YouTube:moving box tips
+a bit louder > volume:up
+hey, that's enough, you two > -
+even louder > volume:up
+no, less > volume:down
+thank you > -
+
+== homework help on the phone
+open Word > app:Word
+hi, can you hear me > -
+yeah I'm at the computer now > -
+so what's question four > -
+search Google for photosynthesis > search:Google:photosynthesis
+do you see the picture > -
+scroll down a bit > scroll:down/scroll:down small
+no you go first > -
+okay what is chlorophyll > -
+look that up > search:Google:what is chlorophyll/search:Google:chlorophyll
+go back to Word > show:Word/app:Word
+type chlorophyll makes plants green > type:chlorophyll makes plants green
+not plants, leaves > -/type:chlorophyll makes leaves green
+yeah write that too > -
+make it bigger so I can read it > maximize:Word/answer:Bigger
+what did you write for five > -
+I don't know either > -
+let's skip it > -
+search for the photosynthesis thing again > search:Google:photosynthesis
+now Word again > show:Word/app:Word
+put Chrome on the other screen > move:Chrome:2
+and Word stays here > -
+okay my mom's calling me > -
+!wait 900
+hey, are you still there > -
+where's Chrome > ?screen 2
+bring it here > move:Chrome:1
+okay we're done > -
+close Word > close:Word/?Close Word
+no, not yet > -
+turn the brightness down > brightness:down/brightness:50/brightness:40
+
+== shared living room
+open Spotify > app:Spotify
+turn it down, the baby's asleep > volume:down
+who's at the door > -
+can you get that > -
+more > volume:down
+what's on tonight > -
+open YouTube > site:YouTube
+no, not YouTube, Gmail > site:Gmail
+what's for dinner > -
+nothing important > -
+close it > tab:close/?Close
+make Spotify full screen > maximize:Spotify
+no, he wants it small > -/restore:Spotify
+make it smaller > restore:Spotify
+move it to the right screen > move:Spotify:2/-/?already
+Dad, the game's on > -
+what time does it start > -
+eight, I think > -
+search Google for tonight's game > search:Google:tonight's game
+no, tomorrow's game > search:Google:tomorrow's game
+how far is Denver > -
+okay close that > tab:close/?Close
+mute > volume:mute
+no no, unmute > volume:unmute
+set the volume to 25 > volume:25
+that's too low > volume:up
+where did I put Spotify > ?screen 2/?screen
+hide it > minimize:Spotify
+okay show it again > restore:Spotify
+night everyone > -
+
+== boss on the line
+open Excel > app:Excel
+and open Word on the other screen > app:Word+move:Word:2/app:Word
+good morning, yes > -
+I have the numbers here > -
+make Excel bigger > maximize:Excel
+one second please > -
+type total 4500 > type:total 4500
+no, five thousand > -/type:total 5000/type:five thousand
+undo that > key:Ctrl+Z/undo
+sorry, could you say that again > -
+I'll send it today > -
+minimize Excel > minimize:Excel
+bring Word here > move:Word:1/-/?already
+what's the date on Friday > -
+okay, and who's coming > -
+three people > -
+open the calendar > site:Google Calendar/app:Calendar
+hmm, that's the wrong month > -
+close the calendar > tab:close/?Close
+get Excel back > restore:Excel
+what did you just do > ?Excel
+great, talk soon > -
+!wait 400
+finally > -
+close everything except Word > -/?
+no, just close Excel > close:Excel/?Close Excel
+yes > close:Excel/-
+play some music > -/operate:resume the music
+turn it up a little > volume:up
+even more > volume:up
+okay perfect > -
+
+== shopping list with interruptions
+open Notepad please > app:Notepad
+type eggs > type:eggs
+what else do we need > -
+butter, I think > -
+type butter > type:butter
+new line > key:Enter/type:/?Press Enter
+no, he already bought some > -
+search Google for apple pie recipe > search:Google:apple pie recipe
+zoom in > nav:zoom in
+I can't see it, bigger > nav:zoom in
+no, not that big > nav:zoom out/-
+is that your phone > -
+yes, hello > -
+can I call you back > -
+okay > -
+now cherry pie > search:Google:cherry pie recipe/search:Google:cherry pie/?Search Google for “cherry pie
+yes please > search:Google:cherry pie/search:Google:cherry pie recipe/-
+hmm the apple one was better > search:Google:apple pie recipe/-
+go back to the apple one > search:Google:apple pie recipe
+how many calories is that > -
+no idea > -
+make the notes bigger > maximize:Notepad
+bring the notes to the other screen > move:Notepad:2
+no, leave them here > move:Notepad:1/-
+!wait 1200
+are we going now > -
+in five minutes > -
+the recipe again > search:Google:apple pie recipe
+copy that > key:Ctrl+C/-
+okay close Chrome > close:Chrome/?Close
+no, leave it open > -
+
+# A third set, written after the repairs for the second.
+
+== doctor's office
+open Notepad > app:Notepad
+good morning, I'd like an appointment > -
+yes, for my son > -
+make it bigger > maximize:Notepad/answer:Bigger
+Thursday at ten? > -
+hang on, let me look > -
+open Google Calendar on the other screen > site:Google Calendar+move:Chrome:2/site:Google Calendar
+Thursday is fine > -
+type Thursday at ten, doctor > type:Thursday at ten, doctor
+do I need to bring anything > -
+okay, thank you, bye > -
+what screen is the calendar on > -/?screen
+close it > close:Notepad/?Close/tab:close
+search Google for the bus to the hospital > search:Google:the bus to the hospital
+no, the train > -/?Search Google for “train/search:Google:the train to the hospital/search:Google:the train/search:Google:train/search:Google:train to the hospital
+what time is it > -/?
+go down > scroll:down
+further > scroll:down
+too far > scroll:up
+!wait 500
+did you book it > -
+yeah it's done > -
+search for that train again > search:Google:the train to the hospital/search:Google:the train/search:Google:train to the hospital
+thanks, close that > tab:close/?Close
+turn the sound up > volume:up
+no, down > volume:down
+
+== kids and a movie
+go to YouTube > site:YouTube
+search for superhero trailers > search:YouTube:superhero trailers
+I want the dragon one > -/search:YouTube:dragon
+no me first > -
+both of you, sit down > -
+play the first one > video:index/page-link:video:1/link:1
+is this new > -
+make it louder, please > volume:up
+that's way too loud > volume:down
+who's hungry > -
+pause it, the pizza's here > video:pause
+!wait 300
+okay everybody ready > -
+play > video:resume/video:point
+move it to the TV screen > -/move:Chrome:2/?
+the other screen > move:Chrome:2/move:Chrome:1/-/?already
+full screen > operate:full screen/maximize:Chrome
+what year did this come out > -
+look it up > search:Google:what year did this come out/-/?Search
+okay back to YouTube > site:YouTube/show:Chrome
+mute it, mommy's calling > volume:mute
+hi honey > -
+we'll be done at nine > -
+unmute it > volume:unmute
+close YouTube > tab:close/?Close
+and open Spotify > app:Spotify
+quieter > volume:down
+
+== repair man
+open Word and Excel > app:Word+app:Excel
+make the first one full screen > maximize:Word
+come in, it's open > -
+the kitchen, on your left > -
+now the other one > maximize:Excel/show:Excel
+type pipe repair 120 > type:pipe repair 120
+is that with tax > -
+okay so 140 > -
+move Excel to the other screen > move:Excel:2
+actually no, move it back > move:Excel:1
+how long will it take > -
+an hour, he says > -
+get Word out of the way > minimize:Word
+what is 120 plus 20 > -/?140
+search Google for pipe prices > search:Google:pipe prices
+copper pipe prices > search:Google:copper pipe prices/-/?Search
+no wait, plastic ones > search:Google:plastic prices/search:Google:plastic pipe prices/?Search
+!wait 700
+all done? great > -
+where did Word go > ?minimized/?screen
+bring it back > restore:Word
+where's Excel > ?screen 1
+make it smaller > restore:Excel/-/?
+close Excel please > close:Excel/?Close Excel
+yes, close it > close:Excel/-
+set the brightness to 60 > brightness:60
+too dark > brightness:up/brightness:70
+bye, thanks for coming > -
+
+# A fourth set, with "don't, do this instead" in it. Written after all repairs.
+
+== the tax office
+open Excel > app:Excel
+close Excel > close:Excel/?Close Excel
+don't, just minimize it > minimize:Excel/-
+hello, yes, this is about my letter > -
+bring Excel back > restore:Excel/show:Excel/app:Excel
+make it bigger > maximize:Excel/answer:Bigger
+one moment, I'm opening it > -
+no, I don't have the number > -
+open Notepad > app:Notepad
+put it on the other screen > move:Notepad:2
+don't, just leave it there > -
+type case 4417 > type:case 4417
+what does deductible mean > -
+google that > search:Google:what does deductible mean
+they said to call back at two > -
+!wait 600
+what did I look up before > ?deductible
+set the volume to 40 > volume:40
+no don't, just mute it > volume:mute
+hello? okay, thank you > -
+unmute > volume:unmute
+close Notepad and Excel > -/?/close:Notepad+close:Excel
+no > -
+minimize everything > desktop:show
+
+== birthday planning
+search Google for birthday cakes > search:Google:birthday cakes
+now balloons > ?Search Google/search:Google:balloons
+no > -
+search that again > search:Google:birthday cakes
+she's turning seven > -
+chocolate cakes > -/search:Google:chocolate cakes/?Search
+open Notepad on the other screen > app:Notepad+move:Notepad:2/app:Notepad
+type cake, balloons, candles > type:cake, balloons, candles
+don't tell her > -
+is she coming > -
+where are my notes > ?screen
+move them to this screen > move:Notepad:1/-/?
+zoom in > nav:zoom in/-/operate:zoom in
+go back to the cakes > search:Google:birthday cakes/show:Chrome
+bigger > nav:zoom in
+turn the music on > operate:resume the music/video:resume
+turn it down, she's on the phone > volume:down
+!wait 400
+okay, she's gone > -
+what was I searching for > ?birthday cakes
+close Notepad > close:Notepad/?Close Notepad
+don't close it > -
+just minimize it > minimize:Notepad
+and open Spotify > app:Spotify
+thanks > -
+
+== fixing the printer
+open Word > app:Word
+the printer's not working again > -
+search YouTube for printer paper jam > search:YouTube:printer paper jam
+second video > video:index/page-link:video:2/link:2
+pause it, he's talking > video:pause
+did you turn it off and on > -
+yes, twice > -
+play > video:resume/video:point
+no no, pause > video:pause
+back to Word > show:Word/app:Word
+go back to the video > site:YouTube/show:Chrome/search:YouTube:printer paper jam/-
+louder > volume:up
+that's enough > -
+a little quieter > volume:down
+who has the manual > -
+search Google for the printer manual > search:Google:the printer manual/search:Google:printer manual
+scroll down > scroll:down
+keep going, it's further down > scroll:down/scroll:repeat
+stop there > -
+it says hold the button > -
+okay, it works now > -
+close this tab > tab:close
+and minimize Word > minimize:Word
+where's Word > ?minimized/?screen
+bring it back > restore:Word
+thank you so much > -

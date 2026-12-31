@@ -11,9 +11,9 @@ minimize Spotify > minimize:Spotify | bring it up again > restore:Spotify | now 
 open Excel > app:Excel | open Word > app:Word | show me the other one > show:Excel | make it bigger > maximize:Excel
 open Excel > app:Excel | open Word > app:Word | move the first one to the second monitor > move:Excel:2
 open Excel > app:Excel | open Word > app:Word | close both > - | close it > close:Word
-open Notepad > app:Notepad | close it please > close:Notepad | make it bigger > ?I closed Notepad
-close Notepad > ?Close Notepad | yes > close:Notepad | and Word too > ?Close Word | yes > close:Word | bring it back > app:Word
-close Word > ?Close Word | no > - | close Spotify instead > ?Close Spotify | yes > close:Spotify
+open Notepad > app:Notepad | close it please > close:Notepad | make it bigger > ?Notepad is closed
+close Notepad > close:Notepad | and Word too > ?Close Word | yes > close:Word | bring it back > app:Word
+close Chrome > ?Close Chrome | no > - | close Spotify instead > close:Spotify/?Close Spotify
 open Calculator > app:Calculator | open Notepad > app:Notepad | back to the calculator > show:Calculator
 open Notepad > app:Notepad | open Calculator > app:Calculator | switch to the other one > show:Notepad
 scroll down > scroll:down | further > scroll:down | up again > scroll:up
@@ -40,7 +40,7 @@ open YouTube > site:YouTube | search it for cooking shows > search:YouTube:cooki
 zoom out > nav:zoom out | once more > nav:zoom out | other way > nav:zoom in
 make it bigger > nav:zoom in | bit more > nav:zoom in
 open Word > app:Word | which screen did it go to > ?screen 1
-close Spotify > ?Close Spotify | yes > close:Spotify | where is it > ?Spotify
+close Spotify > close:Spotify | where is it > ?Spotify
 turn the volume up > volume:up | what did you just do > ?volume
 open Word > app:Word | that's not what I wanted > -
 open Word > app:Word | that was quick > -

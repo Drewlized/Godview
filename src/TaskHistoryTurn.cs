@@ -21,6 +21,8 @@ public partial class Popup{
         string? command=TaskHistoryRules.Command(Actions.CommandText(request));
         var past=command==null?TaskRecall.Read(Actions.CommandText(request),DateTimeOffset.UtcNow,TimeZoneInfo.Local):null;
         if(command==null && past==null)return null;
+        // The last hour of the talk goes with it.
+        if(command is "clear" or "off")conversation.Clear();
         try{
             if(command=="on"){
                 pastTasks.TurnOn();

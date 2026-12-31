@@ -137,7 +137,7 @@ public partial class Popup{
     partial void SettleEarly(string? finished);
     /// <summary>True when the last two minutes say what these words are about. See Conversation.</summary>
     partial void Remembered(string words,ref bool known);
-    static bool NewScreen(string words,string prior){const string screen=@"(?i)\b(?:screen|monitor|display)\b";return Regex.IsMatch(words,screen) && !Regex.IsMatch(prior,screen);}
+    static bool NewScreen(string words,string prior){const string screen=@"(?i)\b(?:screen|monitor|display)\b|\bon (?:youtube|google)\W*$";return Regex.IsMatch(words,screen) && !Regex.IsMatch(prior,screen);}
     partial void DropLateWindowsAnswer(long spokenAt);
     partial void AnswerWindowsTurn(string words,ref string prior);
     partial void AsksAboutRoutine(ref bool asks);

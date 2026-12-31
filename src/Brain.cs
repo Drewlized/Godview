@@ -687,11 +687,31 @@ internal sealed class Brain : IDisposable
         "--load-mode mmap --lazy-mode on --reasoning off -ub 128 "+
         (device=="none"?"-ngl 0 --no-mmproj-offload":"-ngl auto --fit on --fit-target 4800 -fa on");
 
-    public async Task<string> Ask(string prompt, string? picture, Action<string> stream, CancellationToken token)
-        => await Generate(prompt,picture,stream,token,null);
+    /// <summary>Why the last answer was replaced as a whole.</summary>
+    internal HonestTalk.Why Replaced {get;private set;}
+    string remembered="";   // What the person had it remember, as the last answer got it.
 
-    public Task<string> InspectDisplays(string prompt,string? picture,Action<string> stream,CancellationToken token)
-        => Generate(prompt,picture,stream,token,null,false,true);
+    public async Task<string> Ask(string prompt, string? picture, Action<string> stream, CancellationToken token)
+    {
+        string shown="",told="";Replaced=HonestTalk.Why.None;remembered="";
+        foreach(var past in new[]{history,cloudHistory})lock(past)told+=string.Join("\n",past.Select(x=>x.q+"\n"+x.a))+"\n";
+        bool seen=picture!=null;
+        string answer=await Generate(prompt,picture,s=>{if(HonestTalk.Shown(prompt,AnswerLeak.Without(s,UserWords(prompt,seen),false),false,seen,told+remembered) is {} now && now.Length>shown.Length)stream(shown=now);},token,null);
+        string honest=HonestTalk.Shown(prompt,AnswerLeak.Without(answer,UserWords(prompt,seen),true),true,out var why,seen,told+remembered);Replaced=why;
+        if(honest==answer)return answer;
+        // The next answer must not build on something that never happened.
+        if(PlainAnswer==answer)PlainAnswer=honest;
+        foreach(var past in new[]{history,cloudHistory})lock(past)if(past.Count>0 && past[^1].a.Length>0 && answer.EndsWith(past[^1].a,StringComparison.Ordinal))past[^1]=(past[^1].q,honest);
+        return honest;
+    }
+
+    public async Task<string> InspectDisplays(string prompt,string? picture,Action<string> stream,CancellationToken token,string asked="")
+    {
+        string shown="";
+        // The words on a screen may be read out as they stand. Only a request to do something gets the check for claims.
+        string Clear(string s,bool finished){s=AnswerLeak.Without(s,asked,finished);return HonestTalk.IsOrder(asked)?HonestTalk.Shown(asked,s,finished,true):s;}
+        return Clear(await Generate(prompt,picture,s=>{if(Clear(s,false) is {} now && now.Length>shown.Length)stream(shown=now);},token,null,false,true),true);
+    }
 
     public Task<string> Plan(string instructions,string prompt,string? picture,CancellationToken token,string goal="")
         => Generate(prompt,picture,_=>{},token,instructions,goal:goal);
@@ -890,6 +910,7 @@ internal sealed class Brain : IDisposable
         var context=SynchronizationContext.Current;
         bool send=remote!=null;
         string preferences=Preferences==null?"":await Preferences.Read(send,planner!=null,localFrame||picture!=null,token);
+        remembered=preferences;
         token.ThrowIfCancellationRequested();
         if(!ReferenceEquals(remote,Online))throw new OperationCanceledException("Provider changed.");
         if(send && (picture!=null || planner!=null || localFrame) && !OnlineVision)

@@ -1,9 +1,15 @@
 # Dot-sourced by SpokenIntent.ps1. Gives the imitation PC several windows, two screens and a clock,
 # so a follow-up can be about a window that is not in front. World.cs holds that PC.
 Copy-Item ($env:CONVERSATION_LIST ? $env:CONVERSATION_LIST : "$PSScriptRoot/conversations.txt") $work/conversations.txt
+if($env:CONVERSATION_LIST -and (Select-String -Quiet "^== " $env:CONVERSATION_LIST)){Move-Item $work/conversations.txt $work/long.txt}
+if(!$env:CONVERSATION_LIST){Copy-Item "$PSScriptRoot/long*.txt" $work}
 if(!$env:CONVERSATION_LIST -and (Test-Path "$PSScriptRoot/fresh.txt")){Copy-Item "$PSScriptRoot/fresh.txt" $work}
 if(!$env:CONVERSATION_LIST -and (Test-Path "$work/PointTurn.cs")){Copy-Item "$PSScriptRoot/pointing.txt" $work}
-if(!$env:CONVERSATION_LIST -and (Test-Path "$work/ReplyChangeTurn.cs")){Copy-Item "$PSScriptRoot/answer.txt" $work}
+if(!$env:CONVERSATION_LIST -and (Test-Path "$work/ReplyChangeTurn.cs")){Copy-Item "$PSScriptRoot/answer.txt","$PSScriptRoot/talk.txt" $work}
+Copy-Item "$PSScriptRoot/../plain-answers/AnswerRules.cs" $work
+# The answers of the parts that are only imitated, in the words of the real ones, so the check of the answers sees them.
+Set-Stub 'Actions.cs' 'public static Reply Read()' 'return new(World.Now.Sound());'
+Set-Stub 'Scroll.cs' 'internal static string NavigateScroll(' 'token.ThrowIfCancellationRequested();SpokenProbe.Act(SpokenProbe.Nav(value));return value.Contains("top")||value.Contains("up")?"Scrolled up.":value.Contains("left")?"Scrolled left.":value.Contains("right")?"Scrolled right.":"Scrolled down.";'
 # A second stand-in goes in front of the plain one, so it is the one that counts.
 Set-Stub 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'return World.Now.Front;'
 Set-Stub 'Desktop.cs' 'public static string Name(IntPtr hwnd)' 'return World.Now.Title(hwnd);'
@@ -49,4 +55,11 @@ foreach($file in Get-ChildItem $work -File -Filter '*.cs'){
     if($s.Contains('Environment.TickCount64')){$code[$file.Name]=$s.Replace('System.Environment.TickCount64','World.Ticks').Replace('Environment.TickCount64','World.Ticks')}
 }
 $point=(Test-Path "$work/PointTurn.cs") ? "#define POINTING`n" : ""
+if(Test-Path "$work/PointFiles.cs"){
+    $point+="#define FILES`n"
+    Set-Once 'DirectTurn.cs' 'IExplorer explorer=new ExplorerShell();' 'IExplorer explorer=new WorldExplorer();'
+    Set-Stub 'PointTurn.cs' 'internal static (string Name,bool Tree)? ItemAt(' 'return World.Now.Item(p,window) is {} name?(name,false):null;'
+    Set-Once 'ExplorerShell.cs' 'internal static bool FolderWindow(IntPtr h)=>' 'internal static bool FolderWindow(IntPtr h)=>SpokenProbe.Window!=0?World.Now.At(h)?.Folder!=null:'
+    if(!$env:CONVERSATION_LIST){Copy-Item "$PSScriptRoot/pointing-files.txt" $work}
+}
 if(Test-Path "$work/ConversationTurn.cs"){[IO.File]::WriteAllText("$work/Flow.cs","#define CONVERSATION`n"+$point+[IO.File]::ReadAllText("$work/Flow.cs"))}

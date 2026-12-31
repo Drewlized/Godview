@@ -8,9 +8,10 @@ namespace DrewOrbit;
 /// <summary>What was opened, moved, changed and searched in the last two minutes, and on which screen.
 /// It turns "it", "there", "again", "the other one" and half sentences into a whole request.
 /// Kept in memory only. It never acts: the whole request goes through the same checks and questions as any other.</summary>
-internal sealed class Conversation
+internal sealed partial class Conversation
 {
     internal const int Lasts=120_000;   // Older things are not guessed at.
+    long recalled;                      // When "what did you just do?" was answered with the last step.
     internal const int UndoLasts=45_000;// "Undo that" soon means the person's own typing again.
 
     internal sealed class Thing{
@@ -24,12 +25,14 @@ internal sealed class Conversation
     /// <param name="Way">The direction or state: down, up, on, off and so on.</param>
     /// <param name="Done">False while a question waits, and when the answer was no.</param>
     internal sealed record Step(string Kind,string Request,long Time,Thing? Thing=null,string Way="",bool Done=true,
-        int From=0,int To=0,bool WasMin=false,bool WasMax=false,int? Level=null,string Term="",string Where="",System.Drawing.Rectangle Was=default);
+        int From=0,int To=0,bool WasMin=false,bool WasMax=false,int? Level=null,string Term="",string Where="",System.Drawing.Rectangle Was=default,
+        bool Brief=false); // Brief: only the last two minutes, never the last hour.
     /// <summary>The PC as it is now. Tests hand in a pretend one.</summary>
     internal sealed record Pc(long Now,Desktop.WindowFact? Front,Func<nint,Desktop.WindowFact?> Read,Func<string,Desktop.WindowFact?> Find,
-        Func<string,string?> App,Func<string,string?> Site,Func<string,bool> Screen,int Screens);
+        Func<string,string?> App,Func<string,string?> Site,Func<string,bool> Screen,int Screens,
+        Func<nint,string?>? Title=null,bool Answer=false);
     /// <summary>A whole request, windows to change, or a reply. Exactly one of the last two is set, or neither.</summary>
-    internal sealed record Follow(string Request,Desktop.NamedWindow[]? Windows=null,string? Reply=null);
+    internal sealed record Follow(string Request,Desktop.NamedWindow[]? Windows=null,string? Reply=null,PointedFile? File=null,(string Where,string Term)? Find=null);
 
     readonly System.Threading.Lock gate=new();
     readonly List<Thing> things=[];  // Last one first.
@@ -39,9 +42,20 @@ internal sealed class Conversation
     nint page;                       // The window in front after the last step of any kind.
     string choosing="";string[] offered=[];long choosingUntil; // "Notepad or Word?" was asked for this change.
 
+    bool aside;                      // The last thing was an answer, not a step.
+    string question="";long questionTime; // The last question somebody asked GODVIEW, for "search that".
+    /// <param name="asked">A question in the person's own words. Nothing private is handed in.</param>
+    internal const string Kept="?";   // It had private words, so only that it was asked is known.
+    internal void Answer(string asked="",long now=0){lock(gate){aside=true;question=asked;questionTime=now;}}
+    /// <summary>These words need the request before them, so a part of a longer sentence with them is read like a sentence of its own.</summary>
+    internal static bool Leans(string part)=>Regex.IsMatch(part,@"(?i)\b(?:it|that|them|there|both|other|again)\b");
+    /// <summary>"Come on, open Notepad" without the push. A name such as "Come On Eileen" stays.</summary>
+    internal static string Urged(string q)=>Regex.Match(q,@"(?i)^(?:(?:okay|ok|oh|hey|yeah|alright|all right|so|and)[,\s]+)*(?:(?:come on|one (?:more|last|other) thing|by the way|before i forget)[,.!:\s]+)+(?=(?:(?:just|please|now|can you|could you)[,\s]+)*(?:open|close|launch|start|go|show|put|make|move|turn|set|mute|unmute|minimi[sz]e|maximi[sz]e|scroll|search|play|pause|click|type|bring|switch)\b)") is {Length:>0} push?q[push.Length..]:q;
+    /// <summary>A change to "it" that is clear by itself: "put it on the second screen", "bring it back".</summary>
+    internal static bool Part(string part)=>Regex.IsMatch(part,@"(?i)^(?:(?:put|move|send|bring|get|throw|drag) (?:it|that|that one|this)(?: over)? (?:to|on|onto) (?:the |my )?(?:\w+ ){0,2}(?:screen|monitor|display)(?: (?:one|two|three|four|\d))?|(?:put|move|bring|send) (?:it|that) back|make (?:it|that)(?: (?:a (?:bit|little)|much))? (?:bigger|larger|smaller|full ?screen)|(?:hide|enlarge|expand) (?:it|that))$");
     /// <summary>After "stop" no question is open.</summary>
     internal void DropChoice(){lock(gate)choosing="";}
-    internal void Clear(){lock(gate){things.Clear();steps.Clear();frontBefore=frontAfter=page=0;choosing="";}}
+    internal void Clear(){lock(gate){things.Clear();steps.Clear();past.Clear();kept.Clear();told=null;question="";recalled=0;frontBefore=frontAfter=page=0;choosing="";}}
     /// <summary>How much a name was part of the last two minutes: 1 for the last thing, 0 for something not mentioned.</summary>
     internal double Weight(string name)=>Weight(name,Environment.TickCount64);
     internal double Weight(string name,long now)
@@ -61,7 +75,8 @@ internal sealed class Conversation
     void Put(Step step,nint before,nint after)
     {
         steps.Insert(0,step);if(steps.Count>12)steps.RemoveAt(12);
-        page=after;choosing="";
+        Keep(step);
+        page=after;choosing="";aside=false;question="";
         if(step.Thing is not {} t)return;
         // Scrolling or the volume says nothing about which window "it" is.
         // An app was opened, but its window isn't there yet: whatever is in front later came since. After a minimize or
@@ -89,7 +104,7 @@ internal sealed class Conversation
     {
         lock(gate){
             if(steps.Count==0 || steps[0].Done)return;
-            var s=steps[0] with{Done=done,Time=now};steps.RemoveAt(0);
+            var s=steps[0] with{Done=done,Time=now};past.Remove(steps[0]);steps.RemoveAt(0);
             Put(s,before,after);
         }
     }
@@ -125,19 +140,27 @@ internal sealed class Conversation
         string s=Words(q);linked=false;
         s=Regex.Replace(s,@"^i m (?:done|finished) with (?:it|that|this) (?:so |now |please )?(?=\S)","");
         for(int i=0;i<8;i++){
-            var m=Regex.Match(s,@"^(?:(?<link>and then|and|also|then|now|no no|no|nope|actually|instead|oops|sorry|wait|i meant|i mean|not (?:that|this|it)(?: one)?)|okay|ok|so|um+|uh+|please|well|alright|all right|oh|hey|just|great|good|perfect|cool|(?:can|could|would|will) you|go ahead and|let s|i want you to|i want to) (?=\S)");
+            var m=Regex.Match(s,@"^(?:(?:thanks|thank you)|(?<link>and then|and|also|then|now|no no|no|nope|actually|instead|oops|sorry|wait|hold on|hang on|never mind|i meant|i mean|not (?:that|this|it|there|here)(?: one)?|(?:(?:that s|it s|this is) (?:the )?|the )wrong(?: one| app| window| screen)?|(?:that s )?not (?:what i (?:meant|wanted|said)|the right one))|okay|ok|so|um+|uh+|please|well|alright|all right|oh|hey|just|great|good|perfect|cool|(?:can|could|would|will) you|go ahead and|let s|i want you to|i want to|come on|yeah|yep|like|you know|hmm+|all right|i said|(?:i|we) (?:still )?need(?:ed)? (?:it|that|this)(?: (?:one|though|still|now))*|(?:i|he|she|we|they) can t (?:see|read|hear)(?: (?:it|that|this|anything|well))*) (?=\S)");
             if(!m.Success)break;
             linked|=m.Groups["link"].Success;s=s[m.Length..];
         }
+        // "The second one, I mean the second screen": what comes after counts, when nothing was asked for before it.
+        if(Regex.Match(s,@"^(?<first>.{1,40}?) i mean(?:t)? (?=\S)") is {Success:true} meant && !Regex.IsMatch(meant.Groups["first"].Value,Verbs)){linked=true;s=s[meant.Length..];}
+        // "That's the wrong one, I want Word."
+        if(linked)s=Regex.Replace(s,@"^i (?:want|wanted|need|needed) (?=\S+(?: \S+)?$)","");
         for(int i=0;i<4;i++){
-            var m=Regex.Match(s,@"(?<=\S) (?:(?<link>too|also|as well|instead)|please|for me|thanks|thank you|right now|now|real quick)$");
+            var m=Regex.Match(s,@"(?<=\S) (?:(?<link>too|also|as well|instead)|please|for me|thanks|thank you|right now|now|real quick|you know|come on|okay|ok|all right|alright|i said|(?:so (?:that )?)?(?:i|you|he|she|we|they|everybody|everyone|people) (?:can|can t|could|cannot) (?:see|read|hear)(?: (?:it|that|this|anything|better|everything))*|(?<link>after all|was right|was better|was fine))$");
             if(!m.Success)break;
             linked|=m.Groups["link"].Success;s=s[..m.Index];
         }
+        // "Make it bigger, no, smaller."
+        s=Regex.Replace(s,"^(make (?:it|that|this) )(?:bigger|larger|smaller|full ?screen) (?:no |wait )+(?=(?:bigger|larger|smaller|full ?screen|normal)$)","$1");
+        // "The other screen would be better."
+        s=Regex.Replace(s,"(?<=(?:screen|monitor|display)) (?:would be|is|s|might be) (?:better|nicer|best|good)$","");
         return s;
     }
     /// <summary>A cheap look at the words alone, so an ordinary request costs nothing.</summary>
-    internal bool Worth(string q)=>q.Length<=90 && steps.Count+things.Count>0 && q.IndexOfAny(['"','“','”','\n'])<0 && Words(q).Count(c=>c==' ')<12;
+    internal bool Worth(string q)=>q.Length<=90 && q.IndexOfAny(['"','“','”','\n'])<0 && Words(q).Count(c=>c==' ')<12;
 
     /// <summary>Null means the words stand on their own, or the memory does not say what they mean.</summary>
     /// <param name="only">Only tells whether the words are clear. It asks nothing.</param>
@@ -149,17 +172,23 @@ internal sealed class Conversation
         // Only the very next words can answer "Which one?", and only with a name that was offered.
         string asked=choosing;if(!only)choosing="";
         if(asked!="" && pc.Now<choosingUntil && offered.FirstOrDefault(x=>Same(x,Regex.Replace(Core(q,out _),"^the ",""))) is {} picked)return Named(asked,picked,pc,said:true);
-        if(!Worth(q))return Asks(q)?new(q,Reply:"I haven’t done anything in the last few minutes."):null;
+        if(Asks(q) && steps.Count+things.Count==0)return new(q,Reply:"I haven’t done anything in the last few minutes.");
+        if(!Worth(q))return null;
+        if(Exchange(q,pc) is {} other)return other;
         string s=Core(q,out bool linked);
         if(Regex.IsMatch(s,@"\b(?:don t|do not|dont|never|not|won t|unless|except|without|if)\b"))return null;
         var last=steps.FirstOrDefault();
+        if(OfQuestion(s,pc) is {} about)return about;
+        if(Clear(q,s,last,pc,only) is {} clear)return clear;
         var follow=Asked(s,last,pc);
         if(follow!=null || q.TrimEnd().EndsWith('?') && !linked && !Is(s,@"(?:what|how) about .+") && Regex.IsMatch(s,"^(?:is|are|was|were|does|do|did|why|when|who|where|which|what|how)\\b"))return follow;
         var first=Regex.Match(Words(q),@"^(?:(?:okay|ok|so|well|oh|um|uh) )*(?<link>and|also|now|then)\b");
         joined=first.Groups["link"].Value;
+        wishes=Regex.IsMatch(Words(q),@"\b(?:i|we) (?:d like|would like|want|need|have|wish) to go\b");
         corrected=Is(Words(q),@"(?:no no?|no) .+|.+ instead(?: please)?");
-        return Repeat(s,last,pc)??Undo(s,last,pc)??Window(s,linked,last,pc)??Screen(s,linked,last,pc)??Return(s,pc)??Other(s,last,pc)??
-            Lookup(s,pc)??Open(s,last,pc)??Swap(s,linked,pc);
+        if(last==null && things.Count==0)return Earlier(s,linked,last,pc)??About(s,pc)??Tied(q);
+        return Next(s,linked,last,pc)??Repeat(s,last,pc)??Undo(s,linked,last,pc)??Window(s,linked,last,pc)??Screen(s,linked,last,pc)??Return(s,pc)??Other(s,last,pc)??
+            Lookup(s,pc)??Open(s,last,pc)??Earlier(s,linked,last,pc)??Swap(s,linked,pc)??About(s,pc)??Tied(q);
     }
     /// <summary>Drops what is too old.</summary>
     internal void Fade(long now)
@@ -167,12 +196,13 @@ internal sealed class Conversation
         lock(gate){
             steps.RemoveAll(x=>now-x.Time is <0 or >=Lasts);
             things.RemoveAll(x=>now-x.Time is <0 or >=Lasts);
+            FadeEarlier(now);
         }
     }
 
     bool corrected;   // "No, dogs" and "dogs instead".
     string joined=""; // The word that ties a request to the one before it, when it starts with one.
-    static string Gone(Thing t)=>t.Name+(t.Window==0?" isn’t open yet. Try again in a moment.":" isn’t open anymore.");
+    static string Gone(Thing t)=>t.Name+(t.Window==0?" is still opening.":" isn’t open anymore.");
     // "What did you just do?" and "where is it?" are answered from the record. No AI model guesses.
     Follow? Asked(string s,Step? last,Pc pc)
     {
@@ -183,9 +213,11 @@ internal sealed class Conversation
                 "open"=>x.Kind is "open" or "site" or "newtab","close"=>x.Kind is "close" or "closetab","move"=>x.Kind=="move",
                 "change"=>x.Kind is not ("open" or "site" or "search" or "find"),""or"do"=>true,
                 _=>d.StartsWith("min")?x.Kind=="minimize":d.StartsWith("max")?x.Kind=="maximize":d.StartsWith("turn")?x.Way is "on" or "off":x.Kind is "search" or "find"}));
-            if(step==null)return last?.Kind=="other"?null:new(s,Reply:"I haven’t done that in the last few minutes.");
+            if(step==null)return last?.Kind=="other"?null:new(s,Reply:"Nothing like that in the last few minutes.");
             // Something later was done without a record, so this would be the wrong answer.
             if(d is "" or "do" && last!.Kind=="other")return null;
+            // Hearing what was done and then "undo that" is one thought, however long the answer took.
+            if(ReferenceEquals(step,last))recalled=pc.Now;
             return new(s,Reply:Tell(step));
         }
         bool screen=Is(s,@"(?:what|which) (?:screen|monitor|display) is (?:it|that)(?: on)?|(?:what|which) (?:screen|monitor|display) did (?:it|that) go to");
@@ -193,7 +225,7 @@ internal sealed class Conversation
         if(last is {Kind:"close",Done:true})return new(s,Reply:"I closed "+last.Thing!.Name+".");
         if(things.Count==0)return null;
         if(Subject(pc) is not {} it)return new(s,Reply:Gone(things[0]));
-        return new(s,Reply:it.Now.App+(it.Now.Min?" is minimized. It was on screen ":" is on screen ")+it.Now.Screen+".");
+        return new(s,Reply:it.Now.App+(it.Now.Min?" is minimized.":" is on screen "+it.Now.Screen+"."));
     }
     static string Tell(Step x)
     {
@@ -201,7 +233,7 @@ internal sealed class Conversation
         if(!x.Done)return "You asked me to "+Lower(x.Request)+". That isn’t done.";
         return x.Kind switch{
             "open"=>"I opened "+name+".","site"=>"I opened "+name+".","newtab"=>"I opened a new tab.","closetab"=>"I closed a tab.",
-            "maximize"=>"I maximized "+name+".","minimize"=>"I minimized "+name+".","restore"=>"I brought "+name+" back to its normal size.",
+            "maximize"=>"I made "+name+" fill the screen.","minimize"=>"I minimized "+name+".","restore"=>"I brought "+name+" back to its normal size.",
             "show"=>"I brought "+name+" to the front.","close"=>"I closed "+name+".",
             "move"=>"I moved "+name+" to screen "+x.To+".","search"=>"I searched "+x.Where+" for “"+x.Term+"”.","find"=>"I searched this page for “"+x.Term+"”.",
             "volume"=>x.Level is int v?$"I set the volume to {v}%.":"I turned the volume "+x.Way+".","mute"=>x.Way=="on"?"I turned the sound back on.":"I muted the sound.",
@@ -273,7 +305,7 @@ internal sealed class Conversation
             var all=Alive(pc);
             if(word.StartsWith("both") || word is "them" or "them both")
                 return all.Count<2?([],"I only remember "+(all.Count==1?all[0].App+".":"no windows from the last few minutes.")):
-                    all.Count>2 && word!="them"?([],"I remember "+all.Count+" windows. Please name the two you mean."):
+                    all.Count>2 && word!="them"?([],"I remember more than two. Which two do you mean?"):
                     kind=="close"?([],"I close one window at a time. Say “close "+all[0].App+"” or “close "+all[1].App+"”."):([..all],null);
             if(word.StartsWith("the last") && all.Count>0)return ([all[0]],null);
             if(word.StartsWith("the first") && all.Count>1)return ([all[^1]],null);
@@ -281,7 +313,8 @@ internal sealed class Conversation
             // After a close, the other one is whichever is left.
             var others=all.Where(f=>f.Handle!=now || steps.FirstOrDefault() is {Kind:"close",Done:true}).ToArray();
             if(others.Length==1)return ([others[0]],null);
-            if(others.Length==0)return ([],"I don’t have another window from the last few minutes. Please name it.");
+            if(others.Length==0 && Before(pc,now??pc.Front?.Handle??0) is {} earlier)return ([earlier],null);
+            if(others.Length==0)return ([],"I don’t know of another window right now.");
             choosing=kind;offered=[..others.Select(f=>f.App).Distinct()];choosingUntil=pc.Now+45_000;
             return ([],"Which one do you mean, "+Either(others)+"?");
         }
@@ -295,16 +328,19 @@ internal sealed class Conversation
         if(last==null)return null;
         bool amount=last.Kind is "scroll" or "zoom" or "volume" or "brightness";
         bool again=Is(s,@"again|(?:do|repeat) (?:it|that|this|the same|the same thing)(?: once| one time)?(?: more| again)?|do it one more time|repeat|(?:one|once) more(?: time)?|another(?: one)?|same again|same thing again");
+        string down=last.Kind is "volume" or "brightness" && Is(s,"(?:a (?:little|bit|little bit)|even|much|way|slightly)? ?less")?Turn(last.Kind,"down"):"";
+        if(down!="")return new(down);
         bool more=amount && Is(s,@"more|"+@"(?:some|even|a (?:little|bit|little bit)|a little|much|lots?|way) (?:more|further|farther)|keep going|keep (?:on )?(?:scrolling|zooming)|go on|further|farther|carry on|bit more|little more");
         // Scrolling, zooming and tabs belong to the page that was in front.
         bool here=pc.Front==null || pc.Front.Handle==page || page==0;
-        if(last.Kind is "scroll" or "zoom" or "tab" or "back" or "newtab" or "closetab" or "find" or "key" && !here)return again || more?new(s,Reply:"Another window is in front now. Please say the whole request."):null;
+        if(last.Kind is "scroll" or "zoom" or "tab" or "back" or "newtab" or "closetab" or "find" or "key" && !here)return again || more?new(s,Reply:"Another window is in front now, so I left it alone."):null;
         if(last.Kind=="tab" && Regex.Match(s,"^(?:the |go )?(?<w>next|previous|back)(?: one)?$") is {Success:true} near)return new(Turn("tab",near.Groups["w"].Value=="next"?"next":"previous"));
         if(again || more){
-            if(last.Kind=="other")return null;
+            // After an answer, "again" is about the answer.
+            if(last.Kind=="other" || aside && !more)return null;
             // "Do it" and "another one" are too vague to close one more tab.
             if(last.Kind=="closetab" && !Is(s,@"again|(?:one|once) more(?: time)?|do (?:it|that) (?:again|one more time|once more)"))return null;
-            if(last.Kind=="type")return new(s,Reply:"I don’t type the same words twice by myself. Please say them again.");
+            if(last.Kind=="type")return new(s,Reply:"I typed that once already. I don’t repeat typing by myself.");
             if(last.Kind is "volume" or "brightness" && last.Level!=null && more)return new(Turn(last.Kind,"up"));
             if(last.Kind=="close")return Named("close",last.Thing!.Name,pc);
             if(last.Kind is "maximize" or "minimize" or "restore" or "show" or "move" && last.Thing is {} t)return Named(last.Kind,t.Name,pc,last.Kind=="move"?"display "+last.To:null);
@@ -326,7 +362,7 @@ internal sealed class Conversation
                 ("volume","up" or "higher" or "louder")=>"up",("volume","down" or "lower" or "quieter" or "softer")=>"down",
                 ("brightness","up" or "higher" or "brighter")=>"up",("brightness","down" or "lower" or "darker" or "dimmer")=>"down",_=>null}:null;
             if(way!=null)return new(Turn(last.Kind,way));
-            var level=Regex.Match(s,@"^(?:(?:make|set|put|turn|change) (?:it|that)(?: up| down)? ?)?(?:back )?(?:to |at )?(?<n>\d{1,3}|[a-z]+(?: [a-z]+)?)(?: percent)?$");
+            var level=Regex.Match(s,@"^(?:(?:that s |it s )?(?:way |much |a (?:bit|little) )?too (?:loud|quiet|high|low|bright|dark|much) )?(?:(?:make|set|put|turn|change) (?:it|that)(?: up| down)? ?)?(?:go )?(?:back )?(?:to |at )?(?<n>\d{1,3}|[a-z]+(?: [a-z]+)?)(?: percent)?$");
             if(level.Success && last.Kind is "volume" or "brightness" && Number(level.Groups["n"].Value) is int n && (s.Contains(' ') || last.Level!=null))
                 return new("set the "+last.Kind+" to "+n);
         }
@@ -343,16 +379,29 @@ internal sealed class Conversation
         _=>"turn the "+kind+" "+way};
 
     // "Undo that" takes back what this app did. Typing, pages and older things keep the usual undo.
-    Follow? Undo(string s,Step? last,Pc pc)
+    Follow? Undo(string s,bool linked,Step? last,Pc pc)
     {
         bool undo=Is(s,@"undo(?: (?:it|that|this))?|reverse (?:it|that)|take that back|(?:change|switch|turn) (?:it|that) back");
         bool back=Is(s,@"(?:put|move|bring|send|get|take|open|show) (?:me )?(?:it|that|that one|that window) (?:back(?: up)?|up again|again)(?: (?:to )?(?:where|how|the way) it was)?(?: before| again)?|(?:bring|get) back (?:it|that)|reopen (?:it|that)");
         if(Is(s,"(?:put|move|bring|send|get) (?:them|both|them both|both of them) back(?: again)?"))return BothBack(s,pc);
+        // Out of the windows that are away now.
+        if(Regex.Match(s,"^(?:bring|get|put) (?:back (?<x>the (?:other|first|last)(?: one| window| app)?)|(?<x>the (?:other|first|last)(?: one| window| app)?) back)(?: up| again)?$") is {Success:true} which){
+            var away=Alive(pc).Where(f=>f.Min).ToArray();string w=which.Groups["x"].Value;
+            if(away.Length==0)return null;
+            if(away.Length==1 || w.StartsWith("the last"))return Change("restore",away[0],pc);
+            if(w.StartsWith("the first") || away.Length==2)return Change("restore",away[^1],pc);
+            choosing="restore";offered=[..away.Select(f=>f.App).Distinct()];choosingUntil=pc.Now+45_000;
+            return new(s,Reply:"Which one do you mean, "+Either(away)+"?");
+        }
         if(Regex.Match(s,"^(?:bring|get|put) (?:back (?<x>.+)|(?<x>.+) back)(?: up| again)?$") is {Success:true} named && pc.App(named.Groups["x"].Value) is {} app)return Back(app,pc);
-        if(last==null || !(undo || back || s=="go back" && last.Kind=="tab"))return null;
+        if(last==null || !(undo || back || s=="go back" && (last.Kind=="tab" || corrected && last.Kind=="move" && pc.Front?.Browser!=true) || s=="back" && joined!="" && last.Kind=="move"))return null;
         // "Show it again" after a minimize in between still means that window.
         if(back && last.Kind is not ("minimize" or "maximize" or "move" or "close") && Subject(pc) is {Thing:not null,Now:{Min:true} low})return Change("restore",low,pc);
-        if(!last.Done || last.Kind is "other" or "key" or "type" or "search" or "find" or "site" or "newtab" or "closetab" or "back" || undo && pc.Now-last.Time>=UndoLasts)return null;
+        // "Move it back" takes back the move, also when its size was changed since.
+        if(last.Kind is "maximize" or "restore" && Is(s,"(?:move|send) (?:it|that) back(?: again)?") && steps.FirstOrDefault(x=>x.Kind=="move" && x.Done && ReferenceEquals(x.Thing,last.Thing)) is {} moved)last=moved;
+        // "No, undo that" right after typing.
+        if(undo && linked && last.Kind=="type")return new("undo that");
+        if(!last.Done || last.Kind is "other" or "key" or "type" or "search" or "find" or "site" or "newtab" or "closetab" or "back" || undo && pc.Now-(recalled>last.Time?recalled:last.Time)>=UndoLasts)return null;
         if(last.Kind=="close")return last.Thing!.Site!=null?null:new("open "+last.Thing.Name);
         if(last.Kind=="open")return s!="undo" && undo && Subject(pc) is {Thing:not null} opened?Unsure(Change("close",opened.Now,pc)):back && Is(s,@"open .+")?new("open "+last.Thing!.Name):null;
         if(last.Kind is "maximize" or "minimize" or "restore" or "move" or "show"){
@@ -415,7 +464,7 @@ internal sealed class Conversation
         else if((m=Regex.Match(s,"^(?:minimi[sz]e|hide) "+It+"(?: again)?$")).Success || (m=Regex.Match(s,"^(?:get|move|put) "+It+" (?:out of (?:the|my) way|away|down)$")).Success)kind="minimize";
         else if((m=Regex.Match(s,"^(?:close|quit|exit|shut) "+It+"(?: again| down)?$")).Success || (m=Regex.Match(s,"^get rid of "+It+"$")).Success)kind="close";
         else if((m=Regex.Match(s,"^(?:bring|get|pull) "+It+" (?:back )?(?:to the front|forward|up)$")).Success || (m=Regex.Match(s,"^(?:show(?: me)?|focus(?: on)?|(?:go|switch|jump)(?: back)? to) "+It+"(?: again)?$")).Success)kind="show";
-        else if((m=Regex.Match(s,"^(?:move|put|send|bring|throw|drag|shift|get) "+It+@"(?: over)? (?:to|onto|on|over to) (?:the |my )?(?<at>.+)$")).Success && pc.Screen(m.Groups["at"].Value)){kind="move";display=m.Groups["at"].Value;}
+        else if((m=Regex.Match(s,"^(?:move|put|send|bring|throw|drag|shift|get) "+It+@"(?: over| back)? (?:to|onto|on|over to) (?:the |my )?(?<at>.+)$")).Success && pc.Screen(m.Groups["at"].Value)){kind="move";display=m.Groups["at"].Value;}
         else if((m=Regex.Match(s,"^(?:move|put|send|bring|throw|drag|shift|open) (?:"+It+@"|(?<app>.+?))(?: over)? there$")).Success)return There(m.Groups["ref"].Value,m.Groups["app"].Value,pc);
         else if((m=Regex.Match(s,"^(?:move|send|throw) "+It+" (?:over|across)$")).Success){kind="move";display="other display";}
         else if((m=Regex.Match(s,"^(?:a (?:bit|little) |much |even )?(?<to>bigger|larger|smaller|full ?screen)(?: again)?$")).Success && last?.Kind is "open" or "site" or "show" or "move" or "restore" or "maximize"){kind=m.Groups["to"].Value=="smaller"?"restore":"maximize";size=true;}
@@ -425,7 +474,7 @@ internal sealed class Conversation
         bool plain=word is "it" or "that" or "this" or "that one" or "this one" || word.EndsWith("window") && !word.StartsWith("the other") || word.EndsWith("app") && !word.StartsWith("the other");
         if(plain){
             // Just after a close, "close it" is most likely the same request heard twice.
-            if(things.Count==0 && last is {Kind:"close",Done:true})return new(s,Reply:kind=="close"?"I already closed "+last.Thing!.Name+". Say the name of anything else to close.":"I closed "+last.Thing!.Name+". Say the name of the window you mean.");
+            if(things.Count==0 && last is {Kind:"close",Done:true})return new(s,Reply:kind=="close"?last.Thing!.Name+" is already closed.":last.Thing!.Name+" is closed now.");
             if(things.Count==0)return null;
             if(Subject(pc) is not {} it){
                 // "This window" is the one the person looks at, whatever was done before. It needs no memory.
@@ -481,7 +530,7 @@ internal sealed class Conversation
         if(things.Any(t=>t.Site!=null && Same(t.Site,x)) || steps.Any(p=>p.Kind=="site" && Same(p.Where,x)))return new("go to "+pc.Site(x));
         return things.Any(t=>Same(t.Name,x)) || steps.Any(p=>p.Thing!=null && Same(p.Thing.Name,x))?pc.App(x) is {} app?Named("show",app,pc):null:null;
     }
-    Follow? Other(string s,Step? last,Pc pc)=>Is(s,"(?:no )?(?:the|that) other (?:one|window|app)|the other")?last is {Kind:"tab" or "scroll" or "find" or "other"}?null:Bring(pc,last is {Kind:"close" or "maximize" or "minimize"} l?l.Kind:"show"):null;
+    Follow? Other(string s,Step? last,Pc pc)=>Is(s,"(?:no )?(?:the|that) other (?:one|window|app)|the other")?last is {Kind:"tab"}?new(Turn("tab",Against(last.Way))):last is {Kind:"scroll" or "find" or "other"}?null:Bring(pc,last is {Kind:"close" or "maximize" or "minimize"} l?l.Kind:"show"):null;
     Follow? Bring(Pc pc,string kind="show")
     {
         if(Pick("the other one",kind,pc) is not {} pick)return null;
@@ -534,7 +583,7 @@ internal sealed class Conversation
         if(x.Split(' ').Length>6 || Engine(pc.Site(x))==null && Regex.IsMatch(x,Verbs))return null;
         // A scroll in between does not change the subject.
         var last=steps.FirstOrDefault(p=>p.Kind is not ("scroll" or "zoom"));
-        if(last==null || last.Kind is "other")return null;
+        if(last==null || last.Kind is "other" || corrected && Is(x,"(?:not )?"+Size))return null;
         string? site=pc.Site(x),app=pc.App(x);
         switch(last.Kind){
             // "Now Spotify" after a close is more likely a new wish.
@@ -546,11 +595,22 @@ internal sealed class Conversation
             case "wifi" or "bluetooth":return x is "wifi" or "wi fi"?new(Turn("wifi",last.Way)):x=="bluetooth"?new(Turn("bluetooth",last.Way)):null;
             case "search" or "find":
                 if(Engine(site) is {} at)return new(Search(at,last.Term));
+                // "No, tomorrow's game" after "tonight's game" keeps a word of the search.
+                string whole=x.Replace(" s ","'s ");
+                if(corrected && site==null && app==null && x.Split(' ').Length<=4 && !Regex.IsMatch(whole.Replace("'s",""),Talk) && !Regex.IsMatch(x,Tasks) && whole.Split(' ').Intersect(last.Term.ToLowerInvariant().Split(' ')).Any(w=>w.Length>3))return new(Search(last.Where,whole));
                 // Words that go to a website must clearly be about the search. A new request or talk in the room never is.
                 if(site!=null || app!=null || Regex.IsMatch(x,Talk) || Regex.IsMatch(x,Private) || Regex.IsMatch(x,Tasks))return null;
+                // "Do the same for Orlando" after flights to Miami.
+                if(Regex.IsMatch(s,"^(?:do |(?:the )?same )")){
+                    string at2=Joined(last.Term,x,true);return Topic(x,pc)?at2!=x?new(Search(last.Where,at2)):MaySearch(last.Where,x):null;
+                }
                 bool alike=x.EndsWith(" ones") || x.Split(' ').Intersect(Words(last.Term).Split(' ')).Any(w=>w.Length>3);
-                if(!about && !instead && !(linked && alike))return null;
+                if(!about && !instead && !(linked && alike))
+                    return joined is "now" or "and" && Topic(x,pc) && pc.Now-last.Time<=45_000 && pc.Front!=null && pc.Front.Handle==page?MaySearch(last.Where,Joined(last.Term,x,false)):null;
+                // "No, the front door" is said to somebody else more often than to a search.
+                if(!alike && (!Topic(x,pc) || corrected && !about && form.Groups["x"].Value.StartsWith("the ")))return null;
                 // Another subject, such as "what about dogs", counts only right after the search and with its page still in front.
+                if(!alike && corrected && Topic(x,pc) && pc.Now-last.Time>45_000 && pc.Front!=null && pc.Front.Handle==page)return MaySearch(last.Where,x);
                 if(!alike && (pc.Now-last.Time>45_000 || pc.Front!=null && page!=0 && pc.Front.Handle!=page))return null;
                 if(x.EndsWith(" ones") && last.Term.Contains(' '))x=x[..^4]+last.Term.Split(' ')[^1];
                 return new(Search(last.Kind=="find"?"":last.Where,x));

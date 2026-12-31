@@ -59,18 +59,18 @@ minimize Spotify > minimize:Spotify | close it > ?Close Spotify | yes > close:Sp
 move Word to the second monitor > move:Word:2 | close it > close:Word
 open Spotify > app:Spotify | okay close that > close:Spotify
 open Word > app:Word | close it again > close:Word
-close Spotify > ?Close Spotify | yes > close:Spotify | and Notepad > ?Close Notepad | yes > close:Notepad
-close Spotify > ?Close Spotify | yes > close:Spotify | Word too > ?Close Word | no > -
-close Spotify > ?Close Spotify | yes > close:Spotify | open it again > app:Spotify
-close Spotify > ?Close Spotify | yes > close:Spotify | actually bring it back > app:Spotify
-close Spotify > ?Close Spotify | yes > close:Spotify | undo that > app:Spotify
-close Notepad > ?Close Notepad | no > - | minimize it instead > minimize:Notepad
+close Spotify > close:Spotify | and Notepad > ?Close Notepad | yes > close:Notepad
+close Spotify > close:Spotify | Word too > ?Close Word | no > -
+close Spotify > close:Spotify | open it again > app:Spotify
+close Spotify > close:Spotify | actually bring it back > app:Spotify
+close Spotify > close:Spotify | undo that > app:Spotify
+close Chrome > ?Close Chrome | no > - | minimize it instead > minimize:Chrome
 maximize Word > maximize:Word | I'm done with it, close it > close:Word
 open Spotify > app:Spotify | exit it > close:Spotify
 open Calculator > app:Calculator | exit that > close:Calculator
 go to YouTube > site:YouTube | close it > tab:close
 open Spotify > app:Spotify | get rid of it > close:Spotify
-close Spotify > ?Close Spotify | yes > close:Spotify | do that again > -
+close Spotify > close:Spotify | do that again > -
 open Notepad > app:Notepad | close the other one > -
 
 [again]
@@ -193,7 +193,7 @@ move Word to the second monitor > move:Word:2 | maximize it > maximize:Word | do
 open Notepad > app:Notepad | move it to the second screen > move:Notepad:2 | open Word > app:Word | put it there too > move:Word:2
 open Calculator > app:Calculator | open Notepad > app:Notepad | open Word > app:Word | close it > close:Word | the other one > ?
 search Google for cats > search:Google:cats | scroll down > scroll:down | what about dogs > search:Google:dogs
-open Spotify > app:Spotify | open Word > app:Word | close Spotify > ?Close Spotify | yes > close:Spotify | maximize it > maximize:Word
+open Spotify > app:Spotify | open Word > app:Word | close Spotify > close:Spotify | maximize it > maximize:Word
 
 [changed]
 # The world moved on. Old things must not be acted on.
@@ -209,7 +209,7 @@ open Spotify > app:Spotify | !wait 400 | make it louder > volume:up
 turn off Wi-Fi > ?Wi-Fi | no > - | !wait 300 | do that again > -
 open Notepad > app:Notepad | !front Spotify | minimize it > minimize:Spotify
 minimize Spotify > minimize:Spotify | !front Word | close it > ?Close Word | no > -
-minimize Spotify > minimize:Spotify | !wait 200 | bring it back > -
+minimize Spotify > minimize:Spotify | !wait 200 | bring it back > restore:Spotify
 search Google for red shoes > search:Google:red shoes | !wait 400 | what about blue shoes > -
 open Notepad > app:Notepad | open Word > app:Word | !gone Notepad | the other one > -
 
@@ -223,8 +223,8 @@ scroll down > scroll:down | thanks, that's enough > -
 turn the volume up > volume:up | perfect > -
 open Notepad > app:Notepad | why did it take so long > -
 open Notepad > app:Notepad | what is it for > -
-close Spotify > ?Close Spotify | again > -
-close Spotify > ?Close Spotify | the other one > -
+close Chrome > ?Close Chrome | again > -
+close Chrome > ?Close Chrome | the other one > -
 press enter > ?Enter | yes > key:Enter | again > ?Enter
 press delete > key:Delete | do that again > key:Delete/-
 type hello > * | again > -
@@ -245,7 +245,7 @@ minimize Spotify > minimize:Spotify | when will it come back > -
 open Spotify > app:Spotify | what did you just do > ?Spotify
 move Word to the second monitor > move:Word:2 | what did you just do > ?Word
 minimize Notepad > minimize:Notepad | what was that > ?Notepad
-close Spotify > ?Close Spotify | yes > close:Spotify | what did you close > ?Spotify
+close Spotify > close:Spotify | what did you close > ?Spotify
 open Notepad > app:Notepad | open Word > app:Word | what did you open > ?Word
 turn the volume up > volume:up | what did you change > ?volume
 minimize Notepad > minimize:Notepad | where did it go > ?Notepad
@@ -285,8 +285,8 @@ open Chrome > app:Google Chrome | open Word > app:Word | switch back to Chrome >
 open Word > app:Word | open Notepad > app:Notepad | go back to the first one > show:Word
 open Word > app:Word | open Notepad > app:Notepad | hide them both > minimize:Notepad+minimize:Word/minimize:Word+minimize:Notepad
 open Word > app:Word | open Notepad > app:Notepad | close the other one > ?Close Word | yes > close:Word | minimize it then > minimize:Notepad
-close Word > ?Close Word | yes > close:Word | oh reopen it > app:Word
-close Notepad > ?Close Notepad | yeah do it > close:Notepad/?Close Notepad | oops, undo that > app:Notepad/-
+close Word > close:Word | oh reopen it > app:Word
+close Chrome > ?Close Chrome | yeah do it > close:Chrome/?Close Chrome | oops, undo that > app:Google Chrome/app:Chrome/-
 open Calculator > app:Calculator | shut it > close:Calculator
 open Paint > app:Paint | move it left > -
 next tab > tab:next | next one > tab:next
@@ -310,8 +310,8 @@ open Word > app:Word | !front Chrome | minimize that > minimize:Chrome
 move Word to the second monitor > move:Word:2 | !front Notepad | put it there too > move:Notepad:2
 minimize Spotify > minimize:Spotify | !wait 30 | open Word > app:Word | bring Spotify back > restore:Spotify/show:Spotify/app:Spotify
 open Notepad > app:Notepad | !wait 150 | make it bigger > -/maximize:Notepad
-close Spotify > ?Close Spotify | no thanks > - | close it > ?Close Spotify
-close Spotify > ?Close Spotify | yes > close:Spotify | close it > -
+close Chrome > ?Close Chrome | no thanks > - | close it > ?Close Chrome
+close Spotify > close:Spotify | close it > -
 open Word > app:Word | delete it > -
 open Gmail > site:Gmail | send it to everyone > -
 [approval]
@@ -322,8 +322,8 @@ minimize Spotify > minimize:Spotify | !automatic off | undo that > ?Restore Spot
 move Word to the second monitor > move:Word:2 | !automatic off | Notepad too > ?Move Notepad
 turn the volume up > volume:up | !automatic off | set it to 90 > -
 open Chrome > app:Google Chrome | close it > ?All tabs in that window will close | no > -
-close Spotify > ?Close Spotify | yes > close:Spotify | and Notepad > ?Close Notepad | okay > ?Close Notepad | no > -
-open Notepad > app:Notepad | open Word > app:Word | close Notepad > ?Close Notepad | what time is it > - | yes > -
+close Spotify > close:Spotify | and Notepad > ?Close Notepad | okay > ?Close Notepad | no > -
+open Notepad > app:Notepad | open Word > app:Word | close Chrome > ?Close Chrome | what time is it > - | yes > -
 
 [ordinary]
 # A whole request means the same whatever came before it.
@@ -339,8 +339,8 @@ search Google for cats > search:Google:cats | open Word > app:Word
 minimize Word > minimize:Word | open Spotify > app:Spotify
 [closing]
 # No question when it is clear which window is meant and nothing can be lost. A question in every other case.
-open Notepad > app:Notepad | make it bigger > maximize:Notepad | close it > close:Notepad | close it > ?already closed Notepad
-open Notepad > app:Notepad | close it > close:Notepad | make it bigger > ?I closed Notepad
+open Notepad > app:Notepad | make it bigger > maximize:Notepad | close it > close:Notepad | close it > ?already closed
+open Notepad > app:Notepad | close it > close:Notepad | make it bigger > ?Notepad is closed
 open Notepad > app:Notepad | close it > close:Notepad | bring it back > app:Notepad
 open Notepad > app:Notepad | open Word > app:Word | close it > close:Word | the other one > ?Close Notepad | no > -
 open Notepad > app:Notepad | open Word > app:Word | open Calculator > app:Calculator | close the other one > ?Which one | Notepad > close:Notepad
@@ -373,7 +373,7 @@ go to YouTube > site:YouTube | close this tab > tab:close | do it > -
 go to YouTube > site:YouTube | close this tab > tab:close | another one > -/video:next
 go to YouTube > site:YouTube | close this tab > tab:close | again > tab:close
 open Notepad > app:Notepad | search Google for cats > * | show me the first one > -/link:1
-close Word > ?Close Word | yes > close:Word | now Spotify > -/app:Spotify
+close Word > close:Word | now Spotify > -/app:Spotify
 open Word > app:Word | undo > -/key:Ctrl+Z/undo
 
 [in front]

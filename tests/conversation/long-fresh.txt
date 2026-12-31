@@ -1,0 +1,444 @@
+# New sessions, written after the fixes for long.txt and before any of them was run. Same marks.
+
+== planning a trip
+open Google Maps > site:Google Maps
+no actually search Google for hotels in Lisbon > search:Google:hotels in Lisbon
+scroll down a little > scroll:down small/scroll:down
+a bit more > scroll:down
+how about hostels > search:Google:hostels/search:Google:hostels in Lisbon/?Search Google for “hostels
+yes > search:Google:hostels/search:Google:hostels in Lisbon/-
+babe come look at this > -
+she likes the one with the pool > -
+open Excel > app:Excel
+put it on the second monitor > move:Excel:2
+make it bigger > maximize:Excel
+type Lisbon, four nights > type:Lisbon, four nights
+!wait 400
+sorry, the doorbell > -
+where did Excel go > ?screen 2
+bring it here > move:Excel:1
+and make it full screen > maximize:Excel/-/?already
+go back to the hotels > search:Google:hotels in Lisbon/show:Chrome
+search for flights to Lisbon > search:Google:flights to Lisbon/page-search:flights to Lisbon
+what about trains > search:Google:trains/search:Google:trains to Lisbon/page-search:trains/?for “trains
+no > -
+what was I searching for earlier > ?isbon/?trains
+okay show me the spreadsheet again > show:Excel/app:Excel
+close it > close:Excel/?Close Excel
+wait no > -
+minimize it instead > minimize:Excel
+set the volume to 15 > volume:15
+that's too quiet > volume:up
+okay good > -
+bring back Excel > restore:Excel
+thank you > -
+
+== school evening
+open Word > app:Word
+open the calculator as well > app:Calculator
+move that to the other screen > move:Calculator:2
+what time is dinner > -/?
+okay ten minutes > -
+go back to Word > show:Word/app:Word
+make it big > maximize:Word
+type the French Revolution began in 1789 > type:the French Revolution began in 1789
+search Google for Bastille > search:Google:Bastille
+zoom in > nav:zoom in
+again > nav:zoom in
+too big > nav:zoom out
+back to my essay > show:Word/app:Word
+!wait 700
+I'm not finished yet dad > -
+bring up the calculator > show:Calculator/app:Calculator
+send it back to the first screen > move:Calculator:1
+smaller > -/restore:Calculator/?
+okay close it > close:Calculator/?Close Calculator
+yeah > close:Calculator/-
+search that Bastille thing again > search:Google:Bastille
+try the same on YouTube > search:YouTube:Bastille
+no not Bastille, Versailles > search:YouTube:Versailles
+turn it up > volume:up
+a little less > volume:down
+pause > video:pause
+can I have five more minutes > -
+play > video:resume/video:point/video:play
+close YouTube > tab:close
+now minimize Word > minimize:Word
+and the browser > minimize:Chrome
+bring Word back > restore:Word
+
+== fixing the sound for grandma
+turn up the volume > volume:up
+again > volume:up
+grandma can you hear it > -
+she says no > -
+set it to 80 > volume:80/?Set it
+that's too loud > volume:down
+make it 60 > volume:60
+!wait 200
+what did I put the volume at > ?60
+okay leave it > -
+turn the screen brightness to 40 > brightness:40
+no, 70 > brightness:70
+and the volume to 50 > volume:50
+open YouTube > site:YouTube
+search for old country songs > search:YouTube:old country songs
+play the first one > video:index/page-link:video:1/link:1/page-link:1/video:play
+do you know this one > -
+louder > volume:up
+the next one > video:next/link:2/video:index/-
+no the other one > -/video:other/link:1/video:index/?
+make the window bigger > maximize:Chrome
+put it on the other screen > move:Chrome:2
+no, put it back > move:Chrome:1
+!wait 1000
+she fell asleep > -
+turn it down > volume:down
+lower > volume:down
+okay mute it > volume:mute
+close that > tab:close/?Close
+thanks > -
+
+== work and lunch
+open Notepad, Word and Excel > app:Notepad+app:Word+app:Excel
+make Notepad bigger > maximize:Notepad
+same for the next one > maximize:Word
+and the next one > maximize:Excel
+minimize the last one > minimize:Excel
+hey are you ordering > -
+get me the chicken one > -
+no onions please > -
+switch to Word > show:Word/app:Word
+move it over to the other screen > move:Word:2
+and Notepad > move:Notepad:2
+no wait bring that back > move:Notepad:1
+!wait 500
+open Gmail in a new tab > site:Gmail
+go to the other tab > tab:other/tab:previous
+now go back to Gmail > site:Gmail/tab-named:gmail/tab-named:Gmail
+close it > tab:close/?Close
+open it again > tab:reopen/site:Gmail
+is the food here > -
+where's Word > ?screen 2
+bring it over here > move:Word:1
+don't close it yet > -
+minimize it > minimize:Word
+the one from before > show:Notepad/show:Chrome/restore:Word/app:Notepad
+I'll be right there > -
+put Notepad away > minimize:Notepad
+bring it back > restore:Notepad
+okay close Excel > close:Excel/?Close Excel
+no never mind > -
+show me Excel > restore:Excel/show:Excel/app:Excel
+make it smaller > restore:Excel/-/?already
+turn the music off > operate:pause the music/media:pause/player:pause/video:pause
+
+== late night
+search for black headphones > page-search:black headphones/search:Google:black headphones
+scroll > scroll:down
+keep going > scroll:down/scroll:repeat
+go up a bit > scroll:up small/scroll:up
+now white ones > search:Google:white headphones/page-search:white headphones
+nah those are too expensive > -
+open Spotify > app:Spotify
+put it on this screen > move:Spotify:1/-/?already
+bigger > maximize:Spotify
+no, smaller > restore:Spotify
+hide it > minimize:Spotify
+what did I search for > ?white headphones/?headphones
+the black ones again > search:Google:black headphones/page-search:black headphones
+turn the brightness to 30 > brightness:30
+bit more > brightness:up/brightness:40
+!wait 1500
+are you still up > -
+yeah just looking at headphones > -
+set the brightness back to what it was > brightness:30/brightness:50/brightness:60
+open Notepad > app:Notepad
+type call the bank > type:call the bank
+new line > key:Enter/type:/?Press Enter
+no > -
+move this to the other screen > move:Notepad:2
+and back > move:Notepad:1/show:Chrome/show:Spotify
+close Notepad > close:Notepad/?Close Notepad
+don't, I need it > -
+okay minimize everything > desktop:show
+bring back the browser > restore:Chrome/show:Chrome/app:Google Chrome
+one more thing, open Calculator > app:Calculator
+close that > close:Calculator/?Close Calculator
+yes > close:Calculator/-
+
+# The second set, written after the first one was measured.
+
+== cooking and mail
+open Gmail > site:Gmail
+hold on, my phone > -
+make it full screen > maximize:Chrome/operate:full screen/operate:make it full screen
+search Google for banana bread > search:Google:banana bread
+scroll down > scroll:down
+once more > scroll:down
+do we have flour > -
+yes in the cupboard > -
+what about gluten free banana bread > search:Google:gluten free banana bread/?Search
+open Notepad and put it on the other screen > app:Notepad+move:Notepad:2
+type three bananas > type:three bananas
+back to Chrome > show:Chrome/app:Google Chrome
+!wait 800
+ok it's in the oven > -
+turn the brightness to 80 > brightness:80
+a little less > brightness:down/brightness:70/brightness:40
+where are my notes > ?screen 2
+move them here > move:Notepad:1/?
+make Notepad bigger > maximize:Notepad
+now make it smaller again > restore:Notepad
+what was the last thing I searched > ?banana bread
+search for that again > search:Google:gluten free banana bread/search:Google:banana bread/page-search:gluten free banana bread
+no, the banana bread from before > search:Google:banana bread/search:Google:gluten free banana bread
+smells good > -
+close Notepad > close:Notepad/?Close Notepad
+yes > close:Notepad/-
+open it again > app:Notepad
+minimize that > minimize:Notepad
+and Chrome too > minimize:Chrome
+bring them both back > restore:Chrome+restore:Notepad/restore:Notepad+restore:Chrome
+that's it > -
+
+== gaming break
+open Spotify > app:Spotify
+turn it up a bit > volume:up
+more > volume:up
+okay stop there > -
+put Spotify on the second screen > move:Spotify:2/-/?already
+go to YouTube > site:YouTube
+search for minecraft builds > search:YouTube:minecraft builds
+no wait, minecraft castles > search:YouTube:minecraft castles
+click the second one > video:index/page-link:video:2/link:2
+bro that is huge > -
+turn the volume down > volume:down
+down more > volume:down
+move it to the other screen > move:Chrome:2
+now open Word here > app:Word
+!wait 300
+my mom needs the computer > -
+make Word full screen > maximize:Word
+mom what do you need > -
+the letter > -
+search Google for cover letter examples > search:Google:cover letter examples
+the first one > link:1/page-link:1/video:index/-
+go back > page:back
+try the second > link:2/page-link:2/-
+switch back to Word > show:Word/app:Word
+type dear sir > type:dear sir
+no undo that > key:Ctrl+Z/undo
+!wait 600
+put Word on the left screen > move:Word:1/-/?already
+where's Chrome > ?screen
+bring that here too > move:Chrome:1/move:Chrome:2
+mute it > volume:mute
+okay unmute > volume:unmute
+
+== quick fixes
+um open Excel please > app:Excel
+no sorry Word > app:Word
+make that bigger > maximize:Word
+bigger I said > -/?already/nav:zoom in
+okay it is big > -
+open Excel now > app:Excel
+make this one bigger too > maximize:Excel
+put it over there on the other monitor > move:Excel:2/?
+now Word > move:Word:2/show:Word/app:Word/maximize:Word/?
+no leave Word > -
+turn off the Wi-Fi > ?Wi-Fi
+no no don't > -
+set the brightness to 90 > brightness:90
+it's too bright > brightness:down/brightness:80
+bit more > brightness:down/brightness:80/brightness:40/brightness:70
+perfect, leave it > -
+!wait 900
+what did I set the brightness to > ?90
+put it back to that > brightness:90
+open a new tab > tab:new/operate:open a new tab
+search for weather tomorrow > search:Google:weather tomorrow/page-search:weather tomorrow
+is it going to rain > -/search:Google:weather
+hide this > minimize:Chrome
+get it back > restore:Chrome
+next tab > tab:next
+back to the other one > tab:previous/tab:other
+close this one > tab:close
+the wrong one, bring it back > tab:reopen
+minimize Excel and Word > minimize:Excel+minimize:Word
+bring back the first one > restore:Excel
+never mind, I'm done > -
+
+# The fourth set.
+
+== moving house
+search Google for moving boxes > search:Google:moving boxes
+too small, zoom in > nav:zoom in
+scroll > scroll:down
+bit more > scroll:down
+how about used moving boxes > search:Google:used moving boxes/?Search
+sure > search:Google:used moving boxes/-
+yo can you grab the door > -
+no the front door > -
+open Word > app:Word
+make it big > maximize:Word
+type kitchen, two boxes > type:kitchen, two boxes
+put it on the other screen > move:Word:2
+!wait 700
+that was the landlord > -
+he wants the keys on Friday > -
+what was I looking up > ?moving boxes
+pull that up again > search:Google:used moving boxes/search:Google:moving boxes/page-search:used moving boxes
+no, the first search > -/search:Google:moving boxes/?
+and where is my list > ?screen 2/-
+bring Word over here > move:Word:1
+close Word > close:Word/?Close Word
+no wait leave it > -
+just minimize it > minimize:Word
+volume to 45 > volume:45
+too quiet > volume:up
+again > volume:up
+back to how it was > volume:45/volume:50/volume:down/-
+good > -
+
+== two people one computer
+open Spotify and turn it up > app:Spotify+volume:up
+dad this is my song > -
+okay turn it down > volume:down
+I'll do it > -
+lower > volume:down
+open YouTube > site:YouTube
+search for lion videos > search:YouTube:lion videos
+not lion, tiger > search:YouTube:tiger videos
+click the first one > video:index/page-link:video:1/link:1
+make it full screen > operate:make it full screen/operate:full screen/maximize:Chrome/video:fullscreen
+that's my turn now > -
+you had it all day > -
+pause it > video:pause
+open Notepad on the other screen > app:Notepad+move:Notepad:2/app:Notepad
+type buy milk > type:buy milk
+and eggs > -/type:and eggs/type:eggs
+!wait 500
+where did the notes go > ?screen
+make the notes bigger > maximize:Notepad
+now go back to YouTube > site:YouTube/show:Chrome
+play > video:resume/video:point
+louder please > volume:up
+that's too much > volume:down
+close Notepad please > close:Notepad/?Close Notepad
+yeah go ahead > close:Notepad/-
+and close YouTube > tab:close
+open that again > tab:reopen/site:YouTube
+okay bye > -
+
+== bills
+open Excel > app:Excel
+open the calculator too > app:Calculator
+move it to the second screen > move:Calculator:2
+and Spotify back here > move:Spotify:1/-
+make Excel full screen > maximize:Excel
+type rent 1200 > type:rent 1200
+no, undo that > key:Ctrl+Z/undo
+who's calling > -
+yes I paid it last week > -
+search Google for electricity prices > search:Google:electricity prices
+now gas > ?Search Google/search:Google:gas prices/search:Google:gas
+yes > search:Google:gas/search:Google:gas prices/-
+scroll down > scroll:down
+back to Excel > show:Excel/app:Excel
+!wait 1200
+okay where was I > -
+bring up the calculator again > show:Calculator/app:Calculator
+get it over here > move:Calculator:1
+put it away > minimize:Calculator
+set the brightness to 55 > brightness:55
+make it 65 > brightness:65
+no go back to 55 > brightness:55
+the electricity prices again > search:Google:electricity prices
+open Gmail in another tab > site:Gmail
+back to the other tab > tab:other/tab:previous
+close this tab > tab:close
+close the other one too > tab:close/?/-
+minimize the browser > minimize:Chrome
+and Excel > minimize:Excel
+bring them back > restore:Chrome+restore:Excel/restore:Excel+restore:Chrome/desktop:hide
+
+== cleaning up the desk
+open Excel > app:Excel
+open Notepad > app:Notepad
+type call the bank > type:call the bank
+close Excel > close:Excel
+no wait, open it again > app:Excel
+make it bigger > maximize:Excel
+bigger > -
+a bit brighter please > brightness:up/brightness:60
+and the sound down > volume:down
+softer still > volume:down
+what's the volume > -
+close it > ?Close Excel
+close it > close:Excel
+where's Notepad > ?Notepad
+close Notepad > close:Notepad
+how long is the walk to the bank > -
+google that > ?Say what to look up
+close this tab > tab:close
+thanks a lot > -
+
+== evening with music
+open Spotify > app:Spotify
+pause the music > operate:pause the music/video:pause
+louder > volume:up
+louder > volume:up
+that's too loud > volume:down
+set it to 30 > volume:30
+mute > volume:mute
+unmute > volume:unmute
+put Spotify on the other screen > move:Spotify:1
+put Spotify on the other screen > move:Spotify:2
+minimize it > minimize:Spotify
+where did it go > ?minimized
+bring it back > restore:Spotify
+don't close it > -
+close Spotify > close:Spotify
+what did you just do > ?Spotify
+undo that > app:Spotify
+turn off Bluetooth > ?Turn Bluetooth off
+no > -
+what day is it > ?Thursday
+
+== two reports
+open Word and Excel > app:Word+app:Excel
+minimize both > minimize:Word+minimize:Excel/minimize:Excel+minimize:Word
+bring Word back > restore:Word
+close Word and Excel > close:Word+close:Excel
+open Chrome > app:Chrome/app:Google Chrome
+close Chrome > ?Close Chrome
+no, leave it > -
+search Google for report templates > search:Google:report templates
+no, not that long > -
+zoom in > nav:zoom in
+zoom out > nav:zoom out
+go to the top > key:Ctrl+Home
+now sample letters > ?Search Google/-
+yes please > search:Google:sample letters/-
+turn off the Wi-Fi > ?Turn Wi-Fi off
+no thank you > -
+never mind > -
+
+== private question
+open Notepad > app:Notepad
+how long is the walk to the bank > -
+google that > ?Say what to look up
+how tall is the Eiffel Tower > -
+google that > search:Google:how tall is the Eiffel Tower
+no, not that long > -
+search Google for cheap flights > search:Google:cheap flights
+no, not that big > -
+no, trains > search:Google:trains/?trains
+== undo after a question
+open Spotify > app:Spotify
+close Spotify > close:Spotify
+undo that > app:Spotify
+close Spotify > close:Spotify
+what did you just do > ?Spotify
+undo that > app:Spotify

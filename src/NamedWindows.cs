@@ -135,17 +135,18 @@ public partial class Popup
             return await Task.Run(()=>Desktop.NavigateSeen(browser,"new tab",token),token);
         }
         if(WindowsControl.OnlyAsks(q) || Desktop.NamedWindowGoal(q) is not {} request)return null;
-        return await NamedWindowStep(q,request,target,token,click);
+        return await NamedWindowStep(q,request,target,token,click,named:!reworded);
     }
     // Target is the window in front, which has its own close route. 0 when the request already says which window it means.
-    async Task<string?> NamedWindowStep(string q,Desktop.NamedWindow request,IntPtr target,CancellationToken token,bool click=false)
+    async Task<string?> NamedWindowStep(string q,Desktop.NamedWindow request,IntPtr target,CancellationToken token,bool click=false,bool named=false)
     {
         var found=await Task.Run(()=>Desktop.FindNamed(request),token).WaitAsync(TimeSpan.FromSeconds(4),token);
         if(found is not {} result)return null;
         if(result.Window is not {} window)return result.Missing;
         // The app in front already has its own close route.
         if(request.Kind=="close" && window.Handle==target && Desktop.CloseGoal(Actions.CommandText(q).ToLowerInvariant())!=null)return null;
-        // It is clear which window is meant, and its app asks about unsaved work itself.
+        // It is clear which window is meant, and its app asks about unsaved work itself. "Close Spotify" with one Spotify open is as clear.
+        if(named && request.Kind=="close" && !request.Sure && window.Count==1 && !window.Browser && ClearlyNamed(q,request.App) && await Task.Run(()=>Desktop.ReadWindow(window.Handle),token) is {} known && CloseRequest.Safe(known.Program))request=request with{Sure=true};
         string question=request.Kind=="close" && !request.Sure?Desktop.CloseQuestion(window.Name,window.Count,window.Browser):request.Ask??"";
         if(Navigate.IsChecked!=true)
             await Review(q,question!=""?question:char.ToUpperInvariant(request.Kind[0])+request.Kind[1..]+" "+window.Name+(request.Display==null?"":" to "+Conversation.Place(request.Display))+"?","Continue",token);
@@ -157,6 +158,9 @@ public partial class Popup
         else if(click && request.Kind=="close")await Review(q,"Close "+window.Name+"?","Close",token,true);
         return await RunNamedWindow(new(request,window,question),token);
     }
+    // The request is only that, with the app's own name in it. A longer sentence, a question or a correction still asks.
+    bool reworded; // "Close it" and "Word too" were filled in from the talk before. Those may be about another window.
+    static bool ClearlyNamed(string q,string app)=>Regex.IsMatch(Actions.CommandText(q).Trim().TrimEnd('.','!'),"^(?:(?:please|now|okay|ok|and|then|can you|could you|go ahead and) )*(?:close|quit|exit|shut)(?: down)? (?:the |my )?"+Regex.Escape(app)+"(?: (?:app|window|now|please))*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     async Task<string> RunNamedWindow(NamedAsk ask,CancellationToken token)
     {
         await TaskCheckpoint(token);

@@ -275,7 +275,7 @@ internal sealed record FileList(FileRequest Request,FileMatches Matches,int Star
         string limit=Partial?" I couldn’t check everything, so there may be more.":"";
         if(Matches.Files.Length==0){
             string about=Request.Terms.Length>0?" about “"+string.Join(" ",Request.Terms)+"”":"";
-            return $"I didn’t find a {Request.Label}{about}{(Request.When!=""?" from "+Request.When:"")} in your folders.{(Partial?limit:" Another word from its name may help.")}";
+            return $"I didn’t find {("aeiou".Contains(char.ToLowerInvariant(Request.Label[0]))?"an":"a")} {Request.Label}{about}{(Request.When!=""?" from "+Request.When:"")} in your folders.{(Partial?limit:" Another word from its name may help.")}";
         }
         if(Start>0)return (Next?"The next one is ":"The last one is ")+Line(Now,now)+"."+limit+" Should I open it?";
         string head=Matches.Note.EndsWith("found")?Matches.Note+" ":Matches.Note!=""?Matches.Note+" is ":

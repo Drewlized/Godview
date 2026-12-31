@@ -22,8 +22,6 @@ public static partial class Desktop
         return "the "+(across+down==""?"middle":down==""?across+" side":across==""?down:down+" "+across)+" of display "+m.Number;
     }
     internal static bool Wallpaper(nint h)=>h!=0 && AutomationClass(h) is "Progman" or "WorkerW" && IconHost(h);
-    /// <summary>A file or folder on the desktop or in a File Explorer window.</summary>
-    internal static bool OnFile(Point p,nint window)=>(Wallpaper(window) || window!=0 && AutomationClass(window)=="CabinetWClass") && ItemAt(p,window)!=null;
     /// <summary>The name of the file, folder or tree entry at this spot. Null when it is empty there, no name when it can't be seen.</summary>
     internal static (string Name,bool Tree)? ItemAt(Point p,nint window)
     {
@@ -99,8 +97,7 @@ public partial class Popup
         if(PointedWords.Find(times,move) is not {} said)return null;
         var places=PointedWords.Match(trail.Since(phrase.Start-1500),said.This,said.There,phrase.Start,Now);
         // The words may have been said earlier than it looks, so the places are a guess too.
-        if(phrase.Guessed)places=places with{Sure=false,Exact=false};
-        return (move,places,phrase.Start);
+        return (move,phrase.Guessed?places with{Sure=false,Exact=false}:places,phrase.Start);
     }
     async Task<Conversation.Follow?> PointedAt(string q,PointedWords.Move move,PointedWords.Places places,long start,Conversation.Pc pc,CancellationToken token)
     {
@@ -119,15 +116,13 @@ public partial class Popup
             sure&=came || window.Screen!=Desktop.ScreenAt(there.Spot);
         }
         else{
-            if(places.This?.Under is not {} first)return Say("I don’t see a window where you pointed first.");
-            // Without the file jobs, a file under the mouse must not move its whole window instead.
-            if(!move.Copy && (move.Object=="file" || move.Object!="window" && Desktop.OnFile(places.This!.Spot,first.Window)))
-                return Say("I can’t move files by pointing yet. For the whole window, say “move this window over there”.");
+            if(places.This?.Under is not {} first)return Say("I don’t see a window or a file where you pointed first.");
+            if(move.Object!="window" && await FileAt(q,move,places,first,there,token) is {} file)return file;
             window=Desktop.ReadWindow(first.Window);
-            if(window==null || window.Process!=first.Process)return Say(Desktop.Wallpaper(first.Window)?"I don’t see a window where you pointed first.":"The window you pointed at first isn’t there anymore.");
+            if(window==null || window.Process!=first.Process)return Say(Desktop.Wallpaper(first.Window)?"I don’t see a window or a file where you pointed first.":"The window you pointed at first isn’t there anymore.");
         }
         if(places.This is {} left && !PointedWords.Apart(left,there,PointedWords.Near))return Say("I saw only one place. Rest the mouse on it while you say “"+move.This+"”, and on the new place while you say “"+move.There+"”.");
-        if(move.Copy)return Say("I can’t copy anything by pointing yet.");
+        if(move.Copy)return Say("I can copy a file that way, not a window.");
         int to=Desktop.ScreenAt(there.Spot);
         if(to==0)return null;
         string where=Desktop.SpotName(there.Spot);

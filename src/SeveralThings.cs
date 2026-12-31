@@ -525,6 +525,7 @@ internal static partial class SeveralThings
         if(plainSearch.IsMatch(cmd))return Is(PartKind.Search,cmd.Contains("youtube")?"YouTube":cmd.Contains("google") || cmd.Contains("the web")?"Google":"");
         if(Desktop.DirectLabel(q) is "full screen" or "exit full screen")return Is(PartKind.Browse);
         if(cmd is "copy this" or "copy that" or "copy it")return Is(PartKind.Copy);
+        if(Conversation.Part(cmd))return Is(PartKind.Front);
         return VideoGoal.Read(q,true) switch{
             {Mode:"pause" or "resume" or "next" or "previous" or "index"}=>Is(PartKind.Video),
             {Mode:"play",Terms.Length:>0} when Regex.IsMatch(cmd,@"^(?:play|watch) ")=>Is(PartKind.Video,"title"),

@@ -34,8 +34,9 @@ internal static class WindowAnswer
             Rectangle area=default;string label="";bool placed=false;
             var raw=await brain.Screen(ask.System,ask.Prompt,image,ask.Grammar,text=>{
                 // Hold the first words until one is whole and it is known where they belong.
-                if(token.IsCancellationRequested || ScreenQuestion.Read(text,picture) is not {End:ScreenQuestion.End.Answer} part || part.Text.IndexOf(' ')<1)return;
+                if(token.IsCancellationRequested || ScreenQuestion.Read(text,picture) is not {End:ScreenQuestion.End.Answer} part)return;
                 if(!picture && ScreenQuestion.Holds(ask.Prompt,part,q,notes,placed))return;
+                if((part=part with{Text=AnswerLeak.Without(part.Text,q,false,ask.System)}).Text.IndexOf(' ')<1)return;
                 if(!part.Unseen && !placed){
                     if(!ask.About.IsEmpty)(area,label)=(ask.About,ask.Label);
                     else if(picture){}
@@ -49,6 +50,11 @@ internal static class WindowAnswer
             },token);
             var reply=ScreenQuestion.Read(raw,picture);
             if(reply==null || reply.End==ScreenQuestion.End.Other)return Elsewhere();
+            // The small model may repeat its instructions instead of an answer. Then the ordinary way gets the question.
+            if(reply.Text!="" && AnswerLeak.Without(reply.Text,q,true,ask.System) is var clear && clear!=reply.Text){
+                if(clear==AnswerLeak.Unclear)return Elsewhere();
+                reply=reply with{Text=clear};
+            }
             if(!picture && ScreenQuestion.Second(notes,q,reply,before) is {} look){step=look;continue;}
             if(!picture)reply=ScreenQuestion.Checked(ask.Prompt,reply,q,notes);
             if(ScreenQuestion.Leaves(q,reply,before!=null))return Elsewhere();

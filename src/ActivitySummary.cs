@@ -82,6 +82,7 @@ internal static class ActivitySummary{
         "shown job"=>"Answered about a job or routine",
         var s when s.StartsWith("job step ")=>"Did a step of a job you showed me",
         var s when s.StartsWith("job ")=>"Repeated a job you showed me",
+        "pointed file"=>"Moved the file you pointed at",
         "reply display"=>"Chose the display for answers",
         var s when s.StartsWith("endpoint samples=")=>"Speech segment received",
         var s when s.StartsWith("refined characters=")=>"Transcript ready",

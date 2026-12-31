@@ -50,6 +50,8 @@ internal static class ScreenQuestion
         return Machine.IsMatch(q) && !Regex.IsMatch(q,@"\bwhich\b",I)?Sort.No:Sort.Maybe;
     }
     static readonly Regex Follow=new(@"^(?:(?:ok|okay|so|and|but|um|uh)[, ]+)*(?:(?:and|what about|how about) (?:the |that |this |in |for )?(?:other|others|first|second|third|last|next|rest|\w+ one|euros|dollars|pounds|left|right|top|bottom)\b.{0,40}|why(?: is (?:that|it))?|how much is (?:it|that)|how so|which one|what else|are you sure|really|tell me more|explain (?:that|more)|say (?:that|it) (?:again )?(?:simpler|shorter|in simple words))[?.!]*$",I);
+    // The model read the date out as if it stood in the window ("read this to me": "Today is Thursday"), so it only gets it for a question about time.
+    static readonly Regex Dated=new(@"\b(?:to(?:day|morrow|night)|yesterday|now|dates?|days?|weeks?|weekend|months?|years?|when|until|till|due|late|early|overdue|deadline|expir\w+|ago|old|age|new|recent|soon|long|still|next|last|yet|already|time|times|hours?|minutes?|left|open|opens|clos\w+|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b",I);
     internal static bool FollowUp(string q)=>Follow.IsMatch(q.Trim()) && !Regex.IsMatch(q,@"\b(?:click|open|close|press|move|delete|send|play|it bigger|do the same)\b",I);
 
     // Colours, shapes, photos and charts can't be answered from text.
@@ -118,7 +120,7 @@ Then go on with answer| after yes, or with none| after no.
         if(facts.StartsWith("Only ",StringComparison.Ordinal))return new Say("I can’t see that. "+facts.Trim(),default,"",true);
         bool proof=!points && !chat && NeedsProof(q,facts);
         if(proof)grammar=Proven(grammar);
-        return new Ask(Rules,notes.Text(q)+Earlier(before)+Writers(notes,q)+facts+(points?$"The person points at: {under!.Line()}\n":"")+ScreenFacts.Dates(q,today??DateTime.Now,notes)+$"Today is {today??DateTime.Now:dddd, d MMMM yyyy}, and it is {today??DateTime.Now:HH:mm} now.\n"+(proof?(Regex.IsMatch(q,@"\b(?:my|mine|i)\b",I)?"I, me and my mean the person at this PC. Something that stands under the name of somebody else is not theirs.\n":"")+Proof:"")+"Question: "+q,grammar,null,points?under!.Box:default,points?under!.Text:"");
+        return new Ask(Rules,notes.Text(q)+Earlier(before)+Writers(notes,q)+facts+(points?$"The person points at: {under!.Line()}\n":"")+ScreenFacts.Dates(q,today??DateTime.Now,notes)+(Dated.IsMatch(q+" "+before?.Question)?$"Only for counting days and hours, not in the window: today is {today??DateTime.Now:dddd, d MMMM yyyy}, and it is {today??DateTime.Now:HH:mm} now.\n":"")+(proof?(Regex.IsMatch(q,@"\b(?:my|mine|i)\b",I)?"I, me and my mean the person at this PC. Something that stands under the name of somebody else is not theirs.\n":"")+Proof:"")+"Question: "+q,grammar,null,points?under!.Box:default,points?under!.Text:"");
     }
     // "How long till Emberfall is done" with Emberfall on the screen asks about the screen, also when the answer isn't there.
     static bool Names(ScreenNotes notes,string q)=>Mine.IsMatch(q) || Owned(q).Any(w=>notes.Pieces.Any(p=>Regex.IsMatch(p.Text,@"\b"+Regex.Escape(char.ToUpperInvariant(w[0])+w[1..].ToLowerInvariant())+@"\b"))) || Subject(q) is {Length:>0} words && words.Count(w=>notes.Title.Contains(w,StringComparison.OrdinalIgnoreCase) || notes.Pieces.Any(p=>p.Text.Contains(w,StringComparison.OrdinalIgnoreCase)))*2>=words.Length;
@@ -287,6 +289,8 @@ Then go on with answer| after yes, or with none| after no.
         int bar=raw.IndexOf('|');
         if(bar<0)return null;
         string mark=raw[..bar].Trim(),text=raw[(bar+1)..].TrimStart();
+        // "answer|look" means the same as "look|".
+        if(Regex.IsMatch(text,@"^(?:look|other)\W*$"))mark=text.TrimEnd('|','.',' ');
         return mark switch{
             "look"=>new(End.Look,"",false),"other"=>new(End.Other,"",false),
             "none"=>new(End.Answer,text,true),

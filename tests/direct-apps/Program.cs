@@ -86,6 +86,17 @@ try{
     Same(done.Text,"Moved “a.pdf”, “b.pdf” to “Documents”.","moved text");Check(done is{Done:2,Complete:true} && Names(docs)=="Invoices,a.pdf,b.pdf" && Names(down)=="Trip,c.pdf,notes.txt,photo.jpg","both moved");
     Check(done.Changes.Length==2 && done.Changes[0] with{Stamp=null}==new JobChange("move",Path.Combine(down,"a.pdf"),Path.Combine(docs,"a.pdf")),"moves are recorded");
 
+    // One file and one folder that were pointed at.
+    Fresh();string one=Path.Combine(down,"c.pdf"),bills=Path.Combine(docs,"Invoices");
+    plan=new ExplorerJobs(pc,7).Pointed(new(one,bills,false,false));Check(plan.Question==null,"two clear places need no question");
+    Same(Go(plan).Text,"Moved “c.pdf” to “Invoices”.","pointed move");Check(File.Exists(Path.Combine(bills,"c.pdf")) && !File.Exists(one),"the pointed file moved");
+    Fresh();plan=new ExplorerJobs(pc,7).Pointed(new(one,bills,false,true));Same(plan.Question,$"Move “c.pdf” to “Invoices” in “{Path.GetFileName(docs)}”?","an unclear place asks, and says in which folder it is");Check(File.Exists(one),"nothing moves before the answer");
+    Fresh();Go(new ExplorerJobs(pc,7).Pointed(new(one,bills,true,false)));Check(File.Exists(one) && File.Exists(Path.Combine(bills,"c.pdf")),"a pointed copy");
+    Fresh();File.WriteAllText(Path.Combine(bills,"c.pdf"),"mine");done=Go(new ExplorerJobs(pc,7).Pointed(new(one,bills,false,false)));Check(File.ReadAllText(Path.Combine(bills,"c.pdf"))=="mine" && File.Exists(one),"a pointed move never replaces a file");
+    Check(new ExplorerJobs(pc,7).Pointed(new(Path.Combine(down,"gone.pdf"),bills,false,false)).Run==null,"a file that is gone");
+    Fresh();done=Go(new ExplorerJobs(pc,7).Pointed(new(docs,down,false,false)));Check(Directory.Exists(docs),"a main folder stays: "+done.Text);
+    Same(ExplorerJobs.Shown("report",["/x/report.docx","/x/other.txt"]),"/x/report.docx","Windows can hide the ending");Check(ExplorerJobs.Shown("report",["/x/report.docx","/x/report.pdf"])==null,"two files with one name");Same(ExplorerJobs.Shown("report.pdf",["/x/report.docx","/x/report.pdf"]),"/x/report.pdf","the ending tells");
+
     // Never over another file.
     Fresh("a.pdf","b.pdf");string mine=F("Documents","a.pdf");
     plan=Plan("move these to Documents");done=Go(plan);

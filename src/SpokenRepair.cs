@@ -85,6 +85,7 @@ internal static partial class SpokenRepair{
     static readonly Regex Told=new("^"+Polite+@"(?:explain|summari[sz]e|tell me|describe|translate|remind me|help(?: me)?|give me|compare|calculate|teach me|convert|define|answer|repeat)\b(?: \S|$)",Opt);
     static readonly Regex Remark=new(@"^(?:about (?:that|this|it)|(?:one|another) (?:more|last|other|quick)? ?(?:thing|question))\b",Opt);
     // "Wait a second" asks for time. "Wait, the second" names a tab.
+    const string When=@"(?:(?:next |this )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|today|tomorrow|tonight|yesterday|noon|midnight|(?:next|this) (?:week|month)|(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: o'?clock| thirty| fifteen|:\d\d)?(?: [ap]\.?m\.?)?)";
     static bool Pause(string edit,string rest,string prior)=>Is(edit,@"\b(?:wait|hold on|hang on|sorry)$") &&
         Is(Trim(rest),@"^(?:for |just )*(?:a|an|"+Number+@")(?: few| couple(?: of)?| more)? (?:sec(?:ond)?s?|min(?:ute)?s?|moments?|hours?|bit)(?: please)?$") &&
         !Is(Last(prior).Clause,@"\b(?:seconds?|minutes?|hours?)\b");
@@ -134,6 +135,8 @@ internal static partial class SpokenRepair{
         if(Dangling(prior) && Is(prior,"^"+Polite+Dictation+@"\b") && !TakesBack.IsMatch(Trim(text)))
             return new(Kind.Rewritten,Trim(prior)+" "+words.Trim());
         if((active || prior.Length>0) && TakenBack.Alone(text,active))return new(Kind.Withdrawn,"");
+        // "Never mind, close it" drops the last thing and asks for the next one.
+        if(TakenBack.First(text) is {} after && Command(after) && !Negative(after))return Repair(after,"",active,false) is {Kind:Kind.Withdrawn or Kind.Unclear or Kind.Unfinished} odd?odd:Done(Kind.Replace,after);
         var lead=Leading.Match(text);
         string edit=lead.Success?lead.Groups["edit"].Value:"";
         if(edit.Length>0 && Is(edit,@"\b(?:"+Correcting+@"|instead)\b")){
@@ -157,6 +160,13 @@ internal static partial class SpokenRepair{
             if(!IsConversation(body) && !Negative(body)){
                 if(Command(body))return Done(Kind.Replace,Generic(prior,body,active)??body);
                 if(prior.Length>0 && Told.IsMatch(body))return Done(Kind.Replace,body);
+                // "No, the front door" is said to somebody else, unless the search had a "the" too.
+                if(Is(edit,@"^no+$") && Is(prior,"^"+Polite+Lookup+@"\b") && Is(body,"^the ") && !Is(prior,@"\bthe\b"))return same;
+                // "No, on Tuesday" is about something else, unless a time was searched.
+                if(Is(prior,"^"+Polite+Lookup+@"\b") && Is(Trim(body),"^(?:(?:on|at|by|until|for|in) )?"+When+"$") ){
+                    string moved=new Regex(@"\b"+When+@"\b",Opt).Replace(Trim(prior),_=>Swap(Trim(body),"^(?:on|at|by|until|for|in) ",""),1);
+                    return moved==Trim(prior)?same:Done(Kind.Replace,moved);
+                }
                 if(!Question(edit,body,prior) && Continue(prior,body,active) is {} merged)
                     return merged.Kind==Kind.Rewritten?Done(Kind.Replace,merged.Text):stated?Done(Kind.Replace,body):merged.Kind==Kind.Unclear?merged:same;
             }
@@ -181,6 +191,11 @@ internal static partial class SpokenRepair{
                 string part=next.Success?next.Groups["rest"].Value:request;
                 if(Slot(Last(prior).Clause,Fragment(part)) is {Length:>0} step)return Done(expected?Kind.Replace:Kind.Rewritten,step);
             }
+        }
+        // "Not lion, tiger" after a search changes that word. "Not today, tomorrow" is about something else.
+        if(resolved.Kind==Kind.Rewritten && !Command(request) && !Is(Trim(request),"^(?:thanks|thank you)$") && Is(prior,"^"+Polite+Lookup+@"\b") && Regex.Match(text,@"^not (?<drop>[^,.]{1,60})[,.]",Opt) is {Success:true} rejected){
+            string changed=Regex.Replace(Trim(prior),@"(?<![\w-])"+Regex.Escape(rejected.Groups["drop"].Value.Trim())+@"(?![\w-])",_=>Trim(request),Opt);
+            return changed!=Trim(prior)?Done(Kind.Replace,changed):same;
         }
         if(prior.Length>0 && Is(text,@"^not\b") && resolved.Kind==Kind.Rewritten && !Command(request) &&
            Continue(prior,request,active) is {Kind:Kind.Rewritten} instead)return Done(Kind.Replace,instead.Text);
@@ -579,7 +594,7 @@ internal static class TakenBack{
     // With nothing running, "never mind" and "stop" may be about a timer or a checklist. Those have their own answer.
     const string Late=@"(?:"+Turn+@"*(?:(?:scrap|scratch|strike|scrab|scrub|scraped|scrapped|scratched|crap) (?:that|dat|all that)|i(?:'ve| have)? changed my mind|i take (?:that|it) back|disregard that))";
     // After a pause these take a request back too. Without one they may belong to it.
-    const string Paused=@"(?:"+Turn+"*(?:"+Drop+"|"+Dont+@"|please don'?t|(?:drop|skip|ignore|leave|cancel) (?:it|that)|leave it alone|call (?:it|that) off|(?:just |i'?m )?(?:just )?kidding|maybe not|let'?s not|no thanks?(?: you)?|(?:i )?changed my mind|(?:i )?take (?:that|it) back|i (?:don'?t|do not) want (?:that|it|to)(?: anymore)?|i didn'?t mean (?:that|it|to)|(?:that|it) was a mistake|not (?:that|this)(?: one)?))";
+    const string Paused=@"(?:"+Turn+"*(?:"+Drop+"|"+Dont+@"|please don'?t|(?:drop|skip|ignore|leave|cancel) (?:it|that)|(?:leave|keep) (?:it|that|this) (?:alone|here|where it is|how it is|as it is|like (?:it is|this))|call (?:it|that) off|(?:just |i'?m )?(?:just )?kidding|maybe not|let'?s not|no thanks?(?: you)?|(?:i )?changed my mind|(?:i )?take (?:that|it) back|i (?:don'?t|do not) want (?:that|it|to)(?: anymore)?|i didn'?t mean (?:that|it|to)|(?:that|it) was a mistake|not (?:that|this)(?: one)?))";
     const string Tail=@"(?: (?:please|now|thanks|thank you|sorry|okay|ok|for now))*[\s.!\u2026]*$";
     // Nothing new is asked: "no, don't close it", "scrap that, keep it open".
     static readonly Regex Kept=new(@"^(?:please |just )*(?:(?:don'?t|do not|never) \w+ (?<what>.+?)|(?:keep|leave) (?:it|that|this|them)\b.*)"+Tail,Opt);
@@ -625,6 +640,11 @@ internal static class TakenBack{
     static string Plain(string text)=>Regex.Replace(text.Trim().Replace('\u2019','\''),@"\s+"," ");
     // The whole utterance, about the request before it.
     internal static bool Alone(string text,bool running=true)=>text.Length<=80 && Hint.IsMatch(text) && (running?Only:OnlyLate).IsMatch(Plain(text));
+
+    internal const string RatherVerbs=@"(?!.*\b(?:clos\w*|delet\w*|remov\w*|eras\w*|discard\w*|uninstall\w*|empty\w*|quit\w*|exit\w*|shut\w*|dismiss\w*|clear\w*|trash|bin|recycle)\b)(?:open|show|hide|mute|unmute|pause|minimi[sz]e|maximi[sz]e|move|put|scroll|bring|restore|zoom|go|switch)\b";
+    static readonly Regex Rather=new(@"^(?:(?:no+|wait|oh|please)[, ]+)*(?:don'?t|do not)\s*[,.;:!\u2026]\s*(?:just|instead)[\s,]+(?<rest>"+RatherVerbs+".*)$",Opt);
+    static readonly Regex Front=new("^(?:and |but |please )*"+Turn+"*"+Drop+@"(?:[,.;:!\u2026\u2014\u2013]+\s*| (?:and|but|just|instead|please|then) )(?:(?:and|but|just|instead|please|then|let'?s)[, ]+)*(?<rest>\S.*)$",Opt);
+    internal static string? First(string text)=>Hint.IsMatch(text) && Front.Match(Plain(text)) is {Success:true} m?m.Groups["rest"].Value:Rather.Match(Plain(text)) is {Success:true} r?r.Groups["rest"].Value:null;
 
     // Null when nothing was taken back, empty when all of it was, otherwise the request that replaces it.
     internal static string? In(string text,Words kind,Func<string,bool> command){

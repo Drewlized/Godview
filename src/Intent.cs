@@ -99,6 +99,8 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
         var form=Asked.Of(text);
         bool asks=form==Asked.Kind.Order;
         if(MicCheck(text)||IsDiscussion(text) && !asks||!asks && Regex.IsMatch(text,@"(?i)\b(remember|recall|what (?:did|word|name|number|color|was|were) (?:i|we|you|did)|you said|we discussed|our conversation)\b"))return new("chat");
+        // "Write a short thank you note" gets the text. The small model sorted it as a link on the page.
+        if(HonestTalk.WantsText(text))return new("chat");
         // A complete destination request has stronger evidence than a guessed
         // app name. Never project a partial or a longer workflow onto a site.
         if(!partial && Desktop.Destination(text) is string destination)return new("site",destination);

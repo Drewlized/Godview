@@ -123,7 +123,7 @@ public partial class Popup
         bool auto=Navigate.IsChecked==true;
         bool visual=Regex.IsMatch(q,@"(?i)\b(what (?:do|can) you see|what(?: is|[’']s) (?:this|that|on (?:my |the )?(?:screen|display|monitor))|can you (?:see|read) (?:it|this|that|my screen))\b") && !Regex.IsMatch(q,@"(?i)\b(click|press|open|type|switch|scroll)\b");
         Intent? known=request==1 || visual || (Live && VisualMemory.AskAboutPoint(q) && !Intent.IsDiscussion(q)) || Desktop.DisplayQuestion(q)?new Intent("see"):
-            !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved;
+            !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):HonestTalk.WantsText(q)?new Intent("chat"):resolved;
         // An everyday request fills in a form first. The general sorting knows no lists, alarms, calendar or places.
         if(known==null && !check && request==0 && point==null && await MeantTurn(q,target,spoken,token,traceId) is string meant){
             Flow(traceId,"everyday form / "+brain.ActiveModel);return meant;
@@ -1355,7 +1355,7 @@ public partial class Popup
             if(!ForMe(words,samples)){predictions.Reset();Flow(id,"not meant for me");return;}
             if(HeardRequest.Refuses(words) || NeedsCompleteSpeech(words) && HeardRequest.Negative(words)){
                 HoldNegatedSpeech(words,true,streaming);
-                predictions.Reset();Flow(id,"negative instruction held");Caption("No action taken.");return;
+                predictions.Reset();Flow(id,"negative instruction held");Caption("Okay, I did nothing.");return;
             }
             if(UnconfirmedAction(words,streaming,decoded)){AskHeard(words,reference,id);return;}
             if(SleepMic(Actions.CommandText(words).ToLowerInvariant())){Park(true);return;}

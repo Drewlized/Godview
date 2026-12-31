@@ -1,0 +1,175 @@
+# The way a person really talks to a PC: half sentences, changed minds, fillers, and several requests in a row.
+# Written in one go before any of them was run. 60 of the 84 worked then.
+[half sentences]
+open Notepad > app:Notepad | uh, bigger > maximize:Notepad
+open Notepad > app:Notepad | other screen > move:Notepad:2
+open Notepad > app:Notepad | no wait, on the other screen > move:Notepad:2
+open Word > app:Word | the second one, I mean the second screen > move:Word:2
+open Spotify > app:Spotify | not there, on the first screen > move:Spotify:1
+open Spotify > app:Spotify | louder > volume:up | more > volume:up | okay that's good > -
+turn it down > volume:down | a little more > volume:down | come on, more > volume:down
+turn it down > volume:down | no, up > volume:up
+scroll down > scroll:down | keep going > scroll:down | keep going > scroll:down | back up > scroll:up
+scroll down > scroll:down | a bit more > scroll:down/scroll:down small | okay stop > -
+go to YouTube > site:YouTube | now Gmail > site:Gmail | and back to YouTube > site:YouTube/tab-named:YouTube/show:YouTube
+minimize Word > minimize:Word | that too > -/minimize:Notepad/minimize:Chrome
+minimize Word > minimize:Word | Notepad also > minimize:Notepad | and bring them back > restore:Word+restore:Notepad/restore:Notepad+restore:Word
+open Calculator > app:Calculator | on the second screen > move:Calculator:2 | bigger > maximize:Calculator | and close it > close:Calculator
+[changed minds]
+open Chrome, no, open Word > app:Word
+open Notepad, no wait, Word > app:Word
+open Notepad. No, Word > app:Word
+open Notepad > app:Notepad | no, Word > app:Word | yeah, make that one bigger > maximize:Word
+open Notepad > app:Notepad | no no no, close it > close:Notepad
+open Notepad > app:Notepad | actually never mind, close it > close:Notepad
+open Notepad > app:Notepad | hold on, I meant Calculator > app:Calculator
+open Notepad > app:Notepad | sorry, I meant Calculator > app:Calculator
+open Excel > app:Excel | that's the wrong one, I want Word > app:Word
+maximize Word > maximize:Word | no, I meant Notepad > maximize:Notepad
+maximize Word > maximize:Word | no, put it back > restore:Word
+minimize Notepad > minimize:Notepad | no, not that one, Word > minimize:Word
+move Word to the second screen > move:Word:2 | no no, put it back > move:Word:1
+move Word to the second screen > move:Word:2 | actually, Notepad > move:Notepad:2
+set the volume to 60 > volume:60 | no, that's too loud, 40 > volume:40
+turn the volume up > volume:up | no, that's too much > volume:down
+search YouTube for drum lessons > search:YouTube:drum lessons | no, guitar lessons > search:YouTube:guitar lessons
+search Google for used cars > search:Google:used cars | actually, on YouTube > search:YouTube:used cars
+go to Gmail > site:Gmail | no, I said YouTube > site:YouTube
+open Word > app:Word | don't close it > -
+open Word > app:Word | no, leave it > -
+close Chrome > ?Close Chrome | wait, no > -
+[the other one]
+open Notepad > app:Notepad | open Word > app:Word | no, the other one > show:Notepad/app:Notepad
+open Notepad > app:Notepad | open Word > app:Word | make the other one bigger > maximize:Notepad
+open Notepad > app:Notepad | open Word > app:Word | close the other one > ?Close Notepad
+open Excel > app:Excel | open Calculator > app:Calculator | put the other one on the second screen > move:Excel:2
+open Excel > app:Excel | open Calculator > app:Calculator | go back to the first one > show:Excel/app:Excel
+minimize Word > minimize:Word | minimize Spotify > minimize:Spotify | bring back the first one > restore:Word
+minimize Word > minimize:Word | minimize Spotify > minimize:Spotify | bring back the other one > restore:Word/restore:Spotify/?
+move Notepad to the second screen > move:Notepad:2 | no, the other one > move:Notepad:1/?
+move Word to the second screen > move:Word:2 | now the other one > move:Word:1/?/-
+maximize Word > maximize:Word | no, the other one > ?another window
+[in a row]
+open Notepad and open Word > app:Notepad+app:Word | make it bigger > maximize:Word | now the other one > maximize:Notepad
+open Notepad and make it bigger > app:Notepad+maximize:Notepad
+open Notepad and put it on the second screen > app:Notepad+move:Notepad:2/app:Notepad
+open Notepad, make it bigger and turn the volume down > app:Notepad+maximize:Notepad+volume:down
+open Word and open Notepad and open Calculator > app:Word+app:Notepad+app:Calculator | close it > close:Calculator | and the other two > -/?
+open Notepad, then open Word, then minimize it > app:Notepad+app:Word+minimize:Word
+minimize Word and minimize Notepad > minimize:Word+minimize:Notepad | undo that > restore:Notepad/restore:Notepad+restore:Word
+turn the volume down and open Word > volume:down+app:Word | a bit more > volume:down/-
+scroll down and then scroll down again > scroll:down+scroll:down
+open Word > app:Word | make it bigger and turn the volume up > maximize:Word+volume:up
+open Word > app:Word | put it on the other screen and make it bigger > move:Word:2+maximize:Word
+open Word > app:Word | close it and open Notepad > close:Word+app:Notepad
+[with fillers]
+okay so open Notepad for me > app:Notepad | yeah and like make it bigger > maximize:Notepad
+come on, open Notepad > app:Notepad | come on, make it bigger > maximize:Notepad
+hey can you open Word > app:Word | okay can you put that on the other screen > move:Word:2 | alright now close it > close:Word
+I want you to open Word > app:Word | and I want you to make it bigger > maximize:Word
+open Notepad please > app:Notepad | please close it now > close:Notepad
+um open Word > app:Word | um make it bigger > maximize:Word | um undo that > restore:Word
+[not a request]
+open Word > app:Word | I love it > -
+open Word > app:Word | that's the one > -
+open Word > app:Word | yeah that's right > -
+open Word > app:Word | come on > -
+open Word > app:Word | it's not working > -
+open Word > app:Word | no that's not what I said > -
+open Word > app:Word | my brother closed it yesterday > -
+open Word > app:Word | she said put it on the other table > -
+turn the volume up > volume:up | that's all, just cancel it > -/volume:down
+turn the volume up > volume:up | I appreciate it, that's a great job > -
+open Notepad > app:Notepad | what is that one more time again > -
+open Notepad > app:Notepad | it's confirmed > -
+open Notepad > app:Notepad | is it cold outside > -/search:Google:weather
+open Notepad > app:Notepad | so I said close the door behind you > -
+open Notepad > app:Notepad | what is this page about, so I can close it > -
+open Notepad > app:Notepad | don't close it, just leave it there > -
+
+[never mind]
+open Notepad > app:Notepad | actually never mind, close it > close:Notepad
+open Notepad > app:Notepad | never mind, close it > close:Notepad
+open Notepad > app:Notepad | actually, close it > close:Notepad
+open Notepad > app:Notepad | never mind > -
+open Word > app:Word | oh, close it, just leave it there > -
+open Word > app:Word | close it, no leave it open > -
+open Word > app:Word | never mind closing it > -
+open Word > app:Word | never mind, don't close it > -
+open Word > app:Word | never mind, please don't close it > -
+open Word > app:Word | never mind, I don't want to close it > -
+open Word > app:Word | never mind, I'll close it > -
+open Word > app:Word | never mind, closing it > -
+open Word > app:Word | never mind, can you not close it > -
+open Word > app:Word | never mind, can you close it > close:Word
+open Word > app:Word | never mind, open Notepad > app:Notepad
+open Word > app:Word | oh never mind, make it bigger > maximize:Word
+minimize Word > minimize:Word | never mind, bring it back > restore:Word
+
+# These still go to the AI model or, the one with "no, Notepad", only work within 12 seconds.
+# close Word > ?Close Word | no, Notepad > ?Close Notepad | yes > close:Notepad
+# open YouTube and search for drum lessons > search:YouTube:drum lessons/site:YouTube+search:YouTube:drum lessons
+# open Spotify, you know, the music one > app:Spotify | and put it on screen one, you know > move:Spotify:1
+# open Spotify > app:Spotify | skip this track > key:Next track/media:next/player:next | again > key:Next track/media:next/player:next
+[words to somebody else, some minutes later]
+search Google for running shoes > search:Google:running shoes | now everybody > - | and dinner > - | what about Thursday > - | how about you > -
+search Google for running shoes > search:Google:running shoes | !wait 100 | now wait > - | how about five minutes > - | and then she left > - | now what > -
+search Google for flights to Miami > search:Google:flights to Miami | near here I think > - | for Friday > - | and mom > - | now kids > -
+search Google for running shoes > search:Google:running shoes | not today, tomorrow > - | not her, him > - | the shoes are ugly > -
+search Google for running shoes > search:Google:running shoes | !wait 600 | nice shoes > - | did you find your shoes > - | I like running > - | running late > -
+open Notepad > app:Notepad | !wait 600 | where's your brother > - | where is my phone > - | I'll be back > - | bring it here, buddy > -/move:Notepad:2 | back up a little > -
+open Word > app:Word | !wait 600 | he wrote a letter > - | the next one is mine > - | give me the last one > - | send them the letter > - | same as before I guess > -
+open Notepad > app:Notepad | !wait 300 | show me your notes > -/show:Notepad | what did you search for > - | where are we going > - | the other one is bigger > -
+set the volume to 40 > volume:40 | !wait 300 | back to how it was in the old days > - | what did he say > - | back to work > - | the volume is fine > -
+open Word > app:Word | open Excel > app:Excel | next > - | next week > - | and the last one to leave turns off the light > - | the next time > -
+minimize Spotify > minimize:Spotify | !wait 600 | bring back some milk > - | get it back from him > - | show it to grandma > -
+[no, do this instead]
+open Spotify > app:Spotify | no, don't, just minimize Word > minimize:Word
+open Spotify > app:Spotify | don't, just close it > -
+open Spotify > app:Spotify | no don't, just delete it > -
+open Spotify > app:Spotify | don't just open everything > -
+open Spotify > app:Spotify | put it on the other screen, no, leave it here > -
+open Spotify > app:Spotify | make Word bigger > maximize:Word | and keep it here > -
+[after the last two minutes]
+open Notepad > app:Notepad | open Word > app:Word | !wait 400 | bring up Notepad > show:Notepad/app:Notepad | and back > show:Word
+set the volume to 40 > volume:40 | !wait 400 | what did I set the volume to > ?40 | set it back to that > volume:40
+search YouTube for piano lessons > search:YouTube:piano lessons | !wait 900 | search that again > search:YouTube:piano lessons
+search Google for piano lessons > search:Google:piano lessons | open Word > app:Word | !wait 900 | back to the piano lessons > search:Google:piano lessons
+open Notepad > app:Notepad | minimize it > minimize:Notepad | !wait 900 | bring it back > restore:Notepad
+open Notepad > app:Notepad | !wait 900 | undo that > key:Ctrl+Z | close the other one > -/?Close
+open Notepad > app:Notepad | !wait 3700 | bring up the notes > -
+search Google for piano lessons > search:Google:piano lessons | !wait 3700 | search that again > - | what was I searching for > -
+[phone calls and other people]
+search Google for running shoes > search:Google:running shoes | no, the front door > - | no, on Tuesday > - | thanks, see you > - | now listen > -
+open Word > app:Word | hold on, I need that > - | I can't hear you > - | he said close the door > - | and he said no > - | then we went home > -
+open Word > app:Word | who's coming tonight > - | look, that's him > - | where did you put the keys > - | where did I leave my glasses > -
+open Spotify > app:Spotify | close the fridge > - | turn on the lights > - | put on your shoes > - | get the kids back > - | the notes are fine > -
+go to YouTube > site:YouTube | move it to the kitchen table > - | put that on the big plate > -
+what's the volume at school > - | set it to one side > - | what do you want for dinner > - | look it up yourself > -
+open Notepad > app:Notepad | pause, I'm on the phone > -/operate:pause/key:Space | hide, she's coming > -/minimize:Notepad/answer:Clear
+[one question, then something else]
+search Google for cats > search:Google:cats | !wait 60 | now dogs > ?Search Google for “dogs”? | open Word > app:Word
+search Google for cats > search:Google:cats | !wait 60 | now dogs > ?Search Google for “dogs”? | hello mom > - | yes > -/search:Google:dogs
+search Google for cats > search:Google:cats | !wait 60 | now dogs > ?Search Google for “dogs”? | no > - | yes > -
+[kept, private and taken back]
+search Google for excel formulas > search:Google:excel formulas | open Word, not Excel > -/app:Word
+search Google for how big is a lion > search:Google:how big is a lion | it's a tiger, not a lion > -
+search Google for running shoes > search:Google:running shoes | now cats > ?Search Google | no > - | search that again > search:Google:running shoes
+search Google for running shoes > search:Google:running shoes | now cats > ?Search Google | now cats > ?Search Google
+search Google for running shoes > search:Google:running shoes | now herpes > - | search that again > search:Google:running shoes
+search Google for how to quit YouTube > search:Google:how to quit YouTube | it's too late, close the store > -
+search Google for piano lessons > search:Google:piano lessons | clear task history > - | search that again > -
+search Google for flights to Miami > search:Google:flights to Miami | open Word > app:Word | I want to go back to Miami > - | we have to go back to Miami some day > - | back to Miami > search:Google:flights to Miami/-
+[no, do this, and one thing too many]
+open Spotify > app:Spotify | don't, just minimize Spotify and close Chrome > -
+open Spotify > app:Spotify | no don't, just hide it and delete the file > -
+open Word > app:Word | don't, just put it on the other screen and shut Notepad > -
+open Word > app:Word | no, don't, instead open Notepad and then quit Word > -
+open Word > app:Word | don't, just make it bigger > -/maximize:Word
+open Word > app:Word | don't, just move it to the other screen > move:Word:2
+open Word > app:Word | don't, just show me Notepad and turn it down > -/show:Notepad+volume:down/app:Notepad+volume:down
+[what GODVIEW says]
+close Word > close:Word | now close Notepad > close:Notepad/?Close Notepad
+how tall is the Eiffel Tower > - | google that > search:Google:how tall is the Eiffel Tower
+search Google for cats > search:Google:cats | no, not that big > -
+open Word > app:Word | minimize Word > minimize:Word | where is it > ?Word is minimized

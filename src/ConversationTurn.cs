@@ -40,12 +40,14 @@ public static partial class Desktop
 }
 public partial class Popup
 {
-    // The last two minutes, in memory only. See Conversation.
+    // The last two minutes, and the names of the last hour, in memory only. See Conversation.
     readonly Conversation conversation=new();
     readonly Dictionary<nint,Desktop.WindowFact> beforeTurn=[]; // The windows this turn may change, as they were.
     nint touched;            // The window a route worked on. 0 means the one in front.
     Intent? understood;      // What the AI model made of this turn, if it was asked.
     int volumeBefore;
+    string? maySearch;       // The last "Search Google for dogs?".
+    (string Where,string Term) mayFind;
     /// <summary>A question about the last answer on the screen belongs to the screen reader.</summary>
     partial void ScreenOwns(string q,ref bool owns);
 
@@ -54,19 +56,28 @@ public partial class Popup
         string? Site(string x)=>Intent.Sites.Keys.FirstOrDefault(s=>s.Replace(" ","").Equals(x.Replace(" ",""),StringComparison.OrdinalIgnoreCase));
         string? App(string x)=>x.Length is <2 or >40?null:Apps.CanonicalName(x) ?? (AppWindows.Programs.ContainsKey(x)?System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(x):null);
         Desktop.WindowFact? Find(string name)=>Desktop.FindNamed(new("show",name.ToLowerInvariant()))?.Window is {} w?Desktop.ReadWindow(w.Handle):null;
-        return new(Now,Desktop.ReadWindow(target),Desktop.ReadWindow,Find,App,Site,Desktop.NamesScreen,Desktop.ScreenCount());
+        return new(Now,Desktop.ReadWindow(target),Desktop.ReadWindow,Find,App,Site,Desktop.NamesScreen,Desktop.ScreenCount(),h=>Desktop.Name(h));
     }
     // Runs before any other route and before any AI model. While a question is open, the words belong to that question.
     async Task<Conversation.Follow?> FollowTurn(string q,nint target,WindowsOpen asked,CancellationToken token,int turn=0)
     {
         bool screen=false;ScreenOwns(q,ref screen);
         // Other sound only means that a "yes" needs a click. The words still belong to the conversation.
+        // My own "Search Google for dogs?" may be left open. Anything but a yes or no is a request like any other.
+        if(asked.Each?.Question is {} mine && mine==maySearch && WindowsControl.YesNo(ReplyTo(asked,Actions.CommandText(q)))==null)asked=nothingOpen;
         if(screen || AnswersWindowPick(q) || asked with{Click=false}!=nothingOpen || WindowsQuestionOpen || heardOpen!=null || numberBoard!=null)return null;
         if(await PointTurn(q,target,turn,token) is {} pointed)return pointed;
         if(!conversation.Worth(q) && !conversation.Asks(q))return null;
         // "The first one" can be a link that was just offered.
         if((pendingChoice is {Expired:false} || restoredLinks!=null) && Regex.IsMatch(q,@"(?i)\bones?\b"))return null;
-        return await Task.Run(()=>conversation.Resolve(q,LookAround(target)),token).WaitAsync(TimeSpan.FromSeconds(4),token);
+        bool answer=FloatsNow || Recent!=null;
+        var follow=await Task.Run(()=>conversation.Resolve(q,LookAround(target) with{Answer=answer}),token).WaitAsync(TimeSpan.FromSeconds(4),token);
+        if(follow?.Find is {} offer){maySearch=follow.Reply;mayFind=offer;}
+        if(follow?.Find is {} find)Ask(new(null,0,null,false,Each:new(follow.Reply!,async ct=>{
+            await TaskCheckpoint(ct);RequireReadyToDispatch();
+            return new Intent(find.Where=="YouTube"?"youtube":"search",find.Term).Launch();
+        })),45);
+        return follow;
     }
     // "Not Notepad, the second monitor" may be all that a correction says. It is clear when the last request is known.
     partial void Remembered(string words,ref bool known)
@@ -91,16 +102,24 @@ public partial class Popup
     }
     void Notice(nint window){touched=window;if(Desktop.ReadWindow(window) is {} f)beforeTurn[window]=f;}
 
+    static bool Wonders(string q)=>Regex.IsMatch(q,@"(?i)^\W*(?:(?:okay|ok|so|and|hey|now|well)\W+)*(?:what|why|how|who|when|where|which)\b");
+    // For "google that". The words of a private question are not kept.
+    void KeepQuestion(string q,long now)=>conversation.Answer(PrivateText.Private(q)?Conversation.Kept:q.Length<=120?Regex.Replace(q.Trim().TrimEnd('?','.','!'),@"(?i)^(?:(?:okay|ok|so|and|hey|now|well|um|uh|oh)[,\s]+)+",""):"",now);
     // Reads what was done from the finished request and the windows themselves, never from a guess that it worked.
     void RememberTurn(string q,Conversation.Follow? follow,WindowsOpen asked,nint target,string answer)
     {
-        if(follow?.Reply!=null)return;
         long now=Now;nint after=Desktop.Target(previous);
+        if(follow?.Reply!=null)return;
         var waiting=windowsOpen;bool waits=WindowsQuestionOpen;
         asked=asked with{Click=false};
         if(asked!=nothingOpen && !(waits && waiting!=asked)){
             if(waits)return; // The same question again.
             bool? said=WindowsControl.YesNo(ReplyTo(asked,Actions.CommandText(q)));
+            // My own "Search Google for dogs?" counts as a search only after a yes. Words from the room are not kept.
+            if(said!=null && asked.Each?.Question is {} mine && mine==maySearch){
+                if(said==true && !Failed(answer))conversation.Add(new("search",mine,now,new(){Name=mayFind.Where,Site=mayFind.Where,Browser=true},Term:mayFind.Term,Where:mayFind.Where,Brief:HiddenPage(target)),target,after);
+                _=FadeConversation();return;
+            }
             if(said!=null){conversation.Answered(said==true && !Failed(answer),now,target,after);_=FadeConversation();return;}
         }
         var step=ReadStep(q,follow,target,answer,waits?waiting:nothingOpen,now);
@@ -108,14 +127,19 @@ public partial class Popup
         replyTold=step==null && !replyActed && answer.Length>=80 && !Failed(answer) && Regex.IsMatch(q,@"(?i)^\W*(?:(?:okay|ok|so|and|hey|now|well)\W+)*(?:what|why|how|who|when|where|which|is|are|does|do|did|explain|tell me|describe|summari[sz]e|read)\b");
         // Opening an app is a step too, also when the word "Acting" was never shown.
         if(step!=null){replyActed=true;foreach(var s in step)conversation.Add(s,target,after);}
-        else if(understood?.Kind is "chat" or "see" || understood==null && (Intent.IsDiscussion(q) || Regex.IsMatch(answer,@"^(?:It’s|Today is) ")))return;
+        else if(Wonders(q) && (understood?.Kind is not ("system" or "navigation") || !replyActed)){KeepQuestion(q,now);return;}
+        else if(understood?.Kind is "chat" or "see" || understood==null && (Intent.IsDiscussion(q) || Regex.IsMatch(answer,@"^(?:It’s|Today is) "))){conversation.Answer();return;}
         else conversation.Lost(now);
         _=FadeConversation();
     }
+    // What was searched in a private window is not repeated an hour later.
+    static bool HiddenPage(nint h)=>Desktop.Browser(h) && Desktop.ReplyPrivate(h);
     static bool Failed(string answer)=>Regex.IsMatch(answer,@"(?i)couldn[’']t|could not|declined|isn[’']t open|not installed|\bwhich\b.*\?$|^(?:the .+ )?changed|may be waiting for you");
     async Task FadeConversation()
     {
         await Task.Delay(Conversation.Lasts+1000);
+        conversation.Fade(Now);
+        await Task.Delay(Conversation.Keeps-Conversation.Lasts);
         conversation.Fade(Now);
     }
     // Null when this app can't tell what was done.
@@ -152,13 +176,15 @@ public partial class Popup
             if(site!=null)return [new("site","go to "+site,now,new(){Name=site,Site=site,Browser=true},Where:site)];
             return Apps.CanonicalName(x)!=null || Intent.CanonicalApp(x)!=null?[new("open","open "+x,now,new(){Name=x})]:null;
         }
-        if(ReadSearch(cmd,answer) is var (engine,words) && words!=""){
+        if(ReadSearch(Actions.CommandText(q).TrimEnd('.','?','!'),answer) is var (engine,words) && words!=""){
             if(PrivateText.Private(q))return null;
             // A search in a folder is shown in File Explorer, often in a window that wasn't there before. It is no page of a browser.
             if(answer.StartsWith("Searched “",StringComparison.Ordinal) && Desktop.ReadWindow(Desktop.Target(previous)) is {Browser:false} results)
                 return [new("find",q,now,conversation.Known(results),Term:words)];
+            // The search box of the page itself. YouTube is known by its name in the title.
+            if(engine=="" && Desktop.VideoWindow(target))engine="YouTube";
             var page=new Conversation.Thing{Name=engine==""?"the page":engine,Site=engine==""?"page":engine,Browser=true};
-            return [new(engine==""?"find":"search",q,now,page,Term:words,Where:engine)];
+            return [new(engine==""?"find":"search",q,now,page,Term:words,Where:engine,Brief:HiddenPage(target))];
         }
         if(Desktop.NewTabGoal(q))return One("newtab",thing:Desktop.ReadWindow(target) is {} b?conversation.Known(b,site:"the new tab"):null);
 
@@ -188,9 +214,9 @@ public partial class Popup
         var told=Regex.Match(answer,@"^Searching (?<at>YouTube|Google)(?: for (?<x>.+))?\.$");
         // A search in a folder: "on Google" afterwards is about the same words.
         if(Regex.Match(answer,"^Searched “.+?” for “(?<x>.+?)”") is {Success:true} folder)return ("",folder.Groups["x"].Value);
-        var m=Regex.Match(cmd,@"^(?:search (?:the web|google|(?<yt>you ?tube)|(?:this|the) (?:site|page|website)) for|search for|search|google|look up) (?<x>.+?)(?: on (?:google|(?<yt>you ?tube)))?$");
+        var m=Regex.Match(cmd,@"(?i)^(?:search (?:the web|google|(?<yt>you ?tube)|(?:this|the) (?:site|page|website)) for|search for|search|google|look up) (?<x>.+?)(?: on (?:google|(?<yt>you ?tube)))?$");
         if(told.Groups["x"].Success)return (told.Groups["at"].Value,told.Groups["x"].Value);
         if(!m.Success)return null;
-        return (m.Groups["yt"].Success?"YouTube":told.Success || Regex.IsMatch(cmd,@"\bgoogle\b|^search the web")?"Google":"",m.Groups["x"].Value);
+        return (m.Groups["yt"].Success?"YouTube":told.Success || Regex.IsMatch(cmd,@"(?i)\bgoogle\b|^search the web")?"Google":"",m.Groups["x"].Value);
     }
 }

@@ -687,7 +687,7 @@ public partial class Popup : Window
                 if(session!=current)return;
                 if(named.Length>0){TraceStep("the words are the name of a control");text=named;}
             }
-            string q=AssistantAddress.Body(text!.Trim());
+            string q=Conversation.Urged(AssistantAddress.Body(text!.Trim()));
             if(q.Length==0)return;
             moment.Require(); // Before anything at all. Most requests need no model.
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
@@ -848,13 +848,15 @@ public partial class Popup : Window
             var picked=check || conversationOnly || discussingName || request!=0?null:TakePick(q,windowsAsked.Click);
             if(picked==null)pick=null;
             // Half a sentence, "it" or "again" becomes the whole request first. Everything below sees only that.
-            // A part of a longer sentence is already whole, and so is an action that waited for its time.
-            var follow=continued!=null || mine || due!=null || picked!=null || check || conversationOnly || discussingName || request==1?null:await FollowTurn(q,target,windowsAsked,token,turn);
+            // A part of a longer sentence is already whole, unless it has an "it" for the part before. So is an action that waited for its time.
+            var follow=continued!=null || mine && !Conversation.Leans(q) || due!=null || picked!=null || check || conversationOnly || discussingName || request==1?null:await FollowTurn(q,target,windowsAsked,token,turn);
             token.ThrowIfCancellationRequested();
             if(follow?.Reply is string recalled){
                 predictions.Reset();TraceStep("from the conversation");
-                Thread(q,recalled);if(Live)Caption(recalled);return;
+                if(mine){bool ignored=true;recalled=PartAnswered(recalled,true,ref ignored);}
+                recalled=PlainAnswer.Of(recalled,q);Thread(q,recalled);if(Live)Caption(recalled);return;
             }
+            reworded=follow!=null;
             if(follow!=null){TraceStep("follow-up");q=originalRequest=asSaid.Form(follow.Request);}
             if(discussingName)predictions.Reset();
             // "Submit" after a typed search and "unpause it" carry on with what is there. No model, no question. With any question open, "send it" and "do it" are its answer.
@@ -931,7 +933,7 @@ public partial class Popup : Window
             if(StopWords(cmd)){StopSaid(cmd,stopTaken);return;}
             if(HoldNegatedSpeech(q,fromMic || spoken,originalRequest)){
                 predictions.Reset();TraceStep("negative instruction held");
-                Thread(q,"No action taken.");return;
+                Thread(q,"Okay, I did nothing.");return;
             }
             bool copyPrevious=CopyText.Previous(cmd);
             if(!copyPrevious && (fromMic || spoken) && !conversationOnly && !discussingName && !check){
@@ -963,6 +965,9 @@ public partial class Popup : Window
             else if(!check && !conversationOnly && !discussingName && request!=1 && Navigate.IsChecked==true &&
                follow?.Windows==null && Desktop.ContinueOnTab(q) is {} steps && Desktop.Browser(target)){
                 answer=await FollowInTab(steps,target,token,traceId);
+            }
+            else if(follow?.File is {} moved){
+                answer=await MovePointed(q,moved,target,token);TraceStep("pointed file");
             }
             else if(follow?.Windows is {} aimed){
                 answer=await FollowWindows(q,aimed,token,windowsAsked.Click);
@@ -1393,7 +1398,7 @@ public partial class Popup : Window
                 Thread(q,displayProvider==null?"Reading the requested display context locally…":"Sharing the requested display context with "+displayProvider.Model+"…");
                 var view=await Task.Run(()=>Desktop.FullView(q,target,token),token);
                 if(!ReferenceEquals(displayProvider,brain.Online))throw new OperationCanceledException("Provider changed.");
-                answer=await brain.InspectDisplays(view.info+"\nUser question: "+q,view.image,s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);speechTurn.Push(s);}},token);
+                answer=await brain.InspectDisplays(view.info+"\nUser question: "+q,view.image,s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);speechTurn.Push(s);}},token,q);
             }
             else if(TextRequest(cmd)){
                 answer=await ReadVisible(cmd,target,token);read=!cmd.StartsWith("copy");
@@ -1463,7 +1468,7 @@ public partial class Popup : Window
             // From here the part is over. Talking while the answer is read aloud must not end the sentence.
             if(mine){answer=PartAnswered(answer,answer.StartsWith("Stopped · ",StringComparison.Ordinal),ref read);partList=null;}
             else if(answer.StartsWith("Stopped · ",StringComparison.Ordinal) && request==0 && !conversationOnly)answer=Suggest(q,target,answer)??answer;
-            TraceStep("response");if(answer.StartsWith("Stopped · ",StringComparison.Ordinal))TraceStep("answer · stopped");else if(answer.EndsWith('?'))TraceStep("answer · question");bool proven=false;BarProof(answer,ref proven);Thread(q,ForCall(WithDelay(answer),read));EndWhy(done.StartsWith("Stopped · ",StringComparison.Ordinal));HistoryEnded(traceId);BarAnswers(answer,proven);
+            TraceStep("response");if(answer.StartsWith("Stopped · ",StringComparison.Ordinal))TraceStep("answer · stopped");else if(answer.EndsWith('?'))TraceStep("answer · question");bool proven=false;BarProof(answer,ref proven);answer=AnswerLeak.Without(answer,q,true);if(brain.PlainAnswer!=answer)answer=PlainAnswer.Of(answer,q);Thread(q,ForCall(WithDelay(answer),read));EndWhy(done.StartsWith("Stopped · ",StringComparison.Ordinal));HistoryEnded(traceId);BarAnswers(answer,proven);
             if(recalling){recalling=false;RememberTurn(q,follow,windowsAsked,target,done);}
             if(!onlySuggested && Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate){recent=PictureClaims.Kept(q,answer);recentPlain=brain.PlainAnswer==answer;}
             Attach(0);
@@ -1511,16 +1516,16 @@ public partial class Popup : Window
             EndWhy(true);
             TraceStep("error "+ex.GetType().Name);TraceStep(StepLog.Reason(ex));HistoryEnded(traceId,TaskOutcome.Failed);
             if(ex is InvalidOperationException)RecordStop(ex);
-            string problem=ex is TimeoutException or OperationCanceledException?"That took too long. Please try again.":ex is JsonException?NoSafeStep(text,target):ex.Message;
+            string problem=ex is TimeoutException or OperationCanceledException?"That took too long, so I stopped.":PlainAnswer.Of(ex is JsonException?NoSafeStep(text,target):PlainAnswer.Fault(ex));
             Thread(text??"Voice input",mine?PartFailed(problem):problem);
             needsAi=AiMissing && ex.GetBaseException() is FileNotFoundException;
-            if(!needsAi)BarAnswers(ex is TimeoutException or OperationCanceledException?"That took too long":"Stopped · "+ex.Message);
+            if(!needsAi)BarAnswers(ex is TimeoutException or OperationCanceledException?"That took too long":"Stopped · "+problem);
             KeepWindowChoice(ex,text??"Voice input");
         }
         finally
         {
             HistoryEnded(traceId);
-            if(recalling)conversation.Lost(Now); // It stopped part way.
+            if(recalling){if(!replyActed && text!=null && Wonders(text))KeepQuestion(text,Now);else conversation.Lost(Now);} // It stopped part way.
             if(session==current)
             {
                 TraceStep("end");PartsEnded(partList);await FinishWithSpeech(current);

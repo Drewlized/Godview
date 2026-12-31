@@ -8,3 +8,9 @@ pause of 6 and of 20 seconds before each request, because corrections work diffe
 - A line is `said > wanted | said > wanted`. The top of `conversations.txt` explains the rest.
 - "Wrong actions" counts turns where something was done that was not wanted. That number should stay 0.
 - `World.cs` is the pretend PC, `World.ps1` puts it in place of the Windows calls.
+
+## Long sessions
+
+`long.txt` holds ten sessions of about 30 turns, `long-fresh.txt` eleven more that were written after the fixes. `== name` starts a session and one line is one turn. Every turn counts, also after one that went wrong. A turn is RIGHT, ACTED (something else was done), ASKED (GODVIEW asked for more words), LOST (nothing happened) or MODEL (only the AI model could have helped).
+
+`pwsh tests/conversation/Conversation.ps1 -List tests/conversation/long.txt`

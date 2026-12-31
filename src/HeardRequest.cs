@@ -86,12 +86,17 @@ internal static class HeardRequest
             if(hesitation.Contains(words[i].Trim(',','.').ToLowerInvariant()) && Same(string.Join(' ',words.Where((_,k)=>k!=i)),final))return true;
         return false;
     }
+    // "Never mind, close it" asks to close. "Never mind closing it", "never mind, please don't close it" and
+    // "never mind, I'll close it" don't. Only words that begin as a request lift the "never".
+    const string Never=@"never(?!\s+mind\s*[,.;:!\u2026]\W*(?:(?:please|just|instead|then|and|but|now|(?:can|could|would) you)\W+)*(?:close|quit|exit|shut|delete|remove|erase|discard|uninstall|empty|clear|dismiss|open|launch|start|go|switch|show|hide|play|pause|mute|unmute|minimi[sz]e|maximi[sz]e|move|put|turn|set|scroll|search|save|undo|click|press|type|make|bring|get|give|take|restore|resize|find|google|add|copy|paste|rename|zoom)\b)";
+    // "No, don't, just minimize Spotify" asks for the second thing. Never for one that closes or deletes.
+    const string Rather=@"(?!\s*[,.;:!\u2026]\s*(?:just|instead)[\s,]+"+TakenBack.RatherVerbs+")";
     internal static bool Negative(string text)=>Regex.IsMatch(text,
-        @"^(?:\W*(?:hey|orbit|godview|please|um|uh|no|actually|just|okay)\b)*\W*(?:i\s+)?(?:do\s+not|don\s*['’]?\s*t|do\s+n['’]?t|never|not)\b",RegexOptions.IgnoreCase);
+        @"^(?:\W*(?:hey|orbit|godview|please|um|uh|no|actually|just|okay)\b)*\W*(?:i\s+)?(?:do\s+not|don\s*['’]?\s*t|do\s+n['’]?t|"+Never+@"|not)\b"+Rather,RegexOptions.IgnoreCase);
     // "No no, don't close it", "I said do not delete that". A question ("why don't you close it") and a
     // reminder ("don't forget to close it") ask for the opposite.
     static readonly Regex refusal=new(@"^\W*(?:(?:no+|nope|wait|hold on|hang on|stop|hey|oh|whoa|well|but|um+|uh+|please|just|actually|sorry|okay|ok|now|come on|i said|i told you|i (?:want|need) you to|orbit|godview)\b\W*)*(?:i\s+|you\s+)?"+
-        @"(?:do\s+not|don\s*['’]?\s*t|do\s+n['’]?t|never|not)(?:\s+(?!forget\b)[\p{L}'’]+){0,4}?\s+(?:to\s+)?(?:clos(?:e|ed|ing)|delet(?:e|ed|ing)|remov(?:e|ed|ing)|eras(?:e|ed|ing)|discard(?:ed|ing)?|uninstall(?:ed|ing)?|empty(?:ing)?|exit(?:ing)?|quit(?:ting)?|dismiss(?:ing)?|shut(?:ting)?(?!\s+up\b)|clear(?:ing)?(?=\s+(?:it|this|that|the|my|all|task|history)\b))\b",
+        @"(?:do\s+not|don\s*['’]?\s*t|do\s+n['’]?t|"+Never+@"|not)(?:\s+(?!forget\b)[\p{L}'’]+){0,4}?\s+(?:to\s+)?(?:clos(?:e|ed|ing)|delet(?:e|ed|ing)|remov(?:e|ed|ing)|eras(?:e|ed|ing)|discard(?:ed|ing)?|uninstall(?:ed|ing)?|empty(?:ing)?|exit(?:ing)?|quit(?:ting)?|dismiss(?:ing)?|shut(?:ting)?(?!\s+up\b)|clear(?:ing)?(?=\s+(?:it|this|that|the|my|all|task|history)\b))\b",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     internal static bool Refuses(string text)=>refusal.IsMatch(text);
     // The same for a click, a key, sending and the sound.

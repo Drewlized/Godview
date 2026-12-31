@@ -15,9 +15,9 @@ public partial class Popup
 
     void SubmitOnce(string text,Desktop.Pointing? point,int id){
         if(TakenBack(text,"","",id) || AnswerHeard(text,id))return;
-        if(HeardRequest.Refuses(text)){HoldNegatedSpeech(text,true);Flow(id,"negative instruction held");Caption("No action taken.");return;}
+        if(HeardRequest.Refuses(text)){HoldNegatedSpeech(text,true);Flow(id,"negative instruction held");Caption("Okay, I did nothing.");return;}
         if(NeedsCompleteSpeech(text) || Regex.IsMatch(HeardWords(text),@"^(?:please )?(?:quit|exit|shut|end)\b")){
-            if(HeardRequest.Negative(text)){HoldNegatedSpeech(text,true);Flow(id,"negative instruction held");Caption("No action taken.");return;}
+            if(HeardRequest.Negative(text)){HoldNegatedSpeech(text,true);Flow(id,"negative instruction held");Caption("Okay, I did nothing.");return;}
             AskHeard(text,point,id);return; // Closing and deleting need two readings or a yes.
         }
         SubmitSpeech(AppKnowledge.SpeechName(text),point,id);
