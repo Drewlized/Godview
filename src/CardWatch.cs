@@ -34,8 +34,8 @@ internal static class CardWatch{
             room.Placed(bytes,free);
             watching=true;quick=false;taker=0;timer.Change(EveryMs,EveryMs);
         }
-        var now=CardTaker.Read(Luid());
-        lock(gate)had=now;
+        // Counting what is on the card takes a while on a busy PC. The first answer doesn't wait for it.
+        _=System.Threading.Tasks.Task.Run(()=>{var now=CardTaker.Read(Luid());lock(gate)had=now;});
     }
     // The engine closed. While it stands aside, the watching goes on, because it has to come back.
     internal static void Closed(){lock(gate)if(!room.Aside)Rest();}

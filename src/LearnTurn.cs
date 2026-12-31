@@ -35,7 +35,7 @@ public static partial class Desktop
     internal static async Task<bool> LearnsHere(IntPtr h,WindowFact fact,CancellationToken token)
     {
         if(Learning.People(fact.Program,fact.App,Browser(h)?Name(h):"") || !await Task.Run(()=>JobAllowed(h),token) || await MayBePrivate(h,token))return false;
-        return await learnReader.TryRead(_=>HasPassword(h)?"yes":"no",TimeSpan.FromMilliseconds(1000),token)=="no";
+        return await learnReader.TryRead(stop=>ShowsPassword(h,stop)?"yes":"no",TimeSpan.FromMilliseconds(1000),token)=="no";
     }
     /// <summary>A name that sends, buys, deletes, signs in or can't be judged by its name.</summary>
     internal static bool LearnLasts(string kind,string name)=>LastingEffect(name) || UnclearCommand(kind,name) || Sensitive(name);
