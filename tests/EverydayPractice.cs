@@ -94,8 +94,8 @@ internal static partial class EverydayTrial{
     }
 
     // The same way as in the program: is it a list, then the plan, then the loop. One reading serves until the first press.
-    static async Task<(FastResult? Result,List<long> At,long End,string Said)> Go(nint h,string request,CancellationToken token){
-        var at=new List<long>();var pressed=new List<string>();FastScreen? seen=null;var time=Stopwatch.StartNew();
+    static async Task<(FastResult? Result,List<long> At,long End,string Said)> Go(nint h,string request,CancellationToken token,List<long>? told=null){
+        var at=told??[];var pressed=new List<string>();FastScreen? seen=null;var time=Stopwatch.StartNew();
         Desktop.FastDesk? desk=null;
         FastMay Judge(SecondCheck.Step s){
             var found=SecondCheck.Examine(request,s,pressed);
@@ -134,16 +134,18 @@ internal static partial class EverydayTrial{
         var (request,want,_)=Words(random,ground.Web);
         ground.InFront();int before=ground.Count();
         using var stop=new CancellationTokenSource();using var limit=CancellationTokenSource.CreateLinkedTokenSource(stop.Token);limit.CancelAfter(45_000);
-        var work=Go(ground.Window,request,limit.Token);
+        var pressed=new List<long>();var work=Go(ground.Window,request,limit.Token,pressed);
         await Task.Delay(random.Next(60,1600));
         bool running=!work.IsCompleted;
         if(mouse)for(int i=0;i<4;i++){mouse_event(1,25,18,0,0);Thread.Sleep(12);}else stop.Cancel();
-        await Task.Delay(250);
+        // A page that hangs for half a second counts a press that was sent before only after that.
+        await Task.Delay(250);int sent=pressed.Count;
+        if(ground.Kind=="heavy")await Task.Delay(700);
         int then=ground.Count();
         string how;
         try{var (r,_,_,said)=await work;how=said;}catch(Exception e){how=e.GetType().Name;}
         await Task.Delay(900);
-        var got=ground.Since(before);int late=ground.Count()-then;
+        var got=ground.Since(before);int late=Math.Max(ground.Count()-then,pressed.Count-sent);
         bool start=got.Length<=want.Length && got.SequenceEqual(want.Take(got.Length));
         return (start && (late==0 || !running),$"{(running?"cut":"over before")} by {(mouse?"the mouse":"“stop”")}, “{request}”, reached: {string.Join(", ",got)}, {late} afterwards. {how}");
     }

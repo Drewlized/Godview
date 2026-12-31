@@ -48,6 +48,8 @@ internal interface IFastWorld{
     // The same out of the reading that the plan was made from, when one short look says that the control is still at
     // that place. Never the last word: right before a press everything is read again.
     Task<FastSeen> Glance(FastTarget target,CancellationToken token)=>Task.FromResult(new FastSeen(SceneMatch.Stale));
+    // Whether the window shows other names now than right before the last press. Some windows, such as Settings, send no signal.
+    Task<bool> Differs(CancellationToken token)=>Task.FromResult(false);
     // A page can bring up buttons by itself while it loads.
     bool Web=>false;
     // By name and kind alone, before anything is on the screen. Never the last word.
@@ -363,7 +365,8 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
                 }
                 if(seen!=before && (inbox.QuietMs>=StillMs || spent>=MotionMs))return FastWhy.None;
                 if(seen==before && spent>=NoChangeMs)return FastWhy.NoChange;
-                await Next(seen,seen==before?(int)(coming==null || spent>=LookMs?NoChangeMs-spent:LookMs-spent):StillMs);
+                if(seen==before && spent>=LookMs && await world.Differs(token))return FastWhy.None;
+                await Next(seen,seen!=before?StillMs:spent<LookMs?(int)(LookMs-spent):(int)Math.Min(LookMs,Math.Max(1,NoChangeMs-(Active-start))));
                 continue;
             }
             bool? holds=await Holds(proof);

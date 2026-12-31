@@ -34,7 +34,7 @@ $bad=$false
 foreach($round in 1,2){foreach($app in $apps){
     $env:ORBIT_SPEED_BEFORE=$app.Which -eq 'before' ? '1' : '0'
     $out=New-Item -ItemType Directory -Path "$($app.Work)/round-$round"
-    $p=Start-Process "$($app.Work)/app/DrewOrbit.exe" -ArgumentList '--disposable' -WorkingDirectory $out -PassThru -WindowStyle Hidden
+    $p=Start-Process "$($app.Work)/app/Godview.exe" -ArgumentList '--disposable' -WorkingDirectory $out -PassThru -WindowStyle Hidden
     if(!$p.WaitForExit(300000)){$p.Kill();$bad=$true}
     "== $($app.Which), round $round";Get-Content -Encoding utf8 "$out/verification.txt"
     if((Get-Content "$out/verification.txt")[-1] -ne 'PASS press speed'){$bad=$true}

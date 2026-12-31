@@ -37,6 +37,6 @@ try{
 }finally{
     $env:ORBIT_FAST_HELPER=$before
     # The launcher leaves its process behind after a timeout. Stop only ours.
-    Get-Process DrewOrbit -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq (Join-Path $work 'app/DrewOrbit.exe').Replace('/','\')} | ForEach-Object {Stop-Process -Id $_.Id}
+    Get-Process DrewOrbit -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq (Join-Path $work 'app/Godview.exe').Replace('/','\')} | ForEach-Object {Stop-Process -Id $_.Id}
     Pop-Location
 }
