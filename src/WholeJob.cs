@@ -249,12 +249,15 @@ internal static class WholeJob
         var done=pressed.Select(p=>Key(p).Trim()).ToHashSet();var taken=new HashSet<string>();var said=new List<string>();var before=new List<string>();
         foreach(string part in parts){
             if(pick.Match(part) is not {Success:true} m)return null;
-            // "Check" is mostly looking, and "press Ctrl and S" is keys. Neither has a control with that name, so they fall out below.
-            string whole=Bare(m.Groups["what"].Value);bool turns=m.Groups["verb"].Value.ToLowerInvariant() is not ("press" or "click" or "tap" or "hit" or "push");
+            // "Press Ctrl and S" is keys. No control has that name, so it falls out below.
+            string whole=Bare(m.Groups["what"].Value);bool looks=m.Groups["verb"].Value.Equals("check",StringComparison.OrdinalIgnoreCase),turns=m.Groups["verb"].Value.ToLowerInvariant() is not ("press" or "click" or "tap" or "hit" or "push");
             (Choice? One,string Name,bool Done) Find(string words){
                 foreach(string way in Ways(words)){
-                    var fits=shown.Where(s=>s.Kind is "Button" or "CheckBox" or "RadioButton" && Key(s.Label).Trim()==way).ToArray();
-                    if(fits.Length>1)return (null,"",false);
+                    // A link or an entry of the same name counts, too. Then only the model can tell which one is meant.
+                    var fits=shown.Where(s=>s.Kind is not ("Text" or "Image" or "Group" or "Pane") && Key(s.Label).Trim()==way).ToArray();
+                    if(fits.Length>1 || fits.Length==1 && fits[0].Kind is not ("Button" or "CheckBox" or "RadioButton"))return (null,"",false);
+                    // "Check the price" is looking. Only a box is checked.
+                    if(looks && fits.Length==1 && fits[0].Kind!="CheckBox")return (null,"",false);
                     if(done.Contains(way))return (fits.FirstOrDefault(),fits.Length==1?fits[0].Label.Trim():way,true);
                     if(fits.Length==1)return (fits[0],fits[0].Label.Trim(),false);
                 }

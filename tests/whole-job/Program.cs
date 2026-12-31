@@ -298,7 +298,7 @@ foreach (string q in new[] {
 // The next named control without the model.
 var choiceType = app.GetType("DrewOrbit.WholeJob+Choice", true)!;
 string Next(string goal, string shown, params string[] pressed) {
-    var list = shown.Split(';').Select((s, i) => Activator.CreateInstance(choiceType, [(i + 1).ToString(), s[0] switch { 'b' => "Button", 'c' => "CheckBox", _ => "RadioButton" }, s[2..].TrimEnd('*'), s.EndsWith('*')])).ToArray();
+    var list = shown.Split(';').Select((s, i) => Activator.CreateInstance(choiceType, [(i + 1).ToString(), s[0] switch { 'b' => "Button", 'c' => "CheckBox", 'l' => "Hyperlink", 't' => "Text", _ => "RadioButton" }, s[2..].TrimEnd('*'), s.EndsWith('*')])).ToArray();
     var typed = Array.CreateInstance(choiceType, list.Length); list.CopyTo(typed, 0);
     return Call("WholeJob", "NextNamed", goal, typed, pressed) is { } r ? (string)r.GetType().GetProperty("Id", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.GetValue(r)! is { Length: > 0 } id ? id : "done " + r.GetType().GetProperty("Label", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.GetValue(r) : "model";
 }
@@ -363,6 +363,18 @@ foreach (var (goal, inner) in new[] {
 }) Refused(goal, inner, titles: ["note.txt - Notepad"], texts: ["x total"], front: "text file");
 foreach (string q in new[] { "Which of these files is eating all my space? Get rid of that one.", "Put the prices in this list in order, cheapest on top.", "Close everything I don't need for writing, but don't lose anything.", "Pack the invoices from November together so I can send them to someone.", march, "close all the other windows, I just need the recipe for cooking" }) Check(Maybe(q), "worth a plan: " + q);
 foreach (string q in new[] { "close the door behind you when you leave everything", "they close everything here at eight in the evening for the night", "did you close everything I don't need?", "close everything I don't need and shut down the computer", "get rid of the email from Bo in my list please", "order the largest pizza on this list for me", "get rid of all my photos in downloads and documents" }) Check(!Maybe(q), "keeps its old way: " + q);
+// From the second look of the review.
+foreach (var (goal, from, to, ok) in new[] {
+    ("Move the PDFs in downloads to documents", "documents", "downloads", false), ("Move the PDFs in downloads to documents", "downloads", "documents", true), ("Move the PDFs in downloads to documents", "here", "downloads", false),
+    ("put all the PDFs from my downloads in documents", "downloads", "documents", true), ("put all the PDFs from my downloads in documents", "documents", "downloads", false), ("get the PDFs out of here and onto the desktop", "here", "desktop", true),
+    ("I need all the PDFs from downloads in one folder named Receipts please", "downloads", "new folder", true),
+}) Check((Read(goal, S($$"""{"do":"files","action":"move","which":"all PDFs","in":"{{from}}","to":"{{to}}","name":"Receipts"}"""), front: "folder").Raw.Length == 1) == ok, $"{goal}: {from} to {to}");
+Check(Next("Check the price and press ok", "b:Price;b:OK") == "model" && Next("check the size and the color, then press ok", "b:Size;b:Color;b:OK") == "model" && Next("Check gift wrap and press ok", "c:Gift wrap;b:OK") == "1", "check is only for boxes");
+Check(Next("Choose large and press ok", "l:Large;b:Large;b:OK") == "model" && Next("Choose large and press ok", "l:Large;b:OK") == "model" && Next("Choose large and press ok", "t:Large;r:Large;b:OK") == "2", "a link or entry of the same name counts");
+foreach (string goal in new[] { "add everything small to this note", "make everything on this list shorter", "make everything bigger on this page" }) Refused(goal, """{"do":"text_size","way":"bigger"}""");
+foreach (string goal in new[] { "Everything's tiny, make it bigger", "make everything bigger please", "the letters on this screen are too small", "everything is way too small for me" }) Check(Read(goal, S("""{"do":"text_size","way":"bigger"}""")).Raw.Length == 1, "text size: " + goal);
+foreach (string q in new[] { "so she said please put the files in the folder and leave", "and I told them now put the list in the folder on my desk" }) Check(!Maybe(q), "keeps its old way: " + q);
+Check(Asks("CC no.", "12") && Asks("Kartennummer", "12"), "asks first in other words");
 string Sum(string s) => ((decimal?)Call("JobPlan", "Work", s))?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-";
 foreach (var (sum, want) in new[] { ("2 + 3 * 4", "14"), ("(2 + 3) * 4", "20"), ("1,200 / 4", "300"), ("-3 + 5", "2"), ("4 / 0", "-"), ("2 +", "-"), ("2 ^ 3", "-"), ("System", "-"), ("((2)", "-") }) Check(Sum(sum) == want, $"{sum} = {Sum(sum)}");
 string[] Both(string a, string b, string keep) => (string[])Call("JobPlan", "Compare", a, b, keep)!;

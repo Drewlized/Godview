@@ -175,9 +175,9 @@ public static partial class Desktop
     /// <summary>The same with their numbers, and whether each is chosen already.</summary>
     internal static WholeJob.Choice[] Choices(IntPtr h){
         try{
-            return [..RequireView(h).Items.Select((i,n)=>(Item:i,Id:(n+1).ToString())).Where(x=>x.Item.Kind is "Button" or "CheckBox" or "RadioButton").Select(x=>{
+            return [..RequireView(h).Items.Select((i,n)=>(Item:i,Id:(n+1).ToString())).Select(x=>{
                 bool on=false;
-                try{on=x.Item.Element.TryGetCurrentPattern(TogglePattern.Pattern,out var t) && ((TogglePattern)t).Current.ToggleState==ToggleState.On || x.Item.Element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var s) && ((SelectionItemPattern)s).Current.IsSelected;}catch(Exception e)when(TextGone(e)){}
+                if(x.Item.Kind is "CheckBox" or "RadioButton")try{on=x.Item.Element.TryGetCurrentPattern(TogglePattern.Pattern,out var t) && ((TogglePattern)t).Current.ToggleState==ToggleState.On || x.Item.Element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var s) && ((SelectionItemPattern)s).Current.IsSelected;}catch(Exception e)when(TextGone(e)){}
                 return new WholeJob.Choice(x.Id,x.Item.Kind,Shown(x.Item),on);
             })];
         }

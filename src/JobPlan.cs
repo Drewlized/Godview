@@ -67,6 +67,8 @@ internal static class JobPlan
             string rest=Regex.Replace(Regex.Replace(text,@"[,;.]?\s*(?:but |and )?(?:don['’]?t|do not|without) (?:lose|losing|delete|deleting) \w+\b","",Loose),@"\bclose\b|\bi (?:don['’]?t|do not) need\b","",Loose);
             return text.Length<=500 && !others.IsMatch(rest) && !Regex.IsMatch(text,@"^\W*(?:why|when|how|did|does|i|he|she|they)\b",Loose);
         }
+        // "She said please put them in the folder" tells what somebody wants from somebody.
+        if(Regex.IsMatch(q,@"\b(?:i|he|she|we|they|you|people|my \w+) (?:just |already |have |had )?(?:said|told|asked|says|tells|asks|tell|ask)\b",Loose))return false;
         if(Regex.IsMatch(q,@"^\W*(?:why|when|where|who (?:is|are|was)|how (?:do|does|did|can|could|come|is|are|should)|did|does|have you|are you)\b",Loose))return false;
         return q.Length is >=20 and <=500 && q.Count(c=>c==' ')>=5 && !others.IsMatch(q) && !Intent.IsDiscussion(q) && order.IsMatch(q) && Regex.IsMatch(q,@"\b"+Things+@"\b",Loose);
     }
@@ -168,7 +170,7 @@ internal static class JobPlan
         ["same_spelling"]=@"\b(?:spell\w*|misspell\w*|typos?|same way|written|wrong)\b",["cut_out"]=@"\b(?:cut|crop|just the|only the|on its own|by itself)\b",
         ["sign"]=@"\b(?:signs?|posters?|banners?|labels?|notices?|cards?)\b",["side_by_side"]=@"\b(?:side by side|next to|beside|left|right)\b"};
     static bool AskedFor(string kind,string goal,Seen seen)=>kind switch{
-        "text_size"=>Regex.IsMatch(goal,@"\b(?:windows|screen|display|monitor|everywhere|everything|pc|computer|laptop|system)\b|\beverything['’]s\b",Loose) && Regex.IsMatch(goal,@"\b(?:text|letters?|font|words|writing|print|everything|tiny|small|big|bigger|smaller|larger)\b",Loose),
+        "text_size"=>Regex.IsMatch(goal,@"\b(?:windows|screen|display|monitor|everywhere|pc|computer|laptop|system)\b|\beverything(?:['’]s| is| looks)?(?: (?:so|too|way|much|a (?:bit|little)|really|very))*(?: too)? (?:tiny|small|smaller|big|bigger|large|larger)\b(?! (?:in|on|to|from|of) (?:this|that|my|the) (?:note|list|page|text|letter|document|file)\b)",Loose) && Regex.IsMatch(goal,@"\b(?:text|letters?|font|words|writing|print|everything|tiny|small|big|bigger|smaller|larger)\b",Loose),
         "files"=>Regex.IsMatch(goal,@"\b(?:"+FileNouns+@")\b",Loose) || seen.Front=="folder" && Regex.IsMatch(goal,@"\b(?:these|those|them|this|everything|stuff|newest|latest|biggest|largest|oldest|smallest)\b",Loose),
         "close_windows"=>Clears(goal),
         "cut_out"=>seen.Front=="picture" && Regex.IsMatch(goal,Asked[kind],Loose),
@@ -181,7 +183,7 @@ internal static class JobPlan
     }
     static bool Speaks(string goal,string name)=>name.Trim().Length>1 && Regex.IsMatch(goal,@"\b"+Regex.Escape(name.Trim())+@"\b",Loose);
     /// <summary>A box or a value that asks first, although nothing is sent: a page can read what is typed before anyone presses a button.</summary>
-    internal static bool Delicate(PlainStep s)=>s.Fields.Any(f=>Regex.IsMatch(f.Box,@"\b(?:card|iban|bic|bank|account (?:no|num\w*)|routing|sort code|cv[vc]2?|security code|expir\w*|passport|ssn|social security|national insurance|identity|id(?: (?:no|num\w*|card))?|licen[cs]e|insurance|health|medical|allerg\w*|diagnos\w*|medic\w*|doctor|disabilit\w*|condition|symptoms?|blood|tax|salary|income|birth\w*|gender|religion|pin|code)\b",Loose) ||
+    internal static bool Delicate(PlainStep s)=>s.Fields.Any(f=>Regex.IsMatch(f.Box,@"\b(?:cc|card|karte\w*|tarjeta|carte|konto\w*|iban|bic|bank|account (?:no|num\w*)|routing|sort code|cv[vc]2?|security code|expir\w*|passport|ssn|social security|national insurance|identity|id(?: (?:no|num\w*|card))?|licen[cs]e|insurance|health|medical|allerg\w*|diagnos\w*|medic\w*|doctor|disabilit\w*|condition|symptoms?|blood|tax|salary|income|birth\w*|gender|religion|pin|code)\b",Loose) ||
         f.Value.Count(char.IsDigit)>=12 || Regex.IsMatch(f.Value,@"\b\d{3}-\d{2}-\d{4}\b|\b[A-Z]{2}\d{2}[A-Z0-9 ]{11,}\b"));
     /// <summary>The steps, or why the answer is not used. No steps and no reason: the model says that this list can't do it.</summary>
     internal static (PlainStep[] Steps,string Why) Read(string json,string goal,Seen seen){
@@ -321,6 +323,10 @@ internal static class JobPlan
                             if(!to.Equals(name,StringComparison.OrdinalIgnoreCase))return No($"The request does not name the place “{to}”.");
                             to="new folder";
                         }
+                        // "In downloads to documents": what stands behind "to" is where they go, never where they come from.
+                        bool Behind(string place)=>Regex.IsMatch(goal,@"\b(?:to|into|onto) (?:(?:my|the|a|our) )?(?:(?:new )?folder (?:called |named )?)?"+Regex.Escape(place)+@"\b",Loose);
+                        const string places=@"\b(?:to|into|onto) (?:(?:my|the|our) )?(?:desktop|downloads?|documents?|pictures|photos|videos|music|one ?drive)\b";
+                        if(from!="here" && Behind(from) && !from.Equals(to,StringComparison.OrdinalIgnoreCase) || Speaks(goal,to) && !Behind(to) && (Regex.IsMatch(goal,places,Loose) || Regex.IsMatch(goal,@"\b(?:from|out of) (?:(?:my|the|our) )?"+Regex.Escape(to)+@"\b",Loose)))return No($"The files do not go to “{to}”. Look again which place stands behind to.");
                         if(Regex.IsMatch(to,"^same",Loose) && action=="move")return No("Moving needs another folder.");
                         var step=new PlainStep("files"){Action=action,Which=which,In=from,To=to,Name=name,Keep=action=="rename"?Regex.Match(Say(e,"order"),@"\b(?:oldest|newest)\b",Loose).Value.ToLowerInvariant() is {Length:>0} order && Speaks(goal,order)?order:"":""};
                         // "Trip 1", "trip 2" and so on are one step for all of them.
