@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 namespace DrewOrbit;
 
 /// <summary>
-/// One change that Godview made and checked. Kinds: "move", "copy", "folder", "cells", "setting", "text",
+/// One change that Godview made and checked. Kinds: "move", "copy", "folder", "cells", "document", "setting", "text",
 /// and "none" for what can't be put back. Add one for each file, range or setting, right after the change.
 /// </summary>
 internal sealed record UndoStep(string Kind,string Say,string? From=null,string? To=null,string? Before=null,string? After=null,string? Why=null)
@@ -39,7 +39,8 @@ internal static class UndoLog
     internal const int Capacity=10;
     internal static readonly TimeSpan Kept=TimeSpan.FromHours(12);
     internal static Func<DateTimeOffset> Clock=()=>DateTimeOffset.UtcNow;
-    internal static readonly ConcurrentDictionary<string,Func<UndoStep,CancellationToken,Task<string?>>> Ways=new(StringComparer.Ordinal);
+    internal static readonly ConcurrentDictionary<string,Func<UndoStep,CancellationToken,Task<string?>>> Ways=new(StringComparer.Ordinal){
+        ["move"]=UndoFiles.MoveBack,["copy"]=UndoFiles.RemoveCopy,["folder"]=UndoFiles.RemoveFolder};
     static readonly object gate=new();
     static readonly List<UndoJob> jobs=new();
     static readonly UndoJob ignored=new("",default);
@@ -62,8 +63,12 @@ internal static class UndoLog
             if(jobs.Count>Capacity)jobs.RemoveAt(0);
         }
     }
+    /// <summary>The job of the request that runs now, and back to it when its question is answered. "Undo that" then takes back all of it.</summary>
+    internal static UndoJob? Current=>ReferenceEquals(current.Value,ignored)?null:current.Value;
+    internal static void Resume(UndoJob? job){if(job==null)return;current.Value=job;lock(gate)latest=job;}
     /// <summary>Changes made while putting a job back are not a new job.</summary>
     internal static void Undoing(UndoJob job){current.Value=ignored;lock(gate)latest=job;}
+    internal static string? Stamp(string path)=>UndoFiles.Stamp(path);
     internal static void Clear(){lock(gate){jobs.Clear();latest=null;}}
 
     /// <summary>The newest job that has something to put back, and whether nothing was asked after it.</summary>

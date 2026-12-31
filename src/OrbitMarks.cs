@@ -50,8 +50,8 @@ public static partial class Desktop {
         return new(screen,p,moving?"":text.Replace("\\n","\n"),cmd.Contains("small")?22:cmd.Contains("big")?52:36,cmd.Contains("white")?Color.White:cmd.Contains("yellow")?Color.Gold:Color.Cyan,cmd.Contains("underline"));
     }
     [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr h,uint mode);
-    internal static void DrawOutline(Graphics g,Mark mark,Rectangle area){
-        using var pen=new Pen(mark.Ink,4);
+    internal static void DrawOutline(Graphics g,Mark mark,Rectangle area,float thick=4){
+        using var pen=new Pen(mark.Ink,thick);
         if(mark.Shape=="circle")g.DrawEllipse(pen,area);else g.DrawRectangle(pen,area);
     }
     sealed class LabelPlate:LabelSurface{
@@ -75,12 +75,13 @@ public static partial class Desktop {
             BackColor=TransparencyKey=Color.Magenta;
             Font=new Font("Segoe UI",m.Size,FontStyle.Bold,GraphicsUnit.Pixel);
             var b=m.Panel.Bounds;var s=F.TextRenderer.MeasureText(m.Text,Font,new Size(b.Width-50,b.Height-50),F.TextFormatFlags.WordBreak);
+            double scale=LabelSurface.ScaleAt(b);
             int w=Math.Min(s.Width+36,b.Width),h=Math.Min(s.Height+28,b.Height);
-            if(m.Shape!=""){w=m.Shape=="circle"?100:148;h=m.Shape=="circle"?100:88;}
+            if(m.Shape!=""){w=GuideLayout.At(scale,m.Shape=="circle"?100:148);h=GuideLayout.At(scale,m.Shape=="circle"?100:88);}
             var r=new Rectangle(Math.Clamp(m.Position.X-w/2,b.Left,b.Right-w),Math.Clamp(m.Position.Y-h/2,b.Top,b.Bottom-h),w,h);
             if(m.Shape!="" && (Math.Abs(r.Left+w/2-m.Position.X)>1 || Math.Abs(r.Top+h/2-m.Position.Y)>1))throw Error("Point farther from the display edge so the shape fits.");
             Bounds=r;
-            Paint+=(_,e)=>{var g=e.Graphics;if(m.Shape!=""){DrawOutline(g,m,new Rectangle(5,5,Width-10,Height-10));return;}using var plate=new SolidBrush(Color.FromArgb(10,19,32));g.FillRectangle(plate,1,1,Width-2,Height-2);
+            Paint+=(_,e)=>{var g=e.Graphics;if(m.Shape!=""){int edge=GuideLayout.At(scale,5);DrawOutline(g,m,new Rectangle(edge,edge,Width-2*edge,Height-2*edge),(float)(4*scale));return;}using var plate=new SolidBrush(Color.FromArgb(10,19,32));g.FillRectangle(plate,1,1,Width-2,Height-2);
                 F.TextRenderer.DrawText(g,m.Text,Font,new Rectangle(16,9,Width-32,Height-16),m.Ink,F.TextFormatFlags.WordBreak|F.TextFormatFlags.NoPrefix);
                 if(m.Line){using var pen=new Pen(Color.Gold,4);g.DrawLine(pen,16,Height-10,Width-16,Height-10);}
             };

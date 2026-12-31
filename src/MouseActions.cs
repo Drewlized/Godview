@@ -436,7 +436,7 @@ public static partial class Desktop
 
     // The menu after a right-click is a small window of its own. Not every app lists it under the window it belongs to.
     static IntPtr[] OpenMenus(IntPtr h){
-        if(!LongerJobs.On)return [];
+        if(!LongerJobs.On && !menusToo)return [];
         var found=new List<IntPtr>();
         EnumWindows((w,_)=>{
             if(MenuOf(h,w))found.Add(w);
@@ -463,5 +463,5 @@ public static partial class Desktop
         return pid==owner && (thread==other || GetForegroundWindow()==h);
     }
     /// <summary>The menu that a right-click opened is in front. Bringing the window itself forward would close it.</summary>
-    internal static bool FrontIsMenuOf(IntPtr h)=>LongerJobs.On && MenuOf(h,GetForegroundWindow());
+    internal static bool FrontIsMenuOf(IntPtr h)=>(LongerJobs.On || menusToo) && MenuOf(h,GetForegroundWindow());
 }

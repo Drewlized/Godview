@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <RootNamespace>DrewOrbit</RootNamespace>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs"/>
+    <Compile Include="../../src/SettingsPages.cs;../../src/OpenShortcut.cs;../../src/Edition.cs;../../src/SettingsPanel.xaml.cs;../../src/SettingsTiles.cs;../../src/LookPicks.cs;../../src/NewAbilities.cs"/>
+    <Page Include="../../src/SettingsPanel.xaml" Link="SettingsPanel.xaml"/>
+  </ItemGroup>
+</Project>

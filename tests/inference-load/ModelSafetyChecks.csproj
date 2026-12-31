@@ -7,8 +7,11 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/AppPaths.cs" Link="AppPaths.cs" />
+    <Compile Include="../../src/OldName.cs" Link="OldName.cs" />
     <Compile Include="../../src/ModelStore.cs" Link="ModelStore.cs" />
     <Compile Include="../../src/ModelInstaller.cs" Link="ModelInstaller.cs" />
+    <Compile Include="../../src/HushModel.cs" Link="HushModel.cs" />
+    <Compile Include="../../src/PackedBlocks.cs" Link="PackedBlocks.cs" />
     <Compile Include="../../src/ModelSafety.cs" Link="ModelSafety.cs" />
     <Compile Include="../../src/LocalModelSetup.cs" Link="LocalModelSetup.cs" />
     <EmbeddedResource Include="../../src/strong-models.txt" LogicalName="models.sha256" />

@@ -128,7 +128,7 @@ public sealed class Gestures : Window
     string? selectedDisplay;
     bool updatingDisplays;
     long nextLayoutCheck;
-    static readonly string DirectionFile=Path.Combine(AppPaths.LocalDataRoot,"Drew Orbit","hand-direction.json");
+    static string DirectionFile=>AppPaths.Data("hand-direction.json");
     static GestureDisplay[] ReadDisplays()=>GestureDisplayLayout.Order(System.Windows.Forms.Screen.AllScreens
         .Select(s=>new GestureDisplay(s.DeviceName,s.Bounds,s.Primary)).ToArray());
     void RefreshDisplays()

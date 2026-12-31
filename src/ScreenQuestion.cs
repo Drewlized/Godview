@@ -25,6 +25,13 @@ internal static class ScreenQuestion
     static readonly Regex Next=new(@"(?:[.?!;]\s+(?:(?:if (?:it is|it isn[’']?t|so|not|yes|no)|and|then|please|now|ok|okay|go ahead and|(?:can|could|would|will) you|i want you to)[, ]+)*(?:"+Verbs+@"|select|zoom|get rid|cancel|accept)\b(?! i\b)|,\s+(?:please )?"+Verbs+@" (?:it|this|that|them|these|those)\b)",I);
     static readonly Regex OwnSteps=new(@"^(?:(?:hey|ok|okay|so|and|um|uh|please|orbit|godview|now|well|wait)[, ]+)*(?:how (?:do|can|would|should) i|where (?:do|can|should|would) i|what happens|should i|why)\b",I);
     static readonly Regex Sum=new(@"\b\d[\d.,]* ?(?:times|plus|minus|divided by|multiplied by|x|\*|\+|percent of|% of) ?\d",I);
+    // In a chat, small models take the person's own messages for the other one's. Who wrote what is counted instead.
+    static string Writers(ScreenNotes notes,string question){
+        var from=notes.Rows.Where(r=>r.Length==2 && r[0].Text.Length is >0 and <40 && ScreenFacts.Read(r[1].Text) is {Kind:"time"}).Select(r=>r[0].Text).ToArray();
+        if(!from.Contains("You"))return "";
+        var missing=Regex.Matches(question,@"(?<!^)\b\p{Lu}\p{L}{2,}").Select(m=>m.Value).Where(n=>!from.Any(f=>f.Contains(n,StringComparison.OrdinalIgnoreCase))).Distinct().ToArray();
+        return "The messages here are from "+string.Join(" and ",from.Distinct().Select(f=>f=="You"?"the person who asks (“You”)":f))+"."+string.Concat(missing.Select(n=>$" None is from {n}."))+"\n";
+    }
     internal enum Sort{No,Maybe,Yes}
     internal static Sort About(string q){
         q=q.Trim();
@@ -78,7 +85,7 @@ You are Godview. You answer spoken questions about a picture of one window, or a
         string grammar=points || notes.Rows.Length>=6 && !Pictures(notes).Any() && notes.Pieces.All(p=>p.Named)?Grammar.Replace(" | \"look|\"",""):Grammar;
         // "Who wrote Hamlet?" gets "none" too. It goes the ordinary way at once, so nothing more is written.
         if(before==null && About(q)!=Sort.Yes)grammar=(Pictures(notes).Any() || Look.IsMatch(q)?grammar:grammar.Replace(" | \"look|\"","")).Replace("\"none|I can’t see \" text","\"none|\"");
-        return new Ask(Rules,notes.Text(q)+Earlier(before)+ScreenFacts.For(notes,q)+(points?$"The person points at: {under!.Line()}\n":"")+$"Today is {today??DateTime.Now:dddd, d MMMM yyyy}.\nQuestion: "+q,grammar,null,points?under!.Box:default,points?under!.Text:"");
+        return new Ask(Rules,notes.Text(q)+Earlier(before)+Writers(notes,q)+ScreenFacts.For(notes,q)+(points?$"The person points at: {under!.Line()}\n":"")+$"Today is {today??DateTime.Now:dddd, d MMMM yyyy}.\nQuestion: "+q,grammar,null,points?under!.Box:default,points?under!.Text:"");
     }
     static string Earlier(Before? b)=>b==null?"":$"Just before, the person asked: {b.Question}\nYou answered: {b.Answer}\n";
     static ScreenNotes.Piece[] Pictures(ScreenNotes notes)=>notes.Pieces.Where(p=>p.Kind=="Image" && p.Box.Width>=40 && p.Box.Height>=40).ToArray();

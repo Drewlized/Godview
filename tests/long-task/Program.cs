@@ -73,6 +73,8 @@ Check(LongTask.Mark(Tree(rows), null)is { Length: 129 } mark && !mark.Contains("
 
 // What the planner and the person are told.
 {
+    Check(LongTask.Unfinished(["Click Library."], "Why.") == "I did one step: Click Library. The rest isn’t done. Why.", "A model that fails after one step");
+    Check(LongTask.Unfinished(["A", "B", "C", "D"], "Why.") == "I did 4 steps. The last ones: B; C; D. The rest isn’t done. Why.", "And after several");
     var job = new LongTask(); job.Saw("a"); job.Did("click", Next); job.Saw("a");
     Check(job.Log()[0] == Next + " (nothing visible changed)", "The planner hears that a step showed nothing");
     Check(job.Doubt("Photo 9 is left.") && job.Log()[^1].Contains("Photo 9") && !job.Doubt("Still."), "One second try after a doubtful finish, then it says so");
