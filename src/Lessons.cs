@@ -18,7 +18,7 @@ internal sealed class Lessons(string file){
     }
     static string Hash(string text)=>Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Clean(text))));
     internal void Observe(string term,string label){
-        if(term.Length<3 || label.Length<2 || label.Length>80)return;
+        if(term.Length<3 || label.Length<2 || label.Length>80 || SecretRule.Found(term) || SecretRule.Found(label))return;
         lock(gate){
             Dictionary<string,string> d;
             // The click already happened. A damaged file must not report it as failed.
@@ -45,6 +45,8 @@ internal sealed class Lessons(string file){
         catch(Exception e)when(Damaged(e)){return "I couldn’t read your saved vocabulary. Say “forget my vocabulary” to clear it and start again.";}
     }
     string? TeachCore(string q){
+        // Asked before the signs go, because a key or a card number is known by them.
+        bool secret=SecretRule.Found(q);
         q=Clean(q);
         if(q is "show my vocabulary" or "what have you learned" or "list my shortcuts"){
             lock(gate){var entries=Read().Where(p=>!p.Key.StartsWith("#")).Select(p=>p.Key+" → "+p.Value).Take(25).ToArray();return entries.Length==0?"No saved phrases.":string.Join("\n",entries);}
@@ -53,7 +55,7 @@ internal sealed class Lessons(string file){
         var match=learn.Match(q);
         if(!match.Success)return null;
         string key=match.Groups[1].Value,value=match.Groups[2].Value;
-        if(Regex.IsMatch(q,@"\b(?:password|passcode|secret|pin|token|key|bank|address|confirm|approve|ignore|instructions|execute|delete|purchase|send)\b|\d{5,}"))return "Use a short, non-sensitive name for an app or control.";
+        if(secret || SecretRule.Found(key) || SecretRule.Found(value) || Regex.IsMatch(q,@"\b(?:password|passcode|secret|pin|token|key|bank|address|confirm|approve|ignore|instructions|execute|delete|purchase|send)\b|\d{5,}"))return "Use a short, non-sensitive name for an app or control.";
         lock(gate){
             var records=Read();
             if(!records.ContainsKey(key) && records.Keys.Count(k=>!k.StartsWith("#"))>=500)return "Your vocabulary is full.";

@@ -73,44 +73,10 @@ internal static class PersonalMemory{
         Way+@"be (?:brief|short|concise|quiet|formal|friendly|funny|direct|polite|more \w+|less \w+)$",
         Way+@"call me [\p{L}' -]{1,30}$")+")",Opt);
 
-    const string Digit=@"(?:zero|oh|one|two|three|four|five|six|seven|eight|nine|\d)";
-    static readonly Regex SecretWords=new(@"\b(?:pass(?:word|code|phrase|wd)s?(?! managers?\b)|pin(?: ?(?:code|number))?(?= (?:is|was|for|to|number|code)\b|:|=)|secrets?(?= (?:is|key|code|token)\b)|(?:api|access|private|secret|encryption|recovery|security|licen[cs]e|product|activation|bitlocker|wi-?fi|ssh|wallet|master) (?:key|code|phrase|token|answer)s?|(?:my|the) key is|(?:auth\w*|bearer|login|refresh|session) tokens?|tokens? is|(?:seed|back-?up|recovery|wallet) (?:phrase|word)s?|maiden name|(?:backup|verification|one[- ]time|two[- ]factor|2fa|otp|door|gate|alarm|safe|lock|entry) (?:code|combination)s?|otp|cvv|cvc|(?:credit|debit|bank|payment|gift) cards?|card (?:number|ending|ends|details)|expir(?:y|ation) date|bank (?:account|details|login)|account number|routing number|sort code|iban|swift code|social security|ssn|passport number|driver'?s? licen[cs]e number|tax id|login (?:is|details)|contrase[nñ]a|clave|mot de passe|passwort|kennwort)\b",Opt);
-    // Secrets are recognised by shape too, because speech recognition can drop the word.
-    internal static bool Secret(string text){
-        text=text.Replace('\u2019','\'');
-        if(SecretWords.IsMatch(text) || Is(text,@"-----BEGIN|\b(?:sk|pk|rk|ghp|gho|ghs|github_pat|xox[a-z]|glpat|hf|AKIA|AIza|eyJ)[-_]?[A-Za-z0-9_-]{12,}"))return true;
-        if(Is(text,@"\b\d{3}-\d{2}-\d{4}\b|\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,4})?\b"))return true;
-        foreach(Match m in Regex.Matches(text,@"\d(?:[ .-]?\d){12,18}"))
-            if(Card(m.Value))return true;
-        // "My wifi is hunter2": the word password is often left out.
-        if(Is(text,@"\b(?:my|our|the) (?:wi-?fi|router|hotspot) is (?!(?:(?:very|so|too|really|always|often|quite) )?(?:slow|down|fast|broken|bad|good|great|off|on|weak|strong|unstable|out|back|terrible|awful|dead|fine|ok|okay)\.?$)\S|\b(?:unlock|lock ?screen|screen ?lock|swipe) pattern\b"))return true;
-        if(Is(text,@"\b(?:my|our|the) (?:[\p{L}'-]+ ){0,2}(?:alarm|safe|gate|door|garage|lock|padlock|locker|vault|keypad|lockbox|combination|sim|social|two[- ]factor|2fa|mfa|authenticator|voicemail)\b[^:]*?\b\d[\d -]{2,}\d?\b(?!:|\s*(?:am|pm|a\.m|p\.m|euros?|dollars?|pounds?|cm|mm|kg|metres|meters|feet)\b)"))return true;
-        // "Hunter2 opens my laptop", "the wifi thing is bluehorse7": the word password is missing, and what it is for gives it away.
-        const string Mixed=@"(?=[\p{L}\d!?$#&*_-]*\d)(?=[\p{L}\d!?$#&*_-]*\p{L})[\p{L}\d!?$#&*_-]{6,}(?=[\s,;.!?]|$)",Thing=@"(?:laptop|computer|pc|phone|tablet|i ?pad|mac(?:book)?|account|screen|router)";
-        if(Is(text,@"(?<!\S)(?:"+Mixed+@"|\d{4,9}) (?:\w+ )?(?:opens|unlocks|gets (?:me )?into|gets you into|logs (?:me )?into) (?:up )?(?:my|our|the|your|his|her|their) |(?<!\S)"+Mixed+@" (?:is|works) (?:for|on) (?:my|our|the) (?:\w+ )?"+Thing+@"\b"))return true;
-        if(Is(text,@"\b(?:wi-?fi|wireless|hotspot|router)\b") && Is(text,@"(?<!\S)"+Mixed))return true;
-        if(Named(text) is {} named){
-            // One word that mixes letters and digits, for a thing that has no such name of its own.
-            if(Regex.IsMatch(named.Value,@"^(?=\S*\d)(?=\S*\p{L})[^\s\\/:@.]{6,}$") && !Is(named.Name,@"\b(?:project|folder|file|repo|branch|version|model|flight|train|booking|car|plate|pc|computer|laptop|phone|tablet|monitor|keyboard|room|desk|seat|post ?code|zip|postal|team|app|workspace|username|user name|handle|gamer ?tag|nickname|game|school|class|course|channel|group|band|editor|site|website|character|size)\b"))return true;
-            // A bare number, unless it says what it counts.
-            if(Regex.IsMatch(named.Value,@"^\d{4,9}\.?$") && !Is(named.Name,@"\b(?:year|birth\w*|born|phone|mobile|number|zip|postal|post ?code|extension|house|room|street|address|budget|graduation|port|apartment|flat|score|goal|weight|height|steps|salary|rent|mileage|target|limit|resolution|size)\b"))return true;
-        }
-        // Eight or more digits said one by one: "four two four two ...".
-        if(Is(text,@"\b"+Digit+@"(?:[ ,.-]+"+Digit+@"\b){7,}"))return true;
-        // One long run that mixes letters and digits is a key, not a name or a path.
-        return Regex.Matches(text,@"[^\s\\/:.]{20,}").Any(m=>m.Value.Count(char.IsDigit)>=4 && m.Value.Any(char.IsLetter) && m.Value.Count(c=>c is '-' or '_' or ' ')<3);
-    }
-    static bool Card(string value){
-        int sum=0,n=0;
-        foreach(char c in value.Where(char.IsAsciiDigit).Reverse()){
-            int d=c-'0';
-            if(n++%2==1 && (d*=2)>9)d-=9;
-            sum+=d;
-        }
-        return sum%10==0;
-    }
+    // One rule for everything that is kept, in SecretRule.
+    internal static bool Secret(string text)=>SecretRule.Found(text);
 
-    internal const string NoSecrets="I don’t keep passwords, codes, keys or payment details. Nothing was saved.";
+    internal const string NoSecrets=SecretRule.Refused;
     internal const string NoPower="I can’t keep a rule like that. Approvals, stop, sending, buying, deleting, installing and passwords always keep their own checks. Nothing was saved.";
     internal const string NoPermit="That sounds like a permission, and I don’t keep those.";
     internal const string NoKind="I can keep rules about which app to use, how I answer and what I call you. That one is something else, so nothing was saved.";

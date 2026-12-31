@@ -188,7 +188,9 @@ public partial class Popup
             if(preferencesLoadFailed && File.Exists(PrefFile))
                 recoveryBackup=PreserveCorruptPreferences(PrefFile);
             var speaker=savedVoiceUnavailable?savedVoiceIdentity:voice.Selected;
-            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,savedMouseSpeed,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true,FollowWindowsMotion.IsChecked==true,chosenPace?.ToString(),replyChoice,savedShortcut,voice.Loudness,openingChoice,largeAi,aiChosen,string.Join(",",startNo),barScale,QuietCalls:quietCalls,SaveBattery:saveBattery,MemoryOff:memoryOff);
+            // This file is plain text. The style still counts until Godview closes.
+            bool secret=SecretRule.Found(ReplyStyle.Text) && SecretRule.Valued(ReplyStyle.Text);
+            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,savedMouseSpeed,secret?"":ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true,FollowWindowsMotion.IsChecked==true,chosenPace?.ToString(),replyChoice,savedShortcut,voice.Loudness,openingChoice,largeAi,aiChosen,string.Join(",",startNo),barScale,QuietCalls:quietCalls,SaveBattery:saveBattery,MemoryOff:memoryOff);
             AtomicWritePreferences(PrefFile,JsonSerializer.Serialize(prefs));
             if(recoveryBackup!=null)
             {
@@ -198,6 +200,10 @@ public partial class Popup
                 SettingsStatus.ToolTip=recoveryBackup;
             }
             else if(SettingsStatus!=null && SettingsStatus.Text.StartsWith("Could not save",StringComparison.Ordinal))SettingsStatus.Text="";
+            if(SettingsStatus!=null){
+                const string kept="“How to answer” isn’t saved while there is a password or a code in it.";
+                if(secret)SettingsStatus.Text=kept;else if(SettingsStatus.Text==kept)SettingsStatus.Text="";
+            }
             if(VoiceStatus!=null && VoiceStatus.Text.StartsWith("Could not save",StringComparison.Ordinal))VoiceStatus.Text="";
             return true;
         }

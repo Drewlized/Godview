@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/TaskHistory.cs" />
+    <Compile Include="../../src/SecretRule.cs" />
   </ItemGroup>
 </Project>

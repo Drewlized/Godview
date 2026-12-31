@@ -8,6 +8,7 @@
   <ItemGroup>
     <Compile Include="../../src/MemoryStore.cs" />
     <Compile Include="../../src/Lessons.cs" />
+    <Compile Include="../../src/SecretRule.cs" />
     <Compile Include="../../src/AppPaths.cs" />
     <Compile Include="../../src/OldName.cs" />
   </ItemGroup>

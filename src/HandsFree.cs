@@ -141,7 +141,7 @@ public partial class Popup
                     });
                 },token);
             }finally{Opacity=1;}
-            if(!check && ordinary && learnFrom!=null)try{Lessons.Mine.Observe(learnFrom,item.Label);}catch(System.IO.IOException){}catch(UnauthorizedAccessException){}
+            if(!check && ordinary && learnFrom!=null && !Desktop.KeepsNothing(board.Window))try{Lessons.Mine.Observe(learnFrom,item.Label);}catch(System.IO.IOException){}catch(UnauthorizedAccessException){}
             return "Selected "+(index+1)+".";
         }else{
             ClearNumbers();return "Numbers hidden.";

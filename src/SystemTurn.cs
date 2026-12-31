@@ -140,7 +140,10 @@ public partial class Popup
         var picture=new System.Windows.Media.Imaging.BitmapImage();
         picture.BeginInit();picture.CacheOption=System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;picture.UriSource=new(file);picture.EndInit();picture.Freeze();
         // Another program can hold the clipboard for a moment.
-        try{System.Windows.Clipboard.SetImage(picture);return System.Windows.Clipboard.ContainsImage();}
+        // Windows can send the clipboard to the person's other devices. A picture of the screen stays on this one.
+        var data=new System.Windows.DataObject();
+        data.SetImage(picture);data.SetData("CanUploadToCloudClipboard",new MemoryStream(new byte[4]));
+        try{System.Windows.Clipboard.SetDataObject(data,true);return System.Windows.Clipboard.ContainsImage();}
         catch(System.Runtime.InteropServices.ExternalException){return false;}
     }
 }

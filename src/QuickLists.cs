@@ -161,7 +161,7 @@ internal sealed class ListBook
     /// list, so there the words count only with a number or a value behind them.
     /// </summary>
     static bool Secret(ListAsk ask)=>ask.Kind is ListAsk.Do.Add or ListAsk.Do.Create && SecretRule.Found(ask.Text+(ask.Kind==ListAsk.Do.Create?" "+ask.Name:"")) &&
-        (ask.Name=="notes" || Regex.IsMatch(ask.Text+" "+ask.Name,@"\d|\b(?:is|zero|one|two|three|four|five|six|seven|eight|nine)\b|[:=]",RegexOptions.CultureInvariant));
+        (ask.Name=="notes" || SecretRule.Valued(ask.Text+" "+ask.Name));
     /// <summary>Whether this is the person's own list for sure. Otherwise another route gets the request.</summary>
     internal bool Ours(ListAsk ask)=>ask.Mine || ask.Name=="notes" || ask.Kind is ListAsk.Do.Add or ListAsk.Do.Create or ListAsk.Do.Which || Lists.ContainsKey(ask.Name);
 }

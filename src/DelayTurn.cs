@@ -259,6 +259,7 @@ public partial class Popup
         var added=waiting.Add(wanted,now);WaitingChanged();
         return (wanted.Kind==DelayKind.Timer?wanted.Text=="Alarm"?$"I’ll ring {when}.":$"{(wanted.Text==""?"Timer":"“"+wanted.Text+"” timer")} set for {WaitingList.Long(wanted.Due-now)}. It rings {when}.":
             $"I’ll remind you {when}"+(wanted.Text==""?".":$": “{wanted.Text}”."))+
+            (waitingFile.Enabled && !WaitingStore.Kept(added)?" It looks like there is a password or a code in it, so I don’t save it. It ends when Godview closes.":"")+
             (wanted.Due-now>TimeSpan.FromHours(2)?" Godview has to be running then, and the PC awake.":"");
         string Many()=>$"{WaitingList.Most} things are already waiting. Cancel one first.";
     }

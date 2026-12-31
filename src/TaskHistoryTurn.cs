@@ -54,8 +54,8 @@ public partial class Popup{
         catch(Exception ex) when(StorageProblem(ex)){Flow(0,"task history unavailable");}
     }
 
-    void HistoryBegin(int turn,string request){
-        if(check || fieldMode || !pastTasks.Enabled || Sensitive(request) || Intent.IsDiscussion(request) ||
+    void HistoryBegin(int turn,string request,IntPtr window){
+        if(check || fieldMode || !pastTasks.Enabled || Desktop.KeepsNothing(window) || Sensitive(request) || Intent.IsDiscussion(request) ||
            !Regex.IsMatch(Actions.CommandText(request),@"(?i)^(?:please )?"+GuardedAction+@"\b"))return;
         try{if(pastTasks.Begin(request,asSaid.Said is {} said && Sensitive(said)?"":asSaid.Said) is Guid id)recordedTurns[turn]=id;}
         catch(Exception ex) when(StorageProblem(ex)){Flow(turn,"task history unavailable");}

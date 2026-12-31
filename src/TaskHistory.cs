@@ -67,6 +67,8 @@ internal static class TaskHistoryRules{
         "Show more","Show less"}.ToDictionary(x=>x,StringComparer.OrdinalIgnoreCase);
     static string? Known(string label)=>Labels.GetValueOrDefault(Regex.Replace(label.Trim(),@"\s*(?:\((?:Ctrl|Alt|Shift|F\d)[^)]*\)|…|\.\.\.)$",""));
 
+    /// <summary>"Open a private window and go to …" asks for something that leaves no trace.</summary>
+    internal static bool InPrivate(string request)=>Regex.IsMatch(request,@"\b(?:incognito|in ?private|private (?:window|tab|browsing|mode))\b",Options);
     // Entries saved by an earlier version get today's rules too.
     internal static PastTask Tidy(PastTask t){
         var (text,whole)=Keep(t.Request);
@@ -169,7 +171,7 @@ internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<b
         if(file?.Version!=1 || file.Items==null || file.Items.Any(t=>t==null || t.Id==Guid.Empty || string.IsNullOrWhiteSpace(t.Request) || t.Steps==null))
             throw new InvalidDataException("Task history is not readable.");
         var oldest=Time-Retention;
-        var kept=file.Items.Where(t=>t.Updated>=oldest).Select(TaskHistoryRules.Tidy).ToList();
+        var kept=file.Items.Where(t=>t.Updated>=oldest && !SecretRule.Found(t.Request)).Select(TaskHistoryRules.Tidy).ToList();
         stale=!kept.SequenceEqual(file.Items);
         return kept;
     }
@@ -217,6 +219,8 @@ internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<b
     internal Guid? Begin(string request,string? said=null){
         using var lease=Lease();
         if(!File.Exists(path))return null;
+        // Asked of the whole request. Cut short, a key or a number can lose what gives it away.
+        if(SecretRule.Found(request) || TaskHistoryRules.InPrivate(request))return null;
         var items=Load();
         var now=Time;
         var (text,whole)=TaskHistoryRules.Keep(request);

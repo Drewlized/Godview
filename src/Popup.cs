@@ -91,6 +91,7 @@ public partial class Popup : Window
         if(operation is "--stop" or "--hide" or "--quit")return;
         // The old version has the same lock, so nobody else writes these files now.
         if(!check){carryTrouble=AppPaths.Home.CarryOver();OldShortcuts.Replace();}
+        if(!check)NoTrace.Begin();
         Directory.CreateDirectory(Folder);
         var app=new Application { ShutdownMode=ShutdownMode.OnMainWindowClose };
         bool hidden=!check && operation=="show" && args.Contains("--tray");
@@ -964,7 +965,7 @@ public partial class Popup : Window
             }
             string answer;
             bool read=true;
-            if(!conversationOnly && !discussingName && request!=1)HistoryBegin(traceId,originalRequest);
+            if(!conversationOnly && !discussingName && request!=1)HistoryBegin(traceId,originalRequest,target);
             State(2,"Thinking");
             BeginTurnRecord(q,target);recalling=!check && !conversationOnly && !discussingName && request!=1;
             // A part of a longer sentence already shows which one it is.

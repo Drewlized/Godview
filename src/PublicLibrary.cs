@@ -23,6 +23,8 @@ public static class PublicLibrary{
         string topic=m.Groups["topic"].Value.Trim(),verb=m.Groups["verb"].Value.ToLowerInvariant();
         bool explicitQuery=m.Groups["site"].Success || Regex.IsMatch(verb,"look up|research|github|wikipedia");
         if(Regex.IsMatch(topic,@"(?i)[^\p{L}\p{N} .+#&'/-]|\b(?:i|my|your|you|me|he|she|his|her|our|their|we|this|that|it|here|there|these|those|cursor|password|pin|address|email|account|secret|token|key|credit|debit|bank|medical|diagnosis|ssn|private|clipboard|computer name|customer|client|file path|users|localappdata|screen|currently|time|today|now|weather|latest|price|stock|news|click|delete|send|paste|type|open and|remember|orbit)\b|\d{5,}|\d+\.\d+\.\d+"))return null;
+        // "What is an IBAN" may be looked up. With a value behind it, it is somebody's own.
+        if(SecretRule.Found(topic) && SecretRule.Valued(topic))return null;
         if(!explicitQuery && (topic.Length>54 || topic.Split(' ').Length>6 || Regex.IsMatch(topic,@"(?i)\b(?:windows settings|hear|playing|selected|doing|visible|display|window|looking|button|wrong|difference|meaning of)\b")))return null;
         return new(topic,verb.Contains("github") || m.Groups["site"].Value.EndsWith("github",StringComparison.OrdinalIgnoreCase),explicitQuery,verb.StartsWith("refresh"));
     }

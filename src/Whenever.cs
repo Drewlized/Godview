@@ -120,10 +120,13 @@ internal sealed class WheneverApp{
 /// <summary>Kept only while timers and reminders are kept too, and encrypted the same way.</summary>
 internal sealed class WheneverStore(string path,Func<byte[],byte[]> protect,Func<byte[],byte[]> unprotect){
     sealed record Saved(int Version,WheneverRule[] Rules);
-    internal void Save(IReadOnlyCollection<WheneverRule> rules,bool keep){
-        if(!keep || rules.Count==0){File.Delete(path);return;}
+    /// <summary>A rule with a password or a code in it counts until Godview closes and is never written down.</summary>
+    internal static bool Kept(WheneverRule rule)=>rule.Acts.All(SecretRule.MayKeep);
+    internal void Save(IReadOnlyCollection<WheneverRule> all,bool keep){
+        var rules=all.Where(Kept).ToArray();
+        if(!keep || rules.Length==0){File.Delete(path);return;}
         string temp=path+".tmp";
-        try{File.WriteAllBytes(temp,protect(JsonSerializer.SerializeToUtf8Bytes(new Saved(1,rules.ToArray()))));File.Move(temp,path,true);}
+        try{File.WriteAllBytes(temp,protect(JsonSerializer.SerializeToUtf8Bytes(new Saved(1,rules))));File.Move(temp,path,true);}
         finally{File.Delete(temp);}
     }
     internal WheneverRule[] Load(){
@@ -132,6 +135,6 @@ internal sealed class WheneverStore(string path,Func<byte[],byte[]> protect,Func
         var saved=JsonSerializer.Deserialize<Saved>(unprotect(File.ReadAllBytes(path)));
         if(saved?.Version!=1 || saved.Rules==null || saved.Rules.Length>Popup.WheneverMost || saved.Rules.Any(r=>r==null || !Enum.IsDefined(r.Kind) || r.App==null || r.App.Length>60 ||
             r.Acts is not {Length:>0 and <=Popup.WheneverActs} || r.Acts.Any(a=>a is not {Length:>0 and <=240})))throw new InvalidDataException("The list is not readable.");
-        return saved.Rules;
+        return saved.Rules.Where(Kept).ToArray();
     }
 }

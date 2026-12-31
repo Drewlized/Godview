@@ -19,6 +19,13 @@ public static partial class Desktop{
     static int privateChecking;
     static (IntPtr,uint) WindowKey(IntPtr h){GetWindowThreadProcessId(h,out uint pid);return (h,pid);}
     static bool KnownPrivate(IntPtr h){lock(privateKnown)return privateKnown.TryGetValue(WindowKey(h),out var known) && known.Private;}
+    /// <summary>For everything that is written down about what the person does. A browser window counts as private until it is
+    /// known to be normal. Never waits: a missing line in the history costs less than a private one in it.</summary>
+    internal static bool KeepsNothing(IntPtr h){
+        if(h==IntPtr.Zero || !Browser(h))return false;
+        if(privateTitle.IsMatch(Name(h)))return true;
+        lock(privateKnown)return !(privateKnown.TryGetValue(WindowKey(h),out var known) && !known.Private && known.Again==long.MaxValue);
+    }
     // For questions about the screen, which are read before the question has ended. No proof
     // that a browser window is normal counts as private. Asked once for each window.
     internal static async Task<bool> MayBePrivate(IntPtr h,CancellationToken token){

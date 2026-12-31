@@ -101,7 +101,7 @@ public partial class Popup{
             wheneverDownloads=null;
             if(!await LookAtDownloads(token)){whenever.Remove(rule);return "I can’t read your Downloads folder, so I set nothing up.";}
         }else{wheneverApps.Remove(app);await LookAtApps(token);}
-        bool kept=SaveWhenever() && waitingFile.Enabled;
+        bool kept=SaveWhenever() && waitingFile.Enabled && WheneverStore.Kept(rule);
         WatchWhenever();
         return $"Okay. From now on, {rule.Title}. "+(same!=null?"That replaces what I did before. ":"")+(asks || Navigate.IsChecked!=true && acts.Any(a=>a!=WheneverRule.Tell)?"I’ll ask you first each time. ":"")+
             (kind==WheneverKind.Download?"For that I look at the names in your Downloads folder. ":"")+(kept?"":"It lasts until Godview closes. ")+"Say “stop doing that every time” to end it.";

@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/PersonalMemory.cs" />
+    <Compile Include="../../src/SecretRule.cs" />
     <Compile Include="../../src/MemoryStore.cs" />
     <Compile Include="../../src/MemoryTurn.cs" />
     <Compile Include="../../src/OwnQuestion.cs" />

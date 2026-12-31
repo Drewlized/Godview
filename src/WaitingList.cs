@@ -124,12 +124,13 @@ internal sealed class WaitingStore(string path,Func<byte[],byte[]> protect,Func<
     internal void Save(IEnumerable<WaitingItem> items){if(Enabled)Write(items);}
     void Write(IEnumerable<WaitingItem> items)
     {
-        // An action that was asking had not been approved. It is not kept.
-        var data=protect(JsonSerializer.SerializeToUtf8Bytes(new Saved(1,items.Where(i=>i.State!=WaitingState.Asking).ToArray())));
+        // An action that was asking had not been approved. It is not kept. A reminder with a password or a code in it stays in memory only.
+        var data=protect(JsonSerializer.SerializeToUtf8Bytes(new Saved(1,items.Where(i=>i.State!=WaitingState.Asking && Kept(i)).ToArray())));
         string temp=path+".tmp";
         try{File.WriteAllBytes(temp,data);File.Move(temp,path,true);}
         finally{File.Delete(temp);}
     }
+    internal static bool Kept(WaitingItem item)=>SecretRule.MayKeep(item.Text);
     internal WaitingItem[] Load()
     {
         if(!Enabled)return [];
@@ -137,6 +138,7 @@ internal sealed class WaitingStore(string path,Func<byte[],byte[]> protect,Func<
         var saved=JsonSerializer.Deserialize<Saved>(unprotect(File.ReadAllBytes(path)));
         if(saved?.Version!=1 || saved.Items==null || saved.Items.Any(i=>i==null || i.Text==null || i.Text.Length>240 || !Enum.IsDefined(i.Kind) || i.Due-i.Made>DelayRequest.Longest+TimeSpan.FromMinutes(1)))
             throw new InvalidDataException("The waiting list is not readable.");
-        return saved.Items;
+        // An earlier version kept everything.
+        return saved.Items.Where(Kept).ToArray();
     }
 }
