@@ -8,7 +8,7 @@
     <Godview Condition="'$(Godview)'==''">../..</Godview>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs"/><Compile Include="../../src/StillOpen.cs"/>
+    <Compile Include="Program.cs"/><Compile Include="../../src/StillOpen.cs;../../src/SoonDone.cs"/>
     <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
   </ItemGroup>
   <!-- Copies the app's own methods into a small host, because Popup needs WPF. -->

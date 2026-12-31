@@ -32,6 +32,7 @@ CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo("en-US");
 string Url(string rest)=>"[page] https://"+rest;
 void Starts(string q,string want){string got=Got(q)??"nothing";Check(got.StartsWith(want,StringComparison.Ordinal),$"“{q}”: {got}   (wanted {want})");}
 
+foreach(string q in new[]{"directions to Round Rock","directions to Page Arizona","which gas stations are open near me"})Starts(q,"[page] https://www.google.com/maps/");
 // Wednesday, December 30, 2026, 4:24 PM.
 foreach(var (q,want) in new(string,string)[]{
     // Lists and notes.
@@ -74,6 +75,7 @@ foreach(string q in new[]{
     "send an email","email john that i'm running late","read my last email","delete this email","check my email for a message from Tom","open an email","write an email to Sam","did Tom email me","search my email for receipts",
     "add milk to my shopping list and open youtube","open youtube and add milk to my shopping list","add milk to my shopping list and eggs to my to do list","add lunch to my calendar tomorrow at one and open youtube","directions to Boston and play some music","search amazon for shoes and open the first one","what's the news and what's the weather","flip a coin and roll a dice","turn on dark mode and open task manager","find a cafe near me, then call it",
     "click dark mode","press add","scroll down the list","read this list","close the news","open the first result","type buy milk","undo","stop","save this","what does this list say","hello","","list","note","coin","news news news",
+    "the best hotels in London are expensive","the best restaurants in Rome are expensive","tweet the door code is 4711","how long will it take to get to level 10","how long does it take to get to level ten",
 })Check(Got(q)==null,$"“{q}” was taken: {Got(q)}");
 Check(QuickPage.Read(new string('a',500),now)==null && ListAsk.Read("add milk\nto my shopping list")==null,"Long and broken text is refused");
 
