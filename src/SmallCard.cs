@@ -141,18 +141,27 @@ public partial class Popup
     }
     long menuOpened=-10000;
     System.Windows.Threading.DispatcherTimer? menuWatch;
+    uint menuFront;long menuWatched;
+    // The lowest bit is a press since the last look. A tap on a touchpad can be shorter than the time between two looks.
+    static bool PressedSince(){bool any=false;foreach(int key in new[]{1,2,4})any|=GetAsyncKeyState(key)!=0;return any;}
     void WatchMenu(){
         if(menuWatch==null){
             menuWatch=new(){Interval=TimeSpan.FromMilliseconds(50)};
             menuWatch.Tick+=(_,_)=>{
                 if(mini || !IsVisible || IsActive){menuWatch.Stop();return;}
-                if(new[]{1,2,4}.All(key=>GetAsyncKeyState(key)>=0) || !DockArea.GetCursorPos(out var p))return;
-                WindowOwner(WindowUnder(p),out uint process);
-                if(process==(uint)Environment.ProcessId)return;
-                menuWatch.Stop();menuOpened=-10000;FoldMenu();
+                // Every key is asked, so an old press never counts later.
+                bool pressed=PressedSince();
+                WindowOwner(GetForegroundWindow(),out uint front);
+                uint under=0;if(pressed && DockArea.GetCursorPos(out var p))WindowOwner(WindowUnder(p),out under);
+                // Nobody came to it: after half a minute without work and without the mouse on it, it goes by itself.
+                if(mode is 2 or 4 || IsMouseOver)menuWatched=Now;
+                if(!SmallBar.LeftMenu(menuFront,front,pressed,under,(uint)Environment.ProcessId) && Now-menuWatched<30_000)return;
+                menuOpened=-10000;FoldMenu();
+                if(front!=0)menuFront=front;menuWatched=Now;
             };
             Closed+=(_,_)=>menuWatch.Stop();
         }
+        WindowOwner(GetForegroundWindow(),out menuFront);menuWatched=Now;
         menuWatch.Start();
     }
 }
