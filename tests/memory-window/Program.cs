@@ -25,7 +25,7 @@ sealed class MemoryStore
     public static int Reader, Writer, Adds, Reads;
     public static string? Saved;
     public static MemoryItem? Expected;
-    public static bool FailRead;
+    public static bool FailRead, FailAfterRelease;
     public IReadOnlyList<MemoryItem> List()
     {
         Interlocked.Increment(ref Reads);
@@ -33,6 +33,7 @@ sealed class MemoryStore
         Reader = Environment.CurrentManagedThreadId;
         Started.Set();
         if (!Release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
+        if (FailAfterRelease) throw new IOException("Delayed read failure.");
         // Another session removes a note between selection and replacement.
         var entries = Enumerable.Range(1, Reads == 1 ? 500 : 499)
             .Select(i => new MemoryItem(Guid.NewGuid(), $"Note {i}", DateTimeOffset.Now, false)).ToList();
@@ -45,6 +46,7 @@ sealed class MemoryStore
         Writer = Environment.CurrentManagedThreadId;
         Saving.Set();
         if (!Finish.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+        if (FailAfterRelease) throw new IOException("Delayed write failure.");
         if (chat) throw new InvalidOperationException();
         Saved = text;
         FailRead = true;
@@ -132,6 +134,9 @@ static class Program
                     retry.IsVisible || list.Items.Count != 500 || !status.Text.StartsWith("Entry saved."))
                     throw new Exception("Retry repeated a write or failed to restore editing.");
                 Console.WriteLine("PASS: delayed read, virtualization, selection, stale update, gated save, repeated read failures and read-only retry.");
+                foreach (bool write in new[] { false, true })
+                    foreach (bool fail in new[] { false, true })
+                        await CloseDuringOperation.Check(write, fail, limit.Token);
                 result = 0;
             }
             catch (Exception ex) { Console.Error.WriteLine(ex); }
