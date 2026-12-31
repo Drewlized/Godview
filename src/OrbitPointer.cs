@@ -8,8 +8,6 @@ namespace DrewOrbit;
 internal sealed class PointerFrames(Action<Action> post,Action<Point,bool> render,Func<long>? clock=null)
 {
     const int MaxFrameAgeMs=100;
-    // Where something was pressed stays true after a busy moment. Dropped, a press would show no mark at all.
-    const int MaxArrivalAgeMs=700;
     long Now=>clock?.Invoke()??Environment.TickCount64;
     readonly object gate=new();
     bool closed,queued;
@@ -33,7 +31,7 @@ internal sealed class PointerFrames(Action<Action> post,Action<Point,bool> rende
             latest=default;
             queued=false;
         }
-        if(!frame.Token.IsCancellationRequested && Now-frame.At<=(frame.Arrived?MaxArrivalAgeMs:MaxFrameAgeMs))
+        if(!frame.Token.IsCancellationRequested && Now-frame.At<=MaxFrameAgeMs)
             render(frame.Position,frame.Arrived);
     }
     internal void Close(){
