@@ -11,7 +11,12 @@ using System.Windows.Automation;
 
 namespace DrewOrbit;
 
-internal static class EverydayTrial{
+// Many ordinary lists of presses, one after the other, to find a wrong one. In windows of this test and on pages
+// in Edge and Chrome, where the page or window itself notes every press that reaches it, and in real programs,
+// where the state afterwards is read. ONLY for a disposable GitHub computer. Windows, controls and presses are real.
+// The way through the program is the one of Popup.KnownPart, with its second check and without any question.
+// Speech, the model and GODVIEW's own window are not in it.
+internal static partial class EverydayTrial{
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(nint h);
     [DllImport("user32.dll")] static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool PostMessage(nint h,uint message,nint w,nint l);
@@ -28,10 +33,14 @@ internal static class EverydayTrial{
     [STAThread]
     static int Main(string[] args){
         Console.OutputEncoding=Encoding.UTF8;
+        if(args.Length==2 && args[0]=="--fixture"){Fixture(args[1]);return 0;}
         if(!args.Contains("--disposable") || Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted"){Console.WriteLine("Only for a disposable GitHub computer.");return 2;}
         AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("ONLY-FIXTURE"));
-        Task.Run(Discover).GetAwaiter().GetResult();
-        Log("PASS everyday");return 0;
+        string part=Environment.GetEnvironmentVariable("ORBIT_PART")??"";
+        if(part=="look"){Task.Run(Discover).GetAwaiter().GetResult();Log("PASS everyday");return 0;}
+        bool ok=Task.Run(()=>Practice(part)).GetAwaiter().GetResult();
+        Log(ok?"PASS everyday":"FAIL everyday");
+        return ok?0:1;
     }
     static async Task Show(nint h,string when){
         try{
