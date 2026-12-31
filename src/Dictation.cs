@@ -118,8 +118,8 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
         string plain=Plain(string.Join(' ',said.Select(x=>x.Text)));
         if(DictationText.Clean(said).Count==0)return DictationEnd.None;
         // "No, I meant at seven" can come back as "No, I'm in at seven". When the quick reader heard the correction, that counts.
-        if(!IsCorrection(plain) && Regex.Match(plain,@"^(?:(?:oh|no|wait|sorry),? )+i(?:['’]m| am) in\b",Any) is {Success:true} && Regex.IsMatch(quick,@"\bI MEANT?\b",Any)){
-            var fixedWords=Regex.Replace(string.Join(' ',said.Select(x=>x.Text)),@"\bi(?:['’]m| am) in\b","I meant",Any);
+        if(!IsCorrection(plain) && Regex.Match(plain,@"^(?:(?:oh|no|wait|sorry),? )+i(?:(?:['’]m| am) in| met| mint| ment)\b",Any) is {Success:true} && Regex.IsMatch(quick,@"\bI MEANT?\b",Any)){
+            var fixedWords=Regex.Replace(string.Join(' ',said.Select(x=>x.Text)),@"\bi(?:(?:['’]m| am) in| met| mint| ment)\b","I meant",Any);
             r=new(fixedWords,[],[]);said=DictationText.Words(fixedWords,[],[]);plain=Plain(fixedWords);
         }
         if(OnlyCorrections && !IsCorrection(plain))return DictationEnd.Request;

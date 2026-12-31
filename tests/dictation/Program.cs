@@ -216,6 +216,17 @@ foreach(var (q,rest) in new[]{("Answer him definitely.","definitely."),("Tell hi
     Is(DictationStart.Of(q)?.Text??"-",rest,q);
 // A browser on a very busy PC shows typed letters seconds later. Nothing gets locked or doubled because of that.
 {var b=new Slow(1500);var t=new DictationTypist(b);t.Update("The office. Bring a towel");t.Update("The office.");t.Update("The office. Bring your laptop.");Is(b.Now(),"The office. Bring your laptop.","an app that is late");Is(t.Locks+"","0","late letters lock nothing");}
+{var b=new Slow(3600);var t=new DictationTypist(b);t.Update("One two three.");t.Update("One two three. Four five");t.Update("One two three. Four, five.");Is(b.Now(),"One two three. Four, five.","an app that is very late");Is(t.Locks+"","0","very late letters lock nothing");}
+// A busy browser says for a moment that the box is empty.
+{var b=new Fake("");var t=new DictationTypist(b);t.Update("One two");b.Gone=6;t.Update("One two three");b.Gone=6;t.Update("One, two, three.");Is(b.All,"One, two, three.","a moment of an empty box");Is(t.Locks+"","0","an empty moment locks nothing");}
+// The person sends the message themselves in between. Then the box is empty, and the rest goes on without a long wait.
+{var b=new Fake("");var t=new DictationTypist(b);t.Update("One two three.");b.Clear();var w=System.Diagnostics.Stopwatch.StartNew();t.Update("One two three. Four five.");Is(b.All.Trim(),"Four five.","sent in between");True(w.ElapsedMilliseconds<1000,"no long wait after that: "+w.ElapsedMilliseconds);}
+// What stands behind a locked part is found by its words, not by their number.
+foreach(var (old,now,rest) in new[]{("Drop the books of the","Drop the books at the library. The total is ten."," library. The total is ten."),("We meet at six thirty and","We meet at 6:30 and then we go."," then we go."),("One two three","One two three",""),
+    ("A list:\nmilk and bread. I also need","A list:\nMilk.\nBread. I also need to go."," to go.")})
+    Is(now[DictationTypist.Behind(old,now)..],rest,"behind: "+old);
+{var d=new Dictation("",x=>new(x[0]==0?"I am coming at six.":"No, I met at seven.",[],[]));d.Finish([0f]);d.Finish([1f],"NO I MEANT AT SEVEN");Is(d.Text,"I am coming at seven.","I met, for I meant");}
+{var d=new Dictation("",x=>new(x[0]==0?"I was there.":"No, I met Peter.",[],[]));d.Finish([0f]);d.Finish([1f],"NO I MET PETER");Is(d.Text,"I was there. No, I met Peter.","I met stays");}
 Console.WriteLine($"{passed} passed, {failed} failed");
 if(failed>0)Environment.Exit(1);
 sealed class Slow(int late):IDictationBox{
@@ -228,9 +239,10 @@ sealed class Slow(int late):IDictationBox{
 sealed class Fake(string text,bool tells=true):IDictationBox{
     string left=text,right="";bool touched;internal Func<string,string>? Auto;internal string All=>left+right;
     internal bool Deaf;public bool Draws{get;init;}
-    public string? Before(int most)=>Deaf?"":tells?left[Math.Max(0,left.Length-most)..]:null;
+    internal int Gone;public string? Before(int most)=>Deaf || Gone-->0?"":tells?left[Math.Max(0,left.Length-most)..]:null;
     public bool Touched(){bool t=touched;touched=false;return t;}
     internal bool Full;public void Write(string gone,string words){int back=gone.Length;if(Full){left=left[..^back];return;}left=left[..^back]+words;if(Auto!=null)left=Auto(left);}
     internal void Person(string s){left+=s;touched=true;}
+    internal void Clear(){left=right="";touched=true;}
     internal void Move(int at){string all=All;left=all[..at];right=all[at..];touched=true;}
 }

@@ -64,10 +64,10 @@ public partial class Popup
     [DllImport("user32.dll",EntryPoint="SendMessageW")] static extern nint SendPlain(nint h,uint message,nint a,nint b);
     struct Sides{public int L,T,R,B;}
     static readonly List<string> trialWords=new();
-    // Each made-up sound holds the number of its sentence. Joined sounds are joined sentences.
-    static float[] TrialSound(string text){lock(trialWords){trialWords.Add(text);var s=new float[text.Split(' ').Length*4800];Array.Fill(s,.5f);s[0]=trialWords.Count;return s;}}
+    // Each made-up sound holds the number of its sentence, small enough that the rest doesn't count as quiet. Joined sounds are joined sentences.
+    static float[] TrialSound(string text){lock(trialWords){trialWords.Add(text);var s=new float[text.Split(' ').Length*4800];Array.Fill(s,.5f);s[0]=1+trialWords.Count/4096f;return s;}}
     static Reading TrialReader(float[] s){
-        var said=new List<string>();lock(trialWords)foreach(float v in s)if(v>=1)said.Add(trialWords[(int)v-1]);
+        var said=new List<string>();lock(trialWords)foreach(float v in s)if(v>=1)said.Add(trialWords[(int)Math.Round((v-1)*4096)-1]);
         var w=string.Join(' ',said).Split(' ');return new(string.Join(' ',w),w.Select(x=>" "+x).ToArray(),w.Select((_,i)=>i*.3f).ToArray());
     }
     [DllImport("user32.dll")] static extern bool ShowWindow(nint h,int how);
@@ -117,7 +117,7 @@ public partial class Popup
             string L(string s)=>lines?s:s.Replace("\n\n","  ").Replace('\n',' ');
             async Task One(string name,string before,string want,params string[] said){
                 for(bool once=true;once;)try{
-                    once=false;await set(before);Bring(h);await Task.Delay(150);other="";watched=h;string began=await Begin();if(began!=WritingNow){if(Disturbed(name)){once=true;continue;}Check(false,app+": "+name,"began with: "+began);return;}
+                    once=false;await set(before);Bring(h);await Task.Delay(150);other="";watched=h;string began=await Begin();if(began!=WritingNow){if(Disturbed(name)){once=true;continue;}Check(false,app+": "+name,"began with: "+began+", focus "+await Task.Run(()=>{try{var f=System.Windows.Automation.AutomationElement.FocusedElement;return f==null?"none":f.Current.ControlType.ProgrammaticName+" "+f.Current.ClassName;}catch(Exception e){return e.GetType().Name;}}));return;}
                     var time=Stopwatch.StartNew();foreach(var s in said){await Say(s);await Task.Delay(60);}
                     await Done();long took=time.ElapsedMilliseconds;await Task.Delay(250);string got=await get();
                     // A slow computer shows typed letters later.
@@ -164,6 +164,15 @@ public partial class Popup
             await Set("");
             try{var f=System.Windows.Automation.AutomationElement.FocusedElement;Log($"NOTE Writer focus: {f?.Current.ControlType.ProgrammaticName} {f?.Current.ClassName} “{f?.Current.Name}”, ways {string.Join(", ",f?.GetSupportedPatterns().Select(p=>p.ProgrammaticName)??[])}");}catch(Exception e){Log("NOTE focus "+e.GetType().Name);}
             field=Desktop.DictationField.Find(out var no);Log($"NOTE Writer: {(field==null?"no box "+no:"lines "+field.TakesLines+", tells "+(field.Before(5)==null?"nothing":"its text"))}");
+            // What the program says about its focus after somebody asked for the first time, and in a second paragraph.
+            async Task Tells(string when)=>Log($"NOTE {when}: "+await Task.Run(()=>{
+                var said=new List<string>();
+                try{var e=System.Windows.Automation.AutomationElement.FocusedElement;var up=System.Windows.Automation.TreeWalker.ControlViewWalker;
+                    for(int i=0;e!=null && i<6;i++,e=up.GetParent(e)){var c=e.Current;said.Add($"{c.ControlType.ProgrammaticName[12..]} {c.LocalizedControlType} class “{c.ClassName}” name {c.Name.Length} window {c.NativeWindowHandle!=0} [{string.Join(",",e.GetSupportedPatterns().Select(x=>x.ProgrammaticName.Replace("PatternIdentifiers.Pattern","")))}]");}
+                }catch(Exception e){said.Add(e.GetType().Name);}
+                return string.Join(" < ",said);}));
+            for(int i=0;i<4;i++){await Tells("focus "+i);await Task.Delay(500);}
+            foreach(char c in "ONE")Tap((byte)c);Tap(13);foreach(char c in "TWO")Tap((byte)c);await Task.Delay(500);await Tells("second paragraph");
             await Box("Writer",h,Set,Get,true,false);Shot("writer",h);
             await Set("My own text.");await Task.Delay(150);string message=await Begin("Text him I'm coming.");await Task.Delay(500);string kept=await Get();
             Check(message=="NOT MINE" && kept.TrimEnd()=="My own text.","Writer: “text him” leaves the document alone",message+" ["+kept+"]");DropDictation();
