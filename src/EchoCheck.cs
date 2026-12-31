@@ -42,8 +42,11 @@ internal static partial class EchoCheck
         var work=new System.Collections.Concurrent.BlockingCollection<(float[] Sound,EchoGuard.Stamp At,double Time,int Round)>();
         long begun=0;int round=0;Exception? broken=null;
         engine.Observe=block=>{
-            long start=Volatile.Read(ref begun);int now=Volatile.Read(ref round);if(start==0)return;
-            work.Add(((float[])block.Clone(),new(0,RoomSound.Moment),Stopwatch.GetElapsedTime(start).TotalSeconds,now));
+            // Between the parts and after the last one nothing is kept. An error here would close the microphone, and the report
+            // would be lost.
+            long start=Volatile.Read(ref begun);int now=Volatile.Read(ref round);if(start==0 || now==0)return;
+            try{work.Add(((float[])block.Clone(),new(0,RoomSound.Moment),Stopwatch.GetElapsedTime(start).TotalSeconds,now));}
+            catch(InvalidOperationException){} // The last packet of the last part.
         };
         using var first=new Compare(reader.decoder,new(voice.OutputReference,room,()=>speakers.Working,()=>speakers.Turns));
         using var second=new Compare(reader.decoder,new(voice.OutputReference,room,()=>speakers.Working,()=>speakers.Turns));

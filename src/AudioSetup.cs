@@ -27,7 +27,8 @@ public sealed partial class AudioSetup : Window
     // WinMM indexes change when devices are unplugged. Save the Windows endpoint
     // ID and resolve it before each recording or playback, including after sleep.
     sealed record Config(string Mic="", string Speakers="", float Gain=1,string Language="en",string WhisperModel="default",bool Cue=false,bool? RemovePcSound=null);
-    // Waits for --echo-check on a real PC. Only a choice that differs is saved, so a later version can turn it on.
+    // Waits for --echo-check on a real PC. Only a choice the person made is saved, so a later version can turn it on for
+    // everybody who never touched the switch, and an "off" stays off.
     const bool RemovesPcSound=false;
     sealed record Endpoint(int Index,string Id,string Name);
     internal sealed record HardwareRoute(string Microphone,string Speakers,string MicrophoneFingerprint,
@@ -419,7 +420,7 @@ public sealed partial class AudioSetup : Window
     Action? restoreSpeaker;
     readonly List<float> samples=new();
     double displayed;
-    bool closed,settingsLoadFailed,settingsChanged,initializing=true;
+    bool closed,settingsLoadFailed,settingsChanged,chosePcSound,initializing=true;
     string? settingsLoadError;
     System.Windows.Controls.Primitives.Popup? choices;
 
@@ -536,8 +537,8 @@ public sealed partial class AudioSetup : Window
         cue.Unchecked+=(_,_)=>{if(!initializing)settingsChanged=true;};
         panel.Children.Add(cue);
         pcSound.IsChecked=voice.RemovePcSound;
-        pcSound.Checked+=(_,_)=>{if(!initializing)settingsChanged=true;};
-        pcSound.Unchecked+=(_,_)=>{if(!initializing)settingsChanged=true;};
+        pcSound.Checked+=(_,_)=>{if(!initializing)settingsChanged=chosePcSound=true;};
+        pcSound.Unchecked+=(_,_)=>{if(!initializing)settingsChanged=chosePcSound=true;};
         panel.Children.Add(pcSound);
         recognizer.SelectionChanged+=(_,_)=>{
             if(!initializing)settingsChanged=true;
@@ -902,7 +903,7 @@ public sealed partial class AudioSetup : Window
     }
     void Save()
     {
-        var settings=new Config(mic.Id,speakers.Id,(float)gain.Value,Voice.Languages[language.SelectedIndex],ChosenModel,cue.IsChecked==true,(pcSound.IsChecked==true)==RemovesPcSound?null:!RemovesPcSound);
+        var settings=new Config(mic.Id,speakers.Id,(float)gain.Value,Voice.Languages[language.SelectedIndex],ChosenModel,cue.IsChecked==true,chosePcSound?pcSound.IsChecked==true:ReadConfig().RemovePcSound);
         if(ModelStatus(settings.WhisperModel,settings.Language)!=""){PopulateModels(settings.WhisperModel);Notice("Model unavailable. Review the selection.",true);return;}
         if(changedVoice)
         {

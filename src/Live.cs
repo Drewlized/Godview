@@ -358,6 +358,8 @@ public partial class Popup
                     engineLoad.Result.TooLoud=()=>_=Dispatcher.InvokeAsync(()=>{if(live==mic){Flow(phrase,"microphone too loud");MicrophoneTooLoud();}});
                     engineLoad.Result.Lag=(waiting,gone)=>_=Dispatcher.InvokeAsync(()=>{if(live==mic)Lagging(waiting,gone);});
                     ExactWords.Wanted=()=>ExactOn && session==null && !standby;
+                    // A task, a spoken answer, a question, or something that waits, such as a timer.
+                    StopEar.Wanted=()=>!standby && (session!=null || mode is 2 or 3 or 4 || AnswerExpected || waiting.Any);
                     if(voice.Language=="en"){
                         engineLoad.Result.OverRoom??=Voice.MakeRoomStop();
                         RoomStop.Wanted=()=>!standby && session!=null && mode is 2 or 3;

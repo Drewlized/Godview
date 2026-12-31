@@ -26,10 +26,12 @@ internal sealed class StopEar(OnlineRecognizer decoder):IDisposable
     readonly List<float> open=new(),played=new();
     readonly Queue<(double Open,double Played)> recent=new();
     double leak=.02;string last="";int since,pause,stretch,spoken,calm;
+    /// <summary>Is there anything that a stop could end? Without it this listener rests. Asked on the reading thread.</summary>
+    internal static Func<bool>? Wanted;
     /// <summary>One packet. Returns the words and their sound when a person said stop, otherwise null.</summary>
     internal (string Words,float[] Sound)? Push(float[] left,float[] sound,bool playing)
     {
-        if(!playing || left.Length==0){if(stream!=null)Forget();return null;}
+        if(!playing || left.Length==0 || Wanted?.Invoke()==false){if(stream!=null)Forget();return null;}
         stream??=decoder.CreateStream();
         Keep(open,left);Keep(played,sound);
         double now=Power(left),loud=Power(sound);
