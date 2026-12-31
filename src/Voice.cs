@@ -355,6 +355,7 @@ public sealed class Voice : IDisposable
                     Interlocked.Exchange(ref lastPacket,Environment.TickCount64);
                     var pcm = MemoryMarshal.Cast<byte, short>(e.Buffer.AsSpan(0, e.BytesRecorded));
                     float gain = Math.Clamp(Gain, .25f, 4f);
+                    MicLevel.Mine.Offer(e.Buffer,e.BytesRecorded,gain);
                     if(converter!=null)
                     {
                         if(e.BytesRecorded%4!=0)throw new IOException("Incomplete stereo frame.");
