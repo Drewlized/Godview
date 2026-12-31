@@ -219,7 +219,7 @@ internal static class ScreenFacts
         for(int r=0;r<rows.Length;){
             int end=r+1;
             bool Row(int k)=>rows[k].Length>=2 && rows[k][0].Pane==rows[r][0].Pane && rows[k].Any(p=>Of(p.Text)!=null);
-            if(Row(r))while(end<rows.Length && Row(end) && Math.Abs(rows[end][0].Box.Left-rows[r][0].Box.Left)<=14 && rows[end].Count(p=>rows[r].Any(o=>Side(o.Box,p.Box)))>=Math.Min(rows[end].Length,rows[r].Length)*.6)end++;
+            if(Row(r))while(end<rows.Length && Row(end) && (Math.Abs(rows[end][0].Box.Left-rows[r][0].Box.Left)<=14 || Math.Abs(rows[end][0].Box.Left+rows[end][0].Box.Right-rows[r][0].Box.Left-rows[r][0].Box.Right)<=16) && rows[end].Count(p=>rows[r].Any(o=>Side(o.Box,p.Box)))>=Math.Min(rows[end].Length,rows[r].Length)*.6)end++;
             if(end-r<2){r++;continue;}
             var body=rows[r..end];
             var heads=r>0 && rows[r-1][0].Pane==rows[r][0].Pane && rows[r-1].Count(Label)>=2?rows[r-1]:[];
@@ -243,7 +243,7 @@ internal static class ScreenFacts
                     else if(Regex.IsMatch(cell.Text,"^free$",I))values[k]=(cell.Text,0);
                 }
                 // A running number says which row it is, not how much.
-                if(kinds.Count>0 && kinds[0]=="number " && (values.Keys.All(k=>Side(body[k][0].Box,box)) || Regex.IsMatch(text,@"^(?:order|no|nr|id|#|number|year|page|code|room)\b\.?",I))){continue;}
+                if(kinds.Count>0 && kinds[0]=="number " && (values.Keys.All(k=>Side(body[k][0].Box,box)) || Regex.IsMatch(text,@"^(?:order|no|nr|id|#|number|year|page|code|room)\b(?!\.? of\b)\.?",I))){continue;}
                 if(kinds.Count<2 || kinds.Distinct().Count()>1)continue;
                 foreach(int k in values.Keys)if(body[k].FirstOrDefault(p=>p.Text==values[k].Item1) is {} counted)used.Add(counted);
                 table.Columns.Add(new(text!=""?text:Plain(kinds[0]),kinds[0],values));

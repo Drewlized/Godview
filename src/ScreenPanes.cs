@@ -44,6 +44,7 @@ internal static class ScreenPanes
                 var left=band.Where(p=>p.Box.Right<=x+1).ToArray();var right=band.Where(p=>p.Box.Right>x+1).ToArray();
                 if(left.Length<3 || right.Length<3 || right.Min(p=>p.Box.Left)-left.Max(p=>p.Box.Right)<10)continue;
                 if(tables.Any(t=>x>=t.From && x<t.To && ends[i]<t.Bottom && ends[i+1]>t.Top))continue;
+                if(OneList(left,right))continue;
                 var a=Lines(left);var b=Lines(right);
                 if(a.Length<3 || b.Length<3)continue;
                 double top=Math.Max(a[0].Top,b[0].Top),bottom=Math.Min(a.Max(r=>r.Bottom),b.Max(r=>r.Bottom));
@@ -58,12 +59,28 @@ internal static class ScreenPanes
                 double beside=(seen.Length<=other.Length?seen.Count(r=>other.Any(o=>o.Top<r.Bottom && o.Bottom>r.Top)):other.Count(r=>seen.Any(o=>o.Top<r.Bottom && o.Bottom>r.Top)))/(double)fewer;
                 if(beside<.25)continue;
                 // A column has an edge or a middle that its lines share. Loose words at the side don't.
-                if(Shared(left)<.4 || Shared(right)<.4)continue;
+                // A panel with several lists has more edges. Then its rows have to be clearly out of step with those beside it.
+                double least=level<.35 && a.Length>=12?.3:.4;
+                if(Shared(left)<least || Shared(right)<.4)continue;
                 double score=(bottom-top)*(1-level);
                 if(best==null || score>best.Value.Score+.5)best=(new(x,Math.Min(band.Min(p=>Middle(p.Box)),ends[i]+1),ends[i+1]-.01),score);
             }
         }
         return best?.Cut;
+    }
+    // A list with a date or a number at the far right of each line is one list, however wide the gap is. What stands further out,
+    // such as a menu at the left, must not hide that.
+    static bool OneList(ScreenNotes.Piece[] left,ScreenNotes.Piece[] right){
+        var next=right.MinBy(p=>p.Box.Left)!;
+        // The first piece on the right may be a button above the list.
+        foreach(var edge in right.Where(p=>p.Kind=="Text" && p.Text.Length<=16 && p.Text.Any(char.IsDigit) && p.Box.Left<next.Box.Left+90).Take(12)){
+            var values=right.Where(p=>(Math.Abs(p.Box.Left-edge.Box.Left)<=2 || Math.Abs(p.Box.Right-edge.Box.Right)<=2) && p.Kind=="Text" && p.Text.Length<=16 && p.Text.Any(char.IsDigit)).ToArray();
+            if(values.Length<4)continue;
+            // Beside each value the nearest words on its line. They begin below each other.
+            var names=values.Select(v=>left.Where(n=>n.Kind=="Text" && Math.Abs(Middle(n.Box)-Middle(v.Box))<=3).MaxBy(n=>n.Box.Right)).OfType<ScreenNotes.Piece>().ToArray();
+            if(names.Length>=values.Length*.8 && names.Any(o=>names.Count(n=>Math.Abs(n.Box.Left-o.Box.Left)<=4)>=Math.Max(4,values.Length*.8)))return true;
+        }
+        return false;
     }
     // A name on two lines beside a row of numbers is still the first column of a table, though no line of it is level with the row.
     // The headings tell: the first one stands above names, the others above cells, and each row of cells has a name beside it.

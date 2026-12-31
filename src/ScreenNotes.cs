@@ -90,7 +90,7 @@ internal sealed class ScreenNotes
             if((line.Text.Count(char.IsLetterOrDigit)>=3 || line.Text.Any(char.IsDigit) || line.Text.Length==2 && line.Text.All(char.IsUpper)) && line.Text.Count(char.IsLetterOrDigit)*2>line.Text.Count(c=>!char.IsWhiteSpace(c)) && !(line.Box.Bottom<area.Top+48 && Plain(title).Contains(line.Text)))
                 pieces.Add(new("Text",line.Text,"","","",line.Box,dialog is {} d && Within(line.Box,d)>.8,Read:true));
         var grid=Named(Arrange(Columns(Aside(pieces,area),area)));
-        return new ScreenNotes{Title=Plain(title),Area=area,Dialog=dialog,Hidden=secrets.Length>0,Grid=grid,Rows=Cards(grid)};
+        return new ScreenNotes{Title=Plain(title),Area=area,Dialog=dialog,Hidden=secrets.Length>0,Grid=grid,Rows=Cards(Month(grid))};
     }
     /// <summary>The same window without some words. Every other piece keeps its place.</summary>
     internal ScreenNotes With(string title,Func<int,int,Piece?> piece){
@@ -165,6 +165,8 @@ internal sealed class ScreenNotes
     static Piece[][] Cards(Piece[][] rows){
         var result=new List<Piece[]>();
         for(int i=0;i<rows.Length;){
+            if(Blocks(rows,i,out int after) is {} blocks){result.AddRange(blocks);i=after;continue;}
+            if(Tiles(rows,i,out int below) is {} tiles){result.AddRange(tiles);i=below;continue;}
             var top=rows[i];int end=i+1;
             bool Fits(Piece[] row,Piece[] above)=>row[0].Pane==top[0].Pane && row[0].Front==top[0].Front && row.All(p=>p.Kind=="Text" && !p.Cell) &&
                 row.Min(p=>p.Box.Top)-above.Max(p=>p.Box.Bottom)<=Math.Min(9,row.Min(p=>p.Box.Height)*.55) && row.Select(Column).ToArray() is var at && at.All(n=>n>=0) && at.Distinct().Count()==at.Length;
@@ -178,6 +180,123 @@ internal sealed class ScreenNotes
         }
         return result.ToArray();
     }
+    static bool Figure(Piece p)=>p.Kind=="Text" && p.Text.Length<=16 && p.Text.Any(char.IsDigit) && p.Text.Count(char.IsLetter)<=3;
+    // A month: seven columns, and in each week the numbers of the days with what happens right below. Each day becomes a row of its own.
+    static Piece[][] Month(Piece[][] rows){
+        static bool Day(Piece p)=>p.Kind is "Text" or "Button" or "Hyperlink" && Regex.IsMatch(p.Text,@"^(?:[1-9]|[12]\d|3[01])$");
+        // The days of a week follow each other. An event may stand level with them.
+        Piece[] Week(Piece[] r)=>r.Where(Day).OrderBy(p=>p.Box.Left).ToArray() is {Length:7} d && r.Length<=12 && d.Zip(d.Skip(1)).All(x=>int.Parse(x.Second.Text)==int.Parse(x.First.Text)+1 || x.Second.Text=="1" && int.Parse(x.First.Text)>=28) ?d:[];
+        var weeks=Enumerable.Range(0,rows.Length).Where(i=>Week(rows[i]).Length==7).ToArray();
+        if(weeks.Length<3 || weeks.Skip(1).Any(i=>rows[i][0].Pane!=rows[weeks[0]][0].Pane))return rows;
+        var result=rows.Take(weeks[0]).ToList();double high=weeks.Zip(weeks.Skip(1)).Average(x=>rows[x.Second][0].Box.Top-rows[x.First][0].Box.Top);
+        // A week that wasn't recognized would give its entries to the week above. And a small month to pick a date from has no entries.
+        if(weeks.Zip(weeks.Skip(1)).Any(x=>Math.Abs(rows[x.Second][0].Box.Top-rows[x.First][0].Box.Top-high)>high*.35))return rows;
+        // A list beside a small month isn't in the month.
+        int from=rows[weeks[0]].Where(Day).Min(p=>p.Box.Left),last=rows[weeks[0]].Where(Day).Max(p=>p.Box.Left);double wide=(last-from)/6d;
+        if(rows.Skip(weeks[0]).Take(weeks[^1]-weeks[0]+1).SelectMany(r=>r).Any(p=>p.Box.Left>last+wide || p.Box.Right<from-wide/2))return rows;
+        int entries=0;
+        for(int w=0;w<weeks.Length;w++){
+            var days=Week(rows[weeks[w]]);int next=w+1<weeks.Length?weeks[w+1]:rows.Length;double pitch=(days[6].Box.Left-days[0].Box.Left)/6d;
+            var cells=days.Select(d=>new List<Piece>{d}).ToArray();var after=new List<Piece[]>();
+            for(int i=weeks[w];i<next;i++){
+                bool inside=rows[i][0].Pane==days[0].Pane && rows[i][0].Box.Top<days[0].Box.Top+high-4;
+                if(!inside){after.Add(rows[i]);continue;}
+                foreach(var p in rows[i].Where(p=>!days.Contains(p)))
+                    cells[Math.Clamp((int)Math.Floor((p.Box.Left+Math.Min(p.Box.Width,pitch)/2-(days[0].Box.Left+days[0].Box.Width/2d)+pitch/2)/pitch),0,6)].Add(p);
+            }
+            entries+=cells.Count(c=>c.Skip(1).Any(p=>p.Text.Any(char.IsLetter)));
+            result.AddRange(cells.Select(c=>c.ToArray()));result.AddRange(after);
+        }
+        return entries>1?result.ToArray():rows;
+    }
+    static bool Mark(Piece p)=>p.Kind=="Image" && !p.Named;
+    // Whole cards side by side, such as people with their numbers: the same arrangement again and again at the same distance.
+    // Read across, nobody can tell whose number it is. Each card becomes one row.
+    static Piece[][]? Blocks(Piece[][] rows,int i,out int end){
+        end=i+1;
+        Piece[] Real(int r)=>rows[r].Where(p=>!Mark(p)).OrderBy(p=>p.Box.Left).ToArray();
+        // In how many parts of the same build this row falls, and how far apart they stand.
+        (int Parts,int Each,double Pitch)? Build(Piece[] r,int parts=0){
+            for(int k=Math.Min(6,r.Length);k>1;k--){
+                if(parts>0 && k!=parts || r.Length%k!=0)continue;
+                int each=r.Length/k;double pitch=0;bool fits=true;
+                double[] Far(Piece a,Piece b)=>[b.Box.Left-a.Box.Left,(b.Box.Left+b.Box.Right-a.Box.Left-a.Box.Right)/2d,b.Box.Right-a.Box.Right];
+                // The first pieces give the distance, and all others have to keep it by an edge or by their middle.
+                foreach(double p in Far(r[0],r[each])){
+                    fits=p>=150;
+                    for(int c=0;c+1<k && fits;c++)for(int e=0;e<each && fits;e++)
+                        // Behind a longer number the next word stands further right. With three cards their beginnings are proof enough.
+                        fits=Far(r[c*each+e],r[(c+1)*each+e]).Any(f=>Math.Abs(f-p)<=5) || k>2 && e>0 && r[c*each+e].Box.Right-r[c*each].Box.Left<p && r[(c+1)*each+e].Box.Right-r[(c+1)*each].Box.Left<p;
+                    if(fits){pitch=p;break;}
+                }
+                if(fits)return (k,each,pitch);
+            }
+            return null;
+        }
+        var first=Real(i);
+        if(first.Length is <2 or >18 || Build(first) is not {} build)return null;
+        int parts=build.Parts,strict=1,rich=build.Each>1?1:0;var edges=new int[parts-1];
+        var lefts=Enumerable.Range(1,parts-1).Select(c=>first[c*build.Each].Box.Left).ToArray();var rights=Enumerable.Range(0,parts-1).Select(c=>first[(c+1)*build.Each-1].Box.Right).ToArray();
+        double most=0;var each=new List<int>{build.Each};
+        for(;end<rows.Length && end-i<14;end++){
+            var r=Real(end);var above=rows[end-1];
+            if(rows[end][0].Pane!=rows[i][0].Pane || rows[end][0].Front!=rows[i][0].Front)break;
+            if(r.Length==0)continue;
+            double gap=rows[end].Min(p=>p.Box.Top)-above.Max(p=>p.Box.Bottom);
+            var here=Build(r,parts);
+            if(gap>90 || end-i>1 && here is {} again && again.Each==build.Each && gap>=24 && gap>most*1.35)break;
+            if(here is {} found && Math.Abs(found.Pitch-build.Pitch)<=6){
+                strict++;
+                // A card has each kind of line once, except for numbers right above their names. A line that comes again is a table or a list.
+                if(found.Each>1){rich++;if(each.Contains(found.Each) && !(each[^1]==found.Each && each.Count(n=>n==found.Each)==1 && r.All(Figure)!=Real(end-1).All(Figure)))return null;}
+                each.Add(found.Each);
+                for(int c=0;c<parts-1;c++){lefts[c]=Math.Min(lefts[c],r[(c+1)*found.Each].Box.Left);rights[c]=Math.Max(rights[c],r[(c+1)*found.Each-1].Box.Right);}
+            }
+            else if(r.Length>parts*3 || r.Any(p=>p.Box.Width>build.Pitch))break;
+            most=Math.Max(most,gap);
+        }
+        // Two lines are enough when one is all numbers and the other all names.
+        bool two=end-i>=2 && strict>=2 && rich==1 && (Real(i).All(Figure) && !Real(i+1).Any(Figure) || Real(i+1).All(Figure) && !Real(i).Any(Figure));
+        if(rich==0 || !two && (strict<3 || end-i<3))return null;
+        for(int c=0;c<parts-1;c++){if(lefts[c]<=rights[c])return null;edges[c]=(lefts[c]+rights[c])/2;}
+        var lines=rows[i..end];
+        if(lines.SelectMany(l=>l).Any(p=>edges.Any(e=>p.Box.Left<e-6 && p.Box.Right>e+6)))return null;
+        int In(Piece p)=>edges.Count(e=>p.Box.Left+p.Box.Right>e*2);
+        return Enumerable.Range(0,parts).Select(c=>{
+            var card=new List<Piece>();
+            for(int l=0;l<lines.Length;l++){
+                var part=lines[l].Where(p=>In(p)==c).ToArray();
+                // Numbers over their names: each name first, then its number.
+                if(l+1<lines.Length && part.Length>1 && part.All(Figure) && lines[l+1].Where(p=>In(p)==c).ToArray() is var names && names.Length==part.Length && names.All(p=>p.Kind=="Text" && !Figure(p))){
+                    card.AddRange(names.Zip(part).SelectMany(x=>new[]{x.First,x.Second}));l++;continue;
+                }
+                card.AddRange(part);
+            }
+            return card.ToArray();
+        }).Where(r=>r.Length>0).ToArray();
+    }
+    // Number tiles side by side, as on a dashboard: a name, its number right below or above, perhaps a remark. Read across,
+    // the model has to count to know which number belongs to which name.
+    static Piece[][]? Tiles(Piece[][] rows,int i,out int end){
+        end=i+1;
+        Piece[] Texts(Piece[] r)=>r.Where(p=>p.Kind=="Text").OrderBy(p=>p.Box.Left).ToArray();
+        bool Line(Piece[] r)=>r[0].Pane==rows[i][0].Pane && r[0].Front==rows[i][0].Front && Texts(r).Length is >1 and <9 && r.All(p=>p.Kind=="ProgressBar" || p.Kind=="Text" && !p.Cell && p.Text.Length<=40);
+        bool Number(Piece p)=>p.Text.Length<=16 && p.Text.Any(char.IsDigit) && p.Text.Count(char.IsLetter)<=3;
+        // One price of several can be a word: "Custom", "Free".
+        bool Numbers(Piece[] r)=>Texts(r) is var t && t.All(p=>Number(p) || p.Text.Length<=12 && !p.Text.Contains(' ')) && t.Count(Number)*2>t.Length;
+        bool Same(Piece a,Piece b)=>Math.Abs(a.Box.Left-b.Box.Left)<=5 || Math.Abs(a.Box.Left+a.Box.Right-b.Box.Left-b.Box.Right)<=8;
+        int Gap(Piece[] above,Piece[] below)=>below.Min(p=>p.Box.Top)-above.Max(p=>p.Box.Bottom);
+        bool Near(Piece[] above,Piece[] below)=>below[0].Pane==above[0].Pane && Gap(above,below)<=Math.Min(22,Math.Max(above.Max(p=>p.Box.Height),below.Max(p=>p.Box.Height))*.6);
+        if(!Line(rows[i]))return null;
+        var top=Texts(rows[i]);
+        while(end<rows.Length && end-i<6 && Near(rows[end-1],rows[end]) && Line(rows[end]) && Texts(rows[end]) is var t && t.Length==top.Length && t.Zip(top).All(x=>Same(x.First,x.Second)))end++;
+        // One line of numbers, and nothing right below that belongs to it. Two such lines are a table.
+        var lines=rows[i..end];
+        if(lines.Length is <2 or >5 || lines.Count(Numbers)!=1 || end<rows.Length && Near(rows[end-1],rows[end]) || i>0 && Near(rows[i-1],rows[i]) && rows[i-1].Length>1)return null;
+        if(Numbers(lines[0]))(lines[0],lines[1])=(lines[1],lines[0]);
+        // What stands beside a number, as its bar, belongs to the tile it is in.
+        return top.Select((n,k)=>lines.SelectMany(r=>r.Where(p=>p.Kind=="Text"?Texts(r)[k]==p:p.Box.Left>=n.Box.Left && (k+1==top.Length || p.Box.Left<top[k+1].Box.Left))).ToArray()).ToArray();
+    }
     // The bar belongs to the answer's own form, so a page can't write a finished answer.
     static string Unbarred(string text)=>text.Replace('|','/');
     // The numbered rows for the model. A long window keeps the rows that share words with
@@ -187,7 +306,7 @@ internal sealed class ScreenNotes
     internal string Text(string question=""){
         // Long entries beside each other, as in a calendar, stand on their own.
         var asked=Regex.Matches(question.ToLowerInvariant(),@"[\p{L}\p{N}]{3,}").Select(m=>m.Value).Where(w=>!Common.Contains(w)).ToHashSet();
-        var lines=Rows.Select(r=>string.Join(r.Count(p=>p.Kind is "Button" or "ListItem" && p.Text.Length>24)>1?"\n":" | ",r.Select(p=>Short(Unbarred(p.Line()))))).ToArray();
+        var lines=Rows.Select(r=>string.Join(r.Count(p=>p.Kind is "Button" or "ListItem" && p.Text.Length>24)>1?"\n":" | ",Told(r).Select(p=>Short(Unbarred(p.Line()))))).ToArray();
         var keep=new SortedSet<int>();int letters=0;
         void Keep(int i){if(i>=0 && i<lines.Length && letters+lines[i].Length<=MostLetters && keep.Add(i))letters+=lines[i].Length+5;}
         for(int i=0;i<lines.Length;i++)if(Rows[i][0].Front)Keep(i);
@@ -195,6 +314,9 @@ internal sealed class ScreenNotes
             foreach(int i in Enumerable.Range(0,lines.Length).Where(i=>asked.Any(w=>lines[i].Contains(w,StringComparison.OrdinalIgnoreCase))))for(int k=i-2;k<=i+2;k++)Keep(k);
         for(int i=0;i<lines.Length;i++)Keep(i);
         for(int i=0;i<lines.Length;i++)if(Lacking(i) is {Length:>0} lacks)lines[i]+=" | "+lacks;
+        // One such row is a sum or a remark. Two or more are a timetable.
+        var headed=Enumerable.Range(0,lines.Length).Select(i=>(i,said:Headed(i))).Where(x=>x.said!=null).ToArray();
+        if(headed.Length>1)foreach(var (i,said) in headed)lines[i]=Short(said!);
         var text=new StringBuilder("Window: "+Short(Unbarred(Title))+"\n");
         bool? front=null;int pane=-1;bool side=false;
         foreach(int i in keep){
@@ -207,6 +329,8 @@ internal sealed class ScreenNotes
         if(Hidden)text.Append("(A hidden password or a protected part was left out on purpose.)\n");
         return text.ToString();
     }
+    // A small picture without a name says nothing, and a page has dozens of them.
+    static IEnumerable<Piece> Told(Piece[] row)=>row.Any(p=>!Mark(p))?row.Where(p=>!Mark(p) || p.Box.Height>=90):row;
     // An empty cell says so. Otherwise the value of the row above seems to fill it.
     string Lacking(int row){
         var cells=Rows[row];
@@ -226,6 +350,22 @@ internal sealed class ScreenNotes
             return none.Length==0?"":"("+string.Join(", ",none.Select(o=>"no "+o.Text))+")";
         }
         return "";
+    }
+    // In a timetable many cells are empty. What is there says which heading it stands under, or it seems to belong to the wrong day.
+    string? Headed(int row){
+        var cells=Rows[row];
+        if(cells.Length<2 || cells.Any(p=>p.Kind!="Text"))return null;
+        for(int h=row-1;h>=0 && h>=row-40 && Rows[h][0].Pane==cells[0].Pane;h--){
+            if(Rows[h+1].Min(p=>p.Box.Top)-Rows[h].Max(p=>p.Box.Bottom)>Rows[h+1].Max(p=>p.Box.Height)*2)return null;
+            var heads=Rows[h];
+            if(heads.Length<4 || heads.Any(p=>p.Kind!="Text" || p.Text.Length is <2 or >24 || p.Text.Any(char.IsDigit)))continue;
+            int Under(Piece p)=>Array.FindIndex(heads,o=>Math.Abs(o.Box.Left-p.Box.Left)<=6 || Math.Abs(o.Box.Left+o.Box.Right-p.Box.Left-p.Box.Right)<=12);
+            // The first cell names the row. It may stand below no heading at all.
+            var at=cells.Select(Under).ToArray();
+            if(at.Skip(1).Any(k=>k<0) || at.Skip(1).Distinct().Count()!=at.Length-1 || heads.Length-at.Count(k=>k>=0)<2 || at[0]>0)return null;
+            return string.Join(" | ",cells.Select((p,k)=>k==0?Unbarred(p.Line()):Unbarred(heads[at[k]].Text+": "+p.Line())));
+        }
+        return null;
     }
     static string Short(string s)=>s.Length>600?s[..600]+"…":s;
     internal Piece? At(Point p)=>Pieces.Where(x=>x.Box.Contains(p)).OrderBy(x=>Size(x.Box)).FirstOrDefault()

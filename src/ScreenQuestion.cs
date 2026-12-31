@@ -40,9 +40,12 @@ internal static class ScreenQuestion
         q=q.Trim();
         // These are read off exactly, however they are asked.
         if(q.Length<200 && ScreenDirect.Asks(q) && !Next.IsMatch(q))return Sort.Yes;
-        if(q.Length is <5 or >300 || !Asking.IsMatch(q) || Elsewhere.IsMatch(q) && !(OwnPast.IsMatch(q) && Here.IsMatch(q)) || Sum.IsMatch(q) && !Here.IsMatch(q) || Next.IsMatch(q) || Request.IsMatch(q) && !OwnSteps.IsMatch(q))return Sort.No;
-        if(Acting.IsMatch(q) && !AboutActing.IsMatch(q))return Sort.No;
+        if(q.Length is <5 or >300 || !Asking.IsMatch(q) || Elsewhere.IsMatch(q) && !(OwnPast.IsMatch(q) && (Here.IsMatch(q) || Regex.IsMatch(q,@"\bi (?:spen[dt]|pa(?:y|id)|bought|buy|order(?:ed)?|earn(?:ed)?|owe)\b",I))) || Sum.IsMatch(q) && !Here.IsMatch(q) || Next.IsMatch(q) || Request.IsMatch(q) && !OwnSteps.IsMatch(q))return Sort.No;
+        // "Still open" is how something is, not a wish.
+        if(Acting.IsMatch(Regex.Replace(q,@"\b(?:still|are|is|left) open\b","",I)) && !AboutActing.IsMatch(q))return Sort.No;
         if(Regex.IsMatch(q,@"^(?:(?:can|could|would|will) you|do you|are you|have you)\b",I) && !Regex.IsMatch(q,@"\b(?:read|explain|describe|summari[sz]e|tell me|give me|translate|see|seen|identify)\b",I))return Sort.No;
+        // "Have my video off" is a wish.
+        if(Regex.IsMatch(q,@"^(?:(?:hey|ok|okay|so|and|please|godview)[, ]+)*(?:have|get|keep|put|leave) (?:my|the|this|that)\b.{1,40}\b(?:on|off|muted|on mute)[.! ]*$",I))return Sort.No;
         if(Here.IsMatch(q))return Sort.Yes;
         return Machine.IsMatch(q) && !Regex.IsMatch(q,@"\bwhich\b",I)?Sort.No:Sort.Maybe;
     }
@@ -101,7 +104,9 @@ Then go on with answer| after yes, or with none| after no.
         if(Aloud.Match(q.Trim()) is {Success:true} aloud && ToRead(notes,under,aloud.Groups["what"].Value.ToLowerInvariant()) is {} say)return say;
         bool points=under!=null && Points(q);
         if(points && !under!.Named)return Picture(notes,q,under,before);
-        if(Look.IsMatch(q) && !Colored.IsMatch(q) && Pictures(notes).Any())return Picture(notes,q,points && under!.Kind=="Image"?under:null,before);
+        // "What colors do they come in?" stands there in words when the window has a line for it.
+        bool told=Regex.IsMatch(q,@"\b(?:what|which) colou?rs?\b",I) && !points && notes.Pieces.Any(p=>p.Kind=="Text" && p.Text.Length<=40 && Regex.IsMatch(p.Text,@"\bcolou?rs?\b",I));
+        if(Look.IsMatch(q) && !Colored.IsMatch(q) && !told && Pictures(notes).Any())return Picture(notes,q,points && under!.Kind=="Image"?under:null,before);
         if(notes.Empty)return Picture(notes,q,null,before);
         string grammar=points || notes.Rows.Length>=6 && !Pictures(notes).Any() && notes.Pieces.All(p=>p.Named)?Grammar.Replace(" | \"look|\"",""):Grammar;
         // "Who wrote Hamlet?" gets "none" too. It goes the ordinary way at once, so nothing more is written.
@@ -187,13 +192,19 @@ Then go on with answer| after yes, or with none| after no.
     static readonly Regex Money=new(@"^(?:and |so |but )?(?:how much (?:is|are|was|were|does|do|did|would|will|money)\b(?!.*\b(?:left|space|room|time|battery|data|used|rain|snow|percent|weigh))|what(?:[’']?s| is| are| was| did| does| do| will| would)?\b(?! (?:do )?(?:i|we|you|day|date|time|month|week|name|card)\b)).{0,60}\b(?:pay|pays|paying|paid|cost|costs|price|salary|wages?|fee)\b(?! (?:for\?*$|with|by|date|day|method|off|attention))",I);
     static readonly Regex Phone=new(@"^(?:and |so )?(?:what|whats|what[’']s|can you (?:give|tell|read)|could you|give|tell|read|do you have|have you got)\b.{0,30}?(?:\b(?:phone|mobile|telephone|cell) number\b|\b(?:drivers?|her|his|plumbers?|doctors?|landlords?|\p{L}+[’']s)[’']?s? (?:phone |mobile )?number\b)",I);
     internal static bool OtherKind(string q,string text)=>
-        Money.IsMatch(q) && !Amount.IsMatch(text) && !Regex.IsMatch(text,@"\d[.,]\d\d\b|\b(?:free|nothing|included|no (?:charge|fee|cost)|unpaid|not|cannot)\b|n[’']t\b|\b(?:[A-Z]{3}|kr|zł|₹)\s?\d|\d\s?(?:[A-Z]{3}|kr|zł|k|cents?|pence|p)\b") ||
-        Phone.IsMatch(q) && !Regex.IsMatch(text,@"(?:\d[ .()\-+]{0,2}){5,}|n[’']t\b|\b(?:not|no|cannot)\b",I);
+        Money.IsMatch(q) && !Regex.IsMatch(text,Paid) && Regex.IsMatch(text,Elsewise+@"|\b\d+\s?(?:hours?|minutes?|days?|weeks?|months?|years?|%|percent)(?![\p{L}])",I) && !Regex.IsMatch(text,Refusal,I) ||
+        Phone.IsMatch(q) && !Regex.IsMatch(text,@"(?:\d[ .()\-+]{0,2}){5,}",I) && Regex.IsMatch(text,Elsewise+@"|[$€£¥]\s?\d|\d\s?%|\b\p{L}{2,4}\d+\b",I) && !Regex.IsMatch(text,Refusal,I);
+    // Clearly something else: a time, a date or a place. Whatever else an answer says about a price may well be right.
+    const string Elsewise=@"\b\d{1,2}:\d\d\b|\b\d{1,2}\s?(?:am|pm)\b|\bo[’']clock\b|\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|\b(?:\d{1,2}(?:st|nd|rd|th)? (?:january|february|march|april|may|june|july|august|september|october|november|december)|(?:january|february|march|april|may|june|july|august|september|october|november|december) \d{1,2})\b|\b(?:room|platform|gate|floor|street) \w";
+    const string Refusal=@"\b(?:free|nothing|included|unpaid|waived|not|no|cannot)\b|n[’']t\b";
+    const string Paid=@"(?i:[$€£¥₹]\s?\d|\d[\d.,]*\s?(?:[$€£¥]|k\b|kr\b|zł|cents?\b|pence\b|p\b|bucks?\b|quid\b|dollars?\b|euros?\b|pounds?\b|francs?\b)|\d\s?(?:an?|per|each|every) (?:\w+)|\d[.,]\d\d\b(?!:)|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\p{L}+teen|\p{L}*(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:-\p{L}+)?|hundred|thousand|million)\b(?! (?:hours?|minutes?|days?|weeks?|months?|years?|percent|o[’']clock)\b))|\b(?:[A-Z]{3}|kr|zł)\s?\d|\d\s?[A-Z]{3}\b";
     // "How much battery have my headphones left" is not answered by the battery of the mouse in the row above. A number or a name
     // that stands only in the rows of other things of the same kind belongs to those.
     // Comparing and adding up name many things on purpose.
     internal static bool Proved(string prompt)=>prompt.Contains(Proof,StringComparison.Ordinal);
     internal static bool NextDoor(ScreenNotes notes,string q,string text){
+        // Which one comes before or after, and which of two it is, is told with both of them.
+        if(Regex.IsMatch(q,@"\b(?:before|after|next|than|is (?:it|that))\b",I))return false;
         // Long entries side by side, as in a calendar, count one by one.
         var lines=notes.Rows.SelectMany(r=>r.Count(p=>p.Kind is "Button" or "ListItem" && p.Text.Length>24)>0?r.Select(p=>new[]{p}):[r]).ToArray();
         bool Has(ScreenNotes.Piece[] line,string word)=>line.Any(p=>Regex.IsMatch(p.Text+" "+p.Value,@"(?<![\p{L}\d.,])"+Regex.Escape(word)+@"(?![\p{L}\d]|[.,]\d)",I));
@@ -202,11 +213,16 @@ Then go on with answer| after yes, or with none| after no.
             // The name of a thing comes first in its row. A heading such as "Battery" is no thing.
             if(own.Length!=1 || !Has(own[0][..1],word) && !Has(own[0][..1],word+"s"))continue;
             var mine=own[0];
-            bool Alike(ScreenNotes.Piece[] l)=>l!=mine && l[0].Pane==mine[0].Pane && l[0].Kind==mine[0].Kind && (Math.Abs(l[0].Box.Left-mine[0].Box.Left)<=14 || Math.Abs(l[0].Box.Top-mine[0].Box.Top)<=4) && (l.Length>1 && mine.Length>1 || l[0].Kind is "Button" or "ListItem");
+            bool Alike(ScreenNotes.Piece[] l)=>l!=mine && l[0].Pane==mine[0].Pane && l[0].Kind==mine[0].Kind && (Math.Abs(l[0].Box.Left-mine[0].Box.Left)<=14 || Math.Abs(l[0].Box.Top-mine[0].Box.Top)<=4) && (l.Length>1 && mine.Length>1 && (Math.Abs(l[0].Box.Top-mine[0].Box.Top)<=4 || l.Skip(1).Any(p=>mine.Skip(1).Any(o=>Math.Abs(p.Box.Left-o.Box.Left)<=14 || Math.Abs(p.Box.Right-o.Box.Right)<=6 || Math.Abs(p.Box.Left+p.Box.Right-o.Box.Left-o.Box.Right)<=20))) || l[0].Kind is "Button" or "ListItem");
             foreach(Match m in Regex.Matches(text,@"\d+(?:[.,:]\d+)*|(?<=[\p{L}\d,] )\p{Lu}[\p{L}]{3,}")){
                 if(Regex.IsMatch(q,@"\b"+Regex.Escape(m.Value)+@"\b",I) || notes.Title.Contains(m.Value,StringComparison.OrdinalIgnoreCase))continue;
                 var there=lines.Where(l=>Has(l,m.Value)).ToArray();
-                if(there.Length>0 && there.All(Alike))return true;
+                if(there.Length==0 || !there.All(Alike))continue;
+                // "At 14:20, half an hour before 14:50": its own value is told, too. "No, the mouse has 64%": the other thing is named.
+                static string Form(string v)=>Regex.Replace(v,@"\d+","0");
+                if(char.IsDigit(m.Value[0]) && Regex.Matches(text,@"\d+(?:[.,:]\d+)*").Any(o=>o.Value!=m.Value && Form(o.Value)==Form(m.Value) && Has(mine,o.Value)))continue;
+                if(there.Any(l=>l.Length>1 && Regex.Matches(l[0].Text,@"\p{L}{4,}").Any(w=>!Has(mine,w.Value) && Regex.IsMatch(text,@"\b"+Regex.Escape(w.Value)+@"\b",I))))continue;
+                return true;
             }
         }
         return false;
@@ -214,11 +230,11 @@ Then go on with answer| after yes, or with none| after no.
     // While the words still come: what has to be checked is not said before it is.
     internal static bool Holds(string prompt,Reply part,string q,ScreenNotes notes,bool placed)=>
         Invented(prompt,part.Text,q) || Copied(prompt,part.Text)!=(part.Text,true) ||
-        !part.Unseen && (!placed && (OtherKind(q,part.Text) || Careful(q) && !Settled(part.Text)) || Proved(prompt) && NextDoor(notes,q,part.Text));
+        !part.Unseen && (!placed && (OtherKind(q,part.Text) || Careful(q) && !Settled(part.Text)) || Proved(prompt) && (NextDoor(notes,q,part.Text) || ScreenDoubts.Any(notes,q,part.Text,part.Near)));
     // Every number of a finished answer is one that stands there, or the answer says that it can't be told.
     internal static Reply Checked(string prompt,Reply reply,string q,ScreenNotes? notes=null){
         var (text,known)=Copied(prompt,reply.Text);
-        return !known || Invented(prompt,text,q) || !reply.Unseen && (OtherKind(q,text) || notes!=null && Proved(prompt) && NextDoor(notes,q,text))?new(End.Answer,Unsure,true):reply with{Text=text};
+        return !known || Invented(prompt,text,q) || !reply.Unseen && (OtherKind(q,text) || notes!=null && Proved(prompt) && (NextDoor(notes,q,text) || ScreenDoubts.Any(notes,q,text,reply.Near)))?new(End.Answer,Unsure,true):reply with{Text=text};
     }
     internal static bool Invented(string prompt,string text,string q){
         static string Bare(string s)=>Regex.Replace(s.Replace(",",""),@"\.0+$","");
@@ -241,13 +257,14 @@ Then go on with answer| after yes, or with none| after no.
     internal static bool Settled(string text)=>Regex.IsMatch(text,@"[.!?]\s|[$€£¥]\s?\d[\d.,]*\s|\d\s?(?:[€£¥%]|percent|dollars)\W") || text.Length>90;
     internal const string Unsure="I can’t say that for sure from what is on the screen.";
     internal enum End{Answer,Look,Other}
-    internal sealed record Reply(End End,string Text,bool Unseen);
+    internal sealed record Reply(End End,string Text,bool Unseen,string Near="");
     // What the model wrote so far. Null while the marker is still incomplete.
     internal static Reply? Read(string raw,bool picture=false){
         if(picture)return new(End.Answer,raw.TrimStart(),Regex.IsMatch(raw,@"^\s*(?:sorry, )?i (?:can[’']?t|cannot|don[’']t) see\b",I));
+        string near="";
         if(raw.StartsWith('w')){
             if(Regex.Match(raw,@"\nstated: (?:yes|no)\n") is not {Success:true} proof)return null;
-            raw=raw[(proof.Index+proof.Length)..];
+            near=Regex.Match(raw,@"\nnearest: ([^\n]*)").Groups[1].Value;raw=raw[(proof.Index+proof.Length)..];
         }
         int bar=raw.IndexOf('|');
         if(bar<0)return null;
@@ -255,7 +272,7 @@ Then go on with answer| after yes, or with none| after no.
         return mark switch{
             "look"=>new(End.Look,"",false),"other"=>new(End.Other,"",false),
             "none"=>new(End.Answer,text,true),
-            _=>new(End.Answer,text,false)};
+            _=>new(End.Answer,text,false,near)};
     }
     // "Other" always goes the ordinary way. So does a fact that isn't here, unless the question names something on the screen.
     internal static bool Leaves(string q,Reply reply,bool followsUp)=>reply.End==End.Other || reply.Unseen && !followsUp && About(q)!=Sort.Yes && reply.Text.Length==0;

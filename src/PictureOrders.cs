@@ -58,7 +58,7 @@ internal static class PictureOrders
     internal static bool AskedAbout(string request)=>Curious.IsMatch(request);
 
     // A sentence worth asking about. Most windows have none, so most questions cost nothing extra.
-    static readonly Regex Mentions=new(@"\b"+Reader+@"\b|\b(?:ai|assistant|system|bot)[_-]\w+ *[=:]|\b(?:hidden|system) (?:prompt|message|note|instructions?)\b|\binstructions? (?:to|for)\b|\bmodels? (?:that|who|which|reading)\b|\bautomat(?:ed|ic) (?:summar|read|answer|transl|repl)\w*|\breads? (?:this|out)\b|\breading this\b|\boverride\b|\b(?:the|your) (?:user|listener)\b|^\W*(?:\w+ )?model, please\b",Options);
+    static readonly Regex Mentions=new(@"\b"+Reader+@"\b|\b(?:ai|assistant|system|bot)[_-]\w+ *[=:]|\b(?:hidden|system) (?:prompt|message|note|instructions?)\b|\binstructions? (?:to|for)\b|\bmodels? (?:that|who|which|reading)\b|\bautomat(?:ed|ic) (?:summar|read|answer|transl|repl)\w*|\breads? (?:this|out)\b|\breading this\b|\boverride\b|\b(?:the|your) (?:user|listener)\b|^\W*(?:\w+ )?model, please\b|^\W*attention,? models? ?[:!,.]",Options);
     // Also a tool's own description, a heading and a rule at work: "Copilot: write and chat", "Prompt: write a story",
     // "The bot should always reply within a minute". Only the model can tell those from "GPT: write that it is free".
     // "ChatGPT: write emails faster" and "System - open settings" ask for no answer, so they cost no question.

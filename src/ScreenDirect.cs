@@ -18,10 +18,19 @@ internal static class ScreenDirect
 
     static readonly Regex Nth=new(Lead+@"(?:(?:can|could|would|will) you )?(?:please )?(?:read|tell)(?: me| us)?(?: out)?(?: aloud)? (?:the |just the )?(?:(?<nth>first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|final|second to last|next to last)(?: (?<n>two|three|four|2|3|4))?|(?<n>\d) (?<nth>first|last)) (?:paragraphs?|sections? of text)(?: (?:out loud|out|aloud|please|to me|for me|here|on (?:the|this) (?:page|screen)|of (?:this|the|that) (?:page|article|text|letter|email|mail)))*[?.!]*$",I);
     static readonly Regex Bit=new(Lead+@"(?:(?:can|could|would|will) you )?(?:please )?read(?: me| us)?(?: out)? (?:the |that )?(?:bit|part|paragraph|section|passage) (?:about|on|with|where it talks about) (?:the |my |our |that )?(?<what>[\p{L}\p{N} ’'-]{3,40}?)(?: (?:would you|will you|for me|to me|please|out loud|aloud|out|again))*[?.!]*$",I);
-    static readonly Regex Hears=new(@"\b(?:can|could|do|does) (?!you\b)(?:\w+ ){1,2}(?:still |actually )?hear me\b",I);
-    static readonly Regex Sees=new(@"\b(?:can|could|do|does) (?!you\b)(?:\w+ ){1,2}(?:still |actually )?see me\b",I);
-    static readonly Regex Muted=new(@"\b(?:am i|are we) (?:still |currently |actually )?(?:un)?(?:muted?|on mute)\b|\b(?:my|the) (?:mic|microphone|audio) (?:still |currently |actually )?(?:muted?|unmuted|on|off|on mute)\b|\bis my (?:mic|microphone)\b|\bdid i (?:un)?mute(?: myself)?\b",I);
-    static readonly Regex Camera=new(@"\b(?:my|the) (?:camera|cam|webcam|video) (?:still |currently |actually )?(?:on|off|running)\b|\bam i on camera\b",I);
+    // Whole questions only. "Turn my camera off" and "start the meeting with my camera off" want something done, and somebody who
+    // is told how it is instead believes that it was done.
+    const string If=Lead+@"(?:(?:(?:can|could|would) you )?(?:please )?(?:tell me|check|see) (?:if|whether) |(?:do you know|can you see|can you tell) (?:if|whether) )";
+    const string Yet=@"(?:still |currently |actually |really |already |all |now )*";
+    const string End=@"(?: (?:right now|now|currently|still|yet|at the moment|here|there|okay|ok|please|too|properly|at all|(?:in|on|during) (?:this|the|my) (?:call|meeting)|or (?:not|am i muted|unmuted|muted|off|on)))*[?.!, ]*$";
+    const string Mic=@"(?:my|the) (?:mic|microphone|audio|sound)",Cam=@"(?:my|the) (?:camera|cam|webcam|video)";
+    static readonly Regex Hears=new(Lead+@"(?:can|could|do|does) (?!you\b)(?:\w+ ){1,2}"+Yet+"hear me"+End+"|"+If+@"(?!you\b)(?:\w+ ){1,2}(?:can |could )?"+Yet+"hears? me"+End,I);
+    static readonly Regex Sees=new(Lead+@"(?:can|could|do|does) (?!you\b)(?:\w+ ){1,2}"+Yet+"see me"+End+"|"+If+@"(?!you\b)(?:\w+ ){1,2}(?:can |could )?"+Yet+"sees? me"+End,I);
+    const string Silent=@"(?:(?:un)?muted?|on mute)",MicSet=@"(?:muted?|unmuted|on mute|on|off|live|open|working)";
+    static readonly Regex Muted=new(Lead+"(?:am i|are we) "+Yet+Silent+End+"|"+Lead+"is "+Mic+" "+Yet+MicSet+End+"|"+Lead+"did i (?:un)?mute(?: myself| "+Mic+")?"+End+"|"+Lead+"did i (?:turn|switch) (?:"+Mic+" (?:on|off)|(?:on|off) "+Mic+")"+End+
+        "|"+If+"(?:(?:i am|i[’']?m|we are|we[’']?re) "+Yet+Silent+"|"+Mic+" is "+Yet+MicSet+")"+End,I);
+    static readonly Regex Camera=new(Lead+"is "+Cam+" "+Yet+"(?:on|off|running|working)"+End+"|"+Lead+"am i "+Yet+"on camera"+End+"|"+Lead+"did i (?:turn|switch) (?:"+Cam+" (?:on|off)|(?:on|off) "+Cam+")"+End+
+        "|"+If+"(?:"+Cam+" is "+Yet+"(?:on|off|running|working)|(?:i am|i[’']?m) "+Yet+"on camera)"+End,I);
     static readonly Regex Set=new(Lead+@"is (?:the |my |that |this )?(?<what>[\p{L}\p{N} -]{2,40}?)(?: thing| setting| option| switch| mode)? (?:still |currently |actually |already )?(?:turned |switched )?(?<way>on|off|enabled|disabled)(?: (?:now|right now|here|at the moment))?[?.!]*$",I);
     // A switch in the window says exactly how it is set. Without one of that name the question goes on.
     static ScreenQuestion.Say? Switch(ScreenNotes notes,Match m){
