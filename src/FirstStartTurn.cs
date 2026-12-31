@@ -229,8 +229,8 @@ public partial class Popup
         if(states.Any(s=>s.State.Active)){
             var now=states.FirstOrDefault(s=>s.State.Active && s.State.Stage!="Queued").State;
             string title="Setting up my voice: "+SetupTally.Percent(done,total)+"%";
-            // Unpacking has no speed and can take a minute.
-            string line=now?.Stage=="Extracting"?$"{done/1e9:F1} of {total/1e9:F1} GB, unpacking. This takes a minute":now?.Stage is "Verifying" or "Installing" or "Finishing"?SetupTally.Describe(done,total,0,true):SetupTally.Describe(done,total,now?.Speed??0,false);
+            // Unpacking has no speed and can take half a minute.
+            string line=now?.Stage=="Extracting"?$"{done/1e9:F1} of {total/1e9:F1} GB, unpacking. This takes a moment":now?.Stage is "Verifying" or "Installing" or "Finishing"?SetupTally.Describe(done,total,0,true):SetupTally.Describe(done,total,now?.Speed??0,false);
             if(title!=setupTitle || line!=setupLine){setupTitle=title;setupLine=line;RefreshPill();}
             return;
         }
