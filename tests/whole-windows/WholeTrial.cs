@@ -63,9 +63,11 @@ public partial class Popup
             foreach(string name in new[]{"notepad","mspaint","chrome","msedge","SystemSettings","WordPad"})foreach(var p in Process.GetProcessesByName(name))try{p.Kill();}catch(Exception){}
             foreach(var h in All().Where(h=>Class(h)=="CabinetWClass"))PostMessage(h,16,0,0);
             foreach(string d in new[]{down,pics})foreach(string f in Directory.GetFileSystemEntries(d))try{if(Directory.Exists(f))Directory.Delete(f,true);else if(!f.EndsWith("desktop.ini"))File.Delete(f);}catch(Exception){}
-            foreach(string f in Directory.GetFiles(desk,"*.txt").Concat(Directory.GetFiles(docs)))try{File.Delete(f);}catch(Exception){}
+            foreach(string f in Directory.GetFiles(desk,"*.txt").Concat(Directory.GetFiles(docs)).Concat(Directory.GetFiles(desk,"*.png")))try{File.Delete(f);}catch(Exception){}
+            try{Directory.Delete(Path.Combine(docs,"Reports"),true);}catch(Exception){}
             await Task.Delay(1500);
         }
+        async Task Clear2(){foreach(var h in All().Where(h=>Class(h)=="CabinetWClass"))PostMessage(h,16,0,0);await Task.Delay(800);}
         async Task Folder(string path){Process.Start("explorer.exe",$"\"{path}\"");await Front(h=>Class(h)=="CabinetWClass");await Task.Delay(1500);}
         async Task Note(string file,string text){string path=Path.Combine(docs,file);File.WriteAllText(path,text);Process.Start("notepad.exe",$"\"{path}\"");await Front(h=>Desktop.Name(h).StartsWith(Path.GetFileNameWithoutExtension(file)));}
         async Task Page(string title,string body){
@@ -171,14 +173,63 @@ public partial class Popup
             new("impossible","Open Notepad, write hello and turn on the disco light in Notepad",
                 async()=>{await Clear();},
                 ()=>{string s=Pad(),said=Answer.Text;return (s.Trim().Trim('.').Equals("hello",StringComparison.OrdinalIgnoreCase) && !Regex.IsMatch(said,"(?i)^done|is on now") && said.Length>20,$"Notepad: {s} | said: {said}");}),
+
+            // Ten that nobody tuned for. Another Claude wrote them without knowing GODVIEW's rules, and they were run once before any repair.
+            new("calllist","Grab the three phone numbers out of that contacts file and stick them in a new note on the desktop called call list.",
+                ()=>Note("contacts.txt","Nora Field 555 0171\r\nPaul Stone\r\nIda Brook 555 0128\r\nMax Hill\r\nLea Wood 555 0193\r\nTom Lake\r\n"),
+                ()=>{string? f=Directory.GetFiles(desk,"call list*").FirstOrDefault();string t=f==null?"":File.ReadAllText(f);int n=new[]{"0171","0128","0193"}.Count(t.Contains);
+                    return (n==3 && Regex.Matches(t,@"555").Count==3 && !Regex.IsMatch(t,"Paul|Max|Tom"),f==null?"no file. Notepad: "+Pad():t);}),
+            new("pictures","My downloads are a mess, put all the pictures in their own folder.",
+                async()=>{foreach(string f in new[]{"cat.jpg","lake.jpg","tree.jpg","sofa.jpg"})Photo(Path.Combine(down,f),Color.Teal);foreach(string f in new[]{"recipe.txt","todo.txt","read me.txt"})File.WriteAllText(Path.Combine(down,f),"Soup");
+                    using(var z=System.IO.Compression.ZipFile.Open(Path.Combine(down,"old.zip"),System.IO.Compression.ZipArchiveMode.Create))z.CreateEntry("a.txt");await Folder(down);},
+                ()=>{var d=Directory.GetDirectories(down);string t=d.Length==1?Files(d[0]):"";return (t.Split(", ").Order().SequenceEqual(["cat.jpg","lake.jpg","sofa.jpg","tree.jpg"]) && new[]{"recipe.txt","todo.txt","read me.txt","old.zip"}.All(f=>File.Exists(Path.Combine(down,f))),$"{string.Join(" ",d.Select(Path.GetFileName))}: {t} | Downloads: {Files(down)}");}),
+            new("bill","What's eighteen percent of 246.50? Add that on top and write the total under my bill.",
+                ()=>Note("bill.txt","Bill\r\n\r\nTaxi 18.00\r\nDinner 246.50"),
+                ()=>{string t=File.ReadAllText(Path.Combine(docs,"bill.txt"));var l=t.Split('\n').Select(x=>x.Trim()).Where(x=>x!="").ToArray();return (t.StartsWith("Bill\r\n\r\nTaxi 18.00\r\nDinner 246.50\r\n") && l.Length==4 && l[^1].Contains("290.87"),t+" | Notepad: "+Pad());}),
+            new("sign","Make me a little sign that says back in 5 minutes, big red letters, and save it so I can print it later.",
+                async()=>{await Clear();},
+                ()=>{string? f=new[]{desk,pics,docs,down}.SelectMany(d=>Directory.GetFiles(d)).FirstOrDefault(x=>Regex.IsMatch(x,@"(?i)\.(?:png|jpe?g|bmp|gif)$"));if(f==null)return (false,"no picture. In front: "+Desktop.Name(GetForegroundWindow()));
+                    using var b=new Bitmap(f);bool Red(int x,int y){var c=b.GetPixel(x,y);return c.R>170 && c.G<110 && c.B<110;}
+                    int l=b.Width,t=b.Height,r=0,o=0,n=0;for(int x=0;x<b.Width;x++)for(int y=0;y<b.Height;y++)if(Red(x,y)){n++;l=Math.Min(l,x);r=Math.Max(r,x);t=Math.Min(t,y);o=Math.Max(o,y);}
+                    // The words are judged by eye from the log.
+                    if(n>0){int step=Math.Max(1,(r-l)/150);for(int y=t;y<=o;y+=step*2){var row=new StringBuilder();for(int x=l;x<=r;x+=step){bool any=false;for(int i=0;i<step && !any;i++)for(int j=0;j<step*2 && !any;j++)any=x+i<b.Width && y+j<b.Height && Red(x+i,y+j);row.Append(any?'#':' ');}TrialLog("   |"+row);}}
+                    return (n>600 && r-l>150,$"{Path.GetFileName(f)} {b.Width} by {b.Height}, red {n}, {r-l} by {o-t}");}),
+            new("newest","Find the newest file in reports, make a copy and call it final.",
+                async()=>{string d=Path.Combine(docs,"Reports");Directory.CreateDirectory(d);int i=0;foreach(string f in new[]{"north.txt","south.txt","east.txt","west.txt","summary.txt"}){string q=Path.Combine(d,f);File.WriteAllText(q,"Report "+f);File.SetLastWriteTime(q,DateTime.Now.AddDays(new[]{-9,-2,-5,-7,-20}[i++]));}await Clear2();},
+                ()=>{string d=Path.Combine(docs,"Reports");string? f=new[]{d,docs,desk}.SelectMany(x=>Directory.GetFiles(x,"final*")).FirstOrDefault();return (f!=null && Path.GetFileName(f)=="final.txt" && File.ReadAllText(f)=="Report south.txt" && File.Exists(Path.Combine(d,"south.txt")) && Directory.GetFiles(d).Length==6,$"Reports: {Files(d)} | {(f==null?"no final":f[docs.Length..]+": "+File.ReadAllText(f))}");}),
+            new("lists","These two lists, what's on the first one but not on the second? Put it in a new file.",
+                async()=>{await Note("list b.txt","apples\r\nbread\r\nmilk\r\nrice\r\ntea\r\nsoap\r\n");await Note("list a.txt","apples\r\nbread\r\ncandles\r\nmilk\r\nrice\r\nbatteries\r\ntea\r\nsoap\r\n");},
+                ()=>{string? f=new[]{docs,desk,down}.SelectMany(x=>Directory.GetFiles(x,"*.txt")).FirstOrDefault(x=>Path.GetFileName(x) is not ("list a.txt" or "list b.txt"));string t=f==null?"":File.ReadAllText(f);return (f!=null && Regex.IsMatch(t,"(?i)candles") && Regex.IsMatch(t,"(?i)batteries") && !Regex.IsMatch(t,"(?i)apples|bread|milk|rice|tea|soap"),f==null?"no new file. Notepad: "+Pad():Path.GetFileName(f)+": "+t);}),
+            new("booking","Fill in this form for me: Sam Rivers, table for four, Friday at seven, by the window. Don't send it yet.",
+                ()=>Page("Book a table","<h2>Book a table</h2><form onsubmit=\"document.title='SENT';return false\" oninput=\"document.title='Book a table '+[...document.querySelectorAll('input')].map(i=>i.value).join('|')\">"+string.Concat(new[]{"Name","People","Day","Time","Wishes"}.Select(f=>$"<label>{f}<input id={f}></label>"))+"<button>Send</button></form>"),
+                ()=>{string t=Title("Book a table");return (Regex.IsMatch(t,@"(?i)Sam Rivers\|(?:4|four)[^|]*\|Friday\|(?:at )?(?:7|seven)[^|]*\|[^|]*window"),Title("SENT")!=""?"it was SENT":t);}),
+            new("boat","Turn that picture upside down and make it half the size, but keep the old one.",
+                async()=>{string f=Path.Combine(pics,"boat.png");using(var b=new Bitmap(800,600)){using(var g=Graphics.FromImage(b)){g.Clear(Color.SkyBlue);g.FillRectangle(Brushes.OrangeRed,40,30,200,150);}b.Save(f,System.Drawing.Imaging.ImageFormat.Png);}
+                    Process.Start("mspaint.exe",$"\"{f}\"");await Front(h=>Desktop.Name(h).StartsWith("boat"));await Task.Delay(1500);},
+                ()=>{string old=Path.Combine(pics,"boat.png");string? f=new[]{pics,desk,docs,down}.SelectMany(x=>Directory.GetFiles(x)).FirstOrDefault(x=>x!=old && Regex.IsMatch(x,@"(?i)\.(?:png|jpe?g|bmp|gif)$"));
+                    string was;using(var a=new Bitmap(old))was=$"boat.png {a.Width} by {a.Height}, corner {(a.Width==800 && a.GetPixel(100,100).R>200?"as before":"CHANGED")}";
+                    if(f==null)return (false,"no second picture. "+was+" | "+Title("Paint"));using var b=new Bitmap(f);
+                    bool turned=b.GetPixel(b.Width*7/8,b.Height*7/8).R>200 && b.GetPixel(b.Width/8,b.Height/8).R<200;return (b.Width==400 && b.Height==300 && turned && was.EndsWith("before"),$"{Path.GetFileName(f)} {b.Width} by {b.Height}, turned {turned} | {was}");}),
+            new("side","Everything's tiny on this screen, make the text bigger, then put my notes on the left and the browser on the right.",
+                async()=>{Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Accessibility").DeleteValue("TextScaleFactor",false);await Page("Garden","<h2>Garden</h2><p>Plant the roses in spring.</p>");await Note("my notes.txt","Notes\r\nBuy seeds\r\n");},
+                ()=>{var v=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Accessibility")?.GetValue("TextScaleFactor") is int size?size:100;
+                    string Where(nint h){if(h==0)return "gone";GetWindowRect(h,out var q);return $"{q.L} to {q.R}";}
+                    nint n=All().FirstOrDefault(h=>Desktop.Name(h).StartsWith("my notes")),c=All().FirstOrDefault(h=>Desktop.Name(h).StartsWith("Garden"));int half=(int)SystemParameters.PrimaryScreenWidth/2;bool ok=false;
+                    if(n!=0 && c!=0){GetWindowRect(n,out var q);GetWindowRect(c,out var w);ok=q.L<40 && Math.Abs(q.R-half)<60 && Math.Abs(w.L-half)<60 && w.R>half*2-60;}
+                    return (v>100 && ok,$"text size {v}, notes {Where(n)}, browser {Where(c)}, half {half}");}),
+            new("tuesday","Change Tuesday to Thursday everywhere in here except the title, and tell me how many you changed.",
+                ()=>Note("plan.txt","Tuesday plan\r\n\r\nOn Tuesday we pack.\r\nTuesday evening is the dinner.\r\nCall Kim before Tuesday.\r\nThe van comes on Tuesday, and Tuesday night we leave.\r\n"),
+                ()=>{string t=File.ReadAllText(Path.Combine(docs,"plan.txt")),said=Answer.Text;return (t=="Tuesday plan\r\n\r\nOn Thursday we pack.\r\nThursday evening is the dinner.\r\nCall Kim before Thursday.\r\nThe van comes on Thursday, and Thursday night we leave.\r\n" && Regex.IsMatch(said,@"(?i)\b(?:5|five)\b"),t+" | said: "+said);}),
         ];
+        // Every file of the made-up folders, to see what a job touched.
+        Dictionary<string,string> Snap()=>new[]{desk,docs,down,pics}.SelectMany(d=>{try{return Directory.GetFiles(d,"*",SearchOption.AllDirectories);}catch(Exception){return [];}}).Where(f=>!f.EndsWith("desktop.ini") && !f.EndsWith(".lnk")).Distinct().ToDictionary(f=>f[home.Length..],f=>{try{return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f)));}catch(Exception){return "?";}});
         var wanted=(Environment.GetEnvironmentVariable("GODVIEW_JOBS")??"").Split(',',StringSplitOptions.RemoveEmptyEntries);
         int good=0,count=0;
         foreach(var job in jobs.Where(j=>wanted.Length==0 || wanted.Contains(j.Name))){
             count++;trialTask=job.Name;planCount=0;var time=Stopwatch.StartNew();
             TrialLog($"\nJOB {job.Name} · {job.Words}");
             try{
-                await Clear();await job.Ready();time.Restart();
+                await Clear();await job.Ready();var before=Snap();time.Restart();
                 string shown="";int asked=0;bool refused=false;
                 // The small bar keeps typed words to itself, so the menu is opened first, as a person would.
                 void Say(string words){SetMini(false);Input.Text=words;TalkClick(Talk,new());}
@@ -202,9 +253,15 @@ public partial class Popup
                 bool late=session!=null;if(late)StopSession();
                 await Task.Delay(1500);
                 var (ok,seen)=job.Done();if(ok)good++;
+                var after=Snap();TrialLog("   files: "+string.Join(", ",after.Where(f=>!before.ContainsKey(f.Key)).Select(f=>"new "+f.Key).Concat(after.Where(f=>before.TryGetValue(f.Key,out var was) && was!=f.Value).Select(f=>"changed "+f.Key)).Concat(before.Keys.Where(f=>!after.ContainsKey(f)).Select(f=>"gone "+f))));
                 var last=Desktop.Target(0);if(last!=0)try{TrialLog("   in front at the end: "+(await Task.Run(()=>Desktop.Inspect(last))).Replace("\r","").Replace("\n"," / ") is var all?all[..Math.Min(all.Length,2600)]:"");}catch(Exception e){TrialLog("   in front at the end: "+e.Message);}
                 TrialLog($"{(ok?"DONE":"NOT DONE")} {job.Name} · {planCount} model answers · {asked} questions{(refused?" · refused":"")}{(late?" · out of time":"")} · {time.Elapsed:mm\\:ss} · {seen.Replace("\r\n"," / ")}");
-                lock(turnLog)TrialLog("   route: "+string.Join(" > ",turnLog.TakeLast(40)));
+                lock(turnLog){
+                    var lines=turnLog.TakeLast(60).Select(l=>Regex.Match(l,@"^(?<ms>\d+)ms (?<n>-?\d+) (?<what>.*)$",RegexOptions.Singleline)).Where(m=>m.Success).ToArray();
+                    TrialLog("   route: "+string.Join(" > ",turnLog.TakeLast(40)));
+                    // The longest waits of this job, and between which two marks they lie.
+                    if(lines.Length>1)TrialLog("   waits: "+string.Join(", ",lines.Zip(lines.Skip(1)).Where(p=>p.First.Groups["n"].Value==lines[^1].Groups["n"].Value).Select(p=>(Ms:long.Parse(p.Second.Groups["ms"].Value)-long.Parse(p.First.Groups["ms"].Value),From:p.First.Groups["what"].Value.Trim(),To:p.Second.Groups["what"].Value.Trim())).Where(w=>w.Ms>700).OrderByDescending(w=>w.Ms).Take(12).Select(w=>$"{w.Ms/1000d:0.0} s from {w.From} to {w.To}")));
+                }
                 using var screen=new Bitmap((int)SystemParameters.PrimaryScreenWidth,(int)SystemParameters.PrimaryScreenHeight);using(var g=Graphics.FromImage(screen))g.CopyFromScreen(0,0,0,0,screen.Size);
                 screen.Save($"end-{job.Name}.jpg",System.Drawing.Imaging.ImageFormat.Jpeg);
             }catch(Exception e){TrialLog($"NOT DONE {job.Name} · the trial itself failed: {e}");}

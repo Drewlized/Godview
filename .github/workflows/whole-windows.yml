@@ -1,11 +1,11 @@
 name: Whole jobs on real windows
 on:
   push:
-    branches: [windows-tests/whole-jobs-7]
+    branches: [windows-tests/whole-jobs-8]
 permissions:
   contents: read
 concurrency:
-  group: windows-tests-whole-jobs-7
+  group: windows-tests-whole-jobs-8
   cancel-in-progress: true
 jobs:
   whole:
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        jobs: ['sum,cheapest,reply,another,impossible,once,settings,order,sorting,best','downloads,form,paint,list,shop,phone,zip,colors,document,replace,thanks,dayout,animation']
+        jobs: ['calllist,pictures,bill,sign,newest','lists,booking,boat,side,tuesday']
     steps:
       - uses: actions/checkout@v4
         with:
