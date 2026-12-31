@@ -444,6 +444,40 @@ foreach (var (label, want) in new[] { ("Play (k)", "play"), ("Pause keyboard sho
 bool Shows(string window, string media) => Call("WindowsDevices", "Shows", window, media) is true;
 Check(Shows("Red Mountain - YouTube - Google Chrome", "Red Mountain by Anna") && Shows("(3) Red Mountain! - YouTube", "Red Mountain") && !Shows("Trail shop - Google Chrome", "Red Mountain by Anna") && !Shows("Trail shop", ""), "Only the player that the window in front shows comes first");
 
+// A click by meaning: what can be such a request, and what may go without a question.
+foreach (var q in new[] { "take me to the older releases", "hide the bar on the left", "click the little copy icon next to install", "another language please", "make the page dark" })
+    Check(Call("PickControl", "Possible", q) is true, "Can be one press: " + q);
+foreach (var q in new[] { "don't open the comments", "type hello in the box", "scroll down", "open anything except the settings", "click", "never press that" })
+    Check(Call("PickControl", "Possible", q) is false, "Is no press to look for: " + q);
+foreach (var (q, name, ok) in new[] { ("click the star", "Star", true), ("I want to keep up with openai", "Follow OpenAI", false), ("follow openai", "Follow OpenAI", true), ("show the old versions", "Release history", true), ("where is my stuff", "Add to list", false), ("turn on captions", "Turn on captions", true) })
+    Check(Call("PickControl", "SaysChange", q, name) is bool may && may == ok, $"“{name}” for “{q}” " + (ok ? "needs no question for the change" : "is asked first"));
+foreach (var (goal, name, goes) in new[] { ("turn on notifications", "Turn off notifications", false), ("turn off notifications", "Turn off notifications", true), ("save this", "Save and subscribe", false), ("make chrome my browser", "Make default", false), ("give anna the file", "Give access", false), ("get rid of this", "Hide", false), ("tidy my files", "Clean up", false), ("finish this", "Done", false), ("skip this", "Skip", true), ("read the story about cleaning", "Ten ways to clean a carpet in a day", true) })
+    Check((bool)Call("PickControl", "SaysChange", goal, name)! == goes, $"“{name}” for “{goal}” {(goes ? "goes" : "asks")}");
+{
+    var thing = app.GetType("DrewOrbit.PickControl+Thing", true)!;
+    var things = Array.CreateInstance(thing, 70);
+    for (int i = 0; i < 70; i++) things.SetValue(Activator.CreateInstance(thing, i + 1, i == 64 ? "Release history" : i == 3 ? "Send feedback now" : "Thing " + i, "Button", "top left"), i);
+    // The stand-in for the model finds a name in the list it was given, or answers with a fixed number.
+    object? Pick(string find, string verdict, bool stuck = false)
+    {
+        Func<string, string, string, int, CancellationToken, Task<string>> ask = (rules, prompt, grammar, tokens, stop) =>
+        {
+            if (grammar.Contains("does")) return Task.FromResult(verdict);
+            var line = rules.Split('\n').FirstOrDefault(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"^\d+\. " + find));
+            return Task.FromResult(stuck ? "1" : line == null ? "0" : line.Split('.')[0]);
+        };
+        var task = (Task)Method("PickControl", "Pick")!.Invoke(null, new object?[] { "show the old versions", "Page", "", things, ask, CancellationToken.None, 6000 })!;
+        task.GetAwaiter().GetResult();
+        return task.GetType().GetProperty("Result")!.GetValue(task);
+    }
+    object? Of(object? found, string name) => found?.GetType().GetProperty(name, Any | BindingFlags.Instance)!.GetValue(found);
+    var good = Pick("Release history", "does");
+    Check(Of(good, "Sure") is true && Of(good, "More") is false && Of(Of(good, "Thing"), "Id") is 65, "The same control forwards and backwards is pressed");
+    Check(Of(Pick("Release history", "opens"), "More") is true, "A list that only opens asks for the next choice");
+    Check(Pick("Release history", "no") == null, "A control that only comes near is not used");
+    Check(Pick("Nothing like it", "does") == null, "Nothing fits, so nothing is pressed");
+    Check(Of(Pick("", "does", stuck: true), "Sure") is false, "A number that depends on the order of the list is only asked about");
+}
 Console.WriteLine(failed == 0 ? "All request rule checks passed." : failed + " failed.");
 return failed;
 

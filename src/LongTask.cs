@@ -45,6 +45,8 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
     string doubt="";
 
     internal int Count=>steps.Count;
+    /// <summary>The list or menu that the last press opened, when the request still has a choice to make there.</summary>
+    internal string Opened{get;set;}="";
     /// <summary>Whether the last step visibly changed something. Null until the next look.</summary>
     internal bool? Changed=>steps.LastOrDefault()?.Changed;
     internal long Now=>now();

@@ -1682,7 +1682,7 @@ public partial class Popup : Window
             async Task<Proposal> Plan(){
                 Proposal next;
                 using(var view=await ClearView.Begin(this,h,token))
-                    try{next=await Operator.Next(brain,purpose,h,steps,token,evidence,()=>{view.Dispose();Thinking(true);},job);}
+                    try{next=await Operator.Next(brain,purpose,h,steps,token,evidence,()=>{view.Dispose();Thinking(true);},job,slow:()=>Thread(goal,"Looking for the right place to click…"));}
                     // A slow app can fail after the person takes over. The takeover
                     // decides what happens next, so queued requests stay cleared.
                     catch(Exception e) when(!token.IsCancellationRequested){
@@ -1802,6 +1802,11 @@ public partial class Popup : Window
             bool said=press==null && mouse==null && act=="click" && await Task.Run(()=>Desktop.DecidedOn(h,purpose,value,x,y),token);
             if(!auto && said && Navigate.IsChecked==true && !Desktop.LastingClick(desc) && !Desktop.LastingEffect(Desktop.DirectLabel(goal)))auto=true;
             if(said && Desktop.LastingClick(desc))auto=false;
+            // Picked by its meaning: what only shows, opens or goes somewhere is pressed. The rest gets the one short question below.
+            bool meant=plan.Meant && Navigate.IsChecked==true && press==null && act=="click" && await Task.Run(()=>Desktop.PressPicked(h,value,purpose),token);
+            if(plan.Meant)Flow(traceId,meant?"picked by meaning":"picked by meaning, asking");
+            if(plan.Unsure && !said)auto=false; // One short question with its name.
+            auto|=meant;
             token.ThrowIfCancellationRequested();
             if(plan.Image!=null && Navigate.IsChecked!=true)MarkTarget(plan.Image,x,y);
             idle.RequireUnchanged();
@@ -1847,7 +1852,7 @@ public partial class Popup : Window
             if(press!=null)pressed.Add(press.Name); // The person was asked. The second check still knows it.
             else if(auto && !answered){
                 long looked=job.Now;
-                var (objection,asked)=await SecondLook(goal,h,act,value,pressed,token,traceId);
+                var (objection,asked)=await SecondLook(goal,h,act,value,pressed,token,traceId,meant);
                 if(objection!=null)return objection;
                 if(asked){job.Waited(looked);await HandOver(h,token);idle=Desktop.Measure();}
             }
@@ -1863,6 +1868,9 @@ public partial class Popup : Window
             var drop=act=="drag"?await Task.Run(()=>Desktop.WatchDrop(h,value,plan.To),token):null;
             bool independentDispatch=false;string titleBefore=Desktop.Name(h);
             using var watch=act=="open"?null:Desktop.FastWatch.Start(h);
+            var seenBefore=plan.Meant && destination==null?await Task.Run(()=>{try{return Desktop.Watch(h,token);}catch(Exception e)when(e is InvalidOperationException or System.ComponentModel.Win32Exception){return null;}},token):null;
+            var place=plan.Meant?await Task.Run(()=>Desktop.PlaceOf(h,value),token):default;
+            job.Opened="";
             if(act=="open"){
                 progress.Sending(desc);
                 new Intent("app",value).Launch();
@@ -1917,6 +1925,17 @@ public partial class Popup : Window
                 return arrived?"Opened the linked page.":"I clicked once but could not verify the destination.";
             }
 
+            if(plan.Meant && act=="click"){
+                string name=BestChoice.Short(Regex.Match(desc,"“(.+)” in ",RegexOptions.Singleline).Groups[1].Value,44);
+                // What the page or the program shows now is the proof, not that the press was sent.
+                var shown=seenBefore==null?PictureProof.Change.None:await Task.Run(()=>Desktop.SeeChange(h,seenBefore,place.X,place.Y,token),token);
+                // What copies something changes nothing that can be seen.
+                if(seenBefore!=null && (shown==PictureProof.Change.OtherWindow || shown==PictureProof.Change.None && !Regex.IsMatch(name,@"(?i)\bcop(?:y|ied)\b")))return "Stopped · "+PictureProof.Clicked(name,shown);
+                if(!plan.More || steps.Count>3){HistoryComplete(traceId);return "Clicked “"+name+"”.";}
+                job.Opened=Regex.Match(desc,"“(.+)” in ",RegexOptions.Singleline).Groups[1].Value;
+                idle.RequireInput(Desktop.Measure(),true);idle=Desktop.Measure();
+                continue;
+            }
             // The person asked for one press and said yes to this one. Looking for a next step would only end in another question.
             if(act=="click" && said && Desktop.OnePress(goal)){HistoryComplete(traceId);return "Clicked “"+BestChoice.Short(Regex.Match(desc,"“(.+)” in ",RegexOptions.Singleline).Groups[1].Value,44)+"”.";}
             if(act=="click" && !Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.ClickComplete(purpose,desc))){HistoryComplete(traceId);string note=await Task.Run(()=>Desktop.MessageAfter(h,token),token);if(note!="")windowsPrivate=true;return (Desktop.AtPointer(goal)?"Clicked where you pointed.":"Clicked "+Desktop.ClickedName(purpose)+".")+(note==""?"":" "+note);}

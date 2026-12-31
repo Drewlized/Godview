@@ -27,12 +27,15 @@ public partial class Popup
     }
 
     /// <summary>Checks one step of a task. Asked is true when the person approved it just now.</summary>
-    async Task<(string? Text,bool Asked)> SecondLook(string goal,IntPtr window,string act,string value,List<string> pressed,CancellationToken token,int traceId)
+    async Task<(string? Text,bool Asked)> SecondLook(string goal,IntPtr window,string act,string value,List<string> pressed,CancellationToken token,int traceId,bool meant=false)
     {
         if(check || act is "scroll" or "switch")return (null,false);
         var step=await Task.Run(()=>Desktop.Facts(window,act,value),token);
         token.ThrowIfCancellationRequested();
-        var result=await Object(goal,SecondCheck.Examine(goal,step,pressed,LastFor(goal),askedOverSound),true,token,traceId);
+        var found=SecondCheck.Examine(goal,step,pressed,LastFor(goal),askedOverSound);
+        // Its name isn't in the request, and that is why it was picked by meaning. Every other reason still counts.
+        if(meant && found.Look==SecondCheck.Look.Ask && found.Why=="untraced" && !askedOverSound)return (null,false);
+        var result=await Object(goal,found,true,token,traceId);
         if(act=="click" && result.Text==null)pressed.Add(step.Target);
         return result;
     }

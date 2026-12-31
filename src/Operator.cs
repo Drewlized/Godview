@@ -17,6 +17,10 @@ internal sealed record Proposal(string Action, string Value, int X, int Y)
     public string? Image { get; init; }
     // The second control of a drag.
     public string To { get; init; }="";
+    // Picked by what the request means. More: it only opens the list for the next choice.
+    internal bool Meant { get; init; }
+    internal bool More { get; init; }
+    internal bool Unsure { get; init; }
     internal bool Mouse=>Action is "double" or "right" or "drag";
     // The inspected view that owns a control ID. Execute refuses any other view.
     public object? View { get; init; }
@@ -342,7 +346,7 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         }catch(JsonException){return "Please check the result.";}
     }
     internal const string Unlisted="unlisted";
-    public static async Task<Proposal> Next(Brain brain,string goal,IntPtr h,List<string> steps,CancellationToken token,DraftEvidence? evidence=null,Action? observedCallback=null,LongTask? job=null)
+    public static async Task<Proposal> Next(Brain brain,string goal,IntPtr h,List<string> steps,CancellationToken token,DraftEvidence? evidence=null,Action? observedCallback=null,LongTask? job=null,Action? slow=null)
     {
         token.ThrowIfCancellationRequested();
         bool sequence=Sequence(goal);
@@ -422,6 +426,20 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         }
         var prior=evidence?.Context;
         evidence?.Observe(observed.tree);
+        // No control has that name. Then its meaning counts, before anything is read from the picture.
+        if(!sequence && !pointer && mouse==null && evidence==null && intendedByWords(steps,job) && (observed.direct==null || observed.direct.Action=="stop" && Desktop.OnlyUnnamed(observed.direct.Value)) && !Desktop.AnsweredFor(h,goal) && PickControl.Possible(goal)){
+            var things=await Task.Run(()=>Desktop.Pressable(h),token);
+            var looking=PickControl.Pick(goal,Desktop.Name(h),job?.Opened??"",things,(rules,question,grammar,tokens,stop)=>brain.Short(question,null,grammar,tokens,stop,rules),token);
+            if(slow!=null && await Task.WhenAny(looking,Task.Delay(PickControl.TellMs,token))!=looking && !token.IsCancellationRequested)slow();
+            var found=await looking;
+            token.ThrowIfCancellationRequested();
+            if(found!=null && await Task.Run(()=>Desktop.Take(h,goal,found.Thing,found.Sure),token) is var id){
+                if(id!="")return new Proposal("click",id,0,0){Meant=true,Unsure=!found.Sure,More=found.More,View=observed.seen.View};
+                if(Desktop.Doubtful)return new Proposal("stop","",0,0); // Two look the same. One question follows.
+            }
+            if(job is {Opened.Length:>0})return new Proposal("done","I opened “"+BestChoice.Short(job.Opened,44)+"”. Say which one you want there.",0,0);
+        }
+        static bool intendedByWords(List<string> steps,LongTask? job)=>steps.Count==0 || job is {Opened.Length:>0};
         if(observed.direct!=null)return observed.direct;
         if(!sequence && steps.Count==0 && observed.image!=null && Locate!=null && Desktop.DirectLabel(goal)!=""){
             var words=SmallIcon.Placed(goal)!=null?Task.FromResult<Proposal?>(null):Task.Run(()=>Locate(h,goal,observed.image,token),token);
