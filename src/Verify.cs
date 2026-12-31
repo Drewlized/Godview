@@ -1061,6 +1061,38 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(activeTalk.IsCancellationRequested && pendingTurns.Count==0 && session==null,
                     "Confirmed stop cancels active work and clears pending speech");
             }
+            // Comparison 4, Nemotron empty endpoints for the three interruption prompts.
+            // Reproduce final text and sample counts only. Five bad readings are missed
+            // interruptions. Never reinterpret them as a stop or a new action.
+            foreach(var (clipId,sampleCount,reading,shouldStop) in new[]{
+                (292,11321,"Stop.",true),(293,11321,"A",false),(294,9950,"Stop.",true),
+                (295,9950,"Stop.",true),(296,8120,"Stop.",true),(297,8120,"Stop.",true),
+                (298,10951,"Stop.",true),(299,10951,"Stop.",true),(300,9827,"Stop.",true),
+                (301,9827,"Start",false),(302,11196,"Stomp it.",false),(303,11196,"Stop it.",true),
+                (305,17240,"Wait stop.",true),(306,13045,"Wait stop.",true),(307,13045,"We stop.",false),
+                (314,16962,"Wait stop.",true),(315,16962,"Made stop.",false)}){
+                using var replayOwner=new CancellationTokenSource();
+                session=replayOwner;State(2,"Acting");
+                pendingTurns.Enqueue(("queued before gap",null,Now,phrase));
+                var completionText=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var queuedDraft=new SpeechDraft("",completionText.Task,new CancellationTokenSource());
+                int waitingBefore=speakerPending++;
+                var replay=CheckSpeaker(Task.CompletedTask,"",new float[sampleCount],default,speechEpoch,queuedDraft,null,
+                    matching,false,replayOwner,null,holdRevision);
+                if(replay.IsCompleted)throw new Exception("Blank replay bypassed the pending final "+clipId);
+                completionText.SetResult(reading);
+                await replay.WaitAsync(TimeSpan.FromSeconds(3));
+                Assert(speakerPending==waitingBefore && (shouldStop
+                    ?replayOwner.IsCancellationRequested && session==null && pendingTurns.Count==0
+                    :!replayOwner.IsCancellationRequested && session==replayOwner && pendingTurns.Count==1 &&
+                     pendingTurns.First().Item1=="queued before gap"),
+                    "Blank interruption replay "+clipId+(shouldStop?" canceled":" missed, no new action"));
+                if(!shouldStop)Cancel(this,new());
+            }
+            Assert(RecoveredInterruption("Wait, stop!") && RecoveredInterruption("Cancel that.") &&
+                !RecoveredInterruption("stop?") && !RecoveredInterruption("please don't stop") &&
+                !RecoveredInterruption("wait stop the music") && !RecoveredInterruption("wait for stop"),
+                "Blank recovery requires a complete short interruption");
             foreach(string other in new[]{"stop the music","cancel my timer","don't cancel","type stop","how do I stop scrolling","stopwatch","cancel the third tab"})
                 Assert(StopRequest.InterruptVerb(other)=="" && !StopWords(other),"No task interruption from "+other);
             foreach(var (interruption,verb) in new[]{

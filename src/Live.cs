@@ -778,6 +778,10 @@ public partial class Popup
         if(Regex.IsMatch(key.Substring(prefix.Length),@"\b(?:task|job|work|action|operation|request|now|then|please|open|click|run|launch|canceling|stop|cancel)\b"))return false;
         return Regex.IsMatch(key,@"^(?:stop|cancel) (?!the |my |your |this |that |it )(?:[a-z]+ ){1,3}(?:is|are|was|were|means?|looks?|sounds?) [a-z]+(?: [a-z]+){0,7}$");
     }
+    // Empty stream, one independent reading. Keep this narrower than partial
+    // matching and never promote a question, description or media request.
+    static bool RecoveredInterruption(string text)=>StopRequest.Is(text) &&
+        LivePlanner.Key(text) is "stop" or "cancel" or "stop it" or "cancel that" or "wait stop" or "wait, stop";
     Task speakerTail=Task.CompletedTask;
     int speakerPending;
     const int MostReading=12; // Sentences whose careful reading waits. A busy PC only delays them.
@@ -818,7 +822,7 @@ public partial class Popup
                 if(samples.Length is <4800 or >64000 || possibleStop!=null)return;
                 var recovered=await (prepared?.Text??Refine(samples,token)).WaitAsync(TimeSpan.FromSeconds(8),token); // A busy PC reads slowly, and a late stop still helps.
                 if(StillOwned(owner,epoch,token) && mode==2 && session==owner && possibleStop==null &&
-                   !IsEcho(recovered) && LivePlanner.Key(recovered) is "stop" or "cancel" or "stop it" or "cancel that")Cancel(this,new());
+                   !IsEcho(recovered) && RecoveredInterruption(recovered))Cancel(this,new());
                 else if(StillOwned(owner,epoch,token) && mode==2 && session==owner && possibleStop==null && !IsMine(recovered,samples) &&
                    recovered.Contains(' ') && !SmallTalk(recovered)){
                     if(!await ReadOnceCounts(recovered,samples,token) || !StillOwned(owner,epoch,token) || session!=owner || possibleStop!=null)return;
