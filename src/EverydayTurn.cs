@@ -16,8 +16,10 @@ public partial class Popup
     async Task<string?> EverydayTurn(string q,IntPtr target,CancellationToken token)
     {
         if(CommonAction.Read(q) is {} common && await CommonTurn(q,common,target,token) is {} said)return said;
+        if(await QuickAnswerTurn(q,target,token) is string quick)return quick;
         if(KeyRequest.Read(q) is {} key){
             if(undoPage is {} page && page.Window==target && Environment.TickCount64-page.Time is >=0 and <=45000 && Desktop.RecoveryRequest(q))return null;
+            if(key.Key is {} plain && Desktop.OtherMeaning(target,plain,q) is string other)return other;
             return key.Key is {} wanted?await KeyTurn(q,wanted,target,token):key.Reply;
         }
         if(VolumeRequest.Read(q) is {} volume && !(Intent.MicCheck(q) || Intent.IsDiscussion(q))){
@@ -34,8 +36,17 @@ public partial class Popup
                 windows.ShowDesktop(show);
                 return show?"Here’s the desktop. Say “bring everything back” to undo that.":"I brought the windows back.";
             },token);
+        if(BrowserCommand.Read(q) is {} command && await BrowserTurn(q,command,target,token) is string browsed)return browsed;
+        if(WindowsVersion.Asked(q) && WindowsVersion.Here() is string version)return version;
+        // Only inside Windows Settings. In an editor or on a page the same words mean its own text.
+        if(WindowsSettings.TextSize(q) && Desktop.InSettings(target) && WindowsSettings.Parse("open text size settings",false) is {} size){
+            await AllowWindowsStep(q,"Open "+size.Page.Title+" in Settings?","Open",token);
+            windows.OpenPage(size.Page.Uri);
+            return WindowsSettings.Opening(size with{Changes=true});
+        }
+        if(await SearchProgramTurn(q,target,token) is string inside)return inside;
         if(TypeRequest.Read(q) is {} typing && Navigate.IsChecked==true && await TypeTurn(q,typing,target,token) is string typed)return typed;
-        return await CloseTurn(q,target,token);
+        return await CloseTurn(q,target,token) ?? await ProgramTurn(q,target,token);
     }
     // Automatic actions off always waits for the button. Otherwise a question waits for a spoken or typed yes.
     async Task<string> Everyday(string q,string? question,string summary,string button,Func<CancellationToken,Task<string>> run,CancellationToken token,Func<CancellationToken,Task<string>>? no=null)

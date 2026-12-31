@@ -246,6 +246,19 @@ Check(ScopeOf("find notes on screen 1 and 99").Last()=="display 99","missing pee
 Check(ScopeOf("find notes on the primary screen").Single()=="primary screen","direction remains scoped");
 Check(ScreenLookup.Parse("search this page for monitors 1 and 2")==null,"explicit page literal");
 
+// A capture that Windows never finishes.
+{
+    var stuck=new List<ManualResetEventSlim>();var capture=new LiveCapture();long later=Environment.TickCount64+20_000;
+    async Task Hang(){var held=new ManualResetEventSlim();stuck.Add(held);try{await capture.Read<object>(()=>{held.Wait();return new();},TimeSpan.FromMilliseconds(40),default);}catch(TimeoutException){}}
+    await Hang();Check(capture.Busy && !capture.Restart(Environment.TickCount64),"a slow capture gets ten seconds");
+    Check(await capture.Read(()=>new object(),TimeSpan.FromSeconds(1),default)==null,"nothing else is taken meanwhile");
+    Check(capture.Restart(later) && !capture.Busy && !capture.Restart(later),"then it is left behind, once");
+    Check(await capture.Read(()=>new object(),TimeSpan.FromSeconds(1),default)!=null,"and pictures work again");
+    await Hang();Check(capture.Restart(later),"a second time");await Hang();Check(capture.Restart(later),"and a third");
+    await Hang();Check(!capture.Restart(later) && capture.Busy,"but never more than three threads");
+    stuck[0].Set();for(int i=0;i<100 && !capture.Restart(later);i++)await Task.Delay(20);Check(!capture.Busy,"one that finishes after all makes room");
+    foreach(var held in stuck)held.Set();
+}
 void WindowTrial(int reject,bool afterCopy,string reason){
     int copies=0,blankTests=0;
     bool Signal(int condition)=>reject!=condition || (afterCopy && copies==0);
