@@ -288,7 +288,7 @@ public partial class Popup : Window
             else if(boxOpen)ShowBox(false);
             else Dismiss(s,e);
         }
-        if(e.Key==Key.Enter && Input.IsKeyboardFocused){e.Handled=true;if(Input.Text.Trim().Length!=0)TalkClick(s,e);}
+        if(e.Key==Key.Enter && Input.IsKeyboardFocused){e.Handled=true;if(Input.Text.Trim().Length!=0)TalkClick(s,e);else if(session!=null && mode==2)_=FinishTyping();}
     }
     void Mini(object? s,RoutedEventArgs e)
     {
