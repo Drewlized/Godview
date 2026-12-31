@@ -128,6 +128,7 @@ try{
     Set-Stub 'FineControl.cs' 'internal static string SetSlider(' 'return SpokenProbe.Act("slider:"+label+":"+percent,"Moved.");'
     Set-Stub 'CommentDraft.cs' 'internal static string DraftComment(' 'return SpokenProbe.Act("comment:"+text,"Drafted.");'
     Set-Stub 'ExplorerRename.cs' 'async Task<string> RenameFolder(' 'await Task.CompletedTask;return SpokenProbe.Act("rename:"+name,"Renamed.");'
+    if(Test-Path "$work/SystemTurn.cs"){Set-Stub 'SystemTurn.cs' 'async Task<string> RunSystem(' 'await Task.CompletedTask;token.ThrowIfCancellationRequested();return SpokenProbe.Act("system:"+job.Kind+":"+job.Action,"Done.");'}
     Set-Stub 'WindowControl.cs' 'async Task<string> RunWindowGoal(' 'await Task.CompletedTask;return SpokenProbe.Act("window:"+request.Kind,"Done.");'
     Set-Stub 'CopyText.cs' 'internal static string Commit(string text,string message)' 'return SpokenProbe.Act("copy:"+text,message);'
     Set-Stub 'Playback.cs' 'async Task<string> Playback(' 'await TaskCheckpoint(token);return SpokenProbe.Act(SpokenProbe.Video(goal),"Playing.");'

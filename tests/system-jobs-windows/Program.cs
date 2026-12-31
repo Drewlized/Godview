@@ -1,0 +1,186 @@
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+// SystemJobsWindows <folder with DrewOrbit.dll>
+// Changes real Windows settings and looks by itself whether the answer was true: the registry, the screen, the frames of
+// windows. Everything is put back. It still belongs only on a computer made for tests, never on somebody's own PC.
+static class SystemJobsWindows
+{
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(nint h);
+    [DllImport("user32.dll")] static extern nint GetForegroundWindow();
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(nint h, int what, out Box box, int size);
+    [DllImport("shell32.dll")] static extern nint SHAppBarMessage(int message, ref Bar bar);
+    [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, nuint extra);
+    [StructLayout(LayoutKind.Sequential)] struct Box { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] struct Bar { public int Size; public nint Window; public int Message, Edge; public Box Box; public nint State; }
+    static int failed;
+    static void Check(bool ok, string name) { if (!ok) failed++; Console.WriteLine((ok ? "PASS " : "FAIL ") + name); }
+    static void Note(string text) => Console.WriteLine("NOTE " + text);
+    static object? Registered(string path, string name) => Registry.GetValue(@"HKEY_CURRENT_USER\" + path, name, null);
+    static Rectangle Frame(nint h) { DwmGetWindowAttribute(h, 9, out var b, Marshal.SizeOf<Box>()); return Rectangle.FromLTRB(b.Left, b.Top, b.Right, b.Bottom); }
+    static void Escape() { keybd_event(27, 0, 0, 0); keybd_event(27, 0, 2, 0); Thread.Sleep(700); }
+
+    [STAThread]
+    static int Main(string[] args)
+    {
+        // A window of another process, because GODVIEW leaves its own alone.
+        if (args is ["window", var title]) { Application.Run(new Form { Text = title, Width = 700, Height = 500, StartPosition = FormStartPosition.Manual, Location = new(90, 90) }); return 0; }
+        if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true") { Console.WriteLine("Only on a computer made for tests: it changes Windows settings."); return 2; }
+        const BindingFlags any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        var app = Assembly.LoadFrom(Path.GetFullPath(Path.Combine(args[0], "DrewOrbit.dll")));
+        var read = app.GetType("DrewOrbit.SystemJob", true)!.GetMethod("Read", any)!;
+        Action free = () => { }; var none = CancellationToken.None;
+        object Job(string words) => read.Invoke(null, [words]) ?? throw new Exception("not understood: " + words);
+        string Text(object job, string name) => job.GetType().GetProperty(name, any)!.GetValue(job)!.ToString()!;
+        string Call(string type, string method, params object?[] a)
+        {
+            var clock = Stopwatch.StartNew(); string said;
+            try
+            {
+                object? got = app.GetType("DrewOrbit." + type, true)!.GetMethod(method, any)!.Invoke(null, a);
+                if (got is Task task) { while (!task.IsCompleted) { Application.DoEvents(); Thread.Sleep(5); } task.GetAwaiter().GetResult(); got = task.GetType().GetProperty("Result")!.GetValue(task); }
+                said = got?.ToString() ?? "";
+            }
+            catch (TargetInvocationException e) { said = "threw " + e.InnerException!.GetType().Name + ": " + e.InnerException.Message; }
+            catch (Exception e) { said = "threw " + e.GetType().Name + ": " + e.Message; }
+            Console.WriteLine($"  {method} took {clock.ElapsedMilliseconds} ms: {said}");
+            return said;
+        }
+        string State(string method, string words) => Call("SystemJobs", method, Text(Job(words), "Action"), none);
+
+        // ---- Colors, files, taskbar ----
+        const string theme = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", explorer = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
+        State("Look", "switch to light mode");
+        string said = State("Look", "turn on dark mode");
+        Check(said == "Dark mode is on." && Registered(theme, "AppsUseLightTheme") is 0 && Registered(theme, "SystemUsesLightTheme") is 0, "dark mode: " + said);
+        Check(State("Look", "is dark mode on") == "Dark mode is on.", "dark mode is read");
+        said = State("Look", "switch to light mode");
+        Check(said == "Light mode is on." && Registered(theme, "AppsUseLightTheme") is 1, "light mode: " + said);
+        said = State("Files", "show hidden files");
+        Check(said.StartsWith("Hidden files are shown") && Registered(explorer, "Hidden") is 1, "hidden files: " + said);
+        said = State("Files", "hide hidden files");
+        Check(said == "Hidden files are hidden now." && Registered(explorer, "Hidden") is 2, "hidden files away: " + said);
+        State("Files", "hide file extensions"); said = State("Files", "show file extensions");
+        Check(said == "File extensions are shown now." && Registered(explorer, "HideFileExt") is 0, "file extensions: " + said);
+        bool Hides() { var b = new Bar { Size = Marshal.SizeOf<Bar>() }; return (SHAppBarMessage(4, ref b) & 1) != 0; }
+        State("Taskbar", "always show the taskbar"); said = State("Taskbar", "hide the taskbar");
+        Check(Hides() && said.StartsWith("The taskbar hides by itself now"), "taskbar: " + said);
+        said = State("Taskbar", "always show the taskbar");
+        Check(!Hides() && said == "The taskbar always shows now.", "taskbar back: " + said);
+
+        // ---- Night light: made-up bytes first, because this computer never used it ----
+        const string night = @"Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\DefaultAccount\Current\default$windows.data.bluelightreduction.bluelightreductionstate\windows.data.bluelightreduction.bluelightreductionstate";
+        object? before = Registered(night, "Data");
+        if (before == null) Registry.SetValue(@"HKEY_CURRENT_USER\" + night, "Data", Convert.FromHexString("434201000A0201002A06F29BE4A8062A2B0E1043420100C6149AB8D5E9D3FEC0ED0100000000"), RegistryValueKind.Binary);
+        Note("night light was " + (before == null ? "never used here" : "there already"));
+        State("Night", "turn night light off"); said = State("Night", "turn on night light");
+        Check(said == "Night light is on." && Registered(night, "Data") is byte[] lit && lit[18] == 0x12 && lit[23] == 0x10, "night light: " + said);
+        said = State("Night", "turn night light off");
+        Check(said == "Night light is off." && Registered(night, "Data") is byte[] dim && dim[18] == 0x10, "night light off: " + said);
+
+        // ---- Do Not Disturb ----
+        said = State("Quiet", "is do not disturb on");
+        if (said.StartsWith("I can’t")) Note("this Windows has no Do Not Disturb: " + said);
+        else
+        {
+            State("Quiet", "turn off do not disturb"); said = State("Quiet", "turn off notifications");
+            Check(said.StartsWith("Do Not Disturb is on.") && State("Quiet", "is do not disturb on") == "Do Not Disturb is on.", "do not disturb: " + said);
+            said = State("Quiet", "turn on notifications");
+            Check(said.StartsWith("Do Not Disturb is off.") && State("Quiet", "is do not disturb on") == "Do Not Disturb is off.", "do not disturb off: " + said);
+        }
+
+        // ---- Sound, screens, network, default apps: every answer has to be an answer ----
+        foreach (var (type, words) in new[] { ("Sound", "which sound devices do I have"), ("Sound", "what speakers am I using"), ("Sound", "which microphone am I using"), ("Sound", "switch the sound to my headphones"), ("Default", "what is my default browser"), ("Default", "what is my default pdf reader") })
+        {
+            object job = Job(words);
+            said = type == "Sound" ? Call("SystemJobs", type, job, none) : Call("SystemJobs", type, job);
+            Check(said.Length > 10 && !said.StartsWith("threw"), words + ": " + said);
+        }
+        said = Call("SystemJobs", "Internet"); Check(said.StartsWith("You’re online"), "online: " + said);
+        said = Call("SystemJobs", "Bluetooth", none); Check(!said.StartsWith("threw"), "bluetooth: " + said);
+        said = Call("SystemJobs", "Wifi", Job("connect to the wifi called HomeNet"), none); Check(!said.StartsWith("threw"), "wifi: " + said);
+        Escape();
+        said = Call("SystemJobs", "Displays", "duplicate", none); Check(!said.StartsWith("threw") && (Screen.AllScreens.Length > 1 || !said.StartsWith("All screens")), "one screen is not called a copy: " + said);
+        string screen = Screen.PrimaryScreen!.DeviceName;
+        // Asked of Windows each time, because .NET remembers the old size.
+        Size Pixels() { using var g = Graphics.FromHwnd(0); return new((int)g.VisibleClipBounds.Width, (int)g.VisibleClipBounds.Height); }
+        var size = Pixels();
+        said = Call("SystemJobs", "Mode", Job("what resolution is my screen"), screen, none); Check(said.Contains($"{size.Width} by {size.Height}"), "the size of the screen: " + said);
+        said = Call("SystemJobs", "Mode", Job("change the resolution to 1280 by 720"), screen, none);
+        if (said.StartsWith("(True")) Check(Pixels() == new Size(1280, 720), "another size: " + said); else Note("no other size here: " + said);
+        app.GetType("DrewOrbit.SystemJobs")!.GetMethod("Back", any)!.Invoke(null, [screen]); Thread.Sleep(2500);
+        Check(Pixels() == size, "and the old size by itself");
+        said = Call("SystemJobs", "Mode", Job("change the resolution to 777 by 555"), screen, none); Check(said.Contains("doesn’t offer that") && Pixels() == size, "a size it doesn't have: " + said);
+
+        // ---- Halves and side by side ----
+        string self = Environment.ProcessPath!;
+        using var one = Process.Start(self, ["window", "First window"])!; using var two = Process.Start(self, ["window", "Second window"])!;
+        try
+        {
+            nint Window(Process p) { for (int i = 0; i < 100 && p.MainWindowHandle == 0; i++) { Thread.Sleep(100); p.Refresh(); } return p.MainWindowHandle; }
+            nint a = Window(one), b = Window(two); Thread.Sleep(800);
+            var work = Screen.PrimaryScreen.WorkingArea;
+            bool Near(Rectangle x, Rectangle y) => Math.Abs(x.X - y.X) < 15 && Math.Abs(x.Y - y.Y) < 15 && Math.Abs(x.Width - y.Width) < 15 && Math.Abs(x.Height - y.Height) < 15;
+            foreach (var (words, want) in new[] { ("snap this window to the left", new Rectangle(work.X, work.Y, work.Width / 2, work.Height)), ("put this window on the right half", new(work.X + work.Width / 2, work.Y, work.Width - work.Width / 2, work.Height)), ("snap this to the bottom right corner", new(work.X + work.Width / 2, work.Y + work.Height / 2, work.Width - work.Width / 2, work.Height - work.Height / 2)) })
+            {
+                SetForegroundWindow(a); Thread.Sleep(300);
+                said = Call("Desktop", "SnapJob", Job(words), a, none, free);
+                Check(Near(Frame(a), want) && said.Contains(" is on the "), $"{words}: {said}, seen {Frame(a)}");
+            }
+            SetForegroundWindow(b); Thread.Sleep(300); SetForegroundWindow(a); Thread.Sleep(300);
+            said = Call("Desktop", "SnapJob", Job("put these windows side by side"), a, none, free);
+            Check(Math.Abs(Frame(a).Right - Frame(b).Left) < 15 && Near(Frame(a), new(work.X, work.Y, work.Width / 2, work.Height)), $"side by side: {said}, seen {Frame(a)} and {Frame(b)}");
+
+            // ---- Desktops ----
+            const string desks = @"Software\Microsoft\Windows\CurrentVersion\Explorer\VirtualDesktops";
+            int Count() => Registered(desks, "VirtualDesktopIDs") is byte[] ids && ids.Length >= 16 ? ids.Length / 16 : 1;
+            byte[] Now() => Registered(desks, "CurrentVirtualDesktop") as byte[] ?? [];
+            string Desk(string words) { string s = Call("Desktop", "DesktopJob", Job(words), none, free); Thread.Sleep(700); return s; }
+            int had = Count(); var home = Now();
+            said = Desk("make a new desktop"); Check(Count() == had + 1 && said.StartsWith("You’re on a new desktop"), "a new desktop: " + said);
+            var fresh = Now();
+            said = Desk("go to the previous desktop"); Check(!Now().SequenceEqual(fresh) && said.StartsWith("This is desktop"), "back: " + said);
+            said = Desk("switch to desktop " + (had + 1)); Check(Now().SequenceEqual(fresh) && said.StartsWith("This is desktop"), "by its number: " + said);
+            Check(Desk("go to the next desktop") == "There isn’t a desktop after this one.", "no desktop after the last");
+            said = Desk("close this desktop"); Check(Count() == had && said.StartsWith("Closed that desktop"), "closed: " + said);
+            Check(home.Length == 0 || Now().SequenceEqual(home), "back on the first desktop");
+
+            // ---- Panels ----
+            foreach (string words in new[] { "show my notifications", "open quick settings", "take a screenshot of part of the screen" })
+            {
+                SetForegroundWindow(a); Thread.Sleep(400);
+                object job = Job(words); string which = Text(job, "Kind") == "Shot" ? Text(job, "Action") : Text(job, "Action");
+                said = Call("Desktop", "Panel", which, none, free);
+                Check(!said.StartsWith("threw") && (said.StartsWith("I asked") || GetForegroundWindow() != a), words + ": " + said);
+                if (said.StartsWith("I asked")) Note("not seen here: " + words);
+                Escape();
+            }
+        }
+        finally { foreach (var p in new[] { one, two }) try { p.Kill(); } catch (Exception) { } }
+
+        // ---- Clipboard ----
+        const string clip = @"Software\Microsoft\Clipboard"; object? kept = Registered(clip, "EnableClipboardHistory");
+        said = Call("ClipboardWork", "Run", Job("turn on clipboard history"), none);
+        Check(said.StartsWith("Clipboard history is on") && Registered(clip, "EnableClipboardHistory") is 1 || said.Contains("workplace"), "clipboard history: " + said);
+        if (said.StartsWith("Clipboard history is on"))
+        {
+            foreach (string s in new[] { "first thing", "second thing", "third thing" }) { Clipboard.SetText(s); for (int i = 0; i < 200; i++) { Application.DoEvents(); Thread.Sleep(5); } }
+            said = Call("ClipboardWork", "Run", Job("paste the second last thing I copied"), none);
+            for (int i = 0; i < 60; i++) { Application.DoEvents(); Thread.Sleep(5); }
+            Check(said == "" && Clipboard.GetText() == "second thing", $"the one before: “{Clipboard.GetText()}” {said}");
+        }
+        Clipboard.SetText("a line to read");
+        said = Call("ClipboardWork", "Run", Job("what is in my clipboard"), none); Check(said == "The clipboard holds: “a line to read”", "the clipboard is read: " + said);
+        said = Call("ClipboardWork", "Run", Job("clear the clipboard"), none); Check(said == "The clipboard is cleared." && !Clipboard.ContainsText(), "the clipboard is cleared: " + said);
+        if (kept == null) Registry.CurrentUser.OpenSubKey(clip, true)?.DeleteValue("EnableClipboardHistory", false); else Registry.SetValue(@"HKEY_CURRENT_USER\" + clip, "EnableClipboardHistory", kept);
+        if (before == null) Registry.CurrentUser.OpenSubKey(night, true)?.DeleteValue("Data", false);
+
+        Console.WriteLine(failed == 0 ? "PASS system jobs" : failed + " failed");
+        return failed == 0 ? 0 : 1;
+    }
+}

@@ -463,6 +463,7 @@ internal static class SeveralThings
         if(Wait(q) is {} wait)return wait.Text==""?Is(PartKind.Wait,wait.Kind):null;
         if(Intent.IsDiscussion(q) || q.Contains('?'))return null;
         if(CommonAction.Read(q) is {} common)return Is(common.Kind==CommonAction.Do.Lock?PartKind.Windows:PartKind.Key);
+        if(SystemJob.Read(q) is {Reads:false} job)return job.InList is {} kind?Is(kind):null;
         if(KeyRequest.Read(q) is {Key:not null})return Is(PartKind.Key);
         if(VolumeRequest.Read(q)!=null)return Is(PartKind.Sound);
         // This one also accepts words that it doesn't know. Here every word has to be placed.

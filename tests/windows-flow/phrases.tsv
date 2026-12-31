@@ -26,12 +26,12 @@
 24	existing	Search Google for bluetooth headphones.	search:Google:bluetooth headphones
 25	existing	Search YouTube for night light.	search:YouTube:night light
 26	desktop-pages	Open the night light settings.	path:ms-settings:nightlight
-27	desktop-pages	Turn on night light.	path:ms-settings:nightlight
+27	system	Turn on night light.	system:Night:on
 28	desktop-pages	Could you open my startup apps?	path:ms-settings:startupapps
 29	desktop-pages	Show me the storage settings.	path:ms-settings:storagesense
 30	desktop-pages	Open Windows Update.	path:ms-settings:windowsupdate
 31	desktop-pages	Take me to the lock screen settings.	path:ms-settings:lockscreen
-32	desktop-pages	Turn on dark mode.	path:ms-settings:personalization-colors
+32	system	Turn on dark mode.	system:Look:dark
 33	desktop-pages	Change my PIN.	path:ms-settings:signinoptions
 34	desktop-pages	Rename my PC.	path:ms-settings:about
 35	desktop-pages	Change the refresh rate.	path:ms-settings:display-advanced
@@ -95,12 +95,12 @@
 93	ordinary	I sleep better with the lights off.	none
 94	ordinary	My printer friend called.	none
 95	ordinary	Language is interesting.	none
-96	ordinary	Open notifications.	none
+96	system	Open notifications.	system:Panel:notifications
 97	ordinary	Change the language.	none
 98	ordinary	Turn on captions.	none
 99	ordinary	Change my password.	none
 100	ordinary	Add a user.	none
-101	ordinary	Turn off notifications.	none
+101	system	Turn off notifications.	system:Quiet:on
 102	ordinary	Open privacy settings.	none
 103	ordinary	Open YouTube settings.	none
 104	ordinary	Open Chrome settings.	none

@@ -79,7 +79,7 @@ public partial class Popup
             Say("Yes.");await Task.Delay(150);Is(Effects=="","a spoken yes doesn’t press the button");
             Fresh(false);Say("Turn off Wi-Fi.");await Until(()=>mode==4);Accept(this,new());await Idle(mic);
             Is(Effects=="radio:wifi:off","the button approves it once");
-            Fresh(false);Say("Turn on night light.");await Until(()=>mode==4);Is(mode==4 && Effects=="","a Settings page waits for the button too");
+            Fresh(false);Say("Open the night light settings.");await Until(()=>mode==4);Is(mode==4 && Effects=="","a Settings page waits for the button too");
             Accept(this,new());await Idle(mic);Is(Effects=="path:ms-settings:nightlight","then only its address is opened");
             Fresh(false);Say("My Wi-Fi isn't working.");await Idle(mic);Is(Effects=="" && Answer.Text.Contains("Step 1"),"a complaint only lists the first step");
             Say("Yes.");await Until(()=>mode==4);Is(mode==4 && Effects=="","an agreed fix still waits for the button");
