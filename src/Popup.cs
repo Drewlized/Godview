@@ -1083,6 +1083,10 @@ public partial class Popup : Window
                     !Intent.IsDiscussion(q) && await SwitchTurn(q,target,token,traceId) is string ownMic){
                 answer=ownMic;read=false;TraceStep("this program's microphone");
             }
+            // A chat, mail or game program in front that shows what was asked for, under the name it has there.
+            else if(!check && !conversationOnly && request==0 && Navigate.IsChecked==true && await PlaceTurn(q,target,token,traceId) is string place){
+                answer=place;read=false;TraceStep("a place in this program");
+            }
             else if(!check && !conversationOnly && request==0 && await WindowsTurn(q,target,windowsAsked,token) is string windowsAnswer){
                 answer=windowsAnswer;TraceStep("windows request");
                 if(AfterYes(fromMic,turn,windowsAsked.Click)){mine=true;partList=parts;}

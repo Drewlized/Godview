@@ -1,0 +1,67 @@
+whatsapp | give him a voice call | press:Voice call?
+whatsapp | call anna on video | press:Video call? / -?
+whatsapp | let me see people's stories | press:Status
+whatsapp | attach a photo | press:Attach
+whatsapp | block this person | press:More options+press:Block? / -?
+whatsapp | where are my starred messages | press:Starred messages
+whatsapp | can you go to the family group | press:Family Group / key:Ctrl+F+fill:family group / key:Ctrl+F+fill:the family group
+whatsapp | turn off notifications for this chat | key:Ctrl+Shift+M / press:More options+press:Mute notifications
+whatsapp | open the whatsapp settings | press:Settings / key:Ctrl+Comma
+teams.chat | write to someone new in teams | press:New chat / key:Ctrl+N
+teams.chat | go to the activity feed | press:Activity
+teams | leave the meeting | press:Leave (Ctrl+Shift+H)?
+teams | raise my hand | press:Raise? / key:Ctrl+Shift+K?
+teams.chat | show my files in onedrive | press:OneDrive
+teams | open the meeting chat | press:Chat
+teams | give a thumbs up | press:React
+teams.chat | start a video call with her | press:Video call?
+teams.chat | give anna a ring | press:Audio call? / -?
+teams.chat | only show unread chats | press:Filter / key:Ctrl+Shift+F
+zoom.home | change my background picture | press:Settings+press:Video & effects
+zoom | show everyone at the same time | key:Alt+F2 / press:View
+zoom.home | plan a meeting for tomorrow | press:Schedule
+zoom | share my desktop with them | press:Share?
+zoom | start my video | press:Start Video?
+zoom | turn on subtitles | press:More+press:Captions
+zoom | see who is in the meeting | press:Participants / key:Alt+U
+zoom | leave this zoom | key:Alt+Q+press:Leave Meeting? / press:Leave?
+zoom.home | show my upcoming meetings | press:Meetings / key:Ctrl+Shift+J
+slack | set me as away | press:User: Drew+press:Set yourself as away
+slack | open slack preferences | press:User: Drew+press:Preferences
+slack | pause my notifications | press:User: Drew+press:Pause notifications
+slack | go to my direct messages | press:DMs
+slack | start a huddle | press:Start huddle in general?
+slack | who is in this channel | press:View all members of this channel
+slack | write a new message | press:New message
+slack | send this message | press:Send now?
+slack | what did i miss | press:Activity
+telegram | turn on night mode | press:Main menu+press:Night Mode
+telegram | open the news channel | press:News Channel
+telegram | show my contacts | press:Main menu+press:Contacts
+telegram | see his profile | press:Chat info / press:More+press:View profile
+telegram | call her | press:Call?
+telegram | send a file | press:Attach file
+telegram | make a new group | press:Main menu+press:New Group / press:Main menu+press:New Group?
+outlook | answer everybody | press:Reply all / key:Ctrl+Shift+R / press:Reply all? / key:Ctrl+Shift+R?
+outlook | put this in the archive | press:Archive / press:Archive? / press:Home+press:Archive?
+outlook | flag this message | press:Home+press:Flag / Unflag / press:Flag / Unflag / press:Home+press:Flag / Unflag?
+outlook | set an out of office message | press:View+press:View settings+press:Accounts+press:Automatic replies
+outlook | go to the junk folder | press:Junk Email
+outlook | make outlook dark | press:View+press:View settings+press:General+press:Appearance
+outlook | print this mail | press:Print / press:Home+press:Print / press:Print? / press:Home+press:Print?
+outlook | mark it as unread | key:Ctrl+U / press:Read / Unread / key:Ctrl+U?
+outlook | open my sent mail | press:Sent Items
+xbox | who of my friends is online | press:Friends and chat
+xbox | go to the store | press:Store
+xbox.game | start this game | press:Play / press:Play?
+xbox | show my notifications | press:Notifications
+xbox | play a game from the cloud | press:Cloud Gaming
+xbox | show me game pass games | press:Game Pass
+xbox | what is downloading right now | press:Queue
+epic | show my wishlist | press:Wishlist
+epic | show my downloads | press:Downloads
+epic | go to the epic store | press:Store
+epic | launch rocket league | press:Launch Rocket League / press:Launch Rocket League?
+epic | see my friends list | press:Friends
+epic | add this to the cart | press:Add To Cart?
+epic | start fortnite | press:Launch Fortnite / press:Launch Fortnite?

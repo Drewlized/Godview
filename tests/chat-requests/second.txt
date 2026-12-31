@@ -1,0 +1,62 @@
+whatsapp | show me my call history | press:Calls
+whatsapp | open the archived chats | press:Archived
+whatsapp | open my chat with anna | press:Anna Berger / key:Ctrl+F+fill:anna
+whatsapp | pin this chat to the top | press:More options+press:Pin chat
+whatsapp | send an emoji | press:Emojis, GIFs, Stickers
+whatsapp | look through this conversation for the address | press:Search / key:Ctrl+Shift+F
+whatsapp | record a voice message | press:Voice message?
+whatsapp | i want to message someone new | press:New chat / key:Ctrl+N
+teams | mute me please | press:Mute mic (Ctrl+Shift+M) / press:Mute mic (Ctrl+Shift+M)?
+teams | who else is in this meeting | press:People
+teams.chat | send it | press:Send?
+teams | show my face | press:Turn camera on (Ctrl+Shift+O)?
+teams.chat | what meetings do i have today | press:Calendar / key:Ctrl+3
+teams.chat | open the project team chat | press:Project Team
+teams | present my screen | press:Share? / key:Ctrl+Shift+E?
+teams.chat | show the call list | press:Calls
+teams.chat | attach a file here | press:Attach file / key:Shift+Alt+O
+zoom.home | open zoom settings | press:Settings
+zoom.home | check my microphone in zoom | press:Settings+press:Audio
+zoom | open the chat | press:Chat / key:Alt+H
+zoom | record this meeting | press:Record?
+zoom | put a heart reaction | press:React / key:Ctrl+Shift+Y
+zoom | mute my microphone | press:Mute, currently unmuted, Alt+A / press:Mute, currently unmuted, Alt+A?
+zoom.home | join a meeting | press:Join?
+zoom.home | go to my contacts | press:Contacts
+zoom.home | start a new meeting | press:New meeting?
+slack | jump to my chat with anna | press:Anna Berger
+slack | change my slack status | press:User: Drew+press:Update your status
+slack | what did i save for later | press:Later
+slack | sign me out of slack | press:User: Drew+press:Sign out of Acme? / -?
+slack | search for the budget message | press:Search Acme
+slack | show my drafts | press:Drafts & sent
+slack | show me the threads | press:Threads
+slack | open the random channel | press:random
+telegram | go to telegram settings | press:Main menu+press:Settings
+telegram | search in this chat | press:Search in chat
+telegram | delete this chat | press:More+press:Delete chat? / -?
+telegram | open my saved messages | press:Main menu+press:Saved Messages
+telegram | mute this channel | press:More+press:Mute notifications
+telegram | show only unread chats | press:Unread
+telegram | open the menu | press:Main menu
+outlook | show only unread mail | press:Filter
+outlook | reply to this mail | press:Reply / key:Ctrl+R / press:Reply? / key:Ctrl+R?
+outlook | show my contacts | press:People / key:Ctrl+4
+outlook | delete this email | press:Delete?
+outlook | write a new email | press:New mail / key:Ctrl+N
+outlook | find the email from my bank | key:Ctrl+E / press:Search
+outlook | remind me about this email later | press:Snooze / press:Home+press:Snooze
+outlook | show my calendar | press:Calendar / key:Ctrl+2
+xbox.game | buy this game | press:Buy?
+xbox.game | go back | press:Back
+xbox | open xbox settings | press:Settings
+xbox | search for a game | press:Search
+xbox.game | install it | press:Install to?
+xbox | open forza | press:Forza Horizon 5 / press:Forza Horizon 5?
+xbox | open my games | press:My library
+epic | read the news | press:News
+epic | buy it now | press:Buy Now?
+epic | put this game on my wishlist | press:Add to Wishlist / press:Add to Wishlist?
+epic | open my library | press:Library
+epic | what's in my cart | press:Cart
+epic | get the free game | press:Get?

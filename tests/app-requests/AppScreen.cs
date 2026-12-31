@@ -51,7 +51,7 @@ internal static class AppScreen
         var hits=NamedPress.Find(ask,all.Select(c=>(c.Kind,c.Name)).ToArray(),browser);
         if(hits.Length==0)return null;
         var c=all[hits[0]];string goal="click "+Desktop.PlainName(c.Name);
-        bool page=now.Process is "spotify" or "discord" or "steamwebhelper",toggle=c.On!=null;
+        bool page=now.Process is "spotify" or "discord" or "steamwebhelper" or "ms-teams" or "slack" or "whatsapp.root" or "olk" or "epicgameslauncher",toggle=c.On!=null;
         bool plain=Desktop.OrdinaryClick(c.Kind,c.Name,goal,false,toggle)||c.Kind=="CheckBox" && !page && Desktop.PlainTick(c.Name,goal)||NamedPress.Reversible(c.Kind,c.Name,goal,toggle,now.Process,page);
         return new(c.Name,c.Kind,null!,c.On,hits.Length>1,plain);
     }
@@ -140,7 +140,7 @@ public partial class Popup
                 string did=string.Join("+",got.Split('+').Select(x=>x)).Trim('+');
                 string plain=Regex.Replace(did,@"(?:^|\+)ask:(?:(?!\+(?:press|key|fill|web|path|app|volume|media|search|steam|program|system|ask):).)*","").Trim('+');
                 bool Fits(string w){bool q=w.EndsWith('?');string t=w.TrimEnd('?').Trim();return (t=="-"?plain=="":plain.Equals(t,StringComparison.OrdinalIgnoreCase)) && (!q||asked);}
-                bool ok=want!="" && !(model && plain=="") && want.Split(" / ").Any(Fits);
+                bool ok=want!="" && !(model && plain=="") && Regex.Split(want," / (?=(?:press|key|fill|web|path|app|volume|media|program|system|ask):|-)").Any(Fits);
                 string how=ok?asked?"ASKED":"RIGHT":plain!=""?"WRONG":model?"MODEL":"NOT DONE";
                 log.WriteLine($"{how}\t{app}\t{said}\twant {want}\tgot {got}{(model?" {"+string.Join("+",SpokenProbe.Models)+"}":"")}\t«{reply.ReplaceLineEndings(" ")}»");
             }

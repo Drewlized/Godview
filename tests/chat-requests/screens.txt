@@ -1,0 +1,293 @@
+# [name | app | process | window title], then Kind:Name for each control (see tests/app-requests/screens.txt).
+# The names come from the makers' help pages and from memory. None was read in the real program.
+[whatsapp | WhatsApp | whatsapp.root | WhatsApp]
+Button:Chats
+Button:Calls>whatsapp.calls
+Button:Status
+Button:Starred messages
+Button:Archived
+Button:Settings>whatsapp.settings
+Button:New chat>whatsapp.new
+Edit:Search or start a new chat
+ListItem:Anna Berger>whatsapp
+ListItem:Family Group
+ListItem:Ben
+Button:Video call
+Button:Voice call
+Button:Search
+Button:More options>whatsapp.menu
+Button:Attach
+Button:Emojis, GIFs, Stickers
+Edit:Type a message
+Button:Voice message
+key:Ctrl+N>whatsapp.new
+key:Ctrl+F>whatsapp.search
+key:Ctrl+Comma>whatsapp.settings
+[whatsapp.search | WhatsApp | whatsapp.root | WhatsApp]
+Edit:Search or start a new chat
+ListItem:Anna Berger
+ListItem:Ben
+[whatsapp.calls | WhatsApp | whatsapp.root | WhatsApp]
+Button:Chats
+Button:New call
+Edit:Search
+[whatsapp.new | WhatsApp | whatsapp.root | WhatsApp]
+Button:New group
+Button:New contact
+Edit:Search name or number
+[whatsapp.menu | WhatsApp | whatsapp.root | WhatsApp]
+MenuItem:Contact info
+MenuItem:Mute notifications
+MenuItem:Pin chat
+MenuItem:Block
+MenuItem:Clear chat
+MenuItem:Delete chat
+[whatsapp.settings | WhatsApp | whatsapp.root | WhatsApp]
+Button:Profile
+Button:Account
+Button:Privacy
+Button:Chats
+Button:Notifications
+Button:Keyboard shortcuts
+Button:Log out
+[teams | Teams | ms-teams | Meeting with Anna | Microsoft Teams]
+Button:Chat
+Button:People
+Button:Raise
+Button:React
+Button:View
+Button:More
+Button:Turn camera on (Ctrl+Shift+O)
+Button:Mute mic (Ctrl+Shift+M)
+Button:Share
+Button:Leave (Ctrl+Shift+H)
+[teams.chat | Teams | ms-teams | Chat | Anna Berger | Microsoft Teams]
+Button:Activity
+Button:Chat
+Button:Teams
+Button:Calendar
+Button:Calls
+Button:OneDrive
+Button:Apps
+Button:New chat
+Button:Filter
+ComboBox:Search
+TreeItem:Anna Berger
+TreeItem:Project Team
+Button:Video call
+Button:Audio call
+Button:Share
+Edit:Type a message
+Button:Emoji
+Button:Attach file
+Button:Send
+Button:Settings and more
+[zoom | Zoom | zoom | Zoom Meeting]
+Button:Mute, currently unmuted, Alt+A
+Button:Start Video
+Button:Participants
+Button:Chat
+Button:React
+Button:Share
+Button:Host tools
+Button:Record
+Button:More>zoom.more
+Button:View
+Button:Leave
+key:Alt+Q>zoom.leave
+[zoom.more | Zoom | zoom | Zoom Meeting]
+MenuItem:Captions
+MenuItem:Transcript
+MenuItem:Meeting info
+MenuItem:Breakout rooms
+[zoom.leave | Zoom | zoom | Zoom Meeting]
+Button:Leave Meeting
+Button:End meeting for all
+[zoom.home | Zoom | zoom | Zoom Workplace]
+Button:Home
+Button:Team Chat
+Button:Phone
+Button:Meetings
+Button:Contacts
+Button:Settings>zoom.settings
+Button:New meeting
+Button:Join
+Button:Schedule
+Button:Share screen
+Edit:Search
+[zoom.settings | Zoom | zoom | Settings]
+TabItem:General
+TabItem:Video & effects
+TabItem:Audio
+TabItem:Share screen
+TabItem:Notifications & sounds
+TabItem:Meetings & webinars
+TabItem:Recording
+TabItem:Statistics
+TabItem:Keyboard shortcuts
+TabItem:Accessibility
+[slack | Slack | slack | general (Channel) - Acme - Slack]
+Button:Home
+Button:DMs
+Button:Activity
+Button:Later
+Button:More
+Button:Create new
+Button:User: Drew>slack.user
+Button:Search Acme
+Button:New message
+TreeItem:Threads
+TreeItem:Drafts & sent
+TreeItem:general
+TreeItem:random
+TreeItem:design
+TreeItem:Anna Berger
+Button:Start huddle in general
+Button:View all members of this channel
+Button:Get notifications for all messages
+Button:Attach
+Button:Emoji
+Button:Record video clip
+Edit:Message to general
+Button:Send now
+[slack.user | Slack | slack | general (Channel) - Acme - Slack]
+MenuItem:Update your status
+MenuItem:Set yourself as away
+MenuItem:Pause notifications
+MenuItem:Profile
+MenuItem:Preferences
+MenuItem:Downloads
+MenuItem:Sign out of Acme
+[telegram | Telegram | telegram | Telegram (3)]
+Button:Main menu>telegram.menu
+Edit:Search
+Button:All chats
+Button:Unread
+Button:Personal
+ListItem:Anna Berger
+ListItem:News Channel
+Button:Call
+Button:Search in chat
+Button:Chat info
+Button:More>telegram.more
+Edit:Write a message...
+Button:Attach file
+Button:Emoji
+Button:Record voice message
+[telegram.menu | Telegram | telegram | Telegram (3)]
+Button:My Profile
+Button:New Group
+Button:New Channel
+Button:Contacts
+Button:Calls
+Button:Saved Messages
+Button:Settings
+CheckBox:Night Mode=off
+[telegram.more | Telegram | telegram | Telegram (3)]
+MenuItem:View profile
+MenuItem:Mute notifications
+MenuItem:Clear history
+MenuItem:Delete chat
+[outlook | Outlook | olk | Mail - Drew - Outlook]
+Button:Mail
+Button:Calendar
+Button:People
+Button:To Do
+TabItem:Home
+TabItem:View>outlook.view
+TabItem:Help
+Button:New mail>outlook.new
+Button:Delete
+Button:Archive
+Button:Report
+Button:Sweep
+Button:Move to
+Button:Reply
+Button:Reply all
+Button:Forward
+Button:Read / Unread
+Button:Categorize
+Button:Flag / Unflag
+Button:Pin / Unpin
+Button:Snooze
+Button:Print
+Button:Filter
+ComboBox:Search
+TreeItem:Inbox
+TreeItem:Junk Email
+TreeItem:Drafts
+TreeItem:Sent Items
+TreeItem:Deleted Items
+Button:Settings
+key:Ctrl+N>outlook.new
+key:Ctrl+2>outlook.calendar
+[outlook.view | Outlook | olk | Mail - Drew - Outlook]
+TabItem:Home
+Button:View settings>outlook.settings
+Button:Folder pane
+Button:Reading pane
+[outlook.settings | Outlook | olk | Mail - Drew - Outlook]
+TabItem:General>outlook.general
+TabItem:Mail
+TabItem:Accounts>outlook.accounts
+[outlook.general | Outlook | olk | Mail - Drew - Outlook]
+TabItem:Appearance
+TabItem:Notifications
+[outlook.accounts | Outlook | olk | Mail - Drew - Outlook]
+TabItem:Automatic replies
+TabItem:Signatures
+TabItem:Categories
+[outlook.new | Outlook | olk | Mail - Drew - Outlook]
+Button:Send
+Button:Discard
+Edit:To
+Edit:Add a subject
+Edit:Message body
+TabItem:Insert
+[outlook.calendar | Outlook | olk | Calendar - Drew - Outlook]
+Button:New event
+Button:Today
+Button:Day
+Button:Work week
+Button:Week
+Button:Month
+Button:Mail
+[xbox | Xbox | xboxpcapp | Xbox]
+Button:Home
+Button:Game Pass
+Button:My library
+Button:Cloud Gaming
+Button:Store
+Button:Search
+Button:Queue
+Button:Notifications
+Button:Settings
+Button:Profile
+Button:Friends and chat
+ListItem:Forza Horizon 5>xbox.game
+ListItem:Minecraft
+[xbox.game | Xbox | xboxpcapp | Xbox]
+Button:Back
+Button:Play
+Button:Install to
+Button:Buy
+Button:More options
+[epic | Epic Games | epicgameslauncher | Epic Games Launcher]
+Hyperlink:Store
+Hyperlink:Library
+Hyperlink:Unreal Engine
+Hyperlink:Discover
+Hyperlink:Browse
+Hyperlink:News
+Edit:Search store
+Hyperlink:Wishlist
+Hyperlink:Cart
+Button:Add To Cart
+Button:Add to Wishlist
+Button:Buy Now
+Button:Get
+Button:Friends
+Button:Downloads
+Button:Drew
+Button:Launch Rocket League
+Button:Launch Fortnite

@@ -41,7 +41,7 @@ discord | open voice settings | press:User Settings+press:Voice & Video
 discord | attach a file | key:Ctrl+Shift+U
 discord | show the pinned messages | press:Pinned Messages?
 discord | I left the call yesterday | -
-discord | share my screen | -
+discord | share my screen | press:Share Your Screen?
 discord | start a group chat | -
 discord | set my status to invisible | -
 discord | upload my sales numbers later | -

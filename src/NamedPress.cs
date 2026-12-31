@@ -14,7 +14,7 @@ namespace DrewOrbit;
 /// <param name="Verb">The first word when it asks for the control, such as "use". Empty when only the name was said.</param>
 /// <param name="Place">"Go to the community": a place that a page may have as a link.</param>
 /// <param name="Own">The request in the person's own words, when the idea counts and not the name.</param>
-internal sealed record NamedPress(string[] Names,bool? On,string Verb,bool Place=false,string Own="")
+internal sealed record NamedPress(string[] Names,bool? On,string Verb,bool Place=false,string Own="",Func<string,string,int>? Rank=null)
 {
     const string Polite=@"(?i)(?:[,. ]+(?:please|for me|now|right now|thanks|thank you))+$";
     // Talk, answers and questions. A dialog's "Yes" is never pressed because somebody said yes.
@@ -40,7 +40,7 @@ internal sealed record NamedPress(string[] Names,bool? On,string Verb,bool Place
     static bool Name(string name)=>name.Length>1 && !Regex.IsMatch(name,@"^(?:it|this|that|them|these|those|one|me|all|everything|something|anything)(?: |$)");
 
     /// <summary>May a control of this kind be what was meant?</summary>
-    internal bool Fits(string kind,bool browser)=>browser && Place?kind is "Hyperlink" or "TabItem" or "Button" or "MenuItem":On!=null?kind is "Button" or "CheckBox" or "MenuItem" or "RadioButton":
+    internal bool Fits(string kind,bool browser)=>Rank!=null?!browser:browser && Place?kind is "Hyperlink" or "TabItem" or "Button" or "MenuItem":On!=null?kind is "Button" or "CheckBox" or "MenuItem" or "RadioButton":
         // A page is full of everyday words, and there "open cats" is far more often a search.
         !browser && (kind is "Button" or "MenuItem" or "TabItem" ||
             // Steam's store and community are links in a window without an address bar.
@@ -51,12 +51,17 @@ internal sealed record NamedPress(string[] Names,bool? On,string Verb,bool Place
             kind=="ComboBox" && Verb is "open" or "show");
 
     /// <summary>"Add this to my wishlist" is the button "Add to your wishlist". Only a request that says what to do, with everything in it that the button says.</summary>
-    internal string? Whole=>On==null && Regex.IsMatch(Names[0],@"^(?:add|save|put|share|follow|report|move|pin|watch|view|show|see|find|manage|create|make|start|leave|join|clear|write|mark|upload|download|copy|edit|change|set) ") &&
+    internal string? Whole=>Rank==null && On==null && Regex.IsMatch(Names[0],@"^(?:add|save|put|share|follow|report|move|pin|watch|view|show|see|find|manage|create|make|start|leave|join|clear|write|mark|upload|download|copy|edit|change|set) ") &&
         Names[0].Split(' ').Length>2 && Bare(Names[0]) is var bare && bare.Split(' ').Length>1?bare:null;
     static string Bare(string name)=>Regex.Replace(Regex.Replace(Desktop.PlainName(name),@"\b(?:(?:this|that) (?:game|song|item|product|thing|article|book|show)|this|that|it|these|the|a|an|my|your|me)\b"," ")," +"," ").Trim();
     /// <summary>The places of the controls with the wanted name. More than one means it must be asked.</summary>
     internal static int[] Find(NamedPress ask,IReadOnlyList<(string Kind,string Label)> seen,bool browser)
     {
+        if(ask.Rank is {} rank){
+            var ranks=seen.Select(s=>rank(s.Kind,s.Label)).ToArray();
+            int best=ranks.Where(r=>r>0).DefaultIfEmpty(0).Min();
+            return best==0?[]:Enumerable.Range(0,ranks.Length).Where(i=>ranks[i]==best).ToArray();
+        }
         if(ask.Whole is {} whole){
             var same=Enumerable.Range(0,seen.Count).Where(i=>seen[i].Kind is "Button" or "MenuItem" or "Hyperlink" or "CheckBox" && Bare(seen[i].Label)==whole).ToArray();
             if(same.Length>0)return same;

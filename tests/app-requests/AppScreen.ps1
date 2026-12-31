@@ -1,13 +1,14 @@
 # Dot-sourced by SpokenIntent.ps1. The pretend PC of the conversation test, with one of the programs in front and its controls readable.
 . "$PSScriptRoot/../conversation/World.ps1"
-Copy-Item "$PSScriptRoot/AppScreen.cs","$PSScriptRoot/screens.txt" $work
+Copy-Item "$PSScriptRoot/AppScreen.cs" $work
+Copy-Item ($env:APP_SCREENS ? $env:APP_SCREENS : "$PSScriptRoot/screens.txt") $work/screens.txt
 Copy-Item $env:APP_REQUESTS $work/requests.txt
 if(Test-Path "$Source/skills"){Copy-Item "$Source/skills" $work -Recurse}
 $flow=[IO.File]::ReadAllText("$work/Flow.cs");$old='async Task Flow(){'
 if(($flow -split [regex]::Escape($old)).Count -ne 2){throw 'Update the probe: Flow in World.cs'}
 [IO.File]::WriteAllText("$work/Flow.cs",$flow.Replace($old,'async Task Talks(){').Replace('    Win Add(string app,','    internal Win Put(string app,string process)=>Add(app,process,1); Win Add(string app,'))
 Set-Stub 'AbilitiesTurn.cs' 'internal static string ProcessOf(IntPtr h)' 'return World.Now.At(h)?.Process??"";'
-Set-Stub 'PageApp.cs' 'internal static bool PageApp(IntPtr h)' 'return World.Now.At(h)?.Process is "spotify" or "discord" or "steamwebhelper";'
+Set-Stub 'PageApp.cs' 'internal static bool PageApp(IntPtr h)' 'return World.Now.At(h)?.Process is "spotify" or "discord" or "steamwebhelper" or "ms-teams" or "slack" or "whatsapp.root" or "olk" or "epicgameslauncher";'
 Set-Stub 'SkillTurn.cs' 'internal static string PageAddress(IntPtr h)' 'return AppScreen.Address;'
 Set-Once 'BrowserCommand.cs' 'internal static string RunsAs(IntPtr h)=>' 'internal static string RunsAs(IntPtr h)=>SpokenProbe.Window!=0?World.Now.At(h)?.Process??"":'
 Set-Stub 'KeyRequest.cs' 'internal static KeyTarget ReadKeyTarget(nint h)' 'return new(h,1,AppScreen.Named,"1",World.Now.Browser(h),false,false,false,"");'
