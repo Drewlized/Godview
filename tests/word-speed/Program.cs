@@ -30,7 +30,7 @@ static class WordSpeed{
             void Show(string text,bool careful,bool whole){lock(gate){double t=Ms(clock);story.Hear(text,(long)t,careful,whole);var v=story.Show(new((long)t,0,true,false,"",false),null);shown.Add((t-lead/16d,v is {Tail:true} b?Bare(b.Title):[]));}}
             // The app reads the sentence at the first real pause and shows that too, unless the person talks on.
             int turn=0;Task early=Task.CompletedTask;void Pause(float[]? samples){int mine=Interlocked.Increment(ref turn);if(samples!=null)early=Task.Run(()=>{string text=Voice.FinalSpeech(samples,default);if(mine==Volatile.Read(ref turn) && text!="")Show(text,true,true);});}
-            engine.Exact.Shown=w=>Show(w,true,false);double end=double.NaN;
+            engine.Exact.Shown=w=>Show(w,true,false);var starts=new List<int>();if(Environment.GetEnvironmentVariable("STARTS")!=null)ExactWords.Wanted=()=>{starts.Add((int)(Ms(clock)-lead/16d));return true;};double end=double.NaN;
             using(var feed=new Streaming.Feed(engine,(w,final,samples)=>{if(final && double.IsNaN(end))end=Ms(clock)-lead/16d;},Pause)){
                 clock.Start();var random=new Random(1);
                 for(int at=0,n=0;at<lead+pcm.Length+24000;at+=512,n++){
@@ -48,7 +48,7 @@ static class WordSpeed{
                 else{never++;log.WriteLine($"{name}\t{k}\t{spoken[k].Word}\t{spoken[k].At:0}\t-\t-");}
             }
             string[] before=[];foreach(var s in shown){for(int k=0;k<s.Words.Length;k++)if(k>=before.Length || before[k]!=s.Words[k]){shownWords++;if(k<before.Length)edits++;if(k>=spoken.Count || spoken[k].Word!=s.Words[k])wrong++;}before=s.Words;}
-            log.WriteLine($"#\t{name}\tend {end:0}\t{string.Join(" | ",shown.Select(s=>$"{s.At:0}:{string.Join(' ',s.Words)}"))}");log.Flush();
+            log.WriteLine($"#\t{name}\tend {end:0}\t{string.Join(" | ",shown.Select(s=>$"{s.At:0}:{string.Join(' ',s.Words)}"))}");if(starts.Count>0)log.WriteLine($"@\t{name}\tspoken {spoken[0].At:0}\t{string.Join(' ',starts.Take(8))}");log.Flush();
             var w0=Stopwatch.StartNew();Voice.ReadSoFar(pcm);reads.Add(w0.Elapsed.TotalMilliseconds/(pcm.Length/16000d));
         }
         static string Of(List<double> v){v.Sort();return v.Count==0?"-":$"median {v[v.Count/2]:0} ms, 9 of 10 within {v[(int)(v.Count*.9)]:0} ms, slowest {v[^1]:0} ms";}

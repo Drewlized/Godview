@@ -20,8 +20,11 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
     const int Wary=3*Step;
     bool quick;
     // The shorter the pause between readings, the sooner a word shows. A PC that is busy with something
-    // else reads slowly. Then at most a third of the time goes to this, and the answer is not held up.
-    static long Rest(long took,int samples)=>took*1000<=Math.Max(1600,samples/16L)*150?took*3/20:took*2;
+    // else reads slowly. The slower, the longer the pause, up to twice the reading, so the answer is not held up.
+    // It grows step by step. With one fixed limit a small PC changed between the two and showed words late.
+    static long Rest(long took,int samples){double rate=took*16d/Math.Max(25600,samples);return (long)(took*(.15+1.85*Math.Clamp((rate-.15)/.15,0,1)));}
+    /// <summary>What the quick reader has so far. It is another reader, so a word that it has too needs no second look.</summary>
+    internal volatile string Live="";
     internal static Func<long> Clock=()=>Environment.TickCount64;
     readonly object gate=new();
     int sentence,readAt;bool busy;long next;
@@ -71,7 +74,7 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
             if(at<0){whole=true;from=0;last=[..kept,..last];kept=[];return "";}
             now=now[at..];now[0]=now[0] with{Raw=last[0].Raw}; // The first word of a reading gets a capital letter.
         }else{last=[..kept,..last];kept=[];}
-        int agreed=Agree(now,last,length,quick,kept.Length);
+        int agreed=Agree(now,last,length,quick,kept.Length,quick?null:Live);
         last=now;from=start;
         string shown=string.Join(' ',kept.Concat(now[..agreed]).Select(w=>w.Raw));
         if(agreed<now.Length)shown=shown.TrimEnd(',','.','?','!');
@@ -95,15 +98,21 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
         return [..list];
     }
     /// <summary>How many words two readings agree on. A word that is still being spoken waits.</summary>
-    internal static int Agree(Heard[] now,Heard[] last,int length,bool quick=false,int before=0){
-        bool few=before+now.Length<=3;
+    internal static int Agree(Heard[] now,Heard[] last,int length,bool quick=false,int before=0,string? live=null){
+        bool few=before+now.Length<=3;string[] other=live is {Length:>0}?live.ToLowerInvariant().Split(' ',StringSplitOptions.RemoveEmptyEntries):[];
         int agreed=0;bool same=true;
         for(int i=0;i<now.Length;i++){
             same=same && i<last.Length && last[i].Word==now[i].Word;
             now[i]=now[i] with{Since=same?last[i].Since:length};
-            if(agreed==i && length-now[i].Since>=(quick && (few || now[i].Word.Length<=3)?Wary:Apart) && now[i].End<=length-2560)agreed++;
+            if(agreed==i && (length-now[i].Since>=(quick && (few || now[i].Word.Length<=3)?Wary:Apart) && now[i].End<=length-2560 || Same(i)))agreed++;
         }
         return agreed;
+        // Only a longer word that is over. The quick reader may count the words a little differently.
+        bool Same(int i){
+            if(other.Length==0 || now[i].Word.Length<=3 || now[i].End>length-4800)return false;
+            for(int j=Math.Max(0,before+i-2);j<other.Length && j<=before+i+2;j++)if(other[j]==now[i].Word && (i==0 || j==0 || other[j-1]==now[i-1].Word))return true;
+            return false;
+        }
     }
     static bool Starts(string token)=>token.Length>0 && token[0] is ' ' or '▁';
 }
