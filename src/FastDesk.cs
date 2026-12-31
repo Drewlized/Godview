@@ -122,6 +122,12 @@ public static partial class Desktop{
         public FastSeen Also(FastTarget target)=>last is {} l && l.Window==active && !target.Starts && target.Role.Length==0 && target.In.Length==0?Sought(l.Seen,target):new(SceneMatch.Stale);
         // The reading behind a plan, also when another look at this window made it.
         internal FastScreen From(FastScreen screen){if(screen.Read is ValueTuple<nint,Seen> r && r.Item1==active)last=r;return screen;}
+        List<string>? was;
+        public async Task<bool> Differs(CancellationToken token){
+            if(was==null)return false;
+            try{return await reader.TryRead(stop=>Read(stop,null,null),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false) is {} now && !now.Names.Order(StringComparer.Ordinal).SequenceEqual(was);}
+            catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){return false;}
+        }
         public async Task<FastSeen> Glance(FastTarget target,CancellationToken token){
             if(Also(target) is not {Match:SceneMatch.Unique} at)return new(SceneMatch.Stale);
             try{
@@ -510,6 +516,7 @@ public static partial class Desktop{
 
         public async Task<bool> Act(KnownStep step,FastSeen at,CancellationToken token){
             var target=ready;ready=null;
+            was=last is {} l && l.Window==active?l.Seen.Names.Order(StringComparer.Ordinal).ToList():null;
             if(target==null || !ReferenceEquals(target.Step,step) || target.At!=at || target.Window!=active)return false;
             string act=step.Do switch{KnownDo.Key=>"key",KnownDo.Fill=>"type",KnownDo.Double=>"double",KnownDo.Right=>"right",_=>"click"};
             if(host.Refuse?.Invoke(act,step.Do==KnownDo.Key?step.Key:at.Label,target.Text) is {} limit)throw new FastStop(limit);
