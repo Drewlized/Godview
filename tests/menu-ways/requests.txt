@@ -1,0 +1,62 @@
+# Written 31 December before looking at the code. request | program | right entry | open or ask
+can you show me where my recordings are saved, it's in the file menu | obs | File > Show Recordings | open
+open up the settings from the file menu please | obs | File > Settings | open
+hit undo in the edit menu | obs | Edit > Undo | ask
+under tools there's an auto-configuration wizard, start that | obs | Tools > Auto-Configuration Wizard | open
+go into the view menu and get me the stats | obs | View > Stats | open
+flip this source upside down, it's under edit, transform | obs | Edit > Transform > Flip Vertical | ask
+in the help menu check for updates | obs | Help > Check For Updates | open
+go to media and open a network stream | vlc | Media > Open Network Stream... | open
+from the playback menu, make it go faster | vlc | Playback > Speed > Faster | ask
+pull up the effects and filters thing under tools | vlc | Tools > Effects and Filters | open
+turn off the subtitles from the subtitle menu | vlc | Subtitle > Sub Track > Disable | ask
+take a snapshot, that's in the video menu | vlc | Video > Take Snapshot | ask
+view menu, playlist | vlc | View > Playlist | open
+click on media then convert slash save | vlc | Media > Convert / Save... | open
+can you go to the three dots at the top and open my downloads | chrome | @more > Downloads | open
+in chrome's menu open a new incognito window | chrome | @more > New Incognito window | open
+hit the three dots, go to history, and then history again | chrome | @more > History > History | open
+use the menu to clear my browsing data | chrome | @more > Delete browsing data... | open
+right click that link and open it in a new tab | chrome | [link] Open link in new tab | open
+right click on the picture and save it | chrome | [picture] Save image as... | open
+open edge's three dot menu and go to extensions | edge | @more > Extensions | open
+from the menu with the dots pick print | edge | @more > Print | open
+right click this tab and pin it | edge | [tab] Pin tab | ask
+right click the general channel and mute it | discord | [general] Mute Channel | ask
+right click his message and hit reply | discord | [message] Reply | ask
+right click on the server and go to server settings, then roles | discord | [server] Server Settings > Roles | open
+right click my last message and delete it | discord | [message] Delete Message | ask
+right click this song and add it to my gym playlist | spotify | [song] Add to playlist > gym | ask
+click the three dots next to blinding lights and go to the artist | spotify | @more near blinding lights > Go to artist | open
+right click the album and add it to the queue | spotify | [album] Add to queue | ask
+three dots on this playlist, then share, then copy the link | spotify | @more near playlist > Share > Copy link to playlist | ask
+open the steam menu at the top left and hit settings | steam | Steam > Settings | open
+right click portal 2 and open its properties | steam | [portal 2] Properties... | open
+right click the game, manage, uninstall | steam | [game] Manage > Uninstall | ask
+go to view, then downloads, in steam | steam | View > Downloads | open
+right click the vacation folder and compress it to a zip | explorer | [vacation] Compress to... > ZIP File | ask
+right click on the desktop, view, large icons | explorer | [desktop] View > Large icons | open
+sort by date using the sort menu | explorer | Sort > Date modified | open
+hit file, then new window in notepad | notepad | File > New window | open
+from the terminal menu start a new terminal | vscode | Terminal > New Terminal | open
+# Written after the first repairs and before any of these was tried.
+right click the top message and forward it | discord | [message] Forward | ask
+click tools, there should be scripts in there | obs | Tools > Scripts | open
+in the video menu crop | vlc | Video > Crop | ask
+right click my server and leave it | discord | [server] Leave Server | ask
+hit view then status bar in vlc | vlc | View > Status Bar | open
+open the three dots menu and go to extensions please | chrome | @more > Extensions | open
+the print option in chrome's menu | chrome | @more > Print... | open
+right click that picture and copy the image address | chrome | [picture] Copy image address | open
+right click portal and add it to favorites | steam | [game] Add to Favorites | ask
+file, preferences | vscode | File > Preferences | open
+under the terminal menu, split terminal | vscode | Terminal > Split Terminal | ask
+right click the tab and choose duplicate | edge | [tab] Duplicate tab | ask
+in the edit menu paste the filters | obs | Edit > Paste Filters | ask
+right click this song, then go to the album | spotify | [song] Go to album | open
+open the docks menu and reset the docks | obs | Docks > Reset Docks | ask
+edit menu, find and then replace | notepad | Edit > Replace | open
+grab the media information, it's in tools | vlc | Tools > Media Information | open
+right click the vacation folder and pin it to start | explorer | [vacation] Pin to Start | ask
+right click the vacation folder, copy as path | explorer | [vacation] Copy as path | open
+go into view and turn on always on top | vlc | View > Always on Top | open

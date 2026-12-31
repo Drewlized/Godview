@@ -1,0 +1,48 @@
+# Real names of the entries, written from what the programs show. program|menu > entries
+obs|File > Show Recordings;Remux Recordings;Settings;Show Settings Folder;Show Profile Folder;Always On Top;Exit
+obs|Edit > Undo;Redo;Copy;Paste (Reference);Paste (Duplicate);Copy Filters;Paste Filters;Transform;Lock Preview;Advanced Audio Properties
+obs|Edit > Transform > Edit Transform...;Copy Transform;Paste Transform;Reset Transform;Rotate 90 degrees CW;Rotate 90 degrees CCW;Rotate 180 degrees;Flip Horizontal;Flip Vertical;Fit to screen;Stretch to screen;Center to screen
+obs|View > Full-Screen Interface;Scene/Source List Buttons;Source Toolbar;Source Icons;Status Bar;Stats;Multiview (Fullscreen);Multiview (Windowed)
+obs|Docks > Lock Docks;Full-Height Docks;Scenes;Sources;Audio Mixer;Scene Transitions;Controls;Reset Docks
+obs|Tools > Auto-Configuration Wizard;Automatic Scene Switcher;Output Timer;Scripts;WebSocket Server Settings
+obs|Help > Help Portal;Visit Website;Join Discord Server;What's New;Log Files;Crash Reports;Check File Integrity;Check For Updates;About
+vlc|Media > Open File...;Open Multiple Files...;Open Folder...;Open Disc...;Open Network Stream...;Open Capture Device...;Open Location from clipboard;Open Recent Media;Save Playlist to File...;Convert / Save...;Stream...;Quit at the end of playlist;Quit
+vlc|Playback > Title;Chapter;Program;Custom Bookmarks;Renderer;Speed;Jump Forward;Jump Backward;Jump to Specific Time;Play;Stop;Previous;Next;Record
+vlc|Playback > Speed > Faster;Faster (fine);Normal Speed;Slower (fine);Slower
+vlc|Audio > Audio Track;Audio Device;Stereo Mode;Visualizations;Increase Volume;Decrease Volume;Mute
+vlc|Video > Video Track;Fullscreen;Always Fit Window;Set as Wallpaper;Zoom;Aspect Ratio;Crop;Deinterlace;Deinterlace mode;Take Snapshot
+vlc|Subtitle > Add Subtitle File...;Sub Track
+vlc|Subtitle > Sub Track > Disable;Track 1 - [English]
+vlc|Tools > Effects and Filters;Track Synchronization;Media Information;Codec Information;VLM Configuration;Program Guide;Messages;Plugins and extensions;Customize Interface...;Preferences
+vlc|View > Playlist;Docked Playlist;Playlist View Mode;Always on Top;Minimal Interface;Fullscreen Interface;Advanced Controls;Status Bar;Add Interface;VLsub
+vlc|Help > Help;Check for Updates...;About
+chrome|@main > New tab;New window;New Incognito window;Passwords and autofill;History;Downloads;Bookmarks and lists;Tab groups;Extensions;Delete browsing data...;Zoom;Print...;Search with Google Lens;Translate...;Find and edit;Cast, save, and share;More tools;Help;Settings;Exit
+chrome|@main > History > History;Grouped history;Recently closed;Tabs from other devices
+chrome|[link] > Open link in new tab;Open link in new window;Open link in incognito window;Save link as...;Copy link address;Inspect
+chrome|[picture] > Open image in new tab;Save image as...;Copy image;Copy image address;Create QR Code for this image;Search with Google Lens;Inspect
+edge|@main > New tab;New window;New InPrivate window;Zoom;Favorites;History;Shopping;Downloads;Apps;Extensions;Browser essentials;Delete browsing data;Print;Split screen;Screenshot;Find on page;More tools;Settings;Help and feedback;Close Microsoft Edge
+edge|[tab] > New tab to the right;Move tab to;Refresh;Duplicate tab;Split screen;Pin tab;Mute tab;Close tab;Close other tabs;Close tabs to the right;Reopen closed tab
+discord|[general] > Mark As Read;Invite to Channel;Copy Link;Mute Channel;Notification Settings;Edit Channel;Duplicate Channel;Create Text Channel;Delete Channel
+discord|[message] > Add Reaction;Edit Message;Reply;Forward;Create Thread;Copy Text;Pin Message;Mark Unread;Copy Message Link;Speak Message;Delete Message
+discord|[server] > Mark As Read;Invite People;Mute Server;Notification Settings;Hide Muted Channels;Server Settings;Privacy Settings;Create Channel;Create Category;Leave Server
+discord|[server] > Server Settings > Server Profile;Engagement;Emoji;Stickers;Roles;Members;Invites;Audit Log;Bans
+spotify|[song] > Add to playlist;Save to your Liked Songs;Add to queue;Exclude from your taste profile;Go to song radio;Go to artist;Go to album;View credits;Share
+spotify|[song] > Add to playlist > Find a playlist;New playlist;Gym;Road trip
+spotify|@more > Add to playlist;Save to your Liked Songs;Add to queue;Go to song radio;Go to artist;Go to album;View credits;Share
+spotify|@more > Share > Copy link to playlist;Embed playlist
+spotify|[album] > Add to your library;Add to queue;Go to artist radio;Add to playlist;Share
+steam|Steam > Change Account...;Go Offline;Check for Steam Client Updates...;Backup and Restore Games...;Settings;Exit
+steam|View > Library;Hidden Games;Downloads;Music Player;Inventory;Screenshots;Players;Small Mode;Big Picture Mode
+steam|[game] > Play;Add to Favorites;Add to;Manage;Properties...
+steam|[game] > Manage > Add desktop shortcut;Browse local files;Hide this game;Mark as Private;Uninstall
+explorer|[vacation] > Open;Open in new tab;Open in new window;Pin to Quick access;Pin to Start;Compress to...;Copy as path;Properties;Show more options
+explorer|[vacation] > Compress to... > ZIP File;7z File;TAR File;Additional options
+explorer|[desktop] > View;Sort by;Refresh;New;Display settings;Personalize;Open in Terminal;Show more options
+explorer|[desktop] > View > Large icons;Medium icons;Small icons;Auto arrange icons;Align icons to grid;Show desktop icons
+explorer|Sort > Name;Date modified;Type;More;Ascending;Descending;Group by
+explorer|View > Extra large icons;Large icons;Medium icons;Small icons;List;Details;Tiles;Content;Details pane;Preview pane;Show
+notepad|File > New tab;New Markdown tab;New window;Open;Recent;Save;Save as;Save all;Page setup;Print;Close tab;Close window;Exit
+notepad|Edit > Undo;Cut;Copy;Paste;Delete;Search with Bing;Find;Find next;Find previous;Replace;Go to;Select all;Time/Date;Font
+notepad|View > Zoom;Status bar;Word wrap;Markdown
+vscode|File > New Text File;New File...;New Window;Open File...;Open Folder...;Save;Save As...;Auto Save;Preferences;Exit
+vscode|Terminal > New Terminal;Split Terminal;New Terminal Window;Run Task...;Run Build Task...;Run Active File;Run Selected Text

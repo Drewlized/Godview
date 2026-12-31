@@ -60,6 +60,14 @@ public static partial class Desktop
             return walk.HasRoot(ask.Sure && !ask.Tab);
         }catch(Exception e)when(e is InvalidOperationException or ElementNotAvailableException or ArgumentException or COMException && e is not InputTakeoverException){return false;}
     }
+    /// <summary>Whether this window belongs to the program that the person named.</summary>
+    internal static bool MenuIsIn(nint h,string program)
+    {
+        static string Tight(string s)=>s.Replace(" ","").ToLowerInvariant();
+        string said=Tight(program) is "vscode"?"visualstudiocode":Tight(program),runs=Tight(RunsAs(h)),shown=Tight(EntryOwner(h));
+        // Notepad isn't Notepad++.
+        return said is "notepad" or "notepad++"?runs==said:shown.Contains(said,StringComparison.Ordinal) || runs.Contains(said,StringComparison.Ordinal);
+    }
     /// <summary>It deletes, sends or lasts, or it was said in own words that don't quite fit. This one is always asked about.</summary>
     static bool MenuLasts(string label,MenuRequest? ask=null)=>
         ask?.OwnWords==true && EntryWords.Asks(ask.Steps[^1][1..],label) ||
@@ -990,7 +998,7 @@ public partial class Popup
     /// <summary>"Open the insert menu and choose special character". Null when the window has no such menu.</summary>
     async Task<string?> MenuTurn(string q,MenuRequest ask,nint target,CancellationToken token)
     {
-        if(target==0)return null;
+        if(target==0 || ask.In!="" && !Desktop.MenuIsIn(target,ask.In))return null;
         async Task<string?> Go(string agreed,MenuThing? thing,CancellationToken ct){
             await TaskCheckpoint(ct);RequireReadyToDispatch();State(2,"Acting");
             var answer=await Task.Run(()=>Desktop.ChooseFromMenu(target,ask,agreed,ct,RequireReadyToDispatch,thing),ct);
