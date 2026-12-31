@@ -69,6 +69,9 @@ foreach (string line in File.ReadAllLines(file).Where(l => l.Contains('\t') && l
     Check(Call("Intent", "IsDiscussion", line.Split('\t')[0].TrimStart('>')) is false, $"“{line.Split('\t')[0]}” is no talk");
 
 // How long "it" is the picture.
+// Not every "call it" gives a name.
+foreach (string q in new[] { "call that number", "call it back", "call it up", "call that phone number", "call it later" }) Check(Next(q) == "none", $"“{q}” renames nothing: {Next(q)}");
+foreach (string q in new[] { "call it back yard", "call it number one" }) Check(Next(q) != "none", $"“{q}” is a name");
 var by = T("ShotNext").GetNestedType("Said", Any)!;
 bool Fresh(string who, int turns, int seconds) => (bool)Call("PictureWords", "Fresh", Enum.Parse(by, who), turns, TimeSpan.FromSeconds(seconds))!;
 Check(Fresh("It", 1, 60) && !Fresh("It", 2, 10) && !Fresh("It", 1, 200), "“it” is the picture only in the next request");

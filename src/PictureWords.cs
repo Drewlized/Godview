@@ -72,7 +72,7 @@ internal static class PictureWords
     internal static string? Name(string said,string text)
     {
         said=said.Trim();
-        if(said.Length is 0 or >60 || Regex.IsMatch(said,"^(?:(?:an?|the|my) )?(?:picture|image|photo|png|jpg|jpeg|pdf|attachment|file|wallpaper|background|new|usual|before|it|that|this|always|soon as.*|well|a day|a night|quits|even|off)$",Plain))return null;
+        if(said.Length is 0 or >60 || Regex.IsMatch(said,"^(?:(?:an?|the|my) )?(?:picture|image|photo|png|jpg|jpeg|pdf|attachment|file|wallpaper|background|new|usual|before|it|that|this|always|soon as.*|well|a day|a night|quits|even|off|back|(?:phone )?numbers?|up|out|in|later|now|again|tonight|tomorrow|for me|on speaker)$",Plain))return null;
         if(Regex.IsMatch(said,"\\b(?:and|then) (?:then |also )?(?:open|send|close|attach|e ?mail|mail|post|share|delete|print|show|go|play|type|write|search|upload|put|paste|tell|call|text|message|copy|save|move|turn|start|make|take)\\b",Plain))return null;
         var spoken=Regex.Matches(text,string.Join("[^\\p{L}\\p{N}]+",said.Split(' ').Select(Regex.Escape)),RegexOptions.IgnoreCase|Plain);
         return spoken.Count>0?spoken[^1].Value:said;
@@ -185,7 +185,7 @@ internal static class PictureWords
             Hide.Password=>(screen?"A window of "+app+" shows a password box":"That window shows a password box")+end,
             _=>"I couldn’t check "+app+" for a password box in time, so I took nothing. Ask again."};
     }
-    /// <summary>One window on the screen. Card is null for one without a title, which can still be in front of others.</summary>
+    /// <summary>One window on the screen. Card is null for a see-through overlay without a title.</summary>
     internal readonly record struct Seen(WindowCard? Card,Rectangle Box,bool Covers);
     /// <summary>The windows that can be seen in this area. All: the front one first.</summary>
     internal static WindowCard[] In(Rectangle area,IReadOnlyList<Seen> all)=>

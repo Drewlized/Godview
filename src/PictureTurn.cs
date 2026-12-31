@@ -77,16 +77,28 @@ public partial class Popup
             if(PictureWords.No(await Desktop.HiddenIn(card,screen,token),card.App,screen) is {} no)return no;
         return null;
     }
+    // What each window that can be seen somewhere hides. One that went away or shows something else by now gives no clear answer.
+    static async Task<Dictionary<WindowCard,PictureWords.Hide>> AllHidden(PictureWords.Seen[] seen,CancellationToken token)
+    {
+        var all=new Dictionary<WindowCard,PictureWords.Hide>();
+        foreach(var card in PictureWords.In(Desktop.ScreenArea("",0,true),seen)){
+            var hides=await Desktop.HiddenIn(card,true,token);
+            all[card]=hides==PictureWords.Hide.None && !await Task.Run(()=>Desktop.WindowCardOf(card.Handle) is {} still && (still==card || still.Unchanged(card)),token)?PictureWords.Hide.Late:hides;
+        }
+        return all;
+    }
     async Task<string> PartPicture(SystemJob job,ShotKeep keep,string folder,IntPtr target,CancellationToken token)
     {
         var seen=await Task.Run(Desktop.SeenWindows,token).WaitAsync(TimeSpan.FromSeconds(4),token);
         var (screens,place)=await Uncovered(target,token,()=>Desktop.AllScreens(token));
         using(screens){
+            // Asked now and not after the drag: what is in the picture may close or change while the person drags.
+            var answers=await AllHidden(seen,token);
             Caption("Drag over the part you want.");
             if(await AreaPick.Pick(screens,place,token) is not {} part)return "Okay. I didn’t take a picture.";
             var there=part;there.Offset(place.Location);
             State(2,"Taking a picture");
-            if(await Refused(PictureWords.In(there,seen),true,token) is {} no)return no;
+            if(PictureWords.In(there,seen).Select(c=>PictureWords.No(answers[c],c.App,true)).FirstOrDefault(n=>n!=null) is {} no)return no;
             // It was always copied as well, because that is what a part is mostly wanted for.
             return await PictureSaved(job,keep with{Copy=keep.Copy || keep is {Folder:"",Name:""}},folder,0,"that part",(await Task.Run(()=>Desktop.CutPart(screens,part),token),""));
         }
@@ -204,10 +216,12 @@ public static partial class Desktop
         EnumWindows((h,_)=>{if(Candidate(h) && !IsIconic(h))all.Add(h);return all.Count<400;},IntPtr.Zero);
         // Layered windows can be see-through, such as the overlays of games. What is behind them counts as seen.
         return all.Select(h=>{
-            try{return new PictureWords.Seen(Name(h).Length>0?WindowCardOf(h):null,DrawnArea(h),(PictureStyle(h,-20)&0x80020)==0);}
+            try{return Shown(h,(PictureStyle(h,-20)&0x80020)==0);}
             catch(InvalidOperationException){return default;} // It closed.
         }).ToArray();
     }
+    // A window without a title is asked like any other. Only one that is see-through and has no title is an overlay.
+    static PictureWords.Seen Shown(IntPtr h,bool covers)=>new(covers || Name(h).Length>0?WindowCardOf(h):null,DrawnArea(h),covers);
     internal static Rectangle ScreenArea(string words,IntPtr h,bool all)
     {
         var layout=Monitors();
