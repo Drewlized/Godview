@@ -1,0 +1,26 @@
+name: screen-asked
+on:
+  push:
+    branches: [windows-tests/screen-asked]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-screen-asked
+  cancel-in-progress: true
+jobs:
+  read:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: powershell
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "Resolution not changed: $_" }
+      - run: dotnet run -c Release --project tests/screen-answers
+      - run: pwsh -NoProfile -File tests/screen-answers/OnWindows.ps1
+        env: { SCREENS: asked }
