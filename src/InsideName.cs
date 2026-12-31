@@ -87,12 +87,11 @@ internal static class InsideNaming
     internal static string Keep(string said,HashSet<string> seen)
     {
         var keep=new List<string>();int real=0,lost=0;
-        foreach(string word in said.Split(' ',StringSplitOptions.RemoveEmptyEntries)){
+        foreach(string word in Public(said.Split(' ',StringSplitOptions.RemoveEmptyEntries))){
             string[] parts=Parts(word).ToArray();
             if(parts.Length==0){if(word is "&" or "-" or "+")keep.Add(word);continue;}
             if(parts.All(small.Contains)){keep.Add(word);continue;}
-            // A long number is an account, a card or a phone. It doesn't belong in a name that anybody can see.
-            if(parts.All(p=>seen.Contains(Stem(p))) && !parts.Any(p=>p.Count(char.IsDigit)>5)){keep.Add(word);real++;}else lost++;
+            if(parts.All(p=>seen.Contains(Stem(p)))){keep.Add(word);real++;}else lost++;
         }
         bool Loose(string w)=>w is "&" or "-" or "+" || Parts(w).All(small.Contains);
         while(keep.Count>0 && Loose(keep[^1]))keep.RemoveAt(keep.Count-1);
@@ -102,15 +101,57 @@ internal static class InsideNaming
         return real==0 || lost>real || real==1 && lost==1 && keep[0].Length<5?"":string.Join(" ",keep);
     }
 
+    static readonly HashSet<string> secrets=new("pin pins password passwords passwort passcode passphrase cvv cvc ssn puk kennwort".Split(' '),StringComparer.Ordinal);
+    static readonly HashSet<string> harmless=new("reset resets change changes manager list policy help recovery settings page rules generator request email".Split(' '),StringComparer.Ordinal);
+    static bool Year(string word)=>Regex.IsMatch(word,@"^\W*(?:19|20)\d\d\W*$",RegexOptions.CultureInvariant);
+    /// <summary>
+    /// Without what is private. A long number is an account, a card or a phone, also when it is written in groups, and what
+    /// follows "PIN" or "password" is a secret. Neither belongs in a name that anybody can see. A year may stay.
+    /// </summary>
+    static IEnumerable<string> Public(string[] words)
+    {
+        var hide=new bool[words.Length];
+        bool Joint(string w)=>!w.Any(char.IsLetterOrDigit);
+        for(int i=0;i<words.Length;i++){
+            if(!words[i].Any(char.IsDigit))continue;
+            int end=i;
+            for(int j=i+1;j<words.Length && (words[j].Any(char.IsDigit) || Joint(words[j]));j++)if(words[j].Any(char.IsDigit))end=j;
+            var group=words[i..(end+1)];
+            int years=group.Count(Year),rest=group.Where(w=>!Year(w)).Sum(w=>w.Count(char.IsDigit));
+            if(!(years<=2 && rest<=2) && rest+years*4>5)for(int j=i;j<=end;j++)hide[j]=true;
+            i=end;
+        }
+        for(int i=0;i<words.Length;i++){
+            string[] parts=Parts(words[i]).ToArray();
+            int key=Array.FindIndex(parts,secrets.Contains);bool code=key<0 && (key=Array.IndexOf(parts,"code"))>=0;
+            if(key<0)continue;
+            // "PIN:4821" in one piece.
+            if(key<parts.Length-1 && (!code || parts[^1].Any(char.IsDigit))){hide[i]=true;continue;}
+            int next=i+1;
+            while(next<words.Length && (Joint(words[next]) || Parts(words[next]).All(p=>p is "is" or "number" or "no" or "ist" or "for" or "the")))next++;
+            if(next>=words.Length)continue;
+            string told=words[next];
+            bool hidden=code?told.Any(char.IsDigit) || told.Length>2 && told.Where(char.IsLetter).All(char.IsUpper):!Parts(told).All(harmless.Contains);
+            if(!hidden)continue;
+            hide[next]=true;
+            // "PIN 48 21".
+            while(++next<words.Length && (words[next].Any(char.IsDigit) || Joint(words[next])))hide[next]=true;
+        }
+        return words.Where((_,i)=>!hide[i]);
+    }
+
+    // A day that says something about a person or about later, not about when the paper was made.
+    static readonly Regex otherDay=new(@"\b(?:born|birth|birthday|birthdate|dob|d\.o\.b|geboren|geburtsdatum|geburtstag|expir(?:es?|y|ation|ing)|valid (?:until|thru|through|to|till)|gültig bis|due|fällig|payable (?:by|until)|pay by)\b(?!.*\b(?:issued|invoice|signed)\b)[^\d]{0,20}$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     static readonly string[] months=["january","february","march","april","may","june","july","august","september","october","november","december"];
     /// <summary>
-    /// The first date in a paper, as year-month-day. Where day and month could be swapped, it stays as it is written, because
+    /// The first date in a paper that isn't a birthday or a last day, as year-month-day. Where day and month could be swapped, it stays as it is written, because
     /// reading it either way would be a guess. "" when there is none.
     /// </summary>
     internal static string Date(string text)
     {
         const string month=@"(?<m>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?";
         foreach(Match x in Regex.Matches(text,$@"\b(?:(?<y>(?:19|20)\d\d)-(?<n>\d\d)-(?<d>\d\d)|(?<d>\d{{1,2}})(?:st|nd|rd|th)?\.? (?:of )?{month},? (?<y>(?:19|20)\d\d)|{month} (?<d>\d{{1,2}})(?:st|nd|rd|th)?,? (?<y>(?:19|20)\d\d)|(?<a>\d{{1,2}})(?<s>[./-])(?<b>\d{{1,2}})\k<s>(?<y>(?:19|20)\d\d))\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)){
+            if(otherDay.IsMatch(text[Math.Max(0,x.Index-45)..x.Index]))continue;
             int y=int.Parse(x.Groups["y"].Value,CultureInfo.InvariantCulture),m,d;
             if(x.Groups["a"].Success){
                 int a=int.Parse(x.Groups["a"].Value,CultureInfo.InvariantCulture),b=int.Parse(x.Groups["b"].Value,CultureInfo.InvariantCulture);

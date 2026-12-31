@@ -91,6 +91,11 @@ internal static class InsideFile
 internal static class InsideStore
 {
     [ModuleInitializer]
-    internal static void Connect()=>UndoKept.Store=(()=>Path.Combine(AppPaths.Home.Folder,"undo-names.bin"),
+    internal static void Connect()
+    {
+        UndoKept.Store=(()=>Path.Combine(AppPaths.Home.Folder,"undo-names.bin"),
         data=>ProtectedData.Protect(data,null,DataProtectionScope.CurrentUser),data=>ProtectedData.Unprotect(data,null,DataProtectionScope.CurrentUser));
+        // Out of the way of the start.
+        _=Task.Run(async()=>{await Task.Delay(TimeSpan.FromSeconds(20));UndoKept.Clean(DateTimeOffset.Now);});
+    }
 }

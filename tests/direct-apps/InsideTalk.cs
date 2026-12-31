@@ -48,10 +48,15 @@ static class InsideTalk
         var seen=(string s)=>InsideNaming.Plain(s).ToLowerInvariant().Split([' ','/',',','.'],StringSplitOptions.RemoveEmptyEntries).ToHashSet();
         foreach(var (said,text,want) in new[]{
             ("Invoice Brightwater Energy","brightwater energy ltd invoice","Invoice Brightwater Energy"),("Receipt Corner Bakery","corner bakery total","Corner Bakery"),("Plant growth log","date plant height",""),
-            ("Boarding Pass Lisbon to Oslo","boarding pass from lisbon to oslo","Boarding Pass Lisbon to Oslo"),("Letter of Oakfield Housing","oakfield housing","Oakfield Housing"),("Account 88213345","account 88213345","Account"),("Cats and dogs","cat dog","Cats and dogs"),("Unicorn","horse",""),("Tabby cat's face","tabby cat","Tabby cat"),("Thank you for shopping!","thank you for shopping","Thank you for shopping")})
+            ("Boarding Pass Lisbon to Oslo","boarding pass from lisbon to oslo","Boarding Pass Lisbon to Oslo"),("Letter of Oakfield Housing","oakfield housing","Oakfield Housing"),("Account 88213345","account 88213345","Account"),("Cats and dogs","cat dog","Cats and dogs"),("Unicorn","horse",""),("Tabby cat's face","tabby cat","Tabby cat"),("Thank you for shopping!","thank you for shopping","Thank you for shopping"),
+            // Private numbers are written in groups.
+            ("Visa card 4111 1111 1111 1111","visa card 4111 1111 1111 1111","Visa card"),("Visa 4111-1111-1111-1111 card","visa card 4111 1111","Visa card"),("Tax form 123-45-6789","tax form 123 45 6789","Tax form"),("Call Anna 555 012 3456","call anna 555 012 3456","Call Anna"),("Transfer DE89 3704 0044 0532 0130 00","transfer de89 3704 0044 0532 0130 00","Transfer"),
+            ("Call Anna 555 - 012 - 3456","call anna 555 012 3456","Call Anna"),("Router PIN 4821","router pin 4821","Router PIN"),("Router PIN is 4821","router pin is 4821","Router PIN"),("Router PIN:4821","router pin 4821","Router"),("Wifi password Tiger77x","wifi password tiger77x","Wifi password"),("Wifi password tiger","wifi password tiger","Wifi password"),("Door code 4821","door code 4821","Door code"),("Card CVV 123","card cvv 123","Card CVV"),("SSN 123 45","ssn 123 45","SSN"),
+            ("Password reset GitLab","password reset gitlab","Password reset GitLab"),("QR code menu","qr code menu","QR code menu"),("Tax return 2025","tax return 2025","Tax return 2025"),("Budget 2025 2026","budget 2025 2026","Budget 2025 2026"),("Class 11 guide 2026","class 11 guide 2026","Class 11 guide 2026"),("Class 4b timetable","class 4b timetable","Class 4b timetable")})
             check(InsideNaming.Keep(said,seen(text))==want,$"kept of \"{said}\": \"{InsideNaming.Keep(said,seen(text))}\"");
         foreach(var (text,want) in new[]{("Invoice date 3 November 2026","2026-11-03"),("2026-08-19","2026-08-19"),("04/03/2026","04-03-2026"),("03/15/2026","2026-03-15"),("25/03/2026","2026-03-25"),("Rechnungsdatum 02.10.2026","2026-10-02"),("Mar 15, 2026","2026-03-15"),
-            ("31 February 2026",""),("May 2026",""),("room 12/14",""),("Sept. 4th, 2025 and 1 May 2026","2025-09-04"),("31.02.2026 then 1 May 2026","2026-05-01"),("no date","")})
+            ("31 February 2026",""),("May 2026",""),("room 12/14",""),("Sept. 4th, 2025 and 1 May 2026","2025-09-04"),("31.02.2026 then 1 May 2026","2026-05-01"),
+            ("Patient … born 4 May 1980, Lab report 12 March 2026","2026-03-12"),("Date of birth: 1980-05-04 Certificate of employment 2026-02-01","2026-02-01"),("DOB 04.05.1980",""),("Geboren am 04.05.1980 / Zeugnis 01.02.2026","2026-02-01"),("Invoice / Due date: 1 May 2026 / Date: 1 April 2026","2026-04-01"),("Card valid until 1 May 2029",""),("Expires 2029-05-01 issued 2026-05-01","2026-05-01"),("Total due / Invoice date 1 April 2026","2026-04-01"),("no date","")})
             check(InsideNaming.Date(text)==want,$"date in \"{text}\": \"{InsideNaming.Date(text)}\"");
         foreach(var (name,want) in new[]{("a/b: c?","A b c"),("report.",  "Report"),("con",""),("",""),(new string('x',90),"X"+new string('x',69)),("..\\..\\evil","Evil"),("rechnung 2026-10-02","Rechnung 2026-10-02")})
             check(InsideNaming.Clean(name)==want,$"clean \"{name}\": \"{InsideNaming.Clean(name)}\"");
@@ -111,6 +116,12 @@ static class InsideTalk
         Fresh();Put("a.txt",bill);Directory.CreateDirectory(Path.Combine(down,"Invoices"));File.WriteAllText(Path.Combine(down,"Invoices","a.txt"),"mine");Select();await p.Say("Sort these into folders by what's in them.");
         check(!p.Asking && File.ReadAllText(Path.Combine(down,"Invoices","a.txt"))=="mine" && File.Exists(Path.Combine(down,"a.txt")),"a file that is there stays: "+p.Said);
 
+        // Changed while the others were still being read: its name would come from the older text.
+        Fresh();Put("a.txt",bill);Put("b.txt",cake);Select();var look=Popup.InsideLook;
+        Popup.InsideLook=async(path,t)=>{var read=await look(path,t);if(path.EndsWith("a.txt"))File.WriteAllText(path,"something else entirely");return read;};
+        try{await p.Say("Rename these by what's in them.");await p.Say("Yes.");}finally{Popup.InsideLook=look;}
+        check(Names().Contains("a.txt") && !Names().Contains("b.txt") && p.Said.Contains("it changed after"),"a file that changed after it was read keeps its name: "+Names()+" / "+p.Said);
+
         // ---- after a restart
         string kept=Path.Combine(root,"kept","undo-names.bin");
         UndoKept.Store=(()=>kept,b=>b.Select(x=>(byte)(x^0x5a)).ToArray(),b=>b.Select(x=>(byte)(x^0x5a)).ToArray());
@@ -123,7 +134,9 @@ static class InsideTalk
             await p.Say("Rename these by what's in them.");await p.Say("Yes.");UndoLog.Restart();var clock=UndoLog.Clock;UndoLog.Clock=()=>clock().AddDays(8);
             await p.Say("Undo the job.");check(p.Said.StartsWith("I have no changes to undo") && !File.Exists(kept),"after a week it is forgotten: "+p.Said);UndoLog.Clock=clock;
             Fresh();UndoLog.Restart();Put("a.pdf","x");Select();await p.Say("Move these to Documents.");check(!File.Exists(kept),"other jobs keep nothing");
-            Directory.CreateDirectory(Path.GetDirectoryName(kept)!);File.WriteAllText(kept,"broken");UndoLog.Restart();await p.Say("Undo the job.");check(p.Said.StartsWith("I have no changes to undo"),"a damaged list does no harm: "+p.Said);
+            Directory.CreateDirectory(Path.GetDirectoryName(kept)!);File.WriteAllText(kept,"x");UndoKept.Clean(DateTimeOffset.Now);check(File.Exists(kept),"at the start a fresh list stays");
+            File.SetLastWriteTimeUtc(kept,DateTime.UtcNow.AddDays(-8));UndoKept.Clean(DateTimeOffset.Now);check(!File.Exists(kept),"at the start a list older than a week goes away");
+            File.WriteAllText(kept,"broken");UndoLog.Restart();await p.Say("Undo the job.");check(p.Said.StartsWith("I have no changes to undo"),"a damaged list does no harm: "+p.Said);
         }finally{UndoKept.Store=null;UndoLog.Restart();}
 
         // ---- documents
@@ -139,6 +152,12 @@ static class InsideTalk
         check(InsideDocument.Read(Doc("a.html","<html><head><title>Bus times</title><style>x{}</style></head><body><p>Line&nbsp;7</p><script>evil()</script></body></html>")).Words is var html && html.Contains("Bus times") && html.Contains("Line") && !html.Contains("evil") && !html.Contains("x{}"),"a web page: "+html);
         check(InsideDocument.Read(Doc("a.rtf",@"{\rtf1{\fonttbl{\f0 Arial;}}\f0\b Caf\'e9 menu\b0\par Soup}")).Words.Trim()=="Café menu\nSoup","rich text: "+InsideDocument.Read(Path.Combine(dir,"a.rtf")).Words);
         check(InsideDocument.Read(Doc("a.eml","From: \"Mia\" <m@example.com>\r\nSubject: Volleyball on Thursday\r\nDate: Mon, 4 May 2026 10:00:00\r\n\r\nHi")).Words.StartsWith("Email from Mia\nVolleyball on Thursday"),"an email");
+        string Many(string s,int n)=>string.Concat(Enumerable.Repeat(s,n));
+        foreach(var (name,text) in new[]{("script.html",Many("<script ",9000)),("comment.html",Many("<!--",16000)),("u.rtf",@"{\rtf1 Hello \u99999999999? there}"),("deep.rtf",Many(@"{\*",20000)),("deep2.rtf",Many(@"{\info{",9000)),("head.html",Many("<head><title>",5000)),("br.html",Many("<br",21000)),("m2.eml","Subject: "+Many("a\n ",20000))}){
+            var took=System.Diagnostics.Stopwatch.StartNew();string end;
+            try{end=InsideDocument.Read(Doc(name,text)) is var r && r.Why==""?"read":r.Why;}catch(Exception e){end=e.GetType().Name;}
+            check(end is "read" or "it is damaged" && took.ElapsedMilliseconds<8000,$"a harmful {name} ends quietly: {end} after {took.ElapsedMilliseconds} ms");
+        }
         check(InsideDocument.Read(Path.Combine(dir,"gone.txt")).Why!="","a file that is gone");
     }
 }

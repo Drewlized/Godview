@@ -16,6 +16,7 @@ namespace DrewOrbit;
 internal static class InsideDocument
 {
     internal const int MostText=6000;
+    static readonly TimeSpan Most=TimeSpan.FromSeconds(1);
     const int MostPart=4<<20;
     static readonly string[] pictures=[".png",".jpg",".jpeg",".bmp",".gif",".webp",".tif",".tiff",".heic",".heif",".jfif"];
     static readonly string[] plain=[".txt",".md",".csv",".tsv",".log",".ini",".json",".xml",".yml",".yaml",".srt",".py",".js",".ts",".cs",".cpp",".c",".h",".java",".css",".sql",".ps1",".bat",".sh"];
@@ -36,7 +37,8 @@ internal static class InsideDocument
             return new(text.Length>MostText?text[..MostText]:text);
         }
         catch(InvalidDataException){return new("",Why:"it is damaged or has a password");}
-        catch(XmlException){return new("",Why:"it is damaged");}
+        // Also a page that would take too long to take apart, or a number in it that can't be one.
+        catch(Exception e) when(e is XmlException or RegexMatchTimeoutException or OverflowException or FormatException){return new("",Why:"it is damaged");}
         catch(IOException e) when((e.HResult&0xffff) is 32 or 33){return new("",Why:"another app has it open");}
         catch(Exception e) when(e is IOException or UnauthorizedAccessException or NotSupportedException){return new("",Why:"Windows didn’t let me read it");}
     }
@@ -54,14 +56,14 @@ internal static class InsideDocument
     }
     static string Html(string text)
     {
-        text=Regex.Replace(text,@"<(script|style|head|svg|noscript)\b.*?</\1\s*>|<!--.*?-->",m=>m.Value.StartsWith("<head",StringComparison.OrdinalIgnoreCase) && Regex.Match(m.Value,@"<title[^>]*>(.*?)</title",RegexOptions.IgnoreCase|RegexOptions.Singleline) is {Success:true} title?title.Groups[1].Value+"\n":" ",RegexOptions.IgnoreCase|RegexOptions.Singleline,TimeSpan.FromSeconds(1));
-        text=Regex.Replace(text,@"<(?:br|/p|/div|/h\d|/li|/tr|/title)[^>]*>","\n",RegexOptions.IgnoreCase);
-        return System.Net.WebUtility.HtmlDecode(Regex.Replace(text,"<[^>]*>"," "));
+        text=Regex.Replace(text,@"<(script|style|head|svg|noscript)\b.*?</\1\s*>|<!--.*?-->",m=>m.Value.StartsWith("<head",StringComparison.OrdinalIgnoreCase) && Regex.Match(m.Value,@"<title[^>]*>(.*?)</title",RegexOptions.IgnoreCase|RegexOptions.Singleline,Most) is {Success:true} title?title.Groups[1].Value+"\n":" ",RegexOptions.IgnoreCase|RegexOptions.Singleline,Most);
+        text=Regex.Replace(text,@"<(?:br|/p|/div|/h\d|/li|/tr|/title)[^>]*>","\n",RegexOptions.IgnoreCase,Most);
+        return System.Net.WebUtility.HtmlDecode(Regex.Replace(text,"<[^>]*>"," ",RegexOptions.None,Most));
     }
     static string Rtf(string text)
     {
         // The tables of fonts, colors and styles come first and hold no words of the person.
-        text=Regex.Replace(text,@"\{\\(?:\*|fonttbl|colortbl|stylesheet|info|pict|generator)(?>[^{}]+|\{(?<open>)|\}(?<-open>))*(?(open)(?!))\}","",RegexOptions.None,TimeSpan.FromSeconds(1));
+        text=Regex.Replace(text,@"\{\\(?:\*|fonttbl|colortbl|stylesheet|info|pict|generator)(?>[^{}]+|\{(?<open>)|\}(?<-open>))*(?(open)(?!))\}","",RegexOptions.None,Most);
         text=Regex.Replace(text,@"\\(?:par|line|tab|cell|row)\b ?","\n");
         text=Regex.Replace(text,@"\\'([0-9a-fA-F]{2})",m=>((char)Convert.ToByte(m.Groups[1].Value,16)).ToString());
         text=Regex.Replace(text,@"\\u(-?\d+)\??",m=>((char)(ushort)int.Parse(m.Groups[1].Value)).ToString());

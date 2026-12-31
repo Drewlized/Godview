@@ -89,7 +89,11 @@ internal sealed class JobRun(string asked,Action gate)
 }
 
 /// <summary>A file and what it gets: a name or a folder, or the reason why it stays as it is.</summary>
-internal sealed record InsideFound(string Path,string Name,string Why="");
+internal sealed record InsideFound(string Path,string Name,string Why="")
+{
+    /// <summary>What the file was like just before it was read.</summary>
+    internal (DateTime,DateTime,long)? Stamp{get;init;}
+}
 /// <summary>
 /// What one request comes down to after looking at the real folder or workbook, before anything changes.
 /// Exactly one of these is set: Reply (nothing to do), Choices (ask which), Question (ask yes or no) or only Run.

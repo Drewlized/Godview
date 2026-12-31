@@ -22,6 +22,8 @@ public partial class Popup
             await TaskCheckpoint(token);
             State(2,files.Length==1?"Reading":$"Reading {i+1} of {files.Length}");
             string path=files[i];
+            // Before it is read. A name made from an older text must not go to a file that changed since.
+            var stamp=ExplorerJobs.Stamp(path);
             using var limit=CancellationTokenSource.CreateLinkedTokenSource(token);
             try{
                 InsideText text;
@@ -30,10 +32,12 @@ public partial class Popup
                     // A reader of Windows can hang on a damaged file. It must not hold up the others.
                     try{text=await Task.Run(()=>InsideLook(path,limit.Token),limit.Token).WaitAsync(limit.Token);}
                     catch(OperationCanceledException) when(!token.IsCancellationRequested){text=new("",Why:"it took too long to read");}
+                    // One damaged file must not end the job for the others.
+                    catch(Exception e) when(e is System.Text.RegularExpressions.RegexMatchTimeoutException or ArithmeticException or FormatException){text=new("",Why:"it is damaged");}
                 }
                 else text=new("",Why:$"I can’t look into {(Path.GetExtension(path) is {Length:>1} ending?ending.ToLowerInvariant():"such")} files");
                 var (name,why)=step.Folders?await InsideKinds.Folder(text,Ask,token):await InsideNaming.Name(text,Ask,token);
-                found[i]=new(path,name,why);
+                found[i]=new(path,name,why){Stamp=stamp};
             }
             // Without the AI there is no name for the others either.
             catch(Exception e) when(e is IOException or HttpRequestException or InvalidOperationException && !token.IsCancellationRequested){

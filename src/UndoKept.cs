@@ -52,5 +52,15 @@ internal static class UndoKept
             }).ToArray();
         }catch(Exception e) when(Trouble(e) || e is JsonException){return [];}
     }
+    /// <summary>
+    /// For the start. Without it, somebody who never says "undo" would keep the names for good. Every write is newer than
+    /// all jobs in the file, so a file that old holds nothing that could still be undone.
+    /// </summary>
+    internal static void Clean(DateTimeOffset now)
+    {
+        if(Store is not {} store)return;
+        try{string file=store.File();if(File.Exists(file) && now.UtcDateTime-File.GetLastWriteTimeUtc(file)>For)File.Delete(file);}
+        catch(Exception e) when(Trouble(e)){}
+    }
     static bool Trouble(Exception e)=>e is IOException or UnauthorizedAccessException or CryptographicException or NotSupportedException or PlatformNotSupportedException;
 }

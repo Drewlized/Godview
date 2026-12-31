@@ -48,9 +48,9 @@ static partial class Program{
             garden.Invoke(()=>garden.Clear());kinds=0;var c=Stopwatch.StartNew();Ask("click list and then click map");
             bool ok=Until(()=>garden.Heard=="List view;Map view;",9000);long took=c.ElapsedMilliseconds;Thread.Sleep(1500);
             Check(ok && garden.Heard=="List view;Map view;",$"both are pressed once, in order, after {took} ms: {garden.Heard} The AI was asked {kinds} times. It says “{Words("Answer")}”");
-            Check(kinds==2,"each name is asked about once: "+kinds);if(!ok)Log("names");
+            Check(kinds==(i==0?2:0),"each name is asked about once, and the answers are kept for the same words: "+kinds);if(!ok)Log("names");
         }
-        kind="headline";garden.Invoke(()=>garden.Clear());kinds=0;Ask("click list and then click map");Thread.Sleep(7000);
+        Thread.Sleep(10500);kind="headline";garden.Invoke(()=>garden.Clear());kinds=0;Ask("click list and then click map");Thread.Sleep(7000);
         Check(garden.Heard=="" && kinds==1,$"a headline isn't pressed this way: “{garden.Heard}”, asked {kinds} times. It says “{Words("Answer")}”");
         Environment.SetEnvironmentVariable("ORBIT_DIRECT_PRESSES",null);reply=(_,_)=>"I don't know.";Quit();Start();
     }

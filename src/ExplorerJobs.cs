@@ -331,7 +331,7 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
         }};
     }
     const int Deep=50000;
-    static (DateTime,DateTime,long) Stamp(string path)
+    internal static (DateTime,DateTime,long) Stamp(string path)
     {
         try{
             var i=new FileInfo(path);

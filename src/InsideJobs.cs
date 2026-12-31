@@ -41,7 +41,7 @@ internal sealed partial class ExplorerJobs
             string now=Path.GetFileNameWithoutExtension(f.Path);
             if(now.Equals(f.Name,Same) || now.StartsWith(f.Name+" (",Same) && now.EndsWith(')') && int.TryParse(now[(f.Name.Length+2)..^1],out _)){left.Add((Show(f.Path),"it already has that name"));taken.Add(f.Path);continue;}
             for(int i=2;Exists(dest) || taken.Contains(dest);i++)dest=Path.Combine(folder,$"{f.Name} ({i}){ending}");
-            taken.Add(dest);plan.Add((f.Path,dest,Stamp(f.Path)));
+            taken.Add(dest);plan.Add((f.Path,dest,f.Stamp??Stamp(f.Path)));
         }
         if(plan.Count==0)return DirectStep.Say("I found no better names, so I changed nothing."+Left(left));
         string count=plan.Count==1?"a new name":$"{plan.Count} new names";
@@ -71,7 +71,7 @@ internal sealed partial class ExplorerJobs
             if(f.Name==""){left.Add((Show(f.Path),f.Why));continue;}
             string into=Path.Combine(Path.GetDirectoryName(f.Path)!,f.Name);
             if((Fixed(f.Path)??(File.Exists(into)?"a file has the name of its folder":Exists(Path.Combine(into,Path.GetFileName(f.Path)))?"a file with its name is in that folder already":null)) is {} why){left.Add((Show(f.Path),why));continue;}
-            go.Add((f.Path,into,Stamp(f.Path)));
+            go.Add((f.Path,into,f.Stamp??Stamp(f.Path)));
         }
         if(go.Count==0)return DirectStep.Say("I found nothing to sort by what is inside, so I changed nothing."+Left(left));
         var groups=go.GroupBy(g=>g.Folder,StringComparer.OrdinalIgnoreCase).OrderByDescending(g=>g.Count()).ToArray();
