@@ -36,9 +36,9 @@ internal readonly record struct DrawnLabel(string Text,RectangleF Box)
         foreach(var first in words.OrderBy(w=>w.Box.Top)){
             float mid=first.Box.Top+first.Box.Height/2;
             var row=words.Where(w=>Math.Abs(w.Box.Top+w.Box.Height/2-mid)<Math.Max(w.Box.Height,first.Box.Height)*.6f).ToArray();
-            if(row.Select(w=>MenuRequest.Label(w.Text)).Distinct().Count(w=>Regex.IsMatch(w,"^(?:file|edit|view|tools|windows?|help|select|image|insert|format|options)$"))<3)continue;
-            // Two words can be one menu.
-            var hits=row.Concat(Join(row)).Where(w=>MenuRequest.Fits(said,w.Text)>=2).ToArray();
+            if(row.Select(w=>MenuRequest.Label(w.Text)).Distinct().Count(w=>Regex.IsMatch(w,"^(?:file|edit|view|tools|windows?|help?|select|image|insert|format|options)$"))<3)continue;
+            // Two words can be one menu. The last letter can be lost, as in "Hel".
+            var hits=row.Concat(Join(row)).Where(w=>MenuRequest.Fits(said,w.Text)>=2 || said.Length>3 && w.Text.Length==said.Length-1 && said.StartsWith(w.Text,StringComparison.OrdinalIgnoreCase)).ToArray();
             return hits.Length>0 && hits.All(h=>h.Box.IntersectsWith(hits[0].Box))?hits[0]:null;
         }
         return null;

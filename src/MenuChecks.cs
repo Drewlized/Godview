@@ -15,7 +15,10 @@ internal static class MenuCheck
 {
     /// <summary>The question names the thing, because "Choose Delete?" can be answered with another file in mind.</summary>
     internal static string Question(string entry,MenuThing thing,string where="")=>
-        $"Choose “{entry}”{where}"+(thing.Count>1?$" for {thing.Count} selected items"+(thing.Name==""?"":$", “{thing.Name}” among them")+"?":thing.Name==""?"? I can’t see what it is for.":$" for “{thing.Name}”?");
+        $"Choose “{entry}”{where}"+(thing.Mark.StartsWith(Window,StringComparison.Ordinal)?"?":thing.Count>1?$" for {thing.Count} selected items"+(thing.Name==""?"":$", “{thing.Name}” among them")+"?":thing.Name==""?"? I can’t see what it is for.":$" for “{thing.Name}”?");
+    /// <summary>These are about the whole document or window, whatever is selected in it.</summary>
+    internal const string Window="window ";
+    internal static bool Whole(string label)=>Regex.IsMatch(MenuRequest.Label(label),"^(?:save(?: (?:as|all|a copy|a copy as|copy as))?|(?:quick )?print(?: .+)?|export(?: .+)?|share|publish(?: .+)?|close(?: (?:all|window|tab|file|document))?|exit|quit|(?:sign|log) ?out|go live|make (?:it )?public)$");
     /// <summary>A yes was given for one thing. When it can't be told that this is the same one, nothing is chosen.</summary>
     internal static bool Same(MenuThing? asked,MenuThing now)=>asked!=null && asked.Mark==now.Mark && asked.Count==now.Count;
 

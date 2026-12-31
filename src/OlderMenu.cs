@@ -64,7 +64,7 @@ public static partial class Desktop
         string label=entry.Name;
         string name=Regex.Replace(Clean(label.Split('\t')[0],60),@"(?:\s+(?:(?:Ctrl|Alt|Shift)\s*\+\s*\S.*|F\d{1,2}))$|(?:…|\.{3})$","").TrimEnd('.','…',' ');
         Focus(h);guard();ct.ThrowIfCancellationRequested();RequireFocus(h);
-        if(MenuNeedsYes(label,"") && MenuHold(label,name,agreed,MenuLook(h,ct),was,"",ask.Steps[0]) is {} held)return held;
+        if(MenuNeedsYes(label,"") && MenuHold(label,name,agreed,MenuLook(h,ct),was,"",ask.Steps[0],Name(h)) is {} held)return held;
         if(Check(h)!=pid || entry.Name!=label)return null;
         var press=Task.Run(()=>entry.On.accDoDefaultAction(entry.Self));
         // It answers only when the window that this opens is closed again.

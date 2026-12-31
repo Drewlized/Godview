@@ -50,8 +50,8 @@ public static partial class Desktop
             return DrawnFollow(1,there);
         }
         string drawn="";
-        bool Appears(nint[] there){
-            for(int i=0;i<30;i++){
+        bool Appears(nint[] there,int tries=30){
+            for(int i=0;i<tries;i++){
                 if(Popups().Except(there).Any()){if(ct.WaitHandle.WaitOne(120))ct.ThrowIfCancellationRequested();return true;}
                 Ready();if(ct.WaitHandle.WaitOne(50))ct.ThrowIfCancellationRequested();
             }
@@ -81,6 +81,12 @@ public static partial class Desktop
                 if(last && ask.On!=null){Close();return new($"I see “{name}”, but it doesn’t say whether it’s on, so I left it alone.");}
                 if(MenuHold(seen[place].Text,name,agreed,thing,was) is {} held){Close();return held;}
                 there=Popups();
+                // A click on an entry that has just opened its menu under the mouse closes that menu again.
+                if(!last){
+                    Ready();if(!wire.Send(Centre(seen[place]),null,false))throw Error("Windows blocked that action.");
+                    hand=Centre(seen[place]);
+                    if(Appears(there,16))continue;
+                }
                 Press(null!,false,Centre(seen[place]));
                 if(cut && !Appears(there))return Told($"Chose “{name}” and stopped there. The rest is yours.");
                 if(cut)continue;

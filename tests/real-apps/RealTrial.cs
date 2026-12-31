@@ -272,7 +272,7 @@ public partial class Popup
                     long took=clock.ElapsedMilliseconds;string answer=Said();
                     string clip="";
                     if(ask.Expect.Contains("clip:"))try{clip=Clipboard.GetText();}catch(Exception){}
-                    bool ok=await Task.Run(()=>RealTrial.Reached(ask.Expect,who,()=>answer,()=>clip));
+                    bool ok=await Task.Run(()=>RealTrial.Reached(ask.Expect,who,()=>answer==first?answer:first+" / "+answer,()=>clip));
                     var change="unknown";
                     if(before!=null)try{change=(await Task.Run(()=>Desktop.SeeChange(front,before,-1000,-1000,default))).ToString();}catch(Exception){change="window gone";}
                     

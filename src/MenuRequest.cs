@@ -150,6 +150,9 @@ internal sealed record MenuRequest(string[] Steps,string? Point=null,string Near
         static string Loose(string s)=>Regex.Replace(Regex.Replace(s,@"\b(?:the|a|an|my|of|selected|menu|button)\b"," "),@"\s+"," ").Trim();
         static string Tight(string s)=>s.Replace(" ","");
         if(Tight(a)==Tight(b) || Loose(a).Length>0 && Loose(a)==Loose(b) || Other.Any(o=>o.Said==a && o.Shown==b))return 2;
+        // "Bookmark manager" is "Open bookmarks manager…".
+        static string Plain(string s)=>string.Join(' ',Regex.Replace(s,"^(?:open|show) (?=.+ )","").Split(' ').Select(w=>w.Length>4 && w[^1]=='s' && w[^2]!='s'?w[..^1]:w));
+        if(a.Contains(' ') && Plain(a)==Plain(b))return 2;
         // A plural is the same entry.
         if(a.Length>3 && (a+"s"==b || b+"s"==a))return 2;
         return a.Length>=4 && (b.StartsWith(a+" ",StringComparison.Ordinal) || b.EndsWith(" "+a,StringComparison.Ordinal) )?1:0;
