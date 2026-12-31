@@ -44,3 +44,22 @@ jobs:
           if-no-files-found: ignore
       - if: always()
         run: dotnet run -c Release --project tests/system-words -- app
+  phrases:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          # The harness gives each run 150 seconds, too short for all 140 at once.
+          $all = @(Get-Content tests/windows-flow/phrases.tsv | Where-Object { $_ -and $_[0] -ne '#' }); $bad = 0
+          for ($i = 0; $i -lt $all.Count; $i += 35) {
+            $all[$i..([Math]::Min($i + 34, $all.Count - 1))] | Set-Content part.tsv -Encoding utf8
+            try { ./tests/spoken-intent/SpokenIntent.ps1 -Phrases (Resolve-Path part.tsv).Path } catch { "FAIL $_"; $bad = 1 }
+          }
+          exit $bad
