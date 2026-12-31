@@ -977,14 +977,30 @@
     "evidence": "docs/verification/windows-motion.md",
     "additionalEvidence": [
       {
-        "revision": "098cc3c2de9b441c159aa0014eb6b085392db85d",
+        "revision": "be8ecc75e9c88c5147e177e28f5e4d5febb5e54b",
         "scope": "fixture",
         "checks": [
-          "dotnet run --project tests/LocalFiles"
+          "dotnet run --project tests/LocalFiles",
+          "dotnet build src -p:EnableWindowsTargeting=true",
+          "dotnet build tests/inference-load/ModelSafetyChecks.csproj",
+          "dotnet run --project tests/task-history",
+          "dotnet publish src -c Release -o artifacts/program",
+          "pwsh -NoProfile -File tests/Offline.ps1"
         ],
-        "result": "Windows run 52923329502 passed disposable recovery checks for settings, history, model files and logs, including an injected disk-full error.",
-        "limitations": "No real full volume, hardware, application restart or encrypted profile was exercised. First launch still requires creation of the data folder in Popup.cs.",
+        "result": "Windows run 52925225763 passed the application and model fixture builds, Release publish, 23 storage checks, 156 history checks and 476 offline checks. The separate UI check failed on a stale PrefFile field lookup.",
+        "limitations": "No real full volume, hardware or encrypted history profile was exercised. First launch still requires creation of the data folder in Popup.cs.",
         "evidence": "tests/LocalFiles/Program.cs"
+      },
+      {
+        "revision": "d0682b987dbed959153677089d3737b61af8bb3b",
+        "scope": "fixture",
+        "checks": [
+          "dotnet publish src -c Release -o artifacts/program",
+          "dotnet run --project tests/system-quality/p018-production-path/preferences-ui-acceptance/PreferencesUiAcceptance.csproj -c Release -- artifacts/program"
+        ],
+        "result": "Windows run 52925985298 passed published WPF recovery, locked-file retry, endpoint persistence and window restart. The test reads the current PrefFile property and checks that malformed settings leave live voice off before explicit on and off edits.",
+        "limitations": "Isolated data root with synthetic model files. No microphone capture or synthesis.",
+        "evidence": "tests/system-quality/p018-production-path/preferences-ui-acceptance/Program.cs"
       }
     ]
   },
