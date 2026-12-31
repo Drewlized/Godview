@@ -114,7 +114,7 @@ try{
     Fresh();Put("bill.pdf",1);foreach(string s in new[]{"send it to Dave","put it in the queue","move it to the trash","play the video","watch this video","put this on repeat"}){Ask("where did my download go");Check(Ask(s).Kind=="none" && Has("Downloads","bill.pdf"),"after a download, still something else: "+s);}
     Directory.CreateDirectory(At("Downloads","Papers"));Ask("where did my download go");Check(Ask("put it in papers").Kind=="move" && Has("Downloads/Papers","bill.pdf"),"a folder that is there");
     Fresh();Put("bill.pdf",1);foreach(string s in new[]{"copy this to the desktop","where is this video saved"})Check(Ask(s).Kind=="none","this is what is in front: "+s);
-    Fresh();Put("bill.pdf",1);Check(Ask("move my last download to Taxes").Kind=="ask" && Has("Downloads","bill.pdf"),"a folder that isn’t there is asked about");
+    Fresh();Put("bill.pdf",1);Check(Ask("move my last download to the Taxes folder").Kind=="ask" && Has("Downloads","bill.pdf"),"a folder that isn’t there is asked about");
     // Nothing fresh: the words mean something else.
     Fresh();Put("bill.pdf",60);foreach(string s in new[]{"where did it go","is it finished","put it on the desktop"})Check(Ask(s).Kind=="none" && !world.Did.Any(),"nothing fresh: "+s);
     Fresh();Check(Ask("open what I just downloaded").Said.Contains("I see no download"),"empty folder");
@@ -131,6 +131,17 @@ try{
     Fresh();Put("bill.pdf",50);Put("saved.pdf",1,"Desktop");Check(Ask("where did my download go").Said.Contains("bill.pdf"),"an unmarked file elsewhere isn’t one");web.Add("saved.pdf");Check(Ask("where did my download go").Said.Contains("“saved.pdf” is in “Desktop”"),"saved on the desktop");
     // Never over another file.
     Fresh();Put("bill.pdf",1);Put("bill.pdf",9,"Desktop",77);Ask("move my last download to the desktop");Check(new FileInfo(At("Desktop","bill.pdf")).Length==77 && Has("Downloads","bill.pdf"),"no file is replaced");
+    // What the second review found: no folder called "trash" or "Dave", no other kind, and "save it" in an Office program is its document.
+    foreach(string to in new[]{"move what I just downloaded to the trash","move what I just downloaded to the recycle bin","send what I just downloaded to Dave","put my last download in the bin","throw the file I just downloaded in the garbage","send my latest download to my boss"}){
+        Fresh();Put("bill.pdf",1);var got=Ask(to,true);Check(got.Kind=="none" && Has("Downloads","bill.pdf") && Directory.GetDirectories(At("Downloads")).Length==0,to+": "+got.Said);
+    }
+    Fresh();Put("bill.pdf",1);Directory.CreateDirectory(At("Documents","Taxes"));Check(Ask("move what I just downloaded to Taxes").Kind=="move" && Has("Documents/Taxes","bill.pdf"),"a folder that exists");
+    Fresh();Put("bill.pdf",1);Check(Ask("move what I just downloaded to the taxes folder",true).Kind.Contains("move") && !Has("Downloads","bill.pdf"),"the word folder");
+    Fresh();Put("bill.pdf",1);Check(Ask("save that picture to my desktop",true).Kind=="none" && Has("Downloads","bill.pdf"),"a picture is no PDF");
+    foreach(var office in new[]{FrontApp.Word,FrontApp.Excel,FrontApp.PowerPoint})foreach(bool talk in new[]{false,true})foreach(string say in new[]{"save it to Documents","save the document to Documents","save this to my desktop"}){
+        Fresh();Put("bill.docx",1);if(talk)Ask("where is my last download");Check(Ask(say,true,office).Kind=="none" && Has("Downloads","bill.docx"),say+" in "+office+(talk?" after a download":""));
+    }
+    Fresh();Zip(At("Downloads","pc.zip"),("Foo.{20D04FE0-3AEA-1069-A2D8-08002B30309D}/a.txt","x"));var odd=Ask("unzip it");Check(odd.Said.Contains("can’t use") && Directory.GetDirectories(At("Downloads")).Length==0,"a folder that opens as something else: "+odd.Said);
     // Zip files.
     foreach(var (entry,why) in new[]{("../evil.txt","outside"),("/evil.txt","outside"),("a/../../evil.txt","outside"),("..\\evil.txt","outside"),("C:\\evil.txt","can’t use"),("a:b.txt","can’t use"),("nul.txt","can’t use")}){
         Fresh();Zip(At("Downloads","bad.zip"),("ok.txt","x"),(entry,"y"));var got=Ask("unzip it");

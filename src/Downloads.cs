@@ -39,6 +39,7 @@ internal static class DownloadRequest
     static readonly string which="(?:"+subject+@"|(?<any>(?:my |the |a |any )?(?:downloads?|download running)))";
     // The rest of the sentence would be another task, or a later time.
     static readonly Regex other=new(@"\b(?:if|unless|until|when|whenever|while|after|before|once|as soon as|tomorrow|tonight|later|don['’]?t|do not|didn['’]?t|never|instead|yesterday|last (?:week|month|year|night)|every)\b",Options);
+    static readonly Regex bin=new(@"\b(?:trash(?: ?can)?|(?:re-?cycl\w*|garbage|rubbish|waste|dust) ?(?:bin|basket|can)?|(?:the|my) bin|bin)$",Options);
     static readonly Regex split=new(@"(?:,? and then|,? then|,? and|,) (?=(?:open|show|put|move|copy|unzip|extract|unpack|drag|send|play|tell me where)\b)",Options);
     const string Lead=@"^(?:(?:hey|ok|okay|so|um+|uh+|well|please|just|now|alright|godview|(?:can|could|would|will) you|can we|go ahead and|let['’]?s|i (?:want|need|would like|['’]?d like) (?:you )?to|help me|quickly|kindly)[, ]+)*";
     const string Tail=@"(?:,? (?:please|for me|thanks|thank you|now|right now|real quick|quickly|if you can|would you|will you|again|man|bro))+$";
@@ -112,11 +113,14 @@ internal static class DownloadRequest
         m=M(q,"^(?<verb>put|move|copy|drag|drop|send|throw|place|stick|toss|transfer|save|shove) "+any+@"(?: over)? (?<dest>(?:on|onto|in|into|to|inside) .+)$");
         if(m.Success){
             if(m.Groups["it"].Success && !talked && (front==FrontApp.Explorer || Here(m)))return null;
+            // In Word, Excel and PowerPoint "save it" is the document that is open there.
+            if(m.Groups["it"].Success && front is FrontApp.Word or FrontApp.Excel or FrontApp.PowerPoint && M(m.Groups["verb"].Value,"^save$").Success)return null;
             string to=Regex.Replace(m.Groups["dest"].Value,"^(?:onto|on|into|inside|in|to) ","",Options);
-            if(ExplorerRequest.Destination(to) is not {} dest)return null;
+            // That is deleting. A folder with such a name would only hide the file.
+            if(bin.IsMatch(to) || ExplorerRequest.Destination(to) is not {} dest)return null;
             // "Put it in Notes" is a folder only when a folder is meant, or when a download was named.
             if(!dest.Sure && m.Groups["it"].Success && !talked)return null;
-            return Job(m.Groups["verb"].Value.Equals("copy",StringComparison.OrdinalIgnoreCase)?"copy":"move",m,dest.Name) with{SureDest=dest.Sure || !m.Groups["it"].Success,Place=dest.Place};
+            return Job(m.Groups["verb"].Value.Equals("copy",StringComparison.OrdinalIgnoreCase)?"copy":"move",m,dest.Name) with{SureDest=dest.Sure,Place=dest.Place};
         }
         // --- Open it
         m=M(q,"^(?:open(?: up)?|launch|run|start|play|view|watch|read|use|install|execute|pull up|bring up|look at|let me see|see) "+any+"(?: up)?$");

@@ -104,7 +104,7 @@ internal sealed partial class ExplorerJobs
             // Nobody spoke of a download. Only one of the last minutes can be meant, and only what was selected comes before it.
             if(job.By=="unzip" && explorer.Views().FirstOrDefault(v=>v.Window==front) is {Selected:[var marked]} && File.Exists(marked))return For(job,Done(new(marked)),false);
             bool begun=job.By=="done" && all.Any(f=>f.Runs);
-            var fresh=all.FirstOrDefault(f=>f.Half?f.Runs:now-f.When<TimeSpan.FromMinutes(job.By is "where" or "done"?10:3) && (job.By!="unzip" || Fits(f,new("newest"){Kind="zip file"})));
+            var fresh=all.FirstOrDefault(f=>f.Half?f.Runs:now-f.When<TimeSpan.FromMinutes(job.By is "where" or "done"?10:3) && (job.By!="unzip" && set.Kind=="" || Fits(f,new("newest"){Kind=job.By=="unzip"?"zip file":set.Kind})));
             if(begun)fresh=all.First(f=>f.Runs);
             return fresh==null?DirectStep.Other:For(job,fresh,acts && job.By is not ("unzip" or "show"));
         }

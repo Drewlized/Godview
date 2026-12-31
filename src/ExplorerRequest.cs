@@ -362,7 +362,7 @@ internal static class ExplorerRequest
     internal static string? BadName(string name)
     {
         if(name.Length is 0 or >120 || name!=name.Trim() || name.EndsWith('.') || name.IndexOfAny(['\\','/',':','*','?','"','<','>','|'])>=0 || name.Any(char.IsControl) ||
-            name.Any(c=>CharUnicodeInfo.GetUnicodeCategory(c)==UnicodeCategory.Format) || Regex.IsMatch(name,@"^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)",Options))
+            name.Any(c=>CharUnicodeInfo.GetUnicodeCategory(c)==UnicodeCategory.Format) || Regex.IsMatch(name,@"\.\{[^{}]*\}$") || Regex.IsMatch(name,@"^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)",Options))
             return "Windows can’t use that as a name. Names can’t contain \\ / : * ? \" < > or |.";
         return null;
     }
