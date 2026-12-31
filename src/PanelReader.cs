@@ -76,16 +76,18 @@ internal static class PanelReader {
             }finally{ArrayPool<byte>.Shared.Return(bytes,true);}
             token.ThrowIfCancellationRequested();
             var result=await engine.RecognizeAsync(bitmap);
+            // Windows puts the whole picture on one line in result.Text.
+            string text=string.Join('\n',System.Linq.Enumerable.Select(result.Lines,l=>l.Text));
             token.ThrowIfCancellationRequested();
             lock(sync){
                 if(turn==epoch){
                     Prune();
                     if(recent.Count>=8)recent.Clear();
-                    recent[key]=(Environment.TickCount64,result.Text);
+                    recent[key]=(Environment.TickCount64,text);
                     if(recent.Count==1)expire.Change(1000,1000);
                 }
             }
-            return result.Text;
+            return text;
         }finally{
             try{bitmap?.Dispose();}
             finally{lanes.Release();}
