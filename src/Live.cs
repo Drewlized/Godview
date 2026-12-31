@@ -558,7 +558,7 @@ public partial class Popup
         DropDraft();
         if(voice.Language!="en" || SpeakerFilter.Enabled || standby || mode==4 || samples==null || heard=="" || earlyDone!="" || (session!=null && mode!=2) || IsEcho(heard))return;
         // A pause after "yes" cannot stand in for the complete answer.
-        if(heardOpen!=null || NeedsCompleteSpeech(heard))return;
+        if(heardOpen!=null || WindowsQuestionOpen || NeedsCompleteSpeech(heard))return;
         var source=CancellationTokenSource.CreateLinkedTokenSource(token);
         draft=new SpeechDraft(LivePlanner.Key(heard),Refine(samples,(pauseRead=CancellationTokenSource.CreateLinkedTokenSource(token)).Token),source){FromPause=true};
         _=ReadPause(samples,draft.Text,pauseRead.Token);
@@ -846,6 +846,8 @@ public partial class Popup
         // Own the draft and pointing context at arrival, before any asynchronous check.
         if(speakerPending>=MostReading){
             DropDraft();spokenPoint=null;heard="";
+            // The words left out may have been the "no" to a waiting question. A later "yes" can't be the answer to it.
+            if(AnswerExpected){if(heardOpen!=null)ClearCard();DropWindowsQuestion();}
             if(StrongHold){AbortUnresolved(possibleStop!,"overflow");return;}
             if(repairing){
                 TakeBackSpeech();

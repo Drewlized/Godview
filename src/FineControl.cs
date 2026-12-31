@@ -14,6 +14,7 @@ public static partial class Desktop{
     }
     internal static double SliderValue(double min,double max,int percent,double step){
         if(!double.IsFinite(min)||!double.IsFinite(max)||max<=min||percent<0||percent>100)throw Error("Invalid slider limits.");
+        if(percent is 0 or 100)return percent==0?min:max; // The end can lie between two steps.
         double target=min+(max-min)*percent/100.0;
         return Math.Clamp(double.IsFinite(step)&&step>=1 && step<(max-min)/2 ? min+Math.Round((target-min)/step)*step:target,min,max);
     }
