@@ -74,6 +74,7 @@ internal static class Abilities
         new("make the mouse slower",Place.Anywhere,q=>PointerPaceRequest.Read(q,PointerPace.Normal)!=null,"mouse|pointer|cursor|arrow","make|slow|speed|smooth|adjust|change|set"),
         new("tell me when Done appears",Place.Anywhere,q=>ScreenWatchRequest.Parse(q).Request!=null,"finished|done|says|finishes|ready|completes?|appears?|changes","tell|watch|notify|alert|let|warn|ping",Sure:false),
         new("tell me when the download is done",Place.Anywhere,q=>NewParts.Watch && WatchAsk.Read(Actions.CommandText(q)).Ask!=null,"downloads?|renders?|exports?|uploads?|replies|reply|answers?|messages?","tell|watch|notify|alert|let|warn|ping",Sure:false),
+        new("every time I open OBS, mute",Place.Anywhere,q=>WheneverAsk.Read(Actions.CommandText(q))?.Kind!=null,"automation|automations|rules?|routines?","automate|every",Sure:false),
         new("search YouTube for piano music",Place.Anywhere,q=>VideoGoal.Read(q,false)!=null,"youtube|videos?|songs?|music","search|find|look|play|listen|hear",Sure:false),
         new("maximize this window",Place.Anywhere,q=>Desktop.WindowGoal(q)!=null,"windows?|apps?|programs?","maximi[sz]e|expand|enlarge|grow|stretch|fill",Auto:true),
         new("close this window",Place.Anywhere,q=>Desktop.CloseGoal(Plain(q))!=null,"windows?|apps?|programs?|tabs?","close|kill|quit|exit|end|shut|terminate|dismiss",Auto:true),
