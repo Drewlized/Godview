@@ -118,6 +118,13 @@ try:
         check(clicks()==[] and asked(v,name),f"{name}, by name: one short question, nothing pressed");(after_yes,after_no,after_move,after_okay)[i](name)
     ready_with("Delete all");do("@two");aim(True);v=say("click delete all");show("two of the same name",v);check(clicks()==[] and ("at the arrow" in v["answer"] or "several" in v["answer"]),"two buttons with one name: it says which, nothing pressed")
     do("@move");w=say("yes");show("one of two moved, yes",w);check(clicks()==[],"two of one name and one moved: not surely the same, so neither is pressed")
+    # What the button is about: the selected row and the ticked boxes have to stay as they were when it asked.
+    for name,change,reply,presses in(("Delete","","yes",True),("Delete","@row","yes",False),("Delete","@tick","yes",False),("Send","","send it",True),("Send","@row","okay",False)):
+        ready_with(name);do("@list");aim();v=say("click this");show(f"click this, on {name} with a list",v);check(clicks()==[] and asked(v,name),f"{name} with a list: one short question, nothing pressed")
+        if change:do(change)
+        w=say(reply);show(f"{change or 'nothing changed'}, {reply}",w);check(clicks()==([name] if presses else []),f"{name} with a list, {change or 'the same row still selected'}, {reply}: "+("pressed once" if presses else "not pressed"))
+    for name in("Turn off firewall","Factory reset","Continue with Google"):
+        ready_with(name);aim();v=say("click this");w=say("yes");show(name+", yes",w);check(clicks()==[] and "Press “" not in v["answer"],f"{name}: stays with the person, no question")
     for name in CLOSED:
         ready_with(name);aim();v=say("click this");show(f"click this, on {name}",v);w=say("yes");check(clicks()==[] and "Press “" not in v["answer"],f"{name}: stays with the person, no question")
     for name in QUICK:

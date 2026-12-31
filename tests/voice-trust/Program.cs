@@ -240,6 +240,12 @@ partial class Popup{
                 if(p.Card){Is(blocked && right,"asked once, only a yes gets a card, "+say+": "+at);p.Click();await p.Settle();Is(p.Done.Count==1,"asked once, "+say+" by click: "+at);}
                 Is(blocked || !p.Card,"asked once, no card in quiet, "+say+": "+at);
             }
+            // The words of the question are an answer as well. "Leave it" is a no, whatever the button is called.
+            foreach(var (name,say,right) in new[]{("Send","press it",true),("Send","yes, press it",true),("Send","send it",true),("Delete","yes, delete it",true),("Leave meeting","leave it",false),("Send","send it later",false),("Send","don't send it",false),("Send","keep it",false),("Send","not yet",false),("Send","don't",false)}){
+                Hear(room);p=Open();var one=p;p.Ask(new(null,0,null,false,Each:new("Press “"+name+"”?",_=>{one.Did("pressed");return Task.FromResult("Pressed.");},Once:true,Name:name)),45);await p.Say(say);
+                Is(p.Done.Contains("pressed")==(right && !blocked) && !p.WindowsQuestionOpen,"“"+name+"”, "+say+": "+at);
+                if(p.Card){Is(blocked && right,"“"+name+"”, only a yes gets a card, "+say+": "+at);p.Click();await p.Settle();}
+            }
             // Saying the request back is a yes, with the same need for a click.
             Hear(room);p=Open();await p.Say("turn off wi-fi");Hear(room);await p.Say("yeah, turn it off");
             Is(p.Done.Contains("wifi off")!=blocked && p.Card==blocked,"request said back: "+at);

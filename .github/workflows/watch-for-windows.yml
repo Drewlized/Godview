@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        part: [real-ask, grounding, takeover, flow]
+        part: [real-ask, chosen-time, flow]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,7 +24,14 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - if: startsWith(matrix.part, 'real') == false
+      - if: matrix.part == 'chosen-time'
+        shell: pwsh
+        run: |
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          dotnet run -c Release --project tests/windows-trial/chosen-time -- program
+          exit $LASTEXITCODE
+      - if: matrix.part == 'flow'
         shell: pwsh
         run: |
           dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program

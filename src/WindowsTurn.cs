@@ -60,6 +60,8 @@ public partial class Popup
     string ReplyTo(WindowsOpen open,string cmd)=>
         open.Named is {} n?HeardRequest.Agrees(cmd,n.Question)?"yes":cmd:
         open.Ask is {} plan?HeardRequest.Agrees(cmd,askedAbout,plan.Controls.Length+(plan.Page==null?0:1)==1?plan.Summary:"")?"yes":cmd:
+        // "Press “Send”?" is also answered with "press it" and "send it". "Leave it" is a no, also when the button is "Leave".
+        open.Each is {Once:true} once?HeardRequest.OnlyDeclines(cmd)?"no":WindowsControl.YesNo(cmd)!=false && HeardRequest.Agrees(cmd,askedAbout,once.Question,once.Name)?"yes":cmd:
         open.Each!=null && HeardRequest.Agrees(cmd,askedAbout)?"yes":cmd;
 
     partial void HideAsked(); // The arrow of an answered question, in PressAsk.cs.

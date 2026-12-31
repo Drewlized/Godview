@@ -111,7 +111,9 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
     /// other sound playing. Later it may be meant for somebody else. Other: a request of its own.</summary>
     internal static OneReply ReadOnce(string cmd,long after,bool sound){
         string said=WindowsSettings.Words(cmd);
-        if(YesNo(cmd)==false)return OneReply.No;
+        if(YesNo(cmd)==false || said is "absolutely not" or "definitely not" or "of course not" or "please no" or "please don t" or "please dont")return OneReply.No;
+        // The same words with a sound in front, or said twice. Alone, "correct" and the like may answer somebody else as well.
+        if(Regex.IsMatch(said,@"^(?:(?:oh|uh|um|well|so) (?:yes|yeah|yep|sure|okay|ok)|yeah yeah|absolutely|definitely|of course|correct)$"))said="do it";
         if(Unclear(cmd) || said is "do it" or "do that" or "go ahead" or "ok do it" or "okay do it")return !sound && after is >=0 and <=SoonMs?OneReply.Yes:OneReply.Unclear;
         if(YesNo(cmd)==true)return OneReply.Yes;
         return Regex.IsMatch(said,@"^(?:h?u?m+|uh+|er+|ah+|oh|well|maybe|perhaps|possibly|i guess(?: so)?|i think(?: so)?|not sure|i ?m not sure|i don ?t know|dunno|whatever|wait|hold on|hang on|one moment|one second|right|fine|cool|good|great|nice|what|huh|yes (?:and|or) no|yes no|no yes)$")?OneReply.Unclear:OneReply.Other;

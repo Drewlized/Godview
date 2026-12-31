@@ -15,11 +15,13 @@ namespace DrewOrbit;
 public static partial class Desktop
 {
     /// <summary>The control a question is about. Held is the element itself, so an equal one can't take its place.</summary>
-    internal sealed record RiskyPress(IntPtr Window,string Name,Rectangle Box,bool Several,string Title,PageMark? Page,string? Url,string Row,object Held);
+    internal sealed record RiskyPress(IntPtr Window,string Name,Rectangle Box,bool Several,string Title,PageMark? Page,string? Url,string Row,object Held,string Chosen="");
 
     // A sign-in, a code, a key, or what is stored about a card or an account. Buying asks. Changing how it is paid doesn't.
-    static readonly Regex StaysClosed=new(@"\b(?:pass ?(?:words?|codes?|phrases?|keys?)|pin(?: codes?)?|cv[vc]|(?:security|verification|recovery|backup|one time|sms|access|auth\w*) codes?|(?:send|resend|get|verify|enter|confirm|submit)(?: the| your| my| a| new)* codes?|(?:sign|log)(?:ing)? ?in|sign on|login|authenticate|two (?:factor|step)|2fa|mfa|credentials?|(?:private|api|secret|recovery|encryption|ssh|license) keys?|seed phrase|tokens?|"+
-        @"(?:add|save|store|remember|edit|change|update|remove|delete|replace|use|enter|link|connect|verify)(?: \w+){0,3} (?:cards?|payment|payments|billing|bank|iban|paypal|wallets?)|(?:cards?|billing|payment) (?:numbers?|details?|information|info|methods?))\b",Meaning);
+    static readonly Regex StaysClosed=new(@"\b(?:pass ?(?:words?|codes?|phrases?|keys?)|pin(?: codes?)?|cv[vc]|(?:security|verification|recovery|backup|one time|sms|access|auth\w*) codes?|(?:send|resend|get|verify|enter|confirm|submit)(?: the| your| my| a| new)* codes?|otps?|(?:sign|log)(?:ing)? ?in|(?:sign|log) on|login|continue with (?:google|apple|facebook|microsoft|github|sso|email)|authenticat\w+|(?:two|2) (?:factor|step)|2fa|mfa|credentials?|secrets?|(?:private|api|secret|recovery|encryption|ssh|license) keys?|(?:regenerate|generate|create|delete|rotate|show|copy)(?: \w+)? keys?|(?:seed|recovery|secret) phrase|vaults?|tokens?|"+
+        // Protection of the PC, and what empties a whole disk or PC. No question is enough for these.
+        @"(?:disable|deactivate|turn off|switch off|stop|pause|remove|uninstall)(?: \w+){0,3} (?:antivirus|anti virus|firewall|defender|protection|smartscreen|bitlocker|encryption)|factory reset|reset (?:this|the|my|your) (?:pc|computer|device|phone)|(?:erase|wipe|format|clean|partition)(?: \w+){0,2} (?:disks?|drives?|devices?|pc|computer|volumes?|partitions?)|erase all (?:content|contents|data|settings)(?: \w+){0,3}|(?:account|routing) numbers?|direct deposit|(?:new|default|another|different) (?:cards?|payment(?: methods?)?)|"+
+        @"(?:add|save|store|remember|edit|change|update|remove|delete|replace|use|enter|link|connect|verify|export)(?: \w+){0,3} (?:cards?|payment|payments|billing|bank|iban|paypal|wallets?)|(?:cards?|billing|payment) (?:numbers?|details?|information|info|methods?))\b",Meaning);
     internal static bool KeepsRefusal(string name)=>StaysClosed.IsMatch(Words(name)) || PlainLabel(name).Split(' ').Any(MixedScript);
     /// <summary>May this press be offered as a question? Only for a name the person said, or the place they pointed at.</summary>
     internal static bool MayAsk(string kind,string name,string goal,bool pointed)
@@ -41,7 +43,7 @@ public static partial class Desktop
             var view=RequireView(h);
             // The same name in the same place is one control that is listed twice.
             bool several=!pointed && view.Items.Any(i=>!ReferenceEquals(i,item) && i.Kind==item.Kind && ControlName(i.Label)==ControlName(item.Label) && PixelBox(i.Rect)!=PixelBox(item.Rect));
-            return new(h,shown,PixelBox(item.Rect),several,Name(h),CurrentPage(h),item.Kind=="Hyperlink"?Val(item.Element):null,RowOf(item.Element),item);
+            return new(h,shown,PixelBox(item.Rect),several,Name(h),CurrentPage(h),item.Kind=="Hyperlink"?Val(item.Element):null,RowOf(item.Element),item,ChosenIn(h));
         }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return null;}
     }
     internal enum PressState{Same,Moved,Changed}
@@ -68,6 +70,17 @@ public static partial class Desktop
         }
         return "";
     }
+    // What "Delete" or "Send" is about: the rows that are selected or ticked. Another one after the question means another
+    // press. Only names, in memory, for as long as the question is open.
+    static string ChosenIn(IntPtr h)
+    {
+        var rows=new OrCondition(new[]{ControlType.ListItem,ControlType.DataItem,ControlType.TreeItem}.Select(k=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,k)).ToArray());
+        var chosen=new OrCondition(new AndCondition(rows,new PropertyCondition(SelectionItemPattern.IsSelectedProperty,true)),
+            new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.CheckBox),new PropertyCondition(TogglePattern.ToggleStateProperty,ToggleState.On)));
+        var read=new CacheRequest();read.Add(AutomationElement.NameProperty);read.Add(AutomationElement.ControlTypeProperty);
+        using(read.Activate())
+            return string.Join("\n",AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,chosen).Cast<AutomationElement>().Select(e=>e.Cached.ControlType.Id+" "+e.Cached.Name));
+    }
     /// <summary>After the yes: the value to press, or null when it isn't surely the same control anymore.</summary>
     internal static string? Again(RiskyPress asked)
     {
@@ -77,7 +90,7 @@ public static partial class Desktop
             // Unchanged reads the name, the kind and whether it can be used.
             var state=SamePress(asked.Name,Shown(item),asked.Box,PixelBox(now.Rect),Unchanged(now) && (asked.Url==null || Val(item.Element)==asked.Url),
                 SameView(asked.Title,Name(asked.Window),asked.Page,()=>CurrentPage(asked.Window)),RowOf(item.Element)==asked.Row,asked.Several);
-            if(state==PressState.Changed)return null;
+            if(state==PressState.Changed || ChosenIn(asked.Window)!=asked.Chosen)return null;
             InspectPointer(asked.Window);
             var view=RequireView(asked.Window);
             view.Page=asked.Page;view.Items.Add(now);
@@ -103,7 +116,7 @@ public partial class Popup
         Ask(new(null,0,null,false,Each:new(question,ct=>{
             Attach(2);
             return Operate(goal,press.Window,ct,0,done:steps,before:pressed,agreed:press);
-        },Once:true)),45);
+        },Once:true,Name:press.Name)),45);
         return question;
     }
 }

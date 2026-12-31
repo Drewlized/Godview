@@ -46,5 +46,14 @@ foreach(string w in new[]{"Yes.","yes please","yes do it","yes go ahead","confir
 foreach(string w in new[]{"No.","nope","no thanks","not now","leave it","skip it"})Check(Reply(w)=="No" && Reply(w,40000,true)=="No",w+" always counts");
 foreach(string w in new[]{"hmm","um","maybe","I guess","I guess so","not sure","I'm not sure","I don't know","wait","hold on","right","fine","cool","what?","yes and no"})Check(Reply(w)=="Unclear",w+" is no yes");
 foreach(string w in new[]{"open Chrome","okay but open Chrome first","what time is it","yeah no","sure thing buddy","click settings"})Check(Reply(w)=="Other",w+" is a request of its own, or talk");
+// More of what no question is enough for.
+foreach(string n in new[]{"Send OTP","Resend OTP","Disable 2-step verification","Remove authenticator","Show secret","Rotate secret","Show recovery phrase","Unlock vault","Log on","Continue with Google","New card","Make default payment","Change account number","Edit direct deposit","Export wallet","Delete key","Regenerate key",
+    "Turn off protection","Turn off real-time protection","Disable antivirus","Turn off firewall","Turn off BitLocker","Factory reset","Reset this PC","Erase disk","Format drive D:","Erase all content and settings","Wipe device"})
+    Check(!May(n,"click this",true) && !May(n,"click "+n),"“"+n+"” is offered");
+foreach(string n in new[]{"Buy now","Pay with saved card","Delete file","Delete device","Stop","Erase all ink on slide","Send feedback","Dial 911","Emergency SOS","Trust this device"})Check(May(n,"click this",true),"“"+n+"” isn't asked about");
+foreach(string n in new[]{"Format cells","Default view","Eraser","New message"})Check(!May(n,"click this",true) && !(bool)Call("KeepsRefusal",n),"“"+n+"” is an ordinary one");
+foreach(string w in new[]{"oh yes","um, yeah","yeah yeah","absolutely","definitely","of course","correct"})Check(Reply(w)=="Yes" && Reply(w,9000)=="Unclear" && Reply(w,2000,true)=="Unclear",w+" is a short yes");
+foreach(string w in new[]{"absolutely not","definitely not","of course not","please don't"})Check(Reply(w)=="No" && Reply(w,40000,true)=="No",w+" is a no");
+foreach(string w in new[]{"yes but not now","yes to all","yes he did","yes I know","oh yes it was great","of course he said that"})Check(Reply(w)=="Other",w+" isn't an answer");
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed==0?0:1;
