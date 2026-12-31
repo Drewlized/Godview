@@ -27,9 +27,9 @@ def until(t,s):
         if r:=t():return r
         time.sleep(.2)
 def key(h,k):
-    win32api.keybd_event(win32con.VK_MENU,0,0,0);win32api.keybd_event(win32con.VK_MENU,0,2,0)
-    try:win32gui.SetForegroundWindow(h)
-    except Exception as e:print("  front:",e)
+    # A click on the title bar gives the window the keyboard, as a person would. Alt would open the window menu, and Escape then only closes that.
+    l,t,r,_=win32gui.GetWindowRect(h);win32api.SetCursorPos(((l+r)//2,t+14))
+    win32api.mouse_event(2,0,0,0,0);win32api.mouse_event(4,0,0,0,0)
     time.sleep(.3);win32api.keybd_event(k,0,0,0);time.sleep(.05);win32api.keybd_event(k,0,2,0)
 def shot(n):
     try:ImageGrab.grab().save(OUT/(n+".png"))
