@@ -7,7 +7,7 @@ Get-ChildItem -LiteralPath (Join-Path $project 'src') -File | Copy-Item -Destina
 Copy-Item "$PSScriptRoot/PrivateDesktop.ps1" $test
 Push-Location $test
 try {
-    # This also covers lists that are not built into the program.
+    # This also covers lists that are not built into the program. A licence text only credits its source, nothing is downloaded from it.
     $loose=Select-String -Path ./*.txt -Exclude '*LICENSE*' -Pattern 'https://huggingface\.co/(?![\w.-]+/[\w.-]+/resolve/[0-9a-f]{40}/)'
     if($loose){throw "Pin the exact revision: $($loose.Filename) line $($loose.LineNumber)"}
     foreach($file in Get-ChildItem -File -Filter '*.cs'){

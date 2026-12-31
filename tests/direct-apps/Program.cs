@@ -21,7 +21,7 @@ string Said(string text,FrontApp front=FrontApp.Explorer)
     return string.Join(" + ",r.Files.Select(f=>f.Verb+(f.Items is {} i?" "+Set(i):"")+(f.Names.Length>0?" ["+string.Join("|",f.Names)+"]":"")+(f.By!=""?" by "+f.By+(f.Down?" down":""):"")+(f.Dest!=""?" to "+f.Dest:"")+(f.Place!=""?" in "+f.Place:"")).Concat(r.Sheets.Select(Sheet)));
 }
 string Set(FileSet i)=>i.Which+(i.Name!=""?" "+i.Name:"")+(i.Kind!=""?" "+i.Kind:"")+(i.Terms.Length>0?" ~"+string.Join(",",i.Terms):"")+(i.Prefix!=""?" ^"+i.Prefix:"")+(i.From!=null?" from "+i.From?.ToString("yyyy-MM-dd"):"")+(i.To!=null?" to "+i.To?.ToString("yyyy-MM-dd"):"")+
-    (i.Over!=null?" >"+i.Over:"")+(i.Under!=null?" <"+i.Under:"")+(i.Order!=""?$" {i.Order} {i.Take}":"")+(i.One?" one":"")+(i.Except!=null?" except("+Set(i.Except)+")":"")+(i.Place!=""?" @"+i.Place:"");
+    (i.Over!=null?" >"+i.Over:"")+(i.Under!=null?" <"+i.Under:"")+(i.Order!=""?$" {i.Order} {i.Take}":"")+(i.Exactly>0?" ="+i.Exactly:"")+(i.One?" one":"")+(i.Except!=null?" except("+Set(i.Except)+")":"")+(i.Place!=""?" @"+i.Place:"");
 string Sheet(SheetJob j)=>j.Verb+(j.At is {} a?" "+(a.Kind=="cells"?a.Area.ToString():a.Kind+(a.Name!=""?":"+a.Name:"")):"")+(j.Values.Length>0?" ["+string.Join("|",j.Values)+"]":"")+(j.Text!=""?" "+j.Text:"")+(j.Sum is {} s?" ="+(s.Literal??string.Concat(s.Parts.Select(p=>p.Kind=="cells"?"{"+p.Text+"}":p.Text))):"")+(j.Verb==SheetVerb.Filter?" "+j.Test:"")+(j.Down is {} d?d?" down":" up":"")+(j.End>0?" end "+j.End:"");
 
 // ---- File Explorer: what the words mean
@@ -59,6 +59,22 @@ foreach(string text in new[]{"search for the calculator app","search for setting
 foreach(string text in new[]{"search for pancakes","open the properties","sort by date","select everything","delete this","move these to Documents","delete these files","make a folder called X","select all PDFs","rename this file to X","show as list"})Same(Said(text,FrontApp.Browser) is var s && text.StartsWith("make")?"none":s,"none","in a browser: "+text);
 Same(Said("make a folder called Trips on my desktop",FrontApp.Browser),"Create [Trips] in desktop","a named place needs no window");
 Same(Said("move the selected files to Documents",FrontApp.Other),"Move selected to documents","selected files are clear from any app");
+foreach(var (text,want) in new[]{
+    ("Make a new folder called Invoices in Downloads, move the three PDFs into it and name them Invoice 1, Invoice 2 and Invoice 3","Create [Invoices] in downloads + Move all PDF =3 to @made + Name selected [Invoice 1|Invoice 2|Invoice 3]"),
+    ("name these Front, Back and Side","Name selected [Front|Back|Side]"),("rename them to One and Two","Name selected [One|Two]"),("name it Trip","none"),
+    ("Put all the photos in this folder in a zip file and name it Beach photos","Zip all picture [Beach photos]"),("zip these files","Zip selected"),("compress all PDFs into a zip called Papers.zip","Zip all PDF [Papers]"),
+    ("put the selected files in a zip file","Zip selected"),("zip these and email them to Sam","none"),("don't zip these files","none"),("zip up my jacket","none"),("what is a zip file","none"),
+    ("select the three PDFs","Select all PDF =3"),("move the 2 pictures to Trip","Move all picture =2 to Trip"),
+})Same(Said(text),want,"files: "+text);
+Same(Said("Make a folder called X in Downloads and move the PDFs into it",FrontApp.Browser),"Create [X] in downloads + Move all PDF to @made","a folder in a named place says that files are meant");
+Same(Said("move the PDFs into it",FrontApp.Browser),"none","alone it may be about the page");
+foreach(var (text,want) in new[]{
+    ("Make folders called Photos and Papers in Downloads, put the pictures in Photos and the PDFs in Papers","Create [Photos|Papers] in downloads + Move all picture to Photos + Move all PDF to Papers"),
+    ("Make a folder called Best on my desktop, copy the two newest photos into it and open it","Create [Best] in desktop + Copy all picture newest 2 to @made + Open to @made"),
+    ("move the PDFs to Papers and the photos to Trip","Move all PDF to Papers + Move all picture to Trip"),
+    ("move the PDFs to Papers and the rest to Trip","none"),("make a folder called Trip and open Chrome","none"),("open it","none"),("make folders called A and B and open it","none"),
+    ("move the PDFs to Black and White","Move all PDF to Black and White"),("move the photos and the PDFs to Trip","none"),
+})Same(Said(text),want,"several folders: "+text);
 Same(Said("sort by date in File Explorer",FrontApp.Browser),"Sort by date down","File Explorer by name");
 Check(ExplorerRequest.BadName("a/b")!=null && ExplorerRequest.BadName("con")!=null && ExplorerRequest.BadName("..")!=null && ExplorerRequest.BadName("Taxes 2026")==null && ExplorerRequest.BadName("x\u202Etxt")!=null,"names that Windows can't use");
 
@@ -80,6 +96,36 @@ DirectStep Plan(string text,ExplorerJobs? jobs=null,int step=0)=>(jobs??new(pc,7
 JobReport Go(DirectStep step,int stopAfter=int.MaxValue){checks=0;Check(step.Run!=null,"a step to run: "+step.Reply+step.Question);return step.Run!(()=>{if(++checks>stopAfter)throw new OperationCanceledException();}).Report;}
 string Names(string folder)=>string.Join(",",Directory.GetFileSystemEntries(folder).Select(p=>Path.GetFileName(p)!).Order(StringComparer.Ordinal));
 try{
+    // One sentence, three jobs, and the files of the second are the ones that get the names.
+    Fresh();
+    string whole="Make a new folder called Invoices in Downloads, move the three PDFs into it and name them Invoice 1, Invoice 2 and Invoice 3";
+    foreach(nint front in new nint[]{7,99}){
+        Fresh();if(front==99)pc.Windows.Clear();
+        ExplorerJobs all=new(pc,front);for(int i=0;i<3;i++){var step=Plan(whole,all,i);Check(step.Question==null,"no question in "+whole+": "+step.Question);Check(Go(step).Complete,"step "+i+" is complete");}
+        Same(Names(Path.Combine(down,"Invoices")),"Invoice 1.pdf,Invoice 2.pdf,Invoice 3.pdf","the whole job with window "+front);
+        Same(File.ReadAllText(Path.Combine(down,"Invoices","Invoice 1.pdf")),"Downloads/a.pdf","in the order of the folder");
+        Same(Names(down),"Invoices,Trip,notes.txt,photo.jpg","the rest stays");
+    }
+    // Two new folders, and "Photos" is the new one, not the main Pictures folder.
+    foreach(nint front in new nint[]{7,99}){
+        const string sort="Make folders called Photos and Papers in Downloads, put the pictures in Photos and the PDFs in Papers";
+        Fresh();if(front==99)pc.Windows.Clear();
+        ExplorerJobs all=new(pc,front);for(int i=0;i<3;i++){var step=Plan(sort,all,i);Check(step.Question==null,"no question: "+step.Question);Check(Go(step).Complete,"sorted, step "+i);}
+        Same(Names(Path.Combine(down,"Photos"))+" "+Names(Path.Combine(down,"Papers"))+" "+Names(down)+" "+Names(Path.Combine(root,"Pictures")),"photo.jpg a.pdf,b.pdf,c.pdf Papers,Photos,Trip,notes.txt ","each in its folder");
+    }
+    {const string best="Make a folder called Best on my desktop, copy the newest photo into it and open it";
+        Fresh();ExplorerJobs all=new(pc,7);for(int i=0;i<3;i++)Check(Go(Plan(best,all,i)).Complete,"best, step "+i);
+        Same(Names(Path.Combine(desk,"Best"))+" "+string.Join(",",pc.Did),"photo.jpg open:Best","made, filled and opened");Check(File.Exists(Path.Combine(down,"photo.jpg")),"a copy leaves the photo");}
+    Fresh();File.Delete(Path.Combine(down,"c.pdf"));{ExplorerJobs two=new(pc,7);Go(Plan(whole,two,0));var ask=Plan(whole,two,1);Check(ask.Question?.StartsWith("I found 2, not 3")==true && ask.Yes!=null,"another number is a question: "+ask.Question);
+        Go(ask.Yes!());Check(Plan(whole,two,2).Reply?.Contains("2 files and 3 names")==true,"names and files must match");Same(Names(Path.Combine(down,"Invoices")),"a.pdf,b.pdf","so nothing is renamed");}
+    Fresh("a.pdf","b.pdf");Check(Plan("name these b and c").Reply?.Contains("already there")==true,"a name in use is refused before anything changes");Check(Plan("name these x and x").Reply!=null,"the same name twice");Same(Names(down),"Trip,a.pdf,b.pdf,c.pdf,notes.txt,photo.jpg","nothing changed");
+    Check(Go(Plan("name these Front and Back"),1) is {Done:1,Stopped:true} half && half.Changes.Length==1,"stop between two names");
+    // A zip file is new, holds what was asked, and leaves the files where they are.
+    Fresh();var zipped=Go(Plan("Put all PDFs in a zip file and name it Papers"));Check(zipped.Complete,"zip: "+zipped.Text);
+    using(var made=System.IO.Compression.ZipFile.OpenRead(Path.Combine(down,"Papers.zip")))Same(string.Join(",",made.Entries.Select(e=>e.FullName)),"a.pdf,b.pdf,c.pdf","what is in the zip file");
+    Check(File.Exists(Path.Combine(down,"a.pdf")) && Plan("Put all PDFs in a zip file and name it Papers").Reply?.Contains("don’t replace")==true,"an existing zip file is not replaced");
+    Fresh("Trip");Go(Plan("zip this folder"));using(var made=System.IO.Compression.ZipFile.OpenRead(Path.Combine(down,"Trip.zip")))Same(string.Join(",",made.Entries.Select(e=>e.FullName).Order(StringComparer.Ordinal)),"Trip/deep/two.jpg,Trip/one.jpg","a folder keeps its shape");
+    Fresh();Go(Plan("zip all PDFs as Papers"),2);Same(Names(down),"Trip,a.pdf,b.pdf,c.pdf,notes.txt,photo.jpg","stop leaves no half zip file");
     Fresh("a.pdf","b.pdf");
     var plan=Plan("move these to Documents");Check(plan.Question==null,"moving the selected files needs no question");
     var done=Go(plan);

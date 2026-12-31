@@ -95,7 +95,9 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
 """;
     public static async Task<Intent> Resolve(Brain brain,string text,string recent,string window,CancellationToken token,bool partial=false)
     {
-        if(MicCheck(text)||IsDiscussion(text)||Regex.IsMatch(text,@"(?i)\b(remember|recall|what (?:did|word|name|number|color|was|were) (?:i|we|you|did)|you said|we discussed|our conversation)\b"))return new("chat");
+        // "Why don't you open the calculator" sounds like talk and is a request.
+        bool asks=SpokenRepair.AsksAnyway(text);
+        if(MicCheck(text)||IsDiscussion(text) && !asks||!asks && Regex.IsMatch(text,@"(?i)\b(remember|recall|what (?:did|word|name|number|color|was|were) (?:i|we|you|did)|you said|we discussed|our conversation)\b"))return new("chat");
         // A complete destination request has stronger evidence than a guessed
         // app name. Never project a partial or a longer workflow onto a site.
         if(!partial && Desktop.Destination(text) is string destination)return new("site",destination);
@@ -114,7 +116,7 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
         if(partial && kind!="app")return new("chat");
         // A question about an action, or a report of one, never performs it.
         if(kind is not ("chat" or "see" or "search") && !(kind=="system" && value.ToLowerInvariant() is "time" or "date") &&
-           (SpokenRepair.IsConversation(text) || PlainSpeech.Talk(text)))return new("chat");
+           !asks && (SpokenRepair.IsConversation(text) || PlainSpeech.Talk(text)))return new("chat");
         // Reuse the checked view executor. The model can nominate descriptive
         // words, never a destination URL, an element ID or click coordinates.
         if(kind=="link")return new("view","visible-link:"+Desktop.SupportedTitle(text,value));
@@ -215,7 +217,8 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
             _=>false
         };
     }
-    internal static bool IsDiscussion(string text)=>(Discusses(SpokenRepair.OutsideQuotes(text)) || PageSays.Remark(text)!=null || PageSays.Refused(text)) && !NamesTitle(text) && !WebTopic(text);
+    // "Fill in this form, but don't send it" is a request. The second check keeps what it must not do.
+    internal static bool IsDiscussion(string text)=>(Discusses(SpokenRepair.OutsideQuotes(LongerJobs.On?WholeJob.WithoutLimit(text):text)) || PageSays.Remark(text)!=null || PageSays.Refused(text)) && !NamesTitle(text) && !WebTopic(text);
     // "Look up how not to burn rice": what sounds like talk is only the topic behind the verb.
     static bool WebTopic(string text)=>SearchVerb.IsMatch(Plain(text)) && AsksWeb(text);
     // "Google how to boil an egg" and "play Don't Stop Believin'" are requests. The words after
@@ -252,6 +255,8 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
             BuiltIns.FirstOrDefault(a=>a.Equals(name,StringComparison.OrdinalIgnoreCase));
     }
     public static bool EarlyApp(string name)=>name is "Google Chrome" or "Microsoft Edge" or "Notepad" or "Calculator" or "Paint" or "File Explorer" or "Settings" or "Downloads" or "Documents";
+    // Opens a website in the browser the person chose. False means use the default one.
+    internal static Func<string,string,bool>? OpenSite;
     public string Launch(string utterance="")
     {
         if(Kind=="app")
@@ -271,7 +276,7 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
             "search"=>"https://www.google.com/search?q="+Uri.EscapeDataString(Value),
             _=>throw new InvalidOperationException("That is not a launchable target.")
         };
-        using var p=Process.Start(new ProcessStartInfo(url){UseShellExecute=true});
+        if(OpenSite?.Invoke(url,utterance)!=true)using(Process.Start(new ProcessStartInfo(url){UseShellExecute=true})){}
         return Kind=="site"?"Opening "+Value+".":"Searching "+(Kind=="youtube"?"YouTube":"Google")+" for "+Value+".";
     }
 }

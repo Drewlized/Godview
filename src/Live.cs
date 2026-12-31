@@ -120,9 +120,13 @@ public partial class Popup
     async Task<string> Understand(string q,IntPtr target,int request,SpeechTurn spoken,CancellationToken token,Desktop.Pointing? point,int traceId=0,Intent? resolved=null)
     {
         bool auto=Navigate.IsChecked==true;
+        // Every fixed route has passed by now. Before the model sorts the request as one thing, a few plain steps may do all of it.
+        if(!check && request==0 && resolved==null && !(DraftEvidence.IsDraft(q) || DrewOrbit.Art.Prompt(q)!=null) && await PlanTurn(q,target,token,traceId) is string plainly)return plainly;
         bool visual=Regex.IsMatch(q,@"(?i)\b(what (?:do|can) you see|what(?: is|[’']s) (?:this|that|on (?:my |the )?(?:screen|display|monitor))|can you (?:see|read) (?:it|this|that|my screen))\b") && !Regex.IsMatch(q,@"(?i)\b(click|press|open|type|switch|scroll)\b");
         var intent=request==1 || visual || (Live && VisualMemory.AskAboutPoint(q) && !Intent.IsDiscussion(q)) || Desktop.DisplayQuestion(q)?new Intent("see"):
-            !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved??await RouteSpoken(q,target,token);
+            !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved??(LongerJobs.On && !check && request==0 && WholeJob.Is(q)?new Intent("control"):await RouteSpoken(q,target,token));
+        // The model that sorts requests answers for one thing. More than one goes to the planner as a whole.
+        if(LongerJobs.On && !check && request==0 && resolved==null && intent.Kind!="control" && WholeJob.Is(q,intent.Kind))intent=new("control");
         token.ThrowIfCancellationRequested();
         Flow(traceId,"intent "+intent.Kind+" / "+brain.ActiveModel);understood=intent;
         if(await SecondLook(q,intent,token,traceId) is {} objection)return objection;
@@ -177,7 +181,7 @@ public partial class Popup
             case "control":
                 if(!Live && !auto)await Review(q,"Inspect the active window locally and plan the next step?","Use Control",token);
                 Attach(2);
-                return await Operate(q,target,token,traceId);
+                return LongerJobs.On && !check && WholeJob.Several(q)?await WholeTurn(q,target,token,traceId):await Operate(q,target,token,traceId);
         }
         if(intent.Kind=="chat" && request==0 && Suggest(q,target,null) is string near)return near;
         string? picture=null;
@@ -283,14 +287,15 @@ public partial class Popup
     void RefreshPill()
     {
         if(PillTitle==null)return;
-        CaptureLabel.Visibility=VisibleIf(Live);
-        PillTitle.Text=mode switch{1=>"Listening",2=>Status.Text,3=>"Speaking",4=>"Review",_=>Live?"Listening":"Godview"};
+        QuickClock();
+        // Everything is worked out first and set once, so a refresh that changes nothing draws nothing.
+        string title=mode switch{1=>"Listening",2=>Status.Text,3=>"Speaking",4=>"Review",_=>Live?"Listening":"Godview"};
         PillMic.Content=Live||mode!=0?"\uE71A":"\uE720";
         PillMic.Background=Brush(Live?"#E9FAFC":PillColor);
         PillMic.ToolTip=Live?"Stop live voice · Esc":mode!=0?"Stop":"Talk · "+combo;
-        if(brain.Online!=null && mode is 0 or 1)PillTitle.Text+=" · "+(brain.CloudNotice??brain.Online.Provider);
-        PillDot.Fill=Brush(Live?"#5FF5CF":mode==2?"#FFBD7A":"#77DFFA");
-        if(standby){PillTitle.Text="Standby";Status.Text="Mic on · screen paused";PillDot.Fill=Brush("#F9BB71");}
+        if(brain.Online!=null && mode is 0 or 1)title+=" · "+(brain.CloudNotice??brain.Online.Provider);
+        string dot=Live?"#5FF5CF":mode==2?"#FFBD7A":"#77DFFA";
+        if(standby){title="Standby";Status.Text="Mic on · screen paused";dot="#F9BB71";}
         else if(Live){
             Status.Text=pausedTask!=null?"Mic on · Paused":mode switch{2=>Orb.Acting?"Mic on · Acting":"Mic on · Thinking",3=>"Mic on · Speaking",4=>"Mic on · Review",_=>"Listening · "+voice.Language.ToUpperInvariant()};
             var engine=recognizer is {IsCompletedSuccessfully:true} loaded?loaded.Result:null;
@@ -299,17 +304,17 @@ public partial class Popup
             string detail=health?.Details(engine!.Dropped)??"Waiting for the first microphone packet";
             if(mode is 0 or 1 && state!="Listening" && pausedTask==null){
                 Status.Text=state;
-                PillTitle.Text=state+(brain.Online!=null?" · "+(brain.CloudNotice??brain.Online.Provider):"");
-                PillDot.Fill=Brush("#FFBD7A");
+                title=state+(brain.Online!=null?" · "+(brain.CloudNotice??brain.Online.Provider):"");
+                dot="#FFBD7A";
             }
             Status.ToolTip=detail+"\n"+CaptureLabel.Text;
             PillMic.ToolTip="End live voice · Esc\n"+detail;
             Dot.Fill=Brush("#65FAD1");
         }else if(mode==0)Status.Text="Mic off";
         if(!Live)Status.ToolTip="Tap the microphone to talk. Reading and acting do not turn it on.";
-        CaptionPill.Visibility=VisibleIf(mini && (!Live || floatingWords==null || mode==4) && floating?.Visible!=true && (heard!="" || mode!=0 || Now<quietUntil));
+        bool caption=mini && (!Live || floatingWords==null || mode==4) && floating?.Visible!=true && (heard!="" || mode!=0 || Now<quietUntil);
         SyncCard();
-        TellBar();
+        TellBar(title,dot,caption && !CardOpen);
     }
     void Caption(string text)
     {
@@ -335,7 +340,7 @@ public partial class Popup
     }
     void EndLive()
     {
-        ResetTurns();Desktop.DropPanels();HideGuide();CutReply();DropReplyAsk();floatingWords?.Dispose();floatingWords=null;
+        ResetTurns();Desktop.DropPanels();HideGuide();ClearDrawings();CutReply();DropReplyAsk();floatingWords?.Dispose();floatingWords=null;
         var prior=live;live=null;prior?.Cancel();ClearVideo();liveControls=null;standby=false;ClearNumbers();
         CaptureLabel.Text="";See.ToolTip="Read the active window on your next question";
         heard=earlyDone=lastLive="";phrase++;
@@ -349,7 +354,7 @@ public partial class Popup
         keepTask&=session!=null;
         if(!keepTask){int selection=attach;StopSession();Attach(selection);}
         using var mic=new CancellationTokenSource();
-        live=mic;micMuted=false;
+        live=mic;micMuted=false;HearSoon();
         var token=mic.Token;
         long pressed=Now;
         cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
@@ -378,6 +383,7 @@ public partial class Popup
                     engineLoad.Result.Hushed=Hushed;
                     // These run on the reading thread.
                     engineLoad.Result.TooLoud=()=>_=PostCaptureUpdate(attemptId,mic,()=>{Flow(phrase,"microphone too loud");MicrophoneTooLoud();});
+                    engineLoad.Result.TooSoft=device=>_=PostCaptureUpdate(attemptId,mic,()=>MicrophoneTooSoft(device));
                     engineLoad.Result.Lag=(waiting,gone)=>_=PostCaptureUpdate(attemptId,mic,()=>Lagging(waiting,gone));
                     ExactWords.Wanted=()=>!token.IsCancellationRequested && Volatile.Read(ref captureAttempt)==attemptId &&
                         ExactOn && session==null && !standby;

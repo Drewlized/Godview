@@ -108,8 +108,12 @@ public partial class Popup{
         }
         desk=DeskFor(h,idle,new(goal,traceId,steps,Judge,
             Saw:tree=>job.Saw(LongTask.Mark(tree,null)),
-            Refuse:(act,value,desc)=>job.Refuse(act,desc)??(job.MayRepeat(act,value,desc)?null:"I stopped before repeating the last action."),
-            Did:(act,label,desc)=>{job.Did(act,desc);if(act!="look")pressed.Add(label);}));
+            Refuse:(act,value,desc)=>{
+                string? no=job.Refuse(act,desc)??(job.MayRepeat(act,value,desc)?null:"I stopped before repeating the last action.");
+                if(no==null)workingTask?.Sending(desc);
+                return no;
+            },
+            Did:(act,label,desc)=>{job.Did(act,desc);workingTask?.Finished(desc);if(act!="look")pressed.Add(label);}));
         if(desk==null)return new(null,idle,h);
         // One look decides whether this is such a request at all.
         var planner=WordPlanner(desk,goal,h);

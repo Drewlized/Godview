@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [conversation, flow, features, windows, around, projects-0-of-3, projects-1-of-3, projects-2-of-3]
+        group: [conversation, flow, features, windows, around, projects-0-of-4, projects-1-of-4, projects-2-of-4, projects-3-of-4]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -204,3 +204,80 @@ jobs:
       - name: City times without a model
         shell: pwsh
         run: python tests/windows-trial/city_times.py program
+  asked-words:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build with the test hook
+        shell: pwsh
+        run: |
+          pip install -q pywin32 psutil pillow
+          python tests/windows-trial/spoken/apply.py src scratch
+          if ($LASTEXITCODE) { throw 'The test hook does not fit this version' }
+          dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+      - name: Fetch the engine and the 4B model, as the app keeps them
+        shell: pwsh
+        run: ./tests/windows-trial/Models.ps1 -Data $env:LOCALAPPDATA
+      - name: Four sentences with the real model
+        shell: pwsh
+        run: python tests/windows-trial/asked_words.py program
+  mic-card:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build with the test hook
+        shell: pwsh
+        run: |
+          pip install -q pywin32 pillow numpy "sherpa-onnx==1.13.8" uiautomation pycaw comtypes
+          python tests/windows-trial/spoken/apply.py src scratch
+          if ($LASTEXITCODE) { throw 'The test hook does not fit this version' }
+          dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          curl.exe -sSL --fail -o voice.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-libritts_r-medium.tar.bz2
+          tar xf voice.tar.bz2
+      # A pretend sound card, VB-CABLE (donationware). This computer is thrown away afterwards.
+      - shell: pwsh
+        run: |
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip -OutFile cable.zip
+          Expand-Archive cable.zip cable
+          $cert = (Get-AuthenticodeSignature (Get-ChildItem cable/*.cat | Select-Object -First 1)).SignerCertificate
+          $store = [Security.Cryptography.X509Certificates.X509Store]::new('TrustedPublisher','LocalMachine'); $store.Open('ReadWrite'); $store.Add($cert); $store.Close()
+          $p = Start-Process cable/VBCABLE_Setup_x64.exe '-i','-h' -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill(); 'The installer did not end by itself' }
+          Start-Service Audiosrv -ErrorAction SilentlyContinue; Start-Sleep 3
+      - name: Let programs use the microphone, as on a PC where a person allowed it
+        shell: pwsh
+        run: |
+          foreach ($r in 'HKLM:', 'HKCU:') { foreach ($k in '', '\NonPackaged') {
+            $p = "$r\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone$k"
+            "$p was $((Get-ItemProperty $p -ErrorAction SilentlyContinue).Value)"
+            if (!(Test-Path $p)) { New-Item -Force $p | Out-Null }; Set-ItemProperty $p Value Allow } }
+          Restart-Service Audiosrv -Force; Start-Sleep 3
+          python -c "import ctypes as c;w=c.windll.winmm;print('microphones',w.waveInGetNumDevs());f=(c.c_byte*18).from_buffer_copy(__import__('struct').pack('<HHIIHHH',1,1,16000,32000,2,16,0));h=c.c_void_p();print('waveInOpen',w.waveInOpen(c.byref(h),c.c_uint(0xffffffff),f,0,0,0))"
+      - name: Install the speech files with the app's own installer
+        shell: pwsh
+        run: |
+          $env:GODVIEW_TRIAL_INSTALL = '1'
+          $p = Start-Process program/Godview.exe -PassThru -Wait -NoNewWindow
+          if ($p.ExitCode) { throw "Install ended with $($p.ExitCode)" }
+      - name: The card, its button and put it back
+        shell: pwsh
+        run: python tests/windows-trial/mic_card.py program vits-piper-en_US-libritts_r-medium
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mic-card
+          path: out/*.png

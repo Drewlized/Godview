@@ -81,6 +81,11 @@ partial class Popup{
         Did("undone");return Task.FromResult<string?>("Undone.");
     }
     static WindowsOpen undoQuestion=>nothingOpen with{Window=-1};
+    // The question before a file is attached. The real one is in AttachTurn.cs.
+    Task<string?> PaperTurn(string q,string cmd,bool click,CancellationToken token)=>Task.FromResult<string?>(null);sealed record ShotAsk(string Question);Task<string?> ShotTurn(string q,string cmd,nint target,WindowsOpen open,CancellationToken token)=>Task.FromResult<string?>(null);
+    Task<string?> PlanTurn(string q,IntPtr target,CancellationToken token,int traceId)=>Task.FromResult<string?>(null);
+    sealed record AttachAsk(string Question);Task<string?> AttachTurn(string q,string cmd,nint target,WindowsOpen open,CancellationToken token)=>Task.FromResult<string?>(null);
+    object? interruptedTask;
     // A question about files or cells. The real ones are tried in tests/direct-apps.
     sealed record DirectAsk(string Question,bool YesNo=true,string Button="Move to Recycle Bin",bool Sends=false,string Asked="");
     static (string What,string Button)? DirectClick(DirectAsk ask,string cmd)=>WindowsControl.YesNo(cmd)==true?(ask.Question,"Continue"):null;
@@ -445,7 +450,11 @@ partial class Popup{
             foreach(string no in new[]{"no","stop","cancel"})Is(own.Read(no,"turn on longer jobs",click)==OwnQuestion.Reply.No,no+": "+at);
             foreach(string more in new[]{"open chrome","yes, but not the glow","what does it do","delete these files"})Is(own.Read(more,"turn on longer jobs",click) is not (OwnQuestion.Reply.Yes or OwnQuestion.Reply.Click),more+": "+at);
         }
-        string[] tried=["Own","Ask","Window","Pages","Fix","Named","Files","Each","CloseWhat","Click","Direct"];
+        foreach(string yes in new[]{"yes","yes please","go ahead","attach it"})Is(ClickFirst(nothingOpen with{Click=true,Attach=new("Attach “plan.pdf” to “Letter”?")},yes) is (_,"Attach"),yes+" from an unsure voice needs a click before a file is attached");
+        Is(ClickFirst(nothingOpen with{Click=true,Attach=new("Attach “plan.pdf” to “Letter”?")},"no")==null,"attaching can be refused by voice");
+        foreach(string yes in new[]{"yes","yes please","go ahead","attach it","put it in"})Is(ClickFirst(nothingOpen with{Click=true,Shot=new("Attach this picture?")},yes) is (_,"Attach"),yes+" from an unsure voice needs a click before a picture is attached");
+        foreach(string no in new[]{"no","sure","again","the whole window"})Is(ClickFirst(nothingOpen with{Click=true,Shot=new("Attach this picture?")},no)==null,no+" attaches no picture, so it needs no click");
+        string[] tried=["Own","Ask","Window","Pages","Fix","Named","Files","Each","CloseWhat","Click","Direct","Attach","Shot"];
         var kinds=typeof(WindowsOpen).GetProperties().Select(p=>p.Name).Where(n=>n!="EqualityContract").ToArray();
         foreach(var kind in kinds.Except(tried))Is(false,"a new kind of question, "+kind+", needs a line in the click checks");
         // Until then it needs a click for any answer but no. IntPtr 7 stands for a question no rule knows.
@@ -715,6 +724,7 @@ static class SpeakerFilter{internal static bool Enabled,Same=true;internal const
 static class Clock{static long skip;internal static long Now=>Environment.TickCount64+Interlocked.Read(ref skip);internal static void Skip(long ms)=>Interlocked.Add(ref skip,ms);}
 // The real jobs are tried in tests/direct-apps.
 static class DirectTurns{internal static readonly JobLog Log=new();internal static Func<string,string?>? StampOf=null;}
+static class JobPlan{internal static bool Counts(string q)=>false;internal static bool GoesOn(string q)=>false;}
 static class TaskLanguage{internal static string Normalize(string q,string language)=>q;}
 static partial class Actions{internal static int? SpokenNumber(string q)=>null;}
 static class Apps{internal static IReadOnlyCollection<string> HereNames()=>["Notepad","Google Chrome","Spotify","Word"];internal static bool OpensFreely(string name)=>true;internal static IReadOnlyCollection<string> SpokenNames()=>["Notepad","Google Chrome","Spotify","Word"];internal static object? AppRequest(string q)=>null;}
