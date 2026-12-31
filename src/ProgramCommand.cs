@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
 
-internal enum ProgramAct{ZoomIn,ZoomOut,ZoomReset,TextBigger,TextSmaller,Find,NewTab,NewFile,NewPicture,CopyAll,SaveAs,ExportPdf,Export,Bold,Italic,Underline,Center,AlignLeft,AlignRight,Print,CloseTab,WrapOn,WrapOff,Pause,Play,StopPlaying,NextItem,PreviousItem,FullScreen,LeaveFullScreen,Playlist,Repeat,BlackAndWhite,FlipAcross,FlipDown,Tool,Menu,UpFolder,SortBy,Extract,InsertTable,InsertLink,StopRecording,StopStreaming,AddScene,AddSource}
+internal enum ProgramAct{ZoomIn,ZoomOut,ZoomReset,TextBigger,TextSmaller,Find,NewTab,NewFile,NewPicture,CopyAll,SaveAs,ExportPdf,Export,Bold,Italic,Underline,Center,AlignLeft,AlignRight,Print,CloseTab,WrapOn,WrapOff,Pause,Play,StopPlaying,NextItem,PreviousItem,FullScreen,LeaveFullScreen,Playlist,Repeat,BlackAndWhite,FlipAcross,FlipDown,Tool,Menu,UpFolder,SortBy,Extract,InsertTable,InsertLink,StopRecording,StopStreaming,AddScene,AddSource,Entry,PauseRecording,SaveKind,CountWords}
 
 /// <summary>A key with its modifiers, as a program prints it: "Ctrl+Shift+S".</summary>
 internal sealed record Chord(string Name,int Key,bool Ctrl=false,bool Shift=false,bool Alt=false)
@@ -26,7 +26,7 @@ internal sealed record Chord(string Name,int Key,bool Ctrl=false,bool Shift=fals
             "+" or "plus" or "="=>0xBB,"-" or "minus"=>0xBD,
             "num +" or "numpad +"=>0x6B,"num -" or "numpad -"=>0x6D,"num /" or "numpad /"=>0x6F,
             "pgup" or "page up" or "pageup"=>33,"pgdn" or "page down" or "pagedown"=>34,
-            "["=>0xDB,"]"=>0xDD,
+            "["=>0xDB,"]"=>0xDD,"end"=>35,"home"=>36,
             _ when Regex.Match(k,"^f(1[0-2]|[1-9])$") is {Success:true} f=>111+int.Parse(f.Groups[1].Value),
             _=>0};
         if(key==0 || !ctrl && key is not (>=112 and <=123) || alt && key==115)return null;
@@ -35,7 +35,7 @@ internal sealed record Chord(string Name,int Key,bool Ctrl=false,bool Shift=fals
 }
 
 /// <summary>A command that nearly every program has: zoom, find, new, save as, bold, print. The words decide only what is wanted. The program decides how.</summary>
-internal sealed record ProgramCommand(ProgramAct Act,string Text="",bool Bare=false)
+internal sealed record ProgramCommand(ProgramAct Act,string Text="",bool Bare=false,string Place="")
 {
     const string It=@"(?:it|this|that|them|these|those|(?:the |this |that |my |these |those )?(?:selected |whole )?(?:text|words?|line|sentence|paragraph|title|heading|selection))";
     const string Paper=@"(?:document|doc|file|text|note|letter|page)";
@@ -46,7 +46,20 @@ internal sealed record ProgramCommand(ProgramAct Act,string Text="",bool Bare=fa
         string cmd=Actions.CommandText(q).Trim().TrimEnd('.','!','?',' '),w=WindowsSettings.RequestWords(cmd);
         const RegexOptions i=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
         bool Is(string p)=>Regex.IsMatch(w,"^(?:"+p+")$");
+        if(Regex.Match(w,$"^(?:save|export) (?:it|this|that|(?:the|this|that|my) (?:picture|image|photo|drawing)) (?:as|to|in) (?:a |an )?(?<kind>jpe?g|png|gif|bmp|tiff?)(?: file| image| picture)?$") is {Success:true} kind)return new(ProgramAct.SaveKind,kind.Groups["kind"].Value.Replace("jpg","jpeg").ToUpperInvariant());
         // Words with their own capitals, for a name or something to find.
+        // "Save this on my desktop as groceries" and "save this as groceries on my desktop".
+        const string Places="(?<place>desktop|documents|downloads|pictures|music|videos)(?: folder)?",Saved="(?:it|this|that|(?:this|the|my) (?:document|doc|file|note|letter|text|picture|drawing|image|photo|work))";
+        var put=Regex.Match(cmd,$"^(?:save|store|put) (?:{Saved} )?(?:on|in|to|into) (?:the |my )?{Places} (?:as|under the name|with the name|called|named) (?<name>.+)$",i);
+        // The usual reading takes "on my desktop" off the end, because it is often only said along. Here it says where.
+        string whole=Regex.Replace(q.Trim().TrimEnd('.','!','?',' '),@"(?:,? (?:please|for me|now|right now|thanks|thank you))+$","",i);
+        if(!put.Success && Regex.IsMatch(whole," on my desktop$",i))put=Regex.Match(Regex.Replace(cmd," on my desktop$","",i)+" on my desktop",$"^(?:save|store) (?:{Saved} )?as (?<name>.+?) on my {Places}$",i);
+        if(!put.Success)put=Regex.Match(cmd,$"^(?:save|store) (?:{Saved} )?as (?<name>.+?) (?:on|in|to|into) (?:the |my )?{Places}$",i);
+        if(put.Success){
+            string named=SpokenRepair.Unquote(put.Groups["name"].Value.Trim());
+            string there=char.ToUpperInvariant(put.Groups["place"].Value[0])+put.Groups["place"].Value[1..].ToLowerInvariant();
+            return FileName(named,named!=put.Groups["name"].Value.Trim())?new(ProgramAct.SaveAs,named,Place:there):null;
+        }
         if(Regex.Match(cmd,@"^(?:save|store) (?:(?:it|this|that|(?:this|the|my) (?:document|doc|file|note|letter|text|picture|drawing|image|photo|work)) )?(?:as|under the name|with the name)(?: a (?:new )?file)?(?: (?:called|named))? (?<name>.+)$",i) is {Success:true} save)
         {
             string name=SpokenRepair.Unquote(save.Groups["name"].Value.Trim());
@@ -82,7 +95,7 @@ internal sealed record ProgramCommand(ProgramAct Act,string Text="",bool Bare=fa
         // "Make it bigger" can mean the picture or the window, so only zoom itself counts here.
         if(Regex.IsMatch(w,@"\bzoom\b") && Desktop.ZoomGoal(q) is {} zoom)return new(zoom switch{"zoom in"=>ProgramAct.ZoomIn,"zoom out"=>ProgramAct.ZoomOut,_=>ProgramAct.ZoomReset});
         if(Is("(?:(?:open|make|create|start|add|give me|get me) )?(?:a |another )?(?:new|blank|empty|another) tab|(?:open|make|create|add) another tab"))return new(ProgramAct.NewTab);
-        if(Is("(?:(?:open|make|create|start|give me) )?(?:a |another )?(?:new|blank|empty) (?:text |blank |empty )?(?:file|document|doc)"))return new(ProgramAct.NewFile);
+        if(Is("(?:(?:open|make|create|start|give me) )?(?:a |another )?(?:new|blank|empty|fresh) (?:text |blank |empty )?(?:file|document|doc|note)"))return new(ProgramAct.NewFile);
         if(Is("(?:(?:open|make|create|start|give me) )?(?:a |another )?(?:new|blank|empty) (?:picture|image|drawing|canvas)"))return new(ProgramAct.NewPicture);
         if(Is($"print(?: (?:it|this|that|(?:the|this|that|my) (?:{Paper}|picture|image|photo|drawing|spreadsheet|presentation)))?"))return new(ProgramAct.Print);
         if(Is("(?:close|shut) (?:the|this|that|my|the current|this current) tab"))return new(ProgramAct.CloseTab);
@@ -90,13 +103,14 @@ internal sealed record ProgramCommand(ProgramAct Act,string Text="",bool Bare=fa
         if(Is("export (?:it|this|that|(?:the|this|my) (?:picture|image|photo|drawing))"))return new(ProgramAct.Export);
         if(Is("(?:insert|add|put in|make|create) (?:a |another |one )?(?:new |empty |blank )?table(?: here)?"))return new(ProgramAct.InsertTable);
         // OBS only.
+        if(Is("pause (?:the |this |my )?(?:recording|video recording)"))return new(ProgramAct.PauseRecording);
         if(Is("(?:stop|end|finish) (?:the |this |my )?(?:recording|video recording)"))return new(ProgramAct.StopRecording);
         if(Is("(?:stop|end|finish) (?:the |this |my )?(?:stream(?:ing)?|live ?stream(?:ing)?)"))return new(ProgramAct.StopStreaming);
         if(Is("(?:add|make|create) (?:a |another )?(?:new )?scene"))return new(ProgramAct.AddScene);
         if(Is("(?:add|make|create) (?:a |another )?(?:new )?source"))return new(ProgramAct.AddSource);
         if(Is("(?:insert|add|put in) (?:a |another )?(?:new )?(?:hyper)?link(?: here)?"))return new(ProgramAct.InsertLink);
         const string wrap="(?:(?:word|text|line) ?wrap(?:ping)?)";
-        if(Is($"(?:turn|switch) on (?:the )?{wrap}|(?:turn|switch) (?:the )?{wrap} on|enable (?:the )?{wrap}|wrap the (?:text|lines|words)"))return new(ProgramAct.WrapOn);
+        if(Is($"(?:turn|switch) on (?:the )?{wrap}|(?:turn|switch) (?:the )?{wrap} on|enable (?:the )?{wrap}|wrap the (?:text|lines|words)(?: so (?:that )?i can .+)?"))return new(ProgramAct.WrapOn);
         if(Is($"(?:turn|switch) off (?:the )?{wrap}|(?:turn|switch) (?:the )?{wrap} off|disable (?:the )?{wrap}"))return new(ProgramAct.WrapOff);
         // Players and picture programs whose buttons have no names. Bare "stop" stays GODVIEW's own.
         const string Playing="(?:it|this|that|(?:the|this|that|my) (?:song|music|track|video|movie|film|playback|audio))";
@@ -116,12 +130,13 @@ internal sealed record ProgramCommand(ProgramAct Act,string Text="",bool Bare=fa
         if(Is($"flip {Shown} (?:vertically|upside down)"))return new(ProgramAct.FlipDown);
         if(Is("go up(?: (?:one|a|1) (?:folder|level))?|(?:open|go to) the (?:parent|folder above)(?: folder)?"))return new(ProgramAct.UpFolder);
         if(Regex.Match(w,"^(?:sort|order|arrange) (?:it |this |that |them |(?:the|these|my) files )?by (?:the )?(?:file )?(?<by>name|size|type|date)$") is {Success:true} sort)return new(ProgramAct.SortBy,sort.Groups["by"].Value);
-        if(Is("(?:extract|unzip) (?:it|this|that|them|everything|(?:the|this|these) (?:files?|zip|archive|zip file))"))return new(ProgramAct.Extract);
+        if(Is("(?:extract|unzip) (?:it|this|that|them|everything|(?:the|this|these) (?:files?|zip|archive|zip file))(?: (?:right )?here)?"))return new(ProgramAct.Extract);
         var tool=Regex.Match(w,"^(?:pick|choose|select|use|take|grab|get|switch to|change to|click(?: on)?) (?:the )?(?<tool>paint ?brush|brush|eraser|rubber|pencil|(?:bucket |paint )?fill|(?:paint )?bucket)(?: tool)?$");
         if(tool.Success)return new(ProgramAct.Tool,tool.Groups["tool"].Value switch{"eraser" or "rubber"=>"eraser","pencil"=>"pencil","brush" or "paintbrush" or "paint brush"=>"paintbrush",_=>"bucket fill"});
         var menu=Regex.Match(w,"^(?:open|click(?: on)?|show(?: me)?|press) (?:the )?(?<menu>file|edit|select|view|image|layer|colou?rs|tools|filters|windows|help) menu$");
         if(menu.Success)return new(ProgramAct.Menu,menu.Groups["menu"].Value.Replace("colours","colors"));
-        return null;
+        if(Is("how many words (?:is|are|does|do) (?:this|it|there|the|in|have|has|here|document|text|my|letter| )+|(?:what is |whats |show me )?the word count|count (?:the|my) words"))return new(ProgramAct.CountWords);
+        return MenuWords.Read(w) is {} entry?new(ProgramAct.Entry,entry):null;
     }
     /// <summary>A name Windows accepts and that names a file, not a kind of file or a place.</summary>
     internal static bool FileName(string name,bool quoted=false)=>
@@ -153,6 +168,8 @@ internal sealed record ProgramCommand(ProgramAct Act,string Text="",bool Bare=fa
     {
         string name=Label(label);
         if(act==ProgramAct.SortBy)return name==text;
+        // Where a window has to follow, the dots say that one does. Without them some programs do it at once.
+        if(act==ProgramAct.Entry)return MenuWords.Of(text) is {} words && words.Names.Contains(name) && (!words.Window || Regex.IsMatch(label.Split('\t')[0],@"(?:…|\.\.\.)\s*$"));
         return MenuNames(act).Contains(name) && (act is not (ProgramAct.Print or ProgramAct.SaveAs or ProgramAct.Export) || Regex.IsMatch(label.Split('\t')[0],@"(?:…|\.\.\.)\s*$"));
     }
     /// <summary>The name of a menu entry or button without its access key, dots and shortcut.</summary>
@@ -189,6 +206,7 @@ internal sealed record ProgramCommand(ProgramAct Act,string Text="",bool Bare=fa
             ("notepad",ProgramAct.SaveAs)=>"Ctrl+Shift+S",
             ("notepad++",ProgramAct.SaveAs)=>"Ctrl+Alt+S",
             ("mspaint" or "winword",ProgramAct.SaveAs)=>"F12",
+            ("mspaint",ProgramAct.SaveKind)=>"F12",("gimp-3",ProgramAct.SaveKind)=>"Ctrl+Shift+E",
             ("mspaint",ProgramAct.ZoomIn)=>"Ctrl+Page Up",
             ("mspaint",ProgramAct.ZoomOut)=>"Ctrl+Page Down",
             ("mspaint",ProgramAct.NewPicture or ProgramAct.NewFile)=>"Ctrl+N",
@@ -215,7 +233,7 @@ internal sealed record ProgramCommand(ProgramAct Act,string Text="",bool Bare=fa
         "applicationframehost" or "systemsettings" or "searchhost" or "searchapp" or "startmenuexperiencehost" or "shellexperiencehost";
     internal static bool Switches(ProgramAct act)=>act is ProgramAct.Bold or ProgramAct.Italic or ProgramAct.Underline or ProgramAct.Center or ProgramAct.AlignLeft or ProgramAct.AlignRight;
 
-    internal static bool OnlyObs(ProgramAct act)=>act is ProgramAct.StopRecording or ProgramAct.StopStreaming or ProgramAct.AddScene or ProgramAct.AddSource;
+    internal static bool OnlyObs(ProgramAct act)=>act is ProgramAct.PauseRecording or ProgramAct.StopRecording or ProgramAct.StopStreaming or ProgramAct.AddScene or ProgramAct.AddSource;
 
     /// <summary>Why an everyday key does something else in this program, or null. A key the person named is pressed as named.</summary>
     internal static string? OtherMeaning(string process,KeyRequest key,string request)

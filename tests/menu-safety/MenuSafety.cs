@@ -33,6 +33,7 @@ internal static class MenuSafety{
         var recent=new F.ToolStripMenuItem("Recent");recent.DropDownItems.Add(Entry("One"));recent.DropDownItems.Add(Entry("Two"));file.DropDownItems.Add(recent);
         var edit=new F.ToolStripMenuItem("&Edit");edit.DropDownItems.Add(Entry("Copy"));edit.DropDownItems.Add(Entry("Delete"));
         edit.DropDownItems.Add(Entry("Broken",()=>throw new InvalidOperationException("made up")));
+        edit.DropDownItems.Add(Entry("Uppercase"));
         var off=Entry("Paste");off.Enabled=false;edit.DropDownItems.Add(off);
         var view=new F.ToolStripMenuItem("&View");
         var wrap=Entry("Word wrap");wrap.CheckOnClick=true;wrap.Checked=true;var grid=Entry("Grid");grid.CheckOnClick=true;view.DropDownItems.Add(wrap);view.DropDownItems.Add(grid);
@@ -116,7 +117,10 @@ internal static class MenuSafety{
             Files();a=Say("turn on word wrap in the view menu");Check(Ask("ticks").StartsWith("True"),"turn on leaves what is on",a?.Text??"");
             a=Say("turn off word wrap in the view menu");Check(Ask("ticks").StartsWith("False"),"turn off turns off",a?.Text??"");
             a=Say("turn on grid in the view menu");Check(Ask("ticks").EndsWith("True"),"turn on turns on",a?.Text??"");
-            Files();a=Say("open the edit menu and choose broken");{string did=Did();Check(did=="Broken ;","an entry whose program fails is chosen once",did+" "+a?.Text);}
+            Files();a=Say("open the file menu and choose open");{string did=Did();Check(did=="Open ;" && a?.Ask=="","what only opens goes at once",did+" "+a?.Text);}
+            Files();a=Say("open the edit menu and choose uppercase");{string did=Did();Check(did=="" && a?.Ask=="Uppercase" && a.Text=="Choose “Uppercase”?","what could change something is one short question first",did+" "+a?.Text);}
+            if(a!=null){Say("open the edit menu and choose uppercase",a);string did=Did();Check(did=="Uppercase ;","after the yes it is chosen once",did);}
+            Files();a=Say("open the edit menu and choose broken");if(a?.Ask!="")a=Say("open the edit menu and choose broken",a);{string did=Did();Check(did=="Broken ;","an entry whose program fails is chosen once",did+" "+a?.Text);}
             Files();a=Say("open the edit menu and choose paste");{string did=Did();Check(did=="","an entry that is turned off is not chosen",did+" "+a?.Text);}
 
             using(var stop=new CancellationTokenSource()){

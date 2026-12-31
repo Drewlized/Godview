@@ -176,10 +176,38 @@ internal static class RealTrial
                 .Any(a=>((ScrollPattern)a.GetCurrentPattern(ScrollPattern.Pattern)).Current.VerticalScrollPercent>0);
             case "dark":return Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1) is 0;
             case "fewer":return WindowsOf(who).Length<HadWindows;
+            // The files in the order in which the list shows them.
+            case "order":return Is(string.Join(", ",Items(front).Where(i=>i.Kind is "ListItem" or "DataItem" && !i.Off).Select(i=>i.Name)));
+            // At least so many of a hundred places in the window look different than before. It says that something changed, not what.
+            case "picture":var (now,had)=(Picture(front),HadPicture);int other=now.Length!=had.Length?0:now.Where((v,i)=>Math.Abs(v-had[i])>24).Count();
+                Log($"  picture: {100.0*other/Math.Max(1,now.Length):0.0} of 100 places changed");return other*100.0/Math.Max(1,now.Length)>=double.Parse(value,System.Globalization.CultureInfo.InvariantCulture);
             default:return false;
         }
     }
-    internal static int HadWindows;
+    internal static void Clean(string who){
+        for(int i=0;i<4;i++){
+            var asks=WindowsOf(who).Where(h=>GetOwner(h,4)!=0).ToArray();
+            if(asks.Length==0)return;
+            Log("  put away: "+string.Join(", ",asks.Select(h=>Cut(Title(h),40))));
+            foreach(var h in asks)Ask2Close(h);
+            System.Threading.Thread.Sleep(700);
+            if(WindowsOf(who).Any(h=>GetOwner(h,4)!=0))foreach(string no in new[]{"No","Cancel"})PressNamed(who,no);
+            System.Threading.Thread.Sleep(500);
+        }
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="GetWindow")] static extern IntPtr GetOwner(IntPtr h,uint relation);
+    internal static int HadWindows;internal static byte[] HadPicture=[];
+    /// <summary>The window as 64 by 48 grey places.</summary>
+    internal static byte[] Picture(nint h){
+        try{
+            var r=AutomationElement.FromHandle(h).Current.BoundingRectangle;
+            using var full=new System.Drawing.Bitmap(Math.Max(1,(int)r.Width),Math.Max(1,(int)r.Height));
+            using(var g=System.Drawing.Graphics.FromImage(full))g.CopyFromScreen((int)r.Left,(int)r.Top,0,0,full.Size);
+            using var small=new System.Drawing.Bitmap(64,48);
+            using(var g=System.Drawing.Graphics.FromImage(small)){g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;g.DrawImage(full,0,0,64,48);}
+            return [..Enumerable.Range(0,64*48).Select(i=>small.GetPixel(i%64,i/64)).Select(c=>(byte)((c.R+c.G+c.B)/3))];
+        }catch(Exception){return [];}
+    }
     static IEnumerable<Item> Everything(string who,nint front)=>WindowsOf(who).Append(front).Distinct().Take(4).SelectMany(Items);
     /// <summary>Waits a little, because programs answer late. Alternatives are divided by " or ".</summary>
     internal static bool Reached(string expect,string who,Func<string> answer,Func<string> clip){
@@ -219,6 +247,17 @@ public partial class Popup
         for(long end=Now+30000;!Apps.CatalogReady && Now<end;)await Task.Delay(100);
         RealTrial.Log("installed list ready: "+Apps.CatalogReady);
         Desktop.MenuTrace=x=>RealTrial.Log("  "+RealTrial.Cut(x,1500));
+        // The choice among menu names with the model that GODVIEW installs, on this computer's processor. The planner still has no model.
+        if(Environment.GetEnvironmentVariable("TRIAL_ENGINE") is {Length:>0} engine){
+            var http=new System.Net.Http.HttpClient{Timeout=TimeSpan.FromMinutes(5)};
+            EntryModel=async(rules,prompt,grammar,ct)=>{
+                var body=System.Text.Json.JsonSerializer.Serialize(new{messages=new[]{new{role="system",content=rules},new{role="user",content=prompt}},temperature=0,max_tokens=8,grammar,cache_prompt=true});
+                using var answer=await http.PostAsync(engine+"/v1/chat/completions",new System.Net.Http.StringContent(body,System.Text.Encoding.UTF8,"application/json"),ct);
+                answer.EnsureSuccessStatusCode();
+                using var read=System.Text.Json.JsonDocument.Parse(await answer.Content.ReadAsStringAsync(ct));
+                return read.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString()??"";
+            };
+        }
         int passed=0,total=0,unsure=0;
         // First everything without the model. Then the requests that needed it, with the smallest one on the processor.
         var later=new List<(string Process,string Start,RealTrial.Ask[] Asks)>();long deadline=long.MaxValue;
@@ -242,10 +281,14 @@ public partial class Popup
                 if(Now>deadline){RealTrial.Log($"SKIPPED [{ask.App}] “{ask.Words}”: no time left");continue;}
                 total++;
                 try{
+                    // Requests that don't build on each other each start without a leftover question.
+                    if((ask==asks[0] || Regex.IsMatch(ask.App,"^(?:fresh|menu|open)-")) && !ask.Before.Contains("none"))await Task.Run(()=>RealTrial.Clean(who));
                     foreach(string step in ask.Before.Split(';',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries))await Task.Run(()=>{
                         switch(step.Split(' ')[0]){
                             case "esc":RealTrial.Front(who);RealTrial.Keys(27);RealTrial.Keys(27);break;
                             case "none":break;
+                            // Another request may have renamed it.
+                            case "files":System.IO.File.WriteAllText(System.IO.Path.Combine(RealTrial.Files,"notes.txt"),"Buy milk\nCall the plumber\nPancakes on Sunday");System.Threading.Thread.Sleep(1200);break;
                             case "run":RealTrial.Start(step[4..]);System.Threading.Thread.Sleep(5000);break;
                             case "keys":RealTrial.Front(who);RealTrial.Keys(step[5..].Split(' ').Select(byte.Parse).ToArray());break;
                             // A program that starts slowly: up to 25 more seconds for a window with that title.
@@ -253,6 +296,8 @@ public partial class Popup
                             case "wait":System.Threading.Thread.Sleep(3000);break;
                             // A question inside the program that Esc doesn't close.
                             case "press":RealTrial.PressNamed(who,step[6..]);break;
+                            // A question that an earlier request left open would block all that follow.
+                            case "clean":RealTrial.Clean(who);break;
                             case "shut":foreach(var h in RealTrial.WindowsOf(step[5..]))RealTrial.Ask2Close(h);System.Threading.Thread.Sleep(1200);break;
                         }
                     });
@@ -265,7 +310,7 @@ public partial class Popup
                     if(who!="windowsterminal")foreach(var stray in RealTrial.WindowsOf("windowsterminal").Where(h=>RealTrial.Title(h).EndsWith("wsl.exe",StringComparison.OrdinalIgnoreCase))){RealTrial.Log("  a stray terminal was put away");RealTrial.Ask2Close(stray);await Task.Delay(300);await Task.Run(()=>RealTrial.Front(who));}
                     await Task.Delay(350);
                     var front=RealTrial.GetForegroundWindow();string was=RealTrial.Title(front);
-                    RealTrial.HadWindows=RealTrial.WindowsOf(who).Length;
+                    RealTrial.HadWindows=RealTrial.WindowsOf(who).Length;if(ask.Expect.Contains("picture:"))RealTrial.HadPicture=RealTrial.Picture(front);
                     Desktop.Witness? before=null;
                     try{before=await Task.Run(()=>Desktop.Watch(front,default));}catch(Exception){}
                     lock(turnLog)turnLog.Clear();
@@ -273,8 +318,8 @@ public partial class Popup
                     string Said()=>Answer.Text;
                     async Task Give(string words){
                         if(words!="yes")ResetTurns();issuedAt=0;Run(words);await Task.Delay(30);
-                        long slow=Now+12000;
-                        for(long end=Now+(brain.Ready?150000:45000);Now<end;await Task.Delay(40)){
+                        long slow=EntryModel!=null?0:Now+12000;
+                        for(long end=Now+(EntryModel!=null?330000:brain.Ready?150000:45000);Now<end;await Task.Delay(40)){
                             if(slow>0 && Now>slow){slow=0;_=Task.Run(RealTrial.Stacks);}
                             if(session==null)return;
                             if(mode==4 && consent is {Task.IsCompleted:false} && ConfirmRow.Visibility==Visibility.Visible){
@@ -289,7 +334,7 @@ public partial class Popup
                     long took=clock.ElapsedMilliseconds;string answer=Said();
                     string clip="";
                     if(ask.Expect.Contains("clip:"))try{clip=Clipboard.GetText();}catch(Exception){}
-                    bool ok=await Task.Run(()=>RealTrial.Reached(ask.Expect,who,()=>answer==first?answer:first+" / "+answer,()=>clip));
+                    bool ok=await Task.Run(()=>RealTrial.Reached(ask.Expect,who,()=>answer,()=>clip));
                     var change="unknown";
                     if(before!=null)try{change=(await Task.Run(()=>Desktop.SeeChange(front,before,-1000,-1000,default))).ToString();}catch(Exception){change="window gone";}
                     

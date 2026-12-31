@@ -926,6 +926,8 @@ public static partial class Desktop
         var first=hit;
         for(int i=0;hit!=null && i<12;++i){
             if(Automation.Compare(node,hit))return true;
+            // Qt programs such as VLC sometimes give the same control a second time under another number.
+            if(SameControl(node,hit))return true;
             // Some programs answer with the whole menu bar for a point on one of its menus.
             if(i==0 && node.Current.ControlType==ControlType.MenuItem && hit.Current.ControlType==ControlType.MenuBar &&
                TreeWalker.ControlViewWalker.GetParent(node) is {} bar && Automation.Compare(bar,hit))return true;
@@ -937,6 +939,11 @@ public static partial class Desktop
         if(first!=null && ToolbarOfExplorer(node,first,p))return true;
         NoteInFront(p);
         return false;
+    }
+    // The same program, kind and place to the pixel, and no other name. Two controls can't share that.
+    static bool SameControl(AutomationElement a,AutomationElement b){
+        var one=a.Current;var two=b.Current;
+        return one.ProcessId==two.ProcessId && one.ControlType==two.ControlType && one.ControlType==ControlType.MenuItem && one.BoundingRectangle==two.BoundingRectangle && one.BoundingRectangle.Width>0 && (one.Name==two.Name || string.IsNullOrEmpty(two.Name));
     }
     // File Explorer's toolbar is a small window of its own. Asked what is at a point in it, Windows names only that
     // whole area, never the button. Then the area has to be the one that holds this button, with nothing in front of it.
