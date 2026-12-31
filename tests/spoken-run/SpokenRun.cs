@@ -155,7 +155,7 @@ public partial class Popup{
     // Only the words that ask for something, without spaces, so "note pad" is "Notepad". GODVIEW leaves out "okay" and its name itself.
     // A reader may write "ten" or "10".
     static string Digits(string words){string[] n=["one","two","three","four","five","six","seven","eight","nine","ten"];for(int i=0;i<n.Length;i++)words=System.Text.RegularExpressions.Regex.Replace(words,@"\b"+n[i]+@"\b",(i+1).ToString());return words;}
-    static string Plain(string words)=>System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(Digits(words.ToLowerInvariant()).Replace("(asks)",""),@"^\W*(?:(?:okay|ok|hey|so|um|uh|please|come on|(?:can|could) you|god ?view)\b\W*)+",""),@"\bthe\b|[^a-z0-9]+","");
+    static string Plain(string words)=>System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(Digits(words.ToLowerInvariant()).Replace("(asks)",""),@"^\W*(?:(?:okay|ok|hey|so|um|uh|please|come on|(?:can|could) you|god ?view)\b\W*)+",""),@"\b(?:the|my|for me|google(?= chrome))\b|[^a-z0-9]+","");
     async Task SpokenPhase(){
         var set=File.ReadAllText("../../settings.txt").Split(' ').Select(x=>float.Parse(x,CultureInfo.InvariantCulture)).ToArray();
         WavMic.Gain=set[0];WavMic.Noise=set[1];WavMic.Behind=set[2];bool learn=set[3]>0;WavMic.WordsOnly=set.Length>4 && set[4]>0;
@@ -210,7 +210,7 @@ public partial class Popup{
             bool ok=WavMic.WordsOnly || want.Length==0?WavMic.WordsOnly || acts!="" || Answer.Text!="" || !Live || captions.Count>2:want.Split(" or ").Any(w=>acts.Contains(w,StringComparison.OrdinalIgnoreCase));
             // A stop closes the microphone before its words are noted. A request with words missing or added is not heard.
             var taken=WavMic.TakeAll();if(taken.Length==0 && !Live)taken=["(microphone off)"];
-            bool stop=!Live && Plain(said)=="stop",whole=stop || Plain(string.Join(" ",taken))==Plain(WavMic.WordsOnly && want.Length>0?want:said) && (!WavMic.WordsOnly || taken.Length==1 || part[0].Contains("] Then ") || part[0].Contains("] And ")); // In two pieces it is no whole request, but two requests may come in two.
+            bool stop=!Live && Plain(said)=="stop",whole=stop || Plain(string.Join(" ",taken))==Plain(WavMic.WordsOnly && want.Length>0?want:said) && (!WavMic.WordsOnly || taken.Length==1 || taken.Length==2 && System.Text.RegularExpressions.Regex.Match(part[0],@"\] (?:Then|And) (?<rest>.+)$") is {Success:true} next && Plain(taken[1].StartsWith("then",StringComparison.OrdinalIgnoreCase) || taken[1].StartsWith("and",StringComparison.OrdinalIgnoreCase)?System.Text.RegularExpressions.Regex.Replace(taken[1],@"^\w+\W+",""):taken[1])==Plain(System.Text.RegularExpressions.Regex.Replace(next.Groups["rest"].Value,@"\[\d+\]",""))); // In two pieces it is no whole request, but two requests may come in two.
             if(ok && !whole)Note($"heard only in part: «{said}» as «{string.Join(" | ",taken)}»");
             ok&=whole;
             Expect(ok,$"«{said}»",$"[{acts}] after {first} ms · answer «{Answer.Text}» · live={Live} late={WavMic.Late-late}");

@@ -44,11 +44,29 @@ internal static class HeardRequest
     /// <summary>"Turn the volume on" is nearly always a misheard "up". It stays when the live reader heard "on" too.</summary>
     internal static string VolumeUp(string careful,string live)=>
         Regex.IsMatch(live,@"\bon\b",RegexOptions.IgnoreCase)?careful:Regex.Replace(careful,@"(?<=\bturn (?:the |my )?volume )on(?=\W*$)","up",RegexOptions.IgnoreCase);
+    /// <summary>"And then God View, then open Notepad": only small words of a video are in front of the name, so the request begins after it.</summary>
+    internal static string AfterName(string text)=>Regex.Replace(text,@"^\W*(?:(?:and|then|so|yes|the|you|it'?s|okay)\b\W*){1,3}god(?:'?s)? ?view\b\W*(?:then\b\W*)?(?=\w)","Godview ",RegexOptions.IgnoreCase);
+    /// <summary>"Minimize crow." Nothing else that sounds like this has a window.</summary>
+    internal static string Chrome(string text)=>Regex.Replace(text,@"(?<=^\W*(?:minimi[sz]e|maximi[sz]e|restore|open|launch|switch to|go to) (?:google )?)(?:crow|crome|krome|chrom|crone)(?=\W*$)","Chrome",RegexOptions.IgnoreCase);
     /// <summary>A no, a stop or a correction in the first reading that the second one lost. It always counts.</summary>
     internal static bool LosesNo(string first,string again){
         static int Count(string text)=>EachWord(text).Count(w=>w is "no" or "nah" or "nope" or "not" or "dont" or "don" or "never" or "nevermind" or "wait" or "stop" or "stopped" or "stob" or "cancel" or "halt" or "hang" or "hold" or
             "quit" or "abort" or "undo" or "oops" or "whoops" or "wrong" or "leave" or "enough" or "quiet" or "hush" or "without" or "actually" or "sorry" or "instead" or "rather" or "meant" or "mean");
         return Count(first)>Count(again);
+    }
+    // A condition, a time, an exception, a question, somebody else's words. Without them it is another sentence.
+    static readonly HashSet<string> sense=[..("if when whenever once unless until till while after before later tomorrow tonight today then hour hours minute minutes second seconds am pm "+
+        "cant cannot wont wouldnt shouldnt couldnt didnt doesnt isnt arent wasnt havent hasnt forget scrap scratch strike changed ignore disregard except but only or maybe "+
+        "did do does how why was were he she they said says say told tell ask asked hate would could should").Split(' ')];
+    /// <summary>
+    /// The second reading, from the first clear word to the last, left out something that was said. Soft words of the person are cut
+    /// away with those of the video. What both first readings heard at the end, or in more than three places, was no leftover.
+    /// </summary>
+    internal static bool LosesSense(string first,string live,string again){
+        string[] a=EachWord(first),l=EachWord(live),o=EachWord(again);
+        if(a.Concat(l).Where(sense.Contains).Distinct().Any(w=>Math.Max(a.Count(x=>x==w),l.Count(x=>x==w))>o.Count(x=>x==w)))return true;
+        if(a.Length>0 && l.Length>0 && o.Length>0 && a[^1]==l[^1] && !o.Contains(a[^1]) && a.Length>o.Length)return true;
+        return a.Distinct().Count(w=>l.Contains(w) && !o.Contains(w))>3;
     }
     /// <summary>The live words from where the request begins in them, or all of them.</summary>
     internal static string WithoutFront(string live,string own){

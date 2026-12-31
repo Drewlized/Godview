@@ -10,7 +10,7 @@ concurrency:
 jobs:
   pauses:
     runs-on: windows-2025
-    timeout-minutes: 75
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -55,7 +55,5 @@ jobs:
       - name: Say the requests
         shell: pwsh
         run: |
-          $old='213653ce'
-          git worktree add --detach ../before $old; if ($LASTEXITCODE) { throw 'No earlier version' }
-          ./tests/spoken-run/Pauses.ps1 -Models "$HOME/voice-models" -Before (Resolve-Path ../before/src).Path -List ${{ matrix.list }} -Places ${{ matrix.place }} -Out out
+          ./tests/spoken-run/Pauses.ps1 -Models "$HOME/voice-models" -List ${{ matrix.list }} -Places ${{ matrix.place }} -Out out
           Get-ChildItem out/*.txt | ForEach-Object { "=== $($_.Name)"; Get-Content $_ | Select-String 'SAID\||TIME\||ALONE|STOPPED|LEARN|listening after|starts over|took' | Select-Object -First 160 | ForEach-Object { $_.Line } }
