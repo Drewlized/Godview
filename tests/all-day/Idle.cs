@@ -26,6 +26,7 @@ public partial class Popup{
 
     async Task<int> IdleRun(){
         double seconds=Day.Minutes>=1?15:3;
+        FollowWindowsMotion.IsChecked=false;Motion.IsChecked=false;SetLook(); // A server has its animations switched off.
         Speak.IsChecked=false;Follow.IsChecked=false;ListeningCue.Enabled=false;
         voice.ResolveDevice=null;brain.SetProfile("Manual","4B");Brain.ReturnAfterMs=0;
         await DayUntil(()=>Apps.CatalogReady,60000);
@@ -73,7 +74,7 @@ public partial class Popup{
             await IdleState("small bar, after other display sizes",seconds,new(1.2,40,8));
             // Last, because nothing here unlocks the computer.
             SmallOrb.Showcase=true;bool asked=LockWorkStation();await Task.Delay(4000);
-            int state=0;SHQueryUserNotificationState(out state);DayLine($"  locking asked {asked}, Windows says {state} (1 is locked or away)");
+            int state=0;SHQueryUserNotificationState(out state);DayLine($"  locking asked {asked}, Windows says {state} (1 is locked or away), told {lockedNow}, screen off {screenOff}, pointer readable {DockArea.GetCursorPos(out _)}, dock clock {dockPoll.IsEnabled} {dockPoll.Interval.TotalMilliseconds}");
             await IdleState("locked, the orb would be moving",seconds,state==1?unseen:null);
         }
         foreach(string bad in idleBad)DayLine("OVER "+bad);
@@ -99,6 +100,7 @@ public partial class Popup{
         using var me=Process.GetCurrentProcess();
         DayLine($"IDLE {name,-42} processor {(idleCycles>0?cpu.ToString("0.000"):"?"),6} % of one | {wakes,6:0.0} wake-ups/s | {drawn,5:0.0} redraws/s | {pictures,5:0.0} orb pictures/s | {me.WorkingSet64>>20} MB, private {me.PrivateMemorySize64>>20} MB");
         DayLine("     threads: "+string.Join(", ",after.Select(t=>(Id:t.Key,N:(t.Value-threads.GetValueOrDefault(t.Key))/took)).Where(t=>t.N>=.5).OrderByDescending(t=>t.N).Take(10).Select(t=>$"{IdleThread((uint)t.Id)} {t.N:0.#}/s")));
+        DayLine("     timers: "+IdleTimers());
         // Who it was. This costs something itself, so it has a time of its own.
         var who=new Dictionary<string,int>();
         void Started(object? s,DispatcherHookEventArgs e){string n=IdleName(e.Operation);who[n]=who.GetValueOrDefault(n)+1;}
@@ -116,6 +118,28 @@ public partial class Popup{
         if(work?.Method.DeclaringType?.DeclaringType==typeof(DispatcherTimer) || work?.Method.Name.Contains("Restart")==true)return "(a timer gets in line)";
         if(work?.Target is DispatcherTimer timer && typeof(DispatcherTimer).GetField("Tick",any)?.GetValue(timer) is Delegate tick)work=tick;
         return work==null?"?":work.Method.DeclaringType?.Name.Replace("<>c__DisplayClass","")+"."+work.Method.Name;
+    }
+    // Every timer that .NET waits for: how often, and whose it is.
+    static string IdleTimers(){
+        const BindingFlags any=BindingFlags.Instance|BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public;
+        object? Of(object? from,string name)=>from?.GetType().GetField(name,any)?.GetValue(from);
+        var list=new List<string>();
+        try{
+            var type=typeof(Timer).Assembly.GetType("System.Threading.TimerQueue");
+            foreach(var queue in (Array)(type?.GetProperty("Instances",any)?.GetValue(null)??Array.Empty<object>()))lock(queue)
+                foreach(string which in new[]{"_shortTimers","_longTimers"})
+                    for(var t=Of(queue,which);t!=null;t=Of(t,"_next")){
+                        uint period=(uint)(Of(t,"_period")??0u),due=(uint)(Of(t,"_dueTime")??0u);
+                        var call=Of(t,"_timerCallback") as Delegate;object? state=Of(t,"_state");
+                        // A waiting Task.Delay: name what goes on after it.
+                        if(state is Task wait)for(int i=0;i<6 && Of(wait,"m_continuationObject") is {} next;i++){
+                            call=(Of(next,"m_action") ?? next) as Delegate??call;
+                            if(call?.Target is Task further)wait=further;else break;
+                        }
+                        list.Add((period is 0 or uint.MaxValue?"once "+due:"every "+period)+" ms "+call?.Method.DeclaringType?.FullName+"."+call?.Method.Name+(call?.Target is {} owner?" ("+owner.GetType().ToString().Split('[').Last()+")":""));
+                    }
+        }catch(Exception e){return e.GetType().Name+" "+e.Message;}
+        return string.Join("; ",list);
     }
     static string IdleOrb(OrbitField orb){
         const BindingFlags any=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
