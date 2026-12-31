@@ -22,6 +22,7 @@
 *.bundle
 *.json
 !docs/roadmap-evidence.json
+!src/skills/*.json
 !docs/skydive-scorecard/runs.json
 *.key
 *.pfx

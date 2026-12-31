@@ -4,7 +4,7 @@ using System.Reflection;
 using System.Runtime.Loader;
 using System.Windows.Forms;
 
-// Usage on Windows 11: ProtectedDesktop <path to DrewOrbit.dll>
+// Usage on Windows 11: ProtectedDesktop <path to Godview.dll>
 // Shows a magenta window with a protected title from a second process for a few
 // seconds. No real window is read, and no picture is saved or sent.
 if(args[0]=="window"){

@@ -37,7 +37,7 @@ public partial class Popup
                         string local=AppPaths.LocalDataRoot;
                         if(string.IsNullOrWhiteSpace(local)||!Path.IsPathFullyQualified(local))
                             throw new IOException("Windows did not provide an absolute local application data directory.");
-                        string staging=Path.Combine(Path.GetFullPath(local),"Drew Orbit","Updates","staging");
+                        string staging=AppPaths.Data(Path.Combine("Updates","staging"));
                         string staged=await AppUpdates.DownloadVerifiedAsync(package,staging,request.Token);
                         if(request.IsCancellationRequested)return;
                         var open=MessageBox.Show(this,"The package was downloaded and its size and SHA-256 were verified. It is staged at:\n"+staged+"\n\nIt has not been installed. Open the official release page?",title,MessageBoxButton.YesNo,MessageBoxImage.Information);

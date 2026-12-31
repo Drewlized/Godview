@@ -9,10 +9,10 @@ if (!$DisposableWindowsAccount -and $env:GITHUB_ACTIONS -ne 'true') {
     throw 'Run only in a disposable Windows test account or isolated VM. Do not use a live Godview installation.'
 }
 $app = (Resolve-Path -LiteralPath $AppDirectory).Path
-$exe = Join-Path $app 'DrewOrbit.exe'
+$exe = Join-Path $app 'Godview.exe'
 if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Missing published executable' }
 function Assert-NoGodview {
-    if (@(Get-Process -Name DrewOrbit -ErrorAction SilentlyContinue).Count -gt 0) {
+    if (@(Get-Process -Name Godview,DrewOrbit -ErrorAction SilentlyContinue).Count -gt 0) {
         throw 'Another Godview process is running. No command was dispatched.'
     }
 }

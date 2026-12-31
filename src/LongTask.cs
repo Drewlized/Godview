@@ -94,6 +94,12 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
             return "Too few of those steps changed anything, so I didn’t go on.";
         return null;
     }
+    /// <summary>The model failed in the middle of a job. Nothing of it is tried again, so the person hears how far it came.</summary>
+    internal static string Unfinished(IReadOnlyList<string> steps,string why){
+        const int Told=3;
+        return (steps.Count==1?"I did one step: ":steps.Count<=Told?$"I did {steps.Count} steps: ":$"I did {steps.Count} steps. The last ones: ")+
+            string.Join("; ",steps.TakeLast(Told).Select(s=>s.TrimEnd('.')))+". The rest isn’t done. "+why;
+    }
     static string Steps(int n)=>n==1?"one step":n+" steps";
 
     /// <summary>

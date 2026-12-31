@@ -4,7 +4,7 @@ using System.Reflection;
 // Replies to an open question, read by the compiled application. No window, sound or input is used.
 int failed=0;
 void Check(bool ok,string name){Console.WriteLine((ok?"PASS ":"FAIL ")+name);if(!ok)failed++;}
-var rules=Assembly.LoadFrom(Path.GetFullPath(Path.Combine(args[0],"DrewOrbit.dll"))).GetType("DrewOrbit.HeardRequest",true)!;
+var rules=Assembly.LoadFrom(Path.GetFullPath(Path.Combine(args[0],"Godview.dll"))).GetType("DrewOrbit.HeardRequest",true)!;
 bool Ask(string name,params object[] a)=>rules.GetMethod(name,BindingFlags.Static|BindingFlags.NonPublic) is { } m && (bool)m.Invoke(null,a)!;
 
 foreach(string text in new[]{"don't close it","Don’t close it.","No no, don't close it.","wait, do not delete that","I said don't close Chrome","never remove this","please don't you dare close it","oh no, don't close it",

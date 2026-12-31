@@ -35,10 +35,13 @@ if((Get-Code 'ReplyChangeTurn.cs').Contains('bool FloatsNow=>')){
     Set-Stub 'ReplyChangeTurn.cs' 'string Restyle(' 'SpokenProbe.Act("answer:"+change.Kind+(change.Value==""?"":":"+change.Value));World.Floats=true;return note;'
     Set-Stub 'ReplySettings.cs' 'bool SaveReply(ReplyChoice choice)' 'return true;'
     # The probe runs as a trial, and a trial has no floating answer.
-    $gate=[regex]'!fieldMode(\)\{\s+if\(!conversationOnly && request!=1 && ReplyChangeTurn\()'
+    $gate=[regex]'!fieldMode(\)\{(?:(?!!fieldMode)[\s\S]){0,900}?if\(!conversationOnly && request!=1 && ReplyChangeTurn\()'
     if($gate.Matches((Get-Code 'Popup.cs')).Count -ne 1){throw 'Update the probe: the floating answer in Popup.cs'}
     $code['Popup.cs']=$gate.Replace($code['Popup.cs'],'true$1')
 }
+if(Test-Path "$work/SeveralTurn.cs"){Set-Stub 'SeveralTurn.cs' 'internal static bool ShowsOpened(' 'return World.Now.At(h) is {} w && (opened.Kind!=PartKind.App || World.Now.Is(opened.Name,(int)h));';Set-Once 'SeveralTurn.cs' 'internal static (nint Window,string Title) FrontTitle(){var h=GetForegroundWindow();' 'internal static (nint Window,string Title) FrontTitle(){nint h=World.Now.Front;';Set-Once 'SteeringWindow.cs' 'internal static IntPtr Front()=>SpokenProbe.Window!=0?SpokenProbe.Window:' 'internal static IntPtr Front()=>SpokenProbe.Window!=0?World.Now.Front:'}
+# The probe runs as a trial, and a trial does one request at a time.
+if((Get-Code 'Popup.cs').Contains('!mine && !presses && !check && !fieldMode')){Set-Once 'Popup.cs' '!mine && !presses && !check && !fieldMode' '!mine && !presses && !check'}
 # The clock can be moved on between turns.
 foreach($file in Get-ChildItem $work -File -Filter '*.cs'){
     if($file.Name -in 'Harness.cs','WindowsStub.cs','FilesStub.cs','Flow.cs','World.cs'){continue}
