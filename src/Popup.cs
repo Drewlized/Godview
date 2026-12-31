@@ -1313,10 +1313,11 @@ public partial class Popup : Window
         {
             TraceStep("error "+ex.GetType().Name);HistoryEnded(traceId,TaskOutcome.Failed);
             if(ex is InvalidOperationException)RecordStop(ex);
-            string problem=ex is TimeoutException or OperationCanceledException?"That took too long. Please try again.":ex is JsonException?NoSafeStep(text,target):ex.Message;
+            bool timeout=ShowTimeout(ex);
+            string problem=timeout?"That took too long. Please try again.":ex is JsonException?NoSafeStep(text,target):ex.Message;
             Thread(text??"Voice input",mine?PartFailed(problem):problem);
             needsAi=AiMissing && ex.GetBaseException() is FileNotFoundException;
-            if(!needsAi)BarAnswers(ex is TimeoutException or OperationCanceledException?"That took too long":"Stopped · "+ex.Message);
+            if(!needsAi)BarAnswers(timeout?"That took too long":"Stopped · "+ex.Message);
         }
         finally
         {
@@ -1335,6 +1336,7 @@ public partial class Popup : Window
             }
         }
     }
+    internal static bool ShowTimeout(Exception error)=>error is TimeoutException or (OperationCanceledException and not Brain.ProviderChangedException);
     internal static string? Diagnostic(string cmd)=>cmd switch {
         "run ipconfig" or "run ip config" or "run ip configuration"=>"ipconfig",
         "run whoami" or "run who am i"=>"whoami", "run hostname" or "run host name"=>"hostname",

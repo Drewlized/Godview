@@ -14,6 +14,14 @@ namespace DrewOrbit;
 // Offline, silent integration tests. No user windows, devices, global input or real desktop actions.
 public partial class Popup
 {
+    sealed class PendingProvider:System.Net.Http.HttpMessageHandler{
+        internal readonly TaskCompletionSource Entered=new(TaskCreationOptions.RunContinuationsAsynchronously);
+        protected override async Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request,CancellationToken token){
+            Entered.TrySetResult();
+            await Task.Delay(System.Threading.Timeout.Infinite,token).ConfigureAwait(false);
+            throw new InvalidOperationException("Unreachable");
+        }
+    }
     sealed class ProviderStub:System.Net.Http.HttpMessageHandler
     {
         protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request,CancellationToken ct)
@@ -1478,25 +1486,52 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                     foreach(bool returnToLocal in new[]{false,true}){
                         await modelGate.WaitAsync();
                         int streamed=0;
-                        Task<string> pendingView;
+                        bool discarded=false;
                         try{
-                            pendingView=switching.Ask("What is this?","AA==",_=>streamed++,default);
+                            var pendingView=switching.Ask("What is this?","AA==",_=>streamed++,default);
                             Assert(!pendingView.IsCompleted,"Screen question is waiting for model selection");
+                            var switchWatch=Stopwatch.StartNew();
                             switching.Use(free); // Window sharing disabled even if the guard regresses.
                             if(returnToLocal)switching.Use(null);
+                            try{await pendingView.WaitAsync(TimeSpan.FromSeconds(3));}
+                            catch(Brain.ProviderChangedException ex){discarded=!ShowTimeout(ex);}
+                            Assert(discarded && modelGate.CurrentCount==0,$"Provider change releases the queued question before model admission, round trip={returnToLocal}, {switchWatch.Elapsed.TotalMilliseconds:F2} ms");
                         }finally{modelGate.Release();}
-                        bool discarded=false;
-                        try{await pendingView.WaitAsync(TimeSpan.FromSeconds(3));}
-                        catch(OperationCanceledException ex)when(ex.Message=="Provider changed."){discarded=true;}
                         Assert(discarded && streamed==0 && modelGate.CurrentCount==1 && switching.CloudNotice==null,
                             returnToLocal?"Provider round trip retires queued pixels":"Queued local pixels cannot follow a provider switch");
                         switching.Use(null);
                     }
+                    using(var caller=new CancellationTokenSource()){
+                        var currentChoice=switching.Selection;
+                        await modelGate.WaitAsync();
+                        try{
+                            var waiting=switching.Ask("Question",null,_=>{},caller.Token);
+                            caller.Cancel();
+                            try{await waiting.WaitAsync(TimeSpan.FromSeconds(3));}catch(OperationCanceledException){}
+                            using var nextRequest=currentChoice.Bind(default);
+                            Assert(waiting.IsCanceled && !nextRequest.IsCancellationRequested && modelGate.CurrentCount==0,
+                                "Caller cancellation leaves the provider available for another turn");
+                        }finally{modelGate.Release();}
+                    }
+                    Assert(ShowTimeout(new TimeoutException()) && ShowTimeout(new OperationCanceledException()),"Timeout feedback preserved for existing deadlines");
                     var freshChoice=switching.Selection;
                     switching.RequireSelection(freshChoice);
                     switching.Use(oa);
                     var firstChoice=switching.Selection;
-                    switching.Use(claude);switching.Use(oa);
+                    var pendingHandler=new PendingProvider();
+                    using(var pendingHttp=new System.Net.Http.HttpClient(pendingHandler){BaseAddress=new Uri("https://test.invalid/")})
+                    using(var bound=firstChoice.Bind(default)){
+                        int replies=0;
+                        var sending=Brain.Complete(pendingHttp,oa.Payload(new(),false),_=>replies++,bound.Token);
+                        await pendingHandler.Entered.Task.WaitAsync(TimeSpan.FromSeconds(3));
+                        var httpSwitchWatch=Stopwatch.StartNew();
+                        switching.Use(claude);switching.Use(oa);
+                        try{await sending.WaitAsync(TimeSpan.FromSeconds(3));}catch(OperationCanceledException){}
+                        Assert(sending.IsCanceled && bound.IsCancellationRequested && replies==0,$"Provider round trip cancels pending HTTP before headers, {httpSwitchWatch.Elapsed.TotalMilliseconds:F2} ms");
+                        bool refused=false;
+                        try{using var lateRequest=firstChoice.Bind(default);}catch(Brain.ProviderChangedException){refused=true;}
+                        Assert(refused,"Retired provider cannot accept another request");
+                    }
                     bool expiredChoice=false;
                     try{switching.RequireSelection(firstChoice);}catch(OperationCanceledException){expiredChoice=true;}
                     Assert(expiredChoice && switching.Online==oa,"Returning to the identical provider instance cannot revive a capture");

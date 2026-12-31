@@ -175,18 +175,44 @@ internal sealed class Brain : IDisposable
         return "Local inference · No API credits. Model sizes show disk usage."+measurements;
     }
     // Even switching away and back to the same model retires pending requests.
+    internal sealed class ProviderChangedException() : OperationCanceledException("The AI provider changed. Please ask again.") {}
     internal sealed class ProviderChoice(Remote? provider){
         internal Remote? Provider {get;}=provider;
+        readonly object gate=new();
+        CancellationTokenSource? lifetime=new();
+
+        internal CancellationTokenSource Bind(CancellationToken caller){
+            lock(gate){
+                caller.ThrowIfCancellationRequested();
+                if(lifetime==null)throw new ProviderChangedException();
+                return CancellationTokenSource.CreateLinkedTokenSource(caller,lifetime.Token);
+            }
+        }
+
+        // Close admission before starting cancellation. A blocked HTTP callback
+        // must not stall the provider picker or race disposal of the source.
+        internal async Task Retire(){
+            CancellationTokenSource? source;
+            lock(gate){source=lifetime;lifetime=null;}
+            if(source==null)return;
+            try{await source.CancelAsync().ConfigureAwait(false);}
+            catch(AggregateException ex){Trace.TraceWarning("Provider cancellation callbacks failed: "+ex.InnerExceptions.Count);}
+            finally{source.Dispose();}
+        }
     }
-    volatile ProviderChoice selection=new(null);
-    internal ProviderChoice Selection=>selection;
-    public Remote? Online=>selection.Provider;
+    ProviderChoice selection=new(null);
+    internal ProviderChoice Selection=>Volatile.Read(ref selection);
+    public Remote? Online=>Selection.Provider;
     internal void RequireSelection(ProviderChoice expected){
-        if(!ReferenceEquals(expected,selection))throw new OperationCanceledException("Provider changed.");
+        if(!ReferenceEquals(expected,Selection))throw new ProviderChangedException();
     }
     public bool OnlineVision=>Online is {Vision:true,AllowWindow:true};
     public string? CloudNotice;
-    public void Use(Remote? next){selection=new(next);CloudNotice=null;history.Clear();cloudHistory.Clear();}
+    public void Use(Remote? next){
+        var previous=Interlocked.Exchange(ref selection,new ProviderChoice(next));
+        CloudNotice=null;history.Clear();cloudHistory.Clear();
+        _=previous.Retire();
+    }
     readonly List<(string q,string a)> cloudHistory=new();
     public string ResponseStyle {get;set;}="";
     internal ReplyMemory? Preferences {get;set;}
@@ -503,6 +529,17 @@ internal sealed class Brain : IDisposable
     async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false,bool windows=false,string? screen=null,bool pick=false)
     {
         var destination=Selection;
+        using var requestLifetime=destination.Bind(token);
+        try{
+            return await GenerateSelected(destination,prompt,picture,stream,requestLifetime.Token,planner,route,localFrame,goal,offlineOnly,windows,screen,pick);
+        }catch(OperationCanceledException)when(!token.IsCancellationRequested && !ReferenceEquals(destination,Selection)){
+            throw new ProviderChangedException();
+        }
+    }
+
+    async Task<string> GenerateSelected(ProviderChoice destination,string prompt,string? picture,Action<string> stream,CancellationToken token,
+        string? planner,bool route,bool localFrame,string goal,bool offlineOnly,bool windows,string? screen,bool pick)
+    {
         bool local=destination.Provider==null;
         bool adaptive=local && Profile=="Balanced";
         if(adaptive)await switching.WaitAsync(token);
@@ -674,7 +711,7 @@ internal sealed class Brain : IDisposable
             var sample=new BrainInferenceTiming(wanted,payloadBuildMs,timing.TimeToFirstContentMs,timing.StreamMs,timing.TotalMs,timing.ContentChunks,timing.OutputCharacters,timing.Outcome,cpuMs,workingSetBefore,workingSetAfter,timing.Decode);
             Volatile.Write(ref latestInference,sample);
             if(sample.Outcome=="complete")completedRequests.GetOrAdd(wanted,_=>new BrainTimingWindow()).Add(sample.TotalMs);
-        },timeout:wanted=="27B"?TimeSpan.FromSeconds(180):null,requestContext:()=>RequestContext(requestGeneration,measured),partial:planner==null || screen!=null);
+        },timeout:wanted=="27B"?TimeSpan.FromSeconds(180):null,requestContext:()=>ReferenceEquals(destination,Selection)?RequestContext(requestGeneration,measured):"provider change",partial:planner==null || screen!=null);
         }catch(Exception e)when(onCard && !token.IsCancellationRequested){
             // An engine that lost the card fails every later request, so it has to go.
             if(CurrentRequest() && (e is EngineFaultException || await Ended(measured)) && CurrentRequest())GraphicsGuard.EngineLost();
@@ -865,7 +902,7 @@ internal sealed class Brain : IDisposable
             startup=null;
         }
     }
-    public void Dispose(){ history.Clear(); cloudHistory.Clear(); Release("application shutdown"); }
+    public void Dispose(){ Use(null); Release("application shutdown"); }
 }
 
 
