@@ -122,7 +122,7 @@ internal static class EverydayTrial
     internal static string Said(string file,string args){
         try{using var p=Process.Start(new ProcessStartInfo(file,args){RedirectStandardOutput=true,UseShellExecute=false,CreateNoWindow=true})!;string s=p.StandardOutput.ReadToEnd();p.WaitForExit(5000);return s;}catch(Exception e){return e.GetType().Name;}
     }
-    static string[] Files()=>new[]{"Pictures","Desktop","Documents","Videos","Downloads"}.Select(f=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),f)).Where(Directory.Exists).SelectMany(f=>Directory.EnumerateFileSystemEntries(f,"*",SearchOption.AllDirectories)).ToArray();
+    static string[] Files()=>new[]{"Pictures","Desktop","Documents","Videos","Downloads"}.Select(f=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),f)).Where(Directory.Exists).SelectMany(f=>Directory.EnumerateFileSystemEntries(f,"*",new EnumerationOptions{RecurseSubdirectories=true,IgnoreInaccessible=true,AttributesToSkip=FileAttributes.ReparsePoint|FileAttributes.System})).ToArray();
     internal sealed record State(Dictionary<nint,(string Name,string At)> Windows,nint Front,Dictionary<string,object> Values,string Layout,string Outside,string[] Files);
     internal static State See()=>new(All().ToDictionary(h=>h,h=>(ProcessOf(h)+" “"+Cut(Title(h),50)+"”",Where(h))),GetForegroundWindow(),Values(),Layout(),Outside(),Files());
     internal static string[] Changes(State a,State b){
