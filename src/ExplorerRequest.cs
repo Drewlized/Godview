@@ -21,6 +21,8 @@ internal sealed record FileSet(string Which)
     internal DateTime? To{get;init;}
     internal long? Over{get;init;}
     internal long? Under{get;init;}
+    internal int Year{get;init;}             // all of this year
+    internal bool Taken{get;init;}           // "taken in 2025" is about the day of the picture, not of the file
     internal string Order{get;init;}="";     // newest, oldest, largest, smallest, first, last
     internal int Take{get;init;}
     internal int Exactly{get;init;}          // "the three PDFs": another number needs a question
@@ -317,11 +319,16 @@ internal static class ExplorerRequest
             return "";});
         int exactly=0;
         if(order=="")r=Regex.Replace(r,@"^ (?:(?:all|the|my|all the|all my) )?(?<n>[2-9]|\d{2,3}|two|three|four|five|six|seven|eight|nine|ten) (?=[^ ].*s )",x=>{exactly=Number(x.Groups["n"].Value);return " ";});
+        bool taken=Regex.IsMatch(r," (?:taken|shot)(?: (?:in|on|from|during|since|before|after|between|last|this|yesterday|today) )");
+        if(taken)r=Regex.Replace(r," (?:(?:that|which) )?(?:(?:i|we|were|was|are|is|have been|have|has been) )*(?:taken|shot)(?= )","");
+        int year=0;
         if(from==null && to==null){
             // Without a verb such as "changed", dates mean the last change.
             r=Regex.Replace(r,@" (?:(?:that|which) )?(?:(?:i|were|was|are|is|have been|got) )*(?:changed|modified|edited|saved|downloaded|created|made|added|updated|dated)(?= )","");
             var time=FileRequest.Time(ref r,now);
             (from,to)=(time.From,time.To);
+            // "From 2025" is a whole year. "Taxes 2025" is a name.
+            if(from==null && to==null)r=Regex.Replace(r,@" (?:in|from|of|during) (?:the year )?(?<y>(?:19|20)\d\d)(?= )",x=>{year=int.Parse(x.Groups["y"].Value,CultureInfo.InvariantCulture);from=new(year,1,1);to=new(year+1,1,1);return "";});
         }
         else if(to==DateTime.MaxValue)to=null;
         if(Regex.IsMatch(r," (?:before|after|between|since|older|newer|larger|smaller|bigger) "))return null;
@@ -342,7 +349,7 @@ internal static class ExplorerRequest
         if(take==0 && order!="")take=plural && order is not ("first" or "last")?0:1;
         // "The newest files" has no number, so it can't be carried out as said.
         if(order!="" && take==0)return null;
-        return new("all"){Kind=kind,Terms=terms.Distinct().ToArray(),Prefix=prefix,From=from,To=to,Over=over,Under=under,Order=order,Take=take,Exactly=exactly,One=!plural && !all && take==0,Except=except,Place=where};
+        return new("all"){Kind=kind,Terms=terms.Distinct().ToArray(),Prefix=prefix,From=from,To=to,Taken=taken,Year=year,Over=over,Under=under,Order=order,Take=take,Exactly=exactly,One=!plural && !all && take==0,Except=except,Place=where};
     }
 
     /// <summary>Why a name can't be used, or null. A name comes from speech, so it is checked like any other input.</summary>

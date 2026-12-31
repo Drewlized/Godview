@@ -37,15 +37,18 @@ public partial class Popup
             others.Add(w.Kind=="web page"?new{title=w.Title,kind=w.Kind}:await Shown(w,false));
         string prompt=JsonSerializer.Serialize(new{request=q,windowInFront=shownFront??"none",openWindows=others},new JsonSerializerOptions{Encoder=System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping});
         var facts=new JobPlan.Seen([..seen.Where(w=>w.Title!="").Select(w=>w.Title).Distinct()],[..texts],boxes,front.Kind??"");
-        PlainStep[] steps=[];string why="";
+        PlainStep[] steps=[];string why="";string? doubt=null;
         for(int turn=0;turn<2;turn++){
             State(2,"Thinking");
             string answer=await brain.PlainSteps(JobPlan.Rules,turn==0?prompt:prompt+"\nYour last answer can't be used: "+why+" Correct it.",token,q);
             token.ThrowIfCancellationRequested();
             (steps,why)=JobPlan.Read(answer,q,facts);
             Flow(traceId,"plain steps "+(why!=""?"not used: "+Regex.Replace(why,"“[^”]*”","…"):string.Join("+",steps.Select(s=>s.Do))));
+            doubt=JobPlan.Doubt(why)??doubt;
             if(why=="")break;
         }
+        // Another way would lose the same condition, only without anyone noticing.
+        if(steps.Length==0 && doubt!=null)return doubt;
         // An answer from half of a text would look complete and be wrong.
         if(steps.Length==0 || cut && steps.Any(s=>s.Do is "note" or "line" or "append"))return null;
         if(steps.Any(JobPlan.Edits) && front.Kind!="text file")return null;
@@ -163,6 +166,7 @@ public partial class Popup
         }
         if(saves){
             var kept=await SaveStep(q,new("","",true),target,"Saving",token);
+            if(kept.Saved)SavesAgain(target);
             said+=kept.Saved?kept.Text:"It isn’t saved. "+kept.Text;
         }
         // The new thing comes into view, as it would when a person makes it.

@@ -77,9 +77,10 @@ public partial class Popup
         }
         if(target==0 || await Text() is not {} text)return null;
         string said="";
+        UndoLog.Begin(TaskHistoryRules.Keep(q).Text);
         for(int i=0;i<parts.Length;i++){
             await TaskCheckpoint(token);
-            string? done=await EditTurn(parts[i],false,target,token);
+            string? done=await EditTurn(parts[i],false,target,token,true);
             string? now=await Text();
             if(done==null || now==null || now==text)return (said+(done??$"I can’t tell how to do this part: “{parts[i]}”.")+(i+1<parts.Length || WholeJob.Save(q)!=null?" I stopped there.":"")).Trim();
             said+=done+" ";text=now;
@@ -87,7 +88,21 @@ public partial class Popup
         if(WholeJob.Save(q) is not {} saving)return said.Trim();
         if(Navigate.IsChecked!=true)await Review(q,saving.Name==""?"Save it?":$"Save it as “{saving.Name}”?","Save",token);
         var kept=await SaveStep(q,saving,target,"Saving",token);
+        if(kept.Saved && saving.Name=="")SavesAgain(target);
+        else if(kept.Saved)UndoLog.Add(new("none",$"saved it as “{saving.Name}”",Why:"that file stays"));
         return said+(kept.Saved?kept.Text:"It isn’t saved. "+kept.Text);
+    }
+    /// <summary>
+    /// Stands before the changes of a job, so it comes last when the job is put back: the old text is saved again, and the file is as it was too.
+    /// </summary>
+    static void SavesAgain(IntPtr h){
+        var job=UndoLog.Current;
+        UndoLog.Last(new("setting","saved the file"){Back=ct=>Task.Run(()=>{
+        // When the text could not go back, the person has written on. Saving that is up to them.
+        if(job==null || job.Steps.Any(s=>s.Kind=="text"))return "it holds what you wrote since";
+        try{return Desktop.SaveNow(h,"","",()=>{},ct).Saved?null:"the old text is back in the window but not saved";}
+        catch(Exception e)when(e is InvalidOperationException or System.ComponentModel.Win32Exception or System.Windows.Automation.ElementNotAvailableException or System.Runtime.InteropServices.COMException && e is not OperationCanceledException){return "the old text is back in the window but not saved";}
+        },ct)});
     }
     async Task<(bool Saved,string Text)> SaveStep(string goal,WholeJob.Saving saving,IntPtr h,string step,CancellationToken token,Action? sending=null){
         await TaskCheckpoint(token);RequireReadyToDispatch();
@@ -98,6 +113,11 @@ public partial class Popup
     /// <summary>Does what needs no planning first: the Settings page, the app to open, and reading what the request points at.</summary>
     async Task<string> WholeTurn(string q,IntPtr target,CancellationToken token,int traceId){
         var job=new LongTask();
+        try{return await WholeSteps(q,target,token,traceId,job);}
+        // A press has no way back. When other parts of the job can be undone, the undo says what stays.
+        finally{if(job.Pressed!="" && UndoLog.Current?.Steps.Any(s=>s.CanGoBack)==true)UndoLog.Add(new("none","pressed "+job.Pressed));}
+    }
+    async Task<string> WholeSteps(string q,IntPtr target,CancellationToken token,int traceId,LongTask job){
         await Desktop.FrontSettles(token);
         if(WholeJob.Reply(q) is {} reply && target!=0){
             if(await Task.Run(()=>Desktop.AnswerBox(target,q),token) is not {} box)return $"I can’t find one empty box for a reply in “{Desktop.Name(target)}”. Click into the box, then ask again. I didn’t send anything.";

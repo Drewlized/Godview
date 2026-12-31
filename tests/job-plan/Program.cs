@@ -57,6 +57,47 @@ Check(Do("copy the newest file in taxes and call it final",Files("copy","newest 
 Fresh();Put("documents/Taxes/a.txt");Put("desktop/Taxes/b.txt");
 Check(Do("copy the newest file in taxes and call it final",Files("copy","newest file","taxes","same folder","final")).Contains("more than one") && All()=="desktop/Taxes/b.txt, documents/Taxes/a.txt","two folders with one name are asked about");
 
+// A condition that the plan lost, in the person's own words, or nothing.
+void Leaves(string goal,string which,string around,string? lost){string? got=Conditions.Unmet(goal,which,around);Check(lost==null?got==null:got!=null && got.Contains(lost,StringComparison.OrdinalIgnoreCase),$"{goal} [{which}] left out: {got??"nothing"}");}
+Leaves("Move all the pictures from Unsorted that were taken in 2025 into a folder called 2025 Trips.","all pictures","2025 Trips Unsorted","taken in 2025");
+Leaves("Move all the pictures from Unsorted that were taken in 2025 into a folder called 2025 Trips.","all pictures taken in 2025","2025 Trips Unsorted",null);
+Leaves("Put all the PDFs except the contracts into a folder called Papers","all PDFs","Papers","contracts");
+Leaves("Put all the PDFs except the contracts into a folder called Papers","all PDFs except contracts","Papers",null);
+Leaves("move only the red photos to my desktop","all photos","desktop","red");
+Leaves("move the photos of Ben to the desktop","all photos","desktop","Ben");
+Leaves("move the photos of Ben to the desktop","photos of Ben","desktop",null);
+Leaves("copy the blurry pictures into a new folder","all pictures","new folder","blurry");
+Leaves("Put my videos that are bigger than 100 MB on the desktop","all videos","desktop","bigger than 100 MB");
+Leaves("Put my videos that are bigger than 100 MB on the desktop","videos bigger than 100 mb","desktop",null);
+Leaves("move everything older than a month into Old","all files","Old","older than a month");
+Leaves("move my downloads from last week to documents","all files","documents downloads","last week");
+Leaves("Move the photos to Trips, but not the ones with Anna","all photos","Trips","Anna");
+Leaves("Move the photos to Trips but leave the ones from May where they are","all photos","Trips","May");
+Leaves("Put the pictures I like into a folder called Best","all pictures","Best","I like");
+Leaves("My downloads are a mess, put all the pictures in their own folder.","all pictures","Pictures here Downloads",null);
+Leaves("Find the newest file in reports, make a copy and call it final.","newest file","final reports",null);
+Leaves("ok so those screenshots in here, I don't need them mixed in, chuck them into a folder called Shots","all screenshots","Shots Pictures",null);
+Leaves("get the two biggest files out of here and onto the desktop","2 largest files","desktop",null);
+Leaves("take the last three photos from my pictures and put copies in a folder called Best","newest three photos","Best pictures",null);
+Leaves("Give all these holiday pictures a proper name, like holiday one, two, three, oldest first.","all pictures","holiday Holiday",null);
+Leaves("Pack the invoices from November together so I can send them to someone.","all invoices from november","Invoices",null);
+Leaves("Pack the invoices from November together so I can send them to someone.","all invoices","Invoices","November");
+Leaves("rename the photos in here beach 1, beach 2 and so on with the newest first","all photos","beach Beach",null);
+Leaves("zip up the three newest photos in here for me and call it best ones","3 newest photos","best ones",null);
+Leaves("Turn that upside down but keep the old one, and move the photos to Trips","all photos","Trips",null);
+Leaves("move the pictures to Trips and leave the PDFs alone","all pictures","Trips",null);
+Fresh();foreach(string f in new[]{"2025-07-14 beach.jpg","2024-12-25 family.jpg","2025-11-30 market.jpg"})Put("pictures/Unsorted/"+f);
+told=Do("Move all the pictures from Unsorted that were taken in 2025 into a folder called 2025 Trips.",Files("move","all pictures taken in 2025","unsorted",name:"2025 Trips"));
+Check(All()=="pictures/Unsorted/2024-12-25 family.jpg, pictures/Unsorted/2025 Trips/2025-07-14 beach.jpg, pictures/Unsorted/2025 Trips/2025-11-30 market.jpg","only the pictures of that year: "+told+" | "+All());
+Fresh();Put("documents/Bills/gas 2025.pdf");Put("documents/Bills/gas 2024.pdf");Put("documents/Bills/scan.pdf");File.SetLastWriteTime(Path.Combine(root,"documents/Bills/scan.pdf"),new DateTime(2025,5,1));
+told=Do("Move the PDFs from 2025 in bills to a folder called Old",Files("move","all PDFs from 2025","bills",name:"Old"));
+Check(All()=="documents/Bills/Old/gas 2025.pdf, documents/Bills/Old/scan.pdf, documents/Bills/gas 2024.pdf","a year by the name, or by the day of the file: "+told+" | "+All());
+Fresh();Put("pictures/Unsorted/2025-07-14 beach.jpg");Put("pictures/Unsorted/dog.jpg");
+told=Do("Move the pictures from Unsorted that were taken in 2025 into a folder called 2025 Trips.",Files("move","all pictures taken in 2025","unsorted",name:"2025 Trips"));
+Check(told.StartsWith("SAID") && told.Contains("dog") && !All().Contains("2025 Trips"),"a picture without a day: nothing moves: "+told);
+
+string shot=Put("pictures/a.jpg");File.WriteAllText(shot,"..Exif..2026:01:03 10:00:00..2025:07:14 09:30:00..");Check(Conditions.Day(shot)==new DateTime(2025,7,14) && Conditions.Day(Put("pictures/b.jpg"))==null,"the day a camera wrote into a picture");
+Check(Conditions.Places("Change Tuesday to Thursday everywhere in here except the title, and tell me")=="except the title" && Conditions.Places("change red to green but only in the second part")!=null && Conditions.Places("Change Monday to Friday and save it")==null,"places a change leaves alone");
 Fresh();told=Do("x",new("note"){Name="call list",Place="desktop",Text="555 0171\n555 0128"});
 Check(File.ReadAllText(Path.Combine(root,"desktop/call list.txt"))=="555 0171\r\n555 0128\r\n","a note: "+told);
 Do("x",new("note"){Name="call list",Place="desktop",Text="new"});

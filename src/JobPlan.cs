@@ -141,6 +141,10 @@ internal static class JobPlan
         return bad!=""?null:done.Contains("{{")?null:done;
     }
 
+    /// <summary>How a refused answer begins when it left out a condition of the request.</summary>
+    internal const string Unsure="The step leaves out “";
+    /// <summary>What the person hears then. Nothing was changed.</summary>
+    internal static string? Doubt(string why)=>why.StartsWith(Unsure,StringComparison.Ordinal)?$"I’m not sure what “{why[Unsure.Length..].Split('”')[0]}” leaves out, so I changed nothing. Can you say it in other words?":null;
     static bool Said(string value,string goal){
         var numbers=Numbers(goal);
         return Regex.Matches(value,@"[\p{L}\p{N}@.+-]+").All(w=>w.Value.Trim('.','-') is not {Length:>0} word || Regex.IsMatch(goal,@"(?<![\p{L}\p{N}])"+Regex.Escape(word)+@"(?![\p{L}\p{N}])",Loose) ||
@@ -189,6 +193,8 @@ internal static class JobPlan
     internal static (PlainStep[] Steps,string Why) Read(string json,string goal,Seen seen){
         (PlainStep[],string) No(string why)=>([],why);
         var steps=new List<PlainStep>();
+        // A condition that got lost would touch files nobody meant.
+        string? Lost(string which,string around)=>Conditions.Unmet(goal,which,around+" "+seen.Front+" "+(seen.Titles.FirstOrDefault()??""));
         try{
             using var doc=JsonDocument.Parse(json);
             if(doc.RootElement.ValueKind!=JsonValueKind.Object || !doc.RootElement.TryGetProperty("steps",out var list) || list.ValueKind!=JsonValueKind.Array)return No("The answer was no list of steps.");
@@ -307,6 +313,7 @@ internal static class JobPlan
                         if(Regex.Match(goal,@"\b(?:from|of|in) (?:the month of )?(?<m>january|february|march|april|may|june|july|august|september|october|november|december)\b(?! \d)",Loose) is {Success:true} month && !Regex.IsMatch(which,@"\b"+month.Groups["m"].Value+@"\b",Loose))which+=" from "+month.Groups["m"].Value;
                         // "Beach 1, beach 2 and so on": the name is in there.
                         if(action=="rename" && Regex.Match(goal,@"\b(?:(?:like|to|as|them|here|call|name|rename|these|those) )*(?<n>[\p{L}]+(?: [\p{L}]+)?) (?:1|one),? (?:and )?(?:\k<n> )?(?:2|two)\b",Loose) is {Success:true} way && !name.StartsWith(way.Groups["n"].Value,StringComparison.OrdinalIgnoreCase))name=way.Groups["n"].Value;
+                        if(action!="recycle" && Lost(which,name+" "+to+" "+Say(e,"in")) is {} left)return No(Unsure+left+"”. Write it into “which” in the person’s words.");
                         if(action=="recycle"){
                             // Only what was singled out. "All" and "these" have their own way, which this one is not.
                             if(!Regex.IsMatch(goal,@"\bget rid of (?:it|that|this)(?: one)?\b",Loose))return No("The request does not ask to get rid of a file.");
@@ -377,6 +384,8 @@ internal static class JobPlan
             }
             // The total goes before the rest is sorted.
             steps=[..steps.OrderBy(s=>s.Do!="remove" || !steps.Any(o=>o.Do=="sort"))];
+            // "Everywhere except in the second part": only the title can stay out of a change.
+            if(steps.FirstOrDefault(s=>Edits(s) && s.Do!="line") is {} edit && Conditions.Places(goal) is {} spared && !((edit.ButTitle || edit.Do=="sort") && Regex.IsMatch(spared,@"\b(?:title|heading|headline|first line|top line)\b",Loose)))return No(Unsure+spared+"”.");
             if(steps.Count==0 && extra!="")return No(extra);
             return steps.Count>8?No("Too many steps."):([..steps],"");
         }catch(Exception e)when(e is JsonException or InvalidOperationException){return No("The answer was not readable.");}

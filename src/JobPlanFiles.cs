@@ -206,6 +206,11 @@ internal sealed class PlainFiles(IExplorer explorer,nint front,string goal,DateT
             if(marked.Length>0){jobs=new ExplorerJobs(explorer,front);at=null!;}
             else set=new("all");
         }
+        // "Taken in 2025" needs a day of the picture itself. The day of the file says when it was copied.
+        if(set.Taken && at!=null){
+            var open=ExplorerJobs.Match(set with{From=null,To=null,Taken=false},Directory.EnumerateFiles(folder).Take(5000).ToArray(),null).Paths.Where(f=>Conditions.Day(f)==null).ToArray();
+            if(open.Length>0)return DirectStep.Say($"{ExplorerJobs.Show(open[0])}{(open.Length>1?$" and {open.Length-1} more":"")} {(open.Length>1?"don’t":"doesn’t")} say when {(open.Length>1?"they were":"it was")} taken, so I moved nothing.");
+        }
         var files=at==null?[]:Fits();Count=at==null?explorer.Views().First(v=>v.Folder.Equals(folder,StringComparison.OrdinalIgnoreCase)).Selected.Length:files.Length;
         if(at!=null && files.Length==0)return DirectStep.Say($"Nothing in “{Path.GetFileName(folder)}” fits “{s.Which}”. Nothing was changed.");
         if(s.Action=="recycle"){

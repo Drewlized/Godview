@@ -175,6 +175,8 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
             if(!set.Terms.All(t=>FileRequest.Has(name,t)))continue;
             if(set.Prefix!="" && !FileRequest.Fold(name).StartsWith(set.Prefix,StringComparison.Ordinal))continue;
             var info=new FileInfo(path);long size=folder?0:info.Length;var changed=info.LastWriteTime;
+            // A date in the name is stronger than the day the file was last copied or changed.
+            if((set.From!=null || set.To!=null) && !folder)changed=Conditions.Day(path)??(set.Year>0 && Conditions.Year(name) is {} year?new(year,1,1):changed);
             if(set.From is {} from && changed<from || set.To is {} to && changed>=to || set.Over is {} over && size<=over || set.Under is {} under && size>=under)continue;
             found.Add((path,changed,size));
         }
@@ -186,7 +188,7 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
             if(set.Order=="last")list=list.Reverse();
             list=list.Take(set.Take);
         }
-        return (list.Select(f=>f.Path).ToArray(),set.From!=null || set.To!=null?"by the date they were last changed":"");
+        return (list.Select(f=>f.Path).ToArray(),set.From!=null || set.To!=null?list.All(f=>Conditions.Day(f.Path)!=null)?"by the date in their names or pictures":"by the date they were last changed":"");
     }
 
     DirectStep Sort(FileJob job,ExplorerView view)

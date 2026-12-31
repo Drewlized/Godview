@@ -8,7 +8,7 @@ namespace DrewOrbit;
 /// <summary>"Select the second paragraph", "make the title bold", "fix the spelling here". Null means "not mine, carry on".</summary>
 public partial class Popup
 {
-    async Task<string?> EditTurn(string q,bool heard,IntPtr target,CancellationToken token)
+    async Task<string?> EditTurn(string q,bool heard,IntPtr target,CancellationToken token,bool part=false)
     {
         if(EditRequest.Read(Actions.CommandText(q)) is not {} ask)return null;
         // "Don't" and a pause came right before this. The rule for that comes later and must see these words.
@@ -47,7 +47,7 @@ public partial class Popup
         if(plan.Refuse!=null)return plan.Refuse;
         async Task<string> Run(CancellationToken ct){
             await TaskCheckpoint(ct);RequireReadyToDispatch();State(2,"Acting");
-            UndoLog.Begin(TaskHistoryRules.Keep(q).Text);
+            if(!part)UndoLog.Begin(TaskHistoryRules.Keep(q).Text); // All parts of one job go back together.
             for(bool again=false;;again=true){
                 var (at,now)=(spot!,plan!);
                 string done=await Task.Run(()=>ask.Act==EditAct.Style?Desktop.StyleText(at,now,ask,ct,RequireReadyToDispatch):Desktop.EditText(at,now,ct,RequireReadyToDispatch),ct);
