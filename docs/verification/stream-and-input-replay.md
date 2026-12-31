@@ -51,6 +51,40 @@ Streaming.Listen now races pending model initialization against capture failure.
 
 Reproduce with `python tests/p0-02/check.py` on .NET 10 with the test package restored. Device events and the recognizer are controlled. Physical audio, driver hangs and real room noise are unmeasured.
 
+## Foreground switches during capture
+
+At [49360d5dc8900171e3a5c18001e1d157da5b2081](https://github.com/Drewlized/Godview/commit/49360d5dc8900171e3a5c18001e1d157da5b2081), Popup.CaptureLive calls ObserveCaptureTarget on busy ticks too. Previously, when an in-flight capture of A spanned a switch to B and back to A, the comparison at publication could see A twice. Each observed target change now retires the pending read, clears visual history and drops the cached control list. Returning to A requires a fresh capture. Desktop.Target retains its previous-window fallback for non-candidates. [GetForegroundWindow](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getforegroundwindow) can return null during activation.
+
+LiveCapture.Read passes its linked admission token to [WaitAsync](https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.task.waitasync?view=net-10.0). Invalidating the target ends the wait. The native task keeps its slot until it finishes. Popup.Verify holds the first worker, supplies 101 → 202 → 101 and checks that it cannot publish or admit a second worker before release. The standalone reset case also checks that the caller finishes before release.
+
+[Targeting 84](https://github.com/Drewlized/Godview/actions/runs/52893468309) and [Windows 266](https://github.com/Drewlized/Godview/actions/runs/52893468267) queued on this revision. All four changed files matched the published source. Execution of the new cases is pending.
+
+Earlier [pointer 13](https://github.com/Drewlized/Godview/actions/runs/52888730368/job/163735256954) measured three-second serial loops at [1db934af67098cd27b1bd6e2886f8463b032dfbf](https://github.com/Drewlized/Godview/commit/1db934af67098cd27b1bd6e2886f8463b032dfbf). WinForms delivered 4.93 and 9.78 fps with p95 ages of 63 and 47 ms at settings of 5 and 10. WPF delivered 4.93 and 9.68 fps at 62 and 47 ms. These measurements predate the busy-tick change. Switches between polls or between windows that resolve to the same fallback remain unobserved. Test a real switch during slow capture, identical HWND on return, full-size displays and simultaneous microphone processing.
+
+## Short speech controls
+
+[98b471236d8c02e4a42d2d4cdff6dda166b5225a](https://github.com/Drewlized/Godview/commit/98b471236d8c02e4a42d2d4cdff6dda166b5225a) adds seven synthetic control prompts to the independent final read in tests/stream-compare/Program.cs. PairControl stores Control separately from Paired. The command and babble groups include six copies each of every control. tools/paired-speech.cjs checks correspondence by clip index, cross-model agreement of the shared final and exactness. A missing set of finals in older artifacts yields null. Partially missing sets fail validation.
+
+The last text change is measured in audio milliseconds relative to the end of the clip. An empty reading previously entered the timing distribution as minus the entire clip length. Exact nonempty readings now supply the timing percentiles, with counts alongside. Negative offsets mean text stabilized before the clip ended. A group with no successes has no percentile. Decode wall time includes the model calls inside the stopwatch. Fed duration includes the flush and the final rounded 512-sample block.
+
+[Comparison 3](https://github.com/Drewlized/Godview/actions/runs/52848258440/artifacts/18284214253) predates the new final controls. Replaying its saved live readings gave the following results. Each row has 12 examples per model. Exact wording is stricter than an equivalent intent. For instance, “stop” does not exactly match “wait stop”.
+
+| Prompt | Zipformer exact | Empty | Nemotron exact | Empty |
+|---|---:|---:|---:|---:|
+| stop | 10 | 0 | 0 | 12 |
+| wait stop | 5 | 0 | 5 | 5 |
+| cancel that | 4 | 0 | 11 | 1 |
+| mute | 9 | 0 | 1 | 11 |
+| unmute | 1 | 0 | 5 | 3 |
+| actually make it the fourth one | 8 | 0 | 12 | 0 |
+| hold on I meant the last one | 9 | 0 | 9 | 0 |
+
+On “unmute”, Zipformer returned exactly “mute” in 9/12 and Nemotron in 4/12. Across all 640 clips, total decode wall seconds per fed second were 0.122 and 0.804 respectively. This is a single hosted run, without the action pipeline. It does not establish CPU utilization or cancellation latency.
+
+Run `node tools/paired-speech.cjs --self-test` and `node tools/paired-speech.cjs stream-compare.json`. Local tests passed for empty and missing decodes, misplaced indices and mismatched finals. An independent Python replay matched all 14 prompt groups, including 168 live rows, opposite commands, exact counts, empty counts and both percentiles. The existing counts and shared losses matched the earlier output. Block counts matched all 1,280 stored audio durations.
+
+[Comparison 4](https://github.com/Drewlized/Godview/actions/runs/52893783505) is queued for the C# self-test and model replay. No positive-control final result is claimed.
+
 ## Next checks
 
-Inspect any pending Windows jobs by revision before running new work. Then exercise queued control replacement with an actual microphone turn in a disposable Windows session. Record wrong activations, refusals, delay and fresh-command recovery. Repeat the audio cases through selected physical and virtual devices with new speakers, including positive mute and unmute, a correction during active input and a stop during initialization. Compare the last input time against the cue and check that a rejected turn cannot affect a later question.
+Inspect [Windows 264](https://github.com/Drewlized/Godview/actions/runs/52891348466) for clip 363 and startup teardown, then [Windows 267](https://github.com/Drewlized/Godview/actions/runs/52893783470) for the combined revision. Check the first failed step before any retry. Retrieve the comparison 4 artifact when complete, inspect exact opposite audio readings and replay paired stop, mute and unmute through FinalizeWords before changing recognition policy. Exercise queued control replacement with an actual microphone turn in a disposable Windows session. Record wrong activations, refusals, delay and fresh-command recovery. Repeat the audio cases through selected physical and virtual devices with new speakers, including positive mute and unmute, a correction during active input and a stop during initialization. Compare the last input time against the cue and check that a rejected turn cannot affect a later question.

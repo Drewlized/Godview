@@ -335,6 +335,17 @@
         "result": "WinForms and WPF rejected pre-move snapshots and recovered. At the 10 fps target delivered rates were 9.65 and 9.78 fps and p95 frame ages 63 and 62 ms.",
         "limitations": "Separate serial captures of small windows, without full concurrent listening or mixed-DPI hardware.",
         "evidence": "docs/verification/endpoint-and-pointer.md#foreground-capture-and-pointer-history"
+      },
+      {
+        "revision": "49360d5dc8900171e3a5c18001e1d157da5b2081",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1",
+          "dotnet run --project tests/live-capture -c Release"
+        ],
+        "result": "[Targeting 84](https://github.com/Drewlized/Godview/actions/runs/52893468309) and [Windows 266](https://github.com/Drewlized/Godview/actions/runs/52893468267) queued on this revision. All four changed files matched the published source. Execution of the new cases is pending.",
+        "limitations": "Supplied target transitions. Physical switch latency and missed between-tick transitions remain open.",
+        "evidence": "docs/verification/stream-and-input-replay.md#foreground-switches-during-capture"
       }
     ]
   },
@@ -890,6 +901,17 @@
         "result": "[Windows 264](https://github.com/Drewlized/Godview/actions/runs/52891348466) includes the startup repair and the later clip 363 correction. The generated fixture passed source comparison. Executable checks are pending.",
         "limitations": "Generated-source parity checked locally. Device callbacks and model loading use fixtures.",
         "evidence": "docs/verification/stream-and-input-replay.md#capture-during-model-startup"
+      },
+      {
+        "revision": "98b471236d8c02e4a42d2d4cdff6dda166b5225a",
+        "scope": "fixture",
+        "checks": [
+          "node tools/paired-speech.cjs --self-test",
+          "node tools/paired-speech.cjs stream-compare.json on artifact 18284214253"
+        ],
+        "result": "Independent Python replay matched 168 synthetic readings. Zipformer read unmute as mute 9/12 times and Nemotron 4/12.",
+        "limitations": "No final control readings in comparison 3. These are raw model readings without desktop actions.",
+        "evidence": "docs/verification/stream-and-input-replay.md#short-speech-controls"
       }
     ]
   },

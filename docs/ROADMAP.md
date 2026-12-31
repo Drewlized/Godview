@@ -7,11 +7,11 @@ Check this page before work. Update the evidence record after verification and r
 ## P0
 
 - [ ] **P0-01 · Trace silent failures** — In progress · [Evidence](../docs/verification/inspection-and-toggle.md) · [Latest record](../docs/verification/recovered-voice-fixes.md)
-- [ ] **P0-02 · Microphone and English recognition** — In progress · [Evidence](../docs/verification/microphone-packet-gaps.md) · [Latest record](../docs/verification/stream-and-input-replay.md#capture-during-model-startup)
+- [ ] **P0-02 · Microphone and English recognition** — In progress · [Evidence](../docs/verification/microphone-packet-gaps.md) · [Latest record](../docs/verification/stream-and-input-replay.md#short-speech-controls)
 - [ ] **P0-03 · Noise, echo and speaker filtering** — In progress · [Evidence](../docs/verification/echo-correlation.md)
 - [ ] **P0-04 · Turn boundaries and concurrent tasks** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md) · [Latest record](../docs/verification/stream-and-input-replay.md#paired-speech-replay)
 - [ ] **P0-05 · Conversational intent** — In progress · [Evidence](../docs/verification/negative-commands.md) · [Latest record](../docs/verification/spoken-corrections.md)
-- [ ] **P0-06 · Screen freshness and coverage** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md) · [Latest record](../docs/verification/endpoint-and-pointer.md#foreground-capture-and-pointer-history)
+- [ ] **P0-06 · Screen freshness and coverage** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md) · [Latest record](../docs/verification/stream-and-input-replay.md#foreground-switches-during-capture)
 - [ ] **P0-07 · Accurate targeting** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md) · [Latest record](../docs/verification/stream-and-input-replay.md#queued-control-identity)
 - [ ] **P0-08 · Video and content cards** — In progress · [Evidence](../docs/verification/card-retry.md) · [Latest record](../docs/verification/recovered-voice-fixes.md)
 - [ ] **P0-09 · Browser scope** — In progress · [Evidence](../docs/verification/display-search-routing.md)
