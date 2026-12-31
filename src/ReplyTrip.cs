@@ -19,6 +19,10 @@ internal sealed class ReplyTrip{
     internal readonly PointF[] Arrow=[],Ring=[];
     internal readonly PointF[][] Head=[];
     internal double Ends{get;}
+    // "Where is …" asks for a place. The arrow answers that, and nothing is drawn around the thing.
+    internal static bool ArrowAlone(string q)=>System.Text.RegularExpressions.Regex.IsMatch(q,@"(?i)\bwhere(?:s|[’']s)?\b");
+    // Everything beside the words is drawn.
+    internal bool Drawn(double t)=>(Ring.Length==0 || RingPart(t)>=1) && (Arrow.Length==0 || HeadPart(t)>=1);
 
     // fresh: the circle is not on the screen yet, so it grows first.
     internal ReplyTrip(Point to,ReplyLook look,double em,bool fresh,Rectangle? ring,(Point Tail,Point Tip)? arrow){

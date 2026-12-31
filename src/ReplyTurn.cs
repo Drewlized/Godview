@@ -90,6 +90,7 @@ public partial class Popup{
     Rectangle? replyAbout;                // What the answer is about, on the screen.
     Desktop.Pointing? replyPoint;         // The same, when the person pointed at it.
     Desktop.Pointing? ringWatch;
+    bool replyWhere;                      // "Where is …" gets the arrow alone, without a ring.
 
     // Beside the small bar and beside the open window alike. The window also keeps the full text.
     bool FloatAllowed=>!check && !fieldMode && !standby && mode!=4 && !modal && IsVisible;
@@ -170,7 +171,7 @@ public partial class Popup{
             var probe=new Size((int)(220*s.Scale*replyChoice.Size),(int)(34*s.Scale*replyChoice.Size));
             if(ReplyPlace.Choose(s.Work,probe,s.Scale,beside,clear,covers)==null)continue;
             return new(s.Work,s.Scale,beside,[..clear],covers,
-                replyPoint!=null?replyAbout:null,Busy(s.Work,covers));
+                replyPoint!=null?replyAbout:null,Busy(s.Work,covers),ArrowOnly:replyWhere);
         }
         return null;
     }
@@ -185,7 +186,7 @@ public partial class Popup{
         };
     }
     // Stop, an interruption or a new turn: the writing ends at once and is wiped away.
-    void CutReply(){floating?.Stop();stepWords?.Stop();actions?.End();ringWatch=null;}
+    void CutReply(){floating?.Stop();stepWords?.Stop();ringWatch=null;}
     // Stop also takes back an open question about the reply.
     void DropReplyAsk(){replyHome.Forget();askedColor=0;lastFloat=null;}
     // The window opened over the words. It shows the same answer, so they make way.
@@ -193,10 +194,10 @@ public partial class Popup{
         if(!mini && floating?.Where is {} words && Desktop.ReplyBoxOf(new WindowInteropHelper(this).Handle) is {} own && own.IntersectsWith(words))EndReply();
     }
     void EndReply(){var old=floating;floating=null;ringWatch=null;old?.Dispose();}
-    void NewReplyTurn(){Desktop.CheckPrivate();replyActed=replyChanged=replyTold=false;replyHome.NewTurn();replyAbout=null;replyPoint=null;ringWatch=null;floating?.Clear();stepWords?.Clear();}
+    void NewReplyTurn(){Desktop.CheckPrivate();replyActed=replyChanged=replyTold=false;replyHome.NewTurn();replyAbout=null;replyPoint=null;ringWatch=null;replyWhere=false;floating?.Clear();stepWords?.Clear();}
     void PointReply(string q,Desktop.Pointing? point){
         if(!VisualMemory.AskAboutPoint(q) || point==null || Now-point.At>10000)return;
-        replyPoint=point;
+        replyPoint=point;replyWhere=false;
         int size=(int)(DrewOrbit.ReplyStyle.Target*2*LabelSurface.ScaleAt(F.Screen.FromPoint(point.Cursor).Bounds));
         replyAbout=new(point.Cursor.X-size/2,point.Cursor.Y-size/2,size,size);
     }

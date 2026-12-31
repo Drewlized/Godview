@@ -97,7 +97,6 @@ public partial class Popup{
     void ClearFor(Rectangle[] began){
         if(floating?.Where is {} reply && FullScreen.Hidden(reply,began))floating.Drop();
         if(stepWords?.Where is {} words && FullScreen.Hidden(words,began))stepWords.Clear();
-        actions?.End();
         foreach(var w in Desktop.OwnOnTop())if(!w.Wpf && FullScreen.Hidden(w.Box,began))PutAway(w.Window,0,0,0,0,0,0x97);
     }
     void KeepOffFilms(){

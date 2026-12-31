@@ -133,7 +133,7 @@ public partial class Popup
         void Show(string text,Rectangle area,string label){
             if(token.IsCancellationRequested)return;
             LookBegan();
-            if(pointed==null)PointAnswer((pointed=area).Value,window,label);
+            if(pointed==null)PointAnswer((pointed=area).Value,window,label,q);
             Answer.Text=text;Caption(text);spoken.Push(text);
         }
         // After another request it goes without the ring: the window may have moved.
@@ -161,7 +161,7 @@ public partial class Popup
         }
         token.ThrowIfCancellationRequested();
         if(result==null || result.Other)return null;
-        if(pointed==null)PointAnswer(result.Area,window,result.Label);
+        if(pointed==null)PointAnswer(result.Area,window,result.Label,q);
         string own=PictureClaims.Own(result.Text);
         screenTopic=new(q,own,window,Now,result.Area,result.Label);
         brain.RememberScreen(q,own);
@@ -178,11 +178,11 @@ public partial class Popup
         return await WindowAnswer.From(brain,q,notes,reading.Picture,window,mouse,before,show,token,earlier);
     }
     // Shows what the answer is about. Empty when it is about nothing in particular or can't be seen.
-    void PointAnswer(Rectangle area,IntPtr window,string label){
+    void PointAnswer(Rectangle area,IntPtr window,string label,string q){
         HideGuide();ringWatch=null;replyPoint=null;replyAbout=null;
         if(area.IsEmpty || check)return;
         area.Inflate(4,4);
         // The writing goes beside it, with a ring around it that leaves when the page moves.
-        if(Desktop.PointAt(window,new Point(area.Left+area.Width/2,area.Top+area.Height/2)) is {} place){replyAbout=area;replyPoint=place;}
+        if(Desktop.PointAt(window,new Point(area.Left+area.Width/2,area.Top+area.Height/2)) is {} place){replyAbout=area;replyPoint=place;replyWhere=ReplyTrip.ArrowAlone(q);}
     }
 }
