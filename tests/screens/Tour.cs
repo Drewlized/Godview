@@ -120,7 +120,7 @@ static class ScreenTour{
     // ---- pictures and checks
     internal static string Folder="",Name="";internal static int Shots,Found;static readonly HashSet<string> said=new();
     internal static void Note(string s){Say(s);try{File.AppendAllText(Path.Combine(Folder,Name+".txt"),s+"\n");}catch(IOException){}}
-    static void Look(string what){if(!said.Add(what))return;Found++;Note("LOOK "+what);}
+    internal static void Look(string what){if(!said.Add(what))return;Found++;Note("LOOK "+what);}
     [StructLayout(LayoutKind.Sequential)] struct Box{public int L,T,R,B;}
     delegate bool Each(nint h,nint p);
     [DllImport("user32.dll")] static extern bool EnumWindows(Each e,nint p);
@@ -146,6 +146,9 @@ static class ScreenTour{
         foreach(var w in own){
             if(w.Title is "Godview menu light" || w.At.Width<=1)continue;
             Note($"  {label}: \"{w.Title}\" {w.At}");
+            // Windows stretches a window drawn for another size, and that is what looks blurry.
+            uint dpi=GetDpiForWindow(w.H);double wanted=96*LabelSurface.ScaleAt(F.Screen.FromRectangle(w.At).Bounds);
+            if(Math.Abs(dpi-wanted)>1)Look($"{label}: \"{w.Title}\" is drawn for {dpi} and shown at {wanted}, so it is blurry");
             if(!inside)continue;
             if(!on.Bounds.IntersectsWith(w.At)){Look($"{label}: \"{w.Title}\" is on another display, {w.At}");continue;}
             if(!on.WorkingArea.Contains(w.At))Look($"{label}: \"{w.Title}\" {w.At} is outside the free part {on.WorkingArea}");
@@ -156,6 +159,14 @@ static class ScreenTour{
         var area=whole?on.Bounds:mine.Aggregate(Rectangle.Union);if(!whole){area.Inflate(24,24);area.Intersect(on.Bounds);}
         using var b=new Bitmap(area.Width,area.Height);using(var g=Graphics.FromImage(b))g.CopyFromScreen(area.Location,Point.Empty,area.Size);
         b.Save(Path.Combine(Folder,$"{Name}-{label.Replace(' ','-')}.png"),ImageFormat.Png);Shots++;
+    }
+    [DllImport("user32.dll")] static extern uint GetDpiForWindow(nint h);
+    // Words that are laid out but not drawn: looks for light points in the first letters.
+    internal static void Ink(FrameworkElement words,string label){
+        var a=words.PointToScreen(new(0,0));var z=words.PointToScreen(new(40,18));using var b=new Bitmap((int)(z.X-a.X),(int)(z.Y-a.Y));
+        using(var g=Graphics.FromImage(b))g.CopyFromScreen((int)a.X,(int)a.Y,0,0,b.Size);
+        int light=0;for(int x=0;x<b.Width;x++)for(int y=0;y<b.Height;y++)if(b.GetPixel(x,y).GetBrightness()>.6)light++;
+        if(light<20)Look($"{label}: the first letters are not drawn ({light} light points)");else Note($"  {label}: first letters drawn, {light} light points");
     }
     static IEnumerable<DependencyObject> Tree(DependencyObject from){
         yield return from;int n=from is Visual?VisualTreeHelper.GetChildrenCount(from):0;for(int i=0;i<n;i++)foreach(var more in Tree(VisualTreeHelper.GetChild(from,i)))yield return more;
@@ -199,14 +210,14 @@ public partial class Popup{
         Task Shot(string s,bool inside=true,bool whole=false,int wait=650)=>ScreenTour.Shot(s,on,inside,whole,wait);
         async Task Try(string what,Func<Task> go){try{await go();}catch(Exception e){ScreenTour.Note($"ERROR {what}: {e.GetType().Name} {e.Message} {e.StackTrace?.Split('\n').FirstOrDefault()}");}}
         SetMini(true);ClearCard();await Shot("bar",whole:true);
-        await Try("caption",async()=>{Caption("I put the window on the left half of the screen, and the browser is next to it now.");await Shot("bar-caption");});
+        await Try("caption",async()=>{Caption("I put the window on the left half of the screen, and the browser is next to it now.");await Shot("bar-caption");await Shot("bar-caption-later",wait:1500);ScreenTour.Ink(PillText,"caption");});
         await Try("card",async()=>{Notice("Voice","Voice isn’t set up yet. It needs the speech models.","Set up voice",()=>{});await Shot("bar-card");ClearCard();});
         await Try("box",async()=>{ShowBox(true);await Shot("bar-typing");ShowBox(false);});
         await Try("news",async()=>{OpenNews(WhatsNew.Latest(WhatsNew.All()).ToArray());await Shot("bar-news");CloseNews();});
         SetMini(false);await Shot("window",whole:true);
         await Try("answer",async()=>{
-            Question.Text="How many people live in the ten largest cities of the world, and which one grows fastest?";Answer.Text="Tokyo is still the largest with about 37 million people, followed by Delhi with about 33 million and Shanghai with about 29 million. Delhi grows fastest.\n\nThe others are Dhaka, São Paulo, Cairo, Mexico City, Beijing, Mumbai and Osaka.";
-            ThreadPane.Visibility=Visibility.Visible;await Shot("window-answer");ThreadPane.Visibility=Visibility.Collapsed;Home();});
+            Thread("How many people live in the ten largest cities of the world, and which one grows fastest?","Tokyo is still the largest with about 37 million people, followed by Delhi with about 33 million and Shanghai with about 29 million. Delhi grows fastest.\n\nThe others are Dhaka, São Paulo, Cairo, Mexico City, Beijing, Mumbai and Osaka.");
+            await Shot("window-answer",wait:500);ThreadPane.Visibility=Visibility.Collapsed;Home();});
         await Try("options",async()=>{
             Settings(this,new());await Shot("full-settings");General.ScrollToEnd();await Shot("full-settings-end");General.ScrollToHome();
             Switch(1);await Shot("full-voices");Switch(3);await Shot("full-models",wait:1200);ModelsPane.ScrollToEnd();await Shot("full-models-end");Switch(4);await Shot("full-cloud");
@@ -218,12 +229,14 @@ public partial class Popup{
                 if(panel is {} open && Inside(open).OfType<ScrollViewer>().FirstOrDefault(v=>v.ScrollableHeight>1) is {} s){s.ScrollToEnd();await Shot("panel-"+page.Replace(' ','-')+"-end",wait:300);}
                 panel?.Leave(true);await Task.Delay(150);
             }});
-        async Task Other(string name,Func<Window> make){await Try(name,async()=>{var w=make();w.Owner=this;w.Show();await Shot(name,wait:1500);
+        async Task Other(string name,Func<Window> make){await Try(name,async()=>{var w=make();w.Owner=this;OwnPlaces.Keep(w);w.Show();await Shot(name,wait:1500);
             if(Inside(w).OfType<ScrollViewer>().FirstOrDefault(v=>v.ScrollableHeight>1) is {} s){s.ScrollToEnd();await Shot(name+"-end",wait:300);}w.Close();await Task.Delay(300);});}
         await Other("sound",()=>new AudioSetup(voice));await Other("hands",()=>new Gestures());await Other("memory",()=>new MemoryWindow(Path.Combine(Folder,"tour.bin")));
         await Try("tray",async()=>{var m=tray!.ContextMenuStrip!;m.Show(new Point(on.WorkingArea.Right-4,on.WorkingArea.Bottom-4),F.ToolStripDropDownDirection.AboveLeft);await Shot("tray-menu");m.Close();});
-        await Try("waiting",async()=>{var b=new WaitingBoard(_=>{},_=>{});var now=DateTimeOffset.Now;
-            b.Update([new(Guid.NewGuid(),DelayKind.Timer,"tea",now,now.AddMinutes(4)),new(Guid.NewGuid(),default,"open the weekly report and send me a summary of it",now,now.AddHours(2))],now);await Shot("waiting",inside:on.Primary);b.Close();});
+        await Try("waiting",async()=>{var b=new WaitingBoard(_=>{},_=>{}){Beside=()=>[OwnPlaces.Read(panel),mini?null:OwnPlaces.Read(this)]};var now=DateTimeOffset.Now;
+            void Fill()=>b.Update([new(Guid.NewGuid(),DelayKind.Timer,"tea",now,now.AddMinutes(4)),new(Guid.NewGuid(),default,"open the weekly report and send me a summary of it",now,now.AddHours(2))],now);
+            async Task Free(string over,Window? w){Fill();await Shot("waiting-"+over,inside:on.Primary);if(OwnPlaces.Read(b) is {} x && OwnPlaces.Read(w) is {} y && x.IntersectsWith(y))ScreenTour.Look($"{(on.Primary?"main":"left")} waiting-{over}: the list lies over the window, {x} {y}");}
+            Fill();await Shot("waiting",inside:on.Primary);SetMini(false);await Free("window",this);SetMini(true);ShowPanel("");await Free("panel",panel);panel?.Leave(true);b.Close();});
         await Try("arrow",async()=>{var g=GuideOverlay.Create(new(on.WorkingArea.X+on.WorkingArea.Width/2,on.WorkingArea.Y+on.WorkingArea.Height/2,80,30),"The Save button is here");g?.Show();await Shot("arrow");g?.Close();});
         await Try("answers",async()=>{foreach(string look in new[]{"Trail","Ink"}){replyChoice=replyChoice with{Look=look};FloatReply("This is how answers look now.",true);await Shot("reply-"+look,wait:3500);floating?.Drop();await Task.Delay(300);}});
         if(menuLight!=null || !ReducedMotion)await Try("light",async()=>{
