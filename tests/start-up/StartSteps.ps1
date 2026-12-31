@@ -1,11 +1,11 @@
 #Requires -Version 7
 # Every step of the start, and the first request: from the click until the window stands, until it hears, and until
-# "what time is it" and "open notepad" are done, typed at once or spoken. Warm is a start soon after another one. Cold is
+# "what time is it" and "open notepad" are done, typed at once, a moment later, or spoken. Warm is a start soon after another one. Cold is
 # a start after Windows gave up every file it had kept in memory, as after switching the PC on.
 # The microphone is made up and says one sentence. The speech models are the real ones. No AI model: these requests need none.
 # Only for a disposable GitHub computer: it starts Godview many times and installs speech models for this user.
 # -Before names a commit to compare with. -Kinds: now, before, compiled (compiled ahead), plain (without the running profile of .NET).
-param([int]$Warm=7,[int]$Cold=3,[string]$Before='',[string[]]$Kinds=@('now'),[string[]]$First=@('none','time','app','spoken'))
+param([int]$Warm=7,[int]$Cold=3,[string]$Before='',[string[]]$Kinds=@('now'),[string[]]$First=@('none','time','app','later','spoken'))
 $ErrorActionPreference='Stop'
 if($env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Only for a disposable GitHub runner.'}
 $Kinds=@($Kinds -split ',');$First=@($First -split ',')
