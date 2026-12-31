@@ -256,3 +256,18 @@ sits in: View
 ask: a name with a word that is not on the list
 button: Kanban
 title: Projects
+
+# ---- "Next" stays free on ordinary pages, also where something is for sale or a channel can be followed
+press: Next beside the pictures of a shop page
+button: Next
+title: Red kettle - Google Chrome
+address: https://kettles.example/red
+other words: €34.99 | Free returns
+other controls: Add to basket | Sign in | Previous
+
+press: Next under a video
+button: Next
+title: Sourdough for beginners - Google Chrome
+address: https://videos.example/watch
+other words: Sign in
+other controls: Subscribe | Share | Sign in

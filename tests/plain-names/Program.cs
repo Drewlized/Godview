@@ -12,7 +12,7 @@ if (args.Length == 0) { Console.WriteLine("Give the folder of the built app, for
 bool loud = args.Contains("-v");
 string folder = Path.GetFullPath(args[0]);
 AssemblyLoadContext.Default.Resolving += (c, n) => { string f = Path.Combine(folder, n.Name + ".dll"); return File.Exists(f) ? c.LoadFromAssemblyPath(f) : null; };
-var app = Assembly.LoadFrom(Path.Combine(folder, "DrewOrbit.dll"));
+var app = Assembly.LoadFrom(Path.Combine(folder, "Godview.dll"));
 const BindingFlags Any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 Type desktop = app.GetType("DrewOrbit.Desktop", true)!, sceneType = app.GetType("DrewOrbit.Desktop+PlainScene", true)!;
 MethodInfo M(string n, int count) => desktop.GetMethods(Any).First(m => m.Name == n && m.GetParameters().Length == count);
