@@ -77,8 +77,8 @@ public partial class Popup{
         dockPoll.Interval=TimeSpan.FromMilliseconds(60);dockPoll.Start();
     }
     void PaceDock(){
-        if(!DockArea.GetCursorPos(out var at))return;
-        if(at!=dockMouse){dockMouse=at;dockMoved=Now;}
+        // Not readable while Windows asks for a password. Then nothing follows it either.
+        if(DockArea.GetCursorPos(out var at) && at!=dockMouse){dockMouse=at;dockMoved=Now;}
         bool sure=dockDisplays!=0 && dockLast!=null;
         if(dockDisplays==0)dockDisplays=System.Windows.Forms.SystemInformation.MonitorCount;
         // Right after a change it looks again soon, because Windows can still be moving things.
