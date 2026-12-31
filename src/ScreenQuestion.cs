@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -85,8 +86,8 @@ stated: yes only if those words state the wanted thing itself. no if they are ab
 Then go on with answer| after yes, or with none| after no.
 
 """;
-    // Explaining, summing up and reading out are about the whole text and need no single proof.
-    static readonly Regex Whole=new(@"\b(?:why|explain|summari[sz]e|summary|describe|translate|read|mean(?:s|ing)?|about|ignore|should|need to|have to|how (?:do|can|would|should) i|what (?:do|can|should) i|in short|moaning|complain\w*|wrong|going on|happen(?:ed|ing|s)?|problem|error|after|before|next(?! (?:week|month|year))|will (?:it|they|he|she|this|that|we|i)|say(?:s|ing)?|said|told|difference|do(?:es)? (?:this|that|it) (?:do|work))\b",I);
+    // Explaining, summing up, reading out and comparing are about the whole text and need no single proof.
+    static readonly Regex Whole=new(@"\b(?:why|explain|summari[sz]e|summary|describe|translate|read|mean(?:s|ing)?|about|ignore|should|need to|have to|how (?:do|can|would|should) i|what (?:do|can|should) i|in short|moaning|complain\w*|wrong|going on|happen(?:ed|ing|s)?|problem|error|after|before|next(?! (?:week|month|year))|will (?:it|they|he|she|this|that|we|i)|say(?:s|ing)?|said|told|difference|do(?:es)? (?:this|that|it) (?:do|work)|most|least|best|better|worst|worse|first|free|same|(?:cheap|fast|quick|short|long|new|old|late|near|close|big|small|large|high|low|early|earli|heavi|light|strong|dear)(?:er|r|est|st))\b",I);
     internal static bool NeedsProof(string q,string facts)=>facts.Length==0 && !Whole.IsMatch(q);
     internal sealed record Before(string Question,string Answer);
 
@@ -112,7 +113,7 @@ Then go on with answer| after yes, or with none| after no.
     static bool Names(ScreenNotes notes,string q)=>Mine.IsMatch(q) || Owned(q).Any(w=>notes.Pieces.Any(p=>Regex.IsMatch(p.Text,@"\b"+Regex.Escape(char.ToUpperInvariant(w[0])+w[1..].ToLowerInvariant())+@"\b"))) || Subject(q) is {Length:>0} words && words.Count(w=>notes.Title.Contains(w,StringComparison.OrdinalIgnoreCase) || notes.Pieces.Any(p=>p.Text.Contains(w,StringComparison.OrdinalIgnoreCase)))*2>words.Length;
     // "Tomas's number" and, as it is often heard, "Dorrits number".
     static IEnumerable<string> Owned(string q)=>Regex.Matches(q,@"\b(\p{L}{3,}?)(?:[’']s|s[’']?|[’'])(?= \p{L})",I).Select(m=>m.Groups[1].Value).Where(w=>!Plainly.IsMatch(w));
-    static readonly Regex Mine=new(@"\b(?:this|these|those|they|them|their|it|its|his|her|we|our)\b|\bmy (?!name\b)|(?<!\b(?:how|what|where|when|why) (?:do|can|could|should|would|did) )\b(?:i|me|ive|i[’']ve)\b(?! (?:mean|think|guess|wonder)\b)(?<!\b(?:tell|show|give|teach) me)",I);
+    static readonly Regex Mine=new(@"\b(?:this|these|those|they|them|their|it|its|she|he|him|his|her|we|our)\b|\b(?:delivery|shipping|the (?:\w+ ){0,2}(?:number|password|price|address|e-?mail|size|file|folder|message|order|total|code|shop|store|meeting|reply|sender|subject|deadline|driver|appointment|parcel|package|ticket|bill|event|file))\b|\bwhat did \p{L}+ (?:reply|answer|say|write|send)\b|\bmy (?!name\b)|(?<!\b(?:how|what|where|when|why) (?:do|can|could|should|would|did) )\b(?:i|me|ive|i[’']ve)\b(?! (?:mean|think|guess|wonder)\b)(?<!\b(?:tell|show|give|teach) me)",I);
     static readonly Regex Plainly=new(@"^(?:what|whats|which|who|whos|whose|when|where|why|how|does|will|would|could|can|have|has|had|been|were|with|from|into|about|that|there|here|than|then|much|many|long|till|until|left|last|next|time|year|date|number|open|opens|close|closes|done|come|came|goes|going|tell|give|show|find|look|says?|said|make|made|take|takes?|need|want|know|please|again|just|some|more|most|only|also|right|now|today)$",I);
     // The words that say what a question is about. "Drivers" is on the screen when "driver" is.
     static string[] Subject(string q)=>Regex.Matches(Regex.Replace(q,@"[’']s\b","",I),@"[\p{L}\p{N}]{4,}").Select(m=>m.Value).Where(w=>!Plainly.IsMatch(w)).Select(w=>w.Length>5 && w[^1] is 's' or 'S'?w[..^1]:w).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -157,6 +158,8 @@ Then go on with answer| after yes, or with none| after no.
         var known=Regex.Matches(prompt,@"\d[\d.,]*\d|\d").Select(m=>Bare(m.Value)).ToHashSet();
         var unknown=Amount.Matches(text).Select(m=>Bare(m.Groups["n"].Value)).Where(n=>!known.Contains(n)).ToArray();
         if(unknown.Length==0)return false;
+        // A year has twelve months.
+        if(Regex.IsMatch(prompt,@"\b(?:month|monthly)\b",I) && Regex.IsMatch(q,@"\b(?:year|yearly|annual\w*|month|monthly)\b",I) && unknown.All(n=>decimal.TryParse(n,out var d) && known.Any(k=>decimal.TryParse(k,out var o) && (o*12==d || Math.Abs(o/12-d)<.01m))))return false;
         // "How much more is this one?" may be answered with the difference of two amounts that are there.
         if(!Regex.IsMatch(q,@"\b(?:more|less|cheaper|dearer|difference|save|saving|left|still|over|under|short|remain\w*)\b",I))return true;
         static decimal? Number(string s)=>decimal.TryParse(s.Replace(",",""),System.Globalization.NumberStyles.Number,System.Globalization.CultureInfo.InvariantCulture,out var d)?d:null;

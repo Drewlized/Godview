@@ -109,7 +109,7 @@ internal static class ScreenFacts
         }
         foreach(Match m in Regex.Matches(q,@"\b(?:(?<next>next week(?: on)?) (?<day>monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?<day>monday|tuesday|wednesday|thursday|friday|saturday|sunday) (?<next>next week)|tomorrow|yesterday)\b",I)){
             if(m.Groups["day"].Success)Tell(m.Value,week.AddDays(7+Array.IndexOf(Week,m.Groups["day"].Value.ToLowerInvariant())));
-            else Tell(m.Value,today.Date.AddDays(m.Value.StartsWith("t",StringComparison.OrdinalIgnoreCase)?1:-1));
+            else if(notes==null || !notes.Pieces.Any(p=>p.Text.Contains(m.Value,StringComparison.OrdinalIgnoreCase)))Tell(m.Value,today.Date.AddDays(m.Value.StartsWith("t",StringComparison.OrdinalIgnoreCase)?1:-1));
         }
         if(said.Count==0 && Regex.IsMatch(q,@"\bnext week\b",I))said.Add($"“Next week” is from {week.AddDays(7).ToString("d MMMM",CultureInfo.InvariantCulture)} to {week.AddDays(13).ToString("d MMMM",CultureInfo.InvariantCulture)}.");
         return said.Count==0?"":string.Join(" ",said)+"\n";
@@ -152,7 +152,7 @@ internal static class ScreenFacts
         if(Slots(notes,question) is {Length:>0} slots)return slots;
         bool beyond=Regex.IsMatch(question,@"\b(?:over|above|exceed\w*|more than|beyond|under|below|less than|within)\b",I);
         if(!many && !sum && !compare && !beyond)return "";
-        var facts=new List<string>();var rows=notes.Rows;
+        var facts=new List<string>();var rows=notes.Grid;
         // "3/2/2026" is the third of February or the second of March. One day above twelve tells which.
         var slashed=notes.Pieces.Select(p=>Slashed.Match(p.Text)).Where(m=>m.Success).ToArray();
         bool dayFirst=slashed.Any(m=>int.Parse(m.Groups["a"].Value)>12) || !slashed.Any(m=>int.Parse(m.Groups["b"].Value)>12) && !CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern.StartsWith('M');
@@ -213,12 +213,13 @@ internal static class ScreenFacts
                         cell=body[k].FirstOrDefault(p=>p.Box.Left>=box.Left-6 && p.Box.Right<=border+6 && !places.Any(o=>o.Box!=box && Side(p.Box,o.Box)));
                     }
                     if(cell==null || cell==body[k][0] && heads.Length==0)continue;
-                    if(Of(cell.Text) is {} v){values[k]=(cell.Text,v.Amount);kinds.Add(v.Kind);used.Add(cell);}
-                    else if(Regex.IsMatch(cell.Text,"^free$",I)){values[k]=(cell.Text,0);used.Add(cell);}
+                    if(Of(cell.Text) is {} v){values[k]=(cell.Text,v.Amount);kinds.Add(v.Kind);}
+                    else if(Regex.IsMatch(cell.Text,"^free$",I))values[k]=(cell.Text,0);
                 }
                 // A running number says which row it is, not how much.
                 if(kinds.Count>0 && kinds[0]=="number " && (values.Keys.All(k=>Side(body[k][0].Box,box)) || Regex.IsMatch(text,@"^(?:order|no|nr|id|#|number|year|page|code|room)\b\.?",I))){continue;}
                 if(kinds.Count<2 || kinds.Distinct().Count()>1)continue;
+                foreach(int k in values.Keys)if(body[k].FirstOrDefault(p=>p.Text==values[k].Item1) is {} counted)used.Add(counted);
                 table.Columns.Add(new(text!=""?text:Plain(kinds[0]),kinds[0],values));
             }
             // From leaving to arriving is how long it takes.

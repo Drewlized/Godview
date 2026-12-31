@@ -33,6 +33,8 @@ internal sealed class ScreenNotes
     internal required string Title {get;init;}
     internal required Rectangle Area {get;init;}
     internal required Piece[][] Rows {get;init;}
+    // The same pieces as they stand beside each other, before cards are told apart. Comparing needs these.
+    internal required Piece[][] Grid {get;init;}
     internal Rectangle? Dialog {get;private init;}
     internal bool Hidden {get;private init;}         // A password or a protected area was left out.
     internal bool Empty=>Rows.Length==0;
@@ -85,7 +87,8 @@ internal sealed class ScreenNotes
             // Marks that a text reader makes out of icons are not words.
             if((line.Text.Count(char.IsLetterOrDigit)>=3 || line.Text.Any(char.IsDigit) || line.Text.Length==2 && line.Text.All(char.IsUpper)) && line.Text.Count(char.IsLetterOrDigit)*2>line.Text.Count(c=>!char.IsWhiteSpace(c)) && !(line.Box.Bottom<area.Top+48 && Plain(title).Contains(line.Text)))
                 pieces.Add(new("Text",line.Text,"","","",line.Box,dialog is {} d && Within(line.Box,d)>.8,Read:true));
-        return new ScreenNotes{Title=Plain(title),Area=area,Dialog=dialog,Hidden=secrets.Length>0,Rows=Arrange(Columns(Aside(pieces,area),area))};
+        var grid=Arrange(Columns(Aside(pieces,area),area));
+        return new ScreenNotes{Title=Plain(title),Area=area,Dialog=dialog,Hidden=secrets.Length>0,Grid=grid,Rows=Cards(grid)};
     }
     static double Middle(Rectangle r)=>r.Top+r.Height/2d;
     // Words into lines, cut where a gap is too wide for a space.
@@ -127,20 +130,20 @@ internal sealed class ScreenNotes
             if(row!=null && row[0].Pane==p.Pane && Math.Abs(Middle(row[0].Box)-Middle(p.Box))<=Math.Max(5,Math.Min(row[0].Box.Height,p.Box.Height)*.4))row.Add(p);
             else rows.Add([p]);
         }
-        return Cards(rows.Select(r=>r.OrderBy(p=>p.Box.Left).ToArray()).ToList());
+        return rows.Select(r=>r.OrderBy(p=>p.Box.Left).ToArray()).ToArray();
     }
     // Small cards side by side: a name, and below it what belongs to it. Read across, a line that one card lacks
     // would move to its neighbor. Lines this close together are cards. A table gives its rows more room.
-    static Piece[][] Cards(List<Piece[]> rows){
+    static Piece[][] Cards(Piece[][] rows){
         var result=new List<Piece[]>();
-        for(int i=0;i<rows.Count;){
+        for(int i=0;i<rows.Length;){
             var top=rows[i];int end=i+1;
             bool Fits(Piece[] row,Piece[] above)=>row[0].Pane==top[0].Pane && row[0].Front==top[0].Front && row.All(p=>p.Kind=="Text") &&
                 row.Min(p=>p.Box.Top)-above.Max(p=>p.Box.Bottom)<=Math.Min(6,row.Min(p=>p.Box.Height)*.4) && row.Select(Column).ToArray() is var at && at.All(n=>n>=0) && at.Distinct().Count()==at.Length;
             int Column(Piece p)=>Array.FindIndex(top,t=>Math.Abs(t.Box.Left-p.Box.Left)<=5 || Math.Abs(t.Box.Left+t.Box.Right-p.Box.Left-p.Box.Right)<=8);
-            if(top.Length is >1 and <9 && top.All(p=>p.Kind=="Text" && p.Text.Any(char.IsLetter)))while(end<rows.Count && end-i<5 && Fits(rows[end],rows[end-1]))end++;
+            if(top.Length is >1 and <9 && top.All(p=>p.Kind=="Text" && p.Text.Any(char.IsLetter)))while(end<rows.Length && end-i<5 && Fits(rows[end],rows[end-1]))end++;
             // Whole lines on both sides read well as they are.
-            bool cards=end-i>1 && rows.Skip(i+1).Take(end-i-1).Any(r=>r.Length<top.Length) && !(end<rows.Count && end-i==5 && Fits(rows[end],rows[end-1]));
+            bool cards=end-i>1 && rows.Skip(i+1).Take(end-i-1).Any(r=>r.Length<top.Length) && !(end<rows.Length && end-i==5 && Fits(rows[end],rows[end-1]));
             if(!cards){result.Add(top);i++;continue;}
             for(int c=0;c<top.Length;c++)result.Add(rows.Skip(i).Take(end-i).SelectMany(r=>r.Where(p=>Column(p)==c)).ToArray());
             i=end;

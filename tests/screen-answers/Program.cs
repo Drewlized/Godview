@@ -85,6 +85,26 @@ foreach(var (q,yes) in new[]{("am i muted",true),("can they hear me",true),("can
     Is(ScreenDirect.Answer(a,"what changed?",new(a,TimeSpan.FromMinutes(3)))!.Text.StartsWith("Nothing") && ScreenDirect.Answer(a,"what changed?",null)! is {Unseen:true},"nothing, or not known");
     Is(ScreenDirect.Before([new(a,TimeSpan.FromMinutes(1)),new(b,TimeSpan.FromMinutes(5))],"what was different five minutes ago")!.Notes==b,"the look nearest to the time asked");
 }
+Exact();
+void Exact(){
+    // Things that are worked out exactly, on windows made of plain cells.
+    var tue=new DateTime(2026,5,12,10,40,0);
+    ScreenNotes Grid(params string[][] rows)=>Notes(rows.SelectMany((r,y)=>r.Select((t,x)=>C(t.StartsWith('[')?"Button":"Text",t.Trim('[',']'),60+x*200,100+y*40,8+t.Length*7,20)).Where(c=>c.Name.Length>0)).ToArray());
+    var bank=Grid(["Date","Shop","Amount"],["11 May","Green","£61.40"],["6 May","Green","£18.75"],["5 May","Blue","£5.00"],["29 Apr","Green","£52.10"]);
+    Is(ScreenFacts.For(bank,"how much have i spent at green this month",tue).Contains("£80.15") && ScreenFacts.For(bank,"how much did i spend at green altogether",tue).Contains("£132.25"),"this month leaves out April");
+    var vans=Grid(["Van","Driver","Jan-Apr","Budget"],["K1","Ann","1,248","1,300"],["K2","Bo","1,090","1,050"],["K3","Cy","1,593","1,600"]);
+    Is(ScreenFacts.For(vans,"did any of them go over their budget",tue).Contains("over Budget: only K2 (Bo, 1,090 against 1,050)."),"over a budget: "+ScreenFacts.For(vans,"did any of them go over their budget",tue));
+    var slots=Grid(["Wednesday 13 May"],["[11:00 free]","[14:20 taken]"],["Thursday 14 May"],["[15:10 taken]","[15:40 free]"]);
+    Is(ScreenFacts.For(slots,"whats the first one free after three in the afternoon",tue).Contains("in order: Thursday 14 May 15:40."),"free times: "+ScreenFacts.For(slots,"whats the first one free after three in the afternoon",tue));
+    Is(ScreenFacts.Dates("what have i got on monday next week",tue).Contains("Monday, 18 May 2026") && ScreenFacts.Dates("what have i got on monday next week",tue,Grid(["11 - 17 May 2026"])).Contains("not in it") && ScreenFacts.Dates("what is this",tue)=="","days as dates");
+    var plans=Notes(C("Text","Solo",100,100,60,20),C("Text","Duo",300,100,60,20),C("Text","Studio",500,100,60,20),C("Text","$9 a month",100,124,80,20),C("Text","$8 a month",300,124,80,20),C("Text","500 GB",100,148,60,20),C("Text","1 TB",300,148,60,20),C("Text","750 GB",500,148,60,20));
+    Is(plans.Text().Contains("Duo | $8 a month | 1 TB") && plans.Text().Contains("Studio | 750 GB"),"cards stay together: "+plans.Text());
+    Is(ScreenFacts.For(plans,"which plan has the most storage",tue).Contains("highest is Duo with 1 TB"),"and are still compared: "+ScreenFacts.For(plans,"which plan has the most storage",tue));
+    var set=Notes(C("CheckBox","Wi-Fi",400,100,40,20,on:false),C("CheckBox","Bluetooth",400,140,40,20,on:true));
+    Is(ScreenDirect.Answer(set,"is the wifi on?",null)!.Text=="No, “Wi-Fi” is off." && ScreenDirect.Answer(set,"is bluetooth on",null)!.Text=="Yes, “Bluetooth” is on." && ScreenDirect.Answer(set,"is airplane mode on?",null)==null,"a switch is read off");
+    var page=Notes(C("Text","The roof was mended in March and it has been dry ever since.",100,100,500,20),C("Text","The boiler stopped on Monday. Nobody has come to look at it.",100,140,500,20));
+    Is(ScreenDirect.Answer(page,"read me the bit about the boiler would you",null)!.Text.StartsWith("The boiler stopped") && ScreenDirect.Answer(page,"read me the bit about the garden",null)==null,"the passage about something");
+}
 foreach(var (q,raw,leaves) in new[]{("what does this mean?","other|",true),("what's the weather tomorrow?","none|",true),("how do I bake bread?","none|",true),("who sent this email?","none|I can’t see who",false),("when is dinner?","answer|At seven.",false)})
     Is(ScreenQuestion.Leaves(q,ScreenQuestion.Read(raw)!,false)==leaves,"goes the ordinary way: "+leaves+" "+q);
 foreach(var q in new[]{"and the other one?","what about the blue one?","why?","and in euros?","are you sure?"})Is(ScreenQuestion.FollowUp(q),"follow-up: "+q);

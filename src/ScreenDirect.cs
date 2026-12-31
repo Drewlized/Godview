@@ -22,6 +22,16 @@ internal static class ScreenDirect
     static readonly Regex Sees=new(@"\b(?:can|could|do|does) (?!you\b)(?:\w+ ){1,2}(?:still |actually )?see me\b",I);
     static readonly Regex Muted=new(@"\b(?:am i|are we) (?:still |currently |actually )?(?:un)?(?:muted?|on mute)\b|\b(?:my|the) (?:mic|microphone|audio) (?:still |currently |actually )?(?:muted?|unmuted|on|off|on mute)\b|\bis my (?:mic|microphone)\b|\bdid i (?:un)?mute(?: myself)?\b",I);
     static readonly Regex Camera=new(@"\b(?:my|the) (?:camera|cam|webcam|video) (?:still |currently |actually )?(?:on|off|running)\b|\bam i on camera\b",I);
+    static readonly Regex Set=new(Lead+@"is (?:the |my |that |this )?(?<what>[\p{L}\p{N} -]{2,40}?)(?: thing| setting| option| switch| mode)? (?:still |currently |actually |already )?(?:turned |switched )?(?<way>on|off|enabled|disabled)(?: (?:now|right now|here|at the moment))?[?.!]*$",I);
+    // A switch in the window says exactly how it is set. Without one of that name the question goes on.
+    static ScreenQuestion.Say? Switch(ScreenNotes notes,Match m){
+        static string Bare(string s)=>Regex.Replace(s.ToLowerInvariant(),@"[^\p{L}\p{N} ]","");
+        var words=Bare(m.Groups["what"].Value).Split(' ',StringSplitOptions.RemoveEmptyEntries);
+        var fit=notes.Pieces.Where(p=>p.State is "on" or "off" && p.Text.Length>0 && Bare(p.Text).Split(' ') is var name && words.All(name.Contains)).ToArray();
+        if(words.Length==0 || fit.Length==0 || fit.Select(p=>p.Text).Distinct().Count()>1)return null;
+        bool on=fit[0].State=="on",asked=m.Groups["way"].Value.ToLowerInvariant() is "on" or "enabled";
+        return new($"{(on==asked?"Yes":"No")}, “{fit[0].Text}” is {fit[0].State}.",fit[0].Box,fit[0].Text);
+    }
     static readonly Regex Changed=new(Lead+@"(?:(?:can|could) you tell me )?(?:what(?:[’']?s| has| have| is| did| was)? (?:just )?(?:changed?|different|new)\b|(?:did|has|have) (?:anything|something|this|it|that|the (?:page|window|screen|list)) (?:here |just )?changed?\b|(?:is|was) (?:anything|something) (?:different|new)\b)",I);
     internal static bool Asks(string q)=>Nth.IsMatch(q) || Bit.IsMatch(q) || Hears.IsMatch(q) || Sees.IsMatch(q) || Muted.IsMatch(q) || Camera.IsMatch(q) || Changes(q);
     // "What's new in version 9" asks about words on the page. "What changed" and "what's new here" ask about time.
@@ -45,6 +55,7 @@ internal static class ScreenDirect
         if(Bit.Match(q) is {Success:true} bit)return About(notes,bit.Groups["what"].Value);
         if(Hears.IsMatch(q) || Muted.IsMatch(q))return Call(notes,q,false);
         if(Sees.IsMatch(q) || Camera.IsMatch(q))return Call(notes,q,true);
+        if(Set.Match(q) is {Success:true} set && Switch(notes,set) is {} way)return way;
         return Changes(q)?Difference(notes,q,before):null;
     }
 
