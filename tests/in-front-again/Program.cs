@@ -31,5 +31,24 @@ Want(It("close it","open","Notepad",0,0,[Paint],Paint,Paint),"close:Paint","Note
 Want(It("close it","minimize","Notepad",Notepad,0,[],Word,Notepad,Word),"close:Notepad","after a minimize Windows brings the next window by itself");
 Want(It("bring it back","minimize","Notepad",Notepad,0,[Word],Word,Notepad,Word),"restore:Notepad","and it can be brought back");
 Want(It("close it","move","Notepad",Notepad,Notepad,[Paint],Paint,Notepad,Paint),"close:Paint","after a move");
+{
+    // "Open Paint, open Notepad": Paint was slow and came last, by itself.
+    foreach(bool saw in new[]{false,true}){
+        nint[] there=[Notepad,Paint];Desktop.WindowFact? Read(nint h)=>there.Contains(h)?Fact(h):null;var c=new Conversation();
+        var paint=new Conversation.Thing{Name="Paint"};paint.Bind(Fact(Paint));
+        c.Add(new("open","open Paint",1000,paint),0,0);c.Add(new("open","open Notepad",1100,new(){Name="Notepad"}),0,0);if(saw)c.Saw(Paint,Read);
+        var w=c.Resolve("close it",new(2000,Fact(Paint),Read,n=>there.Select(Fact).FirstOrDefault(f=>f.App==n),_=>null,_=>null,_=>false,1))?.Windows?[0];
+        Is(w is {App:"Paint",Sure:false},"an earlier app that came by itself is asked about, got "+w);
+    }
+    // A start window, then the real one of the same program.
+    foreach(bool gone in new[]{true,false}){
+        nint[] there=[21];Desktop.WindowFact Chat(nint h)=>new(h,7,"c"+h,"chat","Chat",false,false,false,1,1);
+        Desktop.WindowFact? Read(nint h)=>there.Contains(h)?h==Paint?Fact(h):Chat(h):null;var c=new Conversation();
+        c.Add(new("open","open Chat",1000,new(){Name="Chat"}),Paint,Paint);c.Saw(21,Read);there=gone?[22,Paint]:[21,22,Paint];c.Saw(22,Read);
+        var f=c.Resolve("make it bigger",new(2000,Read(22),Read,_=>null,_=>null,_=>null,_=>false,1));
+        Is(f?.Windows is [{Kind:"maximize",Window:22}],"the real window after a start window, start window gone "+gone+", got "+f?.Reply+f?.Windows?[0]);
+        if(gone){there=[Paint];f=c.Resolve("close it",new(2100,Fact(Paint),Read,_=>null,_=>null,_=>null,_=>false,1));Is(f?.Windows is not [{Sure:true}],"it closed: nothing else is closed in its place, got "+f?.Reply+f?.Windows?[0]);}
+    }
+}
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed;
