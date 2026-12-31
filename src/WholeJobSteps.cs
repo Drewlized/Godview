@@ -74,7 +74,7 @@ public static partial class Desktop
     internal static IntPtr SwitchTo(string value){try{return Resolve(value);}catch(Exception e)when(TextGone(e)){return 0;}}
     /// <summary>The text of the other editor windows, when the request names a note or a document.</summary>
     internal static (IntPtr Window,string Title,string Text)[] NamedNotes(string goal,IntPtr front){
-        var asks=Regex.Match(goal,@"\b(?:from|with|using) (?:my|the|this|that) (?:(?:\w+ ){0,2}?)(?<what>notes?|note ?pad|document|word)\b|\bfrom (?<what>notepad|word)\b",RegexOptions.IgnoreCase);
+        var asks=WholeJob.Note.Match(goal);
         if(!asks.Success)return [];
         bool word=Regex.IsMatch(asks.Groups["what"].Value,"^(?:document|word)$",RegexOptions.IgnoreCase);
         var found=new List<(IntPtr,string,string)>();
