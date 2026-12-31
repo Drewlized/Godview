@@ -69,6 +69,7 @@ public partial class Popup
         }
         await TaskCheckpoint(token);RequireReadyToDispatch();
         if(!await Task.Run(()=>Desktop.InsertFocused(target,typing.Text,token),token))return null;
+        replyActed=true; // "Make the text bigger" is about this text now, not about the answer.
         // The text is in. Sending it is a separate step with its own question.
         return typing.Send?"Typed. "+await KeyTurn(q,new("Enter",13),target,token):"Typed.";
     }
