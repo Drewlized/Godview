@@ -92,8 +92,12 @@ public static partial class Desktop{
             idle=measure();
         }
 
+        public bool Web=>Browser(active);
+        // The last look, when it was at everything in the window.
+        (nint Window,Seen Seen)? last;
+        public FastSeen Also(FastTarget target)=>last is {} l && l.Window==active && !target.Starts && target.Role.Length==0 && target.In.Length==0?Sought(l.Seen,target):new(SceneMatch.Stale);
         public async Task<FastSeen> Find(FastTarget target,CancellationToken token){
-            Seen? seen=null;
+            Seen? seen=null;last=null;nint where=active;
             try{seen=await reader.TryRead(stop=>Read(stop,target,null),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false);}
             catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){}
             if(seen==null)return new(SceneMatch.Stale);
@@ -103,6 +107,10 @@ public static partial class Desktop{
                 try{await reader.TryRead(stop=>IntoView(stop,target),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false);}
                 catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){}
             }
+            if(target.Role.Length==0 && target.In.Length==0)last=(where,seen);
+            return Sought(seen,target);
+        }
+        FastSeen Sought(Seen seen,FastTarget target){
             var names=target.Starts?seen.Names.Where(n=>target.Names.Any(t=>Begins(n,t))).Distinct():target.Names;
             return FastSeen.Join(names.Select(n=>{
                 var f=seen.Index.Find(Words(n),seen.Area,Mine);
@@ -129,8 +137,12 @@ public static partial class Desktop{
         internal async Task<FastScreen?> Screen(CancellationToken token){
             if(!SameWindow())return null;
             var found=new List<FastControl>();
-            try{if(await reader.TryRead(stop=>Read(stop,null,found),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false)==null)return null;}
-            catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){return null;}
+            // A restless window can lose a control while it is read. Then it is read once more.
+            for(int i=0;;i++){
+                found.Clear();
+                try{if(await reader.TryRead(stop=>Read(stop,null,found),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false)==null)return null;break;}
+                catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){if(i>0 || !SameWindow())return null;}
+            }
             return new(Program,Name(active),found);
         }
         string Program{get{GetWindowThreadProcessId(window,out uint pid);return ProcessName(pid);}}

@@ -37,9 +37,7 @@ internal sealed class JobLog
     internal const int Capacity=20;
     readonly object gate=new();
     readonly List<JobReport> jobs=[];
-    /// <summary>When the last job ended, to tell whether a text edit came after it.</summary>
-    internal DateTimeOffset At{get;private set;}
-    internal void Add(JobReport job){lock(gate){jobs.Add(job);At=DateTimeOffset.UtcNow;if(jobs.Count>Capacity)jobs.RemoveAt(0);}}
+    internal void Add(JobReport job){lock(gate){jobs.Add(job);if(jobs.Count>Capacity)jobs.RemoveAt(0);}}
     internal JobReport? Last{get{lock(gate)return jobs.LastOrDefault();}}
     internal JobReport[] All{get{lock(gate)return jobs.ToArray();}}
 }

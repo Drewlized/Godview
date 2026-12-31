@@ -41,6 +41,9 @@ internal static class WindowsSettings
         return Regex.Replace(q,@"(?: (?:again|please|now|for me|thanks|thank you))+$","");
     }
 
+    /// <summary>"Make the text bigger", which means the Text size page only while Windows Settings is in front.</summary>
+    internal static bool TextSize(string q)=>!q.Contains('?') && Regex.IsMatch(RequestWords(q),@"^(?:make (?:the |my )?(?:text|font|letters|writing) (?:a lot |much )?(?:bigger|larger|smaller)|(?:increase|decrease|reduce|change) the (?:text|font) size)$");
+
     // Without the word "settings", these names mean an app, a part of the desktop,
     // or something in the current app. Leave them to the existing routes.
     static readonly HashSet<string> OpenIsSomethingElse=new(){

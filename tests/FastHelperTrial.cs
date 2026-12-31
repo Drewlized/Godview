@@ -123,10 +123,10 @@ internal static class FastHelperTrial{
             var r=await Go(World(app.Window),Plan(new FastStep("Library",WaitMs:1500)));
             Check(r.Why==FastWhy.NotFound && app.Pressed.Length==0,"a control that is switched off: nothing pressed");
         }
-        using(var app=new Target("sliding")){
+        for(int again=0;again<5;again++)using(var app=new Target("sliding")){
             app.Tell("slide");
             var r=await Go(World(app.Window),Plan(new FastStep("Library","Everything is ready")));
-            Check(r.Confirmed && app.Pressed.SequenceEqual(["Library"]),"a sliding control is pressed once, where it stops");
+            Check(r.Confirmed && app.Pressed.SequenceEqual(["Library"]),$"a sliding control is pressed once, where it stops. {r.Why}, {app.Pressed.Length} pressed");
         }
         using(var app=new Target("dead")){
             var r=await Go(World(app.Window),Plan(new FastStep("Library","Everything is ready",WaitMs:1500)));
