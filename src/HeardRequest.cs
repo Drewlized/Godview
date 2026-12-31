@@ -37,17 +37,24 @@ internal static class HeardRequest
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     internal static bool Refuses(string text)=>refusal.IsMatch(text);
     // The same for a click, a key, sending and the sound.
-    static readonly Regex inputRefusal=new(@"^\W*(?:(?:no+|nope|wait|hold on|hang on|oh|well|please|just|actually|sorry|okay|ok|i said|orbit|godview)\b\W*)*(?:do\s+not|don\s*['\u2019]?\s*t|do\s+n['\u2019]?t|never)\s+(?:unmute|mute|click|tap|press|send)\b(?<rest>.*)$",
+    static readonly Regex inputRefusal=new(@"^\W*(?:(?:no+|nope|wait|hold on|hang on|oh|well|please|just|actually|sorry|okay|ok|i said|hey|never\s*mind|orbit|god\s*view)\b\W*)*(?:do\s+not|don\s*['\u2019]?\s*t|do\s+n['\u2019]?t|never)\s+(?:unmute|mute|click|tap|press|send)\b(?<rest>.*)$",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant|RegexOptions.Singleline);
     internal static bool RefusesInput(string text)=>inputRefusal.IsMatch(text);
+    // "Don't click that, it's wrong" and "don't click, don't click": the reason and the second time add nothing.
+    internal static string Bare(string text){
+        const RegexOptions flags=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
+        string cut=Regex.Replace(text,@"(?:[,.;!?\u2014]\s*(?:please\s+)?(?:do\s+not|don\s*['\u2019]?\s*t)(?:\s+(?:click|tap|press|send|do))?(?:\s+(?:it|that|this))?)+\W*$","",flags);
+        cut=Regex.Replace(cut,@"[,.;!?\u2014]\s*(?:because\b|(?:it|that|this|he|she|they|we|i)(?:['\u2019](?:s|m|re|ve|d|ll)|\s+(?:is|was|has|am|are|have|haven['\u2019]?t|didn['\u2019]?t|don['\u2019]?t|need\s+to|still|might|must|will|should|said|changed|made))\b)[^,.;!?\u2014]*\W*$","",flags);
+        return RefusesInput(cut)?cut:text;
+    }
     /// <summary>Asks for nothing else. "Don't click that, click Save" does, and so does a rule: "never send anything without asking me".</summary>
-    internal static bool OnlyRefusesInput(string text)=>inputRefusal.Match(Regex.Replace(text,@"(?:[\s,]+(?:please|okay|ok|thanks|thank you|godview|orbit|yet|now))+\W*$","",RegexOptions.IgnoreCase)) is {Success:true} m &&
+    internal static bool OnlyRefusesInput(string text)=>inputRefusal.Match(Regex.Replace(Bare(text),@"(?:[\s,]+(?:please|okay|ok|thanks|thank you|godview|orbit|yet|now))+\W*$","",RegexOptions.IgnoreCase)) is {Success:true} m &&
         !Regex.IsMatch(m.Groups["rest"].Value,@"[,;:.!?\u2014]\s*[\p{L}\p{N}]|\b(?:but|instead|rather|and|then|just|without|unless|until|when|while|if)\b|\w\s+(?:click|tap|press|open|scroll|type|send|close|play)\s+\w",RegexOptions.IgnoreCase);
     static readonly HashSet<string> inputWords=[..("click press mute unmute button tab link icon one yet").Split(' ')];
     /// <summary>"Don't click Save" names "click Save", not "click the red button". "Don't send it" and "don't click" mean whatever is happening now.</summary>
     internal static bool NamesInput(string said,string request)=>
         Plain(said).Where(w=>!filler.Contains(w) && !unnamed.Contains(w) && !inputWords.Contains(w)).Intersect(Plain(request)).Any();
-    internal static bool RefusesInputNow(string said)=>RefusesThis(said) || inputRefusal.Match(said).Groups["rest"].Value.Trim(' ','.','!','?',',') is "" or "please" or "yet" or "now";
+    internal static bool RefusesInputNow(string said)=>RefusesThis(said) || inputRefusal.Match(said) is {Success:true} m && Regex.IsMatch(m.Groups["rest"].Value,@"^\W*(?:on\s+)?(?:the\s+)?(?:button|link|icon|there|here)?\s*(?:please|yet|now)?\W*$",RegexOptions.IgnoreCase);
     /// <summary>Takes back what is under way and names something else to do. "Don't mute it, turn it down" beside another task only waits its turn.</summary>
     internal static bool CorrectsInput(string said,string working){
         if(!RefusesInput(said) || OnlyRefusesInput(said) || Regex.IsMatch(said,@"\b(?:without|unless|until|when|while|if)\b",RegexOptions.IgnoreCase))return false;
@@ -151,10 +158,13 @@ public partial class Popup
     partial void CorrectsRunning(string words,ref bool corrects)=>corrects=HeardRequest.CorrectsInput(words,workingText);
     // "Don't send it" and "don't click" end what is under way. "Don't click Save" ends only a click on Save, or takes it off the list.
     bool InputTakenBack(string words,string streaming,string decoded,int id){
-        string[] heard=[words,decoded,streaming];
+        string[] heard=[decoded,words,streaming]; // The full reading has the commas.
         string? said=heard.FirstOrDefault(HeardRequest.OnlyRefusesInput);
+        // "Don't send it, delete it": the second half needs a sentence of its own, but the first one counts at once.
+        if(said==null && session!=null && (mode==2 || mode==4))said=heard.FirstOrDefault(t=>NeedsCompleteSpeech(t) && HeardRequest.CorrectsInput(t,workingText));
         // Typed text has its own rules. A second request in the same sentence is a correction.
-        if(said==null || id<0 || AnswerExpected || heard.Any(t=>HeardRequest.RefusesInput(t) && !HeardRequest.OnlyRefusesInput(t)))return false;
+        if(said==null || id<0 || AnswerExpected || heard.Any(t=>HeardRequest.RefusesInput(t) && !HeardRequest.OnlyRefusesInput(t) && !(NeedsCompleteSpeech(t) && HeardRequest.CorrectsInput(t,workingText))))return false;
+        said=HeardRequest.Bare(said);
         bool now=HeardRequest.RefusesInputNow(said);
         bool running=session!=null && (mode==2 || mode==4) && (now || HeardRequest.NamesInput(said,workingText) || pendingTurns.Count==0 && HeardRequest.NamesInput(said,priorSpeech));
         var queued=pendingTurns.ToArray();
@@ -200,6 +210,8 @@ public partial class Popup
     HeardOpen? heardOpen;
     void AskHeard(string words,Desktop.Pointing? point,int id){
         if(mode==4)return; // Another question is already waiting.
+        // Only one question can be open. A "yes" after this one must never approve an earlier one, such as a delete.
+        DropWindowsQuestion();
         predictions.Reset();
         words=AppKnowledge.SpeechName(words);
         var open=new HeardOpen(words,point,Now,id);

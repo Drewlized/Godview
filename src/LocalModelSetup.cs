@@ -14,6 +14,7 @@ internal sealed class LocalModelSetup
     internal enum Scope { Profile, Runtime, Model }
     internal sealed record Step(string Name,string? Suffix,long Bytes);
     readonly Step[] steps;
+    internal long[] Sizes=>[..steps.Select(s=>s.Bytes)];
     internal long Bytes=>steps.Sum(s=>s.Bytes);
     internal string Contents=>string.Join(" + ",steps.Select(s=>s.Name));
 

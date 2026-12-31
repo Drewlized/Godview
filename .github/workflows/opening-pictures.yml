@@ -1,0 +1,38 @@
+name: Openings and menu styles
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/Opening*'
+      - 'src/Menu*'
+      - 'tests/openings/**'
+      - 'tests/opening-pictures/**'
+      - '.github/workflows/opening-pictures.yml'
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Choices, wording, landing and sounds
+        run: dotnet run --project tests/openings -c Release -- --save artifacts/openings
+      - name: Pictures without a graphics card
+        run: dotnet run --project tests/opening-pictures -c Release -- --save artifacts/openings
+      - name: Light for the card, and the same look
+        if: ${{ !cancelled() }}
+        run: dotnet run --project tests/opening-pictures -c Release -- --only none --cost --save artifacts/openings
+      - name: On the real screen, and nothing left afterwards
+        if: ${{ !cancelled() }}
+        run: dotnet run --project tests/opening-pictures -c Release -- --only none --stage --save artifacts/openings
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: openings
+          path: artifacts/openings

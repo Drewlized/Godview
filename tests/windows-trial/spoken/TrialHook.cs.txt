@@ -163,6 +163,6 @@ public partial class Popup
     internal object TrialState(){
         string[] log;lock(turnLog)log=turnLog.TakeLast(60).ToArray();
         return new{live=Live,mode,busy=session!=null,standby,pill=PillText.Text,question=Question.Text,answer=Answer.Text,
-            review=ConfirmRow.IsVisible,options=Options.IsVisible,modal,local=brain.Ready,failed=brain.Failed,log,usual=Known("Usual") is float f?f:0f,sure=Known("Sure") as bool?};
+            review=ConfirmRow.IsVisible,panel=typeof(Popup).GetProperty("PanelOpen",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)?.GetValue(this) as bool?,options=Options.IsVisible,modal,local=brain.Ready,failed=brain.Failed,log,usual=Known("Usual") is float f?f:0f,sure=Known("Sure") as bool?};
     }
 }

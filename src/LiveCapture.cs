@@ -38,6 +38,15 @@ internal sealed class LiveCapture(TaskScheduler? scheduler=null){
     Task? worker;
     bool awaiting;
     long generation;
+    IntPtr observedTarget;
+    // Observe every dispatcher tick, including those skipped while native capture is busy.
+    // A return to the same HWND cannot undo an intervening target change.
+    internal bool ObserveTarget(IntPtr target){
+        if(target==observedTarget)return false;
+        observedTarget=target;
+        Invalidate();
+        return true;
+    }
     internal bool Busy=>awaiting || worker is { IsCompleted:false };
     internal void Invalidate(){
         generation++;
@@ -59,7 +68,7 @@ internal sealed class LiveCapture(TaskScheduler? scheduler=null){
             // Keep no reference to a completed screenshot after the wait expires.
             worker=operation.ContinueWith(done=>{_ = done.Exception;},
                 CancellationToken.None,TaskContinuationOptions.ExecuteSynchronously,TaskScheduler.Default);
-            var frame=await operation.WaitAsync(timeout,token);
+            var frame=await operation.WaitAsync(timeout,admission.Token);
             token.ThrowIfCancellationRequested();
             return started==generation?frame:null;
         }catch(OperationCanceledException)when(started!=generation && !token.IsCancellationRequested){

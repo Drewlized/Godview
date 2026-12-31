@@ -25,13 +25,12 @@ try{
     [Array]::Sort($records,[StringComparer]::Ordinal)
     $digest=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($records -join "`n")))
 
-    foreach($file in 'AppPaths.cs','ModelStore.cs','ModelInstaller.cs','ModelSafety.cs','LocalModelSetup.cs','Brain.cs','AdapterBudget.cs'){
+    foreach($file in 'AppPaths.cs','OldName.cs','ModelStore.cs','ModelInstaller.cs','ModelSafety.cs','LocalModelSetup.cs','Brain.cs','AdapterBudget.cs'){
         Copy-Item (Join-Path $Source $file) "$root/app/"
     }
     foreach($file in 'PortOwner.cs','EngineJob.cs','GraphicsGuard.cs','GraphicsPause.cs','EngineRest.cs','GraphicsTurn.cs'){if(Test-Path (Join-Path $Source $file)){Copy-Item (Join-Path $Source $file) "$root/app/"}}
     $installer=Get-Content -Raw "$root/app/ModelInstaller.cs"
     $installer=Swap $installer '6C7B5B12A95352B7F1B58A3BC073A11B221CB269228636E250296BF2D9E00E54' $digest
-    $installer=$installer.Replace('HushModel.File','"hush-a55d932c.tar.gz"')
     Set-Content -NoNewline -LiteralPath "$root/app/ModelInstaller.cs" $installer
     $zip=Get-Item "$payload/runtime.zip"
     $speech=Get-Content (Join-Path $Source 'speech-models.txt') | ForEach-Object{

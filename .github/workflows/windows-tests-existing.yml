@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [projects-words, flow, around]
+        group: [flow, conversation, around, projects-words]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,6 +28,12 @@ jobs:
         run: |
           dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
           if ($LASTEXITCODE) { throw 'Build failed' }
+      - name: Switch the new parts on
+        if: matrix.group == 'flow-switches-on'
+        shell: pwsh
+        run: foreach ($n in 'ORBIT_EDIT_TEXT', 'ORBIT_BEFORE_AFTER', 'ORBIT_LONGER_JOBS') { "$n=1" >> $env:GITHUB_ENV }
+      - if: matrix.group == 'conversation'
+        run: dotnet run -c Release --project tests/in-front-again
       - name: Run
         shell: pwsh
         run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/Existing.ps1 -ScriptArgs "-Group ${{ matrix.group }}"
@@ -37,6 +43,29 @@ jobs:
           name: existing-${{ matrix.group }}
           path: out/
           retention-days: 14
+  real-windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build with the test hook
+        shell: pwsh
+        run: |
+          pip install -q pywin32 psutil pillow
+          python tests/windows-trial/spoken/apply.py src scratch
+          if ($LASTEXITCODE) { throw 'The test hook does not fit this version' }
+          dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+      - name: Talk to it by typing, with real windows
+        shell: pwsh
+        run: python tests/windows-trial/conversation_real.py program
+      - if: always()
+        run: python tests/windows-trial/conversation_real.py program 24
   own-checks:
     # The app's own checks (--verify), of this version and of main for comparison.
     name: own-checks-${{ matrix.version }}
@@ -56,17 +85,16 @@ jobs:
           dotnet-version: 10.0.x
       - shell: pwsh
         run: |
-          if ('${{ matrix.version }}' -eq 'main') { git fetch -q origin main; git rm -rqf src; git checkout -q 0139d33b -- src; if ($LASTEXITCODE) { throw 'No main' } }
+          if ('${{ matrix.version }}' -eq 'main') { git rm -rqf src; git checkout -q 20430f8e177ba372a30af7c0fe601ff47d177290 -- src; if ($LASTEXITCODE) { throw 'No main' } }
           function Check($name) {
             dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o "artifacts/$name"
             if ($LASTEXITCODE) { throw 'Build failed' }
             New-Item -ItemType Directory -Force "out/$name" | Out-Null
-            $p = Start-Process (Resolve-Path "artifacts/$name/DrewOrbit.exe") -ArgumentList '--verify' -WorkingDirectory "out/$name" -PassThru; $null = $p.Handle
+            $p = Start-Process (Resolve-Path "artifacts/$name/Godview.exe") -ArgumentList '--verify' -WorkingDirectory "out/$name" -PassThru; $null = $p.Handle
             if (!$p.WaitForExit(480000)) { $p.Kill($true); 'TIMEOUT' }
             $t = @(Get-Content "out/$name/verification.txt")
             "== $name exit $($p.ExitCode), passed $(@($t -match '^PASS').Count), failed $(@($t -match '^(FAIL|WRONG)').Count), complete $($t -contains 'COMPLETE')"
             $t | Where-Object { $_ -notmatch '^PASS' } | Select-Object -First 80
-            '-- the changed part'; $t | Where-Object { $_ -match 'Two readings beside a running|A lost N is put|Only a refusal is taken|A yes without a question' }
             '-- last lines'; $t | Select-Object -Last 4
             return
           }
@@ -129,9 +157,9 @@ jobs:
           if (!$p.WaitForExit(960000)) { $p.Kill($true); 'TIMEOUT' }
           "exit $($p.ExitCode)"
           # The build with local checks keeps its files beside itself. The shipped build looks in LOCALAPPDATA.
-          New-Item -ItemType Directory -Force "$env:LOCALAPPDATA/Drew Orbit" | Out-Null
-          Move-Item "local/LocalProfile/Drew Orbit/Models" "$env:LOCALAPPDATA/Drew Orbit/Models"
-          Get-ChildItem "$env:LOCALAPPDATA/Drew Orbit/Models" -Recurse -Depth 2 -Directory | ForEach-Object FullName
+          $m = Get-ChildItem local/LocalProfile -Directory | Where-Object { Test-Path "$_/Models" } | Select-Object -First 1; New-Item -ItemType Directory -Force "$env:LOCALAPPDATA/$($m.Name)" | Out-Null
+          Move-Item "$m/Models" "$env:LOCALAPPDATA/$($m.Name)/Models"
+          Get-ChildItem "$env:LOCALAPPDATA/$($m.Name)/Models" -Recurse -Depth 2 -Directory | ForEach-Object FullName
           Get-ChildItem $env:LOCALAPPDATA, local -Recurse -Filter setup.log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_ | Select-Object -First 60 }
           Get-ChildItem $env:LOCALAPPDATA -Recurse -Include *hush* -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) $($_.Length)" }
       - shell: pwsh

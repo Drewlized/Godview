@@ -512,6 +512,33 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                     "Window schedule follows 5 and 10 fps settings with 12 ms setup");
                 Assert(LiveCapture.DelayMs(10,130)==100 && LiveCapture.DelayMs(5,200)==200,
                     "Overruns do not enqueue catch-up window captures");
+                var foregroundProbe=new LiveCapture();
+                foregroundProbe.ObserveTarget(101);
+                var captureStarted=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var allowCapture=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var captureLimit=TimeSpan.FromSeconds(5);
+                var delayedView=foregroundProbe.Read(()=>{
+                    captureStarted.SetResult();
+                    if(!allowCapture.Task.Wait(captureLimit))throw new TimeoutException();
+                    return "old";
+                },captureLimit,default);
+                try{
+                    await captureStarted.Task.WaitAsync(captureLimit);
+                    long firstView=foregroundProbe.Generation;
+                    Assert(!foregroundProbe.ObserveTarget(101) && firstView==foregroundProbe.Generation && !delayedView.IsCompleted,
+                        "A stable window keeps its in-flight capture");
+                    foregroundProbe.ObserveTarget(202);
+                    foregroundProbe.ObserveTarget(101);
+                    Assert(await delayedView.WaitAsync(TimeSpan.FromSeconds(2))==null &&
+                        foregroundProbe.Generation==firstView+2 && foregroundProbe.Busy &&
+                        await foregroundProbe.Read(()=>"overlap",captureLimit,default)==null,
+                        "Switching away and back discards the pending view without overlapping captures");
+                }finally{allowCapture.TrySetResult();}
+                var retirementWatch=Stopwatch.StartNew();
+                while(foregroundProbe.Busy && retirementWatch.Elapsed<captureLimit)await Task.Delay(10);
+                Assert(!foregroundProbe.Busy &&
+                    await foregroundProbe.Read(()=>"fresh",captureLimit,default)=="fresh" && foregroundProbe.ObserveTarget(0),
+                    "A retired capture allows a fresh view and loss of target invalidates it");
                 var stats=new LiveCapture.WindowStats();
                 stats.Tick(100,false);stats.Published(42);
                 stats.Tick(300,true);stats.Tick(500,false);stats.Published(31);
@@ -849,7 +876,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                     ("UNDU ONE WOULD","He asked unnecessary one with the",""),("open the folder","Open the folder with the",""),("open the folder","Open the folder with the arrow.","Open the folder with the arrow."),
                     ("SEND","Do not click send.","Do not click send."),("DO NOT CLICK SEND","Click send.",""),
                     ("CLICK SAVE","Don't click the blue one, click Save.","click Save."),("click on the","Click the red button.","Click the red button."),
-                    ("mute","Unmute.","Unmute."),("unmute","Mute.","Mute."),("volume up","lower volume","lower volume")
+                    ("mute","Unmute.","Unmute."),("unmute","Mute.","mute the computer"),("volume up","lower volume","turn the volume down")
                 }){
                     await FinalizeWords(live,new float[4800],++phrase,default,null,speechEpoch,busy,()=>Task.FromResult(full));
                     Assert(string.Join("|",pendingTurns.Select(t=>t.Item1))==waits && heardOpen==null && session==busy && !busy.IsCancellationRequested,
@@ -1116,6 +1143,28 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             }
             Assert(!typeof(InvalidOperationException).IsAssignableFrom(typeof(InputTakeoverException)),
                 "Loops that retry transient reads cannot swallow a takeover");
+            using(var reconnectMic=new CancellationTokenSource()){
+                var priorMic=live;
+                live=reconnectMic;
+                string priorText=heard;
+                try{
+                    long oldAttempt=Interlocked.Increment(ref captureAttempt);
+                    int publishedUpdates=0;
+                    var delayedGap=PostCaptureUpdate(oldAttempt,reconnectMic,()=>{publishedUpdates++;Lagging(0,320);});
+                    long newAttempt=Interlocked.Increment(ref captureAttempt);
+                    heard="replacement speech";
+                    await delayedGap;
+                    Assert(publishedUpdates==0 && heard=="replacement speech",
+                        "A retired microphone gap cannot discard replacement speech");
+                    await PostCaptureUpdate(newAttempt,reconnectMic,()=>publishedUpdates++);
+                    var delayedReady=PostCaptureUpdate(newAttempt,reconnectMic,()=>publishedUpdates++);
+                    reconnectMic.Cancel();
+                    await delayedReady;
+                    Assert(publishedUpdates==1,"Only the current microphone attempt reports readiness");
+                }finally{
+                    live=priorMic;heard=priorText;Interlocked.Increment(ref captureAttempt);
+                }
+            }
             // Drive the real request loop. Pointer state is unreadable on a private
             // desktop, so the real input guard fails closed on the begun request.
             // Compare it with an ordinary failure, which keeps its follow-up.

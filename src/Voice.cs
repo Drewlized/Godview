@@ -187,6 +187,9 @@ public sealed class Voice : IDisposable
     /// Off until it has been tried on a real PC with a real voice.</summary>
     internal bool RemovePcSound { get; set; }
     public double Speed { get; set; } = 1.0;
+    int loudness=100;
+    /// <summary>In percent, for its own voice only. It also changes a sentence that is being spoken.</summary>
+    internal int Loudness{get=>Volatile.Read(ref loudness);set=>Volatile.Write(ref loudness,Math.Clamp(value,10,100));}
     public bool SystemVoice { get => Selected == Voices[^1]; set => Selected = value ? Voices[^1] : DefaultVoice; }
     public event Action? Transcribing;
     public void Finish() => manual?.TrySetResult();
@@ -699,7 +702,7 @@ public sealed class Voice : IDisposable
         return Math.Clamp(MathF.Sqrt(Math.Max(0, rms - .001f) * 4.5f), 0, 1);
     }
 
-    sealed class Metered(BufferedWaveProvider buffer, Action<float> level, PlaybackReference reference, Func<bool> current,Action? consumed=null) : IWaveProvider
+    sealed class Metered(BufferedWaveProvider buffer, Action<float> level, PlaybackReference reference, Func<bool> current,Action? consumed=null,SpokenReply? progress=null,Func<int>? loudness=null) : IWaveProvider
     {
         public WaveFormat WaveFormat => buffer.WaveFormat;
         // Keep a fractional source index across WaveOut callbacks. Align all
@@ -711,7 +714,10 @@ public sealed class Voice : IDisposable
             var n = buffer.Read(bytes, offset, count);
             consumed?.Invoke();
             if(!current())return 0;
+            if(progress!=null){long total=progress.Total();progress.Played(total-buffer.BufferedBytes);}
             var pcm=MemoryMarshal.Cast<byte, short>(bytes.AsSpan(offset,n));
+            // Before the reference, so that echo removal compares with what the speakers play.
+            if(loudness?.Invoke() is int percent and <100)for(int i=0;i<pcm.Length;i++)pcm[i]=(short)(pcm[i]*percent/100);
             output.Add(pcm);
             level(Meter(pcm));
             return n;
@@ -783,8 +789,10 @@ public sealed class Voice : IDisposable
         foreach (string part in SpeechParts(text))
         {
             ct.ThrowIfCancellationRequested();
+            reading?.Part(part);
             var clip = synth.GenerateWithConfig(part, config, OnSamples);
             clip?.Dispose();
+            reading?.PartDone();
             ct.ThrowIfCancellationRequested();
             if (failure != null) throw failure;
         }
@@ -843,9 +851,11 @@ public sealed class Voice : IDisposable
     // Bound queued PCM independently of answer length. Synthesis waits for
     // actual consumption only when the queue is full; cancellation wakes it.
     internal Func<IWaveProvider,IWavePlayer>? TestPlayer;
+    // The reply that is being read. Guarded by the audio lock.
+    SpokenReply? reading;
     internal static BufferedWaveProvider CreatePlaybackBuffer(int rate)=>
         new(new WaveFormat(rate,16,1)){BufferDuration=TimeSpan.FromSeconds(12),ReadFully=true};
-    public async Task SpeakAsync(string text, Action<float> level, CancellationToken token, System.Threading.Channels.ChannelReader<string>? continuation=null)
+    public async Task SpeakAsync(string text, Action<float> level, CancellationToken token, System.Threading.Channels.ChannelReader<string>? continuation=null,SpokenReply? told=null)
     {
         double speed = Math.Clamp(Speed, .85, 1.25);
         string selected;
@@ -869,6 +879,7 @@ public sealed class Voice : IDisposable
         await audio.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            reading=told;told?.Format(rate*2);
             await Task.Run(async () =>
             {
                 CheckSelection();
@@ -890,7 +901,7 @@ public sealed class Voice : IDisposable
                     if(Volatile.Read(ref waiting)!=0)
                         lock(space)Monitor.PulseAll(space);
                 }
-                var provider=new Metered(buffer,level,OutputReference,Current,SignalSpace);
+                var provider=new Metered(buffer,level,OutputReference,Current,SignalSpace,told,()=>Loudness);
                 WaveOutEvent OpenPlayer(int number)
                 {
                     var output = new WaveOutEvent { DeviceNumber = number, DesiredLatency = 90, NumberOfBuffers = 3 };
@@ -930,7 +941,7 @@ public sealed class Voice : IDisposable
                             if(!Current() || stopped.Task.IsCompleted)throw new OperationCanceledException(ct);
                             int room=(buffer.BufferLength-buffer.BufferedBytes)&~1;
                             amount=Math.Min(n-offset,room);
-                            if(amount>0)buffer.AddSamples(bytes,offset,amount);
+                            if(amount>0){buffer.AddSamples(bytes,offset,amount);told?.Added(amount);}
                         }
                         if(amount>0)
                         {
@@ -964,6 +975,8 @@ public sealed class Voice : IDisposable
                 {
                     do
                     {
+                    // Kokoro reports its own, smaller parts.
+                    if(system || piper)told?.Part(spoken);
                     if (!system)
                     {
                         try
@@ -978,6 +991,7 @@ public sealed class Voice : IDisposable
                         byte[] pcm = WindowsVoice(spoken, speed, rate);
                         Append(pcm, pcm.Length);
                     }
+                    if(system || piper)told?.PartDone();
                     if(continuation==null || !await continuation.WaitToReadAsync(ct))break;
                     var rest=new StringBuilder();
                     while(continuation.TryRead(out var piece))rest.Append(piece).Append(' ');
@@ -1004,7 +1018,7 @@ public sealed class Voice : IDisposable
                 }
             }, ct).ConfigureAwait(false);
         }
-        finally { audio.Release(); }
+        finally { reading=null;audio.Release(); }
     }
 
     internal static ProcessStartInfo PiperSettings(string selected,double speed)

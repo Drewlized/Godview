@@ -131,7 +131,7 @@ static class Program{
     static bool Pressed(string name,int ms=6000)=>Until(()=>garden.Heard!="",ms) && !Until(()=>garden.Heard!=name+";",700);
     static string Reason(){try{Push("Open menu");Thread.Sleep(900);return Everything();}catch(Exception e){return e.Message;}finally{Quit();Start();}}
     static void Auto(bool on){
-        Quit();string own=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Drew Orbit","preferences.json"),was=File.ReadAllText(own),now=was.Replace($"\"Auto\":{(on?"false":"true")}",$"\"Auto\":{(on?"true":"false")}");
+        Quit();string own=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Godview","preferences.json"),was=File.ReadAllText(own),now=was.Replace($"\"Auto\":{(on?"false":"true")}",$"\"Auto\":{(on?"true":"false")}");
         if(was==now)Say("  the setting was not found: "+was);File.WriteAllText(own,now);Start();
     }
     static void Typed(){
@@ -225,7 +225,7 @@ static class Program{
             var old=Reply();Ask(ask);Thread.Sleep(1600);var now=Reply();Check(good(old,now),$"“{ask}”: {old} became {now}. {Words("Answer")}");
         }
         foreach(string ask in new[]{"make your text red","change your style to ink","make your orb blue","change your color to red","turn on serious mode","turn off serious mode"}){Ask(ask);Thread.Sleep(1200);Photo("look");Say($"  “{ask}”: {Words("Answer")} | {Words("PillText")}");}
-        string own=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Drew Orbit");
+        string own=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Godview");
         var saved=Directory.Exists(own)?string.Join("\n",Directory.EnumerateFiles(own,"*.json").Select(File.ReadAllText)):"";
         Say("  saved: "+saved);
         Check(saved.Contains("red",StringComparison.OrdinalIgnoreCase) && saved.Contains("Ink"),"the color and the style of the writing are saved for next time");

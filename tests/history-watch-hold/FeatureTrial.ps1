@@ -31,7 +31,7 @@ try{
     if(args.Contains("--virtual-pointer-target"))'
     $s=Get-Code 'Popup.cs'
     # The trial has no speech models to load after the start.
-    $s=[regex]::Replace($s,'(clock\.Start\(\);)\r?\n\s+GetReadyToHear\(\);','$1')
+    $s=[regex]::Replace($s,'(clock\.Start\(\);)\r?\n(?:\s+PrepareMenuLight\(\);\r?\n)?\s+GetReadyToHear\(\);(?:\r?\n\s+PlayOpeningSoon\(\);)?','$1')
     $end=[regex]::Matches($s,'clock\.Start\(\);(\r?\n    \}\r?\n    async Task Prepare\(\))')
     if($end.Count -ne 1){throw 'Update the trial: end of startup'}
     $code['Popup.cs']=$s.Insert($end[0].Groups[1].Index,'await RunPhase();')

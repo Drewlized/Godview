@@ -194,6 +194,8 @@ internal sealed class Streaming : IDisposable
             bool noiseTimeout=recorded.Count-endpoint>=(unread?32000:16000);
             if(!silent && !noiseTimeout && !rested && recorded.Count<24*16000)return;
             var said=near.Mine(recorded.ToArray());near.Note(said);
+            // The end may be cut off, because it was another voice.
+            if(near.CutAfter>0)Interlocked.Add(ref soundEnd,-(recorded.Count-near.CutAfter)/16);
             if(LoudStop())pendingText="STOP";
             else if(near.CutBefore>=8000)pendingText=After(near.CutBefore,pendingText);
             if(said.Length==0){Suppressed++;pause?.Invoke(null);Ignored?.Invoke("feed softer voice only");}
@@ -249,6 +251,9 @@ internal sealed class Streaming : IDisposable
     // in the queue and is read as soon as the model is ready.
     // How long the sound now being read has waited, in milliseconds.
     internal static volatile int Late;
+    /// <summary>When the last sound of the sentence came from the microphone. For use inside the callbacks of Listen.</summary>
+    internal static long SoundEnd=>Interlocked.Read(ref soundEnd);
+    static long soundEnd;
     // When the first sample of the words now given out was heard, in TickCount64. Only for the one who takes them.
     internal static long Began;
     // What the careful reader made of the sound before the current pause.
@@ -420,6 +425,7 @@ internal sealed class Streaming : IDisposable
                     meter(Math.Clamp(MathF.Sqrt(MathF.Max(0,rms-.001f)*4.5f),0,1));
                     RequireCurrent();
                     Late=queue.Waiting*SpeechBacklog.PacketMs;
+                    Interlocked.Exchange(ref soundEnd,queue.Came);
                     feed.Removing=removed && echo!.Playing;feed.Behind=queue.Behind;
                     feed.Push(pcm);
                     // A second listener knows only "stop", from sound in which nothing was turned down.

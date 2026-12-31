@@ -6,32 +6,33 @@ $ErrorActionPreference='Continue'
 if($env:GITHUB_ACTIONS -ne 'true'){throw 'Only for a disposable GitHub runner.'}
 $root=(Resolve-Path "$PSScriptRoot/../..").Path;Set-Location $root
 New-Item -ItemType Directory -Force out/logs | Out-Null
-$appDir=(Resolve-Path $App).Path;$dll=Join-Path $appDir 'DrewOrbit.dll'
+$appDir=(Resolve-Path $App).Path;$dll=Join-Path $appDir 'Godview.dll'
 $scripts=@{
+  AsSaid=@('tests/spoken-intent/SpokenIntent.ps1','-Flow','tests/as-said/Flow.cs','-World','tests/as-said/World.ps1')
   Offline=@('tests/Offline.ps1');WindowsFlow=@('tests/windows-flow/WindowsFlow.ps1');SpokenIntent=@('tests/spoken-intent/SpokenIntent.ps1','-Set','All')
-  FeatureTrial=@('tests/history-watch-hold/FeatureTrial.ps1');HistoryParts=@('tests/history-watch-hold/FeatureTrial.ps1','-Parts');Takeover=@('tests/TakeoverTrial.ps1');Obstruction=@('tests/Obstruction.ps1')
+  FeatureTrial=@('tests/history-watch-hold/FeatureTrial.ps1');Takeover=@('tests/TakeoverTrial.ps1');Obstruction=@('tests/Obstruction.ps1')
   HitTest=@('tests/HitTest.ps1');StalledControls=@('tests/StalledControls.ps1');WindowReasons=@('tests/window-reasons/WindowReasons.ps1')
   VerticalTabs=@('tests/vertical-tabs/VerticalTabs.ps1');TabStep=@('tests/TabStep.ps1');WindowsFaults=@('tests/WindowsFaults.ps1','-Part','quick')
-  Setup=@('tests/setup-reliability/Run.ps1');FastHelper=@('tests/FastHelper.ps1');Grounding=@('tests/Grounding.ps1');DialogButton=@('tests/dialog-button/DialogButton.ps1')
+  Setup=@('tests/setup-reliability/Run.ps1');FastHelper=@('tests/FastHelper.ps1');Grounding=@('tests/Grounding.ps1');Conversation=@('tests/conversation/Conversation.ps1');ConversationFresh=@('tests/conversation/Conversation.ps1','-List','tests/conversation/fresh.txt');ConversationPointing=@('tests/conversation/Conversation.ps1','-List','tests/conversation/pointing.txt');DialogButton=@('tests/dialog-button/DialogButton.ps1')
 }
 # The spoken phrase list five times in a row, to see which phrases change between runs.
 1..5 | ForEach-Object {$scripts["SpokenIntent-$_"]=$scripts.SpokenIntent}
 $groups=@{
-  again=@('Setup','Obstruction')
-  phrases=@('SpokenIntent');around=@('Takeover','Grounding')
+  around=@('Takeover','Grounding');history=@('AsSaid','HistoryParts')
   intent=@(1..5 | ForEach-Object {"SpokenIntent-$_"})
+  conversation=@('Conversation','ConversationFresh','ConversationPointing')
+  'flow-switches-on'=@('WindowsFlow','SpokenIntent')
   moved=@('Grounding','Takeover','Obstruction','FeatureTrial')
   grounding=@('Grounding')
   trial=@('FeatureTrial')
-  'history-parts'=@('HistoryParts')
   flow=@('Offline','WindowsFlow','SpokenIntent');windows=@('Obstruction','HitTest','StalledControls','TabStep','WindowReasons','VerticalTabs','DialogButton')
   features=@('FeatureTrial','Takeover','WindowsFaults','Setup','FastHelper')
 }
 # Projects that need the built app. Everything else runs without arguments.
-$folderArg='everyday-requests','heard-replies','private-text','request-rules','what-can-you-do','audio-hardware-cli','preferences-ui-acceptance','skydive-behaviors','fixed-phrases','no-numbers','two-things','risky-names'
+$folderArg='everyday-requests','heard-replies','private-text','request-rules','what-can-you-do','audio-hardware-cli','preferences-ui-acceptance','skydive-behaviors','fixed-phrases','no-numbers','two-things','risky-names','own-words'
 $dllArg='explorer-tabs','spoken-apps','display-sheet-integration','window-placement','clipboard-mark','desktop'
 # Need models, recordings or a second account. Listed as skipped, never as passed.
-$skip='explorer-tabs','busy-listening','spoken-path','personal-apps','reply-pictures','stream-compare','paced','wasapi','tab-identity','inference-load','two-things-unseen','real-session','engine-rest','windows-intent','near-voice-alone','bookmark-page','unsaved-tab'
+$skip='explorer-tabs','busy-listening','personal-apps','reply-pictures','stream-compare','paced','wasapi','tab-identity','inference-load','two-things-unseen','real-session','spoken-path','engine-rest','windows-intent','near-voice-alone','bookmark-page','unsaved-tab'
 $rows=@()
 function Invoke-Test($name,$file,$argList,$minutes=12){
   $log="out/logs/$name.log";$watch=[Diagnostics.Stopwatch]::StartNew()
@@ -44,9 +45,10 @@ function Invoke-Test($name,$file,$argList,$minutes=12){
   $last=("$last" -replace '\x1b\[[0-9;]*m','' -replace '\t',' ');if($last.Length -gt 220){$last=$last.Substring(0,220)}
   $script:rows+="$name`t$result`t$([int]$watch.Elapsed.TotalSeconds)`t$last";Write-Host $script:rows[-1]
   if($name -like 'SpokenIntent*'){$lines | Where-Object {$_ -cmatch '^(WRONG|MISS|MISSED|MODEL)\b'} | ForEach-Object {Write-Host "@I $name $_"}}
+  if($name -like 'Conversation*'){$lines | Where-Object {$_ -cmatch '^(TOTAL|WRONG|      at)'} | ForEach-Object {Write-Host "@C $_"}}
   if($result -ne 'PASS'){
     Write-Host "::group::$name in full"
-    $bad=@($lines | Where-Object {$_ -cmatch '^STEP|FAIL|WRONG|MISSED|Exception|error '} | Select-Object -First 160);$bad | ForEach-Object {Write-Host "! $_"}
+    $bad=@($lines | Where-Object {$_ -cmatch 'FAIL|WRONG|MISSED|Exception|error '} | Select-Object -First 60);$bad | ForEach-Object {Write-Host "! $_"}
     Write-Host '--- end of the log';$lines | Select-Object -Last 150 | ForEach-Object {Write-Host $_};Write-Host '::endgroup::'
   }
 }
@@ -63,7 +65,7 @@ if($groups.ContainsKey($Group)){
   foreach($p in Get-ChildItem tests -Recurse -Filter *.csproj | Where-Object FullName -notmatch '\\(bin|obj)\\' | Sort-Object FullName){
     $n=$p.Directory.Name
     if($Group -match '^projects-(\d)-of-(\d)$' -and ($script:at++ % [int]$Matches[2]) -ne [int]$Matches[1]){continue}
-    if($Group -eq 'projects-words' -and $n -notin 'voice-trust','spoken-repair','stop-phrases','fixed-phrases','truncated-replies','speech-completion','speech-turns','steering','main-voice','room-stop','meant-for-me','near-voice','mic-health','ways-to-begin','close-name','echo-guard','echo-correlation'){continue}
+    if($Group -eq 'projects-words' -and $n -notin 'voice-trust','spoken-repair','stop-phrases','truncated-replies','speech-completion','task-history','task-recall','in-front-again','pointer-glide','risky-names','speech-turns','steering','fixed-phrases','main-voice','room-stop','meant-for-me','near-voice','mic-health','ways-to-begin','close-name','echo-guard','echo-correlation','everyday-requests','request-rules'){continue}
     if($skip -contains $n){$rows+="$n`tSKIPPED`t0`tneeds models, recordings or a second account";continue}
     $a=@('run','-c','Release','--project',"`"$($p.FullName)`"")
     if($folderArg -contains $n){$a+='--',"`"$appDir`""}elseif($dllArg -contains $n){$a+='--',"`"$dll`""}elseif($n -eq 'hidden-cover'){$a+='--','src'}

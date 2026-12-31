@@ -8,12 +8,14 @@ namespace DrewOrbit;
 public partial class Popup
 {
     /// <summary>One step that waits for a clear yes on the next turn.</summary>
-    sealed record EverydayAsk(string Question,Func<CancellationToken,Task<string>> Run,bool OnlyWords=false);
+    /// <param name="No">What a plain "no" leads to when the question itself was a guess. Null: it is left alone.</param>
+    sealed record EverydayAsk(string Question,Func<CancellationToken,Task<string>> Run,bool OnlyWords=false,Func<CancellationToken,Task<string>>? No=null,bool Once=false,string Name="");
     // A page change this app made a moment ago. "Undo that" still means that page first.
     Desktop.PageStep? undoPage;
 
     async Task<string?> EverydayTurn(string q,IntPtr target,CancellationToken token)
     {
+        if(CommonAction.Read(q) is {} common && await CommonTurn(q,common,target,token) is {} said)return said;
         if(KeyRequest.Read(q) is {} key){
             if(undoPage is {} page && page.Window==target && Environment.TickCount64-page.Time is >=0 and <=45000 && Desktop.RecoveryRequest(q))return null;
             return key.Key is {} wanted?await KeyTurn(q,wanted,target,token):key.Reply;
@@ -36,10 +38,10 @@ public partial class Popup
         return await CloseTurn(q,target,token);
     }
     // Automatic actions off always waits for the button. Otherwise a question waits for a spoken or typed yes.
-    async Task<string> Everyday(string q,string? question,string summary,string button,Func<CancellationToken,Task<string>> run,CancellationToken token)
+    async Task<string> Everyday(string q,string? question,string summary,string button,Func<CancellationToken,Task<string>> run,CancellationToken token,Func<CancellationToken,Task<string>>? no=null)
     {
         if(Navigate.IsChecked!=true)await Review(q,question??summary,button,token);
-        else if(question!=null){Ask(new(null,0,null,false,Each:new(question,run)),45);return question;}
+        else if(question!=null){Ask(new(null,0,null,false,Each:new(question,run,No:no)),45);return question;}
         return await run(token);
     }
     // Null when the cursor is not in a text box, so another route can look for one.

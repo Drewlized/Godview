@@ -8,7 +8,8 @@
   <ItemGroup>
     <Compile Include="../../src/Steering.cs" />
     <Compile Include="../../src/SpeechCompletion.cs" />
-    <Compile Include="../../src/SpokenRepair.cs" />
+    <Compile Include="../../src/PlainSpeech.cs" /><Compile Include="../../src/SpokenRepair.cs" />
+    <Compile Include="../../src/BarStory.cs" />
     <Compile Include="../../src/SpokenDictation.cs" />
     <Compile Include="../../src/StopRequest.cs" />
     <Compile Include="../../src/Pointing.cs" />

@@ -14,9 +14,9 @@ internal sealed record Intent(string Kind,string Value="")
     internal static readonly Dictionary<string,string> Sites=new(StringComparer.OrdinalIgnoreCase)
     {
         ["YouTube"]="https://www.youtube.com/",["Google"]="https://www.google.com/",["Gmail"]="https://mail.google.com/",
-        ["Facebook"]="https://www.facebook.com/",["Instagram"]="https://www.instagram.com/",["Wikipedia"]="https://en.wikipedia.org/wiki/Main_Page",["GitHub"]="https://github.com/",["Reddit"]="https://www.reddit.com/",
+        ["Facebook"]="https://www.facebook.com/",["Instagram"]="https://www.instagram.com/",["Wikipedia"]="https://en.wikipedia.org/wiki/Main_Page",["GitHub"]="https://github.com/",["Twitter"]="https://x.com/",["TikTok"]="https://www.tiktok.com/",["LinkedIn"]="https://www.linkedin.com/",["eBay"]="https://www.ebay.com/",["Pinterest"]="https://www.pinterest.com/",["Reddit"]="https://www.reddit.com/",
         ["Twitch"]="https://www.twitch.tv/",["Netflix"]="https://www.netflix.com/",["Google Maps"]="https://maps.google.com/",
-        ["Google Drive"]="https://drive.google.com/",["Amazon"]="https://www.amazon.com/", ["ChatGPT"]="https://chatgpt.com/", ["Claude"]="https://claude.ai/", ["Gemini"]="https://gemini.google.com/"
+        ["Google Drive"]="https://drive.google.com/",["Google Calendar"]="https://calendar.google.com/",["Google Docs"]="https://docs.google.com/",["Google Classroom"]="https://classroom.google.com/",["Amazon"]="https://www.amazon.com/", ["ChatGPT"]="https://chatgpt.com/", ["Claude"]="https://claude.ai/", ["Gemini"]="https://gemini.google.com/"
     };
     // The current turn alone must support an audio adjustment. History and
     // window titles may describe a different request, even the opposite one.
@@ -114,7 +114,7 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
         if(partial && kind!="app")return new("chat");
         // A question about an action, or a report of one, never performs it.
         if(kind is not ("chat" or "see" or "search") && !(kind=="system" && value.ToLowerInvariant() is "time" or "date") &&
-           SpokenRepair.IsConversation(text))return new("chat");
+           (SpokenRepair.IsConversation(text) || PlainSpeech.Talk(text)))return new("chat");
         // Reuse the checked view executor. The model can nominate descriptive
         // words, never a destination URL, an element ID or click coordinates.
         if(kind=="link")return new("view","visible-link:"+Desktop.SupportedTitle(text,value));

@@ -60,6 +60,10 @@ public static class Actions
         return RequestForm.Normalize(cmd.Trim());
     }
 
+    /// <summary>A question or advice, not a word that a page has. "Where is my order" is about the page.</summary>
+    internal static bool AsksWeb(string term) => Regex.IsMatch(term, @"^(?:how (?:to|do|does|did|can|many|much|long|old|far|tall|big)|what|why|when|who|where|(?:the )?(?:best |good |easy |quick )?(?:steps|ways?|tips|instructions|directions|recipes?|ideas) (?:for|to|on|of))\b(?: \S+){2,}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+        && !Regex.IsMatch(term, @"^(?:what|when|who|where)\b.*\bmy\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     // Building the plan is side-effect free, so tests can exercise the grammar without launching apps.
     internal static Reply? Plan(string text, IntPtr previousWindow, out Action? run)
     {
@@ -179,6 +183,8 @@ public static class Actions
             return new(adjustment switch { "+" => "Volume up.", "-" => "Volume down.", "mute" => "Audio muted.", _ => "Audio unmuted." });
         }
 
+        // "Search how to …" leaves out the "for".
+        if (Regex.Match(raw, @"^search (?:up )?(?!for\b)(.+)$", RegexOptions.IgnoreCase) is { Success: true } question && AsksWeb(question.Groups[1].Value)) raw = "search for " + question.Groups[1].Value;
         var payload = Regex.Match(raw, @"^(search the web for|search for|search google for|google|copy to clipboard|copy to the clipboard|copy|type|insert|dictate)[: ,]+(.+)$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         if (!payload.Success) return null;
@@ -353,11 +359,16 @@ public static class Actions
                 throw new InvalidOperationException("I couldn’t confirm the new volume. Check the speaker level.");
         }
 
+        /// <summary>How often Godview has muted or unmuted. The end of "mute for an hour" gives way to a later one.</summary>
+        internal static int Switches;
         public static void Apply(string? mode, int percent) => WithEndpoint(endpoint =>
         {
             if (mode is "mute" or "unmute")
+            {
                 ApplyMute(mode == "mute", value => endpoint.SetMute(value ? 1 : 0, IntPtr.Zero),
                     () => { endpoint.GetMute(out int muted); return muted != 0; });
+                System.Threading.Interlocked.Increment(ref Switches);
+            }
             else
             {
                 endpoint.GetMasterVolumeLevelScalar(out float level);

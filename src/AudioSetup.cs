@@ -33,8 +33,7 @@ public sealed partial class AudioSetup : Window
     sealed record Endpoint(int Index,string Id,string Name);
     internal sealed record HardwareRoute(string Microphone,string Speakers,string MicrophoneFingerprint,
         string SpeakerFingerprint,int MicrophoneIndex,int SpeakerIndex,string Language,string WhisperModel,float Gain);
-    static readonly string SettingsFile=Path.Combine(
-        AppPaths.LocalDataRoot,"DrewOrbit","audio.json");
+    static string SettingsFile=>AppPaths.Audio;
     static readonly object SettingsWriteGate=new();
     internal static double LastSettingsWriteMs {get;private set;}
 

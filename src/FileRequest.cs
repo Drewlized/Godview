@@ -11,7 +11,7 @@ namespace DrewOrbit;
 internal sealed record FileRequest(bool Open,string Kind,string[] Terms,string Act,DateTime? From,DateTime? To,string When,bool Newest,string Place,bool NameOnly)
 {
     // Only documents and media are ever listed or opened. A program or script is never a result.
-    static readonly (string Kind,string Words,string Files)[] Kinds=[
+    internal static readonly (string Kind,string Words,string Files)[] Kinds=[
         ("PDF","pdf(?: file| document)?s?|pdfs",".pdf"),
         ("spreadsheet",@"excel(?: file| sheet| spreadsheet| document)?s?|spread ?sheets?|workbooks?|csv(?: file)?s?",".xlsx .xls .xlsm .ods .csv"),
         ("presentation",@"power ?point(?: file| presentation)?s?|presentations?|slide ?(?:decks?|shows?)|slides",".pptx .ppt .ppsx .odp"),
@@ -45,7 +45,8 @@ internal sealed record FileRequest(bool Open,string Kind,string[] Terms,string A
         if(text.Length>240 || Regex.IsMatch(text,"^\\s*[\"“]"))return null;
         string q=Regex.Replace(WindowsSettings.Words(text),@"(?: (?:please|for me|thanks|thank you|right now|now))+$","");
         var lead=Regex.Match(q,Lead+$"(?<verb>{Finds}|{Opens}|{Shows}) (?<rest>.+)$");
-        if(!lead.Success)return null;
+        // "I want to resume my audio book" is no file to look for.
+        if(!lead.Success || lead.Groups["verb"].Value is "i want" or "i need" && lead.Groups["rest"].Value.StartsWith("to "))return null;
         string verb=lead.Groups["verb"].Value,r=" "+lead.Groups["rest"].Value+" ";
         bool finds=Regex.IsMatch(verb,$"^(?:{Finds})$"),opens=Regex.IsMatch(verb,$"^(?:{Opens})$") && !WindowsControl.OnlyAsks(text);
         var after=Regex.Match(r," and (?:then )?open (?:it|that|them) $");
@@ -112,7 +113,7 @@ internal sealed record FileRequest(bool Open,string Kind,string[] Terms,string A
         "edited" or "changed" or "updated" or "wrote" or "typed" or "modified" or "finished" or "worked on" or "was working on" or "been working on"=>"edited",
         _=>"made"};
 
-    static (DateTime? From,DateTime? To,string Said) Time(ref string r,DateTime now)
+    internal static (DateTime? From,DateTime? To,string Said) Time(ref string r,DateTime now)
     {
         DateTime today=now.Date,monday=today.AddDays(-(((int)today.DayOfWeek+6)%7)),month=new(today.Year,today.Month,1);
         const string count=@"(?<n>\d{1,3}|an?|one|two|three|four|five|six|seven|eight|nine|ten|a couple(?: of)?|a few|several)";
@@ -250,11 +251,14 @@ internal sealed record FileMatches(FoundFile[] Files,string Note,bool Exact)
     }
 }
 
-/// <summary>A numbered list that the next reply can choose from.</summary>
+/// <summary>The files that fit, best first. The question is about one of them, and the next reply can name another.</summary>
 internal sealed record FileList(FileRequest Request,FileMatches Matches,int Start,bool Partial)
 {
-    internal const int Size=5;
-    FoundFile[] Shown=>Matches.Files.Skip(Start).Take(Size).ToArray();
+    // One file at a time, the best first. Start says how many the person has said no to.
+    FoundFile Now=>Matches.Files[Start];
+    internal bool Next=>Start+1<Matches.Files.Length;
+    internal FileList Later()=>this with{Start=Start+1};
+    internal FileList At(FoundFile file)=>this with{Start=Array.IndexOf(Matches.Files,file)};
     internal bool Single=>Matches.Files.Length==1;
     static readonly string[] Ordinals=["first","second","third","fourth","fifth","sixth","seventh","eighth","ninth","tenth","eleventh","twelfth","thirteenth","fourteenth","fifteenth"];
     static readonly string[] Numbers=["one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen"];
@@ -273,19 +277,15 @@ internal sealed record FileList(FileRequest Request,FileMatches Matches,int Star
             string about=Request.Terms.Length>0?" about “"+string.Join(" ",Request.Terms)+"”":"";
             return $"I didn’t find a {Request.Label}{about}{(Request.When!=""?" from "+Request.When:"")} in your folders.{(Partial?limit:" Another word from its name may help.")}";
         }
-        if(Single)return (Matches.Note!=""?Matches.Note+(Matches.Note.EndsWith("found")?" ":" is "):"I found ")+Line(Matches.Files[0],now)+"."+limit+" Should I open it?";
-        int count=Matches.Files.Length,last=Start+Shown.Length;
-        string head=Start>0?$"Matches {Start+1} to {last} of {count}:":Matches.Note!=""?Matches.Note+(Matches.Note.EndsWith("found")?":":" are:"):$"I found {count} {(count==1?Request.Label:Request.Plural)} that fit:";
-        return head+"\n"+string.Join("\n",Shown.Select(f=>Line(f,now)))+
-            "\n"+(limit==""?"":limit.Trim()+" ")+$"Should I open “{Shown[0].Name}”?"+(last<count?" Or say another name, or “more”.":" Or say another name.");
+        if(Start>0)return (Next?"The next one is ":"The last one is ")+Line(Now,now)+"."+limit+" Should I open it?";
+        string head=Matches.Note.EndsWith("found")?Matches.Note+" ":Matches.Note!=""?Matches.Note+" is ":
+            Single?"I found ":$"I found {Matches.Files.Length} {Request.Plural} that fit. The best match is ";
+        return head+Line(Now,now)+"."+limit+" Should I open it?";
     }
 
     /// <summary>Requests the app already has a fixed meaning for, on any PC.</summary>
     internal static bool Command(string ask)=>Regex.IsMatch(WindowsSettings.RequestWords(ask),
         "^(?:open|play|show me|show) (?:up )?(?:the |my |a |an )?(?:google chrome|chrome|edge|browser|(?:windows )?settings|file explorer|explorer|downloads?|documents?|desktop|pictures|photos|videos?|music|one ?drive|recycle bin|this pc|start menu|history|bookmarks|task manager|new (?:tab|window)|tabs?|menu|notifications)(?: (?:folder|app))?$");
-    /// <summary>A list with just this file, to ask about it.</summary>
-    internal FileList Only(FoundFile file)=>new(Request,new([file],"",false),0,false);
-
     /// <summary>
     /// Named and Maybe are choices by words, and any command can have the same words. "Open Chrome" is not
     /// "Chrome extension notes.pdf". The caller lets an app, site or folder with that name win. Named opens
@@ -294,34 +294,38 @@ internal sealed record FileList(FileRequest Request,FileMatches Matches,int Star
     internal enum Reply{None,Open,No,More,Repeat,Named,Maybe}
     internal (Reply Kind,FoundFile? File) Choose(string cmd)
     {
-        string q=Regex.Replace(WindowsSettings.Words(cmd),@"^(?:(?:um+|uh+|please|i mean|i want|id like|i think|its|it is|thats|yes|yeah|ok|okay) )+(?=\w)|(?: (?:please|thanks|thank you|for me|now))+$","");
+        string q=Regex.Replace(WindowsSettings.Words(cmd),@"^(?:(?:um+|uh+|please|i mean|i want|id like|i think|its|it is|thats|yes|yeah|ok|okay|no|nope|nah) )+(?=\w)|(?: (?:please|thanks|thank you|for me|now))+$","");
         string plain=WindowsSettings.Words(cmd);
-        if(plain is "none" or "none of them" or "none of these" or "none of those" or "neither" or "not any of them" || WindowsControl.YesNo(cmd)==false)return (Reply.No,null);
+        // "No" goes on with the next file while there is one. "No thanks" and "none of them" end it.
+        // After three wrong files another word helps more than a fourth guess.
+        if(Regex.IsMatch(plain,"^(?:no|nope|nah|wrong|wrong one|not that|not that one|not this one|(?:the )?other(?: one)?|(?:the )?next(?: one)?|another(?: one)?)(?: (?:no|not that one|the other one|the next one|next one|next|another one))?$"))return (Next && (Start<2 || !plain.StartsWith('n') || plain.StartsWith("next"))?Reply.More:Reply.No,null);
+        if(plain is "none" or "no more" or "thats enough" or "enough" or "none of them" or "none of these" or "none of those" or "neither" or "not any of them" || WindowsControl.YesNo(cmd)==false)return (Reply.No,null);
         if(Regex.IsMatch(q,"^(?:show (?:me )?)?(?:more|the rest|the others|more of them|more files|next page)$"))return (Reply.More,null);
-        if(Single && Regex.IsMatch(q,"^(?:yes )?open (?:it|that|that one|the file)$"))return (Reply.Open,Matches.Files[0]);
-        if(WindowsControl.Unclear(cmd))return (Reply.Repeat,null);
-        if(WindowsControl.YesNo(cmd)==true)return (Reply.Open,Shown[0]);
+        if(Regex.IsMatch(q,"^open (?:it|that|that one|this one|the file)$") && !Regex.IsMatch(plain,"^(?:no|nope|nah) "))return (Reply.Open,Now);
+        if(WindowsControl.Unclear(cmd) || Regex.IsMatch(plain,"^(?:no|nope|nah) open it$"))return (Reply.Repeat,null);
+        if(WindowsControl.YesNo(cmd)==true)return (Reply.Open,Now);
         string verb=Regex.Match(q,"^(?:open|pick|choose|select|take|play|show me|show) (?:up )?").Value;
         q=q[verb.Length..];
         string slot=Regex.Replace(Regex.Replace(q,"^(?:the )?(?:number |option |file number )?",""),"(?: (?:one|file|option|result))$","");
         int at=int.TryParse(slot,out int n)?n:Math.Max(Array.IndexOf(Ordinals,slot),Array.IndexOf(Numbers,slot))+1;
-        if(q is "last one" or "the last one" or "the last" or "the bottom one")at=Start+Shown.Length;
-        if(at>0)return at<=Math.Min(Start+Size,Matches.Files.Length)?(Reply.Open,Matches.Files[at-1]):(Reply.Repeat,null);
+        if(q is "last one" or "the last one" or "the last" or "the bottom one")at=Matches.Files.Length;
+        // Only the named file was shown, so any other place gets its own question.
+        if(at>0)return at<=Matches.Files.Length?(at==Start+1?Reply.Open:Reply.Maybe,Matches.Files[at-1]):(Reply.Repeat,null);
         if(int.TryParse(slot,out _))return (Reply.Repeat,null);
-        if(slot is "newest" or "latest" or "most recent")return (Reply.Open,Shown.MaxBy(f=>f.Created>f.Modified?f.Created:f.Modified));
-        if(slot=="oldest")return (Reply.Open,Shown.MinBy(f=>f.Modified));
-        // Words from one listed name or folder. Everything the person said must fit exactly one.
+        if(slot is "newest" or "latest" or "most recent")return (Reply.Open,Matches.Files.MaxBy(f=>f.Created>f.Modified?f.Created:f.Modified));
+        if(slot=="oldest")return (Reply.Open,Matches.Files.MinBy(f=>f.Modified));
+        // Words from one name or folder. Everything the person said must fit exactly one.
         string[] words=FileRequest.Fold(slot).Split(' ',StringSplitOptions.RemoveEmptyEntries).Where(w=>!Regex.IsMatch(w,"^(?:the|a|in|on|from|my|one|file|folder|with|called|named|that|is)$")).ToArray();
         if(words.Length is 0 or >8)return (Reply.None,null);
         // A folder alone names a file only as "the one in Downloads".
         bool pointed=Regex.IsMatch(q,@"\b(?:one|file)\b"),placed=Regex.IsMatch(q,@"\b(?:one|file) (?:that is |that s |thats )?(?:in|on|from) ");
-        var fits=Shown.Where(f=>words.All(w=>FileRequest.Has(f.FileName,w) || FileRequest.Has(f.Where,w)) && (placed || words.Any(w=>FileRequest.Has(f.FileName,w)))).ToArray();
+        var fits=Matches.Files.Where(f=>words.All(w=>FileRequest.Has(f.FileName,w) || FileRequest.Has(f.Where,w)) && (placed || words.Any(w=>FileRequest.Has(f.FileName,w)))).ToArray();
         // "Take a screenshot" is another task.
         if(fits.Length==0 || verb.StartsWith("take") && !pointed)return (Reply.None,null);
         // Clear only as "the … one", as an answer without a command, or with every word of the name.
         string[] name=FileRequest.Fold(System.IO.Path.GetFileNameWithoutExtension(fits[0].FileName)).Split(' ');
         bool listed=pointed || verb.TrimEnd() is "pick" or "choose" or "select" || words.Any(w=>FileRequest.CanOpen("x."+w) || w is "document" or "spreadsheet" or "presentation"),whole=name.All(words.Contains);
-        if(fits.Length>1)return (listed?Reply.Repeat:Reply.Maybe,null);
+        if(fits.Length>1)return (Reply.Maybe,fits.FirstOrDefault(f=>Array.IndexOf(Matches.Files,f)>=Start) ?? fits[0]);
         return (listed?Reply.Open:whole || verb==""?Reply.Named:Reply.Maybe,fits[0]);
     }
 }

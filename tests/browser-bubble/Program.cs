@@ -38,6 +38,7 @@ public static partial class Desktop{
     internal static nint Top(Point p)=>Z.FirstOrDefault(w=>w.R.Contains(p))?.H??0;
     static Win W(nint h)=>Z.First(w=>w.H==h);
     static nint TopAt(Point p)=>Top(p);
+    static bool QtMenu(nint top)=>false;
     static nint GetAncestor(nint h,uint kind)=>h!=0&&kind==3?W(h).Owner:h;
     static bool IsWindowVisible(nint h)=>true;static int NativeStyle(nint h,int i)=>i==-20?W(h).Ex:W(h).Style;
     static uint GetWindowThreadProcessId(nint h,out uint pid){pid=W(h).Pid;return 1;}
@@ -45,3 +46,5 @@ public static partial class Desktop{
     static Rectangle Bounds(nint h)=>W(h).R;static bool Browser(nint h)=>IsBrowser;
     internal static bool Receives(AutomationElement e,Point p)=>!Blocked;
 }}
+
+internal static class FastDesk{internal static nint OwnerOf(nint top)=>0;}
