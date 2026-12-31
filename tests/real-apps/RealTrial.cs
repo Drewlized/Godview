@@ -199,7 +199,7 @@ public partial class Popup
         Speak.IsChecked=false;Follow.IsChecked=false;Navigate.IsChecked=true;ListenEdges.IsChecked=false;
         for(long end=Now+30000;!Apps.CatalogReady && Now<end;)await Task.Delay(100);
         RealTrial.Log("installed list ready: "+Apps.CatalogReady);
-        Desktop.MenuTrace=x=>RealTrial.Log("  "+RealTrial.Cut(x,900));
+        Desktop.MenuTrace=x=>RealTrial.Log("  "+RealTrial.Cut(x,1500));
         int passed=0,total=0,unsure=0;
         // First everything without the model. Then the requests that needed it, with the smallest one on the processor.
         var later=new List<(string Process,string Start,RealTrial.Ask[] Asks)>();long deadline=long.MaxValue;

@@ -103,7 +103,7 @@ public static partial class Desktop
         Focus(h);guard();ct.ThrowIfCancellationRequested();RequireFocus(h);
         if(Check(h)!=pid || MenuId(menu,at2)!=id || Text(menu,at2)!=label)throw Error("That menu changed. I chose nothing.");
         if(!PostCommand(h,0x111,(nint)id,0))throw Error("Windows blocked that menu entry.");
-        return new(ask.On is bool now?$"{shown} is {(now?"on":"off")} now.":$"Chose {shown}{(root2==""?"":$" in the {MenuTitle(root2)} menu")}."+MenuTrip.After(h,pid,ct));
+        return new(ask.On is bool now?$"{shown} is {(now?"on":"off")} now.":$"Chose {shown}{(root2==""?"":$" in the {MenuTitle(root2)} menu")}."+MenuTrip.After(h,pid,ct,Regex.IsMatch(plain,@"(?:\u2026|\.{2,})\s*$")));
     }
     static string MenuTitle(string root)=>root.Length>0?char.ToUpperInvariant(root[0])+root[1..]:root;
 
@@ -115,6 +115,7 @@ public static partial class Desktop
         readonly HashSet<nint> before;readonly bool page;
         readonly WindowsMouse wire;readonly IDisposable turn;IDisposable? ear;
         Point home;Point? hand;
+        HashSet<nint> older=new();
         HashSet<string> known=new();Part[] first=[];
         Part? root;bool opened;
 
@@ -137,11 +138,15 @@ public static partial class Desktop
             if(wire.Others(null))throw new InputTakeoverException("You pressed a key or button, so I stopped.",StopReason.HeldKey);
             nint front=GetForegroundWindow();
             // A menu can be the window in front while it is open.
-            if(!Ours(front))throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);
+            if(!Ours(front)){
+                // The front is empty for a moment while one menu closes and the next opens.
+                for(int i=0;i<8 && !Ours(front=GetForegroundWindow());i++)if(ct.WaitHandle.WaitOne(30))ct.ThrowIfCancellationRequested();
+            }
+            if(!Ours(front)){Trace?.Invoke($"menu front {AutomationClass(front)} · {(GetWindowThreadProcessId(front,out uint who)!=0 && who==pid?"same program":"another program")}");throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);}
         }
         // Everything this program put on the screen since the start.
         nint[] Popups()=>WindowsOfProcess(pid).Where(w=>w!=h && (!before.Contains(w) || MenuOf(h,w))).ToArray();
-        bool Ours(nint w)=>w==h || w!=0 && GetWindowThreadProcessId(w,out uint owner)!=0 && owner==pid && (Popups().Contains(w) || MenuOf(h,w));
+        bool Ours(nint w)=>w==h || w!=0 && GetWindowThreadProcessId(w,out uint owner)!=0 && owner==pid && (Popups().Contains(w) || MenuOf(h,w) || Regex.IsMatch(AutomationClass(w),"^#32768$|PopupWindowSiteBridge|Xaml_WindowedPopup|DropDown"));
         internal static Action<string>? Trace; // Only a test listens.
 
         static readonly ControlType[] pressable=[ControlType.MenuItem,ControlType.Button,ControlType.SplitButton,ControlType.TabItem,ControlType.ListItem,ControlType.CheckBox,ControlType.RadioButton,ControlType.ComboBox,ControlType.Hyperlink];
@@ -223,6 +228,9 @@ public static partial class Desktop
                     if(best.Skip(1).Any(p=>!p.Rect.Contains(best[0].Rect))){
                         // The menu bar is above everything else that is called the same.
                         var bar=best.Where(p=>p.Kind=="MenuItem" && Parent(p.Element) is "MenuBar" or "ToolBar").ToArray();
+                        // The two halves of one button: the one with the arrow opens the menu.
+                        if(bar.Length==0 && best.Length==2 && Rectangles(best[0].Rect,best[1].Rect))
+                            return best.OrderBy(p=>p.Rect.Top+p.Rect.Left).Last();
                         if(bar.Length!=1){problem=$"I see more than one “{said}” here.";return null;}
                         return bar[0];
                     }
@@ -231,6 +239,7 @@ public static partial class Desktop
             }
             return null;
         }
+        static bool Rectangles(System.Windows.Rect a,System.Windows.Rect b){a.Inflate(3,3);return a.IntersectsWith(b);}
         static string Parent(AutomationElement a){try{return TreeWalker.ControlViewWalker.GetParent(a) is {} p?KindOf(p.Current.ControlType):"";}catch(Exception e)when(e is ElementNotAvailableException or COMException){return "";}}
         static ExpandCollapsePattern? Opens(Part p)
         {
@@ -293,7 +302,7 @@ public static partial class Desktop
             for(;;step++){
                 string said=ask.Steps[step];bool last=step==ask.Steps.Length-1;
                 var part=Find(said,last,out var seen,out bool several);
-                Trace?.Invoke($"menu step {step} “{said}”: {(part==null?"-":part.Kind+" “"+part.Name+"”")} · windows {string.Join(",",Popups().Select(w=>AutomationClass(w)))} · {string.Join(", ",seen.Take(40).Select(p=>p.Kind+" "+p.Name))}");
+                Trace?.Invoke($"menu step {step} “{said}”: {(part==null?"-":part.Kind+" “"+part.Name+"”")} · windows {string.Join(",",Popups().Select(w=>AutomationClass(w)))} · {string.Join(", ",seen.Take(60).Select(p=>p.Kind+" "+p.Name))}");
                 // Windows 11 keeps most entries of the right-click menu behind one more.
                 if(part==null && ask.Point!=null && !several && seen.FirstOrDefault(p=>MenuRequest.Label(p.Name)=="show more options") is {} longer){
                     Open(longer,said);part=Find(said,last,out seen,out several);
@@ -327,7 +336,9 @@ public static partial class Desktop
 
         // What came up since the menu was opened. Windows of their own first, then new parts of the program's window.
         Part[] Fresh(){
-            var own=Popups().SelectMany(w=>Read(w,pressable.Concat(words))).Where(p=>!known.Contains(p.Id)).ToArray();
+            // A menu inside a menu has a window of its own, and only that one counts.
+            var windows=Popups();var newest=windows.Where(w=>!older.Contains(w)).ToArray();
+            var own=(newest.Length>0?newest:windows).SelectMany(w=>Read(w,pressable.Concat(words))).Where(p=>!known.Contains(p.Id)).ToArray();
             if(own.Any(p=>p.Name!=""))return own;
             var all=Read(h,Kinds);
             return all.Where(p=>!known.Contains(p.Id)).ToArray();
@@ -372,7 +383,7 @@ public static partial class Desktop
             foreach(var p in seen.Where(p=>p.Kind=="MenuItem" && p.Enabled && Opens(p)!=null).Take(12)){
                 var kept=known.ToHashSet();var windows=Popups().Length;
                 foreach(var s in seen)known.Add(s.Id);
-                Open(p,said,900);
+                try{Open(p,said,900);}catch(InvalidOperationException){known=kept;continue;} // Out of reach. The next one may do.
                 bool several=false;
                 var hit=Pick(said,Fresh(),true,ref several);
                 if(hit!=null && MenuRequest.Fits(said,hit.Name)>=2)return hit;
@@ -386,7 +397,7 @@ public static partial class Desktop
         {
             Ready();Listen();
             opened=true;
-            var there=Popups().Length;
+            var there=Popups();older=there.ToHashSet();
             // What is open now is not what this opens.
             void Remember(){foreach(var s in Popups().SelectMany(w=>Read(w,pressable.Concat(words))))known.Add(s.Id);}
             if(p.Window!=h)Remember();
@@ -396,9 +407,11 @@ public static partial class Desktop
                     Ready();
                     var fresh=Fresh();bool several=false;
                     if(Pick(next,fresh,false,ref several)!=null || several)return true;
-                    if(fresh.Length>2 && was.Length==fresh.Length)return true;
+                    // Some programs draw their buttons anew when one is pressed. Only a page keeps its menus inside its own window.
+                    bool menu=page || p.Kind is "TabItem" || Popups().Except(there).Any() || Unfolded(p);
+                    if(menu && fresh.Length>1 && was.Length==fresh.Length)return true;
                     was=fresh;
-                    if(Environment.TickCount64>end)return fresh.Length>0;
+                    if(Environment.TickCount64>end)return menu && fresh.Length>0;
                     if(ct.WaitHandle.WaitOne(60))ct.ThrowIfCancellationRequested();
                 }
             }
@@ -413,10 +426,16 @@ public static partial class Desktop
                 if(closed && Calm(fold.Expand) && Came(700))return;
             }
             // Some menus only open under the mouse, and some only with a click.
-            if(p.Window!=h || p.Kind=="MenuItem" && p!=root){Hover(p);if(Came(900))return;}
+            if(p.Window!=h || p.Kind=="MenuItem" && p!=root){
+                if(Opens(p)==null && p.Element.TryGetCurrentPattern(InvokePattern.Pattern,out var go) && Calm(((InvokePattern)go).Invoke) && Came(900))return;
+                Hover(p);if(Came(900))return;
+            }
+            if(Unfolded(p)){Came(wait);return;} // Pressing it now would close it.
+            Trace?.Invoke($"menu press {p.Kind} “{p.Name}” · windows {string.Join(",",Popups().Select(w=>AutomationClass(w)))}");
             Press(p,false);
             Came(wait);
         }
+        static bool Unfolded(Part p){try{return Opens(p) is {} x && x.Current.ExpandCollapseState==ExpandCollapseState.Expanded;}catch(Exception e)when(e is InvalidOperationException or ElementNotAvailableException or COMException){return false;}}
         /// <summary>Some programs only answer once the window that this opened is closed again. The menu goes on meanwhile.</summary>
         static bool Calm(Action act)
         {
@@ -462,13 +481,13 @@ public static partial class Desktop
             // A list that opened for its choices stays open in some programs.
             if(root?.Kind=="ComboBox")try{Opens(root)?.Collapse();}catch(Exception e)when(e is InvalidOperationException or ElementNotAvailableException or COMException){}
             string where=ask.Point==null?$" in the {inside}":"";
-            return Told(ask.On is bool on?$"Turned “{name}” {(on?"on":"off")}.":$"Chose “{name}”{where}.");
+            return Told(ask.On is bool on?$"Turned “{name}” {(on?"on":"off")}.":$"Chose “{name}”{where}.",Regex.IsMatch(p.Name,@"(?:\u2026|\.{2,})(?:\s|$)"));
         }
-        MenuAnswer Told(string text)=>new(text+After(h,pid,ct));
+        MenuAnswer Told(string text,bool dialog=false)=>new(text+After(h,pid,ct,dialog));
         /// <summary>The name of a window that the entry opened.</summary>
-        internal static string After(nint h,uint pid,CancellationToken ct)
+        internal static string After(nint h,uint pid,CancellationToken ct,bool dialog)
         {
-            for(int i=0;i<10;i++){
+            for(int i=0;i<(dialog?30:5);i++){
                 nint front=GetForegroundWindow();
                 if(front!=0 && front!=h){
                     GetWindowThreadProcessId(front,out uint owner);
@@ -496,12 +515,15 @@ public static partial class Desktop
             first=Read(h,pressable);
             var bar=first.Where(p=>p.Kind=="MenuItem" && Parent(p.Element) is "MenuBar" or "ToolBar" && Opens(p)!=null).Take(16).ToArray();
             if(bar.Length==0)return null;
+            long limit=Environment.TickCount64+12000;
             foreach(var menu in bar){
+                if(Environment.TickCount64>limit)return new($"I looked in the menus for “{ask.Steps[0]}”, but this program answers too slowly. Say which menu it is in.");
                 known=first.Select(p=>p.Id).ToHashSet();
                 root=menu;
                 Open(menu,ask.Steps[0],700);
                 bool several=false;var seen=Fresh();
                 var hit=Pick(ask.Steps[0],seen,true,ref several) is {} p && MenuRequest.Fits(ask.Steps[0],p.Name)>=2?p:null;
+                Trace?.Invoke($"menu search {menu.Name}: {seen.Length} · {(hit==null?"-":hit.Name)}");
                 if(hit==null){Close();continue;}
                 if(!hit.Enabled){Close();return new($"“{Shown(hit)}” is turned off right now.");}
                 if(ask.On is bool on && IsOn(hit.Element,hit.Kind)==on){Close();return new($"“{Shown(hit)}” is already {(on?"on":"off")}.");}
