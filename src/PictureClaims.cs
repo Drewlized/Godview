@@ -38,6 +38,12 @@ internal static class PictureClaims
     }
     /// <summary>The answer for the next question. A line that was kept from the model doesn't come back to it this way.</summary>
     internal static string Own(string answer)=>answer.IndexOf(Speaks,StringComparison.Ordinal) is >=0 and var at?answer[..at]:answer.StartsWith(Speaks.TrimStart(),StringComparison.Ordinal)?"":answer;
+    /// <summary>What Popup keeps of a finished turn: the request and the answer without that line.</summary>
+    internal static string Kept(string request,string answer)
+    {
+        answer=Own(answer);
+        return request[..Math.Min(request.Length,300)]+LastExchange.Arrow+answer[..Math.Min(260,answer.Length)];
+    }
     /// <summary>The words of the whole picture or window, once for all its sentences.</summary>
     internal static string[] Page(string all)=>Words(all).ToArray();
     internal static bool RestsOn(string answer,string sentence,string all,string[] page,string request)
