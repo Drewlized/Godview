@@ -194,6 +194,8 @@ public static partial class Actions
         if (payload.Groups[1].Value.Equals("search for", StringComparison.OrdinalIgnoreCase) && !AsksWeb(value) && PlainSpeech.Own(value)) return null;
         if (Regex.IsMatch(payload.Groups[1].Value, "(?i)^(?:search|google)")) value = WithoutPlease(value);
         if (string.IsNullOrWhiteSpace(value)) return null;
+        // "Copy everything I do" and "type in your email address" are said to somebody.
+        if (Regex.IsMatch(payload.Groups[1].Value, "(?i)^copy") ? !CopyText.NamesContent(value) && !SaidLiterally.ToCopy(raw, value) : Regex.IsMatch(payload.Groups[1].Value, "(?i)^(?:type|insert|dictate)") && !SaidLiterally.ToType(value)) return null;
         if (value.Length > 800) return new("Please use 800 characters or fewer so you can review the full text.");
         foreach (char c in value)
             if (char.IsControl(c) || c is >= '\u202a' and <= '\u202e' or >= '\u2066' and <= '\u2069')

@@ -46,6 +46,8 @@ Check(Not("make chrome full screen", "Edge") is { } other && other.Contains("Edg
 // Copying: words that name something on screen never replace the clipboard with themselves.
 foreach (string q in new[] { "copy the email address", "copy everything", "copy it all", "copy this file", "copy the second paragraph", "copy that link", "copy my address", "copy all of it", "copy the phone number from this page", "copy the error message" })
     Check(Plan(q) is { Button: "" } p && p.Text.StartsWith("Select it first"), $"“{q}” does not copy its own words");
+foreach (string q in new[] { "just copy everything I do", "copy me and you will be fine", "then just type in your email address and password", "type whatever comes to mind", "just type in the password and hit enter" })
+    Check(Plan(q) == null && Call("Desktop", "Dictated", q) == null && Call("TypeRequest", "Read", q) == null, $"“{q}” is said to somebody");
 foreach (string q in new[] { "copy hello world", "copy meet me at five", "copy the quick brown fox jumps over the lazy dog" })
     Check(Plan(q) is { Button: "Copy" } p && p.Text.EndsWith(q[5..]), $"“{q}” still copies those words");
 
@@ -86,9 +88,9 @@ Check(!Names("file explorer", "explorer", "Program Manager", "Progman") && Names
 foreach (string q in new[] { "search steps for how to report a card lost", "search up how to tie a tie", "search for how to tie a tie" })
     Check(Plan(q) is { Button: "Search" } p && !p.Text.Contains("\n\nup "), $"“{q}” asks the web");
 // A question goes to the web, a word to the page in front, and mail to neither.
-foreach (string q in new[] { "search steps for how to report a card lost", "search how to tie a tie", "search for what is the tallest building", "search up tips for better sleep", "search email for contact", "search mail from Anna", "search my inbox for Anna" })
+foreach (string q in new[] { "search steps for how to report a card lost", "search how to tie a tie", "search for what is the tallest building", "search up tips for better sleep", "search email for the invoice", "search mail from Anna", "search my inbox for Anna", "find me when you're done", "find an uber", "find my blue umbrella", "find a way to tell him", "find a good doctor" })
     Check(Call("Desktop", "PageQuery", Command(q)) == null, "not typed into the page: " + q);
-foreach (string q in new[] { "search for rainy days", "search shoes", "find red shoes", "search here for how to return an item", "search this site for how to return an item", "search where is my order", "search emails", "look for recipes" })
+foreach (string q in new[] { "search for rainy days", "search shoes", "find red shoes", "search here for how to return an item", "search this site for how to return an item", "search where is my order", "search emails", "look for recipes", "find shoes on this page", "find cheap rides on this site", "find wireless headphones" })
     Check(Call("Desktop", "PageQuery", Command(q)) is string, "still asks the page: " + q);
 foreach (var (q, web) in new[] { ("steps for how to report a card lost", true), ("how to tie a tie", true), ("shoes", false), ("how to", false), ("where is my order", false), ("what", false) })
     Check(Call("Actions", "AsksWeb", q) is bool b && b == web, "asks the web: " + q);

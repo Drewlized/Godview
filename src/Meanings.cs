@@ -300,7 +300,7 @@ internal static class Meanings
     }
     static string? Weather(string c)
     {
-        if(!Has(c,"weather|forecast") || Has(c,"app|widget|page|site|channel|song|there|yesterday|last|was|storm|report on|video"))return null;
+        if(!Has(c,"weather|forecast") || Has(c,"app|widget|page|site|channel|song|there|yesterday|last|was|storm|report on|video") || Regex.IsMatch(c,"^(?:do|did) (?:you|they|we) (?:like|love|hate|enjoy)\\b",Opt))return null;
         var m=Try(c,@"(?<l>.*\b(?:weather|forecast)\b.*?)(?: (?:in|for|at|around|near) (?<p>(?!(?:the|my|this|that|store|for|today|tomorrow|tonight|now|right|(?:mon|tues|wednes|thurs|fri|satur|sun)day|next|noon)\b)[\p{L}][\p{L} .,'-]{1,30}?))?(?<d> (?:today|tomorrow|tonight|this week|this weekend|now|right now))?");
         if(!m.Success || !Only(m.Groups["l"].Value,"info information predicted projected suppose supposed current weather forecast kind sort type state outlook report status condition conditions happening going doing like look looking looks expect expected outside up give report update latest be about with"))return null;
         string p=m.Groups["p"].Value,d=m.Groups["d"].Value.Trim();

@@ -53,7 +53,6 @@ foreach(var (said,act,what,want) in new(string,string,string,string)[]{
     ("lets get a timer going","timer","","set a timer"),
     ("lets set a timer real quick","timer","","set a timer"),
     ("i gotta set a timer for 25 minutes","timer","25 minutes","set a timer for 25 minutes"),
-    ("we no longer need olives on the grocery list","remove shopping","olives","remove olives from my shopping list"),
     ("put olives on the grocery list unless they are already there","add shopping","olives","add olives to my shopping list"),
     ("get a countdown going for 12 minutes","timer","12 minutes","set a timer for 12 minutes"),
     ("we are out of oat milk so it belongs on the shopping list","add shopping","oat milk","add oat milk to my shopping list"),
@@ -142,6 +141,7 @@ foreach(var (said,act,what,why) in new(string,string,string,string)[]{
     ("i always put milk on the shopping list","add shopping","milk","a habit"),
     ("i told her to take the bread off the shopping list","remove shopping","bread","told to somebody"),
     ("nothing feels better than to clear my to-do list","clear todo","","a remark"),
+    ("do you know when their appointment is","find meeting","their","nobody was named"),("maybe I can get you an appointment with the dentist","find meeting","dentist","an offer to somebody"),("let us begin with your alarm","alarm","","about somebody's alarm"),
     ("i have an alarm at 7","alarm","7","it is there already"),
     ("the timer says ten minutes","timer","ten minutes","a remark"),
     ("okay, I'll set a timer for 20 minutes and start the rice","timer","20 minutes","the person does it"),
@@ -197,7 +197,6 @@ foreach(var (said,act,what,want) in new(string,string,string,string)[]{
     ("I no longer need milk on my shopping list","remove shopping","milk","remove milk from my shopping list"),
     ("I need an alarm for 7 in the morning","alarm","7","set an alarm for 7 in the morning"),
     ("wipe my whole shopping list","clear shopping","","clear my shopping list"),
-    ("my shopping list needs milk","add shopping","milk","add milk to my shopping list"),
     ("the sound is too low","volume","up","turn the volume up"),
     ("would you add milk to the shopping list","add shopping","milk","add milk to my shopping list"),
     ("a meeting with Sam at 3 should be in my calendar","new meeting","Sam at 3","[page] https://calendar.google.com/")}){

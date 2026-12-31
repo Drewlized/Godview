@@ -21,6 +21,8 @@ internal sealed record PageAnswer(string Kind,string Search,string Place="",stri
     {
         string s=QuickAnswer.Tidy(cmd);
         if(s.Length is 0 or >110 || Told.Only(cmd))return null;
+        // An opinion is asked for, not the forecast.
+        if(Regex.IsMatch(s,"^(?:do|did|does) (?:you|they|he|she|we) (?:like|love|hate|enjoy)\\b",Opt))return null;
         if(QuickNumbers.MoneyExchange(s) is {} rate)return new("rate",rate);
         if(QuickWords.Rate(s,QuickWords.Home(Money)) is {} free)return new("rate",free);
         return Usual(Weather(s))??Score(s)??QuickWords.Weather(s)??QuickWords.Stock(s);

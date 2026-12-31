@@ -102,7 +102,7 @@ internal sealed partial record QuickPage
     {
         if(!Regex.IsMatch(s,@"\b(?:trains?|flights?|bus(?:es)?|greyhound|amtrak|airfares?|plane tickets?)\b",Opt) || Regex.IsMatch(s,@"\b(?:buy|book|purchase|order|reserve|get me|need|call|my|this|that|simulator|game|driver|training|pay|repurchase|schedule a|there|model|toy|song|video|movie|mode|status bar|wheels|here|stole)\b",Opt))return null;
         // "The train leaves at nine", "he took the bus to Boston": something told, not asked.
-        if(Regex.IsMatch(s,@"^(?!(?:when|what|how|which|where|is|are|does|do|find|show|tell|check|can|could|please|search|look|give|list|i want|i would|i'd)\b).*\b(?:leaves|departs|arrives|goes|was|were|is|are|left|stopped|took|had|got|came|went|missed)\b",Opt))return null;
+        if(Regex.IsMatch(s,@"^(?!(?:when|what|how|which|where|is|are|does|do|find|show|tell|check|can|could|please|search|look|give|list|i want|i would|i'd)\b).*\b(?:leaves|departs|arrives|goes|was|were|is|are|should|will|might|may|must|would|left|stopped|took|had|got|came|went|missed)\b",Opt))return null;
         bool about=Regex.IsMatch(s,@"\b(?:tickets?|times?|timings?|schedules?|leaves?|leaving|departs?|departures?|arrivals?|arrives?|next|prices?|costs?|how much|how long|cheap(?:est)?|fares?|going|from .+ to)\b",Opt);
         bool place=Regex.IsMatch(s,@"\b(?:to|from|between|for|leave|leaves|in|depart|departs) (?!(?:the|a|an|this|that|it|be|see|know|get|take|go|find)\b)[\p{L}]{2,}",Opt);
         if(!about || !place || s.Split(' ').Length<4)return null;

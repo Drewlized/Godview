@@ -135,6 +135,8 @@ Examples:
         }catch(Exception e) when(e is JsonException or KeyNotFoundException or InvalidOperationException){return null;}
         string s=Plain(said);
         if(Kinds.FirstOrDefault(k=>k.Do==act) is not {Do:not null} kind || !Needs(kind.Needs,s))return null;
+        // A fact, a habit or a no fills in no form: "my list has eggs", "I set an alarm yesterday".
+        if(DrewOrbit.Asked.Of(said)==DrewOrbit.Asked.Kind.Told)return null;
         var heard=Words(s).SelectMany(w=>w.EndsWith("'s",StringComparison.Ordinal)?new[]{w,w[..^2]}:[w]).ToHashSet();
         if(Words(what).Any(w=>!heard.Contains(w) && !Free.Contains(w)) || what.Length>0 && act is not "volume" && Words(what).All(w=>Free.Contains(w)))return null;
         // What changes something is asked for, never only talked about. A question may look something up.
@@ -162,8 +164,11 @@ Examples:
         }
         // "View next month's calendar" may be the one on the open page. A person's own calendar is asked about, or called "my".
         if(act is ("calendar day" or "find meeting") && !Has(s,"my|our|i|i've|i'm|me|we|what|what's|what've|when|which|any|do|does|is|are|how|who"))return null;
+        // "I can get you an appointment with her": somebody offers it to somebody else.
+        if(act is "new meeting" or "find meeting" && Regex.IsMatch(s,@"\b(?:get|give|make|set|book|find|offer|schedule) you\b",Opt))return null;
         switch(act){
             case "alarm":
+                if(what=="" && Regex.IsMatch(s,@"\b(?:start|begin) with\b|\byour alarm\b",Opt))return null;
                 if(Regex.Matches(s,@"\b\d{1,2}(?::\d\d| ?(?:am|pm|a\.m|p\.m)|(?= o'clock))",Opt).Count>1 || Has(s,"another|both|two alarms|cancel|delete|remove|off|stop|snooze|disable|change|move|edit|which|what|what's|when|is|are|did|description|every|each|daily|weekdays|weekends|this week|next week|repeat\\w*") ||
                     !Has(s,"set|setting|make|put|create|add|have|need|want|like|wake|woken|get me up|schedule|start|new|give|turn on"))return null;
                 // The day and the half of the day decide when it rings, so they never get lost.
@@ -179,7 +184,7 @@ Examples:
             case "find meeting":
                 // A time isn't a name. The day shows it.
                 if(Has(bare,@"\d{1,2}(?::\d\d)?|noon|between|\d{1,2}(?:am|pm)"))return Has(s,"today")?Day("today",s):Has(s,"tomorrow")?Day("tomorrow",s):null;
-                return bare=="" || Has(bare,"meetings?|appointments?|next|today|tomorrow|calendar|schedule|room|rooms")?null:new(null,QuickPage.OnCalendar(bare));
+                return bare=="" || Has(bare,"my|our|your|his|her|their|its|him|them|it|this|that|meetings?|appointments?|next|today|tomorrow|calendar|schedule|room|rooms")?null:new(null,QuickPage.OnCalendar(bare));
             case "new meeting":
                 // Google Calendar shows the new entry, and only the person saves it.
                 if(Has(s,"rooms?|cancel|move|reschedule|did|have i|how (?:do|can|to)") || Has(bare,"calendar|schedule|event"))return null;
