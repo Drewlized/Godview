@@ -17,7 +17,7 @@ static class Direct{
         DirectTurns.Raise(new("tidy up",[],made.ToArray(),true,""));
         var job=UndoLog.Newest().Job!;
         check(job.Steps.Length==8 && job.Title=="tidy up","a File Explorer and Excel job joins the request");
-        check(UndoRequest.Cannot(job.Steps)=="I can’t put back: made Sheet1!A1:B9 a table in Budget.xlsx (Convert to Range in Excel turns it back), deleted c.txt (it is in the Recycle Bin).","it says what stays: "+UndoRequest.Cannot(job.Steps));
+        check(UndoRequest.Cannot(job.Steps)=="I can’t put back: made Sheet1!A1:B9 a table in Budget.xlsx (the cells themselves are as they were), deleted c.txt (it is in the Recycle Bin).","it says what stays: "+UndoRequest.Cannot(job.Steps));
         var r=await undo();
         check(r.Left.Count==0 && r.Done.Count==6 && tree()=="a.txt b.txt","files that moved twice go all the way back");
         check(DirectTurns.Put.Single() is {To:"Sheet1!B2:B9"} put && put.Before==was,"cells go back through Excel");
@@ -31,17 +31,25 @@ static class Direct{
         var steps=UndoLog.Newest().Job!.Steps;r=await undo();
         check(Directory.Exists(P("Trip")) && r.Done.Count==1 && UndoRequest.Cannot(steps).Contains("the original is in the Recycle Bin"),"a folder moved to another drive stays: "+UndoRequest.Cannot(steps));
         check(UndoRequest.Report(r,"").Contains("not the cell colors"),"undoing a sort says what it leaves: "+UndoRequest.Report(r,""));
+        // Word and PowerPoint bring their own way back.
+        fresh();UndoLog.Begin("x");var went=new List<string>();
+        JobChange Doc(string did,Func<string?>? back,string why="")=>new("office","Letter.docx",did){Undo=new(did,back,why)};
+        DirectTurns.Raise(new("x",[],[Doc("first",()=>{went.Add("first");return null;}),Doc("second",()=>{went.Add("second");return null;}),Doc("saved it as a PDF",null,"delete the PDF yourself")],false,""));
+        steps=UndoLog.Newest().Job!.Steps;r=await undo();
+        check(string.Join(" ",went)=="second first" && r.Done.Count==2 && UndoRequest.Cannot(steps).Contains("delete the PDF yourself"),"changes in a document go back, newest first: "+string.Join(" ",went));
         return 0;
     }
 }
 namespace DrewOrbit{
     internal sealed record JobItem;
-    internal sealed record JobChange(string Kind,string From,string To,string[][]? Before=null,string[][]? After=null,string? Stamp=null);
+    internal sealed record JobChange(string Kind,string From,string To,string[][]? Before=null,string[][]? After=null,string? Stamp=null){internal OfficeUndo? Undo{get;init;}}
+    internal sealed record OfficeUndo(string Did,Func<string?>? Back=null,string Why="");
     internal sealed record JobReport(string Asked,JobItem[] Items,JobChange[] Changes,bool Stopped,string Text);
     internal static class DirectTurns{
         internal static event Action<JobReport>? Finished;internal static Func<string,string?>? StampOf;
         internal static readonly List<JobChange> Put=new();internal static string? Answer;
         internal static void Raise(JobReport r)=>Finished?.Invoke(r);
         internal static Task<string?> PutBack(JobChange c,CancellationToken t){if(Answer==null)Put.Add(c);return Task.FromResult(Answer);}
+        internal static Task<string?> Office(Func<string?> back,CancellationToken t)=>Task.FromResult(back());
     }
 }

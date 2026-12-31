@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
 
-internal enum FrontApp{Other,Explorer,Excel,Browser}
+internal enum FrontApp{Other,Explorer,Excel,Browser,Word,PowerPoint}
 
 /// <summary>Which files are meant: the selected ones, one by name, or all that fit a description.</summary>
 internal sealed record FileSet(string Which)
