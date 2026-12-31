@@ -3,14 +3,15 @@ int bad=0;void Check(bool ok,string name){Console.WriteLine((ok?"PASS ":"FAIL ")
 (string Text,ExactWords.Heard[] Now) Read(ExactWords.Heard[] last,float seconds,params (string Piece,float At)[] pieces){var now=ExactWords.Words([..pieces.Select(p=>p.Piece)],[..pieces.Select(p=>p.At)]);int n=ExactWords.Agree(now,last,(int)(seconds*16000));return (string.Join(' ',now.Take(n).Select(w=>w.Raw)),now);}
 var a=Read([],1f,(" In",.3f),(" store",.6f));Check(a.Text=="","a first guess doesn't show");
 var b=Read(a.Now,1.3f,(" Install",.3f));Check(b.Text=="","another first word starts again");
-var c=Read(b.Now,1.4f,(" Install",.3f),(" Aud",1.1f));Check(c.Text=="","0.1 s later is too soon to count as a second look");
+var c=Read(b.Now,1.4f,(" Install",1.1f),(" Aud",1.3f));Check(c.Text=="","0.1 s later is too soon for a word that was only just said");
+c=Read(b.Now,1.4f,(" Install",.3f),(" Aud",1.1f));Check(c.Text=="Install","for one that was over a while ago it is enough");c=Read(b.Now,1.36f,(" Install",.3f),(" Aud",1.1f));Check(c.Text=="","but not one packet of sound later");
 var d=Read(c.Now,1.7f,(" Install",.3f),(" Aud",1.1f),("acity",1.3f));Check(d.Text=="Install","a word shows once two readings agree");
 var e=Read(d.Now,2f,(" Install",.3f),(" Aud",1.1f),("acity",1.3f),(".",1.4f));Check(e.Text=="Install Audacity.","the pieces of a word count together, and a mark at its end is no other word");
 var f=Read(e.Now,1.4f+.1f,(" Install",.3f),(" Aud",1.1f),("acity",1.45f));Check(f.Text=="Install","a word that is still being spoken waits");
-// On a PC that reads quickly the words that are often misread stand half as long again. A third number is the sentence before.
+// On a PC that reads quickly the words that are often misread stand a step longer. A third number is the sentence before.
 string Quick(float seconds,int before,params string[] words){ExactWords.Heard[] W()=>ExactWords.Words([..words.Select(w=>" "+w)],[..words.Select((_,i)=>.2f+i*.1f)]);var first=W();ExactWords.Agree(first,[],16000,true,before);var now=W();int n=ExactWords.Agree(now,first,16000+(int)(seconds*16000),true,before);return string.Join(' ',now[..n].Select(w=>w.Raw));}
-Check(Quick(.2f,0,"Maybe","weather")=="" && Quick(.3f,0,"Maybe","weather")=="Maybe weather","with few words so far a quick PC looks for 0.3 s");
-Check(Quick(.2f,0,"Open","Downloads","and","play")=="Open Downloads" && Quick(.3f,0,"Open","Downloads","and","play")=="Open Downloads and play","later only a short word waits that long");
+Check(Quick(.1f,0,"Maybe","weather")=="Maybe weather","a first long word shows after 0.1 s");
+Check(Quick(.1f,0,"Open","Downloads","and","play")=="Open Downloads" && Quick(.2f,0,"Open","Downloads","and","play")=="Open Downloads and play","a short word waits 0.1 s longer");
 Check(Quick(.2f,5,"weather")=="weather","the end of a long sentence isn't its beginning");
 // A slow PC looks twice only now and then. A longer word that the quick reader has as well shows at the first look.
 string Both(string live,float end,params string[] words){var now=ExactWords.Words([..words.Select(w=>" "+w)],[..words.Select((_,i)=>.2f+i*.1f)]);int n=ExactWords.Agree(now,[],(int)(end*16000),false,0,live);return string.Join(' ',now[..n].Select(w=>w.Raw));}

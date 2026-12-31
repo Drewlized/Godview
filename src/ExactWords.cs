@@ -15,9 +15,10 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
     // A word shows once two readings, this far apart, agree on it and on everything before it. A single
     // reading of a sentence that goes on is often a guess ("in store" for "install").
     const int Apart=2*Step;
-    // A PC that reads quickly reads so often that a wrong guess can stand that long too. There the words that are most
-    // often misread, the first three and the short ones, stand half as long again before they show.
-    const int Wary=3*Step;
+    // A word that ended a while ago is surer, so half of that is enough. Waiting for more made the first word later on a
+    // fast PC. But a PC that reads quickly reads so often that a wrong guess can stand that long too. There the words
+    // that are most often misread, the short ones, stand one step longer before they show.
+    const int Over=5120;
     bool quick;
     // The shorter the pause between readings, the sooner a word shows. A PC that is busy with something
     // else reads slowly. The slower, the longer the pause, up to twice the reading, so the answer is not held up.
@@ -64,7 +65,7 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
             try{if(sound.Length>=Shortest){var r=read(sound);got=(r.Text,Words(r.Tokens,r.Times,start));}}
             catch(Exception){} // The full reading reports a broken model.
             lock(gate){
-                long took=Clock()-began;busy=false;next=Clock()+Rest(took,sound.Length,whole);quick=took<60+sound.Length/640;
+                long took=Clock()-began;busy=false;next=Clock()+Rest(took,sound.Length,whole);quick=took<100+sound.Length/200;
                 if(mine!=sentence)return;
                 string words=Take(got.Text,got.Words,start,start+sound.Length);
                 if(words!="")Shown?.Invoke(words);
@@ -104,14 +105,18 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
     }
     /// <summary>How many words two readings agree on. A word that is still being spoken waits.</summary>
     internal static int Agree(Heard[] now,Heard[] last,int length,bool quick=false,int before=0,string? live=null){
-        bool few=before+now.Length<=3;string[] other=live is {Length:>0}?live.ToLowerInvariant().Split(' ',StringSplitOptions.RemoveEmptyEntries):[];
+        string[] other=live is {Length:>0}?live.ToLowerInvariant().Split(' ',StringSplitOptions.RemoveEmptyEntries):[];
         int agreed=0;bool same=true;
         for(int i=0;i<now.Length;i++){
             same=same && i<last.Length && last[i].Word==now[i].Word;
             now[i]=now[i] with{Since=same?last[i].Since:length};
-            if(agreed==i && (length-now[i].Since>=(quick && (few || now[i].Word.Length<=3)?Wary:Apart) && now[i].End<=length-2560 || Same(i)))agreed++;
+            if(agreed==i && (Stood(i) || Same(i)))agreed++;
         }
         return agreed;
+        bool Stood(int i){
+            int stood=length-now[i].Since,over=length-now[i].End,more=quick && now[i].Word.Length<=3?Step:0;
+            return over>=2560 && stood>=Apart+more || over>=Over && stood>=Step+more;
+        }
         // Only a longer word that is over. The quick reader may count the words a little differently.
         bool Same(int i){
             if(other.Length==0 || now[i].Word.Length<=3 || now[i].End>length-4800)return false;
