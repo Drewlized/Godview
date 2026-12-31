@@ -29,6 +29,8 @@ jobs:
           dotnet publish tests/real-session/RealSession.csproj -c Release -v q -o session
           if ($LASTEXITCODE) { exit 1 }
           dotnet publish tests/real-session/answers/Answers.csproj -c Release -v q -o session/answers
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet tool install --tool-path session/tools dotnet-trace
           exit $LASTEXITCODE
         shell: pwsh
       - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
