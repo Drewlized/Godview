@@ -1609,7 +1609,7 @@ public partial class Popup : Window
                     $"I verified {verifiedDraftFields} field {(verifiedDraftFields==1?"entry":"entries")}. Please review the draft. I didn't submit it.";
             // Two or more fit equally well. Ask about the best one instead of showing numbers.
             if(act=="stop" && Navigate.IsChecked==true && Desktop.TakeDoubt(h,purpose) is {} unsure)
-                return evidence!=null?"Stopped · More than one field fits. Click into the one you want, then ask again.":await AskDoubt(unsure,steps,pressed,job,token,traceId);
+                return evidence!=null?"Stopped · More than one field fits. Click into the one you want, then ask again.":await AskDoubt(unsure,goal,intended,steps,pressed,job,token,traceId);
             // What was tried before the model looked too.
             if(act=="stop" && lookedFor.Length>0)return "Stopped · "+lookedFor;
             if(act is "done" or "stop")return (act=="done"?"":"Stopped · ")+value;
@@ -1667,7 +1667,7 @@ public partial class Popup : Window
             string? destination=act=="click" && !Operator.Sequence(goal)?await Task.Run(()=>Desktop.LinkDestination(h,value),token):null;
             var mouse=press==null && plan.Mouse?await Task.Run(()=>Desktop.JudgeMouse(h,act,value,plan.To,goal,gesture),token):null;
             if(mouse?.Refuse!=null)return mouse.Refuse;
-            bool auto=press!=null || (mouse!=null?Navigate.IsChecked==true && (mouse.Auto || mouse.Place!="" && mouse.Place==dropsAllowed):(Navigate.IsChecked==true || routineApproved) && await Task.Run(()=>Desktop.Automatic(h,act,value,purpose) || act=="open" && Apps.NamedLaunch(value,goal),token));
+            bool auto=press!=null || (mouse!=null?Navigate.IsChecked==true && (mouse.Auto || mouse.Place!="" && mouse.Place==dropsAllowed):(Navigate.IsChecked==true || routineApproved) && await Task.Run(()=>Desktop.Automatic(h,act,value,purpose,goal) || act=="open" && Apps.NamedLaunch(value,goal),token));
             // A yes to "The “Save” in the toolbar?" says which one. What can send, buy, delete or close is still reviewed below.
             bool said=press==null && mouse==null && act=="click" && await Task.Run(()=>Desktop.DecidedOn(h,purpose,value,x,y),token);
             if(!auto && said && Navigate.IsChecked==true && !Desktop.LastingClick(desc) && !Desktop.LastingEffect(Desktop.DirectLabel(goal)))auto=true;
@@ -1700,10 +1700,10 @@ public partial class Popup : Window
                 if(!said && Navigate.IsChecked==true && act=="click" && !Desktop.LastingClick(desc) && Desktop.DirectLabel(goal) is {Length:>0} label)
                 {
                     Flow(traceId,"click needs a yes");
-                    if(await Task.Run(()=>Desktop.AskAbout(h,purpose,value,label,x,y),token) is {} known)return await AskDoubt(known,steps,pressed,job,token,traceId);
+                    if(await Task.Run(()=>Desktop.AskAbout(h,purpose,value,label,x,y),token) is {} known)return await AskDoubt(known,goal,intended,steps,pressed,job,token,traceId);
                     return await PointGuide(label,h,token);
                 }
-                bool ordinary=await Task.Run(()=>Desktop.Automatic(h,act,value,purpose),token);
+                bool ordinary=await Task.Run(()=>Desktop.Automatic(h,act,value,purpose,goal),token);
                 long asked=job.Now;
                 await Review(goal,step+"\n\n"+desc+(ordinary?"\nIncludes verified navigation for this task.":""),ordinary?"Allow task":"Allow step",token);
                 job.Waited(asked);
