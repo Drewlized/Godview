@@ -565,6 +565,22 @@ public partial class Popup{
                 await Task.Delay(6000);Check(await Person("counts")=="2 2","“stop” ends the waiting",await Person("counts"));
                 await Person("shut");
             });
+            await Part("39 Fourteen minutes of watching",async()=>{
+                // The same clicks without watching first, so what Godview does anyway is known. It stops by itself after fifteen minutes.
+                await Person("desk");await Person("window","Practice desk","5000");
+                async Task<double> Busy(int seconds){
+                    var self=System.Diagnostics.Process.GetCurrentProcess();var used=self.TotalProcessorTime;long from=Now;
+                    for(int i=0;Now-from<seconds*1000L;i++){if(i%5==0)await Person("click","Practice desk","Button",i%2==0?"Make list":"Sort list");await Task.Delay(8000);}
+                    self.Refresh();return (self.TotalProcessorTime-used).TotalMilliseconds/(Now-from)/Environment.ProcessorCount*100;
+                }
+                double before=await Busy(180);
+                await Say("watch me do my long desk job");
+                double during=await Busy(840);
+                Log($"  processor: {before:F2} percent without watching, {during:F2} percent while watching, {Environment.ProcessorCount} processors");
+                Check(jobWatch!=null,"it still watches after fourteen minutes",Answer.Text);
+                Check(during<5,"under 5 percent of the processor",during.ToString("F2"));
+                await Say("don't save it");await Person("shut");
+            });
             await Part("38 The page is loaded again before the yes",async()=>{
                 await Page("letter");
                 await Teach("letter",async()=>{await Person("click",browser,"Edit","Subject");await Person("type","Hello Ann");await Person("click",browser,"Button","Send letter");},"Go http://127.0.0.1/letter > Fill Subject > Press Send letter","keep them");

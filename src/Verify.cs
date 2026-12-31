@@ -876,7 +876,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                     ("UNDU ONE WOULD","He asked unnecessary one with the",""),("open the folder","Open the folder with the",""),("open the folder","Open the folder with the arrow.","Open the folder with the arrow."),
                     ("SEND","Do not click send.","Do not click send."),("DO NOT CLICK SEND","Click send.",""),
                     ("CLICK SAVE","Don't click the blue one, click Save.","click Save."),("click on the","Click the red button.","Click the red button."),
-                    ("mute","Unmute.","Unmute."),("unmute","Mute.","Mute."),("volume up","lower volume","lower volume")
+                    ("mute","Unmute.","Unmute."),("unmute","Mute.","mute the computer"),("volume up","lower volume","turn the volume down")
                 }){
                     await FinalizeWords(live,new float[4800],++phrase,default,null,speechEpoch,busy,()=>Task.FromResult(full));
                     Assert(string.Join("|",pendingTurns.Select(t=>t.Item1))==waits && heardOpen==null && session==busy && !busy.IsCancellationRequested,

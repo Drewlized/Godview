@@ -100,7 +100,7 @@ public static partial class Desktop
     static byte[] OnScreen(Point point){
         int wide=PictureSpot.Across*4,high=PictureSpot.Down*4;
         using var small=new Bitmap(wide,high,System.Drawing.Imaging.PixelFormat.Format24bppRgb);
-        using(var g=Graphics.FromImage(small))g.CopyFromScreen(point.X-wide/2,point.Y-high/2,0,0,small.Size);
+        using(var g=Graphics.FromImage(small)){HiddenCover.Settle();g.CopyFromScreen(point.X-wide/2,point.Y-high/2,0,0,small.Size);}
         return Patch(small,new Point(wide/2,high/2));
     }
     static byte[] Patch(Bitmap picture,int x,int y)=>Patch(picture,PicturePoint(picture,x,y));

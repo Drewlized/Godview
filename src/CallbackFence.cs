@@ -23,7 +23,7 @@ partial class Popup {
     }
     // How long the words being handled had waited for the speech model.
     int late;
-    void DeliverWords(Delivery stamp,string words,bool final,float[] samples,CancellationToken token,int waited=0,bool half=false){
+    void DeliverWords(Delivery stamp,string words,bool final,float[] samples,CancellationToken token,int waited=0,bool half=false,long began=0){
         if(!AcceptDelivery(stamp,token) && !AcceptLate(stamp,words,final,token))return;
         if(half){HalfSentence(words,final,samples,token);return;}
         if(final && waited>=300){
@@ -36,7 +36,7 @@ partial class Popup {
         }
         late=waited;
         try{
-            if(final && samples.Length>0)receipts.GetOrCreateValue(samples).Late=waited;
+            if(final && samples.Length>0){var receipt=receipts.GetOrCreateValue(samples);receipt.Late=waited;receipt.Began=began;}
             bool taken=false;
             DropHush(words,final,ref taken);
             DropOwnLine(words,final,samples,token,ref taken);
@@ -118,7 +118,9 @@ partial class Popup {
     partial void DropHush(string words,bool final,ref bool taken);
     partial void DropOwnLine(string words,bool final,float[] samples,CancellationToken token,ref bool taken);
     // Feed creates one fresh array per endpoint. Weak keys avoid retaining the audio.
-    sealed class EndpointReceipt { public CancellationToken Stream; public bool OtherSound; public int Late; }
+    sealed class EndpointReceipt { public CancellationToken Stream; public bool OtherSound; public int Late; public long Began; }
+    /// <summary>When the first sample of this sentence was heard, in TickCount64, or 0 when nobody noted it.</summary>
+    long BeganAt(float[] samples)=>receipts.TryGetValue(samples,out var receipt)?receipt.Began:0;
     readonly ConditionalWeakTable<float[],EndpointReceipt> receipts=new();
     bool ReplayedFinal(float[] samples,CancellationToken token){
         if(samples.Length==0 || !token.CanBeCanceled || check)return false;

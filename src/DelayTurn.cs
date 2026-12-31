@@ -189,7 +189,7 @@ public partial class Popup
     {
         string q=SpokenSites.Normalize(Desktop.FluentAction(text)),cmd=Actions.CommandText(q).TrimEnd('.','?','!');
         if(Intent.IsDiscussion(q) || Sensitive(q) || WindowsControl.OnlyAsks(q))return null;
-        if(DesktopRequest.Read(q) is bool show)return new(null,(_,_,_)=>{windows.ShowDesktop(show);return Task.FromResult(show?"Here’s the desktop.":"I brought the windows back.");});
+        if(DesktopRequest.Read(q) is bool show)return new(null,(_,_,ct)=>windows.ShowDesktop(show,ct));
         if(VolumeRequest.Read(q) is {} volume){
             int now=Actions.Volume.Current();
             return new(volume.Question(now),(_,_,_)=>{Actions.Volume.Apply(null,volume.Target(Actions.Volume.Current()));return Task.FromResult(Actions.Volume.Read().Text);});
@@ -242,6 +242,8 @@ public partial class Popup
             var act=await ReadDelayed(wanted.Text,token);
             if(act==null){
                 if(!Regex.IsMatch(Actions.CommandText(wanted.Text),@"(?i)^"+GuardedAction+@"\b"))return null;
+                // "Add a paragraph saying we start tomorrow at 5". The time belongs to the text.
+                if(EndsInText(Actions.CommandText(q),target))return null;
                 return $"I can’t do “{wanted.Text}” later by myself, so I changed nothing. I can wait with music, sound, brightness, the desktop, or opening an app, site, folder or Settings page. For the rest, say “remind me” with the time.";
             }
             if(waiting.Full)return Many();
