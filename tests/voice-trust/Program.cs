@@ -212,6 +212,20 @@ partial class Popup{
             Is(p.ran.Count==0 && p.pendingTurns.Count==0,"a request from before a stop starts nothing");
         }
     }
+    // One request that is said twice runs once. "Next, next" and the like reach the rules in Run as they were said.
+    static async Task SaidTwice(){
+        foreach(var (said,once) in new[]{("Open the second tab. Open the second tab.","open the second tab"),("Open open the second tab.","open the second tab"),("Open Notepad. Open Notepad.","open notepad"),
+            ("Open Paint. Open Paint. Open Paint.","open paint"),("Set the volume to, to twenty five.","set the volume to twenty five"),("Next, next.","next, next"),("Next. Next.","next. next"),
+            ("Press Tab, press Tab.","press tab, press tab"),("Zoom in. Zoom in.","zoom in. zoom in"),("Down, down.","down, down"),("Skip, skip, skip.","skip, skip, skip"),
+            ("Open the second tab. Open the third tab.","open the second tab. open the third tab")})foreach(bool busy in new[]{false,true}){
+            Hear(Room.Quiet);var p=Open();if(busy){p.session=new();p.mode=2;p.priorSpeech=p.workingText="scroll down";p.priorAt=Now;}
+            p.decoded=said;p.OnWords(said.TrimEnd('.').ToLowerInvariant(),true,new float[16000],p.live!.Token);await p.Settle();
+            // A busy test PC can need longer than Settle waits. What counts is that it comes, and only once.
+            for(int i=0;i<200 && p.ran.Count+p.pendingTurns.Count==0;i++)await Task.Delay(10);
+            string got=string.Join('|',p.ran.Concat(p.pendingTurns.Select(t=>t.words))).TrimEnd('.');
+            Is(got.Equals(once,StringComparison.OrdinalIgnoreCase),$"“{said}”{(busy?" while something runs":"")} is one request: “{got}”");
+        }
+    }
     static async Task DontDoThat(){
         // "Don't send it", with both readings the same or as the two readers wrote it. first: what is under way, or nothing.
         // then: what starts or waits. A request that starts with "don't" is held by the rules in Run.
@@ -264,7 +278,7 @@ partial class Popup{
         }
     }
     static async Task Main(){
-        await DontDoThat();await TaskEndsMeanwhile();
+        await SaidTwice();await DontDoThat();await TaskEndsMeanwhile();
         await WordsDuringAChange();
         // The question asked before Wi-Fi goes off.
         foreach(var room in Enum.GetValues<Room>())foreach(bool trained in Both){
