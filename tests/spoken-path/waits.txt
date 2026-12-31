@@ -1,0 +1,30 @@
+# Lists and single presses. "…" marks where somebody may pause.
+list|click file, then click … save
+list|click music, then click … library
+list|click view, then … list view
+list|press home and then press … downloads
+list|click settings, then display, then … sound
+list|please click photos, click calendar and then click … recent
+list|click grid view, then click photos, then click … family photos
+list|click bluetooth and devices, then click … personalization
+list|open the view menu and then click … status bar
+list|click documents, then pictures, then … videos
+one|click library
+one|click the settings button
+one|press next page
+one|click on family photos
+then|click file^, then click save
+then|click music^, then click library
+then|click view, then list view^, then grid view
+then|press home^ and then press downloads
+then|click settings, then display^, then sound
+then|please click photos, click calendar^ and then click recent
+then|click documents, then pictures^, then videos
+then|click file, then click save^, no, click edit
+then|click music and library^, but not videos
+say|write a message to my sister that says … I will be there at six
+say|what is the difference between a virus … and a bacteria
+say|search for flights to Lisbon in the first week … of March
+say|click library and tell me … what the first album is called
+say|click file, then click … no, click edit
+say|click music, then don't click … library

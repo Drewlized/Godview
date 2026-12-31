@@ -77,11 +77,11 @@ public partial class Popup{
         if(ask!=null){if(names?.For(goal)!=true)names=new(goal,ask,TimeProvider.System);ask=names.Ask;}
         return new(async token=>{
             // A second plan is made because the window was not as expected, so that one needs a new reading.
-            if(first && glimpse is {} had && had.Goal==goal && had.Window==h && Environment.TickCount64-had.At<GlimpseMs){first=false;return had.Screen;}
+            if(first && glimpse is {} had && had.Goal==FastScope.Words(goal) && had.Window==h && Environment.TickCount64-had.At<GlimpseMs){first=false;return had.Screen;}
             first=false;glimpse=null;
             long at=Environment.TickCount64;
             if(await desk.Screen(token) is not {} screen)return null;
-            var mine=glimpse=new(goal,h,at,screen);
+            var mine=glimpse=new(FastScope.Words(goal),h,at,screen);
             _=Task.Delay(GlimpseMs,CancellationToken.None).ContinueWith(_=>Interlocked.CompareExchange(ref glimpse,null,mine),TaskScheduler.Default);
             return screen;
         },ask,Desktop.LastingEffect,TimeProvider.System,desk.Ways!=null);

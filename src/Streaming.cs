@@ -26,6 +26,8 @@ internal sealed class Streaming : IDisposable
     /// <summary>Says why a sound was dropped before it became a request, with any words read from it. Runs on the reading thread.</summary>
     internal Action<HearReason,string>? Lost;
     internal int CaptureRate {get;private set;}
+    /// <summary>The sound of a pause whose careful reading is a whole list of presses for the window in front. See KnownTurn.</summary>
+    internal volatile float[]? WholeList;
     internal static Func<bool>? PartialVoice;
     // Another app plays sound right now.
     internal static Func<bool>? Playing;
@@ -78,6 +80,8 @@ internal sealed class Streaming : IDisposable
         int quiet, endpoint=-1, voiced;bool pending;float[]? asked;
         readonly Func<float[],Task<float>>? completion;
         Task<float>? probability;
+        // The list that the live reader heard go on.
+        float[]? open;
         double floor=.00055;
         const int Missed=6400;
         // The decoder can signal an endpoint during a long syllable or the pause
@@ -211,6 +215,12 @@ internal sealed class Streaming : IDisposable
             bool soon=!Dictating && !half && !near.Behind && pending && asked!=null && quiet>=SoonDone.Rest && probability is {IsCompletedSuccessfully:true} sure && WholeRequest(asked,sure.Result);
             if(soon && endpoint<0)endpoint=recorded.Count;
             if(Dictating && endpoint<0 && last!="" && quiet>=Piece(last))endpoint=recorded.Count;
+            // The person named every button, and the careful reader has all of it. The usual wait is for a sentence that
+            // may go on. A list may go on too, and then what comes next is added to it.
+            bool whole=!Dictating && !half && !near.Behind && quiet>=ListGap && asked!=null && !ReferenceEquals(open,asked) && ReferenceEquals(owner.WholeList,asked);
+            // "Click File, then": the careful reader leaves out a last "then", and the live one hears it.
+            if(whole && !Finish()){whole=false;open=asked;}
+            if(whole && endpoint<0)endpoint=recorded.Count;
             if(endpoint<0)return;
             // The live reader also calls an end after a stretch without words. One that comes just before or inside
             // a short word must not close it early: without live words, wait as long as the careful reader needs.
@@ -227,7 +237,7 @@ internal sealed class Streaming : IDisposable
             if(Dictating && !unread)gap=Piece(last);
             // Soft ends of words drown in the other voice, so a pause seems to begin sooner than it does.
             if(near.Behind)gap+=2400;
-            bool silent=quiet>=gap;
+            bool silent=whole || quiet>=gap;
             bool noiseTimeout=recorded.Count-endpoint>=(unread?32000:Math.Max(16000,gap));
             if(!silent && !noiseTimeout && !rested && !soon && recorded.Count<24*16000)return;
             // Speech can be too soft for the live reader to catch a single word. Then it isn't cut while somebody still talks.
@@ -260,13 +270,22 @@ internal sealed class Streaming : IDisposable
             // Without live words the wait can also run out in the middle of a word. That word starts the next sentence.
             int keep=quiet<3200 && pendingText=="" && voiced>0?Math.Min(16000,recorded.Count):voiced==0 || !speech && pendingText=="" && quiet==0?Math.Min(4800,recorded.Count):0;
             // It ended soon after the last word. A soft first sound of the next one, as in "stop", may be in the newest 0.2 s.
-            if(soon)keep=Math.Max(keep,Math.Min(3200,recorded.Count));
+            if(soon || whole)keep=Math.Max(keep,Math.Min(3200,recorded.Count));
             recorded.RemoveRange(0,recorded.Count-keep);
             if(keep<=4800)near.End(speech && said.Length>0);
             // The live reader may still have the last word before it. It must not begin the next sentence.
-            if(soon){stream.Dispose();stream=decoder.CreateStream();stream.AcceptWaveform(16000,recorded.ToArray());}else decoder.Reset(stream);
+            if(soon || whole){stream.Dispose();stream=decoder.CreateStream();stream.AcceptWaveform(16000,recorded.ToArray());}else decoder.Reset(stream);
             speech=false;checkedAt=talkAt=0;heard.Clear();stops=Stops;pendingText="";probability=null;last="";pending=false;asked=null;quiet=0;endpoint=-1;voiced=keep>4800?Math.Min(voiced,keep):0;
 
+        }
+        const int ListGap=8960;
+        // The live reader is a few words behind. Silence brings out the last ones.
+        bool Finish()
+        {
+            stream.AcceptWaveform(16000,new float[9600]);
+            while(decoder.IsReady(stream))decoder.Decode(stream);
+            if(decoder.GetResult(stream).Text.Trim() is {Length:>0} words)pendingText=words;
+            return !Regex.IsMatch(pendingText,@"(?i)\b(?:and|then|than|after that|also|next|but|or|not|don'?t|no|the|my|click|press|open|tap|select|choose|pick|on|to|uh|um)$");
         }
         // Sound was left out, so what comes now may be the end of a sentence whose "don't" is gone. Until somebody
         // pauses, it is only good for a stop. A pause inside a sentence is shorter than this.

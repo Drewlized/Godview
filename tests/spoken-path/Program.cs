@@ -192,11 +192,12 @@ partial class Popup{
 #endif
         if(Environment.GetEnvironmentVariable("LEVELS") is {} levels)AutoLevel.On=levels=="1";
         Streaming.Playing=()=>Environment.GetEnvironmentVariable("OTHER")=="1";
-        engine=new Streaming();recognizer=Task.FromResult(engine);sense=new TurnSense();engine.Completion=x=>Task.FromResult((float)sense.Score(x));
+        engine=new Streaming();recognizer=Task.FromResult(engine);sense=new TurnSense();engine.Completion=x=>{float score=(float)sense.Score(x);Waits.Scores.Add((Clock.Now,score));return Task.FromResult(score);};
         SynchronizationContext.SetSynchronizationContext(desk);
         if(args.Length>1 && args[1]=="together"){Together(args[2]);Environment.Exit(0);}
         if(args.Length>1 && args[1]=="stops"){Stops(args[2]);Environment.Exit(0);}
         if(args.Length>1 && args[1]=="ceiling"){Ceiling(args[2],args[3]);Environment.Exit(0);}
+        if(args.Length>1 && args[1]=="waits"){Waits.Run(args[2]);Environment.Exit(0);}
         if(args.Length>1 && args[1]=="words"){Dictate(args[2],args[3]);Environment.Exit(0);}
         string only=args.Length>1?args[1]:"",file=args.Length>2?args[2]:"/tmp/spoken-run.tsv";int step=args.Length>3?int.Parse(args[3]):1;
         var all=Cases().Where(c=>c.Kind.Contains(only)).Where((_,i)=>true).ToArray();
