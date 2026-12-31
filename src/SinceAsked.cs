@@ -21,9 +21,9 @@ internal sealed class SinceAsked
     [DllImport("user32.dll")] static extern bool GetCursorPos(out Point at);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(nint h,out uint pid);
 
-    volatile bool touched,over;
-    /// <summary>Also true when the watch has ended, because then nobody looked.</summary>
-    internal bool Touched=>touched || over;
+    volatile bool touched,over,stop;
+    /// <summary>Asked once, when the yes is there, and that ends the watch. Also true when its time was over, because then nobody looked.</summary>
+    internal bool Touched{get{bool so=touched || over;stop=true;return so;}}
 
     internal SinceAsked(int seconds=60)
     {
@@ -31,7 +31,7 @@ internal sealed class SinceAsked
         var ready=new ManualResetEventSlim();
         new Thread(()=>{
             var down=Down();ready.Set(); // Held since before, such as the keys of the request itself.
-            for(long end=Environment.TickCount64+seconds*1000L;Environment.TickCount64<end && !touched;Thread.Sleep(12)){
+            for(long end=Environment.TickCount64+seconds*1000L;Environment.TickCount64<end && !touched && !stop;Thread.Sleep(12)){
                 var now=Down();
                 var fresh=now.Except(down).ToArray();down=now;
                 if(fresh.Any(Counts))touched=true;
