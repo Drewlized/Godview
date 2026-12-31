@@ -43,7 +43,7 @@ internal sealed class Streaming : IDisposable
         foreach(string path in new[]{cfg.ModelConfig.Transducer.Encoder,cfg.ModelConfig.Transducer.Decoder,
             cfg.ModelConfig.Transducer.Joiner,cfg.ModelConfig.Tokens})
             if(!File.Exists(path))throw new FileNotFoundException("Live speech models are not installed. Open Audio settings and install speech models.",path);
-        cfg.ModelConfig.NumThreads=3;
+        cfg.ModelConfig.NumThreads=1; // 19 ms for 0.32 s of sound. More threads are no faster, and they take the processor from the careful reader.
         cfg.EnableEndpoint=1;
         cfg.Rule1MinTrailingSilence=2.2f;
         cfg.Rule2MinTrailingSilence=.43f;
@@ -169,6 +169,7 @@ internal sealed class Streaming : IDisposable
                 }
                 if(decoder.IsEndpoint(stream) && endpoint<0)endpoint=recorded.Count;
             }
+            owner.Exact.Live=half?"":last;
             if(!half && owner.Exact.Shown!=null && voiced>=2400 && Speech(false))owner.Exact.Hear(recorded,quiet==0,near.Mine);
             // Nothing was read live, but somebody spoke. Let the careful reader have it after a normal pause.
             if(endpoint<0 && pendingText=="" && voiced>=3072 && quiet>=12800 && recorded.Count>=8000)endpoint=recorded.Count;

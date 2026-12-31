@@ -66,7 +66,7 @@ internal sealed class BarStory
     internal int Edits{get;private set;}
     /// <summary>
     /// Words as they are read. New words join at once. A word that is on screen changes only when two readings
-    /// in a row agree, or when the whole sentence was read. So nothing jumps around.
+    /// in a row agree, or when the whole sentence was read. So nothing jumps around. The careful reader compares its own readings.
     /// </summary>
     internal void Hear(string text,long now,bool careful=false,bool whole=false){
         text=text.Trim();
@@ -79,7 +79,9 @@ internal sealed class BarStory
         if(words!="" && words!=text){
             string[] shown=Bare(words),read=Bare(text);
             bool grows=read.Length>=shown.Length && shown.AsSpan().SequenceEqual(read.AsSpan(0,shown.Length));
-            if(!grows && !whole){
+            // The careful reader already read its words twice. Fewer of the same words only mean that it isn't sure of the rest again.
+            if(careful && !whole && read.Length<shown.Length && read.AsSpan().SequenceEqual(shown.AsSpan(0,read.Length))){wordsAt=now;return;}
+            if(!grows && !whole && !careful){
                 // Both readings must agree on everything that is on screen now, or on all of the shorter one.
                 string[] before=Bare(candidate);int need=Math.Min(shown.Length,read.Length);
                 candidate=text;
