@@ -8,7 +8,7 @@ using F=System.Windows.Forms;
 
 // Usage: RealSession <DrewOrbit.exe>      a whole session, only on a throwaway computer: it presses keys and opens the app
 //        RealSession --scan <minutes>     changes nothing: is there a picture, sound or video that GODVIEW kept in the last minutes?
-static class Program{
+static partial class Program{
     static int passed,failed;
     static void Say(string s){Console.WriteLine(s);Console.Out.Flush();}
     static void Check(bool ok,string what){if(ok)passed++;else failed++;Say((ok?"PASS ":"FAIL ")+what);}
@@ -30,6 +30,7 @@ static class Program{
         var keys=codes.Select(c=>new Key{Type=1,Code=c}).Concat(codes.Reverse().Select(c=>new Key{Type=1,Code=c,Flags=2})).ToArray();
         if(SendInput((uint)keys.Length,keys,Marshal.SizeOf<Key>())!=keys.Length)Say("  Windows refused the keys");
     }
+    static void Hold(ushort code,bool down){if(SendInput(1,[new Key{Type=1,Code=code,Flags=down?0u:2u}],Marshal.SizeOf<Key>())!=1)Say("  Windows refused the key");}
     static bool Until(Func<bool> done,int ms){var c=Stopwatch.StartNew();while(!done()){if(c.ElapsedMilliseconds>ms)return false;Thread.Sleep(10);}return true;}
 
     // ---- the app, seen from outside
@@ -40,8 +41,14 @@ static class Program{
     static AutomationElement? Part(string id)=>AutomationElement.RootElement.FindAll(TreeScope.Children,new PropertyCondition(AutomationElement.ProcessIdProperty,app.Id)).Cast<AutomationElement>()
         .Select(w=>w.FindFirst(TreeScope.Descendants,new OrCondition(new PropertyCondition(AutomationElement.AutomationIdProperty,id),new PropertyCondition(AutomationElement.NameProperty,id)))).FirstOrDefault(x=>x!=null);
     static void Push(string id){if(Part(id) is not {} b)throw new Exception("No "+id+" in the app");((InvokePattern)b.GetCurrentPattern(InvokePattern.Pattern)).Invoke();}
-    static string Words(string id){try{return Part(id) is {} e?e.TryGetCurrentPattern(ValuePattern.Pattern,out var v)?((ValuePattern)v).Current.Value:e.Current.Name:"";}catch(ElementNotAvailableException){return "";}}
-    static void Start(){app=Process.Start(new ProcessStartInfo(exe){UseShellExecute=false})!;if(!Until(()=>Shown().Count>0,25000))throw new Exception("The app showed nothing in 25 seconds");Thread.Sleep(2500);}
+    static string Words(string id){if(id=="Answer" && File.Exists(said))try{return File.ReadAllText(said);}catch(IOException){}try{return Part(id) is {} e?e.TryGetCurrentPattern(ValuePattern.Pattern,out var v)?((ValuePattern)v).Current.Value:e.Current.Name:"";}catch(ElementNotAvailableException){return "";}}
+    // The hook in answers/ writes down what the program answers and, where a test needs the AI, sends its questions to the test.
+    static readonly string said=Path.Combine(Path.GetTempPath(),"godview-said.txt");static string answers="";
+    static void Start(bool traced=false){
+        var how=new ProcessStartInfo(exe){UseShellExecute=false};string hook=Path.Combine(AppContext.BaseDirectory,"answers","Answers.dll");File.Delete(said);File.Delete(said+".bar");File.Delete(said+".times");File.Delete(said+".faults");File.Delete(said+".listen");
+        if(File.Exists(hook)){how.Environment["DOTNET_STARTUP_HOOKS"]=hook;how.Environment["GODVIEW_TEST_SAID"]=said;how.Environment["GODVIEW_TEST_ANSWERS"]=answers;}
+        if(traced)Traced(how);
+        app=Process.Start(how)!;if(!Until(()=>Shown().Count>0,25000))throw new Exception("The app showed nothing in 25 seconds");Thread.Sleep(2500);}
     static void Tell(string word){using var p=Process.Start(new ProcessStartInfo(exe,word){UseShellExecute=false})!;p.WaitForExit(8000);}
     static void Quit(){Tell("--quit");if(!app.WaitForExit(9000)){Say("  it did not quit by itself");app.Kill();app.WaitForExit(3000);}}
     // As a person does it: the shortcut for the small text box, the words, Enter.
@@ -129,7 +136,7 @@ static class Program{
 
     // ---- the checks
     static bool Pressed(string name,int ms=6000)=>Until(()=>garden.Heard!="",ms) && !Until(()=>garden.Heard!=name+";",700);
-    static string Reason(){try{Push("Open menu");Thread.Sleep(900);return Everything();}catch(Exception e){return e.Message;}finally{Quit();Start();}}
+    static string Reason(){try{Push("Settings");Thread.Sleep(900);return Everything();}catch(Exception e){return e.Message;}finally{Quit();Start();}}
     static void Auto(bool on){
         Quit();string own=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Godview","preferences.json"),was=File.ReadAllText(own),now=was.Replace($"\"Auto\":{(on?"false":"true")}",$"\"Auto\":{(on?"true":"false")}");
         if(was==now)Say("  the setting was not found: "+was);File.WriteAllText(own,now);Start();
@@ -197,7 +204,7 @@ static class Program{
         if(garden.Heard!=name+";" && misses++<2){
             story.ForEach(Say);
             // The answer beside the bar can't be photographed. The open menu shows the same words.
-            try{Push("Open menu");Thread.Sleep(1200);Say("    in the menu: "+Everything());}catch(Exception e){Say("    no menu: "+e.Message);}
+            try{Push("Settings");Thread.Sleep(1200);Say("    in the menu: "+Everything());}catch(Exception e){Say("    no menu: "+e.Message);}
             Quit();Start();
         }
         Thread.Sleep(200);return(seen.Count>1?seen[^1].At-seen[0].At:0,seen.Count,garden.Heard==name+";",Words("Answer"));
@@ -257,11 +264,11 @@ static class Program{
         foreach(string? root in new[]{Environment.GetEnvironmentVariable("USERPROFILE"),Path.GetDirectoryName(exe)}){var x=new FileSystemWatcher(root!){IncludeSubdirectories=true,InternalBufferSize=65536};void Add(object _,FileSystemEventArgs e){lock(changed)changed.Add(e.FullPath);}x.Created+=Add;x.Renamed+=(o,e)=>Add(o,e);x.Error+=(_,_)=>Say("  the watcher missed something");x.EnableRaisingEvents=true;watchers.Add(x);}
         try{
             Start();
-            foreach(var (name,job) in new(string,Action)[]{("typed",Typed),("shortcut",Shortcut),("speed",Speed),("look",Look),("disk",()=>Disk(start,changed))}.Where(t=>args.Length<2 || args[1..].Contains(t.Item1))){
+            foreach(var (name,job) in new(string,Action)[]{("enter",()=>{TwoStepMind();EmptyEnter();SlowTyping();}),("typed",Typed),("shortcut",Shortcut),("speed",Speed),("look",Look),("attach",Attaching),("upload",Uploading),("memory",Remembering),("draw",Drawing),("continue",Continuing),("behind",Behind),("steer",SteerByTyping),("mute",Muting),("first",FirstJob),("disk",()=>Disk(start,changed))}.Where(t=>args.Length<2 || args[1..].Contains(t.Item1))){
                 Say("== "+name);try{job();}catch(Exception e){Check(false,name+" stopped: "+e.GetType().Name+" "+e.Message);if(app.HasExited)Start();}
             }
         }catch(Exception e){Check(false,"stopped: "+e.Message);}
-        if(!app.HasExited)app.Kill();
+        if(!app.HasExited)app.Kill(true); // With the stand-in for the AI, or this computer waits for it.
         Say($"{(failed==0?"PASS":"FAILED")} {passed} checks, {failed} failed");return failed==0?0:1;
     }
 }
