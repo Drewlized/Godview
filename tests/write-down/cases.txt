@@ -1,0 +1,100 @@
+# from and to, or - when the sentence belongs to another route
+Sum Note	work out 18 percent of 64 and write it in Notepad
+Sum Note	open the notepad and write down what 12 times 8 is
+Sum Note	calculate 15% off 240 then put the result in a new note
+Sum Word	convert 30 kilograms to pounds and put that in a word document
+Sum Note	what's 75 divided by 6? jot that down for me
+Sum Note	could you add up 12, 30 and 45 and write the total down
+Sum Here	work out 9 times 14 and type it here
+Sum Note	split a 96 dollar bill between three people and note down how much each person owes
+Made Word	write a shopping list for pancakes in Word
+Made Note	open Notepad and write a haiku about rain
+Made Note	come up with five names for a cat and put them in Notepad, one per line
+Made Word	draft a letter to my landlord about the broken heater in a new Word document
+Made Note	please make me a list of things to take camping and save it in a note
+Made Word	start a new document and write a short story about a fox
+Made Note	think of three birthday gift ideas for my dad and jot them down in a note
+Made Note	write an invitation to a garden party in a text file
+Made Here	write a short poem about the sea in this document
+Made Note	brainstorm some slogans for a bakery and put them in a new note
+Look Note	look up when the Louvre opens and put it in a note
+Look Note	find out how high Mont Blanc is and write it down
+Look Word	search for the population of Iceland and put the number in a Word document
+Look Note	google who painted The Night Watch and write the answer in Notepad
+Look Note	when did the Titanic sink? write that in a note please
+Look Here	look up the capital of Mongolia and type it at the cursor
+Look Note	write down how long the Nile is in a new note
+Look Note	open a new note and write down who invented the telephone
+# other routes
+-	write buy milk in Notepad
+-	write hello in Notepad
+-	open Notepad
+-	what is 18 percent of 64
+-	look up when the Louvre opens
+-	write a poem about the sea
+-	add milk to my shopping list
+-	make a note to call mom tomorrow
+-	work out 18 percent of 64 and put it in Excel
+-	write a formula for the total in cell B4
+-	find my notes and open them
+-	put the note on the desktop
+-	write a reply saying I'll be late
+-	look up my dentist appointment and put it in a note
+-	look up my wifi password and write it in a note
+-	yesterday I worked out 18 percent of 64 and wrote it in Notepad
+-	she looked up when the Louvre opens and put it in a note
+-	I love writing shopping lists in Word
+-	don't write that down
+-	write that down
+-	write a python script in Notepad
+-	open Spotify and play some jazz
+-	open YouTube, look for a video about fixing a door and play the first one
+-	find the newest PDF in my downloads and put it on the desktop
+-	write an email to Sam in Gmail and send it
+-	copy the text on this page into Notepad
+-	summarize this page and put it in a note
+-	open the document and scroll to the end
+-	every morning look up the weather and put it in a note
+-	work out 18 percent of 64 and write it in Notepad tomorrow
+-	make a note called Trip and write down the hotel name
+-	save this page as a note
+-	turn up the sound and write a note
+-	how do I write a list in Word
+-	delete the note in Notepad
+-	what is a good font in Word
+-	put it in Word
+-	can you look at the note in Notepad and tell me what it says
+# the numbers first, the question after them
+Sum Note	a jacket costs 80 dollars with 15 percent off, work out what I pay and put it in a note
+Sum Note	I save 45 dollars a week for 12 weeks, how much is that? write it down
+Sum Word	we were 6 people and dinner was 210 dollars. figure out each share and add it to a new document
+-	give me a list of places in the document
+-	write a reply to that in this document
+-	write a dog is barking in Notepad
+-	write the meeting is at five in Notepad
+-	write two names: Bob and Al in Notepad
+-	note down a meeting at 5
+-	I need Word
+-	get me the note in Notepad
+-	I want a new document in Word
+-	make a table in Word
+-	add a picture in Word
+-	make a new tab in Notepad
+-	write some more in Word
+-	I need some help in Word
+-	give me a bigger font in Word
+-	make a copy of this in Word
+-	I have a problem with Word
+-	get a new page in Word
+Made Word	type up a complaint to the airline about my lost suitcase in Word
+Made Word	can you write up a meeting agenda in Word for me
+Made Note	in Notepad, write a list of European capitals
+Made Note	use Notepad to write a limerick about cats
+Made Word	I need a cleaning checklist for the kitchen in a Word document
+Look Note	get the current price of gold and put it in Notepad
+Made Note	write the 7 times table in Notepad
+Made Note	note down 3 dinner ideas
+Sum Note	work out how many hours are in 3 weeks and add it to my notes
+Sum Note	how many days are left until March 1st? write that down for me in Notepad
+Sum Note	how many days is it until Christmas, note that down
+Sum Word	work out how many weeks there are left until July 4th and put it in a Word document

@@ -120,7 +120,7 @@ internal static class JobPlan
         (@"\bfiles?\b",@"\b(?:files?|everything|stuff|these|those|them|all|ones?|report|document|newest|latest|biggest|largest|oldest|smallest)\b")];
     static readonly Regex braces=new(@"\{\{(?<sum>[^{}]{1,300})\}\}");
     /// <summary>Works out what stands in double braces. Every number in it has to come from the person or a window.</summary>
-    static string? Filled(string text,HashSet<decimal> known,string goal,string all,out string why){
+    internal static string? Filled(string text,HashSet<decimal> known,string goal,string all,out string why){
         string bad="";
         string done=braces.Replace(text,m=>{
             string sum=m.Groups["sum"].Value;

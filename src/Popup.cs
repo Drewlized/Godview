@@ -716,27 +716,29 @@ public partial class Popup : Window
             }
             windowsAsked=windowsAsked with{Job=null};
             if(pageCheck && jobFirst && !RoutineOwns(token) && await OnlyPage())return;
-            bool across=!mine && request==0 && AcrossTakes(q,target);
+            // "Work out 18 percent of 64 and write it in Notepad" is one job. Taken apart, its second half would not know what "it" is.
+            var writeDown=!mine && due==null && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q)?WriteJob(q):null;
+            bool across=writeDown==null && !mine && request==0 && AcrossTakes(q,target);
             // One way through a menu is one request. In two, the menu would be closed again before the second.
-            var menu=!across && !check && !fieldMode && !conversationOnly && request!=1 && !AssistantAddress.Discussion(q) && !Intent.IsDiscussion(q)?MenuRequest.Read(Actions.CommandText(q)):null;
+            var menu=writeDown==null && !across && !check && !fieldMode && !conversationOnly && request!=1 && !AssistantAddress.Discussion(q) && !Intent.IsDiscussion(q)?MenuRequest.Read(Actions.CommandText(q)):null;
             if(menu!=null && !mine && !await Task.Run(()=>Desktop.ShowsMenu(target,menu,token),token))menu=null;
             // Several presses in this window stay together, because a later button may only be there after an earlier one.
-            bool presses=menu==null && !mine && !across && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) && await KnownPresses(q,target,token);
+            bool presses=writeDown==null && menu==null && !mine && !across && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) && await KnownPresses(q,target,token);
             // "Open Chrome, go to YouTube and make it louder" runs as three requests, one after the other.
-            if(menu==null && !mine && !across && !presses && !RoutineOwns(token) && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) &&
+            if(writeDown==null && menu==null && !mine && !across && !presses && !RoutineOwns(token) && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) &&
                 await SplitRequest(q,fromMic,turn,windowsAsked.Click,token) is string firstPart){
                 mine=true;partList=parts;text=q=firstPart;TraceStep("several requests");
                 BarBegins(q);
             }
             // "Go back to Notepad" is the window from before. In everyday words it would become "open Notepad", which starts a second one.
-            else if(request==0 && !mine && !across && !check && !conversationOnly && await PointsBack(q,target,token))TraceStep("back to something from before");
+            else if(writeDown==null && request==0 && !mine && !across && !check && !conversationOnly && await PointsBack(q,target,token))TraceStep("back to something from before");
             // "Head over to Amazon" is "go to Amazon". Only when the app doesn't know the first and does know the second.
-            else if(menu==null && request==0 && !mine && !across && !check && !fieldMode && !conversationOnly && !AssistantAddress.Discussion(q) && !Sensitive(q) &&
+            else if(writeDown==null && menu==null && request==0 && !mine && !across && !check && !fieldMode && !conversationOnly && !AssistantAddress.Discussion(q) && !Sensitive(q) &&
                 await Task.Run(()=>SpotifyPlay.Here(asSaid.Said??q,target)?null:SeveralThings.Everyday(q,PartApp),token) is string usual){
                 text=q=asSaid.Form(usual);TraceStep("everyday words");
             }
             // "Can you save this page I'm looking at to my bookmarks so I can find it later?" The app knows the wish in it.
-            else if(request==0 && !mine && !across && !presses && !check && !fieldMode && !conversationOnly && !AssistantAddress.Discussion(q) && !Sensitive(q) &&
+            else if(writeDown==null && request==0 && !mine && !across && !presses && !check && !fieldMode && !conversationOnly && !AssistantAddress.Discussion(q) && !Sensitive(q) &&
                 await Task.Run(()=>SeveralThings.Wish(q,PartApp),token) is string wish){
                 text=q=asSaid.Form(wish);TraceStep("the wish in the sentence");
             }
@@ -847,7 +849,7 @@ public partial class Popup : Window
             if(picked==null)pick=null;
             // Half a sentence, "it" or "again" becomes the whole request first. Everything below sees only that.
             // A part of a longer sentence is already whole, unless it has an "it" for the part before. So is an action that waited for its time.
-            var follow=continued!=null || mine && !Conversation.Leans(q) || due!=null || picked!=null || check || conversationOnly || discussingName || request==1?null:await FollowTurn(q,target,windowsAsked,token,turn);
+            var follow=writeDown!=null || continued!=null || mine && !Conversation.Leans(q) || due!=null || picked!=null || check || conversationOnly || discussingName || request==1?null:await FollowTurn(q,target,windowsAsked,token,turn);
             token.ThrowIfCancellationRequested();
             if(follow?.Reply is string recalled){
                 predictions.Reset();TraceStep("from the conversation");
@@ -957,6 +959,9 @@ public partial class Popup : Window
             else if(picked!=null){
                 predictions.Reset();TraceStep("answer to which one");
                 answer=await picked(token,traceId);
+            }
+            else if(writeDown!=null){
+                TraceStep("write it down");answer=await WriteDownTurn(writeDown,q,target,token);
             }
             else if(windowPicked!=null && !check && !conversationOnly && !discussingName && request!=1 &&
                await WindowPicked(originalRequest,windowPicked,target,token) is string pickedAnswer){answer=pickedAnswer;windowsPrivate=true;}
