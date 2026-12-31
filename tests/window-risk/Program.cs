@@ -74,5 +74,9 @@ foreach(string n in new[]{"Resend","Unban","Make account public","Generate API k
 foreach(string n in new[]{"Forward","Take screenshot"}){Check(Asks(n,"other people"),$"\"{n}\" asks in a mail");Check(!Asks(n,"money"),$"\"{n}\" doesn't ask beside a price");}
 // Nothing asks where nothing is at stake.
 foreach(string n in new[]{"Unban","Forward","Convert","Take over"})Check(!Asks(n,""),$"\"{n}\" doesn't ask elsewhere");
+// An act that nobody said asks once, also where nothing is at stake.
+bool Unsaid(string n,string goal)=>(bool)risk.GetMethod("Unsaid",F)!.Invoke(null,[n,goal])!;
+foreach(var (n,goal) in new[]{("Unlink project","open the project"),("Terminate server","show me the server"),("Finalize document","show the document"),("Shred file","open the file"),("Unmount drive","show the drive"),("Create server","show me the server"),("Exit project","open the project")})Check(Unsaid(n,goal),$"\"{n}\" asks after \"{goal}\"");
+foreach(var (n,goal) in new[]{("Unlink project","unlink the project"),("Save file","saving the file please"),("Enable captions","turn on the captions"),("Exit full screen","leave full screen"),("Create folder","make a new folder"),("Stop recording","stop the recording"),("Submit form","submitted the form"),("Project settings","open the project settings"),("Order history","show my orders"),("Next page","go to the next page"),("Take screenshot","make a screenshot")})Check(!Unsaid(n,goal),$"\"{n}\" doesn't ask after \"{goal}\"");
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed==0?0:1;

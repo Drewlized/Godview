@@ -169,6 +169,7 @@ public static partial class Desktop
             bool says=SaidControl.Says(goal,name); // The words mean this very control, and a press can be put back.
             if(toggles && says && Toggled(item)?.On is false)return true;
             if(toggles)return Regex.IsMatch(goal,@"(?i)\b(?:tick|untick|check|uncheck|turn|switch|enable|disable|select|choose|pick|show|hide)\b") && PickControl.SaysChange(goal,name);
+            if(!says && WindowRisk.Unsaid(name,goal))return false;
             return item.Kind is "Button" or "MenuItem" or "TabItem" or "Hyperlink" or "ListItem" or "TreeItem" or "ComboBox" or "Edit" && (says || PickControl.SaysChange(goal,name));
         }catch(Exception e)when(e is System.Windows.Automation.ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){return false;}
     }

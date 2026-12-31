@@ -67,6 +67,8 @@ internal static class HereFirst
         return Called.Replace(name,"") is {Length:>=3} called?new(called):new(name);
     }
 
+    internal static bool OfTime(string name)=>Regex.IsMatch(name,@"\b(?:day|week|month|year)$",Options);
+
     /// <summary>How well a control fits: 2 it has that name, 1 the name is a clear part of its own, 0 it is something else.</summary>
     internal static int Fits(Wish wish,string kind,string label)
     {
@@ -154,7 +156,8 @@ public partial class Popup
         catch(TimeoutException){return null;}
         // A page is turned at its end, which can be out of view. That is still no small talk.
         bool part=HereFirst.Part(q)!=null;
-        if(!here && !(wish.Turn!="" && !part && !wish.Loose && await Task.Run(()=>Desktop.Browser(target),token)))return null;
+        // "Next week" can be the person's own calendar, so a day, a week, a month or a year has to be there.
+        if(!here && !(wish.Turn!="" && !HereFirst.OfTime(wish.Name) && !part && !wish.Loose && await Task.Run(()=>Desktop.Browser(target),token)))return null;
         Flow(traceId,"the window in front has it");
         Attach(2);
         if(here && part)partShown=q;
