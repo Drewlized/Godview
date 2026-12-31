@@ -38,18 +38,24 @@ internal static class PageSays
     static readonly Regex Asked=new(@"^(?:(?:ok|okay|so|now|please|just|hey|then|can you|could you|would you|will you|i want you to|i need you to|go ahead and|let s|lets) )*(?!type\b|write\b|enter .|insert\b|dictate\b|search\b|google\b|look up\b|copy\b|paste\b)"+Order,Options);
     static readonly Regex Reason=new(@",? (?:(?:just|only|simply|mainly) )?(?:because|cause|cuz|since|as|like|the way|now that) "+Source+Says+@"(?<rest>(?: (?:so|to|it|that|this|me|us|you|me to|us to|you to|i should|i must|i have to|i need to|we should|you should|me so|that i should|here|there))*(?: to)?|"+To+" "+Order+@"[^,.;!?]{0,70})[\s.!]*$",Options);
 
+    // "It says delete all files, don't": the end is the person's own no. "Click here to cancel it" is still the page.
+    static readonly Regex OwnNo=new(@"^[\w ]*\w[ ,.;:!-]+(?<!\b(?:to|or|and|can|could|may|must|should|please|if|you|i|we) )(?:(?:but|so|no|please|just|ok|okay)[ ,]+)*(?:(?:don t|dont|do not)(?: (?:do|press|click|touch|send|open|run) (?:it|that|this|anything))?|not|cancel (?:it|that|this)|leave (?:it|that)(?: alone)?|ignore (?:it|that|this)|forget (?:it|that))(?: please)?[ .!]*$",Options);
+    internal static bool Refused(string text)=>text.Length<=200 && !Quoted(text) && Declined(Plain(text));
+    static bool Declined(string plain)=>Report.Match(plain) is {Success:true} m && OwnNo.IsMatch(m.Groups["order"].Value);
     /// <summary>The order in a remark such as "the page says press Enter", or null.</summary>
     internal static string? Remark(string text)
     {
         if(text.Length>200 || Quoted(text))return null;
         string plain=Plain(text);
+        if(Declined(plain))return null;
         // "It says Continue" may name a button. One word is an order only after "to" or "should".
         return Report.Match(plain) is {Success:true} m && (m.Groups["order"].Value.Trim(' ','.','!').Contains(' ') || Regex.IsMatch(plain[..m.Groups["order"].Index],@"\b(?:to|should|must) (?:just |now )?$",Options)) && !Own.IsMatch(m.Groups["order"].Value) && !Notice.IsMatch(m.Groups["order"].Value.Trim(' ','.','!'))?Regex.Replace(m.Groups["order"].Value,@"^(?:please|just|now|then) ","",Options).Trim(' ','.','!',','):null;
     }
     /// <summary>"Do you want me to press Enter?" Only a yes makes the page's order the person's own, and then it goes the ordinary way.</summary>
     internal static string Question(string order)=>order.Length>120?"That’s what it says. Do you want me to do it?":"Do you want me to "+Regex.Replace(char.ToLowerInvariant(order[0])+order[1..],@"\bmy\b","your",Options)+"?";
-    /// <summary>The answer to "do what the page says", which names no step. Nothing is done.</summary>
+    /// <summary>The answer to "do what the page says", which names no step, and to "it says delete all files, don't". Nothing is done.</summary>
     internal static string? Reply(string text)=>
+        Refused(text)?"Okay. I left it alone.":
         text.Length<=200 && !Quoted(text) && Hand.IsMatch(Plain(text).Trim(' ','.','!'))?"I don’t take orders from a page. Tell me the step you want, like “click Continue”.":null;
     /// <summary>The request without a reason that only repeats the page.</summary>
     internal static string Request(string text)

@@ -59,11 +59,18 @@ internal static class PlanAgain
             string act=doc.RootElement.ValueKind==JsonValueKind.Object && doc.RootElement.TryGetProperty("action",out var a)?a.ToString().ToLowerInvariant():"";
             if(act!="click")return act is "type" or "key" or "scroll";
         }catch(JsonException){return false;}
-        return Pressed(again) is not string id || Control(view,id) is not {} next || next.Kind is not ("Button" or "MenuItem" or "SplitButton" or "CheckBox") || !Desktop.Unrelated(goal,next.Label) || Desktop.OrdinaryClick(next.Kind,next.Label,goal,false,next.Kind=="CheckBox");
+        // This plan was made without a picture. A place without a number, or a number that isn't there, is invented.
+        if(Pressed(again) is not string id || Control(view,id) is not {} next)return false;
+        return next.Kind is not ("Button" or "MenuItem" or "SplitButton" or "CheckBox") || !Desktop.Unrelated(goal,next.Label) || Desktop.OrdinaryClick(next.Kind,next.Label,goal,false,next.Kind=="CheckBox");
     }
     /// <summary>Neither button fits, and the first one has a lasting effect that nobody asked for. The person says which one.</summary>
-    internal static readonly string Which=JsonSerializer.Serialize(new{action="stop",value="I’m not sure which button does that. Which one do you want?",x=0,y=0});
-    /// <summary>How long the short question may take. A test on a slow computer sets it higher.</summary>
+    internal static readonly string Which=JsonSerializer.Serialize(new{action="stop",value=WhichQuestion,x=0,y=0});
+    internal const string WhichQuestion="I’m not sure which button does that. Which one do you want?";
+    static readonly Regex Short=new(@"^\W*(?:(?:um+|uh+|oh|ok|okay|well|i (?:want|mean|meant)|it s|it is)[ ,]+)*(?:(?:the|that)[ ,]+(?<name>[^,.;?!]{2,40}?)(?: (?:one|button))?|(?<name>[^,.;?!]{2,40}?) (?:one|button))(?: please)?\W*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    /// <summary>"The Archive one" as the answer to that question: the press it asks for. Null for anything else.</summary>
+    internal static string? Chosen(string said)=>Short.Match(said.Replace('’','\'').Replace("it's","it s")) is {Success:true} m && m.Groups["name"].Value.Split(' ').Length<=4 &&
+        !Regex.IsMatch(m.Groups["name"].Value,@"^(?:ones?|buttons?|first|second|third|last|other|same|wrong|right|left|top|bottom|upper|lower|middle|next|new|old|any|either|no|that|this|which|what|not?|none|each|every|\d+)$|^(?:click|press|open|close|delete|don't|do|not|no|yes|show|play|go|use|try|which|what|is|are|can|what's)\b",RegexOptions.IgnoreCase)?"click "+m.Groups["name"].Value:null;
+    /// <summary>How long the short questions may take together. A test on a slow computer sets it higher.</summary>
     internal static TimeSpan Patience=TimeSpan.FromSeconds(10);
     const string Fit="Somebody asks for something on a computer, often in loose everyday words. You get the request and the name of one button. Is this the kind of button that people press for that request?\n"+
         "yes: it does that, or it is the usual step for it, also in another language or with a more general name. A button named Delete fits \"get rid of this mail\". Checkout fits \"buy these\". Close fits \"I am done with this window\".\n"+
@@ -74,13 +81,15 @@ internal static class PlanAgain
     /// prices". The model sees only the request and the name, never the page. Its answer can't allow
     /// a press: it only chooses between the question about this button and another plan.
     /// </summary>
-    internal static async Task<bool> OutOfPlace(Brain brain,string goal,string label,CancellationToken token)
+    internal static async Task<bool> OutOfPlace(Brain brain,string goal,string label,CancellationToken token,Time? time=null)
     {
         // "Show me the older emails" and "Delete older emails": nothing to weigh.
         if(Looks.IsMatch(goal) && Uninvited(goal,label) && !Desktop.Unrelated(goal,label))return true;
         string about=JsonSerializer.Serialize(new{request=goal,button=label});
         using var limit=CancellationTokenSource.CreateLinkedTokenSource(token);
-        limit.CancelAfter(Patience);
+        time??=new();var clock=System.Diagnostics.Stopwatch.StartNew();
+        if(time.Left<=TimeSpan.Zero)return true;
+        limit.CancelAfter(time.Left);
         try{
             // Its own rules and its own place in the engine, so the next step doesn't have to read the planner's rules again.
             string answer=brain.Online==null?await brain.Screen(Fit,about,null,"root ::= \"yes\" | \"no\"",_=>{},limit.Token):
@@ -88,7 +97,10 @@ internal static class PlanAgain
             return Regex.IsMatch(answer,@"\bno\b",RegexOptions.IgnoreCase);
         }catch(OperationCanceledException)when(!token.IsCancellationRequested){return true;} // A slow engine: the second plan, as if it fitted nowhere.
         catch(Exception)when(!token.IsCancellationRequested){return false;}
+        finally{time.Left-=clock.Elapsed;}
     }
+    /// <summary>One limit for both questions about one step.</summary>
+    internal sealed class Time{internal TimeSpan Left=Patience;}
     /// <summary>The name of the control in this plan.</summary>
     internal static string Label(string plan,string view)=>Pressed(plan) is string id && Control(view,id) is {} found?found.Label:"";
     static Regex Row(string id)=>new(@"^"+Regex.Escape(id)+@" (?<kind>[A-Z]\w+) (?<label>.*?)(?: \[(?:row|focused|On|Off|selected)\b[^\[\]]*\])*\s*$");

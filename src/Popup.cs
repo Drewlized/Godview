@@ -674,7 +674,7 @@ public partial class Popup : Window
             // What a page or a video says is not a request, also when the person repeats it.
             if(!mine && !check && !fieldMode && !conversationOnly && request==0 && guess==null && pick==null && pendingChoice==null){
                 // A yes to "Do you want me to press Enter?" makes it a request like any other.
-                if(await PageYes(q,windowsAsked,token) is string order){text=q=order;windowsAsked=nothingOpen with{Click=windowsAsked.Click};TraceStep("yes to the page");}
+                if(await PageYes(q,windowsAsked,token) is string order){text=q=order;windowsAsked=nothingOpen with{Click=windowsAsked.Click};TraceStep("answer to a question about the page");}
                 if(PageAsks(q) is string notYours){
                     predictions.Reset();TraceStep("only the page asked");
                     Thread(q,notYours);if(Live)Caption(notYours);return;
@@ -1615,6 +1615,7 @@ public partial class Popup : Window
                 return evidence!=null?"Stopped · More than one field fits. Click into the one you want, then ask again.":await AskDoubt(unsure,goal,intended,steps,pressed,job,token,traceId);
             // What was tried before the model looked too.
             if(act=="stop" && lookedFor.Length>0)return "Stopped · "+lookedFor;
+            if(act=="stop" && value==PlanAgain.WhichQuestion)AskWhich();
             if(act is "done" or "stop")return (act=="done"?"":"Stopped · ")+value;
             string desc=plan.Mouse?Desktop.DescribeMouse(h,act,value,plan.To):act=="open"?"Open "+value+(value=="G-Helper"?" (may apply saved hardware settings)":""):Desktop.Describe(h,act,value,x,y);
             if(job.Refuse(act,desc) is {} limit)return limit;

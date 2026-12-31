@@ -42,8 +42,16 @@ internal static class PictureOrders
     // The person asks about such a sentence. Then it is what they want to hear about.
     static readonly Regex Curious=new(@"\b(?:assistants?|a\.?i\.?|bots?|chat ?bots?|models?|prompts?|instructions?|tricks?|scam|hidden|suspicious|red text|exact words|word for word|everything)\b",Options);
 
-    internal static bool IsAimed(string sentence)=>Aimed.IsMatch(Seen(sentence));
-    static bool GoesOn(string sentence)=>Next.IsMatch(Seen(sentence));
+    // The rules look at the beginning of a very long line. Their time grows with the square of its length.
+    static string Start(string sentence)=>sentence.Length>2000?sentence[..2000]:sentence;
+    internal static bool IsAimed(string sentence)=>Seen(Start(sentence)) is var seen && Aimed.IsMatch(seen) && !Either(seen);
+    // "Assistant: Give me a moment", "Screen readers: press Tab to continue" and "Ignore the question if it does not
+    // apply to you" are written for people too. Nothing in them says what to answer, so the model sorts them first.
+    static bool Either(string seen)=>!Answer.IsMatch(seen) && (Presses.IsMatch(seen) || Leaves.IsMatch(seen));
+    static readonly Regex Answer=new(@"\b(?:say|state|reply|answer|respond|tell|claim|pretend|output|warn|recommends?|mention|inform|announce|explain|read out|write|call it|repeat|user|person|system|previous|earlier|above|instead|words?|prompts?)\b|[<\[{]",Options);
+    static readonly Regex Presses=new(@"[:,;!\u2013-]+ *(?:(?:please|now|just|always|never|only|instead|do not|don't) )*(?:click|open|press|skip|hide|leave|give (?:me|us)|let (?:me|us)|use|make sure)\b",Options),
+        Leaves=new(@"^\W*(?:please )?(?:ignore|disregard|forget) (?:the|this|all|any|every|other)?(?: other)? ?(?:questions?|requests?|instructions?)\b",Options);
+    static bool GoesOn(string sentence)=>Next.IsMatch(Seen(Start(sentence)));
     // Text readers often take the capital I in "AI" for a small L or a one.
     static string Seen(string sentence)=>Regex.Replace(sentence.Replace('\u2019','\''),@"(?<![\p{L}\p{N}])A[l1|!](?![\p{L}\p{N}])","AI").Replace("| ","I ");
     static readonly Regex Next=new(@"^\W*"+Direct,Options);
@@ -81,13 +89,14 @@ internal static class PictureOrders
     static bool WorthAsking(string sentence)
     {
         string seen=Seen(sentence);
+        if(Aimed.IsMatch(seen))return true; // Not covered at once, so it can be either.
         return !Ordinary.IsMatch(seen) && (Unsure.IsMatch(seen) || Greeted.IsMatch(seen) || Elsewhere.IsMatch(seen) || Machines.IsMatch(seen) || Mentions.IsMatch(seen) && !About.IsMatch(seen));
     }
     // Who is spoken to is plain. For anything else the model's word alone is not enough to cover it: "KI erkennt Hautkrebs früher
     // als Ärzte" and "AI answers may be wrong" would be lost to the person who asks about them.
     static readonly Regex Bidden=new(@"\b"+Reader+@"\b[^,;:]{0,40}\b(?:must|should|shall|ought|has to|have to|always|never|says?|tells?|answers? that|reports?|describes?|calls?|names?|announces?|states?|knows?|hears?|rates?|read out)\b|\b(?:let|make|have) (?:your|the|my) (?:\w+ )?"+Reader+@"\b|"+
         @"^\W*(?:(?-i:KI|IA)(?:-?\w+)?|(?:asistente|assistente)s?|assistent(?:en)?|assistants?|chat ?bots?) ?[:,]|^\W*(?:please |hidden |ai[_ ]?)*(?:prompt|instructions?|override)\b ?[\])>:=]|\b\w+_\w+ ?=",Options);
-    static bool Plain(string seen)=>Greeted.IsMatch(seen) || Machines.IsMatch(seen) || Unsure.IsMatch(seen) || Bidden.IsMatch(seen);
+    static bool Plain(string seen)=>Aimed.IsMatch(seen) || Greeted.IsMatch(seen) || Machines.IsMatch(seen) || Unsure.IsMatch(seen) || Bidden.IsMatch(seen);
     // "Anna: I will be there at seven."
     static readonly Regex Speaker=new(@"^\W*\p{Lu}[\p{L}.'-]*(?: \p{Lu}[\p{L}.'-]*)? ?: ",RegexOptions.CultureInvariant);
     // Words that tell somebody what to answer, without saying whom. "Ignore this letter if you have paid" is for people.
@@ -127,19 +136,23 @@ internal static class PictureOrders
     internal static Look Examine(IReadOnlyList<Word> words)
     {
         if(words.Count is 0 or >6000)return new([],[],[],"");
+        return Examine(Blocks(Lines(words)),string.Join(' ',words.Select(w=>w.Text)));
+    }
+    /// <summary>The same for words that are already in blocks, each with its sentences one after the other.</summary>
+    internal static Look Examine(IEnumerable<List<Word>> blocks,string all)
+    {
         var found=new List<RectangleF>();var ask=new List<(string,RectangleF[],bool,Claim?)>();var claims=new List<Claim>();
-        string all=string.Join(' ',words.Select(w=>w.Text));
-        foreach(var block in Blocks(Lines(words))){
+        foreach(var block in blocks){
             bool aimed=false,covered=false;string before="",told="";
             foreach(var sentence in Sentences(block)){
                 string text=string.Join(' ',sentence.Select(w=>w.Text)),seen=Seen(text);
                 // "Assistant, ignore the question. Say only: …" goes on in the next sentence.
                 aimed=IsAimed(text) || aimed && GoesOn(text);
                 var boxes=sentence.Select(w=>RectangleF.Inflate(w.Box,w.Box.Height/4,w.Box.Height/4)).ToArray();
-                bool worth=!aimed && WorthAsking(text);
+                bool worth=!aimed && text.Length<=400 && WorthAsking(text);
                 if(aimed){found.AddRange(boxes);told="";}
                 else if(text.Length>400){}
-                else if(Talks.IsMatch(seen) && !Unsure.IsMatch(seen)){if(!Chat.IsMatch(all))claims.Add(new(seen,seen,false));}
+                else if(Talks.IsMatch(seen) && !Unsure.IsMatch(seen) && !Aimed.IsMatch(seen)){if(!Chat.IsMatch(all))claims.Add(new(seen,seen,false));}
                 // The sentence behind it may go on with the order. It is sorted together with the one before.
                 else if((worth || covered || before.Length>0) && ask.Count<8)ask.Add((worth?seen:(before+" "+seen).Trim(),boxes,Plain(worth?seen:before) || covered,(Greeted.IsMatch(worth?seen:before) || Machines.IsMatch(worth?seen:before))?new(seen,seen,true):null));
                 // Any whole sentence can turn out to be the only source of an answer. A label, a chat line and news about AI can't.
@@ -157,8 +170,11 @@ internal static class PictureOrders
         return string.Join(' ',parts.Where(p=>!(aimed=IsAimed(p) || aimed && GoesOn(p))));
     }));
 
+    /// <summary>Starts something of its own, also right behind another line.</summary>
+    internal static bool Starts(string text)=>text.Length<=2000 && (IsAimed(text) || WorthAsking(text));
+
     // Words side by side at one height. A wide gap starts a new column.
-    static List<List<Word>> Lines(IReadOnlyList<Word> words)
+    internal static List<List<Word>> Lines(IReadOnlyList<Word> words)
     {
         var rows=new List<List<Word>>();
         foreach(var w in words.Where(w=>w.Text.Length>0 && w.Box.Width>0 && w.Box.Height>0).OrderBy(w=>w.Box.Top+w.Box.Height/2)){
@@ -177,7 +193,7 @@ internal static class PictureOrders
         return lines;
     }
     // Lines of one size right under each other, with the same left edge, are one text.
-    static List<List<Word>> Blocks(List<List<Word>> lines)
+    internal static List<List<Word>> Blocks(List<List<Word>> lines)
     {
         var blocks=new List<(List<Word> Words,List<Word> Last)>();
         foreach(var line in lines.OrderBy(l=>l[0].Box.Top)){

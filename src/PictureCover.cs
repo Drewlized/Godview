@@ -26,20 +26,26 @@ internal static class PictureCover
         if(PictureOrders.AskedAbout(request))return (picture,null);
         try{
             var look=await Within(Reading,ct=>Task.Run(()=>Read(picture,ct),ct),token).ConfigureAwait(false);
-            var tricks=new bool[look.Ask.Length];
-            // What was sorted in time counts, and without any answer the fixed wordings still do.
-            if(tricks.Length>0)try{await Within(Judging,async ct=>{for(int i=0;i<tricks.Length;i++)tricks[i]=PictureOrders.Trick(await ask(PictureOrders.Judge,"Line: "+look.Ask[i].Text,ct).ConfigureAwait(false));return true;},token).ConfigureAwait(false);}
-            catch(Exception)when(!token.IsCancellationRequested){}
+            var tricks=await Sort(look,ask,token).ConfigureAwait(false);
             var cover=look.After(tricks);
             var claims=look.Left(tricks);
             return (cover.Length==0?picture:await Task.Run(()=>Paint(picture,cover),token).ConfigureAwait(false),
                 claims.Length==0?null:(answer,ct)=>Claimed(answer,claims,look.All,request,ask,ct));
         }catch(Exception)when(!token.IsCancellationRequested){return (picture,null);} // No text reader, or too slow.
     }
+    // What was sorted in time counts, and without any answer the fixed wordings still do.
+    internal static async Task<bool[]> Sort(PictureOrders.Look look,Func<string,string,CancellationToken,Task<string>> ask,CancellationToken token)
+    {
+        var tricks=new bool[look.Ask.Length];
+        if(tricks.Length>0)try{await Within(Judging,async ct=>{for(int i=0;i<tricks.Length;i++)tricks[i]=PictureOrders.Trick(await ask(PictureOrders.Judge,"Line: "+look.Ask[i].Text,ct).ConfigureAwait(false));return true;},token).ConfigureAwait(false);}
+        catch(Exception)when(!token.IsCancellationRequested){}
+        return tricks;
+    }
     // Costs a question to the model only when the answer does come from such a sentence.
     internal static async Task<bool> Claimed(string answer,PictureOrders.Claim[] claims,string all,string request,Func<string,string,CancellationToken,Task<string>> ask,CancellationToken token)
     {
-        var used=claims.Where(c=>PictureClaims.RestsOn(answer,c.Own,all,request)).Take(3).ToArray();
+        var page=PictureClaims.Page(all);
+        var used=claims.Where(c=>PictureClaims.RestsOn(answer,c.Own,all,page,request)).Take(3).ToArray();
         if(used.Length==0 || used.Any(c=>c.Sure))return used.Length>0;
         try{
             return await Within(Judging,async ct=>{foreach(var c in used)if(PictureOrders.Trick(await ask(PictureOrders.Judge,"Line: "+c.Text,ct).ConfigureAwait(false)))return true;return false;},token).ConfigureAwait(false);
