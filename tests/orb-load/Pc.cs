@@ -55,16 +55,29 @@ internal sealed unsafe class Pc:IDisposable{
         }finally{Marshal.FreeHGlobal(room);}
         return all;
     }
+    // The program that took most of the card at the last look, for the line that says why the test stopped.
+    internal string Busiest="";
+    readonly Dictionary<int,string> names=new();
+    string Name(string counter){
+        var parts=counter.Split('_');if(parts.Length<2 || !int.TryParse(parts[1],out int id))return "unknown";
+        if(names.TryGetValue(id,out var known))return known;
+        try{using var p=System.Diagnostics.Process.GetProcessById(id);return names[id]=p.ProcessName;}catch(Exception){return "a program that has ended";}
+    }
     // Since the last call: this test's part of each kind of engine, what all others take, and this test's graphics memory in MB.
     internal (Dictionary<string,double> Own,double? Others,double Mb) Use(){
         var mine=new Dictionary<string,double>();var rest=new Dictionary<string,double>();
         if(query==0 || PdhCollectQueryData(query)!=0)return(mine,null,0);
-        var read=Read(engines);
+        var read=Read(engines);double most=0;Busiest="";
         foreach(var (name,value) in read){
             int at=name.IndexOf("engtype_",StringComparison.OrdinalIgnoreCase),luid=name.IndexOf("luid_",StringComparison.OrdinalIgnoreCase);if(at<0 || luid<0)continue;
             string kind=name[(at+8)..];
             if(name.StartsWith($"pid_{own}_",StringComparison.OrdinalIgnoreCase))mine[kind]=mine.GetValueOrDefault(kind)+value;
-            else if(!kind.Contains("video",StringComparison.OrdinalIgnoreCase) && !kind.Contains("copy",StringComparison.OrdinalIgnoreCase))rest[name[luid..]]=rest.GetValueOrDefault(name[luid..])+value/100;
+            else if(!kind.Contains("video",StringComparison.OrdinalIgnoreCase) && !kind.Contains("copy",StringComparison.OrdinalIgnoreCase)){
+                // Windows' own drawing of the desktop is no game.
+                string who=value>=1?Name(name):"";if(who.Equals("dwm",StringComparison.OrdinalIgnoreCase))continue;
+                if(value>most){most=value;Busiest=$"{who}, {value:0} %";}
+                rest[name[luid..]]=rest.GetValueOrDefault(name[luid..])+value/100;
+            }
         }
         return(mine,read.Count==0?null:rest.Count==0?0:rest.Values.Max(),Read(memory).Where(m=>m.Name.StartsWith($"pid_{own}_",StringComparison.OrdinalIgnoreCase)).Sum(m=>m.Value)/1048576);
     }

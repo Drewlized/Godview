@@ -63,6 +63,7 @@ using(var pc=new Pc(started.Id)){
     for(int turn=0;!child.WaitForExit(250);turn++){
         if(turn%2==1)others=pc.Use().Others;
         stopped=watch.Stop(Look(pc,others),clock.Elapsed.TotalSeconds);
+        if(stopped==Rules.OtherProgram)stopped+=$" ({pc.Busiest})";
         if(clock.Elapsed.TotalSeconds>stopAfter)stopped??="this was a trial of stopping";
         if(stopped==null)continue;
         // Everything it drew goes with it.

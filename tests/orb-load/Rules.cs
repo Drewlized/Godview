@@ -9,6 +9,7 @@ internal static class Rules{
     // Another program that draws this much is probably a game or a film editor.
     internal const double Busy=.30,LeastRoom=2;
     internal const double Longest=200;
+    internal const string OtherProgram="another program started using the graphics card";
     internal static string? MayBegin(Reading r,bool noCard)=>
         r.OnBattery?"the PC runs on battery":
         r.FullScreen?"a game or a full-screen program is open":
@@ -27,7 +28,7 @@ internal sealed class Watch(int? startHeat,bool noCard){
             r.Heat>=Rules.StopHeat?$"the graphics card reached {r.Heat} °C":
             r.Heat-startHeat>=Rules.Rise?$"the graphics card got {r.Heat-startHeat} °C warmer":
             unread>=3?"the heat of the graphics card can't be read any more":
-            busy>=4?"another program started using the graphics card":
+            busy>=4?Rules.OtherProgram:
             r.RoomGb<Rules.LeastRoom?"the graphics memory got nearly full":
             r.OnBattery?"the PC went on battery":
             r.OrbLost?"the graphics driver reported a problem":
