@@ -296,10 +296,13 @@ internal sealed class ImpressApp:ISlide
     static object Running(string deck)=>Show((object)Deck(deck))??throw new InvalidOperationException("The slide show is no longer running.");
     public void StartShow(string deck,int id)
     {
-        if(!Calls.Do(()=>Show((object)Deck(deck))!=null))Calls.Do(()=>{Deck(deck).getPresentation().start();});
+        bool running=Calls.Do(()=>Show((object)Deck(deck))!=null);
+        if(!running)Calls.Do(()=>{Deck(deck).getPresentation().start();});
         // It takes a moment until the show is there.
         for(int n=0;n<40 && Calls.Do(()=>Show((object)Deck(deck))==null);n++)System.Threading.Thread.Sleep(100);
         if(id!=0)Calls.Then("The slide show is running, but not from the slide you asked for.",()=>{var (_,_,ids)=All(deck);((dynamic)Running(deck)).gotoSlideIndex(Array.IndexOf(ids,id));return 0;});
+        // LibreOffice starts at the slide that is open. "Start the slide show" means from the beginning.
+        else if(!running)Calls.Then("The slide show is running, but maybe not from the first slide.",()=>{((dynamic)Running(deck)).gotoSlideIndex(0);return 0;});
     }
     public void StepShow(string deck,bool forward)=>Calls.Do(()=>{dynamic show=Running(deck);if(forward)show.gotoNextEffect();else show.gotoPreviousEffect();});
     public void EndShow(string deck)=>Calls.Do(()=>{Deck(deck).getPresentation().end();});

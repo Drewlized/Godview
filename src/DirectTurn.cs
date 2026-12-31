@@ -79,14 +79,14 @@ public partial class Popup
                     return await DirectRun(q,ask with{Before=""},step.Yes??(()=>step with{Question=null}),token);
                 }
                 // "Yes, make it tomorrow" or "yes, but only one": more than a yes and no request of its own.
-                if(DirectYes.AndMore(cmd) && DirectRequest.Read(cmd,DirectFront(target),DateTime.Now)==null)return DirectQuestion(ask with{Before=""});
+                if(DirectYes.AndMore(cmd) && DirectAsked(cmd,target)==null)return DirectQuestion(ask with{Before=""});
             }
         }
-        if(DirectRequest.Read(cmd,DirectFront(target),DateTime.Now) is not {} request)return null;
+        if(DirectAsked(cmd,target) is not {} request)return null;
         // "Add a point saying don't wait" is a request, whatever the point says.
         if(Intent.IsDiscussion(q) && !request.Office.Any(o=>o.EndsInText))return null;
         // The person's own text keeps its last word and mark. "Thanks" and "?" are cut from every other request.
-        if(request.Office.Any(o=>o.EndsInText) && q.IndexOf(cmd,StringComparison.Ordinal) is >=0 and var from && DirectRequest.Read(q[from..].Trim(),DirectFront(target),DateTime.Now) is {} whole)request=whole;
+        if(request.Office.Any(o=>o.EndsInText) && q.IndexOf(cmd,StringComparison.Ordinal) is >=0 and var from && DirectAsked(q[from..].Trim(),target) is {} whole)request=whole;
         // "Sort by date?" asks about it. Counting and reading are questions anyway.
         if(WindowsControl.OnlyAsks(q) && (request.Files.Any(f=>f.Verb!=FileVerb.Count) || request.Sheets.Any(s=>s.Verb is not (SheetVerb.Read or SheetVerb.Formula or SheetVerb.Stat or SheetVerb.Size or SheetVerb.Sheets)) || request.Office.Any(o=>!o.OnlyReads && !o.EndsInText)))return null;
         windowsPrivate=true;
@@ -99,11 +99,25 @@ public partial class Popup
         return await DirectRun(q,job,null,token);
     }
     /// <summary>The request ends in the person's own text, such as a message.</summary>
-    static bool EndsInText(string cmd,IntPtr target)=>DirectRequest.Read(cmd,DirectFront(target),DateTime.Now)?.Office.Any(o=>o.EndsInText)==true;
+    static bool EndsInText(string cmd,IntPtr target)=>DirectAsked(cmd,target)?.Office.Any(o=>o.EndsInText)==true;
     /// <summary>One request through several programs. It stays whole, because its later parts mean what the earlier ones made.</summary>
-    static bool AcrossTakes(string q,IntPtr target)=>DrewOrbit.Office.On && AcrossRequest.Read(Actions.CommandText(q),DirectFront(target),DateTime.Now)!=null;
+    static bool AcrossTakes(string q,IntPtr target)=>DirectAsked(Actions.CommandText(q),target)?.Office is [AcrossJob,..];
+    static DirectRequest? DirectAsked(string cmd,IntPtr target)
+    {
+        var front=DirectFront(target);var asked=DirectRequest.Read(cmd,front,DateTime.Now);
+        return asked?.Office is [AcrossJob,..] && MicrosoftMeant(cmd,target,asked)?DirectRequest.Read(cmd,front,DateTime.Now,false):asked;
+    }
+    /// <summary>With only LibreOffice switched on, a sentence that would end in an open Microsoft program is left to the other routes.</summary>
+    static bool MicrosoftMeant(string cmd,IntPtr target,DirectRequest asked)
+    {
+        if(DrewOrbit.Office.Microsoft)return false;
+        bool Open(string app,string name)=>Desktop.AppOf(target)==app || Regex.IsMatch(Regex.Replace(cmd,"[\"“][^\"”]*[\"”]",""),@"\b(?:"+name+@")\b",RegexOptions.IgnoreCase) && Desktop.WindowsOf(app).Length>0;
+        // "This sheet" is the one in Excel when Excel is open and Calc isn't in front.
+        bool sheet=asked.Office.OfType<AcrossJob>().Any(a=>a.Kind is AcrossKind.Bring or AcrossKind.Rename || a.Sheet!=null) && DirectFront(target)!=FrontApp.Excel && Desktop.WindowsOf("excel").Length>0;
+        return sheet || Open("winword","word") || Open("powerpnt","power ?point") || Open("excel","excel");
+    }
     /// <summary>Word or PowerPoint is in front and does this itself, so the text on the screen isn't read for it.</summary>
-    static bool OfficeTakes(string q,IntPtr target)=>AcrossTakes(q,target) || DirectFront(target) is FrontApp.Word or FrontApp.PowerPoint && DirectRequest.Read(Actions.CommandText(q),DirectFront(target),DateTime.Now) is {Office.Length:>0};
+    static bool OfficeTakes(string q,IntPtr target)=>AcrossTakes(q,target) || DirectFront(target) is FrontApp.Word or FrontApp.PowerPoint && DirectAsked(Actions.CommandText(q),target) is {Office.Length:>0};
     static FrontApp DirectFront(IntPtr target)=>Desktop.Browser(target)?FrontApp.Browser:Desktop.AppOf(target) switch{
         "explorer" when Desktop.FolderWindow(target)=>FrontApp.Explorer,"excel"=>FrontApp.Excel,"winword" when DrewOrbit.Office.Microsoft=>FrontApp.Word,"powerpnt" when DrewOrbit.Office.Microsoft=>FrontApp.PowerPoint,
         "soffice.bin" or "soffice" when DrewOrbit.Office.Libre=>Desktop.Name(target) is var title && LibreOffice.Writer(title)?FrontApp.Word:LibreOffice.Impress(title) || LibreOffice.Presenting(title)?FrontApp.PowerPoint:LibreOffice.Calc(title)?FrontApp.Excel:FrontApp.Other,_=>FrontApp.Other};

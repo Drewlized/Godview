@@ -22,10 +22,10 @@ internal sealed record DirectRequest(FileJob[] Files,SheetJob[] Sheets,OfficeJob
         return this with{Doubt=names.FirstOrDefault(n=>Later.IsMatch(n) && !Regex.IsMatch(cmd,"[\"“]\\s*"+Regex.Escape(n)+"\\s*[.,]?[\"”]",RegexOptions.IgnoreCase))};
     }
     internal int Count=>Files.Length+Sheets.Length+Office.Length;
-    internal static DirectRequest? Read(string cmd,FrontApp front,DateTime now)
+    internal static DirectRequest? Read(string cmd,FrontApp front,DateTime now,bool across=true)
     {
         // Requests from one program to another come first, because a part of one can look like a job in a single program.
-        if(DrewOrbit.Office.On && AcrossRequest.Read(cmd,front,now) is {} across)return new DirectRequest([],[],across){Parts=across.Select(a=>a.Said).ToArray()}.Doubted(cmd);
+        if(across && DrewOrbit.Office.On && AcrossRequest.Read(cmd,front,now) is {} steps)return new DirectRequest([],[],steps){Parts=steps.Select(a=>a.Said).ToArray()}.Doubted(cmd);
         // "Sort by date and then select the first three". Every part has to be clear, or none is taken.
         foreach(var parts in Splits(cmd)){
             // After "make a folder in Downloads" the next parts are about files too, whatever is in front.
