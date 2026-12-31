@@ -229,7 +229,7 @@ internal static class SkillTrial{
             CloseAll(name);
             string file=Environment.ExpandEnvironmentVariables(@"%ProgramFiles%\VideoLAN\VLC\vlc.exe");
             string media=first=="-"?"":" --repeat \""+Path.Combine(Files,first)+"\"";
-            using(Process.Start(new ProcessStartInfo(file,"--no-qt-privacy-ask --no-qt-updates-notif --no-qt-video-autoresize"+media){UseShellExecute=true})){}
+            using(Process.Start(new ProcessStartInfo(file,"--no-qt-privacy-ask --no-qt-updates-notif --no-qt-video-autoresize --qt-continue=0"+media){UseShellExecute=true})){}
             h=Wait(name,"VLC media player$",[],40000);Thread.Sleep(first=="-"?1200:2500);
         }else if(row.App=="audacity"){
             CloseAll(name);

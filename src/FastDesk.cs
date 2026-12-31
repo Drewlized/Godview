@@ -205,7 +205,7 @@ public static partial class Desktop{
             using(cache.Activate())
                 foreach(AutomationElement a in roots.SelectMany(root=>root.FindAll(TreeScope.Descendants,filter).Cast<AutomationElement>()))Take(a);
             // A menu can be listed under its window and on its own.
-            if(wide)controls=controls.Distinct().ToList();
+            controls=controls.Distinct().ToList();
             if(strips.Count>0){
                 var each=new CacheRequest();
                 foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty,AutomationElement.IsEnabledProperty,AutomationElement.IsOffscreenProperty})each.Add(p);
@@ -329,8 +329,10 @@ public static partial class Desktop{
             }
             return false;
         }
+        // VLC: these open a window to choose something in, or show and hide a part of the window. None of them plays, saves or loses anything.
+        internal static bool OpensOnly(string program,string key)=>program=="vlc" && (key is "Ctrl+O" or "Ctrl+Shift+O" or "Ctrl+D" or "Ctrl+N" or "Ctrl+R" or "Ctrl+E" or "Ctrl+J" or "Ctrl+M" or "Ctrl+H");
         // Keys that only move, look, open a panel or change how text looks.
-        FastMay KeyRule(string key)=>BrowserKey(Program,key) is var kind && (kind==BrowserKeyKind.Kept || kind!=BrowserKeyKind.None && !pageHasKeys) || Regex.IsMatch(key,@"^(?:(?:Ctrl\+)?(?:Home|End|Up|Down|Left|Right|PageUp|PageDown)|Tab|Shift\+Tab|Esc|Alt|F(?:1|5|6|11)|Shift\+F5|Ctrl\+(?:F|L|T|K|B|I|U|[0-9]|Plus|Minus|Tab)|Ctrl\+Shift\+B|Alt\+(?:Up|Down))$",RegexOptions.CultureInvariant)?FastMay.Go:FastMay.Ask;
+        FastMay KeyRule(string key)=>OpensOnly(Program,key) || BrowserKey(Program,key) is var kind && (kind==BrowserKeyKind.Kept || kind!=BrowserKeyKind.None && !pageHasKeys) || Regex.IsMatch(key,@"^(?:(?:Ctrl\+)?(?:Home|End|Up|Down|Left|Right|PageUp|PageDown)|Tab|Shift\+Tab|Esc|Alt|F(?:1|5|6|11)|Shift\+F5|Ctrl\+(?:F|L|T|K|B|I|U|[0-9]|Plus|Minus|Tab)|Ctrl\+Shift\+B|Alt\+(?:Up|Down))$",RegexOptions.CultureInvariant)?FastMay.Go:FastMay.Ask;
 
         // Today's own reading has to find the same control in the same place, and today's rules judge it.
         public async Task<FastMay> May(KnownStep step,FastSeen at,CancellationToken token){
