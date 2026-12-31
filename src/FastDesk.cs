@@ -277,6 +277,8 @@ public static partial class Desktop{
             "Ctrl+N" or "Ctrl+Shift+T" or "F12"=>BrowserKeyKind.Kept,
             "Ctrl+H" or "Ctrl+J" or "Ctrl+O" or "Ctrl+S" or "Ctrl+D" or "Ctrl+Shift+O" or "Ctrl+Shift+D" or "Ctrl+Shift+M" or "Ctrl+Shift+PageUp" or "Ctrl+Shift+PageDown" or "F7" or "Alt+F"=>BrowserKeyKind.Bar,
             "Ctrl+G" or "Ctrl+Shift+G" or "F3"=>BrowserKeyKind.Find,
+            // Firefox only: mute the tab, page details, reader view, all history, tab search. None of them loses anything.
+            "Ctrl+M" or "Ctrl+I" or "F9" or "Ctrl+Shift+H" or "Ctrl+Shift+A" when program=="firefox"=>BrowserKeyKind.Bar,
             _=>BrowserKeyKind.None};
         // The page would get the key. From then on it is asked about, as any other key.
         bool pageHasKeys;
