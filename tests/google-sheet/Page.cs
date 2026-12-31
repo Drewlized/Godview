@@ -11,8 +11,11 @@ sealed class MadeUpPage:ISheetPage
     public nint Window=>7;public string Book=>"Budget";public string Key{get;set;}="https://docs.google.com/spreadsheets/d/aaaaaaaaaaaaaaaaaaaaaaaa#gid=0";
     public string At=>chosen.ToString();
     /// <summary>The person's last change was on another sheet of the file. Undo goes there, and this one is out of sight.</summary>
+    /// <summary>"Stop" as the real page looks at it: before every key, until something was changed.</summary>
+    internal bool Stopped;bool changed;void Look(){if(Stopped && !changed)throw new OperationCanceledException();}
+    internal Action<string>? Going;
     internal bool OtherSheetLast,Away,HideOnUndo,Percent;internal string Raws(int r,int c)=>Raw(r,c);
-    public bool Go(string cells){if(Away)throw new InvalidOperationException("another sheet came to the front, so I stopped");if(Area.Parse(cells) is not {} a || a.Row2>Rows || a.Col2>Cols)return false;chosen=a;return true;}
+    public bool Go(string cells){Going?.Invoke(cells);Look();if(Away)throw new InvalidOperationException("another sheet came to the front, so I stopped");if(Area.Parse(cells) is not {} a || a.Row2>Rows || a.Col2>Cols)return false;chosen=a;return true;}
     string Raw(int r,int c)=>In.GetValueOrDefault((r,c),"");
     double Value(int r,int c)=>GoogleSheet.Number(Show(r,c),Comma?',':'.')??0;
     internal string Show(int r,int c)
@@ -45,7 +48,7 @@ sealed class MadeUpPage:ISheetPage
         }
         return "Version:0.9\r\nStartHTML:0000000105\r\n<html>\r\n<body>\r\n<!--StartFragment-->"+html+"<!--EndFragment-->\r\n</body>\r\n</html>";
     }
-    void Change(Action act){Did.Add("change "+chosen);if(OnlyLook)return;undo.Push(new(In));redo.Clear();act();}
+    void Change(Action act){Look();changed=true;Did.Add("change "+chosen);if(OnlyLook)return;undo.Push(new(In));redo.Clear();act();}
     void Set(int r,int c,string v){if(v=="")In.Remove((r,c));else In[(r,c)]=v;}
     internal void Person(int r,int c,string v){undo.Push(new(In));redo.Clear();Set(r,c,v);}
     public void Paste(string text)=>Change(()=>{

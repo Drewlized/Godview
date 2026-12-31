@@ -26,6 +26,8 @@ jobs:
           dotnet-version: 10.0.x
       - run: dotnet tool install --global dotnet-stack
       - if: matrix.model == 'none'
-        continue-on-error: true
-        run: pwsh -NoProfile -File tests/real-apps/RealTrial.ps1 -DisposableSession -Apps 'obs'
-      - run: pwsh -NoProfile -File tests/real-apps/RealTrial.ps1 -DisposableSession -Requests said-open.txt -Apps 'obs,vlc,chrome,edge,spotify,discord,steam'
+        run: pwsh -NoProfile -File tests/real-apps/RealTrial.ps1 -DisposableSession -Requests boxes.txt -Apps 'notepad'
+      - if: matrix.model == 'none' && !cancelled()
+        run: pwsh -NoProfile -File tests/real-apps/RealTrial.ps1 -DisposableSession -Apps 'obs,explorer'
+      - if: '!cancelled()'
+        run: pwsh -NoProfile -File tests/real-apps/RealTrial.ps1 -DisposableSession -Requests said-open.txt -Apps 'obs,vlc,chrome,edge,spotify,discord,steam'

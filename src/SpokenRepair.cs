@@ -146,6 +146,7 @@ internal static partial class SpokenRepair{
             rest=Swap(rest,@"^(?:[.!?;\u2026\u2014\u2013]+\s+)+","");
             // "No problem" is not a correction, and "no refresh" means do not refresh.
             if(!stated && Is(edit,@"^no+$") && !Is(text,@"^no+\s*[,.;:!?\u2026\u2014\u2013]|^no+ (?:the|not|don't|do not)\b"))return same;
+            if(active && StopRequest.Unwanted(text))return new(Kind.Withdrawn,"");
             if(TakesBack.IsMatch(Trim(rest)) || StopRequest.Enough(rest))return TakeBack(rest);
             if(Remark.IsMatch(rest))return same;
             if(Pause(edit,rest,prior))return active?new(Kind.Withdrawn,""):same;
@@ -164,6 +165,7 @@ internal static partial class SpokenRepair{
             return stated || Negative(body) && Is(body,@"\b"+Verb+@"\b")?Done(Kind.Replace,body):same;
         }
 
+        if(active && StopRequest.Unwanted(text))return new(Kind.Withdrawn,"");
         if(active && (TakesBack.IsMatch(Trim(text)) || StopRequest.Enough(text)))return TakeBack(text);
         var resolved=Within(text);
         if(resolved.Kind is Kind.Withdrawn or Kind.Unclear)return resolved;
@@ -198,7 +200,7 @@ internal static partial class SpokenRepair{
     // "Don't" and "don't open" may still be followed by the rest. Pass them on so that is held too.
     static Turn TakeBack(string text)=>Is(Trim(text),@"^(?:please )?(?:don'?t|do not|never(?! ?mind))(?! (?:do|bother)\b)\b")?new(Kind.Replace,Trim(text)):new(Kind.Withdrawn,"");
     // Speech that begins like a correction. Pending input waits until the rest is understood.
-    internal static bool Interrupts(string words)=>TakenBack.Alone(words) || StopRequest.Enough(words) || Leading.Match(words.TrimStart()) is {Success:true} m && Is(m.Groups["edit"].Value,@"\b"+Correcting+@"\b");
+    internal static bool Interrupts(string words)=>TakenBack.Alone(words) || StopRequest.Enough(words) || StopRequest.Unwanted(words) || Leading.Match(words.TrimStart()) is {Success:true} m && Is(m.Groups["edit"].Value,@"\b"+Correcting+@"\b");
 
     static bool Negative(string text)=>Is(text,@"^(?:please |just )*(?:don'?t|do not|never|not)\b");
 
@@ -470,6 +472,8 @@ internal static partial class SpokenRepair{
     const string Keys=@"(?:enter|return|escape|tab|space|backspace|delete|home|end|page up|page down|f\d{1,2})";
     const string Thing=@"(?:folder|app|tab|window|button|file|page|site|website|settings?|menu|playlist|channel)";
 
+    static readonly Regex Final=new("^"+Polite+@"(?:send (?:it|this|that|(?:the|this|that|my) (?:e-?mail|message|text|reply|photo|picture|file|document|invoice|form|draft|link))(?: to [\w'-]+(?: [\w'-]+)?)?|(?:restart|reboot|shut ?down|turn off|log out of|sign out of) (?:(?:the|my|this) )?(?:computer|pc|laptop|machine|system|windows)|(?:shut ?down|restart|reboot|log out|sign out|submit it|post it|publish it|buy it|order it)|(?:empty|clear) (?:the |my )?(?:recycle bin|trash|bin)|(?:submit|post|publish|buy|order|book|pay|uninstall|format|wipe|erase|reset) (?:the|this|that|my) [\w'-]+(?: [\w'-]+)?)$",Opt);
+
     static string? Midcourse(string text){
         if(text.Length>300 || Midway.Match(text) is not {Success:true} m)return null;
         string head=m.Groups["head"].Value,tail=m.Groups["tail"].Value.TrimEnd(' ',',','.','!','?'),end=text.TrimEnd().EndsWith('?')?"?":"";
@@ -477,6 +481,9 @@ internal static partial class SpokenRepair{
         bool twice=false;
         // "No wait" and "or no" are one correction, and an earlier one in the same sentence goes first.
         if(Regex.Match(head,@"^(?<head>.*[\w%\)])(?:[\s,.;:\u2026\u2014-]+(?:or|"+Saying+@"))+$",Opt) is {Success:true} mark){head=mark.Groups["head"].Value;sure=twice=true;}
+        // "Send the email, no, open Spotify", "restart the computer, no, close Chrome": what can't be taken back never goes on together with
+        // what replaces it. Only a whole short order before the pause, and an order of its own after it.
+        if(m.Groups["gap"].Value.Trim().Length>0 && Final.IsMatch(Trim(head)) && Is(tail,"^"+Polite+Verb+@" (?!(?:it|that|this|them)\b)\S") && !Is(tail,Aside))return tail+end;
         // Dictated words and quotes may really say "no". A title or a search only counts with its own rules.
         if(!sure || Is(head,"^"+Polite+@"(?:type|dictate|insert|write|enter|say|tell|text|message|reply|answer|post|tweet|note|spell|translate)\b") || text.IndexOfAny(['"','\u201c'])>=0 || Is(head,Written) || Is(tail,Aside))return null;
         if(Midcourse(head) is {} earlier)head=earlier;

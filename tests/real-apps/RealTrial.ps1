@@ -38,11 +38,11 @@ Set-ItemProperty $fox OverrideFirstRunPage '';Set-ItemProperty $fox OverridePost
 # LibreOffice's welcome tour and daily tip.
 $lo="$env:APPDATA/LibreOffice/4/user";$null=New-Item -ItemType Directory -Force $lo
 Set-Content "$lo/registrymodifications.xcu" '<?xml version="1.0" encoding="UTF-8"?><oor:items xmlns:oor="http://openoffice.org/2001/registry"><item oor:path="/org.openoffice.Office.Common/Misc"><prop oor:name="FirstRun" oor:op="fuse"><value>false</value></prop></item><item oor:path="/org.openoffice.Office.Common/Misc"><prop oor:name="ShowTipOfTheDay" oor:op="fuse"><value>false</value></prop></item><item oor:path="/org.openoffice.Setup/Product"><prop oor:name="ooSetupLastVersion" oor:op="fuse"><value>26.8</value></prop></item></oor:items>'
-$out=(New-Item -ItemType Directory -Force "$root/artifacts/real-apps").FullName
+$out=(New-Item -ItemType Directory -Force "$root/artifacts/real-apps/$([IO.Path]::GetFileNameWithoutExtension($Requests))").FullName
 $env:REAL_FILES=$files;$env:REAL_APPS=$Apps;$env:REAL_REQUESTS="$PSScriptRoot/$Requests"
 # Everything on a hosted computer runs as administrator, which GODVIEW refuses. Only that check is
 # switched off, in this throwaway copy.
-$work="$env:RUNNER_TEMP/real-build";Copy-Item "$root/src" $work -Recurse;Copy-Item "$PSScriptRoot/RealTrial.cs" $work
+$work="$env:RUNNER_TEMP/real-build-$([IO.Path]::GetFileNameWithoutExtension($Requests))";Copy-Item "$root/src" $work -Recurse;Copy-Item "$PSScriptRoot/RealTrial.cs" $work
 $desktop=Get-Content -Raw "$work/Desktop.cs";$same='static bool StandardUser(uint pid)'
 if(($desktop -split [regex]::Escape($same)).Count -ne 2){throw 'The administrator check has moved.'}
 $desktop.Replace($same,"static bool StandardUser(uint pid)=>true;`n    static bool RealStandardUser(uint pid)")|Set-Content -NoNewline "$work/Desktop.cs"
@@ -55,4 +55,7 @@ try{
   if(!$run.WaitForExit(6600000)){$run.Kill($true);Add-Content "$out/verification.txt" 'FAIL the test took longer than 110 minutes'}
 }finally{Stop-Process $page,$pages -ErrorAction SilentlyContinue}
 Get-Content "$out/verification.txt" -Encoding utf8
-if((Get-Content "$out/verification.txt")[-1] -notlike 'END*'){throw 'The test did not finish'}
+$log=Get-Content "$out/verification.txt" -Encoding utf8
+if($log[-1] -notlike 'END*'){throw 'The test did not finish'}
+# LOOK and MODEL lines are for a person to judge and don't make it red.
+if($log -match '^(2B )?FAIL'){throw 'Something failed'}

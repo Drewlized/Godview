@@ -1,0 +1,7 @@
+# The same fields as requests.txt. Ordinary boxes: "cancel" throws them away and must not ask. A question shows as ASKED.
+app | notepad | notepad | notepad.exe
+open notepad | front:notepad | none
+cancel | gone:(?i)^Font style | esc;keys 18 79;keys 70;wait
+cancel | gone:(?i)^Orientation|^Portrait | esc;keys 18 70;keys 85;wait
+click cancel | gone:(?i)^Font style | esc;keys 18 79;keys 70;wait
+cancel | gone:(?i)^Save as type | esc;keys 17 16 83;wait

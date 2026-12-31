@@ -53,6 +53,13 @@ Fresh();page.In[(6,2)]="=SUM(B2:B4)";said=Do("put 5 in B6");Check(said.Contains(
 Fresh();Do("put 25 in B3");page.Person(3,2,"26");Same(Back(),"the cells changed since then","a later change in the same cell stays");Same(page.Show(3,2),"26","as they left it");
 Fresh();Do("put 25 in B3");page.Person(8,1,"mine");Check(Back().StartsWith("something else was changed"),"a later change elsewhere stays: "+Back());Check(page.Show(8,1)=="mine" && page.Show(3,2)=="25","both are still there: "+page.All());
 // Only allowed to look
+// "Stop" while the row is being added: what is there already is named, and undo knows it.
+Fresh();{
+    var asked=DirectRequest.Read("add a row with Chair, 45, West",FrontApp.Excel,DateTime.Now)!;var step=new ExcelJobs(sheet,7).Prepare(asked.Sheets[0]);
+    page.Going=_=>{if(page.Show(5,1)!="")page.Stopped=true;};
+    var (report,stop)=step.Run!(()=>{if(page.Stopped)throw new OperationCanceledException();});changes=report.Changes;page.Going=null;page.Stopped=false;
+    Check(stop!=null && report.Stopped && page.Show(5,1)=="Chair" && page.Show(5,2)=="" && report.Changes.Length==1 && report.Text.Contains("Chair"),"stop in the middle of a row: "+report.Text+" "+page.All());Undone("a row that was stopped");
+}
 Fresh();Do("put 25 in B3");page.OtherSheetLast=true;Check(Back().StartsWith("something else was changed"),"a later change on another sheet stays");Check(page.OtherSheetLast && !page.Away && page.Show(3,2)=="25","and it was put back: "+string.Join(",",page.Did));
 Fresh();Do("clear B2 to B4");page.HideOnUndo=true;Check(Back().StartsWith("something else was changed") && page.Did[^1]=="Redo","an undo that brings hidden rows is put back");
 Fresh();page.Percent=true;said=Do("put 25 in E2");Check(page.Raws(2,5)=="25%" && changes.Length==1,"a number in a percent cell: "+said);

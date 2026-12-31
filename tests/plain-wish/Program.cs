@@ -19,6 +19,9 @@ foreach(var (said,want) in new (string,string?)[]{
  // Something would be lost, or it isn't one clear wish.
  ("Can you open Chrome so I can read, and then close Spotify?",null),("Open Spotify. I want to hear jazz.",null),("Could you turn the volume down? Can you also open Chrome?",null),
  ("Can you not close this tab because I need it",null),("Don't mute the sound so I can hear it",null),("Can you mute the sound when the call starts so nobody hears it",null),
+ // What is beside the wish tells which one, how much, or that it was a joke.
+ ("Please close the window. It's the one on the left.",null),("Can you close the tab? The second one is the wrong one.",null),("Can you lower the volume so it is at 20 percent",null),("Turn the volume down so that it's at 10",null),
+ ("Please go back, I'm reading the last page",null),("Please go back I'm reading the last page",null),("Can you mute? That was a joke.",null),
  ("Snap a photo of the current scene, save it as 'x.png', and put it on the Desktop, please.",null),("My brother said could you turn the volume down",null),
  ("I asked him. Could you turn the volume down, he said, because it's loud.",null),("Can you write that I am late because of the traffic?",null),("Can you tell me why the sound is so low?",null)})Is(Wish(said),want,said);
 foreach(var (said,want) in new (string,string?)[]{("turn the music volume up","turn the volume up"),("turn up the music","turn the volume up"),("turn the music down a bit","turn the volume down a bit"),("unmute the headphones","unmute the sound"),

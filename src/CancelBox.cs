@@ -32,14 +32,15 @@ public static partial class Desktop
             var owner=GetWindow(h,4);
             if(owner==IntPtr.Zero || IsWindowEnabled(owner) || !IsWindowVisible(h) || Browser(h))return null;
             // What lies in a list, such as names of files, says nothing about the box.
-            var parts=Controls(AutomationElement.FromHandle(h),ControlType.Button,ControlType.Text,ControlType.Group,ControlType.CheckBox,ControlType.RadioButton,ControlType.ProgressBar,ControlType.Document,ControlType.Hyperlink,ControlType.Edit,ControlType.Custom);
+            var parts=Controls(AutomationElement.FromHandle(h),ControlType.Button,ControlType.Text,ControlType.Group,ControlType.CheckBox,ControlType.RadioButton,ControlType.ProgressBar,ControlType.Document,ControlType.Hyperlink,ControlType.Edit,ControlType.Custom,ControlType.ComboBox,ControlType.Slider);
             if(parts.Length>600 || parts.Any(p=>p.Current.ControlType==ControlType.ProgressBar && !p.Current.IsOffscreen || p.Current.ControlType==ControlType.Document && Val(p).Contains("://")))return null;
             var cancel=parts.Where(CancelButton).ToArray();
             var fields=parts.Where(p=>(p.Current.ControlType==ControlType.Edit || p.Current.ControlType==ControlType.Document) && !p.Current.IsOffscreen && !p.Current.IsPassword)
                 .Select(p=>new CancelField(p.Current.Name,Typed(p),p.TryGetCurrentPattern(ValuePattern.Pattern,out var v) && ((ValuePattern)v).Current.IsReadOnly)).ToArray();
             // A grey OK is what a job that is still running shows.
             return cancel.Length==1 && CancelRule.OnlyClosesTheBox(Name(h),
-                parts.Where(p=>p.Current.ControlType==ControlType.Button && !p.Current.IsOffscreen && p.Current.IsEnabled).Select(p=>p.Current.Name).ToArray(),parts.Select(p=>p.Current.Name).ToArray(),fields)?cancel[0]:null;
+                parts.Where(p=>p.Current.ControlType==ControlType.Button && !p.Current.IsOffscreen && p.Current.IsEnabled).Select(p=>p.Current.Name).ToArray(),parts.Select(p=>p.Current.Name).ToArray(),fields,
+                    fields.Any(f=>!f.ReadOnly) || parts.Any(p=>!p.Current.IsOffscreen && (p.Current.ControlType==ControlType.CheckBox || p.Current.ControlType==ControlType.RadioButton || p.Current.ControlType==ControlType.ComboBox || p.Current.ControlType==ControlType.Slider)))?cancel[0]:null;
         }catch(Exception e)when(TextGone(e)){return null;}
     }
     /// <summary>What stands in a field. Only as much as the rule needs.</summary>
