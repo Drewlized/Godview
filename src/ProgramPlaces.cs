@@ -56,6 +56,9 @@ internal static class ProgramPlaces
     static readonly Regex Before=new(@"^(?:(?:hey|hi|ok|okay|so|now|and|please|just|quickly|(?:can|could|would|will) you|i (?:want|need|would like|'d like)(?: you)? to|i'd like(?: you)? to|help me(?: to)?|let's|go ahead and|try to) )+",Opt),
         After=new(@"(?: (?:please|now|right now|for me|thanks|thank you|again|real quick|quickly|at the moment|currently))+$",Opt),
         Talk=new(@"\b(?:not|don't|dont|never|without|except|instead|unless|if|when|until|but|then|after|before|and|or|because|why|how|should|did he|did she|was|were|said|says)\b",Opt);
+    // "Call mom tomorrow" is a plan, not a call now. "What meetings do I have tomorrow" only looks.
+    static readonly Regex Later=new(@"^(?:(?:video ?|voice ?|audio ?)?call|ring|phone|dial|face ?time|give|start|make|begin|do|have|join|record|send|share|present|leave|write|message|text|reply|answer|forward|post)\b.*\b(?:later|tomorrow|tonight|soon|next (?:week|month|year|time)|(?:this|on|next) (?:morning|afternoon|evening|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|in (?:a|an|\d+|\p{L}+) (?:bit|while|moment|seconds?|minutes?|hours?|days?|weeks?)|(?:at|around|by) (?:\d|noon|midnight|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|lunch|night))\b",Opt),
+        Games=new(@"^(?:xboxpcapp|xboxapp|epicgameslauncher|steam|steamwebhelper|eadesktop|upc|ubisoftconnect|galaxyclient|battle\.net)$",Opt);
     const string Look=@"(?:show|open|see|view|go(?: over)? to|take me to|bring up|get|check|switch to|jump to|look at|let me (?:see|look at)|where (?:is|are|'?s)|pull up|find|list|what'?s in|what is in)(?: me)?",
         Art=@"(?:(?:the|my|all|all the|all my|our|this|that|his|her|their|people's|other people's) )";
     static bool Shown(string q,string what)=>Regex.IsMatch(q,$"^(?:{Look} {Art}?|{Art})(?:{what})$",Opt);
@@ -75,8 +78,8 @@ internal static class ProgramPlaces
         string cut=Regex.Replace(q,$@" (?:in|on|from|of|out of) (?:{program.Said})$","",Opt);named=cut!=q;q=cut;
         cut=Regex.Replace(q,$@"(?<=^(?:.* )?)(?:{program.Said}) (?=\p{{L}})","",Opt);named|=cut!=q;q=cut;
         q=After.Replace(q,"").Trim();
-        if(q.Length<4 || Talk.IsMatch(q))return null;
-        return Views(q,named) ?? Acts(q,named) ?? Called(q,named);
+        if(q.Length<4 || Talk.IsMatch(q) || Later.IsMatch(q))return null;
+        return Views(q,named) ?? Acts(q,named,Games.IsMatch(process)) ?? Called(q,named);
     }
 
     static Wish? Views(string q,bool named)
@@ -86,7 +89,7 @@ internal static class ProgramPlaces
         if(Shown(q,"stories|status(?:es)?|status updates|status page") && !Is(q,".*my status(?:es)?"))return See("Status","Updates","Stories");
         if(Shown(q,"(?:starred|favou?rite|marked) messages?|starred (?:ones|stuff)"))return See("Starred messages","Starred","Favorites");
         if(Shown(q,"saved (?:messages|items|things|stuff|posts)|(?:things|stuff|messages) i saved|later list") || Is(q,"what did i save(?: for later)?"))return See("Saved Messages","Later","Saved items","Saved") with{In=Menu.Own};
-        if(Shown(q,"archived? (?:chats?|messages|conversations)|archived"))return See("Archived","Archived chats","Archive chats");
+        if(Shown(q,"archived? (?:chats?|messages|conversations)|archived"))return See("Archived","Archived chats");
         if(Shown(q,"threads?|thread list"))return See("Threads") with{Row=true};
         if(Shown(q,"(?:direct|private) messages|dms|private chats"))return See("Direct messages","DMs","Direct Messages") with{Row=true};
         if(Shown(q,"activity|activity (?:feed|page|tab)|mentions") || Is(q,"what(?:'s| is| did i)? (?:miss|missed|new)(?: here)?|what have i missed|who mentioned me|did anyone mention me"))return See("Activity","Mentions","Notifications");
@@ -123,7 +126,7 @@ internal static class ProgramPlaces
         return null;
     }
 
-    static Wish? Acts(string q,bool named)
+    static Wish? Acts(string q,bool named,bool games)
     {
         Match m;bool Did(string p){m=Regex.Match(q,$"^(?:{p})$",Opt);return m.Success;}
         m=Match.Empty;
@@ -184,7 +187,7 @@ internal static class ProgramPlaces
         if(Did("(?:get|claim|grab) (?:the|this|that|my) (?:free )?game"))return Ask("Get","Claim","Get free");
         if(Did("(?:add|put) (?:this|it|this game|the game|that)(?: game)? (?:in|into|to|on) (?:the |my )?(?:shopping )?(?:cart|basket)"))return Ask("Add to cart","Add to basket");
         if(Did("(?:add|put|save) (?:this|it|this game|the game|that)(?: game)? (?:in|into|to|on) (?:the |my )?wish ?list|wish ?list (?:this|it)"))return Do("Add to wishlist","Add to your wishlist","Wishlist this");
-        if(Did("(?:start|play|launch|run) (?:this|it|this game|the game|that)(?: game)?"))return Do("Play","Launch","Play now","Play game","Start");
+        if(games && Did("(?:start|play|launch|run) (?:this|it|this game|the game|that)(?: game)?"))return Do("Play","Launch","Play now","Play game","Start");
         return null;
     }
 
@@ -212,7 +215,9 @@ internal static class ProgramPlaces
     /// <summary>Buttons that only unfold a menu. What is in it is judged when it is pressed.</summary>
     internal static Wish Opener(Menu menu)=>new(menu==Menu.Own?own:here);
     /// <summary>The name is one of those that only lead to a view, so a question before it helps nobody. An unlisted one goes by the shared rules.</summary>
-    internal static bool Harmless(Wish wish,string kind,string label)=>wish.Shows && !wish.Asks && wish.Rank(kind,label)>0;
+    internal static bool Harmless(Wish wish,string kind,string label)=>wish.Shows && !wish.Asks && !Both(kind,label) && wish.Rank(kind,label)>0;
+    /// <summary>A folder and a command share these names. In a list "Junk" is the folder, as a button it moves the mail that is selected.</summary>
+    internal static bool Both(string kind,string label)=>kind is not ("ListItem" or "TreeItem" or "DataItem" or "TabItem") && Regex.IsMatch(Desktop.PlainName(label),"^(?:junk(?: e?-?mail)?|spam|trash|bin|deleted|unread|archive(?: chats?)?)$",Opt);
 }
 
 public partial class Popup
@@ -249,7 +254,7 @@ public partial class Popup
         // A switch that is already on would go off.
         if(found.On==true && !wish.Shows)return shown+" is already on.";
         Flow(traceId,"place by its name here");
-        bool free=!wish.Asks && (found.Plain || ProgramPlaces.Harmless(wish,found.Kind,found.Label));
+        bool free=!wish.Asks && !ProgramPlaces.Both(found.Kind,found.Label) && (found.Plain || ProgramPlaces.Harmless(wish,found.Kind,found.Label));
         if(!free){
             string who=wish.Calls?wish.Who!="" && !Desktop.Name(target).Contains(wish.Who,StringComparison.OrdinalIgnoreCase)?$" It calls the chat that is open, so check that it is {wish.Who}.":" It calls the chat that is open.":"";
             await Object(q,new(SecondCheck.Look.Ask,"Press "+shown+"?"+who,"Press","name"),true,token,traceId);

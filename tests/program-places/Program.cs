@@ -44,4 +44,16 @@ foreach(var (q,who) in new[]{("call anna","anna"),("give anna a ring","anna"),("
 foreach(string menu in new[]{"Own","This"}){var w=M("ProgramPlaces","Opener").Invoke(null,[Enum.Parse(app.GetType("DrewOrbit.ProgramPlaces+Menu")!,menu)]);Is(Pick(w,"Button",acting),"none","the menu "+menu+" is no act");Is(Pick(w,"Button",["User Settings"]),"none","user settings are no menu");}
 Is(Pick(M("ProgramPlaces","Opener").Invoke(null,[Enum.Parse(app.GetType("DrewOrbit.ProgramPlaces+Menu")!,"Own")]),"Button",["User: Drew"]),"User: Drew","the menu of a person");
 
+// 6. A folder and a command with the same name: only the folder in a list opens without a question.
+var harmless=M("ProgramPlaces","Harmless");
+foreach(var (q,label) in new[]{("open my junk mail","Junk"),("show the spam","Spam"),("open the trash","Trash"),("show the bin","Bin"),("show the deleted mails","Deleted"),("show only unread mails","Unread")})foreach(var (kind,free) in new[]{("Button",false),("MenuItem",false),("SplitButton",false),("TabItem",true),("TreeItem",true),("ListItem",true)}){
+    if(label=="Unread" && kind is "TreeItem" or "ListItem")continue;
+    Is(harmless.Invoke(null,[Read(q,"olk"),kind,label]),free,$"{q}: {kind} {label}");
+}
+foreach(string kind in new[]{"Button","MenuItem"})Is(Pick(Read("show archived chats","whatsapp.root"),kind,"Archive chats"),"none","archiving is no view");
+Is(Pick(Read("show archived chats","whatsapp.root"),"Button","Archived"),"Archived","the archive itself");
+foreach(string q in new[]{"call mom tomorrow","call mom later","ring Anna tonight","video call ben at 5","start a meeting in an hour","send it later","join the meeting on monday","phone dad next week"})Is(Read(q,"slack"),null,"for later: "+q);
+Is(P(Read("what meetings do i have tomorrow","ms-teams"),"Shows"),true,"tomorrow's meetings can be looked at now");
+foreach(string q in new[]{"start it","play this","run that"}){Is(Read(q,"slack"),null,"no game in a chat program: "+q);Is(Pick(Read(q,"epicgameslauncher"),"Button","Launch"),"Launch","a game: "+q);}
+
 Console.WriteLine($"{passed} passed, {failed} failed");return failed==0?0:1;
