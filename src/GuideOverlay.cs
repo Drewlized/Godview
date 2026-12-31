@@ -7,15 +7,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using Forms=System.Windows.Forms;
 namespace DrewOrbit;
-internal sealed class GuideOverlay:Forms.Form{
+// Drawn with real transparency. A form with one see-through color mixes that pink into every soft edge, which showed as red lines around the arrow.
+internal sealed class GuideOverlay:LabelSurface{
     readonly Point tip;
     readonly string title;
     readonly double scale;
+    readonly Rectangle place;
     readonly Forms.Timer timer=new(){Interval=9500};
-    protected override bool ShowWithoutActivation=>true;
-    protected override Forms.CreateParams CreateParams{
-        get{var p=base.CreateParams;p.ExStyle|=0x08000000|0x80|0x20|0x80000;return p;}
-    }
     // Left out while Godview copies the screen, so the arrow is never read back as part of the page.
     protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);OwnOverlay.Add(Handle);}
     protected override void OnHandleDestroyed(EventArgs e){OwnOverlay.Remove(Handle);base.OnHandleDestroyed(e);}
@@ -30,16 +28,29 @@ internal sealed class GuideOverlay:Forms.Form{
     }
     GuideOverlay(Rectangle frame,Point p,string label,double scale){
         this.scale=scale;
-        FormBorderStyle=Forms.FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;
-        StartPosition=Forms.FormStartPosition.Manual;AutoScaleMode=Forms.AutoScaleMode.None;
-        BackColor=TransparencyKey=Color.Magenta;DoubleBuffered=true;
-        Bounds=frame;
-        tip=new(p.X-Left,p.Y-Top);title=label;
+        Bounds=place=frame;
+        tip=new(p.X-frame.Left,p.Y-frame.Top);title=label;
         timer.Tick+=(_,_)=>Close();timer.Start();
     }
     // Close as soon as the page scrolls or the window moves, so the arrow never
     // points at something else. A slow app cannot hold it past the timer.
-    protected override void OnShown(EventArgs e){base.OnShown(e);_=Follow(PointToScreen(tip));}
+    protected override void OnShown(EventArgs e){base.OnShown(e);_=Follow(new(place.X+tip.X,place.Y+tip.Y));}
+    internal static Bitmap Picture(Size size,Point tip,string title,double scale){
+        var image=new Bitmap(size.Width,size.Height,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+        using var g=Graphics.FromImage(image);
+        g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        Draw(g,tip,title,size,scale);
+        return image;
+    }
+    internal new void Show(){
+        using var image=Picture(place.Size,tip,title,scale);
+        if(!ShowGlyph(image,place.Location))Close();
+    }
+    // Position and size are set above. The size Windows suggests on another display would undo them.
+    protected override void WndProc(ref Forms.Message m){
+        if(m.Msg==0x02E0){m.Result=0;return;}
+        base.WndProc(ref m);
+    }
     async Task Follow(Point target){
         try{
             var watch=await Task.Run(()=>GuideWatch.Begin(target));
@@ -78,7 +89,6 @@ internal sealed class GuideOverlay:Forms.Form{
         using var fmt=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter,FormatFlags=StringFormatFlags.NoWrap};
         g.DrawString(title,font,Brushes.White,new RectangleF(x+S(10),y,w-S(20),S(40)),fmt);
     }
-    protected override void OnPaint(Forms.PaintEventArgs e)=>Draw(e.Graphics,tip,title,ClientSize,scale);
 }
 public static partial class Desktop{
     internal static string? GuideLabel(string q){
