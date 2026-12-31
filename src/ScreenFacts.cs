@@ -308,9 +308,6 @@ internal static class ScreenFacts
         // Better reviews are more stars. How many people wrote one is something else.
         if(Better.IsMatch(question) && facts.Any(f=>Rated.IsMatch(f)))facts.RemoveAll(f=>Regex.IsMatch(f,@"^(?:reviews|ratings|votes)\b",I));
         var part=notes.Pieces.Select(p=>Part.Match(p.Text)).FirstOrDefault(m=>m.Success && Number(m.Groups["to"].Value)-Number(m.Groups["from"].Value)+1<Number(m.Groups["all"].Value) && Number(m.Groups["from"].Value)<Number(m.Groups["to"].Value));
-        // "1-18 of 413 people" does tell how many people there are.
-        if(many && !sum && part!=null && Regex.Match(question,@"^(?:(?:so|and|ok|okay|hey)[, ]+)*how many (?<what>\p{L}{3,}) (?:(?:are|is) (?:there|here|that)|(?:do|have) (?:i|we|you|they) (?:have|got))(?: (?:in total|in all|altogether|all together|now|here))?[?.! ]*$",I) is {Success:true} everyone &&
-            notes.Pieces.Any(p=>Regex.IsMatch(p.Text,Regex.Escape(part.Value)+@"\s+"+Regex.Escape(everyone.Groups["what"].Value)+@"\b",I)))return $"There are {part.Groups["all"].Value} {everyone.Groups["what"].Value.ToLowerInvariant()} in all, {part.Groups["from"].Value} to {part.Groups["to"].Value} of them in view.\n";
         if((many || sum) && part!=null)return $"Only {part.Value} are in view, so the total and the count for all of them are not on the screen.\n";
         if(many || sum)foreach(var table in tables.Where(t=>t.Names.Length>2)){
             int Hits(string text)=>Match(rare,text);
