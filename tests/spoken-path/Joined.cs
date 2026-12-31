@@ -10,6 +10,7 @@ partial class Popup{
     readonly HashSet<int> clickTurns=new();
     const string ClickHint="";sealed class Label{internal string Text="";}static readonly Label CodeHint=new();
     static readonly bool WindowsQuestionOpen=false;
+    static void DropWaitingParts(){}
     bool earlierSound;
     static string? ScreenWords(string quick,bool final)=>quick;
     static void BarHears(string words){}
