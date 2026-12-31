@@ -427,7 +427,7 @@ public partial class Popup : Window
         SettleEarly(null);
         ForgetWindowsTurn();
         lastSpoken=null;ForgetReplies();
-        EndLive();
+        EndLive();DropAside();
         EndTurn();
     }
     void EndTurn()
@@ -1303,7 +1303,7 @@ public partial class Popup : Window
                 Thread(q,displayProvider==null?"Reading the requested display context locally…":"Sharing the requested display context with "+displayProvider.Model+"…");
                 var view=await Task.Run(()=>Desktop.FullView(q,target,token),token);
                 if(!ReferenceEquals(displayProvider,brain.Online))throw new OperationCanceledException("Provider changed.");
-                answer=await brain.InspectDisplays(view.info+"\nUser question: "+q,view.image,s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);speechTurn.Push(s);}},token);
+                answer=await Looking(q,true,stop=>brain.InspectDisplays(view.info+"\nUser question: "+q,view.image,s=>{if(!token.IsCancellationRequested){LookBegan();Answer.Text=s;Caption(s);speechTurn.Push(s);}},stop),s=>s,token);
             }
             else if(TextRequest(cmd)){
                 answer=await ReadVisible(cmd,target,token);read=!cmd.StartsWith("copy");

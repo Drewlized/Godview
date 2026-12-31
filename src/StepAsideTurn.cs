@@ -1,0 +1,95 @@
+using System;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace DrewOrbit;
+
+/// <summary>A slow look at the screen steps aside for a simple request, such as "open Notepad", and is answered afterwards.
+/// The picture was taken before, so the request can't change what the answer is about.</summary>
+internal static class StepAside
+{
+    const string Verbs="open|start|launch|close|minimi[sz]e|maximi[sz]e|restore|go to|visit|show|hide|switch to|mute|unmute|pause|play|resume|next|previous|skip|volume|louder|quieter|turn|lower|raise|increase|decrease|"+
+        "set|scroll|type|write|search|google|take|start|remind|what time|what day|what['’]?s the (?:time|date)|zoom|make";
+    /// <summary>Short, and nothing in it waits for the answer: "read it" or "click that one" does.</summary>
+    internal static bool Simple(string words){
+        string cmd=Actions.CommandText(words).Trim().TrimEnd('.','!','?');
+        if(cmd.Length==0 || cmd.Split(' ',StringSplitOptions.RemoveEmptyEntries).Length>9 || Intent.IsDiscussion(words))return false;
+        if(!Regex.IsMatch(cmd,"(?i)^(?:"+Verbs+@")\b") || ScreenQuestion.About(cmd)!=ScreenQuestion.Sort.No)return false;
+        // The window that is in front needs no answer. Everything else that points back might.
+        return Regex.IsMatch(cmd,@"(?i)^(?:close|minimi[sz]e|maximi[sz]e|restore|pause|play|resume|mute|unmute) (?:it|this|that)$") ||
+            Regex.IsMatch(cmd,@"(?i)^(?:what time|what day|(?:type|write|search|google) (?!(?:it|this|that|them)\b))") ||
+            !Regex.IsMatch(cmd,@"(?i)\b(?:it|this|that|these|those|there|here|them|one|answer|you (?:said|see|saw))\b");
+    }
+}
+
+// Dispatcher-owned.
+public partial class Popup
+{
+    sealed class SlowLook(string question,CancellationTokenSource stop){
+        internal string Question=>question;internal CancellationTokenSource Stop=>stop;
+        internal readonly TaskCompletionSource Leave=new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal bool Left,Seen,Began;
+    }
+    SlowLook? look,aside; // The one that runs now, and the one that stepped aside. Never more than one of each.
+
+    /// <summary>Runs a question to the model. later turns its result into the answer when it comes after another request, or null to ask again.</summary>
+    async Task<T> Looking<T>(string q,bool seen,Func<CancellationToken,Task<T>> ask,Func<T,string?> later,CancellationToken token){
+        if(check || fieldMode || brain.Online!=null)return await ask(token);
+        DropAside(); // A new question about the screen replaces the older one.
+        var stop=new CancellationTokenSource();
+        var mine=look=new(q,stop){Seen=seen};
+        using var ends=token.Register(()=>{if(!mine.Left)stop.Cancel();});
+        try{
+            var work=ask(stop.Token);
+            if(seen)LookSeen();
+            if(await Task.WhenAny(work,mine.Leave.Task)==work && !mine.Left)return await work;
+            _=AnswerLater(mine,work,later);
+            throw new OperationCanceledException(token);
+        }finally{if(look==mine)look=null;}
+    }
+    /// <summary>The picture is taken. From now on nothing on the screen matters for the answer.</summary>
+    void LookSeen(){
+        if(look==null)return;
+        look.Seen=true;
+        // It was said while the picture was being taken.
+        if(pendingTurns.TryPeek(out var first) && StepAside.Simple(first.words))
+            Dispatcher.BeginInvoke(()=>{if(pendingTurns.TryPeek(out var still) && StepsAside(still.words))ContinueSpeech();});
+    }
+    void LookBegan(){if(look!=null)look.Began=true;}
+    /// <summary>Makes room for a simple request. False when the task that runs can't step aside.</summary>
+    bool StepsAside(string words){
+        if(look is not {Seen:true,Began:false,Left:false} now || session==null || mode!=2 || pausedTask!=null || possibleStop!=null || !StepAside.Simple(words))return false;
+        now.Left=true;look=null;aside=now;
+        Flow(phrase,"the look at the screen steps aside");
+        now.Leave.TrySetResult();EndTurn();
+        return true;
+    }
+    partial void GoesFirst(string words,ref bool first)=>first=StepsAside(words);
+    void DropAside(){var old=aside;aside=null;old?.Stop.Cancel();}
+    async Task AnswerLater<T>(SlowLook mine,Task<T> work,Func<T,string?> later){
+        string? answer;
+        try{answer=later(await work);}
+        catch(Exception e){
+            if(aside!=mine)return;
+            aside=null;Flow(0,"the look that stepped aside failed · "+e.GetType().Name);
+            Caption("I couldn’t finish looking at your screen.");return;
+        }
+        // Not into a sentence, another task or a question, and not over what the last request just answered.
+        while(aside==mine && !(NothingOpen && !standby && mode is 0 or 1 && !Unheard() && Now>=quietUntil && pendingTurns.Count==0)){
+            if(Dispatcher.HasShutdownStarted)return;
+            await Task.Delay(250);
+        }
+        if(aside!=mine)return;
+        aside=null;
+        if(answer==null){Run(mine.Question);return;} // It wasn't about the window after all.
+        using var current=new CancellationTokenSource();
+        session=current;var token=current.Token;
+        try{
+            Thread(mine.Question,answer);BarAnswers(answer);
+            if(Speak.IsChecked==true && await MaySpeak(token))await ReadAloud(answer,token);
+        }catch(Voice.Hushed){}
+        catch(Exception e){if(!token.IsCancellationRequested)Flow(0,"late answer · "+e.GetType().Name);}
+        finally{if(session==current)await FinishWithSpeech(current);if(session==null)BarEnds();}
+    }
+}

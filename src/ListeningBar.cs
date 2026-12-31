@@ -161,6 +161,8 @@ public partial class Popup
             if(next!=null && BarHides(next))next="one more thing";
             line=story.Slow(Now,next,pendingTurns.Count-1,Live);
         }
+        else if(aside!=null && mini && !words && !CardOpen && heard=="" && session==null && floating?.Visible!=true && (ours || Now>=quietUntil))
+            line=Live?"Still looking at your screen. Say “stop” to end it":"Still looking at your screen";
         if(line!=null){if(PillText.Text!=line)PillText.Text=line;PillText.ToolTip=line;slowShown=line;CaptionPill.Visibility=Visibility.Visible;}
         else if(ours){CaptionPill.Visibility=Visibility.Collapsed;if(mode!=2)slowShown=null;}
     }

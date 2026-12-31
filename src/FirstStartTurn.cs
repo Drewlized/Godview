@@ -27,7 +27,9 @@ public partial class Popup
     DispatcherTimer? filesTimer;
     string[] startFiles=[];
 
+    bool firstEver; // Nothing was ever saved here. Then the first line also says who is speaking, once.
     void BeginFirstStart(){
+        firstEver=!File.Exists(PrefFile);
         MicLevel.Mine.TooLoud+=MicrophoneTooLoud;
         Closed+=(_,_)=>{MicLevel.Mine.TooLoud-=MicrophoneTooLoud;filesTimer?.Stop();};
         // Started with Windows: wait until the person opens it.
@@ -90,7 +92,7 @@ public partial class Popup
             if(startNo.RemoveWhere(n=>n is StartNeed.Files or StartNeed.Space?!files:FirstStart.Next(has,x=>x!=n)==null)>0)Save();
             var line=FirstStart.Next(has,n=>startSaid.Contains(n) || startNo.Contains(n));
             if(line==null){if(done && FirstStart.Next(has,_=>false)==null)story.Say(BarKind.Done,"Everything is ready",Now,4000);RefreshPill();return;}
-            startSaid.Add(line.Need);
+            startSaid.Add(line.Need);if(firstEver){firstEver=false;Save();}
             if(line.Need==StartNeed.Files && has.AiMissing>0)toldAboutAi=true;
             if(!mini && IsVisible){Caption(line.Line);return;}
             StartNotice(line.Need,line.Line,line.Button,()=>FixStart(line.Need,has,named));
@@ -115,7 +117,7 @@ public partial class Popup
             int real=microphones.Count(m=>m.Id!="" && !m.Name.EndsWith("(unplugged)",StringComparison.Ordinal));
             return new PcHas(speech.Sum(ModelInstaller.ComponentBytes),ai,small || profile=="Gaming",free,MicrophoneBlocked(),real,saved!="" && microphones.Any(m=>m.Id==saved && m.Name.EndsWith("(unplugged)",StringComparison.Ordinal)),
                 MicLevel.Mine.Now!=MicLevel.Cause.None,EngineRest.FreeMemoryMiB(),!online && ai==0,
-                unasked && !online && profile=="Balanced" && LargeHere());
+                unasked && !online && profile=="Balanced" && LargeHere(),firstEver);
         });
     }
     // The same rules as MissingSpeech, but it names the files. Small ones first.

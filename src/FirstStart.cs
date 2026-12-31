@@ -4,7 +4,7 @@ namespace DrewOrbit;
 
 internal enum StartNeed{Files,Space,Blocked,NoMicrophone,Unplugged,TooLoud,Memory,Large}
 /// <summary>What the PC has. Sizes are in bytes and count only what is missing.</summary>
-internal sealed record PcHas(long SpeechMissing,long AiMissing,bool SmallAi,long? FreeDisk,bool MicrophoneBlocked,int Microphones,bool Unplugged,bool TooLoud,int? FreeMemoryMiB,bool AiReady,bool LargeUnasked=false);
+internal sealed record PcHas(long SpeechMissing,long AiMissing,bool SmallAi,long? FreeDisk,bool MicrophoneBlocked,int Microphones,bool Unplugged,bool TooLoud,int? FreeMemoryMiB,bool AiReady,bool LargeUnasked=false,bool FirstEver=false);
 /// <summary>One short line for the bar, one button, and the few words that the bar keeps.</summary>
 internal sealed record StartLine(StartNeed Need,string Line,string Button,string Bar);
 
@@ -23,7 +23,7 @@ internal static class FirstStart
                 string ai=has.SmallAi?"my small AI":"my AI";
                 return has.AiMissing==0?new(StartNeed.Files,$"I need my speech files ({Size(files)}) to hear you. You can type now.","Get them","I can’t hear you yet"):
                     has.SpeechMissing==0?new(StartNeed.Files,$"I need {ai} ({Size(files)}) to answer questions. Simple commands work now.","Get it","My AI model isn’t set up yet"):
-                    new(StartNeed.Files,$"Hi, I’m Godview. I do what you say. First I need my speech files and {ai} ({Size(files)}).","Get them","I’m not set up yet");
+                    new(StartNeed.Files,(has.FirstEver?"Hi, I’m Godview, and I do what you say. First I need ":"I need ")+$"my speech files and {ai} ({Size(files)})."+(has.FirstEver?"":" You can type simple commands now."),"Get them","I’m not set up yet");
             }
         }
         if(has.MicrophoneBlocked && !skip(StartNeed.Blocked))return new(StartNeed.Blocked,"Windows is blocking the microphone. Typing works.","Open that setting","Windows is blocking the microphone");

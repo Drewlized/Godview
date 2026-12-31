@@ -44,10 +44,11 @@ def fill(out,n,t,status):
 room=sd.OutputStream(samplerate=48000,channels=2,dtype="float32",callback=fill);room.start()
 def front():
     w=ui.GetForegroundControl();return f"{w.Name[:60]!r}" if w else "nothing"
-def request(name,text,wait=25):
+def request(name,text,wait=25,window=""):
     """Says it, then watches until nothing on Godview changes anymore."""
-    t=time.time();before=seen();look=time.time()-t;x=load(name);print(f"\n== {clock()} says: {text} (one look takes {look:.1f} s)");now[0]=x;time.sleep(len(x)/48000);said=time.time();first=None;last=before;still=time.time();states=[]
+    t=time.time();before=seen();look=time.time()-t;x=load(name);print(f"\n== {clock()} says: {text} (one look takes {look:.1f} s)");now[0]=x;time.sleep(len(x)/48000);said=time.time();first=None;opened=None;last=before;still=time.time();states=[]
     while time.time()-said<wait and (time.time()-still<6 or first is None):
+        if window and opened is None and ui.WindowControl(searchDepth=1,SubName=window).Exists(0,0):opened=time.time()-said;print(f"  {window} is open after {opened:.1f} s")
         s=seen()
         if s!=last:
             if first is None:first=time.time()-said
@@ -90,7 +91,10 @@ try:
     time.sleep(20);step("pause","twenty seconds later, nobody talks")
     while time.time()-began<540 and "my AI" in words("PillTitle"):time.sleep(2)
     step("ai-ready","the AI is there, or time is up")
-    request("capital","What is the capital of France?",90);request("screen","What's on my screen?",90);request("louder","Make the text bigger.",40);request("close","Close it.",30);request("thanks","Thank you.",30);request("stop","Stop.",20)
+    request("capital","What is the capital of France?",90);request("screen","What's on my screen?",12);paint=time.time();request("paint","Open Paint.",25,"Paint");print("  the screen question so far:",seen());picture("still-looking")
+    while time.time()-paint<240 and not any(k in seen() for k in ("Answer",)) and "Speaking" not in words("PillTitle"):time.sleep(2)
+    print(f"  the answer about the screen came {time.time()-paint:.0f} s after Paint was asked for, or not in time");step("late-answer","the answer about the screen")
+    time.sleep(12);request("screen","What's on my screen?",12);request("stop","Stop.",15);step("stopped","after stop");request("close","Close it.",25);request("thanks","Thank you.",20)
     print("\n== wants it out of the way");c=find("PillMic",2)
     if c:click(c)
     time.sleep(3);step("mic-off","the microphone is off");time.sleep(5)
