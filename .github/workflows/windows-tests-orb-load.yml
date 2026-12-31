@@ -1,4 +1,4 @@
-name: Graphics load of the orbs
+name: Lighter orbs with the all-day set
 on:
   push:
     branches: [windows-tests/orb-load]
@@ -8,9 +8,15 @@ concurrency:
   group: windows-tests-orb-load
   cancel-in-progress: true
 jobs:
-  test:
+  tests:
+    name: ${{ matrix.part }}
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        part: [orbs, own-checks, projects-0-of-3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -18,22 +24,50 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - name: Build it as it is handed over
+      - name: Let the own checks go on after a failure
+        if: matrix.part == 'own-checks'
         shell: pwsh
         run: |
-          dotnet publish tests/orb-load -c Release -r win-x64 --self-contained -o out
+          $f = "$PWD/src/Verify.cs"; $s = [IO.File]::ReadAllText($f); $old = 'if(!valid)throw new Exception(name);'
+          if (!$s.Contains($old)) { throw 'The check has another form' }
+          [IO.File]::WriteAllText($f, $s.Replace($old, 'if(!valid){Log("WRONG  "+name);Environment.ExitCode=1;return;}'))
+      - name: Build the app
+        if: ${{ matrix.part != 'orbs' && !contains(matrix.part, '-day') }}
+        shell: pwsh
+        run: |
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
           if ($LASTEXITCODE) { throw 'Build failed' }
+      - name: The orbs, the settings and what the join touched
+        if: matrix.part == 'orbs'
+        shell: pwsh
+        run: |
+          $bad = 0
+          foreach ($t in 'orb-pictures', 'orb-rest', 'settings-panel', 'small-bar', 'graphics-recovery', 'quiet-calls', 'on-battery', 'why-slow', 'openings', 'listening-bar', 'long-task') {
+            $lines = @(dotnet run -c Release --project "tests/$t" 2>&1 | ForEach-Object { "$_" }); $code = $LASTEXITCODE
+            "== $t exit $code | $($lines | Select-Object -Last 1)"
+            if ($code) { $bad++; $lines | Where-Object { $_ -match 'FAIL|error|Exception' } | Select-Object -First 30; $lines | Select-Object -Last 15 }
+          }
+          "== orb-pictures without a card"; dotnet run -c Release --project tests/orb-pictures -- --software 2>&1 | Select-Object -Last 20; if ($LASTEXITCODE) { $bad++ }
+          exit $bad
+      - name: The app's own checks
+        if: matrix.part == 'own-checks'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          $p = Start-Process (Resolve-Path artifacts/program/Godview.exe) -ArgumentList '--verify' -WorkingDirectory out -PassThru; $null = $p.Handle
+          if (!$p.WaitForExit(480000)) { $p.Kill($true); 'TIMEOUT' }
+          $t = @(Get-Content out/verification.txt)
+          "== exit $($p.ExitCode), passed $(@($t -match '^PASS').Count), failed $(@($t -match '^(FAIL|WRONG)').Count), complete $($t -contains 'COMPLETE')"
+          $t | Where-Object { $_ -notmatch '^PASS' } | Select-Object -First 60; $t | Select-Object -Last 3
+          if ($t -notcontains 'COMPLETE') { exit 1 }
+      - name: Existing tests
+        if: ${{ matrix.part != 'orbs' && matrix.part != 'own-checks' && !contains(matrix.part, '-day') }}
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/Existing.ps1 -ScriptArgs "-Group ${{ matrix.part }}"
+      - name: A made-up day
+        if: ${{ contains(matrix.part, '-day') }}
+        shell: pwsh
+        run: |
           (New-Object -ComObject Shell.Application).MinimizeAll()
-      - name: Star cloud, three ways, no card
-        shell: pwsh
-        run: |
-          dotnet publish tests/star-bench -c Release -r win-x64 --self-contained -o bench
-          if ($LASTEXITCODE) { throw 'Build failed' }
-          foreach ($round in 1..3) { foreach ($way in 0, 1, 2) { "way $way"; ./bench/Bench.exe "$PWD/pictures$way" 14 $way | Out-Host } }
-          foreach ($way in 1, 2) { foreach ($file in @('14-238.raw')) {
-            $a = [IO.File]::ReadAllBytes("$PWD/pictures0/$file"); $b = [IO.File]::ReadAllBytes("$PWD/pictures$way/$file"); $most = 0; $over = 0
-            for ($i = 0; $i -lt $a.Length; $i++) { $d = [Math]::Abs($a[$i] - $b[$i]); if ($d -gt 1) { $over++ }; if ($d -gt $most) { $most = $d } }
-            "way $way $file most $most, over one step $over of $($a.Length)" } }
-      - name: Try it
-        shell: pwsh
-        run: pwsh -NoProfile -File tests/orb-load/Trial.ps1 -Folder out
+          $how = if ('${{ matrix.part }}' -eq 'voice-day') { '-Part 1 -Seed 1' } else { '-Part 2 -Seed 2 -Shown' }
+          pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/all-day/AllDay.ps1 -ScriptArgs "-Minutes 15 $how" -Minutes 40

@@ -19,7 +19,7 @@ try{
     New-Item -ItemType Directory "$work/run" | Out-Null
     Push-Location "$work/run"
     # The pipe makes PowerShell wait for a program with windows, and shows its lines as they come.
-    try{& "$work/app/DrewOrbit.exe" --all-day-control ($Minutes.ToString([cultureinfo]::InvariantCulture)) $Seed $Part ($Shown ? 'shown' : 'hidden') | ForEach-Object{$_};$code=$LASTEXITCODE}
+    try{& "$work/app/Godview.exe" --all-day-control ($Minutes.ToString([cultureinfo]::InvariantCulture)) $Seed $Part ($Shown ? 'shown' : 'hidden') | ForEach-Object{$_};$code=$LASTEXITCODE}
     finally{Pop-Location}
 }catch{$_ | Out-String | Write-Output}
 finally{Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue}

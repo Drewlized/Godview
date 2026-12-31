@@ -37,13 +37,14 @@ public partial class Popup{
         try{
             // Whether the graphics driver failed today is known a moment after the start, and the first picture waits for it.
             await GraphicsGuard.Started;
+            bool quiet=openingWaits && openingChoice.Sound && await InCallNow(); // In a call only the picture plays.
             if(!openingWaits)return;openingWaits=false; // A request came first.
             // Something was asked in the meantime.
             if(Dispatcher.HasShutdownStarted || opening!=null || !IsVisible || !mini || modal || Live || session!=null || mode!=0)return;
             if(Openings.Next(openingChoice.Start,openingChoice.Last,Random.Shared.Next()) is not {} next)return;
             if((OpeningStage.OnBattery?"on battery":OpeningStage.Hindered(ReducedMotion)) is {} why){System.Diagnostics.Trace.WriteLine("Opening: "+why);return;}
             openingChoice=openingChoice with{Last=next.Id};
-            ShowWithOpening(PlayOpening(next,openingChoice.Sound));
+            ShowWithOpening(PlayOpening(next,openingChoice.Sound && !quiet));
             if(openingChoice.Start==Openings.Mix)Save(); // So the next start brings another one, also after a crash.
         }catch(Exception e){System.Diagnostics.Trace.WriteLine("Opening: "+e.GetType().Name);opening=null;} // Never in the way of the start.
     }
@@ -241,6 +242,8 @@ public partial class Popup{
         // Not into an open microphone.
         if(!openingChoice.Sound || Live || mode is 1 or 3)return;
         if(!menuSounds.TryGetValue((style.Id,moment),out var pcm))menuSounds[(style.Id,moment)]=pcm=OpeningScore.Render(style,moment);
-        if(pcm!=null && !await InCallNow())OpeningSound.Play(pcm);
+        if(pcm==null || await InCallNow())return;
+        // The microphone may have opened during that look.
+        if(openingChoice.Sound && !Live && mode is not (1 or 3))OpeningSound.Play(pcm);
     }
 }

@@ -15,11 +15,9 @@ sealed partial class Gpu{
     // Points: a vertex program, corners of one piece, how many pieces, and strip or separate triangles.
     readonly record struct Layer(string Vertex,uint Corners,uint Pieces,bool Strip);
     readonly record struct Recipe(string Pixel,Layer[] Light);
-    // Star cloud with tables instead of sums: 1 for five of its seven noises, 2 for all. Only tests/orb-load turns it on, to compare the two.
-    internal static int StarTable;
     static Recipe Of(int design)=>design switch{
         OrbLooks.Eye=>new("eyeOrb",[]),
-        OrbLooks.StarCloud=>new(StarTable==2?"starCloudTables":StarTable==1?"starCloudLight":"starCloudOrb",[]),
+        OrbLooks.StarCloud=>new("starCloudOrb",[]),
         OrbLooks.Storm=>new("stormOrb",[]),
         OrbLooks.Swarm=>new("grain",[new("swarm",6,15000,false)]),
         OrbLooks.Jellyfish=>new("thread",[new("jellyBell",6,96*30,false),new("jellyArms",112,45,true),new("jellyThreads",130,40,true),new("jellyHeart",194,4,true)]),
@@ -65,7 +63,7 @@ sealed partial class Gpu{
     ID3D11PixelShader Color(string name)=>card.Color(name,Orbs);
     void DrawOwn(int design,float t){
         var recipe=Of(design);string last=recipe.Pixel;
-        if(StarTable>0 && design==OrbLooks.StarCloud)ctx.PSSetShaderResource(2,card.Stars(t));
+        if(design==OrbLooks.StarCloud)ctx.PSSetShaderResource(2,card.Stars(t));
         NeedLight(recipe.Light.Length>0);
         if(recipe.Light.Length>0){
             last="glow";

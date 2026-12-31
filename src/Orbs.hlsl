@@ -23,13 +23,6 @@ float n3(float3 x){
 }
 float fbm(float3 p){float a=.5,s=0;[unroll]for(int i=0;i<4;i++){s+=a*n3(p);p=p*2.03+7.1;a*=.5;}return s;}
 float fb3(float3 p){return .55*n3(p)+.28*n3(p*2.1+3.)+.17*n3(p*4.3+9.);}
-// n3 for the star cloud, which needs it 210 times for each point. StarNoise.cs works out h3 at the whole places, and the
-// card smooths between them, so one look takes the place of eight h3. Part of the table: where it begins and which place that is.
-Texture3D<float> whole:register(t2);
-SamplerState linearSampler:register(s0);
-float known(float3 x,float3 from){float3 i=floor(x),f=frac(x);f=f*f*(3-2*f);return whole.SampleLevel(linearSampler,(i-from+f+.5)/float3(34,34,50),0);}
-float n3k(float3 x,int table){return table?known(x,-4.):n3(x);}
-float fb3k(float3 p,int table){return .55*n3k(p,table)+.28*n3k(p*2.1+3.,table)+.17*n3k(p*4.3+9.,table);}
 float3 aces(float3 x){return saturate(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14));}
 float energyOf(float3 c){return max(c.r,max(c.g,c.b));}
 // Asleep is dim. A question for the person is gold, and serious mode is red, as in Field.hlsl.
@@ -96,8 +89,14 @@ float4 eye(float2 p,float2 pixel){
     return float4(aces(c*1.02),open);}
 float4 eyeOrb(float4 at:SV_POSITION):SV_TARGET{float2 p=spot(at.xy);float4 c=eye(place2(p),at.xy);return finish(c.rgb,c.a,p,at.xy);}
 
+// n3 for the star cloud, which needs it 210 times for each point. StarNoise.cs works out h3 at the whole places, and the
+// card smooths between them, so one look takes the place of eight h3. From: the place where that part of the table begins.
+Texture3D<float> whole:register(t2);
+SamplerState linearSampler:register(s0);
+float known(float3 x,float3 from){float3 i=floor(x),f=frac(x);f=f*f*(3-2*f);return whole.SampleLevel(linearSampler,(i-from+f+.5)/float3(34,34,50),0);}
+float still(float3 x){return known(x,-4.);}
 // A cloud of stars held in a glass ball.
-float4 starCloud(float2 p,float2 pixel,int table){
+float4 starCloud(float2 p,float2 pixel){
     float r0=.66+.02*level;float r=length(p);float3 c=((float3)(0));float al=0.;
     if(r<r0){float zz=sqrt(r0*r0-r*r);float3 n=float3(p,zz)/r0;float T=1.;
         float sw=t*.16*(1.+2.*thinking);
@@ -106,10 +105,10 @@ float4 starCloud(float2 p,float2 pixel,int table){
         for(int i=0;i<30;i++){float z=lerp(zz,-zz,(float(i)+h1(dot(pixel,float2(.071,.0113))))/30.);
             float3 q=float3(p,z)/r0;
             float rr=length(q);q.xy=turn(q.xy,.4);float ry=length(q.xz);q.xz=turn(q.xz,sw+1.7*(1.-ry)*(1.+thinking));
-            float3 w=q*2.3;w+=1.1*float3(table>1?known(w+drift1,from1):n3(w+t*.07),n3k(w+4.,table),table>1?known(w+drift2,from2):n3(w+8.-t*.06));float d=fb3k(w*1.25,table);
+            float3 w=q*2.3;w+=1.1*float3(known(w+drift1,from1),still(w+4.),known(w+drift2,from2));float3 v=w*1.25;float d=.55*still(v)+.28*still(v*2.1+3.)+.17*still(v*4.3+9.);
             float arm=exp(-abs(q.y+.16*sin(q.x*3.+t*.2))*2.1);
             d=1.25*smoothstep(.47,.80,d*.80+.22*arm)*smoothstep(1.,.72,rr)*(1.+.8*level);
-            float hu=n3k(w*.62+3.,table);
+            float hu=still(w*.62+3.);
             float3 k=lerp(float3(1.3,.18,.55),float3(.12,.62,1.25),smoothstep(.36,.62,hu));
             k=lerp(k,float3(1.5,.62,.16),smoothstep(.5,.0,rr)*.85);k*=k*.9+.1;
             k=lerp(k,float3(.15,1.25,.9)*(.5+hu),listening*.5);
@@ -127,9 +126,7 @@ float4 starCloud(float2 p,float2 pixel,int table){
         al=lerp(1.-T,1.,.62);}
     float d=max(r-r0,0.);c+=step(r0,r)*lerp(float3(.3,.4,1.),float3(1.,.3,.65),saturate(p.x+.5))*(exp(-d*24.)*.3+exp(-d*6.)*.1)*(1.+2.*level);
     return float4(aces(c*1.05),al);}
-float4 starCloudOrb(float4 at:SV_POSITION):SV_TARGET{float2 p=spot(at.xy);float4 c=starCloud(place2(p),at.xy,0);return finish(c.rgb,c.a,p,at.xy);}
-float4 starCloudLight(float4 at:SV_POSITION):SV_TARGET{float2 p=spot(at.xy);float4 c=starCloud(place2(p),at.xy,1);return finish(c.rgb,c.a,p,at.xy);}
-float4 starCloudTables(float4 at:SV_POSITION):SV_TARGET{float2 p=spot(at.xy);float4 c=starCloud(place2(p),at.xy,2);return finish(c.rgb,c.a,p,at.xy);}
+float4 starCloudOrb(float4 at:SV_POSITION):SV_TARGET{float2 p=spot(at.xy);float4 c=starCloud(place2(p),at.xy);return finish(c.rgb,c.a,p,at.xy);}
 
 // Lightning caught in a glass ball.
 float4 storm(float2 p,float2 pixel){
