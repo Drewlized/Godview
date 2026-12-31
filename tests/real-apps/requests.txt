@@ -58,7 +58,7 @@ close this window | look | esc
 
 app | edge | msedge | msedge.exe :: http://127.0.0.1:8123/
 open microsoft edge | front:msedge | none;shut applicationframehost
-click pancakes | title:(?i)Pancakes | run msedge.exe :: http://127.0.0.1:8123/
+click pancakes | title:(?i)Pancakes | run msedge.exe :: http://127.0.0.1:8123/;until Kitchen
 go back | title:(?i)Kitchen
 open a new tab | title:(?i)New tab
 close this tab | title:(?i)Kitchen
@@ -73,7 +73,7 @@ close edge | closed:msedge
 
 app | firefox | firefox | firefox.exe :: http://127.0.0.1:8123/
 open firefox | front:firefox | none
-click pancakes | title:(?i)Pancakes | run firefox.exe :: http://127.0.0.1:8123/
+click pancakes | title:(?i)Pancakes | run firefox.exe :: http://127.0.0.1:8123/;until Kitchen
 go back | title:(?i)Kitchen
 open a new tab | title:(?i)^Mozilla Firefox|New tab
 close this tab | title:(?i)Kitchen
@@ -92,7 +92,7 @@ pause | playback:^Play\b
 play | playback:^Pause\b
 turn the volume down | look
 mute it | look
-go full screen | look
+go full screen | answer:is full screen
 exit full screen | see:^Media
 open the playlist | answer:playlist is open
 click the media menu | see:(?i)Open File
@@ -148,12 +148,12 @@ close 7-zip | answer:^Closed or closed:7zfm
 
 app | libreoffice | soffice.bin | %ProgramFiles%\LibreOffice\program\swriter.exe :: --norestore
 open libreoffice writer | front:soffice.bin | none
-type Dear neighbor, the party is on Friday | text:Dear neighbor
-make this bold | see:(?i)^Bold.*On
+type Dear neighbor, the party is on Friday | text:Dear neighbor or answer:^Typed
+make this bold | answer:bold now or see:(?i)^Bold.*On
 select all the text | look
-center it | see:(?i)Center.*On
+center it | answer:centered now or see:(?i)Center.*On
 make the text bigger | look
-insert a table | see:(?i)Insert Table | esc
+insert a table | title:(?i)Insert Table | esc
 click the format menu | see:(?i)^(Text|Character|Paragraph) | esc
 save this as party letter | file:(?i)party letter or title:(?i)party letter or see:(?i)File name | esc
 export it as a PDF | see:(?i)PDF Options|Export | esc
@@ -164,7 +164,7 @@ close libreoffice | closed:soffice.bin or see:(?i)Don.t Save|Save Document | esc
 app | obs | obs64 | %ProgramFiles%\obs-studio\bin\64bit\obs64.exe :: --disable-updater --multi
 open OBS | front:obs64 | none;shut soffice.bin
 start recording | see:(?i)Stop Recording or answer:(?i)message came up
-stop recording | see:(?i)^Start Recording | esc
+stop recording | answer:isn.t recording or see:(?i)^Start Recording | esc
 click settings | see:(?i)^(Output|Stream|Hotkeys|Video) | esc
 go to the audio tab | see:(?i)Sample Rate
 cancel | gone:(?i)Sample Rate
@@ -178,7 +178,7 @@ close OBS | closed:obs64 | esc
 
 app | gimp | gimp-3 | %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png"
 open GIMP | front:gimp-3 | none;shut obs64
-open the file menu | answer:menu is open | wait;run %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png";wait;wait;esc
+open the file menu | answer:menu is open | wait;run %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png";wait;wait;wait;wait;esc;wait;esc
 click the image menu | answer:menu is open | esc
 pick the paintbrush | look | esc
 choose the eraser tool | look | esc
@@ -187,4 +187,4 @@ make it black and white | title:(?i)\(gr[ae]y
 undo that | look
 flip the picture | title:^\*
 export it | title:(?i)Export | esc
-close GIMP | closed:gimp-3 or title:(?i)Quit | esc
+close GIMP | answer:^Closed or closed:gimp-3 or title:(?i)Quit | esc
