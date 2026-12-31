@@ -26,6 +26,8 @@ internal interface ISheets
 {
     /// <summary>The name of the program, for the answers.</summary>
     string Program=>"Excel";
+    /// <summary>For a job this program does another way: what to say, or "" to leave it to other parts of the app. Null when it is done here.</summary>
+    string? Instead(SheetVerb verb)=>null;
     /// <summary>Why there is nothing to work with, or null: not installed, not running, no workbook.</summary>
     string? Missing();
     SheetView[] Open();
@@ -93,6 +95,7 @@ internal sealed partial class ExcelJobs(ISheets excel,nint front)
 
     internal DirectStep Prepare(SheetJob job)
     {
+        if(excel.Instead(job.Verb) is {} other)return other==""?DirectStep.Other:DirectStep.Say(other);
         // A new workbook needs Excel, but no open one.
         string? missing=excel.Missing();
         if(job.Verb==SheetVerb.New){

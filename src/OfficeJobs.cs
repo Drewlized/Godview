@@ -47,6 +47,8 @@ internal static partial class Office
 {
     /// <summary>LibreOffice has run on real Windows and is on. Microsoft's programs have not, so they have a box of their own in Settings.</summary>
     internal static bool Libre=Environment.GetEnvironmentVariable("ORBIT_OFFICE")!="0",Microsoft=Environment.GetEnvironmentVariable("ORBIT_OFFICE")=="1";
+    /// <summary>Google Sheets in the browser. Off until it has been tried by a person in a real one.</summary>
+    internal static bool Google=Environment.GetEnvironmentVariable("ORBIT_GOOGLE")=="1";
     internal static bool On{get=>Libre || Microsoft;set=>Libre=Microsoft=value;}
     internal static OfficeJob? Read(string cmd,FrontApp front)=>!On?null:
         WordRequest.Read(cmd,front) as OfficeJob??SlideRequest.Read(cmd,front) as OfficeJob;
