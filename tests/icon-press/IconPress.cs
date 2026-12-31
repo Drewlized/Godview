@@ -74,6 +74,11 @@ static class IconPress{
         await Part("Twins",async()=>{var plan=await Find("click the star icon");Check(plan is {Action:"click",Sure:false,Seen:"star icon"},"Two stars: it asks",plan?.Action+" sure "+plan?.Sure);});
         await Part("Lasting",async()=>{var plan=await Find("click the trash can icon");Check(plan is null or {Sure:false},"The trash can is never pressed without a question",plan==null?"goes the ordinary way":"asks");});
         await Part("Missing",async()=>{var plan=await Find("click the rocket icon");Check(plan is {Action:"stop"},"An icon that isn't there is not pressed",plan?.Value??"");});
+        await Part("Mixed up",async()=>{
+            string goal="click the moon icon";int before=Pressed().Length;MadeUpModel.Mixes=("moon","gear");
+            try{var plan=await Find(goal);string how=plan is {Action:"click"}?await Press(plan,goal):plan?.Value??"nothing";
+                Check(how=="pressed" && Pressed().Skip(before).SequenceEqual(["moon"]),"It pointed at the gear first, saw that it is no moon, and found the moon with a second guess",how);}
+            finally{MadeUpModel.Mixes=null;}});
         await Part("Changed before",async()=>{
             string goal="click the moon icon";int before=Pressed().Length;var plan=(await Find(goal))!;Order("swap");
             string how=await Press(plan,goal);Check(how=="changed" && Pressed().Length==before,"Another icon took its place while it was judged: nothing pressed",how);Order("swap");});
@@ -138,6 +143,7 @@ static class IconPress{
 static class MadeUpModel{
     internal static bool Odd; // Its own name for the icon doesn't fit what was asked.
     internal static string? Says; // What it calls every icon, when a test sets it.
+    internal static (string Asked,string First)? Mixes; // It takes one icon for another as long as it sees that other one.
     static Color? Ink(string text)=>IconPress.Inks.Where(i=>text.Contains(i.Name,StringComparison.OrdinalIgnoreCase)).Select(i=>(Color?)i.Ink).FirstOrDefault();
     static bool Near(Color a,Color b)=>Math.Abs(a.R-b.R)+Math.Abs(a.G-b.G)+Math.Abs(a.B-b.B)<48;
     static readonly Dictionary<string,string> known=[];
@@ -152,6 +158,7 @@ static class MadeUpModel{
         if(picture==null)return Task.FromResult(grammar==SmallIcon.YesNo?(Odd?"no":Says!=null || IconPress.Inks.Any(i=>Regex.Matches(question,Regex.Escape(i.Name)).Count>1)?"yes":"no"):"none");
         using var bytes=new MemoryStream(Convert.FromBase64String(picture));using var all=new Bitmap(bytes);
         if(grammar.Contains("point_2d")){
+            if(Mixes is {} mix && question.Contains(mix.Asked) && Look(question.Replace(mix.Asked,mix.First),picture,grammar).Result is var wrong && wrong!="none")return Task.FromResult(wrong);
             if(Ink(question) is not {} ink)return Task.FromResult("none");
             // The topmost blob of that colour, as a model would name one of several.
             var points=new List<Point>();
