@@ -213,7 +213,7 @@ public partial class Popup
             if(picture!=null && viewGeneration!=liveCapture.Generation)
                 return "The view changed while I was reading it. Please ask again.";
         }
-        return await brain.Ask(q,picture,s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);spoken.Push(s);}},token);
+        return await brain.Ask(q,picture,spoken.Report,token);
     }
     // Begin speaking a stable first sentence while the rest of the reply
     // is still streaming. Keep one playback device and one audio buffer.
@@ -244,10 +244,22 @@ public partial class Popup
             }
             return stop;
         }
+        Brain.ProviderChoice? choice;
+        bool finished;
+        bool Current=>!token.IsCancellationRequested && (choice==null || ReferenceEquals(choice,popup.brain.Selection));
+        public void Report(string text){
+            if(finished || !Current)return;
+            choice??=popup.brain.Selection;
+            popup.Answer.Text=text;
+            popup.Caption(text);
+            Push(text);
+        }
         public void Push(string text)
         {
-            if(reply!=null && !token.IsCancellationRequested)reply.Text=text;
-            if(token.IsCancellationRequested || popup.Speak.IsChecked!=true || text.Length<=sent || text.Contains('`'))return;
+            if(finished || !Current)return;
+            choice??=popup.brain.Selection;
+            if(reply!=null)reply.Text=text;
+            if(popup.Speak.IsChecked!=true || text.Length<=sent || text.Contains('`'))return;
             var next=text[sent..];
             int n=Boundary(next);
             if(n==0)return;
@@ -259,24 +271,20 @@ public partial class Popup
             {
                 popup.State(3,"Speaking");popup.FollowWords(part);
                 reply=popup.StartReply(text,false);
-                playback=Play(part,reply);
+                playback=popup.PlayReply(choice,part,reply,token,chunks.Reader);
             }
             else chunks.Writer.TryWrite(part);
         }
         public async Task Finish(string text)
         {
-            if(playback==null)return;
-            popup.echo=text;reply!.Text=text;reply.Whole=true;
-            if(sent<text.Length)chunks.Writer.TryWrite(text[sent..].Trim());
+            if(playback==null || finished)return;
+            finished=true;
+            if(Current){
+                popup.echo=text;reply!.Text=text;reply.Whole=true;
+                if(sent<text.Length)chunks.Writer.TryWrite(text[sent..].Trim());
+            }
             chunks.Writer.TryComplete();
-            try{await playback;}finally{if(popup.echo==text)popup.echoEnd=Now+1200;}
-        }
-        // Also notes the end when the answer is cut off before Finish.
-        async Task Play(string part,SpokenReply told)
-        {
-            bool done=false;
-            try{await popup.voice.SpeakAsync(part,v=>{if(!token.IsCancellationRequested)popup.Orb.Input=popup.SmallOrb.Input=v;},token,chunks.Reader,told);done=true;}
-            finally{told.Over(done,Now);}
+            try{await playback;}finally{if(Current && popup.echo==text)popup.echoEnd=Now+1200;}
         }
     }
     static bool Sensitive(string q)=>Regex.IsMatch(q,@"(?i)@|\b(password|secret|token|credit card|social security|bank|pin code|address|phone number|private|medical)\b|\d{6,}");

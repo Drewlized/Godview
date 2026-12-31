@@ -104,17 +104,47 @@ public sealed class SpokenReply{
 
 public partial class Popup{
     SpokenReply? lastReply,cutReply;
+    object? replyScope;
+    void CheckReplyScope(){
+        var current=brain.Selection.ReplyScope;
+        if(ReferenceEquals(current,replyScope))return;
+        ForgetReplies();
+        replyScope=current;
+    }
     SpokenReply StartReply(string text,bool whole){
+        CheckReplyScope();
         if(lastReply is {Finished:false})cutReply=lastReply;
         return lastReply=new SpokenReply{Text=text,Whole=whole};
     }
     void ForgetReplies()=>lastReply=cutReply=null;
-    string? ReplyAgain(string request)=>SpokenReply.Answer(SpokenReply.Read(request),lastReply,cutReply,Now);
+    string? ReplyAgain(string request){
+        CheckReplyScope();
+        return SpokenReply.Answer(SpokenReply.Read(request),lastReply,cutReply,Now);
+    }
+    // Playback often outlives the HTTP request. Keep its own binding until
+    // the player has actually stopped, even while waiting for the next sentence.
+    async Task PlayReply(Brain.ProviderChoice choice,string text,SpokenReply reply,CancellationToken token,
+        System.Threading.Channels.ChannelReader<string>? chunks=null){
+        bool done=false;
+        try{
+            brain.RequireSelection(choice);
+            using var binding=choice.Bind(token);
+            var active=binding.Token;
+            await voice.SpeakAsync(text,v=>{
+                if(!active.IsCancellationRequested && ReferenceEquals(choice,brain.Selection))Orb.Input=SmallOrb.Input=v;
+            },active,chunks,reply);
+            token.ThrowIfCancellationRequested();
+            brain.RequireSelection(choice);
+            done=true;
+        }catch(OperationCanceledException)when(!token.IsCancellationRequested && !ReferenceEquals(choice,brain.Selection)){
+            throw new Brain.ProviderChangedException();
+        }finally{reply.Over(done,Now);}
+    }
     async Task ReadAloud(string text,CancellationToken token){
         State(3,"Speaking");FollowWords(text);
         echo=text;echoEnd=Now+1300;
-        var reply=StartReply(text,true);bool done=false;
-        try{await voice.SpeakAsync(text,v=>{if(!token.IsCancellationRequested)Orb.Input=SmallOrb.Input=v;},token,told:reply);done=true;}
-        finally{reply.Over(done,Now);if(echo==text)echoEnd=Now+1200;}
+        var choice=brain.Selection;
+        try{await PlayReply(choice,text,StartReply(text,true),token);}
+        finally{if(echo==text)echoEnd=Now+1200;}
     }
 }

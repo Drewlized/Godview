@@ -178,6 +178,8 @@ internal sealed class Brain : IDisposable
     internal sealed class ProviderChangedException() : OperationCanceledException("The AI provider changed. Please ask again.") {}
     internal sealed class ProviderChoice(Remote? provider){
         internal Remote? Provider {get;}=provider;
+        // Playback history can compare choices without retaining provider credentials.
+        internal object ReplyScope {get;}=new();
         readonly object gate=new();
         CancellationTokenSource? lifetime=new();
 

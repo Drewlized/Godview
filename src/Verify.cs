@@ -1572,6 +1572,84 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 await outputTrial.SpeakAsync("This is a fresh reply.",_=>{},newAudio.Token).WaitAsync(TimeSpan.FromSeconds(18));
                 Assert(freshSink?.Samples>0 && freshSink.PlaybackState==PlaybackState.Stopped,"New Windows speech plays to completion after cancellation");
             }
+            // Drive the actual popup streaming path with Windows synthesis and
+            // a private player. Leave the text channel open until audio stops.
+            {
+                using var providerOwner=new CancellationTokenSource();
+                using var spokenOwner=new CancellationTokenSource();
+                var savedOutputVoice=voice.Selected;
+                var savedTestPlayer=voice.TestPlayer;
+                var savedResolver=voice.ResolveDevice;
+                var savedProvider=brain.Online;
+                var savedSpeak=Speak.IsChecked;
+                const string streamedText="Here is the first sentence of the spoken answer. The next part is still arriving";
+                try{
+                    voice.ResolveDevice=null;
+                    voice.SystemVoice=true;
+                    Speak.IsChecked=true;
+                    brain.Use(null);
+                    foreach(var outputOwner in new[]{providerOwner,spokenOwner}){
+                        bool changeProvider=outputOwner==providerOwner;
+                        outputOwner.CancelAfter(TimeSpan.FromSeconds(15));
+                        session=outputOwner;
+                        var firstSound=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                        var sinkStopped=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                        SilentPlayer? outputSink=null;
+                        voice.TestPlayer=source=>{
+                            outputSink=new SilentPlayer(source){
+                                ObserveRead=(_,nonzero)=>{if(nonzero)firstSound.TrySetResult();}
+                            };
+                            outputSink.PlaybackStopped+=(_,_)=>sinkStopped.TrySetResult();
+                            return outputSink;
+                        };
+                        var streamedTurn=new SpeechTurn(this,outputOwner.Token);
+                        streamedTurn.Report(streamedText);
+                        await firstSound.Task.WaitAsync(TimeSpan.FromSeconds(8));
+                        Assert(streamedTurn.Active && mode==3 && !sinkStopped.Task.IsCompleted && lastReply?.Text==streamedText,
+                            "Streaming reply started before final text, provider change="+changeProvider);
+                        var outputWatch=Stopwatch.StartNew();
+                        if(changeProvider){
+                            brain.Use(free);brain.Use(null);
+                        }else{
+                            DeliverWords(StampDelivery(),"stop",false,[],default);
+                        }
+                        await sinkStopped.Task.WaitAsync(TimeSpan.FromSeconds(3));
+                        outputWatch.Stop();
+                        var keptCaption=PillText.Text;
+                        var keptAnswer=Answer.Text;
+                        streamedTurn.Report(streamedText+" after cancellation.");
+                        Assert(PillText.Text==keptCaption && Answer.Text==keptAnswer && lastReply?.Text==streamedText,
+                            "Late stream cannot change the caption or the interrupted reply, provider change="+changeProvider);
+                        bool providerStop=false,turnStop=false;
+                        try{await streamedTurn.Finish(streamedText+" stale suffix.").WaitAsync(TimeSpan.FromSeconds(3));}
+                        catch(Brain.ProviderChangedException){providerStop=true;}
+                        catch(OperationCanceledException){turnStop=true;}
+                        Assert(outputSink?.PlaybackState==PlaybackState.Stopped && lastReply is {Whole:false,Finished:false} &&
+                            (changeProvider?providerStop && !outputOwner.IsCancellationRequested:turnStop && outputOwner.IsCancellationRequested && session==null),
+                            $"Streaming cancellation to player stop {outputWatch.Elapsed.TotalMilliseconds:F2} ms, provider change={changeProvider}");
+                        if(changeProvider)
+                            Assert(ReplyAgain("say that again")==null && ReplyAgain("go on")==null,"Old spoken answer cannot cross provider round trip");
+                        else
+                            Assert(ReplyAgain("go on") is {Length:>0},"User interruption still permits continuation on the same provider");
+                        EndTurn();
+                    }
+                    SilentPlayer? restartSink=null;
+                    voice.TestPlayer=source=>restartSink=new SilentPlayer(source);
+                    using var restartOwner=new CancellationTokenSource(TimeSpan.FromSeconds(15));
+                    var restartTurn=new SpeechTurn(this,restartOwner.Token);
+                    const string restartText="The new reply is ready. Here it is.";
+                    restartTurn.Report(restartText);
+                    await restartTurn.Finish(restartText).WaitAsync(TimeSpan.FromSeconds(12));
+                    restartTurn.Report("Late delivery.");
+                    Assert(restartSink?.Samples>0 && lastReply is {Whole:true,Finished:true} &&
+                        Answer.Text==restartText && ReplyAgain("say that again")==restartText,
+                        "New streamed reply completes and rejects a callback after finish");
+                }finally{
+                    EndTurn();ForgetReplies();echo="";echoEnd=0;
+                    voice.TestPlayer=savedTestPlayer;voice.ResolveDevice=savedResolver;voice.Selected=savedOutputVoice;
+                    Speak.IsChecked=savedSpeak;brain.Use(savedProvider);State(0,"Ready");
+                }
+            }
             // End of isolated offline checks. Desktop integration follows.
             {
                 var data=System.Text.Encoding.UTF8.GetBytes("test secret");
