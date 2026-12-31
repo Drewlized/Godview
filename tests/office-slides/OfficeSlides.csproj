@@ -9,7 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs"/>
-    <Compile Include="../../src/DirectJobs.cs;../../src/OfficeJobs.cs;../../src/ExplorerJobs.cs;../../src/ExplorerNames.cs;../../src/OfficeLook.cs;../../src/WordRequest.cs;../../src/WordJobs.cs;../../src/SlideRequest.cs;../../src/SlideJobs.cs;../../src/ExplorerRequest.cs;../../src/ExcelRequest.cs;../../src/ExcelJobs.cs;../../src/ExcelShare.cs;../../src/DirectRequest.cs;../../src/AcrossRequest.cs;../../src/AcrossJobs.cs;../../src/FileRequest.cs;../../src/FileFinder.cs;../../src/WindowsSettings.cs;../../src/WindowsControls.cs"/>
+    <Compile Include="../../src/DirectJobs.cs;../../src/OfficeJobs.cs;../../src/ExplorerJobs.cs;../../src/Conditions.cs;../../src/ExplorerNames.cs;../../src/OfficeLook.cs;../../src/WordRequest.cs;../../src/WordJobs.cs;../../src/SlideRequest.cs;../../src/SlideJobs.cs;../../src/ExplorerRequest.cs;../../src/ExcelRequest.cs;../../src/ExcelJobs.cs;../../src/ExcelShare.cs;../../src/DirectRequest.cs;../../src/AcrossRequest.cs;../../src/AcrossJobs.cs;../../src/FileRequest.cs;../../src/FileFinder.cs;../../src/WindowsSettings.cs;../../src/WindowsControls.cs"/>
     <EmbeddedResource Include="../../src/settings.tsv" LogicalName="settings.tsv"/>
   </ItemGroup>
 </Project>

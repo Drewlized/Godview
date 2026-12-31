@@ -90,6 +90,7 @@ public partial class Popup
     long meantAt;
     // Half a sentence from a video or from across the room needs no message.
     void HalfHeard(HearReason why,string words,float[] samples){
+        if(!OtherSoundDuring(samples) && !voice.RecentOutput && FarVoice(samples) && (ShortRequest(VideoGoal.Clean(words)) || MeantForMe.Decide(words,false,false,false,true,false)))Loudness?.LeftOut(samples);
         if(OtherSoundDuring(samples) || FarVoice(samples)){Flow(phrase,"half heard, not shown");return;}
         NotHeard(why,words);
     }

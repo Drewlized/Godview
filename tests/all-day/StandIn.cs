@@ -36,6 +36,7 @@ internal static class StandIn{
                 string how=How();
                 if(path=="/props"){Send(io,$"{{\"is_sleeping\":{(how=="resting"?"true":"false")}}}");continue;}
                 if(!path.EndsWith("completions")){Send(io,"{}");continue;}
+                if(body.Contains("\"role\":\"user\",\"content\":\"\"}],\"id_slot\"")){Send(io,"{}");continue;} // Rules read ahead. No request is behind them.
                 // Only the graphics card fails. The processor answers the same question.
                 if(how=="die"){Behave("ok");Environment.Exit(134);}
                 if(how=="hang"){Thread.Sleep(-1);}

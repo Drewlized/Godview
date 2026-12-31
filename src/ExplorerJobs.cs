@@ -43,6 +43,11 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
     internal const int Many=50;
     /// <summary>The folder made by an earlier step of the same request.</summary>
     internal string Made="";
+    /// <summary>All of them, when it made more than one.</summary>
+    readonly List<string> folders=[];
+    string? MadeAs(string name)=>folders.FirstOrDefault(f=>FileRequest.Fold(Path.GetFileName(f))==FileRequest.Fold(name));
+    /// <summary>Where the files of an earlier step of the same request are now, so that "name them" means those.</summary>
+    readonly List<string> carried=[];
     static readonly StringComparison Same=StringComparison.OrdinalIgnoreCase;
 
     // Names come from other people too. They are shown in quotation marks, on one line, without hidden characters.
@@ -83,6 +88,12 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
     internal DirectStep Prepare(FileJob job)
     {
         if(job.Verb==FileVerb.Create)return Create(job);
+        if(job.Verb==FileVerb.Open)return Made=="" || !Directory.Exists(Made)?DirectStep.Say("Which folder do you mean? Say its name."):new(){Summary=$"Open {Label(Made)}?",Button="Open",
+            Run=gate=>One("open "+Label(Made),gate,Label(Made),()=>{try{return explorer.OpenFolder(Made);}catch(Exception e)when(e is System.ComponentModel.Win32Exception or IOException){return "Windows didn’t open the folder.";}},$"Opened {Label(Made)}.")};
+        if(job.Verb==FileVerb.Name && carried.Count>0)return NameAll(carried.ToArray(),job.Names);
+        // "Make a folder in Downloads and move the PDFs into it": they are in Downloads too, unless another folder is in front.
+        if((job.Dest=="@made" || MadeAs(job.Dest)!=null) && job is {Items:{Which:"all" or "named",Place:"",Order:not ("first" or "last")}} && Made!="" && Path.GetDirectoryName(Made) is {} beside && !explorer.Views().Any(v=>v.Window==front))
+            return Pick(job,new(0,beside,Path.GetFileName(beside),[]),job.Items!,paths=>Carry(job,null,paths));
         if(job.Verb==FileVerb.Move || job.Verb==FileVerb.Copy){
             // Words that name no real folder may be about something else on the screen.
             if(!job.SureDest && !job.Sure && explorer.Views().FirstOrDefault(v=>v.Window==front)==null)return DirectStep.Other;
@@ -90,7 +101,7 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
         return WithView(job,view=>job.Verb switch{
             FileVerb.Sort=>Sort(job,view!),FileVerb.Search=>Search(job,view!),FileVerb.Properties when job.Items==null=>Properties(job,view!),FileVerb.View=>View(job,view!),FileVerb.Invert or FileVerb.Select or FileVerb.Deselect=>Mark(job,view!),
             _=>Pick(job,view,job.Items!,paths=>job.Verb switch{
-                FileVerb.Count=>Count(job,view,paths),FileVerb.Rename=>Rename(paths[0],job.Names[0]),FileVerb.Properties=>Properties(view,paths[0]),FileVerb.Recycle=>Recycle(paths),_=>Carry(job,view,paths)})});
+                FileVerb.Count=>Count(job,view,paths),FileVerb.Rename=>Rename(paths[0],job.Names[0]),FileVerb.Properties=>Properties(view,paths[0]),FileVerb.Recycle=>Recycle(paths),FileVerb.Name=>NameAll(paths,job.Names),FileVerb.Zip=>Zip(job,paths),_=>Carry(job,view,paths)})});
     }
 
     /// <summary>The window in front, the only one, or a question. A job on a named place needs no window.</summary>
@@ -131,6 +142,10 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
         catch(Exception e)when(e is IOException or UnauthorizedAccessException){return DirectStep.Say($"Windows didn’t let me read {Label(folder)}.");}
         var (paths,note)=Match(set,all,set.Order is "first" or "last"?explorer.Order(view!):null);
         if(paths.Length==0)return DirectStep.Say($"Nothing in {Label(folder)} fits that{(note==""?"":" ("+note+")")}. Nothing was changed.");
+        paths=paths.Where(p=>!Equal(p,Made) && !folders.Any(f=>Equal(p,f))).ToArray();
+        if(paths.Length==0)return DirectStep.Say($"Nothing in {Label(folder)} fits that. Nothing was changed.");
+        if(set.Exactly>0 && paths.Length!=set.Exactly)
+            return new(){Question=$"I found {paths.Length}, not {set.Exactly}: {Some(paths.Select(Show).ToArray())}. Should I go on with {(paths.Length==1?"this one":"these")}?",Yes=()=>then(paths)};
         if(set.One && paths.Length>1){
             if(job.Verb==FileVerb.Rename || paths.Length<=5)
                 return new(){Question=$"{paths.Length} of them fit: "+string.Join(", ",paths.Take(6).Select((p,i)=>$"{i+1}. {Show(p)}"))+". Which one?",
@@ -160,6 +175,8 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
             if(!set.Terms.All(t=>FileRequest.Has(name,t)))continue;
             if(set.Prefix!="" && !FileRequest.Fold(name).StartsWith(set.Prefix,StringComparison.Ordinal))continue;
             var info=new FileInfo(path);long size=folder?0:info.Length;var changed=info.LastWriteTime;
+            // A date in the name is stronger than the day the file was last copied or changed.
+            if((set.From!=null || set.To!=null) && !folder)changed=Conditions.Day(path)??(set.Year>0 && Conditions.Year(name) is {} year?new(year,1,1):changed);
             if(set.From is {} from && changed<from || set.To is {} to && changed>=to || set.Over is {} over && size<=over || set.Under is {} under && size>=under)continue;
             found.Add((path,changed,size));
         }
@@ -171,7 +188,7 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
             if(set.Order=="last")list=list.Reverse();
             list=list.Take(set.Take);
         }
-        return (list.Select(f=>f.Path).ToArray(),set.From!=null || set.To!=null?"by the date they were last changed":"");
+        return (list.Select(f=>f.Path).ToArray(),set.From!=null || set.To!=null?list.All(f=>Conditions.Day(f.Path)!=null)?"by the date in their names or pictures":"by the date they were last changed":"");
     }
 
     DirectStep Sort(FileJob job,ExplorerView view)
@@ -269,8 +286,8 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
                 foreach(string name in job.Names){
                     string path=Path.Combine(folder,name);
                     if(!run.Next(Show(name)))continue;
-                    if(Exists(path)){run.Skipped(Show(name),"it is already there");if(job.Names.Length==1 && Directory.Exists(path))Made=path;continue;}
-                    try{Directory.CreateDirectory(path);Made=path;run.Done(Show(name),new("create-folder","",path));}
+                    if(Exists(path)){run.Skipped(Show(name),"it is already there");if(Directory.Exists(path)){folders.Add(path);if(job.Names.Length==1)Made=path;}continue;}
+                    try{Directory.CreateDirectory(path);Made=path;folders.Add(path);run.Done(Show(name),new("create-folder","",path));}
                     catch(Exception e)when(e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException){run.Failed(Show(name),Why(e));}
                 }
                 return (run.Report(r=>Tell(r,"Made",null,"in "+Label(folder))),run.Reason);
@@ -305,6 +322,73 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
                 catch(Exception e)when(e is IOException or UnauthorizedAccessException){run.Failed(Show(path),Why(e));}
             }
             return (run.Report(r=>r.Done==1?$"Renamed {Show(path)} to {Show(name)}.":Tell(r,"Renamed",null,"")),run.Reason);
+        }};
+    }
+
+    DirectStep NameAll(string[] paths,string[] names)
+    {
+        if(paths.Length!=names.Length)return DirectStep.Say($"There are {Things(paths.Length,paths)} and {names.Length} names, so I didn’t rename anything.");
+        var pairs=new List<(string From,string To)>();
+        for(int i=0;i<paths.Length;i++){
+            string name=names[i],ending=Directory.Exists(paths[i])?"":Path.GetExtension(paths[i]);
+            if(ending!="" && !name.EndsWith(ending,Same)){
+                if(FileRequest.CanOpen("x"+Path.GetExtension(name)))return DirectStep.Say($"{Show(paths[i])} is a {ending} file. Another ending doesn’t convert it, so I left the names alone.");
+                name+=ending;
+            }
+            if(ExplorerRequest.BadName(name) is {} bad)return DirectStep.Say(bad);
+            if(Fixed(paths[i]) is {} why)return DirectStep.Say($"I left {Show(paths[i])} alone because {why}.");
+            pairs.Add((paths[i],Path.Combine(Path.GetDirectoryName(paths[i])!,name)));
+        }
+        if(pairs.Select(p=>p.To).Distinct(StringComparer.OrdinalIgnoreCase).Count()<pairs.Count)return DirectStep.Say("Two of them would get the same name, so I didn’t rename anything.");
+        if(pairs.FirstOrDefault(p=>Exists(p.To) && !Equal(p.From,p.To)) is {To:not null} busy)return DirectStep.Say($"{Show(busy.To)} is already there, so I didn’t rename anything.");
+        string all=string.Join(", ",pairs.Take(5).Select(p=>$"{Show(p.From)} to {Show(p.To)}"))+(pairs.Count>5?$" and {pairs.Count-5} more":"");
+        return new(){Summary=$"Rename {all}?",Button="Rename",Run=gate=>{
+            var run=new JobRun("rename "+Things(paths.Length,paths),gate);
+            foreach(var (from,to) in pairs){
+                string name=Show(from);
+                if(!run.Next(name))continue;
+                if(!Exists(from))run.Failed(name,"it is gone");
+                else if(from==to)run.Done(name);
+                else if(Exists(to) && !Equal(from,to))run.Skipped(name,"that name is already in use");
+                else try{MoveOne(from,to);run.Done(name,new("rename",from,to));}
+                catch(Exception e)when(e is IOException or UnauthorizedAccessException){run.Failed(name,Why(e));}
+            }
+            return (run.Report(r=>r.Complete?$"Renamed {all}.":Tell(r,"Renamed",paths,"")),run.Reason);
+        }};
+    }
+    DirectStep Zip(FileJob job,string[] paths)
+    {
+        string folder=Path.GetDirectoryName(paths[0])!,name=job.Names.FirstOrDefault() is {Length:>0} said?said:paths.Length==1?Path.GetFileNameWithoutExtension(paths[0]):Path.GetFileName(folder);
+        if(ExplorerRequest.BadName(name+".zip") is {} bad)return DirectStep.Say(bad);
+        if(Barred(folder) is {} barred)return DirectStep.Say($"I didn’t use {Label(folder)} because {barred}.");
+        string dest=Path.Combine(folder,name+".zip");
+        if(Exists(dest))return DirectStep.Say($"{Show(dest)} is already there, and I don’t replace it. Say another name.");
+        string what=Things(paths.Length,paths);
+        return new(){Summary=$"Put {what} in {Show(dest)}?",Button="Zip",Run=gate=>{
+            var run=new JobRun($"zip {what}",gate);
+            // Under a temporary name, so a stopped one never looks finished. The files themselves stay where they are.
+            string part=Path.Combine(folder,".godview-"+Guid.NewGuid().ToString("N")[..12]);
+            if(run.Next(Show(dest)))
+                try{
+                    using(var zip=System.IO.Compression.ZipFile.Open(part,System.IO.Compression.ZipArchiveMode.Create)){
+                        void Add(string path,string at)
+                        {
+                            try{gate();}catch(Exception e){throw new Halted(e);}
+                            if(!Directory.Exists(path)){System.IO.Compression.ZipFileExtensions.CreateEntryFromFile(zip,path,at);return;}
+                            var inside=new DirectoryInfo(path);
+                            if((inside.Attributes&FileAttributes.ReparsePoint)!=0 && !path.Contains("OneDrive",Same))throw new IOException("it has a link to another place inside");
+                            var items=inside.GetFileSystemInfos();
+                            if(items.Length==0)zip.CreateEntry(at+"/");
+                            foreach(var item in items)Add(item.FullName,at+"/"+item.Name);
+                        }
+                        foreach(string path in paths)Add(path,Path.GetFileName(path));
+                    }
+                    File.Move(part,dest,false);run.Done(Show(dest),new("copy",paths[0],dest));
+                }
+                catch(Halted e){run.Halt(Show(dest),"I stopped, so the unfinished zip file was removed",e.InnerException!);}
+                catch(Exception e)when(e is IOException or UnauthorizedAccessException or InvalidDataException){run.Failed(Show(dest),Why(e));}
+                finally{try{if(File.Exists(part))File.Delete(part);}catch(Exception e)when(e is IOException or UnauthorizedAccessException){}}
+            return (run.Report(r=>r.Complete?$"Put {what} in {Show(dest)}.":Tell(r,"Made",null,"")),run.Reason);
         }};
     }
 
@@ -368,6 +452,7 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
                 }};
         }
         if(job.Dest=="@made")return Made==""?DirectStep.Say("Which folder do you mean? Say its name."):Into(Made,false);
+        if(job.Place=="" && MadeAs(job.Dest) is {} ours)return Into(ours,false);
         if(job.Dest=="@other"){
             var others=explorer.Views().Where(v=>v.Folder!="" && !Equal(v.Folder,source)).ToArray();
             if(others.Length==1)return Into(others[0].Folder,false);
@@ -407,6 +492,7 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
     (JobReport,Exception?) Carry(bool copies,string[] paths,string folder,bool make,bool both,Action gate)
     {
         var run=new JobRun($"{(copies?"copy":"move")} {Things(paths.Length,paths)} to {Label(folder)}",gate);
+        if(!both)carried.Clear();
         string what=Things(paths.Length,paths);
         if(make){
             if(!run.Next(Label(folder)))goto end;
@@ -428,6 +514,7 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
                 else if(!dir)File.Copy(path,dest,false);
                 else CopyFolder(path,dest,gate);
                 if(!Exists(dest)){run.Failed(name,"I couldn’t find it in the new place");continue;}
+                carried.Add(dest);
                 if(copies || !dir || !Exists(path)){run.Done(name,new(copies?"copy":"move",path,dest));continue;}
                 // Between drives a folder is copied whole first. The original then goes to the Recycle Bin, not away for good.
                 string? kept=null;

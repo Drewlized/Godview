@@ -15,10 +15,13 @@ partial class Popup{
         float[] Read(string f)=>MemoryMarshal.Cast<byte,float>(File.ReadAllBytes(f)).ToArray();
         foreach(var file in Directory.GetFiles(folder,"*.f32").Order()){
             string name=Path.GetFileNameWithoutExtension(file);if(only.Length>0 && !only.Contains(name))continue;
-            var x=Read(file);string pc=file[..^4]+".pc";float[]? plays=File.Exists(pc)?Read(pc):null;Other=plays!=null;
+            var x=Read(file);
+            // MIC=0.1 is a microphone at a tenth of its level. The converter's own noise stays.
+            if(Environment.GetEnvironmentVariable("MIC") is {} set){float mics=float.Parse(set,System.Globalization.CultureInfo.InvariantCulture);var hiss=new Random(3);for(int i=0;i<x.Length;i++)x[i]=MathF.Round((x[i]*mics+(float)(hiss.NextDouble()*2-1)*.000026f)*32767)/32767;}
+            string pc=file[..^4]+".pc";float[]? plays=File.Exists(pc)?Read(pc):null;Other=plays!=null;
             var marks=File.ReadAllLines(file[..^4]+".txt").Select(l=>l.Split('|')).Select(f=>(From:int.Parse(f[0]),To:int.Parse(f[1]),Stop:f[2]=="stop",Words:f[3])).ToArray();
             var p=new Popup();var mic=new CancellationTokenSource();p.live=mic;var token=mic.Token;
-            var clean=new MicrophoneFilter(voice.OutputReference);engine.Level=new AutoLevel(usual);engine.Exact.Shown=null;engine.Lost=null;
+            var clean=new MicrophoneFilter(voice.OutputReference);engine.Level=new AutoLevel(usual){SetLow=Environment.GetEnvironmentVariable("SETLOW")!="0"};engine.Exact.Shown=null;engine.Lost=null;
             engine.OverRoom?.Dispose();engine.OverRoom=over?Voice.MakeRoomStop():null;
             var room=removes?new RoomSound():null;var echo=room==null?null:new EchoGuard(voice.OutputReference,room,()=>true,()=>0);
             var ear=echo==null?null:Ear();StopEar Ear()=>new((SherpaOnnx.OnlineRecognizer)typeof(Streaming).GetField("decoder",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!.GetValue(engine)!);var once=new StopEar.Once();var random=new Random(7);

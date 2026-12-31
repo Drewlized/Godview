@@ -132,9 +132,32 @@ public static partial class Desktop{
         string text=Regex.Replace(PlainLabel(label),@" ?\((?:(?:ctrl|alt|shift|win)\+)*(?:[a-z0-9]|f\d\d?|esc)\)$","",Meaning);
         return Harmless.IsMatch(text);
     }
+    // The same names with a price, a number, a plural or a person in them. Buttons only: in a link's title they are mostly words.
+    const string Sum=@"(?:(?:(?:us|ca?|au?|nz|hk|s|r)?\p{Sc}|\b(?:usd|eur|gbp|chf|cad|aud|jpy|inr|sek|nok|dkk|pln|brl|btc|eth|usdc|usdt)) ?\d[\d.,]*|\d[\d.,]* ?(?:\p{Sc}|(?:usd|eur|gbp|chf|cad|aud|jpy|inr|sek|nok|dkk|pln|brl|btc|eth|usdc|usdt)\b))";
+    static readonly Regex BindingMore=new(@"^(?:"+Sum+@"|(?:get|rent|buy|try|go|join|become|wire|deposit|withdraw|send|pay|borrow|repay|lend|request|boost|promote|gift|give|donate|tip|load|top up|add|use|redeem|bid|make|list|lower|reduce|drop|raise|increase|long|short|start|subscribe)\b.*"+Sum+@".*|"+
+        @"(?:suspend|ban|kick|admit|notify|invite) (?:everyone|(?:\d+ |all |selected )?(?:users|accounts|members|people|guests|customers|followers|subscribers))|(?:drain|cordon|pause|resume|resize|stop|reboot|restart|kill) (?:\d+ |all |selected )?(?:nodes|clusters|instances|databases|servers|pods|processes)|scale to \d+|"+
+        @"(?:pause|resume|skip|end|cancel) (?:my |your |the )?(?:free )?(?:subscription|membership|plan|trial) for .+|end (?:my |your )?free trial|try \d+ (?:days?|weeks?|months?) free|(?:try|get) (?:\w+ )?(?:premium|business|pro|plus)(?: free)?|"+
+        @"make (?!default ).+ (?:an? |the )?(?:admin|owner|moderator|host)|make (?:co-?)?host|time out (?!(?:settings?|after|errors?|in)\b).+|(?:admit|poke|nudge|wave at|restrict) (?!(?:left|right|up|down|forward|backward|one|editing|access|selection|formatting|to|by)\b)(?-i:\p{Lu}\p{Ll}+)|gift (?:premium|sub(?:scription)?s?|\d+ .+)|end auction|retract (?:my )?(?:bid|offer)|repay (?:loan|in full)|opt me (?:in|out)|"+
+        @"(?:increase|raise|lower) (?:my |the )?(?:daily|monthly|weekly|transfer|withdrawal) limit|rotate (?:the )?root key|trigger workflow|(?:hold|reserve) seats?|freeze credit|defragment|go (?:long|short))$",Meaning);
+    // One word or a short pair in other languages that spends, sells, ends a contract, blocks somebody or turns the PC off.
+    static readonly Regex BindingAbroad=new(@"(?<![\p{L}\p{M}])(?:"+
+        @"k[üu]ndigen|verkaufen|spenden|mieten|einzahlen|auszahlen|abheben|aufladen|sperren|beitreten|herunterfahren|neu starten|(?:mit)?bieten|gebot abgeben|abo pausieren|mitglied werden|kostenlos (?:testen|ausprobieren)|jetzt testen|"+
+        @"ench[ée]rir|faire une? (?:offre|don)|essai gratuit|essayer gratuitement|r[ée]silier|suspendre l['’]abonnement|vendre|louer|virer|retirer(?! (?:(?:le |les |la |des |de |ce |du )+)?(?:filtres?|listes?|favoris|surlignage|marque|onglets?|[ée]tiquettes?)\b)|d[ée]poser(?! (?:(?:un |des |le |les |vos |votre )+)?(?:fichiers?|images?|photos?|documents?)\b)|quitter le groupe|bloquer|signaler|red[ée]marrer|(?<!\bwing )commander(?!['’]| (?!maintenant)(?-i:\p{Lu}))|"+
+        @"pujar|ofertar|hacer (?:una )?oferta|(?:prueba|probar) gratis|(?:suspender|pausar|cancelar) (?:la |mi )?suscripci[óo]n|darse de baja|vender|alquilar|donar|depositar(?! (?:(?:un |el |los |tu )+)?(?:archivos?|fotos?|imagen(?:es)?)\b)|retirar(?! (?:(?:el |los |la |de )+)?(?:filtros?|lista|favoritos)\b)|rechazar|bloquear(?! (?:la )?(?:pantalla|columnas?|filas?|celdas?|capas?)\b)|alugar|doar|sacar|teste gratuito|"+
+        @"fai un['’]offerta|prova gratis|vendi|dona|noleggia|disdici|abbonati|preleva|bieden|gratis proberen|opzeggen|verkopen|doneren|sprzedaj|licytuj|wyp[łl]a[ćc]"+
+        @")(?![\p{L}\p{M}])|無料トライアル|無料で試す|무료 ?체험",Meaning);
     static bool Binds(string kind,string label){
-        string text=PlainLabel(label);
-        return kind is "Button" or "MenuItem" or "SplitButton" or "Hyperlink" && (Binding.IsMatch(text) || Binding.IsMatch(BareLabel(text,true)) || kind=="Button" && BindingButton.IsMatch(text));
+        if(kind is not ("Button" or "MenuItem" or "SplitButton" or "Hyperlink"))return false;
+        // A hyphen that doesn't break the line is another letter than "-".
+        string text=Regex.Replace(PlainLabel(label),@"[\u2010-\u2015\u2212]","-");
+        bool Is(string t)=>t.Length>0 && (Binding.IsMatch(t) || Binding.IsMatch(BareLabel(t,true)));
+        if(Is(text))return true;
+        if(kind=="Hyperlink")return false;
+        // "Yes, wire funds" and "Tap to bid". What follows a dash, a line or a colon says more about the same press.
+        string bare=Regex.Replace(BareLabel(text,true),@"^(?:(?:yes|ok|okay|confirm|continue)(?:,| and)? |(?:click|tap|swipe|slide|hold) to |let['’]?s |i want to )","",Meaning);
+        string head=Regex.Replace(bare,@"(?: [-|·•] |: |, | to (?=\p{Lu})).*$","",RegexOptions.CultureInvariant);
+        return new[]{bare,head}.Any(t=>Is(t) || Regex.IsMatch(t,"^bid$",Meaning) || BindingMore.IsMatch(t)) || bare!=text && (Final.IsMatch(bare) || FinalStart.IsMatch(bare)) || BindingMore.IsMatch(text) || BindingAbroad.IsMatch(text) ||
+            kind=="Button" && (BindingButton.IsMatch(text) || Regex.IsMatch(text,"^(?:get|deposit|rerun(?: all)?)$",Meaning));
     }
     // One short word in a script this file can't fully cover, or a word that mixes
     // scripts. Longer text is a title far more often than a command.

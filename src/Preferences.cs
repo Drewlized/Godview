@@ -464,7 +464,7 @@ public partial class Popup
     void Modal(Func<Window> create)
     {
         StopSample();StopSession();modal=true;
-        try {var w=create();w.Owner=this;w.ShowDialog();}
+        try {var w=create();w.Owner=this;OwnPlaces.Keep(w);w.ShowDialog();}
         catch(Exception ex){Examples.Text=ex.Message;}
         finally{modal=false;}
     }
@@ -485,7 +485,7 @@ public partial class Popup
         var q=Search.Text.Trim();
         var available=Voice.Voices.Where(Voice.IsVoiceAvailable).ToArray();
         int availableVoices=available.Length;
-        VoiceHint.Text=$"Search {availableVoices} installed voice{(availableVoices==1?"":"s")} by name, region or gender. Install Kokoro in Audio settings for more.";
+        VoiceHint.Text=$"Search {availableVoices} installed voice{(availableVoices==1?"":"s")} by name or region";
         var matches=available.Where(n=>q.Split(' ',StringSplitOptions.RemoveEmptyEntries).All(term=>
            term.Equals("male",StringComparison.OrdinalIgnoreCase)?n.EndsWith(" Male",StringComparison.OrdinalIgnoreCase):n.Contains(term,StringComparison.OrdinalIgnoreCase))).ToArray();
         VoiceHint.Visibility=VisibleIf(q=="");

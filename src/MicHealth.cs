@@ -20,6 +20,28 @@ internal sealed class MicHealth(string name,int rate,int initialDrops){
         if(++cut<6 || now-cutFrom<600 || now-told<600000)return false;
         told=now;cutFrom=-1;return true;
     }
+    // Windows gives whole steps of 1/32768. A voice that moves only a handful of them has lost its words, and no
+    // lifting brings those back. Measured: at 0.5% of a usual level half of the words are right, at 0.3% hardly any.
+    const float Heard=.0006f;
+    readonly System.Collections.Generic.Queue<float> soft=new();
+    volatile bool enough;long softAt=long.MinValue/2;
+    /// <summary>Something like speech comes in, but too softly for any words. Never true once this microphone was loud
+    /// enough, or in a silent room. The caller says it once; until then it comes back every ten seconds.</summary>
+    /// <param name="gain">GODVIEW's own gain, which is already in the block and adds no words.</param>
+    internal bool TooSoft(float[] block,float gain,long now){
+        if(enough || block.Length==0)return false;
+        double sum=0;foreach(float v in block)sum+=v*v;
+        float rms=(float)Math.Sqrt(sum/block.Length)/Math.Max(gain,.01f);
+        if(rms>=Heard){enough=true;soft.Clear();return false;}
+        soft.Enqueue(rms);if(soft.Count>625)soft.Dequeue(); // Twenty seconds.
+        if(soft.Count<150 || now-softAt<10000)return false;
+        var order=new System.Collections.Generic.List<float>(soft);order.Sort();
+        // More than a second of sound clearly above the rest. A steady hiss or an empty room has none.
+        float room=Math.Max(order[order.Count/5],.00001f);int over=0;
+        for(int i=order.Count-1;i>=0 && order[i]>room*2.5f;i--)over++;
+        if(over<40)return false;
+        softAt=now;return true;
+    }
     // After a long gap: when it began, how much sound came since, and by when the rest must be here.
     long gapFrom=-1,gapSound,gapUntil;
     internal const long CatchUpMs=250;
@@ -32,7 +54,8 @@ internal sealed class MicHealth(string name,int rate,int initialDrops){
         int clipped=0;
         foreach(float x in block){energy+=x*x;if(Math.Abs(x)>=.999f)clipped++;}
         if(clipped!=0)Interlocked.Add(ref clips,clipped);
-        if(energy>block.Length*.000001)Interlocked.Exchange(ref signal,now);
+        // A microphone that was loud enough before is only out of order when it gives next to nothing.
+        if(energy>block.Length*(enough?2.5e-11:.000001))Interlocked.Exchange(ref signal,now);
         Interlocked.CompareExchange(ref first,now,-1);
         long previous=Interlocked.Exchange(ref packet,now);
         if(previous<0)return true;
