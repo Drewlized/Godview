@@ -200,6 +200,8 @@ public partial class Popup
     HeardOpen? heardOpen;
     void AskHeard(string words,Desktop.Pointing? point,int id){
         if(mode==4)return; // Another question is already waiting.
+        // Only one question can be open. A "yes" after this one must never approve an earlier one, such as a delete.
+        DropWindowsQuestion();
         predictions.Reset();
         words=AppKnowledge.SpeechName(words);
         var open=new HeardOpen(words,point,Now,id);

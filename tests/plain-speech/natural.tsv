@@ -1,0 +1,353 @@
+# Invented natural speech, written on 30 December 2026 before the rules were read for it. id, cause, words, right result.
+# Rows whose id divides by 3 are kept aside. They are run only at the end.
+30001	filler	Um, open Chrome.	app:Google Chrome
+30002	filler	Okay so, uh, can you open Notepad for me?	app:Notepad
+30003	filler	So like, open the calculator, please.	app:Calculator
+30004	filler	Yo, open Spotify real quick.	app:Spotify
+30005	filler	Alright, let's open up Edge.	app:Microsoft Edge
+30006	filler	Hey, uh, could you maybe open Paint?	app:Paint
+30007	filler	You know what, just open YouTube.	site:YouTube
+30008	filler	Okay okay, go to YouTube.	site:YouTube
+30009	filler	Um, scroll down a bit, please.	scroll:down
+30010	filler	Like, scroll up a little.	scroll:up
+30011	filler	Alright, so scroll all the way down, I guess.	scroll:down
+30012	filler	Can you, like, turn the volume up?	volume:up
+30013	filler	Okay, um, turn it down a little bit, bro.	volume:down
+30014	filler	Uh, set the volume to, like, thirty.	volume:30
+30015	filler	Put the volume on, um, fifteen percent.	volume:15
+30016	filler	Yeah, so, mute it.	volume:mute
+30017	filler	Okay, now unmute it, man.	volume:unmute
+30018	filler	So basically I want you to open a new tab.	tab:new
+30019	filler	Alright, um, close this tab for me.	tab:close
+30020	filler	Uh, go to the second tab, I think.	tab:2
+30021	filler	Okay, so, go to the last tab.	tab:last
+30022	filler	Hmm, let's go to the next tab.	tab:next
+30023	filler	Dude, go back one page.	page:back
+30024	filler	Bro, just go back.	page:back
+30025	filler	Well, um, go forward.	page:forward
+30026	filler	Okay so search YouTube for, um, guitar lessons.	search:YouTube:guitar lessons
+30027	filler	Uh, google, like, how to tie a tie.	search:Google:how to tie a tie
+30028	filler	Alright, search on YouTube for funny cat videos.	search:YouTube:funny cat videos
+30029	filler	Um, can you search for cheap flights to Denver on Google?	search:Google:cheap flights to Denver
+30030	filler	Okay, look up, uh, banana bread recipes.	search:Google:banana bread recipes
+30031	filler	So, um, take me to the display settings.	path:ms-settings:display
+30032	filler	Yo, take me to the Bluetooth settings, man.	path:ms-settings:bluetooth
+30033	filler	Okay, um, minimize everything, please.	desktop:show
+30034	filler	Alright, you can open File Explorer now.	app:File Explorer
+30035	filler	Please, like, open my downloads folder.	app:Downloads
+30036	filler	Uh, set the brightness to, uh, seventy.	brightness:70
+30037	filler	Okay, so turn the brightness to forty percent, please.	brightness:40
+30038	filler	Hey, um, minimize Spotify for me real quick.	window:minimize:Spotify
+30039	filler	Um, press escape, please.	key:escape
+30040	filler	Okay, so, undo that, please.	key:undo
+30041	filler	Alright, so select all of it.	key:select all
+30042	filler	So yeah, open Wikipedia, please.	site:Wikipedia
+30043	filler	Come on, man, open Chrome already.	app:Google Chrome
+30044	filler	Can you please just open Notepad, thank you very much.	app:Notepad
+30045	filler	Okay cool, now open Spotify.	app:Spotify
+30046	filler	Um, um, open the, um, calculator.	app:Calculator
+30047	filler	Alright then, turn the volume up a bit more, please.	volume:up
+30048	filler	Basically just mute the computer.	volume:mute
+30049	filler	Uh, yeah, can we go to the third tab?	tab:3
+30050	filler	Right, so, could you open YouTube, please and thank you?	site:YouTube
+30051	falsestart	Open, open Chrome.	app:Google Chrome
+30052	falsestart	Can you, can you open Notepad?	app:Notepad
+30053	falsestart	Go to, go to the third tab.	tab:3
+30054	falsestart	Go to the, the second tab.	tab:2
+30055	falsestart	Scroll, scroll down.	scroll:down
+30056	falsestart	I want, I want you to open Spotify.	app:Spotify
+30057	falsestart	Could you, uh, could you turn it up?	volume:up
+30058	falsestart	Set the, set the volume to fifty.	volume:50
+30059	falsestart	Set the volume to, to twenty five.	volume:25
+30060	falsestart	Turn, turn the volume down.	volume:down
+30061	falsestart	Search, search YouTube for piano covers.	search:YouTube:piano covers
+30062	falsestart	Search YouTube for, for piano covers.	search:YouTube:piano covers
+30063	falsestart	Search on, search on YouTube for drum solos.	search:YouTube:drum solos
+30064	falsestart	Google, google how tall is Mount Everest.	search:Google:how tall is Mount Everest
+30065	falsestart	Close, close this tab.	tab:close
+30066	falsestart	Close the, close this tab.	tab:close
+30067	falsestart	Open a, open a new tab.	tab:new
+30068	falsestart	Open the, uh, open Paint.	app:Paint
+30069	falsestart	I need to, can you open the calculator?	app:Calculator
+30070	falsestart	I was gonna, just open Edge.	app:Microsoft Edge
+30071	falsestart	What I want is, open File Explorer.	app:File Explorer
+30072	falsestart	Let me, let me see the display settings.	path:ms-settings:display
+30073	falsestart	Go, go back.	page:back
+30074	falsestart	Go back, go back.	page:back
+30075	falsestart	Mute, mute it.	volume:mute
+30076	falsestart	Mute it, mute it, mute it.	volume:mute
+30077	falsestart	Can you go, can you scroll up?	scroll:up
+30078	falsestart	Take me, take me to YouTube.	site:YouTube
+30079	falsestart	Okay open, open YouTube.	site:YouTube
+30080	falsestart	Turn the bright, turn the brightness to sixty.	brightness:60
+30081	falsestart	Minimize, minimize Spotify.	window:minimize:Spotify
+30082	falsestart	Open the calc, the calculator.	app:Calculator
+30083	falsestart	Open Note, open Notepad.	app:Notepad
+30084	falsestart	Open Spot, Spotify.	app:Spotify
+30085	falsestart	Can you please, please open Chrome?	app:Google Chrome
+30086	falsestart	I just, I just need Notepad open.	app:Notepad
+30087	falsestart	The, the volume, turn it down.	volume:down
+30088	falsestart	YouTube, open YouTube.	site:YouTube
+30089	falsestart	Chrome. Open Chrome.	app:Google Chrome
+30090	falsestart	Next, go to the next tab.	tab:next
+30091	falsestart	Press, press escape.	key:escape
+30092	falsestart	Put the, put the volume at ten.	volume:10
+30093	falsestart	Look up, look up pancake recipes.	search:Google:pancake recipes
+30094	falsestart	We need to, uh, let's go to the fourth tab.	tab:4
+30095	falsestart	Show me, show me the desktop.	desktop:show
+30096	correction	Open Chrome, no wait, Edge.	app:Microsoft Edge
+30097	correction	Open Edge, no, open Chrome.	app:Google Chrome
+30098	correction	Open Notepad, wait, not Notepad, Paint.	app:Paint
+30099	correction	Open Paint, I meant to say Calculator.	app:Calculator
+30100	correction	Open the calculator, or no, open Notepad.	app:Notepad
+30101	correction	Open Spotify, uh, no, YouTube.	site:YouTube
+30102	correction	Go to YouTube, no, sorry, Wikipedia.	site:Wikipedia
+30103	correction	Go to the third tab, uh, I mean the fourth.	tab:4
+30104	correction	Go to the first, no, the second tab.	tab:2
+30105	correction	Go to tab two, no, three.	tab:3
+30106	correction	Go to the next, no, the previous tab.	tab:previous
+30107	correction	Scroll down, no no no, up.	scroll:up
+30108	correction	Scroll up, I mean, down.	scroll:down
+30109	correction	Go back, no wait, go forward.	page:forward
+30110	correction	Set the volume to twenty, no, make that thirty.	volume:30
+30111	correction	Set the volume to fifty, uh, forty, no, forty five.	volume:45
+30112	correction	Turn it up, no, turn it down.	volume:down
+30113	correction	Turn the volume up, no, down, down.	volume:down
+30114	correction	Mute it, actually no, just turn it down.	volume:down
+30115	correction	Close this tab, wait no, open a new one.	tab:new
+30116	correction	Open a new tab, actually, just go to the last tab.	tab:last
+30117	correction	Search YouTube for cats, no, dogs.	search:YouTube:dogs
+30118	correction	Search YouTube for piano music, I mean guitar music.	search:YouTube:guitar music
+30119	correction	Search YouTube for running shoes, no wait, search Google for running shoes.	search:Google:running shoes
+30120	correction	Google the weather in Boston, I mean Austin.	search:Google:the weather in Austin
+30121	correction	Google best phones, no, best laptops.	search:Google:best laptops
+30122	correction	Set the brightness to eighty, no, that's too much, sixty.	brightness:60
+30123	correction	Set the volume to seventy, that's too loud, make it forty.	volume:40
+30124	correction	Set the brightness to thirty, wait, thirty five.	brightness:35
+30125	correction	Open Notepad. No. Open Paint.	app:Paint
+30126	correction	Open Notepad, no, not that, Spotify.	app:Spotify
+30127	correction	Open the display settings, no, the Bluetooth settings.	path:ms-settings:bluetooth
+30128	correction	Take me to the mouse settings, sorry, the display settings.	path:ms-settings:display
+30129	correction	Minimize Spotify, no, minimize Notepad.	window:minimize:Notepad
+30130	correction	Open Chrome, or actually Edge.	app:Microsoft Edge
+30131	correction	Open Chrome, wait, what's it called, Edge.	app:Microsoft Edge
+30132	correction	Open that music thing, uh, Spotify.	app:Spotify
+30133	correction	Open Word, no, I'm sorry, Notepad.	app:Notepad
+30134	correction	Open Paint, my bad, Calculator.	app:Calculator
+30135	correction	Open Paint. Oops, I meant Notepad.	app:Notepad
+30136	correction	Can you open Edge? No, Chrome. Chrome.	app:Google Chrome
+30137	correction	Open Chrome, not Edge.	app:Google Chrome
+30138	correction	Not Chrome, open Edge.	app:Microsoft Edge
+30139	correction	Don't open Chrome, open Edge instead.	app:Microsoft Edge
+30140	correction	Open Spotify instead of YouTube.	app:Spotify
+30141	correction	Go to the second tab. The third. The third tab.	tab:3
+30142	correction	Scroll down, actually no, go to the second tab.	tab:2
+30143	correction	Type hello, no wait, type good morning.	type:good morning
+30144	correction	Close this tab, no, the volume, turn the volume down.	volume:down
+30145	correction	Turn it up to sixty, no, let's say fifty.	volume:50
+30146	correction	Open Notepad, hmm, actually, let me use Paint.	app:Paint
+30147	correction	Open Edge, I said Edge, not Chrome.	app:Microsoft Edge
+30148	correction	Press enter, no, press escape.	key:escape
+30149	correction	Undo that, no wait, redo it.	key:redo
+30150	correction	Open Chrome, on second thought, open Edge.	app:Microsoft Edge
+30151	correction	Open Notepad, or you know what, Calculator.	app:Calculator
+30152	correction	Search Google for hotels in Rome, no, on YouTube.	search:YouTube:hotels in Rome
+30153	correction	Open YouTube, scratch that, open Spotify.	app:Spotify
+30154	correction	Play it louder, no, quieter.	volume:down
+30155	correction	Set volume thirteen, no, thirty.	volume:30
+30156	runon	I need to write something down so open Notepad.	app:Notepad
+30157	runon	My eyes hurt so set the brightness to twenty.	brightness:20
+30158	runon	I can't hear anything, turn the volume up.	volume:up
+30159	runon	It's way too loud in here, so turn it down, please.	volume:down
+30160	runon	I'm bored, so open YouTube.	site:YouTube
+30161	runon	Since I'm done with this, close this tab.	tab:close
+30162	runon	I gotta do some math real quick so open the calculator.	app:Calculator
+30163	runon	I'm trying to draw something so can you open Paint for me?	app:Paint
+30164	runon	Open Chrome because I need to check my email.	app:Google Chrome
+30165	runon	Open Spotify because I want to listen to some music while I work.	app:Spotify
+30166	runon	Set the volume to twenty because my roommate is sleeping.	volume:20
+30167	runon	Mute it because I'm about to get on a call.	volume:mute
+30168	runon	Scroll down because I want to read the rest of it.	scroll:down
+30169	runon	Go back because this isn't the page I wanted.	page:back
+30170	runon	Open a new tab because I want to look something up.	tab:new
+30171	runon	Go to the third tab because that's where my homework is.	tab:3
+30172	runon	So I was thinking about it and I want to listen to music so just open Spotify.	app:Spotify
+30173	runon	I don't know where my files are, open File Explorer.	app:File Explorer
+30174	runon	The screen is too dark, put the brightness at ninety.	brightness:90
+30175	runon	Okay I'm gonna need you to open Notepad and type buy milk.	app:Notepad+type:buy milk
+30176	runon	Open a new tab and then search Google for pizza near me.	tab:new+search:Google:pizza near me
+30177	runon	Go to the second tab and then scroll down.	tab:2+scroll:down
+30178	runon	Open Chrome and then turn the volume up.	app:Google Chrome+volume:up
+30179	runon	Turn the volume down and then open Spotify.	volume:down+app:Spotify
+30180	runon	Mute it and open Notepad.	volume:mute+app:Notepad
+30181	runon	Set the volume to thirty and go to the last tab.	volume:30+tab:last
+30182	runon	Close this tab and then go to the first tab.	tab:close+tab:1
+30183	runon	Okay so first go to the second tab and then after that scroll down for me.	tab:2+scroll:down
+30184	runon	Search YouTube for how to change a tire because I got a flat.	search:YouTube:how to change a tire
+30185	runon	Search YouTube for that song everybody is singing, Bohemian Rhapsody.	search:YouTube:Bohemian Rhapsody
+30186	runon	I was watching something earlier but anyway open YouTube.	site:YouTube
+30187	runon	We should probably turn the volume down a bit, it's late.	volume:down
+30188	runon	I think you should go back to the last page.	page:back
+30189	runon	If you can, open the calculator for me.	app:Calculator
+30190	runon	Whenever you're ready, open Notepad.	app:Notepad
+30191	runon	When you get a chance, open the display settings, please.	path:ms-settings:display
+30192	runon	What I need you to do right now is open Paint.	app:Paint
+30193	runon	The thing I want is for you to scroll down.	scroll:down
+30194	runon	I'd really appreciate it if you could open Edge.	app:Microsoft Edge
+30195	runon	It would be great if you could mute the sound.	volume:mute
+30196	runon	This page is boring, go back.	page:back
+30197	runon	I have so many windows open, minimize everything.	desktop:show
+30198	runon	Google how long to boil eggs because I always forget.	search:Google:how long to boil eggs
+30199	runon	I want to know how far the moon is, so google how far is the moon.	search:Google:how far is the moon
+30200	runon	You can close this tab, I already read it.	tab:close
+30201	runon	You can turn it up now, she's awake.	volume:up
+30202	runon	I'm cold and tired and I just want to watch something, so go to YouTube, please.	site:YouTube
+30203	runon	Let's see, I need the calculator, can you open it?	app:Calculator
+30204	runon	Notepad, I need Notepad, open it.	app:Notepad
+30205	runon	Open YouTube so I can watch something while I eat.	site:YouTube
+30206	aside	Open Chrome. Not you, Mike, I'm talking to the computer.	app:Google Chrome
+30207	aside	Hold on, Mom, I'm busy. Open Notepad.	app:Notepad
+30208	aside	Open Spotify. Yeah, it's a program I use.	app:Spotify
+30209	aside	Wait, let me show you. Open YouTube.	site:YouTube
+30210	aside	Watch this. Open the calculator.	app:Calculator
+30211	aside	Watch this, scroll down.	scroll:down
+30212	aside	Guys, be quiet. Turn the volume up.	volume:up
+30213	aside	Look, it can do it too. Go to the second tab.	tab:2
+30214	aside	Yeah, I'll be there in a minute. Close this tab.	tab:close
+30215	aside	One second, bro. Mute it.	volume:mute
+30216	aside	Open Paint. See, I told you it works.	app:Paint
+30217	aside	Turn it down. Sorry, I was talking to my computer.	volume:down
+30218	aside	Scroll down. Yes, I know dinner is ready.	scroll:down
+30219	aside	Set the volume to forty. Is that okay for you?	volume:40
+30220	aside	Open Notepad. What did you say, babe?	app:Notepad
+30221	aside	Tell her I'm coming. Open Edge.	app:Microsoft Edge
+30222	aside	No, I'm not hungry. Open Chrome.	app:Google Chrome
+30223	aside	Shut the door please. Go back.	page:back
+30224	aside	Go to the first tab. Oh my god, stop barking.	tab:1
+30225	aside	Search YouTube for lasagna recipes. Hey, stop that, Max.	search:YouTube:lasagna recipes
+30226	aside	Hey Sam, come look at this.	none
+30227	aside	Can you open the door for me, honey?	none
+30228	aside	Mom, can you close the window, it's cold.	none
+30229	aside	Turn off the oven, please.	none
+30230	aside	Pass me the remote, bro.	none
+30231	aside	I'll open it later, Dad.	none
+30232	aside	He said open Chrome, but I didn't want to.	none
+30233	aside	She told me to turn the volume down yesterday.	none
+30234	aside	Did you close the garage?	none
+30235	aside	Yeah, tell him to scroll down on his phone.	none
+30236	aside	No, no, I wasn't talking to you.	none
+30237	aside	Don't mute me, I'm still talking.	none
+30238	aside	Close your eyes, it's a surprise.	none
+30239	aside	Open your mouth and say ah.	none
+30240	aside	Give me a second, I'm on the phone.	none
+30241	aside	Dude, go back to your room.	none
+30242	misheard	Open crome.	app:Google Chrome
+30243	misheard	Open grome.	app:Google Chrome
+30244	misheard	Open Google crom.	app:Google Chrome
+30245	misheard	Open you tube.	site:YouTube
+30246	misheard	Go to you too.	site:YouTube
+30247	misheard	Open note pad.	app:Notepad
+30248	misheard	Open no pad.	app:Notepad
+30249	misheard	Open the calculater.	app:Calculator
+30250	misheard	Open calculator's.	app:Calculator
+30251	misheard	Open spot a fly.	app:Spotify
+30252	misheard	Open Spotifi.	app:Spotify
+30253	misheard	Opened Chrome.	app:Google Chrome
+30254	misheard	Opening Notepad.	app:Notepad
+30255	misheard	Hoping Chrome.	app:Google Chrome
+30256	misheard	Upon Notepad.	app:Notepad
+30257	misheard	Open the paint.	app:Paint
+30258	misheard	Open pain.	app:Paint
+30259	misheard	Open Microsoft edge browser.	app:Microsoft Edge
+30260	misheard	Open file explore.	app:File Explorer
+30261	misheard	Open files explorer.	app:File Explorer
+30262	misheard	Scroll dawn.	scroll:down
+30263	misheard	Scrolled down.	scroll:down
+30264	misheard	Scroll town.	scroll:down
+30265	misheard	Stroll down.	scroll:down
+30266	misheard	Scroll op.	scroll:up
+30267	misheard	School down.	scroll:down
+30268	misheard	Go to the second tap.	tab:2
+30269	misheard	Go to the third top.	tab:3
+30270	misheard	Go to the forth tab.	tab:4
+30271	misheard	Close this tap.	tab:close
+30272	misheard	Clothes this tab.	tab:close
+30273	misheard	Close these tab.	tab:close
+30274	misheard	Open a new tap.	tab:new
+30275	misheard	Open a knew tab.	tab:new
+30276	misheard	Set the volume two thirty.	volume:30
+30277	misheard	Set the volume to for tea.	volume:40
+30278	misheard	Turn the volume app.	volume:up
+30279	misheard	Turn the volumes down.	volume:down
+30280	misheard	Turned it down.	volume:down
+30281	misheard	Mewt it.	volume:mute
+30282	misheard	Search you tube for jazz piano.	search:YouTube:jazz piano
+30283	misheard	Search YouTube four jazz piano.	search:YouTube:jazz piano
+30284	misheard	Serge YouTube for jazz piano.	search:YouTube:jazz piano
+30285	misheard	Such on YouTube for jazz piano.	search:YouTube:jazz piano
+30286	misheard	Goggle the capital of Peru.	search:Google:the capital of Peru
+30287	misheard	Said the brightness to fifty.	brightness:50
+30288	misheard	Set the brightest to fifty.	brightness:50
+30289	misheard	Minimize Spotifi.	window:minimize:Spotify
+30290	misheard	Go bag.	page:back
+30291	misheard	Go too YouTube.	site:YouTube
+30292	search	Search on YouTube for how to play chess.	search:YouTube:how to play chess
+30293	search	Search on Google for train times to London.	search:Google:train times to London
+30294	search	Search in YouTube for bass covers.	search:YouTube:bass covers
+30295	search	Look up on YouTube how to fix a zipper.	search:YouTube:how to fix a zipper
+30296	search	Look on YouTube for a workout video.	search:YouTube:a workout video
+30297	search	Look up on Google who won the World Cup.	search:Google:who won the World Cup
+30298	search	Find on YouTube the new trailer.	search:YouTube:the new trailer
+30299	search	Go on YouTube and search for baby sharks.	search:YouTube:baby sharks
+30300	search	Go to YouTube and look up drone footage.	search:YouTube:drone footage
+30301	search	Get on YouTube and find me some lofi.	search:YouTube:lofi
+30302	search	Search up slime videos on YouTube.	search:YouTube:slime videos
+30303	search	YouTube search magic tricks.	search:YouTube:magic tricks
+30304	search	On YouTube, search for magic tricks.	search:YouTube:magic tricks
+30305	search	On Google, look up tacos near me.	search:Google:tacos near me
+30306	search	Can you search on YouTube something like relaxing rain sounds?	search:YouTube:relaxing rain sounds
+30307	search	Do a Google search for used bikes.	search:Google:used bikes
+30308	search	Do a YouTube search for used bikes.	search:YouTube:used bikes
+30309	search	Search the web for vegan restaurants.	search:Google:vegan restaurants
+30310	search	Search on YouTube how to whistle.	search:YouTube:how to whistle
+30311	search	Pull up some car reviews on YouTube.	search:YouTube:car reviews
+30312	search	Search for how to use Google on YouTube.	search:YouTube:how to use Google
+30313	search	Look for on YouTube tips.	search:YouTube:tips
+30314	search	Google YouTube premium price.	search:Google:YouTube premium price
+30315	search	Search Google for on the road book review.	search:Google:on the road book review
+30316	nothing	Open.	none
+30317	nothing	Um, never mind.	none
+30318	nothing	Open, uh, actually, forget it.	none
+30319	nothing	Open Chrome, no, you know what, never mind.	none
+30320	nothing	Close this tab, no no no, leave it.	none
+30321	nothing	Turn the volume up, no, it's fine.	none
+30322	nothing	Scroll down, no, stop.	none
+30323	nothing	Go to the, uh, hmm.	none
+30324	nothing	So I was opening Chrome yesterday and it crashed.	none
+30325	nothing	I love how fast Chrome opens.	none
+30326	nothing	Why does it open Notepad every time?	none
+30327	nothing	I don't want you to open Chrome.	none
+30328	nothing	Please don't close this tab.	none
+30329	nothing	Never turn the volume up without asking me.	none
+30330	nothing	What would happen if I closed this tab?	none
+30331	nothing	I might open Spotify later.	none
+30332	nothing	Maybe I should open YouTube, I don't know.	none
+30333	nothing	I was going to say scroll down but it's fine.	none
+30334	nothing	The volume is perfect right now.	none
+30335	nothing	You already opened Notepad.	none
+30336	nothing	I just closed the tab.	none
+30337	nothing	That was a nice scroll down animation.	none
+30338	nothing	Do you know how to open Paint?	none
+30339	nothing	Can you believe she closed my tab?	none
+30340	nothing	Remember to open Chrome tomorrow.	none
+30341	nothing	Uh huh, yeah, okay.	none
+30342	nothing	Haha, that's so funny.	none
+30343	nothing	Okay, thank you, that's all.	none
+30344	nothing	Chrome is so slow today.	none
+30345	nothing	I hate it when Spotify goes too loud.	none
+30346	nothing	The word is open Chrome, that's what he typed.	none
+30347	nothing	In the video they say go to the second tab.	none
+30348	nothing	Hmm, should I open Edge or Chrome?	none
+30349	nothing	Not now, I'm thinking.	none
+30350	nothing	Okay, wait, wait, wait.	none
+30351	nothing	How do I turn the volume up on my TV?	none

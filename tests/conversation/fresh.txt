@@ -1,0 +1,66 @@
+# Written last, with the rules finished. 60 of these 64 worked the first time, 27 without the memory. The other 4 were fixed after that.
+[fresh]
+open Notepad > app:Notepad | send it over to the other monitor > move:Notepad:2 | perfect, now maximize it > maximize:Notepad
+open Word > app:Word | that one goes on the second screen > -/move:Word:2
+open Word > app:Word | enlarge it > maximize:Word | undo > restore:Word
+open Chrome > app:Google Chrome | go to Gmail > site:Gmail | put it on screen two > move:Chrome:2 | and bring it back > move:Chrome:1
+open Spotify > app:Spotify | move it to screen 1 > move:Spotify:1 | no, screen 2 > move:Spotify:2
+maximize Word > maximize:Word | same for Spotify > maximize:Spotify | and Notepad too > maximize:Notepad
+minimize Word > minimize:Word | Notepad too > minimize:Notepad | bring both back > restore:Word+restore:Notepad/restore:Notepad+restore:Word
+minimize Spotify > minimize:Spotify | bring it up again > restore:Spotify | now close it > close:Spotify
+open Excel > app:Excel | open Word > app:Word | show me the other one > show:Excel | make it bigger > maximize:Excel
+open Excel > app:Excel | open Word > app:Word | move the first one to the second monitor > move:Excel:2
+open Excel > app:Excel | open Word > app:Word | close both > - | close it > close:Word
+open Notepad > app:Notepad | close it please > close:Notepad | make it bigger > ?I closed Notepad
+close Notepad > ?Close Notepad | yes > close:Notepad | and Word too > ?Close Word | yes > close:Word | bring it back > app:Word
+close Word > ?Close Word | no > - | close Spotify instead > ?Close Spotify | yes > close:Spotify
+open Calculator > app:Calculator | open Notepad > app:Notepad | back to the calculator > show:Calculator
+open Notepad > app:Notepad | open Calculator > app:Calculator | switch to the other one > show:Notepad
+scroll down > scroll:down | further > scroll:down | up again > scroll:up
+scroll down > scroll:down | once more please > scroll:down | that's too far > scroll:up
+scroll down > scroll:down | open Word > app:Word | again > -/app:Word
+next tab > tab:next | do it again > tab:next | too far > tab:previous
+previous tab > tab:previous | one more time > tab:previous
+turn it up > volume:up | louder > volume:up | way too loud > volume:down
+turn the volume down > volume:down | even lower > volume:down | back up a bit > volume:up
+set the volume to 60 > volume:60 | no, 50 > volume:50
+set the volume to 60 > volume:60 | make it a bit quieter > volume:down
+mute it > volume:mute | okay back on again > volume:unmute
+set the brightness to 70 > brightness:70 | down a little > brightness:60 | too dark > brightness:70
+turn off Wi-Fi > ?Wi-Fi | yes > radio:wifi:off | okay turn it on again > radio:wifi:on
+!radios off | turn on Wi-Fi > radio:wifi:on | Bluetooth too > radio:bluetooth:on
+search YouTube for piano music > search:YouTube:piano music | same on Google > search:Google:piano music
+search YouTube for piano music > search:YouTube:piano music | violin instead > search:YouTube:violin
+search Google for cheap flights > search:Google:cheap flights | what about cheap hotels > search:Google:cheap hotels | on YouTube > search:YouTube:cheap hotels
+search Google for blue pens > search:Google:blue pens | black ones instead > search:Google:black pens
+go to YouTube > site:YouTube | Gmail too > site:Gmail
+go to YouTube > site:YouTube | close it > tab:close | open it again > site:YouTube
+go to Wikipedia > site:Wikipedia | how about Reddit > site:Reddit
+open YouTube > site:YouTube | search it for cooking shows > search:YouTube:cooking shows
+zoom out > nav:zoom out | once more > nav:zoom out | other way > nav:zoom in
+make it bigger > nav:zoom in | bit more > nav:zoom in
+open Word > app:Word | which screen did it go to > ?screen 1
+close Spotify > ?Close Spotify | yes > close:Spotify | where is it > ?Spotify
+turn the volume up > volume:up | what did you just do > ?volume
+open Word > app:Word | that's not what I wanted > -
+open Word > app:Word | that was quick > -
+open Word > app:Word | it keeps crashing > -
+open Word > app:Word | how do I close it > -
+open Word > app:Word | should I close it > -
+open Word > app:Word | never close it > -
+open Notepad > app:Notepad | so what about the meeting tomorrow > -
+open Notepad > app:Notepad | and then I went home > -
+scroll down > scroll:down | more or less > -
+scroll down > scroll:down | I want more money > -
+turn the volume up > volume:up | up to you > -
+set the volume to 20 > volume:20 | I need 5 minutes > -
+maximize Word > maximize:Word | again > -
+search Google for cats > search:Google:cats | and dogs are nice too > -
+open Gmail > site:Gmail | delete that > -
+open Gmail > site:Gmail | reply to it > -
+open Word > app:Word | print it > -/key:Ctrl+P
+open Notepad > app:Notepad | !front Chrome | close it > tab:close/?Close
+minimize Word > minimize:Word | !gone Word | undo that > -
+move Word to the second monitor > move:Word:2 | !screens 1 | move it back > -
+open Notepad > app:Notepad | !wait 130 | put it on the second monitor > -/move:Notepad:2
+turn the volume up > volume:up | !wait 60 | undo that > -/key:Ctrl+Z

@@ -108,8 +108,10 @@ public partial class Popup
             string cmd=ReplyTo(open,Actions.CommandText(text));
             bool? yes=WindowsControl.YesNo(cmd);
             bool enough=StopRequest.Enough(cmd);
-            if(yes!=null || enough || WindowsControl.Unclear(cmd) || open.Files?.Choose(cmd).Kind>FileList.Reply.None){
-                list.Waiting=false;list.Declined=yes==false || enough;
+            var file=open.Files?.Choose(cmd).Kind ?? FileList.Reply.None;
+            if(yes!=null || enough || WindowsControl.Unclear(cmd) || file>FileList.Reply.None){
+                // A no to one file goes on with the next one, and the rest keeps waiting.
+                list.Waiting=false;list.Declined=enough || (file==FileList.Reply.None?yes==false:file==FileList.Reply.No);
                 return true;
             }
         }
