@@ -56,6 +56,18 @@ public static partial class Desktop
                 this.native=c.NativeWindowHandle;rich=c.ClassName!.Contains("rich",StringComparison.OrdinalIgnoreCase);
             }
         }
+        // A browser begins to tell other programs about its boxes only when it is asked for the first time.
+        static readonly Regex web=new("^(?:Chrome_WidgetWin_|MozillaWindowClass)",RegexOptions.CultureInvariant);
+        /// <summary>Asks a browser again for a moment when it doesn't name a box at once.</summary>
+        internal static DictationField? FindSoon(out string? refuse,CancellationToken token){
+            var first=GetForegroundWindow();
+            for(int i=0;;i++){
+                var field=Find(out refuse);
+                if(field!=null || refuse!=null || i>=8 || first==0 || GetForegroundWindow()!=first)return field;
+                var kind=new System.Text.StringBuilder(80);GetClassName(first,kind,80);if(!web.IsMatch(kind.ToString()))return null;
+                if(token.WaitHandle.WaitOne(100))return null;
+            }
+        }
         /// <summary>Null when no text box has the cursor. Refuse says why this one is left alone.</summary>
         internal static DictationField? Find(out string? refuse){
             refuse=null;
