@@ -77,7 +77,7 @@ public partial class Popup
         IntPtr chooser=Desktop.FileWindow(h);
         // The window behind the one for choosing a file shows the result.
         IntPtr shows=chooser==h?Desktop.Behind(h):h;
-        int before=await Task.Run(()=>shows==0?-1:Desktop.ShowsFile(shows,file.FileName),token);
+        int before=await Task.Run(()=>shows==0?-1:Desktop.ShowsFile(shows,file.FileName,chooser),token);
         if(chooser==0){
             var (window,why)=await OpenFileWindow(q,ask,token);
             if(window==0)return why;
@@ -119,7 +119,9 @@ public partial class Popup
             string label=AttachWords.Place(look.Labels[look.Pick]);
             // The yes was about the file. A button that only says "Upload" may send one that was chosen earlier, so it gets its own click.
             if(look.Asks && label!=agreed){
-                await Review(q,$"Press “{label}” in “{AttachWords.Place(ask.Into.Title)}”? It doesn’t say what it does.","Press",token,true);
+                var asked=Review(q,$"Press “{label}” in “{AttachWords.Place(ask.Into.Title)}”? It doesn’t say what it does.","Press",token,true);
+                if(mode==4)CodeHint.Text="This one needs a click.";
+                await asked;
                 if(!await Task.Run(()=>Desktop.StillAt(ask.Into),token))return (0,"That window changed since I asked, so I attached nothing. Go back to it and ask again.");
                 await HandOver(h,token);
                 agreed=label;step--;continue; // The window is read again before the press.
