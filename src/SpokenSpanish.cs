@@ -28,7 +28,7 @@ internal static class SpokenSpanish
         // Answers to a question. Each one is as strong as its English word, never stronger.
         (@"(?:si|si si)(?:,? por favor)?","yes"),(@"si,? (?:hazlo|adelante|dale|claro)","yes, do it"),(@"hazlo(?: por favor)?","do it"),(@"adelante","go ahead"),(@"confirmo|lo confirmo","confirm"),
         (@"claro(?: que si)?|por supuesto|desde luego","of course"),(@"exacto|correcto|eso es","correct"),(@"vale|bueno|dale|de acuerdo|esta bien|okey","okay"),
-        (@"(?:no,? )*no,? (?:gracias|por favor)","no thanks"),(@"no,? (?:no lo hagas|mejor no|no quiero|asi no)|mejor no|no lo hagas|no hagas (?:eso|nada)|de ninguna manera|para nada","no"),(@"(?:no,? )?(?:ahora no|todavia no|aun no)","not now"),
+        (@"(?:no,? )*no,? (?:gracias|por favor)","no thanks"),(@"no,? (?:no lo hagas|mejor no|no quiero|asi no)|mejor no|no lo hagas|no hagas (?:eso|nada)|de ninguna manera|para nada|(?:he dicho|dije|claro|por supuesto|desde luego|digo) que no|que no|(?:yo )?no quiero(?: (?:eso|esto))?|eso no|esto no|ni hablar|(?:bueno|vale|esta bien|mira|pues),? no|no,? no(?:,? no)*","no"),(@"(?:no,? )?(?:ahora no|todavia no|aun no)","not now"),
         // Going around
         (@"(?:ve|vuelve|volver|regresa|regresar|ir) (?:hacia |para )?atras|atras|(?:regresa|vuelve|volver) (?:a la )?(?:pagina )?anterior|vuelve|regresa","go back"),(@"(?:ve|ir) (?:hacia )?adelante|hacia adelante","go forward"),
         (@"(?:recarga|recargar|actualiza|actualizar|refresca|refrescar)(?: (?:la|esta) (?:pagina|pestana))?","refresh the page"),
@@ -90,6 +90,9 @@ internal static class SpokenSpanish
     static string Ordinal(string o)=>o[..3] switch{"pri"=>"first","seg"=>"second","ter"=>"third","cua"=>"fourth","qui"=>"fifth","sex"=>"sixth","sep"=>"seventh","oct"=>"eighth","ult"=>"last","sig" or "pro"=>"next",_=>"previous"};
     static string The(string d)=>d switch{"mi" or "mis" or "my" or "tu" or "tus"=>"my ","este" or "esta" or "estos" or "estas" or "this"=>"this ","ese" or "esa" or "esos" or "esas" or "that"=>"that ","un" or "una" or "a"=>"a ","otra" or "otro"=>"another ","todas las" or "todos los"=>"all ",_=>"the "};
 
+    // Words that hold an order back or change it: "todo excepto las fotos", "Chrome, mejor no". They are never part of a name here, so
+    // the sentence stays as it was said and nothing of it is lost.
+    static readonly Regex Held=R(@"[,;]|\b(?:que|cuando|porque|si|donde|como|pero|no|nunca|tampoco|menos|excepto|salvo|sino|aunque|hasta|mejor|espera|broma|mentira|perdon|o|u|except|but|not|unless|or)\b");
     // What the verb is about. Null when it holds Spanish that isn't known. A name stays as it was said.
     static string? Thing(string said,bool names)
     {
@@ -103,6 +106,7 @@ internal static class SpokenSpanish
             string noun=things[m.Groups["n"].Value],d=The(m.Groups["d"].Value),o=m.Groups["o"].Success?m.Groups["o"].Value:m.Groups["p"].Value;
             string own=m.Groups["name"] is {Success:true} n?said[n.Index..]:"";
             string of=m.Groups["r"] is {Success:true} r?said[r.Index..]:"";
+            if(Held.IsMatch(Fold(own+" "+of)))return null;
             if(noun=="button" && own+of is {Length:>0} label)return d+label+" button";
             // "La carpeta de descargas", "la configuración de sonido", "el archivo informe.pdf".
             if(of!=""){
@@ -121,7 +125,7 @@ internal static class SpokenSpanish
         // "La app de Spotify", "el Chrome", "a Discord".
         var bare=R(@"^(?:(?:el|la|los|las|al) )?(?:(?:app|aplicacion|programa|sitio|web|pagina) (?:de |web de )?)?(?<x>\S.*)$").Match(f);
         string rest=said[bare.Groups["x"].Index..];
-        return R(@"\b(?:que|cuando|porque|si|donde|como)\b").IsMatch(bare.Groups["x"].Value)?null:rest;
+        return Held.IsMatch(bare.Groups["x"].Value)?null:rest;
     }
 
     static readonly string[] small="cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte veintiuno veintidos veintitres veinticuatro veinticinco veintiseis veintisiete veintiocho veintinueve".Split(' ');
@@ -265,7 +269,7 @@ internal static class SpokenSpanish
     static readonly Regex Tail=R(@"[, ]+(?:por favor|porfa(?:vor|vis)?|muchas gracias|gracias|ahora mismo|ahora|ya|para mi|de una vez|enseguida|si puedes|please)$");
     static readonly Regex Join=R(@",? (?:y|and|luego|despues|y luego|y despues|and then|then) (?=(?<next>[a-z]+))");
     static readonly Regex Hint=R(@"(?<![a-z])(?:el|la|los|las|de|del|al|en|un|una|y|esta?|es[ao]|esto|por|favor|mi|mis|puedes|que|poco|[a-z]*(?:cion|ador|anas?|ajes?|ivos?|umentos?|argas?))(?![a-z])");
-    static readonly Regex Own=R(@"^(?:"+"stop|alarm|mejor|tra|repi|abr|lanz|ejec|inici|arranc|cierr|cerr|borr|elim|supr|envi|mand|compr|pag|publi|respond|contest|guard|copi|peg|cort|minimiz|maximiz|minimic|maximic|restaur|instal|desinst|descarg|enc|prend|activ|conect|apag|desactiv|desconect|rein|vaci|paus|par|det|cancel|repro|muest|mostr|ensen|puls|presion|oprim|apr|toc|pinch|eli|escog|haz|hac|da|selec|ve|vuel|vol|regres|ir|entr|naveg|llev|cambi|pas|compart|impri|sub|baj|pon|dej|ajust|busc|googlea|escrib|tecle|renombr|muev|mov|coloc|donde|dime|que|a |como|record|recuerd|acuerd|avis|despiert|alt|bast|sufic|no|si|clar|exact|correct|vale|buen|dale|de|esta|okey|ahora|todav|aun|olvid|sil|call|esper|un|mas|menos|sin|captur|otra|siguiente|la |sal|quit|desh|reh|mut|recarg|actualiz|refresc|desplaz|abajo|arriba|atras|hacia|hasta|bloque|tom|sac|lee|resum|traduc|reanud|continua|sigue|adelante|confirmo|lo |por|crea|en |dentro|hoy|manana|canci|cruz|devuel|desm|hazlo|parad|ya|oye|oiga|hola|eh|ey|pues|mira|porfa|entonces|please|hey|ok|me |podri|podes|puede|quier|quis|necesit|serias)");
+    static readonly Regex Own=R(@"^(?:"+"stop|alarm|mejor|tra|repi|abr|lanz|ejec|inici|arranc|cierr|cerr|borr|elim|supr|envi|mand|compr|pag|publi|respond|contest|guard|copi|peg|cort|minimiz|maximiz|minimic|maximic|restaur|instal|desinst|descarg|enc|prend|activ|conect|apag|desactiv|desconect|rein|vaci|paus|par|det|cancel|repro|muest|mostr|ensen|puls|presion|oprim|apr|toc|pinch|eli|escog|haz|hac|da|selec|ve|vuel|vol|regres|ir|entr|naveg|llev|cambi|pas|compart|impri|sub|baj|pon|dej|ajust|busc|googlea|escrib|tecle|renombr|muev|mov|coloc|donde|dime|que|a |como|record|recuerd|acuerd|avis|despiert|alt|bast|sufic|no|si|clar|exact|correct|vale|buen|dale|de|esta|okey|ahora|todav|aun|olvid|sil|call|esper|un|mas|menos|sin|captur|otra|siguiente|la |sal|quit|desh|reh|mut|recarg|actualiz|refresc|desplaz|abajo|arriba|atras|hacia|hasta|bloque|tom|sac|lee|resum|traduc|reanud|continua|sigue|adelante|confirmo|lo |por|crea|en |dentro|hoy|manana|canci|cruz|devuel|desm|hazlo|parad|ya|oye|oiga|hola|eh|ey|pues|mira|porfa|entonces|please|hey|ok|me |podri|podes|puede|quier|quis|necesit|serias|he dicho|dije|digo|eso no|ni hablar|yo no)");
 
     static Tuple<string,string>? last;
     /// <summary>The English request, or the text as it was.</summary>

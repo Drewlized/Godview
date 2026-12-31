@@ -1,7 +1,7 @@
 using DrewOrbit;
 // Lines of "what was said <tab> the English it has to become", or "=" when it has to stay as it is.
 int bad=0,n=0;
-foreach(string file in new[]{"cases.txt","second.txt","third.txt"}){
+foreach(string file in new[]{"cases.txt","second.txt","third.txt","fourth.txt"}){
     int here=0,wrong=0;
     foreach(string line in File.ReadLines(Path.Combine(AppContext.BaseDirectory,"../../..",file)).Where(l=>l!="" && l[0]!='#')){
         var p=line.Split('\t');string got=SpokenSpanish.Read(p[0]),want=p[1]=="="?p[0]:p[1];here++;

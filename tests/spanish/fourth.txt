@@ -1,0 +1,26 @@
+# From the review: what holds an order back must never get lost in a name.
+borra todo excepto las fotos	=
+quiero borrar esto pero no ahora	=
+cierra Chrome, mejor no	=
+borra esto, es broma	=
+borra esto no	=
+elimina la carpeta Fotos menos las de Ana	=
+cierra todo salvo Spotify	=
+borra el archivo informe o el otro	=
+envía el correo a Ana, no, espera	=
+abre Chrome no Edge	=
+delete la carpeta Fotos pero no hoy	=
+cierra Chrome	close Chrome
+borra la carpeta Fotos	delete the folder Fotos
+abre la carpeta de descargas	open the downloads folder
+busca pan sin gluten pero barato	search for pan sin gluten pero barato
+no quiero	no
+que no	no
+he dicho que no	no
+claro que no	no
+por supuesto que no	no
+eso no	no
+ni hablar	no
+bueno, no	no
+está bien, no	no
+claro que sí	of course
