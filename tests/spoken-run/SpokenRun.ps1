@@ -31,7 +31,7 @@ try{
     Set-Once 'Popup.cs' '    if(args.Contains("--virtual-pointer-target"))' '    if(args.Contains("--fake-window")){FakeWindow.Open();return;} if(args.Contains("--phase")){StartPhase();return;} if(args.Contains("--verify-typed-paint")){try{Feature.Control();}catch(Exception e){File.WriteAllText("trace.txt","controller: "+e);}return;}
     if(args.Contains("--virtual-pointer-target"))'
     $s=Get-Code 'Popup.cs'
-    $end=[regex]::Matches($s,'clock\.Start\(\);(\r?\n    \}\r?\n    async Task Prepare\(\))')
+    $end=[regex]::Matches($s,'clock\.Start\(\);(\r?\n(?:        GetReadyToHear\(\);\r?\n)?    \}\r?\n    async Task Prepare\(\))')
     if($end.Count -ne 1){throw 'Update the trial: end of startup'}
     $code['Popup.cs']=$s.Insert($end[0].Groups[1].Index,'await RunPhase();')
     # Shortcuts, tray, notifications and the talk key.
