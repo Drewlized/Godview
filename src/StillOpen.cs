@@ -13,11 +13,21 @@ internal static class StillOpen{
     static readonly Regex Never=new(Before+@"(?:(?:move|put|drag|attach|set|change|rename|remind|schedule|switch|turn|take me|forward)\b"+Whole+@"|search (?:youtube|google|amazon|wikipedia|spotify|netflix|the web|the internet)$|add an? (?:reminder|event|appointment|meeting|alarm|timer)$)",Fast);
     // These can be whole. A short wait is all they get.
     static readonly Regex Maybe=new(Before+@"(?:(?:add|send|share|copy|email)\b"+Whole+@"|(?:what'?s|what is|how'?s|how is) the weather$)",Fast);
+    // Short, but nothing is missing.
+    static readonly Regex Done=new(@"^(?:please )?(?:copy (?:all|everything|(?:the|this) (?:text|link|page|picture|image))|switch (?:the )?(?:tabs?|cameras?|accounts?)|share (?:my|the) screen|add (?:a )?bookmark)$",Fast);
     // The sentence itself stops in the middle.
     static readonly Regex Middle=new(@"^(?!.*\b(?:what|who|whom|where|which|how|that'?s)\b).*\b(?:and|or|the|a|an|to|with|for|from|my|your|of|um|uh)$",Fast);
     internal static int Wait(string words){
         bool asked=words.TrimEnd().EndsWith('?');
         words=words.Trim().TrimEnd('.','?','!',',','\u2026');
-        return words.Length==0?0:Never.IsMatch(words) || !asked && words.Contains(' ') && Middle.IsMatch(words)?24000:Maybe.IsMatch(words)?12000:0;
+        return words.Length==0 || Done.IsMatch(words)?0:Never.IsMatch(words) || !asked && words.Contains(' ') && Middle.IsMatch(words)?24000:Maybe.IsMatch(words)?12000:0;
     }
+    // The longer wait can join a "stop" to the beginning: "Send the photo … stop". It is meant as a stop, and nothing was done yet.
+    // "Add another stop" and "change the bus stop" are requests. There only a pause that was written down counts.
+    static readonly Regex Ending=new(@"^(?<begun>.+?)(?<pause>[.,;:!?\u2026-]*)\s+(?:(?:no|oh|wait|please|okay|ok)[,.]?\s+)*(?<stop>stop(?: (?:it|that|now|please|stop))*|cancel(?: (?:it|that))?|never ?mind|hold on)[.!]*$",Fast);
+    static readonly Regex Place=new(@"\b(?:a|an|the|another|bus|train|tram|metro|pit|full|next|last|first|every)$|\b(?:add|move|set|change|rename)\b",Fast);
+    /// <summary>Only for a sentence that has ended. "Send the photo stop" can go on with "sign to mom".</summary>
+    internal static bool Stopped(string words)=>words.Length<=120 && Ending.Match(words.Trim()) is {Success:true} m && m.Groups["begun"].Value is var begun &&
+        (Never.IsMatch(begun) || Maybe.IsMatch(begun) || Middle.IsMatch(begun) && m.Groups["pause"].Length>0) &&
+        (m.Groups["pause"].Length>0 || !m.Groups["stop"].Value.Equals("stop",System.StringComparison.OrdinalIgnoreCase) || !Place.IsMatch(begun));
 }
