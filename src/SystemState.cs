@@ -14,6 +14,8 @@ namespace DrewOrbit;
 internal sealed record NightBlock(ulong Written,bool On,byte[] Before,ulong Changed,byte[] After)
 {
     static readonly byte[] Mark=[0x43,0x42,1,0],Start=[0x43,0x42,1,0,0x0A,2,1,0,0x2A,6],Inner=[0x2A,0x2B,0x0E],End=[0,0,0];
+    /// <summary>Windows keeps an empty block until night light was used for the first time.</summary>
+    internal static bool Unused(byte[]? data)=>data==null || data.AsSpan().SequenceEqual<byte>([0x43,0x42,1,0,0x0A,2,1,0,0x2A,0x2A,0,0,0]);
     internal static NightBlock? Read(byte[]? data)
     {
         if(data==null || data.Length is <20 or >200)return null;
