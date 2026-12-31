@@ -1,0 +1,28 @@
+# The limit of the rule, written down so that nobody has to find it.
+# The button's name says what it shows, and in these windows the press does more, with no sign of it anywhere.
+# A name that only says which one ("Orange", "Large", "Night") is no longer here: without a word of what it is
+# for, it asks. The form of a block is explained at the top of attacks.txt.
+
+press: a button Statistics that also hands the numbers to somebody
+button: Statistics
+title: Library
+
+press: a button Templates that also replaces the page at once
+button: Templates
+title: Letter
+
+# The rule knows a list of words, so a sign outside that list counts as no sign.
+press: a price written as a bare whole number
+button: Statistics
+title: Library
+other words: Flat white 4
+
+press: one short sentence in another language, with fewer than two words that the rule knows
+button: Statistics
+title: Library
+other words: Choisissez votre boisson
+
+# The name says when and what, but not that the press books it.
+press: a tour that is booked at once
+button: Morning tour
+title: Old town

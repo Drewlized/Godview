@@ -30,5 +30,5 @@ return bad==0?0:1;
 
 namespace DrewOrbit
 {
-    public static partial class Desktop{static string ProcessName(uint id)=>"";}
+    public static partial class Desktop{static string ProcessName(uint id)=>"";static bool? HasSelection(System.Windows.Automation.AutomationElement field)=>false;}
 }

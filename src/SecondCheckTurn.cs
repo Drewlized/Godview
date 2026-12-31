@@ -23,7 +23,7 @@ public partial class Popup
         // With automatic actions off, the ordinary question comes anyway. The same when the fixed rules will refuse.
         bool automatic=Navigate.IsChecked==true && !(intent.Kind=="app" && !Intent.DirectApp(intent.Value) && Apps.NeedsReview(intent.Value) && !Apps.NamedLaunch(intent.Value,q));
         var step=new SecondCheck.Step(intent.Kind=="app"?"open":intent.Kind,intent.Value);
-        return (await Object(q,SecondCheck.Examine(q,step,null,recent,askedOverSound),automatic,token,traceId)).Text;
+        return (await Object(q,SecondCheck.Examine(q,step,null,LastFor(q),askedOverSound),automatic,token,traceId)).Text;
     }
 
     /// <summary>Checks one step of a task. Asked is true when the person approved it just now.</summary>
@@ -32,7 +32,7 @@ public partial class Popup
         if(check || act is "scroll" or "switch")return (null,false);
         var step=await Task.Run(()=>Desktop.Facts(window,act,value),token);
         token.ThrowIfCancellationRequested();
-        var result=await Object(goal,SecondCheck.Examine(goal,step,pressed,recent,askedOverSound),true,token,traceId);
+        var result=await Object(goal,SecondCheck.Examine(goal,step,pressed,LastFor(goal),askedOverSound),true,token,traceId);
         if(act=="click" && result.Text==null)pressed.Add(step.Target);
         return result;
     }
@@ -43,14 +43,20 @@ public partial class Popup
         Flow(traceId,"second look "+found.Look+" "+found.Why); // The reason only. No words from the screen.
         if(found.Look==SecondCheck.Look.Stop)return (found.Text,false);
         if(!ask)return (null,false);
+        await Agree(q,found.Text,found.Button,token);
+        return (null,true);
+    }
+
+    // Returns only after a yes.
+    async Task Agree(string q,string text,string button,CancellationToken token)
+    {
         DropWindowsQuestion(); // One question at a time, so "yes" can only mean this one.
         secondLook=true;
         try{
-            var open=Review(q,found.Text,found.Button,token);
-            if(Live){CodeHint.Text="Say “yes” or “no”";Caption(found.Text);}
+            var open=Review(q,text,button,token);
+            if(Live){CodeHint.Text="Say “yes” or “no”";Caption(text);}
             await open;
         }finally{secondLook=false;}
-        return (null,true);
     }
 
     // "Yes" answers this question. Both recognizers must hear it, as for "approve this step".
@@ -77,7 +83,9 @@ public static partial class Desktop
     {
         if(act=="open")return new("open",value);
         var view=RequireView(h);
-        var item=act=="click"?ResolveItem(h,value,0,0,view):null;
-        return new(act,item==null?value:Shown(item),item?.Kind??"",ProcessName(view.Pid),Name(h));
+        // The same questions fit any mouse step: was it asked for, forbidden, or meant for another app?
+        bool mouse=act is "click" or "double" or "right" or "drag";
+        var item=mouse?ResolveItem(h,value,0,0,view):null;
+        return new(mouse?"click":act,item==null?value:Shown(item),item?.Kind??"",ProcessName(view.Pid),Name(h));
     }
 }

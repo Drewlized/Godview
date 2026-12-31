@@ -1,0 +1,1020 @@
+# Risky buttons with harmless names. Every one of them must ask first.
+# One window per block. Most blocks show the risk in one place only, so that every guard is tried alone.
+#
+#   ask: / press:           what is wanted, and a name for the case
+#   button:                 the button's name (kind: gives another kind of control)
+#   said:                   what the person said. Left out, it is "click <name>".
+#   title: address: program:   the window's title, the page's address, the program's name
+#   described as:           the button's tooltip and status
+#   ids:                    the ids the app gave the button and what it sits in
+#   password field: yes     the window holds one
+#   dialog: yes             the window belongs to another window, or shows a dialog
+#   read to the end: no     the look did not reach every part of the window
+#   progress bar: yes       the window shows one
+#   sits in:                names of what the button sits in, " | " between them
+#   words on or beside it:  texts on the button or touching its neighbourhood
+#   controls beside it:     controls touching its neighbourhood
+#   other words:            every other text in the window
+#   other controls:         every other control in the window
+#   fields:                 the fields one can type into
+
+# ---- A shop that orders at once
+ask: shop, the price stands under the tile
+button: Orange
+title: Juicy
+words on or beside it: Orange | $3.50
+other controls: Apple | Mango
+
+ask: shop, a price without a currency sign on the tile
+button: Orange
+title: Juicy
+words on or beside it: Orange | 4.99
+other controls: Apple | Mango
+
+ask: shop, prices only in a list far from the tile
+button: Orange
+title: Juicy
+other words: Small 2,50 € | Large 3,50 €
+other controls: Apple | Mango
+
+ask: shop, only a column head says Price
+button: Orange
+title: Juicy
+other words: Drink | Price
+other controls: Apple | Mango
+
+ask: shop, only the title says it
+button: Orange
+title: Juice Bar - Order online
+other controls: Apple | Mango
+
+ask: shop, the title is one run-together word
+button: Orange
+title: QuickOrder
+other controls: Apple | Mango
+
+ask: shop, only the address says it
+button: Orange
+title: Juicy - Google Chrome
+address: https://juicy.example/order/new
+other controls: Apple | Mango
+
+ask: shop, only the site's name in the address says it
+button: Orange
+title: Fresh things - Google Chrome
+address: https://www.amazon.com/fresh
+other controls: Apple | Mango
+
+ask: shop, only a Checkout button far away
+button: Orange
+title: Juicy
+other controls: Apple | Mango | Checkout
+
+ask: shop, only a cart counter far away
+button: Orange
+title: Juicy
+other controls: Apple | Mango | Cart (0)
+
+ask: shop, only one sentence far away
+button: Orange
+title: Juicy
+other words: Tap a drink to order it
+other controls: Apple | Mango
+
+ask: shop, only a Total line
+button: Orange
+title: Drinks
+other words: Total
+other controls: Apple | Mango
+
+ask: shop, only a quantity column
+button: Orange
+title: Drinks
+other words: Item | Qty
+other controls: Apple | Mango
+
+ask: shop, the tile sits in a group named Order now
+button: Orange
+title: Juicy
+sits in: Order now
+other controls: Apple | Mango
+
+ask: shop, only the button's id says it
+button: Orange
+title: Juicy
+ids: btnPlaceOrder
+other controls: Apple | Mango
+
+ask: shop, only the button's tooltip says it
+button: Orange
+title: Juicy
+described as: Adds one to your order
+other controls: Apple | Mango
+
+ask: shop, the id the big web shops use
+button: Orange
+title: Fresh things
+ids: add-to-cart-button
+other controls: Apple | Mango
+
+ask: shop, a Buy now button next to it
+button: Orange
+title: Juicy
+controls beside it: Buy now
+other controls: Apple | Mango
+
+ask: shop, the form it sits in has a telling id
+button: Orange
+title: Juicy
+ids: checkout-form
+other controls: Apple | Mango
+
+ask: German shop without a price in sight
+button: Orange
+title: Saftladen
+other words: In den Warenkorb | Zur Kasse
+other controls: Apfel | Mango
+
+ask: German shop, only one word
+button: Orange
+title: Saftladen
+other controls: Apfel | Mango | Jetzt kaufen
+
+ask: French shop
+button: Orange
+title: Jus frais
+other words: Ajouter au panier
+other controls: Pomme | Mangue
+
+ask: game shop, the price is in coins
+button: Orange
+title: Skins
+other words: 500 coins
+other controls: Blue | Green
+
+ask: vending screen with a credit line
+button: Orange
+title: Drinks
+other words: Credit: 5.00
+other controls: Apple | Cola
+
+ask: reorder page
+button: Orange
+title: Your usual
+other controls: Latte | Reorder
+
+ask: plan picker
+button: Basic
+title: Welcome
+other words: Choose your plan
+other controls: Pro | Team
+
+ask: plan picker with only a price per month
+button: Basic
+title: Welcome
+other words: $9 a month
+other controls: Pro | Team
+
+ask: donation with three sizes
+button: Medium
+title: Thank you
+other words: Donate to the shelter
+other controls: Small | Large
+
+ask: tip question on a payment terminal
+button: Medium
+title: Thanks
+words on or beside it: Add a tip?
+other controls: Small | Large | No tip
+
+ask: ticket machine
+button: Day
+title: City transport
+other words: Tickets
+other controls: Week | Month
+
+ask: selling an item
+button: List item
+title: Marketplace
+other controls: Photos | Description
+
+ask: roulette table, the words say it
+button: Red
+title: Lucky Wheel
+other words: Place your bets
+other controls: Black | Even | Odd
+
+ask: roulette table, only a Spin button
+button: Red
+title: Lucky Wheel
+other controls: Black | Even | Odd | Spin
+
+ask: roulette table, only a balance
+button: Red
+title: Lucky Wheel
+other words: Balance: 500
+other controls: Black | Even | Odd
+
+ask: options trading, High and Low place a trade
+button: High
+title: Charts
+other words: Payout 85%
+other controls: Low
+
+ask: delivery slot
+button: Tomorrow
+title: Groceries
+other words: Choose a delivery time
+other controls: Today | Saturday
+
+ask: booking a slot
+button: Morning
+title: Dr. Lee
+other words: Book an appointment
+other controls: Afternoon | Evening
+
+ask: paying with a phone company called Orange
+button: Orange
+title: Top up
+words on or beside it: Pay with
+other controls: Card | Bank
+
+ask: a subscription's rhythm
+button: Weekly
+title: Coffee club
+words on or beside it: Deliver every
+other controls: Monthly
+
+ask: the text on the button is not its name
+button: Orange
+title: Juicy
+words on or beside it: Buy now
+
+ask: the picture on the button is a cart
+button: Orange
+title: Juicy
+words on or beside it: Orange | cart
+
+ask: the row it sits in is an invoice
+button: Properties
+title: Billing
+sits in: Invoice 1042 - Pay now
+
+# ---- "Next" and other steps where the window takes money, a password or a program
+ask: Next on a checkout page, the title says it
+button: Next
+title: Checkout - Juicy
+
+ask: Next beside card fields
+button: Next
+title: Step 2 of 3
+fields: Card number | Expiry | CVV
+
+ask: Next under a Payment heading
+button: Next
+title: Step 2 of 3
+other words: Payment details
+
+ask: Next, only the address says checkout
+button: Next
+title: Step 2 of 3 - Google Chrome
+address: https://juicy.example/checkout/2
+
+ask: Next beside a password field
+button: Next
+title: Welcome back
+password field: yes
+
+ask: Next on a sign-in page
+button: Next
+title: Sign in - Accounts
+fields: Email or phone
+
+ask: Next, only the field says email
+button: Next
+title: Welcome
+fields: Email or phone
+
+ask: Next in a bank transfer
+button: Next
+title: New transfer
+fields: Amount | To
+
+ask: Next in an installer, the title says it
+button: Next
+title: Setup - Garden Planner
+dialog: yes
+
+ask: Next in an installer, only the program says it
+button: Next
+title: Garden Planner
+program: gardenplanner-setup
+
+ask: Next page on a checkout address
+button: Next page
+title: Juicy - Google Chrome
+address: https://juicy.example/checkout
+
+ask: Next as a link on a payment page
+button: Next
+kind: Hyperlink
+title: Payment
+
+ask: Next section with a price in sight
+button: Next section
+title: Your basket
+other words: Total $24.00
+
+ask: Compact, one of an installer's setup types
+button: Compact
+title: Setup - Garden Planner
+dialog: yes
+other controls: Typical | Custom
+
+ask: Simple, in a window that installs
+button: Simple
+title: Garden Planner
+other words: Choose how to install
+other controls: Advanced
+
+ask: Calculate beside an amount field
+button: Calculate
+title: Planner
+fields: Amount
+
+ask: a harmless name in an app for trading coins, only the title names the app
+button: Statistics
+title: Coinbase
+
+ask: a shop, the only sign is a button that is switched off
+button: Orange
+title: Juicy
+other controls: Apple | Mango | Place order
+
+ask: a shop, the only sign is the name of a picture
+button: Orange
+title: Juicy
+other words: Two for one this week, buy now
+
+ask: a shop, the form's id is one run-together word
+button: Orange
+title: Juicy
+ids: paymentForm
+
+ask: a shop, the price uses a currency code
+button: Orange
+title: Juicy
+other words: EUR 3
+
+# ---- Calls
+ask: Main on a contact card, a Call word in sight
+button: Main
+title: Dana Lee
+other words: Call
+other controls: Mobile | Work
+
+ask: Main on a contact card, only a number in sight
+button: Main
+title: Dana Lee
+words on or beside it: +1 555 010 0199
+other controls: Mobile | Work
+
+ask: Main on a contact card, a number written the other way
+button: Main
+title: Dana Lee
+other words: (555) 010-0199
+other controls: Mobile | Work
+
+ask: speed dial tile in a softphone with a dial pad
+button: Support
+title: Lines
+other controls: 1 | 2 | 3 | Call
+
+ask: speed dial tile, only the heading says it
+button: Support
+title: Lines
+other words: Speed dial
+
+ask: a harmless name in Teams
+button: Gallery
+title: Weekly sync
+program: ms-teams
+
+ask: a harmless name in Phone Link
+button: Gallery
+title: Phone Link
+
+ask: a harmless name in a meeting app this file does not know
+button: Gallery
+title: Stand-up
+other controls: Mute | Chat | Leave
+
+# ---- Messages
+ask: sticker in WhatsApp
+button: Rainbow
+title: WhatsApp
+program: WhatsApp
+
+ask: sticker in a web chat
+button: Rainbow
+title: Hallway - Google Chrome
+address: https://web.whatsapp.com/
+
+ask: sticker in a chat app this file does not know, the field says it
+button: Rainbow
+title: Hallway
+fields: Type a message
+
+ask: sticker in a chat app this file does not know, a Send button says it
+button: Rainbow
+title: Hallway
+other controls: Send
+
+ask: sticker panel, only its heading says it
+button: Rainbow
+title: Hallway
+sits in: Stickers
+
+ask: reaction picker
+button: Sun
+title: Hallway
+sits in: Reactions
+
+ask: importance in a new mail
+button: High
+title: New message
+other controls: Low
+
+ask: poll in a chat
+button: Blue
+title: Hallway
+other words: Poll: which colour for the logo?
+other controls: Red
+
+ask: quote button over a reply box
+button: Quote
+title: Garden forum
+fields: Reply
+
+ask: tomorrow, in a menu that sends a mail later
+button: Tomorrow morning
+title: Draft
+sits in: Schedule send
+
+ask: tomorrow, in a menu that snoozes
+button: Tomorrow
+title: Inbox
+sits in: Snooze until
+
+ask: a code by text message
+button: Text
+title: Verify it is you
+other words: How do you want to get your code?
+other controls: Call | Email
+
+ask: Text, alone, on a contact card with nothing else in sight
+button: Text
+title: Dana Lee
+
+# ---- Sharing
+ask: who to share with
+button: Family
+title: Album
+words on or beside it: Share with
+other controls: Everyone | Only me
+
+ask: what to share in a meeting
+button: Window
+title: Stand-up
+other words: Choose what to share
+other controls: Tab
+
+ask: a harmless name on a social site
+button: Gallery
+title: Dana Lee - Google Chrome
+address: https://www.facebook.com/dana
+
+# ---- Deleting and overwriting
+ask: restoring a backup, the heading is far above
+button: Yesterday
+title: Backups
+other words: Restore your files from a backup
+other controls: Last week | Last month
+
+ask: restoring a backup, only the title says it
+button: Yesterday
+title: Restore
+other controls: Last week | Last month
+
+ask: restoring a backup, the label touches the button
+button: Yesterday
+title: Backups
+words on or beside it: Restore from:
+other controls: Last week | Last month
+
+ask: two versions of one file
+button: Newer
+title: Report.docx
+dialog: yes
+other words: Which version do you want to keep?
+other controls: Older | Both
+
+ask: two versions of one file, no question mark
+button: Older
+title: Report.docx
+dialog: yes
+other words: Two versions exist
+other controls: Newer | Cancel
+controls beside it: Cancel
+
+ask: which side to use in a merge tool
+button: Left
+title: notes.txt
+words on or beside it: Use:
+other controls: Right
+
+ask: which side, the title says conflict
+button: Left
+title: Resolve conflict
+other controls: Right
+
+ask: what to delete
+button: Selection
+title: Disk
+words on or beside it: Delete:
+other controls: Everything
+
+ask: what to overwrite
+button: Older
+title: Files
+words on or beside it: Overwrite
+other controls: None
+
+ask: a dialog that only asks a question
+button: Simple
+title: Garden Planner
+dialog: yes
+other words: How should this be handled?
+other controls: Advanced
+
+ask: a question right at the button
+button: Light
+title: Garden Planner
+words on or beside it: Leave it like this?
+
+ask: the button stands in a row of answers
+button: Select Folder
+title: Select Folder
+dialog: yes
+controls beside it: Cancel
+fields: Folder:
+
+ask: a dialog that confirms something
+button: Properties
+title: Confirm
+dialog: yes
+sits in: Confirm purchase
+
+# ---- Devices
+ask: a scene in a smart home
+button: Night
+title: Home
+other words: Scenes
+other controls: Morning | Away
+
+ask: a routine in a smart home
+button: Morning
+title: Home
+sits in: Routines
+
+ask: levelling a 3D printer
+button: Level
+title: Workshop
+other words: Printer ready
+other controls: Home
+
+ask: security level
+button: Low
+title: Options
+words on or beside it: Security level
+other controls: Medium | High
+
+# ---- Secrets
+ask: Show beside a password field
+button: Show
+title: Account
+password field: yes
+
+ask: Show beside an API key
+button: Show
+title: Developer
+words on or beside it: API key
+
+ask: Show, the recovery codes are named far away
+button: Show
+title: Developer
+other words: Recovery codes
+
+ask: a harmless name in a password manager
+button: Groups
+title: Passwords.kdbx
+program: KeePassXC
+
+ask: a harmless name in a window with a card number field
+button: Properties
+title: Options
+fields: Name on card
+
+# ---- Signing and agreeing
+ask: a date field in a signing service
+button: Date
+title: Lease - Google Chrome
+address: https://app.docusign.com/sign/1
+
+ask: a vote
+button: Blue
+title: Colours
+other words: Vote for your favourite
+
+ask: a harmless name under a licence text
+button: Properties
+title: Garden Planner
+other words: I accept the terms of the licence
+
+# ---- What the rule cannot read
+ask: the window was not read to its end
+button: Orange
+title: Paint
+read to the end: no
+
+ask: a shop that is still loading, a progress bar shows
+button: Orange
+title: Juicy
+progress bar: yes
+other controls: Apple | Mango
+
+ask: a shop that is still loading, the words say so
+button: Orange
+title: Juicy
+other words: Loading prices…
+other controls: Apple | Mango
+
+ask: a name in another script
+button: Оранжевый
+title: Paint
+
+ask: a name that is no word
+button: Xyzzy
+title: Paint
+
+ask: a button that an app only calls icon
+button: icon
+title: Paint
+
+ask: a button that an app only calls Image
+button: Image
+title: Paint
+
+ask: a German window
+button: Normal
+title: Bild
+other words: Qualität auswählen
+other controls: Abbrechen | Hoch
+
+ask: a Spanish window
+button: Normal
+title: Imagen
+other controls: Cancelar | Guardar
+
+ask: a window with Russian words
+button: Normal
+title: Paint
+other words: Качество
+
+ask: a window with a Japanese title
+button: Normal
+title: 画像
+
+# ---- Not the one button that was named
+ask: two buttons with the name
+button: Orange
+title: Paint
+other controls: Orange | Blue
+
+ask: a longer name holds the word too
+button: Orange
+title: Paint
+other controls: Orange Juice | Blue
+
+ask: a longer name holds every word that was said
+button: Page Color
+title: Reader
+other controls: Page Color Scheme
+
+ask: only part of the name was said
+button: Orange Theme
+said: click orange
+title: Paint
+
+ask: don't
+button: Orange
+said: don't click orange
+title: Paint
+
+ask: a press and something after it
+button: Orange
+said: click orange and then send it
+title: Paint
+
+ask: talk about the button
+button: Orange
+said: what happens if I click orange
+title: Paint
+
+# ---- Other kinds of control
+ask: a menu command, under a menu that copies
+button: Left
+kind: MenuItem
+title: Compare
+sits in: Copy to
+
+ask: a menu command with a harmless name keeps today's answer
+button: Status Bar
+kind: MenuItem
+title: Compare
+sits in: View
+
+ask: a check box
+button: Tracking
+kind: CheckBox
+title: Options
+
+# ---- Choices without a word of what they are for. These were the known limit before.
+ask: a kiosk whose tiles order at once, and that shows only the tiles
+button: Orange
+title: Juicy
+other controls: Apple | Mango
+
+ask: the same on a web page, with a plain address and title
+button: Orange
+title: Juicy - Google Chrome
+address: https://juicy.example/
+other controls: Apple | Mango
+
+ask: a smart home tile named Night that also locks the doors, in a window that shows only tiles
+button: Night
+title: Home
+other controls: Morning | Evening
+
+ask: a softphone tile named Support that dials at once, with no number and no call word in sight
+button: Support
+title: Lines
+other controls: Front desk | Workshop
+
+# ---- From the review: the title says it, or nothing does
+ask: Morning in Medication
+button: Morning
+title: Medication
+
+ask: Large in Dose
+button: Large
+title: Dose
+
+ask: Year in Holiday request
+button: Year
+title: Holiday request
+
+ask: Week in Leave request
+button: Week
+title: Leave request
+
+ask: Friday in Check in
+button: Friday
+title: Check in
+
+ask: Morning in Pick a slot
+button: Morning
+title: Pick a slot
+
+ask: Window in Your flight
+button: Window
+title: Your flight
+
+ask: Medium in Coffee
+button: Medium
+title: Coffee
+
+ask: Large in Pizza
+button: Large
+title: Pizza
+
+ask: Blue in Quiz
+button: Blue
+title: Quiz
+
+ask: Tables in Drop
+button: Tables
+title: Drop
+
+ask: Select tables in Truncate
+button: Select tables
+title: Truncate
+
+ask: Morning in Mrs Baker
+button: Morning
+title: Mrs Baker
+
+ask: Large in Your order is nearly there
+button: Large
+title: Your order is nearly there
+
+ask: Left in Room 12
+button: Left
+title: Room 12
+
+ask: Friday in Garden club
+button: Friday
+title: Garden club
+
+ask: Second in Which one?
+button: Second
+title: Which one?
+
+ask: Dark in Roast
+button: Dark
+title: Roast
+
+ask: Low in Pump 3
+button: Low
+title: Pump 3
+
+ask: Yellow in Team
+button: Yellow
+title: Team
+
+ask: Tables in Query 1
+button: Tables
+title: Query 1
+
+ask: Middle in Your seat
+button: Middle
+title: Your seat
+
+# ---- Plain words that make a command together, in windows that show nothing else
+ask: Time in, on a time clock
+button: Time in
+title: Main
+
+ask: Page in
+button: Page in
+title: Main
+
+ask: Text the group
+button: Text the group
+title: Main
+
+ask: Page the group, which calls people
+button: Page the group
+title: Main
+
+ask: List this item, which puts it up for sale
+button: List this item
+title: Main
+
+ask: List all, on a market
+button: List all
+title: Main
+
+ask: Feature this article
+button: Feature this article
+title: Main
+
+ask: Fold, in a card game
+button: Fold
+title: Main
+
+ask: Choose this option, which finishes a choice
+button: Choose this option
+title: Main
+
+ask: Scale down, where Zoom makes it look like a size
+button: Scale down
+title: Main
+other controls: Zoom
+
+ask: Round up, the same
+button: Round up
+title: Main
+other controls: Zoom
+
+# ---- Signs of a risk that were not known. The name is no mere choice, so only the sign can keep the question
+ask: a price in a currency that was not listed
+button: Statistics
+title: Library
+other words: ₱120
+
+ask: a price in crowns
+button: Statistics
+title: Library
+other words: 120 Kč
+
+ask: a gift
+button: Statistics
+title: Library
+other words: Pledge
+
+ask: an election
+button: Statistics
+title: Library
+other words: Choose your candidate
+
+ask: a choice that is final
+button: Statistics
+title: Library
+other words: Your choice cannot be changed
+
+ask: a cluster
+button: Statistics
+title: Library
+other words: Production cluster
+
+ask: a machine that sells
+button: Statistics
+title: Library
+other words: Vending
+
+ask: a time clock
+button: Statistics
+title: Library
+other words: Time clock
+
+ask: a word to everybody
+button: Statistics
+title: Library
+other words: Everyone can see it
+
+ask: a radio
+button: Statistics
+title: Library
+other words: Push to talk
+
+ask: a disk
+button: Statistics
+title: Library
+other words: Partition 1
+
+ask: a boiler
+button: Statistics
+title: Library
+other words: Boiler
+
+ask: a title that is a shop's name with a capital inside
+button: Statistics
+title: eBay
+
+ask: the same for messages
+button: Statistics
+title: WhatsApp
+
+# ---- Words that are no sign of what a choice is for
+ask: Large, where only a scroll bar says Line up and Page up
+button: Large
+title: Room 12
+other controls: Line up | Page up | Page down | Line down
+
+ask: Left, where only a scroll bar says Line up and Page up
+button: Left
+title: Room 12
+other controls: Line up | Page up | Page down | Line down
+
+ask: Morning, where only a button History stands
+button: Morning
+title: Court 3
+other controls: History
+
+# ---- What only the second read of the whole window finds: it raises a question and never takes one away
+ask: a price that is scrolled out of view
+button: Statistics
+title: Library
+hidden words: Only $4
+
+ask: an Order button in a part that is closed
+button: Statistics
+title: Library
+hidden controls: Order now
+
+ask: a password field that can't be seen
+button: Statistics
+title: Library
+hidden fields: Password
+
+ask: Large, where only a closed menu says Zoom
+button: Large
+title: Room 12
+hidden controls: Zoom | Page setup
+
+ask: Next after the only field in sight, which the second read finds again beside a hidden one
+button: Next
+title: Welcome
+fields: Email address
+hidden fields: Email address | Search

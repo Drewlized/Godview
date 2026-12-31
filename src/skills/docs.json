@@ -1,0 +1,1212 @@
+{
+  "format": 1,
+  "apps": [
+    "docs"
+  ],
+  "version": "Google Docs on a computer, 2026",
+  "language": "en-US",
+  "sources": {
+    "keys": {
+      "url": "https://support.google.com/docs/answer/179738",
+      "read": "2026-12-30"
+    },
+    "setup": {
+      "url": "https://support.google.com/docs/answer/11528737",
+      "read": "2026-12-30"
+    },
+    "files": {
+      "url": "https://support.google.com/docs/answer/49114",
+      "read": "2026-12-30"
+    },
+    "versions": {
+      "url": "https://support.google.com/docs/answer/190843",
+      "read": "2026-12-30"
+    },
+    "count": {
+      "url": "https://support.google.com/docs/answer/39003",
+      "read": "2026-12-30"
+    },
+    "voice": {
+      "url": "https://support.google.com/docs/answer/4492226",
+      "read": "2026-12-30"
+    },
+    "headings": {
+      "url": "https://support.google.com/docs/answer/116338",
+      "read": "2026-12-30"
+    },
+    "look": {
+      "url": "https://support.google.com/docs/answer/1663349",
+      "read": "2026-12-30"
+    },
+    "suggest": {
+      "url": "https://support.google.com/docs/answer/6033474",
+      "read": "2026-12-30"
+    },
+    "reader": {
+      "url": "https://support.google.com/docs/answer/1632201",
+      "read": "2026-12-30"
+    },
+    "numbers": {
+      "url": "https://support.google.com/docs/answer/86629",
+      "read": "2026-12-30"
+    },
+    "spelling": {
+      "url": "https://support.google.com/docs/answer/57859",
+      "read": "2026-12-30"
+    },
+    "comments": {
+      "url": "https://support.google.com/docs/answer/65129",
+      "read": "2026-12-30"
+    },
+    "images": {
+      "url": "https://support.google.com/docs/answer/97447",
+      "read": "2026-12-30"
+    },
+    "view": {
+      "url": "https://support.google.com/docs/answer/6367684",
+      "read": "2026-12-30"
+    },
+    "screen": {
+      "url": "https://support.google.com/docs/answer/99753",
+      "read": "2026-12-30"
+    },
+    "breaks": {
+      "url": "https://support.google.com/docs/answer/11526892",
+      "read": "2026-12-30"
+    },
+    "share": {
+      "url": "https://support.google.com/a/users/answer/9305685",
+      "read": "2026-12-30"
+    },
+    "page": {
+      "url": "https://support.google.com/docs/answer/10296604",
+      "read": "2026-12-30"
+    }
+  },
+  "skills": [
+    {
+      "id": "docs.new",
+      "do": "Start a new document",
+      "say": [
+        "(make|create|start|open|new) [me] [a|an] [new|blank|empty] [new|blank|empty] (document|google doc|doc|google document)"
+      ],
+      "steps": [],
+      "how": "Open docs.google.com/document/create, or choose Blank document on the start page.",
+      "source": "files",
+      "checked": "part",
+      "go": "https://docs.google.com/document/create"
+    },
+    {
+      "id": "docs.list",
+      "do": "See all your documents",
+      "say": [
+        "+open((documents|docs|google docs|recent documents|list of documents|docs home|docs home screen|all my documents))"
+      ],
+      "steps": [],
+      "how": "Open docs.google.com/document.",
+      "source": "files",
+      "checked": "part",
+      "go": "https://docs.google.com/document/u/0/"
+    },
+    {
+      "id": "docs.word-count",
+      "do": "Count the words",
+      "say": [
+        "(count|show|check|see|get|open) [me] [the|my] (words|word count|number of words|character count|characters)",
+        "how many (words|characters|pages) (are|is|does|do) [in] (this|the|my|this document|it) [document|doc|have]",
+        "how (long is|many words is) (this|the|my) (document|doc|essay|text)",
+        "how long is (this|this thing|it|this text)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+C", "then": {"see": ["Word count"]}}
+      ],
+      "how": "Press Ctrl+Shift+C, or choose Tools, Word count.",
+      "source": "count",
+      "checked": "page"
+    },
+    {
+      "id": "docs.voice",
+      "do": "Type by speaking",
+      "say": [
+        "+on((voice typing|dictation|speech to text))",
+        "!(start|open|use|begin) (voice typing|dictation|dictating|speech to text)",
+        "!dictate",
+        "(type|write) with my voice"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+S", "then": {"see": ["Click to speak", "Select language"]}}
+      ],
+      "how": "Press Ctrl+Shift+S, or choose Tools, Voice typing. Click the microphone and speak.",
+      "source": "keys",
+      "checked": "page",
+      "wrong": "It works in Chrome, Edge and Safari.",
+      "asks": "The browser asks for the microphone the first time."
+    },
+    {
+      "id": "docs.break",
+      "do": "Start a new page",
+      "say": [
+        "(add|insert|put|make) [a|in a] page break [here]",
+        "(start|begin|make|add|insert) [on|with] a new page [here]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert"], "role": "MenuItem"},
+        {"do": "press", "name": ["Break"], "role": "MenuItem"},
+        {"do": "press", "name": ["Page break"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Enter, or choose Insert, Break, Page break.",
+      "source": "breaks",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.toc",
+      "do": "Add a table of contents",
+      "say": [
+        "(add|insert|put|make|create) [a|the|in a] (table of contents|toc|contents table) [here]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert"], "role": "MenuItem"},
+        {"do": "press", "name": ["Page elements"], "role": "MenuItem"},
+        {"do": "press", "name": ["Table of contents"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Click where it goes. Choose Insert, Page elements, Table of contents, and pick a look.",
+      "source": "headings",
+      "checked": "page",
+      "wrong": "It lists text that has a heading style.",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.setup",
+      "do": "Change margins, size and direction of the page",
+      "say": [
+        "+open((page setup|page settings|page layout|page size))",
+        "+change((margins|page margins|page size|paper size|page orientation|page color|background color))",
+        "(make|turn|set|change|switch) [this|the|my|it] [document|page|pages|doc] [to|in|into] (landscape|sideways|portrait)",
+        "(turn|put|flip) (it|this|the page|the paper|this page) on its side"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Page setup"], "role": "MenuItem", "then": {"see": ["Orientation", "Paper size", "Page color"]}},
+        {"do": "yours", "text": "Set the page, then choose OK."}
+      ],
+      "how": "Choose File, Page setup. Set the direction, size and margins, then OK.",
+      "source": "page",
+      "checked": "page"
+    },
+    {
+      "id": "docs.pageless",
+      "do": "Remove the pages and breaks",
+      "say": [
+        "(make|turn|set|change|switch) [this|the|my|it] [document|doc|page] [to|into] (pageless|pageless view|pageless mode)",
+        "(remove|get rid of|hide) [the] (page breaks|pages|page edges)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Format"], "role": "MenuItem"},
+        {"do": "press", "name": ["Switch to Pageless format"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Format, then Switch to Pageless format.",
+      "source": "setup",
+      "checked": "page",
+      "undo": "Format, then Switch to Pages format."
+    },
+    {
+      "id": "docs.download",
+      "do": "Download the document",
+      "say": [
+        "(download|export|save) (this|the|my|it) [document|doc|file] [as|to|in|into] [a|an] (pdf|word|word document|word file|file|docx|my computer|my pc|pdf file)",
+        "download (this|the|my) (document|doc|file)",
+        "[i need|give me|i want|get me] (this|it|the document) (as|in) (a pdf|a word file|a word document|word format|a docx|a pdf file)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Download"], "role": "MenuItem", "then": {"see": ["Microsoft Word (.docx)", "PDF Document (.pdf)"]}},
+        {"do": "yours", "text": "Choose the kind of file."}
+      ],
+      "how": "Choose File, Download, then the kind of file.",
+      "source": "files",
+      "checked": "page",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "docs.versions",
+      "do": "See older versions",
+      "say": [
+        "+open((version history|older versions|old versions|previous versions|edit history|revision history|earlier versions))",
+        "(who|what) (changed|edited) (this|the|in this) [document|doc]",
+        "(restore|go back to|bring back) (an|the|a) (older|old|previous|earlier) version",
+        "(bring back|get back|restore|show me|see|open) (yesterday's|the last|last week's|the old|an old|the earlier) version",
+        "what did this [document|doc] look like (before|yesterday|last week)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Version history"], "role": "MenuItem"},
+        {"do": "press", "name": ["See version history"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose File, Version history, See version history. Pick a date to look at it.",
+      "source": "versions",
+      "checked": "part"
+    },
+    {
+      "id": "docs.suggest",
+      "do": "Suggest changes instead of editing",
+      "say": [
+        "+on((suggesting|suggestions|suggestion mode|suggesting mode|track changes|suggest edits))",
+        "(switch|change|go) to (suggesting|suggestion mode|suggesting mode|suggest mode)",
+        "suggest (changes|edits) [instead of editing]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Editing mode", "Editing"], "role": "Button", "then": {"see": ["Suggesting"]}},
+        {"do": "press", "name": ["Suggesting"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Editing at the top right, then Suggesting.",
+      "source": "suggest",
+      "checked": "page"
+    },
+    {
+      "id": "docs.edit-mode",
+      "do": "Go back to editing",
+      "say": [
+        "+off((suggesting|suggestions|suggestion mode|suggesting mode|track changes))",
+        "(switch|change|go) [back] to (editing|edit mode|editing mode|normal mode)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Suggesting mode", "Suggesting"], "role": "Button", "then": {"see": ["Editing"]}},
+        {"do": "press", "name": ["Editing"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Suggesting at the top right, then Editing.",
+      "source": "suggest",
+      "checked": "part"
+    },
+    {
+      "id": "docs.replace",
+      "do": "Find and replace words",
+      "say": [
+        "(find and replace|search and replace|replace [some] (words|text|a word))",
+        "+open((find and replace|replace|replace window))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+H", "then": {"see": ["Find and replace"]}}
+      ],
+      "how": "Press Ctrl+H, fill in both words, then Replace or Replace all.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.link",
+      "do": "Add a link",
+      "say": [
+        "(add|insert|put|make|create) [a|an] (link|hyperlink) [here|to this|to this text]",
+        "(link|hyperlink) (this|this text|this word|the selection)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+K", "then": {"unsure": true}}
+      ],
+      "how": "Select the text and press Ctrl+K. Paste the address, then Apply.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the text selected"
+    },
+    {
+      "id": "docs.superscript",
+      "do": "Make the text superscript",
+      "say": [
+        "(make|turn|put|write|set) [this|the|my|it|that|selected] [text|paragraph|line|lines|heading|title|selection|paragraphs] [in|into|as] superscript",
+        "+on(superscript)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Period", "then": {"unsure": true}}
+      ],
+      "how": "Select the text and press Ctrl and the period key.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the text selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.subscript",
+      "do": "Make the text subscript",
+      "say": [
+        "(make|turn|put|write|set) [this|the|my|it|that|selected] [text|paragraph|line|lines|heading|title|selection|paragraphs] [in|into|as] subscript",
+        "+on(subscript)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Comma", "then": {"unsure": true}}
+      ],
+      "how": "Select the text and press Ctrl and the comma key.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the text selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.strike",
+      "do": "Cross out the text",
+      "say": [
+        "(strikethrough|strike through|cross out|strike out|put a line through) (this|these|the|it|that|the selected) [text|words|word|line|selection]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+5", "then": {"unsure": true}}
+      ],
+      "how": "Select the text and press Alt+Shift+5.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the text selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.clear",
+      "do": "Remove bold, color and other text looks",
+      "say": [
+        "(clear|remove|reset|strip) [all|the|all the|all of the|text] [text|character] (formatting|format|styling|styles) [from this|from the text]",
+        "(make|turn) (this|it|the text) [back] [into|to] (plain|normal|plain text|normal text)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Space", "then": {"unsure": true}}
+      ],
+      "how": "Select the text and press Ctrl+Space.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the text selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.bigger",
+      "do": "Make the text bigger",
+      "say": [
+        "(make|set) [this|the|my|it|that|selected] [text|paragraph|line|lines|heading|title|selection|paragraphs] [a bit|a little] (bigger|larger)",
+        "(increase|raise|enlarge) [the] (font size|font|text size|text)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+Period", "then": {"unsure": true}}
+      ],
+      "how": "Select the text and press Ctrl+Shift+>.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the text selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.smaller",
+      "do": "Make the text smaller",
+      "say": [
+        "(make|set) [this|the|my|it|that|selected] [text|paragraph|line|lines|heading|title|selection|paragraphs] [a bit|a little] smaller",
+        "(decrease|reduce|shrink|lower) [the] (font size|font|text size|text)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+Comma", "then": {"unsure": true}}
+      ],
+      "how": "Select the text and press Ctrl+Shift+<.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the text selected",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.bullets",
+      "do": "Make a bulleted list",
+      "say": [
+        "(make|turn|put|start|create|add|insert|format) [this|the|a|these|it] [text|lines|into a|in a|into] [a] (bulleted list|bullet list|bullet points|bullets|list with bullets|bullet point list)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+8", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+8.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.numbers",
+      "do": "Make a numbered list",
+      "say": [
+        "(make|turn|put|start|create|add|insert|format) [this|the|a|these|it] [text|lines|into a|in a|into] [a] (numbered list|number list|list with numbers|ordered list)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+7", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+7.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.checklist",
+      "do": "Make a checklist",
+      "say": [
+        "(make|turn|put|start|create|add|insert|format) [this|the|a|these|it] [text|lines|into a|in a|into] [a] (checklist|check list|to do list|todo list|list with checkboxes|checkboxes)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+9", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+9.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.align-left",
+      "do": "Line the text up at the left",
+      "say": [
+        "(align|line up|move|put) [this|the|my|it|that|selected] [text|paragraph|line|lines|heading|title|selection|paragraphs] [to|in|on|at] [the] left",
+        "left align [this|the|my|it|that|selected] [text|paragraph|line|lines|heading|title|selection|paragraphs]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+L", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+L.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.align-center",
+      "do": "Line the text up in the center",
+      "say": [
+        "(align|line up|move|put) [this|the|my|it|that|selected] [text|paragraph|line|lines|heading|title|selection|paragraphs] [to|in|on|at] [the] (center|centre|middle)",
+        "(center|centre|middle) align [this|the|my|it|that|selected] [text|paragraph|line|lines|heading|title|selection|paragraphs]",
+        "(center|centre) (this|the|it|the text|this text|the title|the heading)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+E", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+E.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.align-right",
+      "do": "Line the text up at the right",
+      "say": [
+        "(align|line up|move|put) [this|the|my|it|that|selected] [text|paragraph|line|lines|heading|title|selection|paragraphs] [to|in|on|at] [the] right",
+        "right align [this|the|my|it|that|selected] [text|paragraph|line|lines|heading|title|selection|paragraphs]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+R", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+R.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.justify",
+      "do": "Line the text up on both sides",
+      "say": [
+        "justify (this|the|it|my) [text|paragraph|document|page]",
+        "(align|line up) [this|the] [text|paragraph] (on|to) both sides"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+J", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+J.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.spacing-single",
+      "do": "Use single line spacing",
+      "say": [
+        "(make|set|change|use|put|turn) [the|a|to|this|it|this text] [line] [spacing] [to] (single|1|1.0) (line spacing|spacing|spaced|space)",
+        "(set|change) [the] line spacing to (single|1|1.0)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Format"], "role": "MenuItem"},
+        {"do": "press", "name": ["Line & paragraph spacing"], "role": "MenuItem"},
+        {"do": "press", "name": ["Single"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Format, Line & paragraph spacing, Single.",
+      "source": "look",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.spacing-1-5",
+      "do": "Use 1.5 line spacing",
+      "say": [
+        "(make|set|change|use|put|turn) [the|a|to|this|it|this text] [line] [spacing] [to] (1.5|one and a half|one point five) (line spacing|spacing|spaced|space)",
+        "(set|change) [the] line spacing to (1.5|one and a half|one point five)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Format"], "role": "MenuItem"},
+        {"do": "press", "name": ["Line & paragraph spacing"], "role": "MenuItem"},
+        {"do": "press", "name": ["1.5"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Format, Line & paragraph spacing, 1.5.",
+      "source": "look",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.spacing-double",
+      "do": "Use double line spacing",
+      "say": [
+        "(make|set|change|use|put|turn) [the|a|to|this|it|this text] [line] [spacing] [to] (double|2|2.0) (line spacing|spacing|spaced|space)",
+        "(set|change) [the] line spacing to (double|2|2.0)",
+        "double space (this|the|it|my) [text|paragraph|document|essay|paper]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Format"], "role": "MenuItem"},
+        {"do": "press", "name": ["Line & paragraph spacing"], "role": "MenuItem"},
+        {"do": "press", "name": ["Double"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Format, Line & paragraph spacing, Double.",
+      "source": "look",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.heading-1",
+      "do": "Make this a heading 1",
+      "say": [
+        "(make|turn|set|change|format|mark) (this|it|the text|this line|this text) [into|to|as] [a] heading 1",
+        "(add|insert|use) [a] heading 1 [here]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Format"], "role": "MenuItem"},
+        {"do": "press", "name": ["Paragraph styles"], "role": "MenuItem"},
+        {"do": "press", "name": ["Heading 1"], "role": "MenuItem", "then": {"see": ["Apply 'Heading 1'", "Apply ‘Heading 1’"]}},
+        {"do": "press", "name": ["Apply 'Heading 1'", "Apply ‘Heading 1’"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Format, Paragraph styles, Heading 1, then Apply.",
+      "source": "headings",
+      "checked": "part",
+      "undo": "Ctrl+Z",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "docs.heading-2",
+      "do": "Make this a heading 2",
+      "say": [
+        "(make|turn|set|change|format|mark) (this|it|the text|this line|this text) [into|to|as] [a] heading 2",
+        "(add|insert|use) [a] heading 2 [here]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Format"], "role": "MenuItem"},
+        {"do": "press", "name": ["Paragraph styles"], "role": "MenuItem"},
+        {"do": "press", "name": ["Heading 2"], "role": "MenuItem", "then": {"see": ["Apply 'Heading 2'", "Apply ‘Heading 2’"]}},
+        {"do": "press", "name": ["Apply 'Heading 2'", "Apply ‘Heading 2’"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Format, Paragraph styles, Heading 2, then Apply.",
+      "source": "headings",
+      "checked": "part",
+      "undo": "Ctrl+Z",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "docs.heading-3",
+      "do": "Make this a heading 3",
+      "say": [
+        "(make|turn|set|change|format|mark) (this|it|the text|this line|this text) [into|to|as] [a] heading 3",
+        "(add|insert|use) [a] heading 3 [here]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Format"], "role": "MenuItem"},
+        {"do": "press", "name": ["Paragraph styles"], "role": "MenuItem"},
+        {"do": "press", "name": ["Heading 3"], "role": "MenuItem", "then": {"see": ["Apply 'Heading 3'", "Apply ‘Heading 3’"]}},
+        {"do": "press", "name": ["Apply 'Heading 3'", "Apply ‘Heading 3’"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Format, Paragraph styles, Heading 3, then Apply.",
+      "source": "headings",
+      "checked": "part",
+      "undo": "Ctrl+Z",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "docs.header",
+      "do": "Add a header",
+      "say": [
+        "(add|insert|put|edit|write|make) [a|the|in a|my] header [to|on|here] [the|this|every|each] [document|page|doc]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert"], "role": "MenuItem"},
+        {"do": "press", "name": ["Page elements"], "role": "MenuItem"},
+        {"do": "press", "name": ["Header"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Insert, Page elements, Header.",
+      "source": "reader",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.footer",
+      "do": "Add a footer",
+      "say": [
+        "(add|insert|put|edit|write|make) [a|the|in a|my] footer [to|on|here] [the|this|every|each] [document|page|doc]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert"], "role": "MenuItem"},
+        {"do": "press", "name": ["Page elements"], "role": "MenuItem"},
+        {"do": "press", "name": ["Footer"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Insert, Page elements, Footer.",
+      "source": "reader",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.find-command",
+      "do": "Search for a command in the menus",
+      "say": [
+        "(search|find something in|look in|find a command in) [the] (menus|menu)",
+        "+open((tool finder|menu search|command search))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+Slash", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+/ and type what you want to do. In Chrome, Alt+Z does the same.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "docs.shortcuts",
+      "do": "See all keyboard shortcuts",
+      "say": [
+        "+open((keyboard shortcuts|shortcuts|shortcut list|list of shortcuts|hotkeys))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Slash", "then": {"see": ["Keyboard shortcuts"]}}
+      ],
+      "how": "Press Ctrl+/.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "docs.page-up",
+      "do": "Move this paragraph up",
+      "say": [
+        "move (this|the) (paragraph|line|block) up [one|a bit]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+Up", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+Up.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.page-down",
+      "do": "Move this paragraph down",
+      "say": [
+        "move (this|the) (paragraph|line|block) down [one|a bit]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+Down", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+Down.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.paste-text",
+      "do": "Paste only the text",
+      "say": [
+        "paste [this|it] (without formatting|as plain text|text only|as text only|as text|plain text|without the formatting)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+V", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+V.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.compact",
+      "do": "Show or hide the menus",
+      "say": [
+        "(hide|show|toggle|bring back) [the|my] (menus|menu bar|menu|toolbar menus)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+F", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+F. It works both ways.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "docs.pages",
+      "do": "Show the document in pages again",
+      "say": [
+        "(make|turn|set|change|switch) [this|the|my|it] [document|doc] [back] [to|into] (pages|pages format|pages view)",
+        "(show|bring back) [the] (page edges|pages|separate pages)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Format"], "role": "MenuItem"},
+        {"do": "press", "name": ["Switch to Pages format"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Format, then Switch to Pages format.",
+      "source": "setup",
+      "checked": "page",
+      "undo": "Format, then Switch to Pageless format."
+    },
+    {
+      "id": "docs.page-numbers",
+      "do": "Add page numbers",
+      "say": [
+        "(add|insert|put|show|turn on) [the|some] page numbers [here|in|on this|on every page|at the bottom|at the top]",
+        "number (the|these|my|all|all the) pages"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert"], "role": "MenuItem"},
+        {"do": "press", "name": ["Page elements"], "role": "MenuItem"},
+        {"do": "press", "name": ["Page number"], "role": "MenuItem", "then": {"see": ["Page count", "More options"]}},
+        {"do": "yours", "text": "Choose where the numbers go."}
+      ],
+      "how": "Choose Insert, Page elements, Page number, and pick a place.",
+      "source": "numbers",
+      "checked": "page",
+      "wrong": "It is not there in a document without pages.",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.footnote",
+      "do": "Add a footnote",
+      "say": [
+        "(add|insert|put|make|create|write) [a|in a] footnote [here|to this]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert"], "role": "MenuItem"},
+        {"do": "press", "name": ["Page elements"], "role": "MenuItem"},
+        {"do": "press", "name": ["Footnote"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Click where the number goes. Choose Insert, Page elements, Footnote, and type the note.",
+      "source": "numbers",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.spelling",
+      "do": "Check spelling and grammar",
+      "say": [
+        "(check|run|start|open|do) [a|the|my|this] (spelling|spell check|spell checker|grammar|spelling and grammar|spelling check|grammar check) [check] [of this]",
+        "(find|show|look for|check for) [me] [the|my|any|all] (typos|spelling mistakes|spelling errors|grammar mistakes)",
+        "(any|are there any|are there) (typos|spelling mistakes|spelling errors|mistakes|grammar mistakes) [in] [here|this|this document|this text]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Spelling and grammar check"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Spelling and grammar check at the top left. Choose Change or Ignore for each one.",
+      "source": "spelling",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.dictionary",
+      "do": "See your own words for the spelling check",
+      "say": [
+        "+open((personal dictionary|custom dictionary|own dictionary|dictionary words))",
+        "(add|teach) [a|this] word to [the|my] [personal|spelling|custom] dictionary"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Spelling and grammar"], "role": "MenuItem"},
+        {"do": "press", "name": ["Personal dictionary"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Tools, Spelling and grammar, Personal dictionary. Type the word, then Add.",
+      "source": "spelling",
+      "checked": "page"
+    },
+    {
+      "id": "docs.define",
+      "do": "Look up a word in the dictionary",
+      "say": [
+        "(define|look up) (this|the|the selected|that) word",
+        "+open((dictionary))",
+        "what does this word mean"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+Y", "then": {"unsure": true}}
+      ],
+      "how": "Select the word and press Ctrl+Shift+Y.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "docs.comment",
+      "do": "Add a comment",
+      "say": [
+        "(add|insert|put|write|make|leave|start) [me] [a|an] [new] (comment|note|remark) [here|on this|to this|on this bit|on this part|on this text|on this word|about this]",
+        "comment on (this|this bit|this part|this text|this word|this sentence|the selection)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Add comment"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Select the text and choose Add comment. Write it, then choose Comment yourself.",
+      "source": "comments",
+      "checked": "page",
+      "needs": "the text selected"
+    },
+    {
+      "id": "docs.comments",
+      "do": "See all comments",
+      "say": [
+        "+open((comments|all comments|all the comments|comment history|list of comments))",
+        "(what|which) comments (are there|do i have)",
+        "(show|see|open) [me] everyone's comments",
+        "(what|see what) (did|have) (people|others|they|everyone) (comment|commented)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Show all comments"], "role": "Button", "then": {"see": ["All types"]}}
+      ],
+      "how": "Choose Show all comments at the top right.",
+      "source": "comments",
+      "checked": "page"
+    },
+    {
+      "id": "docs.comments-hide",
+      "do": "Hide the comments",
+      "say": [
+        "hide [all|the|all the|my] comments",
+        "(get|put|move) [the] comments out of (the way|sight)",
+        "(hide|get rid of|put away) [the|those|these|all the] comments (on|at) the (side|right)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Comments"], "role": "MenuItem"},
+        {"do": "press", "name": ["Hide comments"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Comments, Hide comments.",
+      "source": "comments",
+      "checked": "page",
+      "undo": "View, Comments, Expand comments."
+    },
+    {
+      "id": "docs.comments-small",
+      "do": "Show comments as small icons",
+      "say": [
+        "(minimize|shrink|collapse) [all|the|all the|my] comments",
+        "(show|turn|make) [the] comments (as|into) [small] icons"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Comments"], "role": "MenuItem"},
+        {"do": "press", "name": ["Minimize comments"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Comments, Minimize comments.",
+      "source": "comments",
+      "checked": "page",
+      "undo": "View, Comments, Expand comments."
+    },
+    {
+      "id": "docs.comments-full",
+      "do": "Show the comments in full next to the text",
+      "say": [
+        "(expand|unhide|bring back) [all|the|all the|my] comments",
+        "show [the|all] comments (in full|next to the text|beside the text)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Comments"], "role": "MenuItem"},
+        {"do": "press", "name": ["Expand comments"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Comments, Expand comments.",
+      "source": "comments",
+      "checked": "page",
+      "undo": "View, Comments, Hide comments."
+    },
+    {
+      "id": "docs.emoji",
+      "do": "React to the text with an emoji",
+      "say": [
+        "(add|put|leave) [an|a] (emoji reaction|reaction) [here|on this|to this|to this text]",
+        "react to (this|this text|the selection) [with an emoji]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert"], "role": "MenuItem"},
+        {"do": "press", "name": ["Emoji reaction"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Select the text. Choose Insert, Emoji reaction, and pick one.",
+      "source": "comments",
+      "checked": "page",
+      "needs": "the text selected"
+    },
+    {
+      "id": "docs.review",
+      "do": "Go through all suggested edits",
+      "say": [
+        "(review|check|go through|look at|see|show) [me] [all|the|all the] (suggestions|suggested edits|suggested changes)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Review suggested edits"], "role": "MenuItem", "then": {"see": ["Accept all", "Reject all"]}}
+      ],
+      "how": "Choose Tools, Review suggested edits. You accept or reject them yourself.",
+      "source": "suggest",
+      "checked": "page"
+    },
+    {
+      "id": "docs.outline",
+      "do": "Show the outline at the left",
+      "say": [
+        "+show((outline|document outline|headings list|list of headings))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem", "unless": {"see": ["Close document outline"]}},
+        {"do": "press", "name": ["Show outline"], "role": "MenuItem", "then": {"see": ["Close document outline"]}, "unless": {"see": ["Close document outline"]}}
+      ],
+      "how": "Choose View, Show outline.",
+      "source": "view",
+      "checked": "page",
+      "wrong": "It lists text that has a heading style."
+    },
+    {
+      "id": "docs.outline-hide",
+      "do": "Close the outline",
+      "say": [
+        "+hide((outline|document outline|headings list|list of headings))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Close document outline"], "role": "Button", "then": {"gone": ["Close document outline"]}}
+      ],
+      "how": "Choose Close document outline next to the outline.",
+      "source": "view",
+      "checked": "page",
+      "needs": "the outline open"
+    },
+    {
+      "id": "docs.ruler",
+      "do": "Show or hide the ruler",
+      "say": [
+        "(show|hide|toggle|bring back|turn on|turn off) [the|my] (ruler|rulers)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Show ruler"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Show ruler. It works both ways.",
+      "source": "view",
+      "checked": "page"
+    },
+    {
+      "id": "docs.marks",
+      "do": "Show or hide the marks for spaces and paragraphs",
+      "say": [
+        "(show|hide|toggle|turn on|turn off) [the|all] (non printing characters|nonprinting characters|paragraph marks|hidden characters|formatting marks|invisible characters)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Show non-printing characters"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Show non-printing characters. It works both ways.",
+      "source": "view",
+      "checked": "page"
+    },
+    {
+      "id": "docs.print-layout",
+      "do": "Show or hide the space between pages",
+      "say": [
+        "(show|hide|toggle|turn on|turn off) [the] print layout",
+        "(switch|change|go) to [the] print layout"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Show print layout"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Show print layout. It works both ways.",
+      "source": "screen",
+      "checked": "page",
+      "wrong": "It is not there in a document without pages."
+    },
+    {
+      "id": "docs.full-screen",
+      "do": "Hide the menus and the toolbar",
+      "say": [
+        "(show|make|put|view) (the document|this document|the doc|this doc) [in|on] full screen",
+        "hide the menus and [the] (toolbar|toolbars)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Full screen"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Full screen. Press Esc to get them back.",
+      "source": "screen",
+      "checked": "page",
+      "undo": "Esc"
+    },
+    {
+      "id": "docs.find",
+      "do": "Open the search box for this document",
+      "say": [
+        "(find|look for|search for) (a word|some text|text|words) [here|in here]",
+        "(search|look through) (this|the|my) (document|doc|text)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+F", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+F and type the word.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "docs.table",
+      "do": "Add a table",
+      "say": [
+        "(add|insert|put|make|create|stick|drop) [me] [a|in a] [new] table [here|in|in here|in this|to this]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert"], "role": "MenuItem"},
+        {"do": "press", "name": ["Table"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Insert, Table, then the number of columns and rows.",
+      "source": "reader",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.copy",
+      "do": "Make a copy of this document",
+      "say": [
+        "(make|create) [me] a copy of (this|the|my) (document|doc|file)",
+        "(copy|duplicate) (this|the|my) (document|doc|file)",
+        "(run off|save|get) [me] a copy of (this|the|my) (document|doc|file)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Make a copy"], "role": "MenuItem", "then": {"see": ["Copy comments and suggestions", "Copy document"]}},
+        {"do": "yours", "text": "Give it a name and a place, then choose the button to make it."}
+      ],
+      "how": "Choose File, Make a copy. Type a name, then OK.",
+      "source": "files",
+      "checked": "page"
+    },
+    {
+      "id": "docs.print",
+      "do": "Print the document",
+      "say": [
+        "print [out] (this|the|my|it) [document|doc|file|page|pages] [out]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Print"], "role": "MenuItem", "then": {"see": ["Destination"]}},
+        {"do": "yours", "text": "Check the printer and the pages, then choose Print."}
+      ],
+      "how": "Choose File, Print. Check the pages, then choose Print yourself.",
+      "source": "files",
+      "checked": "page"
+    },
+    {
+      "id": "docs.count-live",
+      "do": "Keep the word count on the screen",
+      "say": [
+        "(show|keep|display) [me] [the] word count (while i type|while typing|while i write|on the screen|on screen|all the time)",
+        "keep (counting|count of) [my|the] words [while i type]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+C", "then": {"see": ["Word count"]}},
+        {"do": "set", "name": ["Display word count while typing"], "role": "CheckBox", "on": true},
+        {"do": "yours", "text": "Choose OK."}
+      ],
+      "how": "Press Ctrl+Shift+C, check Display word count while typing, then OK.",
+      "source": "count",
+      "checked": "page"
+    },
+    {
+      "id": "docs.spacing-1-15",
+      "do": "Use 1.15 line spacing",
+      "say": [
+        "(set|change) [the] line spacing to (1.15|one point one five)",
+        "(use|make it) (1.15|one point one five) [line] (spacing|spaced)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Format"], "role": "MenuItem"},
+        {"do": "press", "name": ["Line & paragraph spacing"], "role": "MenuItem"},
+        {"do": "press", "name": ["1.15"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Format, Line & paragraph spacing, 1.15.",
+      "source": "look",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.space-after",
+      "do": "Add space after the paragraph",
+      "say": [
+        "(add|put|make) [some|a|more] space (after|below|under) (this|the|each|every) paragraph",
+        "(add|put) space between [the] paragraphs"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Format"], "role": "MenuItem"},
+        {"do": "press", "name": ["Line & paragraph spacing"], "role": "MenuItem"},
+        {"do": "press", "name": ["Add space after paragraph"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Format, Line & paragraph spacing, Add space after paragraph.",
+      "source": "look",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.borders",
+      "do": "Put a border or color around a paragraph",
+      "say": [
+        "(add|put|make|draw) [a|some] (border|borders|box|frame) (around|on|to) (this|the) (paragraph|text)",
+        "+open((borders and shading))",
+        "[a] (box|border|frame|line) around (this|the) (paragraph|text)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Format"], "role": "MenuItem"},
+        {"do": "press", "name": ["Paragraph styles"], "role": "MenuItem"},
+        {"do": "press", "name": ["Borders and shading"], "role": "MenuItem", "then": {"see": ["Border width", "Paragraph padding"]}},
+        {"do": "yours", "text": "Choose the lines and colors, then Apply."}
+      ],
+      "how": "Choose Format, Paragraph styles, Borders and shading. Set it, then Apply.",
+      "source": "look",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.section",
+      "do": "Start a new section on a new page",
+      "say": [
+        "(add|insert|put|make|start) [a|in a] [new] (section break|section) [here|on a new page]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert"], "role": "MenuItem"},
+        {"do": "press", "name": ["Break"], "role": "MenuItem"},
+        {"do": "press", "name": ["Section break (next page)"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Insert, Break, then Section break (next page).",
+      "source": "breaks",
+      "checked": "part",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "docs.share",
+      "do": "Open the window to share this document",
+      "say": [
+        "(share|sharing) (this|the|my) (document|doc|file)",
+        "+open((share window|sharing settings|share settings|sharing options|sharing window))",
+        "who (can see|can open|can edit|has access to) (this|the|my) (document|doc|file)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Share"], "role": "Button", "then": {"see": ["General access"]}},
+        {"do": "yours", "text": "Add people or change who can open it, then finish it yourself."}
+      ],
+      "how": "Choose Share at the top right. Look under General access to see who can open it.",
+      "source": "share",
+      "checked": "part",
+      "asks": "Sharing lets other people in, so you finish it yourself."
+    },
+    {
+      "id": "docs.image",
+      "do": "Add a picture",
+      "say": [
+        "(add|insert|put|drop|place|stick) [a|an|the|some|my|in a|in an] (image|picture|photo|pictures|photos|images|logo) [here|in|in here|in this|to this|into this]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert"], "role": "MenuItem"},
+        {"do": "press", "name": ["Image"], "role": "MenuItem", "then": {"see": ["Upload from computer", "Drive & Photos", "By URL"]}},
+        {"do": "yours", "text": "Choose where the picture is, then the picture."}
+      ],
+      "how": "Choose Insert, Image, then Upload from computer or another place.",
+      "source": "images",
+      "checked": "page",
+      "undo": "Ctrl+Z"
+    }
+  ]
+}

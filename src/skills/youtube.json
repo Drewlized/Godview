@@ -1,0 +1,880 @@
+{
+  "format": 1,
+  "apps": [
+    "youtube"
+  ],
+  "version": "youtube.com on a computer, 2026",
+  "language": "en-US",
+  "sources": {
+    "keys": {
+      "url": "https://support.google.com/youtube/answer/7631406",
+      "read": "2026-12-30"
+    },
+    "speed": {
+      "url": "https://support.google.com/youtube/answer/7509567",
+      "read": "2026-12-30"
+    },
+    "quality": {
+      "url": "https://support.google.com/youtube/answer/91449",
+      "read": "2026-12-30"
+    },
+    "autoplay": {
+      "url": "https://support.google.com/youtube/answer/6327615",
+      "read": "2026-12-30"
+    },
+    "history": {
+      "url": "https://support.google.com/youtube/answer/95725",
+      "read": "2026-12-08"
+    },
+    "size": {
+      "url": "https://support.google.com/youtube/answer/6052392",
+      "read": "2026-12-30"
+    },
+    "full": {
+      "url": "https://support.google.com/youtube/answer/72689",
+      "read": "2026-12-30"
+    },
+    "mini": {
+      "url": "https://support.google.com/youtube/answer/9162927",
+      "read": "2026-12-30"
+    },
+    "loop": {
+      "url": "https://support.google.com/youtube/answer/10788593",
+      "read": "2026-12-30"
+    },
+    "share": {
+      "url": "https://support.google.com/youtube/answer/57741",
+      "read": "2026-12-30"
+    },
+    "playlist": {
+      "url": "https://support.google.com/youtube/answer/57792",
+      "read": "2026-12-30"
+    },
+    "transcript": {
+      "url": "https://support.google.com/youtube/answer/15930243",
+      "read": "2026-12-30"
+    },
+    "comments": {
+      "url": "https://support.google.com/youtube/answer/6000964",
+      "read": "2026-12-30"
+    },
+    "dark": {
+      "url": "https://support.google.com/youtube/answer/7385323",
+      "read": "2026-12-30"
+    },
+    "shorts": {
+      "url": "https://support.google.com/youtube/answer/12319243",
+      "read": "2026-12-30"
+    }
+  },
+  "skills": [
+    {
+      "id": "youtube.captions",
+      "do": "Turn captions on or off",
+      "say": [
+        "+on((captions|subtitles|closed captions|cc))",
+        "+off((captions|subtitles|closed captions|cc))",
+        "take [the] (captions|subtitles) (away|off)",
+        "(show|hide|toggle|add|remove|get rid of|display|give|gimme) [me] [the] (captions|subtitles|closed captions|cc)"
+      ],
+      "steps": [
+        {"do": "key", "key": "C", "then": {"unsure": true}}
+      ],
+      "how": "Press C, or choose the CC button on the video.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Click the video once first, so that the key reaches the player."
+    },
+    {
+      "id": "youtube.back-10",
+      "do": "Go back 10 seconds",
+      "say": [
+        "(go|skip|jump|rewind|move) back [10|ten|a few|some|a couple of] seconds",
+        "(go|skip|jump) back [a bit|a little]",
+        "!rewind [it|the video|a bit|a little|10 seconds|ten seconds]",
+        "(what did|what'd) (he|she|they|you) [just] say"
+      ],
+      "steps": [
+        {"do": "key", "key": "J", "then": {"unsure": true}}
+      ],
+      "how": "Press J. The left arrow goes back 5 seconds.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Click the video once first, so that the key reaches the player."
+    },
+    {
+      "id": "youtube.forward-10",
+      "do": "Go forward 10 seconds",
+      "say": [
+        "(go|skip|jump|move) (forward|ahead) [10|ten|a few|some|a couple of] seconds",
+        "(go|skip|jump) (forward|ahead) [a bit|a little]",
+        "(fast forward|fast forward it|fast forward the video)"
+      ],
+      "steps": [
+        {"do": "key", "key": "L", "then": {"unsure": true}}
+      ],
+      "how": "Press L. The right arrow goes forward 5 seconds.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Click the video once first, so that the key reaches the player."
+    },
+    {
+      "id": "youtube.full-screen",
+      "do": "Watch full screen",
+      "say": [
+        "(make|put|show|watch|play|turn|go) [it|this|the|this video|the video] [video|player] [in|into|to] (full screen|fullscreen) [mode]",
+        "(enter|exit|leave|toggle|get out of|quit) (full screen|fullscreen) [mode]",
+        "make [the|this] video (bigger|fill the screen)"
+      ],
+      "steps": [
+        {"do": "key", "key": "F", "then": {"unsure": true}}
+      ],
+      "how": "Press F. Press F or Esc to go back.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Click the video once first, so that the key reaches the player.",
+      "undo": "F"
+    },
+    {
+      "id": "youtube.miniplayer",
+      "do": "Open the miniplayer",
+      "say": [
+        "+open((miniplayer|mini player|small player))",
+        "(watch|play|keep) [this|it|the video|this video] [playing] (in the corner|while i browse|in a small player|in the miniplayer)"
+      ],
+      "steps": [
+        {"do": "key", "key": "I", "then": {"unsure": true}}
+      ],
+      "how": "Press I. The video goes on in the corner while you browse YouTube.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Click the video once first, so that the key reaches the player.",
+      "undo": "I",
+      "tested": "github"
+    },
+    {
+      "id": "youtube.next",
+      "do": "Play the next video",
+      "say": [
+        "[play|go to|skip to|start|show] [me] [the] next (video|one|song)",
+        "[ugh|please] skip (this|the) (video|one|song)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+N", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+N.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Click the video once first, so that the key reaches the player."
+    },
+    {
+      "id": "youtube.previous",
+      "do": "Play the previous video in the playlist",
+      "say": [
+        "[play|go to|go back to|start] [the] previous (video|one|song)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+P", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+P. It works in a playlist.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Click the video once first, so that the key reaches the player."
+    },
+    {
+      "id": "youtube.faster",
+      "do": "Play faster",
+      "say": [
+        "(play|make|speed) [it|this|the|this video|the video] [video] [up] [a bit|a little] faster",
+        "speed [it|this|the video|this video] up",
+        "speed up [the|this] [video|it]",
+        "(increase|raise) [the] (playback speed|speed|video speed)",
+        "(he|she|this guy|this person|this video) (talks|is talking|speaks|is) (too|way too|so) slow [speed (it|him|her|them) up]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Period", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+> until it is fast enough.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Click the video once first, so that the key reaches the player.",
+      "undo": "Shift+Comma"
+    },
+    {
+      "id": "youtube.slower",
+      "do": "Play slower",
+      "say": [
+        "(play|make) [it|this|the|this video|the video] [video] [a bit|a little] slower",
+        "slow [it|this|the video|this video] down",
+        "slow down [the|this] [video|it]",
+        "(decrease|lower|reduce) [the] (playback speed|speed|video speed)",
+        "(he|she|this guy|this person|this video) (talks|is talking|speaks|is) (too|way too|so) fast [slow (it|him|her|them) down]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Comma", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+< until it is slow enough.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Click the video once first, so that the key reaches the player.",
+      "undo": "Shift+Period"
+    },
+    {
+      "id": "youtube.restart",
+      "do": "Start the video again",
+      "say": [
+        "(restart|replay) (the video|this video|it)",
+        "(start|play) (it|this|the|this video|the video) [video] (over|again|from the (beginning|start)|from the top)",
+        "(go|jump) [back] to the (beginning|start) [of the video|of this video]"
+      ],
+      "steps": [
+        {"do": "key", "key": "0", "then": {"unsure": true}}
+      ],
+      "how": "Press 0.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Click the video once first, so that the key reaches the player."
+    },
+    {
+      "id": "youtube.half",
+      "do": "Jump to the middle of the video",
+      "say": [
+        "(go|jump|skip|take me) [to] (half|half way|halfway|the middle|50%|50 percent) [of|through] [the|this] [video]"
+      ],
+      "steps": [
+        {"do": "key", "key": "5", "then": {"unsure": true}}
+      ],
+      "how": "Press 5. The keys 1 to 9 jump to 10% to 90%.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Click the video once first, so that the key reaches the player."
+    },
+    {
+      "id": "youtube.mute",
+      "do": "Mute or unmute the video",
+      "say": [
+        "(mute|unmute|silence) [this|the] (video|youtube|player)",
+        "(turn off|turn on) [the] (sound|audio|volume) (of|on|in|for) (this|the) video"
+      ],
+      "steps": [
+        {"do": "key", "key": "M", "then": {"unsure": true}}
+      ],
+      "how": "Press M. It works both ways.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Click the video once first, so that the key reaches the player.",
+      "undo": "M"
+    },
+    {
+      "id": "youtube.pause",
+      "do": "Pause or play the video",
+      "say": [
+        "(pause|play|resume|stop|continue|unpause) (this|the) video"
+      ],
+      "steps": [
+        {"do": "key", "key": "K", "then": {"unsure": true}}
+      ],
+      "how": "Press K. It works both ways.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Click the video once first, so that the key reaches the player.",
+      "undo": "K"
+    },
+    {
+      "id": "youtube.chapter-next",
+      "do": "Go to the next chapter",
+      "say": [
+        "[go to|skip to|jump to|play] [the] next (chapter|part|section)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Right", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Right.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Click the video once first, so that the key reaches the player."
+    },
+    {
+      "id": "youtube.chapter-previous",
+      "do": "Go to the previous chapter",
+      "say": [
+        "[go to|skip to|jump to|go back to|play] [the] previous (chapter|part|section)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Left", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Left.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Click the video once first, so that the key reaches the player."
+    },
+    {
+      "id": "youtube.frame-next",
+      "do": "Go one frame forward",
+      "say": [
+        "(go|move|step|skip|advance) [forward] (one|a|1) frame [forward|ahead]",
+        "next frame"
+      ],
+      "steps": [
+        {"do": "key", "key": "Period", "then": {"unsure": true}}
+      ],
+      "how": "Pause the video, then press the period key.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Click the video once first, so that the key reaches the player."
+    },
+    {
+      "id": "youtube.frame-previous",
+      "do": "Go one frame back",
+      "say": [
+        "(go|move|step) back (one|a|1) frame",
+        "previous frame"
+      ],
+      "steps": [
+        {"do": "key", "key": "Comma", "then": {"unsure": true}}
+      ],
+      "how": "Pause the video, then press the comma key.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Click the video once first, so that the key reaches the player."
+    },
+    {
+      "id": "youtube.speed-0-5",
+      "do": "Play at 0.5 times speed",
+      "say": [
+        "(play|watch|put|set|run) [it|this|the|this video|the video] [video|speed|playback speed] [at|to|on|in] (half|0.5|point five|0.5x) [speed]",
+        "(change|set|turn) [the] (speed|playback speed|video speed) [back] to (half|0.5|point five|0.5x) [speed]",
+        "(half|0.5|point five|0.5x) speed"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Playback speed", "Speed"]}, "in": "YouTube Video Player"},
+        {"do": "press", "name": ["Playback speed", "Speed"], "role": "MenuItem"},
+        {"do": "press", "name": ["0.5"], "role": "RadioButton", "then": {"unsure": true}}
+      ],
+      "how": "Choose the gear on the video, then Speed, then 0.5.",
+      "source": "speed",
+      "checked": "part",
+      "needs": "an open video"
+    },
+    {
+      "id": "youtube.speed-0-75",
+      "do": "Play at 0.75 times speed",
+      "say": [
+        "(play|watch|put|set|run) [it|this|the|this video|the video] [video|speed|playback speed] [at|to|on|in] (0.75|0.75x|three quarter) [speed]",
+        "(change|set|turn) [the] (speed|playback speed|video speed) [back] to (0.75|0.75x|three quarter) [speed]",
+        "(0.75|0.75x|three quarter) speed"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Playback speed", "Speed"]}, "in": "YouTube Video Player"},
+        {"do": "press", "name": ["Playback speed", "Speed"], "role": "MenuItem"},
+        {"do": "press", "name": ["0.75"], "role": "RadioButton", "then": {"unsure": true}}
+      ],
+      "how": "Choose the gear on the video, then Speed, then 0.75.",
+      "source": "speed",
+      "checked": "part",
+      "needs": "an open video"
+    },
+    {
+      "id": "youtube.speed-1-25",
+      "do": "Play at 1.25 times speed",
+      "say": [
+        "(play|watch|put|set|run) [it|this|the|this video|the video] [video|speed|playback speed] [at|to|on|in] (1.25|1.25x|one and a quarter|one point two five) [speed]",
+        "(change|set|turn) [the] (speed|playback speed|video speed) [back] to (1.25|1.25x|one and a quarter|one point two five) [speed]",
+        "(1.25|1.25x|one and a quarter|one point two five) speed"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Playback speed", "Speed"]}, "in": "YouTube Video Player"},
+        {"do": "press", "name": ["Playback speed", "Speed"], "role": "MenuItem"},
+        {"do": "press", "name": ["1.25"], "role": "RadioButton", "then": {"unsure": true}}
+      ],
+      "how": "Choose the gear on the video, then Speed, then 1.25.",
+      "source": "speed",
+      "checked": "part",
+      "needs": "an open video"
+    },
+    {
+      "id": "youtube.speed-1-5",
+      "do": "Play at 1.5 times speed",
+      "say": [
+        "(play|watch|put|set|run) [it|this|the|this video|the video] [video|speed|playback speed] [at|to|on|in] (1.5|1.5x|one and a half|one point five) [speed]",
+        "(change|set|turn) [the] (speed|playback speed|video speed) [back] to (1.5|1.5x|one and a half|one point five) [speed]",
+        "(1.5|1.5x|one and a half|one point five) speed"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Playback speed", "Speed"]}, "in": "YouTube Video Player"},
+        {"do": "press", "name": ["Playback speed", "Speed"], "role": "MenuItem"},
+        {"do": "press", "name": ["1.5"], "role": "RadioButton", "then": {"unsure": true}}
+      ],
+      "how": "Choose the gear on the video, then Speed, then 1.5.",
+      "source": "speed",
+      "checked": "part",
+      "needs": "an open video"
+    },
+    {
+      "id": "youtube.speed-1-75",
+      "do": "Play at 1.75 times speed",
+      "say": [
+        "(play|watch|put|set|run) [it|this|the|this video|the video] [video|speed|playback speed] [at|to|on|in] (1.75|1.75x|one and three quarters|one point seven five) [speed]",
+        "(change|set|turn) [the] (speed|playback speed|video speed) [back] to (1.75|1.75x|one and three quarters|one point seven five) [speed]",
+        "(1.75|1.75x|one and three quarters|one point seven five) speed"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Playback speed", "Speed"]}, "in": "YouTube Video Player"},
+        {"do": "press", "name": ["Playback speed", "Speed"], "role": "MenuItem"},
+        {"do": "press", "name": ["1.75"], "role": "RadioButton", "then": {"unsure": true}}
+      ],
+      "how": "Choose the gear on the video, then Speed, then 1.75.",
+      "source": "speed",
+      "checked": "part",
+      "needs": "an open video"
+    },
+    {
+      "id": "youtube.speed-2",
+      "do": "Play at 2 times speed",
+      "say": [
+        "(play|watch|put|set|run) [it|this|the|this video|the video] [video|speed|playback speed] [at|to|on|in] (2|2x|double|two times|twice the) [speed]",
+        "(change|set|turn) [the] (speed|playback speed|video speed) [back] to (2|2x|double|two times|twice the) [speed]",
+        "(2|2x|double|two times|twice the) speed"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Playback speed", "Speed"]}, "in": "YouTube Video Player"},
+        {"do": "press", "name": ["Playback speed", "Speed"], "role": "MenuItem"},
+        {"do": "press", "name": ["2"], "role": "RadioButton", "then": {"unsure": true}}
+      ],
+      "how": "Choose the gear on the video, then Speed, then 2.",
+      "source": "speed",
+      "checked": "part",
+      "needs": "an open video"
+    },
+    {
+      "id": "youtube.speed-normal",
+      "do": "Play at normal speed",
+      "say": [
+        "(play|watch|put|set|run) [it|this|the|this video|the video] [video|speed|playback speed] [at|to|on|in] (normal|1x|regular|default) [speed]",
+        "(change|set|turn) [the] (speed|playback speed|video speed) [back] to (normal|1x|regular|default) [speed]",
+        "(normal|1x|regular|default) speed"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Playback speed", "Speed"]}, "in": "YouTube Video Player"},
+        {"do": "press", "name": ["Playback speed", "Speed"], "role": "MenuItem"},
+        {"do": "press", "name": ["Normal"], "role": "RadioButton", "then": {"unsure": true}}
+      ],
+      "how": "Choose the gear on the video, then Speed, then Normal.",
+      "source": "speed",
+      "checked": "part",
+      "needs": "an open video"
+    },
+    {
+      "id": "youtube.quality",
+      "do": "Change the picture quality",
+      "say": [
+        "+change((quality|video quality|picture quality|resolution|video resolution))",
+        "(watch|play|show) [it|this|the video|this video] in (hd|4k|1080p|better quality|higher quality|high quality|720p)",
+        "make [the] (picture|video|quality) [look] (better|sharper|less blurry|clearer|higher)",
+        "turn [the] (quality|picture quality|video quality) (up|down)",
+        "turn (up|down) the (quality|picture quality|video quality)",
+        "[why is] (this|the) video [so|is] blurry"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Quality"]}, "in": "YouTube Video Player"},
+        {"do": "press", "name": ["Quality"], "role": "MenuItem", "then": {"see": ["Auto"]}},
+        {"do": "yours", "text": "Choose the quality you want."}
+      ],
+      "how": "Choose the gear on the video, then Quality. Not every video has every quality.",
+      "source": "quality",
+      "checked": "part",
+      "needs": "an open video"
+    },
+    {
+      "id": "youtube.autoplay-off",
+      "do": "Turn autoplay off",
+      "say": [
+        "+off((autoplay|auto play|autoplay next))",
+        "(stop|don't) [youtube] [from] (playing|play|autoplaying|starting) [the] next (video|videos) [automatically|by itself]"
+      ],
+      "steps": [
+        {"do": "set", "name": ["Autoplay is on", "Autoplay is off", "Autoplay"], "role": "Button", "on": false}
+      ],
+      "how": "Use the Autoplay switch at the bottom of the video.",
+      "source": "autoplay",
+      "checked": "part",
+      "needs": "an open video"
+    },
+    {
+      "id": "youtube.autoplay-on",
+      "do": "Turn autoplay on",
+      "say": [
+        "+on((autoplay|auto play|autoplay next))",
+        "play [the] next videos (automatically|by themselves)"
+      ],
+      "steps": [
+        {"do": "set", "name": ["Autoplay is on", "Autoplay is off", "Autoplay"], "role": "Button", "on": true}
+      ],
+      "how": "Use the Autoplay switch at the bottom of the video.",
+      "source": "autoplay",
+      "checked": "part",
+      "needs": "an open video"
+    },
+    {
+      "id": "youtube.history",
+      "do": "Open your watch history",
+      "say": [
+        "+open((history|watch history|youtube history|videos i watched|watched videos))",
+        "(what|which) (videos did i watch|did i watch) [yesterday|today|before|recently]",
+        "(find|show me) (the|a) video i watched [yesterday|today|before|earlier|recently]"
+      ],
+      "steps": [],
+      "how": "Open youtube.com/feed/history, or choose History in the menu at the left.",
+      "source": "history",
+      "checked": "part",
+      "go": "https://www.youtube.com/feed/history"
+    },
+    {
+      "id": "youtube.history-controls",
+      "do": "Open the page where history is turned off or deleted",
+      "say": [
+        "(turn off|pause|stop|delete|clear|erase|manage|wipe) [the|my|all my] (watch history|youtube history|history|youtube watch history|search history)",
+        "(turn off|pause|stop) (saving|recording) [my] [watch] history"
+      ],
+      "steps": [],
+      "how": "Open myactivity.google.com/product/youtube. Under Controls you can turn it off, and you can delete videos in the list.",
+      "source": "history",
+      "checked": "page",
+      "go": "https://myactivity.google.com/product/youtube",
+      "asks": "Deleting and turning off are your own clicks."
+    },
+    {
+      "id": "youtube.watch-later",
+      "do": "Open Watch later",
+      "say": [
+        "+open((watch later|watch later list|watch later playlist|saved for later|videos i saved))"
+      ],
+      "steps": [],
+      "how": "Open youtube.com/playlist?list=WL, or choose Watch later in the menu at the left.",
+      "source": "keys",
+      "checked": "part",
+      "go": "https://www.youtube.com/playlist?list=WL"
+    },
+    {
+      "id": "youtube.liked",
+      "do": "Open the videos you liked",
+      "say": [
+        "+open((liked videos|liked video|videos i liked|videos i like))"
+      ],
+      "steps": [],
+      "how": "Open youtube.com/playlist?list=LL, or choose Liked videos in the menu at the left.",
+      "source": "keys",
+      "checked": "part",
+      "go": "https://www.youtube.com/playlist?list=LL"
+    },
+    {
+      "id": "youtube.subscriptions",
+      "do": "Open your subscriptions",
+      "say": [
+        "+open((subscriptions|subscription feed|subs|channels i follow|channels i subscribe to))",
+        "(any|show me|what are the|see) (new videos|latest videos) from (my subscriptions|channels i follow)"
+      ],
+      "steps": [],
+      "how": "Choose Subscriptions in the menu at the left.",
+      "source": "keys",
+      "checked": "part",
+      "go": "https://www.youtube.com/feed/subscriptions"
+    },
+    {
+      "id": "youtube.playlists",
+      "do": "Open your playlists",
+      "say": [
+        "+open((playlists|youtube playlists|list of playlists))"
+      ],
+      "steps": [],
+      "how": "Choose Playlists in the menu at the left.",
+      "source": "keys",
+      "checked": "part",
+      "go": "https://www.youtube.com/feed/playlists"
+    },
+    {
+      "id": "youtube.settings-playback",
+      "do": "Open the playback settings",
+      "say": [
+        "+open((playback settings|playback and performance|caption defaults))",
+        "always (show|turn on) [the] (captions|subtitles)"
+      ],
+      "steps": [],
+      "how": "Choose your picture, Settings, then Playback and performance.",
+      "source": "keys",
+      "checked": "part",
+      "go": "https://www.youtube.com/account_playback"
+    },
+    {
+      "id": "youtube.settings-notifications",
+      "do": "Open YouTube’s notification settings",
+      "say": [
+        "+open((notification settings|youtube notifications|notifications settings))",
+        "(stop|turn off|change|manage) [the|my|all] (notifications|youtube notifications|emails) [from youtube]"
+      ],
+      "steps": [],
+      "how": "Choose your picture, Settings, then Notifications.",
+      "source": "keys",
+      "checked": "part",
+      "go": "https://www.youtube.com/account_notifications"
+    },
+    {
+      "id": "youtube.search",
+      "do": "Search YouTube",
+      "say": [
+        "(search for|search|look up|look for|find) {what} (on|in) youtube",
+        "(search for|search youtube for|look up|look for|find) [videos (about|of|on)|a video (about|of|on)|videos|me videos about] {what}"
+      ],
+      "steps": [],
+      "how": "Press the slash key and type what you want.",
+      "source": "keys",
+      "checked": "part",
+      "go": "https://www.youtube.com/results?search_query={what}",
+      "tested": "github"
+    },
+    {
+      "id": "youtube.volume-up",
+      "do": "Make the video louder",
+      "say": [
+        "(turn|crank) (up (this|the) video|(this|the) video up) [a bit|a little|a notch]",
+        "make (this|the) video [a bit|a little] louder",
+        "(turn up|raise|increase) the volume (of|on|in) (this|the) video"
+      ],
+      "steps": [
+        {"do": "key", "key": "Up", "then": {"unsure": true}}
+      ],
+      "how": "Press the up arrow. Every press adds 5%.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Click the video once first, so that the key reaches the player.",
+      "undo": "Down"
+    },
+    {
+      "id": "youtube.volume-down",
+      "do": "Make the video quieter",
+      "say": [
+        "turn (down (this|the) video|(this|the) video down) [a bit|a little|a notch]",
+        "make (this|the) video [a bit|a little] (quieter|softer)",
+        "(turn down|lower|decrease|reduce) the volume (of|on|in) (this|the) video"
+      ],
+      "steps": [
+        {"do": "key", "key": "Down", "then": {"unsure": true}}
+      ],
+      "how": "Press the down arrow. Every press takes away 5%.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Click the video once first, so that the key reaches the player.",
+      "undo": "Up"
+    },
+    {
+      "id": "youtube.back-5",
+      "do": "Go back 5 seconds",
+      "say": [
+        "(go|skip|jump|rewind|move) back (5|five) seconds"
+      ],
+      "steps": [
+        {"do": "key", "key": "Left", "then": {"unsure": true}}
+      ],
+      "how": "Press the left arrow.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Click the video once first, so that the key reaches the player."
+    },
+    {
+      "id": "youtube.forward-5",
+      "do": "Go forward 5 seconds",
+      "say": [
+        "(go|skip|jump|move) (forward|ahead) (5|five) seconds"
+      ],
+      "steps": [
+        {"do": "key", "key": "Right", "then": {"unsure": true}}
+      ],
+      "how": "Press the right arrow.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Click the video once first, so that the key reaches the player."
+    },
+    {
+      "id": "youtube.search-box",
+      "do": "Go to YouTube’s search box",
+      "say": [
+        "(go to|click|select|focus|jump to|focus on) [the] (search box|search field|youtube search|search bar)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Slash", "then": {"unsure": true}}
+      ],
+      "how": "Press the slash key.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "youtube.theater",
+      "do": "Watch in the wide player",
+      "say": [
+        "(turn on|enter|use|switch to|go to|start) (theater mode|theatre mode|theater view|theatre view)",
+        "make the (player|video) wider [but not (fullscreen|full screen)]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Theater mode", "Theater mode (t)", "Theater mode keyboard shortcut t"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose the Theater mode button at the bottom right of the video.",
+      "source": "size",
+      "checked": "page",
+      "needs": "an open video",
+      "undo": "Choose Default view in the same place."
+    },
+    {
+      "id": "youtube.default-view",
+      "do": "Go back to the normal player",
+      "say": [
+        "(turn off|exit|leave|quit|get out of) (theater mode|theatre mode|theater view|theatre view)",
+        "(switch|go) back to [the] (default view|normal player|normal view)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Default view", "Default view (t)", "Default view keyboard shortcut t"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose the Default view button at the bottom right of the video.",
+      "source": "size",
+      "checked": "page",
+      "needs": "an open video",
+      "undo": "Choose Theater mode in the same place."
+    },
+    {
+      "id": "youtube.loop",
+      "do": "Repeat this video",
+      "say": [
+        "(loop|repeat) (this|the) video [over and over|forever]",
+        "(put|keep|play) (this|the) video on (repeat|loop|a loop)"
+      ],
+      "steps": [
+        {"do": "yours", "text": "Right-click the video and choose Loop."}
+      ],
+      "how": "Right-click the video and choose Loop.",
+      "source": "loop",
+      "checked": "page",
+      "needs": "an open video",
+      "undo": "Right-click the video and choose Loop again."
+    },
+    {
+      "id": "youtube.share",
+      "do": "Open the ways to share this video",
+      "say": [
+        "+open((share menu|share options|share window))",
+        "(show|give) me the ways to share (this|the) video",
+        "(get|give) me (the|a) link (to|for) (this|the) video"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Share"], "role": "Button", "then": {"see": ["Embed"]}}
+      ],
+      "how": "Choose Share under the video. Copy puts the link on the clipboard, and Start at sets the time.",
+      "source": "share",
+      "checked": "page",
+      "needs": "an open video",
+      "asks": "Nothing is sent. Where it goes is your own choice."
+    },
+    {
+      "id": "youtube.save-playlist",
+      "do": "Save this video to a playlist",
+      "say": [
+        "(save|add|put) (this|the) video (to|in|into|on) [a|my|one of my] (playlist|playlists)",
+        "(save|add|put) (this|the) video (to|in|on) [my] watch later",
+        "save (this|the) video for later"
+      ],
+      "steps": [
+        {"do": "press", "name": ["More", "More actions"], "role": "Button", "then": {"see": ["Save"]}},
+        {"do": "press", "name": ["Save"], "role": "MenuItem", "then": {"see": ["Watch later"]}},
+        {"do": "yours", "text": "Choose the playlist, such as Watch later."}
+      ],
+      "how": "Choose More under the video, then Save, and choose the playlist.",
+      "source": "playlist",
+      "checked": "page",
+      "needs": "an open video and a signed-in account",
+      "asks": "It saves only in the playlist that you choose."
+    },
+    {
+      "id": "youtube.transcript",
+      "do": "Read what is said in this video",
+      "say": [
+        "+open((transcript|video transcript))",
+        "(read|see|show me) what is said in (this|the) video"
+      ],
+      "steps": [
+        {"do": "press", "name": ["...more", "Show more"], "role": "Button"},
+        {"do": "press", "name": ["Show transcript"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Open the description under the video and choose Show transcript. A click on a line jumps to it.",
+      "source": "transcript",
+      "checked": "part",
+      "needs": "an open video",
+      "wrong": "Some videos have no transcript."
+    },
+    {
+      "id": "youtube.comments",
+      "do": "Scroll towards the comments",
+      "say": [
+        "(go|scroll|jump|take me) [down] to the comments",
+        "(show|read) [me] the comments"
+      ],
+      "steps": [
+        {"do": "key", "key": "PageDown", "then": {"unsure": true}}
+      ],
+      "how": "Press Page Down. The comments are under the video.",
+      "source": "comments",
+      "checked": "part",
+      "needs": "an open video",
+      "wrong": "When the player has the keyboard, click an empty place of the page first."
+    },
+    {
+      "id": "youtube.shorts",
+      "do": "Watch Shorts",
+      "say": [
+        "+open((shorts|youtube shorts|shorts player))",
+        "(watch|play) [some] (shorts|youtube shorts)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Shorts"], "role": "Hyperlink", "then": {"unsure": true}}
+      ],
+      "how": "Choose Shorts in the menu at the left.",
+      "source": "shorts",
+      "checked": "page",
+      "needs": "the menu at the left, as on YouTube’s first page"
+    },
+    {
+      "id": "youtube.dark",
+      "do": "Change YouTube to dark or light",
+      "say": [
+        "(make|turn) youtube (dark|light)",
+        "(turn on|turn off|use|switch to) (dark mode|dark theme|light mode|light theme) (on|in|for) youtube",
+        "+change((youtube theme|youtube appearance))"
+      ],
+      "steps": [
+        {"do": "yours", "text": "Choose your profile picture, then Appearance, then Dark theme or Light theme."}
+      ],
+      "how": "Choose your profile picture, Appearance, then Dark theme or Light theme.",
+      "source": "dark",
+      "checked": "page"
+    }
+  ]
+}

@@ -9,13 +9,13 @@ namespace DrewOrbit;
 /// <summary>Move, minimize, maximize, restore, show or close an open app by its name, even when another app is in front.</summary>
 public static partial class Desktop
 {
-    internal sealed record NamedWindow(string Kind,string App,string? Display=null);
+    internal sealed record NamedWindow(string Kind,string App,string? Display=null,nint Window=0,bool Sure=false,System.Drawing.Point? At=null,string? Ask=null);
     internal static NamedWindow? NamedWindowGoal(string q)
     {
         if(q.Length>120 || Intent.IsDiscussion(q) || q.IndexOfAny(['"','“','”'])>=0)return null;
-        string s=Words(Actions.CommandText(q));
+        string s=Words(Actions.CommandText(q).Replace("+"," plus "));
         s=Regex.Replace(s,@"^(?:(?:um+|uh+|please|just|can you|could you|would you|let s|go ahead and|i want to|i want you to) )+| (?:please|for me|now|right now|thanks)$","");
-        if(Regex.IsMatch(s,@"\b(?:and|then|or|not|don t|never|except|without|unless|if|instead|all|every|everything|both|other windows?|tabs?|folder|file)\b"))return null;
+        if(Regex.IsMatch(s,@"\b(?:then|or|not|don t|never|except|without|unless|if|instead|all|every|everything|both|other windows?|tabs?|folder|file)\b"))return null;
         string? display=null;
         var place=Regex.Match(s,@"^(?:move|bring|put|send|shift|drag|throw) (?<app>.+?)(?: over)? (?:to|onto|on) (?<display>(?:the |my )?(?:[a-z0-9]+ ){0,2}(?:screen|monitor|display|laptop)(?: (?:number )?[a-z0-9]+)?)$");
         string kind,app;
@@ -29,6 +29,8 @@ public static partial class Desktop
         }
         else return null;
         app=Regex.Replace(Regex.Replace(app,@"^(?:(?:the|my) )+",""),@"(?: (?:window|app|application|program))+$","");
+        // "Close Command and Conquer". Any other "and" is a second request.
+        if(Regex.IsMatch(app,@"\band\b") && !(Apps.CatalogReady && Apps.Has(app)))return null;
         if(app.Length<2 || app.Split(' ').Length>4 || Regex.IsMatch(app,@"^(?:it|this|that|them|these|those|down|off|up|(?:down|off) .*|full ?screen.*|window|browser|app|application|program|settings|(?:this|that|current|active|open|last|minimi[sz]ed) .*)$"))return null;
         return new(kind,app,display);
     }
@@ -36,6 +38,7 @@ public static partial class Desktop
     // Null when the words do not name an app at all, so other routes can try.
     internal static (FoundWindow? Window,string? Missing)? FindNamed(NamedWindow request)
     {
+        if(Exactly(request) is {} exact)return (exact,null);
         var hits=new List<(nint H,uint Pid,string Type,bool Browser)>();
         // EnumWindows lists the front window first.
         foreach(var h in Windows())
@@ -44,7 +47,7 @@ public static partial class Desktop
                 GetWindowThreadProcessId(h,out uint pid);
                 string process=ProcessName(pid),type=AutomationClass(h);
                 bool browser=Browser(h);
-                if(AppWindows.NamesWindow(request.App,process,Name(h),type,browser) || Apps.MatchesProcess(request.App,(int)pid))hits.Add((h,pid,type,browser));
+                if(AppWindows.NamesWindow(request.App,process,Name(h),type,browser) || ProgramNamed(request.App,pid))hits.Add((h,pid,type,browser));
             }catch(Exception e)when(e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){}
         }
         string label=Apps.CanonicalName(request.App) ?? System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(request.App);
@@ -53,14 +56,14 @@ public static partial class Desktop
     }
     internal static string CloseQuestion(string name,int count,bool browser)=>
         (count>1?$"Close the front {name} window? {count} are open.":$"Close {name}?")+(browser?" All tabs in that window will close.":"");
-    static void SameWindow(FoundWindow w)
+    static void SameWindow(FoundWindow w,bool closes)
     {
-        if(!Candidate(w.Handle) || Check(w.Handle)!=w.Process || AutomationClass(w.Handle)!=w.Class)throw Error("That window changed. I left it alone.");
+        if(!Candidate(w.Handle) || (closes?CheckToClose(w.Handle):Check(w.Handle))!=w.Process || AutomationClass(w.Handle)!=w.Class)throw Error("That window changed. I left it alone.");
     }
     internal static WindowOutcome ApplyNamed(NamedWindow request,FoundWindow w,CancellationToken ct,Action guard)
     {
         var h=w.Handle;
-        SameWindow(w);ct.ThrowIfCancellationRequested();guard();
+        SameWindow(w,request.Kind=="close");ct.ThrowIfCancellationRequested();guard();
         bool Wait(Func<bool> done){
             for(int i=0;i<30;i++){if(done())return true;if(ct.WaitHandle.WaitOne(50))ct.ThrowIfCancellationRequested();}
             return false;
@@ -68,6 +71,8 @@ public static partial class Desktop
         switch(request.Kind)
         {
             case "close":
+                // A second request would answer "Leave site?" for the person.
+                if(w.Browser){h=BrowserWindow(h);if(BrowserAsks(h))return new(TabAsks);}
                 if(!RequestClose(h,0x10,0,0))return new("Windows declined to close "+w.Name+".");
                 // An app may ask about unsaved work, so an open window is not a failure.
                 return new(Wait(()=>!IsWindowVisible(h) || !Candidate(h))?"Closed "+w.Name+".":"I asked "+w.Name+" to close. It may be waiting for you.");
@@ -88,7 +93,7 @@ public static partial class Desktop
                 Focus(h);return new("Brought "+w.Name+" to the front.");
             default:
                 if(IsIconic(h)){ShowWindowAsync(h,9);if(!Wait(()=>!IsIconic(h)))return new("Windows did not restore "+w.Name+".");}
-                return new(Place(h,"move it to the "+request.Display,ct));
+                return new(Place(h,"move it to the "+request.Display,ct,request.At));
         }
     }
     // "Open a new tab" is one shortcut in a browser. It is never a control called "a new".
@@ -129,26 +134,32 @@ public partial class Popup
             return "Opened a new tab.";
         }
         if(WindowsControl.OnlyAsks(q) || Desktop.NamedWindowGoal(q) is not {} request)return null;
+        return await NamedWindowStep(q,request,target,token,click);
+    }
+    // Target is the window in front, which has its own close route. 0 when the request already says which window it means.
+    async Task<string?> NamedWindowStep(string q,Desktop.NamedWindow request,IntPtr target,CancellationToken token,bool click=false)
+    {
         var found=await Task.Run(()=>Desktop.FindNamed(request),token).WaitAsync(TimeSpan.FromSeconds(4),token);
         if(found is not {} result)return null;
         if(result.Window is not {} window)return result.Missing;
         // The app in front already has its own close route.
         if(request.Kind=="close" && window.Handle==target && Desktop.CloseGoal(Actions.CommandText(q).ToLowerInvariant())!=null)return null;
-        string question=request.Kind=="close"?Desktop.CloseQuestion(window.Name,window.Count,window.Browser):"";
+        // It is clear which window is meant, and its app asks about unsaved work itself.
+        string question=request.Kind=="close" && !request.Sure?Desktop.CloseQuestion(window.Name,window.Count,window.Browser):request.Ask??"";
         if(Navigate.IsChecked!=true)
-            await Review(q,question!=""?question:char.ToUpperInvariant(request.Kind[0])+request.Kind[1..]+" "+window.Name+"?","Continue",token);
+            await Review(q,question!=""?question:char.ToUpperInvariant(request.Kind[0])+request.Kind[1..]+" "+window.Name+(request.Display==null?"":" to "+Conversation.Place(request.Display))+"?","Continue",token);
         else if(question!=""){
             Ask(new(null,0,null,false,new(request,window,question)),45);
             return question;
         }
         // Nothing else asks before this one closes, and the name came as an answer over another app's sound.
-        else if(click)await Review(q,"Close "+window.Name+"?","Close",token,true);
+        else if(click && request.Kind=="close")await Review(q,"Close "+window.Name+"?","Close",token,true);
         return await RunNamedWindow(new(request,window,question),token);
     }
     async Task<string> RunNamedWindow(NamedAsk ask,CancellationToken token)
     {
         await TaskCheckpoint(token);
-        State(2,"Adjusting window");
+        State(2,"Adjusting window");Notice(ask.Window.Handle);
         var result=await Task.Run(()=>Desktop.ApplyNamed(ask.Request,ask.Window,token,RequireReadyToDispatch),token);
         if(result.Last!=null)recentMinimized=result.Last;
         return result.Reply;

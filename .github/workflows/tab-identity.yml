@@ -33,7 +33,7 @@ jobs:
           dotnet build tests/tab-identity/Chrome.csproj -c Release
           if ($LASTEXITCODE) { throw 'Browser harness build failed.' }
           $session = (Get-Process -Id $PID).SessionId
-          if (Get-Process chrome,DrewOrbit -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session) {
+          if (Get-Process chrome,Godview,DrewOrbit -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session) {
             throw 'Existing session detected. No windows were touched.'
           }
           # Keep the browser at standard user integrity so Desktop.Check runs unchanged.
@@ -42,7 +42,7 @@ jobs:
           $account = New-LocalUser -Name $name -Password (ConvertTo-SecureString $password -AsPlainText -Force)
           try {
             Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $account
-            $password | dotnet tests/tab-identity/bin/Release/net10.0-windows/Chrome.dll artifacts/program/DrewOrbit.dll $chrome $name 2>&1 |
+            $password | dotnet tests/tab-identity/bin/Release/net10.0-windows/Chrome.dll artifacts/program/Godview.dll $chrome $name 2>&1 |
               ForEach-Object { "$_" } | Tee-Object -Variable log
             if ($LASTEXITCODE) {
               $log | Select-String -Pattern 'Exception' | Select-Object -First 5 | ForEach-Object { Write-Host "::error title=Tab case::$($_.Line)" }
@@ -67,7 +67,7 @@ jobs:
         env:
           P010_RUNNER: ${{ runner.environment }}
         run: |
-          dotnet run --project tests/explorer-tabs -c Release -- artifacts/program/DrewOrbit.dll 2>&1 | ForEach-Object { "$_" } | Tee-Object -Variable log
+          dotnet run --project tests/explorer-tabs -c Release -- artifacts/program/Godview.dll 2>&1 | ForEach-Object { "$_" } | Tee-Object -Variable log
           if ($LASTEXITCODE) {
             $log | Select-String -Pattern 'Exception' | Select-Object -First 5 | ForEach-Object { Write-Host "::error title=Explorer tabs::$($_.Line)" }
             throw "Explorer tab checks failed: $LASTEXITCODE"

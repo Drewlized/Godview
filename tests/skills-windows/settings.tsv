@@ -1,0 +1,93 @@
+# app	skill	start	words	expect
+settings	settings.text-bigger	-	make the text bigger everywhere	+Text size preview
+settings	settings.scale	-	everything is too small	+Scale & layout
+settings	settings.refresh-rate	-	change refresh rate	
+settings	settings.night-light	-	my screen is too blue	
+settings	settings.hdr	-	turn on hdr	+HDR
+settings	settings.gpu-app	-	choose gpu for	+Custom settings for applications
+settings	settings.speakers	-	change sound output	+Choose where to play sound
+settings	settings.mic-choose	-	change microphone	+Microphone test
+settings	settings.mixer	-	change volume of one app	+Volume mixer
+settings	settings.stop-notifications	-	stop notifications	+Notifications from apps and other senders
+settings	settings.focus	-	set up focus	+Start focus session
+settings	settings.screen-off	-	change when screen turns off	+Screen timeout
+settings	settings.battery-saving	-	make battery last longer	+Energy saver
+settings	settings.free-space	-	free space	+Temporary files
+settings	settings.storage-sense	-	clean up temporary files automatically	+Cleanup of temporary files
+settings	settings.snap	-	stop windows from snapping	+Snap windows
+settings	settings.clipboard-history	-	turn on clipboard history	
+settings	settings.pc-name	-	change name of my computer	+Rename this PC
+settings	settings.specs	-	how much ram do i have	+Device specifications
+settings	settings.update	-	is windows up to date	+Check for updates
+settings	settings.pause-updates	-	pause updates	+Pause updates
+settings	settings.remove-update	-	remove update	+Uninstall updates
+settings	settings.active-hours	-	change active hours	+Active hours
+settings	settings.pair	-	pair headphones	+Add device
+settings	settings.add-printer	-	add printer	+Add a printer or scanner
+settings	settings.mouse-speed	-	my mouse is too fast	+Mouse pointer speed
+settings	settings.touchpad-scroll	-	my touchpad scrolls the wrong way	
+settings	settings.forget-wifi	-	forget a wi fi	
+settings	settings.hotspot	-	share my internet with my phone	
+settings	settings.network-reset	-	reset network	+Network reset
+settings	settings.wallpaper	-	change wallpaper	+Personalize your background
+settings	settings.dark-windows	-	change accent color	+Choose your mode
+settings	settings.lock-picture	-	change lock screen	+Personalize your lock screen
+settings	settings.taskbar-left	-	move start button to the left	+Taskbar items
+settings	settings.taskbar-hide	-	automatically hide taskbar	+Taskbar items
+settings	settings.start-menu	-	change start menu	+Show recently added apps
+settings	settings.uninstall	-	uninstall an app	+Filter by:
+settings	settings.default-browser	-	change default browser	+Set defaults for applications
+settings	settings.startup	-	stop apps from starting at startup	+Sort by:
+settings	settings.pin-code	-	change pin	+Ways to sign in
+settings	settings.new-user	-	add user	+Add other user
+settings	settings.clock	-	my clock is	+Time zone
+settings	settings.keyboard-language	-	add language	+Preferred languages
+settings	settings.game-mode	-	turn on game mode	
+settings	settings.pointer-size	-	make mouse pointer bigger	+Mouse pointer style
+settings	settings.animations	-	open visual effects	+Animation effects
+settings	settings.color-blind	-	i'm color blind	+Color filter preview
+settings	settings.contrast	-	turn on contrast theme	+Theme preview
+settings	settings.mono	-	i only hear one ear	+Mono audio
+settings	settings.caption-style	-	change caption style	+Caption style
+settings	settings.sticky-keys	-	stop sticky keys	+Sticky keys
+settings	settings.mic-privacy	-	which apps can use my microphone	+Microphone access
+settings	settings.camera-privacy	-	which apps can use my camera	+Camera access
+settings	settings.location	-	turn on location	+Location services
+settings	settings.virus	-	check for viruses	+Protection areas
+settings	settings.lost-laptop	-	find my lost laptop	
+settings	settings.troubleshooters	-	run troubleshooter	+Other troubleshooters
+settings	settings.reset-pc	-	factory reset my pc	+Recovery options
+settings	settings.animation-effects-on	-	turn on animation effects	on:Animation effects
+settings	settings.animation-effects-off	-	turn off animation effects	off:Animation effects
+settings	settings.transparency-on	-	turn on transparency	on:Transparency effects
+settings	settings.transparency-off	-	turn off transparency	off:Transparency effects
+settings	settings.scrollbars-on	-	turn on always visible scroll bars	on:Always show scrollbars
+settings	settings.scrollbars-off	-	turn off always visible scroll bars	off:Always show scrollbars
+settings	settings.mono-audio-on	-	turn on mono audio	on:Mono audio
+settings	settings.mono-audio-off	-	turn off mono audio	off:Mono audio
+settings	settings.color-filters-on	-	turn on color filter	on:Color filters
+settings	settings.color-filters-off	-	turn off color filter	off:Color filters
+settings	settings.sticky-on	-	turn on sticky keys	on:Sticky keys
+settings	settings.sticky-off	-	turn off sticky keys	off:Sticky keys
+settings	settings.filter-keys-on	-	turn on filter keys	on:Filter keys
+settings	settings.filter-keys-off	-	turn off filter keys	off:Filter keys
+settings	settings.toggle-keys-on	-	turn on toggle keys	on:Toggle keys
+settings	settings.toggle-keys-off	-	turn off toggle keys	off:Toggle keys
+settings	settings.dnd-on	-	turn on do not disturb	on:Do not disturb
+settings	settings.dnd-off	-	turn off do not disturb	off:Do not disturb
+settings	settings.snap-windows-on	-	turn on snap windows	on:Snap windows
+settings	settings.snap-windows-off	-	turn off snap windows	off:Snap windows
+settings	settings.hover-scroll-on	-	turn on scrolling inactive windows	on:Scroll inactive windows when hovering over them
+settings	settings.hover-scroll-off	-	turn off scrolling inactive windows	off:Scroll inactive windows when hovering over them
+settings	settings.pointer-precision-on	-	turn on enhance pointer precision	on:Enhance pointer precision
+settings	settings.pointer-precision-off	-	turn off enhance pointer precision	off:Enhance pointer precision
+settings	settings.task-view-button-on	-	turn on task view button	on:Task view
+settings	settings.task-view-button-off	-	turn off task view button	off:Task view
+settings	settings.recent-apps-on	-	turn on recently added apps	on:Show recently added apps
+settings	settings.recent-apps-off	-	turn off recently added apps	off:Show recently added apps
+settings	settings.used-apps-on	-	turn on most used apps	on:Show most used apps
+settings	settings.used-apps-off	-	turn off most used apps	off:Show most used apps
+settings	settings.hide-taskbar-on	-	turn on taskbar auto hide	on:Automatically hide the taskbar
+settings	settings.hide-taskbar-off	-	turn off taskbar auto hide	off:Automatically hide the taskbar
+settings	settings.mode-dark	-	make windows dark	value:Choose your mode=Dark
+settings	settings.mode-light	-	make windows light	value:Choose your mode=Light
