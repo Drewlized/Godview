@@ -10,7 +10,7 @@ $root=Split-Path -Parent $PSScriptRoot
 $out=New-Item -ItemType Directory -Force -Path (Join-Path $root 'artifacts/everyday')
 $work=New-Item -ItemType Directory -Path (Join-Path $root ('artifacts/everyday-build-'+[guid]::NewGuid().ToString('N').Substring(0,10)))
 Get-ChildItem (Join-Path $root 'src') -File | Copy-Item -Destination $work
-Copy-Item "$PSScriptRoot/EverydayTrial.cs","$PSScriptRoot/EverydayPractice.cs" $work
+Copy-Item "$PSScriptRoot/EverydayTrial.cs","$PSScriptRoot/EverydayPractice.cs","$PSScriptRoot/EverydayReal.cs" $work
 # Every program on GitHub's computers runs as administrator, and GODVIEW rightly refuses those.
 # Only this throwaway copy leaves that check out, and only there. The source is not changed.
 & "$PSScriptRoot/LeaveOutAdminCheck.ps1" $work
@@ -19,7 +19,7 @@ if($LASTEXITCODE){throw 'Build failed'}
 Push-Location $out
 try{
     $p=Start-Process "$work/app/Godview.exe" -ArgumentList '--disposable' -PassThru -WindowStyle Hidden
-    if(!$p.WaitForExit(2400000)){$p.Kill();Get-Content -Encoding utf8 verification.txt;throw 'The trial took more than forty minutes'}
+    if(!$p.WaitForExit(3600000)){$p.Kill();Get-Content -Encoding utf8 verification.txt;throw 'The trial took more than an hour'}
     Get-Content -Encoding utf8 verification.txt
     if((Get-Content verification.txt)[-1] -ne 'PASS everyday'){throw 'Everyday trial failed'}
 }finally{Pop-Location}
