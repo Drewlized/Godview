@@ -182,9 +182,11 @@ foreach(var (q,want) in new[]{("Work out 24 times 37","24 times 37 = 888"),("cal
     Check(One("Sum",q)==want,"Sum: "+q+" gave "+One("Sum",q));
 Check(Is("Work out 24 times 37 and write the answer in Notepad") && !Is("Work out 24 times 37") && !Is("Don't work out 24 times 37 and write the answer in Notepad"),"a sum and the place for it are a whole job");
 
-foreach(var (q,want) in new[]{("Write a reply that says I can come on Friday at 6, but don't send it","I can come on Friday at 6"),("Please type a short answer to her saying thanks, but do not send it yet","Thanks"),("Write a comment: great work, don't post it","Great work"),
+foreach(var (q,want) in new[]{("Write a reply that says I can come on Friday at 6, but don't send it","I can come on Friday at 6"),("Please type a short answer to her saying thanks, but do not send it yet","thanks"),("Write a comment: great work, don't post it","great work"),("Write a reply that says iPhone is ready, but don't send it","iPhone is ready"),
     ("Write a reply that says I can come",null),("Write a poem about rain, but don't send it",null),("Don't write a reply",null)})
     Check(One("Reply",q)==want,"Reply: "+q+" gave "+One("Reply",q));
+foreach(var (box,fits) in new[]{("Type a message to Anna",true),("Reply to Anna",true),("Add a comment to this post",true),("Message",true),("Email body",true),("Reply",true),("To",false),("Name",false),("Subject",false),("Search messages",false),("E-mail:",false),("Reply-to address",false),("Quantity",false)})
+    Check((bool)Call("WholeJob","AnswerName",box)! == fits,"A box for a reply: "+box);
 Check(Is("Write a reply that says I can come on Friday at 6, but don't send it"),"a reply for the box in front is a job");
 string Lines(params string[] l)=>string.Join("\n",l.Select(x=>"Text: "+x));
 string? Low(string goal,string lines)=>(string?)Call("WholeJob","Cheapest",goal,lines);

@@ -47,7 +47,7 @@ public partial class Popup
             // Nobody named it, and it does more than show something. One yes for ordinary steps doesn't cover that.
             if(act=="click" && found.Look!=SecondCheck.Look.Fine && (WholeJob.Acts(facts.Target) || facts.Kind is "CheckBox" or "RadioButton" || facts.Kind=="Button" && Desktop.InSettings(h)))answer=Desktop.JobStep.Ask;
             // "Are you sure?" after a step that lasts: the answer is the person's, also when the step itself was allowed.
-            if(act=="click" && job.Lasted && Regex.IsMatch(facts.Target,@"^\W*(?:yes|ok|okay|sure|continue|proceed|confirm|agree|accept|allow|replace|overwrite|do(?:n['’]t| not) save|delete|remove)\b",RegexOptions.IgnoreCase))answer=Desktop.JobStep.Ask;
+            if(act=="click" && job.Lasted && LongTask.SaysYes(facts.Target))answer=Desktop.JobStep.Ask;
             if(act=="click")pressed.Add(facts.Target);
         }
         if(act=="type" && job.Unseen(value,goal) is {} number){desc=$"I haven’t seen “{number}” in any window of this job. Type it anyway";answer=Desktop.JobStep.Ask;}

@@ -71,7 +71,7 @@ public static partial class Desktop
         }
         // Windows' own drag looks for this message itself, wherever the keyboard is.
         public void Cancel(nint window){
-            var to=source!=0?source:window;
+            var to=source!=0 && GetAncestor(source,2)==window?source:window;
             if(to==0)return;
             Post(to,0x100,27,0x00010001);Post(to,0x101,27,unchecked((nint)0xC0010001));
         }
@@ -107,8 +107,14 @@ public static partial class Desktop
                 System.Diagnostics.Process? to;lock(gate){to=helper;used=Environment.TickCount64;}
                 if(to==null)return;
                 // A helper that hangs must never hold up the mouse.
-                if(!Task.Run(()=>{to.StandardInput.WriteLine(MouseGuard.Say(hold));to.StandardInput.Flush();}).Wait(200))lock(gate)if(helper==to)helper=null;
-            }catch(Exception e)when(e is AggregateException or InvalidOperationException or IOException){lock(gate)helper=null;}
+                if(!Task.Run(()=>{to.StandardInput.WriteLine(MouseGuard.Say(hold));to.StandardInput.Flush();}).Wait(200))Drop(to);
+            }catch(Exception e)when(e is AggregateException or InvalidOperationException or IOException){System.Diagnostics.Process? bad;lock(gate)bad=helper;if(bad!=null)Drop(bad);}
+        }
+        // Ended, not only forgotten: a late "hold" would stay with it, and closing its pipe means "let go".
+        static void Drop(System.Diagnostics.Process which){
+            lock(gate)if(helper==which)helper=null;
+            try{which.Kill();}catch(Exception e)when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
+            which.Dispose();
         }
         static void End(){try{helper!.StandardInput.Close();}catch(Exception e)when(e is InvalidOperationException or IOException){}helper?.Dispose();helper=null;}
     }

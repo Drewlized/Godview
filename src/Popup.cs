@@ -1780,7 +1780,7 @@ public partial class Popup : Window
             var afterDispatch=Desktop.Measure();
             if(independentDispatch || plan.Mouse)idle.RequireInput(afterDispatch,true);
             idle=afterDispatch;
-            steps.Add(desc);job.Did(act,desc);job.Lasted=WholeJob.Lasts(act,desc);
+            steps.Add(desc);job.Did(act,desc);job.Stepped(act,WholeJob.Lasts(act,desc),h,Desktop.StillOpen);
             if(whole && act=="type")job.Worked(h,Desktop.JobApp(h),Desktop.Saves(h));
             else if(whole && act=="click" && desc.StartsWith("Click TabItem ",StringComparison.Ordinal))job.Turned(h);
             // In a job with several parts one opened link or one press is a step, not the end.

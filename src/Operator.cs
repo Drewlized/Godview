@@ -401,7 +401,7 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         token.ThrowIfCancellationRequested();
         observedCallback?.Invoke();
         string lines=LongerJobs.On && job!=null && WholeJob.Several(goal) && brain.Online==null?await Desktop.ReadPage(h,token):"";
-        job?.Saw(LongTask.Mark(observed.tree,observed.image));if(LongerJobs.On)job?.Read(h,Desktop.Name(h),lines==""?observed.tree:lines,DraftEvidence.Filter,goal);
+        job?.Saw(LongTask.Mark(observed.tree,observed.image));job?.Shown(observed.tree,h);if(LongerJobs.On)job?.Read(h,Desktop.Name(h),lines==""?observed.tree:lines,DraftEvidence.Filter,goal);
         if(mouse is {Whole:true} && steps.Count==1 && job!=null && Regex.Match(steps[0],@"^(Double-click|Right-click|Drag) \w+ (“.*”(?: onto \w+ “.*”)?) in ",RegexOptions.Singleline) is {Success:true} did){
             string what=(did.Groups[1].Value=="Drag"?"Dragged ":did.Groups[1].Value+"ed ")+Regex.Replace(did.Groups[2].Value,@"” onto \w+ “","” onto “");
             // Several items were asked for, so one is not the end.

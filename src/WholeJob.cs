@@ -141,7 +141,10 @@ internal static class WholeJob
     /// <summary>"Write a reply that says I can come on Friday, but don't send it": the words for the box. Only with the limit, or it could mean a talk about it.</summary>
     internal static string? Reply(string text)=>Limited(text) && Parts(text).Length==1 && Regex.Match(Plain(WithoutLimit(text)),"^"+Polite+
         @"(?:write|type|draft|leave|put|enter)(?: (?:him|her|them))? (?:a |an |the |my |this )?(?:(?:short|quick|polite) )?(?:reply|answer|response|message|comment)(?: (?:here|to this|to (?:him|her|them)|in (?:the|this)(?: \w+)? box))?(?:,? (?:that says|that reads|saying|with the text)|:) (?<text>.{2,600})$",Loose) is {Success:true} m &&
-        m.Groups["text"].Value.Trim().Trim('"','“','”').Trim() is {Length:>1} said && !Regex.IsMatch(said,@"[\p{Cc}\p{Cf}]")?char.ToUpper(said[0])+said[1..]:null;
+        m.Groups["text"].Value.Trim().Trim('"','“','”').Trim() is {Length:>1} said && !Regex.IsMatch(said,@"[\p{Cc}\p{Cf}]")?said:null;
+    /// <summary>A box for a reply by its name, such as "Type a message to Anna". Not the ones around it, such as To, Name or Subject.</summary>
+    internal static bool AnswerName(string label)=>Regex.IsMatch(label,@"\b(?:reply|replies|answer|response|respond|message|comment|write|body|chat)\b",Loose) &&
+        !Regex.IsMatch(label,@"\b(?:search|find|address|url|cc|bcc|subject|recipients?)\b|^\W*(?:to|name|e-?mail)\W*$",Loose);
     static readonly Regex price=new(@"^(?<name>.*?)[\s:–-]*(?<price>(?:[$€£¥]|USD|EUR|GBP)\s?(?<n>\d{1,3}(?:[ ,.]\d{3})*(?:[.,]\d{2})?|\d+(?:[.,]\d{2})?)|(?<n>\d{1,3}(?:[ ,.]\d{3})*[.,]\d{2}|\d+(?:[.,]\d{2})?)\s?(?:[€£$]|USD|EUR|GBP|kr))$",Loose);
     /// <summary>
     /// "The cheapest one": worked out from the lines of the page, because a small model compares badly. Null when a price has no name of its own,

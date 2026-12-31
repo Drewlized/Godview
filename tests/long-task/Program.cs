@@ -103,9 +103,27 @@ Check(LongTask.Mark(Tree(rows), null)is { Length: 129 } mark && !mark.Contains("
 }
 {
     // The program says "Are you sure?" and the person says no: nothing goes on by itself.
-    var job = new LongTask(); job.Saw("a"); job.Did("click", "Click Button “Delete” in Photos"); job.Lasted = true; job.Saw("b");
-    Check(!job.CanTry && !job.TryAnother("It wasn’t deleted.") && !job.Plainly("It wasn’t deleted.").Contains("looked again"), "After a step that lasts there is no second way");
-    job.Did("scroll", "Scroll down"); job.Lasted = false; Check(job.CanTry, "After an ordinary step there is");
+    var there = new HashSet<nint> { 1, 2 };
+    bool Open(nint h) => there.Contains(h);
+    LongTask Deleted(string after, nint window) {
+        var job = new LongTask(); job.Saw("a"); job.Shown("Target: Photos\n1 Button “Delete”\n2 Button “Next”", 1);
+        job.Did("click", "Click Button “Delete” in Photos"); job.Stepped("click", true, 1, Open); job.Saw("b"); job.Shown(after, window); return job;
+    }
+    const string Quiet = "Target: Photos\n1 Button “Delete”\n2 Button “Next”", Asks = "Target: Photos\n1 Button “Yes, delete”\n2 Button “No”";
+    var job = Deleted(Asks, 2);
+    Check(job.Lasted && !job.CanTry && !job.TryAnother("It wasn’t deleted.") && !job.Plainly("It wasn’t deleted.").Contains("looked again"), "After a step that lasts there is no second way");
+    foreach (string act in new[] { "scroll", "key", "switch", "open" }) { job.Did(act, act); job.Stepped(act, false, 2, Open); Check(job.Lasted && !job.CanTry, "“Are you sure?” is still remembered after " + act); }
+    job.Stepped("click", false, 2, Open); Check(job.Lasted, "A tick in the question itself does not answer it");
+    job.Shown(Quiet, 1); job.Stepped("click", false, 1, Open); Check(job.Lasted, "Work in another window does not answer it");
+    there.Remove(2); job.Stepped("click", false, 1, Open); Check(!job.Lasted && job.CanTry, "Its window is gone and an ordinary step was taken");
+    there.Add(2);
+    job = Deleted(Asks, 1); job.Stepped("click", false, 1, Open); Check(job.Lasted, "A question inside the page counts too");
+    job.Shown(Quiet, 1); Check(job.Lasted, "Only a step ends it"); job.Stepped("click", false, 1, Open); Check(!job.Lasted, "The question is gone and an ordinary step was taken");
+    job = Deleted(Quiet, 1); job.Stepped("click", false, 1, Open); Check(!job.Lasted, "No question came, and the step after it is ordinary");
+    job = Deleted("Target: Photos\nSome controls unavailable.", 1); job.Stepped("click", false, 1, Open); Check(job.Lasted, "A window that can’t be read may still ask");
+    job = Deleted(Asks, 2); job.Did("click", "Yes"); job.Stepped("click", true, 2, Open); job.Shown(Asks, 2); job.Stepped("type", false, 2, Open); Check(job.Lasted, "A second question with the same words is new");
+    foreach (string b in new[] { "Yes", "OK", "Continue anyway", "Don’t save", "Delete" }) Check(LongTask.SaysYes(b), "Says yes: " + b);
+    foreach (string b in new[] { "No", "Cancel", "Okra", "Next" }) Check(!LongTask.SaysYes(b), "Does not: " + b);
 }
 foreach (var (why, look) in new[] { ("There is no button called Red", true), ("I can't find the list", true), ("Which Maria do you mean?", false), ("Please sign in first", false), ("It asks for a password", false), ("This needs your approval", false), ("The order button was not pressed", false), ("A warning is open", false), ("The message was not sent", false), ("It was not deleted", false) })
     Check(LongTask.MayLookAgain(why) == look, "Looks again: " + why);
