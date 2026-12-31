@@ -110,8 +110,8 @@ async Task Measure(){
         await Case(normal,places[0],true,true);
         foreach(var look in five.Append(normal))await Case(look,places[0],false,false);
         // The same picture with fewer sums. If it is clearly lower than Star cloud above, GODVIEW should get it.
-        Gpu.StarTable=true;
-        try{await Case(OrbLooks.Of(OrbLooks.StarCloud),places[0],true,false,", lighter version");}finally{Gpu.StarTable=false;}
+        Gpu.StarTable=2;
+        try{await Case(OrbLooks.Of(OrbLooks.StarCloud),places[0],true,false,", lighter version");}finally{Gpu.StarTable=0;}
         await Case(OrbLooks.Of(OrbLooks.StarCloud),places[0],true,false,", again");
     }
     if(!lost){Say("");Say("Most of the drawing engine, as at full speed, big window, moving, display 1: "+string.Join(", ",heavy.OrderByDescending(h=>h.Value).Select(h=>$"{h.Key} {h.Value:0.0} %")));}

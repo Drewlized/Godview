@@ -79,14 +79,11 @@ sealed partial class Gpu : IDisposable {
             var buffer=Keep(Device.CreateBuffer(new BufferDescription(count*size,BindFlags.ShaderResource|BindFlags.UnorderedAccess,ResourceUsage.Default,CpuAccessFlags.None,ResourceOptionFlags.BufferStructured,size)));
             return prepared[file+name]=new(program,Keep(Device.CreateUnorderedAccessView(buffer)),Keep(Device.CreateShaderResourceView(buffer)));
         }
-        ID3D11ShaderResourceView? noise;
-        internal unsafe ID3D11ShaderResourceView Noise{get{
-            if(noise!=null)return noise;
-            fixed(ushort* p=Gpu.Noise()){
-                var table=Keep(Device.CreateTexture3D(new Texture3DDescription(Format.R16_UNorm,34,34,34,1,BindFlags.ShaderResource,ResourceUsage.Immutable),new SubresourceData((IntPtr)p,34*2,34*34*2)));
-                return noise=Keep(Device.CreateShaderResourceView(table));
-            }
-        }}
+        StarNoise? stars;
+        internal ID3D11ShaderResourceView Stars(float t){
+            if(stars==null)stars=Keep(new StarNoise(Device,Context,t));else stars.Follow(Context,t);
+            return stars.View;
+        }
         internal static Card Take(bool soft){
             var card=now[soft?1:0]??=new Card(soft);
             card.users++;return card;
@@ -144,7 +141,7 @@ sealed partial class Gpu : IDisposable {
         Span<float> all=stackalloc float[20];all.Clear();values.CopyTo(all);
         fixed(float* p=all)ctx.UpdateSubresource(card.Constants,0,null,(IntPtr)p,0,0);
         int design=(int)(values[6]/16);
-        if(OrbLooks.Own(design)){DrawOwn(design);Send();return;}
+        if(OrbLooks.Own(design)){DrawOwn(design,values[0]);Send();return;}
         NeedLight(true);
         ctx.OMSetRenderTargets(sceneTarget!,null);ctx.OMSetBlendState(card.Add);
         ctx.ClearRenderTargetView(sceneTarget!,new Color4(0,0,0,0));

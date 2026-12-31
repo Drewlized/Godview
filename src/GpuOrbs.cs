@@ -15,11 +15,11 @@ sealed partial class Gpu{
     // Points: a vertex program, corners of one piece, how many pieces, and strip or separate triangles.
     readonly record struct Layer(string Vertex,uint Corners,uint Pieces,bool Strip);
     readonly record struct Recipe(string Pixel,Layer[] Light);
-    // Star cloud with a table instead of sums. Only tests/orb-load turns it on, to compare the two.
-    internal static bool StarTable;
+    // Star cloud with tables instead of sums: 1 for five of its seven noises, 2 for all. Only tests/orb-load turns it on, to compare the two.
+    internal static int StarTable;
     static Recipe Of(int design)=>design switch{
         OrbLooks.Eye=>new("eyeOrb",[]),
-        OrbLooks.StarCloud=>new(StarTable?"starCloudLight":"starCloudOrb",[]),
+        OrbLooks.StarCloud=>new(StarTable==2?"starCloudTables":StarTable==1?"starCloudLight":"starCloudOrb",[]),
         OrbLooks.Storm=>new("stormOrb",[]),
         OrbLooks.Swarm=>new("grain",[new("swarm",6,15000,false)]),
         OrbLooks.Jellyfish=>new("thread",[new("jellyBell",6,96*30,false),new("jellyArms",112,45,true),new("jellyThreads",130,40,true),new("jellyHeart",194,4,true)]),
@@ -63,19 +63,9 @@ sealed partial class Gpu{
     }
     ID3D11VertexShader Corner(string name)=>card.Corner(name,Orbs);
     ID3D11PixelShader Color(string name)=>card.Color(name,Orbs);
-    // The numbers of h3 in Orbs.hlsl at the whole places from -4 to 29, for n3k.
-    internal static ushort[] Noise(){
-        const int n=34;var all=new ushort[n*n*n];
-        static float Part(float v)=>v-MathF.Floor(v);
-        for(int z=0,at=0;z<n;z++)for(int y=0;y<n;y++)for(int x=0;x<n;x++){
-            float a=Part((x-4)*.1031f),b=Part((y-4)*.1031f),c=Part((z-4)*.1031f),d=a*(c+31.32f)+b*(b+31.32f)+c*(a+31.32f);
-            all[at++]=(ushort)MathF.Round(Part((a+d+b+d)*(c+d))*65535);
-        }
-        return all;
-    }
-    void DrawOwn(int design){
+    void DrawOwn(int design,float t){
         var recipe=Of(design);string last=recipe.Pixel;
-        if(StarTable && design==OrbLooks.StarCloud)ctx.PSSetShaderResource(2,card.Noise);
+        if(StarTable>0 && design==OrbLooks.StarCloud)ctx.PSSetShaderResource(2,card.Stars(t));
         NeedLight(recipe.Light.Length>0);
         if(recipe.Light.Length>0){
             last="glow";

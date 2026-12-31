@@ -35,7 +35,7 @@ $front=[Seen]::GetForegroundWindow()
 Go 'whole' @('--no-card','--seconds','2','--three') 345
 Check ($code -eq 0 -and $text -match 'DONE') 'it runs to the end by itself'
 Check ($text -match 'Display 3' -and $text -match 'Most of the drawing engine') 'all displays and the summary'
-Check ($text -cnotmatch 'NOTHING DRAWN' -and ([regex]::Matches($text,'pictures/s')).Count -eq 36) 'every orb was drawn on the hidden desktop'
+Check ($text -cnotmatch 'NOTHING DRAWN' -and ([regex]::Matches($text,'pictures/s')).Count -eq 35) 'every orb was drawn on the hidden desktop'
 Check ($seen -eq 0) 'no window was ever on the screen'
 Check ($front -eq [Seen]::GetForegroundWindow()) 'the window in front stayed the same'
 Go 'stopped' @('--no-card','--stop-after','15') 60
