@@ -33,11 +33,16 @@ internal sealed class StopEar(OnlineRecognizer decoder):IDisposable
     /// <summary>One packet. Returns the words and their sound when a person said stop, otherwise null.</summary>
     internal (string Words,float[] Sound)? Push(float[] left,float[] sound,bool playing)
     {
-        if(!playing || left.Length==0 || Wanted?.Invoke()==false){if(stream!=null)Forget();return null;}
+        if(!playing || left.Length==0){if(stream!=null)Forget();recent.Clear();return null;}
+        if(Wanted?.Invoke()==false){
+            // Only how much of the sound is usually left. Without it, the first stop of the next task would take a second longer.
+            if(stream!=null)Forget();
+            Learn(Power(left),Power(sound));return null;
+        }
         stream??=decoder.CreateStream();
         Keep(open,left);Keep(played,sound);
         double now=Power(left),loud=Power(sound);
-        recent.Enqueue((now,loud));while(recent.Count>40)recent.Dequeue();
+        Remember(now,loud);
         pause=Math.Max(0,pause-left.Length);
         stream.AcceptWaveform(16000,left);
         while(decoder.IsReady(stream))decoder.Decode(stream);
@@ -45,7 +50,7 @@ internal sealed class StopEar(OnlineRecognizer decoder):IDisposable
         since=words==last?since+left.Length:0;last=words;
         bool said=words!="" && Says(words);
         // What is usually left of the played sound. It rises slowly, and not while something is said.
-        if(!said){double usual=now/(Played()+1e-7);leak+=(usual-leak)*(usual<leak?.02:.002);}
+        if(!said)Learn(now);
         if(said && since>=Still && since<Still+left.Length && pause==0 && Someone() && !WasPlayed()){
             var got=(End.Match(words).Groups["stop"].Value.ToLowerInvariant(),open.TakeLast(Voice).ToArray());
             pause=16000*2;Reset();return got;
@@ -59,6 +64,9 @@ internal sealed class StopEar(OnlineRecognizer decoder):IDisposable
         if(decoder.IsEndpoint(stream) || since>16000 && words!="")Reset();
         return null;
     }
+    void Remember(double now,double loud){recent.Enqueue((now,loud));while(recent.Count>40)recent.Dequeue();}
+    void Learn(double now){double usual=now/(Played()+1e-7);leak+=(usual-leak)*(usual<leak?.02:.002);}
+    void Learn(double now,double loud){Remember(now,loud);Learn(now);}
     // A stretch that is far louder than what usually remains, up to two seconds long. Returns
     // how much of the newest sound holds it, once it is over.
     int? Ended(double now)

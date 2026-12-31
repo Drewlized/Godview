@@ -45,7 +45,7 @@ internal static partial class EchoCheck
         {
             var clean=(float[])raw.Clone();long clock=Stopwatch.GetTimestamp();
             guard.Process(clean,stamp);
-            bool heard=ear.Push(guard.Open,guard.Played,guard.Playing && !guard.Useless)!=null;
+            bool heard=ear.Push(guard.Open,guard.Played,guard.Playing)!=null;
             double ms=Stopwatch.GetElapsedTime(clock).TotalMilliseconds;Ms+=ms;Slowest=Math.Max(Slowest,ms);packets++;
             late.Enqueue(raw);var same=late.Count>guard.Later?late.Dequeue():new float[raw.Length];
             if(double.IsNaN(Proof) && !guard.Aside)Proof=at;

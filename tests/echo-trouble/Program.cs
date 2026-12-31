@@ -110,7 +110,7 @@ for(int r=0;r<rows.Count;r++){
     Check(x.Worst>-5,name+": never clearly more sound than without, not even for a second");
     Check(x.Voice>-.5,name+": the person is never worse to understand");
     if(name is "Headphones" or "Windows gives no sound" or "Windows gives the sound 1 s late" or "A TV that is not this PC")Check(x.Taken<.005,name+": the microphone is left as it is");
-    if(name is "Headphones" or "Muted after 24 s")Check(x.Useless,name+": the listener for stop rests");
+    if(name is "Headphones" or "Muted after 24 s")Check(x.Useless,name+": known to be useless");
     if(name.StartsWith("Loudspeakers") || name.StartsWith("Clocks") || name is "Bluetooth speaker, 150 ms late" or "Bluetooth speaker, 300 ms late" or "Bluetooth speaker, 500 ms late" or "Speaker 800 ms late" or "Windows gives the sound 60 ms late" or "Two speakers, 200 ms apart")Check(x.Later>8,name+": most of the sound is gone");
 }
 Console.WriteLine(failed==0?"All passed":failed+" failed");return failed;

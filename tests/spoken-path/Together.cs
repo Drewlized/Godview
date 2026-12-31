@@ -55,7 +55,7 @@ partial class Popup{
                 engine.Level.Apply(block,echo?.Playing==true);
                 clean.Process(block,removed?0:voice.OutputReference.Position);feed.Removing=removed && echo!.Playing;feed.Push(block);
                 engine.OverRoom?.Reading.Wait();Settle("usual");
-                if(ear!=null && ear.Push(echo!.Open,echo.Played,echo.Playing && !echo.Useless) is {} && once.Ear(Clock.Now)){if(p.session!=null){p.StopOverRoom(true);did.Add((now,"STOP","ear"));}Settle("usual");}
+                if(ear!=null && ear.Push(echo!.Open,echo.Played,echo.Playing) is {} && once.Ear(Clock.Now)){feed.StoppedBeside();if(p.session!=null){p.StopOverRoom(true);did.Add((now,"STOP","ear"));}Settle("usual");}
             }
             feed.Dispose();ear?.Dispose();
             var used=new HashSet<int>();int stops=0,said=0,requests=0,asked=0;var how=new List<string>();var missed=new List<string>();

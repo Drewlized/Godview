@@ -33,7 +33,7 @@ internal sealed class EchoGuard
     double had,left;int proven,clear;float part;
     internal bool Aside=>proven==0;
     // With headphones or a muted loudspeaker there is nothing to take away. Trying costs next to nothing and goes on, but
-    // after twelve seconds of sound without a proof the listener for "stop" over that sound rests.
+    // after twelve seconds of sound without a proof it looks for the way of the sound less often.
     const int Tries=750; // Steps of 16 ms.
     int useless;double quickHad,quickLeft;bool worse;
     internal bool Useless=>useless>=Tries;
