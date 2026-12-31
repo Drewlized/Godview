@@ -38,8 +38,8 @@ public partial class Popup
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder name,int most);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags,int x,int y,int data,nuint extra);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
-    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h,out Edges r);
-    struct Edges{public int L,T,R,B;}
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h,out TrialEdges r);
+    struct TrialEdges{public int L,T,R,B;}
 
     sealed record Whole(string Name,string Words,Func<Task> Ready,Func<(bool Ok,string Seen)> Done);
 

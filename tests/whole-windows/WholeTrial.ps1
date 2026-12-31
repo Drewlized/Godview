@@ -59,7 +59,7 @@ try{
     foreach($k in 'HKLM:\SOFTWARE\Policies\Microsoft\Edge','HKLM:\SOFTWARE\Policies\Google\Chrome'){New-Item $k -Force | Out-Null}
     New-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' HideFirstRunExperience -Value 1 -PropertyType DWord -Force | Out-Null
     (New-Object -ComObject Shell.Application).MinimizeAll();Start-Sleep 1
-    $p=Start-Process "$work/app/DrewOrbit.exe" '--verify-typed-paint' -WorkingDirectory "$work/out" -PassThru
+    $p=Start-Process "$work/app/Godview.exe" '--verify-typed-paint' -WorkingDirectory "$work/out" -PassThru
     if(!$p.WaitForExit(4800000)){$p.Kill($true);Write-Warning 'The trial timed out'}
     $keep=New-Item -ItemType Directory -Force "$root/artifacts/whole-windows"
     Copy-Item "$work/out/*" $keep -Include '*.txt','*.json','*.jpg'

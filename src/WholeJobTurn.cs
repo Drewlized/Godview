@@ -155,7 +155,7 @@ public partial class Popup
                 for(int i=0;i<6 && shown.Split('\n').Length<12;i++){if(i>0)await Task.Delay(600,token);shown=await Desktop.ReadPage(found,token);}
                 if(shown.Split('\n').Length>=12 && WholeJob.Answers(shown,words)){
                     job.Read(found,Desktop.Name(found),shown,DraftEvidence.Filter,words);
-                    return await Operate(q,found,token,traceId,done:[searched],going:job,first:new("open",app,0,0));
+                    return await Operate(q,found,token,traceId,done:[searched],going:job,first:new("open",writer,0,0));
                 }
             }
             return await Operate(q,found,token,traceId,done:[searched],going:job);

@@ -1645,7 +1645,7 @@ public partial class Popup : Window
                     },token);
                 }
                 // A page that was still loading moved the button away, and nothing was pressed. Look again instead of ending the job.
-                catch(InvalidOperationException e) when(whole && act=="click" && !sent && !plan.Mouse && missed<2 && !token.IsCancellationRequested){
+                catch(InvalidOperationException) when(whole && act=="click" && !sent && !plan.Mouse && missed<2 && !token.IsCancellationRequested){
                     missed++;Flow(traceId,"click missed, looking again");
                     if(act=="click" && pressed.Count>0)pressed.RemoveAt(pressed.Count-1);
                     job.Tell($"This was not pressed, because the page was still moving: {desc}");

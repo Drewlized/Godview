@@ -7,7 +7,7 @@ int passed = 0, failed = 0;
 void Check(bool ok, string name) { if (ok) passed++; else { failed++; Console.WriteLine("FAIL " + name); } }
 Environment.SetEnvironmentVariable("ORBIT_LONGER_JOBS", "1");
 string folder = Path.GetFullPath(args[0]);
-var app = new Own(folder).LoadFromAssemblyPath(Path.Combine(folder, "DrewOrbit.dll"));
+var app = new Own(folder).LoadFromAssemblyPath(new[]{"Godview.dll","DrewOrbit.dll"}.Select(n=>Path.Combine(folder,n)).First(File.Exists));
 const BindingFlags Any = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
 object? Call(string type, string name, params object?[] a) => app.GetType("DrewOrbit." + type, true)!.GetMethod(name, Any, a.Select(x => x!.GetType()).ToArray())!.Invoke(null, a);
 bool Is(string q, string kind = "") => (bool)Call("WholeJob", "Is", q, kind)!;
