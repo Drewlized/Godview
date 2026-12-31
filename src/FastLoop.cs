@@ -53,6 +53,8 @@ internal interface IFastWorld{
     Task<(bool? On,string? Text)> State(KnownStep step,FastSeen at,CancellationToken token);
     // Whether the newest small window over this one only explains a button, and can't be used.
     bool OnlyTip()=>false;
+    // The window with this title is in front, and this program opened it apart from its own window.
+    bool Opened(string[] title)=>false;
     // Puts a question to the person. Returns only after a yes. Anything else ends the task.
     Task Consent(string question,string button,CancellationToken token);
     // The person does the next step. Their input is no takeover until the result is disposed.
@@ -314,7 +316,7 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
     async Task<FastWhy> Settle(KnownStep step,Proof proof,long before,bool waiting){
         long start=Active,gone=-1;
         while(true){
-            if(!await Ready())return FastWhy.WindowChanged;
+            if(!await Ready())return proof.Then?.Title is {Length:>0} opens && world.Opened(opens)?FastWhy.None:FastWhy.WindowChanged;
             long spent=Active-start,seen=inbox.Version;
             if(!proof.Any){
                 if(seen!=before && (inbox.QuietMs>=StillMs || spent>=MotionMs))return FastWhy.None;

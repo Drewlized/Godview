@@ -38,6 +38,8 @@ internal static class SkillTrial{
     delegate bool Each(nint h,nint extra);
     [DllImport("user32.dll")] static extern bool EnumWindows(Each each,nint extra);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(nint h);
+    [DllImport("user32.dll")] static extern nint GetAncestor(nint h,uint which);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(nint h,int what,out int value,int size);
 
     static readonly string Plan=Environment.GetEnvironmentVariable("SKILL_PLAN")!,Files=Environment.GetEnvironmentVariable("SKILL_FILES")!;
     static void Log(string text){text=text.Replace("\r"," ").Replace("\n"," / ");Console.WriteLine(text);File.AppendAllText("verification.txt",text+"\n");}
@@ -297,6 +299,8 @@ internal static class SkillTrial{
                 var p=new Point((int)(r.Left+r.Width/2),(int)(r.Top+r.Height/2));
                 var at=new StringBuilder(120);nint under=WindowFromPoint(p);GetClassName(under,at,120);
                 var hit=AutomationElement.FromPoint(new(p.X,p.Y));
+                DwmGetWindowAttribute(GetAncestor(under,2),14,out int cloaked,4);
+                Log($"    on top: {Process_(under)} “{Cut(Desktop.Name(GetAncestor(under,2)),40)}” cloaked {cloaked} style {GetWindowLong(GetAncestor(under,2),-20):X}");
                 Log($"    {Kind(a.Current.ControlType)} {a.Current.ClassName} {r.Left:0},{r.Top:0},{r.Right:0},{r.Bottom:0} off={a.Current.IsOffscreen} on={a.Current.IsEnabled}, there: {under:X} {at}, {Kind(hit.Current.ControlType)} “{Cut(hit.Current.Name??"",30)}” {hit.Current.ClassName}");
             }
         }catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException){Log("    "+e.GetType().Name);}
@@ -352,6 +356,8 @@ internal static class SkillTrial{
     sealed class Free:IDisposable{public void Dispose(){}}
     static async Task<string> One(Row row){
         Log($"--- {row.App} {row.Id}: “{row.Words}”");
+        // GitHub's Windows 11 opens a black window of its own now and then, in front of the program.
+        EnumWindows((w,_)=>{if(IsWindowVisible(w) && Desktop.Name(w).EndsWith(@"\wsl.exe",StringComparison.OrdinalIgnoreCase))ShowWindow(w,6);return true;},0);
         nint h=Open(row);
         string app=SkillBook.All.Single(s=>s.Id==row.Id).Apps.Contains(row.App)?row.App:row.Id.Split('.')[0];
         var front=Desktop.SkillPlace(h);

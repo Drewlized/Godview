@@ -69,6 +69,16 @@ public static partial class Desktop{
             active=front;
             return true;
         }
+        // File Explorer shows the properties of a file in a window that belongs to nobody. It only counts as the proof
+        // that the step worked. Nothing is pressed in it.
+        public bool Opened(string[] title){
+            nint front=GetForegroundWindow();
+            if(front==0 || front==window || !IsWindowVisible(front))return false;
+            GetWindowThreadProcessId(window,out uint a);GetWindowThreadProcessId(front,out uint b);
+            var kind=new System.Text.StringBuilder(120);GetClassName(front,kind,kind.Capacity);
+            string now=" "+FastScope.Words(Name(front))+" ";
+            return a==b && kind.ToString()=="#32770" && title.Any(t=>now.Contains(" "+FastScope.Words(t)+" ",StringComparison.Ordinal));
+        }
         // The window at the end of the line of owners. GetAncestor skips owners of windows that are no pop-ups.
         internal static nint OwnerOf(nint h){
             for(int i=0;i<16 && GetWindow(h,4) is var next && next!=0;i++)h=next;
