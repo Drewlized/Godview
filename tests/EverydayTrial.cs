@@ -54,10 +54,24 @@ internal static partial class EverydayTrial{
             var time=Stopwatch.StartNew();
             var desk=Desk(h);var loop=new FastLoop(desk,null,Desktop.LastingEffect,TimeProvider.System,desk);
             using var limit=new CancellationTokenSource(40_000);
-            var r=await FastTask.Run(request,new FastPlanner(desk.Screen,null,Desktop.LastingEffect,TimeProvider.System,true),loop,new(),limit.Token);
-            Log($"  “{request}”: {r.Why} {r.Done} done, {time.ElapsedMilliseconds} ms, {string.Join("; ",did)}. {loop.Tried} {desk.Trouble}");
+            var planner=new FastPlanner(desk.Screen,null,Desktop.LastingEffect,TimeProvider.System,true);
+            var r=await FastTask.Run(request,planner,loop,new(),limit.Token);
+            Log($"  “{request}”: {r.Why} {planner.No} {r.Done} done, {time.ElapsedMilliseconds} ms, {string.Join("; ",did)}. {loop.Tried} {desk.Trouble}");
         }catch(Exception e){Log($"  “{request}”: {e.GetType().Name} {e.Message}");}
         await Task.Delay(700);
+        if(did.Count==0)What(h,System.Text.RegularExpressions.Regex.Match(request,"^click ([^,]+)").Groups[1].Value);
+    }
+    // What is at the place of a control that could not be used, and what the control says about itself.
+    static void What(nint h,string name){
+        try{
+            foreach(AutomationElement a in AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,name,PropertyConditionFlags.IgnoreCase)).Cast<AutomationElement>().Take(3)){
+                var c=a.Current;var r=c.BoundingRectangle;
+                Log($"    {c.ControlType.ProgrammaticName} “{c.Name}” {r}, off screen {c.IsOffscreen}, on {c.IsEnabled}, {c.FrameworkId} {c.ClassName}, can: "+string.Join(" ",a.GetSupportedPatterns().Select(p=>p.ProgrammaticName.Replace("PatternIdentifiers.Pattern",""))));
+                if(r.IsEmpty)continue;
+                var walker=TreeWalker.RawViewWalker;var there=AutomationElement.FromPoint(new(r.Left+r.Width/2,r.Top+r.Height/2));
+                for(int i=0;i<6 && there!=null;i++,there=walker.GetParent(there))Log($"      there: {there.Current.ControlType.ProgrammaticName} “{there.Current.Name}” {there.Current.BoundingRectangle} {there.Current.ClassName}, the same {there.Equals(a)}");
+            }
+        }catch(Exception e){Log("    "+e.GetType().Name+" "+e.Message);}
     }
     static async Task Discover(){
         string songs=Directory.CreateDirectory("Practice folder").FullName;
@@ -68,8 +82,8 @@ internal static partial class EverydayTrial{
         foreach(var (name,file,arguments,title,requests) in new (string,string,string,string,string[])[]{
             ("Explorer","explorer.exe","\""+songs+"\"","Practice folder",["click View, then click List","click View, then click Details","click Sort, then click Name"]),
             ("Settings","ms-settings:about","","Settings",["click Bluetooth & devices, then click Personalization, then click Accounts","click System, then click Display","click Time & language, then click Typing"]),
-            ("Chrome settings","chrome.exe",Profile("chrome")+"--new-window chrome://settings/appearance","Settings",["click Privacy and security, then click Appearance, then click Languages"]),
-            ("Edge settings","msedge.exe",Profile("edge")+"--new-window edge://settings/appearance","Settings",[]),
+            ("Chrome settings","chrome.exe",Profile("chrome")+"--new-window about:blank","about:blank",["click Privacy and security, then click Appearance, then click Languages"]),
+            ("Edge settings","msedge.exe",Profile("edge")+"--new-window about:blank","about:blank",["click Appearance, then click Downloads","click Languages, then click Accessibility"]),
             ("Firefox","C:\\Program Files\\Mozilla Firefox\\firefox.exe","-no-remote -profile \""+Directory.CreateDirectory("profile-firefox").FullName+"\" about:preferences","Settings",["click Home, then click Search, then click General"]),
             ("7-Zip","C:\\Program Files\\7-Zip\\7zFM.exe","\""+songs+"\"","Practice folder",["click View, then click Large Icons","click View, then click Details"]),
             ("Character Map","charmap.exe","","Character Map",[]),
@@ -85,8 +99,9 @@ internal static partial class EverydayTrial{
                 for(int i=0;i<150 && h==0;i++){Thread.Sleep(100);h=Windows(title).Except(old).FirstOrDefault();}
                 if(h==0){Log("  no window called "+title+". There are: "+string.Join(", ",Windows("").Select(Desktop.Name)));continue;}
                 Thread.Sleep(3000);Front(h);
+                if(name.EndsWith("e settings",StringComparison.Ordinal)){System.Windows.Forms.SendKeys.SendWait("^l");Thread.Sleep(300);System.Windows.Forms.SendKeys.SendWait((name[0]=='C'?"chrome":"edge")+"://settings/appearance{ENTER}");Thread.Sleep(3500);}
                 await Show(h,"at first");
-                foreach(string q in requests){await Say(h,q);await Show(h,"after");}
+                foreach(string q in requests){keybd_event(27,0,0,0);keybd_event(27,0,2,0);Thread.Sleep(300);await Say(h,q);await Show(h,"after");}
             }catch(Exception e){Log("  "+e.GetType().Name+" "+e.Message);}
             finally{
                 if(h!=0){keybd_event(27,0,0,0);keybd_event(27,0,2,0);PostMessage(h,0x10,0,0);Thread.Sleep(700);}

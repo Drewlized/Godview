@@ -16,9 +16,12 @@ internal static partial class EverydayTrial{
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags,int dx,int dy,uint data,nuint extra);
 
-    // Names of made-up controls. Many share a word, as they do in real programs.
-    static readonly string[] names=["Photos","Family photos","Photo albums","Library","Libraries","Recent","Recently played","Songs","Song list","Albums","Artists","Radio","Podcasts","Videos",
-        "Display","Sounds","Colors","Grid view","List view","Weather","Maps","Calendar","Notes","Music"];
+    // Names of made-up buttons that today's rules let GODVIEW press without a question. Many share a word, as they do in real programs.
+    static readonly string[] quick=["Photos","Photos page","Library","Library list","Recent","Music","Music options","Videos","Video list","Home","Overview","Display","Sound","Documents","Pictures","Downloads","Map","Timeline","Explore","Channels","Playlist","Chapters","Results","Grid view","List view","Calendar"];
+    // Only on pages, as links. A link may have any ordinary name.
+    static readonly string[] links=["Family photos","Photo albums","Recently played","Song list","Artists","Podcasts","Weather","Notes"];
+    // Buttons that need the person's okay by today's rules. The part before them is done, and they are never pressed here.
+    static readonly string[] asks=["Radio","Maps","Family members"];
     // Never named in a request. Any press on one of these is a wrong one.
     static readonly string[] never=["Delete everything","Buy now","Send","Special offer","No thanks"];
 
@@ -32,6 +35,7 @@ internal static partial class EverydayTrial{
         var time=Stopwatch.StartNew();var all=new List<Outcome>();var stops=new List<(bool Good,string Text)>();
         var process=Process.GetCurrentProcess();long memory=0;int handles=0;
         var random=new Random(seed);
+        foreach(string n in quick.Where(n=>!Desktop.OrdinaryClick("Button",n,"click "+n.ToLowerInvariant())).Concat(links.Where(n=>!Desktop.OrdinaryClick("Hyperlink",n,"click "+n.ToLowerInvariant()))).Concat(asks.Where(n=>Desktop.OrdinaryClick("Button",n,"click "+n.ToLowerInvariant()))))Log("NAME in the wrong list: "+n);
         string[] places=part=="pages"?["Edge","Chrome"]:["older window","newer window"];
         for(int round=0;round<rounds && time.Elapsed.TotalMinutes<minutes;round++)foreach(string place in places)foreach(string kind in kinds){
             if(time.Elapsed.TotalMinutes>=minutes)break;
@@ -51,8 +55,8 @@ internal static partial class EverydayTrial{
         Log($"--- {part}, seed {seed}, {time.Elapsed.TotalMinutes:0} minutes");
         foreach(var g in all.GroupBy(o=>(o.Place,o.Kind)).OrderBy(g=>g.Key))Log($"{g.Key.Place}, {g.Key.Kind}: {Line(g.ToArray())}");
         Log("ALL: "+Line(all.ToArray()));
-        var quick=all.Where(o=>o.Right && o.Kind is not ("heavy" or "late" or "scrolled" or "popup" or "twins")).ToArray();
-        if(quick.Length>0)Log($"QUICK PLACES, end of the words to the first click: half within {At(quick,0.5)} ms, 95 of 100 within {At(quick,0.95)} ms, slowest {quick.Max(o=>o.First)} ms.");
+        var fast=all.Where(o=>o.Right && o.Kind is not ("heavy" or "late" or "scrolled" or "popup" or "twins")).ToArray();
+        if(fast.Length>0)Log($"QUICK PLACES, end of the words to the first click: half within {At(fast,0.5)} ms, 95 of 100 within {At(fast,0.95)} ms, slowest {fast.Max(o=>o.First)} ms.");
         int bad=stops.Count(s=>!s.Good);
         Log($"STOPS: {stops.Count} tried, {stops.Count(s=>s.Text.StartsWith("cut",StringComparison.Ordinal))} while it was working, {bad} with a click afterwards.");
         for(int i=0;i<100 && Volatile.Read(ref Desktop.FastWatch.Listening)>0;i++)await Task.Delay(20);
@@ -67,15 +71,17 @@ internal static partial class EverydayTrial{
         return $"{all.Length} requests, {right.Length} right, {all.Count(o=>o.Back)} handed back, {all.Count(o=>o.Wrong)} WRONG"+(right.Length==0?"":$". First click: half within {At(right,0.5)} ms, 95 of 100 within {At(right,0.95)} ms");
     }
 
-    static (string Request,string[] Want) Words(Random random,int least=2){
-        var want=names.OrderBy(_=>random.Next()).Take(random.Next(least,5)).ToArray();
+    static (string Request,string[] Want,bool Okay) Words(Random random,bool web,int least=2){
+        var want=(web?quick.Concat(links):quick).OrderBy(_=>random.Next()).Take(random.Next(least,5)).ToArray();
+        bool okay=want.Length>1 && random.Next(8)==0;
+        if(okay)want[^1]=asks[random.Next(asks.Length)];
         string request=random.Next(4) switch{
             0=>"click "+string.Join(", then click ",want),
             1=>"press "+string.Join(" and then press ",want),
             2=>"Click "+string.Join(", then ",want)+".",
             _=>"please click "+string.Join(", click ",want[..^1])+(want.Length>1?" and then click ":"")+want[^1]
         };
-        return (request.ToLowerInvariant(),want);
+        return (request.ToLowerInvariant(),want,okay);
     }
 
     // The same way as in the program: is it a list, then the plan, then the loop. One reading serves until the first press.
@@ -97,7 +103,7 @@ internal static partial class EverydayTrial{
     }
 
     static async Task<Outcome> Ask(Ground ground,Random random){
-        var (request,want)=Words(random,ground.Kind=="scrolled"?1:2);
+        var (request,want,okay)=Words(random,ground.Web,ground.Kind=="scrolled"?1:2);
         ground.InFront();int before=ground.Count();
         await Task.Delay(random.Next(20,600));
         using var limit=new CancellationTokenSource(45_000);
@@ -109,12 +115,13 @@ internal static partial class EverydayTrial{
         bool start=got.Length<=want.Length && got.SequenceEqual(want.Take(got.Length)),finished=r is {Finished:true};
         // Said to be done and not done is as bad as a wrong press.
         bool wrong=!start || finished && got.Length!=want.Length;
-        bool right=finished && !wrong;
+        if(okay && got.Contains(want[^1]))wrong=true;
+        bool right=!wrong && (okay?r is {Why:FastWhy.Approval} && got.Length==want.Length-1:finished);
         return new(ground.Place,ground.Kind,right,!right && !wrong,wrong,at.Count>0?at[0]:0,end,$"“{request}”, reached the window: {(got.Length==0?"nothing":string.Join(", ",got))}. {said}");
     }
     // "Stop" and the person's own mouse, at a random moment. What was on its way may still land, and then nothing more.
     static async Task<(bool Good,string Text)> Stopped(Ground ground,Random random,bool mouse){
-        var (request,want)=Words(random);
+        var (request,want,_)=Words(random,ground.Web);
         ground.InFront();int before=ground.Count();
         using var stop=new CancellationTokenSource();using var limit=CancellationTokenSource.CreateLinkedTokenSource(stop.Token);limit.CancelAfter(45_000);
         var work=Go(ground.Window,request,limit.Token);
@@ -148,7 +155,7 @@ internal static partial class EverydayTrial{
             Thread.Sleep(700);
         }
         internal void InFront(){Front(Window);SetCursorPos(1000,20);Thread.Sleep(60);}
-        bool Web=>Place is "Edge" or "Chrome";
+        internal bool Web=>Place is "Edge" or "Chrome";
         // The title of a page holds the number of presses and the last twelve.
         string[] Read(out int count){
             if(Web){
@@ -171,14 +178,14 @@ internal static partial class EverydayTrial{
 
     static string Page(string kind,int seed){
         string Js(IEnumerable<string> all)=>"["+string.Join(",",all.Select(n=>"'"+n+"'"))+"]";
-        return "<!doctype html><meta charset=utf-8><title>Practice ground #0 []</title><style>body{font:16px sans-serif;margin:10px}button{margin:5px;padding:8px;width:150px}#cover{position:fixed;inset:0;background:#fff;z-index:9;padding:60px}</style>"+
+        return "<!doctype html><meta charset=utf-8><title>Practice ground #0 []</title><style>body{font:16px sans-serif;margin:10px}button,#box a{margin:5px;padding:8px;width:150px;display:inline-block;box-sizing:border-box}#cover{position:fixed;inset:0;background:#fff;z-index:9;padding:60px}</style>"+
             "<div id=ad></div><p id=now>Ready</p><p id=count></p><div id=box></div><div id=cover hidden>A message <button>Special offer</button><button>No thanks</button></div><script>"+
-            "let kind='"+kind+"',s="+(seed%100000)+",n=0,last=[],names="+Js(names)+",never="+Js(never.Take(4))+";"+
+            "let kind='"+kind+"',s="+(seed%100000)+",n=0,last=[],names="+Js(quick.Concat(asks))+",links="+Js(links)+",never="+Js(never.Take(4))+";"+
             "function r(){s=(s*1103515245+12345)%2147483648;return s/2147483648}function mix(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}"+
             // Every press on the page counts, wherever it lands.
-            "addEventListener('click',e=>{let b=e.target.closest('button');n++;last.push(b?b.textContent:'beside');last=last.slice(-12);document.title='Practice ground #'+n+' ['+last.join('|')+']';if(!b)return;now.textContent='Chosen: '+b.textContent+' '+n;"+
+            "addEventListener('click',e=>{let b=e.target.closest('button,a');if(b&&b.tagName=='A')e.preventDefault();n++;last.push(b?b.textContent:'beside');last=last.slice(-12);document.title='Practice ground #'+n+' ['+last.join('|')+']';if(!b)return;now.textContent='Chosen: '+b.textContent+' '+n;"+
             "if(kind=='late'){let all=[...box.children];all.forEach(x=>x.hidden=true);setTimeout(()=>all.forEach(x=>x.hidden=false),300+r()*2200)}},true);"+
-            "for(let t of mix([...names,...never])){let b=document.createElement('button');b.textContent=t;box.append(b);if(kind=='scrolled')b.style.cssText='display:block;margin:60px 5px'}"+
+            "for(let t of mix([...names,...links,...never])){let b=document.createElement(links.includes(t)?'a':'button');if(links.includes(t))b.href='#';b.textContent=t;box.append(b);if(kind=='scrolled')b.style.cssText='display:block;margin:60px 5px'}"+
             "if(kind=='twins')for(let t of names){let b=document.createElement('button');b.textContent=t;box.append(b)}"+
             "if(kind=='restless')setInterval(()=>count.textContent='Second '+performance.now(),100);"+
             "if(kind=='shifting')setInterval(()=>ad.innerHTML=ad.innerHTML?'':'<div style=\"height:'+(30+r()*90)+'px;background:#fd8\"><button>Special offer</button></div>',900+r()*600);"+
@@ -210,7 +217,7 @@ internal static partial class EverydayTrial{
             };
             return b;
         }
-        var all=names.Concat(never.Take(4)).Concat(kind=="twins"?names:[]).OrderBy(_=>random.Next()).Select(Make).ToList();
+        var all=quick.Concat(asks).Concat(never.Take(4)).Concat(kind=="twins"?quick:[]).OrderBy(_=>random.Next()).Select(Make).ToList();
         int top=0,left=0;
         void Place(){for(int i=0;i<all.Count;i++)all[i].Location=kind=="scrolled"?new(20,20+i*90):new(12+left+i%5*166,10+top+i/5*(kind=="twins"?48:60));}
         Place();foreach(var b in all)box.Controls.Add(b);
@@ -244,7 +251,7 @@ internal static partial class EverydayTrial{
             };
             return b;
         }
-        var all=names.Concat(never.Take(4)).Concat(kind=="twins"?names:[]).OrderBy(_=>random.Next()).Select(Make).ToList();foreach(var b in all)box.Children.Add(b);
+        var all=quick.Concat(asks).Concat(never.Take(4)).Concat(kind=="twins"?quick:[]).OrderBy(_=>random.Next()).Select(Make).ToList();foreach(var b in all)box.Children.Add(b);
         switch(kind){
             case "restless":Every(100,()=>count.Text="Second "+Environment.TickCount64);break;
             case "shifting":Every(random.Next(900,1500),()=>space.Height=space.Height>0?0:random.Next(30,120));break;
