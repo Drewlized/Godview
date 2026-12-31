@@ -12,6 +12,7 @@ public partial class Popup{
         string words=AssistantAddress.Body(text);
         if(words.Length==0)return false;
         if(StopWords(words) || Steering.EndsTask(words)){Cancel(this,new());return true;}
+        bool stopped=false;StopsRoutine(words,ref stopped);if(stopped)return true;
         // "Stop that and open Notepad": stop first, then the text runs on its own.
         if(Steering.EndsTaskFirst(words)){ResetTurns();EndTurn();return false;}
         // The mouse or another window already stopped this task. A new request

@@ -31,6 +31,7 @@ public partial class Popup
         });
         token.ThrowIfCancellationRequested();
     }
+    internal void JobEscape(Action send,CancellationToken token)=>PressEscape(send,token);
     bool TakeEscape()=>cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
     // Another app took the key in that moment. Keep asking for it as long as there is something to stop.
     void KeepTakingEscape()

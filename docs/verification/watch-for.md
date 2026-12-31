@@ -37,7 +37,7 @@ Tell, bring the watched window forward, or open a folder, file, app or site by t
 `WatchForEyes.cs` and `SteadyClock.cs` need Windows. Here they only build.
 
 ## On real Windows
-These runs were of the joined version for the third series. This version for main has the same rules, eyes and trial. New here are the checkbox, `WatchForGuards.cs` (the refusals, the file number and the folder window, cut from the taught jobs) and the way the folder window is found.
+These runs were of the joined version for the third series. This version for main has the same rules, eyes and trial. New here is the checkbox. The refusals, file numbers and folder windows are those of the taught jobs and of File Explorer again.
 
 Hosted Windows (10.0.26100), the real app with real windows, once in an ordinary account that signs in by itself (OwnSession, 1600 x 900) and once in the runner's account (ThisAccount, 1024 x 768). ThisAccount switches off one protection in the test build: the check for administrator programs. OwnSession changes no protection. All windows, files and messages were made up.
 

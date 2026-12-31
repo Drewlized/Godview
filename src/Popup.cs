@@ -192,6 +192,8 @@ public partial class Popup : Window
             tray.ContextMenuStrip.Items.Add("Talk",null,(_,_)=>Reveal(true));
             tray.ContextMenuStrip.Items.Add("Stop",null,(_,_)=>TaskAction("--stop"));
             tray.ContextMenuStrip.Items.Add("Stop and hide",null,(_,_)=>TaskAction("--hide"));
+            var myJobs=tray.ContextMenuStrip.Items.Add("My jobs",null,(_,_)=>OpenJobs());
+            tray.ContextMenuStrip.Opening+=(_,_)=>myJobs.Visible=NewParts.Jobs || NewParts.Routines;
             tray.ContextMenuStrip.Items.Add("Settings",null,(_,_)=>TaskAction("--settings"));
             tray.ContextMenuStrip.Items.Add("Quit",null,(_,_)=>Close());
         }
@@ -434,7 +436,7 @@ public partial class Popup : Window
     {
         pendingChoice=null;interruptedTask=null;pick=null;conversation.DropChoice();
         SettleEarly(null);
-        ForgetWindowsTurn();
+        ForgetWindowsTurn();ForgetJobs();
         lastSpoken=null;ForgetReplies();
         EndLive();
         EndTurn();
@@ -668,7 +670,8 @@ public partial class Popup : Window
                 token.ThrowIfCancellationRequested();
                 windowsAsked=windowsAsked with{Click=SpokenTurnNeedsClick};
                 if(string.IsNullOrWhiteSpace(text)){Home("I couldn’t make out any words","Nothing was changed");noWords=true;return;}
-                var said=SpokenRepair.Resolve(text);
+                // "No, set the volume to 20" answers an open question about a routine.
+                var said=windowsAsked.Job?.Routine!=null?new(SpokenRepair.Kind.Same,text):SpokenRepair.Resolve(text);
                 if(said.Kind==SpokenRepair.Kind.Withdrawn){Home("Request cleared","Nothing was changed");return;}
                 if(said.Kind is SpokenRepair.Kind.Unclear or SpokenRepair.Kind.Unfinished){Home("I couldn’t tell what to change","Nothing was changed");unclear=text;return;}
                 text=said.Text;
@@ -691,30 +694,41 @@ public partial class Popup : Window
             if(!check && !fieldMode && !conversationOnly && request!=1 && fromMic && !mine && await DictationTurn(q,token) is string writingReply){
                 predictions.Reset();TraceStep("dictated writing");Caption(writingReply);return;
             }
-            // What a page or a video says is not a request, also when the person repeats it.
-            if(!mine && !check && !fieldMode && !conversationOnly && request==0 && guess==null && pick==null && pendingChoice==null){
+            // What a page or a video says is not a request, also when the person repeats it. An answer about a job and a step of a routine aren't new requests.
+            // If the words were no answer, they are a new request, and it is looked at then.
+            bool pageCheck=!mine && !check && !fieldMode && !conversationOnly && request==0 && guess==null && pick==null && pendingChoice==null,jobFirst=JobHearsFirst(windowsAsked,token);
+            async Task<bool> OnlyPage(){
                 // A yes to "Do you want me to press Enter?" makes it a request like any other.
                 if(await PageYes(q,windowsAsked,token) is string order){text=q=order;windowsAsked=nothingOpen with{Click=windowsAsked.Click};TraceStep("answer to a question about the page");}
                 if(PageAsks(q) is string notYours){
                     predictions.Reset();TraceStep("only the page asked");
-                    Thread(q,notYours);if(Live)Caption(notYours);return;
+                    Thread(q,notYours);if(Live)Caption(notYours);return true;
                 }
-                q=PageSays.Request(q);
+                q=PageSays.Request(q);return false;
             }
+            if(pageCheck && !jobFirst && await OnlyPage())return;
             BarBegins(q);
             // The bar gets its turn to draw first. What follows can keep this thread busy for a moment.
             // From here on another request waits for this one, and "stop" meets a task that is under way.
             if(!check && !fieldMode){State(2,"Thinking");await Dispatcher.Yield(DispatcherPriority.Loaded);token.ThrowIfCancellationRequested();}
             // Before anything that would do the second half of the sentence now.
-            if(!mine && due==null && !check && !fieldMode && !conversationOnly && request!=1 && !AssistantAddress.Discussion(q) && await WheneverTurn(q,windowsAsked,token) is string wheneverReply){
+            if(!mine && due==null && !check && !fieldMode && !conversationOnly && request!=1 && windowsAsked.Job==null && jobWatch==null && !RoutineOwns(token) && !AssistantAddress.Discussion(q) && await WheneverTurn(q,windowsAsked,token) is string wheneverReply){
                 predictions.Reset();TraceStep("every time");panel?.Leave(true);
                 Thread(q,wheneverReply);if(Live)Caption(wheneverReply);return;
             }
+            // First, so words said while it watches, and answers about a job or routine, never become a memory or a request.
+            // "Continue" after a later task was interrupted means that task.
+            if(!check && !fieldMode && !conversationOnly && request!=1 && !(interruptedTask!=null && windowsAsked.Job==null && jobWatch==null && TakeoverResume.Asked(q)) && await JobTurn(q,target,windowsAsked,token) is string jobReply){
+                predictions.Reset();TraceStep("shown job");
+                await SayJob(q,jobReply,token);return;
+            }
+            windowsAsked=windowsAsked with{Job=null};
+            if(pageCheck && jobFirst && !RoutineOwns(token) && await OnlyPage())return;
             bool across=!mine && request==0 && AcrossTakes(q,target);
             // Several presses in this window stay together, because a later button may only be there after an earlier one.
             bool presses=!mine && !across && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) && await KnownPresses(q,target,token);
             // "Open Chrome, go to YouTube and make it louder" runs as three requests, one after the other.
-            if(!mine && !across && !presses && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) &&
+            if(!mine && !across && !presses && !RoutineOwns(token) && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) &&
                 await SplitRequest(q,fromMic,turn,windowsAsked.Click,token) is string firstPart){
                 mine=true;partList=parts;text=q=firstPart;TraceStep("several requests");
                 BarBegins(q);
@@ -1459,7 +1473,7 @@ public partial class Popup : Window
                 catch(Voice.Hushed){TraceStep("hushed");}
                 catch(Exception) when(!token.IsCancellationRequested){Question.Text="Playback unavailable · check audio settings";}
             }
-            else if(read && Speak.IsChecked==true && pendingTurns.Count==0 && speakerPending==0 && heard=="" && await MaySpeak(token))
+            else if(read && Speak.IsChecked==true && !RoutineQuiet && pendingTurns.Count==0 && speakerPending==0 && heard=="" && await MaySpeak(token))
             {
                 try{await ReadAloud(answer,token,StillToSay(answer));}
                 catch(Voice.Hushed){TraceStep("hushed");}
@@ -1467,7 +1481,7 @@ public partial class Popup : Window
             }
         }
         catch(Exception) when(token.IsCancellationRequested){
-            TraceStep("cancelled");HistoryEnded(traceId,TaskOutcome.Stopped);
+            routineCut=true;TraceStep("cancelled");HistoryEnded(traceId,TaskOutcome.Stopped);
             // Nothing else has started. Say how far the sentence got.
             if(partList!=null && session==null){if(ReferenceEquals(parts,partList))parts=null;Caption(partList.Stopped()+partList.UnderWay);}
         }
@@ -1476,8 +1490,10 @@ public partial class Popup : Window
             HistoryEnded(traceId,TaskOutcome.Stopped);
             bool queued=pendingTurns.Count>0;
             if(!EndForTakeover(current))return;
-            TraceStep("input takeover");TraceStep(StepLog.Reason(ex));RecordStop(ex);
-            string message=(partList?.Broken(ex.Message)??ex.Message)+(queued?" I cleared queued requests.":"")+OfferContinue();
+            TraceStep("input takeover");TraceStep(StepLog.Reason(ex));RecordStop(ex);routineTakeover=true;
+            string offer=OfferContinue();
+            if(routineActing!=null){interruptedTask=null;offer="";} // The routine says itself how to go on.
+            string message=(partList?.Broken(ex.Message)??ex.Message)+(queued?" I cleared queued requests.":"")+offer;
             Thread(text??"Voice input",message);
             if(Live)Caption(message);
         }

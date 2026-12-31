@@ -140,9 +140,13 @@ public partial class Popup{
     static bool NewScreen(string words,string prior){const string screen=@"(?i)\b(?:screen|monitor|display)\b";return Regex.IsMatch(words,screen) && !Regex.IsMatch(prior,screen);}
     partial void DropLateWindowsAnswer(long spokenAt);
     partial void AnswerWindowsTurn(string words,ref string prior);
+    partial void AsksAboutRoutine(ref bool asks);
+    partial void StopsRoutine(string words,ref bool stopped);
+    partial void RoutineTakenBack();
     // Stop everything pending, but remember what a bare target would replace.
     void TakeBackSpeech(){
         string prior=priorSpeech;interruptedTask=null;
+        RoutineTakenBack();
         CutReply();
         ResetTurns();
         EndTurn();
@@ -153,6 +157,7 @@ public partial class Popup{
     void SubmitSpeech(string words,Desktop.Pointing? point,int id){
         string transcript=words;
         if(session!=null && Steering.EndsTask(words)){Cancel(this,new());return;}
+        bool stopped=false;StopsRoutine(words,ref stopped);if(stopped)return;
         // While live mode runs, the microphone also hears the PC's own voices. Only stopping gets through.
         if(liveModeRuns && id>=0){if(StopWords(words))Cancel(this,new());else Flow(id,"not used while live mode runs");return;}
         // Typed requests have negative ids. They also wait behind a step review,
@@ -164,8 +169,11 @@ public partial class Popup{
         if(!active)AnswerWindowsTurn(words,ref prior);
         // The answer to an open question is compared with the question, so it stays as it was said.
         bool answering=false;Answering(ref answering);
-        string once=answering?words:PlainSpeech.Restart(words,PlainName);
-        var turn=SpokenRepair.Resolve(once,prior,active,replacementExpected);
+        // An open question about a routine hears the words as they were said. Only hesitations are taken out.
+        bool asks=false;if(!active)AsksAboutRoutine(ref asks);
+        string once=answering || asks?words:PlainSpeech.Restart(words,PlainName);
+        var turn=asks?SpokenRepair.Resolve(words):SpokenRepair.Resolve(once,prior,active,replacementExpected);
+        if(asks && turn.Kind!=SpokenRepair.Kind.Rewritten)turn=new(SpokenRepair.Kind.Same,words);
         // "Open the second tab. Open the second tab." is one request. Restart has joined it already, so Resolve finds nothing left
         // to repair and the joined words would be lost. "Next, next" is meant twice, and Resolve never joined that.
         if(turn.Kind==SpokenRepair.Kind.Same && once!=words && SpokenRepair.Resolve(words,prior,active,replacementExpected).Kind==SpokenRepair.Kind.Rewritten)turn=turn with{Kind=SpokenRepair.Kind.Rewritten};

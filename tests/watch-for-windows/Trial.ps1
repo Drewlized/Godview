@@ -29,6 +29,9 @@ Update-Source Person.cs '    static string Title(IntPtr h)' '    internal static
 Update-Source Person.cs 'throw new Exception("unknown "+a[0]);' 'return TrialPractice.Act(a);'
 Update-Source DelayTurn.cs '        if(IsVisible && session==null && !modal)Caption(message);' '        told.Add(message);
         if(IsVisible && session==null && !modal)Caption(message);'
+# What a step really answered, so that a step the routine couldn't confirm can be understood.
+Update-Source RoutineTurn.cs '            var (how,why)=RoutineRun.Read(routineSaid??Answer.Text);' '            System.IO.File.AppendAllText("verification.txt","  step · "+step+" · "+Regex.Replace(routineSaid??Answer.Text,"[\r\n]+"," / ")+"\n");
+            var (how,why)=RoutineRun.Read(routineSaid??Answer.Text);'
 if($ThisAccount){
     # Without User Account Control every program of this account counts as an administrator's.
     Update-Source Desktop.cs '    static bool StandardUser(uint pid)' '    static bool StandardUser(uint pid)=>true;

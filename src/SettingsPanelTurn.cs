@@ -149,6 +149,7 @@ public partial class Popup
                 new SwitchRow("Remember what I ask you to",()=>!memoryOff,UseMemory,"Off: nothing new is kept, and nothing kept is used"){Words="memory",
                     AskOn=new("Turn on my memory? I keep only what you ask me to remember.","Turn on")},
                 new ButtonRow("Memory and rules",()=>"Open",()=>OpenMemory(this,new()),"See and delete what I keep because you asked",true){Words="memory|memory window|rules"},
+                new ButtonRow("Taught jobs",()=>"Open",()=>OpenJobs(),"See, rename or delete what you showed once",true){Show=()=>NewParts.Jobs,Words="taught jobs? (?:list|window)|list of taught jobs"},
                 new ButtonRow("Hand tracking",()=>"Open",()=>Camera(this,new()),"Uses the camera",true),
                 new SwitchRow("Very large AI for hard questions",()=>brain.LargeAllowed,v=>{AllowLarge(v);ModelInfo();},"27B, its own download. Fills most of a 16 GB graphics card"){Words="very large (?:ai|model)|large (?:ai|model)",
                     AskOn=new("Use the very large AI for hard questions? It needs about 14 GB of disk and most of a 16 GB graphics card, and only answers if it’s on this PC.","Use it",true)},

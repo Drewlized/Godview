@@ -63,6 +63,13 @@ partial class Popup{
     }
     Task last=Task.CompletedTask;string answer="";
     // Questions from everyday requests, in place of the windows and files they would touch.
+    // One open question about a routine.
+    sealed record JobOpen(string Question);
+    bool jobTurn=>true;bool JobListening=>false;
+    Task<string?> JobAnswer(string q,JobOpen? open,CancellationToken token){
+        if(open==null || WindowsControl.YesNo(Actions.CommandText(q)) is not bool yes)return Task.FromResult<string?>(null);
+        if(yes)Did("job step");return Task.FromResult<string?>(yes?"Done.":"Stopped.");
+    }
     sealed record NamedAsk(string Question);
     Task<string> RunNamedWindow(NamedAsk ask,CancellationToken token){Did("closed");return Task.FromResult("Closed.");}
     // The files stand-in records what would open.
@@ -346,6 +353,7 @@ partial class Popup{
             if(blocked){Is(p.CodeHint.Text==ClickHint,"approve hint: "+at);p.Click();await p.Settle();Is(step.IsCompletedSuccessfully,"approve by click: "+at);}
             // Every other question that a yes can answer.
             foreach(var (what,say,ask) in new (string,string,Func<Popup,WindowsOpen>)[]{
+                ("a question about a routine","yes",_=>new(null,0,null,false,Job:new("Send?"))),
                 ("closing an app","yes",_=>new(null,0,null,false,new NamedAsk("Close Word?"))),
                 ("an everyday step","yes",x=>new(null,0,null,false,Each:new("Press Enter?",_=>{x.Did("pressed");return Task.FromResult("Pressed.");}))),
                 ("opening a found file","the first one",_=>new(null,0,null,false,Files:TwoFiles())),
@@ -458,7 +466,7 @@ partial class Popup{
         Is(ClickFirst(nothingOpen with{Click=true,Attach=new("Attach “plan.pdf” to “Letter”?")},"no")==null,"attaching can be refused by voice");
         foreach(string yes in new[]{"yes","yes please","go ahead","attach it","put it in"})Is(ClickFirst(nothingOpen with{Click=true,Shot=new("Attach this picture?")},yes) is (_,"Attach"),yes+" from an unsure voice needs a click before a picture is attached");
         foreach(string no in new[]{"no","sure","again","the whole window"})Is(ClickFirst(nothingOpen with{Click=true,Shot=new("Attach this picture?")},no)==null,no+" attaches no picture, so it needs no click");
-        string[] tried=["Own","Ask","Window","Pages","Fix","Named","Files","Each","CloseWhat","Click","Direct","Attach","Shot"];
+        string[] tried=["Own","Ask","Window","Pages","Fix","Named","Files","Each","CloseWhat","Click","Direct","Attach","Shot","Job"];
         var kinds=typeof(WindowsOpen).GetProperties().Select(p=>p.Name).Where(n=>n!="EqualityContract").ToArray();
         foreach(var kind in kinds.Except(tried))Is(false,"a new kind of question, "+kind+", needs a line in the click checks");
         // Until then it needs a click for any answer but no. IntPtr 7 stands for a question no rule knows.

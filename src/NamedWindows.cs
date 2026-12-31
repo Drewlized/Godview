@@ -81,7 +81,9 @@ public static partial class Desktop
                 ShowWindowAsync(h,6);
                 return Wait(()=>IsIconic(h))?new("Minimized "+w.Name+".",new(h,w.Process,w.Class,Environment.TickCount64)):new("I couldn’t verify that "+w.Name+" was minimized.");
             case "maximize":
-                Focus(h);ct.ThrowIfCancellationRequested();
+                // Windows can keep another app in front. Making this one larger doesn’t need the keyboard.
+                try{Focus(h);}catch(InvalidOperationException e) when(StopReasons.Of(e)==StopReason.WindowsRefused){}
+                ct.ThrowIfCancellationRequested();
                 ShowWindowAsync(h,3);
                 return new(Wait(()=>IsZoomed(h))?"Maximized "+w.Name+".":"I couldn’t verify that "+w.Name+" was maximized.");
             case "restore":

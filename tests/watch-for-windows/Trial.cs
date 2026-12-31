@@ -259,6 +259,40 @@ public partial class Popup{
                 Check(watchFor.Count==0 && reply.Contains("private"),"it refuses",reply);
                 await Person("close","Practice chat");
             });
+            await Part("14 A reminder rings on time",async()=>{
+                long asked=Now;string reply=await Say("remind me in one minute to stretch");
+                var item=waiting.Items.FirstOrDefault();
+                Check(item!=null,"it is on the list",reply);
+                if(item==null)return;
+                await Until(()=>item.State==WaitingState.Ringing,100000);
+                double late=(DateTimeOffset.UtcNow-item.Due).TotalSeconds;
+                Check(item.State==WaitingState.Ringing && late<3,"it rings within three seconds of its time",$"{late:0.0} s late, {(Now-asked)/1000.0:0.0} s after it was asked");
+                waiting.Remove(item);WaitingChanged();
+            });
+            await Part("15 A routine made by talking",async()=>{
+                foreach(string open in new[]{"File Explorer","Google Chrome"})await Person("close",open);
+                Log("  apps: "+Apps.Catalog(""));
+                Press(RoutineSwitch);await Task.Delay(100);Check(NewParts.Routines && File.Exists(Path.Combine(Folder,"routines.txt")),"the checkbox turns routines on, and that is kept");
+                // Notepad and Calculator are Windows 11 packages, and this computer has the old ones.
+                string reply=await Say("When I say practice time, open File Explorer and Google Chrome, maximize Google Chrome, open Bluetooth settings and set the volume to 30.");
+                Check(reply.Contains("Should I save it?") && reply.Contains("5. "),"it says the steps back",reply);
+                Check((await Person("title","File Explorer"))=="","nothing runs before it is saved");
+                reply=await Say("yes");Check(reply.StartsWith("Saved."),"saved",reply);
+                async Task<string> Routine(string words){
+                    long from=Now;await Say(words);
+                    if(!await Until(()=>routine==null && session==null,120000))throw new Exception("the routine has no end");
+                    await Task.Delay(100);Log($"  routine · {Now-from} ms · {Answer.Text}");return Answer.Text;
+                }
+                reply=await Routine("practice time");
+                Check((await Person("title","File Explorer"))!="" && (await Person("title","Google Chrome"))!="","both apps are open",await Person("titles"));
+                // This computer has no sound device. That step has to be named, and the others still done.
+                Check(reply.Contains("4 of 5 steps") && Regex.IsMatch(reply,"“set the volume to 30” didn’t work|couldn’t confirm “set the volume to 30”") || reply.Contains("all 5 steps"),"it tells how it went",reply);
+                reply=await Say("change practice time");reply=await Say("remove the volume");reply=await Say("yes");Check(reply.StartsWith("Saved."),"changed",reply);
+                reply=await Routine("start practice time");Check(reply.Contains("all 4 steps"),"without that step everything is done",reply);
+                reply=await Say("what routines do I have");Check(reply.Contains("1 routine: “practice time”"),"the list",reply);
+                await Say("forget practice time");reply=await Say("yes");Check(reply.Contains("deleted"),"forgotten",reply);
+                await Person("close","File Explorer");await Person("close","Google Chrome");await Person("close","Settings");
+            });
         }catch(Exception e){failed++;Log("FAIL "+part+": "+e);}
         finally{
             try{await Clean();}catch(Exception){}

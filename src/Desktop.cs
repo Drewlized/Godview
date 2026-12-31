@@ -1674,7 +1674,7 @@ public static partial class Desktop
                 }
                 if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object select)) { SelectOnce(a,(SelectionItemPattern)select,ValidateClick); return; }
                 // A button that only opens its menu, such as the three dots in Chrome.
-                if(item.Kind is "Button" or "SplitButton" && a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out object opens)){
+                if(item.Kind is "Button" or "SplitButton" or "Hyperlink" && a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out object opens)){
                     var menu=(ExpandCollapsePattern)opens;
                     if(menu.Current.ExpandCollapseState==ExpandCollapseState.Expanded)throw Error("That is already open.");
                     if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){

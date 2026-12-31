@@ -97,7 +97,7 @@ public partial class Popup
     bool FreeForWaiting
     {
         get{
-            if(!loaded || modal || standby || session!=null || startingWait || mode is not (0 or 1) || Options.IsVisible || heard!="" || speakerPending!=0 ||
+            if(!loaded || modal || standby || routine!=null || session!=null || startingWait || mode is not (0 or 1) || Options.IsVisible || heard!="" || speakerPending!=0 ||
                pendingTurns.Count>0 || pausedTask!=null || possibleStop!=null || QuestionOpen)return false;
             try{return unchecked((uint)Environment.TickCount-Desktop.Measure().At)>=1000 && !Desktop.InputHeld();}
             catch(InputTakeoverException){return false;}

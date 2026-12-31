@@ -28,7 +28,7 @@ for(int i=0;i<5;i++){k=i==0?new():k;Check(k.Run() && k.App==i+1 && k.Owned,"seve
 string code=File.ReadAllText(Path.Combine(Root(),"src","OwnEscapeTurn.cs"));
 Check(code.Contains("finally{if(!cancelKey)KeepTakingEscape();}") && code.Contains("if(!go)Cancel(this,new());"),"the window keeps both promises");
 foreach(string file in Directory.GetFiles(Path.Combine(Root(),"src"),"*.cs"))
-    Check(!System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(file),@"Send\(\s*\[?\s*Key\((?:27|0x1B)\b"),Path.GetFileName(file)+" sends no Esc past this rule");
+    Check(!System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(file),@"(?<!=>escape\(\(\)=>\{RequireFocus\(h\);)Send\(\s*\[?\s*Key\((?:27|0x1B)\b"),Path.GetFileName(file)+" sends no Esc past this rule");
 Console.WriteLine($"PASS {passed} own Esc checks");
 
 static string Root(){

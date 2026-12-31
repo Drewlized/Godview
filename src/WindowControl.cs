@@ -40,6 +40,13 @@ public static partial class Desktop
         return null;
     }
 
+    // The open window of the named browser, when another app is in front.
+    internal static (NamedWindow Request,FoundWindow Window)? Elsewhere(nint target,string kind,string app){
+        if(target!=0 && Candidate(target) && ProcessName(Check(target))==app)return null;
+        var named=new NamedWindow(kind,app switch{"chrome"=>"google chrome","msedge"=>"microsoft edge",_=>app});
+        return FindNamed(named) is {Window:{} window}?(named,window):null;
+    }
+
     internal sealed record WindowMemory(nint Handle,uint Process,string Class,long Time){
         internal bool Fresh(long now)=>now-Time is >=0 and <90000;
     }
@@ -140,6 +147,9 @@ public partial class Popup{
         deadline.CancelAfter(TimeSpan.FromSeconds(8));
         var ct=deadline.Token;
         var last=recentMinimized;
+        // "Maximize Chrome" names its window, so it doesn't have to be in front.
+        if(request is {App:{} app,Kind:not "reopen"} && !(request.Kind=="restore" && last?.Fresh(Environment.TickCount64)==true) &&
+            await Task.Run(()=>Desktop.Elsewhere(target,request.Kind,app),ct).WaitAsync(ct) is {} named)return await RunNamedWindow(new(named.Request,named.Window,""),token);
         Notice(request.Kind=="restore" && !request.Current && last?.Fresh(Environment.TickCount64)==true && Desktop.ReadWindow(last.Handle) is {Min:true}?last.Handle:target);
         var result=await Task.Run(()=>Desktop.ChangeWindow(target,request,last,ct,RequireReadyToDispatch),ct).WaitAsync(ct);
         token.ThrowIfCancellationRequested();
