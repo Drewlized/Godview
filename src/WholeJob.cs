@@ -205,7 +205,7 @@ internal static class WholeJob
         if(act=="key")return Regex.IsMatch(desc,@"\b(?:enter|delete|backspace|return)\b",Loose);
         if(act!="click")return false;
         string label=Regex.Match(desc,"“(.*?)”").Groups[1].Value;
-        return label=="" || Desktop.LastingClick(desc) || Desktop.LastingEffect(label) || Acts(label);
+        return label=="" || Desktop.LastingEffect(label) || Desktop.UnclearCommand(Regex.Match(desc,@"^Click (\w+)").Groups[1].Value,label) || Acts(label);
     }
 
     /// <summary>"The details from my note" and a form: the person named both ends.</summary>
