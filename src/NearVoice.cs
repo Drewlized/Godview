@@ -168,6 +168,11 @@ internal sealed class NearVoice
         var closer=new float[4800+to-from+8000];Array.Copy(sound,from,closer,4800,to-from);
         return closer;
     }
+    /// <summary>A part of this sentence is the same person's.</summary>
+    internal static void Follow(float[] whole,float[] part){if(StoodOut(whole))cut.AddOrUpdate(part,part);if(Unheard(whole))unheard.AddOrUpdate(part,part);}
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<float[],object> unheard=new();
+    /// <summary>Another app plays, but this microphone doesn't hear it. So the voice in it is the person's.</summary>
+    internal static bool Unheard(float[] sound)=>unheard.TryGetValue(sound,out _);
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<float[],object> freed=new();
     /// <summary>What this PC played was taken out of this sentence, all the way through.</summary>
     internal static bool Freed(float[] sound)=>freed.TryGetValue(sound,out _);
@@ -190,7 +195,17 @@ internal sealed class NearVoice
     internal int Loud{get;private set;}
     /// <summary>The sentence without what only the softer voice said. Empty when the person said nothing.</summary>
     internal float[] Mine(float[] sound){
-        CutBefore=CutAfter=Loud=0;if(Alone)return sound;
+        CutBefore=CutAfter=Loud=0;
+        if(playing>=94 && Known){
+            // Another app has played for three seconds, and next to the person's words the microphone hears nothing of it: headphones.
+            int still=0,heard=0;
+            for(int i=0,since=Own+1,m=Math.Min(count,recent.Length);i<m;i++){
+                float r=At(i);since=r>=Usual!()*Least?0:since+1;
+                if(since>Own && (i<Own || i+Own>=m || At(i+Own)<Usual!()*Least)){if(r>Math.Max(.0015,Usual!()*.02))heard++;else still++;}
+            }
+            if(still>=60 && heard<=still*.1)unheard.AddOrUpdate(sound,this);
+        }
+        if(Alone)return sound;
         int n=sound.Length/Block;if(n<4)return sound;
         var level=new double[n];
         for(int i=0;i<n;i++){double s=0;for(int j=i*Block;j<(i+1)*Block;j++)s+=sound[j]*sound[j];level[i]=Math.Sqrt(s/Block);}

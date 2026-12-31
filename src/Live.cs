@@ -1231,7 +1231,7 @@ public partial class Popup
                 if(owner==null && readFull==null && voice.Language=="en" && !AnswerExpected && Beside.Louder(samples) is {} part){
                     var front=samples[part.From..part.To];string alone=await Refine(front,token);
                     if(!StillOwned(owner,epoch,token))return;
-                    if(Beside.Own(streaming,refined,alone,part.Far) is {} live){Flow(id,"softer voice left out");samples=front;refined=alone;streaming=words=live;}
+                    if(Beside.Own(streaming,refined,alone,part.Far) is {} live){Flow(id,"softer voice left out");NearVoice.Follow(samples,front);samples=front;refined=alone;streaming=words=live;}
                 }
                 // Both readings get the same help with names, so a near miss in one doesn't look like a disagreement.
                 var names=Apps.SpokenNames();

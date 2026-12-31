@@ -77,12 +77,14 @@ public partial class Popup
         // The video was taken out of the microphone, and this is the person's own loudness. Nothing is left to doubt.
         // But a sentence with a "stop" in it that already counted is loud because of that stop. Its other words can be the video's.
         if(playing && own && NearVoice.Freed(samples) && Now-roomStopped>=2500)playing=false;
+        // A sentence with a stop that already counted is no proof here either.
+        bool apart=playing && Now-roomStopped>=2500 && NearVoice.StoodOut(samples),person=own && (apart || playing && NearVoice.Unheard(samples)),likely=apart && !KnowsVoice;
         bool answers=AnswerExpected,named=AssistantAddress.SaysName(words);
-        if(MeantForMe.Decide(words,answers,named,playing,soft,session!=null,ownLoudness:own)){meantAt=Now;return true;}
+        if(MeantForMe.Decide(words,answers,named,playing,soft,session!=null,ownLoudness:own,person:person,likely:likely)){meantAt=Now;return true;}
         // "The other one" counts for a while after a request or GODVIEW's own answer. Only words like that: a video
         // that GODVIEW just started talks in the same seconds. What gets in here never makes the while longer.
         if(meantAt>0 && !far && Now-Math.Max(meantAt,voice.OutputReference.LastSound)<20000 &&
-            MeantForMe.Decide(words,answers,named,playing,soft,session!=null,soonAfter:true,ownLoudness:own))return true;
+            MeantForMe.Decide(words,answers,named,playing,soft,session!=null,soonAfter:true,ownLoudness:own,person:person,likely:likely))return true;
         // A yes that comes after its question ran out does nothing. The rest of that sentence is over with it.
         if(session==null && mode!=4 && !answers)DropWaitingParts();
         return false;

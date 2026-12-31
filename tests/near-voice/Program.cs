@@ -106,6 +106,12 @@ foreach(bool bits in new[]{false,true}){
     int kept=n.Mine(x).Length/512;Check(awake==0 && kept<45,$"clicks that echo removal leaves aren't words and don't keep a sentence open ({awake}, {kept} blocks)");
 }
 var block=tv[..512];Check(Level(alone.N.Quieted(block,false))<Level(block)*.05,"the live reader gets it turned down");
+// Another app plays, but the microphone hears only the person: headphones. Over loudspeakers it hears the video.
+foreach(bool heard in new[]{false,true}){
+    var x=Room(150).Concat(Talk(30,.05f,6)).Concat(Room(20)).ToArray();if(heard)x=Add(x,Talk(200,.009f,5));
+    var n=new NearVoice{Usual=()=>.06f,Playing=()=>true};for(int i=0;i<x.Length;i+=512){var b=x[i..(i+512)];n.Hear(b,Level(b));}
+    var last=x[^(60*512)..];Check(NearVoice.Unheard(n.Mine(last))==!heard,heard?"a video that the microphone hears is no headphones":"with headphones the voice is the person's");
+}
 // What is far too soft for a word goes from the front and the back. The words in between stay as they are.
 {
     var words=Talk(40,.05f,6,5);var x=Talk(20,.003f,2).Concat(words).Concat(Talk(20,.003f,4)).ToArray();var c=NearVoice.Closer(x)!;

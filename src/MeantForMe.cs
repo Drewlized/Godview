@@ -13,7 +13,7 @@ namespace DrewOrbit;
 internal static class MeantForMe
 {
     const RegexOptions Options=RegexOptions.CultureInvariant;
-    internal static bool Decide(string words,bool answersAQuestion,bool namedGodview,bool otherAppPlays,bool softerThanUsual,bool taskRunning,bool soonAfter=false,bool ownLoudness=false)
+    internal static bool Decide(string words,bool answersAQuestion,bool namedGodview,bool otherAppPlays,bool softerThanUsual,bool taskRunning,bool soonAfter=false,bool ownLoudness=false,bool person=false,bool likely=false)
     {
         if(!otherAppPlays && !softerThanUsual || answersAQuestion || namedGodview)return true;
         string said=Plain(words);
@@ -26,6 +26,10 @@ internal static class MeantForMe
         if(first!="" && Text.IsMatch(first))said=first;
         if(!ownLoudness && Story(words,taskRunning))return false;
         if(Known(said) || taskRunning && Halt.IsMatch(said) || soonAfter && Again.IsMatch(said))return true;
+        // At their usual loudness, and clearly in front of the video: this is the person. Only what sounds like nothing but a film is left out.
+        if(person)return Score(said)>=-5;
+        // Clearly in front of the video, but how loud the person usually is isn't known yet: the first requests after a start.
+        if(likely && !softerThanUsual)return Score(said)>=-2.1 && !Exclaimed.IsMatch(said);
         double least=otherAppPlays && softerThanUsual?-.6:-1.4;
         // During a task a person also says short things about it: "no, the blue one".
         if(taskRunning && said.Split(' ').Length<=6 && !(otherAppPlays && softerThanUsual))least-=.75;

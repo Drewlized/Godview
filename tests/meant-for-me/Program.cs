@@ -45,6 +45,14 @@ foreach(string q in new[]{"And that's why she never came back to the village.","
 int requests=Read(Lines("unseen-requests.txt")).Count(l=>Tv(l)),talk=Read(Lines("unseen-talk.txt")).Count(l=>!Tv(l));
 Console.WriteLine($"Unseen lines over another app's sound: {requests} of 300 requests pass, {talk} of 300 talk lines are stopped.");
 Check(requests>=285 && talk>=234,"No worse than when it was measured");
+// Clearly in front of the video at the usual loudness: the person. In front of it with the loudness unknown: most likely the person.
+bool Person(string q)=>MeantForMe.Decide(q,false,false,true,false,false,ownLoudness:true,person:true);
+bool Likely(string q,bool softer=false)=>MeantForMe.Decide(q,false,false,true,softer,false,likely:true);
+foreach(string q in new[]{"Hello?","What do you see?","Sign me in.","Accept the cookies.","Come on, click it.","Click the link below.","Let me see the comments.","Subscribe to this channel."})Check(Person(q),$"“{q}” from the person counts over a video");
+foreach(string q in new[]{"Hello?","What do you see?","Sign me in.","Accept the cookies."})Check(Likely(q) && !Tv(q),$"“{q}” counts in front of a video before the loudness is known");
+foreach(string q in new[]{Film,"And that's why she never came back to the village."})Check(!Person(q) && !Likely(q),$"“{q}” is a film however loud it is");
+Check(!Likely("Hello?",true),"A softer voice gets nothing extra");
+Check(Read(Lines("unseen-requests.txt")).Count(Person)>=296,"Nearly every unseen request of the person counts");
 var clock=System.Diagnostics.Stopwatch.StartNew();for(int i=0;i<2000;i++)Tv("so what I usually do here is open the layers panel "+i);
 Check(clock.ElapsedMilliseconds<2000,$"One decision takes well under a millisecond ({clock.ElapsedMilliseconds/2000d} ms)");
 Console.WriteLine($"{count-failed} passed, {failed} failed");
