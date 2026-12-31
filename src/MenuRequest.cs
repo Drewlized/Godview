@@ -43,6 +43,8 @@ internal sealed record MenuRequest(string[] Steps,string? Point=null,string Near
     /// <param name="cmd">The words after Actions.CommandText. Never words of a model or of the screen.</param>
     internal static MenuRequest? Read(string cmd)
     {
+        // "The file menu is too long" only tells something.
+        if(Asked.Of(cmd)==Asked.Kind.Told)return null;
         // "Go to view, then downloads, in Steam".
         var where=Regex.Match(cmd,$@"^(?<rest>.+?),? in (?<app>{Program})[.! ]*$",Options);
         return where.Success && ReadHere(where.Groups["rest"].Value) is {} here?here with{In=where.Groups["app"].Value}:ReadHere(cmd);

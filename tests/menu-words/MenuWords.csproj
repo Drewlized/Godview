@@ -5,5 +5,5 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
-  <ItemGroup><Compile Include="../../src/MenuRequest.cs" /><Compile Include="../../src/EntryWords.cs" /><Compile Include="../../src/DrawnLabel.cs" /><Compile Include="../../src/MenuChecks.cs" /><Compile Include="../../src/SinceAsked.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../src/MenuRequest.cs" /><Compile Include="../../src/Asked.cs" /><Compile Include="../../src/EntryWords.cs" /><Compile Include="../../src/DrawnLabel.cs" /><Compile Include="../../src/MenuChecks.cs" /><Compile Include="../../src/SinceAsked.cs" /></ItemGroup>
 </Project>
