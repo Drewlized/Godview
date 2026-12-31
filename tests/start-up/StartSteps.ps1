@@ -63,7 +63,7 @@ try{
         $temper=$i -eq 0 ? 'first' : $i -le $Warm ? 'warm' : 'cold'
         if($temper -eq 'cold'){$said=[Memory]::Forget();if($said -ne '0 0'){"standby list: $said"}}
         $lines=Start-One $kind $what
-        foreach($line in $lines | Where-Object{$_ -match 'FAIL'}){$bad++;"$temper $kind $what`: $line"}
+        foreach($line in $lines | Where-Object{$_ -cmatch 'FAIL'}){$bad++;"$temper $kind $what`: $line"}
         $key="$temper|$what|$kind";if(!$all[$key]){$all[$key]=[Collections.Generic.List[object]]::new()};$all[$key].Add($lines)
     }}}
     foreach($temper in 'first','warm','cold'){foreach($what in $First){foreach($kind in $Kinds){
