@@ -255,6 +255,7 @@ internal static class VirtualPointerTest
             }
             throw new Exception("Missing wide control label: "+caption);
         }
+        MeasureCrop(log);
         var wideBefore=await Wide(10,"Show recent projects");
         var wideAfter=await Wide(11,"Open project details");
         if(wideAfter.Bounds!=wideBefore.Bounds || wideAfter.Frame.Image==wideBefore.Frame.Image ||
@@ -262,6 +263,50 @@ internal static class VirtualPointerTest
                new CancellationToken(true))!="")
             throw new Exception("Stale or canceled wide control hint accepted");
         File.AppendAllText(log,$"\nWIDE width={wideAfter.Bounds.Width} stable=1 stale-refused=1 fresh=1");
+    }
+
+    // Same offset and size as a wide command. Compare equal regions so neither
+    // implementation wins by finding an early difference. Excludes image decoding.
+    static void MeasureCrop(string log){
+        var area=new Rectangle(5,3,330,45);
+        foreach(var format in new[]{System.Drawing.Imaging.PixelFormat.Format24bppRgb,System.Drawing.Imaging.PixelFormat.Format32bppArgb}){
+            using var oldImage=new Bitmap(341,54,format);
+            using var newImage=new Bitmap(341,54,format);
+            using(var g=Graphics.FromImage(oldImage))g.Clear(Color.Navy);
+            using(var g=Graphics.FromImage(newImage))g.Clear(Color.Navy);
+            bool Rows()=>Symbols.SamePixels(oldImage,newImage,area,default);
+            bool Scalar(){
+                for(int y=area.Top;y<area.Bottom;y++)
+                    for(int x=area.Left;x<area.Right;x++)
+                        if(oldImage.GetPixel(x,y)!=newImage.GetPixel(x,y))return false;
+                return true;
+            }
+            newImage.SetPixel(area.Right,area.Top,Color.Yellow);
+            if(!Rows() || !Scalar() || Symbols.SamePixels(oldImage,newImage,area,new CancellationToken(true)) ||
+               Symbols.SamePixels(oldImage,newImage,new Rectangle(12,3,330,45),default))
+                throw new Exception("Crop bounds, padding or cancellation mismatch");
+            int xLast=area.Right-1,yLast=area.Bottom-1;
+            var normal=oldImage.GetPixel(xLast,yLast);
+            newImage.SetPixel(xLast,yLast,format==System.Drawing.Imaging.PixelFormat.Format32bppArgb
+                ?Color.FromArgb(254,normal):Color.FromArgb(normal.R,normal.G,normal.B+1));
+            if(Rows() || Scalar())throw new Exception("Last pixel change missed");
+            newImage.SetPixel(xLast,yLast,normal);
+            if(!Rows())throw new Exception("Recovered crop refused");
+            long Sample(Func<bool> compare){
+                long start=Stopwatch.GetTimestamp();
+                if(!compare())throw new Exception("Equal control pixels were rejected");
+                return Stopwatch.GetTimestamp()-start;
+            }
+            long[] scalar=new long[31],rows=new long[31];
+            for(int i=0;i<rows.Length;i++){
+                if(i%2==0)scalar[i]=Sample(Scalar);
+                rows[i]=Sample(Rows);
+                if(i%2!=0)scalar[i]=Sample(Scalar);
+            }
+            Array.Sort(scalar);Array.Sort(rows);
+            double Us(long ticks)=>ticks*1000000d/Stopwatch.Frequency;
+            File.AppendAllText(log,FormattableString.Invariant($"\nCROP {format} 330x45 n=31 scalar_us_p50={Us(scalar[15]):F2} scalar_us_p95={Us(scalar[29]):F2} rows_us_p50={Us(rows[15]):F2} rows_us_p95={Us(rows[29]):F2}"));
+        }
     }
 
     internal static void Run()

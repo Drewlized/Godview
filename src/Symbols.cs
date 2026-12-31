@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.IO;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.Collections.Generic;
 using System.Windows.Automation;
 namespace DrewOrbit;
@@ -48,9 +49,45 @@ internal static class Symbols{
     }
     // Compare the control in the original unmarked frame with the same
     // crop now. A clock or animation elsewhere need not invalidate it.
-    static Bitmap? MatchingCrop(Desktop.Snapshot prior,Desktop.Snapshot now,Rectangle bounds,System.Threading.CancellationToken token){
+    internal static unsafe bool SamePixels(Bitmap image,Bitmap current,Rectangle region,System.Threading.CancellationToken token){
+        if(token.IsCancellationRequested || current.Size!=image.Size || region.Width<=0 || region.Height<=0 ||
+           region.X<0 || region.Y<0 || region.Width>image.Width-region.X || region.Height>image.Height-region.Y)return false;
+        if(ReferenceEquals(image,current))return true;
+        var format=image.PixelFormat;
+        // Only compare native bytes where each byte represents a channel. Padding,
+        // palette indices and premultiplied values are not ordinary pixel components.
+        if(format!=current.PixelFormat || format is not (PixelFormat.Format24bppRgb or PixelFormat.Format32bppArgb)){
+            for(int y=region.Top;y<region.Bottom;y++){
+                if(token.IsCancellationRequested)return false;
+                for(int x=region.Left;x<region.Right;x++)
+                    if(image.GetPixel(x,y)!=current.GetPixel(x,y))return false;
+            }
+            return true;
+        }
+        int length=checked(region.Width*(format==PixelFormat.Format24bppRgb?3:4));
+        var left=image.LockBits(region,ImageLockMode.ReadOnly,format);
+        try{
+            var right=current.LockBits(region,ImageLockMode.ReadOnly,format);
+            try{
+                if(left.Width!=region.Width || right.Width!=region.Width || left.Height!=region.Height || right.Height!=region.Height ||
+                   left.Scan0==IntPtr.Zero || right.Scan0==IntPtr.Zero ||
+                   Math.Abs((long)left.Stride)<length || Math.Abs((long)right.Stride)<length)return false;
+                // Scan0 is the first row of each locked area. Strides can differ or be negative.
+                for(int row=0;row<region.Height;row++){
+                    if(token.IsCancellationRequested)return false;
+                    var a=new ReadOnlySpan<byte>((byte*)left.Scan0+(long)row*left.Stride,length);
+                    var b=new ReadOnlySpan<byte>((byte*)right.Scan0+(long)row*right.Stride,length);
+                    if(!a.SequenceEqual(b))return false;
+                }
+                return true;
+            }finally{current.UnlockBits(right);}
+        }finally{image.UnlockBits(left);}
+    }
+
+    static bool ReadMatchingCrop(Desktop.Snapshot prior,Desktop.Snapshot now,Rectangle bounds,bool wide,System.Threading.CancellationToken token,out string? guess){
+        guess=null;
         if(now.Window!=prior.Window || now.Process!=prior.Process || now.Title!=prior.Title ||
-           now.Area!=prior.Area || now.At<prior.At || !prior.Area.Contains(bounds))return null;
+           now.Area!=prior.Area || now.At<prior.At || !prior.Area.Contains(bounds))return false;
         using var first=new MemoryStream(Convert.FromBase64String(prior.Image));
         using var image=new Bitmap(first);
         var area=prior.Area;
@@ -58,18 +95,18 @@ internal static class Symbols{
         var region=Rectangle.FromLTRB((int)Math.Floor((bounds.Left-area.Left)*sx),
             (int)Math.Floor((bounds.Top-area.Top)*sy),(int)Math.Ceiling((bounds.Right-area.Left)*sx),
             (int)Math.Ceiling((bounds.Bottom-area.Top)*sy));
-        if(region.Width<8 || region.Height<8 || region.Right>image.Width || region.Bottom>image.Height)return null;
+        if(region.Width<8 || region.Height<8 || region.Right>image.Width || region.Bottom>image.Height)return false;
         if(prior.Image!=now.Image){
             using var second=new MemoryStream(Convert.FromBase64String(now.Image));
             using var current=new Bitmap(second);
-            if(current.Size!=image.Size)return null;
-            for(int y=region.Top;y<region.Bottom;y++){
-                if(token.IsCancellationRequested)return null;
-                for(int x=region.Left;x<region.Right;x++)
-                    if(image.GetPixel(x,y)!=current.GetPixel(x,y))return null;
-            }
+            if(!SamePixels(image,current,region,token))return false;
         }
-        return image.Clone(region,image.PixelFormat);
+        if(token.IsCancellationRequested)return false;
+        if(!wide){
+            using var crop=image.Clone(region,image.PixelFormat);
+            guess=Read(crop);
+        }
+        return true;
     }
 
     static readonly System.Threading.SemaphoreSlim describing=new(1,1);
@@ -96,9 +133,7 @@ internal static class Symbols{
             string? guess;
             if(reference!=null){
                 if(reference.Window!=window || !Desktop.Current(reference) || token.IsCancellationRequested)return "";
-                using var crop=MatchingCrop(reference,Desktop.CaptureMoment(window),bounds,token);
-                if(crop==null || token.IsCancellationRequested)return "";
-                guess=wide?null:Read(crop);
+                if(!ReadMatchingCrop(reference,Desktop.CaptureMoment(window),bounds,wide,token,out guess))return "";
             }else{
                 using var b=new Bitmap(bounds.Width,bounds.Height);
                 HiddenCover.Settle();
