@@ -21,7 +21,7 @@ namespace System.Windows.Automation{
         internal ControlType Kind=ControlType.Text;internal bool Password,Off=false;internal string Name="",Address="";internal Rectangle Box;internal int Id;
         internal int After; // Milliseconds from the first question until this is there.
         internal List<AutomationElement> In=[];
-        internal static AutomationElement Window=new();internal static long Asked;internal static Exception? Fault;
+        internal static AutomationElement Window=new();internal static long Asked;internal static Exception? Fault;internal static int Reads,Slow;
         internal static long Now=>Asked==0?-1:Environment.TickCount64-Asked;
         internal IEnumerable<AutomationElement> Shown=>In.Where(e=>Now>=e.After);
         public static AutomationElement FromHandle(IntPtr h)=>Window;
@@ -30,6 +30,7 @@ namespace System.Windows.Automation{
         public int[] GetRuntimeId()=>[Id];
         IEnumerable<AutomationElement> All()=>Shown.SelectMany(e=>e.All().Prepend(e));
         public List<AutomationElement> FindAll(TreeScope s,Condition c){
+            Reads++;if(Slow>0)Thread.Sleep(Slow);
             if(Fault!=null)throw Fault;
             var found=All().Where(c.Fits).ToList();
             if(Asked==0)Asked=Environment.TickCount64; // The first question is what wakes it, and gets nothing.

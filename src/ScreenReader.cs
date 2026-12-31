@@ -74,21 +74,25 @@ internal static class ScreenReader
     static readonly ControlType[] kinds=[ControlType.Text,ControlType.Button,ControlType.SplitButton,ControlType.Hyperlink,ControlType.CheckBox,ControlType.RadioButton,ControlType.TabItem,ControlType.ListItem,
         ControlType.TreeItem,ControlType.MenuItem,ControlType.Edit,ControlType.ComboBox,ControlType.Image,ControlType.ProgressBar,ControlType.Slider,ControlType.DataItem,ControlType.HeaderItem,ControlType.Window];
     static ScreenNotes.Control[] Controls(IntPtr window,CancellationToken token){
-        // The first answer of a browser is empty, and then nobody knows which words belong to a password. Out of time counts as not read.
-        if(Desktop.Browser(window))Desktop.AwaitPage(window,token,frames:false);
         var cache=new CacheRequest{AutomationElementMode=AutomationElementMode.None};
         foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty,AutomationElement.IsPasswordProperty,AutomationElement.HelpTextProperty,
             AutomationElement.IsDialogProperty,TogglePattern.ToggleStateProperty,SelectionItemPattern.IsSelectedProperty,ValuePattern.ValueProperty})cache.Add(p);
         var wanted=new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
-            new OrCondition(kinds.Select(k=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,k)).Append(new PropertyCondition(AutomationElement.IsPasswordProperty,true)).Append(new PropertyCondition(AutomationElement.IsDialogProperty,true)).ToArray()));
+            new OrCondition(kinds.Select(k=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,k)).Append(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document)).Append(new PropertyCondition(AutomationElement.IsPasswordProperty,true)).Append(new PropertyCondition(AutomationElement.IsDialogProperty,true)).ToArray()));
         var root=AutomationElement.FromHandle(window);
-        AutomationElementCollection found;
-        using(cache.Activate())found=root.FindAll(TreeScope.Descendants,wanted);
+        // The first answer of a browser is empty, and then nobody knows which words belong to a password. Out of time counts as not read.
+        // Until the page is there it has no address.
+        var found=Desktop.ReadWithPage(window,token,()=>{using(cache.Activate())return root.FindAll(TreeScope.Descendants,wanted);},
+            all=>all.Cast<AutomationElement>().Where(e=>e.Cached.ControlType==ControlType.Document).Select(e=>{
+                var r=e.Cached.BoundingRectangle;
+                return new PageControls.Doc("",e.GetCachedPropertyValue(ValuePattern.ValueProperty,true) as string??"",true,
+                    r.IsEmpty || double.IsInfinity(r.Width)?Rectangle.Empty:new((int)r.Left,(int)r.Top,(int)r.Width,(int)r.Height));
+            }).ToArray());
         var list=new List<ScreenNotes.Control>();
         foreach(AutomationElement e in found){
             token.ThrowIfCancellationRequested();
             var c=e.Cached;
-            if(list.Count>=3000 && !c.IsPassword)continue;
+            if(list.Count>=3000 && !c.IsPassword || c.ControlType==ControlType.Document && !c.IsPassword)continue;
             var box=c.BoundingRectangle;
             if(box.IsEmpty || double.IsInfinity(box.Width) || box.Width<2 || box.Height<2)continue;
             string kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");

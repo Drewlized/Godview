@@ -8,7 +8,7 @@ AutomationElement Doc(string address,int after,Rectangle box,params AutomationEl
 AutomationElement Words(int after=0)=>new(){Name="Hello",After=after,Id=++id};
 AutomationElement Secret(int after=0)=>new(){Kind=ControlType.Edit,Password=true,After=after,Id=++id};
 Rectangle page=new(0,100,1000,700),frame=new(100,300,400,200),half=new(0,100,500,700),other=new(500,100,500,700);
-void Window(params AutomationElement[] parts){AutomationElement.Window=new(){In=[..parts]};AutomationElement.Asked=0;AutomationElement.Fault=null;Desktop.Parts=[];Desktop.Web=true;}
+void Window(params AutomationElement[] parts){AutomationElement.Window=new(){In=[..parts]};AutomationElement.Asked=0;AutomationElement.Fault=null;AutomationElement.Reads=AutomationElement.Slow=0;Desktop.Parts=[];Desktop.Web=true;}
 // As MayLeave asks.
 async Task<bool> Leaves(int ms=1500)=>await new BoundedReader().TryRead(stop=>Desktop.ShowsPassword(7,stop)?"yes":"no",TimeSpan.FromMilliseconds(ms),default)=="no";
 
@@ -43,4 +43,16 @@ Window(Doc("https://a.test/",0,page,Words()));AutomationElement.Fault=new Invali
 Check(!await Leaves(300),"an error is no answer");
 Window(Words());Desktop.Web=false;AutomationElement.Asked=1;Check(await Leaves(),"a program without a page is asked once, as before");
 Window(Secret());Desktop.Web=false;AutomationElement.Asked=1;Check(!await Leaves(),"a program with a password box");
+
+// As ScreenReader.Controls reads a window: everything at once, the documents with it.
+var anything=new PropertyCondition(AutomationElement.IsOffscreenProperty,false);
+Task<List<AutomationElement>?> Read()=>new BoundedReader().TryRead(stop=>Desktop.ReadWithPage(7,stop,()=>AutomationElement.Window.FindAll(TreeScope.Descendants,anything),
+    all=>all.Where(e=>e.Kind==ControlType.Document).Select(e=>new PageControls.Doc("",e.Address,true,e.Box)).ToArray()),TimeSpan.FromMilliseconds(900),default);
+Window(Doc("https://a.test/",0,page,Words(),Secret()));AutomationElement.Asked=1;AutomationElement.Slow=600;
+Check(await Read() is {Count:3} && AutomationElement.Reads==1,"a page that is there costs exactly one read, also a slow one");
+Window(Doc("https://a.test/login",250,page,Words(),Secret()));
+Check(await Read() is {} late && late.Any(e=>e.Password),"an empty first answer is read again, with its password box");
+Window(Doc("https://a.test/login",99999,page,Secret()));Check(await Read()==null,"a page that never comes is not read, and not taken as one without a password");
+Window(Doc("",0,page,Words()));AutomationElement.Asked=1;Check(await Read()==null,"a page without an address is not there yet");
+Window(Words());Desktop.Web=false;AutomationElement.Asked=1;Check(await Read()!=null && AutomationElement.Reads==1,"a program costs one read as before");
 Console.WriteLine($"{passed} passed, {failed} failed");return failed;
