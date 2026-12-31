@@ -24,6 +24,8 @@ internal readonly record struct Entry(string Kind,string Text);
 /// <summary>Everything the sheet jobs need from Excel. Tests replace it. Errors are InvalidOperationException in plain words.</summary>
 internal interface ISheets
 {
+    /// <summary>The name of the program, for the answers.</summary>
+    string Program=>"Excel";
     /// <summary>Why there is nothing to work with, or null: not installed, not running, no workbook.</summary>
     string? Missing();
     SheetView[] Open();
@@ -75,6 +77,12 @@ internal sealed partial class ExcelJobs(ISheets excel,nint front)
         string plain=Regex.Replace(string.Concat(s.Select(c=>char.IsControl(c) || CharUnicodeInfo.GetUnicodeCategory(c) is UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator?' ':c is '“' or '”' or '"'?'\'':c)),@"\s+"," ").Trim();
         return "“"+(plain.Length>most?plain[..most]+"…":plain)+"”";
     }
+    /// <summary>The first row names the columns when it is all text and different from what is below it.</summary>
+    internal static bool Titled(object?[][] top)
+    {
+        if(top.Length<2 || top[0].Any(v=>v is not string s || s.Trim()=="") || top[0].Distinct().Count()!=top[0].Length)return false;
+        return top[1].Any(v=>v is not string) || top[0].All(v=>((string)v!).Length<=40) && !top[0].Zip(top[1]).Any(p=>Equals(p.First,p.Second));
+    }
     static string Cells(long n)=>n==1?"1 cell":n.ToString("N0",CultureInfo.InvariantCulture)+" cells";
     static bool Empty(string s)=>s=="";
 
@@ -95,7 +103,7 @@ internal sealed partial class ExcelJobs(ISheets excel,nint front)
         var views=excel.Open();
         if(views.FirstOrDefault(v=>v.Window==front) is {} here)return then(here);
         if(views.Length==1)return then(views[0]);
-        if(views.Length==0)return DirectStep.Say("I can’t reach a workbook in Excel. If it opened in Protected View, choose Enable Editing first.");
+        if(views.Length==0)return DirectStep.Say($"I can’t reach a workbook in {excel.Program}."+(excel.Program=="Excel"?" If it opened in Protected View, choose Enable Editing first.":" If two have the same name, close one of them."));
         return new(){Question="Which workbook do you mean: "+string.Join(", ",views.Take(6).Select((v,i)=>$"{i+1}. {Quote(v.Book)}"))+"?",
             Choices=views.Take(6).Select(v=>(v.Book,(Func<DirectStep>)(()=>then(v)))).ToArray()};
     }
@@ -282,7 +290,7 @@ internal sealed partial class ExcelJobs(ISheets excel,nint front)
     {
         if(entry.Kind=="formula" && !after[0][0].StartsWith('='))return "the cell is set to show text, so the formula would not calculate";
         if(excel.BreaksRule(view,area))return "a rule on that cell doesn’t allow it";
-        return entry.Text!="" && after.Any(r=>r.Any(Empty))?"Excel didn’t take it":null;
+        return entry.Text!="" && after.Any(r=>r.Any(Empty))?excel.Program+" didn’t take it":null;
     }
     /// <summary>
     /// The cells are different from here on. Whatever goes wrong in the check, the report says that they changed
@@ -379,7 +387,7 @@ internal sealed partial class ExcelJobs(ISheets excel,nint front)
             foreach(var part in Blocks(area)){
                 if(part.Row1!=area.Row1 && !run.Next(part.ToString()))continue;
                 excel.Clear(view,part);
-                if(Checked(run,view,part,"clear",Slice(before,area,part),after=>after.Any(r=>r.Any(c=>!Empty(c)))?"Excel kept some of it":null,"so I put the rest back"))n+=(int)part.Count;
+                if(Checked(run,view,part,"clear",Slice(before,area,part),after=>after.Any(r=>r.Any(c=>!Empty(c)))?excel.Program+" kept some of it":null,"so I put the rest back"))n+=(int)part.Count;
             }
             return n==0?"":$"Cleared {Cells(n)} in {area}."+kept;
         });
@@ -426,7 +434,7 @@ internal sealed partial class ExcelJobs(ISheets excel,nint front)
             if(run.Next(Quote(job.Text)))try{
                 if(view.IsTable){
                     int made=excel.AddColumn(view,job.Text);
-                    if(made!=col)throw new InvalidOperationException("Excel put the column in another place, so I stopped. Please check it");
+                    if(made!=col)throw new InvalidOperationException(excel.Program+" put the column in another place, so I stopped. Please check it");
                     run.Done(Quote(job.Text),new("table-column",view.Key,To(view,room)));
                 }
                 else{
@@ -524,8 +532,8 @@ internal sealed partial class ExcelJobs(ISheets excel,nint front)
         new(){Summary="Clear the filter?",Button="Clear",Run=gate=>Simple("clear the filter",gate,view.Region.ToString(),()=>{excel.Unfilter(view);return "";},_=>"The filter is off. All rows are showing.",_=>new("filter",view.Key,To(view,view.Region)))};
     DirectStep Save(SheetView view)
     {
-        if(view.Path=="")return DirectStep.Say($"{Quote(view.Book)} has never been saved, so it needs a name and a place. Press Ctrl+S in Excel to choose them.");
-        if(view.ReadOnly)return DirectStep.Say($"{Quote(view.Book)} is open as read-only, so I can’t save over it. Use Save As in Excel.");
+        if(view.Path=="")return DirectStep.Say($"{Quote(view.Book)} has never been saved, so it needs a name and a place. Press Ctrl+S in {excel.Program} to choose them.");
+        if(view.ReadOnly)return DirectStep.Say($"{Quote(view.Book)} is open as read-only, so I can’t save over it. Use Save As in {excel.Program}.");
         return new(){Summary=$"Save {Quote(view.Book)}?",Button="Save",Run=gate=>Simple("save "+Quote(view.Book),gate,Quote(view.Book),()=>{excel.Save(view);return "";},_=>$"Saved {Quote(view.Book)}.")};
     }
 
@@ -533,7 +541,7 @@ internal sealed partial class ExcelJobs(ISheets excel,nint front)
     internal static string? PutBack(ISheets excel,JobChange change)
     {
         if(change.Kind is not ("cells" or "clear" or "sort") || change.Before is not {} before)return "I kept no copy of the old cells";
-        if(change.After is not {} after)return "Excel was busy right after that change, so I can’t tell my change from a later one";
+        if(change.After is not {} after)return excel.Program+" was busy right after that change, so I can’t tell my change from a later one";
         int at=change.To.LastIndexOf('!');
         if(at<1 || Area.Parse(change.To[(at+1)..]) is not {} area)return "I don’t know which cells they were";
         if(excel.Missing() is {} missing)return missing.TrimEnd('.');
@@ -541,6 +549,6 @@ internal sealed partial class ExcelJobs(ISheets excel,nint front)
         if(excel.Blocked(view,area) is {} why)return why.TrimEnd('.');
         if(!Alike(excel.Formulas(view,area),after))return "the cells changed since then";
         excel.PutBack(view,area,before);
-        return Alike(excel.Formulas(view,area),before)?null:"Excel didn’t take the old cells back";
+        return Alike(excel.Formulas(view,area),before)?null:excel.Program+" didn’t take the old cells back";
     }
 }

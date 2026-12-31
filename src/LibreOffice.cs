@@ -23,6 +23,7 @@ internal static class LibreOffice
     /// <summary>"Letter.odt — LibreOffice Writer". The part at the end is the same in every language.</summary>
     internal static bool Writer(string title)=>title.EndsWith("LibreOffice Writer",StringComparison.Ordinal);
     internal static bool Impress(string title)=>title.EndsWith("LibreOffice Impress",StringComparison.Ordinal);
+    internal static bool Calc(string title)=>title.EndsWith("LibreOffice Calc",StringComparison.Ordinal);
     /// <summary>A running slide show has a window of its own, such as "Presenting: Talk.odp". The first word changes with the language, the name doesn't.</summary>
     internal static bool Presenting(string title)=>title!="" && Windows().Any(w=>Impress(w.Title) && w.Title!=title && Named(w.Title) is {Length:>0} name && title.EndsWith(name,StringComparison.Ordinal));
     static string Named(string title)=>title.LastIndexOf(" LibreOffice ",StringComparison.Ordinal) is >1 and var at?title[..(at-1)].TrimEnd():"";
@@ -81,11 +82,11 @@ internal static class LibreOffice
         if(Yes((object?)doc.isModified()))throw new InvalidOperationException("LibreOffice didn’t confirm that it saved.");
     }
     /// <summary>Made beside the real place first, so a failure can't spoil the old PDF.</summary>
-    internal static void Pdf(dynamic doc,string filter,string path,bool replace)
+    internal static void Pdf(dynamic doc,string filter,string path,bool replace,params (string Name,object Value)[] more)
     {
         string made=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"godview-"+Guid.NewGuid().ToString("N")+".pdf");
         try{
-            doc.storeToURL(Url(made),Settings(("FilterName",filter)));
+            doc.storeToURL(Url(made),Settings([("FilterName",filter),..more]));
             if(!File.Exists(made) || new FileInfo(made).Length==0)throw new InvalidOperationException("LibreOffice didn’t make a PDF.");
             File.Move(made,path,replace);
         }

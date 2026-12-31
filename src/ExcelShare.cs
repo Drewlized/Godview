@@ -23,7 +23,7 @@ internal sealed partial class ExcelJobs
         // Each cell is a call to the other program, so a big table would keep both busy for minutes.
         if(many*area.Cols>MostCells)return DirectStep.Say($"That is {many*area.Cols:N0} cells, and {where} takes up to {MostCells:N0} at once. Select fewer rows or columns, then say “these cells”.");
         var cells=excel.Texts(view,area).Where((_,r)=>shown[r]).Select(r=>r.Select(Sheetful.Plain).ToArray()).ToArray();
-        if(cells.All(r=>r.All(Empty)))return DirectStep.Say(from.Kind=="table"?"There is no table at the cursor in Excel. Click in the table, then ask again.":"Those cells are empty.");
+        if(cells.All(r=>r.All(Empty)))return DirectStep.Say(from.Kind=="table"?$"There is no table at the cursor in {excel.Program}. Click in the table, then ask again.":"Those cells are empty.");
         bool titled=view.HasHeaders && area.Row1==view.Region.Row1 && shown[0] && many>1;
         string size=$"{Count(many,"row")} and {Count(area.Cols,"column")}";
         string what=$"the {(from.Kind=="table"?"table":"cells")} from {Quote(Label(view),40)} with {size}{(many<area.Rows?", only the rows that are showing,":"")}";
@@ -58,7 +58,7 @@ internal sealed partial class ExcelJobs
             if(view.Path.Contains("://"))return DirectStep.Say("This workbook is stored online, so I can’t put a PDF beside it. Say where it should go, such as “on my desktop”.");
             folder=view.Path[..view.Path.LastIndexOfAny(['\\','/'])];
         }
-        return Office.PdfTo(folder,name!=""?name:view.Book,view.Key,"Excel",excel.Stamp,(path,replace)=>excel.Pdf(view,path,replace));
+        return Office.PdfTo(folder,name!=""?name:view.Book,view.Key,excel.Program,excel.Stamp,(path,replace)=>excel.Pdf(view,path,replace));
     });
 
     /// <summary>
@@ -67,7 +67,7 @@ internal sealed partial class ExcelJobs
     /// </summary>
     internal DirectStep Names(Cells? from,string[] files,Func<(string File,string Name)[],bool,DirectStep> then)=>Book(view=>{
         var all=Clip(view.Region,view.Used);
-        if(!Real(all) || all.Count==1 && view.Selection is not {Count:>1})return DirectStep.Say("There are no names around the cursor in Excel. Click in the list of names, then ask again.");
+        if(!Real(all) || all.Count==1 && view.Selection is not {Count:>1})return DirectStep.Say($"There are no names around the cursor in {excel.Program}. Click in the list of names, then ask again.");
         if(all.Rows>5000 || all.Cols>100)return DirectStep.Say("That table is too large for me to look through. Select the names, then say “the selected cells”.");
         DirectStep Column(Area area)
         {

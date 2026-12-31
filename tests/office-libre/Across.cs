@@ -4,7 +4,7 @@ using DrewOrbit;
 static class AcrossChecks
 {
     const string Png="iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAIAAABwJOjsAAAAJElEQVR4nGNQSDgwIIhh1OJRi0ctHrV41OJRi0ctHrV45FgMALpP6C5orM3QAAAAAElFTkSuQmCC";
-    static WriterApp writer=null!;static ImpressApp impress=null!;static FakeSheets sheet=null!;static FakeExplorer shell=null!;static JobChange[] changes=[];
+    static WriterApp writer=null!;static ImpressApp impress=null!;static FakeSheets sheet=null!;static FakeExplorer shell=null!;static JobChange[] changes=[];internal static ISheets? Cells=null;
     static void Close(){foreach(object one in LibreOffice.Each((object)LibreOffice.Desk().getComponents()).ToArray()){((dynamic)one).setModified(false);((dynamic)one).close(true);}}
     static void Fresh(string root)
     {
@@ -16,7 +16,7 @@ static class AcrossChecks
     static string Do(string text,FrontApp front,nint window=0)
     {
         var steps=AcrossRequest.Read(text,front,DateTime.Now)??throw new Exception("not read: "+text);
-        var jobs=new AcrossJobs(shell,sheet,(app,at)=>app==FrontApp.Word?new WordJobs(writer,at):new SlideJobs(impress,at),front,window);
+        var jobs=new AcrossJobs(shell,Cells??sheet,(app,at)=>app==FrontApp.Word?new WordJobs(writer,at):new SlideJobs(impress,at),front,window);
         var said=new List<string>();var all=new List<JobChange>();
         foreach(var one in steps){
             var step=jobs.Prepare(one);
@@ -64,5 +64,23 @@ static class AcrossChecks
         Fresh(root);Slide();said=Do("save it as a PDF called Show on my desktop",FrontApp.PowerPoint,Deck.Window);check(File.Exists(Path.Combine(root,"Desktop","Show.pdf")),"slides as a PDF: "+said);
         Fresh(root);Write();before=Text();said=Do("put this table in my Word document, save it as a PDF called All on my desktop and open the folder",FrontApp.Excel);check(Text().Contains(cells) && File.Exists(Path.Combine(root,"Desktop","All.pdf")) && shell.Did.Count==1,"three parts: "+said);same(Back(),"back","undo of the document part");same(Text(),before,"as before");
         Close();
+    }
+    /// <summary>The same with the sheet in real Calc, so nothing but the folders is a stand-in.</summary>
+    internal static void FromCalc(Action<bool,string> check,Action<string?,string,string> same,string root,Action sheetful,Func<nint> calc)
+    {
+        const string cells="Item|Price|Shop||Pen|2.5|North||Desk|150|South||Lamp|30|North||";
+        void New(){Fresh(root);sheetful();}
+        try{
+            Cells=new CalcApp();
+            New();writer.New();dynamic text=Letter.getText();text.setString("Dear all.");string before=Text();
+            string said=Do("put this table in my Word document",FrontApp.Excel,calc());check(Text().Contains(cells),"Calc to Writer: "+said+" "+Text());same(Back(),"back","undo of it");same(Text(),before,"as before");
+            said=Do("put A1 to B2 in my Word document",FrontApp.Excel,calc());check(Text().Contains("Item|Price||Pen|2.5||"),"some cells: "+said);Back();
+            said=Do("put this table in my Word document, save it as a PDF called All on my desktop and open the folder",FrontApp.Excel,calc());
+            check(Text().Contains(cells) && File.Exists(Path.Combine(root,"Desktop","All.pdf")) && shell.Did.Contains("open:Desktop"),"one whole sentence from Calc: "+said);same(Back(),"back","undo of the document part");
+            said=Do("put this chart in my Word document",FrontApp.Excel,calc());check((int)Letter.getGraphicObjects().getCount()==1 && said.Contains("Prices by item"),"a chart from Calc: "+said);Back();
+            New();said=Do("make a slide from this chart",FrontApp.Excel,calc());check(said.Contains("Prices by item") && impress.Open().Length==1 && Slides().Contains("Prices by item"),"a slide from it: "+said);
+            New();said=Do("make a slide called Costs from this table",FrontApp.Excel,calc());check(Slides().Contains("Costs"),"a slide from the table: "+said);
+            New();said=Do("save this sheet as a PDF called Sheet on my desktop",FrontApp.Excel,calc());check(File.Exists(Path.Combine(root,"Desktop","Sheet.pdf")),"the sheet as a PDF: "+said);
+        }finally{Cells=null;Close();}
     }
 }

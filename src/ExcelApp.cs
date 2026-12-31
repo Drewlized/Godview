@@ -44,6 +44,7 @@ internal sealed class ExcelApp:ISheets
     /// <summary>For what comes after a change. A failure here must not sound as if nothing happened, and must not repeat the change.</summary>
     static T Then<T>(string done,Func<T> work){try{return Do(work);}catch(InvalidOperationException e){throw new ChangedAnyway(done+" "+e.Message);}}
     static bool Installed=>Type.GetTypeFromProgID("Excel.Application")!=null;
+    public string Program=>"Excel";
     public string? Missing()
     {
         if(!Installed)return "Excel isn’t installed on this PC, so I can’t do that directly. I can only work this way with the Excel desktop app.";
@@ -89,15 +90,9 @@ internal sealed class ExcelApp:ISheets
         if(table!=null && (bool)table!.ShowTotals && all.Rows>1)all=all with{Row2=all.Row2-1};
         int wide=Math.Min(all.Cols,200);
         object?[][] top=Values(sheet,all with{Row2=Math.Min(all.Row2,all.Row1+1),Col2=all.Col1+wide-1});
-        string[] headers=titled || Titled(top)?top[0].Select(v=>v?.ToString()??"").ToArray():[];
+        string[] headers=titled || ExcelJobs.Titled(top)?top[0].Select(v=>v?.ToString()??"").ToArray():[];
         string path=(string)book.Path==""?"":(string)book.FullName;
         return new(h,(string)book.Name,path,(string)sheet.Name,Of(active),(int)chosen.Areas.Count==1?Of(chosen):null,all,table!=null,headers,Of(used),filtered,(bool)book.ReadOnly);
-    }
-    /// <summary>The first row names the columns when it is all text and different from what is below it.</summary>
-    internal static bool Titled(object?[][] top)
-    {
-        if(top.Length<2 || top[0].Any(v=>v is not string s || s.Trim()=="") || top[0].Distinct().Count()!=top[0].Length)return false;
-        return top[1].Any(v=>v is not string) || top[0].All(v=>((string)v!).Length<=40) && !top[0].Zip(top[1]).Any(p=>Equals(p.First,p.Second));
     }
     static dynamic/*Range*/ Range(dynamic/*Worksheet*/ sheet,Area a)=>sheet.Range[a.ToString(),None];
     // One cell comes back as a value, several as a table that counts from 1.
