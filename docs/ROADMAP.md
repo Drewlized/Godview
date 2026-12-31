@@ -6,7 +6,7 @@ Check this page before work. Update the evidence record after verification and r
 
 ## P0
 
-- [ ] **P0-01 · Trace silent failures** — In progress · [Evidence](../docs/verification/inspection-and-toggle.md) · [Latest record](../docs/verification/recovered-voice-fixes.md)
+- [ ] **P0-01 · Trace silent failures** — In progress · [Evidence](../docs/verification/inspection-and-toggle.md) · [Latest record](../docs/verification/request-outcomes.md)
 - [ ] **P0-02 · Microphone and English recognition** — In progress · [Evidence](../docs/verification/microphone-packet-gaps.md) · [Latest record](../docs/verification/stream-and-input-replay.md#microphone-reconnect-feedback)
 - [ ] **P0-03 · Noise, echo and speaker filtering** — In progress · [Evidence](../docs/verification/echo-correlation.md)
 - [ ] **P0-04 · Turn boundaries and concurrent tasks** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md) · [Latest record](../docs/verification/stream-and-input-replay.md#paired-speech-replay)

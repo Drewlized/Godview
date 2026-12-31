@@ -181,7 +181,16 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
         if(action=="replay"){
             if(sent==null)return "I asked "+app+" to start again from the beginning once, but couldn’t confirm it.";
             // Paused, it would only stand at the beginning.
-            if(player.State!=PlayerState.Playing && player.Can("play")){token.ThrowIfCancellationRequested();try{await player.Send("play");}catch(Exception){}}
+            if(player.State!=PlayerState.Playing){
+                token.ThrowIfCancellationRequested();
+                if(!player.Can("play"))return app+" accepted the rewind but doesn’t offer playback.";
+                try{
+                    if(!await player.Send("play"))return app+" accepted the rewind but declined playback.";
+                }catch(Exception) when(!token.IsCancellationRequested){
+                    return "I couldn’t confirm playback after rewinding in "+app+".";
+                }
+                return "I asked "+app+" to play from the beginning.";
+            }
             return "From the beginning"+(await player.Title(CancellationToken.None) is {Length:>0} title?": "+title+".":", in "+app+".");
         }
         for(int i=0;i<20;i++){

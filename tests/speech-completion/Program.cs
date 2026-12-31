@@ -40,7 +40,44 @@ public partial class Popup{
         if(!ok)throw new Exception(name);
         Console.WriteLine("PASS "+name);
     }
+    bool modal=false,QuestionOpen=false,loaded=true;
+    object? parts=null;
+    sealed class Settings { internal bool IsVisible; }
+    readonly Settings Options=new();
+    sealed record DelayedAct(object? Question,object? Work);
+    string released="";
+    void RunWaiting(string words,DelayedAct act)=>released=words;
+    void TellWaiting(string message){Check(message.Contains("skipped"),"honest busy reply");released="busy";}
     static async Task Main(){
+        {
+            var p=new Popup();
+            using var stale=new CancellationTokenSource();
+            Check(p.AfterThisTurn("old",stale.Token).Contains("couldn’t"),"late approval cannot bind to another turn");
+            Check(p.AfterThisTurn("current",p.session!.Token).Contains("try"),"current approval still accepted");
+            await p.FinishWithSpeech(p.session);
+            Check(p.released=="current","current turn owns the handoff");
+        }
+        foreach(string gate in new[]{"modal","settings","question","parts","standby","unloaded"}){
+            var p=new Popup();
+            var owner=p.session!;
+            p.AfterThisTurn("launch",owner.Token);
+            p.modal=gate=="modal";p.Options.IsVisible=gate=="settings";p.QuestionOpen=gate=="question";
+            p.parts=gate=="parts"?new object():null;p.standby=gate=="standby";p.loaded=gate!="unloaded";
+            await p.FinishWithSpeech(owner);
+            Check(p.released=="busy" && p.deferred.Take(owner)==null,"blocked once by "+gate);
+        }
+        foreach(string outcome in new[]{"done","stop","replaced","fault","busy"}){
+            var probe=new Popup();
+            var origin=probe.session!;
+            Check(probe.deferred.Offer(origin,"launch") && !probe.deferred.Offer(origin,"duplicate"),"only one handoff");
+            if(outcome=="stop")probe.EndTurn();
+            if(outcome=="replaced")probe.session=new();
+            if(outcome=="fault")probe.speakerTail=Task.FromException(new TimeoutException());
+            if(outcome=="busy")probe.pendingTurns.Enqueue(("next",null,0,5));
+            await probe.FinishWithSpeech(probe.session??origin);
+            Check(probe.released==(outcome=="done"?"launch":outcome=="busy"?"busy":""),"delayed action "+outcome);
+            Check(!origin.IsCancellationRequested || probe.deferred.Take(origin)==null,"no cancelled replay");
+        }
         foreach(var correction in new[]{"scratch that","Scratch that.","actually…","No, I meant:","instead!","correction —","scratch that!\t"}){
             var p=new Popup();
             using var owner=p.session!;
@@ -213,6 +250,7 @@ public partial class Popup{
             bool success=action is "resume" or "pause again";
             Check(p.dispatches==(success?1:0) && p.ends==(action=="replace"?0:1) &&
                 p.pendingTurns.Count==(action=="replace"?1:0),"completion "+action);
+            if(action=="cancel tail")Check(p.caption==BarStory.Text(HearReason.CheckFailed),"decoder cancellation feedback");
             if(action=="timeout")Check(p.caption==BarStory.Text(HearReason.ComputerBusy),"timeout feedback");
             if(action=="replace")p.session!.Dispose();
         }

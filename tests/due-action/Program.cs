@@ -25,6 +25,9 @@ p.Blocked=true;await p.Later("mute",0);await p.Until(()=>p.Told.Count>0);p.Block
 Check(p.Did==1 && p.Told is ["I couldn’t start “mute”. Nothing was changed."],"a turn that never began is told: "+string.Join(" / ",p.Told));
 p.Ask("mute");await p.Quiet();Check(p.Did==1,"and it doesn't come back later");
 
+p.Told.Clear();p.ReplaceMute();
+Check(p.Told.Count==1 && p.Told[0].Contains("scheduled unmute") && p.Waiting==0,"superseded unmute reported once");
+
 // Two at the same moment, one after the other.
 p.Told.Clear();await p.Later("mute",0);await p.Later("open Spotify",0);await p.Until(()=>p.Did==2 && p.Routes.Count==2 || p.Told.Count>0);await p.Quiet();
 Check(p.Did==2 && p.Routes.Count==2 && p.Told.Count==0,"two at once both run");
@@ -34,7 +37,7 @@ return failed==0?0:1;
 
 namespace System.Media{static class SystemSounds{internal static class Asterisk{internal static void Play(){}} internal static class Exclamation{internal static void Play(){}}}}
 namespace DrewOrbit{
-    static class Actions{internal static class Volume{internal static int Switches=>0;}}
+    static class Actions{internal static class Volume{internal static int Switches;}}
     sealed class Board{internal void Hide(){}}
     sealed class Box{internal bool? IsChecked=true;}
     public partial class Popup{
@@ -60,6 +63,12 @@ namespace DrewOrbit{
         string PartAnswered(string s,bool q,ref bool said)=>s;void Thread(string q,string s)=>Said.Add(s);
         void Run(string text){if(!Blocked)_=Turn(text);}
 
+        internal void ReplaceMute(){
+            var now=DateTimeOffset.UtcNow;
+            waiting.Add(new(DelayKind.SoundBack,"unmute",now.AddMinutes(1)),now);
+            Actions.Volume.Switches++;
+            WaitTick();WaitTick();
+        }
         internal async Task Later(string text,int seconds){var now=DateTimeOffset.UtcNow;waiting.Add(new(DelayKind.Action,text,now.AddSeconds(seconds)),now);if(seconds>0)WaitTick();await Task.Delay(30);}
         internal void Ask(string text)=>Run(text);
         internal async Task Until(Func<bool> done){for(int i=0;i<150 && !done();i++){WaitTick();await Task.Delay(20);}}

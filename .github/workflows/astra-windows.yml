@@ -1,0 +1,34 @@
+name: Windows assistant checks
+on:
+  push:
+    branches: [astra/choose-by-meaning, astra/scrolling, astra/no-stutter, astra/no-silent-failures]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build src -p:EnableWindowsTargeting=true
+      - name: Focused regressions
+        shell: pwsh
+        run: |
+          $suites = @{
+            'astra/choose-by-meaning' = @('ControlMeaning')
+            'astra/scrolling' = @('scroll-settlement')
+            'astra/no-stutter' = @('memory-window')
+            'astra/no-silent-failures' = @('speech-completion','watch-for-turn','due-action')
+          }
+          foreach ($suite in $suites[$env:GITHUB_REF_NAME]) {
+            dotnet run --project "tests/$suite"
+            if ($LASTEXITCODE) { throw "$suite failed" }
+          }
+      - name: Offline acceptance on private desktop
+        if: ${{ !cancelled() }}
+        run: pwsh -NoProfile -File tests/Offline.ps1
