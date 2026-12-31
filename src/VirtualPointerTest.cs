@@ -61,7 +61,13 @@ internal static class VirtualPointerTest
             if(step==9){
                 button.Visibility=Wpf.Visibility.Hidden;decoy.Content="Replacement";
                 decoy.Visibility=Wpf.Visibility.Visible;ReplaceLink();window.UpdateLayout();
-                File.WriteAllText("pointer-ready-9","swapped");pump.Stop();return;
+                File.WriteAllText("pointer-ready-9","swapped");step++;return;
+            }
+            if(step==10 || step==11){
+                links.Visibility=Wpf.Visibility.Hidden;
+                decoy.Width=330;decoy.Content=step==10?"Show recent projects":"Open project details";
+                window.UpdateLayout();
+                File.WriteAllText($"pointer-ready-{step}","wide");if(step++==11)pump.Stop();return;
             }
             if(step==7){
                 window.Left+=24;
@@ -113,7 +119,12 @@ internal static class VirtualPointerTest
             }
             if(step==9){
                 button.Visible=false;decoy.Text="Replacement";decoy.Visible=true;decoy.BringToFront();form.Update();
-                File.WriteAllText("pointer-ready-9","swapped");pump.Stop();return;
+                File.WriteAllText("pointer-ready-9","swapped");step++;return;
+            }
+            if(step==10 || step==11){
+                decoy.Width=330;decoy.Text=step==10?"Show recent projects":"Open project details";
+                form.Update();
+                File.WriteAllText($"pointer-ready-{step}","wide");if(step++==11)pump.Stop();return;
             }
             if(step==7){
                 form.Left+=24;
@@ -226,6 +237,31 @@ internal static class VirtualPointerTest
                 throw new Exception("Replacement identity was accepted or recovery failed");
         }
         File.AppendAllText(log,$"\nIDENTITY stable={controls.Count} replaced-refused={controls.Count} fresh={controls.Count}");
+
+        async Task<(Desktop.Snapshot Frame,Wpf.Rect Bounds)> Wide(int step,string caption){
+            change(step);
+            for(int retry=0;retry<12;retry++){
+                await Task.Delay(75);
+                var wideButton=root.FindFirst(Uia.TreeScope.Descendants,
+                    new Uia.PropertyCondition(Uia.AutomationElement.NameProperty,caption));
+                if(wideButton==null)continue;
+                var bounds=wideButton.Current.BoundingRectangle;
+                if(bounds.Width<=200 || !bounds.Contains(point.X,point.Y))
+                    throw new Exception("Wide control was not at the test point");
+                var frame=await Read();
+                var hint=Symbols.Describe(point,handle,frame);
+                if(hint.Contains("Possible icon shape"))throw new Exception("Wide label treated as a glyph");
+                if(hint.Contains(caption))return (frame,bounds);
+            }
+            throw new Exception("Missing wide control label: "+caption);
+        }
+        var wideBefore=await Wide(10,"Show recent projects");
+        var wideAfter=await Wide(11,"Open project details");
+        if(wideAfter.Bounds!=wideBefore.Bounds || wideAfter.Frame.Image==wideBefore.Frame.Image ||
+           Symbols.Describe(point,handle,wideBefore.Frame)!="" || Symbols.Describe(point,handle,wideAfter.Frame,
+               new CancellationToken(true))!="")
+            throw new Exception("Stale or canceled wide control hint accepted");
+        File.AppendAllText(log,$"\nWIDE width={wideAfter.Bounds.Width} stable=1 stale-refused=1 fresh=1");
     }
 
     internal static void Run()
