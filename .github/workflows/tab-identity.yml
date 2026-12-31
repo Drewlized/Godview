@@ -19,11 +19,27 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+      - name: Publish production and both independent tab harnesses
+        shell: pwsh
+        run: |
+          $builds = @(
+            @{ project = 'src/DrewOrbit.csproj'; folder = 'program'; flags = @('-r','win-x64','--self-contained','false') }
+            @{ project = 'tests/tab-identity/Chrome.csproj'; folder = 'chrome'; flags = @() }
+            @{ project = 'tests/explorer-tabs'; folder = 'explorer'; flags = @() }
+          )
+          $results = @($builds | ForEach-Object -Parallel {
+            $flags = $_.flags
+            dotnet publish $_.project -c Release -o "artifacts/$($_.folder)" @flags | Out-Host
+            $LASTEXITCODE
+          })
+          if ($results.Count -ne $builds.Count -or ($results -ne 0).Count) { throw 'Tab publish failed' }
       - uses: actions/upload-artifact@v4
         with:
           name: tab-program-${{ github.run_id }}
-          path: artifacts/program/
+          path: |
+            artifacts/program/
+            artifacts/chrome/
+            artifacts/explorer/
           if-no-files-found: error
           overwrite: true
           retention-days: 1
@@ -32,16 +48,13 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
       - uses: actions/download-artifact@v4
         with:
           name: tab-program-${{ github.run_id }}
-          path: artifacts/program
+          path: artifacts
       - name: Real Chrome tab selection in a disposable hosted session
         shell: pwsh
         env:
@@ -51,8 +64,6 @@ jobs:
           if ($env:P010_RUNNER -ne 'github-hosted' -or ![Environment]::UserInteractive) { throw 'Disposable hosted desktop required.' }
           $chrome = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
           if (!(Test-Path -LiteralPath $chrome -PathType Leaf)) { throw 'Chrome not installed.' }
-          dotnet build tests/tab-identity/Chrome.csproj -c Release
-          if ($LASTEXITCODE) { throw 'Browser harness build failed.' }
           $session = (Get-Process -Id $PID).SessionId
           if (Get-Process chrome,Godview,DrewOrbit -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session) {
             throw 'Existing session detected. No windows were touched.'
@@ -63,7 +74,7 @@ jobs:
           $account = New-LocalUser -Name $name -Password (ConvertTo-SecureString $password -AsPlainText -Force)
           try {
             Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $account
-            $password | dotnet tests/tab-identity/bin/Release/net10.0-windows/Chrome.dll artifacts/program/Godview.dll $chrome $name 2>&1 |
+            $password | dotnet artifacts/chrome/Chrome.dll artifacts/program/Godview.dll $chrome $name 2>&1 |
               ForEach-Object { "$_" } | Tee-Object -Variable log
             if ($LASTEXITCODE) {
               $log | Select-String -Pattern 'Exception' | Select-Object -First 5 | ForEach-Object { Write-Host "::error title=Tab case::$($_.Line)" }
@@ -77,22 +88,27 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
       - uses: actions/download-artifact@v4
         with:
           name: tab-program-${{ github.run_id }}
-          path: artifacts/program
+          path: artifacts
       - name: Real File Explorer tabs in a disposable hosted session
         shell: pwsh
         env:
           P010_RUNNER: ${{ runner.environment }}
         run: |
-          dotnet run --project tests/explorer-tabs -c Release -- artifacts/program/Godview.dll 2>&1 | ForEach-Object { "$_" } | Tee-Object -Variable log
+          $configs = @(Get-ChildItem artifacts/explorer/*.runtimeconfig.json)
+          if ($configs.Count -ne 1) { throw 'Expected one Explorer harness' }
+          $harness = $configs[0].FullName -replace '\.runtimeconfig\.json 2>&1 | ForEach-Object { "$_" } | Tee-Object -Variable log
+          if ($LASTEXITCODE) {
+            $log | Select-String -Pattern 'Exception' | Select-Object -First 5 | ForEach-Object { Write-Host "::error title=Explorer tabs::$($_.Line)" }
+            throw "Explorer tab checks failed: $LASTEXITCODE"
+          }
+, '.dll'
+          dotnet $harness artifacts/program/Godview.dll 2>&1 | ForEach-Object { "$_" } | Tee-Object -Variable log
           if ($LASTEXITCODE) {
             $log | Select-String -Pattern 'Exception' | Select-Object -First 5 | ForEach-Object { Write-Host "::error title=Explorer tabs::$($_.Line)" }
             throw "Explorer tab checks failed: $LASTEXITCODE"
