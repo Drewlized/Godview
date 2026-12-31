@@ -137,7 +137,7 @@ public partial class Popup{
     partial void SettleEarly(string? finished);
     /// <summary>True when the last two minutes say what these words are about. See Conversation.</summary>
     partial void Remembered(string words,ref bool known);
-    static bool NewScreen(string words,string prior){const string screen=@"(?i)\b(?:screen|monitor|display)\b";return Regex.IsMatch(words,screen) && !Regex.IsMatch(prior,screen);}
+    static bool NewScreen(string words,string prior){const string screen=@"(?i)\b(?:screen|monitor|display)\b|\bon (?:youtube|google)\W*$";return Regex.IsMatch(words,screen) && !Regex.IsMatch(prior,screen);}
     partial void DropLateWindowsAnswer(long spokenAt);
     partial void AnswerWindowsTurn(string words,ref string prior);
     // Stop everything pending, but remember what a bare target would replace.
@@ -220,8 +220,8 @@ public partial class Popup{
     partial void KnownVideoPage(ref bool yes);
     bool OnVideoPage(string[] plain){bool yes=false;if(plain.Length==1 && plain[0].StartsWith("play ",StringComparison.Ordinal))KnownVideoPage(ref yes);return yes;}
     // The rule for several things in one sentence also waits for each window and reports what was done.
-    partial void KnownParts(string words,ref bool yes);
-    bool HasParts(string[] plain,string words){bool yes=false;if(plain.Length>1)KnownParts(words,ref yes);return yes;}
+    partial void KnownParts(string words,bool one,ref bool yes);
+    bool HasParts(string[] plain,string words){bool yes=false;KnownParts(words,plain.Length==1,ref yes);return yes;}
     partial void Answering(ref bool answering);
     static partial void KnownName(string said,ref string? name);
     static string? PlainName(string said){string? name=null;KnownName(said,ref name);return name;}

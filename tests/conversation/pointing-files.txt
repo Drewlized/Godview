@@ -1,0 +1,22 @@
+[pointing at files]
+# Two File Explorer windows over real files in a temporary folder. "Here" holds Trip, notes.txt and report.pdf. "Archive" holds another notes.txt.
+# The next row in the list. That close it asks, with the whole path.
+!files x | !mouse Here/report.pdf Here/Trip | move this file over there > ?“Trip” in “Here”? | yes > moved:Here\report.pdf:Here\Trip\report.pdf
+!files x | !mouse Here/report.pdf Here/Trip | move this over there > ?“Trip” in “Here”? | no > -
+!files x | !mouse Here/report.pdf Archive/ | move this file over there > moved:Here\report.pdf:Archive\report.pdf
+!files x | !mouse Here/report.pdf Archive/ | okay can you put this over there please > moved:Here\report.pdf:Archive\report.pdf
+!files x | !mouse Here/report.pdf Archive/ | copy this file over there > copied:Archive\report.pdf
+!files x | !mouse Here/Trip Archive/ | move this folder over there > moved:Here\Trip:Archive\Trip
+# The same name is already there, so it must ask. Nothing is ever replaced.
+!files x | !mouse Here/notes.txt Archive/ | move this file over there > ?already
+!files x | !mouse Here/notes.txt Archive/ | move this file over there > ?already | no > -
+# Not on a file, or to a place that takes none.
+!files x | !mouse Here/ Archive/ | move this file over there > ?which file you pointed at
+!files x | !mouse Here/report.pdf Word | move this file over there > ?can’t take a file
+!files x | !mouse Here/report.pdf Here/ | move this file over there > ?already in there
+!files x | !mouse Here/report.pdf | move this file over there > ?only one place
+!files x | !mouse Here/report.pdf Archive/ | don't move this file over there > -
+!files x | !mouse Here/report.pdf Archive/ | move this window over there > move:File Explorer:2
+!files x | !mouse Word Archive/ | move this over there > move:Word:2
+!files x | !mouse Here/report.pdf Archive/ | !automatic off | move this file over there > ?report.pdf
+!files x | !mouse Here/report.pdf Archive/ | move this file over there > moved:Here\report.pdf:Archive\report.pdf | !mouse Archive/report.pdf Here/Trip | move this file over there > moved:Archive\report.pdf:Here\Trip\report.pdf

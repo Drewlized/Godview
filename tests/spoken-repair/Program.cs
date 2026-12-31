@@ -58,6 +58,20 @@ Check("press audio for me, hmm no, memory", Kind.Rewritten, "press memory");
 Check("jump to updates, no wait, drive", Kind.Rewritten, "jump to drive");
 Check("press the save button, I mean print", Kind.Rewritten, "press the print");
 Check("open the settings for me", Kind.Same);
+// The last thing is dropped and the next one is asked for.
+Check("never mind, close it", Kind.Replace, "close it");
+Check("actually, never mind. Close it.", Kind.Replace, "Close it.", "open Notepad");
+Check("oh never mind, open Word", Kind.Replace, "open Word", "open Notepad", true);
+Check("no don't, just minimize Spotify", Kind.Replace, "minimize Spotify", "close Spotify");
+Check("no, on Tuesday", Kind.Same, "no, on Tuesday", "search Google for running shoes");
+Check("no, tomorrow", Kind.Replace, "search Google for weather tomorrow", "search Google for weather today");
+Check("not lion, tiger", Kind.Replace, "search YouTube for tiger videos", "search YouTube for lion videos");
+Check("never mind and close Word", Kind.Replace, "close Word");
+Check("scratch that, open Excel", Kind.Replace, "open Excel", "open Word", true);
+Check("never mind", Kind.Withdrawn, "", "open Word", true);
+Check("play Nevermind, the album", Kind.Same);
+foreach (string s in new[]{"never mind, I don't want to close it", "never mind, I'll close it", "never mind, closing it", "never mind, please don't close it", "never mind, can you not close it"})
+    Check(!SpokenRepair.Resolve(s, "open Word").Text.StartsWith("close", StringComparison.OrdinalIgnoreCase) ? "ok" : s, Kind.Same);
 // Why something may close is not part of the request.
 Check("close this tab, I don't need it anymore", Kind.Rewritten, "close this tab");
 Check("search for close friends, I don't need them", Kind.Same);
@@ -206,6 +220,12 @@ Check("no, how to tie a tie", Kind.Replace, "search youtube for how to tie a tie
 Check("no, what's on my screen", Kind.Same, "", "search youtube for cats");
 Check("actually, dogs", Kind.Replace, "search youtube for dogs", "search youtube for cats");
 Check("don't", Kind.Replace, "don't", "open chrome", true);
+// "Don't, just" never lets a close or a delete through, also not as the second half.
+foreach (string s in new[]{"don't, just minimize Spotify and close Chrome", "don't, just minimize Spotify, then delete the file", "don't, just move it to the trash", "don't, just hide it and empty the recycle bin"})
+    Check(s, Kind.Same, "", "close Spotify");
+Check("don't, just minimize Spotify", Kind.Replace, "minimize Spotify", "close Spotify");
+Check("not lion, tiger", Kind.Same, "", "search for dandelion tea");
+Check("not lion, tiger", Kind.Replace, "search for sea tiger and tiger cub", "search for sea lion and lion cub");
 
 // Corrections in the middle: a time, a day, a place, an opposite, a name. Compared without capitals and punctuation.
 void Middle(string said, string meant)

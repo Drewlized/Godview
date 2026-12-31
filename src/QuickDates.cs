@@ -25,9 +25,37 @@ internal static class QuickDates
         string s=Digits(cmd);
         var now=TimeZoneInfo.ConvertTimeFromUtc(utc,here);
         string T(DateTime t)=>t.ToString("t",shown);
-        return Time(s,utc,now,here,T)??Date(s,now,here)??Until(s,now,T);
+        return ZoneOf(s,utc,now,T)??NextHoliday(s,now,shown)??Time(s,utc,now,here,T)??Date(s,now,here)??Until(s,now,T);
     }
 
+    static string? ZoneOf(string s,DateTime utc,DateTime now,Func<DateTime,string> T)
+    {
+        var m=Regex.Match(s,@"^what time zone is (?<p>[\p{L}., ]+?) in$",Opt);
+        if(!m.Success)return null;
+        var found=QuickPlaces.Find(m.Groups["p"].Value,out string? country,out bool clock);
+        if(found.Length==0 || clock)return null;
+        string One((string Name,string Zone) x)
+        {
+            if(QuickPlaces.Zone(x.Zone) is not {} zone)return "";
+            var gap=zone.GetUtcOffset(utc);
+            string named=x.Zone switch{"America/New_York" or "America/Detroit" or "America/Indiana/Indianapolis" or "America/Kentucky/Louisville" or "America/Toronto"=>"Eastern time","America/Chicago" or "America/Winnipeg"=>"Central time","America/Denver" or "America/Boise" or "America/Edmonton"=>"Mountain time",
+                "America/Phoenix"=>"Mountain time without daylight saving","America/Los_Angeles" or "America/Vancouver"=>"Pacific time","America/Anchorage"=>"Alaska time","Pacific/Honolulu"=>"Hawaii time",
+                _=>gap==TimeSpan.Zero?"UTC, the same as Greenwich":$"UTC {(gap>TimeSpan.Zero?"plus":"minus")} {Math.Abs(gap.Hours)}{(gap.Minutes==0?"":":"+Math.Abs(gap.Minutes).ToString("00"))}"};
+            return $"{Capital(x.Name)} is on {named}, where it’s {T(TimeZoneInfo.ConvertTimeFromUtc(utc,zone))} now.";
+        }
+        var texts=found.Select(One).ToArray();
+        return texts.Contains("")?null:(country!=null && texts.Length>1?country+" has several time zones. ":"")+string.Join(" ",texts);
+    }
+    // Only for a PC that is set to the US. Elsewhere a page answers it.
+    static string? NextHoliday(string s,DateTime now,CultureInfo shown)
+    {
+        if(s!="what is the next holiday" || !shown.Name.EndsWith("-US",StringComparison.Ordinal))return null;
+        var next=new[]{"new years day","martin luther king day","presidents day","memorial day","juneteenth","independence day","labor day","columbus day","veterans day","thanksgiving","christmas"}
+            .SelectMany(d=>new[]{now.Year,now.Year+1}.Where(y=>Holiday(d,y,out _,out _)).Select(y=>{Holiday(d,y,out var day,out _);return (Name:d,Day:day);})).Where(x=>x.Day>now.Date).MinBy(x=>x.Day);
+        int days=(next.Day-now.Date).Days;
+        string name=next.Name switch{"new years day"=>"New Year’s Day","martin luther king day"=>"Martin Luther King Jr. Day","presidents day"=>"Presidents’ Day",var n=>Capital(n)};
+        return $"The next federal holiday is {name}, {(days==1?"tomorrow":$"in {days} days")}, on {next.Day.ToString("dddd, MMMM d",En)}.";
+    }
     static readonly string[] Ones="one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".Split(' ');
     static readonly string[] Firsts="first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth thirtieth".Split(' ');
     // "Eight thirty pm" is 8:30 pm, "the twenty first of May" is the 21st, "nineteen seventy two" is 1972.
@@ -66,7 +94,7 @@ internal static class QuickDates
             bool named=s.Contains("time in ",StringComparison.Ordinal) || s.Contains("it in ",StringComparison.Ordinal);
             var several=Regex.Split(place,@" and (?:in )?",Opt);
             if(several.Length==2 && several.All(x=>QuickPlaces.Find(x,out _,out _).Length==1))return Elsewhere(several[0])+" "+Elsewhere(several[1]);
-            return Elsewhere(place)??(named && Unknown(place)?$"I don’t know which time zone {Capital(place)} is in.":null);
+            return Elsewhere(place)??(named && Unknown(place) && !QuickPlaces.Known(place)?$"I don’t know which time zone {Capital(place)} is in.":null);
         }
         if((m=Regex.Match(s,"^"+Ask+@"(?:(?:what's|what is) )?(?:the )?(?:time )?difference (?:in time |in hours )?between (?<a>[\p{L}., ]+?) and (?<b>[\p{L}., ]+?)(?: time)?$",Opt)).Success && s.Contains("time",StringComparison.Ordinal) &&
             QuickPlaces.Find(m.Groups["a"].Value,out _,out bool ca) is {Length:1} x1 && QuickPlaces.Find(m.Groups["b"].Value,out _,out bool cb) is {Length:1} x2 && QuickPlaces.Zone(x1[0].Zone) is {} z1 && QuickPlaces.Zone(x2[0].Zone) is {} z2){
@@ -102,7 +130,7 @@ internal static class QuickDates
             return country!=null && texts.Length>1?$"{country} has several time zones. It’s {string.Join(" and ",texts)}.":$"It’s {string.Join(" and ",texts)}.";
         }
         // "What time is it in the video" isn't about a place.
-        static bool Unknown(string p)=>p.Length is >2 and <40 && !Regex.IsMatch(p,@"\b(?:the|this|that|my|your|his|her|our|their|a|an|another|which|every|city|town|country|place|zones?|game|video|movie|real life|general|total|other|words?)\b",Opt);
+        static bool Unknown(string p)=>p.Length is >2 and <40 && !Regex.IsMatch(p,@"\b(?:the|this|that|my|your|his|her|our|their|a|an|another|which|every|city|town|country|place|zones?|game|video|movie|real life|general|total|other|words?|is|are|was|were|physics|space|history|music|seconds|minutes|hours)\b",Opt);
     }
     static string? Convert(Match m,DateTime utc,DateTime now,TimeZoneInfo here,Func<DateTime,string> T)
     {
@@ -276,7 +304,7 @@ internal static class QuickDates
             "halloween"=>new(year,10,31),"valentines day" or "valentines" or "valentine day"=>new(year,2,14),"st patricks day" or "saint patricks day" or "st. patricks day"=>new(year,3,17),
             "april fools" or "april fools day"=>new(year,4,1),"cinco de mayo"=>new(year,5,5),"juneteenth"=>new(year,6,19),"independence day" or "fourth of july" or "4th of july"=>new(year,7,4),"veterans day"=>new(year,11,11),
             "thanksgiving" or "thanksgiving day"=>Nth(11,DayOfWeek.Thursday,4),"black friday"=>Nth(11,DayOfWeek.Thursday,4).AddDays(1),"labor day"=>Nth(9,DayOfWeek.Monday,1),"memorial day"=>Last(5,DayOfWeek.Monday),
-            "martin luther king day" or "mlk day"=>Nth(1,DayOfWeek.Monday,3),"mothers day"=>Nth(5,DayOfWeek.Sunday,2),"fathers day"=>Nth(6,DayOfWeek.Sunday,3),
+            "martin luther king day" or "mlk day"=>Nth(1,DayOfWeek.Monday,3),"presidents day"=>Nth(2,DayOfWeek.Monday,3),"columbus day"=>Nth(10,DayOfWeek.Monday,2),"mothers day"=>Nth(5,DayOfWeek.Sunday,2),"fathers day"=>Nth(6,DayOfWeek.Sunday,3),
             "easter" or "easter sunday"=>Easter(year),"good friday"=>Easter(year).AddDays(-2),_=>null};
         day=at??default;return at!=null;
     }

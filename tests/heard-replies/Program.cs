@@ -29,5 +29,12 @@ foreach(var (said,request) in new[]{("don't delete the note","delete the note"),
     Check(Ask("RefusesNamed",said,request),$"“{said}” names “{request}”");
 foreach(var (said,request) in new[]{("don't close it","close Spotify"),("don't delete the note","delete the report"),("don't close this window","close the window"),("don't close Spotify","open Paint")})
     Check(!Ask("RefusesNamed",said,request),$"“{said}” does not name “{request}”");
+// Only words that begin as a request lift the "never" of "never mind".
+foreach(string text in new[]{"never mind, please don't close it","never mind, I don't want to close it","never mind, I'll close it","never mind, closing it","never mind closing it","never mind, don't close it","never mind, no, leave it open","never mind, can you not close it","never mind, we can close it later","never mind, that was meant to close it",
+    "no don't, just close it","don't, instead delete it","don't just open everything","no, don't open it","don't, I'll just minimize it",
+    "don't, just minimize Spotify and close Chrome","don't, just hide it and empty the recycle bin","don't, just move it to the trash"})
+    Check(Ask("Negative",text),$"“{text}” is a no");
+foreach(string text in new[]{"never mind, close it","never mind, can you close it","actually, never mind. Close it.","never mind, please just open Notepad","never mind, make it bigger","never mind, bring it back","no don't, just minimize Spotify","don't, just open Word"})
+    Check(!Ask("Negative",text) && !Ask("Refuses",text),$"“{text}” asks for something");
 Console.WriteLine(failed==0?"All reply checks passed.":failed+" failed.");
 return failed;

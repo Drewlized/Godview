@@ -238,6 +238,8 @@ public partial class Popup
             return $"Muted. The sound comes back {Clock(back)}, or say “unmute”.";
         }
         var (wanted,problem)=DelayRequest.Read(q,now,TimeZoneInfo.Local);
+        // "The volume was at 30 this morning" ends in a time too, but asks for nothing.
+        if(wanted?.Kind is not (DelayKind.Timer or DelayKind.Reminder) && Told.Only(q))return null;
         if(wanted==null)return problem;
         string when=Clock(wanted.Due);
         if(wanted.Kind==DelayKind.Action){

@@ -34,6 +34,8 @@ internal sealed record FileJob(FileVerb Verb)
     internal string[] Names{get;init;}=[];
     internal string By{get;init;}="";        // sort column, view name, or "size" for a count
     internal bool Down{get;init;}
+    /// <summary>The path of a folder that was pointed at. Words never set this.</summary>
+    internal string? Into{get;init;}
     /// <summary>A known place, "@new:name", "@made" for the folder made a moment ago, or a folder name.</summary>
     internal string Dest{get;init;}="";
     internal string Place{get;init;}="";     // where a new folder goes

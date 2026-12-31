@@ -17,7 +17,7 @@ public static partial class Desktop{
         // Quotation marks around the whole payload make all of it literal.
         if(SpokenRepair.Unquote(text) is var literal && literal!=text)
             return Regex.IsMatch(literal,@"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]")?null:literal;
-        if(Regex.IsMatch(text,@"(?i)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|^(?:this|that|it|something|here)$|\b(?:in|into|on) (?:the |this |my )?(?:\w+ ){0,2}(?:field|editor|box|document|notepad|browser|bar)\b|\band (?:then|click|send|press|submit|hit)\b"))return null;
+        if(Regex.IsMatch(text,@"(?i)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|^(?:this|that|it|something|here)$|\b(?:in|into|on) (?:the |this |my )?(?:\w+ ){0,2}(?:field|editor|box|document|notepad|browser|bar)\b|\band (?:then|click|send|press|submit|hit)\b") || !SaidLiterally.ToType(text))return null;
         return text;
     }
     internal static bool InsertFocused(IntPtr h,string text,CancellationToken ct,bool look=false,Action<string>? tell=null){

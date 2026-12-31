@@ -6,3 +6,4 @@ public static partial class Desktop
 }
 static class CloseRequest{internal static bool Safe(string process)=>true;}
 static class Actions{internal static int? SpokenNumber(string s)=>int.TryParse(s,out int n)?n:null;}
+internal sealed record PointedFile(string Path,string Folder,bool Copy,bool Ask);

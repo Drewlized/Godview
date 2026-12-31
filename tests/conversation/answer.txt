@@ -18,6 +18,7 @@ open Notepad > app:Notepad | close your answer > answer:Clear
 open Word > app:Word | what time is it > * | make it bigger > maximize:Word
 open Word > app:Word | what time is it > * | make your words bigger > answer:Bigger
 open Word > app:Word | what time is it > * | move it to the second monitor > move:Word:2
+open Word > app:Word | what time is it > * | move it to the top right > answer:Move:top right
 open Word > app:Word | what time is it > * | hide it > minimize:Word
 open Word > app:Word | what time is it > * | close it > close:Word
 open Word > app:Word | what time is it > * | make the answer smaller > answer:Smaller

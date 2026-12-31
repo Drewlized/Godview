@@ -535,8 +535,23 @@ internal sealed class Brain : IDisposable
         "--load-mode mmap --lazy-mode on --reasoning off -ub 128 "+
         (device=="none"?"-ngl 0 --no-mmproj-offload":"-ngl auto --fit on --fit-target 4800 -fa on");
 
+    /// <summary>Why the last answer was replaced as a whole.</summary>
+    internal HonestTalk.Why Replaced {get;private set;}
+    string remembered="";   // What the person had it remember, as the last answer got it.
+
     public async Task<string> Ask(string prompt, string? picture, Action<string> stream, CancellationToken token)
-        => await Generate(prompt,picture,stream,token,null);
+    {
+        string shown="",told="";Replaced=HonestTalk.Why.None;remembered="";
+        foreach(var past in new[]{history,cloudHistory})lock(past)told+=string.Join("\n",past.Select(x=>x.q+"\n"+x.a))+"\n";
+        bool seen=picture!=null;
+        string answer=await Generate(prompt,picture,s=>{if(HonestTalk.Shown(prompt,s,false,seen,told+remembered) is {} now && now.Length>shown.Length)stream(shown=now);},token,null);
+        string honest=HonestTalk.Shown(prompt,answer,true,out var why,seen,told+remembered);Replaced=why;
+        if(honest==answer)return answer;
+        // The next answer must not build on something that never happened.
+        if(PlainAnswer==answer)PlainAnswer=honest;
+        foreach(var past in new[]{history,cloudHistory})lock(past)if(past.Count>0 && past[^1].a.Length>0 && answer.EndsWith(past[^1].a,StringComparison.Ordinal))past[^1]=(past[^1].q,honest);
+        return honest;
+    }
 
     public Task<string> InspectDisplays(string prompt,string? picture,Action<string> stream,CancellationToken token)
         => Generate(prompt,picture,stream,token,null,false,true);
@@ -704,6 +719,7 @@ internal sealed class Brain : IDisposable
         var context=SynchronizationContext.Current;
         bool send=remote!=null;
         string preferences=Preferences==null?"":await Preferences.Read(send,planner!=null,localFrame||picture!=null,token);
+        remembered=preferences;
         token.ThrowIfCancellationRequested();
         if(!ReferenceEquals(remote,Online))throw new OperationCanceledException("Provider changed.");
         if(send && (picture!=null || planner!=null || localFrame) && !OnlineVision)

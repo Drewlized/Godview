@@ -42,7 +42,7 @@ internal sealed record ListAsk(ListAsk.Do Kind,string Name,string Text="",bool M
         if((m=Regex.Match(s,$"^(?:create|make|start|begin|open|new|set up|i need)(?: me)?(?: a| an)?(?: new)? (?:list (?:called|named) (?<n>.+)|(?<n>(?:[\\p{{L}}\\d'-]+ ){{1,3}}?)list)(?: for me)?$",Opt)).Success)return Called(m.Groups["n"].Value) is {Length:>0} made && (made is "shopping" or "to-do" || Regex.IsMatch(s,"list (?:called|named) ",Opt))?new(Do.Create,made):null;
         if((m=Regex.Match(s,$"^(?:add|put|write|place|include|enter|jot down|throw|stick) (?<x>.+) (?:to|on|onto|in|into) {List}(?: (?:for )?(?:today|now))?$",Opt)).Success)return Item(m.Groups["x"].Value) is {} x?Made(Do.Add,x):null;
         if((m=Regex.Match(s,$"^(?:add|put) (?:to|on|onto|in) {List}[:,]? (?<x>.+)$",Opt)).Success)return Item(m.Groups["x"].Value) is {} x?Made(Do.Add,x):null;
-        if((m=Regex.Match(s,$"^(?:(?:remove|delete|erase|scratch|strike|(?:take|cross|check|tick)(?: off| out)?(?<!check)) (?<x>.+?)(?: off| out)? (?:from|off|off of|on|of|in)|(?:check|get|mark) (?<x>.+?) (?:off|off of|off from|as (?:done|bought) (?:on|in))) {List}$",Opt)).Success)return Item(m.Groups["x"].Value) is {} x?Made(Do.Remove,x):null;
+        if((m=Regex.Match(s,$"^(?:(?:remove|delete|erase|scratch|strike|(?:take away|take|cross|check|tick)(?: off| out)?(?<!check)) (?<x>.+?)(?: off| out)? (?:from|off|off of|on|of|in)|(?:check|get|mark) (?<x>.+?) (?:off|off of|off from|as (?:done|bought) (?:on|in))) {List}$",Opt)).Success)return Item(m.Groups["x"].Value) is {} x?Made(Do.Remove,x):null;
         return null;
     }
     static string? Called(string said)
@@ -56,7 +56,7 @@ internal sealed record ListAsk(ListAsk.Do Kind,string Name,string Text="",bool M
     static string? Item(string x)
     {
         x=Regex.Replace(x.Trim(' ',',','"','“','”'),"^(?:some |a few )(?=.)","",Opt);
-        return x.Length is <1 or >200 || Regex.IsMatch(x,@"^(?:(?:this|that|these|those|the|an?|another|new|my|last|first|next|all|every|selected|some|something|anything|everything|it|them|item|items|things?|one|entry|entries|stuff|product|page|event|please|here|there|same)\b ?)+$|\blists?\b|^(?:this|that|these|those|any|all) |\\b(?:app|playlist)\\b",Opt)?null:x;
+        return x.Length is <1 or >200 || Regex.IsMatch(x,@"^(?:(?:this|that|these|those|the|an?|another|new|my|last|first|next|all|every|selected|some|something|anything|everything|it|them|item|items|things?|one|entry|entries|stuff|product|page|event|please|here|there|same)\b ?)+$|^(?:i|we)(?: am| are|\x27m|\x27re| have| need| want) .+ (?:and|so) .+$|\blists?\b|^(?:this|that|these|those|any|all) |\b(?:not|or|instead|nothing|none|but|except|neither|rest|others)\b|\b(?:app|playlist|cart|basket)\b|\b(?:and|to|on|in|from|with)$",Opt)?null:x;
     }
     static ListAsk? Note(string s)
     {

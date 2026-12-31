@@ -34,6 +34,9 @@ internal interface IExplorer
     string? OpenFile(string path)=>"I can’t open files here.";
 }
 
+/// <summary>One file or folder that was pointed at, and the folder it should go to.</summary>
+internal sealed record PointedFile(string Path,string Folder,bool Copy,bool Ask);
+
 /// <summary>
 /// Plans and carries out file jobs. It uses file system calls, so nothing is clicked and no window is needed.
 /// It never overwrites, never deletes for good, and never follows a name out of the folder it was found in.
@@ -348,6 +351,22 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
         catch(Exception e)when(e is IOException or UnauthorizedAccessException){return default;}
     }
 
+    /// <summary>The one file with this name on the screen. Null when two could be meant, because Windows can hide the endings.</summary>
+    internal static string? Shown(string shown,IEnumerable<string> paths)
+    {
+        var all=paths.ToArray();
+        var exact=all.Where(p=>Path.GetFileName(p).Equals(shown,StringComparison.OrdinalIgnoreCase)).ToArray();
+        if(exact.Length==1)return exact[0];
+        var bare=all.Where(p=>Path.GetFileNameWithoutExtension(p).Equals(shown,StringComparison.OrdinalIgnoreCase)).ToArray();
+        return exact.Length==0 && bare.Length==1?bare[0]:null;
+    }
+    /// <summary>One file and one folder that were pointed at. The same checks as every other move.</summary>
+    internal DirectStep Pointed(PointedFile f)
+    {
+        if(!Exists(f.Path) || !Directory.Exists(f.Folder))return DirectStep.Say("That file or folder is gone. Nothing was changed.");
+        var step=Carry(new(f.Copy?FileVerb.Copy:FileVerb.Move){Into=f.Folder},null,[f.Path]);
+        return f.Ask && step.Run!=null && step.Question==null?step with{Question=$"{(f.Copy?"Copy":"Move")} {Show(f.Path)} to {Label(f.Folder)}{(Path.GetFileName(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(f.Folder))) is {Length:>0} above?" in “"+above+"”":"")}?"}:step;
+    }
     DirectStep Carry(FileJob job,ExplorerView? view,string[] paths)
     {
         bool copies=job.Verb==FileVerb.Copy;
@@ -367,6 +386,7 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
                     return new(){Question=ask,Summary=ask,Button="Keep both",Run=gate=>Carry(copies,taken,folder,false,true,gate)};
                 }};
         }
+        if(job.Into is {} folder)return Into(folder,false);
         if(job.Dest=="@made")return Made==""?DirectStep.Say("Which folder do you mean? Say its name."):Into(Made,false);
         if(job.Dest=="@other"){
             var others=explorer.Views().Where(v=>v.Folder!="" && !Equal(v.Folder,source)).ToArray();

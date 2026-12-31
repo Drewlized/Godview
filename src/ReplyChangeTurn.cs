@@ -42,6 +42,8 @@ public partial class Popup{
         if(change==null || ReplyChange.Read(q,showing,true,faded)!=null)return change;
         if(change.Kind==ReplyChange.Kind.Move && TwoPlaces(q,turn))return null;
         if(change.Kind is not (ReplyChange.Kind.Bigger or ReplyChange.Kind.Smaller or ReplyChange.Kind.NormalSize or ReplyChange.Kind.Move or ReplyChange.Kind.Clear) || acted || replyChanged || replyTold)return change;
+        // Nothing here moves a window to a corner of the screen, but the answer can go there. Left and right may be a screen.
+        if(change is {Kind:ReplyChange.Kind.Move,Value:not ("there" or "left" or "right")} && !change.Value.StartsWith("display:",StringComparison.Ordinal))return change;
         try{return conversation.Current(LookAround(Desktop.Target(previous)),true)!=null?null:change;}
         catch(Exception e)when(e is InvalidOperationException or Win32Exception){return null;}
     }

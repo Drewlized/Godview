@@ -1,0 +1,195 @@
+# Sessions with interruptions: phone calls, somebody else asking something, a change of mind in the middle,
+# and questions between the requests. Written before any of them was run. Same marks as long.txt.
+
+== a call in the middle
+open Word > app:Word
+make it bigger > maximize:Word
+hello > -
+hey, yeah, I can talk > -
+no I'm just writing something > -
+Saturday? let me check > -
+open Google Calendar > site:Google Calendar
+yeah Saturday works > -
+what time > -
+okay seven o'clock then > -
+no, not the restaurant, the other place > -
+see you there, bye > -
+okay close the calendar > tab:close/?Close
+go back to Word > show:Word/app:Word
+type see you Saturday at seven > type:see you Saturday at seven
+what's the capital of Norway > -
+put Word on the other screen > move:Word:2
+hold on, someone's at the door > -
+!wait 300
+okay, where was I > -
+bring it back > move:Word:1
+turn the volume down > volume:down
+a bit more > volume:down
+hello? who is this > -
+you have the wrong number > -
+louder again > volume:up
+what did I search for > -
+search Google for restaurants in Bergen > search:Google:restaurants in Bergen
+no wait, hotels > search:Google:hotels in Bergen/search:Google:hotels
+thanks > -
+
+== little brother
+open YouTube > site:YouTube
+search for how to tie a tie > search:YouTube:how to tie a tie
+can I play Roblox > -
+no, I'm using it > -
+when are you done > -
+in ten minutes > -
+click the first one > video:index/link:1/page-link:video:1
+make it louder > volume:up
+stop it, don't touch that > -
+he pressed something, go back > page:back
+okay the first one again > video:index/link:1/page-link:video:1
+pause > video:pause
+what does silk mean > -
+play > video:resume/video:point
+you can have it after dinner > -
+open Spotify too > app:Spotify
+actually no, close it > close:Spotify/?Close Spotify
+turn it down a little > volume:down
+he wants to know how tall giraffes are > -
+how tall are giraffes > -
+wow > -
+open Notepad > app:Notepad
+type giraffes are tall > type:giraffes are tall
+now make it bigger so he can see > maximize:Notepad
+bigger, he can't see > -/nav:zoom in/?
+that's fine > -
+minimize it > minimize:Notepad
+and close YouTube > tab:close
+no no keep it open > -
+okay your turn > -
+
+== changing plans
+open Excel > app:Excel
+no, wait, Word > app:Word
+hmm, actually Excel was right > app:Excel/show:Excel/-
+make it big > maximize:Excel
+and put it on, no, leave it > -
+move it to the second screen > move:Excel:2
+no the first > move:Excel:1
+okay stay there > -
+search Google for cheap laptops > search:Google:cheap laptops
+no, cheap tablets > search:Google:cheap tablets
+how much is an iPad > -
+scroll down > scroll:down
+no, up > scroll:up
+wait, go back down > scroll:down
+open Calculator, no, Notepad > app:Notepad
+type buy a tablet > type:buy a tablet
+scratch that > -/key:Ctrl+Z/undo
+type buy a laptop > type:buy a laptop
+turn the brightness up > brightness:up/brightness:60/brightness:70
+no, down > brightness:down/brightness:50/brightness:60/brightness:40
+set it to 70 > brightness:70
+no, make it 65 > brightness:65
+minimize Notepad > minimize:Notepad
+hmm no bring it back > restore:Notepad
+close Excel > close:Excel/?Close Excel
+yes > close:Excel/-
+oh no, I needed that, open it again > app:Excel
+never mind, close it > close:Excel/?Close Excel
+yeah > close:Excel/-
+okay done > -
+
+== questions and actions
+what day is it today > -/?day
+open Notepad > app:Notepad
+what's thirty percent of eighty > -/?24
+type twenty four > type:twenty four
+which screen is Notepad on > ?screen 1
+move it to the other one > move:Notepad:2
+where is it now > ?screen 2
+who wrote Hamlet > -
+search that > search:Google:who wrote Hamlet/search:Google:Hamlet/?Search
+bigger > nav:zoom in
+is it raining > -/search:Google:weather
+open Spotify > app:Spotify
+what's the volume > ?%
+set it to 30 > volume:30
+what did you just do > ?30
+and before that > -/?Spotify
+how far is the moon > -
+make Spotify bigger > maximize:Spotify
+what's on my other screen > -/?Notepad
+switch to it > show:Notepad
+why is the sky blue > -
+make it bigger > maximize:Notepad/answer:Bigger
+now smaller > restore:Notepad/answer:Smaller
+what's open > -/?Notepad
+close Spotify > close:Spotify/?Close Spotify
+yes > close:Spotify/-
+is Spotify closed > -/?Spotify
+open it again then > app:Spotify
+how do I make tea > -
+thanks, that's all > -
+
+== phone on speaker
+search Google for train times to Boston > search:Google:train times to Boston
+yeah I'm looking right now > -
+scroll down > scroll:down
+there's one at nine > -
+no, nine in the morning > -
+and one at eleven > -
+a bit further > scroll:down
+do you want me to book it > -
+okay hold on > -
+open Notepad next to it > app:Notepad
+type nine fifteen, platform two > type:nine fifteen, platform two
+new line > key:Enter/type:/?Press Enter
+sorry what > -
+yes the nine fifteen > -
+go back to the trains > search:Google:train times to Boston/show:Chrome
+no she's coming too > -
+what about buses > search:Google:buses/search:Google:buses to Boston/?Search
+no, the train is better > -
+okay talk to you later > -
+bye mom > -
+!wait 240
+close Notepad > close:Notepad/?Close Notepad
+no don't > -
+put it on the other screen instead > move:Notepad:2
+mute the sound > volume:mute
+hi, yes, speaking > -
+no, that's my sister > -
+okay unmute > volume:unmute
+search for the train times again > search:Google:train times to Boston
+go to the top > key:Ctrl+Home/scroll:up/nav:scroll top
+perfect > -
+
+== busy kitchen
+turn it up > volume:up
+who left the milk out > -
+open Spotify and make it bigger > app:Spotify+maximize:Spotify
+not you, I was talking to Ben > -
+put it away, Ben > -/minimize:Spotify
+search YouTube for pancake recipe > search:YouTube:pancake recipe
+how many eggs do we have > -
+two > -
+the second one > video:index/link:2/page-link:video:2
+that's too loud > volume:down
+no, the video is fine, I meant the radio > -
+make it full screen > operate:make it full screen/operate:full screen/maximize:Chrome
+Ben, can you open the window > -
+it's hot in here > -
+pause it > video:pause
+how long do you boil an egg > -
+okay play > video:resume/video:point
+wait, go back a bit > video:back/video:rewind/-/video:seek
+turn it off > volume:mute/video:pause/tab:close/-/?
+ring ring > -
+hey grandma > -
+no we're making pancakes > -
+yes I'll tell her > -
+love you too > -
+where were we > -
+play it again > video:resume/video:point/video:restart
+other screen please > move:Chrome:2
+thanks > -
+and close Spotify > close:Spotify/?Close Spotify
+yep > close:Spotify/-

@@ -79,6 +79,7 @@ internal static class ActivitySummary{
         "screen pictures restarted"=>"Restarted taking pictures of the screen",
         "follow-up"=>"Used your last requests to understand this one",
         "from the conversation"=>"Answered from your last requests",
+        "pointed file"=>"Moved the file you pointed at",
         "reply display"=>"Chose the display for answers",
         var s when s.StartsWith("endpoint samples=")=>"Speech segment received",
         var s when s.StartsWith("refined characters=")=>"Transcript ready",

@@ -95,7 +95,10 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
 """;
     public static async Task<Intent> Resolve(Brain brain,string text,string recent,string window,CancellationToken token,bool partial=false)
     {
-        if(MicCheck(text)||IsDiscussion(text)||Regex.IsMatch(text,@"(?i)\b(remember|recall|what (?:did|word|name|number|color|was|were) (?:i|we|you|did)|you said|we discussed|our conversation)\b"))return new("chat");
+        // "Why don't you open the calculator" sounds like talk and is a request.
+        var form=Asked.Of(text);
+        bool asks=form==Asked.Kind.Order;
+        if(MicCheck(text)||IsDiscussion(text) && !asks||!asks && Regex.IsMatch(text,@"(?i)\b(remember|recall|what (?:did|word|name|number|color|was|were) (?:i|we|you|did)|you said|we discussed|our conversation)\b"))return new("chat");
         // A complete destination request has stronger evidence than a guessed
         // app name. Never project a partial or a longer workflow onto a site.
         if(!partial && Desktop.Destination(text) is string destination)return new("site",destination);
@@ -114,7 +117,9 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
         if(partial && kind!="app")return new("chat");
         // A question about an action, or a report of one, never performs it.
         if(kind is not ("chat" or "see" or "search") && !(kind=="system" && value.ToLowerInvariant() is "time" or "date") &&
-           (SpokenRepair.IsConversation(text) || PlainSpeech.Talk(text)))return new("chat");
+           (form==Asked.Kind.Told || !asks && (SpokenRepair.IsConversation(text) || PlainSpeech.Talk(text))))return new("chat");
+        // "Tell Anna to stop the music": the words are for Anna. The planner may write them, nothing here is stopped.
+        if(form==Asked.Kind.Passed && kind is ("app" or "site" or "link" or "system" or "view" or "navigation"))return new("control");
         // Reuse the checked view executor. The model can nominate descriptive
         // words, never a destination URL, an element ID or click coordinates.
         if(kind=="link")return new("view","visible-link:"+Desktop.SupportedTitle(text,value));
@@ -182,6 +187,8 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
         // A second clause can still take it back: "… and don't open it", "…, not now".
         if(Regex.IsMatch(text,@"(?i)(?:[,.;]|\b(?:and|but|or|then))\s*(?:please )?(?:don['’]?t|do not|never|not|no)\b|\b(?:instead of|(?:if|when) i (?:say|said|ask)|example of|would you mind not|for later|myself)\b|\S\s+(?:never ?mind|forget it)\b|\blater\W*$"))return false;
         string q=Regex.Replace(Plain(text),@"\bi m\b","im");
+        // "No search for the plane was called off", "tell Anna to google it": not this person asking. "Type tents into google" is.
+        if(Asked.Of(text) is var form && (form==Asked.Kind.Told || form==Asked.Kind.Passed && !Regex.IsMatch(q,"(?:into|in|on) "+Web+"(?: search)?$")))return false;
         if(SearchVerb.Match(q) is {Success:true} verb)return !(verb.Groups["verb"].Value is "search " or "do a search " && ThisPlace.IsMatch(verb.Groups["topic"].Value)) && !Owned(verb.Groups["verb"].Value,verb.Groups["topic"].Value);
         // "Go online" and "check online status" name nothing to look for.
         if(WebNamed.IsMatch(q) && WebPlace.IsMatch(q))return !OwnPlace.IsMatch(q) && (!Bare.IsMatch(q) || Goal.IsMatch(q));

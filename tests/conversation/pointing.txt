@@ -16,8 +16,8 @@ minimize Spotify > minimize:Spotify | bring it back > restore:Spotify | !mouse 3
 !mouse 300,900 700,800 | put Spotify over there > move:Spotify:1
 move Word to the second monitor > move:Word:2 | put Notepad there too > move:Notepad:2
 !mouse 60,60 3000,500 | move this over there > ?don’t see a window
-!mouse Word 3000,500 | move this file over there > ?can’t move files
-!mouse Word 3000,500 | copy this over there > ?can’t copy
+!mouse Word 3000,500 | move this file over there > ?I can move files from File Explorer
+!mouse Word 3000,500 | copy this over there > ?copy a file
 !mouse Word 3000,500 | don't move this over there > -
 !mouse Word 3000,500 | what is that over there > -
 !mouse Word 3000,500 Notepad | open Calculator > app:Calculator

@@ -22,7 +22,7 @@ internal sealed record QuickPc(string Kind,string Value,int Low=0,int High=0,boo
     /// <param name="cmd">The person's own words after Actions.CommandText. Never model output or screen text.</param>
     internal static QuickPc? Read(string cmd)
     {
-        if(cmd.Length is 0 or >100 || cmd.IndexOfAny(['\n','\r','"','“','”'])>=0)return null;
+        if(cmd.Length is 0 or >100 || cmd.IndexOfAny(['\n','\r','"','“','”'])>=0 || Told.Only(cmd))return null;
         string s=Regex.Replace(QuickAnswer.Tidy(cmd).Replace("-"," "),@"\s+"," ");
         s=Regex.Replace(s,@"^(?:(?:hey|ok|okay|please|now|so|and|just|godview|let's)[, ]+|(?:can|could|would|will) you (?:please )?(?:just )?|i (?:want|need|would like) (?:you )?to (?=open|roll|flip|toss|switch|turn|know|see)|do you know |(?:tell|show) me (?=what|how|which|if|my))+|(?: (?:please|for me|right now|at the moment|again|now))+$","",Opt);
         s=Regex.Replace(s,"^(?:know|see) (?=what|how|which|if|my)","",Opt);
@@ -35,7 +35,7 @@ internal sealed record QuickPc(string Kind,string Value,int Low=0,int High=0,boo
         if(Is($"(?:{what})?{my}(?:local |private )?ip(?: address)?(?: (?:of|for|on) (?:this|my) {Pc})?"))return "ip";
         if(Is($"{what}(?:the |my |this |our )?{Pc}(?:'s)? (?:name|called|host ?name)|{what}(?:the )?name of (?:this|my) {Pc}|what is (?:this|my) {Pc} called"))return "name";
         if(Is($"{what}(?:the |my )?(?:version|edition) of windows(?: (?:is this|do i have|am i (?:on|using|running)|is (?:this|on this {Pc}|installed)|does (?:this|my) {Pc} (?:have|run)))?|{what}(?:the |my )?windows (?:version|edition)?(?: ?(?:is this|do i have|am i (?:on|using|running)|is installed|does (?:this|my) {Pc} (?:have|run)))?|am i (?:on|using|running) windows (?:10|11|ten|eleven)"))return s is "check windows" or "show windows" or "show me windows" or "what windows" or "which windows" or "find windows" or "read windows"?null:"windows";
-        if(Is($"how much (?:ram|memory) (?:do i have|does (?:this|my) {Pc} have|have i got|is (?:in|installed (?:in|on)) (?:this|my) {Pc})(?: installed)?|{what}{my}(?:total )?(?:ram|memory) size"))return "ram";
+        if(Is($"how much (?:ram|memory) (?:do i have|i have|does (?:this|my) {Pc} have|have i got|is (?:in|installed (?:in|on)) (?:this|my) {Pc})(?: installed)?|{what}{my}(?:total )?(?:ram|memory) size"))return "ram";
         if(Is($"how much (?:ram|memory) (?:is|am i|is being|is (?:my|this) {Pc}) (?:being )?(?:used|using|in use|left|free|available)(?: (?:on|by) (?:this|my) {Pc})?|{what}{my}(?:ram|memory) (?:usage|use)|how (?:full|busy) is (?:the |my )?(?:ram|memory)|how much free (?:ram|memory) do i have"))return "ram used";
         if(Is($"{what}{my}(?:cpu|processor) (?:usage|use|load)|how (?:busy|much) is (?:the |my )?(?:cpu|processor)(?: (?:busy|used|in use))?|how much (?:cpu|processor) (?:is|am i) (?:being )?(?:used|using|in use)|how busy is (?:this|my) {Pc}"))return "cpu used";
         if(Is($"{what}(?:cpu|processor)(?: (?:do i have|is this|is in (?:this|my) {Pc}|does (?:this|my) {Pc} have))|{what}(?:my|this {Pc}'s|the) (?:cpu|processor)"))return "cpu";
@@ -61,7 +61,7 @@ internal sealed record QuickPc(string Kind,string Value,int Low=0,int High=0,boo
     static QuickPc? Half(string s)
     {
         const string screen="(?: of (?:the |my |this )?(?:screen|display|monitor))?",window="(?:(?:this|the|my|the current|current) )?(?:window|app)";
-        var m=Regex.Match(s,$"^(?:snap|dock)(?: (?:{window}|this))? (?:(?:to|on|onto|in) )?(?:the )?(?<s>left|right)(?: half| side| edge)?{screen}$|^(?:put|move|place|set|resize) {window} (?:to|on|onto|in|into) (?:the )?(?<s>left|right) half{screen}$|^(?:put|move|place) {window} (?:to|on|onto) (?:the )?(?<s>left|right)(?:[- ]hand)? side of (?:the |my |this )?(?:screen|display|monitor)$",Opt);
+        var m=Regex.Match(s,$"^(?:snap|dock)(?: (?:{window}|this))? (?:(?:to|on|onto|in) )?(?:the )?(?<s>left|right)(?: half| side| edge)?{screen}$|^(?:put|move|place|set|resize) (?:{window}|it|this) (?:to|on|onto|in|into) (?:the )?(?<s>left|right) half{screen}$|^(?:put|move|place) {window} (?:to|on|onto) (?:the )?(?<s>left|right)(?:[- ]hand)? side of (?:the |my |this )?(?:screen|display|monitor)$",Opt);
         return m.Success?new("half",m.Groups["s"].Value):null;
     }
     static QuickPc? Tool(string s)
@@ -78,6 +78,7 @@ internal sealed record QuickPc(string Kind,string Value,int Low=0,int High=0,boo
     }
     static QuickPc? Chance(string s)
     {
+        if(QuickFree.Joke(s))return new("chance","joke",0,QuickFree.Jokes.Length-1);
         if(Regex.IsMatch(s,"^(?:flip|toss|throw) (?:a|the|me a) coin$|^heads or tails$|^coin (?:flip|toss)$|^do a coin (?:flip|toss)$",Opt))return new("chance","coin");
         var m=Regex.Match(s,@"^(?:roll|throw|toss)(?: me)? (?:(?<n>a|an|the|one|two|three|four|five|six|\d)(?: pair of)? )?(?:(?<side>d ?(?:4|6|8|10|12|20|100))|(?:(?<sides>\d{1,3}|six|ten|twelve|twenty)[- ]sided )?(?:dice|die|dices))$",Opt);
         if(m.Success){
@@ -98,6 +99,7 @@ internal sealed record QuickPc(string Kind,string Value,int Low=0,int High=0,boo
     internal string Roll(Func<int,int,int> next)
     {
         if(Value=="coin")return next(0,2)==0?"Heads.":"Tails.";
+        if(Value=="joke")return QuickFree.Jokes[next(Low,High+1)];
         if(Value=="number")return $"{next(Low,High+1).ToString("N0",CultureInfo.InvariantCulture)}.";
         var dice=Enumerable.Range(0,Low).Select(_=>next(1,High+1)).ToArray();
         return dice.Length==1?$"You rolled {(dice[0] is 8 or 11 or 18 or >=80 and <90?"an":"a")} {dice[0]}.":$"You rolled {string.Join(", ",dice[..^1])} and {dice[^1]}. That’s {dice.Sum()}.";

@@ -33,6 +33,8 @@ internal sealed record TypeRequest(string Text,bool Send,bool Unclear=false)
         quoted|=words!=text;
         if(words.Length==0 || Regex.IsMatch(words,@"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]"))return null;
         if(!quoted && Regex.IsMatch(words,@"(?i)^(?:this|that|it|something|here)[.!]?$|\b(?:in|into|on) (?:the |this |my )?(?:\w+ ){0,2}(?:field|editor|box|document|notepad|browser|bar)\b|\band (?:then|click|send|press|submit|hit)\b"))return null;
+        // "Then type in the address and hit enter" tells somebody what to do.
+        if(!write && !quoted && !m.Groups["exact"].Success && !SaidLiterally.ToType(words))return null;
         if(write && !quoted && (words.Split(' ').Length>12 || Regex.IsMatch(words,"(?i)"+Compose)))return null;
         // "Write down", quotes and "here" say that these are the words themselves. A place doesn't.
         bool exact=m.Groups["verb"].Value.EndsWith("down",System.StringComparison.OrdinalIgnoreCase) || m.Groups["exact"].Success || quoted;

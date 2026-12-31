@@ -46,6 +46,8 @@ Check(Not("make chrome full screen", "Edge") is { } other && other.Contains("Edg
 // Copying: words that name something on screen never replace the clipboard with themselves.
 foreach (string q in new[] { "copy the email address", "copy everything", "copy it all", "copy this file", "copy the second paragraph", "copy that link", "copy my address", "copy all of it", "copy the phone number from this page", "copy the error message" })
     Check(Plan(q) is { Button: "" } p && p.Text.StartsWith("Select it first"), $"“{q}” does not copy its own words");
+foreach (string q in new[] { "just copy everything I do", "copy me and you will be fine", "then just type in your email address and password", "type whatever comes to mind", "just type in the password and hit enter" })
+    Check(Plan(q) == null && Call("Desktop", "Dictated", q) == null && Call("TypeRequest", "Read", q) == null, $"“{q}” is said to somebody");
 foreach (string q in new[] { "copy hello world", "copy meet me at five", "copy the quick brown fox jumps over the lazy dog" })
     Check(Plan(q) is { Button: "Copy" } p && p.Text.EndsWith(q[5..]), $"“{q}” still copies those words");
 
@@ -86,9 +88,9 @@ Check(!Names("file explorer", "explorer", "Program Manager", "Progman") && Names
 foreach (string q in new[] { "search steps for how to report a card lost", "search up how to tie a tie", "search for how to tie a tie" })
     Check(Plan(q) is { Button: "Search" } p && !p.Text.Contains("\n\nup "), $"“{q}” asks the web");
 // A question goes to the web, a word to the page in front, and mail to neither.
-foreach (string q in new[] { "search steps for how to report a card lost", "search how to tie a tie", "search for what is the tallest building", "search up tips for better sleep", "search email for contact", "search mail from Anna", "search my inbox for Anna" })
+foreach (string q in new[] { "search steps for how to report a card lost", "search how to tie a tie", "search for what is the tallest building", "search up tips for better sleep", "search email for the invoice", "search mail from Anna", "search my inbox for Anna", "find me when you're done", "find an uber", "find my blue umbrella", "find a way to tell him", "find a good doctor" })
     Check(Call("Desktop", "PageQuery", Command(q)) == null, "not typed into the page: " + q);
-foreach (string q in new[] { "search for rainy days", "search shoes", "find red shoes", "search here for how to return an item", "search this site for how to return an item", "search where is my order", "search emails", "look for recipes" })
+foreach (string q in new[] { "search for rainy days", "search shoes", "find red shoes", "search here for how to return an item", "search this site for how to return an item", "search where is my order", "search emails", "look for recipes", "find shoes on this page", "find cheap rides on this site", "find wireless headphones" })
     Check(Call("Desktop", "PageQuery", Command(q)) is string, "still asks the page: " + q);
 foreach (var (q, web) in new[] { ("steps for how to report a card lost", true), ("how to tie a tie", true), ("shoes", false), ("how to", false), ("where is my order", false), ("what", false) })
     Check(Call("Actions", "AsksWeb", q) is bool b && b == web, "asks the web: " + q);
@@ -470,6 +472,53 @@ foreach(var (q,query) in new[]{("can you google that restaurant in Leeds","resta
     ("search for my nearest pharmacy","nearest pharmacy")})
     Check(Searches(q,query),$"“{q}” searches for {query}");
 Check(!(bool)Call("Intent","WebTopic","remind me to look up how to boil rice")! && !(bool)Call("Intent","WebTopic","write that I don't google my name")! && !(bool)Call("Intent","WebTopic","look up how to leave in my notes and don't open it")! && (bool)Call("Intent","WebTopic","look up how not to burn rice")!,"only the topic behind a real search may sound like talk");
+// A request that begins like a question, a no or a story. The model's choice stands then. Talk stays talk.
+foreach(var q in new[]{"why don't you scroll down a little", "why don't you show me the calendar", "why not mute it",
+    "don't forget to turn the captions on", "do not forget to close the other tabs", "do you think you could make the text bigger",
+    "do you think you might open Spotify", "did you think you could turn it down", "is it possible to turn off the light mode",
+    "is it all right to close this page", "should we close these windows then", "shall we play the next episode",
+    "when you're ready play the video", "may I see my photos", "is this the last page, go to the next one",
+    "was that all, scroll down a bit more", "did it save, save it again", "why is this so small, zoom in",
+    "who is singing this, turn it up", "when does this end, skip to the next song", "have I got new messages, open the inbox",
+    "does this have captions, turn them on", "is the call over, close the window", "why don't you open the calendar",
+    "why don't you turn the volume down a bit", "why not close this tab", "why don't we go back to the last page",
+    "don't forget to save this", "do you think you could open my downloads", "do you think you can scroll down a bit",
+    "did you think you could maybe pause the video", "is it possible to make this window bigger", "is it okay if you close this window",
+    "is there any chance you could turn on captions", "should we close this now", "shall we go to the next slide",
+    "when you have a second open my mail", "if you don't mind skip this song", "can I have the calculator",
+    "may I have the sound back on", "what was that, go back a little", "is this the right file, open it and see",
+    "how do I do this, just open the settings for me", "did you see that, pause it", "have we got mail, open the inbox",
+    "was that the end, play it again"})
+    Check(Call("Asked","Of",q)?.ToString()=="Order",$"“{q}” asks for something");
+foreach(var q in new[]{"the instructions are simple, press the button, wait", "remember when you could just say, open the door", "do you think you could open a shop",
+    "do you think you can close a wound like that", "is it possible to close a bank account", "is it possible to open a jar without help",
+    "is there any way to stop aging", "is there a chance you play tennis", "why don't you play tennis",
+    "why don't we open a bakery together", "why don't they open the pool in winter", "why not turn vegetarian",
+    "when you can play the piano, play it every day", "can I have the day off", "can I have the last slice",
+    "may I use the bathroom", "don't forget to live", "did you think you could fool me",
+    "should we open a window or is it too cold now", "should we close the deal now", "shall we dance",
+    "shall we play chess sometime", "when you're done growing, stop eating so much", "I closed it already, leave me alone",
+    "I'm hungry, order something Tom", "what did she say, turn it off", "what would happen, close it or not",
+    "is this good, delete or keep", "what does it mean, end task", "why does it say, restart now",
+    "how come it asks, save changes", "why don't you like music", "why don't they fix the elevator",
+    "why don't you move to a warmer city", "why not take the train", "don't forget to breathe",
+    "do you think you could win a race", "do you think you can turn back time", "do you think we should start a family",
+    "is it possible to print money", "is it possible to start a car without a key", "is it okay to close the window in winter",
+    "is it okay to skip breakfast", "is there a way to delete memories", "is there any chance you can play chess",
+    "is there a way to save the whales", "should we go to the beach now", "should we sell the house now",
+    "shall we eat", "shall we start the war then", "when you can close your eyes and relax, life is good",
+    "if you don't mind the cold go swimming", "may I have the salt", "it was raining, take an umbrella",
+    "did he say, close the shop", "was it him, tell me", "why is it so hard, try harder",
+    "who is there, open up", "have you eaten, make some soup", "is he coming, call him",
+    "were you sad, cheer up", "does it hurt, take a pill", "when did it start, call a doctor",
+    "I closed the deal, celebrate with me", "I opened a shop, visit me"})
+    Check(Call("Asked","Of",q)?.ToString() is not "Order",$"“{q}” is only talk");
+foreach(string q in new[]{"is it okay to delete this file","is there a way to delete the history","do you think we should delete the folder","did you finish the report? send it to dave","did you get my message, answer it","who left the window open, close it","were you cold, close the window","who are you talking to, hang up"})
+    Check(Call("Asked","Of",q)?.ToString() is not "Order",$"“{q}” asks for advice or speaks to someone else");
+object title=Enum.Parse(app.GetType("DrewOrbit.TakenBack+Words",true)!,"Request");
+Func<string,bool> isCommand=t=>Regex.IsMatch(t,@"^(?:open|play|close|start)\b");
+foreach(var q in new[]{"I hate this ad, skip it","this song is awful, just skip it"})Check(Call("TakenBack","In",q,title,isCommand) is null,$"“{q}” takes nothing back");
+foreach(var q in new[]{"open the calculator, no, skip it","play some jazz, skip that"})Check(Call("TakenBack","In",q,title,isCommand) is "",$"“{q}” is taken back");
 Check(Searches("find me a soup recipe with lentils","lentil soup recipe") && !Searches("find me a soup recipe with lentils","lens soup recipe"),"one or several of the same thing");
 Check(Searches("search the web for that","oak tables","tell me about oak tables → they last") && !Searches("search the web for that","free coins","what does this say → free coins"),"no words from the last answer");
 Check(Searches("google what's on tonight","what's on tonight") && Searches("look up what’s on tonight","what's on tonight"),"an apostrophe changes nothing");

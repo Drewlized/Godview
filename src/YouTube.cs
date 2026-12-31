@@ -78,7 +78,7 @@ internal sealed record VideoGoal(string Mode,string Terms="",int Index=0)
         }
         var search=Regex.Match(q,@"^(?:find|look up|look for|search(?: youtube)?(?: for)?|show me videos (?:about|of|on)) (.+)$");
         if(search.Success)return new("search",SpokenRepair.Unquote(search.Groups[1].Value));
-        q=Regex.Replace(q,@"^(?:change|switch|move|skip)(?: it| this| that| the video)? to ","play ");
+        q=Regex.Replace(q,@"^(?:(?:change|switch|skip)(?: it| this| that| the video)?|move) to ","play ");
         q=Regex.Replace(q,@"^(?:(?:let me|i want to) )?(?:put on|start playing|let me (?:see|hear)|play me) ","play ");
         if(Regex.IsMatch(q,@"^(?:the|that|this) (?:one|video|song|clip) (?:with (?:the )?title|with (?:the )?name|called|titled|named|that says|about) "))q="play "+q;
         var play=Regex.Match(q,@"^(?:play|watch|open|start|put on|listen to|hear|show me|click on) (.+)$");

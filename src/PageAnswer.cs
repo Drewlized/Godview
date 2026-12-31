@@ -20,7 +20,9 @@ internal sealed record PageAnswer(string Kind,string Search,string Place="",stri
     internal static PageAnswer? Read(string cmd)
     {
         string s=QuickAnswer.Tidy(cmd);
-        if(s.Length is 0 or >110)return null;
+        if(s.Length is 0 or >110 || Told.Only(cmd))return null;
+        // An opinion is asked for, not the forecast.
+        if(Regex.IsMatch(s,"^(?:do|did|does) (?:you|they|he|she|we) (?:like|love|hate|enjoy)\\b",Opt))return null;
         if(QuickNumbers.MoneyExchange(s) is {} rate)return new("rate",rate);
         if(QuickWords.Rate(s,QuickWords.Home(Money)) is {} free)return new("rate",free);
         return Usual(Weather(s))??Score(s)??QuickWords.Weather(s)??QuickWords.Stock(s);
@@ -29,7 +31,7 @@ internal sealed record PageAnswer(string Kind,string Search,string Place="",stri
     // "The weather in the document" is about what is on the screen.
     internal static bool OnScreen(string p)=>Regex.IsMatch(p,@"\b(?:documents?|docs?|files?|folder|photos?|pictures?|images?|screenshots?|screen|pages?|websites?|site|e-?mails?|messages?|letter|chat|articles?|stor(?:y|ies)|books?|chapter|paragraph|text|titles?|songs?|poems?|charts?|graphs?|tables?|spreadsheets?|sheets?|cells?|columns?|rows?|slides?|presentations?|pdfs?|notes?|reports?|lists?|windows?|tabs?|excel|powerpoint|photoshop|notepad)$",Opt);
     // "At noon", "in the evening" and "for me area" aren't places, and yesterday's weather isn't on the page.
-    static PageAnswer? Usual(PageAnswer? w)=>w is {Place:"my area"}?w with{Place="",Search=w.Search.Replace(" my area","")}:w==null || Regex.IsMatch(w.Place,@"^(?:the(?! (?:[a-z]+ )+(?:area|coast|islands?|valley|mountains?|desert|keys)$)|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight|midday|home|me|here|lunch|dinner|work|night|city|my|our|your|\d.*)\b|\b(?:at|for|on|coming|[ap]m)\b",Opt) && !QuickPlaces.Known(w.Place)?null:w;
+    static PageAnswer? Usual(PageAnswer? w)=>w is {Place:"my area"}?w with{Place="",Search=w.Search.Replace(" my area","")}:w==null || Regex.IsMatch(w.Place,@"^(?:the(?! (?:[a-z]+ )+(?:area|coast|islands?|valley|mountains?|desert|keys)$)|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight|midday|home|me|here|lunch|dinner|work|night|city|my|our|your|\d.*)\b|\b(?:at|for|on|coming|[ap]m|and (?:what|how|when|who|where|will|is|are|do|the|time|tell|open|play)|what)\b",Opt) && !QuickPlaces.Known(w.Place)?null:w;
     static PageAnswer? Weather(string s)
     {
         Match m;bool rain=false;
@@ -50,7 +52,7 @@ internal sealed record PageAnswer(string Kind,string Search,string Place="",stri
         if(when=="" && s.Contains("tomorrow's",StringComparison.Ordinal))when="tomorrow";
         when=Regex.Replace(when,"^(?:on|this|next) (?=[a-z]+day$)","",Opt);
         if(when=="" && s.Contains("this week's",StringComparison.Ordinal))when="this week";
-        if(Regex.IsMatch(s,@"\b(?:temperature|forecast)\b.*\b(?:cpu|gpu|computer|sales|oven|setting)\b",Opt))return null;
+        if(Regex.IsMatch(s,@"\b(?:temperature|forecast)\b.*\b(?:cpu|gpu|computer|sales|oven|setting|ac|a c|fridge|freezer|heater|thermostat)\b",Opt))return null;
         return new("weather","weather"+(place==""?"":" "+place)+(when is "" or "today"?"":" "+when),place,when,rain);
     }
     static PageAnswer? Score(string s)
@@ -170,6 +172,7 @@ internal static class CalendarAnswer
     /// <summary>"today", "tomorrow" or "next", or null when the question is about something else.</summary>
     internal static string? Read(string cmd)
     {
+        if(Told.Only(cmd))return null;
         string s=QuickAnswer.Tidy(cmd);
         const string thing="(?:meetings?|events?|appointments?|calls?)",day="(?: (?:for )?(?<d>today|tomorrow))";
         if(Regex.IsMatch(s,@"^(?:(?:what|when)(?:'s| is) (?:my |the )?next "+thing+"|what(?:'s| is) next on my (?:calendar|schedule|agenda))$",Opt))return "next";
