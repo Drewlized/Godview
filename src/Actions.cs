@@ -60,6 +60,10 @@ public static class Actions
         return RequestForm.Normalize(cmd.Trim());
     }
 
+    /// <summary>A question or advice, not a word that a page has. "Where is my order" is about the page.</summary>
+    internal static bool AsksWeb(string term) => Regex.IsMatch(term, @"^(?:how (?:to|do|does|did|can|many|much|long|old|far|tall|big)|what|why|when|who|where|(?:the )?(?:best |good |easy |quick )?(?:steps|ways?|tips|instructions|directions|recipes?|ideas) (?:for|to|on|of))\b(?: \S+){2,}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+        && !Regex.IsMatch(term, @"^(?:what|when|who|where)\b.*\bmy\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     // Building the plan is side-effect free, so tests can exercise the grammar without launching apps.
     internal static Reply? Plan(string text, IntPtr previousWindow, out Action? run)
     {
@@ -141,7 +145,7 @@ public static class Actions
         if (focus.Success)
         {
             var target = Target.Read(previousWindow);
-            if (target == null) return new("Focus the window you want to change, then bring Orbit back with the shortcut.");
+            if (target == null) return new("Focus the window you want to change, then bring Godview back with the shortcut.");
             (string label, int mode) = focus.Groups[1].Value[..3] switch
             {
                 "min" => ("Minimize", 6), "max" => ("Maximize", 3), _ => ("Restore", 9)
@@ -179,6 +183,8 @@ public static class Actions
             return new(adjustment switch { "+" => "Volume up.", "-" => "Volume down.", "mute" => "Audio muted.", _ => "Audio unmuted." });
         }
 
+        // "Search how to …" leaves out the "for".
+        if (Regex.Match(raw, @"^search (?:up )?(?!for\b)(.+)$", RegexOptions.IgnoreCase) is { Success: true } question && AsksWeb(question.Groups[1].Value)) raw = "search for " + question.Groups[1].Value;
         var payload = Regex.Match(raw, @"^(search the web for|search for|search google for|google|copy to clipboard|copy to the clipboard|copy|type|insert|dictate)[: ,]+(.+)$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         if (!payload.Success) return null;
@@ -201,7 +207,7 @@ public static class Actions
         value=SpokenRepair.Unquote(value);
         var editor = Target.Read(previousWindow);
         if (editor is not { IsEditor: true })
-            return new("For direct insertion, place the cursor in Notepad and reopen Orbit with the shortcut. Or say “copy” followed by your text.");
+            return new("For direct insertion, place the cursor in Notepad and reopen Godview with the shortcut. Or say “copy” followed by your text.");
         return new($"Insert at the cursor in {editor.Label}? Any selected text will be replaced.\n\n{value}",
             () => editor.Insert(value), "Insert");
     }
@@ -258,7 +264,7 @@ public static class Actions
         if (Class(edit) is not ("Edit" or "RichEditD2DPT" or "RICHEDIT50W" or "RichEdit20W") ||
             !IsWindowEnabled(edit) || (GetWindowLong(edit, -16) & 0x824) != 4)
             throw new InvalidOperationException("Place the cursor in a writable Notepad document and try again.");
-        if (SendMessageTimeout(edit, 0xC2, 1, text, 2, 500, out _) == IntPtr.Zero)
+        if (SendMessageTimeout(edit, 0xC2, 1, text, 2, 2000, out _) == IntPtr.Zero)
             throw new InvalidOperationException("The editor didn’t confirm the insertion. Please check the document.");
     }
 
@@ -353,11 +359,16 @@ public static class Actions
                 throw new InvalidOperationException("I couldn’t confirm the new volume. Check the speaker level.");
         }
 
+        /// <summary>How often Godview has muted or unmuted. The end of "mute for an hour" gives way to a later one.</summary>
+        internal static int Switches;
         public static void Apply(string? mode, int percent) => WithEndpoint(endpoint =>
         {
             if (mode is "mute" or "unmute")
+            {
                 ApplyMute(mode == "mute", value => endpoint.SetMute(value ? 1 : 0, IntPtr.Zero),
                     () => { endpoint.GetMute(out int muted); return muted != 0; });
+                System.Threading.Interlocked.Increment(ref Switches);
+            }
             else
             {
                 endpoint.GetMasterVolumeLevelScalar(out float level);

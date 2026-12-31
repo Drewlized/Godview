@@ -21,8 +21,9 @@ internal static class ReplyPlace{
     static long Overlap(Rectangle a,Rectangle b){var r=Rectangle.Intersect(a,b);return (long)r.Width*r.Height;}
 
     // Null means that there is no good place on this display. busy tells how much is
-    // behind a place, from 0 to 10. spot is a place that the person chose.
-    internal static Rectangle? Choose(Rectangle work,Size size,double scale,Rectangle? about,IReadOnlyList<Rectangle> keepClear,IReadOnlyList<Cover> windows,Func<Rectangle,int>? busy=null,Func<Size,Point>? spot=null){
+    // behind a place, from 0 to 10. spot is a place that the person chose. room is the part of
+    // the width at the right that only the circle uses. The words are what is centered.
+    internal static Rectangle? Choose(Rectangle work,Size size,double scale,Rectangle? about,IReadOnlyList<Rectangle> keepClear,IReadOnlyList<Cover> windows,Func<Rectangle,int>? busy=null,Func<Size,Point>? spot=null,int room=0){
         int S(double n)=>(int)Math.Round(n*scale);
         var area=Rectangle.Inflate(work,-S(ReplyStyle.Margin),-S(ReplyStyle.Margin));
         if(size.Width>area.Width || size.Height>area.Height)return null;
@@ -30,7 +31,7 @@ internal static class ReplyPlace{
         if(spot!=null){
             // A place the person named counts more than anything else. When the small bar or the
             // thing it explains is there, the reply goes right next to it.
-            var at=spot(size);wanted.Add((at,-100000));
+            var at=spot(new(size.Width-room,size.Height));wanted.Add((at,-100000));
             var there=new Rectangle(new(Math.Clamp(at.X,area.Left,area.Right-size.Width),Math.Clamp(at.Y,area.Top,area.Bottom-size.Height)),size);
             int gap=S(ReplyStyle.Away)/2;
             foreach(var k in about is {} thing?keepClear.Append(thing):keepClear)if(k.IntersectsWith(there))
@@ -40,12 +41,14 @@ internal static class ReplyPlace{
         void Add(int cost,params Point[] places){foreach(var p in places)wanted.Add((p,cost++));}
         if(about is {} a && a.IntersectsWith(work)){
             int gap=S(ReplyStyle.Away);
-            int x=a.Left+a.Width/2-size.Width/2,y=a.Top+a.Height/2-size.Height/2;
+            int x=a.Left+a.Width/2-(size.Width-room)/2,y=a.Top+a.Height/2-size.Height/2;
             Add(-40,new(a.Right+gap,y),new(a.Left-gap-size.Width,y),new(x,a.Bottom+gap),new(x,a.Top-gap-size.Height),
                 new(a.Right+gap,a.Bottom+gap),new(a.Left-gap-size.Width,a.Bottom+gap),new(a.Right+gap,a.Top-gap-size.Height),new(a.Left-gap-size.Width,a.Top-gap-size.Height));
         }
-        int center=work.Left+(work.Width-size.Width)/2,low=work.Bottom-S(ReplyStyle.Bottom)-size.Height;
-        Add(0,new(center,low),new(center,area.Top+S(60)),new(area.Right-size.Width,low),new(area.Left,low),
+        int center=Center(work,size.Width-room),low=work.Bottom-S(ReplyStyle.Bottom)-size.Height;
+        // The middle is left only for a place that is clearly calmer.
+        Add(-6,new Point(center,low));
+        Add(1,new(center,area.Top+S(60)),new(area.Right-size.Width,low),new(area.Left,low),
             new(area.Right-size.Width,area.Top+S(60)),new(area.Left,area.Top+S(60)),new(center,work.Top+(work.Height-size.Height)/2));
         Rectangle? best=null;long cost=long.MaxValue;
         for(int i=0;i<wanted.Count;i++){
@@ -64,6 +67,7 @@ internal static class ReplyPlace{
         var area=Rectangle.Inflate(work,-(int)Math.Round(ReplyStyle.Margin*scale),-(int)Math.Round(ReplyStyle.Margin*scale));
         return size=>new(area.Left+(int)((area.Width-size.Width)*x),area.Top+(int)((area.Height-size.Height)*y));
     }
+    internal static int Center(Rectangle work,int width)=>work.Left+(work.Width-width)/2;
     // When a streamed reply grows, its left edge stays where it is if it can.
     internal static Point Grow(Point at,Size size,Rectangle work,double scale){
         int m=(int)Math.Round(ReplyStyle.Margin*scale);

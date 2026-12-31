@@ -129,7 +129,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
     async Task Verify()
     {
         string result=Path.GetFullPath("verification.txt");
-        File.WriteAllText(result,"Drew Orbit • local checks\n");
+        File.WriteAllText(result,"Godview • local checks\n");
         void Log(string text)=>File.AppendAllText(result,text+Environment.NewLine);
         void Assert(bool valid,string name)
         {
@@ -667,7 +667,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(chooser.SelectSize("Open it",true,false,false)==ModelSafety.Qwen4 &&
                     chooser.SelectSize("Compare",false,true,true)==ModelSafety.Qwen4 && M4Q.Tag.ToString()==ModelSafety.Qwen4,"Qwen4 selection for routing and screen understanding");
                 chooser.SetProfile("Balanced",ModelSafety.Qwen4);
-                Assert(chooser.SelectSize("Open it",true,false,false)=="4B" && chooser.SelectSize("Compare",false,true,true)=="27B","Adaptive profile independent from manual Qwen4");
+                Assert(chooser.SelectSize("Open it",true,false,false)=="4B" && chooser.SelectSize("Compare",false,true,true)=="4B","Balanced stays on the everyday model, independent from manual Qwen4");
                 Assert(chooser.Available("27B",x=>x=="4B")=="4B" && chooser.Available("27B",x=>true)=="27B" && chooser.Available("27B",x=>false)=="27B","Balanced answers with the everyday model when the large one is not installed");
             }
             Assert(ModelSafety.Required(ModelSafety.Q4Suffix).Length==3 && ModelSafety.Required("-other").Length==0 &&
@@ -677,10 +677,10 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             try{
                 brain.SetProfile("Balanced","8B");
                 ModelInfo();
-                Assert(LocalPlan.Text.Contains("Windows runtime + 4B + 27B") &&
+                Assert(LocalPlan.Text.Contains("Windows runtime + 4B with") && !LocalPlan.Text.Contains("27B") &&
                     SetUpLocal.Content.ToString()=="Set up and start Balanced" &&
                     InstallLocalModel.Content.ToString()=="Install or verify 4B only",
-                    "Balanced setup exposes both models and distinguishes a partial repair");
+                    "Balanced setup needs only the everyday model and distinguishes a partial repair");
                 using var fakeInstall=new CancellationTokenSource();
                 aiModelInstall=fakeInstall;
                 SetInstallationControls(SetUpLocal);
@@ -1056,11 +1056,11 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 pendingTurns.Enqueue(("synthetic follow-up",null,Now,phrase));
                 int pendingBeforeOverflow=speakerPending;
                 try{
-                    speakerPending=4;
+                    speakerPending=MostReading;
                     OnWords("no wait",false,[],default);
                     QueueSpeakerFinal("no wait",[],default,false,SpokenRepair.Interrupts("no wait"));
                     Assert(overloadOwner.IsCancellationRequested && session==null && pendingTurns.Count==0 &&
-                        possibleStop==null && speakerPending==4,
+                        possibleStop==null && speakerPending==MostReading,
                         "A full speaker queue cannot drop a correction and continue the old action");
                 }finally{speakerPending=pendingBeforeOverflow;}
             }
@@ -1369,14 +1369,15 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(pendingTurns.Count==1 && !working.IsCancellationRequested,"Follow-up queues while acting");
                 HandleWords("open paint",true,[],default);
                 HandleWords("open calculator",true,[],default);
+                foreach(string more in new[]{"Excel","PowerPoint","Outlook","Firefox","Discord"})HandleWords("open "+more,true,[],default);
                 var lastAccepted=lastLive;
                 var acceptedAt=issuedAt;
                 HandleWords("open notepad",true,[],default);
-                Assert(pendingTurns.Count==3 && lastLive==lastAccepted && issuedAt==acceptedAt,
+                Assert(pendingTurns.Count==MostQueued && lastLive==lastAccepted && issuedAt==acceptedAt,
                     "Full queue does not mark declined request as issued");
                 pendingTurns.Dequeue(); // Simulate a freed slot without launching an application.
                 HandleWords("open notepad",true,[],default);
-                Assert(pendingTurns.Count==3 && pendingTurns.Last().words.Contains("notepad",StringComparison.OrdinalIgnoreCase),
+                Assert(pendingTurns.Count==MostQueued && pendingTurns.Last().words.Contains("notepad",StringComparison.OrdinalIgnoreCase),
                     "A new endpoint can retry the declined request immediately");
                 HandleWords("stop",true,[],default);
                 Assert(working.IsCancellationRequested && pendingTurns.Count==0,"Stop clears pending input and cancels work");
