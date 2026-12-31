@@ -40,6 +40,8 @@ public static partial class Desktop{
         var term=m.Groups[1].Value;
         // "Search how to report a lost card" asks the web, unless the person names this page.
         if(!Regex.IsMatch(cmd,@"(?i)\b(?:here|this|current)\b") && Actions.AsksWeb(term))return null;
+        // "Find my next appointment with Anna" and "find a recipe and send it" are not for the box on this page.
+        if(!Regex.IsMatch(cmd,@"(?i)\b(?:here|this (?:page|site|website|tab)|current)\b") && (PlainSpeech.Own(term) || !Regex.IsMatch(cmd,@"(?i)\bsearch(?: up)? for\b") && (PlainSpeech.ForTheWeb(term) || Regex.IsMatch(term,@"(?i)\b(?:music|songs?)\b(?! (?:videos?|store))"))))return null;
         if(Regex.IsMatch(term,@"(?i)\binstead of\b") && !Regex.IsMatch(term,"^(?:“[^“”]+”|\"[^\"]+\")$"))return null;
         return Actions.WithoutPlease(term);
     }
