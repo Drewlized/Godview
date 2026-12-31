@@ -80,9 +80,9 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
             if(at<0){whole=true;from=0;last=[..kept,..last];kept=[];return "";}
             now=now[at..];now[0]=now[0] with{Raw=last[0].Raw}; // The first word of a reading gets a capital letter.
         }else{last=[..kept,..last];kept=[];}
-        int agreed=Agree(now,last,length,quick,kept.Length,quick?null:Live);
+        int agreed=Agree(now,last,length,quick,kept.Length,Live);
         last=now;from=start;
-        string shown=string.Join(' ',kept.Concat(now[..agreed]).Select(w=>w.Raw));
+        string shown=string.Join(' ',Steady([..kept,..now[..agreed]],length));
         if(agreed<now.Length)shown=shown.TrimEnd(',','.','?','!');
         if(!whole && length-start>=Long){
             int at=-1;for(int i=1;i<agreed-1;i++)if(now[i].Start<=length-Back)at=i;
@@ -90,8 +90,29 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
         }
         return agreed==0?"":shown;
     }
+    // What is on screen, word by word. The readings often change between "light" and "lights" while somebody goes on. A word
+    // that is on screen gives way to one that is nearly the same only when that one has stood for a second. The final
+    // reading puts it right in any case. A really different word replaces it at once, but one that changed before must stand longer.
+    const int Hold=16000;
+    readonly List<(string Word,string Raw,int Changed)> screen=new();
+    IEnumerable<string> Steady(Heard[] words,int length){
+        for(int i=0;i<words.Length;i++){
+            if(i>=screen.Count){screen.Add((words[i].Word,words[i].Raw,0));continue;}
+            var (word,_,changed)=screen[i];bool other=word!=words[i].Word;
+            if(other && !Weighs(word) && !Weighs(words[i].Word) && length-words[i].Since<(Near(word,words[i].Word)?Hold:Math.Min(Hold,changed*Hold/2)))continue;
+            screen[i]=(words[i].Word,words[i].Raw,other?changed+1:changed);
+        }
+        return screen.Take(words.Length).Select(w=>w.Raw);
+    }
+    // A no or a number changes what was said, so it is put right at once.
+    internal static bool Weighs(string word)=>word is "no" or "not" or "never" or "cannot" || word.EndsWith("n't") || word.EndsWith("n’t") || word.Any(char.IsDigit);
+    // One is the other with an ending: "light" and "lights", "download" and "downloaded".
+    internal static bool Near(string a,string b){
+        if(a.Length>b.Length)(a,b)=(b,a);
+        return a.Length>=3 && b.Length-a.Length<=2 && b.StartsWith(a,StringComparison.Ordinal) && b.All(char.IsLetter); // Never "can" for "can't", and no numbers.
+    }
     /// <summary>The sentence ended or was thrown away.</summary>
-    internal void End(){lock(gate){sentence++;readAt=0;last=[];from=0;kept=[];whole=false;}}
+    internal void End(){lock(gate){sentence++;readAt=0;last=[];from=0;kept=[];whole=false;screen.Clear();}}
 
     internal static Heard[] Words(string[] tokens,float[] times,int start=0){
         if(tokens.Length!=times.Length)return [];
@@ -110,13 +131,14 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
         for(int i=0;i<now.Length;i++){
             same=same && i<last.Length && last[i].Word==now[i].Word;
             now[i]=now[i] with{Since=same?last[i].Since:length};
-            if(agreed==i && (Stood(i) || Same(i)))agreed++;
+            if(agreed==i && (Stood(i) || !quick && Same(i)))agreed++;
         }
         return agreed;
         bool Stood(int i){
-            int stood=length-now[i].Since,over=length-now[i].End,more=quick && before+i>0 && now[i].Word.Length<=3?Step:0;
+            int stood=length-now[i].Since,over=length-now[i].End,more=quick && before+i>0?(now[i].Word.Length<=3?(Has(i)?0:Step):Has(i) || other.Length<=before+i?0:Step):0;
             return over>=2560 && stood>=Apart+more || over>=Over && stood>=Step+more;
         }
+        bool Has(int i){for(int j=Math.Max(0,before+i-2);j<other.Length && j<=before+i+2;j++)if(other[j]==now[i].Word)return true;return false;}
         // Only a longer word that is over. The quick reader may count the words a little differently.
         bool Same(int i){
             if(other.Length==0 || now[i].Word.Length<=3 || now[i].End>length-4800)return false;
