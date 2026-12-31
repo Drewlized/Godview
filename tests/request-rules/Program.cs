@@ -52,6 +52,11 @@ foreach (var q in new[] { "play a song", "play music", "play despacito", "stop",
 Check(Carried("TypedIn", "type lofi beats in the search bar") == "(lofi beats, False)" && Carried("TypedIn", "put running shoes into the search box and hit enter") == "(running shoes, True)" && Carried("TypedIn", "write cats in the YouTube search bar, then search") == "(cats, True)", "words for a search field");
 Check(Carried("TypedIn", "type hello in the document") == "" && Carried("TypedIn", "type it in the search bar") == "" && Carried("TypedIn", "type shoes in the search bar and buy them") == "", "other places and longer jobs stay out");
 
+foreach (var (typed, asked, now, want) in new[] { (1000L, 900L, 5000L, true), (1000L, 3000L, 5000L, false), (1000L, 900L, 130000L, false), (1000L, 0L, 5000L, false) })
+    Check(Equals(Call("CarryOn", "Just", typed, asked, now), want), $"typed at {typed}, the request before at {asked}, now {now}: {(want ? "sends that field" : "is about something else")}");
+foreach (var (said, want) in new[] { ("running shoes on this website", "running shoes"), ("running shoes in this shop", "running shoes"), ("apps in the store", "apps in the store"), ("on this page", "on this page") })
+    Check(Equals(Call("CarryOn", "WithoutPage", said), want), $"“{said}” searches “{want}”");
+
 foreach (var (q, browser, app2) in new[] { ("close it", true, false), ("close this", true, false), ("close that please", true, false), ("close this tab", true, true), ("close the window", false, false), ("close this window", false, false) })
 {
     var goal = Call("Desktop", "CloseGoal", Command(q));

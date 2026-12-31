@@ -26,6 +26,13 @@ Set-Stub 'Desktop.cs' 'public static bool Viewable(IntPtr h)' 'return World.Now.
 Set-Stub 'Desktop.cs' 'public static IntPtr RequestedTarget(string q,IntPtr fallback)' 'return RequestedMonitor(q)==null?fallback:World.Now.FrontOn(World.Screen(q,fallback));'
 Set-Stub 'BrowserOps.cs' 'internal static bool Browser(IntPtr h)' 'return World.Now.Browser(h);'
 Set-Stub 'YouTube.cs' 'internal static bool VideoWindow(IntPtr h)' 'return World.Now.Title(h).Contains("YouTube");'
+# The search field of the page: typed words stand in it until they are sent.
+if((Get-Code 'CarryOn.cs').Contains('bool Just(')){
+    Set-Stub 'BrowserOps.cs' 'internal static string InPage(' 'ct.ThrowIfCancellationRequested();if(submit || text==null)return SpokenProbe.Act("page-search:"+text,"Searched.");LastTyped=new(h,[1],text,Environment.TickCount64);return SpokenProbe.Act("page-type:"+text,"Typed “"+text+"” in the search field. Say “search” to send it.");'
+    Set-Stub 'CarryOn.cs' 'internal static string? SendSearch(' 'if(LastTyped is not {} own1 || own1.Window!=h || Environment.TickCount64-own1.At>=120000)return null;LastTyped=null;return SpokenProbe.Act("page-send:"+own1.Text,"Searched.");'
+    # A trial leaves this part out. Sending and typing a search run here, players stay out.
+    $code['Popup.cs']=((Get-Code 'Popup.cs') -split "`n" | ForEach-Object {$_.Contains('CarryOnTurn(q,target') -or $_.Contains('if(typedJust && ') ? $_.Replace('!fieldMode','(!fieldMode || CarryOn.Send(q).Sends || CarryOn.TypedIn(q)!=null)') : $_}) -join "`n"
+}
 Set-Stub 'NamedWindows.cs' 'internal static (FoundWindow? Window,string? Missing)? FindNamed(NamedWindow request)' 'return World.Now.Find(request);'
 Set-Stub 'NamedWindows.cs' 'internal static WindowOutcome ApplyNamed(' 'ct.ThrowIfCancellationRequested();return World.Now.Apply(request,w);'
 Set-Stub 'WindowControl.cs' 'async Task<string> RunWindowGoal(' 'await Task.CompletedTask;return World.Now.Window(this,request,target);'

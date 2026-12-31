@@ -762,6 +762,7 @@ public partial class Popup : Window
                 Thread(q,whyReply);if(Live)Caption(whyReply);return;
             }
             BeginWhy();
+            bool typedJust=TypedJust(target);
             // Before task history, so a resumed request can never be taken as "remember that".
             if(!check && !fieldMode && !conversationOnly && request!=1 && MemoryTurn(ref q,spoken || fromMic,ref windowsAsked) is string memoryReply){
                 predictions.Reset();TraceStep("memory");panel?.Leave(true);
@@ -851,9 +852,14 @@ public partial class Popup : Window
             // Any words close the question about the best guess, so a later "yes" can't mean it.
             var picked=check || conversationOnly || discussingName || request!=0?null:TakePick(q,windowsAsked.Click);
             if(picked==null)pick=null;
+            // Right after a search was typed, "search it", "look it up" and "go" send that field. Asked first, or "it" would be an older search and leave the page.
+            string? sentOn=null;
+            if(typedJust && !check && !fieldMode && !conversationOnly && !discussingName && request!=1 && due==null && continued==null && picked==null && windowsAsked with{Click=false}==nothingOpen && pendingChoice is not {Expired:false} && CarryOn.Send(q).Sends)
+                sentOn=await CarryOnTurn(q,target,token,traceId);
+            token.ThrowIfCancellationRequested();
             // Half a sentence, "it" or "again" becomes the whole request first. Everything below sees only that.
             // A part of a longer sentence is already whole, unless it has an "it" for the part before. So is an action that waited for its time.
-            var follow=writeDown!=null || continued!=null || mine && !Conversation.Leans(q) || due!=null || picked!=null || check || conversationOnly || discussingName || request==1?null:await FollowTurn(q,target,windowsAsked,token,turn);
+            var follow=writeDown!=null || sentOn!=null || continued!=null || mine && !Conversation.Leans(q) || due!=null || picked!=null || check || conversationOnly || discussingName || request==1?null:await FollowTurn(q,target,windowsAsked,token,turn);
             token.ThrowIfCancellationRequested();
             if(follow?.Reply is string recalled){
                 predictions.Reset();TraceStep("from the conversation");
@@ -872,7 +878,7 @@ public partial class Popup : Window
             }
             if(discussingName)predictions.Reset();
             // "Submit" after a typed search and "unpause it" carry on with what is there. No model, no question. With any question open, "send it" and "do it" are its answer.
-            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && due==null && picked==null && windowsAsked with{Click=false}==nothingOpen && pendingChoice is not {Expired:false} && await CarryOnTurn(q,target,token,traceId) is string carried){
+            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && due==null && picked==null && windowsAsked with{Click=false}==nothingOpen && pendingChoice is not {Expired:false} && (sentOn??await CarryOnTurn(q,target,token,traceId)) is string carried){
                 token.ThrowIfCancellationRequested();
                 predictions.Reset();TraceStep("carries on");
                 if(mine){bool ignored=true;carried=PartAnswered(carried,false,ref ignored);}

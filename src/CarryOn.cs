@@ -36,6 +36,9 @@ internal static class CarryOn
         bool sure=words.Any(SendSure.Contains),weak=words.Any(w=>w is "go" or "send" or "do" or "run" or "find" or "look");
         return (sure || weak,sure);
     }
+    /// <summary>"Running shoes on this website": where to search is no part of what to search.</summary>
+    internal static string WithoutPage(string term)=>Regex.Replace(term,@"(?i)(?<=\S) (?:on|in) (?:(?:this|the) (?:web ?site|site|web ?page|page)|this (?:shop|store))$","");
+    internal static bool Just(long typed,long asked,long now)=>asked>0 && typed>=asked && now-typed<120000;
     /// <summary>"Type lofi beats in the search bar", with or without "and press enter".</summary>
     internal static (string Text,bool Send)? TypedIn(string text)
     {
@@ -161,6 +164,13 @@ public static partial class Desktop
 
 public partial class Popup
 {
+    long askedTick;
+    /// <summary>The request just before this one typed a search in this window. One more request in between, and "look it up" is about that.</summary>
+    bool TypedJust(nint target)
+    {
+        bool just=Desktop.LastTyped is {} typed && typed.Window==target && CarryOn.Just(typed.At,askedTick,Environment.TickCount64);
+        askedTick=Environment.TickCount64;return just;
+    }
     /// <summary>Null when the request doesn't carry on with something that is there.</summary>
     async Task<string?> CarryOnTurn(string q,nint target,CancellationToken token,int traceId)
     {

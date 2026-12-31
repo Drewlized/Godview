@@ -460,3 +460,15 @@ open Spotify > app:Spotify | new tab > tab:new
 open Word > app:Word | open Notepad > app:Notepad | close it > close:Notepad | minimize this window > minimize:Word
 open Word > app:Word | open Notepad > app:Notepad | close it > close:Notepad | minimize this > minimize:Word
 switch to the other tab > tab:other | back to the other one > tab:other
+
+# "Search it" after typing sends that field. An older search never takes its place.
+[the typed search]
+type running shoes in the search bar > page-type:running shoes | search it > page-send:running shoes
+type running shoes in the search bar > page-type:running shoes | look it up > page-send:running shoes
+type running shoes in the search bar > page-type:running shoes | go > page-send:running shoes
+type running shoes in the search bar > page-type:running shoes | submit > page-send:running shoes
+type running shoes in the search bar > page-type:running shoes | enter > page-send:running shoes
+search for running shoes on this website > page-search:running shoes | type red hats in the search bar > page-type:red hats | search it > page-send:red hats
+search for running shoes on this website > page-search:running shoes | search it again > page-search:running shoes
+search Google for cats > search:Google:cats | type red hats in the search bar > page-type:red hats | search it > page-send:red hats
+search Google for cats > search:Google:cats | search it again > search:Google:cats

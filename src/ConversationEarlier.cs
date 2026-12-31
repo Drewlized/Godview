@@ -59,6 +59,8 @@ internal sealed partial class Conversation
         if(said.Length==0)return Regex.IsMatch(x,@"\b(?:search|results?)\b")?all.FirstOrDefault():null;
         return all.FirstOrDefault(p=>{var term=Words(p.Term).Split(' ').Select(Stem).ToArray();return said.All(w=>term.Contains(w));});
     }
+    // A search on the page itself stays on that page. Google would leave it.
+    static Follow Redo(Step p,Pc pc)=>p is {Kind:"find",Where:"",Thing.Site:"page"} && pc.Front is {Browser:true}?new("search this site for "+p.Term):Redo(p);
     static Follow Redo(Step p,string? where=null)=>new(Search(where??(p.Where==""?"Google":p.Where),p.Term));
     // One short question, because the words alone could also be talk in the room.
     const string Size="(?:too |so |very |that |this )?(?:big|small|large|little|loud|quiet|high|low|fast|slow|much|many|far|near|long|short|bright|dark|hot|cold|warm|soon|late|early|hard|easy|bad|good)(?:er)?";
@@ -192,7 +194,7 @@ internal sealed partial class Conversation
         // Searches.
         if(told is {Term:not ""} asked && Is(s,"(?:pull|bring|open|show(?: me)?|look) (?:it|that)(?: back)?(?: up)?(?: again)?|(?:go )?back to (?:it|that)"))return Redo(asked);
         if(Is(s,"search (?:for )?(?:it|that|this|the same(?: thing)?)(?: again)?|search again|(?:do|repeat) (?:that|the|my last) search(?: again)?"))
-            return past.FirstOrDefault(p=>p.Kind is "search" or "find" && p.Term!="") is {} same?Redo(same):
+            return past.FirstOrDefault(p=>p.Kind is "search" or "find" && p.Term!="") is {} same?Redo(same,pc):
                 last==null && !Is(s,"search (?:for )?(?:this|it|that)")?new(s,Reply:"I don’t remember a search from the last hour."):null;
         if((m=Regex.Match(s,"^(?:(?:try|do|look|look for|search|search for|find|show me) )?(?:it |that |this |the same(?: thing)? )?(?:up )?on (?<x>.+)$")).Success && Engine(pc.Site(m.Groups["x"].Value)) is {} engine)
             return (last==null || last.Kind is "search" or "find" or "scroll" or "zoom") && past.FirstOrDefault(p=>p.Kind is "search" or "find" && p.Term!="") is {} there?Redo(there,engine):null;
