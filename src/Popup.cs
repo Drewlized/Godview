@@ -970,13 +970,13 @@ public partial class Popup : Window
                 else if(point==null || frame==null || !Desktop.Current(frame))
                     answer="I missed the view at your pointer. Please point again and ask.";
                 else{
-                    var marked=await Task.Run(()=>Desktop.MarkReference(frame,point),token);
+                    var pointView=await Symbols.PreparePoint(frame,point,provider==null,token);
                     token.ThrowIfCancellationRequested();
                     if(!Live || standby || pointGeneration!=liveCapture.Generation || !VisualMemory.PointCurrent(point,Now) ||
                         !ReferenceEquals(provider,brain.Online) || (provider!=null && !brain.OnlineVision) || !Desktop.Current(frame))
                         throw new InvalidOperationException("The view or provider changed. Please point again.");
                     Thread(q,provider==null?"Reading the marked window locally…":"Sharing the marked window with "+provider.Model+"…");
-                    answer=await brain.Ask(q+"\n"+Desktop.PointerHint(point),marked,s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);speechTurn.Push(s);}},token);
+                    answer=await brain.Ask(q+"\n"+Desktop.PointerHint(point)+pointView.Label,pointView.Image,s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);speechTurn.Push(s);}},token);
                 }
             }
             else if(request==1 && !conversationOnly){answer=await Understand(q,target,1,speechTurn,token,point,traceId);}

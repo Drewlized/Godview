@@ -1,6 +1,8 @@
 using System;
 using System.Linq;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Collections.Generic;
@@ -107,6 +109,33 @@ internal static class Symbols{
             guess=Read(crop);
         }
         return true;
+    }
+
+    // Local questions can use accessibility evidence while the reference is
+    // marked. Remote vision gets the marked image and no extra UIA metadata.
+    internal static async Task<(string Image,string Label)> PreparePoint(Desktop.Snapshot frame,
+        Desktop.Pointing point,bool local,CancellationToken token){
+        token.ThrowIfCancellationRequested();
+        if(!point.SameWindow(frame.Window,frame.Process,frame.Title,frame.Area))
+            throw new InvalidOperationException("The view changed. Please point again.");
+        var marking=Task.Run(()=>Desktop.MarkReference(frame,point),token);
+        if(!local)return (await marking.WaitAsync(token),"");
+        using var budget=CancellationTokenSource.CreateLinkedTokenSource(token);
+        budget.CancelAfter(350);
+        var limit=budget.Token;
+        var reading=Task.Run(()=>Describe(point.Cursor,frame.Window,frame,limit),limit);
+        try{
+            var image=await marking.WaitAsync(token);
+            string hint="";
+            try{hint=await reading.WaitAsync(limit);}
+            catch(OperationCanceledException)when(!token.IsCancellationRequested){}
+            token.ThrowIfCancellationRequested();
+            return (image,hint);
+        }finally{
+            // The native call can outlive the wait. Describe owns the only
+            // admission slot until its own finally block releases it.
+            budget.Cancel();
+        }
     }
 
     static readonly System.Threading.SemaphoreSlim describing=new(1,1);

@@ -282,6 +282,24 @@ internal static class VirtualPointerTest
                new CancellationToken(true))!="")
             throw new Exception("Stale or canceled wide control hint accepted");
         File.AppendAllText(log,$"\nWIDE width={wideAfter.Bounds.Width} stable=1 stale-refused=1 fresh=1");
+        Desktop.Pointing Pin(Desktop.Snapshot sample)=>new(handle,point,sample.Area,sample.At,sample.Process,sample.Title);
+        var markedAt=Stopwatch.StartNew();
+        var localView=await Symbols.PreparePoint(wideAfter.Frame,Pin(wideAfter.Frame),true,default);
+        var localCost=markedAt.Elapsed.TotalMilliseconds;
+        var remoteView=await Symbols.PreparePoint(wideAfter.Frame,Pin(wideAfter.Frame),false,default);
+        var earlier=await Symbols.PreparePoint(wideBefore.Frame,Pin(wideBefore.Frame),true,default);
+        if(localView.Image.Length==0 || !localView.Label.Contains("Open project details") ||
+           remoteView.Image.Length==0 || remoteView.Label!="" || earlier.Label!="")
+            throw new Exception("Pointer question mixed frames or leaked the local label");
+        bool refusedPoint=false;
+        try{await Symbols.PreparePoint(wideAfter.Frame,Pin(wideAfter.Frame) with {Title="Changed"},true,default);}
+        catch(InvalidOperationException){refusedPoint=true;}
+        if(!refusedPoint)throw new Exception("Wrong-window reference accepted");
+        try{
+            await Symbols.PreparePoint(wideAfter.Frame,Pin(wideAfter.Frame),true,new CancellationToken(true));
+            throw new Exception("Canceled question continued");
+        }catch(OperationCanceledException){}
+        File.AppendAllText(log,FormattableString.Invariant($"\nPOINT_QUESTION local=1 remote-label=0 stale-label=0 wrong-window=0 canceled=1 local_ms={localCost:F2}"));
         change(12);
         MeasureKeyboard(handle,log);
     }
