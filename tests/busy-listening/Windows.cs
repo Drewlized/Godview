@@ -87,6 +87,7 @@ namespace DrewOrbit
         internal static (string, string[], float[]) ReadSoFar(float[] data) => ("", [], []);
         internal readonly PlaybackReference OutputReference = new();
         internal float Gain = 1;
+        internal bool RemovePcSound => false;
         internal (CancellationToken Token, Func<bool> Current, Func<int> Resolve) CaptureRoute() => (default, () => true, () => 0);
         // The speech detector is not part of this test.
         internal sealed class Endpoint : IDisposable
