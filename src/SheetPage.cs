@@ -86,7 +86,7 @@ public static partial class Desktop
         public void Paste(string text){
             var data=new DataObject();data.SetText(text);data.SetData(CopyText.Excluded,new System.IO.MemoryStream(new byte[4]));
             Try(()=>Clipboard.SetDataObject(data,true));ours=GetClipboardSequenceNumber();
-            Ready();stop.ThrowIfCancellationRequested();changed=true;pasted=Environment.TickCount64;Keys(Chord(86,true));
+            Ready();if(!changed)stop.ThrowIfCancellationRequested();changed=true;pasted=Environment.TickCount64;Keys(Chord(86,true));
             // The page takes it when it comes to it. The next copy waits behind it in the same line.
             Thread.Sleep(150);
         }
