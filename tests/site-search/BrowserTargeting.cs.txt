@@ -239,8 +239,8 @@ internal static class BrowserTargeting
                     "stable" or "buttons" or "replace" or "grow" or "cover"=>exact && result.StartsWith("Opened search results") && writes.Count==1,
                     "redirect"=>exact && result.Contains("could not verify"),
                     "cancel"=>calls==3 && writes.IsEmpty && clicks.IsEmpty && result=="Cancelled",
-                    // The words went to the field that was asked for. The page only added a second one.
-                    "duplicate-late"=>clicks.Count==1 && clicks.TryPeek(out var first) && first.StartsWith(term),
+                    // The words went into one field and were sent. The form only sends its second, empty or copied field along.
+                    "fields" or "duplicate-late"=>writes.Count==1 && clicks.Count==1 && clicks.TryPeek(out var first) && first.StartsWith(term),
                     // What the web answers doesn't matter here, only that the address was typed, checked and sent.
                     "address-bar"=>clicks.IsEmpty && steps.Contains("verified text"),
                     "type-only"=>writes.Count==1 && writes.TryPeek(out var typed) && typed==term && clicks.IsEmpty && result.StartsWith("Typed and verified"),

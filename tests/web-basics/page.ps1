@@ -9,7 +9,7 @@ $shop=@'
 <p id=news>News</p>
 <div id=player><video id=v src="/film.mp4" autoplay loop></video><div><button id=pp aria-label="Pause">⏸</button> <button id=big onclick="player.requestFullscreen()">Full screen</button></div></div>
 <div class=card><a href="/page/boots"><h3>Red mountain boots</h3><span>From 80 euro, new this week</span></a></div><div class=card><a href="/page/tent"><h3>Small tent</h3><span>Two people</span></a></div>
-<div id=state role=status>player loading</div><p>END</p><script>
+<div id=state role=status>player loading</div><p style="margin-top:1600px">END</p><script>
 let extra='';function show(){state.textContent='player is '+(v.paused?'paused':'playing')+(document.fullscreenElement?' full':'')+' '+extra}
 function say(x){extra=x;show()}
 v.onplay=v.onpause=()=>{pp.setAttribute('aria-label',v.paused?'Play':'Pause');pp.textContent=v.paused?'▶':'⏸';show()};document.onfullscreenchange=show;
@@ -17,6 +17,7 @@ pp.onclick=()=>v.paused?v.play():v.pause();
 let n=0;setInterval(()=>{news.textContent='News '+(++n)+' · '+'x'.repeat(n%30);if(location.search.includes('title'))document.title='Trail shop ('+n+')'},300);
 q.oninput=()=>{clr.hidden=!q.value;sug.hidden=!q.value;sug.innerHTML=[' for men',' for women',' sale'].map(x=>'<div role=option>'+q.value+x+'</div>').join('')};
 clr.onclick=()=>{q.value='';q.oninput()};
+if(location.search.includes('native')){v.controls=true;pp.remove();big.remove()}
 if(location.search.includes('stop'))v.autoplay=false,v.pause(),v.removeAttribute('autoplay');
 if(location.search.includes('app'))f.onsubmit=e=>{e.preventDefault();document.title='Results for '+q.value;say('results for '+q.value);sug.hidden=true};
 if(location.search.includes('bare'))[...f.querySelectorAll('button')].forEach(b=>b.remove());show()</script>

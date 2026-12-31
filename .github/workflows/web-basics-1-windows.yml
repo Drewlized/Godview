@@ -1,11 +1,11 @@
-name: web-basics-1
+name: web-basics
 on:
   push:
-    branches: [windows-tests/web-basics-1]
+    branches: [windows-tests/web-basics-1, windows-tests/web-basics-2]
 permissions:
   contents: read
 concurrency:
-  group: windows-tests-web-basics-1
+  group: ${{ github.ref }}
   cancel-in-progress: true
 jobs:
   test:

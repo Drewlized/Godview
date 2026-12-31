@@ -172,6 +172,8 @@ internal static class RealTrial
                 try{return Quick(()=>Menus(who).SelectMany(Items).Any(i=>Is(i.Name)),4000);}finally{Keys(27);}
             case "min":return WindowsOf(who).Length>0 && !WindowsOf(who).Contains(front);
             // The page itself says how far it is scrolled.
+            // Windows' own list of players says what the browser plays.
+            case "media":return Quick(()=>System.Threading.Tasks.Task.Run(()=>new WindowsHardware().Players(default)).GetAwaiter().GetResult().Where(x=>x.App==WindowsHardware.AppName(who)).Select(x=>x.State.ToString()).DefaultIfEmpty("none").First(),4000) is {} state && Is(state);
             case "scrolled":return AutomationElement.FromHandle(front).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty,true)).Cast<AutomationElement>()
                 .Any(a=>((ScrollPattern)a.GetCurrentPattern(ScrollPattern.Pattern)).Current.VerticalScrollPercent>0);
             case "dark":return Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1) is 0;

@@ -107,7 +107,7 @@ public static partial class Desktop{
             .Where(x=>System.Net.WebUtility.UrlDecode(x[0]) is "q" or "query" or "search" or "search_query" or "s" or "term").ToArray();
         return queries.Length==1 && queries[0].Length==2 && System.Net.WebUtility.UrlDecode(queries[0][1])==text;
     }
-    internal static string InPage(IntPtr h,string? text,CancellationToken ct,bool submit=true,Action? guard=null){
+    internal static string InPage(IntPtr h,string? text,CancellationToken ct,bool submit=true,Action? guard=null,bool opened=false){
         var doc=FirstPage(h,ct,WebPage);string original=Val(doc);
         string tab=CurrentTabKey(h,doc);
         LastTyped=null;
@@ -126,7 +126,25 @@ public static partial class Desktop{
             if(fields.Length>0){box=BestField(fields);break;}
             if(attempt<5)ct.WaitHandle.WaitOne(160);
         }
-        if(box==null)return "I found no accessible search field on this page. I left the tab unchanged.";
+        if(box==null){
+            // Many pages keep the field behind a magnifying glass, above all in a narrow window. Opening it changes nothing.
+            var glass=opened?null:Controls(doc,ControlType.Button,ControlType.Hyperlink).FirstOrDefault(b=>!b.Current.IsOffscreen && b.Current.IsEnabled &&
+                (SearchName(b.Current.Name) || Regex.IsMatch(b.Current.Name??"",@"(?i)^(?:open|show|toggle|expand|display) (?:the )?search(?: (?:box|bar|field|form|menu|panel|overlay))?$")) &&
+                b.TryGetCurrentPattern(InvokePattern.Pattern,out _));
+            if(glass==null)return opened?"I opened the search on this page but found no field to type in.":"I found no accessible search field on this page. I left the tab unchanged.";
+            guard?.Invoke();ct.ThrowIfCancellationRequested();Focus(h);
+            var spot=ActionPoint(glass);
+            if(TopAt(spot)!=h || !Receives(glass,spot))throw Error(Covering(h,spot,"The search button"));
+            AnnounceIndependent(spot,ct,area:glass.Current.BoundingRectangle);guard?.Invoke();
+            RequireFocus(h);if(CurrentTabKey(h,WebPage(h))!=tab || Val(WebPage(h))!=original)throw Error("The page changed before I opened its search.");
+            Press(glass);
+            if(ct.WaitHandle.WaitOne(350))ct.ThrowIfCancellationRequested();
+            // The page may have opened its search page instead. It has to be the same tab and the same site.
+            var after=FirstPage(h,ct,WebPage);
+            if(CurrentTabKey(h,after)!=tab || !Uri.TryCreate(Val(after),UriKind.Absolute,out var now) || now.Host!=new Uri(original).Host)
+                throw Error("The page changed after I opened its search. I typed nothing.");
+            return InPage(h,text,ct,submit,guard,true);
+        }
         var field=box.GetRuntimeId();
         var rect=box.Current.BoundingRectangle;
         var initial=Val(box);

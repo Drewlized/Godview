@@ -782,7 +782,48 @@ public static partial class Desktop
         try{if(node.TryGetClickablePoint(out var cp))hint=cp;}
         // Something of an administrator lies over it. Take the middle; the checks right before the press say whether it is covered.
         catch(System.ComponentModel.Win32Exception){}
-        return PhysicalActionPoint(r,hint);
+        var middle=PhysicalActionPoint(r,hint);
+        return OwnSpot(node,r,middle)??middle;
+    }
+    // The middle of a card or of a link over two lines often belongs to the page behind it. Then a spot counts that the
+    // page itself gives to this very control: one of its words or pictures, or another part of its box.
+    // When there is none, the middle stays, and the checks right before the press say that it is covered.
+    static Point? OwnSpot(AutomationElement node,System.Windows.Rect r,Point middle){
+        try{
+            if(ReceivesNow(node,middle))return middle;
+            bool Own(Point p){
+                if(p.X<r.Left || p.X>=r.Right || p.Y<r.Top || p.Y>=r.Bottom)return false;
+                TopAt(p);OwnBar.StepAside(OwnBar.Over(p));
+                var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
+                for(int i=0;hit!=null && i<12;i++){
+                    if(Automation.Compare(node,hit))return true;
+                    // A box to tick, a button or a link inside the control does something of its own.
+                    var kind=hit.Current.ControlType;
+                    if(kind!=ControlType.Text && kind!=ControlType.Image && kind!=ControlType.Group && kind!=ControlType.Pane && kind!=ControlType.Custom)return false;
+                    hit=TreeWalker.RawViewWalker.GetParent(hit);
+                }
+                return false;
+            }
+            var words=new System.Collections.Generic.List<Point>();
+            var walker=TreeWalker.ControlViewWalker;
+            void Look(AutomationElement parent,int depth){
+                int seen=0;
+                for(var part=walker.GetFirstChild(parent);part!=null && words.Count<5 && seen++<8;part=walker.GetNextSibling(part)){
+                    var kind=part.Current.ControlType;var box=part.Current.BoundingRectangle;
+                    if((kind==ControlType.Text || kind==ControlType.Image) && !part.Current.IsOffscreen && !box.IsEmpty && box.Width>=2 && box.Height>=2)
+                        words.Add(PhysicalActionPoint(box,null));
+                    else if(depth<3)Look(part,depth+1);
+                }
+            }
+            Look(node,0);
+            foreach(var p in words)if(Own(p))return p;
+            foreach(var (x,y) in new[]{(.25,.5),(.75,.5),(.5,.25),(.5,.75),(.12,.25),(.88,.75),(.12,.75),(.88,.25)}){
+                var p=new Point((int)(r.Left+r.Width*x),(int)(r.Top+r.Height*y));
+                if(Own(p))return p;
+            }
+        }
+        catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException or System.ComponentModel.Win32Exception){}
+        return null;
     }
     internal static Point PhysicalActionPoint(System.Windows.Rect r,System.Windows.Point? hint)
     {
