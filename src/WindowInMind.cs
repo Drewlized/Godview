@@ -31,10 +31,22 @@ internal static class WindowInMind
         if(On(closedScreen) is var old && old!=0)return old;
         return (fit.FirstOrDefault(Large)??fit.FirstOrDefault())?.Handle??0;
     }
-    // What closes, sends, deletes, buys or types goes to a window the person chose. Everything else, such as reading and
-    // scrolling, does no harm in the wrong one.
-    static readonly Regex lasting=new(@"^(?:(?:please|just|now|okay|ok|and|then|can you|could you) )*(?:close|quit|exit|delete|remove|erase|discard|empty|clear|send|submit|post|publish|share|upload|reply|buy|order|pay|check ?out|purchase|save|sign (?:in|out)|log ?(?:in|out))(?: (?:it|this|that|them|everything|all|now|here|the|my|these|those)\b.*)?$",RegexOptions.IgnoreCase);
-    static readonly Regex harmlessKey=new(@"^(?:page ?(?:up|down)|home|end|up|down|left|right|arrow.*|esc|escape|f5|f11|tab)$",RegexOptions.IgnoreCase);
+    // Only these go on in a window that nobody chose: reading, scrolling, zooming, playing, moving the window itself, going back,
+    // and what is not about a window at all. A request that isn't listed asks first, so a new way to change something can't slip through.
+    const string Lead=@"^(?:(?:please|just|now|okay|ok|and|then|so|also|hey|godview|orbit|can you|could you|would you|will you|go ahead and|i want you to|i need you to|i want to|i'd like to|let's|let me) )*";
+    const string Window=@"(?:it|this|that|them|everything|all|(?:(?:the|this|that|my|all|every|other|current|these|those) )*(?:windows?|apps?|programs?|one|browser|page|video|player|screen))";
+    static readonly Regex light=new(Lead+@"(?:"+
+        @"(?:read|look|see|check(?! ?out\b)|find|search|tell|explain|summari[sz]e|sum up|describe|translate|define|count|compare|calculate|show|watch|point|hover|zoom|scroll|page|jump|refresh|reload|play|pause|unpause|resume|rewind|fast forward|loop|shuffle|slow|speed up|exit full ?screen|change (?:my |the )?default|skip|mute|unmute|stop|wait|repeat|say|listen|help|remind|remember|wake|time|start|open|launch|run|google|guide|teach|walk me|give me|get me|what|which|who|where|when|why|how|is|are|was|do|does|did|has|have|any|next|previous|back|forward|undo|copy|select|highlight|louder|quieter|volume|brightness|screenshot|snip|capture)\b"+
+        @"|(?:take|make) (?:a|another|me a) (?:screenshot|screen shot|picture|photo|snip|timer|reminder|alarm)\b|go (?!live\b|through with\b)|(?:switch|change|swap|bring|get) (?:me )?(?:back |over )?(?:to|up|between)\b|bring (?:back )?"+Window+@"\b|focus\b"+
+        @"|(?:minimi[sz]e|maximi[sz]e|restore|hide|snap|tile|cascade|center|stack|swap)\b|(?:move|put|drag|throw|send|push|resize|shrink|dock) "+Window+@"(?: (?:over|back|up|down|left|right|away|aside|around|here|there|side by side|next to .+|(?:(?:on|to|onto|over to|in) )?(?:the |my |a )?(?:\w+ )?(?:left|right|top|bottom|middle|center|corner|side|half|third|screen|monitor|display|desktop \w+|next desktop|taskbar|background|front|back)\b.*))*$"+
+        @"|(?:make|turn|set|put|bring|keep) "+Window+@" (?:a (?:bit|little) )?(?:bigger|smaller|larger|wider|narrower|taller|full ?screen|louder|quieter|softer|brighter|darker|up|down|on top|half|windowed|faster|slower)\b.*"+
+        @"|(?:turn|switch|set|change|lower|raise|increase|decrease|crank|dim|brighten|adjust|enable|disable|start|cancel|add|make)(?: (?:on|off|up|down))? (?:(?:the|my|a|an|some|another|new|system|pc|computer|windows|\d+|\w+ (?:minute|second|hour)) )*(?:volume|sound|music|audio|brightness|screen|display|night ?light|dark mode|light mode|theme|wallpaper|wi-?fi|bluetooth|airplane mode|do not disturb|focus|timers?|alarms?|reminders?|stopwatch|countdown|microphone|mic|speakers?|headphones|captions|subtitles|magnifier|narrator|keyboard|mouse|pointer|cursor|taskbar|resolution|refresh rate|power mode|battery saver|voice|glow|bar|speed|playback speed|quality)\b.*"+
+        @")",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    // These change something for good, whatever stands behind them, also where the sentence could be talk or a light one: "play it and post it".
+    static readonly Regex lasting=new(Lead+@"(?:close|quit|exit(?! full)|delete|remove|erase|discard|empty|clear|wipe|trash|send|submit|post|publish|share|upload|reply|respond|answer (?:it|him|her|them|with|the call)|forward (?:it|this|that|the|to)\b.+|comment|tweet|buy|order|pay|check ?out|purchase|subscribe|unsubscribe|book|save|sign (?:me |us )?(?:in|out|up)|log ?(?:me |us )?(?:in|out)|accept|decline|reject|approve|agree|confirm|allow|block|unblock|report|follow|unfollow|install|uninstall|update|rename|name (?:it|this|that|the)|replace|overwrite|fill|write|type|enter|insert|paste|cut|format|merge|move .*\b(?:trash|bin|folder|documents|downloads|archive|spam|desktop)|call|join|leave|hang up|end)(?! ?(?:date|time|of)\b)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    // "Open Notepad and type hello" and "go to gmail and write to Sam" bring their own window.
+    static readonly Regex brings=new(Lead+@"(?:open|launch|start|switch to|go to|bring up|run)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    static readonly Regex harmlessKey=new(@"^(?:page ?(?:up|down)|home|end|up|down|left|right|arrow.*|esc|escape|f5|f11|tab|ctrl\+(?:a|c|f|home|end|plus|minus|0))$",RegexOptions.IgnoreCase);
     /// <summary>May not go to a window that nobody chose without a question. False when the words name the window or its screen.</summary>
     internal static bool NeedsChoice(string q)
     {
@@ -43,9 +55,12 @@ internal static class WindowInMind
         if(Desktop.CloseGoal(cmd) is {} goal)return goal is "it" or "this" or "that" or "window" or "app" || goal.EndsWith("tab");
         if(Desktop.NamedWindowGoal(q)!=null || AppWindows.Programs.Keys.Any(app=>Regex.IsMatch(cmd,@"\bin (?:my |the )?"+Regex.Escape(app)+@"\b")))return false;
         if(TypeRequest.Read(q)!=null || Desktop.Dictated(q)!=null)return true;
-        if(KeyRequest.Read(q)?.Key is {} key)return key.Ctrl || !harmlessKey.IsMatch(key.Name);
+        if(KeyRequest.Read(q)?.Key is {} key)return !harmlessKey.IsMatch(key.Name);
         if(Desktop.DirectLabel(q) is {Length:>0} label)return Desktop.LastingEffect(label);
-        return lasting.IsMatch(cmd);
+        var parts=Regex.Split(cmd,@"(?:,|;|\band\b|\bthen\b|\s)*(?:,|;|\band\b|\bthen\b)\s*").Where(p=>p.Length>0).ToArray();
+        if(parts.Length==0 || brings.IsMatch(parts[0]))return false;
+        if(parts.Any(p=>lasting.IsMatch(p)))return Asked.Of(q) is not (Asked.Kind.Told or Asked.Kind.Question);
+        return !light.IsMatch(parts[0]) && Asked.Of(q)==Asked.Kind.Order;
     }
 }
 
@@ -101,9 +116,9 @@ public partial class Popup
         bool harmless=SpokenYes.ClosesWindow(Actions.CommandText(q).TrimEnd('.','!','?').ToLowerInvariant());
         Ask(new(null,target,null,false,Each:new(question,token=>{
             if(!Desktop.Viewable(target))return System.Threading.Tasks.Task.FromResult("That window isn’t there anymore. Nothing was changed.");
-            previous=target;Desktop.ReturnTo(target);if(harmless)agreedTo=(q,Now); // The window was just confirmed.
+            previous=target;Desktop.ReturnTo(target);if(harmless)agreedTo=(q,Now,false); // The window was just confirmed.
             return System.Threading.Tasks.Task.FromResult(AfterThisTurn(q,token));
-        },Harmless:harmless)),45);
+        },Harmless:harmless,Closes:harmless?Desktop.ReadWindow(target)?.Program??"":null)),45);
         return question;
     }
 }

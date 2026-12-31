@@ -139,7 +139,12 @@ public partial class Popup
     const string AllTabs=Desktop.AllTabs;
     // Said on the first card already, so the close needs no second question about it.
     static bool ClosesTabs(string q)=>Desktop.NamedWindowGoal(q) is {Kind:"close",App:"chrome" or "google chrome" or "edge" or "microsoft edge" or "firefox" or "brave" or "opera" or "vivaldi"};
-    sealed record NamedAsk(Desktop.NamedWindow Request,Desktop.FoundWindow Window,string Question);
+    sealed record NamedAsk(Desktop.NamedWindow Request,Desktop.FoundWindow Window,string Question)
+    {
+        internal string Program{get;init;}="";
+        /// <summary>Something that runs in it could be lost: a recording, a call, a game, a job. A program nobody listed counts too.</summary>
+        internal bool Loses=>Request.Kind=="close" && !CloseRequest.LosesNothing(Program);
+    }
     async Task<string?> NamedWindowTurn(string q,IntPtr target,CancellationToken token,bool click=false)
     {
         if(Navigate.IsChecked==true && Desktop.NewTabGoal(q)){
@@ -178,13 +183,14 @@ public partial class Popup
         if(request.Kind=="close" && window.Handle==target && Desktop.CloseGoal(Actions.CommandText(q).ToLowerInvariant())!=null)return null;
         // It is clear which window is meant, and its app asks about unsaved work itself. "Close Spotify" with one Spotify open is as clear.
         if(named && request.Kind=="close" && !request.Sure && window.Count==1 && !window.Browser && ClearlyNamed(q,request.App) && await Task.Run(()=>Desktop.ReadWindow(window.Handle),token) is {} known && CloseRequest.Safe(known.Program))request=request with{Sure=true};
+        string program=request.Kind=="close"?await Task.Run(()=>Desktop.ReadWindow(window.Handle)?.Program??"",token):"";
         // One window, asked about once already: "Close Discord?" and a yes.
-        if(request.Kind=="close" && !request.Sure && window.Count==1 && (!window.Browser || ClosesTabs(q)) && AgreedTo(q))request=request with{Sure=true};
+        if(request.Kind=="close" && !request.Sure && window.Count==1 && (!window.Browser || ClosesTabs(q)) && AgreedTo(q,program))request=request with{Sure=true};
         string question=request.Kind=="close" && !request.Sure?Desktop.CloseQuestion(window.Name,window.Count,window.Browser):request.Ask??"";
         if(Navigate.IsChecked!=true)
             await Review(q,question!=""?question:char.ToUpperInvariant(request.Kind[0])+request.Kind[1..]+" "+window.Name+(request.Display==null?"":" to "+Conversation.Place(request.Display))+"?","Continue",token);
         else if(question!=""){
-            Ask(new(null,0,null,false,new(request,window,question)),45);
+            Ask(new(null,0,null,false,new(request,window,question){Program=program}),45);
             return question;
         }
         // Nothing else asks before this one closes, and the name came as an answer over another app's sound.

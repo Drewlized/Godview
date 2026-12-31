@@ -10,7 +10,7 @@ public partial class Popup
     /// <summary>One step that waits for a clear yes on the next turn.</summary>
     /// <param name="No">What a plain "no" leads to when the question itself was a guess. Null: it is left alone.</param>
     /// <param name="Back">A change on trial: every "no" takes it back at once, and "keep it" is a yes.</param>
-    sealed record EverydayAsk(string Question,Func<CancellationToken,Task<string>> Run,bool OnlyWords=false,Func<CancellationToken,Task<string>>? No=null,bool Once=false,string Name="",Func<string>? Back=null,bool Harmless=false); // Harmless: a near voice may say yes while another app plays.
+    sealed record EverydayAsk(string Question,Func<CancellationToken,Task<string>> Run,bool OnlyWords=false,Func<CancellationToken,Task<string>>? No=null,bool Once=false,string Name="",Func<string>? Back=null,bool Harmless=false,string? Closes=null); // Harmless: a near voice may say yes while another app plays.
     // A page change this app made a moment ago. "Undo that" still means that page first.
     Desktop.PageStep? undoPage;
 

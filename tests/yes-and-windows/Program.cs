@@ -35,6 +35,14 @@ foreach(var (said,open,want) in new[]{("spotifi",new[]{"Spotify","Chrome"},"Spot
     Check(Call("CloseName","Heard",said,open) as string==want,$"“{said}” among {string.Join(", ",open)} is {want??"none"}");
 foreach(string s in new[]{"close it","close this window","close this tab","press enter","type hello","click send","click delete","delete this","send it","buy it","press delete","submit","save this"})
     Check(True("WindowInMind","NeedsChoice",s),$"“{s}” asks which window when none is selected");
+foreach(string s in new[]{"delete report","send hello to Sam","reply with ok","buy two tickets","post a comment","clear history","move it to the trash","rename it","rename it to test","sign me out","accept","block him","install it","fill in my name","replace cat with dog","play it and post it","make this bold","attach the report","save it as a png","crop this"})
+    Check(True("WindowInMind","NeedsChoice",s),$"“{s}” changes something, so it asks which window");
+foreach(string s in new[]{"move it to the left","move this window to screen 2","make it bigger","zoom in","play the video","skip this ad","what time is it","set a timer for 5 minutes","turn the volume down","open Notepad and type hello","the pizza is here","I already deleted it","remind me to call mom","select all","scroll to the bottom","next tab","summarize this","turn on wifi"})
+    Check(False("WindowInMind","NeedsChoice",s),$"“{s}” changes nothing in a window, so it goes on");
+foreach(string s in new[]{"obs64","discord","windowsterminal","zoom","robloxplayerbeta",""})
+    Check(False("CloseRequest","LosesNothing",s),$"“{s}” may be recording, calling or working");
+foreach(string s in new[]{"winword","chrome","notepad","systemsettings"})
+    Check(True("CloseRequest","LosesNothing",s),$"“{s}” asks about unsaved work itself");
 foreach(string s in new[]{"scroll down","what does this page say","click next","close Chrome","close windows settings","minimize Word","press page down","close this window on screen 2","go back","read this","open Notepad"})
     Check(False("WindowInMind","NeedsChoice",s),$"“{s}” needs no question");
 

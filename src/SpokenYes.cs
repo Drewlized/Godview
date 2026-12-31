@@ -81,6 +81,8 @@ public partial class Popup
         string a=Actions.CommandText(first).TrimEnd('.','!','?').ToLowerInvariant(),b=Actions.CommandText(again).TrimEnd('.','!','?').ToLowerInvariant();
         return Desktop.CloseGoal(a) is {} goal && goal==Desktop.CloseGoal(b) || Desktop.NamedWindowGoal(a) is {Kind:"close"} one && Desktop.NamedWindowGoal(b) is {Kind:"close"} two && one.App==two.App;
     }
+    // Closing this program could end a recording, a call or a running job, and it doesn't ask about that itself.
+    bool LosesOpen=>heardOpen==null && !PickOpen && WindowsQuestionOpen && (windowsOpen.Named is {Loses:true} || windowsOpen.Each is {Closes:{} program} && !CloseRequest.LosesNothing(program));
     // What was asked, and when an unclear yes came. A second one to the same question counts.
     (object? Question,long At) halfYes;
     object? OpenQuestion=>heardOpen!=null?heardOpen:PickOpen?pick:WindowsQuestionOpen?windowsOpen:null;
@@ -96,17 +98,19 @@ public partial class Popup
     const string SayAgain="Was that you? Say yes once more, or click Yes.";
     // Said by one reader only, or over another app's sound. Null: not an answer to the question, so carry on. True: it counts now.
     // False: the question stays open, and the person sees what to do.
-    bool? WeighYes(string words,int id,SpokenYes.Voice voice)
+    bool? WeighYes(string words,int id,SpokenYes.Voice voice,bool sound=true)
     {
         if(OpenQuestion is not {} question || !AnswersOpen(words))return null;
         if(!HarmlessOpen)return null; // Its click rule decides.
         // A suggestion that only says something back needs no second yes.
         bool onlyWords=WindowsQuestionOpen && heardOpen==null && !PickOpen && windowsOpen.Each is {OnlyWords:true};
         if(voice==SpokenYes.Voice.Near || onlyWords && voice!=SpokenYes.Voice.Far){halfYes=default;return true;}
+        // Two yeses from a video, or its "close this" twice, must never end a recording or a call.
+        if(LosesOpen){halfYes=default;KeepAsking();Flow(id,"unclear yes, and something could be lost");predictions.Reset();AskOnCard(sound?ClickYes:"I only half heard that. Say yes once more, or click Yes.");return false;}
         bool twice=halfYes.Question!=null && Same(halfYes.Question,question) && Now-halfYes.At is >600 and <45000;
         // The same request a second time is a yes. Only a voice from across the room is not.
         bool again=heardOpen is {} heard?SameWish(heard.Words,words):WindowsQuestionOpen && SameWish(askedAbout,words);
-        if(voice==SpokenYes.Voice.Unclear && (twice || again)){Flow(id,again?"asked for a second time":"yes said twice");halfYes=default;return true;}
+        if(voice==SpokenYes.Voice.Unclear && (twice || again)){Flow(id,again?"asked for a second time":"yes said twice");halfYes=default;unclearYes=id;return true;}
         if(voice==SpokenYes.Voice.Unclear)halfYes=(question,Now);
         KeepAsking();
         Flow(id,"yes not clear yet");predictions.Reset();
@@ -138,7 +142,7 @@ public partial class Popup
         var voice=sound || FarVoice(samples)?Speaker(samples):SpokenYes.Voice.Near;
         // From across the room, in a quiet place, a second one is enough.
         if(!sound && voice==SpokenYes.Voice.Far)voice=SpokenYes.Voice.Unclear;
-        if(WeighYes(words,id,voice)!=true)return true;
+        if(WeighYes(words,id,voice,sound)!=true)return true;
         clickTurns.Remove(id);settledYes=id;
         if(!AnswerHeard("yes",id))SubmitSpeech(words,point,id);
         return true;
@@ -172,12 +176,15 @@ public partial class Popup
         yesCard=true;
     }
     // "Close Discord?" and a yes: the close itself doesn't ask the same thing once more.
-    (string Words,long At) agreedTo=("",long.MinValue/2);
-    bool AgreedTo(string q)
+    // After an unclear yes that only holds for a program that loses nothing. Any other one asks itself, and that needs the click.
+    (string Words,long At,bool Unclear) agreedTo=("",long.MinValue/2,false);
+    int unclearYes=int.MinValue; // The spoken turn whose yes only counted because it came twice.
+    bool AgreedTo(string q,string program)
     {
         bool same=agreedTo.Words.Length>0 && Now-agreedTo.At<8000 && HeardRequest.Same(agreedTo.Words,q);
-        if(same)agreedTo=("",0); // For this one close.
-        return same;
+        bool unclear=agreedTo.Unclear;
+        if(same)agreedTo=("",0,false); // For this one close.
+        return same && (!unclear || CloseRequest.LosesNothing(program));
     }
     string shownQuestion="";
     /// <summary>After a turn that ends with a question. While another app plays, one that a spoken yes can't settle says so at once.</summary>

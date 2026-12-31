@@ -303,9 +303,9 @@ public partial class Popup
         Caption(question);
         Flow(id,"asked what was heard");
     }
-    void AcceptHeard(){
+    void AcceptHeard(bool unclear=false){
         if(heardOpen is not {} open)return;
-        heardOpen=null;negativeUntil=0;ClearCard();agreedTo=(open.Words,Now);
+        heardOpen=null;negativeUntil=0;ClearCard();agreedTo=(open.Words,Now,unclear);
         SubmitSpeech(open.Words,open.Point,open.Turn);
     }
     static bool Approves(HeardOpen question,string words)=>
@@ -328,7 +328,7 @@ public partial class Popup
             KeepAsking();AskOnCard(ClickYes);Flow(id,"heard request needs a click");return true;
         }
         if(current && (Approves(open,words) || SpokenYes.Harmless(open.Words) && SameWish(open.Words,words)) && !clickTurns.Contains(id)){
-            Flow(id,"heard request confirmed");AcceptHeard();return true;
+            Flow(id,"heard request confirmed");AcceptHeard(unclearYes==id);return true;
         }
         heardOpen=null;ClearCard();
         if(!current || WindowsControl.YesNo(words)!=false)return false;

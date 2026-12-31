@@ -70,7 +70,7 @@ partial class Popup{
         if(open==null || WindowsControl.YesNo(Actions.CommandText(q)) is not bool yes)return Task.FromResult<string?>(null);
         if(yes)Did("job step");return Task.FromResult<string?>(yes?"Done.":"Stopped.");
     }
-    sealed record NamedAsk(string Question);
+    sealed record NamedAsk(string Question,string Program="winword"){internal bool Loses=>!CloseRequest.LosesNothing(Program);}
     Task<string> RunNamedWindow(NamedAsk ask,CancellationToken token){Did("closed");return Task.FromResult("Closed.");}
     // The files stand-in records what would open.
     sealed class Shelf(Popup owner){internal string? Open(FoundFile file){owner.Did("open "+file.FileName);return null;}}
@@ -364,6 +364,7 @@ partial class Popup{
             foreach(var (what,say,ask) in new (string,string,Func<Popup,WindowsOpen>)[]{
                 ("a question about a routine","yes",_=>new(null,0,null,false,Job:new("Send?"))),
                 ("closing an app","yes",_=>new(null,0,null,false,new NamedAsk("Close Word?"))),
+                ("ending a recording","yes",_=>new(null,0,null,false,new NamedAsk("Close OBS Studio?","obs64"))),
                 ("an everyday step","yes",x=>new(null,0,null,false,Each:new("Press Enter?",_=>{x.Did("pressed");return Task.FromResult("Pressed.");}))),
                 ("opening a found file","the first one",_=>new(null,0,null,false,Files:TwoFiles())),
                 ("moving files to the Recycle Bin","yes",_=>new(null,0,null,false,Direct:new("Move 2 files to the Recycle Bin?"))),
@@ -379,8 +380,13 @@ partial class Popup{
                     Hear(room);p=Open();owner=p;p.Ask(ask(p),45);await p.Say(say);Hear(room);await p.Say(say);
                     Is(p.Done.Count>0 && !p.Card,what+" said twice: "+at);
                 }
+                else if(blocked && what.StartsWith("ending")){ // Yeses that could come from the video itself never do it. The card's button does.
+                    foreach(int _ in new[]{1,2}){Hear(room);await p.Say(say);}
+                    Is(p.Done.Count==0 && p.OpenQuestion!=null && p.CardText.Text==ClickYes && p.cardYes!=null,what+" said three times: "+at);
+                    p.cardYes!();await p.Settle();Is(p.Done.Count>0,what+" by click: "+at);
+                }
                 else Is((p.Done.Count>0)!=blocked && p.Card==blocked,what+": "+at);
-                if(blocked && !light){p.Click();await p.Settle();Is(p.Done.Count>0,what+" by click: "+at);}
+                if(blocked && !light && !what.StartsWith("ending")){p.Click();await p.Settle();Is(p.Done.Count>0,what+" by click: "+at);}
                 Hear(room);p=Open();p.Ask(ask(p),45);await p.Say("no");
                 Is(p.Done.Count==0 && !p.Card,what+" refused: "+at);
             }
