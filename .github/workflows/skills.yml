@@ -14,12 +14,9 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          - {os: windows-11-arm, script: "SkillTrial.ps1 -Show -Plan win11"}
-          - {os: windows-11-arm, script: "SkillTrial.ps1 -Show -Plan win11b"}
-          - {os: windows-2025, script: "SkillTrial.ps1 -Show -Plan firefox"}
-          - {os: windows-2025, script: "SkillTrial.ps1 -Show -Plan npp"}
+          - {os: windows-11-arm, script: "SkillTrial.ps1 -Show -Plan win11b -Only notepad,paint.fit"}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:

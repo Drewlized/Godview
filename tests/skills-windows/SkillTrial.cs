@@ -64,6 +64,7 @@ internal static class SkillTrial{
             var c=line.Split('\t');
             if(c[0]=="probe"){try{Probe(c[1]);}catch(Exception e){Log($"  harness {e.GetType().Name}: {Cut(e.Message,300)}");}continue;}
             var row=new Row(c[0],c[1],c[2],c[3],c.Length>4?c[4].Split(" ; ",StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries):[]);
+            if(Environment.GetEnvironmentVariable("SKILL_ONLY") is {Length:>0} only && !only.Split(',').Any(o=>row.Id.Replace("refuse:","").StartsWith(o)))continue;
             if(Environment.GetEnvironmentVariable("SKILL_NEW")=="1" && SkillBook.All.Any(k=>k.Id==row.Id && k.Tested!="none"))continue;
             string result;
             try{result=await Task.Run(()=>One(row)).WaitAsync(TimeSpan.FromSeconds(150));}
@@ -264,7 +265,7 @@ internal static class SkillTrial{
     static void Front(nint h){
         for(int i=0;i<10 && GetForegroundWindow()!=h;i++){
             // On a computer that nobody used yet, the search of the Start menu opens by itself and keeps the keyboard.
-            if(Process_(GetForegroundWindow())=="searchhost")foreach(var p in Process.GetProcessesByName("SearchHost"))using(p)try{p.Kill();}catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
+            if(Process_(GetForegroundWindow()) is var menu && menu is "searchhost" or "startmenuexperiencehost")foreach(var p in Process.GetProcessesByName(menu))using(p)try{p.Kill();}catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
             keybd_event(0x87,0,0,0);keybd_event(0x87,0,2,0);ShowWindowAsync(h,5);SetForegroundWindow(h);Thread.Sleep(200);}
         Thread.Sleep(250);
     }
@@ -315,8 +316,14 @@ internal static class SkillTrial{
         }else if(row.App=="audacity"){
             CloseAll(name);
             string file=Environment.ExpandEnvironmentVariables(@"%ProgramFiles%\Audacity\audacity.exe");
+            // It was stopped, so it would ask about the project from before. Its questions at the start hold everything else back.
+            try{Directory.Delete(Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\Audacity\SessionData"),true);}catch(IOException){}
             using(Process.Start(new ProcessStartInfo(file,first=="-"?"":"\""+Path.Combine(Files,first)+"\""){UseShellExecute=true})){}
-            h=Wait(name,first=="-"?"^Audacity":"^tone",[],60000);Thread.Sleep(first=="-"?2500:4000);
+            for(int i=0;i<40 && !Windows(name).Any(w=>Regex.IsMatch(Desktop.Name(w),first=="-"?"^Audacity$":"^tone"));i++){
+                foreach(nint w in Windows(name).Where(w=>Regex.IsMatch(Desktop.Name(w),"^App updates|Crash Recovery|^Welcome")))PostMessage(w,0x10,0,0);
+                Thread.Sleep(700);
+            }
+            h=Wait(name,first=="-"?"^Audacity":"^tone",[],20000);Thread.Sleep(first=="-"?2500:4000);
             // Its greeting and its question about updates are windows of their own.
             foreach(nint w in Windows(name).Where(w=>w!=h)){Log("  closed first: "+Desktop.Name(w));PostMessage(w,0x10,0,0);}
             Thread.Sleep(500);
