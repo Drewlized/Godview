@@ -1,0 +1,58 @@
+using System;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Automation;
+
+namespace DrewOrbit;
+
+internal static class EntryRequest
+{
+    /// <summary>The words of a request that can only ask for one command, without on and off. Null for talk, questions, and what names something to write or look for.</summary>
+    internal static (string Said,bool? On)? Read(string text)
+    {
+        if(text.Length>90 || text.IndexOfAny(['"','“','”','\n','@','/','\\',':'])>=0 || Intent.IsDiscussion(text) || Intent.MicCheck(text) || PrivateText.Mentions(text))return null;
+        string q=Regex.Replace(Actions.CommandText(text).Trim(' ','.','!',',','?').ToLowerInvariant().Replace('’','\''),@"(?:[,. ]+(?:please|for me|now|right now|real quick|thanks|thank you))+$","");
+        if(q.Split(' ').Length>11 || Regex.IsMatch(q,@"\b(?:don't|do not|not|never|without|instead|except|unless|if|when|because|or|then|why|who|where|should|did|was|were|said|says|called|named|saying)\b") ||
+            Regex.IsMatch(q,@"^(?:type|write|say|tell|send(?!.* print)|reply|ask|remind|explain|read|call|email|message|text|order|buy|play (?!it|this|that|the)|what|which|is|are|how(?! many words))\b"))return null;
+        // GODVIEW's own bar and orb have their own words, and going live is never a guess.
+        if(Regex.IsMatch(q,@"\b(?:godview|orb|your|the (?:small |listening )?bar(?! at)|(?:go(?:ing)?|be) live|stream(?:ing|s)?|broadcast\w*)\b"))return null;
+        // "Paste it into Word" names another program.
+        if(Regex.IsMatch(q,@"\b(?:in|into|to|onto|with|from|using) (?:my )?(?:word|paint|photos|excel|notepad|edge|chrome)\b"))return null;
+        var state=Regex.Match(q,@"^(?:(?:turn|switch) (?<w>on|off) (?<n>.+)|(?:turn|switch) (?<n>.+?) (?:back )?(?<w>on|off)|(?<w>enable|disable|hide) (?<n>.+)|(?<w>get rid of|remove) (?<n>(?:the |my )?(?:\w+ ?bar|rulers?|grid(?: ?lines)?|line numbers|side ?panel)))$");
+        bool? on=state.Success?state.Groups["w"].Value is "on" or "enable":null;
+        string said=state.Success?state.Groups["n"].Value:q;
+        var it=EntryWords.Of(said);
+        // A few plain ideas. More than that is a sentence for somebody who thinks.
+        return it.Ideas.Length is >0 and <=4 && !(it.Ideas is ["_new" or "_add" or "open" or "close" or "back" or "forward" or "start" or "end"]) && (it.Known || it.Ideas.Length<=3 && said.Split(' ').Length<=5)?(said,on):null;
+    }
+}
+
+public partial class Popup
+{
+    /// <summary>
+    /// The last try before the AI model: a command in the person's own words that is exactly one entry or button of the program in front.
+    /// Null when none or several fit. Then nothing was pressed and the model takes over.
+    /// </summary>
+    async Task<string?> EntryTurn(string q,nint target,CancellationToken token,int traceId)
+    {
+        if(target==0 || Navigate.IsChecked!=true || EntryRequest.Read(q) is not (string said,var on))return null;
+        if(on==null && EntryWords.Usual(said) is string usual && usual!=q && await EverydayTurn(usual,target,token) is string done){Flow(traceId,"own words: a usual command");return done;}
+        // On a web page the words belong to the page as often as to the browser.
+        if(Desktop.Browser(target))return null;
+        bool page=Desktop.PageApp(target);
+        async Task<string?> Choose(params string[] steps){
+            try{return await MenuTurn(q,new MenuRequest(steps,On:on),target,token);}
+            // A program that can't be read here is the model's to look at. A stop by the person stays a stop.
+            catch(Exception e)when(e is not InputTakeoverException && e is InvalidOperationException or ElementNotAvailableException or COMException or ArgumentException){return null;}
+        }
+        string own=MenuRequest.Own+said;
+        if(!page && await Choose(own) is string chosen){Flow(traceId,"own words: a menu entry");return chosen;}
+        if(await PressNamed(q,target,token,traceId,new NamedPress([said],on,"",said)) is string pressed){Flow(traceId,"own words: a button");return pressed;}
+        foreach(string menu in page?[]:EntryWords.Menus(said))
+            if(await Choose(menu,own) is string inside){Flow(traceId,"own words: in the "+menu+" menu");return inside;}
+        return null;
+    }
+}

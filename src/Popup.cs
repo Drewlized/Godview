@@ -1341,6 +1341,10 @@ public partial class Popup : Window
             {
                 answer=namedItem;read=false;TraceStep("list item");
             }
+            else if(direct && request==0 && await EntryTurn(q,target,token,traceId) is string ownWords)
+            {
+                answer=ownWords;
+            }
             else
             {
                 waitsForAi=true;Thread(q,brain.Ready?"Thinking…":"Loading local AI…");

@@ -15,6 +15,9 @@ internal sealed record MenuRequest(string[] Steps,string? Point=null,string Near
 {
     /// <summary>The first step when it is a button with dots, or the main menu of the program itself.</summary>
     internal const string More="@more",Main="@main";
+    /// <summary>Before a step that is in the person's own words, so the idea counts and not the name.</summary>
+    internal const char Own='\u0002';
+    internal bool OwnWords=>Steps[^1].StartsWith(Own);
     /// <summary>The menu wasn't named, so every one of them may hold the entry.</summary>
     internal bool Anywhere=>Steps.Length==1 && Point==null;
     /// <summary>An empty place, for the menu of the folder or desktop itself.</summary>
@@ -144,6 +147,7 @@ internal sealed record MenuRequest(string[] Steps,string? Point=null,string Near
     /// <summary>How well this entry is the one that was named: 3 the same name, 2 the same but for small words, 1 it only begins or ends with it, 0 not at all.</summary>
     internal static int Fits(string said,string shown)
     {
+        if(said.StartsWith(Own))return EntryWords.Same(said[1..],shown)?2:0;
         string a=Label(said),b=Label(shown);
         if(a.Length==0 || b.Length==0)return a==b && said.Trim()==shown.Trim() && said.Trim().Length>0?3:0;
         if(a==b)return 3;

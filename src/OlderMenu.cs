@@ -46,7 +46,7 @@ public static partial class Desktop
         OlderPart? Root()=>OlderRoot(h,0xFFFFFFFC,typeof(IAccessible).GUID,out var root)==0 && root!=null?new(root,0):null;
         var (part,menu)=Soon(late=>Root() is {} root?OlderFind(root,ask,late):default);
         // LibreOffice fills a menu when it opens for the first time and keeps it then.
-        if(part==null && AutomationClass(h).StartsWith("SALFRAME",StringComparison.Ordinal)){
+        if(part==null && !(ask.OwnWords && ask.Anywhere) && AutomationClass(h).StartsWith("SALFRAME",StringComparison.Ordinal)){
             var tops=Soon(late=>Root() is {} root && OlderBar(root,late) is {} bar?bar.Kids().Where(k=>k.Name!="" && (ask.Anywhere || MenuRequest.Fits(ask.Steps[0],k.Name)>=2)).Take(14).ToArray():null)??[];
             foreach(var top in tops){
                 Focus(h);guard();ct.ThrowIfCancellationRequested();RequireFocus(h);

@@ -30,11 +30,15 @@ public static partial class Desktop
         if(IsIconic(h))return null;
         if(ask.Point==null && ask.Near=="" && ClosedMenu(h,pid,ask,agreed,ct,guard) is {} quick)return quick;
         if(ask.Point==null && ask.Near=="" && !Browser(h) && !PageApp(h) && OlderMenu(h,pid,ask,agreed,ct,guard) is {} older)return older;
+        // In own words a menu is only opened when it is known where such a command lives.
+        if(ask.OwnWords && ask.Anywhere)return null;
         using var walk=new MenuTrip(h,pid,ask,agreed,ct,guard);
+        if(ask.OwnWords && !walk.HasRoot())return null;
         var answer=walk.Run();
         // LibreOffice keeps back some entries, such as the ones with a dot, but tells them to the older reader once the menu was open.
         if(walk.Missed && ask.Point==null && !walk.OnPage && OlderMenu(h,pid,ask,agreed,ct,guard) is {} late)return late;
-        return answer;
+        // A refusal quotes the words that were looked for. In own words that was only an attempt.
+        return ask.OwnWords && (walk.Missed || answer?.Text.Contains(MenuRequest.Own)==true)?null:answer;
     }
     /// <summary>Whether this window shows the first menu of the request. A quick look for a sentence that could also be two requests.</summary>
     internal static bool ShowsMenu(nint h,MenuRequest ask,CancellationToken ct)
