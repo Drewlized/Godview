@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
 
-internal enum PartKind{App,Site,Folder,Settings,File,Control,Sound,Windows,Named,Front,Close,Type,Key,Scroll,Browse,Video,Search,Wait,Picture,Pointer,Copy}
+internal enum PartKind{App,Site,Folder,Settings,File,Control,Sound,Windows,Named,Front,Close,Type,Key,Scroll,Browse,Video,Search,Wait,Picture,Pointer,Copy,Other}
 
 /// <summary>One part of a longer sentence. Name is the app, site or folder that it opens.</summary>
 internal sealed record SentencePart(string Text,PartKind Kind,string Name="")
@@ -13,7 +13,7 @@ internal sealed record SentencePart(string Text,PartKind Kind,string Name="")
     /// <summary>Afterwards another window is in front.</summary>
     internal bool Opens=>Kind is PartKind.App or PartKind.Site or PartKind.Folder or PartKind.Settings or PartKind.File;
     /// <summary>It acts on whatever window is in front, so that has to be the right one.</summary>
-    internal bool NeedsFront=>Kind is PartKind.Front or PartKind.Close or PartKind.Type or PartKind.Key or PartKind.Scroll or PartKind.Browse or PartKind.Video or PartKind.Copy;
+    internal bool NeedsFront=>Kind is PartKind.Front or PartKind.Close or PartKind.Type or PartKind.Key or PartKind.Scroll or PartKind.Browse or PartKind.Video or PartKind.Copy or PartKind.Other;
 }
 
 /// <summary>
@@ -161,7 +161,15 @@ internal static class SeveralThings
 
     /// <summary>A part, the words between it and the one before, and whether it uses the verb of the one before.</summary>
     readonly record struct Found(SentencePart Part,string Link,bool Borrowed,bool Both);
-    static string Bare(string words)=>lead.Replace(words.Trim(),"");
+    // The talk without the words that only join it to a request.
+    internal static string Around(string words)
+    {
+        string said=Regex.Replace(words.Trim(),@"(?:(?:^|[,.\s]+)(?:"+Joins+"|"+Filler+"|"+Ask+"|like|please|thanks|thank you|cheers|for me|would you|will you))+$","",Loose).Trim(' ',',','.','!');
+        return Regex.Replace(said,"^(?:(?:"+Joins+"|"+Filler+"|like|please|thanks|cheers|as well|too|for me)(?:[,.\\s]+|$))+","",Loose).Trim();
+    }
+    internal static bool Asks(string said)=>inside.IsMatch(said);
+    internal static bool Unfinished(string said)=>unfinished.IsMatch(said);
+    internal static string Bare(string words)=>lead.Replace(words.Trim(),"");
     static bool Linked(string link)=>Regex.IsMatch(link,@"\b(?:and|then|also|plus|as well as)\b",Loose);
     static bool Later(string link)=>Regex.IsMatch(link,@"\b"+AfterThat+@"\b",Loose);
     static bool Typed(string text)=>Regex.IsMatch(text,@"\b(?:type|write|dictate|insert|remind|reminder)\b",Loose);
@@ -341,14 +349,15 @@ internal static class SeveralThings
 
     // "Open Chrome and close this window" means the one that is in front now, not Chrome. And after "close Word" nobody
     // knows which window comes forward, so nothing may be typed, pressed or closed there.
-    static bool OtherWindow(List<SentencePart> parts)
+    internal static bool OtherWindow(List<SentencePart> parts)
     {
         bool opened=false,gone=false,tab=false,saved=false;
         // Nothing can be done on a locked PC.
         if(parts.SkipLast(1).Any(p=>CommonAction.Read(p.Text)?.Kind==CommonAction.Do.Lock))return true;
         foreach(var part in parts){
             if(opened && part.NeedsFront && !TakesRest(part) && Regex.IsMatch(part.Text,@"\b(?:this|that|these|those)\b",Loose))return true;
-            if(gone && (part.Kind is PartKind.Type or PartKind.Key or PartKind.Close or PartKind.Front or PartKind.Copy || part.Kind==PartKind.Browse && !Desktop.NewTabGoal(part.Text)))return true;
+            if(gone && (part.Kind is PartKind.Type or PartKind.Key or PartKind.Close or PartKind.Front or PartKind.Copy || part.Kind==PartKind.Browse && !Desktop.NewTabGoal(part.Text) ||
+                part.Kind==PartKind.Other && Regex.IsMatch(part.Text,@"\b(?:it|this|that|these|those|them|here|page|tab|window)\b|^(?:right |double )?(?:click|press|hit|tap|choose|pick|select|type|write|scroll|go)\b",Loose)))return true;
             // The tab next to it is in front now.
             if(tab && (part.Kind is PartKind.Type or PartKind.Copy or PartKind.Key || part.Kind is PartKind.Close or PartKind.Front && !Regex.IsMatch(part.Text,@"\btab\b",Loose)))return true;
             if(part.Kind==PartKind.Close && Regex.IsMatch(part.Text,@"\btab\b",Loose))tab=true;
@@ -363,7 +372,7 @@ internal static class SeveralThings
         return false;
     }
 
-    static bool AlreadyOne(string text,string sentence,List<SentencePart> parts,Func<string,string?> app)
+    internal static bool AlreadyOne(string text,string sentence,List<SentencePart> parts,Func<string,string?> app)
     {
         string cmd=text.ToLowerInvariant();
         // The page that is meant is not the one in front yet, and only YouTube has a fixed way to search it.

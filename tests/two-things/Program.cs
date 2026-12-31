@@ -309,5 +309,29 @@ text1 = After(list, "Opening Google Chrome.");
 Check(!Flag(list, "Ready") && text1 == "Opening Google Chrome. I left out the rest, as you said.", "and what follows it: " + text1);
 Check(listType.GetMethod("Refuse", Any)!.Invoke(Three(), [(Func<string, bool>)(p => p.Contains("Chrome"))]) is false, "A part that already runs is not taken off here");
 
+// The model on this PC may cut a rambling sentence. Whatever it answers, only the person's own words get through, in their order.
+var cuts=app.GetType("DrewOrbit.CutThings",true)!;
+string Cut(string q,string answer)=>Show(((Array?)cuts.GetMethod("Read",Any)!.Invoke(null,[q,answer.Replace(" | ","\n"),(Func<string,string?>)Name]))?.Cast<object>().ToArray());
+bool May(string q)=>(bool)cuts.GetMethod("May",Any)!.Invoke(null,[q])!;
+const string rambling="okay my sister just got here so can you enlarge this picture and um bring up my calendar";
+Check(May(rambling) && Parts(rambling)==null,"a rambling sentence that the rules can't split may be asked about");
+foreach(var (q,answer) in new[]{(rambling,"enlarge this picture | bring up my calendar"),("launch steam and blorbo the boys are waiting","launch steam | launch blorbo"),("okay so can you enlarge this picture and it's for my mum and bring up my calendar","enlarge this picture | bring up my calendar"),("um mute the tab that's making noise and then open Excel please","mute the tab that's making noise | open Excel")})
+    Check(Cut(q,answer)==answer,$"“{q}” becomes “{answer}”, got {Cut(q,answer)}");
+foreach(var (answer,why) in new[]{("-","the model says whole"),("","an empty answer"),("enlarge this picture","only one part"),("enlarge this picture | bring up my mail","a word that was never said"),("bring up my calendar | enlarge this picture","another order"),
+    ("enlarge this picture | delete my calendar","a changed verb"),("enlarge this picture | enlarge this picture","the same part twice"),("my sister just got here | bring up my calendar","talk as a request"),("picture | calendar","no requests"),("enlarge this picture | bring up my calendar | close Word","an added request")})
+    Check(Cut(rambling,answer)=="-",$"{why} leaves the sentence whole, got {Cut(rambling,answer)}");
+Check(Cut("enlarge this picture and crop the photo and bring up my calendar","enlarge this picture | bring up my calendar")=="-","a request that the model left out is never lost");
+Check(Cut("pause the video and mute the mic my boss is calling","pause the video | mute")=="-","what is muted may not be left out");
+foreach(string q in new[]{"if the download is finished enlarge this picture and open my calendar","my teacher told us to enlarge this picture and open the calendar","don't enlarge this picture and open the calendar","should I enlarge this picture and open the calendar","enlarge this picture or bring up my calendar","how do I enlarge a picture and print it",
+    "um i just hit undo and then save and now the whole paragraph is gone","every morning i enlarge this picture and bring up my calendar","enlarge this picture tomorrow and bring up my calendar","what does it do when i enlarge this picture and save"})Check(!May(q),$"“{q}” is never cut");
+foreach(var (q,answer) in new[]{("sweetheart turn your music down and open the window it stinks in here","turn your music down | open the window"),("oi get off steam and turn the lights off it's a school night","get off steam | turn the lights off"),
+    ("find the photos from Cornwall and put them on as a slideshow","find the photos from Cornwall | put them on as a slideshow"),("search for salt and vinegar crisps and dips","search for salt | vinegar crisps and dips"),("close Word and press the red button","close Word | press the red button"),
+    ("close everything apart from Chrome and mute the sound","close everything | mute the sound"),("close the tab playing music and open my mail","close the tab | open my mail"),("mute sam and turn up the music","mute | turn up the music"),
+    ("next week close the browser and print the form","close the browser | print the form"),("the update made it open Edge and close Chrome","open Edge | close Chrome"),("translate close the tab and open the file into french","close the tab | open the file"),("Sam reckons close the browser and print the form","close the browser | print the form"),
+    ("enlarge this picture and answer Sam and open my mail","enlarge this picture | open my mail"),("enlarge this picture then ring mum and bring up my calendar","enlarge this picture | bring up my calendar"),
+    ("Sarah can you pull up the report and print two copies","pull up the report | print two copies"),("hey dad could you enlarge this picture and bring up my calendar","enlarge this picture | bring up my calendar"),
+    ("write a poem and make it funny please","write a poem | make it funny"),("type hello and enlarge the picture","type hello | enlarge the picture"),("lock the computer and enlarge this picture","lock the computer | enlarge this picture")})
+    Check(Cut(q,answer)=="-",$"“{q}” stays whole, got {Cut(q,answer)}");
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
