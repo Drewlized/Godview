@@ -29,48 +29,69 @@ public partial class Popup{
         dayLog=new(new FileStream("all-day.txt",FileMode.Append,FileAccess.Write,FileShare.ReadWrite)){AutoFlush=true};
         AppDomain.CurrentDomain.UnhandledException+=(_,e)=>DayLine("FAIL unhandled in round "+dayRound+" ("+dayStep+"): "+e.ExceptionObject);
         int code=3;
-        try{code=await (Day.Part==9?IdleRun():DayRun());}
+        try{code=await (Day.Part switch{9=>IdleRun(),3=>WorkRun(),_=>DayRun()});}
         catch(Exception e){DayLine("FAIL the test itself: "+e);}
         DayLine("END OF THE DAY");
         // The normal way out, so a close that hangs is seen too. The exit code is set after it.
         Closed+=(_,_)=>Environment.ExitCode=code;
         Close();
     }
-    async Task<int> DayRun(){
+    // The window that is read and clicked, and everything that has to be ready before the first round.
+    async Task<Process> DayPrepare(){
         dayRandom=new(Day.Seed);
         Speak.IsChecked=false;Follow.IsChecked=false;Navigate.IsChecked=true;ListeningCue.Enabled=false;
         voice.ResolveDevice=null;voice.Language="en";voice.WhisperModel="default";
         brain.SetProfile("Manual","4B");Brain.ReturnAfterMs=0;
-        using var window=Day.OpenWindow();
+        var window=Day.OpenWindow();
         await DayUntil(()=>Day.WindowHandle!=0,20000);previous=Day.WindowHandle;
         await DayUntil(()=>Apps.CatalogReady,60000);
         DayLine($"START part {Day.Part} seed {Day.Seed} minutes {Day.Minutes} desktop {(Day.Hidden?"hidden":"shown")} | test window found {Desktop.Target(previous)==Day.WindowHandle}, readable {Desktop.Viewable(Day.WindowHandle)} | apps listed {Apps.CatalogReady} | processors {Environment.ProcessorCount}");
-        var total=Stopwatch.StartNew();var samples=new List<Sample>();int shown=0,watched=0;long since=Now;
-        using var watchdog=new System.Threading.Timer(_=>{
+        return window;
+    }
+    System.Threading.Timer DayWatchdog(){
+        int watched=0;long since=Now;
+        return new(_=>{
             if(dayRound!=watched){watched=dayRound;since=Now;return;}
             if(Now-since<90000)return;
             since=Now;
             DayLine($"FAIL nothing moved for 90 seconds in round {dayRound} ({dayStep}), mode {mode}"+DayTrace());
         },null,5000,5000);
+    }
+    async Task DayRound((string Name,Func<Task> Do) one){
+        var (name,run)=one;dayRound++;dayStep=name;var took=Stopwatch.StartNew();
+        try{await run();}
+        catch(Exception e){DayResult(name,false,e.GetType().Name+": "+e.Message);}
+        if(!await DayUntil(DayIdle,8000)){DayResult(name,false,$"did not end, mode {mode}");TaskAction("--stop");await DayUntil(DayIdle,8000);}
+        if(!daySeconds.TryGetValue(name,out var list))daySeconds[name]=list=[];
+        list.Add(took.Elapsed.TotalSeconds);
+    }
+    async Task<int> DaySample(List<Sample> samples,double minutes,int shown){
+        dayStep="sample";
+        await DaySettle();
+        var sample=new Sample(dayRound,await Task.Run(Meter.Read));samples.Add(sample);
+        dayAnswers.Add(new(dayRound,Verdict.Yardstick,await Task.Run(Meter.Yardstick)));
+        DayLine(Verdict.Line(sample,minutes,dayAnswers.Skip(shown)));
+        return dayAnswers.Count;
+    }
+    async Task<int> DayRun(){
+        using var window=await DayPrepare();
+        using var watchdog=DayWatchdog();
+        var total=Stopwatch.StartNew();var samples=new List<Sample>();int shown=0;
         var deck=new Queue<(string Name,Func<Task> Do)>();
         while(total.Elapsed.TotalMinutes<Day.Minutes){
             if(deck.Count==0)deck=new(DayDeck().SelectMany(x=>Enumerable.Repeat((x.Name,x.Do),x.Times)).OrderBy(_=>dayRandom.Next()));
-            var (name,run)=deck.Dequeue();dayRound++;dayStep=name;var took=Stopwatch.StartNew();
-            try{await run();}
-            catch(Exception e){DayResult(name,false,e.GetType().Name+": "+e.Message);}
-            if(!await DayUntil(DayIdle,8000)){DayResult(name,false,$"did not end, mode {mode}");TaskAction("--stop");await DayUntil(DayIdle,8000);}
-            if(!daySeconds.TryGetValue(name,out var list))daySeconds[name]=list=[];
-            list.Add(took.Elapsed.TotalSeconds);
-            if(dayRound%SampleEvery!=0)continue;
-            dayStep="sample";
-            await DaySettle();
-            var sample=new Sample(dayRound,await Task.Run(Meter.Read));samples.Add(sample);
-            dayAnswers.Add(new(dayRound,Verdict.Yardstick,await Task.Run(Meter.Yardstick)));
-            DayLine(Verdict.Line(sample,total.Elapsed.TotalMinutes,dayAnswers.Skip(shown)));shown=dayAnswers.Count;
+            await DayRound(deck.Dequeue());
+            if(dayRound%SampleEvery==0)shown=await DaySample(samples,total.Elapsed.TotalMinutes,shown);
         }
+        var found=DayJudge(samples);
         if(Live)TaskAction("--stop");
         await DayUntil(()=>DayMic.Open==0,5000);
-        bool micLeft=DayMic.Open!=0;
+        if(DayMic.Open!=0)found.Add(new("microphone",Judged.Fail,"a microphone stayed open after live voice ended"));
+        int code=DayEnd(found,total);
+        try{window.Kill();}catch(InvalidOperationException){}
+        return code;
+    }
+    List<Finding> DayJudge(List<Sample> samples){
         foreach(var (kind,(good,bad)) in dayKinds)DayLine($"KIND {kind}: {good} worked, {bad} did not"+(daySeconds.TryGetValue(kind,out var list)?$", {Verdict.Median([..list]):0.0} s a round":""));
         // Rare kinds have to work, but a handful of times says nothing about a trend.
         var often=dayAnswers.GroupBy(a=>a.Kind).Where(g=>g.Count()>=90 || g.Key==Verdict.Yardstick).SelectMany(g=>g).OrderBy(a=>a.Round).ToList();
@@ -79,11 +100,12 @@ public partial class Popup{
             if(good==0)found.Add(new(kind,Judged.TooShort,$"{kind}: never worked, so nothing is known about it"));
             else if(bad>Math.Max(2,(good+bad)*.1))found.Add(new(kind,Judged.Fail,$"{kind}: {bad} of {good+bad} did not work"));
         }
-        if(micLeft)found.Add(new("microphone",Judged.Fail,"a microphone stayed open after live voice ended"));
+        return found;
+    }
+    int DayEnd(List<Finding> found,Stopwatch total){
         var (lines,code)=Verdict.Report(found);
         foreach(string line in lines)DayLine(line);
         DayLine($"{dayRound} rounds in {total.Elapsed.TotalMinutes:0.0} minutes, microphone opened {DayMic.Starts} times");
-        try{window.Kill();}catch(InvalidOperationException){}
         return code;
     }
 
