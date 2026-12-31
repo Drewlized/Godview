@@ -1,0 +1,56 @@
+# app	skill	start	words	expect
+firefox	firefox.new-tab	1	open a new tab	title:New Tab|^Mozilla Firefox
+firefox	firefox.reopen-tab	3 Ctrl+W	reopen the tab I just closed	title:Page one
+firefox	firefox.next-tab	3	next tab	title:Page two
+firefox	firefox.previous-tab	3 Ctrl+2	previous tab	title:Page one
+firefox	firefox.last-tab	5	go to the last tab	title:Page five
+firefox	firefox.tab-1	9 Ctrl+9	go to the first tab	title:Page one
+firefox	firefox.tab-2	9 Ctrl+9	go to the second tab	title:Page two
+firefox	firefox.tab-3	9 Ctrl+9	go to the third tab	title:Page three
+firefox	firefox.tab-4	9 Ctrl+9	go to the fourth tab	title:Page four
+firefox	firefox.tab-5	9 Ctrl+9	go to the fifth tab	title:Page five
+firefox	firefox.tab-6	9 Ctrl+9	go to the sixth tab	title:Page six
+firefox	firefox.tab-7	9 Ctrl+9	go to the seventh tab	title:Page seven
+firefox	firefox.tab-8	9 Ctrl+9	go to the eighth tab	title:Page eight
+firefox	firefox.tab-left	3 Ctrl+2	move this tab to the left	left:Page two<Page one
+firefox	firefox.tab-right	3	move this tab to the right	left:Page two<Page one
+firefox	firefox.new-window	1	open a new window	windows:1
+firefox	firefox.bookmark	1	bookmark this page	new:Save*
+firefox	firefox.bookmark-all	3	bookmark all tabs	new:New Bookmarks
+firefox	firefox.bookmarks-bar	1	show the bookmarks bar	new:Bookmarks
+firefox	firefox.bookmarks	1	open my bookmarks	title:^Library
+firefox	firefox.history	1	show my history	title:^Library
+firefox	firefox.downloads	1	show my downloads	title:^Library
+firefox	firefox.find	1	open the find bar	focus:Find
+firefox	firefox.find-what	1	find the word pancakes on this page	value:Find in page=pancakes
+firefox	firefox.find-next	1 Ctrl+F "pancakes" Enter	go to the next match	+3 of 3 matches
+firefox	firefox.find-previous	1 Ctrl+F "pancakes" Enter	go to the previous match	+1 of 3 matches
+firefox	firefox.zoom-in	1	zoom in	+110%*
+firefox	firefox.zoom-out	1	zoom out	+zoom 90
+firefox	firefox.zoom-reset	1 Ctrl+0	reset the zoom	+zoom 100
+firefox	firefox.full-screen	1	go full screen	full
+firefox	firefox.reload	1	refresh the page	+loaded 2
+firefox	firefox.reload-hard	1	hard refresh	+loaded 2
+firefox	firefox.address-bar	1	go to the address bar	focus:Search|address
+firefox	firefox.home	1	go to the home page	title:New Tab|^Mozilla Firefox
+firefox	firefox.save-page	1	save this page	title:^Save As
+firefox	firefox.source	1	show the page source	title:view-source|page1.html
+firefox	firefox.developer-tools	1	open the developer tools	+Inspector
+firefox	firefox.open-file	1	open a file in the browser	title:Open
+firefox	firefox.top	1 End	scroll to the top	+at the top
+firefox	firefox.bottom	1	scroll to the bottom	+at the bottom
+firefox	firefox.caret	1	turn on caret browsing	new:Caret Browsing
+firefox	firefox.page-back	1 Enter ~800	go back a page	title:Page one
+firefox	firefox.page-forward	1 Enter ~800 Alt+Left ~500	go forward a page	title:Page two
+firefox	firefox.bookmarks-side	1	show the bookmarks sidebar	new:Search bookmarks
+firefox	firefox.history-side	1	show the history sidebar	new:Search history
+firefox	firefox.reader	1	open reader view	
+firefox	firefox.mute-tab	1	mute this tab	new:Unmute tab
+firefox	firefox.page-info	1	open the page info	title:Page Info
+firefox	firefox.screenshot	1	take a screenshot of this page	new:Save full page
+firefox	firefox.tab-search	3	search my tabs	new:Search tabs
+firefox	firefox.settings	1	open firefox settings	title:^Settings
+firefox	firefox.extensions	1	manage my extensions	title:Add-ons Manager
+firefox	firefox.customize	1	customize the toolbar	title:Customize
+firefox	firefox.task-manager	1	open the task manager	title:Task Manager|Process Manager
+firefox	firefox.translate	1	translate this page	

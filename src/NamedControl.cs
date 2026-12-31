@@ -280,7 +280,21 @@ public static partial class Desktop {
     // the app window that owns it, but the window at that point is the menu.
     // Qt programs such as OBS open a menu without saying whose it is. The process is compared below.
     static bool LooseMenu(IntPtr h,IntPtr top)=>GetAncestor(top,3)==top && AutomationClass(top).Contains("QWindowPopup",StringComparison.Ordinal) && GetForegroundWindow() is var front && (front==h || front==top);
+    // The programs of Windows that are shown in a frame open their menus as windows of the program itself, not of the frame.
+    static bool HostedPopup(IntPtr h,IntPtr top){
+        if(h==IntPtr.Zero || top==IntPtr.Zero || top==h || !IsWindowVisible(top))return false;
+        var name=new StringBuilder(120);GetClassName(top,name,name.Capacity);
+        if(name.ToString()!="Xaml_WindowedPopupClass")return false;
+        name.Clear();GetClassName(h,name,name.Capacity);
+        if(name.ToString()!="ApplicationFrameWindow")return false;
+        var inner=FindWindowEx(h,IntPtr.Zero,"Windows.UI.Core.CoreWindow",null);
+        if(inner==IntPtr.Zero)return false;
+        GetWindowThreadProcessId(inner,out uint shown);
+        GetWindowThreadProcessId(top,out uint pid);
+        return pid==shown && FramedProgram(ProcessName(pid));
+    }
     static bool PopupOf(IntPtr h,IntPtr top){
+        if(HostedPopup(h,top))return true;
         if(top==IntPtr.Zero || top==h || !IsWindowVisible(top) || GetAncestor(top,3)!=h && FastDesk.OwnerOf(top)!=h && !QtMenu(top) && !LooseMenu(h,top) || (NativeStyle(top,-16)&0x00C00000)==0x00C00000)return false;
         GetWindowThreadProcessId(h,out uint owner);
         GetWindowThreadProcessId(top,out uint pid);

@@ -1,0 +1,850 @@
+{
+  "format": 1,
+  "apps": [
+    "firefox"
+  ],
+  "version": "Firefox for Windows, 2026",
+  "language": "en-US",
+  "sources": {
+    "keys": {
+      "url": "https://raw.githubusercontent.com/mozilla-firefox/firefox/main/browser/base/content/browser-sets.inc.xhtml",
+      "read": "2026-12-31"
+    },
+    "menu": {
+      "url": "https://raw.githubusercontent.com/mozilla-firefox/firefox/main/browser/locales/en-US/browser/appmenu.ftl",
+      "read": "2026-12-31"
+    }
+  },
+  "skills": [
+    {
+      "id": "firefox.new-tab",
+      "do": "Open a new tab",
+      "say": [
+        "(open|make|create|add|start|give) [me] [a|an|another] [new|blank|empty|fresh] tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+T", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+T.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.reopen-tab",
+      "do": "Reopen the tab that was closed last",
+      "say": [
+        "(reopen|restore|bring back|recover|undo close|get back|unclose|open) [the|my|that|a] [last|recently|accidentally|just] [closed] (tab|page) [i [just] closed|that i closed|again|back]",
+        "(i|oops i) [accidentally] closed (a|the|my) tab",
+        "bring it back [i closed it|i closed a tab]",
+        "i closed (a|the|my) tab [by accident|by mistake|accidentally] (bring it back|get it back|open it again|reopen it|undo that)",
+        "[oops|whoops] i (didn't mean|did not mean) to close (that|this|the|my) tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+T", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+T.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.next-tab",
+      "do": "Go to the next tab",
+      "say": [
+        "[go|move|switch|jump|flip] [on] [to] [the] next (tab|page tab)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+PageDown", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+PageDown.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.previous-tab",
+      "do": "Go to the previous tab",
+      "say": [
+        "[go|move|switch|jump|flip] [back] [to] [the] previous tab",
+        "(go|move) back (a|one) tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+PageUp", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+PageUp.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.last-tab",
+      "do": "Go to the last tab on the right",
+      "say": [
+        "(go|switch|jump|move) to [the] (last|rightmost|far right) tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+9", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+9.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.tab-1",
+      "do": "Go to tab 1",
+      "say": [
+        "(go|switch|jump|move|flip) to [the] first tab",
+        "(go|switch|jump|move|flip) to tab [number] (1|one)",
+        "(open|show) [me] [the] first tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+1", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+1.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.tab-2",
+      "do": "Go to tab 2",
+      "say": [
+        "(go|switch|jump|move|flip) to [the] second tab",
+        "(go|switch|jump|move|flip) to tab [number] (2|two)",
+        "(open|show) [me] [the] second tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+2", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+2.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.tab-3",
+      "do": "Go to tab 3",
+      "say": [
+        "(go|switch|jump|move|flip) to [the] third tab",
+        "(go|switch|jump|move|flip) to tab [number] (3|three)",
+        "(open|show) [me] [the] third tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+3", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+3.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.tab-4",
+      "do": "Go to tab 4",
+      "say": [
+        "(go|switch|jump|move|flip) to [the] fourth tab",
+        "(go|switch|jump|move|flip) to tab [number] (4|four)",
+        "(open|show) [me] [the] fourth tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+4", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+4.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.tab-5",
+      "do": "Go to tab 5",
+      "say": [
+        "(go|switch|jump|move|flip) to [the] fifth tab",
+        "(go|switch|jump|move|flip) to tab [number] (5|five)",
+        "(open|show) [me] [the] fifth tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+5", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+5.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.tab-6",
+      "do": "Go to tab 6",
+      "say": [
+        "(go|switch|jump|move|flip) to [the] sixth tab",
+        "(go|switch|jump|move|flip) to tab [number] (6|six)",
+        "(open|show) [me] [the] sixth tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+6", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+6.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.tab-7",
+      "do": "Go to tab 7",
+      "say": [
+        "(go|switch|jump|move|flip) to [the] seventh tab",
+        "(go|switch|jump|move|flip) to tab [number] (7|seven)",
+        "(open|show) [me] [the] seventh tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+7", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+7.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.tab-8",
+      "do": "Go to tab 8",
+      "say": [
+        "(go|switch|jump|move|flip) to [the] eighth tab",
+        "(go|switch|jump|move|flip) to tab [number] (8|eight)",
+        "(open|show) [me] [the] eighth tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+8", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+8.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.tab-left",
+      "do": "Move this tab to the left",
+      "say": [
+        "(move|shift|slide|push) (this|the|my) [current] tab [one|over] [to the] left"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+PageUp", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+PageUp.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.tab-right",
+      "do": "Move this tab to the right",
+      "say": [
+        "(move|shift|slide|push) (this|the|my) [current] tab [one|over] [to the] right"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+PageDown", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+PageDown.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.new-window",
+      "do": "Open a new browser window",
+      "say": [
+        "(open|make|create|start|give) [me] [a|an|another] [new|blank|empty|fresh] [browser] window"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+N", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+N.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.bookmark",
+      "do": "Save this page as a bookmark",
+      "say": [
+        "(bookmark|favorite|favourite|star) (this|the|this web) [page|site|tab|website]",
+        "(save|add) (this|the|this web) [page|site|tab|website] (to|as|in) [my|a] (bookmarks|bookmark|favorites|favorite)",
+        "(add|make|create) [a|this] (bookmark|favorite) [for this|here]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+D", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+D.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.bookmark-all",
+      "do": "Save all open tabs as bookmarks",
+      "say": [
+        "(bookmark|save|favorite) (all|every) [of] [the|my] [open] (tabs|tab|pages) [as bookmarks|to bookmarks|to favorites|in a folder]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+D", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+D.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.bookmarks-bar",
+      "do": "Show or hide the bookmarks bar",
+      "say": [
+        "(show|hide|toggle|turn on|turn off|display|unhide|bring back|get rid of) [me] [the|my] (bookmarks bar|bookmark bar|favorites bar|favourites bar|bookmarks toolbar)",
+        "[where are|where did] my (bookmarks|favorites) (go|gone)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+B", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+B.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.bookmarks",
+      "do": "Open the list of bookmarks",
+      "say": [
+        "(open|show|see|view|manage|organize|edit|list|go to) [me] [the|my|all my] (bookmarks|bookmark manager|bookmarks manager|favorites|favourites|saved pages)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+O", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+O.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.history",
+      "do": "Open the browsing history",
+      "say": [
+        "(open|show|see|view|check|go to|pull up|bring up) [me] [the|my] (history|browsing history|browser history|web history|search history)",
+        "(what|which) (sites|pages|websites) was i on [today|yesterday|before|earlier]",
+        "(what|which) (sites|pages|websites) did i visit [today|yesterday|before|recently]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+H", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+H.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.downloads",
+      "do": "Open the list of downloads",
+      "say": [
+        "(open|show|see|view|check|go to|pull up|bring up) [me] [the|my] (downloads|downloads page|download list|download history|downloaded files|recent downloads)",
+        "where (is|did) my download [go]",
+        "what did i [just] download [today|yesterday|recently]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+J", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+J.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.find",
+      "do": "Find a word on this page",
+      "say": [
+        "+open((find bar|find on page|page search))",
+        "(search|find) [something|a word|text] (on|in) this page"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+F", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+F.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.find-next",
+      "do": "Go to the next place that was found",
+      "say": [
+        "(go to|show|jump to|find) [me] [the] next (match|result|one found|occurrence)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+G", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+G.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.find-previous",
+      "do": "Go to the previous place that was found",
+      "say": [
+        "(go to|show|jump to|find|go back to) [me] [the] previous (match|result|one found|occurrence)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+G", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+G.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.zoom-in",
+      "do": "Make the page bigger",
+      "say": [
+        "zoom in [on|here] [a bit|a little|more|on this page|on the page]",
+        "make (this|the|everything|everything on this|text on this|text on the) [page|site|website|text] [a bit|a little|look] (bigger|larger)",
+        "[the] (letters|words|text|writing|font) (on|in) this (page|site|website) (is|are) [too|so|way too] (tiny|small|little)",
+        "i can't read this tiny text"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Plus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl++.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.zoom-out",
+      "do": "Make the page smaller",
+      "say": [
+        "zoom out [on|here] [a bit|a little|more|on this page|on the page]",
+        "make (this|the|everything|everything on this|text on this|text on the) [page|site|website|text] [a bit|a little|look] smaller",
+        "[the] (letters|words|text|writing|font) (on|in) this (page|site|website) (is|are) (too|so|way too) (big|large|huge)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Minus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+-.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.zoom-reset",
+      "do": "Set the page back to its normal size",
+      "say": [
+        "(reset|restore|undo) [the] (zoom|page size|page zoom)",
+        "(set|put|bring|change) [the] (zoom|page size|page) [back] to (normal|100%|100 percent|default|its normal size|normal size)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+0", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+0.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.full-screen",
+      "do": "Show the page full screen",
+      "say": [
+        "(make|put|turn|show|set|go) [this|the|my] [page|browser|site|tab|website] [into|in|to] (full screen|fullscreen) [mode]",
+        "(enter|exit|leave|toggle|quit|get out of|turn off|turn on) (full screen|fullscreen) [mode]"
+      ],
+      "steps": [
+        {"do": "key", "key": "F11", "then": {"unsure": true}}
+      ],
+      "how": "Press F11.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.reload",
+      "do": "Load this page again",
+      "say": [
+        "(reload|refresh) [this|the|my|current] (page|tab|site|website)",
+        "(reload|refresh) (this|it)"
+      ],
+      "steps": [
+        {"do": "key", "key": "F5", "then": {"unsure": true}}
+      ],
+      "how": "Press F5.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.reload-hard",
+      "do": "Load this page again without old files",
+      "say": [
+        "(hard|force|fully|completely) (refresh|reload) [this|the] [page|tab|site|website]",
+        "(refresh|reload) [this|the|the page|this page] (without the cache|without cache|ignoring the cache|from scratch)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+R", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+R.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.address-bar",
+      "do": "Go to the address bar",
+      "say": [
+        "(go to|click|select|focus|jump to|highlight|focus on) [the] (address bar|url bar|url|search bar|omnibox|web address)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+L", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+L.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.home",
+      "do": "Open the home page",
+      "say": [
+        "(open|show|go to|take me to) [the|my] (home page|homepage|browser home page)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+Home", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Home.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.save-page",
+      "do": "Save this page as a file",
+      "say": [
+        "(save|download) (this|the|this whole|this web) (page|website|site|web page|webpage) [as a file|to my computer|to my pc|offline]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+S", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+S.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.source",
+      "do": "See the source of this page",
+      "say": [
+        "(show|open|view|see) [me] [the] (page source|source code|source|html|html source) [of this page|of this site|for this page]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+U", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+U.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.developer-tools",
+      "do": "Open the developer tools",
+      "say": [
+        "(show|open|launch|bring up) [me] [the] (developer tools|dev tools|devtools|inspector|console|web inspector)"
+      ],
+      "steps": [
+        {"do": "key", "key": "F12", "then": {"unsure": true}}
+      ],
+      "how": "Press F12.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.open-file",
+      "do": "Open a file in the browser",
+      "say": [
+        "open [a|my|this] (file|pdf|local file|pdf file) (in|with) [the|my|this] browser"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+O", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+O.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.top",
+      "do": "Go to the top of the page",
+      "say": [
+        "(scroll|go|jump|take me|move) [all the way] [back] [up] to [the] (top|beginning|start) [of the page|of this page|of the site]",
+        "scroll all the way up"
+      ],
+      "steps": [
+        {"do": "key", "key": "Home", "then": {"unsure": true}}
+      ],
+      "how": "Press Home.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.bottom",
+      "do": "Go to the bottom of the page",
+      "say": [
+        "(scroll|go|jump|take me|move) [all the way] [down] to [the] (bottom|end) [of the page|of this page|of the site]",
+        "scroll all the way down"
+      ],
+      "steps": [
+        {"do": "key", "key": "End", "then": {"unsure": true}}
+      ],
+      "how": "Press End.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.caret",
+      "do": "Move through the page with a text cursor",
+      "say": [
+        "(turn on|turn off|enable|disable|toggle|use|start|stop) caret browsing"
+      ],
+      "steps": [
+        {"do": "key", "key": "F7", "then": {"unsure": true}}
+      ],
+      "how": "Press F7.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.page-back",
+      "do": "Go back one page",
+      "say": [
+        "(take me|bring me|jump) back [a page|one page|to the page before]",
+        "go back [a page|one page|to the page before|to the previous page|to the last page]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+Left", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Left.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.page-forward",
+      "do": "Go forward one page",
+      "say": [
+        "go forward [a page|one page|again|to the next page]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+Right", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Right.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.find-what",
+      "do": "Find words on this page",
+      "say": [
+        "(find|search for|look for|search) [the word|the words|the text|the phrase] {what} on (this|the) (page|site|website|tab)",
+        "(where does it say|where is the word) {what} [on this page]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+F", "then": {"see": ["Find in page"]}},
+        {"do": "fill", "name": ["Find in page"], "role": "Edit", "text": "{what}"}
+      ],
+      "how": "Press Ctrl+F and type it. Enter goes to the next place.",
+      "source": "keys",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.bookmarks-side",
+      "do": "Show or hide the bookmarks at the side",
+      "say": [
+        "+show((bookmarks sidebar|bookmark sidebar|bookmarks at the side|bookmarks on the side))",
+        "+hide((bookmarks sidebar|bookmark sidebar|bookmarks at the side|bookmarks on the side))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+B", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+B.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.history-side",
+      "do": "Show or hide the history at the side",
+      "say": [
+        "+show((history sidebar|history at the side|history on the side))",
+        "+hide((history sidebar|history at the side|history on the side))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+H", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+H.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.reader",
+      "do": "Read this page without the clutter",
+      "say": [
+        "+open((reader view|reading view|reader mode|reading mode))",
+        "+on((reader view|reading view|reader mode|reading mode))",
+        "+off((reader view|reading view|reader mode|reading mode))",
+        "(leave|exit) (reader view|reading view|reader mode|reading mode)"
+      ],
+      "steps": [
+        {"do": "key", "key": "F9", "then": {"unsure": true}}
+      ],
+      "how": "Press F9. It works on pages with an article.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a page with an article"
+    },
+    {
+      "id": "firefox.mute-tab",
+      "do": "Mute or unmute this tab",
+      "say": [
+        "(mute|unmute|silence) (this|the|the current) tab",
+        "(turn|switch) (off|on) the sound (of|in|for) this tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+M", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+M.",
+      "source": "keys",
+      "checked": "page",
+      "wrong": "The same key switches the sound back on.",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.page-info",
+      "do": "See the details of this page",
+      "say": [
+        "+open((page info|page information|page details))",
+        "(who|what) (made|is behind) this page"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+I", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+I.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.screenshot",
+      "do": "Take a screenshot of this page",
+      "say": [
+        "(take|make|get|grab) [me] a (screenshot|screen shot|picture|snapshot) of (this|the) (page|site|website|tab)",
+        "(screenshot|capture) (this|the) (page|site|website|tab)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+S", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+S and choose the part or the whole page.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.tab-search",
+      "do": "Search the open tabs",
+      "say": [
+        "(search|look through|go through) [the|my|all] [open] tabs",
+        "(find|search for) (a|an open) tab"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+A.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "firefox.settings",
+      "do": "Open Firefox’s settings",
+      "say": [
+        "+open(([firefox] settings|[firefox] options|[firefox] preferences|browser settings))",
+        "+change(([firefox] settings|browser settings))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open application menu", "Firefox"], "role": "Button", "then": {"see": ["More tools", "Settings"]}},
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"title": ["Settings"]}}
+      ],
+      "how": "Open the menu at the top right and choose Settings.",
+      "source": "menu",
+      "checked": "part"
+    },
+    {
+      "id": "firefox.extensions",
+      "do": "Manage the extensions",
+      "say": [
+        "+open((extensions|addons|add ons|installed extensions|extension settings))",
+        "(manage|remove|delete|uninstall|see|change) [my|the|an] (extension|extensions|addons|add ons)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open application menu", "Firefox"], "role": "Button", "then": {"see": ["More tools", "Settings"]}},
+        {"do": "press", "name": ["Extensions and Themes", "Extensions and themes", "Add-ons and themes"], "role": "Button", "then": {"title": ["Add-ons Manager"]}}
+      ],
+      "how": "Open the menu at the top right and choose Extensions.",
+      "source": "menu",
+      "checked": "part"
+    },
+    {
+      "id": "firefox.customize",
+      "do": "Change the buttons at the top",
+      "say": [
+        "(customize|customise|change|edit|rearrange) [the|my] (toolbar|toolbars|toolbar buttons|buttons at the top)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open application menu", "Firefox"], "role": "Button", "then": {"see": ["More tools", "Settings"]}},
+        {"do": "press", "name": ["More tools"], "role": "Button"},
+        {"do": "press", "name": ["Customize toolbar…", "Customize Toolbar…"], "role": "Button", "then": {"title": ["Customize"]}}
+      ],
+      "how": "Open the menu, choose More tools, then Customize toolbar.",
+      "source": "menu",
+      "checked": "part"
+    },
+    {
+      "id": "firefox.task-manager",
+      "do": "See which tab uses the most",
+      "say": [
+        "+open(([browser|firefox] task manager))",
+        "(which|what) tab (uses|is using|takes|is taking) [the] most (memory|ram|power|processor)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open application menu", "Firefox"], "role": "Button", "then": {"see": ["More tools", "Settings"]}},
+        {"do": "press", "name": ["More tools"], "role": "Button"},
+        {"do": "press", "name": ["Task manager", "Task Manager"], "role": "Button", "then": {"title": ["Task Manager", "Process Manager"]}}
+      ],
+      "how": "Open the menu, choose More tools, then Task manager.",
+      "source": "menu",
+      "checked": "part"
+    },
+    {
+      "id": "firefox.translate",
+      "do": "Translate this page",
+      "say": [
+        "translate (this|the) (page|site|website|tab)",
+        "(put|show|read) this page in (english|my language)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open application menu", "Firefox"], "role": "Button", "then": {"see": ["More tools", "Settings"]}},
+        {"do": "press", "name": ["Translate page…", "Translate Page…"], "role": "Button", "then": {"see": ["Translate"]}}
+      ],
+      "how": "Open the menu and choose Translate page.",
+      "source": "menu",
+      "checked": "part",
+      "needs": "a page in another language"
+    }
+  ]
+}

@@ -180,7 +180,7 @@
       ],
       "steps": [
         {"do": "press", "name": ["Settings"], "role": "Button", "then": {"title": ["Settings"]}},
-        {"do": "press", "name": ["Output"], "role": "ListItem", "then": {"see": ["Output Mode"]}},
+        {"do": "double", "name": ["Output"], "role": "ListItem", "then": {"see": ["Output Mode"]}},
         {"do": "yours", "text": "Tick Replay Buffer, choose how long it is, then OK."}
       ],
       "how": "Choose Settings, Output, and tick Replay Buffer. With Output Mode Advanced it has its own tab.",
@@ -328,11 +328,12 @@
       ],
       "steps": [
         {"do": "press", "name": ["Settings"], "role": "Button", "then": {"title": ["Settings"]}},
-        {"do": "press", "name": ["Output"], "role": "ListItem", "then": {"see": ["Output Mode"]}}
+        {"do": "double", "name": ["Output"], "role": "ListItem", "then": {"see": ["Output Mode"]}}
       ],
       "how": "Choose Settings, Output.",
       "source": "pages",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.video",
@@ -345,11 +346,12 @@
       ],
       "steps": [
         {"do": "press", "name": ["Settings"], "role": "Button", "then": {"title": ["Settings"]}},
-        {"do": "press", "name": ["Video"], "role": "ListItem", "then": {"see": ["Base (Canvas) Resolution"]}}
+        {"do": "double", "name": ["Video"], "role": "ListItem", "then": {"see": ["Base (Canvas) Resolution"]}}
       ],
       "how": "Choose Settings, Video.",
       "source": "pages",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.audio",
@@ -361,11 +363,12 @@
       ],
       "steps": [
         {"do": "press", "name": ["Settings"], "role": "Button", "then": {"title": ["Settings"]}},
-        {"do": "press", "name": ["Audio"], "role": "ListItem", "then": {"see": ["Sample Rate"]}}
+        {"do": "double", "name": ["Audio"], "role": "ListItem", "then": {"see": ["Sample Rate"]}}
       ],
       "how": "Choose Settings, Audio.",
       "source": "pages",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.hotkeys",
@@ -376,11 +379,12 @@
       ],
       "steps": [
         {"do": "press", "name": ["Settings"], "role": "Button", "then": {"title": ["Settings"]}},
-        {"do": "press", "name": ["Hotkeys"], "role": "ListItem", "then": {"see": ["Filter by Hotkey"]}}
+        {"do": "double", "name": ["Hotkeys"], "role": "ListItem", "then": {"see": ["Filter by Hotkey"]}}
       ],
       "how": "Choose Settings, Hotkeys.",
       "source": "pages",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.service",
@@ -392,12 +396,13 @@
       ],
       "steps": [
         {"do": "press", "name": ["Settings"], "role": "Button", "then": {"title": ["Settings"]}},
-        {"do": "press", "name": ["Stream"], "role": "ListItem", "then": {"see": ["Service"]}}
+        {"do": "double", "name": ["Stream"], "role": "ListItem", "then": {"see": ["Service"]}}
       ],
       "how": "Choose Settings, Stream, then the service.",
       "source": "pages",
       "checked": "page",
-      "asks": "A stream key is like a password. You put it in yourself."
+      "asks": "A stream key is like a password. You put it in yourself.",
+      "tested": "github"
     },
     {
       "id": "obs.appearance",
@@ -410,11 +415,12 @@
       ],
       "steps": [
         {"do": "press", "name": ["Settings"], "role": "Button", "then": {"title": ["Settings"]}},
-        {"do": "press", "name": ["Appearance"], "role": "ListItem", "then": {"see": ["Theme"]}}
+        {"do": "double", "name": ["Appearance"], "role": "ListItem", "then": {"see": ["Theme"]}}
       ],
       "how": "Choose Settings, Appearance.",
       "source": "pages",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.advanced",
@@ -426,11 +432,12 @@
       ],
       "steps": [
         {"do": "press", "name": ["Settings"], "role": "Button", "then": {"title": ["Settings"]}},
-        {"do": "press", "name": ["Advanced"], "role": "ListItem", "then": {"see": ["Process Priority"]}}
+        {"do": "double", "name": ["Advanced"], "role": "ListItem", "then": {"see": ["Process Priority"]}}
       ],
       "how": "Choose Settings, Advanced. It has the stream delay, the file names and the automatic remux.",
       "source": "pages",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.language",
@@ -462,7 +469,8 @@
       ],
       "how": "Choose the plus under Sources and pick the kind.",
       "source": "main",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.add-scene",
@@ -588,7 +596,8 @@
       ],
       "how": "Choose Edit, Advanced Audio Properties. Sync Offset moves a sound in time.",
       "source": "text",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.stats",
@@ -623,7 +632,8 @@
       ],
       "how": "Choose File, Show Recordings.",
       "source": "text",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.remux",

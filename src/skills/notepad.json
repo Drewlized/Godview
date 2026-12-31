@@ -1,0 +1,441 @@
+{
+  "format": 1,
+  "apps": [
+    "notepad"
+  ],
+  "version": "Windows 11 Notepad 11.26",
+  "language": "en-US",
+  "sources": {
+    "names": {
+      "url": "https://github.com/Drewlized/Godview/actions/runs/52876168204",
+      "read": "2026-12-31"
+    }
+  },
+  "skills": [
+    {
+      "id": "notepad.new-tab",
+      "do": "Open a new tab",
+      "say": [
+        "(open|make|start|create|add) [me] a new (tab|note|text file|document)",
+        "new (tab|note|document)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["New tab"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose File, New tab, or press Ctrl+N.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "notepad.new-window",
+      "do": "Open another window",
+      "say": [
+        "(open|make|start) [me] (a|another) [new] [notepad] window",
+        "new [notepad] window"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["New window"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose File, New window.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "notepad.markdown-tab",
+      "do": "Start a note with headings and lists",
+      "say": [
+        "(open|make|start|create) (a|another) [new] markdown (tab|file|note|document)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["New Markdown tab"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose File, New Markdown tab.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "notepad.open",
+      "do": "Open a text file",
+      "say": [
+        "(open|load) (a|another|my) (file|text file) [from] [my|the] [computer|pc|disk]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Open"], "role": "MenuItem", "then": {"title": ["Open"]}}
+      ],
+      "how": "Choose File, Open, or press Ctrl+O.",
+      "source": "names",
+      "checked": "other"
+    },
+    {
+      "id": "notepad.recent",
+      "do": "See the files opened last",
+      "say": [
+        "+show((recent files|last files|recent notes|recently opened files))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Recent"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose File, Recent.",
+      "source": "names",
+      "checked": "other"
+    },
+    {
+      "id": "notepad.page-setup",
+      "do": "Set up the page for printing",
+      "say": [
+        "+open((page setup|page settings|print margins))",
+        "+change((margins|page orientation|paper size|header and footer))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Page setup"], "role": "MenuItem", "then": {"title": ["Page Setup"]}}
+      ],
+      "how": "Choose File, Page setup.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "notepad.find",
+      "do": "Find a word",
+      "say": [
+        "+open((find box|find bar|search box|search bar))",
+        "(find|search for|look for) (a word|text|something) [in this file|in this note|here]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+F", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Find, or press Ctrl+F.",
+      "source": "names",
+      "checked": "other"
+    },
+    {
+      "id": "notepad.replace",
+      "do": "Replace words",
+      "say": [
+        "(find and replace|search and replace) [words|text]",
+        "replace (words|text|a word)",
+        "+open((replace|replace box|find and replace))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+H", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Replace, or press Ctrl+H.",
+      "source": "names",
+      "checked": "other",
+      "asks": "Replace sounds like an answer in a window, so one question comes."
+    },
+    {
+      "id": "notepad.goto",
+      "do": "Go to a line",
+      "say": [
+        "(go|jump) to (a|a certain|another|a specific) line",
+        "+open((go to line|go to window))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Go to"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Go to, or press Ctrl+G.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "notepad.time-date",
+      "do": "Put the date and time here",
+      "say": [
+        "(insert|add|put|write|type) [in] [the] [current] (date|time|date and time|time and date) [here]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Time/Date"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Time/Date, or press F5.",
+      "source": "names",
+      "checked": "other",
+      "undo": "Ctrl+Z."
+    },
+    {
+      "id": "notepad.font",
+      "do": "Change the font",
+      "say": [
+        "(change|set|pick|choose|adjust) [the|my] (font|text size|letter size|font size|typeface)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Font"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Font.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "notepad.clear-format",
+      "do": "Take the formatting off",
+      "say": [
+        "(clear|remove|take off|strip) [the|all] (formatting|styles|bold and italic)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Clear formatting"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Select the text and choose Edit, Clear formatting.",
+      "source": "names",
+      "checked": "other",
+      "needs": "the text selected"
+    },
+    {
+      "id": "notepad.select-all",
+      "do": "Select everything",
+      "say": [
+        "select (all|everything|all the text|the whole text|the whole note)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Select all"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Select all, or press Ctrl+A.",
+      "source": "names",
+      "checked": "other"
+    },
+    {
+      "id": "notepad.word-wrap",
+      "do": "Turn word wrap on or off",
+      "say": [
+        "+on((word wrap|line wrap|text wrapping))",
+        "+off((word wrap|line wrap|text wrapping))",
+        "(wrap|unwrap) [the] (lines|text|long lines)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Word wrap"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Word wrap.",
+      "source": "names",
+      "checked": "other",
+      "undo": "The same menu entry again."
+    },
+    {
+      "id": "notepad.status-bar",
+      "do": "Show or hide the bar at the bottom",
+      "say": [
+        "+show((status bar|statusbar|line numbers|word count|character count))",
+        "+hide((status bar|statusbar))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Status bar"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Status bar.",
+      "source": "names",
+      "checked": "other",
+      "undo": "The same menu entry again.",
+      "tested": "github"
+    },
+    {
+      "id": "notepad.markdown",
+      "do": "Switch between formatted text and plain signs",
+      "say": [
+        "(switch to|show|use|open) [the] (markdown|markdown view|formatted view|markdown syntax|plain signs)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Markdown"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Markdown.",
+      "source": "names",
+      "checked": "other"
+    },
+    {
+      "id": "notepad.zoom-in",
+      "do": "Make the text look bigger",
+      "say": [
+        "(zoom in|make it bigger|enlarge [the] (text|view)|make [the] (view|page) bigger)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Plus", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Zoom, Zoom in.",
+      "source": "names",
+      "checked": "other"
+    },
+    {
+      "id": "notepad.zoom-out",
+      "do": "Make the text look smaller",
+      "say": [
+        "(zoom out|make it smaller|make [the] (view|page) smaller)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Minus", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Zoom, Zoom out.",
+      "source": "names",
+      "checked": "other"
+    },
+    {
+      "id": "notepad.zoom-reset",
+      "do": "Show the text at its normal size",
+      "say": [
+        "(reset [the] zoom|(normal|default|original) (zoom|size)|zoom [back] to 100 percent)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+0", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Zoom, Restore default zoom.",
+      "source": "names",
+      "checked": "other"
+    },
+    {
+      "id": "notepad.style-title",
+      "do": "Make this line a title",
+      "say": [
+        "(make|turn|format|set) (this|this line|it|the line|the text) [into|to|as] [a|the] (title)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Headings"], "role": "Button", "then": {"see": ["Subheading"]}},
+        {"do": "press", "name": ["Title"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Headings, Title.",
+      "source": "names",
+      "checked": "other"
+    },
+    {
+      "id": "notepad.style-subtitle",
+      "do": "Make this line a subtitle",
+      "say": [
+        "(make|turn|format|set) (this|this line|it|the line|the text) [into|to|as] [a|the] (subtitle)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Headings"], "role": "Button", "then": {"see": ["Subheading"]}},
+        {"do": "press", "name": ["Subtitle"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Headings, Subtitle.",
+      "source": "names",
+      "checked": "other"
+    },
+    {
+      "id": "notepad.style-heading",
+      "do": "Make this line a heading",
+      "say": [
+        "(make|turn|format|set) (this|this line|it|the line|the text) [into|to|as] [a|the] (heading|header)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Headings"], "role": "Button", "then": {"see": ["Subheading"]}},
+        {"do": "press", "name": ["Heading"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Headings, Heading.",
+      "source": "names",
+      "checked": "other"
+    },
+    {
+      "id": "notepad.style-subheading",
+      "do": "Make this line a subheading",
+      "say": [
+        "(make|turn|format|set) (this|this line|it|the line|the text) [into|to|as] [a|the] (subheading|sub heading)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Headings"], "role": "Button", "then": {"see": ["Subheading"]}},
+        {"do": "press", "name": ["Subheading"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Headings, Subheading.",
+      "source": "names",
+      "checked": "other"
+    },
+    {
+      "id": "notepad.style-body",
+      "do": "Make this line normal text",
+      "say": [
+        "(make|turn|format|set) (this|this line|it|the line|the text) [into|to|as] [a|the] (normal text|body text|body|plain text)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Headings"], "role": "Button", "then": {"see": ["Subheading"]}},
+        {"do": "press", "name": ["Body"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Headings, Body.",
+      "source": "names",
+      "checked": "other"
+    },
+    {
+      "id": "notepad.bullets",
+      "do": "Make a list with dots",
+      "say": [
+        "(make|start|create|add|insert|turn this into) [a|some] (bulleted list|bullet list|list with bullets|bullet points)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Lists"], "role": "Button", "then": {"see": ["Bulleted list"]}},
+        {"do": "press", "name": ["Bulleted list"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Lists, Bulleted list.",
+      "source": "names",
+      "checked": "other"
+    },
+    {
+      "id": "notepad.numbers",
+      "do": "Make a list with numbers",
+      "say": [
+        "(make|start|create|add|insert|turn this into) [a|some] (numbered list|list with numbers|number list)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Lists"], "role": "Button", "then": {"see": ["Bulleted list"]}},
+        {"do": "press", "name": ["Numbered list"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Lists, Numbered list.",
+      "source": "names",
+      "checked": "other"
+    },
+    {
+      "id": "notepad.strike",
+      "do": "Cross the text out",
+      "say": [
+        "(strike|cross) [through|out] (this|it|the text|the selection) [out|through]",
+        "(strikethrough|strike through) (this|it|the text|the selection)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Strikethrough (Ctrl+Shift+X)"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Select the text and choose the crossed out letters at the top.",
+      "source": "names",
+      "checked": "other",
+      "needs": "the text selected"
+    },
+    {
+      "id": "notepad.link",
+      "do": "Add a link",
+      "say": [
+        "(add|insert|make|put in|create) [a|the|me a] (link|hyperlink)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Link (Ctrl+K)"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose the chain at the top, or press Ctrl+K.",
+      "source": "names",
+      "checked": "other"
+    },
+    {
+      "id": "notepad.settings",
+      "do": "Open the settings",
+      "say": [
+        "+open((notepad settings|notepad options|notepad preferences))",
+        "+change((notepad settings|[notepad] theme|notepad options))",
+        "(turn|switch) [notepad] to (dark mode|dark|light mode)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["App theme"]}}
+      ],
+      "how": "Choose the gear at the top right.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    }
+  ]
+}
