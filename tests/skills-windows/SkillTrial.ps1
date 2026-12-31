@@ -1,7 +1,7 @@
 #Requires -Version 7
 # Runs app skills in the real programs. ONLY for a disposable GitHub computer: it uses the visible desktop, the
 # keyboard and the mouse position, closes File Explorer, Settings, Chrome, Edge and OBS, and changes their settings.
-param([switch]$DisposableSession,[Parameter(Mandatory)][string]$Plan,[switch]$Show,[switch]$New)
+param([switch]$DisposableSession,[Parameter(Mandatory)][string]$Plan,[switch]$Show,[switch]$New,[string]$Only='') # Only: names of skills with a comma between, or their beginnings
 $ErrorActionPreference='Stop'
 if(!$DisposableSession -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or ![Environment]::UserInteractive){throw 'Only for a disposable GitHub computer'}
 $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -31,7 +31,7 @@ if($Plan -eq 'audacity'){
     # The skills know version 3.7. Version 4 has other menus, another folder and another name.
     winget install --id Audacity.Audacity --exact --version 3.7.7 --source winget --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Select-Object -Last 3
     $null=New-Item -ItemType Directory -Force "$env:APPDATA/audacity"
-    Set-Content "$env:APPDATA/audacity/audacity.cfg" "[GUI]`nShowSplashScreen=0`n[Update]`nUpdateNoticeShown=1`nDefaultUpdatesChecking=0"
+    Set-Content "$env:APPDATA/audacity/audacity.cfg" "[Version]`nMajor=3`nMinor=7`nMicro=7`n[GUI]`nShowSplashScreen=0`n[Update]`nUpdateNoticeShown=1`nDefaultUpdatesChecking=0"
 }
 if($Plan -eq 'handbrake'){
     winget install --id HandBrake.HandBrake --exact --source winget --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Select-Object -Last 3
@@ -68,7 +68,7 @@ if($Plan -in 'vlc','audacity','win11','win11b','handbrake'){
     $second=[byte[]](0..7999|ForEach-Object{128+[int](20*[Math]::Sin($_*0.35))});for($i=0;$i -lt 300;$i++){$w.Write($second)};$w.Close()
 }
 Add-Type -AssemblyName System.Drawing;$b=[Drawing.Bitmap]::new(400,300);$b.SetPixel(50,50,[Drawing.Color]::Red);$b.Save("$files/made-up.png");$b.Dispose()
-$env:SKILL_PLAN="$PSScriptRoot/$Plan.tsv";$env:SKILL_FILES=$files;$env:ORBIT_SKILLS='1';$env:SKILL_SHOW=if($Show){'1'}else{'0'};$env:SKILL_NEW=if($New){'1'}else{'0'} # New: only skills without a mark
+$env:SKILL_PLAN="$PSScriptRoot/$Plan.tsv";$env:SKILL_FILES=$files;$env:ORBIT_SKILLS='1';$env:SKILL_SHOW=if($Show){'1'}else{'0'};$env:SKILL_ONLY=$Only;$env:SKILL_NEW=if($New){'1'}else{'0'} # New: only skills without a mark
 if($Plan -like 'win11*'){
     # Something on GitHub's Windows 11 starts the Linux part again and again, and its black window comes to the front. Here it only ends at once.
     $stop='HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'
