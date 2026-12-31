@@ -118,7 +118,28 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
     int looks,lookedAt=-1;
     /// <summary>A step failed. The job may look again and try one other way, three times in all and never twice at the same point.</summary>
     /// <summary>The last step sent, bought or deleted something, or asked "are you sure?". What comes after it is the person's to say.</summary>
-    internal bool Lasted{get;set;}
+    internal bool Lasted{get;private set;}
+    const string yes=@"(?:yes|ok|okay|sure|continue|proceed|confirm|agree|accept|allow|replace|overwrite|do(?:n['’]t| not) save|delete|remove)\b";
+    /// <summary>A button that says yes to a question.</summary>
+    internal static bool SaysYes(string label)=>Regex.IsMatch(label,@"^\W*"+yes,RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    string[] answers=[],answersBefore=[];nint shownIn,lastedIn;
+    /// <summary>What the window offers now. A new "Yes" or "OK" after a step that lasts belongs to its question.</summary>
+    internal void Shown(string tree,nint window){
+        shownIn=window;
+        answers=tree.Contains("\nSome controls unavailable.")?["?"]:tree.Split('\n').Where(l=>Regex.IsMatch(l,@"^\d+ (?:Button|Hyperlink|SplitButton)\W+"+yes,RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)).Select(l=>Regex.Replace(l.Trim(),@"^\d+ | \[[^\]]*\]","")).ToArray();
+        if(Lasted && Asking)lastedIn=window;
+    }
+    bool Asking=>answers.Except(answersBefore).Any();
+    /// <summary>
+    /// After each step. A step that lasts is remembered until an ordinary step was taken in that window and its question is gone.
+    /// A scroll, a key or another window in front answers nothing.
+    /// </summary>
+    internal void Stepped(string act,bool lasts,nint window,Func<nint,bool> there){
+        if(lasts){if(!Lasted){answersBefore=answers;lastedIn=window;}Lasted=true;return;}
+        if(!Lasted || act is "scroll" or "key" or "switch" or "open")return;
+        if(there(lastedIn) && (window!=lastedIn || shownIn!=window || Asking))return;
+        Lasted=false;
+    }
     internal bool CanTry=>on && !Lasted && looks<3 && lookedAt!=steps.Count && steps.Count<Most && now()-started-waited<LongestMs;
     internal bool TryAnother(string why){
         if(!CanTry)return false;

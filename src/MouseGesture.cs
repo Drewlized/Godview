@@ -111,7 +111,7 @@ internal sealed class HeldButton:IDisposable
             lock(gate){
                 token.ThrowIfCancellationRequested();
                 Volatile.Write(ref debt,null);
-                wire.Guard(new(right,safe));
+                wire.Guard(new(right,safe,began));
                 // A refused press never went down, so nothing is owed. A release then could only end a press of the person's own.
                 if(!wire.Send(null,true,right)){wire.Guard(null);throw new InvalidOperationException("Windows blocked that action.");}
                 held=true;

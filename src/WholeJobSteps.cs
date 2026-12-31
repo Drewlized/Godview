@@ -139,13 +139,13 @@ public static partial class Desktop
     internal static bool Shows(IntPtr h,string name){
         try{return AutomationElement.FromHandle(h).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,name,PropertyConditionFlags.IgnoreCase))!=null;}catch(Exception e)when(TextGone(e)){return true;}
     }
-    static readonly Regex answerBox=new(@"\b(?:reply|repl(?:y|ies)|answer|response|respond|message|comment|write|body|chat)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
-    static readonly Regex noReply=new(@"\b(?:search|find|address|url|to|cc|bcc|subject|recipients?|name|e-?mail)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    /// <summary>A window that a person could still answer.</summary>
+    internal static bool StillOpen(nint h)=>IsWindowVisible(h);
     /// <summary>The one empty box for a reply in this window. Null when there is none or more than one.</summary>
     internal static (string Id,string Label,object? View)? AnswerBox(IntPtr h,string goal){
         try{
             InspectFor(h,goal,out var seen);
-            var fits=BlankFields(h).Where(b=>answerBox.IsMatch(b.Label) && !noReply.IsMatch(b.Label)).ToArray();
+            var fits=BlankFields(h).Where(b=>WholeJob.AnswerName(b.Label)).ToArray();
             return fits.Length==1?(fits[0].Id,fits[0].Label,seen.View):null;
         }catch(Exception e)when(TextGone(e)){return null;}
     }
