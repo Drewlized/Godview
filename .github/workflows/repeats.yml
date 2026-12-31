@@ -1,104 +1,13 @@
-name: Repeats of single red lines
+name: In a minute
 on:
   push:
-    branches: [windows-tests/repeats]
+    branches: [windows-tests/minute]
 permissions:
   contents: read
 concurrency:
   group: repeats-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  obstruction:
-    name: obstruction ${{ matrix.version }}
-    runs-on: windows-2025
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {version: update-3, ref: d53b508cd1259c930a4f5ad3c5de60a6244ea1b8}
-          - {version: main, ref: b450541cf302ee89bda3e9a047067bf67b69b5fa}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          ref: ${{ matrix.ref }}
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
-      - shell: pwsh
-        run: |
-          $p='tests/windows-trial/Existing.ps1';$s=[IO.File]::ReadAllText("$PWD/$p");$o='  grounding=@(''Grounding'')'
-          if(!$s.Contains($o)){throw 'group list'}
-          [IO.File]::WriteAllText("$PWD/$p",$s.Replace($o,"  REPEAT=@('Obstruction')`n$o"))
-      - name: Obstruction 5 times
-        shell: pwsh
-        run: |
-          $bad=0
-          1..5 | ForEach-Object { pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/Existing.ps1 -ScriptArgs "-Group REPEAT"; if($LASTEXITCODE){$bad++}; Write-Host "ROUND $_ exit $LASTEXITCODE" }
-          "bad rounds: $bad of 5"
-          exit [int]($bad -gt 0)
-  history:
-    name: history ${{ matrix.version }}
-    runs-on: windows-2025
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {version: update-3, ref: d53b508cd1259c930a4f5ad3c5de60a6244ea1b8}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          ref: ${{ matrix.ref }}
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
-      - shell: pwsh
-        run: |
-          $p='tests/windows-trial/Existing.ps1';$s=[IO.File]::ReadAllText("$PWD/$p");$o='  grounding=@(''Grounding'')'
-          if(!$s.Contains($o)){throw 'group list'}
-          [IO.File]::WriteAllText("$PWD/$p",$s.Replace($o,"  REPEAT=@('FeatureTrial')`n$o"))
-      - name: FeatureTrial 4 times
-        shell: pwsh
-        run: |
-          $bad=0
-          1..4 | ForEach-Object { pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/Existing.ps1 -ScriptArgs "-Group REPEAT"; if($LASTEXITCODE){$bad++}; Write-Host "ROUND $_ exit $LASTEXITCODE" }
-          "bad rounds: $bad of 4"
-          exit [int]($bad -gt 0)
-  front:
-    name: front ${{ matrix.version }}
-    runs-on: windows-2025
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {version: update-4, ref: f4c1d58fb1d61381de0fc5304af0e2cafa160fae}
-          - {version: update-5b, ref: b0b961edcf50d9004bd45a2ff16a94c310d85b3d}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          ref: ${{ matrix.ref }}
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          path: newer
-      - shell: pwsh
-        run: |
-          pip install -q pywin32 psutil pillow
-          python tests/windows-trial/spoken/apply.py src scratch
-          if ($LASTEXITCODE) { throw 'The test hook does not fit this version' }
-          dotnet publish (Get-ChildItem scratch/*.csproj).FullName -c Release -r win-x64 --self-contained false -o program
-          if ($LASTEXITCODE) { throw 'Build failed' }
-          python newer/tests/windows-trial/conversation_real.py program 10
   minute:
     name: minute ${{ matrix.version }}
     runs-on: windows-2025

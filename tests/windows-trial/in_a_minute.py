@@ -36,7 +36,7 @@ def keys(*codes):
 def front(h):
     keys(win32con.VK_MENU);win32gui.SetForegroundWindow(h);time.sleep(.5)
 def clean():
-    for n in("notepad.exe","mspaint.exe","calc.exe","win32calc.exe","calculatorapp.exe"):
+    for n in("notepad.exe","mspaint.exe","calc.exe","win32calc.exe","calculatorapp.exe","firefox.exe"):
         for h in of(n):subprocess.run(["taskkill","/f","/im",n],capture_output=True)
     hook("/reset",b" ");time.sleep(1)
 folder=pathlib.Path(os.environ["LOCALAPPDATA"])/("Godview" if NEW else "Drew Orbit");folder.mkdir(exist_ok=True)
@@ -82,14 +82,14 @@ try:
         ok=until(muted,90);print(f"  {time.time()-t:.0f} s later: {view()['answer'][:140]!r} / {view()['pill'][:120]!r}, steps {view()['log'][-8:]}",flush=True)
         check(bool(ok) and time.time()-t>45,"mute in one minute: the sound is off when the time has come, not before")
         if ok:ask("unmute",1);check(not muted(),"unmute brings it back")
-    ask("open Notepad in one minute",1);check(not of("notepad.exe"),"Notepad isn't open yet");t=time.time()
-    ok=until(lambda:of("notepad.exe"),90);print(f"  {time.time()-t:.0f} s later: {view()['answer'][:140]!r} / {view()['pill'][:120]!r}, steps {view()['log'][-8:]}",flush=True)
-    check(bool(ok) and time.time()-t>45,"open Notepad in one minute: Notepad opens when the time has come, not before")
-    time.sleep(3);check(len(of("notepad.exe"))==1,f"one Notepad ({len(of('notepad.exe'))})");clean()
-    ask("open Notepad in one minute",1);ask("cancel that",1);time.sleep(75);check(not of("notepad.exe"),"a request that was taken back doesn't run")
+    ask("open Firefox in one minute",1);check(not of("firefox.exe"),"Firefox isn't open yet");t=time.time()
+    ok=until(lambda:of("firefox.exe"),90);print(f"  {time.time()-t:.0f} s later: {view()['answer'][:140]!r} / {view()['pill'][:120]!r}, steps {view()['log'][-8:]}",flush=True)
+    check(bool(ok) and time.time()-t>45,"open Firefox in one minute: Firefox opens when the time has come, not before")
+    time.sleep(3);check(len(of("firefox.exe"))==1,f"one Firefox ({len(of('firefox.exe'))})");clean()
+    ask("open Firefox in one minute",1);ask("cancel that",1);time.sleep(75);check(not of("firefox.exe"),"a request that was taken back doesn't run")
     if view().get("panel") is not None:
         section("the settings stay open")
-        ask("open settings",1);check(view()["panel"],"the settings are open")
+        ask("open your settings",1);check(view()["panel"],"the settings are open")
         for q in("talk faster","make your answers bigger"):
             ask(q,1);check(view()["panel"],f"still open after {q!r}")
         ask("open Notepad",2);check(not view()["panel"],"another request closes them");clean()
