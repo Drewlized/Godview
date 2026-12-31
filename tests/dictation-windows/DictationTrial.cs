@@ -90,7 +90,7 @@ public partial class Popup
         }
         // Sees whether another window comes in front during one dictation, also for a moment.
         new Thread(()=>{while(true){nint w=watched,now=GetForegroundWindow();if(w!=0 && now!=w && now!=0 && other=="")other=KindOf(now)+" “"+Desktop.Name(now)+"”";Pause.Sleep(3);}}){IsBackground=true}.Start();
-        int again=0;
+        int again=0;DictationTypist.Locking=t=>Log("NOTE   kept what stands there: "+Show(t));
         bool Disturbed(string name){if(other=="" || again>=10)return false;again++;Log("NOTE "+name+" again, in front came "+other);return true;}
         void Shot(string name,nint h){
             try{GetWindowRect(h,out var r);using var full=new Bitmap(r.R-r.L,r.B-r.T);using(var g=Graphics.FromImage(full))g.CopyFromScreen(r.L,r.T,0,0,full.Size);
@@ -102,16 +102,17 @@ public partial class Popup
         CancellationTokenSource mic=new();live=mic;
         // A sentence arrives as it does from the microphone: words so far, then the end. slow gives the first letters time to appear.
         List<long> delays=new();
+        int pace=45;
         async Task Say(string text,bool slow=true){
             var w=text.Split(' ');string quick=Regex.Replace(text.ToUpperInvariant(),"[^A-Z' ]","");
-            for(int i=1;slow && i<=w.Length;i++){OnWords(string.Join(' ',quick.Split(' ').Take(i)),false,Array.Empty<float>(),mic.Token);ShowExact(string.Join(' ',w[..i]));await Task.Delay(45);}
+            for(int i=1;slow && i<=w.Length;i++){OnWords(string.Join(' ',quick.Split(' ').Take(i)),false,Array.Empty<float>(),mic.Token);ShowExact(string.Join(' ',w[..i]));await Task.Delay(pace);}
             OnWords(quick,true,TrialSound(text),mic.Token);
         }
         async Task<string> Begin(string words="start dictating"){try{return await DictationTurn(words,mic.Token)??"NOT MINE";}catch(Exception e){return e.GetType().Name+": "+e.Message;}}
         async Task Done(){var w=writing;await Say("Stop writing.");await Until(()=>writing==null,3000);if(w!=null)await Task.WhenAny(w.Typing,Task.Delay(5000));}
         async Task Flush(){if(writing is {} w){await w.Tail;w.Changed.Release();}await Task.Delay(350);}
         // The same dictation in every box. get reads the box without the code under test.
-        async Task Box(string app,nint h,Func<string,Task> set,Func<Task<string>> get,bool lines){
+        async Task Box(string app,nint h,Func<string,Task> set,Func<Task<string>> get,bool lines,bool between=true){
             int many=app.StartsWith("Firefox")?3:14; // Its window title holds less text.
             string L(string s)=>lines?s:s.Replace("\n\n","  ").Replace('\n',' ');
             async Task One(string name,string before,string want,params string[] said){
@@ -130,11 +131,17 @@ public partial class Popup
             }
             await One("a letter with lines","","Hi Marcus, thanks for the plan.\nWe need 25 chairs by March 3rd.\n\nSee you at 6:30.","Hi Marcus, thanks for the plan.","New line.","Um, we need twenty five chairs by march third.","New paragraph.","See you at six thirty.");
             await One("corrections","","The meeting is on Tuesday at the office. Bring your laptop.","The meeting is on Monday at the office.","No, I meant Tuesday.","Bring a towel.","Scratch that.","Bring your laptop.");
-            await One("behind what was there","Dear Anna,","Dear Anna, I will be late. “Sorry” is the word…","I will be late.","“Sorry” is the word…");
+            await One("names, marks and an address","","Hi Priya, it's Siobhan O'Connor. My email is siobhan.oconnor@example.com. Can you ask Dr. Nguyen about the budget? Great!","Hi Priya, it's Siobhan O'Connor.","My email is siobhan dot oconnor at example dot com.","Can you ask Dr. Nguyen about the budget?","Great!");
+            await One("corrections of names and times","","Lunch with Maria on Friday at 1:15.","Lunch with Mario on Friday at one fifteen.","No, I meant Maria.");
+            // Google Docs doesn't tell what stands in front of the cursor, so there is no telling whether a space is missing.
+            if(!app.Contains("Google Docs") && app!="Writer")await One("behind what was there","Dear Anna,","Dear Anna, I will be late. “Sorry” is the word…","I will be late.","“Sorry” is the word…");
             await One("long text","",string.Join(" ",Enumerable.Range(0,many).Select(i=>$"This is sentence {(char)('A'+i)} of a long letter.")),Enumerable.Range(0,many).Select(i=>$"This is sentence {(char)('A'+i)} of a long letter.").ToArray());
+            if(!between)return; // Reading this app takes keys.
+            // As fast as a person talks: three words a second.
+            pace=330;await One("at the speed of a person","","This is sentence A of a letter. We need 25 chairs on Friday. Everybody is happy with that.","This is sentence A of a letter.","We need twenty five chairs on Friday.","Everybody is happy with that.");pace=45;
             // While somebody talks, the words are already there.
             await set("");Bring(h);await Task.Delay(150);await Begin();
-            _=Say("People open the app and they say what they want and it is done.");await Task.Delay(560);string early=await get();await Task.Delay(700);await Done();await Task.Delay(250);string end=await get();
+            pace=150;var talk=Say("People open the app and they say what they want and it is done.");await Task.Delay(900);string early=await get();await talk;pace=45;await Task.Delay(500);await Done();await Task.Delay(250);string end=await get();
             Check(early.StartsWith("People open") && early.Length<60 && end.TrimEnd()=="People open the app and they say what they want and it is done.",app+": words appear while talking","["+early+"] then ["+end+"]");
             // The person types in between.
             await set("");Bring(h);await Task.Delay(150);await Begin();await Say("The first part.");await Flush();
@@ -144,7 +151,50 @@ public partial class Popup
             DropDictation();dropRest=false;
         }
         Desktop.DictationField? field=null;
+        async Task Writer(){
+            string profile="file:///"+Path.GetFullPath("only-writer").Replace('\\','/');
+            using var office=Process.Start(new ProcessStartInfo(Environment.ExpandEnvironmentVariables(@"%ProgramFiles%\LibreOffice\program\swriter.exe"),$"-env:UserInstallation={profile} --norestore --nologo"){UseShellExecute=false});
+            nint h=0;await Until(()=>(h=Desktop.TrialWindow("Untitled"))!=0,90000);await Task.Delay(8000);
+            if(h==0 || !Bring(h)){Check(false,"Writer opens and comes to the front");return;}
+            Log("NOTE Writer: "+Desktop.Name(h)+", "+KindOf(h));
+            void Ctrl(byte key){keybd_event(17,0,0,0);Tap(key);keybd_event(17,0,2,0);}
+            async Task Set(string t){Bring(h);Ctrl(65);await Task.Delay(150);Tap(46);await Task.Delay(150);if(t!=""){System.Windows.Clipboard.SetText(t);Ctrl(86);await Task.Delay(500);}Ctrl(35);await Task.Delay(300);}
+            // Read by copying, and then the cursor goes back to the end. Writer makes marks curly by itself.
+            async Task<string> Get(){Bring(h);try{System.Windows.Clipboard.Clear();}catch(Exception){}Ctrl(65);await Task.Delay(200);Ctrl(67);await Task.Delay(400);string t="";try{t=System.Windows.Clipboard.GetText();}catch(Exception e){Log("NOTE clipboard "+e.GetType().Name);}Ctrl(35);await Task.Delay(100);return t.Replace("\r\n","\n").Replace('’','\'');}
+            await Set("");
+            try{var f=System.Windows.Automation.AutomationElement.FocusedElement;Log($"NOTE Writer focus: {f?.Current.ControlType.ProgrammaticName} {f?.Current.ClassName} “{f?.Current.Name}”, ways {string.Join(", ",f?.GetSupportedPatterns().Select(p=>p.ProgrammaticName)??[])}");}catch(Exception e){Log("NOTE focus "+e.GetType().Name);}
+            field=Desktop.DictationField.Find(out var no);Log($"NOTE Writer: {(field==null?"no box "+no:"lines "+field.TakesLines+", tells "+(field.Before(5)==null?"nothing":"its text"))}");
+            await Box("Writer",h,Set,Get,true,false);Shot("writer",h);
+            await Set("My own text.");await Task.Delay(150);string message=await Begin("Text him I'm coming.");await Task.Delay(500);string kept=await Get();
+            Check(message=="NOT MINE" && kept.TrimEnd()=="My own text.","Writer: “text him” leaves the document alone",message+" ["+kept+"]");DropDictation();
+            foreach(var p in Process.GetProcessesByName("soffice.bin").Concat(Process.GetProcessesByName("soffice")))try{p.Kill();}catch(Exception){}
+        }
+        // Copies of the boxes where people type most. Each box has the same kind of editor as the site.
+        async Task Boxes(){
+            foreach(var (browser,file) in new[]{("Chrome",@"C:\Program Files\Google\Chrome\Application\chrome.exe"),("Edge",@"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")}){
+                if(!File.Exists(file)){skipped++;Log("SKIP "+browser);continue;}
+                string dir=Path.GetFullPath("web-"+browser);Directory.CreateDirectory(dir);string url="file:///"+Path.GetFullPath(@"only-boxes\page.html").Replace('\\','/');
+                using var web=Process.Start(new ProcessStartInfo(file,$"--user-data-dir=\"{dir}\" --no-first-run --no-default-browser-check --disable-sync --window-position=20,20 --window-size=940,660 --app=\"{url}\""){UseShellExecute=false});
+                nint h=0;await Until(()=>(h=Desktop.TrialWindow("dictation-trial"))!=0,40000);await Task.Delay(4000);
+                if(h==0 || !Bring(h)){skipped++;Log("SKIP "+browser+": no window in front");continue;}
+                (string Text,int Sent) Page(){var title=new StringBuilder(8000);GetWindowText(h,title,8000);var m=Regex.Match(title.ToString(),@"dictation-trial \d+ (\d+) (\S*) end");return m.Success?(Encoding.UTF8.GetString(Convert.FromBase64String(m.Groups[2].Value.PadRight((m.Groups[2].Value.Length+3)/4*4,'='))),int.Parse(m.Groups[1].Value)):("title: "+title,-1);}
+                foreach(var (box,empty,anna) in new[]{("Gmail copy",0x75,0x71),("WhatsApp copy",0x76,0x73),("Discord copy",0x77,0x79),("Google Docs copy",0x78,0x70)}){
+                    bool docs=box.StartsWith("Google");
+                    // Google Docs makes its marks curly by itself.
+                    async Task<string> Get(){await Task.Delay(150);string t=Page().Text;return docs?t.Replace('’','\'').Replace("…","..."):t;}
+                    async Task Set(string t){Bring(h);string was=Desktop.Name(h);if(t.Length>0 && t!="Dear Anna,")throw new ArgumentException(t);Tap((byte)(t==""?empty:anna));await Until(()=>Desktop.Name(h)!=was && Page().Text==t,5000);await Task.Delay(350);}
+                    await Set("");field=Desktop.DictationField.Find(out var no);
+                    Log($"NOTE {browser} {box}: {(field==null?"no box "+no:"lines "+field.TakesLines+", draws "+field.Draws+", tells "+(field.Before(5)==null?"nothing":"its text"))}, says {Desktop.DictationField.AriaOfFocus()}");
+                    await Box(browser+" "+box,h,Set,Get,field?.TakesLines==true);
+                }
+                Check(Page().Sent==0,browser+": nothing was sent",Page().Sent.ToString());Shot("boxes-"+browser.ToLowerInvariant(),h);
+                try{web?.Kill(true);}catch(Exception){}
+                foreach(var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(file)))try{p.Kill();}catch(Exception){}
+            }
+        }
         try{
+            if(Directory.Exists("only-boxes")){await Boxes();return;}
+            if(Directory.Exists("only-writer")){await Writer();return;}
             // 1. Windows' own text boxes.
             var lines=new BlockingCollection<string>();nint window=0;
             if(!File.Exists("only-notepad"))using(var target=Process.Start(new ProcessStartInfo(Environment.ProcessPath!,"--dictation-trial-target"){UseShellExecute=false,RedirectStandardInput=true,RedirectStandardOutput=true})!){
@@ -259,9 +309,9 @@ public partial class Popup
                     }
                     // How fast this browser shows plain keys on this computer, without any of the code under test.
                     {
-                        Tap(0x76);await Task.Delay(800);for(int i=0;i<400;i++)Tap((byte)(65+i%26));var plain=Stopwatch.StartNew();
-                        while(plain.ElapsedMilliseconds<60000 && Page().Text.Length<400)await Task.Delay(100);
-                        Log($"NOTE {browser} shows 400 plain keys after {plain.ElapsedMilliseconds/1000.0:0.0} s, {Page().Text.Length} there");
+                        Tap(0x76);await Task.Delay(800);int keys=browser=="Firefox"?60:400;for(int i=0;i<keys;i++)Tap((byte)(65+i%26));var plain=Stopwatch.StartNew();
+                        while(plain.ElapsedMilliseconds<60000 && Page().Text.Length<keys)await Task.Delay(100);
+                        Log($"NOTE {browser} shows {keys} plain keys after {plain.ElapsedMilliseconds/1000.0:0.0} s, {Page().Text.Length} there");
                     }
                     Check(Page().Sent==0,browser+": nothing was sent",Page().Sent.ToString());
                     Bring(h);Tap(0x78);await Task.Delay(500);string said=await Begin();Check(said.Contains("password") && writing==null,browser+": a password box is left alone",said);DropDictation();

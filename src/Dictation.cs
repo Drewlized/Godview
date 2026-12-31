@@ -56,7 +56,7 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
         return text.TrimEnd(',','.','?','!',';',':');
     }
     static string Bare(string w)=>new SpokenWord(w,0).Bare;
-    static readonly Regex opening=new(@"^(?:no|wait|sorry|oh)\b(?: (?:no|wait|sorry|i|i meant?\b.*|make\b.*|at|on)?)?$|^(?:no|wait|sorry|oh)\b.*\bi mea|^(?:scratch|delete|undo|strike|stop|end|finish|quit|send|submit|press|hit|cancel|okay|ok|and|please|now)(?: \w+){0,2}$|^(?:god ?view|hey|orbit)\b",Any);
+    static readonly Regex opening=new(@"^(?:no|wait|sorry|oh)\b(?: (?:no|wait|sorry|i|i meant?\b.*|make\b.*|at|on)?)?$|^(?:no|wait|sorry|oh)\b.*\bi mea|^make$|^(?:make (?:that|it|this)|split|join|break (?:that|it)|capitali[sz]e|(?:scratch|delete|undo|strike|erase|remove) (?:the|that|my) last|put a|add an?)(?: \w+){0,3}$|^(?:scratch|delete|undo|strike|stop|end|finish|quit|send|submit|press|hit|cancel|okay|ok|and|please|now)(?: \w+){0,2}$|^(?:god ?view|hey|orbit)\b",Any);
     // How many of the last words wait, because they may become a command, a longer number or a filler.
     static int Held(string[] w){
         string all=string.Join(' ',w.Select(Bare));
@@ -84,8 +84,10 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
     static readonly Regex stop=new(@"^(?:(?:okay|ok|please|and|now|alright|all right|god ?view),? )*(?:(?:stop|end|finish|quit)(?: the| my)? (?:writing|typing|dictating|dictation|taking notes)|stop|stop it|stop that|stop here|i['’]?m done (?:writing|typing|dictating)|done (?:writing|typing|dictating))(?: now| here| please| god ?view)*$",Any);
     static readonly Regex send=new(@"^(?:(?:okay|ok|please|and|now|then) )*(?:send (?:it|that|this|(?:the|this|that|my) (?:message|e-?mail|reply|text|chat|answer))|send|submit(?: it)?|(?:press|hit) (?:enter|send|return)|post it)(?: now| please)*$",Any);
     static readonly Regex scratch=new(@"^(?:no )?(?:scratch|delete|undo|strike|erase|remove) (?:that|this)(?: please| last (?:part|sentence|bit))?$|^(?:scratch|delete|undo|strike|erase|remove) (?:the|that) last (?:part|sentence|bit|line)$",Any);
-    static readonly Regex meant=new(@"^(?:(?:oh|no|wait|sorry|oops|actually)[, ]+)*i mean?t(?: to say)?[, ]+(?<new>.+)$|^(?:(?:oh|no|wait|sorry|oops)[, ]+)+(?:i mean[, ]+|make (?:it|that)[, ]+)?(?<unsure>.+)$",Any);
-    internal static bool IsCorrection(string text)=>Plain(text) is var p && (scratch.IsMatch(p) || Regex.IsMatch(p,@"^(?:(?:oh|no|wait|sorry|oops|actually) )*i meant ",Any));
+    // "I meant it", "I meant every word" and "I meant to call you" change nothing.
+    const string NoSwap=@"(?!(?:it|well|every\w*|what)\b|to (?!(?:the|an?|my|your|say)\b|(?-i:\p{Lu})))";
+    static readonly Regex meant=new(@"^(?:(?:oh|no|wait|sorry|oops|actually)[, ]+)*i mean?t(?: to say)?[, ]+"+NoSwap+@"(?<new>.+)$|^(?:(?:oh|no|wait|sorry|oops)[, ]+)+(?:i mean[, ]+|make (?:it|that)[, ]+)?(?<unsure>.+)$",Any);
+    internal static bool IsCorrection(string text)=>Plain(text) is var p && (scratch.IsMatch(p) || DictationEdit.Is(p) || Regex.IsMatch(p,@"^(?:(?:oh|no|wait|sorry|oops|actually) )*i meant (?:to say )?"+NoSwap,Any));
     /// <summary>The quick reader often hears "I meant" as "I mean" or "I'm in". The careful one decides.</summary>
     internal static bool MayCorrect(string text)=>Plain(text) is var p && p.Split(' ').Length<=14 && (IsCorrection(p) || Regex.IsMatch(p,@"^(?:oh|no|know|now|not|wait|sorry|oops|actually|scratch|i mean|i meant|make (?:it|that))\b",Any));
     /// <summary>The careful words so far, and behind them what only the quick reader has yet. Null when they don't fit together.</summary>
@@ -125,6 +127,11 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
         if(send.IsMatch(plain) || addressed?.Invoke(plain)==true)return DictationEnd.Request;
         if(halts?.Invoke(plain)==true)return DictationEnd.Stop;
         if(scratch.IsMatch(plain)){Fixes++;Commit(double.MaxValue);lock(gate){Scratch(ref done,marks);Show();}return DictationEnd.None;}
+        if(DictationEdit.Is(plain)){
+            Fixes++;Commit(double.MaxValue);
+            lock(gate){done=DictationEdit.Apply(done,plain);marks.RemoveAll(x=>x>=done.Length);Show();}
+            return DictationEnd.None;
+        }
         bool alone=r.Times.Length==0;
         double start=0;sound=Trim(sound);
         if(run.Count>0 && !alone && run.Count+sound.Length<=Longest && !StartsCorrection(plain)){
@@ -132,7 +139,7 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
             var both=read(joined);var all=DictationText.Words(both.Text,both.Tokens,both.Times);
             // The long reading sometimes swallows a part. Then the two short ones stand.
             int heard=lastSaid+said.Count;
-            if(all.Count>=heard*.85 && all.Count<=heard*1.15+2){start=run.Count/(double)Rate;said=all;}
+            if(all.Count>=heard*.85 && all.Count<=heard*1.15+2){start=run.Count/(double)Rate;said=Ends(all,current.Concat(said).ToArray());}
             else Commit(double.MaxValue);
         }else Commit(double.MaxValue);
         if(start==0){run.Clear();parts.Clear();}
@@ -144,6 +151,18 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
         else if(run.Count>Roll)Commit(RollAt());
         return ended?DictationEnd.Stop:DictationEnd.None;
     }
+    // Where two sentences are joined, the quiet behind a word can sound like an "s": "everyones" for "everyone". The
+    // sentence read alone doesn't have that, so there it is right.
+    static List<SpokenWord> Ends(List<SpokenWord> joined,SpokenWord[] alone){
+        for(int i=0,k=0;i<joined.Count && k<alone.Length;i++,k++){
+            string a=joined[i].Bare;bool Near(int at)=>at<alone.Length && (alone[at].Bare.Equals(a,StringComparison.OrdinalIgnoreCase) || More(a,alone[at].Bare));
+            int at=new[]{k,k+1,k-1,k+2}.FirstOrDefault(x=>x>=0 && Near(x),-1);if(at<0)continue;
+            k=at;string b=alone[k].Bare;
+            if(More(a,b))joined[i]=joined[i] with{Text=Regex.Replace(joined[i].Text,b.Length<a.Length && a!=b[..^1]+"us"?@"s(?=\W*$)":@"us(?=\W*$)",b.Length<a.Length && a!=b[..^1]+"us"?"":"a",Any)};
+        }
+        return joined;
+    }
+    static bool More(string joined,string alone)=>alone.Length>2 && joined.Length>2 && char.IsLetter(alone[^1]) && (joined.Equals(alone+"s",StringComparison.OrdinalIgnoreCase) || joined.Equals(alone[..^1]+"us",StringComparison.OrdinalIgnoreCase) && alone.EndsWith('a'));
     // The quiet around a sentence, down to a breath. Long pauses make the reader end sentences that go on.
     internal static int Breath=1600;
     static float[] Trim(float[] s){
@@ -218,13 +237,25 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
                 string to(int last)=>Plain(string.Join(' ',said.Skip(i).Take(last-i+1).Select(x=>x.Text)));
                 int last=Math.Min(close,said.Count-1);
                 if(last-i<4 && scratch.IsMatch(to(last))){Put();Scratch(ref text,at);changed=true;i=last;continue;}
+                if(last-i<9 && DictationEdit.Is(to(last))){Put();text=DictationEdit.Apply(text,to(last));at.RemoveAll(x=>x>=text.Length);changed=true;i=last;continue;}
                 if(i>0 && last==said.Count-1 && last-i<5 && to(last)!="stop" && stop.IsMatch(to(last))){Put();ended=true;changed=true;break;}
                 int full=Math.Min(stopAt,said.Count-1);
+                if(full-i<16 && DictationEdit.MayExchange(to(full))){
+                    string prior=text;var priorAt=new List<int>(at);var keep=new List<SpokenWord>(stretch);int priorPart=part;Put();
+                    if(DictationEdit.Exchange(text,to(full)) is {} other){
+                        text=other;at.RemoveAll(x=>x>text.Length);changed=true;i=full;while(part<parts.Count && parts[part]<=said[i].At)part++;
+                        continue;
+                    }
+                    text=prior;at=priorAt;stretch=keep;part=priorPart;
+                }
                 if(meant.Match(to(full)) is {Success:true} m){
                     bool sure=m.Groups["new"].Success;string raw=sure?m.Groups["new"].Value:m.Groups["unsure"].Value;
                     if(raw.Split(' ').Length<=(sure?12:4)){
                         // Spoken numbers in the correction are written the same way as in the text.
-                        string fresher=DictationText.Join(DictationText.Clean(raw.Split(' ').Select(x=>new SpokenWord(x,0))),"x,").Trim()+(full<said.Count && said[full].Ends?said[full].Text[^1..]:"");
+                        string fresher=DictationText.Join(DictationText.Clean(raw.Split(' ').Select(x=>new SpokenWord(x,0))),"x,").Trim();
+                        // An address is said in words, and "at" alone doesn't tell that it is one.
+                        if(text.Contains('@') && Regex.IsMatch(fresher,@"^\S+ at [\w-]+(?:\.[\w-]+)+$",Any))fresher=Regex.Replace(fresher," at ","@",Any);
+                        fresher+=(full<said.Count && said[full].Ends?said[full].Text[^1..]:"");
                         string prior=text;var priorAt=new List<int>(at);var keep=new List<SpokenWord>(stretch);int priorPart=part;Put();
                         if(Correction.Apply(text,fresher,sure) is {} better){
                             text=better;at.RemoveAll(x=>x>text.Length);changed=true;i=full;while(part<parts.Count && parts[part]<=said[i].At)part++;
@@ -238,7 +269,19 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
             stretch.Add(said[i]);
         }
         Put();
-        return (text,at,ended,changed);
+        return (Letter(text,at),at,ended,changed);
+    }
+    // "Dear Anna" and "Kind regards" on a line of their own have a comma behind them.
+    static readonly Regex greeting=new(@"(?<=^|\n)(?:(?:dear|hi|hello|hey|good (?:morning|afternoon|evening))(?: (?:mr|mrs|ms|dr|prof)\.)?(?: [^\s,.!?]+){1,4}|(?<=\n)(?:sincerely|(?:kind|best|warm|kindest) regards|regards|best wishes|best|all the best|yours(?: truly| sincerely| faithfully)?|(?:many )?thanks|thank you|cheers|love|take care)(?=\.?\n\S))\.?(?=\n)",Any);
+    string Letter(string text,List<int> at){
+        if(!text.Contains('\n'))return text;
+        for(int from=0;greeting.Match(text,from) is {Success:true} m;){
+            from=m.Index+m.Length;
+            if(m.Index==0 && before.Length>0 && !before.EndsWith('\n'))continue;
+            bool dot=m.Value[^1]=='.';text=text[..(dot?from-1:from)]+","+text[from..];
+            if(!dot)for(int i=0;i<at.Count;i++)if(at[i]>=from)at[i]++;
+        }
+        return text;
     }
     // Takes back the last thing said, or only its last sentence. Never more than this dictation wrote.
     internal static void Scratch(ref string text,List<int> marks){
@@ -258,6 +301,8 @@ internal static class Correction
     static readonly string[] days=["monday","tuesday","wednesday","thursday","friday","saturday","sunday","today","tomorrow","tonight"];
     static readonly string[] months=["january","february","march","april","may","june","july","august","september","october","november","december"];
     static readonly HashSet<string> small=[.."a an the at on in to for with by from of and or about after before until around my your our his her their".Split(' ')];
+    // Words that begin a sentence and are no names.
+    static readonly HashSet<string> starts=[.."i you he she it we they there here this that these those who what when where why how which whose if because so but then also maybe perhaps please yes no not never always all some many most every each one two three both nobody everybody everyone someone something nothing thanks thank hello hi hey dear good great sorry sure okay ok well now today tomorrow yesterday tonight just only even still again first second last next another other let don't can could will would should may might must do does did is are was were have has had am be being come go get give take make see tell ask call send bring put keep try look check buy open close write read meet wait stop start use work".Split(' ')];
     static string Kind(string word,bool first){
         string b=word.Trim(DictationText.Marks);string l=b.ToLowerInvariant().Replace("’s","").Replace("'s","");
         if(days.Contains(l))return "day";
@@ -285,12 +330,26 @@ internal static class Correction
             string now=string.Join(' ',add);if(First(from))now=DictationText.Upper(now);
             return body[..w[from].Index]+lead+now+tail+body[(w[to].Index+w[to].Length)..];
         }
+        // "Saturday at seven" for "6:30 on Friday": the day takes the place of the day, and the time that of the time.
+        if(Enumerable.Range(0,add.Length).Where(k=>!small.Contains(A(k))).Select(k=>(Word:add[k],Kind:Kind(add[k],false))).ToArray() is {Length:>1} each
+            && each.All(x=>x.Kind is "day" or "month" or "number" or "mail") && each.Select(x=>x.Kind).Distinct().Count()==each.Length){
+            var spots=each.Select(x=>(x.Word,At:Enumerable.Range(least,w.Length-least).LastOrDefault(i=>Kind(w[i].Value,First(i))==x.Kind,-1))).OrderByDescending(x=>x.At).ToArray();
+            if(spots.All(x=>x.At>=0)){
+                string all=body;
+                foreach(var (word,i) in spots){string old=w[i].Value.Trim(DictationText.Marks);int from=w[i].Index+w[i].Value.IndexOf(old,StringComparison.Ordinal);all=all[..from]+(First(i)?DictationText.Upper(word):word).Trim(DictationText.Marks)+all[(from+old.Length)..];}
+                return all;
+            }
+        }
         for(int k=0;k<add.Length;k++){
             string kind=Kind(add[k],k==0 && add.Length>1);
             if(kind=="" || kind=="name" && !sure)continue;
             for(int i=w.Length-1;i>=least;i--){
-                if(Kind(w[i].Value,First(i))!=kind && !(kind=="name" && First(i) && char.IsUpper(w[i].Value[0]) && add.Length==1 && !small.Contains(B(i)) && w.Length-i<=1))continue;
+                if(Kind(w[i].Value,First(i))!=kind && !(kind=="name" && First(i) && char.IsUpper(w[i].Value[0]) && !small.Contains(B(i)) && (add.Length==1 && w.Length-i<=1 || sure && !starts.Contains(B(i).Split('\'','’')[0]) && !w[(i+1)..].Any(x=>First(x.Index==0?0:Array.IndexOf(w,x))))))continue;
+                // "555-2017. No, I meant 2019" is about the end of the number.
+                if(kind=="number" && Regex.Match(w[i].Value.TrimEnd(DictationText.Marks),@"^(.*\d-)(\d+)$") is {Success:true} parts && Regex.IsMatch(A(k),@"^\d+$") && A(k).Length==parts.Groups[2].Length)add[k]=parts.Groups[1].Value+A(k);
                 int from=i,left=k;
+                // "4 5 6 2" stands for the whole row of digits.
+                if(kind=="number" && k==0 && add.Length>1 && Enumerable.Range(0,add.Length).All(x=>Regex.IsMatch(A(x),@"^\d$")) && i-add.Length+1>=least && Enumerable.Range(i-add.Length+1,add.Length).All(x=>Regex.IsMatch(B(x),@"^\d$")))return Swap(i-add.Length+1,i);
                 while(left>0 && from>0 && (A(left-1)==B(from-1) || small.Contains(A(left-1)) && small.Contains(B(from-1)))){left--;from--;}
                 if(left>0){ // Words that weren't there: "in March" for "April" keeps only what fits.
                     if(add.Take(left).All(x=>small.Contains(x.ToLowerInvariant())))add=add[left..];

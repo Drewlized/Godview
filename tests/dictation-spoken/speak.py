@@ -15,9 +15,10 @@ class H(http.server.BaseHTTPRequestHandler):
         b=json.loads(self.rfile.read(int(self.headers["Content-Length"])));page.update(b) if b["n"]>page.get("n",0) else None;self.send_response(204);self.end_headers()
     def do_GET(self):
         b="""<!doctype html><meta charset=utf-8><title>Dictation page</title><form><textarea id=t aria-label=Message autofocus style='width:95%;height:420px;font:16px sans-serif'></textarea><button>Send</button></form><script>
-const t=document.getElementById('t');let sent=0,n=0;const tell=()=>fetch('/',{method:'POST',body:JSON.stringify({text:t.value,sent,n:++n})});t.focus();t.addEventListener('input',tell);
+const t=document.getElementById('t');let sent=0,n=0;let busy=false,more=false;const tell=async()=>{more=true;if(busy)return;busy=true;while(more){more=false;try{await fetch('/',{method:'POST',body:JSON.stringify({text:t.value,sent,n:++n})})}catch(e){more=true;await new Promise(r=>setTimeout(r,100))}}busy=false};t.focus();t.addEventListener('input',tell);
 addEventListener('submit',e=>{e.preventDefault();sent++;tell()});addEventListener('keydown',e=>{if(e.key=='F8'){e.preventDefault();t.value='';t.focus();tell()}if(e.key=='Enter'&&!e.shiftKey){sent++;tell()}})</script>""".encode()
         self.send_response(200);self.send_header("Content-Type","text/html");self.send_header("Content-Length",str(len(b)));self.end_headers();self.wfile.write(b)
+http.server.ThreadingHTTPServer.request_queue_size=64
 threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1",WEB),H).serve_forever,daemon=True).start()
 def find(test,s=20):
     end=time.time()+s

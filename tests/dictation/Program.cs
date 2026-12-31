@@ -149,9 +149,60 @@ foreach(var (q,rest,once) in new (string,string?,bool)[]{
     t.Update("");t.Update("New start.");Is(b.All,"Mine. Hello there. See you on Monday. Bye now. New start.","also after everything was taken back");
     b.Person("X");t.Update("New start. More.");True(b.All.EndsWith("New start.X More."),"and after a key");
 }
+// Google Docs never tells its text but takes every key. Only what surely has as many letters as typed is taken back.
+{
+    var b=new Fake("Mine. ",false){Draws=true};var t=new DictationTypist(b);True(!t.Blind(),"it is no box that tells nothing");
+    t.Update("See you Mon");t.Update("See you on Monday.");Is(b.All,"Mine. See you on Monday.","words are put right while talking");
+    t.Update("See you on Tuesday.");Is(b.All,"Mine. See you on Tuesday.","a correction in Google Docs");
+    b.Person("X");t.Update("See you on Wednesday. Bye.");Is(b.All,"Mine. See you on Tuesday.X Bye.","nothing is taken back after a key in Google Docs");
+}
+{var b=new Fake("Mine. ",false){Draws=true,Auto=s=>s.Replace("...","…")};var t=new DictationTypist(b);t.Update("Wait...");t.Update("Wait... now");t.Update("");True(b.All.StartsWith("Mine. "),"three dots became one letter, and nothing before them goes: "+b.All);}
+// A box that shows its own text but never what was typed.
+{var b=new Fake("",true){Deaf=true};var t=new DictationTypist(b);t.Update("See you on");t.Update("See you on Monday.");t.Update("See you on Monday. Bye now.");True(t.Blind(),"it is found out that the box tells nothing");Is(b.All,"See you on Monday. Bye now.","and nothing is lost or doubled in it");}
 {var b=new Fake("Mine.",false){Full=true};var t=new DictationTypist(b);t.Blind();t.Update("One two three.");t.Update("One.");t.Update("");Is(b.All,"Mine.","a full box that tells nothing keeps what was there");}
 {var d=new Dictation("",_=>new("I will be there on Monday.",[],[]));d.Hear("I will be");d.Hear("I will be there");True(d.Finished=="" && d.Text!="","words of a sentence that goes on are not finished");d.Ended();d.Finish([1f]);Is(d.Finished,"I will be there on Monday.","a finished sentence");}
 {var d=new Dictation("",x=>new(x[0]==0?"I will be there.":"Scratch that.",[],[]));d.Finish([0f]);True(d.Fixes==0,"no change yet");d.Finish([1f]);True(d.Fixes>0,"scratch that is a change");}
+foreach(var (alone,joined,want) in new[]{("Good morning everyone.|We found three bugs.","Good morning everyones. We found three bugs.","Good morning everyone. We found three bugs."),("Happy birthday Olivia.|See you.","Happy birthday Olivius. See you.","Happy birthday Olivia. See you."),
+    ("I like the book.|It is good.","I like the books. It is good.","I like the book. It is good."),("I like the books.|They are good.","I like the books. They are good.","I like the books. They are good.")}){
+    var p=alone.Split('|');Reading R(string t){var w=t.Split(' ');return new(t,w.Select(x=>" "+x).ToArray(),w.Select((_,i)=>i*.3f).ToArray());}
+    var d=new Dictation("",x=>x.Length>4000?R(joined):R(p[(int)x[0]-1]));float[] S(int i){var s=new float[3200];Array.Fill(s,.5f);s[0]=i;return s;}
+    d.Finish(S(1));d.Finish(S(2));Is(d.Text,want,"no made-up s: "+joined);
+}
+foreach(var (parts,want) in new[]{("Dear Dr. Nguyen.|New paragraph.|I am late.|New paragraph.|Sincerely.|New line.|Angela Morris.","Dear Dr. Nguyen,\n\nI am late.\n\nSincerely,\nAngela Morris."),("Hi Marcus|new line|the plan is good.","Hi Marcus,\nThe plan is good."),
+    ("Thanks.|New line.|Best.","Thanks.\nBest."),("You can call me at 555-2017.|No, I meant 2019.","You can call me at 555-2019."),("We need 25 chairs.|No, I meant 30.","We need 30 chairs.")}){
+    var d=new Dictation("",x=>new(parts.Split('|')[(int)x[0]],[],[]));for(int i=0;i<parts.Split('|').Length;i++)d.Finish([i]);Is(d.Text,want,parts);
+}
+// Spoken changes to what was just said.
+foreach(var (parts,want) in new[]{
+    ("I read it this morning and I think it looks good.|Make that two sentences.","I read it this morning. I think it looks good."),
+    ("The photos are missing, so Daniel will take new ones next week.|No, make that two sentences please.","The photos are missing. So Daniel will take new ones next week."),
+    ("Hello Anna. We tried it but the door was closed.|Split that into two sentences.|See you.","Hello Anna. We tried it. But the door was closed. See you."),
+    ("Bread, butter and eggs are cheap and we like them.|Make it two sentences.","Bread, butter and eggs are cheap. We like them."),
+    ("Good night.|Make that two sentences.","Good night."),
+    ("I read it. The plan is good.|Make that one sentence.","I read it and the plan is good."),("I read it. But I am tired.|Make that one sentence.","I read it, but I am tired."),
+    ("We met Dr. Nguyen and she was kind.|Make that two sentences.","We met Dr. Nguyen. She was kind."),
+    ("Bring the red blue jacket.|Delete the last word.|coat.","Bring the red blue coat."),("Bring the big red jacket.|Delete the last two words.","Bring the big"),
+    ("Is that okay.|Make that a question.","Is that okay?"),("You can come.|Add a question mark.","You can come?"),("We won.|Add an exclamation mark.","We won!"),
+    ("I will be late.|Scratch that.|I am on time.","I am on time."),("One is here. Two is there.|Scratch that.","One is here."),
+    ("Make that two copies of the letter.","Make that two copies of the letter."),("Please delete the last word in the title.","Please delete the last word in the title."),("Put a question mark on the door.","Put a question mark on the door."),
+    ("We met Northwind. Jessica will write the notes.|Sorry, I meant Hannah.","We met Northwind. Hannah will write the notes."),("I called Peter. Maybe he is home.|No, I meant Paul.","I called Paul. Maybe he is home."),("Jessica called Peter.|No, I meant Paul.","Jessica called Paul."),
+    ("We need two chairs.|No, make that three.","We need three chairs."),
+    ("I'll come on Monday.|I mean Tuesday.","I'll come on Tuesday."),("I'll come on Monday.|Actually, make that Tuesday.","I'll come on Tuesday."),
+    ("I'll come on Monday.|Change Monday to Tuesday.","I'll come on Tuesday."),("We need 20 chairs.|Change twenty to thirty.","We need 30 chairs."),
+    ("Send it to Anna and Paul.|No, not Paul, Peter.","Send it to Anna and Peter."),("Send it to Paul.|Peter, not Paul.","Send it to Peter."),
+    ("Write to Sean.|That's spelled S-H-A-U-N.","Write to Shaun."),("I saw Siobhan and Kathryn.|Kathryn is spelled C A T H R Y N.","I saw Siobhan and Cathryn."),
+    ("My mail is anna.lee@example.com.|No, I meant anna dot leigh at example dot com.","My mail is anna.leigh@example.com."),("The code is 4 5 6 1.|No, I meant 4 5 6 2.","The code is 4 5 6 2."),
+    ("We meet at 6:30 on Friday.|No, I meant Saturday at seven.","We meet at seven on Saturday."),
+    // These sound alike and are text.
+    ("I said no. I meant it.","I said no. I meant it."),("I'm late.|Sorry, I meant to call you yesterday.","I'm late. Sorry, I meant to call you yesterday."),
+    ("I like tea.|Change the subject to something else.","I like tea. Change the subject to something else."),("He is nice.|Not bad, really.","He is nice. Not bad, really."),
+    ("Mondays are fine, not Tuesdays.","Mondays are fine, not Tuesdays."),("I will come.|I mean it.","I will come. I mean it."),("I like cats.|My name is spelled wrong.","I like cats. My name is spelled wrong.")}){
+    var d=new Dictation("",x=>new(parts.Split('|')[(int)x[0]],[],[]));for(int i=0;i<parts.Split('|').Length;i++)d.Finish([i]);Is(d.Text,want,parts);
+}
+// The change is never shown as text on the way.
+foreach(string cmd in new[]{"make that two sentences","delete the last two words","make that a question","split that"}){
+    var d=new Dictation("",_=>new("",[],[]));var w=cmd.Split(' ');for(int i=1;i<=w.Length;i++){d.Hear(string.Join(' ',w[..i]));Is(d.Text,"","not shown: "+string.Join(' ',w[..i]));}
+}
 // A whole sentence that is a stop, as the careful reader hears it.
 foreach(string word in new[]{"Stop, stop, stop.","Stop it right now.","Go to sleep.","Stop listening."}){
     var d=new Dictation("",x=>new(x[0]==0?"Hello there.":word,[],[]),q=>q.ToLowerInvariant() is "go to sleep" or "stop listening",q=>StopRequest.Is(q));
@@ -176,7 +227,8 @@ sealed class Slow(int late):IDictationBox{
 }
 sealed class Fake(string text,bool tells=true):IDictationBox{
     string left=text,right="";bool touched;internal Func<string,string>? Auto;internal string All=>left+right;
-    public string? Before(int most)=>tells?left[Math.Max(0,left.Length-most)..]:null;
+    internal bool Deaf;public bool Draws{get;init;}
+    public string? Before(int most)=>Deaf?"":tells?left[Math.Max(0,left.Length-most)..]:null;
     public bool Touched(){bool t=touched;touched=false;return t;}
     internal bool Full;public void Write(string gone,string words){int back=gone.Length;if(Full){left=left[..^back];return;}left=left[..^back]+words;if(Auto!=null)left=Auto(left);}
     internal void Person(string s){left+=s;touched=true;}
