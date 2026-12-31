@@ -72,6 +72,8 @@ public static partial class Desktop{
     static Rectangle Bounds(nint h)=>new(0,0,1000,800);
     static nint TopAt(Point p)=>Foreign.Contains(p)?2:1;
 }
+// GODVIEW's own small bar never lies over this page.
+internal static class OwnBar{internal static nint Over(Point p)=>0;internal static bool StepAside(nint bar)=>false;}
 internal static class DetailReader{internal readonly record struct Result(string Text);
     internal static Task<Result> Read(Bitmap b,string label,CancellationToken t,bool detail){Desktop.Reads++;return Task.FromResult(new Result(b.Words));}}
 }

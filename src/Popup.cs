@@ -1257,6 +1257,7 @@ public partial class Popup : Window
         // After a question the task goes on where it was. Nothing that was already done is done again.
         if(done!=null)steps=done;
         if(before!=null)pressed=before; // The second check still knows what was pressed.
+        await HandOver(h,token);
         var idle=await Desktop.ReadyForRequest(token);
         for(int i=steps.Count;i<=8;i++)
         {
@@ -1317,14 +1318,14 @@ public partial class Popup : Window
                 bool ordinary=await Task.Run(()=>Desktop.Automatic(h,act,value,purpose),token);
                 await Review(goal,step+"\n\n"+desc+(ordinary?"\nIncludes verified navigation for this task.":""),ordinary?"Allow task":"Allow step",token);
                 if(ordinary)routineApproved=true;
-                idle=Desktop.Measure();
+                await HandOver(h,token);idle=Desktop.Measure();
             }
             // Lets everything that came in first, such as a click on Stop or new words, be handled before the action.
             else {Thread(step,desc);await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);}
             if(auto){
                 var (objection,asked)=await SecondLook(goal,h,act,value,pressed,token,traceId);
                 if(objection!=null)return objection;
-                if(asked)idle=Desktop.Measure();
+                if(asked){await HandOver(h,token);idle=Desktop.Measure();}
             }
             token.ThrowIfCancellationRequested();
             idle.RequireUnchanged();
@@ -1389,7 +1390,7 @@ public partial class Popup : Window
                     await Review(goal,"Continue in “"+approvedTitle+"”?","Inspect",token);
                     token.ThrowIfCancellationRequested();
                     if(Desktop.Target(next)!=next || Desktop.Name(next)!=approvedTitle)return "The window changed during review.";
-                    idle=Desktop.Measure();
+                    await HandOver(next,token);idle=Desktop.Measure();
                 }
                 idle.RequireInput(Desktop.Measure(),true);
                 h=previous=next;
