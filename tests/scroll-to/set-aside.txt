@@ -1,0 +1,15 @@
+# Written before the code and first run at the end, on 31 December 2026: 13 of 14 right with the 4B model, 9 without it, 0 wrong places. Same columns as requests.txt.
+shop	could you scroll until the bit with the frequently asked questions	Questions people ask
+shop	head back up to the beginning of the page	top
+shop	scroll down to what comes with it	What’s in the box
+recipe	scroll to the calories	Nutrition
+recipe	jump down to the storage part	How long it keeps
+wiki	scroll to the dangers it faces	Threats
+manual	scroll to the bit on cleaning the limescale	5. Descaling
+manual	go up one section	previous
+manual	scroll to recycling	8. Getting rid of the old one
+account	scroll down to the language settings	Language and region
+course	scroll to when it takes place	Dates and places
+course	scroll down to who is teaching	Your teacher
+forum	scroll to the refund policy	none
+wiki	all the way down please	bottom

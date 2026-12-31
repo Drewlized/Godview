@@ -11,6 +11,8 @@ namespace DrewOrbit;
 public partial class Popup
 {
     static readonly bool LiveModeOn=Environment.GetEnvironmentVariable("ORBIT_LIVE_MODE")=="1";
+    /// <summary>Only the slow scrolling of live mode: "keep scrolling slowly", until "stop". It presses nothing. Off unless ORBIT_SLOW_SCROLL=1.</summary>
+    static readonly bool SlowScrollOn=LiveModeOn || Environment.GetEnvironmentVariable("ORBIT_SLOW_SCROLL")=="1";
 
 
     /// <summary>One plan, one click to agree, and then it watches, listens and acts until the job is done or something stops it.

@@ -525,7 +525,7 @@ internal static partial class SeveralThings
         if(Regex.Match(cmd,@"^(?:close|quit|exit|minimi[sz]e|maximi[sz]e) (?<name>\S+(?: \S+)? and \S+)$",Loose) is {Success:true} pair && app("open "+pair.Groups["name"].Value)!=null)return Is(PartKind.Named,pair.Groups["name"].Value);
         if(Desktop.CloseGoal(cmd) is {} goal)return Is(goal is "calculator" or "paint" or "notepad" or "file explorer" || goal.StartsWith("settings")?PartKind.Named:PartKind.Close,goal);
         if(Desktop.WindowGoal(q) is {Previous:false,Kind:not "reopen"} || Desktop.DisplayMove(cmd)!=null)return Is(PartKind.Front);
-        if(Desktop.ScrollRequest(q)!=null)return Is(PartKind.Scroll);
+        if(Desktop.ScrollRequest(q)!=null || PlaceWish.Read(q) is {Sure:true})return Is(PartKind.Scroll);
         if(PointerPaceRequest.Read(q,PointerPace.Normal)!=null)return Is(PartKind.Pointer);
         if(Desktop.WantsShot(cmd))return Is(PartKind.Picture);
         if(Desktop.NewTabGoal(q) || Desktop.RelativeTab(q)!=0 || Desktop.TabPosition(cmd)!=0 || Desktop.ZoomGoal(q)!=null || Desktop.ToolbarIntent(q)!=null ||

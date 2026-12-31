@@ -16,7 +16,7 @@ AutomationElement Node(ControlType kind,string label,double x,double y,double w,
 void Reset(bool browser,string process){
     World.Box=new(0,0,1000,800);World.Screens=[wide,second];World.Cover=null;World.Browser=browser;World.Process=process;
     World.Held=World.Verified=World.SwapPage=World.VoiceStop=false;World.At=100;World.Mouse=new(500,400);World.Front=World.App;
-    World.Sent=[];World.Reads=0;World.Trigger=0;World.Event=null;World.Stop=new();
+    World.Sent=[];World.From=0;World.Reads=0;World.Trigger=0;World.Event=null;World.Stop=new();
     World.Root=Node(ControlType.Window,"Window",0,0,1000,800);World.Root.Handle=World.App;
 }
 void Page(){
@@ -67,6 +67,44 @@ foreach(var (name,scene,run) in new (string,Action,Func<string>)[]{("scroll",Pag
     AtEveryRead(name+", another app in front",scene,run,from,()=>World.Front=World.Other);
     AtEveryRead(name+", another app on top",scene,run,from,Cover);
 }
+// Places on a page: the top, the end, and a heading further down.
+void Long(){
+    Page();var page=World.Root.Kids[1];page.Percent=20;
+    foreach(var (kind,label,y) in new[]{(ControlType.Text,"Start",-400.0),(ControlType.Text,"Prices",900.0),(ControlType.Text,"Reviews",1800.0),(ControlType.Hyperlink,"Careers",2400.0)}){
+        var e=Node(kind,label,100,y,600,30);e.Heads=kind==ControlType.Text;e.Off=y is <40 or >800;page.Add(e);
+    }
+}
+string Edge(string said)=>Act(()=>Desktop.PlaceEdge(World.App,PlaceWish.Read(said)!,World.Stop.Token,World.Ready)??"no");
+Desktop.PlaceView Seen(){var v=Desktop.ReadPlaces(World.App,default).Result!;World.Reads=0;return v;}
+string Go(string name){var v=Seen();return Act(()=>Desktop.BringPlace(World.App,v,PlaceText.Find(new("named",name),v.Spots).At,World.Stop.Token,World.Ready));}
+Long();Check(Edge("back to the top")=="At the top." && World.Root.Kids[1].Percent==0,"to the top");
+Check(Edge("scroll back to where I was")=="Back where you were." && Math.Abs(World.Root.Kids[1].Percent-20)<.01,"back to where it was");
+Long();Check(Edge("scroll to the bottom")=="At the end." && World.Sent.SequenceEqual(["scroll"]),"to the end, without a wheel");
+Long();var went=Go("prices");Check(went=="Here is “Prices”." && World.Root.Kids[1].Kids[1].Area.Top is >40 and <300,$"a heading stands near the top: {went} {World.Root.Kids[1].Kids[1].Area.Top}");
+Check(Act(()=>Desktop.NavigateScroll(World.App,"scroll repeat",World.Stop.Token,World.Ready))=="Scrolled down.","“keep scrolling” goes on from there");
+Long();Check(Go("careers").StartsWith("I only found the link “Careers”"),"a link is called a link");
+Long();Go("prices");World.Sent=[];Check(Go("prices")=="“Prices” is in view already." && World.Sent.Count==0,"what is in view stays where it is");
+Long();{var v=Seen();World.Root.Kids[1].Kids[1].Label="Buy now";Check(Act(()=>Desktop.BringPlace(World.App,v,1,default,World.Ready)).Contains("changed") && World.Sent.Count==0,"a page that changed is left alone");}
+foreach(var (name,run) in new (string,Func<string>)[]{("to the top",()=>Edge("scroll to the top"))}){
+    AtEveryRead(name+", a click",Long,run,1,Click);
+    AtEveryRead(name+", a stop",Long,run,1,()=>World.Stop.Cancel());
+    AtEveryRead(name+", a possible spoken stop",Long,run,1,()=>World.VoiceStop=true);
+    AtEveryRead(name+", another app in front",Long,run,1,()=>World.Front=World.Other);
+}
+// A place that was named takes two moves. Whatever happens before the first stops both, and a stop between them stops the second.
+{
+    Long();Go("prices");Check(World.Sent.SequenceEqual(["into","scroll"]),"two moves: "+string.Join(" ",World.Sent));
+    foreach(var (what,happens) in new (string,Action)[]{("a click",Click),("a stop",()=>World.Stop.Cancel()),("another app in front",()=>World.Front=World.Other)})
+        foreach(int sent in new[]{0,1}){
+            Long();var v=Seen();World.From=sent;Act(()=>Desktop.BringPlace(World.App,v,1,World.Stop.Token,World.Ready));int reads=World.Reads,missed=0;
+            for(int at=1;at<=reads;at++){Long();v=Seen();World.From=sent;World.Trigger=at;World.Event=happens;Act(()=>Desktop.BringPlace(World.App,v,1,World.Stop.Token,World.Ready));if(World.Sent.Count>sent)missed++;}
+            Check(missed==0,$"to a heading, {what} after {sent} moves: ignored at {missed} of {reads} reads");
+        }
+}
+// The wheel never turns the value of a field that lies where it would turn.
+Page();World.Root.Kids[1].Add(Node(ControlType.Spinner,"Quantity",400,380,200,80));
+Check(Scroll()=="Scrolled down." && World.Sent.SequenceEqual(["scroll"]),"over a number the page moves without the wheel: "+string.Join(" ",World.Sent));
+
 // Before the page's surface is known this only changes the way of scrolling. A wheel turn must never go to a new one.
 AtEveryRead("scroll, another page in the same place",Page,Scroll,1,()=>World.SwapPage=true,"wheel");
 

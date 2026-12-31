@@ -9,7 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs;StandIn.cs" />
-    <Compile Include="../../src/Scroll.cs;../../src/ScrollSettlement.cs;../../src/TabFocus.cs;../../src/PageDocument.cs;../../src/OrdinalTabs.cs;../../src/VerticalTabs.cs;../../src/Recovery.cs" />
+    <Compile Include="../../src/Scroll.cs;../../src/ScrollSettlement.cs;../../src/ScrollPlace.cs;../../src/ScrollPlaceWindow.cs;../../src/SkillPhrase.cs;../../src/TabFocus.cs;../../src/PageDocument.cs;../../src/OrdinalTabs.cs;../../src/VerticalTabs.cs;../../src/Recovery.cs" />
   </ItemGroup>
   <!-- Parts of files that also hold windows or Windows calls, taken as they are now. -->
   <Target Name="TakeRules" BeforeTargets="CoreCompile">

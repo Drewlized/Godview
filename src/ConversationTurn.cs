@@ -231,6 +231,8 @@ public partial class Popup
         if(Desktop.ZoomGoal(said) is string zoom)return zoom.EndsWith("reset")?null:One("zoom",zoom[5..]);
         if(cmd.Contains("tab") && Desktop.TabDirection(said) is string tab)return One("tab",tab);
         if(Desktop.NavigationGoal(said,"")=="back")return One("back","back");
+        // "A bit more" and "back up a little" go on from the place it jumped to.
+        if(answer!=null && Regex.IsMatch(answer,"^(?:Here is “|At the |About halfway|Back where)") && PlaceWish.Read(said) is {} place)return One("scroll",place.To is "top" or "previous" || place.Way<0?"up":"down");
         if(KeyRequest.Read(q) is {Key:not null})return One("key");
         if(TypeRequest.Read(q)!=null || Desktop.Dictated(q)!=null)return [new("type","",now)]; // Never the words themselves.
         return null;

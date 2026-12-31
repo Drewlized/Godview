@@ -793,7 +793,7 @@ public partial class Popup
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; moment.Hear(phrase+1,!final && heard.Length==0); if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
         if(DictationWords(words,final,samples,token))return;
         Hearing(words,final);WordDuringOpening(words);if(!ExactOn)BarHears(Tidy(words));else if(!final && words.Length!=0)BarReady(phrase);
-        if(LiveModeOn && voice.Language=="en" && GlideHears(words,final))return;
+        if(SlowScrollOn && voice.Language=="en" && GlideHears(words,final))return;
         // Words that the quick reader adds late don't end an early reading from a real pause. FinalizeWords compares the two.
         if(draft!=null && (heardOpen!=null || !(draft.FromPause && words.Length>0) && !(draft.WholeList && !NeedsCompleteSpeech(words)) && !draft.Matches(LivePlanner.Key(words)))){
             DropDraft();

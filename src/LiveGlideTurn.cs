@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 
 namespace DrewOrbit;
 
-// "Scroll slowly while I read", "keep zooming until I say stop". A part of live mode, so it is off unless ORBIT_LIVE_MODE=1.
+// "Scroll slowly while I read", "keep zooming until I say stop". A part of live mode, so it is off unless ORBIT_LIVE_MODE=1. ORBIT_SLOW_SCROLL=1 switches on the scrolling alone.
 public partial class Popup
 {
     volatile LiveLoop? glide;GlideWords glideWords=new("");GlideRequest? glided;IntPtr glidedIn;long glidedAt,glideSentence;long glideTail;
@@ -16,7 +16,7 @@ public partial class Popup
     async Task<string?> GlideTurn(string q,IntPtr target,CancellationToken token,Action<string> trace){
         var want=GlideRequest.Read(q);bool again=false;
         if(want==null && glided is {} last && glidedIn==target && Now-glidedAt<GlideMemory && GlideSteer.Read(q,true,last.Kind) is {Nudge:not 0,Stop:false,Done:false}){want=last;again=true;}
-        if(want==null)return null;
+        if(want==null || !LiveModeOn && want.Kind!="scroll")return null;
         if(target==0 && want.Kind!="volume")return "Which window? Click it first, then ask again.";
         cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
         if(!cancelKey)return "Another app is using the Esc key right now, so you couldn’t stop me with it. I didn’t start.";

@@ -158,6 +158,7 @@ public partial class Popup
         if(await PapersTurn(q,target,token) is string papers)return papers;
         if(JobPlan.Counts(q) && await PlanTurn(q,target,token,0) is string numbered)return numbered;
         if(await DirectTurn(q,cmd,target,open,token) is string direct)return direct;
+        if(await ScrollPlaceTurn(q,target,token) is string place)return place;
         if(await EverydayTurn(q,target,token) is string everyday)return everyday;
         if(FileRequest.Read(q,Desktop.Browser(target),DateTime.Now) is {} wanted){
             // "Find the newest file in Reports, make a copy and call it final": opening it would be less than half of that.

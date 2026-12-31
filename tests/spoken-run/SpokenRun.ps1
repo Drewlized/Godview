@@ -110,6 +110,13 @@ try{
     Set-Stub 'WindowsHardware.cs' 'public async Task<bool> SetRadio(bool wifi,bool on)' 'await Task.CompletedTask;Feature.Act("radio");return true;'
     Set-Once 'WindowsHardware.cs' '[DllImport("dxva2.dll",SetLastError=true)] static extern bool SetMonitorBrightness(IntPtr monitor,uint value);' 'static bool SetMonitorBrightness(IntPtr monitor,uint value){Feature.Act("brightness");return true;}'
     Set-Stub 'Scroll.cs' 'internal static string NavigateScroll(' 'token.ThrowIfCancellationRequested();Feature.Act(value);return "Scrolled.";'
+    # Places on a page: nothing is read and nothing moves.
+    if(Test-Path "$work/ScrollPlaceWindow.cs"){
+        Set-Stub 'ScrollPlaceWindow.cs' 'internal static bool OwnPlacesIn(nint h)' 'return false;'
+        Set-Stub 'ScrollPlaceWindow.cs' 'internal static bool WritingIn(nint h)' 'return false;'
+        Set-Stub 'ScrollPlaceWindow.cs' 'internal static string? PlaceEdge(' 'token.ThrowIfCancellationRequested();Feature.Act("scroll "+wish.To);return "At the top.";'
+        Set-Stub 'ScrollPlaceWindow.cs' 'internal static async Task<PlaceView?> ReadPlaces(' 'await Task.CompletedTask;return null;'
+    }
     Set-Stub 'DirectInput.cs' 'internal static bool InsertFocused(' 'ct.ThrowIfCancellationRequested();Feature.Act("type:"+text);return true;'
     Set-Stub 'Brain.cs' 'async Task<string> Generate(' 'await Task.CompletedTask;token.ThrowIfCancellationRequested();Feature.Act(route?"ask-ai-route":planner!=null?"ask-ai-planner":"ask-ai-chat");return route?Feature.Route:planner!=null?"{}":"Answer.";'
     Set-Once 'Brain.cs' 'public Task Prepare()=>' 'public Task Prepare()=>Feature.On?Task.CompletedTask:'

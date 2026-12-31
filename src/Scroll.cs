@@ -343,7 +343,9 @@ public static partial class Desktop
             point.Y is >=short.MinValue and <=short.MaxValue && renderer!=h &&
             GetAncestor(renderer,2)==h && GetClassName(renderer,name,name.Capacity)>0 &&
             name.ToString()=="Chrome_RenderWidgetHostHWND" &&
-            (role==ControlType.Document || role==ControlType.Group || role==ControlType.Pane || role==ControlType.Custom);
+            (role==ControlType.Document || role==ControlType.Group || role==ControlType.Pane || role==ControlType.Custom) &&
+            // Over a number, a slider or a list to choose from, the wheel would change its value. Then the page is moved without a wheel.
+            !ValueAt(h,point);
         check?.Invoke(false);
         RequireScrollLease(token);
         if(unpointed && browser){

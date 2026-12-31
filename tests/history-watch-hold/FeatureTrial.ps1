@@ -85,6 +85,13 @@ try{
     Set-Stub 'Actions.cs' 'private static void Open(string path)' 'Feature.Act("path:"+path);return;'
     Set-Stub 'WorkDisplay.cs' 'internal static async Task<string> PositionLaunch(' 'await Task.CompletedTask;return "";'
     Set-Stub 'Scroll.cs' 'internal static string NavigateScroll(' 'token.ThrowIfCancellationRequested();Feature.Act(value);return "Scrolled.";'
+    # Places on a page: nothing is read and nothing moves.
+    if(Test-Path "$work/ScrollPlaceWindow.cs"){
+        Set-Stub 'ScrollPlaceWindow.cs' 'internal static bool OwnPlacesIn(nint h)' 'return false;'
+        Set-Stub 'ScrollPlaceWindow.cs' 'internal static bool WritingIn(nint h)' 'return false;'
+        Set-Stub 'ScrollPlaceWindow.cs' 'internal static string? PlaceEdge(' 'token.ThrowIfCancellationRequested();Feature.Act("scroll "+wish.To);return "At the top.";'
+        Set-Stub 'ScrollPlaceWindow.cs' 'internal static async Task<PlaceView?> ReadPlaces(' 'await Task.CompletedTask;return null;'
+    }
     Set-Stub 'DirectInput.cs' 'internal static bool InsertFocused(' 'ct.ThrowIfCancellationRequested();Feature.Act("type:"+text);return true;'
     Set-Stub 'WindowControl.cs' 'async Task<string> RunWindowGoal(' 'await Task.CompletedTask;Feature.Act("window:"+request.Kind);return "Done.";'
     Set-Stub 'Brain.cs' 'async Task<string> Generate(' 'await Task.CompletedTask;token.ThrowIfCancellationRequested();return route?Feature.Route:planner!=null?"{}":"Answer.";'

@@ -26,13 +26,15 @@ static class World{
     internal static int Reads,Trigger;
     internal static Action? Event;
     internal static CancellationTokenSource Stop=new();
-    internal static void Read(){if(Sent.Count==0 && ++Reads==Trigger)Event?.Invoke();}
+    internal static int From;               // How many actions have to be sent before something happens.
+    internal static void Read(){if(Sent.Count==From && ++Reads==Trigger)Event?.Invoke();}
     internal static void Ready(){if(VoiceStop)throw new InvalidOperationException("I stopped before sending input while checking your interruption.");}
     internal static nint Under(Point p)=>Cover?.Contains(p)==true?Other:!Box.Contains(p) || !Screens.Any(s=>s.Bounds.Contains(p))?0:Browser && !SwapPage?Page:App;
 }
 namespace System.Windows{
     public readonly record struct Point(double X,double Y);
     public readonly record struct Rect(double Left,double Top,double Width,double Height){
+        public static readonly Rect Empty=new(0,0,-1,-1);
         public double X=>Left;public double Y=>Top;public double Right=>Left+Width;public double Bottom=>Top+Height;public bool IsEmpty=>Width<=0;
         public bool Contains(double x,double y)=>x>=Left&&x<=Right&&y>=Top&&y<=Bottom;
         public static Rect Intersect(Rect a,Rect b){double l=Math.Max(a.Left,b.Left),t=Math.Max(a.Top,b.Top);return new(l,t,Math.Min(a.Right,b.Right)-l,Math.Min(a.Bottom,b.Bottom)-t);}
@@ -42,7 +44,21 @@ namespace System.Windows.Automation{
     public sealed class ControlType(string name){
         public string ProgrammaticName=>"ControlType."+name;
         public static readonly ControlType Document=new("Document"),CheckBox=new("CheckBox"),RadioButton=new("RadioButton"),Edit=new("Edit"),Group=new("Group"),Pane=new("Pane"),Custom=new("Custom"),TabItem=new("TabItem"),ListItem=new("ListItem"),TreeItem=new("TreeItem"),MenuBar=new("MenuBar"),MenuItem=new("MenuItem"),Menu=new("Menu"),Button=new("Button"),
-            Hyperlink=new("Hyperlink"),Text=new("Text"),Image=new("Image"),Window=new("Window"),ComboBox=new("ComboBox"),SplitButton=new("SplitButton");
+            Hyperlink=new("Hyperlink"),Text=new("Text"),Image=new("Image"),Window=new("Window"),ComboBox=new("ComboBox"),SplitButton=new("SplitButton"),
+            Header=new("Header"),HeaderItem=new("HeaderItem"),Table=new("Table"),DataGrid=new("DataGrid"),DataItem=new("DataItem"),Spinner=new("Spinner");
+    }
+    public enum AutomationHeadingLevel{None,Level1}
+    public class NotCondition(Condition c):Condition{internal override bool Is(AutomationElement e)=>!c.Is(e);}
+    public class ScrollItemPattern(AutomationElement item){
+        public static readonly object Pattern="Into";
+        // Like many programs: only until the first line shows at the lower edge.
+        public void ScrollIntoView(){
+            World.Sent.Add("into");var page=World.Root.All().First(e=>e.Scrolls);
+            page.MoveBy(item.Area.Top-(page.Area.Bottom-40));
+        }
+    }
+    public class TextPattern{
+        public static readonly object Pattern="Text";public Text.TextPatternRange DocumentRange=>new();
     }
     public enum TreeScope{Element,Descendants,Subtree}
     public enum AutomationElementMode{None,Full}
@@ -68,7 +84,7 @@ namespace System.Windows.Automation{
         public bool HorizontallyScrollable=>false;public bool VerticallyScrollable=>true;
         public double HorizontalScrollPercent=>0;public double VerticalScrollPercent=>owner.Percent;public double HorizontalViewSize=>100;public double VerticalViewSize=>20;
         void Go(){World.Sent.Add("scroll");owner.Percent=50;}
-        public void SetScrollPercent(double h,double v)=>Go();
+        public void SetScrollPercent(double h,double v){World.Sent.Add("scroll");owner.MoveBy((v-owner.Percent)/100*owner.Area.Height*4);}
         public const double NoScroll=-1;
         public void Scroll(ScrollAmount h,ScrollAmount v)=>Go();
     }
@@ -80,7 +96,7 @@ namespace System.Windows.Automation{
     }
     public class AutomationElement{
         public static readonly object NameProperty="Name",IsOffscreenProperty="Off",IsEnabledProperty="On",BoundingRectangleProperty="Box",ControlTypeProperty="Type",
-            IsScrollPatternAvailableProperty="CanScroll",PositionInSetProperty="Pos",SizeOfSetProperty="Size";
+            IsScrollPatternAvailableProperty="CanScroll",IsPasswordProperty="Secret",HeadingLevelProperty="Level",IsTextPatternAvailableProperty="HasText",PositionInSetProperty="Pos",SizeOfSetProperty="Size";
         static int count;readonly int id=++count;
         public AutomationElement? Up;public List<AutomationElement> Kids=[];
         public string Label="";public bool Selected,Scrolls,Off,Disabled;public double Percent=20;public nint Handle;
@@ -93,7 +109,10 @@ namespace System.Windows.Automation{
         public int[] GetRuntimeId()=>[id];
         public AutomationElement Add(params AutomationElement[] kids){foreach(var k in kids){k.Up=this;Kids.Add(k);}return this;}
         public IEnumerable<AutomationElement> All()=>Kids.SelectMany(k=>k.All()).Prepend(this);
-        internal object? Get(object p)=>p switch{"Name"=>Label,"Off"=>Off,"On"=>!Disabled,"Box"=>Area,"Type"=>Kind,"CanScroll"=>Scrolls,"Sel"=>Selected,"VA"=>Scrolls,"HA"=>false,
+        public bool Heads;
+        // What is shown is a fifth of the page, so the page is five times as high as its window.
+        internal void MoveBy(double by){Percent=Math.Clamp(Percent+by/(Area.Height*4)*100,0,100);foreach(var k in Kids){k.Area=k.Area with{Top=k.Area.Top-by};k.Off=k.Area.Top>=Area.Bottom || k.Area.Bottom<=Area.Top;}}
+        internal object? Get(object p)=>p switch{"Secret"=>false,"HasText"=>false,"Level"=>Heads?AutomationHeadingLevel.Level1:AutomationHeadingLevel.None,"Name"=>Label,"Off"=>Off,"On"=>!Disabled,"Box"=>Area,"Type"=>Kind,"CanScroll"=>Scrolls,"Sel"=>Selected,"VA"=>Scrolls,"HA"=>false,
             "V"=>Percent,"VS"=>20.0,"H"=>0.0,"HS"=>100.0,_=>null};
         public object? GetCachedPropertyValue(object p,bool ignore=false)=>Get(p);
         public object? GetCurrentPropertyValue(object p){World.Read();return Get(p);}
@@ -102,8 +121,8 @@ namespace System.Windows.Automation{
         public object GetCurrentPattern(object p)=>TryGetCurrentPattern(p,out var v)?v:throw new InvalidOperationException("no pattern");
         public bool TryGetCurrentPattern(object p,out object v){
             World.Read();
-            v=(string)p=="Scroll"?new ScrollPattern(this):new SelectionItemPattern(this);
-            return (string)p=="Scroll"?Scrolls:Kind==ControlType.TabItem;
+            v=(string)p=="Into"?new ScrollItemPattern(this):(string)p=="Scroll"?new ScrollPattern(this):new SelectionItemPattern(this);
+            return (string)p=="Into"?true:(string)p=="Scroll"?Scrolls:Kind==ControlType.TabItem;
         }
         public AutomationElementCollection FindAll(TreeScope s,Condition c){World.Read();return new(All().Where(c.Is).ToList());}
         public static AutomationElement FromHandle(nint h){World.Read();return World.Root;}
@@ -114,6 +133,7 @@ namespace System.Windows.Automation{
         }
     }
 }
+namespace System.Windows.Automation.Text{public class TextPatternRange{public TextPatternRange? FindText(string s,bool back,bool any)=>null;public void ScrollIntoView(bool top){} public System.Windows.Rect[] GetBoundingRectangles()=>[];}}
 namespace DrewOrbit{
     internal sealed record Monitor(int Number,string Name,Rectangle Bounds,bool Primary);
     enum StopReason{None,NotInFront,YourInput,HeldKey,TargetChanged}
@@ -123,6 +143,7 @@ namespace DrewOrbit{
         internal static string Held(int key)=>"A key is held down.";
     }
     static class AssistantAddress{internal static string Body(string s)=>s;}
+    static class SkillFinder{internal static bool Turned(string s)=>false;}
     static class OwnBar{internal static nint Over(Point p)=>0;internal static bool StepAside(nint h)=>false;}
     static class Intent{internal static bool IsDiscussion(string s)=>false;}
     static class Actions{internal static string CommandText(string s)=>s;}
@@ -169,6 +190,11 @@ namespace DrewOrbit{
         sealed class NoScrollPatternException():InvalidOperationException(NothingScrolls);
         const string NothingScrolls="No visible scrollable area in this window.";
         static string PlainScroll(nint h,uint pid,Rectangle bounds,Activity idle,bool up,bool horizontal,bool small,bool smooth,ScrollStep? repeated,string expired,CancellationToken token,Action? before)=>throw new NoScrollPatternException();
+        static bool ValueAt(nint h,Point p)=>AutomationElement.FromPoint(new(p.X,p.Y)) is {} e && (e.Kind==ControlType.Spinner || e.Kind==ControlType.ComboBox);
+        static bool PageApp(nint h)=>false;
+        static bool InWindow(nint h,AutomationElement a)=>true;
+        static string Clean(string s,int most)=>s.Length>most?s[..most]:s;
+        static bool Sensitive(string s)=>false;
         static bool PreferPanel(System.Windows.Rect one,System.Windows.Rect other)=>one.Width*one.Height>other.Width*other.Height;
         static string AutomationClass(nint h)=>"";
         static bool FrontIsMenuOf(nint h)=>false;

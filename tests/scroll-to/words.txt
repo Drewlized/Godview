@@ -1,0 +1,56 @@
+# what is said	what it means: to:name@part, "?" when it may mean something else too, "-" when it is not about a place on the page
+scroll to the top	top
+go back to the top of the page	top
+take me back up to the top	top
+all the way up	top
+scroll all the way down	bottom
+scroll to the end of the article	bottom
+go to the end	bottom?
+scroll the list on the left to the bottom	bottom@left
+scroll the sidebar to the top	top@side
+scroll this box to the bottom	bottom@here
+scroll to the top here	top@here
+scroll down to the exports in the right panel	named:exports@right
+scroll halfway down	middle
+where I was reading	back
+jump back to where I left off	back?
+bring up the place where I change my PIN	-
+skip this section	next
+jump to the previous heading	previous
+show me the part where it talks about taxes	named:taxes?
+take me to the refunds section	named:refunds?
+# these belong to other ways
+scroll down	-
+scroll down a bit	-
+scroll up a little more	-
+a bit more	-
+keep scrolling	-
+keep scrolling slowly	-
+stop	-
+stop scrolling	-
+go to youtube	-
+go to the reviews	-
+go to settings	-
+take me to my mail	-
+skip to 2 minutes 30	-
+skip to the next video	-
+jump to the last tab	-
+scroll to cell B5	-
+scroll down and click buy	-
+scroll to the comments and read them	-
+never scroll to the bottom	-
+I can't scroll to the end	-
+did you scroll to the top	-
+I had to scroll to the bottom to find it	-
+she scrolled to the comments	-
+top	-
+the end	-
+move the window to the left	-
+move this to the top	-
+move the last paragraph to the top	-
+go to sleep	-
+get to work	-
+head to the kitchen	-
+turn the volume all the way down	-
+type scroll to the top	-
+put page numbers at the bottom	-

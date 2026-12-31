@@ -123,6 +123,13 @@ try{
     Set-Stub 'Desktop.cs' 'public static void Navigate(IntPtr h,string value,CancellationToken token)' 'token.ThrowIfCancellationRequested();SpokenProbe.Act(SpokenProbe.Nav(value));return;'
     Set-Stub 'Seen.cs' 'internal static string NavigateSeen(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act(SpokenProbe.Nav(value),"Done.");'
     Set-Stub 'Scroll.cs' 'internal static string NavigateScroll(' 'token.ThrowIfCancellationRequested();return SpokenProbe.Act(SpokenProbe.Nav(value),"Scrolled.");'
+    # Places on a page: nothing is read and nothing moves.
+    if(Test-Path "$work/ScrollPlaceWindow.cs"){
+        Set-Stub 'ScrollPlaceWindow.cs' 'internal static bool OwnPlacesIn(nint h)' 'return false;'
+        Set-Stub 'ScrollPlaceWindow.cs' 'internal static bool WritingIn(nint h)' 'return false;'
+        Set-Stub 'ScrollPlaceWindow.cs' 'internal static string? PlaceEdge(' 'token.ThrowIfCancellationRequested();return SpokenProbe.Act("nav:scroll "+wish.To,wish.To=="top"?"At the top.":"At the end.");'
+        Set-Stub 'ScrollPlaceWindow.cs' 'internal static async Task<PlaceView?> ReadPlaces(' 'await Task.CompletedTask;return null;'
+    }
     Set-Stub 'Navigation.cs' 'internal static string FollowResult(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act("page:"+goal,"Done.");'
     Set-Stub 'BrowserToolbar.cs' 'internal static string ToolbarAction(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act("page:"+verb,"Done.");'
     Set-Stub 'WebQuery.cs' 'internal static string GoogleInTab(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act("search:Google:"+text,"Searched.");'

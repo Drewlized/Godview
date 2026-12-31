@@ -22,12 +22,12 @@ public static partial class Desktop
     {
         [DllImport("user32.dll",EntryPoint="PostMessageW")] static extern bool Post(nint h,uint message,nint a,nint b);
         readonly nint window,page;readonly System.Drawing.Point at;readonly AutomationElement owner;readonly ScrollPattern scroll;readonly CancellationTokenSource life=new();
-        readonly bool browser;double units,line=36,seen=double.NaN;int steps,looks;volatile int edge;
+        readonly bool browser;double units,line=36,seen=double.NaN;int steps,looks;volatile int edge;volatile bool onValue;
         internal ScrollHand(nint h,CancellationToken token){
             window=h;browser=Browser(h);
             BeginScroll(token);
             try{(owner,at)=VisibleScroll(h,Bounds(h),token);}finally{EndScroll();}
-            scroll=(ScrollPattern)owner.GetCurrentPattern(ScrollPattern.Pattern);
+            scroll=(ScrollPattern)owner.GetCurrentPattern(ScrollPattern.Pattern);onValue=NearValue();
             // The part that draws the page takes tiny wheel steps, sent to it alone. The real wheel and pointer aren't used.
             var under=WindowFromPoint(at);var kind=new StringBuilder(128);
             if(browser && under!=h && GetAncestor(under,2)==h && GetClassName(under,kind,kind.Capacity)>0 && kind.ToString()=="Chrome_RenderWidgetHostHWND" &&
@@ -36,11 +36,13 @@ public static partial class Desktop
         }
         public double Least=>page!=0?1:browser?6:line; // Other programs move by whole lines.
         public bool Presses=>false;
+        // While the page moves, a number or a slider can pass under that spot. The wheel would change its value.
+        bool NearValue()=>new[]{0,-70,70}.Any(y=>{try{return ValueAt(window,new(at.X,at.Y+y));}catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException){return true;}});
         public bool Move(double by){
             if(edge==Math.Sign(by))return false;
             // Another window may lie over that spot, and the page may have been swapped for another one.
             if(TopAt(at)!=window || page!=0 && WindowFromPoint(at)!=page)throw Error("Something covers the page now, so I stopped.");
-            if(page!=0){
+            if(page!=0 && !onValue){
                 units-=by*1.2;int whole=(int)units;units-=whole;
                 if(whole!=0 && !Post(page,0x20A,(nint)(whole<<16),(nint)((at.X&0xffff)|(at.Y<<16))))throw Error("Windows didn’t take the scrolling, so I stopped.");
             }
@@ -70,6 +72,7 @@ public static partial class Desktop
                 int now=0;
                 try{double p=scroll.Current.VerticalScrollPercent;now=p>=99.99?1:p is >=0 and <=.01?-1:0;}catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or COMException){}
                 edge=now==before?now:0;before=now;
+                if(page!=0)onValue=NearValue();
             }
         }
         public void Dispose()=>life.Cancel();

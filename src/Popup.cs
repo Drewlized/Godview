@@ -936,7 +936,7 @@ public partial class Popup : Window
             if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && AbilitiesTurn(q,target)){
                 predictions.Reset();TraceStep("examples");return;
             }
-            if(LiveModeOn && !check && !fieldMode && !conversationOnly && !discussingName && request!=1 && Navigate.IsChecked==true && await GlideTurn(q,target,token,TraceStep) is string glideReply){
+            if(SlowScrollOn && !check && !fieldMode && !conversationOnly && !discussingName && request!=1 && Navigate.IsChecked==true && await GlideTurn(q,target,token,TraceStep) is string glideReply){
                 predictions.Reset();
                 Thread(q,glideReply);if(Live)Caption(glideReply);return;
             }

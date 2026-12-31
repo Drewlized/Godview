@@ -1,0 +1,33 @@
+# page	what a person says	where it has to land: the words on the page, top, bottom, middle, back, next, previous, or none
+shop	scroll to the prices	Plans and costs
+shop	scroll down to the reviews	Customer reviews (128)
+shop	jump to the shipping part	Delivery
+shop	go to the section about returns	Sending it back
+shop	back to the top	top
+shop	take me to the very bottom	bottom
+shop	keep going until you see the measurements	Size and weight
+shop	scroll down till you get to the phone number	Call us on 555 010 7788 or write to hello@fernhill.example
+shop	scroll to the chocolate cake	none
+recipe	skip the story and scroll to the ingredients	Ingredients
+recipe	scroll to step three	Step 3
+recipe	go down to the comments	42 Comments
+recipe	scroll up to where it says my grandmother	My grandmother made this every Friday, and I still do.
+recipe	scroll to the instructions	Method
+wiki	scroll to what it eats	Diet
+wiki	jump to the part about babies	Reproduction
+wiki	show me the section on where it lives	Distribution and habitat
+wiki	next section please	next
+wiki	go back to where I was reading	back
+wiki	scroll down to the sources	References
+manual	scroll to the warranty	7. Warranty
+manual	can you scroll to troubleshooting	6. When something is wrong
+manual	scroll to figure 1	Figure 1. The kettle and its base
+manual	scroll halfway down	middle
+manual	scroll to the table	Error lights
+forum	scroll to the accepted answer	Accepted answer
+account	scroll down to dark mode	Appearance
+account	scroll to delete account	Delete account
+course	scroll to how much it costs	Fees
+course	scroll down to week two	Week 2: Light and shadow
+course	don't scroll to the top	none
+course	how do I scroll to the bottom	none

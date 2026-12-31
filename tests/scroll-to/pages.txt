@@ -1,0 +1,128 @@
+# One made-up page after another. "= name", then what stands on it from top to bottom.
+# h heading, r named region, t text, i picture, b table, l link, u button. "*" is in view at the start.
+= shop
+*l	Home
+*l	Tents
+*l	Pricing
+*h	Fernhill Small Tent for two
+*t	Light enough for a long walk, and up in four minutes.
+*u	Add to basket
+i	The tent beside a lake
+h	What’s in the box
+t	One tent, eight pegs, two poles and a bag.
+h	Plans and costs
+t	Rent it from $12 a night or buy it for $189.
+h	Size and weight
+b	Dimensions
+t	Packed it is 42 cm long and weighs 1.9 kg.
+h	Customer reviews (128)
+t	“Stayed dry in a storm.” Four stars from Ana.
+h	Delivery
+t	Two to four working days. Islands take a week.
+h	Sending it back
+t	You have 60 days. We pay for the label.
+h	Questions people ask
+t	Can I stand up in it? Only if you are under 1.2 m.
+h	You may also like
+r	Footer
+l	Careers
+l	Privacy
+t	Call us on 555 010 7788 or write to hello@fernhill.example
+= recipe
+*h	Lentil soup with lemon
+*t	My grandmother made this every Friday, and I still do.
+*l	Jump to recipe
+t	Lemons were cheap the year we moved, so everything got lemon.
+i	A bowl of soup
+h	Ingredients
+t	200 g red lentils
+t	1 onion
+t	2 lemons
+h	Method
+t	Step 1
+t	Fry the onion until it is soft.
+t	Step 2
+t	Add the lentils and a litre of water.
+t	Step 3
+t	Squeeze in the lemon and serve.
+h	How long it keeps
+t	Three days in the fridge, two months in the freezer.
+h	Nutrition
+b	Per portion
+h	42 Comments
+t	Made it twice this week!
+h	Leave a reply
+= wiki
+*h	Harbour porpoise
+*t	The harbour porpoise is a small whale of cold coasts.
+*l	Contents
+h	Description
+i	Size next to a person
+h	Distribution and habitat
+t	It lives along the coasts of the North Atlantic and the Black Sea.
+h	Diet
+t	Herring, sprat and squid.
+h	Reproduction
+t	Calves are born between May and August.
+h	Threats
+h	Bycatch
+t	Gill nets are the main cause of death.
+h	Noise
+h	Conservation status
+h	See also
+h	References
+h	External links
+= manual
+*h	Model K2 Kettle
+*t	Please read all of it before the first use.
+h	1. Safety
+t	Never open the lid while it boils.
+h	2. Parts
+i	Figure 1. The kettle and its base
+h	3. First use
+h	4. Daily use
+h	5. Descaling
+t	Use white vinegar once a month.
+h	6. When something is wrong
+b	Error lights
+t	E3 means the base is wet.
+h	7. Warranty
+t	Two years from the day you bought it.
+h	8. Getting rid of the old one
+h	Declaration of conformity
+= forum
+*h	Best quiet keyboard for a shared office?
+*t	I share a room with three people.
+*r	Rules of this group
+t	Go for a scissor one.
+t	mika_77
+t	Accepted answer
+t	Get silent switches and put a mat below.
+h	Related questions
+h	Your answer
+u	Post
+= account
+*h	Settings
+*l	Profile
+h	Email notifications
+h	Language and region
+h	Connected apps
+h	Appearance
+h	Download your data
+h	Delete account
+u	Delete my account
+= course
+*h	Drawing for beginners
+*t	Six evenings, no talent needed.
+h	What you will learn
+h	Week 1: Lines
+h	Week 2: Light and shadow
+h	Week 3: Faces
+h	Your teacher
+t	Ines has painted for twenty years.
+h	Dates and places
+t	Tuesdays at 7 pm, Mill Street 4.
+h	Fees
+t	€140 with paper and pencils.
+h	How to sign up
+u	Book a seat
