@@ -114,6 +114,23 @@ internal static class RealTrial
             return list.ToArray();
         }
     },5000)??[];
+    static AutomationElement? Named(nint h,string name,bool all=false)=>(all?AutomationElement.RootElement:AutomationElement.FromHandle(h)).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,name));
+    internal static void PressNamed(string who,string name){
+        Quick(()=>{foreach(var h in WindowsOf(who))if(Named(h,name) is {} b && b.TryGetCurrentPattern(InvokePattern.Pattern,out var i))((InvokePattern)i).Invoke();return "";},3000);
+        System.Threading.Thread.Sleep(400);
+    }
+    /// <summary>"View|Rulers": opens that menu again and reads the tick from the program itself.</summary>
+    static bool Ticked(string who,string path)=>Quick(()=>{
+        var p=path.Split('|');
+        foreach(var h in WindowsOf(who)){
+            if(Named(h,p[0]) is not {} menu || !menu.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out var x))continue;
+            ((ExpandCollapsePattern)x).Expand();System.Threading.Thread.Sleep(600);
+            string on=Named(0,p[1],true) is {} entry && entry.TryGetCurrentPattern(TogglePattern.Pattern,out var t)?((TogglePattern)t).Current.ToggleState.ToString():"unknown";
+            ((ExpandCollapsePattern)x).Collapse();Log($"  {path} reads {on}");
+            return on=="On"?"yes":"";
+        }
+        return "";
+    },6000)=="yes";
     static string Written(nint h)=>Quick(()=>{
         var all=new StringBuilder();
         foreach(AutomationElement a in AutomationElement.FromHandle(h).FindAll(TreeScope.Subtree,new OrCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document)))){
@@ -121,6 +138,11 @@ internal static class RealTrial
             if(a.TryGetCurrentPattern(TextPattern.Pattern,out var t))all.Append(((TextPattern)t).DocumentRange.GetText(3000)).Append(" · ");
         }
         return all.ToString();
+    },5000)??"";
+    static string Marked(nint h)=>Quick(()=>{
+        foreach(AutomationElement a in AutomationElement.FromHandle(h).FindAll(TreeScope.Subtree,new OrCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document))))
+            if(a.TryGetCurrentPattern(TextPattern.Pattern,out var t) && string.Concat(((TextPattern)t).GetSelection().Select(r=>r.GetText(3000))) is {Length:>0} text)return text;
+        return "";
     },5000)??"";
     internal static string Focus()=>Quick(()=>{var a=AutomationElement.FocusedElement;return a==null?"nothing":a.Current.ControlType.ProgrammaticName.Replace("ControlType.","")+" “"+Cut(a.Current.Name??"",50)+"”";},1500)??"unknown";
     internal static string Cut(string s,int n)=>s.Length>n?s[..n]+"…":s;
@@ -136,11 +158,13 @@ internal static class RealTrial
             case "closed":return WindowsOf(value).Length==0;
             case "title":return WindowsOf(who).Append(front).Any(h=>Is(Title(h)));
             case "see":return Everything(who,front).Any(i=>!i.Off && Is(i.Name+(i.Value==""?"":" = "+i.Value)));
+            case "ticked":return Ticked(who,value);
             case "gone":return !Everything(who,front).Any(i=>!i.Off && Is(i.Name));
             case "text":return WindowsOf(who).Append(front).Distinct().Any(h=>Is(Written(h)));
             case "file":return Directory.EnumerateFileSystemEntries(Files,"*",SearchOption.AllDirectories).Any(f=>Is(Path.GetRelativePath(Files,f)));
             case "nofile":return !Directory.EnumerateFileSystemEntries(Files,"*",SearchOption.AllDirectories).Any(f=>Is(Path.GetRelativePath(Files,f)));
             case "focus":return Is(Focus());
+            case "sel":return WindowsOf(who).Any(h=>Is(Marked(h)));
             case "clip":return Is(clip);
             case "answer":return Is(answer);
             // VLC says in its menu whether it plays: the entry is called Pause while it does.
@@ -165,6 +189,7 @@ internal static class RealTrial
         }
     }
     internal static void Describe(string who){
+        Log("  numbers: "+Cut(string.Join(", ",Everything(who,GetForegroundWindow()).Where(i=>Regex.IsMatch(i.Name+i.Value,@"\d ?%")).Select(i=>$"{i.Kind} {Cut(i.Name,30)}={Cut(i.Value,30)}{(i.Off?" out of sight":"")}")),400));
         nint front=GetForegroundWindow();var all=Items(front);
         Log("  names in front ("+all.Length+" parts): "+Cut(string.Join(", ",all.Where(i=>!i.Off && i.Name!="").Select(i=>i.Kind+" "+Cut(i.Name,28)+(i.Value==""?"":"="+Cut(i.Value,20))).Distinct()),2500));
     }
@@ -179,6 +204,7 @@ public partial class Popup
         var window=new Popup();
         window.Loaded+=async(_,_)=>{
             try{await window.RunReal();}catch(Exception e){RealTrial.Log("FAIL harness "+e);}
+            RealTrial.Log("END real programs");
             Environment.Exit(0);
         };
         app.Run(window);
@@ -192,6 +218,7 @@ public partial class Popup
         Speak.IsChecked=false;Follow.IsChecked=false;Navigate.IsChecked=true;ListenEdges.IsChecked=false;
         for(long end=Now+30000;!Apps.CatalogReady && Now<end;)await Task.Delay(100);
         RealTrial.Log("installed list ready: "+Apps.CatalogReady);
+        Desktop.MenuTrace=x=>RealTrial.Log("  "+RealTrial.Cut(x,1500));
         int passed=0,total=0,unsure=0;
         // First everything without the model. Then the requests that needed it, with the smallest one on the processor.
         var later=new List<(string Process,string Start,RealTrial.Ask[] Asks)>();long deadline=long.MaxValue;
@@ -224,6 +251,8 @@ public partial class Popup
                             // A program that starts slowly: up to 25 more seconds for a window with that title.
                             case "until":for(int i=0;i<100 && !RealTrial.WindowsOf(who).Any(h=>Regex.IsMatch(RealTrial.Title(h),step[6..]));i++)System.Threading.Thread.Sleep(250);break;
                             case "wait":System.Threading.Thread.Sleep(3000);break;
+                            // A question inside the program that Esc doesn't close.
+                            case "press":RealTrial.PressNamed(who,step[6..]);break;
                             case "shut":foreach(var h in RealTrial.WindowsOf(step[5..]))RealTrial.Ask2Close(h);System.Threading.Thread.Sleep(1200);break;
                         }
                     });
@@ -232,6 +261,8 @@ public partial class Popup
                         await Task.Run(()=>{RealTrial.Start(start);for(int i=0;i<60 && !RealTrial.Front(who);i++)System.Threading.Thread.Sleep(500);System.Threading.Thread.Sleep(3000);RealTrial.Front(who);});
                         help=" (the test opened the program)";
                     }
+                    // A hosted computer can open a terminal of its own in the middle of a test. Only that one: the computer's own work can run in another.
+                    if(who!="windowsterminal")foreach(var stray in RealTrial.WindowsOf("windowsterminal").Where(h=>RealTrial.Title(h).EndsWith("wsl.exe",StringComparison.OrdinalIgnoreCase))){RealTrial.Log("  a stray terminal was put away");RealTrial.Ask2Close(stray);await Task.Delay(300);await Task.Run(()=>RealTrial.Front(who));}
                     await Task.Delay(350);
                     var front=RealTrial.GetForegroundWindow();string was=RealTrial.Title(front);
                     RealTrial.HadWindows=RealTrial.WindowsOf(who).Length;
@@ -258,7 +289,7 @@ public partial class Popup
                     long took=clock.ElapsedMilliseconds;string answer=Said();
                     string clip="";
                     if(ask.Expect.Contains("clip:"))try{clip=Clipboard.GetText();}catch(Exception){}
-                    bool ok=await Task.Run(()=>RealTrial.Reached(ask.Expect,who,()=>answer,()=>clip));
+                    bool ok=await Task.Run(()=>RealTrial.Reached(ask.Expect,who,()=>answer==first?answer:first+" / "+answer,()=>clip));
                     var change="unknown";
                     if(before!=null)try{change=(await Task.Run(()=>Desktop.SeeChange(front,before,-1000,-1000,default))).ToString();}catch(Exception){change="window gone";}
                     

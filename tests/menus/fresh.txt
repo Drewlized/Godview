@@ -1,0 +1,54 @@
+# Written before any of them was tried, in other words and partly for other programs. Not to be changed to make them pass.
+# Only the start of two programs was put right after the first run: GIMP's welcome window and LibreOffice's import questions stood in front.
+app | f-firefox | firefox | firefox.exe :: http://127.0.0.1:8123/menus
+click the more options button for city walk and pick rename | title:did rename city | esc
+go to file, export, png | title:did export png | esc
+right-click the recipe list link and hit copy link | clip:recipes-page | esc
+sort menu, size | title:did sort size | esc
+open the firefox menu and choose history | see:(?i)^(Recently closed|Clear recent|Manage history) | esc
+from the account menu pick settings | title:did settings | esc
+open the application menu, then more tools, then task manager | see:(?i)task manager|about:processes or title:(?i)task manager | esc
+
+app | f-gimp | gimp-3 | C:\Program Files\GIMP 3\bin\gimp-3.exe :: --no-splash $FILES\holiday.png
+open the image menu and choose scale image | title:(?i)scale image | until holiday;esc
+go to filters, blur, gaussian blur | title:(?i)gaussian | esc
+open the help menu and choose about | title:(?i)about | esc
+
+app | f-chrome | chrome | chrome.exe :: --no-first-run --no-default-browser-check --disable-search-engine-choice-screen http://127.0.0.1:8123/menus
+open the options for mountain hike and choose email it | title:did email mountain | esc
+under file choose new | title:did new | esc
+right click on the canvas then duplicate | title:did duplicate | esc
+open chrome's three dot menu and click bookmarks and lists, then bookmark manager | title:(?i)bookmarks | esc
+right click the page and select view page source | title:(?i)view-source | run chrome.exe :: http://127.0.0.1:8123/menus
+print from the chrome menu | see:(?i)^Print | esc
+
+app | f-explorer | explorer | explorer.exe :: $FILES
+right click pancakes and choose delete | answer:not see|can.t see | esc
+right click holiday and pick copy | look | esc
+right-click budget.csv and choose delete | answer:\? | esc
+right click recipes, choose open in new tab | look | esc
+open the view menu, then show, then hidden items | look | esc
+right click an empty area and choose properties | title:(?i)Trial Properties | esc
+
+app | f-notepad | notepad | notepad.exe :: $FILES\notes.txt
+turn off the status bar in the view menu | gone:^\s*Ln \d | esc
+turn on word wrap in the format menu | look | esc
+pick replace from the edit menu | title:^Replace or see:^Replace with | esc
+open the edit menu and choose fly to the moon | answer:(?i)no .fly to the moon | esc
+save as in the file menu | title:^Save As or see:^File name | esc
+
+app | f-libreoffice | soffice.bin | C:\Program Files\LibreOffice\program\soffice.exe :: --norestore --calc $FILES\..\budget.fods
+open the sheet menu and pick rename sheet | title:(?i)rename sheet | until budget;esc
+open data, then sort | title:(?i)^sort | esc
+click insert, function | title:(?i)function wizard | esc
+from the format menu choose number format, then percent | look | esc
+turn off the status bar in the view menu | look | esc
+
+app | f-obs | obs64 | C:\Program Files\obs-studio\bin\64bit\obs64.exe :: --disable-shutdown-check --disable-updater
+click tools, then plugin manager | title:(?i)plugin | esc
+right click scene and pick rename | look | esc
+under scene collection pick new | title:(?i)scene collection | esc
+
+app | f-vlc | vlc | C:\Program Files\VideoLAN\VLC\vlc.exe :: $FILES\song.wav
+pick preferences in the tools menu | title:(?i)preferences | esc
+go to media, open network stream | title:(?i)open media | esc
