@@ -111,6 +111,8 @@ public partial class Popup
     static bool MicrosoftMeant(string cmd,IntPtr target,DirectRequest asked)
     {
         if(DrewOrbit.Office.Microsoft)return false;
+        // Without LibreOffice nothing here can do it.
+        if(!LibreOffice.Installed)return true;
         bool Open(string app,string name)=>Desktop.AppOf(target)==app || Regex.IsMatch(Regex.Replace(cmd,"[\"“][^\"”]*[\"”]",""),@"\b(?:"+name+@")\b",RegexOptions.IgnoreCase) && Desktop.WindowsOf(app).Length>0;
         // "This sheet" is the one in Excel when Excel is open and Calc isn't in front.
         bool sheet=asked.Office.OfType<AcrossJob>().Any(a=>a.Kind is AcrossKind.Bring or AcrossKind.Rename || a.Sheet!=null) && DirectFront(target)!=FrontApp.Excel && Desktop.WindowsOf("excel").Length>0;

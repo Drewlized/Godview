@@ -45,8 +45,8 @@ internal sealed record Sheetful(string What,string[][] Cells,bool Titled)
 /// <summary>What the readers and planners of the programs share.</summary>
 internal static partial class Office
 {
-    /// <summary>LibreOffice has run on real Windows. Microsoft's programs have not, so they have a box of their own in Settings.</summary>
-    internal static bool Libre=Environment.GetEnvironmentVariable("ORBIT_OFFICE")=="1",Microsoft=Libre;
+    /// <summary>LibreOffice has run on real Windows and is on. Microsoft's programs have not, so they have a box of their own in Settings.</summary>
+    internal static bool Libre=Environment.GetEnvironmentVariable("ORBIT_OFFICE")!="0",Microsoft=Environment.GetEnvironmentVariable("ORBIT_OFFICE")=="1";
     internal static bool On{get=>Libre || Microsoft;set=>Libre=Microsoft=value;}
     internal static OfficeJob? Read(string cmd,FrontApp front)=>!On?null:
         WordRequest.Read(cmd,front) as OfficeJob??SlideRequest.Read(cmd,front) as OfficeJob;
