@@ -123,6 +123,7 @@ public partial class Popup
     async Task<string?> SplitRequest(string q,bool fromMic,int turn,bool click,CancellationToken token)
     {
         if(!SeveralThings.Maybe(q) || Sensitive(q))return null;
+        if(ShotRequest.Read(Actions.CommandText(q))!=null)return null; // "Take a picture of this and attach it" is one job.
         SentencePart[]? found;
         // From here on "stop" and other words must meet a task that is under way.
         State(2,"Thinking");

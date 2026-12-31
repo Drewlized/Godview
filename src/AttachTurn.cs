@@ -65,13 +65,13 @@ public partial class Popup
             default:return null;
         }
     }
-    async Task<string> AttachFile(string q,AttachAsk ask,CancellationToken token,bool click)
+    async Task<string> AttachFile(string q,AttachAsk ask,CancellationToken token,bool click,bool allowed=false)
     {
         windowsPrivate=true;
         var file=ask.File;IntPtr h=ask.Into.Window;
         string place=AttachWords.Place(ask.Into.Title),name=file.Name;
         if(files.Problem(file) is {} problem)return problem+" Nothing was attached.";
-        await AllowWindowsStep(q,ask.Question,"Attach",token,click);
+        if(!allowed)await AllowWindowsStep(q,ask.Question,"Attach",token,click);
         if(!await Task.Run(()=>Desktop.StillAt(ask.Into),token))return "That window changed since I asked, so I attached nothing. Go back to it and ask again.";
         await HandOver(h,token);
         IntPtr chooser=Desktop.FileWindow(h);
