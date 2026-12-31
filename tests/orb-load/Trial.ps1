@@ -32,10 +32,16 @@ $state=0;[void][Seen]::SHQueryUserNotificationState([ref]$state);"Windows says s
 Go 'rules' '--rules' 60;Check ($code -eq 0 -and $text -match 'PASS') 'the rules'
 Go 'as-shipped' @() 60;Check ($code -eq 2 -and $text -match "heat of the graphics card can't be read") 'without a readable card it does not start'
 $front=[Seen]::GetForegroundWindow()
-Go 'whole' @('--no-card','--seconds','2','--three') 470
-Check ($code -eq 0 -and $text -match 'DONE') 'it runs to the end by itself'
-Check ($text -match 'Display 3' -and $text -match 'Most of the drawing engine') 'all displays and the summary'
-Check ($text -cnotmatch 'NOTHING DRAWN|FAILED' -and ([regex]::Matches($text,'pictures/s')).Count -eq 53) 'every orb, opening and menu was drawn on the hidden desktop'
+$never=0;$lines=0;$drawn=$true;$ends=$true;$longest=0
+foreach($part in 1..5){
+  Go "part$part" @('--no-card','--seconds','3.5','--three','--part',"$part") 180
+  $ends=$ends -and $code -eq 0 -and $text -match 'DONE in';$never+=$seen;$longest=[Math]::Max($longest,$took)
+  $drawn=$drawn -and $text -cnotmatch 'NOTHING DRAWN|FAILED';$lines+=([regex]::Matches($text,'pictures/s')).Count
+}
+$seen=$never
+Check $ends 'all five parts run to the end by themselves'
+Check ($longest -lt 175) "each part takes less than three minutes, the longest $([int]$longest) s"
+Check ($drawn -and $lines -eq 57) "every orb, opening and menu was drawn on the hidden desktop ($lines lines)"
 Check ($seen -eq 0) 'no window was ever on the screen'
 Check ($front -eq [Seen]::GetForegroundWindow()) 'the window in front stayed the same'
 Go 'stopped' @('--no-card','--stop-after','15') 60
@@ -49,4 +55,14 @@ Go 'game' @('--no-card') 90 {param($t) if($t -gt 12 -and !$script:game){
   if($script:game){$s=0;[void][Seen]::SHQueryUserNotificationState([ref]$s);if($s -ne $script:last){$script:last=$s;Write-Host "state $s at $([int]$t) s"}}}
 if($game){Stop-Process -Id $game.Id -Force -ErrorAction SilentlyContinue}
 Check ($code -eq 1 -and $text -match 'full-screen program opened') "a full-screen program ends it, $([int]($took-$gameAt)) s after it was started"
+# A game in a window: any program from a shop's folder counts.
+$folder="$env:TEMP\steamapps\common\Demo";New-Item -ItemType Directory -Force $folder | Out-Null;Copy-Item "$env:SystemRoot\System32\PING.EXE" "$folder\demo.exe"
+$demo=$null
+Go 'window-game' @('--no-card') 90 {param($t) if($t -gt 12 -and !$script:demo){$script:demo=Start-Process "$folder\demo.exe" -ArgumentList '-n','60','127.0.0.1' -PassThru -WindowStyle Minimized;$script:demoAt=$t}}
+if($demo){Stop-Process -Id $demo.Id -Force -ErrorAction SilentlyContinue}
+Check ($code -eq 1 -and $text -match 'a game opened \(demo\)') "a game in a window ends it, $([int]($took-$demoAt)) s after it was started"
+# On a PC the order and the breaks count. Here the heat can't be read, so nothing starts either way.
+Remove-Item "$Folder/result-*.txt","$Folder/not-started.txt" -ErrorAction SilentlyContinue
+$p=Start-Process $exe -ArgumentList '--part','2' -PassThru -Wait
+Check ($p.ExitCode -eq 2 -and (Get-Content "$Folder/not-started.txt" -Raw) -match "part 1 hasn't ended well") 'the second part waits for the first'
 "$bad failed";exit $bad
