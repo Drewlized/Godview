@@ -76,10 +76,10 @@ public partial class Popup{
         var often=dayAnswers.GroupBy(a=>a.Kind).Where(g=>g.Count()>=90 || g.Key==Verdict.Yardstick).SelectMany(g=>g).OrderBy(a=>a.Round).ToList();
         var found=Verdict.Judge(samples,often,DayLimits);
         foreach(var (kind,(good,bad)) in dayKinds){
-            if(good==0)found.Add(new(kind,Outcome.TooShort,$"{kind}: never worked, so nothing is known about it"));
-            else if(bad>Math.Max(2,(good+bad)*.1))found.Add(new(kind,Outcome.Fail,$"{kind}: {bad} of {good+bad} did not work"));
+            if(good==0)found.Add(new(kind,Judged.TooShort,$"{kind}: never worked, so nothing is known about it"));
+            else if(bad>Math.Max(2,(good+bad)*.1))found.Add(new(kind,Judged.Fail,$"{kind}: {bad} of {good+bad} did not work"));
         }
-        if(micLeft)found.Add(new("microphone",Outcome.Fail,"a microphone stayed open after live voice ended"));
+        if(micLeft)found.Add(new("microphone",Judged.Fail,"a microphone stayed open after live voice ended"));
         var (lines,code)=Verdict.Report(found);
         foreach(string line in lines)DayLine(line);
         DayLine($"{dayRound} rounds in {total.Elapsed.TotalMinutes:0.0} minutes, microphone opened {DayMic.Starts} times");
