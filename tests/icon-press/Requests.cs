@@ -23,6 +23,8 @@ public partial class Popup{
             // One whole request. The question is the text that was shown, or nothing.
             async Task<(string Answer,string Asked,string Pressed,long Ms)> Request(string goal,bool yes=true,bool automatic=true,Func<Task>? whenAsked=null){
                 Navigate.IsChecked=automatic;
+                // The made-up model changes its mind about the same picture between two tests. The real one doesn't.
+                if(!Remembers)SmallIcon.Forget();
                 for(int i=0;i<20 && Desktop.Target(0)!=h;i++){try{Desktop.FrontForTest(h);}catch(InvalidOperationException){}await Task.Delay(100);}
                 int before=IconPress.Pressed().Length;string asked="";
                 using var stop=new CancellationTokenSource(TimeSpan.FromSeconds(40));

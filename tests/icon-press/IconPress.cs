@@ -53,7 +53,7 @@ static class IconPress{
         Front();Check(Desktop.Target(0)==h,"The made-up window is in front");
         if(Wide){using var all=new Bitmap(new MemoryStream(Convert.FromBase64String(Operator.Capture(h,true))));Check(SpotFinder.Parts(all.Width,all.Height).Length>1,"The window is wide enough to be shown in parts",all.Size.ToString());}
         var brain=(Brain)RuntimeHelpers.GetUninitializedObject(typeof(Brain));
-        async Task<Proposal?> Find(string goal){Front();Desktop.InspectFor(h,goal,out var seen);return await SmallIcon.Find(brain,h,goal,Operator.Capture(h),seen,default);}
+        async Task<Proposal?> Find(string goal){Front();SmallIcon.Forget();Desktop.InspectFor(h,goal,out var seen);return await SmallIcon.Find(brain,h,goal,Operator.Capture(h),seen,default);}
         async Task<string> Press(Proposal plan,string goal,Action? between=null){
             var spot=await Desktop.ReadSpot(h,plan.X,plan.Y,goal,default);
             if(spot.Problem!=null)return "refused: "+spot.Problem;
