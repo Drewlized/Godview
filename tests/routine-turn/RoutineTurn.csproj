@@ -8,7 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/Conditions.cs" Condition="Exists('../../src/Conditions.cs')" />
-    <Compile Include="../../src/RoutineTurn.cs;../../src/JobTurn.cs;../../src/JobEaseTurn.cs;../../src/SpeechCompletion.cs;../../src/Routine.cs;../../src/ShownJob.cs;../../src/JobEase.cs;../../src/JobRecorder.cs;../../src/JobStore.cs;../../src/JobPlayer.cs;../../src/JobResume.cs;../../src/JobWake.cs;../../src/JobSlots.cs;../../src/JobFiles.cs;../../src/ExplorerJobs.cs;../../src/ExplorerRequest.cs;../../src/DirectJobs.cs;../../src/FileRequest.cs;../../src/FileFinder.cs;../../src/InspectionGuard.cs" />
+    <Compile Include="../../src/RoutineTurn.cs;../../src/JobTurn.cs;../../src/JobEaseTurn.cs;../../src/SpeechCompletion.cs;../../src/Routine.cs;../../src/ShownJob.cs;../../src/JobEase.cs;../../src/JobRecorder.cs;../../src/JobStore.cs;../../src/JobPlayer.cs;../../src/JobResume.cs;../../src/JobWake.cs;../../src/JobSlots.cs;../../src/JobFiles.cs;../../src/ExplorerJobs.cs;../../src/ExplorerRequest.cs;../../src/InsideRequest.cs;../../src/DirectJobs.cs;../../src/FileRequest.cs;../../src/FileFinder.cs;../../src/InspectionGuard.cs" />
     <Compile Include="../../src/SpokenRepair.cs;../../src/PlainSpeech.cs;../../src/BarStory.cs;../../src/SpokenDictation.cs;../../src/Steering.cs;../../src/StopRequest.cs;../../src/Pointing.cs;../../src/QueuedControl.cs" />
   </ItemGroup>
 </Project>

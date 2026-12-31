@@ -179,3 +179,4 @@ namespace DrewOrbit
     class WindowsControl { internal static bool? YesNo(string s) => s.ToLowerInvariant() switch { "yes" => true, "no" => false, _ => null }; internal static bool Unclear(string s) => false; }
 }
 namespace Microsoft.Win32 { static class Registry { public static object? GetValue(string key, string? name, object? other) => other; } }
+namespace DrewOrbit { sealed record JobOpen; }
