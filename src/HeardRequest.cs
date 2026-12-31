@@ -44,6 +44,10 @@ internal static class HeardRequest
     /// <summary>"Turn the volume on" is nearly always a misheard "up". It stays when the live reader heard "on" too.</summary>
     internal static string VolumeUp(string careful,string live)=>
         Regex.IsMatch(live,@"\bon\b",RegexOptions.IgnoreCase)?careful:Regex.Replace(careful,@"(?<=\bturn (?:the |my )?volume )on(?=\W*$)","up",RegexOptions.IgnoreCase);
+    /// <summary>"And then God View, then open Notepad": only small words of a video are in front of the name, so the request begins after it.</summary>
+    internal static string AfterName(string text)=>Regex.Replace(text,@"^\W*(?:(?:and|then|so|yes|the|you|it'?s|okay)\b\W*){1,3}god(?:'?s)? ?view\b\W*(?:then\b\W*)?(?=\w)","Godview ",RegexOptions.IgnoreCase);
+    /// <summary>"Minimize crow." Nothing else that sounds like this has a window.</summary>
+    internal static string Chrome(string text)=>Regex.Replace(text,@"(?<=^\W*(?:minimi[sz]e|maximi[sz]e|restore|open|launch|switch to|go to) (?:google )?)(?:crow|crome|krome|chrom|crone)(?=\W*$)","Chrome",RegexOptions.IgnoreCase);
     /// <summary>A no, a stop or a correction in the first reading that the second one lost. It always counts.</summary>
     internal static bool LosesNo(string first,string again){
         static int Count(string text)=>EachWord(text).Count(w=>w is "no" or "nah" or "nope" or "not" or "dont" or "don" or "never" or "nevermind" or "wait" or "stop" or "stopped" or "stob" or "cancel" or "halt" or "hang" or "hold" or
