@@ -234,7 +234,7 @@ public partial class Popup
                 var questions=new List<string>();var clock=Stopwatch.StartNew();long first=0;
                 async Task Give(string words){
                     issuedAt=0;Run(words);await Task.Delay(30);
-                    for(long end=Now+200000;Now<end;await Task.Delay(40)){
+                    for(long end=Now+75000;Now<end;await Task.Delay(40)){
                         if(session==null)return;
                         if(mode==4 && consent is {Task.IsCompleted:false} && ConfirmRow.Visibility==Visibility.Visible){questions.Add("card: "+EverydayTrial.Cut(Answer.Text,200));await Task.Delay(300);Accept(this,new());await Task.Delay(200);}
                     }

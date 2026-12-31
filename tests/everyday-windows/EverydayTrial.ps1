@@ -28,7 +28,7 @@ $screens=Start-Process "$root/displays/IddSampleApp.exe" -PassThru -WindowStyle 
 $page=Start-Process pwsh -ArgumentList '-NoProfile','-File',"$PSScriptRoot/page.ps1" -PassThru -WindowStyle Hidden
 try{
   $run=Start-Process "$work/app/Godview.exe" -WorkingDirectory $out -PassThru
-  if(!$run.WaitForExit(([int]($env:TRIAL_MINUTES ?? 90)+15)*60000)){$run.Kill($true);Add-Content "$out/verification.txt" 'FAIL the test took too long'}
+  if(!$run.WaitForExit(([int]($env:TRIAL_MINUTES ?? 9)+2)*60000)){$run.Kill($true);Add-Content "$out/verification.txt" 'FAIL the test took too long'}
 }finally{Stop-Process $page,$screens -ErrorAction SilentlyContinue}
 Get-Content "$out/verification.txt" -Encoding utf8
 if((Get-Content "$out/verification.txt")[-1] -notlike 'END*'){throw 'The test did not finish'}

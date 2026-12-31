@@ -15,7 +15,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: ./tests/screens/Displays.ps1 -Build
+      # The driver is the same every time, so it is built once.
+      - id: kept
+        uses: actions/cache@v4
+        with:
+          path: displays
+          key: displays-${{ hashFiles('tests/screens/Displays.ps1') }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: ./tests/screens/Displays.ps1 -Build
         shell: pwsh
       - uses: actions/upload-artifact@v4
         with:
@@ -25,14 +32,16 @@ jobs:
   try:
     needs: displays
     runs-on: windows-2025
-    timeout-minutes: 95
+    timeout-minutes: 15
     strategy:
       fail-fast: false
+      # Other tests need computers, too.
+      max-parallel: 4
       matrix:
-        part: [0, 1, 2, 3, 4, 5]
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     env:
       TRIAL_MODEL: 4B
-      TRIAL_MINUTES: 60
+      TRIAL_MINUTES: 9
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,4 +56,10 @@ jobs:
       - shell: pwsh
         run: |
           Get-Content tests/everyday-windows/open.tsv,tests/everyday-windows/screens.tsv -Encoding utf8 | Set-Content all.tsv -Encoding utf8
-          ./tests/everyday-windows/EverydayTrial.ps1 -DisposableSession -Requests all.tsv -Part ${{ matrix.part }} -Parts 6
+          ./tests/everyday-windows/EverydayTrial.ps1 -DisposableSession -Requests all.tsv -Part ${{ matrix.part }} -Parts 12
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: result-${{ matrix.part }}
+          path: artifacts/everyday-windows/verification.txt
+          retention-days: 5
