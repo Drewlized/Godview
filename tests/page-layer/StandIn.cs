@@ -17,7 +17,7 @@ public static class Automation{public static bool Compare(AutomationElement? a,A
 public class AutomationElement{
     public static object IsDialogProperty=new(),IsOffscreenProperty=new();
     public AutomationElement Current=>this;
-    public string Name="",HelpText="",Url="";public bool IsEnabled=true,IsOffscreen,IsPassword,IsKeyboardFocusable,Dialog,Solid,PassThrough,Hidden,NoInvoke;public int Z;
+    public string Name="",HelpText="",Url="",ClassName="";public int ProcessId;public bool IsEnabled=true,IsOffscreen,IsPassword,IsKeyboardFocusable,Dialog,Solid,PassThrough,Hidden,NoInvoke;public int Z;
     public ControlType ControlType=ControlType.Group;public Rect BoundingRectangle;
     public AutomationElement? Up;public List<AutomationElement> Kids=new();
     readonly int id=++count;static int count;
@@ -71,6 +71,8 @@ public static partial class Desktop{
     static string Val(AutomationElement e)=>e.Url;static AutomationElement WebPage(nint h)=>Page;
     static Rectangle Bounds(nint h)=>new(0,0,1000,800);
     static nint TopAt(Point p)=>Foreign.Contains(p)?2:1;
+    // Nothing on this page is a toolbar of File Explorer.
+    static string ProcessName(uint pid)=>"browser";static nint WindowFromPoint(Point p)=>TopAt(p);static void GetClassName(nint h,StringBuilder name,int most){}
 }
 // GODVIEW's own small bar never lies over this page.
 internal static class OwnBar{internal static nint Over(Point p)=>0;internal static bool StepAside(nint bar)=>false;}

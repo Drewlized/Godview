@@ -94,7 +94,7 @@ public static partial class Desktop
                 idle.RequireUnchanged();guard();ct.ThrowIfCancellationRequested();
             }
             Commit();
-            AnnounceIndependent(p,ct);
+            AnnounceIndependent(p,ct,area:rect);
             if(!AccessibleButton(h,new Item(button,"Button",name,rect),Commit,ct,null)){
                 if(!button.TryGetCurrentPattern(InvokePattern.Pattern,out var invoke))throw Error("That browser control can’t be activated.");
                 Commit();((InvokePattern)invoke).Invoke();

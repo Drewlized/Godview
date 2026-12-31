@@ -420,6 +420,9 @@ internal static class SecondCheck
         new("notepad","Notepad","notepad"),new("paint","Paint","mspaint"),new("explorer","File Explorer","explorer"),new("blender","Blender","blender"),new("capcut","CapCut","capcut"),
         new("photoshop","Photoshop","photoshop"),new("premiere","Premiere","adobe premiere pro"),new("filezilla","FileZilla","filezilla")];
 
+    /// <summary>A program on the list above.</summary>
+    internal static bool KnowsProgram(string process)=>known.Any(a=>a.Processes.Contains(process,StringComparer.OrdinalIgnoreCase));
+
     static bool Names(Request q,string name)
     {
         var words=Split(name).Where(w=>w is not ("google" or "microsoft" or "adobe" or "windows" or "the" or "app")).ToArray();

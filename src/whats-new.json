@@ -1,0 +1,24 @@
+[
+  {"update":"5","things":[
+   {"say":"Use the jellyfish orb","does":"Changes the moving circle. There are five new ones.","scene":"answer","shows":"Orb: Jellyfish.","best":true},
+   {"say":"Play the opening","does":"Shows the picture that starts Godview. There are nine.","scene":"answer","shows":"Playing the threads.","best":true},
+   {"say":"Next menu style","does":"Changes how the window opens and closes.","scene":"answer","shows":"Menu style: Liquid.","best":true},
+   {"say":"Click Export and then Save","does":"Shows where it goes and what it presses.","scene":"click","shows":"Export"},
+   {"say":"What can I change?","does":"Tells you which settings you can change by talking.","scene":"answer","shows":"Answers, voice, mouse, look and more."}
+ ]},
+ {"update":"4","things":[
+    {"say":"Open Notepad, then make it bigger","does":"Knows what \"it\", \"there\" and \"again\" mean.","scene":"grow","shows":"Notepad","best":true},
+    {"say":"Move this over there","does":"Point at a window at \"this\" and at the new place at \"there\".","scene":"move","best":true},
+    {"say":"Make a folder called Taxes","does":"Works in File Explorer without clicking.","scene":"file","shows":"Taxes","best":true},
+    {"say":"Go on","does":"Continues an answer that was cut off.","scene":"answer","shows":"And the second reason is the price."}
+  ]},
+  {"update":"3","things":[
+    {"say":"Click Library and scrap that","does":"Clicks nothing, because you took it back.","scene":"stop","shows":"Library","best":true},
+    {"say":"Click Options","does":"Goes on at once when the button opens a box.","scene":"click","shows":"Options","best":true}
+  ]},
+  {"update":"2","things":[
+    {"say":"Set a timer for five minutes","does":"Counts down and tells you when it is over.","scene":"timer","shows":"5:00","best":true},
+    {"say":"Find the PDF I downloaded yesterday","does":"Looks through your files for you.","scene":"file","shows":"Invoice.pdf","best":true},
+    {"say":"Open Chrome and turn the volume down","does":"Does several things from one sentence.","scene":"several","shows":"Chrome|Volume down","best":true}
+  ]}
+]

@@ -46,7 +46,7 @@ try{
         icacls.exe $out /grant "*$($account.SID.Value):(OI)(CI)M" | Out-Null
         if($LASTEXITCODE){throw 'Cannot prepare the result folder'}
         (New-Object -ComObject Shell.Application).MinimizeAll();Start-Sleep 1
-        $start=[Diagnostics.ProcessStartInfo]::new("$work/app/DrewOrbit.exe")
+        $start=[Diagnostics.ProcessStartInfo]::new("$work/app/Godview.exe")
         $start.UseShellExecute=$false;$start.LoadUserProfile=$true;$start.UserName=$id;$start.Domain=[Environment]::MachineName
         $start.PasswordInClearText=$password;$start.WorkingDirectory=$out;$start.ArgumentList.Add('--verify-typed-paint')
         $p=[Diagnostics.Process]::Start($start)
@@ -70,7 +70,7 @@ try{
         $second=(New-Item -ItemType Directory "$work/second").FullName
         $env:GODVIEW_TRIAL_ADMIN='1'
         try{
-            $q=Start-Process "$work/app/DrewOrbit.exe" '--verify-typed-paint' -WorkingDirectory $second -PassThru
+            $q=Start-Process "$work/app/Godview.exe" '--verify-typed-paint' -WorkingDirectory $second -PassThru
             if(!$q.WaitForExit(300000)){$q.Kill($true);Write-Warning 'The second pass timed out'}
         }finally{$env:GODVIEW_TRIAL_ADMIN=$null}
         Show-Result $second 'file-explorer-as-runner'

@@ -81,7 +81,7 @@ public static partial class Desktop{
             if(!tab.Current.IsEnabled || tab.Current.IsOffscreen || TabName(tab.Current.Name)!=name ||
                Inside(tab) || TopAt(p)!=h || !Receives(tab,p))
                 return "The tab is covered or moved. I stopped.";
-            AnnounceIndependent(p,ct);
+            AnnounceIndependent(p,ct,area:tab.Current.BoundingRectangle);
             void Stable(){
                 Guard();CheckRow(selected);
                 if(Val(old)!=originalUrl || !tab.Current.IsEnabled || tab.Current.IsOffscreen || TabName(tab.Current.Name)!=name ||

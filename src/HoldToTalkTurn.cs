@@ -42,6 +42,7 @@ public partial class Popup{
         if(!IsVisible){
             bool activate=ShowActivated;
             try{ShowActivated=false;Show();}finally{ShowActivated=activate;}
+            MenuArrives(OpeningScore.MenuMoment.Show,true); // Silent: the microphone opens now.
         }
         voice.Held=true;
         Run(null);
