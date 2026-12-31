@@ -35,6 +35,16 @@ def keys(*codes):
     time.sleep(.1)
 def front(h):
     keys(win32con.VK_MENU);win32gui.SetForegroundWindow(h);time.sleep(.5)
+def shot(name):
+    try:
+        from PIL import ImageGrab
+        ImageGrab.grab().save(OUT/(name+".png"))
+    except Exception as e:print("  no picture",e)
+def draw(h):
+    l,t,r,b=win32gui.GetWindowRect(h);x,y=l+(r-l)//4,t+(b-t)//2
+    win32api.SetCursorPos((x,y));time.sleep(.2);win32api.mouse_event(2,0,0,0,0)
+    for i in range(20):win32api.SetCursorPos((x+5*i,y+3*i));time.sleep(.02)
+    win32api.mouse_event(4,0,0,0,0);time.sleep(.3)
 def clean():
     for n in("notepad.exe","mspaint.exe","calc.exe","win32calc.exe","calculatorapp.exe"):
         for h in of(n):subprocess.run(["taskkill","/f","/im",n],capture_output=True)
@@ -56,15 +66,25 @@ try:
     section("a clean Notepad closes at once")
     if h:=one("notepad.exe","Open Notepad"):
         ask("make it bigger");check(big(h),"it is maximized");ask("close it");check(not win32gui.IsWindow(h),"it closed without a question")
-    for n,text,dirty in(("notepad.exe","Open Notepad",lambda:[keys(ord(c)) for c in "KEEPME"]),("mspaint.exe","Open Paint",lambda:keys(win32con.VK_CONTROL,win32con.VK_SHIFT,ord("I")))):
+    for n,text in(("notepad.exe","Open Notepad"),("mspaint.exe","Open Paint")):
         section(f"unsaved work in {n}")
-        if h:=one(n,text):
-            front(h);dirty();time.sleep(.5);print("  title",win32gui.GetWindowText(h));ask("close it")
-            alive=win32gui.IsWindow(h);dialogs=[t for w,t in windows().values() if w==n];check(alive,"the window with unsaved work is still open");check(len(dialogs)>1 or not alive and False,"the app's own save question is open: "+" / ".join(dialogs))
-            if n=="notepad.exe" and alive:
-                # Cancel the question as a person would, then copy the text out.
-                keys(win32con.VK_ESCAPE);time.sleep(.5);front(h);keys(win32con.VK_CONTROL,ord("A"));keys(win32con.VK_CONTROL,ord("C"));time.sleep(.4)
-                got=subprocess.run(["powershell","-NoProfile","-Command","Get-Clipboard"],capture_output=True,text=True).stdout.strip();check("KEEPME" in got.upper(),"the typed word is still there: "+got[:40])
+        if not(h:=one(n,text)):continue
+        front(h)
+        if n=="notepad.exe":[keys(ord(c)) for c in "KEEPME"]
+        else:draw(h)
+        time.sleep(.5);shot(n+"-made")
+        def questions():return [w for w,(x,_) in windows().items() if x==n and w!=h]
+        def typed():
+            e=win32gui.FindWindowEx(h,0,"Edit",None);size=win32gui.SendMessage(e,win32con.WM_GETTEXTLENGTH,0,0)+1;b=ctypes.create_unicode_buffer(size)
+            ctypes.windll.user32.SendMessageW(ctypes.c_void_p(e),win32con.WM_GETTEXT,size,b);return b.value
+        # First without GODVIEW: the window's own X has to ask, or there is no unsaved work and the case proves nothing.
+        win32gui.PostMessage(h,win32con.WM_CLOSE,0,0);q=until(questions,4)
+        if not q:print("NOT TESTED the app has no unsaved work, its own X asks nothing: "+win32gui.GetWindowText(h) if win32gui.IsWindow(h) else "NOT TESTED its own X closed it");bad+=1;continue
+        front(q[0]);keys(win32con.VK_ESCAPE);until(lambda:not questions(),4);check(not questions() and win32gui.IsWindow(h),"the app's own X asked, and cancel keeps the window")
+        front(h);v=ask("close it");shot(n+"-asked");check(win32gui.IsWindow(h),"the window with unsaved work is still open");q=questions();check(bool(q),"the app's own save question is open")
+        if q:front(q[0]);keys(win32con.VK_ESCAPE);until(lambda:not questions(),4)
+        check(win32gui.IsWindow(h),"cancel keeps the window")
+        if n=="notepad.exe":check("KEEPME" in typed().upper(),"the typed word is still there: "+typed()[:40])
     section("said at once");ask("Open Notepad",0);ask("make it bigger");w=of("notepad.exe");print("  Notepad maximized:",[big(h) for h in w])
     section("minimize and undo")
     ask("Open Calculator",4);c=[h for h,(n,t) in windows().items() if t=="Calculator"];check(bool(c),"Open Calculator opens a window")
