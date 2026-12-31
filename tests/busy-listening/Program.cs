@@ -47,7 +47,7 @@ if (args.Contains("--half"))
                 while (arrived < 125) queue.Add(all.AsSpan(arrived++ * Packet, Packet).ToArray(), 0);
                 while (queue.Waiting > 0)
                 {
-                    var (pcm, _) = queue.Next(default)!.Value; read++; queue.Pace(now);
+                    var (pcm, _, _) = queue.Next(default)!.Value; read++; queue.Pace(now);
                     int gone = queue.TakeDropped();
                     if (gone > 0) { read += gone; begins = read * Packet; feed.Restart(); }
                     else feed.Push(pcm);
@@ -65,6 +65,20 @@ if (args.Contains("--half"))
         }
     Console.WriteLine(wrong == 0 ? "PASS half sentences" : "FAILED half sentences");
     Directory.Delete(link, true); Environment.Exit(wrong == 0 ? 0 : 1);
+}
+if (args.Contains("--began"))
+{
+    // Sound arrives as fast as it is spoken. The sentence must be dated to when its first sample was heard.
+    var pcm = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, short>(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "half", "open.s16"))).ToArray().Select(v => v / 32768f).ToArray();
+    var all = new float[24000].Concat(pcm).Concat(new float[24000]).ToArray(); int fed = 0; double worst = 9999; long from = Environment.TickCount64;
+    using var feed = new Streaming.Feed(engine, (words, final, samples) => {
+        if (!final || samples.Length == 0) return;
+        // Where these samples lie in what was fed.
+        int at = Enumerable.Range(0, Math.Max(1, fed - samples.Length + 1)).FirstOrDefault(i => all.AsSpan(i, Math.Min(samples.Length, 32000)).SequenceEqual(samples.AsSpan(0, Math.Min(samples.Length, 32000))) && samples.Any(v => v != 0), -1);
+        if (at >= 0) worst = Math.Abs(Streaming.Began - (from + at / 16)); Console.WriteLine($"   \"{words}\" began {Streaming.Began - from} ms, expected {at / 16} ms");
+    });
+    for (int i = 0; i + 512 <= all.Length; i += 512) { fed = i + 512; int wait = (int)(from + fed / 16 - Environment.TickCount64); if (wait > 0) Thread.Sleep(wait); Streaming.Late = Math.Max(0, -wait); feed.Push(all.AsSpan(i, 512).ToArray()); }
+    Console.WriteLine(worst < 120 ? "PASS start of a sentence" : "FAILED start of a sentence"); Environment.Exit(worst < 120 ? 0 : 1);
 }
 if (args.Contains("--start"))
 {

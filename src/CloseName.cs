@@ -16,6 +16,12 @@ internal static class CloseName
     static readonly HashSet<string> plain=[..("it this that these those them everything all tab tabs window windows page file files folder folders link video videos picture photo image settings setting display music song screen menu door browser desktop email mail inbox app apps program programs game games one first second third last next previous other here there again up down left right top bottom back home new").Split(' ')];
 
     internal static string Fix(string text,IReadOnlyCollection<string> names){
+        // "God view open notepads" names the app after GODVIEW's own name, however that was written.
+        string asked=AssistantAddress.Body(text);
+        if(asked!=text && Fix(asked,names) is var known){
+            if(known==asked)return text;
+            return (text.EndsWith(asked,StringComparison.Ordinal)?text[..^asked.Length]:"Godview, ")+known;
+        }
         if(text.Length>120 || Request.Match(text) is not {Success:true} m)return text;
         string said=m.Groups["name"].Value.Trim();
         string[] words=said.ToLowerInvariant().Split(' ',StringSplitOptions.RemoveEmptyEntries);

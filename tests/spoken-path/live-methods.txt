@@ -13,6 +13,8 @@ Live.cs|void AbortUnresolved(
 Live.cs|async Task ExpireStopHold(
 Live.cs|void ResetTurns(
 Live.cs|async Task OtherLanguage(
+Live.cs|bool JustStopped=>
+Live.cs|void StopOverRoom(
 Live.cs|void OnWords(
 Live.cs|static bool StopsSound(
 Live.cs|void QueueSpeakerFinal(
