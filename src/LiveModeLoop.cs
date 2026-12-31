@@ -252,9 +252,17 @@ internal sealed partial class LiveLoop
     }
 
     /// <summary>Remembers the pictures it saw and finds the one a voice meant.</summary>
+    /// <summary>Several pictures of one size that can be pressed, each at a place of its own. What was there during the pictures is no choice.</summary>
+    internal static List<LiveControl> Choices(IReadOnlyList<LiveControl> items,HashSet<Rectangle> standing){
+        var big=new List<LiveControl>();
+        // A picture inside a button of the same size is listed twice, and so is one inside another picture.
+        foreach(var c in items.Where(c=>c.Pressable && c.Enabled && c.Place.Width>=48 && c.Place.Height>=36 && c.Place.Height>c.Place.Width/4 && !standing.Contains(c.Place)))
+            if(!big.Any(o=>o.Place.IntersectsWith(Rectangle.Inflate(c.Place,-c.Place.Width/6,-c.Place.Height/6))))big.Add(c);
+        return big.Select(c=>big.Where(o=>Math.Abs(o.Place.Width-c.Place.Width)<=c.Place.Width/10 && Math.Abs(o.Place.Height-c.Place.Height)<=c.Place.Height/10).ToList()).Where(g=>g.Count>1).MaxBy(g=>g.Count)??[];
+    }
     sealed class RecallSkill(LiveLoop loop):LiveSkill(loop)
     {
-        readonly PictureMemory memory=new();LiveWords? wish;long wanted=-1,settled=-1,choseAt=-1,offered=-1;
+        readonly PictureMemory memory=new();HashSet<Rectangle> standing=[],latest=[];LiveWords? wish;long wanted=-1,settled=-1,choseAt=-1,offered=-1;
         internal override void Heard(LiveWords words){
             if(words.Began<choseAt)return;
             // The first voice sets the starting picture. A correction counts from the same one.
@@ -265,10 +273,14 @@ internal sealed partial class LiveLoop
             settled=Loop.Now;
         }
         internal override void See(LiveFrame frame,CancellationToken token){
-            if(memory.Look(new(frame)))Loop.note?.Invoke($"picture {memory.All.Count} from {memory.All[^1].From-Loop.started} ms");
             var now=Loop.listed;
+            if(memory.Look(new(frame))){
+                Loop.note?.Invoke($"picture {memory.All.Count} from {memory.All[^1].From-Loop.started} ms");
+                // The list can be ahead of the picture and already hold the choices, so the one from a picture earlier counts.
+                standing=latest;latest=now.Items.Select(i=>i.Place).ToHashSet();
+            }
             if(memory.All.Count<3 || now.At<=memory.All[^1].From+60 || now.At<=choseAt+100)return;
-            var choices=Choices(now.Items);
+            var choices=Choices(now.Items,standing);
             if(choices.Count<2){offered=-1;return;}
             Loop.useful=Loop.Now;
             // The list of controls can be ahead of the picture. Wait until both show the choices.
@@ -285,16 +297,12 @@ internal sealed partial class LiveLoop
             var area=PictureMatch.Changing(memory.All.Take(grid).Select(s=>s.View).ToList());
             if(area.IsEmpty){Forget(grid);return;}
             int hit=PictureMatch.Find(memory.All[target].View,area,frame,choices.Select(c=>c.Place).ToList(),out var far);
+            Loop.note?.Invoke($"choices {string.Join(" ",choices.Select(c=>$"{c.Kind} {c.Place.X},{c.Place.Y},{c.Place.Width}x{c.Place.Height}"))}");
             Loop.note?.Invoke($"area {area}, distances {string.Join(" ",far.Select(f=>f.ToString("0")))}");
             if(hit>=0 && !Loop.Click(choices[hit],token))return; // It tries again at the next look.
             Forget(grid);
         }
         void Forget(int grid){memory.Forget(grid+1);wish=null;wanted=-1;choseAt=Loop.Now;}
-        /// <summary>Several pictures of one size that can be pressed.</summary>
-        static List<LiveControl> Choices(IReadOnlyList<LiveControl> items){
-            var big=items.Where(c=>c.Pressable && c.Enabled && c.Place.Width>=48 && c.Place.Height>=36 && c.Place.Height>c.Place.Width/4).ToList();
-            return big.Select(c=>big.Where(o=>Math.Abs(o.Place.Width-c.Place.Width)<=c.Place.Width/10 && Math.Abs(o.Place.Height-c.Place.Height)<=c.Place.Height/10).ToList()).Where(g=>g.Count>1).MaxBy(g=>g.Count)??[];
-        }
     }
 
     /// <summary>Keeps an eye on one thing among lookalikes.</summary>

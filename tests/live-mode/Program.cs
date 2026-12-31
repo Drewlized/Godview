@@ -53,6 +53,12 @@ Check(LivePlan.Read(Json(press:"Print",then:"Halt",me:"Kim"),"You are Kim. Press
 Check(LivePlan.Read(Json(start:"Install"),ask) is {Start:""},"a first press the person never named is dropped");
 Check(LivePlan.Read(Json(),"Press Deal and Leave.")==null,"no voice in the request");
 foreach(string bad in new[]{"","[]","{}","null","{\"do\":\"format\"}","{\"do\":\"repeat\"}","not json"})Check(LivePlan.Read(bad,ask)==null,"bad answer: "+bad);
+{
+    LiveControl At(string kind,int x,int y,int w,int h)=>new(kind,"",new(x,y,w,h));
+    LiveControl[] show=[At("Image",300,200,600,400),At("Image",304,202,596,396),At("Button",20,20,60,40),At("Button",90,20,60,40)],grid=[At("Button",20,20,60,40),At("Button",90,20,60,40),At("Button",200,200,200,140),At("Image",202,201,196,138),At("Button",420,200,200,140),At("Button",640,200,200,140)];
+    Check(LiveLoop.Choices(show[..2],[]).Count==0,"one picture inside another isn't a choice of two");
+    Check(LiveLoop.Choices(grid,show.Select(c=>c.Place).ToHashSet()) is {Count:3} three && three.All(c=>c.Kind=="Button" && c.Place.Width==200),"the choices are the new pictures, each once");
+}
 Check(LivePlan.Read("""{"do":"recall","start":""}""","Sort my photos")==null,"recall without a voice");
 
 // ---- Pictures seen before, found again in another size
