@@ -96,7 +96,7 @@ int Draw(){
     return code;
 }
 async Task Measure(){
-    var places=Displays.All();if(args.Contains("--three") && places.Count==1)places=[places[0],places[0],places[0]];
+    var places=Displays.All();if(args.Contains("--three") && places.Count==1){var p=places[0];places=[p,..new[]{-1,1}.Select(n=>p with{Main=false,At=p.At with{X=p.At.X+n*p.At.W}})];}
     for(int i=0;i<places.Count;i++)Say($"Display {i+1}: {places[i].Name}");
     Say("");Say("Each line: this test's part of the card's drawing engine, and the same if the card ran at full speed. Then copying, the card's speed and power, this test's graphics memory, the processor (100 % is one core) and pictures a second.");
     await Line("nothing drawn",null,null,false);
@@ -114,7 +114,39 @@ async Task Measure(){
         try{await Case(OrbLooks.Of(OrbLooks.StarCloud),places[0],true,false,", lighter version");}finally{Gpu.StarTable=false;}
         await Case(OrbLooks.Of(OrbLooks.StarCloud),places[0],true,false,", again");
     }
+    if(!lost)await Openings(places);
     if(!lost){Say("");Say("Most of the drawing engine, as at full speed, big window, moving, display 1: "+string.Join(", ",heavy.OrderByDescending(h=>h.Value).Select(h=>$"{h.Key} {h.Value:0.0} %")));}
+}
+// The openings on all displays together, and the menu styles between the window in the corner and the small bar.
+async Task Openings(List<Displays.Place> places){
+    Say("");Say("Openings, all displays together, off the screen");
+    foreach(var o in DrewOrbit.Openings.All)await Opened(o,places,false);
+    await Opened(DrewOrbit.Openings.All.First(o=>o.Id=="threads"),places,true);
+    if(lost)return;
+    Say("");Say("Menu styles, opening and closing without a pause, display 1");
+    foreach(var style in DrewOrbit.Openings.Menus){
+        if(lost)return;
+        var window=Face(new Border{Width=8,Height=8,Background=Brushes.DimGray},places[0],true);
+        try{
+            window.Show();await Task.Delay(300);MenuDrawing.Rehearse(style);
+            using var film=new MenuFilm(style,window,places[0]);await Task.Delay(500);int turns=film.Turns;
+            await Line("menu, "+style.Title,null,null,false,()=>film.Pictures);
+            if(film.Turns<=turns)Say("  NOTHING DRAWN");
+        }finally{window.Close();}
+        await Task.Delay(500);
+    }
+}
+async Task Opened(Opening o,List<Displays.Place> places,bool brief){
+    if(lost)return;
+    using(var film=new Film(o,places,brief,noCard,Math.Max(length,3))){
+        var wait=Stopwatch.StartNew();while(!film.Ready && wait.Elapsed.TotalSeconds<(noCard?30:10))await Task.Delay(50);
+        long before=film.Pictures;string name=$"opening, {o.Title}{(brief?", short version":"")}";
+        if(film.Problem==null && !film.Heavy)await Line(name,null,()=>film.Problem!=null,false,()=>film.Pictures);
+        if(film.Problem is string bad)Say($"  FAILED: {name}: {bad}");
+        else if(film.Heavy)Say($"{name}: TOO HEAVY for this card, not played on. {film.Chosen}; {film.Took}");
+        else Say($"  {film.Chosen}; {film.Took}{(film.Pictures==before?"  NOTHING DRAWN":"")}");
+    }
+    if(!lost)await Task.Delay(1000);
 }
 // The same kind of window, size and see-through corners as GODVIEW's own, in the middle of that display.
 Window Face(FrameworkElement inside,Displays.Place at,bool big){

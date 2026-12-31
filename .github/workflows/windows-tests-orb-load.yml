@@ -1,16 +1,16 @@
 name: Graphics load of the orbs
 on:
   push:
-    branches: [windows-tests/orb-load]
+    branches: [windows-tests/orb-load-openings]
 permissions:
   contents: read
 concurrency:
-  group: windows-tests-orb-load
+  group: windows-tests-orb-load-openings
   cancel-in-progress: true
 jobs:
   test:
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
