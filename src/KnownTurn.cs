@@ -68,8 +68,13 @@ public partial class Popup{
     sealed record Glimpse(string Goal,IntPtr Window,long At,FastScreen Screen);
     // Kept only until the list is done, or is found to be none, and never longer than that: it holds words from the screen.
     Glimpse? glimpse;
+    FastNames? names;
+    // The question whether a longer text is a name or a headline, in NameAsk.cs. Without it such a request goes the ordinary way.
+    partial void NameAsker(ref Func<string,string,string,CancellationToken,Task<string>>? ask);
     FastPlanner WordPlanner(Desktop.FastDesk desk,string goal,IntPtr h){
         bool first=true;
+        Func<string,string,string,CancellationToken,Task<string>>? ask=null;NameAsker(ref ask);
+        if(ask!=null){if(names?.For(goal)!=true)names=new(goal,ask,TimeProvider.System);ask=names.Ask;}
         return new(async token=>{
             // A second plan is made because the window was not as expected, so that one needs a new reading.
             if(first && glimpse is {} had && had.Goal==goal && had.Window==h && Environment.TickCount64-had.At<GlimpseMs){first=false;return had.Screen;}
@@ -79,12 +84,12 @@ public partial class Popup{
             var mine=glimpse=new(goal,h,at,screen);
             _=Task.Delay(GlimpseMs,CancellationToken.None).ContinueWith(_=>Interlocked.CompareExchange(ref glimpse,null,mine),TaskScheduler.Default);
             return screen;
-        },null,Desktop.LastingEffect,TimeProvider.System,desk.Ways!=null);
+        },ask,Desktop.LastingEffect,TimeProvider.System,desk.Ways!=null);
     }
     // One press is enough when its button has to be looked for.
     static bool Several(FastPlanner planner,FastPlan? plan)=>plan is {Steps.Count:>1} || plan!=null && planner.Hidden;
 
-    // Before any model is asked. It only looks.
+    // Before the ordinary way asks its model. It only looks, and asks one short question when a name on the screen is longer than what was said.
     async Task<bool> KnownPresses(string goal,IntPtr h,CancellationToken token){
         if(!WordPlan(goal,h))return false;
         var idle=await Desktop.ReadyForRequest(token);

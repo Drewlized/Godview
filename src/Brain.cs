@@ -726,10 +726,13 @@ internal sealed class Brain : IDisposable
     // One pick from a list that the app made. Only the engine on this PC, because other providers don't read these grammars.
     internal Task<string> FastPick(string instructions,string prompt,string grammar,CancellationToken token)
         => Generate(prompt,null,_=>{},token,instructions,goal:prompt,offlineOnly:true,shape:new(220,grammar),pick:true);
+    // Name or headline? The 4B model knows that as well as the 8B (135 of 145 each, tried on 2026-12-31). The 2B calls nearly everything a name.
+    internal Task<string> FastKind(string instructions,string prompt,string grammar,CancellationToken token)
+        => Generate(prompt,null,_=>{},token,instructions,goal:prompt,offlineOnly:true,shape:new(8,grammar),pick:true,small:true);
     // Screen answers belong to the conversation, like any other reply. In memory only.
     internal void RememberScreen(string question,string answer)=>Remember(history,question,answer);
 
-    async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false,bool windows=false,AnswerShape? shape=null,bool pick=false)
+    async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false,bool windows=false,AnswerShape? shape=null,bool pick=false,bool small=false)
     {
         bool adaptive=Online==null && Profile=="Balanced";
         Interlocked.Increment(ref asked);reading?.Cancel();
@@ -760,7 +763,7 @@ internal sealed class Brain : IDisposable
             for(int again=0;;again++){
                 if(Online==null)wanted=Suited(chosen);
                 // Tried on 2026-12-30: 4B says yes to any name that shares a word.
-                if(pick && wanted is ("2B" or "4B"))throw new IOException("This choice needs the 8B model or a larger one.");
+                if(pick && (wanted=="2B" || wanted=="4B" && !small))throw new IOException("This choice needs a larger model.");
                 int seen=Volatile.Read(ref moves);
                 try{
                     var answer=await GenerateCore(prompt,picture,words=>{begun=true;stream(words);},token,planner,route,localFrame,wanted,offlineOnly,windows,shape,saved);
