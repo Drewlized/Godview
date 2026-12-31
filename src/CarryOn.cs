@@ -146,30 +146,6 @@ public static partial class Desktop
     }
 }
 
-public static partial class Desktop
-{
-    internal static string PlayerApp(nint h){try{return h==0?"":WindowsHardware.AppName(ProcessName(Check(h)));}catch(Exception e)when(e is InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception){return "";}}
-    /// <summary>The page's own play button, when Windows knows of no player. One press, and the button must turn over.</summary>
-    internal static string? PressPlayer(nint h,string action,CancellationToken ct,Action guard){
-        if(!Browser(h))return null;
-        try{
-            Focus(h);
-            AutomationElement[] Find(string what)=>Controls(WebPage(h),ControlType.Button).Where(b=>b.Current.IsEnabled && !b.Current.BoundingRectangle.IsEmpty && PlaybackLabel(b.Current.Name??"")==what).Take(3).ToArray();
-            var found=Find(action);
-            if(found.Length!=1 || !found[0].TryGetCurrentPattern(InvokePattern.Pattern,out _))return null;
-            guard();ct.ThrowIfCancellationRequested();RequireFocus(h);
-            if(PlaybackLabel(found[0].Current.Name??"")!=action)return null;
-            Press(found[0]);
-            for(int i=0;i<16;i++){
-                if(ct.WaitHandle.WaitOne(120))ct.ThrowIfCancellationRequested();
-                try{if(PlaybackLabel(found[0].Current.Name??"")!=action || Find(action).Length==0)return action=="play"?"Playing.":"Paused.";}
-                catch(ElementNotAvailableException){if(Find(action).Length==0)return action=="play"?"Playing.":"Paused.";}
-            }
-            return "I pressed the "+action+" button once, but nothing changed.";
-        }catch(Exception e)when(e is ElementNotAvailableException or COMException){return null;}
-    }
-}
-
 public partial class Popup
 {
     /// <summary>Null when the request doesn't carry on with something that is there.</summary>
@@ -189,14 +165,25 @@ public partial class Popup
         }
         if(CarryOn.Player(q) is {} player){
             // What plays in the window in front comes first, whatever the page calls its button and also in full screen.
-            string app=await Task.Run(()=>Desktop.PlayerApp(target),token);
+            var (app,title)=await Task.Run(()=>(Desktop.PlayerApp(target),target==0?"":Desktop.Name(target)),token);
             // "Play this" on a list of videos is the one at the mouse.
             if(!player.Sure && Desktop.VideoWindow(target))return null;
-            if(app!="" && await WindowsWork.Loaded(app,player.Action,token) is string played){Flow(traceId,"player "+player.Action);return played;}
-            await TaskCheckpoint(token);
-            var idle=Desktop.Measure();
-            var pressed=await Uncovered(target,token,()=>Desktop.PressPlayer(target,player.Action,token,()=>{idle.RequireUnchanged();RequireReadyToDispatch();})??"");
-            if(pressed!=""){Flow(traceId,"player button "+player.Action);return pressed;}
+            string? done=app==""?null:await WindowsWork.Loaded(app,player.Action,token,title);
+            string way="player ";
+            if(done==null){
+                // Another tab can be the one that Windows lists. The page in front comes before it.
+                bool playing=app!="" && await WindowsWork.Plays(app,token);
+                await TaskCheckpoint(token);
+                var idle=Desktop.Measure();
+                done=await Uncovered(target,token,()=>Desktop.PressPlayer(target,player.Action,token,()=>{idle.RequireUnchanged();RequireReadyToDispatch();},()=>idle=Desktop.Measure(),playing)??"");
+                way="player button ";
+                // The page stands still, so "pause" means what is heard from somewhere else.
+                if(done=="" || done==Desktop.AlreadyPaused && !await WindowsWork.Silent("pause",token))done=null;
+            }
+            if(done==null && app!=""){done=await WindowsWork.Loaded(app,player.Action,token);way="player in another tab ";}
+            // Nothing in front plays. Music or a film in another program is meant then. "Play the video" never starts music.
+            if(done==null && player.Sure && (player.Action=="pause" || !Regex.IsMatch(q,@"(?i)\b(?:videos?|vid|movie|film|clip|episode|trailer|youtube)\b")) && !await WindowsWork.Silent(player.Action,token)){done=await WindowsWork.Media(new("media",player.Action),token);way="player elsewhere ";}
+            if(done!=null){Flow(traceId,way+player.Action);return done;}
         }
         return null;
     }

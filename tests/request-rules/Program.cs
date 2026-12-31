@@ -436,6 +436,14 @@ bool Holds(string kind) => Method("CodeEditor", "HoldsFile")!.Invoke(null, ["Con
 Check(Holds("TabItem") && Holds("TreeItem") && !Holds("ListItem") && !Holds("MenuItem"), "a writing suggestion is not a file in VS Code");
 bool Titled(string title, string file) => Method("CodeEditor", "TitleNames")!.Invoke(null, [title, file]) is true;
 Check(Titled("app.js - Trial - Visual Studio Code", "app.js") && Titled("● app.js - Trial - Visual Studio Code", "app.js") && !Titled("myapp.js - Trial - Visual Studio Code", "app.js") && !Titled("app.json - Trial - Visual Studio Code", "app.js") && !Titled("Trial - Visual Studio Code", "app.js"), "a file counts as open in VS Code only by its whole name");
+// Play and pause buttons in the names and languages that players use. A title in the name doesn't change what the button does.
+string Reads(string? label) => (string)Call("PlayerNames", "Read", label)!;
+foreach (var (label, want) in new[] { ("Play (k)", "play"), ("Pause keyboard shortcut k", "pause"), ("Wiedergabe (k)", "play"), ("Pausa (k)", "pause"), ("Reproducir", "play"), ("Lecture (k)", "play"), ("再生（k）", "play"), ("一時停止", "pause"), ("Smotret", ""), ("Смотреть (k)", "play"), ("Play Video", "play"), ("play", "play"), ("Play/Pause", "both"), ("Play video: Red Mountain", "play"),
+    ("Play all", ""), ("Play Store", ""), ("Pause subscription", ""), ("Pause ads", ""), ("Play now and pay later", ""), ("Playlist", ""), ("Autoplay", ""), ("", "") })
+    Check(Reads(label) == want, $"The button “{label}” means “{want}”, got “{Reads(label)}”");
+bool Shows(string window, string media) => Call("WindowsDevices", "Shows", window, media) is true;
+Check(Shows("Red Mountain - YouTube - Google Chrome", "Red Mountain by Anna") && Shows("(3) Red Mountain! - YouTube", "Red Mountain") && !Shows("Trail shop - Google Chrome", "Red Mountain by Anna") && !Shows("Trail shop", ""), "Only the player that the window in front shows comes first");
+
 Console.WriteLine(failed == 0 ? "All request rule checks passed." : failed + " failed.");
 return failed;
 

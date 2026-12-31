@@ -168,11 +168,34 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
         }
         return await Send(choices.FirstOrDefault(p=>p.Can(action))??choices[0],action,token);
     }
+    internal static bool Shows(string window,string media)
+    {
+        static string Plain(string s)=>System.Text.RegularExpressions.Regex.Replace(s.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
+        string title=Plain(media.EndsWith('…')?media[..^1]:media),shown=Plain(window);
+        if(title.Length<2)return false;
+        // The artist can stand behind the title: "Red Mountain by Anna".
+        return shown.Contains(title) || title.LastIndexOf(" by ",StringComparison.Ordinal) is >1 and var by && shown.Contains(title[..by]);
+    }
+    internal async Task<bool> Plays(string app,CancellationToken token)
+    {
+        try{return (await hardware.Players(token)).Any(p=>p.App==app && p.State==PlayerState.Playing);}catch(Exception)when(!token.IsCancellationRequested){return false;}
+    }
+    /// <summary>Nothing that this could change: no player at all, or nothing to pause.</summary>
+    internal async Task<bool> Silent(string action,CancellationToken token)
+    {
+        try{var all=await hardware.Players(token);return all.Count==0 || action=="pause" && all.All(p=>p.State!=PlayerState.Playing);}catch(Exception)when(!token.IsCancellationRequested){return true;}
+    }
     /// <summary>Plays or pauses what this one app has loaded. Null when it has nothing, so the page's own button can be tried.</summary>
-    internal async Task<string?> Loaded(string app,string action,CancellationToken token)
+    internal async Task<string?> Loaded(string app,string action,CancellationToken token,string? window=null)
     {
         IWindowsPlayer[] players;
         try{players=(await hardware.Players(token)).Where(p=>p.App==app).ToArray();}catch(Exception)when(!token.IsCancellationRequested){return null;}
+        // A browser lists the tab that made sound last. With a window title, only what that window shows counts.
+        if(window!=null){
+            var shown=new List<IWindowsPlayer>();
+            foreach(var p in players)try{if(Shows(window,await p.Title(token)))shown.Add(p);}catch(Exception)when(!token.IsCancellationRequested){}
+            players=shown.ToArray();
+        }
         if(players.Length==0)return null;
         bool playing=players.Any(p=>p.State==PlayerState.Playing);
         if(action=="play" && playing)return "It’s already playing.";
