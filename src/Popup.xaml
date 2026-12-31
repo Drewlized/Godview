@@ -138,11 +138,11 @@
      <TextBlock x:Name="Question" Foreground="#8DAAC0" FontSize="14" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
      <TextBox x:Name="Answer" Grid.Row="1" FontSize="17" Foreground="#E7F3FB" BorderThickness="0" Background="Transparent" SelectionBrush="#30689C" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
      <Button x:Name="ReferenceLink" Visibility="Collapsed" Grid.Row="2" HorizontalAlignment="Left" Foreground="#78F4EA" Background="#16191B" Click="OpenCitation" Padding="10,5" Margin="0,4,0,0" MaxWidth="352"/>
-     <StackPanel x:Name="ConfirmRow" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0" Visibility="Collapsed">
-      <TextBlock x:Name="CodeHint" VerticalAlignment="Center" FontSize="12" Foreground="#FEC484" Margin="0,0,9,0"/>
-      <Button Content="Cancel" Click="Cancel" Margin="0,0,10,0"/>
-      <Button x:Name="Approve" Background="#FEC484" Foreground="#291805" Padding="14,7" FontWeight="SemiBold" Click="Accept" Focusable="False"/>
-     </StackPanel>
+     <DockPanel x:Name="ConfirmRow" Grid.Row="2" HorizontalAlignment="Right" Margin="0,6,0,0" Visibility="Collapsed">
+      <Button x:Name="Approve" DockPanel.Dock="Right" VerticalAlignment="Center" Background="#FEC484" Foreground="#291805" Padding="14,7" FontWeight="SemiBold" Click="Accept" Focusable="False"/>
+      <Button Content="Cancel" DockPanel.Dock="Right" VerticalAlignment="Center" Click="Cancel" Margin="0,0,10,0"/>
+      <TextBlock x:Name="CodeHint" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12" Foreground="#FEC484" Margin="0,0,9,0"/>
+     </DockPanel>
     </Grid>
    </Grid>
    <Grid Grid.Row="2" Margin="19,15,19,12" x:Name="Controls">
