@@ -539,4 +539,13 @@ FastResult Task_(Desk desk,Planner planner,FastNotes notes,CancellationToken tok
     Looks(right,d=>d.Rule=_=>FastMay.Ask,out desk,out r);
     Check(r.Why==FastWhy.Approval && desk.Pressed.Count==0,"and it needs the same yes as before");
 }
+// A window that changes without a signal, such as Settings
+{
+    FastResult Quiet(bool changes,out Desk desk){
+        var d=desk=new Desk();d.Show("Library",R(10,10,60,20));d.Show("Albums",R(10,60,60,20));d.On["Library"]=()=>{};d.On["Albums"]=()=>d.Change();d.Other=()=>changes && d.Pressed.Count==1;
+        var loop=new FastLoop(d,null,Lasting,d.Clock);return Play(d,()=>loop.Run("click library, then click albums",Plan(new FastStep("Library"),new FastStep("Albums")),new(),default));
+    }
+    Check(Quiet(true,out var desk).Finished && desk.Pressed.SequenceEqual(["Library","Albums"]),"other names on the screen count as a change");
+    Check(Quiet(false,out desk).Why==FastWhy.NoChange && desk.Pressed.SequenceEqual(["Library"]),"and without them it stops after the first press");
+}
 Console.WriteLine($"{passed} checks passed.");
