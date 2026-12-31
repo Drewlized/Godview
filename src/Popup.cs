@@ -101,6 +101,7 @@ public partial class Popup : Window
     {
         if(!check && !fieldMode)brain.Preferences=new ReplyMemory(Path.Combine(Folder,"memory-v2.bin"));
         InitializeComponent();
+        Desktop.EscapeOwner=PressEscape;Closed+=(_,_)=>Desktop.EscapeOwner=null;
         if(!check && !fieldMode){
             System.ComponentModel.PropertyChangedEventHandler motionChanged=(_,e)=>{
                 if(e.PropertyName is not (null or "" or nameof(SystemParameters.ClientAreaAnimation)))return;
