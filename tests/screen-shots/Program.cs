@@ -31,6 +31,11 @@ foreach(var (q,want) in new[]{
     ("make a short video of this and add it to the message","? / all > the message 5s"),
     ("put a short video of the animation in my reply","? / animation > my reply 5s"),
     ("record the screen for sixty seconds and attach it here","? / all > here 60s"),
+    ("record my screen for a minute and attach it","? / all > ? 60s"),("record this for half a minute and attach it here","? / all > here 30s"),("record Chrome for two minutes and put it in this email","chrome / all > this email 120s"),
+    ("take a screenshot of my budget sheet and put it in my reply","my budget sheet / all > my reply"),
+    // Pictures of something that isn't on the screen.
+    ("Add a picture of a cat to my presentation","none"),("insert an image of a sunset in my document","none"),("attach a photo of my cat to this email","none"),("add a video of a dog to my slide","none"),
+    ("take a picture of my dog and send it to the chat","none"),("put a picture of a chart in my document","none"),
     // Another job, a file that exists, or nothing at all.
     ("take a screenshot","none"),("take a screenshot of my left monitor","none"),("record my screen","none"),
     ("attach the latest screenshot","none"),("attach the picture of the dog to this email","none"),("attach my newest photo here","none"),
@@ -41,6 +46,9 @@ foreach(var (q,want) in new[]{
     ("record this meeting tomorrow and attach it to the invite","none"),("take a photo of both charts and attach it here","none"),
     ("I put a picture of the chart in my reply","none"),("write a caption for the picture of this chart in my reply","none"),
 })Check(Show(ShotRequest.Read(q))==want,$"“{q}” is {Show(ShotRequest.Read(q))}, not {want}");
+// A name that fits no window goes on to the others, unless the words say that it is on the screen.
+foreach(string q in new[]{"put a picture of the Eiffel tower on this slide","film the kids and send it to the chat","take a picture of the sunset and put it in my reply"})Check(ShotRequest.Read(q) is not {Screen:true},q+" may be about something else");
+foreach(string q in new[]{"put a screenshot of the budget in my reply","put a picture of the budget window in my reply","record this and attach it","put a picture of that map here"})Check(ShotRequest.Read(q) is {Screen:true},q+" is about the screen");
 // Neither reader takes the other's sentences.
 foreach(string q in new[]{"attach the latest screenshot to this email","attach my resume here","upload my newest photo here"})Check(ShotRequest.Read(q)==null && AttachRequest.Read(q,DateTime.Now)!=null,q+" is about a file");
 

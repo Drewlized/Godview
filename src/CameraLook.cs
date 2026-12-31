@@ -50,26 +50,7 @@ internal static class PaperLook
 {
     // How to look and how to switch off. Tests put their own pictures here, so they never need a camera.
     internal static Func<CancellationToken,Task<(Func<CancellationToken,Task<Bitmap>> Look,Func<ValueTask> Off)>> Eye=async token=>{var eye=await CameraEye.Open(token);return (eye.Look,eye.DisposeAsync);};
-    /// <summary>
-    /// Looks up to eight times, until two looks in a row read about the same and enough. The person needs a moment to hold it
-    /// still. Every picture is dropped right after it was read.
-    /// </summary>
-    internal static async Task<string[]> Read(Func<Bitmap,CancellationToken,Task<string[]>> read,CancellationToken token)
-    {
-        string[] best=[],before=[];
-        var (look,off)=await Eye(token);
-        try{for(int i=0;i<8;i++){
-            await Task.Delay(i==0?900:350,token);
-            string[] now;
-            using(var picture=await look(token))now=await read(picture,token);
-            if(Size(now)>Size(best))best=now;
-            // Steady: nearly as much as before, and no more to come.
-            if(Size(now)>=12 && Size(before)>0 && Math.Abs(Size(now)-Size(before))<=Math.Max(4,Size(now)/12))break;
-            before=now;
-        }}finally{await off();}
-        return best;
-        static int Size(string[] lines)=>lines.Sum(l=>l.Count(char.IsLetterOrDigit));
-    }
+    internal static Task<string[]> Read(TimeSpan limit,CancellationToken token)=>PaperWatch.Read(Eye,Words,limit,token);
     internal static async Task<string[]> Words(Bitmap picture,CancellationToken token)
     {
         var words=new List<DetailReader.Word>();

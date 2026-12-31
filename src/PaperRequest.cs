@@ -16,13 +16,15 @@ internal sealed record PaperRequest(string? List)
     const RegexOptions Plain=RegexOptions.CultureInvariant;
     const string Lead=@"^(?:(?:hey|ok|okay|so|um+|uh+|and|now|please|just|quickly|orbit|godview|can you|could you|would you|will you|help me|i want you to|i need you to|i would like you to|id like you to) )*";
     const string Thing=@"(?:paper|page|note|letter|recipe|receipt|card|list|label|menu|flyer|book|form|box|bottle|package|sign|bill|ticket|envelope|handwriting|thing)";
-    // "What I'm holding up", "this recipe in my hand", "the paper I'm showing you".
-    const string Held=@"(?:(?:what|whatever) (?:im|i am) (?:holding(?: up)?|showing(?: you)?)(?: (?:here|now|in my hands?|(?:up )?to (?:the|my) (?:camera|webcam)))*|what i have in my hands?|"+
-        @"(?:this|the|my|that)(?: [\p{L}\p{N}]+)? ?"+Thing+@"(?: (?:here|that|which))*(?: (?:(?:im|i am) (?:holding(?: up)?|showing(?: you)?)|in my hands?|(?:up )?(?:to|in front of|on|with|through|from|using) (?:the|my) (?:camera|webcam)|here|now))+|"+
+    // "What I'm holding up", "this recipe in my hand", "the paper I'm showing you". "Here" and "now" prove nothing: "read this
+    // page here" is about the screen, and so is "what I'm showing" while someone shares it.
+    const string Shows=@"(?:holding(?: up)?|showing you|showing(?= (?:it )?(?:up )?to (?:the|my) (?:camera|webcam)))";
+    const string Held=@"(?:(?:what|whatever) (?:im|i am) "+Shows+@"(?: (?:here|now|in my hands?|(?:up )?to (?:the|my) (?:camera|webcam)))*|what i have in my hands?|"+
+        @"(?:this|the|my|that)(?: [\p{L}\p{N}]+)? ?"+Thing+@"(?: (?:here|that|which))*(?: (?:(?:im|i am) "+Shows+@"|in my hands?|(?:up )?(?:to|in front of|on|with|through|from|using) (?:the|my) (?:camera|webcam)))+(?: (?:here|now))*|"+
         @"(?:this|that|it)(?: (?:in my hands?|(?:up )?(?:to|in front of|with|through|from|using|on) (?:the|my) (?:camera|webcam)))+)";
     static readonly Regex not=new(@"\b(?:dont|do not|never|when|whenever|every time|if|unless|until|later|tomorrow|photo|picture|video|record|call|meeting)\b",Plain);
     static readonly Regex reads=new(Lead+@"(?:read(?: me| out| aloud)?|look at|check|see|scan|tell me|whats|what is|what does|what do)(?: (?:out|aloud|me))? (?:"+Held+@"|(?:on|in) "+Held+@")(?: say| says| out| aloud| to me| for me| please)*$",Plain);
-    static readonly Regex asks=new(Lead+@"(?:what am i (?:holding(?: up)?|showing(?: you)?)|what does (?:this|the|my) "+Thing+@" (?:say )?(?:im|i am) (?:holding(?: up)?|showing(?: you)?)(?: say)?|(?:look|read it|read this) (?:through|with|using) (?:the|my) (?:camera|webcam))(?: say)?$",Plain);
+    static readonly Regex asks=new(Lead+@"(?:what am i "+Shows+@"(?: (?:here|now|in my hands?|(?:up )?to (?:the|my) (?:camera|webcam)))*|what does (?:this|the|my) "+Thing+@" (?:say )?(?:im|i am) "+Shows+@"(?: say)?|(?:look|read it|read this) (?:through|with|using) (?:the|my) (?:camera|webcam))(?: say)?$",Plain);
     const string Name=@"(?:(?:a|an|my|the|our)(?: new)? )?(?<name>(?:(?!list)[\p{L}\p{N}]+ ){0,2})list";
     static readonly Regex[] lists=[
         new(Lead+@"(?:make|create|write|start|get|give)(?: me)? "+Name+@" (?:from|out of|of|with|for|off) (?:the (?:ingredients|items|things|words) (?:in|on|of|from) )?"+Held+"$",Plain),

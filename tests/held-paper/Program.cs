@@ -18,6 +18,10 @@ foreach(var (q,want) in new[]{
     ("turn this page into a list","none"),("open the camera","none"),("turn on the camera","none"),("take a picture with my camera","none"),("camera settings","none"),
     ("don't read what I'm holding up","none"),("read it when I'm holding it up","none"),("what is the camera on this phone like?","none"),
     ("I'm holding up a line","none"),("what's holding up my download?","none"),("show me the list","none"),("add milk to my shopping list","none"),
+    // On the screen, or shown to others while the screen is shared.
+    ("read this page here","none"),("read the page here","none"),("look at this page here","none"),("what does this form here say","none"),("read this letter here","none"),("check this bill here please","none"),("look at the menu here","none"),
+    ("check the box here","none"),("check that box here","none"),("check the book here","none"),("make a list of the page here","none"),("turn this page here into a list","none"),("what am I showing","none"),("read what I'm showing","none"),("read this note now","none"),
+    ("read what I'm showing you","read"),("what am I showing you","read"),("read what I'm showing to the camera","read"),("read this letter I'm holding up here","read"),("read what I'm holding up now","read"),
     ("record what I'm holding up","none"),("read the note","none"),("look at this","none"),
 })Check(Show(PaperRequest.Read(q))==want,$"“{q}” is {Show(PaperRequest.Read(q))}, not {want}");
 
@@ -42,5 +46,33 @@ Rows("a paper held a little crooked",["2 cups flour","3 eggs"],W("2",10,10),W("c
 Rows("two columns",["a a","b","c","d","e","f"],W("a",10,10,20),W("a",35,10,20),W("b",10,40),W("c",10,70),W("d",400,10),W("e",400,40),W("f",400,70));
 Rows("nothing",[]);
 Check(PaperText.Say(["one","two"])=="one\ntwo" && PaperText.Say([string.Join(" ",Enumerable.Repeat("word",400))]).EndsWith("There is more on it."),"a long paper says that there is more");
+
+// ---- the camera goes off, whatever happens
+{
+    int offs=0;long offAt=0;var watch=System.Diagnostics.Stopwatch.StartNew();
+    Func<CancellationToken,Task<(Func<CancellationToken,Task<Sheet>>,Func<ValueTask>)>> Eye(Func<CancellationToken,Task<Sheet>> look,Func<Task>? opens=null,Func<Task>? closes=null)=>async _=>{
+        if(opens!=null)await opens();return (look,async()=>{Interlocked.Increment(ref offs);offAt=watch.ElapsedMilliseconds;if(closes!=null)await closes();});};
+    Task Never()=>new TaskCompletionSource().Task;
+    async Task<Sheet> Hangs(CancellationToken _){await Never();return new();}
+    Task<string[]> Words(Sheet s,CancellationToken _)=>Task.FromResult(new[]{"two cups of flour"});
+    async Task<string> Run(Func<CancellationToken,Task<(Func<CancellationToken,Task<Sheet>>,Func<ValueTask>)>> eye,int limit,int stopAt=0,Func<Sheet,CancellationToken,Task<string[]>>? read=null){
+        offs=0;offAt=0;watch.Restart();using var stop=new CancellationTokenSource();if(stopAt>0)stop.CancelAfter(stopAt);
+        try{return string.Join("|",await PaperWatch.Read(eye,read??Words,TimeSpan.FromMilliseconds(limit),stop.Token));}
+        catch(OperationCanceledException){return "stopped";}catch(InvalidOperationException e){return e.Message;}
+    }
+    string got=await Run(Eye(_=>Task.FromResult(new Sheet())),20000);Check(got=="two cups of flour" && offs==1,"read, and off once: "+got+" "+offs);
+    Check(Sheet.Open==0,"every picture is dropped: "+Sheet.Open);
+    got=await Run(Eye(Hangs),1500);Check(got==PaperWatch.TooLong && offs==1 && offAt is >=1400 and <2500,$"a look that never ends: off at the limit, {offAt} ms, {offs} times: {got}");
+    got=await Run(Eye(Hangs),20000,1300);Check(got=="stopped" && offs==1 && offAt is >=1200 and <2300 && watch.ElapsedMilliseconds<2500,$"“stop” while a look hangs: off after {offAt} ms: {got}");
+    got=await Run(Eye(_=>Task.FromResult(new Sheet())),1500,0,async(_,_)=>{await Never();return [];});Check(got==PaperWatch.TooLong && offs==1 && Sheet.Open==0,"a reading that never ends: "+got+" "+Sheet.Open);
+    got=await Run(Eye(_=>throw new InvalidOperationException("The camera stopped.")),20000);Check(got=="The camera stopped." && offs==1,"an error: "+got);
+    got=await Run(Eye(Hangs,null,Never),1200);Check(got==PaperWatch.Unsure && offs==1 && watch.ElapsedMilliseconds<4500,"it never says “off” when it can’t know: "+got);
+    // It comes on after everything is over.
+    var slow=new TaskCompletionSource();got=await Run(Eye(_=>Task.FromResult(new Sheet()),()=>slow.Task),700);Check(got==PaperWatch.TooLong && offs==0,"it doesn’t come on in time: "+got);
+    slow.SetResult();await Task.Delay(400);Check(offs==1,"and when it still comes on, it goes off again");
+    // A look that ends after the limit.
+    var gate=new TaskCompletionSource();got=await Run(Eye(async _=>{await gate.Task;return new Sheet();}),1200);gate.SetResult();await Task.Delay(300);Check(Sheet.Open==0,"a late picture is dropped too");
+}
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed==0?0:1;
+sealed class Sheet:IDisposable{internal static int Open;internal Sheet()=>Interlocked.Increment(ref Open);public void Dispose()=>Interlocked.Decrement(ref Open);}
