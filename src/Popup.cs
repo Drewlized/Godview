@@ -686,15 +686,18 @@ public partial class Popup : Window
                 q=PageSays.Request(q);
             }
             bool across=!mine && request==0 && AcrossTakes(q,target);
+            // One way through a menu is one request. In two, the menu would be closed again before the second.
+            var menu=!across && !check && !fieldMode && !conversationOnly && request!=1 && !AssistantAddress.Discussion(q) && !Intent.IsDiscussion(q)?MenuRequest.Read(Actions.CommandText(q)):null;
+            if(menu!=null && !mine && !await Task.Run(()=>Desktop.ShowsMenu(target,menu,token),token))menu=null;
             // Several presses in this window stay together, because a later button may only be there after an earlier one.
-            bool presses=!mine && !across && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) && await KnownPresses(q,target,token);
+            bool presses=menu==null && !mine && !across && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) && await KnownPresses(q,target,token);
             // "Open Chrome, go to YouTube and make it louder" runs as three requests, one after the other.
-            if(!mine && !across && !presses && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) &&
+            if(menu==null && !mine && !across && !presses && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) &&
                 await SplitRequest(q,fromMic,turn,windowsAsked.Click,token) is string firstPart){
                 mine=true;partList=parts;text=q=firstPart;TraceStep("several requests");
             }
             // "Head over to Amazon" is "go to Amazon". Only when the app doesn't know the first and does know the second.
-            else if(request==0 && !mine && !across && !check && !fieldMode && !conversationOnly && !AssistantAddress.Discussion(q) && !Sensitive(q) &&
+            else if(menu==null && request==0 && !mine && !across && !check && !fieldMode && !conversationOnly && !AssistantAddress.Discussion(q) && !Sensitive(q) &&
                 await Task.Run(()=>SeveralThings.Everyday(q,PartApp),token) is string usual){
                 text=q=asSaid.Form(usual);TraceStep("everyday words");
             }
@@ -890,6 +893,9 @@ public partial class Popup : Window
                 (!recover || recentMinimized?.Fresh(Environment.TickCount64)==true) && Desktop.WindowGoal(q) is {} windowGoal){
                 answer=await RunWindowGoal(windowGoal,target,token,traceId);
                 if(windowGoal.Kind!="reopen"){recentPage=priorPage;restoredLinks=contextLinks;}
+            }
+            else if(menu!=null && !discussingName && await MenuTurn(q,menu,target,token) is string chosen){
+                TraceStep("through a menu");answer=chosen;read=true;
             }
             else if(!check && !conversationOnly && !discussingName && request!=1 && LongerJobs.On && MouseWords.Read(cmd) is {} gesture && !Intent.IsDiscussion(q)){
                 answer=await MouseTurn(gesture,q,target,point,token,traceId);
