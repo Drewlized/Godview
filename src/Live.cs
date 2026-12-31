@@ -705,10 +705,10 @@ public partial class Popup
             return;
         }
         if(!final && mode==2 && session!=null && StopWords(words)){
-            // Only complete StopWords reach here. A second word in "cancel that" or
-            // "wait, stop" must not turn the same interrupt into a revocable preview.
-            string prefix=Regex.Match(Actions.CommandText(words).ToLowerInvariant(),
-                @"^(?:wait[,\s]+)?(stop|cancel)(?: (?:it|that|this))?$").Groups[1].Value;
+            // Preserve the final grammar's explicit task verbs, including their objects.
+            // CommandText also accepts conversational wrappers such as "go ahead and".
+            string prefix=StopRequest.InterruptVerb(words);
+            if(prefix=="")prefix=StopRequest.InterruptVerb(Actions.CommandText(words));
             if(possibleStop!=null && prefix=="")return;
             ReleaseStopHold();
             holdOwner=session;stopPrefix=prefix;holdStarted=Now;

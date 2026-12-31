@@ -1061,7 +1061,12 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(activeTalk.IsCancellationRequested && pendingTurns.Count==0 && session==null,
                     "Confirmed stop cancels active work and clears pending speech");
             }
-            foreach(string interruption in new[]{"cancel that","stop it","stop","cancel","wait stop","wait, stop"}){
+            foreach(string other in new[]{"stop the music","cancel my timer","don't cancel","type stop","how do I stop scrolling","stopwatch","cancel the third tab"})
+                Assert(StopRequest.InterruptVerb(other)=="" && !StopWords(other),"No task interruption from "+other);
+            foreach(var (interruption,verb) in new[]{
+                ("cancel that","cancel"),("stop it","stop"),("stop","stop"),("cancel","cancel"),("wait stop","stop"),("wait, stop","stop"),
+                ("stop scrolling","stop"),("cancel the current task","cancel"),("please stop everything","stop"),
+                ("abort this task","abort"),("halt","halt"),("stop now","stop")}){
                 using var finishingOwner=new CancellationTokenSource();
                 session=finishingOwner;State(2,"Acting");
                 pendingTurns.Enqueue(("synthetic follow-up",null,Now,phrase));
@@ -1069,11 +1074,11 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 var interimStop=possibleStop;
                 var firstHoldTime=holdStarted;
                 // Revisions from the comparison corpus, supplied here in synthetic order.
-                DeliverWords(StampDelivery(),interruption.StartsWith("cancel")?"counsel that":"weighed stop",false,[],default);
+                DeliverWords(StampDelivery(),verb=="cancel"?"counsel that":"weighed stop",false,[],default);
                 bool inputBlocked=false;
                 try{RequireReadyToDispatch();}catch(InvalidOperationException){inputBlocked=true;}
                 Assert(inputBlocked && StrongHold && possibleStop==interimStop && holdStarted==firstHoldTime &&
-                    stopPrefix==(interruption.StartsWith("cancel")?"cancel":"stop"),
+                    stopPrefix==verb,
                     "A revised interruption keeps input blocked without restarting its deadline: "+interruption);
                 var finalDelivery=StampDelivery();
                 var draining=FinishWithSpeech(finishingOwner);
