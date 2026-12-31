@@ -264,7 +264,7 @@ static partial class Program{
         foreach(string? root in new[]{Environment.GetEnvironmentVariable("USERPROFILE"),Path.GetDirectoryName(exe)}){var x=new FileSystemWatcher(root!){IncludeSubdirectories=true,InternalBufferSize=65536};void Add(object _,FileSystemEventArgs e){lock(changed)changed.Add(e.FullPath);}x.Created+=Add;x.Renamed+=(o,e)=>Add(o,e);x.Error+=(_,_)=>Say("  the watcher missed something");x.EnableRaisingEvents=true;watchers.Add(x);}
         try{
             Start();
-            foreach(var (name,job) in new(string,Action)[]{("enter",()=>{TwoStepMind();EmptyEnter();SlowTyping();}),("typed",Typed),("shortcut",Shortcut),("speed",Speed),("look",Look),("attach",Attaching),("upload",Uploading),("shots",Shots),("paper",Paper),("memory",Remembering),("draw",Drawing),("continue",Continuing),("behind",Behind),("steer",SteerByTyping),("mute",Muting),("first",FirstJob),("disk",()=>Disk(start,changed))}.Where(t=>args.Length<2 || args[1..].Contains(t.Item1))){
+            foreach(var (name,job) in new(string,Action)[]{("every",EveryTime),("enter",()=>{TwoStepMind();EmptyEnter();SlowTyping();}),("typed",Typed),("shortcut",Shortcut),("speed",Speed),("look",Look),("attach",Attaching),("upload",Uploading),("shots",Shots),("paper",Paper),("memory",Remembering),("draw",Drawing),("continue",Continuing),("behind",Behind),("steer",SteerByTyping),("mute",Muting),("first",FirstJob),("disk",()=>Disk(start,changed))}.Where(t=>args.Length<2 || args[1..].Contains(t.Item1))){
                 Say("== "+name);try{job();}catch(Exception e){Check(false,name+" stopped: "+e.GetType().Name+" "+e.Message);if(app.HasExited)Start();}
             }
         }catch(Exception e){Check(false,"stopped: "+e.Message);}

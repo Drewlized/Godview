@@ -691,6 +691,11 @@ public partial class Popup : Window
             // The bar gets its turn to draw first. What follows can keep this thread busy for a moment.
             // From here on another request waits for this one, and "stop" meets a task that is under way.
             if(!check && !fieldMode){State(2,"Thinking");await Dispatcher.Yield(DispatcherPriority.Loaded);token.ThrowIfCancellationRequested();}
+            // Before anything that would do the second half of the sentence now.
+            if(!mine && due==null && !check && !fieldMode && !conversationOnly && request!=1 && !AssistantAddress.Discussion(q) && await WheneverTurn(q,windowsAsked,token) is string wheneverReply){
+                predictions.Reset();TraceStep("every time");panel?.Leave(true);
+                Thread(q,wheneverReply);if(Live)Caption(wheneverReply);return;
+            }
             bool across=!mine && request==0 && AcrossTakes(q,target);
             // Several presses in this window stay together, because a later button may only be there after an earlier one.
             bool presses=!mine && !across && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) && await KnownPresses(q,target,token);
