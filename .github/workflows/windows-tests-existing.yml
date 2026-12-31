@@ -1,7 +1,7 @@
 name: Existing Windows tests
 on:
   push:
-    branches: [windows-tests/update-4-moved]
+    branches: [windows-tests/update-4-it]
 permissions:
   contents: read
 concurrency:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [moved]
+        group: [conversation]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,7 +32,7 @@ jobs:
         if: matrix.group == 'flow-switches-on'
         shell: pwsh
         run: foreach ($n in 'ORBIT_EDIT_TEXT', 'ORBIT_BEFORE_AFTER', 'ORBIT_LONGER_JOBS') { "$n=1" >> $env:GITHUB_ENV }
-      - run: dotnet run -c Release --project tests/risky-names -- artifacts/program
+      - run: dotnet run -c Release --project tests/in-front-again
       - name: Run
         shell: pwsh
         run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/Existing.ps1 -ScriptArgs "-Group ${{ matrix.group }}"
@@ -64,4 +64,4 @@ jobs:
         shell: pwsh
         run: python tests/windows-trial/conversation_real.py program
       - if: always()
-        run: python tests/windows-trial/conversation_real.py program 12
+        run: python tests/windows-trial/conversation_real.py program 24
