@@ -36,10 +36,11 @@ internal static class StandIn{
                 string how=How();
                 if(path=="/props"){Send(io,$"{{\"is_sleeping\":{(how=="resting"?"true":"false")}}}");continue;}
                 if(!path.EndsWith("completions")){Send(io,"{}");continue;}
-                if(how=="die")Environment.Exit(134);
+                // Only the graphics card fails. The processor answers the same question.
+                if(how=="die"){Behave("ok");Environment.Exit(134);}
                 if(how=="hang"){Thread.Sleep(-1);}
                 if(how=="refuse"){Send(io,"{}",400);continue;}
-                if(how=="compute error"){Send(io,"{\"error\":{\"code\":500,\"message\":\"Compute error.\"}}",500);continue;}
+                if(how=="compute error"){Behave("ok");Send(io,"{\"error\":{\"code\":500,\"message\":\"Compute error.\"}}",500);continue;}
                 if(how=="resting")Behave("ok");
                 Stream(io,Answer(body),how=="slow"?25:1);
             }
