@@ -588,8 +588,7 @@
       ],
       "how": "Choose Edit, Advanced Audio Properties. Sync Offset moves a sound in time.",
       "source": "text",
-      "checked": "page",
-      "tested": "github"
+      "checked": "page"
     },
     {
       "id": "obs.stats",

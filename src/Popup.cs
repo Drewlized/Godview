@@ -221,7 +221,11 @@ public partial class Popup : Window
         GetReadyToHear();
         PlayOpeningSoon();
     }
-    async Task Prepare(){try{await brain.Prepare();}catch{}}
+    async Task Prepare(){
+        // The first request would wait half a second for the list of skills.
+        if(!check && Desktop.FastDesk.SkillsOn)_=Task.Run(()=>SkillFinder.Possible("open my history"));
+        try{await brain.Prepare();}catch{}
+    }
     IntPtr Message(IntPtr hwnd,int message,IntPtr w,IntPtr l,ref bool handled)
     {
         // WM_MOUSEACTIVATE arrives before Orbit takes focus. Preserve the user's app,
@@ -597,6 +601,8 @@ public partial class Popup : Window
         EndTurn();Attach(request);ClearCard();
         using var current=new CancellationTokenSource();
         session=current;SteerableTask(text);
+        // An action whose time has come belongs to this turn alone, also when the turn waits before it gets there.
+        var due=dueAct;dueAct=null;
         var token=current.Token;
         int traceId=turn!=0?turn:-(++typedId);
         void TraceStep(string step)=>Flow(traceId,step);
@@ -730,7 +736,7 @@ public partial class Popup : Window
             if(picked==null)pick=null;
             // Half a sentence, "it" or "again" becomes the whole request first. Everything below sees only that.
             // A part of a longer sentence is already whole, and so is an action that waited for its time.
-            var follow=mine || dueAct!=null || picked!=null || check || conversationOnly || discussingName || request==1?null:await FollowTurn(q,target,windowsAsked,token,turn);
+            var follow=mine || due!=null || picked!=null || check || conversationOnly || discussingName || request==1?null:await FollowTurn(q,target,windowsAsked,token,turn);
             token.ThrowIfCancellationRequested();
             if(follow?.Reply is string recalled){
                 predictions.Reset();TraceStep("from the conversation");
@@ -738,7 +744,7 @@ public partial class Popup : Window
             }
             if(follow!=null){TraceStep("follow-up");q=originalRequest=follow.Request;}
             if(discussingName)predictions.Reset();
-            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && await WatchForTurn(q,target,windowsAsked,token) is string watchForReply){
+            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && due==null && await WatchForTurn(q,target,windowsAsked,token) is string watchForReply){
                 token.ThrowIfCancellationRequested();
                 predictions.Reset();TraceStep("watching for something");
                 Thread(q,watchForReply);if(Live)Caption(watchForReply);return;
@@ -747,7 +753,7 @@ public partial class Popup : Window
                 predictions.Reset();TraceStep("screen watch");
                 Thread(q,watchReply);if(Live)Caption(watchReply);return;
             }
-            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && await DelayTurn(q,target,windowsAsked,token) is string delayReply){
+            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && await DelayTurn(q,target,windowsAsked,token,due) is string delayReply){
                 token.ThrowIfCancellationRequested();
                 predictions.Reset();TraceStep("waiting request");
                 if(mine){bool ignored=true;delayReply=PartAnswered(delayReply,false,ref ignored);}
