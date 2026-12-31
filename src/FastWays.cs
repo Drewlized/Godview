@@ -17,7 +17,7 @@ public static partial class Desktop{
     // person, the window in front and "stop" are checked as for a press.
     internal sealed partial class FastDesk:IFastWays{
         const int SurveyMs=4000,MostRead=4000;
-        // Has its own switch. Without it a step that is not found goes back at once, as before.
+        // ORBIT_ANOTHER_WAY=0 switches it off. Without it a step that is not found goes back at once, as before.
         internal static readonly bool WaysOn=Environment.GetEnvironmentVariable("ORBIT_ANOTHER_WAY")!="0";
         internal IFastWays? Ways=>WaysOn?this:null;
         // True while a menu or tab is opened only to look. The reason for that press is the search itself.
