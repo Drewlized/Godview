@@ -28,6 +28,8 @@ internal sealed class StopEar(OnlineRecognizer decoder):IDisposable
     double leak=.02;string last="";int since,pause,stretch,spoken,calm;
     /// <summary>Is there anything that a stop could end? Without it this listener rests. Asked on the reading thread.</summary>
     internal static Func<bool>? Wanted;
+    /// <summary>Somebody said stop. It can be a loud TV, so it ends the task or the spoken answer and nothing else.</summary>
+    internal static Action? Said;
     /// <summary>One packet. Returns the words and their sound when a person said stop, otherwise null.</summary>
     internal (string Words,float[] Sound)? Push(float[] left,float[] sound,bool playing)
     {

@@ -403,8 +403,8 @@ internal sealed class Streaming : IDisposable
                     feed.Removing=removed && echo!.Playing;feed.Behind=queue.Behind;
                     feed.Push(pcm);
                     // A second listener knows only "stop", from sound in which nothing was turned down.
-                    if(ear!=null && !queue.Behind && ear.Push(echo!.Open,echo.Played,echo.Playing && !echo.Useless) is {} stop && once.Ear(Environment.TickCount64))
-                        callback(stop.Words,true,stop.Sound);
+                    if(ear!=null && !queue.Behind && ear.Push(echo!.Open,echo.Played,echo.Playing && !echo.Useless) is {} && once.Ear(Environment.TickCount64))
+                        StopEar.Said?.Invoke();
                 },ct).ConfigureAwait(false);
                 RequireCurrent();
                 throw new IOException("Microphone disconnected. Check Audio devices.");

@@ -25,6 +25,7 @@ partial class Popup{
             var did=new List<(int At,string What,string How)>();int now=0,seen=0;const long Start=1_000_000;int given=0;string by="usual";
             RoomStop.Wanted=()=>p.session!=null && p.mode is 2 or 3;
             RoomStop.Said=()=>desk.Post(_=>{if(p.session!=null){p.StopOverRoom();did.Add((now,"STOP","room"));}},null);
+            StopEar.Wanted=()=>p.session!=null && p.mode is 2 or 3 or 4;
             RoomStop.Log=null;Streaming.Feed.Ignored=null;
             void Give(string words,bool final,float[] samples){var stamp=p.StampDelivery();bool half=Streaming.Half,stopped=Streaming.Stopped;var open=token;desk.Post(_=>{if(open.IsCancellationRequested)return;if(stopped)p.roomStopped=Now;p.DeliverWords(stamp,words,final,samples,open,half:half);},null);}
             Streaming.Feed Open()=>new(engine,(words,final,samples)=>{if(ear!=null && !once.Main(words,final,Clock.Now))return;Give(words,final,samples);},
@@ -54,7 +55,7 @@ partial class Popup{
                 engine.Level.Apply(block,echo?.Playing==true);
                 clean.Process(block,removed?0:voice.OutputReference.Position);feed.Removing=removed && echo!.Playing;feed.Push(block);
                 engine.OverRoom?.Reading.Wait();Settle("usual");
-                if(ear!=null && ear.Push(echo!.Open,echo.Played,echo.Playing && !echo.Useless) is {} stop && once.Ear(Clock.Now)){Give(stop.Words,true,stop.Sound);Settle("ear");}
+                if(ear!=null && ear.Push(echo!.Open,echo.Played,echo.Playing && !echo.Useless) is {} && once.Ear(Clock.Now)){if(p.session!=null){p.StopOverRoom(true);did.Add((now,"STOP","ear"));}Settle("usual");}
             }
             feed.Dispose();ear?.Dispose();
             var used=new HashSet<int>();int stops=0,said=0,requests=0,asked=0;var how=new List<string>();var missed=new List<string>();
