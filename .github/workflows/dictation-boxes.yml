@@ -10,7 +10,7 @@ concurrency:
 jobs:
   boxes:
     runs-on: windows-2025
-    timeout-minutes: 26
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,7 +21,7 @@ jobs:
       - run: pwsh -NoProfile -File tests/dictation-windows/DictationTrial.ps1 -DisposableSession -OnlyBoxes
   writer:
     runs-on: windows-2025
-    timeout-minutes: 26
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:

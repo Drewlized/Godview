@@ -91,4 +91,4 @@ else{
     }
 }
 Console.WriteLine($"{n} dictations, {seconds/60:0.0} minutes: {wrong} of {total} words wrong ({100.0*wrong/total:0.0} %), {marks} of {exact} with marks and capitals ({100.0*marks/exact:0.0} %). Longest reading {longest:0.0} s.");
-sealed class Box:IDictationBox{internal string Text="";internal int Taken;public string? Before(int most)=>Text[Math.Max(0,Text.Length-most)..];public bool Touched()=>false;public void Write(string gone,string words){int back=gone.Length;Text=Text[..^back]+words;Taken+=back;}}
+sealed class Box:IDictationBox{internal string Text="";internal int Taken;public string? Before(int most)=>Text[Math.Max(0,Text.Length-most)..];public bool Touched()=>false;public bool? Selected=>false;public bool Write(string gone,string words){int back=gone.Length;Text=Text[..^back]+words;Taken+=back;return true;}}

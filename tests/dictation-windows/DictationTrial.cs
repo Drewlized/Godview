@@ -136,6 +136,10 @@ public partial class Popup
             // Google Docs doesn't tell what stands in front of the cursor, so there is no telling whether a space is missing.
             if(!app.Contains("Google Docs") && app!="Writer")await One("behind what was there","Dear Anna,","Dear Anna, I will be late. “Sorry” is the word…","I will be late.","“Sorry” is the word…");
             await One("long text","",string.Join(" ",Enumerable.Range(0,many).Select(i=>$"This is sentence {(char)('A'+i)} of a long letter.")),Enumerable.Range(0,many).Select(i=>$"This is sentence {(char)('A'+i)} of a long letter.").ToArray());
+            // One sentence far in front changes, and the next one still goes to the end.
+            string[] story=Enumerable.Range(0,many).Select(i=>$"This is sentence {(char)('A'+i)} of a long letter.").ToArray();
+            await One("a change of the second sentence","",string.Join(" ",story[..1].Append("We will see Bob there.").Concat(story[2..]).Append("Goodbye for now.")),[..story,"Change the second sentence to we will see Bob there.","Goodbye for now."]);
+            await One("the second sentence goes","",string.Join(" ",story[..1].Concat(story[2..]).Append("Goodbye for now.")),[..story,"Delete the second sentence.","Goodbye for now."]);
             // What the person typed or selected stays, whatever is corrected after it.
             async Task Theirs(string name,string want,Action act,bool behind=false){
                 for(bool once=true;once;)try{

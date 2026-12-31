@@ -219,6 +219,86 @@ public static partial class Desktop
             if(SendMessageTimeout(native,0xC2,1,lines?words.Replace("\n","\r\n"):words,2,1500,out _)==0)throw new DictationLeft("I couldn’t go on writing there.");
             input=Measure().At;return true;
         }
+        // The letters right in front of this place, but only when they are exactly these. Apps count line ends in their own way.
+        TextPatternRange? Grab(TextPatternRange end,string text){
+            var r=end.Clone();r.MoveEndpointByRange(TextPatternRangeEndpoint.End,r,TextPatternRangeEndpoint.Start);
+            int step=-text.Length;
+            for(int i=0;i<6;i++){
+                if(step!=0)r.MoveEndpointByUnit(TextPatternRangeEndpoint.Start,TextUnit.Character,step);
+                string there=Lines(r.GetText(-1));
+                if(there==text)return r;
+                step=there.Length-text.Length;if(step==0)return null;
+            }
+            return null;
+        }
+        /// <summary>Changes something further in front, by selecting it first. The cursor comes back behind the text.</summary>
+        public bool Change(string behind,string gone,string words){
+            if(Draws || Selected!=false || !lines && words.Contains('\n'))return false;
+            Require();RequireFocus(window);
+            if(native!=0){
+                string Raw(string t)=>!lines || rich?t.Replace('\n',' '):t.Replace("\n","\r\n");
+                int to=Chosen().To,end=to-Raw(behind).Length,start=end-Raw(gone).Length;if(start<0)return false;
+                bool There(int a,int b,string text){
+                    if(a==b)return text=="";
+                    Ask(0xB1,a,b);
+                    try{return texts?.GetSelection() is {Length:1} s && Lines(s[0].GetText(-1))==text;}catch(Exception e)when(Gone(e)){return false;}
+                }
+                if(!There(end,to,behind) || !There(start,end,gone) || Keys() is {} person && person.Count!=looked){Ask(0xB1,to,to);return false;}
+                Ask(0xB1,start,end);
+                if(SendMessageTimeout(native,0xC2,1,lines?words.Replace("\n","\r\n"):words,2,1500,out _)==0)throw new DictationLeft("I couldn’t go on writing there.");
+                int back=to-Raw(gone).Length+Raw(words).Length;Ask(0xB1,back,back);input=Measure().At;return true;
+            }
+            try{
+                if(texts?.GetSelection() is not {Length:1} at)return false;
+                if(Grab(at[0],behind) is not {} rest || Grab(rest,gone) is not {} old)return false;
+                if(Keys() is {} person && person.Count!=looked)return false;
+                bool Chose(){for(int i=0;i<25;i++){if(texts.GetSelection() is {Length:1} s && Lines(s[0].GetText(-1))==gone && (gone!="" || s[0].CompareEndpoints(TextPatternRangeEndpoint.Start,old,TextPatternRangeEndpoint.Start)==0))return true;Thread.Sleep(20);}return false;}
+                old.Select();
+                if(!Chose())return Return(behind)?false:throw new DictationLeft("I lost the place in the text, so I stopped writing.");
+                var keys=new List<Input>();
+                foreach(char ch in words){
+                    if(ch!='\n'){keys.Add(Key(0,4,ch));keys.Add(Key(0,6,ch));continue;}
+                    if(!plainEnter)keys.Add(Key(16));keys.Add(Key(13));keys.Add(Key(13,2));if(!plainEnter)keys.Add(Key(16,2));
+                }
+                if(words=="" && gone!=""){keys.Add(Key(8));keys.Add(Key(8,2));}
+                Typing?.Invoke();
+                if(GetForegroundWindow()!=window)throw new DictationLeft("You went to another window, so I stopped writing.");
+                var all=keys.ToArray();for(int i=0;i<all.Length;i++)all[i].Extra=(nint)DictationKeys.Mark;
+                Send(all);input=Measure().At;
+                // When the words are there, back to the end.
+                for(int i=0;i<250;i++){
+                    Thread.Sleep(20);
+                    if(Selected==false && After(behind) && (words=="" || Before(words.Length)==words))break;
+                }
+                if(!Return(behind))throw new DictationLeft("I changed it but lost the place in the text, so I stopped writing.");
+                return true;
+            }catch(Exception e)when(Gone(e)){
+                Texts();return Return(behind)?false:throw new DictationLeft("I lost the place in the text, so I stopped writing.");
+            }
+        }
+        // The text from the cursor on, as far as this goes.
+        TextPatternRange? Ahead(string text){
+            if(texts?.GetSelection() is not {Length:1} at)return null;
+            var r=at[0].Clone();r.MoveEndpointByRange(TextPatternRangeEndpoint.Start,r,TextPatternRangeEndpoint.End);
+            int step=text.Length;
+            for(int i=0;i<6;i++){
+                if(step!=0)r.MoveEndpointByUnit(TextPatternRangeEndpoint.End,TextUnit.Character,step);
+                string there=Lines(r.GetText(-1));if(there==text)return r;
+                step=text.Length-there.Length;if(step==0)return null;
+            }
+            return null;
+        }
+        bool After(string behind){try{return Ahead(behind)!=null;}catch(Exception e)when(Gone(e)){return false;}}
+        // Puts the cursor behind this text again. True also when it is there already.
+        bool Return(string behind){
+            for(int n=0;n<4;n++){
+                try{
+                    if(Ahead(behind) is {} r){r.MoveEndpointByRange(TextPatternRangeEndpoint.Start,r,TextPatternRangeEndpoint.End);r.Select();}
+                    for(int i=0;i<25;i++){if(Selected==false && Before(behind.Length)==behind)return true;Thread.Sleep(20);}
+                }catch(Exception e)when(Gone(e)){Texts();}
+            }
+            return false;
+        }
         (int From,int To) Chosen(){
             int from=0,to=0;
             return SendMessageTimeout(native,0xB0,ref from,ref to,2,1500,out _)==0?throw new DictationLeft("I couldn’t go on writing there."):(from,to);

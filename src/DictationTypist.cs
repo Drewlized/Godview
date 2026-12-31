@@ -16,6 +16,9 @@ internal interface IDictationBox
     bool Write(string gone,string words);
     /// <summary>The app draws its text itself and never tells it, but it surely takes every key, as Google Docs does.</summary>
     bool Draws=>false;
+    /// <summary>Changes these characters further in front. "Behind" stands between them and the cursor, which ends there
+    /// again. False, and nothing is done, when it isn't exactly so.</summary>
+    bool Change(string behind,string gone,string words)=>false;
 }
 
 // Makes the box match the dictated text with as few keys as possible. It only takes back characters that it
@@ -23,12 +26,14 @@ internal interface IDictationBox
 // what stands there stays, and the rest goes on from the cursor.
 internal sealed class DictationTypist(IDictationBox box)
 {
-    const int MostBack=900;
+    const int MostBack=900,Behindhand=120;
     string shown="",locked="",last="";bool doubt;
     internal int Typed{get;private set;}
     internal int Locks{get;private set;}
     /// <summary>How often a change was left out because it wasn't certain that only dictated text would go.</summary>
     internal int Kept{get;private set;}
+    /// <summary>It was left out only because it is too far in front for this app.</summary>
+    internal bool Far{get;private set;}
     void Blinded(){Locking?.Invoke("the box tells nothing"+(told?" any more":""));blind=true;Locks++;if(last!="")locked=last;shown="";doubt=false;}
     // What such an app turns into fewer letters by itself. Taking that back would reach the person's own text.
     static readonly System.Text.RegularExpressions.Regex shorter=new(@"\.\.|--|[-=<]>|<-|\((?:c|r|tm)\)|\d/\d",System.Text.RegularExpressions.RegexOptions.IgnoreCase|System.Text.RegularExpressions.RegexOptions.CultureInvariant);
@@ -64,7 +69,19 @@ internal sealed class DictationTypist(IDictationBox box)
         int same=0;while(same<now.Length && same<shown.Length && now[same]==shown[same])same++;
         if(same>0 && same<now.Length && char.IsLowSurrogate(now[same]))same--;
         if(doubt || shown.Length>0 && !Mine(shown.Length-same)){Lock(ref now,wanted,shown.Length>same);same=0;}
-        if(shown.Length-same>MostBack || box.Draws && shown.Length>same && shorter.IsMatch(shown[Math.Max(0,same-3)..])){Lock(ref now,wanted,true);same=0;}
+        // Only something further in front changes. Then the text behind it stays where it is.
+        string goal=now;
+        // New words may have come at the end in the meantime. They follow after the change.
+        if(shown.Length-same>Behindhand && now.IndexOf(shown[^Behindhand..],same,StringComparison.Ordinal) is >=0 and var p)goal=now[..(p+Behindhand)];
+        int alike=0;while(alike<goal.Length-same && alike<shown.Length-same && goal[^(alike+1)]==shown[^(alike+1)])alike++;
+        if(alike>0 && char.IsLowSurrogate(goal[^alike]))alike--;
+        Far=false;
+        if(alike>=Behindhand && box.Change(shown[^alike..],shown[same..^alike],goal[same..^alike])){
+            Typed+=Math.Max(0,goal.Length-alike-same);shown=goal;last=wanted[..(wanted.Length-now.Length+goal.Length)];ahead=60;fresh=40;doubt=!Settled();if(blind)doubt=false;
+            if(goal.Length<now.Length)Update(wanted);
+            return;
+        }
+        if(shown.Length-same>MostBack || box.Draws && shown.Length>same && shorter.IsMatch(shown[Math.Max(0,same-3)..])){Far=shown.Length-same>MostBack;Lock(ref now,wanted,true);same=0;}
         string add=now[same..];
         if(shown.Length==0 && locked.Length>0 && add.Length>0)add=Fit(add);
         int back=shown.Length-same;
@@ -83,7 +100,10 @@ internal sealed class DictationTypist(IDictationBox box)
         if(locked=="")return wanted;
         string rest;
         if(wanted.StartsWith(locked,StringComparison.Ordinal))rest=wanted[locked.Length..];
-        else rest=wanted[Behind(locked,wanted)..];
+        else{
+            // Something in the part that stays as it is was changed. That is left out, and what follows is found by its words.
+            int behind=Behind(locked,wanted);rest=wanted[behind..];locked=wanted[..behind];Kept++;
+        }
         // The first space was already fitted to the text in the box.
         if(shown.Length==0 || rest.Length==0)return rest;
         return shown[0]!=' '?rest.TrimStart(' '):rest[0]==' '?rest:" "+rest;
@@ -111,8 +131,8 @@ internal sealed class DictationTypist(IDictationBox box)
     internal static Action<string>? Locking{get;set;} // Only a test listens.
     void Lock(ref string now,string wanted,bool change){
         Locking?.Invoke($"doubt {doubt}, shown “{(shown.Length>60?shown[^60..]:shown)}”, there “{box.Before(60)}”, wanted {wanted.Length} letters");
-        Locks++;if(change)Kept++;
-        locked=last;shown="";doubt=hands=false;now=Rest(wanted);
+        Locks++;int kept=Kept;
+        locked=last;shown="";doubt=hands=false;now=Rest(wanted);Kept=change || Kept>kept?kept+1:kept;
         // What was changed further in front is settled now: it stays in the box as it is.
         locked=wanted[..(wanted.Length-now.Length)];
     }
