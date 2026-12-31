@@ -137,6 +137,11 @@ public partial class Popup
             job.Read(target,Desktop.Name(target),lines==""?tree:lines,DraftEvidence.Filter,q);
             return await Operate(q,target,token,traceId,going:job,first:new("open",app,0,0));
         }
+        if(WholeJob.Parts(q).Select(WholeJob.Sum).FirstOrDefault(s=>s!=null) is {} sum){
+            string worked="Worked out "+sum;
+            job.Read(-1,"Worked out","Text: "+sum);job.Did("read",worked);
+            return await Operate(q,target,token,traceId,done:[worked],going:job,first:WholeJob.WritesIn(q) is {} pad?new("open",pad,0,0):FirstStep(q));
+        }
         // The search itself needs no model and no hunt for the right box.
         if(WholeJob.LooksUp(q) is {} words && !Desktop.Sensitive(words)){
             if(Navigate.IsChecked!=true)await Review(q,$"Search Google for “{words}”?","Search",token);

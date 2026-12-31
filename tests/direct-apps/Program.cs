@@ -58,6 +58,13 @@ foreach(var (text,want) in new[]{
 })Same(Said(text),want,"files: "+text);
 Same(Said("Make a folder called X in Downloads and move the PDFs into it",FrontApp.Browser),"Create [X] in downloads + Move all PDF to @made","a folder in a named place says that files are meant");
 Same(Said("move the PDFs into it",FrontApp.Browser),"none","alone it may be about the page");
+foreach(var (text,want) in new[]{
+    ("Make folders called Photos and Papers in Downloads, put the pictures in Photos and the PDFs in Papers","Create [Photos|Papers] in downloads + Move all picture to Photos + Move all PDF to Papers"),
+    ("Make a folder called Best on my desktop, copy the two newest photos into it and open it","Create [Best] in desktop + Copy all picture newest 2 to @made + Open to @made"),
+    ("move the PDFs to Papers and the photos to Trip","Move all PDF to Papers + Move all picture to Trip"),
+    ("move the PDFs to Papers and the rest to Trip","none"),("make a folder called Trip and open Chrome","none"),("open it","none"),("make folders called A and B and open it","none"),
+    ("move the PDFs to Black and White","Move all PDF to Black and White"),("move the photos and the PDFs to Trip","none"),
+})Same(Said(text),want,"several folders: "+text);
 Same(Said("sort by date in File Explorer",FrontApp.Browser),"Sort by date down","File Explorer by name");
 Check(ExplorerRequest.BadName("a/b")!=null && ExplorerRequest.BadName("con")!=null && ExplorerRequest.BadName("..")!=null && ExplorerRequest.BadName("Taxes 2026")==null && ExplorerRequest.BadName("x\u202Etxt")!=null,"names that Windows can't use");
 
@@ -89,6 +96,16 @@ try{
         Same(File.ReadAllText(Path.Combine(down,"Invoices","Invoice 1.pdf")),"Downloads/a.pdf","in the order of the folder");
         Same(Names(down),"Invoices,Trip,notes.txt,photo.jpg","the rest stays");
     }
+    // Two new folders, and "Photos" is the new one, not the main Pictures folder.
+    foreach(nint front in new nint[]{7,99}){
+        const string sort="Make folders called Photos and Papers in Downloads, put the pictures in Photos and the PDFs in Papers";
+        Fresh();if(front==99)pc.Windows.Clear();
+        ExplorerJobs all=new(pc,front);for(int i=0;i<3;i++){var step=Plan(sort,all,i);Check(step.Question==null,"no question: "+step.Question);Check(Go(step).Complete,"sorted, step "+i);}
+        Same(Names(Path.Combine(down,"Photos"))+" "+Names(Path.Combine(down,"Papers"))+" "+Names(down)+" "+Names(Path.Combine(root,"Pictures")),"photo.jpg a.pdf,b.pdf,c.pdf Papers,Photos,Trip,notes.txt ","each in its folder");
+    }
+    {const string best="Make a folder called Best on my desktop, copy the newest photo into it and open it";
+        Fresh();ExplorerJobs all=new(pc,7);for(int i=0;i<3;i++)Check(Go(Plan(best,all,i)).Complete,"best, step "+i);
+        Same(Names(Path.Combine(desk,"Best"))+" "+string.Join(",",pc.Did),"photo.jpg open:Best","made, filled and opened");Check(File.Exists(Path.Combine(down,"photo.jpg")),"a copy leaves the photo");}
     Fresh();File.Delete(Path.Combine(down,"c.pdf"));{ExplorerJobs two=new(pc,7);Go(Plan(whole,two,0));var ask=Plan(whole,two,1);Check(ask.Question?.StartsWith("I found 2, not 3")==true && ask.Yes!=null,"another number is a question: "+ask.Question);
         Go(ask.Yes!());Check(Plan(whole,two,2).Reply?.Contains("2 files and 3 names")==true,"names and files must match");Same(Names(Path.Combine(down,"Invoices")),"a.pdf,b.pdf","so nothing is renamed");}
     Fresh("a.pdf","b.pdf");Check(Plan("name these b and c").Reply?.Contains("already there")==true,"a name in use is refused before anything changes");Check(Plan("name these x and x").Reply!=null,"the same name twice");Same(Names(down),"Trip,a.pdf,b.pdf,c.pdf,notes.txt,photo.jpg","nothing changed");

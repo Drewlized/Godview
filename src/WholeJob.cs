@@ -14,7 +14,7 @@ internal static class WholeJob
 {
     const RegexOptions Loose=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
     const string Polite=@"(?:(?:hey|so|ok|okay|well|now|just|please|also|orbit|god ?view|go ahead and|(?:can|could|would|will) you(?: please)?|i(?:'d| would) like you to|i (?:want|need) you to|i want to|let's|help me(?: to)?)[,\s]+)*";
-    const string Verb=@"(?:open|launch|start|make|create|move|put|copy|paste|name|rename|call it|draw|paint|sketch|write|type|save|fill|add|find|look (?:up|for|at)|search|go to|go into|head to|switch to|turn (?:on|off|it)|set|change|replace|select|choose|pick|click|press|check|uncheck|sort|zip|compress|extract|unzip|download|export|insert|attach|close|remove|delete|play|show|scroll|take|crop|resize|rotate|enter|complete|update|collect|gather|combine|merge|send|email|reply|tell me|read|note|list|summari[sz]e|translate|print)";
+    const string Verb=@"(?:open|launch|start|make|create|move|put|copy|paste|name|rename|call it|draw|paint|sketch|write|type|save|fill|add|find|look (?:up|for|at)|search|go to|go into|head to|switch to|turn (?:on|off|it)|set|change|replace|select|choose|pick|click|press|check|uncheck|sort|zip|compress|extract|unzip|download|export|insert|attach|close|remove|delete|play|show|scroll|take|crop|resize|rotate|enter|complete|update|collect|gather|combine|merge|send|email|reply|tell me|read|note|list|summari[sz]e|translate|print|work out|calculate|tick|untick)";
     static readonly Regex starts=new("^"+Polite+Verb+@"\b",Loose);
     static readonly Regex cut=new(@"(?:\s*[,;]\s*(?:and\s+)?(?:then\s+|after that,?\s+|afterwards,?\s+|finally,?\s+)?|\s*[.!]\s+(?:and\s+)?(?:then,?\s+|after that,?\s+|next,?\s+|finally,?\s+)?|\s+and\s+(?:then\s+|also\s+)?|\s+then\s+)(?=(?:please\s+)?"+Verb+@"\b)",Loose);
     // "…, but don't send it": what must stay undone. The rest is still a request.
@@ -115,6 +115,29 @@ internal static class WholeJob
     /// <summary>"… and write it in Notepad": the app, when writing there is all that is left after the search.</summary>
     internal static string? WritesIn(string text)=>Parts(text) is {Length:>=2 and <=3} parts && (parts.Length==2 || Save(text) is {Last:true}) &&
         Regex.Match(parts[1],@"^(?:please )?(?:write|type|put|note|add|enter|insert) (?:it|that|this|them|the .+?)(?: down)? (?:in|into|to) (?:a |a new |my |the )?(?<app>notepad)(?: file| window| document)?$",Loose) is {Success:true} m?OwnApp("open "+m.Groups["app"].Value):null;
+    /// <summary>"Work out 24 times 37": the answer, so that nobody has to trust a small model with a sum. Null when it isn't plain numbers.</summary>
+    internal static string? Sum(string part){
+        var m=Regex.Match(Plain(part).TrimEnd('.','!','?'),"^"+Polite+@"(?:work out|calculate|compute|figure out)(?: (?:what|how much))?(?: is)? (?<sum>\d.*?)(?: is)?$",Loose);
+        if(!m.Success)return null;
+        string asked=m.Groups["sum"].Value;
+        var bits=Regex.Split(asked,@"\s*(\btimes\b|\bmultiplied by\b|\bdivided by\b|\bplus\b|\bminus\b|\bpercent of\b|% of\b|\bx\b|[-+*/×÷−])\s*",Loose);
+        if(bits.Length is <3 or >21 || bits.Length%2==0)return null;
+        decimal Number(string s)=>Regex.IsMatch(s,@"^(?:\d{1,15}|\d{1,3}(?:,\d{3}){1,4})(?:\.\d{1,8})?$")?decimal.Parse(s.Replace(",",""),System.Globalization.CultureInfo.InvariantCulture):throw new FormatException();
+        try{
+            // Times and divided by go before plus and minus.
+            decimal total=0,term=Number(bits[0]);int sign=1;
+            for(int i=1;i<bits.Length;i+=2){
+                decimal next=Number(bits[i+1]);
+                switch(bits[i].ToLowerInvariant()){
+                    case "times" or "multiplied by" or "x" or "*" or "×":term*=next;break;
+                    case "divided by" or "/" or "÷":term/=next;break;
+                    case "percent of" or "% of":if(bits.Length!=3)return null;term=term*next/100;break;
+                    case var way:total+=sign*term;sign=way is "plus" or "+"?1:-1;term=next;break;
+                }
+            }
+            return asked+" = "+Math.Round(total+sign*term,8).ToString("0.########",System.Globalization.CultureInfo.InvariantCulture);
+        }catch(Exception e)when(e is FormatException or OverflowException or DivideByZeroException){return null;}
+    }
     /// <summary>Whether a page is about what was searched for: at least half of the longer words are on it. A login or a notice isn't.</summary>
     internal static bool Answers(string page,string words){
         var asked=Regex.Matches(words,@"\p{L}{4,}").Select(m=>m.Value).Where(w=>!w.Equals("wikipedia",StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -161,6 +184,8 @@ internal static class WholeJob
     internal static bool Is(string text,string kind=""){
         var parts=Parts(text);
         if(parts.Length==0 || !Asks(text))return false;
+        // "Work out 24 times 37 and write the answer in Notepad" leaves nothing to sort.
+        if(parts.Length>1 && Sum(parts[0])!=null && WritesIn(text)!=null)return true;
         if(parts.Length==1)return Limited(text) && kind is "app" or "site" or "view" or "link" or "system" or "navigation";
         // "Go to YouTube and play jazz" and "open Google and look up the weather" are one search.
         if(parts.Length==2 && Regex.IsMatch(parts[1],@"^(?:please )?(?:search|look up|look for|find|play|show)\b",Loose) && kind is "youtube" or "search" or "site" or "")return false;

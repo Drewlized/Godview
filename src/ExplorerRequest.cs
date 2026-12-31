@@ -28,7 +28,7 @@ internal sealed record FileSet(string Which)
     internal FileSet? Except{get;init;}
     internal string Place{get;init;}="";     // "" is the folder in front
 }
-internal enum FileVerb{Sort,View,Select,Deselect,Invert,Count,Create,Move,Copy,Rename,Recycle,Name,Zip}
+internal enum FileVerb{Sort,View,Select,Deselect,Invert,Count,Create,Move,Copy,Rename,Recycle,Name,Zip,Open}
 internal sealed record FileJob(FileVerb Verb)
 {
     internal FileSet? Items{get;init;}
@@ -173,7 +173,7 @@ internal static class ExplorerRequest
         bool sure=m.Success;
         var (plain,at)=TakePlace(sure?m.Groups["name"].Value+m.Groups["tail"].Value:Regex.Replace(s,"^(?:the|my) ","",Options));
         plain=Clean(plain);
-        if(plain.Length is 0 or >80 || M(plain,@"\b(?:called|named)\b| (?:and|then) (?:then )?(?:move|copy|put|open|delete|sort|select|rename|close)\b|^(?:a|an) ").Success || Condition.IsMatch(plain) && !sure)return null;
+        if(plain.Length is 0 or >80 || M(plain,@"\b(?:called|named)\b| (?:and|then) (?:then )?(?:move|copy|put|open|delete|sort|select|rename|close)\b| and (?:the|all|my) .+ (?:in|into|to) |^(?:a|an) ").Success || Condition.IsMatch(plain) && !sure)return null;
         return (plain,sure,at);
     }
 
@@ -300,6 +300,8 @@ internal static class ExplorerRequest
         if(!known)return null;
         r=Regex.Replace(r," (?:everything|anything|stuff|items?|things?|files?)(?= )","");
         terms.AddRange(r.Split(' ',StringSplitOptions.RemoveEmptyEntries).Where(w=>!Regex.IsMatch(w,"^(?:the|a|an|my|all|every|each|both|any|of|and|that|which|are|is|was|were|from|in|on|here|there|this|these|those|i|for|about|with|one|ones|have|has|just|other|named|called|only)$")));
+        // "The photos and the PDFs to Papers and the rest": a second kind or a second place, not a part of a name.
+        if(terms.Any(t=>t is "to" or "into" or "rest" || FileRequest.Kinds.Any(k=>k.Kind!="file" && Regex.IsMatch(t,"^(?:"+k.Words+")$") && t.EndsWith('s'))))return null;
         if(terms.Count>4 || Regex.IsMatch(s,@"\b(?:called|named)\b") && terms.Count==0)return null;
         if(take==0 && order!="")take=plural && order is not ("first" or "last")?0:1;
         // "The newest files" has no number, so it can't be carried out as said.

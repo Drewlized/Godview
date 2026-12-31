@@ -177,6 +177,11 @@ foreach(var (q,want) in new[]{("Look up how high Mount Everest is on Wikipedia a
     Check(One("WritesIn",q)==want,"Writes in: "+q+" gave "+One("WritesIn",q));
 Check((bool)Call("WholeJob","Answers","Text: Mount Everest is 8,848.86 m high","how high Mount Everest is Wikipedia")! && !(bool)Call("WholeJob","Answers","Text: Our systems have detected unusual traffic","how high Mount Everest is Wikipedia")!,"a page about the question");
 
+foreach(var (q,want) in new[]{("Work out 24 times 37","24 times 37 = 888"),("calculate 2 plus 3 times 4","2 plus 3 times 4 = 14"),("please work out 15 percent of 80","15 percent of 80 = 12"),("work out 1,250.50 minus 250","1,250.50 minus 250 = 1000.5"),("figure out how much 10 divided by 4 is","10 divided by 4 = 2.5"),
+    ("work out 5 divided by 0",null),("work out my taxes",null),("work out 3 times a week",null),("work out 12",null),("write 24 times 37",null),("calculate 1,2 plus 3",null)})
+    Check(One("Sum",q)==want,"Sum: "+q+" gave "+One("Sum",q));
+Check(Is("Work out 24 times 37 and write the answer in Notepad") && !Is("Work out 24 times 37") && !Is("Don't work out 24 times 37 and write the answer in Notepad"),"a sum and the place for it are a whole job");
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
 

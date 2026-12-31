@@ -98,17 +98,29 @@ public static partial class Desktop
     internal static string PageLines(IntPtr h){
         try{
             if(!Browser(h))return "";
-            foreach(AutomationElement page in AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document))){
-                if(page.Current.IsOffscreen || !page.TryGetCurrentPattern(TextPattern.Pattern,out var words))continue;
-                var lines=((TextPattern)words).DocumentRange.GetText(12000).Split('\r','\n','\t','\ufffc').Select(l=>Regex.Replace(l,@"\s+"," ").Trim()).Where(l=>l!="").ToArray();
-                if(lines.Length>1)return string.Join("\n",lines.Select(l=>"Text: "+l));
+            // Only the page itself, never the thousands of controls inside it. That search took longer than the wait on a big page.
+            string[] best=[];int looked=0;
+            var open=new Queue<AutomationElement>();open.Enqueue(AutomationElement.FromHandle(h));
+            while(open.Count>0 && looked++<600){
+                var at=open.Dequeue();
+                try{
+                    if(at.Current.ControlType==ControlType.Document){
+                        if(at.Current.IsOffscreen || !at.TryGetCurrentPattern(TextPattern.Pattern,out var words))continue;
+                        var lines=((TextPattern)words).DocumentRange.GetText(12000).Split('\r','\n','\t','\ufffc').Select(l=>Regex.Replace(l,@"\s+"," ").Trim()).Where(l=>l!="").ToArray();
+                        // A side panel or an empty frame can be a page too, so the longest one counts.
+                        if(lines.Sum(l=>l.Length)>best.Sum(l=>l.Length))best=lines;
+                        continue;
+                    }
+                    for(var child=TreeWalker.RawViewWalker.GetFirstChild(at);child!=null;child=TreeWalker.RawViewWalker.GetNextSibling(child))open.Enqueue(child);
+                }catch(Exception e)when(TextGone(e)){}
             }
+            if(best.Length>1)return string.Join("\n",best.Select(l=>"Text: "+l));
         }catch(Exception e)when(TextGone(e)){}
         return "";
     }
     /// <summary>A very large page doesn't hold up the job.</summary>
     internal static async System.Threading.Tasks.Task<string> ReadPage(IntPtr h,CancellationToken token){
-        try{return await System.Threading.Tasks.Task.Run(()=>PageLines(h),token).WaitAsync(TimeSpan.FromSeconds(3),token);}catch(TimeoutException){return "";}
+        try{return await System.Threading.Tasks.Task.Run(()=>PageLines(h),token).WaitAsync(TimeSpan.FromSeconds(6),token);}catch(TimeoutException){return "";}
     }
     /// <summary>The one switch with this name in the window. Also gives the view that its number belongs to.</summary>
     internal static (string Id,bool On,object? View)? SwitchNamed(IntPtr h,string name,string goal){

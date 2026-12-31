@@ -1479,7 +1479,7 @@ public partial class Popup : Window
             async Task<Proposal> Plan(){
                 Proposal next;bool used=firstUsed;firstUsed=true;
                 using(var view=await ClearView.Begin(this,h,token))
-                    try{next=i==0 && first is {} given && !used?given:await Operator.Next(brain,purpose,h,steps,token,evidence,()=>{view.Dispose();Thinking(true);},job);}
+                    try{next=i==from && first is {} given && !used?given:await Operator.Next(brain,purpose,h,steps,token,evidence,()=>{view.Dispose();Thinking(true);},job);}
                     // A slow app can fail after the person takes over. The takeover
                     // decides what happens next, so queued requests stay cleared.
                     catch(Exception) when(!token.IsCancellationRequested){await TaskCheckpoint(token);idle.RequireUnchanged();throw;}
@@ -1490,7 +1490,8 @@ public partial class Popup : Window
                 return next;
             }
             var plan=await Plan();
-            if(LookTwice.On){
+            // A first step that the code chose just now has nothing to look at twice.
+            if(LookTwice.On && !(i==from && first!=null)){
                 // In an app it doesn't know, look again before the press. See docs/look-twice.md.
                 var (settled,moving)=await LookTwice.Check(plan,async p=>{
                     long began=Environment.TickCount64;
@@ -1662,7 +1663,8 @@ public partial class Popup : Window
             steps.Add(desc);job.Did(act,desc);
             if(whole && act=="type")job.Worked(h,Desktop.JobApp(h),Desktop.Saves(h));
             else if(whole && act=="click" && desc.StartsWith("Click TabItem ",StringComparison.Ordinal))job.Turned(h);
-            if(destination!=null){
+            // In a job with several parts one opened link or one press is a step, not the end.
+            if(destination!=null && !whole){
                 Flow(traceId,"click checking destination");
                 bool arrived=await Task.Run(()=>Desktop.Arrived(h,destination,token),token);
                 Flow(traceId,arrived?"click destination verified":"click destination unconfirmed");
@@ -1670,7 +1672,7 @@ public partial class Popup : Window
                 return arrived?"Opened the linked page.":"I clicked once but could not verify the destination.";
             }
 
-            if(act=="click" && !Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.ClickComplete(purpose,desc))){HistoryComplete(traceId);return Desktop.AtPointer(goal)?"Clicked where you pointed.":"Clicked "+Desktop.DirectLabel(purpose)+".";}
+            if(act=="click" && !whole && !Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.ClickComplete(purpose,desc))){HistoryComplete(traceId);return Desktop.AtPointer(goal)?"Clicked where you pointed.":"Clicked "+Desktop.DirectLabel(purpose)+".";}
             await Desktop.FastWatch.Settle(watch,act=="open"?110:240,token);
             if(plan.Mouse){
                 if(act=="drag" && drop==null && await Task.Run(()=>Desktop.InExplorer(h),token))

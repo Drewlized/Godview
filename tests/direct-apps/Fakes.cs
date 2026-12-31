@@ -18,6 +18,7 @@ sealed class FakeExplorer(string root):IExplorer
     public string? Show(ExplorerView view,string how){Did.Add("view:"+how);return null;}
     public void Mark(ExplorerView view,string path,bool on,bool clear){if(clear)Marked.Clear();if(on)Marked.Add(Path.GetFileName(path));else Marked.Remove(Path.GetFileName(path));}
     public void Clear(ExplorerView view)=>Marked.Clear();
+    public void Open(string folder)=>Did.Add("open:"+Path.GetFileName(folder));
     public string Recycle(string path)
     {
         if(NoBin!=null)throw new InvalidOperationException(NoBin);

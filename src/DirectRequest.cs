@@ -27,17 +27,32 @@ internal sealed record DirectRequest(FileJob[] Files,SheetJob[] Sheets)
         // "Sort by date and then select the first three". Every part has to be clear, or none is taken.
         foreach(var parts in Splits(cmd)){
             // After "make a folder in Downloads" the next parts are about files too, whatever is in front.
-            bool made=false;
-            if(parts.Select(p=>{var job=ExplorerRequest.Read(p,made?FrontApp.Explorer:front,now);made|=job is {Verb:FileVerb.Create,Sure:true};return job;}).ToArray() is {} files && files.All(f=>f!=null))return new DirectRequest(files!,[]){Parts=parts}.Doubted(cmd);
+            bool made=false;string[] named=[];
+            if(parts.Select(p=>{
+                var job=made && named.Length==1 && Regex.IsMatch(p,"^open (?:it|(?:the|that)(?: new)? folder)$",RegexOptions.IgnoreCase)?new FileJob(FileVerb.Open){Dest="@made",Sure=true}:
+                    ExplorerRequest.Read(Into(p,named),made?FrontApp.Explorer:front,now);
+                if(job is {Verb:FileVerb.Create,Sure:true}){made=true;named=job.Names;}
+                return job;}).ToArray() is {} files && files.All(f=>f!=null))return new DirectRequest(files!,[]){Parts=parts}.Doubted(cmd);
             if(parts.Select(p=>ExcelRequest.Read(p,front)).ToArray() is {} sheets && sheets.All(s=>s!=null))return new DirectRequest([],sheets!){Parts=parts}.Doubted(cmd);
         }
         return null;
     }
-    static readonly Regex Joint=new(@"(?:,? and then|,? then|,? and|,) (?=(?:move|copy|put|drag|delete|recycle|sort|order|select|deselect|rename|show|make|create|add|fill|set|write|enter|clear|filter|save|go to|turn|convert|call|name)\b)",RegexOptions.IgnoreCase);
+    /// <summary>"Photos" is the folder that this sentence just made, not the main Pictures folder.</summary>
+    static string Into(string part,string[] named)
+    {
+        foreach(string name in named)if(Regex.Match(part,@" (?<to>in|into|to) (?:the )?"+Regex.Escape(name)+"(?: folder)?[.!]?$",RegexOptions.IgnoreCase) is {Success:true} m)return part[..m.Index]+$" {m.Groups["to"].Value} the folder called \"{name}\"";
+        return part;
+    }
+    // "Put the pictures in Photos and the PDFs in Papers" is two moves with one verb.
+    static readonly Regex Pair=new(@"^(?<verb>put|move|copy|place|drag) (?<a>.+?) (?<to>in|into|to) (?<b>.+?),? and (?<c>(?:the|all|my|any) .+?) (?<too>in|into|to) (?<d>.+)$",RegexOptions.IgnoreCase);
+    static string[] Pairs(string part)=>Pair.Match(part) is {Success:true} m?[$"{m.Groups["verb"].Value} {m.Groups["a"].Value} {m.Groups["to"].Value} {m.Groups["b"].Value}",..Pairs($"{m.Groups["verb"].Value} {m.Groups["c"].Value} {m.Groups["too"].Value} {m.Groups["d"].Value}")]:[part];
+    static readonly Regex Joint=new(@"(?:,? and then|,? then|,? and|,) (?=(?:move|copy|put|drag|delete|recycle|sort|order|select|deselect|rename|show|make|create|add|fill|set|write|enter|clear|filter|save|go to|turn|convert|call|name|open)\b)",RegexOptions.IgnoreCase);
     static IEnumerable<string[]> Splits(string cmd)
     {
         var parts=Joint.Split(cmd).Select(p=>p.Trim()).ToArray();
         // A name such as "Copy and Move" could look like two requests, so quotes keep a sentence whole.
+        bool plain=cmd.IndexOfAny(['"','“','”'])<0;
+        if(plain && parts.SelectMany(Pairs).ToArray() is var pairs && pairs.Length>parts.Length && pairs.Length<=6)yield return pairs;
         if(parts.Length is >1 and <=4 && cmd.IndexOfAny(['"','“','”'])<0)yield return parts;
         yield return [cmd];
     }

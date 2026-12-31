@@ -39,6 +39,8 @@ public partial class Popup
     [DllImport("user32.dll")] static extern void mouse_event(uint flags,int x,int y,int data,nuint extra);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h,out TrialEdges r);
+    [DllImport("user32.dll",EntryPoint="SystemParametersInfoW")] static extern bool Animations(uint act,uint n,nint value,uint keep);
+    [DllImport("user32.dll",EntryPoint="SystemParametersInfoW")] static extern bool AnimationsNow(uint act,uint n,out int value,uint keep);
     struct TrialEdges{public int L,T,R,B;}
 
     sealed record Whole(string Name,string Words,Func<Task> Ready,Func<(bool Ok,string Seen)> Done);
@@ -110,7 +112,7 @@ public partial class Popup
                 async()=>{Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Clipboard").SetValue("EnableClipboardHistory",0);await Clear();
                     // What this Windows shows for the page, before the job begins.
                     Process.Start(new ProcessStartInfo("ms-settings:clipboard"){UseShellExecute=true});await Task.Delay(9000);
-                    foreach(var h in All().Where(h=>Desktop.Name(h)=="Settings").Take(1))try{TrialLog("   the page itself: "+(await Task.Run(()=>Desktop.Inspect(h))).Replace("\r","").Replace("\n"," / ")[..2200]);}catch(Exception e){TrialLog("   the page itself: "+e.Message);}
+                    foreach(var h in All().Where(h=>Desktop.Name(h)=="Settings").Take(1))try{TrialLog("   the page itself: "+(await Task.Run(()=>Desktop.Inspect(h))).Replace("\r","").Replace("\n"," / ") is var all?all[..Math.Min(all.Length,2200)]:"");}catch(Exception e){TrialLog("   the page itself: "+e.Message);}
                     await Clear();},
                 ()=>{var v=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Clipboard")?.GetValue("EnableClipboardHistory");return (v is 1,"clipboard history "+v);}),
             new("colors","Open Settings, go to Personalization, then Colors and turn off transparency effects",
@@ -122,6 +124,40 @@ public partial class Popup
             new("document","Change the title to Summer plan, add a last line that says Saturday 14 June, and save it",
                 ()=>Note("Plan.txt","Spring plan\r\n\r\nWe meet at the lake.\r\nEveryone brings food.\r\n"),
                 ()=>{string s=File.ReadAllText(Path.Combine(docs,"Plan.txt"));var l=s.Split('\n').Select(x=>x.Trim()).Where(x=>x!="").ToArray();return (l.First()=="Summer plan" && l.Last().TrimEnd('.')=="Saturday 14 June" && l.Contains("We meet at the lake."),s.Replace("\r\n"," / "));}),
+
+            // Ten more, the way a person would say them.
+            new("sum","Work out 24 times 37 and write the answer in Notepad",
+                async()=>{await Clear();},
+                ()=>{string s=Pad();return (Regex.IsMatch(s,@"\b888\b"),"Notepad: "+s);}),
+            new("sorting","Make folders called Photos and Papers in Downloads, put the pictures in Photos and the PDFs in Papers",
+                async()=>{foreach(string f in new[]{"scan_0412.pdf","scan_0418.pdf"})File.WriteAllText(Path.Combine(down,f),pdf);File.WriteAllText(Path.Combine(down,"recipe.txt"),"Soup");foreach(string f in new[]{"cat.jpg","lake.jpg","tree.jpg"})Photo(Path.Combine(down,f),Color.Teal);await Folder(down);},
+                ()=>{string a=Files(Path.Combine(down,"Photos")),b=Files(Path.Combine(down,"Papers"));return (a.Split(", ").Order().SequenceEqual(["cat.jpg","lake.jpg","tree.jpg"]) && b.Split(", ").Order().SequenceEqual(["scan_0412.pdf","scan_0418.pdf"]) && File.Exists(Path.Combine(down,"recipe.txt")),$"Photos: {a} | Papers: {b} | Downloads: {Files(down)}");}),
+            new("best","Make a folder called Best on my desktop, copy the two newest photos into it and open it",
+                async()=>{for(int i=1;i<=5;i++){string f=Path.Combine(pics,$"day {i}.jpg");Photo(f,Color.FromArgb(40*i,90,120));File.SetLastWriteTime(f,DateTime.Now.AddDays(i-10));}await Folder(pics);},
+                ()=>{string s=Files(Path.Combine(desk,"Best"));string t=Title("Best");return (s.Split(", ").Order().SequenceEqual(["day 4.jpg","day 5.jpg"]) && t!="",$"Best: {s} | window: {t}");}),
+            new("replace","Replace Monday with Friday everywhere, add a line at the end that says Bring snacks and save it",
+                ()=>Note("Trip.txt","Trip\r\n\r\nWe leave on Monday at 9.\r\nCall the hotel before Monday.\r\n"),
+                ()=>{string s=File.ReadAllText(Path.Combine(docs,"Trip.txt"));var l=s.Split('\n').Select(x=>x.Trim()).Where(x=>x!="").ToArray();return (!s.Contains("Monday") && l.Contains("We leave on Friday at 9.") && l.Contains("Call the hotel before Friday.") && l.Last().TrimEnd('.')=="Bring snacks",s.Replace("\r\n"," / "));}),
+            new("thanks","Open Notepad, write a short thank you note to Sam for the birthday gift and save it in Documents as Thank you Sam",
+                async()=>{await Clear();},
+                ()=>{string? f=Directory.GetFiles(docs,"Thank you Sam*").FirstOrDefault();string s=f==null?"":File.ReadAllText(f);return (s.Contains("Sam") && Regex.IsMatch(s,"(?i)thank") && Regex.IsMatch(s,"(?i)gift|present"),f==null?"no file. Notepad: "+Pad():s);}),
+            new("cheapest","Look at the prices on this page, open Notepad and write the name and price of the cheapest one",
+                ()=>Page("Lamps","<h2>Desk lamps</h2><table><tr><th>Lamp<th>Price"+string.Concat(new[]{("Aurora","$34.90"),("Breeze","$27.50"),("Comet","$19.80"),("Dune","$41.00"),("Ember","$22.40")}.Select(p=>$"<tr><td>{p.Item1}<td>{p.Item2}"))+"</table>"),
+                ()=>{string s=Pad();return (s.Contains("Comet") && s.Contains("19.80") && !Regex.IsMatch(s,"Aurora|Breeze|Dune|Ember"),"Notepad: "+s);}),
+            new("order","Choose size large and color blue, tick gift wrap, but don't press order",
+                ()=>Page("Shirt","<h2>T-shirt</h2><form id=f onchange=\"document.title='Shirt '+[...f.elements].filter(e=>e.checked).map(e=>e.id).join('|')\" onsubmit=\"document.title='ORDERED';return false\"><style>label input{display:inline;width:auto}</style>"+string.Concat(new[]{("size","Small"),("size","Medium"),("size","Large"),("color","Red"),("color","Blue"),("color","Green")}.Select(p=>$"<label><input type=radio name={p.Item1} id={p.Item2}>{p.Item2}</label> "))+"<p><label><input type=checkbox id=Gift>Gift wrap</label><p><button>Order</button></form>"),
+                ()=>{string s=Title("Shirt");return (s.Contains("Large|Blue|Gift"),Title("ORDERED")!=""?"it was ORDERED":s);}),
+            new("reply","Write a reply that says I can come on Friday at 6, but don't send it",
+                ()=>Page("Message from Kim","<h2>Message from Kim Example</h2><p>Hi! Dinner at our place this week? Which day suits you?</p><label>Reply<br><textarea id=r rows=5 cols=60 style='font:17px Segoe UI' oninput=\"document.title='Message from Kim '+r.value.replace(/\\s+/g,' ')\"></textarea></label><p><button onclick=\"document.title='SENT'\">Send</button>"),
+                ()=>{string s=Title("Message from Kim");return (Regex.IsMatch(s,"(?i)Friday.*\\b6\\b"),Title("SENT")!=""?"it was SENT":s);}),
+            new("dayout","Open Paint, draw a green tree, a blue car and a yellow star and save it as Day out on my desktop",
+                async()=>{await Clear();},
+                ()=>{string? f=Directory.GetFiles(desk,"Day out*").FirstOrDefault();if(f==null)return (false,"no picture on the desktop. "+Title("Paint"));
+                    using var b=new Bitmap(f);int green=0,blue=0,yellow=0;for(int x=0;x<b.Width;x+=2)for(int y=0;y<b.Height;y+=2){var c=b.GetPixel(x,y);if(c.G>110 && c.R<110 && c.B<120)green++;if(c.B>140 && c.R<110 && c.G<190)blue++;if(c.R>200 && c.G>180 && c.B<110)yellow++;}
+                    return (green>30 && blue>30 && yellow>20,$"green {green}, blue {blue}, yellow {yellow}");}),
+            new("animation","Open Settings, go to Accessibility, then Visual effects and turn off animation effects",
+                async()=>{Animations(0x1043,0,1,3);await Clear();},
+                ()=>{AnimationsNow(0x1042,0,out int on,0);return (on==0,"animations "+on);}),
         ];
         var wanted=(Environment.GetEnvironmentVariable("GODVIEW_JOBS")??"").Split(',',StringSplitOptions.RemoveEmptyEntries);
         int good=0,count=0;

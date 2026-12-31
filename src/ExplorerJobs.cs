@@ -23,6 +23,7 @@ internal interface IExplorer
     /// <summary>Puts one item in the Recycle Bin and returns its path there ("" when unknown). Throws instead of deleting for good.</summary>
     string Recycle(string path);
     string? Place(string name);
+    void Open(string folder)=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder){UseShellExecute=true,Verb="open"})?.Dispose();
 }
 
 /// <summary>
@@ -34,6 +35,9 @@ internal sealed class ExplorerJobs(IExplorer explorer,nint front)
     internal const int Many=50;
     /// <summary>The folder made by an earlier step of the same request.</summary>
     internal string Made="";
+    /// <summary>All of them, when it made more than one.</summary>
+    readonly List<string> folders=[];
+    string? MadeAs(string name)=>folders.FirstOrDefault(f=>FileRequest.Fold(Path.GetFileName(f))==FileRequest.Fold(name));
     /// <summary>Where the files of an earlier step of the same request are now, so that "name them" means those.</summary>
     readonly List<string> carried=[];
     static readonly StringComparison Same=StringComparison.OrdinalIgnoreCase;
@@ -76,9 +80,11 @@ internal sealed class ExplorerJobs(IExplorer explorer,nint front)
     internal DirectStep Prepare(FileJob job)
     {
         if(job.Verb==FileVerb.Create)return Create(job);
+        if(job.Verb==FileVerb.Open)return Made=="" || !Directory.Exists(Made)?DirectStep.Say("Which folder do you mean? Say its name."):new(){Summary=$"Open {Label(Made)}?",Button="Open",
+            Run=gate=>One("open "+Label(Made),gate,Label(Made),()=>{try{explorer.Open(Made);return null;}catch(Exception e)when(e is System.ComponentModel.Win32Exception or IOException){return "Windows didn’t open the folder.";}},$"Opened {Label(Made)}.")};
         if(job.Verb==FileVerb.Name && carried.Count>0)return NameAll(carried.ToArray(),job.Names);
         // "Make a folder in Downloads and move the PDFs into it": they are in Downloads too, unless another folder is in front.
-        if(job is {Dest:"@made",Items:{Which:"all" or "named",Place:"",Order:not ("first" or "last")}} && Made!="" && Path.GetDirectoryName(Made) is {} beside && !explorer.Views().Any(v=>v.Window==front))
+        if((job.Dest=="@made" || MadeAs(job.Dest)!=null) && job is {Items:{Which:"all" or "named",Place:"",Order:not ("first" or "last")}} && Made!="" && Path.GetDirectoryName(Made) is {} beside && !explorer.Views().Any(v=>v.Window==front))
             return Pick(job,new(0,beside,Path.GetFileName(beside),[]),job.Items!,paths=>Carry(job,null,paths));
         if(job.Verb==FileVerb.Move || job.Verb==FileVerb.Copy){
             // Words that name no real folder may be about something else on the screen.
@@ -128,7 +134,7 @@ internal sealed class ExplorerJobs(IExplorer explorer,nint front)
         catch(Exception e)when(e is IOException or UnauthorizedAccessException){return DirectStep.Say($"Windows didn’t let me read {Label(folder)}.");}
         var (paths,note)=Match(set,all,set.Order is "first" or "last"?explorer.Order(view!):null);
         if(paths.Length==0)return DirectStep.Say($"Nothing in {Label(folder)} fits that{(note==""?"":" ("+note+")")}. Nothing was changed.");
-        paths=paths.Where(p=>!Equal(p,Made)).ToArray();
+        paths=paths.Where(p=>!Equal(p,Made) && !folders.Any(f=>Equal(p,f))).ToArray();
         if(paths.Length==0)return DirectStep.Say($"Nothing in {Label(folder)} fits that. Nothing was changed.");
         if(set.Exactly>0 && paths.Length!=set.Exactly)
             return new(){Question=$"I found {paths.Length}, not {set.Exactly}: {Some(paths.Select(Show).ToArray())}. Should I go on with {(paths.Length==1?"this one":"these")}?",Yes=()=>then(paths)};
@@ -249,8 +255,8 @@ internal sealed class ExplorerJobs(IExplorer explorer,nint front)
                 foreach(string name in job.Names){
                     string path=Path.Combine(folder,name);
                     if(!run.Next(Show(name)))continue;
-                    if(Exists(path)){run.Skipped(Show(name),"it is already there");if(job.Names.Length==1 && Directory.Exists(path))Made=path;continue;}
-                    try{Directory.CreateDirectory(path);Made=path;run.Done(Show(name),new("create-folder","",path));}
+                    if(Exists(path)){run.Skipped(Show(name),"it is already there");if(Directory.Exists(path)){folders.Add(path);if(job.Names.Length==1)Made=path;}continue;}
+                    try{Directory.CreateDirectory(path);Made=path;folders.Add(path);run.Done(Show(name),new("create-folder","",path));}
                     catch(Exception e)when(e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException){run.Failed(Show(name),Why(e));}
                 }
                 return (run.Report(r=>Tell(r,"Made",null,"in "+Label(folder))),run.Reason);
@@ -415,6 +421,7 @@ internal sealed class ExplorerJobs(IExplorer explorer,nint front)
                 }};
         }
         if(job.Dest=="@made")return Made==""?DirectStep.Say("Which folder do you mean? Say its name."):Into(Made,false);
+        if(job.Place=="" && MadeAs(job.Dest) is {} ours)return Into(ours,false);
         if(job.Dest=="@other"){
             var others=explorer.Views().Where(v=>v.Folder!="" && !Equal(v.Folder,source)).ToArray();
             if(others.Length==1)return Into(others[0].Folder,false);
