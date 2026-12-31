@@ -42,6 +42,7 @@ function Invoke-Test($name,$file,$argList,$minutes=12){
   if(!$p.WaitForExit($minutes*60000)){$p.Kill($true);$result='TIMEOUT'}else{$result=if($p.ExitCode -eq 0){'PASS'}else{'FAIL'}}
   if(Test-Path "$log.err"){Get-Content "$log.err" | Add-Content $log;Remove-Item "$log.err"}
   $lines=@(Get-Content $log -ErrorAction SilentlyContinue | Where-Object {$_.Trim()})
+  if($name -eq 'AsSaid'){$no=@($lines -match '^FAIL').Count;$yes=@($lines -match '^PASS').Count;$lines+="$yes passed, $no failed";if($no -or !$yes){$result='FAIL'}}
   $last=if($result -eq 'PASS'){$lines[-1]}else{(@($lines | Where-Object {$_ -match 'FAIL|error|Exception|throw|incomplete'}|Select-Object -First 1)+@($lines[-1]))[0]}
   $last=("$last" -replace '\x1b\[[0-9;]*m','' -replace '\t',' ');if($last.Length -gt 220){$last=$last.Substring(0,220)}
   $script:rows+="$name`t$result`t$([int]$watch.Elapsed.TotalSeconds)`t$last";Write-Host $script:rows[-1]
