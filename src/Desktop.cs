@@ -262,7 +262,7 @@ public static partial class Desktop
         var all=Windows();
         var exact=all.Where(h=>Name(h).Equals(text,StringComparison.OrdinalIgnoreCase)).ToArray();
         var possible=exact.Length>0 ? exact : all.Where(h=>Name(h).Contains(text,StringComparison.OrdinalIgnoreCase)).ToArray();
-        return possible.Length==1 ? possible[0] : throw Error("Choose a single open window by title.");
+        return possible.Length>0 ? ChooseOne(possible) : throw Error("Choose a single open window by title.");
     }
 
     static string ProcessName(uint pid)
@@ -553,8 +553,8 @@ public static partial class Desktop
                !(bounded && ClosedMenu(item,goal)) && !(bounded && !pointed && item.Kind=="CheckBox" && !Browser(h) && !PageApp(h) && PlainTick(Named(item),goal)) &&
                !OrdinaryClick(item.Kind,Shown(item),goal,pointed,toggle) &&
                !(bounded && OrdinaryClick(item.Kind,Shown(item),"click "+Shown(item),false,toggle)) &&
-               !(bounded && !pointed && !toggle && PlainNamePress(view,item,said)))return false;
-            if(!pointed && PlainStepAsks(view,item,goal))return false;
+               !(bounded && !pointed && (!toggle || NamedAtOnce.On && (item.Kind is "MenuItem" or "CheckBox")) && PlainNamePress(view,item,said)))return false;
+            if(!pointed && (PlainStepAsks(view,item,goal) || NamedAtOnce.On && OlderMenuAsks(view,item)))return false;
             if(pointed)
             {
                 if(!GetCursorPos(out var location) || !item.Rect.Contains(location.X,location.Y))return false;
@@ -593,20 +593,23 @@ public static partial class Desktop
         Point mouse=Cursor()??throw new InputTakeoverException("I couldn’t check for a takeover. I stopped.");
         var watch=new PointerGlide.Watch(mouse,InputHeld());
         TripWatch.Begin(Measure());
-        Point start;
+        void Watched(){
+            token.ThrowIfCancellationRequested();
+            TripWatch.Read();
+            if(ownCheck!=null)ownCheck();
+            else if(watch.Check(Cursor(),InputHeld()) is string reason)throw new InputTakeoverException(reason);
+        }
+        // It may have set off already, while the place was still being checked. Then the rest of that trip is this one.
+        while(Leading(end)){Watched();token.WaitHandle.WaitOne(8);}
         // Continue from where the arrow was last seen. After a pause it leaves from the real mouse, where the person is
         // looking. "Click this" is already at the mouse, so it has no trip to show.
-        lock(pointerLock)start=Math.Abs((long)mouse.X-end.X)<=3 && Math.Abs((long)mouse.Y-end.Y)<=3?end:
-            lastPointer is Point last && Environment.TickCount64-lastPointerTime<6500 && layout.Any(m=>m.Bounds.Contains(last))?last:Project(layout,mouse);
+        Point start=TripStart(layout,mouse,end);
         var glide=Glide(layout,LabelSurface.ScaleAt,start,end,PointerFeedback==null?PointerPace.Instant:Pace);
         var clock=Stopwatch.StartNew();
         Point? previous=null;
         bool arrived=false;
         while(true){
-            token.ThrowIfCancellationRequested();
-            TripWatch.Read();
-            if(ownCheck!=null)ownCheck();
-            else if(watch.Check(Cursor(),InputHeld()) is string reason)throw new InputTakeoverException(reason);
+            Watched();
             double elapsed=clock.Elapsed.TotalMilliseconds;
             bool done=elapsed>=glide.Duration;
             var point=glide.At(elapsed);
@@ -928,6 +931,9 @@ public static partial class Desktop
             // Some programs answer with the whole menu bar for a point on one of its menus.
             if(i==0 && node.Current.ControlType==ControlType.MenuItem && hit.Current.ControlType==ControlType.MenuBar &&
                TreeWalker.ControlViewWalker.GetParent(node) is {} bar && Automation.Compare(bar,hit))return true;
+            // Firefox answers with its whole right-click menu for a point on one of the entries.
+            if(i==0 && node.Current.ControlType==ControlType.MenuItem && hit.Current.ControlType==ControlType.Menu && hit.Current.ProcessId==node.Current.ProcessId && TreeWalker.ControlViewWalker.GetParent(node) is {} list &&
+               (Automation.Compare(list,hit) || Inside(node,hit) || TreeWalker.ControlViewWalker.GetParent(hit) is {} outer && Automation.Compare(list,outer)))return true;
             if(hit.Current.ControlType==ControlType.Button || hit.Current.ControlType==ControlType.Hyperlink)
                 // Words or a picture inside a link: the browser may answer with the link itself.
                 return (node.Current.ControlType==ControlType.Text || node.Current.ControlType==ControlType.Image) && Inside(node,hit);

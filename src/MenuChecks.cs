@@ -8,7 +8,11 @@ namespace DrewOrbit;
 /// <summary>What an entry would act on: the item that was right-clicked, the row of the three dots, or what is selected.</summary>
 /// <param name="Name">Its name for the question. Empty when the window doesn't say.</param>
 /// <param name="Mark">Tells it apart from every other item, so a yes counts for this one only.</param>
-internal sealed record MenuThing(string Name,string Mark,System.Drawing.Point? At=null,int Count=1);
+internal sealed record MenuThing(string Name,string Mark,System.Drawing.Point? At=null,int Count=1)
+{
+    /// <summary>Tells whether the person clicked or typed elsewhere since the question.</summary>
+    internal Func<bool>? Touched{get;init;}
+}
 
 /// <summary>What is decided about an entry before it is chosen. Pure code: names in, an answer out.</summary>
 internal static class MenuCheck
@@ -18,9 +22,11 @@ internal static class MenuCheck
         $"Choose “{entry}”{where}"+(thing.Mark.StartsWith(Window,StringComparison.Ordinal)?"?":thing.Count>1?$" for {thing.Count} selected items"+(thing.Name==""?"":$", “{thing.Name}” among them")+"?":thing.Name==""?(lasts?"? I can’t see what it is for.":"?"):$" for “{thing.Name}”?");
     /// <summary>These are about the whole document or window, whatever is selected in it.</summary>
     internal const string Window="window ";
-    internal static bool Whole(string label)=>Regex.IsMatch(MenuRequest.Label(label),"^(?:save(?: (?:as|all|a copy|a copy as|copy as))?|(?:quick )?print(?: .+)?|export(?: .+)?|share|publish(?: .+)?|close(?: (?:all|window|tab|file|document))?|exit|quit|(?:sign|log) ?out|go live|make (?:it )?public)$");
+    internal static bool Whole(string label,string selected="")=>MenuRequest.Label(label) is var name && !Regex.IsMatch(name,@"\b(?:selection|selected|pictures?|items?)\b") &&
+        // These are about the selected thing when there is one.
+        !(selected!="" && Regex.IsMatch(name,"^(?:share|publish.*|make (?:it )?public)$")) && Regex.IsMatch(name,"^(?:save(?: (?:as|all|a copy|a copy as|copy as))?|(?:quick )?print(?: .+)?|export(?: .+)?|share|publish(?: .+)?|close(?: (?:all|window|tab|file|document))?|exit|quit|(?:sign|log) ?out|go live|make (?:it )?public)$");
     /// <summary>A yes was given for one thing. When it can't be told that this is the same one, nothing is chosen.</summary>
-    internal static bool Same(MenuThing? asked,MenuThing now)=>asked!=null && asked.Mark==now.Mark && asked.Count==now.Count;
+    internal static bool Same(MenuThing? asked,MenuThing now)=>asked!=null && asked.Touched?.Invoke()!=true && asked.Mark==now.Mark && asked.Count==now.Count;
 
     /// <summary>What a menu button says it belongs to: "city walk" for "Options for City walk" and for "City walk menu".</summary>
     internal static string Owner(string button)
@@ -50,6 +56,6 @@ internal static class MenuCheck
         // An erased disk and a drawn-up document both say "Format".
         return Regex.IsMatch(name,@"^(?:make (?:it )?public|go live|deactivate|end (?:process|task|process tree)|cash out|archive|leave)(?: .+)?$") || dots && Regex.IsMatch(name,"^(?:re)?format$") ||
             // With dots a window follows first. Without them some programs print at once.
-            !dots && Regex.IsMatch(name,"^(?:quick )?print$");
+            !dots && Regex.IsMatch(name,"^(?:quick )?print(?! (?:preview|setup|layout|area|range|titles|settings|options))(?: .+)?$");
     }
 }

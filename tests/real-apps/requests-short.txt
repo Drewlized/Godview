@@ -89,3 +89,7 @@ app | late-7-zip | 7zfm | %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES"
 what's hogging the most space, line them up with the heaviest first | look | files;run %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES\"
 how big is the recipes folder all together | title:(?i)Propert | esc;files;run %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES\"
 clear out the leftover junk this program has left lying around on my computer | look | esc
+
+app | fresh-gimp | gimp-3 | %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png"
+blur this | look | esc
+turn it a quarter turn to the left | title:\b400.640\b | esc

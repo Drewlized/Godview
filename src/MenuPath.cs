@@ -26,6 +26,14 @@ public static partial class Desktop
     /// <summary>Null when this window shows no such menu, so another route can try. Nothing was pressed then.</summary>
     internal static MenuAnswer? ChooseFromMenu(nint h,MenuRequest ask,string agreed,CancellationToken ct,Action guard,MenuThing? was=null)
     {
+        if(agreed!="" && was?.Touched?.Invoke()==true)return new("You clicked or typed something since I asked, so I chose nothing. Please say it again.");
+        // The clicks from here on are GODVIEW's own. While it works, the person's mouse is heard in another way.
+        var answer=WalkMenu(h,ask,agreed,ct,guard,was==null?null:was with{Touched=null});
+        // From here on, after GODVIEW's own keys and clicks. A yes counts only while nothing else could have been selected.
+        return answer is {Ask:not "",Thing:{} thing}?answer with{Thing=thing with{Touched=new SinceAsked() is var since?()=>since.Touched:null}}:answer;
+    }
+    static MenuAnswer? WalkMenu(nint h,MenuRequest ask,string agreed,CancellationToken ct,Action guard,MenuThing? was)
+    {
         uint pid=Check(h);
         if(IsIconic(h))return null;
         ask=ask with{App=ProcessName(pid)};
@@ -52,20 +60,29 @@ public static partial class Desktop
             return walk.HasRoot(ask.Sure && !ask.Tab);
         }catch(Exception e)when(e is InvalidOperationException or ElementNotAvailableException or ArgumentException or COMException && e is not InputTakeoverException){return false;}
     }
+    /// <summary>Whether this window belongs to the program that the person named.</summary>
+    internal static bool MenuIsIn(nint h,string program)
+    {
+        static string Tight(string s)=>s.Replace(" ","").ToLowerInvariant();
+        string said=Tight(program) is "vscode"?"visualstudiocode":Tight(program),runs=Tight(RunsAs(h)),shown=Tight(EntryOwner(h));
+        // Notepad isn't Notepad++.
+        return said is "notepad" or "notepad++"?runs==said:shown.Contains(said,StringComparison.Ordinal) || runs.Contains(said,StringComparison.Ordinal);
+    }
+    internal static bool HarmlessMenuName(string label)=>HarmlessName(MenuRequest.Label(label)) && !MenuWayAsks([label]);
     /// <summary>It deletes, sends or lasts, or it was said in own words that don't quite fit. This one is always asked about.</summary>
     static bool MenuLasts(string label,MenuRequest? ask=null)=>
         ask?.OwnWords==true && EntryWords.Asks(ask.Steps[^1][1..],label) ||
         !MenuEffect.WindowFirst(label,ask?.Point==null?ask?.Steps[0]??"":"") && (LastingEffect(MenuRequest.Label(label)) || LastingEffect(label) || UnclearCommand("MenuItem",label)) || MenuCheck.Lasting(label);
     /// <summary>Whether an entry is asked about: when it lasts, when the model only guessed it, and when it could change something. What opens or shows goes at once.</summary>
     static bool MenuNeedsYes(string label,string agreed,MenuRequest? ask=null,string menu="")=>agreed!=label &&
-        (MenuLasts(label,ask) || agreed!=MenuRequest.Way && ask!=null && (ask.Guessed || MenuEffect.AskBeforeChanges && MenuEffect.Changes(label,ask.Steps[..^1].Append(menu),ask.App)));
+        (MenuLasts(label,ask) || agreed!=MenuRequest.Way && ask!=null && (ask.Guessed || !NamedAtOnce.Covers(label,ask) && MenuEffect.Changes(label,ask.Steps[..^1].Append(menu),ask.App)));
     /// <summary>The question before such an entry, or the reason why its yes no longer counts. Null when it can be chosen.</summary>
     static MenuAnswer? MenuHold(string entry,string shown,string agreed,MenuThing thing,MenuThing? was,string where="",string menu="",string title="",MenuRequest? ask=null,string next="")
     {
         bool lasts=MenuLasts(entry,ask);
         if(MenuCheck.Sound(entry,menu) && ask?.Guessed!=true && !(ask?.OwnWords==true && lasts))return null;
         // In a menu of the window itself. In the menu of a row or a file, "Share" is about that one.
-        if(menu!="" && (MenuCheck.Whole(entry) || !lasts))thing=new("",MenuCheck.Window+menu+" "+title);
+        if(menu!="" && (MenuCheck.Whole(entry,thing.Name) || !lasts))thing=new("",MenuCheck.Window+menu+" "+title);
         // On the way to the entry that was said. One question is for both.
         if(!lasts && next!="" && MenuNeedsYes(entry,agreed,ask,menu))return new($"Choose “{shown}”, then “{next}”?",MenuRequest.Way,thing);
         if(MenuNeedsYes(entry,agreed,ask,menu))return new(MenuCheck.Question(shown,thing,where,lasts),entry,thing);
@@ -546,6 +563,8 @@ public static partial class Desktop
         /// <summary>The program that was said, for this once. Which program always opens such files stays the person's choice.</summary>
         MenuAnswer PickApp(nint window,string said)
         {
+            // These are its buttons and no programs. "Always" is the person's own choice.
+            if(MenuRequest.Label(said) is "always" or "just once" or "close" or "ok" or "cancel")return new("Windows shows its list of programs. Say which one. The list is still open.");
             GetWindowThreadProcessId(window,out uint who);
             // The list and its frame can be two windows.
             Part[] Choices(nint main)=>WindowsOfProcess(who).Prepend(main).Distinct().SelectMany(w=>Read(w,[ControlType.ListItem,ControlType.RadioButton,ControlType.Button])).Concat(AroundFocus()).DistinctBy(p=>p.Id).ToArray();
@@ -651,9 +670,19 @@ public static partial class Desktop
                 if(menu.Length>0)hits=menu;
                 hits=hits.OrderBy(p=>p.Rect.Width*p.Rect.Height).ToArray();
                 if(hits.Skip(1).All(p=>p.Rect.Contains(hits[0].Rect) || p.Rect==hits[0].Rect))return hits[0];
+                // Paint has "Zoom in" in its View tab and once more at the slider below. The menu or tab was named, not the slider.
+                if(need==3){
+                    var near=hits.Where(p=>!BesideSlider(p.Element)).ToArray();
+                    if(near.Length==1)return near[0];
+                }
                 several=true;return null;
             }
             return null;
+        }
+        static bool BesideSlider(AutomationElement a)
+        {
+            try{return TreeWalker.ControlViewWalker.GetParent(a)?.Current.ControlType is {} t && (t==ControlType.Slider || t==ControlType.StatusBar || t==ControlType.ScrollBar);}
+            catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return false;}
         }
         // One level further: "Zoom in" can be in the menu Zoom of the menu View.
         Part? Deeper(string said,Part[] seen)
@@ -708,6 +737,8 @@ public static partial class Desktop
                 try{closed=fold.Current.ExpandCollapseState!=ExpandCollapseState.Expanded;}catch(Exception e)when(e is ElementNotAvailableException or COMException){}
                 if(closed && Calm(fold.Expand) && Came(700))return;
             }
+            // What could change something is never pressed only to see whether it opens a menu.
+            look|=p!=root && MenuNeedsYes(p.Name,"",ask);
             // Some menus only open under the mouse, and some only with a click.
             if(p.Window!=h || p.Kind=="MenuItem" && p!=root){
                 if(!look && Opens(p)==null && p.Element.TryGetCurrentPattern(InvokePattern.Pattern,out var go) && Calm(((InvokePattern)go).Invoke) && Came(AutomationClass(p.Window).Contains("PopupWindowSiteBridge",StringComparison.Ordinal)?2500:900))return;
@@ -756,6 +787,8 @@ public static partial class Desktop
             if(!Ours(top))throw Error(Covering(h,to));
             // The File button of Paint's ribbon answers for another part than itself, though nothing lies over it.
             if(place==null && !Settled(()=>ReceivesNow(p.Element,to),ct) && !(p==root && !page && top==h && p.Kind is "Button" or "SplitButton" && p.Rect.Height<60 && p.Rect.Width<200))throw Error(Covering(h,to));
+            // A program can use the same part for another entry by now.
+            if(place==null && p.Kind=="MenuItem" && p.Name!="" && Clean(p.Element.Current.Name??"",200)!=p.Name)throw Error("That menu changed. I chose nothing.");
             if(!wire.Send(to,null,false))throw Error("Windows blocked that action.");
             hand=to;wire.Wait(30);Ready();
             if(!wire.Send(null,true,right))throw Error("Windows blocked that action.");
@@ -976,7 +1009,7 @@ public partial class Popup
     /// <summary>"Open the insert menu and choose special character". Null when the window has no such menu.</summary>
     async Task<string?> MenuTurn(string q,MenuRequest ask,nint target,CancellationToken token)
     {
-        if(target==0)return null;
+        if(target==0 || ask.In!="" && !Desktop.MenuIsIn(target,ask.In))return null;
         async Task<string?> Go(string agreed,MenuThing? thing,CancellationToken ct){
             await TaskCheckpoint(ct);RequireReadyToDispatch();State(2,"Acting");
             var answer=await Task.Run(()=>Desktop.ChooseFromMenu(target,ask,agreed,ct,RequireReadyToDispatch,thing),ct);

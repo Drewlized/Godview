@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Automation;
 using F=System.Windows.Forms;
 
 namespace DrewOrbit;
@@ -75,6 +76,18 @@ internal static class PlainNameWindows{
         ("A picture with a name inside a button",["new|Garden","picture|Refresh|40|40","icon|Print|140|40"],"click refresh","press"),
     ];
 
+    // Entries of an open menu. The path is what the made-up program opens, the last part is the entry.
+    static readonly (string What,string[] Window,string[] Path,string Say,bool AtOnce)[] Menus=[
+        ("List under View",["new|Holiday","label|Files|40|60","menu|View>List|View>Large icons|View>Sort by>Date"],["View","List"],"click list",true),
+        ("Date under View, Sort by",["new|Holiday","menu|View>List|View>Sort by>Date|View>Sort by>Size"],["View","Sort by","Date"],"click date",true),
+        ("Word Wrap, a check mark under Format",["new|Notes","menu|Format>*Word Wrap|Format>Font"],["Format","Word Wrap"],"click word wrap",true),
+        ("Tracking, a check mark under View",["new|Notes","menu|View>*Tracking|View>*Status Bar"],["View","Tracking"],"click tracking",false),
+        ("Albums under Add to",["new|Holiday","menu|Add to>Albums|Add to>Projects"],["Add to","Albums"],"click albums",false),
+        ("List under View in a window with a price",["new|Holiday","label|Total $3.50|40|60","menu|View>List|View>Large icons"],["View","List"],"click list",false),
+        ("Morning under View in a window called Medication",["new|Medication","menu|View>Morning|View>Evening"],["View","Morning"],"click morning",false),
+        ("Delete under View",["new|Holiday","menu|View>Delete|View>List"],["View","Delete"],"click delete",false),
+    ];
+
     // ---- the made-up program, in a process of its own
     static void Window(){
         var f=new F.Form{Text="Pen colour",StartPosition=F.FormStartPosition.Manual,Location=new(60,60),ClientSize=new(1000,640),AutoScaleMode=F.AutoScaleMode.None};
@@ -85,6 +98,11 @@ internal static class PlainNameWindows{
                 string answer="ok";
                 ui.Send(_=>{
                     if(line=="heard"){answer="."+heard;return;}
+                    if(line.StartsWith("open|")){
+                        var items=f.Controls.OfType<F.MenuStrip>().First().Items;
+                        foreach(string step in line.Split('|').Skip(1)){var at=items.OfType<F.ToolStripMenuItem>().First(i=>i.Text==step);at.ShowDropDown();items=at.DropDownItems;}
+                        return;
+                    }
                     // Hidden, not closed: closing a window that was just read stalls for seconds.
                     box?.Hide();box=null;f.Controls.Clear();heard="";
                     F.Control top=f,into=f;
@@ -98,6 +116,18 @@ internal static class PlainNameWindows{
                             case "group":into=new F.GroupBox{Text=a[1],Bounds=new(N(2,0),N(3,0),N(4,300),N(5,150))};top.Controls.Add(into);break;
                             case "scroll":into=new F.Panel{AutoScroll=true,Bounds=new(N(1,0),N(2,0),N(3,300),N(4,150))};top.Controls.Add(into);break;
                             case "endgroup":into=top;break;
+                            case "menu":{
+                                var strip=new F.MenuStrip();
+                                foreach(string way in a.Skip(1)){
+                                    var items=strip.Items;
+                                    foreach(string raw in way.Split('>')){
+                                        string text=raw.TrimStart('*');
+                                        var at=items.OfType<F.ToolStripMenuItem>().FirstOrDefault(i=>i.Text==text);
+                                        if(at==null){at=new F.ToolStripMenuItem(text){CheckOnClick=raw!=text,Checked=raw!=text};at.DropDown.AutoClose=false;items.Add(at);}
+                                        items=at.DropDownItems;
+                                    }
+                                }
+                                f.Controls.Add(strip);break;}
                             case "button":{
                                 var b=new F.Button{Text=a[1],Bounds=new(N(2,0),N(3,0),N(4,130),N(5,40))};
                                 if(a.Length>6)b.Name=a[6];
@@ -180,6 +210,21 @@ internal static class PlainNameWindows{
                         if(heard.Count(x=>x==';')!=1)got="press reached \u201c"+heard+"\u201d";
                     }
                     Check(got==c.Want,$"{c.What} - \u201c{c.Say}\u201d: {got}, wanted {c.Want} ({plan.Action} {plan.Value})");
+                }catch(Exception e){Check(false,$"{c.What} - {e.GetType().Name} {e.Message}");}
+            }
+            foreach(var c in Menus){
+                try{
+                    nint h=nint.Parse(Ask(string.Join(";;",c.Window)));
+                    Ask("open|"+string.Join('|',c.Path[..^1]));
+                    var (found,atOnce)=Task.Run(()=>{
+                        Desktop.Inspect(h);
+                        AutomationElement? entry=null;
+                        foreach(AutomationElement w in AutomationElement.RootElement.FindAll(TreeScope.Children,new PropertyCondition(AutomationElement.ProcessIdProperty,child!.Id)))
+                            entry??=w.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.MenuItem),new PropertyCondition(AutomationElement.NameProperty,c.Path[^1])));
+                        NamedAtOnce.On=false;bool today=entry!=null && Desktop.PlainMenuPress(h,entry,c.Say);NamedAtOnce.On=true; // Off in ordinary updates: then every one of these asks.
+                        return (entry!=null && !today,entry!=null && Desktop.PlainMenuPress(h,entry,c.Say));
+                    }).GetAwaiter().GetResult();
+                    Check(found && atOnce==c.AtOnce,$"{c.What} - \u201c{c.Say}\u201d {(atOnce?"is pressed at once":found?"asks first":"was not found in the open menu")}");
                 }catch(Exception e){Check(false,$"{c.What} - {e.GetType().Name} {e.Message}");}
             }
             Log(failed==0?"PASS plain name windows":"FAIL plain name windows");

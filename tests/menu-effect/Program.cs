@@ -25,9 +25,17 @@ foreach (string line in File.ReadLines(Path.Combine(AppContext.BaseDirectory, "e
     Check(Asks(path, parts.Length > 2 ? parts[2] : "") == (parts[0] == "asks"), $"“{parts[1]}” {(parts[0] == "asks" ? "asks" : "goes at once")}");
 }
 Check(Asks(["View", "Status Bar"], "", true), "what the model only guessed asks when it says so");
-var one = app.GetType("DrewOrbit.MenuEffect", true)!.GetField("AskBeforeChanges", Any)!;
-Check((bool)one.GetValue(null)!, "the careful way is on");
+Check(!Asks(["File", "Save image as"]), "a window for the name comes first");
+var one = app.GetType("DrewOrbit.NamedAtOnce", true)!.GetField("On", Any)!;
+Check(!(bool)one.GetValue(null)!, "the switch for named entries is off");
+string[][] named = [["Image", "Flip Horizontally"], ["Image", "Rotate 180º"], ["Format", "Bold"], ["Format", "Center"]];
+string[][] still = [["Edit", "Delete"], ["File", "Send"], ["File", "Print"], ["Account", "Buy credits"], ["Edit", "Broken"], ["File", "Share"], ["Sheet", "Hide Sheet"], ["Tools", "Reset"], ["File", "Close without saving"], ["Account", "Change password"], ["Server", "Leave Server"], ["Tools", "Run Macro"], ["Account", "Sign out"]];
+foreach (var way in named.Concat(still)) Check(Asks(way), string.Join(" > ", way) + " asks while the switch is off");
+one.SetValue(null, true);
+foreach (var way in named) Check(!Asks(way), string.Join(" > ", way) + " goes at once with the switch");
+foreach (var way in still) Check(Asks(way), string.Join(" > ", way) + " still asks with the switch");
+Check(Asks(["Image", "Flip Horizontally"], "", true), "what the model guessed still asks with the switch");
+Check(Asks(["Edit", "Flip Horizontal"], "obs64"), "what viewers of a stream would see still asks with the switch");
 one.SetValue(null, false);
-Check(!Asks(["Image", "Flip Horizontally"]) && Asks(["Edit", "Delete"]) && !Asks(["View", "Zoom In"]) && Asks(["View", "Status Bar"], "", true), "with the switch off a named change goes at once, and what lasts still asks");
 Console.WriteLine(failed == 0 ? $"All {ran} menu effect checks passed." : $"{failed} of {ran} failed.");
 return failed == 0 ? 0 : 1;

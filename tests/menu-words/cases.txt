@@ -95,3 +95,5 @@ on the view tab click ruler | view > ruler tab
 open adjustments, then curves | adjustments > curves unsure
 go to effects, blurs, gaussian blur | effects > blurs > gaussian blur unsure
 click tracks, add new, mono track | tracks > add new > mono track unsure
+go to insert, then table | insert > table unsure
+under view turn on the ruler | view > ruler on unsure

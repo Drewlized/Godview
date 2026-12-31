@@ -11,6 +11,7 @@ public partial class Popup{
     CancellationTokenSource? session=new();
     Task speakerTail=Task.CompletedTask;
     TaskCompletionSource? pausedTask;
+    object? interruptedTask;
     bool StrongHold,standby;
     bool Live=true;
     TaskCompletionSource? possibleStop;

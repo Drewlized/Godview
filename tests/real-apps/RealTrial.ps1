@@ -5,7 +5,7 @@ param([switch]$DisposableSession,[Parameter(Mandatory)][string]$Apps,[string]$Re
 $ErrorActionPreference='Stop'
 if(!$DisposableSession -or $env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Only for a throwaway hosted computer.'}
 $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$list=$Apps.Split(',')|ForEach-Object{$_ -replace '^[mf]-',''}
+$list=@($Apps.Split(',')|ForEach-Object{$_ -replace '^(?:[mf]|new|fresh|menu|open|late|next)-',''}|Select-Object -Unique)
 # Windows' package tool takes each program from its maker's own address and checks its published hash.
 $ids=@{firefox='Mozilla.Firefox';vlc='VideoLAN.VLC';vscode='Microsoft.VisualStudioCode';'notepad++'='Notepad++.Notepad++';'7-zip'='7zip.7zip';libreoffice='TheDocumentFoundation.LibreOffice';obs='OBSProject.OBSStudio';gimp='GIMP.GIMP.3';drawio='JGraph.Draw';irfanview='IrfanSkiljan.IrfanView';paintdotnet='dotPDN.PaintDotNet';audacity='Audacity.Audacity';inkscape='Inkscape.Inkscape'}
 foreach($app in $list){
@@ -71,3 +71,4 @@ try{
 }finally{Stop-Process $page -ErrorAction SilentlyContinue}
 Get-Content "$out/verification.txt" -Encoding utf8
 if((Get-Content "$out/verification.txt")[-1] -notlike 'END*'){throw 'The test did not finish'}
+if(Select-String -Quiet -SimpleMatch '· harness ' "$out/verification.txt"){throw 'Some requests could not be tried'}

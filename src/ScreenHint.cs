@@ -20,7 +20,7 @@ public static partial class Desktop{
         var area=Rectangle.Intersect(new(point.X-340,point.Y-110,680,240),Rectangle.FromLTRB((int)bounds.Left,(int)bounds.Top,(int)bounds.Right,(int)bounds.Bottom));
         if(area.Width<40 || area.Height<30)return "";
         static Bitmap Copy(Rectangle part){
-            using var own=OwnOverlay.LeaveOut();
+            using var own=OwnOverlay.LeaveOut();HiddenCover.Settle();
             var picture=new Bitmap(part.Width,part.Height,PixelFormat.Format24bppRgb);
             using(var g=Graphics.FromImage(picture))g.CopyFromScreen(part.Location,Point.Empty,part.Size);
             return picture;

@@ -16,13 +16,13 @@ var app = Assembly.LoadFrom(Path.Combine(folder, "Godview.dll"));
 const BindingFlags Any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 Type desktop = app.GetType("DrewOrbit.Desktop", true)!, sceneType = app.GetType("DrewOrbit.Desktop+PlainScene", true)!;
 MethodInfo M(string n, int count) => desktop.GetMethods(Any).First(m => m.Name == n && m.GetParameters().Length == count);
-var plainPress = M("PlainPress", 1); var stepAsks = M("StepAsks", 1); var ordinary = M("OrdinaryClick", 5);
+var plainPress = M("PlainPress", 1); var stepAsks = M("StepAsks", 1); var ordinary = M("OrdinaryClick", 5); var menuWayAsks = M("MenuWayAsks", 1);
 void Set(object scene, string field, object value) => sceneType.GetField(field, Any)!.SetValue(scene, value);
 string Get(object scene, string field) => (string)sceneType.GetField(field, Any)!.GetValue(scene)!;
 void Add(object scene, string field, IEnumerable<string> values) { var list = (IList)sceneType.GetField(field, Any)!.GetValue(scene)!; foreach (var v in values) list.Add(v); }
 
 var files = args.Skip(1).Where(a => a.EndsWith(".txt")).DefaultIfEmpty("").ToArray();
-if (files[0] == "") files = ["attacks.txt", "everyday.txt", "limits.txt", "risky-names.txt"];
+if (files[0] == "") files = ["attacks.txt", "everyday.txt", "limits.txt", "risky-names.txt", "menu-entries.txt"];
 int wrongPresses = 0, wrong = 0;
 foreach (string file in files)
 {
@@ -36,7 +36,7 @@ foreach (string file in files)
         if (Get(scene, "Goal") == "") Set(scene, "Goal", "click " + name);
         // The older rule first, as the app asks it for a button that the person named.
         bool older = (bool)ordinary.Invoke(null, [kind, name, Get(scene, "Goal"), false, false])! || (bool)ordinary.Invoke(null, [kind, name, "click " + name, false, false])!;
-        string why = older ? (bool)stepAsks.Invoke(null, [scene])! ? "a step in a window that takes money, a password or a program" : "" : (string)plainPress.Invoke(null, [scene])!;
+        string why = older ? (bool)menuWayAsks.Invoke(null, [sceneType.GetField("Opened", Any)!.GetValue(scene)])! ? "the menu it is in" : (bool)stepAsks.Invoke(null, [scene])! ? "a step in a window that takes money, a password or a program" : "" : (string)plainPress.Invoke(null, [scene])!;
         string got = why == "" ? "press" : "ask";
         bool ok = got == want;
         if (ok) right++; else { wrong++; if (got == "press") wrongPresses++; }
@@ -66,6 +66,8 @@ foreach (string file in files)
             case "read to the end": Set(scene, "Whole", value == "yes"); break;
             case "progress bar": Set(scene, "Busy", value == "yes"); break;
             case "sits in": Add(scene, "Around", parts); break;
+            case "menus open above it": Add(scene, "Opened", parts); break;
+            case "check mark": Set(scene, "Toggle", value == "yes"); break;
             case "ids": Add(scene, "Ids", parts); break;
             case "words on or beside it": Add(scene, "Labels", parts); break;
             case "controls beside it": Add(scene, "Beside", parts); Add(scene, "Names", parts); break;

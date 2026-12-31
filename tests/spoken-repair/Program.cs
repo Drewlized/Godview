@@ -13,6 +13,29 @@ void Check(string said, Kind kind, string meant = "", string prior = "", bool bu
     Console.WriteLine($"FAIL {(prior == "" ? "" : $"[{prior}{(busy ? ", busy" : "")}] ")}{said}: wanted {kind} \"{meant}\", got {turn.Kind} \"{turn.Text}\"");
 }
 
+// A beginning that breaks off and starts over is said once. Two whole requests stay two.
+Check("Set A, set an alarm for seven.", Kind.Rewritten, "set an alarm for seven.");
+Check("Set 8. Set an alarm for 7.", Kind.Rewritten, "set an alarm for 7.");
+Check("Open the open the calculator.", Kind.Rewritten, "open the calculator.");
+Check("Can you? Can you scroll down?", Kind.Rewritten, "can you scroll down?");
+Check("Search. Search YouTube for cat videos.", Kind.Rewritten, "search YouTube for cat videos.");
+Check("Search search YouTube for cat videos.", Kind.Rewritten, "search YouTube for cat videos.");
+Check("Turn the turn the volume down.", Kind.Rewritten, "turn the volume down.");
+Check("Close the close this window.", Kind.Rewritten, "close this window.");
+Check("Open my, uh, open my email.", Kind.Rewritten, "open my email.");
+Check("Go to go back.", Kind.Rewritten, "go back.");
+Check("Go to, go back.", Kind.Rewritten, "go back.");
+Check("Scroll, scroll down.", Kind.Rewritten, "scroll down.");
+Check("I want to, I want to open Chrome.", Kind.Rewritten, "I want to open Chrome.");
+Check("What's the what's the weather tomorrow?", Kind.Rewritten, "what's the weather tomorrow?");
+Check("Send a send a message to Maria.", Kind.Rewritten, "send a message to Maria.");
+Check("Remind me to remind me to call Maria.", Kind.Rewritten, "remind me to call Maria.");
+Check("Set a timer for set a timer for ten minutes.", Kind.Rewritten, "set a timer for ten minutes.");
+Check("Can you open my, um, open my email?", Kind.Rewritten, "can you open my email?");
+Check("Go to the, go to the next tab.", Kind.Rewritten, "go to the next tab.");
+foreach (string s in new[]{"Scroll down, scroll down.", "Open Word, open WordPad.", "Search for search engines", "Open the calculator, open the browser.", "Open the open office document", "Type the, type the best one", "Write write hello", "Go to Google, go to YouTube", "Close the tab, close the window", "Turn it on, turn it up", "Undo, undo that", "Click next, click next", "Next, next tab", "Delete this, delete that.", "Write to Maria, write to John", "Search for to be or not to be", "Close the tab with the close button"})
+    Check(s, Kind.Same);
+
 // Complete requests that end in a preposition run at once.
 foreach (string s in new[]{"show me what this button is for", "google what is aloe vera good for", "play the song I was listening to",
     "open the app I was talking to", "show me the folder I saved it to", "find out who this email is from", "google what is glass made of"})
@@ -39,6 +62,16 @@ Check("open the settings for me", Kind.Same);
 Check("close this tab, I don't need it anymore", Kind.Rewritten, "close this tab");
 Check("search for close friends, I don't need them", Kind.Same);
 Check("type close this tab, I don't need it", Kind.Same);
+
+// "Make it bigger" is a second request, not another name for the first one.
+foreach (string s in new[]{"open Notepad, make it bigger and turn the volume down", "open Word, make it full screen", "play some jazz, make it louder",
+    "play some jazz, make it a little quieter", "open Notepad, make it bigger", "open the calculator and make it smaller", "write an email to Tom, make it friendly",
+    "open Chrome, make that full screen", "open Paint, make it half the screen", "play the next video, make it go faster",
+    "open Notepad, make it wider and scroll down", "open Word, make it full screen and type hello"})
+    Check(s, Kind.Same);
+
+foreach (string s in new[]{"wake me at six, make it half past six"})
+    if (SpokenRepair.Resolve(s) is not {Kind: Kind.Rewritten} t || !t.Text.Contains("half")) { failed++; Console.WriteLine("FAIL still a correction: " + s + " became " + SpokenRepair.Resolve(s)); }
 
 // Units and names are not hesitations.
 foreach (string s in new[]{"google 9 mm socket size", "search for ER season 2", "play ER on youtube", "set the margin to 5 mm please",
@@ -384,6 +417,13 @@ Middle("Turn off the PC at ten, no, at eleven.", "Turn off the PC at eleven");
 Middle("Remind me at five, no, six, no, forget it.", "");
 Middle("Turn on Bluetooth, no, thanks.", "?");
 Middle("Send an email to Anna about the party on Monday, no, on Tuesday.", "Send an email to Anna about the party on Monday, no, on Tuesday.");
+
+// What can't be taken back never goes on beside the order that replaces it.
+Middle("Send the email, no, open Spotify.", "open Spotify");
+Middle("restart the computer, actually, open Notepad", "open Notepad");
+Middle("empty the recycle bin, no, close Chrome", "close Chrome");
+Middle("buy the ticket, wait, close the tab", "close the tab");
+foreach (string s in new[]{"send a message hello, no, open the door", "send the message no open the door", "send the email, no, send it tomorrow", "send the email, no, delete it"}) Middle(s, s);
 
 Console.WriteLine($"{count - failed} of {count} passed");
 return failed == 0 ? 0 : 1;

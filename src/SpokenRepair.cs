@@ -75,6 +75,8 @@ internal static partial class SpokenRepair{
     static string Swap(string text,string pattern,string to)=>Regex.Replace(text,pattern,to,Opt);
     static string Bare(string text)=>Swap(text.Trim(),"^"+Polite,"");
     // "Make that Paint" names a replacement. It is not an action of its own.
+    /// <summary>Begins like a request.</summary>
+    internal static bool Asks(string text)=>Command(text.Trim());
     static bool Command(string text)=>Is(text,"^"+Polite+@"(?!make that\b)"+Verb+@"\b");
     static string Trim(string text)=>text.Trim(' ',',','.','!','?',';',':','\u2026','\u2014','\u2013');
 
@@ -97,6 +99,12 @@ internal static partial class SpokenRepair{
     /// <param name="active">That request has not finished.</param>
     /// <param name="expected">The previous turn was taken back, so a bare target is its replacement.</param>
     internal static Turn Resolve(string words,string prior="",bool active=false,bool expected=false){
+        string straight=words.Replace('\u2019','\''),once=Restarted(straight);
+        if(once==straight)return Resolved(words,prior,active,expected);
+        var turn=Resolved(once,prior,active,expected);
+        return turn.Kind==Kind.Same?new(Kind.Rewritten,once):turn;
+    }
+    static Turn Resolved(string words,string prior,bool active,bool expected){
         if(string.IsNullOrWhiteSpace(words) || words.Length>400 || words.IndexOfAny(['\r','\n','\0'])>=0)return new(Kind.Same,words);
         // Spoken quotation marks protect their text from every later repair.
         string quoted=SpokenQuotes(words.Replace('\u2019','\''));
@@ -138,6 +146,7 @@ internal static partial class SpokenRepair{
             rest=Swap(rest,@"^(?:[.!?;\u2026\u2014\u2013]+\s+)+","");
             // "No problem" is not a correction, and "no refresh" means do not refresh.
             if(!stated && Is(edit,@"^no+$") && !Is(text,@"^no+\s*[,.;:!?\u2026\u2014\u2013]|^no+ (?:the|not|don't|do not)\b"))return same;
+            if(active && StopRequest.Unwanted(text))return new(Kind.Withdrawn,"");
             if(TakesBack.IsMatch(Trim(rest)) || StopRequest.Enough(rest))return TakeBack(rest);
             if(Remark.IsMatch(rest))return same;
             if(Pause(edit,rest,prior))return active?new(Kind.Withdrawn,""):same;
@@ -156,6 +165,7 @@ internal static partial class SpokenRepair{
             return stated || Negative(body) && Is(body,@"\b"+Verb+@"\b")?Done(Kind.Replace,body):same;
         }
 
+        if(active && StopRequest.Unwanted(text))return new(Kind.Withdrawn,"");
         if(active && (TakesBack.IsMatch(Trim(text)) || StopRequest.Enough(text)))return TakeBack(text);
         var resolved=Within(text);
         if(resolved.Kind is Kind.Withdrawn or Kind.Unclear)return resolved;
@@ -190,9 +200,34 @@ internal static partial class SpokenRepair{
     // "Don't" and "don't open" may still be followed by the rest. Pass them on so that is held too.
     static Turn TakeBack(string text)=>Is(Trim(text),@"^(?:please )?(?:don'?t|do not|never(?! ?mind))(?! (?:do|bother)\b)\b")?new(Kind.Replace,Trim(text)):new(Kind.Withdrawn,"");
     // Speech that begins like a correction. Pending input waits until the rest is understood.
-    internal static bool Interrupts(string words)=>TakenBack.Alone(words) || StopRequest.Enough(words) || Leading.Match(words.TrimStart()) is {Success:true} m && Is(m.Groups["edit"].Value,@"\b"+Correcting+@"\b");
+    internal static bool Interrupts(string words)=>TakenBack.Alone(words) || StopRequest.Enough(words) || StopRequest.Unwanted(words) || Leading.Match(words.TrimStart()) is {Success:true} m && Is(m.Groups["edit"].Value,@"\b"+Correcting+@"\b");
 
     static bool Negative(string text)=>Is(text,@"^(?:please |just )*(?:don'?t|do not|never|not)\b");
+
+    // A beginning that breaks off and starts over: "set a, set an alarm", "open the open the calculator", "can you, can you scroll down".
+    // Only a beginning that can't be whole goes. "Scroll down, scroll down" and "open Word, open WordPad" are two requests.
+    const string Start=@"(?:please |(?:can|could|would|will) you |i (?:want|need) (?:you )?to )?",Break=@"\s*[,.;:?!\u2026\u2014\u2013-]+\s*",
+        Again=@"(?!(?:type|dictate|insert|write|enter|say|stop|undo|redo|next|no|tab)\b)";
+    static readonly Regex Broken=new("^(?:(?:"+Pausing+@"|okay|ok|so|hey)[\s,.]+)*(?:"+
+        // Every word again: "turn the turn the volume down". Words to write may repeat, so there only the start before them.
+        @"(?<gone>"+Again+@"(?<all>\w[\w']*(?: [\w']+){0,4} (?:the|a|an|my|to|for|of|you|me|what's|some|this|that))[\s,.;:?!\u2026\u2014\u2013-]+)(?=\k<all> \w)"+
+        "|(?<gone>(?<all>(?:can|could|would|will) you|i (?:want|need|would like)(?: you)? to|(?:what|where|who|how)(?:'s| is| are| do i))[\\s,.;:?!\u2026\u2014\u2013-]+)(?=\\k<all> \\w)"+
+        // The same first word again after a break, or with "a" set right: "set a set an alarm", "search, search YouTube".
+        "|"+Start+"(?<gone>"+Again+"(?<verb>"+Verb+")(?:(?: \\w[\\w']*){0,3} (?:the|they|a|an|my|to|for|of|with|from|some))?"+Break+")(?=\\k<verb> \\w)"+
+        "|"+Start+"(?<gone>(?<verb>set|add|start|make|create|open) (?:a|the|8|eight)[\\s,.]+)(?=\\k<verb> an? \\w)"+
+        "|"+Start+"(?<gone>"+Again+"(?<verb>"+Verb+") (?:the|a|an|my) )(?=\\k<verb> (?:the|a|an|my|this|that|your) \\w)"+
+        // "Go to go back": the second one goes nowhere by name.
+        "|"+Start+"(?<gone>go to )(?=go (?:back|forward|home|up|down)\\b)"+
+        "|"+Start+"(?<gone>search )(?=search (?:youtube|google|the web|for)\\b))",Opt);
+    internal static string Restarted(string text){
+        for(int i=0;i<3;i++){
+            // A hesitation between the two is no word of either.
+            string plain=Swap(text,@"(?<=\w)[\s,.\u2026]+"+Pausing+@"\b[\s,.\u2026]+(?=(?:"+Verb+@"|can|could|would|will|i)\b)",", ");
+            if(Broken.Match(plain) is not {Success:true} m)break;
+            var gone=m.Groups["gone"];text=(plain[..gone.Index]+plain[(gone.Index+gone.Length)..]).TrimStart();
+        }
+        return text;
+    }
 
     // Ends where a target has to follow. "Turn it on" and "scroll up" are complete.
     internal static bool Dangling(string text){
@@ -417,7 +452,7 @@ internal static partial class SpokenRepair{
 // Corrections in the middle of a request that name the same kind of thing: "remind me at five, no, six, to call mom",
 // "turn on Bluetooth, no, Wi-Fi". Runs before SpokenRepair, which knows the other ones. Null when nothing fits for certain.
 internal static partial class SpokenRepair{
-    const string Saying=@"(?:no+|nope|wait|hold on|hang on|actually|sorry|oops|i mean|i meant|or rather|rather|or no|scratch that|make (?:that|it))";
+    const string Saying=@"(?:no+|nope|wait|hold on|hang on|actually|sorry|oops|i mean|i meant|or rather|rather|or no|scratch that|make (?:that|it)(?! (?:(?:a (?:bit|little|lot)|a little bit|much|way|even|really|nice and|more|less|as) )*(?:(?:big|small|larg|wid|narrow|tall|short|loud|quiet|soft|bright|dark|light|dim|fast|slow|quick|high|low|thick|thin|strong|weak|warm|cool|clean|simpl|nic)(?:|e|er|r|ier|est|ly|ger|mer|ner|ter)|long(?:er)?|new(?:er)?|old(?:er)?|full ?screen|full|half(?! (?:past|an?)\b)|fit|fill|bold|italic|underlined|look|sound|go|stop|work|play|move|disappear|better|formal|friendly|polite|funny|concise|transparent|visible|readable|cent(?:er|ered|re|red)|start|happen|repeat|loop|always|stay)\b))";
     // "Recipes with chicken, no nuts" and "wait five seconds" correct nothing.
     static readonly Regex NoCorrection=new(@"(?<=\w[,.]? )no (?:smoking|sound|audio|music|vocals|lyrics|talking|subtitles|captions|commentary|ads|spoilers|kids|children|pets|animals|nuts|peanuts|sugar|salt|meat|pork|beef|fish|dairy|milk|cheese|eggs|gluten|onions?|garlic|ice|alcohol|background|border|text|reply|rush|hurry|problem|matter|stops|layovers?|fees?)\b|\b(?:called|named|titled) (?:yes|no|wait|sorry|actually)\b|,? (?:and )?wait(?: for)? (?:a |an |one |two |three |five |ten |\d+ |then |until |till |half )",Opt);
     const string Mark="(?:"+Saying+@"(?:[,.\u2026\u2014-]+\s*|\s+))+";
@@ -437,6 +472,8 @@ internal static partial class SpokenRepair{
     const string Keys=@"(?:enter|return|escape|tab|space|backspace|delete|home|end|page up|page down|f\d{1,2})";
     const string Thing=@"(?:folder|app|tab|window|button|file|page|site|website|settings?|menu|playlist|channel)";
 
+    static readonly Regex Final=new("^"+Polite+@"(?:send (?:it|this|that|(?:the|this|that|my) (?:e-?mail|message|text|reply|photo|picture|file|document|invoice|form|draft|link))(?: to [\w'-]+(?: [\w'-]+)?)?|(?:restart|reboot|shut ?down|turn off|log out of|sign out of) (?:(?:the|my|this) )?(?:computer|pc|laptop|machine|system|windows)|(?:shut ?down|restart|reboot|log out|sign out|submit it|post it|publish it|buy it|order it)|(?:empty|clear) (?:the |my )?(?:recycle bin|trash|bin)|(?:submit|post|publish|buy|order|book|pay|uninstall|format|wipe|erase|reset) (?:the|this|that|my) [\w'-]+(?: [\w'-]+)?)$",Opt);
+
     static string? Midcourse(string text){
         if(text.Length>300 || Midway.Match(text) is not {Success:true} m)return null;
         string head=m.Groups["head"].Value,tail=m.Groups["tail"].Value.TrimEnd(' ',',','.','!','?'),end=text.TrimEnd().EndsWith('?')?"?":"";
@@ -444,6 +481,9 @@ internal static partial class SpokenRepair{
         bool twice=false;
         // "No wait" and "or no" are one correction, and an earlier one in the same sentence goes first.
         if(Regex.Match(head,@"^(?<head>.*[\w%\)])(?:[\s,.;:\u2026\u2014-]+(?:or|"+Saying+@"))+$",Opt) is {Success:true} mark){head=mark.Groups["head"].Value;sure=twice=true;}
+        // "Send the email, no, open Spotify", "restart the computer, no, close Chrome": what can't be taken back never goes on together with
+        // what replaces it. Only a whole short order before the pause, and an order of its own after it.
+        if(m.Groups["gap"].Value.Trim().Length>0 && Final.IsMatch(Trim(head)) && Is(tail,"^"+Polite+Verb+@" (?!(?:it|that|this|them)\b)\S") && !Is(tail,Aside))return tail+end;
         // Dictated words and quotes may really say "no". A title or a search only counts with its own rules.
         if(!sure || Is(head,"^"+Polite+@"(?:type|dictate|insert|write|enter|say|tell|text|message|reply|answer|post|tweet|note|spell|translate)\b") || text.IndexOfAny(['"','\u201c'])>=0 || Is(head,Written) || Is(tail,Aside))return null;
         if(Midcourse(head) is {} earlier)head=earlier;

@@ -27,7 +27,7 @@ partial class Popup{
             RoomStop.Said=()=>desk.Post(_=>{if(p.session!=null){p.StopOverRoom();did.Add((now,"STOP","room"));}},null);
             StopEar.Wanted=()=>p.session!=null && p.mode is 2 or 3 or 4;
             RoomStop.Log=null;Streaming.Feed.Ignored=null;
-            void Give(string words,bool final,float[] samples){var stamp=p.StampDelivery();bool half=Streaming.Half,stopped=Streaming.Stopped;var open=token;desk.Post(_=>{if(open.IsCancellationRequested)return;if(stopped)p.roomStopped=Now;p.DeliverWords(stamp,words,final,samples,open,half:half);},null);}
+            void Give(string words,bool final,float[] samples){if(final && Environment.GetEnvironmentVariable("LIVE")=="1")p.Steps.Add("live: "+words);var stamp=p.StampDelivery();bool half=Streaming.Half,stopped=Streaming.Stopped;var open=token;desk.Post(_=>{if(open.IsCancellationRequested)return;if(stopped)p.roomStopped=Now;p.DeliverWords(stamp,words,final,samples,open,half:half);},null);}
             Streaming.Feed Open()=>new(engine,(words,final,samples)=>{if(ear!=null && !once.Main(words,final,Clock.Now))return;Give(words,final,samples);},
                 samples=>{var stamp=p.StampDelivery();desk.Post(_=>{if(p.AcceptDelivery(stamp,token))p.EarlyDecode(samples!,token);},null);});
             var feed=Open();

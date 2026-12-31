@@ -16,7 +16,7 @@ jobs:
         apps:
           - 'menu-vlc,menu-7-zip,open-vlc,open-7-zip,late-vlc,late-7-zip'
           - 'late-notepad++,open-notepad++,menu-notepad++,late-libreoffice,open-libreoffice,menu-libreoffice'
-          - 'late-obs,open-obs,menu-obs,fresh-obs,late-gimp,open-gimp,menu-gimp'
+          - 'late-obs,open-obs,menu-obs,fresh-obs,late-gimp,open-gimp,menu-gimp,fresh-gimp'
     runs-on: windows-2025
     timeout-minutes: 20
     env:

@@ -72,9 +72,14 @@ try{
     }
     # Several requests in one sentence are skipped in this field mode too. What a part opened is in front at once.
     if(Test-Path "$work/SeveralTurn.cs"){
-        Set-Once 'Popup.cs' '!mine && !presses && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q)' '!mine && !presses && !check && !conversationOnly && request==0 && !AssistantAddress.Discussion(q)'
+        Set-Once 'Popup.cs' '!mine && !across && !presses && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q)' '!mine && !across && !presses && !check && !conversationOnly && request==0 && !AssistantAddress.Discussion(q)'
         Set-Stub 'SeveralTurn.cs' 'internal static bool ShowsOpened(nint h,SentencePart opened,(nint Window,string Title) before)' 'return true;'
         Set-Once 'SteeringWindow.cs' 'internal static IntPtr Front()=>' 'internal static IntPtr Front()=>SpokenProbe.Window!=0?SpokenProbe.Window:'
+    }
+    # A sentence in parts, everyday words, and the pause in which the bar draws, are skipped in this field mode too.
+    foreach($part in @('!mine && !presses && !check','&& !fieldMode'),@('request==0 && !mine && !check',' && !fieldMode'),@('if(!check',' && !fieldMode){State(2,"Thinking");await Dispatcher.Yield'),@('if(!check',' && !fieldMode){await Dispatcher.Yield')){
+        $skipped=$part[0]+' '+$part[1].Trim()
+        if((Get-Code 'Popup.cs').Contains($skipped)){Set-Once 'Popup.cs' $skipped $skipped.Replace(' && !fieldMode','')}
     }
     # The pointer can't be read on a private desktop, so nothing would ever count as the PC being free.
     if(Test-Path "$work/DelayTurn.cs"){Set-Once 'DelayTurn.cs' 'unchecked((uint)Environment.TickCount-Desktop.Measure().At)>=1000' '(SpokenProbe.Window!=0 || unchecked((uint)Environment.TickCount-Desktop.Measure().At)>=1000)'}
