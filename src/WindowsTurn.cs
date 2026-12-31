@@ -65,8 +65,11 @@ public partial class Popup
         open.Ask is {} plan?HeardRequest.Agrees(cmd,askedAbout,plan.Controls.Length+(plan.Page==null?0:1)==1?plan.Summary:"")?"yes":cmd:
         // Stricter, because one of the files can be named in the reply. The question itself holds other people's words.
         open.Direct is {YesNo:true} direct?DirectYes.Refuses(cmd)?"no":DirectYes.Agrees(cmd,direct.Asked,direct.Button,direct.Sends)?"yes":cmd:
+        // "Press “Send”?" is also answered with "press it" and "send it". "Leave it" is a no, also when the button is "Leave".
+        open.Each is {Once:true} once?HeardRequest.OnlyDeclines(cmd)?"no":WindowsControl.YesNo(cmd)!=false && HeardRequest.Agrees(cmd,askedAbout,once.Question,once.Name)?"yes":cmd:
         open.Each!=null && HeardRequest.Agrees(cmd,askedAbout)?"yes":cmd;
 
+    partial void HideAsked(); // The arrow of an answered question, in PressAsk.cs.
     async Task<string?> WindowsTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token)
     {
         // "Yes, and close Chrome" is a yes and a request of its own.
@@ -83,11 +86,12 @@ public partial class Popup
         windowsRequest=open!=nothingOpen && WindowsControl.Unclear(cmd)?askedAbout:q;
         // "That's enough" ends an open question. It is no remark for the AI model.
         if(open!=nothingOpen && StopRequest.Enough(cmd)){windowsFix=null;return "Okay. Nothing was changed.";}
+        long after=Now-windowsAskedAt;bool clicked=false;
         // The one click rule. It runs before any question reads its answer, so a new
         // kind of question is covered without doing anything.
         if(open.Click && ClickFirst(open,cmd) is var (what,button)){
             await Review(q,what,button,token,true);
-            open=open with{Click=false};
+            open=open with{Click=false};clicked=true;
         }
         if(open.Ask is {} pending){
             // "Okay" or "sure" may only mean that the question was heard. Ask it again.
@@ -105,7 +109,14 @@ public partial class Popup
                 return await RunNamedWindow(named,token);
             }
         }
-        if(open.Each is {} each){
+        // Asked once and never again: a yes, or it is left alone.
+        if(open.Each is {Once:true} once){
+            HideAsked();
+            var answer=clicked?WindowsControl.OneReply.Yes:WindowsControl.ReadOnce(cmd,after,open.Click);
+            if(answer==WindowsControl.OneReply.Yes)return await once.Run(token);
+            if(answer!=WindowsControl.OneReply.Other)return answer==WindowsControl.OneReply.No?"Okay. I left it alone.":"I wasn’t sure, so I left it alone.";
+        }
+        else if(open.Each is {} each){
             if(WindowsControl.Unclear(cmd)){Ask(open,45);return each.Question;}
             if(WindowsControl.YesNo(cmd) is bool agreed){
                 // "No" means the wrong task was guessed. "Not now", "skip it" and "no thanks" mean that nothing should happen.
