@@ -40,12 +40,15 @@ internal static class EntryPick
     }
 
     // Telling something, thanking and waiting. No menu has an answer to that.
-    static readonly Regex Talk=new(@"^(?:(?:ok|okay|yes|yeah|no|nope|well|oh|so|and|but|hey) )*(?:(?:thanks|thank you|wait|stop|hold on|hang on|never ?mind|good (?:morning|night|evening|job)|hello|hi|bye|sorry|cool|nice|great|wow|okay|yes|no)\b|(?:he|she|they|we|you|people|someone|somebody|everybody)(?:'\w+)? |i (?:told|said|think|feel|love|like|hate|went|was|had|ate|saw|met|bought|got|know|remember|guess|hope|am (?:hungry|tired|bored|sad|happy|sick|late))\b|i'm (?:hungry|tired|bored|sad|happy|late|going|coming|at|sick(?! of (?:this|these|the|that)))\b|(?:my|the|our|his|her) (?:doctor|mom|mum|mother|dad|father|parents|wife|husband|son|daughter|kids?|child|children|baby|friends?|boss|teacher|neighbou?rs?|brother|sister|dog|cat|weather|food|dinner|lunch|house)\b)",RegexOptions.CultureInvariant);
+    static readonly Regex Talk=new(@"^(?:(?:ok|okay|yes|yeah|no|nope|well|oh|so|and|but|hey) )*(?:(?:thanks|thank you|wait|stop|hold on|hang on|never ?mind|good (?:morning|night|evening|job)|hello|hi|bye|sorry|cool|nice|great|wow|okay|yes|no)\b(?:[, ]+[\w']+){0,3}$|(?:he|she|they|we|you|people|someone|somebody|everybody)(?:'\w+)? |i (?:told|said|think|feel|love|like|hate|went|was|had|ate|saw|met|bought|got|know|remember|guess|hope|am (?:hungry|tired|bored|sad|happy|sick|late))\b|i'm (?:hungry|tired|bored|sad|happy|late|going|coming|at|sick(?! of (?:this|these|the|that)))\b|(?:my|the|our|his|her) (?:doctor|mom|mum|mother|dad|father|parents|wife|husband|son|daughter|kids?|child|children|baby|friends?|boss|teacher|neighbou?rs?|brother|sister|dog|cat|weather|food|dinner|lunch|house)\b)",RegexOptions.CultureInvariant);
     // The computer, the house, calls and money are for other ways than the menus of one program.
     static readonly Regex Outside=new(@"\b(?:lamps?|heating|thermostat|kitchen|bedroom|living room|garage|oven|coffee|pizza|taxi|uber|restaurant|flights?|hotel|weather|jokes?|wi-?fi|bluetooth|alarm|timer|appointment|a table for)\b|\b(?:turn|switch) (?:on |off )?the lights?\b|\b(?:shut|turn|restart|reboot|lock|put|switch|log)\b.*\b(?:computer|laptop|pc|machine)\b|\bpay\b",RegexOptions.CultureInvariant);
     // A question only belongs to the menus when it is about what is open here.
     static readonly Regex Question=new(@"^(?:what|what's|which|where|where's|is|are|was|were|does|do|did|has|have|will|how)\b",RegexOptions.CultureInvariant),
         About=new(@"\b(?:this|the|my|these|here|in) (?:\w+ )?(?:file|document|page|picture|image|photo|program|app|thing|song|video|movie|text|words?|layer|scene|sheet|project|archive)\b|\b(?:how many (?:words|characters|letters|lines|pages)|which (?:keys|version of|folders?|files?)|what (?:keys|version of|shortcuts?))\b",RegexOptions.CultureInvariant);
+
+    /// <summary>A question whose answer is a window of the program and not a word on the screen, such as "which version is this".</summary>
+    internal static bool MenuQuestion(string text)=>Regex.IsMatch(Actions.CommandText(text).ToLowerInvariant(),@"^(?:which version of|what version of|how many (?:words|characters|letters|lines)\b.*\b(?:this|file|document|text)\b|which (?:keys|shortcuts|folders) (?:do|does|did|was|were|have)|what (?:keys|shortcuts)|where (?:do|can|would|could|should) (?:i|we) (?:change|set|find|get|turn|pick|choose|see)|what kind of (?:file|picture|image|document|video|song) is (?:this|it)|how big is (?:this|the) (?:picture|image|photo|file|document|video)|where are the (?:instructions|settings|options|preferences|shortcuts))\b?",RegexOptions.CultureInvariant) && Possible(text);
 
     // These sound lasting, but open a window or are taken back by one Undo. They still ask where they aren't harmless.
     static readonly Regex Safe=new(@"^(?:save (?:as|a copy)|(?:find and )?replace|shrink|move to (?:top|bottom)|reset zoom|merge (?:cells|visible layers)|undo history|send to back|search commands)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
@@ -92,10 +95,13 @@ internal static class EntryPick
     }
 
     /// <summary>The entry that was meant, or null when none is, the model is unsure or it takes too long.</summary>
+    /// <summary>What was found and then turned down, for the log.</summary>
+    internal static string Refused="";
     internal static async Task<string[]?> Pick(string request,string app,IReadOnlyList<string[]> entries,Func<string,string,string,CancellationToken,Task<string>> ask,CancellationToken token,int limitMs=LimitMs)
     {
         var usable=entries.Where(e=>e.Length>1 && e.All(p=>!Regex.IsMatch(p,@"\bsend\b|\binternet\b|\bonline\b",RegexOptions.IgnoreCase)) && Guessable(Name(e[^1]))).DistinctBy(Line).Take(Most).ToArray();
         if(usable.Length==0)return null;
+        Refused="";
         using var end=CancellationTokenSource.CreateLinkedTokenSource(token);
         end.CancelAfter(limitMs);
         async Task<string[]?> One(IReadOnlyList<string[]> from)=>
@@ -105,10 +111,13 @@ internal static class EntryPick
             foreach(var part in Parts(usable))if(await One(part) is {} hit)found.Add(hit);
             var best=found.Count switch{0=>null,1=>found[0],_=>await One(found)};
             if(best==null)return null;
+            // "That line can go" is never done by opening something.
+            if(Regex.IsMatch(request,@"(?i)\b(?:hide|can go|lose it|no longer (?:see|show))\b") && !EntryWords.Switch(best[^1]) && !Regex.IsMatch(best[^1],@"(?i)\b(?:hide|show|close|leave|exit)\b")){Refused=Line(best);return null;}
             string sure=await ask(CheckInstructions,$"Program: {app}\nRequest: {SkillPick.Tidy(request)}\nEntry: {Line(best)}",SkillPick.CheckGrammar,end.Token).WaitAsync(end.Token);
-            return sure.Trim()=="yes"?best:null;
+            if(sure.Trim()=="yes")return best;
+            Refused=Line(best);return null;
         }
-        catch(OperationCanceledException)when(!token.IsCancellationRequested){return null;}
+        catch(OperationCanceledException)when(!token.IsCancellationRequested){Refused="out of time";return null;}
         catch(Exception)when(!token.IsCancellationRequested){return null;}
     }
 }
@@ -196,7 +205,7 @@ public partial class Popup
         try{path=await EntryPick.Pick(q,app,entries,EntryModel??((rules,prompt,grammar,ct)=>brain.Short(prompt,null,grammar,8,ct,rules)),token,EntryModel==null?EntryPick.LimitMs:240000);}
         finally{Thinking(false);}
         token.ThrowIfCancellationRequested();
-        Flow(traceId,"menu pick "+(path==null?"none":EntryPick.Line(path))+" of "+entries.Length);
+        Flow(traceId,"menu pick "+(path==null?"none"+(EntryPick.Refused==""?"":" ("+EntryPick.Refused+")"):EntryPick.Line(path))+" of "+entries.Length);
         // Another window may have come to the front while the model was reading.
         if(path==null || await Task.Run(()=>Desktop.Target(target)!=target,token))return null;
         string shown=path[^1].Split('\t')[0],name=EntryPick.Name(path[^1]),menu=EntryPick.Name(path[0]);
