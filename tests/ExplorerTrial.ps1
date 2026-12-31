@@ -27,7 +27,7 @@ function Set-Once($file,$old,$new){
 Set-Once 'Popup.cs' 'await TypedPaint();' 'await ExplorerFlow();'
 Set-Once 'Popup.cs' 'if(!check && !fieldMode && !conversationOnly && request!=1){' 'if(!conversationOnly && request!=1){'
 Set-Once 'Live.cs' 'string streaming=words,decoded="";' 'string streaming=words,decoded=words;'
-Set-Once 'VoiceTrust.cs' 'static bool SoundWithin(float[] audio)=>' 'static bool SoundWithin(float[] audio)=>ExplorerProbe.Sound;static bool RealSoundWithin(float[] audio)=>'
+Set-Once 'VoiceTrust.cs' 'static bool SoundWithin(float[] audio,int late=0)=>' 'static bool SoundWithin(float[] audio,int late=0)=>ExplorerProbe.Sound;static bool RealSoundWithin(float[] audio,int late=0)=>'
 Set-Once 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'public static IntPtr Target(IntPtr previous)=>ExplorerProbe.Window; static IntPtr RealTarget(IntPtr previous)'
 Set-Once 'Brain.cs' 'public Task Prepare()=>' 'public Task Prepare()=>Task.CompletedTask;Task RealPrepare()=>'
 foreach($file in Get-ChildItem $work -File -Filter '*.cs'){
