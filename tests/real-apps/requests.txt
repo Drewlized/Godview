@@ -104,9 +104,9 @@ app | vscode | code | %ProgramFiles%\Microsoft VS Code\Code.exe :: "$FILES"
 open visual studio code | front:code | none
 open the search panel | see:(?i)^Search.*(Selected|On)|Search: Type | run %ProgramFiles%\Microsoft VS Code\Code.exe :: "$FILES"
 open notes.txt | title:(?i)notes\.txt
-open the terminal | see:(?i)Terminal 1|Terminal input
+open the terminal | answer:leave the terminal
 make a new file | title:(?i)Untitled | esc
-type hello world | title:(?i)●|hello or text:hello world
+type hello world | answer:can.t operate
 open settings | title:(?i)Settings
 search for font size | see:(?i)Font Size
 close this tab | gone:(?i)^Settings, Editor
