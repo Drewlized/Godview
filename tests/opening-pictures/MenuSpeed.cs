@@ -35,15 +35,15 @@ static class MenuSpeed{
         BitmapSource Take(){var b=new RenderTargetBitmap(here.Width,here.Height,96*k,96*k,PixelFormats.Pbgra32);b.Render(root);b.Freeze();return b;}
         void Whole(){root.OpacityMask=null;root.Opacity=1;}
         using var light=new MenuOverlay();
-        Run1 Once(MenuStyle? style,Moment m,bool large=false){
+        Run1 Once(MenuStyle? style,Moment m,bool large=false,bool orbs=true){
             double first=0,gap=0,last=0,done=0,call=0;int pictures=0;bool ended=false;var clock=Stopwatch.StartNew();
             var waits=new List<double>();bool on=true;
             void Picture(object? s,EventArgs e){double now=clock.Elapsed.TotalMilliseconds;if(ended)return;pictures++;if(pictures==1)first=now;else gap=Math.Max(gap,now-last);last=now;}
             // Like a click or the end of a sentence: work for the window that comes from outside at any moment.
             var knock=new Thread(()=>{while(Volatile.Read(ref on)){double from=clock.Elapsed.TotalMilliseconds;window.Dispatcher.BeginInvoke(DispatcherPriority.Input,()=>{double w=clock.Elapsed.TotalMilliseconds-from;if(!ended)waits.Add(w);});Thread.Sleep(5);}});
             using var me=Process.GetCurrentProcess();var used=me.TotalProcessorTime;
-            clock.Restart();// The orb asks for pictures all the time, so something does here too.
-            EventHandler orb=(_,_)=>{};if(style==null)CompositionTarget.Rendering+=Picture;else{light.Drawn=()=>Picture(null,EventArgs.Empty);CompositionTarget.Rendering+=orb;}knock.Start();
+            clock.Restart();// The orb asks for pictures all the time, so something does here too. When the window goes, its orb rests.
+            EventHandler orb=(_,_)=>{};if(style==null)CompositionTarget.Rendering+=Picture;else{light.Drawn=()=>Picture(null,EventArgs.Empty);if(orbs)CompositionTarget.Rendering+=orb;}knock.Start();
             if(style!=null){
                 Action after=()=>{done=clock.Elapsed.TotalMilliseconds;ended=true;Whole();};
                 if(m is Moment.Open or Moment.Show)light.Play(new(style,m,()=>large?far:spots,m==Moment.Open?(l,to)=>MenuOverlay.Mask(root,l,to):(_,_)=>{},after,Take:()=>{double seen=root.Opacity;try{Whole();return Take();}finally{root.Opacity=seen;}}));
@@ -67,6 +67,11 @@ static class MenuSpeed{
         foreach(var s in Openings.Menus)foreach(var m in new[]{Moment.Open,Moment.Close}){
             Once(s,m,true);var runs=Enumerable.Range(0,5).Select(_=>Once(s,m,true)).ToArray();double Middle(Func<Run1,double> f)=>runs.Select(f).Order().ElementAt(2);
             Console.WriteLine($"large, {s.Id,-7}{m,-6} call {Middle(r=>r.Call),4:0.0} ms, over {Middle(r=>r.Done),4:0} of {MenuDrawing.Length(s,m)*1000:0}, {Middle(r=>r.Pictures),3:0} pictures, gap {Middle(r=>r.Gap),3:0} (worst {runs.Max(r=>r.Gap):0}), click waits at most {Middle(r=>r.Wait),3:0} (worst {runs.Max(r=>r.Wait):0}), work {Middle(r=>r.Work),4:0} ms");
+        }
+        // The window or the bar goes for good, and its orb with it. Or the window becomes the bar, and the orb goes on.
+        foreach(var m in new[]{Moment.Close,Moment.Hide})foreach(bool orbs in new[]{false,true}){
+            var all=Openings.Menus.SelectMany(s=>Enumerable.Range(0,6).Select(_=>Once(s,m,false,orbs))).ToArray();var w=all.Select(x=>x.Wait).Order().ToArray();
+            Console.WriteLine($"{m}, the orb {(orbs?"goes on":"rests")}: longest click wait of {w.Length} closings: middle {w[w.Length/2]:0}, 9 of 10 under {w[w.Length*9/10]:0}, worst {w[^1]:0} ms; longest gap {all.Max(x=>x.Gap):0}");
         }
         window.Close();
     }
