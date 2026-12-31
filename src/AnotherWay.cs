@@ -58,6 +58,7 @@ internal static class Ways{
     static readonly string[] pressable=["Button","SplitButton","MenuItem","TabItem","Hyperlink","ListItem","TreeItem","RadioButton","CheckBox"];
     static bool Kind(string role,string kind)=>role==""?kind!="Text" && kind!="ProgressBar" && kind!="Group":KnownSteps.Kinds(role).Contains(kind);
     internal static bool Named(KnownStep s,WayControl c)=>s.Name!.Any(n=>s.Match=="starts"?(W(c.Name)+" ").StartsWith(W(n)+" ",StringComparison.Ordinal):W(c.Name)==W(n) || Plain(c.Name)==Plain(n));
+    internal static bool Matches(KnownStep s,WayControl c)=>Fits(s,c);
     static bool Fits(KnownStep s,WayControl c)=>Kind(s.Role,c.Kind) && Named(s,c);
 
     // Where commands usually are. The first word that fits decides.
