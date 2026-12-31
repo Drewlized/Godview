@@ -1,0 +1,23 @@
+name: Opening menus
+on:
+  push:
+    branches: [windows-tests/opening-menus]
+permissions:
+  contents: read
+jobs:
+  menus:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: A large display
+        shell: powershell
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force; Start-Sleep 2; Get-DisplayResolution
+        continue-on-error: true
+      - name: Speed of the menus
+        run: dotnet run --project tests/opening-pictures -c Release -- --only none --menus
