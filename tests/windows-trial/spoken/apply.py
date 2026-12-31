@@ -44,7 +44,8 @@ enter("SeveralTurn.cs","async Task<string?> SplitRequest(",'TrialHook.Add("do","
 enter("KnownTurn.cs","async Task<bool> KnownPresses(",'TrialHook.Add("do","known presses");')
 enter("Presence.cs","internal static Snapshot CaptureMoment(",'TrialHook.Add("do","capture");')
 # Why the address bar was not taken.
-once("WebQuery.cs","throw Error(\"I couldn't confirm the browser address field.\");",'{Desktop.TrialField(h,page,field,original);throw Error("I couldn\'t confirm the browser address field.");}')
+if "NoAddressField" in (out/"WebQuery.cs").read_text("utf-8"):once("WebQuery.cs","throw new NoAddressField();","{Desktop.TrialField(h,page,field,original);throw new NoAddressField();}")
+else:once("WebQuery.cs","throw Error(\"I couldn't confirm the browser address field.\");",'{Desktop.TrialField(h,page,field,original);throw Error("I couldn\'t confirm the browser address field.");}')
 once("Playback.cs","if(h==0)return \"I couldn’t verify the YouTube tab. I stopped.\";",'if(h==0){TrialHook.Add("do","windows: "+Desktop.WindowList());return "I couldn’t verify the YouTube tab. I stopped.";}')
 once("TubeSearch.cs","static AutomationElement? TubeField(AutomationElement page){","""internal static void TrialField(IntPtr h,AutomationElement page,AutomationElement? e,string before){
         for(int i=0;i<4;i++){
