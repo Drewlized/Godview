@@ -117,9 +117,10 @@ public static partial class Desktop
     // link already carries its name. Only the raw view shows it was painted.
     static IEnumerable<AutomationElement.AutomationElementInformation> PaintedText(AutomationElement link){
         var texts=new CacheRequest{TreeFilter=Automation.RawViewCondition,TreeScope=TreeScope.Element};
+        texts.Add(AutomationElement.NameProperty);texts.Add(AutomationElement.IsOffscreenProperty);texts.Add(AutomationElement.BoundingRectangleProperty);
         AutomationElementCollection children;
         using(texts.Activate())children=link.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Text));
-        return children.Cast<AutomationElement>().Select(child=>child.Current);
+        return children.Cast<AutomationElement>().Select(child=>child.Cached); // Read just now, in one request.
     }
     // A wrapped heading can exceed the coarse thumbnail height threshold.
     // Require actual visible text in that link, not just an accessible name.
