@@ -244,11 +244,11 @@ Then go on with answer| after yes, or with none| after no.
     // While the words still come: what has to be checked is not said before it is.
     internal static bool Holds(string prompt,Reply part,string q,ScreenNotes notes,bool placed)=>
         Invented(prompt,part.Text,q) || Copied(prompt,part.Text)!=(part.Text,true) ||
-        !part.Unseen && (!placed && (OtherKind(q,part.Text) || Careful(q) && !Settled(part.Text)) || Proved(prompt) && (NextDoor(notes,q,part.Text) || (ScreenDoubts.Any(notes,q,part.Text,part.Near) || ScreenDoubts.Least(notes,part.Text)!=part.Text)));
+        !part.Unseen && (!placed && (OtherKind(q,part.Text) || Careful(q) && !Settled(part.Text)) || Proved(prompt) && (NextDoor(notes,q,part.Text) || (ScreenDoubts.Any(notes,q,part.Text,part.Near) || ScreenDoubts.Least(notes,part.Text)!=part.Text || ScreenDoubts.Timeless(notes,q,part.Text)!=part.Text)));
     // Every number of a finished answer is one that stands there, or the answer says that it can't be told.
     internal static Reply Checked(string prompt,Reply reply,string q,ScreenNotes? notes=null){
         var (text,known)=Copied(prompt,reply.Text);
-        return !known || Invented(prompt,text,q) || !reply.Unseen && (OtherKind(q,text) || notes!=null && Proved(prompt) && (NextDoor(notes,q,text) || ScreenDoubts.Any(notes,q,text,reply.Near)))?new(End.Answer,Unsure,true):reply with{Text=notes!=null && !reply.Unseen && Proved(prompt)?ScreenDoubts.Least(notes,text):text};
+        return !known || Invented(prompt,text,q) || !reply.Unseen && (OtherKind(q,text) || notes!=null && Proved(prompt) && (NextDoor(notes,q,text) || ScreenDoubts.Any(notes,q,text,reply.Near)))?new(End.Answer,Unsure,true):reply with{Text=notes!=null && !reply.Unseen && Proved(prompt)?ScreenDoubts.Least(notes,ScreenDoubts.Timeless(notes,q,text)):text};
     }
     internal static bool Invented(string prompt,string text,string q){
         // "99,0" is 99.0 and "$1.800,00" is 1,800.
