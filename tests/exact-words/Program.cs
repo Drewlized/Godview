@@ -12,6 +12,13 @@ string Quick(float seconds,int before,params string[] words){ExactWords.Heard[] 
 Check(Quick(.2f,0,"Maybe","weather")=="" && Quick(.3f,0,"Maybe","weather")=="Maybe weather","with few words so far a quick PC looks for 0.3 s");
 Check(Quick(.2f,0,"Open","Downloads","and","play")=="Open Downloads" && Quick(.3f,0,"Open","Downloads","and","play")=="Open Downloads and play","later only a short word waits that long");
 Check(Quick(.2f,5,"weather")=="weather","the end of a long sentence isn't its beginning");
+// A slow PC looks twice only now and then. A longer word that the quick reader has as well shows at the first look.
+string Both(string live,float end,params string[] words){var now=ExactWords.Words([..words.Select(w=>" "+w)],[..words.Select((_,i)=>.2f+i*.1f)]);int n=ExactWords.Agree(now,[],(int)(end*16000),false,0,live);return string.Join(' ',now[..n].Select(w=>w.Raw));}
+Check(Both("OPEN DOWNLOADS",1f,"Open","Downloads","please")=="Open Downloads","both readers have it");
+Check(Both("OPEN DOWN",1f,"Open","Downloads")=="Open","a word that only one has waits");
+Check(Both("TURN IT",1f,"Turn","it","off")=="Turn","so does a short word");
+Check(Both("OPEN DOWNLOADS",.5f,"Open","Downloads")=="Open","and one that was only just said");
+Check(Both("",1f,"Open")=="" && Both("PLEASE",1f,"Open")=="","without the quick reader's word nothing changes");
 long time=0;ExactWords.Clock=()=>time;int reads=0;var go=new SemaphoreSlim(0);var shown=new List<string>();
 var r=new ExactWords(x=>{Interlocked.Increment(ref reads);go.Wait();return ("words "+x.Length,[],[]);}){Shown=shown.Add};
 var sound=new List<float>(new float[8000]);
