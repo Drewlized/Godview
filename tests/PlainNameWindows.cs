@@ -50,6 +50,8 @@ internal static class PlainNameWindows{
         ("Next under a password field",["new|Welcome back","password|40|100","button|Next|40|200"],"click next",false),
         ("Next under a card number field",["new|Step 2 of 3","box|Card number|40|100","button|Next|40|200"],"click next",false),
         ("Next in a window titled Checkout",["new|Checkout","button|Next|40|200"],"click next",false),
+        ("Orange with a price that is scrolled out of view",["new|Juicy","button|Orange|40|40","scroll|40|300|400|200","label|Total $3.50|20|900","endgroup"],"click orange",false),
+        ("Orange with harmless words that are scrolled out of view",["new|Pen colour","button|Orange|40|40","scroll|40|300|400|200","label|Pick a colour for the pen|20|900|300","endgroup"],"click orange",true),
         // Last, because it leaves 1,300 labels behind.
         ("Orange in a window too big to read to its end",["new|Pen colour","button|Orange|40|40","many|1300"],"click orange",false),
     ];
@@ -75,6 +77,7 @@ internal static class PlainNameWindows{
                             case "dialog":box=new F.Form{Text=a[1],Owner=f,StartPosition=F.FormStartPosition.Manual,Location=new(140,140),ClientSize=new(660,380),
                                 AutoScaleMode=F.AutoScaleMode.None,ShowInTaskbar=false,MinimizeBox=false,MaximizeBox=false};top=into=box;break;
                             case "group":into=new F.GroupBox{Text=a[1],Bounds=new(N(2,0),N(3,0),N(4,300),N(5,150))};top.Controls.Add(into);break;
+                            case "scroll":into=new F.Panel{AutoScroll=true,Bounds=new(N(1,0),N(2,0),N(3,300),N(4,150))};top.Controls.Add(into);break;
                             case "endgroup":into=top;break;
                             case "button":{
                                 var b=new F.Button{Text=a[1],Bounds=new(N(2,0),N(3,0),N(4,130),N(5,40))};

@@ -14,7 +14,7 @@ public static partial class Desktop{
         cache.Add(AutomationElement.NameProperty);cache.Add(AutomationElement.AutomationIdProperty);cache.Add(AutomationElement.NativeWindowHandleProperty);
         var above=new List<AutomationElement>();
         for(var e=TreeWalker.RawViewWalker.GetParent(item.Element,cache);e!=null;e=TreeWalker.RawViewWalker.GetParent(e,cache)){
-            if(above.Count>=40)return null;
+            if(above.Count>=150)return null;
             above.Add(e);
         }
         // The last one is the desktop. The window's own name is its title, which is read as the title.
@@ -43,7 +43,28 @@ public static partial class Desktop{
                 (touches?s.Labels:s.Captions).Add(name);
         }
         foreach(var u in view.Unusable)s.Names.Add(u.Label);
+        s.Captions.AddRange(view.Below);
+        // A page is longer than the window. A price or "Order now" can be scrolled out of view, and it counts too.
+        if(view.Page!=null && !BelowTheFold(view,s))s.Whole=false;
         return s;
+    }
+    static bool BelowTheFold(View view,PlainScene s){
+        var cache=new CacheRequest();cache.Add(AutomationElement.NameProperty);cache.Add(AutomationElement.ControlTypeProperty);cache.Add(AutomationElement.IsPasswordProperty);
+        using(cache.Activate()){
+            var types=new[]{ControlType.Text,ControlType.Button,ControlType.Hyperlink,ControlType.Edit,ControlType.ComboBox,ControlType.Image,ControlType.Group};
+            var rest=WebPage(view.Window).FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,true),
+                new OrCondition(types.Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t)).ToArray())));
+            if(rest.Count>3000)return false;
+            foreach(AutomationElement a in rest){
+                var c=a.Cached;
+                if(c.IsPassword)s.Secret=true;
+                if(string.IsNullOrWhiteSpace(c.Name))continue;
+                string name=Clean(c.Name,300);
+                if(c.ControlType==ControlType.Edit || c.ControlType==ControlType.ComboBox)s.Fields.Add(name);
+                (c.ControlType==ControlType.Text || c.ControlType==ControlType.Image || c.ControlType==ControlType.Group?s.Captions:s.Names).Add(name);
+            }
+        }
+        return true;
     }
     // A press that needs no question: the name is plain, and the window shows no risk.
     static bool PlainNamePress(View view,Item item,string goal){
@@ -54,6 +75,6 @@ public static partial class Desktop{
     // "Next" in a window that takes money or a password, signs in or installs.
     static bool PlainStepAsks(View view,Item item,string goal){
         if(item.Kind is not ("Button" or "Hyperlink") || ControlName(Shown(item)) is not ("next" or "next page"))return false;
-        return PlainSceneOf(view,item,goal) is not {} scene || StepAsks(scene);
+        return PlainSceneOf(view,item,goal) is {} scene && StepAsks(scene);
     }
 }

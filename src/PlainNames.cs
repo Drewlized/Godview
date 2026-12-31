@@ -219,13 +219,16 @@ public static partial class Desktop{
         return "";
     }
 
-    // "Next" is on the older list of harmless names. It does not only turn a page where the window takes
-    // money or a password, signs in or installs.
-    static readonly Regex stepAddress=PlainRule(@"checkout|cart|basket|pay|payment|payments|billing|order|purchase|buy|subscribe|subscription|donate|login|signin|signup|register|auth|oauth|sso|password|verify|wallet|bank|banking|transfer");
-    static readonly Regex stepInstalls=PlainRule(@"install\w*|uninstall\w*|(?<!page )setup");
-    static bool StepRisk(string text)=>PointsTo(text) is "money" or "a secret" or "signing in";
+    // "Next" is on the older list of harmless names. It does more than turn a page where the window has a password
+    // or card field, stands at a checkout or a sign-in, or installs. A price or "Subscribe" somewhere on the page is
+    // not enough: nearly every shop and video page has one, and there "Next" shows the next picture.
+    static readonly Regex stepAddress=PlainRule(@"checkout|cart|basket|pay|payment|payments|billing|purchase|donate|login|signin|signup|register|auth|oauth|sso|password|verify|wallet|bank|banking");
+    static readonly Regex stepTitle=PlainRule(@"checkout|payment|pay|billing|transfer|place (?:your )?order|log ?in|sign ?in|sign ?up|create (?:an |your )?account|verify|password|install\w*|uninstall\w*|(?<!page )setup");
+    static readonly Regex stepField=PlainRule(@"password|passcode|passphrase|pin|card number|cvv|cvc|security code|verification code|iban|account number");
+    // Only as a heading: the words "Sign in" stand on nearly every page.
+    static readonly Regex stepHeading=new(@"^(?:payment|billing|card|checkout)(?: (?:details|method|address|information|options))?$",plainOptions);
+    static readonly Regex stepBeside=PlainRule(@"e ?mail(?: address)?|phone(?: number)?|user ?name|amount|recipient|payee");
     internal static bool StepAsks(PlainScene s)=>s.Kind is "Button" or "Hyperlink" && ControlName(s.Name) is "next" or "next page" &&
-        (s.Secret || StepRisk(s.Title) || stepInstalls.IsMatch(PlainFlat(s.Title)) || Regex.IsMatch(s.Program,"msiexec|setup|install|uninst",RegexOptions.IgnoreCase) ||
-         s.Address.Length>0 && stepAddress.IsMatch(Words(s.Address)) || s.Around.Concat(s.Labels).Concat(s.Beside).Concat(s.Captions).Any(StepRisk) ||
-         s.Names.Any(t=>ControlPointsTo(t) is "money" or "a secret") || s.Fields.Any(PrivateField) || s.Ids.Any(id=>riskyId.IsMatch(PlainFlat(id))));
+        (s.Secret || s.Around.Concat(s.Labels).Append(s.Title).Any(t=>stepTitle.IsMatch(PlainFlat(t))) || s.Captions.Any(t=>stepHeading.IsMatch(PlainFlat(t))) || (s.Fields.Count==1?s.Fields:s.Beside).Any(t=>stepBeside.IsMatch(PlainFlat(t))) || Regex.IsMatch(s.Program,"msiexec|setup|install|uninst",RegexOptions.IgnoreCase) ||
+         s.Address.Length>0 && stepAddress.IsMatch(Words(s.Address)) || s.Fields.Any(f=>stepField.IsMatch(PlainFlat(f))) || s.Ids.Any(id=>riskyId.IsMatch(PlainFlat(id))));
 }
