@@ -13,7 +13,7 @@ partial class Popup{
     string heard="",echo="",earlyDone="",lastLive="",workingText="";
     long echoEnd,issuedAt,seenAt,holdStarted,lastInterruption,negativeUntil;bool negativeNeedsVerb;CancellationTokenSource? negativeSession;
     string stopPrefix="";CancellationTokenSource? holdOwner;TaskCompletionSource? pausedTask,possibleStop;
-    Desktop.Pointing? spokenPoint;SpeechDraft? draft;Task? checkingEndpoint;Task speakerTail=Task.CompletedTask;
+    Desktop.Pointing? spokenPoint;SpeechDraft? draft;CancellationTokenSource? pauseRead;Task? checkingEndpoint;Task speakerTail=Task.CompletedTask;
     readonly IntPtr previous=0;object? numberBoard;
     readonly dynamic ThreadPane=null!,Question=null!,Answer=null!;
     bool Live=>live!=null;
