@@ -47,3 +47,14 @@ open Notepad > app:Notepad | !focus own | close it > close:Notepad
 !screens 3 | !pointer 3 | !leaves on | close Chrome > ?Close Chrome | yes > close:Chrome | minimize Word > minimize:Word
 !screens 3 | !pointer 3 | !leaves on | close Chrome > ?Close Chrome | yes > close:Chrome | press enter > ?No window is selected
 !screens 3 | !pointer 3 | !leaves on | close Chrome > ?Close Chrome | yes > close:Chrome | type hello > ?No window is selected
+[a recording or a call never ends by a video]
+!open Discord | !sound on | !voice unclear | close Discord > ?Close Discord | yes > ?click Yes | yes > ?click Yes
+!open Discord | !sound on | !voice unclear | close Discord > ?Close Discord | close Discord > ?click Yes | <click> > close:Discord
+!open Discord | !sound on | !voice near | close Discord > ?Close Discord | yes > close:Discord
+!open Discord | !sound on | !voice near | !full close Discord | close the cord > ?Discord | !voice unclear | yes > ?click Yes | yes > ?click Yes
+!open Discord | close Discord > ?Close Discord | yes > close:Discord
+[nothing changes in a window that nobody chose]
+!screens 3 | !pointer 3 | !leaves on | close Chrome > ?Close Chrome | yes > close:Chrome | rename it > ?No window is selected
+!screens 3 | !pointer 3 | !leaves on | close Chrome > ?Close Chrome | yes > close:Chrome | send hello to Sam > ?No window is selected
+!screens 3 | !pointer 3 | !leaves on | close Chrome > ?Close Chrome | yes > close:Chrome | make this bold > ?No window is selected
+!screens 3 | !pointer 3 | !leaves on | close Chrome > ?Close Chrome | yes > close:Chrome | open Notepad > app:Notepad
