@@ -1,0 +1,22 @@
+# Everyday requests, for timing. Each is spoken four ways: clearly, with a foreign accent, fast, and in a room with echo.
+# id, group, words, what has to happen
+40001	desktop-everyday	Open Notepad.	app:Notepad
+40002	desktop-everyday	Open the calculator.	app:Calculator
+40003	desktop-everyday	Open Chrome.	app:Google Chrome
+40004	desktop-everyday	Open File Explorer.	app:File Explorer
+40005	desktop-everyday	Open my downloads.	app:Downloads
+40006	desktop-everyday	Open settings.	app:Settings
+40007	desktop-everyday	Open Spotify.	app:Spotify
+40008	everyday	Open YouTube.	site:YouTube
+40009	everyday	Search Google for the weather in Miami.	search:Google:weather in Miami
+40010	everyday	Play some music on YouTube.	site:YouTube
+40011	everyday	Scroll down.	scroll:down
+40012	everyday	Can you scroll up a little bit?	scroll:up
+40013	everyday	Open a new tab.	tab:new
+40014	everyday	Close this tab.	tab:close
+40015	everyday	Go back.	page:back
+40016	everyday	Go to the next tab.	tab:next
+40017	everyday	Turn the volume up.	volume:up
+40018	everyday	Mute the sound.	volume:mute
+40019	everyday	Minimize this window.	window:minimize:Chrome
+40020	everyday	What time is it?	none

@@ -20,7 +20,7 @@ for i,c in enumerate(cases):
         if s.get("room"):
             # A small loudspeaker across a room: no low or very high tones, and an echo of 0.4 seconds.
             f=np.fft.rfft(x);h=np.fft.rfftfreq(len(x),1/48000);f[(h<180)|(h>6500)]=0;x=np.fft.irfft(f,len(x))
-            t=np.arange(int(.4*48000))/48000;tail=np.random.default_rng(3).standard_normal(len(t))*np.exp(-t*17)*.035;tail[0]=1
+            t=np.arange(int(.4*48000))/48000;tail=np.random.default_rng(3).standard_normal(len(t))*np.exp(-t*(11 if s.get('echo') else 17))*(.06 if s.get('echo') else .035);tail[0]=1
             size=len(x)+len(tail);x=np.fft.irfft(np.fft.rfft(x,size)*np.fft.rfft(tail,size),size)
             loud=np.sqrt(np.mean(x[np.abs(x)>np.abs(x).max()*.05]**2))
         x*=10**(s["db"]/20)/loud;x=np.clip(np.concatenate([np.zeros(4800),x,np.zeros(4800)]),-.98,.98)

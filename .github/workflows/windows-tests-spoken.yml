@@ -1,7 +1,7 @@
 name: Spoken requests on real windows
 on:
   push:
-    branches: ["windows-tests/voice", "windows-tests/voice-short", "windows-tests/voice-second", "windows-tests/voice-near"]
+    branches: ["windows-tests/voice", "windows-tests/voice-short", "windows-tests/voice-second", "windows-tests/voice-near", "windows-tests/voice-times"]
 permissions:
   contents: read
 concurrency:
@@ -87,6 +87,8 @@ jobs:
           git worktree add --detach source "origin/$ref" || git worktree add --detach source "$ref"
           python3 tests/windows-trial/spoken/apply.py source/src scratch
           dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -p:EnableWindowsTargeting=true -o program
+          # From update 5 on the program has a new name. The test knows the old one.
+          if [ -f program/Godview.exe ]; then cp program/Godview.exe program/DrewOrbit.exe; fi
           git -C source rev-parse HEAD > program/built-from.txt
           echo "name=$(echo "$VERSION" | cut -d= -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
