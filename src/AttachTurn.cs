@@ -65,6 +65,8 @@ public partial class Popup
             default:return null;
         }
     }
+    // From here on a program may be reading the file.
+    bool attachHanded;
     async Task<string> AttachFile(string q,AttachAsk ask,CancellationToken token,bool click,bool allowed=false)
     {
         windowsPrivate=true;
@@ -87,6 +89,7 @@ public partial class Popup
         await TaskCheckpoint(token);
         // Right before it goes in: still the same file.
         if(files.Problem(file) is {} moved)return moved+" Nothing was attached. The window for choosing a file is open.";
+        attachHanded=true;
         string? wrong=await Task.Run(()=>Desktop.ChooseFile(chooser,file.Path,RequireReadyToDispatch,token),token);
         if(wrong!=null)return wrong;
         string sent=ask.Request.Send?" I haven’t sent it. Look it over, then say “send it”.":" Nothing was sent.";

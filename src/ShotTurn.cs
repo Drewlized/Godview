@@ -127,10 +127,12 @@ public partial class Popup
         var file=new FoundFile(path,made.CreationTime,made.LastWriteTime);
         var kind=new FileRequest(false,ask.Request.Seconds>0?"video":"picture",[],"",null,null,"",false,"",true);
         var list=new FileList(kind,new([file],"",true),0,false);
-        string answer;
+        string answer,kept=$" It’s in Pictures, in the {Edition.Pictures} folder.";attachHanded=false;
         try{answer=await AttachFile(q,new(list,new(kind,"",ask.Request.Send),ask.Into),token,false,true);}
+        // A program may have taken its name already and still be reading it, so then it stays.
+        catch(InvalidOperationException e) when(attachHanded && e.GetType()==typeof(InvalidOperationException)){throw new InvalidOperationException(e.Message+kept,e);}
         // Nothing got it, so it shouldn't stay behind either. It is this one file, made a moment ago.
-        catch{try{System.IO.File.Delete(path);}catch(Exception e)when(e is System.IO.IOException or UnauthorizedAccessException){}throw;}
+        catch when(!attachHanded){try{System.IO.File.Delete(path);}catch(Exception e)when(e is System.IO.IOException or UnauthorizedAccessException){}throw;}
         return answer+$" It’s also in Pictures, in the {Edition.Pictures} folder.";
     }
 }

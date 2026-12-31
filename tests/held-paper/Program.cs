@@ -68,7 +68,7 @@ Check(PaperText.Say(["one","two"])=="one\ntwo" && PaperText.Say([string.Join(" "
     got=await Run(Eye(_=>throw new InvalidOperationException("The camera stopped.")),20000);Check(got=="The camera stopped." && offs==1,"an error: "+got);
     got=await Run(Eye(Hangs,null,Never),1200);Check(got==PaperWatch.Unsure && offs==1 && watch.ElapsedMilliseconds<4500,"it never says “off” when it can’t know: "+got);
     // It comes on after everything is over.
-    var slow=new TaskCompletionSource();got=await Run(Eye(_=>Task.FromResult(new Sheet()),()=>slow.Task),700);Check(got==PaperWatch.TooLong && offs==0,"it doesn’t come on in time: "+got);
+    var slow=new TaskCompletionSource();got=await Run(Eye(_=>Task.FromResult(new Sheet()),()=>slow.Task),700);Check(got==PaperWatch.Unsure && offs==0,"it doesn’t come on in time, and it doesn’t say “off”: "+got);
     slow.SetResult();await Task.Delay(400);Check(offs==1,"and when it still comes on, it goes off again");
     // A look that ends after the limit.
     var gate=new TaskCompletionSource();got=await Run(Eye(async _=>{await gate.Task;return new Sheet();}),1200);gate.SetResult();await Task.Delay(300);Check(Sheet.Open==0,"a late picture is dropped too");
