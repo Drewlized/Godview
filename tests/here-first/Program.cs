@@ -38,5 +38,10 @@ bool Says(string goal, string label) => (bool)said.GetMethod("Says", Any)!.Invok
 Check(Says("zoom in on the map with the plus button", "Zoom In") && !Says("zoom in on the map with the plus button", "Zoom Out"), "the plus button is Zoom in");
 Check(Says("go back one page of books with the previous button", "previous") && !Says("go back one page of books", "next"), "back is previous");
 Check(!Says("finish it with the pay button", "Pay") && !Says("clear it with the delete button", "Delete") && !Says("answer with the send button", "Send"), "a button that pays, deletes or sends keeps its question");
+// A thing by its name is no program with another name.
+bool Stranger(string q, string program) => (bool)rule.GetMethod("Stranger", Any)!.Invoke(null, [q, program])!;
+foreach (var (q, program) in new[] { ("open small tent", "Paint"), ("open the small tent", "Notepad"), ("show me the blue jacket", "Photos"), ("open the travel book", "Microsoft Edge"), ("open green backpack please", "Word") }) Check(Stranger(q, program), $"“{q}” is not {program}");
+foreach (var (q, program) in new[] { ("open Paint", "Paint"), ("open paynt", "Paint"), ("open Chrome", "Google Chrome"), ("open the browser", "Google Chrome"), ("open something to draw with", "Paint"), ("I want to draw something", "Paint"), ("open my music app", "Spotify"), ("open the text editor", "Notepad"), ("open the calculator", "Calculator"), ("open Word", "Microsoft Word"), ("open file explorer", "File Explorer"), ("open my files", "File Explorer"), ("open the settings", "Settings"), ("open photoshop", "Adobe Photoshop"), ("open my mail", "Outlook"), ("open my pictures", "Photos"), ("open the spreadsheet", "Excel") }) Check(!Stranger(q, program), $"“{q}” can be {program}");
+Check(Here(Read("open small tent"), false, ["Hyperlink:Small Tent, green, for two people", "Hyperlink:Large Tent"], []) && !Here(Read("open small tent"), false, ["Hyperlink:Large Tent"], []), "a product with a longer name is on the page");
 Console.WriteLine(failed == 0 ? $"All {ran} checks passed." : $"{failed} of {ran} failed.");
 return failed == 0 ? 0 : 1;

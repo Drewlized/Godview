@@ -69,6 +69,12 @@ internal static class HereFirst
         return Called.Replace(name,"") is {Length:>=3} called?new(called):new(name);
     }
 
+    /// <summary>The request opens something by its name, and this program or website is called something else: Paint for "open small tent".
+    /// What only describes a program ("something to draw with", "my mail app") still gets its question.</summary>
+    internal static bool Stranger(string asked,string app)=>Desktop.NamedView(asked) is {Length:>2} name &&
+        !Regex.IsMatch(name,@"\b(?:something|anything|things?|programs?|apps?|applications?|software|tools?|editors?|players?|browsers?|viewers?|websites?|sites?|e?mails?|inbox|spreadsheets?|documents?|presentations?|slides|notes?|calendars?|music|cameras?|chats?|messages?|photos?|pictures?|drawings?)\b",Options) &&
+        SecondCheck.Examine(asked,new("open",app)).Why=="untraced";
+
     internal static bool OfTime(string name)=>Regex.IsMatch(name,@"\b(?:day|week|month|year)$",Options);
 
     /// <summary>How well a control fits: 2 it has that name, 1 the name is a clear part of its own, 0 it is something else.</summary>
@@ -85,8 +91,8 @@ internal static class HereFirst
         // "The main page" is heard as the page "main", and the link may be called "Main page".
         if(Desktop.PlaceNamed(label,wish.Name) || Regex.IsMatch(words,$"^{Regex.Escape(wish.Name)} (?:section|page|view|area|screen|panel|menu|tab)$"))return 2;
         // "Python (programming language)" for "the programming language". One word alone is in too many names.
-        return wish.Name.Contains(' ') && !QuickPlaces.Known(wish.Name) && words.Split(' ').Length<=wish.Name.Split(' ').Length+2 &&
-            (words.StartsWith(wish.Name+" ",StringComparison.Ordinal) || words.EndsWith(" "+wish.Name,StringComparison.Ordinal))?1:0;
+        return wish.Name.Contains(' ') && !QuickPlaces.Known(wish.Name) && words.Split(' ').Length-wish.Name.Split(' ').Length is var more &&
+            (more<=6 && words.StartsWith(wish.Name+" ",StringComparison.Ordinal) || more<=2 && words.EndsWith(" "+wish.Name,StringComparison.Ordinal))?1:0; // A product: "Small Tent, green, for two people".
     }
 
     /// <summary>Whether the window has what was named. For a tab, one of the browser's own with exactly that title is what was meant, unless the page shows a real tab with it.</summary>

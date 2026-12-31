@@ -138,6 +138,11 @@ public partial class Popup
         if(LongerJobs.On && !check && request==0 && resolved==null && intent.Kind!="control" && WholeJob.Is(q,intent.Kind))intent=new("control");
         token.ThrowIfCancellationRequested();
         Flow(traceId,"intent "+intent.Kind+" / "+brain.ActiveModel);understood=intent;
+        // The model took a thing by name for a program with another name. The window in front is looked at instead.
+        if(intent.Kind is "app" or "site" && !check && request==0 && HereFirst.Stranger(q,intent.Value) && Desktop.Viewable(target)){
+            Flow(traceId,"no program of that name");
+            intent=new Intent("control");
+        }
         if(await SecondLook(q,intent,token,traceId) is {} objection)return objection;
         // Nothing of GODVIEW's own fits. A name further down the page in front, which nobody sees yet, comes before talk and a search.
         if(known==null && !check && request==0 && point==null && intent.Kind is "chat" or "search" && await HereTurn(q,HereFirst.Read(q),false,target,token,traceId,far:true) is string below)return below;

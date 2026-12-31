@@ -99,6 +99,7 @@ namespace DrewOrbit{
         internal static Choice? NextNamed(string goal,IReadOnlyCollection<Choice> shown,IEnumerable<string> pressed)=>null;
         internal static string WithoutFrame(string tree,string goal,bool browser)=>tree;internal static string ListLines(string goal,string text)=>text;
     }
+    static class HereFirst{internal static bool Stranger(string goal,string app)=>false;}
     static class SaidControl{internal static PickControl.Thing? Find(string goal,PickControl.Thing[] things,out bool sure){sure=false;return null;}}
     static class PickControl{internal static bool OpensOnly(string k,string g)=>false;
         internal const int TellMs=1500;internal sealed record Thing(int Id,string Name,string Kind="");internal sealed record Found(Thing Thing,bool More,bool Sure);
@@ -146,7 +147,7 @@ namespace DrewOrbit{
         sealed record View(List<Item> Items){internal List<Item> Captions=[];public HashSet<int> WindowOwn=new();}
         internal static string Take(nint h,string goal,PickControl.Thing thing,bool sure)=>Fake.Far?thing.Id.ToString():"";internal static bool Doubtful=>false;internal static bool OnlyUnnamed(string s)=>false;internal static bool AnsweredFor(nint h,string goal)=>false;internal static PickControl.Thing[] Pressable(nint h,string goal="")=>[];
         internal static string AlreadySo(nint h,string id,string goal)=>Fake.On && id=="4"?"“Email notifications” is already on.":"";internal static object? AskPress(nint h,string value,string goal)=>null;internal static bool LastingEffect(string s)=>false;
-        internal static string Name(nint h)=>"";internal static string AskedLabel(string goal)=>goal;internal static bool RestIsHere(string goal,string link,(string,string)[] items,string[] texts)=>false;
+        internal static string Name(nint h)=>"";internal static string AskedLabel(string goal)=>goal;internal static string NamedView(string goal)=>goal;internal static bool RestIsHere(string goal,string link,(string,string)[] items,string[] texts)=>false;
         internal static string? PageWords(nint h)=>null;internal static Task<string> ReadPage(nint h,CancellationToken t)=>Task.FromResult("");internal static WholeJob.Choice[] Choices(nint h)=>[];
         internal static bool Automatic(nint h,string action,string value,string goal,string said)=>false;
         internal sealed record Blank(string Id,string Label,bool Focused);internal static List<Blank> BlankFields(nint h)=>[];

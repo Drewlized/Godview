@@ -609,6 +609,9 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
             if(listed=="")return new Proposal(Unlisted,"I couldn’t tell which control you mean. Say its name, or point at it and say “click this”.",0,0);
             value=listed;
         }
+        // "Open small tent" names a thing. A program with another name isn't it, and isn't offered.
+        if(action=="open" && !several && evidence==null && HereFirst.Stranger(goal,value))
+            return new Proposal("stop","I don’t see “"+BestChoice.Short(Desktop.NamedView(goal),44)+"” in this window.",0,0);
         bool repeated=false;
         if(steps.Count>0 && action=="click" && Desktop.Describe(h,action,value,Num("x"),Num("y")) is var again && again==steps[^1] && (!LongerJobs.On || job?.MayRepeat(action,value,again)!=true) && !OnceMore(goal,steps,again))
         {
