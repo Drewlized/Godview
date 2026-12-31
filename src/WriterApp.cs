@@ -265,9 +265,12 @@ internal sealed class WriterApp:IWord
         var (line,by)=Place(Now(view),at);dynamic cursor=At(line,by),table=Doc(view).createInstance("com.sun.star.text.TextTable");
         table.initialize(rows,cols);last=null;
         cursor.getText().insertTextContent(cursor,table,false);
+        made=(view.Key,at,(object)table);
     });
+    /// <summary>The table that was just added, so that filling it does not begin with a look at every empty cell.</summary>
+    (string Key,int At,object Of)? made;
     public void Fill(WordView view,int at,string[][] cells,bool titled)=>Calls.Do(()=>{
-        dynamic table=(Fresh(view).Tables.FirstOrDefault(t=>t.Start==at)??throw new InvalidOperationException(Moved)).Of;last=null;
+        dynamic table=made is {} m && m.Key==view.Key && m.At==at?m.Of:(Fresh(view).Tables.FirstOrDefault(t=>t.Start==at)??throw new InvalidOperationException(Moved)).Of;last=null;made=null;
         for(int r=0;r<cells.Length;r++)for(int c=0;c<cells[r].Length;c++)if(cells[r][c]!="" || titled && r==0){
             dynamic cell=table.getCellByPosition(c,r);
             if(cells[r][c]!="")cell.setString(cells[r][c]);

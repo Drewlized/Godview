@@ -21,7 +21,7 @@ void Run()
     }
     // Without windows on the screen, every document gets a window of its own here.
     var numbers=new Dictionary<string,nint>();
-    LibreOffice.Shown=()=>{
+    if(OperatingSystem.IsWindows())LibreOffice.Shown=()=>Windows.All();else LibreOffice.Shown=()=>{
         var titles=new List<(nint,string)>();
         foreach(object one in LibreOffice.Each((object)LibreOffice.Desk().getComponents())){
             string title=(string)((dynamic)one).getCurrentController().getFrame().getTitle();
@@ -49,4 +49,20 @@ thread.Start();thread.Join();
 Console.WriteLine($"{passed} checks passed, {failed} failed.");
 return failed==0?0:1;
 
-namespace DrewOrbit{static class DirectTurns{internal static Func<string,string?>? StampOf=null;}public static partial class Desktop{internal static nint[] WindowsOf(string app)=>[];internal static string Name(nint h)=>"";static nint PartOf(nint a,nint b,string c,string? d)=>0;[DllImport("oleacc.dll")] static extern int AccessibleObjectFromWindow(IntPtr h,uint what,ref Guid kind,[MarshalAs(UnmanagedType.IUnknown)] out object? found);}}
+/// <summary>The real windows of LibreOffice on the screen, found the way GODVIEW finds them.</summary>
+static class Windows
+{
+    delegate bool Each(IntPtr h,IntPtr more);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Each each,IntPtr more);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint process);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h,char[] text,int most);
+    internal static (nint,string)[] All(string app="")
+    {
+        var own=(app!=""?Process.GetProcessesByName(app):Process.GetProcessesByName("soffice.bin").Concat(Process.GetProcessesByName("soffice"))).Select(p=>(uint)p.Id).ToHashSet();var found=new List<(nint,string)>();
+        EnumWindows((h,_)=>{var text=new char[400];if(IsWindowVisible(h) && GetWindowThreadProcessId(h,out uint p)!=0 && own.Contains(p) && GetWindowTextW(h,text,400) is >0 and var n)found.Add((h,new string(text,0,n)));return true;},0);
+        return found.ToArray();
+    }
+}
+
+namespace DrewOrbit{static class DirectTurns{internal static Func<string,string?>? StampOf=null;}public static partial class Desktop{internal static nint[] WindowsOf(string app)=>OperatingSystem.IsWindows()?Windows.All(app).Select(w=>w.Item1).ToArray():[];internal static string Name(nint h)=>"";static nint PartOf(nint a,nint b,string c,string? d)=>0;[DllImport("oleacc.dll")] static extern int AccessibleObjectFromWindow(IntPtr h,uint what,ref Guid kind,[MarshalAs(UnmanagedType.IUnknown)] out object? found);}}

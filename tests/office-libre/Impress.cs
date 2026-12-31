@@ -71,5 +71,16 @@ static class ImpressChecks
         Doc.storeAsURL(LibreOffice.Url(file),LibreOffice.Settings());front=app.Open().First(v=>v.Name=="My talk & more.odp").Window;jobs=new(app,front);same(View.Path,file,"path");
         Do("change the title to Money");same(Do("save the presentation"),"Saved “My talk & more.odp”.","save");string pdf=Path.ChangeExtension(file,".pdf");
         string saved=Do("save as PDF");check(File.Exists(pdf) && File.ReadAllText(pdf).StartsWith("%PDF"),"pdf: "+saved);step=Plan("save as PDF");check(step.Question!=null,"asks before it replaces");same((string)LibreOffice.Path(Doc),file,"the presentation is still itself");
+
+        // A show needs a screen, so only on Windows.
+        if(!OperatingSystem.IsWindows())return;
+        Fresh();string Windows()=>string.Join(" · ",global::Windows.All().Select(w=>w.Item2));
+        string started=Do("start the slide show");Console.WriteLine("the show: "+started+" Windows: "+Windows());check(View.Show!=0,"the show runs: "+started);
+        int First()=>(int)Doc.getPresentation().getController().getCurrentSlideIndex();check(First()==0,"from the first slide: "+First());
+        nint own=View.Show,normal=front;check(own>0 && own!=normal && app.Ours(own) && LibreOffice.Presenting(global::Windows.All().First(w=>w.Item1==own).Item2),"the window of the show is known: "+own);check(View.Window==normal,"and so is the one behind it");front=own;jobs=new(app,own);
+        string next=Finish(jobs.Prepare(DirectRequest.Read("next slide",FrontApp.PowerPoint,DateTime.Now)!.Office[0]));front=normal;for(int i=0;i<20 && First()!=1;i++)Thread.Sleep(100);check(First()==1,"next slide: "+next);
+        jobs=new(app,own);string back=Finish(jobs.Prepare(DirectRequest.Read("go to slide 1",FrontApp.PowerPoint,DateTime.Now)!.Office[0]));for(int i=0;i<20 && First()!=0;i++)Thread.Sleep(100);check(First()==0,"back to the first: "+back);
+        jobs=new(app,normal);string ended=Do("end the slide show");for(int i=0;i<30 && View.Show!=0;i++)Thread.Sleep(100);check(View.Show==0,"the show ends: "+ended);
+        string later=Do("start the slide show from slide 3");check(View.Show!=0 && First()==2,"from slide 3: "+later);Do("end the slide show");
     }
 }
