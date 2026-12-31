@@ -1,4 +1,7 @@
 [
+  {"update":"10","things":[
+    {"say":"Search for invoices","does":"Looks in the folder that is in front.","scene":"file","shows":"Invoices","best":true}
+  ]},
   {"update":"9","things":[
     {"say":"Make the bar smaller","does":"Changes any setting in plain words.","scene":"answer","shows":"The bar is small now.","best":true},
     {"say":"My microphone is too loud","does":"Sets the level of your microphone.","scene":"answer","shows":"Your microphone is at 70 percent now.","best":true}
