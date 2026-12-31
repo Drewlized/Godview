@@ -436,7 +436,7 @@ public partial class Popup : Window
         if(Navigate.IsChecked==true && !click){
             var reason=button switch{
                 "Inspect"=>"The window that opened did not match the requested app. I stopped there.",
-                "Allow step" when Desktop.LastingEffect(text)=>"That control could change data or permissions. I left it alone.",
+                "Allow step" when Desktop.LastingEffect(text) || Desktop.LastingEffect(Regex.Match(text,"“(.+)” in ").Groups[1].Value)=>"That control could change data or permissions. I left it alone.",
                 "Allow step"=>"I couldn’t verify a unique control for that step. I left it alone.",
                 "Search" or "Continue" when Sensitive(question)=>"I left private details out of the search.",
                 _=>"I couldn’t verify this action for automatic execution. Nothing else was changed."
@@ -1234,7 +1234,7 @@ public partial class Popup : Window
         TraceStep(outcome.Step!=null?"verified page":pageRequest.Copies?"copy response":"link response");
         return answer;
     }
-    async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null,List<string>? done=null,List<string>? before=null)
+    async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null,List<string>? done=null,List<string>? before=null,Desktop.RiskyPress? agreed=null)
     {
         if(intended?.StartsWith("visible-link:",StringComparison.Ordinal)==true){
             string title=Desktop.SupportedTitle(goal,intended["visible-link:".Length..]);
@@ -1268,7 +1268,15 @@ public partial class Popup : Window
             if(Desktop.AtPointer(goal))anchor?.CheckClick(h);
             await TaskCheckpoint(token);
             Proposal plan;
-            using(var view=await ClearView.Begin(this,h,token))
+            // The yes was for one control. It is looked at again, and nothing else is ever pressed for it.
+            var press=agreed;agreed=null;
+            if(press!=null){
+                var (same,moved)=await Task.Run(()=>Desktop.Again(press),token);
+                if(moved!=null)return AskToPress(moved,goal,steps,pressed,true);
+                if(same==null)return "“"+BestChoice.Short(press.Name,44)+"” or its window changed, so I didn’t press it.";
+                plan=new("click",same,0,0);
+            }
+            else using(var view=await ClearView.Begin(this,h,token))
                 try{plan=await Operator.Next(brain,purpose,h,steps,token,evidence,()=>{view.Dispose();Thinking(true);});}
                 // A slow app can fail after the person takes over. The takeover
                 // decides what happens next, so queued requests stay cleared.
@@ -1299,15 +1307,17 @@ public partial class Popup : Window
                 }
             }
             string? destination=act=="click" && !Operator.Sequence(goal)?await Task.Run(()=>Desktop.LinkDestination(h,value),token):null;
-            bool auto=(Navigate.IsChecked==true || routineApproved) && await Task.Run(()=>Desktop.Automatic(h,act,value,purpose) || act=="open" && Apps.NamedLaunch(value,goal),token);
+            bool auto=press!=null || (Navigate.IsChecked==true || routineApproved) && await Task.Run(()=>Desktop.Automatic(h,act,value,purpose) || act=="open" && Apps.NamedLaunch(value,goal),token);
             // A yes to "The “Save” in the toolbar?" says which one. What can send, buy, delete or close is still reviewed below.
-            bool said=act=="click" && await Task.Run(()=>Desktop.DecidedOn(h,purpose,value,x,y),token);
+            bool said=press==null && act=="click" && await Task.Run(()=>Desktop.DecidedOn(h,purpose,value,x,y),token);
             if(!auto && said && Navigate.IsChecked==true && !Desktop.LastingClick(desc) && !Desktop.LastingEffect(Desktop.DirectLabel(goal)))auto=true;
             if(said && Desktop.LastingClick(desc))auto=false;
             token.ThrowIfCancellationRequested();
             if(plan.Image!=null && Navigate.IsChecked!=true)MarkTarget(plan.Image,x,y);
             idle.RequireUnchanged();
             if(!auto){
+                if(!check && Navigate.IsChecked==true && act=="click" && evidence==null && await Task.Run(()=>Desktop.AskPress(h,value,goal,said),token) is {} risky)
+                    return AskToPress(risky,goal,steps,pressed);
                 if(!said && Navigate.IsChecked==true && act=="click" && !Desktop.LastingClick(desc) && Desktop.DirectLabel(goal) is {Length:>0} label)
                 {
                     Flow(traceId,"click needs a yes");
@@ -1321,7 +1331,8 @@ public partial class Popup : Window
             }
             // Lets everything that came in first, such as a click on Stop or new words, be handled before the action.
             else {Thread(step,desc);await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);}
-            if(auto){
+            if(press!=null)pressed.Add(press.Name); // The person was asked. The second check still knows it.
+            else if(auto){
                 var (objection,asked)=await SecondLook(goal,h,act,value,pressed,token,traceId);
                 if(objection!=null)return objection;
                 if(asked)idle=Desktop.Measure();
@@ -1347,7 +1358,7 @@ public partial class Popup : Window
                     await TaskCheckpoint(token);
                     await Task.Run(()=>{
                         idle.RequireUnchanged();
-                        if(auto && Desktop.AtPointer(goal))anchor?.CheckClick(h);
+                        if(auto && press==null && Desktop.AtPointer(goal))anchor?.CheckClick(h);
                         if(act=="click")Flow(traceId,"click validating");
                         Desktop.Execute(h,act,value,x,y,token,true,evidence,dispatched=>{
                             if(act=="click")Flow(traceId,dispatched?"click input returned":"click before input");

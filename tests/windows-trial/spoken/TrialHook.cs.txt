@@ -137,6 +137,8 @@ internal static class TrialHook
             case "/listen":OnUi(p=>{p.TrialListen();return 0;});return new{ok=true};
             case "/reset":clips.Clear();OnUi(p=>{p.TrialReset();return 0;});return new{ok=true};
             case "/type":OnUi(p=>{p.TrialType(System.Text.Encoding.UTF8.GetString(body));return 0;});return new{ok=true};
+            // Words that came while another app played sound, as StampTurn marks them. From here on it is the app's own code.
+            case "/tv":OnUi(p=>{p.TrialOverSound(System.Text.Encoding.UTF8.GetString(body));return 0;});return new{ok=true};
             case "/settings":OnUi(p=>{p.TrialSettings();return 0;});return new{ok=true};
             case "/quit":Application.Current?.Dispatcher.BeginInvoke(()=>Application.Current.MainWindow?.Close());return new{ok=true};
             case "/noise":Noise=double.Parse(q["v"]!,System.Globalization.CultureInfo.InvariantCulture);return new{ok=true};
@@ -155,6 +157,8 @@ public partial class Popup
     // Opening Settings ends listening, so start it again behind the open page, as a person with Settings open does.
     internal void TrialSettings(){TaskAction("--settings");if(!Live)BeginLive();}
     internal void TrialType(string text)=>Run(text);
+    int overSound=900000;
+    internal void TrialOverSound(string text){clickTurns.Add(++overSound);Run(text,fromMic:true,turn:overSound);}
     // How loud GODVIEW thinks the person is, and whether it is sure. Versions without this say nothing.
     object? Known(string what){
         const System.Reflection.BindingFlags any=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public;

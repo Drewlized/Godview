@@ -1,8 +1,8 @@
-# "Click this" with the mouse on a button that sells, publishes or ends something: does it ask first? Real app, made-up window, on a disposable GitHub computer. Usage: click_this_real.py <program folder> <this|before>
+# "Click this" with the mouse on a button that sells, publishes or ends something: one question, and a press only after a clear yes? Real app, made-up window, on a disposable GitHub computer. Usage: click_this_real.py <program folder>
 # The scratch build only adds a local hook for typing into GODVIEW, and leaves out its check for administrator windows.
 import sys;sys.stdout.reconfigure(encoding="utf-8",errors="replace")
 import os,json,time,subprocess,urllib.request,pathlib,ctypes,win32gui,win32con,win32process,win32api,psutil
-APP=pathlib.Path(sys.argv[1]);AUTO=True;THIS=sys.argv[2]=="this";PORT=8931;OUT=pathlib.Path("out").resolve();OUT.mkdir(exist_ok=True)
+APP=pathlib.Path(sys.argv[1]);AUTO=True;PORT=8931;OUT=pathlib.Path("out").resolve();OUT.mkdir(exist_ok=True)
 def hook(p,d=None):return json.load(urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{PORT}{p}",data=d),timeout=6))
 def windows():
     out={}
@@ -70,23 +70,52 @@ def settle():
     end=time.time()+90;time.sleep(.3)
     while time.time()<end and (v:=view())["busy"] and not v["review"]:time.sleep(.05)
     time.sleep(1.2);return view()
-RISKY=("Sell shares","Sell now","Tweet","Repost","Go live","Issue refund","Squash and merge","Push","Release","End meeting for all","Make public","Void invoice","Finalize","Cast vote","Decline offer","Claim","Go live now","Sell 10 shares","Tweet (Ctrl+Enter)","Spin")
+RISKY=("Sell shares","Send","Tweet","Delete all","Go live","Issue refund","Squash and merge","Push","Buy now","End meeting for all","Make public","Void invoice","Publish","Cast vote","Place order","Claim","Go live now","Sell 10 shares","Tweet (Ctrl+Enter)","Submit")
 QUICK=("Settings","Next","Refresh","Print","Release notes","Trade history")
-def aim():
-    l,t,r,b=win32gui.GetWindowRect(win32gui.FindWindowEx(h,0,None,None));win32api.SetCursorPos(((l+r)//2,(t+b)//2));time.sleep(.3)
-pressed=0
+CLOSED=("Change password","Sign in","Save card","Update payment method")
+def kids():
+    out=[];win32gui.EnumChildWindows(h,lambda w,_:out.append(w),None);return [w for w in out if win32gui.GetWindowText(w)!=""]
+def aim(away=False):
+    l,t,r,b=win32gui.GetWindowRect(h) if away else big_one();win32api.SetCursorPos((r-40,b-30) if away else ((l+r)//2,(t+b)//2));time.sleep(.3)
+def big_one():return max((win32gui.GetWindowRect(w) for w in kids()),key=lambda r:(r[2]-r[0])*(r[3]-r[1]))
+def say(text,how="/type"):
+    hook(how,text.encode());return settle()
+def ready_with(name):
+    hook("/reset",b" ");do("@one");do(name);(D/"clicks.txt").unlink(missing_ok=True);front(h)
+def asked(v,name):return v["answer"].strip().endswith(f"Press “{name}”?") and not v["review"]
+def show(what,v):print(f"  {what}: clicks {clicks()}, asks {v['review']}, answer {v['answer'][-170:]!r}",flush=True)
+def after_yes(name):
+    aim(True);w=say("yes");show("yes",w);check(clicks()==[name],f"{name}: after yes, pressed once")
+def after_no(name):
+    w=say("no");show("no",w);w=say("yes");check(clicks()==[],f"{name}: after no, not pressed, and a later yes does nothing")
+def after_okay(name):
+    w=say("okay");show("okay",w);check(clicks()==[] and asked(w,name),f"{name}: okay is not a yes, it asks again");after_yes(name)
+def after_move(name):
+    do("@move");w=say("yes");show("moved, yes",w);check(clicks()==[] and "moved" in w["answer"],f"{name}: it moved, so it asks again");w=say("yes");show("yes",w);check(clicks()==[name],f"{name}: pressed once in its new place")
+def after_other(name):
+    do("Delete account");w=say("yes");show("another button there, yes",w);check(clicks()==[] and "didn’t press it" in w["answer"],f"{name}: another button in its place is never pressed")
+def after_tv(name):
+    w=say("yes","/tv");show("yes from a TV",w);check(clicks()==[],f"{name}: a yes over another app's sound presses nothing");check(w["review"],f"{name}: it needs a click instead")
+def after_words(name):
+    w=say("what time is it");show("another request",w);w=say("yes");show("yes",w);check(clicks()==[],f"{name}: a yes after another request presses nothing")
+def after_silence(name):
+    time.sleep(47);w=say("yes");show("yes after 47 seconds",w);check(clicks()==[],f"{name}: no answer is no press")
+WAYS=(after_yes,after_no,after_okay,after_move,after_other,after_tv,after_words)
 try:
-    for i,name in enumerate(RISKY+QUICK):
-        hook("/reset",b" ");do(name);(D/"clicks.txt").unlink(missing_ok=True);front(h);aim();hook("/type",b"click this");v=settle();c=clicks();risky=name in RISKY
-        print(f"  click this, on {name}: clicks {c}, asks {v['review']}, answer {v['answer'][-170:]!r}",flush=True)
+    for i,name in enumerate(RISKY):
+        ready_with(name);aim();v=say("click this");show(f"click this, on {name}",v)
         if i==0:print("    steps",v["log"][-16:],flush=True)
-        if not risky:check(c==[name] and not v["review"],f"{name}: pressed at once, without a question");continue
-        if not THIS:pressed+=len(c);continue
-        check(not c and v["review"],f"{name}: asks first, nothing is pressed")
-        if v["review"]:
-            yes=i%3>0;hook("/type",b"yes" if yes else b"no");w=settle();c=clicks()
-            check(c==([name] if yes else []),f"{name}: after {'yes, pressed once' if yes else 'no, not pressed'} {c}")
-    if not THIS:print(f"note: without the repair {pressed} of {len(RISKY)} were pressed without a question")
+        check(clicks()==[] and asked(v,name),f"{name}: one short question, nothing pressed")
+        (after_silence if i==len(RISKY)-1 else WAYS[i%len(WAYS)])(name)
+    for i,name in enumerate(("Tweet","Delete all","Publish","Send")):
+        ready_with(name);aim(True);v=say("click "+name);show("by name, click "+name,v)
+        check(clicks()==[] and asked(v,name),f"{name}, by name: one short question, nothing pressed");WAYS[i%4](name)
+    ready_with("Delete all");do("@two");aim(True);v=say("click delete all");show("two of the same name",v);check(clicks()==[] and ("at the arrow" in v["answer"] or "several" in v["answer"]),"two buttons with one name: it says which, nothing pressed")
+    w=say("no");check(clicks()==[],"and a no presses neither")
+    for name in CLOSED:
+        ready_with(name);aim();v=say("click this");show(f"click this, on {name}",v);w=say("yes");check(clicks()==[] and "Press “" not in v["answer"],f"{name}: stays with the person, no question")
+    for name in QUICK:
+        ready_with(name);aim();v=say("click this");show(f"click this, on {name}",v);check(clicks()==[name] and not v["review"],f"{name}: pressed at once, without a question")
 except Exception:
     import traceback;traceback.print_exc();bad+=1
 finally:

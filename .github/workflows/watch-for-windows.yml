@@ -1,4 +1,4 @@
-name: Risky names on buttons
+name: One question before a risky press
 on:
   push:
     branches: [windows-tests/show-once]
@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        part: [real-this, grounding, real-before, takeover]
+        part: [real-ask, grounding, takeover, flow]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,12 +36,11 @@ jobs:
         shell: pwsh
         run: |
           pip install -q pywin32 psutil
-          if ('${{ matrix.part }}' -eq 'real-before') { foreach ($f in 'ClickMeaning', 'DirectInput', 'DraftEvidence', 'Popup') { Copy-Item "tests/windows-trial/before/$f.cs.txt" "src/$f.cs" -Force } }
           python tests/windows-trial/spoken/apply.py src scratch
           if ($LASTEXITCODE) { throw 'The test hook does not fit this version' }
           dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
           if ($LASTEXITCODE) { throw 'Build failed' }
-          if ('${{ matrix.part }}' -eq 'real-this') { dotnet run -c Release --project tests/risky-names -- (Resolve-Path program).Path; if ($LASTEXITCODE) { throw 'risky-names failed' } }
+          if ('${{ matrix.part }}' -eq 'real-ask') { foreach ($t in 'risky-names', 'risky-press') { dotnet run -c Release --project tests/$t -- (Resolve-Path program).Path; if ($LASTEXITCODE) { throw "$t failed" } } }
       - if: startsWith(matrix.part, 'real')
         timeout-minutes: 14
         shell: pwsh
@@ -52,5 +51,5 @@ jobs:
       - if: startsWith(matrix.part, 'real')
         shell: pwsh
         run: |
-          python tests/windows-trial/click_this_real.py program ('${{ matrix.part }}' -replace 'real-', '')
+          python tests/windows-trial/click_this_real.py program
           exit $LASTEXITCODE

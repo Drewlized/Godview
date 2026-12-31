@@ -62,6 +62,7 @@ public partial class Popup
         open.Ask is {} plan?HeardRequest.Agrees(cmd,askedAbout,plan.Controls.Length+(plan.Page==null?0:1)==1?plan.Summary:"")?"yes":cmd:
         open.Each!=null && HeardRequest.Agrees(cmd,askedAbout)?"yes":cmd;
 
+    partial void HideAsked(); // The arrow of an answered question, in PressAsk.cs.
     async Task<string?> WindowsTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token)
     {
         string cmd=ReplyTo(open,Actions.CommandText(q));
@@ -93,6 +94,7 @@ public partial class Popup
         }
         if(open.Each is {} each){
             if(WindowsControl.Unclear(cmd)){Ask(open,45);return each.Question;}
+            HideAsked();
             if(WindowsControl.YesNo(cmd) is bool agreed){
                 if(!agreed)return "Okay. I left it alone.";
                 return await each.Run(token);
