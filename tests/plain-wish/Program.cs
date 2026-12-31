@@ -1,0 +1,39 @@
+// The wish inside a long sentence, and buttons asked for in other words. Needs the folder of the built app: dotnet run -- <folder> [sentences.txt]
+using System.Collections;using System.Reflection;using System.Runtime.Loader;
+string folder=Path.GetFullPath(args[0]);
+AssemblyLoadContext.Default.Resolving+=(c,n)=>File.Exists(Path.Combine(folder,n.Name+".dll"))?c.LoadFromAssemblyPath(Path.Combine(folder,n.Name+".dll")):null;
+var app=AssemblyLoadContext.Default.LoadFromAssemblyPath(Directory.GetFiles(folder,"*.dll").First(f=>Path.GetFileName(f) is "Godview.dll" or "DrewOrbit.dll"));
+const BindingFlags All=BindingFlags.Static|BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
+MethodInfo M(string type,string name)=>app.GetType("DrewOrbit."+type,true)!.GetMethods(All).First(m=>m.Name==name);
+var wish=M("SeveralThings","Wish");var every=M("SeveralThings","Everyday");var of=M("PlainWish","Of");
+Func<string,string?> apps=s=>System.Text.RegularExpressions.Regex.Match(s,"^open (chrome|spotify|discord|steam|obs|vlc)$") is {Success:true} m?m.Groups[1].Value:null;
+string? Wish(string s)=>(string?)wish.Invoke(null,[s,apps]);string? Every(string s)=>(string?)every.Invoke(null,[s,apps]);
+if(args.Length>1){foreach(var s in File.ReadLines(args[1]))if((Wish(s)??Every(s)) is {} w)Console.WriteLine(s+"\n    → "+w);return 0;}
+int passed=0,failed=0;void Is(string? got,string? want,string what){if(got==want)passed++;else{failed++;Console.WriteLine($"FAIL {what}\n  got  {got}\n  want {want}");}}
+foreach(var (said,want) in new (string,string?)[]{
+ ("Can you save this webpage I'm looking at to bookmarks bar so I can come back to it later?","save this webpage to bookmarks bar"),
+ ("Can you make my computer bring back the last tab I shut down?","bring back the last tab I shut down"),
+ ("My screen is so bright and my eyes hurt. Could you turn the brightness down?","turn the brightness down"),
+ ("Hey, could you please mute the sound because my mom is calling",null),
+ ("help me to mute my speaker","mute my speaker"),
+ // Something would be lost, or it isn't one clear wish.
+ ("Can you open Chrome so I can read, and then close Spotify?",null),("Open Spotify. I want to hear jazz.",null),("Could you turn the volume down? Can you also open Chrome?",null),
+ ("Can you not close this tab because I need it",null),("Don't mute the sound so I can hear it",null),("Can you mute the sound when the call starts so nobody hears it",null),
+ // What is beside the wish tells which one, how much, or that it was a joke.
+ ("Please close the window. It's the one on the left.",null),("Can you close the tab? The second one is the wrong one.",null),("Can you lower the volume so it is at 20 percent",null),("Turn the volume down so that it's at 10",null),
+ ("Please go back, I'm reading the last page",null),("Please go back I'm reading the last page",null),("Can you mute? That was a joke.",null),
+ ("Snap a photo of the current scene, save it as 'x.png', and put it on the Desktop, please.",null),("My brother said could you turn the volume down",null),
+ ("I asked him. Could you turn the volume down, he said, because it's loud.",null),("Can you write that I am late because of the traffic?",null),("Can you tell me why the sound is so low?",null)})Is(Wish(said),want,said);
+foreach(var (said,want) in new (string,string?)[]{("turn the music volume up","turn the volume up"),("turn up the music","turn the volume up"),("turn the music down a bit","turn the volume down a bit"),("unmute the headphones","unmute the sound"),
+ ("the music is up",null),("turn the music on",null),("mute my mic",null),("the speakers are muted",null),("I like the music up",null)})Is(Every(said),want,said);
+// Buttons
+var read=M("NamedPress","Read");var find=M("NamedPress","Find");
+int Hits(string said,bool browser,params string[] labels){
+ var ask=read.Invoke(null,[said]);if(ask==null)return -1;
+ var list=new List<(string Kind,string Label)>();foreach(var l in labels){var p=l.Split(':',2);list.Add((p[0],p[1]));}
+ var got=(int[])find.Invoke(null,[ask,list,browser])!;return got.Length;}
+void Press(string said,int want,bool browser,params string[] labels)=>Is(Hits(said,browser,labels).ToString(),want.ToString(),said+" in "+string.Join("|",labels));
+Press("add this to my wishlist",1,true,"Button:Add to your wishlist","Button:Add to Cart");Press("add this to my cart",1,true,"Hyperlink:Add to Cart");Press("go to the community",1,true,"Hyperlink:COMMUNITY","Hyperlink:STORE");
+Press("open cats",0,true,"Hyperlink:Cats");Press("community",0,true,"Hyperlink:Community");Press("save this song",0,true,"Button:Save");Press("add this",0,true,"Button:Add");
+Press("add a song to my playlist",0,true,"Button:Add to playlist");Press("share my screen",1,false,"Button:Share screen");Press("use the eraser",1,false,"Button:Eraser");
+Console.WriteLine($"Plain wish checks: {passed} passed, {failed} failed.");return failed==0?0:1;

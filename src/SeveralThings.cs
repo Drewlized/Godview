@@ -411,6 +411,14 @@ internal static class SeveralThings
         string usual=Usual(words);if(usual==words)usual=Reworded(words,looser);
         return usual!=words && Known(words,app)==null && Known(usual,app) is {} part && !Own(part)?part.Text:null;
     }
+    /// <summary>The wish inside a long, natural sentence, when that is a request the app can do by itself. Null when nothing is won by it.</summary>
+    internal static string? Wish(string sentence,Func<string,string?> app)
+    {
+        if(PlainWish.Of(sentence) is not {} wish || Typed(wish) || Taken(sentence,app))return null;
+        return Everyday(wish,app) ?? (Taken(wish,app)?wish:null);
+    }
+    static bool Taken(string words,Func<string,string?> app)=>Know(words,app)!=null || BrowserCommand.Read(words)!=null || Desktop.WindowGoal(words)!=null || SkillFinder.Find(words,skillApps) is {Mode:SkillMode.Do};
+    static readonly string[] skillApps=SkillApps.All.Select(a=>a.Id).ToArray();
     // These may also fit words that the app knows already, so they come last.
     static readonly (Regex,string)[] looser=[
         // Going to a place and bringing an app to the front. The result must still be a site or an installed app.
@@ -432,6 +440,9 @@ internal static class SeveralThings
         (new(@"^(?:drop|lower|reduce) (?:the |my )?(?<what>volume|sound|brightness) (?:a|just a|by a) (?:touch|notch|tad|smidge|hair|little bit|wee bit)$",Loose),"turn the ${what} down a bit"),
         (new(@"^(?:crank|pump|bump|jack|whack|bring|knock) (?:up the (?<what>volume|sound|brightness)|the (?<what>volume|sound|brightness) up)$",Loose),"turn the ${what} up"),
         (new(@"^(?:do|run) a (?:quick )?(?:web |google )?search for (?<name>\S.*)$",Loose),"search for ${name}"),
+        // Windows has one volume, so the music's is the PC's. The name of an app is something else.
+        (new(@"^(?:turn|bring|crank|pump|put) (?:the |my )?(?:music|song)(?: volume| sound)? (?<how>up|down)(?<bit> a (?:bit|little)| a little bit)?$|^(?:turn|bring|crank|pump) (?<how>up|down) (?:the |my )?(?:music|song)(?: volume| sound)?(?<bit> a (?:bit|little)| a little bit)?$",Loose),"turn the volume ${how}${bit}"),
+        (new(@"^(?<how>mute|unmute|silence) (?:the |my )?(?:speakers?|head ?phones?|headset)$",Loose),"${how} the sound"),
         (new(@"^(?:carry on with|continue|resume) (?:the |my )?(?:music|song|podcast|video)$",Loose),"hit play"),
         (new(@"^(?:press|hit) play again$",Loose),"hit play"),
         (new(@"^undo the last (?:two|2) (?:things|changes|edits)(?: i did)?$",Loose),"undo that twice"),

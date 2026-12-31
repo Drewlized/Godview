@@ -705,6 +705,11 @@ public partial class Popup : Window
                 await Task.Run(()=>SeveralThings.Everyday(q,PartApp),token) is string usual){
                 text=q=asSaid.Form(usual);TraceStep("everyday words");
             }
+            // "Can you save this page I'm looking at to my bookmarks so I can find it later?" The app knows the wish in it.
+            else if(request==0 && !mine && !across && !presses && !check && !fieldMode && !conversationOnly && !AssistantAddress.Discussion(q) && !Sensitive(q) &&
+                await Task.Run(()=>SeveralThings.Wish(q,PartApp),token) is string wish){
+                text=q=asSaid.Form(wish);TraceStep("the wish in the sentence");
+            }
             if(mine && partStart){
                 await OpenedInFront(partList!,token);
                 target=previous=Desktop.Target(previous);
