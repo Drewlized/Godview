@@ -252,6 +252,8 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
             BuiltIns.FirstOrDefault(a=>a.Equals(name,StringComparison.OrdinalIgnoreCase));
     }
     public static bool EarlyApp(string name)=>name is "Google Chrome" or "Microsoft Edge" or "Notepad" or "Calculator" or "Paint" or "File Explorer" or "Settings" or "Downloads" or "Documents";
+    // Opens a website in the browser the person chose. False means use the default one.
+    internal static Func<string,string,bool>? OpenSite;
     public string Launch(string utterance="")
     {
         if(Kind=="app")
@@ -271,7 +273,7 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
             "search"=>"https://www.google.com/search?q="+Uri.EscapeDataString(Value),
             _=>throw new InvalidOperationException("That is not a launchable target.")
         };
-        using var p=Process.Start(new ProcessStartInfo(url){UseShellExecute=true});
+        if(OpenSite?.Invoke(url,utterance)!=true)using(Process.Start(new ProcessStartInfo(url){UseShellExecute=true})){}
         return Kind=="site"?"Opening "+Value+".":"Searching "+(Kind=="youtube"?"YouTube":"Google")+" for "+Value+".";
     }
 }

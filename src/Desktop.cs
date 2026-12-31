@@ -262,7 +262,7 @@ public static partial class Desktop
         var all=Windows();
         var exact=all.Where(h=>Name(h).Equals(text,StringComparison.OrdinalIgnoreCase)).ToArray();
         var possible=exact.Length>0 ? exact : all.Where(h=>Name(h).Contains(text,StringComparison.OrdinalIgnoreCase)).ToArray();
-        return possible.Length==1 ? possible[0] : throw Error("Choose a single open window by title.");
+        return possible.Length>0 ? ChooseOne(possible) : throw Error("Choose a single open window by title.");
     }
 
     static string ProcessName(uint pid)

@@ -61,7 +61,7 @@ public partial class Popup
     {
         bool screen=false;ScreenOwns(q,ref screen);
         // Other sound only means that a "yes" needs a click. The words still belong to the conversation.
-        if(screen || asked with{Click=false}!=nothingOpen || WindowsQuestionOpen || heardOpen!=null || numberBoard!=null)return null;
+        if(screen || AnswersWindowPick(q) || asked with{Click=false}!=nothingOpen || WindowsQuestionOpen || heardOpen!=null || numberBoard!=null)return null;
         if(await PointTurn(q,target,turn,token) is {} pointed)return pointed;
         if(!conversation.Worth(q) && !conversation.Asks(q))return null;
         // "The first one" can be a link that was just offered.

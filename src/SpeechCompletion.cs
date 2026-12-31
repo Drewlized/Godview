@@ -142,7 +142,7 @@ public partial class Popup{
     partial void AnswerWindowsTurn(string words,ref string prior);
     // Stop everything pending, but remember what a bare target would replace.
     void TakeBackSpeech(){
-        string prior=priorSpeech;
+        string prior=priorSpeech;interruptedTask=null;
         CutReply();
         ResetTurns();
         EndTurn();

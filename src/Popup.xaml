@@ -209,7 +209,7 @@
       <Button Content="Check Godview updates" BorderBrush="#25292B" Click="CheckGodviewUpdates" Foreground="#94EFFF" Height="34" Margin="0,0,0,8" AutomationProperties.Name="Check Godview application updates" ToolTip="Check the official Godview application releases; does not install Windows updates."/>
       <UniformGrid Columns="2">
        <Button Content="Hand tracking and camera" BorderBrush="#25292B" Click="Camera" Foreground="#94EFFF" Height="38" FontSize="12" Padding="3,4" Margin="0,0,4,0"/>
-       <Button Content="Local memory" BorderBrush="#25292B" Click="OpenMemory" Foreground="#94EFFF" Height="38" Margin="4,0,0,0" ToolTip="Private notes and opt-in preferences for local replies"/>
+       <Button Content="Memory and rules" BorderBrush="#25292B" Click="OpenMemory" Foreground="#94EFFF" Height="38" Margin="4,0,0,0" ToolTip="What Godview remembers because you asked: facts, rules, reply preferences and private notes"/>
       </UniformGrid>
       <StackPanel Margin="1,14,0,10"><TextBlock x:Name="PointerLabel" Text="Pointer speed" FontSize="13" Foreground="#B8CDDF" Margin="0,0,0,5" ToolTip="How fast Godview’s own pointer glides to a target. Your mouse speed is a Windows setting."/>
        <UniformGrid x:Name="PaceGrid" Columns="4">
