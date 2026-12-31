@@ -38,6 +38,8 @@ internal static class MenuCheck
         longer=true;
         return Enumerable.Range(0,all.Length).Where(i=>all[i].StartsWith(said+" ",StringComparison.Ordinal)).ToArray();
     }
+    /// <summary>"Mute" silences a person in a chat, but only the sound in a player's own sound menu.</summary>
+    internal static bool Sound(string label,string menu)=>Regex.IsMatch(MenuRequest.Label(label),"^(?:un)?mute$") && Regex.IsMatch(MenuRequest.Label(menu),"^(?:audio|sound|playback|volume|video|media)$");
     /// <summary>Entries that last or that others see, and that the shared list of button names leaves alone on purpose.</summary>
     internal static bool Lasting(string label)
     {

@@ -12,7 +12,7 @@ click rotate and choose rotate 180 | look
 on the view tab turn on rulers | see:^Rulers.*On or ticked:View|Rulers | esc
 open the file menu and choose image properties | see:^(Image )?Properties$|^Width | esc
 open the select menu and choose select all | look | esc
-in the view menu choose zoom in | see:\b(1[1-9]\d|[2-9]\d\d) ?% | esc
+in the view menu choose zoom in | see:\b(1[1-9]\d|[2-9]\d\d)( ?%| percent) | esc
 
 app | m-explorer | explorer | explorer.exe :: $FILES
 right click notes.txt and choose properties | see:(?i)notes.* Properties$ | esc

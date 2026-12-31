@@ -30,4 +30,5 @@ string Rows(string said,params string[] rows)=>string.Join(",",MenuCheck.Named(s
 Is("row",Rows("city walk","City walk 2","City walk"),"1");Is("rows of one beginning",Rows("city","City walk 2","City walk"),"0,1 longer");Is("two rows of one name",Rows("notes","Notes","Notes"),"0,1");Is("only a longer one",Rows("beach","City walk","Beach trip"),"1 longer");Is("no row",Rows("walk","City walk")," longer");
 foreach(string l in new[]{"Make public","Deactivate","End process tree","End task","Cash out","Archive","Print","Format...","Quick Print"})Is("lasting "+l,MenuCheck.Lasting(l),true);
 foreach(string l in new[]{"Print...","Format","Print Preview","Copy","End","Forward","Rename","Public holidays"})Is("harmless "+l,MenuCheck.Lasting(l),false);
+Fits("rotate 180","Rotate 180º",3);Is("mute the player",MenuCheck.Sound("Mute","audio"),true);Is("mute a chat",MenuCheck.Sound("Mute","options"),false);Is("mute a person",MenuCheck.Sound("Mute Anna","audio"),false);
 Console.WriteLine($"{(bad==0?"PASS":"FAIL")} menu words {all-bad} of {all}");return bad==0?0:1;

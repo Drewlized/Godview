@@ -137,7 +137,7 @@ internal sealed record MenuRequest(string[] Steps,string? Point=null,string Near
         text=text.Split('\t')[0].Replace("&&","\u0001").Replace("&","").Replace('\u0001','&');
         text=Regex.Replace(text,@"\s*\(&?[A-Z0-9]\)\s*(?=$|…|\.)","");
         text=Regex.Replace(text,@"\s+(?:(?:Ctrl|Control|Alt|Shift|Win)\s*\+\s*\S.*|F\d{1,2}|Space|Esc|Del|Delete key)$","");
-        return Regex.Replace(Regex.Replace(text.ToLowerInvariant().Replace('’','\''),@"(?:\u2026|\.{2,})\s*$",""),@"[^\p{L}\p{Mn}\p{Mc}\p{N}+?#%]+"," ").Trim();
+        return Regex.Replace(Regex.Replace(text.ToLowerInvariant().Replace('’','\'').Replace("º",""),@"(?:\u2026|\.{2,})\s*$",""),@"[^\p{L}\p{Mn}\p{Mc}\p{N}+?#%]+"," ").Trim();
     }
     static readonly (string Said,string Shown)[] Other=[("centered","center"),("centered","align center"),("centered","centre"),("preferences","options"),("options","preferences"),("dark mode","dark theme"),("copy link address","copy link"),
         ("copy link","copy link address"),("spelling","spelling and grammar"),("about",""),("word count","word count"),("text document","new text document")];

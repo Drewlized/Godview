@@ -54,8 +54,9 @@ public static partial class Desktop
         return LastingEffect(MenuRequest.Label(label)) || LastingEffect(label) || UnclearCommand("MenuItem",label) || MenuCheck.Lasting(label);
     }
     /// <summary>The question before an entry that lasts, or the reason why its yes no longer counts. Null when it can be chosen.</summary>
-    static MenuAnswer? MenuHold(string entry,string shown,string agreed,MenuThing thing,MenuThing? was,string where="")
+    static MenuAnswer? MenuHold(string entry,string shown,string agreed,MenuThing thing,MenuThing? was,string where="",string menu="")
     {
+        if(MenuCheck.Sound(entry,menu))return null;
         if(MenuNeedsYes(entry,agreed))return new(MenuCheck.Question(shown,thing,where),entry,thing);
         return MenuNeedsYes(entry,"") && !MenuCheck.Same(was,thing)?new("That isn’t the same item as when I asked, so I chose nothing."):null;
     }
@@ -167,7 +168,7 @@ public static partial class Desktop
         if(ask.On is bool on && (state&8)!=0==on)return new($"{shown} is already {(on?"on":"off")}.");
         string plain=label.Split('\t')[0];
         Focus(h);guard();ct.ThrowIfCancellationRequested();RequireFocus(h);
-        if(MenuNeedsYes(plain,"") && MenuHold(plain,shown.Trim('“','”'),agreed,MenuLook(h,ct),was,$" in {app}") is {} held)return held;
+        if(MenuNeedsYes(plain,"") && MenuHold(plain,shown.Trim('“','”'),agreed,MenuLook(h,ct),was,$" in {app}",ask.Steps[0]) is {} held)return held;
         if(Check(h)!=pid || MenuId(menu,at2)!=id || Text(menu,at2)!=label)throw Error("That menu changed. I chose nothing.");
         if(!PostCommand(h,0x111,(nint)id,0))throw Error("Windows blocked that menu entry.");
         return new(ask.On is bool now?$"{shown} is {(now?"on":"off")} now.":$"Chose {shown}{(root2==""?"":$" in the {MenuTitle(root2)} menu")}."+MenuTrip.After(h,pid,ct,Regex.IsMatch(plain,@"(?:\u2026|\.{2,})\s*$")));
@@ -456,7 +457,14 @@ public static partial class Desktop
                     Open(longer,said);part=Find(said,last,out seen,out several);
                 }
                 if(part==null && !several && Deeper(said,seen) is {} hidden)part=hidden;
-                if(part==null && !several && !page && seen.All(p=>p.Name=="") && Popups().Length>0 && step<=1)return DrawnFollow(step,older.ToArray());
+                // A program that is just starting shows an empty menu for a moment and takes it away again.
+                if(part==null && seen.Length==0 && step==1 && !page && again==0 && root!=null && ask.Point==null && first.Any(p=>p.Kind=="MenuItem" && p.Name is not ("" or "System"))){
+                    again++;Close();
+                    if(ct.WaitHandle.WaitOne(400))ct.ThrowIfCancellationRequested();
+                    Trace?.Invoke("menu empty, once more");
+                    Open(root,said);step--;continue;
+                }
+                if(part==null && !several && !page && seen.All(p=>p.Name=="") && Popups().Length>0 && (step<=1 || seen.Length==0))return DrawnFollow(step,older.ToArray());
                 if(part==null){
                     Close();missing=step<=1;Missed=!several;
                     string has=string.Join(", ",seen.Where(p=>p.Name!="").Select(Shown).Distinct().Take(6));
@@ -494,7 +502,7 @@ public static partial class Desktop
                     if(Find(said,true,out _,out _) is {Enabled:true} inner)part=inner;
                 }
                 if(!cut && Switched(part) is {} left)return left;
-                if(MenuHold(part.Name,Shown(part),agreed,thing,was) is {} held){Close();return held;}
+                if(MenuHold(part.Name,Shown(part),agreed,thing,was,"",ask.Point==null?ask.Steps[0]:"") is {} held){Close();return held;}
                 return cut?Choose(part,inside) with {Text=$"Chose “{Shown(part)}” and stopped there. The rest is yours."}:Choose(part,inside);
             }
         }
@@ -531,7 +539,7 @@ public static partial class Desktop
             }
             void Still(){ct.ThrowIfCancellationRequested();guard();if(GetForegroundWindow()!=window || wire.Others(null))throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);}
             Part[] all=[],hits=[];
-            for(int i=0;i<25;i++){
+            for(int i=0;i<60;i++){
                 Still();
                 all=Choices(window);
                 hits=all.Where(p=>MenuRequest.Fits(said,p.Name)==3).ToArray();
@@ -571,12 +579,14 @@ public static partial class Desktop
         static string Shown(Part p)=>Regex.Replace(Clean(p.Name.Split('\t')[0],60),@"(?:\s+(?:(?:Ctrl|Alt|Shift)\s*\+\s*\S.*|F\d{1,2}))$|(?:…|\.{3})$","").Trim();
 
         // What came up since the menu was opened. Windows of their own first, then new parts of the program's window.
+        // LibreOffice gives the entries of the first menu again for the one that it opened.
+        static string Spot(Part p)=>$"at {p.Kind} {p.Name} {p.Rect}";
         // The words that come up beside a resting mouse are not a menu.
         static bool Tip(Part[] all)=>all.Length is 1 or 2 && all.All(p=>p.Kind=="Text");
         Part[] Fresh(){
             // A menu inside a menu has a window of its own, and only that one counts.
             var windows=Popups();var newest=windows.Where(w=>!older.Contains(w)).ToArray();
-            var own=(newest.Length>0?newest:windows).Select(w=>Read(w,pressable.Concat(words))).Where(all=>!Tip(all)).SelectMany(all=>all).Where(p=>!known.Contains(p.Id)).ToArray();
+            var own=(newest.Length>0?newest:windows).Select(w=>Read(w,pressable.Concat(words))).Where(all=>!Tip(all)).SelectMany(all=>all).Where(p=>!known.Contains(p.Id) && !known.Contains(Spot(p))).ToArray();
             if(own.Any(p=>p.Name!=""))return own;
             var all=Read(h,Kinds);
             return all.Where(p=>!known.Contains(p.Id)).ToArray();
@@ -639,7 +649,7 @@ public static partial class Desktop
             opened=true;came=null;
             var there=Popups();older=there.ToHashSet();
             // What is open now is not what this opens.
-            void Remember(){foreach(var s in Popups().SelectMany(w=>Read(w,pressable.Concat(words))))known.Add(s.Id);}
+            void Remember(){foreach(var s in Popups().SelectMany(w=>Read(w,pressable.Concat(words)))){known.Add(s.Id);known.Add(Spot(s));}}
             if(p.Window!=h)Remember();
             bool Came(int ms){
                 Part[] was=[];
