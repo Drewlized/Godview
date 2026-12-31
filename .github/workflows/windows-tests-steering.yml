@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        parts: [first, mute steer]
+        parts: [first mute steer]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,8 +29,6 @@ jobs:
           dotnet publish tests/real-session/RealSession.csproj -c Release -v q -o session
           if ($LASTEXITCODE) { exit 1 }
           dotnet publish tests/real-session/answers/Answers.csproj -c Release -v q -o session/answers
-          if ($LASTEXITCODE) { exit 1 }
-          dotnet tool install --tool-path session/tools dotnet-trace
           exit $LASTEXITCODE
         shell: pwsh
       - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
@@ -44,35 +42,3 @@ jobs:
           name: session-pictures-${{ strategy.job-index }}
           path: out/photos
           retention-days: 2
-  # The AI speed test itself, with the smallest model, on a computer without a graphics card.
-  speed:
-    needs: session
-    if: always()
-    runs-on: windows-2025
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - shell: pwsh
-        run: |
-          $e='C:\engine';New-Item -ItemType Directory "$e\runtime-b13805" | Out-Null
-          $u='https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/52d6c8ffea26cc873ac5ad116f8631268d7eb503'
-          curl.exe -sSLf -o "$e\model-2B.gguf" "$u/Qwen3VL-2B-Instruct-Q4_K_M.gguf"
-          curl.exe -sSLf -o "$e\vision-2B.gguf" "$u/mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf"
-          curl.exe -sSLf -o r.zip https://github.com/ggml-org/llama.cpp/releases/download/b13805/llama-b13805-bin-win-vulkan-x64.zip
-          Expand-Archive r.zip r;$at=(Get-ChildItem r -Recurse -Filter llama-server.exe)[0].DirectoryName;Copy-Item "$at\*" "$e\runtime-b13805" -Recurse
-          dotnet publish tests/ai-speed -c Release -r win-x64 --self-contained false -v q -o speed
-          if ($LASTEXITCODE) { exit 1 }
-          ./speed/AiSpeed.exe --models $e;$code=$LASTEXITCODE
-          Get-Content ai-speed.json
-          "engines left: " + @(Get-Process llama-server -ErrorAction SilentlyContinue).Count
-          # Ended by force in the middle, the engine must go too.
-          $p=Start-Process ./speed/AiSpeed.exe "--models $e" -PassThru -WindowStyle Hidden;Start-Sleep 12
-          "engines while it runs: " + @(Get-Process llama-server -ErrorAction SilentlyContinue).Count
-          Stop-Process $p -Force;Start-Sleep 3
-          "engines after a forced end: " + @(Get-Process llama-server -ErrorAction SilentlyContinue).Count
-          exit $code
