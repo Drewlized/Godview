@@ -49,7 +49,7 @@ public partial class Popup
         State(2,"Reading");
         var reply=await SourceReader.Read(plan,card,Desktop.SourceEyes,token);
         // The values stay for one answer, at most 45 seconds.
-        if(reply.Open.Length>1)windowPick=new([card],(_,_)=>Task.FromResult(""),Now+45000,reply);
+        if(reply.Open.Length>1){DropWindowsQuestion();windowPick=new([card],(_,_)=>Task.FromResult(""),Now+45000,reply);}
         return reply.Text;
     }
 }
