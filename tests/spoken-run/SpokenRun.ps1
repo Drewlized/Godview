@@ -2,8 +2,9 @@
 # Plays recorded speech, at normal speed, into the real app: real packets, speech detection,
 # live words, full transcript and decisions. Windows' own voices make the recordings.
 # No microphone, speaker, program or AI model is used, and it stays on a private desktop.
+# -WordsOnly stops each request once it was taken, so nothing at all is carried out. Then only its words and time count.
 # -Models is a folder with GODVIEW's installed voice models. It is only read.
-param([Parameter(Mandatory)][string]$Models,[string]$Set='plain',[string]$Source,[double]$Gain=1,[double]$Noise=0.0006,[double]$Behind=0,[switch]$Learn,[switch]$Trace)
+param([Parameter(Mandatory)][string]$Models,[string]$Set='plain',[string]$Source,[double]$Gain=1,[double]$Noise=0.0006,[double]$Behind=0,[switch]$Learn,[switch]$Trace,[switch]$WordsOnly)
 $ErrorActionPreference='Stop'
 $project=(Resolve-Path "$PSScriptRoot/../..").Path
 if(!$Source){$Source=Join-Path $project 'src'}
@@ -83,7 +84,7 @@ try{
         if($learnLine){Set-Once 'HeardOnce.cs' $learnLine ($learnLine+'WavMic.Learned($"{level.Loudness(samples):0.00000} usual {level.Usual:0.00000} sure {level.Sure}");')}
     }
     # What GODVIEW took as a request, in its own words.
-    Set-Once 'Popup.cs' 'TraceStep(fromMic?"speech dispatched":"request");' 'if(fromMic)WavMic.Took(text??"");TraceStep(fromMic?"speech dispatched":"request");'
+    Set-Once 'Popup.cs' 'TraceStep(fromMic?"speech dispatched":"request");' 'if(fromMic)WavMic.Took(text??"");TraceStep(fromMic?"speech dispatched":"request");if(fromMic && WavMic.WordsOnly){EndTurn();State(1,"Listening");return;}'
     Set-Stub 'PageLinks.cs' 'int[] DispatchPixels()' 'return [0];'
     Set-Stub 'PageLinks.cs' 'internal static PageRequest? MatchPageTitle(nint h,string title,CancellationToken ct)' 'return null;'
     # Planning and effects.
@@ -126,7 +127,7 @@ try{
         if($Behind){powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/MakeSpeech.ps1" -Lines "$PSScriptRoot/video.txt" -Out (Join-Path $work 'video');if($LASTEXITCODE){throw 'No speech was made'}}
         $list=@(Get-Content "$PSScriptRoot/$Set.txt" -Encoding utf8 | Where-Object {$_ -and $_[0] -ne '#'})
         Copy-Item "$PSScriptRoot/$Set.txt" lines.txt
-        Set-Content settings.txt "$Gain $Noise $Behind $([int]$Learn.IsPresent)" -NoNewline
+        Set-Content settings.txt "$Gain $Noise $Behind $([int]$Learn.IsPresent) $([int]$WordsOnly.IsPresent)" -NoNewline
         $step=$(if($Behind){10}else{14});$parts=for($i=0;$i -lt $list.Count;$i+=$step){"$i"}
         foreach($group in $parts){
             Set-Content only.txt 'spoken' -NoNewline;Set-Content from.txt $group -NoNewline
