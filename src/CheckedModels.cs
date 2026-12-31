@@ -88,12 +88,13 @@ internal static class CheckedModels
         }
     }
     /// <summary>Before files are replaced, or when an engine could not use them.</summary>
-    internal static void Forget(string? suffix=null){
-        lock(gate)foreach(var (name,check) in all.ToArray())if(suffix==null || name==suffix)Drop(name,check);
+    /// <returns>Done when this list holds none of them open any more. An engine that runs keeps its own.</returns>
+    internal static Task Forget(string? suffix=null){
+        lock(gate)return Task.WhenAll([..all.ToArray().Where(one=>suffix==null || one.Key==suffix).Select(one=>Drop(one.Key,one.Value))]);
     }
-    static void Drop(string suffix,Check check){
+    static Task Drop(string suffix,Check check){
         if(all.TryGetValue(suffix,out var now) && now==check)all.Remove(suffix);
         check.Stop.Cancel();
-        check.Work.ContinueWith(work=>{if(work.IsCompletedSuccessfully)work.Result?.Dispose();else _=work.Exception;},TaskScheduler.Default);
+        return check.Work.ContinueWith(work=>{if(work.IsCompletedSuccessfully)work.Result?.Dispose();else _=work.Exception;},default,TaskContinuationOptions.ExecuteSynchronously,TaskScheduler.Default);
     }
 }

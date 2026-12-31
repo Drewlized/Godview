@@ -11,6 +11,7 @@ using DrewOrbit;
 // Exit code: 0 measured, 1 something was wrong, 2 not started, 3 stopped for a reason that Watch.cs gives.
 CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
 if(args is ["--pretend-card",var lines]){Watch.Pretend(lines);return 0;}
+AppDomain.CurrentDomain.UnhandledException+=(_,e)=>{Console.WriteLine("FAILED: "+e.ExceptionObject);Console.Out.Flush();};
 string? Option(string name){int i=Array.IndexOf(args,name);return i>=0 && i+1<args.Length?args[i+1]:null;}
 bool processor=args.Contains("--processor"); // For a computer without a graphics card. Not for this PC.
 string part=args[0],version=args[1],model=Option("--model")??"4B";
@@ -70,7 +71,7 @@ async Task Ask(string name){
 void Lose(){((Process)Engine.GetValue(brain)!).Kill();}
 string Where()=>Placed.GetValue(brain) is {} at && at.GetType().GetField("Item2")?.GetValue(at) is string?"on the graphics card":"on the processor";
 void Say(string name,TimeSpan time,string note="")=>Console.WriteLine($"TIME\t{version}\t{name}\t{time.TotalSeconds:0.00}\t{note}");
-static string Rules(string type)=>(string?)typeof(Brain).Assembly.GetType("DrewOrbit."+type)?.GetField("Instructions",All)?.GetRawConstantValue() is {Length:>500} text?text:throw new Exception("No rules in "+type);
+static string Rules(string type)=>(string?)typeof(Brain).Assembly.GetType("DrewOrbit."+type)?.GetField("Instructions",All)?.GetValue(null) is {Length:>500} text?text:throw new Exception("No rules in "+type);
 
 partial class Program{
     const BindingFlags All=BindingFlags.Instance|BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic;

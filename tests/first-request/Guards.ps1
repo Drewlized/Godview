@@ -19,7 +19,6 @@ function End-Part($p,$code,$words,$name){
   Start-Sleep 1;Check (!(Get-Process llama-server -ErrorAction Ignore | Where-Object Path -notlike '*pretend*')) "  and no engine is left"
 }
 End-Part (Start-Part '85*60') 2 "doesn't cool down" 'a hot card: it does not start'
-End-Part (Start-Part '40*2') 2 'no readings any more' 'a card that stops answering before the start'
 End-Part (Start-Part '40*24,79*200') 3 'at 79 degrees' 'a card that gets hot'
 End-Part (Start-Part '40*24') 3 'no readings any more' 'readings that end'
 

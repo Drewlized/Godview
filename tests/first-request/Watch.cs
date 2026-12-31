@@ -35,7 +35,7 @@ sealed class Watch(Func<int> ours,bool processor,string? pretend,int coolSeconds
         if(DriverErrors(DateTime.UtcNow.AddDays(-1)) is not int errors)return "the list of driver errors can't be read.";
         if(!processor && (errors>0 || GraphicsPaused()))return "the graphics driver had a problem in the last 24 hours.";
         use.Look();await Task.Delay(1500);
-        if(Now(5) is string no)return no;
+        if(Now(false) is string no)return no;
         if(last is {Free:<NeedCardMiB} && !processor)return $"only {last.Free} MB is free on the graphics card, and {NeedCardMiB} is needed.";
         // The part before this one warmed the card up.
         for(int i=0;last is {Heat:>StartBelow};i++){
@@ -53,7 +53,7 @@ sealed class Watch(Func<int> ours,bool processor,string? pretend,int coolSeconds
             int others=0,busy=0;long log=0;
             while(Volatile.Read(ref done)==0){
                 Thread.Sleep(500);
-                string? why=Now(1);
+                string? why=Now(true);
                 int mine=ours();
                 // Looking for the card starts an engine for a moment too, so only one that stays counts.
                 others=Engines().Any(id=>id!=mine)?others+1:0;
@@ -71,12 +71,12 @@ sealed class Watch(Func<int> ours,bool processor,string? pretend,int coolSeconds
     }
     internal void End(){if(Interlocked.Exchange(ref done,1)==0)thread?.Join(3000);else Thread.Sleep(-1);} // Being stopped already.
 
-    string? Now(int _){
+    string? Now(bool heat){
         if(SHQueryUserNotificationState(out int state)==0 && state is 2 or 3 or 4)return "a game, a film or a presentation fills a screen.";
         if(!processor && (!GetSystemPowerStatus(out var power) || power.Plugged!=1))return "the PC runs on its battery.";
         if(processor && pretend==null)return null;
         if(last is not {} now || Environment.TickCount64-now.At>4000)return "the graphics card gives no readings any more.";
-        return now.Heat>=StopAt?$"the graphics card is at {now.Heat} degrees.":null;
+        return heat && now.Heat>=StopAt?$"the graphics card is at {now.Heat} degrees.":null;
     }
     internal int[] Engines(){
         var all=Process.GetProcessesByName("llama-server");
