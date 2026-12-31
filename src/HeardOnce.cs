@@ -75,8 +75,11 @@ public partial class Popup
         if(MeantForMe.Decide(words,answers,named,playing,far,session!=null)){meantAt=Now;return true;}
         // "The other one" counts for a while after a request or GODVIEW's own answer. Only words like that: a video
         // that GODVIEW just started talks in the same seconds. What gets in here never makes the while longer.
-        return meantAt>0 && !far && Now-Math.Max(meantAt,voice.OutputReference.LastSound)<20000 &&
-            MeantForMe.Decide(words,answers,named,playing,far,session!=null,soonAfter:true);
+        if(meantAt>0 && !far && Now-Math.Max(meantAt,voice.OutputReference.LastSound)<20000 &&
+            MeantForMe.Decide(words,answers,named,playing,far,session!=null,soonAfter:true))return true;
+        // A yes that comes after its question ran out does nothing. The rest of that sentence is over with it.
+        if(session==null && mode!=4 && !answers)DropWaitingParts();
+        return false;
     }
     long meantAt;
     // Half a sentence from a video or from across the room needs no message.

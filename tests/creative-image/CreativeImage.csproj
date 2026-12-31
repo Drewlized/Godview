@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/CreativeJob.cs;../../src/PictureFile.cs;../../src/ImageJobs.cs;../../src/EngineJob.cs" />
+    <EmbeddedResource Include="../../src/gimp-image.py" LogicalName="creative/gimp-image.py" />
+  </ItemGroup>
+</Project>

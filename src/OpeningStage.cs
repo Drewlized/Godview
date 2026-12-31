@@ -22,6 +22,8 @@ internal sealed class OpeningStage
     internal sealed record Circle(double X,double Y,double Radius,int Color=OpeningPainter.Blue);
 
     volatile bool leave,stop,covers;
+    volatile OpeningPace.How how;                   // How much of the card this opening may take now.
+    volatile bool full;                             // Something else needs all of it.
     volatile Circle? bar;
     int arrived;
     readonly Action? showBar;
@@ -43,9 +45,10 @@ internal sealed class OpeningStage
 
     /// <param name="showBar">Called once, on another thread, when the small bar should appear. Also after a problem.</param>
     /// <param name="software">Without a graphics card. For the check only.</param>
-    OpeningStage(Opening opening,bool sound,string? cache,Action? showBar,bool software){this.software=software;this.opening=opening;this.sound=sound;this.cache=cache;this.showBar=showBar;}
-    internal static OpeningStage Begin(Opening opening,bool sound,string? cache,Action? showBar,bool software=false){
-        var stage=new OpeningStage(opening,sound,cache,showBar,software);
+    /// <param name="brief">The short version. For the check only: otherwise the card decides.</param>
+    OpeningStage(Opening opening,bool sound,string? cache,Action? showBar,bool software,bool brief){this.software=software;if(brief)how=OpeningPace.How.Short;this.opening=opening;this.sound=sound;this.cache=cache;this.showBar=showBar;}
+    internal static OpeningStage Begin(Opening opening,bool sound,string? cache,Action? showBar,bool software=false,bool brief=false){
+        var stage=new OpeningStage(opening,sound,cache,showBar,software,brief);
         var thread=new Thread(stage.Run){IsBackground=true,Name="Opening",Priority=ThreadPriority.AboveNormal};
         thread.SetApartmentState(ApartmentState.STA);thread.Start();
         return stage;
@@ -80,6 +83,30 @@ internal sealed class OpeningStage
         var name=new char[64];int n=GetClassNameW(h,name,64);
         if(new string(name,0,n) is "Progman" or "WorkerW" or "Shell_TrayWnd" or ClassName)return false;
         return Displays().Any(d=>r.L<=d.At.X && r.T<=d.At.Y && r.R>=d.At.X+d.At.W && r.B>=d.At.Y+d.At.H && !Zoomed(h));
+    }
+    [DllImport("user32.dll")] static extern nint WindowFromPoint(Spot at);
+    [DllImport("user32.dll")] static extern nint GetAncestor(nint h,uint which);
+    [DllImport("gdi32.dll")] static extern int GetDeviceCaps(nint dc,int index);
+    [StructLayout(LayoutKind.Sequential)] struct Spot{public int X,Y;}
+    /// <summary>A game or a film fills another display, while something else is in front.</summary>
+    static bool FilledElsewhere()=>Displays().Any(d=>{
+        nint h=GetAncestor(WindowFromPoint(new(){X=d.At.X+d.At.W/2,Y=d.At.Y+d.At.H/2}),2);
+        if(h==0 || h==GetDesktopWindow() || !GetWindowRect(h,out var r) || Zoomed(h))return false;
+        var name=new char[64];int n=GetClassNameW(h,name,64);
+        return new string(name,0,n) is not ("Progman" or "WorkerW" or "Shell_TrayWnd" or ClassName) && r.L<=d.At.X && r.T<=d.At.Y && r.R>=d.At.X+d.At.W && r.B>=d.At.Y+d.At.H;
+    });
+    // Pictures a second of the main display.
+    static int Hertz(){nint dc=GetDC(0);try{return GetDeviceCaps(dc,116);}finally{ReleaseDC(0,dc);}}
+    // Looks twice a second at what else the card does, beside the pictures. The AI makes them fewer, a game ends them.
+    void Watch(CardUse use,CancellationToken gone){
+        int crowded=0,missed=0;
+        while(!gone.WaitHandle.WaitOne(500)){
+            // The list of programs can change while it is read. That is no reason to stop looking.
+            if(use.Look() is not {} now){if(++missed>=3)return;continue;}
+            missed=0;
+            if(how!=OpeningPace.How.Short)how=now.Engine>=.15 || now.Others>=OpeningPace.Busy?OpeningPace.How.Gentle:OpeningPace.How.Whole;
+            crowded=now.Others>=OpeningPace.Full?crowded+1:0;if(crowded>1)full=true;
+        }
     }
     // A maximized window with a title can cover a display that has no taskbar.
     static bool Zoomed(nint h)=>(GetWindowLongW(h,-16)&0x01C00000)==0x01C00000;
@@ -224,7 +251,8 @@ internal sealed class OpeningStage
                 visual.SetContent(chain);target.SetRoot(visual);
             }catch{Dispose();throw;}
         }
-        internal void Show(){chain.Present(Main?1u:0u,PresentFlags.None).CheckError();}
+        internal int Place;
+        internal void Show(int every){chain.Present(Main?(uint)every:0u,PresentFlags.None).CheckError();}
         internal void Front(bool appear)=>SetWindowPos(Window,-1,0,0,0,0,0x13|(appear?0x40u:0));
         internal void LetClicksThrough(){
             SetWindowLongW(Window,-20,GetWindowLongW(Window,-20)|0x80000|0x20);SetLayeredWindowAttributes(Window,0,255,2);
@@ -246,7 +274,10 @@ internal sealed class OpeningStage
     /// <returns>False when another opening has to play instead.</returns>
     bool Film(){
         OpeningSound? music=null;var screens=new List<Screen>();
+        CardUse? use=null;Task? watch=null;using var gone=new CancellationTokenSource();
         try{
+            if(how!=OpeningPace.How.Short && FilledElsewhere())how=OpeningPace.How.Short;
+            if(opening.Glass && how==OpeningPace.How.Short){Note="short";return false;}
             if(opening.Glass){using var look=DXGI.CreateDXGIFactory1<IDXGIFactory1>();if(Bright(look)){Note="HDR";return false;}}
             var film=opening;var pcm=sound?Task.Run(()=>OpeningScore.Render(film)):null;
             var displays=Displays();
@@ -255,6 +286,7 @@ internal sealed class OpeningStage
             var all=displays.Select(d=>d.At).ToArray();var views=OpeningPath.Views(all,main);
             using var painter=new OpeningPainter(opening,software,cache);
             using var paused=GraphicsGuard.WhenPaused(End);
+            if(!software)use=new(painter.CardName);
             using var dxgi=painter.Device.QueryInterface<IDXGIDevice>();
             using var adapter=dxgi.GetAdapter();using var factory=adapter.GetParent<IDXGIFactory2>();
             using var composition=DComp.DCompositionCreateDevice<IDCompositionDevice>(dxgi);
@@ -269,16 +301,22 @@ internal sealed class OpeningStage
             }
             var scene=Landing();
             // A short trial decides how many threads this card draws well, so that nothing has to change halfway.
-            double share=1;int lines=OpeningPainter.MostLines;double budget=11d/all.Length;
-            using(var trial=painter.Make(new(all[main].W,all[main].H),views[main],1))painter.Still(trial,opening.Hit+.4f,lines,scene,false);
+            double share=OpeningPace.Sharp(all[main].W,all[main].H,true),least=share*.5;int lines=OpeningPace.Lines,hertz=Hertz();
+            double[] sides=[..all.Select((d,i)=>Math.Pow(Math.Max(d.W,d.H)*OpeningPace.Sharp(d.W,d.H,false)/(Math.Max(all[main].W,all[main].H)*share),2)).Where((_,i)=>i!=main)];
+            double budget=OpeningPace.Budget((hertz>=24?hertz:60)/(double)OpeningPace.Every(hertz,false),sides),cost=0,sharpest=share;
+            using(var trial=painter.Make(new(all[main].W,all[main].H),views[main],share))painter.Still(trial,opening.Hit+.4f,lines,scene,false);
             var clock=Stopwatch.StartNew();
-            for(int n=0;n<6 && clock.ElapsedMilliseconds<450;n++){
+            for(int n=0;n<6 && how!=OpeningPace.How.Short && clock.ElapsedMilliseconds<450;n++){
                 using var trial=painter.Make(new(all[main].W,all[main].H),views[main],share);
                 painter.Still(trial,1,lines,scene,false);
-                double before=clock.Elapsed.TotalMilliseconds;painter.Still(trial,1,lines,scene,false);double cost=clock.Elapsed.TotalMilliseconds-before;
+                double before=clock.Elapsed.TotalMilliseconds;painter.Still(trial,1,lines,scene,false);cost=clock.Elapsed.TotalMilliseconds-before;
                 if(cost<budget)break;
-                if(opening.Threads && lines>30000)lines=(int)(lines*.68);else if(share>.5)share*=.8;else break;
+                if(opening.Threads && lines>30000)lines=(int)(lines*.68);else if(share>least)share*=.8;else break;
             }
+            // Busy with something else, or far too slow for a film: the short version, on the main display alone.
+            if(how!=OpeningPace.How.Short && use?.Look() is {} busy)how=OpeningPace.Begin(busy.Others,busy.Engine,false);
+            if(!software && cost>budget*4)how=OpeningPace.How.Short;
+            bool brief=how==OpeningPace.How.Short;if(brief && opening.Glass){Note="card busy";return false;}
             if(stop || leave){Note="ended early";return true;}
             string seen="";
             if(opening.Glass){
@@ -286,45 +324,53 @@ internal sealed class OpeningStage
                 if(!Photograph(painter,all,views)){Note="no picture of the screen";return false;}
                 seen=$", screen seen in {clock.Elapsed.TotalMilliseconds-before:0} ms";
             }
-            for(int i=0;i<all.Length;i++)screens.Add(new(painter,factory,composition,all[i],views[i],i==main,i==main?share:share*.75,opening.Glass));
+            for(int i=0;i<all.Length;i++)if(i==main || !brief)
+                screens.Add(new(painter,factory,composition,all[i],views[i],i==main,i==main?share:OpeningPace.Sharp(all[i].W,all[i].H,false)*share/sharpest,opening.Glass){Place=screens.Count(s=>!s.Main)});
             // The main display last: its picture waits for the screen, the others don't.
             screens.Sort((a,b)=>a.Main.CompareTo(b.Main));
-            foreach(var s in screens){painter.Draw(s.Canvas,0,lines,scene,s.Target);s.Show();}
+            int Lines(Screen s)=>s.Main?lines:(int)(lines*OpeningPace.SideLines);
+            foreach(var s in screens){painter.Draw(s.Canvas,brief?opening.ShortFrom:0,Lines(s),scene,s.Target,brief?new(opening.Stands,true,0):null);s.Show(1);}
             composition.Commit();foreach(var s in screens)s.Front(true);
-            if(pcm!=null && pcm.Wait(400))music=OpeningSound.Play(pcm.Result);
-            clock.Restart();double shift=music!=null?-.06:0,last=0,pace=8,most=lines,front=0;int slow=0,frames=0;bool free=false;Pressed(true);
+            if(pcm!=null && pcm.Wait(400))music=OpeningSound.Play(brief?OpeningScore.Tail(pcm.Result,opening.ShortFrom):pcm.Result);
+            if(use!=null){var eye=use;watch=Task.Run(()=>Watch(eye,gone.Token));}
+            clock.Restart();double shift=(music!=null?-.06:0)+(brief?opening.ShortFrom:0),last=0,late=0,most=lines,front=0;int slow=0,frames=0,every=1;bool free=false;Pressed(true);
             while(true){
                 Messages();
                 double now=clock.Elapsed.TotalSeconds;float t=(float)Math.Max(0,now+shift);
                 if(Pressed(false))leave=true;
                 if(stop){Note="ended";break;}
+                if(full){full=false;leave=true;Note="made room";}
                 if(leave){
                     leave=false;
                     // Before the hit there is nothing to bring home. After it, the rest is the flight to the small bar.
-                    if(t<opening.Hit){Note="skipped";break;}
+                    if(t<opening.Hit){Note=Note==""?"skipped":Note;break;}
                     if(t<opening.Land-.05f){music?.Hush();shift+=opening.Land-t;t=opening.Land;}
                 }
-                if(t>=opening.Over || now>15){Note="played";break;}
+                if(t>=opening.Over || now>15){Note=Note==""?"played":Note;break;}
                 if(t>=opening.Arrives)Arrive();
                 if(!opening.Glass && t>.35f)covers=true;
                 if(t<opening.Land)scene=Landing();
                 if(!free && t>=opening.Free){free=true;foreach(var s in screens)s.LetClicksThrough();}
                 if(now-front>.25){front=now;foreach(var s in screens)s.Front(false);}
-                foreach(var s in screens){painter.Draw(s.Canvas,t,lines,scene,s.Target);s.Show();}
+                every=OpeningPace.Every(hertz,how!=OpeningPace.How.Whole);
+                foreach(var s in screens)if(OpeningPace.Turn(frames,s.Place,s.Main)){
+                    painter.Draw(s.Canvas,t,Lines(s),scene,s.Target,brief?new(opening.Stands,false,Math.Clamp((t-opening.ShortFrom)/.25f,0,1)):null);s.Show(every);
+                }
                 if(frames++>0){
-                    double ms=(now-last)*1000;pace=pace*.9+ms*.1;
+                    double ms=(now-last)*1000;late=late*.9+(ms-1000d*every/Math.Max(24,hertz))*.1;
                     // Fewer and brighter threads when the card can't keep up. A computer that is far too slow gives up.
-                    if(pace>19.5 && t>.3)most=Math.Max(OpeningPainter.FewestLines,most*.96);
+                    if(late>3 && t>.3)most=Math.Max(OpeningPainter.FewestLines,most*.96);
                     lines=(int)(lines+(most-lines)*.12);
                     slow=ms>220?slow+1:0;if(slow>4){Note="too slow";break;}
                 }
                 last=now;
             }
-            Note+=$", {frames} pictures in {clock.Elapsed.TotalSeconds:0.0} s, {lines} threads, {share:0.00} sharp{seen}";
+            Note+=(brief?", short":"")+$", {frames} pictures in {clock.Elapsed.TotalSeconds:0.0} s, {lines} threads, {share:0.00} sharp{seen}";
         }
         // Any problem only means that there is no opening.
         catch(Exception e){GraphicsGuard.Lost(e);Note="failed: "+e.GetType().Name+" "+e.Message;}
         finally{
+            gone.Cancel();watch?.Wait(1000);if(watch is null or {IsCompleted:true})use?.Dispose();
             music?.Hush();
             foreach(var s in screens)try{s.Dispose();}catch(Exception e) when(e is SharpGen.Runtime.SharpGenException or Win32Exception){}
         }

@@ -23,9 +23,9 @@ Means(K.Start,"glass","change the opening to the glass","use the glass opening",
 Means(K.Start,"deep","change the opening to the deep","use the deep opening","change the opening to the jellyfish","use the jellyfish opening","change the opening to the one with the jellyfish","change the opening to the creature of light");
 Means(K.Next,"","next opening","the next opening","Next opening, please.","play the next opening","show me the next opening","switch to the next opening","change the opening to the next one","go to the next opening","change to the next opening");
 Means(K.Play,"deep","play the jellyfish opening","show me the deep opening");Means(K.Play,"glass","play the shattered glass opening");
-Means(K.Start,"none","no opening","no opening please","turn off the opening","turn the opening off","disable the opening animation","don't show the opening","don't play the opening anymore","stop the opening","change the opening to none","no intro","skip the opening from now on");
+Means(K.Start,"none","no opening","no opening please","turn off the opening","turn the opening off","disable the opening animation","don't show the opening","don't play the opening anymore","change the opening to none","skip the opening from now on");
 Means(K.Start,"mix","surprise me with openings","surprise me with the opening","a different opening each time","use a different opening every time","a random opening","change the opening to something different every time","change the opening to a surprise","mix the openings","change the opening to a random one each time");
-Means(K.Play,"","play the opening","show me the opening","play the opening again","Play the opening.","can you play the intro","run the opening animation","watch the opening","preview the opening");
+Means(K.Play,"","play the opening","show me the opening","play the opening again","Play the opening.","run the opening animation","watch the opening","preview the opening");
 Means(K.Play,"rings","play the rings opening","show me the rings opening","preview the rings opening","play the opening rings");
 Means(K.Menu,"line","change the menu style to light line","change the menu style to the light line","use the light line menu style","set the menu animation to light line","use light line for the menu style","menu style light line","change the menu style to line");
 Means(K.Menu,"circle","change the menu style to the circle","use the circle menu style","switch the menu style to circle");
@@ -38,13 +38,13 @@ Means(K.Menu,"bolt","change the menu style to lightning","use the lightning bolt
 Means(K.Menu,"next","next menu style","the next menu style please","use the next menu style","switch to the next menu style","change the menu style to the next one","show me the next menu style");
 Means(K.Menu,"none","no menu style","no menu animation","turn off the menu animation","turn the menu effects off","change the menu style to none");
 Means(K.Menu,"mix","surprise me with menu styles","surprise me with the menu style","a different menu style each time","change the menu style to a different one every time","mix the menu styles");
-Means(K.Sound,"off","turn off the opening sounds","turn the menu sounds off","mute the opening","no opening sound","opening and menu sounds off","turn off the sound of the opening","turn off the opening and menu sounds");
+Means(K.Sound,"off","turn off the opening sounds","turn the menu sounds off","no opening sound","opening and menu sounds off","turn off the sound of the opening","turn off the opening and menu sounds");
 Means(K.Sound,"on","turn on the opening sounds","turn the menu sounds back on","opening sounds on","turn on the opening and menu sounds");
 Means(K.ListStarts,"","what openings are there","which openings do you have","list the openings");
 Means(K.ListMenus,"","what menu styles are there","which menu styles do you have?");
-Means(K.UnknownStart,"","change the opening to the dragon","change the opening to the storm","change the opening");
+Means(K.UnknownStart,"","change the opening");
 Means(K.UnknownMenu,"","change the menu style to the dragon","change the menu style to unfold","change the menu style");
-Nothing("open the menu","close the menu","open the start menu","show me the menu","change the style","make it bigger","change the opening hours to nine","what are the opening hours","when is the opening","play the opening of the movie","play the opening song","what is the opening","open the rings","play the rings","use threads","skip the intro of this video","read the opening paragraph","change the opening sentence to hello","open the file menu","no","","turn off the sound","stop","what's on the menu",
+Nothing("skip the intro","skip intro","stop the intro","play the intro","skip the opening","mute the intro","change the intro to a question","change the opening to something shorter","set the opening to monday","open the menu","close the menu","open the start menu","show me the menu","change the style","make it bigger","change the opening hours to nine","what are the opening hours","when is the opening","play the opening of the movie","play the opening song","what is the opening","open the rings","play the rings","use threads","skip the intro of this video","read the opening paragraph","change the opening sentence to hello","open the file menu","no","","turn off the sound","stop","what's on the menu",
     "type change the opening to the rings","search for opening styles","what do you think of the opening","the grand opening","change the title of the opening to the rings","remind me about the opening","when is the next opening","next","next one","the storm","play the storm","what is the next opening of the store","open the screen","delete the menu","the menu","opening","play the opening theme","is there an opening on friday");
 foreach(var o in Openings.Offered)foreach(var q in new[]{$"change the opening to {o.Title}",$"use {o.Title} opening",$"play {o.Title} opening"})Check(OpeningRequest.Read(q)?.Value==o.Id,"its own name works: "+q+" "+OpeningRequest.Read(q));
 foreach(var m in Openings.OfferedMenus)foreach(var q in new[]{$"change the menu style to {m.Title}",$"use the {m.Title} menu style".Replace("the The","the")})Check(OpeningRequest.Read(q)==new OpeningRequest.Ask(K.Menu,m.Id),"its own name works: "+q+" "+OpeningRequest.Read(q));
@@ -124,6 +124,23 @@ foreach(var o in Openings.All){
     float side=OpeningPath.Side(v,three,1);Check(side is >2.5f and <3.6f,"the middle of the side displays: "+side);
     var one=OpeningPath.Views([new(0,0,1920,1080,1)],0);Check(Math.Abs(OpeningPath.Side(one,[new(0,0,1920,1080,1)],0)-1.102)<.02,"one display: "+OpeningPath.Side(one,[new(0,0,1920,1080,1)],0));
     var tall=OpeningPath.Views([new(0,0,1080,1920,1)],0);Check(tall[0].At(1080,0).X<1,"a display on its side fits the whole circle: "+tall[0].At(1080,0).X);
+}
+
+// How much of the graphics card
+{
+    Check(OpeningPace.Every(60,false)==1 && OpeningPace.Every(75,false)==1 && OpeningPace.Every(144,false)==2 && OpeningPace.Every(165,false)==3 && OpeningPace.Every(240,false)==4 && OpeningPace.Every(0,false)==1 && OpeningPace.Every(1,false)==1,"never more than 75 pictures a second");
+    Check(OpeningPace.Every(60,true)==2 && OpeningPace.Every(144,true)==4 && OpeningPace.Every(240,true)==4,"half of them while the AI needs the card");
+    Check(OpeningPace.Sharp(1920,1080,true)==1 && OpeningPace.Sharp(3840,2160,true)==.5 && OpeningPace.Sharp(1080,1920,false)<.6 && OpeningPace.Sharp(800,600,false)==1,"no more pixels than one can see");
+    Check(Enumerable.Range(0,8).All(n=>OpeningPace.Turn(n,0,false)!=OpeningPace.Turn(n,1,false) && OpeningPace.Turn(n,0,true)),"the side displays take turns");
+    double budget=OpeningPace.Budget(60,[.34,.34]);Check(Math.Abs(budget*60*(1+.34)-250)<.01 && budget is >3 and <3.2,"all displays together stay within a quarter: "+budget);
+    Check(OpeningPace.Begin(0,0,false)==OpeningPace.How.Whole && OpeningPace.Begin(.1,.9,false)==OpeningPace.How.Gentle && OpeningPace.Begin(.5,.9,false)==OpeningPace.How.Short && OpeningPace.Begin(0,0,true)==OpeningPace.How.Short,"whole, gentle or short");
+    (string,double)[] seen=[("pid_10_luid_0x00000000_0x0000AB12_phys_0_eng_0_engtype_3D",30),("pid_11_luid_0x00000000_0x0000AB12_phys_0_eng_0_engtype_3D",25),("pid_12_luid_0x00000000_0x0000AB12_phys_0_eng_5_engtype_Compute_0",60),
+        ("pid_7_luid_0x00000000_0x0000AB12_phys_0_eng_0_engtype_3D",90),("pid_10_luid_0x00000000_0x0000FFFF_phys_0_eng_0_engtype_3D",99),("pid_10_luid_0x00000000_0x0000AB12_phys_0_eng_3_engtype_VideoDecode",99),("pid_10_luid_0x00000000_0x0000ab12_phys_0_eng_1_engtype_Copy",99),("_Total",99),("pid_x",9)];
+    var use=OpeningPace.Read(seen,"luid_0x00000000_0x0000AB12",7,id=>id==12);
+    Check(Math.Abs(use.Others-.55)<1e-9 && Math.Abs(use.Engine-.60)<1e-9,"others and the AI apart, without this program, films and copies: "+use);
+    Check(OpeningPace.Read([],"",7,_=>false)==(0,0),"nothing to count");
+    foreach(var o in Openings.All)Check(o.Stands>o.Hit && o.Stands<=o.Land && o.ShortFrom>o.Hit && o.Over-o.ShortFrom<3,$"{o.Id}: a short version: {o.Stands}, {o.Over-o.ShortFrom:0.0} s");
+    var whole=new short[96000*2];Array.Fill(whole,(short)1000);var tail=OpeningScore.Tail(whole,1);Check(tail.Length==96000 && tail[0]==0 && tail[^1]==1000 && OpeningScore.Tail(whole,9).Length==0,"the end of the sound");
 }
 
 // Sounds

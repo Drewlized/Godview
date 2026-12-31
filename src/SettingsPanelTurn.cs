@@ -56,6 +56,7 @@ public partial class Popup
             if(panel==opened){panel=null;panelWatch.Stop();}
         };
         opened.Show();PlacePanel(opened);opened.Activate();
+        if(!GraphicsGuard.Paused)Gpu.ReadAll();
         panelWatch.Start();
     }
     void PlacePanel(Window opened){
@@ -72,11 +73,11 @@ public partial class Popup
         WindowOwner(WindowUnder(p),out uint process);
         if(process!=(uint)Environment.ProcessId)open.Leave();
     }
-    // Runs first for every request. Anything that is not about the panel closes it, so it is
-    // never in the way of the request.
+    // Runs first for every request. The panel stays open for a change of a setting. Any other request closes it
+    // right after this, so it is never in the way.
     string? PanelTurn(string said,string q){
         var ask=SettingsWords.Read(said,PanelOpen)??SettingsWords.Read(q,PanelOpen);
-        if(ask==null){panel?.Leave(true);return null;}
+        if(ask==null)return null;
         if(!ask.Open){
             if(!PanelOpen)return "Settings are not open.";
             bool mine=panel!.IsActive;panel.Leave();

@@ -25,8 +25,9 @@ sealed partial class Gpu{
     };
     static readonly ConcurrentDictionary<int,Task> reading=new();
     // Reads the programs of one orb beside the window thread. False until they are there, and then done runs.
-    // A program that can't be read counts as ready. Drawing then reports the reason.
+    // A program that can't be read counts as ready. Drawing then reports the reason. The older twelve share theirs.
     internal static bool Ready(int design,Action done){
+        if(!OrbLooks.Own(design))design=0;
         bool mine=false;
         var task=reading.GetOrAdd(design,d=>{mine=true;return new Task(()=>Read(d));});
         if(mine && !task.IsCompleted)try{task.Start();}catch(InvalidOperationException){}
@@ -34,35 +35,49 @@ sealed partial class Gpu{
         task.ContinueWith(_=>done(),TaskContinuationOptions.ExecuteSynchronously);
         return false;
     }
+    // Settings shows every orb. Its programs are read one after another while the panel opens.
+    static int early;
+    internal static void ReadAll(){
+        if(System.Threading.Interlocked.Exchange(ref early,1)!=0)return;
+        Task.Run(async()=>{
+            foreach(var look in OrbLooks.All){
+                var read=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                if(!Ready(look.Design,()=>read.TrySetResult()))await read.Task;
+            }
+        });
+    }
     static void Read(int design){
-        var recipe=Of(design);
         try{
+            if(!OrbLooks.Own(design)){
+                Shader("strandMiddles","cs_5_0");Shader("strands","vs_5_0");Shader("shine","ps_5_0");
+                Shader("plane","vs_5_0");Shader("composite","ps_5_0");return;
+            }
+            var recipe=Of(design);
             Shader("plane","vs_5_0",Orbs);Shader(recipe.Pixel,"ps_5_0",Orbs);
             foreach(var layer in recipe.Light)Shader(layer.Vertex,"vs_5_0",Orbs);
+            if(design==OrbLooks.Swarm)Shader("swarmGrains","cs_5_0",Orbs);
             if(recipe.Light.Length>0)Shader("glow","ps_5_0",Orbs);
         }catch(Exception e){System.Diagnostics.Trace.WriteLine("Orb program unavailable: "+e.GetType().Name);}
     }
-    readonly Dictionary<string,ID3D11VertexShader> corners=new();
-    readonly Dictionary<string,ID3D11PixelShader> colors=new();
-    ID3D11VertexShader Corner(string name)=>corners.TryGetValue(name,out var s)?s:corners[name]=Keep(device.CreateVertexShader(Shader(name,"vs_5_0",Orbs)));
-    ID3D11PixelShader Color(string name)=>colors.TryGetValue(name,out var s)?s:colors[name]=Keep(device.CreatePixelShader(Shader(name,"ps_5_0",Orbs)));
-    // Light adds up as it is. The strands in Field.hlsl are weighted by their cover instead.
-    ID3D11BlendState? plain;
+    ID3D11VertexShader Corner(string name)=>card.Corner(name,Orbs);
+    ID3D11PixelShader Color(string name)=>card.Color(name,Orbs);
     void DrawOwn(int design){
         var recipe=Of(design);string last=recipe.Pixel;
+        NeedLight(recipe.Light.Length>0);
         if(recipe.Light.Length>0){
             last="glow";
-            ctx.OMSetRenderTargets(sceneTarget,null);ctx.OMSetBlendState(plain??=Keep(device.CreateBlendState(new BlendDescription(Blend.One,Blend.One))));
-            ctx.ClearRenderTargetView(sceneTarget,new Color4(0,0,0,0));
+            ctx.OMSetRenderTargets(sceneTarget!,null);ctx.OMSetBlendState(card.Plain);
+            ctx.ClearRenderTargetView(sceneTarget!,new Color4(0,0,0,0));
             ctx.RSSetViewport(0,0,w*ss,h*ss);
             ctx.PSSetShader(Color(recipe.Pixel));
+            if(design==OrbLooks.Swarm)Prepare("swarmGrains",Orbs,15000,24,250,1);
             foreach(var layer in recipe.Light){
                 ctx.IASetPrimitiveTopology(layer.Strip?PrimitiveTopology.TriangleStrip:PrimitiveTopology.TriangleList);
                 ctx.VSSetShader(Corner(layer.Vertex));ctx.DrawInstanced(layer.Corners,layer.Pieces,0,0);
             }
         }
         ctx.OMSetRenderTargets(outputTarget,null);ctx.OMSetBlendState(null);
-        if(recipe.Light.Length>0){ctx.GenerateMips(light);ctx.PSSetShaderResource(0,light);}
+        if(recipe.Light.Length>0){ctx.GenerateMips(light!);ctx.PSSetShaderResource(0,light!);}
         ctx.RSSetViewport(0,0,w,h);
         ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
         ctx.VSSetShader(Corner("plane"));ctx.PSSetShader(Color(last));ctx.Draw(3,0);

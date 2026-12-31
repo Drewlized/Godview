@@ -29,7 +29,7 @@ try{
     if($own){Write-Output "Windows' own Notepad $($own.Version)";Start-Process "shell:AppsFolder\$($own.PackageFamilyName)!App"}
     else{Start-Process notepad.exe "`"$work\typing-note.txt`""}
     Start-Sleep 8
-    $p=Start-Process ./app/DrewOrbit.exe -PassThru
+    $p=Start-Process ./app/Godview.exe -PassThru
     if(!$p.WaitForExit(600000)){$p.Kill($true);Write-Warning 'The trial timed out'}
     $lines=Get-Content verification.txt;$lines
     if($lines[-1] -ne 'PASS type text'){throw 'Typing test failed'}

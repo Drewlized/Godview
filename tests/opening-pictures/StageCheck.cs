@@ -14,9 +14,9 @@ static class StageCheck{
     [DllImport("user32.dll")] static extern nint GetForegroundWindow();
     static int Windows(){int n=0;EnumWindows((h,_)=>{var b=new StringBuilder(64);GetClassNameW(h,b,64);GetWindowThreadProcessId(h,out uint p);if(p==(uint)Environment.ProcessId && b.ToString()=="GodviewOpening")n++;return true;},0);return n;}
     internal static void Run(string? save,Action<bool,string> check){
-        foreach(var (id,how) in new[]{("threads","to the end"),("glass","all of it"),("eye","all of it"),("threads","clicked"),("rings","ended")}){
+        foreach(var (id,how) in new[]{("threads","to the end"),("glass","all of it"),("eye","all of it"),("threads","clicked"),("rings","ended"),("streams","short"),("glass","short")}){
             int arrived=0;nint front=GetForegroundWindow();var clock=Stopwatch.StartNew();
-            var stage=OpeningStage.Begin(Openings.All.First(o=>o.Id==id),true,Path.Combine(Path.GetTempPath(),"opening-check"),()=>Interlocked.Increment(ref arrived),software:true);
+            var stage=OpeningStage.Begin(Openings.All.First(o=>o.Id==id),true,Path.Combine(Path.GetTempPath(),"opening-check"),()=>Interlocked.Increment(ref arrived),software:true,brief:how=="short");
             int most=0;bool pictured=false;
             while(!stage.Over.Wait(100) && clock.Elapsed.TotalSeconds<40){
                 most=Math.Max(most,Windows());
@@ -32,7 +32,8 @@ static class StageCheck{
             check(arrived==1,$"{id}: the small bar is told once: {arrived}");
             check(Windows()==0,$"{id}: no window stays");
             check(GetForegroundWindow()==front,$"{id}: the app in front keeps the keyboard");
-            if(id=="glass")check(stage.Note.Contains("screen seen"),$"glass: it breaks a picture of the real screen: {stage.Note}");
+            if(how=="short")check(stage.Note.Contains("short") && clock.Elapsed.TotalSeconds<30,$"{id}: the short version plays: {stage.Note}");
+            else if(id=="glass")check(stage.Note.Contains("screen seen"),$"glass: it breaks a picture of the real screen: {stage.Note}");
             check(!stage.Note.StartsWith("failed"),$"{id}: it plays: {stage.Note}");
         }
     }

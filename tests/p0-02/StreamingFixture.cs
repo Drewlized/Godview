@@ -7,6 +7,7 @@ using DrewOrbit;
 internal sealed class StreamingFixture
 {
     internal Action<float[]>? Observe;
+    internal Action? Hushed;
     internal int Dropped;
     internal volatile MicHealth? Health;
     internal int CaptureRate {get;private set;}
@@ -46,6 +47,22 @@ internal sealed class StreamingFixture
             for(int i=0;i+1<capacity;i+=2){data[i]=0x00;data[i+1]=0x20;}
             DataAvailable?.Invoke(this,new WaveInEventArgs(data,bytes));
         }
+        // Made-up "shhh": quiet, a rush of air between 2 and 6 kHz, quiet.
+        public void Shhh()
+        {
+            var random=new Random(5);double a=0,b=0;
+            for(int packet=0,n=0;packet<45;packet++)
+            {
+                var data=new byte[1024];
+                for(int i=0;i<512;i++,n++)
+                {
+                    double y=random.NextDouble()*2-1+.2*a-.8*b;b=a;a=y; // Loudest near 4 kHz.
+                    double z=y*(n is >8000 and <17000?.03:.00005);
+                    BitConverter.TryWriteBytes(data.AsSpan(i*2),(short)(z*32767));
+                }
+                DataAvailable?.Invoke(this,new WaveInEventArgs(data,data.Length));
+            }
+        }
         public void Disconnect()=>RecordingStopped?.Invoke(this,new StoppedEventArgs());
         public void StopRecording(){Stops++;Disconnect();}
         public void Dispose()=>Disposals++;
@@ -83,6 +100,16 @@ internal sealed class StreamingFixture
                 && (canceled?error is OperationCanceledException:error is IOException or NAudio.MmException)
                 && (expectedDrops==null || engine.Dropped==expectedDrops);
             check(result,"streaming "+name+"; deliveries="+delivered+" opens="+string.Join(",",WaveInEvent.Opens.Select(x=>x.Rate))+" error="+error?.GetType().Name);
+        }
+        foreach(bool talking in new[]{true,false})
+        {
+            using var token=new CancellationTokenSource(700);
+            var voice=new Voice();voice.OutputReference.Position=talking?1:0;
+            int hushed=0;var engine=new StreamingFixture{Hushed=()=>{hushed++;token.Cancel();}};
+            WaveInEvent.Script=mic=>{if(mic.WaveFormat.SampleRate==48000)throw new NAudio.MmException((NAudio.MmResult)32,"open");mic.Shhh();};
+            try{await engine.Listen(voice,(_,_,_)=>{},_=>{},token.Token).WaitAsync(TimeSpan.FromSeconds(8));}catch(OperationCanceledException){}
+            finally{WaveInEvent.Script=null;}
+            check(hushed==(talking?1:0),"shhh from the microphone "+(talking?"is reported while GODVIEW talks":"means nothing while it is silent"));
         }
         await Case("positive complete packet",(mic,_)=>mic.Packet(),true,[48000],true);
         await Case("malformed stereo packet invalidates queued audio",(mic,_)=>{mic.Packet();mic.Packet(3);},false,[48000]);

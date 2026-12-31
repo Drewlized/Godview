@@ -31,7 +31,7 @@ try{
     if(args.Contains("--virtual-pointer-target"))'
     $s=Get-Code 'Popup.cs'
     # The trial has no speech models to load after the start.
-    $s=[regex]::Replace($s,'(clock\.Start\(\);)\r?\n\s+GetReadyToHear\(\);','$1')
+    $s=[regex]::Replace($s,'(clock\.Start\(\);)\r?\n(?:\s+PrepareMenuLight\(\);\r?\n)?\s+GetReadyToHear\(\);(?:\r?\n\s+PlayOpeningSoon\(\);)?','$1')
     $end=[regex]::Matches($s,'clock\.Start\(\);(\r?\n    \}\r?\n    async Task Prepare\(\))')
     if($end.Count -ne 1){throw 'Update the trial: end of startup'}
     $code['Popup.cs']=$s.Insert($end[0].Groups[1].Index,'await RunPhase();')
@@ -40,7 +40,7 @@ try{
     Set-Once 'Popup.cs' '[DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h,int id);' 'static bool UnregisterHotKey(IntPtr h,int id)=>Feature.Unregister(id);'
     Set-Once 'Popup.cs' 'Text=Edition.Name,Visible=true' 'Text="Godview",Visible=false'
     Set-Once 'HoldToTalkTurn.cs' '[DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);' 'static short GetAsyncKeyState(int key)=>Feature.Key(key);'
-    Set-Once 'ScreenWatchTurn.cs' 'tray?.ShowBalloonTip(6000,"Godview",message,Forms.ToolTipIcon.Info)' 'Feature.Balloon(message)'
+    Set-Once 'CallTurn.cs' 'tray?.ShowBalloonTip(6000,"Godview",message.Length>240?message[..240]+"…":message,Forms.ToolTipIcon.Info)' 'Feature.Balloon(message)'
     # Watch: the reader is supplied by the trial, and waiting runs a hundred times faster.
     Set-Once 'ScreenWatchTurn.cs' 'Desktop.WordsVisible(label,limit.Token)' 'Feature.Read(label,limit.Token)'
     Set-Once 'ScreenWatchTurn.cs' 'await Task.Delay(wait,token)' 'await Feature.Wait(wait,token)'

@@ -25,9 +25,11 @@ function Set-Once($file,$old,$new){
     $code[$file]=$s.Substring(0,$at)+$new+$s.Substring($at+$old.Length)
 }
 Set-Once 'Popup.cs' 'await TypedPaint();' 'await ExplorerFlow();'
-Set-Once 'Popup.cs' 'if(!check && !fieldMode && !conversationOnly && request!=1){' 'if(!conversationOnly && request!=1){'
+# Twice in this version. The first one is the one the trial needs.
+$first='if(!check && !fieldMode && !conversationOnly && request!=1){';$at=(Get-Code 'Popup.cs').IndexOf($first);if($at -lt 0){throw 'Update the trial: first turn'}
+$code['Popup.cs']=$code['Popup.cs'].Remove($at,$first.Length).Insert($at,'if(!conversationOnly && request!=1){')
 Set-Once 'Live.cs' 'string streaming=words,decoded="";' 'string streaming=words,decoded=words;'
-Set-Once 'VoiceTrust.cs' 'static bool SoundWithin(float[] audio)=>' 'static bool SoundWithin(float[] audio)=>ExplorerProbe.Sound;static bool RealSoundWithin(float[] audio)=>'
+Set-Once 'VoiceTrust.cs' 'static bool SoundWithin(float[] audio,int late=0)=>' 'static bool SoundWithin(float[] audio,int late=0)=>ExplorerProbe.Sound;static bool RealSoundWithin(float[] audio,int late=0)=>'
 Set-Once 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'public static IntPtr Target(IntPtr previous)=>ExplorerProbe.Window; static IntPtr RealTarget(IntPtr previous)'
 Set-Once 'Brain.cs' 'public Task Prepare()=>' 'public Task Prepare()=>Task.CompletedTask;Task RealPrepare()=>'
 foreach($file in Get-ChildItem $work -File -Filter '*.cs'){
@@ -43,7 +45,7 @@ $app=$null
 try{
     $build=dotnet publish DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o app
     if($LASTEXITCODE){$build | Select-String 'error' | Select-Object -First 20 | Out-Host;throw 'Build failed'}
-    $app=Start-Process ./app/DrewOrbit.exe '--verify-typed-paint' -WorkingDirectory $work -PassThru
+    $app=Start-Process ./app/Godview.exe '--verify-typed-paint' -WorkingDirectory $work -PassThru
     if(!$app.WaitForExit(240000)){Get-Content ./verification.txt | Out-Host;throw 'The trial did not finish in four minutes'}
     $log=@(Get-Content ./verification.txt -Encoding utf8);$log | Write-Output
     if($log[-1] -ne 'END OF EXPLORER TRIAL' -or $log -match '^FAIL'){throw 'Explorer trial failed'}

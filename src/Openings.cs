@@ -17,6 +17,9 @@ namespace DrewOrbit;
 /// <param name="Ready">Only finished openings can be chosen.</param>
 internal sealed record Opening(string Id,string Title,string Heard,int Mode,float Hit,float Name,float Back,float Land,float End,double Root,float Rays=.9f,string Says="",bool Ready=true)
 {
+    /// <summary>The short version: this moment stands still and flies to the small bar, from here on.</summary>
+    internal float Stands=>Math.Min(Hit+1,Back-.05f);
+    internal float ShortFrom=>Land-.8f;
     /// <summary>The last picture is gone.</summary>
     internal float Over=>End+.32f;
     /// <summary>The small bar starts to show: out of the flash of the spark, or as the flight ends.</summary>
@@ -121,7 +124,11 @@ internal static class OpeningRequest
         string q=Regex.Replace(words.Replace('’','\'').Trim().TrimEnd('.','?','!',' '),@"[,\s]+"," ");
         q=polite.Replace(q,"").Trim();
         if(!Regex.IsMatch(q,@"\b(?:openings?|intros?|menus?|start(?:ing|up)? (?:animation|film))\b",Plainly))return null;
-        return Sounds(q) ?? Lists(q) ?? One(q,Menu,false) ?? One(q,Start,true);
+        // "Skip the intro" is said to a film, and "change the opening to a question" to a letter. Those need a word that means Godview's own.
+        bool own=Regex.IsMatch(words,@"\b(?:god ?view|your|animation|from now on|any ?more|start(?:ing|up))\b",Plainly);
+        if(!own && Is(q,@"(?:skip|stop|play|replay|start|run|watch|show(?: me)?|mute|silence|remove|disable|turn off|don't (?:play|show)|no|without(?: an?)?) (?:the |my |an? )?intro(?: again| once more)?|(?:skip|stop|start|mute|silence|remove) (?:the |my )?opening|(?:stop|turn off|mute|no) (?:the )?(?:music|sounds?|audio) (?:in|of|on|for) the intro"))return null;
+        var ask=Sounds(q) ?? Lists(q) ?? One(q,Menu,false) ?? One(q,Start,true);
+        return !own && ask is {Kind:Kind.UnknownStart} && !Is(q,@"\w+ (?:the |my )?opening")?null:ask;
     }
     static bool Is(string q,string pattern)=>Regex.IsMatch(q,"^(?:"+pattern+")$",Plainly);
     static Ask? Sounds(string q){
@@ -211,6 +218,8 @@ internal static class OpeningPath
         float q=Ease(o.Land,o.End,t);
         return(x*q,y*MathF.Pow(q,1.25f),MathF.Exp(MathF.Log(radius/.70f)*q),9);
     }
+    /// <summary>The kept part of the still picture of the short version, from all of it to a round one around the logo.</summary>
+    internal static float Round(Opening o,float t,float reach){float k=Ease(o.Land-.35f,o.Land+.12f,t);return MathF.Exp(MathF.Log(reach)*(1-k)+MathF.Log(.70f)*k);}
     internal static (float In,float Out) Fade(Opening o,float t)=>(Math.Min(1,t/.28f),1-Ease(o.End-.02f,o.End+.28f,t));
 
     /// <summary>How much the picture of the real screen covers. It is the same as the screen at both ends, so nothing jumps.</summary>

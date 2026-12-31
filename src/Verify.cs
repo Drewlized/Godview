@@ -1369,14 +1369,15 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(pendingTurns.Count==1 && !working.IsCancellationRequested,"Follow-up queues while acting");
                 HandleWords("open paint",true,[],default);
                 HandleWords("open calculator",true,[],default);
+                foreach(string more in new[]{"Excel","PowerPoint","Outlook","Firefox","Discord"})HandleWords("open "+more,true,[],default);
                 var lastAccepted=lastLive;
                 var acceptedAt=issuedAt;
                 HandleWords("open notepad",true,[],default);
-                Assert(pendingTurns.Count==3 && lastLive==lastAccepted && issuedAt==acceptedAt,
+                Assert(pendingTurns.Count==MostQueued && lastLive==lastAccepted && issuedAt==acceptedAt,
                     "Full queue does not mark declined request as issued");
                 pendingTurns.Dequeue(); // Simulate a freed slot without launching an application.
                 HandleWords("open notepad",true,[],default);
-                Assert(pendingTurns.Count==3 && pendingTurns.Last().words.Contains("notepad",StringComparison.OrdinalIgnoreCase),
+                Assert(pendingTurns.Count==MostQueued && pendingTurns.Last().words.Contains("notepad",StringComparison.OrdinalIgnoreCase),
                     "A new endpoint can retry the declined request immediately");
                 HandleWords("stop",true,[],default);
                 Assert(working.IsCancellationRequested && pendingTurns.Count==0,"Stop clears pending input and cancels work");
