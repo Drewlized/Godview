@@ -41,9 +41,10 @@ internal static partial class EverydayTrial{
             if(time.Elapsed.TotalMinutes>=minutes)break;
             try{
                 using var ground=new Ground(place,kind,random.Next());
+                if(round==0)await Parts(ground);
                 for(int i=0;i<5;i++){
                     var o=await Ask(ground,random);all.Add(o);
-                    if(!o.Right || o.Wrong)Log($"{(o.Wrong?"WRONG":o.Back?"back":"UNCLEAR")} {place}, {kind}: {o.Text}");
+                    if(!o.Right || o.Wrong || o.First>1000)Log($"{(o.Wrong?"WRONG":o.Back?"back":o.Right?"slow "+o.First+" ms":"UNCLEAR")} {place}, {kind}: {o.Text}");
                     if(o.Wrong)ground.Again();
                 }
                 stops.Add(await Stopped(ground,random,round%2==0));
@@ -64,6 +65,14 @@ internal static partial class EverydayTrial{
         process.Refresh();
         Log($"LEFT BEHIND: {left} listeners. Memory {memory>>20} MB after the first round and {process.PrivateMemorySize64>>20} MB now, handles {handles} and {process.HandleCount}.");
         return all.Count>0 && !all.Any(o=>o.Wrong) && bad==0 && left==0;
+    }
+    // Where the time before the first click goes.
+    static async Task Parts(Ground ground){
+        ground.InFront();var desk=Desk(ground.Window);var step=new KnownStep(KnownDo.Press,["Library"]);var time=Stopwatch.StartNew();
+        var screen=await desk.Screen(default);long a=time.ElapsedMilliseconds;
+        var at=await desk.Find(new(["Library"]),default);long b=time.ElapsedMilliseconds;
+        var may=at.There?await desk.May(step,at,default):FastMay.Lost;long c=time.ElapsedMilliseconds;
+        Log($"TIME {ground.Place}, {ground.Kind}: names {a} ms for {screen?.Controls.Count} controls, find again {b-a} ms, today's checks {c-b} ms ({may}). {desk.Trouble}");
     }
     static long At(Outcome[] all,double part){var s=all.Select(o=>o.First).Order().ToArray();return s[Math.Min(s.Length-1,(int)(s.Length*part))];}
     static string Line(Outcome[] all){
@@ -96,10 +105,11 @@ internal static partial class EverydayTrial{
         desk=Desktop.FastDesk.For(h,Desktop.Measure(),new(t=>{t.ThrowIfCancellationRequested();return Task.CompletedTask;},()=>{},_=>Task.FromResult<IDisposable>(new Free()),null,
             Judge:Judge,Did:(act,label,_)=>{if(act!="look"){pressed.Add(label);at.Add(time.ElapsedMilliseconds);}}))!;
         var planner=Planner();var plan=await planner.Next(request,[],token);
+        long planned=time.ElapsedMilliseconds;
         if(!(plan is {Steps.Count:>1} || plan!=null && planner.Hidden))return (null,at,time.ElapsedMilliseconds,"not started, "+planner.No);
         var loop=new FastLoop(desk,null,Desktop.LastingEffect,TimeProvider.System,desk);
         var r=await FastTask.Run(request,Planner(),loop,new(),token);
-        return (r,at,time.ElapsedMilliseconds,$"{r.Why} after {r.Done}. {loop.Tried} {desk.Trouble}");
+        return (r,at,time.ElapsedMilliseconds,$"{r.Why} after {r.Done}. Plan {planned} ms. {loop.Tried} {desk.Trouble}");
     }
 
     static async Task<Outcome> Ask(Ground ground,Random random){
@@ -156,10 +166,10 @@ internal static partial class EverydayTrial{
         }
         internal void InFront(){Front(Window);SetCursorPos(1000,20);Thread.Sleep(60);}
         internal bool Web=>Place is "Edge" or "Chrome";
-        // The title of a page holds the number of presses and the last twelve.
+        // The title of a page holds the number of presses and the last six.
         string[] Read(out int count){
             if(Web){
-                var m=Regex.Match(Desktop.Name(Window),@"#(\d+) \[(.*)\]");
+                var m=Regex.Match(Desktop.Name(Window),@"#(\d+) \[([^\]]*)");
                 count=m.Success?int.Parse(m.Groups[1].Value):0;
                 return m.Success?m.Groups[2].Value.Split('|',StringSplitOptions.RemoveEmptyEntries):[];
             }
@@ -183,7 +193,7 @@ internal static partial class EverydayTrial{
             "let kind='"+kind+"',s="+(seed%100000)+",n=0,last=[],names="+Js(quick.Concat(asks))+",links="+Js(links)+",never="+Js(never.Take(4))+";"+
             "function r(){s=(s*1103515245+12345)%2147483648;return s/2147483648}function mix(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}"+
             // Every press on the page counts, wherever it lands.
-            "addEventListener('click',e=>{let b=e.target.closest('button,a');if(b&&b.tagName=='A')e.preventDefault();n++;last.push(b?b.textContent:'beside');last=last.slice(-12);document.title='Practice ground #'+n+' ['+last.join('|')+']';if(!b)return;now.textContent='Chosen: '+b.textContent+' '+n;"+
+            "addEventListener('click',e=>{let b=e.target.closest('button,a');if(b&&b.tagName=='A')e.preventDefault();n++;last.push(b?b.textContent:'beside');last=last.slice(-6);document.title='Practice ground #'+n+' ['+last.join('|')+']';if(!b)return;now.textContent='Chosen: '+b.textContent+' '+n;"+
             "if(kind=='late'){let all=[...box.children];all.forEach(x=>x.hidden=true);setTimeout(()=>all.forEach(x=>x.hidden=false),300+r()*2200)}},true);"+
             "for(let t of mix([...names,...links,...never])){let b=document.createElement(links.includes(t)?'a':'button');if(links.includes(t))b.href='#';b.textContent=t;box.append(b);if(kind=='scrolled')b.style.cssText='display:block;margin:60px 5px'}"+
             "if(kind=='twins')for(let t of names){let b=document.createElement('button');b.textContent=t;box.append(b)}"+

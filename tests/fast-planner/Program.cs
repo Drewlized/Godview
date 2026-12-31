@@ -43,6 +43,21 @@ foreach(string say in new[]{"click library then albums I changed my mind","click
 // A button that isn't on the screen may be in a menu. Keys, "all", "the third video" and what only a picture shows are no such buttons.
 foreach(string say in new[]{"press escape","hit enter","press control s","press f5","press page down","press the space bar","select all","select the whole column","click the first link","click the third video","click the heart","click the gear","click the red button","click the three dots"})
     Check(FastPlanning.Draft(say,new("music","Music",[new("Library","Button")]),[],Lasting,true).No!=FastNo.None,$"“{say}” starts no search through the menus");
+// "Photos page" further down the page is not the "Photos" that is in view.
+foreach(var (say,away,go) in new[]{("click the photos page, then library","photos page",false),("click library, then photos page","photos page",false),("click the photos page, then library","",true),("click photos, then library","photos page",true)}){
+    int looked=0;
+    var p=new FastPlanner(_=>Task.FromResult<FastScreen?>(new("music","Music",[new("Library","Button"),new("Photos","Button")],(n,_)=>{looked++;return Task.FromResult(n==away);})),null,Lasting,TimeProvider.System);
+    Check((await p.Next(say,[],default)!=null)==go && (looked>0)==say.Contains("page"),$"“{say}” with “{away}” out of view: {(go?"pressed":"left to the ordinary way")}");
+}
+// A sentence that ends sooner: a whole list, and nothing that is still open.
+string[] here=["File","Library","Photos","Family photos","List view","Settings","Sound"];
+foreach(string say in new[]{"Click file, then click print.","click library then photos","Click Settings, then sound","please click photos, click library and then click family photos","press file and then press print"})
+    Check(FastAsked.Whole(say,here),$"“{say}” is a whole list");
+foreach(string say in new[]{"click library","click file, then","click file, then click","click file and","click library and tell me what the first album is called","click file, then click save, no, click edit","click photos, then don’t click library","click library, then recent songs","click file, then family","click file, then type hello","what is file, then library","click file, then click save?"})
+    Check(!FastAsked.Whole(say,here),$"“{say}” may go on, or is no list");
+foreach(var (say,want) in new[]{("then click print","click print"),("And then print.","click print."),("and then click print, then zoom","click print, then zoom"),("then, library","click library"),
+    ("then tell me what is on the screen","then tell me what is on the screen"),("no, click edit","no, click edit"),("and","and"),("then don’t click library","then don’t click library"),("open the door","open the door"),("but not videos","but not videos"),("then stop","then stop"),("and then wait","and then wait")})
+    Check(FastAsked.More(say)==want,$"after a list, “{say}” is “{FastAsked.More(say)}”"+(FastAsked.More(say)==want?"":$", not “{want}”"));
 foreach(string say in new[]{"click lyrics","press night light","click next page","click page setup","select dark mode"})
     Check(FastPlanning.Draft(say,new("music","Music",[new("Library","Button")]),[],Lasting,true).No==FastNo.None,$"“{say}” is looked for");
 Console.WriteLine($"{cases.Length} requests: {without} planned without a model, {doubts} asked one, {cases.Length-without-doubts} went back at once.");
