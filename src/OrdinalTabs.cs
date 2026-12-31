@@ -324,7 +324,7 @@ public static partial class Desktop{
             Recheck();
             Focus(h);if(TopAt(p)!=h)throw Error(Covering(h,p,"That tab"));
             RequireFocus(h);if(!Receives(tab,p))return Covering(h,p,"That tab");
-            AnnounceIndependent(p,ct,area:b);
+            AnnounceIndependent(p,ct);
             Recheck();RequireFocus(h);
             if(TopAt(p)!=h || !Receives(tab,p))return Covering(h,p,"That tab");
         }
@@ -354,7 +354,7 @@ public static partial class Desktop{
         CheckTarget();
         bool switching=!selected.Current.IsSelected;
         if(switching){
-            AnnounceIndependent(p,ct,area:box);
+            AnnounceIndependent(p,ct);
             SelectBrowserTab(h,tab,selected,Guard,ct);
         }else verifyOrder?.Invoke();
         // Read immediately when the provider has already committed. Keep

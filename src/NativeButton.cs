@@ -1,10 +1,7 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Windows.Automation;
 namespace DrewOrbit;
 public static partial class Desktop {
@@ -29,21 +26,8 @@ public static partial class Desktop {
             throw Error("The button changed. I stopped.");
         finalCheck();
         token.ThrowIfCancellationRequested();
-        // A button that opens a dialog doesn't answer until that dialog closes. The dialog is the answer.
-        uint thread=GetWindowThreadProcessId(host,out _);
-        var before=Dialogs(thread);
-        var press=Task.Run(()=>ButtonMessage(child,0x00f5,0,0,0x22,1200,out _)!=0);
-        bool Opened()=>!IsWindowEnabled(host) || Dialogs(thread).Except(before).Any();
-        while(!press.Wait(30))if(Opened())return true;
-        if(!press.Result && !Opened())
+        if(ButtonMessage(child,0x00f5,0,0,0x22,1200,out _)==0)
             throw Error("Windows did not acknowledge the button. It may have activated. I did not retry.");
         return true;
     }
-    // Titled windows of one thread. Tooltips and menus have no title bar.
-    static HashSet<IntPtr> Dialogs(uint thread){
-        var found=new HashSet<IntPtr>();
-        EnumThreadWindows(thread,(h,_)=>{if(IsWindowVisible(h) && (NativeStyle(h,-16)&0xC00000)==0xC00000)found.Add(h);return true;},IntPtr.Zero);
-        return found;
-    }
-    [DllImport("user32.dll")] static extern bool EnumThreadWindows(uint thread,Visit callback,IntPtr data);
 }

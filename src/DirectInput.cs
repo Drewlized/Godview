@@ -1,7 +1,5 @@
 using System;
 using System.Linq;
-using System.Runtime.InteropServices;
-using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Automation;
@@ -35,22 +33,8 @@ public static partial class Desktop{
         var keys=text.SelectMany(ch=>new[]{Key(0,4,ch),Key(0,6,ch)}).ToArray();
         ct.ThrowIfCancellationRequested();RequireFocus(h);
         if(!InWindow(h,a) || !Automation.Compare(a,AutomationElement.FocusedElement))throw Error("Focus changed before typing.");
-        if(!PutInto(h,a,text))Send(keys);
-        return true;
+        Send(keys);return true;
     }
-    // Windows 11's Notepad turns letters into other letters when many keys arrive at once, even eight of them. Its box
-    // takes the whole text as one message, which replaces what is selected, as typing would. Other apps get keys.
-    static bool PutInto(IntPtr h,AutomationElement box,string text){
-        var gui=new FocusInfo{Size=Marshal.SizeOf<FocusInfo>()};
-        if(!GetGUIThreadInfo(GetWindowThreadProcessId(h,out _),ref gui) || gui.Focus==0)return false;
-        var kind=new StringBuilder(64);GetClassName(gui.Focus,kind,kind.Capacity);
-        if(kind.ToString()!="RichEditD2DPT")return false;
-        // The box that Windows sends the keys to must be the one that was checked.
-        if(GetAncestor(gui.Focus,2)!=h || box.Current.NativeWindowHandle is var n && n!=0 && n!=gui.Focus)throw Error("The input field changed.");
-        Actions.ReplaceSelection(gui.Focus,text);return true;
-    }
-    [StructLayout(LayoutKind.Sequential)] struct FocusInfo{public int Size,Flags;public IntPtr Active,Focus,Capture,Menu,MoveSize,Caret;public int Left,Top,Right,Bottom;}
-    [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread,ref FocusInfo info);
     internal static bool AccessibleClick(IntPtr h,Pointing? anchor,CancellationToken ct){
         if(anchor==null || h!=anchor.Window)return false;
         Check(h);anchor.CheckClick(h);
@@ -65,14 +49,14 @@ public static partial class Desktop{
         if(el==null || el.Current.IsPassword || !el.Current.IsEnabled || el.Current.IsOffscreen)return false;
         var rect=el.Current.BoundingRectangle;var kind=el.Current.ControlType;
         var title=el.Current.Name??"";
-        if(LastingEffect(title) || UnclearCommand(kind==ControlType.Button?"Button":"",title) || Regex.IsMatch(title,@"(?i)\b(?:discard|erase|destroy|order|revoke|reboot|commit|invite|unsubscribe|withdraw|report|like|mail|drop|grant|dismiss|end task)\b"))return false;
+        if(LastingEffect(title) || UnclearCommand(kind==ControlType.Button?"Button":kind==ControlType.MenuItem?"MenuItem":"",title) || Regex.IsMatch(title,@"(?i)\b(?:discard|erase|destroy|order|revoke|reboot|commit|invite|unsubscribe|withdraw|report|like|mail|drop|grant|dismiss|end task)\b"))return false;
         if(kind!=ControlType.Button && kind!=ControlType.Edit && kind!=ControlType.TabItem && kind!=ControlType.MenuItem && kind!=ControlType.Hyperlink && kind!=ControlType.TreeItem && kind!=ControlType.ListItem && kind!=ControlType.ComboBox && kind!=ControlType.Image)return false;
         if(title.Length==0 && kind!=ControlType.Edit)return false;
         ct.ThrowIfCancellationRequested();anchor.CheckClick(h);
         var current=CurrentHit();
         if(current==null || !Automation.Compare(el,current) || current.Current.Name!=title || current.Current.BoundingRectangle!=rect || current.Current.ControlType!=kind)return false;
         ct.ThrowIfCancellationRequested();anchor.CheckClick(h);
-        AnnounceIndependent(p,ct,area:rect);
+        AnnounceIndependent(p,ct);
         anchor.CheckClick(h);
         var hit=CurrentHit();
         if(hit==null || !Automation.Compare(el,hit) || hit.Current.Name!=title || hit.Current.BoundingRectangle!=rect ||

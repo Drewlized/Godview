@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 
 namespace DrewOrbit;
 
-/// <summary>Finds a file from a description, names the best match, and opens only the one the person agreed to.</summary>
+/// <summary>Finds a file from a description, lists what fits, and opens only the one the person chose.</summary>
 public partial class Popup
 {
     IFiles files=new PcFiles();
@@ -33,16 +33,17 @@ public partial class Popup
         var (kind,file)=list.Choose(cmd);
         switch(kind){
             case FileList.Reply.Open:return await OpenFile(q,file!,token,click);
-            case FileList.Reply.No:return list.Next && list.Start>1?"Okay. I opened nothing. Tell me another word from its name.":"Okay. I opened nothing.";
+            case FileList.Reply.No:return "Okay. I opened nothing.";
             case FileList.Reply.Repeat:return OfferFiles(list);
             case FileList.Reply.More:
-                return list.Next?OfferFiles(list.Later()):"There are no others. "+OfferFiles(list);
+                if(list.Start+FileList.Size<list.Matches.Files.Length)return OfferFiles(list with{Start=list.Start+FileList.Size});
+                return "That’s all of them. "+OfferFiles(list);
             case FileList.Reply.Named or FileList.Reply.Maybe:
                 bool? other=await NamesSomethingElse(q,cmd,token);
                 if(other==true && !Regex.IsMatch(cmd,@"^\W*(?:open|play|show)\b",RegexOptions.IgnoreCase))other=null; // Only the name, as an answer.
                 if(other==true)return null;
                 if(kind==FileList.Reply.Named && other==false)return await OpenFile(q,file!,token,click);
-                return OfferFiles(list.At(file!));
+                return OfferFiles(file==null?list:list.Only(file));
             default:return null;
         }
     }

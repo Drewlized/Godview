@@ -44,19 +44,10 @@ internal sealed class OrbitPointer : LabelSurface {
     Bitmap? sprite;
     double size;
     public OrbitPointer(){
-        refresh.Tick+=(_,_)=>Fade();
-    }
-    // It leaves softly, unless Windows is set to show no movement.
-    const int Steps=9;
-    int fading;Point last;
-    void Fade(){
-        if(LabelSurface.Reduced || ++fading>=Steps || sprite==null){refresh.Stop();Hide();return;}
-        refresh.Interval=15;
-        double left=1-fading/(double)Steps;
-        if(!ShowGlyph(sprite,last,(byte)(255*left*left*(3-2*left))))refresh.Stop();
+        refresh.Tick+=(_,_)=>{refresh.Stop();Hide();};
     }
     internal void Track(Point p,bool atTarget){
-        refresh.Stop();fading=0;
+        refresh.Stop();
         // Same visible size on every display.
         double scale=ScaleAt(new Rectangle(p,new Size(1,1)));
         if(sprite==null || scale!=size){
@@ -65,8 +56,7 @@ internal sealed class OrbitPointer : LabelSurface {
             sprite=Sprite(scale);size=scale;
         }
         int tip=(int)Math.Round(2*scale);
-        last=new Point(p.X-tip,p.Y-tip);
-        if(!ShowGlyph(sprite,last))return;
+        if(!ShowGlyph(sprite,new Point(p.X-tip,p.Y-tip)))return;
         // Stay long enough on the target to show what was pressed.
         refresh.Interval=atTarget?900:250;
         refresh.Start();

@@ -1,6 +1,6 @@
 #:property PublishAot=false
 // Run after a Release publish:
-// dotnet run --file tests/orchestration/p1-05/Orchestration.cs -- artifacts/program/Godview.dll
+// dotnet run --file tests/orchestration/p1-05/Orchestration.cs -- artifacts/program/DrewOrbit.dll
 // Reflection keeps this deterministic harness outside the production assembly.
 using System;
 using System.Collections;
