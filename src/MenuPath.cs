@@ -464,7 +464,7 @@ public static partial class Desktop
             }
             // Some menus only open under the mouse, and some only with a click.
             if(p.Window!=h || p.Kind=="MenuItem" && p!=root){
-                if(!look && Opens(p)==null && p.Element.TryGetCurrentPattern(InvokePattern.Pattern,out var go) && Calm(((InvokePattern)go).Invoke) && Came(900))return;
+                if(!look && Opens(p)==null && p.Element.TryGetCurrentPattern(InvokePattern.Pattern,out var go) && Calm(((InvokePattern)go).Invoke) && Came(AutomationClass(p.Window).Contains("PopupWindowSiteBridge",StringComparison.Ordinal)?2500:900))return;
                 if(!hovered){Hover(p);if(Came(look?450:900))return;}
             }
             if(look)return;
@@ -623,8 +623,8 @@ public static partial class Desktop
                 }
                 return true;
             }
-            if(Regex.IsMatch(ask.Point!,@"(?i)^(?:drawing|canvas|picture|image|photo|video|slide|sheet|map|window)$")){
-                var big=all.Where(p=>p.Kind is "Image" or "Document" or "Custom" or "Pane").OrderByDescending(p=>p.Rect.Width*p.Rect.Height).FirstOrDefault();
+            if(Regex.IsMatch(ask.Point!,@"(?i)^(?:drawing|canvas|picture|image|photo|video|slide|sheet|map|window|page|document)$")){
+                var big=all.Where(p=>page && ask.Whole?p.Kind=="Document":p.Kind is "Image" or "Document" or "Custom" or "Pane").OrderByDescending(p=>p.Rect.Width*p.Rect.Height).FirstOrDefault();
                 if(big!=null){Press(big,true,Middle(big));return true;}
                 if(all.Length<14 && Area(h) is var whole && whole.Width>300){Press(null!,true,new(whole.Left+whole.Width/2,whole.Top+whole.Height/2));return true;}
             }
