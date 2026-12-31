@@ -266,7 +266,9 @@ internal sealed class Brain : IDisposable
     void WatchEnd(Process worker,int request){
         try{
             worker.EnableRaisingEvents=true;
-            worker.Exited+=(_,_)=>{
+            // Windows' own code holds the process while it tells this. Whoever closes the engine holds Godview's lock and then
+            // needs the process. Waiting for that lock here would stop both forever, and the window with them.
+            worker.Exited+=(_,_)=>_=Task.Run(()=>{
                 bool card;
                 lock(lifecycle){
                     if(generation!=request || process!=worker || Volatile.Read(ref asked)>0)return;
@@ -276,7 +278,7 @@ internal sealed class Brain : IDisposable
                 if(card)GraphicsGuard.EngineLost();
                 else if(Health.Failed()){_=ComeBack();return;}
                 BeReady();
-            };
+            });
         }catch(InvalidOperationException){} // It ended already. The next question starts it again.
     }
     /// <summary>The PC woke up. The card may have lost the model, and a closed connection answers nothing.</summary>
