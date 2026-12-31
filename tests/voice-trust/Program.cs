@@ -82,6 +82,7 @@ partial class Popup{
     }
     static WindowsOpen undoQuestion=>nothingOpen with{Window=-1};
     // The question before a file is attached. The real one is in AttachTurn.cs.
+    sealed record ShotAsk(string Question);Task<string?> ShotTurn(string q,string cmd,nint target,WindowsOpen open,CancellationToken token)=>Task.FromResult<string?>(null);
     sealed record AttachAsk(string Question);Task<string?> AttachTurn(string q,string cmd,nint target,WindowsOpen open,CancellationToken token)=>Task.FromResult<string?>(null);
     object? interruptedTask;
     // A question about files or cells. The real ones are tried in tests/direct-apps.
@@ -450,7 +451,9 @@ partial class Popup{
         }
         foreach(string yes in new[]{"yes","yes please","go ahead","attach it"})Is(ClickFirst(nothingOpen with{Click=true,Attach=new("Attach “plan.pdf” to “Letter”?")},yes) is (_,"Attach"),yes+" from an unsure voice needs a click before a file is attached");
         Is(ClickFirst(nothingOpen with{Click=true,Attach=new("Attach “plan.pdf” to “Letter”?")},"no")==null,"attaching can be refused by voice");
-        string[] tried=["Own","Ask","Window","Pages","Fix","Named","Files","Each","CloseWhat","Click","Direct","Attach"];
+        foreach(string yes in new[]{"yes","yes please","go ahead","attach it","put it in"})Is(ClickFirst(nothingOpen with{Click=true,Shot=new("Attach this picture?")},yes) is (_,"Attach"),yes+" from an unsure voice needs a click before a picture is attached");
+        foreach(string no in new[]{"no","sure","again","the whole window"})Is(ClickFirst(nothingOpen with{Click=true,Shot=new("Attach this picture?")},no)==null,no+" attaches no picture, so it needs no click");
+        string[] tried=["Own","Ask","Window","Pages","Fix","Named","Files","Each","CloseWhat","Click","Direct","Attach","Shot"];
         var kinds=typeof(WindowsOpen).GetProperties().Select(p=>p.Name).Where(n=>n!="EqualityContract").ToArray();
         foreach(var kind in kinds.Except(tried))Is(false,"a new kind of question, "+kind+", needs a line in the click checks");
         // Until then it needs a click for any answer but no. IntPtr 7 stands for a question no rule knows.

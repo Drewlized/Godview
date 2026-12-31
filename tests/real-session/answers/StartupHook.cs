@@ -59,7 +59,7 @@ internal class StartupHook{
                 if(line!=bar || now!=was)File.AppendAllText(said+".times",$"{DateTime.Now:HH:mm:ss.fff} bar “{line}” answer “{now[..Math.Min(70,now.Length)].Replace('\n',' ')}”\n");
                 if(line!=bar){File.AppendAllText(said+".bar",line+"\n");bar=line;}
                 if(now!=was){File.WriteAllText(said+".new",now);File.Move(said+".new",said,true);was=now;}
-            }catch(IOException){}catch(Exception e) when(e is TaskCanceledException or InvalidOperationException){return;}
+            }catch(Exception e) when(e is IOException or UnauthorizedAccessException){}catch(Exception e) when(e is TaskCanceledException or InvalidOperationException){return;}
         }){IsBackground=true}.Start();
         if(string.IsNullOrEmpty(place))return;
         new Thread(()=>{
