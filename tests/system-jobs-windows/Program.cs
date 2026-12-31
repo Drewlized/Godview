@@ -23,6 +23,13 @@ static class SystemJobsWindows
     static void Note(string text) => Console.WriteLine("NOTE " + text);
     static object? Registered(string path, string name) => Registry.GetValue(@"HKEY_CURRENT_USER\" + path, name, null);
     static Rectangle Frame(nint h) { DwmGetWindowAttribute(h, 9, out var b, Marshal.SizeOf<Box>()); return Rectangle.FromLTRB(b.Left, b.Top, b.Right, b.Bottom); }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(nint h, System.Text.StringBuilder name, int size);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(nint h, System.Text.StringBuilder name, int size);
+    static string Front() { nint h = GetForegroundWindow(); var c = new System.Text.StringBuilder(200); var t = new System.Text.StringBuilder(200); GetClassName(h, c, 200); GetWindowText(h, t, 200); return $"{c} “{t}”"; }
+    static void Photo(string name)
+    {
+        try { var all = Screen.PrimaryScreen!.Bounds; using var p = new Bitmap(all.Width, all.Height); using (var g = Graphics.FromImage(p)) g.CopyFromScreen(0, 0, 0, 0, all.Size); Directory.CreateDirectory("photos"); p.Save($"photos/{name}.png"); } catch (Exception e) { Note("no picture: " + e.Message); }
+    }
     static void Escape() { keybd_event(27, 0, 0, 0); keybd_event(27, 0, 2, 0); Thread.Sleep(700); }
 
     [STAThread]
@@ -31,6 +38,7 @@ static class SystemJobsWindows
         // A window of another process, because GODVIEW leaves its own alone.
         if (args is ["window", var title]) { Application.Run(new Form { Text = title, Width = 700, Height = 500, StartPosition = FormStartPosition.Manual, Location = new(90, 90) }); return 0; }
         if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true") { Console.WriteLine("Only on a computer made for tests: it changes Windows settings."); return 2; }
+        bool trial = args is ["trial", _]; if (trial) args = args[1..];
         const BindingFlags any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         var app = Assembly.LoadFrom(Path.GetFullPath(Path.Combine(args[0], "DrewOrbit.dll")));
         var read = app.GetType("DrewOrbit.SystemJob", true)!.GetMethod("Read", any)!;
@@ -52,6 +60,14 @@ static class SystemJobsWindows
             return said;
         }
         string State(string method, string words) => Call("SystemJobs", method, Text(Job(words), "Action"), none);
+
+        // Another copy of this test changes the size and then simply ends.
+        if (trial) { Call("SystemJobs", "Mode", Job("change the resolution to 1280 by 720"), Screen.PrimaryScreen!.DeviceName, none); Thread.Sleep(1500); return 0; }
+
+        // ---- Words that only fit when such a thing is here ----
+        bool Fits(string words) => (bool)app.GetType("DrewOrbit.SystemJobs")!.GetMethod("Fits", any)!.Invoke(null, [Job(words), words])!;
+        foreach (string words in new[] { "put the title on the left and the chart on the right", "put chart and table side by side", "snap the grid to the left", "change the audio to Spanish", "switch the music to jazz", "play everything from Adele", "send the audio to Mike", "switch to food network" }) Check(!Fits(words), "left to somebody else: " + words);
+        foreach (string words in new[] { "switch the sound to my headphones", "change the audio output to Realtek", "connect to the wifi called HomeNet", "put the Excel window and the Word window side by side" }) Check(Fits(words), "answered here: " + words);
 
         // ---- Colors, files, taskbar ----
         const string theme = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", explorer = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
@@ -77,7 +93,7 @@ static class SystemJobsWindows
         const string night = @"Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\DefaultAccount\Current\default$windows.data.bluelightreduction.bluelightreductionstate\windows.data.bluelightreduction.bluelightreductionstate";
         object? before = Registered(night, "Data");
         if (before == null) Registry.SetValue(@"HKEY_CURRENT_USER\" + night, "Data", Convert.FromHexString("434201000A0201002A06F29BE4A8062A2B0E1043420100C6149AB8D5E9D3FEC0ED0100000000"), RegistryValueKind.Binary);
-        Note("night light was " + (before == null ? "never used here" : "there already"));
+        Note("night light was " + (before is byte[] kind0 ? "there already: " + Convert.ToHexString(kind0) : "never used here"));
         State("Night", "turn night light off"); said = State("Night", "turn on night light");
         Check(said == "Night light is on." && Registered(night, "Data") is byte[] lit && lit[18] == 0x12 && lit[23] == 0x10, "night light: " + said);
         said = State("Night", "turn night light off");
@@ -115,9 +131,11 @@ static class SystemJobsWindows
         if (said.StartsWith("(True")) Check(Pixels() == new Size(1280, 720), "another size: " + said); else Note("no other size here: " + said);
         app.GetType("DrewOrbit.SystemJobs")!.GetMethod("Back", any)!.Invoke(null, [screen]); Thread.Sleep(2500);
         Check(Pixels() == size, "and the old size by itself");
+        using (var stop = new CancellationTokenSource()) { stop.CancelAfter(1); said = Call("SystemJobs", "Mode", Job("change the resolution to 1280 by 720"), screen, stop.Token); Thread.Sleep(2500); Check(Pixels() == size, "a stop during the change leaves the old size: " + said); }
+        using (var other = Process.Start(new ProcessStartInfo(Environment.ProcessPath!) { ArgumentList = { "trial", args[0] } })!) { other.WaitForExit(30000); Thread.Sleep(2500); Check(Pixels() == size, $"the old size comes back when the app ends during the trial, now {Pixels()}"); }
         said = Call("SystemJobs", "Mode", Job("change the resolution to 777 by 555"), screen, none); Check(said.Contains("doesn’t offer that") && Pixels() == size, "a size it doesn't have: " + said);
 
-        // ---- Size of everything, screen off. Sleep is only asked what it would do: this computer must stay awake. ----
+        // ---- Size of everything, screen off ----
         [DllImport("shcore.dll")] static extern int GetDpiForMonitor(nint monitor, int kind, out int x, out int y);
         [DllImport("user32.dll")] static extern nint MonitorFromPoint(Point p, int flags);
         [DllImport("user32.dll")] static extern nint SetThreadDpiAwarenessContext(nint context);
@@ -141,7 +159,6 @@ static class SystemJobsWindows
         said = Call("SystemJobs", "ScreenOff", none); Check(!said.StartsWith("threw"), "screen off: " + said);
         if (!said.StartsWith("The screen is off")) Note("the screen here can't be turned off");
         Cursor.Position = new(200, 200); keybd_event(0x10, 0, 0, 0); keybd_event(0x10, 0, 2, 0); Thread.Sleep(1200);
-        Note("asked to sleep, this computer would answer: " + (Call("SystemJobs", "SleepKind") is { Length: > 0 } kind ? kind : "it can't sleep"));
 
         // ---- Halves and side by side ----
         string self = Environment.ProcessPath!;
@@ -168,6 +185,8 @@ static class SystemJobsWindows
             byte[] Now() => Registered(desks, "CurrentVirtualDesktop") as byte[] ?? [];
             string Desk(string words) { string s = Call("Desktop", "DesktopJob", Job(words), none, free); Thread.Sleep(700); return s; }
             int had = Count(); var home = Now();
+            Note($"in front {Front()}, desktops listed {(Registered(desks, "VirtualDesktopIDs") as byte[])?.Length ?? -1}, explorer {Process.GetProcessesByName("explorer").Length}");
+            Photo("before-desktops");
             said = Desk("make a new desktop"); Check(Count() == had + 1 && said.StartsWith("You’re on a new desktop"), "a new desktop: " + said);
             var fresh = Now();
             said = Desk("go to the previous desktop"); Check(!Now().SequenceEqual(fresh) && said.StartsWith("This is desktop"), "back: " + said);
@@ -199,7 +218,7 @@ static class SystemJobsWindows
                 object job = Job(words); string which = Text(job, "Kind") == "Shot" ? Text(job, "Action") : Text(job, "Action");
                 said = Call("Desktop", "Panel", which, none, free);
                 Check(!said.StartsWith("threw") && (said.StartsWith("I asked") || GetForegroundWindow() != a), words + ": " + said);
-                if (said.StartsWith("I asked")) Note("not seen here: " + words);
+                if (said.StartsWith("I asked")) { Note($"not seen here: {words}, in front {Front()}"); Photo(which); }
                 Escape();
             }
         }
@@ -215,6 +234,9 @@ static class SystemJobsWindows
             said = Call("ClipboardWork", "Run", Job("paste the second last thing I copied"), none);
             for (int i = 0; i < 60; i++) { Application.DoEvents(); Thread.Sleep(5); }
             Check(said == "" && Clipboard.GetText() == "second thing", $"the one before: “{Clipboard.GetText()}” {said}");
+            Call("ClipboardWork", "Run", Job("turn off clipboard history"), none); Thread.Sleep(800);
+            Call("ClipboardWork", "Run", Job("turn on clipboard history"), none); Thread.Sleep(800);
+            Note("after off and on, the third last thing: " + (Call("ClipboardWork", "Run", Job("paste the third last thing I copied"), none) is { Length: > 0 } gone ? gone : "still there"));
         }
         Clipboard.SetText("a line to read");
         said = Call("ClipboardWork", "Run", Job("what is in my clipboard"), none); Check(said == "The clipboard holds: “a line to read”", "the clipboard is read: " + said);
