@@ -26,6 +26,8 @@ step=await Next(Goal,[],[home]);
 Check(Fake.Pictures==1 && Fake.Catalogs==1 && Fake.Plans==1,"no such tab still gets the full look");
 step=await Next("open the menu and then show the help page",[],[home]);
 Check(Fake.Pictures==1 && Fake.Plans==1,"another request still gets the full look");
+step=await Next("right-click Filters",[],[home,filters]);
+Check(step is {Action:"stop"} && Cheap() && Fake.Reads==0,"a right-click that is switched off never becomes a plain click");
 step=await Next(Goal,["Click TabItem Tools","Click Button Filters"],[tools with{Selected=true},filters]);
 Check(Fake.Pictures==1 && Fake.Plans==1,"later steps still get the full look");
 
@@ -89,7 +91,7 @@ namespace DrewOrbit{
         internal void Saw(string mark){}internal bool? Changed=>null;internal bool NeedsProof=>false;
         internal List<string> Log()=>[];internal List<string> LogOf(nint h)=>[];internal bool Doubt(string s)=>false;internal bool MayRepeat(string a,string b,string c)=>false;
     }
-    sealed record MouseWords(string Act,bool Whole){internal static MouseWords? Read(string s)=>null;internal static bool Several(string s)=>false;}
+    sealed record MouseWords(string Act,bool Whole){internal static MouseWords? Read(string s)=>s.StartsWith("right-click")?new("right",true):null;internal static bool Several(string s)=>false;}
     static class Took{internal static void Note(string s){}}
     static class PictureChange{internal static byte[]? Small(string? s)=>null;internal static bool Seen(byte[]? a,byte[]? b)=>false;}
     static class BestChoice{internal static string Short(string s,int most)=>s;}

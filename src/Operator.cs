@@ -389,6 +389,9 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         bool pointer=!sequence && Desktop.AtPointer(goal);
         bool several=LongerJobs.On && WholeJob.Several(goal);
         var mouse=LongerJobs.On?MouseWords.Read(Actions.CommandText(goal)):null;
+        // Another kind of click was asked for while that is switched off. Whatever finds the thing would only click it.
+        if(!LongerJobs.On && MouseWords.Read(Actions.CommandText(goal))!=null)
+            return new Proposal("stop","Double-click, right-click and drag are switched off. Turn on “Drag, draw and longer jobs” in Settings first.",0,0);
         if(pointer && steps.Count!=0)return new Proposal("done","I clicked where you pointed.",0,0);
         var observed=await Task.Run(()=>
         {
