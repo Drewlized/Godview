@@ -76,7 +76,7 @@ partial class Popup{
     static WindowsOpen undoQuestion=>nothingOpen with{Window=-1};
     // The question before a file is attached. The real one is in AttachTurn.cs.
     sealed record AttachAsk(string Question);Task<string?> AttachTurn(string q,string cmd,nint target,WindowsOpen open,CancellationToken token)=>Task.FromResult<string?>(null);
-    object? interruptedTask;static void WordDuringOpening(string words){}
+    object? interruptedTask;
     // A question about files or cells. The real ones are tried in tests/direct-apps.
     sealed record DirectAsk(string Question,bool YesNo=true,string Button="Move to Recycle Bin",bool Sends=false,string Asked="");
     static (string What,string Button)? DirectClick(DirectAsk ask,string cmd)=>WindowsControl.YesNo(cmd)==true?(ask.Question,"Continue"):null;
