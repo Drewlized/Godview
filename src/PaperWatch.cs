@@ -27,7 +27,7 @@ internal static class PaperWatch
         catch(OperationCanceledException){
             // It may still come on. Then it goes off again right away.
             _=opening.ContinueWith(async t=>{try{if(t.Status==TaskStatus.RanToCompletion)await t.Result.Off();else _=t.Exception;}catch(Exception){}},TaskScheduler.Default);
-            token.ThrowIfCancellationRequested();throw new InvalidOperationException(TooLong);
+            token.ThrowIfCancellationRequested();throw new InvalidOperationException(Unsure); // Nobody knows yet whether it comes on.
         }
         var gate=new object();Task? off=null;
         // Asked for more than once, done once.

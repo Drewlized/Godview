@@ -101,7 +101,8 @@ public partial class Popup{
             (kind==WheneverKind.Download?"For that I look at the names in your Downloads folder. ":"")+(kept?"":"It lasts until Godview closes. ")+"Say “stop doing that every time” to end it.";
 
         async Task<bool> Known(string act){
-            if(WheneverAsk.IsTell(act) || ask.Kind==WheneverKind.Download && DownloadAct(act)!=null)return true;
+            if(WheneverAsk.IsTell(act))return true;
+            if(ask.Kind==WheneverKind.Download && DownloadAct(act) is {} end){asks|=end==WatchThen.File;return true;}
             var read=await ReadDelayed(act,token);
             asks|=read?.Question!=null;
             return read!=null;
@@ -184,7 +185,8 @@ public partial class Popup{
         if(rule.Kind==WheneverKind.Download && DownloadAct(words) is {} then){
             var now=WatchClock();
             var run=new WatchRun(new(WatchKind.Download,"","","",then,"",WatchAsk.Usual,false),WatchRow("",now,now),now);
-            act=new(null,async(_,_,token)=>{
+            // A page can start a download by itself, so no file opens before somebody has seen its name.
+            act=new(then==WatchThen.File?$"Open “{(path==""?"it":Path.GetFileName(path))}”?":null,async(_,_,token)=>{
                 RequireReadyToDispatch();State(2,"Opening");
                 return await Task.Run(()=>WatchForOpen(run,new(WatchEnd.Done,"",path),token),token).WaitAsync(TimeSpan.FromSeconds(12),token);
             });

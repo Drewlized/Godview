@@ -38,7 +38,7 @@ internal sealed record WheneverAsk(WheneverKind? Kind,string App,string Act){
     // Where an order can begin.
     const string Verb="(?:tell|let me know|notify|alert|show|open|launch|start|go to|bring|pull|play|pause|resume|stop|skip|mute|unmute|turn|set|make|raise|lower|increase|decrease|put|switch|minimi[sz]e|maximi[sz]e|hide|close|quit|send|reply|answer|type|write|click|press|delete|remove|move|copy|rename|run|install|buy|pay|order|post|upload|download|share|save|lock|restart|shut|dim|brighten|enable|disable|search|call|email|message|text)";
     // An app is a name, and these are other things.
-    static readonly Regex noApp=new(@"^(?:it|that|this|them|one|something|anything|everything|an? .*|new .*|any .*|some .*|(?:a |the )?(?:file|folder|door|window|tab|page|link|site|website|image|picture|photo|video|email|mail|message|chat|document|fridge|game|app|program)s?)$",Options);
+    static readonly Regex noApp=new(@"^(?:it|that|this|them|one|something|anything|everything|an? .*|new .*|any .*|some .*|(?:a |the )?(?:file|folder|door|window|tab|page|link|site|website|computer|pc|laptop|machine|windows|image|picture|photo|video|email|mail|message|chat|document|fridge|game|app|program)s?)$",Options);
 
     static string Clean(string text)=>Regex.Replace(text.Trim().Replace('’','\''),@"\s+"," ").TrimEnd(' ','.','!','?',',');
     internal static WheneverAsk? Read(string text){
@@ -53,7 +53,7 @@ internal sealed record WheneverAsk(WheneverKind? Kind,string App,string Act){
             var comma=cuts.FirstOrDefault(c=>rest[c.Index]==',');
             return comma==null || form==later?null:new(null,"",Order(comma.Groups["act"].Value));
         }
-        if(last.Match(q) is {Success:true} l && Regex.IsMatch(l.Groups["act"].Value,"^"+Verb+@"\b(?!.*\b(?:called|named|titled|says?|word|words)$)",Options))
+        if(last.Match(q) is {Success:true} l && Regex.IsMatch(l.Groups["act"].Value,"^"+Verb+@"\b(?!.*\b(?:called|named|titled|says?|word|words|for|to|about|with)$)",Options))
             return Event(l.Groups["event"].Value) is {} e?new(e.Kind,e.App,Order(l.Groups["act"].Value)):
                 // "Play Every Time You Go Away" is a song.
                 Regex.IsMatch(l.Groups["event"].Value,"^(?:i|we|my|the|an?|someone|somebody|there|it) ",Options) && l.Groups["act"].Value.Contains(' ')?new(null,"",Order(l.Groups["act"].Value)):null;
@@ -65,7 +65,7 @@ internal sealed record WheneverAsk(WheneverKind? Kind,string App,string Act){
         if(WatchAsk.Event(happens) is {Kind:WatchKind.Download,What:""} || Regex.IsMatch(happens,"^(?:i (?:finish|complete) (?:a |any )?download(?:ing)?(?: something| a file)?|i download (?:something|a file|anything)|(?:a|any|some) (?:new )?(?:file|download|thing) (?:is |has |gets |finishes |finished )?(?:done |been )?(?:download(?:ed|ing)?|finishes|finished|done|completes?|completed))$",Options))
             return (WheneverKind.Download,"");
         foreach(var (kind,form) in new[]{(WheneverKind.Opens,opens),(WheneverKind.Closes,closes)})
-            if(form.Match(happens) is {Success:true} m && m.Groups["app"].Value.Trim() is var app && app.Length>1 && !noApp.IsMatch(app) && !Regex.IsMatch(app,@"\b(?:and|or|then|when|if)\b",Options))return (kind,app);
+            if(form.Match(happens) is {Success:true} m && m.Groups["app"].Value.Trim() is var app && app.Length>1 && !noApp.IsMatch(app) && !Regex.IsMatch(app,@"\b(?:and|or|then|when|if)\b|. (?:it|that|is|the)\b",Options))return (kind,app);
         return null;
     }
     /// <summary>The act as one thing, or cut at each "and" that begins another one. "Open Discord and Slack" gives the verb to both.</summary>

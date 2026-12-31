@@ -26,8 +26,10 @@ Reads("every time I start Paint, open Spotify",WheneverKind.Opens,"Paint","open 
 Reads("I want you to pause the music every time I open the OBS app",WheneverKind.Opens,"OBS","pause the music");
 Reads("every time I get an email, open Discord",null,"","open Discord");
 Reads("whenever I open a file, open Discord",null,"","open Discord");
+Reads("every time I start the computer, open Discord",null,"","open Discord");
+Reads("every time I open Word it crashes, open Notepad instead",null,"","open Notepad instead");
 foreach(string q in new[]{"when I open Spotify, set the volume to 30","Every time I open Spotify it crashes","open Spotify","why does Spotify crash every time I open it","set the volume to 30","remember that I always use Chrome","when the download is done, open the folder",
-    "every time","tell me when the download is done","I open Spotify every day","always use Chrome","search for a song called every time I open my eyes","from now on answer briefly","play Every Time You Go Away"})Check(WheneverAsk.Read(q)==null,$"“{q}” is something else: {WheneverAsk.Read(q)}");
+    "every time","tell me when the download is done","I open Spotify every day","always use Chrome","search for a song called every time I open my eyes","from now on answer briefly","play Every Time You Go Away","search for every time I die","write every time I open the door it squeaks","listen to every time I open my eyes"})Check(WheneverAsk.Read(q)==null,$"“{q}” is something else: {WheneverAsk.Read(q)}");
 void Command(string q,string? action,string name=""){var c=WheneverCommand.Read(q);Check(c?.Action==action && (c==null || c.Name==name),$"“{q}” → {c}");}
 Command("Stop doing that every time.","last","sure");Command("stop doing that","last");Command("don't do that anymore","last");Command("stop doing that every time I open Spotify","stop","spotify");Command("don't do that when Discord opens","stop","discord");
 Command("stop doing that every time a download is done","stop","a download");Command("delete the Spotify rule","stop","spotify");Command("stop all automatic things","stop");Command("what do you do every time?","list");Command("what do you do automatically","list");
@@ -92,7 +94,13 @@ foreach(string q in new[]{"stop","stop the timer","delete the file","what do you
     e.Files=[..e.Files,F("d.crdownload",3)];await p.Go(6);e.Files=e.Files.Where(f=>f.Name!="d.crdownload").ToList();await p.Go(20);Check(e.Did.Count==2 && p.Told.Count==0,"a cancelled one does nothing");
     p=Popup.Fresh();e=WatchEyes.Last;e.Files=null;Has(await p.Every("whenever a download finishes, tell me"),"can’t read your Downloads folder","no folder");Check(p.Rules.Length==0,"nothing kept");
     p=Popup.Fresh();e=WatchEyes.Last;await p.Every("whenever a download finishes, tell me");e.Files=[F("a.crdownload",3)];await p.Go(4);e.Files=[F("a.exe",3)];p.Free=false;await p.Go(10);Check(p.Told is ["The download is done."],"telling needs no pause: "+string.Join("|",p.Told));
-    p=Popup.Fresh();e=WatchEyes.Last;await p.Every("whenever a download finishes, open it");e.Files=[F("a.crdownload",3)];await p.Go(4);e.Files=[F("a.exe",3)];await p.Go(10);Has(p.Reply,"I only open documents","a program is never started");
+    p=Popup.Fresh();e=WatchEyes.Last;Has(await p.Every("whenever a download finishes, open it"),"I’ll ask you first each time","a file never opens by itself");
+    for(int i=1;i<=2;i++){
+        string part=$"{i}p.crdownload",whole=$"{i}p.xlsm";e.Files=[..e.Files,F(part,3)];await p.Go(6);e.Files=[..e.Files.Where(f=>f.Name!=part),F(whole,3)];await p.Go(12);
+        Check(e.Did.Count==0 && p.Open?.Each?.Question==$"The download is done. Open “{whole}”?",$"asked with its name, time {i}: {p.Open?.Each?.Question} {string.Join("|",e.Did)}");p.Open=null;
+    }
+    e.Files=[..e.Files,F("q.crdownload",3)];await p.Go(6);e.Files=[..e.Files.Where(f=>f.Name!="q.crdownload"),F("q.exe",3)];await p.Go(12);
+    Has(p.Open?.Each==null?null:await p.Open.Each.Run(CancellationToken.None),"I only open documents","a program is never started, also after a yes");
 }
 // ---- the list, and ending it
 {
