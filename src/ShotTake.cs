@@ -205,13 +205,14 @@ public static partial class Desktop
             return data;
         }finally{fit.UnlockBits(rows);}
     }
-    /// <summary>Only after the yes. In Pictures, in GODVIEW's own folder.</summary>
-    internal static string KeepShot(ShotMedia media)
+    /// <summary>Only what the person asked for. In Pictures, in GODVIEW's own folder, unless they said where. It never replaces a file.</summary>
+    internal static string KeepShot(ShotMedia media,string folder="",string name="")
     {
-        string path=Path.ChangeExtension(PictureFile(media.Ending==".png"?"Screenshot":"Clip"),media.Ending);
-        using var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write);
-        file.Write(media.Data);
-        return path;
+        string usual=PictureFile(media.Ending==".png"?"Screenshot":"Clip");
+        return MakeFree(folder==""?Path.GetDirectoryName(usual)!:folder,PictureWords.FileName(name) is {Length:>0} said?said:Path.GetFileNameWithoutExtension(usual),media.Ending,path=>{
+            using var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write);
+            file.Write(media.Data);
+        });
     }
 }
 

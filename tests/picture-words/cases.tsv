@@ -1,0 +1,106 @@
+take a picture of this window	window
+Take a picture of this window and save it on the desktop.	window place=desktop
+can you take a picture of this window and save it on my desktop as April bill	window place=desktop name=April bill
+take a photo of this app and put it in my school folder	window place=/school
+take a picture of this window, call it Rent March and save it in Documents	window place=documents name=Rent March
+take a picture of this part	area
+take a picture of this part of the screen and copy it	area copy
+take a picture of a small part of the screen	area
+grab a screenshot of the area I select	area
+capture this window to the clipboard	window copy
+copy a picture of this window	window copy
+copy this window as a picture	window copy
+save this page as an image	window
+save what's on my screen as a picture	screen
+take a picture of my screen	screen
+take a pic of the whole screen and then save it to downloads	screen place=downloads
+take a screenshot and save it on the desktop	screen place=desktop
+take a screenshot to my desktop	screen place=desktop
+screenshot	screen
+screenshot this window and put it on the desktop	window place=desktop
+take a picture of everything on my screen	screen
+take a picture of all my screens	screen:all
+take a picture of the left screen	screen:on left screen
+take a screenshot of this chart	part:chart
+take a picture of this chart and save it on my desktop as Sales Q3	part:chart place=desktop name=Sales Q3
+take a picture of the Spotify window	named:spotify
+screenshot Discord and save it as Server rules	named:discord name=Server rules
+take a picture of Spotify	named?:spotify
+take a picture of the current tab	window
+take a picture of this email and save it in the folder called receipts	window place=/receipts
+i want a picture of this window on my desktop	window place=desktop
+could you please take a screenshot of the window that I have open	window
+take a screenshot, copy it	screen copy
+take a picture of this window named Error 404	window name=Error 404
+take a picture of my cat	none
+take a picture of me	none
+take a picture	none
+take a selfie	none
+take a picture of this window tomorrow	none
+take a picture of this window every hour	none
+don't take a picture of this window	none
+how do I take a picture of this window	none
+take a picture of this window and send it to Anna	none
+take a picture of this window and delete it	none
+take a picture of this window and open Word	none
+make a picture of a sunset	none
+draw me a picture of a horse	none
+save the picture	none
+save this file on the desktop	none
+save this document as a pdf	none
+put this window on the left	none
+snap this window to the left	none
+copy the picture of the dog	none
+copy this	none
+grab this window	none
+record my screen	record
+show me my last screenshot	last
+did you take a picture of this window	none
+a picture of this window would be nice if it was blue	none
+>copy it	copy it
+>copy it to the clipboard	copy it
+>copy the picture	copy picture
+>now copy that	copy it
+>put it on the clipboard	copy it
+>save it on the desktop	save place=desktop it
+>save that to my desktop as April bill	save place=desktop name=April bill it
+>save it in documents too	save place=documents it
+>put the screenshot in my school folder	save place=/school screenshot
+>call it April bill	name name=April bill it
+>save it as Rent March	name name=Rent March it
+>rename it to Invoice 12	name name=Invoice 12 it
+>put it into the mail	attach:the mail it
+>attach it to this email	attach:this email it
+>attach it	attach: it
+>put it in my reply and send it	attach:my reply send it
+>put it in the mail but don't send it	attach:the mail it
+>paste it in the chat	attach:the chat it
+>add the screenshot to my email	attach:my email screenshot
+>drop it in Discord	attach:discord it
+>copy it and save it on the desktop	copy it + save place=desktop it
+>save it on the desktop and then put it in the mail	save place=desktop it + attach:the mail it
+>where did you save it	where it
+>where is the screenshot	where screenshot
+>take another one	again it
+>take it again	again it
+>send it	none
+>paste it	none
+>send it to Anna	none
+>delete it	none
+>open it	none
+>close it	none
+>copy this	none
+>save it	none
+>save this on the desktop	none
+>don't copy it	none
+>copy it if you can read it	none
+>put it on the second screen	none
+>put it on the left	none
+>move it to the trash	none
+>put it away	none
+>call Anna	none
+>call it a day	none
+>what is it	none
+>save it and close the window	none
+take a picture of the window called Budget 2026	named:budget 2026
+take a screenshot of the window called Budget and save it on my desktop	named:budget place=desktop

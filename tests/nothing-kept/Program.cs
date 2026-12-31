@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 // has looked at it and added it below. The run on real Windows (tests/real-session) checks the disk itself.
 string src=Path.GetFullPath(args.Length>0?args[0]:Path.Combine(AppContext.BaseDirectory,"../../../../../src"));
 // Only what the person asked for: "take a screenshot", an edited picture, a made picture.
-string[] allowed=["StudioTasks.cs|b.Save(path,ImageFormat.Png)","StudioTasks.cs|b.Save(file,ImageFormat.Png)","AreaPick.cs|cut.Save(path,ImageFormat.Png)"];
+string[] allowed=["StudioTasks.cs|b.Save(path,ImageFormat.Png)","StudioTasks.cs|b.Save(file,ImageFormat.Png)"];
 // Looked at: these make a picture or a clip in memory only. What the person said yes to is saved by Desktop.KeepShot.
 string[] memory=["ShotTake.cs|MediaTranscoder","CameraLook.cs|MediaCapture","InsideFile.cs|BitmapEncoder"];
 // Checks that a developer starts by hand, never part of a session.

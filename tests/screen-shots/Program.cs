@@ -83,6 +83,17 @@ Win("NoSource",Plan(Here,4,4,mail,news with{Minimized=true}),"a hidden window is
 Win("NoSource",Plan(Here,4,4,mail,news with{Readable=false}),"a protected window is never guessed");
 Win("3>4",Plan("attach a screenshot of the budget sheet to this email",4,4,mail,news,sheet),"a named window");
 Win("3>4",Plan("attach a screenshot of the budget sheet to my reply",3,3,sheet,news,mail),"a named window in front");
+// The picture was taken before, and only the place for it is asked.
+string Goal(string q,int front,params WindowCard[] cards)=>string.Join(",",ShotWindows.Goal(ShotRequest.Goes(q)!.Value.Into,cards,front).Select(c=>c.Handle));
+Win("4",Goal("put it in the mail",2,news,mail,chat),"the mail is behind");
+Win("4",Goal("put it in the mail",4,mail,gmail,news),"the mail in front, not the other one");
+Win("1,4",Goal("put it in my reply",2,news,gmail,mail),"two mails, so the person chooses");
+Win("",Goal("put it in the mail",2,news,notes),"no mail is open, so none is guessed");
+Win("5",Goal("drop it in discord",2,news,mail,chat),"a program by its name");
+Win("5",Goal("paste it in the chat",2,news,mail,chat),"the chat");
+Win("4",Goal("attach it",4,mail,news),"no place named: the window in front");
+Win("",Goal("attach it",0,mail,news),"no window in front");
+Win("2",Goal("put it on the page",2,news,mail),"the page in front");
 Win("NoSource",Plan("attach a screenshot of the garden plan window to this email",4,4,mail,news,sheet),"a named window that isn't open");
 Win("2>1",Plan("grab a screenshot of Chrome and paste it here",1,1,gmail,news,sheet),"Chrome, while the mail is in Chrome too");
 Win("NoTarget",Plan("take a screenshot of the budget sheet and attach it",3,3,sheet,news),"no place to put it");

@@ -109,31 +109,18 @@ public partial class Popup
     async Task<string> ShotJob(SystemJob job,IntPtr target,CancellationToken token)
     {
         switch(job.Action){
-            case "area":return await PartOfScreen(target,token);
             case "record":return await Task.Run(()=>Desktop.Panel("record",token,RequireReadyToDispatch),token);
             case "folder" or "last":
                 string pictures=Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
                 string[] places=[Path.Combine(pictures,Edition.Pictures),Path.Combine(pictures,"Screenshots")];
                 var last=places.Where(Directory.Exists).SelectMany(p=>new DirectoryInfo(p).EnumerateFiles("*.png")).Where(f=>f.DirectoryName!.EndsWith("Screenshots",StringComparison.OrdinalIgnoreCase) || f.Name.StartsWith("Screenshot",StringComparison.Ordinal)).MaxBy(f=>f.LastWriteTimeUtc);
+                // It may be on the desktop, or have a name of its own.
+                if(taken is {} mine && new FileInfo(mine.Path) is {Exists:true} own && !(own.LastWriteTimeUtc<last?.LastWriteTimeUtc))last=own;
                 if(last==null)return "I found no screenshot.";
                 string open=job.Action=="last"?last.FullName:last.DirectoryName!;
                 using(var p=Process.Start(new ProcessStartInfo(open){UseShellExecute=true}))return job.Action=="last"?"Opening your last screenshot, from "+last.LastWriteTime.ToString("t")+".":"Opening the screenshots folder.";
         }
-        if(job.Action=="window" && target==0)return "Click the window you mean first, then ask again.";
-        string said=await Uncovered(target,token,()=>Desktop.Shot(job.Action=="window"?"window":job.What,target,token));
-        if(job.What!="copy" || !said.StartsWith("Saved ",StringComparison.Ordinal))return said;
-        string file=said[(said.IndexOf(" to ",StringComparison.Ordinal)+4)..];
-        return CopyPicture(file)?"Copied the screenshot. It’s also saved in "+Path.GetDirectoryName(file)+".":said+". The clipboard didn’t take it.";
-    }
-    async Task<string> PartOfScreen(IntPtr target,CancellationToken token)
-    {
-        var (screens,place)=await Uncovered(target,token,()=>Desktop.AllScreens(token));
-        using(screens){
-            Caption("Drag over the part you want.");
-            if(await AreaPick.Pick(screens,place,token) is not {} part)return "Okay. I didn’t take a picture.";
-            string file=await Task.Run(()=>Desktop.SavePart(screens,part),token),size=$"{part.Width} × {part.Height}",where=Path.GetDirectoryName(file)!;
-            return CopyPicture(file)?$"Copied that part, {size}. It’s also saved in {where}.":$"Saved that part, {size}, in {where}. The clipboard didn’t take it.";
-        }
+        return await PictureJob(job,target,token);
     }
     static bool CopyPicture(string file)
     {

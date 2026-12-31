@@ -1,0 +1,10 @@
+hey can you screenshot this page and drop it in my downloads folder	window place=downloads
+please get me a photo of the main screen	screen:on main screen
+i need a screenshot of the calculator window called Tip total	named:calculator name=Tip total|named:calculator tip total
+just the bottom part of the screen, take a picture of that	none|area
+take a picture of this receipt and keep it in the taxes folder	window place=/taxes
+snapshot of this window to clipboard please	window copy
+>great, now put that picture in my documents	save place=documents picture
+>name it Kitchen plan	name name=Kitchen plan it
+>stick it in the email to Laura and send it off	attach:the email to laura send it
+>is that picture any good	none

@@ -385,6 +385,8 @@ internal static partial class SeveralThings
         string asSaid=Actions.CommandText(sentence).TrimEnd('.','?','!').ToLowerInvariant();
         // For a switch that GODVIEW can press itself, that route would only open its page.
         if(WindowsPlan.Parse(asSaid,false,Actions.SpokenNumber)!=null && !parts.Any(p=>(SystemJob.Read(p.Text) is {Reads:false} || QuickPc.Read(Actions.CommandText(p.Text))?.Kind=="look")) || WindowsControl.Parse(asSaid,Actions.SpokenNumber)!=null)return true;
+        // "Take a screenshot and copy it" is one picture and where it goes.
+        if(SystemJob.Read(asSaid) is {Kind:SystemJob.Do.Shot})return true;
         // Two pages follow each other with a pause.
         if(WindowsSettings.Several(asSaid,false)!=null)return true;
         if(DelayRequest.Read(text,DateTimeOffset.Now,TimeZoneInfo.Local).Request?.Kind==DelayKind.Action)return true;

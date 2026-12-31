@@ -282,6 +282,8 @@ internal static class SystemJobs
         (SystemJob.Do.Sound,"use")=>SystemPick.NamesDevice(job.What) || SystemPick.SaysOutput(q) || Knows(job.What),
         (SystemJob.Do.Wifi,"join")=>SystemPick.SaysWifi(q) || KnowsNetwork(job.What),
         (SystemJob.Do.Pair,"named")=>SystemPick.SaysWindow(q) || job.What.Split('|').Any(Desktop.IsOpen),
+        // "A picture of my cat" is none of the screen, unless a program has that name.
+        (SystemJob.Do.Shot,"named") when job.Amount==1=>Desktop.WindowCards().Any(c=>c.App.Equals(job.What,StringComparison.OrdinalIgnoreCase)),
         (SystemJob.Do.Snap,_) when job.What!=""=>SystemPick.SaysWindow(q) || Desktop.IsOpen(job.What),
         _=>true};
     static bool KnowsNetwork(string name)=>WithWifi((handle,id)=>SystemPick.Network(name,Saved(handle,id))!=null,false);

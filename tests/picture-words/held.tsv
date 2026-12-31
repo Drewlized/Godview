@@ -1,0 +1,10 @@
+could you grab me a shot of this window and stick it on my desktop	named-or-window|window place=desktop
+I need a picture of what's on my screen, put it in my documents	screen place=documents
+screenshot the whole thing and call it Bug on login page	screen name=Bug on login page
+snap a pic of this error message for me please	window
+get a screenshot of my second monitor and copy it	screen:on second monitor copy
+let me grab just a little piece of the screen	area
+>and drop that in my chat with Sam	attach:my chat with sam it
+>oh and save it to the desktop too	save place=desktop it
+>rename that screenshot to Router settings	name name=Router settings screenshot
+take a picture of my dog and hang it on the wall	none

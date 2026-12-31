@@ -597,6 +597,7 @@ public partial class Popup : Window
         bool stopTaken=StopIsForSomethingElse;
         bool partStart=parts?.Starting==true;
         var windowsAsked=TakeWindowsTurn() with{Click=fromMic && clickTurns.Remove(turn)};
+        takenTurns++;
         if(partStart)windowsAsked=windowsAsked with{Click=parts!.Click};
         bool mine=text!=null && ContinuesParts(text,windowsAsked);
         // The sentence came over another app's sound, so a spoken yes to any of its parts needs the click too.
@@ -858,6 +859,12 @@ public partial class Popup : Window
                     Thread(q,undoReply);if(Live)Caption(undoReply);return;
                 }
                 UndoLog.Begin(TaskHistoryRules.Keep(q).Text);
+                // "Copy it" right after a picture. With a question open, the words are its answer.
+                if(windowsAsked with{Click=false}==nothingOpen && await AfterPicture(q,target,token) is string pictured){
+                    predictions.Reset();TraceStep("last picture");
+                    if(mine){bool ignored=true;pictured=PartAnswered(pictured,false,ref ignored);}
+                    Thread(q,pictured);if(Live)Caption(pictured);return;
+                }
             }
             if(ContinueTurn(q,target,!conversationOnly && request!=1,out var continued,due!=null) is string continueReply){
                 predictions.Reset();TraceStep("takeover continue declined");
@@ -1292,7 +1299,7 @@ public partial class Popup : Window
             else if(cmd is "show diagnostics" or "show task log"){lock(turnLog)answer=string.Join("\n",turnLog.TakeLast(24));read=false;}
             else if(shot && !conversationOnly && !check){
                 State(2,"Capturing");
-                answer=await Uncovered(target,token,()=>Desktop.Shot(cmd,target,token));read=false;
+                answer=await PictureJob(new(SystemJob.Do.Shot,cmd.Contains("window")?"window":"screen",cmd),target,token);read=false;
             }
             else if(!check && !conversationOnly && request!=1 && Navigate.IsChecked==true && !otherDisplay && Desktop.ScrollRequest(q) is string direction){
                 State(2,"Scrolling");TraceStep("independent scroll");

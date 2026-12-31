@@ -77,6 +77,14 @@ internal sealed record ShotRequest(string Source,string Part,string Into,int Sec
         }
         return null;
     }
+    /// <summary>"Attach it", "put it in my reply and send it": where something goes that is there already. Into is "" when no place is named.</summary>
+    internal static (string Into,bool Send)? Goes(string words)
+    {
+        bool send=sends.IsMatch(words);
+        if(send)words=sends.Replace(words,"");
+        var m=Regex.Match(words,"^"+Put+" (?:it|that)(?: (?:over |right )?(?:(?:in|into|to|on|onto|with|inside) )?"+Goal+")?$",Plain);
+        return m.Success?(m.Groups["into"].Value is "there" or "it"?"here":m.Groups["into"].Value,send):null;
+    }
     internal static bool Yes(string cmd)=>AttachRequest.Yes(cmd) || WindowsControl.YesNo(cmd)==true && !WindowsControl.Unclear(cmd) ||
         Regex.IsMatch(WindowsSettings.Words(cmd),"^(?:(?:yes|yeah|yep|sure|ok|okay|please) )*(?:put|drop|paste|insert) (?:it|that) (?:in|there|here|in there|in my reply)(?: please)?$");
     // "This chart in the budget sheet": the thing, then its window. "The Chrome window": only the window.
@@ -147,10 +155,22 @@ internal static class ShotWindows
         }
         return from.Handle==to.Handle?new(Say.Same,from,to,[]):new(Say.Ready,from,to,[]);
     }
-    static WindowCard[] Targets(ShotRequest q,IReadOnlyList<WindowCard> cards,WindowCard not)
+    /// <summary>Where a picture goes that was taken before. More than one: the person chooses. None: that window isn't open.</summary>
+    internal static WindowCard[] Goal(string into,IReadOnlyList<WindowCard> cards,nint front)
+    {
+        var here=cards.FirstOrDefault(c=>c.Handle==front && front!=0);
+        if(here!=null && (Here(into) || WindowChoice.Find("the "+Regex.Replace(Kind(into),"^(?:the|my) ",""),[here]).Cards.Length>0))return [here];
+        if(Here(into))return [];
+        var ask=new ShotRequest("","",into,0,false);
+        var found=Targets(ask,cards,here);
+        // "The form" and "the post" are on whatever page is in front. A mail or a chat has to be one.
+        return found.Length==0 && here!=null && Regex.IsMatch(into,@"\b(?:post|comment|form|page|ticket|window)$",Plain)?[here]:found;
+    }
+    const RegexOptions Plain=RegexOptions.CultureInvariant;
+    static WindowCard[] Targets(ShotRequest q,IReadOnlyList<WindowCard> cards,WindowCard? not)
     {
         if(q.Into is "" or "here")return [];
-        var rest=cards.Where(c=>c.Handle!=not.Handle && c.Readable).ToArray();
+        var rest=cards.Where(c=>c.Handle!=not?.Handle && c.Readable).ToArray();
         string kind=Kind(q.Into);
         var found=WindowChoice.Find(kind is "email" or "message"?"the "+kind:Regex.Replace(kind,"^(?:this|that) ","the "),rest).Cards;
         // A message may be an email, and a reply may be a chat. "The chat" is a chat as long as one is open.

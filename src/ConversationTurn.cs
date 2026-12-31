@@ -67,6 +67,8 @@ public partial class Popup
     // Runs before any other route and before any AI model. While a question is open, the words belong to that question.
     async Task<Conversation.Follow?> FollowTurn(string q,nint target,WindowsOpen asked,CancellationToken token,int turn=0)
     {
+        // "Take a picture of this window and save it on the desktop": "it" is that picture.
+        if(SystemJob.Read(q) is {Kind:SystemJob.Do.Shot})return null;
         bool screen=false;ScreenOwns(q,ref screen);
         // Other sound only means that a "yes" needs a click. The words still belong to the conversation.
         // My own "Search Google for dogs?" may be left open. Anything but a yes or no is a request like any other.

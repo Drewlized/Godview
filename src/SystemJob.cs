@@ -13,6 +13,8 @@ namespace DrewOrbit;
 internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",int Amount=0,int Second=0)
 {
     internal enum Do{Sound,Mic,Night,Displays,Mode,Default,Quiet,Snap,Pair,Desktops,Clipboard,Shot,Look,Files,Taskbar,Awake,Wifi,Bluetooth,Panel,Scale,Power}
+    /// <summary>For a picture of the screen: where it goes, and under which name.</summary>
+    internal ShotKeep? Keep{get;init;}
     /// <summary>Only an answer. Nothing changes.</summary>
     internal bool Reads=>Action is "read" or "list";
 
@@ -28,16 +30,19 @@ internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",
 
     internal static SystemJob? Read(string text)
     {
-        if(text.Length>110 || text.IndexOfAny(['"','“','”','\n','\r'])>=0)return null;
+        // The name of a picture and its folder make a longer sentence than any other job here.
+        if(text.Length>180 || text.IndexOfAny(['"','“','”','\n','\r'])>=0)return null;
+        bool longer=text.Length>110;
         string q=WindowsSettings.RequestWords(text);
         q=Regex.Replace(q,"^(?:(?:(?:can|could|would|will) (?:you|we)|go ahead and|ok|okay|now|hey|orbit|godview|i want you to|id like you to) (?:please |just )?)+","");
         q=Regex.Replace(q,"(?: (?:right now|if you can|real quick|quickly|on windows|in windows))+$","");
         q=Regex.Replace(q,"\\bdo not disturb\\b|\\bdont disturb\\b(?! me\\b)|\\bdnd\\b","dnd");
         q=Regex.Replace(Regex.Replace(q,"\\bscreen shot\\b","screenshot"),"\\bfull screen shot\\b","screenshot");
         q=Regex.Replace(q,"\\b(\\d{3,4}) ?x ?(\\d{3,4})\\b","$1 by $2");
+        q=Regex.Replace(q," (?:and )?then (?=(?:(?:also )?(?:copy|save|put|store|keep|call|name|place)) (?:it|that|the)\\b)"," and ");
         if(Regex.IsMatch(q,"\\b(?:never|not|instead|unless|if|then|when|why|tutorial|article|video about|(?<!quick )settings?)\\b") || Regex.IsMatch(q,"\\b(?:dont|do not)\\b") && !Regex.IsMatch(q,"^dont (?:disturb me|let )") ||
            Regex.IsMatch(q,"^how (?:do|can|to|does|should)\\b"))return null;
-        var found=Sound(q)??Night(q)??Display(q)??Quiet(q)??Snap(q)??Desktops(q)??Clip(q)??Shot(q)??Look(q)??Net(q)??Default(q)??Power(q);
+        var found=longer?PictureWords.Read(q,text):Sound(q)??Night(q)??Display(q)??Quiet(q)??Snap(q)??Desktops(q)??Clip(q)??Shot(q)??Look(q)??Net(q)??Default(q)??Power(q)??PictureWords.Read(q,text);
         // "Night light on?" asks. "Can you turn it on?" is a request.
         return found!=null && !found.Reads && WindowsControl.OnlyAsks(text)?null:found;
     }

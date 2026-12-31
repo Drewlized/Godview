@@ -111,9 +111,7 @@ public static partial class Desktop
     }
     internal static string SavePart(Bitmap screens,Rectangle part)
     {
-        string path=PictureFile("Screenshot");
-        using var cut=screens.Clone(part,PixelFormat.Format24bppRgb);
-        cut.Save(path,ImageFormat.Png);
-        return path;
+        using var cut=CutPart(screens,part);
+        return KeepShot(cut);
     }
 }
