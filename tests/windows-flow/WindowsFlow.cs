@@ -18,7 +18,7 @@ public partial class Popup
         void Is(bool ok,string name){log.WriteLine((ok?"PASS ":"FAIL ")+name+(ok?"":$" · effects «{Effects}» answer «{Answer.Text}» caption «{PillText.Text}»"));if(!ok)failed++;}
         CancellationTokenSource mic=new();
         void Fresh(bool automatic=true){
-            StopSession();EndTurn();ResetTurns();ClearQueuedSpeech();ForgetWindowsTurn();
+            StopSession();EndTurn();ResetTurns();ClearQueuedSpeech();ForgetWindowsTurn();conversation.Clear();
             mic.Cancel();mic=new();live=mic;previous=SpokenProbe.Window;
             recent=lastLive=earlyDone=echo="";issuedAt=echoEnd=0;negativeUntil=0;pendingChoice=null;lastSpoken=null;standby=false;
             SpokenProbe.Effects.Clear();SpokenProbe.Models.Clear();SpokenProbe.Gate=null;

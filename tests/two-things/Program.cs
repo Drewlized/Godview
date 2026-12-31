@@ -340,5 +340,24 @@ list = New(Part("delete these files", "Control"), Part("close Word", "Control"))
 After(list, "Delete them for good?", question: true); listType.GetField("Declined", Any)!.SetValue(list, true);
 Check(After(list, "Okay. Nothing was changed.").Contains("didn’t do “close Word”") && !Flag(list, "Ready"), "but not after its no");
 
+// "Close it" after a page of Settings looks for the one window of Settings, which doesn't have the page's name.
+var memory = app.GetType("DrewOrbit.Conversation", true)!;
+var thingType = memory.GetNestedType("Thing", Any)!; var pcType = memory.GetNestedType("Pc", Any)!;
+var make = pcType.GetConstructors(Any).First(c => c.GetParameters().Length > 1); string looked = "";
+foreach (var (called, want) in new[] { ("sound settings", "Settings"), ("Settings", "Settings"), ("Word", "Word") })
+{
+    var thing = Activator.CreateInstance(thingType, true)!; thingType.GetField("Name", Any)!.SetValue(thing, called); looked = "";
+    var pc = make.Invoke([.. make.GetParameters().Select(p => p.Name == "Find" ? Looks(p.ParameterType, s => looked = s) : p.ParameterType == typeof(long) ? 1L : p.ParameterType == typeof(int) ? 1 : (object?)null)]);
+    memory.GetMethod("Seek", Any)!.Invoke(null, [thing, pc]);
+    Check(looked == want, $"“{called}” is looked for as “{want}”: {looked}");
+}
+static Delegate Looks(Type kind, Action<string> seen)
+{
+    var x = System.Linq.Expressions.Expression.Parameter(typeof(string));
+    var result = kind.GetGenericArguments()[1];
+    return System.Linq.Expressions.Expression.Lambda(kind, System.Linq.Expressions.Expression.Block(
+        System.Linq.Expressions.Expression.Invoke(System.Linq.Expressions.Expression.Constant(seen), x), System.Linq.Expressions.Expression.Default(result)), x).Compile();
+}
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
