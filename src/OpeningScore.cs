@@ -9,6 +9,12 @@ internal static class OpeningScore
 {
     internal const int Rate=48000;
     /// <summary>16-bit stereo, left and right in turn.</summary>
+    /// <summary>Only the end of the sound, from this second on, for the short version.</summary>
+    internal static short[] Tail(short[] all,double from){
+        int start=Math.Clamp((int)(from*Rate)*2,0,all.Length),soft=Rate/8;var end=all[start..];
+        for(int i=0;i<soft*2 && i<end.Length;i++)end[i]=(short)(end[i]*(i/2)/soft);
+        return end;
+    }
     internal static short[] Render(Opening o){
         var s=new Synth(o.Over+1.1,o.Id.Length*7919+o.Mode);
         double h=o.Hit,L=o.Land,E=o.End,root=o.Root,there=o.Jumps?L+Opening.Strikes+.04:E;

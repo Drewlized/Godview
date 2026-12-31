@@ -23,7 +23,7 @@ class Room:
 def bar():return words("PillTitle")
 def speak(name,wait=6,loud=.35):
     x=sound(name);room.play(x/np.abs(x).max()*loud);time.sleep(wait)
-    q=find("Question",.1);print(f"spoken {name}: heard {q.Name if q else ''!r} | bar {bar()!r} | {words('PillText')!r} | {words('CardText')!r} | level {level.read():.1f}%")
+    print(f"spoken {name}: bar {bar()!r} | {words('PillText')!r} | {words('CardText')!r} | level {level.read():.1f}%")
 def named(name,kind=None,seconds=6,part=False):
     end=time.time()+seconds
     while time.time()<end:
@@ -96,6 +96,10 @@ try:
     speak("micloud");low=level.read();speak("louder");check(near(level.read(),low,.2) and bool(named("Set it","ButtonControl",2)),"making it louder by voice gets a question")
     speak("yes",4);check(near(level.read(),low,.2),"a spoken yes changes nothing")
     click(named("Set it","ButtonControl",3),"Set it",2);check(level.read()>low+3,f"the click does: {level.read():.1f}%");level.write(first);time.sleep(1)
+    print("== a question while the settings are open")
+    level.write(60);speak("settings");check(bool(panel()),"the settings are open");speak("louder",7);q=named("Set it","ButtonControl",3)
+    check(not panel() and bool(q) and near(level.read(),60,.5),"they close before the question, and nothing changed yet");click(q,"Set it",2);check(level.read()>63,f"the button can be pressed: {level.read():.1f}%")
+    say("set my microphone to 2 percent");check(level.read()>60 and "may not hear you" in words("CardText"),"almost off needs a click too: "+words("CardText"));level.write(first);time.sleep(1)
 
     time.sleep(8);check("No sound" not in bar(),"a quiet room is no problem: "+bar())
     print("== a microphone that is too loud");x=sound("long");room.play(np.clip(x/np.abs(x).max()*6,-1,1))

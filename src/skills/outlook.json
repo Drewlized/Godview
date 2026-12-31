@@ -1,0 +1,772 @@
+{
+  "format": 1,
+  "apps": [
+    "outlook"
+  ],
+  "version": "New Outlook for Windows, 2026",
+  "language": "en-US",
+  "sources": {
+    "keys": {
+      "url": "https://support.microsoft.com/en-us/office/keyboard-shortcuts-for-outlook-3cdeb221-7ae5-4c1d-8c1d-9e63216c1efd",
+      "read": "2026-12-30"
+    },
+    "away": {
+      "url": "https://support.microsoft.com/en-us/outlook/mail/how-to-set-up-out-of-office-automatic-replies-in-outlook",
+      "read": "2026-12-30"
+    },
+    "web": {
+      "url": "https://support.microsoft.com/en-us/office/create-a-signature-and-automatic-reply-fff72394-8de9-48ce-92ab-13cc120f6545",
+      "read": "2026-12-30"
+    },
+    "rules": {
+      "url": "https://support.microsoft.com/en-us/outlook/mail/manage-email-messages-by-using-rules-in-outlook",
+      "read": "2026-12-30"
+    },
+    "dark": {
+      "url": "https://support.microsoft.com/en-us/outlook/mail/dark-mode-in-outlook",
+      "read": "2026-12-30"
+    },
+    "reader": {
+      "url": "https://support.microsoft.com/en-us/accessibility/outlook/basic-tasks-using-a-screen-reader-with-email-in-outlook",
+      "read": "2026-12-30"
+    },
+    "organize": {
+      "url": "https://support.microsoft.com/en-us/accessibility/outlook/use-a-screen-reader-to-organize-your-inbox-in-new-outlook",
+      "read": "2026-12-30"
+    },
+    "flags": {
+      "url": "https://support.microsoft.com/en-us/outlook/training/set-categories-flags-or-reminders",
+      "read": "2026-12-30"
+    },
+    "categories": {
+      "url": "https://support.microsoft.com/en-gb/outlook/mail/create-and-assign-color-categories-in-outlook",
+      "read": "2026-12-30"
+    },
+    "schedule": {
+      "url": "https://support.microsoft.com/en-us/outlook/mail/delay-or-schedule-sending-email-messages-in-outlook",
+      "read": "2026-12-30"
+    },
+    "calendar": {
+      "url": "https://support.microsoft.com/en-us/outlook/calendar/change-how-you-view-your-outlook-calendar",
+      "read": "2026-12-30"
+    },
+    "folder": {
+      "url": "https://support.microsoft.com/en-us/outlook/mail/create-a-folder-or-subfolder-in-outlook",
+      "read": "2026-12-30"
+    },
+    "print": {
+      "url": "https://support.microsoft.com/en-us/outlook/getstarted/print-messages-calendars-or-other-outlook-items",
+      "read": "2026-12-30"
+    },
+    "list": {
+      "url": "https://support.microsoft.com/en-us/outlook/mail/change-how-the-message-list-is-displayed-in-outlook",
+      "read": "2026-12-30"
+    },
+    "colors": {
+      "url": "https://support.microsoft.com/en-us/outlook/mail/use-conditional-formatting-rules-to-change-incoming-messages-in-outlook",
+      "read": "2026-12-30"
+    }
+  },
+  "skills": [
+    {
+      "id": "outlook.compose",
+      "do": "Start a new email",
+      "say": [
+        "(write|compose|start|create|make|draft|open) [me] (a|an|a new|new|a blank|an empty) (email|mail|message|e mail)",
+        "(new|compose|write|draft) (email|mail|message)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+N", "then": {"see": ["Add a subject", "Message body"]}}
+      ],
+      "how": "Press Ctrl+N in Mail.",
+      "source": "reader",
+      "checked": "page"
+    },
+    {
+      "id": "outlook.reply",
+      "do": "Reply to this email",
+      "say": [
+        "!(reply|respond|write back) [to] [this|the|it|that] [email|mail|message|one]",
+        "answer (this|the|it|that) [email|mail|message|one]",
+        "(hit|press|click) reply"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+R", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+R. It opens a draft. You send it yourself.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an email selected"
+    },
+    {
+      "id": "outlook.reply-all",
+      "do": "Reply to everyone",
+      "say": [
+        "(reply|respond|write back|answer) [to] (all|everyone|everybody) [on|in] [this|the] [email|mail|message|thread]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+R", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+R. It opens a draft. You send it yourself.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an email selected",
+      "wrong": "Everyone on the email gets it, so check the names."
+    },
+    {
+      "id": "outlook.forward",
+      "do": "Forward this email",
+      "say": [
+        "forward (this|the|it|that) [email|mail|message|one]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+F", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+F. It opens a draft. You send it yourself.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an email selected"
+    },
+    {
+      "id": "outlook.read",
+      "do": "Mark this email as read",
+      "say": [
+        "(mark|set) (this|the|it|that|these) [email|mail|message|emails|one] [as] read"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Mark as read", "Read / Unread"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Q, or choose Mark as read.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "an email selected",
+      "undo": "Ctrl+U",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "outlook.unread",
+      "do": "Mark this email as unread",
+      "say": [
+        "(mark|set) (this|the|it|that|these) [email|mail|message|emails|one] [as] unread"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+U", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+U.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an email selected",
+      "undo": "Ctrl+Q"
+    },
+    {
+      "id": "outlook.open-mail",
+      "do": "Open your mail",
+      "say": [
+        "+open((mail|inbox|emails|my mail|mailbox))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+1", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+1.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "outlook.open-calendar",
+      "do": "Open your calendar",
+      "say": [
+        "+open((calendar|schedule|appointments|agenda))",
+        "(what's|what is) (on|in) my (calendar|schedule|agenda)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+2", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+2.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "outlook.open-people",
+      "do": "Open your contacts",
+      "say": [
+        "+open((people|contacts|address book|contact list))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+4", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+4.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "outlook.today",
+      "do": "Go to today in the calendar",
+      "say": [
+        "(go|jump|take me|move) [back] to today",
+        "(show|open) [me] today [in|on] [the|my] [calendar]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+Y", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Shift+Y in the calendar.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the calendar open"
+    },
+    {
+      "id": "outlook.event",
+      "do": "Start a new calendar event",
+      "say": [
+        "(make|create|add|schedule|new|start|set up) [me] [a|an] [new] (event|appointment|calendar event|meeting)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+N", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+N in the calendar. You save or send it yourself.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the calendar open"
+    },
+    {
+      "id": "outlook.folders",
+      "do": "Go to the list of folders",
+      "say": [
+        "(go to|jump to|focus|focus on|move to) [the] (folder pane|folder list|folders)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Y", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Y.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "outlook.away",
+      "do": "Set up an away message",
+      "say": [
+        "(set|turn on|make|create|write|set up|enable|activate|add) [the|my|a|an] (out of office|out of office reply|out of office message|away message|auto reply|automatic reply|automatic replies|vacation message|vacation reply)",
+        "(tell people|let people know) (i'm|i am) (away|on vacation|out of office)",
+        "(set|write|make) my away (note|text|reply)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "TabItem"},
+        {"do": "press", "name": ["View settings", "View Settings"], "role": "Button", "then": {"see": ["Accounts", "Mail"]}},
+        {"do": "press", "name": ["Accounts"], "role": "TabItem"},
+        {"do": "press", "name": ["Automatic replies", "Automatic Replies"], "role": "TabItem", "then": {"see": ["Turn on automatic replies", "Send replies only during a time period"]}},
+        {"do": "yours", "text": "Turn it on, set the dates, write the message, then Save."}
+      ],
+      "how": "On the View tab, choose View settings, Accounts, Automatic Replies. Turn it on, write the message, then Save.",
+      "source": "away",
+      "checked": "page",
+      "wrong": "It is not there for Gmail, Yahoo and other POP or IMAP accounts.",
+      "asks": "It answers people for you, so you write it and choose Save."
+    },
+    {
+      "id": "outlook.away-off",
+      "do": "Turn the away message off",
+      "say": [
+        "(turn off|stop|end|disable|remove|switch off) [the|my] (out of office|out of office reply|away message|auto reply|automatic reply|automatic replies|vacation message|vacation reply)",
+        "(i'm|i am) back from vacation"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "TabItem"},
+        {"do": "press", "name": ["View settings", "View Settings"], "role": "Button", "then": {"see": ["Accounts", "Mail"]}},
+        {"do": "press", "name": ["Accounts"], "role": "TabItem"},
+        {"do": "press", "name": ["Automatic replies", "Automatic Replies"], "role": "TabItem", "then": {"see": ["Turn on automatic replies", "Send replies only during a time period"]}},
+        {"do": "yours", "text": "Switch it off, then Save."}
+      ],
+      "how": "On the View tab, choose View settings, Accounts, Automatic Replies. Switch it off, then Save.",
+      "source": "away",
+      "checked": "page"
+    },
+    {
+      "id": "outlook.signature",
+      "do": "Change your signature",
+      "say": [
+        "(change|set|edit|update|add|make|create|write) [the|my|a|an] [new] [email] signature",
+        "+open((signature settings|signatures))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "TabItem"},
+        {"do": "press", "name": ["View settings", "View Settings"], "role": "Button", "then": {"see": ["Accounts", "Mail"]}},
+        {"do": "press", "name": ["Accounts"], "role": "TabItem"},
+        {"do": "press", "name": ["Signatures"], "role": "TabItem", "then": {"see": ["New signature", "Add signature"]}},
+        {"do": "yours", "text": "Write the signature, then Save."}
+      ],
+      "how": "On the View tab, choose View settings, Accounts, Signatures. Write it, then Save.",
+      "source": "web",
+      "checked": "part"
+    },
+    {
+      "id": "outlook.rules",
+      "do": "See and make rules",
+      "say": [
+        "(manage|edit|make|create|add|see|show|delete|set up) [me] [a|an|the|my] [new] [email|mail|inbox] (rule|rules)",
+        "+open((rules|rule settings))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "TabItem"},
+        {"do": "press", "name": ["View settings", "View Settings"], "role": "Button", "then": {"see": ["Accounts", "Mail"]}},
+        {"do": "press", "name": ["Mail"], "role": "TabItem"},
+        {"do": "press", "name": ["Rules"], "role": "TabItem", "then": {"see": ["Add new rule", "Run rule now"]}},
+        {"do": "yours", "text": "Add a rule, or change one in the list."}
+      ],
+      "how": "On the View tab, choose View settings, Mail, Rules.",
+      "source": "rules",
+      "checked": "page",
+      "asks": "A rule keeps working on new mail, so you save it yourself."
+    },
+    {
+      "id": "outlook.focused",
+      "do": "Turn Focused Inbox on or off",
+      "say": [
+        "+on((focused inbox|focused and other))",
+        "+off((focused inbox|focused and other))",
+        "(show|put|keep) all [my] (email|emails|mail) (in one|together in one) (list|inbox)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "TabItem"},
+        {"do": "press", "name": ["View settings", "View Settings"], "role": "Button", "then": {"see": ["Accounts", "Mail"]}},
+        {"do": "press", "name": ["Mail"], "role": "TabItem"},
+        {"do": "press", "name": ["Message List", "Message list"], "role": "TabItem", "then": {"see": ["Sort messages into Focused and Other"]}},
+        {"do": "yours", "text": "Choose what you want, then Save."}
+      ],
+      "how": "On the View tab, choose View settings, Mail, Message List. Check or clear Sort messages into Focused and Other, then Save.",
+      "source": "list",
+      "checked": "page"
+    },
+    {
+      "id": "outlook.dark",
+      "do": "Switch dark mode on or off",
+      "say": [
+        "+on((dark mode|dark theme|night mode))",
+        "+off((dark mode|dark theme|night mode))",
+        "(use|switch to) [the] (dark|light) (mode|theme)",
+        "make (outlook|it) (dark|light)",
+        "go (dark|to dark mode)",
+        "(outlook|it|this) is (too|so|way too) bright",
+        "(outlook|it|this) hurts my eyes"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "TabItem"},
+        {"do": "press", "name": ["View settings", "View Settings"], "role": "Button", "then": {"see": ["Accounts", "Mail"]}},
+        {"do": "press", "name": ["General"], "role": "TabItem"},
+        {"do": "press", "name": ["Appearance"], "role": "TabItem", "then": {"see": ["Dark mode", "Dark"]}},
+        {"do": "yours", "text": "Choose Dark or Light, then Save."}
+      ],
+      "how": "On the View tab, choose View settings, General, Appearance. Choose the look, then Save.",
+      "source": "dark",
+      "checked": "page"
+    },
+    {
+      "id": "outlook.search",
+      "do": "Go to the search box",
+      "say": [
+        "(search|look|look for something) (in|through) [my|the] (mail|emails|email|mailbox|inbox)",
+        "(find|look for|search for) (a|an|some) (mail|email|message)",
+        "(go to|open|jump to|click) [the] (search|search box|search bar)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+E", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+E and type what you look for.",
+      "source": "reader",
+      "checked": "page"
+    },
+    {
+      "id": "outlook.flag",
+      "do": "Flag this email for later",
+      "say": [
+        "flag (this|the|it|that) [email|mail|message|one]",
+        "(put|add|set) a flag (on|to) (this|the|it|that) [email|mail|message|one]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem", "unless": {"see": ["Flag / Unflag"]}},
+        {"do": "press", "name": ["Flag / Unflag", "Flag"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Press Insert, or choose the flag on the email. On a flagged email it marks it as done.",
+      "source": "organize",
+      "checked": "part",
+      "needs": "an email selected"
+    },
+    {
+      "id": "outlook.pin",
+      "do": "Keep this email at the top",
+      "say": [
+        "pin (this|the|it|that) [email|mail|message|one] [to the top]",
+        "keep (this|the|it|that) [email|mail|message|one] (at the top|on top)",
+        "(stick|put) (this|the|it|that) [email|mail|message|one] (at the top|on top|to the top)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem", "unless": {"see": ["Pin / Unpin"]}},
+        {"do": "press", "name": ["Pin / Unpin", "Pin"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "On the Home tab, choose Pin.",
+      "source": "organize",
+      "checked": "part",
+      "needs": "an email selected"
+    },
+    {
+      "id": "outlook.snooze",
+      "do": "Bring this email back later",
+      "say": [
+        "snooze (this|the|it|that) [email|mail|message|one]",
+        "(remind me about|show me|bring back) (this|the|it|that) [email|mail|message|one] [again] (later|tomorrow|next week)",
+        "(hide|put away) (this|the|it|that) [email|mail|message|one] (until|till|for) (later|tomorrow|next week)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem", "unless": {"see": ["Snooze"]}},
+        {"do": "press", "name": ["Snooze"], "role": "Button", "then": {"see": ["Choose a date"]}},
+        {"do": "yours", "text": "Choose when it should come back."}
+      ],
+      "how": "On the Home tab, choose Snooze, then pick a time.",
+      "source": "organize",
+      "checked": "page",
+      "needs": "an email selected"
+    },
+    {
+      "id": "outlook.category",
+      "do": "Give this email a color category",
+      "say": [
+        "(categorize|color|colour) (this|the|it|that) [email|mail|message|one]",
+        "(give|put|set|add) (this|the|it) [email|mail|message|one] [in] (a|a new) (category|color|colour|color category)",
+        "(add|put|set) (a|the) (category|color|color category) (on|to) (this|the|it|that) [email|mail|message|one]",
+        "(color code|colour code) (this|the|it|that) [email|mail|message|one]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem", "unless": {"see": ["Categorize"]}},
+        {"do": "press", "name": ["Categorize"], "role": "Button", "then": {"see": ["New category"]}},
+        {"do": "yours", "text": "Choose a category, or New category."}
+      ],
+      "how": "On the ribbon, choose Categorize, then a category.",
+      "source": "categories",
+      "checked": "page",
+      "needs": "an email selected"
+    },
+    {
+      "id": "outlook.categories",
+      "do": "Change your categories",
+      "say": [
+        "(manage|edit|rename|organize|change) [the|my|all] (categories|color categories|category names|category colors)",
+        "+open((categories|color categories|category settings))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "TabItem"},
+        {"do": "press", "name": ["View settings", "View Settings"], "role": "Button", "then": {"see": ["Accounts", "Mail"]}},
+        {"do": "press", "name": ["Accounts"], "role": "TabItem"},
+        {"do": "press", "name": ["Categories"], "role": "TabItem", "then": {"unsure": true}}
+      ],
+      "how": "Open the settings, choose Accounts, Categories. Choose Edit next to one, change it, then Save.",
+      "source": "categories",
+      "checked": "part"
+    },
+    {
+      "id": "outlook.archive",
+      "do": "Archive this email",
+      "say": [
+        "archive (this|the|it|that) [email|mail|message|one]",
+        "(take|get|move) (this|it) [email|mail|one] out of [the|my] inbox",
+        "(put|move) (this|it) [email|mail] (in|into|to) [the|my] archive"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem", "unless": {"see": ["Archive"]}},
+        {"do": "press", "name": ["Archive"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Press Backspace, or choose Archive. It goes to the Archive folder.",
+      "source": "organize",
+      "checked": "part",
+      "needs": "an email selected"
+    },
+    {
+      "id": "outlook.sweep",
+      "do": "Clean up all mail from this sender",
+      "say": [
+        "(sweep|clean up) (this sender|emails from this sender|mail from this sender)",
+        "+open((sweep|sweep window|sweep options))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem", "unless": {"see": ["Sweep"]}},
+        {"do": "press", "name": ["Sweep"], "role": "Button", "then": {"see": ["Sweep messages"]}},
+        {"do": "yours", "text": "Choose what happens to the emails, then OK."}
+      ],
+      "how": "On the Home tab, choose Sweep. Choose what happens to mail from this sender, then OK.",
+      "source": "organize",
+      "checked": "page",
+      "asks": "It can move or delete many emails, so you choose OK yourself.",
+      "needs": "an email selected"
+    },
+    {
+      "id": "outlook.filter",
+      "do": "Show only some emails, or sort the list",
+      "say": [
+        "(filter|sort) [the|my|these] (list|emails|inbox|mail|messages|email list|message list)",
+        "(show|see) [me] only [the|my] (unread|flagged) [emails|mail|messages|ones]",
+        "sort by (size|date|sender|name)",
+        "[only] [the|my] (unread|flagged) (emails|mail|messages|ones)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Filter"], "role": "Button", "then": {"see": ["Flagged"]}},
+        {"do": "yours", "text": "Choose what to show, or Sort and the order."}
+      ],
+      "how": "Choose Filter above the list, then what to show, or Sort.",
+      "source": "organize",
+      "checked": "page"
+    },
+    {
+      "id": "outlook.attach",
+      "do": "Attach a file",
+      "say": [
+        "(attach|add|include) [a|the|some|my] (file|files|document|photo|picture|attachment|pdf) [to this email|to the email|to it|here]",
+        "attach (my|the|a) (cv|resume|invoice|contract|screenshot|report|presentation|spreadsheet)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Insert"], "role": "TabItem"},
+        {"do": "press", "name": ["Attach file"], "role": "Button", "then": {"see": ["Browse this computer", "OneDrive"]}},
+        {"do": "yours", "text": "Choose where the file is, then the file."}
+      ],
+      "how": "In the email, choose Insert, Attach file, then Browse this computer.",
+      "source": "reader",
+      "checked": "page",
+      "needs": "an email you are writing"
+    },
+    {
+      "id": "outlook.schedule",
+      "do": "Send this email later",
+      "say": [
+        "(schedule|delay) [this|the|my|sending this|sending the] (email|mail|message|send)",
+        "send (this|it|the email|this email) (later|tomorrow|tomorrow morning|at a later time|at another time|on monday|in the morning)",
+        "schedule send"
+      ],
+      "steps": [
+        {"do": "press", "name": ["More send options", "More options for send"], "role": "Button", "then": {"see": ["Schedule send"]}},
+        {"do": "yours", "text": "Choose Schedule send, pick a time, then Send."}
+      ],
+      "how": "In the email, choose the arrow next to Send, then Schedule send. Pick a time, then Send.",
+      "source": "schedule",
+      "checked": "part",
+      "needs": "an email you are writing",
+      "wrong": "It is not there for POP and IMAP accounts.",
+      "undo": "Open it in Drafts and choose Cancel send.",
+      "asks": "You pick the time and choose Send yourself."
+    },
+    {
+      "id": "outlook.print",
+      "do": "Print this email",
+      "say": [
+        "print [out] (this|the|it|that) [email|mail|message|one] [out]",
+        "(show|open) [me] [the] (print view|print preview) [of this email]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem", "unless": {"see": ["Print"]}},
+        {"do": "press", "name": ["Print"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "On the Home tab, choose Print. Check the printer and the pages, then choose Print yourself.",
+      "source": "print",
+      "checked": "page",
+      "needs": "an email selected"
+    },
+    {
+      "id": "outlook.folder-new",
+      "do": "Make a new mail folder",
+      "say": [
+        "(make|create|add) [me] [a|another] [new] [mail|email] (folder|subfolder)",
+        "new [mail|email] (folder|subfolder)"
+      ],
+      "steps": [
+        {"do": "yours", "text": "Right-click your email address at the left, choose Create new folder, type a name and press Enter."}
+      ],
+      "how": "Right-click your email address at the left and choose Create new folder. For one inside another, right-click the folder and choose Create new subfolder.",
+      "source": "folder",
+      "checked": "page"
+    },
+    {
+      "id": "outlook.view-day",
+      "do": "See a day in the calendar",
+      "say": [
+        "(show|see|open|view|give) [me] [the|a|my] [whole|full|entire] (day|daily) [view] [in (the|my) calendar]",
+        "(switch|change|go) [the|my] [calendar] [to|to the|to a] (day|daily) view",
+        "(whole|full|entire) (day|daily) [view]",
+        "(day|daily) view"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem"},
+        {"do": "press", "name": ["Day"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "In the calendar, choose Day on the Home tab.",
+      "source": "calendar",
+      "checked": "page",
+      "needs": "the calendar open"
+    },
+    {
+      "id": "outlook.view-work-week",
+      "do": "See a work week in the calendar",
+      "say": [
+        "(show|see|open|view|give) [me] [the|a|my] [whole|full|entire] (work week|working week|workweek) [view] [in (the|my) calendar]",
+        "(switch|change|go) [the|my] [calendar] [to|to the|to a] (work week|working week|workweek) view",
+        "(whole|full|entire) (work week|working week|workweek) [view]",
+        "(work week|working week|workweek) view"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem"},
+        {"do": "press", "name": ["Work week", "Work Week"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "In the calendar, choose Work week on the Home tab.",
+      "source": "calendar",
+      "checked": "page",
+      "needs": "the calendar open"
+    },
+    {
+      "id": "outlook.view-week",
+      "do": "See a week in the calendar",
+      "say": [
+        "(show|see|open|view|give) [me] [the|a|my] [whole|full|entire] (week|weekly) [view] [in (the|my) calendar]",
+        "(switch|change|go) [the|my] [calendar] [to|to the|to a] (week|weekly) view",
+        "(whole|full|entire) (week|weekly) [view]",
+        "(week|weekly) view"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem"},
+        {"do": "press", "name": ["Week"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "In the calendar, choose Week on the Home tab.",
+      "source": "calendar",
+      "checked": "page",
+      "needs": "the calendar open"
+    },
+    {
+      "id": "outlook.view-month",
+      "do": "See a month in the calendar",
+      "say": [
+        "(show|see|open|view|give) [me] [the|a|my] [whole|full|entire] (month|monthly) [view] [in (the|my) calendar]",
+        "(switch|change|go) [the|my] [calendar] [to|to the|to a] (month|monthly) view",
+        "(whole|full|entire) (month|monthly) [view]",
+        "(month|monthly) view"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "TabItem"},
+        {"do": "press", "name": ["Month"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "In the calendar, choose Month on the Home tab.",
+      "source": "calendar",
+      "checked": "page",
+      "needs": "the calendar open"
+    },
+    {
+      "id": "outlook.week-start",
+      "do": "Choose the first day of the week",
+      "say": [
+        "(start|begin) [the|my] week on (monday|sunday|saturday)",
+        "+change((first day of the week|start of the week))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "TabItem"},
+        {"do": "press", "name": ["Calendar settings", "Calendar Settings"], "role": "Button", "then": {"see": ["Show the first day of the week as:"]}},
+        {"do": "yours", "text": "Under Show the first day of the week as, choose the day, then Save."}
+      ],
+      "how": "In the calendar, on the View tab, choose Calendar settings. Choose the first day of the week, then Save.",
+      "source": "calendar",
+      "checked": "page",
+      "needs": "the calendar open"
+    },
+    {
+      "id": "outlook.time-zone",
+      "do": "Show a second time zone in the calendar",
+      "say": [
+        "(add|show|see) [me] (a|a second|another|a new) time zone [in (the|my) calendar]",
+        "(show|see) (two|both) time zones"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "TabItem"},
+        {"do": "press", "name": ["Calendar settings", "Calendar Settings"], "role": "Button", "then": {"see": ["Add time zone"]}},
+        {"do": "yours", "text": "Choose Add time zone, pick one, then Save."}
+      ],
+      "how": "In the calendar, on the View tab, choose Calendar settings, Add time zone. Pick one, then Save.",
+      "source": "calendar",
+      "checked": "page",
+      "needs": "the calendar open"
+    },
+    {
+      "id": "outlook.contact",
+      "do": "Start a new contact",
+      "say": [
+        "(make|create|add|new) [me] [a|an] [new] contact"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+N", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+N in People. Fill it in, then Save.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "People open"
+    },
+    {
+      "id": "outlook.contact-list",
+      "do": "Start a new contact list",
+      "say": [
+        "(make|create|add|new) [me] [a|an] [new] (contact list|mailing list|distribution list|contact group|group of contacts)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+L", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+L in People. Fill it in, then Save.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "People open"
+    },
+    {
+      "id": "outlook.shortcuts",
+      "do": "See all keyboard shortcuts",
+      "say": [
+        "+open((keyboard shortcuts|shortcuts|shortcut list|list of shortcuts|hotkeys))",
+        "what are the [keyboard] (shortcuts|hotkeys)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Slash", "then": {"unsure": true}}
+      ],
+      "how": "Press the ? key.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "outlook.message-list",
+      "do": "Change rows, preview and grouping of the mail list",
+      "say": [
+        "+change((message list|mail list|email list|list of emails|density|preview text|conversation view))",
+        "+on((preview text|conversation view|message preview))",
+        "+off((preview text|conversation view|message preview))",
+        "(group|ungroup|stop grouping) [the|my] (emails|messages|mail) [by|into] (conversation|conversations)",
+        "(fit|squeeze|get|show|put) more (emails|mails|messages|mail) (on|onto|in) [the|one|my] (screen|page|list)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "TabItem"},
+        {"do": "press", "name": ["View settings", "View Settings"], "role": "Button", "then": {"see": ["Accounts", "Mail"]}},
+        {"do": "press", "name": ["Mail"], "role": "TabItem"},
+        {"do": "press", "name": ["Message List", "Message list"], "role": "TabItem", "then": {"see": ["How many rows should each message use?", "Do you want to show preview text?"]}},
+        {"do": "yours", "text": "Choose what you want, then Save."}
+      ],
+      "how": "On the View tab, choose View settings, Mail, Message List. Set the rows, the preview text and the grouping, then Save.",
+      "source": "list",
+      "checked": "page"
+    },
+    {
+      "id": "outlook.colors",
+      "do": "Give mail from someone its own color",
+      "say": [
+        "+open((conditional formatting))",
+        "(use|add|make|set up) [a] conditional formatting [rule]",
+        "(color|colour|highlight) (emails|mail|messages) (from|by) (someone|a sender|a person|my boss)",
+        "(show|make) (emails|mail|messages) from (someone|a sender|my boss) (in|have) (another|a different|a|its own) (color|colour)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "TabItem"},
+        {"do": "press", "name": ["View settings", "View Settings"], "role": "Button", "then": {"see": ["Accounts", "Mail"]}},
+        {"do": "press", "name": ["Mail"], "role": "TabItem"},
+        {"do": "press", "name": ["Conditional Formatting", "Conditional formatting"], "role": "TabItem", "then": {"see": ["Add rule", "Your conditional formatting rules for"]}},
+        {"do": "yours", "text": "Choose Add rule, set who it is for and the color, then Save."}
+      ],
+      "how": "On the View tab, choose View settings, Mail, Conditional Formatting. Choose Add rule, set the condition and the look, then Save.",
+      "source": "colors",
+      "checked": "page"
+    }
+  ]
+}

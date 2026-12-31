@@ -83,7 +83,7 @@ public partial class Popup
         }
         return null;
     }
-    string Page(string text,Action open){Later(open);return text==""?"Here it is.":text;}
+    string Page(string text,Action open){Later(()=>{panel?.Leave(true);open();});return text==""?"Here it is.":text;}
     // A window that opens now would stand in front of the answer. The request ends first.
     async void Later(Action run){
         try{for(int i=0;i<100 && session!=null;i++)await Task.Delay(50);}catch(Exception){return;}
@@ -93,6 +93,7 @@ public partial class Popup
         Ask(new(null,0,null,false,Own:own),45);
         Later(()=>{
             if(windowsOpen.Own!=own)return;
+            panel?.Leave(true); // It would stand over the card.
             SetMini(true); // The button is on the small bar. Behind the open menu nobody would find it.
             Notice("",own.Text,own.Button,()=>{if(windowsOpen.Own!=own)return;DropWindowsQuestion();Caption(own.Run());});
         });
@@ -159,7 +160,7 @@ public partial class Popup
                 Set(next);Remember(()=>w.Get()==next,()=>Set(was));
                 return Done(next==""?$"“{w.Name}” is empty now.":$"I’ll answer like this now: {next}");
             }
-            case ButtonRow b:Later(()=>{b.Run();panel?.Refresh();});return "";
+            case ButtonRow b:Later(()=>{if(b.Leaves)panel?.Leave(true);b.Run();panel?.Refresh();});return "";
         }
         return null;
     }

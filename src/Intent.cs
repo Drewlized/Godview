@@ -114,7 +114,7 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
         if(partial && kind!="app")return new("chat");
         // A question about an action, or a report of one, never performs it.
         if(kind is not ("chat" or "see" or "search") && !(kind=="system" && value.ToLowerInvariant() is "time" or "date") &&
-           SpokenRepair.IsConversation(text))return new("chat");
+           (SpokenRepair.IsConversation(text) || PlainSpeech.Talk(text)))return new("chat");
         // Reuse the checked view executor. The model can nominate descriptive
         // words, never a destination URL, an element ID or click coordinates.
         if(kind=="link")return new("view","visible-link:"+Desktop.SupportedTitle(text,value));

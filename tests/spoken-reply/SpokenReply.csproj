@@ -12,6 +12,7 @@
     <Compile Include="MadeUpVoice.cs"/>
     <Compile Include="$(Godview)/src/SpokenRepair.cs"/>
     <Compile Include="$(Godview)/src/SpokenDictation.cs"/>
+    <Compile Include="$(Godview)/src/PlainSpeech.cs"/>
     <Compile Include="$(Godview)/src/StopRequest.cs" Condition="Exists('$(Godview)/src/StopRequest.cs')"/>
     <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
   </ItemGroup>

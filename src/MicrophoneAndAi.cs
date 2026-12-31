@@ -51,9 +51,10 @@ public partial class Popup
             Remember(()=>Task.FromResult(Back()));
             return $"I changed your microphone from {now}% to {next}% in Windows. Other apps hear the change too.";
         }
-        if(clicked || next<now)return Do();
-        // Other apps use this level too, and anybody in the room could ask. Louder needs the click, quieter is harmless.
-        string ask=$"Set your microphone to {next}%? It is at {now}% in Windows, and other apps hear the change too.";
+        if(clicked || next<now && next>=Math.Min(now,MicLevel.Lowest))return Do();
+        // Other apps use this level too, and anybody in the room could ask. Louder needs the click, quieter is harmless
+        // until Godview can’t hear “put it back” anymore.
+        string ask=$"Set your microphone to {next}%? It is at {now}% in Windows, and other apps hear the change too."+(next<now?" I may not hear you then.":"");
         AskOwn(new(ask,"Set it",true,Do));
         return ask;
     }
@@ -83,7 +84,7 @@ public partial class Popup
         if(bytes==0)return null;
         string text=$"The {name} AI isn’t on this PC yet. It’s a download of {bytes/1e9:F1} GB. Until it’s here, I keep the AI I have.";
         // The button is on the small bar. Behind the open menu nobody would find it.
-        WhenFree(()=>{SetMini(true);Notice("",text,"Get it",()=>FetchAi(profile,size));},overNote:true);
+        WhenFree(()=>{panel?.Leave(true);SetMini(true);Notice("",text,"Get it",()=>FetchAi(profile,size));},overNote:true);
         return text;
     }
     void ChangedAi(string profile,string size,string next)=>Remember(()=>{
