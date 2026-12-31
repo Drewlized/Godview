@@ -200,7 +200,7 @@ public partial class Popup
                 return LongerJobs.On && !check && WholeJob.Several(q)?await WholeTurn(q,target,token,traceId):await Operate(q,target,token,traceId);
         }
         if(intent.Kind=="chat" && request==0 && Suggest(q,target,null) is string near)return near;
-        string? picture=null;
+        string? picture=null;Task<bool>? before=null;
         if(intent.Kind=="see" || Live && intent.Kind=="chat" && ChatNeedsWindow(q) && Desktop.Viewable(target))
         {
             if(!Live && request!=1 && Navigate.IsChecked!=true)await Review(q,"Use a local snapshot of “"+Desktop.Name(target)+"”?","Read window",token);
@@ -225,15 +225,17 @@ public partial class Popup
                     !VisualMemory.PointCurrent(anchor,Now) || !Desktop.Current(frame))
                     return "The view or provider changed. Please point again.";
             }
-            else if(Live && moments.Near(target,observedAt,observedAt) is {} snapshot && Desktop.Current(snapshot)){
+            // An earlier picture can show a sign-in page that is gone by now. What may go to the online AI is taken fresh.
+            else if(Live && !brain.OnlineVision && moments.Near(target,observedAt,observedAt) is {} snapshot && Desktop.Current(snapshot)){
                 picture=snapshot.Image;
             }
             if(picture==null){
+                before=brain.Before(target,token);if(before!=null)await before;
                 try{picture=await Task.Run(()=>Operator.Capture(target),token).WaitAsync(TimeSpan.FromSeconds(4),token);}
                 catch(Exception)when(intent.Kind=="chat" && !token.IsCancellationRequested){}
             }
         }
-        var looked=picture==null?null:brain.Judge(target,false,token);
+        var looked=picture==null?null:brain.Judge(target,false,token,before);
         Task<string> Asked(CancellationToken stop)=>brain.Ask(q,picture,s=>{if(!token.IsCancellationRequested){LookBegan();Answer.Text=s;Caption(s);spoken.Push(s);}},stop,looked);
         string told=await Looking(q,true,Asked,s=>s,token,screen:picture!=null);
         return picture==null && request==0?await OrLookUp(q,told,token):told;

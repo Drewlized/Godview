@@ -393,6 +393,7 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         if(!LongerJobs.On && MouseWords.Read(Actions.CommandText(goal))!=null)
             return new Proposal("stop","Double-click, right-click and drag are switched off. Turn on “Drag, draw and longer jobs” in Settings first.",0,0);
         if(pointer && steps.Count!=0)return new Proposal("done","I clicked where you pointed.",0,0);
+        var before=brain.Before(h,token);
         var observed=await Task.Run(()=>
         {
             string tree;
@@ -452,7 +453,7 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
                     TabStep(goal,seen.Items,steps.Count) is {} local)direct=local with { View=seen.View };
                 token.ThrowIfCancellationRequested();
                 if(direct==null)
-                    try { Took.Note("no control has that name");image=Capture(h);Took.Note("window copied"); } catch(InvalidOperationException e) { unseen=e.Message; }
+                    try { Took.Note("no control has that name");if(before!=null)Task.WaitAny([before],token);image=Capture(h);Took.Note("window copied"); } catch(InvalidOperationException e) { unseen=e.Message; }
                     // Windows refuses to copy a locked or protected desktop.
                     catch(System.ComponentModel.Win32Exception) { unseen="Windows did not allow a picture of this window."; }
             }
@@ -463,7 +464,7 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         },token).WaitAsync(TimeSpan.FromSeconds(7),token);
         token.ThrowIfCancellationRequested();
         observedCallback?.Invoke();
-        var looked=brain.Judge(h,false,token); // At once, because the person may be in another window before the AI has an answer.
+        var looked=brain.Judge(h,false,token,before); // At once, because the person may be in another window before the AI has an answer.
         string lines=LongerJobs.On && job!=null && WholeJob.Several(goal)?await Desktop.ReadPage(h,token):"";
         job?.Saw(LongTask.Mark(observed.tree,observed.image,observed.seen.Facts));job?.Shown(observed.tree,h);if(LongerJobs.On)job?.Read(h,Desktop.Name(h),lines==""?observed.tree:lines,DraftEvidence.Filter,goal);
         string? earlier=job?.Picture;

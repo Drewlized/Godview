@@ -74,6 +74,8 @@ internal static class ScreenReader
     static readonly ControlType[] kinds=[ControlType.Text,ControlType.Button,ControlType.SplitButton,ControlType.Hyperlink,ControlType.CheckBox,ControlType.RadioButton,ControlType.TabItem,ControlType.ListItem,
         ControlType.TreeItem,ControlType.MenuItem,ControlType.Edit,ControlType.ComboBox,ControlType.Image,ControlType.ProgressBar,ControlType.Slider,ControlType.DataItem,ControlType.HeaderItem,ControlType.Window];
     static ScreenNotes.Control[] Controls(IntPtr window,CancellationToken token){
+        // The first answer of a browser is empty, and then nobody knows which words belong to a password. Out of time counts as not read.
+        if(Desktop.Browser(window))Desktop.AwaitPage(window,token,frames:false);
         var cache=new CacheRequest{AutomationElementMode=AutomationElementMode.None};
         foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty,AutomationElement.IsPasswordProperty,AutomationElement.HelpTextProperty,
             AutomationElement.IsDialogProperty,TogglePattern.ToggleStateProperty,SelectionItemPattern.IsSelectedProperty,ValuePattern.ValueProperty})cache.Add(p);
