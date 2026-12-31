@@ -27,10 +27,12 @@ internal sealed record MenuWalk(string Keys,string Menu,string Entry)
         (ProgramAct.Tool,"eraser")=>new("TPE","Tools","Eraser"),
         (ProgramAct.Tool,"pencil")=>new("TPN","Tools","Pencil"),
         (ProgramAct.Tool,"bucket fill")=>new("TPB","Tools","Bucket Fill"),
+        (ProgramAct.Entry,var key)=>MenuWords.Gimp(key),
         (ProgramAct.Menu,var name)=>name switch{"filters"=>new("R","Filters",""),"file" or "edit" or "select" or "view" or "image" or "layer" or "colors" or "tools" or "windows" or "help"=>new(name[..1].ToUpperInvariant(),char.ToUpperInvariant(name[0])+name[1..],""),_=>null},
         _=>null};
     /// <summary>VLC tells the names of its entries once a menu is open. They also say whether it plays: the entry is Pause while it does and Play while it doesn't.</summary>
-    internal static MenuWalk[] Vlc(ProgramAct act)=>act switch{
+    internal static MenuWalk[] Vlc(ProgramAct act,string text="")=>act switch{
+        ProgramAct.Entry=>MenuWords.Vlc(text),
         ProgramAct.Pause=>[new("L","Playback","pause")],ProgramAct.Play=>[new("L","Playback","play")],
         ProgramAct.StopPlaying=>[new("L","Playback","stop")],ProgramAct.NextItem=>[new("L","Playback","next")],ProgramAct.PreviousItem=>[new("L","Playback","previous")],
         // Without a video only the window itself can fill the screen.
@@ -102,7 +104,7 @@ public static partial class Desktop
 
     /// <summary>Programs whose buttons have no names. Null when this program or request is not one of them.</summary>
     static ProgramWay? PlanMenuWalk(ProgramWay way,string process)=>process switch{
-        "vlc" when MenuWalk.Media(way.Command.Act)=>way,
+        "vlc" when MenuWalk.Media(way.Command.Act) || way.Command.Act==ProgramAct.Entry && MenuWords.Vlc(way.Command.Text).Length>0=>way,
         "gimp-3" when MenuWalk.Gimp(way.Command)!=null && EnglishGimp()=>way,
         _=>null};
     [DllImport("kernel32.dll")] static extern ushort GetUserDefaultUILanguage();
@@ -173,7 +175,7 @@ public static partial class Desktop
         if(act==ProgramAct.Playlist && PlaylistShown(way.Handle))return "The playlist is already open.";
         string title=Name(way.Handle);
         string answer="I couldn’t find that in VLC’s menus.";
-        foreach(var walk in MenuWalk.Vlc(act)){
+        foreach(var walk in MenuWalk.Vlc(act,way.Command.Text)){
             var before=OpenMenus(way.Process);
             PressChord(way.Handle,way.Process,new("Alt+"+walk.Keys,walk.Keys[0],Alt:true),ct,guard);
             nint menu=0;AutomationElement[] items=[];
