@@ -33,7 +33,7 @@ public static partial class Desktop{
         if(a.TryGetCurrentPattern(ValuePattern.Pattern,out var v)){
             if(((ValuePattern)v).Current.IsReadOnly)return false;
         }else if(a.Current.ControlType!=ControlType.Edit && ProcessName(pid) is not ("notepad" or "winword" or "wordpad"))return false;
-        if(a.TryGetCurrentPattern(TextPattern.Pattern,out var pattern) && ((TextPattern)pattern).GetSelection().Any(r=>r.GetText(1).Length>0))return false;
+        if(HasSelection(a)==true)return false;
         if(look)return true; // Only asked whether the cursor is in a text box.
         var keys=text.SelectMany(ch=>new[]{Key(0,4,ch),Key(0,6,ch)}).ToArray();
         ct.ThrowIfCancellationRequested();RequireFocus(h);
