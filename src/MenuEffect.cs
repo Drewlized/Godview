@@ -28,6 +28,9 @@ internal static class MenuEffect
     internal static bool WindowFirst(string label,string menu)=>Regex.IsMatch(MenuRequest.Label(label),"^(?:save (?:as|a copy|a copy as|copy as|(?:image|picture|link|page|video|audio|file|document) as)|find and replace)$") ||
         MenuRequest.Label(label)=="replace" && MenuRequest.Label(menu) is "edit" or "search";
 
+    /// <summary>A menu whose entries are windows, pages, places or an order, so its name does nothing to them.</summary>
+    internal static bool OnlyShows(string menu)=>Views.IsMatch(menu) || Order.IsMatch(menu) || Player.IsMatch(menu) || Regex.IsMatch(menu,"^(?:format|main(?: menu)?)$");
+    internal static bool Lasting(string menu)=>Lasts.IsMatch(menu) || Regex.IsMatch(menu,@"^(?:set|erase|empty|assign|apply|convert|send|move|copy|export|save|import|restore|replace)\b");
     /// <summary>The entry could change something, or it can't be told that it doesn't.</summary>
     /// <param name="label">The entry as the program shows it, with its dots.</param>
     /// <param name="menus">The menus it is in, outermost first, as far as they are known.</param>

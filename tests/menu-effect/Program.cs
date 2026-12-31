@@ -31,7 +31,18 @@ Check(!(bool)one.GetValue(null)!, "the switch for named entries is off");
 string[][] named = [["Image", "Flip Horizontally"], ["Image", "Rotate 180º"], ["Format", "Bold"], ["Format", "Center"]];
 string[][] still = [["Edit", "Delete"], ["File", "Send"], ["File", "Print"], ["Account", "Buy credits"], ["Edit", "Broken"], ["File", "Share"], ["Sheet", "Hide Sheet"], ["Tools", "Reset"], ["File", "Close without saving"], ["Account", "Change password"], ["Server", "Leave Server"], ["Tools", "Run Macro"], ["Account", "Sign out"]];
 foreach (var way in named.Concat(still)) Check(Asks(way), string.Join(" > ", way) + " asks while the switch is off");
+// The menu above decides: "History" under "Clear" is gone afterwards.
+string[][] acting = [["Clear", "History"], ["Delete", "History"], ["Delete", "Bookmarks"], ["Delete", "Comments"], ["Remove", "Extensions"], ["Remove", "Header"], ["Reset", "Toolbars"],
+    ["Move to", "Downloads"], ["Move to", "Favorites"], ["Move to", "History"], ["Move to", "Music"], ["Send to", "Downloads"], ["Send to", "Documents"], ["Add to", "Favorites"],
+    ["Copy to", "Pictures"], ["Export to", "Documents"], ["Save to", "Desktop"], ["Set as", "Desktop background"], ["Edit", "Clear", "History"], ["File", "Send to", "Downloads"], ["Clear", "View", "History"],
+    ["Clear", "Copy"], ["Remove", "Select all"], ["Import", "Bookmarks"], ["\u0002get rid of", "Comments"], ["Delete", "Comments..."]];
+foreach (var way in acting) Check(Asks(way), string.Join(" > ", way) + " asks for the menu above, switch off");
+bool Within(string entry, string menu) => (bool)needs.Invoke(null, [entry, "", Ask([entry], ""), menu])!;
+Check(Within("History", "Clear") && Within("Downloads", "Send to") && !Within("History", "View"), "an entry that was named alone asks for the menu it was found in");
+Check(!(bool)needs.Invoke(null, ["Edit", "", Ask(["Edit", "Clear", "History"], ""), ""])! == !Asks(["Edit"]), "the way there is judged by itself");
 one.SetValue(null, true);
+foreach (var way in acting) Check(Asks(way), string.Join(" > ", way) + " asks for the menu above, switch on");
+Check(!Asks(["New", "Folder"]), "New > Folder goes at once with the switch");
 foreach (var way in named) Check(!Asks(way), string.Join(" > ", way) + " goes at once with the switch");
 foreach (var way in still) Check(Asks(way), string.Join(" > ", way) + " still asks with the switch");
 Check(Asks(["Image", "Flip Horizontally"], "", true), "what the model guessed still asks with the switch");

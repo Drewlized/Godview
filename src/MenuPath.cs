@@ -75,7 +75,22 @@ public static partial class Desktop
         !MenuEffect.WindowFirst(label,ask?.Point==null?ask?.Steps[0]??"":"") && (LastingEffect(MenuRequest.Label(label)) || LastingEffect(label) || UnclearCommand("MenuItem",label)) || MenuCheck.Lasting(label);
     /// <summary>Whether an entry is asked about: when it lasts, when the model only guessed it, and when it could change something. What opens or shows goes at once.</summary>
     static bool MenuNeedsYes(string label,string agreed,MenuRequest? ask=null,string menu="")=>agreed!=label &&
-        (MenuLasts(label,ask) || agreed!=MenuRequest.Way && ask!=null && (ask.Guessed || !NamedAtOnce.Covers(label,ask) && MenuEffect.Changes(label,ask.Steps[..^1].Append(menu),ask.App)));
+        (MenuLasts(label,ask) || agreed!=MenuRequest.Way && ask!=null && (ask.Guessed || MenuAbove(label,ask,menu)!="" || !NamedAtOnce.Covers(label,ask) && MenuEffect.Changes(label,ask.Steps[..^1].Append(menu),ask.App)));
+    /// <summary>The menu above this entry that does something to what is chosen in it: "History" under "Clear" is gone, "Downloads" under "Send to" gets a file. "" when there is none.</summary>
+    static string MenuAbove(string label,MenuRequest ask,string menu="")
+    {
+        // Only what stands above it: on the way there the menu itself is still ahead. Alone, the first step is the entry.
+        var above=ask.Steps[..^1].TakeWhile(s=>MenuRequest.Fits(s,label)<2);
+        if(menu!="" && (ask.Steps.Length>1 || menu!=ask.Steps[0]) && MenuRequest.Fits(menu,label)<2)above=above.Append(menu);
+        return above.Select(m=>m.TrimStart(MenuRequest.Own)).FirstOrDefault(m=>!m.StartsWith('@') && MenuActs(m))??"";
+    }
+    static bool MenuActs(string menu)
+    {
+        string name=MenuRequest.Label(menu);
+        if(name=="" || MenuEffect.OnlyShows(name))return false;
+        // "New" and "Insert" keep the rule of their own entries. What they make goes away with one Undo or is asked about there.
+        return LastingEffect(menu) || LastingEffect(name) || MenuEffect.Lasting(name) || menuDoes.IsMatch(name) || !Regex.IsMatch(name,"^(?:insert|new|create)$") && menuMoves.IsMatch(name);
+    }
     /// <summary>The question before such an entry, or the reason why its yes no longer counts. Null when it can be chosen.</summary>
     static MenuAnswer? MenuHold(string entry,string shown,string agreed,MenuThing thing,MenuThing? was,string where="",string menu="",string title="",MenuRequest? ask=null,string next="")
     {

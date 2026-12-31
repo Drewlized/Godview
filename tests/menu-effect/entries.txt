@@ -93,3 +93,10 @@ asks | New > Text Document
 asks | Create shortcut
 opens | View > Hidden items
 opens | Open in new tab
+# What the menu above does counts, whatever the entry is called.
+opens | File > Open Recent > downloads
+opens | Help > Documentation
+opens | Tools > Clipboard > History
+opens | Favorites > Downloads
+opens | Insert > Special Character
+opens | @more > Downloads
