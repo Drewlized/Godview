@@ -59,8 +59,8 @@ internal sealed unsafe class Pc:IDisposable{
         if(front==0 || !GetWindowRect(front,out var w))return false;
         // An ordinary maximized window fills a display that has no taskbar. It has a title bar, a game hasn't.
         if(IsZoomed(front) && (GetWindowLongW(front,-16)&0xC00000)==0xC00000)return false;
-        // The desktop itself fills the display too.
-        if(ClassOf(front,name) is "Progman" or "WorkerW" or "Shell_TrayWnd" or "XamlExplorerHostIslandWindow")return false;
+        // The desktop itself fills the display too, and so can the Start menu.
+        if(ClassOf(front,name) is "Progman" or "WorkerW" or "#32769" or "Windows.UI.Core.CoreWindow" or "Shell_TrayWnd" or "XamlExplorerHostIslandWindow")return false;
         var s=new Screen{Size=sizeof(Screen)};if(!GetMonitorInfoW(MonitorFromWindow(front,2),ref s))return false;
         return w.L<=s.All.L && w.T<=s.All.T && w.R>=s.All.R && w.B>=s.All.B;
     }
