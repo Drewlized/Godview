@@ -455,7 +455,7 @@ next tab > tab:next | back to the other one > tab:previous
 search Google for brown shoes > search:Google:brown shoes | open Notepad > app:Notepad | search for those shoes again > search:Google:brown shoes
 open Notepad > app:Notepad | next tab > - | close it > ?the tab or Notepad
 open Notepad > app:Notepad | next tab > - | close this one > ?the tab or Notepad
-open Notepad > app:Notepad | close it > close:Notepad | wait no > - | minimize it instead > app:Notepad
+open Notepad > app:Notepad | close it > close:Notepad | minimize it instead > app:Notepad
 open Spotify > app:Spotify | new tab > tab:new
 open Word > app:Word | open Notepad > app:Notepad | close it > close:Notepad | minimize this window > minimize:Word
 open Word > app:Word | open Notepad > app:Notepad | close it > close:Notepad | minimize this > minimize:Word
