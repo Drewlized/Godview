@@ -20,8 +20,18 @@ internal unsafe class LabelSurface:F.Form {
     [DllImport("gdi32.dll")]static extern bool DeleteObject(nint obj);
     [DllImport("gdi32.dll")]static extern bool DeleteDC(nint dc);
     protected override bool ShowWithoutActivation=>true;
-    protected override F.CreateParams CreateParams{get{var c=base.CreateParams;c.ExStyle|=0x080800A0;return c;}}
+    protected override F.CreateParams CreateParams{get{var c=base.CreateParams;c.ExStyle|=0x080800A8;return c;}}
+    // Nothing drawn here may take the keyboard away from the program the person works in. A form with TopMost set
+    // takes the focus when WinForms shows it, so the style above says top-most (8) and the property stays off.
+    // 0x46 is WM_WINDOWPOSCHANGING, 0x21 WM_MOUSEACTIVATE.
+    protected override void WndProc(ref F.Message m){
+        if(m.Msg==0x46 && m.LParam!=0){int at=nint.Size*2+16;Marshal.WriteInt32(m.LParam,at,Marshal.ReadInt32(m.LParam,at)|0x10);}
+        if(m.Msg==0x21){m.Result=3;return;}
+        base.WndProc(ref m);
+    }
     internal static bool Reduced;
+    /// <summary>Displays with a full-screen game or film. Captions stay off them.</summary>
+    internal static Rectangle[] Quiet=[];
     readonly F.Timer pulse=new(){Interval=15};
     nint dc,bits,prior;
     Point location;
@@ -31,7 +41,7 @@ internal unsafe class LabelSurface:F.Form {
     internal LabelSurface(){
         Text="Godview words"; // Never shown. Always left out of captures.
         AutoScaleMode=F.AutoScaleMode.None;FormBorderStyle=F.FormBorderStyle.None;
-        ShowInTaskbar=false;TopMost=true;StartPosition=F.FormStartPosition.Manual;
+        ShowInTaskbar=false;StartPosition=F.FormStartPosition.Manual;
         pulse.Tick+=(_,_)=>{if(!PaintLayer())Hide();};
         VisibleChanged+=(_,_)=>{if(!Visible){pulse.Stop();Free();}};
     }
@@ -146,7 +156,7 @@ internal unsafe class LabelSurface:F.Form {
     }
     // Position a small cached glyph in physical screen pixels. No caption easing
     // here. The desktop motion planner has already eased the hotspot.
-    protected bool ShowGlyph(Bitmap image,Point where){
+    protected bool ShowGlyph(Bitmap image,Point where,byte alpha=255){
         if(dc==0){
             extent=image.Size;
             dc=CreateCompatibleDC(0);
@@ -157,7 +167,7 @@ internal unsafe class LabelSurface:F.Form {
             if(prior==0){Free();return false;}
         }
         Point origin=Point.Empty;
-        var blend=new Blend{Alpha=255,Format=1};
+        var blend=new Blend{Alpha=alpha,Format=1};
         if(!UpdateLayeredWindow(Handle,0,ref where,ref extent,dc,ref origin,0,ref blend,2)){
             Hide();Free();return false;
         }

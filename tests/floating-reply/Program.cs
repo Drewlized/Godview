@@ -49,13 +49,13 @@ foreach(double scale in new[]{1,1.25,1.5,2,3})foreach(var look in new[]{S.Trail,
     Check(S.Crisp(scale)*S.Font%2<.001 && Math.Abs(S.Crisp(scale)/scale-1)<.06 && (S.RowHeight(em)-S.Baseline(em))*2==S.RowHeight(em)-(int)Math.Round(S.Capital*em),"even text size, and capitals in the middle of a line, "+at);
     Check(Math.Abs(m.Size.Height-em*(S.Row+2*look.Top))<=2 && Math.Abs(m.Size.Width-rows[0].Width-2*look.Side*em)<=1,"the background is only as big as the words need, "+at);
     Check(m.At(0).Radius==0 && m.At(look.Appear).Radius>m.Radius*.99,"the circle grows, "+at);
-    Check(Math.Abs(m.Written-look.Appear-Short.Length*1000/look.Letters)<1,"writing speed, "+at);
+    Check(Math.Abs(m.Written-m.Begins-Short.Length*1000/look.Letters)<1,"writing speed, "+at);
     double last=-1;bool ahead=true,forward=true,inside=true;
-    for(double t=look.Appear;t<m.Written;t+=5){
+    for(double t=m.Begins;t<m.Written;t+=5){
         var a=m.At(t);forward&=a.Circle.X>=last;last=a.Circle.X;
-        double part=(t-look.Appear)/(m.Written-look.Appear);
+        double part=(t-m.Begins)/(m.Written-m.Begins);
         ahead&=m.Ink(0,Math.Min(1,part+.03),t)==0 && a.Circle.X>=m.Text(0).X+rows[0].Width*part-.01 && Math.Abs(a.Circle.Y-m.Size.Height/2)<.01;
-        inside&=!look.Slides || a.Circle.X+a.Core/2<=a.Plate.Right+.01;
+        inside&=!look.Slides || a.Circle.X<=a.Plate.Right && a.Plate.Right<=m.Size.Width+.01;
     }
     Check(ahead && forward && inside,"the circle runs beside the words, ahead of the letters, "+at);
     var rest=m.At(m.Quiet-look.Shrink-1);
@@ -63,7 +63,7 @@ foreach(double scale in new[]{1,1.25,1.5,2,3})foreach(var look in new[]{S.Trail,
         Check(Math.Abs(rest.Circle.X-m.Radius-rest.Plate.Right-S.Gap*em)<2*scale && Math.Abs(rest.Plate.Width-m.Size.Width)<.1 && rest.Core<.01,"it slides out, closes and rests beside the plate, "+at);
         double most=Enumerable.Range(0,400).Max(i=>m.At(m.Written+look.Leave+look.Settle*i/400d).Circle.X);
         Check(most>rest.Circle.X+.3 && most+m.Radius<=m.Size.Width+m.Room,"it swings a little too far and stays inside its window, "+at);
-        Check(m.At(m.Written+look.Leave*.5).Neck>.3 && m.At(m.Written+look.Leave+1).Neck==0,"the neck stretches and snaps, "+at);
+        Check(m.At(m.Written+look.Leave*.4).Neck>.3 && m.At(m.Written+look.Leave+1).Neck==0,"the neck stretches and snaps, "+at);
     }else Check(Math.Abs(rest.Circle.X-m.Text(0).X-rows[0].Width-S.Ahead*em)<.01 && rest.Neck==0,"it rests at the last letter, "+at);
     Check(rest.Radius>m.Radius*.99 && m.At(m.Quiet+1).Radius==0 && m.Ink(0,1,m.Leaves-1)==1 && m.Leaves>=m.Quiet,"it shrinks and the text stays, "+at);
     Check(m.At(m.Leaves-1).Wiped==0 && Math.Abs(m.At(m.Leaves+look.Wipe/2).Wiped-.5)<.01 && m.At(m.Ends).Wiped==1,"then it is wiped, "+at);
@@ -71,7 +71,7 @@ foreach(double scale in new[]{1,1.25,1.5,2,3})foreach(var look in new[]{S.Trail,
     var many=new ReplyMotion(ReplyText.Pages(Long,Wid*scale,t=>Wide(t)*scale)[0],scale,look,look.Letters);
     foreach(var x in new[]{m,many}){
         var prior=x.At(0);double worst=0;double step=2*42/look.Letters;
-        for(double t=step;t<x.Leaves;t+=step){var a=x.At(t);worst=Math.Max(worst,Math.Max(ReplyTrip.Distance(a.Circle,prior.Circle),Math.Abs(a.Plate.Width-prior.Plate.Width)));prior=a;}
+        for(double t=step;t<x.Leaves;t+=step){var a=x.At(t);worst=Math.Max(worst,Math.Max(ReplyTrip.Distance(a.Circle,prior.Circle),prior.Plate.Width==0?0:Math.Abs(a.Plate.Width-prior.Plate.Width)));prior=a;}
         Check(worst<x.Size.Width*.07+6*scale,$"no jumps, {at}: {worst:0.0} of {x.Size.Width:0}");
         for(double t=0;t<x.Ends;t+=7)if(x.NextChange(t) is var next && next>t+8 && next<x.Leaves)
             Check(x.At(t).Circle==x.At(next-1).Circle && x.At(t).Plate==x.At(next-1).Plate && x.At(t).Radius==x.At(next-1).Radius,"nothing changes while the timer sleeps");
@@ -80,11 +80,22 @@ foreach(double scale in new[]{1,1.25,1.5,2,3})foreach(var look in new[]{S.Trail,
     for(int n=0;n<=many.Letters;n+=9)Check(Math.Abs(many.LettersAt(many.TimeOf(n))-n)<=1,"time and letters agree "+n);
     var still=new ReplyMotion(rows,scale,look,42,true);
     Check(still.At(0).Plate.Size==still.Size && still.Ink(0,1,0)==1 && still.At(0).Radius==0 && still.At(still.Leaves).Wiped==1 && still.Ends==still.Leaves && still.Quiet==0,"without animations it simply appears and goes");
-    var grown=new ReplyMotion(rows,scale,look,42,false,10);Check(grown.Ink(0,.2,look.Appear)==1 && grown.Ink(0,.9,look.Appear)==0,"letters that were there stay when the reply grows");
+    var grown=new ReplyMotion(rows,scale,look,42,false,10);Check(grown.Ink(0,.2,grown.Begins)==1 && grown.Ink(0,.9,grown.Begins)==0,"letters that were there stay when the reply grows");
 }
 {
     var fast=S.Trail.At(2);Check(fast.Letters==84 && fast.Travel==250 && S.Trail.At(double.NaN)==S.Trail && S.Trail.At(99)==fast,"the speed changes every movement, within limits");
     Check(S.Trail is {Letters:42,Fade:240,Turn:160,Rest:1200,Shrink:100,Wipe:180,Travel:500,Arc:.14,Circle:.86,Tail:5,Line:.16} && S.Trail.Plate.A==0,"Trail has the chosen values");
+    // The approved page "Floating reply styles". Both looks are finished: a change here needs a new yes.
+    Check(S.Trail is {Appear:200,Core:.33,Rim:.1,Arrow:350,Ring:400,Side:.15,Top:.1} && S.Trail.Dot==S.Dark && S.Trail.Text==S.Dark && S.Trail.Halo==Color.White && S.Trail.Stroke==Color.FromArgb(255,46,126),"Trail looks as approved");
+    Check(S.Ink is {Appear:120,Opens:250,Letters:57,Fade:30,Turn:120,Rest:1000,Shrink:100,Wipe:150,Travel:450,Arc:.14,Arrow:350,Ring:400} && S.Ink.Leave+S.Ink.Settle==650 && S.Ink.Leave==230,"Ink moves as approved");
+    Check(S.Ink is {Circle:.84,Open:.77,RingOut:1.33,Tail:0,Rim:0,Corner:.84,Side:.6,Top:.18,Line:.18} && S.Ink.Text==Color.White && S.Ink.Dot.ToArgb()==Color.Black.ToArgb() && S.Ink.Stroke==Color.FromArgb(255,210,63) && S.Gap==.45 && S.Overshoot==.14,"Ink looks as approved");
+    {
+        var rows=ReplyText.Pages(Short,Wid,Wide)[0];var m=new ReplyMotion(rows,1,S.Ink,57);double em=S.Font;var a=m.At(S.Ink.Appear);var o=m.At(S.Ink.Appear+200);
+        Check(a.Core<.01 && a.Plate.Width==0 && Math.Abs(a.Radius-m.Radius)<.01,"it arrives as a plain black circle");
+        Check(Math.Abs(o.Radius*2-1.33*em)<.01 && Math.Abs(o.Core-.77*em)<.01 && Math.Abs(o.Circle.X-o.Radius)<.01,"it opens into the ring, where the plate will begin");
+        Check(Math.Abs(m.At(m.Begins).Plate.Height-m.Size.Height)<.5 && Math.Abs(m.At(m.Written).Radius-m.Radius*1.12)<.01,"the plate grows out of it, and the circle gets smaller while it writes");
+        double far=m.At(m.Written+350).Circle.X,rest=m.At(m.Written+650).Circle.X;Check(Math.Abs(far-rest-.14*em)<.01 && Enumerable.Range(0,650).All(i=>m.At(m.Written+i).Circle.X<=far+.01),"it goes a little too far and comes back");
+    }
     Check(S.Ink.Plate.ToArgb()==Color.FromArgb(255,0,0,0).ToArgb(),"Ink is solid black");
 }
 // The way to the text
@@ -106,6 +117,10 @@ foreach(var (work,scale) in new[]{(one,1d),(one,1.5),(left,1.5),(new Rectangle(1
     Size size=new((int)(420*scale),(int)(110*scale));
     var free=ReplyPlace.Choose(work,size,scale,null,[],[])!.Value;
     Check(work.Contains(free) && Math.Abs(free.Left+free.Width/2-work.Left-work.Width/2)<=1 && free.Bottom<work.Bottom,"low in the middle of its display "+work);
+    int room=(int)(31*scale),words=size.Width-room;
+    int Off(Rectangle r)=>Math.Abs(2*r.Left+words-2*work.Left-work.Width);
+    Check(ReplyPlace.Choose(work,size,scale,null,[],[],null,null,room) is {} exact && work.Contains(exact) && Off(exact)<=1,"the words are centered, not the words with the circle beside them");
+    Check(ReplyPlace.Choose(work,size,scale,null,[],[],place=>Off(place)<=1?2:0,null,room) is {} stays && Off(stays)<=1,"a little behind the words does not move them out of the middle");
     var bar=new Rectangle(free.Left+50,free.Top+20,200,120);
     Check(ReplyPlace.Choose(work,size,scale,null,[bar],[]) is {} beside && work.Contains(beside) && !beside.IntersectsWith(bar),"never over the small bar");
     var random=new Random(3);

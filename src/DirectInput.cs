@@ -7,7 +7,10 @@ using System.Threading;
 using System.Windows.Automation;
 namespace DrewOrbit;
 public static partial class Desktop{
+    // "Insert a table" asks for a table. It is not the words "a table". Quotation marks keep the words.
+    internal static bool InsertsThing(string q)=>Regex.IsMatch(Actions.CommandText(q),@"(?i)^insert (?:(?:an?|another|one|the|some|new|blank|empty|small|big|\d+) )*(?:tables?|pictures?|images?|photos?|charts?|graphs?|diagrams?|shapes?|text ?box(?:es)?|(?:\w+ )?(?:rows?|columns?|cells?)|(?:page|section|line|column) breaks?|page numbers?|(?:hyper)?links?|comments?|headers?|footers?|footnotes?|endnotes?|bookmarks?|equations?|formulas?|symbols?|slides?|(?:work)?sheets?|watermarks?|captions?|table of contents|video|audio|emojis?)(?: (?:here|now|please|(?:above|below|before|after|with|from|to the) .{1,80}))?[.!]?$");
     internal static string? Dictated(string q){
+        if(InsertsThing(q))return null;
         var m=Regex.Match(Actions.CommandText(q),@"(?i)^(?:type|dictate|insert)(?: this text| the following| here| this:)?[: ,]+(.{1,800})$");
         if(!m.Success)return null;
         string text=m.Groups[1].Value.Trim();
@@ -17,7 +20,7 @@ public static partial class Desktop{
         if(Regex.IsMatch(text,@"(?i)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|^(?:this|that|it|something|here)$|\b(?:in|into|on) (?:the |this |my )?(?:\w+ ){0,2}(?:field|editor|box|document|notepad|browser|bar)\b|\band (?:then|click|send|press|submit|hit)\b"))return null;
         return text;
     }
-    internal static bool InsertFocused(IntPtr h,string text,CancellationToken ct,bool look=false){
+    internal static bool InsertFocused(IntPtr h,string text,CancellationToken ct,bool look=false,Action<string>? tell=null){
         if(h==0 || GetForegroundWindow()!=h)return false;
         var pid=Check(h);
         if(ProcessName(pid) is "explorer" or "searchhost" or "searchapp" or "startmenuexperiencehost")return false;
@@ -30,13 +33,14 @@ public static partial class Desktop{
         if(a.TryGetCurrentPattern(ValuePattern.Pattern,out var v)){
             if(((ValuePattern)v).Current.IsReadOnly)return false;
         }else if(a.Current.ControlType!=ControlType.Edit && ProcessName(pid) is not ("notepad" or "winword" or "wordpad"))return false;
-        if(a.TryGetCurrentPattern(TextPattern.Pattern,out var pattern) && ((TextPattern)pattern).GetSelection().Any(r=>r.GetText(1).Length>0))return false;
+        if(HasSelection(a)==true)return false;
         if(look)return true; // Only asked whether the cursor is in a text box.
         var keys=text.SelectMany(ch=>new[]{Key(0,4,ch),Key(0,6,ch)}).ToArray();
+        var before=tell==null?null:BoxText(a,text.Length);
         ct.ThrowIfCancellationRequested();RequireFocus(h);
         if(!InWindow(h,a) || !Automation.Compare(a,AutomationElement.FocusedElement))throw Error("Focus changed before typing.");
         if(!PutInto(h,a,text))Send(keys);
-        return true;
+        tell?.Invoke(TypedSeen(a,before,text.Length,ct));return true;
     }
     // Windows 11's Notepad turns letters into other letters when many keys arrive at once, even eight of them. Its box
     // takes the whole text as one message, which replaces what is selected, as typing would. Other apps get keys.
@@ -51,7 +55,7 @@ public static partial class Desktop{
     }
     [StructLayout(LayoutKind.Sequential)] struct FocusInfo{public int Size,Flags;public IntPtr Active,Focus,Capture,Menu,MoveSize,Caret;public int Left,Top,Right,Bottom;}
     [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread,ref FocusInfo info);
-    internal static bool AccessibleClick(IntPtr h,Pointing? anchor,CancellationToken ct){
+    internal static bool AccessibleClick(IntPtr h,Pointing? anchor,CancellationToken ct,Action<string>? tell=null){
         if(anchor==null || h!=anchor.Window)return false;
         ct.ThrowIfCancellationRequested();Check(h);anchor.CheckClick(h);
         var p=anchor.Cursor;
@@ -72,7 +76,7 @@ public static partial class Desktop{
         var current=CurrentHit();
         if(current==null || !Automation.Compare(el,current) || current.Current.Name!=title || current.Current.BoundingRectangle!=rect || current.Current.ControlType!=kind)return false;
         ct.ThrowIfCancellationRequested();anchor.CheckClick(h);
-        AnnounceIndependent(p,ct);
+        AnnounceIndependent(p,ct,area:rect);
         ct.ThrowIfCancellationRequested();anchor.CheckClick(h);
         // UIA pattern lookup can block. Resolve it before the final hit and queue checks.
         SelectionItemPattern? selection=null;
@@ -87,9 +91,14 @@ public static partial class Desktop{
         if(hit==null || !Automation.Compare(el,hit) || hit.Current.Name!=title || hit.Current.BoundingRectangle!=rect ||
             hit.Current.ControlType!=kind || hit.Current.IsPassword || !hit.Current.IsEnabled || hit.Current.IsOffscreen)return false;
         RequireFocus(h);anchor.CheckClick(h);ct.ThrowIfCancellationRequested();
-        if(kind==ControlType.Edit){el.SetFocus();return el.Current.HasKeyboardFocus;}
-        if(selection!=null)selection.Select();
-        else invocation!.Invoke();
+        string named=title.Length>0?"“"+ShortTitle(title)+"”":"that box";
+        if(kind==ControlType.Edit){el.SetFocus();tell?.Invoke("The cursor is in "+named+".");return el.Current.HasKeyboardFocus;}
+        if(selection!=null){
+            selection.Select();
+            // A choice that opens something may be gone at once.
+            bool chosen=true;if(tell!=null)chosen=Until(()=>{try{return selection.Current.IsSelected;}catch(ElementNotAvailableException){return true;}},400,ct);
+            tell?.Invoke(chosen?"Selected "+named+".":"I pressed "+named+", but it isn’t selected.");
+        }else{invocation!.Invoke();tell?.Invoke("Pressed "+named+".");}
         return true;
     }
 }

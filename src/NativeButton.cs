@@ -39,6 +39,22 @@ public static partial class Desktop {
             throw Error("Windows did not acknowledge the button. It may have activated. I did not retry.");
         return true;
     }
+    // Some programs, such as OBS and LibreOffice, answer a press only when the window or menu it opened is closed again.
+    // What opened is the answer then.
+    static void PressThrough(IntPtr host,Action press,CancellationToken token){
+        GetWindowThreadProcessId(host,out var pid);
+        var before=WindowsOfProcess(pid);
+        // Said stop before it began: then nothing is pressed.
+        var work=Task.Run(press,token);
+        while(true){
+            bool opened=!IsWindowEnabled(host) || WindowsOfProcess(pid).Except(before).Any();
+            // A tooltip can come up too. A press that failed still gets a moment to say so.
+            try{if(work.Wait(opened?200:30))return;}catch(AggregateException e){System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(e.InnerException??e);}
+            if(!opened && !token.IsCancellationRequested)continue;
+            _=work.ContinueWith(t=>_=t.Exception,TaskContinuationOptions.OnlyOnFaulted);
+            token.ThrowIfCancellationRequested();return;
+        }
+    }
     // Titled windows of one thread. Tooltips and menus have no title bar.
     static HashSet<IntPtr> Dialogs(uint thread){
         var found=new HashSet<IntPtr>();

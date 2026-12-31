@@ -118,7 +118,7 @@ try{
     try{
         $build=dotnet publish DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o app
         if($LASTEXITCODE){$build | Select-String 'error' | Select-Object -First 20 | Out-Host;throw 'Build failed'}
-        Copy-Item app/DrewOrbit.exe app/chrome.exe   # GODVIEW knows a browser by its program name.
+        Copy-Item app/Godview.exe app/chrome.exe   # GODVIEW knows a browser by its program name.
         $log=@()
         powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/MakeSpeech.ps1" -Lines "$PSScriptRoot/$Set.txt" -Out (Join-Path $work 'speech')
         if($LASTEXITCODE){throw 'No speech was made'}

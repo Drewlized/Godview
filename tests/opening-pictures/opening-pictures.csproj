@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Draws the openings and the menu styles with Windows' own drawing on the processor and measures the pictures. Needs Windows, no graphics card. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>../../src/app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="System.Drawing;System.Windows.Forms" />
+    <Compile Include="../../src/Openings.cs;../../src/OpeningLogo.cs;../../src/OpeningPainter.cs;../../src/OpeningScore.cs;../../src/MenuDrawing.cs;../../src/MenuOverlay.cs;../../src/OwnOverlay.cs;../../src/HiddenCover.cs;../../src/OpeningStage.cs;../../src/OpeningPace.cs;../../src/CardUse.cs;../../src/OpeningSound.cs;../../src/OpeningLooks.cs;../../src/LookPicks.cs" />
+    <EmbeddedResource Include="../../src/Openings.hlsl" LogicalName="Openings.hlsl" />
+    <EmbeddedResource Include="../../src/openings.jpg" LogicalName="openings.jpg" />
+    <PackageReference Include="Vortice.DirectComposition" Version="3.8.3" />
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
+  </ItemGroup>
+</Project>

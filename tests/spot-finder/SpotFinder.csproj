@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- Cutting a picture needs Windows. The arithmetic of the parts runs anywhere. -->
+    <TargetFramework Condition="'$(OS)'=='Windows_NT'">net10.0-windows</TargetFramework>
+    <UseWindowsForms Condition="'$(OS)'=='Windows_NT'">true</UseWindowsForms>
+    <DefineConstants Condition="'$(OS)'=='Windows_NT'">$(DefineConstants);PICTURES</DefineConstants>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs;../../src/SpotParts.cs"/>
+    <Compile Include="../../src/SpotFinder.cs" Condition="'$(OS)'=='Windows_NT'"/>
+  </ItemGroup>
+</Project>

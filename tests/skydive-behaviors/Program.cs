@@ -15,7 +15,7 @@ void Check(string id,bool ok,string what){used.Add(id);if(ok)passed++;else{faile
 void Gap(string id,bool works,string what){used.Add(id);if(works)closed++;else gaps++;Console.WriteLine($"{(works?"NOW ":"GAP ")} {id} {what}");}
 
 string folder=Path.GetFullPath(args.Length>0?args[0]:".");
-string dll=Path.Combine(folder,"DrewOrbit.dll");
+string dll=Path.Combine(folder,"Godview.dll");
 // Types that touch WPF need its assemblies, even though no window is made.
 string shared=Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(object).Assembly.Location)!,"..","..","Microsoft.WindowsDesktop.App",Environment.Version.ToString()));
 string[] places=[folder,args.Length>1?Path.GetFullPath(args[1]):shared,shared];
