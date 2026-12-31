@@ -16,7 +16,7 @@ public static partial class Desktop
     /// <summary>The person said yes to exactly this control. It is looked up again, and a changed one is never used.</summary>
     internal sealed record Decision(IntPtr Window,string Goal,string Kind,string Name,Rectangle Box,Point? Spot=null);
     /// <summary>Several things fit equally well. Order: best guess first.</summary>
-    internal sealed record Doubt(IntPtr Window,string Goal,Candidate[] Things,int[] Order,ChoiceClues Clues,long At);
+    internal sealed record Doubt(IntPtr Window,string Goal,Candidate[] Things,int[] Order,ChoiceClues Clues,long At){internal object[] Held=[];internal RiskyPress?[] Picks=[];}
     static volatile Doubt? doubt;
     static volatile Decision? decided;
     static (IntPtr Window,Rectangle Box,long At)? lastUsed;
@@ -110,8 +110,20 @@ public static partial class Desktop
         var picked=BestChoice.Pick(things,clues);
         if(picked.Sure && !ask)return matches[picked.Order[0]];
         question=picked.Question;
-        doubt=new(view.Window,goal,things,picked.Order,clues,Environment.TickCount64);
+        doubt=new(view.Window,goal,things,picked.Order,clues,Environment.TickCount64){Held=[..matches]};
         return null;
+    }
+    /// <summary>Keeps the first two controls of the question as they are now, so a yes presses that one at once. A long list isn't read again.</summary>
+    internal static void HoldPicks(Doubt asked)
+    {
+        if(asked.Held.Length!=asked.Things.Length || asked.Picks.Length>0)return;
+        var picks=new RiskyPress?[asked.Things.Length];string title=Name(asked.Window);var page=CurrentPage(asked.Window);
+        foreach(int n in asked.Order.Take(2))
+            try{
+                if(asked.Held[n] is not Item item || asked.Things[n].Lasting || LastingEffect(asked.Things[n].Name))continue;
+                picks[n]=new(asked.Window,asked.Things[n].Name,asked.Things[n].Box,asked.Things.Length>1,title,page,item.Kind=="Hyperlink"?Val(item.Element):null,RowOf(item.Element),item){Pick=true};
+            }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){}
+        asked.Picks=picks;
     }
     static bool Guarded(Item i)=>new[]{Named(i),i.Label}.Distinct().Any(l=>LastingEffect(l) && !BestChoice.Harmless(l)) || UnclearCommand(i.Kind,i.Label);
     static string Leads(Item item)
@@ -227,7 +239,7 @@ public static partial class Desktop
 // Dispatcher-owned. One best guess, an arrow on it, and a yes or no. Numbers are only shown when the person asks for them.
 public partial class Popup
 {
-    sealed record OpenPick(Candidate[] Things,int[] Order,int At,ChoiceClues Clues,Func<int,CancellationToken,int,Task<string>> Do,long Asked,long Until);
+    sealed record OpenPick(Candidate[] Things,int[] Order,int At,ChoiceClues Clues,Func<int,CancellationToken,int,Task<string>> Do,long Asked,long Until){internal long Until{get;set;}=Until;}
     OpenPick? pick;
     // "No, the other one" answers the question, so it isn't a correction of the request before it.
     partial void AnswerPick(string words,ref string prior){
@@ -277,16 +289,24 @@ public partial class Popup
     // label ("click settings"), and a made-up sentence must never count as the person's own.
     async Task<string> AskDoubt(Desktop.Doubt found,string goal,string? intended,List<string> steps,List<string> pressed,LongTask job,CancellationToken now,int id)
     {
-        long asked=job.Now;
+        long asked=job.Now;Task held=Task.CompletedTask;
         // Save, delete and the like go through the usual approval below, which never presses them by itself. A question first would only be a second one.
         if(found.Things.All(t=>Desktop.LastingEffect(t.Name)))return await Use(found.Order[0],now,id);
+        // It was pressed a moment ago, after a yes. Asking about it once more would go round in a circle.
+        if(found.Things[found.Order[0]] is {Name.Length:>0} done && pressed.Contains(done.Name) && !Operator.Sequence(goal)){HistoryComplete(id);return "Clicked “"+BestChoice.Short(done.Name,44)+"”.";}
+        // Read while the person reads the question. It takes no time from the answer.
+        held=Task.Run(()=>Desktop.HoldPicks(found));
         return AskPick(found.Things,found.Order,0,found.Clues,Use);
         async Task<string> Use(int n,CancellationToken token,int trace){
             job.Waited(asked);asked=job.Now;
             var thing=found.Things[n];
             if(!Desktop.Viewable(found.Window))return "That window isn’t available anymore.";
             Desktop.Decide(new(found.Window,found.Goal,thing.Kind,thing.Name,thing.Box,thing.Kind==""?new Point(thing.Box.Left+thing.Box.Width/2,thing.Box.Top+thing.Box.Height/2):null));
-            try{Attach(2);return await Operate(goal,found.Window,token,trace,intended,done:steps,before:pressed,going:job);}
+            try{
+                await Task.WhenAny(held,Task.Delay(700,token));
+                var pick=held.IsCompletedSuccessfully && found.Picks.Length>n?found.Picks[n]:null;
+                Attach(2);return await Operate(goal,found.Window,token,trace,intended,done:steps,before:pressed,going:job,risk:pick);
+            }
             finally{Desktop.Decide(null);}
         }
     }

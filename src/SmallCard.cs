@@ -34,7 +34,7 @@ public partial class Popup
         SyncCard();
     }
     void FillCard(string title,string text,int lifetime){
-        heardOpen=null;cardAction=null; // Another card ends the question.
+        heardOpen=null;cardAction=null;yesCard=false; // Another card ends the question.
         CloseNews();
         startCard=null;
         CardTitle.Text=title;CardTitle.ToolTip=title;
@@ -64,7 +64,10 @@ public partial class Popup
         Input.Clear();
         if(Desktop.Typing.Open)_=FinishTyping();else ShowBox(false);
     }
-    void CardActionClick(object s,RoutedEventArgs e){var action=cardAction;ClearCard(invoking:true);action?.Invoke();}
+    void CardActionClick(object s,RoutedEventArgs e){var action=cardAction;ClearCard(invoking:true);
+        // The click brought this card to the front. The window from before is the one the answer is about.
+        previous=Desktop.TargetOrSeen(previous);GiveBackFront(previous);
+        action?.Invoke();}
     void CaptionClick(object s,MouseButtonEventArgs e){
         if(HideSetupLine())return;
         if(mode==4 || PillText.ToolTip is not string {Length:>SmallBar.Caption} full)return;

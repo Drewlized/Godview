@@ -59,7 +59,7 @@ public partial class Popup
         secondLook=true;
         try{
             var open=Review(q,text,button,token);
-            if(Live){CodeHint.Text="Say “yes” or “no”";Caption(text);}
+            if(Live){CodeHint.Text=YesHint();Caption(text);}
             await open;
         }finally{secondLook=false;}
     }
@@ -67,11 +67,12 @@ public partial class Popup
     // "Yes" answers this question. Both recognizers must hear it, as for "approve this step".
     bool AnswersSecondLook(string words,float[] samples,CancellationToken token)
     {
-        if(!secondLook || mode!=4 || reviewCode==0 || WindowsControl.YesNo(Actions.CommandText(words)) is not bool agreed)return false;
+        if(!secondLook && !plainReview || mode!=4 || reviewCode==0 || WindowsControl.YesNo(Actions.CommandText(words)) is not bool agreed)return false;
         if(!agreed){EndTurn();State(1,"Listening");Caption("Okay. Nothing was changed.");return true;}
         // Another app's sound could be the one saying yes.
-        if(!TrustsVoice(samples,SpeakerFilter.Enabled)){CodeHint.Text=ClickHint;return true;}
+        if(!TrustsVoice(samples,SpeakerFilter.Enabled)){CodeHint.Text=ClickHint;Caption(ClickHint);return true;}
         if(samples.Length>=4800)_=CheckReview("approve this step",HeardYes(Refine(samples,token)),reviewCode,token);
+        else Caption("That was too short for me. Say yes once more.");
         return true;
     }
     static async Task<string> HeardYes(Task<string> decode)

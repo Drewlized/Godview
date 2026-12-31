@@ -15,7 +15,7 @@ public partial class Popup
         DropWindowsQuestion();secondLook=true;
         try{
             var open=Review(goal,text,button,token);
-            if(Live){CodeHint.Text="Say “yes” or “no”";Caption(text);}
+            if(Live){CodeHint.Text=YesHint();Caption(text);}
             await open;
         }finally{secondLook=false;}
     }

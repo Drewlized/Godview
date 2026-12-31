@@ -20,6 +20,7 @@ Set-Once 'Popup.cs' 'await TypedPaint();' 'await TalkFlow();'
 Set-Once 'Live.cs' 'string streaming=words,decoded="";' 'string streaming=words,decoded=words;'
 Set-Once 'VoiceTrust.cs' 'static bool SoundWithin(float[] audio,int late=0)=>' 'static bool SoundWithin(float[] audio,int late=0)=>false;static bool RealSoundWithin(float[] audio,int late=0)=>'
 Set-Once 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'public static IntPtr Target(IntPtr previous)=>TalkProbe.Window; static IntPtr RealTarget(IntPtr previous)'
+if(Test-Path "$work/WindowInMind.cs"){Set-Once 'WindowInMind.cs' 'internal static nint TargetOrSeen(nint before)' 'internal static nint TargetOrSeen(nint before)=>TalkProbe.Window; static nint RealTargetOrSeen(nint before)'}
 Set-Once 'Brain.cs' 'public Task Prepare()=>' 'public Task Prepare()=>Task.CompletedTask;Task RealPrepare()=>'
 # Only writes down when each part of a press began.
 Set-Once 'FastDesk.cs' 'bool key=step.Do==KnownDo.Key;' 'TalkProbe.Mark("may");bool key=step.Do==KnownDo.Key;'

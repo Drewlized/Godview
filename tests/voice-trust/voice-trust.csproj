@@ -11,7 +11,7 @@
   <ItemGroup>
     <Compile Include="$(Godview)/src/StepLog.cs"/><Compile Include="$(Godview)/src/HeardOnce.cs"/><Compile Include="$(Godview)/src/CloseName.cs"/><Compile Include="Program.cs"/>
     <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
-    <Compile Include="$(IntermediateOutputPath)VoiceTrust.cs"/>
+    <Compile Include="$(IntermediateOutputPath)VoiceTrust.cs"/><Compile Include="$(Godview)/src/SpokenYes.cs"/>
     <Compile Include="$(Godview)/src/AssistantAddress.cs"/>
     <Compile Include="$(Godview)/src/LateRequest.cs"/>
     <Compile Include="$(Godview)/src/CallbackFence.cs"/>
@@ -51,6 +51,7 @@
     <Compile Include="$(Godview)/src/MeantWeights.cs"/>
     <Compile Include="$(Godview)/src/BarStory.cs"/>
     <Compile Include="$(Godview)/src/CloseName.cs"/>
+    <Compile Include="$(Godview)/src/ClickMeaning.cs"/>
     <Compile Include="$(Godview)/src/WindowsSettings.cs"/>
     <EmbeddedResource Include="$(Godview)/src/settings.tsv" LogicalName="settings.tsv"/>
     <EmbeddedResource Include="$(Godview)/src/windows-problems.json" LogicalName="windows-problems.json"/>
@@ -119,6 +120,10 @@
       separate+=Cut("Live.cs","static bool AsksForSomething(")+"bool PastSettings(string? text,bool fromMic,int turn){WindowsOpen windowsAsked=new(null,0,null,false);"+popup.Substring(gate,close-gate).Replace("return;","return false;")+"}return true;}\n";
       // The real rules for a repeated request and for stray speech, beside the stand-ins that the other checks use.
       all+=Cut("Live.cs","internal static bool SuppressRepeat(").Replace("SuppressRepeat(","RealRepeat(")+Cut("Live.cs","internal static bool StraySpeech(").Replace("StraySpeech(","RealStray(")+Cut("Live.cs","static bool SameSound(")+Cut("Live.cs","async Task RecoverMissed(")+Cut("Live.cs","static bool ShortRequest(string text)=>")+Cut("Live.cs","async Task<bool> ReadOnceCounts(")+Cut("Live.cs","async Task<bool> StrayCounts(");
+      // The real rules for what closes a window and for what lasts, because they decide which questions a spoken yes may settle.
+      separate+=Cut("NamedWindows.cs","const string AllTabs=")+Cut("NamedWindows.cs","static bool ClosesTabs(")+"}\npublic static partial class Desktop{\n"+
+        Cut("WindowActions.cs","internal static string? CloseGoal(")+Cut("NamedWindows.cs","internal sealed record NamedWindow(")+Cut("NamedWindows.cs","internal static NamedWindow? NamedWindowGoal(")+"internal "+Cut("NamedWindows.cs","const string AllTabs=\"")+
+        Cut("Desktop.cs","internal static string Words(string s)")+Cut("Desktop.cs","internal static bool Sensitive(")+"}\nstatic class PhraseGuard{\n"+Cut("PhraseGuard.cs",@"static readonly Regex Words=new(@""\b(?:exit|dismiss|shut|history|forget|timers|reminders|alarms|countdowns|waiting)\b"",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);")+Cut("PhraseGuard.cs","internal static bool Lasting(");
       File.WriteAllText(Target,all+separate+"}\n");
     ]]></Code></Task>
   </UsingTask>

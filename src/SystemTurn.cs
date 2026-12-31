@@ -91,7 +91,7 @@ public partial class Popup
         Ask(new(null,0,null,false,Each:new(question,_=>{
             if(!trial.End())return Task.FromResult("The screen went back already. Ask again to try once more.");
             return Task.FromResult(keep()?"Kept.":"I couldn’t save it. It goes back when you restart.");
-        },Back:()=>{if(trial.End())back();return "Okay. The screen goes back.";})),19);
+        },Back:()=>{if(trial.End())back();return "Okay. The screen goes back.";},Harmless:true)),19);
         return question;
     }
 

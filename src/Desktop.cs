@@ -222,7 +222,7 @@ public static partial class Desktop
     public static IntPtr Target(IntPtr previous)
     {
         var h=GetForegroundWindow();
-        if(Candidate(h)) return h;
+        if(Candidate(h)) return lastFront=h;
         if(Candidate(previous)) return previous;
         return IntPtr.Zero;
     }

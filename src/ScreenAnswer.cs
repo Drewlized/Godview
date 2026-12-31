@@ -28,7 +28,7 @@ public partial class Popup
     void ObserveScreen(string words){
         if(!Live || check || standby || mode==4 || session!=null || brain.Online!=null)return;
         if(ScreenQuestion.About(words)==ScreenQuestion.Sort.No && !ScreenFollowUp(words))return;
-        var window=AskedWindow(words,Desktop.Target(previous),spokenPoint);
+        var window=AskedWindow(words,Desktop.TargetOrSeen(previous),spokenPoint);
         if(window==0 || readingScreen is {IsCompleted:false} || readingWindow==window && Now-readingAt<900)return;
         _=StartReading(window,live?.Token??default);
     }
@@ -98,7 +98,7 @@ public partial class Popup
     bool AnswerEarly(string words,CancellationToken token){
         string q=AssistantAddress.Body(words);
         if(check || !Live || standby || session!=null || mode==4 || attach!=0 || !brain.Ready || brain.Profile=="Gaming" || !AsksAboutScreen(q))return false;
-        var window=AskedWindow(q,Desktop.Target(previous),spokenPoint);
+        var window=AskedWindow(q,Desktop.TargetOrSeen(previous),spokenPoint);
         if(window==0)return false;
         string key=LivePlanner.Key(q);
         if(earlyAnswer is {} same && same.Key==key && same.Window==window && !same.Cancel.IsCancellationRequested)return true;

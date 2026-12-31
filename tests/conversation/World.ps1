@@ -3,15 +3,24 @@
 Copy-Item ($env:CONVERSATION_LIST ? $env:CONVERSATION_LIST : "$PSScriptRoot/conversations.txt") $work/conversations.txt
 if($env:CONVERSATION_LIST -and (Select-String -Quiet "^== " $env:CONVERSATION_LIST)){Move-Item $work/conversations.txt $work/long.txt}
 if(!$env:CONVERSATION_LIST){Copy-Item "$PSScriptRoot/long*.txt" $work}
+if(!$env:CONVERSATION_LIST -and (Test-Path "$work/SpokenYes.cs")){Copy-Item "$PSScriptRoot/yes-and-windows.txt" $work}
 if(!$env:CONVERSATION_LIST -and (Test-Path "$PSScriptRoot/fresh.txt")){Copy-Item "$PSScriptRoot/fresh.txt" $work}
 if(!$env:CONVERSATION_LIST -and (Test-Path "$work/PointTurn.cs")){Copy-Item "$PSScriptRoot/pointing.txt" $work}
 if(!$env:CONVERSATION_LIST -and (Test-Path "$work/ReplyChangeTurn.cs")){Copy-Item "$PSScriptRoot/answer.txt","$PSScriptRoot/talk.txt" $work}
 Copy-Item "$PSScriptRoot/../plain-answers/AnswerRules.cs" $work
 # The answers of the parts that are only imitated, in the words of the real ones, so the check of the answers sees them.
 Set-Stub 'Actions.cs' 'public static Reply Read()' 'return new(World.Now.Sound());'
-Set-Stub 'Scroll.cs' 'internal static string NavigateScroll(' 'token.ThrowIfCancellationRequested();SpokenProbe.Act(SpokenProbe.Nav(value));return value.Contains("top")||value.Contains("up")?"Scrolled up.":value.Contains("left")?"Scrolled left.":value.Contains("right")?"Scrolled right.":"Scrolled down.";'
+Set-Stub 'Scroll.cs' 'internal static string NavigateScroll(' 'token.ThrowIfCancellationRequested();if(World.Now.Focus!="")return "Stopped. No app window is selected.";SpokenProbe.Act(SpokenProbe.Nav(value));return value.Contains("top")||value.Contains("up")?"Scrolled up.":value.Contains("left")?"Scrolled left.":value.Contains("right")?"Scrolled right.":"Scrolled down.";'
 # A second stand-in goes in front of the plain one, so it is the one that counts.
-Set-Stub 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'return World.Now.Front;'
+Set-Stub 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'return World.Now.Held(previous);'
+# Which window has the front, and whose voice a sentence has, from update 7 on.
+Set-Stub 'EarlyLaunchTurn.cs' 'internal static bool ReturnTo(IntPtr h)' 'return World.Now.Return(h);'
+Set-Once 'HandOver.cs' 'internal static bool OwnFront()=>' 'internal static bool OwnFront()=>SpokenProbe.Window!=0?World.Now.OwnFront:'
+if(Test-Path "$work/WindowInMind.cs"){
+    Set-Stub 'WindowInMind.cs' 'internal static nint TargetOrSeen(nint before)' 'return World.Now.Seen(before);'
+    Set-Once 'WindowInMind.cs' 'internal static bool IsGuess(nint h)=>' 'internal static bool IsGuess(nint h)=>SpokenProbe.Window!=0?h!=0 && h==World.Now.Guessed && World.Now.Focus!="":'
+    Set-Stub 'SpokenYes.cs' 'SpokenYes.Voice Speaker(float[] samples)' 'return World.Who;'
+}
 Set-Stub 'Desktop.cs' 'public static string Name(IntPtr hwnd)' 'return World.Now.Title(hwnd);'
 Set-Stub 'Desktop.cs' 'public static bool Viewable(IntPtr h)' 'return World.Now.Visible(h);'
 Set-Stub 'Desktop.cs' 'public static IntPtr RequestedTarget(string q,IntPtr fallback)' 'return RequestedMonitor(q)==null?fallback:World.Now.FrontOn(World.Screen(q,fallback));'
@@ -67,4 +76,4 @@ if(Test-Path "$work/PointFiles.cs"){
     Set-Once 'ExplorerShell.cs' 'internal static bool FolderWindow(IntPtr h)=>' 'internal static bool FolderWindow(IntPtr h)=>SpokenProbe.Window!=0?World.Now.At(h)?.Folder!=null:'
     if(!$env:CONVERSATION_LIST){Copy-Item "$PSScriptRoot/pointing-files.txt" $work}
 }
-if(Test-Path "$work/ConversationTurn.cs"){[IO.File]::WriteAllText("$work/Flow.cs","#define CONVERSATION`n"+$point+[IO.File]::ReadAllText("$work/Flow.cs"))}
+if(Test-Path "$work/ConversationTurn.cs"){[IO.File]::WriteAllText("$work/Flow.cs","#define CONVERSATION`n"+$(if(Test-Path "$work/SpokenYes.cs"){"#define SPOKENYES`n"})+$point+[IO.File]::ReadAllText("$work/Flow.cs"))}

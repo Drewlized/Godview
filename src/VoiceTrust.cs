@@ -32,6 +32,7 @@ public partial class Popup
         clickTurns.RemoveWhere(x=>x<id-32);
         // With a profile, every final that gets this far has matched it.
         if(!TrustsVoice(audio,SpeakerFilter.Enabled))clickTurns.Add(id);
+        NoteSpeaker(id,audio);
     }
     // Push to talk. The answer is kept when the microphone closes, because readings stop
     // while the words are decoded.

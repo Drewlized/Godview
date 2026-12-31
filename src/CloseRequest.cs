@@ -49,6 +49,7 @@ public partial class Popup
         if(CloseRequest.Unclear(q)){Ask(new(null,0,null,false,CloseWhat:true),45);return CloseRequest.What;}
         if(Intent.IsDiscussion(q) || Desktop.CloseGoal(Actions.CommandText(q).ToLowerInvariant()) is not ("it" or "this" or "that" or "window" or "app"))return null;
         if(await Task.Run(()=>Desktop.FrontToClose(target),token).WaitAsync(TimeSpan.FromSeconds(4),token) is not {} window)return null;
+        if(AgreedTo(q))return await RunNamedWindow(new(new("close",window.Name,Sure:true),window,""),token);
         var ask=new NamedAsk(new("close",window.Name),window,Desktop.CloseQuestion(window.Name,1,false));
         if(Navigate.IsChecked!=true)await Review(q,ask.Question,"Continue",token);
         else{Ask(new(null,0,null,false,ask),45);return ask.Question;}

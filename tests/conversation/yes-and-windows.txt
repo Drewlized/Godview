@@ -1,0 +1,49 @@
+# What went wrong when a person really used it on 2026-12-31: a yes that did nothing, a close that asked, and no window
+# "selected" although several were in view. Events are described in World.cs.
+[just worked in]
+open display settings > path:ms-settings:display | scroll down > scroll:down | close it > close:Settings
+open Chrome > app:Google Chrome | open bluetooth settings > path:ms-settings:bluetooth | close it > close:Settings
+open Chrome > app:Google Chrome | open display settings > path:ms-settings:display | scroll down > scroll:down | scroll down > scroll:down | close this > close:Settings
+open Notepad > app:Notepad | open sound settings > path:ms-settings:sound | scroll up > scroll:up | can you close it > close:Settings
+[any wording]
+open display settings > path:ms-settings:display | close window settings > close:Settings
+open display settings > path:ms-settings:display | close the setting > close:Settings
+open display settings > path:ms-settings:display | please close the PC settings > close:Settings
+open display settings > path:ms-settings:display | !full Close windows settings. | close window settings > close:Settings
+close the spotifi window > ?Close Spotify | yes > close:Spotify
+close the banana window > ?don’t see an open window
+[yes over a video]
+!sound on | !voice near | close Chrome > ?Close Chrome | yes > close:Chrome
+!sound on | !voice near | !full close Chrome | close grown > ?Close Chrome | yes > close:Chrome
+!sound on | !voice unclear | close Chrome > ?Close Chrome | yes > ?once more | yes > close:Chrome
+!sound on | !voice unclear | close Chrome > ?Close Chrome | yes > ?once more | close Chrome > close:Chrome
+!sound on | !voice unclear | close Chrome > ?Close Chrome | say yes > ?once more | say yes > close:Chrome
+!sound on | !voice near | close Chrome > ?Close Chrome | no > - | yes > -
+!sound on | !voice far | close Chrome > ?Close Chrome | yes > ?click Yes | yes > ?click Yes | yes > ?click Yes
+!sound on | !voice unclear | close Chrome > ?Close Chrome | yes > ?once more | no > - | yes > -
+close Chrome > ?Close Chrome | say yes > close:Chrome
+close Chrome > ?Close Chrome | I said yes > close:Chrome
+[heard by one reader]
+close Chrome > ?Close Chrome | !full - | yes > close:Chrome
+close Chrome > ?Close Chrome | !full uh | yes > close:Chrome
+close Chrome > ?Close Chrome | !full - | no > - | yes > -
+!sound on | !voice unclear | close Chrome > ?Close Chrome | !full - | yes > ?once more | yes > close:Chrome
+[a risky yes keeps its click]
+!sound on | !voice near | turn off the wifi > ?Wi-Fi | yes > ?Turn Wi-Fi off
+!sound on | !voice unclear | turn off bluetooth > ?Bluetooth | yes > ?Turn Bluetooth off
+!sound on | !voice near | !full delete the note | delete the boat > ?click Yes | yes > ?click Yes | yes > ?click Yes
+!full delete the note | delete the boat > ?Say yes or no
+[GODVIEW's own window in front]
+open display settings > path:ms-settings:display | !focus own | scroll down > scroll:down | close it > close:Settings
+open Notepad > app:Notepad | !focus own | close it > close:Notepad
+!full close Chrome | close grown > ?All tabs | <click> > close:Chrome
+[nothing selected, three screens]
+!screens 3 | !on Chrome 1 | !on Word 3 | !pointer 2 | !leaves on | open Notepad > app:Notepad | close it > close:Notepad | !pointer 3 | scroll down > scroll:down
+!screens 3 | !on Word 3 | !pointer 3 | !focus none | !gone Chrome | !focus none | scroll down > scroll:down | maximize it > maximize:Chrome/maximize:Word
+!screens 3 | !on Word 3 | !pointer 3 | !leaves on | close Chrome > ?Close Chrome | yes > close:Chrome | close this window > ?Do you mean Word on your right screen | yes > close:Word
+!screens 3 | !on Word 3 | !pointer 3 | !leaves on | close Chrome > ?Close Chrome | yes > close:Chrome | close this window > ?Do you mean Word | no > -
+!screens 3 | !on Word 3 | !pointer 1 | !leaves on | close Chrome > ?Close Chrome | yes > close:Chrome | close this window > ?Do you mean Notepad on your left screen
+!screens 3 | !pointer 3 | !leaves on | close Chrome > ?Close Chrome | yes > close:Chrome | close Spotify > close:Spotify
+!screens 3 | !pointer 3 | !leaves on | close Chrome > ?Close Chrome | yes > close:Chrome | minimize Word > minimize:Word
+!screens 3 | !pointer 3 | !leaves on | close Chrome > ?Close Chrome | yes > close:Chrome | press enter > ?No window is selected
+!screens 3 | !pointer 3 | !leaves on | close Chrome > ?Close Chrome | yes > close:Chrome | type hello > ?No window is selected

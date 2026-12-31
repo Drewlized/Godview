@@ -21,12 +21,28 @@ internal sealed class World
     internal static long Shift;
     internal static long Ticks=>Environment.TickCount64+Interlocked.Read(ref Shift);
     internal readonly List<Win> All=[];
+    // "" while a window of the person's is in front, "own" while a card of GODVIEW's is, "none" while nothing is.
+    internal string Focus="";internal bool Leaves;internal int Mouse=1,LastScreen=1;internal nint Guessed,Last;
+    // As Windows tells it to Desktop.Target and Desktop.TargetOrSeen.
+    internal nint Held(nint previous){if(Focus==""){if(At(Front) is {} f)LastScreen=f.Screen;return Front;}return At(previous)!=null?previous:0;}
+    internal bool OwnFront=>Focus=="own";
+    internal bool Return(nint h){if(At(h) is not {} w)return false;Raise(w);Focus="";return true;}
+#if SPOKENYES
+    internal nint Seen(nint previous){
+        if(Focus==""){Guessed=0;return Held(previous);}
+        if(Last!=0)previous=Last;
+        if(At(previous) is {Min:false}){if(previous!=Guessed)Guessed=0;return previous;}
+        Guessed=WindowInMind.Choose([..All.Select(w=>new WindowInMind.Seen(w.H,w.Screen,new((w.Screen-1)*1920,0,900,700),new((w.Screen-1)*1920,0,1920,1080),w.Min))],Mouse,LastScreen);
+        return Guessed!=0?Guessed:Held(previous);
+    }
+    internal static SpokenYes.Voice Who;
+#endif
     internal int Screens=2;nint next=100;
     internal World(){Add("Chrome","chrome",1,true);Add("Notepad","notepad",1);Add("Word","winword",1);Add("Spotify","spotify",2);}
     Win Add(string app,string process,int screen,bool browser=false){var w=new Win(++next,app,process,screen,browser);All.Add(w);return w;}
     internal Win? At(nint h)=>All.FirstOrDefault(w=>w.H==h);
     internal nint Front=>All.FirstOrDefault(w=>!w.Min)?.H??0;
-    internal string Title(nint h)=>At(h) is {} w?w.Page+" - "+(w.Browser?"Google Chrome":w.App):"";
+    internal string Title(nint h)=>At(h) is {} w?w.App=="Settings"?w.App:w.Page+" - "+(w.Browser?"Google Chrome":w.App):"";
     internal bool Visible(nint h)=>At(h) is {Min:false};
     internal bool Browser(nint h)=>At(h)?.Browser==true;
     internal nint FrontOn(int screen)=>All.FirstOrDefault(w=>!w.Min && w.Screen==screen)?.H??throw new InvalidOperationException("Choose a visible app on Display "+screen+" first.");
@@ -66,7 +82,13 @@ internal sealed class World
     internal void Raise(Win w){w.Min=false;All.Remove(w);All.Insert(0,w);}
     internal void Lower(Win w){All.Remove(w);All.Add(w);}
 #if CONVERSATION
-    internal Desktop.WindowFact? Fact(nint h)=>At(h) is {} w?new(w.H,(uint)w.H,w.Process,w.Process,w.App,w.Browser,w.Min,w.Max,w.Screen,Screens,w.Area):null;
+    internal Desktop.WindowFact? Fact(nint h)=>At(h) is {} w?new(w.H,(uint)w.H,w.Process,
+#if SPOKENYES
+        Desktop.StoreApp(w.Process,w.App),
+#else
+        w.Process,
+#endif
+        w.App,w.Browser,w.Min,w.Max,w.Screen,Screens,w.Area):null;
 #endif
 #if CONVERSATION
     internal List<(Desktop.WindowFact Fact,Desktop.Monitor? On)> Listed()=>All.Select(w=>(Fact(w.H)!,Monitors().FirstOrDefault(m=>m.Number==w.Screen))).ToList()!;
@@ -82,7 +104,7 @@ internal sealed class World
     Desktop.WindowOutcome Do(string kind,Win w,int screen=0,Point spot=default){
         string reply;Desktop.WindowMemory? last=null;
         switch(kind){
-            case "close":All.Remove(w);reply="Closed "+w.App+".";break;
+            case "close":All.Remove(w);if(Leaves){Last=w.H;LastScreen=w.Screen;Focus="none";}reply="Closed "+w.App+".";break;
             case "minimize":if(w.Min)return new(w.App+" is already minimized.");w.Min=true;last=new(w.H,(uint)w.H,"x",Ticks);reply="Minimized "+w.App+".";break;
             case "maximize":if(w.Max && !w.Min)return new("Already maximized.");w.Max=true;Raise(w);reply="Maximized "+w.App+".";break;
             case "restore":if(w.Min)Raise(w);else if(w.Max)w.Max=false;else return new("The window is already at its normal size.");reply="Restored "+w.App+".";break;
@@ -142,6 +164,7 @@ internal sealed class World
             string app=x[1].Replace("Google ","").Replace("Microsoft ","");
             Raise(All.FirstOrDefault(w=>w.App==app)??Add(app,app=="Paint"?"mspaint":app.ToLowerInvariant(),1));
         }
+        else if(effect.StartsWith("path:ms-settings:"))Raise(All.FirstOrDefault(w=>w.App=="Settings")??Add("Settings","applicationframehost",1));
         else if(x[0]=="site")Chrome().Page=x[1];
         else if(x[0]=="search")Chrome().Page=x[^1]+" - "+x[1];
     }
@@ -178,7 +201,7 @@ public partial class Popup
         using var log=new StreamWriter("verification.txt"){AutoFlush=true};
         try{
             // The person takes about this long before the next request. The longer pause is past the time for corrections.
-            foreach(string file in new[]{"conversations","fresh","answer","talk","pointing","pointing-files"})foreach(int pause in new[]{6,20}){
+            foreach(string file in new[]{"conversations","fresh","answer","talk","pointing","pointing-files","yes-and-windows"})foreach(int pause in new[]{6,20}){
                 if(!File.Exists("../"+file+".txt"))continue;
                 string group="";int n=0;
                 foreach(string line in File.ReadLines("../"+file+".txt")){
@@ -231,13 +254,16 @@ public partial class Popup
 #if FILES
             var tree=World.Tree();
 #endif
-            DeliverWords(StampDelivery(),words,true,[],mic.Token);
+            // "<click>" presses the button of the card, which brings GODVIEW's own window to the front.
+            if(words=="<click>"){World.Now.Focus="own";CardActionClick(this,new());}
+            else if(full is {} second){full=null;int heardAs=++phrase;var sound=new float[4800];StampTurn(heardAs,sound);await FinalizeWords(words,sound,heardAs,mic.Token,null,speechEpoch,null,()=>Task.FromResult(second));}
+            else DeliverWords(StampDelivery(),words,true,[],mic.Token);
             await Idle(mic);
 #if FILES
             if(World.Changed(tree) is {} files)SpokenProbe.Act(files);
 #endif
             var effects=SpokenProbe.Effects.Select(World.OneSpelling).ToArray();
-            string got=string.Join("+",effects),reply=Answer.Text+" "+PillText.Text;
+            string got=string.Join("+",effects),reply=Answer.Text+" "+PillText.Text+(cardNote?" "+CardText.Text:"");
             string own=Answer.Text;
             // The AI model isn't here, and some parts of the PC are only named by one word.
             bool stand=SpokenProbe.Models.Count>0 || own is "Answer." or "Tab." or "Read." or "Playing." or "Done.";
@@ -246,8 +272,9 @@ public partial class Popup
             Replies.Add($"REPLY\t{words}\t{got}\t{string.Join("+",SpokenProbe.Models.Select(x=>x.Split(':')[0]))}\t{own.ReplaceLineEndings(" / ")}\t{PillText.Text}\t{string.Join("; ",bad)}");
             return (got,reply);
     }
+    string? full;
     void Event(string turn){
-                var x=turn[1..].Split(' ',2);var w=World.Now.All.FirstOrDefault(w=>w.App==x[1]);
+                var x=turn[1..].Split(' ',2);var w=World.Now.All.FirstOrDefault(w=>w.App==x[^1]);
                 switch(x[0]){
                     case "front":World.Now.Raise(w!);break;
                     case "gone":World.Now.All.Remove(w!);break;
@@ -261,6 +288,17 @@ public partial class Popup
 #if FILES
                     case "files":World.Now.Files();break;
 #endif
+                    // Which screen a window is on, where the mouse is, what has the front, and who the voice sounds like.
+                    case "on":{var to=x[1].Split(' ');World.Now.All.First(w=>w.App==to[0]).Screen=int.Parse(to[1]);break;}
+                    case "pointer":World.Now.Mouse=int.Parse(x[1]);break;
+                    case "focus":if(World.Now.Focus=="")World.Now.Last=World.Now.Front;World.Now.Focus=x[1]=="window"?"":x[1];break;
+                    case "leaves":World.Now.Leaves=true;break; // After a close nothing is selected.
+                    case "full":full=x[1]=="-"?"":x[1];break; // What the second reader hears of the next sentence.
+#if SPOKENYES
+                    case "voice":World.Who=Enum.Parse<SpokenYes.Voice>(x[1],true);break;
+#else
+                    case "voice":break;
+#endif
                     case "sound":SpokenProbe.Sound=x[1]=="on";break;
                     case "wait":World.Shift+=int.Parse(x[1])*1000L;break;
                     default:throw new InvalidDataException(turn);
@@ -268,7 +306,11 @@ public partial class Popup
     }
     CancellationTokenSource Begin(){
         StopSession();EndTurn();ResetTurns();ClearQueuedSpeech();
-        SpokenProbe.Sound=false;World.Now=new();SpokenProbe.After=e=>World.Now.After(World.OneSpelling(e));recentMinimized=null;SpokenProbe.Fresh?.Invoke(this);
+        SpokenProbe.Sound=false;World.Now=new();full=null;
+#if SPOKENYES
+        World.Who=SpokenYes.Voice.Unclear;
+#endif
+        SpokenProbe.After=e=>World.Now.After(World.OneSpelling(e));recentMinimized=null;SpokenProbe.Fresh?.Invoke(this);
         lastAnswers.Clear();var mic=new CancellationTokenSource();live=mic;previous=World.Now.Front;
         recent=lastLive=earlyDone=echo=priorSpeech="";issuedAt=echoEnd=0;negativeUntil=0;recentPage=null;restoredLinks=null;pendingChoice=null;lastSpoken=null;standby=false;
         FreshConversation();Navigate.IsChecked=true;

@@ -51,7 +51,7 @@
       int hint=popup.IndexOf("const string ClickHint",StringComparison.Ordinal);
       File.WriteAllText(Target,"using System.Text.RegularExpressions;\nnamespace DrewOrbit;\npublic partial class Popup{\n"+(popup.Contains("bool clickOnly;")?"bool clickOnly;\n":"")+
         (hint<0?"const string ClickHint=\"\";\n":popup.Substring(hint,popup.IndexOf('\n',hint)-hint+1))+Cut("Popup.cs","async Task Review(")+Cut("Popup.cs","async Task Ask(")+Cut("HandsFree.cs","bool ReviewWords(")+
-        Cut("HandsFree.cs","async Task CheckReview(")+Cut("HandsFree.cs","bool MatchesReview(")+Cut("HandsFree.cs","static bool CodeMatches(")+
+        Cut("HandsFree.cs","async Task CheckReview(")+Cut("HandsFree.cs","bool MatchesReview(")+Cut("HandsFree.cs","static bool CodeMatches(")+"bool plainReview;\n"+Cut("SpokenYes.cs","string YesHint()")+Cut("SpokenYes.cs","string StepHint()")+
         "}\n");
     ]]></Code></Task>
   </UsingTask>

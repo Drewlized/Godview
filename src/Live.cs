@@ -500,7 +500,7 @@ public partial class Popup
     }
     nint sawFront; // For "it": which window is in front, told on once for each change.
     IntPtr ObserveCaptureTarget(){
-        var target=Desktop.Target(previous);
+        var target=Desktop.TargetOrSeen(previous);
         if(liveCapture.ObserveTarget(target)){
             moments.Clear();liveControls=null;frameTarget=0;
             CaptureLabel.Text=target==0?"No window":"Refreshing view";
@@ -991,7 +991,8 @@ public partial class Popup
             return;
         }
         string cmd=Actions.CommandText(words).ToLowerInvariant();
-        if(session!=null && Regex.IsMatch(cmd,@"^(?:yeah|okay|ok|mhm|mm hmm|uh huh|thanks|thank you|all right|got it|keep going then)$")){
+        // "Yeah" while the question is still read aloud is its answer.
+        if(session!=null && !(AnswerExpected && WindowsControl.YesNo(cmd)==true) && Regex.IsMatch(cmd,@"^(?:yeah|okay|ok|mhm|mm hmm|uh huh|thanks|thank you|all right|got it|keep going then)$")){
             if(final){heard="";DropDraft();}return;
         }
         if(mode==2 && session!=null && cmd is ("pause task" or "pause the task" or "hold the task" or "pause work")){
@@ -1015,7 +1016,10 @@ public partial class Popup
             StopSaid(cmd);return;
         }
         if(mode==4){
-            if(Regex.IsMatch(cmd,@"^(?:yes|allow|continue|confirm|approve|ok|okay|go ahead|do it)$"))return;
+            if(Regex.IsMatch(cmd,@"^(?:yes|allow|continue|confirm|approve|ok|okay|go ahead|do it)$")){
+                if(final && CodeHint.Text.Length>0)Caption(CodeHint.Text); // Heard, but it isn't enough here. The card says what is.
+                return;
+            }
             if(!final)return;
             if(OnlyRefuses(words)){Refused();return;}
             // Other talk must not close a question that only a click can answer. A refusal does.
@@ -1033,7 +1037,7 @@ public partial class Popup
             spokenPoint=SpokenPoint();
         // A TV or a video must not wake the AI model all day. With Godview's name in it, a sentence is for Godview.
         if(!final && (AssistantAddress.SaysName(words) || !OtherSound.Within(1500) && !FarVoice(samples)))ExpectRequest();
-        if(!check && heard.Length==0 && !final)ObserveControls(Desktop.Target(previous));
+        if(!check && heard.Length==0 && !final)ObserveControls(Desktop.TargetOrSeen(previous));
         if(!check && !final && !JobListening){KeepEarlyAnswer(words);ObserveScreen(words);}
         heard=words;seenAt=Now;
         var screen=ScreenWords(AppKnowledge.SpeechName(words),final);
@@ -1076,9 +1080,13 @@ public partial class Popup
         StampTurn(id,samples);
         if(StaleApproval(questionAtDecode,text)){Flow(id,"stale decoded confirmation");return;}
         // A question waits for an answer. "No" always counts, a yes only from the person's own place in the room.
+        if(AnswerExpected)text=SpokenYes.Answer(text);
         if(AnswerExpected && WindowsControl.YesNo(text) is {} answer && (!answer || KnowsVoice && !FarVoice(samples) && !OtherSoundDuring(samples))){SubmitOnce(text,point,id);return;}
-        if(SmallTalk(text)){Flow(id,"noise ignored");return;}
+        if(HarmlessOpen && OneReaderYes(text,samples,point,id))return;
+        if(SmallTalk(text)){if(OneReaderYes(text,samples,point,id))return;Flow(id,"noise ignored");return;}
         if(!await ReadOnceCounts(text,samples,token)){
+            // A risky question needs two readers. The yes is not lost: the card says that it was half heard.
+            if(StillOwned(null,epoch,token) && id==phrase && session==null && OneReaderYes(text,samples,point,id))return;
             if(StillOwned(null,epoch,token) && id==phrase && heard=="" && session==null)HalfHeard(HearReason.NoWords,text,samples);
             return;
         }
@@ -1151,7 +1159,7 @@ public partial class Popup
 
     // True when a close or delete request was not read the same way twice.
     internal static bool UnconfirmedAction(string words,string streaming,string decoded)=>
-        NeedsCompleteSpeech(words) && !StopWords(decoded) && !HeardRequest.Same(streaming,decoded) && !HeardRequest.SameButHesitation(streaming,decoded) && !HeardRequest.SameButOneLetter(streaming,decoded);
+        NeedsCompleteSpeech(words) && !StopWords(decoded) && !HeardRequest.Same(streaming,decoded) && !HeardRequest.SameButHesitation(streaming,decoded) && !HeardRequest.SameButOneLetter(streaming,decoded) && !HeardRequest.SameClose(words,streaming,decoded);
     static bool ConflictingPolarity(string first,string final){
         const string negative=@"(?i)\b(?:never|not|don(?:['’]|\s+)?t|do\s+n['’]?t|without|avoid)\b";
         const string action=@"(?i)\b(?:"+GuardedAction+@"|volume|louder|quieter)\b";
@@ -1278,6 +1286,7 @@ public partial class Popup
                 }
                 if(string.IsNullOrWhiteSpace(refined) && (owner==null || !EndsWork(streaming) && !NeedsCompleteSpeech(streaming))){
                     if(LostNo(streaming,"yes",id))return; // Only a no in the live reading.
+                    if(owner==null && !decodeFailed && HarmlessOpen && OneReaderYes(streaming,samples,reference,id))return;
                     if(owner!=null && SpokenRepair.Interrupts(streaming)){
                         TakeBackSpeech();if(Live)State(1,"Listening");
                         Flow(id,"half-heard correction");Caption("Stopped");return;
@@ -1290,6 +1299,7 @@ public partial class Popup
                     if(!StillOwned(owner,epoch,token))return;
                     bool alike=ShortRequest(VideoGoal.Clean(first)) && !NeedsCompleteSpeech(first) && CloseName.Alike(streaming,first)>=.5;
                     if(!alike && !HeardRequest.Same(streaming,first) && !(Plainly(first) && !NeedsCompleteSpeech(first) && !FarVoice(samples) && await Witness(samples,first,token))){
+                        if(owner==null && StillOwned(owner,epoch,token) && OneReaderYes(streaming,samples,reference,id))return;
                         if(id==phrase && heard=="" && !SmallTalk(streaming))NotHeard(HearReason.ReadingsDiffer,first.Length>0?first:streaming);
                         return;
                     }
@@ -1313,6 +1323,7 @@ public partial class Popup
                 }
                 if(owner==null && StraySpeech(streaming,refined) && !SameYes(streaming,refined) && !await StrayCounts(streaming,refined,samples,token)){
                     if(!StillOwned(owner,epoch,token))return;
+                    if(!KnownAction(refined) && OneReaderYes(streaming,samples,reference,id) || !KnownAction(streaming) && OneReaderYes(refined,samples,reference,id))return;
                     Flow(id,"unconfirmed speech skipped");predictions.Reset();
                     // Say what was heard, so nobody has to wonder whether it listened.
                     if(id==phrase && heard=="" && session==null && VideoGoal.Clean(refined).Length>3)HalfHeard(HearReason.ReadingsDiffer,refined,samples);
@@ -1374,8 +1385,12 @@ public partial class Popup
                 if(session==null && pendingTurns.Count==0 && speakerPending<=1 && CancelsBox(words))SubmitSpeech("click cancel",reference,id);else StopSaid(words);
                 return;
             }
-            if(TakenBack(words,streaming,decoded,id) || AnswerHeard(words,id))return;
-            if(!ForMe(words,samples)){predictions.Reset();Flow(id,"not meant for me");return;}
+            if(AnswerExpected)words=SpokenYes.Answer(words);
+            if(TakenBack(words,streaming,decoded,id) || SettleYes(ref words,id) || AnswerHeard(words,id))return;
+            if(settledYes!=id && !ForMe(words,samples)){
+                // A risky question over sound: the words were heard, and the button is what counts.
+                if(clickTurns.Contains(id) && AnswersOpen(words)){KeepAsking();AskOnCard(ClickYes);}
+                predictions.Reset();Flow(id,"not meant for me");return;}
             if(HeardRequest.Refuses(words) || NeedsCompleteSpeech(words) && HeardRequest.Negative(words)){
                 HoldNegatedSpeech(words,true,streaming);
                 predictions.Reset();Flow(id,"negative instruction held");Caption("Okay, I did nothing.");return;

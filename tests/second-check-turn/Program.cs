@@ -29,6 +29,7 @@ namespace DrewOrbit
         static string ProcessName(uint pid) => Process;
         static string Name(IntPtr h) => "Window";
         internal static bool LastingEffect(string s) => false;
+        internal static bool LastingClick(string s) => s.Contains("Send") || s.Contains("Delete");
     }
     public partial class Popup
     {
@@ -43,6 +44,7 @@ namespace DrewOrbit
         long now = 1000; long Now => now;
         TaskCompletionSource? consent; CancellationTokenSource session = new();
         bool TrustsVoice(float[] a, bool matched) => matched || Trusted;
+        bool NeedsButton => !Trusted;
         static bool Sensitive(string s) => false; static void ClearTarget() { }
         internal int questionsDropped; void DropWindowsQuestion() => questionsDropped++;
         string priorSpeech = ""; readonly Queue<(string words, int id)> pendingTurns = new();
@@ -85,6 +87,17 @@ namespace DrewOrbit
             r.Add((p.AnswersSecondLook("no", sound, default) && await Ended(t) && t.IsCanceled && !p.secondLook, "“No” ends it"));
             p = new(); t = Route(p, "tell me about France", "app", "Notepad");
             r.Add((!p.AnswersSecondLook("open paint", sound, default), "Any other request is left to the normal handling")); p.EndTurn();
+
+            // A step that nobody loses anything by takes a plain yes. One that sends or deletes still wants its own words.
+            p = new(); p.Navigate.IsChecked = false; Task step = p.Review("scroll the list", "Scroll down in Chrome", "Allow step", default);
+            r.Add((p.CodeHint.Text == "Say “yes” or “no”" && p.AnswersSecondLook("yes", sound, default) && await Ended(step) && step.IsCompletedSuccessfully, "A plain yes allows a harmless step"));
+            foreach (var (words, step2) in new[] { ("press send", "Click Button “Send” in Chrome"), ("press delete", "Click Button “Delete” in Chrome") })
+            {
+                p = new(); p.Navigate.IsChecked = false; step = p.Review(words, step2, "Allow step", default);
+                r.Add((!p.AnswersSecondLook("yes", sound, default) && !await Ended(step) && p.CodeHint.Text == "Say “approve this step”", "A plain yes never allows: " + words)); p.EndTurn();
+            }
+            p = new() { Trusted = false }; p.Navigate.IsChecked = false; step = p.Review("scroll the list", "Scroll down in Chrome", "Allow step", default);
+            r.Add((p.CodeHint.Text == ClickHint && p.AnswersSecondLook("yes", sound, default) && !await Ended(step), "Over other sound the card asks for a click from the start")); p.EndTurn();
 
             p = new(); t = Route(p, "tell me about France", "app", "G-Helper");
             r.Add((t.IsCompleted && p.mode == 0, "No question when the fixed rules will refuse anyway"));

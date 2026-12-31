@@ -50,7 +50,7 @@ partial class Popup{
     void StopSession(){ResetTurns();live?.Cancel();live=null;EndTurn();}
     long roomStopped=long.MinValue/2;int stoppedAt;
     // No question about a best guess is open in these checks.
-    sealed record OpenPick(long Asked);OpenPick? pick=null;bool PickOpen=>pick!=null;partial void DropPick(long at){pick=null;}static (BestChoice.Reply,int?) ReadPick(OpenPick open,string words)=>(BestChoice.Reply.None,null);
+    sealed record OpenPick(long Asked){internal Candidate[] Things=[];internal int[] Order=[];internal int At;internal ChoiceClues Clues=null!;internal long Until;}OpenPick? pick=null;bool PickOpen=>pick!=null;partial void DropPick(long at){pick=null;}static (BestChoice.Reply,int?) ReadPick(OpenPick open,string words)=>(BestChoice.Reply.None,null);
     void Cancel(object s,EventArgs e)=>StopSession();
     void Run(string text,bool conversationOnly=false,bool fromMic=false,Desktop.Pointing? point=null,int turn=0){
         pointedAt=point?.Cursor.X;
@@ -123,8 +123,9 @@ partial class Popup{
     void StopSaid(string words)=>Cancel(this,EventArgs.Empty);
     internal bool BoxWaits;bool CancelsBox(string words)=>BoxWaits && words.Trim('.').Equals("cancel",StringComparison.OrdinalIgnoreCase);
     // The small card and its Yes button.
-    Action? cardYes;
-    void Notice(string text,string more,string button,Action yes)=>cardYes=yes;
+    Action? cardYes;Action? cardAction=>cardYes;bool cardNote=>cardYes!=null;readonly Part CardText=new();
+    sealed class CardTimer{internal void Stop(){}internal void Start(){}}readonly CardTimer cardTimer=new();
+    void Notice(string text,string more,string button,Action yes){cardYes=yes;CardText.Text=more;}
     void ClearCard()=>cardYes=null;
     readonly VoiceOnset onset=new();
     static void ConsiderEarly(string words,CancellationToken token){}
@@ -369,8 +370,17 @@ partial class Popup{
                 ("naming the app to close","word",_=>new(null,0,null,false,CloseWhat:true)),
                 ("closing this window","this window",_=>new(null,0,null,false,CloseWhat:true))}){
                 Hear(room);p=Open();var owner=p;Closing=()=>owner.Did("closed");p.Ask(ask(p),45);await p.Say(say);
-                Is((p.Done.Count>0)!=blocked && p.Card==blocked,what+": "+at);
-                if(blocked){p.Click();await p.Settle();Is(p.Done.Count>0,what+" by click: "+at);}
+                // Nothing is lost by closing a window or opening a file: over another app's sound the question stays and a second yes
+                // counts. Everything else needs the click, as before.
+                bool light=blocked && (what.StartsWith("closing") || what.StartsWith("opening") || what.StartsWith("naming"));
+                if(light){
+                    Is(p.Done.Count==0 && !p.Card && p.OpenQuestion!=null,what+" asks once more: "+at);
+                    Hear(room);await p.Say("no");Is(p.Done.Count==0 && p.OpenQuestion==null,what+" after half a yes, no: "+at);
+                    Hear(room);p=Open();owner=p;p.Ask(ask(p),45);await p.Say(say);Hear(room);await p.Say(say);
+                    Is(p.Done.Count>0 && !p.Card,what+" said twice: "+at);
+                }
+                else Is((p.Done.Count>0)!=blocked && p.Card==blocked,what+": "+at);
+                if(blocked && !light){p.Click();await p.Settle();Is(p.Done.Count>0,what+" by click: "+at);}
                 Hear(room);p=Open();p.Ask(ask(p),45);await p.Say("no");
                 Is(p.Done.Count==0 && !p.Card,what+" refused: "+at);
             }
@@ -503,7 +513,8 @@ partial class Popup{
             }
             var h=await Heard();await h.Say("yes");
             Is(h.ran.Contains("close chrome tab")!=blocked && (h.heardOpen!=null)==blocked,"yes to an unsure close: "+at);
-            if(blocked){Is(h.caption==ClickHint,"unsure close hint: "+at);h.cardYes!();await h.Settle();Is(h.ran.Contains("close chrome tab"),"unsure close by click: "+at);}
+            if(blocked){Is(h.caption==ClickYes && h.cardYes!=null,"unsure close hint: "+at);h.cardYes!();await h.Settle();Is(h.ran.Contains("close chrome tab"),"unsure close by click: "+at);}
+            if(blocked){h=await Heard();await h.Say("yes");Hear(room);await h.Say("yes");Is(!h.ran.Contains("close chrome tab"),"a tab by name still needs the click, also after two yeses: "+at);}
             h=await Heard();await h.Say("no");Is(h.ran.Count==0 && h.heardOpen==null,"no to an unsure close: "+at);
             // "The “Save” in the toolbar?" is a question too. A no in either reading never becomes a yes to it.
             foreach(var (live,full,taken) in new[]{("no","Yes.",false),("nope","Yeah.",false),("no","Mm.",false),("yes","Yes.",true),("the one in notes","The one in notes.",true)}){
@@ -805,10 +816,12 @@ static class SpeakerFilter{internal static bool Enabled,Same=true;internal const
 static class Clock{static long skip;internal static long Now=>Environment.TickCount64+Interlocked.Read(ref skip);internal static void Skip(long ms)=>Interlocked.Add(ref skip,ms);}
 // The real jobs are tried in tests/direct-apps.
 static class DirectTurns{internal static readonly JobLog Log=new();internal static Func<string,string?>? StampOf=null;}
+static class TaskHistoryRules{internal static string? Command(string text)=>null;}static class DelayCommand{internal static (string Action,int N)? Read(string text)=>null;}
+static class AppWindows{internal static readonly Dictionary<string,string[]> Programs=new(){["chrome"]=["chrome"],["google chrome"]=["chrome"],["word"]=["winword"],["notepad"]=["notepad"]};}
 static class JobPlan{internal static bool Counts(string q)=>false;internal static bool GoesOn(string q)=>false;}
 static class TaskLanguage{internal static string Normalize(string q,string language)=>q;}
 static partial class Actions{internal static int? SpokenNumber(string q)=>null;}
-static class Apps{internal static IReadOnlyCollection<string> HereNames()=>["Notepad","Google Chrome","Spotify","Word"];internal static bool OpensFreely(string name)=>true;internal static IReadOnlyCollection<string> SpokenNames()=>["Notepad","Google Chrome","Spotify","Word"];internal static object? AppRequest(string q)=>null;}
+static class Apps{internal static IReadOnlyCollection<string> HereNames()=>["Notepad","Google Chrome","Spotify","Word"];internal static bool OpensFreely(string name)=>true;internal const bool CatalogReady=true;internal static bool Has(string name)=>name is "discord" or "word" or "spotify" or "steam";internal static IReadOnlyCollection<string> SpokenNames()=>["Notepad","Google Chrome","Spotify","Word"];internal static object? AppRequest(string q)=>null;}
 interface IWindowsHardware{void OpenPage(string uri);string Sound();void Unmute();}
 sealed class WindowsHardware:IWindowsHardware{
     internal readonly List<string> Done=new();bool muted=true;
@@ -840,7 +853,7 @@ public static partial class Desktop{
     internal static bool RequiresQueuePoint(string q)=>false;
     internal static bool NeedsControlIdentity(string q)=>false;
     static ControlIdentity? ReadControl(Pointing point)=>null;
-    internal static bool LastingEffect(string t)=>false;
+    internal static nint TargetOrSeen(nint window)=>window;static string? RequestedMonitor(string q)=>null;static string Composed(string s)=>s;
     internal static bool RecoveryRequest(string q)=>false;
     internal static bool UpdateCheck(string q)=>false;
     
