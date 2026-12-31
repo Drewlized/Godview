@@ -27,6 +27,7 @@ public static partial class Desktop
     static readonly Regex ScrollVertical=new("^(?:"+ScrollVerb+"(?: "+ScrollSurface+")?|(?="+ScrollDistance+" )) ?(?:"+ScrollDistance+@" )?(?<dir>up|down)(?: "+ScrollDistance+")?(?: (?:on |in )?"+ScrollSurface+@")?(?: again| for me| please)?$");
     static readonly Regex ScrollHorizontal=new(@"^scroll (?:the (?:page|window|spreadsheet|panel) )?(?:"+ScrollDistance+@" )?(?:to the )?(?<dir>left|right)(?: "+ScrollDistance+@")?(?: again| for me| please)?$");
     static readonly Regex ScrollRepeat=new(@"^(?:keep(?: on)? scrolling|carry on scrolling|continue scrolling|scroll again|scroll (?:some|a little|a bit) more|scroll (?:further|farther))$");
+    static readonly Regex ScrollHere=new(@"(?<=^scroll .*)(?:(?<=up|down) right)?(?: over)? here(?= please$|$)");
     internal static string? ScrollRequest(string text){
         if(text.Length>250 || Intent.IsDiscussion(text) || text.IndexOfAny(['"','“','”','«','»','\u0060'])>=0 || ScrollQuoted.IsMatch(text))return null;
         string q=Words(Actions.CommandText(WithoutDisplay(text)));
@@ -37,6 +38,9 @@ public static partial class Desktop
         q=ScrollSmooth.Replace(q,"").Trim();
         q=ScrollSpace.Replace(q," ");
         if(ScrollPointing.IsMatch(q))return null;
+        // "Scroll down here" means the area under the mouse, not the largest one of the window.
+        bool here=ScrollHere.IsMatch(q);
+        if(here)q=ScrollHere.Replace(q,"");
         var m=ScrollVertical.Match(q);
         string direction;
         if(m.Success)direction=m.Groups["dir"].Value;
@@ -45,11 +49,12 @@ public static partial class Desktop
             direction=horizontalMatch.Groups["dir"].Value;
         else if(ScrollRepeat.IsMatch(q))direction="repeat";
         else return null;
-        return "scroll "+direction+(shortStep?" small":"")+(smooth?" smooth":"");
+        if(here && direction=="repeat")return null;
+        return "scroll "+direction+(shortStep?" small":"")+(smooth?" smooth":"")+(here?" here":"");
     }
 
     // Retain only geometry and ephemeral identifiers, never document text.
-    sealed record ScrollStep(nint Window,uint Pid,Rectangle Bounds,string Owner,ScrollPageIdentity Page,bool Up,bool Horizontal,bool Small,bool Smooth,double Position,double ViewSize,long When);
+    sealed record ScrollStep(nint Window,uint Pid,Rectangle Bounds,string Owner,ScrollPageIdentity Page,bool Up,bool Horizontal,bool Small,bool Smooth,double Position,double ViewSize,long When,Point? Pointer=null);
     static ScrollStep? lastScroll;
     // No concurrent dispatches or stale continuation publication. This lock
     // protects only small in-memory state; never hold it across UIA or callbacks.
@@ -233,11 +238,18 @@ public static partial class Desktop
         var previous=BeginScroll(token);
         try{
             RequireScrollLease(token);
-            if(!Regex.IsMatch(value,@"^scroll (?:up|down|left|right|repeat)(?: small)?(?: smooth)?$"))throw Error("I need a scroll direction.");
+            if(!Regex.IsMatch(value,@"^scroll (?:up|down|left|right|repeat)(?: small)?(?: smooth)?(?: here)?$"))throw Error("I need a scroll direction.");
             bool repeat=value.StartsWith("scroll repeat",StringComparison.Ordinal);
             uint pid=Check(h);
             var bounds=Bounds(h);
             const string expired="The scroll context changed. Should I scroll up or down?";
+            // "Keep scrolling" goes on in the same area, wherever the mouse is by then.
+            Point? pointer=repeat?previous?.Pointer:null;
+            if(pointer is {} was)pointer=new(was.X+bounds.X-previous!.Bounds.X,was.Y+bounds.Y-previous.Bounds.Y); // The window may have been moved.
+            if(value.EndsWith(" here",StringComparison.Ordinal)){
+                if(!GetCursorPos(out var mouse) || TopAt(mouse)!=h)throw Error("The mouse isn’t over that window, so I didn’t scroll. Point at the part you mean.");
+                pointer=mouse;
+            }
             if(repeat && (previous==null || previous.Window!=h || previous.Pid!=pid || 
                           Environment.TickCount64-previous.When is <0 or >120000))throw Error(expired);
             bool horizontal=repeat?previous!.Horizontal:value.StartsWith("scroll left",StringComparison.Ordinal)||value.StartsWith("scroll right",StringComparison.Ordinal);
@@ -249,7 +261,11 @@ public static partial class Desktop
             // Explicit modifiers or a fresh direction select a new cadence.
             if(repeat && !small && !smooth){small=previous!.Small;smooth=previous.Smooth;}
             AutomationElement owner;Point p;
-            try{(owner,p)=VisibleScroll(h,bounds,token,horizontal);}
+            if(pointer is Point at){
+                owner=ScrollOwner(at,h,token,horizontal)??throw Error("I can’t scroll the part under the mouse by itself. Say “scroll down” for the whole window.");
+                p=at;
+            }
+            else try{(owner,p)=VisibleScroll(h,bounds,token,horizontal);}
             catch(NoScrollPatternException){return PlainScroll(h,pid,bounds,idle,up,horizontal,small,smooth,repeat?previous:null,expired,token,before);}
             var page=ScrollPage(h,owner,token);
             var key=string.Join(".",owner.GetRuntimeId());
@@ -264,7 +280,7 @@ public static partial class Desktop
             }
             double otherStart=horizontal?AxisPosition(scroll,false):0;
             Guard(false);
-            var settled=ApplyScroll(h,p,owner,scroll,up,token,Guard,small,smooth,page,bounds,true,horizontal,otherStart);
+            var settled=ApplyScroll(h,p,owner,scroll,up,token,Guard,small,smooth,page,bounds,pointer==null,horizontal,otherStart);
             Guard(true);
             RequireScrollTarget(h,p,owner,page,bounds,token,horizontal);
             if(horizontal && AxisPosition(scroll,false)!=otherStart)
@@ -273,7 +289,7 @@ public static partial class Desktop
             token.ThrowIfCancellationRequested();
             lock(scrollLeaseLock){
                 RequireScrollLease(token);
-                lastScroll=new(h,pid,bounds,key,page,up,horizontal,small,smooth,settled.Position,settled.ViewSize,Environment.TickCount64);
+                lastScroll=new(h,pid,bounds,key,page,up,horizontal,small,smooth,settled.Position,settled.ViewSize,Environment.TickCount64,pointer);
             }
             if(horizontal)return up?"Scrolled left.":"Scrolled right.";
             return up?"Scrolled up.":"Scrolled down.";
@@ -376,7 +392,7 @@ public static partial class Desktop
         sampleCache.Add(horizontal?ScrollPattern.HorizontalScrollPercentProperty:ScrollPattern.VerticalScrollPercentProperty);
         sampleCache.Add(horizontal?ScrollPattern.HorizontalViewSizeProperty:ScrollPattern.VerticalViewSizeProperty);
         double minimum=size>0 && size<100?Math.Min(100,3*size/(100-size)):0;
-        while(Environment.TickCount64-began<ScrollSettlement.LimitMs){
+        while(settlement.CanPoll(Environment.TickCount64-began)){
             RequireScrollLease(token);RequireFocus(h);
             check?.Invoke(true);
             RequireScrollLease(token);
@@ -398,7 +414,7 @@ public static partial class Desktop
                 check?.Invoke(true);
                 RequireScrollLease(token);
                 if(confirmed==after || range!=size && ScrolledOn(start,size,confirmed,range,up))return (confirmed,range);
-                settlement=new ScrollSettlement();
+                settlement.Again();
             }
             last=after;lastSize=sample.Size;
             token.WaitHandle.WaitOne(30);
