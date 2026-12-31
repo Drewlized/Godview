@@ -50,12 +50,12 @@ public partial class Popup
     // One message with one button, for a problem that needs a settings page.
     void Notice(string title,string text,string button,Action action){
         if(mode==4){Caption("Answer the question first.");return;} // Never replace the words beside an Approve button.
-        cardReview=false;cardNote=true;
+        cardReview=false;cardNote=true;ownShown=false;
         FillCard(title,text,45000);
         cardAction=action;CardAction.Content=button;CardAction.Visibility=Visibility.Visible;
         Caption(text);SyncCard();
     }
-    void ClearCard(bool invoking=false){if(!invoking)heardOpen=null;cardTimer.Stop();cardNote=false;cardAction=null;startCard=null;SyncCard();}
+    void ClearCard(bool invoking=false){if(!invoking)heardOpen=null;cardTimer.Stop();cardNote=ownShown=false;cardAction=null;startCard=null;SyncCard();}
     void CloseCard(object s,RoutedEventArgs e){
         if(newsOpen){CloseNews();return;}
         if(cardNote || !boxOpen){DropWindowsQuestion();StartDeclined();ClearCard();return;} // Closing the card is a no.

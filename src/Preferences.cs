@@ -11,7 +11,7 @@ using System.Windows.Controls;
 namespace DrewOrbit;
 public partial class Popup
 {
-    internal sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null,bool? FollowWindowsMotion=null,string? PointerPace=null,ReplyChoice? Floating=null,string? OpenKeys=null,int VoiceLoudness=100,OpeningChoice? Opening=null,bool? LargeAi=null,bool AiChosen=false,string StartNo="");
+    internal sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null,bool? FollowWindowsMotion=null,string? PointerPace=null,ReplyChoice? Floating=null,string? OpenKeys=null,int VoiceLoudness=100,OpeningChoice? Opening=null,bool? LargeAi=null,bool AiChosen=false,string StartNo="",double BarScale=1);
     private static readonly object PreferenceWriteGate=new();
     bool savedReferencePreference;
     bool updatingVoicePicker;
@@ -55,7 +55,7 @@ public partial class Popup
         ReplyStyle.Text=p.Reply??"";
         brain.Use(null);
         ModelInfo();
-        skin=Math.Clamp(p.Skin,0,3);ListenEdges.IsChecked=p.ListenGlow;AnimateEdges.IsChecked=p.AnimateGlow??(brain.Profile!="Gaming");GlowButtons();design=Math.Clamp(p.Design,0,OrbLooks.Last);miniStyle=Math.Clamp(p.MiniStyle,0,2);
+        skin=Math.Clamp(p.Skin,0,3);ListenEdges.IsChecked=p.ListenGlow;AnimateEdges.IsChecked=p.AnimateGlow??(brain.Profile!="Gaming");GlowButtons();design=Math.Clamp(p.Design,0,OrbLooks.Last);barScale=SettingWays.BarScale.Contains(p.BarScale)?p.BarScale:1;miniStyle=Math.Clamp(p.MiniStyle,0,2);
         theme=Math.Clamp(p.Colors,0,14); Spark.IsChecked=p.Dust;Motion.IsChecked=p.Slow;FollowWindowsMotion.IsChecked=MotionPolicy.Follow(p.FollowWindowsMotion);Edge.IsChecked=p.Glow;Radius.Value=p.Corners;
         var voiceResolution=ResolveSavedVoice(p.Speaker,Voice.Voices,Voice.Voices[^1]);
         if(!Voice.IsVoiceAvailable(voiceResolution.Selected))
@@ -185,7 +185,7 @@ public partial class Popup
             if(preferencesLoadFailed && File.Exists(PrefFile))
                 recoveryBackup=PreserveCorruptPreferences(PrefFile);
             var speaker=savedVoiceUnavailable?savedVoiceIdentity:voice.Selected;
-            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,savedMouseSpeed,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true,FollowWindowsMotion.IsChecked==true,chosenPace?.ToString(),replyChoice,savedShortcut,voice.Loudness,openingChoice,largeAi,aiChosen,string.Join(",",startNo));
+            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,savedMouseSpeed,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true,FollowWindowsMotion.IsChecked==true,chosenPace?.ToString(),replyChoice,savedShortcut,voice.Loudness,openingChoice,largeAi,aiChosen,string.Join(",",startNo),barScale);
             AtomicWritePreferences(PrefFile,JsonSerializer.Serialize(prefs));
             if(recoveryBackup!=null)
             {

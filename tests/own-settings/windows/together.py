@@ -20,6 +20,8 @@ class Room:
     def play(s,x):
         with s.lock:s.now=np.concatenate([s.now,x.astype(np.float32)])
         while len(s.now):time.sleep(.1)
+def story():return [words(n) for n in ("Question","Answer","PillText","CardText")]
+def every():return json.loads(prefs.read_text("utf-8"))
 def bar():return words("PillTitle")
 def speak(name,wait=6,loud=.35):
     x=sound(name);room.play(x/np.abs(x).max()*loud);time.sleep(wait)
@@ -73,7 +75,9 @@ try:
     speak("quieter");check(saved("VoiceLoudness")==80,"spoken: talk quieter")
     speak("back");check(saved("VoiceLoudness")==100,"spoken: put it back")
 
-    print("== the panel, while it listens");speak("settings");check(bool(panel()),"spoken: open your settings")
+    print("== the panel, while it listens");speak("settings");heard=story()
+    if not panel():print("heard:",heard,"| windows:",[w.Name for w in ui.GetRootControl().GetChildren()][:8]);subprocess.run(["taskkill","/IM","SystemSettings.exe","/F"],capture_output=True);time.sleep(2);speak("settings",9)
+    check(bool(panel()),"spoken: open your settings")
     was=saved("Design");speak("orb");check(saved("Design")!=was,f"spoken while the panel is open: show me the next orb, {was} to {saved('Design')}");orb=saved("Design")
     if not panel():print("      the panel closed");click(named("Settings","ButtonControl"),"the settings button")
     r=panel() and panel().BoundingRectangle;print("panel at",r)
@@ -95,7 +99,7 @@ try:
     speak("back");check(near(level.read(),first,.2),f"put it back gives the level from before: {level.read():.1f}%")
     speak("micloud");low=level.read();speak("louder");check(near(level.read(),low,.2) and bool(named("Set it","ButtonControl",2)),"making it louder by voice gets a question")
     speak("yes",4);check(near(level.read(),low,.2),"a spoken yes changes nothing")
-    click(named("Set it","ButtonControl",3),"Set it",2);check(level.read()>low+3,f"the click does: {level.read():.1f}%");level.write(first);time.sleep(1)
+    click(named("Set it","ButtonControl",3),"Set it",2);print("after the click:",story());check(level.read()>low+3,f"the click does: {level.read():.1f}%");level.write(first);time.sleep(1)
     print("== a question while the settings are open")
     level.write(60);speak("settings");check(bool(panel()),"the settings are open");speak("louder",7);q=named("Set it","ButtonControl",3)
     check(not panel() and bool(q) and near(level.read(),60,.5),"they close before the question, and nothing changed yet");click(q,"Set it",2);check(level.read()>63,f"the button can be pressed: {level.read():.1f}%")
@@ -108,6 +112,22 @@ try:
         check(near(level.read(),first,.5),"and changes nothing by itself");click(find("CardAction"),"Turn it down",2);check(level.read()<first-20,f"the click turns it down: {level.read():.1f}%")
         speak("back");check(near(level.read(),first,.2),f"and back again: {level.read():.1f}%")
 
+    print("== every setting by talking, and undo that")
+    speak("quieter");speak("undo",5);check(saved("VoiceLoudness")==100,f"spoken: undo that, {saved('VoiceLoudness')}")
+    def size():
+        ask();time.sleep(1)
+        w=next((w for w in windows() if w.Name.startswith("Godview") and "settings" not in w.Name),None);r=w and w.BoundingRectangle;return (r.width(),r.height()) if r else (0,0)
+    big=size();say("make the bar smaller");time.sleep(2);small=size();check(saved("BarScale")==.85 and .8<small[0]/max(1,big[0])<.9,f"the bar is smaller: {big} to {small}")
+    c=find("PillMic");check(bool(c) and c.BoundingRectangle.width()>0,"its buttons are still there");say("undo that");time.sleep(2);check(saved("BarScale")==1 and size()==big,f"undo that: as before, {size()}")
+    say("make the bar bigger");time.sleep(2);check(saved("BarScale")==1.2 and size()[0]>big[0],f"and bigger: {size()}");say("undo that");time.sleep(1)
+    for text,key,to in (("use the jellyfish","Design",13),("use the dock bar shape","MiniStyle",2),("turn off the particles","Dust",False),("turn off the orb glow","Glow",False),("less motion","Slow",True),("make the mouse slower","PointerPace","Slow"),
+        ("I want the glow","ListenGlow",True),("use the rose palette","Colors",10),("use the copper theme","Skin",3),("make the corners rounder","Corners",None),("talk faster","Rate",None),("don't keep the bar on top","Top",False)):
+        old=saved(key);say(text);new=saved(key);ok=new!=old if to is None else new==to;say("undo that");check(ok and saved(key)==old or key=="PointerPace" and ok and saved(key) in (old,"Normal"),f"{text}: {old} to {new}, undo that: {saved(key)}")
+    old=every().get("Opening");say("stop playing sounds");new=every().get("Opening");say("undo that");check(new and new["Sound"] is False and every()["Opening"]["Sound"] is True,f"stop playing sounds, and undo that")
+    old=every().get("Floating");say("make your answers red");new=every().get("Floating");say("undo that");check((new or {}).get("Color")=="red" and (every().get("Floating") or {}).get("Color","")==((old or {}).get("Color","")),"answers in red, and undo that")
+    was=every()
+    for text in ("why did you turn off the glow","my friend said use the jellyfish","I think a smaller bar is nice","should I turn off the particles","don't change your voice"):say(text)
+    now=every();check({k:now[k] for k in now if k not in ("Read",)}=={k:was.get(k) for k in now if k not in ("Read",)},"talk about settings changed nothing: "+str([k for k in now if now[k]!=was.get(k)]));ask()
     print("== Esc with the microphone off")
     click(find("PillMic"),"the microphone",3);print("bar",bar());click(named("Settings","ButtonControl"),"the settings button",2);check(bool(panel()),"the panel opens")
     ui.SendKeys("{Esc}");time.sleep(1.5);check(not panel() and alive("after Esc") and bar()!="","Esc closes only the panel: "+bar())

@@ -40,7 +40,7 @@ public partial class Popup
         if(spokenAt<=heardOpen?.Asked)heardOpen=null;
         DropPick(spokenAt);
     }
-    partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;DropPick(0);DropWaitingParts();}
+    partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;DropPick(0);DropWaitingParts();DropOwn();}
     partial void DropWaitingParts();
     bool WindowsQuestionOpen=>windowsOpen!=nothingOpen && Now<windowsOpenUntil;
     // The request behind the open question, so "yeah, close it" can be told apart from a new request.
@@ -50,7 +50,7 @@ public partial class Popup
     WindowsOpen TakeWindowsTurn()
     {
         var open=Now<windowsOpenUntil?windowsOpen:nothingOpen;
-        windowsOpen=nothingOpen;windowsPrivate=false;
+        if(open.Own==null)DropOwn();windowsOpen=nothingOpen;ownCard=null;windowsPrivate=false;
         // The job of the turn before this one, for "undo that".
         justDone=DirectTurns.Log.Last is {} job && job!=seenJob?job:null;seenJob=DirectTurns.Log.Last;
         return open;

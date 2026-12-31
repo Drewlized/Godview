@@ -65,17 +65,17 @@ public partial class Popup{
         // Native window resizes feed back into WPF Width and Height. Never reuse
         // those scaled values as the natural size on the next monitor.
         if(designWidth==0)designWidth=Width;
-        double designHeight=mini?SmallHeight:552;
-        if(dockLast==(area,designWidth,designHeight) && dockCorner==!mini)return false;
+        double designHeight=mini?SmallHeight:552,scale=mini?barScale:1;
+        if(dockLast==(area,designWidth*scale,designHeight*scale) && dockCorner==!mini)return false;
         var h=new WindowInteropHelper(this).Handle;
         if(h==0)return false;
-        var (box,fit)=area.Place(designWidth,designHeight,!mini);dockCorner=!mini;
+        var (box,fit)=area.Place(designWidth*scale,designHeight*scale,!mini);dockCorner=!mini;fit*=scale;
         MaxWidth=fit<1?designWidth*fit:double.PositiveInfinity;
         MaxHeight=fit<1?designHeight*fit:double.PositiveInfinity;
         Width=designWidth*fit;
         Height=designHeight*fit;
-        PanelRoot.LayoutTransform=fit<1?new System.Windows.Media.ScaleTransform(fit,fit):System.Windows.Media.Transform.Identity;
-        dockLast=(area,designWidth,designHeight);
+        PanelRoot.LayoutTransform=fit!=1?new System.Windows.Media.ScaleTransform(fit,fit):System.Windows.Media.Transform.Identity;
+        dockLast=(area,designWidth*scale,designHeight*scale);
         // Physical pixels, no activation, preserve z-order and owner.
         if(DockMove(h,0,box.X,box.Y,box.Width,box.Height,0x214)){MakeWay();return true;}
         dockLast=null;

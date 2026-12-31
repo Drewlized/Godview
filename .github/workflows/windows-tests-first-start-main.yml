@@ -10,7 +10,7 @@ concurrency:
 jobs:
   level:
     runs-on: windows-2025
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -66,4 +66,4 @@ jobs:
         shell: pwsh
         env:
           PYTHONUTF8: 1
-        run: ./tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/FirstStart.ps1 -Minutes 25
+        run: ./tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/FirstStart.ps1 -Minutes 36
