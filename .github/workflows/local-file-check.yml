@@ -1,0 +1,20 @@
+name: Local file recovery checks
+on:
+  push:
+    branches: [astra/broken-files]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet run --project tests/LocalFiles
+      - run: dotnet build src -p:EnableWindowsTargeting=true
+        if: always()

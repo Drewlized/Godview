@@ -140,6 +140,7 @@ internal static class TaskHistoryRules{
 // The file itself is the setting. No file means nothing is recorded, and turning
 // history off deletes everything that was saved.
 internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<byte[],byte[]> unprotect,Func<DateTimeOffset>? clock=null){
+    internal static event Action<string>? StorageProblem;
     internal const int Capacity=30,StepCapacity=40,MaxBytes=1024*1024;
     internal static readonly TimeSpan Retention=TimeSpan.FromDays(7);
     readonly string path=Path.GetFullPath(path);
@@ -166,7 +167,7 @@ internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<b
             stream.ReadExactly(data);
         }
         var file=JsonSerializer.Deserialize<PastTasks>(unprotect(data));
-        if(file?.Version!=1 || file.Items==null || file.Items.Any(t=>t==null || t.Id==Guid.Empty || string.IsNullOrWhiteSpace(t.Request) || t.Steps==null))
+        if(file?.Version!=1 || file.Items==null || file.Items.Any(t=>t==null || t.Id==Guid.Empty || string.IsNullOrWhiteSpace(t.Request) || t.Steps==null || t.Steps.Any(s=>s==null) || !Enum.IsDefined(t.Outcome)))
             throw new InvalidDataException("Task history is not readable.");
         var oldest=Time-Retention;
         var kept=file.Items.Where(t=>t.Updated>=oldest).Select(TaskHistoryRules.Tidy).ToList();
@@ -180,7 +181,9 @@ internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<b
         string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
         try{
             File.WriteAllBytes(temp,data);
-            File.Move(temp,path,true);
+            // A rollback copy must obey the same expiry and erasure rules as history.
+            if(File.Exists(path))File.Replace(temp,path,temp+".rollback.tmp");
+            else File.Move(temp,path);
         }finally{DropCopies();}
     }
 
@@ -207,6 +210,12 @@ internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<b
     // Run at startup, so entries also leave the disk when history is never opened.
     // A file that can't be read is left alone.
     internal void Prune(){
+        try{PruneCore();}
+        catch(Exception e)when(e is IOException or InvalidDataException or JsonException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException){
+            StorageProblem?.Invoke("Task history could not be updated on this device.");
+        }
+    }
+    void PruneCore(){
         if(!File.Exists(path))return;
         using var lease=Lease();
         if(!File.Exists(path))return;

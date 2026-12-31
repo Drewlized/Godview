@@ -35,8 +35,21 @@ public partial class Popup
             try
             {
                 using var stream=new FileStream(PrefFile,FileMode.Open,FileAccess.Read,FileShare.Read);
-                p=JsonSerializer.Deserialize<Pref>(stream)
-                    ??throw new JsonException("The preferences document contains JSON null.");
+                if(stream.Length>1024*1024)throw new IOException("Settings are too large.");
+                var bytes=new byte[stream.Length];
+                stream.ReadExactly(bytes);
+                try
+                {
+                    using var input=new MemoryStream(bytes);
+                    p=JsonSerializer.Deserialize<Pref>(input)??throw new JsonException("Missing settings.");
+                    if(!double.IsFinite(p.Corners) || !double.IsFinite(p.Rate) || !double.IsFinite(p.MouseSpeed))
+                        throw new JsonException("Invalid numeric setting.");
+                }
+                catch(JsonException)
+                {
+                    p=LocalFiles.Appearance<Pref>(bytes);
+                    throw;
+                }
             }
             catch(FileNotFoundException){/* First launch: no saved preferences yet. */}
             catch(DirectoryNotFoundException){/* First launch: the preferences directory has not been created. */}
@@ -44,7 +57,7 @@ public partial class Popup
             {
                 // Never silently replace an unreadable settings document with defaults.
                 preferencesLoadFailed=true;
-                SettingsStatus.Text="Settings could not be read. The original file is preserved. Change a setting to recover.";
+                SettingsStatus.Text="Some settings were unreadable, so Godview kept the original file.";
                 SettingsStatus.ToolTip=ex.Message;
             }
         }
@@ -88,6 +101,18 @@ public partial class Popup
         }
         if(!persistenceCloseGuardAttached)
         {
+            if(!check && !fieldMode)
+            {
+                void Report(string message)
+                {
+                    if(!Dispatcher.HasShutdownStarted)Dispatcher.InvokeAsync(()=>{
+                        if(string.IsNullOrEmpty(SettingsStatus.Text))SettingsStatus.Text=message;
+                    });
+                }
+                TaskHistory.StorageProblem+=Report;
+                StepLog.StorageProblem+=Report;
+                Closed+=(_,_)=>{TaskHistory.StorageProblem-=Report;StepLog.StorageProblem-=Report;};
+            }
             Closing+=(_,args)=>{
                 if(loaded && !check && !fieldMode && !Save())
                 {
@@ -118,28 +143,8 @@ public partial class Popup
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(json);
-        string fullPath=Path.GetFullPath(path);
-        string directory=Path.GetDirectoryName(fullPath)??throw new IOException("Preference directory is unavailable.");
-        Directory.CreateDirectory(directory);
         lock(PreferenceWriteGate)
-        {
-            string temporary=Path.Combine(directory,$".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
-            try
-            {
-                byte[] bytes=new System.Text.UTF8Encoding(false).GetBytes(json);
-                using(var stream=new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None,4096,FileOptions.WriteThrough))
-                {
-                    stream.Write(bytes,0,bytes.Length);
-                    stream.Flush(true);
-                }
-                // Same-directory replacement is atomic on supported local Windows filesystems.
-                File.Move(temporary,fullPath,true);
-            }
-            finally
-            {
-                try{if(File.Exists(temporary))File.Delete(temporary);}catch{}
-            }
-        }
+            LocalFiles.Write(path,stream=>stream.Write(System.Text.Encoding.UTF8.GetBytes(json)));
     }
 
     void MarkPreferenceRecoveryAuthorized()=>preferencesRecoveryAuthorized=true;
@@ -200,7 +205,7 @@ public partial class Popup
         }
         catch
         {
-            const string message="Could not save settings. Check local storage permissions and try again.";
+            const string message="Check disk space and permissions to save settings.";
             if(SettingsStatus!=null)SettingsStatus.Text=message;
             if(VoiceStatus!=null)VoiceStatus.Text=message;
             if(Options.Visibility==Visibility.Visible && General.Visibility!=Visibility.Visible && VoicesPane.Visibility!=Visibility.Visible)

@@ -11,6 +11,7 @@ namespace DrewOrbit;
 internal sealed class StepLog
 {
     internal const int Limit=400_000;
+    internal static event Action<string>? StorageProblem;
     readonly string file;
     readonly Channel<string> lines=Channel.CreateBounded<string>(new BoundedChannelOptions(2000){SingleReader=true,FullMode=BoundedChannelFullMode.DropWrite});
     readonly Task writer;
@@ -35,14 +36,24 @@ internal sealed class StepLog
     }
     async Task Write(){
         var text=new StringBuilder();
+        bool reported=false;
         while(await lines.Reader.WaitToReadAsync().ConfigureAwait(false)){
             text.Clear();
             while(text.Length<32000 && lines.Reader.TryRead(out var line))text.Append(line);
             try{
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                 if(new FileInfo(file) is {Exists:true,Length:>Limit})File.Move(file,file+".old",true);
-                await File.AppendAllTextAsync(file,text.ToString()).ConfigureAwait(false);
-            }catch(Exception e)when(e is IOException or UnauthorizedAccessException){} // A log never stops the assistant.
+                // Keep a torn final line separate from the first new entry.
+                using var output=new FileStream(file,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.Read);
+                if(output.Length>0){
+                    output.Seek(-1,SeekOrigin.End);
+                    if(output.ReadByte()!='\n')text.Insert(0,Environment.NewLine);
+                }
+                await output.WriteAsync(Encoding.UTF8.GetBytes(text.ToString())).ConfigureAwait(false);
+            }catch(Exception e)when(e is IOException or UnauthorizedAccessException){
+                if(!reported)StorageProblem?.Invoke("Some voice diagnostics could not be saved.");
+                reported=true;
+            }
         }
     }
     internal void Close(){lines.Writer.TryComplete();writer.Wait(800);}
