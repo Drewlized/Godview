@@ -18,7 +18,9 @@ try {
             $s=$s.Replace('fieldMode=true;var trial','fieldMode=true;check=true;var trial').Replace('await TypedPaint();','await Verify();')
         }
         if($file.Name -eq 'Verify.cs'){
-            $cut=$s.IndexOf('            var free=new Remote(')
+            $marker='            // End of isolated offline checks. Desktop integration follows.'
+            $cut=$s.IndexOf($marker,[StringComparison]::Ordinal)
+            if($cut -ne $s.LastIndexOf($marker,[StringComparison]::Ordinal)){throw 'Ambiguous offline test boundary.'}
             $end=$s.LastIndexOf('        catch(Exception e){Log("FAIL')
             if($cut -lt 1 -or $end -lt $cut){throw 'Missing offline test boundary.'}
             $s=$s.Substring(0,$cut)+'            Log("END OF OFFLINE SUBSET");'+[Environment]::NewLine+'        }'+[Environment]::NewLine+$s.Substring($end)
