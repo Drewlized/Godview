@@ -94,10 +94,14 @@ public static partial class Desktop
         static bool Private(AutomationElement.AutomationElementInformation c)=>
             Protected.IsMatch(Regex.Replace(Regex.Replace(c.Name+" "+c.HelpText+" "+c.AutomationId,@"(?<=\p{Ll})(?=\p{Lu})"," "),@"[_\-]+"," "));
         static bool Gone(Exception e)=>e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException or TimeoutException;
-        void Texts(){try{texts=box.TryGetCurrentPattern(TextPattern.Pattern,out var t)?(TextPattern)t:null;}catch(Exception e)when(Gone(e)){texts=null;}}
+        bool hadTexts;
+        void Texts(){try{texts=box.TryGetCurrentPattern(TextPattern.Pattern,out var t)?(TextPattern)t:null;hadTexts|=texts!=null;}catch(Exception e)when(Gone(e)){texts=null;}}
 
         public string? Before(int most){
-            if(texts==null || Draws)return null;
+            if(Draws)return null;
+            // A busy browser refuses now and then. That says nothing about the next time.
+            if(texts==null && hadTexts)Texts();
+            if(texts==null)return null;
             for(int i=0;i<2;i++)
                 try{
                     var chosen=texts.GetSelection();if(chosen.Length==0)return null;

@@ -24,14 +24,24 @@ internal sealed class DictationTypist(IDictationBox box)
     string shown="",locked="",last="";bool doubt;
     internal int Typed{get;private set;}
     internal int Locks{get;private set;}
-    void Blinded(){blind=true;Locks++;if(last!="")locked=last;shown="";doubt=false;}
+    void Blinded(){Locking?.Invoke("the box tells nothing"+(told?" any more":""));blind=true;Locks++;if(last!="")locked=last;shown="";doubt=false;}
     // What such an app turns into fewer letters by itself. Taking that back would reach the person's own text.
     static readonly System.Text.RegularExpressions.Regex shorter=new(@"\.\.|--|[-=<]>|<-|\((?:c|r|tm)\)|\d/\d",System.Text.RegularExpressions.RegexOptions.IgnoreCase|System.Text.RegularExpressions.RegexOptions.CultureInvariant);
     string? seen;int mute;
     bool blind;char end=' ';
     /// <summary>The box doesn't tell what is in it. Then nobody knows what stands in front of the cursor.</summary>
     internal bool Blind(){
-        if(!blind && !box.Draws && box.Before(1)==null)Blinded();
+        if(box.Draws)return blind;
+        if(blind){
+            // It told its text before and does so again.
+            if(told && box.Before(1)!=null){blind=false;shown="";doubt=false;}
+            return blind;
+        }
+        // A busy browser may not answer for a moment.
+        for(int i=0;box.Before(1)==null;i++){
+            if(i>=(told?150:10)){Blinded();break;}
+            System.Threading.Thread.Sleep(20);
+        }
         return blind;
     }
     internal void Update(string wanted){
@@ -100,6 +110,7 @@ internal sealed class DictationTypist(IDictationBox box)
         string? there=box.Before(1);
         // Something stands in front of the cursor, because it was typed there. A web page may say so a moment later.
         if(there==""){System.Threading.Thread.Sleep(60);there=box.Before(1);}
+        if(there is null && Typed>0)there=end.ToString();
         if(there is null or "")return add;
         if(char.IsWhiteSpace(there[^1]))return add.TrimStart(' ');
         return char.IsWhiteSpace(add[0]) || char.IsPunctuation(add[0])?add:" "+add;
