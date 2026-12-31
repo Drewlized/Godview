@@ -70,7 +70,11 @@ public partial class Popup
             return typing.Question;
         }
         await TaskCheckpoint(token);RequireReadyToDispatch();
-        if(!await Task.Run(()=>Desktop.InsertFocused(target,typing.Text,token),token))return null;
+        if(!await Task.Run(()=>Desktop.InsertFocused(target,typing.Text,token),token)){
+            // A page such as Google Docs draws its text and takes the keys in a hidden box.
+            if(await Task.Run(()=>Desktop.TypeHidden(target,typing.Text,token,RequireReadyToDispatch),token) is not {} shown)return null;
+            return typing.Send && shown=="Typed."?shown+" "+await KeyTurn(q,new("Enter",13),target,token):shown;
+        }
         // The text is in. Sending it is a separate step with its own question.
         return typing.Send?"Typed. "+await KeyTurn(q,new("Enter",13),target,token):"Typed.";
     }
