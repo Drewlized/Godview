@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        jobs: ['november,spelling,newest,calllist,lists,sorting']
+        jobs: ['once,shop,form,phone,order,another,november,angry,bill']
     steps:
       - uses: actions/checkout@v4
         with:
