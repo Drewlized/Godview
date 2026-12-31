@@ -343,6 +343,13 @@ public partial class Popup{
             using var stop=new CancellationTokenSource();var waiting=h.Wait(stop.Token);stop.Cancel();
             bool ended=false;try{await waiting;}catch(OperationCanceledException){ended=true;}
             Check(ended,"stop ends a held task");
+            h=Asked();Look(h,2000,2050);h.Begin(100,100,2000);
+            Check(h.Watch(9000,100,100,false,false,false,true,false,9000,true)==null && h.Watch(9000,100,100,false,false,false,true,false,9300,true)==null,"a key that still waits at the box is not input elsewhere");
+            Look(h,9000,9310);Check(Look(h,9000,9440)!=null,"without one it is");
+            h=Asked();Look(h,2090,2100,keys:true);
+            Check(h.Watch(2300,140,100,false,false,false,true,true,2310)==null && h.Release(2300,140,100) && Ready(h),"a shortcut without the box lets the task go on when its keys are up");
+            Check(h.Cover(2300,140,100)==(1000u,140,100) && h.Cover(2400,140,100).At==2400,"its keys are not a takeover, a moved pointer and later input are");
+            h=Asked();Look(h,2090,2100);Check(!h.Release(2300,100,100) && h.Holding,"input after the shortcut stops it");
             Check(!new TypingHold().Request(5,10),"without a known last input, typing stays a takeover");
             var held=new TypingHold();held.Quiet(1000,false);held.Quiet(1900,true);held.Request(5,2000);
             Check(held.Cover(2000,100,100).At==1000,"the shortcut's own keys are not the last input");

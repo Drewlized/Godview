@@ -60,7 +60,8 @@ static partial class Program{
             Check(Until(()=>GetForegroundWindow()==garden.Window,4000),"after Enter the program is in front again");
             Ends("the job goes on, and what was typed comes after it","List view;Map view;List view;");
         }
-        if(Working("nothing typed") && Box("nothing typed")){Press(0x0D);Ends("Enter in the empty box lets it go on","List view;Map view;");}
+        // Enter as soon as the box is there, a few times, because this once stopped the job.
+        foreach(int wait in new[]{0,60,150,400})if(Working("nothing typed") && Box("nothing typed")){Thread.Sleep(wait);Press(0x0D);Ends($"Enter in the empty box after {wait} ms lets it go on","List view;Map view;");}
         if(Working("the shortcut again") && Box("the shortcut again")){Press(0x11,0x12,0x49);Ends("the shortcut again lets it go on","List view;Map view;");}
         if(Working("correcting") && Box("correcting")){Keys("actually click the list view button");Press(0x0D);Ends("a correction takes the place of the job","List view;List view;");}
         if(Working("pausing") && Box("pausing")){
@@ -91,20 +92,18 @@ static partial class Program{
     // How long the first job after a start takes, and the same job again. The AI answers at once, so all of it is GODVIEW and Windows.
     static void FirstJob(){
         TwoStepMind();pause=0;
-        string log=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Godview","voice-steps.log");
-        for(int start=0;start<2;start++){
-            if(start==1){Quit();Start();Thread.Sleep(20000);} // The second time with a quiet start.
-            for(int round=0;round<3;round++){
+        string tool=Path.Combine(AppContext.BaseDirectory,"tools","dotnet-trace.exe");bool look=File.Exists(tool);
+        for(int start=0;start<(look?3:2);start++){
+            if(start>0){Quit();Start(start==2);Thread.Sleep(20000);} // Then with a quiet start, and once with a look at what it computes.
+            for(int round=0;round<(start==2?1:3);round++){
                 Thread.Sleep(2500);garden.Heard="";calls.Clear();var began=DateTime.Now;var cpu=app.TotalProcessorTime;var c=System.Diagnostics.Stopwatch.StartNew();
                 Ask(TwoSteps);bool one=Until(()=>garden.Heard=="List view;",40000);long first=c.ElapsedMilliseconds;Until(()=>garden.Heard=="List view;Map view;",20000);
                 app.Refresh();Say($"  start {start+1}, job {round+1}: first press after {first} ms, second after {c.ElapsedMilliseconds} ms, processor {(app.TotalProcessorTime-cpu).TotalMilliseconds:F0} ms");
-                if(round==0){Check(one && first<6000,$"the first job after a start presses within 6 seconds: {first} ms");Thread.Sleep(2000);
-                    var lines=calls.ToList();string from=began.ToString("HH:mm:ss.fff");
-                    try{lines.AddRange(File.ReadLines(said+".times").Where(l=>string.CompareOrdinal(l,from)>=0));}catch(IOException){}
-                    try{using var f=new StreamReader(new FileStream(log,FileMode.Open,FileAccess.Read,FileShare.ReadWrite));while(f.ReadLine() is string l)if(l.Length>6 && string.CompareOrdinal(l[6..],from)>=0)lines.Add(l[6..]);}catch(IOException){}
-                    foreach(string l in lines.OrderBy(x=>x,StringComparer.Ordinal).Take(70))Say("    "+l);
+                if(round==0 && start<2){Check(one && first<6000,$"the first job after a start presses within 6 seconds: {first} ms");Thread.Sleep(2000);
+                    Story(began.ToString("HH:mm:ss.fff"));
                 }
             }
         }
+        if(look){Quit();WhereTimeWent(tool);Start();}
     }
 }
