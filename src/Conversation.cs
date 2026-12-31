@@ -352,7 +352,7 @@ internal sealed partial class Conversation
         bool again=Is(s,@"again|(?:do|repeat) (?:it|that|this|the same|the same thing)(?: once| one time)?(?: more| again)?|do it one more time|repeat|(?:one|once) more(?: time)?|another(?: one)?|same again|same thing again");
         string down=last.Kind is "volume" or "brightness" && Is(s,"(?:a (?:little|bit|little bit)|even|much|way|slightly)? ?less")?Turn(last.Kind,"down"):"";
         if(down!="")return new(down);
-        bool more=amount && Is(s,@"more|"+@"(?:some|even|a (?:little|bit|little bit)|a little|much|lots?|way) (?:more|further|farther)|keep going|keep (?:on )?(?:scrolling|zooming)|go on|further|farther|carry on|bit more|little more");
+        bool more=amount && Is(s,@"more|"+@"(?:some|even|a (?:little|bit|little bit|(?:whole )?lot)|a little|much|lots?|way) (?:more|further|farther)|keep going|keep (?:on )?(?:scrolling|zooming)|go on|further|farther|carry on|bit more|little more");
         // Scrolling, zooming and tabs belong to the page that was in front.
         bool here=pc.Front==null || pc.Front.Handle==page || page==0;
         if(last.Kind is "scroll" or "zoom" or "tab" or "back" or "newtab" or "closetab" or "find" or "key" && !here)return again || more?new(s,Reply:"Another window is in front now, so I left it alone."):null;
@@ -363,7 +363,12 @@ internal sealed partial class Conversation
             // "Do it" and "another one" are too vague to close one more tab.
             if(last.Kind=="closetab" && !Is(s,@"again|(?:one|once) more(?: time)?|do (?:it|that) (?:again|one more time|once more)"))return null;
             if(last.Kind=="type")return new(s,Reply:"I typed that once already. I don’t repeat typing by myself.");
-            if(last.Kind is "volume" or "brightness" && last.Level!=null && more)return new(Turn(last.Kind,"up"));
+            if(last.Kind is "volume" or "brightness" && more){
+                var size=HowMuch.Take(s).Size;
+                // After "a bit darker", "more" goes on in the same direction and by the same amount.
+                if(last.Way is "up" or "down" && size!=HowMuch.Size.Plain)return new(Turn(last.Kind,last.Way)+HowMuch.Words(size));
+                if(last.Level!=null)return new(Turn(last.Kind,"up")+HowMuch.Words(size));
+            }
             if(last.Kind=="close")return Named("close",last.Thing!.Name,pc);
             if(last.Kind is "maximize" or "minimize" or "restore" or "show" or "move" && last.Thing is {} t)return Named(last.Kind,t.Name,pc,last.Kind=="move"?"display "+last.To:null);
             return new(last.Request);
@@ -383,7 +388,9 @@ internal sealed partial class Conversation
                 ("zoom","in" or "bigger" or "larger")=>"in",("zoom","out" or "smaller")=>"out",
                 ("volume","up" or "higher" or "louder")=>"up",("volume","down" or "lower" or "quieter" or "softer")=>"down",
                 ("brightness","up" or "higher" or "brighter")=>"up",("brightness","down" or "lower" or "darker" or "dimmer")=>"down",_=>null}:null;
-            if(way!=null)return new(Turn(last.Kind,way));
+            if(way!=null)return new(Turn(last.Kind,way)+(last.Kind is "volume" or "brightness"?HowMuch.Words(HowMuch.Take(s).Size):""));
+            // "Half", "all the way up", "make it max".
+            if(last.Kind is "volume" or "brightness" && HowMuch.Level(Regex.Replace(s,"^(?:(?:make|set|put|turn|change) (?:it|that) )?(?:back )?(?:(?:up|down) )?(?:to |at )?","")) is int word)return new("set the "+last.Kind+" to "+(word==100?"max":word==0?"minimum":"half"));
             var level=Regex.Match(s,@"^(?:(?:that s |it s )?(?:way |much |a (?:bit|little) )?too (?:loud|quiet|high|low|bright|dark|much) )?(?:(?:make|set|put|turn|change) (?:it|that)(?: up| down)? ?)?(?:go )?(?:back )?(?:to |at )?(?<n>\d{1,3}|[a-z]+(?: [a-z]+)?)(?: percent)?$");
             if(level.Success && last.Kind is "volume" or "brightness" && Number(level.Groups["n"].Value) is int n && (s.Contains(' ') || last.Level!=null))
                 return new("set the "+last.Kind+" to "+n);

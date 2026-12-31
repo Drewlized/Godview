@@ -14,7 +14,7 @@ namespace DrewOrbit
     sealed record Intent(string Kind, string Value = "") { internal static bool DirectApp(string s) => s != "G-Helper"; }
     static class Apps { internal static bool NeedsReview(string s) => s == "G-Helper"; internal static bool NamedLaunch(string s, string q) => false; }
     static class Actions { internal static string CommandText(string s) => Regex.Replace(s.Trim(), "[.!?]+$", ""); internal static int? SpokenNumber(string s) => null; }
-    static class WindowsSettings { internal static string Words(string s) => Regex.Replace(s.ToLowerInvariant(), "[^a-z0-9]+", " ").Trim(); internal static string RequestWords(string s) => Words(s); }
+    static class WindowsSettings { internal static string Words(string s) => Regex.Replace(s.ToLowerInvariant(), "[^a-z0-9]+", " ").Trim(); internal static string RequestWords(string s, bool amount = false) => Words(s); }
     static class PhraseGuard { internal static bool Lasting(string s) => s.StartsWith("exit"); }
     static class SpeakerFilter { internal static bool Enabled = false; }
     public static partial class Desktop

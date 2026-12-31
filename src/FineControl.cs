@@ -54,9 +54,11 @@ internal static class SoundRequest{
     }
     internal static string? Resolve(string text){
         string cmd=Actions.CommandText(text).ToLowerInvariant();
-        if(Intent.MicCheck(text)||Intent.IsDiscussion(text)||Regex.IsMatch(cmd,@"\b(?:never|not|no|don.t|without|why|what|how|if|but|then|instead|mic|microphone|brightness|speed|zoom|youtube|browser|video|tab|spotify|slider|game|screen|search|type|write|copy|play|music|song|read|pause|settings|open)\b"))return null;
-        var m=Regex.Match(cmd,@"^(?:(?:turn|bring|put|make|set|lower|raise|reduce|drop|decrease|increase|adjust|change) )?(?:down |up )?(?:the |my )?(?:(?:computer|windows|system|pc|speaker|master) )?(?:volume|sound|audio)(?: down| up)? (?:to |at )(?<n>[a-z0-9 -]+?)(?: ?%| percent)?$");
+        if(Intent.MicCheck(text)||Intent.IsDiscussion(text)||Regex.IsMatch(cmd,@"\b(?:never|not|no|don.t|without|why|what|how|if|but|then|instead|mic|microphone|brightness|speed|zoom|youtube|browser|video|tab|spotify|phone|iphone|tablet|tv|television|radio|car|slider|game|screen|search|type|write|copy|play|music|song|read|pause|settings|open)\b"))return null;
+        var m=Regex.Match(cmd,@"^(?:(?:turn|bring|put|make|set|keep|hold|leave|lower|raise|reduce|drop|decrease|increase|adjust|change) )?(?:down |up )?(?:the |my )?(?:(?:computer|windows|system|pc|speaker|master) )?(?:volume|sound|audio)(?: down| up)? (?:to |at )(?<n>[a-z0-9 -]+?)(?: ?%| percent)?$");
         if(m.Success && Actions.Volume.Percent(m.Groups["n"].Value) is int n)return "set volume to "+n+"%";
+        // "A bit quieter" starts with the amount.
+        if(HowMuch.Way(HowMuch.Take(WindowsSettings.RequestWords(text,true)).Left,VolumeRequest.Noun,"louder","quieter|softer",true) is not 0 and int way)return way>0?"volume up":"volume down";
         if(Regex.IsMatch(cmd,@"\d|\b(?:by|percent|to|and|or|than|twice|half|zero|one|two|three|four|five|ten|twenty|thirty|forty|fifty)\b"))return null;
         if(!Regex.IsMatch(cmd,@"^(?:turn|make|bring|bump|drop|lower|raise|increase|decrease|reduce|crank|keep|cut|volume|quieter|louder|mute|unmute|silence|it.s too loud|that.s too loud|too loud|too quiet)\b"))return null;
         foreach(var op in new[]{"unmute","mute","volume down","volume up"})if(Intent.SupportsAudio(text,op))return op;

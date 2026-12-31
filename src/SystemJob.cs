@@ -73,6 +73,12 @@ internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",
     // A name can be anything, but not another place or a page.
     static string? Device(string x)=>Regex.IsMatch(x,@"\b(?:and|or|percent|volume|spotify|youtube|chrome|playlist|song|louder|quieter|up|down|max|mute|zero|beginning|start|end|stick|usb|drive|folder|file|phone|hold|pause|repeat|loop|shuffle|later|\d+)\b")?null:x.Trim();
 
+    /// <summary>Night light on or off, for a time that was said with it. There "night light" alone turns it on.</summary>
+    internal static SystemJob? NightLight(string q)
+    {
+        if(Regex.IsMatch(WindowsSettings.RequestWords(q),"^(?:the |my )?(?:night ?light|night mode|blue light filter)$"))q="turn on night light";
+        return Read(q) is {Kind:Do.Night,Action:"on" or "off"} job?job:null;
+    }
     static SystemJob? Night(string q)
     {
         const string light="(?:(?:the |my )?(?:night ?light|night mode|blue light filter))";

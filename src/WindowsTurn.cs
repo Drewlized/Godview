@@ -208,6 +208,8 @@ public partial class Popup
             // "Bluetooth on?" asks about the state. "Can you turn it on?" is a request.
             if(control.Action!="read" && WindowsControl.OnlyAsks(q))return null;
             // The YouTube route knows its own player. Use Windows media controls elsewhere.
+            // "Make it darker" with a picture open means the picture.
+            if(control.Kind=="brightness" && WindowsControl.Bare(cmd) && Desktop.MakesTitles(target))return null;
             if(control.Kind=="media" && control.Scope=="" && control.Action!="replay" && VideoContext(target))return null;
             return await OfferWindowsPlan(q,WindowsPlan.Of([control],null),target,token);
         }

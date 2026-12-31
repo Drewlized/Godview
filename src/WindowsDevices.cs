@@ -114,7 +114,8 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
                 if(screen.Read() is not int now)continue;
                 if(read){levels.Add(now);continue;}
                 // A step never makes the screen too dark to read. Only a named level can, and that asks first.
-                int wanted=request.Action=="set"?request.Amount:Math.Clamp(now+request.Amount,request.Amount<0?Math.Min(now,10):0,100);
+                int step=request.Action=="share"?now*request.Amount/100-now:request.Amount;
+                int wanted=request.Action=="set"?request.Amount:Math.Clamp(now+step,step<0?Math.Min(now,10):0,100);
                 bool sent;
                 try{sent=screen.Write(wanted);}catch(Exception ex) when(ex is not OperationCanceledException){sent=false;}
                 // Monitors apply a change after they acknowledge it.

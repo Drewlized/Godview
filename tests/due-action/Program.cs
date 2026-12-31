@@ -29,6 +29,10 @@ p.Ask("mute");await p.Quiet();Check(p.Did==1,"and it doesn't come back later");
 p.Told.Clear();await p.Later("mute",0);await p.Later("open Spotify",0);await p.Until(()=>p.Did==2 && p.Routes.Count==2 || p.Told.Count>0);await p.Quiet();
 Check(p.Did==2 && p.Routes.Count==2 && p.Told.Count==0,"two at once both run");
 
+// "Darker for an hour", but another level was chosen since then. Nothing goes back, and nobody is bothered.
+p.ChangedSince=true;await p.Later("mute",0);await p.Until(()=>p.Waiting==0);await p.Quiet();p.ChangedSince=false;
+Check(p.Did==2 && p.Waiting==0 && p.Told.Count==0 && p.Routes.Count==2,"what was changed since then stays");
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed==0?0:1;
 
@@ -38,6 +42,8 @@ namespace DrewOrbit{
     sealed class Board{internal void Hide(){}}
     sealed class Box{internal bool? IsChecked=true;}
     public partial class Popup{
+        static readonly DelayedAct LeftAlone=new(null,null);readonly System.Collections.Generic.List<(WaitingItem Item,int Unused)> held=new();
+        internal bool ChangedSince;Func<Task<DelayedAct?>>? GoingBack(WaitingItem item)=>ChangedSince?()=>Task.FromResult<DelayedAct?>(LeftAlone):null;
         static void Chime(System.Media.SystemSound sound){} // The app asks first whether a call is on.
         sealed record EverydayAsk(string Question,Func<CancellationToken,Task<string>> Run);
         sealed record WindowsOpen(object? Ask,nint Window,object? Pages,bool Fix,EverydayAsk? Each=null,bool Click=false);

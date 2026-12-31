@@ -32,12 +32,13 @@ internal static class WindowsSettings
         @"\b(?:wi fi|why fi)\b","wifi").Replace("blue tooth","bluetooth");
 
     /// <summary>Drops hesitation and politeness around a request. It never removes a condition or a negation.</summary>
-    internal static string RequestWords(string cmd){
+    /// <param name="amount">Keeps "a bit" and the like.</param>
+    internal static string RequestWords(string cmd,bool amount=false){
         string q=Regex.Replace(Words(cmd),@"^(?:(?:um+|uh+|oh|er+|please|just|mind|do you mind|would you mind|can we|could we|i want to|i would like to|id like to|i need to|lets) )+","");
         q=Regex.Replace(q,@"^(open|turn|switch|show|chang|adjust|enabl|disabl|paus|resum|skipp|dimm|sett|mak|lower|rais|increas|decreas|reduc|renam|add|uninstall)ing ",m=>m.Groups[1].Value switch{
             "chang"=>"change ","enabl"=>"enable ","disabl"=>"disable ","paus"=>"pause ","resum"=>"resume ","skipp"=>"skip ","dimm"=>"dim ","sett"=>"set ","mak"=>"make ",
             "rais"=>"raise ","increas"=>"increase ","decreas"=>"decrease ","reduc"=>"reduce ","renam"=>"rename ",var same=>same+" "});
-        q=Regex.Replace(q,@" (?:a little bit|a little|a bit|slightly)(?= |$)","");
+        if(!amount)q=Regex.Replace(q,@" (?:a little bit|a little|a bit|slightly)(?= |$)","");
         return Regex.Replace(q,@"(?: (?:again|please|now|for me|thanks|thank you))+$","");
     }
 

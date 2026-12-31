@@ -132,7 +132,7 @@ internal sealed record DelayRequest(DelayKind Kind,string Text,DateTimeOffset Du
         q=MinutesFrom.Replace(q,m=>Digits(m,m.Groups["way"].Value.ToLowerInvariant() is not ("past" or "after")));
         return HourMinutes.Replace(q,m=>Digits(m,false));
     }
-    static readonly Regex Silent=Form("^(?:mute(?: (?:it|everything|sound|audio|the (?:sound|volume|computer|pc|audio)|my (?:computer|pc|laptop)))?|go silent|turn (?:off the sound|the sound off)) (?:for (?:the next )?(?<span>"+Span+")|until (?<clock>"+Clock+"(?: "+Part+")?))$");
+    static readonly Regex Silent=Form("^(?:mute(?: (?:it|everything|sound|audio|the (?:sound|volume|computer|pc|audio)|my (?:computer|pc|laptop)))?|go silent|(?:(?:be|stay|keep|(?:keep|make) (?:it|this|everything|the (?:sound|computer|pc))) )?(?:quiet|silent)|silence|turn (?:off the sound|the sound off)) (?:for (?:the next )?(?<span>"+Span+")|until (?<clock>"+Clock+"(?: "+Part+")?))$");
     /// <summary>"Mute for an hour": when the sound comes back, or null.</summary>
     internal static DateTimeOffset? MuteUntil(string text,DateTimeOffset now,TimeZoneInfo zone)
     {
@@ -143,6 +143,17 @@ internal sealed record DelayRequest(DelayKind Kind,string Text,DateTimeOffset Du
         if(q.Length>80 || Silent.Match(q) is not {Success:true} m)return null;
         var due=m.Groups["span"].Success?now+SpanOf(m.Groups["span"].Value):ClockOf(m.Groups["clock"].Value,now,zone);
         return due>now+TimeSpan.FromSeconds(1) && due<=now+Longest?due:null;
+    }
+    static readonly Regex During=Form("^(?<what>.+?),? (?:for (?:the next )?(?<span>"+Span+")|(?:until|till) (?<clock>"+Clock+"(?: "+Part+")?))$");
+    /// <summary>"Darker for an hour", "volume 20 until nine": what to do now, and when it goes back. The caller knows which things can.</summary>
+    internal static (string What,DateTimeOffset Due)? While(string text,DateTimeOffset now,TimeZoneInfo zone)
+    {
+        string q=Regex.Replace(Regex.Replace(text.Trim().TrimEnd('.','!',' '),@"\s+"," "),"^"+Lead.TrimStart('^'),"",Options);
+        q=Regex.Replace(q,@"(?:,? (?:please|thanks|thank you|for me))+$","",Options);
+        q=Regex.Replace(SpokenClock(q),"\\bfor the next (?=(?:hour|minute)$)","for one ",Options);
+        if(q.Length>90 || Negative.IsMatch(q) || During.Match(q) is not {Success:true} m)return null;
+        var due=m.Groups["span"].Success?now+SpanOf(m.Groups["span"].Value):ClockOf(m.Groups["clock"].Value,now,zone);
+        return due is {} at && at>now+TimeSpan.FromSeconds(1) && at<=now+Longest?(m.Groups["what"].Value.Trim(' ',','),at):null;
     }
     static string What(Match m){
         string what=m.Groups["what"].Captures.Select(c=>c.Value.Trim()).LastOrDefault()??"";

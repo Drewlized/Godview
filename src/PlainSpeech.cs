@@ -22,7 +22,11 @@ internal static class PlainSpeech{
         if(text.Length is 0 or >300 || text.IndexOfAny(['"','\u201c','\u201d','\r','\n','\0'])>=0)return null;
         if(Content(text))return null;
         text=Restart(text,name);
-        if(Whole(text,name) is {} whole)return Changed(whole,said);
+        if(Whole(text,name) is {} whole){
+            // "A lot" is more than the ordinary step. HowMuch knows by how much.
+            if(whole is "turn the volume up" or "turn the volume down" && Regex.IsMatch(text,@"\b(?:lots?|bunch|much|way|loads|tons)\b(?! too\b)",Opt) && !Regex.IsMatch(text,@"\btoo\b",Opt))whole+=" a lot";
+            return Changed(whole,said);
+        }
         if(Chain(text,name) is {} chain)return chain;
         if(Around(text,name) is {} inside)return [inside];
         return Changed(null,said,text);

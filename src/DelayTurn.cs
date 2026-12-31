@@ -144,11 +144,13 @@ public partial class Popup
     {
         startingWait=true;
         DelayedAct? act=null;
-        try{act=await ReadDelayed(item.Text,CancellationToken.None);}
+        try{act=GoingBack(item) is {} back?await back():await ReadDelayed(item.Text,CancellationToken.None);}
         catch(Exception){}
         finally{startingWait=false;}
         // It may have been cancelled, or something else may have started, while this looked.
         if(!waiting.Has(item) || !FreeForWaiting)return;
+        // Somebody chose another level since then. That one stays.
+        if(ReferenceEquals(act,LeftAlone)){waiting.Remove(item);held.RemoveAll(h=>h.Item==item);WaitingChanged();return;}
         if(act==null){
             waiting.Remove(item);WaitingChanged();
             TellWaiting($"It’s time for “{item.Title}”, but that isn’t available now. Nothing was changed.");return;
@@ -197,6 +199,8 @@ public partial class Popup
             return new(volume.Question(now),(_,_,_)=>{Actions.Volume.Apply(null,volume.Target(Actions.Volume.Current()));return Task.FromResult(Actions.Volume.Read().Text);});
         }
         if(SoundRequest.Resolve(q)!=null)return new(null,null);
+        // "Night light at nine" turns it on.
+        if(SystemJob.NightLight(q) is {} night)return new(null,async(_,target,ct)=>await RunSystem(night,q,target,ct));
         if(VideoGoal.Read(q,true) is {Mode:"pause" or "resume",Terms:""} video && Regex.IsMatch(cmd,@"(?i)\b(?:video|movie|clip)\b"))
             return new(null,async(said,target,ct)=>VideoContext(target)?await Playback(video,said,target,null,ct):"There is no video in front now. Nothing was changed.");
         var control=WindowsControl.Parse(cmd,Actions.SpokenNumber);
@@ -237,6 +241,7 @@ public partial class Popup
             waiting.Add(new(DelayKind.SoundBack,"unmute",back),now);WaitingChanged();
             return $"Muted. The sound comes back {Clock(back)}, or say “unmute”.";
         }
+        if(DelayRequest.While(q,now,TimeZoneInfo.Local) is {} hold && await HoldTurn(q,hold.What,hold.Due,target,token) is string holding)return holding;
         var (wanted,problem)=DelayRequest.Read(q,now,TimeZoneInfo.Local);
         // "The volume was at 30 this morning" ends in a time too, but asks for nothing.
         if(wanted?.Kind is not (DelayKind.Timer or DelayKind.Reminder) && Told.Only(q))return null;

@@ -217,7 +217,7 @@ public partial class Popup
         if(Desktop.NewTabGoal(q))return One("newtab",thing:Desktop.ReadWindow(target) is {} b?conversation.Known(b,site:"the new tab"):null);
 
         string said=understood?.Kind is "system" or "navigation"?understood.Value:q;
-        if(VolumeRequest.Read(said) is {} volume)return Failed(answer)?null:One("volume",volume.Change>0?"up":volume.Change<0?"down":"",null,volume.Level,volumeBefore);
+        if(VolumeRequest.Read(said) is {} volume)return Failed(answer)?null:One("volume",volume.Change>0 || volume.Share>100?"up":volume.Change<0 || volume.Share>0?"down":"",null,volume.Level,volumeBefore);
         if(SoundRequest.Resolve(said) is string sound){
             if(Failed(answer))return null;
             var level=Regex.Match(sound,@"(\d+)%");
@@ -225,7 +225,7 @@ public partial class Popup
         }
         if(WindowsControl.Parse(cmd,Actions.SpokenNumber) is {Kind:not "media",Action:not "read"} c){
             if(Failed(answer))return null;
-            return c.Kind=="brightness"?One("brightness",c.Action=="set"?"":c.Amount>0?"up":"down",null,c.Action=="set"?c.Amount:null):One(c.Kind,c.Action);
+            return c.Kind=="brightness"?One("brightness",c.Action=="set"?"":(c.Action=="share"?c.Amount>100:c.Amount>0)?"up":"down",null,c.Action=="set"?c.Amount:null):One(c.Kind,c.Action);
         }
         if(Desktop.ScrollRequest(said) is string scroll)return scroll.Split(' ')[1] is var way && way!="repeat"?One("scroll",way):conversation.Same(now);
         if(Desktop.ZoomGoal(said) is string zoom)return zoom.EndsWith("reset")?null:One("zoom",zoom[5..]);

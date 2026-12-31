@@ -5,6 +5,53 @@ using System.Text.RegularExpressions;
 namespace DrewOrbit;
 
 /// <summary>
+/// How much, said without a number. One rule for the sound and the light, also for "a bit more" after either of them:
+/// a bit is 5 points, a lot is 20, and nothing said without a number is ever more than 20 points louder.
+/// </summary>
+internal static class HowMuch
+{
+    internal const int Bit=5,Lot=20;
+    internal enum Size{Plain,Bit,Lot}
+    const string Lots="(?:by )?(?:quite a (?:bit|lot)|(?:(?:a )?whole |an awful |a )(?:lot|bunch)|a (?:good|great|fair) (?:bit|deal)|lots|loads|tons|way|much|far|significantly|considerably|really)(?: more)?";
+    const string Bits="(?:(?:just|only|maybe) )?(?:(?:by )?(?:a|an) (?:(?:tiny|teeny|wee|little|small|slight) )*(?:bit|little|tad|touch|notch|smidge|hair|fraction)|slightly|somewhat|ever so slightly)(?: (?:bit|more))?";
+    static readonly Regex Said=new("(?:(?<= )|^)(?:(?<lot>"+Lots+")|(?<bit>"+Bits+"))(?= |$)",RegexOptions.CultureInvariant);
+    /// <summary>The request without its amount, and the amount. Two amounts are read as nothing.</summary>
+    internal static (string Left,Size Size) Take(string words)
+    {
+        var all=Said.Matches(words);
+        if(all.Count!=1)return (words,Size.Plain);
+        string rest=Regex.Replace(words.Remove(all[0].Index,all[0].Length),"\\s+"," ").Trim();
+        return (Regex.Replace(rest," more$",""),all[0].Groups["lot"].Success?Size.Lot:Size.Bit);
+    }
+    /// <summary>"Half", "max" and the like as a level.</summary>
+    internal static int? Level(string words)=>words switch{
+        "max" or "maximum" or "full" or "the max" or "the maximum" or "all the way up" or "all the way" or "highest" or "the highest" or "as high as it goes"=>100,
+        "half" or "halfway" or "half way" or "the half" or "the middle" or "middle"=>50,
+        "minimum" or "min" or "the minimum" or "lowest" or "the lowest" or "all the way down" or "as low as it goes"=>0,_=>null};
+    /// <summary>"A bit", "a lot" for a request that is put together again.</summary>
+    internal static string Words(Size size)=>size switch{Size.Bit=>" a bit",Size.Lot=>" a lot",_=>""};
+    const string It="(?:it|this|that|everything)";
+    /// <summary>Up or down, when the whole sentence says that and nothing else. "It" is what the caller says it is.</summary>
+    /// <param name="noun">The thing, such as the volume.</param>
+    /// <param name="more">What a rise is called, such as louder.</param>
+    internal static int Way(string q,string noun,string more,string less,bool it)
+    {
+        string what=it?"(?:"+noun+"|"+It+")":noun;
+        bool Is(string pattern)=>Regex.IsMatch(q,"^(?:"+pattern+")$",RegexOptions.CultureInvariant);
+        if(Is("(?:(?:turn|bring|crank|bump|pump|push|put|move) )?"+noun+" up|(?:turn|bring|crank|bump|pump|push|put) (?:up "+what+"|"+what+" up)|(?:raise|increase|boost|bump|crank) "+noun+"|(?:(?:make|get|turn|put) )?"+noun+" (?:"+more+"|higher)"+(it?"|(?:(?:make|get|turn|put|set) "+It+" )?(?:"+more+")":"")))return 1;
+        if(Is("(?:(?:turn|bring|knock|dial|take|push|put|move) )?"+noun+" down|(?:turn|bring|knock|dial|take|push|put) (?:down "+what+"|"+what+" down)|(?:lower|decrease|reduce|drop|cut) "+noun+"|(?:(?:make|get|turn|put) )?"+noun+" (?:"+less+"|lower)"+(it?"|(?:(?:make|get|turn|put|set) "+It+" )?(?:"+less+")":"")))return -1;
+        return 0;
+    }
+    /// <summary>"Half as loud" is 50, "twice as bright" is 200, both percent of what it is now.</summary>
+    internal static int Share(string q,string noun,string adjective)
+    {
+        string end="(?:(?:make|turn|put|get|play) "+It+" |"+noun+" )?";
+        if(Regex.IsMatch(q,"^(?:"+end+"half (?:as|that) "+adjective+"(?: as (?:it is|now|this|that|before))?|(?:halve|cut|turn|bring|take) "+noun+"(?: down)?(?:(?<=^halve .*)| in half| by half))$",RegexOptions.CultureInvariant))return 50;
+        return Regex.IsMatch(q,"^(?:"+end+"(?:twice|double|two times) as "+adjective+"(?: as (?:it is|now|this|that|before))?|double "+noun+")$",RegexOptions.CultureInvariant)?200:0;
+    }
+}
+
+/// <summary>
 /// Reads a request for Wi-Fi, Bluetooth, screen brightness or music. Pure code: it changes nothing.
 /// The whole request must match, so a longer or conditional sentence keeps its existing route.
 /// </summary>
@@ -12,7 +59,7 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
 {
     // Kind        Action                         Amount        Scope
     // wifi/bluetooth  on, off, restart, read
-    // brightness  set, change, read              percent       "", laptop, external, all
+    // brightness  set, change, read              percent       "", laptop, external, all. "Share" has the percent of what it is now
     // media       play, pause, next, previous, replay, read    "" or an app name. "Resume Born to Run" has a Title
 
     const string Radio=@"(?:(?:the|my) )?(?<radio>wifi|bluetooth)";
@@ -29,7 +76,7 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
         // Words() would erase the sign, so "-5" must not become "5".
         if(Regex.IsMatch(cmd,@"[-−–]\s*\d|\d[.,]\d"))return null;
         string q=WindowsSettings.RequestWords(cmd);
-        return ParseRadio(q)??ParseBrightness(q,number)??ParseMedia(q);
+        return ParseRadio(q)??ParseBrightness(q,WindowsSettings.RequestWords(cmd,true),number)??ParseMedia(q);
     }
     static WindowsControl? ParseRadio(string q)
     {
@@ -43,7 +90,9 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
         m=Regex.Match(q,@"^(?:is|check if|see if) "+Radio+@"(?: is)?(?: turned| switched)? (?:on|off|enabled|disabled)$");
         return m.Success?new(m.Groups["radio"].Value,"read"):null;
     }
-    static WindowsControl? ParseBrightness(string q,Func<string,int?> number)
+    /// <summary>"Darker" and "make it a bit brighter" name no screen. In a picture they mean the picture.</summary>
+    internal static bool Bare(string text)=>Regex.IsMatch(WindowsSettings.RequestWords(HowMuch.Take(WindowsSettings.RequestWords(text,true)).Left),"^(?:(?:make|get|turn|put|set) (?:it|this|that|everything) )?(?:brighter|darker|dimmer)$|^(?:dim|brighten)(?: down| up)? (?:it|this|that|everything)(?: down| up)?$|^(?:make|turn|put|get) (?:it|this|that|everything) (?:half|twice) as bright$");
+    static WindowsControl? ParseBrightness(string q,string spoken,Func<string,int?> number)
     {
         var m=Regex.Match(q,@"^(?:(?:set|change|turn|put|adjust|lower|raise|reduce|increase|decrease|drop|bring|dim) )?(?:(?:up|down) )?"+Screen+@"(?: (?:up|down))? (?:(?:to|at) )?(?<n>[a-z0-9 ]+?)(?: percent)?$");
         if(m.Success && Level(m.Groups["n"].Value,number) is int level)return new("brightness","set",level,Where(m));
@@ -58,16 +107,27 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
             (@"^(?:make "+Bright+" (?:dimmer|darker)|dim "+Bright+")"+by,-1)}){
             m=Regex.Match(q,pattern);
             if(!m.Success)continue;
-            int? step=m.Groups["n"].Success?number(m.Groups["n"].Value):10;
+            int? step=m.Groups["n"].Success?number(m.Groups["n"].Value):HowMuch.Take(spoken).Size==HowMuch.Size.Bit?HowMuch.Bit:10;
             return step is >0 and <=100?new("brightness","change",sign*step.Value,Where(m)):null;
         }
+        // "Way darker", "make the screen a lot brighter", "half as bright". "It" and a word alone are the screen too: see Bare.
+        const string thing="(?:"+Screen+"|"+Bright+")";
+        var (rest,size)=HowMuch.Take(spoken);rest=WindowsSettings.RequestWords(rest);
+        // "Half brightness" and "set my screen to full brightness".
+        m=Regex.Match(rest,"^(?:(?:set|turn|put|go|give me|use|i want) )?(?:"+Bright+" )?(?:(?:to|at|on) )?(?<n>max|maximum|full|half|minimum|min|lowest|highest) brightness$");
+        if(m.Success && HowMuch.Level(m.Groups["n"].Value) is int named)return new("brightness","set",named,Where(m));
+        // "The screen is a bit too bright" is said to have it changed. Without the screen it can be the room.
+        m=Regex.Match(rest,"^"+thing+" (?:is|looks|seems|s) too (?<how>bright|dark|dim)$");
+        if(m.Success)return new("brightness","change",(m.Groups["how"].Value=="bright"?-1:1)*(size==HowMuch.Size.Lot?HowMuch.Lot:size==HowMuch.Size.Bit?HowMuch.Bit:10),Where(m));
+        var scope=Regex.Match(rest,"(?:^| )"+thing+"(?= |$)");
+        if(HowMuch.Share(rest,thing,"(?:bright|light)") is >0 and int share)return new("brightness","share",share,Where(scope));
+        rest=Regex.Replace(rest,"^dim (it|this|that|everything)(?: down)?$|^dim down (it|this|that|everything)$","make $1$2 darker");rest=Regex.Replace(rest,"^brighten (it|this|that|everything)(?: up)?$|^brighten up (it|this|that|everything)$","make $1$2 brighter");
+        if(HowMuch.Way(rest,thing,"brighter","darker|dimmer",true) is not 0 and int way && (scope.Success || Bare(rest)))
+            return new("brightness","change",way*(size==HowMuch.Size.Lot?HowMuch.Lot:size==HowMuch.Size.Bit?HowMuch.Bit:10),Where(scope));
         m=Regex.Match(q,@"^(?:what is|whats|check|read|tell me|how high is) "+Screen+@"(?: level)?$|^how bright is (?:the |my |this )?(?:screen|display|monitor)$");
         return m.Success?new("brightness","read",0,Where(m)):null;
     }
-    static int? Level(string words,Func<string,int?> number)=>words switch{
-        "max" or "maximum" or "full" or "the max" or "the maximum" or "all the way up"=>100,
-        "half" or "halfway"=>50,"minimum" or "the minimum" or "the lowest" or "all the way down"=>0,
-        _=>number(words) is >=0 and <=100 and int n?n:null};
+    static int? Level(string words,Func<string,int?> number)=>HowMuch.Level(words)??(number(words) is >=0 and <=100 and int n?n:null);
     static string Where(Match m)=>m.Groups["scope"].Value switch{"all" or "every" or "both"=>"all","laptop"=>"laptop","external"=>"external",_=>""};
 
     static WindowsControl? ParseMedia(string q)
@@ -116,7 +176,7 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
     internal string Button=>Kind=="brightness"?"Set brightness":Kind=="media" || Action=="restart"?"Continue":"Turn "+Action;
     internal string Summary=>Kind switch{
         "wifi" or "bluetooth"=>(Action=="restart"?"Restart ":"Turn ")+(Kind=="wifi"?"Wi-Fi":"Bluetooth")+(Action=="restart"?"":" "+Action)+"?",
-        "brightness"=>Action=="set"?$"Set brightness to {Amount}%?":$"Change brightness by {Amount:+0;-0}%?",
+        "brightness"=>Action=="set"?$"Set brightness to {Amount}%?":Action=="share"?(Amount<100?"Halve the brightness?":"Double the brightness?"):$"Change brightness by {Amount:+0;-0}%?",
         _=>Action switch{"next"=>"Skip to the next track?","previous"=>"Go to the previous track?","replay"=>"Start it again from the beginning?","play"=>"Resume the music?",_=>"Pause the music?"}};
 
     /// <summary>"Okay" is not clear enough to cut someone off.</summary>
