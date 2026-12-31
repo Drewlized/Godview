@@ -437,7 +437,7 @@ public static partial class Desktop
             if(action=="open")return OrdinaryOpen(value,goal);
             if(action=="switch")return value.Length>=3 && Mentions(goal,value);
             var view=RequireView(h);
-            if(Target(h)!=h && ((!AtPointer(goal) && RequestedMonitor(goal)==null) || RequestedTarget(goal,Target(h))!=h))return false;
+            if(Target(h)!=h && !FrontIsMenuOf(h) && ((!AtPointer(goal) && RequestedMonitor(goal)==null) || RequestedTarget(goal,Target(h))!=h))return false;
             if(action=="scroll")return value is "up" or "down";
             if(action=="key" && !value.Equals("enter",StringComparison.OrdinalIgnoreCase))
                 return value.ToLowerInvariant() is "pageup" or "pagedown" or "ctrl+f" or "tab" or "shift+tab" or "up" or "left" or "down" or "right" or "home" or "end" ||
@@ -573,6 +573,7 @@ public static partial class Desktop
     public static void Focus(IntPtr hwnd)
     {
         Check(hwnd);
+        if(FrontIsMenuOf(hwnd))return;
         if(IsIconic(hwnd)) ShowWindowAsync(hwnd,9);
         if(GetForegroundWindow()!=hwnd) SetForegroundWindow(hwnd);
         if(!SpinWait.SpinUntil(()=>GetForegroundWindow()==hwnd && !IsIconic(hwnd),500))
@@ -665,21 +666,30 @@ public static partial class Desktop
                 }
             }
             var pending=new Queue<AutomationElement>();
-            pending.Enqueue(AutomationElement.FromHandle(hwnd));
+            // An open menu is what the next step is about, so read it first and only once.
+            var menus=preview?[]:OpenMenus(hwnd);
+            foreach(var menu in menus)
+                try{pending.Enqueue(AutomationElement.FromHandle(menu));}catch(ElementNotAvailableException){}
+            var menuParts=new Queue<bool>(pending.Select(_=>true));menuParts.Enqueue(false);
+            pending.Enqueue(root);
+            int roots=pending.Count; // These have no cached properties.
             int visited=0;
             while(pending.Count>0 && timer.ElapsedMilliseconds<(preview?550:1600) && visited<1200)
             {
-                var parent=pending.Dequeue();
-                foreach(var a in Children(walker,parent,visited>0 && parent.Cached.ControlType==ControlType.Tab,cache))
+                var parent=pending.Dequeue();bool inMenu=menuParts.Dequeue();
+                foreach(var a in Children(walker,parent,roots-- <=0 && parent.Cached.ControlType==ControlType.Tab,cache))
                 {
                     ct.ThrowIfCancellationRequested();
+                    if(menus.Length>0 && a.Cached.NativeWindowHandle is var own && own!=0 && menus.Contains((IntPtr)own))continue;
                     if(++visited>1200 || timer.ElapsedMilliseconds>=(preview?550:1600)) break;
                     var c=a.Cached;
                     if(c.IsPassword) continue;
                     string kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");
                     if((c.IsOffscreen || !c.IsEnabled) && Clickable(kind) && !string.IsNullOrWhiteSpace(c.Name))view.Unusable.Add((Clean(c.Name,300),!c.IsOffscreen));
+                    // The frame around the short menu of Windows 11 says that it is off the screen. Its items know better.
+                    if(c.IsOffscreen && !(inMenu && kind is ("Window" or "Pane" or "Menu"))) continue;
+                    if(kind is not ("Text" or "Image" or "Separator") && !(kind=="Document" && view.Items.Count>0)){pending.Enqueue(a);menuParts.Enqueue(inMenu);}
                     if(c.IsOffscreen) continue;
-                    if(kind is not ("Text" or "Image" or "Separator") && !(kind=="Document" && view.Items.Count>0)) pending.Enqueue(a);
                     var rect=c.BoundingRectangle;
                     if(!c.IsEnabled || rect.IsEmpty || rect.Width<2 || rect.Height<2) continue;
                     if(a.GetCachedPropertyValue(AutomationElement.IsDialogProperty,true) is true){
@@ -691,6 +701,7 @@ public static partial class Desktop
                     if(kind=="Text") { if(label.Length>0){notes.Add(Clean(c.Name??"",300));view.Captions.Add(new(a,kind,Clean(c.Name??"",300),rect){Cell=cell});} continue; }
                     if(kind is "Group" or "Pane" or "TitleBar" or "Separator" or "Image" or "ToolBar" or "MenuBar") continue;
                     if(label.Length==0 && kind is not ("Edit" or "Document" or "ComboBox")) continue;
+                    if(inMenu && view.Items.Any(i=>i.Kind==kind && i.Label==label && i.Rect==rect)) continue; // Two menu windows can list the same item.
                     view.Items.Add(new(a,kind,label,rect){ObservedName=observedName,Full=label.EndsWith('…')?Clean(observedName,300):"",Cell=cell,
                         Selectable=a.GetCachedPropertyValue(AutomationElement.IsSelectionItemPatternAvailableProperty,true) is true});
                     string stateText=c.HasKeyboardFocus?" [focused]":"";
@@ -1173,7 +1184,7 @@ public static partial class Desktop
 
     static void RequireFocus(IntPtr hwnd)
     {
-        if(GetForegroundWindow()!=hwnd || IsIconic(hwnd)) throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);
+        if(GetForegroundWindow()!=hwnd && !FrontIsMenuOf(hwnd) || IsIconic(hwnd)) throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);
         foreach(int k in new[]{16,17,18,91,92})
             if(GetAsyncKeyState(k)<0) throw new InputTakeoverException(StopReasons.Held(k),StopReason.HeldKey);
     }
@@ -1439,6 +1450,8 @@ public static partial class Desktop
     {
         [FieldOffset(0)] public int Type;
         [FieldOffset(8)] public ushort Vk;
+        [FieldOffset(8)] public int MouseX;
+        [FieldOffset(12)] public int MouseY;
         [FieldOffset(10)] public ushort Scan;
         [FieldOffset(12)] public int KeyFlags;
         [FieldOffset(16)] public int Wheel;

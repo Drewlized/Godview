@@ -37,6 +37,7 @@ static class Desktop{
 public partial class Popup{
     // The clock is moved by hand.
     internal static long Now;
+    bool AnswerEarly(string words,CancellationToken token)=>false; Task<bool> EarlyAnswerHolds()=>Task.FromResult(true);
     bool Live=true,check=false,standby=false,mini=false;
     object? numberBoard=null,pendingChoice=null,session=null;
     int mode=0,attach=0,phrase=0;

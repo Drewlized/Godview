@@ -35,6 +35,8 @@ internal sealed record KeyRequest(string Name,int Key,bool Ctrl=false,bool Shift
             _ when Regex.IsMatch(q,"^cut (?:it|that|this|the selection|(?:the|this|that) (?:selected )?text)$")=>new("Ctrl+X",'X',true),
             _ when Regex.IsMatch(q,"^(?:select|highlight) (?:all(?: of (?:it|this|that|the text))?|everything|all the text|the whole (?:thing|page|document))$")=>new("Ctrl+A",'A',true),
             _ when Regex.IsMatch(q,"^save(?: (?:it|this|my work|my changes|the changes|(?:this|the|my) (?:file|document|doc|spreadsheet|presentation)))?$")=>new("Ctrl+S",'S',true),
+            _ when Regex.Match(q,"^(?:scroll|go) (?:all the way )?(?:back )?(?:up |down )?to the (?:very )?(?<end>top|bottom|end)(?: of (?:the|this) (?:page|document|site|website))?$|^scroll all the way (?<end>up|down)$|^scroll (?<end>up|down) all the way$") is {Success:true} far=>
+                far.Groups["end"].Value is "top" or "up"?new("Ctrl+Home",36,true):new("Ctrl+End",35,true),
             _=>null};
         if(edit!=null)return times>5?null:(edit with{Times=times},null);
         if(Regex.IsMatch(q,"^dismiss(?: (?:it|this|that|(?:the|this|that) (?:pop ?up|dialog|dialogue|menu|box|message)))?$"))return (new("Escape",27),null);
@@ -106,7 +108,8 @@ public static partial class Desktop
     }
     // "Letter - Word" is Word. The page or document name itself stays out of the question.
     internal static string AppLabel(string process,string title)=>
-        process switch{"chrome"=>"Chrome","msedge"=>"Edge","firefox"=>"Firefox","brave"=>"Brave","winword"=>"Word","excel"=>"Excel","powerpnt"=>"PowerPoint","notepad"=>"Notepad",
+        process switch{"chrome"=>"Chrome","msedge"=>"Edge","firefox"=>"Firefox","brave"=>"Brave","winword"=>"Word","excel"=>"Excel","powerpnt"=>"PowerPoint","notepad"=>"Notepad","mspaint"=>"Paint","calculatorapp" or "calculator" or "win32calc"=>"Calculator",
+            "wordpad"=>"WordPad","olk"=>"Outlook","microsoft.photos"=>"Photos","acrord32" or "acrobat"=>"Acrobat",
             // Store apps share one host program. Their own name ends the title.
             "applicationframehost"=>Regex.Split(title,@"\s[-–—]\s")[^1] is {Length:>0} name?Clean(name,40):"this app",
             _=>Apps.CanonicalName(process) ?? System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(process.Replace('-',' ').Replace('_',' '))};

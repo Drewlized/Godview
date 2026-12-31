@@ -23,7 +23,8 @@ internal static class ReplyChange{
 
     // faded: the answer has gone and another app is in front. Then only "it" and "the
     // answer" mean the answer. "The text" and a bare "bigger" are about the app.
-    internal static Change? Read(string request,bool showing,bool acted=false,bool faded=false){
+    // about: the last request already changed the answer, so "close it" is about the answer too.
+    internal static Change? Read(string request,bool showing,bool acted=false,bool faded=false,bool about=false){
         string q=Regex.Replace(request.Trim().Replace('\u2019','\''),@"\s+"," ").TrimEnd('.','?','!',' ');
         q=Regex.Replace(q,@"^(?:(?:hey|ok|okay|oh|yeah|yes|and|now|please|so|just|no)[, ]+|(?:can|could|would|will) you (?:please |also |just )?|(?:god ?view|orbit)[, ]+|i want (?:you to )?)+","",Options);
         q=Regex.Replace(q,@",? (?:please|for me|now|again)$","",Options);
@@ -57,7 +58,7 @@ internal static class ReplyChange{
         if(On($"{Writes}{more}(?:faster|quicker|quickly)").Success || Ok(On($"make (?:(?<sure>{Sure})|the (?:text|writing|words|letters)(?<maybe>)) (?:write |go |appear |move )?{more}(?:faster|quicker)")))return new(Kind.Faster);
         if(On($"{Writes}{more}(?:slower|slowly)").Success || Ok(On($"make (?:(?<sure>{Sure})|the (?:text|writing|words|letters)(?<maybe>)) (?:write |go |appear |move )?{more}(?:slower|more slowly)")))return new(Kind.Slower);
         if(On($"{Writes}at (?:the )?normal speed").Success)return new(Kind.NormalSpeed);
-        if(Ok(On($"(?:clear|hide|remove|dismiss|wipe) {It}(?: away)?|(?:take|wipe) {It} (?:away|off)|(?:make|let) {It} (?:go away|disappear)|get rid of {It}")))return new(Kind.Clear);
+        if(Ok(On($"(?:clear|hide|remove|dismiss|wipe) {It}(?: away)?|(?:take|wipe) {It} (?:away|off)|(?:make|let) {It} (?:go away|disappear)|get rid of {It}")) || On($"close {It}") is {Success:true} close && (close.Groups["sure"].Success || about && Ok(close)))return new(Kind.Clear);
         return null;
     }
     // The next words after "Which color?".

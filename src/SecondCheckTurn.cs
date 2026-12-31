@@ -77,7 +77,9 @@ public static partial class Desktop
     {
         if(act=="open")return new("open",value);
         var view=RequireView(h);
-        var item=act=="click"?ResolveItem(h,value,0,0,view):null;
-        return new(act,item==null?value:Shown(item),item?.Kind??"",ProcessName(view.Pid),Name(h));
+        // The same questions fit any mouse step: was it asked for, forbidden, or meant for another app?
+        bool mouse=act is "click" or "double" or "right" or "drag";
+        var item=mouse?ResolveItem(h,value,0,0,view):null;
+        return new(mouse?"click":act,item==null?value:Shown(item),item?.Kind??"",ProcessName(view.Pid),Name(h));
     }
 }

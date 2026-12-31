@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
@@ -7,12 +8,12 @@ namespace DrewOrbit;
 /// Reads a request for Wi-Fi, Bluetooth, screen brightness or music. Pure code: it changes nothing.
 /// The whole request must match, so a longer or conditional sentence keeps its existing route.
 /// </summary>
-internal sealed record WindowsControl(string Kind,string Action,int Amount=0,string Scope="")
+internal sealed record WindowsControl(string Kind,string Action,int Amount=0,string Scope="",string Title="")
 {
     // Kind        Action                         Amount        Scope
     // wifi/bluetooth  on, off, restart, read
     // brightness  set, change, read              percent       "", laptop, external, all
-    // media       play, pause, next, previous, read            "" or an app name
+    // media       play, pause, next, previous, replay, read    "" or an app name. "Resume Born to Run" has a Title
 
     const string Radio=@"(?:(?:the|my) )?(?<radio>wifi|bluetooth)";
     const string Screen=@"(?:the |my |this )?(?:(?<scope>all|every|both|laptop|external|screen|display|monitor|computer|pc)(?: (?:the |my |of my )?(?:screens?|displays?|monitors?))? )?(?:screen )?brightness";
@@ -65,7 +66,7 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
     }
     static int? Level(string words,Func<string,int?> number)=>words switch{
         "max" or "maximum" or "full" or "the max" or "the maximum" or "all the way up"=>100,
-        "half" or "halfway"=>50,"minimum" or "the minimum" or "the lowest"=>0,
+        "half" or "halfway"=>50,"minimum" or "the minimum" or "the lowest" or "all the way down"=>0,
         _=>number(words) is >=0 and <=100 and int n?n:null};
     static string Where(Match m)=>m.Groups["scope"].Value switch{"all" or "every" or "both"=>"all","laptop"=>"laptop","external"=>"external",_=>""};
 
@@ -76,17 +77,32 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
         if(!m.Success)m=Regex.Match(q,"^pause "+Player+"$");
         if(m.Success)return new("media","pause",0,app(m)!);
         m=Regex.Match(q,@"^(?:play|resume|unpause|continue|continue playing|keep playing|start) "+Song+"(?: (?:on|in) "+Player+")?$");
-        if(!m.Success)m=Regex.Match(q,"^(?:resume|unpause) "+Player+"$");
+        if(!m.Success)m=Regex.Match(q,"^(?:resume|unpause) "+Player+"$|^(?:turn|put|switch) (?:back )?on "+Song+"$|^(?:turn|put|switch) "+Song+" (?:back )?on$");
         if(m.Success)return new("media","play",0,app(m)!);
+        // Back to the start of what plays. A bare "restart" or "start over" can mean the PC or the conversation.
+        const string whole=@"(?:"+Song+@"|(?:(?:the|my|this|that|current) )?(?:video|movie|clip|episode|audio ?book|chapter)|it|this|that)";
+        m=Regex.Match(q,@"^replay(?: "+whole+@")?(?: from the (?:start|beginning))?$|^(?:start|play) "+whole+@" (?:over|(?:over |again )?from the (?:start|beginning|top))$|^restart (?!(?:it|this|that)$)"+whole+"$|^start over (?!(?:it|this|that)$)"+whole+"$|^(?:go|skip|jump|rewind)(?: back)? to the (?:start|beginning) of (?!(?:it|this|that)$)"+whole+"$");
+        if(m.Success)return new("media","replay");
         const string piece=@"(?:song|track)";
         m=Regex.Match(q,@"^(?:(?:(?:play|go to|skip to|skip) )?(?:the )?next "+piece+"|skip (?:this |the |that )?"+piece+")(?: (?:on|in) "+Player+")?$");
         if(m.Success)return new("media","next",0,app(m)!);
         m=Regex.Match(q,@"^(?:(?:(?:play|go to|go back to) )?(?:the )?previous|(?:play|go back to) the last) "+piece+"(?: (?:on|in) "+Player+")?$");
         if(m.Success)return new("media","previous",0,app(m)!);
         m=Regex.Match(q,@"^(?:(?:what|which) (?:song|track|music) is (?:this|that|playing|on)|(?:whats|what is) (?:this|that|the current) (?:song|track)|(?:whats|what is) playing|who sings this(?: song)?|(?:whos|who is) singing(?: this| that)?(?: song)?(?: right now)?|(?:whats|what is) (?:this|that) (?:song|track) called|(?:whats|what is) (?:the )?name of (?:this|that) (?:song|track))(?: on "+Player+")?$");
-        return m.Success?new("media","read",0,app(m)!):null;
+        if(m.Success)return new("media","read",0,app(m)!);
+        // "Resume the two towers". Nothing happens unless a player shows that title, so other things to resume keep their route.
+        m=Regex.Match(q,@"^(?:resume|unpause|continue playing|keep playing)(?: playing)? (?<title>\w.{2,60})$");
+        return m.Success && !Regex.IsMatch(m.Groups["title"].Value,@"^(?:the |my |this |that |all )*(?:it|this|that|them|what|where|from|when|if|\w+ing|downloads?|uploads?|updates?|tasks?|work|session|meeting|call|timer|recorder|video|movie|music)$|^(?:what|where|from|when|if)\b")?new("media","play",0,"",m.Groups["title"].Value):null;
     }
 
+    /// <summary>"Harry potter book 5" fits "Harry Potter and the Order of the Phoenix": more than half of the words, and never only small ones.</summary>
+    internal static bool Fits(string said,string title)
+    {
+        static string[] Words(string s)=>Regex.Replace(s.ToLowerInvariant().Replace("'","").Replace("’",""),@"[^\p{L}\p{N}]+"," ").Split(' ',StringSplitOptions.RemoveEmptyEntries)
+            .Where(w=>w is not ("the" or "a" or "an" or "of" or "and" or "to" or "in" or "my" or "by" or "song" or "book" or "audiobook" or "podcast" or "album" or "playlist" or "episode" or "chapter")).Distinct().ToArray();
+        string[] asked=Words(said),shown=Words(title);
+        return asked.Length>0 && asked.Count(shown.Contains)*2>asked.Length;
+    }
     /// <summary>The question to ask before a change that can cut the person off, or null when none is needed.</summary>
     internal string? Warning=>(Kind,Action) switch{
         ("wifi","off")=>"Turning Wi-Fi off can disconnect this PC from the internet, and online AI stops until it is back. Do you want that?",
@@ -99,7 +115,7 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
     internal string Summary=>Kind switch{
         "wifi" or "bluetooth"=>(Action=="restart"?"Restart ":"Turn ")+(Kind=="wifi"?"Wi-Fi":"Bluetooth")+(Action=="restart"?"":" "+Action)+"?",
         "brightness"=>Action=="set"?$"Set brightness to {Amount}%?":$"Change brightness by {Amount:+0;-0}%?",
-        _=>Action switch{"next"=>"Skip to the next track?","previous"=>"Go to the previous track?","play"=>"Resume the music?",_=>"Pause the music?"}};
+        _=>Action switch{"next"=>"Skip to the next track?","previous"=>"Go to the previous track?","replay"=>"Start it again from the beginning?","play"=>"Resume the music?",_=>"Pause the music?"}};
 
     /// <summary>"Okay" is not clear enough to cut someone off.</summary>
     internal static bool Heard(string cmd)=>WindowsSettings.Words(cmd) is "ok" or "okay" or "alright" or "all right";
