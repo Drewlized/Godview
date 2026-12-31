@@ -152,6 +152,7 @@ public partial class Popup{
             ShowWaiting();
             foreach(var run in watchFor.ToArray()){
                 if(!watchFor.Contains(run))continue;
+                if(WatchOver(run)){EndOverdueWatches();continue;}
                 if(run.News is {} due){
                     if(!WatchHandsStill)continue;
                     watchFor.Remove(run);WatchForChanged();
@@ -165,9 +166,13 @@ public partial class Popup{
                     if(await watchForReader.TryRead(stop=>{if(run.Look(stop) is {} seen)run.Seen=seen;return run;},TimeSpan.FromSeconds(5),CancellationToken.None)==null)
                         run.MissedRead=true;
                 }catch(Exception){run.MissedRead=true;} // Retry until expiry, without announcing each failure.
+                // No timer tick is guaranteed while the provider is answering.
+                // A late result must never extend an expired watch into an action.
+                if(!watchFor.Contains(run))continue;
+                if(WatchOver(run)){run.MissedRead=true;EndOverdueWatches();continue;}
                 // A heavy window is looked at less often.
                 run.Next=Now+Math.Clamp((Now-from)*6,WatchStillMs,15000);
-                if(run.Seen is not {} news || !watchFor.Contains(run))continue;
+                if(run.Seen is not {} news)continue;
                 if(!news.Sure || run.Ask.Then==WatchThen.Tell){WatchForEnd(run,news.Text+(news.Sure || run.Ask.Then==WatchThen.Tell?"":run.Ask.Then==WatchThen.Show?" So I didn’t show it.":" So I opened nothing."));continue;}
                 TellWaiting(news.Text);
                 var now=WatchClock();

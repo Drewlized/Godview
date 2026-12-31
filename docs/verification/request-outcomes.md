@@ -38,3 +38,9 @@ Revision 67f0b0c12d4db5533aa6d794868910d157580abd, Linux with .NET SDK 10.0.100.
 - `dotnet run --project tests/due-action` passed 10 checks including the superseded unmute.
 
 The speech fixture models the dispatcher and final busy check. It does not operate the tray or a real media player. No Windows runtime or PowerShell offline suite was available here.
+
+## Windows follow-up
+
+Revision b2f8fef82612991fd5ab8f9a77c1fa6a2e135519 passed [Windows Server 2025 CI](https://github.com/Drewlized/Godview/actions/runs/52924190840). The build, 160 speech checks, 125 watch checks, 10 due-action checks and 476 private-desktop offline checks passed. The speech fixture now uses the production handoff, including its busy guards. Approval tokens must match the active turn. Failed folder reads can recover without repeated notices.
+
+Two additional simulated clock cases reproduced acceptance of a provider result after expiry on this revision. Recheck both clocks after a read and before processing the next watch. No physical input, live microphone or real media session was exercised.

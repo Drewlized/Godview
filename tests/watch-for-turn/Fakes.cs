@@ -52,6 +52,12 @@ namespace DrewOrbit{
         void RunWaiting(string s,DelayedAct a){Ran.Add(s);if(a.Do!=null)Reply=a.Do(s,5,CancellationToken.None).GetAwaiter().GetResult();}
         async Task<DelayedAct?> ReadDelayed(string s,CancellationToken t)=>s=="open Spotify"?new(null,null):s=="open Risky"?new("Sure?",null):null;
         internal async Task<string?> Say(string q,bool sound=false,WindowsOpen? asked=null){try{return await WatchForTurn(q,5,(asked??nothingOpen) with{Click=sound},CancellationToken.None);}catch(OperationCanceledException){return null;}}
+        internal void LateResult(bool wallClock){
+            watchFor.Single().Look=_=>{
+                if(wallClock)At=At.AddMinutes(2);else Clock+=120000;
+                return new(WatchEnd.Done,"Late result");
+            };
+        }
         internal async Task Pass(int seconds){for(int i=0;i<seconds;i++){Clock+=1000;At+=TimeSpan.FromSeconds(1);await WatchForTick();}}
         internal void Tick(int ms){Clock+=ms;At+=TimeSpan.FromMilliseconds(ms);_=WatchForTick();}
         internal static DateTimeOffset At=new(2030,1,1,9,0,0,TimeSpan.Zero);

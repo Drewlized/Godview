@@ -60,6 +60,15 @@ foreach(bool recovers in new[]{false,true}){
     var p=Popup.Make();p.SignBroken=true;WatchEyes.Last.Files=[F("a.crdownload",5)];Has(await p.Say("tell me when the download is done"),"I’m not watching","no sign");Check(p.Watching==0,"no watch without it");
     p=Popup.Make();var e=WatchEyes.Last;e.Files=[F("a.crdownload",5)];await p.Say("tell me when the download is done");await p.Pass(3);p.SignBroken=true;int looks=e.Looks;await p.Pass(20);Check(e.Looks==looks,"it doesn’t look while the sign is hidden");p.SignBroken=false;await p.Pass(5);Check(e.Looks>looks,"and goes on after that");
 }
+foreach(bool wallClock in new[]{true,false}){
+    var p=Popup.Make();WatchEyes.Last.Files=[F("a.crdownload",5)];
+    await p.Say("when the download is done, open the folder for one minute");
+    Check(p.Watching==1,"created deadline fixture");
+    p.LateResult(wallClock);
+    await p.Pass(5);
+    Check(p.Watching==0 && p.Told.Count==1 && p.Told[0].Contains("couldn’t confirm") && p.Ran.Count==0,
+        "late read never starts a follow-up, wall clock="+wallClock+" "+string.Join("|",p.Told));
+}
 { // the end
     var p=Popup.Make();var e=WatchEyes.Last;e.Files=[F("a.crdownload",5)];await p.Say("tell me when the download is done for 2 minutes");await p.Pass(119);Check(p.Watching==1,"until then");await p.Pass(2);Check(p.Watching==0 && p.Told.Count==1 && p.Told[0].Contains("after 2 minutes") && p.Told[0].Contains("didn’t see it happen"),"two minutes: "+string.Join("|",p.Told));
     p=Popup.Make();WatchEyes.Last.Files=[F("a.crdownload",5)];Has(await p.Say("tell me when the download is done for 9 hours"),"for up to 4 hours, which is the most I do","four hours at most");
