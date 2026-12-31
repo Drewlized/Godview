@@ -11,7 +11,11 @@ public partial class Popup
     internal sealed record WindowPick(WindowCard[] Cards,Func<WindowCard,CancellationToken,Task<string>> Then,long Until,SourceReader.Reply? Values=null);
     // Now: the question that was open when this turn began.
     WindowPick? windowPick,windowPickNow;
-    partial void DropWindowPick(bool next){windowPickNow=next?windowPick:null;windowPick=null;}
+    // A typed request clears the open questions after its turn began. It still answers its own.
+    partial void DropWindowPick(bool next){if(next)windowPickNow=windowPick;windowPick=null;}
+    // "The first one" answers the open list, so the conversation before it must not read those words first.
+    bool AnswersWindowPick(string q)=>windowPickNow is {} p && Now<p.Until &&
+        (p.Values is {} v?SourceReader.Chosen(Actions.CommandText(q),v.Open):WindowChoice.Answer(Actions.CommandText(q),p.Cards))!=null;
     WindowPick? TakeWindowPick(){
         var pick=windowPickNow;windowPickNow=null;
         return pick!=null && Now<pick.Until?pick:null;
