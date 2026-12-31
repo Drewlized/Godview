@@ -20,12 +20,12 @@ static class RealHints{
     }
     static async Task One(string path){
         string name=Path.GetFileNameWithoutExtension(path);
-        Process.Start(new ProcessStartInfo(path){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(path)!})?.Dispose();
+        Process.Start(new ProcessStartInfo(path,name=="vlc"?"--no-qt-privacy-ask --no-qt-updates-notif":""){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(path)!})?.Dispose();
         nint h=0;var clock=Stopwatch.StartNew();Size last=default;int steady=0;
         // A start picture comes first in some of them. The window counts once its size stays.
         while(clock.ElapsedMilliseconds<90_000 && steady<8){
             await Task.Delay(1000);
-            h=Process.GetProcesses().Where(p=>{try{return p.ProcessName.StartsWith(name[..3],StringComparison.OrdinalIgnoreCase) || p.ProcessName.StartsWith("soffice");}catch{return false;}}).Select(p=>p.MainWindowHandle).FirstOrDefault(w=>w!=0);
+            h=Process.GetProcesses().Where(p=>{try{return p.ProcessName.StartsWith(name=="swriter"?"soffice":name[..3],StringComparison.OrdinalIgnoreCase);}catch{return false;}}).Select(p=>p.MainWindowHandle).FirstOrDefault(w=>w!=0);
             if(h==0)continue;
             try{Desktop.FrontForTest(h);using var picture=new Bitmap(new MemoryStream(Convert.FromBase64String(Operator.Capture(h,true))));steady=picture.Size==last && picture.Width>500?steady+1:0;last=picture.Size;}catch(Exception e){steady=0;if(clock.ElapsedMilliseconds>80_000)Console.WriteLine(e.Message);}
         }
@@ -33,10 +33,10 @@ static class RealHints{
         List<Rectangle> icons;Size size;
         using(var picture=new Bitmap(new MemoryStream(Convert.FromBase64String(Operator.Capture(h,true))))){size=picture.Size;icons=Spot.Icons(Spot.Points(picture));}
         Console.WriteLine($"window {size.Width} by {size.Height}, {icons.Count} small drawings, in front {Desktop.Target(0)==h}");
-        int named=0,n=0;var times=new List<long>();
+        int named=0,n=0,failed=0;var times=new List<long>();
         foreach(var icon in icons.Take(60)){
             var t=Stopwatch.StartNew();n++;string says;
-            try{says=await Desktop.Hint(h,(int)Math.Round((icon.X+icon.Width/2d)*1000/(size.Width-1)),(int)Math.Round((icon.Y+icon.Height/2d)*1000/(size.Height-1)),default);}catch(Exception e){says="";Console.WriteLine(e.GetType().Name+": "+e.Message);}
+            try{Desktop.FrontForTest(h);Desktop.InspectFor(h,"",out _);says=await Desktop.Hint(h,(int)Math.Round((icon.X+icon.Width/2d)*1000/(size.Width-1)),(int)Math.Round((icon.Y+icon.Height/2d)*1000/(size.Height-1)),default);}catch(Exception e){says="";if(failed++<3)Console.WriteLine(e.GetType().Name+": "+e.Message);}
             if(says=="")continue;
             named++;times.Add(t.ElapsedMilliseconds);Console.WriteLine($"  {icon.Width}x{icon.Height} at {icon.X},{icon.Y}: {says}");
         }

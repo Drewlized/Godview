@@ -47,6 +47,24 @@ internal static partial class Spot{
         question mark, help
         star, favorite, favourite
         heart, like
+        next, skip forward, forward, skip to next, fast forward
+        previous, skip back, skip backward, back, skip to previous, rewind
+        undo, back arrow, curved left arrow, arrow left curved
+        redo, forward arrow, curved right arrow
+        fullscreen, full screen, expand, maximize
+        bulleted list, bullet list, unordered list, bullet point
+        numbered list, number list, ordered list
+        sun, brightness
+        cylinder, drum, barrel, can
+        cube, box, 3d box
+        link, chain, hyperlink
+        calculator, calculate
+        cloud, weather
+        bookmark, ribbon
+        pencil, edit
+        feather, quill, feather pen, quill pen, ink and feather
+        information, info
+        warning, alert, exclamation mark
         camera, snapshot, screenshot
         eye, visibility, visible
         bell, notification, notifications
@@ -62,6 +80,9 @@ internal static partial class Spot{
         book, document, notebook
         dog, cat, pig, animal
         shuffle, crossed scissors, crossed tools
+        sun, star, flower, burst
+        cube, square, box
+        fullscreen, square, frame
         crop, frame, corner
         stamp, person, user
         """.Split('\n',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Select(l=>l.Split(", ").Select(Core).ToArray())];
@@ -75,7 +96,10 @@ internal static partial class Spot{
     // Without the model: is this another word for the same picture?
     internal static bool Related(string named,string other){
         string a=Core(named),b=Core(other);
-        if(a=="" || b=="" || !SameDetail(named,other))return false;
+        if(a=="" || b=="")return false;
+        // Here the whole name has to be in the same line, because "back" and "next" are each a part of many names.
+        if(SamePicture.Any(g=>g.Contains(a) && g.Contains(b)))return true;
+        if(!SameDetail(named,other))return false;
         if(a==b || Holds(b,a))return true;
         // A long line is an explanation, not a name.
         if(b.Count(c=>c==' ')>3)return false;

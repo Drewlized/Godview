@@ -105,7 +105,10 @@ static class IconPress{
             MouseMove+=(_,e)=>{string says=Icons.FirstOrDefault(i=>i.Box.Contains(e.Location)).Name switch{"flag" => "Flag Tool: Marks a place","bug" => "Delete layer","" or null => "",var other=>"Some tool"};if(says!=tip.GetToolTip(this))tip.SetToolTip(this,says);};
             var timer=new WF.Timer{Interval=40,Enabled=true};timer.Tick+=(_,_)=>Listen();
         }
-        void Say(string text)=>File.AppendAllText(heard,text+"\n");
+        void Say(string text){
+            // The test may be reading the file in that moment.
+            for(int i=0;;i++)try{File.AppendAllText(heard,text+"\n");return;}catch(IOException) when(i<20){Thread.Sleep(10);}
+        }
         void Listen(){
             foreach(string line in Lines(orders).Skip(done).ToArray()){
                 done++;

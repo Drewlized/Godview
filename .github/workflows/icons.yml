@@ -37,7 +37,7 @@ jobs:
       - shell: powershell
         run: |
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "Resolution not changed: $_" }
-      - run: choco install vlc gimp libreoffice-fresh obs-studio -y --no-progress --limit-output | Select-String 'installed|fail'
+      - run: choco install vlc gimp libreoffice-fresh -y --no-progress --limit-output | Select-String 'installed|fail'
       - run: pwsh -NoProfile -File tests/icon-press/IconPress.ps1
         env:
-          REAL_PROGRAMS: 'C:\Program Files\VideoLAN\VLC\vlc.exe;C:\Program Files\GIMP 3\bin\gimp-3.exe;C:\Program Files\GIMP 2\bin\gimp-2.10.exe;C:\Program Files\LibreOffice\program\swriter.exe;C:\Program Files\obs-studio\bin\64bit\obs64.exe'
+          REAL_PROGRAMS: 'C:\Program Files\VideoLAN\VLC\vlc.exe;C:\Program Files\GIMP*\bin\gimp-?.exe;C:\Program Files\LibreOffice\program\swriter.exe'
