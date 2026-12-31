@@ -22,10 +22,11 @@ partial class Popup {
         return true;
     }
     // How long the words being handled had waited for the speech model.
-    int late;
+    int late;bool halfWords;
     void DeliverWords(Delivery stamp,string words,bool final,float[] samples,CancellationToken token,int waited=0,bool half=false,long began=0){
         if(!AcceptDelivery(stamp,token) && !AcceptLate(stamp,words,final,token))return;
-        if(half){HalfSentence(words,final,samples,token);return;}
+        // In a dictation the rest of a sentence is still text. It just can't end as a request.
+        if(half && !Dictating){HalfSentence(words,final,samples,token);return;}
         if(final && waited>=300){
             // A busy PC can deliver words long after they were said. They can't answer a question that came later.
             DropLateWindowsAnswer(Now-waited);
@@ -34,14 +35,14 @@ partial class Popup {
                 Caption("I heard “"+words.Trim()+"” too late, so I skipped it.");return;
             }
         }
-        late=waited;
+        late=waited;halfWords=half;
         try{
             if(final && samples.Length>0){var receipt=receipts.GetOrCreateValue(samples);receipt.Late=waited;receipt.Began=began;}
             bool taken=false;
             DropHush(words,final,ref taken);
             DropOwnLine(words,final,samples,token,ref taken);
             if(!taken)OnWords(words,final,samples,token);
-        }finally{late=0;}
+        }finally{late=0;halfWords=false;}
     }
     // On a busy PC the oldest sound can go, and the cut can fall right after "Don't". So "Close this tab" is no request
     // here. A whole "stop" still stops, and a whole "no" still answers a question. Everything else says nothing.

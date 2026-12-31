@@ -537,6 +537,19 @@ public sealed class Voice : IDisposable
             throw new IOException("Speech recognition failed. Check the selected model.",error);
         }
     }
+    /// <summary>The best reading of dictated speech, with the time of each piece. A better reader goes in here.</summary>
+    internal Reading Dictated(float[] data)
+    {
+        if(Language!="en" || WhisperModel!="default")return new(Whisper(data,shutdown.Token).GetAwaiter().GetResult(),[],[]);
+        var decoder=Recognizer();
+        lock(decoder){
+            using var stream=decoder.CreateStream();
+            stream.AcceptWaveform(16000,data);
+            decoder.Decode(stream);
+            var r=stream.Result;
+            return new(r.Text,r.Tokens,r.Timestamps);
+        }
+    }
     /// <summary>What the main reader alone makes of a sound. The caller must have a second reading that agrees.</summary>
     internal Task<string> FirstReading(float[] data,CancellationToken ct)=>Task.Run(()=>FinalSpeech(data,ct),ct);
     internal Task<string> Whisper(float[] data, CancellationToken ct)=>VerifyWhisper(data,ct,false);

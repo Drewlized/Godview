@@ -677,6 +677,9 @@ public partial class Popup : Window
             string q=AssistantAddress.Body(text!.Trim());
             if(q.Length==0)return;
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
+            if(!check && !fieldMode && !conversationOnly && request!=1 && fromMic && !mine && await DictationTurn(q,token) is string writingReply){
+                predictions.Reset();TraceStep("dictated writing");Caption(writingReply);return;
+            }
             // What a page or a video says is not a request, also when the person repeats it.
             if(!mine && !check && !fieldMode && !conversationOnly && request==0 && guess==null && pick==null && pendingChoice==null){
                 // A yes to "Do you want me to press Enter?" makes it a request like any other.

@@ -45,6 +45,8 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
     /// <summary>Runs on a background thread, never after the sentence has ended.</summary>
     internal Action<string>? Shown;
     internal static Func<bool>? Wanted;
+    /// <summary>Somebody dictates, so the words matter more than the processor.</summary>
+    internal static volatile bool Often;
     internal Task? Reading{get;private set;}
 
     /// <param name="talking">Somebody is making sound right now. In a pause the full reading comes anyway.</param>
@@ -65,7 +67,7 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
             try{if(sound.Length>=Shortest){var r=read(sound);got=(r.Text,Words(r.Tokens,r.Times,start));}}
             catch(Exception){} // The full reading reports a broken model.
             lock(gate){
-                long took=Clock()-began;busy=false;next=Clock()+Rest(took,sound.Length,whole);quick=took<100+sound.Length/200;
+                long took=Clock()-began;busy=false;next=Clock()+(Often?took:Rest(took,sound.Length,whole));quick=took<100+sound.Length/200;
                 if(mine!=sentence)return;
                 string words=Take(got.Text,got.Words,start,start+sound.Length);
                 if(words!="")Shown?.Invoke(words);
@@ -173,6 +175,7 @@ public partial class Popup
         return char.ToUpperInvariant(s[0])+s[1..];
     }
     void ShowExact(string words){
+        if(DictationHears(words))return;
         if(standby || session!=null || mode is 2 or 3 or 4 || SmallTalk(words) || IsEcho(words))return;
         exact=CloseName.Fix(words,Apps.SpokenNames());exactAt=Now;
         BarHears(exact,careful:true);

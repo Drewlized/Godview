@@ -82,6 +82,9 @@ internal sealed class Streaming : IDisposable
             if(Regex.IsMatch(words,@"(?i)\b(then|click|type|check|enable|disable|change|select|choose|leave|apply|turn on|turn off)\b") && words.Split(' ').Length>=6)return 12800;
             return words.Split(' ').Length>=9?9600:5120;
         }
+        // While somebody dictates, the pieces are read together again later. So a piece may end in the middle of a sentence,
+        // but never in the middle of a word: the longer it gets, the shorter a pause is enough.
+        int Piece(string words)=>recorded.Count<14*16000?words.Split(' ').Length>=9?9600:5120:recorded.Count<20*16000?3200:1600;
         // Start the second pass only during a real pause. Any renewed audio
         // invalidates the partial transcription, including a soft final word.
         internal static Action<int,int>? Watched;
@@ -100,7 +103,7 @@ internal sealed class Streaming : IDisposable
                 if(pending){pending=false;asked=null;probability=null;pause?.Invoke(null);}
             }else{
                 quiet+=block.Length;
-                if(!half && (pause!=null || completion!=null) && !pending && !Behind && quiet>=2240 && last!="" && recorded.Count>=6400){
+                if(!half && !Dictating && (pause!=null || completion!=null) && !pending && !Behind && quiet>=2240 && last!="" && recorded.Count>=6400){
                     pending=true;
                     var buffer=near.Mine(recorded.ToArray());
                     if(buffer.Length>=6400){asked=buffer;probability=completion?.Invoke(buffer);pause?.Invoke(buffer);}
@@ -188,8 +191,9 @@ internal sealed class Streaming : IDisposable
             bool rested=half && calm>=Rest;
             if(rested && endpoint<0)endpoint=recorded.Count;
             // The careful reader and Smart Turn have a whole, harmless request, and it has been quiet since.
-            bool soon=!half && !near.Behind && pending && asked!=null && quiet>=SoonDone.Rest && probability is {IsCompletedSuccessfully:true} sure && sure.Result>=SoonDone.Sure && WholeRequest(asked);
+            bool soon=!Dictating && !half && !near.Behind && pending && asked!=null && quiet>=SoonDone.Rest && probability is {IsCompletedSuccessfully:true} sure && sure.Result>=SoonDone.Sure && WholeRequest(asked);
             if(soon && endpoint<0)endpoint=recorded.Count;
+            if(Dictating && endpoint<0 && last!="" && quiet>=Piece(last))endpoint=recorded.Count;
             if(endpoint<0)return;
             // The live reader also calls an end after a stretch without words. One that comes just before or inside
             // a short word must not close it early: without live words, wait as long as the careful reader needs.
@@ -201,6 +205,7 @@ internal sealed class Streaming : IDisposable
             if(probability is {IsCompletedSuccessfully:true} && probability.Result<.5f &&
                last.Split(' ').Length>1 && !Regex.IsMatch(last,@"(?i)^(stop|cancel|quiet|wait|hold on)\b"))
                 gap=Math.Max(gap,probability.Result<.25f ? 19200 : 14560);
+            if(Dictating && !unread)gap=Piece(last);
             // Soft ends of words drown in the other voice, so a pause seems to begin sooner than it does.
             if(near.Behind)gap+=2400;
             bool silent=quiet>=gap;
@@ -282,6 +287,8 @@ internal sealed class Streaming : IDisposable
     internal static volatile bool Half;
     // The sentence now given out holds the stop that was already heard over the room.
     internal static volatile bool Stopped;
+    // What is said goes into a text box.
+    internal static volatile bool Dictating;
     internal static async Task Listen(Task<Streaming> load,Voice voice,Action<string,bool,float[]> callback,Action<float> meter,CancellationToken token,Action<float[]?>? pause=null,Action? ready=null)
     {
         var route=voice.CaptureRoute();

@@ -394,7 +394,7 @@ public partial class Popup
                     }else{engineLoad.Result.OverRoom?.Dispose();engineLoad.Result.OverRoom=null;}
                     engineLoad.Result.Exact.Shown=words=>_=PostCaptureUpdate(attemptId,mic,()=>ShowExact(words));
                     engineLoad.Result.Lost=(why,words)=>_=PostCaptureUpdate(attemptId,mic,()=>{
-                        if(!standby && session==null && heard=="" && !OtherSound.Within(3000))NotHeard(why,words);
+                        if(!Dictating && !standby && session==null && heard=="" && !OtherSound.Within(3000))NotHeard(why,words);
                     });
                 }
                 Flow(phrase,$"can hear after {Now-pressed}ms");
@@ -517,6 +517,7 @@ public partial class Popup
     void EarlyDecode(float[]? samples,CancellationToken token)
     {
         EndPauseRead();
+        if(Dictating)return;
         if(token.IsCancellationRequested)return;
         DropDraft();
         if(voice.Language!="en" || SpeakerFilter.Enabled || standby || mode==4 || samples==null || heard=="" || earlyDone!="" || (session!=null && mode!=2) || IsEcho(heard))return;
@@ -675,7 +676,7 @@ public partial class Popup
     StepLog? steps;
     
     void ResetTurns(){
-        ReleaseStopHold();speechEpoch++;DropParts();ClearQueuedSpeech();DropWindowsQuestion();priorSpeech="";replacementExpected=false;
+        DropDictation();ReleaseStopHold();speechEpoch++;DropParts();ClearQueuedSpeech();DropWindowsQuestion();priorSpeech="";replacementExpected=false;
         heard="";spokenPoint=null;DropDraft();predictions.Reset();
     }
     async Task OtherLanguage(Task prior,float[] samples,CancellationToken token,int epoch,
@@ -737,6 +738,7 @@ public partial class Popup
             DropDraft();return;
         }
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
+        if(DictationWords(words,final,samples,token))return;
         Hearing(words,final);WordDuringOpening(words);if(!ExactOn)BarHears(Tidy(words));else if(!final && words.Length!=0)BarReady(phrase);
         // Words that the quick reader adds late don't end an early reading from a real pause. FinalizeWords compares the two.
         if(draft!=null && (heardOpen!=null || !(draft.FromPause && words.Length>0) && !draft.Matches(LivePlanner.Key(words)))){

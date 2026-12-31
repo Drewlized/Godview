@@ -139,6 +139,7 @@ partial class Popup{
     // Off for most checks, like the repeat rule. On, the app's own rule for a reading that only one reader caught.
     static bool StraySpeech(string live,string decoded)=>Strays && RealStray(live,decoded);
     static bool Strays;
+    static bool DictationWords(string words,bool final,float[] samples,CancellationToken t)=>false;static void DropDictation(){}static bool Dictating=>false;
     static string? ScreenWords(string quick,bool final)=>quick;
     sealed class Remote{internal string? Secret;}sealed class Models{internal object? Online;}readonly Models brain=new();
     static string? SelectionConflict(string live,string decoded)=>null;
