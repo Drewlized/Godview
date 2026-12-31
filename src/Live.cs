@@ -31,7 +31,7 @@ public partial class Popup
         if(load==null || load.IsFaulted || load.IsCanceled)load=Task.Run(create);
         return load;
     }
-    Task<Streaming> StartRecognizer()=>StartRecognizer(ref recognizer,static ()=>new Streaming{Completion=Completion});
+    Task<Streaming> StartRecognizer()=>StartRecognizer(ref recognizer,static ()=>new Streaming{Completion=Completion,OneApp=Apps.OneName});
     // Set by Main, unless Godview starts hidden together with Windows.
     static bool hearSoon;
     static bool RoomToHear(){try{return EngineRest.FreeMemoryMiB() is >=4096 && !Edition.MicrophoneTaken;}catch(Exception){return false;}}
@@ -335,7 +335,7 @@ public partial class Popup
     }
     void EndLive()
     {
-        ResetTurns();Desktop.DropPanels();HideGuide();CutReply();DropReplyAsk();floatingWords?.Dispose();floatingWords=null;
+        ResetTurns();Desktop.DropPanels();HideGuide();ClearDrawings();CutReply();DropReplyAsk();floatingWords?.Dispose();floatingWords=null;
         var prior=live;live=null;prior?.Cancel();ClearVideo();liveControls=null;standby=false;ClearNumbers();
         CaptureLabel.Text="";See.ToolTip="Read the active window on your next question";
         heard=earlyDone=lastLive="";phrase++;
@@ -383,11 +383,13 @@ public partial class Popup
                         ExactOn && session==null && !standby;
                     // While a task runs, an answer is spoken or a step waits for approval.
                     StopEar.Wanted=()=>!standby && session!=null && mode is 2 or 3 or 4;
-                    StopEar.Said=()=>_=PostCaptureUpdate(attemptId,mic,()=>StopOverRoom(true));
+                    // A stop counts also when the microphone was connected again in the meantime. It ends only what runs now.
+                    void PostStop(bool beside)=>_=Dispatcher.InvokeAsync(()=>{if(live==mic && !mic.IsCancellationRequested)StopOverRoom(beside);});
+                    StopEar.Said=()=>PostStop(true);
                     if(voice.Language=="en"){
                         engineLoad.Result.OverRoom??=Voice.MakeRoomStop();
                         RoomStop.Wanted=()=>!standby && session!=null && mode is 2 or 3;
-                        RoomStop.Said=()=>_=PostCaptureUpdate(attemptId,mic,()=>StopOverRoom());
+                        RoomStop.Said=()=>PostStop(false);
                         RoomStop.Log=what=>_=Dispatcher.InvokeAsync(()=>Flow(phrase+1,what));
                     }else{engineLoad.Result.OverRoom?.Dispose();engineLoad.Result.OverRoom=null;}
                     engineLoad.Result.Exact.Shown=words=>_=PostCaptureUpdate(attemptId,mic,()=>ShowExact(words));
@@ -511,9 +513,10 @@ public partial class Popup
     void DropDraft()=>SpeechDraft.Take(ref draft)?.Dispose();
     // The careful reading of this pause goes on when late live words drop the draft, because it also tells whether a request is whole.
     CancellationTokenSource? pauseRead;
+    void EndPauseRead(){var read=pauseRead;pauseRead=null;if(read!=null){read.Cancel();read.Dispose();}}
     void EarlyDecode(float[]? samples,CancellationToken token)
     {
-        pauseRead?.Cancel();
+        EndPauseRead();
         if(token.IsCancellationRequested)return;
         DropDraft();
         if(voice.Language!="en" || SpeakerFilter.Enabled || standby || mode==4 || samples==null || heard=="" || earlyDone!="" || (session!=null && mode!=2) || IsEcho(heard))return;
@@ -734,7 +737,7 @@ public partial class Popup
             DropDraft();return;
         }
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
-        Hearing(words,final);WordDuringOpening(words);if(!ExactOn)BarHears(Tidy(words));
+        Hearing(words,final);WordDuringOpening(words);if(!ExactOn)BarHears(Tidy(words));else if(!final && words.Length!=0)BarReady(phrase);
         // Words that the quick reader adds late don't end an early reading from a real pause. FinalizeWords compares the two.
         if(draft!=null && (heardOpen!=null || !(draft.FromPause && words.Length>0) && !draft.Matches(LivePlanner.Key(words)))){
             DropDraft();
@@ -995,7 +998,7 @@ public partial class Popup
         int epoch=speechEpoch;var questionAtDecode=heardOpen;
         string text=await decode;
         if(!StillOwned(null,epoch,token) || id!=phrase || heard!="" || session!=null || IsMine(text,samples))return;
-        if(StopWords(text)){if(!JustStopped)StopSaid(text);return;}
+        if(StopWords(text) || StillOpen.Stopped(text)){if(!JustStopped)StopSaid(text);return;}
         if(Intent.MicCheck(text)){Run(text,conversationOnly:true,fromMic:true);return;}
         if(samples==null)return;
         if(string.IsNullOrWhiteSpace(text)){
@@ -1077,7 +1080,7 @@ public partial class Popup
 
     // True when a close or delete request was not read the same way twice.
     internal static bool UnconfirmedAction(string words,string streaming,string decoded)=>
-        NeedsCompleteSpeech(words) && !StopWords(decoded) && !HeardRequest.Same(streaming,decoded);
+        NeedsCompleteSpeech(words) && !StopWords(decoded) && !HeardRequest.Same(streaming,decoded) && !HeardRequest.SameButHesitation(streaming,decoded);
     static bool ConflictingPolarity(string first,string final){
         const string negative=@"(?i)\b(?:never|not|don(?:['’]|\s+)?t|do\s+n['’]?t|without|avoid)\b";
         const string action=@"(?i)\b(?:"+GuardedAction+@"|volume|louder|quieter)\b";
@@ -1162,11 +1165,18 @@ public partial class Popup
             {
                 if(NeedsCompleteSpeech(streaming))DropDraft();
                 var precomputed=SpeechDraft.Take(ref draft);
+                if(precomputed==null)EndPauseRead(); // Nobody uses it any more, and the whole sentence must not wait for it.
                 string refined;
                 try{refined=await ConfirmTranscript(precomputed?.Text,readFull??(()=>Refine(samples,token)),token,
                     precomputed==null || precomputed.Matches(LivePlanner.Key(streaming))?null:early=>!NeedsCompleteSpeech(early) && SpeechDraft.Covers(early,streaming));}
                 finally{precomputed?.Release();}
                 if(!StillOwned(owner,epoch,token) && !Outlived(ref owner,epoch,token,refined,id))return;
+                // Somebody else talked on right after the request, much softer. The request alone is read again.
+                if(owner==null && readFull==null && voice.Language=="en" && !AnswerExpected && Beside.Louder(samples) is {} part){
+                    var front=samples[part.From..part.To];string alone=await Refine(front,token);
+                    if(!StillOwned(owner,epoch,token))return;
+                    if(Beside.Own(streaming,refined,alone,part.Far) is {} live){Flow(id,"softer voice left out");samples=front;refined=alone;streaming=words=live;}
+                }
                 // Both readings get the same help with names, so a near miss in one doesn't look like a disagreement.
                 var names=Apps.SpokenNames();
                 string named=CloseName.Fix(streaming,names);
@@ -1272,7 +1282,7 @@ public partial class Popup
                 // A longer utterance reduced to an ambiguous fragment cannot justify a command.
                 NotHeard(HearReason.ReadingsDiffer,decoded);return;
             }
-            if(StopWords(words)){if(!JustStopped)StopSaid(words);return;}
+            if(StopWords(words) || StillOpen.Stopped(words)){if(!JustStopped)StopSaid(words);return;}
             if(TakenBack(words,streaming,decoded,id) || AnswerHeard(words,id))return;
             if(!ForMe(words,samples)){predictions.Reset();Flow(id,"not meant for me");return;}
             if(HeardRequest.Refuses(words) || NeedsCompleteSpeech(words) && HeardRequest.Negative(words)){

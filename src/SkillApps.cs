@@ -54,6 +54,7 @@ internal static class SkillApps
         new("premiere","Premiere Pro","(?:adobe )?premiere pro|adobe premiere",["adobe premiere pro","adobe premiere"],null,"Adobe Premiere Pro"),
         new("resolve","DaVinci Resolve","da ?vinci resolve",["resolve"],null,"DaVinci Resolve"),
         new("blender","Blender","blender|blender 3d",["blender"],null,"Blender"),
+        new("handbrake","HandBrake","hand ?brake",["handbrake"],null,"HandBrake"),
         new("gimp","GIMP","gimp",["gimp","gimp-3","gimp-3.0","gimp-3.2","gimp-2.10"],null,"GIMP"),
     ];
     internal static SkillApp? Find(string id)=>All.FirstOrDefault(a=>a.Id==id);

@@ -76,7 +76,7 @@ internal static class Operator
         var covers=new List<Rectangle>();
         for(var p=GetWindow(h,3);p!=IntPtr.Zero;p=GetWindow(p,3)){
             if(seen.Count>1024 || !seen.Add(p))return null;
-            if(!IsWindowVisible(p) || IsIconic(p))continue;
+            if(!IsWindowVisible(p) || IsIconic(p) || TeachOverlay.Owns(p))continue;
             if(DwmGetWindowAttribute(p,14,out int cloaked,4)==0 && cloaked!=0)continue; // Visible by flag, but not drawn.
             if(!GetWindowRect(p,out var r))return null;
             var part=Rectangle.Intersect(region,Rectangle.FromLTRB(r.L,r.T,r.R,r.B));
@@ -129,7 +129,7 @@ internal static class Operator
         }finally{frame.UnlockBits(to);}
     }
     // Only the chosen top-level window, never the entire display or clipboard.
-    public static string Capture(IntPtr h,bool native=false)
+    public static string Capture(IntPtr h,bool native=false,ImageFormat? format=null)
     {
         if(h==0 || !IsWindowVisible(h) || IsIconic(h) || !GetWindowRect(h,out var r) || !Desktop.Viewable(h))
             throw new InvalidOperationException("Focus the app you want to share and reopen Godview.");
@@ -192,7 +192,7 @@ internal static class Operator
         float scale=native?1:Math.Min(1,1920f/Math.Max(w,ht));
         using var resized=scale<1?new Bitmap(b,Math.Max(1,(int)(w*scale)),Math.Max(1,(int)(ht*scale))):null;
         using var stream=new MemoryStream();
-        (resized??b).Save(stream,ImageFormat.Jpeg);
+        (resized??b).Save(stream,format??ImageFormat.Jpeg);
         return Convert.ToBase64String(stream.GetBuffer(),0,checked((int)stream.Length));
     }
 

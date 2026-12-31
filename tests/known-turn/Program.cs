@@ -79,6 +79,9 @@ namespace DrewOrbit{
     }
     public partial class Popup{
         sealed class Part{internal bool? IsChecked=true;}
+        // What "continue" remembers has its own tests.
+        sealed class Remembered{internal void Sending(string d){}internal void Finished(string d){}}
+        readonly Remembered? workingTask=null;
         readonly Part Navigate=new();bool check=false,Live=false,askedOverSound=false;string recent="";
         readonly List<string> asked=[],said=[],history=[];int complete;
         Func<bool> yes=()=>true;

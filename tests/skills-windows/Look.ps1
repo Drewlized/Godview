@@ -27,8 +27,8 @@ function Put($e,$depth){
 }
 $script:left=0
 # A made-up video of ten seconds.
-$s=[IO.File]::Create("$env:PUBLIC/clip.y4m");$b=[Text.Encoding]::ASCII.GetBytes("YUV4MPEG2 W320 H240 F10:1 Ip A1:1 C420jpeg`n");$s.Write($b,0,$b.Length);$f=[Text.Encoding]::ASCII.GetBytes("FRAME`n");$half=[byte[]]::new(38400);[Array]::Fill($half,[byte]128)
-for($i=0;$i -lt 100;$i++){$y=[byte[]]::new(76800);[Array]::Fill($y,[byte](40+$i));$s.Write($f,0,6);$s.Write($y,0,76800);$s.Write($half,0,38400)};$s.Close()
+$film=[IO.File]::Create("$env:PUBLIC/clip.y4m");$b=[Text.Encoding]::ASCII.GetBytes("YUV4MPEG2 W320 H240 F10:1 Ip A1:1 C420jpeg`n");$film.Write($b,0,$b.Length);$f=[Text.Encoding]::ASCII.GetBytes("FRAME`n");$half=[byte[]]::new(38400);[Array]::Fill($half,[byte]128)
+for($i=0;$i -lt 100;$i++){$y=[byte[]]::new(76800);[Array]::Fill($y,[byte](40+$i));$film.Write($f,0,6);$film.Write($y,0,76800);$film.Write($half,0,38400)};$film.Close()
 function Tree($e,$depth,$max){
     if($script:left-- -le 0){return}
     Put $e $depth

@@ -62,3 +62,4 @@ paint	paint.rulers	-	show the rulers	new:-100
 paint	paint.fullscreen	-	show the picture full screen	full
 paint	paint.fit	- Ctrl+PageUp ~500 Ctrl+PageUp ~500	show the whole picture	value:Zoom=101
 paint	paint.settings	-	open the paint settings	+App theme
+notepad	refuse:notepad.settings	- "abc" Ctrl+W ~1500	open the notepad settings	+Don't save ; -App theme

@@ -171,6 +171,16 @@ public partial class Popup
             Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing,"A"){Follows=false});await Turn("Pause the music, then minimize everything.");await Until(()=>parts==null);await Idle(mic);
             Is(Effects=="media:pause:Spotify" && Answer.Text.Contains("didn’t do “minimize everything”"),"a part that isn’t confirmed stops the rest");
             await Parts("Turn off Wi-Fi and turn off Bluetooth, then minimize everything.");Is(Effects=="","each risky part waits for its own yes");
+            // A second request that comes while the bar draws the first one waits for it.
+            foreach(var (firstSaid,nextSaid,all) in new[]{("Pause the music.","Minimize everything.","media:pause:Spotify desktop:show"),("Minimize everything.","Pause the music.","desktop:show media:pause:Spotify")}){
+                Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing));issuedAt=0;Say(firstSaid);
+                for(int i=0;i<2000 && session==null;i++)await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Normal);
+                bool soon=session!=null && Effects=="";issuedAt=0;Say(nextSaid);await Until(()=>Effects==all);await Idle(mic);
+                Is(soon && Effects==all,"a second request right behind “"+firstSaid+"” waits for it"+(soon?"":" (it came too late to tell)"));
+            }
+            Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing));issuedAt=0;Say("Pause the music.");
+            for(int i=0;i<2000 && session==null;i++)await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Normal);
+            Say("Stop.");await Idle(mic);live=mic=new();Is(Effects=="","stop right behind a request ends it before it begins");
             // Only the answer to its own question lets a sentence go on.
             const string offBoth="Turn off Wi-Fi and minimize everything.";
             await Parts(offBoth);windowsOpenUntil=Now-1;earlierSound=true;Say("Yes.");earlierSound=false;await Idle(mic);Is(Effects=="" && parts==null,"a late yes over other sound starts nothing");

@@ -14,10 +14,10 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          - {os: windows-2025, script: "SkillTrial.ps1 -Show -Plan audacity"}
-          - {os: windows-2025, script: "SkillTrial.ps1 -Show -Plan obs"}
-          - {os: windows-2025, script: "SkillTalk.ps1"}
-          - {os: windows-2025, script: "SkillTrial.ps1 -Show -Plan settings"}
+          - {os: windows-11-arm, script: "SkillTrial.ps1 -Show -Plan win11"}
+          - {os: windows-11-arm, script: "SkillTrial.ps1 -Show -Plan win11b"}
+          - {os: windows-2025, script: "SkillTrial.ps1 -Show -Plan firefox"}
+          - {os: windows-2025, script: "SkillTrial.ps1 -Show -Plan npp"}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:

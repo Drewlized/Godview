@@ -183,10 +183,13 @@ public partial class Popup
         if(!Live){MicLevel.Mine.Reset();return;}
         if(!startSaid.Add(StartNeed.TooLoud))return;
         // The person is talking right now, and their request would close the line again. Wait for a quiet moment.
-        for(int quiet=0;quiet<6;){
+        // An answer can stay open for long, and a new card must not cover it. Then the bar alone says it, once.
+        for(int quiet=0,covered=0;quiet<6;){
             await Task.Delay(250);
             if(Dispatcher.HasShutdownStarted)return;
             if(!Live){startSaid.Remove(StartNeed.TooLoud);MicLevel.Mine.Reset();return;}
+            covered=covered<0?-1:NothingOpen && !CardFree && heard=="" && mode is 0 or 1?covered+1:0;
+            if(covered==12 && MicLevel.Mine.Now!=MicLevel.Cause.None){covered=-1;story.Say(BarKind.Problem,"Your microphone is too loud",Now,45000);RefreshPill();}
             quiet=NothingOpen && CardFree && heard=="" && mode is 0 or 1?quiet+1:0;
         }
         // Turned down in the meantime.
