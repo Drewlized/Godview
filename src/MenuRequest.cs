@@ -121,7 +121,7 @@ internal sealed record MenuRequest(string[] Steps,string? Point=null,string Near
         }
         var named=Regex.Match(q,@"^the (?<leaf>\S+(?: \S+){0,3}) (?:option|entry|command|item) (?:in|from|under|inside) (?:the )?(?<a>\S+(?: \S+)?) menu$",Options);
         if(named.Success)return Make([named.Groups["a"].Value,named.Groups["leaf"].Value],"menu");
-        var under=Regex.Match(q,$@"^(?:under|in|from|inside) (?:the )?(?<a>.+?),? (?:choose|pick|select(?! all\b)|click(?: on)?) (?<leaf>.+)$",Options);
+        var under=Regex.Match(q,$@"^(?:under|in|from|inside) (?:the )?(?<a>.+?),? (?:(?:choose|pick|select(?! all\b)|click(?: on)?) (?<leaf>.+)|(?<leaf>(?:turn|switch) (?:on|off) .+|(?:enable|disable|tick|untick) .+))$",Options);
         if(under.Success && Regex.IsMatch(under.Groups["a"].Value,Known,Options))return Make([under.Groups["a"].Value,..Split(Regex.Replace(under.Groups["leaf"].Value,"^the ","",Options))],"");
         var bare=Regex.Match(q,@"^(?<leaf>\S+(?: \S+){0,3}) (?:in|from) the (?<a>\S+(?: \S+)?) menu$",Options);
         if(bare.Success && !Regex.IsMatch(bare.Groups["leaf"].Value,@"\b(?:is|are|was|were|has|have|there|i|you|we|he|she|they|my|it|see|like|want|need|nothing|something|anything|problem|bug|error|read|explain|find|look|show|list|and|then)\b",Options))

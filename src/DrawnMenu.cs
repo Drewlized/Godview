@@ -92,7 +92,7 @@ public static partial class Desktop
                 DrawnLabel[] seen=[];int place=-1;
                 for(int i=0;i<3 && menu!=0 && place<0;i++){
                     if(i>0 && ct.WaitHandle.WaitOne(200))ct.ThrowIfCancellationRequested();
-                    Ready();seen=DrawnLabel.Join(Seen(Area(menu),ct));
+                    Ready();seen=[..DrawnLabel.Join(Seen(Area(menu),ct)).Select(s=>s with{Text=DrawnLabel.Degrees(s.Text)})];
                     place=MenuRequest.Choose(said,seen.Select(s=>s.Text).ToArray(),false);
                     if(place==-2)break;
                 }
@@ -123,6 +123,12 @@ public static partial class Desktop
                 // An entry that is turned off leaves its menu open.
                 for(int i=0;i<25 && IsWindowVisible(menu);i++){
                     if(ct.WaitHandle.WaitOne(60))ct.ThrowIfCancellationRequested();
+                    // "Blur" is a menu of its own. What is in it is said, because nobody chose one of them.
+                    if(Popups().Except(there).OrderByDescending(w=>Area(w).Width*Area(w).Height).FirstOrDefault() is nint more && more!=0 && IsWindowVisible(menu)){
+                        if(ct.WaitHandle.WaitOne(250))ct.ThrowIfCancellationRequested();
+                        string[] has=[..DrawnLabel.Join(Seen(Area(more),ct)).Select(s=>Clean(Regex.Replace(s.Text,@"(?:\s*(?:…|\.{2,}))$",""),40)).Where(s=>s.Length>2 && !Regex.IsMatch(s,@"^(?:Shift|Ctrl|Alt|F\d)")).Take(6)];
+                        Close();return new(has.Length==0?$"“{name}” is a menu of its own. Say what you want in it.":$"“{name}” is a menu of its own. It has {string.Join(", ",has)}. Say which one.");
+                    }
                     // GIMP doesn't count a click that comes in the first moment after the menu opened. The menu still being there says so.
                     if(i==14 && IsWindowVisible(menu))Press(null!,false,Centre(seen[place]));
                 }
