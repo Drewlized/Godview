@@ -545,7 +545,6 @@ Call now
 Start meeting
 Admit all
 Mute all
-Raise hand
 Let in
 Remove tag
 Add collaborator
@@ -553,8 +552,6 @@ Sync contacts
 Easy Apply
 Withdraw application
 RSVP
-Upvote
-Downvote
 Give award
 Super Thanks
 Become a member
