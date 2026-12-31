@@ -17,6 +17,7 @@ internal static class ExplorerProbe
 
 public partial class Popup
 {
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="PostMessageW")] static extern bool TrialClose(IntPtr h,uint message,nint a,nint b);
     async Task ExplorerFlow()
     {
         using var log=new StreamWriter("verification.txt"){AutoFlush=true};
@@ -132,6 +133,19 @@ public partial class Popup
             Fresh();await Pick("keep.txt");await Turn("Rename this file to kept.txt.");await Turn("Undo.");Is(Here("keep.txt") && !Here("kept.txt"),"undo alone, with the folder in front, is the job: "+Answer.Text);
 
             await AcrossPart(Is,x=>log.WriteLine(x),Turn,()=>Fresh(),Pick,At,reports);
+
+            // The folder's own search and Properties, last seen in File Explorer itself.
+            Fresh();await Turn("Open this folder's properties.");var box=Desktop.WindowsOf("explorer").FirstOrDefault(h=>Desktop.AutomationClass(h)=="#32770");
+            Is(box!=0 && Desktop.Name(box).Contains(Path.GetFileName(root)) && Answer.Text.StartsWith("Here are"),"properties of this folder: "+(box==0?"no window":Desktop.Name(box))+" · "+Answer.Text);
+            if(box!=0)TrialClose(box,0x10,0,0);
+            Fresh();await Turn("Search for keep.");Is(Answer.Text.StartsWith("Searched"),"search in the folder: "+Answer.Text);
+            foreach(var v in await Views())log.WriteLine($"NOTE window “{v.Title}” folder “{(v.Folder==""?"none":"a folder")}”");
+            int waited=0;string[] shown=[];
+            for(;waited<40 && !shown.Any(p=>p.EndsWith("keep.txt"));waited++){await Task.Delay(250);try{shown=await DirectTurns.Sta(()=>shell.Order(shell.Views().First(v=>v.Window==ExplorerProbe.Window)));}catch(InvalidOperationException){}}
+            Is(shown.Any(p=>p.EndsWith("keep.txt")) && !shown.Any(p=>p.EndsWith("report.pdf")),$"only what fits is shown: {string.Join(", ",shown.Select(Path.GetFileName))}");
+            Fresh();await Turn("Search for report.");Is(Answer.Text.StartsWith("Searched “GodviewTest"),"a second search stays in the same folder: "+Answer.Text);
+            await DirectTurns.Sta(()=>{dynamic app=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application",true)!)!;foreach(dynamic? w in app.Windows())if(w!=null && (nint)Convert.ToInt64(w.HWND)==ExplorerProbe.Window)w.Navigate(root);return 0;});
+            for(int i=0;i<40 && await View()==null;i++)await Task.Delay(250);
 
             // What it shows.
             Fresh();await Turn("Select all PDFs.");Is((await View())?.Selected.Select(Path.GetFileName).SequenceEqual(["report.pdf"])==true,"select all PDFs");
