@@ -10,6 +10,7 @@
     <Compile Include="$(App)/src/AutoLevel.cs" Condition="Exists('$(App)/src/AutoLevel.cs')"/>
     <Compile Include="$(App)/src/SpeechBacklog.cs;$(App)/src/PacketOrder.cs" Condition="Exists('$(App)/src/SpeechBacklog.cs')"/>
     <Compile Include="$(App)/src/StepLog.cs" Condition="Exists('$(App)/src/StepLog.cs')"/>
+    <Compile Include="$(App)/src/StillOpen.cs" Condition="Exists('$(App)/src/StillOpen.cs')"/>
     <Compile Include="$(App)/src/NearVoice.cs;$(App)/src/MainVoice.cs;$(App)/src/HushModel.cs;$(App)/src/RoomStop.cs" Condition="Exists('$(App)/src/NearVoice.cs')"/>
     <Compile Include="$(App)/src/EchoGuard.cs;$(App)/src/EchoFilter.cs;$(App)/src/RoomSound.cs;$(App)/src/StopEar.cs;$(App)/src/StopRequest.cs" Condition="Exists('$(App)/src/EchoGuard.cs')"/>
     <Compile Include="$(App)/src/EchoDelay.cs" Condition="Exists('$(App)/src/EchoDelay.cs')"/>

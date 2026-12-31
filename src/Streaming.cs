@@ -66,7 +66,7 @@ internal sealed class Streaming : IDisposable
         internal void StoppedBeside()=>beside++;
         /// <summary>This PC's own sound was just taken out of the microphone.</summary>
         internal bool Removing{set=>near.Removing=value;}
-        int quiet, endpoint=-1, voiced;bool pending;
+        int quiet, endpoint=-1, voiced;bool pending;float[]? asked;
         readonly Func<float[],Task<float>>? completion;
         Task<float>? probability;
         double floor=.00055;
@@ -95,13 +95,13 @@ internal sealed class Streaming : IDisposable
             if(mine && rms>Math.Max(.0015,floor*2.25)){
                 voiced+=block.Length;
                 quiet=0;
-                if(pending){pending=false;probability=null;pause?.Invoke(null);}
+                if(pending){pending=false;asked=null;probability=null;pause?.Invoke(null);}
             }else{
                 quiet+=block.Length;
                 if(!half && (pause!=null || completion!=null) && !pending && !Behind && quiet>=2240 && last!="" && recorded.Count>=6400){
                     pending=true;
                     var buffer=near.Mine(recorded.ToArray());
-                    if(buffer.Length>=6400){probability=completion?.Invoke(buffer);pause?.Invoke(buffer);}
+                    if(buffer.Length>=6400){asked=buffer;probability=completion?.Invoke(buffer);pause?.Invoke(buffer);}
                 }
             }
             Watched?.Invoke(voiced,quiet);
@@ -182,6 +182,9 @@ internal sealed class Streaming : IDisposable
             // a short word must not close it early: without live words, wait as long as the careful reader needs.
             bool unread=pendingText=="" && voiced>=1536;
             int gap=unread?8000:Gap(last);
+            // The careful reader has often read this pause by now. The live reader mishears short beginnings, above all over a video.
+            string sure=pending && asked!=null && Careful is {} read && ReferenceEquals(read.Sound,asked)?read.Text:last;
+            if(StillOpen.Is(sure))gap=Math.Max(gap,9600);
             if(probability is {IsCompletedSuccessfully:true} && probability.Result<.5f &&
                last.Split(' ').Length>1 && !Regex.IsMatch(last,@"(?i)^(stop|cancel|quiet|wait|hold on)\b"))
                 gap=Math.Max(gap,probability.Result<.25f ? 19200 : 14560);
@@ -217,7 +220,7 @@ internal sealed class Streaming : IDisposable
             int keep=quiet<3200 && pendingText=="" && voiced>0?Math.Min(16000,recorded.Count):voiced==0 || !speech && pendingText=="" && quiet==0?Math.Min(4800,recorded.Count):0;
             recorded.RemoveRange(0,recorded.Count-keep);
             if(keep<=4800)near.End(speech && said.Length>0);
-            speech=false;checkedAt=0;heard.Clear();stops=Stops;pendingText="";probability=null;decoder.Reset(stream);last="";pending=false;quiet=0;endpoint=-1;voiced=keep>4800?Math.Min(voiced,keep):0;
+            speech=false;checkedAt=0;heard.Clear();stops=Stops;pendingText="";probability=null;decoder.Reset(stream);last="";pending=false;asked=null;quiet=0;endpoint=-1;voiced=keep>4800?Math.Min(voiced,keep):0;
 
         }
         // Sound was left out, so what comes now may be the end of a sentence whose "don't" is gone. Until somebody
@@ -236,7 +239,7 @@ internal sealed class Streaming : IDisposable
             pause?.Invoke(null);owner.Exact.End();owner.OverRoom?.Forget();recorded.Clear();
             // A new stream, because the old one still holds sound from before the gap.
             stream.Dispose();stream=decoder.CreateStream();half=true;calm=0;
-            speech=false;checkedAt=0;heard.Clear();stops=Stops;pendingText="";probability=null;last="";pending=false;quiet=0;endpoint=-1;voiced=0;near.End(false);
+            speech=false;checkedAt=0;heard.Clear();stops=Stops;pendingText="";probability=null;last="";pending=false;asked=null;quiet=0;endpoint=-1;voiced=0;near.End(false);
         }
         public void Dispose(){stream.Dispose();gate.Dispose();}
     }
@@ -248,6 +251,8 @@ internal sealed class Streaming : IDisposable
     internal static volatile int Late;
     // When the first sample of the words now given out was heard, in TickCount64. Only for the one who takes them.
     internal static long Began;
+    // What the careful reader made of the sound before the current pause.
+    internal static volatile Reading? Careful;internal sealed record Reading(float[] Sound,string Text);
     // The words now given out follow a gap in the sound and may be half a sentence. They may only stop something.
     internal static volatile bool Half;
     // The sentence now given out holds the stop that was already heard over the room.
