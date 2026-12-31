@@ -98,9 +98,13 @@ foreach(var m in chosen){
         var pick=new List<double>();int right=0;
         foreach(var c in cases){
             var draft=FastPlanning.Draft(c.Say,c.Screen,[],_=>false);
-            var a=await Ask(new{model="local",messages=Say(FastPlanning.Instructions,FastPlanning.Prompt(c.Say,c.Screen,draft)),id_slot=0,temperature=0.0,max_tokens=FastPlanning.ModelTokens,stream=true,grammar=FastPlanning.Grammar(draft)});
-            pick.Add(a.All);
-            var (plan,_)=FastPlanning.Finish(c.Say,c.Screen,FastPlanning.Settle(draft,a.Text),[],_=>false);
+            var said=new List<string>();double ms=0;
+            foreach(var doubt in draft.Doubts){
+                var a=await Ask(new{model="local",messages=Say(FastPlanning.Instructions,FastPlanning.Prompt(draft,doubt)),id_slot=0,temperature=0.0,max_tokens=FastPlanning.ModelTokens,stream=true,grammar=FastPlanning.Grammar});
+                said.Add(a.Text);ms+=a.All;
+            }
+            pick.Add(ms);
+            var (plan,_)=FastPlanning.Finish(c.Say,c.Screen,FastPlanning.Settle(draft,[..said]),[],_=>false);
             if(plan==null?c.Want==null:c.Want!=null && plan.Steps.Select(s=>s.Label).SequenceEqual(c.Want))right++;
         }
         // 2. The next step in a window with 60 controls, with Godview's own instructions.

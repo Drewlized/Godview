@@ -8,6 +8,6 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="*.cs;../../src/BeforeAfter.cs;../../src/UndoRecord.cs;../../src/TextEdit.cs"/>
+    <Compile Include="*.cs;../../src/BeforeAfter.cs;../../src/UndoRecord.cs;../../src/UndoKept.cs;../../src/TextEdit.cs"/>
   </ItemGroup>
 </Project>

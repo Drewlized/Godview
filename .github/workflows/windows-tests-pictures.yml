@@ -1,4 +1,4 @@
-name: Pictures and clips in a message on real windows
+name: Files by what is in them, on real Windows
 on:
   push:
     branches: ["windows-tests/pictures"]
@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        parts: [shots paper every, enter mute attach, upload memory draw continue behind]
+        parts: [inside names]
     steps:
       - uses: actions/checkout@v4
         with:

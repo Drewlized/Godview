@@ -31,6 +31,8 @@ internal readonly record struct SheetLook(string At,int Form);
 /// <summary>What was asked, and what became of every part of it. Stopped means the person ended it early.</summary>
 internal sealed record JobReport(string Asked,JobPart[] Items,JobChange[] Changes,bool Stopped=false,string Text="")
 {
+    /// <summary>It can still be undone after GODVIEW was closed and opened again.</summary>
+    internal bool Lasts{get;init;}
     internal int Done=>Count(JobState.Done);
     internal int Failed=>Count(JobState.Failed);
     internal int Skipped=>Count(JobState.Skipped);
@@ -86,6 +88,8 @@ internal sealed class JobRun(string asked,Action gate)
     }
 }
 
+/// <summary>A file and what it gets: a name or a folder, or the reason why it stays as it is.</summary>
+internal sealed record InsideFound(string Path,string Name,string Why="");
 /// <summary>
 /// What one request comes down to after looking at the real folder or workbook, before anything changes.
 /// Exactly one of these is set: Reply (nothing to do), Choices (ask which), Question (ask yes or no) or only Run.
@@ -111,6 +115,11 @@ internal sealed record DirectStep
     internal Func<Action,(JobReport Report,Exception? Stop)>? Run{get;init;}
     /// <summary>A question that follows from the result, such as keeping both files.</summary>
     internal Func<JobReport,DirectStep?>? After{get;init;}
+
+    /// <summary>These files have to be looked into first. Then goes on with what was found. Folders asks for a folder for each, not for a name.</summary>
+    internal string[]? Inside{get;init;}
+    internal bool Folders{get;init;}
+    internal Func<InsideFound[],DirectStep>? Then{get;init;}
 
     internal static DirectStep Say(string text)=>new(){Reply=text};
     internal static DirectStep Answer(string text)=>new(){Reply=text,Fine=true};
