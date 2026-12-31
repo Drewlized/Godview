@@ -438,9 +438,9 @@ internal static class Program
 
     static string PreferenceFile()
     {
-        var field = popupType.GetField("PrefFile", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
-            ?? throw new MissingFieldException("Popup.PrefFile");
-        return (string)(field.GetValue(null) ?? throw new InvalidOperationException("Preference path missing."));
+        var path = popupType.GetProperty("PrefFile", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            ?? throw new MissingMemberException("Popup.PrefFile");
+        return (string)(path.GetValue(null) ?? throw new InvalidOperationException("Preference path missing."));
     }
 
     static string ReadSpeaker(string path)

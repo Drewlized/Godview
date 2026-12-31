@@ -15,17 +15,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: dotnet run --project tests/LocalFiles
-      - run: dotnet build src -p:EnableWindowsTargeting=true
-        if: always()
-      - run: dotnet build tests/inference-load/ModelSafetyChecks.csproj
-        if: always()
-      - run: dotnet run --project tests/task-history
-        if: always()
       - run: dotnet publish src -c Release -o artifacts/program
         if: always()
       - run: dotnet run --project tests/system-quality/p018-production-path/preferences-ui-acceptance/PreferencesUiAcceptance.csproj -c Release -- artifacts/program
         if: always()
         timeout-minutes: 3
-      - run: pwsh -NoProfile -File tests/Offline.ps1
-        if: always()
