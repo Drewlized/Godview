@@ -296,7 +296,7 @@ foreach (string q in new[] {
     "the date in here is wrong, it's the 9th not the 6th, fix it everywhere and save", "Fill my stuff in here, I'm Kim Lake and I need two nights from the 4th", "letters on this PC are way too small for me, and I want the mail on the left with my notes next to it",
 }) Check(Maybe(q), "worth a plan: " + q);
 // The next named control without the model.
-var choiceType = app.GetType("DrewOrbit.WholeJob+Choice") ?? app.GetTypes().First(t => t.Name == "Choice" && t.DeclaringType?.Name == "WholeJob");
+var choiceType = app.GetType("DrewOrbit.WholeJob+Choice", true)!;
 string Next(string goal, string shown, params string[] pressed) {
     var list = shown.Split(';').Select((s, i) => Activator.CreateInstance(choiceType, [(i + 1).ToString(), s[0] switch { 'b' => "Button", 'c' => "CheckBox", _ => "RadioButton" }, s[2..].TrimEnd('*'), s.EndsWith('*')])).ToArray();
     var typed = Array.CreateInstance(choiceType, list.Length); list.CopyTo(typed, 0);
@@ -320,6 +320,49 @@ Check(Next("Press Next and then press Next", "b:Next") == "1" && Next("Press Nex
 Check(Next("Press Settings and then press Privacy", "b:Privacy", "Settings") == "1", "what is gone after its press is done");
 Check(Next("Choose the cheapest one and press Buy", "r:Basic;r:Best;b:Buy") == "model" && Next("Choose anything but black and press Buy", "r:Black;b:Buy") == "model", "a description is no name");
 Check(Next("Click Terms and Conditions, then press Accept", "b:Terms and Conditions;b:Accept") == "1", "and inside a name");
+// Lines, sentences and spellings that code changes by itself.
+var changeType = app.GetType("DrewOrbit.TextChange", true)!;
+string Changed(string text, Func<object?> work) {
+    if (work() is not Array all) return "no";
+    foreach (var c in all.Cast<object>().Select(c => (Start: (int)changeType.GetProperty("Start")!.GetValue(c)!, Length: (int)changeType.GetProperty("Length")!.GetValue(c)!, New: (string)changeType.GetProperty("New")!.GetValue(c)!)).OrderByDescending(c => c.Start)) text = text[..c.Start] + c.New + text[(c.Start + c.Length)..];
+    return text;
+}
+var words = app.GetType("DrewOrbit.JobText", true)!; string reason = "";
+object? Out(string name, params object[] a) { var args = a.Append("").ToArray(); var r = words.GetMethod(name, Any)!.Invoke(null, args); reason = (string)args[^1]!; return r; }
+string Sorted(string t, bool number, bool down = false) => Changed(t, () => Out("Sorted", t, number, down));
+string Removed(string t, string what) => Changed(t, () => Out("Removed", t, what));
+string Spelled(string t, string right) => Changed(t, () => words.GetMethod("Spelled", Any)!.Invoke(null, [t, right]));
+Check(Sorted("Lamp 24.90\r\nChair 119.00\r\nMug 6.50\r\nRug 89.95\r\nClock 24.50\r\nVase 9.80\r\nShelf 104.00\r\n", true) == "Mug 6.50\r\nVase 9.80\r\nClock 24.50\r\nLamp 24.90\r\nRug 89.95\r\nShelf 104.00\r\nChair 119.00\r\n", "cheapest on top");
+Check(Sorted("Prices\n\nBed 1,300.00\nLamp 20\nSofa 700,50", true, true) == "Prices\n\nBed 1,300.00\nSofa 700,50\nLamp 20", "a title stays, and 1,300.00 and 700,50 are read");
+Check(Sorted("Team\n\nTom\nAnn\nlea", false) == "Team\n\nAnn\nlea\nTom" && Sorted("Tom\nAnn", false) == "Ann\nTom", "by name, with and without a title");
+Check(Sorted("Bed 3\nLamp\nSofa 7", true) == "no" && reason.Contains("Lamp") && Sorted("Bed 3\n\nSofa 7", true) == "no" && Sorted("Bed 3\nSofa 7\nTotal 10", true) == "no" && reason.Contains("total") && Sorted("hello", false) == "no", "what isn't a plain list stays as it is");
+const string letter = "Hello Mr. Hall,\r\n\r\nThe heating has been broken since Monday. I called twice and nobody came. This is the worst service I have ever seen!\r\n";
+Check(Removed(letter, "last sentence") == "Hello Mr. Hall,\r\n\r\nThe heating has been broken since Monday. I called twice and nobody came.\r\n", "the last sentence");
+Check(Removed("One. Two costs 3.50. Three.", "the first sentence") == "Two costs 3.50. Three." && Removed("One.\nTwo.\nThree.", "last two sentences") == "One.", "first, and the last two: " + Removed("One.\nTwo.\nThree.", "last two sentences"));
+Check(Removed("DRAFT\r\nHello all", "first line") == "Hello all" && Removed("a\nb\n", "last line") == "a\n" && Removed("a\nb", "last line") == "a", "lines go with their break");
+Check(Removed("Bed 300\nTotal 1020.00\nSofa 7", "Total") == "Bed 300\nSofa 7" && Removed("the big old house", "old") == "the big house" && Removed("a b a", "a") == "no" && Removed("no end mark here", "last sentence") == "no", "exact words, once");
+Check(Spelled("Ana Rodriguez, Eva Rodrigues, Marta Rodriquez, RODRIQUEZ, Rodriguez's, Rodrigo, Dominguez", "Rodriguez") == "Ana Rodriguez, Eva Rodriguez, Marta Rodriguez, RODRIGUEZ, Rodriguez's, Rodrigo, Dominguez", "one name, one spelling: " + Spelled("Ana Rodriguez, Eva Rodrigues, Marta Rodriquez, RODRIQUEZ, Rodriguez's, Rodrigo, Dominguez", "Rodriguez"));
+Check(Spelled("Anna and Anne and Ann", "Anna") == "Anna and Anne and Ann" && Spelled("the houses of a house", "house") == "the houses of a house", "short names and plurals are no mistakes");
+int Until(string q, int y, int m, int d) => words.GetMethod("Until", Any)!.Invoke(null, [q, new DateTime(y, m, d)]) is ValueTuple<int, DateTime> t ? t.Item1 : -1;
+Check(Until("days until 15 March", 2026, 12, 31) == 74 && Until("days until March 15th", 2027, 3, 15) == 0 && Until("days till 1 January 2028", 2027, 1, 1) == 365 && Until("days until 29 February", 2026, 3, 1) == 730 && Until("days until 31 April", 2026, 1, 1) == -1 && Until("days until Easter", 2026, 1, 1) == -1, "days up to a date");
+app.GetType("DrewOrbit.JobPlan", true)!.GetField("Today", Any)!.SetValue(null, (Func<DateTime>)(() => new DateTime(2026, 12, 31, 23, 0, 0)));
+string Field(string goal, string inner, string field, string front = "text file", string[]? texts = null, string[]? titles = null) => Read(goal, S(inner), titles ?? ["note.txt - Notepad"], texts ?? ["x"], front: front).Raw is { Length: > 0 } r ? "" + r.GetValue(0)!.GetType().GetProperty(field, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!.GetValue(r.GetValue(0)) : "refused";
+const string march = "How many days till the fifteenth of March? Stick it in my reminders note.";
+Check(Field(march, """{"do":"add_line","file":"reminders","text":"{{days until 15 March}}"}""", "Text", "desktop") == "74 days until 15 March" && Field(march, """{"do":"add_line","file":"reminders","text":"{{days until 15 March}}"}""", "Do", "desktop") == "append", "days into a closed note");
+Refused(march, """{"do":"add_line","file":"reminders","text":"{{days until 16 March}}"}"""); Refused(march, """{"do":"add_line","file":"diary","text":"{{days until 15 March}}"}""");
+Check(Field("Give all these holiday pictures a proper name, like holiday one, two, three, oldest first.", """{"do":"files","action":"rename","which":"all pictures","name":"","order":"oldest first"}""", "Name", "folder") == "holiday" && Field("rename the photos in here beach 1, beach 2 and so on", """{"do":"files","action":"rename","which":"all pictures","name":"Photos"}""", "Name", "folder") == "beach", "the name in the example");
+Check(Field("Pack the invoices from November together so I can send them", """{"do":"files","action":"zip","which":"all PDFs","in":"here","name":"Invoices"}""", "Which", "folder") == "all PDFs from November", "the month isn't lost");
+Check(Field("zip up the three newest photos in here", """{"do":"files","action":"zip","which":"three newest files","in":"here"}""", "Which", "folder") == "three newest photos", "photos stay photos");
+Check(Field("Which of these files is eating all my space? Get rid of that one.", """{"do":"files","action":"recycle","which":"largest video","in":"here"}""", "Which", "folder") == "largest file", "the largest of all files");
+foreach (var (goal, inner) in new[] {
+    ("get rid of these photos and the bills in here", """{"do":"files","action":"recycle","which":"all photos","in":"here"}"""), ("Which of these files is newest? Get rid of it.", """{"do":"files","action":"recycle","which":"all files","in":"here"}"""),
+    ("put these photos in a folder", """{"do":"files","action":"recycle","which":"largest photo","in":"here"}"""), ("put these photos in a folder", """{"do":"files","action":"zip","which":"all photos","in":"here"}"""),
+    ("put the total at the end of this note", """{"do":"close_windows","keep":["note.txt - Notepad"]}"""), ("put the total at the end of this note", """{"do":"take_out","what":"last line"}"""), ("take out the last line", """{"do":"take_out","what":"first line"}"""),
+    ("put the total at the end of this note", """{"do":"sort_lines","by":"name"}"""), ("put the total at the end of this note", """{"do":"same_spelling","word":"total"}"""), ("cut this down to three lines", """{"do":"cut_out","what":"car"}"""),
+    ("Close everything I don't need for writing", """{"do":"close_windows","keep":["Bank"]}"""), ("take out the part about the money", """{"do":"take_out","what":"x"}"""),
+}) Refused(goal, inner, titles: ["note.txt - Notepad"], texts: ["x total"], front: "text file");
+foreach (string q in new[] { "Which of these files is eating all my space? Get rid of that one.", "Put the prices in this list in order, cheapest on top.", "Close everything I don't need for writing, but don't lose anything.", "Pack the invoices from November together so I can send them to someone.", march, "close all the other windows, I just need the recipe for cooking" }) Check(Maybe(q), "worth a plan: " + q);
+foreach (string q in new[] { "close the door behind you when you leave everything", "they close everything here at eight in the evening for the night", "did you close everything I don't need?", "close everything I don't need and shut down the computer", "get rid of the email from Bo in my list please", "order the largest pizza on this list for me", "get rid of all my photos in downloads and documents" }) Check(!Maybe(q), "keeps its old way: " + q);
 string Sum(string s) => ((decimal?)Call("JobPlan", "Work", s))?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-";
 foreach (var (sum, want) in new[] { ("2 + 3 * 4", "14"), ("(2 + 3) * 4", "20"), ("1,200 / 4", "300"), ("-3 + 5", "2"), ("4 / 0", "-"), ("2 +", "-"), ("2 ^ 3", "-"), ("System", "-"), ("((2)", "-") }) Check(Sum(sum) == want, $"{sum} = {Sum(sum)}");
 string[] Both(string a, string b, string keep) => (string[])Call("JobPlan", "Compare", a, b, keep)!;

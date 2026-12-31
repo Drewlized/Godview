@@ -29,6 +29,23 @@ public static partial class Desktop
         }
         return [..found];
     }
+    /// <summary>
+    /// What may close when only some windows are needed. Everything with unsaved words stays, also a program this app doesn't know, and with writing every text stays.
+    /// </summary>
+    internal static (FoundWindow[] Go,string[] Stay) PlanClose(string[] keep,string goal){
+        var go=new List<FoundWindow>();var stay=new List<string>();
+        bool writing=Regex.IsMatch(goal,@"\b(?:writ\w+|essay|text|letter|notes?|document|homework)\b",RegexOptions.IgnoreCase);
+        foreach(var h in Windows()){
+            try{
+                GetWindowThreadProcessId(h,out uint pid);string process=ProcessName(pid),name=Name(h);
+                if(name=="" || pid==(uint)Environment.ProcessId)continue;
+                bool browser=Browser(h),text=process is "notepad" or "winword" or "wordpad" or "notepad++" or "soffice.bin" or "onenote";
+                if(keep.Contains(name) || name.StartsWith('*') || writing && text || !(CloseRequest.Known(process) || CloseRequest.Safe(process) || process=="win32calc")){stay.Add(name);continue;}
+                go.Add(new(h,pid,AutomationClass(h),Clean(name,50),1,browser));
+            }catch(Exception e)when(TextGone(e) || e is ArgumentException or System.ComponentModel.Win32Exception){}
+        }
+        return ([..go],[..stay]);
+    }
     internal static string[] EmptyBoxes(IntPtr h,string goal){
         try{InspectFor(h,goal,out _);return [..BlankFields(h).Select(b=>b.Label).Where(l=>l!="")];}catch(Exception e)when(TextGone(e)){return [];}
     }

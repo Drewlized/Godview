@@ -47,8 +47,8 @@ public partial class Popup
             if(why=="")break;
         }
         // An answer from half of a text would look complete and be wrong.
-        if(steps.Length==0 || cut && steps.Any(s=>s.Do is "note" or "line"))return null;
-        if(steps.Any(s=>s.Do is "line" or "replace") && front.Kind!="text file")return null;
+        if(steps.Length==0 || cut && steps.Any(s=>s.Do is "note" or "line" or "append"))return null;
+        if(steps.Any(JobPlan.Edits) && front.Kind!="text file")return null;
         return await PlainWork(q,target,front.Title??"",steps,seen,token);
     }
 
@@ -67,12 +67,16 @@ public partial class Popup
     {
         // The words of other windows are in this. They stay out of the next request to a model.
         windowsPrivate=true;
-        bool edits=steps.Any(s=>s.Do is "line" or "replace"),
+        bool edits=steps.Any(JobPlan.Edits),
             // A document that has a file. Everyone who asks for a change in it means the file.
             saves=edits && Desktop.Saves(target) && !Regex.IsMatch(title,@"^\*?(?:Untitled|Document\d*)\b",RegexOptions.IgnoreCase) && !Regex.IsMatch(q,@"\b(?:don['’]?t|do not|without) sav(?:e|ing)\b",RegexOptions.IgnoreCase);
         string plan=string.Join("\n",steps.Select((s,i)=>(steps.Length>1?$"{i+1}. ":"")+JobPlan.Tell(s)))+(saves?"\nThen I save it.":"");
         // One question before a document of the person changes. What only makes something new, or can be put back with one word, needs none.
-        if(edits || steps.Any(JobPlan.Delicate) || Navigate.IsChecked!=true)await AskInJob(q,plan+"\n\nIs that right?","Allow job",token);
+        // What closes is named one by one, and everything with unsaved words stays.
+        var closing=steps.Any(s=>s.Do=="close")?await Task.Run(()=>Desktop.PlanClose([..steps.Where(s=>s.Do=="close").SelectMany(s=>s.Titles)],q),token):default;
+        if(closing.Go is {Length:0} && steps.Length==1)return "There is nothing else open that I could close safely.";
+        if(closing.Go is {Length:>0})plan=string.Join("\n",new[]{steps.Length>1?plan:"",$"Close {string.Join(", ",closing.Go.Select(w=>"“"+w.Name+"”"))}?{(closing.Go.Any(w=>w.Browser)?" The browser closes with all its tabs.":"")}",$"{string.Join(", ",closing.Stay.Take(6).Select(n=>"“"+Short(n)+"”"))} {(closing.Stay.Length==1?"stays":"stay")} open."}.Where(l=>l!=""));
+        if(edits || closing.Go!=null || steps.Any(s=>s.Do=="append") || steps.Any(JobPlan.Delicate) || Navigate.IsChecked!=true)await AskInJob(q,plan+(closing.Go!=null && steps.Length==1?"":"\n\nIs that right?"),"Allow job",token);
         else{Thread(q,plan);await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);}
         UndoLog.Begin(TaskHistoryRules.Keep(q).Text);
         var files=new PlainFiles(explorer,target,q,DateTime.Now);
@@ -83,10 +87,28 @@ public partial class Popup
             var s=steps[i];
             if(steps.Length>1)Thread($"Step {i+1} of {steps.Length}",JobPlan.Tell(s));
             switch(s.Do){
-                case "line" or "replace":{
+                case "line" or "replace" or "sort" or "remove" or "spell":{
                     var (done,text)=await PlainEdit(s,target,token);
                     if(!done)return Stop(text,i);
                     said+=text+" ";break;}
+                case "append":{
+                    var (file,why)=files.Closed(s.Name);
+                    if(file==null)return Stop(why,i);
+                    // What is open may hold words that the file doesn't have yet.
+                    if(seen.Any(w=>Regex.Replace(w.Title,@"^\*","").StartsWith(System.IO.Path.GetFileNameWithoutExtension(file),StringComparison.OrdinalIgnoreCase) && w.Kind!="folder"))return Stop($"“{System.IO.Path.GetFileNameWithoutExtension(file)}” is open. Click into it, then ask again.",i);
+                    try{
+                        var back=PlainFiles.Append(file,s.Text);
+                        UndoLog.Add(new("setting","added a line to a note"){Back=ct=>Task.Run(()=>{try{return back();}catch(Exception e)when(e is System.IO.IOException or UnauthorizedAccessException){return "Windows did not let me write to it";}},ct)});
+                    }catch(Exception e)when(e is System.IO.IOException or UnauthorizedAccessException){return Stop($"Windows did not let me write to “{System.IO.Path.GetFileName(file)}”. Nothing was changed.",i);}
+                    said+=$"I added “{s.Text}” to “{System.IO.Path.GetFileNameWithoutExtension(file)}”. ";break;}
+                case "close":{
+                    var gone=new List<string>();var left=new List<string>();
+                    foreach(var w in closing.Go??[]){
+                        await TaskCheckpoint(token);RequireReadyToDispatch();
+                        string text=(await Task.Run(()=>Desktop.ApplyNamed(new("close",w.Name),w,token,RequireReadyToDispatch),token)).Reply;
+                        (text.StartsWith("Closed")?gone:left).Add(w.Name);
+                    }
+                    said+=(gone.Count>0?$"I closed {string.Join(", ",gone)}. ":"")+(left.Count>0?$"{string.Join(", ",left)} {(left.Count==1?"wants":"want")} an answer from you, so {(left.Count==1?"it is":"they are")} still open. ":"")+$"{string.Join(", ",(closing.Stay??[]).Take(4).Select(n=>"“"+Short(n)+"”"))} {(closing.Stay?.Length==1?"is":"are")} still open. ";break;}
                 case "form":{
                     using var view=await ClearView.Begin(this,target,token);
                     var filled=new List<string>();
@@ -115,7 +137,7 @@ public partial class Popup
                     if(why!=null)return Stop(why,i);
                     said+=$"“{Short(s.First)}” is on the left and “{Short(s.Second)}” on the right. ";break;}
                 default:{
-                    DirectStep Look()=>s.Do switch{"note"=>files.Note(s.Name,s.Place,s.Text),"sign"=>files.Sign(s),"picture"=>files.Picture(s,title),"files"=>files.Carry(s),
+                    DirectStep Look()=>s.Do switch{"note"=>files.Note(s.Name,s.Place,s.Text),"sign"=>files.Sign(s),"picture"=>files.Picture(s,title),"cut"=>files.Cut(s,title),"files"=>files.Carry(s),
                         _=>JobPlan.Compare(Text(s.First),Text(s.Second),s.Keep) is {Length:>0} lines?files.Note(s.Name,s.Place,string.Join("\n",lines)):DirectStep.Say("There is nothing to write: no line fits that.")};
                     string Text(string name)=>seen.FirstOrDefault(w=>w.Title==name).Text??"";
                     var step=await Safely(Look,token);
@@ -136,14 +158,14 @@ public partial class Popup
             said+=kept.Saved?kept.Text:"It isn’t saved. "+kept.Text;
         }
         // The new thing comes into view, as it would when a person makes it.
-        else if(files.Made!="" && steps[^1].Do is "note" or "sign" or "picture" or "compare"){
+        else if(files.Made!="" && steps[^1].Do is "note" or "sign" or "picture" or "cut" or "compare"){
             await TaskCheckpoint(token);RequireReadyToDispatch();
             try{await DirectTurns.Sta(()=>explorer.OpenFile(files.Made)).WaitAsync(TimeSpan.FromSeconds(6),token);}
             catch(Exception e)when(e is TimeoutException or System.ComponentModel.Win32Exception or System.IO.IOException or InvalidOperationException && e is not OperationCanceledException){}
         }
         return said.Trim();
-        static string Short(string name)=>Regex.Replace(name,@" - (?:Google Chrome|Microsoft.? Edge|Notepad|Mozilla Firefox)$","");
     }
+    static string Short(string name){name=Regex.Replace(name,@" - (?:Google Chrome|Microsoft.? Edge|Notepad|Mozilla Firefox)$","");return name.Length>120?name[..120]+"…":name;}
 
     async Task<(bool Done,string Text)> PlainEdit(PlainStep s,IntPtr target,CancellationToken token)
     {
@@ -161,6 +183,14 @@ public partial class Popup
             var changes=JobPlan.Changes(spot.Text,s.From,s.To,s.ButTitle);
             if(changes.Length==0)return (false,$"I can’t find “{s.From}” in the text, so I changed nothing.");
             plan=new(spot.Text,changes,changes[0].Start,changes[0].Length,$"I changed “{s.From}” to “{s.To}” {(changes.Length==1?"once":changes.Length+" times")}{(s.ButTitle?". The title is as it was":"")}.");
+        }
+        else if(s.Do is "sort" or "remove" or "spell"){
+            string why="";
+            var changes=s.Do switch{"sort"=>JobText.Sorted(spot.Text,s.Keep=="number",s.Bigger,out why),"remove"=>JobText.Removed(spot.Text,s.Text,out why),_=>JobText.Spelled(spot.Text,s.Text)};
+            if(changes==null)return (false,why);
+            if(changes.Length==0)return (true,s.Do=="sort"?"The lines are in that order already.":$"“{s.Text}” is written the same way everywhere, so there was nothing to fix.");
+            string wrong=string.Join(", ",changes.Select(c=>spot.Text.Substring(c.Start,c.Length)).Distinct().Take(4).Select(w=>"“"+w+"”"));
+            plan=new(spot.Text,changes,changes[0].Start,0,s.Do switch{"sort"=>JobPlan.Tell(s).Replace("Sort","I sorted")+".","remove"=>$"I took out “{Short(string.Concat(changes.Select(c=>spot.Text.Substring(c.Start,c.Length))).Trim())}”.",_=>$"I corrected {changes.Length} {(changes.Length==1?"place":"places")}: {wrong} is “{s.Text}” now."});
         }
         else plan=TextEdit.Plan(new(EditAct.Add,new("line"),To:s.Text),spot.Text,spot.Start,spot.Length,null);
         if(plan==null || plan.Refuse!=null)return (false,plan?.Refuse??"I can’t add a line here.");

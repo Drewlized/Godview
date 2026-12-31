@@ -10,7 +10,7 @@
   <ItemGroup>
     <PackageReference Include="System.Drawing.Common" Version="10.0.0"/>
     <Compile Include="*.cs"/>
-    <Compile Include="../../src/JobPlanFiles.cs;../../src/DirectJobs.cs;../../src/ExplorerRequest.cs;../../src/ExplorerJobs.cs;../../src/ExplorerNames.cs;../../src/FileRequest.cs;../../src/WindowsSettings.cs;../../src/WindowsControls.cs;../../src/FileFinder.cs"/>
+    <Compile Include="../../src/JobPlanFiles.cs;../../src/JobPlanPicture.cs;../../src/DirectJobs.cs;../../src/ExplorerRequest.cs;../../src/ExplorerJobs.cs;../../src/ExplorerNames.cs;../../src/FileRequest.cs;../../src/WindowsSettings.cs;../../src/WindowsControls.cs;../../src/FileFinder.cs"/>
     <EmbeddedResource Include="../../src/settings.tsv" LogicalName="settings.tsv"/>
   </ItemGroup>
 </Project>

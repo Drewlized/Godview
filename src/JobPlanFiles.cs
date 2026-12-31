@@ -34,6 +34,7 @@ internal sealed record PlainStep(string Do)
     internal string Color{get;init;}="";
     internal bool Bigger{get;init;}
     internal (string Box,string Value)[] Fields{get;init;}=[];
+    internal string[] Titles{get;init;}=[]; // windows that stay
 }
 
 /// <summary>Carries out the plain steps that make or carry files. It never replaces a file, and everything it makes can be put back.</summary>
@@ -45,7 +46,7 @@ internal sealed class PlainFiles(IExplorer explorer,nint front,string goal,DateT
     /// <summary>How many files the last step is about.</summary>
     internal int Count{get;private set;}
     /// <summary>A folder that isn't open in front looks like one that is, so the file jobs need no window for it.</summary>
-    sealed class Opened(IExplorer inner,string folder,nint window):IExplorer
+    sealed class Opened(IExplorer inner,string folder,nint window,bool bin=false):IExplorer
     {
         readonly ExplorerView view=new(window,folder,Path.GetFileName(folder),[]);
         public ExplorerView[] Views()=>[view];
@@ -54,7 +55,7 @@ internal sealed class PlainFiles(IExplorer explorer,nint front,string goal,DateT
         public string? Show(ExplorerView v,string how)=>"I can’t change that view here.";
         public void Mark(ExplorerView v,string path,bool on,bool clear){}
         public void Clear(ExplorerView v){}
-        public string Recycle(string path)=>throw new InvalidOperationException("this step never deletes");
+        public string Recycle(string path)=>bin?inner.Recycle(path):throw new InvalidOperationException("this step never deletes");
         public string? Place(string name)=>inner.Place(name);
         public string? OpenFolder(string path)=>inner.OpenFolder(path);
         public string? OpenFile(string path)=>inner.OpenFile(path);
@@ -122,14 +123,62 @@ internal sealed class PlainFiles(IExplorer explorer,nint front,string goal,DateT
         return Make(Free(folder,Good(name,"Note"),".txt"),half=>File.WriteAllText(half,text.Replace("\n","\r\n")+"\r\n",new UTF8Encoding(false)),"","made",p=>$"I made “{Path.GetFileNameWithoutExtension(p)}” in {Place(p)}.");
     }
 
+    /// <summary>One line more in a note that isn't open. Null when the words fit no single note.</summary>
+    internal (string? File,string Why) Closed(string name)
+    {
+        string want=Regex.Replace(Bare(name),@"\b(?:notes?|file|list)\b","").Trim();if(want=="")want=Bare(name);
+        IEnumerable<string> Texts(string folder){try{return Directory.EnumerateFiles(folder,"*",new EnumerationOptions{IgnoreInaccessible=true}).Where(f=>Path.GetExtension(f).ToLowerInvariant() is ".txt" or ".md").Take(2000).ToArray();}catch(Exception e)when(e is IOException or UnauthorizedAccessException){return [];}}
+        var places=new[]{"desktop","documents","downloads"}.Select(explorer.Place).OfType<string>().Where(Directory.Exists).ToList();
+        if(explorer.Views().FirstOrDefault(v=>v.Window==front) is {Folder:not ""} here)places.Insert(0,here.Folder);
+        var all=places.Distinct(StringComparer.OrdinalIgnoreCase).SelectMany(Texts).ToArray();
+        string Stem(string f)=>Bare(Path.GetFileNameWithoutExtension(f));
+        var fits=all.Where(f=>Stem(f)==Bare(name) || Stem(f)==want).ToArray();
+        if(fits.Length==0)fits=all.Where(f=>Regex.IsMatch(Stem(f),@"(?<!\p{L})"+Regex.Escape(want)+@"(?!\p{L})")).ToArray();
+        return fits.Length==1?(fits[0],""):(null,fits.Length==0?$"I can’t find a note called “{name}” on your desktop, in Documents or in Downloads.":$"There is more than one note called “{name}”. Open the one you mean, then ask again.");
+    }
+    /// <summary>Writes one line at the end and keeps everything else byte by byte. Gives back what undoes it.</summary>
+    internal static Func<string?> Append(string file,string line)
+    {
+        byte[] was=File.ReadAllBytes(file);
+        var code=was is [0xFF,0xFE,..]?new UnicodeEncoding(false,false):was is [0xFE,0xFF,..]?new UnicodeEncoding(true,false):(Encoding)new UTF8Encoding(false,true);
+        string text;
+        try{text=code.GetString(was);}catch(DecoderFallbackException){code=Encoding.Latin1;text=code.GetString(was);if(line.Any(c=>c>255))throw new IOException("other letters than the note can hold");}
+        string end=text.Contains("\r\n") || !text.Contains('\n')?"\r\n":"\n";
+        byte[] more=code.GetBytes((text=="" || text.EndsWith('\n')?"":end)+line.Replace("\n",end)+(text.EndsWith('\n') || text==""?end:"")),now=[..was,..more];
+        string half=file+".part";File.WriteAllBytes(half,now);File.Replace(half,file,null);
+        return ()=>{
+            if(!File.Exists(file) || !File.ReadAllBytes(file).AsSpan().SequenceEqual(now))return "the note was changed after that";
+            File.WriteAllBytes(half,was);File.Replace(half,file,null);return null;
+        };
+    }
+    internal DirectStep Cut(PlainStep s,string title)
+    {
+        if(Shown(title) is not {} file)return DirectStep.Say("I can’t tell which file that picture is. Open it from its folder, then ask again.");
+        Rectangle? area;string why;
+        try{using var was=new Bitmap(file);if((long)was.Width*was.Height>100_000_000)return DirectStep.Say("This picture is too large for that.");area=JobPicture.Find(was.Width,was.Height,was.GetPixel,s.Color,out why);}
+        catch(Exception e)when(e is IOException or ArgumentException or ExternalException){return DirectStep.Say("I can’t read that picture.");}
+        if(area is not {} part)return DirectStep.Say(why);
+        string what=Regex.Replace(s.Text,"^(?:the|a|an) ","",RegexOptions.IgnoreCase),name=Good(s.Name!=""?s.Name:what!=""?what:Path.GetFileNameWithoutExtension(file)+" part","Part");
+        return Make(Free(Path.GetDirectoryName(file)!,char.ToUpper(name[0])+name[1..],".png"),half=>{
+            using var was=new Bitmap(file);using var made=new Bitmap(part.Width,part.Height,PixelFormat.Format32bppArgb);
+            using(var g=Graphics.FromImage(made))g.DrawImage(was,new Rectangle(0,0,part.Width,part.Height),part,GraphicsUnit.Pixel);
+            Write(made,half,".png");
+        },file,"made",p=>$"I saved {(what==""?"that part":"the "+what)} as {ExplorerJobs.Show(p)} in {Place(p)}, {part.Width} by {part.Height}. {ExplorerJobs.Show(file)} is as it was.");
+    }
+
     internal DirectStep Carry(PlainStep s)
     {
-        if(ExplorerRequest.Set(s.Which,now) is not {} set)return DirectStep.Say($"I can’t tell which files “{s.Which}” means.");
+        string which=s.Which;
+        // "The invoices from November": a name that says it is stronger than the day a file was last changed.
+        string month=Regex.Match(which,@"\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b",RegexOptions.IgnoreCase).Value;
+        if(month!="" && Where(s.In).Folder is {} look && Directory.EnumerateFiles(look).Take(5000).Any(f=>Regex.IsMatch(Path.GetFileName(f),@"(?<!\p{L})"+month+@"(?!\p{L})",RegexOptions.IgnoreCase)))
+            which=Regex.Replace(Regex.Replace(which,@"\b(?:from|of|in|for|dated)?\s*(?:\b(?:the month of )?)"+month+@"\b"," ",RegexOptions.IgnoreCase),@"\s+"," ").Trim()+" with "+month.ToLowerInvariant();
+        if(ExplorerRequest.Set(which,now) is not {} set)return DirectStep.Say($"I can’t tell which files “{s.Which}” means.");
         var (folder,why)=Where(set.Place!=""?set.Place:s.In);
         if(folder==null)return DirectStep.Say(why);
         set=set with{Place=""};
         // "The newest file" is one file, whatever else is there. A folder isn't meant.
-        const nint window=-7;var at=new Opened(explorer,folder,window);var jobs=new ExplorerJobs(at,window);
+        const nint window=-7;var at=new Opened(explorer,folder,window,s.Action=="recycle");var jobs=new ExplorerJobs(at,window);
         string[] Fits(){
             try{return ExplorerJobs.Match(set,new DirectoryInfo(folder).EnumerateFileSystemInfos("*",new EnumerationOptions{IgnoreInaccessible=true,AttributesToSkip=FileAttributes.Hidden|FileAttributes.System}).Where(i=>i is FileInfo || set.Kind=="folder").Select(i=>i.FullName).Order(StringComparer.OrdinalIgnoreCase).ToArray(),null).Paths;}
             catch(Exception e)when(e is IOException or UnauthorizedAccessException){return [];}
@@ -142,11 +191,23 @@ internal sealed class PlainFiles(IExplorer explorer,nint front,string goal,DateT
         }
         var files=at==null?[]:Fits();Count=at==null?explorer.Views().First(v=>v.Folder.Equals(folder,StringComparison.OrdinalIgnoreCase)).Selected.Length:files.Length;
         if(at!=null && files.Length==0)return DirectStep.Say($"Nothing in “{Path.GetFileName(folder)}” fits “{s.Which}”. Nothing was changed.");
+        if(s.Action=="recycle"){
+            // The one that was meant, by name, after a question. Never a list.
+            if(files.Length!=1)return DirectStep.Say($"{files.Length} files fit that. Which one do you mean?");
+            string size=ExplorerJobs.Bytes(new FileInfo(files[0]).Length);
+            var step=jobs.Prepare(new FileJob(FileVerb.Recycle){Items=set with{One=true}});
+            return step.Question==null?step:step with{Question=$"{ExplorerJobs.Show(files[0])} is the {set.Order} one, {size}. Move it to the Recycle Bin?"};
+        }
+        if(s.Action=="zip")return jobs.Prepare(new FileJob(FileVerb.Zip){Items=set,Names=[s.Name!=""?Path.GetFileNameWithoutExtension(Path.GetFileName(Free(folder,Good(s.Name,"Files"),".zip"))):Path.GetFileNameWithoutExtension(Free(folder,"Files",".zip"))],Sure=true});
         string to=Bare(s.To);
         // "Find the newest file in reports, make a copy": the copy stays in reports.
         if(s.Action=="copy" && s.Name!="" && to!="" && !to.StartsWith("new") && Where(s.To).Folder is {} there && there.Equals(folder,StringComparison.OrdinalIgnoreCase))to="same";
         if(s.Action=="rename" || s.Action=="copy" && s.Name!="" && files.Length==1 && to is "" or "same" or "same folder" or "here" && s.Name!=""){
-            string stem=Regex.Replace(s.Name,@"\s*\d+$","");
+            const string spoken="one two three four five six seven eight nine ten eleven twelve";
+            string stem=Regex.Replace(s.Name,@"\s*(?:\d+|\b(?:"+spoken.Replace(' ','|')+@"))$","",RegexOptions.IgnoreCase);
+            // "Holiday one, two, three" is written the way it was said, as far as such words are common.
+            bool letters=files.Length<=12 && Regex.IsMatch(goal,@"\b"+Regex.Escape(stem)+@" one\b",RegexOptions.IgnoreCase);
+            if(s.Action=="rename" && s.Keep!="" && set.Order=="" && files.Length>1)set=set with{Order=s.Keep,Take=files.Length};
             if(stem=="")return DirectStep.Say("Which name should they get?");
             if(s.Action=="copy"){
                 if(files.Length!=1)return DirectStep.Say($"{files.Length} files fit that, and only one can get the name “{s.Name}”. Which one do you mean?");
@@ -156,7 +217,7 @@ internal sealed class PlainFiles(IExplorer explorer,nint front,string goal,DateT
             }
             if(at==null)return DirectStep.Say("Say the new names for the marked files, such as “name them trip 1 and trip 2”.");
             if(files.Length==1)return jobs.Prepare(new FileJob(FileVerb.Rename){Items=set with{One=true},Names=[s.Name],Sure=true});
-            return jobs.Prepare(new FileJob(FileVerb.Name){Items=set,Names=[..Enumerable.Range(1,files.Length).Select(i=>$"{stem} {i}")],Sure=true});
+            return jobs.Prepare(new FileJob(FileVerb.Name){Items=set,Names=[..Enumerable.Range(1,files.Length).Select(i=>letters?$"{stem} {spoken.Split(' ')[i-1]}":$"{stem} {i}")],Sure=true});
         }
         string dest=Known(to)??(to is "" or "new" or "new folder" or "same folder"?"@new:"+Good(s.Name,"Files"):Named(s.To).Length>0?s.To:"@new:"+Good(s.Name!=""?s.Name:s.To,"Files"));
         return jobs.Prepare(new FileJob(s.Action=="copy"?FileVerb.Copy:FileVerb.Move){Items=set,Dest=dest,Sure=true,SureDest=true});

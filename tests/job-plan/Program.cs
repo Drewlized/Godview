@@ -14,6 +14,7 @@ string Do(string goal,PlainStep s,string front="",Action? gate=null){
     at.Front=front==""?"":Path.Combine(root,front);
     var files=new PlainFiles(at,front==""?0:1,goal,new DateTime(2026,2,1));
     var step=s.Do switch{"note"=>files.Note(s.Name,s.Place,s.Text),_=>files.Carry(s)};
+    if(step.Question!=null && step.Run!=null)return "ASK "+step.Question;
     if(step.Run==null)return "SAID "+(step.Reply??step.Question);
     return step.Run(gate??(()=>{})).Report.Text;
 }
@@ -65,6 +66,41 @@ Check(Directory.GetFiles(root,"*",SearchOption.AllDirectories).All(f=>f.EndsWith
 // Stop before the file is written leaves nothing behind.
 Fresh();Do("x",new("note"){Name="n",Place="desktop",Text="t"},gate:()=>throw new OperationCanceledException());
 Check(All()=="","stopped, and nothing is there");
+
+// Six pictures, the oldest first, in the words of the request.
+Fresh();int[] age=[3,9,5,1,7,2];int k=0;foreach(string f in new[]{"IMG_4410.jpg","IMG_4402.jpg","DSC_0031.jpg","IMG_4498.jpg","DSC_0007.jpg","IMG_4455.jpg"})Put("pictures/Holiday/"+f,day:20-age[k++]);
+told=Do("Give all these holiday pictures a proper name, like holiday one, two, three, oldest first.",Files("rename","all pictures",to:"same folder",name:"holiday") with{Keep="oldest"},"pictures/Holiday");
+Check(string.Join(",",new DirectoryInfo(Path.Combine(root,"pictures/Holiday")).GetFiles().OrderBy(f=>f.LastWriteTime).Select(f=>f.Name))=="holiday one.jpg,holiday two.jpg,holiday three.jpg,holiday four.jpg,holiday five.jpg,holiday six.jpg","oldest first: "+told+" | "+All());
+
+// The invoices from November by name, although all files are from January.
+Fresh();foreach(string f in new[]{"October 1","November 1","November 2","November 3","December 1"})Put($"downloads/Invoices/Invoice {f}.pdf");
+told=Do("Pack the invoices from November together so I can send them to someone.",Files("zip","all PDFs from November",to:"",name:"November Invoices"),"downloads/Invoices");
+using(var z=System.IO.Compression.ZipFile.OpenRead(Path.Combine(root,"downloads/Invoices/November Invoices.zip")))Check(string.Join(",",z.Entries.Select(e=>e.Name).Order())=="Invoice November 1.pdf,Invoice November 2.pdf,Invoice November 3.pdf" && Directory.GetFiles(Path.Combine(root,"downloads/Invoices"),"*.pdf").Length==5,"the November ones: "+told);
+
+// The largest file asks with its name and size, and nothing happens before the answer.
+Fresh();Put("downloads/Clips/a.mp4",3000000);Put("downloads/Clips/b.mp4",9000000);Put("downloads/Clips/c.mp4",100);
+told=Do("Which of these files is eating all my space? Get rid of that one.",Files("recycle","largest file"),"downloads/Clips");
+Check(told.StartsWith("ASK “b.mp4” is the largest one, 8.6 MB. Move it to the Recycle Bin?") && All().Contains("b.mp4"),"asks before the bin: "+told);
+Check(Do("x",Files("recycle","all videos"),"downloads/Clips").Contains("3 files fit"),"never several");
+
+// A closed note gets one more line and keeps every byte.
+Fresh();File.WriteAllBytes(Path.Combine(root,"desktop/reminders.txt"),System.Text.Encoding.UTF8.GetBytes("Call the dentist\r\nWater the plants\r\n"));
+var note=new PlainFiles(at,0,"Stick it in my reminders note.",new DateTime(2026,2,1)).Closed("reminders");
+var back=PlainFiles.Append(note.File!,"74 days until 15 March");
+Check(File.ReadAllText(note.File!)=="Call the dentist\r\nWater the plants\r\n74 days until 15 March\r\n" && back()==null && File.ReadAllText(note.File!)=="Call the dentist\r\nWater the plants\r\n","one line more, and back");
+File.WriteAllBytes(note.File!,[..System.Text.Encoding.Unicode.GetPreamble(),..System.Text.Encoding.Unicode.GetBytes("Löffel")]);
+back=PlainFiles.Append(note.File!,"Gabel");Check(File.ReadAllText(note.File!)=="Löffel\r\nGabel","another encoding stays");
+File.AppendAllText(note.File!,"x");Check(back()!=null && File.ReadAllText(note.File!).Contains("Gabel"),"what was changed since then isn't taken back");
+Put("documents/old reminders.txt");Check(new PlainFiles(at,0,"",default).Closed("reminders").File==note.File && new PlainFiles(at,0,"",default).Closed("shopping").File==null,"the exact name wins, and none is said");
+Put("desktop/trip plan.txt");Put("documents/house plan.txt");Check(new PlainFiles(at,0,"",default).Closed("plan").Why.Contains("more than one"),"two that fit are asked about");
+
+// The thing in a picture, on made-up pixels.
+System.Drawing.Color Street(int x,int y)=>x is >=300 and <520 && y is >=260 and <320 || x is >=350 and <470 && y is >=215 and <262?System.Drawing.Color.Red:Math.Pow(x-347,2)+Math.Pow(y-322,2)<484 || Math.Pow(x-472,2)+Math.Pow(y-322,2)<484?System.Drawing.Color.Black:System.Drawing.Color.Gray;
+var car=JobPicture.Find(800,500,Street,"red",out var nope);
+Check(car is {} c && c.Left is >280 and <=300 && c.Right is >=520 and <540 && c.Top is >195 and <=215 && c.Bottom is >=344 and <364,"the whole car with its wheels: "+car+nope);
+Check(JobPicture.Find(800,500,Street,"",out _)!=null && JobPicture.Find(800,500,Street,"blue",out nope)==null && nope.Contains("blue"),"one thing needs no color, and a missing color is said");
+Check(JobPicture.Find(800,500,(x,y)=>x is >100 and <200 && y is >100 and <200 || x is >500 and <600 && y is >100 and <200?System.Drawing.Color.Red:System.Drawing.Color.White,"red",out nope)==null && nope.Contains("more than one"),"two red things are not guessed");
+Check(JobPicture.Find(800,500,(x,y)=>System.Drawing.Color.FromArgb((x*7+y*3)%256,(x*x+y)%256,(y*11)%256),"red",out nope)==null && nope.Contains("plain"),"a photo is left alone");
 
 Console.WriteLine($"{passed} passed, {failed} failed");return failed==0?0:1;
 
