@@ -91,6 +91,8 @@ namespace DrewOrbit{
         internal sealed class Element(bool selected){internal object GetCachedPropertyValue(object p,bool ignore)=>selected;}
         sealed record Item(string Kind,string Label,Element Element);
         sealed record View(List<Item> Items);
+        internal static string Agreed(nint h,string goal)=>"";
+        internal static string Listed(nint h,string value)=>"";
         static string InspectCore(nint h,bool preview,string goal,out SeenControls seen,CancellationToken ct=default){
             Fake.Reads++;Fake.During?.Invoke(ct);
             var items=Fake.Views.Count>1?Fake.Views.Dequeue():Fake.Views.Peek();
