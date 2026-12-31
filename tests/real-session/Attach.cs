@@ -47,12 +47,44 @@ static partial class Program{
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(nint h,StringBuilder b,int n);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(nint h,StringBuilder b,int n);
     [DllImport("user32.dll")] static extern bool PostMessage(nint h,uint m,nint w,nint l);
-    static nint Chooser(){nint found=0;EnumWindows((h,_)=>{var b=new StringBuilder(64);GetClassName(h,b,64);if(IsWindowVisible(h) && b.ToString()=="#32770"){found=h;return false;}return true;},0);return found;}
+    [DllImport("user32.dll")] static extern nint GetDlgItem(nint h,int id);
+    static nint Chooser(){nint found=0;EnumWindows((h,_)=>{var b=new StringBuilder(64);GetClassName(h,b,64);if(IsWindowVisible(h) && b.ToString()=="#32770" && GetDlgItem(h,1148)!=0){found=h;return false;}return true;},0);return found;}
     static void CloseChooser(){for(int i=0;i<4 && Chooser() is var h && h!=0;i++){PostMessage(h,0x0111,2,0);Thread.Sleep(500);}}
     static string News(){var all=news.ToArray();news.Clear();return string.Join("; ",all);}
 
     // The temporary user's home is new and empty. Without these folders Windows shows "Location is not available" over the window for choosing.
     static void UsualFolders(){foreach(string place in new[]{"Desktop","Documents","Pictures","Music","Videos","Downloads"})Directory.CreateDirectory(Path.Combine(Environment.GetEnvironmentVariable("USERPROFILE")!,place));}
+    // A button that only says "Upload" may do more than open the choice of a file, so it gets its own click first.
+    static void Uploading(){
+        UsualFolders();File.WriteAllBytes(Path.Combine(Environment.GetEnvironmentVariable("USERPROFILE")!,"Downloads","Garden insurance 2026.pdf"),new byte[3210]);
+        F.Form letter=null!;F.Label shown=null!;nint own=0;
+        garden.Invoke(()=>{
+            letter=new F.Form{Text="Letter program",StartPosition=F.FormStartPosition.Manual,Bounds=new(200,150,900,500)};
+            var pick=new F.Button{Text="Upload",Size=new(140,40),Location=new(30,30)};shown=new F.Label{AutoSize=true,Location=new(30,120)};
+            pick.Click+=(_,_)=>{using var d=new F.OpenFileDialog();if(d.ShowDialog(letter)==F.DialogResult.OK)shown.Text=Path.GetFileName(d.FileName);};
+            letter.Controls.AddRange([pick,shown]);letter.Show();own=letter.Handle;
+        });
+        string InProgram(){string s="";garden.Invoke(()=>s=shown.Text);return s;}
+        bool Asked()=>Until(()=>{try{return Part("Approve") is {} b && !b.Current.IsOffscreen && Named(b)=="Press";}catch(System.Windows.Automation.ElementNotAvailableException){return false;}},9000);
+        Ask(own,"attach the garden insurance PDF");Said("Should I attach",9000);Ask(own,"yes");
+        bool asked=Asked();Thread.Sleep(1500);
+        Check(asked && InProgram()=="" && Chooser()==0,$"a button that only says “Upload” is asked about before the press: “{Words("Answer")}”");Photo("upload");
+        if(asked && Card("Press","Approve")){
+            string from=DateTime.Now.ToString("HH:mm:ss.fff");
+            bool ok=Until(()=>InProgram().Contains("Garden insurance 2026.pdf"),15000);
+            Check(ok,$"after the click the file is there: “{InProgram()}”. It says “{Said("attached",9000)}”");
+            if(!ok){Say("  "+State()+" chooser "+Chooser());Photo("not-pressed");Story(from);}
+        }
+        CloseChooser();garden.Invoke(()=>letter.Close());
+    }
+    // What the program did and what went wrong inside it since then, with times. Everything on this computer is made up.
+    static void Story(string from){
+        var lines=calls.ToList();string log=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Godview","voice-steps.log");
+        try{lines.AddRange(File.ReadLines(said+".times").Where(l=>string.CompareOrdinal(l,from)>=0));}catch(IOException){}
+        try{lines.AddRange(File.ReadLines(said+".faults").Where(l=>string.CompareOrdinal(l,from)>=0));}catch(IOException){}
+        try{using var f=new StreamReader(new FileStream(log,FileMode.Open,FileAccess.Read,FileShare.ReadWrite));while(f.ReadLine() is string l)if(l.Length>6 && string.CompareOrdinal(l[6..],from)>=0)lines.Add(l[6..]);}catch(IOException){}
+        foreach(string l in lines.Where(l=>string.CompareOrdinal(l,from)>=0).OrderBy(x=>x,StringComparer.Ordinal).Take(90))Say("    "+l);
+    }
     static void Attaching(){
         UsualFolders();
         string downloads=Path.Combine(Environment.GetEnvironmentVariable("USERPROFILE")!,"Downloads");
@@ -94,14 +126,6 @@ static partial class Program{
         // A file that is gone by the time of the yes.
         Ask(own,"attach the greenhouse plan document");Said("Should I attach",9000);File.Delete(Path.Combine(downloads,"Greenhouse plan.docx"));Ask(own,"yes");Thread.Sleep(3000);
         Check(InProgram()=="" && Chooser()==0,$"a file that vanished is not attached: “{Words("Answer")}”");
-        // A button that only says "Upload" may do more than open the choice of a file, so it gets its own click first.
-        garden.Invoke(()=>letter.Controls.OfType<F.Button>().First().Text="Upload");
-        Ask(own,"attach the garden insurance PDF");Said("Should I attach",9000);Ask(own,"yes");
-        bool named=Until(()=>{try{return Part("Approve") is {} b && !b.Current.IsOffscreen && Named(b)=="Press";}catch(System.Windows.Automation.ElementNotAvailableException){return false;}},9000);Thread.Sleep(1500);
-        Check(named && InProgram()=="" && Chooser()==0,$"a button that only says “Upload” is asked about before the press: “{Words("Question")}” “{Words("Answer")}”");Photo("upload");
-        if(named && Card("Press","Approve"))Check(Until(()=>InProgram().Contains("Garden insurance 2026.pdf"),15000),$"after the click the file is there: “{InProgram()}”. It says “{Words("Answer")}”");
-        if(named && InProgram()==""){Say("  "+State());Photo("not-pressed");Say("  "+Reason());}
-        CloseChooser();
         garden.Invoke(()=>letter.Close());
         Check(!news.Contains("SENT"),"Send was never pressed in the program");
 

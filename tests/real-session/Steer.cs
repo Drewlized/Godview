@@ -91,7 +91,6 @@ static partial class Program{
     // How long the first job after a start takes, and the same job again. The AI answers at once, so all of it is GODVIEW and Windows.
     static void FirstJob(){
         TwoStepMind();pause=0;
-        string log=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Godview","voice-steps.log");
         for(int start=0;start<2;start++){
             if(start==1){Quit();Start();Thread.Sleep(20000);} // The second time with a quiet start.
             for(int round=0;round<3;round++){
@@ -99,10 +98,7 @@ static partial class Program{
                 Ask(TwoSteps);bool one=Until(()=>garden.Heard=="List view;",40000);long first=c.ElapsedMilliseconds;Until(()=>garden.Heard=="List view;Map view;",20000);
                 app.Refresh();Say($"  start {start+1}, job {round+1}: first press after {first} ms, second after {c.ElapsedMilliseconds} ms, processor {(app.TotalProcessorTime-cpu).TotalMilliseconds:F0} ms");
                 if(round==0){Check(one && first<6000,$"the first job after a start presses within 6 seconds: {first} ms");Thread.Sleep(2000);
-                    var lines=calls.ToList();string from=began.ToString("HH:mm:ss.fff");
-                    try{lines.AddRange(File.ReadLines(said+".times").Where(l=>string.CompareOrdinal(l,from)>=0));}catch(IOException){}
-                    try{using var f=new StreamReader(new FileStream(log,FileMode.Open,FileAccess.Read,FileShare.ReadWrite));while(f.ReadLine() is string l)if(l.Length>6 && string.CompareOrdinal(l[6..],from)>=0)lines.Add(l[6..]);}catch(IOException){}
-                    foreach(string l in lines.OrderBy(x=>x,StringComparer.Ordinal).Take(70))Say("    "+l);
+                    Story(began.ToString("HH:mm:ss.fff"));
                 }
             }
         }
