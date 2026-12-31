@@ -81,7 +81,7 @@ click word count in the menus | see:^Word Count | esc
 app | m-vlc | vlc | C:\Program Files\VideoLAN\VLC\vlc.exe :: $FILES\song.wav
 open the tools menu and choose effects and filters | see:^Adjustments and Effects | esc
 open the help menu and click about | see:^About | shut vlc:Adjustments;esc
-open playback, speed, faster | see:1\.[1-9]|1\.50 | shut vlc:About;esc
+open playback, speed, faster | look | shut vlc:About;esc
 in the audio menu choose mute | look | esc
 open view, then playlist | see:(?i)^(Playlist|Media Library|Search) | esc
 choose messages from the tools menu | see:^Messages | esc

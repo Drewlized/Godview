@@ -1,4 +1,5 @@
 # Written before any of them was tried, in other words and partly for other programs. Not to be changed to make them pass.
+# Only the start of two programs was put right after the first run: GIMP's welcome window and LibreOffice's import questions stood in front.
 app | f-firefox | firefox | firefox.exe :: http://127.0.0.1:8123/menus
 click the more options button for city walk and pick rename | title:did rename city | esc
 go to file, export, png | title:did export png | esc
@@ -36,7 +37,7 @@ pick replace from the edit menu | title:^Replace or see:^Replace with | esc
 open the edit menu and choose fly to the moon | answer:(?i)no .fly to the moon | esc
 save as in the file menu | title:^Save As or see:^File name | esc
 
-app | f-libreoffice | soffice.bin | C:\Program Files\LibreOffice\program\soffice.exe :: --norestore --calc $FILES\budget.csv
+app | f-libreoffice | soffice.bin | C:\Program Files\LibreOffice\program\soffice.exe :: --norestore --calc $FILES\..\budget.fods
 open the sheet menu and pick rename sheet | title:(?i)rename sheet | until budget;esc
 open data, then sort | title:(?i)^sort | esc
 click insert, function | title:(?i)function wizard | esc
