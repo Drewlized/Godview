@@ -83,6 +83,8 @@ internal static class AcrossRequest
         foreach(string name in names.Where(n=>n!=""))q=q.Replace(name,"",StringComparison.OrdinalIgnoreCase);
         return !Is(q,@"\b(?:if|unless|until|when|whenever|once|while|tomorrow|tonight|later|don['’]?t|do not|never|not|without|except|instead|every (?:time|day|week|hour|morning)|email|e-mail|send|share)\b|\bin (?:an?|\d+|\w+) (?:seconds?|minutes?|hours?|days?)\b");
     }
+    /// <summary>"My plan and open it" holds another step, so it isn't a name. In quotation marks it is one.</summary>
+    static bool HoldsMore(string name)=>!name.TrimStart().StartsWith('"') && !name.TrimStart().StartsWith('“') && Is(name,@"(?:,| and| then|\.) (?:(?:and|then|also|please|after that) )*(?:put|copy|paste|insert|add|place|bring|make|create|build|turn|save|export|convert|open|show|rename|name|give|sort|filter|clear|go|start|new|set|change|replace|close|delete|remove|send|email|mail|share|print|play|pause|stop|call|read|tell|move|search|find|scroll|click|press|type|write|undo|quit|minimi[sz]e|maximi[sz]e|switch|mute|remind|look|check|upload|download)\b");
     static string Clean(string s)=>s.Trim().Trim('"','“','”').Trim();
 
     static AcrossJob? Own(string q,FrontApp front,DateTime now,bool brought)
@@ -120,6 +122,7 @@ internal static class AcrossRequest
         if(!m.Success)m=M(q,@"^(?:make|create|add|build|insert|give me|do)(?: me)? (?:a |an |another |one )?(?:new )?(?:power ?point )?slide(?: "+Title+")?(?: (?:from|with|out of|of|for|using|showing|that shows)) "+Source+"(?: in "+The+Decks+")?(?: "+Title.Replace("title>","title2>")+")?(?: "+SlidePlace+")?$");
         if(!m.Success)m=M(q,@"^(?:turn|make|convert) "+Source+@" (?:into|to) (?:a |another )?(?:new )?(?:power ?point )?slide(?: "+Title+")?(?: "+SlidePlace+")?$");
         if(m.Success && From(m,front) is {} newSlide){
+            if(HoldsMore(m.Groups["title"].Value) || HoldsMore(m.Groups["title2"].Value) || HoldsMore(m.Groups["called"].Value))return null;
             string title=Clean(m.Groups["title"].Success?m.Groups["title"].Value:m.Groups["title2"].Value);
             // "This chart called Sales": the chart is the one that is chosen, so the name is for the slide.
             if(title=="" && newSlide.Called!="" && Is(m.Groups["chart"].Value,"^(?:this|that) ")){title=newSlide.Called;newSlide=newSlide with{Called=""};}
@@ -161,6 +164,7 @@ internal static class AcrossRequest
         if(rest!=""){
             var r=M(rest,"^(?:"+place+"(?: "+called+")?|"+called+"(?: "+place+")?)$");
             if(!r.Success)return null;
+            if(HoldsMore(r.Groups["name"].Value))return null;
             folder=r.Groups["folder"].Value.ToLowerInvariant().Replace(" ","");name=Clean(r.Groups["name"].Value);
             // "Called Trip in the Holiday folder": that folder isn't known here, and it is no part of the name.
             if(name!="" && !r.Groups["name"].Value.StartsWith('"') && Is(name,@" (?:in|on|to|into) (?:the |my |a |this ).+$"))return null;
@@ -179,10 +183,12 @@ internal static class AcrossRequest
         const string column=@"(?:(?:the )?column (?<col>[a-z]{1,2})|(?:the |a )?(?<head>(?!same\b|right\b)[\w ]{1,40}?) column)",sheet=@"(?:the |this |my |that |an? )?(?:open )?(?<sheet>"+Sheets+")";
         const string cells=@"(?<sel>(?:the |these |those |my )?(?:selected|highlighted|marked) (?:cells|names|column|list)|(?:the )?selection)";
         const string names=@"(?:(?:the |these |those |its |their )?(?:new |file |right |proper )*(?:names?|titles?|list|values?|cells)(?: of (?:the )?files)? (?:in|from|on|of) (?:"+column+"(?: (?:in|of|on|from) "+sheet+")?|"+cells+"(?: (?:in|of|on|from) "+sheet+")?|"+sheet+")|"+column+"(?: (?:in|of|on|from) "+sheet+")?|"+cells+"(?: (?:in|of|on|from) "+sheet+")?|"+sheet+")";
-        var m=M(q,@"^(?:rename|name|call) (?:all (?:of )?)?(?<files>.+?) (?:from|using|with|after|to|by|based on|according to|as in|like(?: in)?|to match) "+names+"$");
+        var m=M(q,@"^(?:rename|name|call) (?:all (?:of )?)?(?<files>.+?) (?<way>from|using|with|after|to|by|based on|according to|as in|like(?: in)?|to match) "+names+"$");
         if(!m.Success)m=M(q,@"^give (?:all (?:of )?)?(?<files>.+?) (?=(?:the|their|its|these|those|new|file) )"+names+"$");
         // Without a sheet, "the name column" and "the selection" could be in File Explorer.
         if(!m.Success || !m.Groups["sheet"].Success && !m.Groups["col"].Success && front!=FrontApp.Excel)return null;
+        // "Rename the file to Sheet" gives the name itself.
+        if(m.Groups["way"].Value.ToLowerInvariant() is "to" or "after" && !m.Groups["col"].Success && !m.Groups["head"].Success && !m.Groups["sel"].Success && !Is(q,@"\b(?:names?|titles?|list|values?|cells) (?:of (?:the )?files )?(?:in|from|on|of)\b"))return null;
         string said=m.Groups["files"].Value;
         var files=Is(said,"^(?:the |these |those |my |this |that )?files?(?: (?:in|from) (?:the|this|that|my) (?:open )?folder)?$|^(?:these|them|those)$")?new FileSet("selected"):ExplorerRequest.Set(said,now);
         if(files==null || files.Kind=="folder" || !Plain(q))return null;

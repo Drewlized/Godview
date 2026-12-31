@@ -22,6 +22,8 @@ internal sealed record DirectRequest(FileJob[] Files,SheetJob[] Sheets,OfficeJob
         return this with{Doubt=names.FirstOrDefault(n=>Later.IsMatch(n) && !Regex.IsMatch(cmd,"[\"“]\\s*"+Regex.Escape(n)+"\\s*[.,]?[\"”]",RegexOptions.IgnoreCase))};
     }
     internal int Count=>Files.Length+Sheets.Length+Office.Length;
+    /// <summary>"Save it as a PDF on my desktop" and "make a folder called Trips on my desktop" need their last words. Elsewhere those only mean this PC.</summary>
+    internal static bool KeepsDesktop(string cmd)=>Regex.IsMatch(cmd,@"^(?:(?:save|export|convert|store|print|turn|put)\b.*\bpdf\b|(?:make|create|save|export) (?:me )?(?:a |an )?pdf\b|(?:make|create|add)(?: me)? (?:a |an )?(?:new |empty )*folder\b).* on my desktop$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     internal static DirectRequest? Read(string cmd,FrontApp front,DateTime now)
     {
         // Requests from one program to another come first, because a part of one can look like a job in a single program.

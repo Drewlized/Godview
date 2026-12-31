@@ -44,6 +44,7 @@ public partial class Popup
     sealed record DirectAsk(DirectStep Step,DirectRequest Request,int At,ExplorerJobs? Files,ExcelJobs? Sheets,IOfficeJobs? Office,string Before,UndoJob? Undo=null)
     {
         internal bool YesNo=>Step.Choices==null && Step.Named==null;
+        internal string Leave=>At>0?"Okay. Nothing more was changed.":"Okay. Nothing was changed.";
         internal string Button=>Step.Button;
         internal bool Sends=>Step.Sends;
         /// <summary>The words of the step that the question is about.</summary>
@@ -64,8 +65,8 @@ public partial class Popup
                 if(WindowsControl.YesNo(cmd)==true || WindowsControl.Unclear(cmd))return DirectQuestion(ask with{Before=""});
             }
             else if(ask.Step.Named is {} named){
-                if(WindowsControl.YesNo(cmd)==false)return "Okay. Nothing was changed.";
-                if(!SaidAsName(cmd) && Undecided(cmd) is bool wait)return wait?DirectQuestion(ask with{Before=""}):"Okay. Nothing was changed.";
+                if(WindowsControl.YesNo(cmd)==false)return ask.Leave;
+                if(!SaidAsName(cmd) && Undecided(cmd) is bool wait)return wait?DirectQuestion(ask with{Before=""}):ask.Leave;
                 if(IsName(ask,cmd))
                     return await DirectRun(q,ask with{Before=""},()=>named(Regex.Replace(cmd,"^(?:call it|name it|it['’]s|just|the name is) ","",RegexOptions.IgnoreCase).Trim().Trim('"','“','”','.')),token);
             }
