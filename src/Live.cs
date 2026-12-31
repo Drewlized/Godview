@@ -170,8 +170,7 @@ public partial class Popup
             case "navigation":
                 if(!auto)await Review(q,intent.Value+" in "+Desktop.Name(target)+"?","Continue",token);
                 State(2,"Navigating");
-                await Task.Run(()=>Desktop.Navigate(target,intent.Value,token),token);
-                return "Done.";
+                return await Task.Run(()=>Desktop.NavigateSeen(target,intent.Value,token),token);
             case "view":
                 Attach(2);
                 return await Operate(q,target,token,traceId,intent.Value);

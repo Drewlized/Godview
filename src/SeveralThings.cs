@@ -129,7 +129,7 @@ internal static class SeveralThings
     }
     static SentencePart[]? Parts(string sentence,Func<string,string?> app)
     {
-        string text=sentence.Trim();
+        string text=SwitchList.Named(sentence.Trim());
         if(text.Length is <8 or >300 || text.Any(char.IsControl) || text.IndexOfAny(['"','“','”'])>=0)return null;
         // Only what stands around the requests is taken off. Words at the end may belong to what is typed.
         for(int i=0;i<3;i++)text=Regex.Replace(Bare(AssistantAddress.Body(text)),@"^(?:first(?: of all| off)?|firstly)[,\s]+(?=\S)","",Loose);
@@ -138,6 +138,7 @@ internal static class SeveralThings
         // "Play the game and mute the world, I think it was called" is one title.
         if(Regex.IsMatch(text,@"\bi think\b|\b(?:is|was|it[’']?s) called\b",Loose))return null;
         if(!separator.IsMatch(text) || byHand.IsMatch(text) || WindowsControl.OnlyAsks(sentence))return null;
+        text=SwitchList.Expand(text,words=>Know(words,app)!=null);
         var pieces=new List<(int Start,int End,string Join)>();
         int from=0;string join="";
         foreach(Match m in separator.Matches(text)){
@@ -156,7 +157,7 @@ internal static class SeveralThings
             if(found[i].Part.Opens && found[i].Part==found[i-1].Part && !Linked(found[i].Link))found.RemoveAt(i);
         var parts=Together([..found.Select(f=>f.Part)]);
         if(parts.Count is <2 or >Most || AlreadyOne(text,sentence,parts,app) || OtherWindow(parts))return null;
-        return [..parts];
+        return [..parts.Select(p=>TakesRest(p)?p:p with{Text=SwitchList.Said(p.Text)})];
     }
 
     /// <summary>A part, the words between it and the one before, and whether it uses the verb of the one before.</summary>
@@ -344,6 +345,8 @@ internal static class SeveralThings
     static bool OtherWindow(List<SentencePart> parts)
     {
         bool opened=false,gone=false,tab=false,saved=false;
+        // "Search for night light and dark mode": a name alone belongs to the search.
+        if(parts.Zip(parts.Skip(1)).Any(p=>OpenEnded(p.First) && SwitchList.OnlyName(p.Second.Text)))return true;
         // Nothing can be done on a locked PC.
         if(parts.SkipLast(1).Any(p=>CommonAction.Read(p.Text)?.Kind==CommonAction.Do.Lock))return true;
         foreach(var part in parts){
@@ -374,7 +377,10 @@ internal static class SeveralThings
         // Two parts of one thing are planned together, with one question.
         // That route reads the sentence as it was said. With fillers in it, it reads nothing, and then these parts are better than none.
         string asSaid=Actions.CommandText(sentence).TrimEnd('.','?','!').ToLowerInvariant();
-        if(WindowsPlan.Parse(asSaid,false,Actions.SpokenNumber)!=null || WindowsControl.Parse(asSaid,Actions.SpokenNumber)!=null)return true;
+        // For a switch that GODVIEW can press itself, that route would only open its page.
+        if(WindowsPlan.Parse(asSaid,false,Actions.SpokenNumber)!=null && !parts.Any(p=>SystemJob.Read(p.Text) is {Reads:false}) || WindowsControl.Parse(asSaid,Actions.SpokenNumber)!=null)return true;
+        // Two pages follow each other with a pause.
+        if(WindowsSettings.Several(asSaid,false)!=null)return true;
         if(DelayRequest.Read(text,DateTimeOffset.Now,TimeZoneInfo.Local).Request?.Kind==DelayKind.Action)return true;
         if(app(text)!=null || Desktop.Destination(cmd)!=null || Desktop.ContinueOnTab(text)!=null || Desktop.TabWork(text) is {Query:not null})return true;
         if(VideoGoal.Read(text,true) is {Mode:"search"} && parts.Count==1)return true;
@@ -463,6 +469,7 @@ internal static class SeveralThings
         if(Wait(q) is {} wait)return wait.Text==""?Is(PartKind.Wait,wait.Kind):null;
         if(Intent.IsDiscussion(q) || q.Contains('?'))return null;
         if(CommonAction.Read(q) is {} common)return Is(common.Kind==CommonAction.Do.Lock?PartKind.Windows:PartKind.Key);
+        if(SystemJob.Read(q) is {Reads:false} job)return job.InList is {} kind?Is(kind):null;
         if(KeyRequest.Read(q) is {Key:not null})return Is(PartKind.Key);
         if(VolumeRequest.Read(q)!=null)return Is(PartKind.Sound);
         // This one also accepts words that it doesn't know. Here every word has to be placed.

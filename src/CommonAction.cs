@@ -71,11 +71,7 @@ public partial class Popup
         return await Everyday(q,null,ask,"Continue",async ct=>{
             await TaskCheckpoint(ct);State(2,"Acting");
             if(wanted.Kind==CommonAction.Do.Bookmark)return await Task.Run(()=>Desktop.BookmarkPage(key,seen,ct,RequireReadyToDispatch),ct);
-            string said=await Task.Run(()=>Desktop.PressKey(key,seen,false,ct,RequireReadyToDispatch),ct);
-            if(!said.StartsWith("Pressed ",StringComparison.Ordinal))return said;
-            if(wanted.Kind==CommonAction.Do.Print)return $"I asked {seen.App} for its print window. Nothing prints until you choose Print there.";
-            for(int i=0;i<30 && Desktop.FillsScreen(target)==leave;i++)await Task.Delay(50,ct);
-            return Desktop.FillsScreen(target)==leave?$"I pressed F11, but {seen.App} didn’t change.":leave?seen.App+" is out of full screen.":seen.App+" is in full screen. Say “take "+seen.App+" out of full screen” to go back.";
+            return await Task.Run(()=>wanted.Kind==CommonAction.Do.Print?Desktop.PrintPage(key,seen,ct,RequireReadyToDispatch):Desktop.ToFullScreen(key,seen,leave,ct,RequireReadyToDispatch),ct);
         },token);
     }
 }
@@ -91,13 +87,15 @@ public static partial class Desktop
         Focus(seen.Handle);RequireFocus(seen.Handle);ct.ThrowIfCancellationRequested();
         bool bar=ToAddress(seen.Handle,ct);
         if(!bar && CommonAction.OwnKeys(Name(seen.Handle)))return "The bookmark keys do something else on this page, so I pressed nothing.";
+        // A button of the browser that has the keyboard already is not the box.
+        bool already=!bar && InBrowser(seen.Handle,false);
         string said=PressKey(key,bar?ReadKeyTarget(seen.Handle):seen,false,ct,()=>{
             guard();
             if(bar && !InBrowser(seen.Handle,true))throw Error("The keyboard left the address bar, so I pressed nothing.");
         });
         if(!said.StartsWith("Pressed ",StringComparison.Ordinal))return said;
         for(int i=0;i<30;i++){
-            if(InBrowser(seen.Handle,false))return $"{seen.App} shows its bookmark box. Choose where the page is saved, or press Done.";
+            if(!already && InBrowser(seen.Handle,false))return $"{seen.App} shows its bookmark box. Choose where the page is saved, or press Done.";
             if(ct.WaitHandle.WaitOne(50))ct.ThrowIfCancellationRequested();
         }
         return $"I pressed the bookmark keys in {seen.App}, but I didn’t see its bookmark box. The page may not be saved.";
