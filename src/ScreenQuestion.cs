@@ -87,8 +87,8 @@ Then go on with answer| after yes, or with none| after no.
 
 """;
     // Explaining, summing up, reading out and comparing are about the whole text and need no single proof.
-    static readonly Regex Whole=new(@"\b(?:why|explain|summari[sz]e|summary|describe|translate|read|mean(?:s|ing)?|about|ignore|should|need to|have to|how (?:do|can|would|should) i|what (?:do|can|should) i|in short|moaning|complain\w*|wrong|going on|happen(?:ed|ing|s)?|problem|error|after|before|next(?! (?:week|month|year))|will (?:it|they|he|she|this|that|we|i)|say(?:s|ing)?|said|told|difference|do(?:es)? (?:this|that|it) (?:do|work)|most|least|best|better|worst|worse|first|free|same|(?:cheap|fast|quick|short|long|new|old|late|near|close|big|small|large|high|low|early|earli|heavi|light|strong|dear)(?:er|r|est|st))\b",I);
-    internal static bool NeedsProof(string q,string facts)=>facts.Length==0 && !Whole.IsMatch(q);
+    static readonly Regex Whole=new(@"\b(?:why|explain|summari[sz]e|summary|describe|translate|read|mean(?:s|ing)?|about|ignore|should|need to|have to|how (?:do|can|would|should) i|what (?:do|can|should) i|in short|weather|forecast|moaning|complain\w*|wrong|going on|happen(?:ed|ing|s)?|problem|error|after|before|next(?! (?:week|month|year))|will (?:it|they|he|she|this|that|we|i)|say(?:s|ing)?|said|told|difference|do(?:es)? (?:this|that|it) (?:do|work)|most|least|best|better|worst|worse|first|free|same|(?:cheap|fast|quick|short|long|new|old|late|near|close|big|small|large|high|low|early|earli|heavi|light|strong|dear)(?:er|r|est|st))\b",I);
+    internal static bool NeedsProof(string q,string facts)=>facts.Length==0 && !Whole.IsMatch(q) && !Look.IsMatch(q);
     internal sealed record Before(string Question,string Answer);
 
     internal static Step First(ScreenNotes notes,string q,Point? mouse,Before? before=null,DateTime? today=null,ScreenDirect.Seen? earlier=null){

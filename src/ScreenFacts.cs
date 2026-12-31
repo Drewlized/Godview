@@ -276,6 +276,8 @@ internal static class ScreenFacts
         if(compare && Price.IsMatch(question) && notes.Pieces.Count(p=>Read(p.Text) is {} v && v.Kind.StartsWith("money",StringComparison.Ordinal))<2 && !notes.Pieces.Any(p=>Regex.IsMatch(p.Text,@"\d\s?(?:€|£|kr)|[$€£¥]\s?\d")))
             return "There are no prices in this window.\n";
         if(wanted.Length>0 && lines.Any(l=>wanted.Contains(l.Kind)))lines.RemoveAll(l=>l.Kind!="limit" && !wanted.Contains(l.Kind));
+        // Getting there first is about arriving, not about leaving.
+        if(Regex.IsMatch(question,@"\b(?:arriv\w*|gets? (?:me |us |him |her |them )?(?:there|here|home))\b",I) && lines.Any(l=>Regex.IsMatch(l.Head,"^arriv",I)))lines.RemoveAll(l=>Regex.IsMatch(l.Head,"^(?:leav|depart|start)",I));
         facts.AddRange(lines.Select(l=>l.Text));
         // Better reviews are more stars. How many people wrote one is something else.
         if(Better.IsMatch(question) && facts.Any(f=>Rated.IsMatch(f)))facts.RemoveAll(f=>Regex.IsMatch(f,@"^(?:reviews|ratings|votes)\b",I));
