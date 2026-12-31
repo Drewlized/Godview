@@ -1,0 +1,90 @@
+name: Silent dictation test, tried once
+on:
+  push:
+    branches: [windows-tests/dictation-pc]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-dictation-pc
+  cancel-in-progress: true
+jobs:
+  voices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          pip install -q "sherpa-onnx==1.13.8" soxr numpy
+          curl -sSL --fail https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2 | tar xj -C /tmp
+          python3 tests/dictation-spoken/voices.py tests/dictation-heard/dictations.txt /tmp/kokoro-int8-multi-lang-v1_0 /tmp/sound
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound
+          path: /tmp/sound
+          retention-days: 1
+  try:
+    needs: voices
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound
+          path: sound
+      - name: Build
+        run: |
+          dotnet publish tests/dictation-pc/DictationPc.csproj -c Release -r win-x64 --self-contained false -o runner
+          if ($LASTEXITCODE) { throw 'The runner did not build' }
+          runner/DictationPc.exe prepare src scratch --hosted
+          if ($LASTEXITCODE) { throw 'The test copy does not fit' }
+          dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -p:GodviewLocal=true -o program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+      - name: Put the speech models where the installed app has them, and copy them from there
+        timeout-minutes: 15
+        run: |
+          $env:GODVIEW_TRIAL_INSTALL = '1'
+          $p = Start-Process program/DrewOrbit.exe -PassThru -Wait -NoNewWindow
+          if ($p.ExitCode) { throw "Model install ended with $($p.ExitCode)" }
+          $there = "$env:LOCALAPPDATA/Drew Orbit"
+          if (Test-Path $there) { throw 'The test copy wrote into the folder of the installed app' }
+          New-Item -ItemType Directory $there | Out-Null
+          Move-Item 'program/LocalProfile/Drew Orbit/Models' "$there/Models"
+          runner/DictationPc.exe models program
+          if ($LASTEXITCODE) { throw 'The models were not copied' }
+          Get-ChildItem $there -Recurse -File | Sort-Object FullName | ForEach-Object { "$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks)" } | Set-Content before.txt
+          Get-Process | ForEach-Object Id | Set-Content ids.txt
+      - name: Another window comes in front
+        timeout-minutes: 10
+        run: |
+          $p = Start-Process runner/DictationPc.exe 'run program sound --now --short' -PassThru -RedirectStandardOutput first.txt
+          for ($i = 0; $i -lt 200 -and !(Select-String -Quiet -Path first.txt -Pattern '^computer'); $i++) { Start-Sleep 1 }
+          Start-Sleep 15
+          $n = Start-Process mspaint -PassThru; Start-Sleep 3
+          if (!$p.WaitForExit(120000)) { throw 'It did not stop' }
+          Get-Content first.txt
+          if ($n.HasExited) { throw 'It closed a program of somebody else' }
+          if (!(Select-String -Quiet -Path dictation-result.txt -Pattern '^STOPPED another window')) { throw 'It does not say why it stopped' }
+          Stop-Process $n.Id
+      - name: The whole test
+        timeout-minutes: 35
+        run: |
+          runner/DictationPc.exe run program sound --now
+          $code = $LASTEXITCODE
+          Start-Sleep 5
+          $left = Get-Process DrewOrbit,chrome,DictationPc -ErrorAction SilentlyContinue | Where-Object { $_.Id -notin (Get-Content ids.txt) }
+          if ($left) { $left; throw 'It left programs open' }
+          Get-ChildItem "$env:LOCALAPPDATA/Drew Orbit" -Recurse -File | Sort-Object FullName | ForEach-Object { "$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks)" } | Set-Content after.txt
+          if (Compare-Object (Get-Content before.txt) (Get-Content after.txt)) { throw 'The folder of the installed app changed' }
+          if (Get-ChildItem $env:TEMP -Filter 'godview-dictation-*') { throw 'It left files behind' }
+          exit $code

@@ -141,7 +141,7 @@ internal static class TrialHook
 
 public partial class Popup
 {
-    internal void TrialListen(){if(!Live)TaskAction("--talk");}
+    internal void TrialListen(){Speak.IsChecked=false;if(!Live)TaskAction("--talk");}
     internal void TrialReset(){StopSession();ClearCard();Home();Thread("","");}
     // Opening Settings ends listening, so start it again behind the open page, as a person with Settings open does.
     internal void TrialSettings(){TaskAction("--settings");if(!Live)BeginLive();}
