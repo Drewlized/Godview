@@ -15,16 +15,22 @@ public partial class Popup{
     // Before the window is made. Nothing here changes anything, and whoever needs one of these sooner waits for the rest of it.
     static void MakeAhead(){
         ownIcon=new(()=>System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)??System.Drawing.SystemIcons.Application);
+        // The first picture of any thread starts the part of Windows' drawing that all of them share.
+        OnTheSide(ThreadPriority.Normal,()=>{
+            var first=new System.Windows.Media.ContainerVisual();first.Children.Add(new System.Windows.Media.DrawingVisual());
+            Dispatcher.CurrentDispatcher.InvokeShutdown();
+        });
         OnTheSide(ThreadPriority.Normal,
             ()=>RuntimeHelpers.RunClassConstructor(typeof(Desktop).TypeHandle),
             ()=>JsonSerializer.Deserialize<Pref>("{}"), // .NET learns the shape of the settings once.
             ()=>_=ownIcon.Value);
     }
     static void OnTheSide(ThreadPriority priority,params Action[] parts){
-        new Thread(()=>{
+        var side=new Thread(()=>{
             // Each of them is only early. When one fails, the place that needs it says so.
             foreach(var part in parts)try{part();}catch(Exception e){System.Diagnostics.Trace.WriteLine("Made ahead: "+e.GetType().Name);}
-        }){IsBackground=true,Name="Made ahead",Priority=priority}.Start();
+        }){IsBackground=true,Name="Made ahead",Priority=priority};
+        side.SetApartmentState(ApartmentState.STA);side.Start();
     }
 
     // The list of skills and about two thousand small text rules get ready the first time they are used, which kept the
