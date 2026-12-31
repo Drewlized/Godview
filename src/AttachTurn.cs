@@ -131,12 +131,14 @@ public partial class Popup
                 void Gate(bool done){idle.RequireInput(Desktop.Measure(),done);if(!done)RequireReadyToDispatch();}
                 try{await Task.Run(()=>Desktop.PressAttach(h,look,Gate,token),token);}
                 // The press may have worked and only its answer is missing. The window says so.
-                catch(InvalidOperationException) when(!token.IsCancellationRequested && Desktop.FileWindow(h)!=0){}
+                catch(InvalidOperationException) when(!token.IsCancellationRequested && Desktop.DialogOver(h)){}
             }
             pressed=label;before=look.Labels;
-            for(int i=0;i<60;i++){
+            // The first file window of a program can take seconds. Until it is ready, the window behind it takes nothing.
+            for(int i=0,late=0;i<60;i++){
                 if(Desktop.FileWindow(h) is var window && window!=0){await Task.Delay(150,token);return (window,"");}
                 // A menu shows sooner than the window does.
+                if(i>=15 && late<160 && Desktop.DialogOver(h)){i=15;late++;await Task.Delay(50,token);continue;}
                 if(i==16 && step<2 && (await Task.Run(()=>Desktop.LookForAttach(h,wanted.Kind,"",wanted.Terms,before,token),token)).Pick>=0)break;
                 await Task.Delay(50,token);
             }
@@ -146,6 +148,8 @@ public partial class Popup
 }
 public static partial class Desktop
 {
+    /// <summary>Something that opened over this window keeps it from taking clicks.</summary>
+    internal static bool DialogOver(IntPtr h)=>FileWindow(h)!=0 || !IsWindowEnabled(h);
     /// <summary>The window that a dialog belongs to.</summary>
     internal static IntPtr Behind(IntPtr dialog)=>GetWindow(dialog,4) is var owner && owner!=0?GetAncestor(owner,2):0;
 }

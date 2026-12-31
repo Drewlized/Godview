@@ -39,6 +39,23 @@ public static partial class Desktop {
             throw Error("Windows did not acknowledge the button. It may have activated. I did not retry.");
         return true;
     }
+    // The same for a button that is pressed through its accessible action: some programs answer only when
+    // the dialog that it opened closes. Waiting for that would hold the task, and keep GODVIEW hidden, until then.
+    static void PressAndSee(nint host,Action press,int patience=8000){
+        uint thread=GetWindowThreadProcessId(host,out _);
+        var before=Dialogs(thread);
+        bool enabled=IsWindowEnabled(host);
+        var work=Task.Run(press);
+        bool Opened()=>enabled && !IsWindowEnabled(host) || Dialogs(thread).Except(before).Any();
+        for(long limit=Environment.TickCount64+patience;Task.WaitAny([work],30)<0;){
+            if(Opened()){_=work.ContinueWith(t=>t.Exception,TaskContinuationOptions.OnlyOnFaulted);return;}
+            if(Environment.TickCount64>limit){
+                _=work.ContinueWith(t=>t.Exception,TaskContinuationOptions.OnlyOnFaulted);
+                throw Error("The app did not acknowledge the button. It may have activated. I did not retry.");
+            }
+        }
+        work.GetAwaiter().GetResult();
+    }
     // Titled windows of one thread. Tooltips and menus have no title bar.
     static HashSet<IntPtr> Dialogs(uint thread){
         var found=new HashSet<IntPtr>();
