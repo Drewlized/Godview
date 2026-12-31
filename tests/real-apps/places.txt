@@ -1,0 +1,25 @@
+# The same fields as requests.txt. The pages of the browser's own settings, a shortcut on the desktop, and shuffle by its button.
+app | chrome | chrome | chrome.exe :: --no-first-run --no-default-browser-check http://127.0.0.1:8123/
+Can you enable the 'Do Not Track' feature in Chrome to enhance my online privacy? | see:(?i)do not track | none;run chrome.exe :: --no-first-run --no-default-browser-check http://127.0.0.1:8123/;wait
+Computer, please navigate to the area in my browser settings where my passwords are stored. I want to check my login information for Etsy without revealing it just yet. | title:(?i)password
+Can you make Bing the main search thingy when I look stuff up on the internet? | see:(?i)search engine
+My grandmother has been using the Chrome lately and told me that the font size is way too small for her poor eyesight. Could you set the default font size to the largest for her? | see:(?i)font size
+turn on safe browsing | see:(?i)standard protection|safe browsing
+delete the cookies from amazon.com | see:(?i)site data|all sites
+block notifications from websites | see:(?i)notifications
+change the download folder | see:(?i)location
+Hey, I need a quick way back to this site. Could you whip up a shortcut on my desktop for me? | answer:shortcut to this page on your desktop | esc;run chrome.exe :: http://127.0.0.1:8123/;wait
+Find the Monthly forecast for Manchester, GB for this month | title:(?i)manchester
+app | edge | msedge | msedge.exe :: http://127.0.0.1:8123/
+Can you make DuckDuckGo the main search thingy when I look stuff up on the internet? | see:(?i)search engine | none;run msedge.exe :: http://127.0.0.1:8123/;wait;wait
+I want Edge to warn me whenever I visit a potentially harmful or unsafe website. Can you enable this safety feature? | see:(?i)smartscreen|security
+Can you help me clean up my computer by getting rid of all the tracking things that Amazon might have saved? | see:(?i)cookies|site data
+Help me set "www.wikipedia.org" as home page in "msedge" browser | see:(?i)home (page|button)
+show me my saved passwords | see:(?i)password
+block third-party cookies | see:(?i)tracking prevention
+make the browser font size bigger | see:(?i)font size
+change the download folder | see:(?i)location
+block notifications from websites | see:(?i)notifications
+app | spotify | chrome:Spotify | chrome.exe :: --user-data-dir=C:\pages-profile --no-first-run --no-default-browser-check --lang=en-US --ignore-certificate-errors --host-resolver-rules="MAP open.spotify.com 127.0.0.1:8443,MAP discord.com 127.0.0.1:8443,MAP store.steampowered.com 127.0.0.1:8443" --new-window https://open.spotify.com/
+please put this playlist on shuffle | see:(?i)^disable shuffle | shut chrome;wait
+put the current song on repeat | see:(?i)^enable repeat one

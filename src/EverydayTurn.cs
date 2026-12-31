@@ -40,6 +40,7 @@ public partial class Popup
                 return await windows.ShowDesktop(show,ct);
             },token);
         if(BrowserCommand.Read(q) is {} command && await BrowserTurn(q,command,target,token) is string browsed)return browsed;
+        if(await BrowserPlaceTurn(q,target,token) is string settled)return settled;
         if(WindowsVersion.Asked(q) && WindowsVersion.Here() is string version)return version;
         // Only inside Windows Settings. In an editor or on a page the same words mean its own text.
         if(WindowsSettings.TextSize(q) && Desktop.InSettings(target) && WindowsSettings.Parse("open text size settings",false) is {} size){
