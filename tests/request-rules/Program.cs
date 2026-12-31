@@ -451,6 +451,9 @@ foreach (var (q, n, want) in new[] { ("I don't need the ruler any more", "Rulers
     Check((bool?)PickCall("On", q, n) == want, $"“{q}” with “{n}” wants {want}");
 foreach (var (q, want) in new[] { ("which version of 7-zip do I have", true), ("how many characters are in this file", true), ("where do I change how this program works", true), ("what kind of file is this song, show me the details", true), ("which folders was I in before", true), ("what does this say", false), ("where is the blue car in the picture", false), ("which button is red", false), ("what is on my screen", false), ("how many people are in this photo", false) })
     Check((bool)PickCall("MenuQuestion", q)! == want, $"“{q}” is {(want ? "looked for in the menus first" : "answered from the screen")}");
+foreach (var q in new[] { "my cat walks on the keyboard, make it so nothing can be changed", "people talk before their lips move, can I line those up", "where do I choose how sharp my recordings are" })
+    Check((bool)PickCall("Possible", q)!, $"“{q}” may be a menu entry");
+Check(!(bool)PickCall("Possible", "I told her about my bad day, she was nice")!, "two halves of talk are still talk");
 Check((bool)PickCall("Possible", "hang on, I missed that, go back a few seconds")!, "a wish after a pause word");
 Check((string)PickCall("Name", "&Find...\tCtrl+F")! == "Find" && (string)PickCall("Name", "Auto-Configuration Wizard")! == "Auto-Configuration Wizard", "a menu name without its keys");
 var many = Enumerable.Range(0, 200).Select(i => new[] { i < 100 ? "Edit" : i < 130 ? "View" : "Tools", "Entry " + i }).ToArray();

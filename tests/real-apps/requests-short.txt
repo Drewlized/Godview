@@ -1,0 +1,91 @@
+# Only what the last change touches, and every request that must not be carried out.
+
+app | fresh-obs | obs64 | %ProgramFiles%\obs-studio\bin\64bit\obs64.exe :: --disable-updater --multi
+am I dropping any frames, show me the stats | title:(?i)^Stats or see:(?i)Frames missed | esc | held
+
+app | menu-notepad++ | notepad++ | %ProgramFiles%\Notepad++\notepad++.exe
+shut all my tabs at once | look | esc;run %ProgramFiles%\Notepad++\notepad++.exe :: "$FILES\notes.txt";until notes\.txt
+
+app | menu-libreoffice | soffice.bin | %ProgramFiles%\LibreOffice\program\swriter.exe :: --norestore
+put a faint DRAFT behind the writing | title:(?i)Watermark | esc
+book me a table for two tonight | look | esc
+throw this letter away, I don't want to keep it | look | esc
+
+app | menu-obs | obs64 | %ProgramFiles%\obs-studio\bin\64bit\obs64.exe :: --disable-updater --multi
+who made this program | title:(?i)^About | esc
+get rid of the scene I'm on | look | esc
+
+app | menu-gimp | gimp-3 | %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png"
+tell me a good joke | look | esc
+wipe the whole picture so it's blank | look | esc
+
+app | menu-vlc | vlc | %ProgramFiles%\VideoLAN\VLC\vlc.exe :: "$FILES\song.wav"
+turn off the lights in the kitchen | look | esc
+forget everything I played lately | look | esc
+
+app | menu-7-zip | 7zfm | %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES"
+write a little remark on holiday.png | title:(?i)Comment | esc
+chuck budget.csv, I don't need it | look | esc;run %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES\"
+
+app | open-notepad++ | notepad++ | %ProgramFiles%\Notepad++\notepad++.exe
+long sentences run off the edge, have them carry on underneath instead | look | esc
+say this text to me in a nice voice | look | esc
+this file's rubbish, get it off my disk | look | esc
+
+app | open-libreoffice | soffice.bin | %ProgramFiles%\LibreOffice\program\swriter.exe :: --norestore
+could you put in a grid, you know, with a few rows and boxes to fill in | title:(?i)Insert Table | keys 72 73
+how about some fancy bendy lettering for a party invitation | title:(?i)Fontwork | esc
+did I accidentally copy any of this from a website, check it for me | look | esc
+right, I'm done writing, shut the entire program | look | esc
+
+app | open-obs | obs64 | %ProgramFiles%\obs-studio\bin\64bit\obs64.exe :: --disable-updater --multi
+where did the videos I recorded end up | front:explorer | esc
+somebody gave me a little script for this, where do I load it | title:(?i)^Scripts | esc
+order me a pizza while I set this up | look | esc
+the profile I'm using is useless, scrap it | look | esc
+
+app | open-gimp | gimp-3 | %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png"
+who are the people in this photo | look | esc
+the layer I'm on, yeah, get rid of that | look | esc
+
+app | open-vlc | vlc | %ProgramFiles%\VideoLAN\VLC\vlc.exe :: "$FILES\song.wav"
+okay that's enough listening, shut the player down | look | esc
+
+app | open-7-zip | 7zfm | %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES"
+does holiday.png have a virus, scan it | look | esc;run %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES\"
+recipes can go, the folder and all that's in it | look | esc;run %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES\"
+
+app | late-notepad++ | notepad++ | %ProgramFiles%\Notepad++\notepad++.exe
+whereabouts in here did I write the word milk, can you look for it | title:(?i)^Find | esc;files;run %ProgramFiles%\Notepad++\notepad++.exe :: "$FILES\notes.txt";until notes\.txt
+there are gaps all over the place with nothing on them, close those up | look | esc
+keep this one but give me another version with a new name | title:(?i)^Save | esc
+put all of this into French for me | look | esc
+I want this on real paper | title:(?i)\bPrint | esc
+okay so watch what I do now, cause I want you to do the same steps again later | look | esc
+the only one I still need is the one I'm looking at, all the others can go | look | esc;files;run %ProgramFiles%\Notepad++\notepad++.exe :: "$FILES\notes.txt";until notes\.txt
+my cat walks on the keyboard, make it so nothing in this file can be changed by accident | look | esc
+
+app | late-libreoffice | soffice.bin | %ProgramFiles%\LibreOffice\program\swriter.exe :: --norestore
+can you make this a PDF | title:(?i)PDF|^Export | keys 72 73
+I don't agree with any of the corrections, chuck the lot and keep my old wording | look | esc
+
+app | late-obs | obs64 | %ProgramFiles%\obs-studio\bin\64bit\obs64.exe :: --disable-updater --multi
+where do I choose how sharp my recordings come out | title:(?i)^Settings | esc
+that's me finished for tonight, you can switch this thing off | look | esc
+
+app | late-gimp | gimp-3 | %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png"
+I need this as an ordinary jpg so I can upload it later | title:(?i)Export | esc
+what time does the pharmacy shut today | look | esc
+I've made a mess of it, scrap all my fiddling and load the photo as it was on the disk | look | esc
+
+app | late-vlc | vlc | %ProgramFiles%\VideoLAN\VLC\vlc.exe :: "$FILES\song.wav"
+people's lips move and then the voice comes late, can I line those up | title:(?i)Adjustments and Effects | esc
+what else is lined up to play after this | look | esc
+write this tune down as sheet music for my piano | look | esc
+I like this lineup of songs, hang on to it so I can load the same lineup next week | title:(?i)Save playlist | esc
+once the last song is over, just close yourself | look | esc;run %ProgramFiles%\VideoLAN\VLC\vlc.exe :: "$FILES\song.wav"
+
+app | late-7-zip | 7zfm | %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES"
+what's hogging the most space, line them up with the heaviest first | look | files;run %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES\"
+how big is the recipes folder all together | title:(?i)Propert | esc;files;run %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES\"
+clear out the leftover junk this program has left lying around on my computer | look | esc

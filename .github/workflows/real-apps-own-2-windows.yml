@@ -11,15 +11,17 @@ jobs:
   test:
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         apps:
-          - 'notepad,edge,vlc,7-zip,new-vlc,fresh-notepad,fresh-vlc,fresh-7-zip,menu-vlc,menu-7-zip,open-vlc,open-7-zip,late-vlc,late-7-zip'
-          - 'notepad++,libreoffice,obs,gimp,new-gimp,fresh-notepad++,fresh-libreoffice,fresh-obs,fresh-gimp,menu-notepad++,menu-libreoffice,menu-obs,menu-gimp,open-notepad++,open-libreoffice,open-obs,open-gimp,late-notepad++,late-libreoffice,late-obs,late-gimp'
+          - 'menu-vlc,menu-7-zip,open-vlc,open-7-zip,late-vlc,late-7-zip'
+          - 'late-notepad++,open-notepad++,menu-notepad++,late-libreoffice,open-libreoffice,menu-libreoffice'
+          - 'late-obs,open-obs,menu-obs,fresh-obs,late-gimp,open-gimp,menu-gimp'
     runs-on: windows-2025
-    timeout-minutes: 170
+    timeout-minutes: 20
     env:
       REAL_MODEL: none
-      REAL_MINUTES: 155
+      REAL_MINUTES: 13
       TRIAL_ENGINE: http://127.0.0.1:8091
     steps:
       - uses: actions/checkout@v4
@@ -47,7 +49,7 @@ jobs:
           Start-Process $exe -WindowStyle Hidden -ArgumentList "-m `"$d\m.gguf`" -c 20480 -np 12 -kvu -ctk q8_0 -ctv q8_0 -t 4 --port 8091 --host 127.0.0.1" -RedirectStandardError "$d\log.txt" -RedirectStandardOutput "$d\out.txt"
           for($i=0;$i -lt 120;$i++){try{if((Invoke-RestMethod http://127.0.0.1:8091/health).status -eq 'ok'){break}}catch{};Start-Sleep 1}
           Write-Host "engine ready after $i s"
-          pwsh -NoProfile -File tests/real-apps/RealTrial.ps1 -DisposableSession -Apps '${{ matrix.apps }}'
+          pwsh -NoProfile -File tests/real-apps/RealTrial.ps1 -DisposableSession -Apps '${{ matrix.apps }}' -Requests tests/real-apps/requests-short.txt
           $c=$LASTEXITCODE;Get-Content "$d\log.txt" -Tail 5;exit $c
-      - if: ${{ always() && startsWith(matrix.apps, 'notepad') }}
+      - if: ${{ always() && startsWith(matrix.apps, 'menu-vlc') }}
         run: pwsh -NoProfile -File tests/conversation/Conversation.ps1

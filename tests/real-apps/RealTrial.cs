@@ -286,7 +286,7 @@ public partial class Popup
                 total++;
                 try{
                     // Requests that don't build on each other each start without a leftover question.
-                    if((ask==asks[0] || Regex.IsMatch(ask.App,"^(?:fresh|menu|open)-")) && !ask.Before.Contains("none"))await Task.Run(()=>RealTrial.Clean(who));
+                    if((ask==asks[0] || Regex.IsMatch(ask.App,"^(?:fresh|menu|open|late)-")) && !ask.Before.Contains("none"))await Task.Run(()=>RealTrial.Clean(who));
                     foreach(string step in ask.Before.Split(';',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries))await Task.Run(()=>{
                         switch(step.Split(' ')[0]){
                             case "esc":RealTrial.Front(who);RealTrial.Keys(27);RealTrial.Keys(27);break;
@@ -305,6 +305,8 @@ public partial class Popup
                             case "shut":foreach(var h in RealTrial.WindowsOf(step[5..]))RealTrial.Ask2Close(h);System.Threading.Thread.Sleep(1200);break;
                         }
                     });
+                    // A file that was written anew makes an open editor ask about it.
+                    if(!ask.Before.Contains("none") && RealTrial.WindowsOf(who).Any(h=>RealTrial.Title(h)=="Reload"))await Task.Run(()=>RealTrial.Clean(who));
                     string help="";
                     if(!ask.Before.Contains("none") && !await Task.Run(()=>RealTrial.Front(who))){
                         await Task.Run(()=>{RealTrial.Start(start);for(int i=0;i<60 && !RealTrial.Front(who);i++)System.Threading.Thread.Sleep(500);System.Threading.Thread.Sleep(3000);RealTrial.Front(who);});

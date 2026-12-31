@@ -34,7 +34,9 @@ internal static class EntryPick
     {
         string q=Regex.Replace(Actions.CommandText(text).Trim(' ','.','!',',','?').ToLowerInvariant().Replace('\u2019','\''),@"\s+"," ");
         if(q.Length is <5 or >120 || !q.Contains(' ') || text.IndexOfAny(['\n','"','\u201c','\u201d','@'])>=0 || Regex.IsMatch(q,@"https?:|www\.") || Intent.IsDiscussion(text) || Intent.MicCheck(text) || PrivateText.Mentions(text))return false;
-        if(Talk.IsMatch(q) || Outside.IsMatch(q) || Question.IsMatch(q) && !About.IsMatch(q))return false;
+        // Telling something first and asking for something after it: "my cat walks on the keyboard, make it read only".
+        if(Talk.IsMatch(q) && !Regex.IsMatch(q,@"[,.;] (?:so |and |um |uh |please |just )*(?:can|could|i want|i need|i'd like|make|put|keep|hang on to|save|show|give|let|pin|turn|get|take|have|change|find|sort|open|move)\b") ||
+            Outside.IsMatch(q) || Question.IsMatch(q) && !About.IsMatch(q) && !Where.IsMatch(q))return false;
         // Something to write, to look up, to send or to do in turn, and what names another place than the menus.
         return !Regex.IsMatch(q,@"^(?:type|write|say|tell|send|reply|ask|remind|explain|call|email|message|text|order|buy|search (?:for|the web|google)|google|look up|how (?:do|can|to|would)|why|who|when|don't|do not|never|scroll|click|press|tap|hit)\b|\b(?:and then|then|after that|(?<!\bi )(?:don't|do not)|instead|godview|orb)\b|\b(?:the|that|this) (?:\w+ )?(?:button|link|icon)\b|\b(?:in|into|to|onto|with|from|using) (?:my )?(?:word|excel|notepad|edge|chrome|firefox|spotify|youtube|gmail|outlook|discord)\b");
     }
@@ -47,8 +49,9 @@ internal static class EntryPick
     static readonly Regex Question=new(@"^(?:what|what's|which|where|where's|is|are|was|were|does|do|did|has|have|will|how)\b",RegexOptions.CultureInvariant),
         About=new(@"\b(?:this|the|my|these|here|in) (?:\w+ )?(?:file|document|page|picture|image|photo|program|app|thing|song|video|movie|text|words?|layer|scene|sheet|project|archive)\b|\b(?:how many (?:words|characters|letters|lines|pages)|which (?:keys|version of|folders?|files?)|what (?:keys|version of|shortcuts?))\b",RegexOptions.CultureInvariant);
 
+    static readonly Regex Where=new(@"^where (?:do|can|would|could|should) (?:i|we) (?:change|set|find|get|turn|pick|choose|see|load|add|save)\b",RegexOptions.CultureInvariant);
     /// <summary>A question whose answer is a window of the program and not a word on the screen, such as "which version is this".</summary>
-    internal static bool MenuQuestion(string text)=>Regex.IsMatch(Actions.CommandText(text).ToLowerInvariant(),@"^(?:which version of|what version of|how many (?:words|characters|letters|lines)\b.*\b(?:this|file|document|text)\b|which (?:keys|shortcuts|folders) (?:do|does|did|was|were|have)|what (?:keys|shortcuts)|where (?:do|can|would|could|should) (?:i|we) (?:change|set|find|get|turn|pick|choose|see)|what kind of (?:file|picture|image|document|video|song) is (?:this|it)|how big is (?:this|the) (?:picture|image|photo|file|document|video)|where are the (?:instructions|settings|options|preferences|shortcuts))\b?",RegexOptions.CultureInvariant) && Possible(text);
+    internal static bool MenuQuestion(string text)=>Regex.IsMatch(Actions.CommandText(text).ToLowerInvariant(),@"^(?:which version of|what version of|how many (?:words|characters|letters|lines)\b.*\b(?:this|file|document|text)\b|which (?:keys|shortcuts|folders) (?:do|does|did|was|were|have)|what (?:keys|shortcuts)|where (?:do|can|would|could|should) (?:i|we) (?:change|set|find|get|turn|pick|choose|see|load|add|save)|what kind of (?:file|picture|image|document|video|song) is (?:this|it)|how big is (?:this|the) (?:picture|image|photo|file|document|video)|where are the (?:instructions|settings|options|preferences|shortcuts))\b?",RegexOptions.CultureInvariant) && Possible(text);
 
     // These sound lasting, but open a window or are taken back by one Undo. They still ask where they aren't harmless.
     static readonly Regex Safe=new(@"^(?:save (?:as|a copy)|(?:find and )?replace|shrink|move to (?:top|bottom)|reset zoom|merge (?:cells|visible layers)|undo history|send to back|search commands)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
@@ -188,7 +191,7 @@ public static partial class Desktop
 
 public partial class Popup
 {
-    /// <summary>Stands in for the model in tests on a computer without a graphics card.</summary>
+    /// <summary>Stands in for the model in tests on a computer without a graphics card. Questions about the screen need the pictures model, so they are left out then.</summary>
     internal static Func<string,string,string,CancellationToken,Task<string>>? EntryModel=null;
 
     /// <summary>The program's own menus, read by the model on this PC. Null when nothing was picked. Then the planner looks at the screen.</summary>

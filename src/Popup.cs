@@ -937,7 +937,7 @@ public partial class Popup : Window
                 answer=windowsAnswer;TraceStep("windows request");
                 if(AfterYes(fromMic,turn,windowsAsked.Click)){mine=true;partList=parts;}
             }
-            else if(!check && !conversationOnly && request==0 && !(target!=0 && Navigate.IsChecked==true && EntryPick.MenuQuestion(q)) && await ScreenAnswer(q,target,point,speechTurn,token,traceId) is string seen){
+            else if(!check && !conversationOnly && request==0 && EntryModel==null && !(target!=0 && Navigate.IsChecked==true && EntryPick.MenuQuestion(q)) && await ScreenAnswer(q,target,point,speechTurn,token,traceId) is string seen){
                 answer=seen;read=true;TraceStep("screen answer");
             }else{
             screenTopic=null;
