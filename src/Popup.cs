@@ -1827,7 +1827,6 @@ public partial class Popup : Window
             }
             // Lets everything that came in first, such as a click on Stop or new words, be handled before the action.
             else {Thread(step,desc);await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);}
-            int noted=pressed.Count;
             if(press!=null)pressed.Add(press.Name); // The person was asked. The second check still knows it.
             else if(auto && !answered){
                 long looked=job.Now;
@@ -1884,7 +1883,6 @@ public partial class Popup : Window
                     !token.IsCancellationRequested && StopReasons.Of(moved)==StopReason.TargetChanged){
                     fresh++;Flow(traceId,"page moved, looking again");
                     idle.RequireUnchanged();again=true;
-                    if(pressed.Count>noted)pressed.RemoveRange(noted,pressed.Count-noted); // Noted before the press. It would now look like a second one.
                 }
                 finally {exposed?.Dispose();}
                 if(again)continue;
