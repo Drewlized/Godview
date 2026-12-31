@@ -1,0 +1,44 @@
+name: Attach a file on real windows
+on:
+  push:
+    branches: ["windows-tests/attach"]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-attach
+  cancel-in-progress: true
+jobs:
+  session:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        parts: [attach, memory draw continue behind]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: |
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -v q -o app
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet publish tests/real-session/RealSession.csproj -c Release -v q -o session
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet publish tests/real-session/answers/Answers.csproj -c Release -v q -o session/answers
+          exit $LASTEXITCODE
+        shell: pwsh
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        shell: pwsh
+      - run: ./tests/windows-trial/AsUser.ps1 tests/real-session/Run.ps1 -ScriptArgs '${{ matrix.parts }}' -Minutes 16
+        shell: pwsh
+      # Only made-up windows are on this computer's screen.
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: session-pictures-${{ strategy.job-index }}
+          path: out/photos
+          retention-days: 2
