@@ -291,9 +291,11 @@ internal static class SkillTrial{
         if(Desktop.SkillPlace(last).Length==0){var c=new StringBuilder(120);GetClassName(last,c,120);Log($"  in front: {last:X} “{Desktop.Name(last)}” {c} of {Process_(last)}, wanted {h:X} “{Desktop.Name(h)}” of {Process_(h)}, visible {IsWindowVisible(h)}");}
         return last;
     }
-    // GitHub's Windows 11 opens a black window of its own now and then, in front of the program.
+    // GitHub's Windows 11 opens windows of its own now and then, in front of the program.
     static bool Consoles(){
         bool any=false;
+        // Its first-start window about a Microsoft account covers the whole screen. This computer is thrown away afterwards.
+        foreach(var p in Process.GetProcessesByName("WWAHost"))using(p)try{p.Kill();any=true;Log("  closed first: the first-start window about an account");}catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
         EnumWindows((w,_)=>{if(IsWindowVisible(w) && (GetWindowLong(w,-16)&0x20000000)==0 && Desktop.Name(w).EndsWith(@"\wsl.exe",StringComparison.OrdinalIgnoreCase)){any=true;ShowWindow(w,6);}return true;},0);
         return any;
     }
