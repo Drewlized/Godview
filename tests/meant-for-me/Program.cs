@@ -25,6 +25,10 @@ foreach(string q in new[]{"Stop.","Cancel","Pause","Mute","Unmute.","Next","Go b
     Check(Tv(q) && Tv(q,true),$"“{q}” passes even over a video and softly");
 foreach(string q in new[]{"no","that's enough","wait","hold on","not that one"})Check(Tv(q,true,true),$"“{q}” passes while a task runs");
 foreach(string q in new[]{"The regent's lady ordered one of her servants to give the eighty crowns.","Not a chance.","What a save!","He's gone.","Don't cry, don't cry, he whispered.","And that's why she never came back to the village.","Subscribe for more.","Thank you all for watching and I'll see you in the next one."})Check(!Tv(q),$"“{q}” is not for GODVIEW");
+foreach(string q in new[]{"Mute the alarm and lock the gate. We leave in five minutes.","Open the window, will you? It is so hot in here that I cannot think.","Turn it up! I love this song. Come on, dance with me."})
+    Check(!Tv(q) && !MeantForMe.Decide(q,false,false,false,true,false) && MeantForMe.Decide(q,false,false,false,false,false),$"“{q}” is a film over other sound or softly, and counts in a quiet room");
+foreach(string q in new[]{"Open Chrome. I need it for work.","Turn the volume down. It's too loud.","Open my email. She needs it by Monday.","Close this. Thank you so much.","Schedule a meeting with the accounting department at 2:30 p.m. of","Remind me at 6 p.m. on Friday to call her","Can you open downloads? I have a meeting in five minutes."})
+    Check(Tv(q) && Tv(q,true),$"“{q}” is a request with its reason");
 Check(Tv("Abre la configuración de sonido, por favor, y sube el volumen") is var _ && Tv("открой браузер") && Tv("ブラウザを開いて") && Tv("..."),"Words it can't judge pass");
 Check(MeantForMe.Score("open the browser")>0 && MeantForMe.Score("he said she was gone")<-2,"The learned lean is read");
 foreach(string q in new[]{"the other one","No, not that one, the one below it","a bit more","same thing for the next folder","you opened the wrong one","do that again","that's not what I meant"})

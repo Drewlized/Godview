@@ -61,5 +61,16 @@ var video=After(Talk(156,.006f,8,6),true);Check(video.Kept>90*512,"the same over
     Feed(Talk(100,.12f,3,5));n.End(true);Feed(Talk(120,.025f,8,6));Feed(Room(silent));n.End(false);mine=0;var on=Talk(150,.025f,9,6);Feed(on);return (n.Mine(on).Length,mine);
 }
 foreach(int silent in new[]{0,15,30,60,150})Check(Video(silent).Kept==0,"a video that goes on after "+silent*.032+" s without sound isn't the person");
+// Echo removal leaves bits of a video, much softer than the person and with gaps, in what was a still room.
+(int Kept,int Before) Left(bool removing){
+    var rest=Room(140);var bit=Talk(26,.02f,8,6);foreach(int at in new[]{8,62})for(int i=0;i<bit.Length;i++)rest[at*512+i]+=bit[i];
+    var x=Add(rest,Room(100).Concat(Talk(14,.12f,6)).Concat(Room(26)).ToArray());
+    var n=new NearVoice{Usual=()=>.12f,Playing=()=>true,Removing=removing};for(int i=0;i+512<=x.Length;i+=512){var b=x[i..(i+512)];n.Hear(b,Level(b));}
+    return (n.Mine(x).Length/512,n.CutBefore/512);
+}
+Check(Left(true) is {Kept:<40,Before:>85},"what echo removal leaves of a video is cut away before a short word ("+Left(true)+", without the sign "+Left(false)+")");
+var clean=Room(100).Concat(Talk(120,.1f,4,7)).Concat(Room(30)).ToArray();var open=new NearVoice{Usual=()=>.1f,Playing=()=>true,Removing=true};
+for(int i=0;i+512<=clean.Length;i+=512){var b=clean[i..(i+512)];open.Hear(b,Level(b));}
+Check(open.Mine(clean).Length==clean.Length,"and when nothing is left of it, a long sentence stays whole");
 var block=tv[..512];Check(Level(alone.N.Quieted(block,false))<Level(block)*.05,"the live reader gets it turned down");
 Console.WriteLine(bad==0?"ALL PASSED":bad+" FAILED");return bad;

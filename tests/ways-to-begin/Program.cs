@@ -16,6 +16,20 @@ foreach (var name in new[] { "Godview", "Godview,", "God View", "God view.", "Go
     Is(name + " scroll down.", "scroll down");
     Is(name + " stop.", "stop");
 }
+// The name as both readers wrote it on Windows and for synthetic voices.
+foreach (var name in new[] { "BALVIEU", "PARDIEU", "GUARD YOU", "Bot View,", "Card you", "Got you", "Got you.", "Guard View", "Go on view", "Gone view", "Gaudi,", "Gone you" })
+{
+    Is(name + " open Notepad.", "open Notepad");
+    Is(name + " scrolled down.", "scroll down");
+    Is(name + " search for cheap flights.", "search for cheap flights");
+    foreach (var risky in new[] { "close this tab.", "closed this tab.", "delete the file.", "don't open it.", "is open." }) Is(name + " " + risky, (name + " " + risky).TrimEnd('.'));
+}
+Is("Got you. Open up pet.", "Open up pet");
+Is("God View switched to Chrome.", "switch to Chrome");
+Is("Guard View paused the video.", "pause the video");
+Is("Godview opens Spotify", "open Spotify");
+Is("God view go backs", "go back");
+Is("God view open a new tabs.", "open a new tab");
 foreach (var name in new[] { "Godview", "God View.", "God View,", "A God view" })
 {
     Is(name + " don't close this tab.", "don't close this tab");
@@ -61,6 +75,8 @@ foreach (var (said, asks) in new[] { ("new tab", true), ("mute", true), ("refres
 foreach (var talk in new[] { "God, you close everything.", "God you close this tab.", "God you delete the file.", "God, you never listen.", "God you open too many tabs.", "God, you open everything.", "God you take forever.",
     "God you make me mad.", "God, you open it every time.", "God you don't open it.", "Good view of the lake.", "Good views make me happy.", "Good view, close to the beach.", "Oh my god that is loud.", "Oh my God.", "Come on.", "God, this is slow.",
     "God open that door for me.", "God bless you.", "Thank God you stopped.", "God stops for nobody.", "The God view is open.", "I said that yesterday.", "I said unmute", "Man, that is good.", "Listen to music.", "Would you like help?",
+    "Got you a present.", "Got you.", "Card you.", "Bot view.", "Guard your open flank.", "Card you can open.", "Card you open the box with.", "Card you opened yesterday.", "Got you open tickets for tonight.", "Guard you with my life.",
+    "Good view opens up at the top.", "God, you scroll all day.", "Go view open requests.", "Could you believe that?", "But you open the shop at nine.", "Godview opens slowly.", "Godview closed this tab.", "Card view opens slower than the list.",
     "Can you like this video?", "Dude, turn signals are annoying.", "Come on over.", "Come on Eileen.", "Yo-yo tricks.", "Godview is slow today.", "God view makes it easier.", "Type come on open up.", "He said open Notepad.", "I like Godview." })
     Is(talk, talk.TrimEnd('.', '!', '?'));
 Console.WriteLine($"{count - bad} of {count} passed");

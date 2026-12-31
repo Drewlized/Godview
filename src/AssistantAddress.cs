@@ -9,8 +9,19 @@ internal static class AssistantAddress {
     const string After=@"(?:\s*[,:!.…]\s*|\s+)(?<body>.+)$";
     static readonly Regex Lead=new(Before+@"(?:god(?:['’]?s)?\s*view(?:s|ed)?|god\s*(?:gyu|vue|vew)|gods\s*view|(?:drew\s+)?orbit)"+After,Rules);
     // These are ordinary words too, so only a short, plain and harmless request may follow. "God, you close everything" stays talk.
-    static readonly Regex Likely=new(Before+@"(?:god(?:['’]?s)?,?\s+(?:you|few)|(?:good|got|gut|guard|cod)\s*view)"+After,Rules);
-    static readonly Regex Plain=new(@"^(?:(?:open|launch|scroll|minimi[sz]e|maximi[sz]e|unmute|pause|resume|search for|go to|switch to)\s+(?!.*\b(?:too|so|every|everything|always|never|not|wrong|like|when|because|before|after|and|is|are|was)\b)\S+(?:\s+\S+){0,4}|go back|pause|stop|cancel)\s*[.!?]*$",Rules);
+    static readonly Regex Likely=new(Before+@"(?:god(?:['’]?s)?,?\s+(?:you|few)|(?:good|got|gone|gut|guard|gard|cod|card|cart|bot|bod|pod|go on)\s*views?|balvieu|pardieu|gaudi)"+After,Rules);
+    // "Got you open Notepad" and "Card you open Notepad". These begin ordinary sentences, so what follows must also be a bare target.
+    static readonly Regex Faint=new(Before+@"(?:got|gone|gut|guard|gard|cod|card)\s+(?:you|few)"+After,Rules);
+    static readonly Regex Loose=new(@"\b(?:it|its|them|me|him|her|us|my|your|yours|our|their|for|with|at|to|from|of|in|by|if|as|can|gets?|got|door|doors|box|often|again|late|first|yesterday|today|tomorrow|tonight|\w+ly)\b",Rules);
+    // The readers often add an ending to the verb after the name: "God View switched to Chrome", "Guard View paused the video", "God view go backs".
+    static readonly Regex Ending=new(@"^(?:(?<verb>open|launch|switch|scroll|search|pause|resume|minimi[sz]e|maximi[sz]e)(?:e?s|e?d)(?=\s)|(?<verb>go back)s(?=\W*$))",Rules);
+    static readonly Regex Report=new(@"\b(?:it|its|them|me|him|her|us|yesterday|today|again|up|at|late|first|fast|faster|slow|slower|fine|well|when|if|while|with|by|from|\w+ly)\b",Rules);
+    static string Unended(string body){
+        body=Regex.Replace(body,@"^(open (?:a |another )?new tab)s(?=\W*$)","$1",Rules);
+        string plain=Ending.Replace(body,"${verb}");
+        return plain!=body && Plain.IsMatch(plain) && !Report.IsMatch(plain)?plain:body;
+    }
+    static readonly Regex Plain=new(@"^(?:(?:open|launch|scroll|minimi[sz]e|maximi[sz]e|unmute|pause|resume|search for|go to|switch to)\s+(?!.*\b(?:too|so|every|everything|always|never|not|wrong|like|when|because|before|after|and|is|are|was|all (?:day|night|the time))\b)\S+(?:\s+\S+){0,4}|go back|pause|stop|cancel)\s*[.!?]*$",Rules);
     // Ways to begin when something didn't work the first time.
     static readonly Regex Impatient=new(@"^\s*(?:(?:hey|okay|ok|so|well|um|uh|oh|please|just|now|alright|all right)[,.!\s]+)*(?:come on(?:\s+(?:now|man|bro|dude))?|(?:oh )?my (?:god|gosh)|jesus(?: christ)?|yo|dude|bro|man|listen|i said(?!\W+(?:un)?mute\b)|i (?:asked|told) you to|(?:okay|ok|so|just|(?:can|could) you)[,\s]+like|(?:oh )?god(?=\W+(?:stop|cancel)\b))(?:\s*[,.!…]+\s*|\s+)(?<body>.+)$",Rules);
     static readonly Regex Statement=new(@"\b(?:is|are|was|were|has|looks?|works?|seems?|means?|sucks?)\b",Rules);
@@ -49,7 +60,9 @@ internal static class AssistantAddress {
     internal static bool Named(string raw)=>NameBody(raw)!=raw;
     static string NameBody(string raw){
         var likely=Likely.Match(raw);
-        if(likely.Success)return Plain.IsMatch(likely.Groups["body"].Value)?likely.Groups["body"].Value:raw;
+        if(likely.Success)return Unended(likely.Groups["body"].Value) is var asked && Plain.IsMatch(asked)?asked:raw;
+        var faint=Faint.Match(raw);
+        if(faint.Success)return Unended(faint.Groups["body"].Value) is var bare && Plain.IsMatch(bare) && !Loose.IsMatch(Regex.Replace(bare,@"^(?:search for|go to|switch to)\s","",Rules))?bare:raw;
         var m=Lead.Match(raw);
         if(!m.Success)return raw;
         string body=m.Groups["body"].Value;
@@ -59,6 +72,7 @@ internal static class AssistantAddress {
         // Heard as "Godview scrolled down" and "Godview plays some music".
         body=Regex.Replace(body,@"^scroll(?:ed|s) (?=(?:up|down|left|right|a (?:little|bit))\b)","scroll ",Rules);
         body=Regex.Replace(body,@"^play(?:ed|s) (?=(?:some|my)\b)","play ",Rules);
+        body=Unended(body);
         return Request.IsMatch(body)?body:raw;
     }
     internal static bool Discussion(string text)=>Regex.IsMatch(text,@"(?i)\bgod\s*view\b") &&

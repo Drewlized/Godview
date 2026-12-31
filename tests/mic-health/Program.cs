@@ -62,7 +62,7 @@ static (int Worst,int Out,bool Order,int Left) Wait(int loading,Func<long,int> c
     now=loading;Say();
     while(now<until){
         if(q.Waiting==0){now+=32;Say();continue;}
-        var (pcm,_)=q.Next(default)!.Value;q.Pace(now);left+=q.TakeDropped();
+        var (pcm,_,_)=q.Next(default)!.Value;q.Pace(now);left+=q.TakeDropped();
         order&=pcm[0]>last;last=pcm[0];
         if(now>began+4000)worst=Math.Max(worst,q.Waiting*32);
         now+=cost(now);Say();

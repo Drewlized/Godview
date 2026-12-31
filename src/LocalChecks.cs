@@ -130,7 +130,7 @@ public partial class Popup
             Directory.CreateDirectory(Folder);
             using var log=new StreamWriter(Path.Combine(Folder,"setup.log"),false){AutoFlush=true};
             using var limit=new CancellationTokenSource(TimeSpan.FromMinutes(15));
-            foreach(var id in new[]{"llama-runtime-vulkan","zipformer-en","kokoro-int8","parakeet"}){
+            foreach(var id in new[]{"llama-runtime-vulkan","zipformer-en","kokoro-int8","parakeet",ModelInstaller.Hush}){
                 try{
                     log.WriteLine("Checking "+id);
                     if(id=="llama-runtime-vulkan")ModelInstaller.InstallEngineRuntimeAsync(null,limit.Token).GetAwaiter().GetResult();
