@@ -89,6 +89,8 @@ internal static class WindowsSettings
             var around=Regex.Match(q,@"^(?:turn|switch) (?:the |my )?(.+) (?:on|off)$");
             if(around.Success){rest=around.Groups[1].Value;change=around;}
         }
+        // "The wifi page" outside a browser can only mean the one in Settings.
+        if(open.Success && !inBrowser)rest=Regex.Replace(rest,"^(wi ?fi|bluetooth|sound|network|display|battery|notifications?|mouse|storage|windows update) page$","$1 settings");
         bool named=Regex.IsMatch(rest,@"\b(?:settings?|options|preferences)\b");
         if(!open.Success && !change.Success && !named)return null;
         string key=Key(rest);
