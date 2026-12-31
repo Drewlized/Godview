@@ -76,9 +76,8 @@ public partial class Popup{
         PreviewMouseDown+=clicked;PreviewMouseUp+=clicked;
         PreviewMouseWheel+=(_,e)=>Desktop.Typing.Key(unchecked((uint)e.Timestamp));
         Closed+=(_,_)=>{steerTimer.Stop();UnregisterHotKey(handle,TypeKeyId);UnregisterHotKey(handle,MicKeyId);};
-        var menu=tray?.ContextMenuStrip?.Items;
-        if(typeCombo!="")menu?.Insert(0,new System.Windows.Forms.ToolStripMenuItem(typeCombo+" to type during a task"){Enabled=false});
-        if(micCombo!="")menu?.Insert(0,new System.Windows.Forms.ToolStripMenuItem(micCombo+" to switch the microphone"){Enabled=false});
+        if(typeCombo!="")TrayLine(menu=>menu.Items.Insert(0,new System.Windows.Forms.ToolStripMenuItem(typeCombo+" to type during a task"){Enabled=false}));
+        if(micCombo!="")TrayLine(menu=>menu.Items.Insert(0,new System.Windows.Forms.ToolStripMenuItem(micCombo+" to switch the microphone"){Enabled=false}));
     }
     // The time that comes with a key can lie far before the moment that Windows itself keeps for the last input: by as long
     // as nobody touched anything before it. With this window in front, no mouse button down and nothing left to read,
