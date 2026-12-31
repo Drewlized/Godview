@@ -139,6 +139,8 @@ public partial class Popup
         token.ThrowIfCancellationRequested();
         Flow(traceId,"intent "+intent.Kind+" / "+brain.ActiveModel);understood=intent;
         if(await SecondLook(q,intent,token,traceId) is {} objection)return objection;
+        // Nothing of GODVIEW's own fits. A name further down the page in front, which nobody sees yet, comes before talk and a search.
+        if(known==null && !check && request==0 && point==null && intent.Kind is "chat" or "search" && await HereTurn(q,HereFirst.Read(q),false,target,token,traceId,far:true) is string below)return below;
         if(!check && !Intent.IsDiscussion(q)){
             bool youtube=VideoContext(target);
             if(intent.Kind=="youtube" || intent.Kind=="search" && youtube &&

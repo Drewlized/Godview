@@ -46,6 +46,14 @@ Check(Fake.Pictures==1 && Fake.Plans==1,"later steps still get the full look");
     Check(WindowButtons.LeftOut("1 Button Restore\n2 Button Restore",bin,"recover the file I deleted")=="1 Button Restore","the program's own Restore stays, the one of the frame goes");
 }
 
+// A switch further down the page. Its state counts before the press, and a second thing of that name brings a question.
+foreach(var (on,twins,want) in new[]{(true,false,"done"),(true,true,"done"),(false,false,"click"),(false,true,"click")}){
+    Fake.Far=true;Fake.On=on;Fake.Twins=twins;
+    step=await Next("turn on email notifications",[],[home]);
+    Check(step?.Action==want && (want=="done"?step.Value.Contains("already on"):step.Value=="4" && step.Unsure==twins && step.View==Fake.Last),$"further down, on={on}, twins={twins}: {step?.Action} {step?.Value} unsure={step?.Unsure}");
+    Fake.Far=Fake.On=Fake.Twins=false;
+}
+
 // Stop during a slow read of the window. The read itself has to notice, not only the one waiting for it.
 foreach(var (what,goal,steps,at) in new (string,string,List<string>,int)[]{("the first read",Goal,[],1),("a wait for the tab",Goal,["Click TabItem Tools"],2),("a second look for a link","click Filters",[],2)}){
     using var stop=new CancellationTokenSource();
@@ -65,7 +73,7 @@ return failed==0?0:1;
 static class Fake{
     internal static Queue<SeenControl[]> Views=new();
     internal static int Pictures,Catalogs,Plans,Reads;
-    internal static bool Link;
+    internal static bool Link,Far,Twins,On; // Far: the name stands further down. Twins: more than one has it. On: it is a switch that is on.
     internal static object? Last;
     internal static Action<CancellationToken>? During;
 }
@@ -94,7 +102,7 @@ namespace DrewOrbit{
     static class SaidControl{internal static PickControl.Thing? Find(string goal,PickControl.Thing[] things,out bool sure){sure=false;return null;}}
     static class PickControl{internal static bool OpensOnly(string k,string g)=>false;
         internal const int TellMs=1500;internal sealed record Thing(int Id,string Name,string Kind="");internal sealed record Found(Thing Thing,bool More,bool Sure);
-        internal static bool Possible(string goal)=>false;
+        internal static bool Possible(string goal)=>Fake.Far;
         internal static Task<Found?> Pick(string request,string title,string opened,Thing[] things,Func<string,string,string,int,CancellationToken,Task<string>> ask,CancellationToken t)=>Task.FromResult<Found?>(null);
     }
     static class SkillHint{internal static string Text=>"";}
@@ -130,14 +138,14 @@ namespace DrewOrbit{
         static string Capture(nint h,bool native=false){Fake.Pictures++;return "picture";}
     }
     public static partial class Desktop{
-        internal sealed record Further(PickControl.Thing[] Things,bool[] Several,int Best);internal static Further? OutOfView(nint h,string goal,CancellationToken t)=>null;
-        internal static int NameFits(string goal,string name)=>0;internal static bool FurtherFirst(int a,int b)=>false;
-        internal static int Reach(nint h,string goal,Further f,PickControl.Thing t,out SeenControls seen,CancellationToken c){seen=SeenControls.None;return 0;}
+        internal sealed record Further(PickControl.Thing[] Things,int Best);internal static Task<Further?> FindFurther(nint h,string goal,CancellationToken t)=>Task.FromResult(Fake.Far?new Further([new(1,"Email notifications","CheckBox")],9):null);internal static Task<bool> Several(nint h,Further f,PickControl.Thing t,CancellationToken c)=>Task.FromResult(Fake.Twins);
+        internal static int NameFits(string goal,string name)=>Fake.Far?9:0;internal static bool FurtherFirst(int a,int b)=>Fake.Far;
+        internal static int Reach(nint h,string goal,Further f,PickControl.Thing t,out SeenControls seen,CancellationToken c){seen=Fake.Far?new(Fake.Last=new object(),[]):SeenControls.None;return Fake.Far?4:0;}
         internal sealed class Element(bool selected){internal object GetCachedPropertyValue(object p,bool ignore)=>selected;}
         sealed record Item(string Kind,string Label,Element Element);
         sealed record View(List<Item> Items){internal List<Item> Captions=[];public HashSet<int> WindowOwn=new();}
-        internal static string Take(nint h,string goal,PickControl.Thing thing,bool sure)=>"";internal static bool Doubtful=>false;internal static bool OnlyUnnamed(string s)=>false;internal static bool AnsweredFor(nint h,string goal)=>false;internal static PickControl.Thing[] Pressable(nint h,string goal="")=>[];
-        internal static string AlreadySo(nint h,string id,string goal)=>"";internal static object? AskPress(nint h,string value,string goal)=>null;internal static bool LastingEffect(string s)=>false;
+        internal static string Take(nint h,string goal,PickControl.Thing thing,bool sure)=>Fake.Far?thing.Id.ToString():"";internal static bool Doubtful=>false;internal static bool OnlyUnnamed(string s)=>false;internal static bool AnsweredFor(nint h,string goal)=>false;internal static PickControl.Thing[] Pressable(nint h,string goal="")=>[];
+        internal static string AlreadySo(nint h,string id,string goal)=>Fake.On && id=="4"?"“Email notifications” is already on.":"";internal static object? AskPress(nint h,string value,string goal)=>null;internal static bool LastingEffect(string s)=>false;
         internal static string Name(nint h)=>"";internal static string AskedLabel(string goal)=>goal;internal static bool RestIsHere(string goal,string link,(string,string)[] items,string[] texts)=>false;
         internal static string? PageWords(nint h)=>null;internal static Task<string> ReadPage(nint h,CancellationToken t)=>Task.FromResult("");internal static WholeJob.Choice[] Choices(nint h)=>[];
         internal static bool Automatic(nint h,string action,string value,string goal,string said)=>false;

@@ -586,6 +586,9 @@ foreach (var (goal, box) in new[] { ("close the window that came up with the x",
     Check(Call("HereFirst", "Dismisses", goal) is bool d && d == box, $"“{goal}” {(box ? "puts a box on the page away" : "is something else")}");
 foreach (var (name, away) in new[] { ("Close", true), ("×", true), ("No thanks", true), ("Close dialog", true), ("Close account", false), ("Accept all", false), ("OK", false), ("Delete", false), ("Subscribe", false) })
     Check(Call("HereFirst", "PutsAway", "Button", name) is bool p && p == away, $"The button “{name}” {(away ? "only puts it away" : "does more")}");
+// A name that is out of view comes before GODVIEW's own answers only when the words say that the page is meant.
+foreach (var (goal, page) in new[] { ("open the weather link", true), ("go to the contact page", true), ("show me the pricing section", true), ("open the article about espresso", true), ("show me the weather", false), ("open downloads", false), ("show me my reminders", false), ("show me the next reminder", false), ("take me to espresso", false) })
+    Check(Call("HereFirst", "OfPage", goal) is bool o && o == page, $"“{goal}” {(page ? "speaks" : "does not speak")} of the page");
 // Scrolling a page that grows or writes its place into its address.
 foreach (var (from, to, same) in new[] { ("https://news.example/list", "https://news.example/list?page=2", true), ("https://docs.example/a#one", "https://docs.example/a#two", true), ("https://news.example/list", "https://other.example/list", false) })
     Check(Method("Desktop", "SameScrollPage")!.Invoke(null, new object[] { from, "42", "7", to, "42", "7" }) is bool here && here == same, $"Scrolling: {from} and {to} are {(same ? "one page" : "two pages")}");

@@ -498,19 +498,22 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
             // "The gear", "turn subtitles on": what people call a common button is known without the model.
             bool plain=false;var called=(job?.Opened??"")==""?SaidControl.Find(goal,Desktop.Pressable(h),out plain):null;
             // It can also stand further down the page.
-            var further=called==null && steps.Count==0?await Task.Run(()=>Desktop.OutOfView(h,goal,token),token):null;
+            var further=called==null && steps.Count==0?await Desktop.FindFurther(h,goal,token):null;
             async Task<Proposal?> Below(){
                 // The very name that was said, once on the page, needs no model.
                 var thing=further!.Best==9 && further.Things.Where(t=>Desktop.NameFits(goal,t.Name)==9).ToArray() is [var only]?new PickControl.Found(only,false,true):
                     await PickControl.Pick(goal,Desktop.Name(h),"",further.Things,(rules,question,grammar,tokens,stop)=>brain.Short(question,null,grammar,tokens,stop,rules),token);
                 if(thing==null)return null;
+                // Before it scrolls: afterwards the others may be out of the list.
+                bool sure=thing.Sure && !await Desktop.Several(h,further,thing.Thing,token);
                 var seen=SeenControls.None;
                 int number=await Task.Run(()=>Desktop.Reach(h,goal,further,thing.Thing,out seen,token),token);
                 // The page has moved and was read anew, so nothing from the first look counts any more.
                 Proposal Moved()=>new("stop",$"“{BestChoice.Short(thing.Thing.Name,44)}” is further along on this page, but I couldn’t get a steady look at it. Please ask again.",0,0);
                 if(number==0)return ReferenceEquals(seen,SeenControls.None)?null:Moved();
-                bool sure=thing.Sure && !further.Several[thing.Thing.Id-1];
                 string at=await Task.Run(()=>Desktop.Take(h,goal,thing.Thing with{Id=number},sure),token);
+                // "Turn on notifications" when they are on: a press would turn them off.
+                if(at!="" && await Task.Run(()=>Desktop.AlreadySo(h,at,goal),token) is {Length:>0} so)return new("done",so,0,0);
                 return at==""?Desktop.Doubtful?new("stop","",0,0):Moved():new("click",at,0,0){Meant=true,Unsure=!sure,More=thing.More || PickControl.OpensOnly(thing.Thing.Kind,goal),View=seen.View};
             }
             bool below=further!=null && Desktop.FurtherFirst(further.Best,things.Select(t=>Desktop.NameFits(goal,t.Name)).DefaultIfEmpty().Max());

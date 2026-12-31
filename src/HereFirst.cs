@@ -30,6 +30,8 @@ internal static class HereFirst
     static readonly Regex Called=new(@"^(?!(?:\w+ )?(?:file|folder|app|application|program|document|window|note|playlist|song|video)\b)(?:\w+ ){1,3}(?:called|named|titled|labell?ed|that says|that reads) (?=\S)",Options);
     // A box that came up over the page. "Close the window" alone is the window.
     static readonly Regex Dismissing=new(@"^(?:(?:please|now|just|okay|ok|and|can you|could you|would you) )*(?:close|dismiss|hide|shut|exit|remove|get rid of|x out(?: of)?|click away)(?: out of)? (?:the|this|that|these|those|my|all the)? ?(?:(?:\w+ ){0,2}(?:pop ?ups?|overlay|modal|dialog(?:ue)?(?: box)?|banner|lightbox)|(?:\w+ ){0,2}(?:window|box|thing|message|notice|ad|panel|card|screen)(?: (?:that|which))?(?: (?:just|has|had))* (?:came|come|popped|showed|shown|opened|appeared|jumped)(?: up)?)(?: (?:with|using|by) (?:the )?(?:little |small )?(?:x|cross|close button|x button)(?: (?:in|at|on) the \w+(?: \w+)?)?| (?:on|over|in front of) (?:the|this) (?:page|site|website))?(?: (?:please|now|for me))*$",Options);
+    /// <summary>The words say that something of the page is meant. Without them GODVIEW's own answers come before a name that nobody sees.</summary>
+    internal static bool OfPage(string q)=>Regex.IsMatch(Actions.CommandText(q),@"\b(?:(?:web ?)?page|site|website|article|section|heading|chapter|link|button)\b",Options);
     /// <summary>"Close the window that came up", "get rid of this pop-up": a box over the page, not the window of the browser.</summary>
     internal static bool Dismisses(string q)=>q.Length<=120 && !Intent.IsDiscussion(q) && Dismissing.IsMatch(Regex.Replace(Actions.CommandText(q),@"[^\p{L}\p{N}]+"," ").Trim());
     /// <summary>A button that only puts such a box away. "Close account" is none.</summary>
@@ -147,10 +149,10 @@ public partial class Popup
     }
     /// <summary>The answer when the window in front has what was named. Null: the request goes on as before.</summary>
     string partShown=""; // The request that names a part of the page in front, while it is carried out. No skill of the browser takes it.
-    async Task<string?> HereTurn(string q,HereFirst.Wish? wish,bool tab,IntPtr target,CancellationToken token,int traceId)
+    async Task<string?> HereTurn(string q,HereFirst.Wish? wish,bool tab,IntPtr target,CancellationToken token,int traceId,bool far=false)
     {
         if(wish==null || target==0 || Navigate.IsChecked!=true || Desktop.Destination(q)!=null)return null;
-        var looking=Task.Run(()=>Desktop.ShownHere(target,wish,tab,token,q),token);
+        var looking=Task.Run(()=>Desktop.ShownHere(target,wish,tab,token,far || HereFirst.OfPage(q)?q:""),token);
         bool here;
         try{here=await looking.WaitAsync(TimeSpan.FromMilliseconds(1500),token);}
         catch(TimeoutException){return null;}
