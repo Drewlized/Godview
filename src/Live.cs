@@ -661,7 +661,7 @@ public partial class Popup
             if(Valid())Caption("I couldn’t read that sentence, so I did nothing with it.");
         }finally{speakerPending--;}
     }
-    long roomStopped=long.MinValue/2;
+    long roomStopped=long.MinValue/2;int stoppedAt; // The number of the last sentence before that stop.
     // Music or a TV can keep that sentence open for many seconds, so its end counts too. A new task or question can always be stopped.
     bool JustStopped=>session==null && !AnswerExpected && Now-roomStopped<2500;
     // A stop that was heard over a TV or another voice. It ends the task or the spoken answer and the requests
@@ -671,14 +671,18 @@ public partial class Popup
     {
         if(standby || session==null || !(mode is 2 or 3 || beside && mode==4) || !beside && IsEcho("stop"))return;
         roomStopped=Now;Flow(phrase,"stopped over another voice");
-        CutReply();DropReplyAsk();ReleaseStopHold();ResetTurns();DropDraft();heard="";phrase++;EndTurn();
+        CutReply();DropReplyAsk();ReleaseStopHold();ResetTurns();DropDraft();heard="";stoppedAt=++phrase;EndTurn();
         State(1,"Listening");Caption("Stopped · still listening");
     }
     void OnWords(string words,bool final,float[] samples,CancellationToken token)
     {
         if(token.IsCancellationRequested)return;
         // The usual listener can hear the same stop a little later. Then it is not a second one.
-        if(final && JustStopped && (string.IsNullOrWhiteSpace(words) || StopRequest.Is(words))){DropDraft();return;}
+        if(final && JustStopped && (string.IsNullOrWhiteSpace(words) || StopRequest.Is(words))){
+            // Another sentence came after that stop and is still being read. Then this is a new stop, and it is for that one.
+            if(phrase!=stoppedAt && !string.IsNullOrWhiteSpace(words)){ResetTurns();stoppedAt=++phrase;roomStopped=Now;Caption("Stopped · still listening");}
+            DropDraft();return;
+        }
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
         Hearing(words,final);
         if(draft!=null && (heardOpen!=null || !draft.Matches(LivePlanner.Key(words)))){

@@ -106,7 +106,8 @@ internal sealed class StopEar(OnlineRecognizer decoder):IDisposable
         internal bool Main(string words,bool final,long now)
         {
             if(!StopRequest.Is(words))return true;
-            if(now-ear<Same)return false;
+            // The same stop again. Its end goes on: Popup knows whether it is that one, or a new one for something that began since.
+            if(now-ear<Same)return final || Wanted?.Invoke()==true;
             if(final)main=now;
             return true;
         }
