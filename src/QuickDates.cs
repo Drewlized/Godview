@@ -22,12 +22,39 @@ internal static class QuickDates
     internal static string? Read(string cmd,DateTime utc,TimeZoneInfo here,CultureInfo shown)
     {
         if(cmd.Length is 0 or >130)return null;
-        string s=Digits(cmd);
+        string s=Reworded(Digits(cmd));
+        // "What time is it in Tokyo when it's 9 am here" is the same question the other way round, and so is the difference to "here".
+        s=Regex.Replace(s,@"^(?:so )?(what time (?:is it|will it be|would it be) (?:in |on )?[\p{L}. ,]+?),? (?:when|if) (it(?:'s| is) .+)$","$2, $1",Opt);
+        s=Regex.Replace(s,@"^(?:(?:what's|what is) )?(?:the )?time difference between (?:(?<p>.+) and (?:here|me|us)|(?:here|me|us) and (?<p>.+))$","what's the time difference with ${p}",Opt);
         var now=TimeZoneInfo.ConvertTimeFromUtc(utc,here);
         string T(DateTime t)=>t.ToString("t",shown);
-        return ZoneOf(s,utc,now,T)??NextHoliday(s,now,shown)??Time(s,utc,now,here,T)??Date(s,now,here)??Until(s,now,T);
+        return ZoneOf(s,utc,now,T)??NextHoliday(s,now,shown)??Time(s,utc,now,here,T)??Date(s,now,here)??QuickClock.Read(s,now,T)??Until(s,now,T);
     }
 
+    /// <summary>Other words for the few questions that the rules below know: "in Rome, what time is it", "Italy's timezone", "miami time zone is what".</summary>
+    static string Reworded(string s)
+    {
+        s=Regex.Replace(s,@"\btimezone\b","time zone",Opt);
+        s=Regex.Replace(s,@"^(?:i want to|i wanna|i need to|i'd like to) know (?=what|which|the)","",Opt);
+        if(Regex.IsMatch(s,@"^what (?:does the clock say|does it say on the clock|time is it (?:exactly|precisely|getting to be|by now))$",Opt))return "what time is it";
+        const string p=@"(?<p>[\p{L}., ]+?)";
+        const string zone="time zone";
+        // "The central time zone" is a time of its own, and "the peruvian time zone" that of a country.
+        s=Regex.Replace(s,@"\bin (?:the )?(?!what|which|a |my |this |that )(?<p>[\p{L}]+(?: [\p{L}]+)?) time zone\b","in ${p} time",Opt);
+        Match m;
+        if((m=Regex.Match(s,@"^(?:in|over in|for) "+p+@",? (?:what's|what is|what) (?:the )?(?:current )?time(?: is it)?(?<n> now| right now)?$",Opt)).Success ||
+           (m=Regex.Match(s,@"^what time (?:would|will|might) it be (?:over )?in "+p+@"(?: right now| now| at the moment)$",Opt)).Success ||
+           (m=Regex.Match(s,@"^(?:what's|what is|the|what) (?:the )?(?:current )?time (?:is it )?(?:right now |now |currently )?(?:over )?(?:in|on) "+p+@" time(?: right now| now)?$",Opt)).Success ||
+           (m=Regex.Match(s,@"^(?:what's|what is|the|what) (?:the )?(?:current )?time (?:it is |is it )(?:right now |now )?(?:over )?(?:in|on) "+p+@" time(?: right now| now)?$",Opt)).Success)
+            return "what time is it in "+Regex.Replace(m.Groups["p"].Value," time$","",Opt);
+        if((m=Regex.Match(s,"^(?:in )?(?:what|which) "+zone+" (?:(?:is|are|does|do|would|should) |(?=.+ (?:is|are|be) (?:in|on)$))(?:the )?"+p+"(?: (?:in|have|use|on|be in|is in|are in|uses|has|is on))?$",Opt)).Success ||
+           (m=Regex.Match(s,"^(?:for|in) "+p+",? (?:what|which) "+zone+"(?: is it| are they| do they use)?(?: in)?$",Opt)).Success ||
+           (m=Regex.Match(s,"^"+p+" (?:is|are) (?:in|on) (?:what|which) "+zone+"$",Opt)).Success ||
+           (m=Regex.Match(s,"^(?:(?:what's|what is|search for|search|check|please search for) )?(?:the )?(?:applicable |correct |right |current )?"+zone+" (?:for|of|in) "+p+"(?: is what)?$",Opt)).Success ||
+           (m=Regex.Match(s,"^(?:(?:what's|what is|search for|search|check|please search for) )?"+p+"(?:'s)? "+zone+"(?: is what)?$",Opt)).Success)
+            return QuickPlaces.Find(m.Groups["p"].Value,out _,out _).Length>0?"what time zone is "+m.Groups["p"].Value+" in":s;
+        return s;
+    }
     static string? ZoneOf(string s,DateTime utc,DateTime now,Func<DateTime,string> T)
     {
         var m=Regex.Match(s,@"^what time zone is (?<p>[\p{L}., ]+?) in$",Opt);

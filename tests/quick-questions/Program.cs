@@ -18,6 +18,11 @@ if(args is ["lines",var file]){
     }
     Console.WriteLine($"{taken} of {n}");return;
 }
+// "that 80 <file>": the same with a number for "that".
+if(args is ["that",var given,var those]){
+    foreach(string line in File.ReadLines(those))if(ThatNumber.Asks(line)){var w=ThatNumber.Work(line,given);Console.WriteLine(line+"  =>  "+(w.Answer??(w.Page is {} g?$"[page {g.Kind}: {g.Search}]":w.Missing)));}
+    return;
+}
 int passed=0,failed=0;
 void Check(bool ok,string name){if(ok)passed++;else{failed++;Console.WriteLine("FAIL "+name);}}
 void Is(string q,string? want){string? got=Ask(q);Check(got==want,$"“{q}”: {got??"nothing"}   (wanted {want??"nothing"})");}
@@ -35,7 +40,7 @@ foreach(var (q,want) in new(string,string)[]{
     ("what day is it in tokyo","It’s Thursday, December 31 in Tokyo."),("what week number is it","It’s week 53."),("what's tomorrow's date","Tomorrow is Thursday, December 31, 2026."),("what day is july 4th","July 4th is a Sunday in 2027."),("what day was march 5 2020","March 5 2020 was a Thursday in 2020."),
     ("what date is next friday","Next Friday is Friday, January 8, 2027."),("what date is 30 days from now","30 days from now is Friday, January 29, 2027."),("what day was it 10 days ago","10 days ago was Sunday, December 20, 2026."),
     ("when is easter","Easter is Sunday, March 28, 2027."),("when is thanksgiving","Thanksgiving is Thursday, November 25, 2027."),("when is mother's day","Mother's Day is Sunday, May 9, 2027."),("what day is christmas","Christmas is Saturday, December 25, 2027."),("what day was christmas","Christmas was Friday, December 25, 2026."),
-    ("how many days until valentine's day","46 days until Valentine's Day. It’s on Sunday, February 14."),("how long until new year's eve","That’s tomorrow."),("how many weeks until july 4","26 weeks and 4 days until July 4."),("how long until 5 pm","36 minutes until 5:00 PM."),("how long until midnight","7 hours and 36 minutes until 12:00 AM."),
+    ("how many days until valentine's day","46 days until Valentine's Day. It’s on Sunday, February 14."),("how long until new year's eve","That’s tomorrow."),("how many weeks until july 4","26 weeks and 4 days until July 4."),("how long until 5 pm","36 minutes until 5:00 PM."),("how long until midnight","7 hours and 36 minutes until 12:00 AM tomorrow."),
     ("how many days since christmas","5 days since Christmas."),("when do the clocks change","The clocks go forward on Sunday, March 14, 2027."),
     ("hey could you please tell me what time it currently is","It’s 4:24 PM."),("show me the current time in Germany","It’s 10:24 PM in Germany."),("current time new york","It’s 4:24 PM in New York."),("tell me the time in g. m. t.","It’s 9:24 PM in GMT."),
     ("if it's eight pm on the east coast what time is it in seattle","8:00 PM on the East Coast is 5:00 PM in Seattle."),("it's eight thirty pm in france what time is it in new york","8:30 PM in France is 2:30 PM in New York."),("what is the time difference between eastern and pacific","Pacific time is 3 hours behind Eastern time."),
@@ -43,10 +48,10 @@ foreach(var (q,want) in new(string,string)[]{
     // Sums.
     ("what's 12 times 5","12 times 5 is 60."),("what is 12 x 5","12 times 5 is 60."),("12*5","12 times 5 is 60."),("what's 5 plus 3 times 2","5 plus 3 times 2 is 11."),("how much is 100 divided by 3","100 divided by 3 is about 33.33."),("what is twenty five plus seventeen","25 plus 17 is 42."),
     ("what's one hundred and five minus six","105 minus 6 is 99."),("what's 2.5 million divided by 4","2,500,000 divided by 4 is 625,000."),("what's 1,250 plus 750","1,250 plus 750 is 2,000."),("what's two and a half times four","2.5 times 4 is 10."),("what's 3 minus 8","3 minus 8 is −5."),
-    ("what's 15% of 80","15% of 80 is 12."),("what is fifteen percent of eighty","15% of 80 is 12."),("what's 20 percent off 45 dollars","20% off $45 is $36."),("what's a 15% tip on $62.40","A 15% tip on $62.40 is $9.36."),("what's 80 plus 15%","80 plus 15% is 92."),("half of 90","Half of 90 is 45."),("what's a third of 90","A third of 90 is 30."),
+    ("what's 15% of 80","15% of 80 is 12."),("what is fifteen percent of eighty","15% of 80 is 12."),("what's 20 percent off 45 dollars","20% off $45 is $36."),("what's a 15% tip on $62.40","The tip is $9.36, so $71.76 in total."),("what's 80 plus 15%","80 plus 15% is 92."),("half of 90","Half of 90 is 45."),("what's a third of 90","A third of 90 is 30."),
     ("what percent of 80 is 20","20 is 25% of 80."),("20 is what percent of 80","20 is 25% of 80."),("what's 7 as a percentage of 9","7 is about 77.78% of 9."),
     ("what's the square root of 144","The square root of 144 is 12."),("what's the square root of 2","The square root of 2 is about 1.41."),("what's 12 squared","12 squared is 144."),("2 to the power of 10","2 to the power of 10 is 1,024."),("what's 2 to the 64","2 to the power of 64 is about 18.45 quintillion."),
-    ("what's 5 divided by 0","You can’t divide by zero."),("add 15 and 27","27 plus 15 is 42."),("subtract 5 from 20","20 minus 5 is 15."),("split 90 dollars between 4 people","$90 divided by 4 is $22.50."),("split 80 three ways","80 divided by 3 is about 26.67."),
+    ("what's 5 divided by 0","You can’t divide by zero."),("add 15 and 27","27 plus 15 is 42."),("subtract 5 from 20","20 minus 5 is 15."),("split 90 dollars between 4 people","$90 split 4 ways is $22.50 each."),("split 80 three ways","80 split 3 ways is about 26.67 each."),
     ("twenty bucks plus five dollars and fifty cents","$20 plus $5.50 is $25.50."),("what's the average of 4, 8 and 15","The average of 4, 8 and 15 is 9."),("0.1 plus 0.2","0.1 plus 0.2 is 0.3."),("what's 5 grand times 12","5,000 times 12 is 60,000."),("could you tell me the answer to two plus two please","2 plus 2 is 4."),("what percentage is thirty of one hundred and sixty","30 is 18.75% of 160."),("what's the sum of the two numbers four and six","The total of 4 and 6 is 10."),("tell me what the product of eighteen and thirty one is","18 times 31 is 558."),("solve this equation one plus one","1 plus 1 is 2."),("what is the root of six hundred and twenty five","The square root of 625 is 25."),("what time is it in the eastern time zone","It’s 4:24 PM Eastern time."),("what time is it in another city",null!),("(2 + 3) * 4","(2 plus 3) times 4 is 20."),
     // Units.
     ("convert 5 miles to kilometers","5 miles is about 8.05 kilometers."),("how many feet in a mile","1 mile is 5,280 feet."),("how many cups are in a liter","1 liter is about 4.23 US cups."),("what's 70 fahrenheit in celsius","70°F is 21.1°C."),("what is 70 degrees in celsius","70°F is 21.1°C."),("20 celsius in fahrenheit","20°C is 68°F."),("minus 5 celsius to fahrenheit","−5°C is 23°F."),
@@ -125,6 +130,44 @@ Check(Cal("next",google)=="Next is Dinner, today at 6:00 PM.","Next: "+Cal("next
 Check(Cal("tomorrow",outlook)=="Tomorrow: Holiday, all day and Review at 2:00 PM.","Outlook: "+Cal("tomorrow",outlook));
 Check(Cal("today",[])=="I see nothing for today in the calendar on your screen.","An empty day");
 foreach(string id in QuickPlaces.Ids)Check(QuickPlaces.Zone(id)!=null,"The system knows "+id);
+
+// More ways to ask for a sum, a time or a unit.
+foreach(var (q,want) in new(string,string)[]{
+    ("split 86 dollars four ways","$86 split 4 ways is $21.50 each."),("split a 120 dollar bill between six people","$120 split 6 ways is $20 each."),
+    ("how many times does 8 go into 2000","8 goes into 2,000 250 times."),("how often does 7 fit into 50","7 goes into 50 7 times, with 1 left over."),("what is the area of a 12 by 14 foot room","12 by 14 is an area of 168 square feet."),
+    ("how do you convert ounces to grams","1 ounce is about 28.35 grams."),("convert inch to cm","1 inch is 2.54 centimeters."),("help me convert kilos to pounds","1 kilogram is about 2.2 pounds."),("i need the conversion between a cup and a tablespoon","1 US cup is 16 tablespoons."),("what's the conversion from inches to centimeters","1 inch is 2.54 centimeters."),
+    ("in tokyo, what time is it","It’s 6:24 AM Thursday in Tokyo."),("what time would it be in rome right now","It’s 10:24 PM in Rome."),("what time is it on the pacific coast","It’s 1:24 PM on the Pacific Coast."),
+    ("tell me what time it is in the central time zone","It’s 3:24 PM Central time."),("what time is it exactly","It’s 4:24 PM."),("how long until five","36 minutes until 5:00 PM."),
+    ("in what timezone is nigeria","Nigeria is on UTC plus 1, where it’s 10:24 PM now."),("nigeria is in which time zone","Nigeria is on UTC plus 1, where it’s 10:24 PM now."),("miami time zone is what","Miami is on Eastern time, where it’s 4:24 PM now."),
+    ("tell me what timezone finland is in","Finland is on UTC plus 2, where it’s 11:24 PM now."),("what's the timezone for boston","Boston is on Eastern time, where it’s 4:24 PM now."),
+})Is(q,want);
+foreach(string q in new[]{"change my time zone","set the time zone to tokyo","change the time zone to eastern","what's my time zone","how do you convert a word document to pdf","convert this to a pdf","how do I change feet in the game","split the screen three ways","split the window two ways","what is the difference between cups and mugs","in the video what time is it"})
+    Check(Ask(q) is null || q=="what's my time zone","Not a sum or a clock: "+q+" gave "+Ask(q));
+
+// "That": the number just said, or the one on the screen.
+foreach(var (q,number,want) in new(string,string,string)[]{
+    ("what's 15 percent of that","80","15% of 80 is 12."),("what is that divided by three","90","90 divided by 3 is 30."),("double that","$45","$45 times 2 is $90."),("half of that","62","Half of 62 is 31."),
+    ("round that to two decimals","26.6667","26.6667 rounded is 26.67."),("and times 3","12","12 times 3 is 36."),("plus 20 percent","$50","$50 plus 20% is $60."),("add that to 50","12","50 plus 12 is 62."),
+    ("multiply this by 12","$9.99","$9.99 times 12 is $119.88."),("what's that minus 15","40","40 minus 15 is 25."),("convert that to kilometers","5 miles","5 miles is about 8.05 kilometers."),("how many feet is that","2 meters","2 meters is about 6 feet 7 inches."),
+    ("split that between three people","12 feet","12 split 3 ways is 4 feet each."),("now add 8 percent tax to that","12 feet","The tax is 0.96, so 12.96 feet in total."),("multiply that by itself","9","9 squared is 81."),
+    ("what's a 20% tip on that","$50","The tip is $10, so $60 in total."),("take 5 off that","20","20 minus 5 is 15."),("split that four ways","$86","$86 split 4 ways is $21.50 each."),("what's that in pounds","70 kilograms","70 kilograms is about 154.32 pounds."),
+}){
+    var got=ThatNumber.Work(q,number);
+    Check(ThatNumber.Asks(q) && Ask(q)==null && got.Answer==want,$"“{q}” with {number}: {got.Answer??got.Missing??got.Page?.Search??"nothing"}, asked {ThatNumber.Asks(q)}   (wanted {want})");
+}
+foreach(var (q,number) in new[]{("convert this to euros","$50"),("how much is that in euros","$1,299.99"),("can you turn that into euros","$80"),("what's that in dollars","€20")}){
+    var got=ThatNumber.Work(q,number);
+    Check(ThatNumber.Asks(q) && got.Answer==null && got.Page!=null,$"“{q}” looks up today's rate and never guesses it: {got.Answer??got.Missing}");
+}
+Check(ThatNumber.Work("convert this to euros","50") is {Answer:null,Page:null,Missing:not null},"A bare number has no currency, so it is asked for");
+foreach(string q in new[]{"close that","click that","delete this","copy that","send that","open this","convert this to a pdf","convert that to jpg","make that bigger","turn that off","turn it up by 10","add that to my calendar","add this to the list","add this to cart","add milk","double click that","double click this","split this window","turn that into a table","change that to blue","make that red","put that in feet first","turn it down","change this to pdf","make it two","round up my tabs",
+    "what is this","what's that","how much is this","buy that","what does that mean","is that right","do that again","do that three times","take that off","take off","subtract","undo that","scroll that down","half of the screen","make this half the size","put that in a note","move that to the left","cut that in half","how many files is that","how much is it on amazon","square it away","what's this in spanish","say that in french","translate this to german"})
+    Check(!ThatNumber.Asks(q),"Not about a number: "+q);
+foreach(var (said,want) in new(string,string?)[]{("15% of 80 is 12.","12"),("5 miles is about 8.05 kilometers.","8.05 kilometers"),("The tip is $9.36, so $71.76 in total.","$71.76"),("$86 split 4 ways is $21.50 each.","$21.50"),("50 minus 60 is −10.","-10"),("12 split 3 ways is 4 feet each.","4 feet"),("The tax is 0.96, so 12.96 feet in total.","12.96 feet"),("It’s 4:24 PM.",null),("Today is Wednesday, December 30, 2026.",null),("You can’t divide by zero.",null)})
+    Check(ThatNumber.Of(said)==want,$"The number in “{said}”: {ThatNumber.Of(said)??"none"}, wanted {want??"none"}");
+foreach(var (text,want) in new(string,string?)[]{("$1,299.99","$1,299.99"),("Total: €49","€49"),("49,90 €","€49.90"),("1.234,56 €","€1234.56"),("5 miles","5 miles"),("128","128"),("Price 20 USD","$20"),
+    ("12/30/2026",null),("4:24 PM",null),("555-0199",null),("4242424242424242",null),("$20 and $30",null),("Order 3 of 7",null),("Version 1.2.3",null),("€1.234",null),("20% off",null),("Submit",null),("",null)})
+    Check(ThatNumber.In(text)==want,$"The number on the screen in “{text}”: {ThatNumber.In(text)??"none"}, wanted {want??"none"}");
 
 // The time the rules take, after the first question.
 var clock=Stopwatch.StartNew();const int rounds=300;

@@ -15,7 +15,7 @@ internal static class QuickAnswer
     {
         if(cmd.Length is 0 or >160 || cmd.IndexOfAny(['\n','\r'])>=0)return null;
         cmd=Tidy(cmd);
-        return QuickDates.Read(cmd,utc,here,shown)??QuickNumbers.Convert(cmd)??QuickNumbers.Calculate(cmd)??WordMeanings.Spell(cmd)??WordMeanings.Read(cmd);
+        return QuickDates.Read(cmd,utc,here,shown)??QuickNumbers.Convert(QuickSums.Reworded(cmd))??QuickSums.Read(cmd)??QuickNumbers.Calculate(cmd)??WordMeanings.Spell(cmd)??WordMeanings.Read(cmd);
     }
     /// <summary>The question without the words around it: "hey, could you please tell me what's 5 plus 5" is "what's 5 plus 5".</summary>
     internal static string Tidy(string cmd)
@@ -49,7 +49,7 @@ internal static class QuickAnswer
         return m.Groups["d"].Success?"space "+m.Groups["d"].Value.ToUpperInvariant():"space";
     }
     /// <summary>All that can be answered without a model, so nothing is prepared for it while the person still talks.</summary>
-    internal static bool Knows(string cmd)=>Read(cmd,DateTime.UtcNow,TimeZoneInfo.Utc,CultureInfo.InvariantCulture)!=null || Machine(cmd)!=null || PageAnswer.Read(cmd)!=null || CalendarAnswer.Read(cmd)!=null || ListAsk.Read(cmd)!=null || QuickPc.Read(cmd)!=null || QuickPage.Read(cmd,DateTime.Now)!=null;
+    internal static bool Knows(string cmd)=>Read(cmd,DateTime.UtcNow,TimeZoneInfo.Utc,CultureInfo.InvariantCulture)!=null || Machine(cmd)!=null || ThatNumber.Asks(cmd) || PageAnswer.Read(cmd)!=null || CalendarAnswer.Read(cmd)!=null || ListAsk.Read(cmd)!=null || QuickPc.Read(cmd)!=null || QuickPage.Read(cmd,DateTime.Now)!=null;
 
     internal static string Battery(string asked,bool present,float level,bool plugged,int secondsLeft)
     {

@@ -32,18 +32,18 @@ internal static class QuickPlaces
         "America/Detroit:detroit,michigan|America/Indiana/Indianapolis:indianapolis,indiana|America/Kentucky/Louisville:louisville|"+
         "America/Chicago:chicago,illinois,houston,dallas,austin,san antonio,fort worth,new orleans,louisiana,memphis,nashville,minneapolis,minnesota,milwaukee,wisconsin,st louis,st. louis,saint louis,missouri,kansas city,oklahoma,oklahoma city,tulsa,iowa,des moines,omaha,arkansas,little rock,alabama,birmingham,mississippi|"+
         "America/Denver:denver,colorado,utah,salt lake city,new mexico,albuquerque,santa fe,wyoming,montana,el paso|America/Boise:boise|America/Phoenix:phoenix,arizona,tucson,scottsdale|"+
-        "America/Los_Angeles:los angeles,la=Los Angeles,l.a.=Los Angeles,california,san francisco,san diego,san jose california=San Jose,sacramento,oakland,silicon valley,hollywood,las vegas,vegas,nevada,seattle,washington state,portland|"+
+        "America/Los_Angeles:los angeles,la=Los Angeles,l.a.=Los Angeles,california,san francisco,san diego,san jose california=San Jose,sacramento,oakland,silicon valley,hollywood,las vegas,vegas,nevada,reno,seattle,washington state,portland|"+
         "America/Anchorage:alaska,anchorage|America/Puerto_Rico:puerto rico,san juan|America/Toronto:toronto,ontario,ottawa,montreal,quebec|America/Winnipeg:winnipeg,manitoba|America/Regina:saskatchewan,regina|"+
         "America/Edmonton:calgary,edmonton,alberta|America/Vancouver:vancouver,british columbia|America/Halifax:halifax,nova scotia|America/St_Johns:newfoundland|"+
         "America/Mexico_City:mexico city,guadalajara,monterrey|America/Cancun:cancun|America/Tijuana:tijuana|America/Havana:cuba,havana|America/Jamaica:jamaica,kingston|America/Nassau:bahamas=the Bahamas,the bahamas=the Bahamas|America/Santo_Domingo:dominican republic=the Dominican Republic,santo domingo|"+
         "America/Guatemala:guatemala|America/Costa_Rica:costa rica|America/Panama:panama|America/El_Salvador:el salvador|America/Tegucigalpa:honduras|America/Managua:nicaragua|America/Bogota:colombia,bogota,medellin|America/Caracas:venezuela,caracas|"+
         "America/Lima:peru,lima|America/Guayaquil:ecuador,quito|America/La_Paz:bolivia|America/Santiago:chile,santiago|America/Argentina/Buenos_Aires:argentina,buenos aires|America/Montevideo:uruguay|America/Asuncion:paraguay|America/Sao_Paulo:sao paulo,são paulo,rio de janeiro,rio,brasilia|"+
-        "Etc/UTC:utc=UTC,gmt=GMT,greenwich mean time,zulu";
+        "Etc/UTC:utc=UTC,gmt=GMT,greenwich,greenwich mean time,zulu";
     static readonly Dictionary<string,(string Zone,string Name)> Places=Read(List);
     // Said about a clock and not about a place.
     static readonly Dictionary<string,(string Zone,string Name)> Clocks=Read(
         "America/New_York:eastern=Eastern,east coast=the East Coast,the east coast=the East Coast,est=Eastern,edt=Eastern,et=Eastern|America/Chicago:central=Central,cst=Central,cdt=Central,ct=Central|"+
-        "America/Denver:mountain=Mountain,mst=Mountain,mdt=Mountain|America/Los_Angeles:pacific=Pacific,west coast=the West Coast,the west coast=the West Coast,pst=Pacific,pdt=Pacific,pt=Pacific|Europe/Paris:cet=Central European,cest=Central European,central european=Central European|Asia/Tokyo:jst=Japan|Asia/Kolkata:ist=India");
+        "America/Denver:mountain=Mountain,mst=Mountain,mdt=Mountain|America/Los_Angeles:pacific=Pacific,west coast=the West Coast,the west coast=the West Coast,pacific coast=the Pacific Coast,the pacific coast=the Pacific Coast,pst=Pacific,pdt=Pacific,pt=Pacific|Europe/Paris:cet=Central European,cest=Central European,central european=Central European|Asia/Tokyo:jst=Japan|Asia/Kolkata:ist=India");
     // One country, several clocks. Two well-known cities answer it.
     static readonly Dictionary<string,(string Name,string[] Cities)> Wide=new(){
         ["usa"]=("The US",["new york","los angeles"]),["us"]=("The US",["new york","los angeles"]),["united states"]=("The US",["new york","los angeles"]),["america"]=("The US",["new york","los angeles"]),

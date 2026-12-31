@@ -12,19 +12,42 @@ namespace DrewOrbit;
 /// <summary>Answers short everyday questions at once. Null means another route may know it.</summary>
 public partial class Popup
 {
-    static readonly BoundedReader pageTexts=new(),calendarNames=new();
+    static readonly BoundedReader numberTexts=new(),pageTexts=new(),calendarNames=new();
 
     async Task<string?> QuickAnswerTurn(string q,IntPtr target,CancellationToken token)
     {
         string cmd=Actions.CommandText(q);
         if(ReadyAnswer(cmd) is string known){
+            Remember(known);
             voice.QuickSound=()=>Flow(phrase,"first sound of a quick answer");
             voice.QuickReply=Voice.PrepareSpeech(known);return known;
         }
+        if(ThatNumber.Asks(cmd))return await ThatTurn(q,cmd,target,token);
         if(CalendarAnswer.Read(cmd) is string day)return await CalendarTurn(q,day,target,token);
         if(PageAnswer.Read(cmd) is {} wanted)return await PageAnswerTurn(q,wanted,token);
         if(await QuickDoTurn(q,cmd,target,token) is not string done)return null;
         voice.QuickReply=Voice.PrepareSpeech(done);return done;
+    }
+    // Only the number of the last answer, only in memory, and only for a few minutes.
+    (string Number,long At)? lastNumber;
+    void Remember(string answer){if(ThatNumber.Of(answer) is string number)lastNumber=(number,Now);}
+    /// <summary>"What's 15 percent of that": the last answer, what is selected or what the mouse points at. The answer says which number was used.</summary>
+    async Task<string?> ThatTurn(string q,string cmd,IntPtr target,CancellationToken token)
+    {
+        string? last=lastNumber is {} l && Now-l.At<180000?l.Number:null,number=ThatNumber.Points(cmd)?null:last;
+        if(number==null){
+            var point=Desktop.PointNow();
+            number=await numberTexts.TryRead(ct=>{
+                try{if(ThatNumber.In(ScreenText.Selection(target,ct)) is string marked)return marked;}catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){}
+                try{return point!=null?ThatNumber.In(Desktop.VisibleLabel(point,ct))??"":"";}catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){return "";}
+            },TimeSpan.FromSeconds(2),token);
+            if(number is null or "")number=last;else windowsPrivate=true; // It came from the person's screen.
+        }
+        if(number==null)return "Which number do you mean? Say it, or point at it and ask again.";
+        var (answer,page,missing)=ThatNumber.Work(cmd,number);
+        if(page!=null){var rate=await PageAnswerTurn(q,page,token);Remember(rate);return rate;}
+        if(answer==null)return missing;
+        Remember(answer);voice.QuickReply=Voice.PrepareSpeech(answer);return answer;
     }
     static string? ReadyAnswer(string cmd)=>QuickAnswer.Read(cmd,DateTime.UtcNow,TimeZoneInfo.Local,CultureInfo.CurrentCulture)??(QuickAnswer.Machine(cmd) is string part?Machine(part):null);
     // Called when the person pauses. Making the voice takes longest, so it starts here. Silent until the turn is over.

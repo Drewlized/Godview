@@ -22,7 +22,7 @@ string? Answer(string q)
 {
     string cmd=(string)Call("Actions","CommandText",q)!;
     return Call("QuickAnswer","Read",cmd,DateTime.UtcNow,TimeZoneInfo.Local,CultureInfo.InvariantCulture) as string??
-        (Call("QuickAnswer","Machine",cmd) is string pc?"[pc "+pc+"]":Call("CalendarAnswer","Read",cmd) is string day?"[calendar "+day+"]":Call("PageAnswer","Read",cmd) is {} page?"[page "+page.GetType().GetProperty("Search",BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public)!.GetValue(page)+"]":(Call("ListAsk","Read",cmd)??Call("QuickPc","Read",cmd)??Call("QuickPage","Read",cmd,DateTime.Now))?.ToString());
+        (Call("ThatNumber","Asks",cmd) is true?"[that]":Call("QuickAnswer","Machine",cmd) is string pc?"[pc "+pc+"]":Call("CalendarAnswer","Read",cmd) is string day?"[calendar "+day+"]":Call("PageAnswer","Read",cmd) is {} page?"[page "+page.GetType().GetProperty("Search",BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public)!.GetValue(page)+"]":(Call("ListAsk","Read",cmd)??Call("QuickPc","Read",cmd)??Call("QuickPage","Read",cmd,DateTime.Now))?.ToString());
 }
 string? Earlier(string q)
 {
@@ -43,7 +43,7 @@ string? Earlier(string q)
     return null;
 }
 string[] questions=args.Length>1?File.ReadAllLines(args[1]):["what time is it","what time is it in Tokyo?","what's the time in tokyo and london","if it's eight pm here what time is it in Paris","what's the time difference with India","what day is july 4th","how many days until Christmas","how long until 5 pm","when is Easter",
-    "what's 12 times 5","What's 15% of 80?","what's 3.5 plus 2.25","twenty bucks plus five dollars and fifty cents","what's 20 percent off 45 dollars","split 90 dollars between 4 people","what's the square root of 144","add 15 and 27","subtract 5 from 20","what's the average of 4, 8 and 15",
+    "what's 12 times 5","what's 15 percent of that","double that","convert this to euros","split that four ways","round that to two decimals","split 86 dollars four ways","how long until five","in tokyo, what time is it","What's 15% of 80?","what's 3.5 plus 2.25","twenty bucks plus five dollars and fifty cents","what's 20 percent off 45 dollars","split 90 dollars between 4 people","what's the square root of 144","add 15 and 27","subtract 5 from 20","what's the average of 4, 8 and 15",
     "convert 5 miles to kilometers","how many ounces in a pound","5 foot 10 in centimeters","what's 70 fahrenheit in celsius","how many minutes in an hour and a half","spell necessary","how do you spell New York","define ephemeral","what does ubiquitous mean",
     "how much battery do I have left","is my laptop charging","how much space do I have left","how much space is on drive d","what's on my calendar today","when is my next meeting","what's the weather","will it rain tomorrow in Seattle","do I need an umbrella today",
     "what's the score of the Lakers game","did the Lakers win last night","how much is 100 dollars in euros","please tell me what's 15 percent of 80","hey, can you spell rhythm for me?",

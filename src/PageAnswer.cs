@@ -161,7 +161,7 @@ internal sealed record PageAnswer(string Kind,string Search,string Place="",stri
         return used.Length>0 && used.All(there.Contains)?s:null;
     }
     internal string Sorry=>Kind switch{"weather"=>"The weather is open in your browser. I couldn’t read it for certain, so please look there.",
-        "score"=>"The score is open in your browser. I couldn’t read it for certain, so please look there.","stock"=>"The price is open in your browser. I couldn’t read it for certain, so please look there.",_=>"The exchange rate is open in your browser. I couldn’t read it for certain, so please look there."};
+        "score"=>"The score is open in your browser. I couldn’t read it for certain, so please look there.","stock"=>"The price is open in your browser. I couldn’t read it for certain, so please look there.",_=>"I don’t know today’s rate for certain, so I won’t guess. The search for it is open in your browser."};
     static string Title(string s)=>QuickPlaces.Find(s,out _,out _) is [var p]?p.Name:string.Join(" ",s.Split(' ').Select(w=>w.Length==0?w:char.ToUpperInvariant(w[0])+w[1..]));
 }
 

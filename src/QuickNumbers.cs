@@ -207,6 +207,18 @@ internal static class QuickNumbers
         return Regex.Matches(s,@"\d[\d,]*\d(?:\.\d+)?|\d(?:\.\d+)?|\.\d+|[a-z']+|[^\s\w]",Opt).Select(m=>m.Value).Where(x=>x!=",").ToList();
     }
 
+    /// <summary>What a number or a sum comes to. Said is the sum in words, empty for a plain number.</summary>
+    internal static (decimal N,string Coin,string Said)? Value(string text)
+    {
+        if(Plain(text) is {} plain)return (plain.N,plain.Coin,"");
+        string body=Lead.Replace(text.Trim(),"",1);
+        if(NotSums.Contains(body.Replace(" ","")))return null;
+        var sum=new Sum{W=Split(body)};
+        if(sum.W.Count is 0 or >40)return null;
+        var v=sum.All();
+        return sum.Failed || sum.Zero || !sum.Worked || sum.Huge!=null || v.Percent || sum.I!=sum.W.Count?null:(v.N,sum.Coin,Said(sum));
+    }
+    internal static bool IsUnit(string word)=>Units.ContainsKey(word);
     internal static string? Calculate(string cmd)
     {
         string s=cmd.Trim().ToLowerInvariant().Replace('’','\'').Replace('−','-').Replace('–','-');

@@ -8,7 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs"/>
-    <Compile Include="$(Godview)/src/QuickAnswer.cs;$(Godview)/src/QuickNumbers.cs;$(Godview)/src/QuickDates.cs;$(Godview)/src/QuickPlaces.cs;$(Godview)/src/WordMeanings.cs;$(Godview)/src/PageAnswer.cs;$(Godview)/src/QuickWords.cs;$(Godview)/src/QuickLists.cs;$(Godview)/src/SecretRule.cs;$(Godview)/src/PrivateText.cs;$(Godview)/src/QuickPc.cs;$(Godview)/src/QuickPages.cs;$(Godview)/src/QuickSearches.cs;$(Godview)/src/QuickFree.cs;$(Godview)/src/Told.cs;$(Godview)/src/Asked.cs;$(Godview)/src/Meanings.cs;$(Godview)/src/QuickAsked.cs"/>
+    <Compile Include="$(Godview)/src/QuickAnswer.cs;$(Godview)/src/QuickSums.cs;$(Godview)/src/QuickClock.cs;$(Godview)/src/QuickNumbers.cs;$(Godview)/src/QuickDates.cs;$(Godview)/src/QuickPlaces.cs;$(Godview)/src/WordMeanings.cs;$(Godview)/src/PageAnswer.cs;$(Godview)/src/QuickWords.cs;$(Godview)/src/QuickLists.cs;$(Godview)/src/SecretRule.cs;$(Godview)/src/PrivateText.cs;$(Godview)/src/QuickPc.cs;$(Godview)/src/QuickPages.cs;$(Godview)/src/QuickSearches.cs;$(Godview)/src/QuickFree.cs;$(Godview)/src/Told.cs;$(Godview)/src/Asked.cs;$(Godview)/src/Meanings.cs;$(Godview)/src/QuickAsked.cs"/>
     <EmbeddedResource Include="$(Godview)/src/words.br" LogicalName="words.br"/>
   </ItemGroup>
 </Project>
