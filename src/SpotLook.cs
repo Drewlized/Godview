@@ -21,24 +21,34 @@ internal static partial class SmallIcon{
         return said.Success && said.Groups[1].Value.Contains(named,StringComparison.OrdinalIgnoreCase)?said.Groups[1].Value:named;
     }
     static readonly Size Part=new(320,180),Icon=new(32,32);
-    internal static async Task<Proposal?> Find(Brain brain,IntPtr h,string goal,string picture,SeenControls seen,CancellationToken token){
+    // Steps that don't need each other run at the same time. A test switches it off to compare.
+    internal static bool Together=true;
+    // Words is the look for the same name in the text of the window. It goes first: the mouse rests nowhere before it has ended.
+    internal static async Task<Proposal?> Find(Brain brain,IntPtr h,string goal,string picture,SeenControls seen,CancellationToken token,Task<Proposal?>? words=null){
         string named=Named(goal);
         if(named=="" || brain.Online!=null)return null;
         try{
             using var limit=CancellationTokenSource.CreateLinkedTokenSource(token);limit.CancelAfter(TimeSpan.FromSeconds(45));
+            async Task Alone(){if(words!=null && await words.WaitAsync(limit.Token)!=null)throw new OperationCanceledException();}
             if(Placed(goal) is {} said)return Meant(said,h,Environment.TickCount64) is {} place?await Beside(brain,h,place,picture,limit.Token):
                 new("stop",$"Which icon do you mean {said.Where} {said.Words}? Say what it shows, such as “the star {said.Where} {said.Words}”.",0,0);
             // Icons need a picture. Everything with a name is settled without one, in a fraction of the time.
             var list=seen.Items.Where(c=>c.Kind!="Text" && c.Name.Trim().Length>0).ToArray();
+            // One picture for every look, so they all show the same moment.
+            string full="";
+            Task<(List<Rectangle>,Size,string)> Copied()=>Task.Run(()=>{full=Operator.Capture(h,true);var sheet=Sheet(full);Took.Note("sheet of icons made");return sheet;},limit.Token);
+            var ahead=Together?Copied():null;_=ahead?.ContinueWith(t=>t.Exception,TaskScheduler.Default);
             string names=string.Join("\n",list.Select((c,i)=>$"{i+1} {c.Kind} {c.Name.ReplaceLineEndings(" ")}"));
             if(list.Length is >0 and <=400 && names.Length<=9000 && int.TryParse(await brain.Short(Pick(names,named),null,PickGrammar,6,limit.Token,PickRules),out int n) && n<=list.Length)
                 return new Proposal("click",list[n-1].Id.ToString(),0,0){View=seen.View,Seen=list[n-1].Name.Trim()};
-            // One picture for every look, so they all show the same moment.
-            string full=await Task.Run(()=>Operator.Capture(h,true),limit.Token);
-            var search=await Search(brain,h,goal,named,full,picture,limit.Token);
+            Took.Note("names compared");
+            var sheet=await (ahead??Copied());
+            var search=await Search(brain,h,goal,named,full,picture,limit.Token,sheet);
+            Took.Note("icon found or not");
             if(search.Control!="")return new Proposal("click",search.Control,0,0);
             if(search.Best is not {} found){
                 // The program may say itself what it is.
+                await Alone();
                 foreach(var one in search.Tried){
                     string hint=await Desktop.Hint(h,one.At.X,one.At.Y,limit.Token);
                     // With more words in it than the name, the person hears them and decides. What the picture showed counts too.
@@ -50,9 +60,12 @@ internal static partial class SmallIcon{
                 var near=search.Tried.FirstOrDefault(t=>t.Shows!="");
                 return new("stop",near.Shows is {Length:>0} shows?Unsure(named,shows):$"I can’t see the {named} {(search.Tried.Count>0?"clearly ":"")}in this window.",0,0);
             }
+            // The words around it are needed next. Reading them doesn't have to wait for the last look.
+            if(Together)_=Task.Run(()=>Desktop.ReadAhead(full,found.At.X,found.At.Y,token),token).ContinueWith(t=>t.Exception,TaskScheduler.Default);
             bool sure=Harmless(named,found.Shows);
             // The same drawing elsewhere, such as on every row, or another icon that fits as well. Then the person decides.
             bool several=(await Twins(brain,full,found.At,named,limit.Token)).Count>0 || sure && await Another(brain,full,picture,search.Icons,found,named,limit.Token);
+            await Alone();Took.Note("second one looked for");
             if(several)Remember(named,h,Environment.TickCount64);
             // The picture that was judged goes along, so that the click can tell when the spot has changed since.
             return new Proposal("click","",found.At.X,found.At.Y){Image=full,Seen=named,Sure=sure && !several,Several=several};
@@ -61,10 +74,10 @@ internal static partial class SmallIcon{
     readonly record struct Seen((int X,int Y) At,string Shows,bool Fits,bool Maybe);
     // Best is what was asked for, when it was found. Tried are the spots that didn't convince.
     sealed record Searched(Seen? Best,List<Seen> Tried,List<Rectangle> Icons,string Control="");
-    static async Task<Searched> Search(Brain brain,IntPtr h,string goal,string named,string full,string shown,CancellationToken token){
+    static async Task<Searched> Search(Brain brain,IntPtr h,string goal,string named,string full,string shown,CancellationToken token,(List<Rectangle>,Size,string)? made=null){
         var tried=new List<Seen>();
         // All small icons side by side and enlarged. That is a much smaller picture than the window, and the model finds more in it.
-        var (icons,window,sheet)=await Task.Run(()=>Sheet(full),token);
+        var (icons,window,sheet)=made??await Task.Run(()=>Sheet(full),token);
         if(sheet!="" && await Look(brain,sheet,named,token) is {} on && Under(on,icons.Count) is >=0 and var number){
             var at=Thousandths(window,icons[number]);
             if(goal!="" && await Task.Run(()=>Desktop.GroundPoint(h,at.X,at.Y,goal),token) is {Length:>0} id)return new(null,tried,icons,id);

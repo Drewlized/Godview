@@ -57,11 +57,11 @@ internal static class ScreenText
     }
     internal static async Task<(string text,int x,int y)> Read(string encoded,string label,CancellationToken token=default)=>
         (await ReadAll(encoded,label,token).ConfigureAwait(false)).Found;
-    static async Task<((string text,int x,int y) Found,System.Drawing.RectangleF[]? Twins)> ReadAll(string encoded,string label,CancellationToken token){
+    static async Task<((string text,int x,int y) Found,System.Drawing.RectangleF[]? Twins)> ReadAll(string encoded,string label,CancellationToken token,List<DetailReader.Word>? all=null){
         token.ThrowIfCancellationRequested();
         using var bytes=new MemoryStream(Convert.FromBase64String(encoded));
         using var frame=new System.Drawing.Bitmap(bytes);
-        var result=await DetailReader.Read(frame,label,token).ConfigureAwait(false);
+        var result=await DetailReader.Read(frame,label,token,false,all).ConfigureAwait(false);
         if(label.Length<2 && string.IsNullOrWhiteSpace(result.Text))
             result=await DetailReader.Read(frame,label,token,true).ConfigureAwait(false);
         return (result.Normalized(frame.Size),result.Twins);
@@ -72,13 +72,16 @@ internal static class ScreenText
         try{
             image=Operator.Capture(h,true);
             using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);deadline.CancelAfter(3600);
-            var (result,twins)=await ReadAll(image,label,deadline.Token).WaitAsync(deadline.Token);
+            var all=new List<DetailReader.Word>();
+            var (result,twins)=await ReadAll(image,label,deadline.Token,all).WaitAsync(deadline.Token);
             if(result.x==-2){
                 if(twins==null || Desktop.SettleText(h,goal,label,twins) is not {} spot)return new Proposal("stop","I see “"+label+"” in more than one place. Point at the one you want and say “click this”.",0,0);
                 result=(result.text,spot.X,spot.Y);
             }
             if(result.x<0)return null;
             var id=Desktop.GroundPoint(h,result.x,result.y,goal);
+            // The press reads the same picture again when nothing has changed. A second place ends the reading early.
+            if(id=="" && twins==null)Desktop.WordsOfWindow=(image,all);
             return id!=""?new Proposal("click",id,0,0):new Proposal("click","",result.x,result.y){Image=image};
         }catch(Exception)when(!token.IsCancellationRequested){return null;}
     }

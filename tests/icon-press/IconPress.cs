@@ -96,6 +96,8 @@ static class IconPress{
     sealed class Drawn:WF.Form{
         readonly string orders,heard;readonly WF.Form cover=new(){FormBorderStyle=WF.FormBorderStyle.None,TopMost=true,ShowInTaskbar=false,StartPosition=WF.FormStartPosition.Manual,BackColor=Color.Beige};
         readonly WF.ToolTip tip=new(){InitialDelay=400,ReshowDelay=300};
+        static readonly bool Timed=Environment.GetEnvironmentVariable("ICON_SPEED")=="1";
+        static readonly Rectangle Library=new(700,560,70,24);
         bool swapped,risky,open;int done;
         (string Name,Rectangle Box)[] Icons=>[(swapped?"house":"moon",new(612,84,20,20)),("bug",new(644,84,20,20)),("flag",new(676,84,20,20)),(swapped?"moon":"house",new(12,300,20,20)),
             ("gear",new(ClientSize.Width-34,ClientSize.Height-34,20,20)),("star",new(300,420,20,20)),("star",new(Wide?ClientSize.Width-300:300,460,20,20)),("star",new(300,500,20,20)),("trash can",new(900,84,20,20))];
@@ -103,6 +105,9 @@ static class IconPress{
             this.orders=orders;this.heard=heard;Text="Made-up drawing";StartPosition=WF.FormStartPosition.Manual;var area=WF.Screen.PrimaryScreen!.WorkingArea;
             Bounds=Wide?area:new(area.X+60,area.Y+60,Math.Min(1700,area.Width-90),Math.Min(900,area.Height-90));BackColor=Color.WhiteSmoke;DoubleBuffered=true;ResizeRedraw=true;
             MouseMove+=(_,e)=>{string says=Icons.FirstOrDefault(i=>i.Box.Contains(e.Location)).Name switch{"flag" => "Flag Tool: Marks a place","bug" => "Delete layer","house" => "Build house","" or null => "",var other=>"Some tool"};if(says!=tip.GetToolTip(this))tip.SetToolTip(this,says);};
+            if(Timed)foreach(var (says,i) in new[]{"Preview","Bold","Export","Zoom level"}.Select((s,i)=>(s,i))){
+                var button=new WF.Button{Text=says,Bounds=new(60+i*130,180,120,32)};button.Click+=(_,_)=>{Say("press "+says.ToLowerInvariant());open=!open;Invalidate();};Controls.Add(button);
+            }
             var timer=new WF.Timer{Interval=40,Enabled=true};timer.Tick+=(_,_)=>Listen();
         }
         void Say(string text){
@@ -124,9 +129,10 @@ static class IconPress{
             if(open)g.FillRectangle(Brushes.LightSteelBlue,500,250,300,200); // What an icon opens, so a press can be seen.
             // Rows with a word, so that one of several can be picked by what stands beside it.
             for(int i=0;i<3;i++)g.DrawString(new[]{"Report","Letter","Invoice"}[i],new Font("Segoe UI",11),Brushes.Black,120,420+i*40);
+            if(Timed)g.DrawString("Library",new Font("Segoe UI",11),Brushes.Black,Library.Location);
             if(risky)g.DrawString("Delete",new Font("Segoe UI",11),Brushes.Black,566-14,82);
         }
-        protected override void OnMouseDown(WF.MouseEventArgs e){var (on,at)=Icons.FirstOrDefault(i=>i.Box.Contains(e.Location));Say($"at {at.X} {at.Y}\npress {on??"nothing"}");if(on!=null){open=!open;Invalidate();}}
+        protected override void OnMouseDown(WF.MouseEventArgs e){var (on,at)=Icons.FirstOrDefault(i=>i.Box.Contains(e.Location));if(on==null && Timed && Library.Contains(e.Location))on="library";Say($"at {at.X} {at.Y}\npress {on??"nothing"}");if(on!=null){open=!open;Invalidate();}}
     }
 }
 static class MadeUpModel{
@@ -134,7 +140,15 @@ static class MadeUpModel{
     internal static string? Says; // What it calls every icon, when a test sets it.
     static Color? Ink(string text)=>IconPress.Inks.Where(i=>text.Contains(i.Name,StringComparison.OrdinalIgnoreCase)).Select(i=>(Color?)i.Ink).FirstOrDefault();
     static bool Near(Color a,Color b)=>Math.Abs(a.R-b.R)+Math.Abs(a.G-b.G)+Math.Abs(a.B-b.B)<48;
-    internal static Task<string> Answer(string question,string? picture,string grammar){
+    static readonly Dictionary<string,string> known=[];
+    // For the time measurement every answer takes as long as on a graphics card, about: 300 ms with a picture, 120 without.
+    internal static async Task<string> Answer(string question,string? picture,string grammar){
+        if(Environment.GetEnvironmentVariable("ICON_SPEED")!="1")return await Look(question,picture,grammar);
+        string key=question+grammar+picture;string? answer;lock(known)known.TryGetValue(key,out answer);
+        if(answer==null){answer=await Task.Run(()=>Look(question,picture,grammar));lock(known)known[key]=answer;}
+        await Task.Delay(picture==null?120:300);return answer;
+    }
+    static Task<string> Look(string question,string? picture,string grammar){
         if(picture==null)return Task.FromResult(grammar==SmallIcon.YesNo?(Odd?"no":Says!=null || IconPress.Inks.Any(i=>Regex.Matches(question,Regex.Escape(i.Name)).Count>1)?"yes":"no"):"none");
         using var bytes=new MemoryStream(Convert.FromBase64String(picture));using var all=new Bitmap(bytes);
         if(grammar.Contains("point_2d")){

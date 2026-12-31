@@ -1609,7 +1609,9 @@ public partial class Popup : Window
             if(act=="click" && value.Length==0){
                 if(evidence!=null)return "I stopped before an unverified draft action. Please review the draft.";
                 Flow(traceId,"picture spot reading");
+                Took.Note("click planned");
                 var spot=await Task.Run(()=>Desktop.ReadSpot(h,x,y,goal,token),token);
+                Took.Note("spot read");
                 token.ThrowIfCancellationRequested();
                 if(spot.Problem!=null)return "Stopped · "+spot.Problem;
                 idle.RequireUnchanged();
@@ -1630,7 +1632,10 @@ public partial class Popup : Window
                 var change=PictureProof.Change.None;
                 using(await ClearView.Begin(this,h,token))
                     await Task.Run(()=>{
-                        var witness=Desktop.Watch(h,token);
+                        // Without a question in between, the picture that was read is the first of the two.
+                        long since=Environment.TickCount64-spot.At;
+                        if(SmallIcon.Together && plain && since<120)token.WaitHandle.WaitOne((int)(120-since));
+                        var witness=Desktop.Watch(h,token,SmallIcon.Together && plain?spot.Image:null);Took.Note("window watched");
                         Desktop.ClickSpot(h,spot,token,RequireReadyToDispatch);
                         change=Desktop.SeeChange(h,witness,x,y,token);
                     },token);
