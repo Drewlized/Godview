@@ -144,13 +144,29 @@ void Exact(){
         Is(most.Contains("No. of albums: highest is The Long Name with 17") && !most.Contains("Buzz: highest"),"centered table: "+most.Replace('\n','/'));
         Is(ScreenDoubts.Any(bands,"what year did their song come out","It came out in 1976.") && !ScreenDoubts.Any(bands,"when did buzz get together","They got together in 1976."),"formed is not released");
         Is(ScreenQuestion.About("what did i spend the most on")!=ScreenQuestion.Sort.No && ScreenQuestion.About("what did i ask you")==ScreenQuestion.Sort.No,"what I spent can be on the screen");
+        // People side by side, each with three numbers. Each card is one row, and a table stays a table.
+        var people=Notes(new[]{("Ann Lee","Boss","12","3","9"),("Bo Kim","Cook","148","30","5"),("Cy Roe","Guard","7","8","4")}.SelectMany((r,n)=>new[]{At(r.Item1,60+n*300,100),At(r.Item2,60+n*300,124),
+            At("Message",50+n*300,160,"Button"),At("View",150+n*300,160,"Button"),At(r.Item3,60+n*300,220),At(r.Item4,130+n*300,220),At(r.Item5,200+n*300,220),At("Jobs",60+n*300,244),At("Days",130+n*300,244),At("Mails",200+n*300,244)}).ToArray()).Text();
+        Is(people.Contains("Bo Kim | Cook | (button) Message | (button) View | Jobs | 148 | Days | 30 | Mails | 5\n"),"cards of people: "+people.Replace('\n','/'));
         string shop=Notes(Enumerable.Range(0,5).SelectMany(n=>new[]{At("51"+n,60,100+n*36),At("Item "+n,220,100+n*36),At("Sent",380,100+n*36),At("$"+n+"0.00",540,100+n*36)}).ToArray()).Text();
         Is(shop.Contains("512 | Item 2 | Sent | $20.00\n"),"a table is no row of cards: "+shop.Replace('\n','/'));
+        // A month. Each day says what is on.
+        string month=Notes(Enumerable.Range(0,28).Select(d=>At((d+1).ToString(),40+d%7*130,100+d/7*90)).Concat([At("Call Ann",40,130),At("Freeze",430,220),At("Demo",820,310)]).ToArray()).Text();
+        Is(month.Contains("\n1 | Call Ann\n") && month.Contains("\n11 | Freeze\n") && month.Contains("\n21 | Demo\n") && month.Contains("\n12\n"),"a month day by day: "+month.Replace('\n','/'));
+        // The numbers at the right of their cells, in the middle, or in a way that doesn't tell where a cell begins.
+        string Days(Func<int,int> at,int entry)=>Notes(Enumerable.Range(0,28).Select(d=>At((d+1).ToString(),40+d%7*130+at((d+1).ToString().Length*8),100+d/7*120)).Concat([At("Dentist",40+entry+2*130,125),At("Lunch",40+entry+3*130,125),At("Anna",40+entry+4*130,245)]).ToArray()).Text();
+        foreach(var (shown,name) in new[]{(Days(w=>122-w,4),"right"),(Days(w=>65-w/2,4),"middle"),(Days(w=>6,4),"left")})
+            Is(shown.Contains("\n3 | Dentist\n") && shown.Contains("\n4 | Lunch\n") && shown.Contains("\n12 | Anna\n"),"the numbers at the "+name+": "+shown.Replace('\n','/'));
+        Is(Days(w=>104,-4) is var vague && !vague.Contains("2 | Dentist\n") && !vague.Contains("3 | Dentist\n"),"no day when it isn't clear: "+vague.Replace('\n','/'));
+        ScreenNotes teams=Notes(new[]{("Lions","Won","Lost","12","5"),("Bears","Won","Lost","9","8")}.SelectMany((r,n)=>new[]{At(r.Item1,40+n*400,100),At(r.Item2,40+n*400,126),At(r.Item3,160+n*400,126),At(r.Item4,40+n*400,152),At(r.Item5,160+n*400,152)}).Concat([At("Home",40,178),At("Away",160,178)]).ToArray());
+        Is(!teams.Text().Contains("Home | 12") && !teams.Text().Contains("Away | 5"),"names above and below the numbers: "+teams.Text().Replace('\n','/'));
         string pick=Notes(Enumerable.Range(0,28).Select(d=>At((d+1).ToString(),40+d%7*60,100+d/7*30)).ToArray()).Text();
         Is(pick.Contains("1 | 2 | 3 | 4 | 5 | 6 | 7\n"),"a small month to pick from stays short");
         // A list with its dates at the far right, and more text of another kind below it.
         string todo=Notes(Enumerable.Range(0,6).SelectMany(n=>new[]{At("Job "+"abcdef"[n]+" to do",60,100+n*34),At("May 0"+(n+2),700,100+n*34)}).Concat([At("+ Add",690,60,"Button"),At("Activity",40,340),At("Ann finished the first job",60,380),At("Bo wrote a longer remark about it",60,410),At("Cy left",60,440)]).ToArray()).Text();
         Is(todo.Contains("Job c to do | May 04\n"),"a list keeps its dates: "+todo.Replace('\n','/'));
+        string likes=Notes(At("1600",40,100),At("+55%",150,100),At("357",280,100),At("+12%",390,100),At("Users",40,126),At("Likes",280,126)).Text();
+        Is(likes.Contains("1600 | +55% | Users\n") && likes.Contains("357 | +12% | Likes\n"),"a number with its change and its name: "+likes.Replace('\n','/'));
         ScreenNotes boots=Notes(C("Text","Available colors",400,100,200,20),C("RadioButton","Green",400,130,80,20),C("RadioButton","Blue",490,130,80,20),C("Image","",40,100,300,300));
         Is(ScreenQuestion.First(boots,"what colors do they come in",null) is not ScreenQuestion.Ask{Crop:not null},"colors that stand there in words");
     }
