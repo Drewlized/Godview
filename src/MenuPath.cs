@@ -670,9 +670,19 @@ public static partial class Desktop
                 if(menu.Length>0)hits=menu;
                 hits=hits.OrderBy(p=>p.Rect.Width*p.Rect.Height).ToArray();
                 if(hits.Skip(1).All(p=>p.Rect.Contains(hits[0].Rect) || p.Rect==hits[0].Rect))return hits[0];
+                // Paint has "Zoom in" in its View tab and once more at the slider below. The menu or tab was named, not the slider.
+                if(need==3){
+                    var near=hits.Where(p=>!BesideSlider(p.Element)).ToArray();
+                    if(near.Length==1)return near[0];
+                }
                 several=true;return null;
             }
             return null;
+        }
+        static bool BesideSlider(AutomationElement a)
+        {
+            try{return TreeWalker.ControlViewWalker.GetParent(a)?.Current.ControlType is {} t && (t==ControlType.Slider || t==ControlType.StatusBar || t==ControlType.ScrollBar);}
+            catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return false;}
         }
         // One level further: "Zoom in" can be in the menu Zoom of the menu View.
         Part? Deeper(string said,Part[] seen)
