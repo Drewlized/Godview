@@ -35,6 +35,7 @@ internal sealed class Conversation
     readonly List<Thing> things=[];  // Last one first.
     readonly List<Step> steps=[];    // Last one first.
     nint frontBefore,frontAfter;     // The window in front around the last step that was about a window. 0 is not known yet.
+    const nint Nothing=-1;           // No window was in front then, so any window in front now came later.
     nint page;                       // The window in front after the last step of any kind.
     string choosing="";string[] offered=[];long choosingUntil; // "Notepad or Word?" was asked for this change.
 
@@ -63,11 +64,25 @@ internal sealed class Conversation
         page=after;choosing="";
         if(step.Thing is not {} t)return;
         // Scrolling or the volume says nothing about which window "it" is.
-        frontBefore=before;frontAfter=after;
+        // An app was opened, but its window isn't there yet: whatever is in front later came since. After a minimize or
+        // a close Windows brings the next window forward by itself a moment later, so then it stays unknown.
+        frontBefore=before;frontAfter=after==0 && !(step.Kind is "minimize" or "close")?Nothing:after;
         things.RemoveAll(x=>ReferenceEquals(x,t) || t.Window!=0 && x.Window==t.Window || t.Window==0 && x.Window==0 && Same(x.Name,t.Name));
         t.Time=step.Time;
         if(!(step.Kind=="close" && step.Done))things.Insert(0,t);
         if(things.Count>8)things.RemoveAt(8);
+    }
+    /// <summary>The window that is in front now, whenever that changes. An app that was opened shows its window a moment after
+    /// the answer. From then on a window that was there before is one the person went back to.</summary>
+    internal void Saw(nint front,Func<nint,Desktop.WindowFact?> read)
+    {
+        Thing? t;
+        lock(gate){if(front==0 || things.Count==0 || frontAfter==front || steps.Find(s=>s.Thing!=null)?.Kind is not ("open" or "show" or "restore"))return;t=things[0];}
+        if(t.Site!=null || read(front) is not {} f)return;
+        // Some apps show a small start window first, and close it when their real one is there.
+        nint was=t.Window;bool next=was==0 || was!=front && f.Process==t.Process && !(read(was) is {} old && t.Is(old));
+        if(!(next?Same(f.App,t.Name):t.Is(f)))return;
+        lock(gate)if(things.Count>0 && ReferenceEquals(things[0],t) && t.Window==was){if(next)t.Bind(f);frontAfter=front;}
     }
     /// <summary>The open question got its answer.</summary>
     internal void Answered(bool done,long now,nint before,nint after)
@@ -206,6 +221,7 @@ internal sealed class Conversation
         if(t.Window==0 && Seek(t,pc) is not {})return front!=null && front.Handle!=frontBefore && front.Handle!=frontAfter?(front,null):null;
         var fact=pc.Read(t.Window);
         if(fact==null || !t.Is(fact))return null; // It closed. Never use another window in its place.
+        if(front?.Handle==t.Window)frontAfter=t.Window;
         if(front==null || front.Handle==t.Window)return (fact,t);
         if(frontAfter==0 || frontAfter==t.Window && steps.FirstOrDefault()?.Kind=="minimize"){frontAfter=front.Handle;return (fact,t);}
         return front.Handle==frontAfter?(fact,t):(front,null);
@@ -213,7 +229,9 @@ internal sealed class Conversation
     // A launched app shows its window a moment later. A page opens in whichever browser is in front.
     static Desktop.WindowFact? Seek(Thing t,Pc pc)
     {
-        var found=t.Site!=null?pc.Front is {Browser:true} b?b:null:pc.Front is {} f && Same(f.App,t.Name)?f:pc.Find(t.Name);
+        Desktop.WindowFact? Named(string name)=>pc.Front is {} f && Same(f.App,name)?f:pc.Find(name);
+        // Every page of Settings is in the one window that is named only "Settings". A program such as "Java settings" goes first.
+        var found=t.Site!=null?pc.Front is {Browser:true} b?b:null:Named(t.Name)??(t.Name.EndsWith(" settings",StringComparison.OrdinalIgnoreCase)?Named("Settings"):null);
         if(found!=null)t.Bind(found);
         return found;
     }
@@ -268,6 +286,8 @@ internal sealed class Conversation
             return ([],"Which one do you mean, "+Either(others)+"?");
         }
         if(Subject(pc) is {} it)return ([it.Now],null);
+        // "This window" is the one that the person looks at. A page that is still on its way doesn't change that.
+        if(things.Count>0 && things[0].Window==0 && pc.Front!=null && Regex.IsMatch(word,"^this (?:window|app|program)$"))return null;
         return things.Count>0?([],Gone(things[0])):null;
     }
 

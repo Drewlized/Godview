@@ -13,12 +13,16 @@ internal static class NewParts{
         TextEdit.On|=File.Exists(Of("edit-text"));
         BeforeAfter.On|=File.Exists(Of("before-and-after"));
         LongerJobs.On|=File.Exists(Of("mouse-and-longer-jobs"));
+        Office.Microsoft|=File.Exists(Of("word-and-powerpoint"));
+        // This one is on until somebody switches it off.
+        Office.Libre&=!File.Exists(Of("libreoffice-off"));
     }
     // False when it could not be kept. It then counts only until Godview closes.
     internal static bool Save(){
         try{
             Keep("watch-for-something",Watch);Keep("edit-text",TextEdit.On);
             Keep("before-and-after",BeforeAfter.On);Keep("mouse-and-longer-jobs",LongerJobs.On);
+            Keep("word-and-powerpoint",Office.Microsoft);Keep("libreoffice-off",!Office.Libre);
             return true;
         }catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){return false;}
     }
@@ -31,11 +35,15 @@ public partial class Popup{
         Switch(EditTextSwitch,TextEdit.On,on=>TextEdit.On=on);
         Switch(BeforeAfterSwitch,BeforeAfter.On,on=>BeforeAfter.On=on);
         Switch(LongerJobsSwitch,LongerJobs.On,on=>LongerJobs.On=on);
+        Switch(LibreSwitch,Office.Libre,on=>Office.Libre=on);
+        Switch(OfficeSwitch,Office.Microsoft,on=>Office.Microsoft=on);
         // The same boxes, on the page "New abilities" of the settings panel.
         Add("Watch for something","Say “tell me when the download is done”. It looks only at what you name, for an hour at most, and keeps nothing.","watch(?:ing)?(?: for (?:something|things))?|(?:the )?watch for",WatchForSwitch);
         Add("Edit text by talking","Say “make the last sentence bold” or “replace blue with red”. “Undo that” takes it back.","edit(?:ing)? (?:my )?text(?: by (?:talking|voice))?|(?:text|voice) editing",EditTextSwitch);
         Add("Show before and after","When much text changes, you see the old and the new text for a moment. It needs “Edit text by talking”.","before and after|showing before and after",BeforeAfterSwitch);
         Add("Drag, draw and longer jobs","It may drag, double-click and draw, and work through up to 40 steps. Moving your mouse stops it.","drag(?:ging)?(?: and drawing)?|drawing|longer jobs|long jobs|double clicking",LongerJobsSwitch);
+        Add("LibreOffice","It works directly in your open document, sheet or presentation, and can bring tables and charts from one to the other. “Undo that” takes it back.","(?:working (?:directly )?in )?libre ?office",LibreSwitch);
+        Add("Word and PowerPoint","The same in Microsoft’s own programs. It has not been tried in the real ones yet.","(?:working (?:directly )?in )?(?:(?:microsoft )?word and power ?point|microsoft office)|working (?:directly )?in (?:word|power ?point|documents)",OfficeSwitch);
         void Add(string name,string sentence,string words,System.Windows.Controls.CheckBox box)=>
             NewAbilities.Add(new(name,sentence,words,()=>box.IsChecked==true,on=>box.IsChecked=on));
         void Switch(System.Windows.Controls.CheckBox box,bool on,Action<bool> set){

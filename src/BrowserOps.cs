@@ -40,6 +40,8 @@ public static partial class Desktop{
         var term=m.Groups[1].Value;
         // "Search how to report a lost card" asks the web, unless the person names this page.
         if(!Regex.IsMatch(cmd,@"(?i)\b(?:here|this|current)\b") && Actions.AsksWeb(term))return null;
+        // "Find my next appointment with Anna" and "find a recipe and send it" are not for the box on this page.
+        if(!Regex.IsMatch(cmd,@"(?i)\b(?:here|this (?:page|site|website|tab)|current)\b") && (PlainSpeech.Own(term) || !Regex.IsMatch(cmd,@"(?i)\bsearch(?: up)? for\b") && (PlainSpeech.ForTheWeb(term) || Regex.IsMatch(term,@"(?i)\b(?:music|songs?)\b(?! (?:videos?|store))"))))return null;
         if(Regex.IsMatch(term,@"(?i)\binstead of\b") && !Regex.IsMatch(term,"^(?:“[^“”]+”|\"[^\"]+\")$"))return null;
         return Actions.WithoutPlease(term);
     }
@@ -91,8 +93,15 @@ public static partial class Desktop{
     }
     static AutomationElement ReadingPage(IntPtr h){
         if(!Browser(h))throw Error("I need a browser window.");
-        return MainDocument(AutomationElement.FromHandle(h),x=>ReadablePage(Val(x)))
-            ??throw Error("I don’t scroll, go back or reload on this browser page.",StopReason.PageType);
+        for(int i=0;;i++){
+            var root=AutomationElement.FromHandle(h);
+            if(MainDocument(root,x=>ReadablePage(Val(x))) is {} page)return page;
+            // Right after a click the new page can be there without its address, or not be there yet. Only a page that says it is another kind is refused at once.
+            bool own=MainDocument(root) is {} shown && Val(shown).Length>0;
+            if(own || i>=9)throw own?Error("I don’t scroll, go back or reload on this browser page.",StopReason.PageType)
+                :Error("The browser hasn’t shown me this page yet. Try again in a moment.",StopReason.PageNotReady);
+            Thread.Sleep(150);
+        }
     }
     // Only for switching between tabs. Nothing inside the page is used.
     static AutomationElement TabPage(IntPtr h){
@@ -239,7 +248,7 @@ public static partial class Desktop{
         if(ix<0||ix>=visible.Count)return "That link isn’t visible on this page.";
         var a=visible[ix];var name=a.Cached.Name;
         var cachedUrl=a.GetCachedPropertyValue(ValuePattern.ValueProperty,true) as string;
-        if(LastingEffect(name) || cachedUrl!=Val(a) || !Uri.TryCreate(cachedUrl,UriKind.Absolute,out var dest)||dest.Scheme is not ("https" or "http") || Sensitive(dest.AbsolutePath))return "I couldn’t verify a normal web link there.";
+        if(LastingEffect(name) || Binds("Hyperlink",name) || cachedUrl!=Val(a) || !Uri.TryCreate(cachedUrl,UriKind.Absolute,out var dest)||dest.Scheme is not ("https" or "http") || Sensitive(dest.AbsolutePath))return "I couldn’t verify a normal web link there.";
         var r=a.Cached.BoundingRectangle;
         if(!test){
             ct.ThrowIfCancellationRequested();BrowserFocus(h,ct);

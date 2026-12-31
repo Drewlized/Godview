@@ -36,9 +36,10 @@ public static partial class Desktop
         var (gray,w,h)=Gray(picture);
         return PictureProof.Grid(gray,w,h);
     }
-    internal static Witness Watch(IntPtr h,CancellationToken token){
-        var first=GridOf(Operator.Capture(h,true));
-        if(token.WaitHandle.WaitOne(120))token.ThrowIfCancellationRequested();
+    // Two pictures a moment apart show what moves by itself. An earlier picture of the same window saves the wait.
+    internal static Witness Watch(IntPtr h,CancellationToken token,string? earlier=null){
+        var first=GridOf(earlier??Operator.Capture(h,true));
+        if(earlier==null && token.WaitHandle.WaitOne(120))token.ThrowIfCancellationRequested();
         return new(first,GridOf(Operator.Capture(h,true)),Name(h),Bounds(h));
     }
     /// <summary>Waits up to 1.6 seconds for something to change. Another window or title counts too.</summary>
@@ -95,7 +96,7 @@ public static partial class Desktop
         var box=c.BoundingRectangle;
         return InWindow(h,a) && !PrivateBox(c.Name+" "+c.HelpText+" "+c.AutomationId) &&
             PictureProof.HiddenBox(c.ControlType.ProgrammaticName.Replace("ControlType.",""),c.IsOffscreen,box.IsEmpty?0:box.Width,box.IsEmpty?0:box.Height,c.IsPassword,c.IsEnabled,readOnly) &&
-            !(a.TryGetCurrentPattern(TextPattern.Pattern,out var words) && ((TextPattern)words).GetSelection().Any(r=>r.GetText(1).Length>0));
+            HasSelection(a)!=true;
     }
     /// <summary>Types into a page that draws its own text. Null when the cursor is not in such a page.</summary>
     internal static async Task<string?> TypeHidden(IntPtr h,string text,CancellationToken token,Action ready){

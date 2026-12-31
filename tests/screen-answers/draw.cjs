@@ -2,7 +2,7 @@
 // browser reports to Windows' accessibility, and the words that a text reader finds in the picture.
 //   node draw.cjs <folder> [id...]      needs Chrome or Edge and tesseract (a stand-in for Windows' own text reader)
 const fs=require('fs'),path=require('path'),{execFileSync}=require('child_process');
-const {cases,html}=require('./screens.cjs'),chrome=require('./chrome.cjs');
+const {html}=require('./screens.cjs'),{cases}=require(process.env.SCREENS==='fresh'?'./fresh.cjs':'./screens.cjs'),chrome=require('./chrome.cjs');
 const W=1280,H=800,out=path.resolve(process.argv[2]||'drawn'),only=process.argv.slice(3);
 // Role names as Windows UI Automation gives them for the same elements.
 const roles={button:'Button',link:'Hyperlink',checkbox:'CheckBox',switch:'Button',tab:'TabItem',textbox:'Edit',image:'Image',img:'Image',heading:'Text',StaticText:'Text',progressbar:'ProgressBar',

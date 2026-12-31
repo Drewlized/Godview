@@ -116,6 +116,11 @@ internal static class FastAsked{
     // The name together with a "page", "tab" or "menu" that was said after it. Null when nothing like that was said.
     internal static string? Longer(string request,string label)=>
         Regex.Match(FastScope.Words(request),@"\b"+Regex.Escape(FastScope.Words(label))+@" (?:button|tab|link|page|menu|section|option|icon|item)\b",Plain) is {Success:true} m?m.Value:null;
+    // "click Rulers" when the request names this one exactly and once, such as "click View, then Rulers". Empty for a name
+    // that is only like it, that was said for two things, or in a request that also says what not to do.
+    internal static string Named(string request,string label)=>
+        !Regex.IsMatch(FastScope.Words(request),@"\b(?:never|without|except|avoid|not|dont|don t|or)\b",Plain) &&
+        Read(request,[label]) is {} parts && parts.Count(p=>p==FastScope.Words(label))==1 && (Longer(request,label)??" button").EndsWith(" button",StringComparison.Ordinal)?"click "+label:"";
     // Only presses, and the last name is whole: a control has exactly this name and none has a longer one that starts with it, or it has a "click" of its own in a list.
     internal static bool Whole(string request,IEnumerable<string> labels){
         var names=labels.ToArray();

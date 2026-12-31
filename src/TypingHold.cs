@@ -57,7 +57,8 @@ internal sealed class TypingHold{
 
     // Called often while holding. Returns why the task must stop, or null.
     // over: the pointer is on GODVIEW's own window.
-    internal string? Watch(uint at,int cursorX,int cursorY,bool mouse,bool over,bool modifiers,bool ours,bool acting,long now){
+    // unread: a key or click for GODVIEW's window waits there and was not read yet.
+    internal string? Watch(uint at,int cursorX,int cursorY,bool mouse,bool over,bool modifiers,bool ours,bool acting,long now,bool unread=false){
         lock(gate){
             if(!requested && !open)return null;
             // Releasing the shortcut can reach the other app before the box opens.
@@ -67,7 +68,7 @@ internal sealed class TypingHold{
             if(open && !ours)return Fail("The active window changed. I stopped.");
             // On the way to the send button, or on it.
             if(open && (mouse || cursorX!=x || cursorY!=y)){x=cursorX;y=cursorY;if(Later(at,until))until=at;}
-            if(!Later(at,unchecked(until+ToleranceMs))){unmatchedSince=-1;return null;}
+            if(!Later(at,unchecked(until+ToleranceMs)) || open && ours && unread){unmatchedSince=-1;return null;}
             if(unmatchedSince<0)unmatchedSince=now;
             return now-unmatchedSince>=UnmatchedMs?Fail("New input outside my text box stopped the task."):null;
         }
@@ -84,6 +85,8 @@ internal sealed class TypingHold{
             if(!requested && !open)return false;
             if(Later(at,unchecked(until+ToleranceMs))){Fail("New input outside my text box stopped the task.");return false;}
             if(Later(at,until))until=at;
+            // A shortcut without the box: the pointer is where it is.
+            if(requested && !(continued && Near(cursorX,cursorY,endX,endY))){baseX=cursorX;baseY=cursorY;}
             requested=open=chord=false;
             quietAt=at;endX=cursorX;endY=cursorY;
             waiting?.TrySetResult();waiting=null;
@@ -125,5 +128,24 @@ internal sealed class TypingHold{
             }
             await pending.WaitAsync(token);
         }
+    }
+}
+
+// While the keys of a shortcut come up again, every input counts as part of it. This finds what isn't: another key, or
+// a wheel or a very quick key that is gone before anyone looks. Such an input has a time of its own and changes no key.
+internal sealed class ShortcutRelease(int own){
+    int[]? keys;
+    uint at;
+    int x,y;
+    bool unexplained;
+    static bool Modifier(int key)=>key is >=0x10 and <=0x12 or >=0xA0 and <=0xA5;
+    internal bool Foreign(int[] held,uint last,int cursorX,int cursorY){
+        if(Array.Exists(held,k=>k!=own && !Modifier(k)))return true;
+        // Held down, the letter repeats by itself.
+        bool same=keys!=null && held.AsSpan().SequenceEqual(keys) && !Array.Exists(held,k=>k==own);
+        bool foreign=same && unexplained;
+        unexplained=same && last!=at && cursorX==x && cursorY==y;
+        keys=held;at=last;x=cursorX;y=cursorY;
+        return foreign;
     }
 }

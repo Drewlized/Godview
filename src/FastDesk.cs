@@ -16,7 +16,9 @@ public static partial class Desktop{
     internal sealed record FastHost(Func<CancellationToken,Task> Checkpoint,Action RequireReady,Func<CancellationToken,Task<IDisposable>> Uncover,Func<Activity>? Measure=null,
         Func<string,string,CancellationToken,Task>? Consent=null,Action<string>? Tell=null,Action<string>? Saw=null,Func<string,string,string,string?>? Refuse=null,Action<string,string,string>? Did=null,
         // The second check of what this step has to do with the request. And whether every step needs a question.
-        Func<SecondCheck.Step,FastMay>? Judge=null,bool AskAll=false);
+        Func<SecondCheck.Step,FastMay>? Judge=null,bool AskAll=false,
+        // The request in the person's own words. Empty when the steps come from anything else, such as a skill.
+        string Said="");
     // The job has reached one of its own limits. The message is for the person.
     internal sealed class FastStop(string message):Exception(message);
 
@@ -305,8 +307,9 @@ public static partial class Desktop{
             string name=step.Name?.FirstOrDefault()??"";
             if(step.Do==KnownDo.Fill)return FastMay.Go; // Judged at the field.
             if(LastingEffect(name) && !FastScope.Answer(name) || FormatsDisk(step.Role,name) || UnclearCommand(step.Role,name))return FastMay.Person;
-            return step.Do is KnownDo.Press or KnownDo.Set && OrdinaryClick(step.Role,name,"click "+name,false,step.Do==KnownDo.Set)?FastMay.Go:FastMay.Ask;
+            return step.Do is KnownDo.Press or KnownDo.Set && (OrdinaryClick(step.Role,name,"click "+name,false,step.Do==KnownDo.Set) || HarmlessName(name) && Said(step,name).Length>0)?FastMay.Go:FastMay.Ask;
         }
+        string Said(KnownStep step,string name)=>NamedAtOnce.On && step.Do==KnownDo.Press && host.Said.Length>0?FastAsked.Named(host.Said,name):"";
         // In a browser these only open a list, a window or a box, find the next match, move a tab or bring back a closed one.
         // Going back, forward or home is not here: words typed into the page would be lost.
         // Kept: the browser takes it before any page. Bar: a page such as an online spreadsheet can catch it, so the keyboard
@@ -356,6 +359,11 @@ public static partial class Desktop{
             string purpose="click "+at.Label;nint target=active;
             try{
                 return await Task.Run(()=>{
+                    // Only with the switch in NamedAtOnce.cs, and only for a name that stands in the request exactly.
+                    string said=Said(step,at.Label);
+                    // A menu of an older program is a window of its own that shows no risk, so the program's window is read first.
+                    var owner=said.Length>0 && target!=window?Owner(purpose):null;
+                    token.ThrowIfCancellationRequested();
                     string tree=InspectFor(target,purpose,out var seen);
                     host.Saw?.Invoke(tree);
                     token.ThrowIfCancellationRequested();
@@ -371,7 +379,7 @@ public static partial class Desktop{
                         string called=above.Current.ControlType.ProgrammaticName.Replace("ControlType.","");
                         ready=new(step,at,"",null,target,"Click "+called+" “"+at.Label+"” in "+Name(target),true,above);
                         return Both(LastingEffect(at.Label) && !FastScope.Answer(at.Label) || FormatsDisk(called,at.Label) || UnclearCommand(called,at.Label)?FastMay.Person:
-                            OrdinaryClick(called,at.Label,purpose)?FastMay.Go:FastMay.Ask,new("click",at.Label,called,Program,Name(target)));
+                            OrdinaryClick(called,at.Label,purpose) || Entry(owner,above,said)?FastMay.Go:FastMay.Ask,new("click",at.Label,called,Program,Name(target)));
                     }
                     if(!int.TryParse(id,out int number) || current is not {} view || view.Window!=target || number<1 || number>view.Items.Count)return FastMay.Lost;
                     var item=view.Items[number-1];
@@ -382,11 +390,17 @@ public static partial class Desktop{
                     if(step.Do==KnownDo.Fill)return Both(MayFill(view,item,step.Text),Facts(target,"type",step.Text));
                     string label=Shown(item);
                     // An answer such as OK can be agreed to. What changes, sends or removes something is the person's.
-                    return Both(Desktop.Automatic(target,"click",id,purpose)?FastMay.Go:
+                    return Both(Desktop.Automatic(target,"click",id,purpose,item.Source==BorrowedName.From.Own?said:"") || owner!=null && item.Source==BorrowedName.From.Own && item.Caption.Length==0 && Entry(owner,item.Element,said)?FastMay.Go:
                         LastingEffect(label) && !FastScope.Answer(label) || FormatsDisk(item.Kind,label) || UnclearCommand(item.Kind,label)?FastMay.Person:FastMay.Ask,Facts(target,"click",id));
                 },token).WaitAsync(TimeSpan.FromMilliseconds(CheckMs),token).ConfigureAwait(false);
             }catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){ready=null;return FastMay.Lost;}
         }
+        // A look at the program's own window while one of its menus is open. Without it the question stays.
+        View? Owner(string purpose){
+            try{InspectFor(window,purpose,out _);return current is {} view && view.Window==window?view:null;}
+            catch(Exception e) when(Passes(e)){return null;}
+        }
+        bool Entry(View? owner,AutomationElement entry,string said)=>said.Length>0 && (owner??(current is {} view && view.Window==window?view:null)) is {} at && PlainMenuPress(at,entry,said);
         static FastMay MayFill(View view,Item item,string words){
             var c=item.Element.Current;
             if(c.IsPassword || !c.IsEnabled || c.IsOffscreen)return FastMay.Person;

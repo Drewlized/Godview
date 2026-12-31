@@ -28,7 +28,9 @@ namespace DrewOrbit{
         internal static int Screens;
         internal sealed class FastDesk(nint h,Activity idle,FastHost host):IFastWorld{
             internal static bool PressesOn=true,SkillsOn=true;
-            internal static FastDesk? For(nint h,Activity idle,FastHost host)=>new(h,idle,host);
+            internal static FastDesk? For(nint h,Activity idle,FastHost host){Heard=host.Said;return new(h,idle,host);}
+            // The words that a step may be measured against.
+            internal static string Heard="";
             internal Activity Idle{get;private set;}=idle;
             internal nint Active=>h;
             internal static IFastWays? Other;
@@ -80,6 +82,9 @@ namespace DrewOrbit{
     }
     public partial class Popup{
         sealed class Part{internal bool? IsChecked=true;}
+        // What "continue" remembers has its own tests.
+        sealed class Remembered{internal void Sending(string d){}internal void Finished(string d){}}
+        readonly Remembered? workingTask=null;
         readonly Part Navigate=new();bool check=false,Live=false,askedOverSound=false;string recent="";
         readonly List<string> asked=[],said=[],history=[];int complete;
         Func<bool> yes=()=>true;
@@ -111,6 +116,7 @@ namespace DrewOrbit{
             Check(await p.KnownPresses(ask,7,default) && Did(),"a list of presses is known before a model is asked, and looking presses nothing");
             var a=await Go(p,ask);
             Check(a.Answer=="Clicked “Library”, “Photos” and “Recent”." && Did("Library","Photos","Recent"),"three presses, once each: "+a.Answer);
+            Check(Desktop.FastDesk.Heard==ask,"the window knows the person's own words");
             Check(Desktop.Screens==1,"one reading of the window from the words to the plan: "+Desktop.Screens);
             Check(steps.Count==3 && job.Count==3 && pressed.Count==3 && p.history.Count==3 && p.complete==1 && a.Idle.At==4,"every press is counted for the whole job, in the history, and measured");
             // The same words again, later: the window is read again.
@@ -157,6 +163,7 @@ namespace DrewOrbit{
             Task<KnownResult> Skill(Popup x,string q,params KnownStep[] s)=>x.RunKnown(q,7,s,default,1);
             p=Fresh("Insert");Opens("Insert","Table");Opens("Table","Grid");
             var r=await Skill(p,"add a table",Press("Insert"),Press("Table","Grid"));
+            Check(Desktop.FastDesk.Heard=="","a skill's steps are never taken for the person's words");
             Check(r is {Finished:true,Done:2,Checked:true,Text:"Done."} && Did("Insert","Table") && p.asked.Count==0 && p.complete==1,"a skill presses what the request never named");
             p=Fresh("Insert");Opens("Insert","Table");Desktop.Asks.Add("Insert");Desktop.Asks.Add("Table");Opens("Table","Grid");
             r=await Skill(p,"add a table",Press("Insert"),Press("Table","Grid"));

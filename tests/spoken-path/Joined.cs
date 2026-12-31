@@ -3,13 +3,14 @@ namespace DrewOrbit;
 partial class Popup{
     static bool SoundWithin(float[] audio,int late=0)=>false;
     const int MostReading=12;
-    static readonly bool Other=Environment.GetEnvironmentVariable("OTHER")=="1"; // Another app plays sound.
+    static bool Other=Environment.GetEnvironmentVariable("OTHER")=="1"; // Another app plays sound.
     static bool OtherSoundDuring(float[] audio)=>Other;
     static bool TrustsVoice(float[] audio,bool matched)=>true;
     static void StampTurn(int id,float[] audio){}
     readonly HashSet<int> clickTurns=new();
     const string ClickHint="";sealed class Label{internal string Text="";}static readonly Label CodeHint=new();
     static readonly bool WindowsQuestionOpen=false;
+    static void DropWaitingParts(){}
     bool earlierSound;
     static string? ScreenWords(string quick,bool final)=>quick;
     static void BarHears(string words){}
@@ -18,8 +19,7 @@ partial class Popup{
     static bool Refuses(string words)=>false;static bool OnlyRefuses(string words)=>false;static void Refused(){}
     void StopSaid(string words)=>Cancel(this,new());
     // Added since: a list with parts still to come, the job's own words, the reply, and the first sound of the voice.
-    static readonly string workingText="";static void DropWaitingParts(){}static void CutReply(){}readonly VoiceOnset onset=new();static void NotePhrase(int id,float[] audio){}static void DropParts(){}static readonly bool PickOpen=false,ExactOn=false;static void WordDuringOpening(string words){}static string Tidy(string words)=>words;static bool AnswersSecondLook(string words,float[] audio,CancellationToken token)=>false;static void KeepEarlyAnswer(string words){}static void ObserveScreen(string words){}static bool ScreenHides(string words)=>false;static void DropReplyAsk(){}
-    static void HearCalm(bool final,float[] samples){}static void BindCalm(float[] samples){}static string Soon(TimeSpan wait)=>"";readonly PartHealth readerPart=new(TimeProvider.System,3,5,30,120,600);
+    static void BarReady(int sentence){}object? interruptedTask;static void DropParts(){}static bool AnswersSecondLook(string words,float[] audio,CancellationToken token)=>false;
     // The window in front of the test for lists of presses. As in KnownTurn, without reading a real one.
     static readonly string[] screen=["File","Music","Library","View","List view","Grid view","Home","Downloads","Settings","Display","Sound","Photos","Calendar","Recent","Family photos","Bluetooth & devices","Personalization","Documents","Pictures","Videos","Edit"];
     bool listed;partial void MoreOfList(ref string words){if(listed)words=FastAsked.More(words);}

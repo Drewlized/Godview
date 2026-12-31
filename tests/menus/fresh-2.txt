@@ -1,0 +1,41 @@
+# A second set, written on 31 December before any was tried. Four of the programs were in no earlier menu test. Not to be changed to make them pass.
+# Only two starts were put right after the first run: Audacity is in another folder, and Inkscape stood behind its import questions.
+app | f-irfanview | i_view64 | C:\Program Files\IrfanView\i_view64.exe :: $FILES\holiday.png
+open the image menu and choose resize | title:(?i)resize | until holiday;esc
+go to help, then about IrfanView | title:(?i)about | esc
+pick properties from the options menu | title:(?i)properties | esc
+in the edit menu choose insert text | title:(?i)text | esc
+
+app | f-paintdotnet | paintdotnet | C:\Program Files\paint.net\paintdotnet.exe :: $FILES\holiday.png
+open the image menu and click canvas size | title:(?i)canvas size | until holiday;esc
+open adjustments, then curves | title:(?i)curves | esc
+go to effects, blurs, gaussian blur | title:(?i)gaussian | esc
+open the layers menu and pick layer properties | title:(?i)layer properties | esc
+
+app | f-audacity | audacity | C:\Program Files\Audacity\Audacity.exe :: $FILES\song.wav
+open the generate menu and choose silence | title:(?i)silence | until song;esc
+click tracks, add new, mono track | look | esc
+choose about audacity from the help menu | title:(?i)about | esc
+open edit, then preferences | title:(?i)preferences | esc
+
+app | f-inkscape | inkscape | C:\Program Files\Inkscape\bin\inkscape.exe :: $FILES\..\plan.svg
+open the file menu and choose document properties | title:(?i)document properties or see:(?i)document properties | until plan;esc
+go to the help menu and pick about inkscape | title:(?i)about or title:Draw freely | shut inkscape:Document Properties;esc
+
+app | f-edge | msedge | msedge.exe :: --no-first-run http://127.0.0.1:8123/menus
+click the three dots for beach trip, then share, then email it | title:did email beach | esc
+choose blue from the color menu | title:did color blue | esc
+right click the page and choose save as | title:(?i)save as or see:^File name | esc
+open the browser menu and pick settings | title:(?i)settings | esc
+use the sort menu and pick name | title:did sort name | run msedge.exe :: http://127.0.0.1:8123/menus;esc
+
+app | f-notepad++ | notepad++ | C:\Program Files\Notepad++\notepad++.exe :: $FILES\notes.txt
+open the file menu and pick save a copy as | title:(?i)save a copy or see:^File name | esc
+click edit, then line operations, then sort lines lexicographically ascending | text:^\s*Buy milk\s+Call | esc
+in the search menu hit find in files | title:(?i)find in files or see:(?i)^Find in Files | esc
+open the file menu and choose make me a sandwich | answer:(?i)no .make me a sandwich | esc
+
+app | f-7-zip | 7zFM | C:\Program Files\7-Zip\7zFM.exe :: $FILES
+open tools, then options | title:(?i)options | esc
+right click notes.txt and choose properties | title:(?i)properties | esc
+from the help menu choose about 7-zip | title:(?i)about | esc

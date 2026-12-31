@@ -108,8 +108,12 @@ public partial class Popup{
         }
         desk=DeskFor(h,idle,new(goal,traceId,steps,Judge,
             Saw:tree=>job.Saw(LongTask.Mark(tree,null)),
-            Refuse:(act,value,desc)=>job.Refuse(act,desc)??(job.MayRepeat(act,value,desc)?null:"I stopped before repeating the last action."),
-            Did:(act,label,desc)=>{job.Did(act,desc);if(act!="look")pressed.Add(label);}));
+            Refuse:(act,value,desc)=>{
+                string? no=job.Refuse(act,desc)??(job.MayRepeat(act,value,desc)?null:"I stopped before repeating the last action.");
+                if(no==null)workingTask?.Sending(desc);
+                return no;
+            },
+            Did:(act,label,desc)=>{job.Did(act,desc);workingTask?.Finished(desc);if(act!="look")pressed.Add(label);},Said:goal));
         if(desk==null)return new(null,idle,h);
         // One look decides whether this is such a request at all.
         var planner=WordPlanner(desk,goal,h);
@@ -177,7 +181,7 @@ public partial class Popup{
     }
 
     sealed record DeskJob(string Goal,int TraceId,List<string> Steps,Func<SecondCheck.Step,FastMay> Judge,Action<string>? Saw=null,Func<string,string,string,string?>? Refuse=null,
-        Action<string,string,string>? Did=null,Action<long>? Asked=null,bool AskAll=false,Action? Ready=null);
+        Action<string,string,string>? Did=null,Action<long>? Asked=null,bool AskAll=false,Action? Ready=null,string Said="");
     // The window as the fast loop sees it. The loop runs away from this window's own thread, because
     // reading controls waits for the other app. Everything shown here goes through the dispatcher.
     Desktop.FastDesk? DeskFor(IntPtr h,Desktop.Activity idle,DeskJob? job)=>Desktop.FastDesk.For(h,idle,new(
@@ -198,6 +202,6 @@ public partial class Popup{
             job.Steps.Add(desc);job.Did?.Invoke(act,label,desc);
             Dispatcher.InvokeAsync(()=>{HistoryStep(job.TraceId,desc);Thread(job.Goal,desc);});
         },
-        Judge:job?.Judge,AskAll:job?.AskAll==true));
+        Judge:job?.Judge,AskAll:job?.AskAll==true,Said:job?.Said??""));
     sealed class Aside(Action end):IDisposable{public void Dispose()=>end();}
 }

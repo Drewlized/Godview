@@ -53,9 +53,17 @@ public static partial class Desktop
         // A Save as window that is already open only needs the name.
         if(c.Act==ProgramAct.SaveAs && SaveBox(h)!=null)return way with{Dialog=true};
         if(PlanMenuWalk(way,process) is {} walk)return walk;
+        if(ProgramCommand.OnlyObs(c.Act))return process=="obs64" && OwnerOf(h,4)==0?FromObs(way):null;
         if(MenuWalk.Media(c.Act) || MenuWalk.Picture(c.Act) || ProgramCommand.OnlyArchiver(c.Act) && process!="7zfm")return null;
         // In a dialog the program's shortcuts are off or mean something else.
         if(OwnerOf(h,4)!=0 || AutomationClass(h)=="#32770")return null;
+        if(c.Act==ProgramAct.CountWords)return way with{Refusal=WordCount(h) ?? ""} is {Refusal.Length:>0} counted?counted:null;
+        if(c.Act==ProgramAct.Entry){
+            if(FromMenu(way) is {} named)return named;
+            string office=process=="soffice.bin"?Regex.Match(title,@"[-–—] LibreOffice (Writer|Calc|Impress|Draw)$").Groups[1].Value:"";
+            if(MenuWords.Keys(process,office,c.Text) is {} known)return Chord.Read(known) is {} chord && EnglishMenus(h)?way with{Keys=chord}:null;
+            return process is "7zfm" or "mspaint"?FromButton(way):null;
+        }
         if(c.Act==ProgramAct.CopyAll)return way;
         // Bare "find milk" needs a program that is known to search its text.
         if(FromMenu(way) is {} entry && !(c.Bare && ProgramCommand.Known(process,title,c.Act,false)==null))return entry;
@@ -108,12 +116,23 @@ public static partial class Desktop
     // A program updates ticks and grey entries when a menu is about to open, so tell it that first.
     static void RefreshMenu(nint h,nint bar,nint menu)
     {
+        ButtonMessage(h,0x116,bar,0,2,400,out _); // Notepad ticks its entries here.
         for(int i=0;i<MenuCount(bar);i++)
             if(SubMenu(bar,i)==menu)ButtonMessage(h,0x117,menu,i,2,400,out _);
     }
+    // Word processors show it themselves: "6 words, 41 characters". The name has to be nothing but the count, because
+    // a line of the text can begin the same way: "500 words about my summer".
+    internal static string CountIn(string name)=>Regex.Match(name.Trim(),@"^(?:(?<n>\d[\d,. ]{0,12}) words?(?:[,;·|]? *\d[\d,. ]{0,12} characters?(?: \(.{1,40}\))?)?|word count:? (?<n>\d[\d,. ]{0,12})(?: words?)?)[.]?$",RegexOptions.IgnoreCase).Groups["n"].Value.Trim(' ',',','.');
+    static string? WordCount(nint h)
+    {
+        var kinds=new[]{ControlType.Text,ControlType.Button,ControlType.StatusBar,ControlType.Edit,ControlType.Custom}.Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t)).ToArray();
+        var found=AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new OrCondition(kinds)).Cast<AutomationElement>()
+            .Select(a=>CountIn(a.Current.Name??"")).Where(n=>n.Length>0).Distinct().Take(2).ToArray();
+        return found.Length==1?$"{found[0]} words.":null;
+    }
     static ProgramWay? FromButton(ProgramWay way)
     {
-        string[] names=ProgramCommand.ButtonNames(way.Command.Act);
+        string[] names=way.Command.Act==ProgramAct.Entry?MenuWords.Of(way.Command.Text)?.Buttons??[]:ProgramCommand.ButtonNames(way.Command.Act);
         if(names.Length==0)return null;
         View view;
         // A window that can't be read, or changed meanwhile, has no button to offer. Nothing was pressed.
@@ -150,13 +169,54 @@ public static partial class Desktop
         view.Items.AddRange(late);
         return late.ToArray();
     }
+    // OBS has an "Add" in each of its panels, and turns "Start Recording" into "Stop Recording" while it records.
+    static ProgramWay? FromObs(ProgramWay way)
+    {
+        var act=way.Command.Act;View view;
+        try{InspectFor(way.Handle,"click add",out _);view=RequireView(way.Handle);}
+        catch(Exception e)when((e is InvalidOperationException or ElementNotAvailableException) && e is not InputTakeoverException){return null;}
+        Item[] Buttons(string name)=>view.Items.Where(i=>i.Kind=="Button" && ProgramCommand.Label(Named(i))==name).ToArray();
+        if(act==ProgramAct.PauseRecording){
+            var pause=Buttons("pause recording");
+            return pause.Length==1?way with{Button=(view.Items.IndexOf(pause[0])+1).ToString(),View=view}:
+                Buttons("unpause recording").Length==1?way with{Refusal="The recording is already paused."}:
+                Buttons("start recording").Length==1?way with{Refusal="OBS isn’t recording right now."}:null;
+        }
+        if(act is ProgramAct.StopRecording or ProgramAct.StopStreaming){
+            string what=act==ProgramAct.StopRecording?"recording":"streaming";
+            // While it runs, its own button is found by name as before.
+            return Buttons("stop "+what).Length==0 && Buttons("start "+what).Length==1?way with{Refusal=$"OBS isn’t {what} right now."}:null;
+        }
+        string panel=act==ProgramAct.AddScene?"Scenes":"Sources";
+        try{
+            var add=Buttons("add").Where(i=>{
+                var node=i.Element;
+                for(int up=0;up<6 && (node=TreeWalker.ControlViewWalker.GetParent(node))!=null;up++)if(node.Current.Name is {Length:>0} name && node.Current.ControlType==ControlType.Pane)return name==panel;
+                return false;
+            }).ToArray();
+            return add.Length==1?way with{Button=(view.Items.IndexOf(add[0])+1).ToString(),View=view}:null;
+        }catch(ElementNotAvailableException){return null;}
+    }
     static bool? SwitchedOn(AutomationElement a)
     {
         try{
             if(a.TryGetCurrentPattern(TogglePattern.Pattern,out var t))return ((TogglePattern)t).Current.ToggleState==ToggleState.On;
             if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var s))return ((SelectionItemPattern)s).Current.IsSelected;
         }catch(ElementNotAvailableException){}
-        return null;
+        return OlderState(a);
+    }
+    [StructLayout(LayoutKind.Sequential)] struct OlderPoint{public int X,Y;}
+    [DllImport("oleacc.dll")] static extern int AccessibleObjectFromPoint(OlderPoint at,[MarshalAs(UnmanagedType.Interface)] out Accessibility.IAccessible? found,[MarshalAs(UnmanagedType.Struct)] out object child);
+    // LibreOffice says only through the older interface whether Bold is pressed. The part at that place has to have the same name.
+    static bool? OlderState(AutomationElement a)
+    {
+        try{
+            var box=a.Current.BoundingRectangle;string name=a.Current.Name??"";
+            if(name.Length==0 || box.IsEmpty || a.Current.IsOffscreen)return null;
+            var at=new OlderPoint{X=(int)(box.Left+box.Width/2),Y=(int)(box.Top+box.Height/2)};
+            if(AccessibleObjectFromPoint(at,out var part,out object child)!=0 || part==null || part.get_accName(child??=0)!=name)return null;
+            return part.get_accState(child) is int state?(state&0x18)!=0:null; // Pressed or ticked.
+        }catch(Exception e)when(e is ElementNotAvailableException or COMException or ArgumentException or NotImplementedException or InvalidCastException){return null;}
     }
     static bool? SwitchState(nint h,ProgramAct act)
     {
@@ -176,7 +236,7 @@ public static partial class Desktop
     {
         for(long end=Environment.TickCount64+ms;;){
             ct.ThrowIfCancellationRequested();
-            try{if(done())return true;}catch(ElementNotAvailableException){}
+            try{if(done())return true;}catch(Exception e)when(Unreadable(e)){}
             if(Environment.TickCount64>=end)return false;
             ct.WaitHandle.WaitOne(50);
         }
@@ -197,7 +257,7 @@ public static partial class Desktop
         var focus=AutomationElement.FocusedElement;
         if(focus!=null && InWindow(h,focus) && focus.Current.IsPassword)throw Error("That’s a password box. I leave those to you.");
         guard();ct.ThrowIfCancellationRequested();RequireFocus(h);
-        int extended=keys.Key is 33 or 34 or 0x6F?1:0;
+        int extended=keys.Key is 33 or 34 or 35 or 36 or 0x6F?1:0;
         var all=new List<Input>();
         if(keys.Ctrl)all.Add(Key(17));if(keys.Alt)all.Add(Key(18));if(keys.Shift)all.Add(Key(16));
         all.Add(Key(keys.Key,extended));all.Add(Key(keys.Key,extended|2));
@@ -242,6 +302,15 @@ public static partial class Desktop
         else if(act is ProgramAct.Print or ProgramAct.ExportPdf or ProgramAct.Export){
             string word=act==ProgramAct.Print?"print":"export|pdf|save";
             seen=Until(()=>Opened(way) is not 0 and var w && Regex.IsMatch(Name(w),$@"(?i)\b(?:{word})"),2500,ct);
+        }
+        else if(act==ProgramAct.Entry)return MenuWords.Said(way.Command.Text,way.App,MenuWords.Of(way.Command.Text) is {Window:true} or {Key:"save all"} && Until(()=>Opened(way)!=0,2500,ct));
+        else if(act==ProgramAct.SaveKind)return Until(()=>Opened(way)!=0,2500,ct)?$"The save window is open. Choose {way.Command.Text} as the kind of file there.":$"I asked {way.App} for its save window, but couldn’t see it.";
+        else if(act==ProgramAct.PauseRecording)return Until(()=>FromObs(way) is {Refusal:"The recording is already paused."},1500,ct)?"The recording is paused.":"I pressed Pause Recording in OBS, but couldn’t check the result.";
+        else if(act==ProgramAct.AddScene)seen=Until(()=>Opened(way) is not 0 and var w && Regex.IsMatch(Name(w),"(?i)scene"),2500,ct);
+        else if(act==ProgramAct.AddSource)seen=Until(()=>Opened(way)!=0 || OpenMenus(way.Process).Length>0,2500,ct);
+        else if(act is ProgramAct.InsertTable or ProgramAct.InsertLink){
+            string word=act==ProgramAct.InsertTable?"table":"(?:hyper)?link";
+            seen=Until(()=>Opened(way) is not 0 and var w && Regex.IsMatch(Name(w),$@"(?i)\b{word}\b"),2500,ct);
         }
         else if(act is ProgramAct.NewTab or ProgramAct.NewFile or ProgramAct.NewPicture or ProgramAct.CloseTab){
             // A question about unsaved work also opens a window. That one belongs to the person.
@@ -364,6 +433,21 @@ public static partial class Desktop
         guard();ct.ThrowIfCancellationRequested();Focus(window);RequireFocus(window);
         if(!box.Current.HasKeyboardFocus)box.SetFocus();
         if(!Until(()=>box.Current.HasKeyboardFocus,600,ct))return new("The Save as window is open, but the cursor didn’t go into the name box. You can type the name there.");
+        if(way.Command.Place.Length>0){
+            // A whole folder path in the name box, and Enter, goes to that folder. It saves nothing.
+            if(FolderPath(way.Command.Place) is not {} place)return new($"I couldn’t find your {way.Command.Place} folder, so I saved nothing. The Save as window is open.");
+            if(SaveFolder(window)!=place){
+                guard();RequireFocus(window);TypeOver(place);
+                if(!Until(()=>Shows(box,place),1200,ct))return new($"I couldn’t go to {way.Command.Place} in the Save as window, so I saved nothing.");
+                guard();ct.ThrowIfCancellationRequested();RequireFocus(window);
+                if(!box.Current.HasKeyboardFocus || !Directory.Exists(place))return new("The Save as window changed. Nothing is saved.");
+                Send(Key(13),Key(13,2));
+                if(!Until(()=>SaveFolder(window)==place,3000,ct))return new($"I couldn’t see the Save as window go to {way.Command.Place}, so I saved nothing.");
+                box=SaveBox(window) ?? throw Error("The Save as window changed. Nothing is saved.");
+                if(!box.Current.HasKeyboardFocus)box.SetFocus();
+                if(!Until(()=>box.Current.HasKeyboardFocus,600,ct))return new($"The Save as window is at {way.Command.Place}, but the cursor didn’t go into the name box. You can type the name there.");
+            }
+        }
         guard();RequireFocus(window);
         TypeOver(way.Command.Text);
         if(!Until(()=>Shows(box,way.Command.Text),1200,ct))return new($"I typed “{way.Command.Text}” in the Save as window, but couldn’t check it, so I didn’t press Save.");
@@ -387,7 +471,7 @@ public static partial class Desktop
         }
         if(!NativeButton(window,button,ct,Last)){
             if(!button.TryGetCurrentPattern(InvokePattern.Pattern,out var press))return new($"“{name}” is filled in, but I couldn’t press Save.");
-            Last();((InvokePattern)press).Invoke();
+            Last();PressThrough(window,((InvokePattern)press).Invoke,ct);
         }
         if(folder!=null && Until(()=>FilesIn(folder) is {} now && ProgramCommand.Taken(now,name),5000,ct))return new($"Saved as “{name}”{where}.");
         nint front=GetForegroundWindow();

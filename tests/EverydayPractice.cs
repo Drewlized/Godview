@@ -108,7 +108,7 @@ internal static partial class EverydayTrial{
         }
         FastPlanner Planner(){bool first=true;return new(async t=>{if(first && seen!=null){first=false;return desk!.From(seen);}first=false;return seen=await desk!.Screen(t);},null,Desktop.LastingEffect,TimeProvider.System,true);}
         desk=Desktop.FastDesk.For(h,Desktop.Measure(),new(t=>{t.ThrowIfCancellationRequested();return Task.CompletedTask;},()=>{},_=>Task.FromResult<IDisposable>(new Free()),null,
-            Judge:Judge,Did:(act,label,_)=>{steps.Add(act+" "+label+" "+time.ElapsedMilliseconds);if(act!="look"){pressed.Add(label);at.Add(time.ElapsedMilliseconds);}}))!;
+            Judge:Judge,Did:(act,label,_)=>{steps.Add(act+" "+label+" "+time.ElapsedMilliseconds);if(act!="look"){pressed.Add(label);at.Add(time.ElapsedMilliseconds);}},Said:request))!;
         var planner=Planner();var plan=await planner.Next(request,[],token);
         long planned=time.ElapsedMilliseconds;
         if(!(plan is {Steps.Count:>1} || plan!=null && planner.Hidden))return (null,at,time.ElapsedMilliseconds,"not started, "+planner.No);
