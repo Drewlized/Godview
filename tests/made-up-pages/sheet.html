@@ -38,5 +38,6 @@ document.addEventListener('copy',e=>{if(document.activeElement!=ed)return;let h=
 document.addEventListener('paste',e=>{if(document.activeElement!=ed)return;const lines=e.clipboardData.getData('text/plain').replace(/\r/g,'').split('\n');e.preventDefault();
  change(()=>lines.forEach((l,i)=>l.split('\t').forEach((v,j)=>{if(/^".*"$/.test(v))v=v.slice(1,-1).replace(/""/g,'"');cells[(sel[0]+i)+','+(sel[1]+j)]=v})))});
 document.addEventListener('mousedown',e=>{const c=e.target.closest('#grid td');if(c){sel=[c.parentNode.rowIndex+1,c.cellIndex+1,c.parentNode.rowIndex+1,c.cellIndex+1];draw();ed.focus();e.preventDefault()}});
+const say=t=>{$('log').textContent=(t+' · '+$('log').textContent).slice(0,900)};for(const n of ['keydown','copy','paste'])document.addEventListener(n,e=>say(n+' '+(e.key??'')+' '+document.activeElement.id+' '+(n=='copy'?e.defaultPrevented:'')));
 sel=[2,1,2,1];draw();ed.focus();
 </script>

@@ -61,7 +61,7 @@ public partial class Popup
             async Task<string> Sheet()=>await DirectTurns.Sta(()=>{var g=new GoogleSheet(k=>Desktop.SheetPage(window,k));var v=g.Open()[0];return string.Join("/",g.Texts(v,v.Used).Select(r=>string.Join("|",r)));});
             async Task<string> At()=>await DirectTurns.Sta(()=>Desktop.SheetPage(window,null)!.At);
             string Clip()=>System.Windows.Clipboard.GetText();
-            var clock=Stopwatch.StartNew();string plain=await Sheet();note($"reading took {clock.ElapsedMilliseconds} ms");Is(plain==start,"read: "+plain);
+            var clock=Stopwatch.StartNew();string plain;try{plain=await Sheet();}catch(InvalidOperationException e){note(e.Message+" | "+string.Join(" / ",await DirectTurns.Sta(()=>System.Windows.Automation.AutomationElement.FromHandle(window).FindAll(System.Windows.Automation.TreeScope.Descendants,new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.ControlTypeProperty,System.Windows.Automation.ControlType.Text)).Cast<System.Windows.Automation.AutomationElement>().Select(x=>x.Current.Name).Where(n=>n.Contains("keydown")).ToArray())));throw;}note($"reading took {clock.ElapsedMilliseconds} ms");Is(plain==start,"read: "+plain);
             System.Windows.Clipboard.SetText("the person's own");
             async Task Ask(string words){clock.Restart();await turn(words);note($"{clock.ElapsedMilliseconds} ms: {words}");Is(Clip()=="the person's own","the clipboard is given back after: "+words);}
             async Task Undo(string what){await Ask("Undo that.");if(Answer.Text.EndsWith('?'))await turn("Yes.");string now=await Sheet();Is(now==start,$"undo of {what}: {now} · {Answer.Text}");}
