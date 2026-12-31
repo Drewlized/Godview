@@ -15,7 +15,7 @@ namespace DrewOrbit;
 // is shown and approved on its own, then checked again right before one ordinary click.
 public static partial class Desktop
 {
-    internal sealed record DrawnSpot(object View,int X,int Y,string Image,byte[] Patch,string Label,string? Problem=null,bool Plain=false,long At=0);
+    internal sealed record DrawnSpot(object View,int X,int Y,string Image,byte[] Patch,string Label,string? Problem=null,bool Plain=false,long At=0,string Around="");
     const string RiskySpot="That could change, send or pay for something, or it asks for something private. Please click it yourself.";
     internal const string SpotChanged="That spot looks different now. I didn’t click. Please ask again.";
     static DrawnSpot Refused(string why)=>new("",0,0,"",[],"",why);
@@ -59,6 +59,15 @@ public static partial class Desktop
         await AroundSpot(picture,AroundSpot(picture,x,y),token).ConfigureAwait(false);
     }
 
+    // The same pixels as were read, at their own size. Only a hash is kept.
+    static string PixelsAround(Bitmap picture,int x,int y,CancellationToken token){
+        var near=AroundSpot(picture,x,y);
+        using var part=picture.Clone(near,System.Drawing.Imaging.PixelFormat.Format24bppRgb);
+        return near+" "+Convert.ToHexString(DetailReader.Fingerprint(part,token));
+    }
+    // Nothing that was read stays longer than its request.
+    internal readonly struct WordsForOneRequest:IDisposable{public void Dispose(){wordsThere=null;WordsOfWindow=null;}}
+
     internal static async Task<DrawnSpot> ReadSpot(IntPtr h,int x,int y,string goal,CancellationToken token){
         var before=WordsOfWindow;WordsOfWindow=null;
         var view=RequireView(h);
@@ -68,11 +77,11 @@ public static partial class Desktop
         if(UnderSpot(point) is string problem)return Refused(problem);
         string image=Operator.Capture(h,true);long at=Environment.TickCount64;
         var words=new List<DetailReader.Word>();
-        byte[] patch;
+        byte[] patch;string around;
         PointF middle;
         using(var bytes=new MemoryStream(Convert.FromBase64String(image)))
         using(var picture=new Bitmap(bytes)){
-            patch=Patch(picture,x,y);
+            patch=Patch(picture,x,y);around=PixelsAround(picture,x,y,token);
             if(PictureSpot.Empty(patch))return Refused("I can’t see anything to click there. Please click it yourself.");
             var here=PicturePoint(picture,x,y);
             var near=AroundSpot(picture,x,y);
@@ -106,7 +115,7 @@ public static partial class Desktop
                 plain=!Intent.IsDiscussion(goal) && PictureSpot.Plain(label,wanted,all.Select(w=>(w.Text,w.Bounds)).ToArray(),PicturePoint(picture,x,y));
             }catch(Exception)when(!token.IsCancellationRequested){} // Then the question stays.
         }
-        return new(view,x,y,image,patch,label,Plain:plain,At:at);
+        return new(view,x,y,image,patch,label,Plain:plain,At:at,Around:around);
     }
     static bool Risky(string text)=>text.Length>0 && (LastingEffect(text) || Protected.IsMatch(text));
 
@@ -190,11 +199,22 @@ public static partial class Desktop
         // that picture and one right before the click, show that nothing moved in meanwhile.
         using var own=OwnOverlay.LeaveOut();
         byte[] settled;
+        // The words were read while the arrow was on its way. Any pixel around the spot that is different now means reading them once more.
+        bool readAfter=reading==null;
         for(int i=0;;i++){
             var first=OnScreen(point);
             using(var bytes=new MemoryStream(Convert.FromBase64String(Operator.Capture(h,true))))
-            using(var picture=new Bitmap(bytes))
+            using(var picture=new Bitmap(bytes)){
                 if(!PictureSpot.Same(spot.Patch,Patch(picture,spot.X,spot.Y)))throw Error(SpotChanged);
+                if(!readAfter)readAfter=PixelsAround(picture,spot.X,spot.Y,token)==again.Around;
+            }
+            if(!readAfter){
+                readAfter=true;i--;
+                var late=ReadSpot(h,spot.X,spot.Y,"",token).GetAwaiter().GetResult();
+                if(late.Problem!=null)throw Error(late.Problem);
+                if(late.Label!=spot.Label)throw Error(SpotChanged);
+                Took.Note("read once more");continue;
+            }
             token.ThrowIfCancellationRequested();
             if(PictureSpot.Same(first,OnScreen(point))){settled=first;break;}
             if(i==2)throw Error("That spot keeps changing, so I didn’t click. Please click it yourself.");

@@ -38,3 +38,5 @@ jobs:
         run: |
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "Resolution not changed: $_" }
       - run: pwsh -NoProfile -File tests/icon-press/IconPress.ps1
+      - run: pwsh -NoProfile -File tests/icon-press/IconPress.ps1
+        env: { ICON_SPEED: "1" }

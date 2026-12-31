@@ -91,6 +91,23 @@ static class IconPress{
         await Part("Beside a risky word",async()=>{
             Order("risky");string goal="click the moon icon";int before=Pressed().Length;var plan=(await Find(goal))!;
             string how=await Press(plan,goal);Check(how.StartsWith("refused") && Pressed().Length==before,"The word Delete beside the icon: nothing pressed",how);Order("calm");});
+        await Part("Another model",async()=>{
+            var model=typeof(Brain).GetProperty(nameof(Brain.ActiveModel))!;string goal="click the moon icon";Front();
+            Desktop.InspectFor(h,goal,out var seen);string image=Operator.Capture(h);SmallIcon.Forget();
+            async Task<int> Asks(string name){model.SetValue(brain,name);int n=MadeUpModel.Asked;await SmallIcon.Find(brain,h,goal,image,seen,default);return MadeUpModel.Asked-n;}
+            int first=await Asks("4B"),same=await Asks("4B"),other=await Asks("8B"),none=await Asks("");
+            Check(first>0 && same==0 && other==first && none==first,"The same picture is asked again when another model is loaded, or none",$"{first}, {same}, {other}, {none} questions");SmallIcon.Forget();});
+        await Part("Words that change during the glide",async()=>{
+            string goal="click the moon icon";int before=Pressed().Length;var plan=(await Find(goal))!;string how;
+            // Right after the second reading, and too far away for the small patch around the icon.
+            Took.Listener=step=>{if(step=="spot read again")Order("late");};
+            try{how=await Press(plan,goal);}finally{Took.Listener=null;}
+            Check(how.StartsWith("stopped") && Pressed().Length==before,"The word Password shows up beside it while the arrow is on its way: nothing pressed",how);Order("early");});
+        await Part("Other words that change during the glide",async()=>{
+            string goal="click the moon icon";int before=Pressed().Length;var plan=(await Find(goal))!;string how;var steps=new List<string>();
+            Took.Listener=step=>{steps.Add(step);if(step=="spot read again")Order("news");};
+            try{how=await Press(plan,goal);}finally{Took.Listener=null;}
+            Check(how=="pressed" && steps.Contains("read once more") && Pressed().Skip(before).SequenceEqual(["moon"]),"Harmless words change on the way: read once more, then pressed",how);Order("early");});
         await Part("Again",async()=>{
             string goal="click the moon icon";int before=Pressed().Length;WF.Cursor.Position=new Point(40,40);var plan=(await Find(goal))!;string how=await Press(plan,goal);
             Check(how=="pressed" && Pressed().Skip(before).SequenceEqual(["moon"]),"Afterwards the same icon is pressed again",how);
@@ -103,7 +120,7 @@ static class IconPress{
         readonly WF.ToolTip tip=new(){InitialDelay=400,ReshowDelay=300};
         static readonly bool Timed=Environment.GetEnvironmentVariable("ICON_SPEED")=="1";
         static readonly Rectangle Library=new(700,560,70,24);
-        bool swapped,risky,open;int done;
+        bool swapped,risky,open;string aside="";int done;
         (string Name,Rectangle Box)[] Icons=>[(swapped?"house":"moon",new(612,84,20,20)),("bug",new(644,84,20,20)),("flag",new(676,84,20,20)),(swapped?"moon":"house",new(12,300,20,20)),
             ("gear",new(ClientSize.Width-34,ClientSize.Height-34,20,20)),("star",new(300,420,20,20)),("star",new(Wide?ClientSize.Width-300:300,460,20,20)),("star",new(300,500,20,20)),("trash can",new(900,84,20,20))];
         internal Drawn(string orders,string heard){
@@ -122,7 +139,7 @@ static class IconPress{
         void Listen(){
             foreach(string line in Lines(orders).Skip(done).ToArray()){
                 done++;
-                if(line=="swap")swapped=!swapped;if(line=="risky")risky=true;if(line=="calm")risky=false;
+                if(line=="swap")swapped=!swapped;if(line=="risky")risky=true;if(line=="calm")risky=false;if(line is "late" or "news" or "early")aside=line=="late"?"Password":line=="news"?"Holiday":"";
                 if(line=="cover"){cover.Bounds=RectangleToScreen(new(580,60,160,80));cover.Show(this);}
                 if(line=="uncover")cover.Hide();
                 Refresh();Say("did "+line);
@@ -135,6 +152,7 @@ static class IconPress{
             // Rows with a word, so that one of several can be picked by what stands beside it.
             for(int i=0;i<3;i++)g.DrawString(new[]{"Report","Letter","Invoice"}[i],new Font("Segoe UI",11),Brushes.Black,120,420+i*40);
             if(Timed)g.DrawString("Library",new Font("Segoe UI",11),Brushes.Black,Library.Location);
+            if(aside!="")g.DrawString(aside,new Font("Segoe UI",11),Brushes.Black,430,82);
             if(risky)g.DrawString("Delete",new Font("Segoe UI",11),Brushes.Black,566-14,82);
         }
         protected override void OnMouseDown(WF.MouseEventArgs e){var (on,at)=Icons.FirstOrDefault(i=>i.Box.Contains(e.Location));if(on==null && Timed && Library.Contains(e.Location))on="library";Say($"at {at.X} {at.Y}\npress {on??"nothing"}");if(on!=null){open=!open;Invalidate();}}
@@ -148,7 +166,9 @@ static class MadeUpModel{
     static bool Near(Color a,Color b)=>Math.Abs(a.R-b.R)+Math.Abs(a.G-b.G)+Math.Abs(a.B-b.B)<48;
     static readonly Dictionary<string,string> known=[];
     // For the time measurement every answer takes as long as on a graphics card, about: 300 ms with a picture, 120 without.
+    internal static int Asked;
     internal static async Task<string> Answer(string question,string? picture,string grammar){
+        Interlocked.Increment(ref Asked);
         if(Environment.GetEnvironmentVariable("ICON_SPEED")!="1")return await Look(question,picture,grammar);
         string key=question+grammar+picture;string? answer;lock(known)known.TryGetValue(key,out answer);
         if(answer==null){answer=await Task.Run(()=>Look(question,picture,grammar));lock(known)known[key]=answer;}

@@ -34,6 +34,7 @@ public partial class Popup{
         SmallIcon.Together=true;
         await EarlyArrow();
         // The same request again, with the window as it was. The spot is checked each time, the model isn't asked again.
+        typeof(Brain).GetProperty(nameof(Brain.ActiveModel))!.SetValue(brain,"4B"); // Nothing is remembered while no model is loaded.
         Remembers=true;SmallIcon.Forget();await request("click the moon icon");
         for(int i=0;i<3;i++){
             var r=await request("click the moon icon");

@@ -74,6 +74,10 @@ public partial class Popup{
             one=await Request("click the moon icon",automatic:false,whenAsked:()=>Order("swap"));Is(one.Pressed=="" && one.Asked!="","The icon changed while the question was open: a yes presses nothing",one);await Order("swap");
             one=await Request("click the rocket icon");Is(one.Pressed=="" && one.Asked=="" && one.Answer.Contains("can’t see"),"An icon that isn't there: says so",one);
             one=await Request("click the trash can icon",yes:false);Is(one.Pressed=="","The trash can isn't pressed by itself",one);
+            var hand=System.Windows.Forms.Cursor.Position;
+            Took.Listener=step=>{if(step=="window watched")System.Windows.Forms.Cursor.Position=new(hand.X+180,hand.Y+140);};
+            try{one=await Request("click the moon icon");}finally{Took.Listener=null;}
+            Is(one.Pressed=="" && one.Asked=="","A hand moves the mouse after the last reading and before the click: nothing pressed",one);System.Windows.Forms.Cursor.Position=hand;
             await Order("risky");one=await Request("click the moon icon");Is(one.Pressed=="","The word Delete beside the icon: nothing pressed",one);await Order("calm");
             one=await Request("click the moon icon");Is(one.Pressed=="moon" && one.Asked=="","Afterwards the same request works again",one);
         }catch(Exception e){IconPress.Check(false,"The requests ran to the end",e.ToString());}

@@ -17,10 +17,13 @@ internal static partial class SmallIcon{
     internal static void Forget(){lock(askedLock)asked.Clear();}
     static async Task<string> AskOnce(Brain brain,string question,string? picture,string grammar,int tokens,CancellationToken token,string rules=""){
         if(!Together)return await brain.Short(question,picture,grammar,tokens,token,rules);
-        // Another model size may answer differently, so it counts as another question.
-        string key=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\n",brain.Profile,tokens,grammar,rules,question,picture))));
-        lock(askedLock)if(asked.TryGetValue(key,out var known) && Environment.TickCount64-known.At<KeptFor)return known.Answer;
+        // Another model may answer differently, so it counts as another question: the one that is loaded and the one that is chosen.
+        string Key()=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\n",brain.ActiveModel,brain.Model,brain.Profile,tokens,grammar,rules,question,picture))));
+        string key=Key();
+        if(!string.IsNullOrEmpty(brain.ActiveModel))lock(askedLock)if(asked.TryGetValue(key,out var known) && Environment.TickCount64-known.At<KeptFor)return known.Answer;
         string answer=await brain.Short(question,picture,grammar,tokens,token,rules);
+        // The answer may have come from a model that was loaded only for it.
+        key=Key();
         // An empty answer is a failure more often than an answer.
         if(answer.Trim().Length>0)lock(askedLock){
             if(asked.Count>=Kept)asked.Clear();

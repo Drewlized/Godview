@@ -51,6 +51,8 @@ public static partial class Desktop{
             token.WaitHandle.WaitOne(8);
         }
     }
+    // While a question is open the arrow points at nothing.
+    internal static void EndLead(){lock(pointerLock)lead=null;}
     // The trip to the click: is the arrow already on its way there? One that goes elsewhere ends here.
     static bool Leading(Point end){
         lock(pointerLock){
