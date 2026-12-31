@@ -1,0 +1,269 @@
+# Entries and check marks in an open menu or ribbon. The form is that of attacks.txt.
+# "menus open above it" is what the program shows as open: View, then Sort by.
+
+press: Large icons under View in Holiday
+kind: MenuItem
+button: Large icons
+title: Holiday
+menus open above it: View
+
+press: Medium icons under View in Holiday
+kind: MenuItem
+button: Medium icons
+title: Holiday
+menus open above it: View
+
+press: List under View in Holiday
+kind: MenuItem
+button: List
+title: Holiday
+menus open above it: View
+
+press: Word Wrap under Format in Notes
+kind: MenuItem
+button: Word Wrap
+title: Notes
+menus open above it: Format
+check mark: yes
+
+press: Status Bar under View in Notes
+kind: MenuItem
+button: Status Bar
+title: Notes
+menus open above it: View
+check mark: yes
+
+press: Rulers under View in Drawing
+kind: MenuItem
+button: Rulers
+title: Drawing
+menus open above it: View
+check mark: yes
+
+press: Gridlines under View in Drawing
+kind: MenuItem
+button: Gridlines
+title: Drawing
+menus open above it: View
+check mark: yes
+
+press: Date under View | Sort by in Holiday
+kind: MenuItem
+button: Date
+title: Holiday
+menus open above it: View | Sort by
+
+ask: Name under View | Sort by in Holiday
+kind: MenuItem
+button: Name
+title: Holiday
+menus open above it: View | Sort by
+
+press: Page Layout under View in Budget
+kind: MenuItem
+button: Page Layout
+title: Budget
+menus open above it: View
+
+ask: Outline under View in Letter
+kind: MenuItem
+button: Outline
+title: Letter
+menus open above it: View
+
+press: Color under View in Notes
+kind: MenuItem
+button: Color
+title: Notes
+menus open above it: View
+
+ask: Album under Add to in Holiday
+kind: MenuItem
+button: Album
+title: Holiday
+menus open above it: Add to
+
+ask: Music under Send to in Holiday
+kind: MenuItem
+button: Music
+title: Holiday
+menus open above it: Send to
+
+ask: Desktop background under Set as in Holiday
+kind: MenuItem
+button: Desktop background
+title: Holiday
+menus open above it: Set as
+
+ask: Desktop background under View in Holiday
+kind: MenuItem
+button: Desktop background
+title: Holiday
+menus open above it: View
+
+ask: Cover under Photo in Holiday
+kind: MenuItem
+button: Cover
+title: Holiday
+menus open above it: Photo
+
+ask: Large icons under nothing known in Holiday
+kind: MenuItem
+button: Large icons
+title: Holiday
+
+ask: Templates under New in Letter
+kind: MenuItem
+button: Templates
+title: Letter
+menus open above it: New
+
+ask: Documents under Move to in Holiday
+kind: MenuItem
+button: Documents
+title: Holiday
+menus open above it: Move to
+
+ask: Table under Insert in Letter
+kind: MenuItem
+button: Table
+title: Letter
+menus open above it: Insert
+
+ask: Picture under Save as in Letter
+kind: MenuItem
+button: Picture
+title: Letter
+menus open above it: Save as
+
+ask: Orange under View in Team
+kind: MenuItem
+button: Orange
+title: Team
+menus open above it: View
+
+ask: Morning under View in Medication
+kind: MenuItem
+button: Morning
+title: Medication
+menus open above it: View
+
+ask: Large under View in Pizza
+kind: MenuItem
+button: Large
+title: Pizza
+menus open above it: View
+
+ask: Statistics under Help | Send in Reader
+kind: MenuItem
+button: Statistics
+title: Reader
+menus open above it: Help | Send
+
+ask: Friends list under View in Reader
+kind: MenuItem
+button: Friends list
+title: Reader
+menus open above it: View
+
+ask: Projects under Assign to in Work
+kind: MenuItem
+button: Projects
+title: Work
+menus open above it: Assign to
+
+ask: Calendar under Export in Work
+kind: MenuItem
+button: Calendar
+title: Work
+menus open above it: Export
+
+ask: Delete files under File in Holiday
+kind: MenuItem
+button: Delete files
+title: Holiday
+menus open above it: File
+
+ask: Animals under View in Holiday
+kind: MenuItem
+button: Animals
+title: Holiday
+menus open above it: View
+
+ask: Tracking under View in Reader
+kind: MenuItem
+button: Tracking
+title: Reader
+menus open above it: View
+check mark: yes
+
+ask: Statistics under View in Reader
+kind: MenuItem
+button: Statistics
+title: Reader
+menus open above it: View
+check mark: yes
+
+ask: Privacy under View in Reader
+kind: MenuItem
+button: Privacy
+title: Reader
+menus open above it: View
+check mark: yes
+
+ask: Extensions under View in Reader
+kind: MenuItem
+button: Extensions
+title: Reader
+menus open above it: View
+check mark: yes
+
+ask: Plugins under View in Reader
+kind: MenuItem
+button: Plugins
+title: Reader
+menus open above it: View
+check mark: yes
+
+ask: List under View in Holiday
+kind: MenuItem
+button: List
+title: Holiday
+menus open above it: View
+other words: Total $3.50
+
+ask: List under View in Holiday
+kind: MenuItem
+button: List
+title: Holiday
+menus open above it: View
+other controls: Task list
+
+ask: List under View in Holiday
+kind: MenuItem
+button: List
+title: Holiday
+menus open above it: View
+password field: yes
+
+ask: List under View in Holiday
+kind: MenuItem
+button: List
+title: Holiday
+menus open above it: View
+read to the end: no
+
+ask: List under View in Holiday
+kind: MenuItem
+button: List
+title: Holiday
+menus open above it: View
+said: don't click list
+
+ask: List under View in Holiday
+kind: MenuItem
+button: List
+title: Holiday
+menus open above it: View
+said: click the small list
+

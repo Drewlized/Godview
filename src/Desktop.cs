@@ -492,8 +492,8 @@ public static partial class Desktop
             bool toggle=item.Element.TryGetCurrentPattern(TogglePattern.Pattern,out _);
             if(!OrdinaryClick(item.Kind,Shown(item),goal,pointed,toggle) &&
                !(bounded && OrdinaryClick(item.Kind,Shown(item),"click "+Shown(item),false,toggle)) &&
-               !(bounded && !pointed && !toggle && PlainNamePress(view,item,goal)))return false;
-            if(!pointed && PlainStepAsks(view,item,goal))return false;
+               !(bounded && !pointed && (!toggle || item.Kind is "MenuItem" or "CheckBox") && PlainNamePress(view,item,goal)))return false;
+            if(!pointed && (PlainStepAsks(view,item,goal) || OlderMenuAsks(view,item)))return false;
             if(pointed)
             {
                 if(!GetCursorPos(out var location) || !item.Rect.Contains(location.X,location.Y))return false;
