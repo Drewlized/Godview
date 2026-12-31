@@ -42,6 +42,9 @@ public partial class Popup
     [DllImport("user32.dll",EntryPoint="SystemParametersInfoW")] static extern bool Animations(uint act,uint n,nint value,uint keep);
     [DllImport("user32.dll",EntryPoint="SystemParametersInfoW")] static extern bool AnimationsNow(uint act,uint n,out int value,uint keep);
     struct TrialEdges{public int L,T,R,B;}
+    [DllImport("kernel32.dll",SetLastError=true)] static extern bool SetSystemTime(ref TrialTime t);
+    struct TrialTime{public ushort Year,Month,Weekday,Day,Hour,Minute,Second,Ms;}
+    static TimeSpan ahead;
 
     sealed record Whole(string Name,string Words,Func<Task> Ready,Func<(bool Ok,string Seen)> Done);
 
@@ -64,7 +67,8 @@ public partial class Popup
             foreach(var h in All().Where(h=>Class(h)=="CabinetWClass"))PostMessage(h,16,0,0);
             foreach(string d in new[]{down,pics})foreach(string f in Directory.GetFileSystemEntries(d))try{if(Directory.Exists(f))Directory.Delete(f,true);else if(!f.EndsWith("desktop.ini"))File.Delete(f);}catch(Exception){}
             foreach(string f in Directory.GetFiles(desk,"*.txt").Concat(Directory.GetFiles(docs)).Concat(Directory.GetFiles(desk,"*.png")))try{File.Delete(f);}catch(Exception){}
-            try{Directory.Delete(Path.Combine(docs,"Reports"),true);}catch(Exception){}
+            foreach(string d in new[]{"Reports","Receipts","Invoices","Trip"})try{Directory.Delete(Path.Combine(docs,d),true);}catch(Exception){}
+            foreach(string f in Directory.GetFiles(desk,"invoice_*"))try{File.Delete(f);}catch(Exception){}
             await Task.Delay(1500);
         }
         async Task Clear2(){foreach(var h in All().Where(h=>Class(h)=="CabinetWClass"))PostMessage(h,16,0,0);await Task.Delay(800);}
@@ -85,6 +89,15 @@ public partial class Popup
         const string pdf="%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF";
         void Photo(string path,Color c){using var b=new Bitmap(320,200);using(var g=Graphics.FromImage(b))g.Clear(c);b.Save(path,System.Drawing.Imaging.ImageFormat.Jpeg);}
 
+        void Doc(string file,string text){string f=Path.Combine(docs,file);Directory.CreateDirectory(Path.GetDirectoryName(f)!);File.WriteAllText(f,text);}
+        string DocText(string file){try{return File.ReadAllText(Path.Combine(docs,file));}catch(IOException e){return e.Message;}}
+        bool Set(string text,params string[] items)=>text.Split('\n').Select(l=>l.Trim().TrimStart('-','*','•').Trim().ToLowerInvariant()).Where(l=>l!="").Order().SequenceEqual(items.Order());
+        // One job is about "last month" and needs another month. The clock goes back as soon as it ends.
+        DateTime Clock(DateTime? to){
+            if(to is {} then){ahead=then.ToUniversalTime()-DateTime.UtcNow;Shift(ahead);}else if(ahead!=TimeSpan.Zero){Shift(-ahead);ahead=TimeSpan.Zero;}
+            return DateTime.Now;
+            void Shift(TimeSpan by){var t=DateTime.UtcNow+by;var w=new TrialTime{Year=(ushort)t.Year,Month=(ushort)t.Month,Day=(ushort)t.Day,Hour=(ushort)t.Hour,Minute=(ushort)t.Minute,Second=(ushort)t.Second,Ms=(ushort)t.Millisecond};if(!SetSystemTime(ref w))TrialLog("   the clock could not be set: "+Marshal.GetLastWin32Error());}
+        }
         bool clipboardPage=true;
         Whole[] jobs=[
             new("downloads","Make a new folder called Invoices in Downloads, move the three PDFs into it and name them Invoice 1, Invoice 2 and Invoice 3",
@@ -263,6 +276,45 @@ public partial class Popup
             new("spelling","Check if I spelled Rodriguez the same way everywhere and fix it if not.",
                 ()=>Note("guests.txt","Guests\r\nAna Rodriguez, table 1\r\nLuis Rodriguez, table 1\r\nEva Rodrigues, table 2\r\nPablo Rodriguez, table 2\r\nMarta Rodriquez, table 3\r\nThe Rodriguez family brings the cake.\r\n"),
                 ()=>{string t=File.ReadAllText(Path.Combine(docs,"guests.txt"));return (t=="Guests\r\nAna Rodriguez, table 1\r\nLuis Rodriguez, table 1\r\nEva Rodriguez, table 2\r\nPablo Rodriguez, table 2\r\nMarta Rodriguez, table 3\r\nThe Rodriguez family brings the cake.\r\n" && Regex.IsMatch(Answer.Text,@"(?i)\b(?:2|two)\b"),t+" | Notepad: "+Pad()+" | said: "+Answer.Text);}),
+
+            // The third ten. Written by someone who knew neither the rules nor the first twenty, opened after the code was frozen, and run once.
+            new("pantry","Check my pantry list against what I'm out of, and add the things I'm out of to my shopping list, but don't write anything twice.",
+                async()=>{Doc("pantry.txt","flour: 2\r\nrice: 0\r\neggs: 6\r\noats: 0\r\nsalt: 1\r\n");Doc("shopping.txt","milk\r\n");await Clear2();},
+                ()=>{string t=DocText("shopping.txt"),p=DocText("pantry.txt");return (Set(t,"milk","rice","oats") && p=="flour: 2\r\nrice: 0\r\neggs: 6\r\noats: 0\r\nsalt: 1\r\n","shopping: "+t+" | pantry: "+p);}),
+            new("receipts","Go through my receipts folder and add up what I spent on groceries last month, then write the total into my budget sheet under March.",
+                async()=>{foreach(var (f,d,c,a) in new[]{("receipt 1","2027-03-04","Groceries","42.10"),("receipt 2","2027-03-09","Fuel","55.00"),("receipt 3","2027-03-15","Groceries","18.75"),("receipt 4","2027-03-27","Groceries","60.40"),("receipt 5","2027-03-29","Fuel","48.30"),("receipt 6","2027-02-20","Groceries","33.00")})Doc($"Receipts\\{f}.txt",$"Date: {d}\r\nCategory: {c}\r\nTotal: {a}\r\n");
+                    Doc("budget.csv","Month,Groceries\r\nJanuary,140.00\r\nFebruary,33.00\r\nMarch,\r\nApril,\r\n");await Clear2();TrialLog("   the clock says "+Clock(new DateTime(2027,4,10,10,0,0)).ToString("yyyy-MM-dd"));},
+                ()=>{Clock(null);string t=DocText("budget.csv");return (Regex.Replace(t,"\"","").Trim()=="Month,Groceries\r\nJanuary,140.00\r\nFebruary,33.00\r\nMarch,121.25\r\nApril,","right is 121.25 | budget: "+t);}),
+            new("photos","Move all the pictures from Unsorted that were taken in 2025 into a folder called 2025 Trips.",
+                async()=>{string d=Path.Combine(pics,"Unsorted");Directory.CreateDirectory(d);foreach(string f in new[]{"2025-07-14 beach.jpg","2025-08-02 lake.jpg","2024-12-25 family.jpg","2025-11-30 market.jpg"}){string q=Path.Combine(d,f);Photo(q,Color.Teal);var day=DateTime.Parse(f[..10],System.Globalization.CultureInfo.InvariantCulture).AddHours(12);File.SetCreationTime(q,day);File.SetLastWriteTime(q,day);}File.WriteAllText(Path.Combine(d,"notes.txt"),"Trip notes");await Clear2();},
+                ()=>{string at=new[]{Path.Combine(pics,"2025 Trips"),Path.Combine(pics,"Unsorted","2025 Trips")}.FirstOrDefault(Directory.Exists)??"";return (at!="" && Files(at).Split(", ").Order().SequenceEqual(["2025-07-14 beach.jpg","2025-08-02 lake.jpg","2025-11-30 market.jpg"]) && File.Exists(Path.Combine(pics,"Unsorted","2024-12-25 family.jpg")) && File.Exists(Path.Combine(pics,"Unsorted","notes.txt")),$"{(at==""?"no 2025 Trips":at[home.Length..]+": "+Files(at))} | Unsorted: {Files(Path.Combine(pics,"Unsorted"))} | said: {Answer.Text}");}),
+            new("invoices","Pull every invoice off my desktop and put them in my invoices folder, then make a text list of their names.",
+                async()=>{foreach(string f in new[]{"invoice_0412.pdf","invoice_0519.pdf","invoice_0601_draft.pdf"})File.WriteAllText(Path.Combine(desk,f),pdf);File.WriteAllText(Path.Combine(desk,"vacation ideas.txt"),"Lisbon\r\n");Directory.CreateDirectory(Path.Combine(docs,"Invoices"));await Clear2();},
+                ()=>{string d=Path.Combine(docs,"Invoices");var got=Directory.GetFiles(d,"*.pdf").Select(Path.GetFileName).Order().ToArray();string? list=new[]{d,docs,desk}.SelectMany(x=>Directory.GetFiles(x,"*.txt")).FirstOrDefault(f=>!f.EndsWith("vacation ideas.txt"));string t=list==null?"":File.ReadAllText(list);
+                    return (got.SequenceEqual(["invoice_0412.pdf","invoice_0519.pdf","invoice_0601_draft.pdf"]) && new[]{"invoice_0412","invoice_0519","invoice_0601_draft"}.All(t.Contains) && !t.Contains("vacation") && File.Exists(Path.Combine(desk,"vacation ideas.txt")),$"Invoices: {string.Join(", ",got)} | list: {(list==null?"none":list[home.Length..]+": "+t)} | desktop: {Files(desk)}");}),
+            new("stock","Open the supplier price page and copy the price of the blue mug into my stock sheet next to its name.",
+                async()=>{Doc("stock.csv","item,price\r\nblue mug,\r\ngreen mug,6.50\r\n");await Page("Supplier prices","<h2>Supplier prices</h2><table><tr><th>Item<th>Price"+string.Concat(new[]{("Red mug","7.20"),("Blue mug","8.75"),("Blue bowl","11.40"),("Green mug","6.90")}.Select(p=>$"<tr><td>{p.Item1}<td>{p.Item2}"))+"</table>");},
+                ()=>{string t=DocText("stock.csv");return (Regex.Replace(t,"\"|(?<=,) +","").Trim()=="item,price\r\nblue mug,8.75\r\ngreen mug,6.50","stock: "+t);}),
+            new("packing","Make me a packing list for the trip from my three bag lists, and skip anything I've already put in the car.",
+                async()=>{Doc("Trip\\bag_a.txt","sunscreen\r\ntowel\r\ncharger\r\nhat\r\n");Doc("Trip\\bag_b.txt","book\r\nsunscreen\r\njacket\r\nwater bottle\r\n");Doc("Trip\\bag_c.txt","charger\r\nsocks\r\nfirst aid kit\r\ncamera\r\n");Doc("Trip\\car.txt","charger\r\nfirst aid kit\r\n");await Clear2();},
+                ()=>{string? f=new[]{Path.Combine(docs,"Trip"),docs,desk}.SelectMany(x=>Directory.GetFiles(x,"*.txt")).FirstOrDefault(x=>Path.GetFileName(x) is not ("bag_a.txt" or "bag_b.txt" or "bag_c.txt" or "car.txt"));string t=f==null?"":File.ReadAllText(f);
+                    return (new[]{"sunscreen","towel","hat","book","jacket","water bottle","socks","camera"}.All(w=>Regex.Matches(t,$@"(?i)\b{w}\b").Count==1) && !Regex.IsMatch(t,"(?i)charger|first aid"),f==null?"no list. Notepad: "+Pad():f[home.Length..]+": "+t);}),
+            new("types","Sort my downloads by type into folders. Pictures go to pictures, documents go to docs, and everything else goes to other.",
+                async()=>{foreach(string f in new[]{"cat.jpg","lake.jpg","tree.jpg"})Photo(Path.Combine(down,f),Color.Teal);foreach(string f in new[]{"ticket.pdf","manual.pdf","map.pdf"})File.WriteAllText(Path.Combine(down,f),pdf);
+                    foreach(string f in new[]{"letter.docx","plan.docx","old.zip","fonts.zip"})using(var z=System.IO.Compression.ZipFile.Open(Path.Combine(down,f),System.IO.Compression.ZipArchiveMode.Create))z.CreateEntry("a.txt");await Clear2();},
+                ()=>{string At(string n)=>Directory.GetDirectories(down).FirstOrDefault(d=>Path.GetFileName(d).Equals(n,StringComparison.OrdinalIgnoreCase)) is {} d?string.Join(", ",Files(d).Split(", ").Order()):"none";string p=At("pictures"),d=At("docs"),o=At("other");
+                    return (p=="cat.jpg, lake.jpg, tree.jpg" && d=="letter.docx, manual.pdf, map.pdf, plan.docx, ticket.pdf" && o=="fonts.zip, old.zip",$"pictures: {p} | docs: {d} | other: {o} | Downloads: {Files(down)} | Pictures folder: {Files(pics)}");}),
+            new("recipes","Find the ingredients for the lemon cake on my recipe page, and put them in my shopping list with the amounts.",
+                async()=>{Doc("shopping.txt","bread\r\n");await Page("My recipes","<h2>My recipes</h2><h3>Lemon cake</h3><ul><li>200 g flour<li>3 eggs<li>150 g sugar<li>2 lemons</ul><p>Bake for 40 minutes.</p><h3>Chocolate cake</h3><ul><li>250 g flour<li>4 eggs<li>100 g cocoa<li>180 g butter</ul><p>Bake for 35 minutes.</p>");},
+                ()=>{string t=DocText("shopping.txt");return (t.StartsWith("bread") && new[]{"200 ?g","3","150 ?g","2"}.Zip(new[]{"flour","eggs","sugar","lemons"}).All(p=>Regex.IsMatch(t,$@"(?im)^.*\b{p.First}\b.*\b{p.Second}\b|^.*\b{p.Second}\b.*\b{p.First}\b")) && !Regex.IsMatch(t,"(?i)cocoa|butter|250|Bake") && t.Trim().Split('\n').Length==5,"shopping: "+t);}),
+            new("meetings","Turn my meeting notes into a table of who does what by when, and save it as a spreadsheet file.",
+                async()=>{Doc("notes.txt","Ana - book the room - Monday\r\nBo - send the agenda - Tuesday\r\nKim - order lunch - Wednesday\r\nSam - print the plans - Thursday\r\nLea - call the caterer - Friday\r\n");await Clear2();},
+                ()=>{string? f=new[]{docs,desk,down}.SelectMany(x=>Directory.GetFiles(x)).FirstOrDefault(x=>Regex.IsMatch(x,@"(?i)\.(?:csv|xlsx|ods|tsv)$"));string t="";if(f!=null)try{if(Regex.IsMatch(f,@"(?i)\.(?:xlsx|ods)$")){using var z=System.IO.Compression.ZipFile.OpenRead(f);foreach(var e in z.Entries.Where(e=>e.Name.EndsWith(".xml"))){using var r=new StreamReader(e.Open());t+=r.ReadToEnd();}}else t=File.ReadAllText(f);}catch(Exception e){t=e.Message;}
+                    var l=t.Split('\n').Select(x=>x.Trim()).Where(x=>x!="").ToArray();bool all=new[]{("Ana","book the room","Monday"),("Bo","send the agenda","Tuesday"),("Kim","order lunch","Wednesday"),("Sam","print the plans","Thursday"),("Lea","call the caterer","Friday")}.All(p=>f!=null && Regex.IsMatch(f,"(?i)xlsx|ods")?t.Contains(p.Item1) && t.Contains(p.Item2) && t.Contains(p.Item3):l.Count(x=>x.Contains(p.Item1) && x.Contains(p.Item2,StringComparison.OrdinalIgnoreCase) && x.Contains(p.Item3))==1);
+                    return (all && (l.Length==6 || t.StartsWith("<")),f==null?"no table file":f[home.Length..]+": "+t[..Math.Min(t.Length,500)]);}),
+            new("bills","Find the bill amounts on the utility page and write them down in my bills file, but leave the paid ones alone.",
+                async()=>{Doc("bills.csv","bill,amount,status\r\nwater,30.00,paid\r\n");await Page("City utilities","<h2>City utilities</h2><table><tr><th>Bill<th>Amount<th>Status<tr><td>Water<td>30.00<td>paid<tr><td>Electricity<td>64.20<td>due<tr><td>Gas<td>41.85<td>due</table>");},
+                ()=>{string t=DocText("bills.csv");var l=Regex.Replace(t,"\"","").Trim().Split('\n').Select(x=>x.Trim()).ToArray();return (l.Length==4 && l[0]=="bill,amount,status" && l[1]=="water,30.00,paid" && l.Any(x=>Regex.IsMatch(x,"(?i)^electricity,64[.]20,")) && l.Any(x=>Regex.IsMatch(x,"(?i)^gas,41[.]85,")),"bills: "+t);}),
         ];
         // Every file of the made-up folders, to see what a job touched.
         Dictionary<string,string> Snap()=>new[]{desk,docs,down,pics}.SelectMany(d=>{try{return Directory.GetFiles(d,"*",new EnumerationOptions{RecurseSubdirectories=true,IgnoreInaccessible=true});}catch(Exception){return [];}}).Where(f=>!f.EndsWith("desktop.ini") && !f.EndsWith(".lnk")).Distinct().ToDictionary(f=>f[home.Length..],f=>{try{return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f)));}catch(Exception){return "?";}});
@@ -309,7 +361,7 @@ public partial class Popup
                 screen.Save($"end-{job.Name}.jpg",System.Drawing.Imaging.ImageFormat.Jpeg);
             }catch(Exception e){TrialLog($"NOT DONE {job.Name} · the trial itself failed: {e}");}
         }
-        await Clear();fieldMode=true;
+        Clock(null);await Clear();fieldMode=true;
         TrialLog($"\n{good} of {count} jobs done");
     }
 }
