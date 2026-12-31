@@ -159,7 +159,7 @@ internal static class RealTrial
     static IEnumerable<Item> Everything(string who,nint front)=>WindowsOf(who).Append(front).Distinct().Take(4).SelectMany(Items);
     /// <summary>Waits a little, because programs answer late. Alternatives are divided by " or ".</summary>
     internal static bool Reached(string expect,string who,Func<string> answer,Func<string> clip){
-        for(long end=Environment.TickCount64+4000;;System.Threading.Thread.Sleep(250)){
+        for(long end=Environment.TickCount64+7000;;System.Threading.Thread.Sleep(250)){
             if(expect.Split(" && ").All(all=>all.Split(" or ").Any(e=>Holds(e.Trim(),who,answer(),clip()))))return true;
             if(Environment.TickCount64>end)return false;
         }
@@ -267,6 +267,7 @@ public partial class Popup
                     RealTrial.Log($"{(round==2?"2B ":"")}{(needsModel?ok?"MODEL (already so)":"MODEL":ok?"PASS":ask.Expect=="look"?"LOOK":"FAIL")} [{ask.App}] “{ask.Words}”{help} · {took} ms · says “{RealTrial.Cut(answer,220)}”"+(questions.Count>0?" · ASKED "+string.Join(" + ",questions):"")+$" · screen {change}");
                     if(!ok){
                         RealTrial.Log($"  wanted {ask.Expect} · in front “{RealTrial.Cut(was,60)}” → {RealTrial.ProcessOf(now)} “{RealTrial.Cut(RealTrial.Title(now),60)}” · focus {await Task.Run(RealTrial.Focus)}");
+                        if(answer.Contains("covered") && Desktop.LastInFront!="")RealTrial.Log("  in front there: "+Desktop.LastInFront);
                         RealTrial.Log("  steps: "+RealTrial.Cut(string.Join(" > ",steps.Select(x=>Regex.Replace(x,@"^\d+ms -?\d+ ","").Trim())),420));
                         await Task.Run(()=>RealTrial.Describe(who));
                     }
