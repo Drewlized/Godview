@@ -375,11 +375,13 @@ public partial class Popup
                         ExactOn && session==null && !standby;
                     // While a task runs, an answer is spoken or a step waits for approval.
                     StopEar.Wanted=()=>!standby && session!=null && mode is 2 or 3 or 4;
-                    StopEar.Said=()=>_=PostCaptureUpdate(attemptId,mic,()=>StopOverRoom(true));
+                    // A stop counts also when the microphone was connected again in the meantime. It ends only what runs now.
+                    void PostStop(bool beside)=>_=Dispatcher.InvokeAsync(()=>{if(live==mic && !mic.IsCancellationRequested)StopOverRoom(beside);});
+                    StopEar.Said=()=>PostStop(true);
                     if(voice.Language=="en"){
                         engineLoad.Result.OverRoom??=Voice.MakeRoomStop();
                         RoomStop.Wanted=()=>!standby && session!=null && mode is 2 or 3;
-                        RoomStop.Said=()=>_=PostCaptureUpdate(attemptId,mic,()=>StopOverRoom());
+                        RoomStop.Said=()=>PostStop(false);
                         RoomStop.Log=what=>_=Dispatcher.InvokeAsync(()=>Flow(phrase+1,what));
                     }else{engineLoad.Result.OverRoom?.Dispose();engineLoad.Result.OverRoom=null;}
                     engineLoad.Result.Exact.Shown=words=>_=PostCaptureUpdate(attemptId,mic,()=>ShowExact(words));
@@ -499,9 +501,10 @@ public partial class Popup
     void DropDraft()=>SpeechDraft.Take(ref draft)?.Dispose();
     // The careful reading of this pause goes on when late live words drop the draft, because it also tells whether a request is whole.
     CancellationTokenSource? pauseRead;
+    void EndPauseRead(){var read=pauseRead;pauseRead=null;if(read!=null){read.Cancel();read.Dispose();}}
     void EarlyDecode(float[]? samples,CancellationToken token)
     {
-        pauseRead?.Cancel();
+        EndPauseRead();
         if(token.IsCancellationRequested)return;
         DropDraft();
         if(voice.Language!="en" || SpeakerFilter.Enabled || standby || mode==4 || samples==null || heard=="" || earlyDone!="" || (session!=null && mode!=2) || IsEcho(heard))return;
@@ -974,7 +977,7 @@ public partial class Popup
         int epoch=speechEpoch;var questionAtDecode=heardOpen;
         string text=await decode;
         if(!StillOwned(null,epoch,token) || id!=phrase || heard!="" || session!=null || IsMine(text,samples))return;
-        if(StopWords(text)){if(!JustStopped)StopSaid(text);return;}
+        if(StopWords(text) || StillOpen.Stopped(text)){if(!JustStopped)StopSaid(text);return;}
         if(Intent.MicCheck(text)){Run(text,conversationOnly:true,fromMic:true);return;}
         if(samples==null)return;
         if(string.IsNullOrWhiteSpace(text)){
@@ -1141,6 +1144,7 @@ public partial class Popup
             {
                 if(NeedsCompleteSpeech(streaming))DropDraft();
                 var precomputed=SpeechDraft.Take(ref draft);
+                if(precomputed==null)EndPauseRead(); // Nobody uses it any more, and the whole sentence must not wait for it.
                 string refined;
                 try{refined=await ConfirmTranscript(precomputed?.Text,readFull??(()=>Refine(samples,token)),token);}
                 finally{precomputed?.Release();}
@@ -1250,7 +1254,7 @@ public partial class Popup
                 // A longer utterance reduced to an ambiguous fragment cannot justify a command.
                 NotHeard(HearReason.ReadingsDiffer,decoded);return;
             }
-            if(StopWords(words)){if(!JustStopped)StopSaid(words);return;}
+            if(StopWords(words) || StillOpen.Stopped(words)){if(!JustStopped)StopSaid(words);return;}
             if(TakenBack(words,streaming,decoded,id) || AnswerHeard(words,id))return;
             if(!ForMe(words,samples)){predictions.Reset();Flow(id,"not meant for me");return;}
             if(HeardRequest.Refuses(words) || NeedsCompleteSpeech(words) && HeardRequest.Negative(words)){
