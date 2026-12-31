@@ -7,9 +7,9 @@ Check this page before work. Update the evidence record after verification and r
 ## P0
 
 - [ ] **P0-01 · Trace silent failures** — In progress · [Evidence](../docs/verification/inspection-and-toggle.md) · [Latest record](../docs/verification/recovered-voice-fixes.md)
-- [ ] **P0-02 · Microphone and English recognition** — In progress · [Evidence](../docs/verification/microphone-packet-gaps.md) · [Latest record](../docs/verification/controls-and-retries.md#empty-final-retries)
-- [ ] **P0-03 · Noise, echo and speaker filtering** — In progress · [Evidence](../docs/verification/echo-correlation.md)
-- [ ] **P0-04 · Turn boundaries and concurrent tasks** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md) · [Latest record](../docs/verification/controls-and-retries.md#task-verbs-and-blank-endpoints)
+- [ ] **P0-02 · Microphone and English recognition** — In progress · [Evidence](../docs/verification/microphone-packet-gaps.md) · [Latest record](../docs/verification/interruptions-and-pointed-questions.md#matched-audio)
+- [ ] **P0-03 · Noise, echo and speaker filtering** — In progress · [Evidence](../docs/verification/echo-correlation.md) · [Latest record](../docs/verification/interruptions-and-pointed-questions.md#revised-stop-commands)
+- [ ] **P0-04 · Turn boundaries and concurrent tasks** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md) · [Latest record](../docs/verification/interruptions-and-pointed-questions.md#revised-stop-commands)
 - [ ] **P0-05 · Conversational intent** — In progress · [Evidence](../docs/verification/negative-commands.md) · [Latest record](../docs/verification/spoken-corrections.md)
 - [ ] **P0-06 · Screen freshness and coverage** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md) · [Latest record](../docs/verification/stream-and-input-replay.md#foreground-switches-during-capture)
 - [ ] **P0-07 · Accurate targeting** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md) · [Latest record](../docs/verification/stream-and-input-replay.md#queued-control-identity)
@@ -22,9 +22,9 @@ Check this page before work. Update the evidence record after verification and r
 - [ ] **P0-14 · Takeover and recovery** — In progress · [Evidence](../docs/verification/input-takeover.md)
 - [ ] **P0-15 · Windows actions** — In progress · [Evidence](../docs/verification/controls-and-retries.md#keyboard-focus-at-dispatch)
 - [ ] **P0-16 · Load and response time** — In progress · [Evidence](../docs/verification/visual-context-and-timing.md) · [Latest record](../docs/verification/controls-and-retries.md#wide-controls-and-pixels)
-- [ ] **P0-17 · Permissions and task continuation** — In progress · [Evidence](../docs/verification/risky-labels.md) · [Latest record](../docs/verification/type-freely-and-start-early.md)
+- [ ] **P0-17 · Permissions and task continuation** — In progress · [Evidence](../docs/verification/risky-labels.md) · [Latest record](../docs/verification/interruptions-and-pointed-questions.md#provider-changes)
 - [ ] **P0-18 · Voice and appearance settings** — In progress · [Evidence](../docs/verification/windows-motion.md) · [Latest record](../docs/verification/controls-and-retries.md#windows-settings-and-startup)
-- [ ] **P0-20 · General visual understanding** — In progress · [Evidence](../docs/verification/visual-context-and-timing.md) · [Latest record](../docs/verification/controls-and-retries.md#wide-controls-and-pixels)
+- [ ] **P0-20 · General visual understanding** — In progress · [Evidence](../docs/verification/visual-context-and-timing.md) · [Latest record](../docs/verification/interruptions-and-pointed-questions.md#pointed-questions)
 
 ## P1
 
@@ -34,7 +34,7 @@ Check this page before work. Update the evidence record after verification and r
 - [ ] **P1-04 · Camera control** — In progress · [Evidence](../docs/verification/gesture-display-identity.md)
 - [ ] **P1-05 · Grounded planning and adaptation** — Open
 - [ ] **P1-06 · Voice and appearance settings** — In progress · [Evidence](../docs/verification/audio-endpoint-refresh.md)
-- [ ] **P1-07 · Knowledge and visual questions** — Open
+- [ ] **P1-07 · Knowledge and visual questions** — In progress · [Evidence](../docs/verification/interruptions-and-pointed-questions.md#provider-changes)
 
 ## P2
 

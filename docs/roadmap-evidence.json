@@ -201,6 +201,17 @@
         "result": "535 offline checks. CheckSpeaker canceled 12 of 17 paired blank endpoints, including three wait stop readings. Five missed stops. No new action on the misses.",
         "limitations": "Supplied samples of silence and recorded text with one model and one shared final decoder. No live acoustic, profile or output validation.",
         "evidence": "docs/verification/controls-and-retries.md#task-verbs-and-blank-endpoints"
+      },
+      {
+        "revision": "0fc60cd073ee86dae12ccfc3e18be9c6013d74f0",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1",
+          "Targeting 94"
+        ],
+        "result": "Three matching stop withdrawals kept the queue. Four other paired outcomes cleared it. 550 offline checks passed.",
+        "limitations": "Delayed synthetic readings, no microphone or native input timing.",
+        "evidence": "docs/verification/interruptions-and-pointed-questions.md#revised-stop-commands"
       }
     ]
   },
@@ -772,6 +783,17 @@
         "result": "330-pixel labels verified on WinForms and WPF with stale refusal, cancellation and recovery.",
         "limitations": "Bounded roles and crops, small fixture windows.",
         "evidence": "docs/verification/controls-and-retries.md#wide-controls-and-pixels"
+      },
+      {
+        "revision": "3b0828800aec34b4a0e1a2aad3a8c0bea97ff6b9",
+        "scope": "fixture",
+        "checks": [
+          "Independent Windows pointer 19",
+          "Windows 287"
+        ],
+        "result": "WinForms and WPF returned local wide labels, withheld stale and remote labels and rejected canceled and changed-window requests.",
+        "limitations": "Two fixture windows. No model answer or mixed-DPI measurement.",
+        "evidence": "docs/verification/interruptions-and-pointed-questions.md#pointed-questions"
       }
     ]
   },
@@ -988,6 +1010,17 @@
         "result": "482 offline checks. Three raw conflicts withheld and two matching controls retained. Verified final corrections preserved.",
         "limitations": "Scripted transcripts and synthetic audio. See paired control scores for independent decoder behavior.",
         "evidence": "docs/verification/controls-and-retries.md#empty-final-retries"
+      },
+      {
+        "revision": "0e488253744283134ee131ab16df0c41aeb5a6b7",
+        "scope": "fixture",
+        "checks": [
+          "Focused interruption replay 1",
+          "node tools/stop-replay.cjs stop-replay.json stream-compare.json --check"
+        ],
+        "result": "Zipformer classified 21/36 stops, Parakeet 28/36 and padded Parakeet 30/36. All had 0/32 false stops. Padding lost two prior successes.",
+        "limitations": "One synthetic negative-control voice. No live speaker, endpoint or dispatch timing.",
+        "evidence": "docs/verification/interruptions-and-pointed-questions.md#matched-audio"
       }
     ]
   },
@@ -1002,7 +1035,20 @@
     ],
     "result": "18 synthetic correlation cases and 227 Windows offline checks passed. An isolated search measured 0.33 ms versus 0.51 ms for the exact scan on one machine.",
     "limitations": "Physical echo, double-talk and recognition quality and end-to-end CPU remain unverified.",
-    "evidence": "docs/verification/echo-correlation.md"
+    "evidence": "docs/verification/echo-correlation.md",
+    "additionalEvidence": [
+      {
+        "revision": "0fc60cd073ee86dae12ccfc3e18be9c6013d74f0",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1",
+          "Windows 286"
+        ],
+        "result": "Seven revised foreground readings and a combined isolation test passed, including clipped negation and a later media qualifier.",
+        "limitations": "Injected word histories. Actual overlapping speech remains open.",
+        "evidence": "docs/verification/interruptions-and-pointed-questions.md#revised-stop-commands"
+      }
+    ]
   },
   "P0-09": {
     "status": "in-progress",
@@ -1296,6 +1342,19 @@
         "result": "Dictated words go into ordinary boxes. Private, paid, command and unnamed boxes still ask.",
         "limitations": "Word lists were not checked by native speakers.",
         "evidence": "docs/verification/type-freely-and-start-early.md"
+      },
+      {
+        "revision": "d6dc8bb627d75bdbdfbea7b943f0b8f3d75b8f0c",
+        "scope": "fixture",
+        "checks": [
+          "Inference 62",
+          "Windows 288",
+          "Targeting 96 on e748621bd5fe7e14579942e532c62cba7b7d39fd",
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "Queued local requests stopped on provider change and round trip. Later test revision included the switch checks in the offline subset.",
+        "limitations": "Mock providers. Already submitted work cannot be recalled.",
+        "evidence": "docs/verification/interruptions-and-pointed-questions.md#provider-changes"
       }
     ]
   },
@@ -1345,5 +1404,17 @@
     "result": "Two windows each refused redirected typing and key input, preserved new user text, honored cancellation and recovered with three correct writes. Neither decoy received input.",
     "limitations": "No Windows 11 Notepad, physical takeover or live microphone. Remaining Windows actions need separate tests.",
     "evidence": "docs/verification/controls-and-retries.md#keyboard-focus-at-dispatch"
+  },
+  "P1-07": {
+    "status": "in-progress",
+    "revision": "e748621bd5fe7e14579942e532c62cba7b7d39fd",
+    "scope": "fixture",
+    "checks": [
+      "pwsh -NoProfile -File tests/Offline.ps1",
+      "Targeting 96 offline"
+    ],
+    "result": "563 offline checks passed, including quoted control names, Unicode truncation and removal of generated pointer context from history.",
+    "limitations": "Actual model answer quality and resistance to untrusted instructions remain open.",
+    "evidence": "docs/verification/interruptions-and-pointed-questions.md#provider-changes"
   }
 }
