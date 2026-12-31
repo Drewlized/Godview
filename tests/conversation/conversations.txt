@@ -409,3 +409,31 @@ minimize Notepad and minimize Word > minimize:Notepad+minimize:Word | bring it b
 open Notepad and maximize Word > app:Notepad+maximize:Word | Notepad too > maximize:Notepad
 open Notepad and maximize Word > app:Notepad+maximize:Word | undo that > restore:Word
 open Notepad > app:Notepad | open Word and open Calculator > app:Word+app:Calculator | make it bigger > maximize:Calculator
+
+[going back]
+open Notepad > app:Notepad | open Word > app:Word | I want to go back to Notepad > show:Notepad
+open Word > app:Word | open Notepad > app:Notepad | can you switch back to Word please > show:Word
+open Word > app:Word | open Notepad > app:Notepad | jump back to the first window > show:Word
+open Spotify > app:Spotify | open Word > app:Word | hop back over to Spotify > show:Spotify
+open Notepad > app:Notepad | minimize it > minimize:Notepad | bring Notepad back up > restore:Notepad
+open Notepad > app:Notepad | open Word > app:Word | get back to the notes > show:Notepad
+open Notepad > app:Notepad | open Word > app:Word | go back to the last one > show:Word/-
+open Word > app:Word | !gone Word | go back to Word > app:Word/-
+go back to Calculator > app:Calculator
+head over to Notepad > app:Notepad
+open Notepad > app:Notepad | go back to YouTube > site:YouTube
+open Notepad > app:Notepad | open Word > app:Word | go back to Notepad and make it bigger > show:Notepad+maximize:Notepad/app:Notepad+maximize:Notepad
+[only said]
+open Notepad > app:Notepad | what about your appointment tomorrow > -
+open Notepad > app:Notepad | how about a meeting tomorrow > -
+open Word > app:Word | could you do the meeting tomorrow > -
+open Word > app:Word | so how was the meeting today > -
+open Word > app:Word | I'll go back to the first one later > -
+open Word > app:Word | he went back to Notepad > -
+open Word > app:Word | open Notepad > app:Notepad | don't go back to Word > -
+[the first]
+open Word > app:Word | open Notepad > app:Notepad | minimize the first window > minimize:Word
+open Word > app:Word | open Notepad > app:Notepad | close the last window > close:Notepad/-
+open Word > app:Word | open Notepad > app:Notepad | close the first window > ?Word
+open Word > app:Word | open Notepad > app:Notepad | flip back over to the first app > show:Word
+open Spotify > app:Spotify | open Word > app:Word | get me back to Spotify > show:Spotify

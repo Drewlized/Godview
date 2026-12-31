@@ -476,15 +476,16 @@ public partial class Popup{
         await Until(()=>Feature.Balloons.Count>0);
         Expect(Feature.Balloons.SequenceEqual(["I can’t read the screen right now. I’ll keep trying."]) && watches.Count==1 && OwnAffinity()==0,"failure is told once and retried",string.Join(" / ",Feature.Balloons));
         Feature.Ahead+=TimeSpan.FromMinutes(1);
-        Feature.Reader=(_,_)=>Task.FromResult<bool?>(true);await Until(()=>watches.Count==0);
-        Expect(Feature.Balloons.Last()=="“Alpha” is already on your screen.","found after failures",string.Join(" / ",Feature.Balloons));
+        Feature.Reader=(_,_)=>Task.FromResult<bool?>(true);// The message comes a moment after the watch ends, because Godview first looks whether a call is on.
+        await Until(()=>watches.Count==0 && Feature.Balloons.Count>1);
+        Expect(watches.Count==0 && Feature.Balloons.Last()=="“Alpha” is already on your screen.","found after failures",string.Join(" / ",Feature.Balloons));
         ClearWatch();Feature.Ahead+=TimeSpan.FromMinutes(1);
         // A reader that never answers is given up and cannot leave the window hidden.
         Feature.Reader=(_,_)=>new TaskCompletionSource<bool?>().Task;
         await Ask("tell me when Alpha appears");await Until(()=>Feature.Reads>0);
         await Until(()=>OwnAffinity()==0,9500);Expect(OwnAffinity()==0 && watches.Count==1,"a stuck reader does not leave the window hidden",OwnAffinity());
         Feature.Reader=(_,_)=>Task.FromResult<bool?>(false);await Task.Delay(100);
-        Feature.Ahead+=TimeSpan.FromHours(4);await Until(()=>watches.Count==0);
+        Feature.Ahead+=TimeSpan.FromHours(4);await Until(()=>watches.Count==0 && Feature.Balloons.Count>0);
         Expect(Feature.Balloons.LastOrDefault()=="I stopped watching for “Alpha” after 4 hours.","expiry",string.Join(" / ",Feature.Balloons));
         reply=await Ask("tell me when Alpha appears and then click it");
         Expect(watches.Count==0 && !reply.StartsWith("I’ll check"),"a watch that would act is not started",reply);

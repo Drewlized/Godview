@@ -31,14 +31,16 @@ try{
     if(args.Contains("--virtual-pointer-target"))'
     $s=Get-Code 'Popup.cs'
     # The trial has no speech models to load after the start.
-    $s=[regex]::Replace($s,'(clock\.Start\(\);)\r?\n(?:\s+PrepareMenuLight\(\);\r?\n)?\s+GetReadyToHear\(\);(?:\r?\n\s+PlayOpeningSoon\(\);)?','$1')
+    # The tray icon comes at once, because the trial looks at it.
+    $s=[regex]::Replace($s,'(clock\.Start\(\);)(?<tray>\r?\n\s+_=Dispatcher\.BeginInvoke\(DispatcherPriority\.ContextIdle,MakeTray\);)?\r?\n(?:\s+PrepareMenuLight\(\);\r?\n)?\s+GetReadyToHear\(\);(?:RehearseSoon\(\);)?(?:\r?\n\s+PlayOpeningSoon\(\);)?(?:\r?\n\s+ReportStart\(\);)?',{param($m) $m.Groups['tray'].Success ? 'MakeTray();clock.Start();' : 'clock.Start();'})
     $end=[regex]::Matches($s,'clock\.Start\(\);(\r?\n    \}\r?\n    async Task Prepare\(\))')
     if($end.Count -ne 1){throw 'Update the trial: end of startup'}
     $code['Popup.cs']=$s.Insert($end[0].Groups[1].Index,'await RunPhase();')
     # Shortcuts, tray, notifications and the talk key.
     Set-Once 'Popup.cs' '[DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h,int id,uint mods,uint code);' 'static bool RegisterHotKey(IntPtr h,int id,uint mods,uint code)=>Feature.Register(id,mods,code);'
     Set-Once 'Popup.cs' '[DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h,int id);' 'static bool UnregisterHotKey(IntPtr h,int id)=>Feature.Unregister(id);'
-    Set-Once 'Popup.cs' 'Text=Edition.Name,Visible=true' 'Text="Godview",Visible=false'
+    Set-Once 'StartOrder.cs' 'Icon=ownIcon?.Value??System.Drawing.SystemIcons.Application,Text=Edition.Name' 'Icon=ownIcon?.Value??System.Drawing.SystemIcons.Application,Text="Godview"'
+    Set-Once 'StartOrder.cs' 'made.Visible=true;' 'made.Visible=false;'
     Set-Once 'HoldToTalkTurn.cs' '[DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);' 'static short GetAsyncKeyState(int key)=>Feature.Key(key);'
     Set-Once 'CallTurn.cs' 'tray?.ShowBalloonTip(6000,"Godview",message.Length>240?message[..240]+"…":message,Forms.ToolTipIcon.Info)' 'Feature.Balloon(message)'
     # Watch: the reader is supplied by the trial, and waiting runs a hundred times faster.

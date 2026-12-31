@@ -167,6 +167,8 @@ Examples:
             default:if(Has(s,"assigned"))return null;return Has(s,"reminders?")?Has(s,"set|add|create|make|new|delete|cancel|remove|remind me")?null:Say("what reminders do I have"):Has(s,"add|put|remove|delete|erase|clear|blank|empty")?null:Say("what's on "+list);
         }
         // "View next month's calendar" may be the one on the open page. A person's own calendar is asked about, or called "my".
+        // "What about the meeting tomorrow" is said to somebody. It asks for the own calendar only with "my" or "I".
+        if(act is ("calendar day" or "find meeting") && Regex.IsMatch(s,@"\b(?:what|how) about\b",Opt) && !Has(s,"my|our|i|i've|i'm|we"))return null;
         if(act is ("calendar day" or "find meeting") && !Has(s,"my|our|i|i've|i'm|me|we|what|what's|what've|when|which|any|do|does|is|are|how|who"))return null;
         // "I can get you an appointment with her": somebody offers it to somebody else.
         if(act is "new meeting" or "find meeting" && Regex.IsMatch(s,@"\b(?:get|give|make|set|book|find|offer|schedule) you\b",Opt))return null;

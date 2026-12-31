@@ -86,6 +86,13 @@ public partial class Popup
         try{known=conversation.Resolve(words,LookAround(Desktop.Target(previous)),true)!=null;}
         catch(Exception e)when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
     }
+    // Words such as "back" and "again" point at something from before. When the conversation knows it, they keep their words.
+    async Task<bool> PointsBack(string q,nint target,CancellationToken token)
+    {
+        if(!Regex.IsMatch(q,@"(?i)\b(?:back|again)\b") || WindowsQuestionOpen || PickOpen || heardOpen!=null || numberBoard!=null || !conversation.Worth(q) ||
+            (pendingChoice is {Expired:false} || restoredLinks!=null) && Regex.IsMatch(q,@"(?i)\bones?\b"))return false;
+        return await Task.Run(()=>conversation.Resolve(q,LookAround(target),true)!=null,token).WaitAsync(TimeSpan.FromSeconds(4),token);
+    }
     async Task<string> FollowWindows(string q,Desktop.NamedWindow[] windows,CancellationToken token,bool click)
     {
         var replies=new List<string>();

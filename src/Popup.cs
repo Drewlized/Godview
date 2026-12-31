@@ -728,6 +728,8 @@ public partial class Popup : Window
                 mine=true;partList=parts;text=q=firstPart;TraceStep("several requests");
                 BarBegins(q);
             }
+            // "Go back to Notepad" is the window from before. In everyday words it would become "open Notepad", which starts a second one.
+            else if(request==0 && !mine && !across && !check && !conversationOnly && await PointsBack(q,target,token))TraceStep("back to something from before");
             // "Head over to Amazon" is "go to Amazon". Only when the app doesn't know the first and does know the second.
             else if(menu==null && request==0 && !mine && !across && !check && !fieldMode && !conversationOnly && !AssistantAddress.Discussion(q) && !Sensitive(q) &&
                 await Task.Run(()=>SeveralThings.Everyday(q,PartApp),token) is string usual){

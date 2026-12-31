@@ -70,11 +70,21 @@ internal static class QuickWords
         }
         return new("weather","weather"+(place==""?"":" "+place)+(when is "" or "today"?"":" "+when),place,when,rain);
     }
+    // The words below are counted, not read in order, so "what about the meeting tomorrow" and "could you do the meeting tomorrow"
+    // hold only known ones too. Those are said to somebody else. A look at the own day asks what, when, how many or whether there is one,
+    // names it, or says to show it.
+    static readonly Regex Look=new(@"^(?:(?:and|so|well|ok|okay|also|then|now|hey)[, ]+)*(?:"+
+        @"(?:what|how) about (?:my|what i)\b|(?:what|which|when|where)(?! about\b)(?:'s|s)?\b|how (?:many|much|busy|full|long|soon|early|late|packed)\b|how(?:'s|s| is| are| does| do| will) (?:my|the (?:calendar|schedule|agenda))\b|"+
+        @"(?:is|are)(?: there| any| anything| something| my| the| today| tomorrow| i)\b|(?:am|have|did|had) i\b|(?:do (?:i|we|my)|(?:does|will|have|did) (?:i|we|my|the|any))(?! (?:really |even |still )?(?:need|want|like|do|make|take|move|skip|cancel|get)\b)\b|"+
+        @"(?:(?:can|could|may|will|would|shall|should|let|lets|let's|i|we|you|me|want|need|like|please|just|to|i'd|help) )*(?:show|see|list|read|check|look|view|tell|give|hear|know|find|get me|remind|bring up|pull up|display|go over|go through)\b|"+
+        @"(?:my|any|anything|today|tomorrow|today's|tomorrow's|the (?:calendar|schedule|agenda)|(?:on|in) (?:my|the)|(?:next |upcoming )?(?:meetings?|appointments?|events?|calendar|schedule|agenda|plans))\b)",Opt);
+    /// <summary>False when a meeting or a day is only talked about.</summary>
+    internal static bool LooksAtDay(string s)=>Look.IsMatch(s) && (!Regex.IsMatch(s,@"\b(?:was|were)\b",Opt) || Regex.IsMatch(s,@"\bmy (?:calendar|schedule|agenda)\b",Opt));
     /// <summary>"today", "tomorrow", "next" or a weekday, in the calendar that is open.</summary>
     internal static string? Calendar(string s)
     {
         const string thing="meetings?|events?|appointments?|agenda|schedule|scheduled|calendar|busy|plans?|planned|booked";
-        if(!Has(s,thing) || !Asks.IsMatch(s) && !Regex.IsMatch(s,@"^(?:am|when|have|list|my|remind me)\b",Opt) || Regex.IsMatch(s,@"\b(?:don't|not|last|yesterday|free|add|make|new|create|put|open)\b",Opt) || Has(s,"schedule (?:a|an|me|the|my)"))return null;
+        if(!Has(s,thing) || !LooksAtDay(s) || !Asks.IsMatch(s) && !Regex.IsMatch(s,@"^(?:am|when|have|list|my|remind me)\b",Opt) || Regex.IsMatch(s,@"\b(?:don't|not|last|yesterday|free|add|make|new|create|put|open)\b",Opt) || Has(s,"schedule (?:a|an|me|the|my)"))return null;
         var (rest,when)=Day(s);
         if(!Regex.IsMatch(when,"^(?:|today|tomorrow|"+Weekday+")$",Opt))return null;
         bool next=Has(rest,"next");

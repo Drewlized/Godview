@@ -325,7 +325,7 @@ internal static class Meanings
     {
         if(!Has(c,Calendar+"|meetings?|appointments?|appoints") || Has(c,"add|put|create|make|book|schedule (?:a|an|the|my|me)|cancel|clear|move|change|reschedule|room|rooms|space|notes|link|join|start a|agenda for the"))return null;
         var m=Regex.Match(c,@" ?\b(?:for |on )?(?<d>today's|today|tomorrow's|tomorrow)\b",Opt);
-        if(!m.Success)return null;
+        if(!m.Success || !QuickWords.LooksAtDay(c))return null;
         string rest=(c[..m.Index]+" "+c[(m.Index+m.Length)..]).Trim();
         return Only(rest,"calendar schedule agenda diary meeting meetings appointment appointments appoints event events anything something scheduled supposed attend time start starts begin begins happen happens planned going be list look see read check busy many")
             && Has(c,"i|my|meetings?") && !Has(rest,"with|where|who")?"what's on my calendar "+m.Groups["d"].Value.Replace("'s",""):null;

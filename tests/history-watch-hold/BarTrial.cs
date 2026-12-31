@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
@@ -63,8 +64,10 @@ public partial class Popup{
         Dismiss(this,new());ShowBar();await Task.Delay(200);
         Expect(mini && IsVisible,"shown again as the small bar");
         TaskAction("--settings");await Picture("settings");
-        Expect(!mini && PaceGrid.Children.Count==4,"settings hold the four pointer speeds",PaceGrid.Children.Count);
-        CloseOptions();SetMini(true);
+        // Settings are a window of their own now, and the small bar stays.
+        var speeds=PanelPages().SelectMany(p=>p.Shown).OfType<ChoiceRow>().FirstOrDefault(r=>r.Name=="Pointer speed");
+        Expect(PanelOpen && speeds?.Options.Length==4,"settings hold the four pointer speeds",(PanelOpen,speeds?.Options.Length));
+        panel?.Leave(true);CloseOptions();SetMini(true);
         // Windows without animations starts at the fastest pace.
         SavePace(PointerPace.Normal);
         string said=await Ask("move the mouse slower");

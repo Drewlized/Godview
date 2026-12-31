@@ -465,7 +465,7 @@ internal sealed partial class Conversation
         else if((m=Regex.Match(s,"^(?:restore|unmaximi[sz]e|unminimi[sz]e) "+It+"$")).Success || (m=Regex.Match(s,"^put "+It+" back to normal$")).Success)kind="restore";
         else if((m=Regex.Match(s,"^(?:minimi[sz]e|hide) "+It+"(?: again)?$")).Success || (m=Regex.Match(s,"^(?:get|move|put) "+It+" (?:out of (?:the|my) way|away|down)$")).Success)kind="minimize";
         else if((m=Regex.Match(s,"^(?:close|quit|exit|shut) "+It+"(?: again| down)?$")).Success || (m=Regex.Match(s,"^get rid of "+It+"$")).Success)kind="close";
-        else if((m=Regex.Match(s,"^(?:bring|get|pull) "+It+" (?:back )?(?:to the front|forward|up)$")).Success || (m=Regex.Match(s,"^(?:show(?: me)?|focus(?: on)?|(?:go|switch|jump)(?: back)? to) "+It+"(?: again)?$")).Success)kind="show";
+        else if((m=Regex.Match(s,"^(?:bring|get|pull) "+It+" (?:back )?(?:to the front|forward|up)$")).Success || (m=Regex.Match(s,"^(?:show(?: me)?|focus(?: on)?|"+Going+@"(?: back)?(?: over)? to) "+It+"(?: again)?$")).Success)kind="show";
         else if((m=Regex.Match(s,"^(?:move|put|send|bring|throw|drag|shift|get) "+It+@"(?: over| back)? (?:to|onto|on|over to) (?:the |my )?(?<at>.+)$")).Success && pc.Screen(m.Groups["at"].Value)){kind="move";display=m.Groups["at"].Value;}
         else if((m=Regex.Match(s,"^(?:move|put|send|bring|throw|drag|shift|open) (?:"+It+@"|(?<app>.+?))(?: over)? there$")).Success)return There(m.Groups["ref"].Value,m.Groups["app"].Value,pc);
         else if((m=Regex.Match(s,"^(?:move|send|throw) "+It+" (?:over|across)$")).Success){kind="move";display="other display";}
@@ -473,7 +473,7 @@ internal sealed partial class Conversation
         else return null;
         word=m.Groups["ref"].Success?m.Groups["ref"].Value:"it";
         if(last==null && things.Count==0)return null;
-        bool plain=word is "it" or "that" or "this" or "that one" or "this one" || word.EndsWith("window") && !word.StartsWith("the other") || word.EndsWith("app") && !word.StartsWith("the other");
+        bool plain=word is "it" or "that" or "this" or "that one" or "this one" || (word.EndsWith("window") || word.EndsWith("app")) && !Regex.IsMatch(word,"^the (?:other|first|last)");
         if(plain){
             // Just after a close, "close it" is most likely the same request heard twice.
             if(things.Count==0 && last is {Kind:"close",Done:true})return new(s,Reply:kind=="close"?last.Thing!.Name+" is already closed.":last.Thing!.Name+" is closed now.");
@@ -522,11 +522,12 @@ internal sealed partial class Conversation
         if(Subject(pc) is not {} it)return new(s,Reply:Gone(things[0]));
         return Change("move",it.Now,pc,other?"other display":m.Groups["at"].Value);
     }
+    const string Going="(?:go|switch|jump|hop|pop|head|flip|swap|get|take me|bring me|get me)";
     // "Go back to Notepad", "back to YouTube".
     Follow? Return(string s,Pc pc)
     {
         if(Is(s,"switch back|go back to the (?:other|last) (?:one|window|app)|back to the other(?: one)?"))return Bring(pc);
-        var m=Regex.Match(s,@"^(?:(?:go|switch|jump|take me) )?back to (?:the |my )?(?<x>.+)$");
+        var m=Regex.Match(s,"^(?:"+Going+" )?back (?:over )?to (?:the |my )?(?<x>.+)$");
         if(!m.Success)return null;
         string x=m.Groups["x"].Value;
         if(things.Any(t=>t.Site!=null && Same(t.Site,x)) || steps.Any(p=>p.Kind=="site" && Same(p.Where,x)))return new("go to "+pc.Site(x));
