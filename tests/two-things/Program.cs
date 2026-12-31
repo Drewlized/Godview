@@ -7,7 +7,7 @@ int failed = 0, passed = 0;
 void Check(bool ok, string name) { if (ok) passed++; else failed++; if (!ok || args.Contains("-v")) Console.WriteLine((ok ? "PASS " : "FAIL ") + name); }
 string folder = Path.GetFullPath(args[0]);
 AssemblyLoadContext.Default.Resolving += (c, n) => { string f = Path.Combine(folder, n.Name + ".dll"); return File.Exists(f) ? c.LoadFromAssemblyPath(f) : null; };
-var app = Assembly.LoadFrom(Path.Combine(folder, "DrewOrbit.dll"));
+var app = Assembly.LoadFrom(Path.Combine(folder, "Godview.dll"));
 const BindingFlags Any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 var things = app.GetType("DrewOrbit.SeveralThings", true)!;
 object? Get(object o, string name) => o.GetType().GetProperty(name, Any)!.GetValue(o);

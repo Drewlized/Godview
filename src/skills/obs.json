@@ -1,0 +1,927 @@
+{
+  "format": 1,
+  "apps": [
+    "obs"
+  ],
+  "version": "OBS Studio 33.1 for Windows",
+  "language": "en-US",
+  "sources": {
+    "text": {
+      "url": "https://raw.githubusercontent.com/obsproject/obs-studio/33.1.0/frontend/data/locale/en-US.ini",
+      "read": "2026-12-30"
+    },
+    "main": {
+      "url": "https://raw.githubusercontent.com/obsproject/obs-studio/33.1.0/frontend/forms/OBSBasic.ui",
+      "read": "2026-12-30"
+    },
+    "pages": {
+      "url": "https://raw.githubusercontent.com/obsproject/obs-studio/33.1.0/frontend/forms/OBSBasicSettings.ui",
+      "read": "2026-12-30"
+    },
+    "mixer": {
+      "url": "https://raw.githubusercontent.com/obsproject/obs-studio/33.1.0/frontend/components/VolumeControl.cpp",
+      "read": "2026-12-30"
+    }
+  },
+  "skills": [
+    {
+      "id": "obs.record",
+      "do": "Start recording",
+      "say": [
+        "(start|begin) [the|a|to] (recording|record)",
+        "record (my|the|this) [screen|game|gameplay|video|desktop]",
+        "(hit|press|click) (record|start recording)",
+        "(start|begin) [a] new recording",
+        "get [the|a] recording (going|started|rolling)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Start Recording"], "role": "Button", "then": {"see": ["Stop Recording"]}}
+      ],
+      "how": "Choose Start Recording in Controls.",
+      "source": "text",
+      "checked": "page",
+      "undo": "Stop Recording",
+      "asks": "You press that button yourself. GODVIEW waits for it."
+    },
+    {
+      "id": "obs.record-stop",
+      "do": "Stop recording",
+      "say": [
+        "(stop|end|finish|kill) [the|this|my] (recording|record)",
+        "stop recording [my|the] [screen|game|gameplay|desktop]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Stop Recording"], "role": "Button", "then": {"see": ["Start Recording"]}}
+      ],
+      "how": "Choose Stop Recording in Controls. The file is in the folder from Settings, Output.",
+      "source": "text",
+      "checked": "page",
+      "asks": "You press that button yourself. GODVIEW waits for it."
+    },
+    {
+      "id": "obs.record-pause",
+      "do": "Pause the recording",
+      "say": [
+        "(pause|hold|freeze) [the|this|my] recording [for a (sec|second|moment|minute|bit)]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Pause Recording"], "role": "Button", "then": {"see": ["Unpause Recording"]}}
+      ],
+      "how": "Choose Pause Recording, the small button beside Stop Recording.",
+      "source": "text",
+      "checked": "page",
+      "needs": "a recording that runs",
+      "wrong": "The button is missing when the recording uses the same encoder as the stream.",
+      "undo": "Unpause Recording"
+    },
+    {
+      "id": "obs.record-resume",
+      "do": "Go on with the paused recording",
+      "say": [
+        "(resume|unpause|continue) [the|this|my] recording",
+        "(go on|carry on|keep going) with [the|this|my] recording"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Unpause Recording"], "role": "Button", "then": {"see": ["Pause Recording"]}}
+      ],
+      "how": "Choose Unpause Recording, the small button beside Stop Recording.",
+      "source": "text",
+      "checked": "page",
+      "needs": "a paused recording"
+    },
+    {
+      "id": "obs.stream",
+      "do": "Start streaming",
+      "say": [
+        "(start|begin) [the|my|a] (stream|streaming|livestream|live stream|broadcast)",
+        "go live [now]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Start Streaming"], "role": "Button", "then": {"see": ["Stop Streaming"]}}
+      ],
+      "how": "Choose Start Streaming in Controls.",
+      "source": "text",
+      "checked": "page",
+      "undo": "Stop Streaming",
+      "asks": "Others see it from then on. You press that button yourself. GODVIEW waits for it."
+    },
+    {
+      "id": "obs.stream-stop",
+      "do": "Stop streaming",
+      "say": [
+        "(stop|end|finish|kill) [the|my|this] (stream|streaming|livestream|live stream|broadcast)",
+        "go offline"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Stop Streaming"], "role": "Button", "then": {"see": ["Start Streaming"]}}
+      ],
+      "how": "Choose Stop Streaming in Controls.",
+      "source": "text",
+      "checked": "page",
+      "asks": "You press that button yourself. GODVIEW waits for it."
+    },
+    {
+      "id": "obs.replay-start",
+      "do": "Start the replay buffer",
+      "say": [
+        "+start((replay buffer|instant replay|instant replays))",
+        "+on((replay buffer|instant replay|instant replays))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Start Replay Buffer"], "role": "Button", "then": {"see": ["Stop Replay Buffer"]}}
+      ],
+      "how": "Choose Start Replay Buffer in Controls.",
+      "source": "text",
+      "checked": "page",
+      "needs": "Replay Buffer on in Settings, Output",
+      "undo": "Stop Replay Buffer",
+      "asks": "You press that button yourself. GODVIEW waits for it."
+    },
+    {
+      "id": "obs.replay-stop",
+      "do": "Stop the replay buffer",
+      "say": [
+        "+stop((replay buffer|instant replay|instant replays))",
+        "+off((replay buffer|instant replay|instant replays))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Stop Replay Buffer"], "role": "Button", "then": {"see": ["Start Replay Buffer"]}}
+      ],
+      "how": "Choose Stop Replay Buffer in Controls.",
+      "source": "text",
+      "checked": "page",
+      "asks": "You press that button yourself. GODVIEW waits for it."
+    },
+    {
+      "id": "obs.replay-save",
+      "do": "Save the replay of the last moments",
+      "say": [
+        "(save|keep) [the|a|this|that|my] [last|instant] (replay|clip)",
+        "(clip|save) (that|this) [moment|play|kill]",
+        "(save|grab|keep|clip|get) [me] the last [few|10|15|20|30|60|two|five] (seconds|minutes|minute)"
+      ],
+      "steps": [
+        {"do": "wait", "then": {"see": ["Save Replay"]}, "wait": 1500},
+        {"do": "yours", "text": "Choose Save Replay, the small button beside Stop Replay Buffer."}
+      ],
+      "how": "Choose Save Replay, the small button beside Stop Replay Buffer.",
+      "source": "text",
+      "checked": "page",
+      "needs": "the replay buffer running",
+      "wrong": "It can't save a replay while the recording is paused."
+    },
+    {
+      "id": "obs.replay-setup",
+      "do": "Set up the replay buffer",
+      "say": [
+        "(set up|setup|configure) [the] (replay buffer|instant replay|instant replays)",
+        "+open((replay buffer settings|replay settings))",
+        "+change((replay buffer length|replay buffer time|replay length|maximum replay time))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"title": ["Settings"]}},
+        {"do": "press", "name": ["Output"], "role": "ListItem", "then": {"see": ["Output Mode"]}},
+        {"do": "yours", "text": "Tick Replay Buffer, choose how long it is, then OK."}
+      ],
+      "how": "Choose Settings, Output, and tick Replay Buffer. With Output Mode Advanced it has its own tab.",
+      "source": "pages",
+      "checked": "page"
+    },
+    {
+      "id": "obs.vcam-start",
+      "do": "Start the virtual camera",
+      "say": [
+        "+start((virtual camera|virtual cam|virtual webcam|obs camera|obs virtual camera))",
+        "+on((virtual camera|virtual cam|virtual webcam|obs virtual camera))",
+        "(use|show) (obs|this) as [a|my] (webcam|camera|cam) [in (zoom|discord|teams|meet|a call)]",
+        "make my (cam|camera|webcam) show up in (zoom|discord|teams|meet) through obs"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Start Virtual Camera"], "role": "Button", "then": {"see": ["Stop Virtual Camera"]}}
+      ],
+      "how": "Choose Start Virtual Camera in Controls. Then pick OBS Virtual Camera in the other app.",
+      "source": "text",
+      "checked": "page",
+      "undo": "Stop Virtual Camera",
+      "asks": "Other apps can show the OBS picture from then on. You press that button yourself. GODVIEW waits for it."
+    },
+    {
+      "id": "obs.vcam-stop",
+      "do": "Stop the virtual camera",
+      "say": [
+        "+stop((virtual camera|virtual cam|virtual webcam|obs virtual camera))",
+        "+off((virtual camera|virtual cam|virtual webcam|obs virtual camera))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Stop Virtual Camera"], "role": "Button", "then": {"see": ["Start Virtual Camera"]}}
+      ],
+      "how": "Choose Stop Virtual Camera in Controls.",
+      "source": "text",
+      "checked": "page",
+      "asks": "You press that button yourself. GODVIEW waits for it."
+    },
+    {
+      "id": "obs.vcam-setup",
+      "do": "Choose what the virtual camera shows",
+      "say": [
+        "(set up|setup|configure) [the] (virtual camera|virtual cam|virtual webcam)",
+        "+open((virtual camera settings|virtual cam settings))",
+        "+change((virtual camera settings|virtual cam settings|what the virtual camera shows))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Configure Virtual Camera"], "role": "Button", "then": {"title": ["Virtual Camera"]}}
+      ],
+      "how": "Choose Configure Virtual Camera, the small button beside Start Virtual Camera.",
+      "source": "text",
+      "checked": "page",
+      "asks": "You press that button yourself. GODVIEW waits for it."
+    },
+    {
+      "id": "obs.studio-on",
+      "do": "Turn Studio Mode on",
+      "say": [
+        "+on((studio mode))",
+        "(open|enter|go into|start|use|switch to) studio mode",
+        "(preview|check) [the|a|my] (scene|scenes) before (it goes|going) live"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Studio Mode"], "role": "Button", "unless": {"see": ["Quick Transitions"]}, "then": {"title": ["OBS Studio"]}}
+      ],
+      "how": "Choose Studio Mode in Controls. You change the left picture and then bring it live.",
+      "source": "text",
+      "checked": "page",
+      "undo": "Studio Mode again.",
+      "tested": "github"
+    },
+    {
+      "id": "obs.studio-off",
+      "do": "Turn Studio Mode off",
+      "say": [
+        "+off((studio mode))",
+        "(leave|exit|close|quit|get out of) studio mode"
+      ],
+      "steps": [
+        {"do": "wait", "then": {"see": ["Quick Transitions"]}, "wait": 1500},
+        {"do": "press", "name": ["Studio Mode"], "role": "Button", "then": {"gone": ["Quick Transitions"]}}
+      ],
+      "how": "Choose Studio Mode in Controls again.",
+      "source": "text",
+      "checked": "page",
+      "needs": "Studio Mode on",
+      "tested": "github"
+    },
+    {
+      "id": "obs.transition",
+      "do": "Bring the preview live",
+      "say": [
+        "(transition|cut|fade) [to] [the] (preview|scene) [now]",
+        "(push|send|bring|put|take) [the|my|this] (preview|scene) [to] (live|program|air|on air|out) [now]",
+        "do [the|a] transition [now]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Transition"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "In Studio Mode, choose Transition between the two pictures.",
+      "source": "text",
+      "checked": "page",
+      "needs": "Studio Mode",
+      "asks": "On a stream, others see the new scene at once."
+    },
+    {
+      "id": "obs.transition-choose",
+      "do": "Choose how scenes change",
+      "say": [
+        "+change((scene transition|transition|transition effect|transition type|scene transitions))",
+        "(use|set) [a|the] (fade|cut) [transition] between [my|the] scenes",
+        "+open((transition settings|scene transitions))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Transition"], "role": "ComboBox", "in": "Scene Transitions", "then": {"see": ["Cut"]}},
+        {"do": "yours", "text": "Choose the transition."}
+      ],
+      "how": "Under Scene Transitions, open the list and choose Cut, Fade or another one.",
+      "source": "text",
+      "checked": "page"
+    },
+    {
+      "id": "obs.settings",
+      "do": "Open the settings",
+      "say": [
+        "+open((settings|obs settings|preferences|options))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"title": ["Settings"]}}
+      ],
+      "how": "Choose Settings in Controls.",
+      "source": "text",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "obs.output",
+      "do": "Change where recordings go and how good they are",
+      "say": [
+        "+open((output settings|recording settings|recording folder settings|output page))",
+        "+change((recording folder|recording path|recording quality|recording format|bitrate|encoder|video encoder|where recordings are saved|where my recordings are saved|save location|output settings|recording settings))",
+        "(record|save) (as|in|to) (mp4|mkv|mov)",
+        "where (are|do) my recordings (go|saved|get saved)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"title": ["Settings"]}},
+        {"do": "press", "name": ["Output"], "role": "ListItem", "then": {"see": ["Output Mode"]}}
+      ],
+      "how": "Choose Settings, Output.",
+      "source": "pages",
+      "checked": "page"
+    },
+    {
+      "id": "obs.video",
+      "do": "Change the resolution and frame rate",
+      "say": [
+        "+open((video settings|resolution settings|fps settings))",
+        "+change((resolution|output resolution|canvas size|canvas resolution|base resolution|frame rate|fps|framerate|video settings))",
+        "[need|want] (this|it|my stream|my recording) (at|in) (60 fps|60 frames|30 fps|30 frames|1080p|720p|1440p|4k)",
+        "(record|stream) (in|at) (60 frames|60 fps|30 fps|1080p|720p|1440p|4k|60|30)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"title": ["Settings"]}},
+        {"do": "press", "name": ["Video"], "role": "ListItem", "then": {"see": ["Base (Canvas) Resolution"]}}
+      ],
+      "how": "Choose Settings, Video.",
+      "source": "pages",
+      "checked": "page"
+    },
+    {
+      "id": "obs.audio",
+      "do": "Change the sound devices",
+      "say": [
+        "+open((audio settings|sound settings))",
+        "+change((microphone|mic|audio device|audio devices|desktop audio|mic device|monitoring device|sample rate|audio settings))",
+        "(obs|it) (can't|cannot|doesn't|does not|won't) hear (me|my mic|my microphone)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"title": ["Settings"]}},
+        {"do": "press", "name": ["Audio"], "role": "ListItem", "then": {"see": ["Sample Rate"]}}
+      ],
+      "how": "Choose Settings, Audio.",
+      "source": "pages",
+      "checked": "page"
+    },
+    {
+      "id": "obs.hotkeys",
+      "do": "Set up hotkeys",
+      "say": [
+        "+open((hotkeys|hotkey settings|shortcuts|keyboard shortcuts))",
+        "(set up|add|make|create|change|assign|bind|set) [a|the|my] (hotkey|hotkeys|shortcut|shortcuts|keybind|keybinds|key) [for|to] [my|the|a] [recording|scenes|scene|streaming|replay buffer|mute|clips]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"title": ["Settings"]}},
+        {"do": "press", "name": ["Hotkeys"], "role": "ListItem", "then": {"see": ["Filter by Hotkey"]}}
+      ],
+      "how": "Choose Settings, Hotkeys.",
+      "source": "pages",
+      "checked": "page"
+    },
+    {
+      "id": "obs.service",
+      "do": "Choose where you stream to",
+      "say": [
+        "+open((stream settings|streaming settings))",
+        "(connect|link|add|hook up) [my] (twitch|youtube|kick|twitch account|youtube account|streaming account)",
+        "+change((streaming service|stream key|stream service|streaming account|stream settings))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"title": ["Settings"]}},
+        {"do": "press", "name": ["Stream"], "role": "ListItem", "then": {"see": ["Service"]}}
+      ],
+      "how": "Choose Settings, Stream, then the service.",
+      "source": "pages",
+      "checked": "page",
+      "asks": "A stream key is like a password. You put it in yourself."
+    },
+    {
+      "id": "obs.appearance",
+      "do": "Change how OBS looks",
+      "say": [
+        "+change((theme|obs theme|appearance|look of obs|color theme))",
+        "+open((appearance settings|theme settings|appearance|themes))",
+        "make [obs|the] (text|font) (bigger|smaller|larger) in obs",
+        "(use|put on|switch to|go) [a|the] (dark|light) (theme|mode)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"title": ["Settings"]}},
+        {"do": "press", "name": ["Appearance"], "role": "ListItem", "then": {"see": ["Theme"]}}
+      ],
+      "how": "Choose Settings, Appearance.",
+      "source": "pages",
+      "checked": "page"
+    },
+    {
+      "id": "obs.advanced",
+      "do": "Open the advanced settings",
+      "say": [
+        "+open((advanced settings|advanced page|advanced options))",
+        "+change((stream delay|recording file name|recording filename|filename format|process priority|color format|color space|automatic remux|advanced settings))",
+        "(add|put) [a] delay (to|on) [my|the] stream"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"title": ["Settings"]}},
+        {"do": "press", "name": ["Advanced"], "role": "ListItem", "then": {"see": ["Process Priority"]}}
+      ],
+      "how": "Choose Settings, Advanced. It has the stream delay, the file names and the automatic remux.",
+      "source": "pages",
+      "checked": "page"
+    },
+    {
+      "id": "obs.language",
+      "do": "Change the language of OBS",
+      "say": [
+        "+change((language|obs language|language of obs|menu language))",
+        "obs is in the wrong language",
+        "+open((language settings))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "Button", "then": {"see": ["Language"]}},
+        {"do": "yours", "text": "Choose the language, then OK."}
+      ],
+      "how": "Choose Settings. The language is on the first page, General.",
+      "source": "pages",
+      "checked": "page"
+    },
+    {
+      "id": "obs.add-source",
+      "do": "Add a source",
+      "say": [
+        "(add|insert|create|new|put in|throw in) [me] [a|an|my|the|another] [new] (source|webcam|camera|face cam|facecam|image|picture|logo|overlay|display capture|window capture|game capture|text|browser source|screen capture|media source|video file|capture card|alert box) [to|in|on] [the|this|my] [scene|stream]",
+        "(throw|put|drop|stick) [a|an|my|the|another] (source|webcam|camera|face cam|facecam|image|picture|logo|overlay|display capture|window capture|game capture|text|browser source|screen capture|media source|video file|capture card|alert box) (in|on|in there|on there|in here|on screen|on the stream|in the scene)",
+        "(capture|show) [my|the|a] (screen|desktop|game|browser window) (in|on) [this|the|my] scene"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Add"], "role": "Button", "in": "Sources", "then": {"see": ["Recently Created", "Display Capture"]}},
+        {"do": "yours", "text": "Choose what to add."}
+      ],
+      "how": "Choose the plus under Sources and pick the kind.",
+      "source": "main",
+      "checked": "page"
+    },
+    {
+      "id": "obs.add-scene",
+      "do": "Add a scene",
+      "say": [
+        "(add|make|create|new) [me] [a|an|another] [new|starting soon|brb|ending] scene"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Add"], "role": "Button", "in": "Scenes", "then": {"title": ["Add Scene"]}},
+        {"do": "yours", "text": "Type a name, then OK."}
+      ],
+      "how": "Choose the plus under Scenes and give it a name.",
+      "source": "main",
+      "checked": "page"
+    },
+    {
+      "id": "obs.scene",
+      "do": "Switch to a scene",
+      "say": [
+        "(switch|go|change|cut|jump|swap|hop|flip|flick|move) [over|back] to [the|my] {what} scene",
+        "(switch|go|change|cut|jump|swap|hop|flip|flick|move) [over|back] to [the|my] scene {what}",
+        "(switch|change|set) [the] scene to {what}",
+        "(show|put up|put on) [the|my] {what} scene"
+      ],
+      "steps": [
+        {"do": "right", "name": ["{what}"], "role": "ListItem", "in": "Scenes", "then": {"see": ["Show in Multiview"]}},
+        {"do": "key", "key": "Esc", "then": {"gone": ["Show in Multiview"]}}
+      ],
+      "how": "Choose the scene in the Scenes list. In Studio Mode it opens in the preview first.",
+      "source": "text",
+      "checked": "page",
+      "needs": "a scene with that name",
+      "asks": "Without Studio Mode, others see the new scene at once on a stream."
+    },
+    {
+      "id": "obs.properties",
+      "do": "Open the properties of the source",
+      "say": [
+        "+open((source properties|properties|source settings|properties of this source))",
+        "+change((source settings|source properties|this source|settings of this source))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Properties"], "role": "Button", "in": "Sources", "then": {"title": ["Properties for"]}}
+      ],
+      "how": "Choose the source, then the gear under Sources.",
+      "source": "main",
+      "checked": "page",
+      "needs": "a source that is chosen in the list"
+    },
+    {
+      "id": "obs.filters",
+      "do": "Open the filters of the source",
+      "say": [
+        "+open((filters|source filters|filters of this source|filter window))",
+        "(add|put) [a] (filter|noise gate|noise suppression|chroma key|green screen filter|color correction|compressor|limiter|lut) [to|on] [this|the|my] [source|mic|microphone|camera|webcam|cam]",
+        "(key|take|cut) out [the|my] (green screen|background)",
+        "(remove|get rid of|take away) [the|my] (background|green screen) with [a] (chroma|chroma key|green screen|filter)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Filters"], "role": "Button", "then": {"title": ["Filters for"]}}
+      ],
+      "how": "Choose the source, then Filters above the lists.",
+      "source": "main",
+      "checked": "page",
+      "needs": "a source that is chosen in the list, and View, Source Toolbar on"
+    },
+    {
+      "id": "obs.scene-filters",
+      "do": "Open the filters of the scene",
+      "say": [
+        "+open((scene filters|filters of this scene|filters for this scene))",
+        "(add|put) [a] filter (to|on) [this|the|my|the whole] scene"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open Scene Filters"], "role": "Button", "then": {"title": ["Filters for"]}}
+      ],
+      "how": "Choose Open Scene Filters under Scenes.",
+      "source": "main",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "obs.fit",
+      "do": "Fit the source to the screen",
+      "say": [
+        "(fit|stretch|resize|scale) [the|this|my] (source|webcam|camera|image|picture|capture|game capture) to [the|fit the|fill the] (screen|canvas|scene)",
+        "make [the|this|my] (source|webcam|camera|image|picture|capture|game capture) (fill|fit) the [whole] (screen|canvas)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+F", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Transform, Fit to screen, or press Ctrl+F.",
+      "source": "main",
+      "checked": "page",
+      "needs": "a source that is chosen and not locked"
+    },
+    {
+      "id": "obs.mute",
+      "do": "Mute or unmute a sound in the mixer",
+      "say": [
+        "(mute|unmute) [the|my] (mic|microphone|desktop audio|desktop sound|mic aux|game audio|music) [in obs|in the mixer|on stream|on the stream|for the stream]"
+      ],
+      "steps": [
+        {"do": "yours", "text": "In the Audio Mixer, choose the speaker button beside that sound. A crossed speaker means muted."}
+      ],
+      "how": "In the Audio Mixer, choose the speaker button beside the sound.",
+      "source": "mixer",
+      "checked": "page"
+    },
+    {
+      "id": "obs.advanced-audio",
+      "do": "Set delay, balance and tracks of each sound",
+      "say": [
+        "+open((advanced audio|advanced audio properties|advanced audio settings|audio tracks))",
+        "+change((sync offset|audio delay|audio sync|audio offset|audio tracks|audio monitoring))",
+        "[my|the] (audio|sound|mic|voice) is (out of sync|not in sync|delayed|early|late|lagging|behind|ahead|lagging behind) [with|of] [my|the] [video|picture|camera|webcam|cam|face cam|lips]",
+        "(hear|monitor) (myself|my mic|my own mic|the game) in obs",
+        "fix [the|my] (audio|sound|lip) (sync|delay)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Advanced Audio Properties"], "role": "MenuItem", "then": {"title": ["Advanced Audio Properties"]}}
+      ],
+      "how": "Choose Edit, Advanced Audio Properties. Sync Offset moves a sound in time.",
+      "source": "text",
+      "checked": "page"
+    },
+    {
+      "id": "obs.stats",
+      "do": "Show dropped frames and how hard OBS works",
+      "say": [
+        "+open((stats|statistics|obs stats|dropped frames|stats window|performance stats))",
+        "(am i|is it|is obs|are we) (dropping|losing|skipping|lagging) [any] [frames]",
+        "how many frames (am i|are we) (dropping|losing)",
+        "(is|are) [my|the] (stream|recording|obs) (lagging|choking|stuttering|struggling|healthy|ok|okay)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Stats"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Stats.",
+      "source": "text",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "obs.recordings",
+      "do": "Open the folder with the recordings",
+      "say": [
+        "+open((recordings|recordings folder|recording folder|folder with my recordings|vod folder|vods|clips folder|video folder|last recording|saved recordings|recorded videos))",
+        "where (are|do|did|is) my (last|latest|old) (recordings|recording|videos|video) [go|saved|get saved|stored]",
+        "(open|show) [me] that (vod|video|clips|recordings) folder",
+        "where'd my [last|latest] (recording|recordings|video) go"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Show Recordings"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose File, Show Recordings.",
+      "source": "text",
+      "checked": "page"
+    },
+    {
+      "id": "obs.remux",
+      "do": "Turn an MKV recording into MP4",
+      "say": [
+        "(remux|convert) [a|the|my|this] [last] (recording|recordings|mkv|video|file) [to|into] [an|a] [mp4]",
+        "(turn|change|make) [a|the|my|this] (mkv|recording) (into|to) [an|a] mp4",
+        "+open((remux window|remux recordings))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Remux Recordings"], "role": "MenuItem", "then": {"title": ["Remux Recordings"]}}
+      ],
+      "how": "Choose File, Remux Recordings, and drop the file in.",
+      "source": "text",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "obs.log",
+      "do": "Read the log of this session",
+      "say": [
+        "+open((current log|obs log|log viewer|todays log|this log))",
+        "(view|read|see) [the] log"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Help"], "role": "MenuItem"},
+        {"do": "press", "name": ["Log Files"], "role": "MenuItem"},
+        {"do": "press", "name": ["View Current Log"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Help, Log Files, View Current Log.",
+      "source": "text",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "obs.logs",
+      "do": "Open the folder with the log files",
+      "say": [
+        "+open((log files|logs|log folder|logs folder|obs logs))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Help"], "role": "MenuItem"},
+        {"do": "press", "name": ["Log Files"], "role": "MenuItem"},
+        {"do": "press", "name": ["Show Log Files"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Help, Log Files, Show Log Files.",
+      "source": "text",
+      "checked": "page"
+    },
+    {
+      "id": "obs.on-top",
+      "do": "Keep OBS above other windows",
+      "say": [
+        "(keep|make|put|pin) (obs|this|this window|the window|it) [always] (on top|above everything|above other windows|in front)",
+        "+on((always on top))",
+        "+off((always on top))",
+        "(stop|quit) (keeping|showing|putting) (obs|it|this window) (on top|over|above) [everything|of everything|all windows|other windows]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem", "then": {"see": ["Always On Top"]}},
+        {"do": "yours", "text": "Choose Always On Top. A tick shows that it is on."}
+      ],
+      "how": "Choose View, Always On Top. A tick shows that it is on.",
+      "source": "text",
+      "checked": "page"
+    },
+    {
+      "id": "obs.docks",
+      "do": "Show or hide a panel",
+      "say": [
+        "+show((audio mixer|mixer|sources|scenes|controls|sources panel|scenes panel|controls panel|sources dock|scenes dock|controls dock|mixer dock|stats dock|docks menu))",
+        "(hide|close) [the|my] (audio mixer|mixer|sources|scenes|controls|sources panel|scenes panel|controls panel|sources dock|scenes dock|controls dock|mixer dock|stats dock|docks menu)",
+        "(where's|where is|where did) [the|my] (audio mixer|mixer|sources|scenes|controls|sources panel|scenes panel|controls panel|sources dock|scenes dock|controls dock|mixer dock|stats dock|docks menu) [go|gone]",
+        "(i lost|i can't find) [the|my] (audio mixer|mixer|sources|scenes|controls|sources panel|scenes panel|controls panel|sources dock|scenes dock|controls dock|mixer dock|stats dock|docks menu)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Docks"], "role": "MenuItem", "then": {"see": ["Full-Height Docks"]}},
+        {"do": "yours", "text": "Choose the panel. A tick shows that it is visible."}
+      ],
+      "how": "Choose Docks, then the panel. A tick shows that it is visible.",
+      "source": "text",
+      "checked": "page"
+    },
+    {
+      "id": "obs.docks-lock",
+      "do": "Lock or unlock the panels",
+      "say": [
+        "(lock|unlock|freeze) [the|my|all] (docks|panels|layout|dock layout)",
+        "(stop|keep) [the|my] (docks|panels) from moving",
+        "move [the|my] (docks|panels) around"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Docks"], "role": "MenuItem", "then": {"see": ["Lock Docks"]}},
+        {"do": "yours", "text": "Choose Lock Docks. A tick shows that they are locked."}
+      ],
+      "how": "Choose Docks, Lock Docks. A tick shows that they are locked.",
+      "source": "text",
+      "checked": "page"
+    },
+    {
+      "id": "obs.docks-reset",
+      "do": "Put the panels back where they were at first",
+      "say": [
+        "(reset|restore|fix) [the|my|all] (docks|panels|layout|dock layout|obs layout|ui)",
+        "(get|bring|put) [the|my|all] (docks|panels) back",
+        "my (docks|panels) (are|have) (gone|disappeared|vanished|messed up) [bring them back|get them back]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Docks"], "role": "MenuItem", "then": {"see": ["Reset Docks"]}},
+        {"do": "yours", "text": "Choose Reset Docks. Your own arrangement is lost."}
+      ],
+      "how": "Choose Docks, Reset Docks.",
+      "source": "text",
+      "checked": "page",
+      "wrong": "Your own arrangement of the panels is lost."
+    },
+    {
+      "id": "obs.browser-docks",
+      "do": "Add a chat or web page as a panel",
+      "say": [
+        "(add|make|create|put) [a|the|my|twitch|youtube] (chat|custom browser dock|browser dock|custom dock|chat dock|web dock) [to|in] [obs]",
+        "+open((custom browser docks|browser docks))",
+        "(see|show|read|have) [my|the|twitch|youtube] chat (in|inside) obs"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Docks"], "role": "MenuItem"},
+        {"do": "press", "name": ["Custom Browser Docks"], "role": "MenuItem", "then": {"title": ["Custom Browser Docks"]}}
+      ],
+      "how": "Choose Docks, Custom Browser Docks, and give a name and an address.",
+      "source": "text",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "obs.grid",
+      "do": "Show the scenes as a grid or a list",
+      "say": [
+        "(show|make|see|put|view) [the|my] scenes (as|in|into) [a] (grid|list|tiles)",
+        "(grid|list) (mode|view) for [the|my] scenes",
+        "(switch|change) [the] (scene|scenes) [list] to (grid|list) [mode]",
+        "+on((grid mode))",
+        "+off((grid mode))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Scene List Mode"], "role": "MenuItem", "then": {"see": ["Grid"]}},
+        {"do": "yours", "text": "Choose Grid or List."}
+      ],
+      "how": "Choose View, Scene List Mode, then Grid or List.",
+      "source": "text",
+      "checked": "page"
+    },
+    {
+      "id": "obs.multiview",
+      "do": "Open the multiview in a window",
+      "say": [
+        "+open((multiview|multi view|multiview window))",
+        "(show|see|view|watch) (all|every) [of] [my|the] (scene|scenes) (at once|at the same time|in one window|together)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Open Multiview"], "role": "MenuItem"},
+        {"do": "press", "name": ["New window"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Open Multiview, New window.",
+      "source": "text",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "obs.fullscreen",
+      "do": "Switch OBS to full screen or back",
+      "say": [
+        "(make|put|get) (obs|it|this) [in|into|to] [a] (full screen|fullscreen)",
+        "(go|enter|switch to|turn on) (full screen|fullscreen) [interface]",
+        "(leave|exit|turn off|get out of) (full screen|fullscreen) [interface]"
+      ],
+      "steps": [
+        {"do": "key", "key": "F11", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Fullscreen Interface, or press F11. The same key brings the window back.",
+      "source": "main",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "obs.collection-new",
+      "do": "Make a new scene collection",
+      "say": [
+        "+make((scene collection|collection of scenes))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+S", "then": {"see": ["Check for Missing Files"]}},
+        {"do": "key", "key": "Enter", "then": {"title": ["Add Scene Collection"]}},
+        {"do": "yours", "text": "Type a name, then OK."}
+      ],
+      "how": "Choose Scene Collection, New, and give it a name.",
+      "source": "text",
+      "checked": "page"
+    },
+    {
+      "id": "obs.collection",
+      "do": "Switch to another scene collection",
+      "say": [
+        "(switch|change|swap|choose|pick) [the|my|to|to another|to a different] scene collection",
+        "+open((scene collections|scene collection menu|other scene collections))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Scene Collection"], "role": "MenuItem", "then": {"see": ["Check for Missing Files"]}},
+        {"do": "yours", "text": "Choose the collection at the bottom of the menu."}
+      ],
+      "how": "Choose Scene Collection, then the name at the bottom of the menu.",
+      "source": "text",
+      "checked": "page",
+      "wrong": "It can't change while you stream or record."
+    },
+    {
+      "id": "obs.profile-new",
+      "do": "Make a new profile",
+      "say": [
+        "(add|make|create|new) [me] [a|an|another] [new] [obs|streaming|recording] profile"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+P", "then": {"see": ["Duplicate..."]}},
+        {"do": "key", "key": "Enter", "then": {"title": ["Add Profile"]}},
+        {"do": "yours", "text": "Type a name, then OK."}
+      ],
+      "how": "Choose Profile, New, and give it a name. A profile holds the settings for stream and recording.",
+      "source": "text",
+      "checked": "page"
+    },
+    {
+      "id": "obs.profile",
+      "do": "Switch to another profile",
+      "say": [
+        "(switch|change|swap|choose|pick) [the|my|to|to another|to a different] [obs|streaming|recording] profile",
+        "+open((profiles|profile menu|obs profiles|other profiles))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Profile"], "role": "MenuItem", "then": {"see": ["Duplicate..."]}},
+        {"do": "yours", "text": "Choose the profile at the bottom of the menu."}
+      ],
+      "how": "Choose Profile, then the name at the bottom of the menu.",
+      "source": "text",
+      "checked": "page",
+      "wrong": "It can't change while you stream or record."
+    },
+    {
+      "id": "obs.plugins",
+      "do": "See the installed plugins",
+      "say": [
+        "+open((plugins|plugin manager|installed plugins|obs plugins))",
+        "(what|which) plugins (do i have|are installed|have i got)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Plugin Manager"], "role": "MenuItem", "then": {"title": ["Plugin Manager"]}}
+      ],
+      "how": "Choose Tools, Plugin Manager.",
+      "source": "text",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "obs.about",
+      "do": "See which version of OBS this is",
+      "say": [
+        "(what|which) version of obs (is this|do i have|am i on|am i running)",
+        "+open((obs version|version|version of obs|about obs))",
+        "(what|which) obs version (is this|do i have|am i on)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Help"], "role": "MenuItem"},
+        {"do": "press", "name": ["About"], "role": "MenuItem", "then": {"title": ["About"]}}
+      ],
+      "how": "Choose Help, About.",
+      "source": "text",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "obs.wizard",
+      "do": "Let OBS choose the best settings",
+      "say": [
+        "+open((auto configuration wizard|auto config|setup wizard|configuration wizard))",
+        "(find|choose|set|pick|use|figure out) [the] best settings [for my pc|for my computer|for me|automatically]",
+        "(run|start|launch) [the] (wizard|auto config|auto configuration|auto configuration wizard|setup wizard) [again]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+T", "then": {"see": ["Auto-Configuration Wizard"]}},
+        {"do": "key", "key": "Enter", "then": {"title": ["Auto-Configuration Wizard"]}}
+      ],
+      "how": "Choose Tools, Auto-Configuration Wizard.",
+      "source": "text",
+      "checked": "page",
+      "undo": "Esc",
+      "tested": "github"
+    }
+  ]
+}

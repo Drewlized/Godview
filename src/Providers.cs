@@ -16,7 +16,7 @@ internal sealed record Remote(string Provider,string Model,bool Vision,bool Allo
     internal const string OpenAI="OpenAI",Claude="Claude";
     internal bool Premium=>Provider is OpenAI or Claude;
     public const string Router="OpenRouter",Google="Gemini",Auto="openrouter/free",Flash="gemini-3.1-flash-lite";
-    static readonly string PathName=Path.Combine(AppPaths.LocalDataRoot,"Drew Orbit","provider.dat");
+    static string PathName=>AppPaths.Data("provider.dat");
     public bool Valid=>Premium?Regex.IsMatch(Model,Provider==OpenAI?@"^gpt-[a-zA-Z0-9.\-]{1,80}$":@"^claude-[a-zA-Z0-9.\-]{1,80}$"):Provider==Google?Model==Flash:Provider==Router && (Model==Auto || Regex.IsMatch(Model,@"^[a-zA-Z0-9~._-]+/[a-zA-Z0-9._-]+:free$"));
     public static Remote? Restore()
     {

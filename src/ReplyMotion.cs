@@ -29,7 +29,7 @@ internal sealed class ReplyMotion{
         letters=rows.Select(r=>ReplyText.Letters(r.Text)).ToArray();
         before=letters.Select((_,i)=>letters.Take(i).Sum()).ToArray();
         starts=new double[rows.Length];lengths=new double[rows.Length];
-        double at=still?0:look.Appear;
+        double at=still?0:look.Appear+look.Opens;
         for(int i=0;i<rows.Length;i++){
             if(i>0 && !still)at+=look.Turn;
             starts[i]=at;lengths[i]=still?0:letters[i]*1000/speed;at+=lengths[i];
@@ -39,12 +39,14 @@ internal sealed class ReplyMotion{
         Ends=Leaves+(still?0:look.Wipe);
     }
     internal bool Still{get;}
+    // The first letter comes now.
+    internal double Begins=>starts[0];
     // From the last letter until the circle is at rest.
     double Resting=>Look.Slides?Look.Leave+Look.Settle:Look.Fade;
     internal int Letters=>letters.Sum();
     internal SizeF Size=>new((float)(widest+2*pad),(float)(row*rows.Length+2*top));
     // Space that the circle needs outside the plate.
-    internal double Room=>Look.Slides?ReplyStyle.Gap*em*(1+2*ReplyStyle.Overshoot)+radius*2.4:ReplyStyle.Ahead*em+radius*1.3;
+    internal double Room=>Look.Slides?(ReplyStyle.Gap+ReplyStyle.Overshoot)*em+radius*2.4:ReplyStyle.Ahead*em+radius*1.3;
     internal PointF Text(int line)=>new((float)pad,(float)(top+row*line));
     double Level(double line)=>top+row*(line+.5);
 
@@ -84,15 +86,16 @@ internal sealed class ReplyMotion{
         }
         double front=lengths[line]<=0?rows[line].Width:rows[line].Width*Math.Clamp((t-starts[line])/lengths[line],0,1);
         double x=pad+front+Lead(front);
-        if(Look.Slides && t>Written)x+=(2*pad+widest+ReplyStyle.Gap*em+radius*1.2-x)*Spring(t-Written);
+        if(Look.Slides && t<starts[0])x=Lerp(Look.RingOut*em/2,pad,Plated(t));
+        if(Look.Slides && t>Written){
+            double rest=2*pad+widest+ReplyStyle.Gap*em+radius,far=rest+ReplyStyle.Overshoot*em,part=Math.Min(1,(t-Written)/Resting);
+            x=part<ReplyStyle.Farthest?Lerp(x,far,Out(part/ReplyStyle.Farthest)):Lerp(far,rest,Ease((part-ReplyStyle.Farthest)/(1-ReplyStyle.Farthest)));
+        }
         return new((float)x,(float)Level(line));
     }
-    // From 0 to 1 with one swing past it.
-    double Spring(double ms){
-        if(ms<Look.Leave)return Math.Sin(Math.Max(0,ms)/Look.Leave*Math.PI/2);
-        double u=(ms-Look.Leave)/Look.Settle;
-        return u>=1?1:1+ReplyStyle.Overshoot*Math.Sin(u*Math.PI*2)*Math.Pow(1-u,2);
-    }
+    // The ring opens first. Then the plate grows out of it.
+    double Opened(double t)=>Out((t-Look.Appear)/(.8*Look.Opens));
+    double Plated(double t)=>Math.Clamp((t-Look.Appear-.8*Look.Opens)/(.2*Look.Opens),0,1);
     double Lead(double front)=>ReplyStyle.Ahead*em*Math.Min(1,front/(.6*em));
 
     internal Frame At(double t){
@@ -101,19 +104,33 @@ internal sealed class ReplyMotion{
         if(Still)return new(new(0,0,full.Width,full.Height),dot,0,wiped,0,0);
         double grown=Out(t/Look.Appear)*(1-Ease((t-Written-Resting-Look.Rest)/Look.Shrink));
         int line=0;while(line+1<rows.Length && t>=starts[line]+lengths[line])line++;
+        if(Look.Slides)return Sliding(t,dot,grown,line,wiped);
         double level=line;
         if(line>0 && t<starts[line])level=line-1+Ease(1-(starts[line]-t)/Look.Turn);
         // Finished lines keep their full side margin.
         double done=rows.Take(line).Select(r=>r.Width+2*pad).DefaultIfEmpty(0).Max();
         double front=lengths[line]<=0?rows[line].Width:rows[line].Width*Math.Clamp((t-starts[line])/lengths[line],0,1);
         if(line>0 && t<starts[line])front=0;
-        double width=Math.Max(done,pad+front+Lead(front)+(Look.Slides?.8*em:0)),height=row*(level+1)+2*top;
+        double width=Math.Max(done,pad+front+Lead(front)),height=row*(level+1)+2*top;
         width=Lerp(width,full.Width,Out((t-Written)/Look.Leave));
-        double after=t-Written,neck=!Look.Slides || after<=0 || after>=Look.Leave?0:1-after/Look.Leave;
         double open=Out(t/Look.Appear),tall=(row+2*top)*open;
         return new(t<Look.Appear?new((float)(pad*(1-open)),(float)((row+2*top-tall)/2),(float)(width*open),(float)tall):
-            new(0,0,(float)width,(float)height),dot,t>=Leaves?0:radius*grown,wiped,neck,
-            Look.Slides?em*Lerp(Lerp(Look.Core,Look.Open,Out(t/Look.Appear)),0,Ease(after/Look.Leave)):Look.Core*em);
+            new(0,0,(float)width,(float)height),dot,t>=Leaves?0:radius*grown,wiped,0,Look.Core*em);
+    }
+    Frame Sliding(double t,PointF dot,double grown,int line,double wiped){
+        var full=Size;double line1=row+2*top,after=t-Written;
+        double widest=Look.RingOut/Look.Circle,size=t<starts[0]?Lerp(1,widest,Opened(t)):Lerp(widest,ReplyStyle.Written,Math.Clamp((t-starts[0])/Math.Max(1,Written-starts[0]),0,1));
+        double open=Opened(t),away=after<=0?0:Math.Clamp((dot.X-full.Width+radius*.6)/(radius*1.7),0,1);
+        if(after>0){size=Lerp(size,1,away);open=1-away;}
+        // One line high and as wide as it is written. From the second line on it has its full width.
+        double hop=line>0 && t<starts[line]?Ease(1-(starts[line]-t)/Look.Turn):1,level=line-1+hop;
+        double front(int i)=>Math.Min(full.Width,pad+rows[i].Width+(ReplyStyle.Ahead+Look.Corner)*em);
+        double width=line==0?Math.Min(full.Width,dot.X+Look.Corner*em):line==1?Lerp(front(0),full.Width,hop):full.Width;
+        if(after>0)width=full.Width;
+        double tall=t<starts[0]?Lerp(Look.RingOut*em,line1,Plated(t)):line1+row*level;
+        var plate=t<Look.Appear+.8*Look.Opens?new RectangleF((float)dot.X,(float)(line1/2),0,0):new(0,(float)(t<starts[0]?(line1-tall)/2:0),(float)width,(float)tall);
+        double neck=after<=0 || after>=Look.Leave || dot.X<=full.Width-radius?0:1-after/Look.Leave;
+        return new(plate,dot,t>=Leaves?0:radius*size*grown,wiped,neck,Look.Open*em*open);
     }
     // The circle is gone and the text stands still.
     internal double Quiet=>Still?0:Written+Resting+Look.Rest+Look.Shrink;
