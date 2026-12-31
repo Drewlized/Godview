@@ -220,8 +220,8 @@ public partial class Popup{
     partial void KnownVideoPage(ref bool yes);
     bool OnVideoPage(string[] plain){bool yes=false;if(plain.Length==1 && plain[0].StartsWith("play ",StringComparison.Ordinal))KnownVideoPage(ref yes);return yes;}
     // The rule for several things in one sentence also waits for each window and reports what was done.
-    partial void KnownParts(string words,ref bool yes);
-    bool HasParts(string[] plain,string words){bool yes=false;if(plain.Length>1)KnownParts(words,ref yes);return yes;}
+    partial void KnownParts(string words,bool one,ref bool yes);
+    bool HasParts(string[] plain,string words){bool yes=false;KnownParts(words,plain.Length==1,ref yes);return yes;}
     partial void Answering(ref bool answering);
     static partial void KnownName(string said,ref string? name);
     static string? PlainName(string said){string? name=null;KnownName(said,ref name);return name;}

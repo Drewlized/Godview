@@ -19,9 +19,13 @@ public partial class Popup
         if(ListAsk.Read(cmd) is {} ask && await ListTurn(q,ask,token) is string said)return said;
         if(QuickPc.Read(cmd) is {} pc)return pc.Trash && await Task.Run(()=>Desktop.OwnTrash(target),token)?null:await PcTurn(q,pc,target,token);
         if(QuickPage.Read(cmd,DateTime.Now) is not {} page)return null;
-        // With Outlook open, "check my email" means Outlook. Another route knows it.
-        if(page.Name=="Gmail" && await Task.Run(Desktop.OutlookOpen,token))return null;
-        return await PageTurn(q,page,token);
+        // With Outlook open, "check my email" and "open my calendar" mean Outlook. Another route knows it.
+        if(page.Name is "Gmail" or "your calendar" && await Task.Run(Desktop.OutlookOpen,token))return null;
+        // "Directions to the nearest bank" and "tweet @example ..." hold no private detail. Anything else that may be private
+        // keeps its usual route: with automatic actions on, a question here would only end in a refusal.
+        bool harmless=QuickPage.Harmless(page.Name,q);
+        if(Navigate.IsChecked==true && Sensitive(q) && !harmless)return null;
+        return await PageTurn(q,page,token,harmless);
     }
     async Task<string?> ListTurn(string q,ListAsk ask,CancellationToken token)
     {
@@ -61,9 +65,9 @@ public partial class Popup
             },token);
         }catch(Exception e) when(e is IOException or UnauthorizedAccessException or System.Security.SecurityException or Win32Exception or TimeoutException or InvalidOperationException or System.Runtime.InteropServices.COMException or System.Net.NetworkInformation.NetworkInformationException){return pc.Kind=="fact"?"Windows didn’t tell me that.":"Windows didn’t do that.";}
     }
-    async Task<string> PageTurn(string q,QuickPage page,CancellationToken token)
+    async Task<string> PageTurn(string q,QuickPage page,CancellationToken token,bool harmless=false)
     {
-        if(Navigate.IsChecked!=true || Sensitive(q))await Review(q,$"Open {page.Name}?","Open",token);
+        if(Navigate.IsChecked!=true || Sensitive(q) && !harmless)await Review(q,$"Open {page.Name}?","Open",token);
         await TaskCheckpoint(token);RequireReadyToDispatch();
         State(2,"Opening "+page.Name);
         Desktop.OpenPage(page.Url);

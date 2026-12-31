@@ -73,6 +73,8 @@ try{
     # Several requests in one sentence are skipped in this field mode too. What a part opened is in front at once.
     if(Test-Path "$work/SeveralTurn.cs"){
         Set-Once 'Popup.cs' '!mine && !presses && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q)' '!mine && !presses && !check && !conversationOnly && request==0 && !AssistantAddress.Discussion(q)'
+        if((Get-Code 'Popup.cs').Contains('!mine && !presses && !check && !fieldMode && ')){Set-Once 'Popup.cs' '!mine && !presses && !check && !fieldMode && ' '!mine && !presses && !check && '}
+        if((Get-Code 'Popup.cs').Contains('request==0 && !mine && !check && !fieldMode && ')){Set-Once 'Popup.cs' 'request==0 && !mine && !check && !fieldMode && ' 'request==0 && !mine && !check && '}
         Set-Stub 'SeveralTurn.cs' 'internal static bool ShowsOpened(nint h,SentencePart opened,(nint Window,string Title) before)' 'return true;'
         Set-Once 'SteeringWindow.cs' 'internal static IntPtr Front()=>' 'internal static IntPtr Front()=>SpokenProbe.Window!=0?SpokenProbe.Window:'
     }

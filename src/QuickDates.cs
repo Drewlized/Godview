@@ -102,7 +102,7 @@ internal static class QuickDates
             return country!=null && texts.Length>1?$"{country} has several time zones. It’s {string.Join(" and ",texts)}.":$"It’s {string.Join(" and ",texts)}.";
         }
         // "What time is it in the video" isn't about a place.
-        static bool Unknown(string p)=>p.Length is >2 and <40 && !Regex.IsMatch(p,@"\b(?:the|this|that|my|your|his|her|our|their|a|an|another|which|every|city|town|country|place|zones?|game|video|movie|real life|general|total|other|words?)\b",Opt);
+        static bool Unknown(string p)=>p.Length is >2 and <40 && !Regex.IsMatch(p,@"\b(?:the|this|that|my|your|his|her|our|their|a|an|another|which|every|city|town|country|place|zones?|game|video|movie|real life|general|total|other|words?|is|are|was|were|physics|space|history|music|seconds|minutes|hours)\b",Opt);
     }
     static string? Convert(Match m,DateTime utc,DateTime now,TimeZoneInfo here,Func<DateTime,string> T)
     {

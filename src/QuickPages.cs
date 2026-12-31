@@ -13,7 +13,7 @@ namespace DrewOrbit;
 /// </summary>
 /// <param name="Name">What opens, for the button when automatic actions are off.</param>
 /// <param name="Say">What the person hears.</param>
-internal sealed record QuickPage(string Url,string Name,string Say)
+internal sealed partial record QuickPage(string Url,string Name,string Say)
 {
     const RegexOptions Opt=RegexOptions.CultureInvariant|RegexOptions.IgnoreCase;
     // The only places an address may lead to.
@@ -31,10 +31,12 @@ internal sealed record QuickPage(string Url,string Name,string Say)
         if(Regex.IsMatch(s,@"\b(?:don't|do not|never|without|instead of|when i|if i|if it)\b",Opt))return null;
         // A second request in the sentence: the part of GODVIEW that does several things takes it apart first.
         if(More.IsMatch(s))return null;
-        return Mail(s)??Event(s,now)??Site(s)??News(s)??Trip(s)??Places(s)??Recipe(s);
+        return Mail(s)??Event(s,now)??Site(s)??News(s)??Trip(s)??Places(s)??Recipe(s)??Further(s,now);
     }
     internal static readonly Regex More=new(@"(?:,? and|,? then|,? and then|,) (?:please )?(?:then )?(?:open|play|close|send|tell|show|set|turn|start|stop|click|press|go to|scroll|read|remind|remove|delete|take|search|call|text|email|message|what|how|add|put|make|copy|save|mute|pause)\b",Opt);
     static string Lead(string s)=>Regex.Replace(Regex.Replace(s,@"^(?:(?:hey|hi|ok|okay|please|now|so|and|just|godview)[, ]+|(?:can|could|would|will) you (?:please )?(?:just )?|i (?:want|need|would like|'d like) (?:you )?to (?=add|put|schedule|book|search|look|find|see|watch|know|get)|i'd like (?:you )?to |go ahead and |let's )+","",Opt),@"(?:,? (?:please|for me|thanks|thank you|right now))+$","",Opt);
+    /// <summary>A place on the map or the person's own post, without a number, a code or an address of somebody in it.</summary>
+    internal static bool Harmless(string page,string said)=>page is "Google Maps" or "X" && !PrivateText.Details(said);
     static string Esc(string s)=>Uri.EscapeDataString(s);
     static string Up(string s)=>s.Length==0?s:char.ToUpperInvariant(s[0])+s[1..];
     /// <summary>Words that point at something here, or at nothing, can't be looked up elsewhere.</summary>
@@ -202,7 +204,7 @@ internal sealed record QuickPage(string Url,string Name,string Say)
         if(!m.Success)m=Regex.Match(s,"^(?:what's|what is) (?:happening|going on) in (?<x>the world|the news|world news|politics|sports)"+day+"$|^what(?:'s| is) the latest (?:news )?(?:on|about|with|from) (?<x>.+)$",Opt);
         if(!m.Success)return null;
         string x=m.Groups["x"].Value.Trim();
-        if(x!="" && (Vague(x) || Regex.IsMatch(x,@"^(?:the |my |your )?(?:project|task|download|update|work|job|build|test|order|file|call|email|conversation|godview|train|feed|provider|company)s?\b|\b(?:meeting|someone|something|particular|my|our|hundred|[ap]m)\b|^in\b|\btell me\b|\b(?:and|then) (?:open|click|send|save|tell)\b",Opt)))return null;
+        if(x!="" && (Vague(x) || Regex.IsMatch(x,@"\b(?:made|makes|was|were|has|had|came|said|broke|spread|spreads)\b",Opt) || Regex.IsMatch(x,@"^(?:the |my |your )?(?:project|task|download|update|work|job|build|test|order|file|call|email|conversation|godview|train|feed|provider|company)s?\b|\b(?:meeting|someone|something|particular|my|our|hundred|[ap]m)\b|^in\b|\btell me\b|\b(?:and|then) (?:open|click|send|save|tell)\b",Opt)))return null;
         x=Regex.Replace(x,"^(?:the )?(?=world$)|^the news$","",Opt);
         return x==""?new("https://news.google.com/","Google News","Here’s the news."):new("https://news.google.com/search?q="+Esc(x),"Google News",Regex.IsMatch(s,"\\b"+Regex.Escape(x)+" (?:news|headlines|top stories|stories)",Opt) || x=="world"?$"Here’s the {x} news.":Regex.IsMatch(s,"\\bfrom "+Regex.Escape(x),Opt)?$"Here’s the news from {x}.":$"Here’s the news about {x}.");
     }
@@ -213,6 +215,7 @@ internal sealed record QuickPage(string Url,string Name,string Say)
         const string dir="https://www.google.com/maps/dir/?api=1";
         if(Regex.IsMatch(s,"^(?:(?:how(?:'s| is)|what(?:'s| is)|show me|show|check|tell me(?: about)?|is there(?: any| much| a lot of)?|how bad is|how heavy is|what(?:'s| is) up with) )(?:the |my |any )?(?:current |local |live )?traffic(?: (?:report|update|map|conditions?|like|looking))*(?: (?:like|today|now|right now|here|around here|near me|outside|this morning|this evening|in my area))*$|^(?:the )?traffic(?: (?:report|update|map|conditions?|today|now))+$",Opt))
             return new("https://www.google.com/maps/@?api=1&map_action=map&layer=traffic","Google Maps","Here’s the traffic map.");
+        if(Traffic(s) is {} jam)return jam;
         var m=Regex.Match(s,@"^(?:(?:show|give|get|find|bring up|look up|i need|need|map out|open)(?: me)? )?(?:the |some |driving |walking )*(?:directions?|route|way|fastest route|best route|quickest route|fastest way|best way|quickest way) (?:from (?<a>.+?) to (?<b>.+?)|to (?<b>.+?)(?: from (?<a>.+?))?)(?: (?:by|on|using) (?<by>car|foot|bike|bicycle|train|bus|public transport|transit|walking|driving))?(?: on google maps| on the map| in google maps)?$",Opt);
         bool ask=false;
         if(!m.Success){ask=true;m=Regex.Match(s,@"^(?:what(?:'s| is) the (?:travel|drive|driving|walking) time|how long (?:does it take|will it take|would it take|is the (?<by>drive|walk|bike ride|train ride|bus ride))(?: me)?(?: to (?<by>drive|walk|bike|cycle|get|go|travel))?|how (?:far|long) of a (?<by>drive|walk) is it|how far(?: away)? is it)(?: from (?<a>.+?))? to (?:get to )?(?:go to )?(?<b>.+?)(?: from (?<a>.+?))?(?: (?:by|on|using) (?<by>car|foot|bike|bicycle|train|bus))?$",Opt);}
@@ -245,6 +248,8 @@ internal sealed record QuickPage(string Url,string Name,string Say)
         else if((m=Regex.Match(s,$"^(?:{ask})?(?:the |a |an |some |any |all |good |best |local |cheap(?:est)? |place to (?:get|buy|eat) )*(?<x>.+?),? {near}(?: open now| open today)?$",Opt)).Success)x=m.Groups["x"].Value+" near me";
         else if((m=Regex.Match(s,$"^(?:{ask})?(?:the |a |an |some |any |all )*(?<x>(?:(?:good|best|cheap|nice|top|italian|chinese|mexican|indian|thai|japanese|french|greek|korean|vegan|vegetarian|local|sushi|pizza|steak|seafood) )*{kind} (?:in|near|around|at|close to) .+)$",Opt)).Success)x=m.Groups["x"].Value;
         else if((m=Regex.Match(s,"^(?:(?:show|find|get|open|give|look up|bring up|pull up)(?: me)? )?(?:where )?(?<x>.+?)(?: is)? on (?:the |a )?(?:google )?maps?$|^where(?:'s| is| are) (?<x>.+?) on (?:the |a )?(?:google )?maps?$|^(?:(?:show|find|get|open|give|bring up|pull up)(?: me)? )?(?:a |the )map of (?<x>.+)$",Opt)).Success)x=Regex.Replace(m.Groups["x"].Value,"^(?:where )","",Opt);
+        // "Stores in this game", "bars in that chart" are on the screen or in a story.
+        if(Regex.IsMatch(x,@"\b(?:in|around|at) (?:this|that|these|those) (?!(?:time|moment|hour|town|city|area|neighborhood)\b)",Opt))return null;
         if(x=="" || Vague(Regex.Replace(x," near me$","",Opt)) || Regex.IsMatch(x,@"\b(?:button|icon|link|tab|window|option|settings?|menu|exit|word|result|number|cell|corner|edge|star|planet|friend|person|value|match|devices?|printers?|networks?|wi-?fi|bluetooth|speakers?|users?|traffic|weather|news|events?|movies?|people|jobs?|locations?|the web|going on|worth|look up|search|is|thing|rank|name of|everywhere|happening|interesting|until|after|will|need)\b|[,:“”]|^(?:where|ask|know|planned|web|google|anything|olly|whats|what|who|how|why|do|does|did|can|i|you|we)\b",Opt))return null;
         return new("https://www.google.com/maps/search/?api=1&query="+Esc(x),"Google Maps",Regex.IsMatch(x," near me$",Opt)?$"Here’s the map for {Regex.Replace(x," near me$","",Opt)} near you.":Regex.IsMatch(x,"^(?:nearest|closest)",Opt)?$"Here’s the {x} on the map.":$"Here’s the map for {x}.");
     }

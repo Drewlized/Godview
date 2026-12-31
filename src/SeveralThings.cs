@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
 
-internal enum PartKind{App,Site,Folder,Settings,File,Control,Sound,Windows,Named,Front,Close,Type,Key,Scroll,Browse,Video,Search,Wait,Picture,Pointer,Copy}
+internal enum PartKind{App,Site,Folder,Settings,File,Control,Sound,Windows,Named,Front,Close,Type,Key,Scroll,Browse,Video,Search,Wait,Picture,Pointer,Copy,Quick}
 
 /// <summary>One part of a longer sentence. Name is the app, site or folder that it opens.</summary>
 internal sealed record SentencePart(string Text,PartKind Kind,string Name="")
@@ -21,7 +21,7 @@ internal sealed record SentencePart(string Text,PartKind Kind,string Name="")
 /// every part is a request that GODVIEW already knows by itself, without the AI model. If a single word can't be
 /// placed, the answer is null and the whole sentence takes the same way as before.
 /// </summary>
-internal static class SeveralThings
+internal static partial class SeveralThings
 {
     internal const int Most=5;
     const RegexOptions Loose=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
@@ -156,7 +156,7 @@ internal static class SeveralThings
             // "Open Word, open Word" is one request said twice.
             if(found[i].Part.Opens && found[i].Part==found[i-1].Part && !Linked(found[i].Link))found.RemoveAt(i);
         var parts=Together([..found.Select(f=>f.Part)]);
-        if(parts.Count is <2 or >Most || AlreadyOne(text,sentence,parts,app) || OtherWindow(parts))return null;
+        if(parts.Count is <2 or >Most || AlreadyOne(text,sentence,parts,app) || OtherWindow(parts) || Unplaced(parts))return null;
         return [..parts.Select(p=>TakesRest(p)?p:p with{Text=SwitchList.Said(p.Text)})];
     }
 
@@ -191,6 +191,7 @@ internal static class SeveralThings
                 if(unsure && !(end+1<pieces.Count && Linked(pieces[end+1].Join)))continue;
                 part=second;
             }
+            if(part==null && before.Count>0 && Leaning(words,before[^1].Part,know) is {} leaning)part=leaning;
             if(part==null && Regex.Match(words,@"^(?<verb>[a-z ]+?) both (?!of\b)(?<name>\S.*)$",Loose) is {Success:true} pair && verb.IsMatch(words) &&
                 know(pair.Groups["verb"].Value+" "+tail.Replace(pair.Groups["name"].Value,"")) is {Kind:PartKind.App or PartKind.Site or PartKind.Folder or PartKind.Named} one){
                 part=one;both=true;borrowed=false;
@@ -248,11 +249,11 @@ internal static class SeveralThings
     /// <summary>Text, a search, a title or a name that the person chose. It stays exactly as it was said.</summary>
     static bool Own(SentencePart part)=>TakesRest(part) || OpenEnded(part) || part.Kind is PartKind.File or PartKind.Wait && Regex.IsMatch(part.Text,@"\b(?:called|named|titled|about|with|containing)\b",Loose);
     static bool Lasts(SentencePart part)=>part.Kind==PartKind.Wait || part.Kind==PartKind.Video && Regex.IsMatch(part.Text,@"^(?:play|watch)\b",Loose);
-    static bool Free(string words)=>TypeRequest.Read(words)!=null || Desktop.Dictated(words) is {Length:>0} || Wait(words)?.Text=="";
+    static bool Free(string words)=>TypeRequest.Read(words)!=null || Desktop.Dictated(words) is {Length:>0} || Wait(words)?.Text=="" || Quick(words)!=null;
     // "Search YouTube for how to tie a tie": in a search these words decide nothing.
     static bool Looks(string words)=>plainSearch.IsMatch(words) && !doubt.IsMatch(Regex.Replace(words,@"\b(?:how|why|when|no|every|each|only|before|while)\b","",Loose));
-    static bool TakesRest(SentencePart part)=>part.Kind==PartKind.Type || part.Kind==PartKind.Wait && part.Name=="reminder";
-    static bool OpenEnded(SentencePart part)=>part.Kind==PartKind.Search || part.Kind==PartKind.Video && part.Name=="title";
+    static bool TakesRest(SentencePart part)=>part.Kind==PartKind.Type || part is {Kind:PartKind.Wait,Name:"reminder"} or {Kind:PartKind.Quick,Name:"own"};
+    static bool OpenEnded(SentencePart part)=>part.Kind==PartKind.Search || part is {Kind:PartKind.Video or PartKind.Quick,Name:"title"};
     static bool Ends(string join,string next,string words,Func<string,SentencePart?> know)
     {
         string rest=Bare(next),link=join+next.Trim()[..^rest.Length];
@@ -261,6 +262,8 @@ internal static class SeveralThings
         bool Closes(string rest)=>Regex.IsMatch(link,@"\b(?:then|and also|"+AfterThat+@")\b",Loose) || louder.IsMatch(tail.Replace(rest,"")) || plainSearch.IsMatch(words) && afterSearch.IsMatch(tail.Replace(rest,"")) ||
             // "Google the weather in Chicago and turn the brightness up". A search that itself holds a request, or a question, stays unclear.
             plainSearch.IsMatch(words) && Linked(link) && !asking.IsMatch(words) && !inside.IsMatch(plainSearch.Replace(words,"")) && know(tail.Replace(rest,"")) is {} next1 && !Own(next1) ||
+            // "Traffic to the airport and open Spotify". The place or the topic holds no request, and what follows is one.
+            Linked(link) && !Regex.IsMatch(words,@"\b(?:tweet|post|event)\b",Loose) && Quick(words) is {Name:"title"} && !inside.IsMatch(Regex.Replace(words,@"^\S+ ","")) && know(tail.Replace(rest,"")) is {} next2 && !Own(next2) ||
             // "And could you ..." turns to the assistant again. After "who" or "how" it may be the search itself.
             Regex.IsMatch(link,@"(?:\b(?:and|also|plus)\b|[,;.!?]).*\b"+Ask+@"(?=\W|$)",Loose) && !asking.IsMatch(words);
     }
@@ -378,7 +381,7 @@ internal static class SeveralThings
         // That route reads the sentence as it was said. With fillers in it, it reads nothing, and then these parts are better than none.
         string asSaid=Actions.CommandText(sentence).TrimEnd('.','?','!').ToLowerInvariant();
         // For a switch that GODVIEW can press itself, that route would only open its page.
-        if(WindowsPlan.Parse(asSaid,false,Actions.SpokenNumber)!=null && !parts.Any(p=>SystemJob.Read(p.Text) is {Reads:false}) || WindowsControl.Parse(asSaid,Actions.SpokenNumber)!=null)return true;
+        if(WindowsPlan.Parse(asSaid,false,Actions.SpokenNumber)!=null && !parts.Any(p=>SystemJob.Read(p.Text) is {Reads:false} || QuickPc.Read(Actions.CommandText(p.Text))?.Kind=="look") || WindowsControl.Parse(asSaid,Actions.SpokenNumber)!=null)return true;
         // Two pages follow each other with a pause.
         if(WindowsSettings.Several(asSaid,false)!=null)return true;
         if(DelayRequest.Read(text,DateTimeOffset.Now,TimeZoneInfo.Local).Request?.Kind==DelayKind.Action)return true;
@@ -405,6 +408,8 @@ internal static class SeveralThings
     /// <summary>"Head over to Amazon", "bump the brightness up to full": one request in everyday words, in the words the app knows. Null when nothing changes.</summary>
     internal static string? Everyday(string sentence,Func<string,string?> app)
     {
+        // "Do you know what this song is called" is "what's playing". Every word of it is known.
+        if(sentence.Length<=90 && QuickFree.Usual(Actions.CommandText(sentence),DateTime.Now) is {} free && Known(sentence,app)==null && Quick(sentence)==null && (Known(free,app) ?? Quick(free))!=null)return free;
         if(sentence.Length>90 || Typed(sentence) || sentence.Contains('?') || doubt.IsMatch(sentence))return null;
         string words=Bare(Regex.Replace(sentence,@"\s+"," ").Trim().TrimEnd('.','!',','));
         words=Regex.Replace(words,@"(?:[,\s]+(?:please|thanks|thank you|now|for me|would you|will you))+$","",Loose);
@@ -457,7 +462,12 @@ internal static class SeveralThings
     {
         string text=words.Trim().TrimEnd('.','!','?',',',' ');
         text=Usual(text);
-        return Known(text,app) ?? (Reworded(text,looser) is var usual && usual!=text?Known(usual,app):null);
+        var part=Known(text,app);
+        // Dark mode is switched by itself now. Its page in Settings no longer opens.
+        if(part?.Kind==PartKind.Settings && Quick(text) is {Kind:PartKind.Control} look)return look;
+        if((part ?? Quick(text)) is {} sure)return sure;
+        if(QuickFree.Usual(Actions.CommandText(text),DateTime.Now) is {} free && (Known(free,app) ?? Quick(free)) is {} same)return same;
+        return (Reworded(text,looser) is var usual && usual!=text?Known(usual,app):null);
     }
     static SentencePart? Known(string text,Func<string,string?> app)
     {
@@ -519,6 +529,8 @@ internal static class SeveralThings
         // A title or a file name may say anything.
         string text=Regex.Replace(answer,"“[^”]*”|\"[^\"]*\"","“”").Trim();
         if(text.Length==0)return true;
+        // "This PC has no battery" is the whole answer to a question. What was asked for beside it still runs.
+        if(part.Kind==PartKind.Quick && Asked(part.Text))return false;
         // "Close Word" is done when Word was never open.
         if(part.Kind==PartKind.Named && Regex.IsMatch(part.Text,@"\b(?:close|quit|exit|shut)\b",Loose) && Regex.IsMatch(text,@"^[^.]{1,60} isn.t open\.$",Loose))return false;
         // Opening is asked of Windows. A remark about where the window went does not undo it.

@@ -74,6 +74,20 @@ Splits("open Chrome, Spotify and Notepad", "open Chrome", "open Spotify", "open 
 Splits("close Word, Excel and Discord", "close Word", "close Excel", "close Discord");
 Splits("open Word on the left screen and Excel on the right screen", "open Word on the left screen", "open Excel on the right screen");
 Splits("mute the sound and minimize everything", "mute the sound", "minimize everything");
+// Everyday requests with a quick answer or a page of their own join in too.
+Splits("add milk to my shopping list and open YouTube", "add milk to my shopping list", "open YouTube");
+Splits("open YouTube and add milk and eggs to my shopping list", "open YouTube", "add milk and eggs to my shopping list");
+Splits("what time is it in Tokyo and what's 20 percent of 90", "what time is it in Tokyo", "what's 20 percent of 90");
+Splits("open Spotify and turn on dark mode", "open Spotify", "turn on dark mode");
+Splits("turn the volume down and tell me what song this is", "turn the volume down", "what's playing");
+Splits("open Word and tell me a joke", "open Word", "tell me a joke");
+Splits("directions to the airport and open Spotify", "directions to the airport", "open Spotify");
+Splits("add eggs to my shopping list and bread to my to-do list", "add eggs to my shopping list", "add bread to my to-do list");
+// The first half is a condition, the person's own text, or leaves open which window the second half means.
+foreach (string q in new[] { "when the timer goes off, pause the music", "if it rains tomorrow open Spotify", "take a note: call the bank and open an account", "add mac and cheese to my shopping list", "tweet good morning and open YouTube",
+    "open the trash and close it", "directions to the airport and press enter", "check my email and scroll down", "open Task Manager and type hello", "clear my shopping list and open YouTube", "what's the news and close the tab",
+    "he told a joke and opened the window", "it rains and I need a coat", "the train leaves at nine and I open the shop", "tell me a joke and explain it" }) Whole(q);
+
 Splits("pause the music and turn the volume down", "pause the music", "turn the volume down");
 Splits("open Downloads and Documents", "open Downloads", "open Documents");
 Splits("open Photos then Downloads", "open Photos", "open Downloads");
@@ -146,7 +160,7 @@ foreach (string q in new[] {
     "search for who can you trust and can you open Word", "google how to open Word and can you close Excel", "play come on Eileen and mute the sound", "um play please please me and mute the sound",
     // A word that belongs to nothing.
     "open Word and make it louder Excel", "close Excel and make it a bit louder for grandma", "make it louder both and open Word", "open Word and play the second video and buy milk", "open Word and go to YouTube first",
-    "go to YouTube and like the second video", "go to YouTube and like this video", "open Word and tell me um a joke", "open Word and you know what I mean", "can you open Word and can you help me", "open Word and I want Excel to be bigger", "do you want me to open Word and close Excel", "I think you should open Word and close Excel", "I just opened Word and closed Excel",
+    "go to YouTube and like the second video", "go to YouTube and like this video", "open Word and you know what I mean", "can you open Word and can you help me", "open Word and I want Excel to be bigger", "do you want me to open Word and close Excel", "I think you should open Word and close Excel", "I just opened Word and closed Excel",
     "open Google Play and mute the sound", "um okay so open Command and Conquer", "like open Word", "please um open open Word", "remind me in ten minutes to um stretch and please open Word", "type um hello and could you open Word", "um", "um and uh", "okay so like", "can you and could you", "both and both", "open both", "please please please" }) Whole(q);
 
 // "And also" ends a search. Names may come without commas, when they can be cut in only one way.
@@ -257,7 +271,7 @@ Splits("bookmark this page and print it", "bookmark this page", "print it");
 // A condition, a choice, a correction, a later time or a negation.
 foreach (string q in new[] { "open Word and don't save", "open Word and never close Excel", "open Word or Excel", "open Word if Excel is closed", "open Word, actually open Excel", "open Word and close it tomorrow", "mute the sound until I open Word", "open Word, wait, open Excel", "open Word unless Excel is open", "close Word but open Excel", "mute and minimize everything in ten minutes", "open Word in ten minutes and mute the sound", "open Word instead and mute the sound", "open Word before you close Excel" }) Whole(q);
 // A part that isn't known by itself. Doing only the rest would be a guess.
-foreach (string q in new[] { "open Word and tell me a joke", "close the deal and open Word", "delete the file and open Word", "shut down the computer and open Word", "turn off the lights and open Word", "open Blorbo and mute the sound", "mute the sound and email my boss", "open Word and buy milk", "open Paint and draw a circle", "right click this and open Word", "drag it to the left and open Word", "go to Amazon and search for shoes", "open Chrome and go to that page I liked" }) Whole(q);
+foreach (string q in new[] { "close the deal and open Word", "delete the file and open Word", "shut down the computer and open Word", "turn off the lights and open Word", "open Blorbo and mute the sound", "mute the sound and email my boss", "open Word and buy milk", "open Paint and draw a circle", "right click this and open Word", "drag it to the left and open Word", "go to Amazon and search for shoes", "open Chrome and go to that page I liked" }) Whole(q);
 // A question is not a request.
 foreach (string q in new[] { "how do I open Word and Excel", "what happens when I open Word and close Excel", "is Word open and Excel closed?", "why did you open Word and close Excel" }) Whole(q);
 Whole("open Word, Excel, Spotify, Discord, Steam and Paint");

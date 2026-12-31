@@ -42,7 +42,7 @@ internal static class QuickWords
     /// <param name="s">Already tidied.</param>
     internal static PageAnswer? Weather(string s)
     {
-        if(!Has(s,"weather|forecast|temperature|outside|rain|raining|rainy|snow|snowing|umbrella|coat|jacket") || Regex.IsMatch(s,@"\b(?:don't|not|didn't|doesn't|yesterday|last|was|did|had)\b",Opt) || !Asks.IsMatch(s))return null;
+        if(!Has(s,"weather|forecast|temperature|outside|rain|raining|rainy|snow|snowing|umbrella|brolly|showers|coat|raincoat|jacket|sweater|boots|gloves|mittens|sunscreen|sunblock|sunglasses|shorts|sunny|degrees") || Regex.IsMatch(s,@"\b(?:don't|not|didn't|doesn't|yesterday|last|was|did|had)\b",Opt) || !Asks.IsMatch(s) || Regex.IsMatch(s,"\\b(?:weather|forecast|temperature|raining|snowing) (?:like )?there$",Opt))return null;
         var (rest,when)=Day(s);
         if(when=="?")return null;
         string place="";
@@ -59,14 +59,14 @@ internal static class QuickWords
             if(w.Success && QuickPlaces.Known(w.Groups["p"].Value)){place=w.Groups["p"].Value;rest="weather";}
         }
         const string weather="weather forecast forecasts temperature report update conditions outside local area hot cold warm cool chilly sunny windy cloudy nice degrees expected";
-        bool rain=Has(rest,"rain|raining|rainy|snow|snowing|umbrella");
+        bool rain=Has(rest,"rain|raining|rainy|snow|snowing|umbrella|brolly|showers|raincoat");
         if(rain){
-            if(!Only(rest,"rain raining rainy snow snowing snowy umbrella chance chances take bring carry later outside expected expect weather forecast expecting") || !Has(s,"is|will|any|chances?|do|should|if|whether|does|would|need|what|supposed|expected"))return null;
-        }else if(Has(rest,"coat|jacket")){
-            if(!Only(rest,"coat jacket heavy light warm winter rain wear take bring outside"))return null;
+            if(!Only(rest,"rain raining rainy snow snowing snowy umbrella brolly showers raincoat coat wear day possibility likely signs sign heavy light chance chances take bring carry later outside expected expect weather forecast expecting") || !Has(s,"is|will|any|chances?|do|should|if|whether|does|would|need|what|supposed|expected"))return null;
+        }else if(Has(rest,"coat|jacket|sweater|boots|gloves|mittens|sunscreen|sunblock|sunglasses") || Has(rest,"shorts") && when!=""){
+            if(!Only(rest,"coat jacket shorts sweater boots gloves mittens sunscreen sunblock sunglasses heavy light warm winter rain wear take bring use put outside") || !Has(s,"do i|will i|should i|would i|can i"))return null;
         }else{
             if(!Only(rest,weather))return null;
-            if(!Has(rest,"weather|forecast") && !(Has(rest,"temperature") && Has(rest,"what|what's|outside")) && !(Has(rest,"outside") && Has(rest,"how|how's|what's|what") && Has(rest,"it|be|hot|cold|warm")) && !(Has(rest,"hot|cold|warm|cool|chilly|sunny|windy|cloudy|nice") && Has(rest,"outside") && Has(rest,"is|will")))return null;
+            if(!Has(rest,"weather|forecast") && !(Has(rest,"temperature") && Has(rest,"what|what's|outside")) && !(Has(rest,"outside") && Has(rest,"how|how's|what's|what") && Has(rest,"it|be|hot|cold|warm")) && !(Has(rest,"hot|cold|warm|cool|chilly|sunny|windy|cloudy|nice") && (Has(rest,"outside") || when!="" && Has(rest,"it|weather")) && Has(rest,"is|will")) && !(Has(rest,"degrees") && Has(rest,"how|what") && (Has(rest,"it") && Has(rest,"outside") || place!="")) && !Regex.IsMatch(s,"^is it (?:sunny|windy|cloudy)(?: (?:now|right now))?$",Opt))return null;
         }
         return new("weather","weather"+(place==""?"":" "+place)+(when is "" or "today"?"":" "+when),place,when,rain);
     }
@@ -91,16 +91,20 @@ internal static class QuickWords
     /// <param name="home">The money of this PC, for "how much is a pound worth".</param>
     internal static string? Rate(string s,string? home)
     {
-        if(!Has(s,"exchange|rates?|worth|currency|equals?|how much is|how much are|convert|conversion") || Regex.IsMatch(s,@"\b(?:weigh\w*|kilos?|kilograms?|ounces?|grams?|stones?|don't|not|yesterday|last|interest)\b",Opt))return null;
+        // "How many euros are in a dollar": the second money is the one that is counted.
+        bool many=Regex.IsMatch(s,"^how many ",Opt);
+        if(!many && !Has(s,"exchange|rates?|worth|currency|equals?|how much is|how much are|convert|conversion|compares?|versus") || Regex.IsMatch(s,@"\b(?:weigh\w*|kilos?|kilograms?|ounces?|grams?|stones?|don't|not|yesterday|last|interest)\b",Opt))return null;
         string rest=s;var found=new System.Collections.Generic.List<(int At,string Name)>();
         foreach(var (words,name) in Coins)rest=Regex.Replace(rest,@"(?<![\p{L}])(?:"+words+@")(?:'s)?(?![\p{L}])",m=>{found.Add((m.Index,name));return new string('#',m.Length);},Opt);
         found.Sort();
         var n=Regex.Match(rest,@"(?<![\d.,])(?<n>\d[\d,]*(?:\.\d+)?|one|two|five|ten|twenty|fifty|a hundred|one hundred|a thousand|one thousand) (?=#)",Opt);
         string left=(n.Success?rest.Remove(n.Index,n.Length-1):rest).Replace("#","");
-        if(!Only(Regex.Replace(left,@"\s+"," ").Trim(),"exchange rate rates worth currency much equal equals from between versus vs against into today convert conversion compared") || found.Count is 0 or >2)return null;
+        if(!Only(Regex.Replace(left,@"\s+"," ").Trim(),(many?"many each every per ":"")+"exchange rate rates worth currency compare compares much equal equals from between versus vs against into today convert conversion compared") || found.Count is 0 or >2 || many && found.Count!=2)return null;
         // One amount alone, such as "how much is 5 dollars", says nothing about a second money.
-        if(found.Count==1 && (home==null || !Has(s,"exchange|worth|rate") && !found[0].Name.Contains(' ') && found[0].Name is not ("euros" or "yen" or "yuan")))return null;
+        // "Convert this to euros": the amount is on the screen.
+        if(found.Count==1 && (home==null || Has(s,"this|that|these|those|it|convert") || !Has(s,"exchange|worth|rate") && !found[0].Name.Contains(' ') && found[0].Name is not ("euros" or "yen" or "yuan")))return null;
         string a=found[0].Name,b=found.Count==2?found[1].Name:home!;
+        if(many)(a,b)=(b,a);
         if(a==b || a.EndsWith(b,StringComparison.Ordinal) && b=="dollars" || b.EndsWith(a,StringComparison.Ordinal) && a=="dollars")return null;
         decimal count=n.Success?n.Groups["n"].Value switch{"one"=>1,"two"=>2,"five"=>5,"ten"=>10,"twenty"=>20,"fifty"=>50,"a hundred" or "one hundred"=>100,"a thousand" or "one thousand"=>1000,var d=>decimal.TryParse(d,NumberStyles.Number,CultureInfo.InvariantCulture,out var v)?v:0}:1;
         return count<=0?null:count.ToString("0.##",CultureInfo.InvariantCulture)+" "+a+" in "+b;
@@ -112,6 +116,8 @@ internal static class QuickWords
     internal static PageAnswer? Stock(string s)
     {
         if(!Has(s,"stocks?|shares?|"+Crypto) || Regex.IsMatch(s,@"\b(?:don't|not|buy|sell|yesterday|last|week|month|year|ago|compare|should|news|in stock|out of stock|if|mean)\b",Opt))return null;
+        s=Regex.Replace(s,"^how (?:expensive|much) (?:is|does|are|do) (.+ (?:stock|share)s?)(?: cost)?$","how is $1",Opt);
+        s=Regex.Replace(s,"^((?:.* )?price) (?:of|for) (.+) (?:stock|share)s?$","$1 of stock of $2",Opt).Replace("price of stock of","stock price of");
         const string name=@"(?<n>(?!(?:the|a|an|my|your|this|that|these|those|its|his|her|their|our|all|any|some|high|low|current|today|market)\b)[\p{L}\d&][\p{L}\d .&'-]{0,30}?)",lead=@"(?:(?:what|how)(?:'s| is| are)? |the |a |current |latest |today's |now |google |check |on |going rate for |tell |me |about |is |much |list |find |show |see )*",end="(?: (?:right now|now|today|at the moment|currently|doing|doing today|trading at|worth|at|going for))*$";
         var m=Regex.Match(s,"^"+lead+"(?:(?:stock|share)s? (?:price|value|quote)s?|price of (?:a |one )?(?:stock|share)s?|stock) (?:of|for|on|in|from) "+name+"(?: (?:stock|shares?))?"+end,Opt);
         if(!m.Success)m=Regex.Match(s,"^"+lead+@"(?<n>(?!(?:the|a|an|my|your|this|that|current|today|high|low|opening|closing)\b)[\p{L}\d&][\p{L}\d .&'-]{0,30}?)(?:'s?)? (?:current |latest )?(?:stock|share)s? ?(?:price|value|quote|trading)s?"+end,Opt);
