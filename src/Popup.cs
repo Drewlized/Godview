@@ -68,6 +68,10 @@ public partial class Popup : Window
             fieldMode=true;var trial=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};
             trial.Run(new Popup());return;
         }
+        if(args.Contains("--echo-check")){
+            using var checkMutex=new Mutex(true,Unique,out bool checkFirst);
+            if(checkFirst)EchoCheck.Run(Folder);else MessageBox.Show("Please close GODVIEW first, then start this check again.","GODVIEW sound check");return;
+        }
         if(args.Contains("--audio-hardware-acceptance")){
             using var hardwareMutex=new Mutex(true,Unique,out bool hardwareFirst);
             Environment.ExitCode=AudioHardwareAcceptance.RunAsync(PrefFile,hardwareFirst).GetAwaiter().GetResult();return;

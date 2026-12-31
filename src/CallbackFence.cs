@@ -23,7 +23,7 @@ partial class Popup {
     }
     // How long the words being handled had waited for the speech model.
     int late;
-    void DeliverWords(Delivery stamp,string words,bool final,float[] samples,CancellationToken token,int waited=0,bool half=false){
+    void DeliverWords(Delivery stamp,string words,bool final,float[] samples,CancellationToken token,int waited=0,bool half=false,long began=0){
         if(!AcceptDelivery(stamp,token) && !AcceptLate(stamp,words,final,token))return;
         if(half){HalfSentence(words,final,samples,token);return;}
         if(final && waited>=300){
@@ -36,7 +36,7 @@ partial class Popup {
         }
         late=waited;
         try{
-            if(final && samples.Length>0)receipts.GetOrCreateValue(samples).Late=waited;
+            if(final && samples.Length>0){var receipt=receipts.GetOrCreateValue(samples);receipt.Late=waited;receipt.Began=began;}
             OnWords(words,final,samples,token);
         }finally{late=0;}
     }
@@ -113,7 +113,9 @@ partial class Popup {
             !Regex.IsMatch(cmd,@"^(?:(?:pause|resume|hold|continue|cancel|stop|keep|wait|no|not|don['’]?t|do not|actually|instead|yes|yeah|ok|okay|the (?:first|second|third|fourth|last|other)|that|this)\b)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     }
     // Feed creates one fresh array per endpoint. Weak keys avoid retaining the audio.
-    sealed class EndpointReceipt { public CancellationToken Stream; public bool OtherSound; public int Late; }
+    sealed class EndpointReceipt { public CancellationToken Stream; public bool OtherSound; public int Late; public long Began; }
+    /// <summary>When the first sample of this sentence was heard, in TickCount64, or 0 when nobody noted it.</summary>
+    long BeganAt(float[] samples)=>receipts.TryGetValue(samples,out var receipt)?receipt.Began:0;
     readonly ConditionalWeakTable<float[],EndpointReceipt> receipts=new();
     bool ReplayedFinal(float[] samples,CancellationToken token){
         if(samples.Length==0 || !token.CanBeCanceled || check)return false;
