@@ -772,6 +772,15 @@ public partial class Popup : Window
                 predictions.Reset();TraceStep("why it was slow");
                 Thread(q,whyReply);if(Live)Caption(whyReply);return;
             }
+            if(!check && !fieldMode && !conversationOnly && request!=1 && JustTurn(q) is string justReply){
+                predictions.Reset();TraceStep("what just happened");
+                Thread(q,ForCall(justReply,true));if(Live)Caption(justReply);
+                if(Speak.IsChecked!=true || !await MaySpeak(token))return;
+                try{await ReadAloud(justReply,token);}
+                catch(Voice.Hushed){TraceStep("hushed");}
+                catch(Exception) when(!token.IsCancellationRequested){Question.Text="Playback unavailable · check audio settings";}
+                return;
+            }
             BeginWhy();
             bool typedJust=TypedJust(target);
             // Before task history, so a resumed request can never be taken as "remember that".

@@ -27,7 +27,7 @@ internal sealed class StepLog
         "input takeover","known presses","known steps","late words about the screen skipped","looked twice","loudness request=","not meant for me","nothing done ·","opening or menu style",
         "own setting","part of a sentence held","read once","reason ","refusal heard in one reading","reply display","reply goes on","second look","setting put back","several requests",
         "skill explained","skill pick","stale decoded confirmation","stale multilingual confirmation","stale queued confirmation","still in the old folder","stop kept across a task change",
-        "text edit","third reader","typed follow-up","undo text edit","watching for something","what is new","what's new not saved"];
+        "text edit","third reader","typed follow-up","undo text edit","watching for something","what is new","what just happened","what's new not saved"];
     // What follows these is a site, an app or a skill.
     static readonly string[] bare=["another way","known presses","known steps","second look","site dispatch","site observed","site timeout","skill explained","skill pick","skill"];
     /// <summary>Where in GODVIEW's own code a request ended, such as "reason Popup.cs:468". No message, because one can hold a title.</summary>

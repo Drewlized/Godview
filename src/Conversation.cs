@@ -72,6 +72,8 @@ internal sealed partial class Conversation
     // ---- What happened -------------------------------------------------------------------------------------------
 
     internal void Add(Step step,nint before,nint after){lock(gate)Put(step,before,after);}
+    /// <summary>When something was last done here, 0 for never.</summary>
+    internal long LastDid{get{lock(gate)return steps.FirstOrDefault(s=>s.Kind!="other" && s.Done)?.Time??0;}}
     void Put(Step step,nint before,nint after)
     {
         steps.Insert(0,step);if(steps.Count>12)steps.RemoveAt(12);missed="";

@@ -13,6 +13,7 @@ internal static class NewParts{
         TextEdit.On|=File.Exists(Of("edit-text"));
         BeforeAfter.On|=File.Exists(Of("before-and-after"));
         LongerJobs.On|=File.Exists(Of("mouse-and-longer-jobs"));
+        JustHappened.Mine.On=LiveScreen.On && File.Exists(Of("what-just-happened"));
         Office.Microsoft|=File.Exists(Of("word-and-powerpoint"));
         Office.Google|=File.Exists(Of("google-sheets"));
         // This one is on until somebody switches it off.
@@ -24,6 +25,7 @@ internal static class NewParts{
             Keep("watch-for-something",Watch);Keep("routines",Routines);Keep("shown-jobs-on",Jobs);Keep("window-layouts-on",Layouts);Keep("edit-text",TextEdit.On);
             Keep("before-and-after",BeforeAfter.On);Keep("mouse-and-longer-jobs",LongerJobs.On);
             Keep("word-and-powerpoint",Office.Microsoft);Keep("libreoffice-off",!Office.Libre);Keep("google-sheets",Office.Google);
+            if(LiveScreen.On)Keep("what-just-happened",JustHappened.Mine.On);
             return true;
         }catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){return false;}
     }
@@ -42,6 +44,7 @@ public partial class Popup{
         Switch(LongerJobsSwitch,LongerJobs.On,on=>LongerJobs.On=on);
         Switch(LibreSwitch,Office.Libre,on=>Office.Libre=on);
         Switch(GoogleSwitch,Office.Google,on=>Office.Google=on);
+        Switch(JustHappenedSwitch,JustHappened.Mine.On,on=>JustHappened.Mine.On=on && LiveScreen.On);
         Switch(OfficeSwitch,Office.Microsoft,on=>Office.Microsoft=on);
         // The same boxes, on the page "New abilities" of the settings panel.
         Add("Watch for something","Say “tell me when the download is done”. It looks only at what you name, for an hour at most, and keeps nothing.","watch(?:ing)?(?: for (?:something|things))?|(?:the )?watch for",WatchForSwitch);
@@ -54,6 +57,11 @@ public partial class Popup{
         Add("Google Sheets","Say “put the sum of Price in B9” in a sheet in your browser. It uses the page’s own copy, paste and undo, and gives your clipboard back.","(?:working (?:directly )?in )?google sheets?",GoogleSwitch);
         Add("Word and PowerPoint","The same in Microsoft’s own programs. It has not been tried in the real ones yet.","(?:working (?:directly )?in )?(?:(?:microsoft )?word and power ?point|microsoft office)|working (?:directly )?in (?:word|power ?point|documents)",OfficeSwitch);
         Add("Learn jobs you show once","Say “watch me do this”, do it, and say “done”. A sign shows the whole time. No passwords, payments or private windows, and it stays on this PC.","(?:learning|teaching|taught) jobs|learning from me|show once",JobSwitch);
+        // It has nothing to remember without the live view, so it is not offered then.
+        if(LiveScreen.On){
+            JustHappenedSwitch.Visibility=System.Windows.Visibility.Visible;
+            Add("Remember the last 30 seconds","Say “what did that pop-up say?”. It keeps only words of the front window, in memory while the mic is on. Nothing is saved or sent. No private windows.","(?:the )?last (?:30|thirty) seconds|what just happened|remember(?:ing)? pop ?ups?",JustHappenedSwitch);
+        }
         void Add(string name,string sentence,string words,System.Windows.Controls.CheckBox box)=>
             NewAbilities.Add(new(name,sentence,words,()=>box.IsChecked==true,on=>box.IsChecked=on));
         void Switch(System.Windows.Controls.CheckBox box,bool on,Action<bool> set){

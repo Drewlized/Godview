@@ -72,6 +72,7 @@ internal static class ActivitySummary{
         "negative instruction held"=>"Held a possible negative instruction",
         "end"=>"Turn ended",
         "quiet in calls"=>"Changed what happens during calls",
+        "what just happened"=>"Said what was on screen in the last 30 seconds",
         "why it was slow"=>"Said why the last request was slow",
         var s when s.StartsWith("unexpected fault ")=>"Stopped after an unexpected problem",
         "voice restarted"=>"Restarted the voice after it kept failing",

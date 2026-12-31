@@ -51,9 +51,10 @@ public static partial class Desktop{
         try{
             while(!token.IsCancellationRequested){
                 long now=Environment.TickCount64;
+                JustHappened.Mine.Fade(now);
                 if(now-asked>=Pause){asked=now;allowed=wanted() && !LeaveAlone();look=true;}
                 if(!allowed){
-                    Drop();DetailReader.ForgetAhead();window=0;Interlocked.Increment(ref changes);
+                    Drop();DetailReader.ForgetAhead();JustHappened.Mine.Forget();window=0;Interlocked.Increment(ref changes);
                     if(Stop(Pause))return;
                     continue;
                 }
@@ -61,7 +62,12 @@ public static partial class Desktop{
                 // What costs more is asked twice a second, and at once for another window.
                 if(look || front!=window)viewable=front!=0 && Viewable(front);
                 var at=viewable && !IsIconic(front)?Bounds(front):default;
-                if(at.IsEmpty){window=0;Interlocked.Increment(ref changes);if(Stop(Pause))return;continue;}
+                if(at.IsEmpty){window=0;JustHappened.Mine.Left(now);Interlocked.Increment(ref changes);if(Stop(Pause))return;continue;}
+                if(front!=window){
+                    JustHappened.Mine.Left(now);
+                    // A message box may be gone again before the rest is over.
+                    if(JustHappened.Mine.On)Interlocked.Exchange(ref restUntil,0);
+                }
                 if(front!=window || at!=area){window=front;area=at;look=true;Interlocked.Increment(ref changes);still.Fresh(now);}
                 if(look || feed==null)display=Monitors().OrderByDescending(m=>{var r=Rectangle.Intersect(m.Bounds,at);return (long)r.Width*r.Height;}).First().Bounds;
                 look=false;
@@ -86,9 +92,10 @@ public static partial class Desktop{
                 var started=Stopwatch.StartNew();
                 reading=Task.Run(()=>ReadFront(front,Same,token),CancellationToken.None);
                 // Rests three times as long as the reading took, so it never fills more than a quarter of one processor.
-                _=reading.ContinueWith(_=>Interlocked.Exchange(ref restUntil,Environment.TickCount64+Math.Min(3000,3*started.ElapsedMilliseconds)),TaskScheduler.Default);
+                // With the last 30 seconds on, another window that came meanwhile, such as a message box, doesn't wait for it.
+                _=reading.ContinueWith(_=>{if(!JustHappened.Mine.On || GetForegroundWindow()==front)Interlocked.Exchange(ref restUntil,Environment.TickCount64+Math.Min(3000,3*started.ElapsedMilliseconds));},TaskScheduler.Default);
             }
-        }finally{Drop();}
+        }finally{Drop();JustHappened.Mine.Forget();}
     }
 
     static async Task ReadFront(nint h,Func<bool> same,CancellationToken token){
@@ -104,6 +111,7 @@ public static partial class Desktop{
             int parts=await DetailReader.Ahead(picture,same,token).ConfigureAwait(false);
             LiveScreen.Reads++;LiveScreen.Parts+=parts;
             LiveScreen.Finished?.Invoke(clock.Elapsed.TotalMilliseconds,parts);
+            if(JustHappened.Mine.On && same())await NoteFront(h,same,token).ConfigureAwait(false);
         }catch(Exception e) when(e is not OutOfMemoryException){
             if(!token.IsCancellationRequested)Trace.WriteLine("Live screen read: "+e.GetType().Name);
         }
