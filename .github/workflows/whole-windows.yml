@@ -10,11 +10,11 @@ concurrency:
 jobs:
   whole:
     runs-on: windows-2025
-    timeout-minutes: 100
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        jobs: ['photos,unsure,replace,angry','document,holiday,november,types,sorting']
+        jobs: ['photos,unsure,but,lastthree,later','document,replace,november,holiday,sorting,pictures']
     steps:
       - uses: actions/checkout@v4
         with:

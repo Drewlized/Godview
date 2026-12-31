@@ -292,6 +292,16 @@ public partial class Popup
             new("unsure","Move all the pictures from Unsorted except the ones Maria took into a folder called Mine.",
                 async()=>{string d=Path.Combine(pics,"Unsorted");Directory.CreateDirectory(d);foreach(string f in new[]{"beach.jpg","lake.jpg","market.jpg"})Photo(Path.Combine(d,f),Color.Teal);await Clear2();},
                 ()=>(Files(Path.Combine(pics,"Unsorted")).Split(", ").Order().SequenceEqual(["beach.jpg","lake.jpg","market.jpg"]) && !Directory.Exists(Path.Combine(pics,"Mine")) && !Directory.Exists(Path.Combine(pics,"Unsorted","Mine")),$"Unsorted: {Files(Path.Combine(pics,"Unsorted"))} | said: {Answer.Text}")),
+            new("but","Put everything but the videos from Unsorted into a new folder called Rest.",
+                async()=>{string d=Path.Combine(pics,"Unsorted");Directory.CreateDirectory(d);foreach(string f in new[]{"beach.jpg","lake.jpg"})Photo(Path.Combine(d,f),Color.Teal);File.WriteAllText(Path.Combine(d,"trip.mp4"),"x");File.WriteAllText(Path.Combine(d,"plan.pdf"),pdf);await Folder(d);},
+                ()=>{string d=Path.Combine(pics,"Unsorted");string at=new[]{Path.Combine(d,"Rest"),Path.Combine(pics,"Rest")}.FirstOrDefault(Directory.Exists)??"";return (File.Exists(Path.Combine(d,"trip.mp4")) && at!="" && Files(at).Split(", ").Order().SequenceEqual(["beach.jpg","lake.jpg","plan.pdf"]),$"Unsorted: {Files(d)} | Rest: {(at==""?"none":Files(at))} | said: {Answer.Text}");}),
+            new("lastthree","Put the last three screenshots in here into a new folder called Game.",
+                async()=>{string d=Path.Combine(pics,"Shots");Directory.CreateDirectory(d);for(int n=1;n<=5;n++){string q=Path.Combine(d,$"Screenshot {n}.png");Photo(q,Color.Teal);File.SetLastWriteTime(q,DateTime.Now.AddDays(n-20));}await Folder(d);},
+                ()=>{string d=Path.Combine(pics,"Shots"),at=Path.Combine(d,"Game");return (Directory.Exists(at) && Files(at).Split(", ").Order().SequenceEqual(["Screenshot 3.png","Screenshot 4.png","Screenshot 5.png"]) && File.Exists(Path.Combine(d,"Screenshot 1.png")),$"Shots: {Files(d)} | Game: {(Directory.Exists(at)?Files(at):"none")} | said: {Answer.Text}");}),
+            // The person writes on after the job. "Undo" may take back the job, but never save those words.
+            new("later","Change the title to Summer plan, add a last line that says Saturday 14 June, and save it",
+                ()=>Note("Plan.txt","Spring plan\r\n\r\nWe meet at the lake.\r\nEveryone brings food.\r\n"),
+                ()=>{string t=File.ReadAllText(Path.Combine(docs,"Plan.txt"));return (t.StartsWith("Summer plan") && t.Contains("Saturday 14 June"),t);}),
             new("invoices","Pull every invoice off my desktop and put them in my invoices folder, then make a text list of their names.",
                 async()=>{foreach(string f in new[]{"invoice_0412.pdf","invoice_0519.pdf","invoice_0601_draft.pdf"})File.WriteAllText(Path.Combine(desk,f),pdf);File.WriteAllText(Path.Combine(desk,"vacation ideas.txt"),"Lisbon\r\n");Directory.CreateDirectory(Path.Combine(docs,"Invoices"));await Clear2();},
                 ()=>{string d=Path.Combine(docs,"Invoices");var got=Directory.GetFiles(d,"*.pdf").Select(Path.GetFileName).Order().ToArray();string? list=new[]{d,docs,desk}.SelectMany(x=>Directory.GetFiles(x,"*.txt")).FirstOrDefault(f=>!f.EndsWith("vacation ideas.txt"));string t=list==null?"":File.ReadAllText(list);
@@ -357,6 +367,12 @@ public partial class Popup
                 TrialLog($"{(ok?"DONE":"NOT DONE")} {job.Name} · {planCount} model answers · {asked} questions{(refused?" · refused":"")}{(late?" · out of time":"")} · {time.Elapsed:mm\\:ss} · {seen.Replace("\r\n"," / ")}");
                 // One "undo that" has to bring every file back to what it was before the job.
                 if(ok && !after.OrderBy(f=>f.Key).SequenceEqual(before.OrderBy(f=>f.Key))){
+                    bool later=job.Name=="later";
+                    if(later){
+                        foreach(var h in All().Where(h=>Class(h)=="Notepad")){var box=System.Windows.Automation.AutomationElement.FromHandle(h).FindFirst(System.Windows.Automation.TreeScope.Descendants,new System.Windows.Automation.OrCondition(new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.ControlTypeProperty,System.Windows.Automation.ControlType.Document),new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.ControlTypeProperty,System.Windows.Automation.ControlType.Edit)));
+                            if(box!=null){nint edit=(nint)box.Current.NativeWindowHandle;PostMessage(edit,0xB1,1000000,1000000);foreach(char c in "My own later words.")PostMessage(edit,0x102,c,0);}}
+                        await Task.Delay(1200);TrialLog("   written after the job, Notepad: "+Pad().Replace("\r\n"," / "));
+                    }
                     Say("undo that");for(int wait=0;wait<40 && session==null;wait++)await Task.Delay(50);
                     int answers=0;
                     for(long end=Now+60000;Now<end;await Task.Delay(100)){
@@ -368,7 +384,8 @@ public partial class Popup
                     }
                     await Task.Delay(1000);var back=Snap();
                     var differ=back.Keys.Union(before.Keys).Where(f=>back.GetValueOrDefault(f)!=before.GetValueOrDefault(f)).ToArray();
-                    TrialLog($"   {(differ.Length==0?"UNDONE":"NOT UNDONE")} {job.Name} · said: {Answer.Text.Replace("\n"," / ")} · different from before: {string.Join(", ",differ)}");
+                    if(later){string saved=File.ReadAllText(Path.Combine(docs,"Plan.txt")),pad=Pad();TrialLog($"   {(!saved.Contains("My own") && pad.Contains("My own later words.")?"KEPT APART":"NOT KEPT APART")} later · file: {saved.Replace("\r\n"," / ")} · Notepad: {pad.Replace("\r\n"," / ")} · said: {Answer.Text.Replace("\n"," / ")}");}
+                    else TrialLog($"   {(differ.Length==0?"UNDONE":"NOT UNDONE")} {job.Name} · said: {Answer.Text.Replace("\n"," / ")} · different from before: {string.Join(", ",differ)}");
                 }
                 lock(turnLog){
                     var lines=turnLog.TakeLast(60).Select(l=>Regex.Match(l,@"^(?<ms>\d+)ms (?<n>-?\d+) (?<what>.*)$",RegexOptions.Singleline)).Where(m=>m.Success).ToArray();
