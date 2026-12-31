@@ -42,7 +42,6 @@ internal static class Abilities
         new("open the second link",Place.Browser,q=>Desktop.LinkNumber(q)!=0,"links?|results?","open|follow|visit|click|go",Auto:true),
         new("go back",Place.Browser,q=>Desktop.NavigationGoal(Plain(q),"")!=null,"back|previous|last|page","go|return|take|back",Auto:true,Sure:false),
         new("zoom in",Place.Browser,q=>Desktop.ZoomGoal(q)!=null,"page|text|letters|font|print","zoom|enlarge|magnify|increase|bigger|blow",Auto:true,Sure:false),
-        new("bookmark this page",Place.Browser,q=>BrowserCommand.Read(q) is {Kind:"bookmark"},"bookmarks?|favou?rites?","bookmark|save|add|keep|remember"),
         new("open a private window",Place.Browser,q=>BrowserCommand.Read(q) is {Kind:"private"},"private|incognito|inprivate","open|start|go|browse|switch|use"),
         new("refresh the page",Place.Browser,q=>Desktop.ToolbarIntent(q)!=null,"page|site|website|tab","refresh|reload|update",Auto:true),
 
