@@ -827,7 +827,12 @@ public static partial class Desktop
         // The explanation of a button is a window that can reach over the button itself. Nothing in it can be pressed.
         if(Inside(node,area))return true;
         nint top=GetAncestor(WindowFromPoint(p),2);
-        return PopupOf(GetAncestor(top,3),top) && FastDesk.TipOnly(top);
+        if(!PopupOf(GetAncestor(top,3),top))return false;
+        if(FastDesk.TipOnly(top))return true;
+        // The buttons of the small panel at the end of the toolbar say that they belong to the toolbar. The panel holds them all the same.
+        var c=node.Current;
+        return AutomationElement.FromHandle(top).FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.NameProperty,c.Name),new PropertyCondition(AutomationElement.ControlTypeProperty,c.ControlType)))
+            .Cast<AutomationElement>().Any(a=>a.Current.BoundingRectangle==c.BoundingRectangle);
     }
     static bool Inside(AutomationElement node,AutomationElement owner){
         var up=TreeWalker.RawViewWalker.GetParent(node);
@@ -1383,8 +1388,6 @@ public static partial class Desktop
                     if(menu.Current.ExpandCollapseState==ExpandCollapseState.Expanded)throw Error("That is already open.");
                     if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){
                         ValidateClick();
-                        // A menu inside a menu of File Explorer closes again at once, unless the keyboard is on it first.
-                        if(item.Kind=="MenuItem" && ProcessName(pid)=="explorer")a.SetFocus();
                         menu.Expand();checkInput?.Invoke(true);return;
                     }
                 }
