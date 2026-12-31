@@ -18,7 +18,7 @@ $scripts=@{
 1..5 | ForEach-Object {$scripts["SpokenIntent-$_"]=$scripts.SpokenIntent}
 $groups=@{
   intent=@(1..5 | ForEach-Object {"SpokenIntent-$_"})
-  conversation=@('Conversation','ConversationFresh','ConversationPointing')
+  around=@('Takeover','Grounding');conversation=@('Conversation','ConversationFresh','ConversationPointing')
   'flow-switches-on'=@('WindowsFlow','SpokenIntent')
   moved=@('Grounding','Takeover','Obstruction','FeatureTrial')
   grounding=@('Grounding')
