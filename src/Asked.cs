@@ -145,7 +145,7 @@ internal static class Asked
 
     static string Act(string? said)=>Core(Bare(Trim(Regex.Replace((said??"").Replace('\u2019','\''),@"\s+"," "))));
     /// <summary>It names something that is done on a computer: "the last sentence should be bold".</summary>
-    internal static bool OnComputer(string? said)=>Act(said) is var act && (Onscreen(act) || Is(said!,@"\b(?:font|bold|italics?|underlined?|sentence|paragraph|title|heading|cells?|columns?|rows?|tables?|slides?|comments?|cursor|bigger|smaller|subtitles)\b"));
+    internal static bool OnComputer(string? said)=>Act(said) is var act && (Onscreen(act) || Is(said!,@"\b(?:font|bold|italics?|underlined?|sentence|paragraph|title|heading|cells?|columns?|rows?|tables?|slides?|comments?|sections?|cursor|bigger|smaller|subtitles)\b"));
     /// <summary>It says how something on the computer should be: "the volume should be at four".</summary>
     internal static bool Should(string? said)=>OnComputer(said) && !Is(said!,@"^\W*(?:i (?:think|guess|suppose)|he|she|they|you|maybe|perhaps|however|seems?)\b") && Wrong.IsMatch(Bare(Trim(said!.Replace('\u2019','\''))));
     /// <summary>What people do with their hands, with a thing that isn't on a computer: "put the bottle by the sink".</summary>

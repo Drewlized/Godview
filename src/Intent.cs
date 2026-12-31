@@ -192,7 +192,7 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
             // One listed control is only the first step of "sort these by newest" and of "go forward two months".
             if(listed && MoreThan(text,value))return new("control");
             // "Use the thicker brush" came back as "tools". A view that nobody said is a guess, and pressing it is only a beginning.
-            if(kind=="view" && listed && does && !Desktop.SharesWord(text,value))return new("control");
+            if(kind=="view" && listed && does && !Desktop.SharesWord(text,value) && !(value.ToLowerInvariant() is "next track" or "previous track" or "play" or "pause" && MoveWords.Foreign(text)))return new("control");
             // "Go to the archive" came back as "history", which nobody said, while the window shows "Archive".
             if(listed && does && !Regex.IsMatch(text,@"(?i)\b"+Regex.Escape(value)+@"\b") && shown.Any(l=>!l.Equals(value,StringComparison.OrdinalIgnoreCase) && l.Length>=4 && Desktop.NamedIn(text,l)))return new("control");
         }

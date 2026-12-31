@@ -120,7 +120,9 @@ foreach(var (words,reply,want) in new[]{
     ("page down","{\"kind\":\"navigation\",\"value\":\"page down\"}","Kind = navigation, Value = page down }"),
     ("I can't hear what they are saying","{\"kind\":\"view\",\"value\":\"captions\"}","Kind = view, Value = captions }"),
     ("pon la siguiente","{\"kind\":\"view\",\"value\":\"next track\"}","Kind = view, Value = next track }"),
-    ("this page is out of date","{\"kind\":\"view\",\"value\":\"refresh\"}","Kind = view, Value = refresh }"),
+    ("this page is out of date, reload it","{\"kind\":\"view\",\"value\":\"refresh\"}","Kind = view, Value = refresh }"),
+    // Only a remark. A reload would throw away what was typed into the page.
+    ("this page is out of date","{\"kind\":\"view\",\"value\":\"refresh\"}","Kind = chat"),
     ("sort these by newest","{\"kind\":\"view\",\"value\":\"sort by\"}","Kind = control, Value =  }"),
     ("open the sort menu","{\"kind\":\"view\",\"value\":\"sort by\"}","Kind = view, Value = sort by }"),
     ("only show the ones with free shipping","{\"kind\":\"view\",\"value\":\"Sort by\"}","Kind = control, Value =  }"),
@@ -200,7 +202,7 @@ using(var stop=new CancellationTokenSource()){
 
 Console.WriteLine("-- remote provider path");
 var remoteType=T("Remote");
-var claude=Activator.CreateInstance(remoteType,"Claude","claude-sonnet-4-6",true,true,"placeholder")!;
+var claude=Activator.CreateInstance(remoteType,"Claude","claude-sonnet-4-6",true,true,"placeholder",true)!;
 string Message(string text,string reason)=>JsonSerializer.Serialize(new{content=new[]{new{type="text",text}},stop_reason=reason});
 Task<object?> Claude(bool plan)=>remoteType.GetMethod("ClaudeReply",Any)!.GetParameters().Length>3
     ?Call(claude,remoteType,"ClaudeReply",new HttpClient(new HttpClientHandler{UseProxy=false}){BaseAddress=server.Address},Array.Empty<byte>(),default(CancellationToken),!plan)

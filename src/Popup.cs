@@ -1554,7 +1554,7 @@ public partial class Popup : Window
         finally
         {
             HistoryEnded(traceId);
-            if(recalling){if(!replyActed && text!=null && Wonders(text))KeepQuestion(text,Now);else conversation.Lost(Now);} // It stopped part way.
+            if(recalling){if(!replyActed && text!=null && Wonders(text))KeepQuestion(text,Now);else if(text!=null && !current.IsCancellationRequested && NamedIn(text) is {Length:>0} failed)conversation.Missed(failed,Now);else conversation.Lost(Now);} // It stopped part way.
             if(session==current)
             {
                 TraceStep("end");PartsEnded(partList);await FinishWithSpeech(current);

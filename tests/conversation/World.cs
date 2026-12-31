@@ -36,7 +36,8 @@ internal sealed class World
     // Two folder windows over real files in a temporary folder. Each item has a row of 40 points at the left of its window.
     internal static string Root="";
     internal void Files(){
-        Root=Path.Combine(Path.GetTempPath(),"world-"+Guid.NewGuid().ToString("N"));
+        // Not in Temp: that lies under AppData, which GODVIEW leaves alone.
+        Root=Path.Combine(Path.GetTempPath().Contains("AppData",StringComparison.OrdinalIgnoreCase)?Environment.CurrentDirectory:Path.GetTempPath(),"world-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(Root,"Here","Trip"));Directory.CreateDirectory(Path.Combine(Root,"Archive"));
         foreach(string f in new[]{"notes.txt","report.pdf"})File.WriteAllText(Path.Combine(Root,"Here",f),f);
         File.WriteAllText(Path.Combine(Root,"Archive","notes.txt"),"older");
@@ -66,6 +67,9 @@ internal sealed class World
     internal void Lower(Win w){All.Remove(w);All.Add(w);}
 #if CONVERSATION
     internal Desktop.WindowFact? Fact(nint h)=>At(h) is {} w?new(w.H,(uint)w.H,w.Process,w.Process,w.App,w.Browser,w.Min,w.Max,w.Screen,Screens,w.Area):null;
+#endif
+#if CONVERSATION
+    internal List<(Desktop.WindowFact Fact,Desktop.Monitor? On)> Listed()=>All.Select(w=>(Fact(w.H)!,Monitors().FirstOrDefault(m=>m.Number==w.Screen))).ToList()!;
 #endif
     internal (Desktop.FoundWindow?,string?)? Find(Desktop.NamedWindow request){
         var hits=All.Where(w=>Called(w,request.App) || AppWindows.NamesWindow(request.App,w.Process,Title(w.H),"x",w.Browser)).ToList();

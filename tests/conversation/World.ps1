@@ -24,6 +24,11 @@ Set-Stub 'WindowActions.cs' 'internal static string CloseRequested(' 'ct.ThrowIf
 Set-Stub 'CloseRequest.cs' 'internal static FoundWindow? FrontToClose(nint h)' 'return World.Now.AsksToClose(h);'
 Set-Stub 'WorkDisplay.cs' 'internal static string Place(IntPtr h,string q,' 'return World.Now.Move(h,World.Screen(q,h));'
 Set-Stub 'WorkDisplay.cs' 'internal static async Task<string> PositionLaunch(' 'await Task.CompletedTask;return RequestedMonitor(q)==null?"":" "+World.Now.Move(World.Now.Front,World.Screen(q,World.Now.Front));'
+if(Test-Path "$work/ScreenJob.cs"){
+    # Jobs for windows and screens read the pretend windows, too.
+    Set-Stub 'ScreenJob.cs' 'static List<(WindowFact Fact,Monitor? On)> AppWindowList(out int kept)' 'kept=0;return World.Now.Listed();'
+    Set-Stub 'Desktop.cs' 'static Rectangle Bounds(IntPtr h)' 'if(World.Now.At(h) is {} pretend)return new((pretend.Screen-1)*1920+100,120,300,240);'
+}
 Set-Once 'Desktop.cs' 'static Monitor[] Monitors() => ' 'static Monitor[] Monitors() => SpokenProbe.Window!=0?World.Now.Monitors():'
 Set-Once 'Desktop.cs' 'public static string DisplayLabel(IntPtr h)' 'internal static int RequestedNumber(string q,int at)=>SelectMonitor(q,Monitors(),Monitors()[at-1])?.Number??0; internal static bool Asks(string q)=>RequestedMonitor(q)!=null; public static string DisplayLabel(IntPtr h)'
 Set-Stub 'Desktop.cs' 'public static string DisplayLabel(IntPtr h)' 'return World.Now.Label(h);'

@@ -159,10 +159,17 @@ public static partial class Desktop
     }
     /// <param name="Reply">Set when there is nothing left to do.</param>
     /// <param name="Question">Set when a yes is needed first.</param>
-    internal sealed record ScreenPlan(string? Reply,string? Question=null,Func<CancellationToken,Action,string>? Run=null,nint[]? Minimized=null);
+    internal sealed record ScreenPlan(string? Reply,string? Question=null,Func<CancellationToken,Action,string>? Run=null,nint[]? Minimized=null,nint Window=0);
 
     /// <summary>Looks at the windows as they are now and says what the request comes to. It changes nothing.</summary>
     internal static ScreenPlan? PlanScreens(ScreenJob job,nint target)
+    {
+        nint one=0;
+        var plan=PlanScreens(job,target,ref one);
+        return plan?.Run==null?plan:plan with{Window=one};
+    }
+    /// <param name="one">The one window that the job is about.</param>
+    static ScreenPlan? PlanScreens(ScreenJob job,nint target,ref nint one)
     {
         var screens=Monitors();
         var windows=AppWindowList(out int kept);
@@ -244,7 +251,7 @@ public static partial class Desktop
                     (h,app)=(top.Fact.Handle,top.Fact.App);
                 }else if(front.Fact==null)return new("Click the window you mean first, then ask again.");
                 else app=front.Fact.App;
-                var it=windows.First(w=>w.Fact.Handle==h).Fact;
+                var it=windows.First(w=>w.Fact.Handle==h).Fact;one=h;
                 string? act=job.Kind switch{ScreenJob.Do.OneMinimize=>"minimize",ScreenJob.Do.OneClose=>"close",ScreenJob.Do.OneMaximize=>"maximize",ScreenJob.Do.OneRestore=>"restore",_=>null};
                 if(act!=null)return new(null,act=="close"?CloseQuestion(it.App,1,it.Browser):null,(ct,guard)=>ApplyNamed(new(act,it.App,null,h),Found(it),ct,guard).Reply,act=="minimize"?[h]:null);
                 if(job.Kind==ScreenJob.Do.Move)return new(null,null,(ct,guard)=>{
@@ -341,6 +348,7 @@ public partial class Popup
         if(plan==null || plan.Reply!=null)return plan?.Reply;
         return await Everyday(q,plan.Question,job.Kind+"?","Continue",async ct=>{
             await TaskCheckpoint(ct);RequireReadyToDispatch();State(2,"Arranging windows");
+            if(plan.Window!=0)Notice(plan.Window); // "It" and "undo that" afterwards are about this window.
             string said=await Task.Run(()=>plan.Run!(ct,RequireReadyToDispatch),ct);
             if(plan.Minimized!=null)minimizedTogether=(plan.Minimized,Environment.TickCount64);
             return said;

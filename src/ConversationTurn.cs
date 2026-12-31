@@ -129,6 +129,7 @@ public partial class Popup
             }
             if(said!=null){conversation.Answered(said==true && !Failed(answer),now,target,after);_=FadeConversation();return;}
         }
+        if(!waits && touched==0 && Failed(answer) && NamedIn(q) is {Length:>0} absent){conversation.Missed(absent,now);_=FadeConversation();return;}
         var step=ReadStep(q,follow,target,answer,waits?waiting:nothingOpen,now);
         // After a long answer to a question, "make it bigger" is about that answer.
         replyTold=step==null && !replyActed && answer.Length>=80 && !Failed(answer) && Regex.IsMatch(q,@"(?i)^\W*(?:(?:okay|ok|so|and|hey|now|well)\W+)*(?:what|why|how|who|when|where|which|is|are|does|do|did|explain|tell me|describe|summari[sz]e|read)\b");
@@ -138,6 +139,13 @@ public partial class Popup
         else if(understood?.Kind is "chat" or "see" || understood==null && (Intent.IsDiscussion(q) || Regex.IsMatch(answer,@"^(?:It’s|Today is) "))){conversation.Answer();return;}
         else conversation.Lost(now);
         _=FadeConversation();
+    }
+    // The app or window that a request was about by its name. When that failed, "it" is still that one and never the window in front.
+    static string NamedIn(string q)
+    {
+        string cmd=Actions.CommandText(q).Trim().TrimEnd('.','?','!');
+        string name=Desktop.NamedWindowGoal(q)?.App??(ScreenJob.Read(q) is {What:{Length:>0} what}?what:Regex.Match(cmd,@"(?i)^(?:please )?(?:open|launch|start|show(?: me)?|switch to|go (?:back )?to|bring up|close|quit|minimi[sz]e|maximi[sz]e) (?<x>[\p{L}\p{N}+ .&-]{2,40})$").Groups["x"].Value.Trim());
+        return Regex.IsMatch(name,@"(?i)^(?:it|this|that|them|these|those|everything|all|back|(?:the |this |that |my )?(?:other |current )?(?:window|app|program|one|tab|page))\b|\|")?"":Apps.CanonicalName(name)??name;
     }
     // What was searched in a private window is not repeated an hour later.
     static bool HiddenPage(nint h)=>Desktop.Browser(h) && Desktop.ReplyPrivate(h);
@@ -170,6 +178,8 @@ public partial class Popup
         if(follow?.Windows is {} aimed)return aimed.Select(w=>w.Window!=0?Changed(w.Kind,w.Window,w.App,w.At!=null):touched!=0?Changed(w.Kind,touched,null):null).OfType<Conversation.Step[]>().SelectMany(s=>s).ToArray() is {Length:>0} all?all:null;
         string cmd=Actions.CommandText(q).TrimEnd('.','?','!').ToLowerInvariant();
         nint window=touched!=0?touched:target;
+        if(ScreenJob.Read(q) is {} job && touched!=0 && job.Kind switch{ScreenJob.Do.Move or ScreenJob.Do.Snap=>"move",ScreenJob.Do.OneMinimize=>"minimize",ScreenJob.Do.OneClose=>"close",ScreenJob.Do.OneMaximize or ScreenJob.Do.Fill=>"maximize",
+            ScreenJob.Do.OneRestore=>"restore",ScreenJob.Do.Full or ScreenJob.Do.OneFull=>"show",_=>""} is {Length:>0} change)return Changed(change,touched,null,job.Kind==ScreenJob.Do.Snap);
         if(Desktop.NamedWindowGoal(q) is {} named && touched!=0)return Changed(named.Kind,touched,null);
         if(Desktop.WindowGoal(q) is {Kind:not "reopen"} goal)return Changed(goal.Kind,window,null);
         if(Desktop.DisplayMove(cmd)!=null)return Changed("move",window,null);

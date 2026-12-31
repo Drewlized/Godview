@@ -37,7 +37,7 @@ try{
     # Shortcuts, tray, notifications and the talk key.
     Set-Once 'Popup.cs' '[DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h,int id,uint mods,uint code);' 'static bool RegisterHotKey(IntPtr h,int id,uint mods,uint code)=>Feature.Register(id,mods,code);'
     Set-Once 'Popup.cs' '[DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h,int id);' 'static bool UnregisterHotKey(IntPtr h,int id)=>Feature.Unregister(id);'
-    Set-Once 'Popup.cs' 'Text=Edition.Name,Visible=true' 'Text="Godview",Visible=false'
+    Set-Once 'StartOrder.cs' 'made.Visible=true;' 'made.Visible=false;'
     Set-Once 'HoldToTalkTurn.cs' '[DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);' 'static short GetAsyncKeyState(int key)=>Feature.Key(key);'
     # The one notification moved to CallTurn.cs later.
     if((Get-Code 'ScreenWatchTurn.cs').Contains('ShowBalloonTip')){Set-Once 'ScreenWatchTurn.cs' 'tray?.ShowBalloonTip(6000,"Godview",message,Forms.ToolTipIcon.Info)' 'Feature.Balloon(message)'}

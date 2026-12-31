@@ -32,7 +32,7 @@ public partial class Popup
         try{
             // A question, then the four ways to not agree.
             Fresh();await Turn("Turn off Wi-Fi.");
-            Is(Effects=="" && Answer.Text.Contains("Do you want that?"),"turning Wi-Fi off asks and sends nothing");
+            Is(Effects=="" && Answer.Text.StartsWith("Turn Wi-Fi off? That can take this PC off the internet."),"turning Wi-Fi off asks and sends nothing");
             await Turn("Yes.");
             Is(Effects=="radio:wifi:off" && Answer.Text=="Wi-Fi is off.","yes on the next turn sends it once and reports the reading");
             await Turn("Yes.");Is(Effects=="radio:wifi:off","a second yes sends nothing");
@@ -44,7 +44,7 @@ public partial class Popup
             Fresh();await Turn("Turn off Wi-Fi.");await Turn("What time is it?");await Turn("Yes.");
             Is(Effects=="","yes counts only for the very next turn");
             Fresh();await Turn("Turn off Wi-Fi.");await Turn("Okay.");
-            Is(Effects=="" && Answer.Text.Contains("Do you want that?"),"okay repeats the question");
+            Is(Effects=="" && Answer.Text.StartsWith("Turn Wi-Fi off? That can take this PC off the internet."),"okay repeats the question");
             await Turn("Yes, do it.");Is(Effects=="radio:wifi:off","yes after the repeated question works");
             Fresh();await Turn("Turn off Wi-Fi.");Say("Stop.");await Idle(mic);
             live=mic=new();await Turn("Yes.");Is(Effects=="","Stop, then yes: nothing");
@@ -115,7 +115,7 @@ public partial class Popup
             Is(Effects=="brightness:20" && Answer.Text.Contains("still reads 60%"),"a screen that ignores the request is reported");
             Fresh();pc.Displays[0].Follow=_=>null;await Turn("Set brightness to 40.");
             Is(Effects=="brightness:40" && Answer.Text.Contains("couldn’t read"),"brightness that can’t be read back is unconfirmed");
-            Fresh();await Turn("Set brightness to 40.");Is(Effects=="brightness:40" && Answer.Text=="Brightness now reads 40%.","brightness reports the reading");
+            Fresh();await Turn("Set brightness to 40.");Is(Effects=="brightness:40" && Answer.Text=="Brightness is at 40%.","brightness reports the reading");
             Fresh();await Turn("Set brightness to 5.");Is(Effects=="","a very dark screen asks");
             previous=(IntPtr)77;await Turn("Yes.");Is(Effects=="brightness:5" && pc.SeenWindow==SpokenProbe.Window,"yes uses the window from the question");
             Fresh();await Turn("Bluetooth on?");Is(!Effects.Contains("radio"),"a question about the radio changes nothing");
@@ -234,7 +234,7 @@ public partial class Popup
             Accept(this,new());await Idle(mic);Is(Effects=="open:insurance policy.pdf","the button opens it");
             // Editing keys.
             foreach(var (words,want) in new[]{("Paste that.","key:Ctrl+V"),("Undo that.","key:Ctrl+Z"),("Press escape.","key:Escape"),("Dismiss this.","key:Escape")}){Fresh();await Turn(words);Is(Effects==want,words+" presses one key");}
-            Fresh();await Turn("Press enter.");Is(Effects=="" && Answer.Text.Contains("It can send"),"Enter asks first");
+            Fresh();await Turn("Press enter.");Is(Effects=="" && Answer.Text=="Press Enter in Chrome? That can send something.","Enter asks first");
             await Turn("Okay.");Is(Effects=="","okay does not press Enter");await Turn("Yes.");Is(Effects=="key:Enter","yes presses Enter once");
             await Turn("Yes.");Is(Effects=="key:Enter","a second yes presses nothing");
             Fresh();await Turn("Press enter.");await Turn("What time is it?");await Turn("Yes.");Is(Effects=="","a later yes does not press Enter");

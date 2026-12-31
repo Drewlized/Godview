@@ -46,7 +46,7 @@ internal sealed partial class Conversation
     string question="";long questionTime; // The last question somebody asked GODVIEW, for "search that".
     /// <param name="asked">A question in the person's own words. Nothing private is handed in.</param>
     internal const string Kept="?";   // It had private words, so only that it was asked is known.
-    internal void Answer(string asked="",long now=0){lock(gate){aside=true;question=asked;questionTime=now;}}
+    internal void Answer(string asked="",long now=0){lock(gate){aside=true;missed="";question=asked;questionTime=now;}}
     /// <summary>These words need the request before them, so a part of a longer sentence with them is read like a sentence of its own.</summary>
     internal static bool Leans(string part)=>Regex.IsMatch(part,@"(?i)\b(?:it|that|them|there|both|other|again)\b");
     /// <summary>"Come on, open Notepad" without the push. A name such as "Come On Eileen" stays.</summary>
@@ -55,7 +55,7 @@ internal sealed partial class Conversation
     internal static bool Part(string part)=>Regex.IsMatch(part,@"(?i)^(?:(?:put|move|send|bring|get|throw|drag) (?:it|that|that one|this)(?: over)? (?:to|on|onto) (?:the |my )?(?:\w+ ){0,2}(?:screen|monitor|display)(?: (?:one|two|three|four|\d))?|(?:put|move|bring|send) (?:it|that) back|make (?:it|that)(?: (?:a (?:bit|little)|much))? (?:bigger|larger|smaller|full ?screen)|(?:hide|enlarge|expand) (?:it|that))$");
     /// <summary>After "stop" no question is open.</summary>
     internal void DropChoice(){lock(gate)choosing="";}
-    internal void Clear(){lock(gate){things.Clear();steps.Clear();past.Clear();kept.Clear();told=null;question="";recalled=0;frontBefore=frontAfter=page=0;choosing="";}}
+    internal void Clear(){lock(gate){things.Clear();steps.Clear();past.Clear();kept.Clear();told=null;question="";missed="";recalled=0;frontBefore=frontAfter=page=0;choosing="";}}
     /// <summary>How much a name was part of the last two minutes: 1 for the last thing, 0 for something not mentioned.</summary>
     internal double Weight(string name)=>Weight(name,Environment.TickCount64);
     internal double Weight(string name,long now)
@@ -74,7 +74,7 @@ internal sealed partial class Conversation
     internal void Add(Step step,nint before,nint after){lock(gate)Put(step,before,after);}
     void Put(Step step,nint before,nint after)
     {
-        steps.Insert(0,step);if(steps.Count>12)steps.RemoveAt(12);
+        steps.Insert(0,step);if(steps.Count>12)steps.RemoveAt(12);missed="";
         Keep(step);
         page=after;choosing="";aside=false;question="";
         if(step.Thing is not {} t)return;
@@ -109,7 +109,16 @@ internal sealed partial class Conversation
         }
     }
     /// <summary>A step stopped or failed, so "again" must not repeat the one before it.</summary>
-    internal void Lost(long now){lock(gate)steps.Insert(0,new("other","",now));}
+    internal void Lost(long now){lock(gate){steps.Insert(0,new("other","",now));missed="";}}
+    string missed="";long missedTime; // The app or window that the last request named and that wasn't there.
+    /// <summary>A request about this app or window failed. "It" in the next words is that one, so nothing else is changed for them.</summary>
+    internal void Missed(string name,long now){lock(gate){steps.Insert(0,new("other","",now));missed=name;missedTime=now;}}
+    static readonly Regex ToIt=new(@"^(?:(?:close|quit|exit|shut|minimi[sz]e|hide|maximi[sz]e|expand|enlarge|full ?screen|restore|get rid of|make|get|move|put|send|bring|throw|drag|shift|switch to|go (?:back )?to|bring back) (?:it|that|them|that one|that window|that app)|(?<undo>undo (?:it|that)|reverse (?:it|that)|take that back))\b(?! (?:note|word|message|mail|file|picture|text|to (?:sleep|bed|work))\b)",RegexOptions.CultureInvariant);
+    Follow? AfterMiss(string s,Pc pc)
+    {
+        if(missed=="" || pc.Now-missedTime is <0 or >=Lasts || ToIt.Match(s) is not {Success:true} m)return null;
+        return new(s,Reply:m.Groups["undo"].Success?"The last step didn’t work, so there is nothing to undo.":"That didn’t work with "+missed+", so which window do you mean now?");
+    }
     /// <summary>The site that was opened in this window, while its tab is the one in front.</summary>
     internal string OpenSite(nint window)
     {
@@ -178,6 +187,7 @@ internal sealed partial class Conversation
         string s=Core(q,out bool linked);
         if(Regex.IsMatch(s,@"\b(?:don t|do not|dont|never|not|won t|unless|except|without|if)\b"))return null;
         var last=steps.FirstOrDefault();
+        if(AfterMiss(s,pc) is {} failed)return failed;
         if(OfQuestion(s,pc) is {} about)return about;
         if(Clear(q,s,last,pc,only) is {} clear)return clear;
         var follow=Asked(s,last,pc);

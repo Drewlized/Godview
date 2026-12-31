@@ -134,6 +134,8 @@ internal static class MoveWords
         "back" or "forward"=>Has(q,"(?:go|take me|bring me|get me|head|step) back|return|previous|undo|forward"),
         _ when value.EndsWith(" tab",StringComparison.Ordinal)=>Has(q,"tabs?"),
         _=>!Has(q,Other+"|"+Sound) && Has(q,"scroll\\w*|page (?:up|down)|further|rest of|end of|bottom|top of")};
+    /// <summary>"Pon la siguiente" shares no word with "next track" and can still mean it.</summary>
+    internal static bool Foreign(string text)=>!English(text,Plain(text));
     // Only sentences this can read. For another language the model's choice stands.
     static bool English(string text,string q)=>text.All(c=>c<0x80 || c is '\u2019' or '…' or '“' or '”') && !Has(q,"der|und|ist|bitte|nicht|ein|eine|mach|seite|nach|unten|oben|por|favor|el|los|una|pagina|baja|sube|abajo|arriba|les|vers|haut|bas|naar") && Has(q,"the|a|an|i|im|my|me|this|that|it|is|to|of|on|in|for|and|please|you|up|down|back|page|tab|next|more|less|at|was|were|let|lets|go|what|whats|why|thats|dont|no|id|good|okay|well|hey|alright|resume|stop|press|open|play|how|explain|show|find|see|read|could|can");
     const string Please=@"^(?:(?:so|well|ok|okay|alright|hey|yo|um+|uh+|please|now|and|then|just) )*(?:(?:can|could|would|will) you|i want|i need|id like|i would like|let me|let us|lets|get|put|make|show|take|bring|give|start|stop|continue|resume|go|play|pause|skip|move|slide|nudge|jump|head|page|scroll|find|turn|set|add|read|(?:"+Other+@"))\b";
