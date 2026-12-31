@@ -166,7 +166,7 @@ internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<b
             stream.ReadExactly(data);
         }
         var file=JsonSerializer.Deserialize<PastTasks>(unprotect(data));
-        if(file?.Version!=1 || file.Items==null || file.Items.Any(t=>t==null || t.Id==Guid.Empty || string.IsNullOrWhiteSpace(t.Request) || t.Steps==null))
+        if(file?.Version!=1 || file.Items==null || file.Items.Any(t=>t==null || t.Id==Guid.Empty || string.IsNullOrWhiteSpace(t.Request) || t.Steps==null || t.Steps.Any(s=>s==null) || !Enum.IsDefined(t.Outcome)))
             throw new InvalidDataException("Task history is not readable.");
         var oldest=Time-Retention;
         var kept=file.Items.Where(t=>t.Updated>=oldest).Select(TaskHistoryRules.Tidy).ToList();
@@ -180,7 +180,9 @@ internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<b
         string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
         try{
             File.WriteAllBytes(temp,data);
-            File.Move(temp,path,true);
+            // A rollback copy must obey the same expiry and erasure rules as history.
+            if(File.Exists(path))File.Replace(temp,path,temp+".rollback.tmp");
+            else File.Move(temp,path);
         }finally{DropCopies();}
     }
 

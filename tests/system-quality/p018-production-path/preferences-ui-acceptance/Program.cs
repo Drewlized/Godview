@@ -279,7 +279,27 @@ internal static class Program
         Invoke(thirdRoot, "Open settings, models and voices");
         Wait(() => OptionsVisible(third));
         var follow = Find(thirdRoot, "Live voice and all displays", ControlType.CheckBox);
-        ((TogglePattern)follow.GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+        var followToggle = (TogglePattern)follow.GetCurrentPattern(TogglePattern.Pattern);
+        if (followToggle.Current.ToggleState != ToggleState.Off)
+            throw new InvalidOperationException("Unreadable settings enabled live voice.");
+        followToggle.Toggle();
+        DrainUiDispatcher();
+        Invoke(thirdRoot, "Done");
+        Wait(() => !OptionsVisible(third));
+        using (var enabled = JsonDocument.Parse(File.ReadAllText(prefFile)))
+        {
+            if (!enabled.RootElement.GetProperty("FollowUp").GetBoolean() ||
+                enabled.RootElement.GetProperty("Auto").GetBoolean() ||
+                enabled.RootElement.GetProperty("Web").GetBoolean())
+                throw new InvalidOperationException("Recovery did not preserve the explicit live voice edit in isolation.");
+        }
+        Invoke(thirdRoot, "Open settings, models and voices");
+        Wait(() => OptionsVisible(third));
+        follow = Find(thirdRoot, "Live voice and all displays", ControlType.CheckBox);
+        followToggle = (TogglePattern)follow.GetCurrentPattern(TogglePattern.Pattern);
+        if (followToggle.Current.ToggleState != ToggleState.On)
+            throw new InvalidOperationException("The live voice edit did not persist.");
+        followToggle.Toggle();
         DrainUiDispatcher();
         Invoke(thirdRoot, "Done");
         Wait(() => !OptionsVisible(third));
@@ -438,9 +458,9 @@ internal static class Program
 
     static string PreferenceFile()
     {
-        var field = popupType.GetField("PrefFile", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
-            ?? throw new MissingFieldException("Popup.PrefFile");
-        return (string)(field.GetValue(null) ?? throw new InvalidOperationException("Preference path missing."));
+        var path = popupType.GetProperty("PrefFile", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            ?? throw new MissingMemberException("Popup.PrefFile");
+        return (string)(path.GetValue(null) ?? throw new InvalidOperationException("Preference path missing."));
     }
 
     static string ReadSpeaker(string path)

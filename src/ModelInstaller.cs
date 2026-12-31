@@ -110,8 +110,8 @@ internal static class ModelInstaller
         catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
     }
     internal static bool VerifyVad()=>VerifyFile(ModelStore.VoiceAsset(Files["vad"].File),Files["vad"].Bytes,Files["vad"].Sha256);
-    static bool FileNonEmpty(string path){try{return new FileInfo(path).Length>0;}catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}}
-    static bool FileSized(string path,long size){try{return new FileInfo(path).Length==size;}catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}}
+    static bool FileNonEmpty(string path)=>LocalFiles.Readable(path);
+    static bool FileSized(string path,long size)=>LocalFiles.Readable(path,size);
 
     internal static string WhisperPath(string id)=>WhisperIds.Contains(id)&&Files.TryGetValue(id,out var asset)
         ? ModelStore.VoiceAsset(asset.File)
@@ -121,8 +121,7 @@ internal static class ModelInstaller
     internal static bool WhisperPresent(string id)
     {
         if(!WhisperKnown(id)||!Files.TryGetValue(id,out var asset))return false;
-        try{return new FileInfo(WhisperPath(id)).Length==asset.Bytes;}
-        catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
+        return FileSized(WhisperPath(id),asset.Bytes);
     }
     internal static bool VerifyWhisper(string id)
     {
@@ -508,7 +507,7 @@ internal static class ModelInstaller
             if(offset>0&&(asset.Bytes==0||offset==asset.Bytes)&&await Verified(part,asset,report,ct).ConfigureAwait(false))
             {
                 ct.ThrowIfCancellationRequested();
-                File.Move(part,key,true);
+                LocalFiles.Publish(part,key);
                 return;
             }
             if(asset.Bytes>0&&offset>=asset.Bytes){File.Delete(part);offset=0;}
@@ -522,7 +521,7 @@ internal static class ModelInstaller
             ct.ThrowIfCancellationRequested();
             report?.Invoke(new(asset.Id,0,1,"Installing"));
             ct.ThrowIfCancellationRequested();
-            File.Move(part,key,true);
+            LocalFiles.Publish(part,key);
         }
         finally{gate.Release();}
     }

@@ -111,7 +111,7 @@ public sealed partial class AudioSetup : Window
         {
             using var stream=new FileStream(SettingsFile,FileMode.Open,FileAccess.Read,FileShare.Read);
             var saved=JsonSerializer.Deserialize<Config>(stream);
-            if(saved?.Mic!=null && saved.Speakers!=null)return saved;
+            if(saved?.Mic!=null && saved.Speakers!=null && saved.Language!=null && saved.WhisperModel!=null && float.IsFinite(saved.Gain))return saved;
             throw new JsonException("The audio settings document is incomplete.");
         }
         catch(FileNotFoundException){return new();}
@@ -550,7 +550,7 @@ public sealed partial class AudioSetup : Window
         initializing=false;
         if(settingsLoadFailed)
         {
-            Notice("Audio settings could not be read. The original file is preserved. Select both endpoints (or Windows default) to recover.",true);
+            Notice("Audio settings could not be read, so choose both devices again.",true);
             status.ToolTip=settingsLoadError;
         }
         clock.Tick+=(_,_)=>StopMic(true);
@@ -868,24 +868,7 @@ public sealed partial class AudioSetup : Window
     static void AtomicWriteSettings(Config settings)
     {
         lock(SettingsWriteGate)
-        {
-            string full=Path.GetFullPath(SettingsFile);
-            string directory=Path.GetDirectoryName(full)!;
-            Directory.CreateDirectory(directory);
-            string temporary=Path.Combine(directory,"."+Path.GetFileName(full)+"."+Guid.NewGuid().ToString("N")+".tmp");
-            try
-            {
-                using(var stream=new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None,4096,FileOptions.WriteThrough))
-                {
-                    JsonSerializer.Serialize(stream,settings);
-                    stream.Flush(true);
-                }
-                // Same-directory replacement: readers see the old complete file or the new complete file.
-                // Flush(true) covers temp-file contents; .NET does not expose a portable directory fsync here.
-                File.Move(temporary,full,true);
-            }
-            finally{try{File.Delete(temporary);}catch{}}
-        }
+            LocalFiles.Write(SettingsFile,stream=>JsonSerializer.Serialize(stream,settings));
     }
     void Save()
     {
@@ -919,7 +902,7 @@ public sealed partial class AudioSetup : Window
         }
         catch(Exception error)
         {
-            Notice("Could not save audio settings. The original remains intact; retry after resolving the problem.",true);
+            Notice("Could not save audio settings to local storage.",true);
             status.ToolTip=error.Message;
         }
     }
