@@ -1097,6 +1097,9 @@ public partial class Popup : Window
                 }
             }
             else if(orbitMark!=null){State(2,"Acting");answer=await Desktop.RenderMark(orbitMark,token);read=false;}
+            else if(!check && !conversationOnly && request==0 && (DraftEvidence.IsDraft(q) && !WholeJob.FromNote(q) || DrewOrbit.Art.Prompt(q)!=null) && await PlanTurn(q,target,token,traceId) is string plainly){
+                TraceStep("plain steps");answer=plainly;
+            }
             else if(!check && !conversationOnly && DraftEvidence.IsDraft(q) && !Intent.IsDiscussion(q)){
                 answer=await (LongerJobs.On && WholeJob.Several(q)?WholeTurn(q,target,token,traceId):Operate(q,target,token,traceId));
             }

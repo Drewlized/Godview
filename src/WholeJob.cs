@@ -48,6 +48,9 @@ internal static class WholeJob
     static readonly Regex save=new("^"+Polite+@"save(?: (?:it|this|that|them|(?:the|my|this) (?:file|picture|drawing|image|document|doc|note|list|letter|text|sheet)))?(?<rest>(?: .+)?)$",Loose);
     static readonly Regex saveAs=new(@" (?:as|named|called|with the name|under the name)(?: of)? (?<name>.+)$",Loose);
     static readonly Regex savePlace=new(@" (?:in|on|to|into|onto)(?: (?:my|the))? (?<place>"+Places+@")(?: folder)?(?= |$)",Loose);
+    /// <summary>"With the details from my note": the words come from another window.</summary>
+    internal static readonly Regex Note=new(@"\b(?:from|with|using) (?:my|the|this|that) (?:(?:\w+ ){0,2}?)(?<what>notes?|note ?pad|document|word)\b|\bfrom (?<what>notepad|word)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    internal static bool FromNote(string goal)=>Note.IsMatch(goal);
     internal sealed record Saving(string Name,string Place,bool Last);
     /// <summary>"Save it on my desktop as Packing list". Null when the request doesn't ask to save, or names a place that isn't known here.</summary>
     internal static Saving? Save(string text){
