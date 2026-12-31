@@ -117,6 +117,32 @@ static class SystemJobsWindows
         Check(Pixels() == size, "and the old size by itself");
         said = Call("SystemJobs", "Mode", Job("change the resolution to 777 by 555"), screen, none); Check(said.Contains("doesn’t offer that") && Pixels() == size, "a size it doesn't have: " + said);
 
+        // ---- Size of everything, screen off. Sleep is only asked what it would do: this computer must stay awake. ----
+        [DllImport("shcore.dll")] static extern int GetDpiForMonitor(nint monitor, int kind, out int x, out int y);
+        [DllImport("user32.dll")] static extern nint MonitorFromPoint(Point p, int flags);
+        [DllImport("user32.dll")] static extern nint SetThreadDpiAwarenessContext(nint context);
+        int Percent() { nint old = SetThreadDpiAwarenessContext(-4); GetDpiForMonitor(MonitorFromPoint(new(5, 5), 1), 0, out int dpi, out _); SetThreadDpiAwarenessContext(old); return dpi * 100 / 96; }
+        int percent = Percent();
+        said = Call("SystemJobs", "Scale", Job("what is my display scaling"), screen, none);
+        if (said.StartsWith("I can’t read")) Note("the size of everything can't be read here");
+        else
+        {
+            Check(said.Contains($" {percent}%"), $"the size of everything, Windows says {percent}: {said}");
+            said = Call("SystemJobs", "Scale", Job("make everything on the screen bigger"), screen, none); Thread.Sleep(1500);
+            if (said.Contains("can’t get bigger")) { Check(Percent() == percent, "nothing bigger here: " + said); Note("this screen has only one size"); }
+            else
+            {
+                Check(Percent() > percent && said.Contains($" {Percent()}% now"), $"bigger, Windows says {Percent()}: {said}");
+                said = Call("SystemJobs", "Scale", Job("make everything on the screen smaller"), screen, none); Thread.Sleep(1500);
+                Check(Percent() == percent, $"and back, Windows says {Percent()}: {said}");
+            }
+            said = Call("SystemJobs", "Scale", Job("set the scaling to 137%"), screen, none); Check(said.Contains("can’t do 137%") && Percent() == percent, "a size it doesn't have: " + said);
+        }
+        said = Call("SystemJobs", "ScreenOff", none); Check(!said.StartsWith("threw"), "screen off: " + said);
+        if (!said.StartsWith("The screen is off")) Note("the screen here can't be turned off");
+        Cursor.Position = new(200, 200); keybd_event(0x10, 0, 0, 0); keybd_event(0x10, 0, 2, 0); Thread.Sleep(1200);
+        Note("asked to sleep, this computer would answer: " + (Call("SystemJobs", "SleepKind") is { Length: > 0 } kind ? kind : "it can't sleep"));
+
         // ---- Halves and side by side ----
         string self = Environment.ProcessPath!;
         using var one = Process.Start(self, ["window", "First window"])!; using var two = Process.Start(self, ["window", "Second window"])!;
@@ -149,6 +175,22 @@ static class SystemJobsWindows
             Check(Desk("go to the next desktop") == "There isn’t a desktop after this one.", "no desktop after the last");
             said = Desk("close this desktop"); Check(Count() == had && said.StartsWith("Closed that desktop"), "closed: " + said);
             Check(home.Length == 0 || Now().SequenceEqual(home), "back on the first desktop");
+
+            // ---- Clear the notifications, with a real one there ----
+            const string toast = "[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]|Out-Null;[Windows.Data.Xml.Dom.XmlDocument,Windows.Data.Xml.Dom,ContentType=WindowsRuntime]|Out-Null;$x=New-Object Windows.Data.Xml.Dom.XmlDocument;$x.LoadXml('<toast><visual><binding template=\"ToastGeneric\"><text>Test note</text></binding></visual></toast>');$m=[Windows.UI.Notifications.ToastNotificationManager];$id='{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe';if($args){$m::History.GetHistory($id).Count}else{$m::CreateToastNotifier($id).Show((New-Object Windows.UI.Notifications.ToastNotification $x));Start-Sleep 2;$m::History.GetHistory($id).Count}";
+            int Notes(bool send)
+            {
+                string code = send ? toast.Replace("if($args)", "if($false)") : toast.Replace("if($args)", "if($true)");
+                using var p = Process.Start(new ProcessStartInfo("powershell.exe") { ArgumentList = { "-NoProfile", "-EncodedCommand", Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(code)) }, RedirectStandardOutput = true })!;
+                string got = p.StandardOutput.ReadToEnd(); p.WaitForExit(); return int.TryParse(got.Trim(), out int n) ? n : -1;
+            }
+            int there = Notes(true); Thread.Sleep(7000);
+            SetForegroundWindow(a); Thread.Sleep(400);
+            said = Call("Desktop", "Panel", "clear notifications", none, free); Thread.Sleep(1000);
+            int left = Notes(false);
+            if (there < 1) Note($"no notification could be made here ({there}): {said}");
+            else Check(said == "Your notifications are cleared." ? left == 0 : left > 0 && said.StartsWith("I "), $"notifications, {there} before and {left} after: {said}");
+            Escape();
 
             // ---- Panels ----
             foreach (string words in new[] { "show my notifications", "open quick settings", "take a screenshot of part of the screen" })

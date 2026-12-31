@@ -112,13 +112,13 @@ static class SeenActions
             }
 
             string opened = Call("NavigateSeen", window, "new tab", now);
-            Check(opened == "Opened a new tab." && SpinWait.SpinUntil(() => !Title().Contains(" page"), 2000), "a new tab: " + opened); Thread.Sleep(1000);
+            Check(opened == "Opened a new tab." && SpinWait.SpinUntil(() => !Title().Contains("Plain page") && !Title().Contains("Greedy page"), 2000), "a new tab: " + opened); Thread.Sleep(1000);
             opened = Call("NavigateSeen", window, "new tab", now);
             Check(opened == "Opened a new tab.", "another new tab with the same name: " + opened); Thread.Sleep(1000);
             string closed = Call("CloseRequested", window, "tab", now);
             Check(closed == "Closed the tab.", "closing one of two tabs with the same name: " + closed); Thread.Sleep(1000);
             closed = Call("CloseRequested", window, "tab", now);
-            Check(closed == "Closed the tab." && SpinWait.SpinUntil(() => Title().Contains(" page"), 2000), "closing the other: " + closed);
+            Check(closed == "Closed the tab." && SpinWait.SpinUntil(() => Title().Contains("Plain page") || Title().Contains("Greedy page"), 2000), "closing the other: " + closed);
 
             string Ask(bool show)
             {
