@@ -32,6 +32,13 @@ foreach(string l in new[]{"Make public","Deactivate","End process tree","End tas
 foreach(string l in new[]{"Print...","Format","Print Preview","Copy","End","Forward","Rename","Public holidays"})Is("harmless "+l,MenuCheck.Lasting(l),false);
 Fits("rotate 180","Rotate 180º",3);Is("mute the player",MenuCheck.Sound("Mute","audio"),true);Is("mute a chat",MenuCheck.Sound("Mute","options"),false);Is("mute a person",MenuCheck.Sound("Mute Anna","audio"),false);
 Fits("bookmark manager","Open bookmarks manager…",2);Fits("status bar","Show Status Bar",2);Fits("save","Save As...",1);Fits("recent files","Recent",0);Fits("image properties","Properties",2);Fits("image properties","Layer Properties",0);
+foreach(string whole in new[]{"Save","Save As...","Print...","Export PDF","Close","Share"})Is("whole "+whole,MenuCheck.Whole(whole),true);
+foreach(string part in new[]{"Print selection","Print pictures","Export selected","Publish selection","Delete items"})Is("not whole "+part,MenuCheck.Whole(part),false);
+Is("share a selected file",MenuCheck.Whole("Share","notes.txt"),false);Is("publish with one selected",MenuCheck.Whole("Publish page","About us"),false);Is("save with one selected",MenuCheck.Whole("Save","notes.txt"),true);
+Is("print selection lasts",MenuCheck.Lasting("Print selection"),true);Is("print preview",MenuCheck.Lasting("Print Preview"),false);
+Is("nothing touched",MenuCheck.Same(new("","nothing"){Touched=()=>false},new("","nothing")),true);Is("touched since",MenuCheck.Same(new("","nothing"){Touched=()=>true},new("","nothing")),false);
+Is("a letter",SinceAsked.Matters('A',false,false,false),true);Is("a shortcut of the program",SinceAsked.Matters('A',true,false,false),true);Is("GODVIEW's own shortcut",SinceAsked.Matters(0x20,true,true,false),false);
+Is("marking words",SinceAsked.Matters(0x25,true,false,true),true);Is("Ctrl alone",SinceAsked.Matters(0x11,true,false,false),false);Is("Enter",SinceAsked.Matters(13,false,false,false),true);
 Is("drawn bar with a lost letter",DrawnLabel.InBar("help",[W("File",10,40,18),W("Edit",42,40,20),W("View",80,40,22),W("Hel",120,40,18)])?.Box.Left,120f);
 Is("whole window",MenuCheck.Whole("Save as...\tCtrl+Shift+S"),true);Is("one thing",MenuCheck.Whole("Delete"),false);Is("question for the window",MenuCheck.Question("Save as",new("","window file Plan")),"Choose “Save as”?");
 Fits("about","About GIMP",2);Fits("about","Copy",0);

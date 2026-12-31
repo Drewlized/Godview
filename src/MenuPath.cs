@@ -26,6 +26,13 @@ public static partial class Desktop
     /// <summary>Null when this window shows no such menu, so another route can try. Nothing was pressed then.</summary>
     internal static MenuAnswer? ChooseFromMenu(nint h,MenuRequest ask,string agreed,CancellationToken ct,Action guard,MenuThing? was=null)
     {
+        if(agreed!="" && was?.Touched?.Invoke()==true)return new("You clicked or typed something since I asked, so I chose nothing. Please say it again.");
+        var answer=WalkMenu(h,ask,agreed,ct,guard,was);
+        // From here on, after GODVIEW's own keys and clicks. A yes counts only while nothing else could have been selected.
+        return answer is {Ask:not "",Thing:{} thing}?answer with{Thing=thing with{Touched=new SinceAsked() is var since?()=>since.Touched:null}}:answer;
+    }
+    static MenuAnswer? WalkMenu(nint h,MenuRequest ask,string agreed,CancellationToken ct,Action guard,MenuThing? was)
+    {
         uint pid=Check(h);
         if(IsIconic(h))return null;
         ask=ask with{App=ProcessName(pid)};
@@ -65,7 +72,7 @@ public static partial class Desktop
         bool lasts=MenuLasts(entry,ask);
         if(MenuCheck.Sound(entry,menu) && ask?.Guessed!=true && !(ask?.OwnWords==true && lasts))return null;
         // In a menu of the window itself. In the menu of a row or a file, "Share" is about that one.
-        if(menu!="" && (MenuCheck.Whole(entry) || !lasts))thing=new("",MenuCheck.Window+menu+" "+title);
+        if(menu!="" && (MenuCheck.Whole(entry,thing.Name) || !lasts))thing=new("",MenuCheck.Window+menu+" "+title);
         // On the way to the entry that was said. One question is for both.
         if(!lasts && next!="" && MenuNeedsYes(entry,agreed,ask,menu))return new($"Choose “{shown}”, then “{next}”?",MenuRequest.Way,thing);
         if(MenuNeedsYes(entry,agreed,ask,menu))return new(MenuCheck.Question(shown,thing,where,lasts),entry,thing);
@@ -546,6 +553,8 @@ public static partial class Desktop
         /// <summary>The program that was said, for this once. Which program always opens such files stays the person's choice.</summary>
         MenuAnswer PickApp(nint window,string said)
         {
+            // These are its buttons and no programs. "Always" is the person's own choice.
+            if(MenuRequest.Label(said) is "always" or "just once" or "close" or "ok" or "cancel")return new("Windows shows its list of programs. Say which one. The list is still open.");
             GetWindowThreadProcessId(window,out uint who);
             // The list and its frame can be two windows.
             Part[] Choices(nint main)=>WindowsOfProcess(who).Prepend(main).Distinct().SelectMany(w=>Read(w,[ControlType.ListItem,ControlType.RadioButton,ControlType.Button])).Concat(AroundFocus()).DistinctBy(p=>p.Id).ToArray();
@@ -708,6 +717,8 @@ public static partial class Desktop
                 try{closed=fold.Current.ExpandCollapseState!=ExpandCollapseState.Expanded;}catch(Exception e)when(e is ElementNotAvailableException or COMException){}
                 if(closed && Calm(fold.Expand) && Came(700))return;
             }
+            // What could change something is never pressed only to see whether it opens a menu.
+            look|=p!=root && MenuNeedsYes(p.Name,"",ask);
             // Some menus only open under the mouse, and some only with a click.
             if(p.Window!=h || p.Kind=="MenuItem" && p!=root){
                 if(!look && Opens(p)==null && p.Element.TryGetCurrentPattern(InvokePattern.Pattern,out var go) && Calm(((InvokePattern)go).Invoke) && Came(AutomationClass(p.Window).Contains("PopupWindowSiteBridge",StringComparison.Ordinal)?2500:900))return;
@@ -756,6 +767,8 @@ public static partial class Desktop
             if(!Ours(top))throw Error(Covering(h,to));
             // The File button of Paint's ribbon answers for another part than itself, though nothing lies over it.
             if(place==null && !Settled(()=>ReceivesNow(p.Element,to),ct) && !(p==root && !page && top==h && p.Kind is "Button" or "SplitButton" && p.Rect.Height<60 && p.Rect.Width<200))throw Error(Covering(h,to));
+            // A program can use the same part for another entry by now.
+            if(place==null && p.Kind=="MenuItem" && p.Name!="" && Clean(p.Element.Current.Name??"",200)!=p.Name)throw Error("That menu changed. I chose nothing.");
             if(!wire.Send(to,null,false))throw Error("Windows blocked that action.");
             hand=to;wire.Wait(30);Ready();
             if(!wire.Send(null,true,right))throw Error("Windows blocked that action.");

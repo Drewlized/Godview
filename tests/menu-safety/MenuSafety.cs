@@ -15,6 +15,9 @@ namespace DrewOrbit;
 // A made-up program with real menus, the real mouse and keyboard, so only on a throwaway computer.
 internal static class MenuSafety{
     [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action,uint value,nint data,uint how);
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32.dll")] static extern void mouse_event(uint what,int x,int y,uint data,nint extra);
+    [DllImport("user32.dll")] static extern void keybd_event(byte key,byte scan,uint what,nint extra);
     static int failed;
     static void Log(string text)=>File.AppendAllText("verification.txt",text.Replace("\r"," ").Replace("\n"," / ")+"\n");
     static void Check(bool ok,string what,string seen=""){if(!ok)failed++;Log((ok?"PASS ":"FAIL ")+what+(ok?"":" · "+seen));}
@@ -30,7 +33,7 @@ internal static class MenuSafety{
         void Counts(F.ToolStripDropDown d){d.Opened+=(_,_)=>open++;d.Closed+=(_,_)=>open--;}
         var bar=new F.MenuStrip();
         var file=new F.ToolStripMenuItem("&File");file.DropDownItems.Add(Entry("Open"));
-        var recent=new F.ToolStripMenuItem("Recent");recent.DropDownItems.Add(Entry("One"));recent.DropDownItems.Add(Entry("Two"));file.DropDownItems.Add(recent);
+        var recent=new F.ToolStripMenuItem("Recent");recent.DropDownItems.Add(Entry("One"));recent.DropDownItems.Add(Entry("Two"));file.DropDownItems.Add(recent);file.DropDownItems.Add(Entry("Print selection"));
         var edit=new F.ToolStripMenuItem("&Edit");edit.DropDownItems.Add(Entry("Copy"));edit.DropDownItems.Add(Entry("Delete"));
         edit.DropDownItems.Add(Entry("Broken",()=>throw new InvalidOperationException("made up")));
         edit.DropDownItems.Add(Entry("Uppercase"));
@@ -103,6 +106,15 @@ internal static class MenuSafety{
             if(a!=null){Ask("select|budget.txt");Say("open the edit menu and choose delete",a);string did=Did();Check(did=="","another file selected before the yes: nothing is deleted",did);}
             Files();Ask("select|notes.txt");a=Say("open the edit menu and choose delete");
             if(a!=null){Say("open the edit menu and choose delete",a);string did=Did();Check(did=="Delete notes.txt;","the same file still selected: the yes counts",did);}
+            // The same file is still selected each time, so only the hand of the person makes the difference.
+            Files();Ask("select|notes.txt");a=Say("open the edit menu and choose delete");
+            if(a!=null){SetCursorPos(260,240);mouse_event(2,0,0,0,0);mouse_event(4,0,0,0,0);Thread.Sleep(150);Ask("select|notes.txt");var b=Say("open the edit menu and choose delete",a);string did=Did();Check(did=="" && b?.Text.StartsWith("You clicked")==true,"a click in the window before the yes: nothing is deleted",did+" "+b?.Text);}
+            Files();Ask("select|notes.txt");a=Say("open the edit menu and choose delete");
+            if(a!=null){keybd_event(0x28,0,0,0);keybd_event(0x28,0,2,0);Thread.Sleep(150);Ask("select|notes.txt");var b=Say("open the edit menu and choose delete",a);string did=Did();Check(did=="" && b?.Text.StartsWith("You clicked")==true,"a key before the yes: nothing is deleted",did+" "+b?.Text);}
+            Files();Ask("select|notes.txt");a=Say("open the edit menu and choose delete");
+            if(a!=null){SetCursorPos(500,420);Thread.Sleep(80);SetCursorPos(540,460);Thread.Sleep(150);Say("open the edit menu and choose delete",a);string did=Did();Check(did=="Delete notes.txt;","only moving the mouse: the yes counts",did);}
+            Files();Ask("select|notes.txt");a=Say("open the file menu and choose print selection");
+            {string did=Did();Check(did=="" && a?.Ask=="Print selection" && a.Text.Contains("notes.txt"),"Print selection asks and names what is selected",did+" "+a?.Text);}
             Files();Ask("select|notes.txt|budget.txt");a=Say("open the edit menu and choose delete");
             Check(a?.Text.Contains("2 selected")==true && Did()=="","two selected files are both in the question",a?.Text??"");
             Files();Ask("select|notes.txt");a=Say("open the edit menu, choose delete, then choose yes");
