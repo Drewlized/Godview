@@ -189,6 +189,7 @@ public partial class Popup
     }
     partial void PrepareQuickAnswer(string words);
     partial void IsQuickQuestion(string words,ref bool quick);
+    partial void ThinkAtPause(string words,CancellationToken token);
     async Task PreviewTranscript(SpeechDraft work,int id,CancellationToken token)
     {
         string refined=await work.Text;
@@ -196,6 +197,7 @@ public partial class Popup
            string.IsNullOrWhiteSpace(refined) || IsEcho(refined) || session!=null || earlyDone!="")return;
         if(Intent.IsDiscussion(heard) && !Intent.IsDiscussion(refined))return;
         PrepareQuickAnswer(refined);
+        ThinkAtPause(refined,token);
         BarHears(refined,careful:true,whole:true);bool hide=ScreenHides(refined);if(!BarShowsWords && !hide)Caption(refined);
         if(!mini && !hide)Answer.Text=refined;
         if(AnswerEarly(refined,token) && (await EarlyAnswerHolds() || token.IsCancellationRequested || id!=phrase ||

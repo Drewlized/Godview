@@ -291,6 +291,7 @@ public partial class Popup
     void StopSaid(string words)=>StopSaid(words,StopIsForSomethingElse);
     void StopSaid(string words,bool other)
     {
+        DropThinking();
         string? note=null;
         string plain=WindowsSettings.Words(Actions.CommandText(words));
         if(!other && waiting.Any && Regex.IsMatch(plain,"^(?:stop|stop it|stop that|stop now|cancel|cancel that|never mind|nevermind)$")){

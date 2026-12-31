@@ -361,7 +361,7 @@ public partial class Popup
     }
     void EndLive()
     {
-        ResetTurns();Desktop.DropPanels();HideGuide();ClearDrawings();CutReply();DropReplyAsk();floatingWords?.Dispose();floatingWords=null;
+        DropThinking();ResetTurns();Desktop.DropPanels();HideGuide();ClearDrawings();CutReply();DropReplyAsk();floatingWords?.Dispose();floatingWords=null;
         var prior=live;live=null;prior?.Cancel();ClearVideo();liveControls=null;standby=false;ClearNumbers();
         CaptureLabel.Text="";See.ToolTip="Read the active window on your next question";
         heard=earlyDone=lastLive="";phrase++;
@@ -777,7 +777,7 @@ public partial class Popup
     void StopOverRoom(bool beside=false)
     {
         if(standby || session==null || !(mode is 2 or 3 || beside && mode==4) || !beside && IsEcho("stop"))return;
-        roomStopped=Now;Flow(phrase,"stopped over another voice");
+        roomStopped=Now;DropThinking();Flow(phrase,"stopped over another voice");
         CutReply();DropReplyAsk();ReleaseStopHold();ResetTurns();DropDraft();heard="";stoppedAt=++phrase;EndTurn();
         State(1,"Listening");Caption("Stopped · still listening");
     }
@@ -792,6 +792,7 @@ public partial class Popup
             DropDraft();return;
         }
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; moment.Hear(phrase+1,!final && heard.Length==0); if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
+        StopsThinking(words); // Also in the quick reading, before the sentence has ended.
         if(DictationWords(words,final,samples,token))return;
         Hearing(words,final);WordDuringOpening(words);if(!ExactOn)BarHears(Tidy(words));else if(!final && words.Length!=0)BarReady(phrase);
         if(SlowScrollOn && voice.Language=="en" && GlideHears(words,final))return;
@@ -1056,6 +1057,7 @@ public partial class Popup
         if(!final)
         {
             if(JobListening)return; // Not a request, so nothing is opened or prepared from it.
+            ThinkLive(words,samples,token);
             ConsiderEarly(words,token);
             if(numberBoard!=null || NumberRequest(cmd) || !check && VideoGoal.Read(words,Desktop.Name(previous).Contains("YouTube",StringComparison.OrdinalIgnoreCase))!=null)return;
             Predict(words,token);

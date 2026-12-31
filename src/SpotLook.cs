@@ -21,6 +21,12 @@ internal static partial class SmallIcon{
         return said.Success && said.Groups[1].Value.Contains(named,StringComparison.OrdinalIgnoreCase)?said.Groups[1].Value:named;
     }
     static bool Lasting(string named)=>(Desktop.Sensitive(named) || Desktop.LastingEffect(named)) && !ByLook(named);
+    internal static SeenControl[] Listed(SeenControls seen,string named)=>seen.Items.Where(c=>c.Kind!="Text" && c.Name.Trim().Length>0 && !WindowButtons.NotMeant(named,c.Name,c.WindowOwn)).ToArray();
+    /// <summary>Which of these names is meant. Null when there are none or too many.</summary>
+    internal static string? NamesQuestion(SeenControl[] list,string named){
+        string names=string.Join("\n",list.Select((c,i)=>$"{i+1} {c.Kind} {c.Name.ReplaceLineEndings(" ")}"));
+        return list.Length is >0 and <=400 && names.Length<=9000?Pick(names,named):null;
+    }
     static readonly Size Part=new(320,180),Icon=new(32,32);
     // Steps that don't need each other run at the same time. A test switches it off to compare.
     internal static bool Together=true;
@@ -36,7 +42,7 @@ internal static partial class SmallIcon{
             if(Placed(goal) is {} said)return Meant(said,h,Environment.TickCount64) is {} place?await Beside(brain,h,place,picture,limit.Token):
                 new("stop",$"Which icon do you mean {said.Where} {said.Words}? Say what it shows, such as “the star {said.Where} {said.Words}”.",0,0);
             // Icons need a picture. Everything with a name is settled without one, in a fraction of the time.
-            var list=seen.Items.Where(c=>c.Kind!="Text" && c.Name.Trim().Length>0 && !WindowButtons.NotMeant(named,c.Name,c.WindowOwn)).ToArray();
+            var list=Listed(seen,named);
             // One picture for every look, so they all show the same moment.
             string full="";
             Task<(List<Rectangle>,Size,string)> Copied()=>Task.Run(()=>{full=Operator.Capture(h,true);var sheet=Sheet(full);
@@ -44,8 +50,7 @@ internal static partial class SmallIcon{
                 if(bar!="" && sheet.Icons.Where(i=>Thousandths(sheet.Window,i) is var (x,y) && BarRequest.Inside(bar,x,y)).ToList() is {Count:>0} there)sheet=Sheet(full,-1,there);
                 Took.Note("sheet of icons made");return sheet;},limit.Token);
             var ahead=Together?Copied():null;_=ahead?.ContinueWith(t=>t.Exception,TaskScheduler.Default);
-            string names=string.Join("\n",list.Select((c,i)=>$"{i+1} {c.Kind} {c.Name.ReplaceLineEndings(" ")}"));
-            if(list.Length is >0 and <=400 && names.Length<=9000 && int.TryParse(await AskOnce(brain,Pick(names,named),null,PickGrammar,6,limit.Token,PickRules),out int n) && n<=list.Length)
+            if(NamesQuestion(list,named) is {} asked && int.TryParse(await AskOnce(brain,asked,null,PickGrammar,6,limit.Token,PickRules),out int n) && n<=list.Length)
                 return new Proposal("click",list[n-1].Id.ToString(),0,0){View=seen.View,Seen=list[n-1].Name.Trim()};
             Took.Note("names compared");
             var sheet=await (ahead??Copied());

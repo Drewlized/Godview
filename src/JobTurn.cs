@@ -201,7 +201,7 @@ public partial class Popup{
         JobSign? sign=null;
         try{
             // The sign comes first. Without it nothing is watched.
-            sign=new(()=>JobFinished(true),()=>{ForgetJobs();Caption("I stopped watching. Nothing was saved.");},()=>jobWatch?.Away(jobWatch.State!="Not looking"));
+            sign=new(()=>JobFinished(true),()=>{ForgetJobs();Caption("I stopped watching. Nothing was saved.");},()=>{DropThinking();jobWatch?.Away(jobWatch.State!="Not looking");});
             sign.Show();
             jobWatch=JobWatch.Make(()=>Dispatcher.BeginInvoke(JobSignText));
         }catch(Exception ex) when(ex is InvalidOperationException or System.ComponentModel.Win32Exception){sign?.Close();return ex.Message;}

@@ -52,7 +52,7 @@ public partial class Popup
         else CodeHint.Text=secondLook || plainReview?"Say “yes” or “no”":"Say “approve this step”";
     }
     void Park(bool value){
-        ResetTurns();ForgetReplies();Desktop.DropPanels();HideGuide();floatingWords?.Hide();CutReply();DropReplyAsk();
+        DropThinking();ResetTurns();ForgetReplies();Desktop.DropPanels();HideGuide();floatingWords?.Hide();CutReply();DropReplyAsk();
         EndTurn();ClearNumbers();standby=value;earlyDone="";phrase++;
         liveCapture.Invalidate();moments.Clear();frameTarget=0;spokenPoint=null;ClearVideo();liveControls=null;
         CaptureLabel.Text=value?"Mic only":"";

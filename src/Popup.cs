@@ -444,6 +444,7 @@ public partial class Popup : Window
         // ownership first so it cannot enter EndTurn a second time.
         var ending=session;
         session=null;
+        if(ending!=null)DropThinking();
         ending?.Cancel();
         checkingEndpoint=null;pausedTask?.TrySetCanceled();pausedTask=null;consent=null;reviewCode=0;CodeHint.Text="";
         if(cancelKey && !Live){UnregisterHotKey(handle,2);cancelKey=false;}

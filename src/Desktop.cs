@@ -705,12 +705,17 @@ public static partial class Desktop
     }
     public static string Inspect(IntPtr hwnd,CancellationToken ct=default)=>InspectCore(hwnd,false,"",out _,ct);
     internal static string VisibleLabels(IntPtr hwnd)=>InspectCore(hwnd,true,"",out _);
-    static string InspectCore(IntPtr hwnd,bool preview,string goal,out SeenControls seen,CancellationToken ct=default)
+    static string InspectCore(IntPtr hwnd,bool preview,string goal,out SeenControls seen,CancellationToken ct=default)=>
+        InspectCore(hwnd,preview,goal,out seen,out _,ct,false);
+    // Aside: a look before the sentence has ended. It never becomes the view that a request presses in, and it ends no other look.
+    // Told gives its text once the request is known, because the words of the request decide which controls the text names first.
+    static string InspectCore(IntPtr hwnd,bool preview,string goal,out SeenControls seen,out Func<string,string>? told,CancellationToken ct,bool aside)
     {
+        told=null;
         ct.ThrowIfCancellationRequested();
         seen=SeenControls.None;
         long request=0;
-        if(!preview)lock(viewLock){request=++generation;current=null;}
+        if(!preview && !aside)lock(viewLock){request=++generation;current=null;}
         uint pid=Check(hwnd);
         if(IsIconic(hwnd)) throw Error("Restore the target app before inspecting it.");
         var view=new View(hwnd,pid,Name(hwnd),Bounds(hwnd),GetDpiForWindow(hwnd),Monitors(),new());
@@ -865,6 +870,12 @@ public static partial class Desktop
             return string.Join(" | ",view.Items.Where(i=>i.Kind is "TabItem" or "MenuItem" or "Button" or "ComboBox" or "Hyperlink" or "RadioButton" or "CheckBox" or "TreeItem" || i.Kind=="Edit" && SearchField(i.Label))
                 .Select(i=>i.Label).Where(x=>x.Length is >=2 and <=52 && !Sensitive(x) && !Regex.IsMatch(x,@"[{}<>\r\n]|\d{6,}"))
                 .Distinct(StringComparer.OrdinalIgnoreCase).Take(24));
+        }
+        if(aside){
+            ct.ThrowIfCancellationRequested();
+            seen=Seen(view);string head=sb.ToString();
+            told=words=>DescribeView(view,new StringBuilder(head),notes,words,states);
+            return "";
         }
         lock(viewLock)
         {

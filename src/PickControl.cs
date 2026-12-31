@@ -124,9 +124,10 @@ internal static class PickControl
 public static partial class Desktop
 {
     /// <summary>Everything in the list that can be pressed, for the model. Nothing private is in it, and nothing that sends, buys or deletes.</summary>
-    internal static PickControl.Thing[] Pressable(IntPtr h,string goal="")
+    internal static PickControl.Thing[] Pressable(IntPtr h,string goal="")=>Pressable(RequireView(h),goal);
+    static PickControl.Thing[] Pressable(View view,string goal)
     {
-        var view=RequireView(h);var seen=new HashSet<(string,string)>();var all=new List<PickControl.Thing>();string named=goal==""?"":DirectLabel(goal);
+        var seen=new HashSet<(string,string)>();var all=new List<PickControl.Thing>();string named=goal==""?"":DirectLabel(goal);
         for(int n=0;n<view.Items.Count;n++){
             var i=view.Items[n];
             // A list to choose from often has no name. What it shows now tells which one it is.

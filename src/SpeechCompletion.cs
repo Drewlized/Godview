@@ -143,6 +143,10 @@ public partial class Popup{
     partial void MoreOfList(ref string words);
     partial void PartsCutOff(ref string message);
     partial void SettleEarly(string? finished);
+    partial void ThinkLive(string words,float[] samples,CancellationToken token);
+    partial void ThoughtEnded(string words);
+    partial void StopsThinking(string words);
+    partial void DropThinking();
     /// <summary>True when the last two minutes say what these words are about. See Conversation.</summary>
     partial void Remembered(string words,ref bool known);
     partial void FixesPress(string words,ref bool fixes);
@@ -164,6 +168,7 @@ public partial class Popup{
     partial void CorrectsRunning(string words,ref bool corrects);
     bool liveModeRuns;
     void SubmitSpeech(string words,Desktop.Pointing? point,int id){
+        ThoughtEnded(words);
         string transcript=words;
         MoreOfList(ref words);
         if(session!=null && Steering.EndsTask(words)){Cancel(this,new());return;}

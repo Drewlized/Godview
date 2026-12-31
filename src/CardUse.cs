@@ -29,6 +29,8 @@ internal sealed class CardUse:IDisposable
         }catch(Exception e) when(e is DllNotFoundException or EntryPointNotFoundException){query=0;}
     }
     internal static string Name(uint high,uint low)=>$"luid_0x{high:X8}_0x{low:X8}";
+    /// <summary>A film, a call or a recording was with the video part of the card at the last look. Watching costs the card little, but it is noticed when it stutters.</summary>
+    internal bool Video{get;private set;}
     /// <summary>Since the last call or the start. Null when Windows doesn't say.</summary>
     internal unsafe (double Others,double Engine)? Look(){
         if(query==0 || PdhCollectQueryData(query)!=0)return null;
@@ -38,6 +40,7 @@ internal sealed class CardUse:IDisposable
             if(PdhGetFormattedCounterArrayW(counter,0x200|0x8000,ref size,out uint count,memory)!=0)return null;
             var all=new List<(string,double)>();var items=(Item*)memory;
             for(uint i=0;i<count;i++)if(items[i].Status<=1 && items[i].Value>0)all.Add((Marshal.PtrToStringUni(items[i].Name)??"",items[i].Value));
+            Video=OpeningPace.Video(all,Environment.ProcessId);
             return OpeningPace.Read(all,card,Environment.ProcessId,Engine);
         }finally{Marshal.FreeHGlobal(memory);}
     }

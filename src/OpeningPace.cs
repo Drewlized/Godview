@@ -58,6 +58,9 @@ internal static class OpeningPace
     /// <param name="engine">What Godview's own AI takes. It comes first, and the opening makes room.</param>
     internal static How Begin(double others,double engine,bool game)=>game || others>=Busy?How.Short:engine>=.15?How.Gentle:How.Whole;
 
+    /// <summary>Another program plays or records a video on the graphics card.</summary>
+    internal static bool Video(IEnumerable<(string Name,double Percent)> counters,int own)=>counters.Any(c=>c.Percent>=1 &&
+        c.Name.Contains("engtype_video",StringComparison.OrdinalIgnoreCase) && !c.Name.StartsWith($"pid_{own}_",StringComparison.OrdinalIgnoreCase));
     /// <summary>What the card does, from Windows' own counters.</summary>
     /// <param name="counters">Names such as pid_4_luid_0x0_0x1_phys_0_eng_0_engtype_3D, with percent.</param>
     /// <param name="card">Only this card, as luid_0x0_0x1. Empty: every card.</param>
