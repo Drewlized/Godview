@@ -30,5 +30,25 @@ internal static class SoonDone{
         if(text.IndexOfAny(['.','!','?',';',':'])>=0 && !Name.IsMatch(text))return false;
         return Whole.IsMatch(text) || Name.Match(text) is {Success:true} m && app(m.Groups["name"].Value);
     }
+    // "Play some music on YouTube.", "Search Google for the weather in Miami.": anything can stand in the middle, so they end
+    // soon only when the place or the day that people add after a pause is there already. "Play some music." and "Search for
+    // flights." wait as before: most people who stop there go on with "on YouTube" or "to Lisbon".
+    // "What's the weather today" waits too: "in Miami" often comes after a pause, and the answer would be for the wrong place.
+    internal const float Surer=.9f;
+    static readonly Regex Look=new(@"^(?:(?:okay|ok|hey|now|so|please|just|godview) )*(?:(?:can|could|would|will) you (?:please |just )*)?(?:"+
+        @"(?:play|show me|find|search|google|look up|look for|watch) .*\S on (?:youtube|spotify|netflix|google|amazon|reddit|wikipedia|google maps|the web|the internet)"+
+        @"|(?:search|google|look up|look for|find|show me) .*\S (?:near me|near here|nearby)"+
+        @"|(?:(?:search|google|look up|show me|check|tell me) .*|what(?:'s| is) |)\bthe weather in \S+(?: \S+)?"+
+        @")(?: please)?$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant|RegexOptions.Compiled);
+    // One of these makes it more than looking, turns it around or leaves its end open.
+    static readonly Regex More=new(@"\b(?:close|delete|remove|clear|uninstall|install|exit|quit|shut|restart|send|submit|post|publish|type|write|enter|paste|email|message|text|reply|say|buy|order|pay|book|call|remind|reminder|timer|alarm|stop|cancel|save|move|rename|click|press|don't|not|never|no|wait|actually|when|if|until|unless|after|before|while|then|share|upload|and (?!roll\b|cheese\b|chips\b|blues\b|white\b))\b|\b(?:in|on|the|a|my|this|new|san|los|las|saint|st|santa|north|south|east|west|rio|rio de|buenos|kuala|hong|cape|palm|salt|salt lake|abu|tel|el|la|le|de|fort|long|costa|puerto|ho chi|baton|and|or|for|to|at|of|with)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant|RegexOptions.Compiled);
+    static bool Looks(string careful){
+        string text=Regex.Replace(careful.Replace('’','\'').Replace(",",""),@"\s+"," ").Trim();
+        if(text.Length is 0 or >100 || text.EndsWith("..") || text.EndsWith('…'))return false;
+        text=text.TrimEnd('.','!','?',' ');
+        return text.IndexOfAny(['.','!','?',';',':'])<0 && !More.IsMatch(text) && Look.IsMatch(text);
+    }
+    /// <summary>How sure Smart Turn must be to end soon after these words. Above 1 when they end as before.</summary>
+    internal static float After(string careful,System.Func<string,bool> app)=>Is(careful,app)?Sure:Looks(careful)?Surer:2;
     static readonly Regex Name=new(@"^(?:(?:okay|ok|hey|now|so|please|just|godview) )*(?:(?:can|could|would|will) you (?:please |just )*)?(?:open(?: up)?|launch) (?:my |the )?(?<name>[\p{L}\p{N}][\p{L}\p{N}.+# -]{1,30}?)(?: please)?$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant|RegexOptions.Compiled);
 }

@@ -155,11 +155,11 @@ internal sealed class Streaming : IDisposable
                 System.Text.RegularExpressions.Regex.IsMatch(h.Words,stop+@" (?!(?:it|now|please|that|this)\b)"));
         }
         // Asked once for each pause, as soon as the careful reader has read it.
-        float[]? weighed;bool whole;
-        bool WholeRequest(float[] sound){
+        float[]? weighed;float likely;
+        bool WholeRequest(float[] sound,float sure){
             if(Careful is not {} read || !ReferenceEquals(read.Sound,sound))return false;
-            if(!ReferenceEquals(weighed,sound)){weighed=sound;whole=SoonDone.Is(read.Text,owner.OneApp);}
-            return whole;
+            if(!ReferenceEquals(weighed,sound)){weighed=sound;likely=SoonDone.After(read.Text,owner.OneApp);}
+            return sure>=likely;
         }
         public void Push(float[] buffer)
         {
@@ -191,7 +191,7 @@ internal sealed class Streaming : IDisposable
             bool rested=half && calm>=Rest;
             if(rested && endpoint<0)endpoint=recorded.Count;
             // The careful reader and Smart Turn have a whole, harmless request, and it has been quiet since.
-            bool soon=!Dictating && !half && !near.Behind && pending && asked!=null && quiet>=SoonDone.Rest && probability is {IsCompletedSuccessfully:true} sure && sure.Result>=SoonDone.Sure && WholeRequest(asked);
+            bool soon=!Dictating && !half && !near.Behind && pending && asked!=null && quiet>=SoonDone.Rest && probability is {IsCompletedSuccessfully:true} sure && WholeRequest(asked,sure.Result);
             if(soon && endpoint<0)endpoint=recorded.Count;
             if(Dictating && endpoint<0 && last!="" && quiet>=Piece(last))endpoint=recorded.Count;
             if(endpoint<0)return;
