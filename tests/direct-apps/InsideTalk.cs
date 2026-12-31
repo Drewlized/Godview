@@ -5,7 +5,7 @@ using DrewOrbit;
 namespace DrewOrbit
 {
     // Stand-ins for Windows' own readers and for the AI on this PC.
-    static class InsideFile{internal static Task<InsideText> Read(string path,CancellationToken token)=>Task.FromResult(InsideDocument.Read(path));}
+    static class InsideFile{internal static Task<InsideText> Read(string path,CancellationToken token)=>Task.FromResult(InsideDocument.Read(path));internal static Task<InsideText> Whole(string path,CancellationToken token)=>Task.FromResult(InsideDocument.Read(path,true));}
     sealed class FakeBrain
     {
         internal static Func<string,string,string?,string,string> Answer=(_,_,_,_)=>"none";

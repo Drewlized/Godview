@@ -7,7 +7,7 @@
     <NoWarn>CS0649</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/InsideName.cs;../../src/InsideKinds.cs;../../src/InsideRequest.cs;../../src/ExplorerRequest.cs;../../src/FileRequest.cs;../../src/WindowsSettings.cs;../../src/WindowsControls.cs" />
-    <None Include="files.jsonl" CopyToOutputDirectory="Always" />
+    <Compile Include="../../src/InsideName.cs;../../src/InsideKinds.cs;../../src/InsidePaper.cs;../../src/InsideRequest.cs;../../src/ExplorerRequest.cs;../../src/FileRequest.cs;../../src/WindowsSettings.cs;../../src/WindowsControls.cs" />
+    <None Include="files.jsonl;bills.jsonl" CopyToOutputDirectory="Always" />
   </ItemGroup>
 </Project>

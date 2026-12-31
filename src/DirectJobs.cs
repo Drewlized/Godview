@@ -88,11 +88,17 @@ internal sealed class JobRun(string asked,Action gate)
     }
 }
 
+/// <summary>
+/// What a receipt or an invoice says. Date is year-month-day, or as it is written when day and month could be swapped.
+/// Amount is null when the total isn't clear. Why says so in plain words, and is also set when nothing could be read.
+/// </summary>
+internal sealed record PaperFacts(string Date,string From,decimal? Amount,string Currency,string Why="",bool Refund=false,bool Bill=true);
 /// <summary>A file and what it gets: a name or a folder, or the reason why it stays as it is.</summary>
 internal sealed record InsideFound(string Path,string Name,string Why="")
 {
     /// <summary>What the file was like just before it was read.</summary>
     internal (DateTime,DateTime,long)? Stamp{get;init;}
+    internal PaperFacts? Paper{get;init;}
 }
 /// <summary>
 /// What one request comes down to after looking at the real folder or workbook, before anything changes.
@@ -123,6 +129,8 @@ internal sealed record DirectStep
     /// <summary>These files have to be looked into first. Then goes on with what was found. Folders asks for a folder for each, not for a name.</summary>
     internal string[]? Inside{get;init;}
     internal bool Folders{get;init;}
+    /// <summary>What a receipt or an invoice says is asked for. "which" leaves out everything that is neither.</summary>
+    internal string Papers{get;init;}="";
     internal Func<InsideFound[],DirectStep>? Then{get;init;}
 
     internal static DirectStep Say(string text)=>new(){Reply=text};

@@ -13,7 +13,7 @@ namespace DrewOrbit;
 public partial class Popup
 {
     // The tests have their own.
-    internal static Func<string,CancellationToken,Task<InsideText>> InsideLook=InsideFile.Read;
+    internal static Func<string,CancellationToken,Task<InsideText>> InsideLook=InsideFile.Read,InsideWhole=InsideFile.Whole;
     async Task<DirectStep> LookInside(DirectStep step,CancellationToken token)
     {
         var files=step.Inside!;var found=new InsideFound[files.Length];
@@ -28,14 +28,15 @@ public partial class Popup
             try{
                 InsideText text;
                 if(InsideDocument.Readable(path)){
-                    limit.CancelAfter(TimeSpan.FromSeconds(25));
+                    limit.CancelAfter(TimeSpan.FromSeconds(step.Papers==""?25:60));
                     // A reader of Windows can hang on a damaged file. It must not hold up the others.
-                    try{text=await Task.Run(()=>InsideLook(path,limit.Token),limit.Token).WaitAsync(limit.Token);}
+                    try{text=await Task.Run(()=>(step.Papers==""?InsideLook:InsideWhole)(path,limit.Token),limit.Token).WaitAsync(limit.Token);}
                     catch(OperationCanceledException) when(!token.IsCancellationRequested){text=new("",Why:"it took too long to read");}
                     // One damaged file must not end the job for the others.
                     catch(Exception e) when(e is System.Text.RegularExpressions.RegexMatchTimeoutException or ArithmeticException or FormatException){text=new("",Why:"it is damaged");}
                 }
                 else text=new("",Why:$"I can’t look into {(Path.GetExtension(path) is {Length:>1} ending?ending.ToLowerInvariant():"such")} files");
+                if(step.Papers!=""){found[i]=new(path,""){Stamp=stamp,Paper=await InsidePaper.Read(text,Ask,step.Papers=="which",token)};continue;}
                 var (name,why)=step.Folders?await InsideKinds.Folder(text,Ask,token):await InsideNaming.Name(text,Ask,token);
                 found[i]=new(path,name,why){Stamp=stamp};
             }

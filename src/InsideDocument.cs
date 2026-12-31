@@ -15,7 +15,7 @@ namespace DrewOrbit;
 /// </summary>
 internal static class InsideDocument
 {
-    internal const int MostText=6000;
+    internal const int MostText=6000,MostWhole=40000;
     static readonly TimeSpan Most=TimeSpan.FromSeconds(1);
     const int MostPart=4<<20;
     static readonly string[] pictures=[".png",".jpg",".jpeg",".bmp",".gif",".webp",".tif",".tiff",".heic",".heif",".jfif"];
@@ -27,14 +27,14 @@ internal static class InsideDocument
     static bool Has(string[] endings,string path)=>endings.Contains(Path.GetExtension(path),StringComparer.OrdinalIgnoreCase);
 
     /// <summary>For everything but pictures and PDFs.</summary>
-    internal static InsideText Read(string path)
+    internal static InsideText Read(string path,bool whole=false)
     {
         try{
             using var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
             if(file.Length==0)return new("",Why:"it is empty");
-            string text=Has(packed,path)?Packed(file,Path.GetExtension(path).ToLowerInvariant()):Text(file);
+            string text=Has(packed,path)?Packed(file,Path.GetExtension(path).ToLowerInvariant(),whole?MostWhole:MostText):Text(file);
             text=Path.GetExtension(path).ToLowerInvariant() switch{".htm" or ".html"=>Html(text),".rtf"=>Rtf(text),".eml"=>Mail(text),_=>text};
-            return new(text.Length>MostText?text[..MostText]:text);
+            int most=whole?MostWhole:MostText;return new(text.Length>most?text[..most]:text);
         }
         catch(InvalidDataException){return new("",Why:"it is damaged or has a password");}
         // Also a page that would take too long to take apart, or a number in it that can't be one.
@@ -57,6 +57,7 @@ internal static class InsideDocument
     static string Html(string text)
     {
         text=Regex.Replace(text,@"<(script|style|head|svg|noscript)\b.*?</\1\s*>|<!--.*?-->",m=>m.Value.StartsWith("<head",StringComparison.OrdinalIgnoreCase) && Regex.Match(m.Value,@"<title[^>]*>(.*?)</title",RegexOptions.IgnoreCase|RegexOptions.Singleline,Most) is {Success:true} title?title.Groups[1].Value+"\n":" ",RegexOptions.IgnoreCase|RegexOptions.Singleline,Most);
+        text=Regex.Replace(text,@"<t[dh]\b[^>]*>(?<in>.*?)(?=</?t[dhr]\b|</table)",m=>" "+Regex.Replace(m.Groups["in"].Value,@"</?(?:p|div|br)\b[^>]*>|\s+"," ",RegexOptions.IgnoreCase,Most)+" ",RegexOptions.IgnoreCase|RegexOptions.Singleline,Most);
         text=Regex.Replace(text,@"<(?:br|/p|/div|/h\d|/li|/tr|/title)[^>]*>","\n",RegexOptions.IgnoreCase,Most);
         return System.Net.WebUtility.HtmlDecode(Regex.Replace(text,"<[^>]*>"," ",RegexOptions.None,Most));
     }
@@ -78,7 +79,7 @@ internal static class InsideDocument
         return subject=="" || subject.Contains("=?") || from.Contains("=?")?"":$"Email from {from}\n{subject}\n{Of("date")}";
     }
 
-    static string Packed(Stream file,string ending)
+    static string Packed(Stream file,string ending,int most)
     {
         using var zip=new ZipArchive(file,ZipArchiveMode.Read);
         var text=new StringBuilder();
@@ -88,19 +89,23 @@ internal static class InsideDocument
             // Slides are numbered. The first ones say what it is about.
             'p'=>Enumerable.Range(1,3).Select(i=>$"ppt/slides/slide{i}.xml"),
             _=>["xl/workbook.xml","xl/sharedStrings.xml"]};
-        foreach(string name in parts)if(zip.GetEntry(name) is {} part)Words(part,text);
+        foreach(string name in parts)if(zip.GetEntry(name) is {} part)Words(part,text,most);
         return text.ToString();
     }
-    static void Words(ZipArchiveEntry part,StringBuilder text)
+    static void Words(ZipArchiveEntry part,StringBuilder text,int most)
     {
-        using var from=part.Open();using var most=new Limited(from,MostPart);
-        using var xml=XmlReader.Create(most,new XmlReaderSettings{DtdProcessing=DtdProcessing.Prohibit,XmlResolver=null,IgnoreComments=true,IgnoreProcessingInstructions=true});
+        using var from=part.Open();using var end=new Limited(from,MostPart);
+        using var xml=XmlReader.Create(end,new XmlReaderSettings{DtdProcessing=DtdProcessing.Prohibit,XmlResolver=null,IgnoreComments=true,IgnoreProcessingInstructions=true});
+        int cell=0;
         try{
-            while(text.Length<MostText && xml.Read()){
+            while(text.Length<most && xml.Read()){
+                // The cells of one row belong on one line, or "Total" loses its number.
+                if(xml.LocalName is "tc" or "table-cell" && !xml.IsEmptyElement)cell+=xml.NodeType==XmlNodeType.Element?1:xml.NodeType==XmlNodeType.EndElement?-1:0;
+                if(cell>0 && xml.NodeType==XmlNodeType.EndElement && xml.LocalName is ("p" or "br" or "tab")){text.Append(' ');continue;}
                 if(xml.NodeType==XmlNodeType.Text)text.Append(xml.Value);
                 // The names of the sheets stand in an attribute.
                 else if(xml.NodeType==XmlNodeType.Element && xml.LocalName=="sheet" && xml.GetAttribute("name") is {} sheet)text.Append(sheet).Append('\n');
-                else if(xml.NodeType==XmlNodeType.EndElement && xml.LocalName is "p" or "h" or "si" or "tr" or "br" or "tab")text.Append('\n');
+                else if(xml.NodeType==XmlNodeType.EndElement && xml.LocalName is "p" or "h" or "si" or "tr" or "table-row" or "br" or "tab")text.Append('\n');
             }
         }catch(XmlException) when(text.Length>200){} // Cut at the limit. What was read until then is enough.
     }
