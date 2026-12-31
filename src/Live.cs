@@ -32,16 +32,21 @@ public partial class Popup
         return load;
     }
     Task<Streaming> StartRecognizer()=>StartRecognizer(ref recognizer,static ()=>new Streaming{Completion=Completion,OneApp=Apps.OneName});
-    // Loads the speech models shortly after the window is there, so the first press of the
+    // Set by Main, unless Godview starts hidden together with Windows.
+    static bool hearSoon;
+    static bool RoomToHear(){try{return EngineRest.FreeMemoryMiB() is >=4096 && !Edition.MicrophoneTaken;}catch(Exception){return false;}}
+    // The reader that hears the first words takes longest to load, so it loads beside the window
+    // and not after it. Missing files or an error show up at the microphone button, as before.
+    void LoadReader(){if(RoomToHear())_=StartRecognizer();}
+    // Loads the other speech model shortly after the window is there, so the first press of the
     // microphone can hear at once. Nothing listens yet. They stay loaded after the first use
     // anyway, so this only brings that memory forward, and only when plenty is free.
     async void GetReadyToHear(){
         try{
             await Task.Delay(1500);
-            bool Free(int megabytes)=>EngineRest.FreeMemoryMiB() is int free && free>=megabytes;
-            if(Dispatcher.HasShutdownStarted || Edition.MicrophoneTaken || speechSetupNeeded || !Free(4096))return;
+            if(Dispatcher.HasShutdownStarted || speechSetupNeeded || !RoomToHear())return;
             await StartRecognizer();
-            if(Free(4096))await Task.Run(voice.LoadCommandModel);
+            if(RoomToHear())await Task.Run(voice.LoadCommandModel);
         }catch(Exception){} // The microphone button reports a real problem.
     }
     readonly SemaphoreSlim streamLock=new(1);
@@ -55,6 +60,9 @@ public partial class Popup
     readonly SemaphoreSlim decodeLock=new(1);
     CancellationTokenSource? live;
     bool Live=>live!=null;
+    // "request → answer". Use LastFor(request) to explain a request, because the answer can hold a page's words.
+    string LastFor(string request)=>LastExchange.For(request,recent,recentPlain);
+    bool recentPlain;
     string recent="",heard="",echo="",earlyDone="",lastLive="";
     long echoEnd,quietUntil,seenAt,issuedAt;
     int phrase;
@@ -240,7 +248,7 @@ public partial class Popup
         public void Push(string text)
         {
             if(reply!=null && !token.IsCancellationRequested)reply.Text=text;
-            if(token.IsCancellationRequested || popup.Speak.IsChecked!=true || text.Length<=sent || text.Contains('`'))return;
+            if(token.IsCancellationRequested || popup.Speak.IsChecked!=true || popup.Quiet || text.Length<=sent || text.Contains('`'))return;
             var next=text[sent..];
             int n=Boundary(next);
             if(n==0)return;
@@ -262,13 +270,13 @@ public partial class Popup
             popup.echo=text;reply!.Text=text;reply.Whole=true;
             if(sent<text.Length)chunks.Writer.TryWrite(text[sent..].Trim());
             chunks.Writer.TryComplete();
-            try{await playback;}finally{if(popup.echo==text)popup.echoEnd=Now+1200;}
+            try{await playback;}finally{if(popup.echo==text)popup.echoEnd=popup.Quiet?0:Now+1200;}
         }
         // Also notes the end when the answer is cut off before Finish.
         async Task Play(string part,SpokenReply told)
         {
             bool done=false;
-            try{await popup.voice.SpeakAsync(part,v=>{if(!token.IsCancellationRequested)popup.Orb.Input=popup.SmallOrb.Input=v;},token,chunks.Reader,told);done=true;}
+            try{done=await popup.SayAloud(part,v=>{if(!token.IsCancellationRequested)popup.Orb.Input=popup.SmallOrb.Input=v;},token,chunks.Reader,true,told);}
             finally{told.Over(done,Now);}
         }
     }
@@ -368,6 +376,7 @@ public partial class Popup
             if(check)CaptureLive();
             void Ready(long attemptId){
                 if(engineLoad.IsCompletedSuccessfully){
+                    engineLoad.Result.Hushed=Hushed;
                     // These run on the reading thread.
                     engineLoad.Result.TooLoud=()=>_=PostCaptureUpdate(attemptId,mic,()=>{Flow(phrase,"microphone too loud");MicrophoneTooLoud();});
                     engineLoad.Result.Lag=(waiting,gone)=>_=PostCaptureUpdate(attemptId,mic,()=>Lagging(waiting,gone));
@@ -399,6 +408,7 @@ public partial class Popup
             await streamLock.WaitAsync(token);
             try
             {
+                bool worked=false;
                 for(int attempt=0;!token.IsCancellationRequested;attempt++){
                 long listening=Now;
                 try{
@@ -411,6 +421,7 @@ public partial class Popup
                             var stamp=StampDelivery();int waited=Streaming.Late;bool half=Streaming.Half,stopped=Streaming.Stopped;long began=Streaming.Began;
                             if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(!CurrentAttempt())return;if(stopped)roomStopped=Now;DeliverWords(stamp,words,final,samples,token,waited,half,began);});
                         },v=>{
+                            worked=true;
                             if(v>=LivePictures.Audible)Interlocked.Exchange(ref soundAt,Now);
                             if(CurrentAttempt() && mode!=3)hearMeter.Offer(Orb.Input=SmallOrb.Input=v);
                         },token,samples=>{
@@ -420,13 +431,15 @@ public partial class Popup
                     }finally{Interlocked.CompareExchange(ref captureAttempt,attemptId+1,attemptId);}
                 },token);
                 break;
-                }catch(Exception ex)when(!token.IsCancellationRequested && !engineLoad.IsFaulted && (attempt<MicRetries.Length || Now-listening>30000) && ex is IOException or NAudio.MmException){
+                }catch(Exception ex)when(!token.IsCancellationRequested && !engineLoad.IsFaulted && (worked && MicMayReturn(ex) || (attempt<MicRetries.Length || Now-listening>30000) && ex is IOException or NAudio.MmException)){
                     // Count only failures close together. Hours apart they are separate events.
                     if(Now-listening>30000)attempt=0;
                     DropDraft();heard="";earlyDone="";phrase++;
                     Flow(phrase,"microphone reconnecting "+ex.GetType().Name);
-                    Caption("Reconnecting microphone…");
-                    await Task.Delay(MicRetries[Math.Min(attempt,MicRetries.Length-1)],token);
+                    Caption(attempt<MicRetries.Length?"Reconnecting microphone…":MicLine);
+                    // The microphone may be fine, and what reads it broken.
+                    if(ex is not (IOException or TimeoutException or NAudio.MmException))engineLoad=Task.FromResult(await FreshRecognizer(await engineLoad));
+                    await Task.Delay(MicWait(attempt),token);
                 }
                 }
             }
@@ -450,7 +463,7 @@ public partial class Popup
             long start=Now;
             if(!standby)CaptureLive();
             else windowStats.Reset();
-            await Task.Delay(LiveCapture.DelayMs(Desktop.FrameRate,Now-start),token);
+            await Task.Delay(LiveCapture.DelayMs(PictureRate,Now-start),token);
         }}catch(OperationCanceledException)when(token.IsCancellationRequested){}
     }
     nint sawFront; // For "it": which window is in front, told on once for each change.
@@ -468,7 +481,7 @@ public partial class Popup
         bool occupied=liveCapture.Busy;
         if(windowStats.Tick(Now,occupied) is {} report)Flow(phrase,report);
         var h=ObserveCaptureTarget();
-        if(occupied)return;
+        if(occupied){if(liveCapture.Restart(Now)){Flow(phrase,"screen pictures restarted");Caption(ScreenLine);}return;}
         var source=live;
 
         moments.Prune(Now);
@@ -476,7 +489,7 @@ public partial class Popup
         if(h==0){frameTarget=0;CaptureLabel.Text="No window";return;}
         if(h!=sawFront){sawFront=h;_=Task.Run(()=>conversation.Saw(h,Desktop.ReadWindow));}
         previous=h;
-        if(!LivePictures.Due(frameTarget!=h,heard.Length>0 && Now-seenAt<4000,Now,Interlocked.Read(ref soundAt))){windowStats.Reset();return;}
+        if(!LivePictures.Due(NeedsFirstPicture(h),heard.Length>0 && Now-seenAt<4000,Now,Interlocked.Read(ref soundAt))){windowStats.Reset();return;}
         long generation=liveCapture.Generation;
         bool CurrentCapture()=>live==source && generation==liveCapture.Generation && !standby &&
             mode!=4 && numberBoard==null && ObserveCaptureTarget()==h;
@@ -516,15 +529,21 @@ public partial class Popup
         if(session==null)_=PreviewTranscript(draft,phrase,source.Token);
     }
     volatile bool decodeFailed;
-    string NoSpeech=>decodeFailed?"The speech model didn’t work. Check it in Settings → Models.":"I couldn’t make out any words.";
+    TimeSpan ReaderLimit=>TimeSpan.FromSeconds(voice.Language=="en"?45:150);
+    string NoSpeech=>readerPart.Resting?"My speech reader stopped working and is restarting. I’ll hear you again "+Soon(readerPart.Until-DateTimeOffset.UtcNow)+".":decodeFailed?"The speech model didn’t work. Check it in Settings → Models.":"I couldn’t make out any words.";
     async Task<string> Refine(float[] samples,CancellationToken token)
     {
         try{
             await decodeLock.WaitAsync(token);
-            try {var text=await Task.Run(()=>voice.Decode(samples,token),token);decodeFailed=false;return text;}
+            try {
+                if(readerPart.Resting){decodeFailed=true;return "";}
+                // A reader that never answers must not hold every later sentence.
+                var text=await Task.Run(()=>voice.Decode(samples,token),token).WaitAsync(ReaderLimit,token);
+                decodeFailed=false;readerPart.Worked();return text;
+            }
             finally{decodeLock.Release();}
         }catch(OperationCanceledException)when(token.IsCancellationRequested){return "";}
-        catch(Exception ex){decodeFailed=true;Flow(phrase,"local decode failed "+ex.GetType().Name);return "";}
+        catch(Exception ex){decodeFailed=true;Flow(phrase,"local decode failed "+ex.GetType().Name);ReaderFailed(ex);return "";}
     }
     internal static async Task<string> ConfirmTranscript(Task<string>? preview,Func<Task<string>> full,CancellationToken token,Func<string,bool>? covers=null)
     {
@@ -710,6 +729,7 @@ public partial class Popup
     }
     void OnWords(string words,bool final,float[] samples,CancellationToken token)
     {
+        HearCalm(final,samples);
         if(token.IsCancellationRequested)return;
         // The usual listener can hear the same stop a little later. Then it is not a second one.
         if(final && JustStopped && (string.IsNullOrWhiteSpace(words) || StopRequest.Is(words))){
@@ -887,6 +907,7 @@ public partial class Popup
     void HandleWords(string words,bool final,float[] samples,CancellationToken token,Action<Task>? track=null,CancellationTokenSource? owner=null)
     {
         if(token.IsCancellationRequested)return;
+        if(final)BindCalm(samples);
         // A prefix can still become a noun or discussion. Only mute speech on barge-in.
         if(!final && StopWords(words) && mode!=3)return;
         if(standby){

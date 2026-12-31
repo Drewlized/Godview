@@ -278,8 +278,10 @@ public static partial class Desktop {
 
     // An open menu is a separate, captionless window. UI Automation lists it under
     // the app window that owns it, but the window at that point is the menu.
+    // Qt programs such as OBS open a menu without saying whose it is. The process is compared below.
+    static bool LooseMenu(IntPtr h,IntPtr top)=>GetAncestor(top,3)==top && AutomationClass(top).Contains("QWindowPopup",StringComparison.Ordinal) && GetForegroundWindow() is var front && (front==h || front==top);
     static bool PopupOf(IntPtr h,IntPtr top){
-        if(top==IntPtr.Zero || top==h || !IsWindowVisible(top) || GetAncestor(top,3)!=h && FastDesk.OwnerOf(top)!=h && !QtMenu(top) || (NativeStyle(top,-16)&0x00C00000)==0x00C00000)return false;
+        if(top==IntPtr.Zero || top==h || !IsWindowVisible(top) || GetAncestor(top,3)!=h && FastDesk.OwnerOf(top)!=h && !QtMenu(top) && !LooseMenu(h,top) || (NativeStyle(top,-16)&0x00C00000)==0x00C00000)return false;
         GetWindowThreadProcessId(h,out uint owner);
         GetWindowThreadProcessId(top,out uint pid);
         return pid==owner;
@@ -289,6 +291,19 @@ public static partial class Desktop {
     static bool QtMenu(IntPtr top){
         var name=new StringBuilder(120);GetClassName(top,name,name.Capacity);
         return GetAncestor(top,3)==top && QtPopup().IsMatch(name.ToString());
+    }
+    // An older menu is a window of its own. Read through the program's window, its items are called hidden.
+    static List<AutomationElement> ClassicMenuItems(IntPtr h,CacheRequest cache){
+        var menus=new List<IntPtr>();var items=new List<AutomationElement>();
+        EnumWindows((w,_)=>{if(AutomationClass(w)=="#32768" && PopupOf(h,w))menus.Add(w);return menus.Count<6;},IntPtr.Zero);
+        if(menus.Count==0)return items;
+        try{
+            using(cache.Activate())
+                foreach(var w in menus)
+                    foreach(AutomationElement a in AutomationElement.FromHandle(w).FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.MenuItem),
+                        new PropertyCondition(AutomationElement.IsOffscreenProperty,false),new PropertyCondition(AutomationElement.IsEnabledProperty,true))))items.Add(a);
+        }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){}
+        return items;
     }
     // Receives still has to confirm that the point reaches this exact control.
     static bool OwnsPoint(IntPtr h,Item item,Point point){
