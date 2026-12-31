@@ -11,8 +11,8 @@ using System.Windows.Media;
 namespace DrewOrbit;
 
 // Godview.exe --echo-check: tries on this PC, with the real microphone and loudspeakers, whether taking the PC's own sound
-// out of the microphone helps. The person plays any video with talk, stays silent for 20 seconds, says "stop" four times and
-// "open the calculator" twice, and may put on headphones. About a minute and a half. Nothing runs from what is said.
+// out of the microphone helps, and how loud the person is against a video there. The person plays any video with talk, stays silent for 20 seconds, says "stop" four times and
+// "open the calculator" twice and one longer request, and may put on headphones. About a minute and a half. Nothing runs from what is said.
 // Sound and words stay in memory. Only counts and times go into echo-check.txt, next to the other checks.
 internal static partial class EchoCheck
 {
@@ -34,6 +34,7 @@ internal static partial class EchoCheck
     static async Task Try(string folder,Action<string> show,Func<bool> space,Func<bool> enter,CancellationToken token)
     {
         show("Loading…");
+        await Task.Run(Voice.LoadReader,token); // Not in the middle of the last part.
         using var voice=new Voice();AudioSetup.Restore(voice);voice.RemovePcSound=false;
         using var engine=await Task.Run(()=>new Streaming(),token);
         using var reader=await Task.Run(()=>new Streaming(),token); // The comparison has its own reader, on its own thread.
@@ -48,7 +49,7 @@ internal static partial class EchoCheck
             try{work.Add(((float[])block.Clone(),new(0,RoomSound.Moment),Stopwatch.GetElapsedTime(start).TotalSeconds,now));}
             catch(InvalidOperationException){} // The last packet of the last part.
         };
-        using var first=new Compare(reader.decoder,new(voice.OutputReference,room,()=>speakers.Working,()=>speakers.Turns));
+        using var first=new Compare(reader.decoder,new(voice.OutputReference,room,()=>speakers.Working,()=>speakers.Turns),sound=>Voice.FinalSpeech(sound,run.Token));
         using var second=new Compare(reader.decoder,new(voice.OutputReference,room,()=>speakers.Working,()=>speakers.Turns));
         var reading=Task.Run(()=>{
             try{foreach(var p in work.GetConsumingEnumerable(run.Token))if(p.Round==1)first.Push(p.Sound,p.At,p.Time);else if(p.Round==2)second.Push(p.Sound,p.At,p.Time+1000);}
@@ -61,8 +62,8 @@ internal static partial class EchoCheck
             show("Play any video with talk at your usual loudness, on your loudspeakers.\n\nThen come back to this window.");
             for(int calm=0;calm<30;){Look();calm=Plays()?calm+1:0;await Task.Delay(100,token);}
             Volatile.Write(ref begun,Stopwatch.GetTimestamp());Volatile.Write(ref round,1);
-            for(double at=0;at<53;at=Stopwatch.GetElapsedTime(begun).TotalSeconds){
-                Look();if(!Plays() && at<50)throw new IOException("The video stopped. Please start the check again.");
+            for(double at=0;at<Length;at=Stopwatch.GetElapsedTime(begun).TotalSeconds){
+                Look();if(!Plays() && at<Length-3)throw new IOException("The video stopped. Please start the check again.");
                 int now=Array.FindIndex(Parts,p=>at>=p.From && at<p.To);
                 show(now<0?"…":Parts[now].Show+$"\n\n{Math.Ceiling(Parts[now].To-at):0}");await Task.Delay(100,token);
             }
