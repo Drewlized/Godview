@@ -38,7 +38,9 @@ public static partial class Desktop
         {
             if(page || ask.Point!=null || ask.Steps[0].StartsWith('@') || ask.Steps.Length<2 || first.Any(p=>p.Kind=="MenuItem" && p.Name!="System"))return null;
             var top=Area(h);top.Height=Math.Min(top.Height,(int)(130*GetDpiForWindow(h)/96.0));
-            return DrawnLabel.InBar(ask.Steps[0],Seen(top,ct));
+            var words=Seen(top,ct);
+            Trace?.Invoke("menu bar as drawn: "+string.Join(", ",words.Take(40).Select(w=>w.Text)));
+            return DrawnLabel.InBar(ask.Steps[0],words);
         }
         MenuAnswer DrawnRoot(DrawnLabel at)
         {

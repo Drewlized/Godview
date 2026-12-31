@@ -257,7 +257,7 @@ public static partial class Desktop
                 if(!patient || !page || i==5)break;
                 if(ct.WaitHandle.WaitOne(250))ct.ThrowIfCancellationRequested();
             }
-            return DrawnBar()!=null || patient && !page && (Desktop.MenuOf(h)!=0 || first.Any(p=>p.Kind=="TabItem") && Ribbon(first.Where(p=>p.Kind=="TabItem")));
+            return Groups().Length>2 || DrawnBar()!=null || patient && !page && (Desktop.MenuOf(h)!=0 || first.Any(p=>p.Kind=="TabItem") && Ribbon(first.Where(p=>p.Kind=="TabItem")));
         }
 
         // The button or name that opens the first menu.
@@ -378,6 +378,7 @@ public static partial class Desktop
                 }
                 if(root==null && !page && ask.Sure && !ask.Tab)root=InRibbon();
                 known=first.Select(p=>p.Id).ToHashSet();
+                if(root==null && problem=="")root=InGroup();
                 if(root==null && problem=="" && DrawnBar() is {} bar)return DrawnRoot(bar);
                 if(root==null)return problem!="" && ask.Sure?new(problem):null;
                 MenuAnswer? answer=null;
@@ -399,6 +400,22 @@ public static partial class Desktop
                 return answer;
             }
             return Follow(0);
+        }
+        // In a narrow window Paint folds a whole group, such as Image with Rotate in it, into one button of the same name.
+        Part[] Groups()=>page || ask.Tab || ask.Steps[0].StartsWith('@') || ask.Steps.Length<2?[]:first.Where(p=>p.Kind=="Button" && p.Enabled && p.Name!="" && ParentName(p.Element)==p.Name && Parent(p.Element)=="Group").Take(8).ToArray();
+        Part? InGroup()
+        {
+            foreach(var group in Groups()){
+                Open(group,ask.Steps[0]);
+                var fresh=came??Fresh();came=null;
+                Trace?.Invoke($"menu group {group.Name}: {string.Join(", ",fresh.Take(30).Select(p=>p.Kind+" "+p.Name))}");
+                bool several=false;
+                if(fresh.Length>0 && Pick(ask.Steps[0],fresh,false,ref several) is {Enabled:true} hit && MenuRequest.Fits(ask.Steps[0],hit.Name)==3 && !MenuNeedsYes(hit.Name,"")){
+                    known=known.Concat(fresh.Select(p=>p.Id)).ToHashSet();return hit;
+                }
+                Close();
+            }
+            return null;
         }
         // The button is on another tab of the ribbon. The tab that was open comes back when it isn't.
         Part? InRibbon()
@@ -428,7 +445,7 @@ public static partial class Desktop
         static string ParentName(AutomationElement a){try{return TreeWalker.ControlViewWalker.GetParent(a)?.Current.Name??"";}catch(Exception e)when(e is ElementNotAvailableException or COMException){return "";}}
         MenuAnswer Follow(int step)
         {
-            string inside=ask.Point!=null?"menu":$"{Title()} menu";
+            string inside=ask.Point!=null?"menu":$"{Title()} menu";int again=0;
             for(;;step++){
                 string said=ask.Steps[step];bool last=step==ask.Steps.Length-1;
                 var part=Find(said,last,out var seen,out bool several);
@@ -449,7 +466,22 @@ public static partial class Desktop
                 if(!part.Enabled){Close();return new($"“{Shown(part)}” is turned off right now.");}
                 // "Delete, then yes": what lasts and opens no further menu is the end of the way, and is asked about.
                 bool cut=!last && MenuNeedsYes(part.Name,"") && Opens(part)==null;
-                if(!last && !cut){Open(part,ask.Steps[step+1]);continue;}
+                if(!last && !cut){
+                    var seenBefore=known.ToHashSet();
+                    try{Open(part,ask.Steps[step+1]);}
+                    // File Explorer builds its menu anew while it is open. The same entry is there again a moment later.
+                    catch(InvalidOperationException) when(again<3 && Gone(part)){
+                        again++;known=seenBefore;came=null;step--;
+                        Trace?.Invoke($"menu again “{part.Name}”");
+                        if(ct.WaitHandle.WaitOne(250))ct.ThrowIfCancellationRequested();
+                        continue;
+                    }
+                    catch(InputTakeoverException e) when(e.Cause==StopReason.NotInFront && Regex.IsMatch(MenuRequest.Label(part.Name),"^open with\\b") && AppList()!=0){
+                        return PickApp(AppList(),ask.Steps[step+1]);
+                    }
+                    if(AppList() is var picker and not 0 && Regex.IsMatch(MenuRequest.Label(part.Name),"^open with\\b"))return PickApp(picker,ask.Steps[step+1]);
+                    continue;
+                }
                 // "Find" can be inside "Find and edit".
                 if(!cut && MenuRequest.Fits(said,part.Name)<2 && Opens(part)!=null){
                     Open(part,said);
@@ -459,6 +491,44 @@ public static partial class Desktop
                 if(MenuHold(part.Name,Shown(part),agreed,thing,was) is {} held){Close();return held;}
                 return cut?Choose(part,inside) with {Text=$"Chose “{Shown(part)}” and stopped there. The rest is yours."}:Choose(part,inside);
             }
+        }
+        static bool Gone(Part p){
+            try{return p.Element.Current.BoundingRectangle.IsEmpty;}
+            catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return true;}
+        }
+        // Windows asks in a window of its own which program opens a file, when none is set for that kind.
+        static nint AppList(){
+            nint front=GetForegroundWindow();
+            return front!=0 && GetWindowThreadProcessId(front,out uint who)!=0 && StandardUser(who) && string.Equals(ProcessName(who),"openwith",StringComparison.OrdinalIgnoreCase)?front:0;
+        }
+        /// <summary>The program that was said, for this once. Which program always opens such files stays the person's choice.</summary>
+        MenuAnswer PickApp(nint window,string said)
+        {
+            void Still(){ct.ThrowIfCancellationRequested();guard();if(GetForegroundWindow()!=window || wire.Others(null))throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);}
+            Part[] all=[],hits=[];
+            for(int i=0;i<25;i++){
+                Still();
+                all=Read(window,[ControlType.ListItem,ControlType.RadioButton,ControlType.Button]);
+                hits=all.Where(p=>MenuRequest.Fits(said,p.Name)==3).ToArray();
+                if(hits.Length>0)break;
+                if(ct.WaitHandle.WaitOne(120))ct.ThrowIfCancellationRequested();
+            }
+            Trace?.Invoke("menu programs: "+string.Join(", ",all.Take(40).Select(p=>p.Kind+" "+p.Name)));
+            var app=hits.OrderBy(p=>p.Rect.Width*p.Rect.Height).FirstOrDefault();
+            if(app==null || hits.Any(p=>!p.Rect.Contains(app.Rect)))return new($"Windows shows its list of programs, but I can’t find “{said}” in it. The list is still open.");
+            app=hits.FirstOrDefault(p=>p.Kind is "ListItem" or "RadioButton")??app;
+            Still();
+            if(!(app.Element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var s) && Calm(((SelectionItemPattern)s).Select)) && !(app.Element.TryGetCurrentPattern(InvokePattern.Pattern,out var v) && Calm(((InvokePattern)v).Invoke)))
+                return new($"I see “{app.Name}” in Windows’ list of programs, but it can’t be picked. The list is still open.");
+            for(int i=0;i<12;i++){
+                if(ct.WaitHandle.WaitOne(100))ct.ThrowIfCancellationRequested();
+                if(!IsWindowVisible(window))break;
+                Still();
+                if(Read(window,[ControlType.Button]).Where(p=>p.Enabled && MenuRequest.Label(p.Name)=="just once").ToArray() is not [{} once] || !once.Element.TryGetCurrentPattern(InvokePattern.Pattern,out var go))continue;
+                Calm(((InvokePattern)go).Invoke);
+                return new($"Opened it with {app.Name}, just this once.");
+            }
+            return new(IsWindowVisible(window)?$"I picked “{app.Name}” in Windows’ list of programs. The list is still open.":$"Opened it with {app.Name}.");
         }
         bool guessed; // It showed no tick, and that is all that is known.
         // "Turn on" must never turn off. Null when the entry can be chosen.
