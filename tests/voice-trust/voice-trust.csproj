@@ -19,11 +19,13 @@
     <Compile Include="$(Godview)/src/QueuedControl.cs"/>
     <Compile Include="$(Godview)/src/SpeechCompletion.cs"/>
     <Compile Include="$(Godview)/src/SpeechDraft.cs"/>
-    <Compile Include="$(Godview)/src/SpokenRepair.cs"/>
+    <Compile Include="$(Godview)/src/PlainSpeech.cs" /><Compile Include="$(Godview)/src/SpokenRepair.cs"/>
     <Compile Include="$(Godview)/src/SpokenDictation.cs"/>
     <Compile Include="$(Godview)/src/HeardRequest.cs"/>
     <Compile Include="$(Godview)/src/VoiceOnset.cs"/>
     <Compile Include="$(Godview)/src/WindowsTurn.cs"/>
+    <Compile Include="$(Godview)/src/DirectYes.cs"/>
+    <Compile Include="$(Godview)/src/DirectJobs.cs"/>
     <Compile Include="$(Godview)/src/WindowsControls.cs"/>
     <Compile Include="$(Godview)/src/WindowsProblems.cs"/>
     <Compile Include="$(Godview)/src/WindowsPlan.cs"/>
