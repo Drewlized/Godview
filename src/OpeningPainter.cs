@@ -80,6 +80,7 @@ internal sealed class OpeningPainter:IDisposable
     readonly bool software;
     internal ID3D11Device Device{get;}
     internal string Card{get;}="";
+    internal string CardName{get;}="";
 
     /// <param name="software">Windows' own drawing on the processor. For checks only.</param>
     /// <param name="cache">Where the finished shaders are kept. Null keeps nothing.</param>
@@ -93,6 +94,9 @@ internal sealed class OpeningPainter:IDisposable
                 // Windows without a driver draws on the processor. That would only stutter.
                 if(!software && adapter.Description.VendorId==0x1414)throw new NotSupportedException("No graphics driver.");
                 dxgi.MaximumFrameLatency=1;
+                // Behind everything else that wants the card: the AI, a game, the desktop.
+                try{dxgi.SetGPUThreadPriority(-7);}catch(SharpGen.Runtime.SharpGenException){}
+                var id=adapter.Description.Luid;CardName=CardUse.Name((uint)id.HighPart,(uint)id.LowPart);
             }
             var programs=Programs(opening.Mode,cache);
             constants=Keep(Device.CreateBuffer((uint)Marshal.SizeOf<Values>(),BindFlags.ConstantBuffer));
@@ -189,7 +193,11 @@ internal sealed class OpeningPainter:IDisposable
     void Aim(ID3D11RenderTargetView to,float w,float h){context.OMSetRenderTargets(to);context.RSSetViewport(0,0,w,h);}
     void Cover(ID3D11PixelShader how){context.PSSetShader(how);context.Draw(3,0);}
 
-    internal void Draw(Canvas c,float t,int lines,Scene scene,ID3D11RenderTargetView output){
+    /// <summary>A still moment that flies to the small bar. Its scene is drawn once, and then only the last step is.</summary>
+    /// <param name="At">The moment that is seen.</param><param name="Fresh">Draw it now. Otherwise the canvas still has it.</param>
+    internal readonly record struct Frozen(float At,bool Fresh,float In);
+
+    void Set(Canvas c,float t,int lines,Scene scene){
         var o=opening;var (w,h)=(c.Inner.Width,c.Inner.Height);
         var (x,y,size,edge)=OpeningPath.Land(o,t,scene.X,scene.Y,scene.Radius,scene.Reach);
         var (fadeIn,fadeOut)=OpeningPath.Fade(o,t);
@@ -199,6 +207,29 @@ internal sealed class OpeningPainter:IDisposable
             Wide=scene.Wide?1:0,Side=scene.Side,Mode=o.Mode,LogoLevel=Math.Max(0,MathF.Log2(OpeningLogo.Size/(.75f*k))),
             WordLevel=Math.Max(0,MathF.Log2(OpeningLogo.WordWide/(.62f*k))),Share=w/(float)c.Size.Width,
             OrbX=scene.X,OrbY=scene.Y,OrbRadius=scene.Radius,Whole=o.Whole,Red=Tint(scene.Color,16),Green=Tint(scene.Color,8),Blue=Tint(scene.Color,0),Jump=o.Jumps?o.Land:99};
+    }
+    internal void Draw(Canvas c,float t,int lines,Scene scene,ID3D11RenderTargetView output,Frozen? frozen=null){
+        var o=opening;var (w,h)=(c.Inner.Width,c.Inner.Height);var main=c.Steps[0];
+        if(frozen is not {Fresh:false})DrawScene(c,frozen?.At??t,lines,scene);
+        Set(c,t,lines,scene);if(frozen is {} f){
+            v.In=f.In;
+            // A still picture has edges. It becomes a round one before it leaves its place.
+            if(!o.Jumps){v.Air=0;v.Edge=v.Size*OpeningPath.Round(o,t,scene.Reach);}
+        }
+        context.OMSetBlendState(null);context.PSUnsetShaderResource(0);
+        context.IASetInputLayout(null);context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);context.VSSetShader(screen);
+        Aim(output,c.Size.Width,c.Size.Height);
+        if(t>=o.Land && frozen==null || frozen is {Fresh:true})context.GenerateMips(main.From);
+        v.W=c.Size.Width;v.H=c.Size.Height;v.StepX=c.View.StepX;v.StepY=c.View.StepY;Send();
+        context.PSSetShaderResource(0,main.From);context.PSSetShaderResource(1,c.Steps[1].From);
+        // Once the glass is whole, nothing may be behind it: it fades into the real screen.
+        if(o.Glass && screens.Count>0 && OpeningPath.Whole(o,t))context.ClearRenderTargetView(output,new Vortice.Mathematics.Color4(0,0,0,0));else Cover(finish);
+        if(o.Glass && screens.Count>0)Pieces(c,t);
+        context.PSUnsetShaderResource(0);context.PSUnsetShaderResource(1);
+        context.OMSetRenderTargets((ID3D11RenderTargetView?)null!);
+    }
+    void DrawScene(Canvas c,float t,int lines,Scene scene){
+        var o=opening;var (w,h)=(c.Inner.Width,c.Inner.Height);Set(c,t,lines,scene);
         if(o.Glass){v.Back=99;v.Air=0;}
         context.PSUnsetShaderResource(0);context.PSUnsetShaderResource(1);
         var main=c.Steps[0];Aim(main.To,w,h);Send();
@@ -224,24 +255,14 @@ internal sealed class OpeningPainter:IDisposable
             var to=c.Steps[i-1];context.PSUnsetShaderResource(0);Aim(to.To,to.W,to.H);
             v.PixelX=1f/to.W;v.PixelY=1f/to.H;v.FromX=1f/c.Steps[i].W;v.FromY=1f/c.Steps[i].H;Send();context.PSSetShaderResource(0,c.Steps[i].From);Cover(up);
         }
-        context.OMSetBlendState(null);context.PSUnsetShaderResource(0);
-        Aim(output,c.Size.Width,c.Size.Height);
-        if(t>=o.Land)context.GenerateMips(main.From);
-        v.W=c.Size.Width;v.H=c.Size.Height;v.StepX=c.View.StepX;v.StepY=c.View.StepY;Send();
-        context.PSSetShaderResource(0,main.From);context.PSSetShaderResource(1,c.Steps[1].From);
-        // Once the glass is whole, nothing may be behind it: it fades into the real screen.
-        if(o.Glass && screens.Count>0 && OpeningPath.Whole(o,t))context.ClearRenderTargetView(output,new Vortice.Mathematics.Color4(0,0,0,0));else Cover(finish);
-        if(o.Glass && screens.Count>0)Pieces(c,t);
-        context.PSUnsetShaderResource(0);context.PSUnsetShaderResource(1);
-        context.OMSetRenderTargets((ID3D11RenderTargetView?)null!);
     }
 
     /// <summary>Draws a moment off the screen and waits for it. Also gives the pixels, when they are wanted.</summary>
-    internal Bitmap? Still(Canvas c,float t,int lines,Scene scene,bool read){
+    internal Bitmap? Still(Canvas c,float t,int lines,Scene scene,bool read,Frozen? frozen=null){
         uint w=(uint)c.Size.Width,h=(uint)c.Size.Height;
         using var texture=Device.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm,w,h,1,1,BindFlags.RenderTarget));
         using var target=Device.CreateRenderTargetView(texture);
-        Draw(c,t,lines,scene,target);
+        Draw(c,t,lines,scene,target,frozen);
         uint sw=read?w:1,sh=read?h:1;
         using var copy=Device.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm,sw,sh,1,1,BindFlags.None,ResourceUsage.Staging,CpuAccessFlags.Read));
         if(read)context.CopyResource(copy,texture);else context.CopySubresourceRegion(copy,0,0,0,0,texture,0,new Box(0,0,0,1,1,1));
