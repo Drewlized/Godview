@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 
 namespace DrewOrbit;
 
-// A spoken list of presses, such as "click Music, then click Library", ends after a shorter pause than other sentences.
+// Spoken presses, such as "click Library" or "click Music, then click Library", end after a shorter pause than other sentences.
 // What the person adds after that is one more part of the list.
 public partial class Popup{
     // During a pause: when the careful reading is a list of presses for this window, and its last name is whole, the
@@ -16,7 +16,12 @@ public partial class Popup{
             string said=AssistantAddress.Body((await pause.Text.WaitAsync(token)).Trim());
             if(!FastAsked.Possible(said) || NeedsCompleteSpeech(said) || SpokenRepair.Dangling(said))return;
             var h=Desktop.Target(previous);
-            if(!await KnownPresses(said,h,token) || token.IsCancellationRequested || session!=null || glimpse is not {} seen)return;
+            if(!WordPlan(said,h) || session!=null)return;
+            var idle=await Desktop.ReadyForRequest(token);
+            if(idle.Window!=h || DeskFor(h,idle,null) is not {} desk)return;
+            // For a list, this reading of the window also serves the plan.
+            var plan=await Task.Run(()=>WordPlanner(desk,said,h).Next(said,[],token),token);
+            if(plan==null || token.IsCancellationRequested || session!=null || glimpse is not {} seen)return;
             if(!FastAsked.Whole(said,seen.Screen.Controls.Select(c=>c.Name)) || (await recognizer!) is not {} ears)return;
             pause.WholeList=true;ears.WholeList=samples;listAt=Now;
         }catch(OperationCanceledException) when(token.IsCancellationRequested){}
