@@ -27,6 +27,7 @@ internal static partial class SmallIcon{
     internal static async Task<Proposal?> Find(Brain brain,IntPtr h,string goal,string picture,SeenControls seen,CancellationToken token,Task<Proposal?>? words=null){
         string named=Named(goal);
         if(named=="" || brain.Online!=null)return null;
+        naming.Value=new();
         try{
             using var limit=CancellationTokenSource.CreateLinkedTokenSource(token);limit.CancelAfter(TimeSpan.FromSeconds(45));
             async Task Alone(){if(words!=null && await words.WaitAsync(limit.Token)!=null)throw new OperationCanceledException();}
@@ -62,6 +63,8 @@ internal static partial class SmallIcon{
             }
             // The words around it are needed next. Reading them doesn't have to wait for the last look.
             if(Together)_=Task.Run(()=>Desktop.ReadAhead(full,found.At.X,found.At.Y,token),token).ContinueWith(t=>t.Exception,TaskScheduler.Default);
+            // So does the arrow. It only shows where, and it stays away when the words in the window won.
+            if(Together)_=Task.Run(async()=>{await Alone();Desktop.LeadPointer(h,found.At.X,found.At.Y,token);},token).ContinueWith(t=>t.Exception,TaskScheduler.Default);
             bool sure=Harmless(named,found.Shows);
             // The same drawing elsewhere, such as on every row, or another icon that fits as well. Then the person decides.
             bool several=(await Twins(brain,full,found.At,named,limit.Token)).Count>0 || sure && await Another(brain,full,picture,search.Icons,found,named,limit.Token);
@@ -71,6 +74,9 @@ internal static partial class SmallIcon{
             return new Proposal("click","",found.At.X,found.At.Y){Image=full,Seen=named,Sure=sure && !several,Several=several};
         }catch(Exception)when(!token.IsCancellationRequested){return null;}
     }
+    // Icon names of the search that is going on. They are gone when it ends.
+    static readonly AsyncLocal<System.Collections.Concurrent.ConcurrentDictionary<string,string>?> naming=new();
+    static System.Collections.Concurrent.ConcurrentDictionary<string,string>? names=>naming.Value;
     readonly record struct Seen((int X,int Y) At,string Shows,bool Fits,bool Maybe);
     // Best is what was asked for, when it was found. Tried are the spots that didn't convince.
     sealed record Searched(Seen? Best,List<Seen> Tried,List<Rectangle> Icons,string Control="");
@@ -212,7 +218,12 @@ internal static partial class SmallIcon{
     // The model points a few pixels off now and then, so the middle of what is drawn there counts.
     static async Task<(string Shows,bool Fits,bool Maybe,(int X,int Y) At)> Fits(Brain brain,string full,(int X,int Y) at,string named,CancellationToken token){
         var (icon,middle)=await Task.Run(()=>Alone(full,at),token);
-        string shows=(await brain.Short(Shows,icon,"",12,token)).Trim();
+        // The same enlarged icon gets the same name, so within one search it is asked once.
+        var known=names;
+        if(!Together || known==null || !known.TryGetValue(icon,out string? shows)){
+            shows=(await brain.Short(Shows,icon,"",12,token)).Trim();
+            known?.TryAdd(icon,shows);
+        }
         // The words decide. In the tests they were wrong 1 time in 25, and the model's own yes 2 times in 9. So that yes is only good for a question.
         bool fits=Related(named,shows);
         return (shows,fits,!fits && shows.Length>0 && (Resembles(named,shows) || SameDetail(named,shows) && await brain.Short(Same(shows,named),null,YesNo,2,token)=="yes"),middle);

@@ -1609,7 +1609,7 @@ public partial class Popup : Window
             if(act=="click" && value.Length==0){
                 if(evidence!=null)return "I stopped before an unverified draft action. Please review the draft.";
                 Flow(traceId,"picture spot reading");
-                Took.Note("click planned");
+                Took.Note("click planned");Desktop.LeadPointer(h,x,y,token);
                 var spot=await Task.Run(()=>Desktop.ReadSpot(h,x,y,goal,token),token);
                 Took.Note("spot read");
                 token.ThrowIfCancellationRequested();

@@ -31,6 +31,7 @@ public partial class Popup{
             list.Add(steps.OrderBy(s=>s.Item1).ToArray());
         }
         SmallIcon.Together=true;
+        await EarlyArrow();
         foreach(var (goal,_) in goals)foreach(bool together in new[]{false,true}){
             Console.WriteLine($"== {goal} · {(together?"side by side":"one after another")}, middle of {all[(goal,together)].Count}");
             var runs=all[(goal,together)];long last=0;
@@ -40,5 +41,27 @@ public partial class Popup{
         }
         IconPress.Check(true,"Every timed request pressed what it should");
         static long Middle(IEnumerable<long> of){var a=of.Order().ToArray();return a[a.Length/2];}
+    }
+    // The arrow that sets off early only shows a place. It must end where the click is, give way to another trip, and leave the mouse alone.
+    static async Task EarlyArrow(){
+        var h=Desktop.Target(0);var real=Desktop.PointerFeedback;var seen=new List<System.Drawing.Point>();
+        Desktop.PointerFeedback=(p,_,_)=>{lock(seen)seen.Add(p);};
+        System.Drawing.Point Last(){lock(seen)return seen.Count>0?seen[^1]:default;}
+        try{
+            var box=Desktop.BoundsForTest(h);System.Drawing.Point At(int x,int y)=>Desktop.ImagePoint(box,x,y);
+            var mouse=System.Windows.Forms.Cursor.Position;
+            Desktop.LeadPointer(h,300,300,default);await Task.Delay(150);
+            var clock=Stopwatch.StartNew();Desktop.AnnounceIndependent(At(300,300),default);
+            IconPress.Check(Last()==At(300,300),"The early arrow and the click's own trip end in one place",$"{Last()}, {clock.ElapsedMilliseconds} ms after the click was ready");
+            Desktop.LeadPointer(h,700,300,default);await Task.Delay(100);
+            Desktop.AnnounceIndependent(At(300,700),default);await Task.Delay(300);
+            IconPress.Check(Last()==At(300,700),"A trip to another place ends the early one",$"{Last()}");
+            using(var stop=new CancellationTokenSource()){
+                Desktop.LeadPointer(h,800,800,stop.Token);await Task.Delay(100);stop.Cancel();await Task.Delay(60);
+                int then;lock(seen)then=seen.Count;await Task.Delay(300);
+                IconPress.Check(then==seen.Count && Last()!=At(800,800),"A stopped request stops the early arrow",$"{Last()}");
+            }
+            IconPress.Check(System.Windows.Forms.Cursor.Position==mouse,"The early arrow never moves the mouse",$"{System.Windows.Forms.Cursor.Position}");
+        }finally{Desktop.PointerFeedback=real;}
     }
 }
