@@ -72,7 +72,11 @@ try{
     }
     # Several requests in one sentence are skipped in this field mode too. What a part opened is in front at once.
     if(Test-Path "$work/SeveralTurn.cs"){
-        Set-Once 'Popup.cs' '!mine && !across && !presses && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q)' '!mine && !across && !presses && !check && !conversationOnly && request==0 && !AssistantAddress.Discussion(q)'
+        # Every way in that a trial skips, whatever stands before it in the line.
+        $s=Get-Code 'Popup.cs';$gate='!check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) &&'
+        $lines=$s -split "`n";$hits=@(0..($lines.Count-1) | Where-Object {$lines[$_].Contains($gate) -and $lines[$_] -match '!across && !presses' -and $lines[$_] -match '^\s*if\('})
+        if($hits.Count -ne 1){throw "Update the probe: several requests in Popup.cs"}
+        $lines[$hits[0]]=$lines[$hits[0]].Replace('!check && !fieldMode && ','!check && ');$code['Popup.cs']=$lines -join "`n"
         if((Get-Code 'Popup.cs').Contains('request==0 && !mine && !across && !check && !fieldMode && ')){Set-Once 'Popup.cs' 'request==0 && !mine && !across && !check && !fieldMode && ' 'request==0 && !mine && !across && !check && '}
         Set-Stub 'SeveralTurn.cs' 'internal static bool ShowsOpened(nint h,SentencePart opened,(nint Window,string Title) before)' 'return true;'
         Set-Once 'SteeringWindow.cs' 'internal static IntPtr Front()=>' 'internal static IntPtr Front()=>SpokenProbe.Window!=0?SpokenProbe.Window:'
