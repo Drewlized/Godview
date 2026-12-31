@@ -65,7 +65,7 @@ static class ModelRetirement{
     internal static async Task<string> Discover(Process p,CancellationToken ct,TimeSpan t){var s=await p.StandardOutput.ReadToEndAsync(ct);await p.WaitForExitAsync(ct);return s;}
     internal static bool Stuck; // Killed, but Windows never reports the end.
     internal static async Task<bool> Within(Task ending,int ms)=>await Task.WhenAny(ending,Task.Delay(ms))==ending;
-    internal static async Task Stop(Process p,VerifiedModelFiles? pins){if(Stuck){p.Kill();await Task.Delay(-1);}if(!p.HasExited)p.Kill();await p.WaitForExitAsync();pins?.Dispose();}
+    internal static async Task Stop(Process p,VerifiedModelFiles? pins){if(Stuck){p.Kill();await Task.Delay(-1);}if(!p.HasExited)p.Kill();await p.WaitForExitAsync();p.Dispose();pins?.Dispose();}
 }
 static class EngineJob{internal static bool Bind(Process p)=>true;}
 static class PortOwner{internal static bool IsOther(int a,int b,DateTime c)=>false;}

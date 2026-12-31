@@ -321,6 +321,13 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     await Card();brain.Listening=()=>true;before=Loads();GraphicsGuard.Pause.Report(Bad);
     Check(await Soon(()=>brain.Ready && Loads()==before+1) && Last().Contains(" none "),"after a driver fault too");
 
+    // The engine is closed in the very moment in which it ends. Whoever closes it has Godview's lock and needs the process,
+    // and the notice of the end has the process. If that waited for the lock, both would wait forever, and the window too.
+    await Card();var ours=typeof(Brain).GetField("lifecycle",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(brain)!;
+    var closing=new Thread(()=>{lock(ours){Engine.End();Thread.Sleep(500);brain.Release();}}){IsBackground=true};closing.Start();
+    if(!closing.Join(8000)){Console.WriteLine("FAIL closing an engine that ends at that moment waits forever");Environment.Exit(1);}
+    Check(await Ask()=="Hello.","an engine that ends while it is being closed holds nothing up");
+
     // The PC slept.
     await Card();Brain.Patience=TimeSpan.FromMilliseconds(400);Engine.Behave("hang");var question=Ask();await Task.Delay(150);Interlocked.Add(ref asleep,3_600_000);Engine.Behave("ok");
     Check(await question=="Hello." && !brain.Health.Resting && !GraphicsGuard.Paused,"a question during which the PC slept is answered afterwards, and the card isn't blamed");
