@@ -33,6 +33,7 @@ void Run()
     try{
         if(args.Length==0 || args.Contains("writer"))WriterChecks.Run(Check,Same,root);
         if(args.Length==0 || args.Contains("impress"))ImpressChecks.Run(Check,Same,root);
+        if(args.Length==0 || args.Contains("calc"))CalcChecks.Run(Check,Same,root);
         if(args.Length==0 || args.Contains("across"))AcrossChecks.Run(Check,Same,root);
         if(wire!=null)Console.WriteLine($"{wire.Calls} calls");
     }

@@ -6,7 +6,7 @@ sealed class ExplorerShell:IExplorer
     public ExplorerView[] Views()=>[];public string[] Order(ExplorerView v)=>[];public string? Sort(ExplorerView v,string c,bool d)=>null;public string? Show(ExplorerView v,string h)=>null;
     public void Mark(ExplorerView v,string p,bool on,bool clear){}public void Clear(ExplorerView v){}public string Recycle(string p)=>throw new NotSupportedException();public string? Place(string n)=>null;
 }
-static partial class Office{internal static IOfficeJobs Jobs(FrontApp app,nint front)=>throw new NotSupportedException();}
+static partial class Office{internal static IOfficeJobs Jobs(FrontApp app,nint front)=>throw new NotSupportedException();internal static ISheets Sheets(nint front)=>new ExcelApp();internal static ISheets SheetsWith(string book,string sheet)=>new ExcelApp();}
 sealed class ExcelApp:ISheets
 {
     static Exception No=>new NotSupportedException();
@@ -21,7 +21,7 @@ static class Desktop
     internal static string App="explorer",Title="";internal static string Name(nint h)=>Title;
     internal static bool Browser(nint h)=>App=="chrome";internal static string AppOf(nint h)=>App;internal static bool FolderWindow(nint h)=>App=="explorer";internal static nint Target(nint h)=>h;
 }
-static class LibreOffice{internal static bool Writer(string t)=>t.EndsWith("LibreOffice Writer");internal static bool Impress(string t)=>t.EndsWith("LibreOffice Impress");internal static bool Presenting(string t)=>false;}
+static class LibreOffice{internal static bool Writer(string t)=>t.EndsWith("LibreOffice Writer");internal static bool Calc(string t)=>t.EndsWith("LibreOffice Calc");internal static bool Impress(string t)=>t.EndsWith("LibreOffice Impress");internal static bool Presenting(string t)=>false;}
 static class Actions{/* The part of the shipped one that matters here. */internal static string CommandText(string q){string cmd=q.TrimEnd('.','?');return cmd.EndsWith(" on my desktop",StringComparison.OrdinalIgnoreCase) && !OnMyDesktop.Matters(cmd)?cmd[..^14]:cmd;}}
 static class Intent{internal static bool IsDiscussion(string q)=>q.StartsWith("how do I",StringComparison.OrdinalIgnoreCase);}
 sealed class Switch{internal bool? IsChecked=true;}
@@ -59,7 +59,7 @@ public partial class Popup
     void RequireReadyToDispatch(){}
     // The real one shows a button when automatic actions are off, and waits.
     Task AllowWindowsStep(string q,string question,string button,CancellationToken token){if(Navigate.IsChecked!=true){Buttons.Add(button);if(Refuse)throw new OperationCanceledException();}return Task.CompletedTask;}
-    internal void Use(IExplorer e,ISheets s){explorer=e;sheets=s;}
+    internal void Use(IExplorer e,ISheets s){explorer=e;sheetsFor=_=>s;}
     internal void Use(Func<FrontApp,IOfficeJobs> jobs)=>office=(app,_)=>jobs(app);
     internal void Use(Func<FrontApp,nint,IOfficeJobs> jobs)=>office=jobs;
     internal static bool Whole(string q)=>AcrossTakes(q,7);

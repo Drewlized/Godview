@@ -29,9 +29,9 @@ internal static class UndoDirect
                 string stays=c.Kind=="sort"?" (not the cell colors)":"";
                 return new("cells",$"{did} {c.To} in {from}{stays}",c.From,c.To){Back=token=>DirectTurns.PutBack(c,token)};
             // Excel empties its own undo list after a change like these, so its Undo is no way out.
-            case "table":return new("none",$"made {to} a table in {from}",Why:"Convert to Range in Excel turns it back");
-            case "table-row":return new("none","added a row to a table in "+from,Why:"delete the row in Excel");
-            case "table-column":return new("none","added a column to a table in "+from,Why:"delete the column in Excel");
+            case "table":return new("none",$"made {to} a table in {from}",Why:"the cells themselves are as they were");
+            case "table-row":return new("none","added a row to a table in "+from,Why:"delete the row in the sheet");
+            case "table-column":return new("none","added a column to a table in "+from,Why:"delete the column in the sheet");
             case "filter":return new("none","changed a filter in "+from,Why:"say “clear the filter” to see every row");
             case "office" when c.Undo is {} undo:
                 return undo.Back is {} back?new("document",undo.Did,c.From,c.To){Back=token=>DirectTurns.Office(back,token)}:new("none",undo.Did,Why:undo.Why);

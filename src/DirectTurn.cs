@@ -17,11 +17,11 @@ internal static class DirectTurns
     /// <summary>After every job, also one that was stopped or partly failed. Raised on the window's thread.</summary>
     internal static event Action<JobReport>? Finished;
     internal static void Finish(JobReport report){Log.Add(report);Finished?.Invoke(report);}
-    internal static Func<ISheets> Excel=()=>new ExcelApp();
+    internal static Func<string,string,ISheets> Excel=DrewOrbit.Office.SheetsWith;
     /// <summary>Puts the old cells back after "cells", "clear" or "sort". Null when it worked, otherwise a plain reason.</summary>
     internal static Task<string?> PutBack(JobChange change,CancellationToken token)=>Sta(()=>{
         token.ThrowIfCancellationRequested();
-        try{return ExcelJobs.PutBack(Excel(),change);}catch(InvalidOperationException e){return e.Message.TrimEnd('.');}
+        try{return ExcelJobs.PutBack(Excel(change.From,change.To.LastIndexOf('!') is >0 and var at?change.To[..at]:""),change);}catch(InvalidOperationException e){return e.Message.TrimEnd('.');}
     });
     internal static Task<string?> Office(Func<string?> back,CancellationToken token)=>Sta(()=>{
         token.ThrowIfCancellationRequested();
@@ -51,7 +51,7 @@ public partial class Popup
         internal string Asked=>At<Request.Parts.Length?Request.Parts[At]:"";
     }
     IExplorer explorer=new ExplorerShell();
-    ISheets sheets=new ExcelApp();
+    Func<nint,ISheets> sheetsFor=DrewOrbit.Office.Sheets;
     Func<FrontApp,nint,IOfficeJobs> office=Office.Jobs;
 
     // Null means the words belong to another route.
@@ -91,8 +91,8 @@ public partial class Popup
         if(WindowsControl.OnlyAsks(q) && (request.Files.Any(f=>f.Verb!=FileVerb.Count) || request.Sheets.Any(s=>s.Verb is not (SheetVerb.Read or SheetVerb.Formula or SheetVerb.Stat or SheetVerb.Size or SheetVerb.Sheets)) || request.Office.Any(o=>!o.OnlyReads && !o.EndsInText)))return null;
         windowsPrivate=true;
         nint front=target;
-        ExplorerJobs? files=request.Files.Length>0?new(explorer,front):null;ExcelJobs? cells=request.Sheets.Length>0?new(sheets,front):null;
-        IOfficeJobs? program=request.Office.Length==0?null:request.Office[0] is AcrossJob?new AcrossJobs(explorer,sheets,office,DirectFront(target),front):office(request.Office[0].App,front);
+        ExplorerJobs? files=request.Files.Length>0?new(explorer,front):null;ExcelJobs? cells=request.Sheets.Length>0?new(sheetsFor(front),front):null;
+        IOfficeJobs? program=request.Office.Length==0?null:request.Office[0] is AcrossJob?new AcrossJobs(explorer,sheetsFor(front),office,DirectFront(target),front):office(request.Office[0].App,front);
         var job=new DirectAsk(DirectStep.Other,request,0,files,cells,program,"");
         if(request.Doubt is {} name)return DirectQuestion(job with{Step=new(){Question=$"Is {ExcelJobs.Quote(name)} the whole name? I would do it now, not later.",
             Yes=()=>files!=null?files.Prepare(request.Files[0]):cells!=null?cells.Prepare(request.Sheets[0]):program!.Prepare(request.Office[0])}});
@@ -106,7 +106,7 @@ public partial class Popup
     static bool OfficeTakes(string q,IntPtr target)=>AcrossTakes(q,target) || DirectFront(target) is FrontApp.Word or FrontApp.PowerPoint && DirectRequest.Read(Actions.CommandText(q),DirectFront(target),DateTime.Now) is {Office.Length:>0};
     static FrontApp DirectFront(IntPtr target)=>Desktop.Browser(target)?FrontApp.Browser:Desktop.AppOf(target) switch{
         "explorer" when Desktop.FolderWindow(target)=>FrontApp.Explorer,"excel"=>FrontApp.Excel,"winword"=>FrontApp.Word,"powerpnt"=>FrontApp.PowerPoint,
-        "soffice.bin" or "soffice"=>Desktop.Name(target) is var title && LibreOffice.Writer(title)?FrontApp.Word:LibreOffice.Impress(title) || LibreOffice.Presenting(title)?FrontApp.PowerPoint:FrontApp.Other,_=>FrontApp.Other};
+        "soffice.bin" or "soffice"=>Desktop.Name(target) is var title && LibreOffice.Writer(title)?FrontApp.Word:LibreOffice.Impress(title) || LibreOffice.Presenting(title)?FrontApp.PowerPoint:DrewOrbit.Office.On && LibreOffice.Calc(title)?FrontApp.Excel:FrontApp.Other,_=>FrontApp.Other};
     /// <summary>
     /// What a click must confirm before this reply counts, when another app was playing sound. Null when the reply
     /// answers nothing. The click rule asks for it once that rule is part of the app.

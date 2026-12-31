@@ -40,7 +40,7 @@ static class AcrossTalk
         Popup p=null!;FakeExplorer pc=null!;FakeSheets xl=null!;string root="";FakeWord word=null!;FakePowerPoint show=null!;FakeDoc doc=null!;
         void Fresh(string app)
         {
-            UndoLog.Clear();(p,pc,xl,root)=fresh(app);UndoFiles.HasBin=_=>true;var shell=pc;var book=xl;DirectTurns.Excel=()=>book;UndoFiles.Recycle=x=>shell.Recycle(x);
+            UndoLog.Clear();(p,pc,xl,root)=fresh(app);UndoFiles.HasBin=_=>true;var shell=pc;var book=xl;DirectTurns.Excel=(_,_)=>book;UndoFiles.Recycle=x=>shell.Recycle(x);
             word=new();doc=new FakeDoc(app=="winword"?7:21,"Letter.docx",@"C:\Docs\Letter.docx").Add("Budget","Heading 1").Add("Dear all.");word.Docs.Add(doc);
             show=new(){Growing=true};show.Decks.Add(new(){Window=app=="powerpnt"?7:22});show.Put("Welcome","Hello");show.Put("Costs","Rent");show.D.Current=show.S(1).Id;
             p.Use((which,front)=>which==FrontApp.Word?new WordJobs(word,front):new SlideJobs(show,front));
@@ -124,6 +124,6 @@ static class AcrossTalk
             Fresh("excel");File.WriteAllText(At("Desktop","Letter.pdf"),"old");await p.Say("Put this table in my Word document, save it as a PDF on my desktop and open the folder.");await p.Say("Okay.");await p.Say("Yes.");await p.Say("Undo that.");check(doc.Text==text,"also when it had to ask twice: "+p.Said);
             Names("City|Street","Rome|One","Paris|Two","Oslo|Three");await p.Say("Put this table in my Word document and rename these files from the names in this sheet.");check(doc.Text.Contains("Rome") && p.Asking,"a question after a part that is done: "+p.Said);await p.Say("No.");check(p.Said.EndsWith("Okay. Nothing more was changed."),"no says that something was done: "+p.Said);
             Fresh("excel");p.StopAfter=1;await p.Say("Put this table in my Word document, save it as a PDF on my desktop and open the folder.");check(!File.Exists(At("Desktop","Letter.pdf")) && pc.Did.Count==0,"stop works between the parts: "+p.Shown);
-        }finally{Office.On=was;DirectTurns.Excel=()=>new ExcelApp();UndoLog.Clear();}
+        }finally{Office.On=was;DirectTurns.Excel=(_,_)=>new ExcelApp();UndoLog.Clear();}
     }
 }

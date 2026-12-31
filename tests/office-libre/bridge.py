@@ -38,7 +38,16 @@ def enum(name, known={}):
     return known[name]
 
 
+class Typed:
+    """A list with the type of its items, for the places where LibreOffice does not work it out."""
+    def Set(self, kind, items):
+        self.kind, self.items = kind, items
+
+
 def into(value):
+    if isinstance(value, dict) and "object" in value and isinstance(objects[value["object"]], Typed):
+        typed = objects[value["object"]]
+        return uno.Any(typed.kind, typed.items)
     if isinstance(value, dict):
         if "object" in value:
             return objects[value["object"]]
@@ -61,13 +70,18 @@ for line in sys.stdin:
             args = [into(a) for a in ask["args"]]
             if name == "Bridge_GetStruct":
                 answer = uno.createUnoStruct(args[0])
+            elif name == "Bridge_GetValueObject":
+                answer = Typed()
             elif of is manager and name == "createInstance":
                 answer = manager.createInstanceWithContext(args[0], context)
             elif name == "setPropertyValue":
                 uno.invoke(of, name, tuple(args))
                 answer = None
             else:
-                answer = getattr(of, name)(*[plain(a) for a in args])
+                args = [plain(a) for a in args]
+                if name == "setDataArray":
+                    args = [tuple(tuple(plain(v) for v in row) for row in args[0])]
+                answer = uno.invoke(of, name, tuple(args)) if name == "sort" else getattr(of, name)(*args)
         elif ask["do"] == "set":
             setattr(of, name, into(ask["args"][0]))
             answer = None
