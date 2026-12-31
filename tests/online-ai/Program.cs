@@ -37,7 +37,7 @@ async Task<string?> Run(string name,params object?[] given){
     var all=m.GetParameters().Select((p,i)=>i<given.Length?given[i]:p.HasDefaultValue?p.DefaultValue:default(CancellationToken)).ToArray();
     try{return await (Task<string>)m.Invoke(brain,all)!;}catch(Exception e){return e.GetType().Name+": "+e.Message;}
 }
-object? Seen(nint window=1)=>brainType.GetMethod("Judge",any)!.Invoke(brain,[window,false,CancellationToken.None]);
+object? Seen(nint window=1,Task<bool>? before=null)=>brainType.GetMethod("Judge",any)!.Invoke(brain,[window,false,CancellationToken.None,before]);
 Action<string> quiet=_=>{};string picture=Convert.ToBase64String([255,216,255,217]);
 Task<string?> Talk(string q="Tell me about Paris")=>Run("Ask",q,null,quiet);
 Task<string?> Look()=>Run("Ask","What is in this window?",picture,quiet,CancellationToken.None,Seen());
@@ -135,6 +135,11 @@ hidden=[];Check(await Run("Ask","What is this?",picture,quiet,CancellationToken.
 hidden=[1];Check(await Run("Ask","What is this?",picture,quiet,CancellationToken.None,plainView)=="local" && online.Seen.Count==0,"a window that became private before sending stays here");
 hidden=[];judged.Clear();Check(await Run("Ask","What is this?",picture,quiet,CancellationToken.None,Seen(5))=="online" && judged.SequenceEqual([5,5]),"judged when the picture is taken and again before sending");
 Check(await Run("Ask","What is this?",picture,quiet)=="local","a picture nobody judged stays here");
+Check(await Run("Ask","What is this?",picture,quiet,CancellationToken.None,Seen(5,Task.FromResult(false)))=="local" && online.Seen.Count==1,"a sign-in page that was there before the picture keeps it here");
+Check(await Run("Ask","What is this?",picture,quiet,CancellationToken.None,Seen(5,Task.FromException<bool>(new IOException())))=="local" && online.Seen.Count==1,"a look that failed is no yes");
+Check(await Run("Ask","What is this?",picture,quiet,CancellationToken.None,Seen(5,Task.FromResult(true)))=="online" && online.Seen.Count==2,"clear before and after: it may go");
+Set("MayShare",(Func<nint,bool,CancellationToken,Task<bool>>)((_,_,_)=>throw new InvalidOperationException()));
+Check(await Run("Ask","What is this?",picture,quiet,CancellationToken.None,Seen(5))=="local" && online.Seen.Count==2,"an error while looking keeps it here");
 // What the helper gets of a job over several windows.
 var job=Activator.CreateInstance(T("LongTask"),any|BindingFlags.CreateInstance|BindingFlags.OptionalParamBinding,null,[Type.Missing],null)!;
 void On(nint window,string did){T("LongTask").GetMethod("Shown",any)!.Invoke(job,["Target: x",window]);T("LongTask").GetMethod("Did",any)!.Invoke(job,["type",did]);}

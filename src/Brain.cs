@@ -401,8 +401,16 @@ internal sealed class Brain : IDisposable
     /// <summary>The window that is in a picture, and whether it could leave this PC when the picture was taken.</summary>
     internal sealed record Looked(nint Window,bool All,Task<bool> Clear);
     /// <summary>Call it as soon as the picture is taken. Whoever switches to another window afterwards doesn't change the answer. Null when nothing can go out anyway.</summary>
-    internal Looked? Judge(nint window,bool all,CancellationToken token)=>OnlineVision && MayShare is {} may?new(window,all,may(window,all,token)):null;
-    async Task<bool> Leaves(Looked? view,CancellationToken token)=>OnlineVision && view!=null && MayShare is {} may && await view.Clear && await may(view.Window,view.All,token);
+    /// <param name="before">What Before said, when it was asked. Both have to say yes.</param>
+    internal Looked? Judge(nint window,bool all,CancellationToken token,Task<bool>? before=null)=>OnlineVision && MayShare!=null?new(window,all,Clear(window,all,token,before)):null;
+    /// <summary>Wait for it before the picture is taken: a sign-in page can be in the picture and gone a moment later. Null when nothing can go out anyway.</summary>
+    internal Task<bool>? Before(nint window,CancellationToken token)=>OnlineVision && MayShare!=null?Clear(window,false,token):null;
+    // A look that fails is no yes.
+    async Task<bool> Clear(nint window,bool all,CancellationToken token,Task<bool>? before=null){
+        try{return (before==null || await before) && MayShare is {} may && await may(window,all,token);}
+        catch(Exception e)when(!token.IsCancellationRequested && e is not OutOfMemoryException){Debug.WriteLine(e.GetType().Name);return false;}
+    }
+    async Task<bool> Leaves(Looked? view,CancellationToken token)=>OnlineVision && view!=null && await view.Clear && await Clear(view.Window,view.All,token);
     public void Use(Remote? next){Online=next;CloudNotice=null;history.Clear();cloudHistory.Clear();seenTurns=0;PlainAnswer=null;}
     readonly List<(string q,string a)> cloudHistory=new();
     public string ResponseStyle {get;set;}="";

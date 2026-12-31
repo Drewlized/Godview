@@ -55,17 +55,9 @@ public static partial class Desktop
             // Password managers, sign-in windows, terminals and administrator programs.
             if(!JobAllowed(h))return false;
             if(await Task.Run(()=>JobPrivateWindow(h,token),token)==true)return false;
-            if(await sharing.TryRead(_=>HasPassword(h)?"yes":"no",TimeSpan.FromMilliseconds(1500),token)!="no")return false;
+            if(await sharing.TryRead(stop=>ShowsPassword(h,stop)?"yes":"no",TimeSpan.FromMilliseconds(1500),token)!="no")return false;
         }
         token.ThrowIfCancellationRequested();
         return true;
-    }
-    static bool HasPassword(IntPtr h){
-        try{
-            return AutomationElement.FromHandle(h).FindFirst(TreeScope.Descendants,new AndCondition(
-                new PropertyCondition(AutomationElement.IsPasswordProperty,true),new PropertyCondition(AutomationElement.IsOffscreenProperty,false)))!=null;
-        }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException or TimeoutException or UnauthorizedAccessException or Win32Exception){
-            Debug.WriteLine(e.GetType().Name);return true;
-        }
     }
 }
