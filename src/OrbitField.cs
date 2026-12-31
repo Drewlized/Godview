@@ -63,7 +63,7 @@ public sealed class OrbitField : Image
     double looked=double.NegativeInfinity;
     OrbSight.Seen sight=new(true,0,false,false);
     // Looks whether the orb can be seen again.
-    readonly System.Windows.Threading.DispatcherTimer back=new(System.Windows.Threading.DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(400)};
+    readonly System.Windows.Threading.DispatcherTimer back=new(System.Windows.Threading.DispatcherPriority.Background){Interval=TimeSpan.FromSeconds(1)};
     // A hidden orb gives its graphics memory back after a while.
     readonly System.Windows.Threading.DispatcherTimer idle=new(System.Windows.Threading.DispatcherPriority.Background){Interval=TimeSpan.FromSeconds(60)};
     readonly Glance glance=new(Random.Shared.NextDouble);
@@ -97,7 +97,7 @@ public sealed class OrbitField : Image
         gate.Away(unseen);Watch();
     }}
     bool unseen;
-    // Something changed in front of it. Without this it would find out up to 400 ms later.
+    // Something changed in front of it. Without this it would find out up to a second later.
     internal void LookNow(){
         if(unseen || !back.IsEnabled || IsVisible && Hidden(0))return;
         back.Stop();gate.Away(false);

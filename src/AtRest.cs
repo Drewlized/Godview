@@ -33,7 +33,8 @@ public partial class Popup{
         nint asked=RegisterPowerSettingNotification(handle,screenNews,0);
         var source=HwndSource.FromHwnd(handle);source?.AddHook(LightMessage);
         lightCheck.Tick+=(_,_)=>{
-            bool locked=lockedNow && OrbSight.Away,off=screenOff && Desktop.LastInputAt()==darkInput;
+            // While it is locked, Windows doesn't always say "away", but it never tells where the mouse is.
+            bool locked=lockedNow && (OrbSight.Away || !DockArea.GetCursorPos(out _)),off=screenOff && Desktop.LastInputAt()==darkInput;
             if(locked!=lockedNow || off!=screenOff)SetLight(locked,off);
         };
         Closed+=(_,_)=>{lightCheck.Stop();source?.RemoveHook(LightMessage);WTSUnRegisterSessionNotification(handle);if(asked!=0)UnregisterPowerSettingNotification(asked);lights?.TrySetResult();};

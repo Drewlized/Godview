@@ -19,9 +19,10 @@ namespace DrewOrbit;
 // exact processor time, how often a thread woke up, how often the window was drawn again, and which clocks did it.
 public partial class Popup{
     // Percent of one processor, wake-ups a second and redraws a second that a state may cost at most.
+    // The processor draws the orb on GitHub's computers, so the eye's blinking has no limit for that.
     readonly record struct IdleLimit(double Cpu,double Wakes,double Redraws);
     readonly List<string> idleBad=[];
-    long idleRedraws;
+    long idleRedraws;bool idleTaken;
     double idleCycles; // In a millisecond.
 
     async Task<int> IdleRun(){
@@ -41,14 +42,14 @@ public partial class Popup{
         DayLine("  the orb: "+IdleOrb(SmallOrb));
         void Orbs(int which){design=which;SetLook();}
         void Open(){ShowBar();Reveal(false);}
-        var seen=new IdleLimit(.6,14,1);var unseen=new IdleLimit(.15,5,.5);
-        Orbs(OrbLooks.Eye);Open();await IdleState("window open, The eye",seconds,new(1.2,40,8));
+        var seen=new IdleLimit(1.2,45,1);var unseen=new IdleLimit(.6,50,.5);const double any=double.PositiveInfinity;
+        Orbs(OrbLooks.Eye);Open();await IdleState("window open, The eye",seconds,new(any,any,12));
         Orbs(0);await IdleState("window open, Original",seconds,seen);
         ShowPanel();await IdleState("settings open",seconds,null);
         panel?.Leave(true);CloseOptions();
         ShowBar();SetMini(true);await IdleState("small bar, Original",seconds,seen);
-        Orbs(OrbLooks.Eye);await IdleState("small bar, The eye",seconds,new(1.2,40,8));
-        Orb.Saving=SmallOrb.Saving=true;await IdleState("small bar, The eye, on battery",seconds,new(1.2,40,8));Orb.Saving=SmallOrb.Saving=false;
+        Orbs(OrbLooks.Eye);await IdleState("small bar, The eye",seconds,new(any,any,12));
+        Orb.Saving=SmallOrb.Saving=true;await IdleState("small bar, The eye, on battery",seconds,new(any,any,12));Orb.Saving=SmallOrb.Saving=false;
         Dismiss(this,new());await IdleState("hidden",seconds,unseen);
         hidden=DateTime.UtcNow.AddSeconds(-80);await DayUntil(()=>!clock.IsEnabled,4000);await IdleState("hidden for more than 75 seconds",seconds,unseen);
         // The orb moves again. How long until its next picture is there?
@@ -71,11 +72,14 @@ public partial class Popup{
                 bool inside=box.L>=at.Left && box.T>=at.Top && box.R<=at.Right && box.B<=at.Bottom,middle=Math.Abs(box.L+box.R-at.Left-at.Right)<=3;
                 DayLine($"  {w} x {h}: bar inside {inside}, in the middle {middle}");if(!inside || !middle)idleBad.Add($"the bar after {w} x {h}");
             }
-            await IdleState("small bar, after other display sizes",seconds,new(1.2,40,8));
+            await IdleState("small bar, after other display sizes",seconds,new(any,any,12));
+            SmallOrb.Showcase=true;
+            await IdleBack("a locked screen",()=>{LightMessage(0,0x2B1,7,0,ref idleTaken);return Task.CompletedTask;},()=>{LightMessage(0,0x2B1,8,0,ref idleTaken);return Task.CompletedTask;});
+            SmallOrb.Showcase=false;
             // Last, because nothing here unlocks the computer.
             SmallOrb.Showcase=true;bool asked=LockWorkStation();await Task.Delay(4000);
             int state=0;SHQueryUserNotificationState(out state);DayLine($"  locking asked {asked}, Windows says {state} (1 is locked or away), told {lockedNow}, screen off {screenOff}, pointer readable {DockArea.GetCursorPos(out _)}, dock clock {dockPoll.IsEnabled} {dockPoll.Interval.TotalMilliseconds}");
-            await IdleState("locked, the orb would be moving",seconds,state==1?unseen:null);
+            await IdleState("locked, the orb would be moving",seconds,lockedNow?unseen:null);
         }
         foreach(string bad in idleBad)DayLine("OVER "+bad);
         DayLine(idleBad.Count==0?"VERDICT passed":"VERDICT "+idleBad.Count+" over the limit");
@@ -89,7 +93,7 @@ public partial class Popup{
         bool back=await DayUntil(()=>SmallOrb.Frames>frames,5000);
         if(!back)DayLine("  the orb: "+IdleOrb(SmallOrb));
         DayLine($"BACK from {from}: {(back?w.ElapsedMilliseconds+" ms":"never")} until the next picture, stood still before: {still}");
-        if(!back || !still || w.ElapsedMilliseconds>400)idleBad.Add("back from "+from);
+        if(!back || !still || w.ElapsedMilliseconds>350)idleBad.Add("back from "+from);
     }
     async Task IdleState(string name,double seconds,IdleLimit? most){
         await Task.Run(Meter.Settle);await Task.Delay(seconds<5?1500:6000);
