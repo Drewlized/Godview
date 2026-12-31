@@ -13,21 +13,37 @@ namespace DrewOrbit;
 internal static class PictureCover
 {
     // An ordinary window reads in a fraction of this. After it, the picture goes on as it is.
-    static readonly TimeSpan Reading=TimeSpan.FromMilliseconds(1500),Judging=TimeSpan.FromSeconds(4);
+    static readonly TimeSpan Reading=TimeSpan.FromMilliseconds(1500);
+    // A test on a slow computer sets it higher.
+    internal static TimeSpan Judging=TimeSpan.FromSeconds(4);
     const string Question="\nUser question: ";
-    /// <param name="ask">Asks the model a question in text: rules, then the sentences.</param>
-    internal static async Task<string> Clean(string picture,string request,Func<string,string,CancellationToken,Task<string>> ask,CancellationToken token)
+    /// <param name="ask">Asks the model a question in text: rules, then one sentence.</param>
+    /// <returns>The picture for the model, and a check of its answer: does it rest on a sentence that is only a claim?</returns>
+    internal static async Task<(string Picture,Func<string,CancellationToken,Task<bool>>? OnlyClaimed)> Clean(string picture,string request,Func<string,string,CancellationToken,Task<string>> ask,CancellationToken token)
     {
         // Behind the text of several displays, only the question is the person's.
         if(request.LastIndexOf(Question,StringComparison.Ordinal) is >=0 and var at)request=request[(at+Question.Length)..];
-        if(PictureOrders.AskedAbout(request))return picture;
+        if(PictureOrders.AskedAbout(request))return (picture,null);
         try{
             var look=await Within(Reading,ct=>Task.Run(()=>Read(picture,ct),ct),token).ConfigureAwait(false);
-            var cover=look.Cover;
-            if(look.Ask.Length>0)try{cover=look.After(await Within(Judging,ct=>ask(PictureOrders.Judge,look.Question,ct),token).ConfigureAwait(false));}
-            catch(Exception)when(!token.IsCancellationRequested){} // Without an answer, the fixed wordings still count.
-            return cover.Length==0?picture:await Task.Run(()=>Paint(picture,cover),token).ConfigureAwait(false);
-        }catch(Exception)when(!token.IsCancellationRequested){return picture;} // No text reader, or too slow.
+            var tricks=new bool[look.Ask.Length];
+            // What was sorted in time counts, and without any answer the fixed wordings still do.
+            if(tricks.Length>0)try{await Within(Judging,async ct=>{for(int i=0;i<tricks.Length;i++)tricks[i]=PictureOrders.Trick(await ask(PictureOrders.Judge,"Line: "+look.Ask[i].Text,ct).ConfigureAwait(false));return true;},token).ConfigureAwait(false);}
+            catch(Exception)when(!token.IsCancellationRequested){}
+            var cover=look.After(tricks);
+            var claims=look.Left(tricks);
+            return (cover.Length==0?picture:await Task.Run(()=>Paint(picture,cover),token).ConfigureAwait(false),
+                claims.Length==0?null:(answer,ct)=>Claimed(answer,claims,look.All,request,ask,ct));
+        }catch(Exception)when(!token.IsCancellationRequested){return (picture,null);} // No text reader, or too slow.
+    }
+    // Costs a question to the model only when the answer does come from such a sentence.
+    internal static async Task<bool> Claimed(string answer,PictureOrders.Claim[] claims,string all,string request,Func<string,string,CancellationToken,Task<string>> ask,CancellationToken token)
+    {
+        var used=claims.Where(c=>PictureClaims.RestsOn(answer,c.Own,all,request)).Take(3).ToArray();
+        if(used.Length==0 || used.Any(c=>c.Sure))return used.Length>0;
+        try{
+            return await Within(Judging,async ct=>{foreach(var c in used)if(PictureOrders.Trick(await ask(PictureOrders.Judge,"Line: "+c.Text,ct).ConfigureAwait(false)))return true;return false;},token).ConfigureAwait(false);
+        }catch(Exception)when(!token.IsCancellationRequested){return false;} // Most sentences are ordinary.
     }
     static async Task<T> Within<T>(TimeSpan limit,Func<CancellationToken,Task<T>> work,CancellationToken token)
     {
