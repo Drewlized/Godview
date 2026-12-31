@@ -15,8 +15,8 @@ jobs:
       matrix:
         include:
           - {os: windows-11-arm, script: "SkillTrial.ps1 -Show -New -Plan win11"}
-          - {os: windows-2025, script: "SkillTalk.ps1 -Browser chrome"}
-          - {os: windows-2025, script: "SkillTrial.ps1 -Show -Plan chrome"}
+          - {os: windows-2025, script: "SkillTrial.ps1 -Show -New -Plan vlc"}
+          - {os: windows-11-arm, script: "SkillTrial.ps1 -Show -New -Plan win11b"}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:

@@ -188,13 +188,17 @@ internal static class SkillTrial{
     }
     static void Type(string words){foreach(char c in words)Press(c==' '?"Space":c.ToString());}
     static void Front(nint h){
-        for(int i=0;i<10 && GetForegroundWindow()!=h;i++){keybd_event(0x87,0,0,0);keybd_event(0x87,0,2,0);ShowWindow(h,5);SetForegroundWindow(h);Thread.Sleep(200);}
+        for(int i=0;i<10 && GetForegroundWindow()!=h;i++){
+            // On a computer that nobody used yet, the search of the Start menu opens by itself and keeps the keyboard.
+            if(Process_(GetForegroundWindow())=="searchhost")foreach(var p in Process.GetProcessesByName("SearchHost"))using(p)try{p.Kill();}catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
+            keybd_event(0x87,0,0,0);keybd_event(0x87,0,2,0);ShowWindow(h,5);SetForegroundWindow(h);Thread.Sleep(200);}
         Thread.Sleep(250);
     }
     static nint Wait(string process,string title,nint[] before,int ms=25000){
         for(var t=Stopwatch.StartNew();t.ElapsedMilliseconds<ms;Thread.Sleep(150))if(Windows(process,title).Except(before).FirstOrDefault() is var h && h!=0)return h;
-        throw new Exception("no window of "+process);
+        throw new Exception("no window of "+process+", but "+string.Join(" | ",Open_()));
     }
+    static string[] Open_(){var all=new List<string>();EnumWindows((w,_)=>{if(IsWindowVisible(w) && Desktop.Name(w)!="")all.Add(Process_(w)+" “"+Cut(Desktop.Name(w),40)+"”");return true;},0);return all.ToArray();}
     static void CloseAll(string process){
         foreach(nint h in Windows(process))PostMessage(h,0x10,0,0);
         for(int i=0;i<20 && Windows(process).Length>0;i++)Thread.Sleep(150);
@@ -250,7 +254,7 @@ internal static class SkillTrial{
         }else if(store.TryGetValue(row.App,out var win)){
             foreach(nint w in Windows(name,win.Title))PostMessage(w,0x10,0,0);
             Thread.Sleep(700);CloseAll(win.Ends);
-            using(Process.Start(new ProcessStartInfo(first=="-"?@"shell:AppsFolder\"+win.Id:Path.Combine(Files,first)){UseShellExecute=true})){}
+            using(Process.Start(new ProcessStartInfo(first=="-"?@"shell:AppsFolder\"+win.Id:row.App=="photos"?"ms-photos:viewer?fileName="+Uri.EscapeDataString(Path.Combine(Files,first)):row.App is "paint" or "notepad"?name+".exe":Path.Combine(Files,first),first!="-" && row.App is ("paint" or "notepad")?"\""+Path.Combine(Files,first)+"\"":""){UseShellExecute=true})){}
             h=Wait(name,win.Title,[],40000);Thread.Sleep(3500);
             SetWindowPos(h,0,0,0,1200,760,4);Thread.Sleep(600);
         }else if(row.App=="youtube"){

@@ -4,7 +4,7 @@ calculator	calculator.scientific	-	open the scientific calculator	+Scientific Ca
 calculator	calculator.standard	-	switch to the standard calculator	+Standard Calculator mode
 calculator	calculator.graphing	-	open the graphing calculator	+Graphing Calculator mode
 calculator	calculator.programmer	-	open the programmer calculator	+Programmer Calculator mode
-calculator	calculator.date	-	count the days between two dates	+Date calculation Calculator mode
+calculator	calculator.date	-	count the days between two dates	+Date calculation mode
 calculator	calculator.currency	-	open the currency converter	+Currency Converter mode
 calculator	calculator.volume	-	open the volume converter	+Volume Converter mode
 calculator	calculator.length	-	convert miles	+Length Converter mode
@@ -23,7 +23,7 @@ calculator	calculator.on-top	-	keep the calculator on top	+Back to full view
 calculator	calculator.on-top-off	- Alt+Up ~800	go back to the full view	+Open Navigation
 calculator	calculator.history	-	open the history	+Clear all history
 calculator	calculator.settings	-	open the calculator settings	+App theme
-calculator	calculator.memory-store	- "7"	store this number in memory	
+calculator	calculator.memory-store	- "7"	store this number in memory	new:Memory
 calculator	calculator.memory-recall	- "7" Ctrl+M ~300 Esc	recall the memory	+Display is 7
 calculator	calculator.memory-add	- "7" Ctrl+M ~300	add this number to the memory	
 calculator	calculator.memory-subtract	- "7" Ctrl+M ~300	subtract this number from the memory	
@@ -35,7 +35,7 @@ mediaplayer	mediaplayer.videos	-	open my videos	new:Video
 mediaplayer	mediaplayer.queue	-	open the play queue	new:Add file(s)
 mediaplayer	mediaplayer.playlists	-	open my playlists	new:Create a new playlist
 mediaplayer	mediaplayer.settings	-	open the media player settings	new:Libraries
-mediaplayer	mediaplayer.equalizer	tone.wav	open the equalizer	
+mediaplayer	mediaplayer.equalizer	tone.wav	open the equalizer	new:Preset
 mediaplayer	mediaplayer.speed	tone.wav	change the playback speed	
 mediaplayer	mediaplayer.properties	tone.wav	show the file details	
 mediaplayer	mediaplayer.cast	tone.wav	play this on the tv	
@@ -52,4 +52,4 @@ snipping	snipping.delay-5	-	set the delay to 5 seconds
 snipping	snipping.delay-10	-	set the delay to 10 seconds	
 snipping	snipping.delay-off	-	turn off the delay	
 snipping	snipping.text	-	copy the text from the screen	
-snipping	snipping.new	-	take a new snip	
+snipping	snipping.new	-	take a new snip	title:^Snipping Tool Overlay
