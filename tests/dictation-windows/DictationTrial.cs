@@ -163,7 +163,7 @@ public partial class Popup
             async Task<string> Get(){Bring(h);try{System.Windows.Clipboard.Clear();}catch(Exception){}Ctrl(65);await Task.Delay(200);Ctrl(67);await Task.Delay(400);string t="";try{t=System.Windows.Clipboard.GetText();}catch(Exception e){Log("NOTE clipboard "+e.GetType().Name);}Ctrl(35);await Task.Delay(100);return t.Replace("\r\n","\n").Replace('’','\'');}
             await Set("");
             try{var f=System.Windows.Automation.AutomationElement.FocusedElement;Log($"NOTE Writer focus: {f?.Current.ControlType.ProgrammaticName} {f?.Current.ClassName} “{f?.Current.Name}”, ways {string.Join(", ",f?.GetSupportedPatterns().Select(p=>p.ProgrammaticName)??[])}");}catch(Exception e){Log("NOTE focus "+e.GetType().Name);}
-            field=Desktop.DictationField.Find(out var no);Log($"NOTE Writer: {(field==null?"no box "+no:"lines "+field.TakesLines+", tells "+(field.Before(5)==null?"nothing":"its text"))}");
+            field=Desktop.DictationField.FindSoon(out var no,default);Log($"NOTE Writer: {(field==null?"no box "+no:"lines "+field.TakesLines+", tells "+(field.Before(5)==null?"nothing":"its text"))}");
             // What the program says about its focus after somebody asked for the first time, and in a second paragraph.
             async Task Tells(string when)=>Log($"NOTE {when}: "+await Task.Run(()=>{
                 var said=new List<string>();
@@ -192,7 +192,7 @@ public partial class Popup
                     // Google Docs makes its marks curly by itself.
                     async Task<string> Get(){await Task.Delay(150);string t=Page().Text;return docs?t.Replace('’','\'').Replace("…","..."):t;}
                     async Task Set(string t){Bring(h);string was=Desktop.Name(h);if(t.Length>0 && t!="Dear Anna,")throw new ArgumentException(t);Tap((byte)(t==""?empty:anna));await Until(()=>Desktop.Name(h)!=was && Page().Text==t,5000);await Task.Delay(350);}
-                    await Set("");field=Desktop.DictationField.Find(out var no);
+                    await Set("");field=Desktop.DictationField.FindSoon(out var no,default);
                     Log($"NOTE {browser} {box}: {(field==null?"no box "+no:"lines "+field.TakesLines+", draws "+field.Draws+", tells "+(field.Before(5)==null?"nothing":"its text"))}, says {Desktop.DictationField.AriaOfFocus()}");
                     await Box(browser+" "+box,h,Set,Get,field?.TakesLines==true);
                 }
@@ -311,7 +311,7 @@ public partial class Popup
                         async Task Set(string t){Bring(h);string was=Desktop.Name(h);Tap((byte)(t==""?empty:anna));await Until(()=>Desktop.Name(h)!=was && Page().Text==t,5000);await Task.Delay(350);}
                         await Set("");try{var f=System.Windows.Automation.AutomationElement.FocusedElement;Log($"NOTE {browser} {box} focus: {f?.Current.ControlType.ProgrammaticName} {f?.Current.ClassName}");}catch(Exception e){Log("NOTE focus "+e.GetType().Name);}
                         Log($"NOTE {browser} {box} says: {Desktop.DictationField.AriaOfFocus()}");
-                        bool lineable=box!="one-line box" && (field=Desktop.DictationField.Find(out var no))?.TakesLines==true;
+                        bool lineable=box!="one-line box" && (field=Desktop.DictationField.FindSoon(out var no,default))?.TakesLines==true;
                         if(box!="one-line box" && browser=="Firefox")Log("NOTE Firefox "+box+(field==null?": no box":lineable?": several lines":": doesn't say that it holds several lines, so a new line becomes a space"));
                         else if(box!="one-line box")Check(lineable,browser+" "+box+": is known to hold several lines",field==null?"no box":"");
                         await Box(browser+" "+box,h,Set,async()=>{await Task.Delay(150);return Page().Text;},lineable);

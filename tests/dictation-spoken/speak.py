@@ -99,6 +99,8 @@ def check(ok,name,seen=""):
     if ok:good+=1
     else:bad+=1
     print(("PASS " if ok else "FAIL ")+name+(" · "+seen if seen else ""))
+import platform;print("computer:",platform.processor(),os.cpu_count(),psutil.cpu_freq())
+x=time.time();sum(i*i for i in range(6000000));print(f"speed: {time.time()-x:.2f} s for a fixed sum, {psutil.cpu_percent(1)} % busy")
 for where,make in (("Notepad",note),("Web text box",web)):
     for c in cases:
         try:
@@ -118,6 +120,8 @@ for where,make in (("Notepad",note),("Web text box",web)):
             gaps=[(b-a)/1000 for a,b in zip(grew,grew[1:])];r=[z[3] for z in hook(f"/state?since={mark}")["events"] if z[2]=="run"]
             print(f"DICTATED {where}, {c['id']}: {e} of {len(a)} words wrong, {x} with marks and capitals, first letters after {first/1000:.1f} s, longest wait {max(gaps or [0]):.1f} s, run as requests: {[q for q in r[1:]]}")
             print("   "+got.replace("\n","⏎"))
+            for z in hook(f"/state?since={mark}")["events"]:
+                if z[2]=="lock":print("   kept what stands there:",z[3].replace("\n","⏎"))
             check(e<=len(a)*.1 and len(r)==1,f"{where}, {c['id']}");check(seen("ended")>e0,f"{where}, {c['id']}: stops")
         except Exception as ex:check(False,f"{where}, {c['id']}",repr(ex)[:300])
 check(page["sent"]==0,"nothing was sent on the page",str(page["sent"]))

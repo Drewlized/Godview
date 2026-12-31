@@ -221,11 +221,14 @@ foreach(var (q,rest) in new[]{("Answer him definitely.","definitely."),("Tell hi
 {var b=new Fake("");var t=new DictationTypist(b);t.Update("One two");b.Gone=6;t.Update("One two three");b.Gone=6;t.Update("One, two, three.");Is(b.All,"One, two, three.","a moment of an empty box");Is(t.Locks+"","0","an empty moment locks nothing");}
 // The person sends the message themselves in between. Then the box is empty, and the rest goes on without a long wait.
 {var b=new Fake("");var t=new DictationTypist(b);t.Update("One two three.");b.Clear();var w=System.Diagnostics.Stopwatch.StartNew();t.Update("One two three. Four five.");Is(b.All.Trim(),"Four five.","sent in between");True(w.ElapsedMilliseconds<1000,"no long wait after that: "+w.ElapsedMilliseconds);}
+// Only words further in front change, and the browser is slow. The end looks right before anything happened.
+{var b=new Slow(1500);var t=new DictationTypist(b);string tail=" and then we go on with the long rest of this sentence, which stays as it was.";t.Update("I met Ana"+tail);t.Update("I met Hannah"+tail);System.Threading.Thread.Sleep(700);t.Update("I met Hannah"+tail+" Good.");t.Update("We met Hannah"+tail+" Good. Bye.");Is(b.Now(),"We met Hannah"+tail+" Good. Bye.","changes far in front in a slow browser");Is(t.Locks+"","0","they lock nothing");}
 // What stands behind a locked part is found by its words, not by their number.
 foreach(var (old,now,rest) in new[]{("Drop the books of the","Drop the books at the library. The total is ten."," library. The total is ten."),("We meet at six thirty and","We meet at 6:30 and then we go."," then we go."),("One two three","One two three",""),
     ("A list:\nmilk and bread. I also need","A list:\nMilk.\nBread. I also need to go."," to go.")})
     Is(now[DictationTypist.Behind(old,now)..],rest,"behind: "+old);
 {var d=new Dictation("",x=>new(x[0]==0?"I am coming at six.":"No, I met at seven.",[],[]));d.Finish([0f]);d.Finish([1f],"NO I MEANT AT SEVEN");Is(d.Text,"I am coming at seven.","I met, for I meant");}
+{var d=new Dictation("",x=>new(x[0]==0?"I am coming at six.":"No, I met at seven.",[],[]));d.Finish([0f]);d.Finish([1f],"NO I'M IN SEVEN");Is(d.Text,"I am coming at seven.","both readers miss I meant");}
 {var d=new Dictation("",x=>new(x[0]==0?"I was there.":"No, I met Peter.",[],[]));d.Finish([0f]);d.Finish([1f],"NO I MET PETER");Is(d.Text,"I was there. No, I met Peter.","I met stays");}
 Console.WriteLine($"{passed} passed, {failed} failed");
 if(failed>0)Environment.Exit(1);

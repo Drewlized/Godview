@@ -24,7 +24,7 @@ public partial class Popup
     async Task<string?> DictationTurn(string q,CancellationToken token){
         if(live is not {} mic || standby || DictationStart.Of(q) is not {} ask)return null;
         string? refuse=null;
-        var field=await Task.Run(()=>Desktop.DictationField.Find(out refuse),token);
+        var field=await Task.Run(()=>Desktop.DictationField.FindSoon(out refuse,token),token);
         string before=field==null?"":await Task.Run(()=>field.Before(300)??"",token);
         token.ThrowIfCancellationRequested();
         if(live!=mic)return null;
