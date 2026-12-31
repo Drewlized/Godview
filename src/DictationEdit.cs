@@ -56,9 +56,15 @@ internal static class DictationEdit
             // Numbers are written the way they stand in the text.
             string old=Written(m.Groups["old"].Value),fresh=Written(m.Groups["new"].Value);if(old=="" || fresh=="")continue;
             // "Change the meeting to Tuesday" and "certainly not bad" are ordinary sentences.
-            if(!Alike(old,fresh,body[from..]) && (!m.Groups["change"].Success || Regex.IsMatch(said,@"\b(?:please|can you|could you)\b",Any) || new[]{old,fresh}.Any(x=>Regex.IsMatch(x,Owned,Any))))continue;
+            if(!Alike(old,fresh,body[from..]) && (!m.Groups["change"].Success || Many(old)!=Many(fresh) && !Regex.IsMatch(fresh,@"(?<!\w)"+Regex.Escape(old)+@"(?!\w)",Any) || Regex.IsMatch(said,@"\b(?:please|can you|could you)\b",Any) || new[]{old,fresh}.Any(x=>Regex.IsMatch(x,Owned,Any))))continue;
             var there=Regex.Matches(body[from..],@"(?<![\w@])"+Regex.Escape(old)+@"(?![\w@])",Any).LastOrDefault();
-            if(there==null || there.Length<2)continue;
+            // "Five" may stand there as 5, and the other way round.
+            if(there==null && Array.FindIndex(small,x=>x.Equals(old,Same)) is var word && Array.FindIndex(small,x=>x.Equals(fresh,Same)) is var next &&
+                (word>=0?word:int.TryParse(old,out int d)?d:-1) is >=0 and <13 and var was && (next>=0?next:int.TryParse(fresh,out int e)?e:-1) is >=0 and <13 and var now){
+                bool digits=word>=0;there=Regex.Matches(body[from..],@"(?<![\w@.,:$€£])"+(digits?was+"":small[was])+@"(?![\w@%]|[.,:]\d)",Any).LastOrDefault();
+                fresh=digits?now+"":small[now];
+            }
+            if(there==null || there.Length<2 && !char.IsDigit(there.Value[0]))continue;
             int start=from+there.Index;bool first=start==0 || Regex.IsMatch(body[..start],@"[.?!]\s+$|\n$");
             return text[..start]+(first?DictationText.Upper(fresh):fresh)+text[(start+there.Length)..];
         }
@@ -68,12 +74,15 @@ internal static class DictationEdit
     const string Days="monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow|tonight|yesterday",Months="january|february|march|april|may|june|july|august|september|october|november|december",
         Parts="morning|noon|afternoon|evening|night|midnight";
     // Words that begin or end an ordinary sentence with "not" in it.
-    static readonly Regex common=new(@"^(?:good|bad|great|enough|really|why|sorry|wait|but|may ?be|though|certainly|definitely|probably|possibly|absolutely|surely|clearly|obviously|honestly|actually|hopefully|usually|really|exactly|just|only|also|even|yet|now|then|so|if|or|and|well|please|yes|no|okay|ok|oh|hey|what|when|where|who|how|because|since|of course|perhaps|again|ever|never|always|much|many|very|too|here|there|him|her|them|us|me|you|it|this|that)$",Any);
+    static readonly Regex common=new(@"^(?!(?:kelly|emily|sally|molly|billy|holly|polly|lily|willy|italy|july|beverly|kimberly|carly|ally|milly|sully|reilly|connolly|donnelly|daly)$)(?:\w+ly|dear|ideally|good|bad|great|enough|really|why|sorry|wait|but|may ?be|though|certainly|definitely|probably|possibly|absolutely|surely|clearly|obviously|honestly|actually|hopefully|usually|really|exactly|just|only|also|even|yet|now|then|so|if|or|and|well|please|yes|no|okay|ok|oh|hey|what|when|where|who|how|because|since|of course|perhaps|again|ever|never|always|much|many|very|too|here|there|him|her|them|us|me|you|it|this|that)$",Any);
+    static readonly string[] small="zero one two three four five six seven eight nine ten eleven twelve".Split(' ');
+    const StringComparison Same=StringComparison.OrdinalIgnoreCase;
+    static int Many(string s)=>s.Split(' ').Length;
     // The same kind of thing: two days, two months, two numbers, two names, or words that sound alike.
     static bool Alike(string old,string fresh,string text){
         if(common.IsMatch(old) || common.IsMatch(fresh))return false;
         foreach(string kind in new[]{Days,Months,Parts})if(Regex.IsMatch(old,$"^(?:{kind})$",Any) && Regex.IsMatch(fresh,$"^(?:{kind})$",Any))return true;
-        bool Number(string x)=>x.Split(' ').All(y=>DictationText.IsNumber(y.Trim(DictationText.Marks)) || Regex.IsMatch(y,@"^(?:\W?\d[\d.,:]*(?:st|nd|rd|th|%)?|[ap]\.?m\.?|dollars?|euros?|percent)$",Any));
+        bool Number(string x)=>x.Split(' ').All(y=>DictationText.IsNumber(y.Trim(DictationText.Marks)) || Regex.IsMatch(y,@"^(?:\W?\d[\d.,:]*(?:st|nd|rd|th|%)?|[ap]\.?m\.?|dollars?|euros?|percent)$",Any)) && x.Split(' ').Any(y=>y.Any(char.IsDigit) || DictationText.IsNumber(y.Trim(DictationText.Marks)));
         if(Number(old) || Number(fresh))return Number(old) && Number(fresh);
         // A name is large in the middle of a sentence too.
         bool large=char.IsUpper(old[0]) && char.IsUpper(fresh[0]) || Regex.IsMatch(text,@"[\w,] "+Regex.Escape(DictationText.Upper(old))+@"(?!\w)") && char.IsUpper(fresh[0]);

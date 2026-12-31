@@ -12,14 +12,18 @@ internal sealed class DictationKeys:IDisposable
     internal const uint Mark=0x60D51E;
     readonly Thread thread;readonly ManualResetEventSlim ready=new();
     uint id;volatile bool heard;int count;
+    // Windows keeps one listener for the whole program. One that ends late must not switch off the one after it.
+    static readonly object one=new();static DictationKeys? newest;
     /// <summary>How often the person did something so far.</summary>
     internal int Count{get{Clicks();return Volatile.Read(ref count);}}
+    /// <summary>False when a newer one took over. From then on this one hears nothing.</summary>
+    internal bool Hears=>heard && newest==this;
     DictationKeys()=>thread=new(Run){IsBackground=true,Priority=ThreadPriority.AboveNormal,Name="Keys of the person"};
-    /// <summary>Null when Windows doesn't let it listen.</summary>
+    /// <summary>Null when Windows doesn't let it listen. On a busy PC it may begin to hear only a moment later.</summary>
     internal static DictationKeys? Start(){
         var k=new DictationKeys();foreach(int b in buttons)GetAsyncKeyState(b); // Clicks from before don't count.
         k.thread.Start();
-        if(k.ready.Wait(500) && k.heard)return k;
+        if(!k.ready.Wait(1500) || k.heard)return k;
         k.Dispose();return null;
     }
     static readonly int[] buttons=[1,2,4,5,6];
@@ -38,9 +42,12 @@ internal sealed class DictationKeys:IDisposable
         try{
             window.CreateHandle(new(){Caption="Godview dictation",Parent=-3}); // Never on the screen.
             int size=Marshal.SizeOf<RawDevice>();
+            lock(one){
             heard=RegisterRawInputDevices([new(){Page=1,Usage=6,Flags=0x100,Target=window.Handle}],1,size);
             // A finger and a pen. Not every PC has them.
             foreach(ushort usage in new ushort[]{4,2})RegisterRawInputDevices([new(){Page=13,Usage=usage,Flags=0x100,Target=window.Handle}],1,size);
+            if(heard)newest=this;
+            }
             timer=SetTimer(window.Handle,1,15,0);
             ready.Set();
             while(heard && GetMessage(out var m,0,0,0)>0)DispatchMessage(ref m);
@@ -48,7 +55,7 @@ internal sealed class DictationKeys:IDisposable
         catch(Exception e){System.Diagnostics.Debug.WriteLine(e);heard=false;}
         finally{
             ready.Set();
-            foreach(var (page,usage) in new (ushort,ushort)[]{(1,6),(13,4),(13,2)})RegisterRawInputDevices([new(){Page=page,Usage=usage,Flags=1}],1,Marshal.SizeOf<RawDevice>());
+            lock(one)if(newest==this){newest=null;foreach(var (page,usage) in new (ushort,ushort)[]{(1,6),(13,4),(13,2)})RegisterRawInputDevices([new(){Page=page,Usage=usage,Flags=1}],1,Marshal.SizeOf<RawDevice>());}
             try{if(timer!=0)KillTimer(window.Handle,1);window.DestroyHandle();}catch(Exception e){System.Diagnostics.Debug.WriteLine(e);}
         }
     }

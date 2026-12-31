@@ -226,6 +226,11 @@ public partial class Popup
             }
         }
         try{
+            // Two dictations close together: the end of the first must not make the second one deaf.
+            {
+                using var second=await Task.Run(()=>{var first=DictationKeys.Start();var next=DictationKeys.Start();bool old=first?.Hears==true;first?.Dispose();Check(first!=null && next!=null && !old && next.Hears,"The newer of two listeners hears the person");return next;});
+                await Task.Delay(150);int before=second?.Count??0;Tap(0x87);await Task.Delay(150);Check(second!=null && second.Count==before+1,"A key counts once after the older one ended",$"{before} then {second?.Count}");
+            }
             if(Directory.Exists("only-boxes")){await Boxes();return;}
             if(Directory.Exists("only-writer")){await Writer();return;}
             // 1. Windows' own text boxes.

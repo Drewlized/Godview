@@ -130,12 +130,17 @@ public static partial class Desktop
         }
         // What the person did since the last look. Without the counter only the time of the last input is known, and that
         // doesn't tell whose it was: then it counts as the person's.
-        DictationKeys? keys;bool asked;int looked;
-        DictationKeys? Keys(){if(!asked){asked=true;keys=DictationKeys.Start();if(keys!=null)looked=keys.Count;}return keys;}
+        DictationKeys? keys;bool asked,deaf;int looked;
+        DictationKeys? Keys(){
+            if(!asked){asked=true;keys=DictationKeys.Start();if(keys!=null){deaf=!keys.Hears;looked=keys.Count;}}
+            return keys;
+        }
         public bool Touched(){
-            if(Keys() is {} k){int n=k.Count;bool did=n!=looked;looked=n;return did;}
+            if(Keys() is {} k){int n=k.Count;bool did=n!=looked || deaf || !k.Hears;deaf=!k.Hears;looked=n;return did;}
             uint now=Measure().At;bool other=now!=input || Draws;input=now;return other;
         }
+        /// <summary>From here on what the person does is counted.</summary>
+        internal void Listen()=>Keys();
         public void Dispose()=>keys?.Dispose();
         public bool? Selected{get{
             if(native!=0){var (from,to)=Chosen();return from!=to;}
@@ -199,7 +204,7 @@ public static partial class Desktop
             if(typed.Count==0)return true;
             Typing?.Invoke();
             if(GetForegroundWindow()!=window)throw new DictationLeft("You went to another window, so I stopped writing.");
-            if(back>0 && Keys() is {} person && person.Count!=looked)return false;
+            if(back>0 && Keys() is {} person && (person.Count!=looked || !person.Hears))return false;
             var all=typed.ToArray();for(int i=0;i<all.Length;i++)all[i].Extra=(nint)DictationKeys.Mark;
             Send(all); // One call, so nothing of the person's can land in between.
             input=Measure().At;return true;
@@ -211,7 +216,7 @@ public static partial class Desktop
             if(!lines)words=words.Replace('\n',' ');
             var (from,to)=Chosen();
             // Text that the person selected stays. New words go behind it.
-            if(gone!="" && (from!=to || Keys() is {} person && person.Count!=looked))return false;
+            if(gone!="" && (from!=to || Keys() is {} person && (person.Count!=looked || !person.Hears)))return false;
             int start=from==to?Math.Max(0,to-End(gone).Length):to;
             Typing?.Invoke();
             if(GetForegroundWindow()!=window)throw new DictationLeft("You went to another window, so I stopped writing.");

@@ -166,7 +166,7 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
             var both=read(joined);var all=DictationText.Words(both.Text,both.Tokens,both.Times);
             // The long reading sometimes swallows a part. Then the two short ones stand.
             int heard=lastSaid+said.Count;
-            if(all.Count>=heard*.85 && all.Count<=heard*1.15+2){start=run.Count/(double)Rate;said=Ends(all,current.Concat(said).ToArray());}
+            if(all.Count>=heard*.85 && all.Count<=heard*1.15+2 && !Swallows(current.Concat(said),all)){start=run.Count/(double)Rate;said=Ends(all,current.Concat(said).ToArray());}
             else Commit(double.MaxValue);
         }else Commit(double.MaxValue);
         if(start==0){run.Clear();parts.Clear();}
@@ -177,6 +177,20 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
         if(changed || alone)Commit(double.MaxValue);
         else if(run.Count>Roll)Commit(RollAt());
         return ended?DictationEnd.Stop:DictationEnd.None;
+    }
+    // Two words or more in a row that only the short readings have, with nothing in their place.
+    internal static bool Swallows(IEnumerable<SpokenWord> apart,IEnumerable<SpokenWord> joined){
+        string[] a=DictationText.Clean(apart).Select(x=>x.Bare).ToArray(),b=DictationText.Clean(joined).Select(x=>x.Bare).ToArray();
+        var most=new int[a.Length+1,b.Length+1];
+        for(int i=a.Length-1;i>=0;i--)for(int j=b.Length-1;j>=0;j--)most[i,j]=string.Equals(a[i],b[j],StringComparison.OrdinalIgnoreCase)?most[i+1,j+1]+1:Math.Max(most[i+1,j],most[i,j+1]);
+        for(int i=0,j=0;i<a.Length || j<b.Length;){
+            int gone=0,came=0;
+            while((i<a.Length || j<b.Length) && !(i<a.Length && j<b.Length && string.Equals(a[i],b[j],StringComparison.OrdinalIgnoreCase)))
+                if(j>=b.Length || i<a.Length && most[i+1,j]>=most[i,j+1]){i++;gone++;}else{j++;came++;}
+            if(gone-came>=2)return true;
+            i++;j++;
+        }
+        return false;
     }
     // Where two sentences are joined, the quiet behind a word can sound like an "s": "everyones" for "everyone". The
     // sentence read alone doesn't have that, so there it is right.

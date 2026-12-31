@@ -55,7 +55,7 @@ public partial class Popup
                     w.Text.Place(w.Field.Before(300)??"");
                     _=Dispatcher.InvokeAsync(()=>{if(writing==w)Caption(WritingNow);});
                 }
-                typist??=new(w.Field);
+                if(typist==null){typist=new(w.Field);w.Field.Listen();}
                 bool all=Now-looked>900;if(all)looked=Now;
                 w.Field.Require(all);
                 // A box that doesn't tell its text gets only finished sentences, and nothing is taken back there.
