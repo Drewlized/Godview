@@ -49,6 +49,11 @@ sealed class Desk:IFastWorld{
     internal bool Tells=true;
     public bool Web{get;set;}
     public FastSeen Also(FastTarget t){if(!Tells)return new(SceneMatch.Stale);Looks--;return Find(t,default).Result;}
+    internal Func<bool> Other=()=>false;
+    public Task<bool> Differs(CancellationToken token)=>Task.FromResult(Other());
+    // What the reading behind the plan said, right or by now wrong.
+    internal FastSeen? Early;
+    public Task<FastSeen> Glance(FastTarget t,CancellationToken token)=>Task.FromResult(Early??new(SceneMatch.Stale));
     public string Title{get;set;}="";
     internal readonly Dictionary<Point,string> In=[];
     internal Func<KnownStep,FastMay>? Rule;

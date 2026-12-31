@@ -45,6 +45,11 @@ internal interface IFastWorld{
     Task<FastSeen> Find(FastTarget target,CancellationToken token);
     // The same for another name, out of the look that was just taken. Stale when that look can't tell.
     FastSeen Also(FastTarget target)=>new(SceneMatch.Stale);
+    // The same out of the reading that the plan was made from, when one short look says that the control is still at
+    // that place. Never the last word: right before a press everything is read again.
+    Task<FastSeen> Glance(FastTarget target,CancellationToken token)=>Task.FromResult(new FastSeen(SceneMatch.Stale));
+    // Whether the window shows other names now than right before the last press. Some windows, such as Settings, send no signal.
+    Task<bool> Differs(CancellationToken token)=>Task.FromResult(false);
     // A page can bring up buttons by itself while it loads.
     bool Web=>false;
     // By name and kind alone, before anything is on the screen. Never the last word.
@@ -108,6 +113,7 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
                 var step=steps[i];
                 var next=i+1<steps.Count && Target(steps[i+1]) is {} t && steps[i+1] is {Maybe:false,Match:""}?t:null;
                 if(step.Unless is {} unless && await Shows(unless)){notes.Add(FastEvent.Skipped,Label(step));continue;}
+                if(i==0 && step is {Do:KnownDo.Press,Maybe:false} && Target(step) is {} begin && await Ready() && await world.Glance(begin,token) is {Match:SceneMatch.Unique} early)ahead=(begin,early,inbox.Now);
                 var did=await Do(step,next,ask,notes,i==0);
                 if(did.Why==FastWhy.None){
                     if(did.Skipped){notes.Add(FastEvent.Skipped,Label(step));continue;}
@@ -149,8 +155,20 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
         if(step.Do==KnownDo.Yours)return await Personal(step,proof,step.Text);
         // Nothing was pressed before the first step, so nothing is on its way that would bring its control.
         int wait=ways!=null && first && !step.Maybe?Math.Min(step.Wait,FirstMs):step.Wait;
-        var (why,before,already,at)=await Reach(wait==step.Wait?step:Same(step,step with{Wait=wait}),next,proof,notes);
-        if(why is FastWhy.NotFound or FastWhy.Refused && ways!=null && !step.Maybe && Target(step)!=null)
+        bool search=ways!=null && !step.Maybe && Target(step)!=null;
+        // In a window at rest it won't come by itself. One look then says whether it is further down or in a menu.
+        int soon=search && first && wait>LookMs?LookMs:wait;
+        var (why,before,already,at)=await Reach(soon==step.Wait?step:Same(step,step with{Wait=soon}),next,proof,notes);
+        bool looked=false;
+        if(soon<wait && why==FastWhy.NotFound){
+            if(inbox.QuietMs>=LookMs){
+                looked=true;
+                ((why,before,already,at),step)=await Another(step,next,proof,notes,step.Wait-wait);
+                looked=why!=FastWhy.NotFound || Went.Count>0;
+            }
+            if(!looked)(why,before,already,at)=await Reach(Same(step,step with{Wait=wait-soon}),next,proof,notes);
+        }
+        if(!looked && search && why is FastWhy.NotFound or FastWhy.Refused)
             ((why,before,already,at),step)=await Another(step,next,proof,notes,step.Wait-wait);
         string label=at.Label is {Length:>0}?at.Label:Label(step);
         switch(why){
@@ -347,7 +365,8 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
                 }
                 if(seen!=before && (inbox.QuietMs>=StillMs || spent>=MotionMs))return FastWhy.None;
                 if(seen==before && spent>=NoChangeMs)return FastWhy.NoChange;
-                await Next(seen,seen==before?(int)(coming==null || spent>=LookMs?NoChangeMs-spent:LookMs-spent):StillMs);
+                if(seen==before && spent>=LookMs && await world.Differs(token))return FastWhy.None;
+                await Next(seen,seen!=before?StillMs:spent<LookMs?(int)(LookMs-spent):(int)Math.Min(LookMs,Math.Max(1,NoChangeMs-(Active-start))));
                 continue;
             }
             bool? holds=await Holds(proof);

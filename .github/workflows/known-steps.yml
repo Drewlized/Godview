@@ -20,13 +20,13 @@ jobs:
           dotnet-version: 10.0.x
       - run: pwsh -NoProfile -File tests/AnotherWay.ps1 -DisposableSession
         env:
-          ORBIT_CASES: r-settings w-tab2 wn-tabs w-dead w-tab4
+          ORBIT_CASES: r-settings w-overflow en-select w-tab2 wn-tabs w-dead w-tab4
       - run: pwsh -NoProfile -File tests/Everyday.ps1 -DisposableSession
         if: ${{ !cancelled() }}
         env:
           ORBIT_PART: windows
           ORBIT_MINUTES: 12
-          ORBIT_SEED: 11
+          ORBIT_SEED: 21
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
@@ -52,7 +52,7 @@ jobs:
         env:
           ORBIT_PART: pages
           ORBIT_MINUTES: 12
-          ORBIT_SEED: 12
+          ORBIT_SEED: 22
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
