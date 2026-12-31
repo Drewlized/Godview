@@ -23,7 +23,7 @@ public partial class Popup{
         try{
             if(command=="on"){
                 pastTasks.TurnOn();
-                return "Task history is on. For 7 days it keeps what you asked for, with the apps I opened and the names of common buttons I pressed, like Save or Next. It is encrypted on this PC for your Windows account. Words you search for or ask me to type, write or send are left out. Requests that mention things like passwords, bank details or email addresses are skipped.";
+                return "Task history is on. For 7 days it keeps what you asked for, including search words, with the apps I opened and the buttons I pressed. It is encrypted on this PC for your Windows account. Words you ask me to type, write or send are left out. Requests that mention things like passwords, bank details or email addresses are skipped.";
             }
             if(command=="off"){pastTasks.TurnOff();return "Task history is off and deleted.";}
             if(!pastTasks.Enabled)return "Task history is off. Say “turn on task history” to start saving it on this PC.";
@@ -39,13 +39,6 @@ public partial class Popup{
         }catch(Exception ex) when(StorageProblem(ex)){
             return "I couldn’t read or change task history. Say “clear task history” to start over.";
         }
-    }
-
-    // Entries past their 7 days leave the disk even if history is never opened again.
-    void HistoryPrune(){
-        if(check || fieldMode)return;
-        try{pastTasks.Prune();}
-        catch(Exception ex) when(StorageProblem(ex)){Flow(0,"task history unavailable");}
     }
 
     void HistoryBegin(int turn,string request){

@@ -109,7 +109,7 @@ public static partial class Desktop
         try{Send(Key(17),Key(16),Key(84),Key(84,2),Key(16,2),Key(17,2));}
         catch{Send(Key(84,2),Key(16,2),Key(17,2));throw;}
         var after=Measure();
-        if(after.Window!=h)throw new InputTakeoverException("The browser lost focus after the reopen request. Check the tab before retrying.",StopReason.NotInFront);
+        if(after.Window!=h)throw new InputTakeoverException("The browser lost focus after the reopen request. Check the tab before retrying.");
         for(int i=0;i<32;i++){
             if(ct.WaitHandle.WaitOne(100))ct.ThrowIfCancellationRequested();
             after.RequireUnchanged();

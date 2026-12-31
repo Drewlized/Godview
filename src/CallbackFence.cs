@@ -21,13 +21,13 @@ partial class Popup {
         if(AcceptDelivery(stamp,token))OnWords(words,final,samples,token);
     }
     // Feed creates one fresh array per endpoint. Weak keys avoid retaining the audio.
-    sealed class EndpointReceipt { public CancellationToken Stream; public bool OtherSound; }
+    sealed class EndpointReceipt { public CancellationToken Stream; }
     readonly ConditionalWeakTable<float[],EndpointReceipt> receipts=new();
     bool ReplayedFinal(float[] samples,CancellationToken token){
         if(samples.Length==0 || !token.CanBeCanceled || check)return false;
         var receipt=receipts.GetOrCreateValue(samples);
         if(receipt.Stream==token)return true;
-        receipt.Stream=token;receipt.OtherSound=SoundWithin(samples);
+        receipt.Stream=token;
         return false;
     }
     bool StillOwned(CancellationTokenSource? owner,int epoch,CancellationToken token)=>

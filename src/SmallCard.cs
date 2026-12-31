@@ -12,10 +12,10 @@ public partial class Popup
 {
     const double CardRoom=360;
     readonly DispatcherTimer cardTimer=new();
-    bool cardNote,cardReview,cardReady,boxPlaced;
+    bool cardNote,cardReview,cardReady;
     Action? cardAction;
-    bool CardOpen=>mini && (cardNote || cardReview || boxOpen);
-    double SmallHeight=>(miniStyle==2?135:miniStyle==0?249:259)+(CardOpen?CardRoom+(boxOpen?64:0):0);
+    bool CardOpen=>mini && (cardNote || cardReview);
+    double SmallHeight=>(miniStyle==2?135:miniStyle==0?249:259)+(CardOpen?CardRoom:0);
 
     void CardFor(string question,string answer){
         cardAction=null;
@@ -47,11 +47,7 @@ public partial class Popup
         Caption(text);SyncCard();
     }
     void ClearCard(){cardTimer.Stop();cardNote=false;cardAction=null;SyncCard();}
-    void CloseCard(object s,RoutedEventArgs e){
-        if(cardNote || !boxOpen){ClearCard();return;}
-        Input.Clear();
-        if(Desktop.Typing.Open)_=FinishTyping();else ShowBox(false);
-    }
+    void CloseCard(object s,RoutedEventArgs e)=>ClearCard();
     void CardActionClick(object s,RoutedEventArgs e){var action=cardAction;ClearCard();action?.Invoke();}
     void CaptionClick(object s,MouseButtonEventArgs e){
         if(mode==4 || PillText.ToolTip is not string {Length:>SmallBar.Caption} full)return;
@@ -64,18 +60,10 @@ public partial class Popup
         if(mode!=4)cardReview=false;
         bool open=CardOpen;
         CardClose.Visibility=VisibleIf(!cardReview);
-        CardScroll.Visibility=VisibleIf(cardNote || cardReview);
-        // With only the text box open, the title line carries the caption.
-        if(boxOpen && !cardNote && !cardReview){
-            CardAction.Visibility=Visibility.Collapsed;
-            CardTitle.Text=Now<quietUntil?PillText.Text:"Type to Godview";
-        }
         if(open)CaptionPill.Visibility=Visibility.Collapsed;
-        bool shown=SmallCard.Visibility==VisibleIf(open);
-        if(shown && boxPlaced==boxOpen)return;
-        boxPlaced=boxOpen;
+        if(SmallCard.Visibility==VisibleIf(open))return;
         SmallCard.Visibility=VisibleIf(open);
-        if(open && !shown)Fade(SmallCard);
+        if(open)Fade(SmallCard);
         if(mini){
             Height=SmallHeight;
             if(!check && !fieldMode)PollDock();
@@ -115,7 +103,6 @@ public partial class Popup
     // Going back to another app folds the menu away. Unsent text and open
     // settings stay where they are.
     void FoldMenu(){
-        if(boxOpen && !IsActive && session==null && Input.Text.Trim().Length==0){ShowBox(false);return;}
         if(mini || modal || check || fieldMode || !loaded || !IsVisible || IsActive || Options.IsVisible || Input.Text.Trim().Length>0)return;
         SetMini(true);
     }

@@ -322,7 +322,7 @@ public static class Apps
                 var h = process.MainWindowHandle;
                 if (h == IntPtr.Zero || !IsWindowVisible(h)) continue;
                 if (IsIconic(h)) ShowWindowAsync(h, 9);
-                if (!SetForegroundWindow(h)) throw StopReasons.Mark(new InvalidOperationException($"{app.Name} is open, but Windows kept another app in front. Click it once."), StopReason.WindowsRefused);
+                if (!SetForegroundWindow(h)) throw new InvalidOperationException($"{app.Name} is open, but Windows didn’t allow focus.");
                 return true;
             }
             if (app != Helper || processes.Length == 0) return false;

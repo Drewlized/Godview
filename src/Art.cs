@@ -90,9 +90,7 @@ internal static class Art
         }
     }
 
-    static string CardResting => GraphicsGuard.Notice + " Making images needs the card, so please try again after that.";
-
-    public static async Task<string> Generate(string prompt, CancellationToken token, Func<Task>? makeRoom = null)
+    public static async Task<string> Generate(string prompt, CancellationToken token)
     {
         prompt = prompt.Trim();
         if (prompt.Length is < 2 or > 2500 || prompt.IndexOfAny(['\0','<','>']) >= 0)
@@ -104,8 +102,6 @@ internal static class Art
         string? scratch = null;
         try
         {
-            await GraphicsGuard.Started.WaitAsync(token).ConfigureAwait(false);
-            if (GraphicsGuard.Paused) throw new IOException(CardResting);
             await Task.Run(() => Verify(token), token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             var (w,h) = Regex.IsMatch(prompt, @"(?i)\b(?:phone wallpaper|vertical|portrait orientation|9[: ]16)\b") ? (720,1280) :
@@ -132,14 +128,9 @@ internal static class Art
             start.Environment.Remove("GGML_BACKEND_PATH");
             start.Environment["HF_HUB_OFFLINE"] = "1";
             start.Environment["HTTP_PROXY"] = start.Environment["HTTPS_PROXY"] = "http://127.0.0.1:1";
-            using var turn = await GraphicsTurn.Take(token).ConfigureAwait(false);
-            // Nothing else can load from here on, so two models never share the card.
-            if (makeRoom != null) await makeRoom().ConfigureAwait(false);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(TimeSpan.FromMinutes(3));
-            using var stop = GraphicsGuard.WhenPaused(timeout.Cancel);
             token.ThrowIfCancellationRequested();
-            if (GraphicsGuard.Paused) throw new IOException(CardResting);
             using var gpu = Process.Start(start) ?? throw new IOException("Could not start the local image worker.");
             // Drain both streams to avoid blocking a long render, without retaining the prompt in a log.
             var stdout = gpu.StandardOutput.BaseStream.CopyToAsync(Stream.Null);
@@ -153,7 +144,6 @@ internal static class Art
                 if (!gpu.HasExited) try { gpu.Kill(true); } catch (InvalidOperationException) { }
                 await gpu.WaitForExitAsync().ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
-                if (GraphicsGuard.Paused) throw new IOException(CardResting);
                 throw new TimeoutException("The image took too long. Try again after closing other GPU apps.");
             }
             finally { await Task.WhenAll(stdout,stderr).ConfigureAwait(false); }

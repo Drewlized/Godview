@@ -38,14 +38,12 @@ public static partial class Desktop{
         var work=System.Windows.Forms.Screen.FromRectangle(selected.Bounds).WorkingArea;
         bool zoom=IsZoomed(h);
         ct.ThrowIfCancellationRequested();
-        // From the restore onward, every exit must ask for maximized again. A slow
-        // app handles both requests in order, even after this method gave up.
-        try{
         if(zoom){
             ShowWindowAsync(h,9);
             if(!SpinWait.SpinUntil(()=>!IsZoomed(h),650))return "Windows did not restore that window.";
             Thread.Sleep(100);b=Bounds(h);
         }
+        try{
         var sourceWork=System.Windows.Forms.Screen.FromRectangle(b).WorkingArea;
         var fitted=FitOnDisplay(b,sourceWork,work);
         if(fitted.IsEmpty)return "The display has no usable work area.";
@@ -53,9 +51,6 @@ public static partial class Desktop{
         if(!screens.SequenceEqual(Monitors()))return "The display layout changed. Please choose the display again.";
         if(System.Windows.Forms.Screen.FromRectangle(selected.Bounds).WorkingArea!=work)return "The display work area changed. Please choose the display again.";
         if(ProcessName(Check(h))!=proc || !SetWindowPos(h,0,fitted.X,fitted.Y,fitted.Width,fitted.Height,0x14))return "Windows didn’t move that window.";
-        KeepInWorkArea(work,()=>Bounds(h),r=>SetWindowPos(h,0,r.X,r.Y,r.Width,r.Height,0x14),()=>{
-            ct.WaitHandle.WaitOne(50);ct.ThrowIfCancellationRequested();
-        },now=>!InputHeld() && Dominant(screens,now)==selected);
         }finally{if(zoom)ShowWindowAsync(h,3);}
         if(zoom && !SpinWait.SpinUntil(()=>IsZoomed(h),700))return "Windows did not restore maximized view.";
         ct.ThrowIfCancellationRequested();Thread.Sleep(120);
@@ -134,7 +129,7 @@ public static partial class Desktop{
             return site?.Timeout() ?? " I could not verify a matching window to move.";
         }catch(OperationCanceledException){throw;}
         // The launch was already requested. Say so when placement yields.
-        catch(InputTakeoverException e){throw new InputTakeoverException("I asked Windows to open "+name+", but stopped before placing its window. "+e.Message,e.Cause);}
+        catch(InputTakeoverException){throw new InputTakeoverException("I asked Windows to open "+name+". You took over before I could place its window. I stopped.");}
         catch(InvalidOperationException e){return " Placement stopped. "+e.Message;}
         catch(Exception){return " I could not verify placement. Check the window before retrying.";}
     }

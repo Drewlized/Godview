@@ -9,40 +9,18 @@ namespace DrewOrbit;
 
 public sealed class OrbitField : Image
 {
-    // Every setting can change the picture, so each one wakes a resting orb.
-    float input;int theme,design,mode;
-    bool acting,serious,held,demoHold,halo=true,reduced,still,floating,transparentPanel,showcase,parked;
-    void Set<T>(ref T field,T value) where T:struct,IEquatable<T>{
-        if(field.Equals(value))return;
-        field=value;gate.Wake();
-    }
-    // Sound levels arrive from the audio thread.
-    public float Input {get=>input;set=>Set(ref input,value);}
-    public int Theme {get=>theme;set=>Set(ref theme,value);}
-    public int Design {get=>design;set=>Set(ref design,value);}
+    public volatile float Input;
+    public volatile int Theme,Design;
     internal long Frames;
     internal double RenderMs;
     internal string Driver=>software?"software":"D3D11";
-    public bool Acting {get=>acting;set=>Set(ref acting,value);}
-    public bool Serious {get=>serious;set=>Set(ref serious,value);}
+    public volatile bool Acting,Serious;
     float heat;
-    internal bool Held {get=>held;set=>Set(ref held,value);}
-    internal bool DemoHold {get=>demoHold;set=>Set(ref demoHold,value);}
+    internal bool Held,DemoHold;
     float lift,driftX,driftY;
     System.Drawing.Point? lastMouse;
-    public bool Halo {get=>halo;set=>Set(ref halo,value);}
-    public bool Reduced {get=>reduced;set=>Set(ref reduced,value);}
-    public bool Still {get=>still;set=>Set(ref still,value);}
-    public bool Floating {get=>floating;set=>Set(ref floating,value);}
-    public bool TransparentPanel {get=>transparentPanel;set=>Set(ref transparentPanel,value);}
-    // Always moving, for choosing a design in Settings.
-    public bool Showcase {get=>showcase;set=>Set(ref showcase,value);}
-    // Standby keeps the microphone on, but nothing is happening.
-    internal bool Parked {get=>parked;set=>Set(ref parked,value);}
-    public int Mode {get=>mode;set=>Set(ref mode,value);}
-    readonly OrbRest rest=new();
-    readonly RenderGate gate;
-    internal bool Resting=>!gate.Running;
+    public volatile bool Halo=true, Reduced,Still,Floating,TransparentPanel;
+    public int Mode;
     readonly Stopwatch clock=Stopwatch.StartNew();
     double last;
     float phase=.32f, level, listening, thinking, speaking, review;
@@ -53,35 +31,23 @@ public sealed class OrbitField : Image
         bool Halo,bool Floating,bool Transparent,double Width,double Height,double DpiX,double DpiY);
     StillFrame? renderedStill;
     public OrbitField(){
-        gate=new(next=>Dispatcher.BeginInvoke(next),()=>CompositionTarget.Rendering+=Tick,()=>CompositionTarget.Rendering-=Tick);
         Source=new WriteableBitmap(140,90,96,96,PixelFormats.Pbgra32,null);Stretch=Stretch.Uniform; RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.Fant);
         SnapsToDevicePixels=true;
-        IsVisibleChanged+=(_,_)=>gate.Show(IsVisible);
-        SizeChanged+=(_,_)=>gate.Wake();
-        Unloaded+=(_,_)=>{GraphicsGuard.Changed-=GraphicsChanged;gate.Show(false);renderer?.Dispose();renderer=null;};
-        Loaded+=(_,_)=>{GraphicsGuard.Changed-=GraphicsChanged;GraphicsGuard.Changed+=GraphicsChanged;FollowGraphics();gate.Show(IsVisible);};
+        IsVisibleChanged+=(_,_)=>{
+            CompositionTarget.Rendering-=Tick;
+            if(IsVisible)CompositionTarget.Rendering+=Tick;
+        };
+        Unloaded+=(_,_)=>{CompositionTarget.Rendering-=Tick;renderer?.Dispose();renderer=null;};
     }
-    void GraphicsChanged()=>Dispatcher.BeginInvoke(FollowGraphics);
-    // After a driver problem the orb stands still, and Windows draws the rest of Godview
-    // on the processor. Then the card gets another chance.
-    void FollowGraphics(){
-        bool paused=GraphicsGuard.Paused;
-        if(paused){renderer?.Dispose();renderer=null;software=false;}
-        var mode=paused?System.Windows.Interop.RenderMode.SoftwareOnly:System.Windows.Interop.RenderMode.Default;
-        if(RenderOptions.ProcessRenderMode!=mode)RenderOptions.ProcessRenderMode=mode;
-        gate.Pause(paused);
-    }
-    protected override void OnDpiChanged(DpiScale before,DpiScale after){base.OnDpiChanged(before,after);gate.Wake();}
     void Tick(object? sender,EventArgs e){
         double now=clock.Elapsed.TotalSeconds;
         if(!IsVisible || ActualWidth<2 || ActualHeight<2 || now-last<(Reduced?.041:software?.033:.005))return;
         float dt=(float)Math.Min(.055,now-last);
         last=now;
-        gate.Begin();
         var dpi=VisualTreeHelper.GetDpi(this);
         var stillFrame=new StillFrame(Input,Mode,Theme,Design,Acting,Serious,Halo,Floating,TransparentPanel,
             ActualWidth,ActualHeight,dpi.DpiScaleX,dpi.DpiScaleY);
-        if(Still && renderedStill==stillFrame){gate.Rest();return;}
+        if(Still && renderedStill==stillFrame)return;
         if(!Still)renderedStill=null;
         float Ease(float x,float goal,float rate=8)=>Still?goal:goal+(x-goal)*MathF.Exp(-rate*dt);
         if(Held && System.Windows.Input.Mouse.LeftButton!=System.Windows.Input.MouseButtonState.Pressed)Held=false;
@@ -93,9 +59,7 @@ public sealed class OrbitField : Image
         lastMouse=Held?pointer:null;
         lift=Ease(lift,(Held||DemoHold)&&!Reduced?1:0,Held||DemoHold?10:5);
         if(lift<.001f)lift=0;
-        bool moving=OrbRest.Moving(Mode,Held||DemoHold,Showcase,Parked);
-        // A last sound level can arrive after listening ends. It must not stay on the resting orb.
-        float power=moving?Math.Clamp(Input,0,1):0;
+        float power=Math.Clamp(Input,0,1);
         level=Ease(level,power,power>level?16:4.7f);
         listening=Ease(listening,Mode==1?1:0);
         thinking=Ease(thinking,Mode==2?1:0);
@@ -103,9 +67,7 @@ public sealed class OrbitField : Image
         review=Ease(review,Mode==4?1:0);
         heat=Reduced?(Serious?1:0):Ease(heat,Serious?1:0,10);
         if(heat<.001f)heat=0;
-        bool settled=rest.Advance(dt,moving,[level-power,listening-(mode==1?1:0),thinking-(mode==2?1:0),
-            speaking-(mode==3?1:0),review-(mode==4?1:0),lift,heat-(Serious?1:0),driftX,driftY]);
-        if(!Still)phase+=rest.Drive*dt*(Reduced?.22f:.72f+.21f*listening+.48f*level+.85f*thinking+.28f*speaking);
+        if(!Still)phase+=dt*(Reduced?.22f:.72f+.21f*listening+.48f*level+.85f*thinking+.28f*speaking);
         int w=Math.Clamp((int)Math.Round(Math.Min(ActualWidth,ActualHeight*14/9)*Math.Max(2,dpi.DpiScaleX)),100,1400);
         int h=(int)Math.Round(w*9.0/14);
         try{
@@ -118,14 +80,12 @@ public sealed class OrbitField : Image
             renderer.Render(surface,stackalloc float[]{phase,level,listening,thinking,speaking,review,(Acting?15:Theme)+16*Design,Floating?1:TransparentPanel?-1:0,w,h,Halo?1:0,1,lift,driftX,driftY,heat});
             if(Still)renderedStill=stillFrame;
             Frames++;RenderMs+=Stopwatch.GetElapsedTime(timestamp).TotalMilliseconds;
-            // The picture just drawn stays on screen until something changes.
-            if(settled && !Still)gate.Rest();
+            
         }catch(Exception ex){
             renderedStill=null;
             Debug.WriteLine(ex);
             renderer?.Dispose();renderer=null;
-            if(GraphicsGuard.Lost(ex)){FollowGraphics();return;}
-            if(software)gate.Fail();
+            if(software)CompositionTarget.Rendering-=Tick;
             software=true;
         }
     }

@@ -127,22 +127,6 @@ internal static class WindowsSettings
         string key=Key(q);
         return key.Length==0?null:Unique(pages.Where(p=>p.Phrases.Append(p.Title).Any(f=>Key(Words(f))==key)).ToArray(),_=>true);
     }
-    /// <summary>In a browser, "privacy" or "notifications" may be the site's own page unless the person names Windows.</summary>
-    internal static bool MayMeanWebsite(Page page,string text)=>!Regex.IsMatch(Words(text),@"\b(?:windows|pc|computer|laptop)\b") &&
-        page.Phrases.Append(page.Title).Any(f=>WebsiteNames.Contains(Key(Words(f))));
-
-    /// <summary>The page for a topic, by its exact name or, failing that, the only page that covers every word of it.</summary>
-    internal static Page? Find(string topic)
-    {
-        string key=Key(Words(topic));
-        if(key.Length==0)return null;
-        var pages=Pages.Value;
-        if((Unique(pages,f=>Key(Words(f))==key)??Unique(pages.Where(p=>Key(Words(p.Title))==key).ToArray(),_=>true)) is {} exact)return exact;
-        string[] words=key.Split(' ');
-        // Match "apps" to "app", but never part of another word.
-        static string Stem(string w)=>w.Length>3 && w.EndsWith('s')?w[..^1]:w;
-        return Unique(pages,f=>words.All(w=>Key(Words(f)).Split(' ').Select(Stem).Contains(Stem(w))));
-    }
     static Page? Unique(IReadOnlyList<Page> pages,Func<string,bool> fits){
         var found=pages.Where(p=>p.Phrases.Any(fits)).Take(2).ToArray();
         return found.Length==1?found[0]:null;

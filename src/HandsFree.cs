@@ -71,7 +71,7 @@ public partial class Popup
         overlay.Show();shownAt=Now;
     }
     void CheckNumbers(){
-        if(mode==4 && Live && Now>=expires){
+        if(mode==4 && reviewCode!=0 && Now>=expires){
             EndTurn();Caption("Review expired. Ask again.");return;
         }
         CloseStaleNumbers();

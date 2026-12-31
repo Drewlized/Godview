@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -13,9 +12,11 @@ namespace DrewOrbit;
 public sealed record Reply(string Text, Action? Confirm = null, string? Button = null);
 
 /// <summary>Only call Match for a final user utterance. Never pass model output or screen data here.</summary>
-public static partial class Actions
+public static class Actions
 {
-    public static string Help =>"You can say "+string.Join(", ",Abilities.Examples(Place.Anywhere,true).Select(s=>"“"+s+"”"))+". Ask “what can I say here?” for examples that fit the app in front.";
+    public static string Help =>
+        "Try “open Notepad”, “open Downloads”, “open sound settings”, “what time is it?” or “set volume to 40%”. " +
+        "I’ll ask first for “minimize this window”, “search the web for auroras”, “copy hello”, or “type hello” in Notepad.";
 
     public static Reply? Match(string text, IntPtr previousWindow)
     {
@@ -183,17 +184,14 @@ public static partial class Actions
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         if (!payload.Success) return null;
         string value = payload.Groups[2].Value.Trim();
-        if (Regex.IsMatch(payload.Groups[1].Value, "(?i)^(?:search|google)")) value = WithoutPlease(value);
         if (string.IsNullOrWhiteSpace(value)) return null;
         if (value.Length > 800) return new("Please use 800 characters or fewer so you can review the full text.");
         foreach (char c in value)
             if (char.IsControl(c) || c is >= '\u202a' and <= '\u202e' or >= '\u2066' and <= '\u2069')
                 return new("I can only use plain, single-line text for that command.");
         string verb = payload.Groups[1].Value.ToLowerInvariant();
-        if (verb.StartsWith("copy", StringComparison.Ordinal) && CopyText.NamesContent(value))
-            return new("Select it first, then say “copy this”. To copy your own words, say “copy the following” and then the words.");
         if (verb.StartsWith("copy", StringComparison.Ordinal))
-            return new($"Replace your clipboard with this text?\n\n{value}", () => CopyText.Put(value), "Copy");
+            return new($"Replace your clipboard with this text?\n\n{value}", () => System.Windows.Clipboard.SetText(value), "Copy");
         if (verb.StartsWith("search", StringComparison.Ordinal) || verb == "google")
             return new($"Send this search to Google in your browser?\n\n{value}",
                 () => Open("https://www.google.com/search?q=" + Uri.EscapeDataString(value)), "Search");
@@ -286,11 +284,8 @@ public static partial class Actions
         IntPtr h, uint msg, nuint wp, string lp, uint flags, uint timeout, out nuint result);
 
     // Windows Core Audio: use the default playback endpoint without synthesizing media keys.
-    // "Search for cats please" searches for cats. A title such as "Please Please" is left alone.
-    internal static string WithoutPlease(string term) =>
-        Regex.Replace(term, @"(?i)(?<=\w['’”""]?)(?<! please)[, ]+(?:please|thanks|thank you)[.!]*$", m => Regex.IsMatch(term[..m.Index], "(?i)^please$") ? m.Value : "");
     internal static int? SpokenNumber(string text)=>Volume.Percent(text);
-    internal static partial class Volume
+    internal static class Volume
     {
         internal static int? DirectLevel(string cmd)
         {
@@ -312,13 +307,6 @@ public static partial class Actions
             int decade = Array.IndexOf(tens, parts[0]);
             int ones = parts.Length == 1 ? 0 : Array.IndexOf(units, parts[1]);
             return decade >= 0 && parts.Length <= 2 && ones is >= 0 and <= 9 ? (decade + 2) * 10 + ones : null;
-        }
-
-        internal static int Current()
-        {
-            int now = 0;
-            WithEndpoint(endpoint => { endpoint.GetMasterVolumeLevelScalar(out float level); now = (int)Math.Round(level * 100); });
-            return now;
         }
 
         public static Reply Read()

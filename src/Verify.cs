@@ -851,43 +851,12 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(heardOpen==null,"Speech from before the question cannot answer it");
                 session=null;State(0,"Ready");ResetTurns();ClearCard();
             }
-            Assert(new[]{("yeah, close it","Close Spotify"),("close it","Close Spotify"),("yes, close Spotify","Close Spotify"),("yeah go ahead and close it","Quit Spotify"),
-                    ("sure, go ahead","Close Spotify"),("yep, do it","Close Spotify"),("yes, turn it off","Turn off the Wi-Fi"),("yeah, press it","Press Enter"),("yes, ninety","Turn it up to ninety")}.All(x=>HeardRequest.Agrees(x.Item1,x.Item2)) &&
-                !new[]{("yeah, close Notepad","Close Spotify"),("close this window","Close Spotify"),("close Spotify","Close Spotify"),("don't close it","Close Spotify"),("no, close it later","Close Spotify"),("close it?","Close Spotify"),
-                    ("yeah, open it","Close Spotify"),("yeah","Close Spotify"),("okay","Close Spotify"),("yes, turn off the Wi-Fi","Turn off the Wi-Fi and the Bluetooth"),("turn it down","Turn it up to ninety")}.Any(x=>HeardRequest.Agrees(x.Item1,x.Item2)),
-                "Only words from the question itself agree to it");
-            using(var busy=new CancellationTokenSource()){
-                session=busy;State(2,"Acting");
-                AskHeard("close Spotify",null,phrase);
-                await FinalizeWords("yeah close it",new float[4799],phrase,default,null,speechEpoch);
-                Assert(heardOpen==null && pendingTurns.Count==1 && pendingTurns.Peek().Item1=="close Spotify","Agreeing with it closes the app that was asked about");
-                session=null;State(0,"Ready");ResetTurns();ClearCard();
-            }
             // "Don't close this" in either reading never closes anything by itself.
             var refusedAction=(issuedAt,lastLive,pendingTurns.Count);
             var sessionBefore=session;
             await FinalizeWords("don't close this",new float[4799],phrase,default,null,speechEpoch);
             Assert(refusedAction==(issuedAt,lastLive,pendingTurns.Count) && heardOpen==null && session==sessionBefore,"A refused close does nothing");
             Assert(ConflictingPolarity("don't close this","close this") && HeardRequest.Negative("Don't close this."),"A refusal heard in only one reading is caught either way");
-            Assert(new[]{"don't close it","No no, don’t close it","wait, do not delete that","I said don't close Chrome","never remove this","please don't you dare close it"}.All(HeardRequest.Refuses) &&
-                !new[]{"close it","why don't you close it","don't forget to close it","type don't close it","close this tab, I don't need it","close Chrome, not Edge","open Notepad and don't close it"}.Any(HeardRequest.Refuses),
-                "A refused close is told apart from a request that contains the same words");
-            foreach(var (early,late,running) in new[]{("don't close it","don't close it","close this tab"),("no no don't close it","No no, don't close it.","close this tab"),
-                ("don't close it","close it","close this tab"),("close it","don't close it","close this tab"),("don't close spotify","Don't close Spotify.","close Spotify"),
-                ("don't close spotify","Don't close Spotify.","open Paint")}){
-                negativeUntil=0;ResetTurns();
-                using var closing=new CancellationTokenSource();session=closing;State(2,"Acting");priorSpeech=running;
-                bool stops=running!="open Paint";
-                bool ended=TakenBack(late,early,late,phrase);
-                Assert(ended==stops && closing.IsCancellationRequested==stops && (session==null)==stops && pendingTurns.Count==0,"A close under way ends for: "+early+" / "+late);
-                session=null;State(0,"Ready");ResetTurns();
-            }
-            AskHeard("close Chrome",null,phrase);
-            await FinalizeWords("no don't close it",new float[4799],phrase,default,null,speechEpoch);
-            Assert(heardOpen==null && pendingTurns.Count==0,"A longer no ends the question");
-            await FinalizeWords("yes",new float[4799],phrase,default,null,speechEpoch);
-            Assert(!pendingTurns.Any(t=>t.Item1.Contains("close",StringComparison.OrdinalIgnoreCase)),"A later yes closes nothing");
-            ResetTurns();ClearCard();
             negativeUntil=0;
             await FinalizeWords("don't close",new float[4799],phrase,default,null,speechEpoch);
             Assert(HoldNegatedSpeech("this tab",true),"A withheld negative fragment still protects the following target");
@@ -1267,7 +1236,6 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             ShowModels(this,new());await Render("models");OnlineSettings(this,new());await Render("providers");GooglePage(this,new());await Render("gemini");ProviderPage(Remote.Claude);await Render("claude");ProviderPage(Remote.OpenAI);await Render("openai");ShowStyle(this,new());await Render("appearance");
             CloseOptions();
             Mini(this,new());await Render("mini");
-            SmallOrb.Showcase=true;
             for(int model=0;model<12;model++){
                 design=model;miniStyle=model==0?0:model==2?2:1;theme=model==2?4:model==3?3:0;SetLook();
                 await Task.Delay(300);
@@ -1283,18 +1251,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                     await Render("mini-held");SmallOrb.DemoHold=false;await Task.Delay(650);
                 }
             }
-            design=miniStyle=theme=0;SetLook();SmallOrb.Showcase=false;
-            if(!SmallOrb.Still){
-                // An idle bar comes to rest and stops drawing. Listening starts it again at once.
-                for(int i=0;i<60 && !SmallOrb.Resting;i++)await Task.Delay(100);
-                long idle=SmallOrb.Frames;await Task.Delay(1000);
-                Assert(SmallOrb.Resting && SmallOrb.Frames==idle,"Idle orb stops drawing");
-                await Render("mini-resting");
-                State(1,"Mic on");await Task.Delay(400);
-                Assert(!SmallOrb.Resting && SmallOrb.Frames>idle+3,"Listening moves the orb again");
-                State(0);
-            }
-            Mini(this,new());
+            design=miniStyle=theme=0;SetLook();Mini(this,new());
             using(var working=new CancellationTokenSource()){
                 session=working;State(2,"Acting");
                 HandleWords("yeah",false,[],default);HandleWords("okay",true,[],default);
@@ -1318,22 +1275,6 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                     "A new endpoint can retry the declined request immediately");
                 HandleWords("stop",true,[],default);
                 Assert(working.IsCancellationRequested && pendingTurns.Count==0,"Stop clears pending input and cancels work");
-            }
-            using(var steered=new CancellationTokenSource())
-            using(var steeredMic=new CancellationTokenSource()){
-                session=steered;live=steeredMic;State(2,"Acting");
-                Assert(SteerTyped("open calculator") && session==steered && pendingTurns.Count==1,"A typed follow-up joins the running task");
-                Assert(MuteMic() && !Live && steeredMic.IsCancellationRequested && session==steered && pendingTurns.Count==1,
-                    "Switching the microphone off keeps the task and its follow-up");
-                bool wasMini=mini;mini=true;Input.Clear();live=steeredMic;
-                session=new CancellationTokenSource();var pressed=session.Token;State(2,"Acting");
-                TalkClick(this,new());
-                Assert(pressed.IsCancellationRequested && session==null && !Live && pendingTurns.Count==0,"One press of the mini bar button stops the task and live voice");
-                mini=wasMini;session=steered;State(2,"Acting");Assert(SteerTyped("open calculator"),"Follow-up before a review");
-                State(4,"Review");consent=new();var unapproved=consent.Task;
-                Assert(SteerTyped("approve this step") && !unapproved.IsCompleted && session==steered,"Typed words never approve a step");
-                Assert(Steering.EndsTask("Stop the task.") && Steering.EndsTask("cancel everything") && !Steering.EndsTask("stop the music"),"Only words about the task stop it");
-                Assert(SteerTyped("stop") && steered.IsCancellationRequested && session==null && pendingTurns.Count==0,"Typed stop ends the task and its follow-ups");
             }
             using(var retractOwner=new CancellationTokenSource()){
                 session=retractOwner;State(2,"Acting");

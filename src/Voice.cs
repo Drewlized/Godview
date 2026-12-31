@@ -48,7 +48,7 @@ public sealed class Voice : IDisposable
             // rather than accumulating native model weights across settings changes.
             foreach(var previous in chosenModels.Values) previous.Dispose();
             chosenModels.Clear();
-            chosenModels[id]=chosen=WhisperFactory.FromPath(path,new WhisperFactoryOptions{UseGpu=false}); // The card has room for one model.
+            chosenModels[id]=chosen=WhisperFactory.FromPath(path);
         }
         return chosen;
     }
