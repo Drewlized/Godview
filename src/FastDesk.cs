@@ -277,6 +277,8 @@ public static partial class Desktop{
             "Ctrl+N" or "Ctrl+Shift+T" or "F12"=>BrowserKeyKind.Kept,
             "Ctrl+H" or "Ctrl+J" or "Ctrl+O" or "Ctrl+S" or "Ctrl+D" or "Ctrl+Shift+O" or "Ctrl+Shift+D" or "Ctrl+Shift+M" or "Ctrl+Shift+PageUp" or "Ctrl+Shift+PageDown" or "F7" or "Alt+F"=>BrowserKeyKind.Bar,
             "Ctrl+G" or "Ctrl+Shift+G" or "F3"=>BrowserKeyKind.Find,
+            // Firefox only: mute the tab, page details, reader view, all history, tab search. None of them loses anything.
+            "Ctrl+M" or "Ctrl+I" or "F9" or "Ctrl+Shift+H" or "Ctrl+Shift+A" when program=="firefox"=>BrowserKeyKind.Bar,
             _=>BrowserKeyKind.None};
         // The page would get the key. From then on it is asked about, as any other key.
         bool pageHasKeys;
@@ -291,13 +293,33 @@ public static partial class Desktop{
             }
             return false;
         }
+        // The address bar and the page under it. It never looks inside a page or a tab, so a long page takes no longer.
+        static (AutomationElement? Page,AutomationElement? Bar) BrowserParts(nint h){
+            var want=new CacheRequest{TreeScope=TreeScope.Element|TreeScope.Children};
+            foreach(var p in new[]{AutomationElement.ControlTypeProperty,AutomationElement.IsOffscreenProperty})want.Add(p);
+            var pages=new List<AutomationElement>();var fields=new List<AutomationElement>();
+            var left=new Queue<AutomationElement>([AutomationElement.FromHandle(h)]);
+            for(int i=0;left.Count>0 && i<300;i++)
+                foreach(AutomationElement a in left.Dequeue().GetUpdatedCache(want).CachedChildren){
+                    var kind=a.Cached.ControlType;
+                    if(kind==ControlType.Document){if(!a.Cached.IsOffscreen)pages.Add(a);}
+                    else if(kind==ControlType.Edit){if(!a.Cached.IsOffscreen)fields.Add(a);}
+                    else if(kind!=ControlType.TabItem && kind!=ControlType.Text && kind!=ControlType.Image)left.Enqueue(a);
+                }
+            foreach(var bar in fields)foreach(var page in pages)if(AddressField(h,page,bar,false))return (page,bar);
+            return (null,null);
+        }
         static bool ToAddressBar(nint h,CancellationToken token){
             if(InBrowserBar(h))return true;
             // Any page counts here, also a file or one of the browser's own.
-            if(MainDocument(AutomationElement.FromHandle(h)) is not {} page)return false;
-            var bar=AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),
-                new PropertyCondition(AutomationElement.IsOffscreenProperty,false))).Cast<AutomationElement>().FirstOrDefault(e=>AddressField(h,page,e,false));
-            if(bar==null)return false;
+            var (page,bar)=BrowserParts(h);
+            if(bar==null){
+                page=MainDocument(AutomationElement.FromHandle(h));
+                if(page==null)return false;
+                bar=AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),
+                    new PropertyCondition(AutomationElement.IsOffscreenProperty,false))).Cast<AutomationElement>().FirstOrDefault(e=>AddressField(h,page,e,false));
+            }
+            if(bar==null || page==null)return false;
             token.ThrowIfCancellationRequested();RequireFocus(h);
             bar.SetFocus();
             for(int i=0;i<15;i++){
@@ -388,7 +410,7 @@ public static partial class Desktop{
             if(target==null || !ReferenceEquals(target.Step,step) || target.At!=at || target.Window!=active)return false;
             string act=step.Do switch{KnownDo.Key=>"key",KnownDo.Fill=>"type",KnownDo.Double=>"double",KnownDo.Right=>"right",_=>"click"};
             if(host.Refuse?.Invoke(act,step.Do==KnownDo.Key?step.Key:at.Label,target.Text) is {} limit)throw new FastStop(limit);
-            bool near=false,sent=false;
+            bool near=false,sent=false,mouse=step.Do is KnownDo.Double or KnownDo.Right;
             using var clear=await host.Uncover(token).ConfigureAwait(false);
             await host.Checkpoint(token).ConfigureAwait(false);
             void Gate(bool dispatched){
@@ -420,6 +442,9 @@ public static partial class Desktop{
                         }:Gate,token);
                     }
                     else if(step.Do is KnownDo.Double or KnownDo.Right)MouseAct(target.Window,act,target.Id,"",token,Gate,target.View,host.RequireReady);
+                    else if(step.Do==KnownDo.Press && target.Menu && target.Above==null && SubmenuNeedsMouse(target.Window,target.Id)){
+                        mouse=true;OpenSubmenu(target.Window,target.Id,token,Gate,target.View,host.RequireReady);
+                    }
                     else if(target.Above!=null){
                         // Still the same one at the same place, right before it is chosen.
                         if(Above(step,at) is not {} still || !Automation.Compare(still,target.Above))throw Error("That control moved or changed, so I stopped.");
@@ -441,7 +466,7 @@ public static partial class Desktop{
             var after=measure();
             // The real mouse moved for these, and MouseAct watched the person itself.
             // Keys were measured when they were sent.
-            if(step.Do is not (KnownDo.Double or KnownDo.Right))idle.RequireInput(after,true);
+            if(!mouse)idle.RequireInput(after,true);
             idle=after;
             host.Did?.Invoke(Looking?"look":act,step.Do==KnownDo.Key?step.Key:at.Label,target.Text);
             return true;

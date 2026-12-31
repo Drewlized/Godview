@@ -146,6 +146,7 @@ internal static class SkillTrial{
         int Tabs(Scene s)=>s.Items.Count(i=>i.Kind=="TabItem");
         return p[0] switch{
             "new"=>now.Items.Any(i=>Named(i,v)) && !was.Items.Any(i=>Named(i,v)),
+            "tree"=>now.Items.Any(i=>i.Kind=="TreeItem" && Named(i,v)) && !was.Items.Any(i=>i.Kind=="TreeItem" && Named(i,v)),
             "on"=>now.Items.Any(i=>Named(i,v) && (i.State.Contains("[On]") || i.State.Contains("[Selected]"))),
             "off"=>now.Items.Any(i=>Named(i,v)) && !now.Items.Any(i=>Named(i,v) && (i.State.Contains("[On]") || i.State.Contains("[Selected]"))),
             "value"=>now.Items.Any(i=>Named(i,v.Split('=')[0]) && i.State.Contains("="+v.Split('=',2)[1],StringComparison.OrdinalIgnoreCase)),
@@ -187,8 +188,9 @@ internal static class SkillTrial{
     }
     static int profile;static bool drawn;
     static string Url(string page)=>"file:///"+Path.Combine(Files,page).Replace('\\','/');
-    static readonly Dictionary<string,string> process=new(){["chrome"]="chrome",["edge"]="msedge",["explorer"]="explorer",["settings"]="systemsettings",["obs"]="obs64",["youtube"]="chrome"};
+    static readonly Dictionary<string,string> process=new(){["chrome"]="chrome",["edge"]="msedge",["explorer"]="explorer",["settings"]="systemsettings",["obs"]="obs64",["youtube"]="chrome",["firefox"]="firefox",["vlc"]="vlc"};
 
+    static IEnumerable<string> pagesOf(int count)=>Enumerable.Range(1,count).Select(i=>"\""+Url($"page{i}.html")+"\"");
     static nint Open(Row row){
         string name=process[row.App],first=row.Setup.Split(' ')[0];
         nint h;
@@ -200,6 +202,20 @@ internal static class SkillTrial{
             using(Process.Start(new ProcessStartInfo(name+".exe","--no-first-run --no-default-browser-check --disable-features=msEdgeSidebarV2 --force-renderer-accessibility --window-position=0,0 --window-size=1000,700 --user-data-dir=\""+data+"\" "+string.Join(" ",pages)){UseShellExecute=true})){}
             h=Wait(name,"Page one",[]);
             Thread.Sleep(1800);
+        }else if(row.App=="firefox"){
+            CloseAll(name);
+            string data=Path.GetFullPath($"firefox-{++profile}");Directory.CreateDirectory(data);
+            // Only the pages of a first start are answered already.
+            File.WriteAllLines(Path.Combine(data,"user.js"),["user_pref(\"browser.aboutwelcome.enabled\", false);","user_pref(\"browser.shell.checkDefaultBrowser\", false);","user_pref(\"datareporting.policy.dataSubmissionEnabled\", false);","user_pref(\"termsofuse.bypassNotification\", true);","user_pref(\"browser.startup.homepage_override.mstone\", \"ignore\");","user_pref(\"app.update.enabled\", false);","user_pref(\"browser.tabs.closeWindowWithLastTab\", false);"]);
+            using(Process.Start(new ProcessStartInfo(Environment.ExpandEnvironmentVariables(@"%ProgramFiles%\Mozilla Firefox\firefox.exe"),"--no-remote --profile \""+data+"\" "+string.Join(' ',pagesOf(int.Parse(first)))){UseShellExecute=true})){}
+            h=Wait(name,"Page one",[],40000);
+            SetWindowPos(h,0,0,0,1000,700,4);Thread.Sleep(2500);
+        }else if(row.App=="vlc"){
+            CloseAll(name);
+            string file=Environment.ExpandEnvironmentVariables(@"%ProgramFiles%\VideoLAN\VLC\vlc.exe");
+            string media=first=="-"?"":" --repeat \""+Path.Combine(Files,first)+"\"";
+            using(Process.Start(new ProcessStartInfo(file,"--no-qt-privacy-ask --no-qt-updates-notif --no-qt-video-autoresize"+media){UseShellExecute=true})){}
+            h=Wait(name,"VLC media player$",[],40000);Thread.Sleep(first=="-"?1200:2500);
         }else if(row.App=="youtube"){
             CloseAll(name);
             string data=Path.GetFullPath($"youtube-{++profile}"),page=first=="home"?"https://www.youtube.com/":"https://www.youtube.com/watch?v=aqz-KE-bpKQ";

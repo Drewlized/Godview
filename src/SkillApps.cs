@@ -39,6 +39,8 @@ internal static class SkillApps
         new("teams","Teams","(?:microsoft |ms )?teams",["ms-teams","teams"],@"^teams\.(?:microsoft|live)\.com(?:/|$)|^teams\.cloud\.microsoft(?:/|$)","Microsoft Teams"),
         new("chrome","Chrome","(?:google )?chrome",["chrome"],null,"Google Chrome"),
         new("edge","Edge","(?:microsoft |ms )?edge",["msedge"],null,"Microsoft Edge"),
+        new("firefox","Firefox","(?:mozilla )?firefox|fire fox",["firefox"],null,"Firefox"),
+        new("vlc","VLC","vlc(?: media)?(?: player)?|v l c",["vlc"],null,"VLC media player"),
         new("photoshop","Photoshop","(?:adobe )?photoshop|photo shop",["photoshop"],null,"Adobe Photoshop"),
         new("illustrator","Illustrator","(?:adobe )?illustrator",["illustrator"],null,"Adobe Illustrator"),
         new("premiere","Premiere Pro","(?:adobe )?premiere pro|adobe premiere",["adobe premiere pro","adobe premiere"],null,"Adobe Premiere Pro"),

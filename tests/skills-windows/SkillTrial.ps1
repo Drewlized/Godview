@@ -19,6 +19,12 @@ if($Plan -like 'obs*'){
     $null=New-Item -ItemType Directory -Force "$env:APPDATA/obs-studio"
     foreach($f in 'global.ini','user.ini'){Set-Content "$env:APPDATA/obs-studio/$f" "[General]`nFirstRun=true`nEnableAutoUpdates=false"}
 }
+if($Plan -eq 'vlc'){
+    winget install --id VideoLAN.VLC --exact --source winget --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Select-Object -Last 3
+}
+if($Plan -eq 'firefox' -and !(Test-Path "$env:ProgramFiles/Mozilla Firefox/firefox.exe")){
+    winget install --id Mozilla.Firefox --exact --source winget --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Select-Object -Last 3
+}
 # A larger display, so that no window reaches below its edge.
 try{Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop}catch{"The display stays as it is: $_"}
 Add-Type -AssemblyName System.Windows.Forms;"Display $([Windows.Forms.Screen]::PrimaryScreen.Bounds)"
@@ -35,6 +41,15 @@ for($i=1;$i -le 9;$i++){Set-Content -Encoding utf8 "$files/page$i.html" @"
 <div id=bar><p id=z></p><p id=l></p><p id=s>at the top</p></div><h1>Page $($names[$i-1])</h1><p>Pancakes with milk. Pancakes with syrup. Pancakes again.</p><p><a id=a href="page$(($i % 9)+1).html">Onward</a></p>
 <script>const n=(+sessionStorage.n||0)+1;sessionStorage.n=n;l.textContent='loaded '+n;const f=()=>z.textContent='zoom '+Math.round(devicePixelRatio*100);f();onresize=f;onscroll=()=>s.textContent=scrollY<5?'at the top':scrollY+innerHeight>document.documentElement.scrollHeight-5?'at the bottom':'between';a.focus()</script></html>
 "@}
+if($Plan -eq 'vlc'){
+    # A made-up video of moving grey and a quiet made-up tone, five minutes each.
+    $s=[IO.File]::Create("$files/clip.y4m");$b=[Text.Encoding]::ASCII.GetBytes("YUV4MPEG2 W160 H120 F5:1 Ip A1:1 C420jpeg`n");$s.Write($b,0,$b.Length)
+    $f=[Text.Encoding]::ASCII.GetBytes("FRAME`n");$half=[byte[]]::new(9600);[Array]::Fill($half,[byte]128)
+    for($i=0;$i -lt 1500;$i++){$y=[byte[]]::new(19200);[Array]::Fill($y,[byte](40+$i%160));$s.Write($f,0,6);$s.Write($y,0,19200);$s.Write($half,0,9600)};$s.Close()
+    $n=8000*300;$w=[IO.BinaryWriter]::new([IO.File]::Create("$files/tone.wav"))
+    $w.Write([Text.Encoding]::ASCII.GetBytes('RIFF'));$w.Write([int](36+$n));$w.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt '));$w.Write(16);$w.Write([int16]1);$w.Write([int16]1);$w.Write(8000);$w.Write(8000);$w.Write([int16]1);$w.Write([int16]8);$w.Write([Text.Encoding]::ASCII.GetBytes('data'));$w.Write([int]$n)
+    $second=[byte[]](0..7999|ForEach-Object{128+[int](20*[Math]::Sin($_*0.35))});for($i=0;$i -lt 300;$i++){$w.Write($second)};$w.Close()
+}
 $env:SKILL_PLAN="$PSScriptRoot/$Plan.tsv";$env:SKILL_FILES=$files;$env:ORBIT_SKILLS='1';$env:SKILL_SHOW=if($Show){'1'}else{'0'}
 Push-Location $out
 try{

@@ -405,7 +405,7 @@
       ],
       "steps": [
         {"do": "press", "name": ["More options", "See more"], "role": "Button", "then": {"see": ["Properties"]}},
-        {"do": "press", "name": ["Properties"], "role": "Button", "then": {"see": ["General"]}}
+        {"do": "press", "name": ["Properties"], "role": "Button", "then": {"title": ["Properties"]}}
       ],
       "how": "Select it and press Alt+Enter, or choose the three dots, Properties.",
       "source": "keys",
