@@ -356,13 +356,19 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     moment.Renew();Check(!Late(),"after a yes they are not");Sleep(30_000);Check(!Late(),"a short sleep changes nothing");Sleep(40_000);Check(Late() && !moment.Stepped,"sleeps add up");
     moment.Step();Check(moment.Stepped,"a step was done");moment.Begin(6,true);Check(!Late() && !moment.Stepped,"a new request starts clean");
     moment.Hear(7,true);Sleep(600_000);moment.Hear(7,true);moment.Begin(7,true);Check(!Late(),"new first words after a sleep are new");
-    Sleep(600_000);moment.End();Check(!Late() && moment.At(true,true)==null,"without a request nothing is late");
+    moment.Begin(8,false);long? first=moment.At(true,false);moment.End();Sleep(600_000);moment.Begin(8,true,first);Check(Late(),"a later part of a sentence is as old as the sentence");
+    moment.Begin(9,false);Sleep(600_000);moment.End();Check(!Late() && moment.At(true,true)==null,"without a request nothing is late");
     moment.Renew();Check(moment.At(true,true)==null,"and a late resume makes none");
 
     // An engine that can't read ahead isn't asked all day.
     brain.Rules=()=>[(EngineSlots.Router,"r")];await Card();await Task.Delay(300);brain.Release();Engine.Behave("refuse");asked=Engine.Asked;await brain.Prepare();await Task.Delay(300);
     for(int i=0;i<4;i++){await Ask();await Task.Delay(1700);}
-    Check(Engine.Asked==asked+6,"two failed readings are enough for one engine, "+(Engine.Asked-asked));Engine.Behave("ok");brain.Rules=null;
+    Check(Engine.Asked==asked+6,"two failed readings are enough for one engine, "+(Engine.Asked-asked));Engine.Behave("ok");
+    await Card();await Task.Delay(1900);brain.Release();asked=Engine.Asked;Engine.Behave("refuse, then ok");await brain.Prepare();
+    Check(await Soon(()=>Engine.Asked==asked+3),"after one failed reading the rules are read again, before anybody asks, "+(Engine.Asked-asked));brain.Rules=null;
+    await Card();Brain.AgainMs=300;brain.Listening=()=>true;GraphicsGuard.Pause.Report(Bad);await Soon(()=>brain.Ready);before=Loads();Engine.Behave("fail to load");Engine.End();
+    await Soon(()=>Loads()==before+1);Engine.Behave("ok");Check(await Soon(()=>brain.Ready) && Loads()==before+2,"a lost engine that fails to start once is started again, "+(Loads()-before));
+    await Card();
 
     // A short rest after three failures.
     GraphicsGuard.Pause.Report(Bad);for(int i=0;i<80;i++)GraphicsGuard.Pause.Report(Bad);
