@@ -1,0 +1,86 @@
+# what is taken (kind, what is meant, language), a tab, the sentence. "-" is for the other routes.
+Sum This	summarize this
+Sum This	can you sum this up for me please
+Sum Whole	summarize this page
+Sum Whole	summarize the whole document in three sentences
+Sum Whole	give me a quick summary of this article
+Sum Whole	tldr
+Sum Whole	what are the main points of this pdf
+Sum Whole	what's this page about
+Sum Whole	what does this letter say
+Sum Whole Spanish	summarize this page in Spanish
+Sum Whole	give me the gist of this contract in simple words
+Sum Piece	summarize this paragraph
+Sum Marked	summarize what I selected
+Sum This ?	what does this say
+Sum This ?	what is this about
+Aloud This ?	read it to me
+Aloud This	read this out loud
+Aloud Whole	read this page to me
+Aloud Whole	can you read me the article
+Aloud Whole	read the whole document from the beginning
+Aloud Whole	read me what's on the screen
+Aloud Piece	read this paragraph to me
+Translate Whole	translate this page
+Translate Whole Spanish	translate this page into Spanish
+Translate This English	translate this to English for me
+Translate This	translate this
+Translate Marked German	translate the selected text to German
+Translate Whole French	what does this email say in French
+Translate Whole English	read this page to me in English
+Explain Whole	explain this document to me like I'm five
+Explain This	explain this
+Explain Whole	i don't understand this contract
+Explain Piece	explain this paragraph in simple words
+Error This	explain this error
+Error This	what does this error mean
+Error This	what's this error message about
+Error This	why am I getting this error
+Error This	how do I fix this error
+Error This	what does that warning mean
+Find Whole	what does this contract say about refunds
+Find Whole	does this page mention parking
+Find Whole	is there anything in this document about late fees
+Find Whole ?	according to this article, who won the race
+Find Whole ?	when does the lease end according to this document
+More Whole	read on
+More Whole	translate the rest
+More Whole	keep reading
+More Whole	go on
+# another job in it, or a thing without text
+-	summarize this page and put it in a note
+-	summarize this video
+-	summarize our conversation
+-	translate this page and send it to Anna
+-	read my emails
+-	read this email and reply to it
+-	translate good morning to Spanish
+-	translate this: good morning
+-	how do you say good morning in Spanish
+-	explain gravity
+-	explain how to cook rice
+-	read the news
+-	read me a story
+-	don't read this to me
+-	what does this button do
+-	how many pages are in this document
+-	how do I add a table in this document
+-	what's wrong in this document
+-	who is mentioned in the document
+-	open this page
+-	turn this into a table
+-	translate this page every time
+-	make a summary of this document in a new Word document
+-	change this to Spanish keyboard
+-	put this in the bin
+-	what is this
+-	what time is it
+-	I read this page to my son yesterday
+-	summarize this whenever I open it
+-	close this error
+Explain This	what does this mean
+-	next one please
+-	go ahead
+-	next
+More Whole	next part
+Find Whole ?	according to this contract, how can the tenant end the lease early

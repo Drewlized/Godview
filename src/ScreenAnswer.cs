@@ -98,6 +98,8 @@ public partial class Popup
     bool AnswerEarly(string words,CancellationToken token){
         string q=AssistantAddress.Body(words);
         if(check || !Live || standby || session!=null || mode==4 || attach!=0 || !brain.Ready || brain.Profile=="Gaming" || !AsksAboutScreen(q))return false;
+        // The whole page is read for these, and that begins when the sentence is complete.
+        if(ReadRequest.On && ReadRequest.Read(q) is {Sure:true})return false;
         var window=AskedWindow(q,Desktop.TargetOrSeen(previous),spokenPoint);
         if(window==0)return false;
         string key=LivePlanner.Key(q);

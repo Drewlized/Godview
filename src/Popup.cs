@@ -1087,6 +1087,10 @@ public partial class Popup : Window
             else if(!check && !conversationOnly && request==0 && await SourceTurn(originalRequest,target,token) is string sourceAnswer){
                 answer=sourceAnswer;TraceStep("other window");
             }
+            // The whole page or document, also what is further down than the window shows.
+            else if(ReadRequest.On && !check && !fieldMode && !conversationOnly && request==0 && await ReadTurn(q,mine?null:originalRequest,target,point,token) is {} fromPage){
+                DropEarlyAnswer();answer=fromPage.Text;read=fromPage.Speak;TraceStep("read the page");
+            }
             // In a call or in OBS the program's own switch for the microphone, before the one that silences it for every program.
             else if(!check && !conversationOnly && request==0 && Navigate.IsChecked==true && SwitchPair.Read(q) is {Mic:true} && await Task.Run(()=>MuteMixup.HasOwnMic(Desktop.ProcessOf(target)),token) &&
                     !Intent.IsDiscussion(q) && await SwitchTurn(q,target,token,traceId) is string ownMic){

@@ -309,7 +309,7 @@ public static partial class Desktop
         return $"I made {did.Count} of {plan.Changes.Length} changes. Then this app stopped taking them. Say “undo that” to put them back.";
     }
     // Unsaved marks and counts of new messages come and go.
-    static string TitleOf(IntPtr h)=>Regex.Replace(Name(h),@"^(?:[*●•]\s*|\(\d+\+?\)\s*)+","").Trim();
+    internal static string TitleOf(IntPtr h)=>Regex.Replace(Name(h),@"^(?:[*●•]\s*|\(\d+\+?\)\s*)+","").Trim();
     static void Remember(TextSpot spot,string before,string after,List<TextStep> did,bool plain){
         string title=TitleOf(spot.Window);
         UndoLog.Add(new("text","the change to your text",Before:before,After:after){Back=ct=>Task.Run(()=>{

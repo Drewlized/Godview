@@ -1,0 +1,4 @@
+Couldn't save report.docx
+There is not enough free space on drive D: to save this file. 212 MB are needed, 35 MB are free.
+Retry
+Cancel
