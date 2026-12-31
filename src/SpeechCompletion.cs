@@ -145,6 +145,7 @@ public partial class Popup{
     partial void SettleEarly(string? finished);
     /// <summary>True when the last two minutes say what these words are about. See Conversation.</summary>
     partial void Remembered(string words,ref bool known);
+    partial void FixesPress(string words,ref bool fixes);
     static bool NewScreen(string words,string prior){const string screen=@"(?i)\b(?:screen|monitor|display)\b|\bon (?:youtube|google)\W*$";return Regex.IsMatch(words,screen) && !Regex.IsMatch(prior,screen);}
     partial void DropLateWindowsAnswer(long spokenAt);
     partial void AnswerWindowsTurn(string words,ref string prior);
@@ -194,6 +195,9 @@ public partial class Popup{
         // After "open Notepad" it is about the window. "Open the second monitor" is never meant.
         // Asked only when it matters, because it looks at the open windows.
         bool known=false;if(!active && turn.Kind is SpokenRepair.Kind.Unclear or SpokenRepair.Kind.Replace)Remembered(words,ref known);
+        // "No, not that" and "I meant the other one" after a press: the words are kept, because they say what was wrong.
+        bool fixes=false;if(!active && !answering && !asks)FixesPress(words,ref fixes);
+        if(fixes)turn=new(SpokenRepair.Kind.Same,words);
         if(known && !active && (turn.Kind==SpokenRepair.Kind.Unclear || turn.Kind==SpokenRepair.Kind.Replace && NewScreen(words,prior)))turn=new(SpokenRepair.Kind.Same,words);
         switch(turn.Kind){
             // A retraction without a replacement must never become a new request.

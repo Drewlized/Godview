@@ -736,6 +736,17 @@ public partial class Popup : Window
             }
             windowsAsked=windowsAsked with{Job=null};
             if(pageCheck && jobFirst && !RoutineOwns(token) && await OnlyPage())return;
+            // A correction of the request before it, and words that were corrected once. What comes out is a request like any other, with every check.
+            learnNow=null;
+            if(!check && !fieldMode && !conversationOnly && request==0 && !mine && due==null && guess==null && pick==null && !RoutineOwns(token)){
+                var (right,learnReply)=await LearnTurn(q,target,windowsAsked,token);
+                if(session!=current)return;
+                if(learnReply!=null){
+                    predictions.Reset();TraceStep("correction");
+                    Thread(q,learnReply);if(Live)Caption(learnReply);return;
+                }
+                if(right!=null){predictions.Reset();TraceStep("corrected request");asSaid.Begin(turn,null);text=q=right;}
+            }
             // "Work out 18 percent of 64 and write it in Notepad" is one job. Taken apart, its second half would not know what "it" is.
             var writeDown=!mine && due==null && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q)?WriteJob(q):null;
             bool across=writeDown==null && !mine && request==0 && AcrossTakes(q,target);
@@ -1593,6 +1604,7 @@ public partial class Popup : Window
             if(mine){answer=PartAnswered(answer,answer.StartsWith("Stopped · ",StringComparison.Ordinal),ref read);partList=null;}
             else if(answer.StartsWith("Stopped · ",StringComparison.Ordinal) && request==0 && !conversationOnly)answer=Suggest(q,target,answer)??answer;
             TraceStep("response");if(answer.StartsWith("Stopped · ",StringComparison.Ordinal))TraceStep("answer · stopped");else if(answer.EndsWith('?'))TraceStep("answer · question");bool proven=false;BarProof(answer,ref proven);answer=AnswerLeak.Without(answer,q,true);if(brain.PlainAnswer!=answer)answer=PlainAnswer.Of(answer,q);Thread(q,ForCall(WithDelay(answer),read));EndWhy(done.StartsWith("Stopped · ",StringComparison.Ordinal));HistoryEnded(traceId);BarAnswers(answer,proven);
+            string learnedNote=await LearnFrom(q,follow,target,done,token);if(learnedNote!=""){answer+=learnedNote;Thread(q,answer);}
             if(recalling){recalling=false;RememberTurn(q,follow,windowsAsked,target,done);}
             OfferClick(answer);
             if(!onlySuggested && Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate){recent=PictureClaims.Kept(q,answer);recentPlain=brain.PlainAnswer==answer;}
@@ -1650,6 +1662,7 @@ public partial class Popup : Window
         finally
         {
             HistoryEnded(traceId);
+            LearnMissed(current.IsCancellationRequested);
             if(recalling){if(!replyActed && text!=null && Wonders(text))KeepQuestion(text,Now);else if(text!=null && !current.IsCancellationRequested && NamedIn(text) is {Length:>0} failed)conversation.Missed(failed,Now);else conversation.Lost(Now);} // It stopped part way.
             if(session==current)
             {

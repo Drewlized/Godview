@@ -1003,7 +1003,9 @@ public partial class Popup
             if(final){moment.Renew();pausedTask.TrySetResult();pausedTask=null;Caption("Resuming");heard="";DropDraft();}return;
         }
         bool pauseRequest=Regex.IsMatch(cmd,@"^(?:(?:no|actually)[, ]+)?(?:wait|hold on|stop talking|quiet|be quiet|pause|that's wrong|wrong one)$");
-        if(pauseRequest && (cmd!="pause" || mode==3 && !Desktop.Name(previous).Contains("YouTube",StringComparison.OrdinalIgnoreCase)) && final){
+        // "Wrong one" right after a press says what was wrong. It isn't only a pause.
+        bool fixesPress=false;if(pauseRequest && final && mode!=2)FixesPress(words,ref fixesPress);
+        if(pauseRequest && !fixesPress && (cmd!="pause" || mode==3 && !Desktop.Name(previous).Contains("YouTube",StringComparison.OrdinalIgnoreCase)) && final){
             TakeBackSpeech();State(1,"Listening");earlyDone="";phrase++;Caption("Listening…");return;
         }
         if((final?IsMine(words,samples):IsEcho(words)) && !Intent.MicCheck(words) && !StopWords(words) && !Regex.IsMatch(words,@"(?i)^(?:hey )?(?:drew )?orbit\b")){if(final){Flow(phrase,"echo skipped");EchoNote(words,phrase);heard="";phrase++;predictions.Reset();DropDraft();}return;}

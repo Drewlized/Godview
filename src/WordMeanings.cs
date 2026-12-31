@@ -42,6 +42,10 @@ internal static class WordMeanings
         return Row(w) is {} row && !row.Contains('\t')?$"{(w[0] is 'a' or 'e' or 'i' or 'o' or 'u'?"An":"A")} {w} is {row[1..]}.":null;
     }
 
+    /// <summary>A word of everyday language. Names of people and places are in the list too, with a year or a country, and don't count.</summary>
+    internal static bool Ordinary(string word)=>Regex.IsMatch(word,"^[a-z]+$",Opt) && word.ToLowerInvariant() is var w && new[]{w,Regex.Replace(w,"(?:s|ed|ing|d|er)$",""),Regex.Replace(w,"ing$","e")}.Any(x=>x.Length>1 && Row(x) is {} row &&
+        !Regex.IsMatch(row.Split('\t')[0],@"\b1[0-9]{3}\b|\bborn\b|^n(?:(?:the|a|an) )?(?:[A-Z][a-z]+ )+(?:\w+ )*(?:who|writer|poet|painter|composer|physicist|chemist|psychiatrist|philosopher|statesman|politician|actor|actress|singer)\b|\b(?:city|town|river|country|state) (?:in|of)\b",RegexOptions.CultureInvariant));
+
     static string? Row(string word)
     {
         var data=list.Value.AsSpan();var key=Encoding.ASCII.GetBytes(word+"\t");

@@ -5,7 +5,7 @@ namespace DrewOrbit;
 
 // These are off until the person turns them on, in Settings. Each has a small file that exists only while it is on.
 internal static class NewParts{
-    internal static bool Watch,Routines,Jobs,Layouts;
+    internal static bool Watch,Routines,Jobs,Layouts,LearnsFromMistakes;
     static string folder="";
     static string Of(string name)=>Path.Combine(folder,name+".txt");
     internal static void Load(string where){
@@ -16,6 +16,7 @@ internal static class NewParts{
         JustHappened.Mine.On=LiveScreen.On && File.Exists(Of("what-just-happened"));
         Office.Microsoft|=File.Exists(Of("word-and-powerpoint"));
         Office.Google|=File.Exists(Of("google-sheets"));
+        LearnsFromMistakes=File.Exists(Of("learn-from-corrections"));
         // This one is on until somebody switches it off.
         Office.Libre&=!File.Exists(Of("libreoffice-off"));
     }
@@ -26,6 +27,7 @@ internal static class NewParts{
             Keep("before-and-after",BeforeAfter.On);Keep("mouse-and-longer-jobs",LongerJobs.On);
             Keep("word-and-powerpoint",Office.Microsoft);Keep("libreoffice-off",!Office.Libre);Keep("google-sheets",Office.Google);
             if(LiveScreen.On)Keep("what-just-happened",JustHappened.Mine.On);
+            Keep("learn-from-corrections",LearnsFromMistakes);
             return true;
         }catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){return false;}
     }
@@ -62,6 +64,11 @@ public partial class Popup{
             JustHappenedSwitch.Visibility=System.Windows.Visibility.Visible;
             Add("Remember the last 30 seconds","Say “what did that pop-up say?”. It keeps only words of the front window, in memory while the mic is on. Nothing is saved or sent. No private windows.","(?:the )?last (?:30|thirty) seconds|what just happened|remember(?:ing)? pop ?ups?",JustHappenedSwitch);
         }
+        NewAbilities.Add(new("Learn from corrections","Say “no, I meant the other one” and it does the right thing, and next time too. It keeps only your short request, the program and the button, encrypted on this PC.",
+            "learn(?:ing)? from (?:my )?(?:corrections|mistakes)|(?:remember(?:ing)?|keep(?:ing)?) (?:my )?corrections",()=>NewParts.LearnsFromMistakes,on=>{
+                NewParts.LearnsFromMistakes=on;learnLast=null;learnedNow=null;
+                if(!NewParts.Save())Caption("That could not be saved. It counts until Godview closes.");
+            }));
         void Add(string name,string sentence,string words,System.Windows.Controls.CheckBox box)=>
             NewAbilities.Add(new(name,sentence,words,()=>box.IsChecked==true,on=>box.IsChecked=on));
         void Switch(System.Windows.Controls.CheckBox box,bool on,Action<bool> set){

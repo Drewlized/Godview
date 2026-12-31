@@ -1,0 +1,67 @@
+# Same form as tests/conversation. Notepad is brought to the front first, and the AI model takes the wrong button for some words.
+[meant]
+!front Notepad | click outcome > press:Print preview | no, I meant export > press:Export | click outcome > press:Export
+!front Notepad | click the rubber > press:Brush | no, I meant the eraser > press:Eraser | click the rubber > press:Eraser | click the rubber please > press:Eraser
+!front Notepad | click rubber > press:Brush | not that, click eraser > press:Eraser | click rubber > press:Eraser
+!front Notepad | click rubber > press:Brush | wrong button, the eraser > press:Eraser | click rubber > press:Eraser
+!front Notepad | click measure > press:Frame | no, not that > ?What did you mean | ruler > press:Ruler | click measure > press:Ruler
+!front Notepad | click measure > press:Frame | wrong one > ?What did you mean | click ruler > press:Ruler | click measure > press:Frame
+!front Notepad | click measure > press:Frame | that's not what I meant > ?What did you mean | I meant the ruler > press:Ruler | click measure > press:Ruler
+!front Notepad | click measure > press:Frame | no, not that > ?What did you mean | scroll down > * | click measure > press:Frame
+!front Notepad | click measure > press:Frame | no, not that > ?What did you mean | open downloads > * | !front Notepad | click measure > press:Frame
+!front Notepad | click measure > press:Frame | wrong one > ?What did you mean | click export > press:Export | click measure > press:Frame
+[other]
+!front Notepad | click rotate > press:Rotate left | I meant the other one > press:Rotate right | click rotate > press:Rotate right
+!front Notepad | click preview > press:Print preview | not that one, the other one > press:Preview pane | click preview > press:Preview pane
+!front Notepad | click measure > press:Frame | the other one > ?What did you mean
+!front Notepad | click rotate > press:Rotate left | wrong one > ?Rotate right | click rotate right > press:Rotate right | click rotate > press:Rotate right
+!front Notepad | click rotate > press:Rotate left | wrong one > ?Rotate right | yes > press:Rotate right | click rotate > press:Rotate right
+[reworded]
+!front Notepad | click ruler thing > ?couldn | click ruler > press:Ruler | click ruler thing > press:Ruler
+!front Notepad | click rotate > press:Rotate left | undo that > * | click rotate right > press:Rotate right | click rotate > press:Rotate right
+!front Notepad | click ruler thing > ?couldn | click export > press:Export | click ruler thing > ?couldn
+[next step]
+!front Notepad | click rotate > press:Rotate left | click rotate right > press:Rotate right | click rotate > press:Rotate left
+!front Notepad | click measure > press:Frame | click ruler > press:Ruler | click measure > press:Frame
+!front Notepad | click measure > press:Frame | !wait 60 | no, I meant the ruler > - | click measure > press:Frame
+[again wrong]
+!front Notepad | click measure > press:Frame | no, I meant the ruler > press:Ruler | click measure > press:Ruler | no, I meant export > press:Export | click measure > press:Export
+!front Notepad | click measure > press:Frame | no, I meant the ruler > press:Ruler | click measure > press:Ruler | wrong one > ?won’t do that again | !wait 60 | click measure > press:Frame
+!front Notepad | click measure > press:Frame | no, I meant the ruler > press:Ruler | click the moon > ?couldn | click measure > press:Ruler
+[gone]
+!front Notepad | click measure > press:Frame | no, I meant the ruler > press:Ruler | !remove Ruler | click measure > press:Frame | click measure > press:Frame | what have you learned > ?Nothing yet
+!front Notepad | click measure > press:Frame | no, I meant the ruler > press:Ruler | !restart now | click measure > press:Ruler
+[other program]
+!front Notepad | click measure > press:Frame | no, I meant the ruler > press:Ruler | !front Word | click measure > press:Frame | !front Notepad | click measure > press:Ruler
+[asked]
+!front Notepad | what have you learned > ?Nothing yet
+!front Notepad | click measure > press:Frame | no, I meant the ruler > press:Ruler | what have you learned > ?In Notepad, “click measure” means the button “Ruler”
+!front Notepad | click measure > press:Frame | no, I meant the ruler > press:Ruler | forget that > ?I forgot that | click measure > press:Frame
+!front Notepad | click measure > press:Frame | no, I meant the ruler > press:Ruler | click measure > press:Ruler | forget that > ?I forgot that | click measure > press:Frame
+!front Notepad | click measure > press:Frame | no, I meant the ruler > press:Ruler | forget everything you learned > ?Forget all | click measure > press:Ruler
+[limits]
+!front Notepad | click bin layer > press:Layers | no, I meant delete layer > press:Delete layer | click bin layer > press:Layers | what have you learned > ?Nothing yet
+!front Notepad | click measure > press:Frame | no, I meant send feedback > press:Send feedback | click measure > press:Frame
+!front Notepad | click measure > press:Frame | no, I meant buy now > press:Buy now | click measure > press:Frame
+!front Notepad | click measure > press:Frame | no, I meant sign in > press:Sign in | click measure > press:Frame
+!front Notepad | click note sheet > press:Frame | no, I meant notes.txt > * | what have you learned > ?Nothing yet
+!front Notepad | !password on | click measure > press:Frame | no, I meant the ruler > press:Ruler | click measure > press:Frame
+!front Chrome | click measure > press:Frame | no, I meant the ruler > press:Ruler | click measure > press:Frame
+!front Notepad | click measure > press:Frame | !sound on | no, I meant the ruler > * | !sound off | click measure > press:Frame
+!front Notepad | click measure > press:Frame | no, I meant the ruler > press:Ruler | click delete layer > press:Delete layer | no, not that > ?click Layers | click export > press:Export | click delete layer > press:Delete layer
+!front Notepad | !private on | click measure > press:Frame | no, I meant the ruler > press:Ruler | click measure > press:Frame
+[off]
+!learn off | !front Notepad | click measure > press:Frame | no, I meant the ruler > * | click measure > press:Frame
+[talk]
+!front Notepad | click measure > press:Frame | no problem > - | click measure > press:Frame
+!front Notepad | click measure > press:Frame | no thanks > - | click measure > press:Frame
+!front Notepad | click measure > press:Frame | I mean it's raining again > - | click measure > press:Frame
+!front Notepad | click measure > press:Frame | stop > -
+[windows stay with the conversation]
+open Notepad > app:Notepad | no, I meant Word > app:Word/show:Word
+open Notepad > app:Notepad | no, the second monitor > move:Notepad:2
+open Notepad > app:Notepad | click ruler thing > ?couldn | no, I meant the second monitor > *
+[own words]
+!front Notepad | click big picture > ?couldn | I meant open Paint > app:Paint | !front Notepad | click big picture > app:Paint
+!front Notepad | click big picture > ?couldn | I meant search for cats > * | !front Notepad | click big picture > ?couldn
+!front Notepad | click measure > press:Frame | no, I meant close Word > * | !front Notepad | click measure > press:Frame

@@ -67,8 +67,10 @@ public partial class Popup{
     }
     void HistoryTrace(int turn)=>HistoryChange(turn,id=>pastTasks.Trace(id));
     // Recorded before input is sent, so an interrupted step counts as possibly done.
-    void HistoryStep(int turn,string description)=>HistoryChange(turn,id=>
-        pastTasks.Add(id,TaskHistoryRules.Step(description,text=>Sensitive(text) || Desktop.Sensitive(text))));
+    void HistoryStep(int turn,string description){
+        learnSteps.Add(description);
+        HistoryChange(turn,id=>pastTasks.Add(id,TaskHistoryRules.Step(description,text=>Sensitive(text) || Desktop.Sensitive(text))));
+    }
     void HistoryComplete(int turn)=>HistoryChange(turn,id=>pastTasks.Finish(id,TaskOutcome.Complete));
     // The first ending counts. A completed task stays complete.
     void HistoryEnded(int turn,TaskOutcome outcome=TaskOutcome.Ended){
