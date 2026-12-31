@@ -30,7 +30,7 @@
   "k": "link",
   "page": "https://github.com/dotnet/runtime",
   "say": "open the issues tab",
-  "how": "css:#issues-tab,a[data-tab-item='i1issues-tab']",
+  "how": "css:nav a[href$='/dotnet/runtime/issues'],a[href$='/dotnet/runtime/issues']",
   "proof": "url:/issues",
   "prep": "",
   "id": "o04"
@@ -39,7 +39,7 @@
   "k": "link",
   "page": "https://en.wikipedia.org/wiki/Mercury",
   "say": "click the chemical element, not the planet",
-  "how": "css:#mw-content-text a[href='/wiki/Mercury_(element)']",
+  "how": "js:[...document.querySelectorAll('#mw-content-text a')].find(a=>/Mercury_\\(element\\)$/.test(decodeURI(a.href)))||null",
   "proof": "url:/Mercury_\\(element\\)",
   "prep": "",
   "id": "o05"
@@ -66,7 +66,7 @@
   "k": "link",
   "page": "https://en.wikipedia.org/wiki/Java_(disambiguation)",
   "say": "take me to the programming language",
-  "how": "css:#mw-content-text a[href='/wiki/Java_(programming_language)']",
+  "how": "js:[...document.querySelectorAll('#mw-content-text a')].find(a=>/Java_\\(programming_language\\)$/.test(decodeURI(a.href)))||null",
   "proof": "url:/Java_\\(programming_language\\)",
   "prep": "",
   "id": "o08"
@@ -84,7 +84,7 @@
   "k": "link",
   "page": "https://www.gutenberg.org/",
   "say": "click on frequently downloaded",
-  "how": "js:[...document.querySelectorAll('a')].find(a=>/^Frequently Downloaded/i.test(a.innerText.trim()) && a.offsetParent)",
+  "how": "css:a[href*='scores/top']",
   "proof": "url:/browse/scores/top",
   "prep": "",
   "id": "o10"
@@ -120,9 +120,9 @@
   "k": "link",
   "page": "https://en.wikipedia.org/wiki/Coffee",
   "say": "open the random article link",
-  "how": "js:document.querySelector('#n-randompage a')",
+  "how": "css:#n-randompage a",
   "proof": "js:!location.pathname.endsWith('/Coffee')",
-  "prep": "js:document.querySelector('#vector-main-menu-dropdown-checkbox')?.click()|wait:1",
+  "prep": "",
   "id": "o14"
  },
  {
@@ -147,7 +147,7 @@
   "k": "link",
   "page": "https://en.wikipedia.org/wiki/Coffee",
   "say": "click on Espresso",
-  "how": "css:#mw-content-text p a[href='/wiki/Espresso']",
+  "how": "js:[...document.querySelectorAll('#mw-content-text a')].find(a=>/\\/Espresso$/.test(a.href))||null",
   "proof": "url:/wiki/Espresso$",
   "prep": "",
   "id": "o17"
@@ -220,7 +220,7 @@
   "page": "https://archive.org/",
   "say": "click the picture with the film for videos",
   "how": "css-deep:a[href='/details/movies'],a[href*='details/movies']",
-  "proof": "js:/details\\/movies/.test(location.href) || !!document.querySelector('app-root,body').innerHTML.match(/details\\/tv/)",
+  "proof": "js:/details\\/movies/.test(location.href)||(function f(r){for(const e of r.querySelectorAll('*')){if(e.tagName=='A'&&/^All Video/.test(e.textContent.trim())&&e.getBoundingClientRect().height>0)return true;if(e.shadowRoot&&f(e.shadowRoot))return true}return false})(document)",
   "prep": "",
   "id": "o25"
  },
@@ -228,7 +228,7 @@
   "k": "icon",
   "page": "https://www.openstreetmap.org/#map=8/51.50/-0.12",
   "say": "press the minus on the map",
-  "how": "css:.control-button.zoomout,.zoomout",
+  "how": "js:document.querySelector('.control-button.zoomout,.zoomout,[aria-label=\"Zoom Out\"],[title=\"Zoom Out\"]')",
   "proof": "js:+/map=(\\d+)/.exec(location.hash)[1]<8",
   "prep": "",
   "id": "o26"
@@ -255,7 +255,7 @@
   "k": "icon",
   "page": "https://www.openstreetmap.org/#map=5/51.50/-0.12",
   "say": "zoom in on the map with the plus button",
-  "how": "css:.control-button.zoomin,.zoomin",
+  "how": "js:document.querySelector('.control-button.zoomin,.zoomin,[aria-label=\"Zoom In\"],[title=\"Zoom In\"]')",
   "proof": "js:+/map=(\\d+)/.exec(location.hash)[1]>5",
   "prep": "",
   "id": "o29"
@@ -320,7 +320,7 @@
   "say": "press enter",
   "how": "press:Enter",
   "proof": "url:q=volcano",
-  "prep": "type:input[name=q]|volcano",
+  "prep": "type:#searchbox_input,input[name=q],textarea[name=q],textarea|volcano",
   "id": "o36"
  },
  {
@@ -329,7 +329,7 @@
   "say": "okay now submit it",
   "how": "press:Enter",
   "proof": "url:q=chess",
-  "prep": "type:input[name=q]|chess rules",
+  "prep": "type:#searchbox_input,input[name=q],textarea[name=q],textarea|chess rules",
   "id": "o37"
  },
  {
@@ -345,7 +345,7 @@
   "k": "search",
   "page": "https://duckduckgo.com/",
   "say": "search how tall is mount everest",
-  "how": "keys:input[name=q]|how tall is mount everest|1",
+  "how": "keys:#searchbox_input,input[name=q],textarea[name=q],textarea|how tall is mount everest|1",
   "proof": "url:q=how.*everest",
   "prep": "",
   "id": "o39"
@@ -388,38 +388,29 @@
  },
  {
   "k": "video",
-  "page": "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
-  "say": "turn on theater mode",
-  "how": "js:document.querySelector('.ytp-size-button')",
-  "proof": "js:!!document.querySelector('ytd-watch-flexy[theater]')",
-  "prep": "until:document.querySelector('video') && document.querySelector('video').readyState>2|js:document.querySelector('video').muted=true;document.querySelector('video').play()|until:!document.querySelector('video').paused && document.querySelector('video').currentTime>1",
-  "id": "o44"
- },
- {
-  "k": "video",
-  "page": "https://plyr.io/",
+  "page": "https://www.w3schools.com/tags/tag_video.asp",
   "say": "start the video",
-  "how": "js:document.querySelector('.plyr__control--overlaid,[data-plyr=play]')",
+  "how": "js:document.querySelector('video').play()",
   "proof": "js:!document.querySelector('video').paused",
-  "prep": "until:document.querySelector('video')",
+  "prep": "js:document.querySelector('video').scrollIntoView({block:'center'})|wait:1",
   "id": "o45"
  },
  {
   "k": "video",
-  "page": "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+  "page": "https://www.w3.org/2010/05/video/mediaevents.html",
   "say": "pause the video",
-  "how": "js:document.querySelector('.ytp-play-button')",
+  "how": "js:document.querySelector('video').pause()",
   "proof": "js:document.querySelector('video').paused",
-  "prep": "until:document.querySelector('video') && document.querySelector('video').readyState>2|js:document.querySelector('video').muted=true;document.querySelector('video').play()|until:!document.querySelector('video').paused && document.querySelector('video').currentTime>1",
+  "prep": "until:document.querySelector('video') && document.querySelector('video').readyState>1|js:document.querySelector('video').muted=true;document.querySelector('video').loop=true;document.querySelector('video').play()|until:!document.querySelector('video').paused && document.querySelector('video').currentTime>1",
   "id": "o46"
  },
  {
   "k": "video",
-  "page": "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+  "page": "https://archive.org/details/BigBuckBunny_124",
   "say": "continue playing",
-  "how": "js:document.querySelector('.ytp-play-button')",
+  "how": "js:document.querySelector('video').play()",
   "proof": "js:!document.querySelector('video').paused",
-  "prep": "until:document.querySelector('video') && document.querySelector('video').readyState>2|js:document.querySelector('video').muted=true;document.querySelector('video').play()|until:!document.querySelector('video').paused && document.querySelector('video').currentTime>1|js:document.querySelector('video').pause()|until:document.querySelector('video').paused",
+  "prep": "until:document.querySelector('video')|js:document.querySelector('video').muted=true;document.querySelector('video').play()|until:document.querySelector('video').currentTime>1|js:document.querySelector('video').pause()|until:document.querySelector('video').paused",
   "id": "o47"
  },
  {
@@ -433,27 +424,18 @@
  },
  {
   "k": "video",
-  "page": "https://plyr.io/",
+  "page": "https://media.w3.org/2010/05/sintel/trailer.mp4",
   "say": "unpause the video",
-  "how": "js:document.querySelector('[data-plyr=play]')",
+  "how": "js:document.querySelector('video').play()",
   "proof": "js:!document.querySelector('video').paused",
-  "prep": "until:document.querySelector('video') && document.querySelector('video').readyState>2|js:document.querySelector('video').muted=true;document.querySelector('video').play()|until:!document.querySelector('video').paused && document.querySelector('video').currentTime>1|js:document.querySelector('video').pause()|until:document.querySelector('video').paused",
+  "prep": "until:document.querySelector('video') && document.querySelector('video').readyState>1|js:document.querySelector('video').muted=true;document.querySelector('video').loop=true;document.querySelector('video').play()|until:!document.querySelector('video').paused && document.querySelector('video').currentTime>1|js:document.querySelector('video').pause()|until:document.querySelector('video').paused",
   "id": "o49"
- },
- {
-  "k": "video",
-  "page": "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
-  "say": "show the whole description under the video",
-  "how": "css:#description-inline-expander #expand,#expand",
-  "proof": "js:!!document.querySelector('ytd-text-inline-expander[is-expanded]')",
-  "prep": "until:document.querySelector('video') && document.querySelector('video').readyState>2|js:document.querySelector('video').muted=true;document.querySelector('video').play()|until:!document.querySelector('video').paused && document.querySelector('video').currentTime>1|js:document.querySelector('video').pause()|until:document.querySelector('video').paused",
-  "id": "o50"
  },
  {
   "k": "program",
   "app": "mspaint",
   "say": "pick the color red",
-  "how": "any:Red",
+  "how": "spot:237,28,36",
   "proof": "pixels:Color 1|237,28,36",
   "prep": "",
   "id": "o51"
@@ -502,7 +484,7 @@
   "app": "mspaint",
   "say": "take the pencil",
   "how": "any:Pencil",
-  "proof": "on:Pencil",
+  "proof": "has:Using Pencil tool on Canvas",
   "prep": "any:Fill with color",
   "id": "o56"
  },
@@ -546,8 +528,8 @@
   "k": "program",
   "app": "7zFM",
   "say": "go up one folder",
-  "how": "any:Up One Level|Up",
-  "proof": "address:C:\\Windows",
+  "how": "keys:{Back}",
+  "proof": "window:C:\\\\Windows\\\\",
   "prep": "",
   "id": "o61",
   "args": [

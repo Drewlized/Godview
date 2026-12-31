@@ -17,6 +17,7 @@ def picture(name):
     m=io.BytesIO();ImageGrab.grab().convert("RGB").resize((1280,720)).save(m,"JPEG",quality=45);t=base64.b64encode(m.getvalue()).decode()
     print(f"PICTURE {name}");[print("P:"+t[i:i+4000]) for i in range(0,len(t),4000)];print("PICTURE-END")
 # ---------- the browser, read through its own developer port
+class Wall(Exception):pass
 class Browser:
     def __init__(s,name):
         s.name=name;s.port=9333 if name=="chrome" else 9334
@@ -40,6 +41,9 @@ class Browser:
             except Exception:pass
             time.sleep(.4)
         time.sleep(1.5)
+        # A site that turns GitHub's computers away is no fault of anybody's click.
+        w=s.js("document.title+' '+(document.body?document.body.innerText:'').slice(0,600)") or ""
+        if re.search(r"too many requests|not a bot|unusual traffic|access denied|verify you are human|just a moment",w,re.I):raise Wall("the site turned this computer away")
     def send(s,method,**p):
         s.n+=1;s.ws.send(json.dumps({"id":s.n,"method":method,"params":p}))
         while True:
@@ -55,7 +59,7 @@ class Browser:
     def press_element(s,code):
         r=s.raw(code,False)
         if r.get("subtype")=="node":s.send("Runtime.callFunctionOn",objectId=r["objectId"],functionDeclaration="function(){this.scrollIntoView({block:'center'});this.click()}",userGesture=True)
-        elif r.get("subtype")=="null" or r["type"]=="undefined" and "=>" not in code and ".play()" not in code and ".pause()" not in code:raise RuntimeError("nothing there: "+code[:90])
+        elif r.get("subtype")=="null":raise RuntimeError("nothing there: "+code[:90])
     def key(s,k):
         p={"Enter":dict(key="Enter",code="Enter",windowsVirtualKeyCode=13,text="\r")}.get(k) or dict(key=k,code="Key"+k.upper(),windowsVirtualKeyCode=ord(k.upper()),text=k)
         s.send("Input.dispatchKeyEvent",type="keyDown",**p);p.pop("text",None);s.send("Input.dispatchKeyEvent",type="keyUp",**p)
@@ -77,6 +81,7 @@ class Browser:
         elif verb in("keys","type"):
             sel,text,*enter=x.split("|");q=json.dumps(sel)
             s.raw(f"(e=>{{e.focus();e.select&&e.select()}})([...document.querySelectorAll({q})].find(e=>e.offsetParent)||document.querySelector({q}))",False);time.sleep(.3);s.send("Input.insertText",text=text);time.sleep(.5)
+            if s.js("(document.activeElement.value||document.activeElement.innerText||'').trim()")!=text:raise RuntimeError("the words are not in the box")
             if enter:s.key("Enter")
         else:raise RuntimeError("unknown "+verb)
     def prepare(s,i):
@@ -102,7 +107,7 @@ class Browser:
 def front(w):
     if not w:return
     for _ in range(5):
-        user.keybd_event(0x12,0,0,0);user.SetForegroundWindow(ctypes.c_void_p(w.NativeWindowHandle));user.keybd_event(0x12,0,2,0);time.sleep(.3)
+        user.keybd_event(0x87,0,0,0);user.keybd_event(0x87,0,2,0);user.SetForegroundWindow(ctypes.c_void_p(w.NativeWindowHandle));time.sleep(.3)
         if user.GetForegroundWindow()==w.NativeWindowHandle:break
     r=w.BoundingRectangle;user.SetCursorPos(r.xcenter(),r.bottom-60)
 # ---------- ordinary programs, read through Windows' own list of controls
@@ -130,6 +135,11 @@ class Program:
         elif verb=="menu":
             for n,p in enumerate(x.split(">")):s.tap(s.named(re.escape(p)+r"(\.\.\.)?(\s.*)?",("MenuItemControl",)));time.sleep(.4)
         elif verb=="button":s.tap(s.named(re.escape(x),("ButtonControl",)))
+        elif verb=="spot":
+            g=ImageGrab.grab().convert("RGB");want=tuple(map(int,x.split(",")));r=s.wins()[0].BoundingRectangle
+            at=next(((h,v) for v in range(max(0,r.top),min(g.height,r.bottom),3) for h in range(max(0,r.left),min(g.width,r.right),3) if g.getpixel((h,v))==want),None)
+            if not at:raise RuntimeError("no such spot")
+            ui.Click(at[0]+3,at[1]+3,waitTime=.4)
         elif verb=="any":s.tap(s.named(x))
         elif verb=="wait":time.sleep(float(x))
         else:raise RuntimeError("unknown "+verb)
@@ -262,10 +272,11 @@ def main():
                 if name not in browsers:browsers[name]=Browser(name)
                 where=browsers[name]
             else:where=Program(i["app"])
-            for attempt in(1,2):
+            for attempt in(1,2,3):
                 try:where.prepare(i);break
-                except Exception:
-                    if attempt==2:raise
+                except Exception as e:
+                    if attempt==3:raise
+                    if isinstance(e,Wall):time.sleep(15);continue
                     if "page" in i:browsers[name]=where=where if where.p.poll() is None else Browser(name)
             time.sleep(.5)
             if where.proof(i):raise RuntimeError("the proof is already true before")

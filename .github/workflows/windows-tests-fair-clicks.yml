@@ -8,11 +8,65 @@ concurrency:
   group: windows-tests-fair-clicks
   cancel-in-progress: true
 jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish src -c Release --self-contained -r win-x64 -o app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: app
+          retention-days: 1
+      - uses: actions/cache@v4
+        with:
+          path: data
+          key: fair-${{ hashFiles('src/speech-models.txt', 'src/strong-models.txt') }}
+      - name: Fetch the AI
+        shell: pwsh
+        run: ./tests/fair-clicks/windows/Models.ps1 -Data "$PWD\data"
+  godview:
+    needs: [build, check]
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        part: ['1/6','2/6','3/6','4/6','5/6','6/6']
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Tools and a normal screen size
+        shell: pwsh
+        run: |
+          pip install -q psutil uiautomation comtypes pillow websocket-client
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "The screen stays as it is: $_" }
+      - uses: actions/download-artifact@v4
+        with:
+          name: app
+          path: app
+      - uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: fair-${{ hashFiles('src/speech-models.txt', 'src/strong-models.txt') }}
+      - name: Run
+        shell: pwsh
+        env:
+          PYTHONUTF8: 1
+        run: ./tests/windows-trial/AsUser.ps1 -Script tests/fair-clicks/windows/Run.ps1 -ScriptArgs godview,'${{ matrix.part }}' -Minutes 18
   check:
     strategy:
       fail-fast: false
       matrix:
-        part: ['1/2','2/2']
+        part: ['1/1']
     runs-on: windows-2025
     timeout-minutes: 22
     steps:
@@ -28,4 +82,5 @@ jobs:
         shell: pwsh
         env:
           PYTHONUTF8: 1
+          FAIR_ONLY: 'o04,o05,o08,o10,o14,o17,o25,o26,o29,o31,o36,o37,o39,o41,o45,o46,o47,o49,o51,o55,o56,o57,o61'
         run: ./tests/windows-trial/AsUser.ps1 -Script tests/fair-clicks/windows/Run.ps1 -ScriptArgs check,'${{ matrix.part }}' -Minutes 18
