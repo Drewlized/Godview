@@ -36,7 +36,7 @@ public partial class Popup
         foreach(var w in seen.Where(w=>w.Window!=target && w.Title!="").DistinctBy(w=>w.Title).Take(5))
             others.Add(w.Kind=="web page"?new{title=w.Title,kind=w.Kind}:await Shown(w,false));
         string prompt=JsonSerializer.Serialize(new{request=q,windowInFront=shownFront??"none",openWindows=others},new JsonSerializerOptions{Encoder=System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping});
-        var facts=new JobPlan.Seen([..seen.Where(w=>w.Title!="").Select(w=>w.Title).Distinct()],[..texts],boxes);
+        var facts=new JobPlan.Seen([..seen.Where(w=>w.Title!="").Select(w=>w.Title).Distinct()],[..texts],boxes,front.Kind??"");
         PlainStep[] steps=[];string why="";
         for(int turn=0;turn<2;turn++){
             State(2,"Thinking");
@@ -72,7 +72,7 @@ public partial class Popup
             saves=edits && Desktop.Saves(target) && !Regex.IsMatch(title,@"^\*?(?:Untitled|Document\d*)\b",RegexOptions.IgnoreCase) && !Regex.IsMatch(q,@"\b(?:don['’]?t|do not|without) sav(?:e|ing)\b",RegexOptions.IgnoreCase);
         string plan=string.Join("\n",steps.Select((s,i)=>(steps.Length>1?$"{i+1}. ":"")+JobPlan.Tell(s)))+(saves?"\nThen I save it.":"");
         // One question before a document of the person changes. What only makes something new, or can be put back with one word, needs none.
-        if(edits || Navigate.IsChecked!=true)await AskInJob(q,plan+"\n\nIs that right?","Allow job",token);
+        if(edits || steps.Any(JobPlan.Delicate) || Navigate.IsChecked!=true)await AskInJob(q,plan+"\n\nIs that right?","Allow job",token);
         else{Thread(q,plan);await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);}
         UndoLog.Begin(TaskHistoryRules.Keep(q).Text);
         var files=new PlainFiles(explorer,target,q,DateTime.Now);
@@ -123,6 +123,8 @@ public partial class Popup
                         await AskInJob(q,step.Question,"Allow step",token);
                         step=step.Yes!=null?await Safely(step.Yes,token):step with{Question=null};
                     }
+                    // More files than a person has in mind at a glance. "Undo" helps only those who know what moved.
+                    if(s.Do=="files" && step.Run!=null && files.Count>10 && Navigate.IsChecked==true)await AskInJob(q,step.Summary is {Length:>0} much?much:$"{JobPlan.Tell(s)}: {files.Count} files. Go on?","Allow step",token);
                     if(step.Run==null)return Stop(step.Reply??step.Question??"I couldn’t tell what this step means.",i);
                     var report=await DirectWork(step,token);
                     if(!report.Complete)return Stop(report.Text,i);

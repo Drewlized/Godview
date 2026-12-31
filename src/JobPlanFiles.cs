@@ -42,6 +42,8 @@ internal sealed class PlainFiles(IExplorer explorer,nint front,string goal,DateT
     static readonly string[] known=["desktop","downloads","documents","pictures","videos","music","onedrive"];
     /// <summary>The newest file that was made, for showing it.</summary>
     internal string Made{get;private set;}="";
+    /// <summary>How many files the last step is about.</summary>
+    internal int Count{get;private set;}
     /// <summary>A folder that isn't open in front looks like one that is, so the file jobs need no window for it.</summary>
     sealed class Opened(IExplorer inner,string folder,nint window):IExplorer
     {
@@ -80,9 +82,10 @@ internal sealed class PlainFiles(IExplorer explorer,nint front,string goal,DateT
             return fits.Length==1?(fits[0],""):(null,fits.Length==0?$"I can’t find a folder called “{said}”.":$"There is more than one folder called “{said}”. Open the one you mean, then ask again.");
         }
         if(here is {Folder:not ""})return (here.Folder,"");
-        string? place=Known(said)??Known(goal);
+        // "Move the PDFs to the desktop": that is where they go, not where they are.
+        string? place=Known(said)??Known(Regex.Replace(goal,@"\b(?:to|onto|into|on) (?:my |the )?(?:desktop|downloads|documents|pictures|photos|videos|music|one ?drive)\b","",RegexOptions.IgnoreCase));
         if(place!=null && explorer.Place(place) is {} path && Directory.Exists(path))return (path,"");
-        return explorer.Views() is [{Folder:not ""} only]?(only.Folder,""):(null,"Open the folder first, then ask again.");
+        return (null,"I can’t tell which folder you mean. Open it, then ask again.");
     }
 
     static string Free(string folder,string name,string ending)
@@ -137,9 +140,11 @@ internal sealed class PlainFiles(IExplorer explorer,nint front,string goal,DateT
             if(marked.Length>0){jobs=new ExplorerJobs(explorer,front);at=null!;}
             else set=new("all");
         }
-        var files=at==null?[]:Fits();
+        var files=at==null?[]:Fits();Count=at==null?explorer.Views().First(v=>v.Folder.Equals(folder,StringComparison.OrdinalIgnoreCase)).Selected.Length:files.Length;
         if(at!=null && files.Length==0)return DirectStep.Say($"Nothing in “{Path.GetFileName(folder)}” fits “{s.Which}”. Nothing was changed.");
         string to=Bare(s.To);
+        // "Find the newest file in reports, make a copy": the copy stays in reports.
+        if(s.Action=="copy" && s.Name!="" && to!="" && !to.StartsWith("new") && Where(s.To).Folder is {} there && there.Equals(folder,StringComparison.OrdinalIgnoreCase))to="same";
         if(s.Action=="rename" || s.Action=="copy" && s.Name!="" && files.Length==1 && to is "" or "same" or "same folder" or "here" && s.Name!=""){
             string stem=Regex.Replace(s.Name,@"\s*\d+$","");
             if(stem=="")return DirectStep.Say("Which name should they get?");
@@ -160,11 +165,15 @@ internal sealed class PlainFiles(IExplorer explorer,nint front,string goal,DateT
     /// <summary>The picture that is open in front, by its name in the title. Null when it isn't clear which file that is.</summary>
     internal string? Shown(string title)
     {
+        // Windows hides the ending of most files, and then the title of Paint has none either: "boat - Paint".
+        string[] endings=["png","jpg","jpeg","bmp","gif","tif","tiff"];
         var name=Regex.Match(title,@"^\*?(?<n>.+?\.(?:png|jpe?g|bmp|gif|tiff?))\b",RegexOptions.IgnoreCase);
-        if(!name.Success)return null;
+        if(!name.Success)name=Regex.Match(title,@"^\*?(?<n>[^\\/:*?""<>|]+?) (?:- |‎- |– )(?:Paint|Photos)$",RegexOptions.IgnoreCase);
+        if(!name.Success || name.Groups["n"].Value is "Untitled")return null;
+        string said=name.Groups["n"].Value;string[] names=endings.Any(e=>said.EndsWith("."+e,StringComparison.OrdinalIgnoreCase))?[said]:[..endings.Select(e=>said+"."+e)];
         var folders=known.Select(explorer.Place).OfType<string>().Where(Directory.Exists).ToList();
         folders.AddRange(folders.ToArray().SelectMany(f=>{try{return Directory.EnumerateDirectories(f,"*",new EnumerationOptions{IgnoreInaccessible=true}).Take(200).ToArray();}catch(Exception e)when(e is IOException or UnauthorizedAccessException){return [];}}));
-        var hits=folders.Distinct(StringComparer.OrdinalIgnoreCase).Select(f=>Path.Combine(f,name.Groups["n"].Value)).Where(File.Exists).ToArray();
+        var hits=folders.Distinct(StringComparer.OrdinalIgnoreCase).SelectMany(f=>names.Select(n=>Path.Combine(f,n))).Where(File.Exists).ToArray();
         return hits.Length==1?hits[0]:null;
     }
     internal DirectStep Picture(PlainStep s,string title)

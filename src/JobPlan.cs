@@ -42,17 +42,19 @@ internal static class JobPlan
         "copy the email addresses from this list into a note called mails" with the lines "Jo Reed jo@example.com" and "Al Moss" -> {"steps":[{"do":"new_note","name":"mails","place":"documents","text":"jo@example.com"}]}
         """;
 
-    const string Does=@"(?:put|place|stick|chuck|drop|throw|move|copy|get|grab|pull|take|pick|sort|tidy|clean|organi[sz]e|group|make|create|build|write|jot|note|add|total|sum|count|change|swap|switch|replace|fix|correct|turn|flip|rotate|spin|mirror|shrink|scale|resize|cut|shorten|fill|enter|save|keep|compare|find|list|name|rename|call|set|split|give|show|tell|work out|sign me up|line up|need|want)";
+    const string Does=@"(?:put|place|stick|chuck|drop|throw|move|copy|get|grab|pull|take|pick|sort|tidy|clean|organi[sz]e|group|make|create|build|write|jot|note|add|total|sum|count|change|swap|switch|replace|fix|correct|turn|flip|rotate|spin|mirror|shrink|scale|resize|cut|shorten|fill|enter|save|keep|compare|find|list|name|rename|call|set|split|work out|sign me up|line up)";
+    // An order begins a part of the sentence, or is asked for. "I put them there yesterday" and "she wants to change it" are talk.
+    static readonly Regex order=new(@"(?:^|[,.;:!?]|\b(?:and|then|so|please|ok|okay|now|just|hey|also|or)\b)\W*(?:(?:please|just|now|then|also|go|and|ok|okay|so|can|could|would|will) |(?:can|could|would|will) you (?:please |just |maybe )*)*"+Does+@"\b|\bi(?:['’]d like| (?:need|want|would like))\b(?! (?:you )?to know\b)",Loose);
     const string Things=@"(?:files?|folders?|downloads?|documents?|pictures?|photos?|screenshots?|images?|videos?|songs?|pdfs?|notes?|lists?|lines?|words?|names?|numbers?|dates?|text|letters|title|bill|total|form|details|sign|poster|label|copy|screen|desktop|windows?|browser|page|left|right|bottom|end|everywhere|here|these|those|this|that|them|it)";
     // Another person, money, or something that can't come back. These keep their own ways and questions, and so do presses and programs.
-    static readonly Regex others=new(@"\b(?:send|email|e-mail|text (?:him|her|them|my)|message (?:him|her|them|my)|post|publish|share|tweet|upload|buy|order|pay|book me|check ?out|delete|erase|wipe|get rid of|remove|uninstall|install|empty (?:the|my) (?:bin|trash|recycle)|log ?in|sign in|password|play|listen|watch|google|search|look up|timer|alarm|remind|launch|press|click|tick|choose|select|scroll|type|draw|reply|cart)\b|(?:^|[,.;]|\b(?:and|then|please|to)) ?open\b|\banswer (?:the|this|that|him|her|them|it)\b",Loose);
+    static readonly Regex others=new(@"\b(?:send|email|e-mail|text (?:him|her|them|my)|message (?:him|her|them|my)|post|publish|share|tweet|upload|buy|order|pay|book me|check ?out|delete|erase|wipe|get rid of|remove|uninstall|install|empty (?:the|my) (?:bin|trash|recycle)|log ?in|sign in|password|play|listen|watch|google|search|look up|timer|alarm|remind|forward|print|trash|recycle|bin|transfer|accept|overwrite|sleep|restart|shut ?down|turn (?:\w+ ){0,3}(?:off|on)|shut|throw (?:\w+ ){0,3}(?:away|out)|launch|press|click|tick|choose|select|scroll|type|draw|reply|cart)\b|(?:^|[,.;]|\b(?:and|then|please|to)) ?open\b|\b(?:answer (?:the|this|that|him|her|them|it)|close (?!to\b))\b|(?:^|\b(?:and|then|please|you) )(?:call|phone|ring) (?!it\b|them\b|this\b|that\b|these\b|the (?:copy|folder|file|new|picture|note|list)\b|\w+\W*$)",Loose);
     // "I don't need them mixed in" and "let me press the button myself" say how, and are no request of their own.
     static readonly Regex aside=new(@"[,.;]?\s*\b(?:(?:and|but|because|since) )?(?:i (?:don['’]?t|do not) (?:need|want|like)\b[^,.;]*|let me (?:press|click|send|do)\b[^,.;]*|i(?:['’]ll| will) (?:press|click|send|do)\b[^,.;]*)",Loose);
     /// <summary>Whether it is worth asking the model. A cheap look at the words, nothing is decided here.</summary>
     internal static bool Maybe(string text){
         string q=aside.Replace(text,"");q=Regex.Replace(WholeJob.WithoutLimit(q),@"\bso (?:that )?(?:i|we|they|he|she) (?:can|could|don't|do not)\b.*$","",Loose);
         if(Regex.IsMatch(q,@"^\W*(?:why|when|where|who (?:is|are|was)|how (?:do|does|did|can|could|come|is|are|should)|did|does|have you|are you)\b",Loose))return false;
-        return q.Length is >=20 and <=500 && q.Count(c=>c==' ')>=5 && !others.IsMatch(q) && !Intent.IsDiscussion(q) && Regex.IsMatch(q,@"\b"+Does+@"\b",Loose) && Regex.IsMatch(q,@"\b"+Things+@"\b",Loose);
+        return q.Length is >=20 and <=500 && q.Count(c=>c==' ')>=5 && !others.IsMatch(q) && !Intent.IsDiscussion(q) && order.IsMatch(q) && Regex.IsMatch(q,@"\b"+Things+@"\b",Loose);
     }
 
     /// <summary>After the file is found, there is more to do with it.</summary>
@@ -66,7 +68,7 @@ internal static class JobPlan
     /// <summary>Every number in a text, also "eighteen" and "twenty-five".</summary>
     internal static HashSet<decimal> Numbers(string text){
         var found=new HashSet<decimal>();
-        foreach(Match m in Regex.Matches(text,@"\d{1,3}(?:,\d{3})+(?:\.\d{1,8})?|\d{1,15}(?:\.\d{1,8})?"))found.Add(Plain(m.Value));
+        foreach(Match m in Regex.Matches(text,@"\d{1,3}(?:,\d{3})+(?:\.\d{1,8})?|\d{1,20}(?:\.\d{1,8})?"))found.Add(Plain(m.Value));
         foreach(Match m in Regex.Matches(text,@"\b(?:(?<ten>"+string.Join("|",tens)+@")(?:[- ](?<one>"+string.Join("|",small[1..10])+@"))?|(?<low>"+string.Join("|",small)+@"))\b",Loose))
             found.Add(m.Groups["low"].Success?Array.IndexOf(small,m.Groups["low"].Value.ToLowerInvariant()):(Array.IndexOf(tens,m.Groups["ten"].Value.ToLowerInvariant())+2)*10+(m.Groups["one"].Success?Array.IndexOf(small,m.Groups["one"].Value.ToLowerInvariant()):0));
         if(Regex.IsMatch(text,@"\bhalf\b",Loose))found.Add(50);
@@ -112,7 +114,7 @@ internal static class JobPlan
 
     static bool Said(string value,string goal){
         var numbers=Numbers(goal);
-        return Regex.Matches(value,@"[\p{L}\p{N}@.+-]+").All(w=>w.Value.Length<3 && !char.IsDigit(w.Value[0]) || goal.Contains(w.Value.Trim('.'),StringComparison.OrdinalIgnoreCase) ||
+        return Regex.Matches(value,@"[\p{L}\p{N}@.+-]+").All(w=>w.Value.Trim('.','-') is not {Length:>0} word || Regex.IsMatch(goal,@"(?<![\p{L}\p{N}])"+Regex.Escape(word)+@"(?![\p{L}\p{N}])",Loose) ||
             decimal.TryParse(w.Value,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out var n) && numbers.Contains(n));
     }
     static string Say(JsonElement e,string name)=>e.TryGetProperty(name,out var v)?v.ValueKind==JsonValueKind.String?v.GetString()!.Trim():v.ValueKind is JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False?v.ToString():"":"";
@@ -126,7 +128,25 @@ internal static class JobPlan
     }
 
     /// <summary>What the model saw, for checking its answer. Texts are the words of the windows, Titles their names, Boxes the empty boxes in front.</summary>
-    internal sealed record Seen(string[] Titles,string[] Texts,string[] Boxes);
+    internal sealed record Seen(string[] Titles,string[] Texts,string[] Boxes,string Front="");
+    // Each kind of step has its own words. A page with orders in it, or a mistake of the model, can't bring in a step nobody asked for.
+    const string FileNouns=@"files?|folders?|downloads|documents?|pictures?|pics?|photos?|images?|screen ?shots?|snaps?|videos?|movies?|clips?|recordings?|pdfs?|songs?|music|tracks?|mp3s?|spreadsheets?|presentations?";
+    static readonly Dictionary<string,string> Asked=new(){
+        ["new_note"]=@"\b(?:notes?|lists?|files?|documents?|write|written|save|jot|down|copy|version)\b",["add_line"]=@"\b(?:add|write|put|line|note|jot|under|below|end|bottom|total)\b",
+        ["replace"]=@"\b(?:change|replace|swap|switch|fix|correct|make|wrong|should|instead|turn|sort|order|alphabetical\w*|shorten|cut|call)\b",
+        ["compare"]=@"\b(?:lists?|files?|both|difference|different|missing|first|second|other|compare|wasn['’]?t|isn['’]?t|not (?:on|in))\b",
+        ["form"]=@"\b(?:fill|form|details|sign me|put me|enter|boxes|fields|register|my (?:name|stuff|info\w*))\b",
+        ["picture"]=@"\b(?:turn|rotate|flip\w*|upside|sideways|mirror\w*|smaller|bigger|larger|half|double|third|quarter|size|per ?cent|png|jpe?g|scale|shrink|resize|spin)\b|%",
+        ["sign"]=@"\b(?:signs?|posters?|banners?|labels?|notices?|cards?)\b",["side_by_side"]=@"\b(?:side by side|next to|beside|left|right)\b"};
+    static bool AskedFor(string kind,string goal,Seen seen)=>kind switch{
+        "text_size"=>Regex.IsMatch(goal,@"\b(?:windows|screen|display|monitor|everywhere|everything|pc|computer|laptop|system)\b|\beverything['’]s\b",Loose) && Regex.IsMatch(goal,@"\b(?:text|letters?|font|words|writing|print|everything|tiny|small|big|bigger|smaller|larger)\b",Loose),
+        "files"=>Regex.IsMatch(goal,@"\b(?:"+FileNouns+@")\b",Loose) || seen.Front=="folder" && Regex.IsMatch(goal,@"\b(?:these|those|them|this|everything|stuff|newest|latest|biggest|largest|oldest|smallest)\b",Loose),
+        "picture"=>seen.Front=="picture" && Regex.IsMatch(goal,Asked[kind],Loose),
+        _=>!Asked.TryGetValue(kind,out var words) || Regex.IsMatch(goal,words,Loose)};
+    static bool Speaks(string goal,string name)=>name.Trim().Length>1 && Regex.IsMatch(goal,@"\b"+Regex.Escape(name.Trim())+@"\b",Loose);
+    /// <summary>A box or a value that asks first, although nothing is sent: a page can read what is typed before anyone presses a button.</summary>
+    internal static bool Delicate(PlainStep s)=>s.Fields.Any(f=>Regex.IsMatch(f.Box,@"\b(?:card|iban|bic|bank|account (?:no|num\w*)|routing|sort code|cv[vc]2?|security code|expir\w*|passport|ssn|social security|national insurance|identity|id(?: (?:no|num\w*|card))?|licen[cs]e|insurance|health|medical|allerg\w*|diagnos\w*|medic\w*|doctor|disabilit\w*|condition|symptoms?|blood|tax|salary|income|birth\w*|gender|religion|pin|code)\b",Loose) ||
+        f.Value.Count(char.IsDigit)>=12 || Regex.IsMatch(f.Value,@"\b\d{3}-\d{2}-\d{4}\b|\b[A-Z]{2}\d{2}[A-Z0-9 ]{11,}\b"));
     /// <summary>The steps, or why the answer is not used. No steps and no reason: the model says that this list can't do it.</summary>
     internal static (PlainStep[] Steps,string Why) Read(string json,string goal,Seen seen){
         (PlainStep[],string) No(string why)=>([],why);
@@ -145,7 +165,9 @@ internal static class JobPlan
             foreach(var e in list.EnumerateArray()){
                 if(e.ValueKind!=JsonValueKind.Object)return No("A step was not readable.");
                 string name=Bare(Say(e,"name")),place=Regex.IsMatch(goal,@"\bdesktop\b",Loose)?"desktop":Regex.IsMatch(goal,@"\b(?:in|to|into) (?:my |the )?downloads\b",Loose)?"downloads":"documents";
-                switch(Say(e,"do").ToLowerInvariant()){
+                string kind=Say(e,"do").ToLowerInvariant();
+                if(!AskedFor(kind,goal,seen))return No($"The request does not ask for {kind}.");
+                switch(kind){
                     case "new_note" or "add_line":{
                         bool note=Say(e,"do").StartsWith("new",StringComparison.OrdinalIgnoreCase);string raw=Say(e,"text");
                         // Outside the braces everything has to be there already.
@@ -186,7 +208,7 @@ internal static class JobPlan
                         if(action is not ("move" or "copy" or "rename"))return No("Files can only be moved, copied or renamed.");
                         string which=Regex.Replace(Say(e,"which"),@"\b(?:last|latest|recent)\b","newest",Loose);
                         if(which=="")return No("Which files is missing.");
-                        bool these=Regex.IsMatch(goal,@"\b(?:these|those|them)\b",Loose);
+                        bool these=seen.Front=="folder" && Regex.IsMatch(goal,@"\b(?:these|those|them)\b",Loose);
                         // "The two biggest" loses its number now and then.
                         if(!Regex.IsMatch(which,@"\d|\b(?:two|three|four|five|six|seven|eight|nine|ten)\b",Loose) && Regex.Match(goal,@"\b(?<n>\d{1,2}|two|three|four|five|six|seven|eight|nine|ten) (?:biggest|largest|newest|latest|last|most recent|oldest|smallest)\b|\b(?:biggest|largest|newest|latest|last|oldest|smallest) (?<n>\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\b",Loose) is {Success:true} many &&
                             Regex.Match(which,@"\b(?:newest|largest|oldest|smallest|biggest)\b",Loose) is {Success:true} order)which=which.Insert(order.Index,many.Groups["n"].Value+" ");
@@ -197,7 +219,16 @@ internal static class JobPlan
                         if(Regex.IsMatch(goal,@"\bscreen ?shots?\b",Loose))which=Regex.Replace(which,@"\b(?:pictures?|images?|photos?)\b","screenshots",Loose);
                         // "The" two biggest: a number the person didn't say would pick other files.
                         if(Numbers(which).Except(Numbers(goal)).Any())return No("That number of files is not in the request.");
-                        var step=new PlainStep("files"){Action=action,Which=which,In=Say(e,"in"),To=to,Name=name};
+                        bool copies=Regex.IsMatch(goal,@"\b(?:cop(?:y|ies)|duplicates?|back ?up)\b",Loose);
+                        if(action=="copy"!=copies && action!="rename" || action=="rename" && !Regex.IsMatch(goal,@"\b(?:rename|call|name|number|change)\b",Loose))return No($"The request does not ask to {action} files.");
+                        // Both places come from the person. Anything else is the folder in front, or a new folder in it.
+                        string from=Say(e,"in");if(!Speaks(goal,from))from="here";
+                        if(!Regex.IsMatch(to,@"^(?:|here|new|(?:a |the )?(?:new|same) folder)$",Loose) && !Speaks(goal,to)){
+                            if(!to.Equals(name,StringComparison.OrdinalIgnoreCase))return No($"The request does not name the place “{to}”.");
+                            to="new folder";
+                        }
+                        if(Regex.IsMatch(to,"^same",Loose) && action=="move")return No("Moving needs another folder.");
+                        var step=new PlainStep("files"){Action=action,Which=which,In=from,To=to,Name=name};
                         // "Trip 1", "trip 2" and so on are one step for all of them.
                         if(action=="rename" && steps.LastOrDefault() is {Do:"files",Action:"rename"} before && before.Which==which && Regex.Replace(before.Name,@"\s*\d+$","")==Regex.Replace(name,@"\s*\d+$",""))continue;
                         if(steps.Contains(step))continue;

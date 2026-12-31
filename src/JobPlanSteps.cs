@@ -35,19 +35,32 @@ public static partial class Desktop
     /// <summary>Writes into empty boxes by their names and looks whether it is there. Presses nothing. Null when all are filled.</summary>
     internal static string? FillBoxes(IntPtr h,(string Box,string Value)[] fields,Action ready,CancellationToken token,Action<string> did){
         foreach(var (box,value) in fields){
-            token.ThrowIfCancellationRequested();ready();Focus(h);RequireFocus(h);
-            try{
-                InspectFor(h,box,out _);var view=RequireView(h);
-                var same=BlankFields(h).Where(b=>b.Label.Equals(box,StringComparison.OrdinalIgnoreCase)).ToArray();
-                if(same.Length!=1)return $"I couldn’t find one empty box called “{box}”.";
-                var field=view.Items[int.Parse(same[0].Id)-1].Element;
-                ready();RequireFocus(h);field.SetFocus();
-                ((ValuePattern)field.GetCurrentPattern(ValuePattern.Pattern)).SetValue(value);
-                bool there=false;
-                for(int i=0;i<20 && !there;i++){there=Val(field).Trim()==value;if(!there && token.WaitHandle.WaitOne(60))token.ThrowIfCancellationRequested();}
-                if(!there)return $"“{box}” didn’t take the words.";
-                did(box);
-            }catch(Exception e)when(TextGone(e) && e is not InputTakeoverException){return $"“{box}” changed while I was filling it in.";}
+            string? why=null;
+            // A page that answers to every letter builds itself anew, and then the box is another object. It is looked up again, and only an empty one is written in.
+            for(int turn=0;turn<4;turn++){
+                token.ThrowIfCancellationRequested();ready();Focus(h);RequireFocus(h);why=null;
+                try{
+                    InspectFor(h,box,out _);var view=RequireView(h);
+                    var same=BlankFields(h).Where(b=>b.Label.Equals(box,StringComparison.OrdinalIgnoreCase)).ToArray();
+                    if(same.Length!=1){
+                        // Written just before the page changed.
+                        if(turn>0 && view.Items.Any(i=>i.Kind=="Edit" && (i.Element.Current.Name??"").Equals(box,StringComparison.OrdinalIgnoreCase) && Val(i.Element).Trim()==value))break;
+                        why=$"I couldn’t find one empty box called “{box}”.";
+                    }
+                    else{
+                        var field=view.Items[int.Parse(same[0].Id)-1].Element;
+                        ready();RequireFocus(h);field.SetFocus();
+                        ((ValuePattern)field.GetCurrentPattern(ValuePattern.Pattern)).SetValue(value);
+                        bool there=false;
+                        for(int i=0;i<20 && !there;i++){there=Val(field).Trim()==value;if(!there && token.WaitHandle.WaitOne(60))token.ThrowIfCancellationRequested();}
+                        if(there)break;
+                        why=$"“{box}” didn’t take the words.";
+                    }
+                }catch(Exception e)when(TextGone(e) && e is not InputTakeoverException){why=$"“{box}” changed while I was filling it in.";}
+                if(token.WaitHandle.WaitOne(250))token.ThrowIfCancellationRequested();
+            }
+            if(why!=null)return why;
+            did(box);
         }
         return null;
     }
@@ -90,7 +103,8 @@ public static partial class Desktop
         var before=new List<(IntPtr H,Rectangle At,bool Large)>();
         back=()=>{foreach(var (h,at,large) in before)if(Candidate(h)){if(!IsZoomed(h))Lay(h,0,at.X,at.Y,at.Width,at.Height,0x14);if(large)ShowWindowAsync(h,3);}};
         var work=System.Windows.Forms.Screen.FromHandle(left).WorkingArea;int half=work.Width/2;
-        foreach(var (h,want) in new[]{(left,new Rectangle(work.X,work.Y,half,work.Height)),(right,new Rectangle(work.X+half,work.Y,work.Width-half,work.Height))}){
+        foreach(var (h,half0) in new[]{(left,new Rectangle(work.X,work.Y,half,work.Height)),(right,new Rectangle(work.X+half,work.Y,work.Width-half,work.Height))}){
+            var want=half0;
             token.ThrowIfCancellationRequested();ready();Check(h);
             bool large=IsZoomed(h);
             if(large || IsIconic(h)){
@@ -107,6 +121,16 @@ public static partial class Desktop
                 if(token.WaitHandle.WaitOne(180))token.ThrowIfCancellationRequested();
             }
             var now=DwmFrame(h,9,out var f,Marshal.SizeOf<Rect>())==0?Rectangle.FromLTRB(f.Left,f.Top,f.Right,f.Bottom):Bounds(h);
+            // Some windows can't get that narrow. Then the right one stays whole, and the left one takes what is left.
+            if(h==right && now.Width>want.Width+19 && now.Width<=work.Width*3/4){
+                want=new Rectangle(work.Right-now.Width,work.Y,now.Width,work.Height);var rest=new Rectangle(work.X,work.Y,work.Width-now.Width,work.Height);
+                foreach(var (w,place) in new[]{(right,want),(left,rest)}){
+                    var all=Bounds(w);var seen=DwmFrame(w,9,out var r,Marshal.SizeOf<Rect>())==0?Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom):all;
+                    Lay(w,0,place.X-(seen.X-all.X),place.Y-(seen.Y-all.Y),place.Width+(all.Width-seen.Width),place.Height+(all.Height-seen.Height),0x14);
+                    if(token.WaitHandle.WaitOne(180))token.ThrowIfCancellationRequested();
+                }
+                now=DwmFrame(right,9,out var again,Marshal.SizeOf<Rect>())==0?Rectangle.FromLTRB(again.Left,again.Top,again.Right,again.Bottom):Bounds(right);
+            }
             if(!Near(now,want))return $"“{Clean(Name(h),50)}” didn’t take that place. It may not get that small.";
             // To the top without the keyboard focus. The left one gets the focus at the end.
             Lay(h,0,0,0,0,0,0x13);

@@ -1539,6 +1539,7 @@ public partial class Popup : Window
         var saving=whole?WholeJob.Save(goal):null;
         int missed=0,again=0;bool firstUsed=false;
         if(whole)job.Began(h,Desktop.JobApp(h));
+        job.Taken=whole && evidence==null && intended==null?pressed:null;
         string dropsAllowed=""; // One yes for "drag all photos to Trip" covers the same place for the rest of this job.
         // "Double-click this" is bound to where the person pointed, like "click this".
         bool atPoint=Desktop.AtPointer(goal) || gesture is {Pointed:true};

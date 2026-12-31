@@ -172,6 +172,17 @@ public static partial class Desktop
         }
         catch(Exception e)when(TextGone(e)){return [];}
     }
+    /// <summary>The same with their numbers, and whether each is chosen already.</summary>
+    internal static WholeJob.Choice[] Choices(IntPtr h){
+        try{
+            return [..RequireView(h).Items.Select((i,n)=>(Item:i,Id:(n+1).ToString())).Where(x=>x.Item.Kind is "Button" or "CheckBox" or "RadioButton").Select(x=>{
+                bool on=false;
+                try{on=x.Item.Element.TryGetCurrentPattern(TogglePattern.Pattern,out var t) && ((TogglePattern)t).Current.ToggleState==ToggleState.On || x.Item.Element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var s) && ((SelectionItemPattern)s).Current.IsSelected;}catch(Exception e)when(TextGone(e)){}
+                return new WholeJob.Choice(x.Id,x.Item.Kind,Shown(x.Item),on);
+            })];
+        }
+        catch(Exception e)when(TextGone(e)){return [];}
+    }
     /// <summary>The window in front stays the same for a moment. While a menu closes or a program ends, Windows changes it by itself.</summary>
     internal static async System.Threading.Tasks.Task FrontSettles(CancellationToken token){
         nint last=GetForegroundWindow();int same=0;
@@ -287,7 +298,11 @@ public static partial class Desktop
             // Paint shows a name that is set from outside and then saves under its own. Real keys count everywhere.
             ready();if(GetForegroundWindow()!=dialog)throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);
             bool inBox=false;
-            for(int i=0;i<15 && !inBox;i++){
+            for(int i=0;i<40 && !inBox;i++){
+                // The window may have built its boxes anew after it went to the other folder.
+                if(i>0 && i%10==0)try{
+                    if(AutomationElement.FromHandle(dialog).FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.AutomationIdProperty,"1001"),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit))) is {} fresh && fresh.TryGetCurrentPattern(ValuePattern.Pattern,out var p)){box=fresh;words=p;}
+                }catch(Exception e)when(TextGone(e)){}
                 try{if(i%5==0)box.SetFocus();inBox=AutomationElement.FocusedElement is {} f && Automation.Compare(f,box);}catch(Exception e)when(TextGone(e)){}
                 if(!inBox && token.WaitHandle.WaitOne(80))token.ThrowIfCancellationRequested();
             }

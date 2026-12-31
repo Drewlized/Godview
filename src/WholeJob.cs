@@ -232,6 +232,46 @@ internal static class WholeJob
         // A size after the color is no other color.
         return all.Where(s=>groups.Contains(s.Group) && Named(goal,s.Kind,s.Label)).Select(s=>s.Label.Trim()).FirstOrDefault();
     }
+    internal sealed record Choice(string Id,string Kind,string Label,bool On);
+    static readonly Regex pick=new("^"+Polite+@"(?<verb>choose|select|pick|tick|check|press|click|tap|hit|push)(?: on)? (?<what>.+)$",Loose);
+    /// <summary>
+    /// "Choose size large and color blue, tick gift wrap": the next thing by its own name, in the order of the request, without asking the model, which needs a minute for each.
+    /// Null when the next part is anything else, or fits none or several. An empty Id means that every part is done, and Label says it.
+    /// </summary>
+    internal static Choice? NextNamed(string goal,IReadOnlyCollection<Choice> shown,IEnumerable<string> pressed){
+        var parts=Parts(goal);
+        if(parts.Length==0)return null;
+        static string Bare(string s)=>Key(Regex.Replace(s,@" (?:on|in|from|of) (?:this|the|that) (?:page|window|site|website|form|screen|list|menu)$| here$","",Loose)).Trim();
+        static IEnumerable<string> Ways(string s){
+            string a=Regex.Replace(s,"^(?:the|a|an) ",""),b=Regex.Replace(a,"^(?:size|colou?r|option|button|box) ",""),c=Regex.Replace(b," (?:button|box|checkbox|check box|option|size|colou?r)$","");
+            return new[]{s,a,b,c}.Where(w=>w.Length>0).Distinct();
+        }
+        var done=pressed.Select(p=>Key(p).Trim()).ToHashSet();var taken=new HashSet<string>();var said=new List<string>();var before=new List<string>();
+        foreach(string part in parts){
+            if(pick.Match(part) is not {Success:true} m)return null;
+            // "Check" is mostly looking, and "press Ctrl and S" is keys. Neither has a control with that name, so they fall out below.
+            string whole=Bare(m.Groups["what"].Value);bool turns=m.Groups["verb"].Value.ToLowerInvariant() is not ("press" or "click" or "tap" or "hit" or "push");
+            (Choice? One,string Name,bool Done) Find(string words){
+                foreach(string way in Ways(words)){
+                    var fits=shown.Where(s=>s.Kind is "Button" or "CheckBox" or "RadioButton" && Key(s.Label).Trim()==way).ToArray();
+                    if(fits.Length>1)return (null,"",false);
+                    if(done.Contains(way))return (fits.FirstOrDefault(),fits.Length==1?fits[0].Label.Trim():way,true);
+                    if(fits.Length==1)return (fits[0],fits[0].Label.Trim(),false);
+                }
+                return (null,"",false);
+            }
+            var names=Find(whole) is {Name:not ""}?[whole]:Regex.Split(whole," and ").Select(n=>n.Trim()).ToArray();
+            foreach(string name in names){
+                var (one,label,over)=Find(name);
+                if(label=="" || !taken.Add(Key(label)))return null; // The same name twice is a count, not a name.
+                if(over){said.Add("“"+label+"”");continue;}
+                // Pressing a ticked box would take the tick away.
+                if(one!.On && one.Kind!="Button"){if(!turns)return null;before.Add("“"+label+"”");continue;}
+                return one;
+            }
+        }
+        return new("","",(said.Count>0?$"I pressed {string.Join(", ",said)}.":"")+(before.Count>0?$" {string.Join(", ",before)} {(before.Count==1?"was":"were")} chosen already.":"")+(Limited(goal)?" I left out what you said not to do.":"") is var text?text.Trim():"",false);
+    }
     internal static string Missing(string[] names)=>names.Length==0?"":" The request names these, and they were not pressed yet: "+string.Join(", ",names.Select(n=>"“"+n+"”"))+".";
 
     /// <summary>"The details from my note" and a form: the person named both ends.</summary>

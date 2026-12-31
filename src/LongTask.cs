@@ -45,6 +45,8 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
     string doubt="";
 
     internal int Count=>steps.Count;
+    /// <summary>What was pressed so far, when a job may take the next named control by itself.</summary>
+    internal List<string>? Taken;
     /// <summary>Whether the last step visibly changed something. Null until the next look.</summary>
     internal bool? Changed=>steps.LastOrDefault()?.Changed;
     internal long Now=>now();

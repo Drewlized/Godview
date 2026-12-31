@@ -29,7 +29,7 @@ string told=Do("Find the newest file in reports, make a copy and call it final."
 Check(All()=="documents/Reports/east.txt, documents/Reports/final.txt, documents/Reports/north.txt, documents/Reports/south.txt, documents/other.txt" && File.ReadAllText(Path.Combine(root,"documents/Reports/final.txt")).EndsWith("south.txt"),"copy of the newest: "+told+" | "+All());
 // Once more never replaces the first copy.
 File.SetLastWriteTime(Path.Combine(root,"documents/Reports/south.txt"),new DateTime(2026,1,20));
-Do("Find the newest file in reports, make a copy and call it final.",Files("copy","newest file","reports","same folder","final"));
+Do("Find the newest file in reports, make a copy and call it final.",Files("copy","newest file","reports","reports","final"));
 Check(File.Exists(Path.Combine(root,"documents/Reports/final 2.txt")),"a second copy gets its own name");
 
 Fresh();Put("downloads/a.mp4",900);Put("downloads/b.zip",700);Put("downloads/c.txt",5);
