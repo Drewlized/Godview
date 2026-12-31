@@ -92,10 +92,15 @@ internal static class PickControl
         end.CancelAfter(limitMs);
         async Task<Thing?> One(IReadOnlyList<Thing> from)=>
             SkillPick.Read(await ask(List(title,from),wish,SkillPick.Grammar(from.Count),4,end.Token).WaitAsync(end.Token),from.Count) is int n and >0?from[n-1]:null;
-        async Task<Thing?> Best(Thing[] all)
+        // Agrees: only whether this one wins again still matters. Its own part of the list goes first, and when it doesn't win
+        // there, it can't win at all. So the other parts of a long page aren't read for nothing.
+        async Task<Thing?> Best(Thing[] all,Thing? agrees=null)
         {
-            var found=new List<Thing>();
-            foreach(var part in all.Chunk(Part))if(await One(part) is {} hit)found.Add(hit);
+            var parts=all.Chunk(Part).ToArray();var hits=new Thing?[parts.Length];
+            int own=agrees==null?-1:Array.FindIndex(parts,p=>p.Contains(agrees));
+            if(own>=0 && (hits[own]=await One(parts[own]))!=agrees)return null;
+            for(int i=0;i<parts.Length;i++)if(i!=own)hits[i]=await One(parts[i]);
+            var found=hits.OfType<Thing>().ToList();
             return found.Count switch{0=>null,1=>found[0],_=>await One(found)};
         }
         async Task<string> Judge(Thing? t)=>t==null?"no":(await ask(CheckInstructions,$"Window: {title}\nRequest: {wish}\nControl: {Line(t)}",CheckGrammar,4,end.Token).WaitAsync(end.Token)).Trim();
@@ -105,7 +110,7 @@ internal static class PickControl
             // it had not seen: agreeing was right 30 of 31 times, disagreeing about half the time.
             var one=await Best(list);string first=await Judge(one);
             if(first is "does" or "opens")half=new(one!,first=="opens",false);
-            var two=await Best(list.Reverse().ToArray());
+            var two=await Best(list.Reverse().ToArray(),half==null?null:one);
             if(one!=null && one==two)return half==null?null:half with{Sure=true};
             if(half!=null)return half;
             string second=await Judge(two);

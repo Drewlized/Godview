@@ -558,6 +558,44 @@ foreach (var (goal, name, goes) in new[] { ("open the history", "Wipe history", 
     Check(Pick("Release history", "no") == null, "A control that only comes near is not used");
     Check(Pick("Nothing like it", "does") == null, "Nothing fits, so nothing is pressed");
     Check(Of(Pick("", "does", stuck: true), "Sure") is false, "A number that depends on the order of the list is only asked about");
+    // Reading less must never change what is pressed or asked. So the same made-up models answer once for the app and once for
+    // the plain way: the whole list forwards, a check, the whole list backwards, and a check when nothing was found before.
+    int lists = 0, plain = 0, less = 0, differ = 0, sure = 0, ask2 = 0, alone = 0;
+    for (int seed = 0; seed < 4000; seed++)
+    {
+        var dice = new Random(seed); int count = dice.Next(1, 301), liked = dice.Next(count), noise = dice.Next(0, 5), wins = dice.Next(3);
+        var page = Array.CreateInstance(thing, count);
+        for (int i = 0; i < count; i++) page.SetValue(Activator.CreateInstance(thing, i + 1, "Name" + i + ".", "Button", "top left"), i);
+        // What this model says depends only on what it reads, as with the real one at temperature 0.
+        int Roll(string text, int below) { uint x = 2166136261; foreach (char c in text + seed) x = (x ^ c) * 16777619; x ^= x >> 13; x *= 0x5bd1e995; x ^= x >> 15; return (int)(x % (uint)below); }
+        string Answers(string rules, string prompt, string grammar)
+        {
+            if (grammar.Contains("does")) return new[] { "does", "opens", "no" }[Roll(prompt, 3)];
+            var names = rules.Split('\n').Where(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"^[1-9]\d*\. Name")).ToArray();
+            int at = Array.FindIndex(names, l => l.Contains(" Name" + liked + "."));
+            if (at >= 0 && Roll(rules, 3) >= wins - 1) return (at + 1).ToString();
+            return Roll(rules + "x", 5) < noise ? (Roll(rules + "y", names.Length) + 1).ToString() : "0";
+        }
+        Func<string, string, string, int, CancellationToken, Task<string>> model = (rules, prompt, grammar, tokens, stop) => { lists++; return Task.FromResult(Answers(rules, prompt, grammar)); };
+        lists = 0;
+        var run = (Task)Method("PickControl", "Pick")!.Invoke(null, new object?[] { "show it", "Page", "", page, model, CancellationToken.None, 60000 })!;
+        run.GetAwaiter().GetResult(); var got = run.GetType().GetProperty("Result")!.GetValue(run); less += lists; lists = 0;
+        string List(IEnumerable<int> part) { var a = Array.CreateInstance(thing, part.Count()); int n = 0; foreach (int i in part) a.SetValue(page.GetValue(i), n++); return (string)Call("PickControl", "List", "Page", a)!; }
+        int One(int[] part) { plain++; int n = int.Parse(Answers(List(part), "show it", "")); return n == 0 ? -1 : part[n - 1]; }
+        int Best(int[] all) { var hits = all.Chunk(60).Select(One).Where(i => i >= 0).ToArray(); return hits.Length == 0 ? -1 : hits.Length == 1 ? hits[0] : One(hits); }
+        string Judge(int i) { if (i < 0) return "no"; plain++; return Answers("", $"Window: Page\nRequest: show it\nControl: Name{i}. (button, top left)", "does"); }
+        int[] forward = Enumerable.Range(0, count).ToArray();
+        int one = Best(forward); string first = Judge(one); int two = Best(forward.Reverse().ToArray());
+        string wanted;
+        if (one >= 0 && one == two) wanted = first == "no" ? "" : $"{one + 1} {first == "opens"} True";
+        else if (first != "no") wanted = $"{one + 1} {first == "opens"} False";
+        else { string second = Judge(two); wanted = second == "no" ? "" : $"{two + 1} {second == "opens"} False"; }
+        string is_ = got == null ? "" : $"{Of(Of(got, "Thing"), "Id")} {Of(got, "More")} {Of(got, "Sure")}";
+        if (is_ != wanted) { if (differ++ < 3) Console.WriteLine($"seed {seed}: {is_} instead of {wanted}"); }
+        if (wanted == "") alone++; else if (wanted.EndsWith("True")) sure++; else ask2++;
+    }
+    Check(differ == 0 && sure > 300 && ask2 > 300 && alone > 300, $"4000 pages: the same pick as with every list read twice ({sure} pressed, {ask2} asked, {alone} left alone, {differ} different)");
+    Check(less < plain, $"with {less} questions to the model instead of {plain}");
 }
 // Which document of a browser window is the page. Chrome's toolbar has a small one of its own, and it comes first.
 foreach (var (shown, want, why) in new[] {

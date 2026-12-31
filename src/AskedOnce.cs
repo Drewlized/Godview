@@ -15,7 +15,7 @@ internal static partial class SmallIcon{
     static readonly object askedLock=new();
     static readonly Dictionary<string,(string Answer,long At)> asked=new();
     internal static void Forget(){lock(askedLock)asked.Clear();}
-    static async Task<string> AskOnce(Brain brain,string question,string? picture,string grammar,int tokens,CancellationToken token,string rules=""){
+    internal static async Task<string> AskOnce(Brain brain,string question,string? picture,string grammar,int tokens,CancellationToken token,string rules=""){
         if(!Together)return await brain.Short(question,picture,grammar,tokens,token,rules);
         // Another model may answer differently, so it counts as another question: the one that is loaded and the one that is chosen.
         string Key()=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\n",brain.ActiveModel,brain.Model,brain.Profile,tokens,grammar,rules,question,picture))));

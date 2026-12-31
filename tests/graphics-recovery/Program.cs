@@ -161,6 +161,17 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
             await ask();used+=File.ReadAllText(Path.Combine(dir,"slot"));}
         return File.ReadAllText(Path.Combine(dir,"slots"))+": "+used;
     }
+    // Between two steps the engine keeps the rules of the steps and the picture. A question about the end may not push them out.
+    async Task<string> End(string model){brain.Model=model;await brain.Plan("Plan.","Hi",null,default);string step=Slot();await brain.PlanCheck("Is it finished?","Hi",default,"Hi");return step+Slot();
+        string Slot()=>File.ReadAllText(Path.Combine(dir,"slot"));}
+    Check(await End("4B")=="04","is it finished: asked beside the steps, not in their slot");
+    Engine.Behave("cut off");string half="";try{half=await brain.PlanCheck("Is it finished?","Hi",default,"Hi");}catch(Exception e){half=e.GetType().Name;}Engine.Behave("ok");
+    Check(half=="IncompleteReplyException","half an answer never counts as finished, "+half);
+    // The same list with the same wish has the same answer, for example when a page is looked at a second time for one request.
+    async Task<int> Asks(string wish,string list){int was=Engine.Asked;Check(await SmallIcon.AskOnce(brain,wish,null,"",4,default,list)=="Hello.","a pick is answered");return Engine.Asked-was;}
+    Check(await Asks("open the log","1. Log")==1 && await Asks("open the log","1. Log")==0,"the same list and wish go to the model once");
+    Check(await Asks("open the log","1. Log\n2. Logs")==1 && await Asks("open the logs","1. Log")==1,"another list or another wish is another question");
+    SmallIcon.Forget();
     Check(await Slots("4B")=="5: 1023","chat, planner and both routers have a slot each");
     string two=await Slots("27B");Check(two=="2: 1000","27B keeps its two slots, "+two);
 }
