@@ -102,7 +102,7 @@ static class IconPress{
         internal Drawn(string orders,string heard){
             this.orders=orders;this.heard=heard;Text="Made-up drawing";StartPosition=WF.FormStartPosition.Manual;var area=WF.Screen.PrimaryScreen!.WorkingArea;
             Bounds=Wide?area:new(area.X+60,area.Y+60,Math.Min(1700,area.Width-90),Math.Min(900,area.Height-90));BackColor=Color.WhiteSmoke;DoubleBuffered=true;ResizeRedraw=true;
-            MouseMove+=(_,e)=>{string says=Icons.FirstOrDefault(i=>i.Box.Contains(e.Location)).Name switch{"flag" => "Flag Tool: Marks a place","bug" => "Delete layer","" or null => "",var other=>"Some tool"};if(says!=tip.GetToolTip(this))tip.SetToolTip(this,says);};
+            MouseMove+=(_,e)=>{string says=Icons.FirstOrDefault(i=>i.Box.Contains(e.Location)).Name switch{"flag" => "Flag Tool: Marks a place","bug" => "Delete layer","house" => "Build house","" or null => "",var other=>"Some tool"};if(says!=tip.GetToolTip(this))tip.SetToolTip(this,says);};
             var timer=new WF.Timer{Interval=40,Enabled=true};timer.Tick+=(_,_)=>Listen();
         }
         void Say(string text){

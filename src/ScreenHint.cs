@@ -13,7 +13,9 @@ public static partial class Desktop{
     internal static async Task<string> Hint(IntPtr h,int x,int y,CancellationToken token){
         var bounds=RequireView(h).Bounds;var point=ImagePoint(bounds,x,y);
         if(Target(0)!=h || TopAt(point)!=h || InputHeld())return "";
-        var start=Measure();
+        // Someone who is moving the mouse right now keeps it.
+        var start=Measure();await Task.Delay(150,token).ConfigureAwait(false);
+        if(!start.SameInput(Measure()) || !GetCursorPos(out var rests) || rests.X!=start.Cursor.X || rests.Y!=start.Cursor.Y)return "";
         // Only this window is looked at and the little ones the same program opens for it, never what lies beside them.
         var area=Rectangle.Intersect(new(point.X-340,point.Y-110,680,240),Rectangle.FromLTRB((int)bounds.Left,(int)bounds.Top,(int)bounds.Right,(int)bounds.Bottom));
         if(area.Width<40 || area.Height<30)return "";

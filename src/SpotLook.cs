@@ -41,7 +41,9 @@ internal static partial class Spot{
                 // The program may say itself what it is.
                 foreach(var one in search.Tried){
                     string hint=await Desktop.Hint(h,one.At.X,one.At.Y,limit.Token);
-                    if(hint!="" && Related(named,hint))return new Proposal("click","",one.At.X,one.At.Y){Image=full,Seen=named,Sure=Harmless(named,hint) && (await Twins(brain,full,one.At,named,limit.Token)).Count==0};
+                    // With more words in it than the name, the person hears them and decides. What the picture showed counts too.
+                    if(hint!="" && Related(named,hint))return new Proposal("click","",one.At.X,one.At.Y){Image=full,Seen=named,Calls=hint,
+                        Sure=Names(named,hint) && Harmless(named,hint) && !Risky(one.Shows) && (await Twins(brain,full,one.At,named,limit.Token)).Count==0};
                 }
                 // What it looks like is easily taken for what was asked, such as a monitor for a TV. That is worth one question.
                 if(search.Tried.Where(t=>t.Maybe).Cast<Seen?>().FirstOrDefault() is {} like)return new Proposal("click","",like.At.X,like.At.Y){Image=full,Seen=named};
@@ -117,7 +119,8 @@ internal static partial class Spot{
         return (icons,all.Size,Convert.ToBase64String(stream.GetBuffer(),0,checked((int)stream.Length)));
     }
     static bool Harmless(string named,string shows)=>
-        !Costly(named) && !Costly(shows) && !Desktop.LastingEffect(shows) && !Desktop.LastingEffect(Bare(shows)) && SameDetail(named,shows);
+        !Costly(named) && !Risky(shows) && SameDetail(named,shows);
+    static bool Risky(string shows)=>Costly(shows) || Desktop.LastingEffect(shows) || Desktop.LastingEffect(Bare(shows));
     // Other places with the same drawing. One that is only nearly the same counts when the model gives it the name too.
     static async Task<List<Rectangle>> Twins(Brain brain,string full,(int X,int Y) at,string named,CancellationToken token,Rectangle within=default){
         var (all,window)=await Task.Run(()=>{

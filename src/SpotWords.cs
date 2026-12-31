@@ -11,18 +11,21 @@ internal static partial class Spot{
         phone, smartphone, mobile, mobile phone, cell phone, handset
         tv, television
         circle, ellipse, oval
-        repeat, refresh, reload, loop, sync, circular arrows
+        repeat, loop
+        refresh, reload
         film strip, filmstrip, film, movie, video, video file, video clip
-        text, letter, font, type
+        text, font, type
         paintbrush, paint brush, brush, paint roller
-        people, person, user, users, user profile, profile, contact, contacts, avatar
+        people, person, user, users
+        profile, user profile, avatar
+        contact, contacts
         puzzle, puzzle piece, jigsaw
         shuffle, random, crossed arrows
         magnifying glass, magnifier, search, find, zoom, loupe
         picture, image, photo, photograph, landscape
         gear, gears, cog, cogwheel, settings, preferences, options
         house, home
-        speaker, volume, sound, audio, loudspeaker, volume control, mute
+        speaker, volume, sound, audio, loudspeaker, volume control
         globe, world, earth, world globe, planet
         lock, padlock, locked
         eyedropper, dropper, pipette, color picker, colour picker
@@ -46,7 +49,6 @@ internal static partial class Spot{
         omega, special character, special characters, symbol
         question mark, help
         star, favorite, favourite
-        heart, like
         next, skip forward, forward, skip to next, fast forward
         previous, skip back, skip backward, back, skip to previous, rewind
         undo, back arrow, curved left arrow, arrow left curved
@@ -65,7 +67,7 @@ internal static partial class Spot{
         feather, quill, feather pen, quill pen, ink and feather
         information, info
         warning, alert, exclamation mark
-        camera, snapshot, screenshot
+        snapshot, screenshot
         eye, visibility, visible
         bell, notification, notifications
         """.Split('\n',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Select(l=>l.Split(", ").Select(Core).Where(w=>w!="").ToArray())];
@@ -74,6 +76,12 @@ internal static partial class Spot{
         """
         tv, television, monitor, screen, display, computer
         table, calendar, grid
+        repeat, loop, refresh, reload, sync, circular arrows
+        speaker, volume, sound, audio, mute
+        heart, like, thumbs up
+        text, letter, font
+        camera, snapshot, screenshot
+        people, person, user, users, user profile, profile, contact, contacts, avatar
         guitar, music note, music
         megaphone, speaker, horn
         feather, pen, quill
@@ -94,7 +102,7 @@ internal static partial class Spot{
         return b!="" && b.Count(c=>c==' ')<=3 && Alikes.Any(g=>g.Contains(a) && g.Any(w=>Holds(b,w)));
     }
     // Only what the name is made of: "the Crop Tool icon" is crop.
-    static string Core(string name)=>string.Join(" ",Regex.Matches(Regex.Replace(name.ToLowerInvariant(),@"\b(?:an?|the|icon|icons|symbol|button|sign|logo|tool|insert|toggle|show|open|take|select)\b"," "),@"[\p{L}\p{N}]+").Select(m=>m.Value.Length>4 && m.Value.EndsWith('s') && !m.Value.EndsWith("ss")?m.Value[..^1]:m.Value));
+    static string Core(string name)=>string.Join(" ",Regex.Matches(Regex.Replace(name.ToLowerInvariant(),@"\b(?:an?|the|icon|icons|symbol|button|sign|logo|tool|insert|toggle|show|select)\b"," "),@"[\p{L}\p{N}]+").Select(m=>m.Value.Length>4 && m.Value.EndsWith('s') && !m.Value.EndsWith("ss")?m.Value[..^1]:m.Value));
     static bool Holds(string text,string words)=>Regex.IsMatch(text,@"\b"+Regex.Escape(words)+@"\b");
     // Without the model: is this another word for the same picture?
     internal static bool Related(string named,string other){
@@ -106,7 +114,13 @@ internal static partial class Spot{
         if(a==b || Holds(b,a))return true;
         // A long line is an explanation, not a name.
         if(b.Count(c=>c==' ')>3)return false;
-        return SamePicture.Any(g=>g.Contains(a) && g.Any(w=>Holds(b,w)));
+        // "User profile" is a name of its own and not just another user.
+        return !SamePicture.Any(g=>g.Contains(b)) && SamePicture.Any(g=>g.Contains(a) && g.Any(w=>Holds(b,w)));
+    }
+    // Is the program's own text the name itself? "Add friend" holds "add" and does something else than a plus sign says.
+    internal static bool Names(string named,string hint){
+        string a=Core(named),b=Core(hint);
+        return a!="" && (a==b && SameDetail(named,hint) || SamePicture.Any(g=>g.Contains(a) && g.Contains(b)));
     }
     // The first line up to the explanation or the keys: "Crop Tool" from "Crop Tool: Remove edge areas (Shift+C)".
     internal static string HintName(IReadOnlyList<(string Text,System.Drawing.RectangleF Box)> words){

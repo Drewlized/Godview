@@ -19,6 +19,7 @@ if($LASTEXITCODE){throw 'Build failed'}
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
 if($env:REAL_PROGRAMS){
     $found=@($env:REAL_PROGRAMS -split ';'|ForEach-Object{Get-ChildItem $_ -ErrorAction SilentlyContinue|Select-Object -First 1 -ExpandProperty FullName})
+    Write-Output "Programs here: $(($found|Split-Path -Leaf) -join ', ')"
     $env:ICON_PRESS_OUT=(New-Item -ItemType Directory "$work/real").FullName
     Push-Location $work;try{& "$work/app/DrewOrbit.exe" hints @found}finally{Pop-Location};return
 }

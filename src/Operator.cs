@@ -24,6 +24,8 @@ internal sealed record Proposal(string Action, string Value, int X, int Y)
     public bool Sure { get; init; }
     // More than one fits, such as a star on every row.
     public bool Several { get; init; }
+    // What the program itself calls the spot. Only for the question, never for a log.
+    public string? Calls { get; init; }
 }
 internal static class Operator
 {

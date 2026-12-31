@@ -63,6 +63,9 @@ public partial class Popup{
             one=await Request("click the flag icon");Is(one.Pressed=="flag" && one.Asked=="","The model names it differently, the program's tooltip says “Flag Tool”: pressed",one);
             one=await Request("click the bug icon");Is(one.Pressed=="" && one.Asked=="","The tooltip says “Delete layer”: nothing pressed",one);
             one=await Request("click the gear icon");Is(one.Pressed=="" && one.Asked=="" && one.Answer.Contains("for sure"),"The tooltip says something else: nothing pressed",one);
+            one=await Request("click the house icon",yes:false);Is(one.Pressed=="" && one.Asked.Contains("“Build house”"),"The tooltip says more than the name: asks with those words",one);
+            MadeUpModel.Says="Trash can";
+            one=await Request("click the flag icon",yes:false);Is(one.Pressed=="" && one.Asked!="","The tooltip fits, but it looks like a trash can: asks",one);
             MadeUpModel.Odd=false;MadeUpModel.Says=null;
             one=await Request("click the moon icon",automatic:false);Is(one.Pressed=="moon" && one.Asked!="","Automatic actions off: asks first",one);
             one=await Request("click the moon icon",automatic:false,whenAsked:()=>Order("swap"));Is(one.Pressed=="" && one.Asked!="","The icon changed while the question was open: a yes presses nothing",one);await Order("swap");
