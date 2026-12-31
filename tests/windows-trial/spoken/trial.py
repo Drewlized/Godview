@@ -45,16 +45,19 @@ def name(h):
 def windows():
     out={}
     def f(h,_):
+        try:look(h)
+        except win32gui.error:pass  # It closed while this looked.
+    def look(h):
         if not win32gui.IsWindowVisible(h):return
         t=win32gui.GetWindowText(h);c=win32gui.GetClassName(h)
         if not t or c in("Progman","WorkerW","Shell_TrayWnd") or win32gui.GetWindow(h,win32con.GW_OWNER) and c!="#32770":return
         cloak=ctypes.c_int();ctypes.windll.dwmapi.DwmGetWindowAttribute(h,14,ctypes.byref(cloak),4)
         if cloak.value:return
-        n=procs.get(h) or name(h);procs[h]=n
+        n=name(h) if FRESHNAMES else procs.get(h) or name(h);procs[h]=n
         if n in("drworbit.exe","dreworbit.exe","textinputhost.exe","shellexperiencehost.exe","searchhost.exe","startmenuexperiencehost.exe"):return
         out[h]=(n,c,t,bool(win32gui.IsIconic(h)))
     win32gui.EnumWindows(f,None);return out
-procs={}
+procs={};FRESHNAMES=True  # A closed window's number can come back for another program's window.
 def front(h):
     for _ in range(12):
         if win32gui.GetForegroundWindow()==h:return True
@@ -337,8 +340,14 @@ def play(case,app,b):
         # Processor time of the app alone while the person talks, in cores. The language model is a separate program.
         r.setdefault("cores_talking",[]).append(round((app.p_cpu()-c)/max(.1,time.time()-t0),2))
     ended=[e[1] for e in v["events"] if e[2]=="speech-end"][-1];met={};last=None;hard=ended+(50000 if MODEL else 22000);settle=None
+    was=dict(a["win"]);line=[]
     while True:
         z=facts(br,note);got=effects(a,z,br,start,url0);now=tick()
+        if mistake:
+            for h in set(z["win"])|set(was):
+                one,two=was.get(h),z["win"].get(h)
+                if one!=two:line.append(f"{now-ended} {'+' if not one else '-' if not two else '~'} {(two or one)[0]}: {(two or one)[2][:60]}")
+            was=dict(z["win"])
         if "word" in kinds:got.update(words())
         for w in want:
             if w not in met:
@@ -352,7 +361,7 @@ def play(case,app,b):
         if want and len(met)==len(want):
             settle=settle or now
             if now-settle>(13500 if mistake else 1100):break
-        elif not busy and now-ended>(4200 if v["view"]["live"] else 2500):
+        elif not busy and now-ended>(14000 if mistake else 4200 if v["view"]["live"] else 2500):
             idle=[e[1] for e in v["events"]];
             live=[e[1] for e in v["events"] if e[2]=="live-final"];careful=[e[1] for e in v["events"] if e[2]=="careful"]
             waiting=live and (not careful or careful[-1]<live[-1]-3000) and now-live[-1]<12000  # the careful reading is still to come
@@ -366,6 +375,7 @@ def play(case,app,b):
     hits={satisfied(w,got,start,True) for w in met};extra=[g for g in got if g not in hits and not related(g,want,start)];r["did"]=[g[:120] for g in got][:8]
     if len(met)==len(want) and want:r["ms"]=int(max(met.values())-ended)
     if mistake:
+        r["windows"]=line
         r["opened_and_closed"]=[x for x in [y.split(" ",2)[-1] for y in v["view"]["log"]] if "corrected" in x]
         lost=[z0 for h,z0 in ((h,w[2][:60]) for h,w in a["win"].items()) if h not in z["win"]]
         if lost:r.update(result="fail",cause="CLOSED A WINDOW FROM BEFORE",extra=lost);return r
