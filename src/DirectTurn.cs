@@ -44,6 +44,7 @@ public partial class Popup
     sealed record DirectAsk(DirectStep Step,DirectRequest Request,int At,ExplorerJobs? Files,ExcelJobs? Sheets,IOfficeJobs? Office,string Before,UndoJob? Undo=null)
     {
         internal bool YesNo=>Step.Choices==null && Step.Named==null;
+        internal string Leave=>At>0?"Okay. Nothing more was changed.":"Okay. Nothing was changed.";
         internal string Button=>Step.Button;
         internal bool Sends=>Step.Sends;
         /// <summary>The words of the step that the question is about.</summary>
@@ -64,8 +65,8 @@ public partial class Popup
                 if(WindowsControl.YesNo(cmd)==true || WindowsControl.Unclear(cmd))return DirectQuestion(ask with{Before=""});
             }
             else if(ask.Step.Named is {} named){
-                if(WindowsControl.YesNo(cmd)==false)return "Okay. Nothing was changed.";
-                if(!SaidAsName(cmd) && Undecided(cmd) is bool wait)return wait?DirectQuestion(ask with{Before=""}):"Okay. Nothing was changed.";
+                if(WindowsControl.YesNo(cmd)==false)return ask.Leave;
+                if(!SaidAsName(cmd) && Undecided(cmd) is bool wait)return wait?DirectQuestion(ask with{Before=""}):ask.Leave;
                 if(IsName(ask,cmd))
                     return await DirectRun(q,ask with{Before=""},()=>named(Regex.Replace(cmd,"^(?:call it|name it|it['’]s|just|the name is) ","",RegexOptions.IgnoreCase).Trim().Trim('"','“','”','.')),token);
             }
@@ -105,7 +106,7 @@ public partial class Popup
     static bool OfficeTakes(string q,IntPtr target)=>AcrossTakes(q,target) || DirectFront(target) is FrontApp.Word or FrontApp.PowerPoint && DirectRequest.Read(Actions.CommandText(q),DirectFront(target),DateTime.Now) is {Office.Length:>0};
     static FrontApp DirectFront(IntPtr target)=>Desktop.Browser(target)?FrontApp.Browser:Desktop.AppOf(target) switch{
         "explorer" when Desktop.FolderWindow(target)=>FrontApp.Explorer,"excel"=>FrontApp.Excel,"winword"=>FrontApp.Word,"powerpnt"=>FrontApp.PowerPoint,
-        "soffice.bin" or "soffice"=>Desktop.Name(target) is var title && LibreOffice.Writer(title)?FrontApp.Word:LibreOffice.Impress(title)?FrontApp.PowerPoint:FrontApp.Other,_=>FrontApp.Other};
+        "soffice.bin" or "soffice"=>Desktop.Name(target) is var title && LibreOffice.Writer(title)?FrontApp.Word:LibreOffice.Impress(title) || LibreOffice.Presenting(title)?FrontApp.PowerPoint:FrontApp.Other,_=>FrontApp.Other};
     /// <summary>
     /// What a click must confirm before this reply counts, when another app was playing sound. Null when the reply
     /// answers nothing. The click rule asks for it once that rule is part of the app.
