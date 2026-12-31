@@ -117,7 +117,7 @@ foreach(bool heard in new[]{false,true}){
     var words=Talk(40,.05f,6,5);var x=Talk(20,.003f,2).Concat(words).Concat(Talk(20,.003f,4)).ToArray();var c=NearVoice.Closer(x)!;
     int loud=c.Length/512-25;Check(loud is >=36 and <=46,$"only the clear part stays ({loud} blocks of 40)");
     Check(Level(c[..4800])==0 && Level(c[^8000..])==0,"with silence around it");
-    var whole=NearVoice.Closer(words)!;Check(whole.Length>=words.Length+4800+8000-6*512,"a sentence without anything around it keeps all its words");
+    var closer=NearVoice.Closer(words)!;Check(closer.Length>=words.Length+4800+8000-6*512,"a sentence without anything around it keeps all its words");
     var last=NearVoice.Closer(words.Concat(Talk(4,0,1)).Concat(Talk(8,.02f,7)).ToArray())!;Check(last.Length>=(40+4+4)*512+12800,"a softer last word stays");
     Check(NearVoice.Closer(new float[3*512])==null,"too short for that");
 }
