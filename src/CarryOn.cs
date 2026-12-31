@@ -186,6 +186,7 @@ public partial class Popup
             var sent=await Uncovered(target,token,()=>Desktop.SendSearch(target,send.Sure,token,()=>{idle.RequireUnchanged();RequireReadyToDispatch();})??"");
             if(sent!=""){Flow(traceId,"search sent on");return sent;}
         }
+        if(await PlayerJobTurn(q,target,token,traceId) is string job)return job;
         string? inFull=Desktop.Browser(target)?CarryOn.InFull(q):null;
         if(CarryOn.Player(inFull??q) is {} player){
             // What plays in the window in front comes first, whatever the page calls its button and also in full screen.

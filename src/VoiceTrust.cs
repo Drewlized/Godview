@@ -138,8 +138,36 @@ internal static class OtherSound
             catch(Exception e) when(e is ArgumentException or InvalidOperationException){}
         return names;
     }
+    /// <summary>The volume of one program, as the Windows volume mixer has it: 0 to 1 and whether it is muted. Null when it has no sound.</summary>
+    /// <param name="change">Gets what is there and says what it should be. Null only reads.</param>
+    internal static (float Level,bool Muted)? Mixer(Func<string,bool> program,Func<float,bool,(float Level,bool Muted)>? change=null)
+    {
+        (float,bool)? result=null;
+        var names=new Dictionary<uint,bool>();
+        Sessions(0,(owner,item)=>{
+            if(owner==0 || owner==(uint)Environment.ProcessId)return false;
+            if(!names.TryGetValue(owner,out bool fits)){
+                try{using var one=System.Diagnostics.Process.GetProcessById((int)owner);fits=program(one.ProcessName);}
+                catch(Exception e) when(e is ArgumentException or InvalidOperationException){}
+                names[owner]=fits;
+            }
+            if(!fits)return false;
+            var volume=(IVolume)item;
+            volume.GetMasterVolume(out float level);volume.GetMute(out bool muted);
+            if(change!=null){
+                var to=change(level,muted);var no=Guid.Empty;
+                if(Math.Abs(to.Level-level)>0.001f)volume.SetMasterVolume(Math.Clamp(to.Level,0,1),ref no);
+                if(to.Muted!=muted)volume.SetMute(to.Muted,ref no);
+                volume.GetMasterVolume(out level);volume.GetMute(out muted);
+            }
+            result??=(level,muted);
+            return false;
+        },true);
+        return result;
+    }
     // Goes through the running sessions of every active device until one is enough.
-    static void Sessions(int flow,Func<uint,object,bool> enough)
+    // Resting: also those of a program that makes no sound at this moment.
+    static void Sessions(int flow,Func<uint,object,bool> enough,bool resting=false)
     {
         var used=new List<object>();
         T Keep<T>(T item){if(item!=null)used.Add(item);return item;}
@@ -159,7 +187,7 @@ internal static class OtherSound
                     var session=(ISession)item;
                     session.GetState(out int state);
                     // Skip silent programs and Windows' own notification sounds.
-                    if(state!=1 || session.IsSystemSoundsSession()==0)continue;
+                    if(state!=1 && !(resting && state==0) || session.IsSystemSoundsSession()==0)continue;
                     if(session.GetProcessId(out uint owner)<0)owner=0;
                     if(enough(owner,item))return;
                 }
@@ -189,6 +217,12 @@ internal static class OtherSound
         void GetSessionIdentifier();void GetSessionInstanceIdentifier();
         [PreserveSig] int GetProcessId(out uint id);
         [PreserveSig] int IsSystemSoundsSession();
+    }
+    [ComImport,Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IVolume
+    {
+        void SetMasterVolume(float level,ref Guid context);void GetMasterVolume(out float level);
+        void SetMute([MarshalAs(UnmanagedType.Bool)] bool mute,ref Guid context);void GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
     }
     [ComImport,Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IMeter{void GetPeakValue(out float peak);}

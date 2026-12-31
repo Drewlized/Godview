@@ -14,6 +14,11 @@ def app(n,p,flags):
     a('pause that video',Z,n);a('ok now unpause it',P);a('hold the video for a second',Z);a('continue the video',P)
     F='see:player is playing full'
     a('play the video in full screen',F,stop);a('play the video and make it full screen',F,stop);a('watch the video in full screen',F,shop);a('unpause it in full screen','see:^exit full screen',run(u+'?native&stop','Trail shop')+';wait')
+    # Speed, captions, volume and the small window through the browser's own controls.
+    c=run(u+'?native&cc','Trail shop')+';wait'
+    a('play the video at 1.5 speed','see:speed 1[.]5 volume',c);a('make it faster','see:speed 1[.]75 volume');a('back to normal speed','see:speed 1 volume')
+    a('turn on the subtitles','see:captions on');a('turn the captions off','see:captions off');a('set the video to 40 percent','see:volume 40 captions');a('mute the video','see: muted');a('unmute the video','see:volume 40 captions')
+    a('put the video in picture in picture','see:small window');a('exit picture in picture','see:volume 40 captions')
     # An older tab with the same title that plays, or stands still. The one in front is meant.
     old=lambda x,y:run(x,'Trail shop')+';wait;'+run(y,'Trail shop')+';wait'
     a('unpause the video',P,old(u,u+'?stop'));a('unpause it',P,old(u,u+'?native&stop'));a('pause the video',Z,old(u+'?stop',u));a('play the video',P,old(u+'?stop',u+'?native&stop'))

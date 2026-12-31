@@ -27,6 +27,13 @@ internal interface IWindowsPlayer
     bool Can(string action);
     Task<string> Title(CancellationToken token);
     Task<bool> Send(string action);
+    /// <summary>Where it stands now, how long it is and how fast it runs, in seconds. Null when the player doesn't say. Rate 0: it stands still.</summary>
+    (double At,double End,double Rate)? Times=>null;
+    /// <summary>"music", "video" or "".</summary>
+    Task<string> Kind(CancellationToken token)=>Task.FromResult("");
+    Task<bool> Seek(double seconds)=>Task.FromResult(false);
+    /// <summary>False when the player doesn't let Windows change its speed.</summary>
+    Task<bool> Speed(double rate)=>Task.FromResult(false);
 }
 /// <summary>
 /// The only place that changes Windows for these requests. Tests replace all of it with a recorder,
@@ -176,6 +183,20 @@ internal sealed class WindowsHardware:IWindowsHardware
             string title=Plain(media?.Title),artist=Plain(media?.Artist);
             return title==""?"":artist==""?title:title+" by "+artist;
         }
+        public (double At,double End,double Rate)? Times{get{
+            var line=session.GetTimelineProperties();var info=session.GetPlaybackInfo();
+            if(line==null || line.EndTime<=line.StartTime)return null;
+            double rate=info?.PlaybackStatus==PlaybackStatus.Playing?info.PlaybackRate is >0 and var r?r:1:0;
+            // The player says where it stood a while ago. It went on since then.
+            double since=Math.Clamp((DateTimeOffset.UtcNow-line.LastUpdatedTime).TotalSeconds,0,86400);
+            double end=(line.EndTime-line.StartTime).TotalSeconds;
+            return (Math.Clamp((line.Position-line.StartTime).TotalSeconds+since*rate,0,end),end,rate);
+        }}
+        public async Task<string> Kind(CancellationToken token)=>(await session.TryGetMediaPropertiesAsync().AsTask(token))?.PlaybackType switch{
+            Windows.Media.MediaPlaybackType.Music=>"music",Windows.Media.MediaPlaybackType.Video=>"video",_=>""};
+        public async Task<bool> Seek(double seconds)=>session.GetPlaybackInfo()?.Controls?.IsPlaybackPositionEnabled==true &&
+            await session.TryChangePlaybackPositionAsync((session.GetTimelineProperties()?.StartTime.Ticks??0)+(long)(seconds*TimeSpan.TicksPerSecond)).AsTask();
+        public async Task<bool> Speed(double rate)=>session.GetPlaybackInfo()?.Controls?.IsPlaybackRateEnabled==true && await session.TryChangePlaybackRateAsync(rate).AsTask();
         public Task<bool> Send(string action)=>(action switch{
             "play"=>session.TryPlayAsync(),"pause"=>session.TryPauseAsync(),"next"=>session.TrySkipNextAsync(),
             "replay"=>session.TryChangePlaybackPositionAsync(session.GetTimelineProperties()?.StartTime.Ticks??0),_=>session.TrySkipPreviousAsync()}).AsTask();

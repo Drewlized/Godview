@@ -64,9 +64,22 @@ internal static class PlayerNames
         // Equal ones, such as a row of clips: the first one on the page. In one player the bigger button comes first.
         return fit.Where(i=>Area(all[i].Player)*10>=most*7).OrderBy(i=>all[i].Player.Top/40).ThenBy(i=>all[i].Player.Left/40).ThenByDescending(i=>Area(all[i].Box)).First();
     }
+    /// <summary>The picture of the video that the person means, empty when the page shows none, and how many videos it shows.</summary>
+    internal static (Rectangle Film,int Players) Meant(IReadOnlyList<Found> all,IReadOnlyList<Rectangle> films,Point? mouse,Rectangle last)
+    {
+        var (film,players,_)=Look(all,films,mouse,last);
+        return (film,players);
+    }
     /// <summary>The button that shows how the video stands that the person means, as a place in the list. -1 when the page doesn't make it clear.</summary>
     /// <param name="films">The pictures of videos that can be seen, with or without a button.</param>
     internal static int Shown(IReadOnlyList<Found> all,IReadOnlyList<Rectangle> films,Point? mouse,Rectangle last)
+    {
+        static long Area(Rectangle r)=>(long)r.Width*r.Height;
+        var (meant,_,its)=Look(all,films,mouse,last);
+        // One that says both, or two that disagree, show nothing. Nor do several without a picture, such as an album above the bar of a music player.
+        return its==null || its.Count==0 || its.Count>1 && !films.Contains(meant) || its.Any(x=>all[x].Says=="both") || its.Select(x=>all[x].Says).Distinct().Count()>1?-1:its.MaxBy(x=>Area(all[x].Box));
+    }
+    static (Rectangle Film,int Players,List<int>? Buttons) Look(IReadOnlyList<Found> all,IReadOnlyList<Rectangle> films,Point? mouse,Rectangle last)
     {
         static long Area(Rectangle r)=>(long)r.Width*r.Height;
         // Buttons stand on the picture or right next to it.
@@ -79,16 +92,14 @@ internal static class PlayerNames
             return inside.Count==0?f.Player:inside.Count==1?inside[0]:f.Box;
         }
         var seen=Enumerable.Range(0,all.Count).Where(i=>all[i].Seen).Select(i=>(At:i,Film:Of(all[i]))).ToList();
-        if(seen.Count==0)return -1;
+        if(seen.Count==0 && films.Count==0)return default;
         // A video without a button counts too: the largest one can play while only a small one beside it says "Play".
-        var players=seen.Select(x=>x.Film).Concat(films).Distinct().ToList();
+        var players=seen.Select(x=>x.Film).Concat(films).Distinct().ToList();int count=players.Count;
         if(mouse is {} m && players.Where(r=>r.Contains(m)).ToList() is {Count:>0} under)players=under;
         else if(!last.IsEmpty && players.Where(r=>r.IntersectsWith(last)).ToList() is {Count:>0} used)players=used;
         // Under the mouse the inner one of two, otherwise the largest.
         var meant=mouse is {} at && players.All(r=>r.Contains(at))?players.MinBy(Area):players.MaxBy(Area);
-        var its=seen.Where(x=>x.Film==meant).ToList();
-        // One that says both, or two that disagree, show nothing. Nor do several without a picture, such as an album above the bar of a music player.
-        return its.Count==0 || its.Count>1 && !films.Contains(meant) || its.Any(x=>all[x.At].Says=="both") || its.Select(x=>all[x.At].Says).Distinct().Count()>1?-1:its.MaxBy(x=>Area(all[x.At].Box)).At;
+        return (meant,count,seen.Where(x=>x.Film==meant).Select(x=>x.At).ToList());
     }
 }
 

@@ -498,6 +498,7 @@ internal static partial class SeveralThings
         if(CommonAction.Read(q) is {} common)return Is(common.Kind==CommonAction.Do.Lock?PartKind.Windows:PartKind.Key);
         if(SystemJob.Read(q) is {Reads:false} job)return job.InList is {} kind?Is(kind):null;
         if(KeyRequest.Read(q) is {Key:not null})return Is(PartKind.Key);
+        if(PlayerJob.Read(cmd)!=null)return Is(PartKind.Control);
         if(VolumeRequest.Read(q)!=null)return Is(PartKind.Sound);
         // This one also accepts words that it doesn't know. Here every word has to be placed.
         if(SoundRequest.Resolve(q) is {} sound)return sound.StartsWith("set ",StringComparison.Ordinal) || loudness.IsMatch(cmd)?Is(PartKind.Sound):null;

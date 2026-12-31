@@ -761,6 +761,96 @@ for (int round = 0; round < 60; round++)
 Console.WriteLine($"{shownNumbers} numbers placed: {outside} outside, {covered} on another number, {farOff} away from their control, {hidden} over the middle of another control");
 Check(outside == 0 && covered == 0 && farOff == 0, "Every number is inside the window, alone, and at its own control");
 
+
+// Speed, captions, volume, jumping, episodes and the small window of a player.
+var jobType = app.GetType("DrewOrbit.PlayerJob", true)!;
+string Job(string words)
+{
+    object? job = Call("PlayerJob", "Read", words);
+    if (job == null) return "";
+    object? Of(string name) => jobType.GetProperty(name, Any | BindingFlags.Instance)!.GetValue(job);
+    return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Of("Do")} {Of("Amount")}{(Of("Step") is true ? " step" : "")}{(Of("On") is true ? "" : " off")}{(Of("Player") is "" ? "" : " " + Of("Player"))}");
+}
+foreach (var (said, means) in new[] {
+    ("Skip 30 seconds", "Skip 30"), ("skip ahead thirty seconds", "Skip 30"), ("Can you go back 10 seconds?", "Skip -10"), ("go forward a minute and a half", "Skip 90"), ("rewind the video 15 seconds", "Skip -15 video"),
+    ("fast forward two minutes", "Skip 120"), ("rewind a bit", "Skip -10"), ("jump forward half a minute", "Skip 30"), ("skip spotify ahead 20 seconds", "Skip 20 spotify"), ("Skip 1 minute and 20 seconds ahead", "Skip 80"),
+    ("30 seconds back please", "Skip -30"), ("go back a few seconds in the video", "Skip -3 video"),
+    ("go to 2:30 in the video", "GoTo 150 video"), ("skip to 1:02:03", "GoTo 3723"), ("jump to minute five", "GoTo 300"), ("go to the 10 minute mark", "GoTo 600"),
+    ("play it at 1.5 speed", "Speed 1.5"), ("play the video at one point five speed", "Speed 1.5 video"), ("set the playback speed to 2x", "Speed 2"), ("double speed", "Speed 2"), ("set the speed to 1,25", "Speed 1.25"),
+    ("play this at 2x", "Speed 2"), ("watch the video at 2 times", "Speed 2 video"), ("back to normal speed", "Speed 1"), ("normal speed please", "Speed 1"), ("change the video speed to one and a half", "Speed 1.5"), ("half speed", "Speed 0.5"),
+    ("make the video faster", "Speed 1 step video"), ("slow it down a bit", "Speed -1 step"), ("speed up the video", "Speed 1 step video"), ("play it slower", "Speed -1 step"),
+    ("turn on the subtitles", "Captions 0"), ("turn the captions off", "Captions 0 off"), ("show subtitles", "Captions 0"), ("hide the closed captions", "Captions 0 off"), ("captions on", "Captions 0"), ("play the movie with subtitles", "Captions 0 video"), ("get rid of the subtitles on this video", "Captions 0 off video"),
+    ("set the video to 40 percent", "Volume 40 video"), ("turn the video volume down to 20%", "Volume 20 video"), ("set the volume of spotify to thirty percent", "Volume 30 spotify"), ("turn the music down", ""), ("make the video a lot louder", "Volume 30 step video"), ("turn Spotify up by 20 percent", "Volume 20 step spotify"),
+    ("mute the video", "Mute 0 video"), ("unmute youtube", "Mute 0 off video"), ("mute spotify", "Mute 0 spotify"),
+    ("next episode", "Episode 1"), ("play the next episode", "Episode 1"), ("go to the previous episode", "Episode -1"), ("skip this episode", "Episode 1"),
+    ("skip the intro", "SkipPart 1"), ("skip the recap", "SkipPart 2"), ("skip credits", "SkipPart 3"), ("skip the ad", "SkipPart 4"), ("skip ads", "SkipPart 4"),
+    ("picture in picture", "Pip 0"), ("put the video in picture-in-picture", "Pip 0 video"), ("pop the video out", "Pip 0 video"), ("exit picture in picture", "Pip 0 off"), ("turn off picture in picture", "Pip 0 off"),
+    // Not about a player.
+    ("go back", ""), ("skip", ""), ("next", ""), ("go to page 5", ""), ("go back to the last page", ""), ("set the volume to 40 percent", ""), ("turn it up", ""), ("mute", ""), ("mute the microphone", ""), ("what is the speed of light", ""), ("how do I turn on subtitles", ""),
+    ("set the mouse speed to 5", ""), ("set the fan speed to high", ""), ("skip the meeting", ""), ("move the window forward", ""), ("remind me in 30 seconds", ""), ("set a timer for 30 seconds", ""), ("go back two pages", ""), ("write skip 30 seconds in the note", ""),
+    ("don't skip the intro", ""), ("move the meeting back 30 minutes", ""), ("move it to 2:30 pm", ""), ("go back 3 emails", ""), ("delete the video", ""), ("skip -30 seconds", ""), ("turn the brightness down to 20 percent", ""), ("speed up my computer", ""), ("turn on the lights", ""), ("I watched the next episode", ""), ("go to 40 percent", "") })
+{
+    Check(Job(said) == means, $"Player request \"{said}\" is \"{means}\"" + (Job(said) == means ? "" : $", got \"{Job(said)}\""));
+    if (means == "") continue;
+    Check(Call("Intent", "IsDiscussion", said) is false, $"Taken as a request: \"{said}\"");
+    Func<string, string?> noApp = _ => null;
+    if (Call("SeveralThings", "Everyday", said, noApp) is string other) Check(Job(other) == means || means.StartsWith("Episode"), $"\"{said}\" keeps its meaning as \"{other}\"");
+}
+bool Part(string test, params object?[] a) => Call("PlayerParts", test, a) is true;
+foreach (var name in new[] { "Subtitles/closed captions (c)", "Captions", "Turn on captions", "CC", "Untertitel", "show closed captions menu", "Subtitles/closed captions unavailable", "字幕" }) Check(Part("Captions", name), "Captions control " + name);
+// What Chromium's own player calls its entries, read from a real page with two languages.
+Check(Part("CaptionEntry", "show closed captions menu Off") && Part("EndsOff", "show closed captions menu Off") && !Part("EndsOff", "show closed captions menu Deutsch") && Call("PlayerParts", "Track", new[] { "Caption settings", "Off", "English", "Deutsch" }, true) is 2 && Call("PlayerParts", "Track", new[] { "Caption settings", "Off", "English" }, false) is 1 && Part("Volume", "volume") && Part("Seek", "video time scrubber"), "The browser's own captions menu");
+foreach (var name in new[] { "Captions are important for everyone", "Subtitle translator jobs", "Account", "Copy" }) Check(!Part("Captions", name), "No captions control " + name);
+foreach (var name in new[] { "Playback speed", "Playback speed Normal", "Speed", "1x", "1.5×", "show playback speed menu", "Playback Rate", "Wiedergabegeschwindigkeit" }) Check(Part("Speed", name), "Speed control " + name);
+foreach (var name in new[] { "Speed test", "Page speed insights", "10x", "Delete" }) Check(!Part("Speed", name), "No speed control " + name);
+Check(Part("Options", "Settings") && Part("Options", "show more media controls") && !Part("Options", "Account settings") && !Part("Options", "Privacy settings"), "Only a player's own settings are opened");
+Check(Part("Pip", "Picture-in-picture") && Part("Pip", "enter picture-in-picture") && Part("Pip", "Pop out this video") && !Part("Pip", "Pop up"), "Names of the small window");
+Check(Part("Episode", "Next episode", true) && Part("Episode", "Nächste Folge", true) && !Part("Episode", "Next", true) && !Part("Episode", "Next episode", false) && Part("Episode", "Previous Episode", false), "Names of the next episode");
+Check(Part("Skip", "Skip Intro", 1) && Part("Skip", "Skip Ad", 4) && Part("Skip", "Skip ads", 4) && !Part("Skip", "Skip Intro", 4) && !Part("Skip", "Skip trial and pay", 4) && !Part("Skip", "Skip", 1), "Names of parts to skip");
+Check(Part("Mute", "Mute (m)", true) && !Part("Mute", "Unmute", true) && Part("Mute", "Unmute", false) && !Part("Mute", "Mute this conversation", true), "Names of the sound button");
+Check(Call("PlayerParts", "Jump", "Skip forward 10 seconds") is 10 && Call("PlayerParts", "Jump", "Rewind 10 seconds") is -10 && Call("PlayerParts", "Jump", "Go back 15s") is -15 && Call("PlayerParts", "Jump", "Forward") is 0, "How far a skip button goes");
+Check(Call("PlayerParts", "Track", new[] { "Back", "Off", "English (auto-generated)", "Auto-translate" }, true) is 2 && Call("PlayerParts", "Track", new[] { "Off", "English" }, false) is 0 && Call("PlayerParts", "Track", new[] { "Options" }, true) is -1, "The right entry of a list of captions");
+Check(Call("PlayerJob", "Clock", 3723.2) is "1:02:03" && Call("PlayerJob", "Clock", 65.0) is "1:05", "A position is said as a clock");
+var menu = new[] { "Custom", "0.25", "0.5", "0.75", "Normal", "1.25", "1.5", "1.75", "2" }.Select(x => (double?)Call("PlayerJob", "Option", x)).ToArray();
+int Faster(string words, double now) => (int)Call("PlayerJob", "PickSpeed", menu, Call("PlayerJob", "Read", words), now)!;
+Check(Faster("play it at 1.5 speed", 1) == 6 && Faster("make it faster", 1.5) == 7 && Faster("slow it down", 1) == 3 && Faster("make it faster", 2) == -1 && Faster("triple speed", 1) == -1 && Faster("normal speed", 2) == 4, "The offered speed that fits, never another one");
+
+// Which of several players.
+var seenType = app.GetType("DrewOrbit.PlayerPick+Seen", true)!;
+int Which(string said, params (string App, string Kind, bool Playing, bool Front)[] all)
+{
+    var list = Array.CreateInstance(seenType, all.Length);
+    for (int i = 0; i < all.Length; i++) list.SetValue(seenType.GetConstructors(Any | BindingFlags.Instance)[0].Invoke([all[i].App, all[i].Kind, all[i].Playing, all[i].Front]), i);
+    return (int)Call("PlayerPick", "Choose", list, said, false)!;
+}
+var aSong = ("Spotify", "music", true, false); var aClip = ("Chrome", "video", true, false); var aShown = ("Edge", "", false, true); var aPlain = ("Chrome", "", false, false);
+Check(Which("", aSong, aShown) == 1, "What is in front comes before what is heard behind it");
+Check(Which("music", aSong, aShown) == 0 && Which("video", aSong, aClip) == 1 && Which("video", aSong, aPlain) == 1, "Music and video are told apart");
+Check(Which("spotify", aClip, aSong) == 1 && Which("vlc", aClip, aSong) == -1, "A named program is the only one that counts");
+Check(Which("", aSong, aClip) == -2 && Which("", aSong, aPlain) == 0 && Which("") == -1, "Two that play and none in front is a question, one that plays is an answer");
+Check(Which("video", aSong) == -1, "A music program is never the video");
+
+// Jumping through Windows, with a made-up player.
+(string? Said, int Sent, double At) Jump(string words, double at, double end, bool obeys = true, bool offers = true)
+{
+    var playerType = app.GetType("DrewOrbit.IWindowsPlayer", true)!; int sent = 0; double now = at;
+    object player = Fake(playerType, (m, a) => m.Name switch
+    {
+        "get_App" => "Edge", "Can" => offers, "get_Times" => ((double, double, double)?)(now, end, 1),
+        "Seek" => Sent((double)a![0]!), _ => null
+    });
+    Task<bool> Sent(double to) { sent++; if (obeys) now = to; return Task.FromResult(true); }
+    var type = app.GetType("DrewOrbit.WindowsDevices", true)!;
+    object devices = type.GetConstructors(Any | BindingFlags.Instance)[0].Invoke([Fake(app.GetType("DrewOrbit.IWindowsHardware", true)!, (_, _) => null)]);
+    var task = (Task<string?>)type.GetMethod("Skip", Any | BindingFlags.Instance)!.Invoke(devices, [player, Call("PlayerJob", "Read", words), CancellationToken.None])!;
+    return (task.GetAwaiter().GetResult(), sent, now);
+}
+Check(Jump("skip 30 seconds", 60, 600) == ("Now at 1:30.", 1, 90), "Skipping says where it is now");
+Check(Jump("go back 30 seconds", 10, 600) == ("Now at 0:00.", 1, 0) && Jump("skip 5 minutes", 500, 600) == ("Now at 9:59.", 1, 599), "It stays inside the video");
+Check(Jump("go to 20:00 in the video", 10, 600) is ("It is only 10:00 long.", 0, _), "A place behind the end isn't tried");
+Check(Jump("skip 30 seconds", 60, 600, false) is ({ } unsure, 1, 60) && unsure.Contains("can’t see"), "A player that doesn't move is not called done, and gets one try");
+Check(Jump("skip 30 seconds", 60, 600, true, false) is (null, 0, _), "A player that offers no jumping gets none");
+
 Console.WriteLine(failed == 0 ? "All request rule checks passed." : failed + " failed.");
 return failed;
 

@@ -11,7 +11,9 @@ $shop=@'
 <div class=card><a href="/page/boots"><h3>Red mountain boots</h3><span>From 80 euro, new this week</span></a></div><div class=card><a href="/page/tent"><h3>Small tent</h3><span>Two people</span></a></div>
 <div id=state role=status>player loading</div><p style="margin-top:1600px">END</p><script>
 const pp=document.getElementById('pp');// In full screen Windows sees only what is inside the player, so the state goes along.
-let extra='';function show(){(document.fullscreenElement||document.body).append(state);state.textContent='player is '+(v.paused?'paused':'playing')+(document.fullscreenElement?' full':'')+' '+extra}
+let extra='';function show(){(document.fullscreenElement||document.body).append(state);state.textContent='player is '+(v.paused?'paused':'playing')+(document.fullscreenElement?' full':'')+' '+extra+' speed '+v.playbackRate+' volume '+Math.round(v.volume*100)+(v.muted?' muted':'')+(document.pictureInPictureElement?' small window':'')+([...v.textTracks].some(t=>t.mode=='showing')?' captions on':' captions off')}
+if(location.search.includes('cc')){for(const [l,n] of [['en','English'],['de','Deutsch']]){const t=document.createElement('track');t.kind='subtitles';t.label=n;t.srclang=l;t.src=URL.createObjectURL(new Blob(['WEBVTT\n\n00:00.000 --> 09:00.000\nwords on the picture'],{type:'text/vtt'}));v.append(t)}}
+for(const e of ['ratechange','volumechange','enterpictureinpicture','leavepictureinpicture'])v.addEventListener(e,show);v.textTracks.addEventListener('change',show)
 function say(x){extra=x;show()}
 v.onplay=v.onpause=()=>{pp.setAttribute('aria-label',v.paused?'Play':'Pause');pp.textContent=v.paused?'▶':'⏸';show()};document.onfullscreenchange=show;
 pp.onclick=()=>v.paused?v.play():v.pause();

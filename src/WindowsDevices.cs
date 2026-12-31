@@ -216,6 +216,54 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
         var one=players.FirstOrDefault(p=>(p.State==PlayerState.Playing)==(action=="pause") && p.Can(action));
         return one==null?null:await Send(one,action,token);
     }
+    /// <summary>Everything that Windows knows as a player, and which one the window in front shows.</summary>
+    internal async Task<(IWindowsPlayer[] Players,PlayerPick.Seen[] Seen)> Listed(string app,string title,CancellationToken token)
+    {
+        IWindowsPlayer[] players;
+        try{players=(await hardware.Players(token)).ToArray();}catch(Exception)when(!token.IsCancellationRequested){return ([],[]);}
+        var seen=new List<PlayerPick.Seen>();var kept=new List<IWindowsPlayer>();
+        foreach(var p in players)try{
+            seen.Add(new(p.App,await p.Kind(token),p.State==PlayerState.Playing,p.App==app && (PlayerPick.Music(app) || Shows(title,await p.Title(token)))));
+            kept.Add(p);
+        }catch(Exception)when(!token.IsCancellationRequested){}
+        return (kept.ToArray(),seen.ToArray());
+    }
+    /// <summary>Jumps and looks whether it arrived. Null when the player doesn't let Windows do it.</summary>
+    internal async Task<string?> Skip(IWindowsPlayer player,PlayerJob job,CancellationToken token)
+    {
+        if(player.Times is not {} was || !player.Can("replay"))return null;
+        if(job.Do==PlayerDo.GoTo && job.Amount>was.End+1)return $"It is only {PlayerJob.Clock(was.End)} long.";
+        // Not onto the very end: the next video would start.
+        double to=Math.Clamp(job.Do==PlayerDo.GoTo?job.Amount:was.At+job.Amount,0,Math.Max(0,was.End-1));
+        token.ThrowIfCancellationRequested();
+        // Sent once. A second try could jump twice.
+        if(!await player.Seek(to))return null;
+        for(int i=0;i<15;i++){
+            await Task.Delay(120,token);
+            if(player.Times is {} now && Math.Abs(now.At-to)<3 && (Math.Abs(to-was.At)<3 || Math.Abs(now.At-was.At)>Math.Abs(to-was.At)/2))return $"Now at {PlayerJob.Clock(now.At)}.";
+        }
+        return $"I told {player.App} to go to {PlayerJob.Clock(to)}, but I can’t see that it did.";
+    }
+    /// <summary>Null when the player doesn't let Windows change its speed.</summary>
+    internal async Task<string?> Speed(IWindowsPlayer player,PlayerJob job,CancellationToken token)
+    {
+        double[] steps=[0.5,0.75,1,1.25,1.5,1.75,2];
+        double now=player.Times?.Rate is >0 and var r?r:1,to=job.Amount;
+        if(job.Step){
+            int pick=PlayerJob.PickSpeed(steps.Select(x=>(double?)x).ToArray(),job,now);
+            if(pick<0)return null;
+            to=steps[pick];
+        }
+        token.ThrowIfCancellationRequested();
+        if(!await player.Speed(to))return null;
+        return await Reached(player,to,token)?(to==1?"Playing at normal speed.":$"Playing at {PlayerJob.Times(to)}."):$"I told {player.App} to play at {PlayerJob.Times(to)}, but I can’t see that it does.";
+    }
+    static async Task<bool> Reached(IWindowsPlayer player,double rate,CancellationToken token)
+    {
+        for(int i=0;i<12;i++){if(player.Times?.Rate is {} r && Math.Abs(r-rate)<0.011)return true;await Task.Delay(120,token);}
+        return false;
+    }
+    internal Task<string> Step(IWindowsPlayer player,string action,CancellationToken token)=>Send(player,action,token);
     async Task<string> Send(IWindowsPlayer player,string action,CancellationToken token)
     {
         string app=player.App;

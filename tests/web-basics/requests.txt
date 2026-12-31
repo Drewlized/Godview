@@ -20,6 +20,16 @@ play the video in full screen | see:player is playing full | run chrome.exe :: -
 play the video and make it full screen | see:player is playing full | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?stop;until Trail shop
 watch the video in full screen | see:player is playing full | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
 unpause it in full screen | see:^exit full screen | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?native&stop;until Trail shop;wait
+play the video at 1.5 speed | see:speed 1[.]5 volume | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?native&cc;until Trail shop;wait
+make it faster | see:speed 1[.]75 volume
+back to normal speed | see:speed 1 volume
+turn on the subtitles | see:captions on
+turn the captions off | see:captions off
+set the video to 40 percent | see:volume 40 captions
+mute the video | see: muted
+unmute the video | see:volume 40 captions
+put the video in picture in picture | see:small window
+exit picture in picture | see:volume 40 captions
 unpause the video | see:player is playing | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop;wait;run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?stop;until Trail shop;wait
 unpause it | see:player is playing | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop;wait;run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?native&stop;until Trail shop;wait
 pause the video | see:player is paused | run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?stop;until Trail shop;wait;run chrome.exe :: --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop;wait
@@ -73,6 +83,16 @@ play the video in full screen | see:player is playing full | run msedge.exe :: -
 play the video and make it full screen | see:player is playing full | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?stop;until Trail shop
 watch the video in full screen | see:player is playing full | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop
 unpause it in full screen | see:^exit full screen | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?native&stop;until Trail shop;wait
+play the video at 1.5 speed | see:speed 1[.]5 volume | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?native&cc;until Trail shop;wait
+make it faster | see:speed 1[.]75 volume
+back to normal speed | see:speed 1 volume
+turn on the subtitles | see:captions on
+turn the captions off | see:captions off
+set the video to 40 percent | see:volume 40 captions
+mute the video | see: muted
+unmute the video | see:volume 40 captions
+put the video in picture in picture | see:small window
+exit picture in picture | see:volume 40 captions
 unpause the video | see:player is playing | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop;wait;run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?stop;until Trail shop;wait
 unpause it | see:player is playing | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop;wait;run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?native&stop;until Trail shop;wait
 pause the video | see:player is paused | run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop?stop;until Trail shop;wait;run msedge.exe :: --no-first-run --autoplay-policy=no-user-gesture-required --start-maximized http://127.0.0.1:8124/shop;until Trail shop;wait
