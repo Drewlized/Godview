@@ -1,0 +1,28 @@
+name: find-faster
+on:
+  push:
+    branches: [windows-tests/find-faster]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-find-faster
+  cancel-in-progress: true
+jobs:
+  time:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: powershell
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "Resolution not changed: $_" }
+      - run: pwsh -NoProfile -File tests/icon-press/IconPress.ps1
+        env: { ICON_SPEED: "1" }
+      - run: pwsh -NoProfile -File tests/icon-press/IconPress.ps1
+      - run: pwsh -NoProfile -File tests/icon-press/IconPress.ps1
+        env: { ICON_PRESS_WIDE: "1" }
