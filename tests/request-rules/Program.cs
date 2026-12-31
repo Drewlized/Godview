@@ -78,6 +78,12 @@ object? Strip(double[] page, params double[][] boxes)
     var found = (Array)m.MakeGenericMethod(box).Invoke(null, [source, same, Box(page)])!;
     return string.Join(",", found.Cast<object>().Select(x => Array.IndexOf(source, x)));
 }
+// Spots seen only in the picture.
+foreach (var (text, risky) in new[] { ("Library", false), ("Play", false), ("click play in Steam", false), ("Friends & Chat", false), ("", false), ("Settings", false),
+    ("Delete", true), ("Buy now", true), ("Send", true), ("Pay $20", true), ("Card number", true), ("Uninstall", true), ("click delete", true), ("Password", true), ("Eliminar", true), ("Place order", true) })
+    if (Call("Desktop", "Risky", text) is string missing) { Console.WriteLine("SKIP “" + text + "”: " + missing + " Run this on Windows."); }
+    else Check(Equals(Call("Desktop", "Risky", text), risky), $"“{text}” is {(risky ? "never clicked" : "allowed after a yes")} from the picture");
+
 double[] insidePage = [400, 300, 120, 30];
 Check(Equals(Strip([0, 90, 1600, 900], [10, 8, 200, 34], [210, 8, 200, 34], insidePage), "0,1"), "Tabs above the page are used, tabs inside it are not");
 Check(Equals(Strip([240, 90, 1360, 900], [8, 120, 220, 34], [8, 160, 220, 34], insidePage), "0,1"), "Vertical tabs beside the page are used");
