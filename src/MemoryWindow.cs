@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 namespace DrewOrbit;
@@ -13,7 +14,9 @@ sealed class MemoryWindow : Window
 {
     readonly MemoryStore store;
     System.Collections.Generic.IReadOnlyList<MemoryItem> displayed = Array.Empty<MemoryItem>();
-    readonly ListBox list = new();
+    readonly MemoryList list = new();
+    bool busy, closed;
+    readonly Grid grid = new() { Margin = new Thickness(16) };
     readonly TextBox input = new();
     readonly ComboBox purpose = new() { ItemsSource = ReplyMemory.Choices, SelectedIndex = 0, Height = 30, Margin = new Thickness(0,8,0,0) };
     bool ForChat => purpose.SelectedIndex > 0;
@@ -33,7 +36,6 @@ sealed class MemoryWindow : Window
         store = new MemoryStore(path, true);
         Title = "Local memory"; Width = 660; Height = 560; MinWidth = 540; MinHeight = 450;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        var grid = new Grid { Margin = new Thickness(16) };
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -51,7 +53,7 @@ sealed class MemoryWindow : Window
         editor.Children.Add(input);
         purpose.SelectionChanged += (_, _) => input.Visibility = ForChat ? Visibility.Collapsed : Visibility.Visible;
         list.SelectionChanged += (_, _) => {
-            if (list.SelectedItem is ListBoxItem item && item.Tag is MemoryItem value)
+            if (list.SelectedItem is MemoryItem value)
             {
                 purpose.SelectedIndex = value.LocalReply ? Math.Max(0, Array.IndexOf(ReplyMemory.Choices,value.Text)) : 0;
                 input.Text = ForChat ? "" : value.Text;
@@ -64,32 +66,52 @@ sealed class MemoryWindow : Window
         actions.Children.Add(reload);
         reload.HorizontalAlignment = HorizontalAlignment.Left;
         reload.Visibility = Visibility.Collapsed;
-        reload.Click += (_, _) => Reload();
-        AddButton(buttons, "New", () => { ResetEditor(); status.Text = ""; });
-        AddButton(buttons, "Save new", () => Run(() => {
-            store.Add(Entry,ForChat);
-            Reload("Entry saved.", true);
-        }));
-        AddButton(buttons, "Update selected", () => Run(() => {
+        reload.Click += async (_, _) => await Run(() => Reload());
+        AddButton(buttons, "New", () => { ResetEditor(); status.Text = ""; return Task.CompletedTask; });
+        AddButton(buttons, "Save new", async () => {
+            var text = Entry;
+            var chat = ForChat;
+            await Task.Run(() => store.Add(text, chat));
+            await Reload("Entry saved.", true);
+        });
+        AddButton(buttons, "Update selected", async () => {
             var item = Selected();
-            if (!store.Replace(item.Id, Entry, ForChat, item)) throw new InvalidOperationException("This entry changed or was deleted. Reload entries before updating it.");
-            Reload("Entry updated.");
-        }));
-        AddButton(buttons, "Delete selected", () => Run(DeleteSelected));
-        AddButton(buttons, "Clear all", () => Run(ClearAll));
+            var text = Entry;
+            var chat = ForChat;
+            if (!await Task.Run(() => store.Replace(item.Id, text, chat, item))) throw new InvalidOperationException("This entry changed or was deleted. Reload entries before updating it.");
+            await Reload("Entry updated.");
+        });
+        AddButton(buttons, "Delete selected", DeleteSelected);
+        AddButton(buttons, "Clear all", ClearAll);
         status.TextWrapping = TextWrapping.Wrap; status.Margin = new Thickness(0,8,0,0); Grid.SetRow(status, 4); grid.Children.Add(status);
         Content = grid;
-        Reload();
+        Closed += (_, _) => closed = true;
+        Loaded += async (_, _) => await Run(() => Reload());
     }
-    static void AddButton(Panel panel, string label, Action action)
+    void AddButton(Panel panel, string label, Func<Task> action)
     {
         var button = new Button { Content = label, Padding = new Thickness(10,5,10,5), Margin = new Thickness(0,0,6,4) };
-        button.Click += (_, _) => action(); panel.Children.Add(button);
+        button.Click += async (_, _) => await Run(action); panel.Children.Add(button);
     }
-    void Run(Action action)
+
+    // Serialize an edit with its refresh. Only captured data crosses to a worker.
+    async Task Run(Func<Task> action)
     {
-        try { action(); }
-        catch (Exception ex) { status.Text = Explain(ex); reload.Visibility = Visibility.Visible; }
+        if (busy || closed) return;
+        busy = true;
+        grid.IsEnabled = false;
+        try { await action(); }
+        catch (Exception ex)
+        {
+            if (closed) return;
+            status.Text = Explain(ex);
+            reload.Visibility = Visibility.Visible;
+        }
+        finally
+        {
+            busy = false;
+            if (!closed) grid.IsEnabled = true;
+        }
     }
     static string Explain(Exception ex) => ex switch
     {
@@ -104,13 +126,19 @@ sealed class MemoryWindow : Window
         ArgumentException or InvalidOperationException => ex.Message,
         _ => "I couldn’t finish that change to my memory."
     };
-    void Reload(string? committed = null, bool clearInput = false)
+    async Task Reload(string? committed = null, bool clearInput = false)
     {
+        if (closed) return;
         pendingReceipt = committed ?? pendingReceipt;
         try
         {
             if (clearInput) ResetEditor();
-            Refresh();
+            status.Text = "Loading entries…";
+            var values = await Task.Run(store.List);
+            if (closed) return;
+            displayed = values;
+            list.ItemsSource = values;
+            status.Text = values.Count == 1 ? "1 saved entry" : values.Count + " saved entries";
             buttons.IsEnabled = list.IsEnabled = true;
             reload.Visibility = Visibility.Collapsed;
             if (pendingReceipt != null) status.Text = pendingReceipt + " " + status.Text;
@@ -118,6 +146,7 @@ sealed class MemoryWindow : Window
         }
         catch (Exception ex)
         {
+            if (closed) return;
             // A committed change must never be replayed by the retry button.
             buttons.IsEnabled = list.IsEnabled = false;
             reload.Visibility = Visibility.Visible;
@@ -127,31 +156,21 @@ sealed class MemoryWindow : Window
     }
     MemoryItem Selected()
     {
-        return (list.SelectedItem as ListBoxItem)?.Tag as MemoryItem ?? throw new InvalidOperationException("Select an entry first.");
+        return list.SelectedItem as MemoryItem ?? throw new InvalidOperationException("Select an entry first.");
     }
-    void Refresh()
-    {
-        var values = store.List(); list.Items.Clear();
-        displayed = values;
-        foreach (var value in values)
-        {
-            var label = new TextBlock { Text = (value.LocalReply && Array.IndexOf(ReplyMemory.Choices,value.Text)>0 ? "Local chat   ·   " : "Private   ·   ") + value.Text, TextWrapping = TextWrapping.Wrap };
-            list.Items.Add(new ListBoxItem { Content = label, Tag = value, ToolTip = "User-saved " + value.UpdatedAt.LocalDateTime.ToString("g") });
-        }
-        status.Text = values.Count == 1 ? "1 saved entry" : values.Count + " saved entries";
-    }
-    void DeleteSelected()
+    async Task DeleteSelected()
     {
         var item = Selected();
         if (MessageBox.Show(this, "Delete the selected entry?", "Local memory", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-        if (!store.Delete(item.Id, item)) throw new InvalidOperationException("This entry changed or was deleted. Reload entries before deleting it.");
-        Reload("Entry deleted.", true);
+        if (!await Task.Run(() => store.Delete(item.Id, item))) throw new InvalidOperationException("This entry changed or was deleted. Reload entries before deleting it.");
+        await Reload("Entry deleted.", true);
     }
-    void ClearAll()
+    async Task ClearAll()
     {
         if (MessageBox.Show(this, "Clear all saved entries? Filesystem copies may remain.", "Local memory", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-        store.Clear(displayed);
-        Reload("All entries cleared.", true);
+        var expected = displayed;
+        await Task.Run(() => store.Clear(expected));
+        await Reload("All entries cleared.", true);
     }
 }
 
