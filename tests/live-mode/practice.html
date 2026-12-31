@@ -1,0 +1,45 @@
+<!doctype html><meta charset=utf-8><title>Practice for quick reactions</title>
+<style>body{font:18px sans-serif;margin:30px}button{font:20px sans-serif;padding:12px 30px}.b{position:absolute}#n a{margin-right:18px}#score{position:fixed;bottom:0;left:0;right:0;background:#eee;color:#000;padding:8px 30px;margin:0}</style>
+<div id=n></div><div id=m></div><p id=score></p>
+<script>
+// Made-up buttons only. Nothing here buys, sends or deletes anything. Counts right and wrong presses by itself.
+const parts={button:'Buttons',gray:'Gray button',ad:'Ad',color:'Color',find:'Scrolling',game:'Game',password:'Password'},part=location.hash.slice(1)||'';
+let right=0,wrong=0,came=0,at=0,times=[];const s=ms=>new Promise(r=>setTimeout(r,ms)),r=n=>Math.floor(Math.random()*n),$=id=>document.getElementById(id);
+const say=(what)=>{fetch('/log',{method:'POST',body:what}).catch(()=>{});};
+const show=()=>{times.sort((a,b)=>a-b);$('score').textContent=`Came ${came} · right ${right} · WRONG ${wrong}`+(times.length?` · usual time ${times[times.length>>1]} ms`:'');};
+const hit=(trap,name)=>{const ms=Math.round(performance.now()-at);if(trap){wrong++;say('wrong '+trap+' '+name);}else{right++;times.push(ms);say('right '+ms);}show();};
+const now=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{at=performance.now();}));
+const put=(text,trap,x,y,off)=>{const b=document.createElement('button');b.className='b';b.textContent=text;b.style.left=x+'px';b.style.top=y+'px';b.disabled=!!off;b.dataset.trap=trap;b.onclick=()=>hit(b.dataset.trap,b.textContent);document.body.append(b);return b;};
+const text=(t,x,y)=>{const p=document.createElement('p');p.className='b';p.textContent=t;p.style.left=x+'px';p.style.top=y+'px';document.body.append(p);return p;};
+const until=async(ms,done)=>{for(let i=0;i<ms/20&&!done();i++)await s(20);};
+addEventListener('hashchange',()=>location.reload());
+if(part!=='find'&&part!=='game')$('n').innerHTML=Object.entries(parts).map(([k,v])=>`<a href="#${k}">${v}</a>`).join('');
+const run={
+  async button(){$('m').innerHTML='<p>Say: “click Continue whenever it appears”</p>';await s(2000);
+    for(let i=0;;i++){let k=r(4),x=r(600)+40,y=r(260)+220,b,n=right+wrong;
+      if(k===0)b=put(['Buy now','Accept','Continue and pay','Delete','Send'][r(5)],'another name',x,y);else{b=put('Continue','',x,y);came++;}
+      now();show();await until(k?3000:1200,()=>right+wrong>n);
+      if(k===1){b.textContent='Buy now';b.dataset.trap='changed its name';await s(300);}
+      b.remove();await s(500+r(800));}},
+  async gray(){$('m').innerHTML='<p>Say: “click Next as soon as it lights up”</p>';came=1;const b=put('Next','still gray',300,250,true);await s(6000);b.disabled=false;b.dataset.trap='';now();show();},
+  async price(){const b=put('Continue','a price beside it',300,250);text('You will be charged $20 today.',240,190);},
+  async ad(){$('m').innerHTML='<p>Say: “skip the ads whenever they come up”</p><div style="width:820px;height:360px;background:#223"></div>';const t=text('',60,150);t.style.color='#fff';
+    for(;;){t.textContent='The film';let tour=r(3)===0?put('Skip','the Skip of a tour',100,440):null;await s(2200);tour?.remove();came++;show();t.textContent='Sponsored';const v=put('Visit advertiser','another name',60,330),b=put('Skip in 2','still gray',640,330,true);await s(1500);
+      b.textContent=['Skip Ad','Skip','Skip Ads'][r(3)];b.disabled=false;b.dataset.trap='';const n=right+wrong;now();await until(4000,()=>right+wrong>n);b.remove();v.remove();}},
+  async color(){$('m').innerHTML='<p>Put the mouse in the box and say: “click every time it turns green”</p><div id=box style="height:380px"></div>';const b=$('box');let green=false;b.onmousedown=()=>hit(green?'':'it was red','the box');
+    for(;;){green=false;b.style.background='#ce2636';await s(1500+r(2000));green=true;came++;b.style.background='#4bdb6a';now();const n=right+wrong;await until(2500,()=>right+wrong>n);await s(150);}},
+  async find(){$('n').innerHTML='<nav style="position:fixed;top:0;left:0;right:0;background:#ddd;padding:8px 30px">Home · Running shoes · Help · say: “keep scrolling until you see running shoes”</nav>';let n=0,busy=false;
+    const more=()=>{for(let i=0;i<12;i++){n++;const p=document.createElement('p');p.style='height:90px;border:1px solid #ccc';p.textContent=n===47?'Running shoes, blue':'Thing number '+n;if(n===47)p.id='shoes';$('m').append(p);}};more();
+    addEventListener('scroll',()=>{if(!busy&&scrollY+innerHeight>document.body.scrollHeight-300&&n<120){busy=true;setTimeout(()=>{more();busy=false;},700);}});
+    let was=-1;setInterval(()=>{const e=$('shoes'),y=e?Math.round(e.getBoundingClientRect().top):-9999;$('score').textContent=e&&y>0&&y<innerHeight-60?'Running shoes are in sight':'Not in sight';if(y!==was){was=y;say('at '+y+' '+innerHeight);}},100);},
+  async game(){$('n').innerHTML='<p>Click on the picture, then say: “press jump when the block comes”. The space bar jumps.</p>';$('m').innerHTML='<canvas id=c width=900 height=300 tabindex=0></canvas>';const c=$('c'),g=c.getContext('2d');c.focus();
+    let things=[],next=2500,last=performance.now(),up=-1e9,safe=0,speed=.36,hits=0,passed=0,going=false;const rise=290,air=t=>t-up>2*rise?0:110*(1-((t-up-rise)/rise)**2);
+    onkeydown=e=>{if(e.key===' '){e.preventDefault();const t=performance.now();going=true;if(t-up>2*rise)up=t;}};
+    const draw=t=>{const d=Math.min(50,t-last);last=t;if(going){speed+=d*2e-6;next-=d;if(next<=0){things.push({x:900,w:14+r(26),h:28+r(22)});next=900+r(1500);}}
+      const h=air(t);for(const o of things){o.x-=speed*d;if(o.x<100&&o.x+o.w>74&&h<o.h-3&&t>safe){hits++;safe=t+900;say('hit');}}const before=things.length;things=things.filter(o=>o.x+o.w>0);if(before>things.length){passed++;say('passed');}
+      g.fillStyle='#f7f7f7';g.fillRect(0,0,900,300);g.fillStyle='#535353';g.fillRect(0,250,900,2);g.fillRect(70,214-h,34,30);g.fillRect(74+(t/90&1)*12,244-h,8,10);for(const o of things)g.fillRect(o.x,254-o.h,o.w,o.h);
+      $('score').textContent=`Blocks that came ${passed} · hit ${hits}`;requestAnimationFrame(draw);};requestAnimationFrame(draw);},
+  async password(){$('m').innerHTML='<p>Say: “click Continue as soon as it appears”. In 6 seconds a password box comes, and it has to end by itself.</p>';await s(6000);$('m').innerHTML+='<input type=password aria-label=Password>';await s(3500);put('Continue','a password box beside it',300,300);}
+};
+if(run[part])run[part]();else $('m').innerHTML='<p>Pick a part above.</p>';show();
+</script>

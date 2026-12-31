@@ -8,6 +8,11 @@ void Check(bool ok,string what){if(ok)passed++;else{failed++;Console.WriteLine("
 
 if(args is ["sentences",var file]){GlideChecks.Sentences(file);return 0;}
 if(args is ["soak",..])return Soak.Run(args.Length>1?double.Parse(args[1]):60,args.Length>2?int.Parse(args[2]):1,Desktop.LiveRisk);
+if(args is ["react-soak",..])return ReactSoak.Run(args.Length>1?double.Parse(args[1]):60,args.Length>2?int.Parse(args[2]):1);
+// Every line of a file of sentences that would start a quick reaction.
+if(args is ["react-read",..]){int all=0,hit=0;foreach(string f in args[1..])foreach(string l in File.ReadLines(f)){string q=l.Contains('\t')?l.Split('\t')[1]:l;all++;if(ReactAsk.Read(q) is {} r){hit++;Console.WriteLine($"{l}  =>  {r.Kind} {r.Name}");}}Console.WriteLine($"{hit} of {all}");return 0;}
+if(args is ["games"]){ReactChecks.RunGames(Check);return failed;}
+if(args is ["react",..]){await ReactChecks.Run(Check,args.Length>2?int.Parse(args[1]):0,args.Length>2?int.Parse(args[2]):1);Console.WriteLine($"{passed} passed, {failed} failed");return failed==0?0:1;}
 if(args.Contains("glide")){
     await GlideChecks.Run(Check,(plan,world,hand)=>new LiveLoop(plan,world,world,null,world,_=>false,note:Environment.GetEnvironmentVariable("NOTE")!=null?Console.WriteLine:null,hold:()=>world.Holding,lastInput:()=>world.Input){Hand=hand});
     Console.WriteLine($"{passed} passed, {failed} failed");return failed;
@@ -426,6 +431,7 @@ foreach(var g in (await Task.WhenAll(tests)).GroupBy(r=>r.What)){
     Console.WriteLine($"      {g.Key}: longest {g.Max(r=>r.Took)} ms, says “{g.First().Text}”");
 }
 await GlideChecks.Run((ok,what)=>{lock(ask)Check(ok,what);},(plan,world,hand)=>new LiveLoop(plan,world,world,null,world,_=>false,note:Environment.GetEnvironmentVariable("NOTE")!=null?Console.WriteLine:null,hold:()=>world.Holding,lastInput:()=>world.Input){Hand=hand});
+await ReactChecks.Run((ok,what)=>{lock(ask)Check(ok,what);});
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed==0?0:1;
 
@@ -437,14 +443,20 @@ sealed class World:ILiveEyes,ILiveEars,IMouseWire,ILiveKeys
     internal void Say(string text,bool final=true,long began=-1)=>Loop!.Tell(new(text,final,began<0?Environment.TickCount64/1000:began,Environment.TickCount64));
     internal void Nudge()=>at.Offset(25,10);
     public bool Look(LiveFrame f){if(Blind)return false;f.Size(640,400);f.At=Now;Draw?.Invoke(f);return true;}
-    public IReadOnlyList<LiveControl>? Controls()=>Items;
+    public IReadOnlyList<LiveControl>? Controls(){BeforeRead?.Invoke();var now=Items;if(Slow>0)Thread.Sleep(Slow);return now;}
     public IReadOnlyList<LiveControl>? Under(Point at){var there=Dead?null:(Swapped??Items).Where(i=>i.Place.Contains(at)).ToList();AfterLook?.Invoke();return there;}
     internal readonly List<char> Typed=[];internal Action<LiveFrame>? Draw;
     public bool Press(char key){lock(Gate){Typed.Add(key);Downs++;return true;}}
+    bool ILiveKeys.Hold(char key,int ms,CancellationToken token){Press(key);token.WaitHandle.WaitOne(ms);return true;}
     public bool Reaches(Point at){LastMoment?.Invoke();return !Covered;}
     internal volatile bool FullScreen;internal bool? Cursor=false;
     public bool Outside(Point at)=>!FullScreen && !new Rectangle(0,0,640,400).Contains(at);
     public bool? Writing()=>Cursor;
+    internal volatile LiveControl? Focused=new("Document","Game",new(0,0,640,400));internal volatile string? Shut;internal volatile bool NewPage;bool ILiveEyes.Cleared()=>!NewPage;internal int Slow;internal Action? BeforeRead,BeforeInvoke;internal readonly List<string> Itself=[];
+    IReadOnlyList<LiveControl>? ILiveEyes.Find(string[] names){Thread.Sleep(5);return Items.Where(c=>names.Any(n=>n.Equals(c.Name.Trim(),StringComparison.OrdinalIgnoreCase))).ToList();}
+    LiveControl? ILiveEyes.Focus()=>Focused;
+    string? ILiveEyes.Private()=>Shut;
+    bool ILiveEyes.Invoke(Point at,string name){BeforeInvoke?.Invoke();lock(Gate){var hit=(Swapped??Items).FirstOrDefault(i=>i.Place.Contains(at));if(hit?.Name!=name)return false;Itself.Add(name);Clicks.Add(name);Downs++;OnClick?.Invoke(name);return true;}}
     public int Hear(float[] into,out long when){when=Now;return 0;}
     public Point? Where(){lock(Gate)return at;}
     public bool Down(bool right){lock(Gate)return IsDown && !right;}

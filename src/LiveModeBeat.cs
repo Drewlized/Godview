@@ -11,6 +11,8 @@ internal interface ILiveKeys
 {
     /// <summary>False when the key can't be pressed on its own, for example because it needs Shift.</summary>
     bool Press(char key);
+    /// <summary>The same, held down for a moment. Some games jump higher then. It is let go at once when somebody says stop.</summary>
+    bool Hold(char key,int ms,CancellationToken token)=>Press(key);
 }
 
 /// <summary>Finds keys that a window draws with one letter, digit, sign or arrow on each. Pure code.</summary>

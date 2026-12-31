@@ -12,7 +12,7 @@ namespace DrewOrbit;
 public static partial class Desktop
 {
     /// <summary>The picture and the controls of one window that is in front, for live mode.</summary>
-    internal sealed unsafe class LiveWindowEyes:IWindowEyes
+    internal sealed unsafe partial class LiveWindowEyes:IWindowEyes
     {
         [DllImport("gdi32.dll",CharSet=CharSet.Unicode)] static extern nint CreateDC(string driver,string? device,string? port,nint mode);
         [DllImport("gdi32.dll")] static extern nint CreateCompatibleDC(nint dc);
@@ -167,7 +167,7 @@ public static partial class Desktop
             var part=PagePart(window);PageMark? now=null;
             try{if(part!=null)now=MarkPage(part);}catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or COMException){}
             if(now!=null)content=part;
-            if(now!=null && now.Document!=page.Document)OnOtherPage=true;
+            if(now!=null && now.Document!=page.Document && !Roams)OnOtherPage=true;
         }
         long pageAt;
         internal volatile bool OnOtherPage;
@@ -180,14 +180,16 @@ public static partial class Desktop
         [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern short VkKeyScanExW(char key,nint layout);
         [DllImport("user32.dll")] static extern uint MapVirtualKeyEx(uint code,uint kind,nint layout);
         [DllImport("user32.dll")] static extern nint GetKeyboardLayout(uint thread);
-        public bool Press(char key){
-            if(!KeyLabels.Allowed(key))return false;
+        public bool Press(char key)=>KeyLabels.Allowed(key) && Down(key,12,default);
+        // The space bar only comes this way, because the game's rules are asked first.
+        public bool Hold(char key,int ms,CancellationToken token)=>(key==' ' || KeyLabels.Allowed(key)) && Down(key,ms,token);
+        static bool Down(char key,int ms,CancellationToken token){
             nint layout=GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(),out _));
-            int vk=key switch{'←'=>37,'↑'=>38,'→'=>39,'↓'=>40,_=>VkKeyScanExW(char.ToLowerInvariant(key),layout)};
+            int vk=key switch{' '=>32,'←'=>37,'↑'=>38,'→'=>39,'↓'=>40,_=>VkKeyScanExW(char.ToLowerInvariant(key),layout)};
             if(vk is <=0 or >255)return false; // Not on this keyboard, or only with Shift or Alt.
             ushort scan=(ushort)MapVirtualKeyEx((uint)vk,0,layout);int more=vk is >=37 and <=40?1:0;
             Send(Key(vk,more,scan));
-            try{Thread.Sleep(12);}finally{
+            try{token.WaitHandle.WaitOne(ms);}finally{
                 Send(Key(vk,more|2,scan));
                 // Windows notices the release a moment later. Until then it would look like the person's own key.
                 for(int i=0;i<20 && GetAsyncKeyState(vk)<0;i++)Thread.Sleep(2);

@@ -92,6 +92,7 @@ public static partial class Desktop{
     }
 
     // Null when this window may be read. The same guards as for everything else that looks at a window.
+    internal static string? ReactRefusal(IntPtr h,CancellationToken token)=>WatchRefusal(h,token);
     static string? WatchRefusal(IntPtr h,CancellationToken token){
         if(JobAppOf(h)==null)return "I can’t find that window.";
         if(!JobAllowed(h))return "I don’t watch that app. It is protected, runs as administrator, or isn’t answering.";

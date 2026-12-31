@@ -730,6 +730,11 @@ public partial class Popup : Window
                 if(NumberRequest(Actions.CommandText(q)))q=asSaid.Form("show numbers");
                 else if(NumberWords.Hides(Actions.CommandText(q)))q=asSaid.Form("hide numbers");
             }
+            // Before the sentence is split at "and" or "when", and before anything that would press now.
+            if(QuickReactionsOn && !mine && due==null && !check && !fieldMode && !conversationOnly && request!=1 && windowsAsked with{Click=false}==nothingOpen && jobWatch==null && !RoutineOwns(token) && Navigate.IsChecked==true && !AssistantAddress.Discussion(q) && await ReactTurn(q,target,windowsAsked.Click,token,TraceStep) is string reactReply){
+                predictions.Reset();TraceStep("quick reaction");
+                Thread(q,reactReply);if(Live)Caption(reactReply);return;
+            }
             // Before anything that would do the second half of the sentence now.
             if(!mine && due==null && !check && !fieldMode && !conversationOnly && request!=1 && windowsAsked.Job==null && jobWatch==null && !RoutineOwns(token) && !AssistantAddress.Discussion(q) && await WheneverTurn(q,windowsAsked,token) is string wheneverReply){
                 predictions.Reset();TraceStep("every time");panel?.Leave(true);

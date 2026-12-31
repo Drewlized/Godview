@@ -88,6 +88,14 @@ sealed unsafe class Screen:ILiveEyes,IMouseWire,ILiveKeys,IDisposable
     }
     public bool Reaches(Point at)=>page.Contains(at);
     public bool Outside(Point at)=>!page.Contains(at);
+    internal string? Ask(string what){if(asked==null)return null;try{return http.GetStringAsync(asked+what).GetAwaiter().GetResult();}catch(HttpRequestException){return null;}}
+    /// <summary>Where react.cjs answers about the keyboard and scrolls. Null for the other tests.</summary>
+    internal string? asked;
+    LiveControl? ILiveEyes.Focus()=>Ask("focus") is {} f?new(f,"",default):null;
+    bool ILiveKeys.Hold(char key,int ms,CancellationToken token){
+        lock(gate){uint code=XKeysymToKeycode(hands,key==' '?0x20u:key switch{'↑'=>0xff52u,'↓'=>0xff54u,_=>char.ToLowerInvariant(key)});if(code==0)return false;XTestFakeKeyEvent(hands,code,1,0);XSync(hands,0);token.WaitHandle.WaitOne(ms);XTestFakeKeyEvent(hands,code,0,0);XSync(hands,0);}
+        return true;
+    }
     public bool? Writing()=>false;
     // Asks anew for everything, which takes at least as long as Windows' own question for one spot.
     public IReadOnlyList<LiveControl>? Under(Point at)=>Controls()?.Where(c=>c.Place.Contains(at.X-page.X,at.Y-page.Y)).ToList();

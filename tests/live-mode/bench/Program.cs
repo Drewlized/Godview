@@ -13,6 +13,16 @@ if(args[0]=="ask"){
     }
     return 0;
 }
+// bench react PAGE CONTROLS SECONDS THE REQUEST        started by react.cjs
+if(args[0]=="react"){
+    var place=args[1].Split(',').Select(int.Parse).ToArray();var react=ReactAsk.Read(args[4])??throw new("No quick reaction: "+args[4]);
+    using var see=new Screen(new(place[0],place[1],place[2],place[3]),args[2]){asked=args[2]};var from=System.Diagnostics.Stopwatch.StartNew();
+    using var enough=new CancellationTokenSource(TimeSpan.FromSeconds(double.Parse(args[3])));
+    var react1=new LiveLoop(LivePlan.For(react),see,new Quiet(),null,see,n=>ReactRules.Never(n,Desktop.LastingEffect),s=>Console.WriteLine($"{from.ElapsedMilliseconds,7} {s}"),keys:see){Hand=react.Kind==ReactKind.Find?new PageHand(see):null,Lasting=n=>ReactRules.Other(n,Desktop.LastingEffect)};
+    Console.WriteLine("watching");
+    var over=await react1.Run(enough.Token);
+    Console.WriteLine($"END {over.Text} · {react1.Looks*1000/Math.Max(1,from.ElapsedMilliseconds)} looks a second, {react1.Presses} presses");return 0;
+}
 var at=args[0].Split(',').Select(int.Parse).ToArray();
 string? Opt(string n){int i=Array.IndexOf(args,"--"+n);return i<0?null:args[i+1];}
 using var http=new HttpClient{Timeout=TimeSpan.FromMinutes(10)};
@@ -41,3 +51,6 @@ static async Task<LivePlan?> Ask(HttpClient http,string url,string request){
     Console.WriteLine($"model took {watch.ElapsedMilliseconds} ms: {System.Text.RegularExpressions.Regex.Replace(answer,@"\s+"," ")}");
     return LivePlan.Read(answer,request);
 }
+
+sealed class Quiet:ILiveEars{public int Hear(float[] into,out long at){at=0;return 0;}}
+sealed class PageHand(Screen screen):IGlideHand{public double Least=>6;public bool Presses=>false;public bool Move(double by)=>screen.Ask("scroll/"+(int)by)=="1";public void Dispose(){}}

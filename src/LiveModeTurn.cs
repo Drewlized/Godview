@@ -91,12 +91,13 @@ public partial class Popup
 /// <summary>A small sign at the top of the window for as long as live mode watches it. Clicks go through it, and it isn't in the pictures.</summary>
 internal sealed class LiveSign:LabelSurface
 {
+    internal bool InSight {get;private set;}
     internal void Present(nint window,string text="Live · Esc stops me"){
         try{
             var area=Rectangle.Intersect(Desktop.LiveArea(window),System.Windows.Forms.Screen.FromHandle(window).WorkingArea);
             double scale=ScaleAt(area);
             using var image=Render(text,(int)Math.Round(14*scale),Color.White,false,Math.Min((int)(320*scale),area.Width-20),2);
-            ShowLayer(image,new(area.Left+(area.Width-image.Width)/2,area.Top+(int)(4*scale)),int.MaxValue/2,true,area);
+            ShowLayer(image,new(area.Left+(area.Width-image.Width)/2,area.Top+(int)(4*scale)),int.MaxValue/2,true,area);InSight=true;
         }catch(Exception e) when(e is InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception or ExternalException){}
     }
 }

@@ -7,7 +7,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs;Soak.cs;Glide.cs;Soak.cs;Rule.cs;../../src/LiveMode*.cs;../../src/LiveGlide.cs;../../src/ClickMeaning.cs;../../src/StepWords.cs;../../src/MouseGesture.cs;../../src/MouseGuard.cs;../../src/InspectionGuard.cs" Exclude="../../src/LiveModeTurn.cs;../../src/LiveModeWindows.cs;../../src/LiveModeCapture.cs"/>
+    <Compile Include="Program.cs;React.cs;Soak.cs;Glide.cs;Soak.cs;Rule.cs;../../src/LiveMode*.cs;../../src/LiveGlide.cs;../../src/React.cs;../../src/LiveReact.cs;../../src/RunnerWatch.cs;../../src/ClickMeaning.cs;../../src/StepWords.cs;../../src/MouseGesture.cs;../../src/MouseGuard.cs;../../src/InspectionGuard.cs" Exclude="../../src/LiveModeTurn.cs;../../src/LiveModeWindows.cs;../../src/LiveModeCapture.cs"/>
     <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.8"/>
   </ItemGroup>
 </Project>

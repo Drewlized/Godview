@@ -51,9 +51,10 @@ internal sealed partial class LiveLoop
         front=mouse.Front();pointer=mouse.Where()??throw new InputTakeoverException("I couldn’t check for a takeover. I stopped.");
         started=useful=actedAt=Now;inputAt=lastInput?.Invoke()??0;
         // Something that only keeps moving presses no control, so it needs no list of them.
-        var side=new List<Task>{plan.Glide!=null?Task.CompletedTask:Task.Run(()=>ReadControls(life.Token),CancellationToken.None)};
+        var side=new List<Task>{plan.Glide!=null || plan.React!=null?Task.CompletedTask:Task.Run(()=>ReadControls(life.Token),CancellationToken.None)};
         if(hearing!=null)side.Add(Task.Run(()=>Listen(life.Token),CancellationToken.None));
         if(plan.Keys)_=Task.Run(()=>WatchCursor(life.Token),CancellationToken.None);
+        if(plan.React is {} react)foreach(var beside in Beside(react,life.Token))_=beside;
         try{return await Task.Run(()=>Work(life.Token),CancellationToken.None);}
         catch(InputTakeoverException e){return new(e.Message,false,e);}
         catch(OperationCanceledException){return new("Stopped.",false);}
@@ -75,7 +76,8 @@ internal sealed partial class LiveLoop
             }
             if(!begun)return new($"I don’t see “{plan.Start}” in this window.",false);
         }
-        LiveSkill skill=plan.Glide is {} glide?new GlideSkill(this,glide):plan.Do switch{"repeat"=>new RepeatSkill(this),"recall"=>new RecallSkill(this),"match"=>new MatchSkill(this),"beat"=>new BeatSkill(this),_=>new FollowSkill(this)};
+        LiveSkill skill=plan.React is {} react?react.Kind switch{ReactKind.Key=>new RunnerSkill(this,react),ReactKind.Color=>new ColorSkill(this,react),ReactKind.Find=>new FindSkill(this,react),_=>new AppearSkill(this,react)}:
+            plan.Glide is {} glide?new GlideSkill(this,glide):plan.Do switch{"repeat"=>new RepeatSkill(this),"recall"=>new RecallSkill(this),"match"=>new MatchSkill(this),"beat"=>new BeatSkill(this),_=>new FollowSkill(this)};
         while(true){
             long began=Now;
             Guard(token);
@@ -91,7 +93,7 @@ internal sealed partial class LiveLoop
             if(over!=null)return over;
             if(Now-useful>Idle)return new(presses>1?"It looks finished, so I stopped.":"Nothing I was waiting for happened, so I stopped.",presses>1);
             if(Now-started>Longest)return new("I’ve been at it for half an hour, so I stopped. Ask again to go on.",false);
-            int left=(int)(Pace-(Now-began));if(left>0)mouse.Wait(left);
+            int left=(int)(skill.Pause-(Now-began));if(left>0)mouse.Wait(left);
         }
     }
     /// <summary>Everything that ends live mode at once. Called before every look and every press.</summary>
@@ -166,6 +168,10 @@ internal sealed partial class LiveLoop
         Point origin=frame.Origin;var size=new Size(frame.Width,frame.Height);
         var at=new Point(origin.X+place.X+place.Width/2,origin.Y+place.Y+place.Height/2);
         // Without such a place a press couldn't be taken back when something slides over the whole page.
+        if(plan.React!=null && name!="" && Outside()==null){
+            try{Right(false);}catch(HeldBackException e){note?.Invoke("not pressed: "+e.Message);return false;}
+            return PressItself(at,name,token);
+        }
         var way=Outside()??throw new InputTakeoverException("This window fills the whole screen, so I can’t press here safely. Make it a little smaller, or leave full screen.",StopReason.Other);
         var wire=new Watched(mouse,pointer,lastInput,inputAt,actedAt);
         try{MouseGesture.Click(wire,at,1,false,Ready,token,way,Still);}
@@ -279,6 +285,8 @@ internal sealed partial class LiveLoop
         protected readonly LiveLoop Loop=loop;
         internal abstract void See(LiveFrame frame,CancellationToken token);
         internal virtual void Heard(LiveWords words){}
+        /// <summary>Milliseconds from one look to the next. Something that waits for long looks less often while nothing changes.</summary>
+        internal virtual int Pause=>Pace;
     }
 
     /// <summary>Presses one control whenever it is ready, until a voice gives me the order.</summary>

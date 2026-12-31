@@ -16,6 +16,9 @@ internal sealed record LivePlan(string Do,string Start,string Press,string Me,st
     internal bool Keys {get;init;}
     /// <summary>Something that keeps moving while the person talks. It never comes from the model.</summary>
     internal GlideRequest? Glide {get;init;}
+    /// <summary>One thing to wait for and one thing to do. It never comes from the model.</summary>
+    internal ReactAsk? React {get;init;}
+    internal static LivePlan For(ReactAsk react)=>new("react","","","","","","","",""){React=react};
     internal static LivePlan For(GlideRequest glide)=>new("glide","","","","","","","",""){Glide=glide};
     internal const string Instructions=
         "You turn a request into one short plan for a helper that watches one window, hears its sound and reacts fast. "+
@@ -108,7 +111,7 @@ internal sealed record LivePlan(string Do,string Start,string Press,string Me,st
     static bool Key(string name)=>Regex.IsMatch(SpokenOrder.Plain(name),@"^(?:space|spacebar|enter|return|tab|esc|escape|shift|ctrl|control|alt|key|arrow|up|down|left|right|backspace|delete)$");
     internal bool Listens=>Do is "repeat" or "recall" or "match";
     /// <summary>Every control the plan may press by name. Nothing else is ever pressed by name.</summary>
-    internal IEnumerable<string> Names(){foreach(string n in new[]{Start,Press,Then})if(n!="")yield return n;}
+    internal IEnumerable<string> Names(){foreach(string n in new[]{Start,Press,Then}.Concat(React?.Names()??[]))if(n!="")yield return n;}
     /// <summary>What the person agrees to before it starts.</summary>
     internal string Question(string window){
         string first=Start==""?"":$"press “{Start}” once, then ";

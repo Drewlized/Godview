@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 
 namespace DrewOrbit;
 
@@ -43,6 +44,16 @@ internal interface ILiveEyes
     /// <summary>Whether letters would now be written somewhere: the cursor is in a text field, a password field, the address bar or a
     /// document. Null when Windows doesn't say. May take a while, so it runs beside the loop.</summary>
     bool? Writing();
+    /// <summary>Only the controls with one of these names, which is much quicker than the whole list. Null when the window doesn't answer.</summary>
+    IReadOnlyList<LiveControl>? Find(string[] names)=>Controls()?.Where(c=>names.Any(n=>n.Equals(c.Name.Trim(),StringComparison.OrdinalIgnoreCase))).ToList();
+    /// <summary>What has the keyboard now. Null when Windows doesn't say, and then no key is pressed.</summary>
+    LiveControl? Focus()=>null;
+    /// <summary>Why this window may not be watched any more, in words for the person: a password box, a sign-in page, another site. Null while it may.</summary>
+    string? Private()=>null;
+    /// <summary>False from the moment another page shows until Private has looked at it. Nothing is pressed meanwhile.</summary>
+    bool Cleared()=>true;
+    /// <summary>Presses the control with exactly this name at this spot without the mouse. False when it isn't that one, or can't be pressed like this.</summary>
+    bool Invoke(Point at,string name)=>false;
 }
 internal interface ILiveEars
 {

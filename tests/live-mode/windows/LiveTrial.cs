@@ -113,6 +113,11 @@ static partial class LiveTrial
                 Task.Run(SlideAll).GetAwaiter().GetResult();
                 Log($"{passed} passed, {failed} failed, {skipped} not tested");Log((failed==0?"PASS":"FAIL")+" slide trial");return failed;
             }
+            if(args[0]=="react"){
+                AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("ONLY-FIXTURE"));
+                Task.Run(ReactAll).GetAwaiter().GetResult();
+                Log($"{passed} passed, {failed} failed, {skipped} not tested");Log((failed==0?"PASS":"FAIL")+" react trial");return failed;
+            }
             if(args[0]=="glide"){
                 AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath("ONLY-FIXTURE"));
                 Task.Run(GlideAll).GetAwaiter().GetResult();
