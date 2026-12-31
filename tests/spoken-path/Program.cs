@@ -52,6 +52,11 @@ partial class Popup{
     static void ConsiderEarly(string words,CancellationToken token){}
     static Task CheckWake(Task<string> decode,int id,CancellationToken t)=>decode;
     static Task CheckReview(string w,Task<string> decode,int id,CancellationToken t)=>decode;
+    // What the newer versions do beside listening: the calm "don't save", reading ahead, the opening, the reader's rest.
+    void HearCalm(bool final,float[] samples){} void BindCalm(float[] samples){}
+    void KeepEarlyAnswer(string words){} void ObserveScreen(string words){} static void WordDuringOpening(string words){}
+    static bool ExactOn=>true;static string Tidy(string words)=>words;static bool ScreenHides(string words)=>false;static void NotePhrase(int id,float[] samples){}
+    static string Soon(TimeSpan wait)=>"soon";sealed class Rest{internal bool Resting=>false;internal DateTimeOffset Until=>default;} static readonly Rest readerPart=new();
     static void TryStart(){}
     static Task PreviewTranscript(SpeechDraft d,int id,CancellationToken t)=>Task.CompletedTask;
 
