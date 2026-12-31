@@ -108,7 +108,7 @@ public static partial class Desktop
     static string MenuTitle(string root)=>root.Length>0?char.ToUpperInvariant(root[0])+root[1..]:root;
 
     internal static Action<string>? MenuTrace{set=>MenuTrip.Trace=value;}
-    sealed class MenuTrip:IDisposable
+    sealed partial class MenuTrip:IDisposable
     {
         sealed record Part(AutomationElement Element,string Kind,string Name,System.Windows.Rect Rect,bool Enabled,string Id,nint Window);
         readonly nint h;readonly uint pid;readonly MenuRequest ask;readonly string agreed;readonly CancellationToken ct;readonly Action guard;
@@ -117,6 +117,7 @@ public static partial class Desktop
         Point home;Point? hand;
         HashSet<nint> older=new();
         HashSet<string> known=new();Part[] first=[];
+        Part[]? came; // What the last menu showed, so a slow program isn't asked twice.
         Part? root;bool opened,missing;
         readonly HashSet<string> tried=new();
 
@@ -157,7 +158,7 @@ public static partial class Desktop
         {
             var cache=new CacheRequest();
             foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty,AutomationElement.IsEnabledProperty,AutomationElement.RuntimeIdProperty,AutomationElement.IsPasswordProperty})cache.Add(p);
-            var list=new List<Part>();
+            var list=new List<Part>();var frame=window==h?Rectangle.Empty:Area(window);
             try{
                 var condition=new AndCondition(new OrCondition(kinds.Select(k=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,k)).ToArray()),
                     window==h?new PropertyCondition(AutomationElement.IsOffscreenProperty,false):Condition.TrueCondition);
@@ -165,6 +166,8 @@ public static partial class Desktop
                     foreach(AutomationElement a in AutomationElement.FromHandle(window).FindAll(TreeScope.Subtree,condition)){
                         var c=a.Cached;
                         if(c.BoundingRectangle.IsEmpty || c.BoundingRectangle.Width<2 || c.IsPassword)continue;
+                        // LibreOffice answers for a menu with everything in the whole program.
+                        if(window!=h && frame.Width>0 && !frame.Contains((int)(c.BoundingRectangle.Left+c.BoundingRectangle.Width/2),(int)(c.BoundingRectangle.Top+c.BoundingRectangle.Height/2)))continue;
                         string id=a.GetCachedPropertyValue(AutomationElement.RuntimeIdProperty) is int[] ids?string.Join(".",ids):"";
                         // Older programs give no number, so the place and name have to do.
                         if(id=="")id=$"{window} {c.ControlType.Id} {c.Name} {c.BoundingRectangle}";
@@ -175,7 +178,7 @@ public static partial class Desktop
         }
         IEnumerable<ControlType> Kinds=>page?pressable.Concat(words):pressable;
 
-        internal bool HasRoot(){first=Read(h,Kinds);return Root(out _)!=null;}
+        internal bool HasRoot(){first=Read(h,Kinds);return Root(out _)!=null || DrawnBar()!=null;}
 
         // The button or name that opens the first menu.
         Part? Root(out string problem)
@@ -272,6 +275,7 @@ public static partial class Desktop
                 }
                 if(root==null && !page && ask.Sure && !ask.Tab)root=InRibbon();
                 known=first.Select(p=>p.Id).ToHashSet();
+                if(root==null && problem=="" && DrawnBar() is {} bar)return DrawnRoot(bar);
                 if(root==null)return problem!="" && ask.Sure?new(problem):null;
                 MenuAnswer? answer=null;
                 for(int i=0;root!=null && i<3;i++){
@@ -320,6 +324,7 @@ public static partial class Desktop
                     Open(longer,said);part=Find(said,last,out seen,out several);
                 }
                 if(part==null && !several && Deeper(said,seen) is {} hidden)part=hidden;
+                if(part==null && !several && !page && seen.All(p=>p.Name=="") && Popups().Length>0 && step<=1)return DrawnFollow(step,older.ToArray());
                 if(part==null){
                     Close();missing=step<=1;
                     string has=string.Join(", ",seen.Where(p=>p.Name!="").Select(Shown).Distinct().Take(6));
@@ -361,7 +366,7 @@ public static partial class Desktop
             Part[] was=[];
             for(long end=Environment.TickCount64+2500;;){
                 Ready();
-                seen=Fresh();
+                seen=came??Fresh();came=null;
                 // A tab shows what was there before too, for example when it was open already.
                 var from=seen.Length==0 && root?.Kind=="TabItem"?Read(h,pressable):seen;
                 if(Pick(said,from,last,ref several) is {} part)return part;
@@ -410,7 +415,7 @@ public static partial class Desktop
         void Open(Part p,string next,int wait=1300,bool look=false)
         {
             Ready();Listen();
-            opened=true;
+            opened=true;came=null;
             var there=Popups();older=there.ToHashSet();
             // What is open now is not what this opens.
             void Remember(){foreach(var s in Popups().SelectMany(w=>Read(w,pressable.Concat(words))))known.Add(s.Id);}
@@ -420,7 +425,7 @@ public static partial class Desktop
                 for(long end=Environment.TickCount64+ms;;){
                     Ready();
                     var fresh=Fresh();bool several=false;
-                    if(Pick(next,fresh,false,ref several)!=null || several)return true;
+                    if(Pick(next,fresh,false,ref several)!=null || several){came=fresh;return true;}
                     // Some programs draw their buttons anew when one is pressed. Only a page keeps its menus inside its own window.
                     bool menu=page || p.Kind is "TabItem" || Popups().Except(there).Any() || Unfolded(p);
                     if(menu && fresh.Length>1 && was.Length==fresh.Length)return true;
@@ -532,9 +537,11 @@ public static partial class Desktop
         MenuAnswer? Search()
         {
             first=Read(h,pressable);
-            var bar=first.Where(p=>p.Kind=="MenuItem" && Parent(p.Element) is "MenuBar" or "ToolBar" && Opens(p)!=null).Take(16).ToArray();
+            // The longest row of menu names. The System menu of the window is not one of them.
+            var bar=first.Where(p=>p.Kind=="MenuItem" && p.Name is not ("" or "System")).GroupBy(p=>Math.Round(p.Rect.Top/4)).OrderByDescending(g=>g.Count()).FirstOrDefault()?.OrderBy(p=>p.Rect.Left).Take(16).ToArray()??[];
+            if(bar.Length<2)bar=[];
             if(bar.Length==0)return null;
-            long limit=Environment.TickCount64+12000;
+            long limit=Environment.TickCount64+20000;
             foreach(var menu in bar){
                 if(Environment.TickCount64>limit)return new($"I looked in the menus for “{ask.Steps[0]}”, but this program answers too slowly. Say which menu it is in.");
                 known=first.Select(p=>p.Id).ToHashSet();
@@ -602,6 +609,7 @@ public static partial class Desktop
             if(Regex.IsMatch(ask.Point!,@"(?i)^(?:drawing|canvas|picture|image|photo|video|slide|sheet|map|window)$")){
                 var big=all.Where(p=>p.Kind is "Image" or "Document" or "Custom" or "Pane").OrderByDescending(p=>p.Rect.Width*p.Rect.Height).FirstOrDefault();
                 if(big!=null){Press(big,true,Middle(big));return true;}
+                if(all.Length<14 && Area(h) is var whole && whole.Width>300){Press(null!,true,new(whole.Left+whole.Width/2,whole.Top+whole.Height/2));return true;}
             }
             opened=false;why=$"I can’t see “{ask.Point}” here.";return false;
         }
